@@ -1,0 +1,44 @@
+Timings, 2026-12-20. Godot 4.7.2 headless, this PC, about 80% busy with other sessions (ratios hold; absolute numbers are rough).
+Craters only cutting and level floors on (Orb's state). 62 points on a sight line 7,000 units long, turned 2 degrees a frame, 40 frames; microseconds a point. 'old' is main's store.gd; 'old noNear' and 'old sim' are its whole-box scan.
+'new single' keeps the 128 unit short lists, 'new cull' is the same read without them, 'batch' is the new batch read.
+
+n=95 near: differ 0; old 28.1 | old noNear 13.3 | new single 8.7 | new cull 7.4 | batch 5.9 | old sim 13.0 | new sim 9.5 | old bowls 4.9 | new bowls batch 2.8 |
+n=300 near: differ 0; old 40.1 | old noNear 32.0 | new single 14.8 | new cull 11.9 | batch 10.1 | old sim 32.1 | new sim 16.7 | old bowls 7.7 | new bowls batch 5.2 |
+n=1500 near: differ 0; old 91.1 | old noNear 120.8 | new single 50.2 | new cull 31.7 | batch 29.4 | old sim 117.2 | new sim 35.4 | old bowls 19.2 | new bowls batch 16.1 |
+
+The park's check, marks crowded in a city, on main plus the stage-1 World parks:
+  time   250 records (103 in the fullest box), us a point on a turning line: marksLessCarried whole scan 26.5, single 13.8, batch 11.3; heightDelta whole scan 39.5, now 26.6
+  time   700 records (230 in the fullest box), us a point on a turning line: marksLessCarried whole scan 57.2, single 28.2, batch 21.5; heightDelta whole scan 71.4, now 35.7
+
+Equivalence with main's store.gd (heightDelta, heightDeltaX, parts, bowlsAt, marksLessCarried, fellBack and the batch), six switch mixes:
+mode [false, false, false, false]: differ so far 0 of 4000, whole reads 0
+mode [true, false, false, false]: differ so far 0 of 8000, whole reads 214
+mode [true, true, false, false]: differ so far 0 of 12000, whole reads 481
+mode [true, false, true, false]: differ so far 0 of 16000, whole reads 735
+mode [true, false, false, true]: differ so far 0 of 20000, whole reads 735
+mode [true, true, false, true]: differ so far 0 of 24000, whole reads 735
+EQUIV: 0 differ
+
+Checks on the patched copy:
+STORE BATCH: 0 check(s) failed
+STORE: 0 check(s) failed
+STORE NEAR: 0 check(s) failed
+STORE NEAR ROWS: 0 check(s) failed
+CRATERFLATTEN: 0 check(s) failed
+GLOBE: 0 check(s) failed
+FIELDCRATER: 0 check(s) failed
+FIELDCRACK: 0 check(s) failed
+FIELDSCORCH: 0 check(s) failed
+FIELDTRENCH: 0 check(s) failed
+SIZES: 0 check(s) failed
+BURY: 0 check(s) failed
+LANDMARKS: 0 check(s) failed
+LANDMARKS CACHE: 0 check(s) failed
+CEIL: 0 check(s) failed
+FIELDSTATIC: 0 check(s) failed
+frame_check: 204 checks, 0 failed
+(frame_check prints its own summary line; my runner asked it for the other kind. CI runs it without that.)
+MEMO: 0 check(s) failed
+Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json
+golden check passed
+CI data job: 43 of 43 steps passed. Negative control: 15 rows fail.

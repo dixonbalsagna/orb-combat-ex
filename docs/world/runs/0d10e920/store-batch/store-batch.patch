@@ -1,0 +1,590 @@
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index 12b777d6..d88f1f30 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -33,10 +33,11 @@ const MAX: int = 16384               # records; add refuses past it
+ const BOX: float = 1024.0            # the grid's box, in units
+ const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
+ const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
++const CULL_MIN: int = 8              # a box's list longer than this is cut down by distance before a scan reads its records (_pick)
+ const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
+ const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
+ 
+-static var _ix: Dictionary = {}      # state instance id -> {n, hash, grid, sup}: the derived index (sup: the records another supersedes, a pure function of the store)
++static var _ix: Dictionary = {}      # state instance id -> {n, hash, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; cull: by box, the records' places and reaches packed, _cull)
+ 
+ 
+ ## The grid's box key: the box's three indices packed 20 bits each, offset so none is negative. It is exact for any box within 524,288 boxes of the centre (half a billion units), so no planet size and no reach can give two boxes one key (the offset that grew with the radius left a margin of two boxes, and a record is listed out to twice its own radius: at huge a crater wider than about 1,280 units near an axis listed past it, and from about 2,300 its key was a real box's on the far side; GW1c readiness C-24). The same packing as SimField's box key. A key is only looked up, never walked or hashed, so its values change nothing a match computes.
+@@ -117,7 +118,7 @@ static func _index(S) -> Dictionary:
+ 			var sk: int = int(S.store[k * STRIDE + O_SUP])
+ 			if sk >= 0:
+ 				sup[sk] = true
+-		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup}
++		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup, "cull": {}}
+ 		if _ix.size() > 16:
+ 			_ix.clear()
+ 		_ix[id] = ent
+@@ -227,7 +228,7 @@ static var noGuard: bool = false     # tests only: marksLessCarried never takes
+ 
+ ## parts(...)[3], bit for bit: the crater records' profile alone. The floor's lift does not enter it, so it is never measured. For where a body stands.
+ static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
+-	_scan(S, qx, qy, qz, -1, false, false, true)
++	_scan(S, qx, qy, qz, -1, false, false, true, true)
+ 	return _pb
+ 
+ 
+@@ -242,6 +243,72 @@ static func marksLessCarried(S, qx: float, qy: float, qz: float) -> float:
+ 	return combine(sum, groove, lip, _pf) - (sum - bowls)
+ 
+ 
++## ===================================================================== the batch reads
++## Many points at once, for a picture that reads a line or a set of bodies (the sight line, the body offsets): `at` is 3 numbers a point, the unit direction; the answer is one number a point, each the single read's
++## own bits (marksLessCarried, bowlsAt), in any order and however many. One index read and one box lookup are shared by the points that share them; the scan itself is the single read's.
++static func marksLessCarriedBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
++	var n: int = at.size() / 3
++	var out := PackedFloat64Array()
++	out.resize(n)
++	fellBack = false
++	if int(S.storeN) == 0:
++		for i in range(n):
++			_zero()
++			out[i] = combine(0.0, 0.0, 0.0, 0.0)
++		return out
++	var R: float = _R()
++	var ent: Dictionary = _index(S)
++	var grid: Dictionary = ent.grid
++	var last: int = -1
++	var lst := PackedInt32Array()
++	var c: Cull = null
++	for i in range(n):
++		var qx: float = at[i * 3]
++		var qy: float = at[i * 3 + 1]
++		var qz: float = at[i * 3 + 2]
++		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
++		if key != last:
++			last = key
++			lst = grid.get(key, PackedInt32Array())
++			c = _cull(S, ent, key, lst) if lst.size() > CULL_MIN and not noCull else null
++		_zero()
++		var sum: float = 0.0
++		if not lst.is_empty():
++			sum = _sum(S, ent, lst if c == null else _pick(c, qx, qy, qz), R, qx, qy, qz, -1, true, true, false)
++		out[i] = combine(sum, _pg, _pl, _pf) - (sum - _pb)
++	return out
++
++
++## bowlsAt for many points (marksLessCarriedBatch's `at`).
++static func bowlsAtBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
++	var n: int = at.size() / 3
++	var out := PackedFloat64Array()
++	out.resize(n)
++	if int(S.storeN) == 0:
++		out.fill(0.0)
++		return out
++	var R: float = _R()
++	var ent: Dictionary = _index(S)
++	var grid: Dictionary = ent.grid
++	var last: int = -1
++	var lst := PackedInt32Array()
++	var c: Cull = null
++	for i in range(n):
++		var qx: float = at[i * 3]
++		var qy: float = at[i * 3 + 1]
++		var qz: float = at[i * 3 + 2]
++		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
++		if key != last:
++			last = key
++			lst = grid.get(key, PackedInt32Array())
++			c = _cull(S, ent, key, lst) if lst.size() > CULL_MIN and not noCull else null
++		_zero()
++		if not lst.is_empty():
++			_sum(S, ent, lst if c == null else _pick(c, qx, qy, qz), R, qx, qy, qz, -1, false, false, true)
++		out[i] = _pb
++	return out
++
++
+ ## The height three parts make: a groove is cut to its depth below the ground: where the marks are below the original ground (sum <= 0) it takes the lower of the two, where they stand above it (a rim, an apron, a heap) it
+ ## cuts down from there; the lip is added; held between the floor and the ceiling (craters.json globe). The one place the formula is written.
+ ## lift: the level floor's part of sum. The limits hold the marks, never the lift (the floor's move of the field's own ground, which can be further than a mark may be: cut by a limit, the hills showed through; PR-049's last two
+@@ -330,14 +397,94 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
+ 	return got
+ 
+ 
+-## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
+-## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
+-static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false) -> float:
++## ===================================================================== the cull
++## A box's records as a scan needs them to say which can reach a point: each one's place (a segment's middle) and the square of its reach, in the unit sphere's own units, packed in the list's order (cracks left out: they
++## add no height). A scan reads in full only those that pass (_pick): a record left out adds exactly nothing at the point, by each kind's own test in _sum, so the bits are the same. Kept in the index by box, carried on
++## as the box's list grows and dropped with the index (a rollback, a swap). Nothing here is state. A frame that sweeps fresh ground (a turning line) costs the same as a still one.
++class Cull:
++	var at: int = 0                          # how many of the box's list are in
++	var k := PackedInt32Array()
++	var x := PackedFloat64Array()
++	var y := PackedFloat64Array()
++	var z := PackedFloat64Array()
++	var r2 := PackedFloat64Array()
++
++
++static var noCull: bool = false      # tests only: a scan reads every record of its box, as before
++static var cullShort: bool = false   # tests only: a cull loses its last record (store_batch_check --negative-control)
++
++
++static func _cull(S, ent: Dictionary, key: int, lst: PackedInt32Array) -> Cull:
++	var boxes: Dictionary = ent.cull
++	var c: Cull = boxes.get(key)
++	if c == null:
++		c = Cull.new()
++		boxes[key] = c
++	if c.at == lst.size():
++		return c
++	var st: PackedFloat64Array = S.store
++	var R: float = _R()
++	for i in range(c.at, lst.size()):
++		var o: int = lst[i] * STRIDE
++		var kd: int = int(st[o])
++		var px: float = st[o + 1]
++		var py: float = st[o + 2]
++		var pz: float = st[o + 3]
++		var reach: float = 0.0
++		if kd == KIND_CRATER or kd == KIND_MERGE:
++			reach = REACH_R * st[o + 4] / R
++		elif kd == KIND_SCORCH or kd == KIND_HEAP:
++			reach = st[o + 4] / R
++		elif kd == KIND_TRENCH or kd == KIND_SCAR:   # its middle and half its length, and the lip's outer edge (_lip) about that
++			var ex: float = st[o + 4] - px
++			var ey: float = st[o + 5] - py
++			var ez: float = st[o + 6] - pz
++			reach = 1.6 * st[o + 8] / R + 0.5 * sqrt(ex * ex + ey * ey + ez * ez)
++			px += 0.5 * ex
++			py += 0.5 * ey
++			pz += 0.5 * ez
++		else:
++			continue
++		c.k.append(lst[i])
++		c.x.append(px)
++		c.y.append(py)
++		c.z.append(pz)
++		c.r2.append(reach * reach * 1.000001 + 1.0e-18)   # a hair wide, for rounding: the cull may only let in too many
++	c.at = lst.size()
++	return c
++
++
++## The records of a cull that can reach the point, in their order.
++static func _pick(c: Cull, qx: float, qy: float, qz: float) -> PackedInt32Array:
++	var k: PackedInt32Array = c.k
++	var x: PackedFloat64Array = c.x
++	var y: PackedFloat64Array = c.y
++	var z: PackedFloat64Array = c.z
++	var r2: PackedFloat64Array = c.r2
++	var out := PackedInt32Array()
++	for i in range(k.size()):
++		var dx: float = x[i] - qx
++		var dy: float = y[i] - qy
++		var dz: float = z[i] - qz
++		if dx * dx + dy * dy + dz * dz <= r2[i]:
++			out.append(k[i])
++	if cullShort and not out.is_empty():
++		out.resize(out.size() - 1)
++	return out
++
++
++static func _zero() -> void:
+ 	_pg = 0.0
+ 	_pl = 0.0
+ 	_pb = 0.0
+ 	_pf = 0.0
+ 	_lw = 0.0
++
++
++## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
++## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
++static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false, craterOnly: bool = false) -> float:
++	_zero()
+ 	if int(S.storeN) == 0:
+ 		return 0.0
+ 	var R: float = _R()
+@@ -346,8 +493,16 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 	if not ent.grid.has(key):
+ 		return 0.0
+ 	var lst: PackedInt32Array = ent.grid[key]
+-	if near and lst.size() > NEAR_MIN and not noNear:
+-		lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
++	if lst.size() > CULL_MIN and not noCull:
++		if near and not noNear:
++			lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
++		else:
++			lst = _pick(_cull(S, ent, key, lst), qx, qy, qz)
++	return _sum(S, ent, lst, R, qx, qy, qz, skip, flatOn, peek, craterOnly)
++
++
++## The sum of the records of `lst` at a point, and the groove, lip, bowls and lift beside it (_scan; the batch reads). The caller zeroes the five (_zero).
++static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float, qy: float, qz: float, skip: int, flatOn: bool, peek: bool, craterOnly: bool) -> float:
+ 	var sup: Dictionary = ent.sup
+ 	var sum: float = 0.0
+ 	var groove: float = 0.0
+@@ -359,26 +514,30 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 	var lift: float = 0.0
+ 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
+ 	var inBowl: bool = false
++	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
++	var noSup: bool = sup.is_empty()
+ 	for k in lst:
+-		if k == skip or (not sup.is_empty() and sup.has(k)):
++		if k == skip or (not noSup and sup.has(k)):
+ 			continue
+ 		var o: int = k * STRIDE
+-		var kd: int = int(S.store[o])
++		var kd: int = int(st[o])
++		if craterOnly and kd != KIND_CRATER:
++			continue
+ 		if kd == KIND_TRENCH or kd == KIND_SCAR:
+ 			groove = minf(groove, _trench(S, o, qx, qy, qz, R))
+-			if S.store[o + O_LIP] > 0.0:
++			if st[o + O_LIP] > 0.0:
+ 				lip = maxf(lip, _lip(S, o, qx, qy, qz, R))
+ 			continue
+ 		if kd != KIND_CRATER and kd != KIND_SCORCH and kd != KIND_MERGE and kd != KIND_HEAP:
+ 			continue
+-		var dx: float = (qx - S.store[o + 1]) * R
+-		var dy: float = (qy - S.store[o + 2]) * R
+-		var dz: float = (qz - S.store[o + 3]) * R
++		var dx: float = (qx - st[o + 1]) * R
++		var dy: float = (qy - st[o + 2]) * R
++		var dz: float = (qz - st[o + 3]) * R
+ 		var d: float = sqrt(dx * dx + dy * dy + dz * dz)
+ 		if kd == KIND_CRATER or kd == KIND_MERGE:
+-			var u: float = d / S.store[o + 4]
++			var u: float = d / st[o + 4]
+ 			if u < 2.0:
+-				var pu: float = WorldCrater.profile(u, S.store[o + 5], S.store[o + 6])
++				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
+ 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+ 				inBowl = inBowl or (cutOnly and u < 1.0)
+ 				if kd == KIND_CRATER:
+@@ -388,30 +547,23 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 					fks.append(k)
+ 					fks.append(fu * fu * (3.0 - 2.0 * fu))
+ 		elif kd == KIND_HEAP:
+-			var uh: float = d / S.store[o + 4]
++			var uh: float = d / st[o + 4]
+ 			if uh < 1.0:
+ 				var th: float = 1.0 - uh * uh
+-				sum += S.store[o + 5] * th * th
++				sum += st[o + 5] * th * th
+ 		else:
+-			var us: float = d / S.store[o + 4]
++			var us: float = d / st[o + 4]
+ 			if us < 1.0:
+ 				var ts: float = 1.0 - us * us
+-				groove = minf(groove, -S.store[o + 5] * ts * ts)
++				groove = minf(groove, -st[o + 5] * ts * ts)
+ 	# (combine: the lower of the groove and the marks alone left a cliff as high as the rim at the groove's edge, where the groove (about 0) took over from a rim (up to 0.4 of a bowl's depth).)
+ 	if not fks.is_empty() and "planetRing" in S:   # (a bare record state, with no planet field to level to, keeps the bowls alone) the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
+ 		var fw: float = 0.0   # where bowls overlap the floor is the weights' mean of their centres' ground, at the largest weight: continuous where one bowl's hold gives way to another's (it was the strongest bowl's alone, a step at the changeover)
+ 		var wsum: float = 0.0
+-		var gsum: float = 0.0
+ 		var fk: int = -1
+-		var cut: float = 0.0     # cutOnly: the deepest cut to a centre's level that any crater here asks for; never a raise
+-		var here: float = _fieldH(S, qx, qy, qz) if cutOnly else 0.0
+ 		for i in range(0, fks.size(), 2):
+ 			var wk: float = fks[i + 1]
+ 			wsum += wk
+-			if cutOnly:
+-				cut = minf(cut, wk * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
+-			else:
+-				gsum += wk * _centreGround(S, ent, int(fks[i]))
+ 			if wk > fw:
+ 				fw = wk
+ 				fk = int(fks[i])
+@@ -419,10 +571,23 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool =
+ 			lw = fw
+ 		else:
+ 			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
+-			if cutOnly:
++			if cutOnly:   # (the ground here and at the centres is read only where the lift is used: a peek that leaves it out reads neither)
++				var cut: float = 0.0     # the deepest cut to a centre's level that any crater here asks for; never a raise
++				var here: float = _fieldH(S, qx, qy, qz)
++				for i in range(0, fks.size(), 2):
++					var wc: float = fks[i + 1]
++					cut = minf(cut, wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
+ 				lift = cut
+ 			else:
+-				var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
++				var floorG: float = 0.0
++				if flatArgmax:
++					floorG = _centreGround(S, ent, fk)
++				else:
++					var gsum: float = 0.0
++					for i in range(0, fks.size(), 2):
++						var wg: float = fks[i + 1]
++						gsum += wg * _centreGround(S, ent, int(fks[i]))
++					floorG = gsum / wsum
+ 				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+ 			sum += lift
+ 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
+diff --git a/sim/world/tools/store_batch_check.gd b/sim/world/tools/store_batch_check.gd
+new file mode 100644
+index 00000000..f9647d9d
+--- /dev/null
++++ b/sim/world/tools/store_batch_check.gd
+@@ -0,0 +1,232 @@
++extends "res://sim/world/tools/check_base.gd"
++# The store's culled and batch reads against the whole scan of the box (the camera-turn frame drops, 2026-12-20; docs/world/store-batch.md). From the repo root:
++#   godot --headless --path . --script res://sim/world/tools/store_batch_check.gd -- [--negative-control]
++# A scan now reads in full only the records that can reach its point (WorldStore._pick), and marksLessCarriedBatch and bowlsAtBatch read many points at once. On planet 7, on ground crowded with every kind of record
++# that adds height (lips and superseded ones with them) in the middle of a city, the sim's own read (heightDelta, heightDeltaX), parts, bowlsAt, marksLessCarried and both batch reads give the bits of the whole scan
++# (noCull and noNear): at random points and along turning lines, with the level floors off, on and only cutting, while the store grows, after a rollback that puts other records in the same places, and after a swap
++# of two blocks. --negative-control drops the last record of every cull: the rows must fail. The timings printed are for reading, not a row: they follow the machine.
++var fails: int = 0
++var rng := RandomNumberGenerator.new()
++
++
++func ok(c: bool, w: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", w])
++	if not c:
++		fails += 1
++
++
++## A point within `reach` units of q.
++func _point(q: Array, reach: float) -> Array:
++	var d := Vector3(q[0], q[1], q[2])
++	var t1: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
++	var t2: Vector3 = d.cross(t1)
++	var R: float = WorldStore._R()
++	var u: float = rng.randf_range(-reach, reach) / R
++	var v: float = rng.randf_range(-reach, reach) / R
++	var p: Array = [q[0] + t1.x * u + t2.x * v, q[1] + t1.y * u + t2.y * v, q[2] + t1.z * u + t2.z * v]
++	var n: float = sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])
++	return [p[0] / n, p[1] / n, p[2] / n]
++
++
++func _mark(S: SimState, q: Array, spread: float) -> void:
++	var p: Array = _point(q, spread)
++	var kind: int = rng.randi_range(0, 9)
++	var r: float = rng.randf_range(40.0, 320.0)
++	if kind <= 3:
++		var sup: int = rng.randi_range(0, S.storeN - 1) if S.storeN > 0 and rng.randf() < 0.3 else -1
++		WorldStore.add(S, p[0], p[1], p[2], r, r * rng.randf_range(0.1, 0.6), 0.2, 1.0, 0, 0, 0.0, 0, sup)
++	elif kind == 4:
++		WorldStore.addScorch(S, p, r * 0.3, rng.randf_range(2.0, 30.0), 1.0, 0.0, 0)
++	elif kind <= 6:
++		WorldStore.addTrench(S, p, _point(p, 500.0), rng.randf_range(4.0, 40.0), 8.0, 0.0, 0, 6.0 if kind == 6 else 0.0)
++	elif kind == 7:
++		WorldStore.addScar(S, p, _point(p, 500.0), rng.randf_range(4.0, 40.0), 12.0, 0.0, 0, 5.0)
++	elif kind == 8:
++		WorldStore.addCrack(S, p, _point(p, 300.0), 1.0, WorldStore.CRACK_WIDTH, 0.0, 0)
++	else:
++		WorldStore._push(S, [WorldStore.KIND_HEAP if rng.randf() < 0.5 else WorldStore.KIND_MERGE, p[0], p[1], p[2], r, r * 0.3, 0.2])
++
++
++func _whole(on: bool) -> void:
++	WorldStore.noCull = on
++	WorldStore.noNear = on
++
++
++## Every read at the points `at`, one after another: [heightDelta, heightDeltaX without record 0, parts (5), bowlsAt, marksLessCarried, fellBack] a point.
++func _singles(S: SimState, at: PackedFloat64Array) -> Array:
++	var out: Array = []
++	for i in range(at.size() / 3):
++		var x: float = at[i * 3]
++		var y: float = at[i * 3 + 1]
++		var z: float = at[i * 3 + 2]
++		var row: Array = [WorldStore.heightDelta(S, x, y, z), WorldStore.heightDeltaX(S, x, y, z, 0)]
++		row.append_array(Array(WorldStore.parts(S, x, y, z)))
++		row.append(WorldStore.bowlsAt(S, x, y, z))
++		row.append(WorldStore.marksLessCarried(S, x, y, z))
++		row.append(WorldStore.fellBack)
++		out.append(row)
++	return out
++
++
++## [points where a culled single read differs from the whole scan, points where a batch read differs from the whole scan's single].
++func _compare(S: SimState, at: PackedFloat64Array) -> Array:
++	_whole(true)
++	var want: Array = _singles(S, at)
++	_whole(false)
++	var got: Array = _singles(S, at)
++	var bowls: PackedFloat64Array = WorldStore.bowlsAtBatch(S, at)
++	var marks: PackedFloat64Array = WorldStore.marksLessCarriedBatch(S, at)
++	var bad: int = 0
++	var badB: int = 0
++	for i in range(at.size() / 3):
++		if got[i] != want[i]:
++			bad += 1
++		if bowls[i] != want[i][7] or marks[i] != want[i][8]:
++			badB += 1
++	return [bad, badB]
++
++
++func _cloud(q: Array, n: int, reach: float) -> PackedFloat64Array:
++	var at := PackedFloat64Array()
++	for k in range(n):
++		at.append_array(PackedFloat64Array(_point(q, reach)))
++	return at
++
++
++## A sight line's 62 points through q, turned `turn` radians about it.
++func _line(q: Array, turn: float) -> PackedFloat64Array:
++	var c := Vector3(q[0], q[1], q[2])
++	var h: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
++	var R: float = WorldStore._R()
++	var at := PackedFloat64Array()
++	for k in range(62):
++		var a: float = lerpf(-3500.0, 3500.0, float(k) / 61.0) / R
++		var ct: float = cos(turn)
++		var st: float = sin(turn)
++		var hd: Vector3 = h * ct + c.cross(h) * st
++		var p: Vector3 = c * cos(a) + hd * sin(a)
++		at.append(p.x)
++		at.append(p.y)
++		at.append(p.z)
++	return at
++
++
++func _add_rows(sums: Array, got: Array) -> void:
++	sums[0] += got[0]
++	sums[1] += got[1]
++
++
++## The middle of the thickest of the buildings: the planet point of the building with the most others within 3,000 units.
++func _city(S: SimState) -> Array:
++	var best: int = 0
++	var bestN: int = -1
++	var chord: float = 3000.0 / WorldStore._R()
++	var n: int = S.bDir.size() / 3
++	for i in range(0, n, 7):
++		var m: int = 0
++		for j in range(n):
++			var dx: float = S.bDir[i * 3] - S.bDir[j * 3]
++			var dy: float = S.bDir[i * 3 + 1] - S.bDir[j * 3 + 1]
++			var dz: float = S.bDir[i * 3 + 2] - S.bDir[j * 3 + 2]
++			if dx * dx + dy * dy + dz * dz < chord * chord:
++				m += 1
++		if m > bestN:
++			bestN = m
++			best = i
++	print("  the city: %d buildings within 3,000 units" % bestN)
++	return [S.bDir[best * 3], S.bDir[best * 3 + 1], S.bDir[best * 3 + 2]]
++
++
++## Mean microseconds a point over 30 turning lines: [the whole scan, a single read, the batch] for marksLessCarried, [the whole scan, now] for heightDelta.
++func _time(S: SimState, q: Array) -> void:
++	var us := PackedFloat64Array()
++	us.resize(5)
++	for f in range(30):
++		var at: PackedFloat64Array = _line(q, float(f) * 0.035)
++		for v in range(5):
++			_whole(v == 0 or v == 3)
++			var t0: int = Time.get_ticks_usec()
++			if v == 2:
++				WorldStore.marksLessCarriedBatch(S, at)
++			else:
++				for i in range(62):
++					if v < 2:
++						WorldStore.marksLessCarried(S, at[i * 3], at[i * 3 + 1], at[i * 3 + 2])
++					else:
++						WorldStore.heightDelta(S, at[i * 3], at[i * 3 + 1], at[i * 3 + 2])
++			us[v] += float(Time.get_ticks_usec() - t0)
++	_whole(false)
++	for v in range(5):
++		us[v] /= 30.0 * 62.0
++	var ent: Dictionary = WorldStore._index(S)
++	var most: int = 0
++	for l in ent.grid.values():
++		most = maxi(most, (l as PackedInt32Array).size())
++	print("  time  %4d records (%d in the fullest box), us a point on a turning line: marksLessCarried whole scan %.1f, single %.1f, batch %.1f; heightDelta whole scan %.1f, now %.1f" % [S.storeN, most, us[0], us[1], us[2], us[3], us[4]])
++
++
++func _initialize() -> void:
++	rng.seed = 5
++	WorldStore.cullShort = "--negative-control" in OS.get_cmdline_user_args()
++	WorldClimate.useGen(3)
++	var wasCut: bool = WorldCraters.globeCutOnly()
++	var wasFlat: bool = WorldCraters.globeFlatten()
++	for mode in ["level floors off", "level floors on", "floors only cutting"]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
++		for t in range(5):
++			SimCore.step(S)
++		WorldCraters.setFlatten(mode != "level floors off")
++		WorldCraters.setCutOnly(mode == "floors only cutting")
++		var q: Array = _city(S)
++		var grown: Array = [0, 0]
++		for k in range(300):
++			_mark(S, q, 1400.0)
++			if k % 3 == 0:
++				_add_rows(grown, _compare(S, _cloud(q, 6, 1800.0)))
++		ok(grown[0] == 0 and grown[1] == 0, "%s: 600 points read while the store grew to %d records, the whole scan's bits (single reads differ at %d, batch at %d)" % [mode, S.storeN, grown[0], grown[1]])
++		var w: Array = _compare(S, _cloud(q, 1500, 2500.0))
++		ok(w[0] == 0 and w[1] == 0, "%s: 1,500 random points (single reads differ at %d, batch at %d)" % [mode, w[0], w[1]])
++		var lines: Array = [0, 0]
++		for f in range(12):
++			_add_rows(lines, _compare(S, _line(q, float(f) * 0.05)))
++		ok(lines[0] == 0 and lines[1] == 0, "%s: 12 turning lines of 62 points (single reads differ at %d, batch at %d)" % [mode, lines[0], lines[1]])
++		var reached: int = 0
++		var cloud: PackedFloat64Array = _cloud(q, 1500, 1500.0)
++		var m: PackedFloat64Array = WorldStore.marksLessCarriedBatch(S, cloud)
++		for i in range(m.size()):
++			if m[i] != 0.0:
++				reached += 1
++		ok(reached > 500, "%s: not vacuous, marks reach %d of 1,500 points" % [mode, reached])
++		var keep: PackedFloat64Array = S.store.slice(0, 100 * WorldStore.STRIDE)
++		var h: int = 0
++		for k in range(100):
++			h = WorldStore._fold(h, Array(keep.slice(k * WorldStore.STRIDE, (k + 1) * WorldStore.STRIDE)))
++		S.store = keep
++		S.storeN = 100
++		S.storeHash = h
++		for k in range(150):
++			_mark(S, q, 900.0)
++		w = _compare(S, _cloud(q, 1000, 1500.0))
++		ok(w[0] == 0 and w[1] == 0, "%s: after a rollback to 100 records and 150 others (single reads differ at %d, batch at %d)" % [mode, w[0], w[1]])
++		WorldStore.swapBlocks(S, 90)
++		w = _compare(S, _cloud(q, 1000, 1500.0))
++		ok(w[0] == 0 and w[1] == 0, "%s: after two blocks of records changed places (single reads differ at %d, batch at %d)" % [mode, w[0], w[1]])
++		if mode == "floors only cutting":
++			_time(S, q)
++			while S.storeN < 700:
++				_mark(S, q, 1400.0)
++			_time(S, q)
++		SimCore.dispose(S)
++	WorldCraters.setFlatten(wasFlat)
++	WorldCraters.setCutOnly(wasCut)
++	var E := SimCore.createSim()
++	SimCore.newMatch(E, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
++	E.store.clear()
++	E.storeN = 0
++	E.storeHash = 0
++	var z: Array = _compare(E, _cloud([0.0, 0.0, 1.0], 50, 500.0))
++	ok(z[0] == 0 and z[1] == 0, "an empty store: the batch reads are the single reads")
++	SimCore.dispose(E)
++	print("STORE BATCH: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/sim/world/tools/store_batch_check.gd.uid b/sim/world/tools/store_batch_check.gd.uid
+new file mode 100644
+index 00000000..3149006f
+--- /dev/null
++++ b/sim/world/tools/store_batch_check.gd.uid
+@@ -0,0 +1 @@
++uid://dvre0dbuogrc2
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 0aee8012..e14584f6 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -27,6 +27,7 @@
+     "crater_flatten_check",
+     "store_near_check",
+     "store_near_rows_check",
++    "store_batch_check",
+     "planner_cost_rows_check",
+     "tier_ratio_check",
+     "upper_floor_check",
+@@ -150,6 +151,7 @@
+     "crater_flatten_check": 33,
+     "store_near_check": 13,
+     "store_near_rows_check": 39,
++    "store_batch_check": 40,
+     "planner_cost_rows_check": 43,
+     "tier_ratio_check": 3,
+     "upper_floor_check": 18,

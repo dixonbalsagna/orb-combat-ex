@@ -33,10 +33,11 @@ const MAX: int = 16384               # records; add refuses past it
 const BOX: float = 1024.0            # the grid's box, in units
 const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
 const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
+const CULL_MIN: int = 8              # a box's list longer than this is cut down by distance before a scan reads its records (_pick)
 const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
 const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
 
-static var _ix: Dictionary = {}      # state instance id -> {n, hash, grid, sup}: the derived index (sup: the records another supersedes, a pure function of the store)
+static var _ix: Dictionary = {}      # state instance id -> {n, hash, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; cull: by box, the records' places and reaches packed, _cull)
 
 
 ## The grid's box key: the box's three indices packed 20 bits each, offset so none is negative. It is exact for any box within 524,288 boxes of the centre (half a billion units), so no planet size and no reach can give two boxes one key (the offset that grew with the radius left a margin of two boxes, and a record is listed out to twice its own radius: at huge a crater wider than about 1,280 units near an axis listed past it, and from about 2,300 its key was a real box's on the far side; GW1c readiness C-24). The same packing as SimField's box key. A key is only looked up, never walked or hashed, so its values change nothing a match computes.
@@ -117,7 +118,7 @@ static func _index(S) -> Dictionary:
 			var sk: int = int(S.store[k * STRIDE + O_SUP])
 			if sk >= 0:
 				sup[sk] = true
-		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup}
+		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup, "cull": {}}
 		if _ix.size() > 16:
 			_ix.clear()
 		_ix[id] = ent
@@ -227,7 +228,7 @@ static var noGuard: bool = false     # tests only: marksLessCarried never takes 
 
 ## parts(...)[3], bit for bit: the crater records' profile alone. The floor's lift does not enter it, so it is never measured. For where a body stands.
 static func bowlsAt(S, qx: float, qy: float, qz: float) -> float:
-	_scan(S, qx, qy, qz, -1, false, false, true)
+	_scan(S, qx, qy, qz, -1, false, false, true, true)
 	return _pb
 
 
@@ -240,6 +241,72 @@ static func marksLessCarried(S, qx: float, qy: float, qz: float) -> float:
 	var lip: float = _pl
 	var bowls: float = _pb
 	return combine(sum, groove, lip, _pf) - (sum - bowls)
+
+
+## ===================================================================== the batch reads
+## Many points at once, for a picture that reads a line or a set of bodies (the sight line, the body offsets): `at` is 3 numbers a point, the unit direction; the answer is one number a point, each the single read's
+## own bits (marksLessCarried, bowlsAt), in any order and however many. One index read and one box lookup are shared by the points that share them; the scan itself is the single read's.
+static func marksLessCarriedBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
+	var n: int = at.size() / 3
+	var out := PackedFloat64Array()
+	out.resize(n)
+	fellBack = false
+	if int(S.storeN) == 0:
+		for i in range(n):
+			_zero()
+			out[i] = combine(0.0, 0.0, 0.0, 0.0)
+		return out
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var grid: Dictionary = ent.grid
+	var last: int = -1
+	var lst := PackedInt32Array()
+	var c: Cull = null
+	for i in range(n):
+		var qx: float = at[i * 3]
+		var qy: float = at[i * 3 + 1]
+		var qz: float = at[i * 3 + 2]
+		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+		if key != last:
+			last = key
+			lst = grid.get(key, PackedInt32Array())
+			c = _cull(S, ent, key, lst) if lst.size() > CULL_MIN and not noCull else null
+		_zero()
+		var sum: float = 0.0
+		if not lst.is_empty():
+			sum = _sum(S, ent, lst if c == null else _pick(c, qx, qy, qz), R, qx, qy, qz, -1, true, true, false)
+		out[i] = combine(sum, _pg, _pl, _pf) - (sum - _pb)
+	return out
+
+
+## bowlsAt for many points (marksLessCarriedBatch's `at`).
+static func bowlsAtBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
+	var n: int = at.size() / 3
+	var out := PackedFloat64Array()
+	out.resize(n)
+	if int(S.storeN) == 0:
+		out.fill(0.0)
+		return out
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var grid: Dictionary = ent.grid
+	var last: int = -1
+	var lst := PackedInt32Array()
+	var c: Cull = null
+	for i in range(n):
+		var qx: float = at[i * 3]
+		var qy: float = at[i * 3 + 1]
+		var qz: float = at[i * 3 + 2]
+		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+		if key != last:
+			last = key
+			lst = grid.get(key, PackedInt32Array())
+			c = _cull(S, ent, key, lst) if lst.size() > CULL_MIN and not noCull else null
+		_zero()
+		if not lst.is_empty():
+			_sum(S, ent, lst if c == null else _pick(c, qx, qy, qz), R, qx, qy, qz, -1, false, false, true)
+		out[i] = _pb
+	return out
 
 
 ## The height three parts make: a groove is cut to its depth below the ground: where the marks are below the original ground (sum <= 0) it takes the lower of the two, where they stand above it (a rim, an apron, a heap) it
@@ -330,14 +397,94 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
 	return got
 
 
-## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
-## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
-static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false) -> float:
+## ===================================================================== the cull
+## A box's records as a scan needs them to say which can reach a point: each one's place (a segment's middle) and the square of its reach, in the unit sphere's own units, packed in the list's order (cracks left out: they
+## add no height). A scan reads in full only those that pass (_pick): a record left out adds exactly nothing at the point, by each kind's own test in _sum, so the bits are the same. Kept in the index by box, carried on
+## as the box's list grows and dropped with the index (a rollback, a swap). Nothing here is state. A frame that sweeps fresh ground (a turning line) costs the same as a still one.
+class Cull:
+	var at: int = 0                          # how many of the box's list are in
+	var k := PackedInt32Array()
+	var x := PackedFloat64Array()
+	var y := PackedFloat64Array()
+	var z := PackedFloat64Array()
+	var r2 := PackedFloat64Array()
+
+
+static var noCull: bool = false      # tests only: a scan reads every record of its box, as before
+static var cullShort: bool = false   # tests only: a cull loses its last record (store_batch_check --negative-control)
+
+
+static func _cull(S, ent: Dictionary, key: int, lst: PackedInt32Array) -> Cull:
+	var boxes: Dictionary = ent.cull
+	var c: Cull = boxes.get(key)
+	if c == null:
+		c = Cull.new()
+		boxes[key] = c
+	if c.at == lst.size():
+		return c
+	var st: PackedFloat64Array = S.store
+	var R: float = _R()
+	for i in range(c.at, lst.size()):
+		var o: int = lst[i] * STRIDE
+		var kd: int = int(st[o])
+		var px: float = st[o + 1]
+		var py: float = st[o + 2]
+		var pz: float = st[o + 3]
+		var reach: float = 0.0
+		if kd == KIND_CRATER or kd == KIND_MERGE:
+			reach = REACH_R * st[o + 4] / R
+		elif kd == KIND_SCORCH or kd == KIND_HEAP:
+			reach = st[o + 4] / R
+		elif kd == KIND_TRENCH or kd == KIND_SCAR:   # its middle and half its length, and the lip's outer edge (_lip) about that
+			var ex: float = st[o + 4] - px
+			var ey: float = st[o + 5] - py
+			var ez: float = st[o + 6] - pz
+			reach = 1.6 * st[o + 8] / R + 0.5 * sqrt(ex * ex + ey * ey + ez * ez)
+			px += 0.5 * ex
+			py += 0.5 * ey
+			pz += 0.5 * ez
+		else:
+			continue
+		c.k.append(lst[i])
+		c.x.append(px)
+		c.y.append(py)
+		c.z.append(pz)
+		c.r2.append(reach * reach * 1.000001 + 1.0e-18)   # a hair wide, for rounding: the cull may only let in too many
+	c.at = lst.size()
+	return c
+
+
+## The records of a cull that can reach the point, in their order.
+static func _pick(c: Cull, qx: float, qy: float, qz: float) -> PackedInt32Array:
+	var k: PackedInt32Array = c.k
+	var x: PackedFloat64Array = c.x
+	var y: PackedFloat64Array = c.y
+	var z: PackedFloat64Array = c.z
+	var r2: PackedFloat64Array = c.r2
+	var out := PackedInt32Array()
+	for i in range(k.size()):
+		var dx: float = x[i] - qx
+		var dy: float = y[i] - qy
+		var dz: float = z[i] - qz
+		if dx * dx + dy * dy + dz * dz <= r2[i]:
+			out.append(k[i])
+	if cullShort and not out.is_empty():
+		out.resize(out.size() - 1)
+	return out
+
+
+static func _zero() -> void:
 	_pg = 0.0
 	_pl = 0.0
 	_pb = 0.0
 	_pf = 0.0
 	_lw = 0.0
+
+
+## The one scan of the records at a point (heightDeltaX, partsX and the picture's reads): returns the marks' sum and leaves the groove and the lip in _pg and _pl. peek (marksLessCarried alone): the floor's lift is not
+## measured or added; its weight is left in _lw. Otherwise the lift added is left in _pf. near (the picture's reads alone): scan the records near the point (_near), the same bits; the sim's reads scan the box as ever.
+static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = true, peek: bool = false, near: bool = false, craterOnly: bool = false) -> float:
+	_zero()
 	if int(S.storeN) == 0:
 		return 0.0
 	var R: float = _R()
@@ -346,8 +493,16 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 	if not ent.grid.has(key):
 		return 0.0
 	var lst: PackedInt32Array = ent.grid[key]
-	if near and lst.size() > NEAR_MIN and not noNear:
-		lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
+	if lst.size() > CULL_MIN and not noCull:
+		if near and not noNear:
+			lst = _near(S, ent, lst, qx * R, qy * R, qz * R)
+		else:
+			lst = _pick(_cull(S, ent, key, lst), qx, qy, qz)
+	return _sum(S, ent, lst, R, qx, qy, qz, skip, flatOn, peek, craterOnly)
+
+
+## The sum of the records of `lst` at a point, and the groove, lip, bowls and lift beside it (_scan; the batch reads). The caller zeroes the five (_zero).
+static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float, qy: float, qz: float, skip: int, flatOn: bool, peek: bool, craterOnly: bool) -> float:
 	var sup: Dictionary = ent.sup
 	var sum: float = 0.0
 	var groove: float = 0.0
@@ -359,26 +514,30 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 	var lift: float = 0.0
 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
 	var inBowl: bool = false
+	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
+	var noSup: bool = sup.is_empty()
 	for k in lst:
-		if k == skip or (not sup.is_empty() and sup.has(k)):
+		if k == skip or (not noSup and sup.has(k)):
 			continue
 		var o: int = k * STRIDE
-		var kd: int = int(S.store[o])
+		var kd: int = int(st[o])
+		if craterOnly and kd != KIND_CRATER:
+			continue
 		if kd == KIND_TRENCH or kd == KIND_SCAR:
 			groove = minf(groove, _trench(S, o, qx, qy, qz, R))
-			if S.store[o + O_LIP] > 0.0:
+			if st[o + O_LIP] > 0.0:
 				lip = maxf(lip, _lip(S, o, qx, qy, qz, R))
 			continue
 		if kd != KIND_CRATER and kd != KIND_SCORCH and kd != KIND_MERGE and kd != KIND_HEAP:
 			continue
-		var dx: float = (qx - S.store[o + 1]) * R
-		var dy: float = (qy - S.store[o + 2]) * R
-		var dz: float = (qz - S.store[o + 3]) * R
+		var dx: float = (qx - st[o + 1]) * R
+		var dy: float = (qy - st[o + 2]) * R
+		var dz: float = (qz - st[o + 3]) * R
 		var d: float = sqrt(dx * dx + dy * dy + dz * dz)
 		if kd == KIND_CRATER or kd == KIND_MERGE:
-			var u: float = d / S.store[o + 4]
+			var u: float = d / st[o + 4]
 			if u < 2.0:
-				var pu: float = WorldCrater.profile(u, S.store[o + 5], S.store[o + 6])
+				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
 				inBowl = inBowl or (cutOnly and u < 1.0)
 				if kd == KIND_CRATER:
@@ -388,30 +547,23 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 					fks.append(k)
 					fks.append(fu * fu * (3.0 - 2.0 * fu))
 		elif kd == KIND_HEAP:
-			var uh: float = d / S.store[o + 4]
+			var uh: float = d / st[o + 4]
 			if uh < 1.0:
 				var th: float = 1.0 - uh * uh
-				sum += S.store[o + 5] * th * th
+				sum += st[o + 5] * th * th
 		else:
-			var us: float = d / S.store[o + 4]
+			var us: float = d / st[o + 4]
 			if us < 1.0:
 				var ts: float = 1.0 - us * us
-				groove = minf(groove, -S.store[o + 5] * ts * ts)
+				groove = minf(groove, -st[o + 5] * ts * ts)
 	# (combine: the lower of the groove and the marks alone left a cliff as high as the rim at the groove's edge, where the groove (about 0) took over from a rim (up to 0.4 of a bowl's depth).)
 	if not fks.is_empty() and "planetRing" in S:   # (a bare record state, with no planet field to level to, keeps the bowls alone) the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
 		var fw: float = 0.0   # where bowls overlap the floor is the weights' mean of their centres' ground, at the largest weight: continuous where one bowl's hold gives way to another's (it was the strongest bowl's alone, a step at the changeover)
 		var wsum: float = 0.0
-		var gsum: float = 0.0
 		var fk: int = -1
-		var cut: float = 0.0     # cutOnly: the deepest cut to a centre's level that any crater here asks for; never a raise
-		var here: float = _fieldH(S, qx, qy, qz) if cutOnly else 0.0
 		for i in range(0, fks.size(), 2):
 			var wk: float = fks[i + 1]
 			wsum += wk
-			if cutOnly:
-				cut = minf(cut, wk * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
-			else:
-				gsum += wk * _centreGround(S, ent, int(fks[i]))
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
@@ -419,10 +571,23 @@ static func _scan(S, qx: float, qy: float, qz: float, skip: int, flatOn: bool = 
 			lw = fw
 		else:
 			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
-			if cutOnly:
+			if cutOnly:   # (the ground here and at the centres is read only where the lift is used: a peek that leaves it out reads neither)
+				var cut: float = 0.0     # the deepest cut to a centre's level that any crater here asks for; never a raise
+				var here: float = _fieldH(S, qx, qy, qz)
+				for i in range(0, fks.size(), 2):
+					var wc: float = fks[i + 1]
+					cut = minf(cut, wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
 				lift = cut
 			else:
-				var floorG: float = _centreGround(S, ent, fk) if flatArgmax else gsum / wsum
+				var floorG: float = 0.0
+				if flatArgmax:
+					floorG = _centreGround(S, ent, fk)
+				else:
+					var gsum: float = 0.0
+					for i in range(0, fks.size(), 2):
+						var wg: float = fks[i + 1]
+						gsum += wg * _centreGround(S, ent, int(fks[i]))
+					floorG = gsum / wsum
 				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
 			sum += lift
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
