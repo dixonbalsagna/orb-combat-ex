@@ -32,6 +32,22 @@ Each block is a quoted line. PW-1 to PW-3 are rulings made earlier and are **unc
 
 > If you ask, Orb will delete your report files and messages from the report channel, and Orb's own copies, within 14 days. Discord and those AI services may keep copies under their own rules, and Orb cannot remove what someone else has already saved.
 
+## The friend's online copy (RL-425)
+
+For the "friend online" package only, and its note (`friend-note.md`). That copy connects over the internet, so PW-1, PW-4 and PW-5 would be untrue in it: PW-7, PW-9 and PW-8 take their places. PW-2 and PW-6 are carried unchanged, and PW-3 is not used.
+
+**PW-7. Online play** (in place of PW-1)
+
+> This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player's game. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.
+
+**PW-8. The private download** (in place of PW-5)
+
+> Orb sends you the download privately, through a file-sharing or download service run by another company, with its own rules and privacy policy. That company will see your download, and Orb may see your account name there, so use one with no personal details if you prefer.
+
+**PW-9. Sending a report** (in place of PW-4; only its first sentence differs)
+
+> No report leaves your computer unless you send it. The game does not send reports by itself. Orb's private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb's computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.
+
 ## Which place carries which block
 
 | Block | Package README | About page (a program) | Tester note |

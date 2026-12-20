@@ -45,7 +45,7 @@ On the Online screen, before the first connection:
 
 > Playing online connects your game straight to your friend's. You will each learn the other's internet address, which shows roughly where you are. To find your own, the game asks a public server run by Cloudflare, which sees your address. Only the match setup, your fighter's look and your button presses travel between you, encrypted. Send your code only to your friend, in a private message.
 
-In the note and README, in place of "This game has no accounts and does not collect or send any personal data." (no longer true with online play):
+For the note and README the words are now PW-7 to PW-9 in `privacy-words.md` (RL-425), which replace the draft below. The draft went in place of "This game has no accounts and does not collect or send any personal data." (no longer true with online play):
 
 > This game has no accounts and collects no personal data for its makers. If you choose to play online, it connects you to the other player: you will each learn the other's internet address, and a public server run by Cloudflare sees yours when the game looks it up.
 
