@@ -120,8 +120,8 @@ var VT = (function () {
     distance: 1166,           /* units from the camera to the fighter */
     place: { stand: 0.7, climb: 0.55, from: 1, to: 6 },   /* where the fighter sits, of the height from the top: standing, and climbing (between these body heights) */
     planets: { small: 13038, standard: 24446 },
-    hold: [0.8, 0.85, 0.9],   /* where the tilt holds the horizon, of the height from the top */
-    caps: [12, 15, 22.5],
+    hold: [0.8, 0.75, 0.85],   /* where the tilt holds the horizon, of the height from the top: the developer key's three steps in its own order, the first the one a match starts on */
+    caps: [22.5, 30, 15],      /* the most it tips, degrees: the key's three steps in its own order, the first the one a match starts on */
     rate: { down: 4, back: 12, follow: 0.8 },   /* degrees a second tipping down and coming back; seconds the height is smoothed over */
     wide: { lens: 45, from: 8, to: 30 },        /* the wider lens comes in between these body heights */
     climb: 20,                /* body heights a second, a cruising climb */
@@ -132,9 +132,9 @@ var VT = (function () {
     heights: { city: 1290, town: 900, house: [180, 300], peak: [600, 1500] },
     approaches: [
       { id: 'level', name: 'Level', note: 'no tilt: the picture before 17 December', cap: 0, wide: 0 },
-      { id: 't12', name: 'Tilt to 12', note: 'the gentlest step of the dial', cap: 12, wide: 0 },
-      { id: 't15', name: 'Tilt to 15', note: 'where your copy starts', cap: 15, wide: 0 },
-      { id: 't22', name: 'Tilt to 22.5', note: 'the steepest step of the dial', cap: 22.5, wide: 0 },
+      { id: 't22', name: 'Tilt to 22.5', note: 'where your copy starts', cap: 22.5, wide: 0 },
+      { id: 't30', name: 'Tilt to 30', note: 'the next step of the dial: a little more', cap: 30, wide: 0 },
+      { id: 't15', name: 'Tilt to 15', note: 'the third step: where your copy started before 19 December', cap: 15, wide: 0 },
       { id: 'wide', name: 'Tilt to 15, wider lens up high', note: 'not built in the game; the fighter shrinks to about two thirds', cap: 15, wide: 1 }
     ]
   };
@@ -516,7 +516,7 @@ var VT = (function () {
   var W = 960, H = 540, cv = $('c'), ctx = cv.getContext('2d');
   var img = ctx.createImageData(W, H), buf = img.data, R = VT.RULES, BH = R.bodyHeight;
   var S = {
-    planet: 'small', way: 2, hold: 1, own: { cap: 30, lens: 30 },
+    planet: 'small', way: 1, hold: 0, own: { cap: 30, lens: 30 },
     high: 0, smooth: 0, tilt: 0, travel: 0, fly: 0, ease: true, clouds: true, post: true,
     dirty: 2, row: 0, last: 0, step: 4, moving: false, dragging: false
   };
@@ -586,7 +586,7 @@ var VT = (function () {
   }
 
   buttons('ways', WAYS, function (it) { return it.name; }, setWay);
-  buttons('holds', R.hold, function (h, i) { return ['More ground', 'As your copy starts', 'Less ground'][i] + ' (' + Math.round((1 - h) * 100) + '%)'; }, setHold);
+  buttons('holds', R.hold, function (h, i) { return ['As your copy starts', 'A little more ground', 'Less ground'][i] + ' (' + Math.round((1 - h) * 100) + '%)'; }, setHold);
   buttons('planets', ['small', 'standard'], function (p) { return p === 'small' ? 'Small' : 'Standard'; }, function (i) { setPlanet(i ? 'standard' : 'small'); });
   buttons('heights', [0, 10, 20, 30, 50, 100], function (b) { return b === 0 ? 'Ground' : String(b); }, function (i) { setHigh([0, 10, 20, 30, 50, 100][i], true); });
   $('rHigh').addEventListener('input', function () { S.high = this.value * BH; S.fly = 0; mark(); });
@@ -618,7 +618,7 @@ var VT = (function () {
   cv.addEventListener('pointercancel', drop);
 
   VT.describe().forEach(function (line) { var li = document.createElement('li'); li.textContent = line; $('rules').appendChild(li); });
-  setWay(2); setHold(1); setPlanet('small'); pressed('heights', -1);
+  setWay(1); setHold(0); setPlanet('small'); pressed('heights', -1);
   requestAnimationFrame(frame);
 
   window.__view = {

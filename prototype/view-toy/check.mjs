@@ -31,22 +31,28 @@ ok(!/opacity|globalAlpha|transition|animation:|blur\(/.test(html), 'the page fad
 // 2. Camera's numbers, as written in the game's own files
 const params = fs.readFileSync(path.join(here, '..', '..', 'render', 'camera', 'camera_params.gd'), 'utf8');
 const num = (name) => { const q = params.match(new RegExp('const ' + name + ': float = ([0-9.]+)')); return q ? Number(q[1]) : NaN; };
-ok(num('HT_HORIZON') === R.hold[1], 'the middle "ground kept" step is ' + R.hold[1] + ' and the game holds the horizon at ' + num('HT_HORIZON'));
-ok(num('HT_CAP') === R.caps[1], 'the middle cap is ' + R.caps[1] + ' and the game\'s is ' + num('HT_CAP'));
+// Camera's view-defaults (19 December 2026, from the owner's playtest): the game starts on the first step of each key, 0.80 and 22.5; the keys' steps are 0.80, 0.75, 0.85 and 22.5, 30, 15
+ok(num('HT_HORIZON') === R.hold[0], 'the first "ground kept" step is ' + R.hold[0] + ' and the game holds the horizon at ' + num('HT_HORIZON'));
+ok(num('HT_CAP') === R.caps[0], 'the first cap is ' + R.caps[0] + ' and the game\'s is ' + num('HT_CAP'));
 ok(num('HT_RATE') === R.rate.down && num('HT_RATE_BACK') === R.rate.back, 'the tilt\'s speeds are not the game\'s (' + num('HT_RATE') + ', ' + num('HT_RATE_BACK') + ')');
 ok(num('HT_TAU') === R.rate.follow, 'the smoothing time is not the game\'s');
 const dials = JSON.parse(fs.readFileSync(path.join(here, '..', '..', 'data', 'dev', 'dials.json'), 'utf8')).dials;
+ok(dials.horizon.start === 1 && dials.cap.start === 1, 'the game\'s keys no longer start on their first step, which is where the toy starts');
 ok(JSON.stringify(dials.horizon.steps.map((s) => s.value)) === JSON.stringify(R.hold), 'the three "ground kept" steps are not the dial\'s');
 ok(JSON.stringify(dials.cap.steps.map((s) => s.degrees)) === JSON.stringify(R.caps), 'the three caps are not the dial\'s');
 ok(R.approaches.filter((a) => a.cap > 0 && !a.wide).map((a) => a.cap).join() === R.caps.join(), 'the tilt buttons are not the dial\'s three caps');
+// the page opens on what the game starts on: the first cap and the first "ground kept" step
+ok(R.approaches[1].cap === R.caps[0] && html.includes("planet: 'small', way: 1, hold: 0,") && html.includes("setWay(1); setHold(0); setPlanet('small');") && html.includes("['As your copy starts', 'A little more ground', 'Less ground'][i]"), 'the page does not open on the game\'s own start, or names the "ground kept" steps out of order');
 
 // 3. the sums against what Camera measured (docs/camera/height-tilt-plan.md): ground leaves a level picture, and with each cap
-const PLAN = { small: { level: 10, caps: [24, 29, 48], stand: 0.65 }, standard: { level: 15, caps: [42, 53, 88], stand: 0.65 } };
+const PLAN = { small: { level: 10, caps: { 12: 24, 15: 29, 22.5: 48 }, held: { 15: 30, 22.5: 50, 30: 70 }, stand: 0.65 }, standard: { level: 15, caps: { 12: 42, 15: 53, 22.5: 88 }, held: { 15: 50, 22.5: 90, 30: 120 }, stand: 0.65 } };
+// `caps` are Camera's sums (height-tilt-plan.md). `held` is how far up Camera's own check holds ground in the picture at each cap (docs/camera/pending/view-defaults: pile_calm_check's rows); 120 is the highest it measures
 for (const p of ['small', 'standard']) {
   const r = R.planets[p], P = PLAN[p];
   ok(Math.abs(VT.horizonFlat({ radius: r, height: 0, pitch: 0 }) - P.stand) < 0.03, p + ': standing, the horizon is at ' + VT.horizonFlat({ radius: r, height: 0, pitch: 0 }).toFixed(3) + ' of the height; Camera measured ' + P.stand);
   ok(Math.abs(VT.groundTo(r, 0, 0.85, 0) - P.level) <= 1.5, p + ': level, ground leaves at ' + VT.groundTo(r, 0, 0.85, 0).toFixed(1) + ' body heights; Camera measured about ' + P.level);
-  R.caps.forEach((cap, i) => ok(near(VT.groundTo(r, cap, 0.85, 0), P.caps[i], 0.12), p + ', cap ' + cap + ': ground to ' + VT.groundTo(r, cap, 0.85, 0).toFixed(1) + ' body heights; Camera\'s sum is about ' + P.caps[i]));
+  for (const cap of [12, 15, 22.5]) ok(near(VT.groundTo(r, cap, 0.85, 0), P.caps[cap], 0.12), p + ', cap ' + cap + ': ground to ' + VT.groundTo(r, cap, 0.85, 0).toFixed(1) + ' body heights; Camera\'s sum is about ' + P.caps[cap]);
+  for (const cap of R.caps) { const g = VT.groundTo(r, cap, R.hold[0], 0), want = P.held[cap]; ok(want !== undefined && (want >= 120 ? g >= want : near(g, want, 0.12)), p + ', cap ' + cap + ': ground to ' + g.toFixed(1) + ' body heights; Camera\'s check holds it to ' + want); }
   // the wider lens is worth about the 22.5 cap (Camera: the same ground as 7.5 more degrees of tilt)
   ok(near(VT.groundTo(r, 15, 0.85, 1), VT.groundTo(r, 22.5, 0.85, 0), 0.12), p + ': the wider lens keeps ground to ' + VT.groundTo(r, 15, 0.85, 1).toFixed(1) + ', the 22.5 cap to ' + VT.groundTo(r, 22.5, 0.85, 0).toFixed(1));
   // the tilt: none near the ground, never over its cap, never less as you climb, and the horizon held where asked while it has room
@@ -55,7 +61,8 @@ for (const p of ['small', 'standard']) {
     last = 0;
     for (let bh = 0; bh <= 120; bh += 1) {
       const t = VT.tiltFor(r, bh * BH, cap, hold, R.lens);
-      if (bh <= 3) ok(t === 0, p + ': a tilt of ' + t.toFixed(2) + ' degrees at ' + bh + ' body heights (near the ground it must be 0)');
+      // near the ground the picture is level: up to 3 body heights at the two steps that keep less ground, and up to 1 at "a little more ground" (0.75), which starts tipping sooner
+      if (bh <= (hold < 0.8 ? 1 : 3)) ok(t === 0, p + ', horizon held at ' + hold + ': a tilt of ' + t.toFixed(2) + ' degrees at ' + bh + ' body heights (near the ground it must be 0)');
       ok(t <= cap + 1e-9, p + ': a tilt over its cap');
       ok(t >= last - 1e-6, p + ': the tilt gets less as you climb (' + bh + ' body heights)');
       if (t > 0.01 && t < cap - 0.01) { tried++; if (Math.abs(VT.horizonFlat({ radius: r, height: bh * BH, pitch: t }) - hold) < 0.004) held++; }
