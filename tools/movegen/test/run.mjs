@@ -145,7 +145,7 @@ const load = (p) => JSON.parse(readFileSync(p, 'utf8'));
       cpSync(join(DEFAULT_DIR, 'lock.json'), join(d, 'lock.json'));
       spawnSync(process.execPath, [CLI, '--dir', d, '--recipes', RECIPES], { encoding: 'utf8' });
     }
-    const same = readdirSync(d1).filter((f) => !f.endsWith('.py')).every((f) => readFileSync(join(d1, f)).equals(readFileSync(join(d2, f))));
+    const same = readdirSync(d1, { withFileTypes: true }).filter((e) => e.isFile() && !e.name.endsWith('.py')).map((e) => e.name).every((f) => readFileSync(join(d1, f)).equals(readFileSync(join(d2, f))));
     check('two processes from the same seed write the same bytes', same);
     const golden = ['moveset.rival.json', 'moveset.protagonist.json', 'lock.json', 'review-sheet.md'].every((f) => readFileSync(join(d1, f)).equals(readFileSync(join(DEFAULT_DIR, f))));
     check('... and the same bytes as the committed files', golden);
