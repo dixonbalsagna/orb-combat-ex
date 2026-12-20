@@ -50,3 +50,8 @@ Routing: Game Design re-rules §9 (camera only; no fighter movement; the hold is
 > Tapping D-pad Up should swing the ring toward my partner. Holding D-pad up should lock the ring to my partner. Both players should be able to independently turn this off and on, the beginning of the match should default to locked. While both are on, the normal swinging ring rules apply simultaneously to both players. When both are off, Each player's ring should be completely decoupled from the other.
 
 Routing: Game Design re-rules §9 (supersedes §9.6's lead-only control). Simulation reads what decoupled rings cost (the course is shared today). Camera, Controls, UI and Encounter wait for the ruling.
+
+**Two rings: things must cross (Orb, same evening, on "nothing crosses between the rings"):**
+> unless I misunderstood, I heavily disagree with this. if both players are fighting independent battles and their rings are intersecting in such a way one could see the others' fight in the background, I absolutely want stray shots and flying bodies to cross. it would add to the spectacle, enhancing the rule of cool, it would provide emergent scenarios where one or both players would decide to use their Up D-pad to start fighting together... I absolutely want players to be able to cross paths emergently
+
+Routing: Game Design re-rules §9.7's "nothing crosses" (stray shots, beams and flying bodies cross between rings; players can cross paths). Simulation designs cross-ring contact.
