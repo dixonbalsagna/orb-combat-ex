@@ -1,0 +1,128 @@
+Rings step 2 (docs/sim/pending/rings-step2), 2026-12-21. Trees of fb4a2c310: m HEAD; h = m + the juggled-join row only (it must fail); k = m + 2a (carry_edit.py) + the landed fights-line fix; k2 = k + 2b (step2b_edit.py, before Camera's numbers and the partner helper); k3 = k + the final step2b_edit.py (Camera's partGap 3800 and rejoinGap 2100, the partner helper), the patch's build. o0, o, o2, o3: m, k, k2, k3 in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority. The rings-on rows ran on k3 and o3; the switch-off gates on k2 and o2 (Camera's numbers and the helper run only with the rings on).
+
+== rings_check, the final build (k3 main's data, o3 Orb's state)
+-- k3_rc2
+  after the swing: lines 40.15 deg apart; fight 0's line moved true
+  rejoin: ring 1 eased, joined after 268 ticks
+  follow: fight 1's player 3309.9 off fight 0's line; split true
+  before the tap: lines 11.97 deg apart; split true
+  tap: joined after 39 ticks; merged 2
+  juggled join: sent true, joined at 210 with it in the air true; its motion across the join off by 0.17 units a tick; landed at 405, due 406
+  partners: parted true with the partners 4300 apart and the nearest bodies 100
+  partners: waited 90 ticks 3202 apart; closing, the rejoin started at tick 0 3188 apart; flying apart, joined after 105; starts 1, joins 1, late 0
+  cross: enemy at the crossing lost 13.0, went over true
+  cross: a beam's enemy at the crossing lost 234.6, named first true
+RINGS CHECK: 0 failed
+-- o3_rc2
+  after the swing: lines 40.13 deg apart; fight 0's line moved true
+  rejoin: ring 1 eased, joined after 275 ticks
+  follow: fight 1's player 41.3 off fight 0's line; split true
+  before the tap: lines 19.90 deg apart; split true
+  tap: joined after 64 ticks; merged 2
+  juggled join: sent true, joined at 156 with it in the air true; its motion across the join off by 0.17 units a tick; landed at 405, due 406
+  partners: parted true with the partners 4300 apart and the nearest bodies 100
+  partners: waited 90 ticks 3202 apart; closing, the rejoin started at tick 0 3188 apart; flying apart, joined after 105; starts 1, joins 1, late 0
+  cross: enemy at the crossing lost 13.0, went over true
+  cross: a beam's enemy at the crossing lost 234.6, named first true
+RINGS CHECK: 0 failed
+-- k3_rc2_neg (negative control: blind stand-ins, and a join leaves a juggled arc in its old line's numbers)
+FAIL  a stand-in is the body's true place (off by 5876.17530322529 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+rings_check negative control PASS: the blind stand-ins made 4 checks fail
+-- o3_rc2_neg (negative control: blind stand-ins, and a join leaves a juggled arc in its old line's numbers)
+FAIL  a stand-in is the body's true place (off by 3727.28850731256 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+rings_check negative control PASS: the blind stand-ins made 4 checks fail
+-- on HEAD's code (h: the juggled-join row only)
+FAIL  with the juggle on, the rings join with a body of the moved fight in the air (sent true, joined at -1, in the air false)
+FAIL  ... its place and height run on through the join without a jump (its motion off by -1.00 units a tick)
+FAIL  ... and it lands when its arc said it would (at -1, due -1)
+  juggled join: sent true, joined at -1 with it in the air false; its motion across the join off by -1.00 units a tick; landed at -1, due -1
+
+== With the switch off, every hash is HEAD's (k2, o2)
+m_tr vs k2_tr: 306 and 306 lines, 0 differ
+o0_tr vs o2_tr: 306 and 306 lines, 0 differ
+13 AI matches (ph3.gd, docs/sim/runs/349281e6c/rings/scripts/ph3.gd.txt): m none, k2 none, off, locked identical: yes; locked never parted: 6 two-fight matches
+
+== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines are what it must see. k2_gN is step N of CI's godot-sim job in its order
+h_imp: exit 0 in 34 s
+h_rc: exit 1 in 92 s; FAIL 3; script errors 0
+FAIL  with the juggle on, the rings join with a body of the moved fight in the air (sent true, joined at -1, in the air false)
+FAIL  ... its place and height run on through the join without a jump (its motion off by -1.00 units a tick)
+FAIL  ... and it lands when its arc said it would (at -1, due -1)
+m_imp: exit 0 in 26 s
+m_tr: exit 0 in 59 s; FAIL 0; script errors 0
+m_ph: exit 0 in 97 s; FAIL 0; script errors 0
+o0_imp: exit 0 in 30 s
+o_imp: exit 0 in 37 s
+o0_tr: exit 0 in 78 s; FAIL 0; script errors 0
+o_tr: exit 0 in 74 s; FAIL 0; script errors 0
+o_rc: exit 127 in 4 s; FAIL 0; script errors 0
+o_rc_neg: exit 0 in 69 s; FAIL 4; script errors 0
+FAIL  a stand-in is the body's true place (off by 3727.28850731256 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+k2_tr: exit 0 in 61 s; FAIL 0; script errors 0
+k2_ph_none: exit 0 in 103 s; FAIL 0; script errors 0
+k2_ph_off: exit 0 in 112 s; FAIL 0; script errors 0
+k2_ph_locked: exit 0 in 86 s; FAIL 0; script errors 0
+k2_xproc: exit 0 in 128 s; FAIL 0; script errors 0
+k2_xproc_neg: exit 0 in 164 s; FAIL 0; script errors 0
+k2_ls: exit 0 in 9 s; FAIL 0; script errors 0
+k2_ls_neg: exit 0 in 9 s; FAIL 3; script errors 0
+FAIL: SimDir calls flightHookGone in launch.gd with 2 arguments, which is not a static function of it that takes them
+FAIL: res://sim/world/contact.gd calls SimDir.propBroke, which res://sim/core/dir.gd does not define
+FAIL: res://sim/world/contact.gd calls the director by SimDir._d: give the call a named forward in res://sim/core/dir.gd
+k2_juggle: exit 0 in 157 s; FAIL 0; script errors 0
+k2_n26: exit 0 in 242 s; FAIL 0; script errors 0
+k2_n27: exit 0 in 99 s; FAIL 0; script errors 0
+k2_n28: exit 0 in 175 s; FAIL 0; script errors 0
+k2_parity: exit 0 in 1087 s; FAIL 0; script errors 0
+o2_tr: exit 0 in 65 s; FAIL 0; script errors 0
+o2_rc: exit 0 in 118 s; FAIL 0; script errors 0
+o2_rc_neg: exit 0 in 66 s; FAIL 4; script errors 0
+FAIL  a stand-in is the body's true place (off by 3727.28850731256 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+k2_g1: exit 0 in 324 s; FAIL 0; script errors 0
+k2_g2: exit 0 in 134 s; FAIL 25; script errors 0
+k2_g3: exit 0 in 37 s; FAIL 0; script errors 0
+k2_g4: exit 0 in 82 s; FAIL 0; script errors 0
+k2_g5: exit 0 in 16 s; FAIL 0; script errors 0
+k2_g6: exit 0 in 62 s; FAIL 0; script errors 0
+k2_g7: exit 0 in 17 s; FAIL 0; script errors 0
+k2_g8: exit 0 in 47 s; FAIL 0; script errors 0
+k2_g9: exit 0 in 102 s; FAIL 0; script errors 0
+k2_g10: exit 0 in 35 s; FAIL 0; script errors 0
+k2_g11: exit 0 in 26 s; FAIL 0; script errors 0
+k2_g12: exit 0 in 152 s; FAIL 0; script errors 0
+k2_g13: exit 0 in 38 s; FAIL 0; script errors 0
+k2_g14: exit 0 in 29 s; FAIL 0; script errors 0
+k2_det: exit 0 in 569 s; FAIL 0; script errors 0
+k3_rc2: exit 0 in 89 s; FAIL 0; script errors 0
+k3_rc2_neg: exit 0 in 51 s; FAIL 4; script errors 0
+FAIL  a stand-in is the body's true place (off by 5876.17530322529 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+o3_rc2: exit 0 in 97 s; FAIL 0; script errors 0
+o3_rc2_neg: exit 0 in 56 s; FAIL 4; script errors 0
+FAIL  a stand-in is the body's true place (off by 3727.28850731256 units)
+FAIL  ... its place and height run on through the join without a jump (its motion off by 2903.58 units a tick)
+FAIL  ... and it lands when its arc said it would (at 427, due 406)
+FAIL  a beam misses an enemy truly off its line (lost 0.0, named true)
+(k2_g2, power_check's negative control: 25 FAIL lines, what it must see; o_rc in lane B exited 127 in 4 s before Godot started, a launch that never ran: its rows ran as o2_rc and o3_rc2)
+
+== Verdicts
+parity: 90 ok, 0 FAIL; golden check passed
+determinism: determinism passed
+replay_xproc: PASS negative control: 4 of 4 breaks caught (153.0 s)
+fights_check: swapped: 20 fields of a fight's record; left behind: none
+fights_check: FIGHTS: 0 check(s) failed
+-- the CI data job (43 node steps of ci.yml's data job) on a one-commit copy of b92059d15 with the patch: 43 of 43 exit 0 (a first cut raised the two-fighter ratchet to 367 of 365: the partners named fighters[0]; the final uses SimRings._partner)

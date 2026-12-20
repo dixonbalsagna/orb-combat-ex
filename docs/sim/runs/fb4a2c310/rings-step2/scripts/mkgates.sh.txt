@@ -1,0 +1,23 @@
+#!/bin/sh
+# mkgates.sh: the rings-step2 park's gate record (Simulation, 2026-12-21).
+N="$SP/r5"; O="$N/out"
+cmpl() { grep -E "$3" "$O/$1.txt" > "$N/a.cmp"; grep -E "$3" "$O/$2.txt" > "$N/b.cmp"; echo "$1 vs $2: $(wc -l < "$N/a.cmp") and $(wc -l < "$N/b.cmp") lines, $(diff "$N/a.cmp" "$N/b.cmp" | grep -c '^<') differ"; }
+ph3() { grep "^PH" "$O/$1.txt" | awk -F'[:|]' '{split($1,h," "); print h[2], h[3], $2, $3}'; }
+echo "Rings step 2 (docs/sim/pending/rings-step2), 2026-12-21. Trees of fb4a2c310: m HEAD; h = m + the juggled-join row only (it must fail); k = m + 2a (carry_edit.py) + the landed fights-line fix; k2 = k + 2b (step2b_edit.py, before Camera's numbers and the partner helper); k3 = k + the final step2b_edit.py (Camera's partGap 3800 and rejoinGap 2100, the partner helper), the patch's build. o0, o, o2, o3: m, k, k2, k3 in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority. The rings-on rows ran on k3 and o3; the switch-off gates on k2 and o2 (Camera's numbers and the helper run only with the rings on)."
+echo; echo "== rings_check, the final build (k3 main's data, o3 Orb's state)"
+for t in k3_rc2 o3_rc2; do echo "-- $t"; grep "^  " "$O/$t.txt" | grep -v "at: "; grep "RINGS CHECK" "$O/$t.txt"; done
+for t in k3_rc2_neg o3_rc2_neg; do echo "-- $t (negative control: blind stand-ins, and a join leaves a juggled arc in its old line's numbers)"; grep "^FAIL\|negative control" "$O/$t.txt"; done
+echo "-- on HEAD's code (h: the juggled-join row only)"; grep "^FAIL\|juggled join" "$O/h_rc.txt"
+echo; echo "== With the switch off, every hash is HEAD's (k2, o2)"
+cmpl m_tr k2_tr '^TRACE'; cmpl o0_tr o2_tr '^TRACE'
+ph3 m_ph > "$N/m_ph.cmp"; ph3 k2_ph_none > "$N/kn.cmp"; ph3 k2_ph_off > "$N/ko.cmp"; ph3 k2_ph_locked > "$N/kl.cmp"
+echo "13 AI matches (ph3.gd, docs/sim/runs/349281e6c/rings/scripts/ph3.gd.txt): m none, k2 none, off, locked identical: $(diff "$N/m_ph.cmp" "$N/kn.cmp" >/dev/null && diff "$N/kn.cmp" "$N/ko.cmp" >/dev/null && diff "$N/kn.cmp" "$N/kl.cmp" >/dev/null && echo yes || echo NO); locked never parted: $(grep -c 'rings on parted 0' "$O/k2_ph_locked.txt") two-fight matches"
+echo; echo "== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines are what it must see. k2_gN is step N of CI's godot-sim job in its order"
+cat "$N/lB.log" "$N/lD.log" "$N/lE.log" "$N/lG.log" | grep -v "QUEUE DONE" | grep -v "^FAIL  \(the page\|the factor\|a send\|x0\|x9\|the dash\|at the top\|with the kick\|close from\)"
+echo "(k2_g2, power_check's negative control: 25 FAIL lines, what it must see; o_rc in lane B exited 127 in 4 s before Godot started, a launch that never ran: its rows ran as o2_rc and o3_rc2)"
+echo; echo "== Verdicts"
+echo "parity: $(grep -c '^ok ' "$O/k2_parity.txt") ok, $(grep -c '^FAIL' "$O/k2_parity.txt") FAIL; $(grep -h 'golden check passed' "$O/k2_parity.txt")"
+grep -h "determinism passed" "$O/k2_det.txt" | sed 's/^/determinism: /'
+grep -h "PASS negative control" "$O/k2_xproc_neg.txt" | sed 's/^/replay_xproc: /'
+grep -h "swapped:\|FIGHTS:" "$O/k2_g6.txt" | sed 's/^/fights_check: /'
+echo "-- the CI data job (43 node steps of ci.yml's data job) on a one-commit copy of b92059d15 with the patch: $(grep -c 'exit 0:' "$N/dj2.log") of 43 exit 0 (a first cut raised the two-fighter ratchet to 367 of 365: the partners named fighters[0]; the final uses SimRings._partner)"

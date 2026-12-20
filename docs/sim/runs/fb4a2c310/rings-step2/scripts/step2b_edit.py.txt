@@ -1,0 +1,222 @@
+"""step2b_edit.py <tree> [--rows-only]: rings step 2b (Game Design, rulings-2026-12-19 section 9.7 as re-ruled 21 December, and
+rulings-2026-12-20 section 8). Applied after carry_edit.py (2a).
+- The partners' true distance decides (the two players: each fight's first body), not the fights' nearest bodies, which flit: the rings
+  part at partGap, and a rejoin starts at rejoinGap (the local picture's merge distance) plus the partners' current closing speed times
+  the rejoin's ease for the angle between the lines (no lead while they fly apart), never farther than partGap.
+- Once started, a rejoin finishes (as in step 1), and the rings part again only at partGap, so they can't flicker.
+- Counts for QA (hashed with the rings on): rejoins started, rejoins joined, and joins that finished with the partners already nearer than
+  the merge distance (late: accepted online, where no picture waits).
+--rows-only writes the check's rows alone. Each edit must match exactly once."""
+import sys
+
+T = sys.argv[1].rstrip("/") + "/"
+rowsOnly = "--rows-only" in sys.argv
+
+
+def edit(path, pairs):
+    p = T + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for old, new in pairs:
+        n = s.count(old)
+        if n != 1:
+            sys.exit("%s: %d matches for %r" % (path, n, old[:90]))
+        s = s.replace(old, new)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("edited", path, len(pairs))
+
+
+if not rowsOnly:
+    edit("sim/core/state.gd", [
+        ("\tvar rejoining: int = -1    # ... the fight whose ring is easing onto the other's before the picture merges, -1 for none\n",
+         "\tvar rejoining: int = -1    # ... the fight whose ring is easing onto the other's before the picture merges, -1 for none\n"
+         "\tvar partnersLast: float = -1.0   # ... the partners' true distance a tick ago (SimRings.tick): their closing speed; -1 before the first\n"
+         "\tvar rejoinStarts: int = 0  # ... rejoins started (rulings 9.7: each one finishes)\n"
+         "\tvar rejoinJoins: int = 0   # ... rejoins that joined\n"
+         "\tvar lateJoins: int = 0     # ... rejoins that joined with the partners already nearer than the merge distance (accepted online; QA reports them)\n"),
+    ])
+    edit("sim/core/stage.gd", [
+        ("\t\tv.append(float(S.stage.rejoining))\n",
+         "\t\tv.append(float(S.stage.rejoining))\n"
+         "\t\tv.append(S.stage.partnersLast); v.append(float(S.stage.rejoinStarts)); v.append(float(S.stage.rejoinJoins)); v.append(float(S.stage.lateJoins))\n"),
+    ])
+    edit("sim/core/rings.gd", [
+        ("## The rings' tick, once a tick before the line's (SimCore._stepFights), with fight 0 in S: part, follow, rejoin, join.\n"
+         "static func tick(S: SimState) -> void:\n"
+         "\tvar st = S.stage\n"
+         "\tif not st.split:\n"
+         "\t\tif (not bool(st.locks[0]) or not bool(st.locks[1])) and S.swing != null and S.swing.motion != \"off\" \\\n"
+         "\t\t\t\tand SimStage.gap(S) >= num(\"partGap\", 4000.0):\n"
+         "\t\t\tpart(S)\n"
+         "\t\treturn\n"
+         "\tif st.rejoining < 0 and _gapTrue(S) <= num(\"rejoinGap\", 3000.0) and not (bool(st.locks[0]) and bool(st.locks[1])):\n"
+         "\t\tst.rejoining = 0 if int(st.unlockT[0]) > int(st.unlockT[1]) else 1   # the ring of the player who unlocked last eases onto the other's\n",
+         "## The rings' tick, once a tick before the line's (SimCore._stepFights), with fight 0 in S: part, follow, rejoin, join.\n"
+         "## The partners' true distance decides (rulings 9.7, and 12-20 section 8: online and on LAN there's no split, so the rings part where a local\n"
+         "## split would open and rejoin before it would merge): part at partGap; rejoin from rejoinGap plus what the partners close during the ease.\n"
+         "static func tick(S: SimState) -> void:\n"
+         "\tvar st = S.stage\n"
+         "\tvar pd: float = _partnersTrue(S)\n"
+         "\tvar closing: float = maxf(0.0, (st.partnersLast - pd) / SimConst.DT) if st.partnersLast >= 0.0 else 0.0   # units a second; none while they fly apart\n"
+         "\tst.partnersLast = pd\n"
+         "\tif not st.split:\n"
+         "\t\tif (not bool(st.locks[0]) or not bool(st.locks[1])) and S.swing != null and S.swing.motion != \"off\" \\\n"
+         "\t\t\t\tand pd >= num(\"partGap\", 4000.0):\n"
+         "\t\t\tpart(S)\n"
+         "\t\treturn\n"
+         "\tif st.rejoining < 0 and not (bool(st.locks[0]) and bool(st.locks[1])) \\\n"
+         "\t\t\tand pd <= minf(num(\"partGap\", 4000.0), num(\"rejoinGap\", 3000.0) + closing * _easeSecs(S)):   # never from farther than the parting: a finished join can't part at once\n"
+         "\t\tst.rejoining = 0 if int(st.unlockT[0]) > int(st.unlockT[1]) else 1   # the ring of the player who unlocked last eases onto the other's\n"
+         "\t\tst.rejoinStarts += 1\n"),
+        ("\t\tif merge(S, k):\n"
+         "\t\t\tst.rejoining = -1\n",
+         "\t\tvar fromRejoin: bool = st.rejoining >= 0\n"
+         "\t\tif merge(S, k):\n"
+         "\t\t\tif fromRejoin:\n"
+         "\t\t\t\tst.rejoinJoins += 1\n"
+         "\t\t\t\tif pd < num(\"rejoinGap\", 3000.0):\n"
+         "\t\t\t\t\tst.lateJoins += 1   # the partners passed the merge distance before the lines met (online: accepted; local: the picture waits)\n"
+         "\t\t\tst.rejoining = -1\n"),
+        ("## The nearest two bodies of the two fights, where they truly are (fight 0 in S): units.\n",
+         "## The partners' true distance (fight 0 in S): each fight's player (its first body), the other's where he truly stands. Units, depth and all.\n"
+         "static func _partnersTrue(S: SimState) -> float:\n"
+         "\tvar a = _partner(S, 1)   # fight 0's player (the partner of fight 1's)\n"
+         "\tstandIn(S, _partner(S, 0))   # ... and fight 1's, where he truly stands\n"
+         "\tvar dx: float = SimWrap.sdx(a.x, sx)\n"
+         "\tvar dz: float = sz - a.z\n"
+         "\treturn sqrt(dx * dx + dz * dz)\n"
+         "\n"
+         "\n"
+         "## The rejoin's ease for the angle between the two lines (fight 0 in S), seconds: the angle at the ring's rate, plus its ramps in and out\n"
+         "## (the cause's, which falls back to the launch's), as SimSwing plans it. At most about 3.3 s (90 degrees).\n"
+         "static func _easeSecs(S: SimState) -> float:\n"
+         "\tvar st = S.stage\n"
+         "\t_normal(S.frame if st.cur == 0 else st.fights[0].line.frame)\n"
+         "\tvar ax: float = nx\n"
+         "\tvar ay: float = ny\n"
+         "\tvar az: float = nz\n"
+         "\t_normal(S.frame if st.cur == 1 else st.fights[1].line.frame)\n"
+         "\tvar d: float = absf(ax * nx + ay * ny + az * nz)\n"
+         "\tvar cx: float = ay * nz - az * ny\n"
+         "\tvar cy: float = az * nx - ax * nz\n"
+         "\tvar cz: float = ax * ny - ay * nx\n"
+         "\tvar deg: float = WorldPlanet.atan2f(sqrt(cx * cx + cy * cy + cz * cz), d) * 180.0 / SimMathx.PI\n"
+         "\tvar sd: Dictionary = SimSwing.data()\n"
+         "\tvar c: Dictionary = sd.causes.get(\"ring\", sd.causes.launch)\n"
+         "\treturn deg / maxf(num(\"rate\", 30.0), 1.0) + (float(c.get(\"in\", 20.0)) + float(c.get(\"out\", 10.0))) * 0.5 * SimConst.DT\n"
+         "\n"
+         "\n"
+         "## The nearest two bodies of the two fights, where they truly are (fight 0 in S): units.\n"),
+    ])
+    edit("data/fight/rings.json", [
+        ("\"partGap\": 4000.0,", "\"partGap\": 3800.0,"),
+        ("\"rejoinGap\": 3000.0,", "\"rejoinGap\": 2100.0,"),
+        ("\"_partGap\": \"units: with a lock off, the rings part once the two fights' nearest bodies are this far apart along the line. The picture is split by then, and stays split while the rings are (Camera)\"",
+         "\"_partGap\": \"units: with a lock off, the rings part once the partners (the two players) are truly this far apart: where a local split would open at the latest (Camera, 2026-12-21: the widest setting's floor opens at about 3,720 along the line at tier 1), so the picture is split by then (rulings 2026-12-19 9.7, 2026-12-20 8). A rejoin never starts from farther\""),
+        ("\"_rejoinGap\": \"units: the rejoin starts once the fights' nearest bodies are truly this near (the planet's distance). Below partGap, so a pair at the line doesn't part and join on alternate ticks\"",
+         "\"_rejoinGap\": \"units: the partners' distance at which the local picture merges (Camera, 2026-12-21: just inside the widest setting's merge, about 2,170). The rejoin starts this near plus the partners' closing speed times its ease (at most partGap), so the lines meet by then; once started it finishes\""),
+    ])
+    edit("docs/architecture/rings.md", [
+        ("- **Part** (`SimRings.tick`, once a tick before the line's tick): with any lock off, the swing's motion not \"off\", and the fights' nearest bodies at least `partGap` apart along the line. The other fight takes a copy of the line, so nothing moves.",
+         "- **The partners' distance decides** (step 2b; Game Design's rulings 2026-12-19 section 9.7 and 2026-12-20 section 8): the two players' true distance on the planet, depth and all, not the fights' nearest bodies, which flit. Online and on LAN there's no split, so `partGap` (3,800) and `rejoinGap` (2,100) stand for where a local split would open and merge: Camera's numbers, just past the widest setting's open (about 3,720, the floor) and just inside its merge (about 2,170).\n"
+         "- **Part** (`SimRings.tick`, once a tick before the line's tick): with any lock off, the swing's motion not \"off\", and the partners at least `partGap` apart. The other fight takes a copy of the line, so nothing moves."),
+        ("- **Rejoin**: once the fights are truly within `rejoinGap`, with a lock off, the ring of the player who unlocked last eases onto the other's.",
+         "- **Rejoin**: with a lock off, once the partners are within `rejoinGap` plus their current closing speed times the rejoin's ease for the angle between the lines (the angle at `rate`, plus the ramps: at most about 3.3 s), never from farther than `partGap`. No lead while they fly apart. Once started, a rejoin finishes, and the rings part again only at `partGap`, so they can't flicker. The ring of the player who unlocked last eases onto the other's."),
+        ("## Hash and snapshots\n",
+         "**Counts for QA** (hashed with the switch on): `rejoinStarts`, `rejoinJoins`, and `lateJoins`, the rejoins that joined with the partners already nearer than `rejoinGap` (accepted online; locally the picture's merge waits). A rejoin is never undone, so started minus joined is at most the one in progress.\n"
+         "\n"
+         "## Hash and snapshots\n"),
+        ("With the switch on it adds `split`, `parted`, `merged`, each lock, unlock tick and tap, and `rejoining`.",
+         "With the switch on it adds `split`, `parted`, `merged`, each lock, unlock tick and tap, `rejoining`, the partners' last distance and the three counts."),
+    ])
+
+edit("sim/core/tools/rings_check.gd", [
+    ("## - with the juggle on (step 2), a join carries a juggled body of the moved fight across: the rings join with it in the air,\n",
+     "## - the partners' distance decides (step 2b): the rings part with the partners apart though the fights' nearest bodies are near; a rejoin\n"
+     "##   waits at a distance between the merge and the parting while the partners stand still, starts there once they close fast, and,\n"
+     "##   once started, finishes though they turn and fly apart; started and joined counts agree\n"
+     "## - with the juggle on (step 2), a join carries a juggled body of the moved fight across: the rings join with it in the air,\n"),
+    ("## Degrees between the two fights' lines (fight 0 in S).\n",
+     "## Rings step 2b, four idle players on one line, fight 1 placed along it from fight 0's player: the partners' distance decides the parting, and\n"
+     "## a rejoin starts early only while they close, then finishes. Each partner of fight 1 is moved by hand (idle players don't).\n"
+     "func _partners(seed: int, log_: Array) -> void:\n"
+     "\tvar S := SimCore.createSim()\n"
+     "\tSimCore.newMatch(S, seed, {\"p1\": false, \"p2\": false, \"p3\": false, \"p4\": false}, {\"intro\": false, \"fights\": 2, \"cross\": true, \"horde\": false, \"rings\": true})\n"
+     "\tvar pg: float = SimRings.num(\"partGap\", 4000.0)\n"
+     "\tvar rg: float = SimRings.num(\"rejoinGap\", 3000.0)\n"
+     "\tSimRings.lock(S, 0, false)\n"
+     "\tSimRings.lock(S, 1, false)\n"
+     "\tvar P0 = S.fighters[0]\n"
+     "\tvar f1: Array = S.stage.fights[1].fighters\n"
+     "\t# the partners far apart, the fights' nearest bodies near: fight 0's second body and fight 1's second stand 100 apart between them\n"
+     "\tS.fighters[1].x = SimWrap.wrap(P0.x + 2500.0)\n"
+     "\tf1[0].x = SimWrap.wrap(P0.x + pg + 500.0)\n"
+     "\tf1[1].x = SimWrap.wrap(P0.x + 2600.0)\n"
+     "\tfor f in [S.fighters[0], S.fighters[1], f1[0], f1[1]]:\n"
+     "\t\tf.vx = 0.0\n"
+     "\t\tf.z = 0.0\n"
+     "\t\tf.y = WorldTerrain.groundY(S, f.x) + 300.0   # in the air: the swing law slows a turn under standing bodies, and idle ones never fly\n"
+     "\t\tf.vy = 0.0\n"
+     "\tSimCore.step(S)\n"
+     "\tvar partedOk: bool = S.stage.split and S.stage.parted == 1\n"
+     "\tlog_.append(\"partners: parted %s with the partners %.0f apart and the nearest bodies 100\" % [partedOk, pg + 500.0])\n"
+     "\tok(partedOk, \"the partners' distance decides: the rings part with the partners past partGap though the fights' nearest bodies are near\")\n"
+     "\tif not partedOk:\n"
+     "\t\tSimCore.dispose(S)\n"
+     "\t\treturn\n"
+     "\t# fight 1's ring turns 30 degrees about its player, then its partner is set between the merge and the parting, still\n"
+     "\tSimStage.enter(S, 1)\n"
+     "\tSimSwing.ask(S, {\"deg\": 30.0, \"cause\": \"launch\", \"pivotX\": S.fighters[0].x})\n"
+     "\tSimStage.enter(S, 0)\n"
+     "\tfor t in range(150):\n"
+     "\t\tSimCore.step(S)\n"
+     "\tvar mid: float = (rg + pg) * 0.5\n"
+     "\tvar Q = f1[0]\n"
+     "\tSimRings.standIn(S, Q)\n"
+     "\tvar way: float = signf(SimWrap.sdx(P0.x, SimRings.sx))\n"
+     "\tvar d0: float = SimRings._partnersTrue(S)\n"
+     "\tQ.x = SimWrap.wrap(Q.x - way * (d0 - mid))   # (along his line, near fight 0's here: about the true distance)\n"
+     "\tS.stage.partnersLast = -1.0   # (the hand's move isn't a closing speed)\n"
+     "\t# the rings' tick alone (SimRings.tick, as SimCore runs it, fight 0 in S), so nothing but the hand moves the partners\n"
+     "\tvar still: int = 0\n"
+     "\tfor t in range(90):\n"
+     "\t\tSimRings.tick(S)\n"
+     "\t\tif S.stage.rejoining >= 0:\n"
+     "\t\t\tbreak\n"
+     "\t\tstill += 1\n"
+     "\tvar dStill: float = SimRings._partnersTrue(S)\n"
+     "\tok(S.stage.rejoining < 0 and still == 90 and dStill > rg and dStill < pg, \"a rejoin waits while the partners stand %.0f apart, between the merge (%.0f) and the parting (%.0f) (%d ticks)\" % [dStill, rg, pg, still])\n"
+     "\t# fight 1's partner closes at 1,200 units a second: the lead (closing x the ease) brings the start out to him\n"
+     "\tvar startT: int = -1\n"
+     "\tvar startD: float = -1.0\n"
+     "\tfor t in range(60):\n"
+     "\t\tQ.x = SimWrap.wrap(Q.x - way * 20.0)\n"
+     "\t\tSimRings.tick(S)\n"
+     "\t\tif S.stage.rejoining >= 0:\n"
+     "\t\t\tstartT = t\n"
+     "\t\t\tstartD = SimRings._partnersTrue(S)\n"
+     "\t\t\tbreak\n"
+     "\tok(startT >= 0 and startT <= 3 and startD > rg, \"closing fast, the rejoin starts at once from farther than the merge distance (tick %d, %.0f apart)\" % [startT, startD])\n"
+     "\t# once started it finishes: fight 1's partner turns and flies away\n"
+     "\tvar joinT: int = -1\n"
+     "\tfor t in range(600):\n"
+     "\t\tvar x2: float = SimWrap.wrap(Q.x + way * 10.0)\n"
+     "\t\tQ.vx = 0.0\n"
+     "\t\tSimCore.step(S)   # (whole ticks now: the rejoin's ease is the rings' own swing)\n"
+     "\t\tQ.x = x2\n"
+     "\t\tif not S.stage.split:\n"
+     "\t\t\tjoinT = t\n"
+     "\t\t\tbreak\n"
+     "\t\tif S.stage.rejoining < 0:\n"
+     "\t\t\tbreak\n"
+     "\tlog_.append(\"partners: waited %d ticks %.0f apart; closing, the rejoin started at tick %d %.0f apart; flying apart, joined after %d; starts %d, joins %d, late %d\" % [still, dStill, startT, startD, joinT, S.stage.rejoinStarts, S.stage.rejoinJoins, S.stage.lateJoins])\n"
+     "\tok(joinT >= 0 and S.stage.rejoinStarts == 1 and S.stage.rejoinJoins == 1, \"once started, a rejoin finishes though the partners fly apart (joined after %d; started %d, joined %d)\" % [joinT, S.stage.rejoinStarts, S.stage.rejoinJoins])\n"
+     "\tSimCore.dispose(S)\n"
+     "\n"
+     "\n"
+     "## Degrees between the two fights' lines (fight 0 in S).\n"),
+    ("\t_jugJoin(7, la)\n",
+     "\t_jugJoin(7, la)\n"
+     "\tif not neg:\n"
+     "\t\t_partners(7, la)\n"),
+])
+print("step 2b edit applied" + (" (the rows only)" if rowsOnly else ""))

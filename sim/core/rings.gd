@@ -158,8 +158,9 @@ static func part(S: SimState) -> bool:
 
 ## Every fight back on fight k's line. Each body and shot of the others keeps its true place on the planet: its strip x and
 ## depth in fight k's line, from its planet point (the lines coincide at a merge, so its depth there is a residual the plane's
-## ease takes out); its speed and facing along the line turn with the line if the two run opposite ways. Refused (false)
-## while a beam is in flight, a body is in a launch or a rush, or a swing is turning a line that goes.
+## ease takes out); its speed and facing along the line, and its speed in depth, turn with the line if the two run opposite
+## ways. A juggled body's arc goes on from there in fight k's terms (_carryArc). Refused (false) while a beam is in flight, a
+## body is in a launch or a rush, or a swing is turning a line that goes.
 static func merge(S: SimState, k: int) -> bool:
 	if not split(S):
 		return false
@@ -173,7 +174,7 @@ static func merge(S: SimState, k: int) -> bool:
 		if beams.size() > 0 or (i != k and sw != null and sw.active):
 			return false
 		for f in bodies:
-			if f.state == "launched" or f.state == "juggled" or f.rush != null:   # (a juggled body's arc is in its line's terms: sim/core/juggle.gd)
+			if f.state == "launched" or f.rush != null:
 				return false
 	SimStage.enter(S, k)
 	for i in range(st.fights.size()):
@@ -188,12 +189,16 @@ static func merge(S: SimState, k: int) -> bool:
 			_at(S.frame, fr, f.aimX0, z0)
 			f.aimX0 = sx
 			_carryFrom(S, fr, f.x, z0)
-			if along < 0.0:
+			var turn: bool = along < 0.0
+			if turn:
 				f.vx = -f.vx
+				f.vz = -f.vz   # (the lines run opposite ways: depth's way turns with them)
 				f.face = -f.face
 			f.x = sx
 			f.z = sz if S.depthOn else 0.0   # the residual off the line: the plane's ease takes it out, and with depth off there's none to keep
 			f.zT = 0.0
+			if f.jug != null and f.state == "juggled" and blind != 1:
+				_carryArc(f, turn)
 		for sh in r.shots:
 			_at(S.frame, fr, sh.x0, sh.z)
 			sh.x0 = sx
@@ -212,11 +217,32 @@ static func merge(S: SimState, k: int) -> bool:
 	return true
 
 
+## A juggled body carried at a join (rings step 2: Game Design's bound on 9.7, before the rings and the juggle are on together;
+## in two-seat Pile-On a juggle is nearly always in the air). In the air, its arc starts again where it now is on the joined
+## line, flying as it was: its height and its speed at this point of the arc kept, the parts along the line and in depth turned
+## if the lines run opposite ways. The hang's pace, its forecast landing and its counts run on, since the path is the same.
+## Lying, or in a slam's straight fall, its place is all it has.
+static func _carryArc(f, turn: bool) -> void:
+	var j = f.jug
+	if j.phase != SimJuggle.AIR:
+		return
+	var s: float = -1.0 if turn else 1.0
+	j.vy = j.vy - j.g * j.tau
+	j.vx = j.vx * s
+	j.vz = j.vz * s
+	j.x0 = f.x
+	j.y0 = f.y
+	j.z0 = f.z
+	j.tau = 0.0
+	j.way = j.way * s
+	f.spin = f.spin * s   # (its tumble turns with its way)
+
+
 # ---------------------------------------------------------------------------------------------------- the stand-ins
 
 ## Where body f, of any fight, truly stands in the line of the fight in S: sx (strip x) and sz (depth, his distance off this
 ## line). His own fight's body, or any body while the rings are one, stands where he is. Writes nothing.
-static var blind: int = 0   # tests only (rings_check --negative-control): 1, a stand-in is the body's own line's numbers
+static var blind: int = 0   # tests only (rings_check --negative-control): 1, a stand-in is the body's own line's numbers, and a join leaves a juggled body's arc in them
 
 
 static func standIn(S: SimState, f) -> void:
@@ -318,15 +344,22 @@ static func tap(S: SimState, i: int) -> void:
 
 
 ## The rings' tick, once a tick before the line's (SimCore._stepFights), with fight 0 in S: part, follow, rejoin, join.
+## The partners' true distance decides (rulings 9.7, and 12-20 section 8: online and on LAN there's no split, so the rings part where a local
+## split would open and rejoin before it would merge): part at partGap; rejoin from rejoinGap plus what the partners close during the ease.
 static func tick(S: SimState) -> void:
 	var st = S.stage
+	var pd: float = _partnersTrue(S)
+	var closing: float = maxf(0.0, (st.partnersLast - pd) / SimConst.DT) if st.partnersLast >= 0.0 else 0.0   # units a second; none while they fly apart
+	st.partnersLast = pd
 	if not st.split:
 		if (not bool(st.locks[0]) or not bool(st.locks[1])) and S.swing != null and S.swing.motion != "off" \
-				and SimStage.gap(S) >= num("partGap", 4000.0):
+				and pd >= num("partGap", 4000.0):
 			part(S)
 		return
-	if st.rejoining < 0 and _gapTrue(S) <= num("rejoinGap", 3000.0) and not (bool(st.locks[0]) and bool(st.locks[1])):
+	if st.rejoining < 0 and not (bool(st.locks[0]) and bool(st.locks[1])) \
+			and pd <= minf(num("partGap", 4000.0), num("rejoinGap", 3000.0) + closing * _easeSecs(S)):   # never from farther than the parting: a finished join can't part at once
 		st.rejoining = 0 if int(st.unlockT[0]) > int(st.unlockT[1]) else 1   # the ring of the player who unlocked last eases onto the other's
+		st.rejoinStarts += 1
 		st.tapping[0] = false
 		st.tapping[1] = false
 	var was: int = st.cur
@@ -350,7 +383,12 @@ static func tick(S: SimState) -> void:
 			k = 1 - st.rejoining
 		elif bool(st.tapping[0]) != bool(st.tapping[1]):
 			k = 1 if bool(st.tapping[0]) else 0   # the tapped-to ring stays
+		var fromRejoin: bool = st.rejoining >= 0
 		if merge(S, k):
+			if fromRejoin:
+				st.rejoinJoins += 1
+				if pd < num("rejoinGap", 3000.0):
+					st.lateJoins += 1   # the partners passed the merge distance before the lines met (online: accepted; local: the picture waits)
 			st.rejoining = -1
 			st.tapping[0] = false
 			st.tapping[1] = false
@@ -369,6 +407,34 @@ static func tick(S: SimState) -> void:
 static func _partner(S: SimState, i: int):
 	var j: int = 1 - i
 	return S.fighters[0] if j == S.stage.cur else S.stage.fights[j].fighters[0]
+
+
+## The partners' true distance (fight 0 in S): each fight's player (its first body), the other's where he truly stands. Units, depth and all.
+static func _partnersTrue(S: SimState) -> float:
+	var a = _partner(S, 1)   # fight 0's player (the partner of fight 1's)
+	standIn(S, _partner(S, 0))   # ... and fight 1's, where he truly stands
+	var dx: float = SimWrap.sdx(a.x, sx)
+	var dz: float = sz - a.z
+	return sqrt(dx * dx + dz * dz)
+
+
+## The rejoin's ease for the angle between the two lines (fight 0 in S), seconds: the angle at the ring's rate, plus its ramps in and out
+## (the cause's, which falls back to the launch's), as SimSwing plans it. At most about 3.3 s (90 degrees).
+static func _easeSecs(S: SimState) -> float:
+	var st = S.stage
+	_normal(S.frame if st.cur == 0 else st.fights[0].line.frame)
+	var ax: float = nx
+	var ay: float = ny
+	var az: float = nz
+	_normal(S.frame if st.cur == 1 else st.fights[1].line.frame)
+	var d: float = absf(ax * nx + ay * ny + az * nz)
+	var cx: float = ay * nz - az * ny
+	var cy: float = az * nx - ax * nz
+	var cz: float = ax * ny - ay * nx
+	var deg: float = WorldPlanet.atan2f(sqrt(cx * cx + cy * cy + cz * cz), d) * 180.0 / SimMathx.PI
+	var sd: Dictionary = SimSwing.data()
+	var c: Dictionary = sd.causes.get("ring", sd.causes.launch)
+	return deg / maxf(num("rate", 30.0), 1.0) + (float(c.get("in", 20.0)) + float(c.get("out", 10.0))) * 0.5 * SimConst.DT
 
 
 ## The nearest two bodies of the two fights, where they truly are (fight 0 in S): units.

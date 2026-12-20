@@ -1,0 +1,186 @@
+"""carry_edit.py <tree> [--row-only]: rings step 2 (Game Design's bound on rulings-2026-12-19 section 9.7, 2026-12-21): a join carries a
+juggled body across, its true place and speed kept and its arc re-expressed on the joined line, where step 1 waited for it to land.
+A carried body's depth speed turns with the line too. rings_check gains the row; its negative control (blind) skips the re-expression.
+--row-only writes the row alone (to show it fails on HEAD's code). Each edit must match exactly once."""
+import sys
+
+T = sys.argv[1].rstrip("/") + "/"
+rowOnly = "--row-only" in sys.argv
+
+
+def edit(path, pairs):
+    p = T + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for old, new in pairs:
+        n = s.count(old)
+        if n != 1:
+            sys.exit("%s: %d matches for %r" % (path, n, old[:90]))
+        s = s.replace(old, new)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("edited", path, len(pairs))
+
+
+if not rowOnly:
+    edit("sim/core/rings.gd", [
+        ("## depth in fight k's line, from its planet point (the lines coincide at a merge, so its depth there is a residual the plane's\n"
+         "## ease takes out); its speed and facing along the line turn with the line if the two run opposite ways. Refused (false)\n"
+         "## while a beam is in flight, a body is in a launch or a rush, or a swing is turning a line that goes.\n",
+         "## depth in fight k's line, from its planet point (the lines coincide at a merge, so its depth there is a residual the plane's\n"
+         "## ease takes out); its speed and facing along the line, and its speed in depth, turn with the line if the two run opposite\n"
+         "## ways. A juggled body's arc goes on from there in fight k's terms (_carryArc). Refused (false) while a beam is in flight, a\n"
+         "## body is in a launch or a rush, or a swing is turning a line that goes.\n"),
+        ("\t\t\tif f.state == \"launched\" or f.state == \"juggled\" or f.rush != null:   # (a juggled body's arc is in its line's terms: sim/core/juggle.gd)\n",
+         "\t\t\tif f.state == \"launched\" or f.rush != null:\n"),
+        ("\t\t\t_carryFrom(S, fr, f.x, z0)\n"
+         "\t\t\tif along < 0.0:\n"
+         "\t\t\t\tf.vx = -f.vx\n"
+         "\t\t\t\tf.face = -f.face\n"
+         "\t\t\tf.x = sx\n"
+         "\t\t\tf.z = sz if S.depthOn else 0.0   # the residual off the line: the plane's ease takes it out, and with depth off there's none to keep\n"
+         "\t\t\tf.zT = 0.0\n",
+         "\t\t\t_carryFrom(S, fr, f.x, z0)\n"
+         "\t\t\tvar turn: bool = along < 0.0\n"
+         "\t\t\tif turn:\n"
+         "\t\t\t\tf.vx = -f.vx\n"
+         "\t\t\t\tf.vz = -f.vz   # (the lines run opposite ways: depth's way turns with them)\n"
+         "\t\t\t\tf.face = -f.face\n"
+         "\t\t\tf.x = sx\n"
+         "\t\t\tf.z = sz if S.depthOn else 0.0   # the residual off the line: the plane's ease takes it out, and with depth off there's none to keep\n"
+         "\t\t\tf.zT = 0.0\n"
+         "\t\t\tif f.jug != null and f.state == \"juggled\" and blind != 1:\n"
+         "\t\t\t\t_carryArc(f, turn)\n"),
+        ("# ---------------------------------------------------------------------------------------------------- the stand-ins\n",
+         "## A juggled body carried at a join (rings step 2: Game Design's bound on 9.7, before the rings and the juggle are on together;\n"
+         "## in two-seat Pile-On a juggle is nearly always in the air). In the air, its arc starts again where it now is on the joined\n"
+         "## line, flying as it was: its height and its speed at this point of the arc kept, the parts along the line and in depth turned\n"
+         "## if the lines run opposite ways. The hang's pace, its forecast landing and its counts run on, since the path is the same.\n"
+         "## Lying, or in a slam's straight fall, its place is all it has.\n"
+         "static func _carryArc(f, turn: bool) -> void:\n"
+         "\tvar j = f.jug\n"
+         "\tif j.phase != SimJuggle.AIR:\n"
+         "\t\treturn\n"
+         "\tvar s: float = -1.0 if turn else 1.0\n"
+         "\tj.vy = j.vy - j.g * j.tau\n"
+         "\tj.vx = j.vx * s\n"
+         "\tj.vz = j.vz * s\n"
+         "\tj.x0 = f.x\n"
+         "\tj.y0 = f.y\n"
+         "\tj.z0 = f.z\n"
+         "\tj.tau = 0.0\n"
+         "\tj.way = j.way * s\n"
+         "\tf.spin = f.spin * s   # (its tumble turns with its way)\n"
+         "\n"
+         "\n"
+         "# ---------------------------------------------------------------------------------------------------- the stand-ins\n"),
+        ("static var blind: int = 0   # tests only (rings_check --negative-control): 1, a stand-in is the body's own line's numbers\n",
+         "static var blind: int = 0   # tests only (rings_check --negative-control): 1, a stand-in is the body's own line's numbers, and a join leaves a juggled body's arc in them\n"),
+    ])
+    edit("docs/architecture/rings.md", [
+        ("Refused while a beam is out or a body is launched, juggled or rushing. Every body and shot of the other fight keeps its true place: its strip x from its planet point in the staying line, its speed and facing turned if the lines run opposite ways, and its depth kept with depth on (the plane's ease takes it out) or set to 0 with depth off.",
+         "Refused while a beam is out or a body is launched or rushing. Every body and shot of the other fight keeps its true place: its strip x from its planet point in the staying line, its speed (along the line and in depth) and facing turned if the lines run opposite ways, and its depth kept with depth on (the plane's ease takes it out) or set to 0 with depth off.\n"
+         "- **A juggled body at a join** (step 2, Game Design's bound before the rings and the juggle are on together): carried, not waited for. In the air, its arc starts again where it now stands on the joined line, at its height and with its speed at that point of the arc, turned if the lines run opposite ways (`SimRings._carryArc`). The hang's pace, the forecast landing and the counts run on, since the path is the same. Lying or in a slam's fall, its place is all it has. (Step 1 refused the join while a body was juggled.)"),
+    ])
+
+edit("sim/core/tools/rings_check.gd", [
+    ("## - the whole run twice gives one hash; a setup's \"rings\": false is the data's off\n",
+     "## - the whole run twice gives one hash; a setup's \"rings\": false is the data's off\n"
+     "## - with the juggle on (step 2), a join carries a juggled body of the moved fight across: the rings join with it in the air,\n"
+     "##   its place and its motion run on through the join without a jump, and it lands when its arc said it would\n"),
+    ("## to see it. It runs only the rows blind stand-ins break (the main run once and the two off the line), to keep CI short.\n",
+     "## to see it (blind, a join also leaves a juggled body's arc in its old line's numbers). It runs only the rows blindness breaks\n"
+     "## (the main run once, the two off the line and the juggled join), to keep CI short.\n"),
+    ("## Degrees between the two fights' lines (fight 0 in S).\n",
+     "## Rings step 2: the rings part, fight 1's ring turns 40 degrees and fight 0's 25 the other way (each about its own player, so\n"
+     "## their strips differ), both fights are brought to the crossing (as _run's rejoin), and once the rejoin's ease has the\n"
+     "## lines within 6 degrees fight 1's second body is sent on a long arc (the juggle's switch set for this match: no two-fight\n"
+     "## match runs it yet; four idle players, so nothing but the rings and the arc moves it). Watched in planet terms each tick: its\n"
+     "## place and height, so a jump at the join shows.\n"
+     "func _jugJoin(seed: int, log_: Array) -> void:\n"
+     "\tvar S := SimCore.createSim()   # four idle players: the two-fight director knows nothing of the juggle and would take the body into an exchange\n"
+     "\tSimCore.newMatch(S, seed, {\"p1\": false, \"p2\": false, \"p3\": false, \"p4\": false}, {\"intro\": false, \"fights\": 2, \"cross\": true, \"horde\": false, \"rings\": true})\n"
+     "\tS.jugOn = true\n"
+     "\tSimRings.lock(S, 0, false)\n"
+     "\tSimRings.lock(S, 1, false)\n"
+     "\t_apart(S)\n"
+     "\tSimCore.step(S)\n"
+     "\tif not S.stage.split:\n"
+     "\t\tok(false, \"juggled join: the rings part\")\n"
+     "\t\tSimCore.dispose(S)\n"
+     "\t\treturn\n"
+     "\tSimStage.enter(S, 1)\n"
+     "\tSimSwing.ask(S, {\"deg\": 40.0, \"cause\": \"launch\", \"pivotX\": S.fighters[0].x})\n"
+     "\tSimStage.enter(S, 0)\n"
+     "\tSimSwing.ask(S, {\"deg\": -25.0, \"cause\": \"launch\", \"pivotX\": S.fighters[0].x})   # fight 0's ring turns too, about its own player: the two lines' strips then differ at the join\n"
+     "\tfor t in range(240):\n"
+     "\t\tSimCore.step(S)\n"
+     "\tSimRings._normal(S.frame)\n"
+     "\tvar a := Vector3(SimRings.nx, SimRings.ny, SimRings.nz)\n"
+     "\tSimRings._normal(S.stage.fights[1].line.frame)\n"
+     "\tvar b := Vector3(SimRings.nx, SimRings.ny, SimRings.nz)\n"
+     "\tvar c: Vector3 = a.cross(b).normalized()\n"
+     "\tSimField.stripIn(S.frame, c.x, c.y, c.z)\n"
+     "\tvar xa: float = SimField.sx\n"
+     "\tSimField.stripIn(S.stage.fights[1].line.frame, c.x, c.y, c.z)\n"
+     "\tvar xb: float = SimField.sx\n"
+     "\tvar k: int = 0\n"
+     "\tfor f in S.fighters:\n"
+     "\t\tf.x = SimWrap.wrap(xa - 200.0 * k)\n"
+     "\t\tf.vx = 0.0\n"
+     "\t\tk += 1\n"
+     "\tk = 0\n"
+     "\tfor g in S.stage.fights[1].fighters:\n"
+     "\t\tg.x = SimWrap.wrap(xb + 400.0 + 200.0 * k)\n"
+     "\t\tg.vx = 0.0\n"
+     "\t\tk += 1\n"
+     "\tvar J = S.stage.fights[1].fighters[1]\n"
+     "\tvar sent: bool = false\n"
+     "\tvar joinT: int = -1\n"
+     "\tvar airAtJoin: bool = false\n"
+     "\tvar due: int = -1\n"
+     "\tvar landT: int = -1\n"
+     "\tvar P: Array = []   # [planet point, height] after each tick\n"
+     "\tfor t in range(900):\n"
+     "\t\tif not sent and S.stage.split and S.stage.rejoining >= 0 and _apartDeg(S) < 6.0:   # the rejoin's ease nearly done: the arc spans the join\n"
+     "\t\t\tSimStage.enter(S, 1)\n"
+     "\t\t\tsent = SimJuggle.send(S, J, 250.0 * signf(J.face if J.face != 0.0 else 1.0), 2000.0)\n"
+     "\t\t\tSimStage.enter(S, 0)\n"
+     "\t\tvar was: bool = S.stage.split\n"
+     "\t\tSimCore.step(S)\n"
+     "\t\tvar fr = S.stage.fights[1].line.frame if S.stage.split else S.frame\n"
+     "\t\tif sent:\n"
+     "\t\t\tP.append([_pt(fr, J.x, J.z), J.y])\n"
+     "\t\tif was and not S.stage.split and joinT < 0:\n"
+     "\t\t\tjoinT = P.size() - 1\n"
+     "\t\t\tairAtJoin = J.state == \"juggled\" and J.jug != null and J.jug.phase == SimJuggle.AIR\n"
+     "\t\t\tdue = joinT + (J.jug.left if J.jug != null else 0)\n"
+     "\t\tif joinT >= 0 and landT < 0 and J.jug != null and J.jug.lands > 0:\n"
+     "\t\t\tlandT = P.size() - 1\n"
+     "\t\tif landT >= 0 and P.size() > landT + 2:\n"
+     "\t\t\tbreak\n"
+     "\tvar worst: float = -1.0\n"
+     "\tif joinT >= 2 and P.size() > joinT + 1:\n"
+     "\t\tvar R: float = SimField.R\n"
+     "\t\tvar vb: Vector3 = (P[joinT - 1][0] - P[joinT - 2][0]) * R\n"
+     "\t\tvar vj: Vector3 = (P[joinT][0] - P[joinT - 1][0]) * R\n"
+     "\t\tvar hb: float = float(P[joinT - 1][1]) - float(P[joinT - 2][1])\n"
+     "\t\tvar hj: float = float(P[joinT][1]) - float(P[joinT - 1][1])\n"
+     "\t\tworst = maxf((vj - vb).length(), absf(hj - hb))\n"
+     "\tlog_.append(\"juggled join: sent %s, joined at %d with it in the air %s; its motion across the join off by %.2f units a tick; landed at %d, due %d\" % [sent, joinT, airAtJoin, worst, landT, due])\n"
+     "\tok(sent and joinT >= 0 and airAtJoin and S.stage.merged == 1, \"with the juggle on, the rings join with a body of the moved fight in the air (sent %s, joined at %d, in the air %s)\" % [sent, joinT, airAtJoin])\n"
+     "\tok(worst >= 0.0 and worst <= 3.0, \"... its place and height run on through the join without a jump (its motion off by %.2f units a tick)\" % worst)\n"
+     "\tok(landT >= 0 and absi(landT - due) <= 2, \"... and it lands when its arc said it would (at %d, due %d)\" % [landT, due])\n"
+     "\tSimCore.dispose(S)\n"
+     "\n"
+     "\n"
+     "## Degrees between the two fights' lines (fight 0 in S).\n"),
+    ("\tvar la: Array = []\n"
+     "\tvar a: String = _run(7, la)\n"
+     "\tfor l in la:\n"
+     "\t\tprint(\"  \" + l)\n",
+     "\tvar la: Array = []\n"
+     "\tvar a: String = _run(7, la)\n"
+     "\t_jugJoin(7, la)\n"
+     "\tfor l in la:\n"
+     "\t\tprint(\"  \" + l)\n"),
+])
+print("carry edit applied" + (" (the row only)" if rowOnly else ""))

@@ -376,6 +376,7 @@ static func collect(S: SimState) -> Array:
 		for i in range(S.stage.locks.size()):
 			v.append(bool(S.stage.locks[i])); v.append(float(S.stage.unlockT[i])); v.append(bool(S.stage.tapping[i]))
 		v.append(float(S.stage.rejoining))
+		v.append(S.stage.partnersLast); v.append(float(S.stage.rejoinStarts)); v.append(float(S.stage.rejoinJoins)); v.append(float(S.stage.lateJoins))
 	return v
 
 

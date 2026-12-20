@@ -1038,6 +1038,10 @@ class Stage:
 	var unlockT: Array = [-1, -1]      # ... the tick each was last unlocked: the ring of the player who unlocked last eases onto the other's
 	var tapping: Array = [false, false] # ... a tap's swing is out (SimRings.tap): the lines coinciding then join the rings
 	var rejoining: int = -1    # ... the fight whose ring is easing onto the other's before the picture merges, -1 for none
+	var partnersLast: float = -1.0   # ... the partners' true distance a tick ago (SimRings.tick): their closing speed; -1 before the first
+	var rejoinStarts: int = 0  # ... rejoins started (rulings 9.7: each one finishes)
+	var rejoinJoins: int = 0   # ... rejoins that joined
+	var lateJoins: int = 0     # ... rejoins that joined with the partners already nearer than the merge distance (accepted online; QA reports them)
 
 
 ## A hit from one fight on a body of another (sim/core/cross.gd), waiting for his fight's next live tick.
