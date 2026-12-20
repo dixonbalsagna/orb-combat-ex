@@ -1,0 +1,14 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -734,6 +734,10 @@
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control'
+       - name: Field static check, negative control (a levelled floor bounded as before must be seen read above the table)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/field_static_check.gd -- --negative-control-ceil'
++      - name: Pose index check (the swing's pose list from its index is the walk's, bit for bit, on three planets and through swinging city matches; Simulation, swing-index; about 1 min)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd'
++      - name: Pose index check, negative control (cells with no radius must miss buildings)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd -- --negative-control'
+ 
+   # Added 2026-12-12: Encounter's runner out of godot-parity (31 minutes of 30), Animation's two, and every UI step out of godot-audio-vfx (23 minutes of 20).
+   godot-director:

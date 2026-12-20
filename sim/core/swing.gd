@@ -197,7 +197,20 @@ static func clampNow(S: SimState) -> void:
 
 ## On the ground, or on the water's floor (Game Design's table: the floor counts).
 static func _standing(S: SimState, f) -> bool:
-	return f.state != "launched" and f.y <= SimFighter.floorFor(S, f, f.x, f.z) + 1.0
+	if _stOn:   # a swing tick before its turn: each body's answer once (the pivot, the law, the backstop and the floor's list all ask)
+		var k: int = _stF.find(f)
+		if k >= 0:
+			return bool(_stV[k])
+	var v: bool = f.state != "launched" and f.y <= SimFighter.floorFor(S, f, f.x, f.z) + 1.0
+	if _stOn:
+		_stF.append(f)
+		_stV.append(v)
+	return v
+
+
+static var _stOn: bool = false   # (Performance's cause 2: nothing a swing tick does before its turn changes whether a body stands)
+static var _stF: Array = []
+static var _stV: Array = []
 
 
 ## Game Design's pivot: a standing fighter if exactly one stands, the midpoint if both or neither; a swing with an arrival keeps its point until it rests.
@@ -262,6 +275,9 @@ static func tick(S: SimState) -> void:
 		rest(S, int(data().causes.launch.out))
 	elif sw.restT >= 0 and sw.ticks - sw.tau > float(sw.restT - S.tick + 1):   # the law slowed it, and it's due at rest sooner than the plan ends (this tick counts: an ask's tick numbers restBy from the one before its first)
 		rest(S, maxi(1, sw.restT - S.tick + 1))
+	_stOn = true   # each body's standing read once until the turn
+	_stF.clear()
+	_stV.clear()
 	var px: float = _pivot(S)
 	var deg1: float = at(sw, sw.tau + 1.0) - at(sw, sw.tau)   # the plan's next tick, degrees
 	var want: float = deg1 * 60.0
@@ -290,11 +306,13 @@ static func tick(S: SimState) -> void:
 		var on: Array = []
 		for f in pair:
 			on.append(_standing(S, f))
+		_stOn = false   # the ground moves under them now
 		_applyTurn(S.frame, px, deg * sw.way)
 		for q in range(pair.size()):
 			if on[q]:   # standing, he stays on the ground as it moves under him, down as well as up: a free fighter has no gravity, so ground turned out from under him would leave him hanging, airborne by the law, and the swing would run at full speed that way only
 				pair[q].y = SimFighter.floorFor(S, pair[q], pair[q].x, pair[q].z)
 		_layNear(S)
+	_stOn = false
 	if sw.tau >= sw.ticks:
 		_stop(S)
 		return
@@ -655,7 +673,8 @@ static func _poseList(S: SimState) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var q: PackedFloat64Array = S.bDir
 	var n: int = S.bX.size()
-	for i in range(n):
+	var cand: PackedInt32Array = PackedInt32Array(range(n)) if ixOff else _ixCand(S, cx, cc)   # the index's candidates, in index order (Performance's cause 2)
+	for i in cand:
 		var ax: float = q[i * 3]
 		var ay: float = q[i * 3 + 1]
 		var az: float = q[i * 3 + 2]
@@ -668,6 +687,147 @@ static func _poseList(S: SimState) -> PackedInt32Array:
 		if ab >= 0 and ab < n and not out.has(ab):
 			out.append(ab)   # the building a sent body flies at: its edge is read each tick, however far
 	S.bList = out
+	return out
+
+
+## The pose list's index (Performance's cause 2, 2026-12-20): the buildings by their planet point in a fixed grid of the sphere, so a list
+## reads only the cells a centre can reach instead of every building. Six cube faces of IX_N by IX_N cells; a cell's edges are great
+## circles, so the farthest point of a cell from its middle is a corner, and a cell is read when a centre's reach plus the cell's radius
+## (corner-wise, less a margin) can reach its middle. The candidates are then tested exactly as the walk tested every building, in index
+## order, so the list is the walk's, bit for bit (sim/core/tools/pose_index_check.gd). The grid is the sphere's, made once; the buildings'
+## cells are each match's, made the first time a list is laid, for the S.bDir they were made from (it's never written, and snapshots
+## share it). Not state: nothing here is hashed or copied.
+const IX_N: int = 8
+static var _cellC := PackedFloat64Array()   # each cell's middle, a unit direction
+static var _cellK := PackedFloat64Array()   # ... the cosine of its radius, less a margin
+static var _cellS := PackedFloat64Array()   # ... and the sine
+static var _ixDir = null                    # the S.bDir the buildings' cells were made from
+static var _ixN: int = -1
+static var _ixCells: Array = []             # each cell's buildings, in index order (a PackedInt32Array each)
+static var _ixVis := PackedByteArray()
+static var ixOff: bool = false              # tests only (pose_index_check): the walk of every building, as before
+static var ixBlind: int = 0                 # tests only: 1, the cells' radius taken as nothing (some buildings missed: the check must see it)
+
+
+## A direction's cell: the face of its largest part, then where on that face.
+static func _cellOf(x: float, y: float, z: float) -> int:
+	var ax: float = absf(x)
+	var ay: float = absf(y)
+	var az: float = absf(z)
+	var f: int
+	var u: float
+	var v: float
+	if ax >= ay and ax >= az:
+		f = 0 if x >= 0.0 else 1
+		u = y / ax
+		v = z / ax
+	elif ay >= az:
+		f = 2 if y >= 0.0 else 3
+		u = x / ay
+		v = z / ay
+	else:
+		f = 4 if z >= 0.0 else 5
+		u = x / az
+		v = y / az
+	var i: int = clampi(int(floor((u + 1.0) * 0.5 * float(IX_N))), 0, IX_N - 1)
+	var j: int = clampi(int(floor((v + 1.0) * 0.5 * float(IX_N))), 0, IX_N - 1)
+	return (f * IX_N + i) * IX_N + j
+
+
+## A point of face f at (u, v), as a unit direction (into _cx, _cy, _cz).
+static var _cx: float = 0.0
+static var _cy: float = 0.0
+static var _cz: float = 0.0
+static func _facePoint(f: int, u: float, v: float) -> void:
+	var x: float
+	var y: float
+	var z: float
+	match f:
+		0: x = 1.0; y = u; z = v
+		1: x = -1.0; y = u; z = v
+		2: x = u; y = 1.0; z = v
+		3: x = u; y = -1.0; z = v
+		4: x = u; y = v; z = 1.0
+		_: x = u; y = v; z = -1.0
+	var m: float = sqrt(x * x + y * y + z * z)
+	_cx = x / m
+	_cy = y / m
+	_cz = z / m
+
+
+static func _cellsInit() -> void:
+	if _cellC.size() > 0:
+		return
+	var n: int = 6 * IX_N * IX_N
+	_cellC.resize(n * 3)
+	_cellK.resize(n)
+	_cellS.resize(n)
+	_ixVis.resize(n)
+	var h: float = 2.0 / float(IX_N)
+	for f in range(6):
+		for i in range(IX_N):
+			for j in range(IX_N):
+				var k: int = (f * IX_N + i) * IX_N + j
+				var u0: float = -1.0 + h * float(i)
+				var v0: float = -1.0 + h * float(j)
+				_facePoint(f, u0 + 0.5 * h, v0 + 0.5 * h)
+				var mx: float = _cx
+				var my: float = _cy
+				var mz: float = _cz
+				var lo: float = 1.0
+				for c in [[0.0, 0.0], [h, 0.0], [0.0, h], [h, h]]:
+					_facePoint(f, u0 + float(c[0]), v0 + float(c[1]))
+					lo = minf(lo, mx * _cx + my * _cy + mz * _cz)
+				lo -= 1.0e-6   # a margin: the test below never leans on the last bits
+				_cellC[k * 3] = mx
+				_cellC[k * 3 + 1] = my
+				_cellC[k * 3 + 2] = mz
+				_cellK[k] = lo
+				_cellS[k] = sqrt(maxf(0.0, 1.0 - lo * lo))
+
+
+## The buildings' cells for this match's planet points.
+static func _ixBuild(S: SimState) -> void:
+	_cellsInit()
+	var q: PackedFloat64Array = S.bDir
+	var n: int = S.bX.size()
+	if is_same(_ixDir, q) and _ixN == n:
+		return
+	_ixDir = q
+	_ixN = n
+	_ixCells = []
+	for k in range(_cellK.size()):
+		_ixCells.append(PackedInt32Array())
+	for i in range(n):
+		var c: int = _cellOf(q[i * 3], q[i * 3 + 1], q[i * 3 + 2])
+		var a: PackedInt32Array = _ixCells[c]
+		a.append(i)
+		_ixCells[c] = a
+
+
+## The candidates for centres cx (directions) and cc (the cosines of their reaches): every building of every cell a centre can reach,
+## in index order.
+static func _ixCand(S: SimState, cx: PackedFloat64Array, cc: PackedFloat64Array) -> PackedInt32Array:
+	_ixBuild(S)
+	var nk: int = _cellK.size()
+	_ixVis.fill(0)
+	var out := PackedInt32Array()
+	for c in range(cc.size()):
+		var cr: float = cc[c]
+		var sr: float = sqrt(maxf(0.0, 1.0 - cr * cr))
+		var x: float = cx[c * 3]
+		var y: float = cx[c * 3 + 1]
+		var z: float = cx[c * 3 + 2]
+		for k in range(nk):
+			if _ixVis[k] == 1:
+				continue
+			var ck: float = 1.0 if ixBlind == 1 else _cellK[k]
+			var sk: float = 0.0 if ixBlind == 1 else _cellS[k]
+			var d: float = x * _cellC[k * 3] + y * _cellC[k * 3 + 1] + z * _cellC[k * 3 + 2]
+			if cr < -ck or d >= cr * ck - sr * sk - 1.0e-6:   # (a reach and a radius past half the sphere reach every cell)
+				_ixVis[k] = 1
+				out.append_array(_ixCells[k])
+	out.sort()
 	return out
 
 

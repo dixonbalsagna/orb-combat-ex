@@ -1,0 +1,408 @@
+diff --git a/sim/core/swing.gd b/sim/core/swing.gd
+index cd293de..478d334 100644
+--- a/sim/core/swing.gd
++++ b/sim/core/swing.gd
+@@ -197,7 +197,20 @@ static func clampNow(S: SimState) -> void:
+ 
+ ## On the ground, or on the water's floor (Game Design's table: the floor counts).
+ static func _standing(S: SimState, f) -> bool:
+-	return f.state != "launched" and f.y <= SimFighter.floorFor(S, f, f.x, f.z) + 1.0
++	if _stOn:   # a swing tick before its turn: each body's answer once (the pivot, the law, the backstop and the floor's list all ask)
++		var k: int = _stF.find(f)
++		if k >= 0:
++			return bool(_stV[k])
++	var v: bool = f.state != "launched" and f.y <= SimFighter.floorFor(S, f, f.x, f.z) + 1.0
++	if _stOn:
++		_stF.append(f)
++		_stV.append(v)
++	return v
++
++
++static var _stOn: bool = false   # (Performance's cause 2: nothing a swing tick does before its turn changes whether a body stands)
++static var _stF: Array = []
++static var _stV: Array = []
+ 
+ 
+ ## Game Design's pivot: a standing fighter if exactly one stands, the midpoint if both or neither; a swing with an arrival keeps its point until it rests.
+@@ -262,6 +275,9 @@ static func tick(S: SimState) -> void:
+ 		rest(S, int(data().causes.launch.out))
+ 	elif sw.restT >= 0 and sw.ticks - sw.tau > float(sw.restT - S.tick + 1):   # the law slowed it, and it's due at rest sooner than the plan ends (this tick counts: an ask's tick numbers restBy from the one before its first)
+ 		rest(S, maxi(1, sw.restT - S.tick + 1))
++	_stOn = true   # each body's standing read once until the turn
++	_stF.clear()
++	_stV.clear()
+ 	var px: float = _pivot(S)
+ 	var deg1: float = at(sw, sw.tau + 1.0) - at(sw, sw.tau)   # the plan's next tick, degrees
+ 	var want: float = deg1 * 60.0
+@@ -290,11 +306,13 @@ static func tick(S: SimState) -> void:
+ 		var on: Array = []
+ 		for f in pair:
+ 			on.append(_standing(S, f))
++		_stOn = false   # the ground moves under them now
+ 		_applyTurn(S.frame, px, deg * sw.way)
+ 		for q in range(pair.size()):
+ 			if on[q]:   # standing, he stays on the ground as it moves under him, down as well as up: a free fighter has no gravity, so ground turned out from under him would leave him hanging, airborne by the law, and the swing would run at full speed that way only
+ 				pair[q].y = SimFighter.floorFor(S, pair[q], pair[q].x, pair[q].z)
+ 		_layNear(S)
++	_stOn = false
+ 	if sw.tau >= sw.ticks:
+ 		_stop(S)
+ 		return
+@@ -655,7 +673,8 @@ static func _poseList(S: SimState) -> PackedInt32Array:
+ 	var out := PackedInt32Array()
+ 	var q: PackedFloat64Array = S.bDir
+ 	var n: int = S.bX.size()
+-	for i in range(n):
++	var cand: PackedInt32Array = PackedInt32Array(range(n)) if ixOff else _ixCand(S, cx, cc)   # the index's candidates, in index order (Performance's cause 2)
++	for i in cand:
+ 		var ax: float = q[i * 3]
+ 		var ay: float = q[i * 3 + 1]
+ 		var az: float = q[i * 3 + 2]
+@@ -671,6 +690,147 @@ static func _poseList(S: SimState) -> PackedInt32Array:
+ 	return out
+ 
+ 
++## The pose list's index (Performance's cause 2, 2026-12-20): the buildings by their planet point in a fixed grid of the sphere, so a list
++## reads only the cells a centre can reach instead of every building. Six cube faces of IX_N by IX_N cells; a cell's edges are great
++## circles, so the farthest point of a cell from its middle is a corner, and a cell is read when a centre's reach plus the cell's radius
++## (corner-wise, less a margin) can reach its middle. The candidates are then tested exactly as the walk tested every building, in index
++## order, so the list is the walk's, bit for bit (sim/core/tools/pose_index_check.gd). The grid is the sphere's, made once; the buildings'
++## cells are each match's, made the first time a list is laid, for the S.bDir they were made from (it's never written, and snapshots
++## share it). Not state: nothing here is hashed or copied.
++const IX_N: int = 8
++static var _cellC := PackedFloat64Array()   # each cell's middle, a unit direction
++static var _cellK := PackedFloat64Array()   # ... the cosine of its radius, less a margin
++static var _cellS := PackedFloat64Array()   # ... and the sine
++static var _ixDir = null                    # the S.bDir the buildings' cells were made from
++static var _ixN: int = -1
++static var _ixCells: Array = []             # each cell's buildings, in index order (a PackedInt32Array each)
++static var _ixVis := PackedByteArray()
++static var ixOff: bool = false              # tests only (pose_index_check): the walk of every building, as before
++static var ixBlind: int = 0                 # tests only: 1, the cells' radius taken as nothing (some buildings missed: the check must see it)
++
++
++## A direction's cell: the face of its largest part, then where on that face.
++static func _cellOf(x: float, y: float, z: float) -> int:
++	var ax: float = absf(x)
++	var ay: float = absf(y)
++	var az: float = absf(z)
++	var f: int
++	var u: float
++	var v: float
++	if ax >= ay and ax >= az:
++		f = 0 if x >= 0.0 else 1
++		u = y / ax
++		v = z / ax
++	elif ay >= az:
++		f = 2 if y >= 0.0 else 3
++		u = x / ay
++		v = z / ay
++	else:
++		f = 4 if z >= 0.0 else 5
++		u = x / az
++		v = y / az
++	var i: int = clampi(int(floor((u + 1.0) * 0.5 * float(IX_N))), 0, IX_N - 1)
++	var j: int = clampi(int(floor((v + 1.0) * 0.5 * float(IX_N))), 0, IX_N - 1)
++	return (f * IX_N + i) * IX_N + j
++
++
++## A point of face f at (u, v), as a unit direction (into _cx, _cy, _cz).
++static var _cx: float = 0.0
++static var _cy: float = 0.0
++static var _cz: float = 0.0
++static func _facePoint(f: int, u: float, v: float) -> void:
++	var x: float
++	var y: float
++	var z: float
++	match f:
++		0: x = 1.0; y = u; z = v
++		1: x = -1.0; y = u; z = v
++		2: x = u; y = 1.0; z = v
++		3: x = u; y = -1.0; z = v
++		4: x = u; y = v; z = 1.0
++		_: x = u; y = v; z = -1.0
++	var m: float = sqrt(x * x + y * y + z * z)
++	_cx = x / m
++	_cy = y / m
++	_cz = z / m
++
++
++static func _cellsInit() -> void:
++	if _cellC.size() > 0:
++		return
++	var n: int = 6 * IX_N * IX_N
++	_cellC.resize(n * 3)
++	_cellK.resize(n)
++	_cellS.resize(n)
++	_ixVis.resize(n)
++	var h: float = 2.0 / float(IX_N)
++	for f in range(6):
++		for i in range(IX_N):
++			for j in range(IX_N):
++				var k: int = (f * IX_N + i) * IX_N + j
++				var u0: float = -1.0 + h * float(i)
++				var v0: float = -1.0 + h * float(j)
++				_facePoint(f, u0 + 0.5 * h, v0 + 0.5 * h)
++				var mx: float = _cx
++				var my: float = _cy
++				var mz: float = _cz
++				var lo: float = 1.0
++				for c in [[0.0, 0.0], [h, 0.0], [0.0, h], [h, h]]:
++					_facePoint(f, u0 + float(c[0]), v0 + float(c[1]))
++					lo = minf(lo, mx * _cx + my * _cy + mz * _cz)
++				lo -= 1.0e-6   # a margin: the test below never leans on the last bits
++				_cellC[k * 3] = mx
++				_cellC[k * 3 + 1] = my
++				_cellC[k * 3 + 2] = mz
++				_cellK[k] = lo
++				_cellS[k] = sqrt(maxf(0.0, 1.0 - lo * lo))
++
++
++## The buildings' cells for this match's planet points.
++static func _ixBuild(S: SimState) -> void:
++	_cellsInit()
++	var q: PackedFloat64Array = S.bDir
++	var n: int = S.bX.size()
++	if is_same(_ixDir, q) and _ixN == n:
++		return
++	_ixDir = q
++	_ixN = n
++	_ixCells = []
++	for k in range(_cellK.size()):
++		_ixCells.append(PackedInt32Array())
++	for i in range(n):
++		var c: int = _cellOf(q[i * 3], q[i * 3 + 1], q[i * 3 + 2])
++		var a: PackedInt32Array = _ixCells[c]
++		a.append(i)
++		_ixCells[c] = a
++
++
++## The candidates for centres cx (directions) and cc (the cosines of their reaches): every building of every cell a centre can reach,
++## in index order.
++static func _ixCand(S: SimState, cx: PackedFloat64Array, cc: PackedFloat64Array) -> PackedInt32Array:
++	_ixBuild(S)
++	var nk: int = _cellK.size()
++	_ixVis.fill(0)
++	var out := PackedInt32Array()
++	for c in range(cc.size()):
++		var cr: float = cc[c]
++		var sr: float = sqrt(maxf(0.0, 1.0 - cr * cr))
++		var x: float = cx[c * 3]
++		var y: float = cx[c * 3 + 1]
++		var z: float = cx[c * 3 + 2]
++		for k in range(nk):
++			if _ixVis[k] == 1:
++				continue
++			var ck: float = 1.0 if ixBlind == 1 else _cellK[k]
++			var sk: float = 0.0 if ixBlind == 1 else _cellS[k]
++			var d: float = x * _cellC[k * 3] + y * _cellC[k * 3 + 1] + z * _cellC[k * 3 + 2]
++			if cr < -ck or d >= cr * ck - sr * sk - 1.0e-6:   # (a reach and a radius past half the sphere reach every cell)
++				_ixVis[k] = 1
++				out.append_array(_ixCells[k])
++	out.sort()
++	return out
++
++
+ ## A centre of the list: its direction, and the cosine of its reach.
+ static func _centre(fr, x: float, reach: float, cx: PackedFloat64Array, cc: PackedFloat64Array) -> void:
+ 	SimField.pointIn(fr, x)
+diff --git b/sim/core/tools/pose_index_check.gd b/sim/core/tools/pose_index_check.gd
+new file mode 100644
+index 0000000..ddf2b97
+--- /dev/null
++++ b/sim/core/tools/pose_index_check.gd
+@@ -0,0 +1,150 @@
++extends SceneTree
++## The swing's pose list from its index (sim/core/swing.gd, SimSwing._ixCand; Performance's cause 2, docs/perf/rotation-drops-2026-12-19.md):
++## godot --headless --path . --script res://sim/core/tools/pose_index_check.gd
++## - on the default field world and on planets 7 and 12: for 1,000 sets of centres (one to four, anywhere on the planet, each reach from
++##   nothing to past half the sphere, the data's three among them), the buildings the index's candidates pass are exactly the buildings
++##   a walk of every one passes, in the same order
++## - a city match with a swing asked every 300 ticks, once with the index and once with the walk (SimSwing.ixOff): the pose list and the
++##   gameplay hash the same (the list at every tick, the hash every 60 ticks), in a duel and in Pile-On
++## --negative-control takes the cells' radius away (SimSwing.ixBlind): the index then misses buildings, and the checks have to see it.
++##   It runs the default world's sets only, which is where the blind index fails first (about a minute; CI's budget, 2026-12-21).
++## Each part prints its time (the machine's, not a result).
++
++const SETS: int = 1000
++
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	if not c:
++		fails += 1
++		print("FAIL  " + what)
++
++
++func _pass(S: SimState, list: PackedInt32Array, cx: PackedFloat64Array, cc: PackedFloat64Array) -> PackedInt32Array:
++	var q: PackedFloat64Array = S.bDir
++	var out := PackedInt32Array()
++	var nc: int = cc.size()
++	for i in list:
++		var ax: float = q[i * 3]
++		var ay: float = q[i * 3 + 1]
++		var az: float = q[i * 3 + 2]
++		for c in range(nc):
++			if ax * cx[c * 3] + ay * cx[c * 3 + 1] + az * cx[c * 3 + 2] >= cc[c]:
++				out.append(i)
++				break
++	return out
++
++
++func _sets(name: String, setup: Dictionary) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, setup)
++	if S.frame == null or S.bX.size() == 0:
++		ok(false, "%s: a field world with buildings" % name)
++		return
++	var n: int = S.bX.size()
++	var rng := SimRng.new(1220 + n)
++	var all := PackedInt32Array(range(n))
++	var d: Dictionary = SimSwing.data()
++	var reaches: Array = [float(d.poseReach), float(d.poseBody), float(d.poseShot), 0.0, 1.0, 20000.0, 60000.0, 90000.0]
++	var bad: int = 0
++	var met: int = 0
++	var first: String = ""
++	var t0: int = Time.get_ticks_msec()
++	for t in range(SETS):
++		var cx := PackedFloat64Array()
++		var cc := PackedFloat64Array()
++		var k: int = 1 + int(rng.next() * 4.0)
++		for c in range(k):
++			var x: float = rng.next() * SimConst.NC * SimConst.COL
++			var z: float = (rng.next() - 0.5) * 2.0 * SimField.R * 1.5
++			SimField.placeIn(S.frame, x, z)
++			cx.append(SimField.ox)
++			cx.append(SimField.oy)
++			cx.append(SimField.oz)
++			var r: float = reaches[int(rng.next() * reaches.size())] if rng.next() < 0.5 else rng.next() * 30000.0
++			cc.append(SimDetMath.cos(r / SimField.R))
++		var walk: PackedInt32Array = _pass(S, all, cx, cc)
++		var idx: PackedInt32Array = _pass(S, SimSwing._ixCand(S, cx, cc), cx, cc)
++		met += walk.size()
++		if walk != idx:
++			bad += 1
++			if first == "":
++				first = "set %d: the walk %d buildings, the index %d" % [t, walk.size(), idx.size()]
++	print("  %s: %d buildings, %d sets, %d met in all; %d differ%s (%d ms)" % [name, n, SETS, met, bad, "" if first == "" else " (" + first + ")", Time.get_ticks_msec() - t0])
++	ok(bad == 0, "%s: the index's list is the walk's, for every set (%d differ)" % [name, bad])
++	SimCore.dispose(S)
++
++
++func _stage(S: SimState) -> void:
++	var w: float = SimConst.PLANET_NC * SimConst.COL
++	var n: int = int(w / 2000.0)
++	var bins := PackedInt32Array()
++	bins.resize(n)
++	for b in S.buildings:
++		if b.alive:
++			bins[clampi(int(SimWrap.wrap(b.x) / 2000.0), 0, n - 1)] += 1
++	var best: int = 0
++	var score: int = -1
++	for i in range(n):
++		var sum: int = bins[(i + n - 1) % n] + bins[i] + bins[(i + 1) % n]
++		if sum > score:
++			score = sum
++			best = i
++	var cx: float = best * 2000.0 + 1000.0
++	var x0: float = S.fighters[0].x
++	for f in S.fighters:
++		if f.hd != null and f.out:
++			continue
++		f.x = SimWrap.wrap(cx + SimWrap.sdx(x0, f.x))
++		f.y = maxf(float(f.y), WorldTerrain.groundY(S, f.x) + 100.0)
++
++
++func _match(setup: Dictionary, walk: bool) -> Array:
++	SimSwing.ixOff = walk
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, setup)
++	var way: float = 1.0
++	var out: Array = []
++	for t in range(2400):
++		if t == 120:
++			_stage(S)
++		if t > 120 and t % 300 == 0:
++			if SimSwing.ask(S, {"deg": 90.0 * way, "cause": "launch"}):
++				way = -way
++		SimCore.step(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		out.append(str(S.bList.size()) + ":" + str(hash(S.bList)) + (":" + str(SimHash.stateHash(S).gameplay) if t % 60 == 0 else ""))   # the list every tick, the whole state every 60 (a state hash every tick was most of the check's time)
++	SimCore.dispose(S)
++	SimSwing.ixOff = false
++	return out
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
++	if neg:
++		SimSwing.ixBlind = 1
++	_sets("the default world", {"intro": false, "horde": false})
++	if neg:
++		print("pose_index_check negative control %s: cells with no radius made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
++		quit(0 if fails > 0 else 1)
++		return
++	_sets("planet 7", {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
++	_sets("planet 12", {"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
++	for c in [["a duel", {"intro": false, "horde": false}], ["Pile-On", {"intro": false, "horde": true}]]:
++		var t0: int = Time.get_ticks_msec()
++		var a: Array = _match(c[1], false)
++		var b: Array = _match(c[1], true)
++		var differ: int = 0
++		var at: int = -1
++		for t in range(a.size()):
++			if a[t] != b[t]:
++				differ += 1
++				if at < 0:
++					at = t
++		print("  %s in the city, swings every 300 ticks: %d ticks, %d differ%s (%d ms, both runs)" % [c[0], a.size(), differ, "" if at < 0 else " (first at %d)" % at, Time.get_ticks_msec() - t0])
++		ok(differ == 0, "%s: the pose list (every tick) and the hash (every 60) with the index are the walk's" % c[0])
++	print("POSE INDEX CHECK: %d failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git b/docs/architecture/swing-pose-index.md b/docs/architecture/swing-pose-index.md
+new file mode 100644
+index 0000000..a44cbcb
+--- /dev/null
++++ b/docs/architecture/swing-pose-index.md
+@@ -0,0 +1,38 @@
++# The swing tick's pose list and standing reads (Simulation, 2026-12-21)
++
++Performance's cause 2 (`docs/perf/rotation-drops-2026-12-19.md`): the sim costs more under a turning line, and the swing tick is most of it. Two cuts in `sim/core/swing.gd`, both exact: the same pose list in the same order, the same standing answers, the same hash. Check: `sim/core/tools/pose_index_check.gd`.
++
++## The pose list's index
++
++A swing tick re-poses the buildings near the fight (`_poseList`, then `_poseThese`). The list is laid again when the pivot crosses `poseStep` and every `poseEvery` swing ticks. Laying it walked every building's planet point (`S.bDir`, 3,372 on the default world) against each centre: the pivot (`poseReach`), each of the pair (`poseBody`) and each shot (`poseShot`).
++
++Now the buildings sit in a fixed grid of the sphere:
++- **The grid.** Six cube faces of `IX_N` by `IX_N` cells (8, so 384 cells). A cell's edges are great circles, so the farthest point of a cell from its middle is a corner. Each cell keeps its middle and the cosine and sine of its radius, corner-wise, less a margin of 1e-6. The grid is the sphere's, made once.
++- **The buildings' cells.** Made the first time a list is laid in a match, for the `S.bDir` they came from. That array is never written and snapshots share it, so a rollback, a restore or a second state with the same planet reuses the cells. A new match's array makes them again.
++- **A list.** For each centre, a cell is read when the centre's reach plus the cell's radius can reach the cell's middle: dot ≥ cos(R + K), with sines and cosines and no trig, less 1e-6. A reach and a radius past half the sphere reach every cell. The candidates are sorted and tested exactly as the walk tested every building, so the list is the walk's, bit for bit.
++- **Tests only.** `ixOff` gives the walk; `ixBlind` gives cells with no radius (the negative control).
++- **Not state.** Nothing in the index is hashed or copied.
++
++## Standing, read once before the turn
++
++A body's standing (`_standing`: not launched, and on its floor) was read by the pivot, the sweep law, the rise backstop and the turn's floor list. That's up to four floor reads of the same two bodies before the turn, when nothing changes them. Within a swing tick, from just before the pivot to just before `_applyTurn`, each body's answer is kept and reused (`_stOn`, `_stF`, `_stV`). After the turn the ground under them has moved, so it's read afresh.
++
++## What it saves, and what's left
++
++Measured headless in the densest city block, Orb's state, a 90° swing every 300 ticks (relative only: a busy PC):
++
++| | Pile-On, two seats | Duel |
++| :--- | :--- | :--- |
++| Swing tick a turning tick, before | 0.52 ms | 0.75 ms |
++| After | about 0.35 ms | about 0.64 ms |
++| The pose list's lay (once every 7.4 turning ticks) | about 0.8 ms before, 0.3 after | |
++
++Performance's turn read on exported builds (the city brawl, one and two seats, Orb's state, quiet windows): the swing tick 14 to 18% cheaper, 0.10 to 0.12 ms a tick; the share of turning frames over 16.7 ms unchanged. The rest of the turning frame is VFX, the ground tiles and the camera (`docs/sim/runs/47a568934/swing-index/turn-read.txt`).
++
++The check is `sim/core/tools/pose_index_check.gd` (1,000 random sets of centres a planet on three planets, then two swinging city matches; its negative control runs the default world's sets only).
++
++Left:
++- **The ground's column re-reads after each turn**, the largest part of the sim's turning cost. Once the line turns, every column is a new planet point, so its memo is read again: 10.4 a turning tick in Pile-On at 0.057 ms each, about 0.6 ms. In the duel, 3.5 at 0.035 ms. The first floor read after the turn (the pose list's pivot) pays for them; the fighters' own reads would pay otherwise.
++- **The listed buildings' poses**, which are state.
++
++A cheaper column read (SimField's and World's field sampling) would be the next cut.

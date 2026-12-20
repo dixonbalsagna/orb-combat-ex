@@ -468,6 +468,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
       - name: Juggle core, negative control (no hang must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd -- --negative-control'
+      - name: Pose index check (the swing's pose list from its index is the walk's, bit for bit, on three planets and through swinging city matches; Simulation, swing-index; about 1 min)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd'
+      - name: Pose index check, negative control (cells with no radius must miss buildings)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd -- --negative-control'
 
   # Grab and charges on its own (2026-12-15): godot-parity-c reached its 45 minute limit (run 49702701373) after this check's rows grew (9eb753c7a, afd590e97, 0a65db542: 454 to 953 s and more), so its time is read by itself.
   godot-grab:
