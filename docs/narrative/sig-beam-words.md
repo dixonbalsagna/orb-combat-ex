@@ -17,7 +17,7 @@ The beat keeps its shape: a hint, an alternate, a nudge after 20 seconds, and a 
 | :--- | :--- | :--- |
 | `b6.hint` | Charge, then call your signature. | Charge, then hold a beam to its top: your signature. |
 | `b6.alt0` | Charge until you have enough, then call your signature. | Charge up. A beam held to its top is your signature. |
-| `b6.nudge` | Your signature needs a full 45 Charge. | Your signature needs 45 Charge. Hold the beam to its top. |
+| `b6.nudge` | Your signature needs a full 45 Charge. | Your signature needs Charge. Build it up, then hold the beam to its top. (The EP's wording, after Legal: the held beam's top costs 20 to 50 by power, so no number.) |
 | `b6.done` | Signature away. Watch it land. | Unchanged. It's still true when the beam is let go at its top. |
 
 The beat's pace holds: the hint is four words longer, and the 20 second nudge is the same.
