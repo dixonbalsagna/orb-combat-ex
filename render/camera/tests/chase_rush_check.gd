@@ -66,7 +66,8 @@ const STICK_ENDS_CHAIN: bool = false
 ## A chase launch with a target of its own (a building, a prop, a mountainside): the planner's aimed candidates, which keep their scores and may
 ## end the chain where the thing they hit answers back (DirSwing._noTarget's names; an aimed SMASH ACROSS reads as free here).
 const BD_MIN: int = 6             # B2 and down2: rows a swing that must have a second catch to test B or the held stick on (a chain that ends at an
-const BD_SEED_MAX: int = 24       # aimed catch first has none: counted, not failed); seeds past 8 are added, up to this, until each mode has them
+const BD_SEED_MAX: int = 64       # aimed catch first has none: counted, not failed); seeds past 8 are added, up to this, until each mode has them
+#   (64 from 24, 2026-12-19: in Orb's state the fight's rows (plain_fight, down_grace) end more chains at an aimed catch; 3 rows by seed 24, the EP: more seeds there)
 var bd_tested: Dictionary = {}    # "<mode> swing <n>" -> rows that tested it
 var bd_untested: Array = []       # the rows that ended at an aimed catch before the second press
 const NO_TARGET: Array = ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"]

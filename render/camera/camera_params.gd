@@ -674,8 +674,8 @@ const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-fo
 # sum asks for no tilt, so ground fights are today's picture. Shots ride on it: a low angle lowers it by its own degrees, a high angle takes the larger.
 # Only the one view (one player, or both players in one picture, or a duel's): the halves of a split ease back to level. Switch: data/camera/swing.json
 # pieces.heightTilt (off on main); the horizon and the cap are Orb's dev-key dials (SplitRig.ht_horizon, ht_cap; 0 turns it off).
-const HT_HORIZON: float = 0.85        # where the horizon is held, of the height from the top (the stand-in's pick, 2026-12-16)
-const HT_CAP: float = 15.0            # the most it tips, degrees (the stand-in's pick; the dial's steps 12, 15 and 22.5)
+const HT_HORIZON: float = 0.80        # where the horizon is held, of the height from the top (Orb's pick, playtest of 2026-12-19: the ground dial's step 1; 0.85 until then)
+const HT_CAP: float = 22.5            # the most it tips, degrees (Orb's pick, playtest of 2026-12-19: "the magic number"; 15 until then; the dial's steps 22.5, 30, 15)
 const HT_TAU: float = 0.8             # the tilt it aims at is smoothed over this as it grows, s (bobbing up and down does not nod the picture) ...
 const HT_TAU_BACK: float = 0.25       # ... and over this as it falls
 const HT_LEAD: float = 0.5            # going down, it reads the height this far ahead, s (a dive lands sooner than a climb tops out)

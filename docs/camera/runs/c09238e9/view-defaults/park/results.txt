@@ -1,0 +1,36 @@
+view-defaults on HEAD c09238e93 (sweep-hop in). Orb's state: node tools/orb-state.mjs; main's data as it is. Each check alone, headless, tools/godot-run.sh with its own run data.
+
+== the final code, both states ==
+h_pcc_o exit 0 pile_calm_check: 84 checks passed 22:39
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 22.5 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.1 a second each second; 0 cuts; the player off the picture 0 ticks; 16.1 degre
+ok    tilt, small planet, the cap's steps: cap 15.0: ground to 30 body heights; cap 22.5: ground to 50 body heights; cap 30.0: ground to 70 body heights (at least [25.0, 40.0, 60.0])
+ok    tilt, medium planet, the cap's steps: cap 15.0: ground to 50 body heights; cap 22.5: ground to 90 body heights; cap 30.0: ground to 120 body heights (at least [45.0, 70.0, 100.0])
+h_pcc_m exit 0 pile_calm_check: 84 checks passed 22:57
+ok    tilt, a climb to 50 body heights and a dive back (small planet): the tilt up to 22.5 degrees, tipping at most 4.0 a second down and 12.0 back up, its speed changing at most 24.1 a second each second; 0 cuts; the player off the picture 0 ticks; 16.1 degre
+ok    tilt, small planet, the cap's steps: cap 15.0: ground to 30 body heights; cap 22.5: ground to 50 body heights; cap 30.0: ground to 70 body heights (at least [25.0, 40.0, 60.0])
+ok    tilt, medium planet, the cap's steps: cap 15.0: ground to 50 body heights; cap 22.5: ground to 90 body heights; cap 30.0: ground to 120 body heights (at least [45.0, 70.0, 100.0])
+h_tfc_o exit 0 target_frame_check: 36 checks passed 22:59
+h_tfc_m exit 0 target_frame_check: 36 checks passed 23:01
+h_rpc_o exit 0 reduced_pan_cap_check: 141 checks passed 23:04
+h_cr_o exit 0 chase_rush_check: 246 checks passed 23:10
+B2 swing 0: tested on 6 rows (seeds 1 to 33)
+down2 swing 0: tested on 6 rows (seeds 1 to 33)
+B2 swing 1: tested on 6 rows (seeds 1 to 33)
+down2 swing 1: tested on 6 rows (seeds 1 to 33)
+h_keys_o exit 1 76 rows, 1 failed 23:11
+f_rpc_m exit 0 reduced_pan_cap_check: 141 checks passed (the screen-row edit, main's data)
+f_cr_m exit 0 chase_rush_check: 246 checks passed; B2 and down2 swing 0 and 1: tested on 6 rows (seeds 1 to 13)
+-- dev_keys_check, Orb's state: the four dial rows pass (Ctrl+F5, Ctrl+F4: steps [2, 3, 1] and back to the start; the rig follows); its one failing row, 'F6 flips cracks', is the crack key, which this park doesn't touch
+-- CI's data job (the 41 node steps of ci.yml's data job) on HEAD with the three patches: 41 of 41 pass
+
+== the tilt's brake: before and after ==
+the defaults with the old brake: 'its speed changing at most 125.9 a second each second' (limit 24.5): at tick 709 it reached level at 2.15 degrees a second and stopped in one tick
+the stepped curve toward the aim as well: target_frame_check S9 in Orb's state failed (a step of 0.126 of the width); kept: the stepped curve for level only: 24.1, and S9 passes
+
+== reduced_pan_cap_check's row, Orb's state, before the edit ==
+    on screen: step 0.119 without, 0.119 with; its change 0.116 without, 0.116 with (tick 95 pane 1)
+    on screen: step 0.119 without, 0.119 with; its change 0.094 without, 0.094 with (tick 95 pane 1)
+energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): reduced, launched travel max 0.128 without the cap, 0.128 with (238 pane-ticks held, 26 gave way, 109 over the cap while easing down); travel change max 0.086 without, 0.093 with (tick 70 pane 0); off his picture [0, 3] 
+FAIL energy model, top power, seed 2, 0 after the send, 4 taps, share 0.7 (arc off): a travel change of 0.093 with the cap (tick 70 pane 0) against 0.086 without (allowed 0.087)
+
+-- re-parked 2026-12-19 late: the heightTilt note in data/camera/swing.json says 0.80 and 22.5 (the EP); node tools/validate.js and --self-test pass on c09238e93 with the three patches

@@ -3762,6 +3762,10 @@ func _ht_tick(S: SimState) -> void:
 	var err: float = _ht_goal - ht
 	var acc: float = CamParams.HT_ACC if err > 0.0 else CamParams.HT_ACC_BACK
 	var vw_: float = signf(err) * minf(CamParams.HT_RATE if err > 0.0 else CamParams.HT_RATE_BACK, sqrt(2.0 * acc * absf(err)))   # (braked in time)
+	if vw_ < 0.0:   # ... and braked for level itself, on the curve for steps of a tick (the speed it can still stop from in `ht`, its change capped at
+		# HT_ACC_BACK a second): with the smooth curve a goal still falling let it reach 0 at 2 degrees a second and stop in one tick
+		var lb: float = CamParams.HT_ACC_BACK * DT * 0.5
+		vw_ = maxf(vw_, -(sqrt(lb * lb + 2.0 * CamParams.HT_ACC_BACK * ht) - lb))
 	var dv: float = (CamParams.HT_ACC if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
 	_ht_v += clampf(vw_ - _ht_v, -dv, dv)
 	ht = maxf(ht + _ht_v * DT, 0.0)

@@ -1,0 +1,13 @@
+diff --git a/render/tools/dev_keys_check.gd b/render/tools/dev_keys_check.gd
+index 8f05551..0910535 100644
+--- a/render/tools/dev_keys_check.gd
++++ b/render/tools/dev_keys_check.gd
+@@ -204,7 +204,7 @@ func _dials_rows() -> void:
+ 		_row(ph, "F5", s1 == 1 and s2 == 3 and s3 == start and w1[0] == 2 and w1[1] == 3.2 and w2[0] == 45 and w2[1] == 1.0 and w3[0] == file_ticks and w3[1] == file_mul, "Shift: step 1 then 3 (as 13 December, slower), up twice: back to the file's own (%s, %s)" % [str(w1), str(w2)])
+ 		D.reset(main)
+ 		# The camera dials (F12, Ctrl+F12, Ctrl+F5, Ctrl+F4): the step walks from its own start and the rig's variable, when the rig has one, follows
+-		for k in [["F12", KEY_F12, false, "top_speed", "pile_top_speed", [0.0, 1.5, 1.0]], ["Ctrl+F12", KEY_F12, true, "lunge", "lunge_gentle", [0, 1, 2]], ["Ctrl+F5", KEY_F5, true, "horizon", "ht_horizon", [0.80, 0.85, 0.90]], ["Ctrl+F4", KEY_F4, true, "cap", "ht_cap", [12.0, 15.0, 22.5]]]:
++		for k in [["F12", KEY_F12, false, "top_speed", "pile_top_speed", [0.0, 1.5, 1.0]], ["Ctrl+F12", KEY_F12, true, "lunge", "lunge_gentle", [0, 1, 2]], ["Ctrl+F5", KEY_F5, true, "horizon", "ht_horizon", [0.80, 0.75, 0.85]], ["Ctrl+F4", KEY_F4, true, "cap", "ht_cap", [22.5, 30.0, 15.0]]]:
+ 			var seen: Array = []
+ 			var s0: int = D.start_of(k[3])
+ 			var want: Array = [s0 % 3 + 1, (s0 + 1) % 3 + 1, s0]

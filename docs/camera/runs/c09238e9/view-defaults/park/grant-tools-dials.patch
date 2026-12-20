@@ -1,0 +1,40 @@
+diff --git a/data/dev/dials.json b/data/dev/dials.json
+index 24d5328..80f8fc4 100644
+--- a/data/dev/dials.json
++++ b/data/dev/dials.json
+@@ -38,12 +38,12 @@
+     "horizon": {
+       "key": "Ctrl+F5",
+       "label": "TILT: GROUND KEPT",
+-      "start": 2,
+-      "_horizon": "split_rig.ht_horizon (Camera's height tilt, docs/camera/pending/height-tilt; it does nothing while data/camera/swing.json pieces.heightTilt is off): where the horizon is held, as a share of the picture's height measured from the top. A bigger number puts the horizon lower, so less ground stays at the bottom and the picture tips less. Camera's three: 0.80, 0.85 (where it starts), 0.90.",
++      "start": 1,
++      "_horizon": "split_rig.ht_horizon (Camera's height tilt; it does nothing while data/camera/swing.json pieces.heightTilt is off): where the horizon is held, as a share of the picture's height measured from the top. A smaller number puts the horizon higher, so more ground stays at the bottom and the picture tips more. Orb's playtest of 2026-12-19: 0.80 is step 1 (also CamParams.HT_HORIZON); one press on, 0.75, a little more aggressive; then 0.85, the old start.",
+       "steps": [
+-        { "label": "more ground (horizon at 0.80)", "value": 0.80 },
+-        { "label": "as the tilt starts (horizon at 0.85)", "value": 0.85 },
+-        { "label": "less ground (horizon at 0.90)", "value": 0.90 }
++        { "label": "your pick (horizon at 0.80)", "value": 0.80 },
++        { "label": "a little more ground (horizon at 0.75)", "value": 0.75 },
++        { "label": "less ground (horizon at 0.85)", "value": 0.85 }
+       ]
+     },
+     "speed": {
+@@ -60,12 +60,12 @@
+     "cap": {
+       "key": "Ctrl+F4",
+       "label": "TILT: MOST IT TIPS",
+-      "start": 2,
+-      "_cap": "split_rig.ht_cap (Camera's height tilt; it does nothing while pieces.heightTilt is off): the most the picture may tip down flying up, in degrees; 0 would turn the tilt off and is not a step. Camera's three: 12, 15 (where it starts), 22.5. A larger cap keeps ground in the picture higher up (the highest held height with ground in view: 25, 30 and 50 body heights on the small planet, 40, 50 and 80 on the standard one).",
++      "start": 1,
++      "_cap": "split_rig.ht_cap (Camera's height tilt; it does nothing while pieces.heightTilt is off): the most the picture may tip down flying up, in degrees; 0 would turn the tilt off and is not a step. Orb's playtest of 2026-12-19: 22.5 is step 1 (also CamParams.HT_CAP, \"the magic number\"); one press on, 30, a little more aggressive; then 15, the old start.",
+       "steps": [
+-        { "label": "12 degrees", "degrees": 12 },
+-        { "label": "15 degrees", "degrees": 15 },
+-        { "label": "22.5 degrees", "degrees": 22.5 }
++        { "label": "22.5 degrees (your pick)", "degrees": 22.5 },
++        { "label": "30 degrees", "degrees": 30 },
++        { "label": "15 degrees", "degrees": 15 }
+       ]
+     }
+   }

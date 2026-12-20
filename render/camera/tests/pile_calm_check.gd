@@ -65,7 +65,7 @@ extends SceneTree
 ##             planet and 45 on the standard (the plan: about 29 and 53); the player's chest inside his still box (0.05 of room). A climb to 50 at 20 body
 ##             heights a second and a dive back at 66: the tilt never faster than HT_RATE down and HT_RATE_BACK up, nor gathering faster than HT_ACC, no cut,
 ##             the player always drawn, level again within 1.5 s of the landing. Switch off, or the cap at 0: level at every height, the same picture to the digit.
-##             The cap dial's steps (12, 15, 22.5): ground in the picture against height, held at 5 to 120 body heights on both planets, at least TILT_CAP_GROUND.
+##             The cap dial's steps (15, 22.5, 30; Orb's 22.5 the default): ground in the picture against height, held at 5 to 120 body heights on both planets, at least TILT_CAP_GROUND.
 ## --flight: every row again with the flight slots on and Encounter's real carry in the fights (GB-019: each felled place carried to its
 ##   seat's flight slot at the fall, the place refilling after respawn.ticks); a row says how many were carried (horde_carry cues).
 ## --sweep: the sweep rows alone.
@@ -2297,9 +2297,9 @@ func _sweep_rows() -> void:
 # ---- the height tilt (CamParams.HT_*): one player held at set heights, and a climb and a dive ----
 const TILT_HEIGHTS: Array = [0.0, 2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0, 40.0, 50.0]
 const TILT_GROUND: Dictionary = {"small": 25.0, "medium": 45.0}   # ground still in the picture this high with the 15-degree cap (the plan: about 29 and 53)
-const TILT_CAPS: Array = [12.0, 15.0, 22.5]   # the cap dial's steps (the stand-in's spec, 2026-12-16)
+const TILT_CAPS: Array = [15.0, 22.5, 30.0]   # the cap dial's steps (Orb's playtest of 2026-12-19: 22.5 the start, 30 one press on, 15 the old start), in order of size
 const TILT_CAP_HEIGHTS: Array = [5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0, 120.0]
-const TILT_CAP_GROUND: Dictionary = {"small": [20.0, 25.0, 40.0], "medium": [35.0, 45.0, 70.0]}   # ... ground still in the picture at least this high at each step (the plan's sum: about 24, 29, 48 and 42, 53, 88)
+const TILT_CAP_GROUND: Dictionary = {"small": [25.0, 40.0, 60.0], "medium": [45.0, 70.0, 100.0]}   # ... ground still in the picture at least this high at each step, with the horizon held at 0.80 (2026-12-19: 30, 50, 70 and 50, 90, 120 read)   # ... ground still in the picture at least this high at each step (the plan's sum: about 24, 29, 48 and 42, 53, 88)
 
 ## A ground point as Rendering's globe draws it on pane 0 (bend.gdshaderinc globe_place: depth is an angle round the planet too; a point
 ## whose direction is under 0.05 is dropped), or null.
