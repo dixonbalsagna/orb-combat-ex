@@ -91,7 +91,7 @@ const orbRowText = x => HELD.test(x.r.gap) ? '(see the full table)' : short(x.r.
 
 function summaryTable() {
   const body = MILESTONES.map(m => {
-    const l = rows[m.id];
+    const l = m.id === 'NP' ? (status.added || []).filter(x => x.milestone === 'NP') : rows[m.id];
     return [m.id + (m.id === status.current ? ' (now)' : ''), m.title, l.length, count(l, 'not started'), count(l, 'briefed'), count(l, 'reported'), count(l, 'landed'), m.tokens.split(' (')[0], m.weeks.split(/ \(|, /)[0]];
   });
   return table(['Milestone', 'What it proves', 'Rows', 'Not started', 'Briefed', 'Reported', 'Landed', 'Tokens (path)', 'Weeks (path)'], body);
@@ -141,6 +141,7 @@ function milestoneSection(m) {
   parts.push(`**Exit lines**\n\n` + (m.exit.length ? table(['Line', 'Kind', 'What passes'], m.exit) : '_None._'));
   parts.push(`**Decisions still open that this milestone needs**\n\n${decisionsFor(m.id)}`);
   if (l.length) parts.push(`**Rows by owner**${m.id === 'A1' ? '' : ' (status in brackets once past "not started"; the full table has each row\'s text)'}\n\n${m.id === 'A1' ? ownerSummary(m.id) + '\n\n' : ''}${rowsByOwner(m.id, false)}${held ? `\n\n_${held} more row${held > 1 ? 's' : ''} of this milestone ${held > 1 ? 'are' : 'is'} listed only on the full table (milestone-rows.md); ${held > 1 ? 'they carry' : 'it carries'} no question for Orb._` : ''}${addedSection(m.id)}`);
+  else if (m.id === 'NP') parts.push(addedSection(m.id).trim());
   else parts.push('**Rows.** None: no register row closes here. The milestone is verification and people.');
   return parts.join('\n\n');
 }

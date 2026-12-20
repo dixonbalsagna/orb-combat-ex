@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-13**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-20**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -20,6 +20,7 @@ _Live page. Last built from status.json for **2026-12-13**. It is rebuilt every 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Main is the game Orb plays | 77 | 12 | 5 | 12 | 48 | 55M | 2 to 4 |
 | A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
+| NP | The next pre-alpha playable (Orb's list of 20 December) | 8 | 8 | 0 | 0 | 0 | not sized | no date |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 2 | 1 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -494,6 +495,50 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 | ADD-A2-21 | ui | The mode list shows six of its eight rows as "Coming" on main. | briefed | ui/data/modes.json (six rows with state "coming") | EP, 13 December; the stand-in's second cut (docs/ep/proposals/alpha-from-orbs-chair.md) |
 | ADD-A2-22 | camera | The calm camera for two players. Orb: "serious overhauls made to the camera system to accommodate multi-fighting". | briefed | 3223cf144; docs/camera/pending/calm-two/ (parked) | Orb, 10 December (docs/ep/vision.md) |
 
+## NP. The next pre-alpha playable (Orb's list of 20 December)
+
+**Goal.** Orb and a friend play online or over LAN with the features Orb listed, working well.
+
+**Why here.** Orb set it after playing: "I want it working well, no rush, just make sure the next pre-alpha playable has these features".
+
+**What Orb can play.** The next private build, with Orb 2 and Orb's friend.
+
+**Size (the path's estimate).** not sized; no date (Orb: no rush) weeks. **Rows:** 0: 0 not started, 0 briefed, 0 reported, 0 landed.
+
+**Golden window.** none. Order: Game Design's ruling first (items 3 to 7), and Netcode's options page (item 1). Already in flight beside it: walls, world generation and the see-through work.
+
+**Directors active.** Netcode, UI, Game Design, Combat, Encounter, Simulation, Animation, Controls, VFX, World, Performance, Tools, Legal, QA; Production Operations keeps the plan.
+
+**Exit lines**
+
+| Line | Kind | What passes |
+| --- | --- | --- |
+| NP-01 | must pass | QA: two PCs on different home networks play a full Pile-On; LAN still hosts and joins; neither game drifts from the other. Waits on: Netcode's options page (server or not, and any cost, which is Orb's to approve); Legal. |
+| NP-02 | must pass | QA: each player sets an aura before hosting or joining, sees the other's in the match, and finds it saved after a restart. Waits on: NP-01 for the online half. |
+| NP-03 | must pass | QA: the host picks a number and the run ends after exactly that many waves; the joiner sees the same number. Waits on: Game Design's ruling. |
+| NP-04 | must pass | QA: presses to fell an enemy and the length of a run sit inside Game Design's new numbers. Waits on: Game Design's ruling. |
+| NP-05 | must pass | QA: a downed or falling enemy takes more hits, can be knocked about and then slammed down. Waits on: Game Design's ruling; walls in flight (ADD-A3-03). |
+| NP-06 | must pass | QA: over many scripted hits, no enemy struck in the air drops straight down. Waits on: Game Design's ruling; walls in flight. |
+| NP-07 | must pass | QA: both players fire beams and charge-up attacks in Pile-On on a pad, and they hit the enemies. Waits on: Game Design's ruling. |
+| NP-08 | must pass | QA: host and join a big planet: both reach the match, and the wait is timed. Waits on: World and Performance; the world-generation work in flight. |
+
+**Decisions still open that this milestone needs**
+
+_None open that this milestone needs._
+
+**Added since the path, outside the register** (8 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+
+| Item | Owner | What | Status | Evidence | Where it came from |
+| --- | --- | --- | --- | --- | --- |
+| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+
 ## A3. The fight's new rules, and LAN inside the game
 
 **Goal.** In one normal match a player aims a beam with the stick and the other dodges it by moving off its line, both signatures fire from Orb's inputs, stamina, energy and body work as one loop, the pull into a close fight exists, and a second PC joins from a Host or Join row instead of a folder of shortcuts.
@@ -540,11 +585,13 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 - **vfx** (1): A-RENDER-13
 - **world-environment** (5): A-WORLD-03, A-WORLD-04, A-WORLD-06 [reported], A-WORLD-07, A-WORLD-10 [reported]
 
-**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." | reported | qa/known-bugs.md PR-006 (fixed in part; 6a30b4c9; docs/qa/runs/c974e451/README.md section 3) | Orb, 27 November (docs/ep/vision.md) |
+| ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." Built for B and on in Orb's builds since 30 November; the right stick's half open; not yet judged by Orb. | reported | docs/design/rulings-2026-12-13.md section 1; qa/known-bugs.md PR-006 | Orb, 27 November (docs/ep/vision.md) |
+| ADD-A3-02 | controls; encounter | Choosing your target from the sticks. Orb: "perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three". | not started | docs/ep/vision.md (Orb, 18 December) | Orb, 18 December |
+| ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
 
 ## A4. Horde, teams, your own planet, the whole fighter
 

@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-13",
+  "asOf": "2026-12-20",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "A2",
   "defaultStatus": {
@@ -886,11 +886,11 @@
       "id": "ADD-A3-01",
       "milestone": "A3",
       "owner": "game-design",
-      "what": "Heavy charges too easy to interrupt. Orb: \"charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important.\"",
+      "what": "Heavy charges too easy to interrupt. Orb: \"charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important.\" Built for B and on in Orb's builds since 30 November; the right stick's half open; not yet judged by Orb.",
       "status": "reported",
-      "ref": "qa/known-bugs.md PR-006 (fixed in part; 6a30b4c9; docs/qa/runs/c974e451/README.md section 3)",
+      "ref": "docs/design/rulings-2026-12-13.md section 1; qa/known-bugs.md PR-006",
       "source": "Orb, 27 November (docs/ep/vision.md)",
-      "note": "Live. Done: heavy charges are armoured (6a30b4c9). Left: on Orb's 1726 match file 3 of 17 heavy charges were still lost to a stagger or the brawl's end; and no read says spacing and timing now matter the way Orb asked, for the right stick as well. PR-006 names Encounter as owner; the EP gives this row to Game Design."
+      "note": "Live. Built for B and on in Orb's builds since 30 November (interrupted 15.1 to 6.6% at Medium, Encounter, 28 November); the right stick's half open, Encounter next; not yet judged by Orb."
     },
     {
       "id": "ADD-A4-02",
@@ -921,6 +921,116 @@
       "ref": "docs/ep/vision.md (Orb, 29 and 30 November); tried only in the character toy",
       "source": "Orb, 29 and 30 November",
       "note": "Deferred, not dropped. The first-playthrough lock is, in Orb's words, not their final call. Listed under A6 only because the tracker has no after-alpha list; it is not part of the candidate."
+    },
+    {
+      "id": "ADD-NP-01",
+      "milestone": "NP",
+      "owner": "netcode; legal, tools, performance",
+      "what": "Online hosted multiplayer, and hosting over LAN. Orb also asks: \"Would it be prudent to have a separate dedicated server application to run?\"",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-02",
+      "milestone": "NP",
+      "owner": "ui; vfx, stand-in, netcode",
+      "what": "Both players customise their aura before hosting or joining, and it is saved for later.",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-03",
+      "milestone": "NP",
+      "owner": "game-design; ui, encounter, netcode",
+      "what": "The host sets the number of Pile-On waves.",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-04",
+      "milestone": "NP",
+      "owner": "game-design; combat, encounter, qa",
+      "what": "Tougher enemies.",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-05",
+      "milestone": "NP",
+      "owner": "game-design; combat, encounter, simulation, animation",
+      "what": "Keep pummelling a downed or falling enemy. Orb: \"I wanted to pinball them around and combo them before slamming them into the ground\".",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-06",
+      "milestone": "NP",
+      "owner": "game-design; combat, encounter, simulation, animation",
+      "what": "Reliable launches. Orb: \"at least always have a trajectory derived from the impact of the player's attacks\".",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-07",
+      "milestone": "NP",
+      "owner": "game-design; controls, combat, encounter, vfx",
+      "what": "Beams and charge-up attacks working in Pile-On.",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-NP-08",
+      "milestone": "NP",
+      "owner": "netcode; world, performance",
+      "what": "Hosting a big planet hung at \"getting ready\" for both players; a small planet worked.",
+      "status": "not started",
+      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
+      "note": ""
+    },
+    {
+      "id": "ADD-A3-02",
+      "milestone": "A3",
+      "owner": "controls; encounter",
+      "what": "Choosing your target from the sticks. Orb: \"perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three\".",
+      "status": "not started",
+      "ref": "docs/ep/vision.md (Orb, 18 December)",
+      "source": "Orb, 18 December",
+      "note": "ADR 0014."
+    },
+    {
+      "id": "ADD-A3-03",
+      "milestone": "A3",
+      "owner": "simulation; encounter, netcode",
+      "what": "Buildings collide. Orb: \"I WANT BUILDINGS TO HAVE COLLISIONS.\"",
+      "status": "briefed",
+      "ref": "docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/",
+      "source": "Orb, 19 December (docs/ep/vision.md)",
+      "note": "In flight."
+    },
+    {
+      "id": "ADD-A6-04",
+      "milestone": "A6",
+      "owner": "game-design",
+      "what": "Deferred to campaign events, after the alpha: cities, civilians and scrap inside the story. Orb: \"these elements should definitely be reworked and shuffled back into the game when we start working on in-game events and different levels accessible in the campaign mode.\"",
+      "status": "not started",
+      "ref": "docs/ep/vision.md (Orb, 18 December); ADR 0014",
+      "source": "Orb, 18 December",
+      "note": "Out of the fights themselves by Orb's word; not part of the candidate."
     }
   ],
   "switchRows": [

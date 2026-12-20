@@ -68,6 +68,63 @@ export const MILESTONES = [
     ],
   },
   {
+    "id": "NP",
+    "title": "The next pre-alpha playable (Orb's list of 20 December)",
+    "goal": "Orb and a friend play online or over LAN with the features Orb listed, working well.",
+    "why": "Orb set it after playing: \"I want it working well, no rush, just make sure the next pre-alpha playable has these features\".",
+    "orbPlays": "The next private build, with Orb 2 and Orb's friend.",
+    "tokens": "not sized",
+    "weeks": "no date (Orb: no rush)",
+    "window": {
+      "name": "none",
+      "rows": [],
+      "note": "Order: Game Design's ruling first (items 3 to 7), and Netcode's options page (item 1). Already in flight beside it: walls, world generation and the see-through work."
+    },
+    "directors": "Netcode, UI, Game Design, Combat, Encounter, Simulation, Animation, Controls, VFX, World, Performance, Tools, Legal, QA; Production Operations keeps the plan.",
+    "exit": [
+      [
+        "NP-01",
+        "must pass",
+        "QA: two PCs on different home networks play a full Pile-On; LAN still hosts and joins; neither game drifts from the other. Waits on: Netcode's options page (server or not, and any cost, which is Orb's to approve); Legal."
+      ],
+      [
+        "NP-02",
+        "must pass",
+        "QA: each player sets an aura before hosting or joining, sees the other's in the match, and finds it saved after a restart. Waits on: NP-01 for the online half."
+      ],
+      [
+        "NP-03",
+        "must pass",
+        "QA: the host picks a number and the run ends after exactly that many waves; the joiner sees the same number. Waits on: Game Design's ruling."
+      ],
+      [
+        "NP-04",
+        "must pass",
+        "QA: presses to fell an enemy and the length of a run sit inside Game Design's new numbers. Waits on: Game Design's ruling."
+      ],
+      [
+        "NP-05",
+        "must pass",
+        "QA: a downed or falling enemy takes more hits, can be knocked about and then slammed down. Waits on: Game Design's ruling; walls in flight (ADD-A3-03)."
+      ],
+      [
+        "NP-06",
+        "must pass",
+        "QA: over many scripted hits, no enemy struck in the air drops straight down. Waits on: Game Design's ruling; walls in flight."
+      ],
+      [
+        "NP-07",
+        "must pass",
+        "QA: both players fire beams and charge-up attacks in Pile-On on a pad, and they hit the enemies. Waits on: Game Design's ruling."
+      ],
+      [
+        "NP-08",
+        "must pass",
+        "QA: host and join a big planet: both reach the match, and the wait is timed. Waits on: World and Performance; the world-generation work in flight."
+      ]
+    ]
+  },
+  {
     id: 'A3',
     title: 'The fight\'s new rules, and LAN inside the game',
     goal: 'In one normal match a player aims a beam with the stick and the other dodges it by moving off its line, both signatures fire from Orb\'s inputs, stamina, energy and body work as one loop, the pull into a close fight exists, and a second PC joins from a Host or Join row instead of a folder of shortcuts.',

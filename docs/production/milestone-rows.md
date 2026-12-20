@@ -1,6 +1,6 @@
 # Milestone rows: the full table
 
-_Built from status.json for 2026-12-13 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
+_Built from status.json for 2026-12-20 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
 
 ## The path to the alpha now: three lanes
 
@@ -410,6 +410,23 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | ADD-A2-21 | ui | The mode list shows six of its eight rows as "Coming" on main. | briefed | ui/data/modes.json (six rows with state "coming") | EP, 13 December; the stand-in's second cut (docs/ep/proposals/alpha-from-orbs-chair.md) |
 | ADD-A2-22 | camera | The calm camera for two players. Orb: "serious overhauls made to the camera system to accommodate multi-fighting". | briefed | 3223cf144; docs/camera/pending/calm-two/ (parked) | Orb, 10 December (docs/ep/vision.md) |
 
+## NP. The next pre-alpha playable (Orb's list of 20 December) — 0 rows
+
+_No register row closes here._
+
+**Added since the path, outside the register** (8 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+
+| Item | Owner | What | Status | Evidence | Where it came from |
+| --- | --- | --- | --- | --- | --- |
+| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | not started | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+
 ## A3. The fight's new rules, and LAN inside the game — 27 rows
 
 **camera** (1)
@@ -489,11 +506,13 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-WORLD-07 | L | major | GW2 | A-WORLD-03 | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at every power, so the mark a slide leaves does not grow with tier. |
 | A-WORLD-10 | L | major | GW2 |  | reported | 5263c1a6 (World: wall-hold, committed locally) — An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it. | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on three dates; the settings that would hold it are one switch row… |
 
-**Added since the path, outside the register** (1 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." | reported | qa/known-bugs.md PR-006 (fixed in part; 6a30b4c9; docs/qa/runs/c974e451/README.md section 3) | Orb, 27 November (docs/ep/vision.md) |
+| ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." Built for B and on in Orb's builds since 30 November; the right stick's half open; not yet judged by Orb. | reported | docs/design/rulings-2026-12-13.md section 1; qa/known-bugs.md PR-006 | Orb, 27 November (docs/ep/vision.md) |
+| ADD-A3-02 | controls; encounter | Choosing your target from the sticks. Orb: "perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three". | not started | docs/ep/vision.md (Orb, 18 December) | Orb, 18 December |
+| ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
 
 ## A4. Horde, teams, your own planet, the whole fighter — 19 rows
 
@@ -640,10 +659,11 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 
 _No register row closes here._
 
-**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+**Added since the path, outside the register** (4 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A6-01 | game-design | To be specified, after the alpha unless Orb says otherwise: the player picks how the match ends. Orb: "the player should be in charge of choosing which finisher to end the game with. a player could also end the game with an attack that is not a finisher." | not started | docs/ep/vision.md (Orb, 29 November) | Orb, 29 November; the stand-in's second cut |
 | ADD-A6-02 | game-design | Deferred past the alpha: your own fighter in the game. Orb, asked which "character creator" they meant: "Own moves too". And: "I want a custom character toy that unifies these systems." | not started | docs/ep/vision.md (Orb, 29 November); the toy only; ADD-A4-01 says the creator stays a toy through the alpha | Orb, 29 and 30 November |
 | ADD-A6-03 | game-design | Deferred with ADD-A6-02, the creator's asks. Grabs: "your character could flourish with grab attacks in their own unique way, multiple types of grab attacks per character". Mines and energy specialty: "the player could learn many techniques to subtly alter the behavior, like unlocking a homing ability, or making it more explosive, or causing it to break apart into many smaller blasts". Transformations: "the transformation should have a custom cosmetic system as well"; "not my final call here but the first time a player plays through a campaign they should not be able to transform". Hair: "each hairstyle the player can pick for their character should have its own set of customization options, and it should have some changed attributes as the character transforms". Size: "it would be cool if a player could seek out upgrades to their character size that each transformation attains". | not started | docs/ep/vision.md (Orb, 29 and 30 November); tried only in the character toy | Orb, 29 and 30 November |
+| ADD-A6-04 | game-design | Deferred to campaign events, after the alpha: cities, civilians and scrap inside the story. Orb: "these elements should definitely be reworked and shuffled back into the game when we start working on in-game events and different levels accessible in the campaign mode." | not started | docs/ep/vision.md (Orb, 18 December); ADR 0014 | Orb, 18 December |

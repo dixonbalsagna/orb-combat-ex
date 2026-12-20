@@ -25,9 +25,9 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 
 ## Standing rule: no ask of Orb's goes missing (EP, 13 December)
 
-At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 10 December 2026 (the campaign arcs entry).
+At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 20 December 2026 (the LAN playtest page).
 
-Words with no row, and why: none so far.
+Words with no row, and why: side-to-side dodging as a tactic (18 December) is something Orb ruled out, not an ask (ADR 0014).
 
 No Godot, no browser, no dependencies: Node only.
 
