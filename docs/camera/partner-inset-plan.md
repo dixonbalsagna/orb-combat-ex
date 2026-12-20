@@ -22,9 +22,12 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
 | A stage-6 beam or the signature, breaking 5 or more | `horde_break` cues counted per beam | **needs** the breaker's seat and the source (beam stage, signature) on `horde_break` |
 | A big launch: a level-3 break, a wall slam, a ladder through a building | `horde_break` with weight 3 and the breaker's seat; a wall slam and a ladder in Pile-On | **needs** the breaker's seat on `horde_break`; a cue for a juggle body's wall rebound and for a ladder (or a name if one exists) |
 | A slam that ends a juggle of 5+ catches | `horde_slam` cue (attacker set) and the body's `jug.sends` at the cue | yes |
+| Show-off 2: a charged level-3 blow that lands, or any other slam | `horde_slam` (attacker); a landed blow with its charge level | slams yes; **needs** the charge level and the seat on a landed blow (`horde_blow` "hit" with `charge`, or a cue of the charge park's) |
+| Show-off 1: a charged level-2 blow that lands, or a heavy that breaks a body | as above; `horde_break` with weight heavy and the breaker's seat | **needs** the same `attacker` on `horde_break` |
 
 **Asks (Encounter, Simulation):** cues only, nothing hashed.
 - `horde_break` carries `attacker` (the seat) and `source` (`blow`, `beam6`, `signature`).
+- A landed blow names its seat and its charge level (0 to 3).
 - A cue when a juggled body rebounds off a wall face, and when one is laddered through a building (names theirs).
 
 ## Audio and Netcode
@@ -36,12 +39,14 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
 
 1. **net-seat** (parked): one picture per PC, never a split.
 2. **inset-core** (Camera), behind `partnerInset`:
-   - the scoring table, the waits (20 s awesome, 6 s stakes) and the half-second pick;
+   - the scoring table, its three kinds (stakes, awesome at 3 or more, show-off at 1 or 2), and the half-second pick (a blow that is both counts once, at its higher score);
+   - the waits: stakes 6 s apart, ignoring every other wait; awesome 20 s after an awesome; show-off 10 s after a show-off or awesome; any two non-stakes insets 4 s apart;
    - holding back (in your picture; you're busy, with stakes waiting 1 s; no room);
-   - the hold (awesome 2 s; stakes 1.5 to 5 s, a knock-out 1.4 s; ending early);
+   - the hold (show-off 1.5 s, contact through the send, the flight or the crater; awesome 2 s; stakes 1.5 to 5 s, a knock-out 1.4 s; ending early);
+   - the strip's order: stakes, then awesome, then the voice panel (its place kept, not built: rulings §8's voice-line panel), then show-off. A stakes inset shuts a lower one; a show-off that comes while a higher strip is up drops;
    - the placement (the band away from your fight, at the end nearer your partner the shortest way round, never over you, your enemy or a pack body within your lunge's reach);
    - the shot (the strip's own camera on the moment's point, its slow push);
-   - the setting read ("all / stakes only / off", UI's, passed in as the strip's mode is).
+   - the setting read ("all / big moments / stakes only / off": big moments leaves out the show-offs; UI's, passed in as the strip's mode is). Show-offs have no cue or caption; stakes and awesome get UI's caption and Audio's cue.
    - Uses only the cues that exist; the rows that need new cues wait.
 3. **inset-cues**: the scoring rows for the new cues, when Encounter or Simulation land them.
 4. **inset-up**: a tap of Up while it's open holds it until the swing ends. Waits on §9.7's swing (Simulation's step 1).
@@ -52,8 +57,8 @@ Each park: the look gate, both flash modes, Camera's checks in both states.
 ## What I can test headless
 
 A reading, `render/camera/tests/partner_inset_read.gd`. Two rigs on one sim, one with `net_seat` 0 and one with 1 (as two PCs on LAN), a two-seat Pile-On in Orb's state, the juggle on, the 8 view seeds at Medium, the pads from horde_check's T41. It reports for each player:
-- insets a minute (aiming at about one), split stakes and awesome;
-- awesome insets within 20 s of another: 0; stakes within 6 s: 0;
+- insets a minute by kind (stakes, awesome, show-off; aiming at 2 to 4 in all, most of them show-offs, about 5 s of inset a minute) and seconds of inset a minute;
+- insets inside their waits (awesome within 20 s, show-off within 10 s of a show-off or awesome, any two non-stakes within 4 s, stakes within 6 s): 0;
 - the partner's stakes moments off your screen, while you weren't busy, with no inset: 0;
 - insets with the strip over a fighter of your fight (you, your enemy, a pack body within your lunge's reach), from the frame's own rect and the drawn bodies: 0;
 - insets of a moment already in your picture: 0;
@@ -71,9 +76,9 @@ Not headless:
 ## First values (to tune with QA's rate)
 
 They're §8's table as written:
-- awesome opens at 3 or more;
+- awesome opens at 3 or more, show-off at 1 or 2;
 - the half-second pick;
-- the 20 s and 6 s waits;
+- the 20 s, 10 s, 6 s and 4 s waits;
 - the holds.
 
 They're data in CamParams `PINSET_*`, beside `PANEL_*`.
