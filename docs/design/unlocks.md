@@ -194,7 +194,7 @@ The campaign grows a made fighter (`campaign.md`), on top of the tracks above. O
 | After that | Nothing they need is still locked. What's left is the strange and the showy |
 
 **How it gets there:**
-- **Asking:** at every place that teaches a move, the player may name what they came for, free, one ask a place. The surprise cards (the Temple's glimpse, the Lab's wildcard) come only in an unasked deal.
+- **Asking:** at every place that teaches a move, the player may name what they came for, free, one ask a visit. An asked-for card that changes a kind doesn't use up the visit: the place then lays out its usual three, with the Temple's glimpse and the Lab's wildcard, and the player takes one more (rulings 2026-12-19 §10.4).
 - **A new transformation level may be offered at any place,** not only the Dojo, which always offers one.
 - **A form brings its look.** Its hair shapes, motions, glow and body pieces open with the level, not on a separate card.
 - **Looks follow what you're after.** After a won fight, the player may pin a kind (hair, outfit, aura, a form's look), and one of the three looks offered is always that kind. It's still a pick and never a roll, and the ladder of how showy each slot is stays.
