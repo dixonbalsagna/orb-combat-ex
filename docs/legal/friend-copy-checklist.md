@@ -15,7 +15,7 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 5 | **No music: the files left out, not only switched off.** The package takes every resource, so `audio/music/placeholder/` and `audio/music/tracks/` would ship silently today. Exclude both, keep `music.json` off, and show it from the package's own contents | Tools |
 | 6 | The add-on's license texts in NOTICES.txt and the licenses screen, version and checksum pinned (section E) | Tools |
 | 7 | Tester note, README, folder notices and permission page: the new privacy words (PW-7 to PW-9 in `privacy-words.md`), and the delivery line. Gate G10 rewritten for online play | Legal (words), Tools (in the package) |
-| 8 | The friend's system: **most likely a Mac** (49d2b3380). Confirm before building; the Mac rows are below | Orb |
+| 8 | The friend's system: **a Windows 11 PC, so Windows first and a Mac second** (Orb's word via the EP, 2026-12-20; it replaces "most likely a Mac", 49d2b3380). The Windows rows (W1 to W5) are below; the Mac rows (M1 to M6) apply only if a Mac copy is sent too | Orb |
 
 ## On the built copy (the candidate)
 
@@ -41,9 +41,21 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 21 | **The friend's reply**, after reading the note and README, in the report channel: "I have read the note and the README, I am an adult." The note tells them not to play if they or anyone in their family has photosensitive epilepsy (G16). Kept on Orb's private list, never in the repository | Orb, the friend |
 | 22 | **Private download:** sent to that one person's account, never a public or "anyone with the link" address. Simplest is a file share to their account; an itch.io key also works but brings the page steps (RL-261, RL-272) | Orb |
 
-## Added for a Mac (RL-426)
+## Added for Windows (RL-443)
 
-An unsigned, un-notarized app is **acceptable** for this private test: one named adult friend, told plainly, on their own Mac, opening only the file Orb sent. It is not acceptable for a public release, where the paid Apple account is Orb's call.
+The friend's Windows copy is not signed with a publisher certificate. As for the Mac, that is **acceptable** for this private test: one named adult friend, told plainly, on their own PC, starting only the file Orb sent. It is not acceptable for a public release, where a certificate is Orb's call. The note is `friend-note.md`; the README and permission page lines are `friend-readme-words.md` part A.
+
+| # | Needed | Owner |
+| :--- | :--- | :--- |
+| W1 | A Windows x86_64 package of the same commit and switch list, with the add-on's Windows library and its license texts; music left out as in row 5. Windows is the copy G21 (row 13) is read on first | Tools, Netcode |
+| W2 | The README's Windows run steps carry the friend-only lines of `friend-readme-words.md` part A, and the privacy section holds PW-7 (not PW-7M). The remover script and the firewall note beside Orb's own builds are **not** packed | Tools |
+| W3 | **Smart App Control:** the friend says what Windows Security shows (On, Evaluation or Off). If On, Windows may refuse an unsigned program with no "Run anyway": come back to Legal before anything is sent. It is the friend's security setting and Orb's call with the friend, never done for them, and not waived | Orb, Legal |
+| W4 | Row 16's real run between two connections, on Windows: write down what Windows' firewall prompt says and offers, and whether online play still connects when it is cancelled or only Private is ticked. The note's firewall words (`friend-note.md`) are checked against it | Netcode, Orb or Orb 2, QA |
+| W5 | The friend's first start as M6: start, choose Against the computer, see the flashing warning before any fight, close without starting, tell Orb. Then play | Orb, the friend |
+
+## Added for a Mac (RL-426), only if a Mac copy is sent too
+
+An unsigned, un-notarized app is **acceptable** for this private test: one named adult friend, told plainly, on their own Mac, opening only the file Orb sent. It is not acceptable for a public release, where the paid Apple account is Orb's call. The note is `friend-note-mac.md`.
 
 | # | Needed | Owner |
 | :--- | :--- | :--- |
@@ -54,6 +66,6 @@ An unsigned, un-notarized app is **acceptable** for this private test: one named
 | M5 | G4 as row 12; G21 on the Mac program (row 13). If a runner cannot draw it, come back to Legal: someone with a Mac reads it, or the friend plays on Windows. It is not waived | Tools, Camera, VFX |
 | M6 | The friend's first start: open, choose Against the computer, see the flashing warning before any fight, close without starting, tell Orb (as G23). Then play | Orb, the friend |
 
-Row 16's two-connection run stays Windows to Windows if nobody has a Mac; the first Windows-to-Mac run is then the friend's, after M6.
+Row 16's two-connection run is Windows to Windows, which is now the friend's own pairing (W4). The first Windows-to-Mac run, if a Mac copy is sent, is then the friend's, after M6.
 
 **Not needed for this copy:** the lookalike listen and track terms (RL-304, RL-305), since no music ships; the Linux start test (G23), unless the friend needs Linux.
