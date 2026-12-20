@@ -79,6 +79,7 @@
       <label class="ck"><input type="checkbox" id="kDepth" checked> Depth on healthy ground: seams and a pattern of a fixed size</label>
       <label class="ck"><input type="checkbox" id="kCarve"> Broken outline: the pieces really lift and tip, as carved ground would (slower to draw)</label>
       <label class="ck"><input type="checkbox" id="kSoft"> Soften line edges by one pixel</label>
+      <label class="ck"><input type="checkbox" id="kBits" checked> Rocks thrown up by the cracks</label>
       <label class="ck"><input type="checkbox" id="kPost" checked> A post one fighter tall, for size</label>
     </fieldset>
     <fieldset>
@@ -138,21 +139,23 @@ var GT = (function () {
     depthShare: 0.22,      /* bowl depth = this share of the radius x the ground's factor */
     rimShare: 0.07,        /* rim crest = this share of the radius x the ground's factor */
     rings: [2, 3, 4],      /* wall rings in the bowl, by blow: a deeper crater adds a ring */
-    speeds: [1.9, 2.8, 3.8],   /* radii a second a crack's tip can be set to run; the toy starts on the middle one */
-    grow: { head: 0.5, tipSpeed: 2.8, speedSpread: 0.3, delayMax: 0.14, taper: 0.28, bowlOpen: 0.2, faultDelay: 0.3, pop: 0.06 },
+    speeds: [2.8, 4.5, 7],   /* radii a second a crack's tip can be set to run; the toy starts on the middle one */
+    grow: { head: 0.5, tipSpeed: 4.5, speedSpread: 0.3, delayMax: 0.09, taper: 0.28, bowlOpen: 0.12, faultDelay: 0.18, pop: 0.06 },
     width: { base: 3, perRootE: 2.6, tipShare: 0.35, branchShare: 0.6, seam: 2.2, lip: 0.4 },
     reach: [1.25, 1.5, 1.8],
     minPx: 1, dropSeam: 0.3, dropCrack: 0.05, dropLip: 0.6,
-    fault: { count: [0, 1, 3], lenMin: [0, 3, 5], lenMax: [0, 5, 8], step: 90, turnDeg: 17, follow: 0.35,
+    fault: { count: [0, 2, 3], lenMin: [0, 0.7, 1.6], lenMax: [0, 1.2, 2.4], step: 90, turnDeg: 17, follow: 0.35,
              branchEvery: 5, branchChance: 0.25, branchLen: 0.28, branchDeg: 40, stepDown: [0, 10, 22], stepWide: 160, band: 12 },
     link: { within: 1.6, step: 48, sway: 0.16, most: 2 },
     haze: [[5000, 0.2], [9000, 0.4], [16000, 0.6]],
+    /* rocks thrown up by a crack as its tip passes: how many, how hard, how big */
+    debris: { perSpoke: [3, 5, 8], rim: [8, 14, 24], rimSize: 1.5, every: 90, up: [320, 760], side: [40, 190], fall: 1400, size: [[8, 16], [12, 26], [16, 36]], most: 900 },
     /* a slide: the trench a knocked-back body ploughs. Half-width is the game's own rule (sim/world/slide.gd) */
     slide: { halfBase: 56, halfPerRootE: 24, len: [700, 1200, 1800], depth: [24, 42, 60], time: [0.7, 1, 1.3], rim: 0.25, berm: 0.3,
-             spurStep: 320, spurLen: [0.9, 2.2], spurDeg: [20, 46], spurGrow: 0.18, fan: [3, 5, 8], fanLen: [1.2, 2.8], fanDeg: 57,
+             spurStep: 320, spurLen: [0.9, 2.2], spurDeg: [20, 46], spurGrow: 0.12, fan: [3, 5, 8], fanLen: [1.2, 2.8], fanDeg: 57,
              edgePiece: 4, edgeGap: 0.35, edgeAt: [0.95, 1.25], tipTo: 2.4, field: 1.45, fieldLobe: 0.2, bend: 0.5, bendTo: 2.2, wedge: 0.22 },
     /* a power-up: cracks spreading where a fighter stands while they charge */
-    power: { dish: 0.12, rim: 0.25, rings: [[0.6, 1], [0.6, 1, 1.4], [0.6, 1, 1.4, 1.8]], step: 0.4, every: 0.35, run: 0.09, ringChance: 0.9,
+    power: { dish: 0.12, rim: 0.25, rings: [[0.6, 1], [0.6, 1, 1.4], [0.6, 1, 1.4, 1.8]], step: 0.4, every: 0.28, run: 0.07, ringChance: 0.9,
              from: 0.3, tilt: 0.5, soilBare: 0.45, sandSmooth: 0.35 },
     facet: [0.62, 0.8, 1, 1.09, 1.18],
     facetAt: [0.36, 0.56, 0.74, 0.86]
@@ -166,6 +169,7 @@ var GT = (function () {
       strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
       floor: '#2f2219',
       slideRule: { cracks: 1, chance: 0.85, mul: 0.8 },
+      chip: ['#b4b6bb', '#63656c'],
       slab: [120, 80], altSlab: 5, tilt: [6, 14, 22],
       spokes: { base: 3, perRootE: 1.5, len: [1.1, 2.2], from: 0.9, wobble: 0.04, seg: 0.22 },
       branch: { chance: [0.2, 0.4, 0.6], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.3] }, shatterWithin: [1.05, 1.2, 1.35], shatterLines: [1, 2, 3], slabsFrom: 0.9
@@ -178,6 +182,7 @@ var GT = (function () {
       strata: [['#94704d', '#6f4d35', '#45301f'], ['#6e4d31', '#4a3424', '#32241a'], ['#5a4030', '#3e2c20', '#2b1f17']],
       floor: '#2f2219',
       slideRule: { cracks: 0, chance: 0.7, mul: 1 },
+      chip: ['#7a5c42', '#3f2d1f'],
       poly: 110, polyFromBlow: 1, bareTo: 1.12, bareLobe: 0.16, join: 0.6, joinShare: 1, lobes: [9, 12, 15],
       rays: { base: 6, perRootE: 2, len: [1.3, 2.2], from: 0.95, half: 0.07 },
       clods: { cell: 26, from: 0.98, to: 1.9, most: 0.5, size: [4, 9] }, lump: [0, 6, 12]
@@ -188,6 +193,7 @@ var GT = (function () {
       base: '#7f7972', second: '#756f68', seam: '#5b5650', throat: '#1b1917', lip: '#c2bbb1', stone: '#96908a',
       strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']],
       floor: '#3b3632',
+      chip: ['#a39d95', '#55504a'],
       spokes: { base: 5, perRootE: 3, len: [0.9, 2.0], from: 0.35, wobble: 0.05, seg: 0.22 },
       branch: { chance: [0.35, 0.6, 0.85], deg: [20, 35], len: [0.6, 1.1], at: [0.45, 0.75], second: [0, 0, 0.5] },
       slideRule: { cracks: 1, chance: 0.55, mul: 1 }, ringsAt: [[], [1.12], [1.12]], ringChance: 0.55,
@@ -202,6 +208,7 @@ var GT = (function () {
       strata: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']],
       floor: '#8f7652',
       slideRule: { cracks: 0, chance: 0.6, mul: 1.2 },
+      chip: ['#f1dfb4', '#b3966a'],
       ripple: { spacing: 46, deg: 62, wave: 14, crest: 0.22, lee: 0.5, bend: 0.25, bendTo: 1.55 },
       smoothTo: 1.08, smoothLobe: 0.1, join: 0.6, joinShare: 1, lobes: [10, 13, 16],
       rays: { base: 10, perRootE: 4, len: [1.4, 2.6], from: 1.0, half: 0.045 }
@@ -212,6 +219,7 @@ var GT = (function () {
       base: '#bcd7e7', second: '#c9dfec', seam: '#9fc0d5', throat: '#1f3d5c', lip: '#ffffff', pale: '#f3fafd',
       strata: [['#cfe3ee', '#a9c9dc', '#86aec8'], ['#a9c9dc', '#86aec8', '#6694b4'], ['#86aec8', '#6694b4', '#4c7da0']],
       floor: '#55809f', water: '#1f3d5c',
+      chip: ['#ffffff', '#8fb3ca'],
       spokes: { base: 6, perRootE: 4, len: [1.2, 2.6], from: 0.3, wobble: 0.015, seg: 0.3 },
       branch: { chance: [0.2, 0.35, 0.5], deg: [28, 50], len: [0.5, 0.9], at: [0.5, 0.8], second: [0, 0, 0.25] },
       ringsAt: [[0.6], [0.55, 0.95], [0.5, 0.85, 1.2]], ringChance: 0.8,
@@ -226,6 +234,7 @@ var GT = (function () {
       ['base', 'second', 'seam', 'throat', 'lip', 'floor', 'tuft', 'bare', 'lump', 'thrown', 'clod', 'stone', 'crest', 'lee', 'smooth', 'ray', 'pale', 'water']
         .forEach(function (f) { if (k[f]) k['c_' + f] = rgb(k[f]); });
       k.c_strata = k.strata.map(function (t) { return t.map(rgb); });
+      k.c_chip = [rgb(k.chip[0]), rgb(k.chip[1])];
     }
   })();
 
@@ -236,7 +245,7 @@ var GT = (function () {
 
   /* ---------- a scene: the kind of ground and the blows that landed ---------- */
   var GRID = 128;
-  function newScene(kind) { return { kind: kind || 'paving', blows: [], marks: [], slides: [], infl: [], segs: [], grid: new Map(), hTop: 1, hBot: -1 }; }
+  function newScene(kind) { return { kind: kind || 'paving', blows: [], marks: [], slides: [], infl: [], bits: [], segs: [], grid: new Map(), hTop: 1, hBot: -1 }; }
   function gkey(cx, cz) { return (cx + 4096) * 8192 + (cz + 4096); }
   function grainAt(k, x, z) {
     var base = (k.joints ? k.joints.deg : (k.ripple ? k.ripple.deg + 90 : 12)) * Math.PI / 180;
@@ -450,6 +459,67 @@ var GT = (function () {
     }
     return s;
   }
+  /* the rocks a crack throws up: each starts on a crack as the tip passes it, flies up and out, falls, and stays where it lands */
+  function shed(scene) {
+    var D = RULES.debris, k = K[scene.kind], G = RULES.grow, bits = [], i, j;
+    function add(x, z, t0, b, id, big) {
+      if (bits.length >= D.most) return;
+      var a = h01(id, 1, 977) * TAU, out = D.side[0] + (D.side[1] - D.side[0]) * h01(id, 2, 977), vy = (D.up[0] + (D.up[1] - D.up[0]) * h01(id, 3, 977)) * (0.75 + 0.125 * b);
+      bits.push({ x: x, z: z, t0: t0, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: vy, air: 2 * vy / D.fall, size: (D.size[b][0] + (D.size[b][1] - D.size[b][0]) * h01(id, 4, 977)) * (big || 1), rim: big ? 1 : 0, wide: 0.8 + 0.5 * h01(id, 6, 977), id: id });
+    }
+    for (i = 0; i < scene.marks.length; i++) {
+      var m = scene.marks[i]; if (!m.sp) continue;
+      /* the rim bursts first: bigger pieces, thrown as the bowl opens */
+      if (!m.power) for (j = 0; j < D.rim[m.b]; j++) {
+        var rid = hash3(m.seed, j, 700), ra = (j + h01(rid, 7, 977)) / D.rim[m.b] * TAU, rr = (0.96 + 0.16 * h01(rid, 8, 977)) * m.R;
+        add(m.x + Math.cos(ra) * rr, m.z + Math.sin(ra) * rr, m.t0 + 0.02 + 0.05 * h01(rid, 9, 977), m.b, rid, D.rimSize);
+      }
+      for (j = 0; j < m.sp.length; j++) {
+        var s = m.sp[j], n = D.perSpoke[m.b], q, from = Math.max(1.02, k.spokes ? k.spokes.from : 1);
+        if (m.power) from = RULES.power.from;
+        for (q = 0; q < n; q++) {
+          var id = hash3(m.seed, j, 300 + q), rho = from + (s.L - from) * (q + 0.2 + 0.6 * h01(id, 5, 977)) / n; if (rho >= s.L) continue;
+          var along = rho * m.R, off = k.spokes ? spokeOff(k, s, rho) : 0;
+          var t0 = m.power ? tipTime(m, rho, id) : m.t0 + s.delay + Math.max(0, rho - G.head) / (G.tipSpeed * s.speed);
+          add(m.x + s.ca * along - s.sa * off, m.z + s.sa * along + s.ca * off, t0, m.b, id);
+        }
+      }
+    }
+    for (i = 0; i < scene.segs.length; i++) {
+      var sg = scene.segs[i], n2 = Math.max(1, Math.round(sg.len / D.every));
+      for (j = 0; j < n2; j++) { var u = (j + 0.2 + 0.6 * h01(i, j, 978)) / n2; add(sg.ax + (sg.bx - sg.ax) * u, sg.az + (sg.bz - sg.az) * u, sg.t0 + u * sg.len / sg.v, sg.b, hash3(i, j, 979)); }
+    }
+    scene.bits = bits;
+  }
+  /* where a thrown rock is at time t: null before its crack reaches it */
+  function bitAt(b, t, out) {
+    var tau = t - b.t0; if (tau <= 0) return null;
+    if (tau >= b.air) { out[0] = b.x + b.vx * b.air; out[1] = 0; out[2] = b.z + b.vz * b.air; }
+    else { out[0] = b.x + b.vx * tau; out[1] = b.vy * tau - 0.5 * RULES.debris.fall * tau * tau; out[2] = b.z + b.vz * tau; }
+    return out;
+  }
+  function debris(scene, cam, buf, W, H, t) {   /* draw the rocks over the ground: two flat tones each, a lit top and a shaded foot */
+    var k = K[scene.kind], focal = (H / 2) / Math.tan(cam.fov / 2), P3 = [0, 0, 0], i, n = 0;
+    for (i = 0; i < scene.bits.length; i++) {
+      var b = scene.bits[i]; if (!bitAt(b, t, P3)) continue;
+      var gh = bowls(scene, P3[0], P3[2], t), pr = project(cam, P3[0], gh + P3[1] + b.size * 0.5, P3[2], W, H); if (!pr) continue;
+      var ps = Math.max(2, Math.round(b.size * b.wide * focal / pr[2])), ph = Math.max(2, Math.round(b.size * 0.8 * focal / pr[2])), x0 = Math.round(pr[0] - ps / 2), y0 = Math.round(pr[1] - ph / 2), xx, yy, o, c;
+      if (P3[1] > 2) {   /* its shadow, flat and hard, on the ground straight under it */
+        var sh = project(cam, P3[0], gh, P3[2], W, H);
+        if (sh) { var sw = ps, shh = Math.max(1, Math.round(ps * 0.3)), sx0 = Math.round(sh[0] - sw / 2), sy0 = Math.round(sh[1] - shh / 2);
+          for (yy = sy0; yy < sy0 + shh; yy++) for (xx = sx0; xx < sx0 + sw; xx++) { if (xx < 0 || xx >= W || yy < 0 || yy >= H) continue; o = (yy * W + xx) * 4; buf[o] *= 0.62; buf[o + 1] *= 0.62; buf[o + 2] *= 0.62; } }
+      }
+      var cut = Math.max(1, Math.round(Math.min(ps, ph) * 0.28));
+      for (yy = y0; yy < y0 + ph; yy++) for (xx = x0; xx < x0 + ps; xx++) {
+        if (xx < 0 || xx >= W || yy < 0 || yy >= H) continue;
+        var ex = Math.min(xx - x0, x0 + ps - 1 - xx), ey = Math.min(yy - y0, y0 + ph - 1 - yy);
+        if (ex + ey < cut) continue;   /* the corners are cut off, so it reads as a rock and not a tile */
+        c = k.c_chip[yy - y0 < ph * 0.45 ? 0 : 1]; o = (yy * W + xx) * 4; buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255;
+      }
+      n++;
+    }
+    return n;
+  }
   function rebuild(scene) {
     scene.marks = []; scene.slides = []; scene.infl = []; scene.segs = []; scene.grid = new Map(); PCs = null;
     var top = 1, bot = -1, i;
@@ -468,6 +538,7 @@ var GT = (function () {
       if (m.rimH + (m.baseH > 0 ? m.baseH : 0) > top) top = m.rimH + (m.baseH > 0 ? m.baseH : 0); if (m.low < bot) bot = m.low;
     }
     scene.hTop = top + 46; scene.hBot = bot - 26;
+    shed(scene);
     return scene;
   }
   /* type: 'blow' (the default), 'slide' (ang: its heading in radians) or 'power' */
@@ -1198,6 +1269,7 @@ var GT = (function () {
       if (end > last) last = end;
     }
     for (i = 0; i < scene.slides.length; i++) { var sl = scene.slides[i]; if (sl.t0 + sl.T + 0.6 > last) last = sl.t0 + sl.T + 0.6; }
+    for (i = 0; i < scene.bits.length; i++) { var bt = scene.bits[i]; if (bt.t0 + bt.air + 0.05 > last) last = bt.t0 + bt.air + 0.05; }
     for (i = 0; i < scene.segs.length; i++) {
       var s = scene.segs[i], e2 = s.t0 + (s.len + s.taper) / s.v + 0.1;
       if (e2 > last) last = e2;
@@ -1264,6 +1336,8 @@ var GT = (function () {
     out.push('A power-up grows in pulses for as long as the fighter charges: every ' + PW.every + ' s the web runs ' + PW.step + ' radii further in ' + PW.run + ' s, then waits. It stops at ' + PW.rings.map(function (r) { return n1(r[r.length - 1] + 0.3); }).join(' / ') + ' radii.');
     if (k.spokes) out.push('A power-up\'s web on this ground: the spokes of a blow, starting ' + PW.from + ' radii out, and rings of straight pieces between them at ' + PW.rings.map(function (r) { return r.join(', '); }).join(' / ') + ' radii, each piece there ' + PW.ringChance * 100 + '% of the time.' + (kind === 'paving' ? ' Slabs tip half as far as beside a blow and none shatter.' : ''));
     else out.push(kind === 'sand' ? 'A power-up on sand: smooth out to ' + PW.sandSmooth + ' radii, and beyond that the ripples are pressed into rings round the fighter, out to where the pulses have reached. No thrown sand.' : 'A power-up on soil: turned earth only out to ' + PW.soilBare + ' radii, and the dry-earth polygons open beyond it at any strength, out to where the pulses have reached. No thrown earth and no clods.');
+    var DB = RULES.debris;
+    out.push('Rocks thrown up by the cracks: ' + DB.perSpoke.join(' / ') + ' from each spoke and one for every ' + DB.every + ' units of fault, link or spur. Each starts on its crack at the moment the tip passes, goes up at ' + DB.up.join(' to ') + ' units a second (a quarter harder for each step of strength) and sideways at ' + DB.side.join(' to ') + ', falls at ' + DB.fall + ' units a second squared, and stays where it lands. Sizes ' + DB.size.map(function (z) { return z.join(' to '); }).join(' / ') + ' units. The rim bursts first: ' + DB.rim.join(' / ') + ' pieces ' + DB.rimSize + ' times that size, thrown as the bowl opens (a power-up has no rim burst). Two flat tones: a lit top and a shaded foot, with a hard shadow on the ground under a piece in the air. Nothing fades.');
     out.push('Links: a blow whose rim is within ' + RULES.link.within + ' times the two radii of an earlier crater is joined to it by a rift, to at most ' + RULES.link.most + ' earlier craters.');
     return out;
   }
@@ -1272,7 +1346,7 @@ var GT = (function () {
     RULES: RULES, K: K, KINDS: KINDS, hash3: hash3, h01: h01,
     newScene: newScene, addBlow: addBlow, setKind: setKind, rebuild: rebuild,
     bowls: bowls, height: height, sample: sample, camera: camera, render: render, pick: pick, project: project,
-    post: post, growing: growing, describe: describe, slideFront: slideFront
+    post: post, growing: growing, describe: describe, slideFront: slideFront, debris: debris, bitAt: bitAt
   };
 })();
 </script>
@@ -1281,11 +1355,18 @@ var GT = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var W = 960, H = 540, cv = $('c'), ctx = cv.getContext('2d');
-  var img = ctx.createImageData(W, H), buf = img.data;
+  var img = ctx.createImageData(W, H), out = img.data, buf = new Uint8ClampedArray(W * H * 4);
+  /* the ground is drawn into buf and kept; the rocks and the post go on a copy, so nothing is ever drawn twice over itself */
+  function show(cam) {
+    out.set(buf);
+    if (S.bits) GT.debris(S.scene, cam, out, W, H, S.t);
+    if (S.post) { var p = postAt(); GT.post(out, W, H, cam, p[0], p[1], S.scene, S.t); }
+    ctx.putImageData(img, 0, 0); say();
+  }
   var S = {
     scene: GT.newScene('paving'), blow: 1, type: 'blow', t: 0, playing: false, slow: false,
     view: { tx: 0, tz: 0, dist: 1500, elev: 0.42, yaw: 0 },
-    opts: { depth: 1, carve: 0, soft: 0 }, post: true,
+    opts: { depth: 1, carve: 0, soft: 0 }, post: true, bits: true,
     dirty: 2, row: 0, last: 0
   };
   var VIEWS = {
@@ -1341,8 +1422,7 @@ var GT = (function () {
       if (!GT.growing(S.scene, S.t)) { S.playing = false; mark(); }
       else {
         GT.render(S.scene, cam, buf, W, H, S.t, S.opts, 0, H, S.opts.carve ? 4 : 2);
-        if (S.post) { var p = postAt(); GT.post(buf, W, H, cam, p[0], p[1], S.scene, S.t); }
-        ctx.putImageData(img, 0, 0); say();
+        show(cam);
       }
     }
     if (!S.playing && S.dirty) {
@@ -1354,8 +1434,7 @@ var GT = (function () {
         GT.render(S.scene, cam, buf, W, H, S.t, S.opts, S.row, y1, 1);
         S.row = y1; if (S.row >= H) S.dirty = 0;
       }
-      if (S.post && S.dirty !== 1) { var p2 = postAt(); GT.post(buf, W, H, cam, p2[0], p2[1], S.scene, S.t); }
-      ctx.putImageData(img, 0, 0); say();
+      show(cam);
     }
     requestAnimationFrame(frame);
   }
@@ -1373,7 +1452,7 @@ var GT = (function () {
     var b = document.createElement('button'); b.textContent = ty[1]; b.dataset.v = ty[0];
     b.addEventListener('click', function () { setType(ty[0]); }); $('types').appendChild(b);
   });
-  ['As first built', 'Faster', 'Faster still'].forEach(function (name, i) {
+  ['As before', 'Harder', 'Hardest'].forEach(function (name, i) {
     var b = document.createElement('button'); b.textContent = name; b.dataset.v = String(i);
     b.addEventListener('click', function () { setSpeed(i); again(); }); $('speeds').appendChild(b);
   });
@@ -1390,6 +1469,7 @@ var GT = (function () {
   $('kCarve').addEventListener('change', function () { S.opts.carve = this.checked ? 1 : 0; mark(); });
   $('kSoft').addEventListener('change', function () { S.opts.soft = this.checked ? 1 : 0; mark(); });
   $('kPost').addEventListener('change', function () { S.post = this.checked; mark(); });
+  $('kBits').addEventListener('change', function () { S.bits = this.checked; mark(); });
   function setView(n) { S.view.dist = VIEWS[n].dist; S.view.elev = VIEWS[n].elev; sliders(); mark(); }
   $('vLow').addEventListener('click', function () { setView('low'); });
   $('vMid').addEventListener('click', function () { setView('mid'); });
@@ -1429,7 +1509,7 @@ var GT = (function () {
   /* for the team's checks and stills */
   window.__ground = {
     state: S, kind: setKind, blow: setBlow, type: setType, speed: setSpeed, land: land, clear: clear, again: again, preset: preset,
-    look: function (o) { for (var n in o) { if (n === 'post') S.post = !!o[n]; else S.opts[n] = o[n] ? 1 : 0; } $('kDepth').checked = !!S.opts.depth; $('kCarve').checked = !!S.opts.carve; $('kSoft').checked = !!S.opts.soft; $('kPost').checked = S.post; mark(); },
+    look: function (o) { for (var n in o) { if (n === 'post') S.post = !!o[n]; else if (n === 'bits') S.bits = !!o[n]; else S.opts[n] = o[n] ? 1 : 0; } $('kDepth').checked = !!S.opts.depth; $('kCarve').checked = !!S.opts.carve; $('kSoft').checked = !!S.opts.soft; $('kPost').checked = S.post; mark(); },
     view: function (o) { for (var n in o) S.view[n] = o[n]; sliders(); mark(); },
     at: function (t) { S.t = t; S.playing = false; mark(); },
     busy: function () { return S.playing || S.dirty !== 0; }

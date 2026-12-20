@@ -244,7 +244,7 @@ for (const kind of GT.KINDS) {
     ok(s.segs.length === 0, tag + 'a power-up threw a fault or a link');
     const lines = 24, radii = 48, fat = m.R * 0.06, reachAt = [], final = [];
     let cracksEver = 0, shrank = 0, lastReach = 0;
-    for (let t = 0.03; t <= m.reach / PW.step * PW.every + 1.2; t += 0.06) {
+    for (let t = 0.03; t <= m.reach / PW.step * PW.every + 1.2; t += 0.035) {
       let far = 0, any = 0;
       for (let a = 0; a < lines; a++) for (let q = 1; q <= radii; q++) {
         const rho = (m.reach + 0.5) * q / radii, th = a / lines * Math.PI * 2 + 0.07;
@@ -302,6 +302,53 @@ for (const kind of GT.KINDS) {
     ok(n > 60 && same / n > 0.8, 'beside a slide, only ' + same + ' of ' + n + ' places have the ground\'s own colour in the picture');
   }
 }
+// 11d. rocks thrown up by the cracks, and no stray crack (Orb, 19 December)
+let rocks = 0;
+for (const kind of GT.KINDS) {
+  const k = GT.K[kind], D = GT.RULES.debris, F = GT.RULES.fault, P3 = [0, 0, 0];
+  let lastCount = 0;
+  for (let b = 0; b < 3; b++) {
+    const s = scene(kind, [[0, 0, b, 0]]), m = s.marks[0], tag = kind + ' blow ' + b + ': ', rim = s.bits.filter((q) => q.rim), rest = s.bits.filter((q) => !q.rim);
+    rocks += s.bits.length;
+    ok(rim.length === D.rim[b] && rest.length >= m.sp.length, tag + rim.length + ' rim pieces and ' + rest.length + ' others; the rule is ' + D.rim[b] + ' from the rim and at least one a spoke');
+    ok(s.bits.length > lastCount, tag + 'a harder blow throws no more rock than a softer one'); lastCount = s.bits.length;
+    let early = 0, sunk = 0, wander = 0, high = 0, flew = 0;
+    for (const q of s.bits) {
+      if (GT.bitAt(q, q.t0 - 0.001, P3)) early++;
+      const mid = GT.bitAt(q, q.t0 + q.air * 0.5, P3); if (mid && mid[1] > 4) flew++;
+      if (mid && mid[1] > (D.up[1] * 1.01) * (D.up[1] * 1.01) / (2 * D.fall)) high++;
+      for (const dt of [0.01, q.air * 0.25, q.air * 0.9]) { const p = GT.bitAt(q, q.t0 + dt, P3); if (!p || p[1] < -1e-6) sunk++; }
+      const a = GT.bitAt(q, q.t0 + q.air + 0.01, P3).slice(), z = GT.bitAt(q, q.t0 + q.air + 30, P3);
+      if (a[1] !== 0 || z[0] !== a[0] || z[2] !== a[2]) wander++;
+    }
+    ok(early === 0, tag + early + ' rocks are in the air before their crack reaches them');
+    ok(flew === s.bits.length && sunk === 0 && high === 0, tag + 'a rock does not fly (' + flew + ' of ' + s.bits.length + ' rise), or goes under the ground (' + sunk + '), or higher than the rule allows (' + high + ')');
+    ok(wander === 0, tag + wander + ' rocks do not stay where they land');
+    if (k.spokes) {   // a rock starts on a crack: just after it is thrown, there is a crack under where it began
+      let on = 0; for (const q of rest) if (GT.sample(s, q.x, q.z, q.t0 + 0.04, ON, 14).crack) on++;
+      ok(on >= rest.length * 0.8, tag + 'only ' + on + ' of ' + rest.length + ' rocks start on a crack');
+    }
+    const W = 320, H = 180, cam = GT.camera(MID), buf = new Uint8ClampedArray(W * H * 4);
+    GT.render(s, cam, buf, W, H, 99, ON, 0, H, 1); const still = buf.slice();
+    ok(GT.debris(s, cam, buf, W, H, 0.0005) === 0, tag + 'rocks are drawn before anything has broken');
+    GT.render(s, cam, buf, W, H, 99, ON, 0, H, 1);
+    const drawn = GT.debris(s, cam, buf, W, H, 99); let changed = 0; for (let i = 0; i < buf.length; i += 4) if (buf[i] !== still[i] || buf[i + 1] !== still[i + 1] || buf[i + 2] !== still[i + 2]) changed++;
+    ok(drawn > 0 && changed > drawn, tag + 'the rocks that have landed are not drawn');
+    // no stray: a fault reaches no further than the rule's length, and a strong blow's two leave on opposite sides
+    if (b > 0) {
+      let far = 0; for (const g of s.segs) if (g.level <= 1) far = Math.max(far, Math.hypot(g.bx - m.x, g.bz - m.z) / m.R);
+      ok(far <= 1.05 + F.lenMax[b] * 1.15, tag + 'a fault runs out to ' + far.toFixed(1) + ' radii; the rule stops it by ' + (1 + F.lenMax[b]).toFixed(1));
+      if (b === 1 && m.sp && m.sp.length) { const longest = Math.max(...m.sp.map((q) => q.L)); ok(far <= longest * 1.25, tag + 'a fault runs to ' + far.toFixed(2) + ' radii, far past its longest spoke at ' + longest.toFixed(2)); }
+      const roots = s.segs.filter((g) => g.level === 0 && Math.abs(Math.hypot(g.ax - m.x, g.az - m.z) / m.R - 1.02) < 0.01).map((g) => Math.atan2(g.az - m.z, g.ax - m.x));
+      ok(roots.length === F.count[b], tag + roots.length + ' faults leave the rim; the rule is ' + F.count[b]);
+      if (b === 1 && roots.length === 2) { let d = Math.abs(roots[0] - roots[1]); if (d > Math.PI) d = 2 * Math.PI - d; ok(d > 2, tag + 'the two faults leave the rim on the same side (' + (d * 57.3).toFixed(0) + ' degrees apart), which reads as one stray'); }
+    }
+  }
+  ok(scene(kind, [[0, 0, 1, 0, 'power']]).bits.every((q) => !q.rim), kind + ': a power-up throws a rim burst though it has no bowl');
+}
+ok((1 + GT.RULES.fault.lenMax[2]) / (1 + GT.RULES.fault.lenMin[2]) <= 1.35, 'one of the biggest blow\'s three faults can be much longer than another');
+ok(Math.max(...GT.RULES.speeds) >= 7 && GT.RULES.fault.lenMax[1] <= 1.6, 'the top crack speed or the strong blow\'s fault length has gone back to before Orb\'s note of 19 December');
+
 // 12. the same picture twice
 {
   const s = scene('rock', [[0, 0, 2]]), a = small(s, MID, 0.6, ON), b = small(scene('rock', [[0, 0, 2]]), MID, 0.6, ON);
@@ -336,6 +383,7 @@ if (si > 0 && process.argv[si + 1]) {
 }
 
 console.log(fails ? fails + ' of ' + rows + ' checks FAILED' : 'all ' + rows + ' checks passed');
+console.log('rocks: ' + rocks + ' thrown by fifteen blows, each followed from its crack to where it lands');
 console.log('slides and power-ups: ' + slideReads + ' readings beside fifteen slides, ' + powerReads + ' readings of fifteen power-ups as they grow');
 console.log('five grounds, three blows each: ' + grown + ' readings of the ground over time, ' + seen + ' places compared between the ground and two pictures of it, ' + widths + ' crack widths measured');
 process.exit(fails ? 1 : 0);
