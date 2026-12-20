@@ -4,7 +4,7 @@ Owner: Game Design. Orb wants a vast assortment of cosmetics across the four fig
 
 ## 1. The rules
 
-1. **Only cosmetics unlock.** Everything that changes play is open from the start (Orb, questionnaire 3): fighters, modes, planets, specials, signatures, world-change picks and transformations. When a moveset grows by data, the new moves reach everyone at once. The first fighter's moveset is no longer the Lean one: it starts at 8 specials, 8 signatures and 16 showcases (`docs/combat/m0-rich.md`).
+1. **Only cosmetics unlock.** Everything that changes play is open from the start (Orb, questionnaire 3): fighters, modes, planets, specials, signatures, world-change picks and transformations. The campaign's made fighter is the one exception: it grows by the campaign's own rules (§7). When a moveset grows by data, the new moves reach everyone at once. The first fighter's moveset is no longer the Lean one: it starts at 8 specials, 8 signatures and 16 showcases (`docs/combat/m0-rich.md`).
 2. **Earned through play only.**
    - There are no purchases, loot boxes, paid currency or random reward rolls.
    - Every item has a named condition the player can see, except a few secrets, which show a hint.
@@ -12,6 +12,10 @@ Owner: Game Design. Orb wants a vast assortment of cosmetics across the four fig
    - Paid items would need a new decision from Orb and a Legal review.
 3. **Nothing is missable.** Challenges never expire, and no item is ever withdrawn.
 4. **Cosmetics never touch balance** (§5).
+5. **What you wear is never behind a count of matches** (rulings 2026-12-19 §10.2).
+   - **Wardrobe** is anything on the fighter or in the fight: hair, outfits, colours, aura pieces, a form's look, trails, beam tints, patterns, victory poses, taunt variants and intros. Its showiest pieces may still be long: feats, challenges, late mastery levels.
+   - **Trophies** are anything on a menu, a card or a results screen: titles, frames, nameplates, postcards, banners, card badges, backdrops, music and lore. A count of matches may pay a trophy, never wardrobe.
+6. **The pace promise** (rulings 2026-12-19 §10.3): by about 5 hours a player holds what they need to make the fighter they pictured. What's left after that is the strange and the showy.
 
 ## 2. What earns unlocks
 
@@ -19,11 +23,11 @@ Owner: Game Design. Orb wants a vast assortment of cosmetics across the four fig
 | :--- | :--- |
 | **Play** | Every finished match in Versus, Versus CPU, Arcade, Survival or Team Battle gives mastery points to the fighter used (§3). A losing player still progresses. Training and replays give nothing |
 | **The run** (`run-mode.md` §4.4) | Every fight won in a run gives half again a match's mastery points and a keepsake. The run's end pays a haul: points by fights won and styles, the feats met, and on a won run a pick of three items. Each final arc's first clear is a showpiece, styles in a run give items and titles, and challenge tiers give borders and aura tints. The seed of the day gives a weekly item |
-| **Per-fighter mastery** | 60 levels per fighter, and each level gives one item from that fighter's pool. Every 5th level offers a choice of 3, so players steer toward what they want without a currency. The two items not picked stay in the pool for later levels. Levels 10, 30 and 60 give a showpiece: an outfit set, a victory pose or a scene |
-| **Milestones** | Per fighter: the first win, the Arcade clear (a showpiece), and 25 and 100 matches. Account-wide: 10, 50, 100, 250 and 500 matches; the first Team Battle win; every mode played; every fighter's Arcade clear; and one per biome class |
+| **Per-fighter mastery** | 60 levels per fighter, and each level gives one item from that fighter's pool. Every level offers a choice of 3 (rulings 2026-12-19 §10.3), so players steer toward what they want without a currency. The two items not picked stay in the pool for later levels. Levels 10, 30 and 60 give a showpiece: an outfit set, a victory pose or a scene |
+| **Milestones** | Per fighter: the first win and the Arcade clear (a showpiece). Account-wide: the first Team Battle win, every mode played, every fighter's Arcade clear, and one per biome class. **Counts of matches pay trophies only** (rule 5): 25 and 100 matches a fighter, and 10, 50, 100, 250 and 500 for the account, give titles, frames and postcards |
 | **Style labels** | Finishing a match with a style label (turtle, rusher, runner, charger, sniper or mixer; `docs/narrative/style-thresholds.md`) counts toward that label for that fighter. 3 finishes unlock an item and 10 unlock a title. All six labels on one fighter is a showpiece. It rewards trying every way to play |
 | **Set pieces (feats)** | First-time moments, per fighter (list below) |
-| **Challenges** | Three challenges are open at a time, drawn from one fixed, seeded sequence, so they are the same for everyone and work offline. Finishing one opens the next, and a skipped challenge goes to the back of the sequence. Examples: win at tier 1 only; win as the Protagonist with under 10% casualties; land 3 signatures in one match. Authored challenges join with the `scenarios` mode after 1.0 |
+| **Challenges** | Three challenges are open at a time, drawn from one fixed, seeded sequence, so they are the same for everyone and work offline. Finishing one opens the next, and a skipped challenge goes to the back of the sequence. Examples: win at tier 1 only; land 3 signatures in one match. (Nothing is earned for civilians: pillar 5, ADR 0014.) Authored challenges join with the `scenarios` mode after 1.0 |
 | **Secrets** | A few, each with a hint: for example, win without entering DEFENSIVE, or win a beam struggle at tier 1 |
 
 **The feats**, 24 per fighter:
@@ -58,30 +62,33 @@ UI's roughly 40 titles, frames and nameplates come on top.
 | Track | Per fighter (122) | Shared (38) | Total | Share |
 | :--- | ---: | ---: | ---: | ---: |
 | Mastery | 60 | 0 | 240 | 46% |
-| Challenges | 25 | 20 | 120 | 23% |
+| Challenges | 27 | 25 | 133 | 25% |
 | Feats | 24 | 0 | 96 | 18% |
-| Milestones | 4 | 14 | 30 | 6% |
+| Milestones | 2 | 9 | 17 | 3% |
 | Style labels (3 finishes, and all six) | 7 | 0 | 28 | 5% |
 | Secrets | 2 | 4 | 12 | 2% |
 
 - The shared milestones assume 6 biome classes. The challenge count absorbs any difference.
-- UI's marks go to the 24 style-label titles (10 finishes), one mastery-60 nameplate per fighter, and 12 frames on the account milestones.
+- The match-count milestones' wearable items moved to the challenges (2 a fighter, 5 shared) when counts of matches became trophies only (rulings 2026-12-19 §10.3).
+- UI's marks go to the 24 style-label titles (10 finishes), one mastery-60 nameplate per fighter, and the match-count milestones' titles and frames (2 a fighter, 5 for the account); their postcards are Rendering's.
 
 **The mastery curve.**
 - *Points:* a finished match gives 12 points per minute played (up to 12 minutes), plus up to 15 for events (exchanges won, chains, clashes). A win adds 15%. So a typical 7-minute match gives about 95 points for a loss and 110 for a win.
-- *Cost:* level n costs 100 + 15 × (n − 1) points, capped at 535 from level 30 on.
-- *Total:* levels 1 to 30 cost 9,525 points and levels 31 to 60 cost 16,050, so 25,575 in all. That is about 250 matches, or about 36 hours at about 7 matches an hour with menus.
+- *Cost* (rulings 2026-12-19 §10.3): levels 1 to 20 cost a flat 100 points. From level 21 the rise starts again: level n costs 100 + 15 × (n − 20), capped at 535 from level 49 on.
+- *Total:* levels 1 to 20 cost 2,000 points, levels 21 to 48 cost 8,890 and levels 49 to 60 cost 6,420, so 17,310 in all. That is about 175 matches, or about 24 hours at about 7 matches an hour with menus (it was 36).
 
 **The pace, checked:**
 
 | Stage | Pace |
 | :--- | :--- |
 | **Match 1** | An item: mastery level 1 costs 100 points |
-| **First 10 hours** (about 70 matches) | About 50 to 65 items, about 10% of the pool. Mastery reaches about level 25 on the fighter played, and early feats, milestones and challenges land. It starts at about one item a match and eases to one every two |
-| **10 to 100 hours** | One item every 2 to 3 matches when rotating fighters (their early levels are cheap), or every 3 to 4 when sticking to one. About 75% of the collection is owned by 100 hours |
-| **The long tail** | Mastery 60 on one fighter comes at about 36 hours, which finishes most of that fighter's pool. 100% takes about 150 hours (about 1,050 matches), set by mastery 60 on every fighter (four today) |
+| **First 3 hours** (about 20 matches) | Mastery 20 on the fighter played: an item, and a pick of three, every match. Early feats and challenges land |
+| **By about 5 hours** | The fighter the player pictured: every kind of wardrobe piece they need, every colour, and every aura kind but the showiest (rule 6). Mastery is about level 28 on the fighter played |
+| **First 10 hours** (about 70 matches) | Mastery about level 40 on the fighter played. From level 21 the cost rises again, so the drip eases from one item a match toward one every two |
+| **10 to 100 hours** | One item every 2 to 3 matches when rotating fighters (their early levels are cheap), or every 3 to 4 when sticking to one. Most of the collection is owned well before 100 hours |
+| **The long tail** | Mastery 60 on one fighter comes at about 24 hours, which finishes most of that fighter's pool. 100% takes about 100 hours (about 700 matches), set by mastery 60 on every fighter (four today) |
 
-- **Tuning.** The points, costs and allocation are data (`data/unlocks/`). QA checks the pace table from AI-vs-AI batches using the same event log. The target bands are: first item in match 1; 40 to 70 items by 10 hours; 60 to 85% by 100 hours; one fighter's mastery in 30 to 40 hours; 100% in 150 to 200 hours at four fighters (§3b).
+- **Tuning.** The points, costs and allocation are data (`data/unlocks/`). QA checks the pace table from AI-vs-AI batches using the same event log. The target bands are: first item in match 1; mastery 20 within about 3 hours; the pictured fighter by about 5 hours (rule 6); one fighter's mastery in 20 to 30 hours; 100% in 100 to 150 hours at four fighters (§3b).
 - **Growth.** New items from updates slot into the existing tracks: mastery levels past 60, new feats, new challenges, and a signature log that grows as movesets grow. Returning players always have something new to earn.
 - **No duplicates.** A reward is never an item the player already owns.
 
@@ -99,19 +106,19 @@ Nothing in the tracks names a fighter count. The rules are data, and the allocat
 1. **Per fighter:**
    - mastery levels are about half of `F` (60 of 122);
    - the feats are whatever that fighter's content gives;
-   - there are 4 milestones, 7 style-label items and 2 secrets;
+   - there are 2 milestones, 7 style-label items and 2 secrets;
    - challenges take the rest.
 2. **Shared:** the milestones and secrets above; shared challenges take the rest. Roster-wide milestones say "every fighter", never a number.
-3. **Level costs:** the curve keeps its shape, with the cost rising up to half the levels and then flat. One factor scales it so a fighter's mastery takes 30 to 40 hours, which is about 25,000 points at about 100 points a match and 7 matches an hour.
-4. **The fixed target is per fighter:** one fighter's pool is mostly done in 30 to 40 hours. The full collection takes about `N` × 36 hours, so the 150 to 200 hour band holds only for 4 or 5 fighters. With a bigger roster the full collection simply takes longer, and no player needs every fighter at max mastery.
+3. **Level costs:** the curve keeps its shape: a flat third, then a rise to just past three quarters of the levels, then flat. One factor scales it so a fighter's mastery takes 20 to 30 hours, which is about 17,000 points at about 100 points a match and 7 matches an hour.
+4. **The fixed target is per fighter:** one fighter's pool is mostly done in 20 to 30 hours. The full collection takes about `N` × 25 hours, so the 100 to 150 hour band holds only for 4 to 6 fighters. With a bigger roster the full collection simply takes longer, and no player needs every fighter at max mastery.
 
 At Art's current sizes:
 
 | Fighters | Items | Full collection |
 | ---: | ---: | ---: |
-| 4 | 526 | About 150 hours |
-| 6 | 770 | About 220 hours |
-| 8 | 1,014 | About 290 hours |
+| 4 | 526 | About 100 hours |
+| 6 | 770 | About 150 hours |
+| 8 | 1,014 | About 200 hours |
 
 ## 4. The save: offline now, online later
 
@@ -173,4 +180,25 @@ Orb: "rewards should feel generous, there should be tons of different rewards so
 
 **The size: about 1,000 items** across the first four fighters. Art's pool (122 items a fighter of its own and 38 shared) is about 530. The run's kinds and the new ones above add the rest.
 
-**How "always something new" works without chance:** every source draws from long seeded sequences with choices in them (every fifth mastery level a pick of three, the haul's pick of three, the seed of the day). So a player always has something next, and never a roll.
+**How "always something new" works without chance:** every source draws from long seeded sequences with choices in them (every mastery level a pick of three, the haul's pick of three, the seed of the day). So a player always has something next, and never a roll.
+
+## 7. The campaign's pace (rulings 2026-12-19 §10)
+
+The campaign grows a made fighter (`campaign.md`), on top of the tracks above. Orb, 19 December: players shouldn't "feel coerced to play 100 games". The stand-in's measured page is `docs/ep/proposals/campaign-rewards-pacing.md`, and its promise (§2) is the target:
+
+| After | A player has |
+| :--- | :--- |
+| One playthrough (about 45 minutes) | A fighter that no longer looks or fights like the starter: four picks of their own and a colour they earned |
+| Three playthroughs | The main moves they wanted, and their first transformation with a look they shaped |
+| Five playthroughs | All three transformations, each look shaped; every colour; every kind of aura piece but the showiest |
+| After that | Nothing they need is still locked. What's left is the strange and the showy |
+
+**How it gets there:**
+- **Asking:** at every place that teaches a move, the player may name what they came for, free, one ask a place. The surprise cards (the Temple's glimpse, the Lab's wildcard) come only in an unasked deal.
+- **A new transformation level may be offered at any place,** not only the Dojo, which always offers one.
+- **A form brings its look.** Its hair shapes, motions, glow and body pieces open with the level, not on a separate card.
+- **Looks follow what you're after.** After a won fight, the player may pin a kind (hair, outfit, aura, a form's look), and one of the three looks offered is always that kind. It's still a pick and never a roll, and the ladder of how showy each slot is stays.
+- **Longer stories open after two finished stories** of any length, in place of about five hours. Orb confirms by playing.
+- **The reward "Take all three Look branches" is now "Take a perk at every level",** with the same title.
+
+**Orb's set rules hold:** no transforming in the first playthrough, level 1 behind a feat, and pale hair colours only from boss wins.
