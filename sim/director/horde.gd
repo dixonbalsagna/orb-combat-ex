@@ -543,6 +543,67 @@ static func setToughForce(v: int) -> void:
 
 static var _chargeForce: int = -1   # tools: -1 the data's switch (horde.json charge.enabled), 0 off, 1 on
 static var sendForceForTests: float = 0.0   # tools: the last felling or breaking send's force (read only by horde_check T44)
+static var _beamsForce: int = -1   # tools: -1 the data's switch (horde.json beams.enabled), 0 off, 1 on
+
+
+## Section 5: the right stick's beam in Pile-On, as in a fight (RB and the stick: snap or hold, aimed where the stick points), which is the
+## beam in space (DirBeamSpace, beam-physics.md A): with its trial off there's no such beam, and the refusal stays (horde.json beams; off on main).
+static func beamsOn() -> bool:
+	return DirBeamSpace.on() and (bool(_c().get("beams", {}).get("enabled", false)) if _beamsForce < 0 else _beamsForce == 1)
+
+
+static func setBeamsForce(v: int) -> void:
+	_beamsForce = v
+
+
+## The beam's column in Pile-On (DirBeamSpace.touch, with beamsOn): its front's pass touches each pack body on its line once, never a player
+## (the friend rule: it never touches a partner): once each, when the front has passed it and it's inside the column. A speedster may step out by the computer's own draw (beam.space.stepOut, dashOut); fodder and
+## bruisers don't. A touch is a pack blow of beams.worthPerStage x the beam's stage (2 to 12): it wears its toughness through any guard, or
+## breaks it (the juggle on: sent along the beam's line, broken; off: the heavy fall). Bodies broken or away are passed. It carves and breaks
+## the world as in a fight (DirBeam), and its price is the stage's ki, paid at its fire.
+static func beamTouch(S: SimState, b, s0: float, s1: float) -> void:
+	if b.clashing:
+		return
+	var A = b.A
+	var lit: float = s1 if b.stopAt < 0.0 else minf(s1, b.stopAt)
+	var r: float = b.hw + float(DirBeamSpace.cfg().bodyR)
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out or f.hd == null or f.hd.kind == 0:
+			continue
+		var bt: int = 1 << k
+		if (b.touched & bt) != 0:
+			continue
+		var dx: float = SimWrap.sdx(b.ox, f.x)
+		var dy: float = (f.y + DirBeamSpace.CHEST) - b.oy
+		var s: float = dx * b.ux + dy * b.uy
+		var inside: bool = s > 0.0 and s <= lit and absf(dx * b.uy - dy * b.ux) <= r
+		var reached: bool = s > s0 and s <= s1
+		if b.segOn:
+			var fr: Array = SimBeamSeg.front(b)
+			var fs: float = float(fr[0]) * b.ux + float(fr[1]) * b.uy if not fr.is_empty() else 0.0
+			inside = SimBeamSeg.dist(b, dx, dy) <= r or (s > 0.0 and s <= fs and absf(dx * b.uy - dy * b.ux) <= r)   # the stream's chain, or its line up to the front: near the shooter the chain's first points have already flown past a crowd
+			reached = SimBeamSeg.reached(b, dx, dy)
+		if not reached or not inside or f.hd.phase < 1 or f.hd.phase > 5:
+			continue   # (a body the front passed before the stream's column filled in near it is touched once it's inside)
+		b.touched |= bt   # one touch a body a beam
+		if f.hd.kind == 3 and SimRng.keyed(int(S.game.seed), "beam.space.stepOut", S.tick * 32 + k) < float(DirAI.lv().get("dashOut", 0.0)):
+			SimFx.beamOutcome(S, A, f, "DODGE")   # a speedster steps out of it
+			continue
+		var worth: float = float(_c().beams.worthPerStage) * float(b.stage)
+		SimDamage.hit(S, null, A, f, float(DirBrawl.cfg().light.damage) * worth, {"kind": "beam", "weight": "heavy", "region": "core", "big": true})
+		b.hitAny = true
+		SimFx.cue(S, f, "beam_touch", "hit", str(b.stage))
+		_spoil(S, f)
+		f.hd.worth -= worth
+		if f.hd.worth <= 0.0:
+			if S.jugOn:
+				_break(S, A, f, 2, 0, -1, PackedFloat64Array([b.ux, b.uy]))   # broken, and sent along the beam's line
+			else:
+				_fell(S, A, f, 3)
+		else:
+			f.hd.phase = 5   # it reels, as from a heavy
+			f.hd.t = S.tick + int(_c().hold.heavy) + int(_c().play.reelTicks)
 
 
 ## Section 5: a held B and a held right-stick strike climb the fight's one ladder in Pile-On (DirBeamMove's strike stages: its count, its
@@ -717,7 +778,7 @@ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 ## a light or a medium sends it by the send table (the stick up at stickUpRiseDeg, down at stickDownRiseDeg); a heavy is the planner's launch (the
 ## wall slam and the ladder as a heavy fall's), and its juggle starts at its first catch. The first landing bounces bounceBh. It throws nothing,
 ## guards nothing and leaves the pack's count; its place refills (a flight slot takes it, as a sent body). It's counted felled only when down.
-static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1) -> void:
+static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array()) -> void:
 	var k: int = S.fighters.find(M)
 	if M.out or M.hd.phase == 6 or M.hd.phase == 8:
 		return
@@ -747,7 +808,12 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1) -> void:
 		rising = rising or String(sent.get("name", "")) == "UPPERCUT"
 	else:
 		var v: PackedFloat64Array
-		if w == 1 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(_c().knock.standBh) * DirBands.BH:
+		if along.size() == 2:
+			var hv: Dictionary = c.send.heavy   # a beam's break (section 5): along its line, at a heavy send's speed
+			var asp: float = _sendSpeed(float(hv.bh), float(hv.riseDeg))
+			v = PackedFloat64Array([asp * along[0], asp * along[1]])
+			rise = 0.0
+		elif w == 1 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(_c().knock.standBh) * DirBands.BH:
 			rise = float(c.popRiseDeg)   # a light on a standing body: popped up and a little back
 			v = _sendV(_sendSpeed(float(c.popBh), rise), rise, hx)
 		else:
@@ -2431,6 +2497,8 @@ static func _strike(S: SimState, f) -> void:
 		return
 	P.hd.taken += 1
 	_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
+	if beamsOn():
+		DirStick.holdHit(S, P)   # ... and a beam's charge, before it fires: its ki isn't spent
 	var B = _blowBody(S, P) if P.hd.at != 0 else null   # (the body the spoiled blow was at)
 	P.hd.at = 0   # the flinch: the blow the player was throwing is spoiled. No stun, no gate
 	P.hd.t = 0

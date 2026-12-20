@@ -387,6 +387,16 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "beams": {
+      "type": "object",
+      "required": ["enabled", "worthPerStage"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "worthPerStage": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "energyOnFall": {
       "type": "object",
       "required": ["enabled", "fodder", "grunt"],

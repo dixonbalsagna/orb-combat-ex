@@ -38,11 +38,14 @@ extends SceneTree
 ## blow that lands spoils a hold at no cost; a heavy break launches at plannerShare by level.
 ## T45 (section 2's ceiling): a broken body's sends rise only under juggle.ceilingBh above where it broke or last touched the ground; at or over it
 ## a send keeps its speed and goes level, an up strike's too. Staged, and QA's read on two seeded two-seat runs: sends that rise from over it, 0.
+## T46 (section 5, beams.enabled, with the beam in space): off, the stick's beam is refused in Pile-On; on, its column touches each pack body on
+## its line once (2 x its stage), never the partner standing in it; a body it breaks is sent along its line; a pack blow spoils its charge (no
+## ki); and RB with the stick, held and let go, fires one in Pile-On.
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46"]
 
 var fails: int = 0
 var checks: int = 0
@@ -80,6 +83,7 @@ func _own() -> void:
 	DirHorde.setKnockForce(-1)
 	DirHorde.setToughForce(-1)
 	DirHorde.setChargeForce(-1)
+	DirHorde.setBeamsForce(-1)
 
 
 ## The shown list and the down's grace off while a row measures the target's block (their own slots sit past every other; T23, T31 to T34
@@ -7283,3 +7287,169 @@ func _t45() -> void:
 		ok(int(n2.sends) > 20 and int(n2.overRising) == 0,
 			"T45 seed %d (QA's read): %d catches, %d made at or over the ceiling, of which rising %d (0); the highest a juggled body rose over its base, %.2f bh" % [sd, int(n2.sends), int(n2.over), int(n2.overRising), top])
 		SimCore.dispose(S)
+
+
+
+func _t46beamIn(S: SimState, ticks: int) -> Array:
+	var ev: Array = []
+	for t in range(ticks):
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var f = S.fighters[k]
+			if not f.out and f.hd.phase >= 1 and f.hd.phase <= 5:
+				f.hd.phase = 5   # it reels the whole time: it never swings or moves off the line
+				f.hd.t = S.tick + 1000
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		ev.append_array(S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if S.beams.is_empty() and t > 2:
+			break
+	return ev
+
+
+func _t46() -> void:
+	print("-- T46: beams in Pile-On (rulings-2026-12-20 section 5)")
+	var forced: bool = false
+	DirBeamSpace.setForce(1)
+	if not DirBeamSpace.on():
+		DirBeamMove.setForce(1)
+		DirBeamAim.setForce(1)
+		forced = true
+	if not DirBeamSpace.on():
+		ok(false, "T46: the beam in space can't be turned on here (DirBeamMove %s, DirBeamAim %s)" % [str(DirBeamMove.on()), str(DirBeamAim.on())])
+		DirBeamSpace.setForce(-1)
+		return
+	var k: int = SimHorde.seats
+	# (a) off: refused
+	DirHorde.setBeamsForce(0)
+	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {})
+	var i := SimIntent.new()
+	i.mode = 0
+	i.rsStart = true
+	i.rsHeld = true
+	i.rsMask = DirStick.RB
+	i.stanceMask |= DirStick.RB
+	i.rsDir = SimStrikeRead.RIGHT
+	SimCore.step(S, [i, null, null, null, null])
+	var refused: bool = false
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "stick_refused" and String(e.source) == "horde_sig":
+			refused = true
+	ok(refused, "T46 off (the control): the stick's beam in Pile-On is refused (stick_refused horde_sig)")
+	SimCore.dispose(S)
+	DirHorde.setBeamsForce(1)
+	# (b) a row of bodies and the partner in the line: each body is touched once, 2 x the stage; the partner never
+	S = _stage([[2.0, 0.0, 1], [3.2, 0.0, 2], [4.4, 0.0, 1]], 1.0, true, {})
+	var A = S.fighters[0]
+	var P = S.fighters[1]
+	var face: float = SimMathx.jsign(A.face)
+	P.x = SimWrap.wrap(A.x + face * 5.6 * DirBands.BH)   # the partner in the line, past the three
+	P.y = A.y
+	P.vx = 0.0
+	P.vy = 0.0
+	var w0: Array = []
+	for q in range(3):
+		var f = S.fighters[k + q]
+		f.x = SimWrap.wrap(A.x + face * [2.0, 3.2, 4.4][q] * DirBands.BH)
+		f.y = A.y
+		f.hd.worth = 100.0
+		w0.append(f.hd.worth)
+	var hp0: float = P.hp
+	S.horde.mark[0] = k + 1
+	A.ki = 100.0
+	DirBeamSpace.fire(S, A, 2)
+	var bm = S.beams[S.beams.size() - 1]
+	var geo: Array = ["the stream %s, %.0f units a tick, half-width %.0f + %.0f" % [str(bm.segOn), bm.sv, bm.hw, float(DirBeamSpace.cfg().bodyR)]]
+	for q in range(3):
+		var f = S.fighters[k + q]
+		var gx: float = SimWrap.sdx(bm.ox, f.x)
+		var gy: float = (f.y + DirBeamSpace.CHEST) - bm.oy
+		geo.append("body %d: along %.1f, off %.1f, phase %d" % [q, gx * bm.ux + gy * bm.uy, absf(gx * bm.uy - gy * bm.ux), f.hd.phase])
+	var ev: Array = _t46beamIn(S, 160)
+	var spent: Array = []
+	var good: bool = true
+	for q in range(3):
+		var d: float = float(w0[q]) - S.fighters[k + q].hd.worth
+		spent.append(d)
+		good = good and absf(d - 2.0 * float(SimHorde.data().beams.worthPerStage)) < 0.01
+	var touches: int = 0
+	for e in ev:
+		if e.type == "cue" and String(e.kind) == "beam_touch":
+			touches += 1
+	ok(good and absf(P.hp - hp0) < 0.001 and touches == 3, "T46 on: a stage-2 beam down a row of three, the partner standing in it: the bodies spent %s (4 each), %d touches (3), the partner's health %.1f of %.1f (untouched); %s" % [str(spent), touches, P.hp, hp0, "; ".join(geo)])
+	SimCore.dispose(S)
+	# (c) a body it breaks is sent along its line (the juggle on)
+	S = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+	A = S.fighters[0]
+	var M = S.fighters[k]
+	M.hd.worth = 1.0
+	A.ki = 100.0
+	DirBeamSpace.fire(S, A, 1)
+	var bx: float = S.beams[S.beams.size() - 1].ux
+	var by: float = S.beams[S.beams.size() - 1].uy
+	var t: int = 0
+	while not DirHorde.broken(M) and t < 60:
+		_t46beamIn(S, 1)
+		t += 1
+	var dot: float = -2.0
+	if DirHorde.broken(M) and M.jug != null:
+		var vl: float = SimDetMath.hypot(M.jug.vx, M.jug.vy)
+		dot = (M.jug.vx * bx + M.jug.vy * by) / maxf(vl, 1e-6)
+	ok(DirHorde.broken(M) and dot > 0.999, "T46 a body the beam breaks is broken (%s) and sent along the beam's line (its send against the line: %.4f, 1 along it)" % [str(DirHorde.broken(M)), dot])
+	SimCore.dispose(S)
+	# (d) a pack blow spoils a beam's charge: no ki
+	S = _stage([[2.0, 0.0, 2]], 1.0, false, {})
+	A = S.fighters[0]
+	M = S.fighters[k]
+	A.ki = 100.0
+	DirStick._s(A, DirStick.ST_ON, 3)
+	A.beamCharge = S.T
+	S.horde.mark[k] = 0
+	M.hd.phase = 3
+	M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)
+	M.y = A.y
+	DirHorde._strike(S, M)
+	var taken: bool = false
+	for e in S.out.fx:
+		if e.type == "cue" and String(e.kind) == "stick_refused" and String(e.text) == "beam" and String(e.source) == "taken":
+			taken = true
+	S.out.fx.clear()
+	ok(taken and DirStick._g(A, DirStick.ST_ON) == 0 and absf(A.ki - 100.0) < 0.001, "T46 a pack blow that lands spoils a beam's charge (stick_refused beam taken %s), and no ki is spent (%.1f)" % [str(taken), A.ki])
+	SimCore.dispose(S)
+	# (e) RB and the stick, held and let go, fire one in Pile-On
+	S = _stage([[3.0, 0.0, 2]], 1.0, false, {})
+	A = S.fighters[0]
+	M = S.fighters[k]
+	S.horde.mark[0] = k
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[0]) + 4
+	var fired: bool = false
+	for tt in range(hold + 120):
+		A.ki = 100.0
+		A.hp = A.maxhp
+		M.hd.phase = 5
+		M.hd.t = S.tick + 1000
+		var j := SimIntent.new()
+		j.mode = 0
+		if tt <= hold:
+			j.rsStart = tt == 0
+			j.rsHeld = tt < hold
+			j.rsRelease = tt == hold
+			j.rsMask = DirStick.RB
+			j.stanceMask |= DirStick.RB
+			j.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, M.x) >= 0.0 else SimStrikeRead.LEFT
+			j.rsAim = DirBeamSpace.sectorTo(S, A, M)
+		SimCore.step(S, [j, null, null, null, null])
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "beam_fire" and int(e.actor) == 0:
+				fired = true
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if fired:
+			break
+	ok(fired, "T46 RB with the stick, held %d ticks and let go, fires a beam in Pile-On (beam_fire)" % hold)
+	SimCore.dispose(S)
+	DirHorde.setBeamsForce(-1)
+	DirBeamSpace.setForce(-1)
+	if forced:
+		DirBeamMove.setForce(-1)
+		DirBeamAim.setForce(-1)

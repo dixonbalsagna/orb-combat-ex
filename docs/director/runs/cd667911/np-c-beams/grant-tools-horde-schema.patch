@@ -1,0 +1,21 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 50dbe00f1..3fe111e88 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -387,6 +387,16 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "beams": {
++      "type": "object",
++      "required": ["enabled", "worthPerStage"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "worthPerStage": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "energyOnFall": {
+       "type": "object",
+       "required": ["enabled", "fodder", "grunt"],

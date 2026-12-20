@@ -238,6 +238,9 @@ static func aiStarted(f) -> void:
 
 ## Each tick a beam in space moves its front from s0 to s1 (DirBeam.beamStep). The front's touch, then every tick inside the lit column.
 static func touch(S: SimState, b, s0: float, s1: float) -> void:
+	if S.hordeOn and DirHorde.beamsOn():
+		DirHorde.beamTouch(S, b, s0, s1)   # Pile-On (section 5): the column touches every pack body on its line, never a player
+		return
 	if b.clashing:
 		return
 	var f = DirBrawl.rivalOf(S, b.A)
