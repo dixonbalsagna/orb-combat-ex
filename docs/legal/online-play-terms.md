@@ -41,9 +41,9 @@ The friend is an outside tester (RL-253), so every gate in `outside-tester-gates
 
 ### D. Privacy words (for UI, the note and the README)
 
-On the Online screen, before the first connection:
+On the Online screen, before the first connection (one sentence corrected by RL-439: it had said "Only", and left out the agreement checks):
 
-> Playing online connects your game straight to your friend's. You will each learn the other's internet address, which shows roughly where you are. To find your own, the game asks a public server run by Cloudflare, which sees your address. Only the match setup, your fighter's look and your button presses travel between you, encrypted. Send your code only to your friend, in a private message.
+> Playing online connects your game straight to your friend's. You will each learn the other's internet address, which shows roughly where you are. To find your own, the game asks a public server run by Cloudflare, which sees your address. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. Send your code only to your friend, in a private message.
 
 For the note and README the words are now PW-7 to PW-9 in `privacy-words.md` (RL-425), which replace the draft below. The draft went in place of "This game has no accounts and does not collect or send any personal data." (no longer true with online play):
 
