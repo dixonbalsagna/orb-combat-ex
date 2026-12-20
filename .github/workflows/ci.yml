@@ -964,9 +964,9 @@ jobs:
 
   # CI tests Pile-On the way Orb's build plays it (the EP, 2026-12-12): until then each switch was tried alone, and never all together. These two jobs put the checkout in Orb's full state first (tools/orb-state.mjs: every row of tools/trial-switches.json, then --lan's three) and run the Pile-On checks there. They fail if the state is not fully on. Split in two for time: horde_check alone takes 13 to 21 minutes in this state.
   orb-state:
-    name: Orb's full state 1 of 2 (the Pile-On horde check)
+    name: Orb's full state 1a (the Pile-On horde check, first half)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 15.9 to 33.5 on the last seven runs (17.5 on 49724459585; 33.5 on 49714549901, a slow runner); horde_check is nearly all of it
+    timeout-minutes: 45   # budget 30 min; half a of the horde check, about 20 on a slow runner (the sections of run 50592990543); a new section lands in this half
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -980,8 +980,32 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
-      - name: 'Horde, in Orb''s state (the same rows as on main with every switch on; each row sets the switch it is about; Encounter)'
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial'
+      - name: 'Horde, in Orb''s state, half a (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+        run: |
+          rows="$(node tools/horde-split.mjs a)"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+
+  orb-state-horde-b:
+    name: Orb's full state 1b (the Pile-On horde check, second half)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; half b of the horde check, about 24 on a slow runner (run 50592990543: t30 alone is 11)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
+      - name: 'Horde, in Orb''s state, half b (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+        run: |
+          rows="$(node tools/horde-split.mjs b)"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
 
   orb-state-b:
     name: Orb's full state 2 of 2 (the flight, the build and the bodies)
@@ -1507,7 +1531,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
