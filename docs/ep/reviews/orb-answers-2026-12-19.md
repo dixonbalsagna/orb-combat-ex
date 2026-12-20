@@ -1,0 +1,37 @@
+# Orb's homework answers, 19 December 2026
+
+Orb's words, verbatim, typed into the homework pages.
+
+**Stick clicks (docs/controls/stick-click-targeting.md):**
+1. > I don't think we need an "escape" function, please go with the recommended setup that disposes of the "escape". escaping should be done strategically.
+2. > I think I want the D-Pad dedicated to taunts. Three different taunts assigned to L/R and Down, then reserve Up for a function I can't think of off the top of my head. If it comes down to it that function could be a fourth taunt but I want to workshop our options.
+3. > that makes sense, go with this recommendation. (Clicks do nothing in a one-on-one.)
+
+**Three choices for the alpha:**
+1. Glow: > go with recommended, I want lots of player freedom, but I also want a sense of progression so the campaign feels worth replaying
+2. Transformations: > I want maximum character customization, lets consider easy ways to incorporate awesome body transformations without breaking our animations and current mechanics
+3. Music for friends: > hold the build until there's a real track
+
+**Heavy wind-ups:** > these jpeg stills really don't help me imagine it, I need live demonstrations to make a informed judgment. I can't intuitively imagine what "2 frames before" and "6 frames before" really means.
+
+**Character preview:** > this all looks a lot better to me, I want to make sure the pacing feels right, I simulated about 97 playthroughs in a few seconds, and though I was impressed by how different the moveset has evolved, I want to make sure players don't feel coerced to play 100 games and can reach satisfying levels of customization much sooner. Lets make sure we keep this in mind as we rebalance rewards the player can achieve in the campaign mode.
+
+**Ground preview:**
+1. > one stray crack always seems to run off much longer than any other cracks, other than that it looks good
+2. > yes aside from the single stray escaping crack
+3. > under most circumstances yes
+4. > if we can minimize the draw time with some creative novel solutions we should engineer this
+- Crack speed: > fastest setting still looked a little slow, I want those cracks to hit hard with rocks and debris popping up from them to really sell the impact.
+
+## Routing
+
+| Answer | Lead | With |
+| :--- | :--- | :--- |
+| Stick clicks: layout 1 (L3 next, R3 nearest, both auto); no Escape on a button; escaping is strategic | Controls | Game Design (what becomes of the Escape action) |
+| D-pad: three taunts on Left, Right and Down; Up reserved, to workshop | Controls | Game Design, Animation, Narrative, Audio |
+| Glow keeps; a Style screen with freedom plus progression that rewards replay | Stand-in | UI, VFX, Game Design |
+| Transformations change the body too, without breaking animation | Stand-in | Animation, Art, Game Design |
+| Friends' build held until a real music track | EP | Audio |
+| Wind-ups: live demonstrations, not stills | Animation | Tools (clips show inputs) |
+| Campaign rewards: satisfying customisation much sooner than 100 games | Stand-in | Game Design |
+| Ground: the one stray long crack; harder, faster cracks with rocks and debris; broken outline worth engineering if cheap | Rendering | Stand-in (toy), VFX (debris), Research |
