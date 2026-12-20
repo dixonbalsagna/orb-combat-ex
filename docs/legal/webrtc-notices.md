@@ -1,6 +1,6 @@
 # Shipping the WebRTC add-on: what goes with it
 
-Legal, 2026-12-20 (RL-428), for LR-030. `godot-extension-webrtc_native.zip`, release 1.2.2-stable from godotengine's GitHub (37,011,928 bytes). Read from public pages; the zip itself has not been opened. A screen, not legal advice.
+Legal, 2026-12-20 (RL-428), for LR-030. `godot-extension-webrtc_native.zip`, release 1.2.2-stable from godotengine's GitHub (37,011,928 bytes). Read from public pages and, since RL-436, Netcode's listing of the zip. A screen, not legal advice.
 
 ## What shipping it needs
 
@@ -22,9 +22,14 @@ Legal, 2026-12-20 (RL-428), for LR-030. `godot-extension-webrtc_native.zip`, rel
 > - usrsctp: BSD 3-Clause. Copyright (c) 2015, Randall Stewart and Michael Tuexen. Source: https://github.com/paullouisageneau/usrsctp/tree/fec583d54493f879d2ae44a743423bf8a04371ab
 > - plog: MIT License. Copyright (c) 2022 Sergey Podobry. Source: https://github.com/SergiusTheBest/plog/tree/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef
 
-## Still to confirm (Tools, when the zip is here)
+## Checked against the real zip (2026-12-20, RL-436)
 
-The copyright lines for godot-cpp, plog and usrsctp were read from their current main branches, not the pinned commits; the two Paul-Louis Ageneau lines and the Mbed TLS line are as their source headers usually read, not fetched. Check each against the pinned file. The `libsrtp`, `mbedtls` and `libjuice` links were built from the pinned commits and not opened.
+Netcode opened it: size and checksum match the release (sha256 `98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5`), seven license files, nothing outside the list above.
+
+- **godot-cpp has no license file in the zip.** Tools adds its MIT text, word for word, from [LICENSE.md at the pinned commit](https://raw.githubusercontent.com/godotengine/godot-cpp/507ed9d840c01a3c5b2a39af8bb4000bfac30bf5/LICENSE.md), whose copyright line is the one in the block.
+- **Mbed TLS needs nothing more.** There is no NOTICE file. Ship its license file as published; the block already says we take it under Apache 2.0.
+- **The two MPL files need nothing more.** The bare license text is right, and the block carries the names and the source links. Their source headers at the pinned commits read "Copyright (c) 2019 Paul-Louis Ageneau" (libdatachannel, `rtc.hpp`) and "Copyright (c) 2020-2022 Paul-Louis Ageneau" (libjuice, `juice.h`).
+- **Fetched by the build, not committed: all right.** From the official release address, size and checksum checked before unpacking, the build stopping on a mismatch; the license texts travel with the libraries into every package; no CI artifact holds the libraries without them.
 
 ## Sources (read 2026-12-20)
 
