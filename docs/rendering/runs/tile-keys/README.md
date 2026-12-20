@@ -1,5 +1,7 @@
 # Tile footings kept by the tiles they read
 
+**RETIRED 2026-12-20 (the EP's call): never landed.** Its gain was small, and burst-visits (`RenderLook.TILE_FOOT_KEEP`, on main) has since covered most of the same cost.
+
 Parked by Rendering on 2026-11-07, from the EP's brief after planet-stalls. `tile_keys.diff` (sha1 703552ff, 182 lines) stacks on `planet-stalls/planet_stalls.diff`. It was cut against main 27aa456a + planet-stalls and applies on 85884449 + planet-stalls. It is render only: `render/core/tile_field.gd` and `render/core/planet_view.gd`.
 
 ## What it does

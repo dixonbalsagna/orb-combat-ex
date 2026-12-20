@@ -1,0 +1,109 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 3b399b8..be9874d 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -164,6 +164,11 @@ const DMG_HOLES: float = 0.18
+ ## facade's own pattern cannot flip a pixel however the camera shakes, pans or cuts across it.
+ const PATTERN_BUDGET: float = 0.085
+ const BURNT_BUDGET: float = 0.14
++## Calmer windows (a trial for Orb, G4: docs/tools/g4-plan.md, Rendering 1; off): under Reduce flashing every look's panes are held to its
++## wall by PATTERN_BUDGET, as the downtown looks' already are, and a lit pane stays within CALM_LIT_BUDGET of its wall as the night lights it.
++## Off by default; the page word calmwin turns it on (local builds only), so the two can be compared.
++const CALM_WIN_TRIAL: bool = false
++const CALM_LIT_BUDGET: float = 0.12
+ ## City variety (Orb, homework 4: up close the towers were "a bunch of dark grid lines"; Art's palettes and facade types,
+ ## docs/art/city-facades.md and data/art/city-looks.json; building.gdshader 7c), on the downtown and mid-rise towers.
+ ## Two switches (2026-10-16). CITY_TINTS: A, the glass takes the sky, and B, Art's tints. CITY_FACADES: C, Art's facade
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 184c484..6ea71a3 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -293,6 +293,7 @@ func _ready() -> void:
+ 	PlanetView.pane_sweep = RenderLook.PANE_SWEEP_ON and not args.has("nopanesweep")   # the building sweep by view (the same look): on; --nopanesweep for the A/B (2026-10-29)
+ 	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
+ 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
++	PlanetView.calm_win = RenderLook.CALM_WIN_TRIAL or args.has("calmwin")   # calmer windows under Reduce flashing: a trial, off; --calmwin to compare (G4, 2026-12-02)
+ 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
+ 	PlanetView.ladder_on = RenderLook.FAR_LADDER_ON and not args.has("noladder")   # the far land's ridges: on; --noladder for the A/B
+ 	GroundField.fine_on = not args.has("nofine")   # gen 2's fine palettes in the band: on; --nofine for the A/B
+@@ -1824,8 +1825,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmwin", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmwin", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 5004c59..8ff643d 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -102,6 +102,7 @@ var _town_mat: ShaderMaterial = null   # the distant towns' (far_town.gdshader):
+ var _cover_mat: ShaderMaterial = null  # the biomes' cover (cover.gdshader): the ground's uniforms, for the ground it stands on
+ var cover := CoverView.new()           # the cover grown for this world (a second pane draws its source's)
+ static var cover_on: bool = RenderLook.COVER_ON   # biome rendering window 2; main's --nocover turns it off
++static var calm_win: bool = RenderLook.CALM_WIN_TRIAL   # calmer windows under Reduce flashing (a trial, off); main's calmwin turns it on
+ var water_fill := RenderWaterFill.new()   # the fills' and waves' drama on the water (the first pane's; a second sends its source's)
+ var _water_cues: Array = []               # this frame's water cues, [event, T], read at the next update with the ground
+ var _wf_sent: int = -1                    # the water_fill version this pane's water material has
+@@ -2218,6 +2219,7 @@ func set_calm(on: bool) -> void:
+ 	if _bld_mat != null:
+ 		for m in [_bld_mat, _front_mat]:
+ 			m.set_shader_parameter("spread_area", RenderLook.SPREAD_AREA_TICK * (RenderLook.SPREAD_CALM if on else 1.0))   # a stage spreads at half the pace
++			m.set_shader_parameter("calm_win", 1.0 if on and calm_win else 0.0)   # the calmer windows' trial (RenderLook.CALM_WIN_TRIAL)
+ 
+ 
+ ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.
+@@ -2881,6 +2883,7 @@ func _building_mat() -> ShaderMaterial:
+ 	m.set_shader_parameter("pan_whip_mix", RenderLook.PAN_WHIP_MIX)
+ 	m.set_shader_parameter("dmg_holes", RenderLook.DMG_HOLES)
+ 	m.set_shader_parameter("pattern_budget", RenderLook.PATTERN_BUDGET)
++	m.set_shader_parameter("calm_lit_budget", RenderLook.CALM_LIT_BUDGET)
+ 	m.set_shader_parameter("burnt_budget", RenderLook.BURNT_BUDGET)
+ 	m.set_shader_parameter("open_col", RenderLook.OPEN_COL)
+ 	m.set_shader_parameter("open_beam", RenderLook.OPEN_BEAM)
+diff --git a/render/shaders/building.gdshader b/render/shaders/building.gdshader
+index 5f51f86..3be4fdd 100644
+--- a/render/shaders/building.gdshader
++++ b/render/shaders/building.gdshader
+@@ -133,6 +133,8 @@ uniform vec4 look_glass[10] : source_color;   // dark glass; a: the share of pan
+ uniform vec4 look_hi[10] : source_color;     // bright glass
+ uniform vec4 look_trim[10] : source_color;   // doors, shutters, panels
+ uniform float burnt_budget = 0.14;   // RenderLook.BURNT_BUDGET: on the tile ground, how far from the inside a burnt-out wall on such a look stays
++uniform float calm_win = 0.0;        // 1: the calmer windows' trial under Reduce flashing (RenderLook.CALM_WIN_TRIAL; 7d)
++uniform float calm_lit_budget = 0.12;   // RenderLook.CALM_LIT_BUDGET: with calm_win, the most a lit pane stands over its wall as lit
+ uniform float pattern_budget = 0.085;   // RenderLook.PATTERN_BUDGET: on a look with flag 16, the most a pane and its wall differ in relative luminance
+ uniform vec2 glass_sky = vec2(0.4, 0.5);   // RenderLook.GLASS_SKY: how far a tower's glass takes the sky's hue, and the least height over the horizon it takes it from (7c)
+ uniform vec4 city_glass[20] : source_color;   // RenderShapes.city_uniforms (7c): each of Art's tints' dark glass; a: its lobby storey's wall against the wall
+@@ -759,11 +761,18 @@ void fragment() {
+ 				}
+ 				glass = toward(wallc, glass, pattern_budget);
+ 				bright = toward(wallc, bright, pattern_budget);
++			} else if (calm_win > 0.5) {
++				// 7d. The calmer windows' trial (Reduce flashing): every look's panes held to its wall by the budget, as 7b holds downtown's.
++				glass = toward(wallc, glass, pattern_budget);
++				bright = toward(wallc, bright, pattern_budget);
+ 			}
++			// 7d: a lit pane, with the trial, no brighter than calm_lit_budget over its wall as the world's light leaves the wall, in its own warm colour
++			// (the pane itself is never dimmed).
++			vec3 litc = calm_win > 0.5 ? at_lum(win_lit.rgb, min(lum(win_lit.rgb), lum(col * wl_mul + wl_add) + calm_lit_budget)) : win_lit.rgb;
+ 			// Too far to draw panes, the wall is the average of wall and glass (the dark inside where they are out).
+ 			float cover = top_only ? 0.0 : (balc ? la.z : la.z - la.y) * (lb.y - lb.x) * la.w;
+ 			float lit_sh = min(look_glass[lk].a * wl_lit, 1.0);   // the panes lit warm: more with the dark
+-			vec3 avg = flat_shade(mix(mix(glass, bright, 0.1), win_lit.rgb, lit_sh), NORMAL, 0.35);
++			vec3 avg = flat_shade(mix(mix(glass, bright, 0.1), litc, lit_sh), NORMAL, 0.35);
+ 			vec3 far = mix(wall_far, gone ? inside_c() : avg, max(cover, 0.0));
+ 			// A pane's own colour (lit, bright or dark) shows from near only: from the middle distance every pane is the
+ 			// glass's average, so a far tower is bands, not a sparkle that shimmers as the camera moves.
+@@ -785,7 +794,7 @@ void fragment() {
+ 				if (!gone) {
+ 					float hsh = win_hash(vec3(v_winb.z, floor(cx), row));
+ 					bool on = hsh < lit_sh;
+-					wc = mix(avg, on ? win_lit.rgb : flat_shade(hsh > 0.9 ? bright : glass, NORMAL, 0.35), vary);
++					wc = mix(avg, on ? litc : flat_shade(hsh > 0.9 ? bright : glass, NORMAL, 0.35), vary);
+ 					near_lit = (on ? vary : 0.0) + (1.0 - vary) * lit_sh;
+ 				}
+ 				near = wc;

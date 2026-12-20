@@ -1,5 +1,7 @@
 # 2v2: the other fight's bodies with --others, its light only with the effects word, its hub only when near
 
+**RETIRED 2026-12-20 (the EP's call): never landed.** The partner inset (GD rulings 2026-12-20 section 8) replaces drawing the other fight, and RL-249 (2) rules out its calm beams off the flash register.
+
 Parked by Rendering on 2026-11-07: step A of `docs/rendering/2v2-drawn-plan.md` (the EP's brief on Orb's first 2v2, Legal RL-249's drawn case). `others_near.diff` (sha1 e07fddb4, 91 lines) is cut against main c5b42dc1. It touches `render/core/sim_host.gd`, `render/core/pane_world.gd`, `render/core/main.gd` and `render/core/beam_view.gd`. With `--others` off (the default), and in every 1v1, nothing changes.
 
 ## What changes

@@ -1,5 +1,7 @@
 # The calm tones: facades and mountainsides calmer in the flash register's reduced mode (for the look gate)
 
+**RETIRED 2026-12-20 (the EP's call): never landed.** G4's last open reading is Camera's opening pace, not the ground or the windows; the calm levers that landed are HEAT_CALM, SPREAD_CALM, CRATER_CALM_S and CHAR_CALM.
+
 Rendering, 2026-11-14, on the EP's GO: build and measure (a) and (b), reduced mode only. Nothing lands without the EP's look gate. `calm_tones.diff` (sha1 315fb831, 86 lines, cut on main e56d372c + Camera + A-CODE-03 + `look-recut/`) touches:
 - `render/core/look.gd`: `CALM_BANDS`, `CALM_FACE`;
 - `render/core/planet_view.gd`: `set_calm` sends them;

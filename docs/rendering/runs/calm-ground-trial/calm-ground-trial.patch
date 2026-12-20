@@ -1,0 +1,128 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 3b399b8..2a51cc1 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -407,6 +407,16 @@ const STRATA_H: float = 220.0
+ const BIOME_ZONE: float = 360.0
+ const SCAR_BAND := Vector2(1.5, 0.3)
+ const TONE_K := Vector3(1.06, 1.0, 0.86)
++## Calmer ground (a trial for Orb, G4: docs/tools/g4-plan.md "F: what's left", 2026-12-03; off): under Reduce flashing the ground's broad
++## light and dark calm, so a fast pan sweeps less of it past. CALM_GROUND: x the strata lines' darkness (0.62 as ever), y the share of the lit
++## and shade facets' spread kept (1: as ever), z the share of the rock's and the depth's hard steps kept (0: continuous). Off by default; the
++## page word calmground turns it on (local builds only), so the two can be compared.
++const CALM_GROUND_TRIAL: bool = false
++const CALM_GROUND := Vector3(0.85, 0.5, 0.0)
++## CALM_GROUND_RANGE: with the trial, the ground's value after the world's light is held toward one reference, hue kept: x the share of its
++## distance from the reference kept (1: as ever), y the reference's relative luminance before the world's light. Bright sand and dark grass come
++## nearer each other, and a bright hill nearer the dusk sky.
++const CALM_GROUND_RANGE := Vector2(0.4, 0.28)
+ ## Biome rendering window 2 (render/core/cover_view.gd): the cover. COVER_LAYERS: the spans of depth (z, from the
+ ## fighter plane back) that each carry a strip's cover at Art's counts per 1,200 units. COVER_CHUNKS: the planet's
+ ## length cut into this many spans (a MultiMesh each per kind), so the frustum leaves out what is off the screen.
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 184c484..994d790 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -294,6 +294,7 @@ func _ready() -> void:
+ 	SimHost.clash_sparks_at_knot = RenderLook.CLASH_SPARKS_AT_KNOT and not args.has("noclashsparks")   # the clash's sparks where the knot is drawn; --noclashsparks as before
+ 	PlanetView.cover_on = RenderLook.COVER_ON and not args.has("nocover")   # the biomes' cover: on; --nocover for the A/B (2026-10-23)
+ 	PlanetView.fill_on = RenderLook.WATER_FILL_ON and not args.has("nofill")   # the water fill's drama: on; --nofill for the A/B
++	PlanetView.calm_ground = RenderLook.CALM_GROUND_TRIAL or args.has("calmground")   # calmer ground under Reduce flashing: a trial, off; --calmground to compare (G4, 2026-12-03)
+ 	PlanetView.ladder_on = RenderLook.FAR_LADDER_ON and not args.has("noladder")   # the far land's ridges: on; --noladder for the A/B
+ 	GroundField.fine_on = not args.has("nofine")   # gen 2's fine palettes in the band: on; --nofine for the A/B
+ 	far_on = RenderLook.FAR_MAP_ON or args.has("farmap")   # the planet's own far land: off by default (2026-10-22)
+@@ -1824,8 +1825,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmground", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmground", "planet", "touch", "preview", "craterlook", "nocraterlook", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 5004c59..9651d3a 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -106,6 +106,7 @@ var water_fill := RenderWaterFill.new()   # the fills' and waves' drama on the w
+ var _water_cues: Array = []               # this frame's water cues, [event, T], read at the next update with the ground
+ var _wf_sent: int = -1                    # the water_fill version this pane's water material has
+ static var fill_on: bool = RenderLook.WATER_FILL_ON   # the water window; main's --nofill turns it off
++static var calm_ground: bool = RenderLook.CALM_GROUND_TRIAL   # calmer ground under Reduce flashing (a trial, off); main's calmground turns it on
+ static var ladder_on: bool = RenderLook.FAR_LADDER_ON   # biome rendering window 3; main's --noladder turns it off
+ var _town_nodes: Array = []            # each prop copy's FarTowns (set_far gives them the far land's towns)
+ var _bld: MultiMesh                  # every part of every building that is not in row 0: the bodies by building index, then the other parts
+@@ -2054,6 +2055,8 @@ func _make_materials() -> void:
+ 	_terrain_mat.set_shader_parameter("strata_h", RenderLook.STRATA_H)
+ 	_terrain_mat.set_shader_parameter("scar_band", RenderLook.SCAR_BAND)
+ 	_terrain_mat.set_shader_parameter("tone_k", RenderLook.TONE_K)
++	_terrain_mat.set_shader_parameter("calm_bands", RenderLook.CALM_GROUND)
++	_terrain_mat.set_shader_parameter("calm_range", RenderLook.CALM_GROUND_RANGE)
+ 	_terrain_mat.set_shader_parameter("ladder_on", ladder_on)   # the far land's ridges (biome rendering window 3)
+ 	_terrain_mat.set_shader_parameter("ladder_row", RenderBiomeLook.LADDER_ROW)
+ 	_terrain_mat.set_shader_parameter("ladder_from", RenderLook.FAR_LADDER_FROM)
+@@ -2215,6 +2218,7 @@ func set_calm(on: bool) -> void:
+ 	_terrain_mat.set_shader_parameter("heat_gain", RenderLook.HEAT_CALM if on else 1.0)
+ 	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if on else 1.0)
+ 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if on else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
++	_terrain_mat.set_shader_parameter("band_calm", 1.0 if on and calm_ground else 0.0)   # the calmer ground's trial (RenderLook.CALM_GROUND_TRIAL; the tile ground copies it)
+ 	if _bld_mat != null:
+ 		for m in [_bld_mat, _front_mat]:
+ 			m.set_shader_parameter("spread_area", RenderLook.SPREAD_AREA_TICK * (RenderLook.SPREAD_CALM if on else 1.0))   # a stage spreads at half the pace
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 2b983f7..915ccf4 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -50,6 +50,9 @@ uniform vec2 depth_step = vec2(1.1, 0.94);
+ uniform float strata_h = 60.0;
+ uniform vec2 scar_band = vec2(1.5, 0.3);   // the scar's edge rim in pixels, and the burn where its band starts
+ uniform vec3 tone_k = vec3(1.06, 1.0, 0.86);
++uniform float band_calm = 0.0;   // 1: the calmer ground's trial under Reduce flashing (RenderLook.CALM_GROUND_TRIAL); 0 as ever
++uniform vec2 calm_range = vec2(1.0, 0.28);   // RenderLook.CALM_GROUND_RANGE: the share of the value's distance from the reference kept, the reference
++uniform vec3 calm_bands = vec3(0.85, 0.5, 0.0);   // RenderLook.CALM_GROUND: the strata's darkness, the facets' spread kept, the hard steps kept
+ // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
+ uniform bool ladder_on = true;
+ uniform int ladder_row = 28;
+@@ -199,16 +202,22 @@ void fragment() {
+ 	float g0 = rock_slope.x * (above > 0.0 ? mix(1.0, rock_high, clamp((v_h - above) / above, 0.0, 1.0)) : 1.0);
+ 	float rr = clamp((length(v_grad) - g0) / max(rock_slope.y - g0, 0.01), 0.0, 1.0);
+ 	float rs = rr <= 0.0 ? 0.0 : (rr >= 1.0 ? 1.0 : (floor(rr * 5.0) + 0.5) / 5.0);
++	rs = mix(rs, rr, band_calm * (1.0 - calm_bands.z));   // the calmer ground: the rock meets the green in a slope, not five steps
+ 	vec3 c = mix(mix(biome_tone(v_ba, tone), biome_tone(v_bb, tone), zf), mix(biome_tone(v_ba, 3 + tone), biome_tone(v_bb, 3 + tone), zf), rs);
+ 	float tk = tone == 0 ? tone_k.x : (tone == 2 ? tone_k.z : tone_k.y);
++	if (band_calm > 0.0 && tone != 1) {   // the calmer ground: the lit and the shaded facets come toward the middle tone
++		vec3 c1 = mix(mix(biome_tone(v_ba, 1), biome_tone(v_bb, 1), zf), mix(biome_tone(v_ba, 4), biome_tone(v_bb, 4), zf), rs);
++		c = mix(c, c1, band_calm * (1.0 - calm_bands.y));
++		tk = mix(tk, tone_k.y, band_calm * (1.0 - calm_bands.y));
++	}
+ 	if (rs > 0.5 && rk.r > 0.5) {
+ 		// strata lines on the rock: thin dark lines every strata_h of height (antialiased edges only)
+ 		float sb = v_h / strata_h;
+ 		float fw = fwidth(sb);
+ 		float ln = (1.0 - smoothstep(0.0, fw * 1.2, abs(fract(sb + 0.5) - 0.5))) * (1.0 - smoothstep(0.12, 0.3, fw));   // none where the lines would crowd closer than a few pixels
+-		c = mix(c, c * 0.62, ln);
++		c = mix(c, c * mix(0.62, calm_bands.x, band_calm), ln);
+ 	}
+-	c *= mix(depth_step.x, depth_step.y, floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5);   // the band's value by depth, in three hard steps
++	c *= mix(depth_step.x, depth_step.y, mix(floor(clamp(v_back, 0.0, 0.999) * 3.0) * 0.5, clamp(v_back, 0.0, 1.0), band_calm * (1.0 - calm_bands.z)));   // the band's value by depth, in three hard steps (continuous with the calmer ground)
+ 	// The far land (window 3, Art's value ladder): past ladder_from of the far blend, its biome's three ridges by depth
+ 	// behind the fighter plane in hard steps, nearest the darkest, lit, mid and shade by the same light; hazed below by
+ 	// the ridge's own step. Without the ladder, its own colour shaded as before.
+@@ -365,6 +374,15 @@ void fragment() {
+ 	}
+ #endif
+ 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
++	if (band_calm > 0.0) {
++		// The calmer ground: its value held toward one reference under the same light (hue kept), so biomes and facets sweep past with less
++		// light and dark between them.
++		vec3 lw = vec3(0.2126, 0.7152, 0.0722);
++		float cl = dot(c, lw);
++		float ct = calm_range.y * dot(wl_mul, lw) + dot(wl_add, lw);
++		float cn = ct + (cl - ct) * mix(1.0, calm_range.x, band_calm);
++		c = clamp(c * (cn / max(cl, 0.004)), vec3(0.0), vec3(1.0));
++	}
+ #ifdef TILE_GROUND
+ 	// Ice above the water (World's fine ids 5 and 6): a low sun would clip Art's warm white to the brightest thing in the frame, above a beam. Its hue stays.
+ 	if (v_h > sea_base && (v_ba == 5 || v_ba == 6 || v_bb == 5 || v_bb == 6)) {
