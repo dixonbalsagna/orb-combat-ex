@@ -68,3 +68,16 @@ On the guided match's nudge "Your signature needs Charge. Build it up, then hold
 So:
 - The partner inset also shows off the partner's big hits against enemies, not only rare high-stakes or spectacular moments.
 - The same inset becomes the voice-line panel when voice lines arrive: stabilized, with no motion. The background is wherever the speaking fighter was when the line triggered; the fighter's face is in the foreground; a stylized inset frame around it.
+
+## Orb on fighters hitting buildings (20 Dec, evening)
+
+Replying to "today's solid-buildings rules cover what you complained about: fighters ping-ponging between walls":
+
+> i dont remember this complaint, I want fighters to be able to send their opponents careening into buildings, I want the player to see their fighter take a hit and be sent straight through a skyscraper, the emergent physics system should control so fighters unleash more environment destruction as they power up through transformations, I want fighters treated as ballistic projectiles when hit hard enough, and this force should be able to either bounce or crash straight through on impact
+
+So:
+- The "ping-pong complaint" that the wall-hold work and GD's 12-19 §2 cited is not one Orb recognises; it is not a reason for any rule.
+- A fighter hit hard enough is a ballistic projectile. It can be sent careening into buildings and straight through a skyscraper.
+- On impact the force decides: bounce off, or crash straight through. Emergent physics decides, not a script.
+- Destruction grows as fighters power up through transformations (pillar 4: power has weight).
+- ADR 0015's collision still holds for walking, flying and being backed against a building; the hard hit is where a body breaks through.
