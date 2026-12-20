@@ -14,3 +14,7 @@
 - It touches `BB_FINGERPRINT`'s input (`HOST_FUNCS`), so every cached page build is rebuilt once after it lands.
 
 **Owner.** Tools (`tools/preview/blackbox.mjs`). Lands any time; no data, no schema, no other director.
+
+## Re-checked 2026-12-19 on 92a93c18f
+
+The patch is unchanged and applies. preview-selftest (186 checks), stack-selftest and the data job pass. Not re-proven by playing a saved match in the page.

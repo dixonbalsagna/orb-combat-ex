@@ -24,3 +24,7 @@ With every park and every data row on: `validate.js` **321 files, 0 errors**, se
 13 cases after the last biomes-field case of `tools/fixtures/cases.json`, each setting one key under `/plans` on `data/biomes/field.json` (so none depends on the data rows being on main): `lakeMax` valid at -1, 0, 8 and 200; invalid as a string "8" (type), -1.5 (minimum), 201 (maximum), null (type); `lakeSpill` valid true and false; invalid as "true" (type), 1 (type), null (type). These are the cases World's table asked for.
 
 **Proof** (clean export of HEAD with all ten diffs): self-test 10093 of 10093 before, **10106 of 10106** after. **Negative control:** with `lakeMax.minimum` -100, `maximum` 2000, and `type` removed from `lakeMax` and from `lakeSpill`, exactly the **seven invalid cases fail** (10099 of 10106) and the six valid ones still pass; restored, 10106. The patch applies to HEAD alone and with every other parked cases patch (arc-size, camera-swing, ui-modes, wall-cone, world-schema, step-up, memory-under-model; both orders each; the world-schema and camera-swing clash is the old one). `lakeMax` lands in GW1b with its schema line; the cases go with it.
+
+## Re-checked 2026-12-19 on 92a93c18f
+
+The patch is unchanged and applies. The validator self-test and the data job pass.
