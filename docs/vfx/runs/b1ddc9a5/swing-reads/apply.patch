@@ -1,0 +1,56 @@
+diff --git a/render/vfx/react.gd b/render/vfx/react.gd
+index 68e0378..d5ed6fb 100644
+--- a/render/vfx/react.gd
++++ b/render/vfx/react.gd
+@@ -164,7 +164,7 @@ func step(S: SimState, hub, forms: Array) -> void:
+ 		var charging: bool = f.state == "charging" or f.beamCharge != null
+ 		_busy[i] = in_form or charging
+ 		var up: bool = tier >= int(p("rubble", "min_tier")) and not f.hidden and not _busy[i] and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
+-		var g: float = WorldTerrain.groundY(S, f.x)
++		var g: float = WorldTerrain.groundY(S, f.x) if up else 0.0      # asked only where rubble or standing cracks can happen: a fresh read is dear on a turning line
+ 		# Rubble: a few chunks lifting slowly from the ground near him, scattered (never a ring), heavier and wider at tier 4.
+ 		if up and f.y - g <= p("rubble", "near_ground_bh") * bh:
+ 			var rate: float = p("rubble", "rate_t4") if tier >= 4 else p("rubble", "rate_t3")
+diff --git a/render/vfx/rocks.gd b/render/vfx/rocks.gd
+index 72ee1d1..6bba8ad 100644
+--- a/render/vfx/rocks.gd
++++ b/render/vfx/rocks.gd
+@@ -140,12 +140,14 @@ func step(S: SimState, forms: Array, speed_bh: Array, qshare: float = 1.0) -> vo
+ 			if fm.slot == i:
+ 				in_form = true
+ 		var busy: bool = in_form or f.state == "charging" or f.beamCharge != null or f.hidden or f.state == "down"
+-		var near: bool = f.y - WorldTerrain.groundY(S, f.x) <= p("rocks", "near_ground_bh") * VfxLook.BH and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
+ 		var limit: float = p("rocks", "max_speed_bh")
+ 		var spd: float = float(speed_bh[i])
+ 		# Still: below the limit, and (to come back) below two thirds of it, so a speed hovering about the limit does not flicker.
+ 		var slow: bool = spd <= (limit if _active[i] else limit * ENTER_SPEED_K)
+-		var on: bool = tier >= int(p("rocks", "min_tier")) and not busy and near and slow
++		var on: bool = tier >= int(p("rocks", "min_tier")) and not busy and slow
++		# Near dry ground is asked last, and only when everything else says rocks may be up: on a turning line each fresh ground read samples the world again.
++		if on:
++			on = f.y - WorldTerrain.groundY(S, f.x) <= p("rocks", "near_ground_bh") * VfxLook.BH and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
+ 		if on:
+ 			level[i] = minf(level[i] + 1.0 / maxf(p("rocks", "ease_in_s") * 60.0, 1.0), 1.0)
+ 		else:
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 5dbe88c..a3b3b41 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -2741,6 +2741,17 @@ func _rocks() -> void:
+ 	_check(hh.rocks.level[0] == 0.0, "none while he is hidden")
+ 	var hfar: VfxHub = run.call(4.0, 90, func(): f.y = g + 3000.0)
+ 	_check(hfar.rocks.level[0] == 0.0, "none high in the air, away from the ground they come from")
++	# Below the tier nothing about the ground is asked (a fresh read is dear on a turning line). Counted through the field's own tally of asks, on a world that has one.
++	if S.frame != null:
++		place.call(2.0)
++		var asks0: int = SimField.asks
++		h2.rocks.step(S, [], [0.0, 0.0], 1.0)
++		h2.react.step(S, h2, [])
++		var low_asks: int = SimField.asks - asks0
++		place.call(3.0)
++		asks0 = SimField.asks
++		h3.rocks.step(S, [], [0.0, 0.0], 1.0)
++		_check(low_asks == 0 and SimField.asks > asks0, "neither the rocks nor the rubble asks about the ground below their tier: %d asks below the tier, %d at it" % [low_asks, SimField.asks - asks0])
+ 	var hf2 := VfxHub.new()
+ 	hf2.rocks_enabled = true
+ 	hf2.reset(S, 6)

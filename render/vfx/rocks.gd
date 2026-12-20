@@ -140,12 +140,14 @@ func step(S: SimState, forms: Array, speed_bh: Array, qshare: float = 1.0) -> vo
 			if fm.slot == i:
 				in_form = true
 		var busy: bool = in_form or f.state == "charging" or f.beamCharge != null or f.hidden or f.state == "down"
-		var near: bool = f.y - WorldTerrain.groundY(S, f.x) <= p("rocks", "near_ground_bh") * VfxLook.BH and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
 		var limit: float = p("rocks", "max_speed_bh")
 		var spd: float = float(speed_bh[i])
 		# Still: below the limit, and (to come back) below two thirds of it, so a speed hovering about the limit does not flicker.
 		var slow: bool = spd <= (limit if _active[i] else limit * ENTER_SPEED_K)
-		var on: bool = tier >= int(p("rocks", "min_tier")) and not busy and near and slow
+		var on: bool = tier >= int(p("rocks", "min_tier")) and not busy and slow
+		# Near dry ground is asked last, and only when everything else says rocks may be up: on a turning line each fresh ground read samples the world again.
+		if on:
+			on = f.y - WorldTerrain.groundY(S, f.x) <= p("rocks", "near_ground_bh") * VfxLook.BH and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
 		if on:
 			level[i] = minf(level[i] + 1.0 / maxf(p("rocks", "ease_in_s") * 60.0, 1.0), 1.0)
 		else:

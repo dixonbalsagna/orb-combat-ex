@@ -2741,6 +2741,17 @@ func _rocks() -> void:
 	_check(hh.rocks.level[0] == 0.0, "none while he is hidden")
 	var hfar: VfxHub = run.call(4.0, 90, func(): f.y = g + 3000.0)
 	_check(hfar.rocks.level[0] == 0.0, "none high in the air, away from the ground they come from")
+	# Below the tier nothing about the ground is asked (a fresh read is dear on a turning line). Counted through the field's own tally of asks, on a world that has one.
+	if S.frame != null:
+		place.call(2.0)
+		var asks0: int = SimField.asks
+		h2.rocks.step(S, [], [0.0, 0.0], 1.0)
+		h2.react.step(S, h2, [])
+		var low_asks: int = SimField.asks - asks0
+		place.call(3.0)
+		asks0 = SimField.asks
+		h3.rocks.step(S, [], [0.0, 0.0], 1.0)
+		_check(low_asks == 0 and SimField.asks > asks0, "neither the rocks nor the rubble asks about the ground below their tier: %d asks below the tier, %d at it" % [low_asks, SimField.asks - asks0])
 	var hf2 := VfxHub.new()
 	hf2.rocks_enabled = true
 	hf2.reset(S, 6)

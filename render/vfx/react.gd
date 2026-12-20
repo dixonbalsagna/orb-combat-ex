@@ -164,7 +164,7 @@ func step(S: SimState, hub, forms: Array) -> void:
 		var charging: bool = f.state == "charging" or f.beamCharge != null
 		_busy[i] = in_form or charging
 		var up: bool = tier >= int(p("rubble", "min_tier")) and not f.hidden and not _busy[i] and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
-		var g: float = WorldTerrain.groundY(S, f.x)
+		var g: float = WorldTerrain.groundY(S, f.x) if up else 0.0      # asked only where rubble or standing cracks can happen: a fresh read is dear on a turning line
 		# Rubble: a few chunks lifting slowly from the ground near him, scattered (never a ring), heavier and wider at tier 4.
 		if up and f.y - g <= p("rubble", "near_ground_bh") * bh:
 			var rate: float = p("rubble", "rate_t4") if tier >= 4 else p("rubble", "rate_t3")
