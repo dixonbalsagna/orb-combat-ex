@@ -75,6 +75,8 @@ jobs:
           node-version: '24.19.0'
       - name: Validator self-test
         run: node tools/validate.js --self-test
+      - name: Online add-on fetch self-test (the pin, the licence texts and what is unpacked; no network, no real zip)
+        run: node tools/webrtc.mjs --self-test
       - name: "Moveset generator tests (the port matches the reference; Legal's names screen holds)"
         run: node tools/movegen/test/run.mjs
       - name: Validate the data
@@ -155,6 +157,8 @@ jobs:
         run: node tools/report-scan-selftest.mjs
       - name: Make-report self-test (one press makes one clean zip; the launcher runs with no repository)
         run: node tools/make-report-selftest.mjs
+      - name: LAN folder README words self-test (Netcode; Legal's privacy, log-files and network paragraphs, no build)
+        run: node net/tools/lan_kit.mjs --self-test
       # The text tools (Accessibility and Localization; docs/accessibility/l10n-plan.md): no step ran them, and a self-test sat failing on main unnoticed (2026-12-03). Node only, a few seconds.
       - name: String inventory and pseudo-locale self-tests
         run: node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test
@@ -712,6 +716,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd'
       - name: Two states in one process, negative control (three deliberate breaks must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd -- --negative-control'
+      - name: Lerp check (SimMathx.jlerp gives the engine's lerpf bits on x64, so a call switched to it changes no hash; Simulation, the Mac read)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/lerp_check.gd'
+      - name: Lerp check, negative control (a fused lerp must be seen to differ)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/lerp_check.gd -- --negative-control'
       - name: Cross check (teams by starting slot, shots from outside, replays; Simulation cross-fights)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
       - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)
@@ -1215,6 +1223,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/transport_check.gd'
       - name: Transport check, negative control (a smaller-proposal handshake and no time sync must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/transport_check.gd -- --negative-control'
+      - name: Online code check (the codes two players swap to play online, round trips, pastes, refusals, descriptions and 6,000 bad pastes, no sockets)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd'
+      - name: Online code check, negative control (a skipped check, home addresses let through and home candidates carried must be caught)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd -- --negative-control'
       # Rollback with the fighter AIs driving both slots to a KO (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
       - name: Rollback check, fighter AIs to a KO (NetAiDriver on every slot, lan, p120 and far)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'
@@ -1419,6 +1431,28 @@ jobs:
   # Five shards since 2026-12-01: shard 2 of 4 ran 34 minutes of checks on b539c8f0 (window 2 added overlap_check, about 7) and was cancelled at its 35-minute limit.
   # Four shards since 2026-11-28: 99 checks added up to 41.6 minutes (run 46207041160) and shard 1 of 3 had grown to 17.4, so one slow runner (2.3 times slower on every check of identical code, run 46210441996) cut it off at 30.
   # With four: 11.8, 7.1, 10.7 and 12.0 minutes; the two director checks moved to shard 2, the lightest.
+  # The online add-on (Tools, 2026-12-20): the one zip Orb approved, fetched from its release address, checked against its pinned size and sha256, unpacked with every licence, and loaded
+  # by the pinned Godot. Nothing is uploaded or kept. Netcode's real two-peer run (docs/net/plans/online-webrtc.md, section 5) joins this job.
+  webrtc:
+    name: Online add-on (fetch, check, load)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15   # budget 10 min; about 3 expected (a 37 MB download and two imports)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Without the add-on its class is absent (control)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://tools/webrtc_load_check.gd -- --expect=absent'
+      - name: Fetch the add-on, check it, unpack it with its licences (Linux)
+        run: node tools/webrtc.mjs unpack . --targets linux
+      - name: Import with the add-on
+        run: '"$GODOT" --headless --path . --import'
+      - name: The add-on loads
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://tools/webrtc_load_check.gd'
+
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
     runs-on: ubuntu-24.04
@@ -1531,7 +1565,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

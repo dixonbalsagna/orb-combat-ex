@@ -57,6 +57,7 @@ function run(cmd, args, opts = {}) {
 
 function main(argv) {
   const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+  if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
   const file = opt('--file'), out = opt('--out') && resolve(opt('--out'));
   const from = Number(opt('--from')), to = Number(opt('--to'));
   if (!file || !out || !from || !to) { console.error('usage: node tools/flash/match-flash-read.mjs --file <match.json> --from <tick> --to <tick> --out <folder> [--rev <commit>] [--patch <lever.patch>] [--lead 150] [--sizes 960x540,1024x768] [--normal] [--words <page words>] [--build <folder of an earlier run>] [--prepare-only] [--repo <project folder>]'); return 2; }

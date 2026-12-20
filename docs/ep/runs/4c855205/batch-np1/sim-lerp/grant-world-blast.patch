@@ -1,0 +1,28 @@
+diff --git a/sim/world/blast.gd b/sim/world/blast.gd
+--- a/sim/world/blast.gd
++++ b/sim/world/blast.gd
+@@ -80,7 +80,7 @@
+ ## 12.25 to the level (SimPower.energyTop ^ level): a fresh base fighter's shot is the base, a top-tier fighter's at full power digs 3.5 times the radius, as a beam's groove does (Game Design, docs/design/buildings.md
+ ## section 9; A-WORLD-06). Pure: f needs tier and power.
+ static func craterEnergy(S: SimState, f, k: Dictionary, charge: float) -> float:
+-	var e: float = lerpf(float(k.get("craterETap", k.craterE)), float(k.craterE), charge)
++	var e: float = SimMathx.jlerp(float(k.get("craterETap", k.craterE)), float(k.craterE), charge)
+ 	if S.powerOn and shotModelOn():
+ 		return e * SimDetMath.pow(SimPower.energyTop, SimPower.level(f))
+ 	return e * float(data().tierEnergy[clampi(int(f.tier), 1, 4) - 1])
+@@ -119,13 +119,13 @@
+ ## Structure damage of a direct hit by kind and charge, before the tier factor (agency-pass 15.3): a charged shot runs from `damage` (a tap)
+ ## to `fullDamage`.
+ static func structDamage(k: Dictionary, charge: float) -> float:
+-	return lerpf(float(k.damage), float(k.get("fullDamage", k.damage)), charge)
++	return SimMathx.jlerp(float(k.damage), float(k.get("fullDamage", k.damage)), charge)
+ 
+ 
+ ## The blast on the buildings around a point: half of a direct hit (areaShare) over the kind's radius (a charged shot's grows with its charge,
+ ## every kind's with the shooter's tier), the tier factor on the damage. At most capLeft buildings fall; the rest are left at a quarter of their hp.
+ static func _area(S: SimState, f, k: Dictionary, D: Dictionary, ti: int, charge: float, x: float, y: float, capLeft: int) -> int:
+-	var rad: float = lerpf(float(k.radius), float(k.get("fullRadius", k.radius)), charge) * float(D.tierRadius[ti])
++	var rad: float = SimMathx.jlerp(float(k.radius), float(k.get("fullRadius", k.radius)), charge) * float(D.tierRadius[ti])
+ 	var dmg: float = structDamage(k, charge) * float(k.get("areaShare", D.areaShare)) * float(D.tierDamage[ti])
+ 	return WorldStructures.damageArea(S, x, y, rad, dmg, f, false, 0.0, capLeft, 0.25, 1.0)
+ 

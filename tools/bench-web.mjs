@@ -38,13 +38,14 @@ const has = (n) => argv.includes(n);
 const usage = () => {
   console.error('usage: node tools/bench-web.mjs (--dir <site dir> | --url <bench page url>) [--cpu-throttle 4,6] [--floor] [--no-baseline]\n' +
     '       [--query "nosplit&novfx"] [--frames N] [--width 1366 --height 768] [--path /bench/] [--browser chrome|edge]\n' +
-    '       [--browser-path <exe>] [--timeout 600] [--out <file.json>]');
+    '       [--browser-path <exe>] [--timeout 600] [--out <file.json>] [--session <name>]');
   process.exit(2);
 };
-const known = new Set(['--dir', '--url', '--cpu-throttle', '--floor', '--no-baseline', '--query', '--frames', '--width', '--height', '--path', '--browser', '--browser-path', '--timeout', '--out']);
+const known = new Set(['--dir', '--url', '--cpu-throttle', '--floor', '--no-baseline', '--query', '--frames', '--width', '--height', '--path', '--browser', '--browser-path', '--timeout', '--out', '--session']);
 for (const a of argv) if (a.startsWith('--') && !known.has(a)) { console.error(`unknown option ${a}`); usage(); }
 
 const DIR = opt('--dir'), URL_ = opt('--url');
+if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
 if ((!DIR && !URL_) || (DIR && URL_)) usage();
 const throttles = String(opt('--cpu-throttle', '4,6')).split(',').map((s) => Number(s.trim())).filter((n) => n > 1);
 if (String(opt('--cpu-throttle', '4,6')).split(',').some((s) => !(Number(s) >= 1))) { console.error('--cpu-throttle takes numbers of 1 or more, like 4,6'); usage(); }

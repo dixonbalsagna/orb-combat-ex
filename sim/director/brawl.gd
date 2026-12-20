@@ -349,7 +349,7 @@ static func begin(S: SimState, ex, kind: String) -> void:
 	if fgo and gone > 0 and _g(ex.A, LINE) != 0 and _g(ex.A, KIND) == BIG:
 		var share: float = float(gone - 1) / 1000.0
 		_park(S, ex, ex.A)
-		_s(ex.A, HOLD_AT, _now(S) - int(round(lerpf(float(c.heavy.charge.fromTicks), float(c.heavy.charge.fullTicks), share))))
+		_s(ex.A, HOLD_AT, _now(S) - int(round(SimMathx.jlerp(float(c.heavy.charge.fromTicks), float(c.heavy.charge.fullTicks), share))))
 		_s(ex.A, CHG, 2 if share >= 1.0 else 1)
 		_letGo(S, ex, ex.A, 2, share)   # he let it go long since: it lands as he arrives (2: the tick he arrives on leaves no room for his step in), at the strength it had then
 	elif fgo and (fk & GC_BFULL) != 0 and _g(ex.A, LINE) != 0 and _g(ex.A, KIND) == BIG:
@@ -1980,7 +1980,7 @@ static func _pop(S: SimState, ex, f, o, p: float) -> void:
 	var h: float = 0.0
 	if not again:
 		var bh: Array = pc.get("bh", [1.5, 3.0])
-		h = lerpf(float(bh[0]), float(bh[1]), clampf(p / maxf(0.001, float(pc.get("full", 0.8))), 0.0, 1.0)) * DirInterrupt.BH
+		h = SimMathx.jlerp(float(bh[0]), float(bh[1]), clampf(p / maxf(0.001, float(pc.get("full", 0.8))), 0.0, 1.0)) * DirInterrupt.BH
 		r.arc = h
 	r.end = S.T + float(ticks) * SimConst.DT
 	o.rush = r
@@ -3833,7 +3833,7 @@ static func _reachOf(a, kind: int) -> float:
 		return DirStick.reach(a)
 	if kind == BIG:
 		if bool(a.get("charged", false)):
-			return lerpf(float(c.heavy.reachBh), float(c.heavy.charge.reachBh), clampf(float(a.get("charge", 0.0)), 0.0, 1.0)) + (float(DirInterrupt.gcCharge().get("sweetReachBh", 0.0)) if bool(a.get("sweet", false)) else 0.0)
+			return SimMathx.jlerp(float(c.heavy.reachBh), float(c.heavy.charge.reachBh), clampf(float(a.get("charge", 0.0)), 0.0, 1.0)) + (float(DirInterrupt.gcCharge().get("sweetReachBh", 0.0)) if bool(a.get("sweet", false)) else 0.0)
 		return float(c.heavy.reachBh)
 	if kind == MEDIUM:
 		return float(c.medium.reachBh)
@@ -4624,7 +4624,7 @@ static func _letGo(S: SimState, ex, f, lead: int, charge: float, sweet: bool = f
 				b.args["sweet"] = true   # grabCharge C4: on time, it reaches charge.sweetReachBh further (_reachOf)
 				SimEvents.feed(S, f.name + " LETS GO ON TIME", "the full charge reaches further")
 			b.args["aim"] = _quarter(f, o)
-			b.args["dmg"] = lerpf(float(ch.worth[0]), float(ch.worth[1]), charge) * _unit()
+			b.args["dmg"] = SimMathx.jlerp(float(ch.worth[0]), float(ch.worth[1]), charge) * _unit()
 			if charge >= 1.0:
 				DirInterrupt.si(f, DirInterrupt.PHRASE_P, DirInterrupt.gi(f, DirInterrupt.PHRASE_P) | (DirAlchemy.HELD << 8))   # held to full: a launch's earner
 		if charge >= 0.0:

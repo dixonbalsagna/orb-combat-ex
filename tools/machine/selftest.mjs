@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { platform, cpus, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Cdp, launchBrowser, prepareProfile, processesWithProfile, winQuote, winSplit, assertSafeFlags } from './browser.mjs';
+import { Cdp, launchBrowser, prepareProfile, processesWithProfile, winQuote, winSplit, assertSafeFlags, sessionName } from './browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -97,6 +97,19 @@ async function waitGone(profile, ms) {
   try { await launchBrowser({ exe: join(tmpdir(), 'no-such-browser.exe'), session: 'selftest', purpose: 'refuse', flags: ['--ok', 'bad\nflag'], timeoutS: 30, log: () => {} }); } catch (e) { msg = e.message; }
   const foldersAfter = readdirSync(tmpdir()).filter((x) => x.startsWith('cap-selftest-')).length;
   check('0 a launch with an unsafe flag throws before it makes a profile folder or starts a helper', /refused before any browser was started/.test(msg) && foldersAfter === foldersBefore, `${msg.slice(0, 80)}; folders ${foldersBefore} to ${foldersAfter}`);
+}
+{
+  const nameOf = (o, env) => { try { return sessionName(o, env); } catch (e) { return e.message; } };
+  check('0 a capture with no session name is refused (no option, no MERIDIAN_SESSION, not on a runner), and the message says what to pass', /needs a session name/.test(nameOf({}, {})) && /--session/.test(nameOf({}, {})) && /MERIDIAN_SESSION/.test(nameOf({ session: '   ' }, { MERIDIAN_SESSION: '!!!' })));
+  check('0 the name comes from the option first, then MERIDIAN_SESSION, as a slug; a GitHub runner with neither is "ci"', nameOf({ session: 'Tools Pipeline' }, { MERIDIAN_SESSION: 'x' }) === 'tools-pipeline' && nameOf({}, { MERIDIAN_SESSION: 'Camera' }) === 'camera' && nameOf({}, { GITHUB_ACTIONS: 'true' }) === 'ci' && nameOf({ session: 'a' }, { GITHUB_ACTIONS: 'true' }) === 'a');
+  let none = '';
+  const keep = process.env.MERIDIAN_SESSION, keepCi = process.env.GITHUB_ACTIONS;
+  delete process.env.MERIDIAN_SESSION; delete process.env.GITHUB_ACTIONS;
+  const foldersBefore0 = readdirSync(tmpdir()).filter((x) => x.startsWith('cap-')).length;
+  try { await launchBrowser({ exe: join(tmpdir(), 'no-such-browser.exe'), purpose: 'noname', timeoutS: 30, log: () => {} }); } catch (e) { none = e.message; }
+  if (keep !== undefined) process.env.MERIDIAN_SESSION = keep;
+  if (keepCi !== undefined) process.env.GITHUB_ACTIONS = keepCi;
+  check('0 launchBrowser with no session name throws before it looks for a browser or makes a profile folder', /needs a session name/.test(none) && readdirSync(tmpdir()).filter((x) => x.startsWith('cap-')).length === foldersBefore0, none.slice(0, 80));
 }
 if (process.argv.includes('--quote-only')) { console.log(failed ? `capture quoting: ${failed} FAILED` : 'capture quoting ok'); process.exit(failed ? 1 : 0); }
 

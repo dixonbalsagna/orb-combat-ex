@@ -5,6 +5,8 @@
 #   - do the packed switches, the Reduce flashing lock and the testers' menu read back from the Mac package, with no music in it;
 #   - can the runner DRAW the program (a few seconds of its first screen with Godot's movie writer): a probe for gate G21, which needs drawn frames of the Mac program (RL-429). It is not a G21 reading:
 #     no key is pressed, no match is played and nothing is analysed for flashes.
+#   - do an ARM and an x86 machine play the same matches tick for tick (sim/core/tools/hash_trace.gd: five fixed matches, the gameplay hash every 60 ticks), on main's data and again in the friend's
+#     state. A difference is said, with its first lines, and fails the run at the END, so the rest is still read;
 # Nothing is uploaded or kept: no artifact, no cache of the package, no frame leaves the runner (the frames are deleted in the step that makes them). The only output is the log and the step summary.
 name: Mac check (Apple silicon, numbers only)
 
@@ -31,6 +33,8 @@ jobs:
     outputs:
       bench: ${{ steps.bench.outputs.line }}
       report: ${{ steps.report.outputs.sum }}
+      trace_main: ${{ steps.trace_main.outputs.lines }}
+      trace_friend: ${{ steps.trace_friend.outputs.lines }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,10 +52,26 @@ jobs:
         with:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
+      - name: Import project (main's data)
+        run: '"$GODOT" --headless --path . --import'
+      - name: The hash trace, x86, main's data
+        id: trace_main
+        run: |
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt"
+          test -s "${RUNNER_TEMP}/trace.txt"
+          grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt"
+          { echo 'lines<<TRACE_END'; grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"; echo 'TRACE_END'; } >> "$GITHUB_OUTPUT"
       - name: The friend's state (this checkout only)
         run: node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: The hash trace, x86, the friend's state
+        id: trace_friend
+        run: |
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt"
+          test -s "${RUNNER_TEMP}/trace.txt"
+          grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt"
+          { echo 'lines<<TRACE_END'; grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"; echo 'TRACE_END'; } >> "$GITHUB_OUTPUT"
       - name: The project's match hash, x86
         id: bench
         run: |
@@ -108,11 +128,53 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: The GDScript sim against its golden vectors, on ARM
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd -- --no-bench'
+      - name: The hash trace, ARM against x86, main's data
+        env:
+          X86_TRACE: ${{ needs.x86.outputs.trace_main }}
+        run: |
+          rc=0
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt" || rc=$?
+          got=DIFFERENT
+          if [ "${rc}" != 0 ] || [ ! -s "${RUNNER_TEMP}/trace.txt" ]; then
+            got='not run'
+          else
+            grep '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"
+            grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt" > "${RUNNER_TEMP}/trace-arm.txt"
+            printf '%s\n' "${X86_TRACE}" > "${RUNNER_TEMP}/trace-x86.txt"
+            if diff "${RUNNER_TEMP}/trace-x86.txt" "${RUNNER_TEMP}/trace-arm.txt" > "${RUNNER_TEMP}/trace.diff"; then got=same; fi
+          fi
+          echo "hash trace, main's data: ${got}"
+          if [ "${got}" = DIFFERENT ]; then echo 'the first lines that differ (< x86, > ARM):'; head -n 12 "${RUNNER_TEMP}/trace.diff"; fi
+          digest=$(grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt" || true)
+          echo "${digest}"
+          echo "TRACE_MAIN=${got}" >> "$GITHUB_ENV"
+          { echo "### Hash trace, main's data: ${got}"; echo "${digest}"; } >> "$GITHUB_STEP_SUMMARY"
       - name: The friend's state (this checkout only)
         run: |
           node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
           "$GODOT" --headless --path . --import
           node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: The hash trace, ARM against x86, the friend's state
+        env:
+          X86_TRACE: ${{ needs.x86.outputs.trace_friend }}
+        run: |
+          rc=0
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt" || rc=$?
+          got=DIFFERENT
+          if [ "${rc}" != 0 ] || [ ! -s "${RUNNER_TEMP}/trace.txt" ]; then
+            got='not run'
+          else
+            grep '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"
+            grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt" > "${RUNNER_TEMP}/trace-arm.txt"
+            printf '%s\n' "${X86_TRACE}" > "${RUNNER_TEMP}/trace-x86.txt"
+            if diff "${RUNNER_TEMP}/trace-x86.txt" "${RUNNER_TEMP}/trace-arm.txt" > "${RUNNER_TEMP}/trace.diff"; then got=same; fi
+          fi
+          echo "hash trace, the friend's state: ${got}"
+          if [ "${got}" = DIFFERENT ]; then echo 'the first lines that differ (< x86, > ARM):'; head -n 12 "${RUNNER_TEMP}/trace.diff"; fi
+          digest=$(grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt" || true)
+          echo "${digest}"
+          echo "TRACE_FRIEND=${got}" >> "$GITHUB_ENV"
+          { echo "### Hash trace, the friend's state: ${got}"; echo "${digest}"; } >> "$GITHUB_STEP_SUMMARY"
       - name: The project's match hash and Netcode's report, ARM, against x86
         env:
           X86_BENCH: ${{ needs.x86.outputs.bench }}
@@ -175,3 +237,8 @@ jobs:
           echo "${renderer}"
           { echo '### Can the runner draw it'; echo "frames drawn: ${n}; frame bytes (min max): ${sizes}; exit ${rc}"; echo "${renderer}"; } >> "$GITHUB_STEP_SUMMARY"
           test "${n}" -gt 0
+      - name: Both hash traces were the same
+        if: always()
+        run: |
+          echo "main's data: ${TRACE_MAIN:-not run}; the friend's state: ${TRACE_FRIEND:-not run}"
+          [ "${TRACE_MAIN:-}" = same ] && [ "${TRACE_FRIEND:-}" = same ]

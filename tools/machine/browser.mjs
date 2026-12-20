@@ -8,7 +8,7 @@
 //   - BELOW-NORMAL priority, and a CPU CAP (default 25% of the machine, as an affinity mask on that share of the logical processors, the same ones for every capture: SwiftShader, the software renderer, takes every core it can get otherwise);
 //   - a profile folder named cap-<session>-<purpose>-<id> in the temp folder, so its owner reads from the process list, and a registry entry in <temp>/meridian-captures/ that
 //     tools/machine/captures.mjs lists (and reaps, when it is past its deadline and its launcher is gone).
-// The session name comes from the `session` option or the MERIDIAN_SESSION environment variable. Never start Chrome from your own script.
+// The session name comes from the `session` option or the MERIDIAN_SESSION environment variable, and a launch without one is refused (sessionName(); on a GitHub runner the name is "ci"). Never start Chrome from your own script.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -23,6 +23,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // the limit counts from the start of the launch, plus this much for a machine that is busy (the job helper's first start compiles a little C# and a loaded machine takes minutes over it)
 const STARTUP_GRACE_S = 180;
 export const slug = (s, d = 'x') => String(s || d).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || d;
+
+/**
+ * The owner's name for a capture (the rule of 2026-10-12: every capture names its owner; refused 2026-12-06 without one). The `session` option or MERIDIAN_SESSION, as a slug; on a
+ * GitHub runner (GITHUB_ACTIONS=true) with neither, "ci". Anything else throws before any browser, profile folder or helper exists. `env` is for the self-test.
+ */
+export function sessionName(o = {}, env = process.env) {
+  const given = slug(o.session || env.MERIDIAN_SESSION, '');
+  if (given) return given;
+  if (env.GITHUB_ACTIONS === 'true') return 'ci';
+  throw new Error('a capture needs a session name, so its owner can be found: pass --session <your session title> (or session: in the call) or set MERIDIAN_SESSION in the environment. Nothing was started.');
+}
 
 const EXES = {
   win32: { chrome: ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'], edge: ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'] },
@@ -188,10 +199,10 @@ export function assertWindowsRoundTrip(flags) {
  * exitOnDeadline (default true: the hard end also ends this process with exit code 124; false only for a test of the guard itself), priority ('below-normal' by default; 'normal' only for a check that must not wait behind a busy machine), log (a function), portWaitMs, attempts, graceS (start-up allowance on top of the limit, default 180), headless (default true).
  */
 export async function launchBrowser(o = {}) {
+  const session = sessionName(o);   // before anything else: no name, no browser
   const exe = o.exe || browserExe('chrome');
   if (!exe) throw new Error('no browser executable found (pass exe)');
   const log = o.log || ((m) => console.log(`[capture] ${m}`));
-  const session = slug(o.session || process.env.MERIDIAN_SESSION, 'nosession');
   const purpose = slug(o.purpose, 'capture');
   assertSafeFlags(o.flags);   // before anything is made: a flag that cannot be passed safely is an error, never a dialog
   const timeoutS = Number(o.timeoutS || 5400);

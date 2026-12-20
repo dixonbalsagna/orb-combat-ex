@@ -111,6 +111,11 @@ Game Design's rulings of 13 December, section 5: blows from the rear third are r
 
 Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the sound: `knocks` (the default) or `layers` (the old warning with both its layers, louder, the same dip). The choice between them is Orb's and is still open.
 
+## The knock and a bruiser's guard (Game Design's rulings of 20 December)
+
+- **The knock** (`horde_knock`, every blow that doesn't break): no sound of its own. The blow's own hit is the sound; the knock is where the body goes.
+- **A bruiser's guard** (`horde_guard`, from the third wave): the blow that meets it sounds as the fight's blocked hit, lower (`impact.guard`, pitch ×0.8, 1 dB under), in the blocked hit's voices, with its `[blocked]` caption. A heavy goes through and sounds as itself. A guarded bolt keeps its bolt sound.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

@@ -16,6 +16,7 @@ var cues                                   # AudioCues
 var _fallen: Dictionary = {}               # slot -> true: a body that has fallen once, so its second word (away) is not a second fall
 var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
 var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
+var _guards: Array = []                    # this batch's guarding bruisers (their slots), each used up by the hit it met
 
 
 func _init(p_cues) -> void:
@@ -27,6 +28,7 @@ func reset() -> void:
 	_fallen.clear()
 	_knocks.clear()
 	_halves.clear()
+	_guards.clear()
 
 
 func enabled() -> bool:
@@ -38,7 +40,10 @@ func enabled() -> bool:
 ## them, before any event of the tick is read: the flight is heard as if it had stayed in its place. With the switch off the cue never comes.
 func begin(events: Array) -> void:
 	_halves.clear()
+	_guards.clear()
 	for e in events:
+		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_guard":
+			_guards.append(int(e.actor))
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
 			_halves.append({"actor": int(e.actor), "source": String(e.source)})
 		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
@@ -62,6 +67,18 @@ func take_half(S: SimState, attacker: int, victim: int):
 			var rule: Dictionary = rule_for("horde_blow", "half", "")
 			return rule.layers[0] if rule.has("layers") else null
 	return null
+
+
+## A bruiser's guard (GD rulings-2026-12-20 section 1; behind horde.json toughByWave): the body says horde_guard when a blow meets its guard and
+## counts half. The brawl asks here for each hit it makes: the guard's rule (what it changes on the blocked sound) if this one met the guard,
+## null if not. The cue makes no sound of its own, so the two can come in either order in a tick.
+func take_guard(victim: int):
+	var i: int = _guards.find(victim)
+	if i < 0:
+		return null
+	_guards.remove_at(i)
+	var rule: Dictionary = rule_for("horde_guard", "front", "")
+	return rule.layers[0] if rule.has("layers") else null
 
 
 ## A by-slot record after slots a and b change bodies.
@@ -97,6 +114,8 @@ func on_cue(S: SimState, e, out: Array) -> void:
 			_fallen[a] = true
 	if kind == "horde_blow" and text == "half":
 		return      # the light's own hit is made lighter (take_half); the cue is not a sound
+	if kind == "horde_guard":
+		return      # the blow's own hit is made a blocked one (take_guard)
 	if kind == "horde_wind" and String(e.source) == "behind" and cfg.has("rear") and DirHorde.rearOn():
 		_rear(S, text, S.fighters[a] if a >= 0 and a < S.fighters.size() else S.fighters[0], out)
 		return

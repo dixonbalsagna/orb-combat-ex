@@ -1,0 +1,419 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index f2c4fcd14..f2c921dfc 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -274,7 +274,7 @@ static func _refill(S: SimState, k: int) -> void:
+ 	SimHorde.clearBody(f.hd)
+ 	f.hd.kind = kind
+ 	f.hd.phase = 1
+-	f.hd.worth = float(c.worth) * (float(_c().pack.twoPlayers.toughMul) if two(S) else 1.0)   # with two players up the pack is tougher (Game Design, 2026-11-15)
++	f.hd.worth = _arriveWorth(S, kind, c)   # with two players up the pack is tougher (Game Design, 2026-11-15); section 1's by wave with toughByWave on
+ 	f.face = -side
+ 	R.mark[k] = p
+ 	R.sent += 1
+@@ -467,6 +467,101 @@ static func graceOn() -> bool:
+ 	return bool(_c().down.get("lastGrace", false)) if _graceForce < 0 else _graceForce == 1
+ 
+ 
++# ---- Game Design's rulings-2026-12-20.md sections 1 and 3 (Orb's LAN Pile-On): tougher by wave, and every blow has a line ---------------------
++
++static var _knockForce: int = -1   # tools: -1 the data's switch (horde.json knock.enabled), 0 off, 1 on
++static var _toughForce: int = -1   # tools: -1 the data's switch (horde.json toughByWave.enabled), 0 off, 1 on
++
++
++## Section 3: a blow that doesn't fell knocks its body along the blow's line (horde.json knock; off on main).
++static func knockOn() -> bool:
++	return bool(_c().get("knock", {}).get("enabled", false)) if _knockForce < 0 else _knockForce == 1
++
++
++static func setKnockForce(v: int) -> void:
++	_knockForce = v
++
++
++## Section 1: toughness doubles and grows a tenth a wave, and bruisers guard from the third wave (horde.json toughByWave; off on main).
++static func toughOn() -> bool:
++	return bool(_c().get("toughByWave", {}).get("enabled", false)) if _toughForce < 0 else _toughForce == 1
++
++
++static func setToughForce(v: int) -> void:
++	_toughForce = v
++
++
++## Section 1's guard, as a state (Animation's pose): a bruiser up in the pack, toughByWave on, from guard.fromWave, not winding up. Read only.
++static func guardUp(S: SimState, M) -> bool:
++	if not toughOn() or M.out or M.hd.kind != 2 or M.hd.phase < 1 or M.hd.phase > 5 or M.hd.phase == 3:
++		return false
++	return S.horde.wave >= int(_c().toughByWave.guard.fromWave)
++
++
++## A body's toughness as it arrives in this wave (section 1): toughByWave.worth by kind, x (1 + perWave a wave after the first), at most maxMul;
++## with two players x twoMul (Combat's 1.25; the count grows too, by two.countMul). Off: the kind's worth, x the two-player toughMul, as it was.
++static func _arriveWorth(S: SimState, kind: int, c: Dictionary) -> float:
++	if not toughOn():
++		return float(c.worth) * (float(_c().pack.twoPlayers.toughMul) if two(S) else 1.0)
++	var t: Dictionary = _c().toughByWave
++	var mul: float = minf(1.0 + float(t.perWave) * float(maxi(0, S.horde.wave - 1)), float(t.maxMul))
++	return float(t.worth[SimHorde.KINDS[kind]]) * mul * (float(t.twoMul) if two(S) else 1.0)
++
++
++## Section 1's guard: from guard.fromWave a bruiser that isn't winding up (guardUp) takes a blow from in front (the attacker within frontDeg of its
++## facing, Combat's 60, either side) at guard.share. A heavy (and, with section 5, a charged strike, a beam or a slam) and any blow from the side or
++## behind go through whole. Off, or none of these: 1.
++static func _guardShare(S: SimState, A, M, heavy: bool) -> float:
++	if A == null or heavy or not guardUp(S, M):
++		return 1.0
++	var g: Dictionary = _c().toughByWave.guard
++	var dx: float = SimWrap.sdx(M.x, A.x)
++	var dy: float = absf(A.y - M.y)
++	var fr: float = float(g.frontDeg) * SimMathx.PI / 180.0
++	if dx == 0.0 or SimMathx.jsign(dx) != SimMathx.jsign(M.face) or dy * SimDetMath.cos(fr) > absf(dx) * SimDetMath.sin(fr):
++		return 1.0   # from the side, from behind, or from too far above or below it: whole
++	SimFx.cue(S, M, "horde_guard", "front", SimHorde.KINDS[M.hd.kind])   # shown as a fight's guard is (Animation)
++	return float(g.share)
++
++
++## Section 3's knock: body M, struck by A with a blow of weight w (1 light, 2 medium, 3 heavy) that didn't fell it, is sent along the blow's line,
++## away from A (its bearing is the line's, so with depth off it is inside the ground plane's 20-degree cone), at a rise of its own: a face button
++## riseDeg, a right-stick up strike stickDeg.up, a down strike stickDeg.down downward, toward (or away) level (kd: the stick's direction plus 1;
++## 0 a face button); knock.bh by weight, over knock.ticks. A point rush: a sent body (with the walls in, their stop at a face, DirWalls.stopShort). Its
++## reel is the caller's, as before; in the air it keeps its height through the reel (a free pack body holds where it is). No draw.
++static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
++	var c: Dictionary = _c().knock
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var hx: float = SimMathx.jsign(dx) if dx != 0.0 else SimMathx.jsign(A.face)   # away from the attacker, along the line
++	var rise: float = float(c.riseDeg)   # a face button: rising a little
++	if kd - 1 == SimStrikeRead.UP:
++		rise = float(c.stickDeg.up)
++	elif kd - 1 == SimStrikeRead.DOWN:
++		rise = -float(c.stickDeg.down)
++	elif kd > 0:
++		rise = 0.0   # toward (or away): level along the line
++	if rise < 0.0 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(c.standBh) * DirBands.BH:
++		rise = 0.0   # a standing body: the ground takes the down, and it slides along it the whole way (Combat)
++	var a: float = rise * SimMathx.PI / 180.0
++	var vx: float = hx * SimDetMath.cos(a)
++	var vy: float = SimDetMath.sin(a)
++	var d: float = float(c.bh[WEIGHT[w]]) * DirBands.BH
++	var r := SimState.Rush.new()
++	r.px = SimWrap.wrap(M.x + vx * d)
++	r.py = maxf(M.y + vy * d, SimFighter.floorFor(S, M, r.px, M.z))
++	r.pz = M.z
++	r.end = S.T + float(c.ticks[WEIGHT[w]]) * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
++	M.rush = r
++	M.vx = 0.0
++	M.vy = 0.0
++	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
++
++
++## The right stick's direction of the press being made, plus 1; 0 a face press.
++static func _kdirNow(A) -> int:
++	return int(A.input.rsDir) + 1 if DirStick.asking and A.input != null else 0
++
++
+ static func setGraceForce(v: int) -> void:
+ 	_graceForce = v
+ 
+@@ -538,6 +633,7 @@ static func shots(S: SimState) -> void:
+ 		var share: float = 1.0 if big else _flurry(S, A, M, S.tick, S.tick)   # a bolt counts as a light in a flurry too, from when it lands
+ 		if share < 1.0:
+ 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))
++		share *= _guardShare(S, A, M, big)   # section 1: a bruiser's guard takes a bolt from in front at half; a charged shot goes through
+ 		M.hd.worth -= float(_c().blow.shot.heavy if big else _c().blow.shot.light) * share
+ 		var shrug: bool = _shrugs(M, big)   # a shot counting as a light is shrugged by a winding grunt, as a light is (GB-020: "a bolt counts as a light")
+ 		if not shrug:
+@@ -551,6 +647,8 @@ static func shots(S: SimState) -> void:
+ 		elif M.hd.phase != 1:
+ 			M.hd.phase = 5   # struck and still up: it reels, as from a blow of its weight
+ 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
++			if knockOn() and A != null:
++				_knock(S, A, M, 2 if big else 1, 0)   # section 3: a shot knocks along its shooter's line, as a blow of its weight
+ 
+ 
+ ## GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10; horde.json blow.flurry): a light, or a shot counting as one, on a bruiser or
+@@ -694,7 +792,11 @@ static func takes(S: SimState, A, kind: String) -> bool:
+ 		h.buf = w   # a blow is on its way: this press is kept, one deep (a second replaces it)
+ 		if targetOn():
+ 			_ts(A, T_FLICK, _flickPick(S, A) + 1 if DirStick.asking else 0)   # a kept flick picks its body as it is made (Game Design, 2026-12-09); a kept face press, nobody
++		if knockOn():
++			_ts(A, T_KBUF, _kdirNow(A))   # the knock's line: the kept press's own direction
+ 		return true
++	if knockOn():
++		_ts(A, T_KDIR, _kdirNow(A))
+ 	_throw(S, A, w)
+ 	return true
+ 
+@@ -856,6 +958,9 @@ const T_TN: int = 33     # the block's size with the shown list on (the roof's,
+ const T_GRACE: int = 33  # the down's grace (Game Design, rulings-2026-12-18.md section 8.2; horde.json down.lastGrace, off on main), each seat its own: the tick its last
+                          # legs began, plus 1; 0 while it isn't on them
+ const T_GN: int = 34     # the block's size with the grace on (every slot before it stays 0 with its own switch off)
++const T_KDIR: int = 34   # the knock (rulings-2026-12-20.md section 3; horde.json knock, off on main), each seat its own: the blow in hand's right-stick direction plus 1, 0 a face press
++const T_KBUF: int = 35   # ... and the kept press's, until it is thrown
++const T_KN: int = 36     # the block's size with the knock on
+ 
+ static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
+ 
+@@ -1005,7 +1110,7 @@ static func _tg(f, k: int) -> int:
+ 
+ static func _ts(f, k: int, v: int) -> void:
+ 	DirPlane._size(f)
+-	var n: int = T_GN if graceOn() else (T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N)))
++	var n: int = T_KN if knockOn() else (T_GN if graceOn() else (T_TN if DirSwing.showOn() else (T_RN if roofOn() else (T_HN if holdOn() else T_N))))
+ 	if f.act.dirI.size() < _tb() + n:
+ 		f.act.dirI.resize(_tb() + n)
+ 	f.act.dirI[_tb() + k] = v
+@@ -1467,6 +1572,9 @@ static func _who(S: SimState, k: int) -> String:
+ ## takes it. It never takes a new body further off (Game Design's Pile-On page section 6: "the string steps to the next body only on a press,
+ ## within 1.5 bh"). The change is made as the strike starts, never during one (Controls).
+ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
++	if knockOn():
++		_ts(A, T_KDIR, _tg(A, T_KBUF))   # the kept press is the blow in hand now: its direction with it
++		_ts(A, T_KBUF, 0)
+ 	var pf: int = _tg(A, P_KF) - 1   # when it was pressed (read for a light alone: the flurry's)
+ 	var pl: int = _tg(A, P_KL) - 1
+ 	if not targetOn():
+@@ -1518,13 +1626,15 @@ static func _land(S: SimState, A) -> void:
+ 		SimFx.cue(S, A, "horde_blow", "whiff", "")
+ 	else:
+ 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
+-		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _worth(w), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})
++		var gs: float = _guardShare(S, A, M, w >= 3)   # section 1: a bruiser's guard takes a blow from in front at half (read before its wind-up is spoiled)
++		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _worth(w), {"kind": "guard" if gs < 1.0 else WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (Audio's: a guarded blow is a hit of kind guard)
+ 		var shrug: bool = _shrugs(M, w > 1)
+ 		if not shrug:
+ 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
+ 		var share: float = _flurry(S, A, M, _tg(A, P_F) - 1, _tg(A, P_L) - 1) if w == 1 else 1.0
+ 		if share < 1.0:
+ 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
++		share *= gs
+ 		M.hd.worth -= _worth(w) * share
+ 		if M.hd.worth <= 0.0:
+ 			felled = true
+@@ -1537,6 +1647,8 @@ static func _land(S: SimState, A) -> void:
+ 			M.vx = 0.0
+ 			M.vy = 0.0
+ 			M.rush = null
++			if knockOn():
++				_knock(S, A, M, w, _tg(A, T_KDIR))   # section 3: knocked along the blow's line, and it reels where that takes it
+ 	if h.buf != 0:   # the kept press: the string's next
+ 		var nw: int = h.buf
+ 		h.buf = 0
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 428f3627f..70a0c4018 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -20,9 +20,12 @@ extends SceneTree
+ ## data's own state, and each section starts from it (_own). So it passes on main's data and with Orb's trial switches on in the data. On such a
+ ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
+ ## T36: bodies felled in the air, by every blow and blast, fall flight off and on, land or go away within 300 ticks (Orb's playtest item 15).
++## T37 (rulings-2026-12-20.md section 3): a blow that doesn't fell knocks its body away along its line, by weight, at a rise of its own (a face button a
++## little, the stick up or down), and it keeps its height through the reel; a shot knocks along its shooter's line; off, it stands still as before.
++## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from the third wave (a front blow half).
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -57,6 +60,8 @@ func _own() -> void:
+ 	WorldBrunt.setPackLand(own.pack)
+ 	_tOn(own.target)
+ 	_hOn(own.hold)
++	DirHorde.setKnockForce(-1)
++	DirHorde.setToughForce(-1)
+ 
+ 
+ ## The shown list and the down's grace off while a row measures the target's block (their own slots sit past every other; T23, T31 to T34
+@@ -6331,3 +6336,192 @@ func _t36near(S: SimState):
+ 			bd = d
+ 			best = f
+ 	return best
++
++
++
++## T37: section 3's knock on staged bodies 12 bh up (worth 100, so nothing falls). Each case presses once and reads the knock at its cue: the line
++## from the seat to the body there, and where the body is sent.
++func _t37() -> void:
++	print("-- T37: every blow has a line (rulings-2026-12-20 section 3): the knock, its turn and cone, the height kept; off, as before")
++	var kc: Dictionary = SimHorde.data().knock
++	var cases: Array = [["X, a light", [2.0, 0.0], "x", 0, float(kc.riseDeg), "light"], ["Y, a medium", [2.0, 0.0], "y", 0, float(kc.riseDeg), "medium"],
++		["B, a heavy", [2.0, 0.0], "b", 0, float(kc.riseDeg), "heavy"], ["the stick up", [2.0, 2.0], "s", SimStrikeRead.UP, float(kc.stickDeg.up), "medium"],
++		["the stick down", [2.0, -2.0], "s", SimStrikeRead.DOWN, -float(kc.stickDeg.down), "medium"], ["the stick toward", [2.0, 0.0], "s", SimStrikeRead.RIGHT, 0.0, "medium"],
++		["a bolt", [4.0, 0.0], "bolt", 0, float(kc.riseDeg), "light"], ["the stick down on a standing body", [2.0, -2.0], "s", SimStrikeRead.DOWN, 0.0, "medium", true]]
++	for c in cases:
++		var r: Dictionary = _t37case(c, true)
++		var want: float = float(c[4])
++		var d: float = float(kc.bh[String(r.weight) if String(r.weight) != "" else String(c[5])]) * BHU   # (the weight it landed as: from the middle band the stick's is the light lunge on main)
++		if c.size() > 6 and bool(c[6]):   # standing: level along the ground the whole way, following it (its end on the floor there)
++			ok(bool(r.knocked) and bool(r.away) and absf(float(r.flat) - d) < 0.5 and bool(r.onFloor),
++				"T37 knock on, %s: landed as a %s, slid %.1f along the ground (the data's %.1f), away along the line (%s), its end on the floor there (%s)" % [String(c[0]), String(r.weight), float(r.flat), d, str(r.away), str(r.onFloor)])
++			continue
++		ok(bool(r.knocked) and bool(r.away) and absf(float(r.turn) - want) < 0.5 and absf(float(r.dist) - d) < 0.5 and float(r.sink) > -1.0,
++			"T37 knock on, %s: landed as a %s, sent %.1f (the data's %.1f) away along the line (%s) at a rise of %.1f deg (want %.1f); through its reel it never sank below where it was knocked to (%.1f)" % [String(c[0]), String(r.weight), float(r.dist), d, str(r.away), float(r.turn), want, float(r.sink)])
++	var off: Dictionary = _t37case(cases[0], false)
++	ok(not bool(off.knocked) and bool(off.landed) and absf(float(off.moved)) < 0.5, "T37 knock off (the control): the light lands, nothing is sent, it reels where it stood (moved %.2f through its reel)" % float(off.moved))
++
++
++func _t37case(c: Array, on: bool) -> Dictionary:
++	DirHorde.setKnockForce(1 if on else 0)
++	var off: Array = c[1]
++	var S: SimState = _stage([[float(off[0]), float(off[1]), 1]])
++	var M = S.fighters[SimHorde.seats]
++	M.hd.worth = 100.0
++	if c.size() > 6 and bool(c[6]):
++		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it level (Combat)
++		S.fighters[0].y = M.y + 2.0 * BHU
++	_aim(S, SimHorde.seats)
++	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0, "onFloor": false}
++	var lx0: float = NAN
++	var ly0: float = NAN
++	var i := SimIntent.new()
++	i.mode = 0
++	var what: String = String(c[2])
++	if what == "x":
++		i.light = true
++	elif what == "y":
++		i.heavy = true
++	elif what == "b":
++		i.sig = true
++	elif what == "bolt":
++		i.mode = 1
++		i.light = true
++	else:
++		i.rsStart = true
++		i.rsHeld = true
++		i.rsDir = int(c[3])
++	var A = S.fighters[0]
++	var x0: float = M.x
++	var y0: float = M.y
++	var yk: float = NAN
++	for t in range(90):
++		var ii: SimIntent = i if t == 0 else SimIntent.new()
++		if what == "s" and t == 1:
++			ii = SimIntent.new()
++			ii.rsRelease = true
++			ii.rsDir = int(c[3])
++		S.fighters[0].hp = S.fighters[0].maxhp
++		S.fighters[0].ki = 100.0
++		SimCore.step(S, [ii, null, null, null, null])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_knock" and int(e.actor) == SimHorde.seats and not bool(r.knocked):
++				r.knocked = true
++				var lx: float = SimWrap.sdx(A.x, M.x)
++				var ly: float = M.y - A.y
++				var kx: float = SimWrap.sdx(M.x, M.rush.px)
++				var ky: float = M.rush.py - M.y
++				r.dist = sqrt(kx * kx + ky * ky)
++				r.turn = atan2(ky, absf(kx)) * 180.0 / PI   # its rise, from level
++				r.away = signf(kx) == signf(lx)   # away from the attacker, along the line
++				r.flat = absf(kx)
++				r.onFloor = absf(M.rush.py - SimFighter.floorFor(S, M, M.rush.px, M.z)) < 0.5
++				r.weight = String(e.text)
++				yk = M.rush.py
++			if e.type == "cue" and String(e.kind) == "horde_blow" and int(e.actor) == 0 and String(e.text) == "land":
++				r.landed = true
++			if e.type == "damage" and int(e.victim) == SimHorde.seats and not bool(r.landed):
++				r.landed = true
++				lx0 = M.x
++				ly0 = M.y
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if M.hd.phase != 5:
++			break   # the reel is over: back to the crowd, it circles to its place
++		if not is_nan(yk) and M.rush == null:
++			r.sink = minf(float(r.sink), M.y - yk)
++		if not is_nan(lx0):
++			r.moved = maxf(float(r.moved), SimDetMath.hypot(SimWrap.sdx(lx0, M.x), M.y - ly0))
++	if is_nan(yk):
++		r.sink = 0.0
++	SimCore.dispose(S)
++	DirHorde.setKnockForce(-1)
++	return r
++
++
++## T38: section 1's toughness by wave, and the bruiser's guard.
++func _t38() -> void:
++	print("-- T38: tougher by wave and the bruiser's guard (rulings-2026-12-20 section 1); off, as before")
++	var t: Dictionary = SimHorde.data().toughByWave
++	DirHorde.setToughForce(1)
++	var S: SimState = _horde(5, true)
++	var rows: Array = []
++	var good: bool = true
++	for kind in [1, 3, 2]:
++		var nm: String = SimHorde.KINDS[kind]
++		var line: Array = []
++		for wv in [1, 2, 6, 11, 12]:
++			S.horde.wave = wv
++			var got: float = DirHorde._arriveWorth(S, kind, SimHorde.packCfg(kind))
++			var want: float = float(t.worth[nm]) * minf(1.0 + float(t.perWave) * float(wv - 1), float(t.maxMul)) * float(t.twoMul)   # (two seats: x twoMul)
++			good = good and absf(got - want) < 1.0e-9
++			line.append("w%d %.1f" % [wv, got])
++		rows.append(nm + " " + " ".join(line))
++	ok(good, "T38 toughness on, two seats (x twoMul %.2f): %s; capped at x%.1f" % [float(t.twoMul), "; ".join(rows), float(t.maxMul)])
++	DirHorde.setToughForce(0)
++	S.horde.wave = 6
++	ok(DirHorde._arriveWorth(S, 1, SimHorde.packCfg(1)) == float(SimHorde.packCfg(1).worth) * (float(SimHorde.data().pack.twoPlayers.toughMul)), "T38 toughness off (the control): the kind's worth as before, whatever the wave (%.1f)" % DirHorde._arriveWorth(S, 1, SimHorde.packCfg(1)))
++	SimCore.dispose(S)
++	# a real arrival with it on: the first wave's bodies come in at the table's first column
++	DirHorde.setToughForce(1)
++	var H: SimState = _horde(5, true)
++	var seen: Dictionary = {}
++	for k in range(600):
++		SimCore.step(H, [SimIntent.new(), SimIntent.new(), null, null, null])
++		H.out.fx.clear()
++		for j in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = H.fighters[j]
++			if not f.out and f.hd.phase == 1 and not seen.has(j):
++				seen[j] = [SimHorde.KINDS[f.hd.kind], f.hd.worth]
++	var arrived: bool = not seen.is_empty()
++	for j in seen:
++		arrived = arrived and absf(float(seen[j][1]) - float(t.worth[String(seen[j][0])]) * float(t.twoMul)) < 1.0e-9   # (two seats)
++	ok(arrived, "T38 the first wave, two seats, arrives at the table's first column x twoMul: %s" % str(seen.values()))
++	SimCore.dispose(H)
++	# the guard's rule (DirHorde._guardShare): a bruiser facing the blow's side, wave 3 on, not winding up, a blow not heavy
++	var Sg: SimState = _stage([[2.0, 0.0, 2]])
++	var A = Sg.fighters[0]
++	var B = Sg.fighters[SimHorde.seats]
++	var rule: Array = []
++	var ay: float = A.y
++	for cs in [["from in front", 3, -1.0, false, 5, t.guard.share, 0.0], ["from behind", 3, 1.0, false, 5, 1.0, 0.0], ["a heavy from in front", 3, -1.0, true, 5, 1.0, 0.0],
++			["from in front in wave 2", 2, -1.0, false, 5, 1.0, 0.0], ["from in front, winding up", 3, -1.0, false, 3, 1.0, 0.0],
++			["from in front 50 deg above", 3, -1.0, false, 5, t.guard.share, 50.0], ["from in front 70 deg above", 3, -1.0, false, 5, 1.0, 70.0]]:
++		Sg.horde.wave = int(cs[1])
++		B.face = float(cs[2])
++		B.hd.phase = int(cs[4])
++		A.y = B.y + absf(SimWrap.sdx(B.x, A.x)) * tan(deg_to_rad(float(cs[6])))   # (frontDeg is Combat's 60)
++		var got: float = DirHorde._guardShare(Sg, A, B, bool(cs[3]))
++		rule.append([String(cs[0]), got, absf(got - float(cs[5])) < 1.0e-9])
++	B.hd.phase = 5
++	A.y = ay
++	var allRule: bool = true
++	for x in rule:
++		allRule = allRule and bool(x[2])
++	ok(allRule, "T38 the guard's rule (on, from wave %d at %.1f): %s" % [int(t.guard.fromWave), float(t.guard.share), str(rule)])
++	SimCore.dispose(Sg)
++	# one real blow from in front (a pack body faces its mark): X spends half a light, said
++	var Sr: SimState = _stage([[2.0, 0.0, 2]])
++	Sr.horde.wave = int(t.guard.fromWave)
++	var Br = Sr.fighters[SimHorde.seats]
++	Br.hd.worth = 100.0
++	_aim(Sr, SimHorde.seats)
++	var ix := SimIntent.new()
++	ix.mode = 0
++	ix.light = true
++	var guarded: bool = false
++	var kindGuard: bool = false
++	for k in range(60):
++		Sr.fighters[0].hp = Sr.fighters[0].maxhp
++		SimCore.step(Sr, [ix if k == 0 else SimIntent.new(), null, null, null, null])
++		for e in Sr.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_guard":
++				guarded = true
++			if e.type == "damage" and int(e.victim) == SimHorde.seats and String(e.kind) == "guard":
++				kindGuard = true
++		Sr.out.fx.clear()
++		Sr.out.feed.clear()
++	var lw: float = float(SimHorde.data().blow.worth.light)
++	ok(guarded and kindGuard and absf((100.0 - Br.hd.worth) - lw * float(t.guard.share)) < 1.0e-9 and DirHorde.guardUp(Sr, Br), "T38 a real light from in front of a wave-%d bruiser spends %.2f (half of %.0f), guarded and said (%s), a hit of kind guard (%s), and guardUp reads it (%s)" % [int(t.guard.fromWave), 100.0 - Br.hd.worth, lw, str(guarded), str(kindGuard), str(DirHorde.guardUp(Sr, Br))])
++	SimCore.dispose(Sr)
++	DirHorde.setToughForce(-1)

@@ -60,6 +60,7 @@ import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines
 import { userdataEnv } from './lib/userdata.mjs';
 import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
 import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
+import { addonInto } from './webrtc.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER_NOTICE = 'site-interim-owner.json';
@@ -397,6 +398,14 @@ async function main() {
       rec.push(`NOT EXACTLY MAIN: the ${friendList.rows.length} switches of ${FRIEND_LIST} in this commit (Legal RL-427) are built in, and the music folders are left out`);
       try { const presets = join(tree, 'export_presets.cfg'); writeFileSync(presets, excludeMusic(readFileSync(presets, 'utf8'), platforms.map((p) => PRESETS[p]))); step('the music folders are excluded from the export (scratch copy only)', true); }
       catch (e) { step('the music folders are excluded from the export', false, e.message); }
+      // the online add-on, only when the list says the copy plays online (tools/webrtc.mjs: the pinned zip, checked before anything is read; --webrtc-zip <file> uses a copy already on this PC)
+      if (friendList.online) {
+        try {
+          const zip = opt('--webrtc-zip') ? resolve(opt('--webrtc-zip')) : null;
+          const written = await addonInto(tree, { targets: platforms, zip });
+          step(`the online add-on is fetched, its size and sha256 checked, and unpacked with its licences (scratch copy only): ${written.length} files`, true);
+        } catch (e) { step('the online add-on is fetched and checked', false, e.message); }
+      }
     }
     if (platforms.includes('macos')) { x = await node([pkgTool, 'astc', '--root', tree]); step('the texture setting a universal Mac export needs (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop()); }
     if (features.length) {

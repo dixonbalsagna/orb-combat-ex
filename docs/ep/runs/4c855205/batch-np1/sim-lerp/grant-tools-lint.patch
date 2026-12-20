@@ -1,0 +1,58 @@
+diff --git a/tools/lint-determinism.mjs b/tools/lint-determinism.mjs
+--- a/tools/lint-determinism.mjs
++++ b/tools/lint-determinism.mjs
+@@ -11,6 +11,10 @@
+ //   float32    Vector3 (three float32s: planet points are three plain floats; Vector3i is integers and passes)
+ //   random     randf randi randf_range randi_range randfn rand_range randomize shuffle (a bare call or Array.shuffle / pick_random)  -- the sim has SimRng
+ //   clock      Time.<anything>, OS.get_ticks_msec, OS.get_ticks_usec, OS.get_unix_time, OS.get_system_time_*, OS.delay_*, Engine.get_frames_drawn, Engine.get_physics_frames
++//   fused      engine-fma: the engine's blends and curves (lerp lerpf smoothstep remap wrapf ease cubic_interpolate cubic_interpolate_in_time
++//              bezier_interpolate bezier_derivative, bare or as a method): a multiply-add compiled in C++, which a compiler for a machine with
++//              fused multiply-add (Apple silicon) may round once where x64 rounds twice, so a Mac and a PC part by a bit (Simulation's Mac read,
++//              2026-12-20). SimMathx.jlerp is ours; inverse_lerp and move_toward round alike everywhere and pass
+ //   text       sim-text-float: a printf float in a string ("%.1f", "%+.2f", "%5.2f", "%.0f"): the Windows printf rounds an exact half away from zero and the Linux and web ones to even ("%.1f" % -22.25 reads
+ //              -22.3 on Windows, -22.2 elsewhere), so the same match prints different text; use SimMathx.fixed(v, n) (Simulation, 2026-11-22). This rule reads the string, so it looks at the raw line (comments cut off).
+ // "Bare" means not after a dot or a name: SimDetMath.sin(x), SimMathx.PI and rng.randf() are our own and pass. A function definition ("func sin(") is not a use.
+@@ -38,6 +42,7 @@
+   { id: 'engine-random', re: new RegExp(`${NOT_AFTER}(${RANDOM.join('|')})\\s*\\(`), what: "the engine's random numbers", use: 'SimRng' },
+   { id: 'engine-random', re: /\.(shuffle|pick_random)\s*\(/, what: "the engine's random shuffle/pick (Array.shuffle, pick_random)", use: 'SimRng' },
+   { id: 'engine-vector-trig', re: /\.(angle|angle_to|angle_to_point|rotated|from_angle|slerp|looking_at)\s*\(|(?<![.\w$])(lerp_angle|rotate_toward)\s*\(/, what: "a vector's angle or rotation (the engine's sin, cos and atan2 inside)", use: 'SimDetMath on the components' },
++  { id: 'engine-fma', re: /(?<![.\w$])(lerp|lerpf|smoothstep|remap|wrapf|ease|cubic_interpolate|cubic_interpolate_in_time|bezier_interpolate|bezier_derivative)\s*\(|\.(lerp|cubic_interpolate|cubic_interpolate_in_time|bezier_interpolate|bezier_derivative)\s*\(/, what: "the engine's blend or curve (a multiply-add an FMA machine rounds once)", use: 'SimMathx.jlerp, or the maths spelled out in GDScript' },
+   { id: 'engine-random', re: /RandomNumberGenerator/, what: "the engine's RandomNumberGenerator", use: 'SimRng' },
+   { id: 'engine-clock', re: /(?<![.\w$])Time\s*\./, what: "the engine's Time clock", use: 'the tick count' },
+   { id: 'engine-clock', re: /(?<![.\w$])OS\s*\.\s*(get_ticks_msec|get_ticks_usec|get_unix_time|get_system_time_secs|get_system_time_msecs|get_datetime|get_time|delay_msec|delay_usec)\s*\(/, what: "an OS clock", use: 'the tick count' },
+diff --git a/tools/lint-determinism-selftest.mjs b/tools/lint-determinism-selftest.mjs
+--- a/tools/lint-determinism-selftest.mjs
++++ b/tools/lint-determinism-selftest.mjs
+@@ -22,6 +22,9 @@
+   ['var t = Time.get_ticks_msec()', 'engine-clock'], ['var t = OS.get_ticks_msec()', 'engine-clock'], ['var t = OS.get_unix_time()', 'engine-clock'], ['var n = Engine.get_frames_drawn()', 'engine-clock'],
+   ['var v = d.rotated(0.5)', 'engine-vector-trig'], ['var a = d.angle()', 'engine-vector-trig'], ['var a = lerp_angle(a, b, t)', 'engine-vector-trig'],
+   ['func f(x): return sin(x)', 'engine-trig'],
++  ['var e = lerpf(a, b, t)', 'engine-fma'], ['var e = lerp(a, b, t) * 2.0', 'engine-fma'], ['var s = smoothstep(0.0, 1.0, x)', 'engine-fma'], ['var r = remap(v, 0, 1, a, b)', 'engine-fma'],
++  ['var w = wrapf(x, 0.0, 9600.0)', 'engine-fma'], ['var k = ease(x, 2.0)', 'engine-fma'], ['var c = cubic_interpolate(a, b, c, d, t)', 'engine-fma'], ['var p = a.lerp(b, t)', 'engine-fma'],
++  ['var q = bezier_interpolate(a, b, c, d, t)', 'engine-fma'], ['var h = lerpf (a, b, t)', 'engine-fma'],
+ ]) check(`found: ${src}`, hits(src, rule) === 1, found(src).join(','));
+ 
+ // not found
+@@ -32,6 +35,8 @@
+   'var a = SimDetMath.pow(x, 2.0)', 'var a = SimDetMath.exp(-t) + SimDetMath.log(x)', 'static func pow(x: float, y: float) -> float:', 'static func exp(x: float) -> float:', 'static func log(S: SimState, f) -> void:', 'DirAlchemy.log(S, A, 3)',
+   'var power = 1', 'var logn = 2', 'var expo = 3', 'var a = sqrt(x)', 'var a = x.pow(2)', 'var v = Vector3i(1, 2, 3)', 'var mess = "pow(x) Vector3 exp(1) log(2)"', '# pow(x) exp(y) log(z) Vector3', 'var my_Vector3 = 1',
+   'var timer = 0', 'var t = tick * DT', 'var a = d.length()', 'var ti = Mathx.PI', 'var x = self.sin_table[3]',
++  'var e = SimMathx.jlerp(a, b, t)', 'var u = inverse_lerp(a, b, v)', 'var m = move_toward(a, b, d)', 'static func jlerp(from: float, to: float, weight: float) -> float:', 'var easeIn = 2',
++  'var lerpT = 0.5', 'var mess = "lerpf(a, b, t) and smoothstep"', '# lerpf(a, b, t) was here', 'var e = self.ease_table[2]', 'var r = remapped + 1',
+ ]) check(`not found: ${src}`, found(src).length === 0, found(src).join(','));
+ 
+ // the printf rule (Simulation, 2026-11-22: Windows printf rounds an exact half away from zero, Linux and the web to even)
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -712,6 +712,10 @@
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd'
+       - name: Two states in one process, negative control (three deliberate breaks must be caught)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/two_states_check.gd -- --negative-control'
++      - name: Lerp check (SimMathx.jlerp gives the engine's lerpf bits on x64, so a call switched to it changes no hash; Simulation, the Mac read)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/lerp_check.gd'
++      - name: Lerp check, negative control (a fused lerp must be seen to differ)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/lerp_check.gd -- --negative-control'
+       - name: Cross check (teams by starting slot, shots from outside, replays; Simulation cross-fights)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/cross_check.gd'
+       - name: Cross check, negative control (a lost shot, a double landing and a lost shot going over must be seen)

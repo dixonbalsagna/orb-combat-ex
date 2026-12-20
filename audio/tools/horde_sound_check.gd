@@ -16,6 +16,7 @@ const CONTRACT: Array = [
 	["horde_blow", ["start", "air", "whiff", "off", "half"]], ["horde_fall", ["dropped", "sent", "launched"]], ["horde_worn", ["half", "quarter"]], ["horde_last", [""]],
 	["horde_down", [""]], ["horde_up", [""]], ["horde_join", ["fresh", "back"]], ["horde_leave", [""]], ["horde_rest", [""]], ["horde_lone", [""]],
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
+	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
 var failed: int = 0
@@ -48,12 +49,14 @@ func _run() -> void:
 	_holds()
 	_finish()
 	_rear_third()
+	_guard()
 	_roof()
 	_off()
 	if horde:
 		_half()
 		_flight()
 		_real()
+		_guard_real()
 		_passive()
 		_target_real()
 		_hold_real()
@@ -174,7 +177,7 @@ func _mapping() -> void:
 				continue
 			var n: int = _heard(ac, S, _event(S, 0, row[0], text, "fodder" if row[0] == "horde_fall" else "")).size()
 			heard["%s/%s" % [row[0], text]] = n
-			var voiceless: bool = r.has("silent") or (row[0] == "horde_blow" and text == "half")      # a half makes the light's hit lighter (the section on the flurry), no voice of its own
+			var voiceless: bool = r.has("silent") or (row[0] == "horde_blow" and text == "half") or row[0] == "horde_guard"      # these change the blow's own hit (the sections on the flurry and the guard), no voice of their own
 			if voiceless != (n == 0):
 				gaps.append("%s \"%s\": %s but %d cues" % [row[0], text, "silent" if r.has("silent") else "sounding", n])
 	ok(gaps.is_empty(), "every cue of the contract (%d of them, %d texts) is a sound or a named silence, and does what its rule says %s" % [CONTRACT.size(), heard.size(), ", ".join(gaps)])
@@ -530,6 +533,104 @@ func _rear_match(alone: bool) -> void:
 				break
 		SimCore.dispose(S)
 	ok(sim >= 2 and heard == sim and other == 0, "real matches, %s: %d warned swings, %d warnings (%.1f a minute over %.1f min%s)" % ["one player" if alone else "two", sim, heard, float(sim) * 3600.0 / float(maxi(ticks, 1)), float(ticks) / 3600.0, "" if alone else ", by seat %s" % str(by)])
+
+
+# ---- a bruiser's guard (GD rulings-2026-12-20 section 1; data/fight/horde.json toughByWave): the blow that meets it sounds blocked, and lower.
+
+func _guard() -> void:
+	print("--- a bruiser's guard")
+	var S := _match({"horde": true, "assists": [[], []]}, true)
+	var v: int = SimHorde.seats
+	var ac := AudioCues.new(bank)
+	var whole: bool = true
+	var shape: String = ""
+	for kind in ["light", "medium"]:
+		ac.reset(41)
+		var block: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "guard", 40.0 if kind == "medium" else 6.0)])
+		for first in [true, false]:
+			ac.reset(41)
+			var cue: SimState.FxEvent = _one(S, v, "horde_guard", "front", "bruiser")
+			var hit: SimState.FxEvent = _dmg(S, 0, v, kind, 40.0 if kind == "medium" else 6.0)
+			var got: Array = _hits(ac, S, 100, [cue, hit] if first else [hit, cue])
+			var good: bool = got.size() == 1 and got[0].sound == "impact.guard" and got[0].cls == "hit.guard" and got[0].caption == "[blocked]"
+			if not good:
+				whole = false
+				shape += " [%s, cue %s: %s]" % [kind, "first" if first else "after", "-" if got.is_empty() else got[0].sound]
+		if block.size() != 1:
+			whole = false
+	ok(whole, "a blow that meets a bruiser's guard is one blocked sound, in the blocked hit's voices, the cue before or after its damage%s" % shape)
+	ac.reset(41)
+	var plain: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "guard")])
+	ac.reset(41)
+	var shut: Array = _hits(ac, S, 100, [_one(S, v, "horde_guard", "front", "bruiser"), _dmg(S, 0, v, "light")])
+	ok(plain.size() == 1 and shut.size() == 1 and shut[0].pitch < plain[0].pitch * 0.9, "and lower than a fight's blocked light (x%.2f of its pitch)" % (shut[0].pitch / plain[0].pitch if shut.size() == 1 and plain.size() == 1 else 0.0))
+	ac.reset(41)
+	var other: Array = _hits(ac, S, 100, [_one(S, v + 1, "horde_guard", "front", "bruiser"), _dmg(S, 0, v, "light")])
+	ac.reset(41)
+	var twice: Array = _hits(ac, S, 100, [_one(S, v, "horde_guard", "front", "bruiser"), _dmg(S, 0, v, "light"), _dmg(S, 0, v, "light")])
+	ac.reset(41)
+	var heavy: Array = _hits(ac, S, 100, [_dmg(S, 0, v, "heavy", 80.0)])
+	ac.reset(41)
+	var alone: Array = _heard(ac, S, [_one(S, v, "horde_guard", "front", "bruiser")])
+	ok(other.size() == 1 and other[0].sound != "impact.guard" and twice.size() == 2 and twice[0].sound == "impact.guard" and twice[1].sound != "impact.guard" and heavy.size() == 1 and heavy[0].sound != "impact.guard" and alone.is_empty(), "another body's guard changes nothing, one guard blocks one hit, a heavy sounds as itself, and the cue alone is silent")
+	SimCore.dispose(S)
+
+
+## A real Pile-On with both slice A switches on in memory (and the guard from wave 1, so it is met): each guard the sim says is one blocked sound.
+func _guard_real() -> void:
+	DirHorde.rearOn()      # the data is read
+	var c: Dictionary = DirHorde._c()
+	if not c.has("toughByWave") or not c.has("knock"):
+		print("skip  this build has no knock or toughByWave block; the staged rows stand on their own")
+		return
+	print("--- a real horde match, the knock and the guard")
+	var was: Array = [c.knock.enabled, c.toughByWave.enabled, c.toughByWave.guard.fromWave]
+	c.knock["enabled"] = true
+	c.toughByWave["enabled"] = true
+	c.toughByWave.guard["fromWave"] = 1
+	var said: int = 0
+	var blocked: int = 0
+	var knocks: int = 0
+	var unknown: Dictionary = {}
+	for sd in [41, 42, 43]:
+		var S := _match({"horde": true, "assists": [[], []]}, true)
+		var ac := AudioCues.new(bank)
+		ac.reset(sd)
+		S.game.seed = sd
+		for t in range(3600):
+			var i := SimIntent.new()
+			i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
+			i.light = t % 8 == 0
+			SimCore.step(S, [i, null, null, null, null])
+			var guards: int = 0
+			var landed: Dictionary = {}
+			for e in S.out.fx:
+				if String(e.type) == "cue" and String(e.kind) == "horde_guard":
+					guards += 1
+				elif String(e.type) == "cue" and String(e.kind) == "horde_knock":
+					knocks += 1
+				elif String(e.type) == "damage" and String(e.kind) in ["light", "medium"]:
+					landed[int(e.victim)] = true
+				if String(e.type) == "cue" and String(e.kind).begins_with("horde_") and not bank.horde.cues.has(String(e.kind)):
+					unknown[String(e.kind)] = true
+			# a guard met by a bolt has no hit sound of the brawl's to change: count the guards that met a blow
+			var met: int = 0
+			for e in S.out.fx:
+				if String(e.type) == "cue" and String(e.kind) == "horde_guard" and landed.has(int(e.actor)):
+					met += 1
+			said += met
+			for q in ac.consume(S, S.out.fx):
+				if String(q.cls) == "hit.guard" and q.sound == "impact.guard":
+					blocked += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if SimCore.ended(S):
+				break
+		SimCore.dispose(S)
+	ok(said > 0 and blocked >= said and unknown.is_empty(), "three matches of lights: %d knocks said, %d guards met by a blow, %d blocked sounds, every horde cue in the data %s" % [knocks, said, blocked, ", ".join(unknown.keys())])
+	c.knock["enabled"] = was[0]
+	c.toughByWave["enabled"] = was[1]
+	c.toughByWave.guard["fromWave"] = was[2]
 
 
 # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for

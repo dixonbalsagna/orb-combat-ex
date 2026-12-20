@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
-const bp = argv.indexOf('--browser-path') >= 0 ? ['--browser-path', argv[argv.indexOf('--browser-path') + 1]] : [];
+const bp = ['--session', 'selftest', ...(argv.indexOf('--browser-path') >= 0 ? ['--browser-path', argv[argv.indexOf('--browser-path') + 1]] : [])];
 const tmp = mkdtempSync(join(tmpdir(), 'flash-pix-'));
 let failed = 0;
 const cases = [

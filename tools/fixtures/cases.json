@@ -143272,6 +143272,87 @@
       }
     },
     {
+      "id": "mood-act-totop-ok",
+      "schema": "fight-mood.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/mood.json",
+          "set": {
+            "/actBeats/toTop": [
+              "brink"
+            ]
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "mood-act-totop-empty-ok",
+      "schema": "fight-mood.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/mood.json",
+          "set": {
+            "/actBeats/toTop": []
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "mood-act-totop-twice",
+      "schema": "fight-mood.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/mood.json",
+          "set": {
+            "/actBeats/toTop": [
+              "brink",
+              "brink"
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "uniqueItems",
+        "pointer": "/actBeats/toTop/1"
+      }
+    },
+    {
+      "id": "mood-act-totop-unknown-beat",
+      "schema": "fight-mood.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/mood.json",
+          "set": {
+            "/actBeats/toTop": [
+              "ko"
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/actBeats/toTop/0"
+      }
+    },
+    {
+      "id": "mood-act-totop-not-a-list",
+      "schema": "fight-mood.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/mood.json",
+          "set": {
+            "/actBeats/toTop": "brink"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/actBeats/toTop"
+      }
+    },
+    {
       "id": "art-sky-valid",
       "schema": "art-sky.schema.json",
       "mutate": [
@@ -296689,6 +296770,196 @@
       "expect": {
         "rule": "minimum",
         "pointer": "/refine/sub"
+      }
+    },
+    {
+      "id": "biomes-field-lakemax-valid-off",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": -1
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakemax-valid-zero",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": 0
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakemax-valid-8",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": 8
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakemax-valid-200",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": 200
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakemax-string",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": "8"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/plans/lakeMax"
+      }
+    },
+    {
+      "id": "biomes-field-lakemax-under-minus-1",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": -1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/plans/lakeMax"
+      }
+    },
+    {
+      "id": "biomes-field-lakemax-over-200",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": 201
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/plans/lakeMax"
+      }
+    },
+    {
+      "id": "biomes-field-lakemax-null",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeMax": null
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/plans/lakeMax"
+      }
+    },
+    {
+      "id": "biomes-field-lakespill-valid-true",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeSpill": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakespill-valid-false",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeSpill": false
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "biomes-field-lakespill-string",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeSpill": "true"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/plans/lakeSpill"
+      }
+    },
+    {
+      "id": "biomes-field-lakespill-number",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeSpill": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/plans/lakeSpill"
+      }
+    },
+    {
+      "id": "biomes-field-lakespill-null",
+      "schema": "biomes-field.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/field.json",
+          "set": {
+            "/plans/lakeSpill": null
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/plans/lakeSpill"
       }
     },
     {

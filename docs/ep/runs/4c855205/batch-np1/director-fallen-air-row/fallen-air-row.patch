@@ -1,0 +1,154 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 42810b0d7..428f3627f 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -19,9 +19,10 @@ extends SceneTree
+ ## The switches (Encounter, 2026-12-12, horde-check-on): a row about a switch sets that switch itself, on and off; every other row plays in the
+ ## data's own state, and each section starts from it (_own). So it passes on main's data and with Orb's trial switches on in the data. On such a
+ ## tree run it with -- --trial: it then first checks that every row of tools/trial-switches.json, and Pile-On itself, is on in the data.
++## T36: bodies felled in the air, by every blow and blast, fall flight off and on, land or go away within 300 ticks (Orb's playtest item 15).
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -6196,3 +6197,137 @@ func _t32rest(S: SimState, A, lens: int) -> Dictionary:
+ 	S.out.fx.clear()
+ 	S.swing.active = false
+ 	return {"asked": asked, "deg": deg}
++
++
++## T36 (Orb's playtest of 19 December, item 15, "fighters defeated by energy blasts stay stuck in midair"; Encounter's trace,
++## docs/director/fallen-midair-2026-12-19.md, found the sim sound and the hanging bodies the pane's pictures): a guard that the sim stays so.
++## Seat 0 fights about 2,000 units over the ground with every attack in turn (X, Y and B's blows; with RB, a bolt, a tapped blast and a fully
++## charged one), fall flight off and on. Each fall is sorted by what felled it (a blast when one of the seat's shots landed on it that tick) and
++## how (dropped, sent, launched), with its height over the ground the tick before (a carried body's, at its place). Judged: each attack
++## fells bodies in the air (the blasts where they are on: DirBlast.on(), as in Orb's state; main has none); no pack body
++## felled, or in any state but free, stays over 40 units up for 300 ticks: each lands or goes away.
++const T36_KINDS: Array = ["blow dropped", "blow sent", "blow launched", "blast dropped", "blast sent"]
++
++func _t36() -> void:
++	print("-- T36: bodies felled in the air land or go away (Orb's playtest item 15)")
++	for fl in [false, true]:
++		var r: Dictionary = _t36run(fl)
++		var cats: Dictionary = r.cats
++		var each: bool = true
++		var said: Array = []
++		for c in T36_KINDS:
++			var v: Array = cats.get(c, [0, 0, 0.0])
++			if String(c).begins_with("blast") and not DirBlast.on():
++				said.append("%s: no blasts in this data" % c)
++				continue
++			each = each and int(v[1]) > 0
++			said.append("%s %d (%d in the air, the highest %.0f up)" % [c, int(v[0]), int(v[1]), float(v[2])])
++		ok(each, "T36 fall flight %s: every attack fells bodies in the air in %d ticks: %s" % ["on" if fl else "off", int(r.ticks), ", ".join(said)])
++		ok(r.stuck.is_empty() and int(r.longest) < 300,
++			"T36 fall flight %s: every felled body lands or goes away within 300 ticks (the longest any stayed over 40 up: %d ticks); stuck: %s" % ["on" if fl else "off", int(r.longest), str(r.stuck)])
++
++
++func _t36run(fl: bool) -> Dictionary:
++	var su: Dictionary = PLAYS.duplicate(true)   # the game's own seats (v2: RB with X or Y is a blast)
++	su.merge({"aiLevel": "medium", "hordeFlight": fl}, true)
++	var S: SimState = _horde(5, true, su)
++	var cats: Dictionary = {}   # how it fell -> [falls, in the air (over 200 up), the highest]
++	var was: Dictionary = {}    # body slot -> [up at the end of the last tick (phase 1 to 5, not away), its height over the ground]
++	var since: Dictionary = {}  # body slot -> the tick its run of felled-and-up ticks began
++	var longest: int = 0
++	var stuck: Array = []
++	var cyc: int = 0
++	var hold: int = 0           # ticks of a charged blast's hold still to come
++	var ct: int = int(DirBlast.data().heavy.chargeTicks) + 4
++	var t: int = 0
++	while t < 2400 and S.horde.over == 0:
++		var P = S.fighters[0]
++		P.hp = P.maxhp
++		P.ki = 100.0
++		S.fighters[1].hp = S.fighters[1].maxhp
++		var i := SimIntent.new()
++		i.mode = 0   # the pad sends its family every tick: the blows' own, RB (energy) only for a blast
++		var M = _t36near(S)
++		if hold > 0:
++			hold -= 1
++			i.mode = 1
++			i.heavyHeld = hold > 0
++		elif M != null:
++			var d: float = DirBands.dist(P, M)
++			if d > DirHorde.lungeReach(S) * 0.7:
++				i.mx = 1.0 if SimWrap.sdx(P.x, M.x) > 0.0 else -1.0
++				i.my = clampf((M.y - P.y) / 400.0, -1.0, 1.0)
++			if d <= DirHorde.lungeReach(S) and t % 15 == 0:
++				var n: int = cyc % 7   # X, Y, B; with RB a bolt, a tapped blast, a bolt, a charged blast (bolts twice: a bolt fells only as a light does)
++				cyc += 1
++				if n == 0:
++					i.light = true
++				elif n == 1:
++					i.heavy = true
++				elif n == 2:
++					i.sig = true
++				else:
++					i.mode = 1
++					i.light = n == 3 or n == 5
++					i.heavy = n == 4 or n == 6
++					i.heavyHeld = n == 6
++					hold = ct if n == 6 else 0
++		var alt: float = P.y - WorldTerrain.groundY(S, P.x, P.z)
++		if alt < 1800.0:
++			i.my = 1.0
++		elif alt > 2400.0:
++			i.my = -1.0
++		SimCore.step(S, [i, SimIntent.new(), null, null, null])
++		t += 1
++		var shot: Dictionary = {}
++		var from: Dictionary = {}   # a flight slot that took a felled body this tick -> the place it fell from (SimHorde.carry renames the tick's events)
++		for e in S.out.fx:
++			if e.type == "shot_hit" and String(e.outcome) == "hit":
++				shot[int(e.victim)] = true
++			elif e.type == "cue" and String(e.kind) == "horde_carry":
++				from[int(e.actor)] = int(String(e.text))
++		for e in S.out.fx:
++			if e.type != "cue" or String(e.kind) != "horde_fall":
++				continue
++			var k: int = int(e.actor)
++			var w: Array = was.get(int(from.get(k, k)), [false, 0.0])
++			if not bool(w[0]):
++				continue   # a felled body landing, not a fall
++			var c: String = ("blast " if shot.has(k) else "blow ") + String(e.text)
++			var v: Array = cats.get(c, [0, 0, 0.0])
++			v[0] = int(v[0]) + 1
++			if float(w[1]) > 200.0:
++				v[1] = int(v[1]) + 1
++			v[2] = maxf(float(v[2]), float(w[1]))
++			cats[c] = v
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			var up: float = f.y - WorldTerrain.groundY(S, f.x, f.z)
++			was[k] = [not f.out and f.hd.phase >= 1 and f.hd.phase <= 5, up]
++			if f.out or not (f.hd.phase == 6 or f.state != "free") or up <= 40.0:
++				since.erase(k)
++				continue
++			if not since.has(k):
++				since[k] = S.tick
++			longest = maxi(longest, S.tick - int(since[k]))
++			if S.tick - int(since[k]) == 300:
++				stuck.append("slot %d: phase %d, %s, %.0f up, rush %s" % [k, int(f.hd.phase), String(f.state), up, str(f.rush != null)])
++	SimCore.dispose(S)
++	return {"cats": cats, "longest": longest, "stuck": stuck, "ticks": t}
++
++
++func _t36near(S: SimState):
++	var a = S.fighters[0]
++	var best = null
++	var bd: float = 1.0e30
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd.phase < 1 or f.hd.phase > 5:
++			continue
++		var d: float = absf(SimWrap.sdx(a.x, f.x)) + absf(f.y - a.y) * 0.5
++		if d < bd:
++			bd = d
++			best = f
++	return best

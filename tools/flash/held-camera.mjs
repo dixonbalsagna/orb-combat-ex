@@ -153,6 +153,7 @@ export function failedSizes(entry) {
 
 function main(argv) {
   const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+  if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
   const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), CLIPS = opt('--clips'), OUT = opt('--out');
   if (!DIR || !CLIPS || !OUT) { console.error('usage: node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <run-pixels --out folder> --out <NEW folder> [--clip id,id] [--keep] [--cpu-cap 25]'); return 2; }
   const sumFile = join(CLIPS, 'summary.json');

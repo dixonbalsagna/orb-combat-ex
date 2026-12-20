@@ -1,0 +1,92 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index c799d24..c695df1 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -142298,6 +142298,87 @@
+         "pointer": "/impulses/brawlMedium"
+       }
+     },
++    {
++      "id": "mood-act-totop-ok",
++      "schema": "fight-mood.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/mood.json",
++          "set": {
++            "/actBeats/toTop": [
++              "brink"
++            ]
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "mood-act-totop-empty-ok",
++      "schema": "fight-mood.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/mood.json",
++          "set": {
++            "/actBeats/toTop": []
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "mood-act-totop-twice",
++      "schema": "fight-mood.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/mood.json",
++          "set": {
++            "/actBeats/toTop": [
++              "brink",
++              "brink"
++            ]
++          }
++        }
++      ],
++      "expect": {
++        "rule": "uniqueItems",
++        "pointer": "/actBeats/toTop/1"
++      }
++    },
++    {
++      "id": "mood-act-totop-unknown-beat",
++      "schema": "fight-mood.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/mood.json",
++          "set": {
++            "/actBeats/toTop": [
++              "ko"
++            ]
++          }
++        }
++      ],
++      "expect": {
++        "rule": "enum",
++        "pointer": "/actBeats/toTop/0"
++      }
++    },
++    {
++      "id": "mood-act-totop-not-a-list",
++      "schema": "fight-mood.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/mood.json",
++          "set": {
++            "/actBeats/toTop": "brink"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/actBeats/toTop"
++      }
++    },
+     {
+       "id": "art-sky-valid",
+       "schema": "art-sky.schema.json",

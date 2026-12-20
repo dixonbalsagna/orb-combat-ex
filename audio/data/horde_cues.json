@@ -17,6 +17,12 @@
     "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}
   },
   "cues": {
+    "horde_knock": {
+      "*": {"silent": "the blow that knocked the body sounds by its own damage; the knock is only where the body goes"}
+    },
+    "horde_guard": {
+      "*": {"layers": [{"sound": "impact.guard", "gain_db": -1.0, "pitch": 0.8}], "priority": 45, "cls": "hit.guard", "cap": 3, "caption": "[blocked]"}
+    },
     "horde_wave": {
       "*": {"layers": [{"sound": "horde.wave", "gain_db": -5.0, "pitch": 1.0}], "priority": 72, "cls": "horde.wave", "cap": 1, "ambient": true}
     },

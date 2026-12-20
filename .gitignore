@@ -71,3 +71,6 @@ art/animation/review/air-brake/
 art/animation/review/flight-strikes/
 docs/animation/private-img/
 docs/rendering/img/sizes/
+
+# The online add-on is fetched by the build and never committed (tools/webrtc.mjs)
+addons/webrtc_native/

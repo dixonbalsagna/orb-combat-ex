@@ -1,0 +1,76 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 88e549bc7..c6c5173c0 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -337,11 +337,71 @@
+       "properties": { "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 7200 } },
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
++    },
++    "knock": {
++      "type": "object",
++      "required": ["enabled", "bh", "ticks", "riseDeg", "stickDeg", "standBh"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "bh": { "$ref": "#/$defs/byWeight" },
++        "ticks": { "$ref": "#/$defs/byWeightInt" },
++        "riseDeg": { "type": "number", "minimum": 0, "maximum": 90 },
++        "standBh": { "type": "number", "minimum": 0 },
++        "stickDeg": {
++          "type": "object",
++          "required": ["up", "down"],
++          "properties": { "up": { "type": "number", "minimum": 0, "maximum": 90 }, "down": { "type": "number", "minimum": 0, "maximum": 90 } },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
++    "toughByWave": {
++      "type": "object",
++      "required": ["enabled", "worth", "perWave", "maxMul", "twoMul", "guard"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "worth": {
++          "type": "object",
++          "required": ["fodder", "speedster", "bruiser"],
++          "properties": { "fodder": { "type": "number", "exclusiveMinimum": 0 }, "speedster": { "type": "number", "exclusiveMinimum": 0 }, "bruiser": { "type": "number", "exclusiveMinimum": 0 } },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        },
++        "perWave": { "type": "number", "minimum": 0 },
++        "maxMul": { "type": "number", "minimum": 1 },
++        "twoMul": { "type": "number", "minimum": 1 },
++        "guard": {
++          "type": "object",
++          "required": ["fromWave", "share", "frontDeg"],
++          "properties": { "fromWave": { "type": "integer", "minimum": 1 }, "share": { "type": "number", "minimum": 0, "maximum": 1 }, "frontDeg": { "type": "number", "minimum": 0, "maximum": 180 } },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
+     }
+   },
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "$defs": {
++    "byWeight": {
++      "type": "object",
++      "required": ["light", "medium", "heavy"],
++      "properties": { "light": { "type": "number", "minimum": 0 }, "medium": { "type": "number", "minimum": 0 }, "heavy": { "type": "number", "minimum": 0 } },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
++    "byWeightInt": {
++      "type": "object",
++      "required": ["light", "medium", "heavy"],
++      "properties": { "light": { "type": "integer", "minimum": 1 }, "medium": { "type": "integer", "minimum": 1 }, "heavy": { "type": "integer", "minimum": 1 } },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "kind": {
+       "type": "object",
+       "required": ["fighter", "worth", "speedMul", "blow", "guarded"],

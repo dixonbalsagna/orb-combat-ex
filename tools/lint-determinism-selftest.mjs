@@ -22,6 +22,9 @@ for (const [src, rule] of [
   ['var t = Time.get_ticks_msec()', 'engine-clock'], ['var t = OS.get_ticks_msec()', 'engine-clock'], ['var t = OS.get_unix_time()', 'engine-clock'], ['var n = Engine.get_frames_drawn()', 'engine-clock'],
   ['var v = d.rotated(0.5)', 'engine-vector-trig'], ['var a = d.angle()', 'engine-vector-trig'], ['var a = lerp_angle(a, b, t)', 'engine-vector-trig'],
   ['func f(x): return sin(x)', 'engine-trig'],
+  ['var e = lerpf(a, b, t)', 'engine-fma'], ['var e = lerp(a, b, t) * 2.0', 'engine-fma'], ['var s = smoothstep(0.0, 1.0, x)', 'engine-fma'], ['var r = remap(v, 0, 1, a, b)', 'engine-fma'],
+  ['var w = wrapf(x, 0.0, 9600.0)', 'engine-fma'], ['var k = ease(x, 2.0)', 'engine-fma'], ['var c = cubic_interpolate(a, b, c, d, t)', 'engine-fma'], ['var p = a.lerp(b, t)', 'engine-fma'],
+  ['var q = bezier_interpolate(a, b, c, d, t)', 'engine-fma'], ['var h = lerpf (a, b, t)', 'engine-fma'],
 ]) check(`found: ${src}`, hits(src, rule) === 1, found(src).join(','));
 
 // not found
@@ -32,6 +35,8 @@ for (const src of [
   'var a = SimDetMath.pow(x, 2.0)', 'var a = SimDetMath.exp(-t) + SimDetMath.log(x)', 'static func pow(x: float, y: float) -> float:', 'static func exp(x: float) -> float:', 'static func log(S: SimState, f) -> void:', 'DirAlchemy.log(S, A, 3)',
   'var power = 1', 'var logn = 2', 'var expo = 3', 'var a = sqrt(x)', 'var a = x.pow(2)', 'var v = Vector3i(1, 2, 3)', 'var mess = "pow(x) Vector3 exp(1) log(2)"', '# pow(x) exp(y) log(z) Vector3', 'var my_Vector3 = 1',
   'var timer = 0', 'var t = tick * DT', 'var a = d.length()', 'var ti = Mathx.PI', 'var x = self.sin_table[3]',
+  'var e = SimMathx.jlerp(a, b, t)', 'var u = inverse_lerp(a, b, v)', 'var m = move_toward(a, b, d)', 'static func jlerp(from: float, to: float, weight: float) -> float:', 'var easeIn = 2',
+  'var lerpT = 0.5', 'var mess = "lerpf(a, b, t) and smoothstep"', '# lerpf(a, b, t) was here', 'var e = self.ease_table[2]', 'var r = remapped + 1',
 ]) check(`not found: ${src}`, found(src).length === 0, found(src).join(','));
 
 // the printf rule (Simulation, 2026-11-22: Windows printf rounds an exact half away from zero, Linux and the web to even)

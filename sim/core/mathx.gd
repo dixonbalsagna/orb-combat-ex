@@ -98,3 +98,11 @@ static func bits(x: float) -> String:
 	b.resize(8)
 	b.encode_double(0, x)
 	return "%08x%08x" % [b.decode_u32(4), b.decode_u32(0)]
+
+
+## lerpf's maths in GDScript: from + (to - from) * weight, each operation rounded on its own. The engine's lerpf is the same
+## expression compiled in C++, which a compiler for a machine with fused multiply-add (Apple silicon) may fuse into one
+## rounding, so a Mac and a Windows PC could part by a bit; this one never is. On x64 the two give the same bits (sim/core/
+## tools/lerp_check.gd), so a call switched to it changes no hash. Tools' determinism lint flags the engine's (engine-fma).
+static func jlerp(from: float, to: float, weight: float) -> float:
+	return from + (to - from) * weight

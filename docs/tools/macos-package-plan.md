@@ -46,3 +46,5 @@ An Apple Developer Program account costs **US$99 a year**. With it the app opens
 - **Orb (with row 8):** the friend's chip (Apple or Intel) and macOS version, from "About This Mac"; and whether to pay for notarization.
 - **Legal:** G21 for a Mac; the runner in step 4.
 - **Netcode, Simulation:** the parity gate on Apple silicon.
+
+**The hash trace** (Simulation's `sim/core/tools/hash_trace.gd`, 2026-12-20) is part of that run: five fixed matches on x86 and on ARM, on main's data and in the friend's state, the gameplay hash every 60 ticks. A difference prints the first differing lines and fails the run at its end.

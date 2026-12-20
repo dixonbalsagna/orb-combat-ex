@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
 import { basename, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchRecord, matchText } from './clip-id.mjs';   // which match a clip is: recorded in clip.json, printed in the start line, compared by side-by-side.mjs
-import { Cdp, launchBrowser, serve, browserExe, cpuLoad } from '../machine/browser.mjs';   // the one guarded launcher (docs/tools/machine-captures.md)
+import { Cdp, launchBrowser, serve, browserExe, cpuLoad, sessionName } from '../machine/browser.mjs';   // the one guarded launcher (docs/tools/machine-captures.md)
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
@@ -40,6 +40,7 @@ const URL_ = opt('--url');
 const SCENARIO = opt('--scenario');
 const OUT = opt('--out');
 if (!SCENARIO || !OUT || (!DIR && !URL_) || (DIR && URL_)) usage();
+try { sessionName({ session: opt('--session') }); } catch (e) { console.error(`[capture-web] REFUSED: ${e.message}`); process.exit(2); }   // the owner's name, before the page is served
 const TICKS = Number(opt('--ticks', 1800));
 const WIDTH = Number(opt('--width', 960)), HEIGHT = Number(opt('--height', 540));
 const REDUCED = has('--reduced');

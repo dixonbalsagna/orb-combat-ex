@@ -25,6 +25,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const V = createRequire(import.meta.url)('./verdict.js');
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
 const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
 // A page word can hold the camera, take bodies or effects out of the picture or stage another match: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. So only the
 // listed words are taken (clips.mjs READING_WORDS). Refused HERE and not in capture-web.mjs, which the held-camera retake calls with its own.

@@ -407,7 +407,8 @@ func hit(S: SimState, e) -> Array:
 		return out
 	var st: String = strength(S, e)
 	var H: Dictionary = cfg.hit
-	var guarded: bool = String(e.kind) == "guard"
+	var shield = cues.horde.take_guard(int(e.victim))      # a Pile-On bruiser's guard: the blow keeps its weight and sounds blocked
+	var guarded: bool = String(e.kind) == "guard" or shield != null
 	var meta: Dictionary = H.guard if guarded else H[st]
 	var s: float = maxf(float(e.amount), 1.0) / float(H.size_ref)
 	var pitch: float = clampf(pow(s, float(H.pitch_exp)), float(H.pitch_min), float(H.pitch_max))
@@ -417,6 +418,9 @@ func hit(S: SimState, e) -> Array:
 	var a: int = int(e.attacker)
 	var closing: bool = _close.get(a, -1) == S.tick
 	var sound: String = String(meta.sound)
+	if shield != null:
+		gain += float(shield.gain_db)
+		pitch *= float(shield.pitch)
 	var pf = _perfects.get(a)      # a perfect follow-up in flight: this hit may be its own
 	if pf != null and S.tick > int(pf.n) + int(cfg.perfect.land.after):
 		_perfects.erase(a)

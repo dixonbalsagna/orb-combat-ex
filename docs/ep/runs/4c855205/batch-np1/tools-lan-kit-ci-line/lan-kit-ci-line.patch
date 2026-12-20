@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30fd5aefe..926e1fa12 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -155,6 +155,8 @@ jobs:
+         run: node tools/report-scan-selftest.mjs
+       - name: Make-report self-test (one press makes one clean zip; the launcher runs with no repository)
+         run: node tools/make-report-selftest.mjs
++      - name: LAN folder README words self-test (Netcode; Legal's privacy, log-files and network paragraphs, no build)
++        run: node net/tools/lan_kit.mjs --self-test
+       # The text tools (Accessibility and Localization; docs/accessibility/l10n-plan.md): no step ran them, and a self-test sat failing on main unnoticed (2026-12-03). Node only, a few seconds.
+       - name: String inventory and pseudo-locale self-tests
+         run: node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test

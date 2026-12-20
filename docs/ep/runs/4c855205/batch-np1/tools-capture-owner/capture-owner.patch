@@ -1,0 +1,181 @@
+diff --git a/docs/tools/machine-captures.md b/docs/tools/machine-captures.md
+index e019d3bee..abf79d152 100644
+--- a/docs/tools/machine-captures.md
++++ b/docs/tools/machine-captures.md
+@@ -15,7 +15,8 @@ node tools/machine/captures.mjs                  # who has a capture browser ope
+ - `still` loads the page, waits (a pause, or until `--wait-js` is true), runs `--after-js`, saves one picture. `eval --js "expr"` is the same without a picture (a probe).
+ - `frames` steps a page that offers a hook, one tick a picture: it runs `--step-js` with `{n}` replaced by the frame number, waits until `--tick-js` reads at least `n`, saves frame `n`. That is a posed scene with a scratch hook, a study stepped a tick at a time (what `stepcap.mjs` did), a motion clip. `--init-js` runs before the page's own scripts, so a scratch hook is switched on by a global.
+ - The flash check's clips are `tools/flash/capture-web.mjs` and `run-pixels.mjs` (unchanged to use): they start their browser the same way.
+-- `--session <name>` (or `MERIDIAN_SESSION` in the environment) is the owner tag in the profile folder `cap-<session>-<purpose>-<id>`; use your own title's slug. `--time-limit <seconds>` is the hard limit (default 3600 for the wrapper; the flash capture's is its page timeout plus 5 minutes); the log states it and the time it ends. `--cpu-cap <percent>` (default 25).
++- `--session <name>` (or `MERIDIAN_SESSION` in the environment) is the owner tag in the profile folder `cap-<session>-<purpose>-<id>`; use your own title's slug. **A capture with no session name is refused** (2026-12-06; it used to run as `nosession`, which no one could trace): `capture-web.mjs` stops at the top with `REFUSED`, and `launchBrowser()` throws before it looks for a browser, makes a profile folder or starts a helper (`sessionName()` in `tools/machine/browser.mjs`; self-test checks in `tools/machine/selftest.mjs --quote-only`). On a GitHub runner (`GITHUB_ACTIONS=true`) with no name the owner is `ci`. `--time-limit <seconds>` is the hard limit (default 3600 for the wrapper; the flash capture's is its page timeout plus 5 minutes); the log states it and the time it ends. `--cpu-cap <percent>` (default 25).
++- `run-pixels.mjs`, `held-camera.mjs`, `match-flash-read.mjs` and `bench-web.mjs` take `--session <name>` too and pass it to the captures they start.
+ - **A software-rendered capture (`--software`) is one at a time per session.** Hardware rendering (the default) is light; software rendering is what starved the machine.
+ - Need something the wrapper does not do? Import `launchBrowser` and `Cdp` from `tools/machine/browser.mjs` in your script (see its header): you keep your own logic and still get every guard. Do not call `spawn` on Chrome.
+ 
+diff --git a/tools/bench-web.mjs b/tools/bench-web.mjs
+index 50ea846f3..85145623e 100644
+--- a/tools/bench-web.mjs
++++ b/tools/bench-web.mjs
+@@ -38,13 +38,14 @@ const has = (n) => argv.includes(n);
+ const usage = () => {
+   console.error('usage: node tools/bench-web.mjs (--dir <site dir> | --url <bench page url>) [--cpu-throttle 4,6] [--floor] [--no-baseline]\n' +
+     '       [--query "nosplit&novfx"] [--frames N] [--width 1366 --height 768] [--path /bench/] [--browser chrome|edge]\n' +
+-    '       [--browser-path <exe>] [--timeout 600] [--out <file.json>]');
++    '       [--browser-path <exe>] [--timeout 600] [--out <file.json>] [--session <name>]');
+   process.exit(2);
+ };
+-const known = new Set(['--dir', '--url', '--cpu-throttle', '--floor', '--no-baseline', '--query', '--frames', '--width', '--height', '--path', '--browser', '--browser-path', '--timeout', '--out']);
++const known = new Set(['--dir', '--url', '--cpu-throttle', '--floor', '--no-baseline', '--query', '--frames', '--width', '--height', '--path', '--browser', '--browser-path', '--timeout', '--out', '--session']);
+ for (const a of argv) if (a.startsWith('--') && !known.has(a)) { console.error(`unknown option ${a}`); usage(); }
+ 
+ const DIR = opt('--dir'), URL_ = opt('--url');
++if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
+ if ((!DIR && !URL_) || (DIR && URL_)) usage();
+ const throttles = String(opt('--cpu-throttle', '4,6')).split(',').map((s) => Number(s.trim())).filter((n) => n > 1);
+ if (String(opt('--cpu-throttle', '4,6')).split(',').some((s) => !(Number(s) >= 1))) { console.error('--cpu-throttle takes numbers of 1 or more, like 4,6'); usage(); }
+diff --git a/tools/flash/capture-web.mjs b/tools/flash/capture-web.mjs
+index cf45dca91..cfffdb058 100644
+--- a/tools/flash/capture-web.mjs
++++ b/tools/flash/capture-web.mjs
+@@ -22,7 +22,7 @@ import { createHash } from 'node:crypto';
+ import { basename, join, dirname } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { matchRecord, matchText } from './clip-id.mjs';   // which match a clip is: recorded in clip.json, printed in the start line, compared by side-by-side.mjs
+-import { Cdp, launchBrowser, serve, browserExe, cpuLoad } from '../machine/browser.mjs';   // the one guarded launcher (docs/tools/machine-captures.md)
++import { Cdp, launchBrowser, serve, browserExe, cpuLoad, sessionName } from '../machine/browser.mjs';   // the one guarded launcher (docs/tools/machine-captures.md)
+ 
+ const argv = process.argv.slice(2);
+ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
+@@ -40,6 +40,7 @@ const URL_ = opt('--url');
+ const SCENARIO = opt('--scenario');
+ const OUT = opt('--out');
+ if (!SCENARIO || !OUT || (!DIR && !URL_) || (DIR && URL_)) usage();
++try { sessionName({ session: opt('--session') }); } catch (e) { console.error(`[capture-web] REFUSED: ${e.message}`); process.exit(2); }   // the owner's name, before the page is served
+ const TICKS = Number(opt('--ticks', 1800));
+ const WIDTH = Number(opt('--width', 960)), HEIGHT = Number(opt('--height', 540));
+ const REDUCED = has('--reduced');
+diff --git a/tools/flash/held-camera.mjs b/tools/flash/held-camera.mjs
+index 7ad4a0cde..c3ef0172a 100644
+--- a/tools/flash/held-camera.mjs
++++ b/tools/flash/held-camera.mjs
+@@ -153,6 +153,7 @@ export function failedSizes(entry) {
+ 
+ function main(argv) {
+   const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
++  if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
+   const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), CLIPS = opt('--clips'), OUT = opt('--out');
+   if (!DIR || !CLIPS || !OUT) { console.error('usage: node tools/flash/held-camera.mjs --dir <site> --path "/index.html?flashcap=1" --clips <run-pixels --out folder> --out <NEW folder> [--clip id,id] [--keep] [--cpu-cap 25]'); return 2; }
+   const sumFile = join(CLIPS, 'summary.json');
+diff --git a/tools/flash/match-flash-read.mjs b/tools/flash/match-flash-read.mjs
+index f3076de7c..6fef75787 100644
+--- a/tools/flash/match-flash-read.mjs
++++ b/tools/flash/match-flash-read.mjs
+@@ -57,6 +57,7 @@ function run(cmd, args, opts = {}) {
+ 
+ function main(argv) {
+   const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
++  if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
+   const file = opt('--file'), out = opt('--out') && resolve(opt('--out'));
+   const from = Number(opt('--from')), to = Number(opt('--to'));
+   if (!file || !out || !from || !to) { console.error('usage: node tools/flash/match-flash-read.mjs --file <match.json> --from <tick> --to <tick> --out <folder> [--rev <commit>] [--patch <lever.patch>] [--lead 150] [--sizes 960x540,1024x768] [--normal] [--words <page words>] [--build <folder of an earlier run>] [--prepare-only] [--repo <project folder>]'); return 2; }
+diff --git a/tools/flash/pixel-selftest.mjs b/tools/flash/pixel-selftest.mjs
+index d65e55d8a..8579bc1f8 100644
+--- a/tools/flash/pixel-selftest.mjs
++++ b/tools/flash/pixel-selftest.mjs
+@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
+ 
+ const here = dirname(fileURLToPath(import.meta.url));
+ const argv = process.argv.slice(2);
+-const bp = argv.indexOf('--browser-path') >= 0 ? ['--browser-path', argv[argv.indexOf('--browser-path') + 1]] : [];
++const bp = ['--session', 'selftest', ...(argv.indexOf('--browser-path') >= 0 ? ['--browser-path', argv[argv.indexOf('--browser-path') + 1]] : [])];
+ const tmp = mkdtempSync(join(tmpdir(), 'flash-pix-'));
+ let failed = 0;
+ const cases = [
+diff --git a/tools/flash/run-pixels.mjs b/tools/flash/run-pixels.mjs
+index 3b2f7dbbc..2eaa9c554 100644
+--- a/tools/flash/run-pixels.mjs
++++ b/tools/flash/run-pixels.mjs
+@@ -25,6 +25,7 @@ const here = dirname(fileURLToPath(import.meta.url));
+ const V = createRequire(import.meta.url)('./verdict.js');
+ const argv = process.argv.slice(2);
+ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv.length ? argv[i + 1] : d; };
++if (opt('--session')) process.env.MERIDIAN_SESSION = opt('--session');   // the captures this starts inherit the owner's name
+ const DIR = opt('--dir'), PATH = opt('--path', '/index.html?flashcap=1'), OUT = opt('--out'), FLASH = opt('--flash');
+ // A page word can hold the camera, take bodies or effects out of the picture or stage another match: a run with one could read a failed clip as a pass, and release-pass.mjs does not see page words. So only the
+ // listed words are taken (clips.mjs READING_WORDS). Refused HERE and not in capture-web.mjs, which the held-camera retake calls with its own.
+diff --git a/tools/machine/browser.mjs b/tools/machine/browser.mjs
+index 417242deb..9e36c8a75 100644
+--- a/tools/machine/browser.mjs
++++ b/tools/machine/browser.mjs
+@@ -8,7 +8,7 @@
+ //   - BELOW-NORMAL priority, and a CPU CAP (default 25% of the machine, as an affinity mask on that share of the logical processors, the same ones for every capture: SwiftShader, the software renderer, takes every core it can get otherwise);
+ //   - a profile folder named cap-<session>-<purpose>-<id> in the temp folder, so its owner reads from the process list, and a registry entry in <temp>/meridian-captures/ that
+ //     tools/machine/captures.mjs lists (and reaps, when it is past its deadline and its launcher is gone).
+-// The session name comes from the `session` option or the MERIDIAN_SESSION environment variable. Never start Chrome from your own script.
++// The session name comes from the `session` option or the MERIDIAN_SESSION environment variable, and a launch without one is refused (sessionName(); on a GitHub runner the name is "ci"). Never start Chrome from your own script.
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createServer } from 'node:http';
+ import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+@@ -24,6 +24,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+ const STARTUP_GRACE_S = 180;
+ export const slug = (s, d = 'x') => String(s || d).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || d;
+ 
++/**
++ * The owner's name for a capture (the rule of 2026-10-12: every capture names its owner; refused 2026-12-06 without one). The `session` option or MERIDIAN_SESSION, as a slug; on a
++ * GitHub runner (GITHUB_ACTIONS=true) with neither, "ci". Anything else throws before any browser, profile folder or helper exists. `env` is for the self-test.
++ */
++export function sessionName(o = {}, env = process.env) {
++  const given = slug(o.session || env.MERIDIAN_SESSION, '');
++  if (given) return given;
++  if (env.GITHUB_ACTIONS === 'true') return 'ci';
++  throw new Error('a capture needs a session name, so its owner can be found: pass --session <your session title> (or session: in the call) or set MERIDIAN_SESSION in the environment. Nothing was started.');
++}
++
+ const EXES = {
+   win32: { chrome: ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'], edge: ['C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'] },
+   darwin: { chrome: ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'], edge: ['/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'] },
+@@ -188,10 +199,10 @@ export function assertWindowsRoundTrip(flags) {
+  * exitOnDeadline (default true: the hard end also ends this process with exit code 124; false only for a test of the guard itself), priority ('below-normal' by default; 'normal' only for a check that must not wait behind a busy machine), log (a function), portWaitMs, attempts, graceS (start-up allowance on top of the limit, default 180), headless (default true).
+  */
+ export async function launchBrowser(o = {}) {
++  const session = sessionName(o);   // before anything else: no name, no browser
+   const exe = o.exe || browserExe('chrome');
+   if (!exe) throw new Error('no browser executable found (pass exe)');
+   const log = o.log || ((m) => console.log(`[capture] ${m}`));
+-  const session = slug(o.session || process.env.MERIDIAN_SESSION, 'nosession');
+   const purpose = slug(o.purpose, 'capture');
+   assertSafeFlags(o.flags);   // before anything is made: a flag that cannot be passed safely is an error, never a dialog
+   const timeoutS = Number(o.timeoutS || 5400);
+diff --git a/tools/machine/selftest.mjs b/tools/machine/selftest.mjs
+index 499921a8e..3c2717b17 100644
+--- a/tools/machine/selftest.mjs
++++ b/tools/machine/selftest.mjs
+@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
+ import { platform, cpus, tmpdir } from 'node:os';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { Cdp, launchBrowser, prepareProfile, processesWithProfile, winQuote, winSplit, assertSafeFlags } from './browser.mjs';
++import { Cdp, launchBrowser, prepareProfile, processesWithProfile, winQuote, winSplit, assertSafeFlags, sessionName } from './browser.mjs';
+ 
+ const here = dirname(fileURLToPath(import.meta.url));
+ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+@@ -98,6 +98,19 @@ async function waitGone(profile, ms) {
+   const foldersAfter = readdirSync(tmpdir()).filter((x) => x.startsWith('cap-selftest-')).length;
+   check('0 a launch with an unsafe flag throws before it makes a profile folder or starts a helper', /refused before any browser was started/.test(msg) && foldersAfter === foldersBefore, `${msg.slice(0, 80)}; folders ${foldersBefore} to ${foldersAfter}`);
+ }
++{
++  const nameOf = (o, env) => { try { return sessionName(o, env); } catch (e) { return e.message; } };
++  check('0 a capture with no session name is refused (no option, no MERIDIAN_SESSION, not on a runner), and the message says what to pass', /needs a session name/.test(nameOf({}, {})) && /--session/.test(nameOf({}, {})) && /MERIDIAN_SESSION/.test(nameOf({ session: '   ' }, { MERIDIAN_SESSION: '!!!' })));
++  check('0 the name comes from the option first, then MERIDIAN_SESSION, as a slug; a GitHub runner with neither is "ci"', nameOf({ session: 'Tools Pipeline' }, { MERIDIAN_SESSION: 'x' }) === 'tools-pipeline' && nameOf({}, { MERIDIAN_SESSION: 'Camera' }) === 'camera' && nameOf({}, { GITHUB_ACTIONS: 'true' }) === 'ci' && nameOf({ session: 'a' }, { GITHUB_ACTIONS: 'true' }) === 'a');
++  let none = '';
++  const keep = process.env.MERIDIAN_SESSION, keepCi = process.env.GITHUB_ACTIONS;
++  delete process.env.MERIDIAN_SESSION; delete process.env.GITHUB_ACTIONS;
++  const foldersBefore0 = readdirSync(tmpdir()).filter((x) => x.startsWith('cap-')).length;
++  try { await launchBrowser({ exe: join(tmpdir(), 'no-such-browser.exe'), purpose: 'noname', timeoutS: 30, log: () => {} }); } catch (e) { none = e.message; }
++  if (keep !== undefined) process.env.MERIDIAN_SESSION = keep;
++  if (keepCi !== undefined) process.env.GITHUB_ACTIONS = keepCi;
++  check('0 launchBrowser with no session name throws before it looks for a browser or makes a profile folder', /needs a session name/.test(none) && readdirSync(tmpdir()).filter((x) => x.startsWith('cap-')).length === foldersBefore0, none.slice(0, 80));
++}
+ if (process.argv.includes('--quote-only')) { console.log(failed ? `capture quoting: ${failed} FAILED` : 'capture quoting ok'); process.exit(failed ? 1 : 0); }
+ 
+ // 1
