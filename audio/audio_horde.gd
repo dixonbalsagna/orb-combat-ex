@@ -27,6 +27,9 @@ var _swept: Dictionary = {}               # pack slot -> true: a beam touched it
 var _now: Dictionary = {}                 # seat -> [this batch's rush cue, bodies it has beyond the first]
 var _sweeps: Dictionary = {}              # seat -> the tick its beam last touched a pack body
 
+var _inset_last: Dictionary = {}          # kind -> the tick its last partner inset sounded
+var _inset_wait: Array = []               # [{cue, since}]: insets waiting for a tell to be over
+
 
 func _init(p_cues) -> void:
 	cues = p_cues
@@ -46,6 +49,8 @@ func reset() -> void:
 	_swept.clear()
 	_now.clear()
 	_sweeps.clear()
+	_inset_last.clear()
+	_inset_wait.clear()
 
 
 func enabled() -> bool:
@@ -337,6 +342,46 @@ func _sweep(S: SimState, e, out: Array) -> void:
 			out.append(rush)
 		_now[by] = [rush, 0]
 	_sweeps[by] = S.tick
+
+
+# ---- the partner inset (Game Design, rulings-2026-12-20 section 8; Camera's strip; docs/audio/partner-inset-plan.md). Two low cues as the strip
+# opens, one for the partner in danger (stakes) and one for a big moment (awesome), at the listener, under the fight, and never over a tell.
+
+## A tell is a one-shot sound of rank `tell_rank` or more (the rear warning, the brink call, a perfect block, the wave's horn, a knock-out; not a bed): the tick
+## it was made is kept. An inset waiting behind one plays on the first tick that is `tell_ticks` clear of the last tell, and is dropped after `wait_most`.
+func note_tells(S: SimState, out: Array) -> void:
+	if not cfg.has("inset"):
+		return
+	for c in out:
+		if int(c.priority) >= int(cfg.inset.tell_rank) and not String(c.cls).begins_with("inset.") and String(c.sound) != "" and not c.loop and not c.update and not String(c.sound).begins_with("amb."):
+			cues.last_tell = S.tick
+			break
+	var keep: Array = []
+	for w in _inset_wait:
+		if S.tick - int(cues.last_tell) >= int(cfg.inset.tell_ticks):
+			out.append(w.cue)
+		elif S.tick - int(w.since) <= int(cfg.inset.wait_most):
+			keep.append(w)
+	_inset_wait = keep
+
+
+## Asks for an inset's cue: made for every stakes moment of the partner (with or without a strip, unless it is in your own picture), and for an awesome one only when its strip opens (an unknown kind or partner, or the same kind again within `floor_ticks`, asks for nothing). It is not returned: it sounds from the
+## consume of the same tick, once that tick's own tells are known, and waits until `tell_ticks` after the last one (checked each tick, so a newer tell holds it
+## again), so it never plays over one. Another kind is not held by the first. Returns an empty list (kept as a list so a host that plays it is as right).
+func partner_inset(S: SimState, kind: String, slot: int) -> Array:
+	var out: Array = []
+	if not enabled() or not cfg.has("inset") or not cfg.inset.has(kind) or slot < 0 or slot >= S.fighters.size():
+		return out
+	var I: Dictionary = cfg.inset
+	if S.tick - int(_inset_last.get(kind, -999999)) < int(I.floor_ticks):
+		return out
+	_inset_last[kind] = S.tick
+	var cue = _one_shot(S, I[kind], S.fighters[slot].x, S.fighters[slot].y)
+	cue.ambient = true      # the strip is a picture of somewhere else: the cue is in the middle, not at the partner
+	cue.muffled = false
+	cue.group = "inset.%d" % slot      # UI names the caption's partner from the group, as it does a voice's fighter (heard at the listener, so the nearest fighter would be wrong); one inset voice a partner
+	_inset_wait.append({"cue": cue, "since": S.tick})      # it sounds from this tick's consume (note_tells), once the tick's own tells are known
+	return out
 
 
 # ---- a blow from the rear third (docs/design/rulings-2026-12-13.md section 5; behind data/fight/horde.json play.rear). With that switch on the

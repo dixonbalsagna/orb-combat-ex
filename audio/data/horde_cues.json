@@ -28,6 +28,10 @@
     "window_ticks": 45, "delay_ticks": 5, "more_db": 1.5, "more_most": 3, "stage_db": 0.5, "stage_most": 5,
     "rush": {"sound": "horde.sweep", "gain_db": -1.0, "priority": 60, "cls": "horde.sweep", "cap": 2},
     "each": {"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.15, "priority": 46, "cls": "horde.swept", "cap": 2}},
+  "inset": {"_": "The partner inset (docs/audio/partner-inset-plan.md): AudioCues.partner_inset(S, kind, slot), called by the host once as Camera's strip opens a stakes or awesome inset (render-side, behind partnerInset: with it off nothing calls). One low cue each, in the middle, ranked under the fight's hits (a heavy is 60) and under every tell. `floor_ticks`: the least between two cues of one kind. A tell is a one-shot sound of `tell_rank` or more; the cue waits until `tell_ticks` after the last one (checked every tick), and is dropped after `wait_most`.",
+    "floor_ticks": 180, "tell_rank": 66, "tell_ticks": 20, "wait_most": 90,
+    "stakes": {"sound": "inset.stakes", "gain_db": -6.0, "priority": 52, "cls": "inset.stakes", "cap": 1},
+    "awesome": {"sound": "inset.awesome", "gain_db": -6.0, "priority": 52, "cls": "inset.awesome", "cap": 1}},
   "cues": {
     "horde_charge": {
       "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
@@ -230,6 +234,18 @@
       {"type": "grains", "rate0": 190, "tau": 0.16, "len": 0.42, "f": [180, 640], "t60": 0.014, "gain": 0.55, "click": 0.03},
       {"type": "tone", "f": 150, "f_to": 55, "tau": 0.12, "attack": 0.006, "t60": 0.42, "gain": 0.9, "drive": 1.1, "h2": 0.35, "h3": 0.15},
       {"type": "rumble", "lp": 170, "attack": 0.015, "t60": 0.46, "gain": 0.55, "wobble": 0.5, "wobble_hz": 17}
+    ]},
+    "inset.stakes": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -8, "layers": [
+      {"type": "tone", "f": 150, "f_to": 84, "tau": 0.22, "attack": 0.09, "t60": 0.34, "gain": 0.5, "h2": 0.3},
+      {"type": "rumble", "lp": 130, "attack": 0.16, "t60": 0.32, "gain": 0.55},
+      {"type": "tone", "f": 92, "f_to": 44, "tau": 0.045, "attack": 0.003, "t60": 0.26, "gain": 1.0, "drive": 0.9, "h2": 0.3, "at": 0.27},
+      {"type": "noise", "filter": "lp", "f": 320, "f_to": 150, "tau": 0.05, "q": 0.7, "attack": 0.002, "t60": 0.1, "gain": 0.3, "at": 0.27}
+    ]},
+    "inset.awesome": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -8, "layers": [
+      {"type": "tone", "f": 82, "f_to": 164, "tau": 0.14, "attack": 0.04, "t60": 0.42, "gain": 1.0, "h2": 0.35, "drive": 0.5},
+      {"type": "tone", "f": 123, "f_to": 246, "tau": 0.14, "attack": 0.05, "t60": 0.4, "gain": 0.5, "h2": 0.25, "at": 0.04},
+      {"type": "rumble", "lp": 190, "attack": 0.08, "t60": 0.42, "gain": 0.45},
+      {"type": "noise", "filter": "lp", "f": 280, "f_to": 560, "tau": 0.12, "q": 0.7, "attack": 0.06, "t60": 0.26, "gain": 0.14}
     ]},
     "horde.spoil": {"rate": 32000, "variants": 2, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
       {"type": "tone", "f": 300, "f_to": 70, "tau": 0.07, "attack": 0.004, "t60": 0.24, "gain": 1.0, "drive": 0.7, "h2": 0.3, "h3": 0.12},

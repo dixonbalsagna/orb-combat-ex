@@ -55,6 +55,7 @@ func _run() -> void:
 	_juggle(horde)
 	_charge(horde)
 	_sweep_rows(horde)
+	_inset(horde)
 	_roof()
 	_off()
 	if horde:
@@ -65,6 +66,7 @@ func _run() -> void:
 		_juggle_real()
 		_charge_real()
 		_sweep_real()
+		_inset_real()
 		_passive()
 		_target_real()
 		_hold_real()
@@ -1259,6 +1261,208 @@ func _sweep_real() -> void:
 	DirBeamMove.setForce(-1)
 	print("     beams %d, bodies touched %d: rushes %d, thuds %d" % [said.beams, said.touches, made.rush, made.thud])
 	ok(said.touches > 0 and unhandled == 0 and made.rush == said.first and made.thud == said.later, "each beam's first bodies are one rush (%d of %d), each body after is one thud (%d of %d)" % [made.rush, said.first, made.thud, said.later])
+
+
+# ---- the partner inset (GD rulings-2026-12-20 section 8; Camera's strip calls AudioCues.partner_inset once as it opens): two low cues, never over a tell.
+
+## What the cue is on `tick`, then over the `after` live ticks that follow (the cues that waited): [tick offset, cue].
+func _inset_run(ac: AudioCues, S: SimState, kind: String, slot: int, tick: int, after: int = 40) -> Array:
+	S.tick = tick
+	var run: Array = []
+	ac.partner_inset(S, kind, slot)
+	for i in range(0, after + 1):
+		S.tick = tick + i
+		for c in ac.consume(S, [_live()]):
+			if String(c.cls).begins_with("inset."):
+				run.append([i, c])
+	return run
+
+
+func _inset(horde: bool) -> void:
+	print("--- the partner inset")
+	var I: Dictionary = bank.horde.inset
+	var rows: Dictionary = {}
+	for id in ["inset.stakes", "inset.awesome"]:
+		var peak: float = -99.0
+		var secs: float = 0.0
+		for v in range(bank.variants(id)):
+			var buf: PackedFloat32Array = bank.buffer(id, v)
+			peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
+			secs = float(buf.size()) / float(bank.rate_of(id))
+		rows[id] = secs
+		ok(absf(peak - float(bank._recipe(id).peak_db)) < 0.3 and secs >= 0.3 and secs <= 0.8 and bank.extra_ids().has(id) == horde, "%-14s renders: %.2f s, peak %.1f dB, warmed %s" % [id, secs, peak, "in this build" if bank.extra_ids().has(id) else "not"])
+	var S := _match({"horde": true, "assists": [[], []]}, true)
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var st: Array = _inset_run(ac, S, "stakes", 1, 1000)
+	var aw: Array = _inset_run(ac, S, "awesome", 1, 1000)
+	ok(st.size() == 1 and aw.size() == 1 and st[0][1].sound == "inset.stakes" and aw[0][1].sound == "inset.awesome" and st[0][1].ambient and aw[0][1].ambient and st[0][1].caption == "" and aw[0][1].caption == "" and int(st[0][1].cap) == 1 and int(aw[0][1].cap) == 1 and st[0][1].group == "inset.1" and aw[0][1].group == "inset.1", "each kind is one cue, at once, in the middle, with no caption text of its own (UI's line is by its class), one voice, and the group inset.<partner slot> that UI names the partner by")
+	ok(int(I.stakes.priority) < 60 and int(I.awesome.priority) < 60 and int(I.stakes.priority) < int(I.tell_rank), "ranked under a heavy hit (60) and every tell (%d)" % int(I.tell_rank))
+	var bogus: int = _inset_run(ac, S, "bogus", 1, 1500, 2).size() + _inset_run(ac, S, "stakes", -1, 1500, 2).size() + _inset_run(ac, S, "stakes", 99, 1500, 2).size()
+	ok(bogus == 0, "an unknown kind or partner makes no sound")
+	ac.reset(41)
+	var seat0: Array = _inset_run(ac, S, "stakes", 0, 1600, 1)
+	ok(seat0.size() == 1 and seat0[0][1].group == "inset.0", "the group follows the partner's slot (inset.0 for slot 0)")
+	# the floor: the same kind again soon is nothing, another kind is not held, after the floor it sounds
+	ac.reset(41)
+	var first: Array = _inset_run(ac, S, "stakes", 1, 2000, 1)
+	var soon: Array = _inset_run(ac, S, "stakes", 1, 2000 + int(I.floor_ticks) - 1, 1)
+	var other: Array = _inset_run(ac, S, "awesome", 1, 2000 + int(I.floor_ticks) - 1, 1)
+	var later: Array = _inset_run(ac, S, "stakes", 1, 2000 + int(I.floor_ticks), 1)
+	ok(first.size() == 1 and soon.is_empty() and other.size() == 1 and later.size() == 1, "the same kind again within %d ticks makes none, another kind is not held, and it sounds again after" % int(I.floor_ticks))
+	# a tell: the cue waits until tell_ticks after it, never over it
+	ac.reset(41)
+	var tell: Array = ac.consume(S, [_one(S, 0, "horde_wave", "1", "3")])      # a horn (rank 72)
+	var wave_rank: int = 0
+	for c in tell:
+		wave_rank = maxi(wave_rank, int(c.priority))
+	S.tick = 3000
+	ac.last_tell = 3000
+	var held: Array = _inset_run(ac, S, "stakes", 1, 3005, 40)
+	ok(held.size() == 1 and int(held[0][0]) == int(I.tell_ticks) - 5, "a tell 5 ticks ago: the cue waits for it, %d live ticks, and plays right after it (%d ticks from the tell)" % [int(held[0][0]) if held.size() == 1 else -1, 5 + (int(held[0][0]) if held.size() == 1 else 0)])
+	ac.last_tell = 3000
+	var clear: Array = _inset_run(ac, S, "awesome", 1, 3000 + int(I.tell_ticks), 5)
+	ok(clear.size() == 1 and int(clear[0][0]) == 0, "a tell %d ticks ago is over: the cue sounds at once" % int(I.tell_ticks))
+	ok(wave_rank >= int(I.tell_rank), "the wave's horn is a tell (rank %d)" % wave_rank)
+	# a tell that comes while it waits holds it again; a bed is no tell; a wait that never clears is dropped
+	ac.reset(41)
+	ac.last_tell = 5000
+	S.tick = 5005
+	var wait_a: Array = ac.partner_inset(S, "stakes", 1)
+	S.tick = 5018
+	ac.last_tell = 5018      # (a new tell)
+	var got_a: Array = []
+	for i in range(19, 120):
+		S.tick = 5000 + i
+		for c in ac.consume(S, [_live()]):
+			if String(c.cls).begins_with("inset."):
+				got_a.append(S.tick - 5018)
+	ok(wait_a.is_empty() and got_a == [int(I.tell_ticks)], "a newer tell holds it again: it plays %s ticks after that one" % str(got_a))
+	ac.reset(41)
+	ac.last_tell = 6000
+	S.tick = 6001
+	ac.partner_inset(S, "awesome", 1)
+	var dropped: bool = true
+	for i in range(2, 200):
+		S.tick = 6000 + i
+		ac.last_tell = S.tick - 1      # a tell every tick
+		if ac.consume(S, [_live()]).any(func(c): return String(c.cls).begins_with("inset.")):
+			dropped = false
+	ok(dropped, "if tells never stop it is dropped after %d ticks, not queued for ever" % int(I.wait_most))
+	ac.reset(41)
+	var bed := ac.make_cue("amb.wind", 0.0, 0.0, -10.0, 1.0, 95, "Ambience", "amb", 1, "", S)
+	bed.loop = true
+	var seen_tell: Array = [bed]
+	S.tick = 7000
+	ac.horde.note_tells(S, seen_tell)
+	ok(ac.last_tell < 0, "a loop (the wind bed, rank 95) is no tell")
+	ac.reset(41)
+	var plain: Array = _inset_run(ac, S, "stakes", 1, 4000, 1)
+	ok(plain.size() == 1 and int(plain[0][0]) == 0, "with no tell, on the tick it is asked")
+	# the level: under the fight's heavy hit
+	var H: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.heavy
+	var heavy: Dictionary = _loudest([_flat(ac, String(H.sound), float(H.gain_db), 1.0)])
+	var lo: Dictionary = {}
+	for kind in ["stakes", "awesome"]:
+		lo[kind] = _loudest([_flat(ac, String(I[kind].sound), float(I[kind].gain_db), 1.0)])
+	print("     before the limiter: a heavy hit peaks %.1f dB, loudest 250 ms %.1f dB; stakes %.1f and %.1f; awesome %.1f and %.1f" % [heavy.peak, heavy.rms, lo.stakes.peak, lo.stakes.rms, lo.awesome.peak, lo.awesome.rms])
+	ok(lo.stakes.rms <= heavy.rms - 4.0 and lo.awesome.rms <= heavy.rms - 4.0 and lo.stakes.peak <= heavy.peak - 4.0 and lo.awesome.peak <= heavy.peak - 4.0, "both sit under a heavy hit: loudest 250 ms %.1f and %.1f dB under, peak %.1f and %.1f dB under" % [heavy.rms - lo.stakes.rms, heavy.rms - lo.awesome.rms, heavy.peak - lo.stakes.peak, heavy.peak - lo.awesome.peak])
+	# low, and tellable apart: the heard centroid of each, and where their weight sits in time
+	var cs: Dictionary = _sum([_flat(ac, "inset.stakes", float(I.stakes.gain_db), 1.0)])
+	var ca: Dictionary = _sum([_flat(ac, "inset.awesome", float(I.awesome.gain_db), 1.0)])
+	var rs: Dictionary = _tone_from("inset.stakes", 0.0)
+	var ra: Dictionary = _tone_from("inset.awesome", 0.0)
+	print("     heard centroid: stakes %.0f Hz, awesome %.0f Hz; over 2 kHz: stakes %.1f%%, awesome %.1f%%" % [cs.cen, ca.cen, rs.over * 100.0, ra.over * 100.0])
+	ok(cs.cen <= 600.0 and ca.cen <= 600.0 and rs.over <= 0.05 and ra.over <= 0.05, "both are low: not tinny (no more than 5% of the heard energy over 2 kHz)")
+	var ds: float = _late_vs_early("inset.stakes")
+	var da: float = _late_vs_early("inset.awesome")
+	ok(ds < 0.0 and da > 0.0, "stakes ends lower than it starts (%.0f Hz late against early), awesome ends higher (%+.0f Hz)" % [ds, da])
+	SimCore.dispose(S)
+
+
+## The change in the sound's pitch between its early and late part, by the zero-crossing rate over 60 ms windows near the loudest points: Hz late minus Hz early.
+func _late_vs_early(id: String) -> float:
+	var buf: PackedFloat32Array = bank.buffer(id, 0)
+	var rate: int = bank.rate_of(id)
+	var win: int = int(0.06 * float(rate))
+	var best: Array = []
+	var n: int = buf.size() - win
+	var step: int = win / 2
+	var levels: Array = []
+	for i in range(0, n, step):
+		var ss: float = 0.0
+		var zc: int = 0
+		for j in range(i, i + win):
+			ss += buf[j] * buf[j]
+			if j > i and (buf[j] >= 0.0) != (buf[j - 1] >= 0.0):
+				zc += 1
+		levels.append([ss, float(zc) / (2.0 * float(win) / float(rate))])
+	var top: float = 0.0
+	for l in levels:
+		top = maxf(top, l[0])
+	var loud: Array = levels.filter(func(l): return l[0] >= top * 0.1)
+	if loud.size() < 4:
+		return 0.0
+	var half: int = loud.size() / 2
+	var early: float = 0.0
+	var late: float = 0.0
+	for i in range(half):
+		early += loud[i][1]
+		late += loud[loud.size() - 1 - i][1]
+	return (late - early) / float(half)
+
+
+## A real two-seat Pile-On with an inset asked for every two seconds, stakes and awesome in turn, with the match's own tells: no cue plays within
+## tell_ticks after a tell, one cue an inset (less the floor's), and the sim is the same with the sound asked or not.
+func _inset_real() -> void:
+	print("--- a real horde match, the partner inset")
+	var I: Dictionary = bank.horde.inset
+	var asked: int = 0
+	var heard: int = 0
+	var over: int = 0
+	var tells: int = 0
+	var same: bool = true
+	for sd in [41, 42, 43]:
+		var S := _match({"horde": true, "assists": [[], []]}, false)
+		var Q: SimState = _match({"horde": true, "assists": [[], []]}, false)
+		S.game.seed = sd
+		Q.game.seed = sd
+		var ac := AudioCues.new(bank)
+		ac.reset(sd)
+		var last_tell: int = -999999
+		for t in range(3600):
+			var ins: Array = [_pad(t), _pad(t + 7), null, null, null]
+			SimCore.step(S, ins)
+			SimCore.step(Q, ins)
+			var made: Array = []
+			if t > 100 and t % 120 == 0:
+				var kind: String = "stakes" if (t / 120) % 2 == 0 else "awesome"
+				var got: Array = ac.partner_inset(S, kind, 1)
+				asked += 1
+				made.append_array(got)
+			made.append_array(ac.consume(S, S.out.fx))
+			for c in made:
+				if int(c.priority) >= int(I.tell_rank) and not String(c.cls).begins_with("inset.") and String(c.sound) != "" and not c.loop and not c.update and not String(c.sound).begins_with("amb."):
+					last_tell = S.tick
+					tells += 1
+			for c in made:
+				if String(c.cls).begins_with("inset."):
+					heard += 1
+					if S.tick - last_tell < int(I.tell_ticks):
+						over += 1
+			S.out.fx.clear()
+			S.out.feed.clear()
+			Q.out.fx.clear()
+			Q.out.feed.clear()
+			if t % 600 == 0 and SimHash.stateHash(S).gameplay != SimHash.stateHash(Q).gameplay:
+				same = false
+			if SimCore.ended(S):
+				break
+		SimCore.dispose(S)
+		SimCore.dispose(Q)
+	print("     %d insets asked, %d cues heard (the floor and a tell can move or drop some), %d tells met" % [asked, heard, tells])
+	ok(asked > 0 and heard > 0 and over == 0, "no inset cue ever plays within %d ticks after a tell (%d played, %d over one)" % [int(I.tell_ticks), heard, over])
+	ok(same, "the sim's state is the same with the inset's sound asked or not")
 
 
 # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for

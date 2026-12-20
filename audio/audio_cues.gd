@@ -82,7 +82,11 @@ func _init(p_bank: AudioBank = null) -> void:
 
 
 ## A new match: reseed the audio stream from the match seed and forget the history.
+var last_tell: int = -999999         # the last tick a tell (a sound of rank `inset.tell_rank` or more) was made: the partner inset's cue never plays over one
+
+
 func reset(p_seed: int) -> void:
+	last_tell = -999999
 	_rng = SimRng.new(SimRng.deriveSeed(p_seed, "audio"))
 	_last_variant.clear()
 	_last_grunt.clear()
@@ -139,7 +143,15 @@ func consume(S: SimState, events: Array) -> Array:
 	world.consume(S, events, out)
 	scene.consume(S, events, out)
 	score.consume(S, events, out)
+	horde.note_tells(S, out)
 	return out
+
+
+## The partner inset (Camera's strip, docs/camera/partner-inset-plan.md; behind its switch `partnerInset`): the host calls this once, on the tick
+## the strip opens a stakes or awesome inset, never for a hold or an Up hold. The cue sounds from that tick's consume (it needs the tick's own tells), so the host plays consume's output as always. Kind "stakes" or "awesome"; `partner_slot`
+## is the partner's fighter. It is render-side, so it is not an event of the sim: with the switch off nothing calls it.
+func partner_inset(S: SimState, kind: String, partner_slot: int) -> Array:
+	return horde.partner_inset(S, kind, partner_slot)
 
 
 ## The other fights' events (2v2): lists[j] is the j-th fight that is not the one in S, in fight order (SimHost.other_events()). Only the

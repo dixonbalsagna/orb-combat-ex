@@ -1,0 +1,429 @@
+diff --git a/audio/audio_cues.gd b/audio/audio_cues.gd
+index 719fe6d1..8c7286b8 100644
+--- a/audio/audio_cues.gd
++++ b/audio/audio_cues.gd
+@@ -82,7 +82,11 @@ func _init(p_bank: AudioBank = null) -> void:
+ 
+ 
+ ## A new match: reseed the audio stream from the match seed and forget the history.
++var last_tell: int = -999999         # the last tick a tell (a sound of rank `inset.tell_rank` or more) was made: the partner inset's cue never plays over one
++
++
+ func reset(p_seed: int) -> void:
++	last_tell = -999999
+ 	_rng = SimRng.new(SimRng.deriveSeed(p_seed, "audio"))
+ 	_last_variant.clear()
+ 	_last_grunt.clear()
+@@ -139,9 +143,17 @@ func consume(S: SimState, events: Array) -> Array:
+ 	world.consume(S, events, out)
+ 	scene.consume(S, events, out)
+ 	score.consume(S, events, out)
++	horde.note_tells(S, out)
+ 	return out
+ 
+ 
++## The partner inset (Camera's strip, docs/camera/partner-inset-plan.md; behind its switch `partnerInset`): the host calls this once, on the tick
++## the strip opens a stakes or awesome inset, never for a hold or an Up hold. The cue sounds from that tick's consume (it needs the tick's own tells), so the host plays consume's output as always. Kind "stakes" or "awesome"; `partner_slot`
++## is the partner's fighter. It is render-side, so it is not an event of the sim: with the switch off nothing calls it.
++func partner_inset(S: SimState, kind: String, partner_slot: int) -> Array:
++	return horde.partner_inset(S, kind, partner_slot)
++
++
+ ## The other fights' events (2v2): lists[j] is the j-th fight that is not the one in S, in fight order (SimHost.other_events()). Only the
+ ## brink's call is read there today. Returns the cues; nothing when the set is off or the match has one fight.
+ func consume_others(S: SimState, lists: Array) -> Array:
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index ec125476..28805dfd 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -27,6 +27,9 @@ var _swept: Dictionary = {}               # pack slot -> true: a beam touched it
+ var _now: Dictionary = {}                 # seat -> [this batch's rush cue, bodies it has beyond the first]
+ var _sweeps: Dictionary = {}              # seat -> the tick its beam last touched a pack body
+ 
++var _inset_last: Dictionary = {}          # kind -> the tick its last partner inset sounded
++var _inset_wait: Array = []               # [{cue, since}]: insets waiting for a tell to be over
++
+ 
+ func _init(p_cues) -> void:
+ 	cues = p_cues
+@@ -46,6 +49,8 @@ func reset() -> void:
+ 	_swept.clear()
+ 	_now.clear()
+ 	_sweeps.clear()
++	_inset_last.clear()
++	_inset_wait.clear()
+ 
+ 
+ func enabled() -> bool:
+@@ -339,6 +344,46 @@ func _sweep(S: SimState, e, out: Array) -> void:
+ 	_sweeps[by] = S.tick
+ 
+ 
++# ---- the partner inset (Game Design, rulings-2026-12-20 section 8; Camera's strip; docs/audio/partner-inset-plan.md). Two low cues as the strip
++# opens, one for the partner in danger (stakes) and one for a big moment (awesome), at the listener, under the fight, and never over a tell.
++
++## A tell is a one-shot sound of rank `tell_rank` or more (the rear warning, the brink call, a perfect block, the wave's horn, a knock-out; not a bed): the tick
++## it was made is kept. An inset waiting behind one plays on the first tick that is `tell_ticks` clear of the last tell, and is dropped after `wait_most`.
++func note_tells(S: SimState, out: Array) -> void:
++	if not cfg.has("inset"):
++		return
++	for c in out:
++		if int(c.priority) >= int(cfg.inset.tell_rank) and not String(c.cls).begins_with("inset.") and String(c.sound) != "" and not c.loop and not c.update and not String(c.sound).begins_with("amb."):
++			cues.last_tell = S.tick
++			break
++	var keep: Array = []
++	for w in _inset_wait:
++		if S.tick - int(cues.last_tell) >= int(cfg.inset.tell_ticks):
++			out.append(w.cue)
++		elif S.tick - int(w.since) <= int(cfg.inset.wait_most):
++			keep.append(w)
++	_inset_wait = keep
++
++
++## Asks for an inset's cue: made for every stakes moment of the partner (with or without a strip, unless it is in your own picture), and for an awesome one only when its strip opens (an unknown kind or partner, or the same kind again within `floor_ticks`, asks for nothing). It is not returned: it sounds from the
++## consume of the same tick, once that tick's own tells are known, and waits until `tell_ticks` after the last one (checked each tick, so a newer tell holds it
++## again), so it never plays over one. Another kind is not held by the first. Returns an empty list (kept as a list so a host that plays it is as right).
++func partner_inset(S: SimState, kind: String, slot: int) -> Array:
++	var out: Array = []
++	if not enabled() or not cfg.has("inset") or not cfg.inset.has(kind) or slot < 0 or slot >= S.fighters.size():
++		return out
++	var I: Dictionary = cfg.inset
++	if S.tick - int(_inset_last.get(kind, -999999)) < int(I.floor_ticks):
++		return out
++	_inset_last[kind] = S.tick
++	var cue = _one_shot(S, I[kind], S.fighters[slot].x, S.fighters[slot].y)
++	cue.ambient = true      # the strip is a picture of somewhere else: the cue is in the middle, not at the partner
++	cue.muffled = false
++	cue.group = "inset.%d" % slot      # UI names the caption's partner from the group, as it does a voice's fighter (heard at the listener, so the nearest fighter would be wrong); one inset voice a partner
++	_inset_wait.append({"cue": cue, "since": S.tick})      # it sounds from this tick's consume (note_tells), once the tick's own tells are known
++	return out
++
++
+ # ---- a blow from the rear third (docs/design/rulings-2026-12-13.md section 5; behind data/fight/horde.json play.rear). With that switch on the
+ # pack swings from behind rarely (about 5 a minute a player, never closer than 8 s at one player at Medium) and every such swing is warned, so
+ # the warning is made to be heard: its own bus, the rest dipped for a third of a second. With the switch off, */behind as before.
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index d34ca7db..95ad7315 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -28,6 +28,10 @@
+     "window_ticks": 45, "delay_ticks": 5, "more_db": 1.5, "more_most": 3, "stage_db": 0.5, "stage_most": 5,
+     "rush": {"sound": "horde.sweep", "gain_db": -1.0, "priority": 60, "cls": "horde.sweep", "cap": 2},
+     "each": {"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.15, "priority": 46, "cls": "horde.swept", "cap": 2}},
++  "inset": {"_": "The partner inset (docs/audio/partner-inset-plan.md): AudioCues.partner_inset(S, kind, slot), called by the host once as Camera's strip opens a stakes or awesome inset (render-side, behind partnerInset: with it off nothing calls). One low cue each, in the middle, ranked under the fight's hits (a heavy is 60) and under every tell. `floor_ticks`: the least between two cues of one kind. A tell is a one-shot sound of `tell_rank` or more; the cue waits until `tell_ticks` after the last one (checked every tick), and is dropped after `wait_most`.",
++    "floor_ticks": 180, "tell_rank": 66, "tell_ticks": 20, "wait_most": 90,
++    "stakes": {"sound": "inset.stakes", "gain_db": -6.0, "priority": 52, "cls": "inset.stakes", "cap": 1},
++    "awesome": {"sound": "inset.awesome", "gain_db": -6.0, "priority": 52, "cls": "inset.awesome", "cap": 1}},
+   "cues": {
+     "horde_charge": {
+       "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
+@@ -231,6 +235,18 @@
+       {"type": "tone", "f": 150, "f_to": 55, "tau": 0.12, "attack": 0.006, "t60": 0.42, "gain": 0.9, "drive": 1.1, "h2": 0.35, "h3": 0.15},
+       {"type": "rumble", "lp": 170, "attack": 0.015, "t60": 0.46, "gain": 0.55, "wobble": 0.5, "wobble_hz": 17}
+     ]},
++    "inset.stakes": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -8, "layers": [
++      {"type": "tone", "f": 150, "f_to": 84, "tau": 0.22, "attack": 0.09, "t60": 0.34, "gain": 0.5, "h2": 0.3},
++      {"type": "rumble", "lp": 130, "attack": 0.16, "t60": 0.32, "gain": 0.55},
++      {"type": "tone", "f": 92, "f_to": 44, "tau": 0.045, "attack": 0.003, "t60": 0.26, "gain": 1.0, "drive": 0.9, "h2": 0.3, "at": 0.27},
++      {"type": "noise", "filter": "lp", "f": 320, "f_to": 150, "tau": 0.05, "q": 0.7, "attack": 0.002, "t60": 0.1, "gain": 0.3, "at": 0.27}
++    ]},
++    "inset.awesome": {"rate": 32000, "variants": 1, "drive": 0.4, "peak_db": -8, "layers": [
++      {"type": "tone", "f": 82, "f_to": 164, "tau": 0.14, "attack": 0.04, "t60": 0.42, "gain": 1.0, "h2": 0.35, "drive": 0.5},
++      {"type": "tone", "f": 123, "f_to": 246, "tau": 0.14, "attack": 0.05, "t60": 0.4, "gain": 0.5, "h2": 0.25, "at": 0.04},
++      {"type": "rumble", "lp": 190, "attack": 0.08, "t60": 0.42, "gain": 0.45},
++      {"type": "noise", "filter": "lp", "f": 280, "f_to": 560, "tau": 0.12, "q": 0.7, "attack": 0.06, "t60": 0.26, "gain": 0.14}
++    ]},
+     "horde.spoil": {"rate": 32000, "variants": 2, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.08, "gain": 0.08}, "layers": [
+       {"type": "tone", "f": 300, "f_to": 70, "tau": 0.07, "attack": 0.004, "t60": 0.24, "gain": 1.0, "drive": 0.7, "h2": 0.3, "h3": 0.12},
+       {"type": "noise", "filter": "bp", "f": 800, "f_to": 220, "tau": 0.06, "q": 1.1, "attack": 0.003, "t60": 0.18, "gain": 0.4},
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index d5d54419..f9b69c13 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -55,6 +55,7 @@ func _run() -> void:
+ 	_juggle(horde)
+ 	_charge(horde)
+ 	_sweep_rows(horde)
++	_inset(horde)
+ 	_roof()
+ 	_off()
+ 	if horde:
+@@ -65,6 +66,7 @@ func _run() -> void:
+ 		_juggle_real()
+ 		_charge_real()
+ 		_sweep_real()
++		_inset_real()
+ 		_passive()
+ 		_target_real()
+ 		_hold_real()
+@@ -1261,6 +1263,208 @@ func _sweep_real() -> void:
+ 	ok(said.touches > 0 and unhandled == 0 and made.rush == said.first and made.thud == said.later, "each beam's first bodies are one rush (%d of %d), each body after is one thud (%d of %d)" % [made.rush, said.first, made.thud, said.later])
+ 
+ 
++# ---- the partner inset (GD rulings-2026-12-20 section 8; Camera's strip calls AudioCues.partner_inset once as it opens): two low cues, never over a tell.
++
++## What the cue is on `tick`, then over the `after` live ticks that follow (the cues that waited): [tick offset, cue].
++func _inset_run(ac: AudioCues, S: SimState, kind: String, slot: int, tick: int, after: int = 40) -> Array:
++	S.tick = tick
++	var run: Array = []
++	ac.partner_inset(S, kind, slot)
++	for i in range(0, after + 1):
++		S.tick = tick + i
++		for c in ac.consume(S, [_live()]):
++			if String(c.cls).begins_with("inset."):
++				run.append([i, c])
++	return run
++
++
++func _inset(horde: bool) -> void:
++	print("--- the partner inset")
++	var I: Dictionary = bank.horde.inset
++	var rows: Dictionary = {}
++	for id in ["inset.stakes", "inset.awesome"]:
++		var peak: float = -99.0
++		var secs: float = 0.0
++		for v in range(bank.variants(id)):
++			var buf: PackedFloat32Array = bank.buffer(id, v)
++			peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
++			secs = float(buf.size()) / float(bank.rate_of(id))
++		rows[id] = secs
++		ok(absf(peak - float(bank._recipe(id).peak_db)) < 0.3 and secs >= 0.3 and secs <= 0.8 and bank.extra_ids().has(id) == horde, "%-14s renders: %.2f s, peak %.1f dB, warmed %s" % [id, secs, peak, "in this build" if bank.extra_ids().has(id) else "not"])
++	var S := _match({"horde": true, "assists": [[], []]}, true)
++	var ac := AudioCues.new(bank)
++	ac.reset(41)
++	var st: Array = _inset_run(ac, S, "stakes", 1, 1000)
++	var aw: Array = _inset_run(ac, S, "awesome", 1, 1000)
++	ok(st.size() == 1 and aw.size() == 1 and st[0][1].sound == "inset.stakes" and aw[0][1].sound == "inset.awesome" and st[0][1].ambient and aw[0][1].ambient and st[0][1].caption == "" and aw[0][1].caption == "" and int(st[0][1].cap) == 1 and int(aw[0][1].cap) == 1 and st[0][1].group == "inset.1" and aw[0][1].group == "inset.1", "each kind is one cue, at once, in the middle, with no caption text of its own (UI's line is by its class), one voice, and the group inset.<partner slot> that UI names the partner by")
++	ok(int(I.stakes.priority) < 60 and int(I.awesome.priority) < 60 and int(I.stakes.priority) < int(I.tell_rank), "ranked under a heavy hit (60) and every tell (%d)" % int(I.tell_rank))
++	var bogus: int = _inset_run(ac, S, "bogus", 1, 1500, 2).size() + _inset_run(ac, S, "stakes", -1, 1500, 2).size() + _inset_run(ac, S, "stakes", 99, 1500, 2).size()
++	ok(bogus == 0, "an unknown kind or partner makes no sound")
++	ac.reset(41)
++	var seat0: Array = _inset_run(ac, S, "stakes", 0, 1600, 1)
++	ok(seat0.size() == 1 and seat0[0][1].group == "inset.0", "the group follows the partner's slot (inset.0 for slot 0)")
++	# the floor: the same kind again soon is nothing, another kind is not held, after the floor it sounds
++	ac.reset(41)
++	var first: Array = _inset_run(ac, S, "stakes", 1, 2000, 1)
++	var soon: Array = _inset_run(ac, S, "stakes", 1, 2000 + int(I.floor_ticks) - 1, 1)
++	var other: Array = _inset_run(ac, S, "awesome", 1, 2000 + int(I.floor_ticks) - 1, 1)
++	var later: Array = _inset_run(ac, S, "stakes", 1, 2000 + int(I.floor_ticks), 1)
++	ok(first.size() == 1 and soon.is_empty() and other.size() == 1 and later.size() == 1, "the same kind again within %d ticks makes none, another kind is not held, and it sounds again after" % int(I.floor_ticks))
++	# a tell: the cue waits until tell_ticks after it, never over it
++	ac.reset(41)
++	var tell: Array = ac.consume(S, [_one(S, 0, "horde_wave", "1", "3")])      # a horn (rank 72)
++	var wave_rank: int = 0
++	for c in tell:
++		wave_rank = maxi(wave_rank, int(c.priority))
++	S.tick = 3000
++	ac.last_tell = 3000
++	var held: Array = _inset_run(ac, S, "stakes", 1, 3005, 40)
++	ok(held.size() == 1 and int(held[0][0]) == int(I.tell_ticks) - 5, "a tell 5 ticks ago: the cue waits for it, %d live ticks, and plays right after it (%d ticks from the tell)" % [int(held[0][0]) if held.size() == 1 else -1, 5 + (int(held[0][0]) if held.size() == 1 else 0)])
++	ac.last_tell = 3000
++	var clear: Array = _inset_run(ac, S, "awesome", 1, 3000 + int(I.tell_ticks), 5)
++	ok(clear.size() == 1 and int(clear[0][0]) == 0, "a tell %d ticks ago is over: the cue sounds at once" % int(I.tell_ticks))
++	ok(wave_rank >= int(I.tell_rank), "the wave's horn is a tell (rank %d)" % wave_rank)
++	# a tell that comes while it waits holds it again; a bed is no tell; a wait that never clears is dropped
++	ac.reset(41)
++	ac.last_tell = 5000
++	S.tick = 5005
++	var wait_a: Array = ac.partner_inset(S, "stakes", 1)
++	S.tick = 5018
++	ac.last_tell = 5018      # (a new tell)
++	var got_a: Array = []
++	for i in range(19, 120):
++		S.tick = 5000 + i
++		for c in ac.consume(S, [_live()]):
++			if String(c.cls).begins_with("inset."):
++				got_a.append(S.tick - 5018)
++	ok(wait_a.is_empty() and got_a == [int(I.tell_ticks)], "a newer tell holds it again: it plays %s ticks after that one" % str(got_a))
++	ac.reset(41)
++	ac.last_tell = 6000
++	S.tick = 6001
++	ac.partner_inset(S, "awesome", 1)
++	var dropped: bool = true
++	for i in range(2, 200):
++		S.tick = 6000 + i
++		ac.last_tell = S.tick - 1      # a tell every tick
++		if ac.consume(S, [_live()]).any(func(c): return String(c.cls).begins_with("inset.")):
++			dropped = false
++	ok(dropped, "if tells never stop it is dropped after %d ticks, not queued for ever" % int(I.wait_most))
++	ac.reset(41)
++	var bed := ac.make_cue("amb.wind", 0.0, 0.0, -10.0, 1.0, 95, "Ambience", "amb", 1, "", S)
++	bed.loop = true
++	var seen_tell: Array = [bed]
++	S.tick = 7000
++	ac.horde.note_tells(S, seen_tell)
++	ok(ac.last_tell < 0, "a loop (the wind bed, rank 95) is no tell")
++	ac.reset(41)
++	var plain: Array = _inset_run(ac, S, "stakes", 1, 4000, 1)
++	ok(plain.size() == 1 and int(plain[0][0]) == 0, "with no tell, on the tick it is asked")
++	# the level: under the fight's heavy hit
++	var H: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.heavy
++	var heavy: Dictionary = _loudest([_flat(ac, String(H.sound), float(H.gain_db), 1.0)])
++	var lo: Dictionary = {}
++	for kind in ["stakes", "awesome"]:
++		lo[kind] = _loudest([_flat(ac, String(I[kind].sound), float(I[kind].gain_db), 1.0)])
++	print("     before the limiter: a heavy hit peaks %.1f dB, loudest 250 ms %.1f dB; stakes %.1f and %.1f; awesome %.1f and %.1f" % [heavy.peak, heavy.rms, lo.stakes.peak, lo.stakes.rms, lo.awesome.peak, lo.awesome.rms])
++	ok(lo.stakes.rms <= heavy.rms - 4.0 and lo.awesome.rms <= heavy.rms - 4.0 and lo.stakes.peak <= heavy.peak - 4.0 and lo.awesome.peak <= heavy.peak - 4.0, "both sit under a heavy hit: loudest 250 ms %.1f and %.1f dB under, peak %.1f and %.1f dB under" % [heavy.rms - lo.stakes.rms, heavy.rms - lo.awesome.rms, heavy.peak - lo.stakes.peak, heavy.peak - lo.awesome.peak])
++	# low, and tellable apart: the heard centroid of each, and where their weight sits in time
++	var cs: Dictionary = _sum([_flat(ac, "inset.stakes", float(I.stakes.gain_db), 1.0)])
++	var ca: Dictionary = _sum([_flat(ac, "inset.awesome", float(I.awesome.gain_db), 1.0)])
++	var rs: Dictionary = _tone_from("inset.stakes", 0.0)
++	var ra: Dictionary = _tone_from("inset.awesome", 0.0)
++	print("     heard centroid: stakes %.0f Hz, awesome %.0f Hz; over 2 kHz: stakes %.1f%%, awesome %.1f%%" % [cs.cen, ca.cen, rs.over * 100.0, ra.over * 100.0])
++	ok(cs.cen <= 600.0 and ca.cen <= 600.0 and rs.over <= 0.05 and ra.over <= 0.05, "both are low: not tinny (no more than 5% of the heard energy over 2 kHz)")
++	var ds: float = _late_vs_early("inset.stakes")
++	var da: float = _late_vs_early("inset.awesome")
++	ok(ds < 0.0 and da > 0.0, "stakes ends lower than it starts (%.0f Hz late against early), awesome ends higher (%+.0f Hz)" % [ds, da])
++	SimCore.dispose(S)
++
++
++## The change in the sound's pitch between its early and late part, by the zero-crossing rate over 60 ms windows near the loudest points: Hz late minus Hz early.
++func _late_vs_early(id: String) -> float:
++	var buf: PackedFloat32Array = bank.buffer(id, 0)
++	var rate: int = bank.rate_of(id)
++	var win: int = int(0.06 * float(rate))
++	var best: Array = []
++	var n: int = buf.size() - win
++	var step: int = win / 2
++	var levels: Array = []
++	for i in range(0, n, step):
++		var ss: float = 0.0
++		var zc: int = 0
++		for j in range(i, i + win):
++			ss += buf[j] * buf[j]
++			if j > i and (buf[j] >= 0.0) != (buf[j - 1] >= 0.0):
++				zc += 1
++		levels.append([ss, float(zc) / (2.0 * float(win) / float(rate))])
++	var top: float = 0.0
++	for l in levels:
++		top = maxf(top, l[0])
++	var loud: Array = levels.filter(func(l): return l[0] >= top * 0.1)
++	if loud.size() < 4:
++		return 0.0
++	var half: int = loud.size() / 2
++	var early: float = 0.0
++	var late: float = 0.0
++	for i in range(half):
++		early += loud[i][1]
++		late += loud[loud.size() - 1 - i][1]
++	return (late - early) / float(half)
++
++
++## A real two-seat Pile-On with an inset asked for every two seconds, stakes and awesome in turn, with the match's own tells: no cue plays within
++## tell_ticks after a tell, one cue an inset (less the floor's), and the sim is the same with the sound asked or not.
++func _inset_real() -> void:
++	print("--- a real horde match, the partner inset")
++	var I: Dictionary = bank.horde.inset
++	var asked: int = 0
++	var heard: int = 0
++	var over: int = 0
++	var tells: int = 0
++	var same: bool = true
++	for sd in [41, 42, 43]:
++		var S := _match({"horde": true, "assists": [[], []]}, false)
++		var Q: SimState = _match({"horde": true, "assists": [[], []]}, false)
++		S.game.seed = sd
++		Q.game.seed = sd
++		var ac := AudioCues.new(bank)
++		ac.reset(sd)
++		var last_tell: int = -999999
++		for t in range(3600):
++			var ins: Array = [_pad(t), _pad(t + 7), null, null, null]
++			SimCore.step(S, ins)
++			SimCore.step(Q, ins)
++			var made: Array = []
++			if t > 100 and t % 120 == 0:
++				var kind: String = "stakes" if (t / 120) % 2 == 0 else "awesome"
++				var got: Array = ac.partner_inset(S, kind, 1)
++				asked += 1
++				made.append_array(got)
++			made.append_array(ac.consume(S, S.out.fx))
++			for c in made:
++				if int(c.priority) >= int(I.tell_rank) and not String(c.cls).begins_with("inset.") and String(c.sound) != "" and not c.loop and not c.update and not String(c.sound).begins_with("amb."):
++					last_tell = S.tick
++					tells += 1
++			for c in made:
++				if String(c.cls).begins_with("inset."):
++					heard += 1
++					if S.tick - last_tell < int(I.tell_ticks):
++						over += 1
++			S.out.fx.clear()
++			S.out.feed.clear()
++			Q.out.fx.clear()
++			Q.out.feed.clear()
++			if t % 600 == 0 and SimHash.stateHash(S).gameplay != SimHash.stateHash(Q).gameplay:
++				same = false
++			if SimCore.ended(S):
++				break
++		SimCore.dispose(S)
++		SimCore.dispose(Q)
++	print("     %d insets asked, %d cues heard (the floor and a tell can move or drop some), %d tells met" % [asked, heard, tells])
++	ok(asked > 0 and heard > 0 and over == 0, "no inset cue ever plays within %d ticks after a tell (%d played, %d over one)" % [int(I.tell_ticks), heard, over])
++	ok(same, "the sim's state is the same with the inset's sound asked or not")
++
++
+ # ---- the roof send (World's, data/biomes/roof.json): a felled body down through a house. Its crash and the holed house's settling stand in for
+ # that house's plain hit and crack; a house brought down keeps the buildings' collapse. Staged as sim/world/tools/roof_send_check.gd stages it.
+ 
+diff --git a/docs/audio/horde-sounds.md b/docs/audio/horde-sounds.md
+index 513bcb14..d5d69b61 100644
+--- a/docs/audio/horde-sounds.md
++++ b/docs/audio/horde-sounds.md
+@@ -161,6 +161,20 @@ The beam's front passes the bodies one at a time, a few ticks apart (measured: m
+ 
+ No caption of its own: the beam has `[beam]`. A fighter caught in a beam keeps the fight's sounds. Every number is in the `sweep` block of `horde_cues.json`.
+ 
++## The partner inset (rulings of 20 December, section 8; only when Camera's strip opens one)
++
++Camera's strip shows your partner's big moment. The host calls `AudioCues.partner_inset(S, kind, partner_slot)` once for every stakes moment (the partner in danger), whether or not a strip opens, unless it is in your own picture, and for an awesome moment (a big one) only when its strip opens; never for a hold, an Up hold, a show-off or the voice panel. The strip is render-side, so with its switch `partnerInset` off nothing calls it and nothing changes.
++
++| Kind | Sound |
++| :--- | :--- |
++| Stakes | `inset.stakes`: a low swell that falls and settles into one soft heavy thump (about 0.55 s) |
++| Awesome | `inset.awesome`: a low, warm rise that opens up, a fifth above itself (about 0.5 s) |
++
++- In the middle, not panned to the partner. One voice each. UI's caption line is by the cue's class (`inset.stakes`, `inset.awesome`) and names the partner from the cue's group, `inset.<partner slot>`, because the nearest fighter would be wrong. 11 dB under a heavy hit at its peak (about 11 dB over its loudest quarter second), rank 52.
++- Never over a tell: a one-shot sound of rank 66 or more (the rear warning, the brink call, a perfect block, the wave's horn, a knock-out) holds it until 20 ticks after the last one, checked every tick, and it is dropped after 90. A loop, like the wind bed, is no tell.
++- At least 3 s between two cues of one kind.
++- The cue sounds from that tick's consume, not from the call, because the tick's own tells are only known there. Every number is in the `inset` block of `horde_cues.json`.
++
+ ## Captions (to agree with UI through the EP)
+ 
+ The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.
+diff --git a/docs/audio/partner-inset-plan.md b/docs/audio/partner-inset-plan.md
+index 2f3b8f60..c6ef077c 100644
+--- a/docs/audio/partner-inset-plan.md
++++ b/docs/audio/partner-inset-plan.md
+@@ -1,6 +1,6 @@
+ # The partner inset: two low cues (plan)
+ 
+-Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/rulings-2026-12-20.md), section 8: a strip opens on your screen to show your partner's big moment, and Audio gives it "a short, low cue as it opens, one for stakes and one for awesome, never over a tell's sound". Nothing is built or measured yet. All numbers below are first values.
++Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/rulings-2026-12-20.md), section 8: a strip opens on your screen to show your partner's big moment, and Audio gives it "a short, low cue as it opens, one for stakes and one for awesome, never over a tell's sound". Built 20 December (what plays: [horde-sounds.md](horde-sounds.md), "The partner inset"). Numbers below were the first values; the file's own `inset` block has the ones that ship.
+ 
+ **The idea:** the picture does the telling. The cue only says "look at the strip, and which kind", so it is short, low and sits under the fight. Our own synthesis, low and chunky (Orb, 2026-10-16), never tinny.
+ 
+@@ -13,20 +13,20 @@ Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/r
+ 
+ - **At the listener, not at the partner.** The partner may be across the planet, and the strip is a picture of them, so the cue is in the middle and not panned.
+ - **One voice each**, in classes `inset.stakes` and `inset.awesome`, ranked under the fight's hits and under every tell.
+-- **Never over a tell.** If a tell (a sound of rank 66 or more: the rear warning, the brink call, the charge's full tick) sounded in the last 20 ticks, the cue waits up to 20 ticks and is then dropped. Nothing dips the rest of the mix.
++- **Never over a tell.** If a tell (a one-shot sound of rank 66 or more: the rear warning, the brink call, a perfect block, the wave's horn, a knock-out) sounded in the last 20 ticks, the cue waits until 20 ticks after the last one, checked every tick, and is dropped after 90. Nothing dips the rest of the mix.
+ - **Rate:** Camera's rules already keep them apart (an awesome one every 20 s, two stakes 6 s apart), so Audio adds only a floor of 3 s between two cues of one kind.
+-- **No caption of its own.** The strip is the picture. If Accessibility wants a line, the class is there for UI.
++- **Captions are UI's.** The rule is by class (`inset.stakes`, `inset.awesome`); the cue's group is `inset.<partner slot>`, so UI names the partner (it is heard at the listener, so the nearest fighter would be wrong). A stakes moment with no strip still plays its cue and caption, unless it is in your own picture; an awesome one only with its strip.
+ 
+ ## What I need
+ 
+ The inset is drawn by the render side and never touches the sim, so there is no sim cue to read. Two things from the EP's side:
+ 
+-1. **A call, not an event.** When the strip opens (on a confirmed tick, online), the host calls `AudioCues.partner_inset(S, kind, partner_slot)` with `kind` "stakes" or "awesome", as it calls `AudioCues.flash` today, and plays what it returns. Camera's cue names, when set, are the `kind` words. Audio builds this and a check for it (a stand-in host call).
++1. **A call, not an event.** For every stakes moment of the partner (on a confirmed tick, online), and for an awesome one only when its strip opens, the host calls `AudioCues.partner_inset(S, kind, partner_slot)` with `kind` "stakes" or "awesome", as it calls `AudioCues.flash` today, and plays what it returns. Camera's cue names, when set, are the `kind` words. Audio builds this and a check for it (a stand-in host call).
+ 2. **The setting.** "Partner inset: all / stakes only / off" is the render's: the host calls only for strips it opens, so Audio has no setting of its own.
+ 
+ ## How it ships
+ 
+-- A `partner_inset` block in a new `audio/data/inset_cues.json`, with its own `enabled` (off on main, on in Orb's build with `partnerInset`), and a schema grant for Tools.
++- As built: an `inset` block in `horde_cues.json` (no file of its own, and no switch of its own: the host's call is the switch, behind `partnerInset`), and a schema grant for Tools.
+ - Checks on real voices: one voice a cue, the wait behind a tell and the drop, the floor between two of a kind, the level under a fight's heavy hit measured, silence with the switch off.
+ - A clip off the game's players for Orb: a fight with both cues in it, the second after a rear warning.
+ 

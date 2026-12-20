@@ -161,6 +161,20 @@ The beam's front passes the bodies one at a time, a few ticks apart (measured: m
 
 No caption of its own: the beam has `[beam]`. A fighter caught in a beam keeps the fight's sounds. Every number is in the `sweep` block of `horde_cues.json`.
 
+## The partner inset (rulings of 20 December, section 8; only when Camera's strip opens one)
+
+Camera's strip shows your partner's big moment. The host calls `AudioCues.partner_inset(S, kind, partner_slot)` once for every stakes moment (the partner in danger), whether or not a strip opens, unless it is in your own picture, and for an awesome moment (a big one) only when its strip opens; never for a hold, an Up hold, a show-off or the voice panel. The strip is render-side, so with its switch `partnerInset` off nothing calls it and nothing changes.
+
+| Kind | Sound |
+| :--- | :--- |
+| Stakes | `inset.stakes`: a low swell that falls and settles into one soft heavy thump (about 0.55 s) |
+| Awesome | `inset.awesome`: a low, warm rise that opens up, a fifth above itself (about 0.5 s) |
+
+- In the middle, not panned to the partner. One voice each. UI's caption line is by the cue's class (`inset.stakes`, `inset.awesome`) and names the partner from the cue's group, `inset.<partner slot>`, because the nearest fighter would be wrong. 11 dB under a heavy hit at its peak (about 11 dB over its loudest quarter second), rank 52.
+- Never over a tell: a one-shot sound of rank 66 or more (the rear warning, the brink call, a perfect block, the wave's horn, a knock-out) holds it until 20 ticks after the last one, checked every tick, and it is dropped after 90. A loop, like the wind bed, is no tell.
+- At least 3 s between two cues of one kind.
+- The cue sounds from that tick's consume, not from the call, because the tick's own tells are only known there. Every number is in the `inset` block of `horde_cues.json`.
+
 ## Captions (to agree with UI through the EP)
 
 The sounds that carry meaning and are not already shown get a line; Accessibility watches H2 and H6. Captions are matched on a sound's voice class, so the lines are rows in `ui/data/sound_captions.json` and words in `terms.json`. A ready draft is in the park (`grant-ui-horde-captions.patch`), data only, for UI to read and run `hud_check` on.

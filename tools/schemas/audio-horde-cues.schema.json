@@ -426,6 +426,20 @@
       "additionalProperties": false,
       "patternProperties": {"^_": true}
     },
+    "inset": {
+      "type": "object",
+      "required": ["floor_ticks", "tell_rank", "tell_ticks", "wait_most", "stakes", "awesome"],
+      "properties": {
+        "floor_ticks": {"type": "integer", "minimum": 0},
+        "tell_rank": {"type": "integer", "minimum": 1},
+        "tell_ticks": {"type": "integer", "minimum": 0, "maximum": 60},
+        "wait_most": {"type": "integer", "minimum": 0, "maximum": 300},
+        "stakes": {"$ref": "#/$defs/chargeSound"},
+        "awesome": {"$ref": "#/$defs/chargeSound"}
+      },
+      "additionalProperties": false,
+      "patternProperties": {"^_": true}
+    },
     "charge": {
       "type": "object",
       "required": ["top", "hit_within", "spoil_ticks", "hum", "tick", "full", "capped", "heavier"],
