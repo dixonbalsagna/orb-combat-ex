@@ -1,0 +1,98 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 2bd5efa..dfb64bf 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -578,6 +578,10 @@ const TILE_WATER_EDGE: bool = true
+ ## No street paint on the tile ground under the sea: a district's lanes and paved lots reached the bay's bed in the near ladder rows, and
+ ## through the water they read as stepped slabs (Orb's 17:43 match, the harbour bay).
+ const TILE_STREET_DRY: bool = true
++## No street paint on a face drawn steep: the triangle as drawn, against the planet's up, past the street's own slope limit (rock_slope.x). The near
++## ground draws some street as tall faces whose own slope is small, and the paint, laid by depth, zigzagged up and down them along the mesh (VFX's
++## pale zigzags on the small planet, collapse t395; 2026-11-29).
++const TILE_STREET_FACE: bool = true
+ const TILE_PLACE_DEPTH: float = 3400.0     # ... and this deep
+ const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the sim's ground (bend.gdshaderinc globe_place keeps the same numbers)
+ const TILE_LIFT_TO: float = 150.0
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 4e9bd18..13726b1 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -269,6 +269,7 @@ func _ready() -> void:
+ 	RenderTileGround.near_floor = RenderLook.NEAR_FLOOR and not args.has("nonearfloor")   # the near ground's darkest step lifted; --nonearfloor, ?nonearfloor=1 as before
+ 	RenderTileGround.fore_relief = RenderLook.FORE_RELIEF and not args.has("noforerelief")   # the near ground keeps its relief; --noforerelief, ?noforerelief=1 the old rule
+ 	RenderTileGround.water_edge = RenderLook.TILE_WATER_EDGE and not args.has("nowateredge")   # the water's tiles without a skirt; --nowateredge, ?nowateredge=1 as before
++	RenderTileGround.street_face = RenderLook.TILE_STREET_FACE and not args.has("nostreetface")   # no street paint on a face drawn steep; --nostreetface, ?nostreetface=1 as before
+ 	RenderTileGround.street_dry = RenderLook.TILE_STREET_DRY and not args.has("nostreetdry")   # no street paint under the sea; --nostreetdry, ?nostreetdry=1 as before
+ 	RenderTileField.wet_deep = RenderLook.WET_DEEP and not args.has("nowetdeep")   # deep water at its own level; --nowetdeep, ?nowetdeep=1 as before
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+@@ -1807,8 +1808,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nostreetface", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["planet", "touch", "preview", "craterlook", "nocraterlook", "nowetdeep", "nostreetdry", "nostreetface", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 607d4b1..d024ba8 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -33,6 +33,7 @@ static var near_floor: bool = RenderLook.NEAR_FLOOR   # the near ground's darkes
+ static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps its relief (RenderLook.FORE_RELIEF). --noforerelief to compare
+ static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
+ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
++static var street_face: bool = RenderLook.TILE_STREET_FACE   # no street paint on a face drawn steep (RenderLook.TILE_STREET_FACE); --nostreetface
+ static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+ static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
+ static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
+@@ -482,6 +483,7 @@ func _make_tiles() -> void:
+ 	mat.set_shader_parameter("near_floor_band", RenderLook.NEAR_FLOOR_BAND)
+ 	mat.set_shader_parameter("crater_look", 1.0 if crater_look else 0.0)
+ 	mat.set_shader_parameter("street_dry", 1.0 if street_dry else 0.0)
++	mat.set_shader_parameter("street_face", 1.0 if street_face else 0.0)
+ 	mat.set_shader_parameter("scar_look", RenderLook.SCAR_LOOK)
+ 	mat.set_shader_parameter("scar_fringe", RenderLook.SCAR_FRINGE)
+ 	mat.set_shader_parameter("ice_cap", RenderLook.TILE_ICE_CAP)
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 2b983f7..457a77c 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -158,6 +158,15 @@ void vertex() {
+ #endif
+ 
+ void fragment() {
++	float sf_k = 1.0;   // the street paint's share on this face (TILE_STREET_FACE; 1 off the tile ground)
++#ifdef TILE_GROUND
++	// The face as drawn (TILE_STREET_FACE): the triangle's own normal from the drawn point's change across the screen, against the planet's up here,
++	// worked out before any branch (derivatives). 1 on a face lying flat, 0 on one standing up; the paint fades from 0.95 to 0.80.
++	vec3 sf_n = cross(dFdx(v_view), dFdy(v_view));
++	vec3 sf_up = v_view + INV_VIEW_MATRIX[3].xyz + vec3(0.0, globe_r, 0.0);
++	float sf_face = dot(sf_n, sf_n) > 0.0 ? abs(dot(normalize(sf_n), normalize(sf_up))) : 1.0;
++	sf_k = street_face > 0.5 ? smoothstep(0.80, 0.95, sf_face) : 1.0;
++#endif
+ 	// The ground's facet (Art's biome look, biome rendering window 1). Its light: the ground's normal against the sun
+ 	// (upper left, a little toward the viewer), lit facing it, shade turned from it, mid on the flat (Art's rule along the
+ 	// strip, and a slope in depth takes the light too). The normal is the ground's own, smooth across the mesh, so a tone's
+@@ -235,6 +244,7 @@ void fragment() {
+ 		if (st.a <= 0.0) {
+ 			st = block_paint(v_px, fwidth(v_px.x));   // between the streets: an avenue, or the district's paved lot
+ 		}
++		st.rgb = mix(street_road.rgb, st.rgb, sf_k);   // TILE_STREET_FACE: a face drawn steep keeps the street's road colour, not its marks and edges (a ramp: a tilt never flips it)
+ 		c = mix(c, st.rgb * tk, st.a * v_street);
+ 	}
+ 	if (v_dent < -dent_min) {
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 0921e19..bfaa5ae 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -34,6 +34,7 @@ uniform float near_floor = 1.0;        // the near ground's darkest step lifted
+ uniform float near_floor_k = 0.7;      // RenderLook.NEAR_FLOOR_K: the floor, as a share of the pixel's own mid tone's value
+ uniform float near_floor_band = 400.0; // RenderLook.NEAR_FLOOR_BAND: how far behind the fighter plane it reaches, ramped
+ uniform float street_dry = 1.0;   // RenderLook.TILE_STREET_DRY: no street paint on ground under the sea
++uniform float street_face = 1.0;   // RenderLook.TILE_STREET_FACE: no street paint on a face drawn steep
+ uniform float fore_flat_span = 60.0;   // RenderLook.FORE_FLAT_SPAN: held this far under its own height, the ground is lit flat
+ uniform float fore_tone = 1.0;   // one tone in front of the plane (RenderTileGround.fore_tone)
+ 

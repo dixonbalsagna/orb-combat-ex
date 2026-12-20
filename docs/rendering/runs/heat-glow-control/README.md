@@ -1,5 +1,7 @@
 # The ground's heat glow off: a scratch switch for VFX's next flash control (never lands)
 
+**RETIRED 2026-12-20: never a park.** A scratch switch for VFX's flash control in November, kept for reference.
+
 Rendering, 2026-11-14, at the EP's word. VFX's clash controls (`docs/vfx/runs/e7d544ea/clash-controls-and-signature.txt`) found that the crater floor's warm tone isn't the cause (`crater-floor-control/` changed nothing), and VFX's blast pieces add little. The orange floor is still in frame 1081 with both off. By code, the suspect is the ground's heat glow.
 
 `heat_glow_off.scratch.patch` (sha1 358fd474, one line of `render/shaders/terrain.gdshaderinc`) applies on main 4f06e7a3, on the GW1a look stack (`look-recut/`) and on `calm-tones/`. It's for a scratch build only.

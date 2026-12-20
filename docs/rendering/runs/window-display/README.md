@@ -1,5 +1,7 @@
 # The game's window: full screen on a desktop, a Window row to change it (A-PERF-08)
 
+**RETIRED 2026-12-20: already on main** (sprint A1; every name this diff adds is on main).
+
 Parked by Rendering on 2026-11-14 for sprint A1. The game set no window: the project file had no display section, so a desktop build opened Godot's default 1152 by 648 window, and the Steam Deck's 1280 by 800 screen wasn't filled (`docs/tools/steam-deck.md`). `window_display.diff` (sha1 4316eeb9, 79 lines, cut on main 3c2ff9ac) changes two files. It also applies on the whole A1 stack of `main.gd` (Camera, A-CODE-03, `look-recut/`, UI's grants, `world-menu-merge/`). **The project-file change waits until after GW1a lands** (the EP), so the full flash set it triggers runs once.
 
 - **`project.godot` (a grant):** a `[display]` section:

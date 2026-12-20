@@ -1,5 +1,7 @@
 # The globe ground on by default (A-RENDER-01)
 
+**RETIRED 2026-12-20: already on main** (the globe ground is the default; every name this diff adds is on main).
+
 Parked by Rendering on 2026-11-14 for sprint A1, on Orb's decision 3 (the globe ground, the crater look without the black fill and the meteor trail as defaults). It lands in its turn in GW1a ("look", after the round planet and the camera). `globe_default.diff` (sha1 54b06089, 180 lines, cut on main f391fec4) touches `render/core/main.gd` and eleven render checks in `render/tools/`. Every figure is in `docs/rendering/runs/f391fec4/globe-default-park.txt`.
 
 ## The change

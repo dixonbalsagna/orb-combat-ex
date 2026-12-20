@@ -1,5 +1,7 @@
 # Strip-ground checks keep the hand-made arena under GW1b's world flip (checks-only, for GW1b)
 
+**RETIRED 2026-12-20: already on main** (`8d8c05120`, GW1b).
+
 Rendering, 2026-11-20, on World's B-13 via the EP (`docs/world/pending/a-world-01/README.md`). GW1b flips `data/biomes/world.json` to mode `planet`. Every match that names no planet then plays planet 7, touch 3, generation 3 (`WorldDefault`, applied by the sim and, with World's host grant, by `SimHost.new_match`).
 
 Twelve of my checks pin the old strip ground (`main.strip_ground`, from `look-recut/` and `gw1a-checks/props_strip.diff`), because their rules are the hand-made arena's:

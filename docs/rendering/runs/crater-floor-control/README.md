@@ -1,5 +1,7 @@
 # The crater floor's tone off: a scratch switch for VFX's flash control (never lands)
 
+**RETIRED 2026-12-20: never a park.** A scratch switch for VFX's flash control in November, kept for reference.
+
 Rendering, 2026-11-14, at the EP's word. VFX suspects the worst second of the clash clip: a blast opens a bright orange-gold crater floor over about a third of a pane in 3 ticks (ticks 1074 to 1077, decaying over 35). `crater_floor_off.scratch.patch` (sha1 99cbbdf6, one line of `render/shaders/terrain.gdshaderinc`, applies on main 4f06e7a3) is for a scratch build only.
 
 ## What it does

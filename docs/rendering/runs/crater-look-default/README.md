@@ -1,5 +1,7 @@
 # Art's crater and scar look on by default: the black fill gone (A-RENDER-04)
 
+**RETIRED 2026-12-20: already on main**: `RenderTileGround.crater_look` is on unless `--nocraterlook` (main.gd).
+
 Parked by Rendering on 2026-11-08 and re-cut for sprint A1 on 2026-11-14, on Orb's decision 3 ("the crater look with the black fill removed" as a default, as this work has it and no wider). **It stacks on `globe-default`.** `crater_look_default.diff` (sha1 1e3108a1, 23 lines, cut on main e715c9cc with globe-default 54b06089) changes `render/core/main.gd` alone:
 - `RenderTileGround.crater_look` is on unless `--nocraterlook` (`?nocraterlook=1` on a local page);
 - the test word goes in both URL lists, next to `craterlook`, so it stacks on Tools' A-CODE-03 too.

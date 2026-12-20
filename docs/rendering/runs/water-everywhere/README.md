@@ -1,5 +1,7 @@
 # Lakes under plans.everywhere: water drawn, at the lake's level (for GW1b)
 
+**RETIRED 2026-12-20: superseded on main.** World's lake-places landed with these two tile lines, and GB-011's water window (`89106312e`) reworked them (`RenderTileField._has_pads`).
+
 Rendering, 2026-11-20, on the EP's item: Animation's `water-tile-check` (`docs/animation/pending/water-tile-check/`) found that with `plans.everywhere` on (Orb's build and GW1a), the tile field drew no water at 17 lake places, and fighters stood up to 681 units in the air over dry lake beds. World and I found the same tile cause independently. This park is **World's grant as written** (`docs/world/pending/lake-places/grant-rendering-tile-water.patch`), reviewed and gated here.
 
 `water_everywhere.diff` (sha1 d753545f, byte-identical to World's grant, two lines of `render/core/tile_field.gd`) applies on HEAD 8baf6f8a. It lands with World's `lake-places` (its code and the `lakeMax` 8 data row) in GW1b. Run records: `docs/rendering/runs/3f85bbb2/water-everywhere.txt` and `water-everywhere-dry-probe.txt`.

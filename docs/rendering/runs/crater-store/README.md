@@ -1,5 +1,7 @@
 # The store's craters drawn once, where they lie (the ripples, most likely)
 
+**RETIRED 2026-12-20: already on main** (landed in the Sunday batch, `4890bdd9f`).
+
 Parked by Rendering on 2026-11-07, from Orb's morning look ("a patterned ground patch crawling left across the hillside over a match", homework/Files/orb-shots-1107/, shots 2 and 3). **It stacks third, after `crater-clock` and `fore-profile`.** `crater_store.diff` (sha1 e4cf8fbe, 132 lines, cut on main e1397e5c with crater-clock and fore-profile applied) touches `render/core/ground_field.gd`, `render/core/tile_ground.gd` (one line), `render/shaders/tile_read.gdshaderinc` and `render/shaders/tile_vertex.gdshaderinc`. Render only, and only on the tile ground of a field world.
 
 ## Why not the crater look

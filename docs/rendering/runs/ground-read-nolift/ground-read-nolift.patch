@@ -1,0 +1,58 @@
+diff --git a/render/core/ground_field.gd b/render/core/ground_field.gd
+index 969c157..4f1ab82 100644
+--- a/render/core/ground_field.gd
++++ b/render/core/ground_field.gd
+@@ -447,9 +447,9 @@ func ground_at(S: SimState, x: float, z: float) -> float:
+ 	var i: int = int(fi)
+ 	if tile_field != null:
+ 		# The tile ground: what's drawn there, and today's marks on top, less what the tile already carries (the store's sum less its bowls: a level floor's lift).
++		# WorldStore.marksLessCarried reads that without the lift where it cancels out, and as the whole read where a groove or a height limit makes it matter.
+ 		var td: Vector3 = tile_field.dir_at(x, z, S.frame)
+-		var pp: PackedFloat64Array = WorldStore.parts(S, td.x, td.y, td.z)
+-		return tile_field.height_at(td) + offset_at(S, i, fi * SimConst.COL, z) + WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3])
++		return tile_field.height_at(td) + offset_at(S, i, fi * SimConst.COL, z) + WorldStore.marksLessCarried(S, td.x, td.y, td.z)
+ 	var j: int = (i + 1) % SimConst.NC
+ 	var a: float = S.base[i] + offset_at(S, i, fi * SimConst.COL, z)
+ 	var b: float = S.base[j] + offset_at(S, j, (fi + 1.0) * SimConst.COL, z)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 5196815..6bb0032 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -840,7 +840,7 @@ func _body_at(f, fx: float, fc: int) -> Array:
+ 	var t: float = fx / SimConst.COL - float(fc)
+ 	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
+ 	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
+-	var b: float = g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the rest of the store (_stand_ground)
++	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
+ 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
+ 	var out: Array = []
+ 	for c in [fc, fc + (1 if t >= 0.5 else -1)]:
+@@ -882,7 +882,7 @@ func _off_read(col: int, force: bool = false) -> bool:
+ ## WorldStore.heightDelta there. The strip's deform is drawn by the rows, so it isn't in either.
+ func _stand_ground(col: int, d: Vector3) -> float:
+ 	var g: float = 0.5 * (SimField.col(_S, col) + SimField.col(_S, (col + 1) % SimConst.NC))
+-	return g - WorldStore.parts(_S, d.x, d.y, d.z)[3]   # less the bowls only: the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
++	return g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, the lift not measured): the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
+ 
+ 
+ func _sim_ground(d: Vector3) -> float:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index ffdc469..0ff209c 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -753,12 +753,12 @@ func _profile(S: SimState, cam_x: float, width: float) -> void:
+ 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
+ 		var h: float = field.height_at(pd)
+ 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
+-		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added.
++		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added. WorldStore.marksLessCarried is that rest, read without the lift
++		# where the lift cancels out of it (combine(parts) - (parts[0] - parts[3]), to rounding), and as the whole read where a groove or a height limit makes the lift matter.
+ 		if h < 0.0:
+ 			_prof[k] = 0.0
+ 		elif field.field_world:
+-			var pp: PackedFloat64Array = WorldStore.parts(S, pd.x, pd.y, pd.z)
+-			_prof[k] = h + minf(WorldStore.combine(pp[0], pp[1], pp[2]) - (pp[0] - pp[3]), 0.0)
++			_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z), 0.0)
+ 		else:
+ 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
+ 	for k in range(64):
