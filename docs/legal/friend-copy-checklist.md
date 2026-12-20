@@ -69,3 +69,23 @@ An unsigned, un-notarized app is **acceptable** for this private test: one named
 Row 16's two-connection run is Windows to Windows, which is now the friend's own pairing (W4). The first Windows-to-Mac run, if a Mac copy is sent, is then the friend's, after M6.
 
 **Not needed for this copy:** the lookalike listen and track terms (RL-304, RL-305), since no music ships; the Linux start test (G23), unless the friend needs Linux.
+
+## A second outside tester, on Linux (RL-452)
+
+Orb's second friend runs Linux (NixOS), and "maximum compatibility" is the aim (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section). The gates in `outside-tester-gates.md` are per candidate commit, so most do not repeat; the rows below are what a second person adds. The note is `friend-note-linux.md`; the README lines are `friend-readme-words-linux.md`; PW-7L is the privacy block.
+
+| # | Needed | Owner |
+| :--- | :--- | :--- |
+| S1 | **Orb's yes (G8) covers both friends.** Orb's word to the EP names that two named adults get builds (no names in the repository); the approval line's scope reads "Windows, Mac and Linux" (`desktop-build-rulings.md` section 4). It ends after 30 days and is asked again | EP asks Orb |
+| S2 | **Each friend has their own private chat with Orb**, never one shared channel, so neither sees the other's name or reports (PW-9 says the people in the channel can read your report and see your name). Each channel is set up as G15 asks | Orb, Legal checks |
+| S3 | Each friend's own adult reply in their own chat (G16). Kept on Orb's private list with their name, never in the repository; the names list for the content screen (`.private/testers/names.txt`) gets the second name too (G22) | Orb |
+| S4 | **Each friend gets their own private download**, to their own account (PW-8), never a shared link; each takes the deleting promise (the note's paragraph) separately | Orb |
+| S5 | **Online matches are with Orb** (or Orb 2). Two outside friends matched with each other would each learn a stranger's internet address (PW-7); that needs both to agree first, each in their own chat, and a new Legal row | Orb |
+| S6 | The Linux package: the same commit and switch list as the other friend's copy (matches need the same list), Reduce flashing locked, no music (files left out, not only off), the online add-on's Linux library and its license texts in NOTICES, README with PW-7L and the Linux words page's run lines | Tools, Netcode |
+| S7 | The nix file (`shell.nix`) only names libraries and starts the program; nothing else is fetched; nothing from the nix libraries is bundled (a bundled library needs its license text and source link first) | Tools |
+| S8 | **G23: the friend's first start is the record.** They start the Linux program, choose Against the computer, see the flashing warning before any fight, close without starting and tell Orb. The record says "a Linux x86_64 desktop", the archive's checksum and the screen size, and no distribution name or machine details | Orb, the friend, Tools writes it |
+| S9 | **G21 for the Linux program** on a hosted Ubuntu runner (RL-454) | Tools, Camera, VFX |
+| S10 | A real two-connection online run, Linux to Windows or Mac, noting that nothing is asked and whether it connects | Netcode, Orb, QA |
+| S11 | Keep the second friend's details out of the public repository: the review note names a distribution and the first friend's machines; no further detail, and the EP may trim what is there | EP |
+
+**A browser copy as the fallback** (Orb's "maximum compatibility"): not ruled here. A tester's browser copy is its own row when Tools plans it: a private link only, the testers' web build with the flashing notice before play and Reduce flashing locked, nothing sent, and the G4 reading of that build.

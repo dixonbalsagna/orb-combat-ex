@@ -48,11 +48,13 @@ When the gates in `outside-tester-gates.md` are green, the EP asks Orb one quest
 
 ```
 date: YYYY-MM-DD
-scope: desktop test builds (Windows and Linux) for named outside testers, through a private download page only
+scope: desktop test builds (Windows, Mac and Linux) for named outside testers, through a private download only
 recorded-by: Executive Producer, on Orb's word of YYYY-MM-DD ("Orb's own words here")
 ends: 30 days after the date above, then ask again
-conditions: every gate in docs/legal/outside-tester-gates.md is green for the commit being built; the package is locked, noticed and checked; one named adult per key; nothing public
+conditions: every gate in docs/legal/outside-tester-gates.md is green for the commit being built; the package is locked, noticed and checked; one named adult per download, each with their own private chat; nothing public
 ```
+
+(RL-452, 2026-12-20: the scope line names the Mac and the private download, since the friend's copy is sent by file share, not through an itch.io page; a second tester is a second named adult, covered by this one yes if Orb's word names both, without names. The build script reads only "desktop test builds", so this changes no check.)
 
 What the testers' build script reads (and the upload script, with the page's own approval file, RL-272): `date:` (YYYY-MM-DD, must equal the typed date, 0 to 30 days old), a `scope:` line containing "desktop test builds", and a `recorded-by:` line with text. The `ends:` and `conditions:` lines are for people. The file must be committed in the commit being built.
 

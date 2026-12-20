@@ -34,7 +34,7 @@ Each block is a quoted line. PW-1 to PW-3 are rulings made earlier and are **unc
 
 ## The friend's online copy (RL-425)
 
-For the "friend online" package only, and its note (`friend-note.md`). That copy connects over the internet, so PW-1, PW-4 and PW-5 would be untrue in it: PW-7, PW-9 and PW-8 take their places. PW-2 and PW-6 are carried unchanged, and PW-3 is not used.
+For the "friend online" package only, and its note (`friend-note.md`). That copy connects over the internet, so PW-1, PW-4 and PW-5 would be untrue in it: PW-7, PW-9 and PW-8 take their places (PW-7M on a Mac, PW-7L on Linux; the last sentence is the only difference). PW-2 and PW-6 are carried unchanged, and PW-3 is not used.
 
 **PW-7. Online play** (in place of PW-1)
 
@@ -43,6 +43,10 @@ For the "friend online" package only, and its note (`friend-note.md`). That copy
 **PW-7M. Online play on a Mac** (PW-7 with its last sentence replaced; a Mac copy's README and note, RL-426)
 
 > This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player's game. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If your Mac asks whether the game may accept incoming connections, choose Allow; you can take that back in System Settings, under Network and then Firewall. If it asks about anything else, tell Orb what it said.
+
+**PW-7L. Online play on Linux** (PW-7 with its last sentence replaced; a Linux copy's README and note, RL-453)
+
+> This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player's game. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb.
 
 **PW-8. The private download** (in place of PW-5)
 

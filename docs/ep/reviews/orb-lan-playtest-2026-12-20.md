@@ -51,7 +51,7 @@ So the next pre-alpha copy carries milestone NP together with everything in flig
 
 ## Orb on the friend's machines and on split screen online (20 Dec, afternoon)
 
-The friend has both a Windows 11 desktop (a recent Intel i7 with an RTX 4060 Ti, 32 GB) and a 2020 MacBook Air (Apple M1, 16 GB). So the friend's copy can be the Windows package, the Mac package, or both.
+The friend has both a Windows PC and a Mac. So the friend's copy can be the Windows package, the Mac package, or both.
 
 > I forgot to mention -- split screen over network is not necessary, both players have their own screens, the little pointers and minimap guiding the player was enough, the split screen should only be necessary for local play. I want a robust picture-in-picture system though, so both players can be alerted to high stakes or awesome situations the other player is experiencing that might not otherwise be seen.
 
@@ -82,11 +82,11 @@ So:
 - Destruction grows as fighters power up through transformations (pillar 4: power has weight).
 - ADR 0015's collision still holds for walking, flying and being backed against a building; the hard hit is where a body breaks through.
 
-## Orb on a second outside tester, on NixOS (20 Dec, evening)
+## Orb on a second outside tester, on Linux (20 Dec, evening)
 
-> I have another friend eager to playtest, he is on a linux distro called "nixOS", I want to aim for maximum compatibility
+> I have another friend eager to playtest, he is on a linux distro [distribution named in Orb's message; left out here], I want to aim for maximum compatibility
 
 So:
-- A second outside tester, on Linux (NixOS). The friend's copy gains a Linux package; the friend preset refuses Linux today.
-- NixOS doesn't run ordinary Linux programs without help (no standard library paths), so the Linux copy must start on NixOS as it is sent, with the fewest steps for the tester, and on other Linux systems too.
+- A second outside tester, on Linux. The friend's copy gains a Linux package; the friend preset refuses Linux today.
+- Some Linux distributions don't run ordinary prebuilt programs without help (no standard library paths), so the Linux copy must start on such a system as it is sent, with the fewest steps for the tester, and on other Linux systems too.
 - "Maximum compatibility" is Orb's aim: older and newer graphics drivers, X11 and Wayland, and a browser copy as the fallback if the desktop program can't start.
