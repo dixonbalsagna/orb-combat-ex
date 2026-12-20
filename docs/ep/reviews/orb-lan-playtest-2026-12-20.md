@@ -58,3 +58,13 @@ The friend has both a Windows 11 desktop (a recent Intel i7 with an RTX 4060 Ti,
 So:
 - Over LAN or online, each screen shows only its own player's picture: no split. The partner pointers and the minimap guide the player to the partner. The split screen is for two players on one screen only.
 - A picture-in-picture for both players (online, LAN and local): a small inset that shows the partner's high-stakes or spectacular moments the player would otherwise miss. "Robust" is Orb's word.
+
+## Orb on the partner inset and its voice-line panel (20 Dec, evening)
+
+On the guided match's nudge "Your signature needs Charge. Build it up, then hold the beam to its top": "very bad phrasing".
+
+> we haven't gotten to voice lines yet but I want the PiP to be able to show off at least your co-op partners big hits against enemies, and act as an inset panel when there are voice lines. stylistically, I'd like the inset panel for voice lines to be stabilized, so show the background wherever the fighter was when the line triggered, and their face in the foreground of the inset, no motion, just a stylized inset frame showing the fighter and where they are.
+
+So:
+- The partner inset also shows off the partner's big hits against enemies, not only rare high-stakes or spectacular moments.
+- The same inset becomes the voice-line panel when voice lines arrive: stabilized, with no motion. The background is wherever the speaking fighter was when the line triggered; the fighter's face is in the foreground; a stylized inset frame around it.
