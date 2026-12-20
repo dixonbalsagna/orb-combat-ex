@@ -12,12 +12,13 @@ Narrative, 2026-12-19, on the EP's brief. Read from `docs/ui/pending/target-clic
 | Previous target, help | Switch back to the previous opponent. | Switch to the next opponent to the left. | "Back" and "previous" sound like the last one you had. |
 | Head for partner, help | Make your partner the one you are flying to. | Head for your partner instead of an opponent. | It chooses where you're headed. Pressing it doesn't move you. |
 | Taunt 1, 2, 3, help | Taunt your opponent. | Taunt your opponent. A hit cuts it short. | The one thing a player needs to know before pressing it. |
-| Partner view, help | Shows your partner for a moment. | Tap to look toward your partner. Hold to keep that view. | The press turns your own view, and a hold locks it (`dpad-taunts.md`). |
+| Partner view, name | Partner view | Partner swing | Up no longer turns your view. It swings you toward your partner (Game Design's §9.7, `docs/design/rulings-2026-12-19.md`). |
+| Partner view, help | Shows your partner for a moment. | Tap: swing toward your partner. Hold: stay with them, or go your own way. | §9.7: a tap swings once; a hold turns your lock on or off, and it starts on. |
 | How to play, Dodge line (both forms) | Dodge (tap), sprint (hold) / (toggle) | Dodge (tap), sprint (hold). Sprint off to get away. (and the toggle form) | With the Escape and Vanish lines gone, the page no longer says how to get away. |
 
 ## Kept as they are
 
-- **Names:** Auto-target; Auto-target, player 2; One opponent; Next target; Previous target; Nearest target; Auto-target on/off; Head for partner; Call partner; Partner view.
+- **Names:** Auto-target; Auto-target, player 2; One opponent; Next target; Previous target; Nearest target; Auto-target on/off; Head for partner; Call partner.
 - **Help:** Nearest target, Auto-target on/off, Call partner, and both player 2 lines.
 - **How to play:** the two removals. The touch line "Escape: swipe up on Guard" stays with the swipe.
 
