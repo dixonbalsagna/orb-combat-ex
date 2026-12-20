@@ -5,12 +5,13 @@ Encounter, for the EP's brief. Orb's copy a6e1b168, screenshot 15-22: three pack
 ## Answer: the fallen pictures keep their old ground when the course turns
 
 - **The sim isn't it.** Every felled pack body reaches the ground or goes away. Each probe below is Orb's state on today's main (9e75f17e9), 3 seeds of 9,000 ticks (2.5 minutes):
-  - One seat shooting.
+  - One seat fighting.
   - Two human seats.
-  - Bolts, blasts tapped and fully charged, Y's mediums and B's heavies.
+  - X's lights, Y's mediums and B's heavies.
   - Near the ground and up high (about 2,000 units over it).
 
   That's 180 to 400 falls a run, about 16,000 launched body-ticks with B. No felled body stays in the air 5 s, and no pack body is ever left in a state that doesn't end. A beam never fells a pack body: it lowers its hit points, which Pile-On doesn't read.
+- **Corrected the same day: the blasts.** These probes set their seats up without the game's own controls (the setup's `v2`), so RB with X or Y fell back to the plain blows: they never fired a blast, though the first version of this note said they did. The guard row below fires real blasts (bolts, tapped and fully charged) with the game's seats, and finds the same: every body a blast fells in the air lands or goes away, in about 200 ticks at most.
 - **What Orb saw is the fallen picture.** When a pack body goes away (felled by a bolt, or landed after a send), the sim parks it out of sight. The pane draws a picture of it lying where it fell (`render/core/pane_world.gd`, `_take_falls` and `_draw_fallen`, Game Design's "a knocked-out body lies where it fell"). The picture keeps two things from that moment:
   - its place on the line (x, z);
   - the ground's height there (`_fallen_at[j][2]`).
@@ -37,4 +38,11 @@ Either way it's a change Orb sees, so it goes through the look gate (ADR 0010). 
 
 ## The sim-side row
 
-Not needed for this bug, since the sim already lands every body. If the EP wants it as a guard, a horde_check row could fell bodies in the air by each attack (bolt, tapped and charged blast, Y, B) with fall flight on and off, and check each lands or goes away within 300 ticks. The probes above are its draft.
+The EP asked for it as a guard: horde_check's T36 (parked in `docs/director/pending/fallen-air-row/`). Seat 0 fights about 2,000 units up with every attack in turn (X, Y and B's blows; with RB, bolts, a tapped blast and a fully charged one), fall flight off and on. Each fall is sorted by what felled it and how. It checks that each attack fells bodies in the air, and that no felled body stays over 40 units up for 300 ticks.
+
+| State | Fall flight | Falls in the air: blows (X, Y, B) | Blasts (bolt; tapped or charged) | The longest any stayed up |
+| :--- | :--- | :--- | :--- | :--- |
+| Main's data | off | 6, 8, 5 | 8, 5 | 192 ticks |
+| Main's data | on | 6, 9, 6 | 6, 4 | 190 ticks |
+| Orb's state | off | 3, 6, 5 | 10, 5 | 212 ticks |
+| Orb's state | on | 7, 5, 6 | 10, 5 | 183 ticks |
