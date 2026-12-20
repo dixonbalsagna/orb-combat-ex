@@ -32,8 +32,15 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
 
 ## Audio and Netcode
 
-- When the strip opens a `partner` inset, the host calls `AudioCues.partner_inset(S, kind, partner_slot)`, with kind `"stakes"` or `"awesome"`. That's Audio's proposal (docs/audio/partner-inset-plan.md), and the rig reports both in its frame.
-- **Online:** the rig scores only moments from confirmed ticks. Netcode hands the rig the confirmed tick's events (or a flag on each event), and the rig never opens or shuts an inset on a predicted one. The seam is Netcode's to name. Until then the rule runs on LAN's own ticks, which are confirmed.
+- When the strip opens a partner inset of kind stakes or awesome, the host calls `AudioCues.partner_inset(S, kind, partner_slot)`, with kind `"stakes"` or `"awesome"` (Audio's names, docs/audio/partner-inset-plan.md).
+  - It calls once an inset, on the tick the frame's `open` rises from 0, never on a hold extension or an Up hold.
+  - Show-offs and the voice panel make no call.
+  - The rig reports `moment` (`"stakes"`, `"awesome"`, `"show-off"`) and `partner_slot` in the strip's frame.
+- **Online and on LAN** (both run the rollback session; LAN's final tick is about 0 to 3 behind): the rig scores only from Netcode's confirmed records, `host.net_moments()` (docs/net/confirmed-moments.md).
+  - One record per newly final tick, holding the cues of the kinds above, each seat's [stage, worn, hp, maxhp], the clash [A, D, mid], and the slams with their juggle sends.
+  - `NetMoments.cues`/`types` take the show-off cues when Encounter adds them.
+  - Off the network the list is empty, and the rig reads its own tick's events. Local split play never opens an inset anyway.
+  - `net_moments()` drains its queue on each call, so only the inset scorer calls it, once a frame. Anything else that wants the moments (a debug feed) gets them from the scorer.
 
 ## The order of parks
 
