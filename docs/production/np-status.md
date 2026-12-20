@@ -33,6 +33,7 @@ Already landed since 19 December: the new camera tilt (in the copy you played).
 | Your friend's Mac copy: plans and a 22-row checklist written, the copy not built | Tools, Netcode, Legal |
 | Fallen enemies drawn hanging in the air or sunk after the course turns (the game underneath is right) | Rendering |
 | Tougher enemies: first slice being built | Encounter, Combat |
+| Every hit in the air launches, none just drops (in that first slice) | Encounter |
 | Keep hitting a downed enemy, bounce it around, slam it: the core being designed, the poses and sounds under way | Simulation, Animation, Audio, Combat |
 
 ## Rules written, building not started
@@ -40,7 +41,6 @@ Already landed since 19 December: the new camera tilt (in the copy you played).
 | What | Who |
 | :--- | :--- |
 | Host picks the number of waves | Game Design, UI, Encounter |
-| Every hit in the air launches, none just drops | Encounter, Simulation |
 | Beams and charge-up attacks in Pile-On | Controls, Combat, Encounter, VFX |
 
 ## The bar it has to pass
