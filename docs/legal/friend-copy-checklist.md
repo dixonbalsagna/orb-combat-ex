@@ -11,11 +11,11 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 1 | Yes to downloading the add-on, asked with file name, size and source | Netcode asks, EP puts it to Orb |
 | 2 | Online path built to `online-play-terms.md` section B, with the flashing warning and "I understand, start" on **both** computers, by Host and by Join, no skip | Netcode, UI |
 | 3 | The online privacy words on screen before the first connection (section D) | UI |
-| 4 | A "friend online" package preset. Today a testers' package is exactly main, with no network and Pile-On off, so this preset has to say what it turns on. It packs `net/` and only it does; Reduce flashing locked on; no developer keys or trial switches; both players use this same copy | Tools, on the EP's list of switches |
+| 4 | A "friend online" package preset. Today a testers' package is exactly main, with no network and Pile-On off, so this preset has to say what it turns on. It packs `net/` and only it does; Reduce flashing locked on; no developer keys and nothing that switches in play (a fixed, named list built in is all right, RL-427); both players use the same commit and list | Tools, on the EP's list of switches |
 | 5 | **No music: the files left out, not only switched off.** The package takes every resource, so `audio/music/placeholder/` and `audio/music/tracks/` would ship silently today. Exclude both, keep `music.json` off, and show it from the package's own contents | Tools |
 | 6 | The add-on's license texts in NOTICES.txt and the licenses screen, version and checksum pinned (section E) | Tools |
 | 7 | Tester note, README, folder notices and permission page: the new privacy words (PW-7 to PW-9 in `privacy-words.md`), and the delivery line. Gate G10 rewritten for online play | Legal (words), Tools (in the package) |
-| 8 | Ask the friend's system. This covers **Windows only**; anything else waits | Orb |
+| 8 | The friend's system: **most likely a Mac** (49d2b3380). Confirm before building; the Mac rows are below | Orb |
 
 ## On the built copy (the candidate)
 
@@ -25,7 +25,7 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 10 | The notice before play with no route round it, Reduce flashing locked, nothing sent except as agreed (G6, G7, G10) | Tools |
 | 11 | README.txt and NOTICES.txt carry the flashing notice, the **AI line**, the privacy words and the licenses (G9). The AI line stays as it is, even with no music | Tools |
 | 12 | **Flash reading** of this copy in its locked mode, an online match on both sides included, with the pattern read (G4) | Tools, Camera, VFX, Rendering |
-| 13 | **Flash reading on the desktop program itself**, naming the package file and checksum (G21) | Tools, Camera, VFX |
+| 13 | **Flash reading on the desktop program itself**, naming the package file and checksum, on the friend's kind of computer, on a hidden screen (G21, RL-427) | Tools, Camera, VFX |
 | 14 | Accessibility record; a saved report read for names, paths, addresses and codes (G20, G13) | Accessibility; QA, Tools |
 | 15 | No deaths shown, no personal details in the repository (G11, G12, G22) | Tools |
 | 16 | One real run between two separate internet connections, noting what Windows asks; the screen words and the note checked against what the copy does, pause, Quit and Alt+F4 included | Netcode, Orb or Orb 2, QA |
@@ -40,5 +40,20 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 20 | The recorded yes to a test build for a named outside tester, asked only when the rows above are green (G8) | EP asks Orb |
 | 21 | **The friend's reply**, after reading the note and README, in the report channel: "I have read the note and the README, I am an adult." The note tells them not to play if they or anyone in their family has photosensitive epilepsy (G16). Kept on Orb's private list, never in the repository | Orb, the friend |
 | 22 | **Private download:** sent to that one person's account, never a public or "anyone with the link" address. Simplest is a file share to their account; an itch.io key also works but brings the page steps (RL-261, RL-272) | Orb |
+
+## Added for a Mac (RL-426)
+
+An unsigned, un-notarized app is **acceptable** for this private test: one named adult friend, told plainly, on their own Mac, opening only the file Orb sent. It is not acceptable for a public release, where the paid Apple account is Orb's call.
+
+| # | Needed | Owner |
+| :--- | :--- | :--- |
+| M1 | A macOS package of the same commit and switch list, ad-hoc signed, with the add-on's Mac library and its license texts; music left out as in row 5 | Tools, Netcode |
+| M2 | The note (`friend-note.md`) now carries the Mac opening steps, the plain warning, Command-Q and PW-7M. README: the Mac run steps as Tools has them, PW-7M, and report keys as a Mac has them (fn + F9) | Legal (note, words), Tools (README) |
+| M3 | On a macOS runner: the headless bench result equals the Windows build record, and the packed switches, lock and notice routes are read from the Mac package. A Windows and a Mac game staying in step has not been tried | Tools, Netcode |
+| M4 | A saved report on a Mac holds no account name, computer name or folder path. The note says the game removes them, so show it | Tools, QA |
+| M5 | G4 as row 12; G21 on the Mac program (row 13). If a runner cannot draw it, come back to Legal: someone with a Mac reads it, or the friend plays on Windows. It is not waived | Tools, Camera, VFX |
+| M6 | The friend's first start: open, choose Against the computer, see the flashing warning before any fight, close without starting, tell Orb (as G23). Then play | Orb, the friend |
+
+Row 16's two-connection run stays Windows to Windows if nobody has a Mac; the first Windows-to-Mac run is then the friend's, after M6.
 
 **Not needed for this copy:** the lookalike listen and track terms (RL-304, RL-305), since no music ships; the Linux start test (G23), unless the friend needs Linux.

@@ -30,7 +30,7 @@ The friend is an outside tester (RL-253), so every gate in `outside-tester-gates
 
 1. Orb's yes.
 2. A cleared tester: the note, their own adult reply (18 or older) and the photosensitivity line (RL-322).
-3. Both players use the same testers' copy with online added, not Orb's own build: no developer keys or trial switches, Reduce flashing locked on, and nothing the host sets can turn it off on the friend's screen.
+3. Both players use the same testers' copy with online added, not Orb's own build: no developer keys and nothing that switches in play (a fixed, named list of switches built in is all right, RL-427), Reduce flashing locked on, and nothing the host sets can turn it off on the friend's screen.
 4. The flashing warning on both computers before the first tick, by Host and by Join, with no skip.
 5. A flash reading of that exact copy, an online match screen on both sides included (G4, G21). No passing reading exists yet.
 6. The AI line (G9), and the add-on's license texts in NOTICES.txt and the licenses screen.
