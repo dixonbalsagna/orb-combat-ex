@@ -35,3 +35,8 @@ Orb's words, verbatim, typed into the homework pages.
 | Wind-ups: live demonstrations, not stills | Animation | Tools (clips show inputs) |
 | Campaign rewards: satisfying customisation much sooner than 100 games | Stand-in | Game Design |
 | Ground: the one stray long crack; harder, faster cracks with rocks and debris; broken outline worth engineering if cheap | Rendering | Stand-in (toy), VFX (debris), Research |
+
+**D-pad Up (later the same evening):**
+> "call your partner for the D-pad Up" sounds like a good use, pressing it once should align your movement towards your co-op partner, holding it should lock you into your co-op partners slice so you can both meet up. both players should be able to use it to coordinate where they go on the world, though if it works as a toggle or a one time adjustment to the camera, I'm not sure, there could be some simple ways to implement this I haven't imagined
+
+Routing: Game Design rules tap and hold, and whether each is a toggle or a one-time turn, with simple options for Orb to try. Then Controls binds it, Camera handles the split's "slice", and Encounter handles the sim side.
