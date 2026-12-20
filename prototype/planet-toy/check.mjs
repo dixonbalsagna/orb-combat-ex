@@ -30,6 +30,8 @@ for (const w of ['Home' + 'world', 'As to' + 'day']) ok(!html.includes(w), 'the 
 ok(html.includes("['Standard', function"), 'the mix that puts every setting on its everyday step is not called Standard');
 ok(html.includes('Made with AI assistance (Claude). A prototype for the team; not for a public page.'), 'the AI line is missing from the top of the page');
 // the Executive Producer, 19 December 2026: the first screen says plainly that these are not the game's own planets
+// and Legal (RL-417): the line by the code must not say the same planet comes out anywhere, which would contradict it
+ok(html.includes('The same code makes the same planet in this toy.') && !/same planet anywhere/.test(html), 'the line by the planet code does not say "in this toy"');
 ok(/<div id="top">[^]*?<p id="ownLine">These planets are shaped like the game's, but the toy makes them itself\. They are not the game's own planets, and a seed here is a different planet in the game\.<\/p>\s*<\/div>/.test(html), 'the top of the page no longer says that these are not the game\'s own planets');
 ok(/<noscript>[^<]*made with AI assistance[^<]*<\/noscript>/.test(html), 'the no-script line does not say it is made with AI assistance');
 for (const f of html.matchAll(/font(?:-size)?:\s*(\d+)px/g)) ok(Number(f[1]) >= 14, 'text smaller than 14 px: ' + f[0]);
