@@ -6,7 +6,7 @@ Netcode, 2026-12-20. Option B of `docs/net/online-options.md`, on Legal's terms 
 
 Online works like LAN play, with one change at the start. There's no list of nearby games, so the two players swap codes by private message. The host's game shows a code; the friend pastes it and their game shows a reply code; the host pastes that. The two games then connect straight to each other. From there it is the LAN match as it is today: the same warning, the same building, the same match, the same Play again.
 
-Each code is about 100 to 140 letters, so it's copied and pasted, never typed. It holds this computer's internet address and the keys for the encrypted link. It holds no home-network address.
+Each code is about 100 to 135 letters, so it's copied and pasted, never typed. It holds this computer's internet address and the keys for the encrypted link. It holds no home-network address.
 
 ## 1. How it fits the LAN path
 
@@ -25,15 +25,15 @@ A code carries only what the other game needs:
 - offer or reply;
 - the ICE user name and password;
 - the DTLS fingerprint, 32 bytes;
-- the internet address and port of each server-reflexive candidate (IPv4 7 bytes, IPv6 19);
+- the address and port of each candidate on the public internet (IPv4 7 bytes, IPv6 19): a server-reflexive one, or a host one whose address is public, as a computer's own IPv6 address can be;
 - a check value.
 
 A reply also carries 2 bytes of the offer it answers, so a reply made for an older code is caught when pasted, not after a 30-second wait.
 
 - **Letters.** Crockford base32: the digits and A to Z without I, L, O and U. It's case-blind, so chat apps that capitalise or wrap lines don't break it. A paste ignores spaces, dashes and line breaks, and reads O as 0 and I or L as 1. The card shows the code in groups of five; Copy copies it as one line.
-- **Length.** About 105 letters with one IPv4 address, about 135 with IPv4 and IPv6. A reply is 3 or 4 letters longer.
+- **Length.** Measured (park (a)): 102 letters with one IPv4 address, 131 with IPv4 and IPv6. A reply is 3 letters longer. Never more than 200: if there are more addresses than fit, the last go.
 - **Home addresses are left out (Legal B4).**
-  - Only server-reflexive candidates go in; host candidates don't. The candidate's own "related address" field is not carried either, because it holds the home address.
+  - Only candidates with a public address go in; a candidate on the home network never does. A candidate's "related address" field is not carried either, because it holds the home address.
   - The other game rebuilds a whole SDP from a fixed template and these fields. Nothing pasted is ever handed to the add-on as text (Legal B5).
   - The cost: two computers behind the same router connect only if the router loops traffic back to itself, and many don't. At home, LAN is the way to play; the `no_route` card says so.
 - **Read like any packet (Legal B5).** A pasted code is read only after these checks pass, and each failure is refused with its own reason:
@@ -63,7 +63,7 @@ A reply also carries 2 bytes of the offer it answers, so a reply made for an old
 
 `net_state` is as today, plus the states below. UI copies the code with Godot's clipboard and never logs it.
 
-**(2) Code length and letters:** about 105 to 140 letters, Crockford base32 (section 2), shown in groups of five, with a Copy button and a paste box. Never typed.
+**(2) Code length and letters:** about 100 to 135 letters, never more than 200, Crockford base32 (section 2), shown in groups of five, with a Copy button and a paste box. Never typed.
 
 **(3) Join goes straight to pasting a code?** Yes. Join on the online path is a paste box and nothing else. After the paste the joiner's game shows its reply code to send back, and waits.
 
