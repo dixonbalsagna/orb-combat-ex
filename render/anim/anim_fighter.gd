@@ -5328,6 +5328,9 @@ func _horde_strike(S: SimState, f, T: float):
 				"grade": "none", "k": _hs_n, "n": _hs_n, "closing": false, "charge": 0.0, "hand": "r" if (_hs_n % 2) == 1 else "l", "ender": false}
 		if S.tick - _jg_slam_tick <= 2:
 			args["slam"] = true   # the press said it (cue horde_blow "start", source "slam"): the piece drives down
+		if _jg_press != "":
+			args["press"] = _jg_press   # a press at a broken body: the director's piece is the one drawn
+			_jg_press = ""
 		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
 		_hs_beat = null
 		_hs_rush = null
@@ -5383,6 +5386,7 @@ func _bridges(id: String) -> bool:
 
 var _jg: Dictionary = {}            # empty: not broken. until (the hit pose's end), hit (its pose), last (the last hit pose), cur, from (the pose drawn when cur began), shot (the pose last drawn), t0, ramp (s), slam_t, down, face
 var _jg_slam_tick: int = -100       # a seat: the tick its press was said to slam
+var _jg_press: String = ""          # a seat: the piece the director drew at its last press (DirHorde.pressPiece), "" at a body that was not broken
 var _hs_rose: bool = false          # a seat: its last blow's piece in a juggle was a rising one (no rise follows a rise in the air, rulebook s05)
 var _gd_w: float = 0.0              # a bruiser's standing guard: its weight
 var _gd_jolt: float = -1.0e9        # when a guarded blow landed on it
@@ -5560,13 +5564,14 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
 	var rising: Array = J.rising
 	var M: AnimFighter = RenderAnim.fighter(S, ex.D)
 	var slam: bool = bool(args.get("slam", false))
-	if not M._jg.is_empty():
-		var from_pool: String = _pool_pick(S, f, ex, ordinal, M, slam, int(args.get("bk", 2)))
-		if from_pool != "":
-			_hs_rose = rising.has(from_pool)
-			if slam:
-				debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
-			return from_pool
+	# a press at a broken body: the director drew the piece then, from Combat's juggle pools, and its record keeps the last two at that body from coming again. It is played as it is; the rows below stand when its pieces are not baked yet
+	var named: String = AnimData.resolve_strike(pair_key, String(args.get("press", "")))
+	if AnimData.keysets.has(named):
+		_hs_rose = rising.has(named)
+		debug["press_picks"] = int(debug.get("press_picks", 0)) + 1
+		if slam:
+			debug["slam_picks"] = int(debug.get("slam_picks", 0)) + 1
+		return named
 	if slam:
 		var row: Array = J.slam_piece.get(String(f.id), {}).get(str(clampi(int(args.get("bk", 2)), 1, 3)), [])
 		if row.size() == 2:
@@ -5600,35 +5605,6 @@ func _juggle_pick(S: SimState, f, ex, ordinal: int, args: Dictionary, heavy: boo
 			got = String(near[(_hash(int(ex.n), slot, 17) + 3 * ordinal) % near.size()])
 	_hs_rose = rising.has(got)
 	return got
-
-
-## A blow at a broken body takes its piece from Combat's four juggle pools (data/combat/recipes.json: brawl.juggle.air and .ground, brawl.slam and .slam.down, by the seat's fighter), and never one of the last two that seat
-## drew at this body (Combat's hard rule; the pools are screened as strings on one body). A slam walks its pool from the first piece (B: brawl.slam, a stick down strike: brawl.slam.down); the others start at a keyed place.
-## "" when the pair's pieces are not baked yet or nothing in the pool will do: the pick before this one stands.
-func _pool_pick(S: SimState, f, ex, ordinal: int, M: AnimFighter, slam: bool, weight: int) -> String:
-	var J: Dictionary = AnimData.horde.juggle
-	var down: bool = M._height(S, ex.D) <= float(J.ground_h)
-	var pool: String = ("brawl.slam" if weight >= 3 else "brawl.slam.down") if slam else ("brawl.juggle.ground" if down else "brawl.juggle.air")
-	var rows: Array = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(f), {}).get(pool, [])
-	var n: int = rows.size()
-	if n == 0 or pair_key == "" or not AnimData.pair_ready(pair_key):
-		return ""
-	var thrown: Dictionary = M._jg.get("thrown", {})
-	var last: Array = thrown.get(slot, [])
-	var start: int = 0 if slam else (_hash(int(ex.n), slot, 17) + ordinal) % n
-	for step in range(n):
-		var id: String = AnimData.resolve_strike(pair_key, String(rows[(start + step) % n].id))
-		var ks = AnimData.keysets.get(id)
-		if ks == null or last.has(id) or (_hs_rose and J.rising.has(id)) or (down and (J.no_ground.has(id) or String(ks.get("target", "chest")) == "head")):
-			continue
-		last.push_back(id)
-		if last.size() > 2:
-			last.pop_front()
-		thrown[slot] = last
-		M._jg["thrown"] = thrown
-		debug["pool_picks"] = int(debug.get("pool_picks", 0)) + 1
-		return id
-	return ""
 
 
 # ------------------------------------------------------------------ the kept target's body cue (docs/animation/target-body.md; data/anim/horde.json "target"; wave horde1 holds hz.hold.ready and hz.hold.square)

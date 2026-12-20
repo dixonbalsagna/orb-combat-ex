@@ -6770,6 +6770,61 @@ func _jg_hash(on: bool) -> int:
 	return h
 
 
+## Blows at broken bodies, thrown by the director with the juggle on: each draws the piece its press drew.
+func _jg_press_row() -> void:
+	var S: SimState = _hz_start(7)
+	S.jugOn = true
+	var A = S.fighters[0]
+	var qi: int = -1
+	var due: int = -1
+	var want: String = ""
+	var had: Array = []
+	var presses: int = 0
+	var compared: int = 0
+	var wrong: Array = []
+	var names: Dictionary = {}
+	while main.host.ticks < 3000 and compared < 8:
+		if qi >= 0 and (S.fighters[qi].out or (S.fighters[qi].hd.phase != 2 and not DirHorde.broken(S.fighters[qi]))) and due < 0:
+			qi = -1
+		if qi < 0 and main.host.ticks > 150:
+			for i in range(SimHorde.seats, S.fighters.size()):
+				if S.fighters[i].hd.phase == 2 and not S.fighters[i].out:
+					qi = i
+					break
+		if qi >= 0 and due < 0 and int(A.hd.at) == 0 and not A.out and A.hd.phase != 7:
+			var Q = S.fighters[qi]
+			Q.x = SimWrap.wrap(A.x + 60.0)
+			Q.y = A.y
+			S.horde.mark[0] = qi
+			had = RenderAnim.fighter(S, A)._hs_pick.keys()
+			S.out.fx.clear()
+			if not DirHorde.broken(Q):
+				DirHorde._break(S, A, Q, 1 if presses % 4 != 3 else 2, 0)
+				RenderAnim.consume(S, S.out.fx)   # (its break, said as in a match)
+				S.out.fx.clear()
+			DirHorde._throwAt(S, A, 1 + presses % 3, qi)
+			RenderAnim.consume(S, S.out.fx)
+			S.out.fx.clear()
+			presses += 1
+			want = AnimData.resolve_strike(RenderAnim.fighter(S, A).pair_key, DirHorde.pressPiece(S, A))
+			due = int(A.hd.at) if int(A.hd.at) != 0 else -1
+		if due >= 0 and S.tick < due:
+			S.fighters[qi].x = SimWrap.wrap(A.x + 60.0)
+			S.fighters[qi].vx = 0.0
+		main.frame(1.0 / 60.0)
+		if due >= 0 and S.tick >= due + 2:
+			var picks: Dictionary = RenderAnim.fighter(S, A)._hs_pick
+			for key in picks:
+				if not had.has(key) and want != "":
+					compared += 1
+					names[want] = true
+					if String(picks[key]) != want:
+						wrong.append("%s for %s" % [picks[key], want])
+					break
+			due = -1
+	_expect(compared >= 8 and wrong.is_empty(), "juggle poses: %d blows at broken bodies draw the piece their press drew (%d different; wrong: %s)" % [compared, names.size(), str(wrong)])
+
+
 func _test_horde_juggle() -> void:
 	AnimData.load_every_wave()
 	var was_p: bool = RenderAnim.horde_poses
@@ -6913,39 +6968,14 @@ func _test_horde_juggle() -> void:
 	_expect(slam_b == "pr.axe_kick" and slam_y == "pz.spike_heel" and slam_r == "ru.su_heel", "juggle poses: a slam's piece drives down (B %s, a down strike %s, the Anti-hero's B %s)" % [slam_b, slam_y, slam_r])
 	_expect(not rising.has(after_rise), "juggle poses: a rising blow is not followed by another on a body in the air (%s after a rise)" % after_rise)
 	_expect(on_ground != "pr.stomp" and String(AnimData.keysets[on_ground].get("target", "chest")) != "head", "juggle poses: on a body on the ground no stomp and nothing at the head (%s)" % on_ground)
-	# a blow at a broken body takes its piece from Combat's juggle pools, never one of the seat's last two on that body
-	RenderAnim.horde_fresh(S, M)
-	M.y = floor_y + 300.0
-	_jg_cue(S, M, "horde_break", "medium", "bruiser")
-	var pools: Dictionary = DirRecipe.rec().pools[DirRecipe.poolKey(P)]
-	var off_pool: Array = []
-	var again: int = 0
-	var drawn: Array = []
-	var turns: Array = []
-	for i in range(8):
-		turns.append(["brawl.juggle.air", 300.0, {"bk": 2}])
-	for i in range(5):
-		turns.append(["brawl.juggle.ground", 0.0, {"bk": 1}])
-	turns.append(["brawl.slam", 300.0, {"slam": true, "bk": 3}])
-	turns.append(["brawl.slam.down", 300.0, {"slam": true, "bk": 2}])
-	for i in range(turns.size()):
-		ex.n = 100 + i
-		M.y = floor_y + float(turns[i][1])
-		paf._hs_rose = false
-		var id: String = paf._juggle_pick(S, P, ex, 0, turns[i][2], false, "pr.uppercut")
-		var wanted: Array = pools[turns[i][0]].map(func(row): return AnimData.resolve_strike(paf.pair_key, String(row.id)))
-		if not wanted.has(id):
-			off_pool.append("%s from %s" % [id, turns[i][0]])
-		if drawn.slice(maxi(drawn.size() - 2, 0)).has(id):
-			again += 1
-		drawn.append(id)
-	_expect(off_pool.is_empty() and again == 0, "juggle poses: %d blows at one broken body (air, ground, both slams) take Combat's pool pieces (outside theirs: %s) and none repeats one of the last two (%d did)" % [turns.size(), str(off_pool), again])
 	# every key set the data names exists
 	var missing: Array = []
 	for id in AnimData.horde.juggle.rising + AnimData.horde.juggle.no_ground:
 		if not AnimData.keysets.has(String(id)):
 			missing.append(id)
 	_expect(missing.is_empty(), "juggle poses: every key set the data lists exists (missing %s)" % str(missing))
+	# a press at a broken body: what is drawn is the piece the director drew at the press (DirHorde.pressPiece), through its own throws
+	_jg_press_row()
 	# a real press said to slam, through the director's own throw
 	S = _hz_start(7)
 	var thrown: bool = false

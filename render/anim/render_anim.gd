@@ -601,8 +601,11 @@ static func consume(S: SimState, events: Array) -> void:
 					var t_jg: float = S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0)
 					if jk == "horde_break" or jk == "horde_juggle" or jk == "horde_bounce" or jk == "horde_slam" or jk == "horde_guard" or (jk == "horde_fall" and String(e.text) == "down"):
 						fighter(S, S.fighters[who]).on_juggle(S, S.fighters[who], jk, String(e.text), String(e.source), t_jg)
-					elif jk == "horde_blow" and String(e.text) == "start" and String(e.source) == "slam":
-						fighter(S, S.fighters[who])._jg_slam_tick = int(e.tick)
+					elif jk == "horde_blow" and String(e.text) == "start":
+						var sf: AnimFighter = fighter(S, S.fighters[who])
+						sf._jg_press = DirHorde.pressPiece(S, S.fighters[who])   # the piece drawn at this press
+						if String(e.source) == "slam":
+							sf._jg_slam_tick = int(e.tick)
 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":
 					fighter(S, S.fighters[who]).on_shrug(S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0))
 				if target_body and horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_target":
