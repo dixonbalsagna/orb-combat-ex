@@ -14,8 +14,9 @@ Use these words. No keys, numbers, versions, addresses, PC names or folder paths
 | Different game files | "Couldn't start: the two PCs have different game files. Use the same copy on both." |
 | Different worlds | "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report." |
 | Wait too long | "Couldn't start: the connection between the PCs is too slow for a match." |
+| The link closes before the match | "Couldn't start: the link to your friend's PC was lost. Both of you go back and try again. If it happens again, choose Save a report." |
 
-Changes from the plan: the port line no longer names a cause the game can't know; "download" is "copy", since private builds are not downloaded; the worlds line names no report channel. **RL-343:** the card carries a **Save a report** button, which the line now names (no menu can save before a match). If the button is not built, the third sentence goes.
+Changes from the plan: the port line no longer names a cause the game can't know; "download" is "copy", since private builds are not downloaded; the worlds line names no report channel. **RL-343:** the card carries a **Save a report** button, which the line now names (no menu can save before a match). If the button is not built, the third sentence goes. **RL-433:** the "link closes before the match" row is added; its card carries **Save a report** too.
 
 The other state lines pass as written. "Out of step: ... A report was saved." shows **only if the save succeeded**; otherwise it stops after "so the match stopped."
 
