@@ -12,6 +12,8 @@ Park A of `friend-linux-plan.md`. **Built and self-tested, not yet run.**
 
 The summary names the image digests, the runner image, the program's checksum and pack hashes, and the minutes the job took. Nothing is uploaded; no port is opened or published; nothing but the exported program is mounted, read-only; `--privileged` is used only by the two `steam-run-free` steps (the compatibility environment needs a user namespace).
 
+**A probe, not a check** (it may fail without failing the job): the program is started with a window on a virtual screen (`Xvfb`) under `steam-run-free`, with `--display-driver x11 --rendering-driver opengl3`, and the run prints the program's own renderer lines. It answers one question: does the compatibility environment bring a GL stack of its own (software Mesa), or does a real NixOS have to supply it from the host's `/run/opengl-driver`? It says nothing about a real GPU.
+
 **Not proved:** graphics, sound, Wayland or X11, a GPU's driver path (`hardware.graphics.enable`), a NixOS tester's own settings and channel, and the add-on's library (it is not in this program until part 2's step 2). **One real start on NixOS does that**, and the README asks the tester for a short report.
 
 **Held by** `node tools/first-run/linux-start-check-selftest.mjs` (CI's data job): hosted runner, by hand, no remote access, no upload, no published port or writable mount, only the three images, the glibc floor, the control that must fail, one hash everywhere, both README lines tested, inputs checked, actions pinned.

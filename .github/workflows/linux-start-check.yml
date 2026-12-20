@@ -136,6 +136,13 @@ jobs:
           got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
           echo "nix-shell line (${CHANNEL}): ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
           test "${got}" = "${REFERENCE}"
+      - name: "Probe, not a check: the program draws a window under steam-run-free on a virtual screen (software GL; it says what the compatibility environment brings, not what a real GPU does)"
+        continue-on-error: true
+        run: |
+          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c "Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1"' 2>&1) || true
+          echo "probe output (the program's own lines about the renderer and any error):" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          printf '%s\n' "${out}" | grep -iE 'OpenGL|Mesa|llvmpipe|swrast|libGL|MESA-LOADER|GLX|EGL|ERROR|cannot|not found' | head -n 15 | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          printf '%s\n' "${out}" | grep -qE 'OpenGL API' && echo "PROBE: the program initialised OpenGL inside steam-run-free" | tee -a "${RUNNER_TEMP}/out/containers.txt" || echo "PROBE: no OpenGL line: either the compatibility environment brings no GL stack (a real NixOS gets it from /run/opengl-driver) or the virtual screen failed; see the lines above" | tee -a "${RUNNER_TEMP}/out/containers.txt"
       - name: Summary, and the minutes this run used
         if: always()
         run: |
