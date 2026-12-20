@@ -45,3 +45,8 @@ Routing: Game Design rules tap and hold, and whether each is a toggle or a one-t
 > I would rather the up DPad be a camera control, possibly along with a voice line and/or a PiP popup for both players, instead of causing the fighter to move anywhere. tapping once should align the player to their co-op partner, and holding for a moment should toggle a lock-on where the player's camera will keep their camera aligned on a course with their co-op partner until cancelled.
 
 Routing: Game Design re-rules §9 (camera only; no fighter movement; the hold is a toggle). Then Camera, Controls, UI (picture-in-picture), Narrative and Audio (voice line).
+
+**D-pad Up, Orb's goal (later, after asking for the swinging ring's name):**
+> Tapping D-pad Up should swing the ring toward my partner. Holding D-pad up should lock the ring to my partner. Both players should be able to independently turn this off and on, the beginning of the match should default to locked. While both are on, the normal swinging ring rules apply simultaneously to both players. When both are off, Each player's ring should be completely decoupled from the other.
+
+Routing: Game Design re-rules §9 (supersedes §9.6's lead-only control). Simulation reads what decoupled rings cost (the course is shared today). Camera, Controls, UI and Encounter wait for the ruling.
