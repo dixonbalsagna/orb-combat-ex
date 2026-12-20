@@ -15,12 +15,33 @@ Audio, 2026-12-20. A plan for Game Design's [rulings of 20 December](../design/r
 | **The slam** | a deep body hit with dirt and grit, over the crater's own sound (sized by the blow) | **new: `horde.slam`** |
 | Down for good (second landing) | the felled thud at its normal level. A light no longer drops a body, so the thud moves here | reused |
 | Bruiser guards | the guard thud, lower for a bigger body | reused |
-| Charged strikes | the fight's charge hum and full-charge sound; the hum cuts off if a pack blow spoils it | reused |
+| Charged strikes | the fight's charge hum and full-charge tick, and a new spoil sound (see below) | reused, **new: `horde.spoil`** |
 | Beam: charge, fire, the column, the signature | the fight's beam sounds | reused |
 | **Beam through a crowd** | one tearing rush for all the bodies hit in a tick, louder with more of them, not one hit a body | **new: `horde.sweep`** |
 | Waves row, result card, knock-out energy | the menu sounds that exist; no sound for energy | reused |
 
-The charge levels at 12 and 30 ticks have no sound of their own in a fight today, so Pile-On gets none. Only full charge is heard.
+## Charged strikes (Encounter's `np-c-charge`; to build once it lands)
+
+What the park does: B and the right stick's strike are held and thrown at release. A hold climbs the fight's stages (live ticks 12, 28, 46) and says `horde_charge` "start", "release" (the level) or "spoiled".
+
+**The screen's stage cues are not heard today.** `stick_stage` only sounds through the co-op set (`coop_cues.json` `enabled`), which is off on main and not a trial switch. So a hold in Pile-On would be silent unless this adds it.
+
+| Moment | Cue | Sound |
+| :--- | :--- | :--- |
+| The press | `horde_charge` "start" | **none**, so a tap sounds as it does today |
+| Level 1 reached (12 ticks) | `stick_stage` 1 | the fight's charge hum (`charge.hum`) starts |
+| Level 2, when the hold can go higher | `stick_stage` 2 | one quiet tick (`charge.tick.light`) |
+| Top: level 3, or the most the fighter has | `stick_stage` at min(count, 3) | the fight's full-charge tick (`charge.tick.heavy`), once a hold, "[charged]" |
+| A stage the energy can't pay | `stick_stage` "capped" | the dull knock (`grip.refuse`) |
+| Release | `horde_charge` "release" | the hum is cut. No sound of its own: the blow is the sound |
+| The charged blow lands | its damage | level 1 as a heavy is now; level 2 +1 dB and a little lower; level 3 +2 dB and lower still |
+| Spoiled | `horde_charge` "spoiled" | the hum is cut; **new `horde.spoil`**, a short falling fizzle and a dull thump, "[charge lost]" |
+
+- The hum is under a second long. A longer hold goes quiet after the full tick, as a fight's does.
+- If the co-op set is ever switched on, its stage ticks play and these two ticks stand down.
+- Everything sits in a `charge` block of `horde_cues.json` (a Tools schema grant). With `charge.enabled` off, no cue comes and nothing changes.
+- Checks, on real voices: a tap adds no sound; one hum, one full tick and one spoil a hold; no hum left after a release or spoil; a level 3 hit measures louder than a tap; main unchanged.
+- **UI needs** a string for "[charge lost]" (class `horde.spoil`).
 
 ## Keeping a crowd readable
 
@@ -59,4 +80,4 @@ If the break reuses `horde_fall` "sent" and "launched" instead, say so: today's 
 
 - **The felled thud is still Orb's pick** (old or new, `fell-vs-chunky`). It now also carries the bounce and the down, so the pick matters more.
 - **For Orb after the first build:** does the climbing pitch read as a combo, or as a toy? If a toy, the steps come out and only the level rises.
-- **To check on the build, not assumed:** that a charged strike in Pile-On sends the same charge cues a fight does.
+- **Checked against the park:** a charged strike in Pile-On does not send the fight's B-charge cues (`windup` "charge", `charge_full`), so the Pile-On mapper plays the hum and tick itself, from the cues above.
