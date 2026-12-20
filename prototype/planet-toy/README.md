@@ -62,7 +62,7 @@ It is for judging the settings: which are worth having, what their steps should 
 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
-| Rivers | None, Few, **Some**, Many | Built in the game |
+| Rivers | None, Few, **Some**, Many | Written in the game, switched off |
 | Lakes | None, Few, **Normal**, Many | Built in the game |
 
 ### Cities and towns
@@ -94,6 +94,18 @@ A rolled setting lands on its everyday step 40% of the time and on any step othe
 - **Invented for the toy:** the seven continent shapes, the six rules for where ranges form, megacities, roads between places, the great landmark, old craters, and every number behind them.
 - **Guaranteed by the toy, and worth keeping in the game:** the share of land and the share of mountains are what the step asks for, on every seed. No place, built-up ground or road is ever put in the sea, in a lake, in a river or on the ice. A place that cannot be placed is reported, not squeezed in.
 - **Not the game:** the map is coarse (512 by 256 places for the whole planet), the strip is not to scale, and there is no fight.
+
+## What the settings would cost the game
+
+World read every setting on 19 December 2026. None is one the game's generator could never honour. These have a cost:
+
+- **How tall and rugged:** Towering with Mountainous leaves fewer places than asked: the ring the fight flies has a limit on slope, and steep ground holds no city.
+- **Number of cities:** Buildings are most of the work at the start of a match: about 3,000 on a medium planet, a start of 7 to 9 seconds. Twenty-four cities add to that. Not measured.
+- **Number of megacities:** Four megacities could double or triple the buildings, and so the wait at the start. Not measured.
+- **One great landmark:** On the line a fight flies, a building is a box one lane deep. A truly huge landmark is scenery off that line, or new work on what fighters can hit.
+- **How worn the world is:** An old battlefield is thousands of craters made before the match. They need a cap.
+
+World is also parking a fix that keeps buildings off ice and mountains in the game, so the toy's rule holds there too. Rivers are written in the game and switched off; an earlier copy of this page called them built.
 
 ## Rough edges and open questions
 

@@ -99,6 +99,20 @@ World's own read: "Variety inside places is thin: one archetype for all cities, 
 | 4.4 | **A planet code** | Seed and steps as one short code; the same code is the same planet on every PC and in a replay | World, Netcode, Legal | S |
 | 4.5 | **Loading that says what it is doing** | A planet with rivers, roads and more places takes longer to make. The wait shows its steps | UI, Performance | S |
 
+## What the settings would cost: World's read of the toy
+
+World read every setting in the planet toy on 19 December, relayed by the Executive Producer. **None is one the generator could never honour.** Five carry a cost, and each lands on a park above.
+
+| Setting | The cost (World) | What it means for the plan |
+| :--- | :--- | :--- |
+| **Megacities, and 24 cities** | Buildings are most of the work at the start of a match: about 3,000 on a medium planet, a start of 7 to 9 seconds. Four megacities could double or triple that. Not measured | 3.3 starts with a measure of the start, and Performance sets what a planet may cost before megacities get a count above one. 4.5, a wait that shows its steps, matters more |
+| **One great landmark** | On the fight's line a building is a box one lane deep. A truly huge landmark is scenery off the line, or new collision work | Scenery first: a great landmark stands beside the line and is seen, not hit. One that can be hit is its own brief, after ADR 0015's buildings |
+| **Towering with Mountainous** | The ring's slope limit and steep ground mean fewer places than asked | The tool says so, as the toy does: "You asked for N. This planet has room for M." That line belongs in 4.2 |
+| **Old battlefield** | Thousands of pre-made craters need a cap | A cap in 3.7's "how worn" dial, set with Rendering against stage 2's ground, which has to keep them |
+| **Rivers** | Written and switched off. The toy's notes called them built; that line is fixed | 3.4 stands as written |
+
+World is also parking a fix that keeps buildings off ice and mountains, so the toy's rule (no place on ice or a peak) holds in the game. It belongs with stage 1's parks and their one golden window.
+
 ## Beside the plan: Orb's other items of 19 December
 
 They are routed already and are not world generation, but they touch the same ground, so their owners should know this plan exists.

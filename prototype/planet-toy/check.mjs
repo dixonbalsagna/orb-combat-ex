@@ -41,10 +41,15 @@ ok(!/opacity|globalAlpha|transition|animation:|blur\(/.test(html), 'the page fad
 // 2. the settings themselves
 ok(PT.SETTINGS.length === 25, 'the toy has ' + PT.SETTINGS.length + ' settings, not 25 (24 and the great landmark\'s own switch)');
 ok(PT.SETTINGS.filter((s) => s.main).length === 6, 'the toy does not put exactly six settings up front');
+// World's read of the toy, 19 December 2026: rivers are written in the game and switched off, not built; five settings carry a cost
+ok(PT.SETTINGS.every((s) => ['built', 'off', 'dial', 'new'].includes(s.today)) && PT.SETTINGS.find((s) => s.id === 'rivers').today === 'off', 'a setting does not say where it stands in the game today, or rivers are called built');
+ok(['cities', 'megas', 'rugged', 'great', 'worn'].every((id) => (PT.SETTINGS.find((s) => s.id === id).cost || '').length > 30) && PT.SETTINGS.filter((s) => s.cost).length === 5, 'World\'s costs are not on the five settings they belong to');
 for (const s of PT.SETTINGS) {
   ok(PT.GROUPS.some((g) => g.id === s.group), s.id + ': no such group');
   if (!s.number) ok(s.def >= 0 && s.def < s.steps.length && s.steps.length >= 2, s.id + ': its everyday step is not one of its steps');
   ok(readme.includes(s.name), 'README.md does not name the setting "' + s.name + '"');
+  if (s.cost) ok(readme.includes(s.cost), 'README.md does not carry World\'s cost for ' + s.name);
+  if (s.id === 'rivers') ok(/\| Rivers \|[^\n]*\| Written in the game, switched off \|/.test(readme) && !/\| Rivers \|[^\n]*Built in the game/.test(readme), 'README.md still calls rivers built in the game');
   if (!s.number) for (const st of s.steps) ok(readme.includes(st), 'README.md does not name the step "' + st + '" of ' + s.name);
 }
 
