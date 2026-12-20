@@ -1,0 +1,22 @@
+#!/bin/sh
+# mkgates.sh: the beam-gap park's gate record (Simulation, 2026-12-21).
+N="$SP/r4"; O="$N/out"
+cmpl() { grep -E "$3" "$O/$1.txt" > "$N/a.cmp"; grep -E "$3" "$O/$2.txt" > "$N/b.cmp"; echo "$1 vs $2: $(wc -l < "$N/a.cmp") and $(wc -l < "$N/b.cmp") lines, $(diff "$N/a.cmp" "$N/b.cmp" | grep -c '^<') differ"; }
+echo "The beam stream's lone segment (docs/sim/pending/beam-gap), 2026-12-21. Trees of 13aac01e8: m HEAD; h = m + the new row only (it must fail); k = m + beam-gap.patch; o0 and o: m and k in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority. The probe that found it: scripts/bsg.gd.txt."
+echo; echo "== The probe on HEAD (bsg.gd: today's dist against the flight, a beam fired level in the air, stages 1 to 6, a snap and a held beam)"
+grep "^BSG" "$SP/r3/out/m_bsg.txt"
+echo; echo "== The new row"
+for t in h_bsc k_bsc o_bsc; do echo "-- $t"; grep "lone segment" "$O/$t.txt"; grep "BEAM SEGMENTS" "$O/$t.txt"; done
+echo; echo "== Every hash is HEAD's"
+cmpl m_tr k_tr '^TRACE'; cmpl o0_tr o_tr '^TRACE'
+grep -h "^HASH TRACE" "$O/m_tr.txt" "$O/k_tr.txt" "$O/o0_tr.txt" "$O/o_tr.txt"
+echo; echo "== beam_trial_check in Orb's state (a main-data check: its first row is 'the switch is off on main'): HEAD's FAIL lines and this patch's, compared"
+grep "^FAIL" "$O/o0_btc.txt" > "$N/a.cmp"; grep "^FAIL" "$O/o_btc.txt" > "$N/b.cmp"; echo "HEAD $(wc -l < "$N/a.cmp") FAIL lines, the patch $(wc -l < "$N/b.cmp"); $(diff "$N/a.cmp" "$N/b.cmp" > /dev/null && echo identical, numbers too || echo DIFFERENT)"
+echo; echo "== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines and h_bsc's are what they must show"
+cat "$N/lA.log" "$N/lB.log" "$N/lC.log" "$N/lD.log" | grep -v "QUEUE DONE" | grep -v "^FAIL  \(the \|a \|one \|health\|two \|holding\|M1\|\.\.\.\|M3\)" 
+echo; echo "== Verdicts"
+echo "parity: $(grep -c '^ok ' "$O/k_parity.txt") ok, $(grep -c '^FAIL' "$O/k_parity.txt") FAIL; $(grep -h 'golden check passed' "$O/k_parity.txt")"
+grep -h "determinism passed" "$O/k_det.txt" | sed 's/^/determinism: /'
+grep -h "^HORDE:" "$O/k_horde.txt" | sed 's/^/horde_check main: /'
+grep -h "^HORDE:" "$O/o_horde.txt" | sed 's/^/horde_check Orb state --trial: /'
+echo "-- the CI data job (43 node steps of ci.yml's data job) on a one-commit copy of 446ddeff6 with the patch: $(grep -c 'exit 0:' "$N/dj.log") of 43 exit 0"

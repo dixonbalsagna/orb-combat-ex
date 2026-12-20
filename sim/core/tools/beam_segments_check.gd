@@ -15,6 +15,8 @@ extends SceneTree
 ##     a stream bent through a tower damages it, where the same stream held steady passes over it and leaves it whole; the places it has
 ##     carved and its spent segments carving on are in the gameplay hash
 ##   - a computer match with the stream on replays bit for bit through text
+##   - a lone segment touches what it flew past: a snap (a hold of one tick) at stages 2 and 6, and a held beam, fired level, touch every
+##     body along their line, on it and 0.9 of the touch off it, from 20 units out (Encounter's near-origin gap, 2026-12-21)
 ## The helpers follow Encounter's beam_trial_check.gd (the two in the air, the stick beam's intents).
 ##   godot --headless --path . --script res://sim/core/tools/beam_segments_check.gd [-- --ci]
 ## --ci is CI's size: four meets in place of nine, one computer match in place of two; every row as at full size.
@@ -414,6 +416,58 @@ func _followsTrial() -> void:
 	ok(got == [true, false, true, false, false, true] and hTrial == hSeg and hTrial != hOn, "the stream follows the beam trial: trial on, a match with no setup key has it (%s), its own false keeps it off (%s); trial off, off (%s), its own true on (%s); the replay header reads the same (%s)" % [str(got[0]), str(got[1]), str(got[3]), str(got[5]), str(hTrial == hSeg and hTrial != hOn)])
 
 
+## A beam fired level from a body 2,000 over the ground, its hold of `hold` ticks, stepped by SimBeamSeg.step alone: the bodies along its line
+## (20 to 1,500 units out, on it and 0.9 of the touch off it) that no tick both reached and found inside (SimBeamSeg.reached, dist). Returns
+## [missed, bodies, the first missed's distance or -1, sv, the touch].
+func _lone(stage: int, hold: int) -> Array:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"intro": false, "horde": false, "beamSeg": true})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	A.y = WorldTerrain.groundY(S, A.x) + 2000.0
+	D.x = SimWrap.wrap(A.x + 8000.0 * A.face)
+	D.y = A.y
+	A.ki = 100.0
+	DirBeamSpace.fire(S, A, stage)
+	var b = S.beams[S.beams.size() - 1]
+	if not b.segOn:
+		SimCore.dispose(S)
+		return [-1, 0, -1.0, 0.0, 0.0]
+	if hold > 1:
+		b.holdT = hold
+		b.emitLeft = hold - 1
+	var r: float = b.hw + float(DirBeamSpace.cfg().bodyR)
+	var pts: Array = []
+	var d: float = 20.0
+	while d <= 1500.0:
+		pts.append([d, 0.0])
+		pts.append([d, 0.9 * r])
+		d += 10.0
+	var hit := PackedByteArray()
+	hit.resize(pts.size())
+	var ux: float = b.aimX
+	var uy: float = b.aimY
+	for t in range(60):
+		SimBeamSeg.step(S, b)
+		if SimBeamSeg.count(b) == 0:
+			break
+		for q in range(pts.size()):
+			var px: float = ux * pts[q][0] - uy * pts[q][1]
+			var py: float = uy * pts[q][0] + ux * pts[q][1]
+			if SimBeamSeg.reached(b, px, py) and SimBeamSeg.dist(b, px, py) <= r:
+				hit[q] = 1
+	var missed: int = 0
+	var first: float = -1.0
+	for q in range(pts.size()):
+		if hit[q] == 0:
+			missed += 1
+			if first < 0.0:
+				first = pts[q][0]
+	var out: Array = [missed, pts.size(), first, b.sv, r]
+	SimCore.dispose(S)
+	return out
+
+
 func _initialize() -> void:
 	_run_all.call_deferred()
 
@@ -518,6 +572,13 @@ func _run_all() -> void:
 		reps.append("seed %d: %s, %d stream beams%s" % [rs, "replays" if bool(rp[0]) else "DIFFERS", int(rp[1]), "" if rp[2] == "" else " (" + String(rp[2]) + ")"])
 		rs += 1
 	ok(repOk and repSegs > 0, "a computer match with the stream on replays bit for bit through text (%s)" % "; ".join(reps))
+	var lone: Array = []
+	var loneOk: bool = true
+	for c in [[2, 1], [6, 1], [2, 20]]:
+		var lr: Array = _lone(int(c[0]), int(c[1]))
+		loneOk = loneOk and int(lr[0]) == 0 and int(lr[1]) > 0
+		lone.append("stage %d, a hold of %d: %d of %d missed%s (%.0f units a tick, the touch %.0f)" % [int(c[0]), int(c[1]), int(lr[0]), int(lr[1]), "" if float(lr[2]) < 0.0 else ", the first at %.0f" % float(lr[2]), float(lr[3]), float(lr[4])])
+	ok(loneOk, "a lone segment touches what it flew past: every body along a snap's line and a held beam's is reached and inside on some tick (%s)" % "; ".join(lone))
 	ok(capOver == 0 and maxSeen > 0 and maxSeen <= 60, "the segment count never exceeds the cap or the hold, in every row and the computer matches (the most %d; over on %d ticks)" % [maxSeen, capOver])
 	DirBeamSpace.setForce(-1)
 	print("\nbeam_segments_check: %s (%d checks)" % ["passed" if fails == 0 else "%d failed" % fails, checks])

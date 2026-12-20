@@ -1,0 +1,114 @@
+"""gap_edit.py <tree> [--row-only]: the beam stream's near-origin gap (Encounter's note via the EP, 2026-12-21). SimBeamSeg.dist counts a lone
+segment (no segment emitted just before or after it alive) as the piece it flew this tick, not its point: a snap's single segment jumps 100 to
+300 units a tick, wider than its touch, so a body it flew past was never inside on the tick the front reached it. beam_segments_check gains
+the row. --row-only writes the row alone (to show it fails on HEAD's code). Each edit must match exactly once."""
+import sys
+
+T = sys.argv[1].rstrip("/") + "/"
+rowOnly = "--row-only" in sys.argv
+
+
+def edit(path, pairs):
+    p = T + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for old, new in pairs:
+        n = s.count(old)
+        if n != 1:
+            sys.exit("%s: %d matches for %r" % (path, n, old[:90]))
+        s = s.replace(old, new)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("edited", path, len(pairs))
+
+
+if not rowOnly:
+    edit("sim/core/beam_seg.gd", [
+        ("## A body is inside when it is within the beam's half-width (plus the trial's body radius) of the chain: of the piece between any two\n"
+         "## segments emitted one after the other, or of a lone segment. The front has reached him once the front is as far out as he is, on his side.\n",
+         "## A body is inside when it is within the beam's half-width (plus the trial's body radius) of the chain: of the piece between any two\n"
+         "## segments emitted one after the other, or of the way a lone segment flew this tick (a snap's one segment jumps 100 to 300 units a tick,\n"
+         "## wider than its touch, so its point alone would pass a body unseen). The front has reached him once the front is as far out as he is, on\n"
+         "## his side.\n"),
+        ("## The distance from (px, py) (from the origin) to the chain: the nearest of its pieces (two segments emitted one after the other) and its\n"
+         "## lone segments. INF with none.\n",
+         "## The distance from (px, py) (from the origin) to the chain: the nearest of its pieces (two segments emitted one after the other) and its\n"
+         "## lone segments, each as the way it flew this tick (a segment emitted this step, still at the muzzle, as its point). Read right after\n"
+         "## step (DirBeamSpace.touch, DirHorde.beamTouch). INF with none.\n"),
+        ("\t\tif not linked and not prev:\n"
+         "\t\t\tbest = minf(best, SimDetMath.hypot(px - ax, py - ay))\n",
+         "\t\tif not linked and not prev:\n"
+         "\t\t\tif float(b.segT) - b.seg[o + 4] >= 1.0:   # flown: the way it flew this tick, from where it was (its velocity is fixed, so that's one step back)\n"
+         "\t\t\t\tbest = minf(best, _toPiece(px, py, ax - b.seg[o + 2], ay - b.seg[o + 3], ax, ay))\n"
+         "\t\t\telse:\n"
+         "\t\t\t\tbest = minf(best, SimDetMath.hypot(px - ax, py - ay))\n"),
+    ])
+
+edit("sim/core/tools/beam_segments_check.gd", [
+    ("##   - a computer match with the stream on replays bit for bit through text\n",
+     "##   - a computer match with the stream on replays bit for bit through text\n"
+     "##   - a lone segment touches what it flew past: a snap (a hold of one tick) at stages 2 and 6, and a held beam, fired level, touch every\n"
+     "##     body along their line, on it and 0.9 of the touch off it, from 20 units out (Encounter's near-origin gap, 2026-12-21)\n"),
+    ("func _initialize() -> void:\n",
+     "## A beam fired level from a body 2,000 over the ground, its hold of `hold` ticks, stepped by SimBeamSeg.step alone: the bodies along its line\n"
+     "## (20 to 1,500 units out, on it and 0.9 of the touch off it) that no tick both reached and found inside (SimBeamSeg.reached, dist). Returns\n"
+     "## [missed, bodies, the first missed's distance or -1, sv, the touch].\n"
+     "func _lone(stage: int, hold: int) -> Array:\n"
+     "\tvar S := SimCore.createSim()\n"
+     "\tSimCore.newMatch(S, 4, {\"p1\": true, \"p2\": true}, {\"intro\": false, \"horde\": false, \"beamSeg\": true})\n"
+     "\tvar A = S.fighters[0]\n"
+     "\tvar D = S.fighters[1]\n"
+     "\tA.y = WorldTerrain.groundY(S, A.x) + 2000.0\n"
+     "\tD.x = SimWrap.wrap(A.x + 8000.0 * A.face)\n"
+     "\tD.y = A.y\n"
+     "\tA.ki = 100.0\n"
+     "\tDirBeamSpace.fire(S, A, stage)\n"
+     "\tvar b = S.beams[S.beams.size() - 1]\n"
+     "\tif not b.segOn:\n"
+     "\t\tSimCore.dispose(S)\n"
+     "\t\treturn [-1, 0, -1.0, 0.0, 0.0]\n"
+     "\tif hold > 1:\n"
+     "\t\tb.holdT = hold\n"
+     "\t\tb.emitLeft = hold - 1\n"
+     "\tvar r: float = b.hw + float(DirBeamSpace.cfg().bodyR)\n"
+     "\tvar pts: Array = []\n"
+     "\tvar d: float = 20.0\n"
+     "\twhile d <= 1500.0:\n"
+     "\t\tpts.append([d, 0.0])\n"
+     "\t\tpts.append([d, 0.9 * r])\n"
+     "\t\td += 10.0\n"
+     "\tvar hit := PackedByteArray()\n"
+     "\thit.resize(pts.size())\n"
+     "\tvar ux: float = b.aimX\n"
+     "\tvar uy: float = b.aimY\n"
+     "\tfor t in range(60):\n"
+     "\t\tSimBeamSeg.step(S, b)\n"
+     "\t\tif SimBeamSeg.count(b) == 0:\n"
+     "\t\t\tbreak\n"
+     "\t\tfor q in range(pts.size()):\n"
+     "\t\t\tvar px: float = ux * pts[q][0] - uy * pts[q][1]\n"
+     "\t\t\tvar py: float = uy * pts[q][0] + ux * pts[q][1]\n"
+     "\t\t\tif SimBeamSeg.reached(b, px, py) and SimBeamSeg.dist(b, px, py) <= r:\n"
+     "\t\t\t\thit[q] = 1\n"
+     "\tvar missed: int = 0\n"
+     "\tvar first: float = -1.0\n"
+     "\tfor q in range(pts.size()):\n"
+     "\t\tif hit[q] == 0:\n"
+     "\t\t\tmissed += 1\n"
+     "\t\t\tif first < 0.0:\n"
+     "\t\t\t\tfirst = pts[q][0]\n"
+     "\tvar out: Array = [missed, pts.size(), first, b.sv, r]\n"
+     "\tSimCore.dispose(S)\n"
+     "\treturn out\n"
+     "\n"
+     "\n"
+     "func _initialize() -> void:\n"),
+    ("\tok(capOver == 0 and maxSeen > 0 and maxSeen <= 60, ",
+     "\tvar lone: Array = []\n"
+     "\tvar loneOk: bool = true\n"
+     "\tfor c in [[2, 1], [6, 1], [2, 20]]:\n"
+     "\t\tvar lr: Array = _lone(int(c[0]), int(c[1]))\n"
+     "\t\tloneOk = loneOk and int(lr[0]) == 0 and int(lr[1]) > 0\n"
+     "\t\tlone.append(\"stage %d, a hold of %d: %d of %d missed%s (%.0f units a tick, the touch %.0f)\" % [int(c[0]), int(c[1]), int(lr[0]), int(lr[1]), \"\" if float(lr[2]) < 0.0 else \", the first at %.0f\" % float(lr[2]), float(lr[3]), float(lr[4])])\n"
+     "\tok(loneOk, \"a lone segment touches what it flew past: every body along a snap's line and a held beam's is reached and inside on some tick (%s)\" % \"; \".join(lone))\n"
+     "\tok(capOver == 0 and maxSeen > 0 and maxSeen <= 60, "),
+])
+print("gap edit applied" + (" (the row only)" if rowOnly else ""))

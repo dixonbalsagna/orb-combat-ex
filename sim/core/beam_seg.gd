@@ -11,7 +11,9 @@ extends RefCounted
 ## with, so a turned beam bends.
 ##
 ## A body is inside when it is within the beam's half-width (plus the trial's body radius) of the chain: of the piece between any two
-## segments emitted one after the other, or of a lone segment. The front has reached him once the front is as far out as he is, on his side.
+## segments emitted one after the other, or of the way a lone segment flew this tick (a snap's one segment jumps 100 to 300 units a tick,
+## wider than its touch, so its point alone would pass a body unseen). The front has reached him once the front is as far out as he is, on
+## his side.
 ## Two fronts that close within both half-widths during a tick, or a front inside the other beam (the trial's lit meets), start the struggle
 ## where they met; the beams then hold still, cut at the meeting place.
 ##
@@ -340,7 +342,8 @@ static func _turn(S: SimState, b) -> void:
 
 
 ## The distance from (px, py) (from the origin) to the chain: the nearest of its pieces (two segments emitted one after the other) and its
-## lone segments. INF with none.
+## lone segments, each as the way it flew this tick (a segment emitted this step, still at the muzzle, as its point). Read right after
+## step (DirBeamSpace.touch, DirHorde.beamTouch). INF with none.
 static func dist(b, px: float, py: float) -> float:
 	var n: int = count(b)
 	var best: float = INF
@@ -354,7 +357,10 @@ static func dist(b, px: float, py: float) -> float:
 			best = minf(best, _toPiece(px, py, ax, ay, b.seg[o + STRIDE], b.seg[o + STRIDE + 1]))
 		var prev: bool = j > 0 and b.seg[o + 4] == b.seg[o - STRIDE + 4] + 1.0
 		if not linked and not prev:
-			best = minf(best, SimDetMath.hypot(px - ax, py - ay))
+			if float(b.segT) - b.seg[o + 4] >= 1.0:   # flown: the way it flew this tick, from where it was (its velocity is fixed, so that's one step back)
+				best = minf(best, _toPiece(px, py, ax - b.seg[o + 2], ay - b.seg[o + 3], ax, ay))
+			else:
+				best = minf(best, SimDetMath.hypot(px - ax, py - ay))
 	return best
 
 

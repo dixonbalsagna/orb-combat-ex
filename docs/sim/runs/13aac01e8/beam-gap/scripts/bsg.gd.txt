@@ -1,0 +1,97 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-21, the beam stream's near-origin gap): a beam in space fired level from a body in the air, stepped by
+## SimBeamSeg.step alone. Bodies stand along its line, from 20 units to 1,500 out, on it and 0.9 of the touch radius off it. A body counts as
+## touched when, on some tick, the front has reached it and it's inside: the chain's distance today (SimBeamSeg.dist), and the same with a
+## lone segment's flight this tick (the proposed fix, computed here). Stages 1 to 6, a snap (a hold of 1 tick) and a held beam (20 ticks).
+## Prints "BSG stage <st> hold <h>: <n> bodies, missed today <a>, missed with the flight <b> | first missed today at <d>".
+
+func _distFlight(b, px: float, py: float) -> float:
+	var n: int = SimBeamSeg.count(b)
+	var S5: int = SimBeamSeg.STRIDE
+	var best: float = INF
+	for j in range(n):
+		var o: int = j * S5
+		var ax: float = b.seg[o]
+		var ay: float = b.seg[o + 1]
+		var linked: bool = false
+		if j + 1 < n and b.seg[o + S5 + 4] == b.seg[o + 4] + 1.0:
+			linked = true
+			best = minf(best, SimBeamSeg._toPiece(px, py, ax, ay, b.seg[o + S5], b.seg[o + S5 + 1]))
+		var prev: bool = j > 0 and b.seg[o + 4] == b.seg[o - S5 + 4] + 1.0
+		if not linked and not prev:
+			if float(b.segT) - b.seg[o + 4] >= 1.0:
+				best = minf(best, SimBeamSeg._toPiece(px, py, ax - b.seg[o + 2], ay - b.seg[o + 3], ax, ay))
+			else:
+				best = minf(best, SimDetMath.hypot(px - ax, py - ay))
+	return best
+
+
+func _case(st: int, hold: int) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"intro": false, "horde": false, "beamSeg": true})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	A.y = WorldTerrain.groundY(S, A.x) + 2000.0
+	D.x = SimWrap.wrap(A.x + 8000.0 * A.face)
+	D.y = A.y
+	A.ki = 100.0
+	DirBeamSpace.fire(S, A, st)
+	var b = S.beams[S.beams.size() - 1]
+	if not b.segOn:
+		print("BSG stage %d: no stream (segOn false)" % st)
+		SimCore.dispose(S)
+		return
+	if hold > 1:
+		b.holdT = hold
+		b.emitLeft = hold - 1
+	var r: float = b.hw + float(DirBeamSpace.cfg().bodyR)
+	var pts: Array = []
+	var d: float = 20.0
+	while d <= 1500.0:
+		pts.append([d, 0.0])
+		pts.append([d, 0.9 * r])
+		d += 10.0
+	var old := PackedByteArray()
+	old.resize(pts.size())
+	var neu := PackedByteArray()
+	neu.resize(pts.size())
+	var ux: float = b.aimX
+	var uy: float = b.aimY
+	for t in range(60):
+		SimBeamSeg.step(S, b)
+		if SimBeamSeg.count(b) == 0:
+			break
+		for q in range(pts.size()):
+			var px: float = ux * pts[q][0] - uy * pts[q][1]
+			var py: float = uy * pts[q][0] + ux * pts[q][1]
+			if not SimBeamSeg.reached(b, px, py):
+				continue
+			if SimBeamSeg.dist(b, px, py) <= r:
+				old[q] = 1
+			if _distFlight(b, px, py) <= r:
+				neu[q] = 1
+	var mo: int = 0
+	var mn: int = 0
+	var first: float = -1.0
+	for q in range(pts.size()):
+		if old[q] == 0:
+			mo += 1
+			if first < 0.0:
+				first = pts[q][0]
+		if neu[q] == 0:
+			mn += 1
+	print("BSG stage %d hold %d: sv %.0f, r %.0f; %d bodies, missed today %d, missed with the flight %d | first missed today at %.0f" % [st, hold, b.sv, r, pts.size(), mo, mn, first])
+	SimCore.dispose(S)
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	DirBeamSpace.setForce(1)
+	if not DirBeamSpace.on():
+		DirBeamMove.setForce(1)
+		DirBeamAim.setForce(1)
+	for st in range(1, 7):
+		for h in [1, 20]:
+			_case(st, h)
+	print("BSG done")
+	quit(0)

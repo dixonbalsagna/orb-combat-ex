@@ -1,0 +1,82 @@
+The beam stream's lone segment (docs/sim/pending/beam-gap), 2026-12-21. Trees of 13aac01e8: m HEAD; h = m + the new row only (it must fail); k = m + beam-gap.patch; o0 and o: m and k in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority. The probe that found it: scripts/bsg.gd.txt.
+
+== The probe on HEAD (bsg.gd: today's dist against the flight, a beam fired level in the air, stages 1 to 6, a snap and a held beam)
+BSG stage 1 hold 1: sv 100, r 85; 298 bodies, missed today 116, missed with the flight 0 | first missed today at 20
+BSG stage 1 hold 20: sv 100, r 85; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG stage 2 hold 1: sv 140, r 110; 298 bodies, missed today 124, missed with the flight 0 | first missed today at 20
+BSG stage 2 hold 20: sv 140, r 110; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG stage 3 hold 1: sv 180, r 135; 298 bodies, missed today 137, missed with the flight 0 | first missed today at 20
+BSG stage 3 hold 20: sv 180, r 135; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG stage 4 hold 1: sv 220, r 160; 298 bodies, missed today 143, missed with the flight 0 | first missed today at 20
+BSG stage 4 hold 20: sv 220, r 160; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG stage 5 hold 1: sv 260, r 185; 298 bodies, missed today 144, missed with the flight 0 | first missed today at 20
+BSG stage 5 hold 20: sv 260, r 185; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG stage 6 hold 1: sv 300, r 210; 298 bodies, missed today 139, missed with the flight 0 | first missed today at 20
+BSG stage 6 hold 20: sv 300, r 210; 298 bodies, missed today 0, missed with the flight 0 | first missed today at -1
+BSG done
+
+== The new row
+-- h_bsc
+FAIL  a lone segment touches what it flew past: every body along a snap's line and a held beam's is reached and inside on some tick (stage 2, a hold of 1: 124 of 298 missed, the first at 20 (140 units a tick, the touch 110); stage 6, a hold of 1: 139 of 298 missed, the first at 20 (300 units a tick, the touch 210); stage 2, a hold of 20: 0 of 298 missed (140 units a tick, the touch 110))
+BEAM SEGMENTS: 1 check(s) failed
+-- k_bsc
+ok    a lone segment touches what it flew past: every body along a snap's line and a held beam's is reached and inside on some tick (stage 2, a hold of 1: 0 of 298 missed (140 units a tick, the touch 110); stage 6, a hold of 1: 0 of 298 missed (300 units a tick, the touch 210); stage 2, a hold of 20: 0 of 298 missed (140 units a tick, the touch 110))
+BEAM SEGMENTS: 0 check(s) failed
+-- o_bsc
+ok    a lone segment touches what it flew past: every body along a snap's line and a held beam's is reached and inside on some tick (stage 2, a hold of 1: 0 of 298 missed (140 units a tick, the touch 110); stage 6, a hold of 1: 0 of 298 missed (300 units a tick, the touch 210); stage 2, a hold of 20: 0 of 298 missed (140 units a tick, the touch 110))
+BEAM SEGMENTS: 0 check(s) failed
+
+== Every hash is HEAD's
+m_tr vs k_tr: 306 and 306 lines, 0 differ
+o0_tr vs o_tr: 306 and 306 lines, 0 differ
+HASH TRACE: 5 cases, 305 lines, digest 1c9a55e254d1762c
+HASH TRACE: 5 cases, 305 lines, digest 1c9a55e254d1762c
+HASH TRACE: 5 cases, 305 lines, digest a15621b34712687f
+HASH TRACE: 5 cases, 305 lines, digest a15621b34712687f
+
+== beam_trial_check in Orb's state (a main-data check: its first row is 'the switch is off on main'): HEAD's FAIL lines and this patch's, compared
+HEAD 20 FAIL lines, the patch 20; identical, numbers too
+
+== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines and h_bsc's are what they must show
+k_imp: exit 0 in 25 s
+k_bsc: exit 0 in 107 s; FAIL 0; script errors 0
+k_bsc_ci: exit 0 in 95 s; FAIL 0; script errors 0
+k_btc: exit 0 in 456 s; FAIL 0; script errors 0
+k_bai: exit 0 in 59 s; FAIL 0; script errors 0
+k_bfront: exit 0 in 18 s; FAIL 0; script errors 0
+k_bmove: exit 0 in 16 s; FAIL 0; script errors 0
+k_stray: exit 0 in 34 s; FAIL 0; script errors 0
+k_stick: exit 0 in 81 s; FAIL 0; script errors 0
+k_tr: exit 0 in 61 s; FAIL 0; script errors 0
+k_ls: exit 0 in 10 s; FAIL 0; script errors 0
+k_ls_neg: exit 0 in 8 s; FAIL 3; script errors 0
+FAIL: SimDir calls flightHookGone in launch.gd with 2 arguments, which is not a static function of it that takes them
+FAIL: res://sim/world/contact.gd calls SimDir.propBroke, which res://sim/core/dir.gd does not define
+FAIL: res://sim/world/contact.gd calls the director by SimDir._d: give the call a named forward in res://sim/core/dir.gd
+k_parity: exit 0 in 1046 s; FAIL 0; script errors 0
+h_imp: exit 0 in 23 s
+h_bsc: exit 1 in 90 s; FAIL 1; script errors 0
+m_imp: exit 0 in 17 s
+m_tr: exit 0 in 79 s; FAIL 0; script errors 0
+o0_imp: exit 0 in 35 s
+o_imp: exit 0 in 32 s
+o0_tr: exit 0 in 98 s; FAIL 0; script errors 0
+o_tr: exit 0 in 97 s; FAIL 0; script errors 0
+o_bsc: exit 0 in 112 s; FAIL 0; script errors 0
+o_btc: exit 1 in 459 s; FAIL 20; script errors 0
+o_horde: exit 0 in 2296 s; FAIL 0; script errors 0
+k_horde: exit 0 in 1722 s; FAIL 0; script errors 0
+k_n09: exit 0 in 134 s; FAIL 0; script errors 0
+k_n10: exit 0 in 94 s; FAIL 0; script errors 0
+k_n11: exit 0 in 150 s; FAIL 0; script errors 0
+k_n33: exit 0 in 61 s; FAIL 0; script errors 0
+k_n34: exit 0 in 53 s; FAIL 0; script errors 0
+k_det: exit 0 in 472 s; FAIL 0; script errors 0
+o0_btc: exit 1 in 388 s; FAIL 20; script errors 0
+
+== Verdicts
+parity: 90 ok, 0 FAIL; golden check passed
+determinism: determinism passed
+horde_check main: HORDE: 447 check(s), 0 failed
+horde_check Orb state --trial: HORDE: 449 check(s), 0 failed
+-- the CI data job (43 node steps of ci.yml's data job) on a one-commit copy of 446ddeff6 with the patch: 43 of 43 exit 0
