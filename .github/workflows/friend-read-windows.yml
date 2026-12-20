@@ -55,9 +55,9 @@ jobs:
           echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; OS ${RUNNER_OS}"
           test "${RUNNER_ENVIRONMENT}" = "github-hosted"
           test "${GITHUB_ACTIONS}" = "true"
-          printf '%s' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
-          printf '%s' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
-          printf '%s' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
+          printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+          printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
+          printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
       - name: Refuse a commit that is not on main (RL-262)
         env:
           GH_TOKEN: ${{ github.token }}

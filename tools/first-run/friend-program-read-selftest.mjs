@@ -114,6 +114,14 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
   const okWindow = ['tools/first-run/first-run-selftest.mjs', 'tools/first-run/first-run.mjs', 'tools/first-run/window.ps1', 'tools/first-run/friend-program-read-selftest.mjs'];
   check("(3) only the reading's own files name the runner script, and only the first-run click (which makes Orb's own build, never a friend's) names window.ps1", hits['runner-program-read'].every((f) => okRunner.includes(f)) && hits['window.ps1'].every((f) => okWindow.includes(f)), JSON.stringify(hits));
 }
+check("a run of the checks on empty input is not a failure: every printf piped to grep ends in a newline (an empty --expect input has no line for grep -q to match, which stopped the first probe)", [...code.matchAll(/printf '([^']*)' "[^"]*" \| grep/g)].length >= 3 && [...code.matchAll(/printf '([^']*)' "[^"]*" \| grep/g)].every((m) => m[1] === '%s\\n'), JSON.stringify([...code.matchAll(/printf '([^']*)'/g)].map((m) => m[1])));
+{
+  // PowerShell variable names are NOT case-sensitive: a variable the script assigns must not share a name with one of its parameters (-Frames and $frames were one, and clobbered the number asked)
+  const head = /param\(([\s\S]*?)\n\)/.exec(ps), params = head ? [...head[1].matchAll(/\$(\w+)/g)].map((m) => m[1].toLowerCase()) : [];
+  const assigned = [...psCode.matchAll(/^\s*\$(?:script:)?(\w+)\s*(?:=|\+=)/gm)].map((m) => m[1].toLowerCase());
+  const clash = params.filter((p) => assigned.includes(p));
+  check('the script assigns no variable that shares a name (in any letter case) with one of its parameters', params.length >= 5 && clash.length === 0, clash.join());
+}
 check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
 mkdirSync(join(tmpdir()), { recursive: true });
 console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);

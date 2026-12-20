@@ -1,0 +1,80 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index 995806875..4eeed34b9 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -55,9 +55,9 @@ jobs:
+           echo "runner environment: ${RUNNER_ENVIRONMENT:-none}; image ${ImageOS:-none} ${ImageVersion:-none}; OS ${RUNNER_OS}"
+           test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+           test "${GITHUB_ACTIONS}" = "true"
+-          printf '%s' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+-          printf '%s' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
+-          printf '%s' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
++          printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
++          printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
++          printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
+       - name: Refuse a commit that is not on main (RL-262)
+         env:
+           GH_TOKEN: ${{ github.token }}
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 1f3514bb5..d33de106a 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -114,6 +114,14 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
+   const okWindow = ['tools/first-run/first-run-selftest.mjs', 'tools/first-run/first-run.mjs', 'tools/first-run/window.ps1', 'tools/first-run/friend-program-read-selftest.mjs'];
+   check("(3) only the reading's own files name the runner script, and only the first-run click (which makes Orb's own build, never a friend's) names window.ps1", hits['runner-program-read'].every((f) => okRunner.includes(f)) && hits['window.ps1'].every((f) => okWindow.includes(f)), JSON.stringify(hits));
+ }
++check("a run of the checks on empty input is not a failure: every printf piped to grep ends in a newline (an empty --expect input has no line for grep -q to match, which stopped the first probe)", [...code.matchAll(/printf '([^']*)' "[^"]*" \| grep/g)].length >= 3 && [...code.matchAll(/printf '([^']*)' "[^"]*" \| grep/g)].every((m) => m[1] === '%s\\n'), JSON.stringify([...code.matchAll(/printf '([^']*)'/g)].map((m) => m[1])));
++{
++  // PowerShell variable names are NOT case-sensitive: a variable the script assigns must not share a name with one of its parameters (-Frames and $frames were one, and clobbered the number asked)
++  const head = /param\(([\s\S]*?)\n\)/.exec(ps), params = head ? [...head[1].matchAll(/\$(\w+)/g)].map((m) => m[1].toLowerCase()) : [];
++  const assigned = [...psCode.matchAll(/^\s*\$(?:script:)?(\w+)\s*(?:=|\+=)/gm)].map((m) => m[1].toLowerCase());
++  const clash = params.filter((p) => assigned.includes(p));
++  check('the script assigns no variable that shares a name (in any letter case) with one of its parameters', params.length >= 5 && clash.length === 0, clash.join());
++}
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
+ mkdirSync(join(tmpdir()), { recursive: true });
+ console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index a1ec074aa..b7a0a350f 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -34,8 +34,8 @@ public static class RunnerRead {
+ '@
+ 
+ New-Item -ItemType Directory -Force -Path $Out | Out-Null
+-$frames = Join-Path $Out 'frames'
+-New-Item -ItemType Directory -Force -Path $frames | Out-Null
++$pics = Join-Path $Out 'frames'   # not $frames: PowerShell names are not case-sensitive, and -Frames is the parameter
++New-Item -ItemType Directory -Force -Path $pics | Out-Null
+ $steps = Join-Path $Out 'steps.txt'
+ $started = Get-Date
+ function Step([string]$text) {
+@@ -43,8 +43,8 @@ function Step([string]$text) {
+   Write-Host $line
+   Add-Content -LiteralPath $steps -Value $line
+ }
+-function Count { return [System.IO.Directory]::GetFiles($frames, 'frame*.png').Length }
+-function Files { $f = [System.IO.Directory]::GetFiles($frames, 'frame*.png'); [Array]::Sort($f); return , $f }
++function Count { return [System.IO.Directory]::GetFiles($pics, 'frame*.png').Length }
++function Files { $f = [System.IO.Directory]::GetFiles($pics, 'frame*.png'); [Array]::Sort($f); return , $f }
+ $md5 = [System.Security.Cryptography.MD5]::Create()
+ function Sig([string]$path) { return [System.BitConverter]::ToString($md5.ComputeHash([System.IO.File]::ReadAllBytes($path))) }
+ # the newest COMPLETE picture: the one before the last file (the last may still be being written)
+@@ -115,7 +115,7 @@ $userdata = Join-Path $Out 'userdata'
+ New-Item -ItemType Directory -Force -Path $userdata | Out-Null
+ # the program starts as a first start does (new game folders), with the movie writer on and the window the size asked
+ $env:APPDATA = $userdata; $env:LOCALAPPDATA = $userdata
+-$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $frames 'frame.png'), '--fixed-fps', '60')
++$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $pics 'frame.png'), '--fixed-fps', '60')
+ $p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
+ Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
+ $exit = 0
+@@ -143,7 +143,7 @@ try {
+   while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
+   Step 'the match frames are recorded'
+   $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
+-  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $frames 'clip.json') -Encoding ascii
++  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $pics 'clip.json') -Encoding ascii
+ } catch {
+   Write-Host "FAILED: $($_.Exception.Message)"
+   $exit = 1

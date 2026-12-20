@@ -34,8 +34,8 @@ public static class RunnerRead {
 '@
 
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
-$frames = Join-Path $Out 'frames'
-New-Item -ItemType Directory -Force -Path $frames | Out-Null
+$pics = Join-Path $Out 'frames'   # not $frames: PowerShell names are not case-sensitive, and -Frames is the parameter
+New-Item -ItemType Directory -Force -Path $pics | Out-Null
 $steps = Join-Path $Out 'steps.txt'
 $started = Get-Date
 function Step([string]$text) {
@@ -43,8 +43,8 @@ function Step([string]$text) {
   Write-Host $line
   Add-Content -LiteralPath $steps -Value $line
 }
-function Count { return [System.IO.Directory]::GetFiles($frames, 'frame*.png').Length }
-function Files { $f = [System.IO.Directory]::GetFiles($frames, 'frame*.png'); [Array]::Sort($f); return , $f }
+function Count { return [System.IO.Directory]::GetFiles($pics, 'frame*.png').Length }
+function Files { $f = [System.IO.Directory]::GetFiles($pics, 'frame*.png'); [Array]::Sort($f); return , $f }
 $md5 = [System.Security.Cryptography.MD5]::Create()
 function Sig([string]$path) { return [System.BitConverter]::ToString($md5.ComputeHash([System.IO.File]::ReadAllBytes($path))) }
 # the newest COMPLETE picture: the one before the last file (the last may still be being written)
@@ -115,7 +115,7 @@ $userdata = Join-Path $Out 'userdata'
 New-Item -ItemType Directory -Force -Path $userdata | Out-Null
 # the program starts as a first start does (new game folders), with the movie writer on and the window the size asked
 $env:APPDATA = $userdata; $env:LOCALAPPDATA = $userdata
-$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $frames 'frame.png'), '--fixed-fps', '60')
+$args2 = @('--rendering-driver', 'opengl3_angle', '--audio-driver', 'Dummy', '--resolution', $Size, '--write-movie', (Join-Path $pics 'frame.png'), '--fixed-fps', '60')
 $p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStandardOutput $log -RedirectStandardError $err
 Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
 $exit = 0
@@ -143,7 +143,7 @@ try {
   while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
   Step 'the match frames are recorded'
   $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
-  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $frames 'clip.json') -Encoding ascii
+  ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $pics 'clip.json') -Encoding ascii
 } catch {
   Write-Host "FAILED: $($_.Exception.Message)"
   $exit = 1
