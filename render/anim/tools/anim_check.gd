@@ -10641,6 +10641,14 @@ func _test_quality() -> void:
 	RenderAnim.set_quality("high")
 	_expect(hashes.high == hashes.low and hashes.high == hashes.minimal, "quality test: the gameplay hash differs between quality levels (%s)" % str(hashes))
 	print("quality test: levels switch their layers, the gameplay hash is the same at high, low and minimal (%s)" % hashes.high)
+	# the player's own level, apart from VFX's
+	RenderAnim.quality_pref = ""
+	_expect(RenderAnim.quality_for(false) == "high" and RenderAnim.quality_for(true) == "low", "quality test: with no setting of its own the level follows VFX (high, low at its lowest)")
+	RenderAnim.quality_pref = "minimal"
+	_expect(RenderAnim.quality_for(false) == "minimal" and RenderAnim.quality_for(true) == "minimal", "quality test: a level of its own holds whatever VFX is")
+	RenderAnim.quality_pref = "nonsense"
+	_expect(RenderAnim.quality_for(true) == "low", "quality test: a level that does not exist is no setting")
+	RenderAnim.quality_pref = ""
 
 
 ## Unit K: the winner's beats after a KO (stand, survey, then hold or a raised fist by shape) and the KO's fall, on stub fighters

@@ -911,8 +911,9 @@ func frame(delta: float) -> void:
 	# flat tint, the guard arc is its line alone and there are no afterimages. The clouds stay (they cost nothing
 	# measurable); with reduced motion they stand still and do not part.
 	var low: bool = host.vfx.enabled and host.vfx.quality == VfxLook.Q_LOW
-	if not manual and not args.has("anim-quality") and RenderAnim.quality != ("low" if low else "high"):
-		RenderAnim.set_quality("low" if low else "high")   # Animation's layers follow it (a tool, or --anim-quality, sets its own)
+	var anim_level: String = RenderAnim.quality_for(low)   # the player's own level when Settings sets one (RenderAnim.quality_pref), else VFX's
+	if not manual and not args.has("anim-quality") and RenderAnim.quality != anim_level:
+		RenderAnim.set_quality(anim_level)   # Animation's layers follow it (a tool, or --anim-quality, sets its own)
 	FighterView.damage_reduced = low
 	FighterView.guard_reduced = low
 	ParticleView.after_on = not low

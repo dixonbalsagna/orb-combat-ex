@@ -99,6 +99,8 @@ static var ground_feet: bool = true
 static var quality: String = "high"
 static var layers_off: Dictionary = {}
 static var _quality_off: Dictionary = {}
+## The player's own animation level (Settings: Performance), apart from VFX's: "" follows VFX (low when VFX is LOW, else high), or a level name from data/anim/quality.json.
+static var quality_pref: String = ""
 
 
 static func set_quality(level: String) -> void:
@@ -107,6 +109,14 @@ static func set_quality(level: String) -> void:
 	_quality_off.clear()
 	for nm in AnimData.quality_levels.get(level, []):
 		_quality_off[String(nm)] = true
+
+
+## The level main.gd sets each frame: the player's own when there is one, else as VFX's quality has it (low at its lowest).
+static func quality_for(vfx_low: bool) -> String:
+	AnimData.load_all()
+	if quality_pref != "" and AnimData.quality_levels.has(quality_pref):
+		return quality_pref
+	return "low" if vfx_low else "high"
 
 
 ## Whether an overhaul layer runs: the master switch (--noragdoll), the quality level and the tools' own switches.
