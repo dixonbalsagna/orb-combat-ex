@@ -117,6 +117,7 @@ export const PW4 = 'Nothing leaves your computer unless you send it. The game do
 export const PW5 = 'You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you.';
 export const PW7 = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
 export const PW7M = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If your Mac asks whether the game may accept incoming connections, choose Allow; you can take that back in System Settings, under Network and then Firewall. If it asks about anything else, tell Orb what it said.';
+export const PW7L = "This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player's game. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb.";   // Linux (RL-453): PW-7 with its last sentence replaced
 export const PW8 = 'Orb sends you the download privately, through a file-sharing or download service run by another company, with its own rules and privacy policy. That company will see your download, and Orb may see your account name there, so use one with no personal details if you prefer.';
 export const PW9 = 'No report leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
 export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
@@ -176,6 +177,18 @@ export const FRIEND_WIN_LINES = [
   '  If you click Cancel on the alert, online play may not connect. If it does not, tell Orb; do not change your network type or any other setting to make it work.',
   '  To take that permission away afterwards: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then remove Orb Combat EX from the list. This needs your PC\'s administrator.',
 ];
+// the Linux run steps' friend lines (RL-453, RL-457; docs/legal/friend-readme-words-linux.md): they take the place of the testers' Steam Deck line. No file is shipped for NixOS: the command is in the README.
+export const FRIEND_LINUX_STEAM_DECK = "  On a Steam Deck, add it to Steam as a non-Steam game, or run it from Desktop Mode.";
+export const FRIEND_LINUX_LINES = [
+  "  Check the file before you unpack it: Orb sends its checksum in a separate private message. Run sha256sum on the file and compare. If they differ, do not run it; tell Orb.",
+  "  Nothing installs: the game runs from this folder. It asks for no administrator rights, so do not run it with sudo or as root.",
+  "  On NixOS, the program cannot find the system libraries by itself. From the folder, run:  nix-shell -p steam-run-free --run \"steam-run ./orb-combat-ex.x86_64\"",
+  "  Like any nix command, that downloads what it names from the NixOS project's servers, not from Orb, and installs nothing. If your NixOS is too old to know steam-run-free, stop and tell Orb: the other way turns on a package with a non-free license, which is your decision and not a step to take on your own.",
+  "  If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked:  --display-driver x11  or  --rendering-driver opengl3",
+  "  If NixOS says a graphics driver is missing, that is a setting in your own system configuration; whether to change it is your choice.",
+  "  If the game does not start, or says something is missing, stop and tell Orb what it said. Do not turn off any security feature of your system to make it start.",
+  "  This copy has no home-network (LAN) mode: use Play online. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb. Do not open ports or change your firewall or router to make it work.",
+];
 // a Mac's (RL-430 part B): step 1 is reworded, and one line follows the Terminal step
 export const FRIEND_MAC_STEP1 = ['  1. Unzip it and drag "Orb Combat EX.app" to your Applications folder (or anywhere you like).', '  1. Double-click the downloaded file to unpack it, then drag "Orb Combat EX.app" to your Applications folder.'];
 export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
@@ -183,20 +196,15 @@ export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
 export function runLines(platform, friend = null) {
   const base = RUN[platform];
   if (!friend) return base;
-  if (platform === 'linux') { if (!Array.isArray(friend.run) || !friend.run.length) throw new Error("the friend's Linux run steps are not in yet (Legal's words: docs/tools/friend-linux-plan.md section 1)"); return friend.run; }
   const at = (pred, what) => { const i = base.reduce((a, l, j) => (pred(l) ? [...a, j] : a), []); if (i.length !== 1) throw new Error(`the run steps do not hold ${what} exactly once, so the friend's run steps cannot be made from them`); return i[0]; };
   if (platform === 'windows') { const i = at((l) => l.includes(WINDOWS_WARN), 'the Windows warning line'); return [...base.slice(0, i + 1), ...FRIEND_WIN_LINES, ...base.slice(i + 1)]; }
   if (platform === 'macos') { const i = at((l) => l === FRIEND_MAC_STEP1[0], 'Mac step 1'), j = at((l) => l.includes(XATTR_LEAD), 'the Terminal step'); return base.flatMap((l, k) => (k === i ? [FRIEND_MAC_STEP1[1]] : k === j ? [l, FRIEND_MAC_ASK] : [l])); }
+  if (platform === 'linux') { const i = at((l) => l === FRIEND_LINUX_STEAM_DECK, 'the Steam Deck line'); return [...base.slice(0, i), ...FRIEND_LINUX_LINES, ...base.slice(i + 1)]; }
   return base;
 }
 
-// The friend's Linux words (2026-12-20, docs/tools/friend-linux-plan.md): Legal's RL-430 and RL-443 covered a Mac and Windows only, so a Linux copy has NO words yet and is refused until Legal's are put here:
-//   { privacy: <the online privacy block for Linux, taking PW-7's place>, run: [<the README's whole 'HOW TO RUN' lines for the friend's Linux copy, NixOS block included>] }
-export const FRIEND_LINUX = null;
-
 /** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
-export function friendNotice(t, platform, linux = FRIEND_LINUX) {
-  if (platform === 'linux' && (!linux || typeof linux.privacy !== 'string' || !Array.isArray(linux.run) || !linux.run.length)) throw new Error("the friend's Linux words are not in yet: Legal's pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1)");
+export function friendNotice(t, platform) {
   const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
   const mac = platform === 'macos';
   let who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
@@ -209,7 +217,7 @@ export function friendNotice(t, platform, linux = FRIEND_LINUX) {
   }
   let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
   if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
-  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? linux.privacy : PW7, LOG_FILES], ...(platform === 'linux' ? { run: linux.run } : {}) } };
+  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? PW7L : PW7, LOG_FILES] } };
 }
 
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */

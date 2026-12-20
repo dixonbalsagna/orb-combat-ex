@@ -1,0 +1,244 @@
+diff --git a/docs/tools/friend-linux-plan.md b/docs/tools/friend-linux-plan.md
+index c44bcf867..81bc8f910 100644
+--- a/docs/tools/friend-linux-plan.md
++++ b/docs/tools/friend-linux-plan.md
+@@ -1,6 +1,6 @@
+ # The friend's copy for Linux and NixOS (Tools' plan, 2026-12-20)
+ 
+-For the EP, on Orb's note of 20 December evening (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section): a second outside tester on **NixOS**, "maximum compatibility". A plan only: nothing here is built or run. Made with AI assistance. Read with `friend-part2-plan.md` and `friend-read-windows.md`.
++For the EP, on Orb's note of 20 December evening (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section): a second outside tester on Linux, "maximum compatibility" (NixOS is the hard case, so it is the one planned for). **Status, 2026-12-20 late:** Park A has landed; Legal's Linux rows are in (RL-452 to RL-457: `friend-readme-words-linux.md`, PW-7L), and the code now holds them (`friend-linux-words`, parked). Their answers to section 6: no "ask Orb" line for the `steam-run-free` command; **no `shell.nix` is shipped** (if one ever is, it must be named `shell.nix`, only name libraries and start the program, and any bundled library needs its licence text and source link in NOTICES first); the checksum goes in a message, not the package; the friend's Linux copy has no home-network (LAN) mode; no document names a person's distribution or machine. The rest of this page is the plan as first written. A plan only: nothing here is built or run. Made with AI assistance. Read with `friend-part2-plan.md` and `friend-read-windows.md`.
+ 
+ **What I measured, and what I could not.** Measured here: the Linux export template (4.7.2, `linux_release.x86_64`, 73.5 MB) needs **glibc 2.28 or newer** (the highest versioned symbol in it is `GLIBC_2.28`), asks for no `libstdc++`, and opens these libraries by name when it runs: libGL, libEGL, libGLESv2, libvulkan, libX11, libXcursor, libXext, libXi, libXinerama, libXrandr, libXrender, libxkbcommon, libwayland-client, libwayland-cursor, libwayland-egl, libdecor-0, libasound, libpulse, libspeechd, libudev, libdbus-1, libfontconfig. So the program is built old enough for any distro of the last six years (Debian 10, Ubuntu 20.04, RHEL 8 and newer), **and we do not compile it**: the template is Godot's. Not measured: the webrtc add-on's Linux library (I do not have its zip on this PC; step 3 measures it in CI), and anything that needs a NixOS machine or a graphics card. No one on the team has NixOS, so every NixOS statement below is from the sources listed at the end or reasoning, and is marked **unverified**.
+ 
+@@ -77,7 +77,7 @@ Cost: a Linux runner is free for the public repository. The last Linux readings
+ 4. **With the Windows scene comparison:** G21 for Linux.
+ 5. **Later, Netcode and UI:** the browser fallback, if step 2 does not make it unnecessary.
+ 
+-**Questions:** (a) may I start Park A now? (b) can the second tester's real NixOS channel and graphics (Intel, AMD or NVIDIA) be asked, since that decides how much of the unverified list can fail? Everything marked unverified above comes down to **one start on a real NixOS machine**: the tester's own first run, with a short report, is the proof, and the README should ask for it.
++**Questions** (answered 2026-12-20: Park A was started; the tester's channel and graphics are not asked for or written down, RL-458). Everything marked unverified above comes down to **one start on a real NixOS machine**: the tester's own first run, with a short report, is the proof, and the README should ask for it.
+ 
+ ## Sources
+ 
+diff --git a/docs/tools/linux-start-check.md b/docs/tools/linux-start-check.md
+index 121cb247b..9580561e4 100644
+--- a/docs/tools/linux-start-check.md
++++ b/docs/tools/linux-start-check.md
+@@ -12,8 +12,8 @@ Park A of `friend-linux-plan.md`. **Built and self-tested, not yet run.**
+ 
+ The summary names the image digests, the runner image, the program's checksum and pack hashes, and the minutes the job took. Nothing is uploaded; no port is opened or published; nothing but the exported program is mounted, read-only; `--privileged` is used only by the two `steam-run-free` steps (the compatibility environment needs a user namespace).
+ 
+-**Not proved:** graphics, sound, Wayland or X11, a GPU's driver path (`hardware.graphics.enable`), the tester's own NixOS settings and channel, and the add-on's library (it is not in this program until part 2's step 2). **One real start on NixOS does that**, and the README asks the tester for a short report.
++**Not proved:** graphics, sound, Wayland or X11, a GPU's driver path (`hardware.graphics.enable`), a NixOS tester's own settings and channel, and the add-on's library (it is not in this program until part 2's step 2). **One real start on NixOS does that**, and the README asks the tester for a short report.
+ 
+ **Held by** `node tools/first-run/linux-start-check-selftest.mjs` (CI's data job): hosted runner, by hand, no remote access, no upload, no published port or writable mount, only the three images, the glibc floor, the control that must fail, one hash everywhere, both README lines tested, inputs checked, actions pinned.
+ 
+-**The friend preset and Linux:** `--audience friend --platform linux` (and `--platform all`: Windows, Mac and Linux) is allowed in code and **refused until Legal's Linux words are in** (`FRIEND_LINUX` in `tools/desktop-package.mjs` is empty): the pairs, the run steps with the NixOS block, and the online privacy block for Linux. When they arrive they go into that constant and the refusal lifts. `friend-state apply` now also excludes the music from the Linux preset.
++**The friend preset and Linux:** `--audience friend --platform linux` (and `--platform all`: Windows, Mac and Linux) takes Legal's Linux words (RL-453, RL-457: `docs/legal/friend-readme-words-linux.md` and PW-7L, held word for word by the self-test): the part A pairs ("computer"), PW-7L, and the run lines that replace the Steam Deck line, with the one `steam-run-free` command and no file shipped for NixOS. `friend-state apply` excludes the music from the Linux preset, and `friend-state read` and the build record say `lan_play` is not on (the friend's Linux copy has no home-network mode: RL-455).
+diff --git a/tools/desktop-local-build-selftest.mjs b/tools/desktop-local-build-selftest.mjs
+index 5951d0147..0a961253b 100644
+--- a/tools/desktop-local-build-selftest.mjs
++++ b/tools/desktop-local-build-selftest.mjs
+@@ -135,6 +135,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   check("the friend's copy: both means a Windows zip and a Mac .tar.gz (never Linux), Windows is the default, every platform's words are read before anything is built, and the others' both is unchanged", platformsOf('both', 'friend').join() === 'windows,macos' && platformsOf('both', 'testers').join() === 'windows,linux' && platformsOf('both').join() === 'windows,linux' && /opt\('--audience'\) === 'friend' \? 'windows' : 'both'/.test(src) && /for \(const pf of friend \? platforms : platforms\.slice\(0, 1\)\)/.test(src));
+   check("the friend's copy: --platform all is Windows, Mac and Linux for the friend and nothing else's; the committed export presets exclude the music from the Linux preset exactly once too (friend-state apply and the build both do it)", platformsOf('all', 'friend').join() === 'windows,macos,linux' && platformsOf('all') === null && platformsOf('all', 'testers') === null && (() => { const p = readFileSync(join(root, 'export_presets.cfg'), 'utf8'); const t = excludeMusic(p, ['Windows Desktop', 'macOS', 'Linux']); return t !== p && ['placeholder', 'tracks'].every((k) => t.includes('audio/music/' + k)); })() && /\['Windows Desktop', 'macOS', 'Linux'\]/.test(readFileSync(join(root, 'tools', 'friend-state.mjs'), 'utf8')));
+   check("the friend's build record names the pack's file-list hash and content hash, the lines a reading on a runner is held to (RL-449 (5))", /pack file list hash \(\${ph\.count} files\): \${ph\.list}/.test(src) && /pack content hash: \${ph\.content}/.test(src) && /packListHash\(bytes\)/.test(src));
++  check("the friend's record closes for named friends (not one named friend), and lan_play is checked off in the built program by the build and by friend-state read (the Linux copy has no home-network mode: RL-455)", /For Orb's named friends, shared to each one's own account only/.test(src) && !/one named friend/.test(src) && /lan_play is not on in the built program/.test(src) && /packedValue\(bytes, 'lan_play'\)/.test(src) && /lan === true/.test(readFileSync(join(root, 'tools', 'friend-state.mjs'), 'utf8')));
+   check("the friend's copy takes no --trial and no --feature", /committed list/.test(trialArg(['--trial'], 'friend').problems.join()) && /committed list/.test(featureArgs(['--feature', 'dev_keys=on'], 'friend').problems.join()));
+   const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
+   const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
+@@ -144,7 +145,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
+   const bad = (rows, extra = []) => loadFriend(JSON.stringify({ rows, extra }), trial).problems.join('; ');
+   const one = (path, file = 'ui/data/features.json') => [{ id: 'x', file, path, from: false, to: true }];
+   check('a list naming the music, a row that is not there, a row twice, a fixed safety key, the music file or a row without what it needs is refused, and yields no row', /may not be in/.test(bad(['music'])) && /is not a row/.test(bad(['nope'])) && /twice/.test(bad(['well', 'well'])) && ['lock_reduce_flashing', 'reduce_flashing', 'dev_keys', 'capture_hook', 'testers_package', 'lan_play'].every((k) => /may not touch/.test(bad([], one(['features', k])))) && /sets the music/.test(bad([], one(['enabled'], 'audio/data/music.json'))) && /needs ballistic_shots/.test(bad(['flee_rules'])) && loadFriend(JSON.stringify({ rows: ['music'] }), trial).rows.length === 0);
+-  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux (until Legal's words are in)", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && /Linux words are not in yet/.test(friendRefusals('{"online": true}', ['linux'], 't').join()) && friendRefusals('{"online": true}', ['macos'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
++  check("the friend's copy is refused while the online path is not named, when the commit holds no list, and for Linux (which Legal's RL-453 words now allow)", /online path/.test(friendRefusals(listText, ['macos'], 't').join()) === (JSON.parse(listText).online === null) && /has no/.test(friendRefusals(null, ['macos'], 't').join()) && friendRefusals('{"online": true}', ['linux'], 't').length === 0 && friendRefusals('{"online": true}', ['windows', 'macos', 'linux'], 't').length === 0 && /license texts in full/.test(friendRefusals('{"online": true}', ['macos'], null).join()) && /not JSON/.test(friendRefusals('{', ['macos'], 't').join()));
+   const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').replace(/\r\n/g, NL);
+   const ex = excludeMusic(presets, ['macOS']), before = presets.split(NL), changed = ex.split(NL).filter((l, i) => l !== before[i]);
+   check('the music folders go on the export exclude list of the preset asked for and no other; twice changes nothing', changed.length === 1 && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/placeholder/*') && presetsOf(ex).find((p) => p.name === 'macOS').exclude.includes('audio/music/tracks/*') && !presetsOf(ex).find((p) => p.name === 'Windows Desktop').exclude.includes('audio/music/tracks/*') && excludeMusic(ex, ['macOS']) === ex);
+diff --git a/tools/desktop-local-build.mjs b/tools/desktop-local-build.mjs
+index 1e5abc6e6..e58b6d317 100644
+--- a/tools/desktop-local-build.mjs
++++ b/tools/desktop-local-build.mjs
+@@ -40,7 +40,7 @@
+ // THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
+ //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
+ // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
+-//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux: refused until Legal's Linux words are in, docs/tools/friend-linux-plan.md) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
++//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux, Legal RL-453, RL-457: one steam-run-free line for NixOS, no file shipped) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
+ // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
+ import { spawn, spawnSync } from 'node:child_process';
+ import { createHash } from 'node:crypto';
+@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
+ import { cleanPaths } from './record-paths.mjs';
+ import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
+ import { linkTemplates } from './lib/userdata.mjs';
+-import { FRIEND_LINUX, WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
++import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+ import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
+ import { CHANNEL_FILE } from './desktop-package.mjs';
+ import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
+@@ -295,7 +295,6 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } =
+ export function friendRefusals(listText, platforms, licenceTexts) {
+   const out = [];
+   if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
+-  if (platforms.includes('linux') && !FRIEND_LINUX) out.push('the friend\'s Linux words are not in yet: Legal\'s pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1); make the Windows or Mac copy, or wait for them');
+   if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
+   let online = null;
+   try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
+@@ -538,6 +537,7 @@ async function main() {
+         for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
+         step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
+         step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
++        { const lan = packedValue(bytes, 'lan_play'); step(`${platform}: lan_play is not on in the built program (the friend's copy has no home-network mode: Legal RL-339, RL-455; it reads ${lan === null ? 'absent' : lan})`, lan !== true); }
+         // Legal RL-449 (5): the line a flash reading on a CI runner is held against (tools/first-run/friend-program-read.mjs packhash prints the same two lines for its own build; they must be equal)
+         try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
+       }
+@@ -573,7 +573,7 @@ async function main() {
+       rec.push('', `file ${n.archive}`, `size ${statSync(archive).size} bytes`, `sha256 ${sum}`, `version ${info.version || 'none'}`, benchLine, '');
+       results.push({ platform, archive, sum, size: statSync(archive).size });
+     }
+-    const closing = friend ? `For Orb's one named friend, shared to their own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
++    const closing = friend ? `For Orb's named friends, shared to each one's own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
+     if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`), ...(lan ? ['the LAN changes above (horde, planet dials, lan_play, net/ packed)'] : [])].join(', ')}.`);
+     rec.push(closing);
+     writeRecord();
+diff --git a/tools/desktop-package-selftest.mjs b/tools/desktop-package-selftest.mjs
+index a31cb9694..d080526db 100644
+--- a/tools/desktop-package-selftest.mjs
++++ b/tools/desktop-package-selftest.mjs
+@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
+ import { spawnSync } from 'node:child_process';
+ import { scanRoutes } from './site-routes.mjs';
+ import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
+-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
++import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+ 
+ let ran = 0, failed = 0;
+ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -531,7 +531,7 @@ try {
+     const nl = String.fromCharCode(10), cr = String.fromCharCode(13);
+     const canon = readFileSync(join(here, '..', 'docs', 'legal', 'privacy-words.md'), 'utf8').split(cr).join('');
+     const blockOf = (id) => { const m = new RegExp('\\*\\*' + id + '\\.[^' + nl + ']*' + nl + nl + '> ([^' + nl + ']+)' + nl).exec(canon); return m ? m[1] : null; };
+-    check("friend: the six blocks the code holds are Legal's, word for word (PW-4, 5, 7, 7M, 8, 9; docs/legal/privacy-words.md)", [['PW-4', PW4], ['PW-5', PW5], ['PW-7', PW7], ['PW-7M', PW7M], ['PW-8', PW8], ['PW-9', PW9]].every(([id, s]) => blockOf(id) === s));
++    check("friend: the blocks the code holds are Legal's, word for word (PW-4, 5, 7, 7M, 7L, 8, 9; docs/legal/privacy-words.md)", [['PW-4', PW4], ['PW-5', PW5], ['PW-7', PW7], ['PW-7M', PW7M], ['PW-7L', PW7L], ['PW-8', PW8], ['PW-9', PW9]].every(([id, s]) => blockOf(id) === s));
+     const filled = fillChannel({ ...t, draft: false }, 'the private test channel you were invited to');
+     const macWords = friendNotice(filled, 'macos'), winWords = friendNotice(filled, 'windows');
+     const mr = readmeText('macos', macWords, info), wr = readmeText('windows', winWords, info);
+@@ -557,14 +557,21 @@ try {
+     check("friend: the permission page is the friend's: the computer or the Mac, a link not a key, and the testers' own page is not changed", (() => { const w = permissionText(winWords), m = permissionText(macWords); return w.includes('- play the build on your own computer;') && m.includes('- play the build on your own Mac;') && [w, m].every((p) => p.includes('your download link') && p.includes('Tell Orb through your private report channel.') && !/Steam Deck|key/.test(p)) && permissionText(t).includes('Steam Deck'); })());
+     check("friend: the same words in a testers' package are the testers' own (runLines without a friend is the plain steps)", runLines('windows', null).length + FRIEND_WIN_LINES.length === runLines('windows', {}).length && runLines('macos', null).length + 1 === runLines('macos', {}).length);
+     check('friend: a Mac run step that has moved is refused, not half changed', (() => { try { friendNotice({ ...filled, tester: [filled.tester[0], { ...filled.tester[1], p: 'other words' }, filled.tester[2]] }, 'windows'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
+-    // a Linux copy has no words until Legal's are in (docs/tools/friend-linux-plan.md): refused, and the plumbing is held with made-up words
++    // the Linux copy's words (Legal RL-453, RL-457; docs/legal/friend-readme-words-linux.md and PW-7L in docs/legal/privacy-words.md): the code holds Legal's, word for word
+     {
+-      const lw = { privacy: 'LINUX PRIVACY BLOCK (made up for this test).', run: ['HOW TO RUN (Linux, x86_64)', '  1. made-up step one', '  2. made-up NixOS line: nix-shell -p steam-run-free'] };
+-      check("friend: a Linux copy is refused while Legal's Linux words are not in (no words, half words, no run steps, no privacy block)", FRIEND_LINUX === null && [undefined, null, { privacy: 'x' }, { run: ['x'] }, { privacy: 'x', run: [] }].every((w) => { try { friendNotice(filled, 'linux', w); return false; } catch (e) { return /Linux words are not in yet/.test(e.message); } }));
+-      const lx = friendNotice(filled, 'linux', lw), lr = readmeText('linux', lx, info), lp = permissionText(lx);
+-      check("friend: with Linux words, the README says computer (no Steam Deck, no key), carries the Linux privacy block then the log files and the friend's run steps instead of the testers' (the Steam Deck line gone), and the permission page is the friend's", lr.includes(['PRIVACY', lw.privacy, LOG_FILES].join(nl)) && lw.run.every((l) => lr.includes(l)) && !/Steam Deck|your key/.test(lr) && !lr.includes('tar -xzf') && /your own computer, not one from work or school/.test(lr) && lp.includes('- play the build on your own computer;') && !lp.includes('Steam Deck') && !lr.includes(PW7) && !lr.includes(PW7M) && !FRIEND_WIN_LINES.some((x) => lr.includes(x)));
+-      check("friend: the Linux README keeps the report key as on Windows (F9), and a testers' Linux README still has its own Steam Deck line", lr.includes('(F9 on a keyboard)') && readmeText('linux', filled, info).includes('On a Steam Deck'));
+-      check("friend: runLines for Linux without run steps is refused, not given the testers' steps", (() => { try { runLines('linux', {}); return false; } catch (e) { return /not in yet/.test(e.message); } })() && runLines('linux', null).some((l) => /Steam Deck/.test(l)) && runLines('linux', lx.friend)[0] === lw.run[0]);
++      const lx = friendNotice(filled, 'linux'), lr = readmeText('linux', lx, info), lp = permissionText(lx);
++      const legal = readFileSync(join(here, '..', 'docs', 'legal', 'friend-readme-words-linux.md'), 'utf8').split(cr).join('');
++      const code = legal.slice(legal.indexOf('### README, "HOW TO RUN (Linux')), blk = new RegExp('```' + nl + '([^`]*)```').exec(code), pageLines = blk ? blk[1].split(nl).filter((l) => l !== '') : [];
++      const steam = /^\| `(  On a Steam Deck[^`]*)` \|/m.exec(code);
++      check("friend: PW-7L is Legal's word for word (docs/legal/privacy-words.md), is PW-7 with its last sentence replaced, and names no Windows or firewall prompt", blockOf('PW-7L') === PW7L && PW7L.startsWith(PW7.slice(0, PW7.indexOf(' If Windows asks'))) && !/Windows|Mac/.test(PW7L) && /Linux does not ask about the firewall/.test(PW7L));
++      check("friend: the Linux run steps are Legal's page word for word: the Steam Deck line they replace, and the lines that take its place", !!steam && steam[1] === FRIEND_LINUX_STEAM_DECK && pageLines.length === FRIEND_LINUX_LINES.length && pageLines.every((l, i) => l === FRIEND_LINUX_LINES[i]), String(pageLines.length));
++      check("friend: a Linux README says computer (no Steam Deck, no key, no Windows or Mac line), carries PW-7L then the log files, and the steam-run-free line with no ask-Orb step and no file shipped", lr.includes(['PRIVACY', PW7L, LOG_FILES].join(nl)) && FRIEND_LINUX_LINES.every((l) => lr.includes(l)) && !lr.includes(FRIEND_LINUX_STEAM_DECK) && !/Steam Deck|your key|came with your key/.test(lr) && /your own computer, not one from work or school/.test(lr) && lr.includes('nix-shell -p steam-run-free --run "steam-run ./orb-combat-ex.x86_64"') && !/Ask Orb before you use/.test(lr) && !lr.includes(PW7) && !lr.includes(PW7M) && !FRIEND_WIN_LINES.some((x) => lr.includes(x)) && !lr.includes(FRIEND_MAC_ASK) && !/shell\.nix/.test(lr));
++      check("friend: the Linux README says there is no home-network mode, and does not tell the friend to open a port or change a firewall (RL-455)", lr.includes('This copy has no home-network (LAN) mode: use Play online.') && !/(allow|open)[^.]*UDP|47100|47101|allowedUDPPorts|firewall-cmd/.test(lr) && /Do not open ports or change your firewall or router/.test(lr));
++      check("friend: the Linux permission page is the friend's (computer, a link not a key), the report key stays F9, a testers' Linux README keeps its Steam Deck line, and the testers' words are not changed", lp.includes('- play the build on your own computer;') && !/Steam Deck|key/.test(lp) && lr.includes('(F9 on a keyboard)') && readmeText('linux', filled, info).includes(FRIEND_LINUX_STEAM_DECK) && runLines('linux', null).includes(FRIEND_LINUX_STEAM_DECK));
++      const d = winLike('linux', { readme: lr, notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false' });
++      writeFileSync(join(d, PERMISSION_FILE), lp);
++      const vl = V('linux', d, { testers: true, friend: true, locked: true, noticeObject: { ...t, draft: false } });
++      check("friend: a whole Linux friend's package passes the check, and its README without one of Legal's run lines is refused", vl.length === 0 && has((() => { const d2 = winLike('linux', { readme: lr.replace(FRIEND_LINUX_LINES[2] + nl, ''), notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false' }); writeFileSync(join(d2, PERMISSION_FILE), lp); return V('linux', d2, { testers: true, friend: true, locked: true, noticeObject: { ...t, draft: false } }); })(), /friend's run steps/), JSON.stringify(vl).slice(0, 300));
+     }
+     const T = (over = {}, o = {}) => {
+       const d = winLike('windows', { readme: wr, notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE), extra: '"testers_package": true "testers": false "dev_keys": false', ...over });
+diff --git a/tools/desktop-package.mjs b/tools/desktop-package.mjs
+index 447aebd9b..7ae5c8781 100644
+--- a/tools/desktop-package.mjs
++++ b/tools/desktop-package.mjs
+@@ -117,6 +117,7 @@ export const PW4 = 'Nothing leaves your computer unless you send it. The game do
+ export const PW5 = 'You download the game through itch.io, a separate service run by another company, with its own rules and privacy policy. It will see your download. If you claim your key with a free itch.io account, Orb will see your account name, so use one with no personal details if you prefer. The game itself collects and sends nothing about you.';
+ export const PW7 = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If Windows asks, allow private networks only; the note that came with the game says how to remove that permission.';
+ export const PW7M = 'This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player\'s game. You each learn the other\'s internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter\'s look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. If your Mac asks whether the game may accept incoming connections, choose Allow; you can take that back in System Settings, under Network and then Firewall. If it asks about anything else, tell Orb what it said.';
++export const PW7L = "This game has no accounts and sends nothing to a server of ours. It saves your settings on your computer. Your operating system or antivirus may check the file on its own. When you choose to play online, the game connects straight to the other player's game. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours when the game looks it up. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. If they stop agreeing, a report is saved on your computer by itself. Send your code only to the other player, in a private message. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb.";   // Linux (RL-453): PW-7 with its last sentence replaced
+ export const PW8 = 'Orb sends you the download privately, through a file-sharing or download service run by another company, with its own rules and privacy policy. That company will see your download, and Orb may see your account name there, so use one with no personal details if you prefer.';
+ export const PW9 = 'No report leaves your computer unless you send it. The game does not send reports by itself. Orb\'s private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb\'s computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.';
+ export const NO_ASSURANCE = ['safe', 'tested', 'verified', 'virus-free', 'compliant'];
+@@ -176,6 +177,18 @@ export const FRIEND_WIN_LINES = [
+   '  If you click Cancel on the alert, online play may not connect. If it does not, tell Orb; do not change your network type or any other setting to make it work.',
+   '  To take that permission away afterwards: Windows Security, Firewall & network protection, Allow an app through firewall, Change settings, then remove Orb Combat EX from the list. This needs your PC\'s administrator.',
+ ];
++// the Linux run steps' friend lines (RL-453, RL-457; docs/legal/friend-readme-words-linux.md): they take the place of the testers' Steam Deck line. No file is shipped for NixOS: the command is in the README.
++export const FRIEND_LINUX_STEAM_DECK = "  On a Steam Deck, add it to Steam as a non-Steam game, or run it from Desktop Mode.";
++export const FRIEND_LINUX_LINES = [
++  "  Check the file before you unpack it: Orb sends its checksum in a separate private message. Run sha256sum on the file and compare. If they differ, do not run it; tell Orb.",
++  "  Nothing installs: the game runs from this folder. It asks for no administrator rights, so do not run it with sudo or as root.",
++  "  On NixOS, the program cannot find the system libraries by itself. From the folder, run:  nix-shell -p steam-run-free --run \"steam-run ./orb-combat-ex.x86_64\"",
++  "  Like any nix command, that downloads what it names from the NixOS project's servers, not from Orb, and installs nothing. If your NixOS is too old to know steam-run-free, stop and tell Orb: the other way turns on a package with a non-free license, which is your decision and not a step to take on your own.",
++  "  If no window appears, or nothing draws, you may add one of these after the program's name, one at a time, and tell Orb which one worked:  --display-driver x11  or  --rendering-driver opengl3",
++  "  If NixOS says a graphics driver is missing, that is a setting in your own system configuration; whether to change it is your choice.",
++  "  If the game does not start, or says something is missing, stop and tell Orb what it said. Do not turn off any security feature of your system to make it start.",
++  "  This copy has no home-network (LAN) mode: use Play online. Linux does not ask about the firewall, and the game changes nothing in it and opens no port. If online play does not connect, tell Orb. Do not open ports or change your firewall or router to make it work.",
++];
+ // a Mac's (RL-430 part B): step 1 is reworded, and one line follows the Terminal step
+ export const FRIEND_MAC_STEP1 = ['  1. Unzip it and drag "Orb Combat EX.app" to your Applications folder (or anywhere you like).', '  1. Double-click the downloaded file to unpack it, then drag "Orb Combat EX.app" to your Applications folder.'];
+ export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
+@@ -183,20 +196,15 @@ export const FRIEND_MAC_ASK = '     Ask Orb before you use this step.';
+ export function runLines(platform, friend = null) {
+   const base = RUN[platform];
+   if (!friend) return base;
+-  if (platform === 'linux') { if (!Array.isArray(friend.run) || !friend.run.length) throw new Error("the friend's Linux run steps are not in yet (Legal's words: docs/tools/friend-linux-plan.md section 1)"); return friend.run; }
+   const at = (pred, what) => { const i = base.reduce((a, l, j) => (pred(l) ? [...a, j] : a), []); if (i.length !== 1) throw new Error(`the run steps do not hold ${what} exactly once, so the friend's run steps cannot be made from them`); return i[0]; };
+   if (platform === 'windows') { const i = at((l) => l.includes(WINDOWS_WARN), 'the Windows warning line'); return [...base.slice(0, i + 1), ...FRIEND_WIN_LINES, ...base.slice(i + 1)]; }
+   if (platform === 'macos') { const i = at((l) => l === FRIEND_MAC_STEP1[0], 'Mac step 1'), j = at((l) => l.includes(XATTR_LEAD), 'the Terminal step'); return base.flatMap((l, k) => (k === i ? [FRIEND_MAC_STEP1[1]] : k === j ? [l, FRIEND_MAC_ASK] : [l])); }
++  if (platform === 'linux') { const i = at((l) => l === FRIEND_LINUX_STEAM_DECK, 'the Steam Deck line'); return [...base.slice(0, i), ...FRIEND_LINUX_LINES, ...base.slice(i + 1)]; }
+   return base;
+ }
+ 
+-// The friend's Linux words (2026-12-20, docs/tools/friend-linux-plan.md): Legal's RL-430 and RL-443 covered a Mac and Windows only, so a Linux copy has NO words yet and is refused until Legal's are put here:
+-//   { privacy: <the online privacy block for Linux, taking PW-7's place>, run: [<the README's whole 'HOW TO RUN' lines for the friend's Linux copy, NixOS block included>] }
+-export const FRIEND_LINUX = null;
+-
+ /** The friend's words, made from the testers' words (filled or not): PW-8 for PW-5, PW-9 for PW-4, the Mac's report key, and the PRIVACY section PW-7 (PW-7M on a Mac) then PW-2. Pure; throws when a block to be replaced is not there exactly once. */
+-export function friendNotice(t, platform, linux = FRIEND_LINUX) {
+-  if (platform === 'linux' && (!linux || typeof linux.privacy !== 'string' || !Array.isArray(linux.run) || !linux.run.length)) throw new Error("the friend's Linux words are not in yet: Legal's pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1)");
++export function friendNotice(t, platform) {
+   const swap = (s, a, b, what) => { if (s.split(a).length !== 2) throw new Error(`the testers' words do not hold ${what} exactly once, so the friend's words cannot be made from them`); return s.replace(a, () => b); };
+   const mac = platform === 'macos';
+   let who = { ...t.tester[0], p: swap(t.tester[0].p, PW5, PW8, 'block PW-5') };
+@@ -209,7 +217,7 @@ export function friendNotice(t, platform, linux = FRIEND_LINUX) {
+   }
+   let leaves = swap(t.tester[2].p, PW4, PW9, 'block PW-4');
+   if (platform === 'macos') leaves = swap(leaves, '(F9 on a keyboard)', '(fn + F9 on a Mac keyboard)', 'the report key');
+-  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? linux.privacy : PW7, LOG_FILES], ...(platform === 'linux' ? { run: linux.run } : {}) } };
++  return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? PW7L : PW7, LOG_FILES] } };
+ }
+ 
+ /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
+diff --git a/tools/friend-state.mjs b/tools/friend-state.mjs
+index 11a6c1062..2e8695611 100644
+--- a/tools/friend-state.mjs
++++ b/tools/friend-state.mjs
+@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
+ import { LIST_FILE, excludeMusic, loadFriend } from './friend.mjs';
+ import { applyRows, loadList, readBack, LIST_FILE as TRIAL_FILE } from './trial-switches.mjs';
+ import { enableAstcImport, lockGuard, lockReduceFlashing, musicInPack, packPaths, setTestersPackage } from './desktop-package.mjs';
+-import { switchReadback } from './desktop-local-build.mjs';
++import { packedValue, switchReadback } from './desktop-local-build.mjs';
+ 
+ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ 
+@@ -41,9 +41,11 @@ try {
+     const back = readBack(bytes, f.all, f.rows);
+     const safety = switchReadback(bytes, { lock_reduce_flashing: true, capture_hook: false, testers_package: true, dev_keys: false });
+     const music = musicInPack(packPaths(bytes));
++    const lan = packedValue(bytes, 'lan_play');   // the friend's copy has no home-network mode (Legal RL-339, RL-455): absent or false is right, true is a fault
+     for (const l of [...back.lines, ...safety.lines]) console.log(l);
+     console.log(`music files in the pack: ${music.length}`);
+-    const problems = [...back.problems, ...safety.problems, ...music.map((m) => `music in the pack: ${m}`)];
++    console.log(`lan_play: ${lan === null ? 'absent (off)' : lan}`);
++    const problems = [...back.problems, ...safety.problems, ...music.map((m) => `music in the pack: ${m}`), ...(lan === true ? ['lan_play is ON in the friend\'s program: it has no home-network mode'] : [])];
+     for (const p of problems) console.error(`FAILED: ${p}`);
+     console.log(problems.length || !back.ok ? 'the built program is NOT as the friend\'s state' : 'the built program is as the friend\'s state');
+     process.exit(problems.length || !back.ok ? 1 : 0);

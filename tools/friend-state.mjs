@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { LIST_FILE, excludeMusic, loadFriend } from './friend.mjs';
 import { applyRows, loadList, readBack, LIST_FILE as TRIAL_FILE } from './trial-switches.mjs';
 import { enableAstcImport, lockGuard, lockReduceFlashing, musicInPack, packPaths, setTestersPackage } from './desktop-package.mjs';
-import { switchReadback } from './desktop-local-build.mjs';
+import { packedValue, switchReadback } from './desktop-local-build.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -41,9 +41,11 @@ try {
     const back = readBack(bytes, f.all, f.rows);
     const safety = switchReadback(bytes, { lock_reduce_flashing: true, capture_hook: false, testers_package: true, dev_keys: false });
     const music = musicInPack(packPaths(bytes));
+    const lan = packedValue(bytes, 'lan_play');   // the friend's copy has no home-network mode (Legal RL-339, RL-455): absent or false is right, true is a fault
     for (const l of [...back.lines, ...safety.lines]) console.log(l);
     console.log(`music files in the pack: ${music.length}`);
-    const problems = [...back.problems, ...safety.problems, ...music.map((m) => `music in the pack: ${m}`)];
+    console.log(`lan_play: ${lan === null ? 'absent (off)' : lan}`);
+    const problems = [...back.problems, ...safety.problems, ...music.map((m) => `music in the pack: ${m}`), ...(lan === true ? ['lan_play is ON in the friend\'s program: it has no home-network mode'] : [])];
     for (const p of problems) console.error(`FAILED: ${p}`);
     console.log(problems.length || !back.ok ? 'the built program is NOT as the friend\'s state' : 'the built program is as the friend\'s state');
     process.exit(problems.length || !back.ok ? 1 : 0);

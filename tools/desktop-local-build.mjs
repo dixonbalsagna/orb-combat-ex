@@ -40,7 +40,7 @@
 // THE MAC PACKAGE (2026-12-20, docs/tools/macos-package-plan.md): --platform macos exports the "macOS" preset (universal, ad-hoc signed, not notarized) and packs a .tar.gz with the program's executable bit
 //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
 // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
-//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux: refused until Legal's Linux words are in, docs/tools/friend-linux-plan.md) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
+//   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux, Legal RL-453, RL-457: one steam-run-free line for NixOS, no file shipped) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { FRIEND_LINUX, WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -295,7 +295,6 @@ function run(cmd, args, { cwd, limitMs = 10 * 60 * 1000, below = false, env } = 
 export function friendRefusals(listText, platforms, licenceTexts) {
   const out = [];
   if (!licenceTexts) out.push(`this commit has no ${WEBRTC_TEXTS}: the friend's copy carries the online add-on's license texts in full (Legal RL-428)`);
-  if (platforms.includes('linux') && !FRIEND_LINUX) out.push('the friend\'s Linux words are not in yet: Legal\'s pairs, run steps and online privacy block for a Linux copy (docs/tools/friend-linux-plan.md section 1); make the Windows or Mac copy, or wait for them');
   if (listText === null) { out.push(`this commit has no ${FRIEND_LIST}`); return out; }
   let online = null;
   try { online = JSON.parse(listText).online ?? null; } catch { out.push(`${FRIEND_LIST} in this commit is not JSON`); return out; }
@@ -538,6 +537,7 @@ async function main() {
         for (const l of back.lines) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); }
         step(`${platform}: read from the built program: the ${friendList.rows.length} switches of the friend's list are on and every other trial row off`, back.ok, back.problems.join('; ').slice(0, 300));
         step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
+        { const lan = packedValue(bytes, 'lan_play'); step(`${platform}: lan_play is not on in the built program (the friend's copy has no home-network mode: Legal RL-339, RL-455; it reads ${lan === null ? 'absent' : lan})`, lan !== true); }
         // Legal RL-449 (5): the line a flash reading on a CI runner is held against (tools/first-run/friend-program-read.mjs packhash prints the same two lines for its own build; they must be equal)
         try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
       }
@@ -573,7 +573,7 @@ async function main() {
       rec.push('', `file ${n.archive}`, `size ${statSync(archive).size} bytes`, `sha256 ${sum}`, `version ${info.version || 'none'}`, benchLine, '');
       results.push({ platform, archive, sum, size: statSync(archive).size });
     }
-    const closing = friend ? `For Orb's one named friend, shared to their own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
+    const closing = friend ? `For Orb's named friends, shared to each one's own account only; the sending is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/. Never a public link.` : testers ? `For named outside testers, through the restricted page only; the upload is Orb's, by hand. Commit this record under docs/tools/runs/${c8}/ so tools/store/itch-push.mjs can find the sums. Never a public link.` : 'For Orb and Orb 2 only. Move it by a drive, the home network or a private message. Never a public link.';
     if (switched) rec.push(`NOT EXACTLY MAIN: this build has ${[...changed.map((f) => `${f.name} ${f.on ? 'on' : 'off'}`), ...trialChosen.map((r) => `${r.id} on (trial)`), ...(lan ? ['the LAN changes above (horde, planet dials, lan_play, net/ packed)'] : [])].join(', ')}.`);
     rec.push(closing);
     writeRecord();
