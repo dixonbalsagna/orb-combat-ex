@@ -25,6 +25,9 @@ const landShare = (P, kinds) => { let a = 0; for (const k of kinds) a += P.facts
 const BANNED = ['new Date', 'Math.random', 'localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest', 'navigator.', 'location.', 'url(', 'http:', 'https:',
   '<img', '<link', 'import(', 'document.cookie', 'performance.now', 'screen.width', 'indexedDB', 'WebSocket', 'sendBeacon', '@import', '<iframe'];
 for (const b of BANNED) ok(!html.includes(b), 'the page contains "' + b + '"');
+// Legal (RL-415) and Narrative: one mix name had to change, and "As today" means nothing to a player
+for (const w of ['Home' + 'world', 'As to' + 'day']) ok(!html.includes(w), 'the page still says "' + w + '"');
+ok(html.includes("['Standard', function"), 'the mix that puts every setting on its everyday step is not called Standard');
 ok(html.includes('Made with AI assistance (Claude). A prototype for the team; not for a public page.'), 'the AI line is missing from the top of the page');
 ok(/<noscript>[^<]*made with AI assistance[^<]*<\/noscript>/.test(html), 'the no-script line does not say it is made with AI assistance');
 for (const f of html.matchAll(/font(?:-size)?:\s*(\d+)px/g)) ok(Number(f[1]) >= 14, 'text smaller than 14 px: ' + f[0]);

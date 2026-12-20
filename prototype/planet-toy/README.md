@@ -14,13 +14,13 @@ It is for judging the settings: which are worth having, what their steps should 
 - **What you got, in plain lines** under the globe: land and sea, continents, mountains, ice, the commonest climates, the places and roads. Where the planet could not give what was asked, a line says so in yellow.
 - **A strip of the land side-on:** click any place to see the ground along a line through it, with its skyline.
 - **A planet code** you can copy, and a box to paste one into. The same code makes the same planet.
-- **Six ready-made mixes:** Homeworld, Archipelago, Desert world, Ice world, Megacity, Wilderness. Each sets a few steps and leaves the rest rolled.
+- **Six ready-made mixes:** Standard, Archipelago, Desert world, Ice world, Megacity, Wilderness. Standard puts every setting on its everyday step, called Normal where it has a middle; the others set a few steps and leave the rest rolled.
 
 ## What to try
 
 1. Press "Roll a planet" a few times.
 2. Hold a continent shape. Roll again: the shape stays and everything else changes.
-3. Press "More settings", open "Mountains" and try each choice under "Where ranges form" with "Mountains to flat land" on "Many".
+3. Press "More settings", open "Mountains" and try each choice under "Where mountains rise" with "Mountains or plains" on "Many".
 4. Press "Desert world", then "Ice world", then "Megacity".
 5. Ask for 24 cities and 4 megacities on an "Ocean" planet and read the yellow lines.
 6. Click a megacity on the globe and look at the strip under it. Change "City variety".
@@ -33,35 +33,35 @@ It is for judging the settings: which are worth having, what their steps should 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
 | Planet size | Tiny, Small, **Medium**, Big, Huge | Built in the game |
-| Land and sea | Dry, Drier, **As today**, Wetter, Ocean | Built in the game |
-| Continent shape | **Realistic**, Snakey, Super archipelago, One great continent, Twin continents, Ring round an inland sea, Shattered | New generator work |
-| How many continents | One, Two, **Three to five**, Six or more | New generator work |
+| Land and sea | Mostly land, More land, **Normal**, More sea, Mostly sea | Built in the game |
+| Continent shape | **Realistic**, Long and winding, Many islands, One great continent, Twin continents, Ring around a sea, Shattered | New generator work |
+| Number of continents | One, Two, **Three to five**, Six or more | New generator work |
 
 ### Mountains
 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
-| Where ranges form | **Where plates meet**, Continents' east sides, Continents' west sides, Along every coast, Down the middle, Scattered | New generator work |
-| Mountains to flat land | Plains world, Few, **As today**, Many, Mountain world | A new dial over numbers the game has |
-| How tall and rugged | Rolling, **As today**, Towering | A new dial over numbers the game has |
+| Where mountains rise | **Where plates meet**, East coasts, West coasts, Every coast, Down the middle, Scattered | New generator work |
+| Mountains or plains | Flat, Few, **Normal**, Many, Mountainous | A new dial over numbers the game has |
+| How tall and rugged | Rolling, **Normal**, Towering | A new dial over numbers the game has |
 | Volcanoes and island chains | None, **Some**, Many | A new dial over numbers the game has |
 
 ### Climate
 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
-| Temperature | Cold, Cool, **As today**, Warm, Hot | Built in the game |
-| Polar ice | None, Small caps, **As today**, Large caps, Ice age | A new dial over numbers the game has |
-| Rain | Arid, Dry, **As today**, Wet, Drenched | A new dial over numbers the game has |
-| Forest cover | Bare, Thin, **As today**, Thick | A new dial over numbers the game has |
-| Climate bands | **Banded by latitude**, Patchy, One climate everywhere | New generator work |
+| Temperature | Cold, Cool, **Normal**, Warm, Hot | Built in the game |
+| Polar ice | None, Small caps, **Normal**, Large caps, Ice age | A new dial over numbers the game has |
+| Rain | Very dry, Dry, **Normal**, Wet, Very wet | A new dial over numbers the game has |
+| Forest | Bare, Thin, **Normal**, Thick | A new dial over numbers the game has |
+| Climate pattern | **Hot middle, cold poles**, Patchy, Same everywhere | New generator work |
 
-### Water on the land
+### Rivers and lakes
 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
 | Rivers | None, Few, **Some**, Many | Built in the game |
-| Lakes | None, Few, **As today**, Many | Built in the game |
+| Lakes | None, Few, **Normal**, Many | Built in the game |
 
 ### Cities and towns
 
@@ -69,13 +69,13 @@ It is for judging the settings: which are worth having, what their steps should 
 | :--- | :--- | :--- |
 | Number of cities | A number, from 0 to twice the size's own (**12** on a medium planet) | Built in the game |
 | Number of megacities | A number, 0 to 4 (**1**) | New generator work |
-| Towns | None, Few, **As today**, Many | Built in the game |
-| Where they settle | **Wherever suits**, Coasts, Rivers, Plains, Mountains and passes, Spread evenly | A new dial over numbers the game has |
-| City sprawl | Tight, **As today**, Sprawling | A new dial over numbers the game has |
-| City variety | Alike, **As today**, Every city its own | New generator work |
-| Roads between places | None, **Main roads**, A web | New generator work |
+| Towns | None, Few, **Normal**, Many | Built in the game |
+| Where places are built | **Anywhere good**, Coasts, Rivers, Plains, Mountain passes, Evenly spread | A new dial over numbers the game has |
+| City sprawl | Tight, **Normal**, Sprawling | A new dial over numbers the game has |
+| City variety | Alike, **Normal**, All different | New generator work |
+| Roads | None, **Main roads**, A road web | New generator work |
 
-### The world's story
+### Landmarks and wear
 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
@@ -117,6 +117,6 @@ Run it after any change to the toy. It fails if this page stops naming a setting
 ## Checked
 
 - `check.mjs`: 402 rows pass, on 118 planets made from two seeds.
-- What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains to flat land" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one great continent, twin continents, a super archipelago, a ring with a sea inside it, shattered and snakey land each have the shape their name says; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
+- What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one great continent, twin continents, a super archipelago, a ring with a sea inside it, shattered and snakey land each have the shape their name says; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
 - Ten deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, and six more).
 - Seen in headless Chrome only, at 1400 by 1000.

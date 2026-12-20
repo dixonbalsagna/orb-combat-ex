@@ -54,11 +54,11 @@
     <canvas id="globe" width="620" height="620" aria-label="The planet. Drag to turn it. Click a place to see it side-on below."></canvas>
     <div class="bar" style="margin-top:8px">
       <button id="bView" aria-pressed="false">Flat map</button>
-      <span class="hint" id="keyLine">Red squares are megacities, yellow are cities, dark dots are towns, white diamonds are landmarks and peaks.</span>
+      <span class="hint" id="keyLine">Red squares: megacities. Yellow: cities. Dark dots: towns. White diamonds: landmarks and peaks.</span>
     </div>
     <ul id="facts" aria-live="polite"></ul>
     <div id="stripWrap">
-      <p class="hint" id="stripSay">Click a place on the planet to see the land along a line through it, side-on. Not to scale.</p>
+      <p class="hint" id="stripSay">Click the planet to see that spot from the side. Not to scale.</p>
       <canvas id="strip" width="620" height="150" aria-label="A strip of the planet seen side-on."></canvas>
     </div>
   </div>
@@ -124,31 +124,31 @@ var PT = (function () {
   ];
   var GROUPS = [
     { id: 'planet', name: 'The planet' }, { id: 'mountains', name: 'Mountains' }, { id: 'climate', name: 'Climate' },
-    { id: 'water', name: 'Water on the land' }, { id: 'cities', name: 'Cities and towns' }, { id: 'story', name: 'The world\'s story' }
+    { id: 'water', name: 'Rivers and lakes' }, { id: 'cities', name: 'Cities and towns' }, { id: 'story', name: 'Landmarks and wear' }
   ];
   var SETTINGS = [
     { id: 'size', group: 'planet', name: 'Planet size', steps: ['Tiny', 'Small', 'Medium', 'Big', 'Huge'], def: 2, noRandom: 1, today: 'built' },
-    { id: 'sea', main: 1, group: 'planet', name: 'Land and sea', steps: ['Dry', 'Drier', 'As today', 'Wetter', 'Ocean'], def: 2, today: 'built' },
-    { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Snakey', 'Super archipelago', 'One great continent', 'Twin continents', 'Ring round an inland sea', 'Shattered'], def: 0, today: 'new' },
-    { id: 'count', group: 'planet', name: 'How many continents', steps: ['One', 'Two', 'Three to five', 'Six or more'], def: 2, today: 'new' },
-    { id: 'ranges', group: 'mountains', name: 'Where ranges form', steps: ['Where plates meet', 'Continents\' east sides', 'Continents\' west sides', 'Along every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new' },
-    { id: 'mshare', main: 1, group: 'mountains', name: 'Mountains to flat land', steps: ['Plains world', 'Few', 'As today', 'Many', 'Mountain world'], def: 2, today: 'dial' },
-    { id: 'rugged', group: 'mountains', name: 'How tall and rugged', steps: ['Rolling', 'As today', 'Towering'], def: 1, today: 'dial' },
+    { id: 'sea', main: 1, group: 'planet', name: 'Land and sea', steps: ['Mostly land', 'More land', 'Normal', 'More sea', 'Mostly sea'], def: 2, today: 'built' },
+    { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Long and winding', 'Many islands', 'One great continent', 'Twin continents', 'Ring around a sea', 'Shattered'], def: 0, today: 'new' },
+    { id: 'count', group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more'], def: 2, today: 'new' },
+    { id: 'ranges', group: 'mountains', name: 'Where mountains rise', steps: ['Where plates meet', 'East coasts', 'West coasts', 'Every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new' },
+    { id: 'mshare', main: 1, group: 'mountains', name: 'Mountains or plains', steps: ['Flat', 'Few', 'Normal', 'Many', 'Mountainous'], def: 2, today: 'dial' },
+    { id: 'rugged', group: 'mountains', name: 'How tall and rugged', steps: ['Rolling', 'Normal', 'Towering'], def: 1, today: 'dial' },
     { id: 'volcano', group: 'mountains', name: 'Volcanoes and island chains', steps: ['None', 'Some', 'Many'], def: 1, today: 'dial' },
-    { id: 'temp', main: 1, group: 'climate', name: 'Temperature', steps: ['Cold', 'Cool', 'As today', 'Warm', 'Hot'], def: 2, today: 'built' },
-    { id: 'ice', group: 'climate', name: 'Polar ice', steps: ['None', 'Small caps', 'As today', 'Large caps', 'Ice age'], def: 2, today: 'dial' },
-    { id: 'rain', group: 'climate', name: 'Rain', steps: ['Arid', 'Dry', 'As today', 'Wet', 'Drenched'], def: 2, today: 'dial' },
-    { id: 'forest', group: 'climate', name: 'Forest cover', steps: ['Bare', 'Thin', 'As today', 'Thick'], def: 2, today: 'dial' },
-    { id: 'bands', group: 'climate', name: 'Climate bands', steps: ['Banded by latitude', 'Patchy', 'One climate everywhere'], def: 0, today: 'new' },
+    { id: 'temp', main: 1, group: 'climate', name: 'Temperature', steps: ['Cold', 'Cool', 'Normal', 'Warm', 'Hot'], def: 2, today: 'built' },
+    { id: 'ice', group: 'climate', name: 'Polar ice', steps: ['None', 'Small caps', 'Normal', 'Large caps', 'Ice age'], def: 2, today: 'dial' },
+    { id: 'rain', group: 'climate', name: 'Rain', steps: ['Very dry', 'Dry', 'Normal', 'Wet', 'Very wet'], def: 2, today: 'dial' },
+    { id: 'forest', group: 'climate', name: 'Forest', steps: ['Bare', 'Thin', 'Normal', 'Thick'], def: 2, today: 'dial' },
+    { id: 'bands', group: 'climate', name: 'Climate pattern', steps: ['Hot middle, cold poles', 'Patchy', 'Same everywhere'], def: 0, today: 'new' },
     { id: 'rivers', group: 'water', name: 'Rivers', steps: ['None', 'Few', 'Some', 'Many'], def: 2, today: 'built' },
-    { id: 'lakes', group: 'water', name: 'Lakes', steps: ['None', 'Few', 'As today', 'Many'], def: 2, today: 'built' },
+    { id: 'lakes', group: 'water', name: 'Lakes', steps: ['None', 'Few', 'Normal', 'Many'], def: 2, today: 'built' },
     { id: 'cities', main: 1, group: 'cities', name: 'Number of cities', number: 1, def: -1, today: 'built' },
     { id: 'megas', main: 1, group: 'cities', name: 'Number of megacities', number: 1, min: 0, max: 4, def: 1, today: 'new' },
-    { id: 'towns', group: 'cities', name: 'Towns', steps: ['None', 'Few', 'As today', 'Many'], def: 2, today: 'built' },
-    { id: 'settle', group: 'cities', name: 'Where they settle', steps: ['Wherever suits', 'Coasts', 'Rivers', 'Plains', 'Mountains and passes', 'Spread evenly'], def: 0, today: 'dial' },
-    { id: 'sprawl', group: 'cities', name: 'City sprawl', steps: ['Tight', 'As today', 'Sprawling'], def: 1, today: 'dial' },
-    { id: 'variety', group: 'cities', name: 'City variety', steps: ['Alike', 'As today', 'Every city its own'], def: 1, today: 'new' },
-    { id: 'roads', group: 'cities', name: 'Roads between places', steps: ['None', 'Main roads', 'A web'], def: 1, today: 'new' },
+    { id: 'towns', group: 'cities', name: 'Towns', steps: ['None', 'Few', 'Normal', 'Many'], def: 2, today: 'built' },
+    { id: 'settle', group: 'cities', name: 'Where places are built', steps: ['Anywhere good', 'Coasts', 'Rivers', 'Plains', 'Mountain passes', 'Evenly spread'], def: 0, today: 'dial' },
+    { id: 'sprawl', group: 'cities', name: 'City sprawl', steps: ['Tight', 'Normal', 'Sprawling'], def: 1, today: 'dial' },
+    { id: 'variety', group: 'cities', name: 'City variety', steps: ['Alike', 'Normal', 'All different'], def: 1, today: 'new' },
+    { id: 'roads', group: 'cities', name: 'Roads', steps: ['None', 'Main roads', 'A road web'], def: 1, today: 'new' },
     { id: 'landmarks', group: 'story', name: 'Landmarks', steps: ['Rare', 'Some', 'Many'], def: 1, today: 'new' },
     { id: 'great', group: 'story', name: 'One great landmark', steps: ['Off', 'On'], def: 0, today: 'new' },
     { id: 'worn', group: 'story', name: 'How worn the world is', steps: ['Untouched', 'Weathered', 'Old battlefield'], def: 0, today: 'dial' }
@@ -537,7 +537,7 @@ var PT = (function () {
     for (k = 0; k < peaks.length && gotP.length < wantPeaks; k++) { var far = 1, q6; for (q6 = 0; q6 < gotP.length; q6++) if (sep(peaks[k], gotP[q6]) < 0.35 / Math.max(0.7, sf)) { far = 0; break; } if (far) { gotP.push(peaks[k]); marks.push({ i: peaks[k], type: 'peak', n: 1 }); } }
     if (st.great === 1) {
       var host = places.filter(function (p3) { return p3.type === 'megacity'; })[0] || places[0];
-      if (host) marks.push({ i: host.i, type: 'great', n: 1 }); else P.notes.push('You asked for one great landmark. This planet has no place to stand it on.');
+      if (host) marks.push({ i: host.i, type: 'great', n: 1 }); else P.notes.push('This planet has no room for a great landmark.');
     }
     var craters = [], wantCr = Math.round(RULES.craters[st.worn] * sf * sf);
     for (k = 0; craters.length < wantCr && k < wantCr * 20; k++) { i = hash3(seed, k, 127) % N; if (land[i] && kind[i] !== KIND.ice && kind[i] !== KIND.lake) craters.push({ i: i, r: 0.006 + 0.014 * h01(seed, k, 131) }); }
@@ -661,7 +661,7 @@ var PT = (function () {
     list.sort(function (a, b) { return b[0] - a[0]; });
     out.push('Most of the land: ' + list.slice(0, 5).map(function (l) { return l[1] + ' ' + pc(l[0] / f.land); }).join(', ') + '.');
     out.push(f.megacities + (f.megacities === 1 ? ' megacity, ' : ' megacities, ') + f.cities + (f.cities === 1 ? ' city, ' : ' cities, ') + f.towns + (f.towns === 1 ? ' town, ' : ' towns, ') + f.roads + (f.roads === 1 ? ' road, ' : ' roads, ') + f.lakes + (f.lakes === 1 ? ' lake.' : ' lakes.'));
-    out.push('A lap of this planet flat out takes about ' + P.size.lap + ' seconds.');
+    out.push('Flying flat out, one lap takes about ' + P.size.lap + ' seconds.');
     return out.concat(P.notes);
   }
 
@@ -677,7 +677,7 @@ var PT = (function () {
   var state = { seed: 1234, picks: {}, open: 'main', more: false, yaw: 0.5, pitch: 0.35, flat: false, P: null, tex: null, spotAt: -1, dirty: 1, redraw: 1 };
   PT.SETTINGS.forEach(function (s) { state.picks[s.id] = s.noRandom ? s.def : -1; });
   var PRESETS = [
-    ['Homeworld', function (p) { PT.SETTINGS.forEach(function (s) { p[s.id] = s.def; }); p.cities = -1; }],
+    ['Standard', function (p) { PT.SETTINGS.forEach(function (s) { p[s.id] = s.def; }); p.cities = -1; }],
     ['Archipelago', function (p) { p.shape = 2; p.sea = 3; p.volcano = 2; }],
     ['Desert world', function (p) { p.rain = 0; p.temp = 4; p.ice = 0; p.sea = 0; p.forest = 0; p.rivers = 1; p.lakes = 0; }],
     ['Ice world', function (p) { p.temp = 0; p.ice = 4; p.rain = 2; }],
@@ -785,7 +785,7 @@ var PT = (function () {
   function drawStrip() {
     if (state.spotAt < 0) return;
     PT.strip(state.P, state.spotAt, simg.data, 620, 150); sx.putImageData(simg, 0, 0);
-    $('stripSay').textContent = 'The land along a line through the place you picked (' + PT.KNAMES[state.P.kind[state.spotAt]] + '), side-on. Not to scale.';
+    $('stripSay').textContent = 'Your spot (' + PT.KNAMES[state.P.kind[state.spotAt]] + '), seen from the side. Not to scale.';
   }
   function frame() {
     if (state.dirty) {
@@ -804,7 +804,7 @@ var PT = (function () {
   $('bView').addEventListener('click', function () { state.flat = !state.flat; show(); state.redraw = 1; });
   $('bUse').addEventListener('click', function () {
     var got = PT.parse($('codeIn').value);
-    if (!got) { $('codeSay').textContent = 'That is not a planet code. A code is a seed, a full stop, then ' + PT.SETTINGS.length + ' marks.'; return; }
+    if (!got) { $('codeSay').textContent = 'That isn\'t a planet code. A code is a seed, a period, then ' + PT.SETTINGS.length + ' characters.'; return; }
     PT.SETTINGS.forEach(function (s) { var v = got.picks[s.id], top = s.number ? (s.id === 'cities' ? 96 : s.max) : s.steps.length - 1; state.picks[s.id] = v > top ? top : (s.noRandom && v < 0 ? s.def : v); });
     state.seed = got.seed; state.spotAt = -1; $('codeSay').textContent = 'Using that code.'; touch();
   });
