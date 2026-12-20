@@ -464,6 +464,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
       - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
+      - name: "Juggle core (GD rulings-2026-12-20 section 2, behind its switch: a broken body's arc, hang and pace floor, bounce, rebounds off faces and slopes, roof landings, the slam and its crater; four flight slots a seat; determinism and a rollback mid-juggle; Simulation, juggle)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
+      - name: Juggle core, negative control (no hang must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd -- --negative-control'
 
   # Grab and charges on its own (2026-12-15): godot-parity-c reached its 45 minute limit (run 49702701373) after this check's rows grew (9eb753c7a, afd590e97, 0a65db542: 454 to 953 s and more), so its time is read by itself.
   godot-grab:
@@ -1089,6 +1093,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
       - name: "HUD cost savings, in Orb's state (about 1 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/frame_cost_check.gd'
+      - name: "Juggle core, in Orb's state (every switch on; about 3 min)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
       # horde_sound (audio/tools/horde_sound_check.gd, Audio) joins here when Orb has listened: 7 rows fail in this state until then.
 
   # anim_check's short set (Animation, docs/animation/runs/d7d4b2d2/anim-parts/park): the sections another director's change is likeliest to break, in Orb's full state. Whole, the check is about an hour here and runs

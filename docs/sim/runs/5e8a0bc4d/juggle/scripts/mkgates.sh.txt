@@ -1,0 +1,33 @@
+#!/bin/sh
+# mkgates.sh: the juggle gate record, to stdout.
+J="$SP/j1"
+W="$SP/w1"
+norm() { grep "^PH " "$J/out/$1.txt" | grep -v "PH done" | sed -E 's/ \| juggle .*//; s/ +/ /g; s/ (none|off) :/ X :/'; }
+cmp2() { norm $1 > "$J/a.cmp"; norm $2 > "$J/b.cmp"; echo "$3: $(wc -l < "$J/a.cmp") matches, $(diff "$J/a.cmp" "$J/b.cmp" | grep -c '^>') differ"; }
+echo "The juggle core (docs/sim/pending/juggle), 2026-12-20. The gates ran on trees of f7982a64e: m0 HEAD; m with the juggle (juggle.patch's code, and the grant's schema and CI steps); o0 and o the same in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 3 from --lan, 0 not on). The park is cut on 5e8a0bc4d: sim/core is the same code there (only mathx.gd's jlerp came in between); a last read on 5e8a0bc4d is at the end."
+echo "Headless, below normal, a new data folder a run, on a PC other sessions were using: no timing here is a measurement. Juggle off unless a row says on (juggle_check sets it on for its own matches)."
+echo
+echo "Two edits came after the lanes started, both juggle-only (they act only on a body in state \"juggled\", which never exists with the juggle off): the core's depth contact skips a juggled body, and the tumble (a send sets spin). juggle_check ran again on the final code in both states, with its negative control."
+echo
+echo "== juggle_check, final code"; for n in j_chk5 j_chk5n j_o_chk2 j_o_chk2n; do printf "%-10s %s | %s\n" $n "$(grep -E 'JUGGLE CHECK|negative control' $J/out/$n.txt | tail -1)" "$(grep '^  ' $J/out/$n.txt | head -2 | tr '\n' ' ')"; done
+echo
+echo "== Juggle off: AI matches' gameplay hashes every 1,200 ticks and at the end (scripts/jph.gd.txt), HEAD against the juggle"
+cmp2 j0_ph_none j_ph_none "main's data, no key"
+cmp2 j0_ph_none j_ph_off "main's data, \"juggle\": false"
+cmp2 j0_o_ph_none j_o_ph_none "Orb's state, no key"
+echo "-- main's data, no key:"; grep "^PH " "$J/out/j_ph_none.txt" | grep -v done
+echo
+echo "== Runs, in order"; cat "$J/lA.log" "$J/lB.log" "$J/lC.log" "$J/lD.log" "$J/lE.log" | grep -v "^exists\|QUEUE DONE"
+echo
+echo "== Verdicts"
+echo "parity: $(grep -c '^ok' "$J/out/j_parity.txt") ok, $(grep -c '^ *FAIL' "$J/out/j_parity.txt") FAIL; $(grep 'golden check' "$J/out/j_parity.txt" | tail -1)"
+for n in j_det j_det_intro j_xproc j_xproc_neg j_o_xproc j_ls j_ffc j_ffc_neg j_o_ffc j_hbc j_o_hbc j_hbuild j_horde j_hsound; do printf "%-14s %s\n" $n "$(grep -E 'PASS|passed|^ok:|[A-Z ]+: [0-9]+ (check\(s\) )?failed' "$J/out/$n.txt" | grep -v '^gate:' | tail -1 | cut -c1-120)"; done
+echo "load_split negative control: $(grep -c '^FAIL' "$J/out/j_ls_neg.txt") of 3 caught"
+echo "-- CI's 36 rollback and desync runs"; for f in "$J"/out/j_n*.txt; do n=$(basename $f .txt); printf "%-6s %s | %s\n" $n "$(grep -E 'PASS|FAIL' $f | grep -v '^gate:' | tail -1 | cut -c1-90)" "$(grep -h "^m g_${n#j_} " "$W/lgN.txt" | cut -d' ' -f3- | sed 's#net/tools/##')"; done
+echo "-- the 32 render gates (render/tools/*_check.gd; cue with --profile=spaced)"; for f in "$J"/out/j_r_*.txt; do n=$(basename $f .txt | sed 's/^j_r_//'); printf "%-22s %s\n" $n "$(grep -i 'pass\|fail' $f | grep -v '^gate:\|^ *ok \|^ *PASS  *[a-z]' | tail -1 | cut -c1-90)"; done
+echo
+echo "== The data job (its node steps, on 5e8a0bc4d with juggle.patch and grant-tools.patch, a scratch git index)"; tail -1 "$J/dj.log"
+echo
+echo "== A last read on 5e8a0bc4d (Encounter's slice A in, both its switches off)"; grep -v "^exists\|QUEUE DONE" "$J/lF.log"
+norm h0_ph > "$J/a.cmp"; norm j2_ph > "$J/b.cmp"; echo "juggle off, main's data, no key: $(wc -l < "$J/a.cmp") matches, $(diff "$J/a.cmp" "$J/b.cmp" | grep -c '^>') differ"
+echo "juggle_check: $(grep 'JUGGLE CHECK' "$J/out/j2_chk.txt" | tail -1)"

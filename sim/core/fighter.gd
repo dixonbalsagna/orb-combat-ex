@@ -390,7 +390,7 @@ static func stepRush(S: SimState, f, dt: float) -> void:
 ##                 it along, so a shove leaves him where it sent him. A locked fighter has no home of his own.
 ## The band (World's lane table: SimDepth.zBack to zFront) holds him and his home. The buildings are contact()'s.
 static func stepDepth(S: SimState, f, dt: float) -> void:
-	if f.state == "launched":
+	if f.state == "launched" or f.state == "juggled":   # (a juggle's arc moves z itself)
 		f.z = clampf(f.z, SimDepth.zBack, SimDepth.zFront)
 		f.zT = f.z
 		f.vz = 0.0
@@ -779,7 +779,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	if f.hidden and f.canHide:
 		f.hp = SimMathx.jmin(f.maxhp, f.hp + 40.0 * dt)
 	SimWounds.step(S, f)   # wound recovery (wounds.gd)
-	if f.state != "launched":
+	if f.state != "launched" and f.state != "juggled":   # (a juggled body spins as a launched one: SimJuggle.step)
 		spin(S, f, dt, SPIN_FREE)
 
 	if S.kickOn:
@@ -849,6 +849,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		if f.stateT > 0.75:
 			f.state = "free"
 			spin(S, f, dt, SPIN_STOP)
+	elif f.state == "juggled":
+		SimJuggle.step(S, f, dt)   # the pack's juggle (sim/core/juggle.gd): only ever with S.jugOn
 	elif f.state == "launched":
 		stepLaunched(S, f, dt)
 		if S.flightOn:
@@ -889,7 +891,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		f.y = SimMathx.jmax(floorFor(S, f, f.x, f.z, y0, x0, z0), f.y + f.vy * dt)
 	if S.depthOn:
 		stepDepth(S, f, dt)   # his depth: the director's velocity, his home, the band
-		if not rushed and f.state != "launched" and f.state != "down":
+		if not rushed and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets the buildings by its own sweep: SimJuggle)
 			contact(S, f, x0, y0, z0)   # and the buildings: he stops at a face, and the rest of his step slides
 			var gz: float = floorFor(S, f, f.x, f.z, y0, x0, z0)   # the floor at the depth he has come to
 			if f.y < gz:

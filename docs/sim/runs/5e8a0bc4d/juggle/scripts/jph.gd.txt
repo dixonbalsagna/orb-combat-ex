@@ -1,0 +1,54 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-20, the juggle core): AI matches' gameplay hashes every 1,200 ticks and at the end, 1v1 and
+## 2v2 and Pile-On (with and without the flight slots). --arm=none (no setup key: the data's own; the only arm a tree without the
+## juggle can run), off ("juggle": false). Prints "PH <case> s<seed> <arm>: <marks> | final <hash>".
+
+const CASES: Array = [
+	["duel", {"horde": false, "intro": false}, {"p1": true, "p2": true}, 3600],
+	["p7", {"planet": 7, "touch": 1, "planetGen": 3, "horde": false, "intro": false}, {"p1": true, "p2": true}, 3600],
+	["vs2", {"fights": 2, "cross": false, "horde": false, "intro": false}, {"p1": true, "p2": true, "p3": true, "p4": true}, 3600],
+	["vs2x", {"fights": 2, "cross": true, "horde": false, "intro": false}, {"p1": true, "p2": true, "p3": true, "p4": true}, 3600],
+	["vs2p7", {"fights": 2, "cross": true, "planet": 7, "touch": 1, "planetGen": 3, "horde": false, "intro": false}, {"p1": true, "p2": true, "p3": true, "p4": true}, 3600],
+	["pile", {"horde": true, "intro": false}, {"p1": false, "p2": true}, 3600],
+	["pileF", {"horde": true, "hordeFlight": true, "intro": false}, {"p1": true, "p2": true}, 3600],
+	["pileP7", {"planet": 7, "touch": 1, "planetGen": 3, "horde": true, "hordeFlight": true, "intro": false}, {"p1": false, "p2": true}, 3600],
+]
+
+
+func _arg(k: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + k + "="):
+			return a.substr(k.length() + 3)
+	return d
+
+
+func _h(S: SimState) -> String:
+	return String(SimHash.stateHash(S).gameplay)
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var arm: String = _arg("arm", "none")
+	for c in CASES:
+		for seed in [4, 12345]:
+			var su: Dictionary = c[1].duplicate(true)
+			if arm != "none":
+				su["juggle"] = false
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, seed, c[2], su)
+			var on: String = "on" if ("jugOn" in S and S.jugOn) else "off"
+			var marks: Array = []
+			for t in range(int(c[3])):
+				SimCore.step(S, null)
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if S.stage != null:
+					for r in S.stage.fights:
+						r.out.fx.clear()
+						r.out.feed.clear()
+				if (t + 1) % 1200 == 0:
+					marks.append(_h(S).substr(0, 12))
+			print("PH %-6s s%-5d %-6s: %s | final %s | juggle %s bodies %d" % [c[0], seed, arm, " ".join(marks), _h(S).substr(0, 16), on, S.fighters.size()])
+			SimCore.dispose(S)
+	print("PH done")
+	quit(0)

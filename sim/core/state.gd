@@ -92,6 +92,7 @@ var dashOn: bool = false              # ... LT held is fast at any range: power.
 var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
 var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
+var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
 var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): data/fight/horde.json flight.enabled, or the setup's "hordeFlight", in a horde match only; off
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
@@ -1111,6 +1112,28 @@ class HordeRun:
 	var lone: int = 0                 # 1: only one player has been up this wave: the pack plays one-player values until the next wave
 
 
+## A broken body's juggle (sim/core/juggle.gd), once it has been sent: its arc, its pace and its count. Hashed while S.jugOn.
+class JugState:
+	var phase: int = 0       # SimJuggle.AIR, GROUND, SLAM or SLAMMED
+	var x0: float = 0.0      # the arc's start: where the send (or a rebound) found it ...
+	var y0: float = 0.0
+	var z0: float = 0.0
+	var vx: float = 0.0      # ... its velocity there, real units a second ...
+	var vy: float = 0.0
+	var vz: float = 0.0
+	var tau: float = 0.0     # ... real seconds of arc flown since ...
+	var k: float = 1.0       # ... the pace (the hang: real seconds of arc a second, paceFloor to 1) ...
+	var g: float = 0.0       # ... and its gravity
+	var left: int = 0        # live ticks to the arc's landing, read at the send (a rebound changes the path, not this)
+	var sends: int = 0       # sends and catches
+	var lands: int = 0       # landings (a bounce's and a slam's too)
+	var landT: int = -1      # the tick of the last
+	var rebounds: int = 0    # in a row since the last send
+	var bounce: float = 0.0  # units: the first landing's hop still to come, 0 for none
+	var way: float = 1.0     # the way along the line it last flew
+	var byKeys: String = ""  # a slam's slammer, the crater's cause
+
+
 ## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.
 class HordeBody:
 	var kind: int = 0                 # 0 a seat, 1 fodder, 2 bruiser, 3 speedster
@@ -1222,6 +1245,7 @@ class Fighter:
 	var style = null                 # M1: StyleState (sim/core/mood.gd)
 	var kik = null                   # the kick: KickState while S.kickOn (sim/core/kick.gd), null otherwise
 	var hd = null                    # the horde: HordeBody while S.hordeOn (sim/core/horde.gd), null otherwise
+	var jug = null                   # the pack's juggle: JugState once a body has been juggled (sim/core/juggle.gd), null otherwise
 	var wel = null                   # the gravity well: WellState while S.wellOn (sim/core/well.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise
 	var fle = null                   # the flee rules and the wind: FleeState while S.fleeOn (sim/core/flee.gd), null otherwise

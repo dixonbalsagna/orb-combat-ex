@@ -271,7 +271,7 @@ static func dataHash(setup: Dictionary = {}) -> String:
 			h.text(SimPower.dataHash())   # the snap's speed reads power.json's flat out and level even with the energy model off
 	if setup.get("flight", SimFlight.enabled()) == true:   # the launch's curve: data/fight/flight.json, only for a match with it on
 		h.text(SimFlight.dataHash())
-	if setup.get("ricochet", SimRicochet.enabled()) == true:   # the ricochet's glance: data/fight/ricochet.json, only for a match with it on
+	if setup.get("ricochet", SimRicochet.enabled()) == true or (setup.get("horde", SimHorde.enabled()) == true and setup.get("juggle", SimJuggle.enabled()) == true):   # the ricochet's glance: data/fight/ricochet.json, only for a match with it on (or the juggle, whose rebound reads its line and row)
 		h.text(SimRicochet.dataHash())
 	if setup.get("hitstop", SimHitstop.enabled()) == true or setup.get("hitstopBudget", SimHitstop.anyEnabled()) == true:   # hit-stop by weight: data/fight/hitstop.json, only for a match with it on
 		h.text(SimHitstop.dataHash())

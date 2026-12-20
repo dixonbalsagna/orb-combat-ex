@@ -308,7 +308,29 @@
       "required": ["enabled", "perSeat"],
       "properties": {
         "enabled": { "type": "boolean" },
-        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 }
+        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 },
+        "perSeatJuggle": { "type": "integer", "minimum": 0, "maximum": 4 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "juggle": {
+      "type": "object",
+      "description": "Game Design's rulings-2026-12-20.md section 2, the core's side (sim/core/juggle.gd): the switch, and the broken body's hang, rebound and slam. Combat tunes the numbers; the director's keys join this block with their own grant.",
+      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "hangGrav": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "hangTicks": { "type": "integer", "minimum": 0, "maximum": 240 },
+        "paceFloor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "reboundKeep": { "type": "number", "minimum": 0, "maximum": 1 },
+        "slam": {
+          "type": "object",
+          "required": ["speed"],
+          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

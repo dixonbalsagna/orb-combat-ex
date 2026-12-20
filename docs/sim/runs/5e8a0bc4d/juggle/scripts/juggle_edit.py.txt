@@ -1,0 +1,130 @@
+"""juggle_edit.py <tree> <juggle.gd>: the pack's juggle, the core's side (EP brief of 20 December; GD rulings-2026-12-20 section 2).
+On HEAD alone. Each edit must match exactly once."""
+import json
+import os
+import shutil
+import sys
+
+T = sys.argv[1].rstrip("/") + "/"
+SRC = os.path.dirname(sys.argv[2])
+
+
+def edit(path, pairs):
+    p = T + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for old, new in pairs:
+        n = s.count(old)
+        if n != 1:
+            sys.exit("%s: %d matches for %r" % (path, n, old[:90]))
+        s = s.replace(old, new)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+    print("edited", path, len(pairs))
+
+
+shutil.copyfile(sys.argv[2], T + "sim/core/juggle.gd")
+print("wrote sim/core/juggle.gd")
+chk = os.path.join(SRC, "juggle_check.gd")
+if os.path.exists(chk):
+    shutil.copyfile(chk, T + "sim/core/tools/juggle_check.gd")
+    print("wrote sim/core/tools/juggle_check.gd")
+
+edit("sim/core/state.gd", [
+    ("var fallOn: bool = false              # GB-019's flight slots",
+     "var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's \"juggle\", in a horde match only; off\n"
+     "var fallOn: bool = false              # GB-019's flight slots"),
+    ("\tvar hd = null                    # the horde: HordeBody while S.hordeOn (sim/core/horde.gd), null otherwise\n",
+     "\tvar hd = null                    # the horde: HordeBody while S.hordeOn (sim/core/horde.gd), null otherwise\n"
+     "\tvar jug = null                   # the pack's juggle: JugState once a body has been juggled (sim/core/juggle.gd), null otherwise\n"),
+    ("## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.\nclass HordeBody:",
+     "## A broken body's juggle (sim/core/juggle.gd), once it has been sent: its arc, its pace and its count. Hashed while S.jugOn.\n"
+     "class JugState:\n"
+     "\tvar phase: int = 0       # SimJuggle.AIR, GROUND, SLAM or SLAMMED\n"
+     "\tvar x0: float = 0.0      # the arc's start: where the send (or a rebound) found it ...\n"
+     "\tvar y0: float = 0.0\n"
+     "\tvar z0: float = 0.0\n"
+     "\tvar vx: float = 0.0      # ... its velocity there, real units a second ...\n"
+     "\tvar vy: float = 0.0\n"
+     "\tvar vz: float = 0.0\n"
+     "\tvar tau: float = 0.0     # ... real seconds of arc flown since ...\n"
+     "\tvar k: float = 1.0       # ... the pace (the hang: real seconds of arc a second, paceFloor to 1) ...\n"
+     "\tvar g: float = 0.0       # ... and its gravity\n"
+     "\tvar left: int = 0        # live ticks to the arc's landing, read at the send (a rebound changes the path, not this)\n"
+     "\tvar sends: int = 0       # sends and catches\n"
+     "\tvar lands: int = 0       # landings (a bounce's and a slam's too)\n"
+     "\tvar landT: int = -1      # the tick of the last\n"
+     "\tvar rebounds: int = 0    # in a row since the last send\n"
+     "\tvar bounce: float = 0.0  # units: the first landing's hop still to come, 0 for none\n"
+     "\tvar way: float = 1.0     # the way along the line it last flew\n"
+     "\tvar byKeys: String = \"\"  # a slam's slammer, the crater's cause\n"
+     "\n\n"
+     "## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.\nclass HordeBody:"),
+])
+
+edit("sim/core/sim.gd", [
+    ("\tS.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0",
+     "\tS.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's \"juggle\" (sim/core/juggle.gd)\n"
+     "\tS.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0"),
+])
+
+edit("sim/core/fighter.gd", [
+    ("\tif f.state != \"launched\":\n\t\tspin(S, f, dt, SPIN_FREE)\n",
+     "\tif f.state != \"launched\" and f.state != \"juggled\":   # (a juggled body spins as a launched one: SimJuggle.step)\n\t\tspin(S, f, dt, SPIN_FREE)\n"),
+    ("\telif f.state == \"launched\":\n\t\tstepLaunched(S, f, dt)\n\t\tif S.flightOn:\n",
+     "\telif f.state == \"juggled\":\n\t\tSimJuggle.step(S, f, dt)   # the pack's juggle (sim/core/juggle.gd): only ever with S.jugOn\n"
+     "\telif f.state == \"launched\":\n\t\tstepLaunched(S, f, dt)\n\t\tif S.flightOn:\n"),
+    ("\t\tif not rushed and f.state != \"launched\" and f.state != \"down\":\n\t\t\tcontact(S, f, x0, y0, z0)",
+     "\t\tif not rushed and f.state != \"launched\" and f.state != \"down\" and f.state != \"juggled\":   # (a juggled body meets the buildings by its own sweep: SimJuggle)\n\t\t\tcontact(S, f, x0, y0, z0)"),
+    ("static func stepDepth(S: SimState, f, dt: float) -> void:\n\tif f.state == \"launched\":\n",
+     "static func stepDepth(S: SimState, f, dt: float) -> void:\n\tif f.state == \"launched\" or f.state == \"juggled\":   # (a juggle's arc moves z itself)\n"),
+])
+
+edit("sim/core/horde.gd", [
+    ("static var perSeat: int = 2\n",
+     "static var perSeat: int = 2\n"
+     "static var perSeatJuggle: int = 2   # ... a seat's flight slots with the juggle on (flight.perSeatJuggle; perSeat without it)\n"
+     "static var jugOn_: bool = false     # the data's juggle switch (juggle.enabled), for a setup's slot count\n"),
+    ("\tperSeat = int(fl.get(\"perSeat\", 0))\n",
+     "\tperSeat = int(fl.get(\"perSeat\", 0))\n"
+     "\tperSeatJuggle = int(fl.get(\"perSeatJuggle\", perSeat))\n"
+     "\tvar jg = j.get(\"juggle\", {})\n"
+     "\tjugOn_ = jg is Dictionary and jg.get(\"enabled\") == true\n"),
+    ("static func flightsFor(setup: Dictionary) -> int:\n\t_ensure()\n\treturn seats * perSeat if setup.get(\"hordeFlight\", flightOn_) == true else 0\n",
+     "static func flightsFor(setup: Dictionary) -> int:\n\t_ensure()\n"
+     "\tvar per: int = perSeatJuggle if setup.get(\"juggle\", jugOn_) == true else perSeat   # the juggle on: flight.perSeatJuggle (GD rulings-2026-12-20 section 6)\n"
+     "\treturn seats * per if setup.get(\"hordeFlight\", flightOn_) == true else 0\n"),
+    ("static func flights(S: SimState) -> int:\n\treturn seats * perSeat if S.fallOn else 0\n",
+     "static func flights(S: SimState) -> int:\n\treturn seats * perSeatOf(S) if S.fallOn else 0\n\n\n"
+     "## This match's flight slots a seat.\nstatic func perSeatOf(S: SimState) -> int:\n\treturn perSeatJuggle if S.jugOn else perSeat\n"),
+    ("\tfor i in range(perSeat):\n\t\tvar j: int = seats + places + s * perSeat + i\n",
+     "\tvar per: int = perSeatOf(S)\n\tfor i in range(per):\n\t\tvar j: int = seats + places + s * per + i\n"),
+])
+
+edit("sim/core/hash.gd", [
+    ("\t\tif S.hordeOn:   # the horde: only when on, so a match without it hashes as before\n\t\t\t_obj(out, f.hd, SimHorde.HASHED_BODY)\n\t\t\tout.append(1.0 if f.out else 0.0)\n",
+     "\t\tif S.hordeOn:   # the horde: only when on, so a match without it hashes as before\n\t\t\t_obj(out, f.hd, SimHorde.HASHED_BODY)\n\t\t\tout.append(1.0 if f.out else 0.0)\n"
+     "\t\t\tif S.jugOn:   # the pack's juggle: only when on\n"
+     "\t\t\t\tif f.jug != null:\n\t\t\t\t\t_obj(out, f.jug, SimJuggle.HASHED)\n\t\t\t\telse:\n\t\t\t\t\tout.append(-1.0)\n"),
+    ("\tif S.hordeOn:   # the horde's run: only when on\n\t\t_obj(out, S.horde, SimHorde.HASHED_RUN)\n",
+     "\tif S.hordeOn:   # the horde's run: only when on\n\t\t_obj(out, S.horde, SimHorde.HASHED_RUN)\n"
+     "\t\tif S.jugOn:\n\t\t\tout.append(1.0)   # the juggle's switch, only when on\n"),
+])
+
+edit("sim/core/replay.gd", [
+    ("\tif setup.get(\"ricochet\", SimRicochet.enabled()) == true:   # the ricochet's glance: data/fight/ricochet.json, only for a match with it on\n",
+     "\tif setup.get(\"ricochet\", SimRicochet.enabled()) == true or (setup.get(\"horde\", SimHorde.enabled()) == true and setup.get(\"juggle\", SimJuggle.enabled()) == true):   # the ricochet's glance: data/fight/ricochet.json, only for a match with it on (or the juggle, whose rebound reads its line and row)\n"),
+])
+
+p = T + "data/fight/horde.json"
+s = open(p, encoding="utf-8", newline="").read()
+old = '  "flight": {"enabled": false, "perSeat": 2},\n'
+assert s.count(old) == 1
+s = s.replace(old, '  "flight": {"enabled": false, "perSeat": 2, "perSeatJuggle": 4},\n')
+old = '  "energyOnFall": {'
+assert s.count(old) == 1
+jug = ('  "juggle": {"enabled": false, "hangGrav": 0.6, "hangTicks": 40, "paceFloor": 0.25, "reboundKeep": 0.6, "slam": {"speed": 2000.0}},\n'
+       '  "_juggle": "Game Design, rulings-2026-12-20.md section 2: a spent toughness breaks a body into a juggle (sim/core/juggle.gd; the director\'s side DirHorde). enabled: the switch (S.jugOn; a setup\'s \\"juggle\\"). The core\'s numbers (Combat\'s to tune): hangGrav, the share of the launched step\'s gravity a juggled body falls under; hangTicks, the least live ticks a send\'s arc takes before it lands, its clock slowed for it but never below paceFloor of real pace; reboundKeep, the share of its speed a rebound keeps off a building\'s face or ground sloped ricochet.json minSlope or more, below ricochet.json line, at most maxInRow in a row; slam.speed, units a second straight down to the ground or a roof. flight.perSeatJuggle: a seat\'s flight slots with it on",\n')
+s = s.replace(old, jug + old)
+open(p, "w", encoding="utf-8", newline="").write(s)
+json.loads(s)
+print("edited data/fight/horde.json")
+print("juggle core applied")

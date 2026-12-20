@@ -33,6 +33,8 @@ static var parkBh: float = 400.0
 static var staggerTicks: int = 20
 static var flightOn_: bool = false
 static var perSeat: int = 2
+static var perSeatJuggle: int = 2   # ... a seat's flight slots with the juggle on (flight.perSeatJuggle; perSeat without it)
+static var jugOn_: bool = false     # the data's juggle switch (juggle.enabled), for a setup's slot count
 
 
 static func _ensure() -> void:
@@ -59,6 +61,9 @@ static func _ensure() -> void:
 	var fl: Dictionary = j.get("flight", {})   # GB-019's flight slots: no block, none
 	flightOn_ = fl.get("enabled") == true
 	perSeat = int(fl.get("perSeat", 0))
+	perSeatJuggle = int(fl.get("perSeatJuggle", perSeat))
+	var jg = j.get("juggle", {})
+	jugOn_ = jg is Dictionary and jg.get("enabled") == true
 	if seats != 2 or places != 3:
 		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots, SimRoster.MAX_BODIES)")
 
@@ -91,12 +96,18 @@ static func reload() -> void:
 ## How many flight slots a horde match of this setup has: flight.perSeat a seat with the switch on (the data's, or the setup's "hordeFlight"), else 0.
 static func flightsFor(setup: Dictionary) -> int:
 	_ensure()
-	return seats * perSeat if setup.get("hordeFlight", flightOn_) == true else 0
+	var per: int = perSeatJuggle if setup.get("juggle", jugOn_) == true else perSeat   # the juggle on: flight.perSeatJuggle (GD rulings-2026-12-20 section 6)
+	return seats * per if setup.get("hordeFlight", flightOn_) == true else 0
 
 
 ## This match's flight slots (0 with the switch off).
 static func flights(S: SimState) -> int:
-	return seats * perSeat if S.fallOn else 0
+	return seats * perSeatOf(S) if S.fallOn else 0
+
+
+## This match's flight slots a seat.
+static func perSeatOf(S: SimState) -> int:
+	return perSeatJuggle if S.jugOn else perSeat
 
 
 ## The slot after the last place: the seats are 0 to seats - 1, the places from seats to here, the flight slots from here on.
@@ -201,8 +212,9 @@ static func carry(S: SimState, k: int, s: int) -> int:
 	var f = S.fighters[k]
 	if f.out or f.hd.phase != 6:
 		return -1
-	for i in range(perSeat):
-		var j: int = seats + places + s * perSeat + i
+	var per: int = perSeatOf(S)
+	for i in range(per):
+		var j: int = seats + places + s * per + i
 		if not S.fighters[j].out:
 			continue
 		_swap(S, k, j)

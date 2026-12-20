@@ -1,0 +1,236 @@
+The juggle core (docs/sim/pending/juggle), 2026-12-20. The gates ran on trees of f7982a64e: m0 HEAD; m with the juggle (juggle.patch's code, and the grant's schema and CI steps); o0 and o the same in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 3 from --lan, 0 not on). The park is cut on 5e8a0bc4d: sim/core is the same code there (only mathx.gd's jlerp came in between); a last read on 5e8a0bc4d is at the end.
+Headless, below normal, a new data folder a run, on a PC other sessions were using: no timing here is a measurement. Juggle off unless a row says on (juggle_check sets it on for its own matches).
+
+Two edits came after the lanes started, both juggle-only (they act only on a body in state "juggled", which never exists with the juggle off): the core's depth contact skips a juggled body, and the tumble (a send sets spin). juggle_check ran again on the final code in both states, with its negative control.
+
+== juggle_check, final code
+j_chk5     JUGGLE CHECK: 0 failed |   short send: real 20.0 ticks, flew 40 (forecast 0), pace 0.500   match: 3 bodies juggled, 6 sends by the check 
+j_chk5n    juggle_check negative control PASS: no hang made 1 checks fail |   short send: real 20.0 ticks, flew 20 (forecast 0), pace 1.000   match: 3 bodies juggled, 6 sends by the check 
+j_o_chk2   JUGGLE CHECK: 0 failed |   short send: real 20.0 ticks, flew 40 (forecast 0), pace 0.500   match: 3 bodies juggled, 6 sends by the check 
+j_o_chk2n  juggle_check negative control PASS: no hang made 1 checks fail |   short send: real 20.0 ticks, flew 20 (forecast 0), pace 1.000   match: 3 bodies juggled, 6 sends by the check 
+
+== Juggle off: AI matches' gameplay hashes every 1,200 ticks and at the end (scripts/jph.gd.txt), HEAD against the juggle
+main's data, no key: 16 matches, 0 differ
+main's data, "juggle": false: 16 matches, 0 differ
+Orb's state, no key: 16 matches, 0 differ
+-- main's data, no key:
+PH duel   s4     none  : eca4913c9413 fe638d26e94d d7272ab5cfe9 | final d7272ab5cfe98015 | juggle off bodies 2
+PH duel   s12345 none  : b542b6a78f08 8f644c5cf272 9bf904bf1888 | final 9bf904bf18881460 | juggle off bodies 2
+PH p7     s4     none  : e4de9e4cb3ab fb50ad11c3ad 6521cb83e010 | final 6521cb83e0103f47 | juggle off bodies 2
+PH p7     s12345 none  : 5da5b8f37ace 7d0f562fa88e 84541c341682 | final 84541c3416820cec | juggle off bodies 2
+PH vs2    s4     none  : 20493ed4430b 9d03166655a8 241c213fdd45 | final 241c213fdd45fad9 | juggle off bodies 2
+PH vs2    s12345 none  : 1f18af6cd5ad a590f38d4759 273ac15400a1 | final 273ac15400a1cb00 | juggle off bodies 2
+PH vs2x   s4     none  : e8cf1f81ccf3 7ed43f179f61 315152888109 | final 3151528881090681 | juggle off bodies 2
+PH vs2x   s12345 none  : 2c28ffc9dc2c 507f7292f49a 928dff018c63 | final 928dff018c635312 | juggle off bodies 2
+PH vs2p7  s4     none  : c5f49628bbfa 0c2b518ea650 879189bda114 | final 879189bda114bc99 | juggle off bodies 2
+PH vs2p7  s12345 none  : a1284126ea66 00886f7aa53c 12692165b724 | final 12692165b724284b | juggle off bodies 2
+PH pile   s4     none  : 255955145363 50623bb2dc28 9095811eb936 | final 9095811eb9360df6 | juggle off bodies 5
+PH pile   s12345 none  : 25ceadb095f0 bd73944e9863 19365ab684b3 | final 19365ab684b30b4d | juggle off bodies 5
+PH pileF  s4     none  : 72dd8b4770a6 f94255a42fcc d29166ee232e | final d29166ee232ef04a | juggle off bodies 9
+PH pileF  s12345 none  : 219a2bab7863 2a82863054e6 6261dde65e0a | final 6261dde65e0a1bee | juggle off bodies 9
+PH pileP7 s4     none  : b49f8dcfa3d0 8a8d72aabeeb 046001fcb518 | final 046001fcb518753f | juggle off bodies 9
+PH pileP7 s12345 none  : 707882239cce bf73709e0ae4 1cd083648dd3 | final 1cd083648dd39826 | juggle off bodies 9
+
+== Runs, in order
+j_ls: exit 0 in 11 s; FAIL 0; script errors 0
+j_ls_neg: exit 0 in 11 s; FAIL 3; script errors 0
+FAIL: SimDir calls flightHookGone in launch.gd with 2 arguments, which is not a static function of it that takes them
+FAIL: res://sim/world/contact.gd calls SimDir.propBroke, which res://sim/core/dir.gd does not define
+FAIL: res://sim/world/contact.gd calls the director by SimDir._d: give the call a named forward in res://sim/core/dir.gd
+j_parity: exit 0 in 1227 s; FAIL 0; script errors 0
+j_det: exit 0 in 578 s; FAIL 0; script errors 0
+j_det_intro: exit 0 in 556 s; FAIL 0; script errors 0
+j_xproc: exit 0 in 124 s; FAIL 0; script errors 0
+j_xproc_neg: exit 0 in 157 s; FAIL 0; script errors 0
+j_ffc: exit 0 in 535 s; FAIL 0; script errors 0
+j_ffc_neg: exit 0 in 160 s; FAIL 0; script errors 0
+j_hbc: exit 0 in 41 s; FAIL 0; script errors 0
+j_hbuild: exit 0 in 47 s; FAIL 0; script errors 0
+j_horde: exit 0 in 1435 s; FAIL 0; script errors 0
+j_hsound: exit 0 in 215 s; FAIL 0; script errors 0
+j_ph_none: exit 0 in 101 s; FAIL 0; script errors 0
+j_ph_off: exit 0 in 97 s; FAIL 0; script errors 0
+j0_imp: exit 0 in 22 s
+j0_ph_none: exit 0 in 144 s; FAIL 0; script errors 0
+j_o_imp: exit 0 in 30 s
+j0_o_imp: exit 0 in 29 s
+j_o_ph_none: exit 0 in 157 s; FAIL 0; script errors 0
+j0_o_ph_none: exit 0 in 140 s; FAIL 0; script errors 0
+j_o_chk: exit 0 in 165 s; FAIL 0; script errors 0
+j_o_ffc: exit 0 in 816 s; FAIL 0; script errors 0
+j_o_hbc: exit 0 in 44 s; FAIL 0; script errors 0
+j_o_xproc: exit 0 in 133 s; FAIL 0; script errors 0
+j_r_after_check: exit 0 in 36 s; FAIL 0; script errors 0
+j_r_cover_water_check: exit 0 in 39 s; FAIL 0; script errors 0
+j_r_crater_still_check: exit 0 in 117 s; FAIL 0; script errors 0
+j_r_cue_check: exit 0 in 231 s; FAIL 0; script errors 0
+j_r_depth_check: exit 0 in 28 s; FAIL 0; script errors 0
+j_r_dev_keys_check: exit 0 in 48 s; FAIL 0; script errors 0
+j_r_drawn_check: exit 0 in 41 s; FAIL 0; script errors 0
+j_r_drawn_place_check: exit 0 in 17 s; FAIL 0; script errors 0
+j_r_feet_check: exit 0 in 278 s; FAIL 0; script errors 0
+j_r_flash_check: exit 0 in 190 s; FAIL 0; script errors 0
+j_r_flash_reg_check: exit 0 in 247 s; FAIL 0; script errors 0
+j_r_flight_check: exit 0 in 269 s; FAIL 0; script errors 0
+j_r_fore_line_check: exit 0 in 74 s; FAIL 0; script errors 0
+j_r_ground_check: exit 0 in 92 s; FAIL 0; script errors 0
+j_r_ground_cracks_check: exit 0 in 43 s; FAIL 0; script errors 0
+j_r_ground_link_check: exit 0 in 56 s; FAIL 0; script errors 0
+j_r_ground_marks_check: exit 0 in 45 s; FAIL 0; script errors 0
+j_r_ground_scars_check: exit 0 in 79 s; FAIL 0; script errors 0
+j_r_horde_draw_check: exit 0 in 245 s; FAIL 0; script errors 0
+j_r_hud_words_check: exit 0 in 50 s; FAIL 0; script errors 0
+j_r_lake_water_check: exit 0 in 55 s; FAIL 0; script errors 0
+j_r_lane_check: exit 0 in 55 s; FAIL 0; script errors 0
+j_r_match_recorder_check: exit 0 in 46 s; FAIL 0; script errors 0
+j_r_open_check: exit 0 in 48 s; FAIL 0; script errors 0
+j_r_outline_check: exit 0 in 46 s; FAIL 0; script errors 0
+j_r_pane_check: exit 0 in 104 s; FAIL 0; script errors 0
+j_r_patch_check: exit 0 in 40 s; FAIL 0; script errors 0
+j_r_props_check: exit 0 in 58 s; FAIL 0; script errors 0
+j_r_rebake_reach_check: exit 0 in 138 s; FAIL 0; script errors 0
+j_r_shadow_share_check: exit 0 in 85 s; FAIL 0; script errors 0
+j_r_shape_check: exit 0 in 23 s; FAIL 0; script errors 0
+j_r_sky_check: exit 0 in 28 s; FAIL 0; script errors 0
+j_n01: exit 0 in 148 s; FAIL 0; script errors 0
+j_n02: exit 0 in 90 s; FAIL 0; script errors 0
+j_n03: exit 0 in 198 s; FAIL 0; script errors 0
+j_n04: exit 0 in 79 s; FAIL 0; script errors 0
+j_n05: exit 0 in 661 s; FAIL 0; script errors 0
+j_n06: exit 0 in 300 s; FAIL 0; script errors 0
+j_n07: exit 0 in 478 s; FAIL 0; script errors 0
+j_n08: exit 0 in 187 s; FAIL 0; script errors 0
+j_n09: exit 0 in 142 s; FAIL 0; script errors 0
+j_n10: exit 0 in 103 s; FAIL 0; script errors 0
+j_n11: exit 0 in 160 s; FAIL 0; script errors 0
+j_n12: exit 0 in 94 s; FAIL 0; script errors 0
+j_n13: exit 0 in 168 s; FAIL 0; script errors 0
+j_n14: exit 0 in 90 s; FAIL 0; script errors 0
+j_n15: exit 0 in 169 s; FAIL 0; script errors 0
+j_n16: exit 0 in 125 s; FAIL 0; script errors 0
+j_n17: exit 0 in 121 s; FAIL 0; script errors 0
+j_n18: exit 0 in 101 s; FAIL 0; script errors 0
+j_n19: exit 0 in 37 s; FAIL 0; script errors 0
+j_n20: exit 0 in 105 s; FAIL 0; script errors 0
+j_n21: exit 0 in 70 s; FAIL 0; script errors 0
+j_n22: exit 0 in 100 s; FAIL 0; script errors 0
+j_n23: exit 0 in 40 s; FAIL 0; script errors 0
+j_n24: exit 0 in 74 s; FAIL 0; script errors 0
+j_n25: exit 0 in 46 s; FAIL 0; script errors 0
+j_n26: exit 0 in 183 s; FAIL 0; script errors 0
+j_n27: exit 0 in 74 s; FAIL 0; script errors 0
+j_n28: exit 0 in 138 s; FAIL 0; script errors 0
+j_n29: exit 0 in 120 s; FAIL 0; script errors 0
+j_n30: exit 0 in 51 s; FAIL 0; script errors 0
+j_n31: exit 0 in 40 s; FAIL 0; script errors 0
+j_n32: exit 0 in 22 s; FAIL 0; script errors 0
+j_n33: exit 0 in 55 s; FAIL 0; script errors 0
+j_n34: exit 0 in 47 s; FAIL 0; script errors 0
+j_n35: exit 0 in 204 s; FAIL 0; script errors 0
+j_n36: exit 0 in 262 s; FAIL 0; script errors 0
+j_chk5: exit 0 in 152 s; FAIL 0; script errors 0
+j_chk5n: exit 0 in 139 s; FAIL 1; script errors 0
+FAIL  a short send hangs hangTicks (20 against 40)
+j_o_chk2: exit 0 in 158 s; FAIL 0; script errors 0
+j_o_chk2n: exit 0 in 146 s; FAIL 1; script errors 0
+FAIL  a short send hangs hangTicks (20 against 40)
+
+== Verdicts
+parity: 90 ok, 0 FAIL; golden check passed
+j_det          determinism passed
+j_det_intro    determinism passed
+j_xproc        PASS  6 replays from 2 recording processes, each played in a fresh process: Hard 0a583cce64dc5d7c, Easy 78b1995f2018ab3c
+j_xproc_neg    PASS negative control: 4 of 4 breaks caught (147.5 s)
+j_o_xproc      PASS  6 replays from 2 recording processes, each played in a fresh process: Hard f7307830ee982e12, Easy 3fab0819101dc328
+j_ls           ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by na
+j_ffc          FALL FLIGHT: 0 check(s) failed
+j_ffc_neg      FALL FLIGHT: 0 check(s) failed
+j_o_ffc        FALL FLIGHT: 0 check(s) failed
+j_hbc          HORDE BODY: 0 check(s) failed
+j_o_hbc        HORDE BODY: 0 check(s) failed
+j_hbuild       HORDE BUILD: 0 check(s) failed
+j_horde        HORDE: 399 check(s), 0 failed
+j_hsound       HORDE SOUND: 0 check(s) failed
+load_split negative control: 3 of 3 caught
+-- CI's 36 rollback and desync runs
+j_n01  PASS  AI timers: 0 failure(s) | desync_check.gd --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120
+j_n02  PASS  AI timers negative control: 10 break(s) caught, 0 missed | desync_check.gd --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+j_n03  PASS  18 runs, 18 checkpoints matched, 0 failure(s) | desync_check.gd --seeds=1 --ticks=600 --profiles=lan,p120
+j_n04  PASS  negative control: 10 break(s) caught, 0 missed | desync_check.gd --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+j_n05  PASS  36 runs, 36 checkpoints matched, 0 failure(s) | desync_check.gd --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120
+j_n06  PASS  negative control: 19 break(s) caught, 0 missed | desync_check.gd --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+j_n07  PASS  36 runs, 36 checkpoints matched, 0 failure(s) | desync_check.gd --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120
+j_n08  PASS  negative control: 19 break(s) caught, 0 missed | desync_check.gd --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+j_n09  PASS  5 runs, 11 checkpoints matched, 0 failure(s) | desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=lan
+j_n10  PASS  negative control: 2 break(s) caught, 0 missed | desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control
+j_n11  PASS  5 runs, 11 checkpoints matched, 0 failure(s) | desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=p120
+j_n12  PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confir | rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+j_n13  PASS  AI negative control: 7 break(s) caught, 0 missed | rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+j_n14  PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confir | rollback_check.gd --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far
+j_n15  PASS  AI negative control: 7 break(s) caught, 0 missed | rollback_check.gd --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+j_n16  PASS  3 sessions, 900 confirmed-tick digest and 900 SimHash comparisons, 0 failure(s) | rollback_check.gd --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n17  PASS  takeover negative control: 3 break(s) caught, 0 missed, 0 not applicable | rollback_check.gd --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n18  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --right-stick --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+j_n19  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --seeds=1 --ticks=240 --profiles=lan,p80j,p200 --negative-control
+j_n20  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+j_n21  PASS  3 sessions, 3600 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far
+j_n22  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n23  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n24  PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=field --seeds=1 --ticks=300 --profiles=lan,p120
+j_n25  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n26  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n27  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n28  PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=fights2 --trade-at=0 --seeds=1 --ticks=300 --profiles=lan,p120
+j_n29  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n30  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n31  PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n32  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+j_n33  PASS  negative control: 4 break(s) caught, 0 missed | rollback_check.gd --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+j_n34  PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+j_n35  PASS  6 sessions, 3600 confirmed-tick hash comparisons, 0 failure(s) | rollback_check.gd --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+j_n36  PASS  takeover negative control: 4 break(s) caught, 0 missed, 2 not applicable | rollback_check.gd --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+-- the 32 render gates (render/tools/*_check.gd; cue with --profile=spaced)
+after_check            after check passed
+cover_water_check      cover water check passed
+crater_still_check     CRATER STILL: 0 check(s) failed
+cue_check              cue check passed
+depth_check            depth check passed
+dev_keys_check         76 rows, 0 failed
+drawn_check            drawn check passed
+drawn_place_check      DRAWN PLACE CHECK: 0 check(s) failed
+feet_check             feet check passed
+flash_check            flash check passed
+flash_reg_check        flash register check passed
+flight_check           flight check passed
+fore_line_check        FORE LINE: 0 check(s) failed
+ground_check           ground check passed
+ground_cracks_check    GROUND CRACKS: 0 check(s) failed
+ground_link_check      ground link check passed
+ground_marks_check     GROUND MARKS: 0 check(s) failed
+ground_scars_check     GROUND SCARS: 0 check(s) failed
+horde_draw_check       HORDE DRAW: 73326 check(s), 0 failed
+hud_words_check        hud words check passed
+lake_water_check       lake water check passed
+lane_check             lane check passed
+match_recorder_check   match_recorder_check: 27 checks, 0 failed
+open_check             open check passed
+outline_check          OUTLINE CHECK: 0 check(s) failed
+pane_check             pane check passed
+patch_check            patch check passed
+props_check            props check passed
+rebake_reach_check     REBAKE REACH: 0 check(s) failed
+shadow_share_check     SHADOW SHARE: 0 check(s) failed
+shape_check            shape check passed
+sky_check              sky check passed
+
+== The data job (its node steps, on 5e8a0bc4d with juggle.patch and grant-tools.patch, a scratch git index)
+DATA JOB: 43 steps, 0 failed
+
+== A last read on 5e8a0bc4d (Encounter's slice A in, both its switches off)
+j2_imp: exit 0 in 27 s
+h0_imp: exit 0 in 22 s
+j2_chk: exit 0 in 130 s; FAIL 0; script errors 0
+j2_ph: exit 0 in 94 s; FAIL 0; script errors 0
+h0_ph: exit 0 in 93 s; FAIL 0; script errors 0
+juggle off, main's data, no key: 16 matches, 0 differ
+juggle_check: JUGGLE CHECK: 0 failed

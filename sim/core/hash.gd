@@ -209,6 +209,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		if S.hordeOn:   # the horde: only when on, so a match without it hashes as before
 			_obj(out, f.hd, SimHorde.HASHED_BODY)
 			out.append(1.0 if f.out else 0.0)
+			if S.jugOn:   # the pack's juggle: only when on
+				if f.jug != null:
+					_obj(out, f.jug, SimJuggle.HASHED)
+				else:
+					out.append(-1.0)
 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
 			_obj(out, f.kik, SimKick.HASHED)
 			out.append(S.kickInstant); out.append(float(S.kickClimb))
@@ -239,6 +244,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
 	if S.hordeOn:   # the horde's run: only when on
 		_obj(out, S.horde, SimHorde.HASHED_RUN)
+		if S.jugOn:
+			out.append(1.0)   # the juggle's switch, only when on
 		for v in S.horde.mix: out.append(float(v))
 		for v in S.horde.mark: out.append(float(v))
 		for v in S.horde.lane: out.append(float(v))

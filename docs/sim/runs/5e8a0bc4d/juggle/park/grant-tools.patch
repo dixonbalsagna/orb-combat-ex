@@ -1,0 +1,57 @@
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -308,7 +308,29 @@
+       "required": ["enabled", "perSeat"],
+       "properties": {
+         "enabled": { "type": "boolean" },
+-        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 }
++        "perSeat": { "type": "integer", "minimum": 0, "maximum": 4 },
++        "perSeatJuggle": { "type": "integer", "minimum": 0, "maximum": 4 }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
++    "juggle": {
++      "type": "object",
++      "description": "Game Design's rulings-2026-12-20.md section 2, the core's side (sim/core/juggle.gd): the switch, and the broken body's hang, rebound and slam. Combat tunes the numbers; the director's keys join this block with their own grant.",
++      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "hangGrav": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
++        "hangTicks": { "type": "integer", "minimum": 0, "maximum": 240 },
++        "paceFloor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
++        "reboundKeep": { "type": "number", "minimum": 0, "maximum": 1 },
++        "slam": {
++          "type": "object",
++          "required": ["speed"],
++          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 } },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        }
+       },
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -464,6 +464,10 @@
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
+       - name: "Fall flight, negative control (a flier nudged at the carry must differ from its flight in place)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
++      - name: "Juggle core (GD rulings-2026-12-20 section 2, behind its switch: a broken body's arc, hang and pace floor, bounce, rebounds off faces and slopes, roof landings, the slam and its crater; four flight slots a seat; determinism and a rollback mid-juggle; Simulation, juggle)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
++      - name: Juggle core, negative control (no hang must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd -- --negative-control'
+ 
+   # Grab and charges on its own (2026-12-15): godot-parity-c reached its 45 minute limit (run 49702701373) after this check's rows grew (9eb753c7a, afd590e97, 0a65db542: 454 to 953 s and more), so its time is read by itself.
+   godot-grab:
+@@ -1035,6 +1039,8 @@
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
+       - name: Fall flight in Orb's state, negative control (about 2 min)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
++      - name: "Juggle core, in Orb's state (every switch on; about 3 min)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
+       - name: Horde build, in Orb's state
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
+       - name: Horde build in Orb's state, negative control (a blast that counts nothing must fell nothing)
