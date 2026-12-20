@@ -1,0 +1,20 @@
+Lying debris tests the ground every other swinging tick: built in scratch, NOT parked (2026-12-20)
+
+What was built: debris.gd only. A piece that has come to rest asks the ground every SWING_REST_EVERY (2) swinging ticks; pieces of SWING_REST_BLOCK (16) columns ask on the
+same tick and blocks take turns; a piece the ground held keeps its height on its off tick. Flying pieces ask every tick.
+
+Saving (headless debug, the city brawl with asked swings, --fixed-fps 60 so both runs are the same match: 1,386 swinging ticks, 2,334 still):
+  swinging consume      2,780 us  ->  2,577 us      (extra over a still tick 1,413 -> 1,255 us)
+  fresh column reads    16.3      ->  14.6 a swinging tick
+About 0.16 to 0.2 ms, roughly a tenth of the extra. The earlier estimate (swing-reads: "about half") was wrong: most asks are for pieces still flying or bouncing, and a column
+a flying piece reads is read anyway.
+
+The lag (same run, measured against a fresh read on each skipped ask, 4,080 of them, 1.04 to 1.07 px a unit):
+  under 0.5 px 1,803 | 0.5-1 265 | 1-2 409 | 2-4 665 | 4-8 482 | 8 or more 456
+  39% of skipped asks sit 2 px or more off; 11% 8 px or more.
+
+The side-by-side (web build, Orb's state, collapse scene, a 90 degree swing asked at tick 270, 90 lying chunks staged the same in both):
+  docs/vfx/img/swing-half-rate/pair.png (git-ignored). The clips differ on every other tick: the lying pieces sit lower on ticks 326 and 328 and match on 325 and 327.
+  Read: a 30 Hz hop on lying rubble while the camera swings. Most staged pieces were hidden behind the drawn ground, so the picture shows only a few.
+
+Verdict: the lag can be seen and the saving is small. Not parked.
