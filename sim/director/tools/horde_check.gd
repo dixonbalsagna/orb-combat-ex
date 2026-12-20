@@ -41,11 +41,14 @@ extends SceneTree
 ## T46 (section 5, beams.enabled, with the beam in space): off, the stick's beam is refused in Pile-On; on, its column touches each pack body on
 ## its line once (2 x its stage), never the partner standing in it; a body it breaks is sent along its line; a pack blow spoils its charge (no
 ## ki); and RB with the stick, held and let go, fires one in Pile-On.
+## T47 (auto-target off, rulings-2026-12-19 section 8.4, SimIntent.targetManual; the kept target on): a fall leaves nobody, said; a press with no
+## target swings at the air; pointing and a kept target in reach still pick; past the reach no enemy on you is taken; a kept press whose body
+## fell is dropped, said, with no step. Each against auto-target on (the control).
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47"]
 
 var fails: int = 0
 var checks: int = 0
@@ -7453,3 +7456,90 @@ func _t46() -> void:
 	if forced:
 		DirBeamMove.setForce(-1)
 		DirBeamAim.setForce(-1)
+
+
+
+func _t47m(i: SimIntent, man: bool) -> SimIntent:
+	i.targetManual = man
+	return i
+
+
+func _t47() -> void:
+	print("-- T47: auto-target off (rulings-2026-12-19 section 8.4)")
+	_tOn(true)
+	# a fall: the target at 1 bh falls, a body 5 bh in front: on, the fall's pick (p3); off, nobody, said
+	var got: Array = []
+	for man in [false, true]:
+		var S := _stage([[1.0, 0.0, 1], [5.0, 0.0, 1], [-2.0, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		S.fighters[0].input.targetManual = man
+		DirHorde.fell(S, 2, 1)
+		var ev: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		ev.append_array(_press(S, _t47m(SimIntent.new(), man)))
+		var cs: Array = _cues(ev, "horde_target")
+		got.append([int(S.horde.mark[0]) if DirHorde.hasTarget(S.fighters[0]) else -1, cs])
+		SimCore.dispose(S)
+	ok(got[0][0] == 3 and got[1][0] == -1 and got[1][1].size() == 1 and got[1][1][0][0] == "fall" and String(got[1][1][0][1]).split("|")[0] == "",
+		"T47 a fall: auto-target on (the control) hands it to p%d; off, nobody, said once (%s)" % [got[0][0], str(got[1][1])])
+	# a press with no target, a body 1 bh in front: on, the press takes it; off, a swing at the air (and no target)
+	var r: Array = []
+	for man in [false, true]:
+		var S := _stage([[1.0, 0.0, 1]], 1.0)
+		_aim(S, -1, 2)
+		S.fighters[0].input.targetManual = man
+		r.append([_went(S, _press(S, _t47m(_x(), man))), DirHorde.hasTarget(S.fighters[0])])
+		SimCore.dispose(S)
+	ok(r[0][0] == "p2" and r[0][1] and r[1][0] == "air" and not r[1][1], "T47 a press with no target, a body 1 bh in front: on (the control) %s, taken %s; off %s, taken %s" % [r[0][0], str(r[0][1]), r[1][0], str(r[1][1])])
+	# pointing still picks: a right-stick flick left, bodies 3 bh either side
+	var rs := SimIntent.new()
+	rs.rsStart = true
+	rs.rsHeld = true
+	rs.rsDir = SimStrikeRead.LEFT
+	rs.targetManual = true
+	var S2 := _stage([[-3.0, 0.0, 1], [3.0, 0.0, 1]], 1.0)
+	_aim(S2, -1, 3)
+	S2.fighters[0].input.targetManual = true
+	var pw: String = _went(S2, _press(S2, rs))
+	SimCore.dispose(S2)
+	# a kept target in reach is still hit
+	S2 = _stage([[0.9, 0.0, 2], [-0.7, 0.0, 1]], 1.0)
+	_aim(S2, 2)
+	S2.fighters[0].input.targetManual = true
+	var kw: String = _went(S2, _press(S2, _t47m(_x(), true)))
+	SimCore.dispose(S2)
+	ok(pw == "p2" and kw == "p2", "T47 off, the player's own picks stand: a flick left takes the body on the left (%s); a kept target in reach is hit (%s)" % [pw, kw])
+	# past the reach: the target 20 bh off (inside the leash), an enemy 1 bh in front: on, the enemy on you comes first; off, a swing at the air,
+	# the target kept
+	r = []
+	var reachBh: float = 0.0
+	for man in [false, true]:
+		var S := _stage([[20.0, 0.0, 1], [1.0, 0.0, 1]], 1.0)
+		reachBh = DirHorde.lungeReach(S) / DirBands.BH
+		_aim(S, 2)
+		S.fighters[0].input.targetManual = man
+		r.append([_went(S, _press(S, _t47m(_x(), man))), int(S.horde.mark[0]) if DirHorde.hasTarget(S.fighters[0]) else -1])
+		SimCore.dispose(S)
+	ok(r[0][0] == "p3" and r[1][0] == "air" and r[1][1] == 2, "T47 past the reach (%.1f bh), an enemy on you: on (the control) %s; off %s, the target kept (p%d)" % [reachBh, r[0][0], r[1][0], r[1][1]])
+	# a kept press whose body fell: a body 1.2 bh behind; on, it steps to it; off, dropped, said, no step
+	var res: Array = []
+	for man in [false, true]:
+		var S := _stage([[0.8, 0.0, 1], [-1.2, 0.0, 1]], 1.0)
+		_aim(S, 2)
+		S.fighters[0].input.targetManual = man
+		var starts: Array = []
+		var kept: int = 0
+		for t in range(60):
+			var i := SimIntent.new()
+			i.light = t == 0 or t == 2
+			i.targetManual = man
+			for cc in _cues(_press(S, i), "horde_blow"):
+				if cc[0] == "start":
+					starts.append(int(S.horde.mark[0]))
+				elif cc[0] == "air" and cc[1] == "kept":
+					kept += 1
+		res.append([starts, kept, DirHorde.hasTarget(S.fighters[0])])
+		SimCore.dispose(S)
+	ok(res[0][0] == [2, 3] and res[1][0] == [2] and res[1][1] == 1 and not res[1][2],
+		"T47 a kept press whose body fell: on (the control) it steps (starts %s); off, dropped, said (starts %s, dropped %d), and nobody (%s)" % [str(res[0][0]), str(res[1][0]), res[1][1], str(not res[1][2])])
+	_tOn(false)

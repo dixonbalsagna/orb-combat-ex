@@ -196,6 +196,8 @@ static func aiRescue(S: SimState, f, i) -> bool:
 ## His focus, when it's across: the nearest enemy of the other fight within reach, if he's nearer than his own rival or his own fight
 ## is over; else null.
 static func focusAcross(S: SimState, A, reach: float):
+	if DirHorde.manual(A):
+		return null   # auto-target off (rulings-2026-12-19 section 8.4): no ease across; his own rival
 	var near: Array = SimCross.enemiesNear(S, A, reach)
 	if near.is_empty():
 		return null

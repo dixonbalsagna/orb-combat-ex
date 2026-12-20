@@ -580,9 +580,7 @@ static func beamTouch(S: SimState, b, s0: float, s1: float) -> void:
 		var inside: bool = s > 0.0 and s <= lit and absf(dx * b.uy - dy * b.ux) <= r
 		var reached: bool = s > s0 and s <= s1
 		if b.segOn:
-			var fr: Array = SimBeamSeg.front(b)
-			var fs: float = float(fr[0]) * b.ux + float(fr[1]) * b.uy if not fr.is_empty() else 0.0
-			inside = SimBeamSeg.dist(b, dx, dy) <= r or (s > 0.0 and s <= fs and absf(dx * b.uy - dy * b.ux) <= r)   # the stream's chain, or its line up to the front: near the shooter the chain's first points have already flown past a crowd
+			inside = SimBeamSeg.dist(b, dx, dy) <= r   # the stream's chain (Simulation's SimBeamSeg.dist counts a lone segment's flown stretch, so a crowd near the shooter is inside)
 			reached = SimBeamSeg.reached(b, dx, dy)
 		if not reached or not inside or f.hd.phase < 1 or f.hd.phase > 5:
 			continue   # (a body the front passed before the stream's column filled in near it is touched once it's inside)
@@ -700,6 +698,11 @@ static func _jc() -> Dictionary:
 ## A broken body (Animation's read): a pack body whose toughness is spent and that isn't down yet, juggled or launched by its break.
 static func broken(f) -> bool:
 	return f != null and f.hd != null and f.hd.kind != 0 and not f.out and f.hd.phase == 8
+
+
+## Public (Tools' flash clips read it; the name stays): whether a blow can reach broken body M now (_jugOk).
+static func jugOk(M) -> bool:
+	return _jugOk(M)
 
 
 ## A broken body a blow can reach now (kept each tick by _jugTick): in the air within the hit window (or past the cap, falling, when any catch
@@ -1562,6 +1565,14 @@ static func targetOn() -> bool:
 	return bool(_tc().get("enabled", false))
 
 
+## Auto-target off (Game Design, rulings-2026-12-19.md section 8.4): the player's own setting (SimIntent.targetManual, the stick clicks'
+## layout). The game never picks a target for them: a fall leaves them nobody, said, and a press with no target takes only the enemy pointed at,
+## or swings at the air and turns them (a hold of it then takes the enemy faced and flies). Pointing, the clicks and the hold's take still pick,
+## each being the player's own act. Read with the kept target on; the computer never sets it.
+static func manual(A) -> bool:
+	return A != null and A.input != null and A.input.targetManual
+
+
 static func _tc() -> Dictionary:
 	return DirInterrupt.data().get("target", {})
 
@@ -1835,14 +1846,16 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
 	if T != null:
 		if dT <= reach:
 			return t   # (2) kept
-		var e: int = _near(S, A, float(c.tradeBh) * DirBands.BH, true, t)   # past the reach: an enemy on you comes first, the one in front first, any side
+		var e: int = -1 if manual(A) else _near(S, A, float(c.tradeBh) * DirBands.BH, true, t)   # past the reach: an enemy on you comes first, the one in front first, any side (auto-target off: not)
 		if e >= 0:
 			_setTarget(S, A, e, "press")
 			return e
 		return -1   # a swing at the air; the target is kept
-	var n: int = _near(S, A, float(c.nearBh) * DirBands.BH, true, -1)   # (3) near, the one in front first
-	if n < 0:
-		n = _near(S, A, reach, false, -1)   # (4) in front, within reach
+	var n: int = -1
+	if not manual(A):   # (auto-target off, section 8.4: neither; a swing at the air that turns the fighter, below)
+		n = _near(S, A, float(c.nearBh) * DirBands.BH, true, -1)   # (3) near, the one in front first
+		if n < 0:
+			n = _near(S, A, reach, false, -1)   # (4) in front, within reach
 	if n >= 0:
 		_setTarget(S, A, n, "press")   # nobody to a target: the press took one
 		return n
@@ -1870,7 +1883,9 @@ static func wouldPick(S: SimState, A) -> int:
 		var t: int = S.horde.mark[S.fighters.find(A)]
 		if DirBands.dist(A, S.fighters[t]) <= reach:
 			return t
-		return _near(S, A, float(_tc().tradeBh) * DirBands.BH, true, t)
+		return -1 if manual(A) else _near(S, A, float(_tc().tradeBh) * DirBands.BH, true, t)
+	if manual(A):
+		return -1
 	var n: int = _near(S, A, float(_tc().nearBh) * DirBands.BH, true, -1)
 	if n < 0:
 		n = _near(S, A, reach, false, -1)
@@ -1975,7 +1990,7 @@ static func _fallen(S: SimState, k: int, A) -> void:
 		var Q = S.fighters[q]
 		if Q.out or not hasTarget(Q) or S.horde.mark[q] != k or (Q == A and Q.hd.buf != 0):
 			continue
-		_setTarget(S, Q, _near(S, Q, float(_tc().nearBh) * DirBands.BH, false, k), "fall", Q == A)
+		_setTarget(S, Q, -1 if manual(Q) else _near(S, Q, float(_tc().nearBh) * DirBands.BH, false, k), "fall", Q == A)   # (auto-target off: nobody, said)
 
 
 ## Once a live tick (_marks): past target.leashBh from its target, a seat has nobody; a target gone without a fall (a test's away) takes the fall's rule.
@@ -1987,7 +2002,7 @@ static func _hold(S: SimState, P) -> void:
 	var k: int = S.horde.mark[S.fighters.find(P)]
 	var M = S.fighters[k]
 	if _gone(M):
-		_setTarget(S, P, _near(S, P, float(_tc().nearBh) * DirBands.BH, false, k), "fall")
+		_setTarget(S, P, -1 if manual(P) else _near(S, P, float(_tc().nearBh) * DirBands.BH, false, k), "fall")
 		return
 	var d: float = DirBands.dist(P, M)
 	var grew: bool = true
@@ -2186,7 +2201,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
 		var b: int = S.fighters.find(B)
 		var n: int = -1
-		var bd: float = float(_tc().stringStepBh) * DirBands.BH
+		var bd: float = -1.0 if manual(A) else float(_tc().stringStepBh) * DirBands.BH   # (auto-target off: no step; the press is dropped, said)
 		for k in range(SimHorde.seats, _bodyEnd(S)):
 			var M = S.fighters[k]
 			if k != b and not _gone(M) and DirBands.dist(A, M) <= bd:
@@ -2197,7 +2212,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 			_throwAt(S, A, w, n, pf, pl)
 			return
 		if hasTarget(A) and S.horde.mark[S.fighters.find(A)] == b:
-			_setTarget(S, A, _near(S, A, float(_tc().nearBh) * DirBands.BH, false, b), "fall", own)   # (left to this press by _fallen)
+			_setTarget(S, A, -1 if manual(A) else _near(S, A, float(_tc().nearBh) * DirBands.BH, false, b), "fall", own)   # (left to this press by _fallen)
 		SimFx.cue(S, A, "horde_blow", "air", "kept")   # dropped, said
 		return
 	var tk: int = S.horde.mark[S.fighters.find(A)]
