@@ -1,0 +1,139 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 77dc3b6..917cbc9 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -10,6 +10,9 @@ extends RefCounted
+ const DT: float = 1.0 / 60.0
+ 
+ # --- settings (the player's) ---
++var net_seat: int = -1               # a network match (LAN or online): this PC's seat, set by the host (main.lan_start); -1 none. The picture is
++                                      # this PC's player's alone, never a split: in a Pile-On the other seat is framed as away, in a duel the far
++                                      # player is followed alone (Orb's LAN notes, 2026-12-20: the partner pointers and the map guide)
+ var solo_split: bool = true            # against the AI: split like two players (false: follow the human fighter alone when far)
+ var reduced_motion: bool = false
+ var pitch_deg: float = 0.0               # the cameras' pitch (Rendering's debug toggle sets it); 0 is straight on
+@@ -452,11 +455,14 @@ func _roster(S: SimState) -> Array:
+ 		if not S.fighters[k].out:
+ 			home = S.fighters[k]
+ 			break
++	var net_mine: bool = net_seat >= 0 and net_seat < mini(SimHorde.seats, n) and not S.fighters[net_seat].out
++	if net_mine:
++		home = S.fighters[net_seat]   # (a network match: the other seat is played on the other PC, so this PC frames its own seat alone)
+ 	if home == null:
+ 		return S.fighters   # (no seat in the match: nothing to frame round)
+ 	var r: Array = S.fighters.duplicate()
+ 	for k in range(n):
+-		if S.fighters[k].out:
++		if S.fighters[k].out or (net_mine and k < SimHorde.seats and k != net_seat):
+ 			r[k] = home
+ 			if k < _F_out.size():
+ 				_F_out[k] = true
+@@ -1325,7 +1331,7 @@ func _update_trigger(S: SimState) -> void:
+ 		var out_of_frame: bool = _view_lost
+ 		# The hybrid launch rule: when the human knocked the opponent out of the shared view, stay with the human instead
+ 		# of splitting; the impact cut follows (camera-v2.md section 3).
+-		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and _F[_launch_victim].state == "launched":
++		if _launch_victim >= 0 and (net_seat < 0 or 1 - _launch_victim == net_seat) and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and _F[_launch_victim].state == "launched":   # (a network match: never a hold on the other PC's player)
+ 			_begin_solo("hold", 1 - _launch_victim, 2, 0.0, S)
+ 			return
+ 		# A fighter already lost off the edge of the one view does not wait out the dwell or the full merged age.
+@@ -1372,7 +1378,7 @@ func _update_trigger(S: SimState) -> void:
+ 
+ ## Solo against the AI with the split off: the human's pane takes the screen instead of two panes.
+ func _solo_follow(S: SimState) -> bool:
+-	return not solo_split and _human_slot(S) >= 0
++	return (not solo_split or net_seat >= 0) and _human_slot(S) >= 0   # (a network match: this PC's player alone, never a split; Orb, 2026-12-20)
+ 
+ 
+ func _apply_solo_follow(S: SimState) -> void:
+@@ -1383,6 +1389,8 @@ func _apply_solo_follow(S: SimState) -> void:
+ 		sliver = 0.0
+ 		e_target = 1.0
+ 		e_hold = false
++		if net_seat >= 0 and sep < 0.5:
++			e = 1.0   # (a network match: this PC's picture has the screen from the first tick the split would open, so no second pane is ever shown)
+ 
+ 
+ ## Whether the one-view camera, as it is now, has lost a fighter off its edge: the split opens without waiting.
+diff --git a/render/camera/tests/net_seat_read.gd b/render/camera/tests/net_seat_read.gd
+new file mode 100644
+index 0000000..c74f163
+--- /dev/null
++++ b/render/camera/tests/net_seat_read.gd
+@@ -0,0 +1,76 @@
++extends SceneTree
++## The network seat (Camera, 2026-12-20; docs/camera/pending/net-seat), a reading, not a check: it passes nothing.
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/net_seat_read.gd
++## A two-seat Pile-On (the scatter clip's pads) and a duel pulled 60 body heights apart, with net_seat -1, 0, 1:
++## ticks two panes show, ticks this PC's player is drawn off the picture.
++const VW: float = 1280.0
++const VH: float = 720.0
++
++func _rig(S: SimState, seat: int) -> SplitRig:
++	var r := SplitRig.new()
++	r.swing_view = CamPlaces.piece("swingView")
++	r.peak_launch = CamPlaces.piece("peakLaunch")
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.pile_calm = true
++	r.net_seat = seat
++	r.test_human_slot = seat if seat >= 0 else -2
++	r.reset(S, VW, VH)
++	return r
++
++func _off(fr: SplitFrame, f) -> bool:
++	for p in range(2):
++		if fr.shows(p) and DrawnPlace.shown(fr, p, DrawnPlace.at(fr, p, f.x, f.y, float(f.z), CamParams.CHEST)):
++			return false
++	return true
++
++func _initialize() -> void:
++	var hook := FlashCapture.new(null)
++	for scene in ["pileon", "duel"]:
++		for sd in [3, 5]:
++			var S := SimCore.createSim()
++			if scene == "pileon":
++				var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, sd, true)
++				su["planet"] = 7
++				su["touch"] = 3
++				SimCore.newMatch(S, sd, {"p1": false, "p2": false}, RenderTileGround.setup_of(su))
++				hook._pads = [FlashCapture.PadMix.new(0, sd * 31), FlashCapture.PadMix.new(1, sd * 31 + 7)]
++			else:
++				SimCore.newMatch(S, sd, {"p1": false, "p2": false}, WorldDefault.apply({}, sd, true))
++			var rigs: Array = [_rig(S, -1), _rig(S, 0), _rig(S, 1)]
++			var two: Array = [0, 0, 0]
++			var off: Array = [0, 0, 0]
++			var x0: float = float(S.fighters[0].x)
++			var y0: float = float(S.fighters[0].y) + 10.0 * CamParams.BODY_H
++			for t in range(1500):
++				if scene == "pileon":
++					SimCore.step(S, hook._pileon_in(S, "pileon2scatter", t) + [null, null, null])
++				else:
++					SimCore.step(S, [null, null])
++					var g: float = smoothstep(200.0, 500.0, float(t)) - smoothstep(900.0, 1200.0, float(t))
++					S.fighters[0].x = SimWrap.wrap(x0 - 30.0 * g * CamParams.BODY_H)
++					S.fighters[1].x = SimWrap.wrap(x0 + (3.0 + 30.0 * g) * CamParams.BODY_H)
++					S.fighters[0].y = y0
++					S.fighters[1].y = y0 + 8.0 * g * CamParams.BODY_H
++				var ev: Array = S.out.fx.duplicate()
++				S.out.fx.clear()
++				S.out.feed.clear()
++				for i in range(3):
++					rigs[i].step(S, VW, VH, ev.duplicate())
++					var fr: SplitFrame = rigs[i].current()
++					if fr.shows(0) and fr.shows(1) and fr.sep > 0.01:
++						two[i] += 1
++					var seat: int = [-1, 0, 1][i]
++					for s in range(2):
++						if (seat < 0 or s == seat) and not S.fighters[s].out and _off(fr, S.fighters[s]):
++							off[i] += 1
++				if scene == "pileon" and S.horde.over != 0:
++					break
++			print("%s seed %d: two panes shown, ticks (net_seat -1 / 0 / 1): %s; the player(s) framed off the picture: %s" % [scene, sd, str(two), str(off)])
++	quit(0)

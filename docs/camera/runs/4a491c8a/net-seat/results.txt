@@ -1,0 +1,13 @@
+net-seat, Camera, 2026-12-20. Scratch tree: 3158e9835 (main's state) plus both patches; the patches apply to b92059d15.
+
+READ (render/camera/tests/net_seat_read.gd, Reduce flashing on, 1500 ticks; two panes shown / this PC's player off the picture; net_seat -1 / 0 / 1)
+  Pile-On, the scatter clip's pads, seed 3   two panes 1229 / 0 / 0     off 0 / 5 / 0   (the 5: ticks 106 to 110, one view, the pad's 7,000 u/s breakaway)
+  Pile-On, the scatter clip's pads, seed 5   two panes 1333 / 0 / 0     off 11 / 0 / 0
+  Duel pulled 60 bh apart, seeds 3 and 5     two panes 891 / 0 / 0      off 58 / 58 / 0  (the same with no seat: the scripted pull-apart outruns the one view; not this change)
+  (Before the `e` = 1 line the duel showed two panes for 38 ticks with a seat: the follow's ease drew the other pane as a narrowing sliver.)
+
+CHECKS (main's state, with the patches)
+  pile_calm_check   84 checks passed
+  split_vision_check 1303 checks passed
+  hud_check         9245 checks, 0 failed (its real start rows run main.lan_start on both seats)
+  With net_seat -1 (every local match) every changed line runs as before.

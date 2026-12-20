@@ -1,0 +1,20 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c60a9d3..8264b37 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1577,6 +1577,7 @@ func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
+ 		host.hub.slot_pad[s] = int(pads[0]) if mine and not pads.is_empty() else -1
+ 		host.hub.claimed[s] = mine
+ 	split_rig.test_human_slot = slot   # this PC's player is the human for the camera; the other fighter is a person too, on the other PC
++	split_rig.net_seat = slot   # ... and the picture is that player's alone, never a split (Camera's net-seat; Orb's LAN notes, 2026-12-20)
+ 	started = true
+ 
+ 
+@@ -1592,6 +1593,7 @@ func lan_reduced() -> bool:
+ ## The network match is over for this PC (left, or cancelled): the camera reads the sim again.
+ func lan_end() -> void:
+ 	split_rig.test_human_slot = -2
++	split_rig.net_seat = -1
+ 
+ 
+ ## P, a pad's Start and the touch pause button: UI's pause menu. With the greybox HUD (F2) UI's HUD is hidden, its menu

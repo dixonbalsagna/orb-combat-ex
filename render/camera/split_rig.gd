@@ -10,6 +10,9 @@ extends RefCounted
 const DT: float = 1.0 / 60.0
 
 # --- settings (the player's) ---
+var net_seat: int = -1               # a network match (LAN or online): this PC's seat, set by the host (main.lan_start); -1 none. The picture is
+                                      # this PC's player's alone, never a split: in a Pile-On the other seat is framed as away, in a duel the far
+                                      # player is followed alone (Orb's LAN notes, 2026-12-20: the partner pointers and the map guide)
 var solo_split: bool = true            # against the AI: split like two players (false: follow the human fighter alone when far)
 var reduced_motion: bool = false
 var pitch_deg: float = 0.0               # the cameras' pitch (Rendering's debug toggle sets it); 0 is straight on
@@ -452,11 +455,14 @@ func _roster(S: SimState) -> Array:
 		if not S.fighters[k].out:
 			home = S.fighters[k]
 			break
+	var net_mine: bool = net_seat >= 0 and net_seat < mini(SimHorde.seats, n) and not S.fighters[net_seat].out
+	if net_mine:
+		home = S.fighters[net_seat]   # (a network match: the other seat is played on the other PC, so this PC frames its own seat alone)
 	if home == null:
 		return S.fighters   # (no seat in the match: nothing to frame round)
 	var r: Array = S.fighters.duplicate()
 	for k in range(n):
-		if S.fighters[k].out:
+		if S.fighters[k].out or (net_mine and k < SimHorde.seats and k != net_seat):
 			r[k] = home
 			if k < _F_out.size():
 				_F_out[k] = true
@@ -1325,7 +1331,7 @@ func _update_trigger(S: SimState) -> void:
 		var out_of_frame: bool = _view_lost
 		# The hybrid launch rule: when the human knocked the opponent out of the shared view, stay with the human instead
 		# of splitting; the impact cut follows (camera-v2.md section 3).
-		if _launch_victim >= 0 and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and _F[_launch_victim].state == "launched":
+		if _launch_victim >= 0 and (net_seat < 0 or 1 - _launch_victim == net_seat) and (out_of_frame or r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)) and _F[_launch_victim].state == "launched":   # (a network match: never a hold on the other PC's player)
 			_begin_solo("hold", 1 - _launch_victim, 2, 0.0, S)
 			return
 		# A fighter already lost off the edge of the one view does not wait out the dwell or the full merged age.
@@ -1372,7 +1378,7 @@ func _update_trigger(S: SimState) -> void:
 
 ## Solo against the AI with the split off: the human's pane takes the screen instead of two panes.
 func _solo_follow(S: SimState) -> bool:
-	return not solo_split and _human_slot(S) >= 0
+	return (not solo_split or net_seat >= 0) and _human_slot(S) >= 0   # (a network match: this PC's player alone, never a split; Orb, 2026-12-20)
 
 
 func _apply_solo_follow(S: SimState) -> void:
@@ -1383,6 +1389,8 @@ func _apply_solo_follow(S: SimState) -> void:
 		sliver = 0.0
 		e_target = 1.0
 		e_hold = false
+		if net_seat >= 0 and sep < 0.5:
+			e = 1.0   # (a network match: this PC's picture has the screen from the first tick the split would open, so no second pane is ever shown)
 
 
 ## Whether the one-view camera, as it is now, has lost a fighter off its edge: the split opens without waiting.
