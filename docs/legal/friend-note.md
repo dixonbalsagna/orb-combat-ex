@@ -33,10 +33,10 @@ This is a private test of an early fighting game. It is rough and it will break.
 
 Apple has not checked or signed this game, so your Mac will stop it the first time, with a warning such as that Apple cannot check it for malicious software. Apple advises against opening software it has not checked unless you trust where it came from. Here that means only the file Orb sent you, and no other copy.
 
-1. Unzip it and move **Orb Combat EX** to your Applications folder.
+1. Double-click the file you downloaded to unpack it, then move **Orb Combat EX** to your Applications folder.
 2. Open it once. When the warning appears, choose **Done**, not Move to Trash.
 3. Within an hour, open **System Settings**, choose **Privacy & Security**, scroll down and, by the message about Orb Combat EX, choose **Open Anyway**.
-4. Choose **Open**, then enter your Mac's password.
+4. Confirm: choose **Open**, and enter your Mac's password when asked. If the game does not start by itself, open it again.
 
 Do not turn off any Mac security setting. The README has one Terminal line as a last resort: ask Orb before you use it. If your Mac says the app is damaged, or these steps do not work, stop and tell Orb.
 
