@@ -87,16 +87,16 @@ extends SceneTree
 ## Pile-On, at least 1,200 ticks, the digests match at every checkpoint and so does the full SimHash at every checkpoint both PCs hold; on
 ## lan, kept-target changes, ballistic shots, felled bodies' landings and felled bodies flying on outside their places happened, and on p120 a
 ## flying body crossed a rollback (NetTrial.Flights). Orb's state has the juggle on (pile_juggle): a body a heavy fells is broken open and
-## juggled (DirHorde._break), so a roof send comes only from a heavy break whose launch picks ROOF SMASH, and the pack landing (WorldBrunt.packScope,
-## a felled body in phase 6) never acts on a juggled body (phase 8). So the same Pile-On is played once more on lan with the juggle off by the
+## juggled (DirHorde._break), so a roof send comes only from a heavy break whose launch picks ROOF SMASH (the pack landing holds back a juggled
+## body's landing as a felled one's: WorldBrunt.packScope, World's b79775e46). So the same Pile-On is played once more on lan with the juggle off by the
 ## host's setup (PILE_ON_NO_JUGGLE, which the joiner adopts): the PCs agree as above, and every kind of NetTrial.NEEDS_PILE_ON happened, roof sends
 ## into a house among them; each run says whether its match had the juggle (S.jugOn). With the roof send, the pack landing, then the fall flight
 ## off on the second PC from the start (a build without that trial row), the hello is refused on UI's "files" card and no match starts: the first
 ## two are part of World's data hash, the fall flight of horde.json's, which a Pile-On's data hash folds. --negative-control: with the kept target
 ## off on the second PC alone (its ticks run with the data's switch off, as a PC whose build differs), then the ballistic shots, then the roof send,
-## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES). The pack landing
-## and the fall flight are played with the juggle off by the setup: the pack landing never acts on a juggled body, and the fall flight's test lever
-## (DirHorde.noCarryForTests) holds the carry at a fall (DirHorde._fell), not the one at a juggle's break.
+## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES). The fall flight
+## is played with the juggle off by the setup: its test lever (DirHorde.noCarryForTests) holds the carry at a fall (DirHorde._fell), not the one at
+## a juggle's break.
 ## The far flat out (Encounter's DirHorde.circlePush): the same Pile-On with the bots flying flat out away from the pack twice (NetBot.roam), on lan and
 ## p120: the digests and the full SimHash match at every checkpoint, and a circling body was beyond play.farBh (so the switch acted). --negative-control:
 ## with it off on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
@@ -1653,13 +1653,13 @@ func _pileOnRows() -> void:
 
 ## The Pile-On trial switches a build carries in its data hash: [name, off, on, and off and on for a match already running, the setup keys the
 ## control plays that with]. The fall flight is copied into each match as it starts, so a running one is turned off at the fall (DirHorde.noCarryForTests:
-## a felled body stays in its place), with the juggle off: the carry at a juggle's break doesn't read the lever. The pack landing acts on no juggled body.
+## a felled body stays in its place), with the juggle off: the carry at a juggle's break doesn't read the lever.
 static func _buildSwitches() -> Array:
 	var roof: Array = [func() -> void: WorldBrunt.setRoof(false), func() -> void: WorldBrunt.setRoof(true)]
 	var land: Array = [func() -> void: WorldBrunt.setPackLand(false), func() -> void: WorldBrunt.setPackLand(true)]
 	return [
 		["the roof send", roof[0], roof[1], roof[0], roof[1], {}],
-		["the pack landing", land[0], land[1], land[0], land[1], PILE_ON_NO_JUGGLE],
+		["the pack landing", land[0], land[1], land[0], land[1], {}],
 		["the fall flight", func() -> void: NetTrial.fallFlight(false), func() -> void: NetTrial.fallFlight(true),
 			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false, PILE_ON_NO_JUGGLE]]
 
