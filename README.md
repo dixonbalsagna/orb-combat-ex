@@ -6,9 +6,9 @@ A free fighting game about wrecking a planet. No combo lists: pick a stance and 
 
 Every fighter, move and planet here is original. **Licence:** all rights are reserved during the Alpha; whether the code is made public is decided at Beta. Please do not copy or redistribute this code or content. Orb Combat EX is being made as a desktop game for Windows, Linux and macOS. It will not be a browser game. There is no date for a release. "Meridian" is the team's internal codename.
 
-**Flashing effects.** This game contains flashing effects. Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second. They are not fixed yet. The "Reduced motion" setting (pause menu, Settings) changes a few effects but does not fix these scenes. No independent photosensitivity analyser has been run. If you or someone in your family has photosensitive epilepsy, we recommend not playing this version.
+**Flashing effects.** Orb Combat EX contains flashing effects. Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet. The "Reduce flashing" setting is on by default and lowers some effects, but it does not remove these scenes. No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play any copy of this game, or the browser prototype in this repository, for now.
 
-**Privacy.** This game collects and sends no personal data. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game.
+**Privacy.** This game collects and sends no personal data. The project's public page is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game.
 
 ## What's here
 - `CLAUDE.md` project brief, loaded by every Claude Code session in this folder
