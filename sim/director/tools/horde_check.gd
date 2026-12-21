@@ -89,6 +89,65 @@ func _own() -> void:
 	DirHorde.setBeamsForce(-1)
 
 
+## Milestone NP's switches (Game Design, rulings-2026-12-20: toughByWave, juggle, knock, charge, beams, energyOnFall), off for the sections
+## written before them, and auto-target off's T47 (PRE_NP): those rows test other features, and say so. Orb's state turns NP on (the trial rows of 20 December); T14
+## and T16's invariants (no target change unexplained, no hold that goes nowhere) run with it as the state has it, and NP's own rows set
+## their own. Off in the data as well as by the forces, so a section's own _own() keeps them off. false puts back the data's.
+const PRE_NP: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t15", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t47"]
+var npOwn: Dictionary = {}
+
+
+## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep).
+func _pastLeashBroken(S: SimState, s: int, k: int) -> bool:
+	if k < 0 or k >= S.fighters.size():
+		return false
+	var M = S.fighters[k]
+	return DirHorde.broken(M) and DirBands.dist(S.fighters[s], M) > float(DirInterrupt.data().target.leashBh) * DirBands.BH
+
+
+## True when body k is broken and between its hit windows (DirHorde._gone): a press reads its seat as having no live target (DirHorde._live),
+## so the press takes one as from nobody (steps 3 and 4), said "press"; the target itself stays until the body is down (DirHorde._hold).
+func _between(S: SimState, k: int) -> bool:
+	if k < 0 or k >= S.fighters.size():
+		return false
+	var M = S.fighters[k]
+	return DirHorde.broken(M) and DirHorde._gone(M)
+
+
+## True when seat s let a held B or stick strike go this tick (section 5's charge: the press is thrown, and picks its body, at its release).
+func _released(S: SimState, s: int) -> bool:
+	for e in S.out.fx:
+		if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_charge" and String(e.text) == "release":
+			return true
+	return false
+
+
+## True when the seat's mark went from place `from` to flight slot `to` because its body broke and was carried there this tick (the juggle
+## with fall flight on: SimHorde.carry): the same enemy under a new number, not a change of target.
+func _carried(S: SimState, from: int, to: int) -> bool:
+	if to < 0 or from < 0 or not SimHorde.isFlight(to) or SimHorde.isFlight(from):
+		return false
+	var M = S.fighters[to]
+	return DirHorde.broken(M) and absi((DirHorde._tg(M, DirHorde.T_J0) - 1) - S.tick) <= 1
+
+
+func _npOff(off: bool) -> void:
+	var d: Dictionary = SimHorde.data()
+	if npOwn.is_empty():
+		for key in ["toughByWave", "juggle", "knock", "charge", "beams", "energyOnFall"]:
+			if d.get(key) is Dictionary:
+				npOwn[key] = d[key].get("enabled", false)
+	for key in npOwn:
+		d[key]["enabled"] = false if off else npOwn[key]   # (in the data, as Orb's state has them; a section's own _own() resets the forces, which then read it)
+	if d.get("juggle") is Dictionary:
+		SimHorde.jugOn_ = bool(d.juggle.enabled)   # (the setup's slot count reads it)
+	var v: int = 0 if off else -1
+	DirHorde.setKnockForce(v)
+	DirHorde.setToughForce(v)
+	DirHorde.setChargeForce(v)
+	DirHorde.setBeamsForce(v)
+
+
 ## The shown list and the down's grace off while a row measures the target's block (their own slots sit past every other; T23, T31 to T34
 ## and T35 check them): the tips', the lens's and the grace's forces at 0, and false puts back the data's. In Orb's state they're on.
 func _showOff(off: bool) -> void:
@@ -2033,11 +2092,13 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 							k = q
 					cs.append([String(e.text), k])
 			var moved: bool = has != w[1] or (has and mk != w[2])
+			if moved and cs.is_empty() and has and w[1] and _carried(S, int(w[2]), mk):
+				continue   # the same enemy, carried into a flight slot as it broke: not a change of target
 			if not moved and cs.is_empty():
 				continue
 			var i: SimIntent = ins[s]
-			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart
-			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5)
+			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart or _released(S, s)   # (a held B or stick strike is pressed at its release: section 5's charge)
+			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5 or _released(S, s))   # (a held stick strike points with its press's direction at its release)
 			var bad: String = "silent" if cs.is_empty() else ""
 			var curHas: bool = w[1]
 			var cur: int = w[2]
@@ -2048,7 +2109,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 				if why == "point":
 					fine = pointed or (w[3] != 0 and w[5] > 0 and c[1] == w[5] - 1)   # a press with a stick, or a kept flick's body as its blow starts
 				elif why == "press":
-					fine = pressed and (not curHas or (c[1] >= 0 and ((DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and DirBands.dist(A, S.fighters[c[1]]) <= trade)
+					fine = pressed and (not curHas or _between(S, cur) or (c[1] >= 0 and ((DirBands.dist(A, S.fighters[cur]) > DirHorde.lungeReach(S) and DirBands.dist(A, S.fighters[c[1]]) <= trade)
 							or (_preDist(S, pre, s, cur) > DirHorde.lungeReach(S) and _preDist(S, pre, s, c[1]) <= trade))))   # read where they stood when the press chose, or after the tick's moves (2026-12-15: a target 1,381 out came 118 nearer inside the tick, past the reach before it and inside after)
 					tally = "press" if not curHas else "pressFar"   # from nobody (steps 3 and 4), or the enemy on you with the target past reach
 					if not fine and hold and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and c[1] >= 0 and DirBands.dist(A, S.fighters[c[1]]) <= trade + 1.0e-6:
@@ -2064,7 +2125,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 					var gap: float = _gapAtLeash(S, A, S.fighters[cur], hold and int(w[8]) != 1)
 					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
 				elif why == "hold":
-					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
+					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
 				elif why == "escape":
 					fine = i.escape and curHas
 				if not fine:
@@ -2186,7 +2247,7 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 
 
 func _outOf(S: SimState, k: int) -> bool:
-	return S.fighters[k].out or S.fighters[k].hd.phase == 6
+	return S.fighters[k].out or S.fighters[k].hd.phase == 6 or DirHorde._downward(S.fighters[k])   # (the juggle: a slammed body is on its way down)
 
 
 ## DirBands.dist between fighters i and j where they stood before the step (pre: [x, y, z] each).
@@ -2226,9 +2287,11 @@ func _changesOff(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 			var mk: int = int(S.horde.mark[s])
 			if has == w[1] and (not has or mk == w[2]):
 				continue
+			if has and w[1] and _carried(S, int(w[2]), mk):
+				continue   # the same enemy, carried into a flight slot as it broke
 			var i: SimIntent = ins[s]
-			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart
-			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5)
+			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart or _released(S, s)   # (a held B or stick strike is pressed at its release: section 5's charge)
+			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5 or _released(S, s))   # (a held stick strike points with its press's direction at its release)
 			var cue: bool = false
 			for e in S.out.fx:
 				if e.type == "cue" and int(e.actor) == s and String(e.kind) == "horde_target":
@@ -2469,7 +2532,9 @@ func _t16() -> void:
 	_t16faced(hticks)
 	_t16mash()
 	_t16runs()
+	_npOff(true)   # (the state rows measure the target's and the hold's blocks, written before NP's slots)
 	_t16state()
+	_npOff(false)
 
 
 ## The six conditions' first three: the kept target 25 bh off, X held. It swings at the air on its tick, stands for hold.ticks (the tap's
@@ -4419,6 +4484,7 @@ func _init() -> void:
 			ok(false, "--only: no section %s" % String(nm))
 			continue
 		_own()   # every section starts from the data's own switches, whatever the one before it set
+		_npOff(PRE_NP.has(String(nm)))   # (a section written before NP: its rows test other features, with NP's switches off; any other, the data's)
 		call("_" + String(nm))
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -7277,7 +7343,7 @@ func _t45() -> void:
 				if e.type == "cue" and String(e.kind) == "horde_juggle":
 					var B = S.fighters[int(e.actor)]
 					n2.sends += 1
-					if B.y >= float(DirHorde._tg(B, DirHorde.T_JY)) + cb - 0.5:
+					if B.y >= float(DirHorde._tg(B, DirHorde.T_JY)) + cb:   # (the game's own line, DirHorde._overCeiling: at or over it, exactly)
 						n2.over += 1
 						if B.jug != null and float(B.jug.vy) > 1e-6:
 							n2.overRising += 1

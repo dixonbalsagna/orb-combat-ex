@@ -837,6 +837,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 		var j: int = SimHorde.carry(S, k, s)
 		if j >= 0:
 			tipCarried(S, k, j)
+			_carryRefs(S, k, j)
 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # its place refills now; it flies on in its seat's flight slot
 	B.hd.phase = 8
 	_ts(B, T_JOK, 1)
@@ -1779,6 +1780,23 @@ static func setTipWait(S: SimState, b: int, body: int, seat: int) -> void:
 
 
 ## A carry moved the sent body from place k to flight slot j: a building tip waiting for it follows it.
+## A broken body carried into a flight slot (the juggle on): the seats' own slot numbers for it follow it, as SimHorde._swap moves the
+## marks, the shots and the events. The hold's target (T_HT), the blow's body (T_BLOW, the juggle press's T_JB) and the kept flick (T_FLICK):
+## a hold or a blow at it goes on at the same enemy, now juggled (the hold flies at it, and its blow joins the juggle). Before this, the hold
+## read the carry as its target changing and stopped short: a hold that went nowhere (the trial rows, 20 December).
+static func _carryRefs(S: SimState, k: int, j: int) -> void:
+	if not S.jugOn:
+		return
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		for slot in [T_HT, T_BLOW, T_FLICK, T_JB]:
+			var v: int = _tg(Q, slot)
+			if v == k + 1:
+				_ts(Q, slot, j + 1)
+			elif v == j + 1:
+				_ts(Q, slot, k + 1)   # (a swap: whatever was in the flight slot takes the place's number)
+
+
 static func tipCarried(S: SimState, k: int, j: int) -> void:
 	var w: Array = tipWaiting(S)
 	if not w.is_empty() and int(w[1]) == k:
@@ -1796,6 +1814,22 @@ static func hasTarget(f) -> bool:
 
 static func _gone(M) -> bool:
 	return M.out or M.hd.phase == 6 or (M.hd.phase == 8 and _tg(M, T_JOK) == 0)
+
+
+## Body B has gone down or is on its way (a kept press after its blow steps on from it, _next): away, sent, or a broken body being slammed. A
+## broken body between its hit windows isn't: it's kept (_keptBroken), and the kept press goes at it.
+static func _downward(B) -> bool:
+	if not _gone(B):
+		return false
+	if not broken(B):
+		return true
+	return B.jug != null and (int(B.jug.phase) == SimJuggle.SLAM or int(B.jug.phase) == SimJuggle.SLAMMED)
+
+
+## The seat's target is a broken body between its hit windows (_gone, not yet down): kept, by _hold and by a press's order (_choose), until
+## it's down; a press in reach goes at it.
+static func _keptBroken(S: SimState, A) -> bool:
+	return hasTarget(A) and broken(S.fighters[S.horde.mark[S.fighters.find(A)]])
 
 
 ## The seat has a target and it is in the fight.
@@ -1836,7 +1870,7 @@ static func _setTarget(S: SimState, A, k: int, why: String, own: bool = false) -
 static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: bool) -> int:
 	var c: Dictionary = _tc()
 	var s: int = S.fighters.find(A)
-	var t: int = S.horde.mark[s] if _live(S, A) else -1
+	var t: int = S.horde.mark[s] if _live(S, A) or _keptBroken(S, A) else -1   # (a broken target between its hit windows is kept, as _hold keeps it)
 	var T = S.fighters[t] if t >= 0 else null
 	var dT: float = DirBands.dist(A, T) if T != null else INF
 	var p: int = _pointPick(S, A, reach, sx, sy, right)
@@ -1879,7 +1913,7 @@ static func wouldPick(S: SimState, A) -> int:
 	var p: int = _pointPick(S, A, reach, A.heldMx, A.heldMy, false)
 	if p >= 0:
 		return p
-	if _live(S, A):
+	if _live(S, A) or _keptBroken(S, A):
 		var t: int = S.horde.mark[S.fighters.find(A)]
 		if DirBands.dist(A, S.fighters[t]) <= reach:
 			return t
@@ -2001,7 +2035,7 @@ static func _hold(S: SimState, P) -> void:
 		return
 	var k: int = S.horde.mark[S.fighters.find(P)]
 	var M = S.fighters[k]
-	if _gone(M):
+	if _gone(M) and not broken(M):   # (a broken body between its hit windows isn't gone: it stays the target until it's down, and its down's fall moves it on)
 		_setTarget(S, P, -1 if manual(P) else _near(S, P, float(_tc().nearBh) * DirBands.BH, false, k), "fall")
 		return
 	var d: float = DirBands.dist(P, M)
@@ -2040,7 +2074,7 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 	var k: int = _tg(A, T_HT) - 1
 	var now: int = S.horde.mark[S.fighters.find(A)] if hasTarget(A) else -1
 	var hit: bool = _breath(A) != _tg(A, T_HB)   # a blow or a shot landed on him since the press
-	if not go and now < 0 and k >= 0 and not _gone(S.fighters[k]) and not (i != null and i.escape):
+	if not go and now < 0 and k >= 0 and (not _gone(S.fighters[k]) or broken(S.fighters[k])) and not (i != null and i.escape):   # (a juggled target between its hit windows let go by the leash is let go, not fallen)
 		k = -1   # the leash let the target go while the hold counts: it carries on as a hold with nobody (it takes whom he faces), never one that goes nowhere
 		_ts(A, T_HT, 0)
 	var cause: String = ""
@@ -2087,9 +2121,9 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 	var took: bool = false
 	if k < 0:
 		var m: int = S.horde.mark[S.fighters.find(A)]   # whom the press turned him to face (or, that body gone, whom he faces now)
-		if m < SimHorde.seats or _gone(S.fighters[m]):
+		if m < SimHorde.seats or (_gone(S.fighters[m]) and not broken(S.fighters[m])) or (broken(S.fighters[m]) and DirBands.dist(A, S.fighters[m]) > float(_tc().leashBh) * DirBands.BH):   # (a juggled body past the leash would be let go at once: the nearest in the fight instead)
 			m = _nearestPack(S, A)   # ... gone with nobody on his facing side: the nearest body anywhere, as the press's own turn would take
-		if _gone(S.fighters[m]):
+		if _gone(S.fighters[m]) and not broken(S.fighters[m]):
 			_holdEnd(S, A, "nobody", "nobody in the fight to take", false)
 			return
 		_setTarget(S, A, m, "hold")
@@ -2198,7 +2232,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 			_setTarget(S, A, fp, "point")
 			_throwAt(S, A, w, fp, pf, pl)
 			return
-	if B != null and _gone(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
+	if B != null and _downward(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
 		var b: int = S.fighters.find(B)
 		var n: int = -1
 		var bd: float = -1.0 if manual(A) else float(_tc().stringStepBh) * DirBands.BH   # (auto-target off: no step; the press is dropped, said)
