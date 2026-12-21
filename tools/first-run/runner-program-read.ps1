@@ -98,12 +98,14 @@ function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), (Scan $na
 # a tap lasts two pictures, so the game sees the key down in at least one of its own frames
 function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
 # until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
-function Settle([int]$frames) {
+function Settle([int]$frames, [int]$capFrames = 0) {
   # counted in the game's own frames: the movie writer keeps the game's time (60 a second) however slowly the runner draws them, so a card that fades in over a second is 60 frames, not 1 second of the runner's clock (probe round 3 pressed a key during such a stretch)
-  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''
+  # $capFrames (when above 0): give up after that many of the game's own frames and say not settled. A live match never holds one picture for 60 polls in a row (a shimmer, a cloud), so a settle that waited for it never ended: the 20,000-frame run of 2026-12-21 waited 17,500 frames at the first screen of the match and never pressed one key of the pattern.
+  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''; $startCount = Count
   while ($run -lt $frames) {
     Need-Alive 'while the screen was settling'
     if (Over-Time) { return $false }
+    if ($capFrames -gt 0 -and ((Count) - $startCount) -gt $capFrames) { return $false }
     Pulse 'waiting for the screen to settle'
     $f = Files
     while ($idx -lt $f.Length - 1) { $sg = Sig $f[$idx]; if ($sg -eq $lastSig) { $run++ } else { $run = 1; $lastSig = $sg }; $idx++ }
@@ -189,15 +191,15 @@ try {
       [void](Settle 120)
     }
     if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
-    [void](Settle 90)
+    [void](Settle 90 900)
     $warning = (Count) - 2
     Step 'Against the computer chosen: the setup screen with the flashing warning'
     for ($ki = 0; $ki -lt $seq.Count; $ki++) {
       if ($ki -eq $seq.Count - 1) { $pressed = Count }
       [void](Key $seq[$ki] 1)
-      [void](Settle 60)
+      [void](Settle 60 600)
     }
-    [void](Settle 90)
+    [void](Settle 90 600)
     if (Moving) { $matchOn = $true; Step 'the match is moving with no card to close'; break }
     [void](Key 'ESC' 1)
     $t0 = Get-Date

@@ -126,7 +126,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
-          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 3.5))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 2.2))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
         if: ${{ !cancelled() && inputs.diag == 'true' }}

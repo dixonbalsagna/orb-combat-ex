@@ -1,0 +1,65 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index 8a2ba35fd..de304cc11 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -126,7 +126,7 @@ jobs:
+         shell: pwsh
+         run: |
+           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
+-          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 3.5))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
++          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 2.2))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+       - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
+         if: ${{ !cancelled() && inputs.diag == 'true' }}
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 272b735cb..cdd12261f 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -155,6 +155,7 @@ check('the key attempts: three sequences are tried from the first screen (Left E
+   check('the diagnosis switch is off by default, refuses an expected pack hash, is named in the summary as not the reading, edits only after the friend-state checks, and a diagnosis step is only for diag true', /diag:[\s\S]*?default: 'false'/.test(code) && /"\$\{DIAG\}" = "true" \] && \[ -n "\$\{EXPECT\}" \]/.test(code) && /DIAGNOSIS BUILD, NOT THE READING/.test(code) && code.indexOf('routes --root') < code.indexOf('diag-clock.mjs') && /diag-clock\.mjs/.test(code) && (code.match(/inputs\.diag == 'true'/g) || []).length === 2 && !/diag-clock/.test(psCode));
+ }
+ check("a key is sent as a keyboard sends it: with its scan code (from MapVirtualKey, not 0) and the extended flag for the arrows, down and up (the menus read a key's meaning and took the keys without one; the match reads its place on the keyboard and took none)", /MapVirtualKey/.test(psCode) && /keybd_event\(\(Vk \$name\), \(Scan \$name\), \[uint32\]\(0 -bor \(Ext \$name\)\)/.test(psCode) && /keybd_event\(\(Vk \$name\), \(Scan \$name\), \[uint32\]\(2 -bor \(Ext \$name\)\)/.test(psCode) && /LEFT.*UP.*RIGHT.*DOWN/.test(psCode.slice(psCode.indexOf("function Ext"))));
++check('every wait for the screen to settle after the keys that start the match has a cap in the game\'s own frames (a live match never holds one picture, and the 20,000-frame run of 2026-12-21 waited 17,500 frames at the match\'s first screen)', /function Settle\(\[int\]\$frames, \[int\]\$capFrames = 0\)/.test(psCode) && /capFrames -gt 0 -and/.test(psCode) && /Settle 60 \d+/.test(psCode) && /Settle 90 \d+\)\n\s+\$warning/.test(psCode) && /Settle 90 \d+\)\n\s+if \(Moving\)/.test(psCode));
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
+ mkdirSync(join(tmpdir()), { recursive: true });
+ console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index b12254fdd..4f50fa014 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -98,12 +98,14 @@ function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), (Scan $na
+ # a tap lasts two pictures, so the game sees the key down in at least one of its own frames
+ function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
+ # until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
+-function Settle([int]$frames) {
++function Settle([int]$frames, [int]$capFrames = 0) {
+   # counted in the game's own frames: the movie writer keeps the game's time (60 a second) however slowly the runner draws them, so a card that fades in over a second is 60 frames, not 1 second of the runner's clock (probe round 3 pressed a key during such a stretch)
+-  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''
++  # $capFrames (when above 0): give up after that many of the game's own frames and say not settled. A live match never holds one picture for 60 polls in a row (a shimmer, a cloud), so a settle that waited for it never ended: the 20,000-frame run of 2026-12-21 waited 17,500 frames at the first screen of the match and never pressed one key of the pattern.
++  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''; $startCount = Count
+   while ($run -lt $frames) {
+     Need-Alive 'while the screen was settling'
+     if (Over-Time) { return $false }
++    if ($capFrames -gt 0 -and ((Count) - $startCount) -gt $capFrames) { return $false }
+     Pulse 'waiting for the screen to settle'
+     $f = Files
+     while ($idx -lt $f.Length - 1) { $sg = Sig $f[$idx]; if ($sg -eq $lastSig) { $run++ } else { $run = 1; $lastSig = $sg }; $idx++ }
+@@ -189,15 +191,15 @@ try {
+       [void](Settle 120)
+     }
+     if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
+-    [void](Settle 90)
++    [void](Settle 90 900)
+     $warning = (Count) - 2
+     Step 'Against the computer chosen: the setup screen with the flashing warning'
+     for ($ki = 0; $ki -lt $seq.Count; $ki++) {
+       if ($ki -eq $seq.Count - 1) { $pressed = Count }
+       [void](Key $seq[$ki] 1)
+-      [void](Settle 60)
++      [void](Settle 60 600)
+     }
+-    [void](Settle 90)
++    [void](Settle 90 600)
+     if (Moving) { $matchOn = $true; Step 'the match is moving with no card to close'; break }
+     [void](Key 'ESC' 1)
+     $t0 = Get-Date
