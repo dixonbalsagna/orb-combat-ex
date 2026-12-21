@@ -1,0 +1,34 @@
+diff --git a/tools/first-run/diag-clock.mjs b/tools/first-run/diag-clock.mjs
+index eb805dc1c..ba6238a5e 100644
+--- a/tools/first-run/diag-clock.mjs
++++ b/tools/first-run/diag-clock.mjs
+@@ -12,7 +12,16 @@ export const ANCHOR = '\tvar t1: int = Time.get_ticks_usec()\n';
+ export const MARK = 'DIAG (the reading\'s diagnosis build';
+ export const PRINTS = [
+   `\t# ${MARK} only: Tools, docs/tools/friend-read-windows.md): read only, never in a package`,
++  '\tvar _dgm: int = int(get_meta("dg_mv", 0)) + (1 if (inputs.size() > 0 and inputs[0] != null and (absf(inputs[0].mx) > 0.0 or absf(inputs[0].my) > 0.0)) else 0)',
++  '\tvar _dga: int = int(get_meta("dg_at", 0)) + (1 if (inputs.size() > 0 and inputs[0] != null and (inputs[0].light or inputs[0].heavy or inputs[0].sig)) else 0)',
++  '\tset_meta("dg_mv", _dgm)',
++  '\tset_meta("dg_at", _dga)',
+   '\tif S.tick % 60 == 0:',
++  '\t\tvar _f0 = S.fighters[0]',
++  '\t\tvar _f1 = S.fighters[1]',
++  '\t\tprint("DIAG who p1 x=", int(_f0.x), " y=", int(_f0.y), " v=", int(_f0.vx), ",", int(_f0.vy), " state=", _f0.state, " hp=", int(_f0.hp), " | p2 x=", int(_f1.x), " y=", int(_f1.y), " state=", _f1.state, " hp=", int(_f1.hp), " | player one pressed in the last 60 ticks: move=", _dgm, " attack=", _dga, " | horde up=", ((S.horde.up) if S.hordeOn else -1), " sent=", ((S.horde.sent) if S.hordeOn else -1), " felled=", ((S.horde.felled) if S.hordeOn else -1), " rest=", ((S.horde.rest) if S.hordeOn else -1), " t=", ((S.horde.t) if S.hordeOn else -1))',
++  '\t\tset_meta("dg_mv", 0)',
++  '\t\tset_meta("dg_at", 0)',
+   '\t\tprint("DIAG tick=", S.tick, " pause=", S.pause.left, " intro=", S.intro.left, " horde=", ((str(S.horde.wave) + "/over" + str(S.horde.over)) if S.hordeOn else "off"), " ended=", SimCore.ended(S))',
+   '\tfor _de in S.out.fx:',
+   '\t\tif str(_de.type) in ["pause_start", "pause_end", "ko", "match_end", "clock_start"]:',
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 87e12ebac..15edf6c27 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -130,7 +130,7 @@ check('the key attempts: three sequences are tried from the first screen (Left E
+ {
+   const host = 'func f():\n\tvar x = 1\n' + ANCHOR + '\tcam.camStep()\n';
+   const out = addPrints(host);
+-  check('the diagnosis prints go in once after the step, are print lines and loops over events only (no pause, no quit, no write), and a second application or a changed host is refused', out.includes(MARK) && out.indexOf(PRINTS) < out.indexOf(ANCHOR) && out.split(ANCHOR).length === 2 && !/get_tree|paused|quit|OS\.|set_|\.append|\.erase|S\.[a-zA-Z_.]+ *=[^=]/.test(PRINTS) && (() => { try { addPrints(out); return false; } catch (e) { return /already in/.test(e.message); } })() && (() => { try { addPrints('nothing here'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
++  check('the diagnosis prints go in once after the step, are print lines and loops over events only (no pause, no quit, no write), and a second application or a changed host is refused', out.includes(MARK) && out.indexOf(PRINTS) < out.indexOf(ANCHOR) && out.split(ANCHOR).length === 2 && !/get_tree|paused|quit|OS\.|\.append|\.erase|S\.[a-zA-Z_.]+ *=[^=]/.test(PRINTS) && (PRINTS.match(/set_[a-z_]+\(/g) || []).every((x) => x === 'set_meta(') && (PRINTS.match(/set_meta\("[a-z_]+"/g) || []).every((x) => /"dg_(mv|at)"/.test(x)) && (() => { try { addPrints(out); return false; } catch (e) { return /already in/.test(e.message); } })() && (() => { try { addPrints('nothing here'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
+   check('the diagnosis switch is off by default, refuses an expected pack hash, is named in the summary as not the reading, edits only after the friend-state checks, and a diagnosis step is only for diag true', /diag:[\s\S]*?default: 'false'/.test(code) && /"\$\{DIAG\}" = "true" \] && \[ -n "\$\{EXPECT\}" \]/.test(code) && /DIAGNOSIS BUILD, NOT THE READING/.test(code) && code.indexOf('routes --root') < code.indexOf('diag-clock.mjs') && /diag-clock\.mjs/.test(code) && (code.match(/inputs\.diag == 'true'/g) || []).length === 2 && !/diag-clock/.test(psCode));
+ }
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);

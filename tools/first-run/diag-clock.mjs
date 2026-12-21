@@ -12,7 +12,16 @@ export const ANCHOR = '\tvar t1: int = Time.get_ticks_usec()\n';
 export const MARK = 'DIAG (the reading\'s diagnosis build';
 export const PRINTS = [
   `\t# ${MARK} only: Tools, docs/tools/friend-read-windows.md): read only, never in a package`,
+  '\tvar _dgm: int = int(get_meta("dg_mv", 0)) + (1 if (inputs.size() > 0 and inputs[0] != null and (absf(inputs[0].mx) > 0.0 or absf(inputs[0].my) > 0.0)) else 0)',
+  '\tvar _dga: int = int(get_meta("dg_at", 0)) + (1 if (inputs.size() > 0 and inputs[0] != null and (inputs[0].light or inputs[0].heavy or inputs[0].sig)) else 0)',
+  '\tset_meta("dg_mv", _dgm)',
+  '\tset_meta("dg_at", _dga)',
   '\tif S.tick % 60 == 0:',
+  '\t\tvar _f0 = S.fighters[0]',
+  '\t\tvar _f1 = S.fighters[1]',
+  '\t\tprint("DIAG who p1 x=", int(_f0.x), " y=", int(_f0.y), " v=", int(_f0.vx), ",", int(_f0.vy), " state=", _f0.state, " hp=", int(_f0.hp), " | p2 x=", int(_f1.x), " y=", int(_f1.y), " state=", _f1.state, " hp=", int(_f1.hp), " | player one pressed in the last 60 ticks: move=", _dgm, " attack=", _dga, " | horde up=", ((S.horde.up) if S.hordeOn else -1), " sent=", ((S.horde.sent) if S.hordeOn else -1), " felled=", ((S.horde.felled) if S.hordeOn else -1), " rest=", ((S.horde.rest) if S.hordeOn else -1), " t=", ((S.horde.t) if S.hordeOn else -1))',
+  '\t\tset_meta("dg_mv", 0)',
+  '\t\tset_meta("dg_at", 0)',
   '\t\tprint("DIAG tick=", S.tick, " pause=", S.pause.left, " intro=", S.intro.left, " horde=", ((str(S.horde.wave) + "/over" + str(S.horde.over)) if S.hordeOn else "off"), " ended=", SimCore.ended(S))',
   '\tfor _de in S.out.fx:',
   '\t\tif str(_de.type) in ["pause_start", "pause_end", "ko", "match_end", "clock_start"]:',
