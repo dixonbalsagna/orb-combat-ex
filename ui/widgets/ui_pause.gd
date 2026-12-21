@@ -83,7 +83,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var fs_body: int = UiText.px(22.0, cs)
 	var fs_small: int = UiText.px(18.0, cs)
 	var gap: float = maxf(10.0 * cs, 6.0)
-	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
+	var title: String = UiData.t("prompt.pause_light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
 	var title_h: float = UiText.height(fs_title) * 1.15 + gap
 	var avail_w: float = vp.x - 2.0 * margin - 2.0 * pad
 	var avail_h: float = vp.y - 2.0 * my - 2.0 * pad
@@ -258,7 +258,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	# The title block: a small line over the screen's name (the result, on the match-over card).
 	var win: String = str(st.get("win", ""))
 	var kicker: String = UiData.t("prompt.rail_over") if (over and not confirm and win != "") else UiData.t("prompt.rail_kicker")
-	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
+	var title: String = UiData.t("prompt.pause_light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
 	var top: float = maxf(vp.y * 0.07, 28.0 * cs)
 	var lh_title: float = UiText.height(fs_title) * 1.1
