@@ -1,6 +1,6 @@
 # The friend's Windows program, started and played by a fixed key pattern on a GitHub-hosted Windows runner, its frames written by the movie writer (Tools, 2026-12-20; docs/tools/friend-part2-plan.md; Legal RL-449).
 # PowerShell 5.1 or 7. ONLY for .github/workflows/friend-read-windows.yml. It is in no package and no kit that is sent to anyone (tools/first-run/friend-program-read-selftest.mjs holds that), and it is never run on Orb's PC.
-#   runner-program-read.ps1 -Exe <orb-combat-ex.exe> -Out <folder> [-Frames 600] [-Size 1280x720] [-MaxSeconds 3000]
+#   runner-program-read.ps1 -Exe <orb-combat-ex.exe> -Out <folder> [-Frames 600] [-Size 1152x648] [-MaxSeconds 3000]
 # What it does, and the only things it does (RL-449):
 #   1. REFUSES unless the runner is GitHub-hosted (RUNNER_ENVIRONMENT = github-hosted, and GITHUB_ACTIONS = true), never a self-hosted runner and never a person's desktop.
 #   2. Starts the program ITSELF (the file it is given, with the movie writer on and a window size), and presses keys only on that process's own window. No other window is touched.
@@ -10,8 +10,9 @@ param(
   [Parameter(Mandatory = $true)][string]$Exe,
   [Parameter(Mandatory = $true)][string]$Out,
   [int]$Frames = 600,
-  [string]$Size = '1280x720',
-  [int]$MaxSeconds = 3000
+  [string]$Size = '1152x648',   # the program's own default picture (the movie writer drew 1152x648 whatever window size was asked, in probe round 1)
+  [int]$MaxSeconds = 3000,
+  [int]$MoveWait = 600   # how long after the card closes the match may take to start moving before the run stops and says what it saw
 )
 $ErrorActionPreference = 'Stop'
 $KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
@@ -51,6 +52,16 @@ function Sig([string]$path) { return [System.BitConverter]::ToString($md5.Comput
 function Newest { $f = Files; if ($f.Length -lt 3) { return '' }; return Sig $f[$f.Length - 2] }
 function Alive { $script:p.Refresh(); return -not $script:p.HasExited }
 function Need-Alive([string]$what) { if (-not (Alive)) { throw "the program closed $what (see game.txt and game-err.txt)" } }
+# one line a minute while waiting, so a run that is stopped or cancelled still says where it was (probe round 1 waited 85 minutes after the card closed and left no word): frames written, the newest picture's id, the program's processor time and memory
+$script:lastPulse = Get-Date
+function Pulse([string]$where) {
+  if (((Get-Date) - $script:lastPulse).TotalSeconds -lt 60) { return }
+  $script:lastPulse = Get-Date
+  $script:p.Refresh()
+  $cpu = if ($script:p.HasExited) { 'exited' } else { [int]$script:p.TotalProcessorTime.TotalSeconds }
+  $mem = if ($script:p.HasExited) { 0 } else { [int]($script:p.WorkingSet64 / 1MB) }
+  Write-Host "    pulse (${where}): frames $(Count), newest picture $((Newest).Substring(0, [Math]::Min(8, (Newest).Length))), program processor seconds $cpu, memory $mem MB, second $([int]((Get-Date) - $started).TotalSeconds)"
+}
 function Over-Time { return ((Get-Date) - $started).TotalSeconds -gt $MaxSeconds }
 function Focus {
   $script:p.Refresh()
@@ -63,7 +74,7 @@ function Vk([string]$name) { if (-not $KEYS.ContainsKey($name)) { throw "the key
 # wait until n more pictures have been written, so the pattern keeps the game's time however slowly it is drawn
 function Wait-Frames([int]$n) {
   $to = (Count) + $n
-  while ((Count) -lt $to) { if (-not (Alive)) { return }; if (Over-Time) { throw 'the time limit was reached' }; Start-Sleep -Milliseconds 100 }
+  while ((Count) -lt $to) { if (-not (Alive)) { return }; if (Over-Time) { throw 'the time limit was reached' }; Pulse 'waiting for frames'; Start-Sleep -Milliseconds 100 }
 }
 function Key-Down([string]$name) { Focus; [RunnerRead]::keybd_event((Vk $name), 0, 0, [UIntPtr]::Zero) }
 function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UIntPtr]::Zero) }
@@ -137,7 +148,20 @@ try {
   if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
   [void](Settle 5)
   if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
-  while (-not (Moving)) { Need-Alive 'before the match moved'; if (Over-Time) { throw 'the match never moved' }; Start-Sleep -Seconds 1 }
+  $closed = Get-Date
+  while (-not (Moving)) {
+    Need-Alive 'before the match moved'
+    if (Over-Time) { throw 'the match never moved' }
+    Pulse 'waiting for the match to move'
+    if (((Get-Date) - $closed).TotalSeconds -gt $MoveWait) {
+      $f = Files; $last = @(); if ($f.Length -ge 8) { $last = $f[($f.Length - 8)..($f.Length - 2)] }
+      $d = @{}; foreach ($x in $last) { $d[(Sig $x)] = 1 }
+      Write-Host "the match did not move $MoveWait seconds after the card closed: frames $(Count), $($d.Count) different pictures among the last 7. The program's own last lines:"
+      foreach ($lf in @($log, $err)) { if (Test-Path -LiteralPath $lf) { Get-Content -LiteralPath $lf -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    | $_" } } }
+      throw 'the match did not start to move'
+    }
+    Start-Sleep -Seconds 1
+  }
   $from = Count
   Step 'the match is moving; the pattern begins'
   while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }

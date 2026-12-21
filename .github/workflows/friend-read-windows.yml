@@ -21,7 +21,7 @@ on:
       size:
         description: 'The picture size, WIDTHxHEIGHT'
         required: false
-        default: '1280x720'
+        default: '1152x648'
       expect_pack_hash:
         description: "The pack file-list hash of the friend build's record (empty: not compared, so this run is a probe and not the G21 reading)"
         required: false
@@ -111,10 +111,11 @@ jobs:
           node tools/first-run/friend-program-read.mjs packhash "${exe}" ${EXPECT:+--expect "${EXPECT}"} | tee "${RUNNER_TEMP}/out/packhash.txt" || code=$?
           test "${code}" = "0"
       - name: The program is started, the warning pressed past by ordinary keys, and the frames written (a hosted runner's own desktop)
+        timeout-minutes: 60
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
-          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 16000 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The recording moves (different pictures, and a scene that changes), and the picture check as measured values (RL-449 (4))
         if: ${{ !cancelled() }}

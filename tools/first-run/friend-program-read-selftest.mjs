@@ -122,6 +122,7 @@ check("a run of the checks on empty input is not a failure: every printf piped t
   const clash = params.filter((p) => assigned.includes(p));
   check('the script assigns no variable that shares a name (in any letter case) with one of its parameters', params.length >= 5 && clash.length === 0, clash.join());
 }
+check('a hung program cannot run for hours: the driver step has its own time limit of an hour or less, the script a total limit passed in, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 60; })() && /-MaxSeconds (\d+)/.test(code) && Number(/-MaxSeconds (\d+)/.exec(code)[1]) <= 3600 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
 check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
 mkdirSync(join(tmpdir()), { recursive: true });
 console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);

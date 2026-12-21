@@ -124,22 +124,45 @@ jobs:
           docker run --rm -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c '/p/orb-combat-ex.x86_64 --headless --version; echo "exit code $?"' 2>&1 | tee -a "${RUNNER_TEMP}/out/containers.txt" || code=$?
           if grep -q 'exit code 0' "${RUNNER_TEMP}/out/containers.txt"; then echo "FINDING: the stock program STARTED in the nixos/nix container, so the container has a standard loader and the control proves nothing"; exit 1; fi
           echo "the stock program did not start there, as on NixOS"
+      - name: The helper the nixos/nix container runs (it makes any host folder that steam-run's sandbox binds, which a NixOS system has and this container lacks, and tries again)
+        run: |
+          cat > "${RUNNER_TEMP}/nixrun.sh" <<'NIXRUN'
+          mode="$1"
+          tries() {
+            n=0
+            while [ "$n" -lt 8 ]; do
+              out=$("$@" 2>&1) && { printf '%s\n' "$out"; return 0; }
+              rc=$?
+              p=$(printf '%s\n' "$out" | sed -n "s/.*Can't find source path \(.*\): No such file or directory.*/\1/p" | tail -n 1)
+              if [ -z "$p" ]; then printf '%s\n' "$out"; return "$rc"; fi
+              echo "the container lacks $p, which a NixOS system has: made empty, trying again"
+              mkdir -p "$p"; n=$((n + 1))
+            done
+            printf '%s\n' "$out"; return 1
+          }
+          case "$mode" in
+            flake) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="$FRAMES" --bench ;;
+            shell) tries nix-shell --option sandbox false -I "nixpkgs=channel:$CHANNEL" -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=$FRAMES --bench" ;;
+            probe) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c 'Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1' ;;
+          esac
+          NIXRUN
       - name: The fix, steam-run-free from nixpkgs (the flake line of the README), headless; the same match hash
         run: |
-          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (flake line)"; exit 1; }
+          out=$(docker run --rm --privileged -e FRAMES="${FRAMES}" -e CHANNEL="${CHANNEL}" -v "${RUNNER_TEMP}/export/linux:/p:ro" -v "${RUNNER_TEMP}/nixrun.sh:/nixrun.sh:ro" nixos/nix sh /nixrun.sh flake 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (flake line)"; exit 1; }
+          printf '%s\n' "${out}" | grep 'the container lacks' | tee -a "${RUNNER_TEMP}/out/containers.txt" || true
           got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
           echo "flake line: ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
           test "${got}" = "${REFERENCE}"
       - name: The fix, nix-shell with a named channel (the README's older-channel line, free variant), headless; the same match hash
         run: |
-          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix-shell --option sandbox false -I nixpkgs=channel:'"${CHANNEL}"' -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames='"${FRAMES}"' --bench"' 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (nix-shell line, ${CHANNEL})"; exit 1; }
+          out=$(docker run --rm --privileged -e FRAMES="${FRAMES}" -e CHANNEL="${CHANNEL}" -v "${RUNNER_TEMP}/export/linux:/p:ro" -v "${RUNNER_TEMP}/nixrun.sh:/nixrun.sh:ro" nixos/nix sh /nixrun.sh shell 2>&1) || { echo "${out}" | tail -n 25; echo "the program did NOT start under steam-run-free (nix-shell line, ${CHANNEL})"; exit 1; }
           got=$(printf '%s\n' "${out}" | grep -m1 '^gameplay hash at tick')
           echo "nix-shell line (${CHANNEL}): ${got}" | tee -a "${RUNNER_TEMP}/out/containers.txt"
           test "${got}" = "${REFERENCE}"
       - name: "Probe, not a check: the program draws a window under steam-run-free on a virtual screen (software GL; it says what the compatibility environment brings, not what a real GPU does)"
         continue-on-error: true
         run: |
-          out=$(docker run --rm --privileged -v "${RUNNER_TEMP}/export/linux:/p:ro" nixos/nix sh -c 'nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c "Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1"' 2>&1) || true
+          out=$(docker run --rm --privileged -e FRAMES="${FRAMES}" -e CHANNEL="${CHANNEL}" -v "${RUNNER_TEMP}/export/linux:/p:ro" -v "${RUNNER_TEMP}/nixrun.sh:/nixrun.sh:ro" nixos/nix sh /nixrun.sh probe 2>&1) || true
           echo "probe output (the program's own lines about the renderer and any error):" | tee -a "${RUNNER_TEMP}/out/containers.txt"
           printf '%s\n' "${out}" | grep -iE 'OpenGL|Mesa|llvmpipe|swrast|libGL|MESA-LOADER|GLX|EGL|ERROR|cannot|not found' | head -n 15 | tee -a "${RUNNER_TEMP}/out/containers.txt"
           printf '%s\n' "${out}" | grep -qE 'OpenGL API' && echo "PROBE: the program initialised OpenGL inside steam-run-free" | tee -a "${RUNNER_TEMP}/out/containers.txt" || echo "PROBE: no OpenGL line: either the compatibility environment brings no GL stack (a real NixOS gets it from /run/opengl-driver) or the virtual screen failed; see the lines above" | tee -a "${RUNNER_TEMP}/out/containers.txt"
