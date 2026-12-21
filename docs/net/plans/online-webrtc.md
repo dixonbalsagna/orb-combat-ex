@@ -15,7 +15,7 @@ Everything after the connection is the LAN code unchanged: NetHandshake (hello, 
 - **NetWebRtcTransport** (`net/webrtc_transport.gd`, new) is a NetTransport like NetEnetTransport. One WebRTC peer connection carries one data channel, negotiated with id 1, `ordered: false` and `maxRetransmits: 0`: unreliable and unordered, as `net/transport.gd` already says WebRTC plugs in. It uses NetTransport's existing encode and decode, so a hostile packet still can't build an object.
 - **NetOnlineCode** (`net/online_code.gd`, new) makes and reads the codes (section 2).
 - **NetLan.** The online path replaces discovery and the ENet dial with the code swap. Once the data channel opens, `_open()` takes the WebRTC transport through the same seam a check's in-memory link uses (`openFn`). There is no redial: a link that fails before the match is `no_route`, and one lost after it is `lost`, as today.
-- **The add-on** (webrtc-native 1.2.2) is used only through Godot's own `WebRTCPeerConnection`. The browser build has WebRTC already and needs no add-on. Online in the browser is not in this plan.
+- **The add-on** (webrtc-native 1.2.2) is used only through Godot's own `WebRTCPeerConnection`. The browser build has WebRTC already and needs no add-on. Online in the browser is not in this plan, and ADR 0016 (no browser version) drops it.
 
 ## 2. The code
 
@@ -51,44 +51,55 @@ A reply also carries 2 bytes of the offer it answers, so a reply made for an old
 
 ## 3. UI's four questions
 
-**(1) The same calls as LAN?** Yes, with two changes:
+As built in park (b) (`docs/net/pending/online-link/`), which changed two things against the first answers: the joiner's paste box opens with `find({"online": true})`, and a paste that isn't taken is not a failure.
+
+**(1) The same calls as LAN?** Yes, with these changes:
 
 | Call | Online |
 |---|---|
-| `host(cfg)` | `cfg.online = true` takes the online path. |
-| `join(code)` | Takes the pasted host code; false if it isn't one, so the paste box stays with its line. |
-| `reply(code) -> bool` | **New**, the host's: the friend's reply code; false if it isn't one. |
-| `find()` | Not used online. |
+| `online_available() -> bool` | **New**: whether this copy can play online (the add-on is loaded). Show Online only when it says so. |
+| `host(cfg)` | `cfg.online = true` takes the online path: the offer code is made while the match builds. |
+| `find(cfg)` | `cfg.online = true` readies the joiner's paste box. Nothing is made or sent until a paste. |
+| `join(code)` | The pasted host code; false if it isn't taken. |
+| `reply(code) -> bool` | **New**, the host's: the friend's pasted reply; false if it isn't taken. |
+| `paste_why() -> String` | **New**: why the last paste wasn't taken (below); "" when it was. |
 | `accept_warning()`, `cancel()`, `play_again()`, `leave()`, `save_report()`, `local_slot()` | As today. |
 
 `net_state` is as today, plus the states below. UI copies the code with Godot's clipboard and never logs it.
 
-**(2) Code length and letters:** about 100 to 135 letters, never more than 200, Crockford base32 (section 2), shown in groups of five, with a Copy button and a paste box. Never typed.
+**(2) Code length and letters:** 102 letters with one IPv4 address, 131 with IPv4 and IPv6, never more than 200. Crockford base32 (section 2), shown in groups of five, with a Copy button and a paste box. Never typed.
 
 **(3) Join goes straight to pasting a code?** Yes. Join on the online path is a paste box and nothing else. After the paste the joiner's game shows its reply code to send back, and waits.
 
-**(4) New states and failure reasons.** New states:
+**(4) New states, paste refusals and failure reasons.** New states:
 
 | State | Who | Carries | Meaning |
 |---|---|---|---|
-| `online_making` | both | | Asking Cloudflare's address server for this computer's internet address (1 to 5 s). |
+| `online_making` | both | | Asking Cloudflare's address server for this computer's internet address (1 to 5 s; at most 10). |
 | `online_host_code` | host | `code` | Send this code to your friend, then paste their reply. |
-| `online_join_reply` | joiner | `code` | Send this reply to your friend; waiting for them. |
-| `online_connecting` | both | | Both codes are in; connecting straight to each other (up to 30 s). |
+| `online_join_reply` | joiner | `code` | Send this reply to your friend; waiting for them (at most 5 minutes). |
+| `online_connecting` | both | | Both codes are in; connecting straight to each other (at most 30 s). |
 
-After `online_connecting` come today's states: `host_ready`, `join_building`, `join_warning`, `join_ready`, `starting` and the rest.
+Before a paste the joiner's state is `off`: the paste box is UI's own page. After `online_connecting` come today's states: `host_ready`, `join_building`, `join_warning`, `join_ready`, `starting` and the rest.
+
+A paste that isn't taken leaves the card as it was. `join` or `reply` returns false and `paste_why()` says why, for a line at the paste box:
+
+| `paste_why()` | When | Plain meaning |
+|---|---|---|
+| `code_bad` | Not a whole code from this game: cut short, a typo, other text. | That isn't a code from this game. Copy it again, whole. |
+| `code_kind` | A host pasted a host code, or a joiner pasted a reply. | That's the wrong code: each of you pastes the other's. |
+| `version` | A code from another version of the game. | Your friend's copy of the game is a different version. Use the same copy. |
+| `code_old` | The host pasted a reply made for an earlier code. | That reply is for an earlier code. Send your friend this code again. |
 
 New failure reasons (the `failed` state's `reason`):
 
 | Reason | When | Plain meaning for the card |
 |---|---|---|
-| `code_bad` | A paste that isn't a code: cut short, a typo, the wrong text. Shown at the paste box. | That isn't a code from this game. Copy it again, whole. |
-| `code_kind` | A host pasted a host code, or a joiner pasted a reply. | That's the wrong code: each of you pastes the other's. |
-| `code_old` | A reply made for an older host code. | That reply is for an earlier code. Start again with a new one. |
+| `no_webrtc` | This copy can't make the connection (no add-on, or it refused). | Online play isn't working in this copy of the game. |
 | `no_internet` | No internet address within 10 s. | Couldn't find this computer's internet address. Check it's online. |
-| `no_route` | No direct connection within 30 s. | Couldn't connect straight to your friend's computer: one of your networks blocks it. On the same home network, use LAN instead. |
+| `no_route` | No direct connection: refused, or none within 30 s of the host's paste (5 minutes for the joiner). | Couldn't connect straight to your friend's computer: one of your networks blocks it. On the same home network, use LAN instead. |
 
-`version`, `files`, `world`, `slow` and `lost` are as today. A code from another version is refused as `version` at the paste. The words are UI's and Legal's. Per Legal: "computer", not "PC", since the friend is on a Mac.
+`version`, `files`, `world`, `slow` and `lost` are as today. The words are UI's and Legal's. Per Legal: "computer", not "PC", since the friend is on a Mac.
 
 ## 4. Tools' two-sided capture (friend-copy-plan section 3, row 12, step 3)
 

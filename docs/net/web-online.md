@@ -1,5 +1,16 @@
 # Online play in a browser build: the switch and the page check (Netcode, 2026-12-20)
 
+> **Parked by ADR 0016 (Orb, 2026-12-21): there is no browser version for players.** Online play is native only: WebRTC with the add-on, plus LAN. Nothing below is built further:
+> - The park for turning browser online on (Legal's row, `render/core/main.gd`'s link gate, UI's web cards) will not be made.
+> - The "Later" list at the end is dropped.
+>
+> What stays for now:
+> - The switch `NetWebRtc.webOn` stays off, as in every build.
+> - `net/tools/web_online_check.gd` and its six CI lines guard browser play only (the switch rows, the page, `--local`, and their controls). They go on Tools' retire list and keep passing until then.
+> - When the check retires, Netcode removes `webOn` and its rows. `available()` and `lan_available()` stay false in a web build, since the internal web build is still a test tool.
+>
+> The text below is kept as a record of what was proved.
+
 Steps 1 and 2 of the plan in `docs/net/runs/a098dfbf/web-vs-native/README.md`, on the EP's brief. Before them, the web and native builds were shown to play the same matches bit for bit, in Orb's state and in the friend's. **Nothing a player sees changes: the switch is off in every build.** Legal needs a row before any browser peer connection is shown to a player.
 
 ## The switch
@@ -52,7 +63,7 @@ The switch's rows are the check with no arguments. Each part has a negative cont
 
 Records: `docs/net/runs/17e5eeb5/web-online/`.
 
-## Later (after the pre-alpha)
+## Later (dropped by ADR 0016)
 
 - A native host against a browser joiner, real WebRTC, in CI. This goes in the webrtc job, Linux runner only.
 - The web against native compare as a standing check.
