@@ -596,7 +596,7 @@ static func beamTouch(S: SimState, b, s0: float, s1: float) -> void:
 		f.hd.worth -= worth
 		if f.hd.worth <= 0.0:
 			if S.jugOn:
-				_break(S, A, f, 2, 0, -1, PackedFloat64Array([b.ux, b.uy]))   # broken, and sent along the beam's line
+				_break(S, A, f, 2, 0, -1, PackedFloat64Array([b.ux, b.uy]), "signature" if int(b.stage) >= DirBeamMove.stageCount(A) else "beam", int(b.stage))   # broken, and sent along the beam's line
 			else:
 				_fell(S, A, f, 3)
 		else:
@@ -781,7 +781,7 @@ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 ## a light or a medium sends it by the send table (the stick up at stickUpRiseDeg, down at stickDownRiseDeg); a heavy is the planner's launch (the
 ## wall slam and the ladder as a heavy fall's), and its juggle starts at its first catch. The first landing bounces bounceBh. It throws nothing,
 ## guards nothing and leaves the pack's count; its place refills (a flight slot takes it, as a sent body). It's counted felled only when down.
-static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array()) -> void:
+static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array(), cause: String = "blow", stage: int = 0) -> void:
 	var k: int = S.fighters.find(M)
 	if M.out or M.hd.phase == 6 or M.hd.phase == 8:
 		return
@@ -845,7 +845,10 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 	B.hd.phase = 8
 	_ts(B, T_JOK, 1)
 	SimFx.cue(S, B, "horde_break", WEIGHT[w], SimHorde.KINDS[B.hd.kind])
-	S.out.fx[S.out.fx.size() - 1].attacker = float(s)   # the player whose blow broke it (UI's hint)
+	var be = S.out.fx[S.out.fx.size() - 1]
+	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
+	be.cause = cause   # what broke it (Camera's partner inset): "blow", "beam", "signature" (a beam at its top stage) or "shot". A cue's own fields only: not hashed
+	be.stage = maxi(0, lvl) if cause == "blow" else stage   # a blow's charge level (0 a tap, 1 to 3), a beam's stage
 
 
 ## A seat's blow (or shot) lands on a broken body it can reach: on the ground, a hop into a fresh juggle (the ground window); in the air, the
@@ -1205,7 +1208,7 @@ static func shots(S: SimState) -> void:
 			_spoil(S, M)
 		if M.hd.worth <= 0.0:
 			if S.jugOn and A != null:
-				_break(S, A, M, 2 if big else 1, 0)
+				_break(S, A, M, 2 if big else 1, 0, -1, PackedFloat64Array(), "shot", 2 if big else 1)
 			else:
 				_fell(S, A, M, 2 if big else 1)
 			if S.horde.over != 0:
@@ -2266,6 +2269,18 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 
 
 ## A player's pack blow lands.
+## A seat's blow landed on body M (Camera's partner inset: a charged blow that lands): horde_blow "land", actor the seat, source the body's
+## keys, stage the blow's charge level (0 a tap, 1 to 3), weight its weight, cause "guard" when a bruiser's guard took it. A cue: its
+## own fields aren't hashed (net's tick digest and the golden recipes read a cue's actor, kind, text and source).
+static func _landCue(S: SimState, A, M, w: int, lvl: int, guarded: bool) -> void:
+	SimFx.cue(S, A, "horde_blow", "land", String(M.keys))
+	var e = S.out.fx[S.out.fx.size() - 1]
+	e.attacker = float(S.fighters.find(A))
+	e.stage = maxi(0, lvl)
+	e.weight = WEIGHT[w]
+	e.cause = "guard" if guarded else ""
+
+
 static func _land(S: SimState, A) -> void:
 	var h = A.hd
 	var M = _blowBody(S, A)   # the mark (with the kept target: the body this blow was thrown at)
@@ -2290,6 +2305,7 @@ static func _land(S: SimState, A) -> void:
 	elif broken(M):
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
 		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
+		_landCue(S, A, M, w, lvl, false)
 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
 			_claimSlam(S, A, M, w)   # its press said "slam": it's kept, in the air or where it lies
 		else:
@@ -2306,6 +2322,7 @@ static func _land(S: SimState, A) -> void:
 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
 		share *= gs
 		M.hd.worth -= _blowWorth(w, lvl) * share
+		_landCue(S, A, M, w, lvl, gs < 1.0)   # (after the half: the views' lighter hit reads back from its cue to the damage)
 		if M.hd.worth <= 0.0:
 			felled = true
 			if S.jugOn:

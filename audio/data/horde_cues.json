@@ -92,6 +92,7 @@
       "air": {"layers": [{"sound": "impact.whiff", "gain_db": -9.0, "pitch": 1.2}], "priority": 34, "cls": "miss", "cap": 2, "caption": "[miss]"},
       "whiff": {"layers": [{"sound": "impact.whiff", "gain_db": -7.0, "pitch": 1.0}], "priority": 36, "cls": "miss", "cap": 2, "caption": "[miss]"},
       "off": {"silent": "the dodge or guard that called the blow off has its own sound"},
+      "land": {"silent": "a seat's blow that landed (Encounter's cue for Camera's partner inset: its seat and charge level); the blow's own hit is its sound"},
       "half": {"layers": [{"sound": "horde.half", "gain_db": -3.0, "pitch": 0.9}], "priority": 40, "cls": "hit.light", "cap": 4, "_note": "GB-020's flurry: a light that counts half on a grunt. Not a voice of its own: the light's hit (the brawl's) plays this sound at this level and pitch, over the plain light's own, in the light's own class and cap (audio_horde.gd take_half). Smaller and duller than the plain light, never louder than it."},
       "air/kept": {"silent": "a kept press dropped after a knock-out: the swing is not made, so a whiff would read as a miss the player did not make (target-feel-spec.md section 3), and no miss caption"}
     },

@@ -48,7 +48,7 @@ extends SceneTree
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48"]
 
 var fails: int = 0
 var checks: int = 0
@@ -7633,3 +7633,97 @@ func _t47() -> void:
 	ok(res[0][0] == [2, 3] and res[1][0] == [2] and res[1][1] == 1 and not res[1][2],
 		"T47 a kept press whose body fell: on (the control) it steps (starts %s); off, dropped, said (starts %s, dropped %d), and nobody (%s)" % [str(res[0][0]), str(res[1][0]), res[1][1], str(not res[1][2])])
 	_tOn(false)
+
+
+## T48 (Camera's partner inset, cues only): horde_break says who broke the body (attacker, the seat) and what with (cause: blow, beam,
+## signature or shot; stage: a blow's charge level, a beam's stage), and a seat's landed blow says so (horde_blow "land": actor the seat,
+## stage its charge level, weight its weight, cause "guard" when a bruiser's guard took it).
+func _t48() -> void:
+	print("-- T48: the partner inset's cues (Camera, rulings-2026-12-20 section 8)")
+	var got: Array = []
+	var good: bool = true
+	for row in [[-1, 1, "blow", 0], [1, 3, "blow", 1], [3, 3, "blow", 3], [-1, 2, "beam", 4], [-1, 2, "signature", 6], [-1, 2, "shot", 2]]:
+		var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
+		var A = S.fighters[0]
+		var M = S.fighters[SimHorde.seats]
+		S.out.fx.clear()
+		if String(row[2]) == "blow":
+			DirHorde._break(S, A, M, int(row[1]), 0, int(row[0]))
+		else:
+			DirHorde._break(S, A, M, int(row[1]), 0, -1, PackedFloat64Array([1.0, 0.0]), String(row[2]), int(row[3]))
+		var e = null
+		for x in S.out.fx:
+			if x.type == "cue" and String(x.kind) == "horde_break":
+				e = x
+		var want: int = int(row[3])
+		var ok1: bool = e != null and int(e.attacker) == 0 and String(e.cause) == String(row[2]) and int(e.stage) == want
+		good = good and ok1
+		got.append("%s %s" % [String(e.cause) if e != null else "none", str(int(e.stage)) if e != null else "-"])
+		SimCore.dispose(S)
+	ok(good, "T48 horde_break says who and what broke the body: attacker the seat, cause and stage (%s)" % ", ".join(got))
+	# a charged blow that lands says its level (T44's holds: B held 14 ticks is level 1, 50 level 3; the stick held 30 level 2, at full power)
+	DirHorde.setChargeForce(1)
+	DirBeamMove.setStrikeForce(1)
+	var lands: Array = []
+	var good2: bool = true
+	for row in [["B", 1, 0], ["B", 14, 1], ["B", 50, 3], ["stick", 30, 2]]:
+		var S3: SimState = _stage([[2.0, 0.0, 2]], 1.0, false, {})
+		var k3: int = SimHorde.seats
+		S3.fighters[k3].hd.worth = 500.0
+		var r3: Dictionary = _t44hold(S3, k3, String(row[0]), int(row[1]))
+		var le = null
+		for e in r3.ev:
+			if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land":
+				le = e
+				break
+		var ok3: bool = le != null and int(le.actor) == 0 and int(le.attacker) == 0 and int(le.stage) == int(row[2]) and String(le.source) == String(S3.fighters[k3].keys)
+		good2 = good2 and ok3
+		lands.append("%s held %d: %s" % [row[0], int(row[1]), ("level %d, %s" % [int(le.stage), String(le.weight)]) if le != null else "no land cue"])
+		SimCore.dispose(S3)
+	ok(good2, "T48 a seat's landed blow says its seat, its body and its charge level (horde_blow land): %s" % "; ".join(lands))
+	# a seeded two-seat run, the charge and the juggle on: every landed blow and every break says so, in range
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+	var S2 := SimCore.createSim()
+	SimCore.newMatch(S2, 5, {"p1": false, "p2": false}, su)
+	var mem: Dictionary = {}
+	var n := {"land": 0, "charged": 0, "guarded": 0, "badLand": 0, "break": 0, "badBreak": 0, "damage": 0}
+	var causes: Dictionary = {}
+	var rel: Dictionary = {}   # the releases by level (horde_charge "release", source the level)
+	for t in range(1800):
+		if S2.horde.over != 0:
+			break
+		for q in range(2):
+			S2.fighters[q].hp = S2.fighters[q].maxhp
+			S2.fighters[q].ki = 100.0
+			S2.fighters[q].power = 100.0   # (full power: three stages, so a hold can reach level 3, as _t44hold has it)
+		var ins: Array = [_t41pad(S2, 0, t, mem), _t41pad(S2, 1, t, mem), null, null, null]
+		for q in range(2):
+			var i: SimIntent = ins[q]
+			i.sigHeld = i.sig or (t % 40 < 25 and DirHorde._tg(S2.fighters[q], DirHorde.T_CK) == 2)   # B held a while now and then
+		SimCore.step(S2, ins)
+		for e in S2.out.fx:
+			if e.type == "damage" and int(e.attacker) >= 0 and int(e.attacker) < SimHorde.seats and int(e.victim) >= SimHorde.seats:
+				n.damage += 1
+			if e.type != "cue":
+				continue
+			if String(e.kind) == "horde_charge" and String(e.text) == "release":
+				rel[String(e.source)] = int(rel.get(String(e.source), 0)) + 1
+			if String(e.kind) == "horde_blow" and String(e.text) == "land":
+				n.land += 1
+				n.charged += 1 if int(e.stage) >= 1 else 0
+				n.guarded += 1 if String(e.cause) == "guard" else 0
+				if int(e.actor) < 0 or int(e.actor) >= SimHorde.seats or int(e.attacker) != int(e.actor) or int(e.stage) < 0 or int(e.stage) > 3 or not ["light", "medium", "heavy"].has(String(e.weight)) or not ["", "guard"].has(String(e.cause)):
+					n.badLand += 1
+			elif String(e.kind) == "horde_break":
+				n["break"] += 1
+				causes[String(e.cause)] = int(causes.get(String(e.cause), 0)) + 1
+				if int(e.attacker) < 0 or int(e.attacker) >= SimHorde.seats or not ["blow", "beam", "signature", "shot"].has(String(e.cause)) or int(e.stage) < 0 or int(e.stage) > 6:
+					n.badBreak += 1
+		S2.out.fx.clear()
+		S2.out.feed.clear()
+	SimCore.dispose(S2)
+	DirHorde.setChargeForce(-1)
+	DirBeamMove.setStrikeForce(-1)
+	ok(int(n.land) > 0 and int(n.badLand) == 0 and int(n.land) <= int(n.damage), "T48 a two-seat run (seed 5, 30 s, full power, charge and juggle on): %d landed blows said (%d charged, %d guarded; %d seat hits on bodies), %d out of range; releases by level %s" % [n.land, n.charged, n.guarded, n.damage, n.badLand, str(rel)])
+	ok(int(n["break"]) > 0 and int(n.badBreak) == 0, "T48 the same run: %d breaks, every one with its seat and a cause (%s), %d out of range" % [n["break"], str(causes), n.badBreak])
