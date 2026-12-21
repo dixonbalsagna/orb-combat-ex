@@ -48,51 +48,41 @@ Budget: **33.3 ms** a frame. The cap is `Engine.max_fps = 30`. At a held 30 fps 
 |---|---|---|---|
 | Duel (October, this PC) | 0.31 + 0.48 + 1.9 = 2.7 ms | 3.5 ms | +0.8 ms |
 | The same on a processor 2.4 times slower | 6.5 ms | 8.4 ms | +1.9 ms |
-| City Pile-On (rotation note: an extra tick is about 1 to 3 ms there) | | | +1 to 3 ms here, **+2 to 7 ms** on that class |
+| City Pile-On (a tick there is 1.6 to 2.1 ms sim plus about 0.5 of effects and camera; see 3b) | | | +2 to 2.6 ms here, **+5 to 6 ms** on that class |
 
 - **Rule for the owners:** Light's cost is measured with two ticks a frame, not one. A per-tick cost that is also paid per frame (in `fx`, `camera`, `vfx.consume`) counts twice, so a change that adds to a tick is worth double in Light.
 - **Input.** A 30 fps cap reads input half as often. Controls to confirm it is fine for the stick and tap windows.
 - **Rollback.** The sim rate stays 60 ticks a second whatever the draw rate, and the cap does not change rollback depth (Netcode). A rollback still costs time inside the frame: see the next section.
 - **p99.** The spikes are unchanged by the cap: the calm turn's swap (57 to 61 ms native) is about 130 to 150 ms on that class. Light does not fix it; the swap must be cut at its source.
 
-## 3b. Rollback online, at 30 fps
+## 3b. Rollback online, at 30 fps (rewritten 2026-12-20 on Netcode's sitting)
 
-Netcode's measurement (scratch, simulated clock, two-seat Pile-On in Orb's state; the Light PC at the cap, so two new ticks a frame; bots press more than people, so these are on the high side). Nothing on LAN.
+**Which tick I used first, and the correction.** My table's 0.31 ms a tick is the October audit's plain AI match on a planet (a duel-sized scene), not a Pile-On. My first 3b used 0.7 to 1.0 ms for a Pile-On city, which was a guess from Netcode's earlier check (0.66 mean). The dense Pile-On's real tick is higher: Netcode measured **1.74 ms** in Orb's state (minimum of 101 samples, busy PC), and my own city Pile-On runs read **1.6 to 1.9 ms median a tick with one seat and 2.1 with two** (the rotation runs, still frames, headless; `t_sim` over ticks). The two agree. The 3b figures below use Netcode's sitting, not my guess.
 
-| Ping | Frames with a rollback | Re-run ticks a frame, mean (p95, max) | A usual-bad frame |
+**Netcode's Light sitting** (scratch, dense Pile-On, Orb's state; the laptop class taken at x2.5; per drawn frame at the cap, sim and netcode only, taken as complete: the saves and restores are inside it). Restore 0.74 ms, take 0.94 ms here. Saves stay every second tick: fewer saves cost more, since a re-run tick costs about two saves. A Light copy proposes **input delay 3** on links of about 80 ms and up (the EP's cap; not 4).
+
+| Link | Sim and netcode a frame, mean | p95 | Frames with a rollback |
 |---|---|---|---|
-| LAN | none | none | none |
-| 80 ms | 38.5% | 0.45 (1, 3) | 1 restore + 1 re-run + 2 new |
-| 120 ms | 61% | 1.47 (4, 6) | 1 restore + 4 re-run + 2 new |
+| Floor (two ticks, no rollback) | 8.7 ms | | none |
+| 80 ms, delay 3 | 9.1 ms | 11 ms | 4% |
+| 120 ms, delay 3 | 14 ms | 26 ms | 42% |
 
-**Cost.** Per Netcode (confirmed): a re-run tick is SimCore.step only (no effects, camera or render), a **snapshot save comes before every second predicted tick**, and the restore and save are measured here at: Pile-On restore 1.44 ms, save 0.95 ms; duel restore 0.55 ms (the duel's save is not measured: I assume 0.4 ms, about its share of the restore, Netcode to give it). A sim tick is 0.31 ms in a duel and about 0.7 to 1.0 in a Pile-On city (Netcode's check read 0.66 mean). On the integrated-graphics laptop class (processor 2.2 to 2.6 times slower, so about 2.4):
+(Without the delay: 38.5% of frames at 80 ms and 61% at 120 ms, from Netcode's earlier run; the delay is what takes it to 4%, and at 120 ms to 42%.)
 
-| On that class | Duel | City Pile-On |
-|---|---|---|
-| Restore | 1.3 ms | 3.5 ms |
-| Save | 1.0 ms (assumed) | 2.3 ms |
-| Re-run tick, with its half share of a save | 1.25 ms | 2.75 to 3.55 ms |
-| **A save every frame online** (the 2 new ticks of a 30 fps frame carry one) | **+1.0 ms** | **+2.3 ms** |
+**Putting it into Light's frame.** Light's city frame of section 1, 32 to 35 ms, held one sim tick (1.74 ms here, about 4.2 on that class). Replace it with Netcode's per-frame figure and the non-sim part is about 28 to 31 ms:
 
-The save every frame is paid with no rollback at all, at any ping where the session predicts ticks (LAN included unless Netcode's session skips saving there: to confirm). Everything below is added to Light's frame of section 1.
-
-| Added ms on that class | Mean over all frames | A usual-bad frame | Worst (80 ms: 3 re-runs; 120 ms: 6) |
+| Light, dense city Pile-On, one seat, that class | Frame, mean | A slow frame (sim and netcode at its p95) | Held 30? |
 |---|---|---|---|
-| Duel, no rollback (online) | 1.0 | | |
-| Duel, 80 ms | 2.1 | 3.6 | 6.1 |
-| Duel, 120 ms | 3.6 | 7.3 | 9.8 |
-| City Pile-On, no rollback (online) | 2.3 | | |
-| City Pile-On, 80 ms | 4.9 to 5.3 | 8.6 to 9.4 | 14.1 to 16.5 |
-| City Pile-On, 120 ms | 8.5 to 9.7 | 16.8 to 20.0 | 22.3 to 27.1 |
-
-Mean = the save every frame + (share of frames with a rollback x restore) + (mean re-runs x re-run tick with its save share). A usual-bad frame = the save + 1 restore + the re-runs of the table above.
+| LAN (floor) | 37 to 40 ms (25 to 27 fps) | | no |
+| 80 ms, delay 3 | 37 to 40 ms | 39 to 42 ms | no |
+| 120 ms, delay 3 | 42 to 45 ms (22 to 24 fps) | 54 to 57 ms (18 fps) | no |
 
 **Does Light hold 30 online?**
-- **A duel: yes, at 80 and 120 ms.** The frame is about 14 to 20 ms before the online costs. With them a usual-bad frame at 120 ms is about 21 to 28 and the worst about 24 to 30, inside 33.3. Only a cold-GPU or first-use hitch breaks it.
-- **A dense city Pile-On: no, at any ping, and not on LAN either.** Light's frame there is already about 32 to 35 ms before the online costs (section 1). The save every frame alone makes it about 34 to 37. At 80 ms the mean is about 37 to 40 and a bad frame about 41 to 44. At 120 ms the mean is about 41 to 45 and 61% of frames carry a rollback, with a usual-bad frame of about 49 to 55 ms (18 to 20 fps) and the worst 55 to 62. A frame over 33.3 ms then runs a third tick, which is the snowball again (section 3).
-- **A sparse stretch or a small town** sits between the two: a held 30 at 80 ms is plausible, 120 ms is not.
+- **A dense city Pile-On: no, at any link, LAN included.** The two sim ticks a frame already cost 8.7 ms there, so Light's frame is about 37 to 40 ms before any rollback. With delay 3 the 80 ms link adds almost nothing (0.4 ms), and the 120 ms link adds 5 ms on the mean and about 17 at its p95. The cap and the two ticks, not the rollback, set the miss at 80 ms.
+- **A duel: yes, with room.** Not measured: Netcode's sitting is the dense Pile-On. A duel's sim tick is about 0.3 to 0.6 ms (October audit, scaled for its smaller state), so its sim and netcode work is about 20 to 35% of the Pile-On figures: about 2 to 3 ms a frame at 80 ms and 3 to 5 at 120 ms, p95 under about 9. With a frame of about 14 to 20 ms before sim, that is about 15 to 24 ms, p95 under 30. **An estimate; a duel sitting from Netcode would settle it.**
+- **A sparse stretch or a small town** sits between the two.
 
-**What would help (not done, for Netcode and Simulation to judge):** a little more input delay on a Light copy cuts the share of frames with a rollback at the cost of response; fewer saves and a cheaper restore (Netcode is measuring fewer saves and more delay for a Light copy; the save every frame is 2.3 ms in a city on that class and the restore 3.5, together the largest item); and cutting the re-run tick's cost in a city, where Simulation's tick work is already the second item in the rotation note.
+**What would help (not done):** a cheaper sim tick in a dense city is now the biggest single item, because it is paid twice a frame at 30 fps and again on every re-run: the six Pile-On rows alone make it 26 to 29% slower (Open, last item). After that, a shorter frame elsewhere; a lower frame target for a dense city cannot be reached by Light's levers (about 2 to 3 ms) alone.
 
 ## 4. Owners and order
 
@@ -110,4 +100,4 @@ Mean = the save every frame + (share of frames with a rollback x restore) + (mea
 - Native graphics time is not measured here (no Godot windows). The graphics side of the table is the web build on the Radeon, scaled.
 - Tile ground may have changed what the ground stride saves; Rendering to say before the number is used.
 - The engine's own 3D render scale in the native build is untested. It stays out of Light (EP: use the fixed render size).
-- Encounter's finding (2026-12-20): with the six Pile-On rows on, the sim tick is 26 to 29% slower (13 fighters against 9), and +4 to 17% with 2 flight slots a seat; parked slots cost while parked. On this PC that is about 0.1 to 0.3 ms a tick. On the laptop class it is about 0.4 to 0.7 ms a tick, so about 1 to 1.4 ms a Light frame (two ticks), plus the same share on every rollback re-run tick, plus whatever the snapshot's size adds to the save and restore (not measured: Netcode's save and restore figures above may or may not include the extra bodies). Worth about 2 to 4 ms in an online city, the size of the VFX lever. Not yet counted in the tables above.
+- Encounter's finding (2026-12-20): with the six Pile-On rows on, the sim tick is 26 to 29% slower (13 fighters against 9), and +4 to 17% with 2 flight slots a seat; parked slots cost while parked. On a 1.74 ms dense tick that is about 0.45 ms here, about 1.1 ms a tick on the laptop class, so about 2.2 ms a Light frame (two ticks), and the same share on every re-run tick. Netcode's Light sitting (3b) was taken with whatever state Orb's state has; the rows are inside it if they were on. Worth about 2 to 3 ms in an online city on that class, the size of the VFX lever.
