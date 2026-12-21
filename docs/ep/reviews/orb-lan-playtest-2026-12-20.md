@@ -100,3 +100,9 @@ So:
 - Planets in the online playtest: the game's own generator, with the host choosing the planet details. The planet toy's options fold in later: first the stand-in gets planet generation to a state it is confident in, then Orb checks the outputs, then it goes into the game.
 - The online cross-platform playtest (Windows, Mac, Linux testers) is next week or after New Year, not before.
 - Tomorrow (21 Dec), 5 pm: an updated LAN co-op copy for Orb and Orb 2.
+
+## Orb, 2026-12-21: co-op attacks, beam clashes, ranged energy
+
+Orb's words: "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window. further polish needs to be done on how beam clashes are handled, I've only played pile-on with beams disabled recently so I'm interested to see our ranged energy attacks continue to be tuned. collaborate with stand-in to ensure emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters."
+
+Routed: Game Design (paper design, co-op set-ups and pay-offs, beam clash polish, ranged tuning), the stand-in (docs/ep/proposals/coop-setups-and-ranged-feel.md).

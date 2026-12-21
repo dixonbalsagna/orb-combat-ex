@@ -1,0 +1,66 @@
+# Co-op set-ups and ranged energy: what Orb would want to feel (the stand-in, 2026-12-21)
+
+For the EP and for Game Design's paper design. Orb's ask of today reached me through the EP and is not yet in a committed file, so I describe it and do not quote it. Quotes below are Orb's words from `docs/ep/vision.md` and from Game Design's rulings of 20 December. Everything else is my estimate: "I think Orb would want".
+
+## The short answer to Orb's question
+
+**Not as a designed thing.** In Pile-On a broken enemy can be kept in the air and slammed, and a beam breaks what it touches so it can be hit again. Nothing in the rules stops a partner's blow from doing the catching. But every number is sized for one player following their own hit: sends of one to three body heights, arcs mostly under half a body height, a catch window of three quarters of a second. A partner who is any distance away cannot arrive. So co-op attacks can happen by luck at arm's length, and not as a play two people make on purpose.
+
+## The feel in one line
+
+**A pass and a shot.** One player puts an enemy in the air for the other; the other chooses what to do with it. The enemy's flight is the whole of the timing. Nobody is told to press anything.
+
+## The three pay-offs Orb named
+
+| Pay-off | What the partner presses | What both see | What makes it theirs |
+|---|---|---|---|
+| **Rush and send it back** | An ordinary attack, held toward the flying enemy. The press closes the gap, as every press does (pillar 3). | The partner streaks in to where the enemy is going to be, not where it was, and bats it back the way it came. The first player can return it. A rally. | Each return adds to the speed the enemy already carries, so a rally gets faster and wider until someone misses or ends it. Nobody wrote "rally of five". |
+| **Spike it into the ground** | The same down strike or heavy that slams today. | The enemy is driven down from wherever it was caught. The crater, the hole in the roof or the column of water is sized by how fast it arrived. | A high pass makes a bigger hole than a low one. Where you catch it decides what it lands on. |
+| **Beam it out of the air** | The beam as it is: RB and the right stick, quick or charged, aimed by the thumb. | The partner starts charging as the enemy leaves the first player's fist. The beam meets the body in flight and carries it along its line, through whatever is behind. | The partner led the target. A longer charge needs a higher pass, so the two of them made the time for it together. |
+
+Orb's own picture of the first one, 2026-11-14: "scoring a knockback on the opponent, zipping around them at higher speed than they fly, then knocking them back in another direction". With a partner, the partner is already on the other side.
+
+## What "emergent, physics-driven, derived forces, intelligent ballistics" means at the pad
+
+1. **One flying body, one set of rules.** A sent enemy has a place, a speed and a weight. Every blow, blast, beam, wall and landing changes that speed by a rule. Nothing replaces it with a stored value, and nothing stops it dead. Orb, on the build of 20 December, wanted bodies that "always have a trajectory derived from the impact of the player's attacks".
+2. **There is no co-op move list.** A co-op attack is two players' ordinary attacks landing on the same flying body. Whatever works alone works as a pay-off. The proof of the design is a fourth pay-off nobody wrote: a partner's blast that keeps the body up, a tower that returns the pass, a body knocked by accident into a beam that was meant for someone else.
+3. **The window is the arc.** How long the partner has is how long the enemy is in the air and in reach. The first player makes that time by how they launch: higher, and toward the partner. A good pass is a skill.
+4. **From either player's ring.** The pass works whichever of them starts it and wherever round the planet they are facing. If the partner is too far for this arc, they arrive late and catch it on the bounce, or miss. That is fair. A pass that cannot be reached at any distance is not.
+5. **Intelligent means the game does the sums a fighter would.** The rush flies to the meeting point. The beam goes where the thumb pointed when it fired; the game may steady the thumb onto the lead point at that moment, and then leaves the beam alone.
+6. **Ranged attacks are bodies too.** A blast has speed and weight and shoves what it hits by them. It moves an airborne fighter more than a braced one. Shots meet shots. A beam is a push that lasts.
+7. **A beam clash is a place.** The meeting point is somewhere in the world. It moves toward whoever is losing, it tears the ground under it and it throws nearby bodies outward. Orb, 2026-11-27: "beam struggles felt really unintuitive... I still don't think i've won any beam struggles", and wanted them "intuitive, cool, and reliable enough" that players "create these encounters on purpose". The player should know who is winning, and why, from the picture alone.
+
+## What Orb would reject
+
+- **Prompts.** A button shown on screen, a ring closing, a flash that says now. (It would also be drawing over the fight.)
+- **Homing.** Shots that curve after they leave, or a rush that turns to follow a body it has already missed.
+- **Canned pairs.** A two-fighter animation that takes the pads away and plays both parts. A "team attack" button. An assist call.
+- **Slowing the world to make the window.** The time comes from the arc.
+- **Sends that ignore what the body was doing.** The enemy that drops, snaps to a spot or leaves at a fixed speed whatever hit it.
+- **A set-up only one seat can start,** or one that only works with both players on the same screen.
+- **A locked victim, when the victim is a real fighter.** Against a fighter, a set-up is a gamble: they must have a way out that costs them something.
+- **Side-stepping as the way to line up a shot** (ADR 0014).
+
+## What should make Orb and Orb 2 shout
+
+1. **The rally.** Three returns between them, each one faster, then a spike that craters a street.
+2. **The clay pigeon.** One lobs a bruiser over the city; the other's charged beam takes it out of the sky and carries it through a tower.
+3. **The far side.** One sends an enemy through a skyscraper; the other is waiting where it comes out.
+4. **The accident.** A body one of them hit flies into the other's beam, and neither meant it.
+5. **The rescue.** One is being piled on; the other knocks an attacker up and off them, and the rescued player finishes it.
+6. **Two beams on one body.** Partners' beams never fight each other, so let them add.
+7. **Breaking a clash for your partner.** One holds a beam struggle with a strong enemy; the other gets behind it and hits. The clash collapses the enemy's way.
+
+Both players get the credit for a pay-off, and the partner strip is where the one who passed sees how it ended.
+
+## My pushes
+
+1. **Today's juggle numbers are solo numbers.** A pass needs seconds in the air and tens of body heights, not three quarters of a second and three. Game Design should say what a real launch for a partner is before it writes any pay-off.
+2. **Ask for one flying-body rule, not three features.** If the design comes back as three mechanics with three windows, it is scripting with extra steps. My test is the fourth pay-off in point 2.
+3. **Do returns add to the body's speed?** Today a send's speed is worked back from a fixed distance. A rally cannot grow on that. It needs a cap too, so nothing leaves the planet at low power.
+4. **Build on the physics stack landing this week,** not on the old sends. Co-op designed before it lands gets designed twice.
+5. **How does the partner know a pass is coming, with nothing drawn over the fighters?** Sound from the body's side, the partner strip, a tap on the pad when a flying body comes into reach, and the first player aiming along the partner pointer. Route Audio, Camera and Controls with the design, not after it.
+6. **Fodder falls too fast to pass.** The pass wants a body worth passing: bruisers, elites, a strong single enemy. And for a real fighter as the victim, their way out comes first.
+7. **Over the network the window must be wider than the delay.** Ask Netcode for the delay on Orb's home network before any window is set.
+8. **Beam clash polish is its own job.** It should not ride inside the co-op design. Orb said in November they had never won one, and nothing since says that has changed.
+9. **Tonight, before any design: three things for Orb and Orb 2 to try.** Hit an enemy your partner has in the air. Slam one your partner launched. Beam one in flight. Their notes will say more than a paper design. One fact to get from Encounter first, so the page promises nothing false: can the second seat catch and slam a body the first seat broke, and does a beam touch a juggled body?
