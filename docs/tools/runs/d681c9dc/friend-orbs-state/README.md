@@ -1,0 +1,9 @@
+# Park: the friend's copy carries Orb's state (the EP's decision (b), 2026-12-21)
+
+Tools. `friend-orbs-state.patch` (sha1 6331cd71): `tools/friend-switches.json` and `docs/tools/friend-copy-plan.md`. Applies to d2fafa6ca with `git -c core.autocrlf=false apply --whitespace=nowarn`. Frozen once reported. **Supersedes `friend-pile-rows` (deleted).**
+
+The friends' online playtest is meant to show Orb's features, so the friend's list now names every trial row but `music`: 12 rows join the 38 (50 of 51; 52 switches with Pile-On and the planet dials): `aura_pick`, `see_through`, `building_collapse`, `crater_bands`, `heap_records`, and the Pile-On set `pile_tough`, `pile_juggle`, `pile_knock`, `pile_charge`, `pile_beams`, `pile_energy`, `pile_host_waves`. Still never in it: `music`, the developer keys, the capture hook, the Reduce flashing keys, `lan_play` (the loader refuses them). The list stays a fixed, named list (a row landed later is not in the friend's copy until it is named: `friend-switches.json`'s own rule).
+
+**For Legal:** the friend copy's switch list changes to Orb's state, so the G-rows read against this build; "a change to this list means the flash reading is taken again". Four of the new rows are look rows the flash reading must cover (`see_through`, `building_collapse`, `crater_bands`, `heap_records`: Rendering's, "off" in the current friend list). If the friend copy should carry fewer, say which and I name them out.
+
+Checked on a clean clone with the patch: `friend-state apply` on a scratch copy sets 52 switches (printed row by row), `validate.js` 0 errors, `desktop-local-build-selftest` 68, `check-desktop-audience-selftest` 13, `trial-switches-selftest` 17, `orb-state --self-test` 11. Not checked: a built program of the friend's copy (the next Windows reading builds it and reads the switches back out of the pack).

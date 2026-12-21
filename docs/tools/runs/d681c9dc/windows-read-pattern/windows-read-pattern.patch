@@ -1,0 +1,343 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index d0fd48629..8a2ba35fd 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -15,7 +15,7 @@ on:
+         required: false
+         default: ''
+       frames:
+-        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600)'
++        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600; RL-463''s span is at least 18,000 ticks: 20000 frames, about 85 minutes of play on the runner and 35 of analysis; its backstop of 43,200 ticks is 45000 frames, about 3 hours and 75 minutes: it fits one job, and about 12 GB of pictures, which the run reports)'
+         required: false
+         default: '600'
+       size:
+@@ -42,7 +42,7 @@ jobs:
+   read:
+     name: The Windows program, started and read on a hosted Windows runner
+     runs-on: windows-2025
+-    timeout-minutes: 300
++    timeout-minutes: 355   # the longest a hosted job may run is 360; a 45000-frame backstop run is about 330 (drive 240, analysis 75, build 15)
+     env:
+       FRAMES: ${{ inputs.frames }}
+       SIZE: ${{ inputs.size }}
+@@ -61,6 +61,7 @@ jobs:
+           test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+           test "${GITHUB_ACTIONS}" = "true"
+           printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
++          test "${FRAMES}" -le 45000   # the backstop of RL-463 (43,200 ticks) with the card and the menus; more would not fit one job
+           printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
+           printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
+           printf '%s\n' "${DIAG}" | grep -Eq '^(true|false)$'
+@@ -121,11 +122,11 @@ jobs:
+           node tools/first-run/friend-program-read.mjs packhash "${exe}" ${EXPECT:+--expect "${EXPECT}"} | tee "${RUNNER_TEMP}/out/packhash.txt" || code=$?
+           test "${code}" = "0"
+       - name: The program is started, the warning pressed past by ordinary keys, and the frames written (a hosted runner's own desktop)
+-        timeout-minutes: 60
++        timeout-minutes: 300
+         shell: pwsh
+         run: |
+           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
+-          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
++          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 3.5))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+       - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
+         if: ${{ !cancelled() && inputs.diag == 'true' }}
+diff --git a/docs/tools/friend-read-windows.md b/docs/tools/friend-read-windows.md
+index 47f39a75b..3ce22cc44 100644
+--- a/docs/tools/friend-read-windows.md
++++ b/docs/tools/friend-read-windows.md
+@@ -23,3 +23,21 @@ Step 1 of `friend-part2-plan.md`; gate G21 for a Windows copy (Legal RL-444, RL-
+ ## The saved match and the span (2026-12-21; Legal RL-463, docs/tools/scene-comparison-plan.md section 3b)
+ 
+ At the end of the recording the driver presses **F9, the game's own "Report this" key** (docs/ui/lan-report.md: one press saves the match so far as a file in the game's own reports folder, on the runner, nothing is sent). It is the one key added to the list the self-test holds (it was the ordinary keys, now with F9), and it is pressed once. The driver copies only the recorder's own `solo-*.json` file to a match folder and says its name. A new workflow step replays that file with `tools/flash/span_events.gd` (the data and every checkpoint held) and prints the span in ticks, each moment (juggle, charge to full, beam, slam, building hit, crater) with its first tick, and each body kind that arrived and broke: `span.txt` is kept with the numbers. A moment missing, or a file that does not reproduce on the runner, is a finding that is reported as it is, never a pass. The program prints nothing and changes nothing: it is still the one a friend gets.
++
++## Orb's state, the fighting pattern and a long span (2026-12-21; the EP's decision (b))
++
++**The friend's copy carries Orb's state** (the same switches as Orb's LAN copy 790c2477, without the LAN): `tools/friend-switches.json` names every trial row but `music` (50 of 51) plus Pile-On and the planet dials, 52 switches (`friend-orbs-state` park). The reading prints each switch row it applies (`friend-state apply`) and reads them back out of the built program (`friend-state read`), so every reading says which state it read. Legal: the G-rows read against this build; the flash reading is taken on it.
++
++**Why the old pattern could not show the moments (the first run, 50869956791):** with the friend's old list the Pile-On switches (juggle, charge, beams, knock, tougher bodies) were off, so no key pattern could reach them. In Orb's state the pattern can; the old one flew away from the horde and never fought it.
++
++**The pattern is data** (`tools/first-run/key-pattern.json`): it flies on, fights (lights, a heavy, the down strike: break, juggle, slam), holds the strike arrow twice (the charge ladder) and holds Q with the arrow three times, short (the beam: a hit spoils a longer hold). It is tuned without a runner by the headless probe:
++
++    node tools/friend-state.mjs apply <scratch tree>        (a scratch copy only)
++    node tools/first-run/pattern-timeline.mjs --out tl.txt
++    bash tools/godot-run.sh --path . --script res://tools/first-run/pattern_probe.gd -- --keys=tl.txt --ticks=18500 [--verbose]
++
++The probe plays the keys through the real input path of the real game scene (a frame is a tick in the program's recording) and counts the moments: the first tick and count of each cue (horde_break, juggle_send, horde_slam, horde_charge with its level, beam_fire, stick_stage...), the body kinds that arrived. **The final pattern in the probe, 18,500 ticks (Orb's state, seed 12345, one player):** juggle (216 sends, 72 breaks), slam (13), beam (35 fired, 6 outcomes), crater (first at tick 1,861), the charge to level 3 four times (all after tick 11,000, when the fighter's power passes what the third stage needs; 11 at level 2, 9 at 0), bruisers arrived (6) from the second wave (tick 9,385); **not reached: a building hit (`building_hit`, a launched body into a building: only 8 launches in the span; buildings were hit by beams from tick 11,172, 21 fell, which is `building_stage` and `building_fall`, not `building_hit`) and the speedster body (it arrives in a later wave than the second)**. Those two stay findings of the span until a pattern or a longer run reaches them.
++
++**A long span.** `frames` takes up to 45,000. 20,000 frames is RL-463's 18,000 ticks and the card and menus (about 85 minutes of play and 35 of analysis, about 5 GB of pictures at 0.26 MB each); 45,000 is the backstop of 43,200 ticks (about 3 hours, 75 minutes of analysis, about 12 GB; the run prints the disk it has before it starts). The driver step may run up to 300 minutes (capped at 15,000 s inside the script) and the job 355. Chunking the analysis, to delete pictures as it goes, is not built: it is not needed for 20,000 frames, and the analyser needs consecutive frames, so a chunk reader would have to be a separate process; it is the next step only if the 45,000-frame run does not fit the disk.
++
++**Charging to full needs time.** The ladder's third stage needs the fighter's power (it rises about 0.008 a tick on its own, so it passes the 63 it needs at about tick 8,000 to 11,000) and a hold of 46 ticks that no hit spoils; the pattern tries twice a round. A match shorter than that reaches level 2 at most: a finding by design.
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index a312e5863..272b735cb 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -87,6 +87,24 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
+ {
+   check('the Report this key (F9) is pressed once, after the frames are recorded, copies only the recorder\'s own match files (solo-*.json) to the match folder and says their names, not paths; the workflow replays the file with span_events.gd and keeps its numbers', (psCode.match(/Tap 'F9'/g) || []).length === 1 && /Save-Report\r?\n\s*Step 'the match frames are recorded'/.test(psCode) && /-Filter 'solo-\*\.json'/.test(psCode) && /\$_\.Name \}\) -join/.test(psCode) && /span_events\.gd -- --file=/.test(code) && /out\/span\.txt/.test(code)  && /read\/match\/solo-\*\.json/.test(code));
+ }
++{   // 2026-12-21: the key pattern is data; what it may press and what the driver does with a long run
++  const doc = JSON.parse(readFileSync(join(HERE, 'key-pattern.json'), 'utf8'));
++  const tableKeys = new Set([...(/\$KEYS = @\{([^}]*)\}/.exec(psCode)?.[1] || '').matchAll(/(\w+)\s*=\s*0x/g)].map((m) => m[1]));
++  const used = new Set(); const bad = [];
++  const walk = (ops) => { for (const o of ops) { const k = Object.keys(o); if (o.hold) o.hold.forEach((x) => used.add(x)); if (o.tap) used.add(o.tap); if (o.ops) walk(o.ops); if (!k.some((x) => ['say', 'hold', 'tap', 'wait', 'repeat'].includes(x))) bad.push(JSON.stringify(o)); if (o.hold && !(Number.isInteger(o.frames) && o.frames > 0)) bad.push('hold without frames'); } };
++  walk(doc.intro || []); walk(doc.body || []);
++  check('the key pattern (key-pattern.json) presses only keys of the driver\'s table, never F9, with only ops the driver knows', [...used].every((k) => tableKeys.has(k)) && !used.has('F9') && !used.has('ENTER') && !used.has('ESC') && bad.length === 0, JSON.stringify({ used: [...used], bad }));
++  {   // the timeline the probe plays is the pattern's own (pattern-timeline.mjs), balanced and in order
++    const { expand, timeline, keysUsed, CODES } = await import('./pattern-timeline.mjs');
++    const tl = timeline(expand(doc), 60);
++    const open = new Map(); let ordered = true, balanced = true, last = 0;
++    for (const e of tl.events) { if (e.tick < last) ordered = false; last = e.tick; if (e.down) { if (open.has(e.code)) balanced = false; open.set(e.code, true); } else { if (!open.has(e.code)) balanced = false; open.delete(e.code); } }
++    check('the pattern\'s timeline (what the probe plays) is in order, every key down has its up, every key has a code, and it covers a span of 18,000 ticks in its rounds', ordered && balanced && open.size === 0 && [...keysUsed(doc.body)].every((k) => CODES[k]) && tl.ticks >= 18000, JSON.stringify({ ordered, balanced, open: open.size, ticks: tl.ticks }));
++  }
++  check('the pattern reaches the Pile-On moments: lights, a heavy and the down strike, a held arrow (the charge), Q with the arrow (the beam)', ['J', 'K', 'DOWN', 'RIGHT', 'Q'].every((k) => used.has(k)));
++  check('a long run says how much disk it has before it starts (a span of 20,000 pictures is about 5 GB)', /disk: \{0:N1\} GB free/.test(psCode));
++  check('the pattern is read from its own folder and played op by op (intro once, body each call)', /Join-Path \$PSScriptRoot 'key-pattern\.json'/.test(psCode) && /function Play-Ops/.test(psCode) && /introDone/.test(psCode));
++}
+ {
+   const table = /\$KEYS = @\{([^}]*)\}/.exec(psCode);
+   const keys = table ? [...table[1].matchAll(/(\w+)\s*=\s*0x([0-9A-Fa-f]+)/g)].map((m) => `${m[1]}=${m[2].toUpperCase()}`).sort() : [];
+@@ -126,7 +144,7 @@ check("a run of the checks on empty input is not a failure: every printf piped t
+   const clash = params.filter((p) => assigned.includes(p));
+   check('the script assigns no variable that shares a name (in any letter case) with one of its parameters', params.length >= 5 && clash.length === 0, clash.join());
+ }
+-check('a hung program cannot run for hours: the driver step has its own time limit of an hour or less, the script a total limit passed in, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 60; })() && /-MaxSeconds (\d+)/.test(code) && Number(/-MaxSeconds (\d+)/.exec(code)[1]) <= 3600 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
++check('a hung program cannot run for hours: the driver step has its own time limit (at most five hours: a 20,000-frame span is about 85 minutes of play, the 45,000-frame backstop about 3 hours), the script a total limit passed in and capped at 15,000 seconds, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 300; })() && /-MaxSeconds \(\[int\]\[Math\]::Min\((\d+),/.test(code) && Number(/-MaxSeconds \(\[int\]\[Math\]::Min\((\d+),/.exec(code)[1]) <= 15000 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
+ check("a stuck screen is measured, not guessed: steps.txt's frame numbers are read, the workflow prints numbers for them before the motion check", JSON.stringify(stepFrames('    step: ESC changed the picture (sent 1 time(s)) (frame 471, second 164)\nnot a step line\n    step: the first screen held still (the list of modes) (frame 343, second 77)')) === '[{"what":"ESC changed the picture (sent 1 time(s))","frame":471},{"what":"the first screen held still (the list of modes)","frame":343}]' && code.indexOf('friend-program-read.mjs steps') > 0 && code.indexOf('friend-program-read.mjs steps') < code.indexOf('motion.mjs'));
+ check('two pictures are compared as cell numbers: the same picture differs nowhere, the same one dimmed to 70 per cent reads 0.7 as bright, and a different picture differs in many cells', (() => { const img = (w, h, f) => { const data = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { const v = f(i % w, Math.floor(i / w)); data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255; } return { w, h, data }; }; const A = cellMeans(img(160, 90, (x, y) => 40 + (x > 80 ? 100 : 0))), D = cellMeans(img(160, 90, (x, y) => 0.7 * (40 + (x > 80 ? 100 : 0)))), O = cellMeans(img(160, 90, (x, y) => (y > 45 ? 200 : 20))); const same = cellsCompare(A, A), dim = cellsCompare(A, D), other = cellsCompare(A, O); return A.length === 144 && same.changed === 0 && same.median === 1 && dim.median === 0.7 && other.changed > 30; })());
+ check('the key attempts: three sequences are tried from the first screen (Left Enter, Enter Enter, Up Up Enter), a match that moves with no card is not given an Escape, and the job clock and the key table are each assigned once (the same name used twice is how a PowerShell script loses its clock)', /\$variants = @\(@\('LEFT', 'ENTER'\), @\('ENTER', 'ENTER'\), @\('UP', 'UP', 'ENTER'\)\)/.test(psCode) && /if \(Moving\) \{ \$matchOn = \$true; Step 'the match is moving with no card to close'/.test(psCode) && (psCode.match(/^\s*\$started\s*=/gm) || []).length === 1 && (psCode.match(/^\s*\$KEYS\s*=/gm) || []).length === 1 && !/\$keys\s*=|\$started\s*=\s*\$(true|false)/i.test(psCode.replace(/^\$KEYS = .*$/m, '')));
+diff --git a/tools/first-run/key-pattern.json b/tools/first-run/key-pattern.json
+new file mode 100644
+index 000000000..adfec437f
+--- /dev/null
++++ b/tools/first-run/key-pattern.json
+@@ -0,0 +1,16 @@
++{
++  "_about": "Player one's key pattern for the Windows reading (its driver script in this folder), as data, tuned in the headless probe (tools/first-run/pattern_probe.gd; node tools/first-run/pattern-timeline.mjs writes its timeline). It flies on, then stands and fights the Pile-On horde in Orb's state (2026-12-21): lights, a heavy and the down strike (break, juggle, slam), two held right-arrow strikes (the charge ladder: it reaches level 2 early and full only when no hit spoils it and the fighter's power is up, which comes with a long match), and three short Q-and-arrow holds (the beam: a longer hold is spoiled by a hit). Ops: say, hold (keys, frames), tap (a key), wait (frames), repeat (n, ops). Keys are the driver's key table's names only.",
++  "rounds": 26,
++  "intro": [],
++  "body": [
++    { "say": "pattern: fly on" },
++    { "hold": ["D"], "frames": 150 }, { "wait": 10 },
++    { "say": "pattern: fight (lights, a heavy, the down strike)" },
++    { "repeat": 6, "ops": [ { "tap": "J" }, { "wait": 12 } ] },
++    { "tap": "K" }, { "wait": 25 }, { "tap": "J" }, { "wait": 10 }, { "tap": "DOWN" }, { "wait": 30 }, { "tap": "J" }, { "wait": 10 }, { "tap": "J" }, { "wait": 20 },
++    { "say": "pattern: hold the strike arrow (the charge)" },
++    { "repeat": 2, "ops": [ { "hold": ["RIGHT"], "frames": 52 }, { "wait": 10 }, { "tap": "J" }, { "wait": 12 }, { "tap": "J" }, { "wait": 12 } ] },
++    { "say": "pattern: Q and the arrow (the beam)" },
++    { "repeat": 3, "ops": [ { "hold": ["Q", "RIGHT"], "frames": 30 }, { "wait": 15 }, { "tap": "J" }, { "wait": 12 }, { "tap": "J" }, { "wait": 12 } ] }
++  ]
++}
+diff --git a/tools/first-run/pattern-timeline.mjs b/tools/first-run/pattern-timeline.mjs
+new file mode 100644
+index 000000000..0dbd5a165
+--- /dev/null
++++ b/tools/first-run/pattern-timeline.mjs
+@@ -0,0 +1,40 @@
++// The Windows reading's key pattern as a timeline (Tools, 2026-12-21). tools/first-run/key-pattern.json is the pattern as DATA (ops over key names the driver may press); this expands it to
++// "<tick> down|up <KeyCode>" lines for tools/first-run/pattern_probe.gd (the headless probe that tunes it), and is what the self-test checks against the driver's key table.
++//   node tools/first-run/pattern-timeline.mjs [--pattern key-pattern.json] [--rounds 3] [--out timeline.txt]   (a pattern's "rounds" is how often its body repeats; --rounds overrides)
++// Ops: {"say": text} (a progress line), {"hold": [keys], "frames": n} (down, wait n, up), {"tap": key} (down 2 frames, up), {"wait": n}, {"repeat": n, "ops": [...]}.
++import { readFileSync, writeFileSync } from 'node:fs';
++import { join, resolve } from 'node:path';
++
++export const CODES = { ENTER: 'Enter', ESC: 'Escape', SPACE: 'Space', LEFT: 'ArrowLeft', UP: 'ArrowUp', RIGHT: 'ArrowRight', DOWN: 'ArrowDown', A: 'KeyA', D: 'KeyD', S: 'KeyS', W: 'KeyW', J: 'KeyJ', K: 'KeyK', L: 'KeyL', E: 'KeyE', Q: 'KeyQ', I: 'KeyI', F9: 'F9' };
++
++/** Every key name the pattern presses (for the driver's key-table check). */
++export function keysUsed(ops, set = new Set()) {
++  for (const o of ops) { if (o.hold) o.hold.forEach((k) => set.add(k)); if (o.tap) set.add(o.tap); if (o.ops) keysUsed(o.ops, set); }
++  return set;
++}
++/** The pattern's ops with its repeats expanded (rounds: how often the body runs). */
++export function expand(doc, rounds) {
++  const out = [];
++  const walk = (ops) => { for (const o of ops) { if (o.repeat) for (let i = 0; i < o.repeat; i++) walk(o.ops); else out.push(o); } };
++  walk(doc.intro || []);
++  for (let r = 0; r < (rounds ?? doc.rounds ?? 1); r++) walk(doc.body || []);
++  return out;
++}
++/** [{ tick, down, code }] for the ops, from tick `start`; and the total ticks. */
++export function timeline(ops, start = 0) {
++  const ev = []; let t = start;
++  for (const o of ops) {
++    if (o.hold) { for (const k of o.hold) ev.push({ tick: t, down: true, code: CODES[k] }); t += o.frames; for (const k of o.hold) ev.push({ tick: t, down: false, code: CODES[k] }); }
++    else if (o.tap) { ev.push({ tick: t, down: true, code: CODES[o.tap] }); t += 2; ev.push({ tick: t, down: false, code: CODES[o.tap] }); }
++    else if (o.wait) t += o.wait;
++  }
++  return { events: ev, ticks: t };
++}
++if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
++  const a = process.argv.slice(2), opt = (n, d) => { const i = a.indexOf(n); return i >= 0 ? a[i + 1] : d; };
++  const doc = JSON.parse(readFileSync(resolve(opt('--pattern', join(import.meta.dirname, 'key-pattern.json'))), 'utf8'));
++  const { events, ticks } = timeline(expand(doc, opt('--rounds') ? Number(opt('--rounds')) : undefined), 60);
++  const text = events.map((e) => `${e.tick} ${e.down ? 'down' : 'up'} ${e.code}`).join('\n') + '\n';
++  if (opt('--out')) writeFileSync(opt('--out'), text); else process.stdout.write(text);
++  console.error(`pattern: ${events.length} key changes over ${ticks} ticks`);
++}
+diff --git a/tools/first-run/pattern_probe.gd b/tools/first-run/pattern_probe.gd
+new file mode 100644
+index 000000000..8f22d7925
+--- /dev/null
++++ b/tools/first-run/pattern_probe.gd
+@@ -0,0 +1,104 @@
++extends SceneTree
++## Tools' pattern probe (2026-12-21): plays a KEYBOARD key timeline into the real game scene, headless and fast, and counts the Pile-On moments it reaches (the RL-463 list: juggle, charge to full,
++## beam, slam, building hit, crater, the body kinds). It is how the Windows reading's key pattern (tools/first-run/runner-program-read.ps1) is tuned without an hour on a runner: the same
++## keys, the same ticks (a frame is a tick in the program's movie recording). The tree must be in the state the program is read in (node tools/friend-state.mjs apply <scratch tree>).
++##   godot --headless --path . --script res://tools/first-run/pattern_probe.gd -- --keys=<timeline.txt> [--ticks=3000] [--seed=12345] [--verbose]
++## The timeline: one line a change, "<tick> down|up <KeyCode>" (KeyJ, KeyK, KeyE, KeyQ, KeyW, KeyA, KeyS, KeyD, Space, ArrowUp, ArrowDown, ArrowLeft, ArrowRight), lines starting # ignored.
++## Prints each moment's first tick and its count, and the body kinds that arrived; exit 0 whatever was reached (the numbers are the answer).
++const DT: float = 1.0 / 60.0
++
++var main: Node
++var keys: Array = []         # [tick, down, code]
++var total: int = 3000
++var seed_v: int = 12345
++var verbose: bool = false
++var counts: Dictionary = {}
++var first: Dictionary = {}
++var kinds: Dictionary = {}
++
++
++func _initialize() -> void:
++	var path: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--keys="):
++			path = a.substr(7)
++		elif a.begins_with("--ticks="):
++			total = int(a.substr(8))
++		elif a.begins_with("--seed="):
++			seed_v = int(a.substr(7))
++		elif a == "--verbose":
++			verbose = true
++	var txt: String = FileAccess.get_file_as_string(path)
++	for ln in txt.split("\n"):
++		var s: String = ln.strip_edges()
++		if s == "" or s.begins_with("#"):
++			continue
++		var p: PackedStringArray = s.split(" ")
++		if p.size() >= 3:
++			keys.append([int(p[0]), p[1] == "down", p[2]])
++	keys.sort_custom(func(a, b): return a[0] < b[0])
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	var sv := SplitView.new()
++	main.split_view = sv
++	main.add_child(sv)
++	main._sync_split_options()
++	sv.attach(main)
++	main.host.vfx.auto_quality = false
++	var su: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, seed_v, true)
++	main.start_match(seed_v, {"p1": false, "p2": true}, su)
++	var host: SimHost = main.host
++	host.release_all()
++	var cb := func(evs: Array, _lines: Array):
++		for e in evs:
++			var t: String = str(e.type)
++			var tag: String = t
++			if t == "cue":
++				tag = "cue:%s" % str(e.kind)
++			elif t == "beam_outcome":
++				tag = "beam_outcome:%s" % str(e.kind)
++			counts[tag] = int(counts.get(tag, 0)) + 1
++			if not first.has(tag):
++				first[tag] = host.ticks
++			if verbose and (t == "cue" or t == "beam_outcome"):
++				print("  t%d %s text=%s source=%s actor=%s" % [host.ticks, tag, str(e.text), str(e.source), str(e.actor)])
++			if tag == "cue:horde_arrive":
++				var k: String = str(e.text)
++				kinds[k] = int(kinds.get(k, 0)) + 1
++	host.drained.connect(cb)
++	var ki: int = 0
++	var guard: int = 0
++	while host.ticks < total and guard < total * 4:
++		while ki < keys.size() and keys[ki][0] <= host.ticks:
++			if keys[ki][1]:
++				host.key_down(keys[ki][2])
++				host.take_players()   # the first key from the keyboard joins player one, as the program does
++			else:
++				host.key_up(keys[ki][2])
++			ki += 1
++		main.frame(DT)
++		guard += 1
++		if verbose and host.ticks % 120 == 0:
++			var line: String = "  t%d:" % host.ticks
++			for i in range(host.S.fighters.size()):
++				var fz = host.S.fighters[i]
++				line += "  [%d %s x%.0f y%.0f %s hp%.0f ki%.0f tier%s pw%.0f]" % [i, str(fz.id), fz.x, fz.y, str(fz.state), fz.hp, fz.ki, str(fz.tier), fz.power]
++			print(line)
++	var f0 = host.S.fighters[0]
++	print("ticks %d, fighter 0 hp %.0f ki %.0f, x %.0f" % [host.ticks, f0.hp, f0.ki, f0.x])
++	var names: Array = counts.keys()
++	names.sort()
++	for n in names:
++		print("%-34s %5d  first at tick %d" % [n, int(counts[n]), int(first[n])])
++	print("body kinds arrived: %s" % JSON.stringify(kinds))
++	quit(0)
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index 1b2c71a8f..b12254fdd 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -43,6 +43,7 @@ $pics = Join-Path $Out 'frames'   # not $frames: PowerShell names are not case-s
+ New-Item -ItemType Directory -Force -Path $pics | Out-Null
+ $steps = Join-Path $Out 'steps.txt'
+ $started = Get-Date
++try { $drv = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot((Resolve-Path -LiteralPath $Out).Path)); Write-Host ("disk: {0:N1} GB free of {1:N1} GB on {2} (the pictures of a long span are about 0.26 MB each)" -f ($drv.AvailableFreeSpace / 1GB), ($drv.TotalSize / 1GB), $drv.Name) } catch { Write-Host 'disk: not read' }
+ function Step([string]$text) {
+   $line = "    step: $text (frame $(Count), second $([int]((Get-Date) - $started).TotalSeconds))"
+   Write-Host $line
+@@ -126,28 +127,23 @@ function Key([string]$name, [int]$times) {
+   return $false
+ }
+ function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{}; foreach ($x in $f[($f.Length - 8)..($f.Length - 2)]) { $d[(Sig $x)] = 1 }; return $d.Count -ge 5 }
+-# one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
++# Player one's fixed key pattern is DATA (tools/first-run/key-pattern.json, tuned in the headless probe tools/first-run/pattern_probe.gd): ops over key names of the table above only (Vk refuses any other).
++# {"say": text}: a step line; {"hold": [keys], "frames": n}: down, n pictures, up; {"tap": key}: two pictures down; {"wait": n}; {"repeat": n, "ops": [...]}. The intro is played once, the body once for each call.
++$patternDoc = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'key-pattern.json') | ConvertFrom-Json
++function Play-Ops($ops) {
++  foreach ($o in $ops) {
++    if ($o.PSObject.Properties.Name -contains 'say') { Step ([string]$o.say) }
++    elseif ($o.PSObject.Properties.Name -contains 'hold') { foreach ($k in $o.hold) { Key-Down ([string]$k) }; Wait-Frames ([int]$o.frames); foreach ($k in $o.hold) { Key-Up ([string]$k) } }
++    elseif ($o.PSObject.Properties.Name -contains 'tap') { Tap ([string]$o.tap) }
++    elseif ($o.PSObject.Properties.Name -contains 'wait') { Wait-Frames ([int]$o.wait) }
++    elseif ($o.PSObject.Properties.Name -contains 'repeat') { for ($i = 0; $i -lt [int]$o.repeat; $i++) { Play-Ops $o.ops } }
++    else { throw 'an op of key-pattern.json is not one this reading knows' }
++  }
++}
++$script:introDone = $false
+ function Pattern {
+-  # the guided first match's first hint is "Fly" (docs: ui/data/reads.json hints.b1), and in probe round 5 the match sat almost still for 12 seconds of game time with the attack keys alone: so the pattern flies first, with the keyboard's own move keys (WASD), dodges, then attacks
+-  # probe round 7: the match changed 12 per cent of its cells at its start and then NOTHING for a thousand frames: the fighter may simply have flown up into the empty sky (the pattern only went up). It now comes back down as far as it went up, and each part says where it is (a step line with the frame), so the timeline can be read against the keys.
+-  Step 'pattern: flying right'
+-  Key-Down 'D'; Wait-Frames 90; Key-Up 'D'; Wait-Frames 10
+-  Step 'pattern: up and right'
+-  Key-Down 'W'; Key-Down 'D'; Wait-Frames 40; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
+-  Step 'pattern: down'
+-  Key-Down 'S'; Wait-Frames 40; Key-Up 'S'; Wait-Frames 10
+-  Step 'pattern: back left'
+-  Key-Down 'A'; Wait-Frames 90; Key-Up 'A'; Wait-Frames 10
+-  Step 'pattern: attacks'
+-  Tap 'SPACE'; Wait-Frames 30
+-  Tap 'J'; Wait-Frames 20
+-  Tap 'J'; Wait-Frames 20
+-  Tap 'K'; Wait-Frames 35
+-  Tap 'J'; Wait-Frames 20
+-  Tap 'L'; Wait-Frames 65
+-  Key-Down 'E'; Wait-Frames 90; Key-Up 'E'; Wait-Frames 10
+-  Key-Down 'Q'; Key-Down 'RIGHT'; Wait-Frames 76
+-  Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
++  if (-not $script:introDone) { $script:introDone = $true; Play-Ops $patternDoc.intro }
++  Play-Ops $patternDoc.body
+ }
+ 
+ # The game's own "Report this" key (F9, docs/ui/lan-report.md: one press saves the match so far as a file in its own reports folder, on this PC, nothing is sent): pressed once at the end of the

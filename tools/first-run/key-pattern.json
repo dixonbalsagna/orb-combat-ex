@@ -1,0 +1,16 @@
+{
+  "_about": "Player one's key pattern for the Windows reading (its driver script in this folder), as data, tuned in the headless probe (tools/first-run/pattern_probe.gd; node tools/first-run/pattern-timeline.mjs writes its timeline). It flies on, then stands and fights the Pile-On horde in Orb's state (2026-12-21): lights, a heavy and the down strike (break, juggle, slam), two held right-arrow strikes (the charge ladder: it reaches level 2 early and full only when no hit spoils it and the fighter's power is up, which comes with a long match), and three short Q-and-arrow holds (the beam: a longer hold is spoiled by a hit). Ops: say, hold (keys, frames), tap (a key), wait (frames), repeat (n, ops). Keys are the driver's key table's names only.",
+  "rounds": 26,
+  "intro": [],
+  "body": [
+    { "say": "pattern: fly on" },
+    { "hold": ["D"], "frames": 150 }, { "wait": 10 },
+    { "say": "pattern: fight (lights, a heavy, the down strike)" },
+    { "repeat": 6, "ops": [ { "tap": "J" }, { "wait": 12 } ] },
+    { "tap": "K" }, { "wait": 25 }, { "tap": "J" }, { "wait": 10 }, { "tap": "DOWN" }, { "wait": 30 }, { "tap": "J" }, { "wait": 10 }, { "tap": "J" }, { "wait": 20 },
+    { "say": "pattern: hold the strike arrow (the charge)" },
+    { "repeat": 2, "ops": [ { "hold": ["RIGHT"], "frames": 52 }, { "wait": 10 }, { "tap": "J" }, { "wait": 12 }, { "tap": "J" }, { "wait": 12 } ] },
+    { "say": "pattern: Q and the arrow (the beam)" },
+    { "repeat": 3, "ops": [ { "hold": ["Q", "RIGHT"], "frames": 30 }, { "wait": 15 }, { "tap": "J" }, { "wait": 12 }, { "tap": "J" }, { "wait": 12 } ] }
+  ]
+}

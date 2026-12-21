@@ -43,6 +43,7 @@ $pics = Join-Path $Out 'frames'   # not $frames: PowerShell names are not case-s
 New-Item -ItemType Directory -Force -Path $pics | Out-Null
 $steps = Join-Path $Out 'steps.txt'
 $started = Get-Date
+try { $drv = [System.IO.DriveInfo]::new([System.IO.Path]::GetPathRoot((Resolve-Path -LiteralPath $Out).Path)); Write-Host ("disk: {0:N1} GB free of {1:N1} GB on {2} (the pictures of a long span are about 0.26 MB each)" -f ($drv.AvailableFreeSpace / 1GB), ($drv.TotalSize / 1GB), $drv.Name) } catch { Write-Host 'disk: not read' }
 function Step([string]$text) {
   $line = "    step: $text (frame $(Count), second $([int]((Get-Date) - $started).TotalSeconds))"
   Write-Host $line
@@ -126,28 +127,23 @@ function Key([string]$name, [int]$times) {
   return $false
 }
 function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{}; foreach ($x in $f[($f.Length - 8)..($f.Length - 2)]) { $d[(Sig $x)] = 1 }; return $d.Count -ge 5 }
-# one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
+# Player one's fixed key pattern is DATA (tools/first-run/key-pattern.json, tuned in the headless probe tools/first-run/pattern_probe.gd): ops over key names of the table above only (Vk refuses any other).
+# {"say": text}: a step line; {"hold": [keys], "frames": n}: down, n pictures, up; {"tap": key}: two pictures down; {"wait": n}; {"repeat": n, "ops": [...]}. The intro is played once, the body once for each call.
+$patternDoc = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'key-pattern.json') | ConvertFrom-Json
+function Play-Ops($ops) {
+  foreach ($o in $ops) {
+    if ($o.PSObject.Properties.Name -contains 'say') { Step ([string]$o.say) }
+    elseif ($o.PSObject.Properties.Name -contains 'hold') { foreach ($k in $o.hold) { Key-Down ([string]$k) }; Wait-Frames ([int]$o.frames); foreach ($k in $o.hold) { Key-Up ([string]$k) } }
+    elseif ($o.PSObject.Properties.Name -contains 'tap') { Tap ([string]$o.tap) }
+    elseif ($o.PSObject.Properties.Name -contains 'wait') { Wait-Frames ([int]$o.wait) }
+    elseif ($o.PSObject.Properties.Name -contains 'repeat') { for ($i = 0; $i -lt [int]$o.repeat; $i++) { Play-Ops $o.ops } }
+    else { throw 'an op of key-pattern.json is not one this reading knows' }
+  }
+}
+$script:introDone = $false
 function Pattern {
-  # the guided first match's first hint is "Fly" (docs: ui/data/reads.json hints.b1), and in probe round 5 the match sat almost still for 12 seconds of game time with the attack keys alone: so the pattern flies first, with the keyboard's own move keys (WASD), dodges, then attacks
-  # probe round 7: the match changed 12 per cent of its cells at its start and then NOTHING for a thousand frames: the fighter may simply have flown up into the empty sky (the pattern only went up). It now comes back down as far as it went up, and each part says where it is (a step line with the frame), so the timeline can be read against the keys.
-  Step 'pattern: flying right'
-  Key-Down 'D'; Wait-Frames 90; Key-Up 'D'; Wait-Frames 10
-  Step 'pattern: up and right'
-  Key-Down 'W'; Key-Down 'D'; Wait-Frames 40; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
-  Step 'pattern: down'
-  Key-Down 'S'; Wait-Frames 40; Key-Up 'S'; Wait-Frames 10
-  Step 'pattern: back left'
-  Key-Down 'A'; Wait-Frames 90; Key-Up 'A'; Wait-Frames 10
-  Step 'pattern: attacks'
-  Tap 'SPACE'; Wait-Frames 30
-  Tap 'J'; Wait-Frames 20
-  Tap 'J'; Wait-Frames 20
-  Tap 'K'; Wait-Frames 35
-  Tap 'J'; Wait-Frames 20
-  Tap 'L'; Wait-Frames 65
-  Key-Down 'E'; Wait-Frames 90; Key-Up 'E'; Wait-Frames 10
-  Key-Down 'Q'; Key-Down 'RIGHT'; Wait-Frames 76
-  Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
+  if (-not $script:introDone) { $script:introDone = $true; Play-Ops $patternDoc.intro }
+  Play-Ops $patternDoc.body
 }
 
 # The game's own "Report this" key (F9, docs/ui/lan-report.md: one press saves the match so far as a file in its own reports folder, on this PC, nothing is sent): pressed once at the end of the

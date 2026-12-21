@@ -25,13 +25,15 @@ It starts from exactly main and changes only the scratch copy:
 
 ## 2. The proposed switch list
 
-Orb's state, less the music: **38 of the 39 trial rows, plus Pile-On and the planet dials.**
+Orb's state, less the music: **every trial row but `music` (50 of 51), plus Pile-On and the planet dials.** (The EP, 2026-12-21: the friend's copy carries Orb's state, the same switches as Orb's LAN copy 790c2477 without the LAN, because the friends' online playtest is meant to show exactly those features. Legal: the list changes, so the G-rows read against this build and the flash reading is taken on it.)
 
 - **Sound and picture (Audio, VFX):** `brawl_hits`, `look_profiles`.
 - **Camera:** `reduced_pan_cap`, `reduced_layout_calm`, `pile_on_calm`, `height_tilt`, `calm_sweep`, `layout_calm_normal`.
 - **Rendering:** `swing_line`, `ground_depth`, `ground_cracks`, `streets_laid`, `ground_scars`, `place_mask`.
 - **The fight (Encounter, Simulation, Game Design):** `landmark_swing`, `beam_trial`, `grab_charge`, `ballistic_shots`, `flee_rules`, `beam_segments`, `well`, `kept_target`, `roof_send`, `pack_landing`, `fall_flight`, `far_flat_out`, `entry_ease`, `rest_swing`, `rear_third`, `pile_on_tips`, `rest_lens`, `plain_fight`, `down_grace`.
-- **UI, Controls, World:** `pile_on_teaching`, `planet_map`, `planet_map_over`, `fast_settle`, `crater_cut_only`.
+- **UI, Controls, World:** `pile_on_teaching`, `planet_map`, `planet_map_over`, `fast_settle`, `crater_cut_only`, `aura_pick`.
+- **Pile-On's set of 2026-12-20 and 21:** `pile_tough`, `pile_juggle`, `pile_knock`, `pile_charge`, `pile_beams`, `pile_energy`, `pile_host_waves`: the break, juggle, slam, the charge ladder, beams, energy and the host's waves.
+- **Look rows Orb's copy has on (the flash reading must cover them):** `see_through`, `building_collapse`, `crater_bands`, `heap_records`.
 - **As `--lan` sets them:** `data/fight/horde.json` `enabled` (Pile-On), `data/biomes/dials.json` `enabled`.
 - **Left out:** `music` (no music ships), the developer keys, `lan_play`.
 

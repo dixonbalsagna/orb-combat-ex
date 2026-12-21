@@ -38,7 +38,19 @@
     "rest_lens",
     "plain_fight",
     "down_grace",
-    "crater_cut_only"
+    "crater_cut_only",
+    "aura_pick",
+    "see_through",
+    "building_collapse",
+    "crater_bands",
+    "heap_records",
+    "pile_tough",
+    "pile_juggle",
+    "pile_knock",
+    "pile_charge",
+    "pile_beams",
+    "pile_energy",
+    "pile_host_waves"
   ],
   "extra": [
     { "id": "friend_horde", "what": "Pile-On", "file": "data/fight/horde.json", "path": ["enabled"], "from": false, "to": true },

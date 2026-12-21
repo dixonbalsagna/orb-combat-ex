@@ -15,7 +15,7 @@ on:
         required: false
         default: ''
       frames:
-        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600)'
+        description: 'Frames of the match to record after the warning, 60 a second (a probe is 600; RL-463''s span is at least 18,000 ticks: 20000 frames, about 85 minutes of play on the runner and 35 of analysis; its backstop of 43,200 ticks is 45000 frames, about 3 hours and 75 minutes: it fits one job, and about 12 GB of pictures, which the run reports)'
         required: false
         default: '600'
       size:
@@ -42,7 +42,7 @@ jobs:
   read:
     name: The Windows program, started and read on a hosted Windows runner
     runs-on: windows-2025
-    timeout-minutes: 300
+    timeout-minutes: 355   # the longest a hosted job may run is 360; a 45000-frame backstop run is about 330 (drive 240, analysis 75, build 15)
     env:
       FRAMES: ${{ inputs.frames }}
       SIZE: ${{ inputs.size }}
@@ -61,6 +61,7 @@ jobs:
           test "${RUNNER_ENVIRONMENT}" = "github-hosted"
           test "${GITHUB_ACTIONS}" = "true"
           printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+          test "${FRAMES}" -le 45000   # the backstop of RL-463 (43,200 ticks) with the card and the menus; more would not fit one job
           printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
           printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
           printf '%s\n' "${DIAG}" | grep -Eq '^(true|false)$'
@@ -121,11 +122,11 @@ jobs:
           node tools/first-run/friend-program-read.mjs packhash "${exe}" ${EXPECT:+--expect "${EXPECT}"} | tee "${RUNNER_TEMP}/out/packhash.txt" || code=$?
           test "${code}" = "0"
       - name: The program is started, the warning pressed past by ordinary keys, and the frames written (a hosted runner's own desktop)
-        timeout-minutes: 60
+        timeout-minutes: 300
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
-          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+          & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds ([int][Math]::Min(15000, [Math]::Max(2700, 1500 + [int]$env:FRAMES / 3.5))) | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
         if: ${{ !cancelled() && inputs.diag == 'true' }}
