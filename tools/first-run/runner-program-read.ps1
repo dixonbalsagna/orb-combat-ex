@@ -4,7 +4,7 @@
 # What it does, and the only things it does (RL-449):
 #   1. REFUSES unless the runner is GitHub-hosted (RUNNER_ENVIRONMENT = github-hosted, and GITHUB_ACTIONS = true), never a self-hosted runner and never a person's desktop.
 #   2. Starts the program ITSELF (the file it is given, with the movie writer on and a window size), and presses keys only on that process's own window. No other window is touched.
-#   3. The keys are ordinary ones the game takes from a keyboard, from the list below: Enter, Escape, the four arrows, and J K L E Q (the keyboard's own attack, signature and charge keys). Anything else stops it.
+#   3. The keys are ordinary ones the game takes from a keyboard, from the list below: Enter, Escape, the four arrows, W A S D and Space (the keyboard's own move and dodge keys), and J K L E Q (its attack, signature and charge keys). Anything else stops it.
 #   4. It writes the frames the movie writer makes into <Out>\frames and nothing else of the picture; the workflow reads them and deletes them. Numbers and the program's own text lines only leave this folder.
 param(
   [Parameter(Mandatory = $true)][string]$Exe,
@@ -15,7 +15,7 @@ param(
   [int]$MoveWait = 360   # how long after the card closes the match may take to start moving before the run stops and says what it saw
 )
 $ErrorActionPreference = 'Stop'
-$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
+$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; SPACE = 0x20; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; A = 0x41; D = 0x44; S = 0x53; W = 0x57; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
 
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
   Write-Host "REFUSED: this is not a GitHub-hosted runner (RUNNER_ENVIRONMENT=$($env:RUNNER_ENVIRONMENT), GITHUB_ACTIONS=$($env:GITHUB_ACTIONS)): no key is pressed on any other screen (Legal RL-449)."
@@ -112,6 +112,11 @@ function Key([string]$name, [int]$times) {
 function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{}; foreach ($x in $f[($f.Length - 8)..($f.Length - 2)]) { $d[(Sig $x)] = 1 }; return $d.Count -ge 5 }
 # one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
 function Pattern {
+  # the guided first match's first hint is "Fly" (docs: ui/data/reads.json hints.b1), and in probe round 5 the match sat almost still for 12 seconds of game time with the attack keys alone: so the pattern flies first, with the keyboard's own move keys (WASD), dodges, then attacks
+  Key-Down 'D'; Wait-Frames 90; Key-Up 'D'; Wait-Frames 10
+  Key-Down 'W'; Key-Down 'D'; Wait-Frames 60; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
+  Key-Down 'A'; Wait-Frames 60; Key-Up 'A'; Wait-Frames 10
+  Tap 'SPACE'; Wait-Frames 30
   Tap 'J'; Wait-Frames 20
   Tap 'J'; Wait-Frames 20
   Tap 'K'; Wait-Frames 35
@@ -140,7 +145,7 @@ try {
   # Probe round 4 (the screen after "I understand, start" was a still picture that Escape did not move, and Enter sent back to the first screen): the game's own code says the warning's buttons
   # take focus first (Up and Down scroll the text when it does not fit, as it does at this size; Left and Right move between the buttons; Enter on no focus only sets it), so the keys that start
   # a match differ from the Linux kit's at its bigger window. Three key sequences are tried, one after another, each from the first screen, and each is said with the numbers of what it did.
-  $variants = @(@('UP', 'UP', 'ENTER'), @('LEFT', 'ENTER'), @('ENTER', 'ENTER'))
+  $variants = @(@('LEFT', 'ENTER'), @('ENTER', 'ENTER'), @('UP', 'UP', 'ENTER'))   # Left then Enter started the match in probe round 5; the other two are kept in case a different window size wants them
   $matchOn = $false
   $menu = 0; $warning = 0; $pressed = 0
   for ($vi = 0; $vi -lt $variants.Count -and -not $matchOn; $vi++) {
