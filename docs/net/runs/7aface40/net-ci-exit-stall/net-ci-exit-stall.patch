@@ -1,0 +1,181 @@
+diff --git a/net/webrtc.gd b/net/webrtc.gd
+--- a/net/webrtc.gd
++++ b/net/webrtc.gd
+@@ -9,7 +9,7 @@
+ ##   local()                {sdp, cands, done}: this side's description, the candidate lines gathered so far, and whether gathering is done
+ ##   connected(), failed()  the data channel is open; the connection has failed or closed
+ ##   transport()            the NetTransport over the channel, once connected
+-##   close()
++##   close()                ends the link and lets the connection go (the add-on's exit waits on any still alive: see close())
+ ## The channel is negotiated (id 1), unordered and never resent (net/transport.gd: the protocol above resends what wasn't acknowledged).
+ ## Only Cloudflare's address server is asked, and only once Online is chosen (Legal B1 and B2). Nothing here prints: a description holds
+ ## addresses (Legal B3).
+@@ -32,7 +32,7 @@
+ var _sdp: String = ""
+ var _cands: Array = []
+ var _failed: bool = false
+-var _tr = null
++var _tr: WeakRef = null   # the transport, once made: weak, as the transport holds this link (a strong pair is never freed)
+ 
+ 
+ ## Whether this copy can play online. A native build: the add-on's peer connection is registered (Tools' load check reads the same class).
+@@ -73,12 +73,16 @@
+ 		_failed = true
+ 		return
+ 	pc.session_description_created.connect(_described)
+-	pc.ice_candidate_created.connect(func(_media: String, _index: int, name: String) -> void: _cands.append(name))
++	pc.ice_candidate_created.connect(_candidate)   # a method, not a lambda: a lambda holds this object, which holds pc (never freed)
+ 	var e: int = pc.create_offer() if offer else pc.set_remote_description("offer", remote)   # an offer set as remote makes the answer
+ 	if e != OK:
+ 		_failed = true
+ 
+ 
++func _candidate(_media: String, _index: int, name: String) -> void:
++	_cands.append(name)
++
++
+ func _described(type: String, sdp: String) -> void:
+ 	_sdp = sdp
+ 	if pc.set_local_description(type, sdp) != OK:
+@@ -112,14 +116,22 @@
+ 
+ 
+ func transport() -> NetTransport:
+-	if _tr == null and connected():
+-		_tr = NetWebRtcTransport.new(self)
+-	return _tr
++	var t: NetTransport = _tr.get_ref() if _tr != null else null
++	if t == null and connected():
++		t = NetWebRtcTransport.new(self)
++		_tr = weakref(t)
++	return t
+ 
+ 
++## Ends the link and lets go of the connection. The add-on frees a peer connection only with its object, and a native game's exit waits
++## on every one still alive (webrtc-native's rtc::Cleanup().wait()): CI's two-game check ran clean, then never quit. So nothing here
++## keeps one past close(), and nothing holds this object in a loop with its connection (the candidate method, the weak transport).
+ func close() -> void:
+ 	if ch != null:
+ 		ch.close()
+ 	if pc != null:
+ 		pc.close()
++	ch = null
++	pc = null
++	_tr = null
+ 	_failed = true
+diff --git a/net/tools/webrtc_check.gd b/net/tools/webrtc_check.gd
+--- a/net/tools/webrtc_check.gd
++++ b/net/tools/webrtc_check.gd
+@@ -9,6 +9,8 @@
+ ##   - a match over the link: two NetHosts, one on each side, play 600 ticks and agree tick by tick (no desync, digests matched);
+ ##   - the reply pasted late: after 10 s and after 30 s the two still connect. Each later delay (60 s by default) is measured and printed, with
+ ##     when the joiner's side gave up if it did, and not gated: it is what the fix is planned on;
++##   - every peer connection it made is let go once its link is closed: the add-on frees one only with its object, and the game's exit
++##     waits on any still alive (the first CI run printed a clean verdict, then never quit until the job's timeout);
+ ##   - nothing it prints holds a code. Every code, ICE user name and password, fingerprint and candidate address it made goes to --needles
+ ##     (a file the job keeps out of its log; opened at the start and written as each is made, so a run that sticks or quits leaves them), and net/tools/log_mask.mjs then looks for them, for any description or candidate line and for
+ ##     any IPv4 address in the whole output, the add-on's included, and fails the job on one.
+@@ -24,6 +26,7 @@
+ var needles: Array = []
+ var needleFile: FileAccess = null   # --needles: opened at the start, each needle written as it is made (a run that sticks or quits still leaves them)
+ var opened: Array = []   # every NetOnline made, closed at the end
++var made: Array = []     # every peer connection made, held weakly: none may be alive once all are closed
+ 
+ 
+ func ok(c: bool, s: String) -> void:
+@@ -76,6 +79,12 @@
+ 			_needle(":".join(a.split(":").slice(0, 3)) + ":")
+ 
+ 
++## A peer connection, held weakly (its owner's rtc.pc, once begun).
++func _hold(o: NetOnline) -> void:
++	if o.rtc is NetWebRtc and o.rtc.pc != null:
++		made.append(weakref(o.rtc.pc))
++
++
+ ## A host and a joiner swap codes; the host pastes the reply delayMs after the joiner's is made. What happened, never a code.
+ func _swap(delayMs: float) -> Dictionary:
+ 	var h := NetOnline.new(NetOnlineCode.OFFER, NetWebRtc.new())
+@@ -83,12 +92,15 @@
+ 	opened.append_array([h, j])
+ 	var r: Dictionary = {"h": h, "j": j, "err": "", "open": false, "ms": -1.0, "joinerGaveUp": -1.0}
+ 	h.start(now())
++	_hold(h)
+ 	_pump([h], MAKE_WAIT_MS, func() -> bool: return h.state != "making")
+ 	if h.state != "code":
+ 		r.err = "the host's code wasn't made (%s %s)" % [h.state, h.why]
+ 		return r
+ 	_keep(h.code)
+-	if not j.takeOffer(h.code, now()):
++	var took: bool = j.takeOffer(h.code, now())
++	_hold(j)
++	if not took:
+ 		r.err = "the joiner didn't take the host's code (%s)" % j.pasteWhy
+ 		return r
+ 	_pump([h, j], MAKE_WAIT_MS, func() -> bool: return j.state != "making")
+@@ -201,6 +213,11 @@
+ 		late.j.close()
+ 	for o in opened:
+ 		o.close()
++	var alive: int = 0
++	for w in made:
++		if w.get_ref() != null:
++			alive += 1
++	ok(not made.is_empty() and alive == 0, "every peer connection is let go once its link is closed (%d of %d still alive; the game's exit waits on any)" % [alive, made.size()])
+ 	if needleFile != null:
+ 		needleFile.close()
+ 	print("  %d needle(s) for the log check" % needles.size())
+diff --git a/net/tools/enet_check.gd b/net/tools/enet_check.gd
+--- a/net/tools/enet_check.gd
++++ b/net/tools/enet_check.gd
+@@ -21,8 +21,10 @@
+ ## listener, with --timeout=S on both peers; it passes only if the peers never meet (a dropped call holds the slot).
+ ## --join-stall=MS stops the joiner's process for MS once it has heard the host and before the handshake is done (a slow PC's long last frame
+ ## of a big planet, Orb's LAN test of d0e047ef): with ENet's limits raised (NetEnetTransport.PEER_TIMEOUT) the match still starts and agrees.
+-## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the peers never meet (the link
+-## dropped, as it did on the old PC). Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
++## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the two never play the match
++## together (the link dropped, as it did on the old PC). One peer alone may still start: the host drops the stalled joiner after about 6 s,
++## but the joiner, waking, reads the hellos the host sent before that (they waited in its socket) and starts its session by itself, which
++## the first CI run (9d7431f2a) took for a meeting. Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
+ ## --slowdowns gives each peer's device (NetDelay.device) for its proposal. --hitch freezes the joiner for F frames at
+ ## tick T, so time sync has to bring the peers back together.
+ ## --setup=trial plays Orb's trial switches (net/tools/trial.gd) in all three processes: this one's straight runs and both peers. It
+@@ -83,9 +85,10 @@
+ 			failures += 1
+ 			continue
+ 		if o.stallControl:
+-			var met2: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
+-			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s" % ["MISSED" if met2 else "caught", o.joinStall, pname,
+-				"the peers met anyway" if met2 else "; ".join(["host: " + str(outs[0].err), "join: " + str(outs[1].err)])])
++			# met: both reached their session (a peer that did wrote its delay) and neither lost the link after
++			var met2: bool = outs[0].has("delay") and outs[1].has("delay") and str(outs[0].err) == "" and str(outs[1].err) == ""
++			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s (host: %s; join: %s)" % ["MISSED" if met2 else "caught", o.joinStall, pname,
++				"the peers played the match anyway" if met2 else "the link was lost", _how(outs[0]), _how(outs[1])])
+ 			if not met2:
+ 				caught += 1
+ 			continue
+@@ -256,6 +259,11 @@
+ 	return ""
+ 
+ 
++## A peer's end, for the stall control's line: whether it reached its session, and its error (never an address: RL-338).
++static func _how(out: Dictionary) -> String:
++	return ("its session began" if out.has("delay") else "no session") + ", " + (str(out.err) if str(out.err) != "" else "no error")
++
++
+ func _print(pname: String, outs: Array, err: String) -> void:
+ 	var a: Dictionary = outs[0]
+ 	var b: Dictionary = outs[1]
+diff --git a/docs/net/rollback.md b/docs/net/rollback.md
+--- a/docs/net/rollback.md
++++ b/docs/net/rollback.md
+@@ -233,7 +233,7 @@
+ 
+ - **The interface.** `send(now, packet)` and `receive(now)`, where `now` is the host's clock in ms (simulated in the loopback, the wall clock in a real process), plus `isOpen()` and `close()`. Delivery is promised to be no better than UDP: a packet may be lost, delayed or reordered. The protocol needs no more, because every packet resends all the inputs the other side has not acknowledged and every field is idempotent. `NetLoopback` now sends through `NetLinkTransport`, so the rollback, desync and spectator checks run over the same interface.
+ - **The wire.** `NetTransport.encode` and `decode`. A game packet has a fixed little-endian layout: 40 bytes, plus 8 per unacknowledged input and 20 per checkpoint digest. The handshake's packets use Godot's Variant encoding (`var_to_bytes`, which never decodes objects). Malformed bytes decode to null. Measured over ENet, a peer sends 8 KB/s on a LAN and 11 to 16 KB/s at 120 to 400 ms: most of it is the four newest checkpoint digests that every packet repeats, and the unacknowledged inputs, which grow with the ping. Section 5's estimate of under 1 KB/s left out the digests and the headers.
+-- **ENet.** Godot's built-in `ENetConnection`, so there is no new dependency. One side calls `listen(addr, port)` and the other calls `dial(addr, port)`. Every packet is sent unsequenced on channel 0 and flushed at once: otherwise ENet would send it on the next service, a frame later. For tests, `impair(oneWay, jitter, loss, seed)` puts a loopback `Link` in front of the socket on the sending side, so the loopback's profiles apply over real sockets. The listener has eight peer slots and keeps the first peer that connects, turning any later one away. A caller that hears nothing calls again from a new port every 3 s (NetLan's rule), and each call it dropped that reached the listener holds a slot, half open, until ENet gives up on it about 30 s later. With one slot, a host whose first frame after `listen` ran long gave the slot to a dropped call and turned the live one away: CI's late-host failures of 2026-11-23. `enet_check --listen-stall=8000` stages that (the host's port unserviced for 8 s while the joiner calls), and `--one-slot` is its control.
++- **ENet.** Godot's built-in `ENetConnection`, so there is no new dependency. One side calls `listen(addr, port)` and the other calls `dial(addr, port)`. Every packet is sent unsequenced on channel 0 and flushed at once: otherwise ENet would send it on the next service, a frame later. For tests, `impair(oneWay, jitter, loss, seed)` puts a loopback `Link` in front of the socket on the sending side, so the loopback's profiles apply over real sockets. The listener has eight peer slots and keeps the first peer that connects, turning any later one away. A caller that hears nothing calls again from a new port every 3 s (NetLan's rule), and each call it dropped that reached the listener holds a slot, half open, until ENet gives up on it about 30 s later. With one slot, a host whose first frame after `listen` ran long gave the slot to a dropped call and turned the live one away: CI's late-host failures of 2026-11-23. `enet_check --listen-stall=8000` stages that (the host's port unserviced for 8 s while the joiner calls), and `--one-slot` is its control. `--join-stall=20000` stops the joiner for 20 s mid-handshake (a big planet's last frame on a slow PC, Orb's LAN test of d0e047ef); with the raised limits (`NetEnetTransport.PEER_TIMEOUT`, three to five minutes) the match still starts and agrees. `--stall-control` plays the same stall with ENet's own limits and passes only if the two never play the match together. One peer can still start alone: the host drops the stalled joiner after about 6 s (ENet takes its first round trip as measured, about a frame on one machine, so its 5 s floor decides), but the joiner, waking, reads the hellos the host sent before that, which waited in its socket. The first CI run (9d7431f2a) counted that as a meeting.
+ - **The handshake** (`NetHandshake`, on any transport):
+   1. **Ping.** Each peer sends `{hs: ping, ts}` every frame until it has 16 round trips, or 3 s have passed. The other side answers each ping at once, during the match too. Only pings sent after the other peer was first heard from count. In a first version, pings that waited for the other process to start set the delay to 8 on a LAN.
+   2. **Propose.** Each peer proposes `NetDelay.choose(its round trips, its own device)`.

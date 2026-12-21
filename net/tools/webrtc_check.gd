@@ -9,6 +9,8 @@ extends SceneTree
 ##   - a match over the link: two NetHosts, one on each side, play 600 ticks and agree tick by tick (no desync, digests matched);
 ##   - the reply pasted late: after 10 s and after 30 s the two still connect. Each later delay (60 s by default) is measured and printed, with
 ##     when the joiner's side gave up if it did, and not gated: it is what the fix is planned on;
+##   - every peer connection it made is let go once its link is closed: the add-on frees one only with its object, and the game's exit
+##     waits on any still alive (the first CI run printed a clean verdict, then never quit until the job's timeout);
 ##   - nothing it prints holds a code. Every code, ICE user name and password, fingerprint and candidate address it made goes to --needles
 ##     (a file the job keeps out of its log; opened at the start and written as each is made, so a run that sticks or quits leaves them), and net/tools/log_mask.mjs then looks for them, for any description or candidate line and for
 ##     any IPv4 address in the whole output, the add-on's included, and fails the job on one.
@@ -24,6 +26,7 @@ var fails: int = 0
 var needles: Array = []
 var needleFile: FileAccess = null   # --needles: opened at the start, each needle written as it is made (a run that sticks or quits still leaves them)
 var opened: Array = []   # every NetOnline made, closed at the end
+var made: Array = []     # every peer connection made, held weakly: none may be alive once all are closed
 
 
 func ok(c: bool, s: String) -> void:
@@ -76,6 +79,12 @@ func _keep(code: String) -> void:
 			_needle(":".join(a.split(":").slice(0, 3)) + ":")
 
 
+## A peer connection, held weakly (its owner's rtc.pc, once begun).
+func _hold(o: NetOnline) -> void:
+	if o.rtc is NetWebRtc and o.rtc.pc != null:
+		made.append(weakref(o.rtc.pc))
+
+
 ## A host and a joiner swap codes; the host pastes the reply delayMs after the joiner's is made. What happened, never a code.
 func _swap(delayMs: float) -> Dictionary:
 	var h := NetOnline.new(NetOnlineCode.OFFER, NetWebRtc.new())
@@ -83,12 +92,15 @@ func _swap(delayMs: float) -> Dictionary:
 	opened.append_array([h, j])
 	var r: Dictionary = {"h": h, "j": j, "err": "", "open": false, "ms": -1.0, "joinerGaveUp": -1.0}
 	h.start(now())
+	_hold(h)
 	_pump([h], MAKE_WAIT_MS, func() -> bool: return h.state != "making")
 	if h.state != "code":
 		r.err = "the host's code wasn't made (%s %s)" % [h.state, h.why]
 		return r
 	_keep(h.code)
-	if not j.takeOffer(h.code, now()):
+	var took: bool = j.takeOffer(h.code, now())
+	_hold(j)
+	if not took:
 		r.err = "the joiner didn't take the host's code (%s)" % j.pasteWhy
 		return r
 	_pump([h, j], MAKE_WAIT_MS, func() -> bool: return j.state != "making")
@@ -201,6 +213,11 @@ func _initialize() -> void:
 		late.j.close()
 	for o in opened:
 		o.close()
+	var alive: int = 0
+	for w in made:
+		if w.get_ref() != null:
+			alive += 1
+	ok(not made.is_empty() and alive == 0, "every peer connection is let go once its link is closed (%d of %d still alive; the game's exit waits on any)" % [alive, made.size()])
 	if needleFile != null:
 		needleFile.close()
 	print("  %d needle(s) for the log check" % needles.size())

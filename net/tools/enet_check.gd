@@ -21,8 +21,10 @@ extends SceneTree
 ## listener, with --timeout=S on both peers; it passes only if the peers never meet (a dropped call holds the slot).
 ## --join-stall=MS stops the joiner's process for MS once it has heard the host and before the handshake is done (a slow PC's long last frame
 ## of a big planet, Orb's LAN test of d0e047ef): with ENet's limits raised (NetEnetTransport.PEER_TIMEOUT) the match still starts and agrees.
-## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the peers never meet (the link
-## dropped, as it did on the old PC). Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
+## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the two never play the match
+## together (the link dropped, as it did on the old PC). One peer alone may still start: the host drops the stalled joiner after about 6 s,
+## but the joiner, waking, reads the hellos the host sent before that (they waited in its socket) and starts its session by itself, which
+## the first CI run (9d7431f2a) took for a meeting. Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
 ## --slowdowns gives each peer's device (NetDelay.device) for its proposal. --hitch freezes the joiner for F frames at
 ## tick T, so time sync has to bring the peers back together.
 ## --setup=trial plays Orb's trial switches (net/tools/trial.gd) in all three processes: this one's straight runs and both peers. It
@@ -83,9 +85,10 @@ func _init() -> void:
 			failures += 1
 			continue
 		if o.stallControl:
-			var met2: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
-			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s" % ["MISSED" if met2 else "caught", o.joinStall, pname,
-				"the peers met anyway" if met2 else "; ".join(["host: " + str(outs[0].err), "join: " + str(outs[1].err)])])
+			# met: both reached their session (a peer that did wrote its delay) and neither lost the link after
+			var met2: bool = outs[0].has("delay") and outs[1].has("delay") and str(outs[0].err) == "" and str(outs[1].err) == ""
+			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s (host: %s; join: %s)" % ["MISSED" if met2 else "caught", o.joinStall, pname,
+				"the peers played the match anyway" if met2 else "the link was lost", _how(outs[0]), _how(outs[1])])
 			if not met2:
 				caught += 1
 			continue
@@ -254,6 +257,11 @@ func _compare(outs: Array, ref: Dictionary, o: Dictionary) -> String:
 	if mean > o.maxLeadMean:
 		return "time sync: the peers were %.1f frames apart on average in the second half (at most %.1f)" % [mean, o.maxLeadMean]
 	return ""
+
+
+## A peer's end, for the stall control's line: whether it reached its session, and its error (never an address: RL-338).
+static func _how(out: Dictionary) -> String:
+	return ("its session began" if out.has("delay") else "no session") + ", " + (str(out.err) if str(out.err) != "" else "no error")
 
 
 func _print(pname: String, outs: Array, err: String) -> void:

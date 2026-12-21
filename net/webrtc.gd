@@ -9,7 +9,7 @@ extends RefCounted
 ##   local()                {sdp, cands, done}: this side's description, the candidate lines gathered so far, and whether gathering is done
 ##   connected(), failed()  the data channel is open; the connection has failed or closed
 ##   transport()            the NetTransport over the channel, once connected
-##   close()
+##   close()                ends the link and lets the connection go (the add-on's exit waits on any still alive: see close())
 ## The channel is negotiated (id 1), unordered and never resent (net/transport.gd: the protocol above resends what wasn't acknowledged).
 ## Only Cloudflare's address server is asked, and only once Online is chosen (Legal B1 and B2). Nothing here prints: a description holds
 ## addresses (Legal B3).
@@ -32,7 +32,7 @@ var ch: WebRTCDataChannel = null
 var _sdp: String = ""
 var _cands: Array = []
 var _failed: bool = false
-var _tr = null
+var _tr: WeakRef = null   # the transport, once made: weak, as the transport holds this link (a strong pair is never freed)
 
 
 ## Whether this copy can play online. A native build: the add-on's peer connection is registered (Tools' load check reads the same class).
@@ -73,10 +73,14 @@ func begin(offer: bool, remote: String) -> void:
 		_failed = true
 		return
 	pc.session_description_created.connect(_described)
-	pc.ice_candidate_created.connect(func(_media: String, _index: int, name: String) -> void: _cands.append(name))
+	pc.ice_candidate_created.connect(_candidate)   # a method, not a lambda: a lambda holds this object, which holds pc (never freed)
 	var e: int = pc.create_offer() if offer else pc.set_remote_description("offer", remote)   # an offer set as remote makes the answer
 	if e != OK:
 		_failed = true
+
+
+func _candidate(_media: String, _index: int, name: String) -> void:
+	_cands.append(name)
 
 
 func _described(type: String, sdp: String) -> void:
@@ -112,14 +116,22 @@ func failed() -> bool:
 
 
 func transport() -> NetTransport:
-	if _tr == null and connected():
-		_tr = NetWebRtcTransport.new(self)
-	return _tr
+	var t: NetTransport = _tr.get_ref() if _tr != null else null
+	if t == null and connected():
+		t = NetWebRtcTransport.new(self)
+		_tr = weakref(t)
+	return t
 
 
+## Ends the link and lets go of the connection. The add-on frees a peer connection only with its object, and a native game's exit waits
+## on every one still alive (webrtc-native's rtc::Cleanup().wait()): CI's two-game check ran clean, then never quit. So nothing here
+## keeps one past close(), and nothing holds this object in a loop with its connection (the candidate method, the weak transport).
 func close() -> void:
 	if ch != null:
 		ch.close()
 	if pc != null:
 		pc.close()
+	ch = null
+	pc = null
+	_tr = null
 	_failed = true
