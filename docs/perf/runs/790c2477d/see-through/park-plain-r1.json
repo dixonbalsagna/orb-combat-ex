@@ -1,0 +1,330 @@
+{
+ "igpu": false,
+ "label": "park-plain-r1",
+ "scene": "mashcity",
+ "slots": null,
+ "pageArgs": "",
+ "reduced": false,
+ "throttle": 1,
+ "viewport": "1280x720",
+ "ticks": 600,
+ "warm": 120,
+ "seed": 12345,
+ "node": "v24.19.0",
+ "session": "meridian-performance-platform",
+ "loadBefore": {
+  "all": 9,
+  "cap": 0
+ },
+ "loadSeconds": 38.7,
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "cpu_ms_per_frame": {
+  "browser": 0.078,
+  "crashpad-handler": 0,
+  "gpu-process": 3.958,
+  "utility": 0,
+  "renderer": 18.62,
+  "total": 22.656
+ },
+ "error": "",
+ "frame_ms": {
+  "n": 599,
+  "mean": 19.141,
+  "p10": 2.9,
+  "p50": 19,
+  "p95": 33,
+  "p99": 35.5,
+  "max": 51.1
+ },
+ "hitchEvents": [
+  [
+   618,
+   51.10000000000582,
+   "",
+   ""
+  ]
+ ],
+ "hitchRows": [
+  [
+   618,
+   51.10000000000582,
+   [
+    0.6,
+    1.5,
+    26.3,
+    280,
+    548,
+    325556,
+    18,
+    56588079,
+    34550835,
+    0,
+    0.400000011920929,
+    0,
+    null,
+    "",
+    null,
+    618
+   ],
+   [
+    0.8,
+    1.7,
+    34.4,
+    286,
+    554,
+    325846,
+    18,
+    56596479,
+    34550835,
+    0,
+    0.400000002980232,
+    0,
+    null,
+    "",
+    null,
+    619
+   ],
+   [
+    0.7,
+    1.4,
+    7.3,
+    286,
+    554,
+    325846,
+    18,
+    56596479,
+    34550835,
+    0,
+    0.300000002980232,
+    0,
+    null,
+    "",
+    null,
+    620
+   ],
+   [
+    0.7,
+    1.5,
+    19.4,
+    286,
+    554,
+    325850,
+    18,
+    56596479,
+    34550835,
+    0,
+    0.400000011920929,
+    0,
+    null,
+    "",
+    null,
+    622
+   ]
+  ]
+ ],
+ "craterRows": [],
+ "hitches": [
+  [
+   618,
+   51.1
+  ]
+ ],
+ "tick_ms": {
+  "n": 599,
+  "mean": 0.69,
+  "p10": 0.5,
+  "p50": 0.6,
+  "p95": 1.1,
+  "p99": 2.7,
+  "max": 4.3
+ },
+ "fx_ms": {
+  "n": 599,
+  "mean": 1.959,
+  "p10": 1.4,
+  "p50": 1.8,
+  "p95": 3.2,
+  "p99": 3.9,
+  "max": 6.2
+ },
+ "view_ms": {
+  "n": 599,
+  "mean": 12.136,
+  "p10": 6.1,
+  "p50": 11.9,
+  "p95": 19.8,
+  "p99": 27.9,
+  "max": 34.4
+ },
+ "draws": {
+  "n": 599,
+  "mean": 237.533,
+  "p10": 163,
+  "p50": 224,
+  "p95": 286,
+  "p99": 287,
+  "max": 290
+ },
+ "objects": {
+  "n": 599,
+  "mean": 470.771,
+  "p10": 274,
+  "p50": 467,
+  "p95": 583,
+  "p99": 587,
+  "max": 587
+ },
+ "prims": {
+  "n": 599,
+  "mean": 282900.528,
+  "p10": 204338,
+  "p50": 306220,
+  "p95": 325436,
+  "p99": 325846,
+  "max": 326036
+ },
+ "particles": {
+  "n": 599,
+  "mean": 10.275,
+  "p10": 0,
+  "p50": 11,
+  "p95": 22,
+  "p99": 24,
+  "max": 25
+ },
+ "video_mem_bytes": {
+  "n": 599,
+  "mean": 56559341.771,
+  "p10": 56512887,
+  "p50": 56553303,
+  "p95": 56596479,
+  "p99": 56599695,
+  "max": 56602287
+ },
+ "texture_mem_bytes": {
+  "n": 599,
+  "mean": 34550835,
+  "p10": 34550835,
+  "p50": 34550835,
+  "p95": 34550835,
+  "p99": 34550835,
+  "max": 34550835
+ },
+ "static_mem_bytes": {
+  "n": 599,
+  "mean": 0,
+  "p10": 0,
+  "p50": 0,
+  "p95": 0,
+  "p99": 0,
+  "max": 0
+ },
+ "render_cpu_ms": {
+  "n": 599,
+  "mean": 0.446,
+  "p10": 0.2,
+  "p50": 0.4,
+  "p95": 0.9,
+  "p99": 1,
+  "max": 1.3
+ },
+ "render_gpu_ms": {
+  "n": 599,
+  "mean": 0,
+  "p10": 0,
+  "p50": 0,
+  "p95": 0,
+  "p99": 0,
+  "max": 0
+ },
+ "pacing": {
+  "frames": 599,
+  "median": 19,
+  "worst1pct_mean": 45.76,
+  "worst1pct_min": 40,
+  "max": 51.1,
+  "swing": {
+   "n": 598,
+   "mean": 10.28,
+   "p10": 0.5,
+   "p50": 6.9,
+   "p95": 31,
+   "p99": 33.7,
+   "max": 47.9
+  },
+  "swing_over_10": 253,
+  "swing_over_16_7": 138,
+  "over_16_7": 389,
+  "over_25": 158,
+  "over_33": 23,
+  "over_50": 1,
+  "spike_threshold_ms": 44,
+  "spikes": 3,
+  "spike_gap_top": [
+   [
+    7,
+    1
+   ],
+   [
+    105,
+    1
+   ]
+  ],
+  "first_spikes": [
+   [
+    618,
+    51.1
+   ],
+   [
+    625,
+    47.6
+   ],
+   [
+    730,
+    48.1
+   ]
+  ],
+  "over_16_7_per_600": [
+   389
+  ]
+ },
+ "turnDebug": {
+  "dbg": null,
+  "asks": [],
+  "pick": null,
+  "bprof": [],
+  "tprof": [],
+  "bprof2": []
+ },
+ "cull": null,
+ "pbinfo": null,
+ "qualityLevels": [],
+ "over_16_7": 389,
+ "over_25": 158,
+ "tickReached": 820,
+ "ticks_per_frame": 0.998,
+ "browserMemMB": {
+  "total_ws": 1626,
+  "total_private": 1155,
+  "browser_ws": 156,
+  "browser_private": 55,
+  "crashpad-handler_ws": 10,
+  "crashpad-handler_private": 3,
+  "gpu-process_ws": 652,
+  "gpu-process_private": 413,
+  "utility_ws": 76,
+  "utility_private": 28,
+  "renderer_ws": 732,
+  "renderer_private": 657
+ },
+ "loadDuring": {
+  "all": 22,
+  "cap": 38
+ },
+ "loadAfter": {
+  "all": 25,
+  "cap": 47
+ },
+ "valid": true,
+ "validity": "valid by the load rule"
+}

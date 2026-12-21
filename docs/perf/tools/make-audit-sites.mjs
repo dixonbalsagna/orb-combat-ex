@@ -19,6 +19,7 @@
 //   lat        base + the input-latency scene (hook-latency.mjs; docs/perf/tools/latency-bench.mjs reads it)
 //   strip      base + page flag sx= that switches off one piece of the strip at a time (hook-strip.mjs)
 //   ring       base + main's own ring read (WorldPlanet.readSlice) behind window.__slicebench (k1200, k2400, k4800), for the old-laptop cost of World's ring read
+//   stoff, ston  base, and base with data/render/see-through.json enabled true (the pair see-through-pairs.mjs measures)
 //   p22f       base + Rendering's parked 22f (the ground by band)
 //   p22h       base + Rendering's parked 22h (the scorch and the heat on their own small texture)
 //   textwarm   base + UI's parked HUD text warm-up (docs/ui/pending/text-warm)
@@ -69,6 +70,8 @@ const ANIM8 = [...ANIM, 'pulled-frames', 'live-scan-and-tier', 'guard-pass'].map
 const SLICE_LIB = resolve(repo, 'docs/world/scratch-build/planet-slice/planet2_lib.gd');
 const SPEC = {
   base: { patches: [], hooks: ['perf', 'slice'] },
+  stoff: { patches: [], hooks: ['perf', 'slice'] },   // the see-through pair (2026-12-21): the same HEAD, row off (as main ships it) ...
+  ston: { patches: ['docs/perf/tools/scratch-hooks/see-through-on.patch'], hooks: ['perf', 'slice'] },   // ... and row on (data/render/see-through.json enabled true)
   vfx: { patches: [VFX], hooks: ['perf', 'slice'] },
   anim: { patches: ANIM, hooks: ['perf', 'slice'] },
   both: { patches: [VFX, ...ANIM], hooks: ['perf', 'slice'] },

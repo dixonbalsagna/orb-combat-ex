@@ -35,7 +35,7 @@ async function quiet() {
 async function once(name, site, extra) {
   const file = join(OUT, name + '.json');
   let seen = godots();
-  const p = spawn(process.execPath, [bench, '--site', site, '--scene', 'mashcity', '--width', '1280', '--height', '720', '--seed', '12345', '--ticks', '600', '--warm', '120', '--label', name, '--out', file, ...extra], { stdio: 'ignore' });
+  const p = spawn(process.execPath, [bench, '--site', site, '--scene', 'mashcity', '--width', '1280', '--height', '720', '--seed', '12345', '--ticks', '600', '--warm', '120', '--warm-tick', '100', '--label', name, '--out', file, ...extra], { stdio: 'ignore' });
   const watch = setInterval(() => { seen = Math.max(seen, godots()); }, 5000);
   const code = await new Promise((r) => p.on('close', r));
   clearInterval(watch);

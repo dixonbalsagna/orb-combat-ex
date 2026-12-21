@@ -1,0 +1,13 @@
+diff --git a/data/render/see-through.json b/data/render/see-through.json
+index b2ea5cf..d8abf1f 100644
+--- a/data/render/see-through.json
++++ b/data/render/see-through.json
+@@ -1,7 +1,7 @@
+ {
+   "schema": "render.see-through/1",
+   "_doc": "Rendering's switch for buildings in the way (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17). Read by render/core/see_through.gd, the tile ground and the buildings' shader alone: nothing of the sim reads it.",
+-  "enabled": false,
++  "enabled": true,
+   "_enabled": "Off on main: the tile ground's band brings a building down as its front face comes between the camera and the fight (RenderLook.TILE_BAND). On, and always with walls on (S.wallsOn): every building stands; one standing between the lens and a fighter in view, as the ground draws it, is drawn see-through over its footing; within lensClear of the lens it isn't drawn. Page words seethrough and noseethrough; trial row see_through.",
+   "lensClear": 300,
+   "_lensClear": "Units: a building whose front face is nearer the lens than this isn't drawn, in the way or not, so the lens never stands inside its walls (Camera's caution, 2026-12-19)."

@@ -1,0 +1,249 @@
+{
+ "igpu": false,
+ "label": "main-gturn-r1",
+ "scene": "mashcity",
+ "slots": null,
+ "pageArgs": "gturn=1",
+ "reduced": false,
+ "throttle": 1,
+ "viewport": "1280x720",
+ "ticks": 600,
+ "warm": 120,
+ "seed": 12345,
+ "node": "v24.19.0",
+ "session": "meridian-performance-platform",
+ "loadBefore": {
+  "all": 13,
+  "cap": 1
+ },
+ "loadSeconds": 39.1,
+ "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "cpu_ms_per_frame": {
+  "browser": 0.13,
+  "crashpad-handler": 0,
+  "gpu-process": 4.531,
+  "utility": 0,
+  "renderer": 17.083,
+  "total": 21.744
+ },
+ "error": "",
+ "frame_ms": {
+  "n": 599,
+  "mean": 17.853,
+  "p10": 1.9,
+  "p50": 18,
+  "p95": 33.4,
+  "p99": 38.4,
+  "max": 49.4
+ },
+ "hitchEvents": [],
+ "hitchRows": [],
+ "craterRows": [],
+ "hitches": [],
+ "tick_ms": {
+  "n": 599,
+  "mean": 0.646,
+  "p10": 0.5,
+  "p50": 0.6,
+  "p95": 1,
+  "p99": 2.6,
+  "max": 3.3
+ },
+ "fx_ms": {
+  "n": 599,
+  "mean": 1.816,
+  "p10": 1.4,
+  "p50": 1.7,
+  "p95": 2.7,
+  "p99": 3.4,
+  "max": 3.7
+ },
+ "view_ms": {
+  "n": 599,
+  "mean": 11.33,
+  "p10": 5.5,
+  "p50": 11.1,
+  "p95": 18.9,
+  "p99": 28,
+  "max": 34.3
+ },
+ "draws": {
+  "n": 599,
+  "mean": 237.533,
+  "p10": 163,
+  "p50": 224,
+  "p95": 286,
+  "p99": 287,
+  "max": 290
+ },
+ "objects": {
+  "n": 599,
+  "mean": 470.771,
+  "p10": 274,
+  "p50": 467,
+  "p95": 583,
+  "p99": 587,
+  "max": 587
+ },
+ "prims": {
+  "n": 599,
+  "mean": 282900.528,
+  "p10": 204338,
+  "p50": 306220,
+  "p95": 325436,
+  "p99": 325846,
+  "max": 326036
+ },
+ "particles": {
+  "n": 599,
+  "mean": 10.275,
+  "p10": 0,
+  "p50": 11,
+  "p95": 22,
+  "p99": 24,
+  "max": 25
+ },
+ "video_mem_bytes": {
+  "n": 599,
+  "mean": 54560189.771,
+  "p10": 54513735,
+  "p50": 54554151,
+  "p95": 54597327,
+  "p99": 54600543,
+  "max": 54603135
+ },
+ "texture_mem_bytes": {
+  "n": 599,
+  "mean": 34681875,
+  "p10": 34681875,
+  "p50": 34681875,
+  "p95": 34681875,
+  "p99": 34681875,
+  "max": 34681875
+ },
+ "static_mem_bytes": {
+  "n": 599,
+  "mean": 0,
+  "p10": 0,
+  "p50": 0,
+  "p95": 0,
+  "p99": 0,
+  "max": 0
+ },
+ "render_cpu_ms": {
+  "n": 599,
+  "mean": 0.393,
+  "p10": 0.2,
+  "p50": 0.4,
+  "p95": 0.6,
+  "p99": 0.7,
+  "max": 0.8
+ },
+ "render_gpu_ms": {
+  "n": 599,
+  "mean": 0,
+  "p10": 0,
+  "p50": 0,
+  "p95": 0,
+  "p99": 0,
+  "max": 0
+ },
+ "pacing": {
+  "frames": 599,
+  "median": 18,
+  "worst1pct_mean": 45.72,
+  "worst1pct_min": 40.5,
+  "max": 49.4,
+  "swing": {
+   "n": 598,
+   "mean": 11.552,
+   "p10": 0.5,
+   "p50": 9.8,
+   "p95": 31.4,
+   "p99": 33.8,
+   "max": 47.2
+  },
+  "swing_over_10": 297,
+  "swing_over_16_7": 168,
+  "over_16_7": 339,
+  "over_25": 128,
+  "over_33": 30,
+  "over_50": 0,
+  "spike_threshold_ms": 42,
+  "spikes": 4,
+  "spike_gap_top": [
+   [
+    7,
+    1
+   ],
+   [
+    32,
+    1
+   ],
+   [
+    73,
+    1
+   ]
+  ],
+  "first_spikes": [
+   [
+    618,
+    49.4
+   ],
+   [
+    625,
+    47
+   ],
+   [
+    657,
+    44.2
+   ],
+   [
+    730,
+    47.5
+   ]
+  ],
+  "over_16_7_per_600": [
+   339
+  ]
+ },
+ "turnDebug": {
+  "dbg": null,
+  "asks": [],
+  "pick": null,
+  "bprof": [],
+  "tprof": [],
+  "bprof2": []
+ },
+ "cull": null,
+ "pbinfo": null,
+ "qualityLevels": [],
+ "over_16_7": 339,
+ "over_25": 128,
+ "tickReached": 820,
+ "ticks_per_frame": 0.998,
+ "browserMemMB": {
+  "total_ws": 1627,
+  "total_private": 1153,
+  "browser_ws": 156,
+  "browser_private": 54,
+  "crashpad-handler_ws": 10,
+  "crashpad-handler_private": 3,
+  "gpu-process_ws": 648,
+  "gpu-process_private": 407,
+  "utility_ws": 76,
+  "utility_private": 28,
+  "renderer_ws": 737,
+  "renderer_private": 662
+ },
+ "loadDuring": {
+  "all": 23,
+  "cap": 38
+ },
+ "loadAfter": {
+  "all": 28,
+  "cap": 52
+ },
+ "valid": true,
+ "validity": "valid by the load rule"
+}
