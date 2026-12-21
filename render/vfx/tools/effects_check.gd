@@ -9557,7 +9557,7 @@ func _horde_fell_where() -> void:
 func _horde_carry() -> void:
 	print("horde: a felled body moves to a flight slot")
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": true, "hordeFlight": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": true, "hordeFlight": true, "juggle": false, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})   # (juggle off: Orb's state gives a seat four flight slots with it on, so thirteen, and this row is about nine)
 	_check(S.fighters.size() == 9 and SimHorde.placeEnd() == 5, "with the flight switch on a Pile-On has nine slots (%d), the flight slots from %d" % [S.fighters.size(), SimHorde.placeEnd()])
 	if S.fighters.size() != 9:
 		return
@@ -10797,6 +10797,7 @@ func _dash_full() -> void:
 		var run0: int = 0
 		var run1: int = 0
 		var dust0: int = 0
+		var sim_dust: int = 0      # the puffs the sim's own `dust` events may lay (a juggle's slam, a building's feet: in Orb's state some come in 3600 ticks), none of them the speed pick's
 		var len_ok: bool = true
 		var braced: int = -1
 		var probed: int = 0
@@ -10807,6 +10808,9 @@ func _dash_full() -> void:
 			var evs: Array = S.out.fx.duplicate()
 			S.out.fx.clear()
 			S.out.feed.clear()
+			for ev in evs:
+				if String(ev.type) == "dust":
+					sim_dust += mini(int(ev.n), 6)
 			h.consume(S, evs)
 			cam[0] = S.fighters[0].x
 			view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
@@ -10857,7 +10861,7 @@ func _dash_full() -> void:
 			_check(probed > 0 and brace_on_ok and brace_stale_ok, "the contact burst sits on Animation's brace tick when the leg is late, and shows nothing for a brace from long ago (%d probes)" % probed)
 			_check(view.kept_used > 0, "the copies along the path stand in Animation's kept poses (%d)" % view.kept_used)
 		else:
-			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 == 0 and h.dash.asks.is_empty(), "the second step draws none of it")
+			_check(smears == 0 and lines == 0 and b0 == 0 and b1 == 0 and dust0 <= sim_dust and h.dash.asks.is_empty(), "the second step draws none of it (its dust is only what the sim's own dust events lay: %d of at most %d)" % [dust0, sim_dust])
 		runs.append(str(SimHash.stateHash(S).gameplay))
 		seen[lvl] = most_q
 		view.queue_free()
