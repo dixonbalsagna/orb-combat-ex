@@ -187,7 +187,7 @@
     "box_turn_world_check": 58,
     "lake_first_build_check": 61,
     "roof_send_check": 219,
-    "pack_land_check": 47
+    "pack_land_check": 70
   },
   "leaveOut": {
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",

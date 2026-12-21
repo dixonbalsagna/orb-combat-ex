@@ -1,9 +1,10 @@
 extends "res://sim/world/tools/check_base.gd"
-# A felled pack body's landing by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope, data/biomes/packland.json). Ends on "PACKLAND: N check(s) failed".
+# A felled or broken pack body's landing by the sender's tier (docs/design/rulings-2026-12-11.md section 1c; WorldBrunt.packScope, data/biomes/packland.json). Ends on "PACKLAND: N check(s) failed".
 #   godot --headless --path . --script res://sim/world/tools/pack_land_check.gd [-- --negative-control]
 # The negative control leaves the rule off where the rows turn it on, and takes away the sparing of a holed house: the low tier rows and the holed row must fail.
 
 const PLAY: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "planet": 7, "touch": 3, "planetGen": 3, "intro": false}
+const PLAY_J: Dictionary = {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "juggle": true}   # the juggle on, as in Orb's state: a heavy blow breaks a body open (phase 8) instead of felling it (rulings 2026-12-21 section 1)
 const BH: float = 75.0
 
 var bad: int = 0
@@ -35,9 +36,9 @@ func _spots(S: SimState) -> Array:
 
 
 ## One fall: a body (slot `slot`: 2 is a pack body, 1 the second seat) sent straight down at x by slot 0 at the given tier and power. Returns what it did to the buildings and the crater's radius.
-func _fall(x: float, tier: float, power: float, slot: int) -> Dictionary:
+func _fall(x: float, tier: float, power: float, slot: int, broken: bool = false) -> Dictionary:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": slot != 1}, PLAY)
+	SimCore.newMatch(S, 11, {"p1": false, "p2": slot != 1}, PLAY_J if broken else PLAY)
 	var A = S.fighters[0]
 	var M = S.fighters[slot]
 	A.tier = tier
@@ -57,6 +58,8 @@ func _fall(x: float, tier: float, power: float, slot: int) -> Dictionary:
 			hp[b.idx] = b.hp
 	var force: float = SimPower.sendForce(S, A, 1800.0, "koFallback")
 	DirLaunch.doLaunch(S, A, M, {"name": "DRIVE DOWN", "ux": 0.12, "uy": -1.0}, force, false)
+	if broken and slot >= 2:
+		M.hd.phase = 8   # a heavy break is the planner's launch with the body then marked broken (DirHorde._break): its landing is this launch's
 	var craters: Array = []
 	for t in range(240):
 		S.out.fx.clear()
@@ -82,6 +85,42 @@ func _fall(x: float, tier: float, power: float, slot: int) -> Dictionary:
 	var out: Dictionary = {"hurt": hurt, "craters": craters, "outside": outside, "state": M.state, "tier": WorldBrunt.sendTier(S, A), "phase": M.hd.phase if slot >= 2 else -1}
 	SimCore.dispose(S)
 	return out
+
+
+## A heavy blow breaks the body at x open (the juggle on, DirHorde._break: the planner's launch, then phase 8) and the launch flies to its landing: how many buildings the whole flight hurt, and how many of the breaks there were.
+func _break(x: float, tier: float, face: float) -> Dictionary:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 11, {"p1": true, "p2": true}, PLAY_J)
+	var A = S.fighters[0]
+	var M = S.fighters[2]
+	A.tier = tier
+	A.power = 0.0
+	M.out = false
+	M.x = x
+	M.z = 0.0
+	M.y = WorldTerrain.groundY(S, x) + 300.0
+	A.x = SimWrap.wrap(x - face * 150.0)
+	A.y = M.y
+	A.z = 0.0
+	A.face = face
+	var hp: Dictionary = {}
+	for b in S.buildings:
+		if b.alive and absf(SimWrap.sdx(x, b.x)) < 4500.0:
+			hp[b.idx] = b.hp
+	DirHorde._break(S, A, M, 3, 1, 0)
+	var phase: int = M.hd.phase
+	for t in range(420):
+		S.out.fx.clear()
+		SimCore.step(S, [null, null, null, null, null])
+		if t > 20 and M.state != "launched" and M.state != "juggled":
+			break
+	var hurt: int = 0
+	for bi in hp:
+		var b = S.buildings[bi]
+		if b.hp < hp[bi] - 0.001 or not b.alive:
+			hurt += 1
+	SimCore.dispose(S)
+	return {"hurt": hurt, "phase": phase}
 
 
 ## Roof sends by a pack body at base tier (the rule on or off): what became of each holed house over the whole send, its landing and any skid.
@@ -222,6 +261,50 @@ func _init() -> void:
 	ok(midOutside == 0 and midN < offN[1], "tier 3: none outside the bowl's reach: %d (%d damaged, %d with the rule off, %d of those outside it)" % [midOutside, midN, offN[1], midOffOutside])
 	ok(topSame, "tier 4: the area damage is as it was")
 	ok(fighterSame, "a fighter's own landing is as it was")
+
+	print("a broken body's landing (the juggle on: phase 8) reads as a felled one's (rulings 2026-12-21 section 1)")
+	var brOffN: int = 0
+	var brLowN: int = 0
+	var brMidOutside: int = 0
+	var brMidN: int = 0
+	var brSame: bool = true
+	var brLowCraters: bool = true
+	var brLanded: bool = true
+	var brTopSame: bool = true
+	for x in spots:
+		_on(false)
+		var boff1: Dictionary = _fall(x, 1.0, 0.0, 2, true)
+		var boff3: Dictionary = _fall(x, 3.0, 0.0, 2, true)
+		_on(true)
+		var fon1: Dictionary = _fall(x, 1.0, 0.0, 2)
+		var fon3: Dictionary = _fall(x, 3.0, 0.0, 2)
+		var fon4: Dictionary = _fall(x, 4.0, 100.0, 2)
+		var bon1: Dictionary = _fall(x, 1.0, 0.0, 2, true)
+		var bon3: Dictionary = _fall(x, 3.0, 0.0, 2, true)
+		var bon4: Dictionary = _fall(x, 4.0, 100.0, 2, true)
+		brOffN += boff1.hurt.size() + boff3.hurt.size()
+		brLowN += bon1.hurt.size()
+		brLowCraters = brLowCraters and str(bon1.craters) == str(boff1.craters) and not bon1.craters.is_empty()
+		brMidN += bon3.hurt.size()
+		brMidOutside += bon3.outside
+		brSame = brSame and str(bon1.hurt) == str(fon1.hurt) and str(bon3.hurt) == str(fon3.hurt)
+		brTopSame = brTopSame and str(bon4.hurt) == str(fon4.hurt)
+		brLanded = brLanded and bon1.state != "launched" and bon1.phase == 8
+	ok(brLanded and brOffN > 0, "rule off, a broken body's landing damages buildings, as any landing (the hole): %d" % brOffN)
+	ok(brLowN == 0, "tier 1: a broken body's landing damages no building: %d" % brLowN)
+	ok(brLowCraters, "tier 1: its crater is as it was")
+	ok(brMidOutside == 0 and brMidN > 0, "tier 3: none outside the bowl's reach: %d (%d damaged)" % [brMidOutside, brMidN])
+	ok(brSame, "tiers 1 and 3: the same buildings as a felled body's landing")
+	ok(brTopSame, "tier 4: the full area, as a felled body's")
+	var brkN: int = 0
+	var brkHurt: int = 0
+	for x in spots:
+		for face in [1.0, -1.0]:
+			_on(true)
+			var bk: Dictionary = _break(x, 1.0, face)
+			brkN += 1
+			brkHurt += bk.hurt
+	ok(brkN > 0 and brkHurt == 0, "tier 1: %d heavy breaks beside houses, buildings hurt by their whole flight: %d" % [brkN, brkHurt])
 
 	print("a holed house and its own send (a pack body at base tier)")
 	WorldBrunt.setRoof(true)

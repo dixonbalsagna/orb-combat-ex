@@ -173,7 +173,7 @@ static func sendTier(S: SimState, by) -> int:
 
 ## What f's landing, sent by `by`, may do to buildings: 0 as any landing (the rule off, not a felled pack body, or the sender at fullTier), 1 no building at all, 2 only what its bowl reaches.
 static func packScope(S: SimState, f, by) -> int:
-	if not packLandOn() or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 6:
+	if not packLandOn() or not S.hordeOn or f.hd == null or f.hd.kind == 0 or (f.hd.phase != 6 and f.hd.phase != 8):
 		return 0
 	var t: int = sendTier(S, by)
 	if t >= _pkFull:
