@@ -1,0 +1,127 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index 35f622a12..338c1c974 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -22,6 +22,10 @@ on:
+         description: 'The picture size, WIDTHxHEIGHT'
+         required: false
+         default: '1152x648'
++      diag:
++        description: 'DIAGNOSIS ONLY (off by default): print the match clock, pauses and end events from the sim host, in the runner''s own scratch copy. That program is NOT the one a friend gets, so the run is never the G21 reading and cannot be given an expected pack hash'
++        required: false
++        default: 'false'
+       expect_pack_hash:
+         description: "The pack file-list hash of the friend build's record (empty: not compared, so this run is a probe and not the G21 reading)"
+         required: false
+@@ -43,6 +47,7 @@ jobs:
+       FRAMES: ${{ inputs.frames }}
+       SIZE: ${{ inputs.size }}
+       EXPECT: ${{ inputs.expect_pack_hash }}
++      DIAG: ${{ inputs.diag }}
+     steps:
+       - name: The clock (for the minutes this run used)
+         run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+@@ -58,6 +63,8 @@ jobs:
+           printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
+           printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
+           printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
++          printf '%s\n' "${DIAG}" | grep -Eq '^(true|false)$'
++          if [ "${DIAG}" = "true" ] && [ -n "${EXPECT}" ]; then echo "a DIAGNOSIS run cannot be given an expected pack hash: it is not the program a friend gets"; exit 1; fi
+       - name: Refuse a commit that is not on main (RL-262)
+         env:
+           GH_TOKEN: ${{ github.token }}
+@@ -93,6 +100,9 @@ jobs:
+           node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+           node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
+           node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
++      - name: DIAGNOSIS ONLY, the clock prints (this scratch copy's sim host, after every check of the friend's state; the program is then NOT the one a friend gets)
++        if: ${{ inputs.diag == 'true' }}
++        run: node tools/first-run/diag-clock.mjs "${GITHUB_WORKSPACE}"
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+       - name: Write build_info.json
+@@ -117,6 +127,9 @@ jobs:
+           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
+           & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++      - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
++        if: ${{ !cancelled() && inputs.diag == 'true' }}
++        run: grep -E '^DIAG' "${RUNNER_TEMP}/read/game.txt" | head -n 400 | tee -a "${RUNNER_TEMP}/out/run.txt" || echo 'the program printed no DIAG line'
+       - name: Where the picture was at each step, as numbers (a stuck screen shows as one picture, size, colours and brightness only)
+         if: ${{ !cancelled() }}
+         run: |
+@@ -167,6 +180,7 @@ jobs:
+           {
+             echo '### Friend read, Windows program (numbers only)'
+             echo
++            if [ "${DIAG}" = "true" ]; then echo '- **DIAGNOSIS BUILD, NOT THE READING:** the sim host prints its clock; this program is not the one a friend gets, so nothing here can count for G21.'; fi
+             if [ -z "${EXPECT}" ]; then echo '- **A PROBE, not the G21 reading:** no expected pack hash was given, so the packed files were not compared with the friend build.'; fi
+             echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of a match at ${SIZE}, Reduce flashing locked, the friend's list"
+             echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
+diff --git a/tools/first-run/diag-clock.mjs b/tools/first-run/diag-clock.mjs
+new file mode 100644
+index 000000000..eb805dc1c
+--- /dev/null
++++ b/tools/first-run/diag-clock.mjs
+@@ -0,0 +1,36 @@
++// A DIAGNOSIS build's one edit (Tools, 2026-12-21): prints, from the host's step, what the match's clock is doing, so a recording that goes quiet can be told from a match that has ended or paused. It is for
++// .github/workflows/friend-read-windows.yml with its `diag` input on, on the RUNNER'S OWN SCRATCH CHECKOUT only. The program it makes is NOT the one a friend gets (its pack hash differs), and a run with
++// `diag` on is never a G21 reading: the workflow refuses `diag` with an expected pack hash, and its summary says so.
++//   node tools/first-run/diag-clock.mjs <checkout>        adds the prints to <checkout>/render/core/sim_host.gd (once; refuses a second time)
++// The prints are READ ONLY: every 60 ticks, the tick, the set-piece pause's ticks left, the intro's, the Pile-On run's wave and end state, and whether the match has ended; and each pause_start, pause_end,
++// ko, match_end and clock_start event with its tick. They read the sim's state and write none of it.
++import { readFileSync, writeFileSync } from 'node:fs';
++import { join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++export const ANCHOR = '\tvar t1: int = Time.get_ticks_usec()\n';
++export const MARK = 'DIAG (the reading\'s diagnosis build';
++export const PRINTS = [
++  `\t# ${MARK} only: Tools, docs/tools/friend-read-windows.md): read only, never in a package`,
++  '\tif S.tick % 60 == 0:',
++  '\t\tprint("DIAG tick=", S.tick, " pause=", S.pause.left, " intro=", S.intro.left, " horde=", ((str(S.horde.wave) + "/over" + str(S.horde.over)) if S.hordeOn else "off"), " ended=", SimCore.ended(S))',
++  '\tfor _de in S.out.fx:',
++  '\t\tif str(_de.type) in ["pause_start", "pause_end", "ko", "match_end", "clock_start"]:',
++  '\t\t\tprint("DIAG event ", _de.type, " tick=", _de.tick)',
++  '',
++].join('\n');
++
++/** The host's source with the prints added after the step; throws when the anchor is not there exactly once or the prints are already in. Pure. */
++export function addPrints(text) {
++  if (text.includes(MARK)) throw new Error('the diagnosis prints are already in this checkout');
++  if (text.split(ANCHOR).length !== 2) throw new Error('render/core/sim_host.gd does not hold the step\'s closing line exactly once, so the prints cannot be placed');
++  return text.replace(ANCHOR, () => PRINTS + ANCHOR);
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const root = process.argv[2];
++  if (!root) { console.error('usage: node tools/first-run/diag-clock.mjs <checkout>'); process.exit(2); }
++  if (process.env.GITHUB_ACTIONS !== 'true') { console.error('diag-clock: only on a CI runner\'s own checkout (it edits the sim host of the tree it is given)'); process.exit(2); }
++  const f = join(resolve(root), 'render', 'core', 'sim_host.gd');
++  try { writeFileSync(f, addPrints(readFileSync(f, 'utf8'))); console.log('diag-clock: the diagnosis prints are in render/core/sim_host.gd of this checkout (this build is NOT the one a friend gets)'); } catch (e) { console.error(`diag-clock: ${e.message}`); process.exit(1); }
++}
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 0c9296012..87e12ebac 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -9,6 +9,7 @@ import { dirname, join, relative } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { extraFileProblems, manifestOf, packListHash } from '../desktop-package.mjs';
+ import { LAN_KIT } from '../desktop-local-build.mjs';
++import { addPrints, ANCHOR, MARK, PRINTS } from './diag-clock.mjs';
+ import { cellMeans, cellsCompare, measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+@@ -126,6 +127,12 @@ check('a hung program cannot run for hours: the driver step has its own time lim
+ check("a stuck screen is measured, not guessed: steps.txt's frame numbers are read, the workflow prints numbers for them before the motion check", JSON.stringify(stepFrames('    step: ESC changed the picture (sent 1 time(s)) (frame 471, second 164)\nnot a step line\n    step: the first screen held still (the list of modes) (frame 343, second 77)')) === '[{"what":"ESC changed the picture (sent 1 time(s))","frame":471},{"what":"the first screen held still (the list of modes)","frame":343}]' && code.indexOf('friend-program-read.mjs steps') > 0 && code.indexOf('friend-program-read.mjs steps') < code.indexOf('motion.mjs'));
+ check('two pictures are compared as cell numbers: the same picture differs nowhere, the same one dimmed to 70 per cent reads 0.7 as bright, and a different picture differs in many cells', (() => { const img = (w, h, f) => { const data = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { const v = f(i % w, Math.floor(i / w)); data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255; } return { w, h, data }; }; const A = cellMeans(img(160, 90, (x, y) => 40 + (x > 80 ? 100 : 0))), D = cellMeans(img(160, 90, (x, y) => 0.7 * (40 + (x > 80 ? 100 : 0)))), O = cellMeans(img(160, 90, (x, y) => (y > 45 ? 200 : 20))); const same = cellsCompare(A, A), dim = cellsCompare(A, D), other = cellsCompare(A, O); return A.length === 144 && same.changed === 0 && same.median === 1 && dim.median === 0.7 && other.changed > 30; })());
+ check('the key attempts: three sequences are tried from the first screen (Left Enter, Enter Enter, Up Up Enter), a match that moves with no card is not given an Escape, and the job clock and the key table are each assigned once (the same name used twice is how a PowerShell script loses its clock)', /\$variants = @\(@\('LEFT', 'ENTER'\), @\('ENTER', 'ENTER'\), @\('UP', 'UP', 'ENTER'\)\)/.test(psCode) && /if \(Moving\) \{ \$matchOn = \$true; Step 'the match is moving with no card to close'/.test(psCode) && (psCode.match(/^\s*\$started\s*=/gm) || []).length === 1 && (psCode.match(/^\s*\$KEYS\s*=/gm) || []).length === 1 && !/\$keys\s*=|\$started\s*=\s*\$(true|false)/i.test(psCode.replace(/^\$KEYS = .*$/m, '')));
++{
++  const host = 'func f():\n\tvar x = 1\n' + ANCHOR + '\tcam.camStep()\n';
++  const out = addPrints(host);
++  check('the diagnosis prints go in once after the step, are print lines and loops over events only (no pause, no quit, no write), and a second application or a changed host is refused', out.includes(MARK) && out.indexOf(PRINTS) < out.indexOf(ANCHOR) && out.split(ANCHOR).length === 2 && !/get_tree|paused|quit|OS\.|set_|\.append|\.erase|S\.[a-zA-Z_.]+ *=[^=]/.test(PRINTS) && (() => { try { addPrints(out); return false; } catch (e) { return /already in/.test(e.message); } })() && (() => { try { addPrints('nothing here'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
++  check('the diagnosis switch is off by default, refuses an expected pack hash, is named in the summary as not the reading, edits only after the friend-state checks, and a diagnosis step is only for diag true', /diag:[\s\S]*?default: 'false'/.test(code) && /"\$\{DIAG\}" = "true" \] && \[ -n "\$\{EXPECT\}" \]/.test(code) && /DIAGNOSIS BUILD, NOT THE READING/.test(code) && code.indexOf('routes --root') < code.indexOf('diag-clock.mjs') && /diag-clock\.mjs/.test(code) && (code.match(/inputs\.diag == 'true'/g) || []).length === 2 && !/diag-clock/.test(psCode));
++}
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
+ mkdirSync(join(tmpdir()), { recursive: true });
+ console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);

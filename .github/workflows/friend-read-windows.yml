@@ -22,6 +22,10 @@ on:
         description: 'The picture size, WIDTHxHEIGHT'
         required: false
         default: '1152x648'
+      diag:
+        description: 'DIAGNOSIS ONLY (off by default): print the match clock, pauses and end events from the sim host, in the runner''s own scratch copy. That program is NOT the one a friend gets, so the run is never the G21 reading and cannot be given an expected pack hash'
+        required: false
+        default: 'false'
       expect_pack_hash:
         description: "The pack file-list hash of the friend build's record (empty: not compared, so this run is a probe and not the G21 reading)"
         required: false
@@ -43,6 +47,7 @@ jobs:
       FRAMES: ${{ inputs.frames }}
       SIZE: ${{ inputs.size }}
       EXPECT: ${{ inputs.expect_pack_hash }}
+      DIAG: ${{ inputs.diag }}
     steps:
       - name: The clock (for the minutes this run used)
         run: echo "JOB_STARTED=$(date +%s)" >> "$GITHUB_ENV"
@@ -58,6 +63,8 @@ jobs:
           printf '%s\n' "${FRAMES}" | grep -Eq '^[0-9]{2,6}$'
           printf '%s\n' "${SIZE}" | grep -Eq '^[0-9]{3,4}x[0-9]{3,4}$'
           printf '%s\n' "${EXPECT}" | grep -Eq '^([0-9a-f]{64})?$'
+          printf '%s\n' "${DIAG}" | grep -Eq '^(true|false)$'
+          if [ "${DIAG}" = "true" ] && [ -n "${EXPECT}" ]; then echo "a DIAGNOSIS run cannot be given an expected pack hash: it is not the program a friend gets"; exit 1; fi
       - name: Refuse a commit that is not on main (RL-262)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -93,6 +100,9 @@ jobs:
           node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
           node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
           node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+      - name: DIAGNOSIS ONLY, the clock prints (this scratch copy's sim host, after every check of the friend's state; the program is then NOT the one a friend gets)
+        if: ${{ inputs.diag == 'true' }}
+        run: node tools/first-run/diag-clock.mjs "${GITHUB_WORKSPACE}"
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Write build_info.json
@@ -117,6 +127,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
           & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: The match clock the diagnosis build printed (numbers, the tick, pause, intro, Pile-On wave and end, and the pause, ko and end events)
+        if: ${{ !cancelled() && inputs.diag == 'true' }}
+        run: grep -E '^DIAG' "${RUNNER_TEMP}/read/game.txt" | head -n 400 | tee -a "${RUNNER_TEMP}/out/run.txt" || echo 'the program printed no DIAG line'
       - name: Where the picture was at each step, as numbers (a stuck screen shows as one picture, size, colours and brightness only)
         if: ${{ !cancelled() }}
         run: |
@@ -167,6 +180,7 @@ jobs:
           {
             echo '### Friend read, Windows program (numbers only)'
             echo
+            if [ "${DIAG}" = "true" ]; then echo '- **DIAGNOSIS BUILD, NOT THE READING:** the sim host prints its clock; this program is not the one a friend gets, so nothing here can count for G21.'; fi
             if [ -z "${EXPECT}" ]; then echo '- **A PROBE, not the G21 reading:** no expected pack hash was given, so the packed files were not compared with the friend build.'; fi
             echo "- commit $(git rev-parse --short HEAD), ${FRAMES} frames of a match at ${SIZE}, Reduce flashing locked, the friend's list"
             echo "- runner: ${RUNNER_ENVIRONMENT:-none}, image ${ImageOS:-none} ${ImageVersion:-none}"
