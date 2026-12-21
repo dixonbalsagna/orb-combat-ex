@@ -114,7 +114,43 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 3. **First slice:** the stand-in's night city. One beam and one aura lit, the sun's shadow on fighters and towers, both tiers. One pair of stills goes to Orb (the stand-in's push 6).
 4. Then the energy lights everywhere, fog, and bloom if the stills pass.
 
-## 7. Risks
+## 7. The stand-in's seven rules, and how this plan keeps them
+
+These are the rules in `docs/ep/proposals/going-native-what-orb-would-want.md`. This plan answers its items 1 (energy lights the world) and 5 (sun and shadow round the planet).
+
+1. **One look at two strengths.** Every row of section 2 names its low-tier twin on the same line. One shader file per material, with one band ramp (section 4).
+2. **Cel-shaded and crisp.** Real light goes through the same hard bands as today. No haze, blur or fades. Bloom is last, and only if a pair of stills passes Orb's eye.
+3. **Nothing the player needs is in one tier only.** Shadows and lights add depth cues and never replace the ones the low tier has: the flat shadow under the fighter stays on both tiers. Dust or fog that hides a fighter does so on both tiers, or on neither.
+4. **The saved aura is the same aura on both tiers.**
+   - Its colours, layers and mix come from the same saved data, and the shells are the same unshaded program on both tiers.
+   - The high tier only adds the light the aura throws onto the world around it (the aura light below), coloured from the same saved aura.
+5. **Drawing never feeds the sim.** Lights, shadows, fog and the sea's bowl are placed from sim state each frame and never written back.
+6. **Threads hand over whole results.** Nothing in this plan threads.
+7. **Brightness goes through the safety checks in both modes.** The flash analyser reads the high tier in normal and reduced before a high-tier change ships (section 5).
+
+**Every tiered look gate shows three pictures: reference, high and low** (the EP, 2026-12-21).
+
+## 8. Answers for VFX's high-tier plans (`docs/vfx/aura-body-plan.md`)
+
+1. **A depth texture on the high tier: yes.**
+   - Forward+ gives a spatial shader the scene's depth (`hint_depth_texture`), read by transparent passes after the opaque ones. The aura shells are such a pass.
+   - What it holds is the curved planet as drawn, because the bend is in the screen position (`POSITION`). The contact line can compare the shell's own depth against it directly.
+   - Don't rely on it on the low tier. Your contact line's low twin should not need it.
+2. **The sea's top edge: yes, in effect.**
+   - The sea is one mesh sheet whose vertex stage already lifts it: the fill's crest, the slosh, and up to 6 wave rings on the tile ground (`water.gdshaderinc`, the `wf_*` and `ww_*` uniforms).
+   - A bowl under a powered-up fighter is one more lift of that kind: centre, radius, depth and rim height as uniforms set each frame. The foam rim follows from the hard foam band the crest and rings already use.
+   - Because it is a vertex lift, not lighting, **the same bowl works on the low tier too** at almost no cost. The notch can stay as your low twin, or the low tier can show the bowl itself; your call.
+   - Limits:
+     - how round the bowl reads depends on the near tiles' vertex spacing, to be checked in your slice D;
+     - the sim's water stays the truth: the bowl is drawn only.
+   - The file is Rendering's: your park carries a grant for `water.gdshaderinc`, or I add the hook (one uniform set and its term) when you're ready.
+3. **One banded aura light per fighter: yes.**
+   - On the high tier, one point light per powered-up fighter, no shadows, coloured from the saved aura. Its reach grows with the power tier, and it is drawn through the shared band ramp, so the ground and walls near the fighter take its colour in hard bands.
+   - Cost: well under 0.1 ms each on Orb's PC (estimate).
+   - Low twin: the energy-tint uniform in the same ramp (section 2, row 2).
+   - It is the same light as row 2's aura light, so it needs no extra system.
+
+## 9. Risks
 
 - **The CPU, not the GPU, is the city's limit.** Forward+ does not fix it, and shadows add to it (section 3).
 - **Shader compile stutter.** Forward+ builds more pipeline variants. The boot warm-up (`docs/rendering/boot.md`) must draw the high tier's variants too, or the first beam hitches.
@@ -127,9 +163,8 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 - **Orb's word on a capture and bench window**, or another way to take high-tier pictures.
 - Tools' native capture spike and Performance's native bench, routed ahead of any high-tier build.
 - A Legal row: the flash reading names its tier, and the high tier is read before it ships.
-- The stand-in's ranked list. This plan already reads `docs/ep/proposals/going-native-what-orb-would-want.md`:
-  - its item 1 (energy lights the world) is row 2 of section 2;
-  - its item 5 (sun and shadow) is row 1;
-  - its item 4 (auras with a body) gets its light from row 2, and its volume and lifted rocks are VFX's to plan on top of this.
-  
-  If the list sent through you differs, I'll fold it in.
+- None for the stand-in's list. `docs/ep/proposals/going-native-what-orb-would-want.md` is answered here:
+  - its item 1 (energy lights the world: one beam, one aura, one night city as the first slice) is row 2 of section 2 and section 6's slice;
+  - its item 5 (sun and shadow, the fighter's shadow as the depth cue) is row 1;
+  - its item 4 (auras with a body) gets its light from row 2 and section 8, and VFX plans its volume and lifted rocks;
+  - its rules are section 7.
