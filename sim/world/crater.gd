@@ -139,7 +139,7 @@ static func profile(u: float, d: float, hr: float, steep: float = 1.0) -> float:
 
 ## Repeats escalate (Orb, homework 30; buildings.md section 6.1): an impact on ground already cratered by an impact deepens and widens that crater instead of digging a
 ## new one beside it. The dig moves to the old crater's centre and its energy rises so the bowl is repeatCraterGrow times the last one's radius (the depth cap, a share of the
-## radius less the relief already there, then lets it go deeper). After repeatMarks repeats it grows no more. Returns [x, energy]. Behind brunt.json repeatMarks.
+## radius less the relief already there, then lets it go deeper). After repeatCraters repeats it grows no more. Returns [x, energy]. Behind brunt.json repeatCraters (the building's memory, repeatMarks, is its own key).
 static func _repeat(S: SimState, x: float, energy: float, special: bool, rmul: float = 1.0) -> Array:
 	var last = null
 	for i in range(S.craters.size() - 1, -1, -1):
@@ -154,7 +154,7 @@ static func _repeat(S: SimState, x: float, energy: float, special: bool, rmul: f
 		if c.cause == "impact" and absf(SimWrap.sdx(c.x, last.x)) < 1.0:
 			m += 1
 	var cf: Dictionary = WorldBrunt.cfg()
-	var grow: float = float(cf.repeatCraterGrow) if m <= int(cf.repeatMarks) else 1.0
+	var grow: float = float(cf.repeatCraterGrow) if m <= int(cf.repeatCraters) else 1.0
 	var need: float = last.r * grow / (R_BASE * rmul)   # rmul: the material's radius factor (craters.json), which _dig applies again
 	need = need * need / (SPECIAL_E_MULT if special else 1.0)
 	return [last.x, maxf(energy, need)]
@@ -206,7 +206,7 @@ static func _digRead(S: SimState, x: float, energy: float, cause, kind: String, 
 				_gRep = WorldStore.repeatsOf(S, j) + 1
 				SimField.strip(S, _gQ[0], _gQ[1], _gQ[2])
 				x = SimField.sx
-	elif kind == "impact" and not meteor and int(WorldBrunt.cfg().repeatMarks) > 0:
+	elif kind == "impact" and not meteor and int(WorldBrunt.cfg().repeatCraters) > 0:
 		var rp: Array = _repeat(S, x, energy, special, shape[WorldCraters.S_R] if shape.size() > 0 else 1.0)
 		x = rp[0]
 		energy = rp[1]

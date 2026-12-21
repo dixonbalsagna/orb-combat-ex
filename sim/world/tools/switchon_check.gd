@@ -51,6 +51,7 @@ func _init() -> void:
 	var c: Dictionary = WorldBrunt.cfg()
 	c.interiorChain = 1
 	c.repeatMarks = 2
+	c.repeatCraters = 2
 	var tot := {"ic": 0, "ie": 0, "bad": 0, "bounces": 0, "links": 0, "marks": 0}
 	var same: int = 0
 	for s in range(1, seeds + 1):
@@ -65,5 +66,6 @@ func _init() -> void:
 	ok(tot.ie <= tot.ic, "no end without a contact before it")
 	c.interiorChain = 0
 	c.repeatMarks = 0
+	c.repeatCraters = 0
 	print("SWITCHON: %d check(s) failed" % fails)
 	end_check()

@@ -329,7 +329,13 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 4,
-      "description": "Repeats escalate (Orb, homework 30): 0 off, else the most marks a building counts, each one tier higher for the next send, and the most repeats a crater grows (Game Design: 2)."
+      "description": "Repeats escalate (Orb, homework 30): 0 off, else the most marks a building counts, each one tier higher for the next send (Game Design: 2)."
+    },
+    "repeatCraters": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "The old crater repeat on the strip world (gen 1 and 2 worlds): 0 off, else a blow within half a radius of a recent impact crater widens it by repeatCraterGrow, at most this many times. Separate from repeatMarks (the building's memory). The planet's own repeat is craters.json globe.repeats."
     },
     "repeatCraterGrow": {
       "type": "number",

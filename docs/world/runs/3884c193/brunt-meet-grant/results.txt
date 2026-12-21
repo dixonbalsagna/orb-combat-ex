@@ -1,0 +1,8 @@
+brunt-meet-grant, 2026-12-20, scratch copy of dc6644ca + the patch
+strength_take_check: 0 failed; negative control: 3 failed
+brunt, wall, through, interior, memory_model, upper_floor, repeat, collateral, wall_hold, switchon: 0 failed (shipped data)
+parity: golden check passed
+with repeatMarks 2: repeat, strength_take, memory_model, brunt, through, collateral, wall_hold: 0 failed
+data job: 44 ok, ratchet-two-fighter failed on the scratch copy (not mine; ok on today's tree); content screen ok
+a low tower hit by embeds of 0.7 of its strength: gone after 19 hits
+ratchet re-cut: two-fighter ratchet 364 against 365 (the brunt names SimRoster.opp once, in _sender); strength_take, brunt, through, wall, interior 0 failed on c875b33df + patch

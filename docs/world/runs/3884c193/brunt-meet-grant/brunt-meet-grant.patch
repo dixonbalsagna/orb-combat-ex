@@ -1,0 +1,587 @@
+diff --git a/data/biomes/brunt.json b/data/biomes/brunt.json
+index c1ebd660..635f0892 100644
+--- a/data/biomes/brunt.json
++++ b/data/biomes/brunt.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.brunt/1",
+-  "_about": "What a launched body does to buildings (docs/world/destruction-hook.md, docs/design/buildings.md; WorldBrunt). tierFactor: the damage a body does a building is its normalised speed x tierFactor[tier] x bruntMul. chainMax: links a flight may use by tier 1 to 4 (a tower is one, a house houseLink); chainSpecial: a finisher's. towerPunches: the towers a flight may go through by tier; a tower beyond it holds the body (a wall), unless the floors it covers have already taken giveWay times their own strength in damage (the building remembers its walls: wallMemory of the damage taken is taken off a floor's strength, to at least wallMin of it). Tier 1 holds at 0: raise towerPunches[0] to 1 and a tier-1 hit goes through one tower (Orb's question: does a tower hold early on). heldDeathShare: the most of a held floor's people a hit kills. houseKeep: the speed kept through a house; keepHi, keepK, keepRef, keepMin: the speed kept through a punched floor (keepHi - keepK x strength / keepRef, between keepMin and keepHi); keepFree: through floors already gone; heavyKeep: a heavy wreck. lodgeSeconds: the last building of a chain takes what is left (lodgeDump of it as one more hit on its core) and holds the body this many seconds, by tier; lodgeSpecialSeconds a finisher's; specialTier: a finisher reads as at least this tier. The wall slam: a body held at a wall takes wallSlamMul times the hit (Game Design: twice) and is staggered wallStaggerTicks. lodgeHold: does a lodge or a wall hold the whole sim (world, a hit-stop) or only the body (body: he is stunned and the fight goes on): Orb's homework. The chain inside a tower (buildings.md section 7.3, ruled 2026-10-17; WorldInterior): interiorChain 0 off or 1 on; interiorTanMin and interiorTanMax the send's angle (tangents of 15 and 60 degrees); interiorCeilKeep and interiorFloorKeep the speed kept through a ceiling and through a slab or face that breaks; interiorMaxContacts and interiorMaxBounces the caps (no bounce is produced yet); interiorFaceStop the entry face's stop in ticks; interiorCapSeconds the ragdolled time from the face; interiorCeilTier the effective tier that reaches the ceiling; interiorExitTier the tier whose far face breaks; interiorHurt the share of a hit's damage a slab does him. A held slab bounces at interiorBounceSpeed or more between interiorBounceTanMin and interiorBounceTanMax (40 and 70 degrees), keeping interiorBounceKeep of the normal speed and interiorBounceTangent of the along-slab speed; he leaves a tower by the far face into the next link with interiorLinkSpeed or more (buildings.md section 7.3). upperMass (Game Design, buildings.md, 2026-11-28; the energy model only): 1, the mass a send has to beat in a tower with floors is the building from the struck floors up, so a high hit goes through where the same energy at the base dents; 0, the whole building. Repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts (each one tier higher for the next send) and the most repeats a crater grows; repeatCraterGrow the radius factor a repeat asks.",
++  "_about": "What a launched body does to buildings (docs/world/destruction-hook.md, docs/design/buildings.md; WorldBrunt). tierFactor: the damage a body does a building is its normalised speed x tierFactor[tier] x bruntMul. chainMax: links a flight may use by tier 1 to 4 (a tower is one, a house houseLink); chainSpecial: a finisher's. towerPunches: the towers a flight may go through by tier; a tower beyond it holds the body (a wall), unless the floors it covers have already taken giveWay times their own strength in damage (the building remembers its walls: wallMemory of the damage taken is taken off a floor's strength, to at least wallMin of it). Tier 1 holds at 0: raise towerPunches[0] to 1 and a tier-1 hit goes through one tower (Orb's question: does a tower hold early on). heldDeathShare: the most of a held floor's people a hit kills. houseKeep: the speed kept through a house; keepHi, keepK, keepRef, keepMin: the speed kept through a punched floor (keepHi - keepK x strength / keepRef, between keepMin and keepHi); keepFree: through floors already gone; heavyKeep: a heavy wreck. lodgeSeconds: the last building of a chain takes what is left (lodgeDump of it as one more hit on its core) and holds the body this many seconds, by tier; lodgeSpecialSeconds a finisher's; specialTier: a finisher reads as at least this tier. The wall slam: a body held at a wall takes wallSlamMul times the hit (Game Design: twice) and is staggered wallStaggerTicks. lodgeHold: does a lodge or a wall hold the whole sim (world, a hit-stop) or only the body (body: he is stunned and the fight goes on): Orb's homework. The chain inside a tower (buildings.md section 7.3, ruled 2026-10-17; WorldInterior): interiorChain 0 off or 1 on; interiorTanMin and interiorTanMax the send's angle (tangents of 15 and 60 degrees); interiorCeilKeep and interiorFloorKeep the speed kept through a ceiling and through a slab or face that breaks; interiorMaxContacts and interiorMaxBounces the caps (no bounce is produced yet); interiorFaceStop the entry face's stop in ticks; interiorCapSeconds the ragdolled time from the face; interiorCeilTier the effective tier that reaches the ceiling; interiorExitTier the tier whose far face breaks; interiorHurt the share of a hit's damage a slab does him. A held slab bounces at interiorBounceSpeed or more between interiorBounceTanMin and interiorBounceTanMax (40 and 70 degrees), keeping interiorBounceKeep of the normal speed and interiorBounceTangent of the along-slab speed; he leaves a tower by the far face into the next link with interiorLinkSpeed or more (buildings.md section 7.3). upperMass (Game Design, buildings.md, 2026-11-28; the energy model only): 1, the mass a send has to beat in a tower with floors is the building from the struck floors up, so a high hit goes through where the same energy at the base dents; 0, the whole building. Repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts (each one tier higher for the next send); repeatCraters 0 off, else the most repeats a crater grows on the strip world (the planet's is craters.json globe.repeats); repeatCraterGrow the radius factor a repeat asks.",
+   "bruntMul": 1.8,
+   "heldMul": 1.0,
+   "upperMass": 0,
+@@ -69,6 +69,7 @@
+   "interiorBounceTangent": 0.8,
+   "interiorLinkSpeed": 900.0,
+   "repeatMarks": 0,
++  "repeatCraters": 0,
+   "repeatCraterGrow": 1.25,
+   "powerLowTowerMaxH": 1200.0
+ }
+diff --git a/sim/world/brunt.gd b/sim/world/brunt.gd
+index 1120ce2f..c0fe003a 100644
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -48,8 +48,9 @@ const BRUNT_KEYS: Dictionary = {   # the defaults: what the file may leave out (
+ 	# a held slab bounces at interiorBounceSpeed or more between the two tangents (40 and 70 degrees), keeping interiorBounceKeep of the normal speed and interiorBounceTangent
+ 	# of the along-slab speed; he leaves a tower by the far face into the next link with interiorLinkSpeed or more (buildings.md section 7.3, ruled 2026-10-18)
+ 	"interiorBounceSpeed": 900.0, "interiorBounceTanMin": 0.8391, "interiorBounceTanMax": 2.7475, "interiorBounceKeep": 0.45, "interiorBounceTangent": 0.8, "interiorLinkSpeed": 900.0,
+-	# repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts and the most repeats a crater grows; repeatCraterGrow the radius factor a repeat asks
+-	"repeatMarks": 0, "repeatCraterGrow": 1.25,
++	# repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts; repeatCraters 0 off, else the most repeats a crater grows on the strip world (the planet's is craters.json globe.repeats);
++	# repeatCraterGrow the radius factor a repeat asks (the two are separate keys: the building's memory goes on with the walls, the old crater repeat with the strip world's gen 1 and 2)
++	"repeatMarks": 0, "repeatCraters": 0, "repeatCraterGrow": 1.25,
+ 	# the power model (data/fight/power.json, docs/world/power-world.md): the tower height under which a tower takes its low-tower mass, over it the tall-tower mass
+ 	"powerLowTowerMaxH": 1200.0,
+ }
+@@ -619,6 +620,41 @@ static func _upperMass(b, hit: Array) -> float:
+ 	return float(n) / float(b.floors)
+ 
+ 
++## The mass a body has to beat to go through a tower with floors, when the struck floors are only a share of it: the share of the mass, never less than the crown's floor (Game Design, buildings.md: a house's mass, weakened by
++## the tower's own marks as a house would be).
++static func _throughMass(b, m: float, share: float) -> float:
++	var mu: float = m * share
++	if not _noCrown:
++		mu = maxf(mu, float(_absorb().house) * _memory(b))
++	return mu
++
++
++## What a building holds against a body meeting it at height y, in the unit a body's energy is in ((speed / speedUnit) squared): the mass it takes (a house 1, a low tower 5, a tall tower 15) less its marks (_memory), and for a
++## tower with floors the share from the struck floors up (_upperMass, the crown's floor). A body with at least this much goes through (_outcomePower reads the same number). 0 where the floors there are gone: nothing holds him.
++## Pure. The projectile meeting's strength (docs/architecture/projectile-meet.md): SimMeet.decide reads it.
++static func strength(S: SimState, b, y: float) -> float:
++	var m: float = massOf(b) * _memory(b)
++	if isHouse(b):
++		return m
++	var probe: Dictionary = outcomeDmg(S, b, y, 1.0)
++	if not probe.floors:
++		return m
++	if probe.hit.is_empty():
++		return 0.0
++	var share: float = _upperMass(b, probe.hit)
++	return _throughMass(b, m, share) if share < 1.0 else m
++
++
++## The strength class of a building: 0 a house, 1 a low tower, 2 a tall tower or skyscraper (sizeClass).
++static func strengthClass(b) -> int:
++	return sizeClass(b)
++
++
++## An embed's hold in seconds: the lodge's (by the sender's tier, a finisher its own), as the brunt holds a body a wall stops. The body-only hold itself is holdBody.
++static func lodgeSecs(tier: float = 1.0, special: bool = false) -> float:
++	return lodgeSeconds(tier, special)
++
++
+ ## The ladder under the power model: a building takes its mass of the body's energy, (spN / speedUnit) squared. A body with at least that much goes through (a house collapses, a tower is punched through) and keeps the root of what is
+ ## left; with less it is held, a crack or a dent by how much of the mass it had. No tier, link or punch table is read: the energy is the whole budget, so a send can only go through what it can pay for.
+ static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
+@@ -640,9 +676,7 @@ static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
+ 		return probe   # its floors there are gone: nothing to hold him
+ 	var share: float = _upperMass(b, probe.hit)
+ 	if share < 1.0:   # the mass to beat, and what going through costs him, is from the struck floors up; a held hit's damage below is still read against the whole mass, as before
+-		var mu: float = m * share
+-		if not _noCrown:   # the crown's floor (Game Design, buildings.md): never less than a house's, weakened by the tower's own marks as a house would be
+-			mu = maxf(mu, float(_absorb().house) * _memory(b))
++		var mu: float = _throughMass(b, m, share)
+ 		through = E >= mu
+ 		keep = keepAfter(E, mu) if through else 0.0
+ 	var hm: float = float(cfg().heldMul)
+@@ -1522,7 +1556,7 @@ static func _checkRoof(S: SimState, f, b, ox: float, oy: float, dir: float) -> b
+ static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
+ 	if WorldSettle.noTarget(b.landmark):
+ 		return
+-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
++	var by = _sender(S, f)
+ 	var trav: float = f.launchT
+ 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
+ 	var tierB: float = tierAt(S, b, tierOf(by, f))
+@@ -1588,11 +1622,16 @@ static func tierAt(S: SimState, b, tier: float) -> float:
+ 	return tier + float(mini(b.marks, m))
+ 
+ 
++## Who sent the body: the fighter whose launch it is, else the roster's opponent of it (the one place the brunt names SimRoster.opp).
++static func _sender(S: SimState, f):
++	return f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
++
++
+ ## Resolve one hit on building b at height y on the near edge, and what happens to the fighter.
+ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
+ 	if WorldSettle.noTarget(b.landmark):   # RL-243 (a belt for the paths above): a barred landmark is never struck
+ 		return
+-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
++	var by = _sender(S, f)
+ 	var trav: float = f.launchT
+ 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
+ 	var tierB: float = tierAt(S, b, tierOf(by, f))   # one higher for each mark on this building (repeats escalate)
+@@ -1607,17 +1646,10 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
+ 	var cx: float = f.x
+ 	# --- apply to the building ---
+ 	var pancaked: bool = false
+-	if oc.floors:
+-		var res: Dictionary = applyFloors(S, b, oc, by, evt, cx, f, y)
+-		pancaked = res.pancake
+-		if res.collapse:
+-			hitText = "collapse"
+-		elif pancaked:
+-			hitText = "pancake"
+-	else:
+-		WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", cx, evt)
+-		if not b.alive:
+-			hitText = "collapse"
++	var ap: Dictionary = _applyHit(S, f, b, y, oc, by, evt, cx)
++	pancaked = ap.pancake
++	if ap.text != "":
++		hitText = ap.text
+ 	# Under the energy model a body held by a tower (less energy than its mass) stays held when his hit brings it down (a collapse is the building's own energy, not his; Game Design, buildings.md, M-03): he holds at the face
+ 	# for the hold and drops with the rubble at no added speed, and is never carried through at keepHi. With heldMul above 1 (the held hit that can break the covered floors); with 1 nothing changes here
+ 	var passes: bool = oc.pass or ((hitText == "collapse" or hitText == "pancake") and not (S.powerOn and bool(oc.get("held", false)) and float(cfg().heldMul) > 1.0))
+@@ -1726,6 +1758,85 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
+ 		endFlight(S, f)
+ 
+ 
++## The building's half of a hit, as the brunt has it: the floors (punch, crack, dent, the core's wear, the occupants, the pancake) or the whole building's damage. Returns {"text": "collapse" or "pancake" when the hit brought
++## it down, else "", "pancake": whether floors fell}. hit, through and take all call it.
++static func _applyHit(S: SimState, f, b, y: float, oc: Dictionary, by, evt: float, cx: float) -> Dictionary:
++	var text: String = ""
++	var pancaked: bool = false
++	if oc.floors:
++		var res: Dictionary = applyFloors(S, b, oc, by, evt, cx, f, y)
++		pancaked = res.pancake
++		if res.collapse:
++			text = "collapse"
++		elif pancaked:
++			text = "pancake"
++	else:
++		WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", cx, evt)
++		if not b.alive:
++			text = "collapse"
++	return {"text": text, "pancake": pancaked}
++
++
++## A sent body meets building b at height y and the building takes `lost` (docs/architecture/projectile-meet.md; SimMeet.meet calls it, the decision already made). lost is in the energy unit of strength(). outcome:
++##   "through"      the building takes its strength: a house collapses, a tower is punched through at the floors covered, and its floors fall by the pancake rule or the core wearing out;
++##   "embed"        the held hit: a crack or a dent by lost against the whole mass (heldMul as the held hit has it), the covered floors' occupants spared past heldDeathShare;
++##   "bounce", "glance"   a dent by lost against the whole mass (nothing is cleared);
++##   "stop"         nothing: lost is 0.
++## It runs the floors, the core, the occupants, the marks (one for an impact that takes energy, at most repeatMarks, as a hit marks), the once-a-launch splash on the neighbours and the debris, as the brunt's own hit does. It moves no
++## body, hurts none and sends no building_hit or lodge (SimMeet sends its own; the brunt's legacy building_hit is the meet-off path's). A building gone through is added to the flight's list (f.splashed), as hit does.
++static func take(S: SimState, f, b, y: float, outcome: String, lost: float) -> void:
++	if lost <= 0.0 or not b.alive or WorldSettle.noTarget(b.landmark):
++		return
++	var by = _sender(S, f)
++	var m: float = massOf(b) * _memory(b)
++	var oc: Dictionary
++	if outcome == "through":
++		if isHouse(b):
++			oc = {"floors": false, "dmg": b.hp, "ratio": 999.0, "outcome": "collapse", "pass": true, "keep": 0.0}
++		else:
++			var probe: Dictionary = outcomeDmg(S, b, y, 1.0)
++			if not probe.floors:
++				oc = outcomeDmg(S, b, y, 2.0 * b.maxhp)
++			elif probe.hit.is_empty():
++				oc = probe
++			else:
++				oc = outcomeDmg(S, b, y, 2.0 * probe.sumS)
++			oc.keep = 0.0
++	else:
++		var held: bool = outcome == "embed"
++		if isHouse(b):
++			oc = {"floors": false, "dmg": lost / m * b.maxhp * 0.5, "ratio": lost / m, "outcome": "crack", "pass": false, "keep": 0.0}
++		else:
++			var pr: Dictionary = outcomeDmg(S, b, y, 1.0)
++			if not pr.floors:
++				oc = outcomeDmg(S, b, y, lost / m * b.maxhp)
++			elif pr.hit.is_empty():
++				return
++			else:
++				var hm: float = float(cfg().heldMul)
++				oc = outcomeDmg(S, b, y, lost / m * hm * pr.sumS0 if (held and hm > 1.0) else lost / m * pr.sumS)
++			oc.pass = false
++			oc.keep = 0.0
++			if held:
++				oc.held = true
++	if int(cfg().repeatMarks) > 0:
++		b.marks += 1
++	var evt: float = f.chainEvt
++	var cx: float = f.x
++	var dir: float = -1.0 if f.vx < 0.0 else 1.0
++	var ap: Dictionary = _applyHit(S, f, b, y, oc, by, evt, cx)
++	if outcome == "through" or ap.text != "":
++		f.splashed.append(MARK_HOUSE if isHouse(b) else MARK_TOWER)
++	_splash(S, f, b, oc.dmg, by, evt, cx, farEdgeAt(b, dir, f.z), dir, false)
++	SimFx.debris(S, f.x, y + 20.0, 6, "#77808f", 500.0)
++
++
++## The body-only hold at a face (an embed): he is stunned for `seconds` and his depth stays where it is, whatever brunt.json lodgeHold says (that key is the meet-off path's: a lodge that freezes the whole fight).
++static func holdBody(S: SimState, f, seconds: float) -> void:
++	f.stunTicks = maxi(f.stunTicks, int(ceil(seconds * 60.0)))
++	f.wallZ = int(ceil(seconds * 60.0))
++
++
+ ## A body that stays on its curve through a building (Encounter's meteor: DirArc steps him itself and calls this; docs/world/building-pass-through.md): `hit`'s building half and none of its fighter half. The
+ ## ladder's outcome for the building (floors, collapse and pancake as `hit` has them), its damage capped at `capShare` of the building's hit points (DirArc's towerShare), the mark, the once-a-launch splash on
+ ## the neighbours and the event Audio, VFX and the camera read, with the text "through" (or the ladder's "collapse" or "pancake"). Nothing of him changes: no velocity or position write, no chain, no lodge, no interior,
+@@ -1733,7 +1844,7 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
+ static func through(S: SimState, f, b, y: float, edge: float, dir: float, capShare: float) -> void:
+ 	if WorldSettle.noTarget(b.landmark):   # RL-243: the meteor passes a barred landmark as it passes air
+ 		return
+-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
++	var by = _sender(S, f)
+ 	var trav: float = f.launchT if f.launchT > 0.0 else 1.0
+ 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
+ 	var tierB: float = tierAt(S, b, tierOf(by, f))
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 31b96f33..275bfe9f 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -139,7 +139,7 @@ static func profile(u: float, d: float, hr: float, steep: float = 1.0) -> float:
+ 
+ ## Repeats escalate (Orb, homework 30; buildings.md section 6.1): an impact on ground already cratered by an impact deepens and widens that crater instead of digging a
+ ## new one beside it. The dig moves to the old crater's centre and its energy rises so the bowl is repeatCraterGrow times the last one's radius (the depth cap, a share of the
+-## radius less the relief already there, then lets it go deeper). After repeatMarks repeats it grows no more. Returns [x, energy]. Behind brunt.json repeatMarks.
++## radius less the relief already there, then lets it go deeper). After repeatCraters repeats it grows no more. Returns [x, energy]. Behind brunt.json repeatCraters (the building's memory, repeatMarks, is its own key).
+ static func _repeat(S: SimState, x: float, energy: float, special: bool, rmul: float = 1.0) -> Array:
+ 	var last = null
+ 	for i in range(S.craters.size() - 1, -1, -1):
+@@ -154,7 +154,7 @@ static func _repeat(S: SimState, x: float, energy: float, special: bool, rmul: f
+ 		if c.cause == "impact" and absf(SimWrap.sdx(c.x, last.x)) < 1.0:
+ 			m += 1
+ 	var cf: Dictionary = WorldBrunt.cfg()
+-	var grow: float = float(cf.repeatCraterGrow) if m <= int(cf.repeatMarks) else 1.0
++	var grow: float = float(cf.repeatCraterGrow) if m <= int(cf.repeatCraters) else 1.0
+ 	var need: float = last.r * grow / (R_BASE * rmul)   # rmul: the material's radius factor (craters.json), which _dig applies again
+ 	need = need * need / (SPECIAL_E_MULT if special else 1.0)
+ 	return [last.x, maxf(energy, need)]
+@@ -206,7 +206,7 @@ static func _digRead(S: SimState, x: float, energy: float, cause, kind: String,
+ 				_gRep = WorldStore.repeatsOf(S, j) + 1
+ 				SimField.strip(S, _gQ[0], _gQ[1], _gQ[2])
+ 				x = SimField.sx
+-	elif kind == "impact" and not meteor and int(WorldBrunt.cfg().repeatMarks) > 0:
++	elif kind == "impact" and not meteor and int(WorldBrunt.cfg().repeatCraters) > 0:
+ 		var rp: Array = _repeat(S, x, energy, special, shape[WorldCraters.S_R] if shape.size() > 0 else 1.0)
+ 		x = rp[0]
+ 		energy = rp[1]
+diff --git a/sim/world/tools/repeat_check.gd b/sim/world/tools/repeat_check.gd
+index 4c4a2806..9130ee0d 100644
+--- a/sim/world/tools/repeat_check.gd
++++ b/sim/world/tools/repeat_check.gd
+@@ -63,7 +63,10 @@ func _run(model: bool) -> void:
+ 	print("--- the energy model and the dash %s" % ("ON (Orb's real path)" if model else "OFF (main before GW1a)"))
+ 	var c: Dictionary = WorldBrunt.cfg()
+ 	ok(WorldBrunt.dataErrors().is_empty(), "brunt.json loads clean (%s)" % str(WorldBrunt.dataErrors()))
+-	ok(int(c.repeatMarks) == 0 and float(c.repeatCraterGrow) == 1.25, "the switch is off in the data (repeatMarks %d), the crater factor 1.25" % int(c.repeatMarks))
++	ok((int(c.repeatMarks) == 0 or int(c.repeatMarks) == 2) and float(c.repeatCraterGrow) == 1.25, "the switch is at 0, or 2 in Orb's state (repeatMarks %d), the crater factor 1.25" % int(c.repeatMarks))
++	ok(int(c.repeatCraters) == 0 or int(c.repeatCraters) == 2, "the crater repeat is its own key, at 0 or 2 (repeatCraters %d): the building's memory does not turn it on" % int(c.repeatCraters))
++	c.repeatMarks = 0   # the off branch below sets it off itself, as the on branch sets it on
++	c.repeatCraters = 0
+ 	# --- off: no mark is kept, the tier is the launch's
+ 	var S0 := fresh(1)
+ 	var h0 = house(S0)
+@@ -115,6 +118,13 @@ func _run(model: bool) -> void:
+ 	Sh.buildings[3].marks = 0
+ 	var hC: String = str(SimHash.stateHash(Sh).gameplay)
+ 	ok(hA != hB and hA == hC, "a mark changes the state hash and none leaves it as it was")
++	# --- ground: the building's memory alone does not repeat a crater (its own key, repeatCraters)
++	var Gk := fresh(1)
++	var Ak = Gk.fighters[1]
++	var k0 = WorldCrater.dig(Gk, 4800.0, 1.0, Ak, "impact", 0.0, 1.0)
++	var k1 = WorldCrater.dig(Gk, 4830.0, 1.0, Ak, "impact", 0.0, 1.0)
++	ok(k0 != null and (k1 == null or k1.r <= k0.r * 1.001), "repeatMarks 2 alone does not repeat a crater: a second impact beside it is today's (the same size or too dented to dig)")
++	c.repeatCraters = 2
+ 	# --- ground: an impact on cratered ground deepens and widens that crater
+ 	var G := fresh(1)
+ 	var X: float = 4800.0
+@@ -135,6 +145,7 @@ func _run(model: bool) -> void:
+ 	ok(radii.size() < 4 or radii[3] <= radii[2] * 1.001, "the third repeat grows it no more (%s)" % str(radii))
+ 	# the same off
+ 	c.repeatMarks = 0
++	c.repeatCraters = 0
+ 	var Go := fresh(1)
+ 	var q0 = WorldCrater.dig(Go, X, 1.0, Go.fighters[1], "impact", 0.0, 1.0)
+ 	var q1 = WorldCrater.dig(Go, X + 30.0, 1.0, Go.fighters[1], "impact", 0.0, 1.0)
+diff --git a/sim/world/tools/strength_take_check.gd b/sim/world/tools/strength_take_check.gd
+new file mode 100644
+index 00000000..2d78c267
+--- /dev/null
++++ b/sim/world/tools/strength_take_check.gd
+@@ -0,0 +1,201 @@
++extends "res://sim/world/tools/check_base.gd"
++# What a building holds against a sent body, and what it takes (World, sim/world/brunt.gd strength, take, holdBody; docs/architecture/projectile-meet.md). From the repo root:
++#   godot --headless --path . --script res://sim/world/tools/strength_take_check.gd -- [--negative-control]
++# strength   a house 1, a low tower 5, a tall tower 15, each less its marks (repeatMarks 2); the class and the lodge's seconds are the brunt's own; and strength is the very number the ladder goes through at:
++#            just under it the ladder holds a body, at it and over it goes through, on a house, a low tower, a tall tower, at the base and the top floors, with the upper-floor share on and off
++# take       through: a house collapses and a tower's covered floors are cleared, as the ladder's own hit does on a twin; embed: a crack or a dent, nothing cleared; bounce: a dent in proportion to what was lost;
++#            a stop takes nothing; a mark for each impact that took energy (not past repeatMarks, none with it 0); it moves no body and sends no building_hit
++# holdBody   stuns for the seconds and holds his depth, with lodgeHold world or body alike
++# The negative control calls "through" a bounce: the through rows must fail.
++
++var fails: int = 0
++var neg: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++func _match(seed: int = 1) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false, "power": true})
++	S.out.fx.clear()
++	return S
++
++
++func _find(S: SimState, kind: String):
++	var lim: float = float(WorldBrunt.cfg().powerLowTowerMaxH)
++	for b in S.buildings:
++		if not b.alive or int(b.row) != 1:
++			continue
++		var house: bool = WorldBrunt.isHouse(b)
++		if (kind == "house" and house) or (kind == "low" and not house and b.h < lim and b.floors >= WorldBrunt.FLOORS_MIN) or (kind == "tall" and not house and b.h >= lim):
++			return b
++	return null
++
++
++func _sp(E: float) -> float:
++	return SimPower.speedUnit * sqrt(E)
++
++
++func _mid(S: SimState, b, k: float) -> float:
++	return WorldStructures.baseY(S, b) + k * WorldBrunt.floorH(b)
++
++
++func _events(S: SimState, kind: String) -> int:
++	var n: int = 0
++	for e in S.out.fx:
++		if e.type == kind:
++			n += 1
++	return n
++
++
++func _word(w: String) -> String:
++	return "bounce" if neg and w == "through" else w
++
++
++func _init() -> void:
++	neg = OS.get_cmdline_user_args().has("--negative-control")
++	WorldPin.arena()
++	var c: Dictionary = WorldBrunt.cfg()
++	var was: int = int(c.repeatMarks)
++	c.repeatMarks = 2
++	var step: float = SimDetMath.pow(SimPower.energyTop, -(SimPower.tierShare / 3.0))
++	var S := _match()
++	var kinds := {"house": _find(S, "house"), "low": _find(S, "low"), "tall": _find(S, "tall")}
++	ok(kinds.house != null and kinds.low != null and kinds.tall != null, "the match has a house, a low tower and a tall tower")
++
++	# --- strength
++	var mass := {"house": 1.0, "low": 5.0, "tall": 15.0}
++	var bad: int = 0
++	for k in kinds:
++		var b = kinds[k]
++		for n in range(3):
++			b.marks = n
++			var want: float = mass[k] * (1.0 if n == 0 else SimDetMath.pow(SimPower.energyTop, -(SimPower.tierShare / 3.0) * float(n)))
++			if absf(WorldBrunt.strength(S, b, _mid(S, b, 0.5)) - want) > 1.0e-9:
++				bad += 1
++		b.marks = 0
++	ok(bad == 0, "strength is the mass (a house 1, a low tower 5, a tall tower 15), less its marks (%d of 9 off)" % bad)
++	ok(WorldBrunt.strengthClass(kinds.house) == 0 and WorldBrunt.strengthClass(kinds.low) == 1 and WorldBrunt.strengthClass(kinds.tall) == 2, "the classes are 0, 1 and 2")
++	ok(WorldBrunt.lodgeSecs(1.0) == float(c.lodgeSeconds[0]) and WorldBrunt.lodgeSecs(4.0) == float(c.lodgeSeconds[3]) and WorldBrunt.lodgeSecs(1.0, true) == float(c.lodgeSpecialSeconds), "the embed's hold is the lodge's seconds by tier")
++
++	var edge: int = 0
++	var rows: int = 0
++	for up in [0, 1]:
++		WorldBrunt._upper = up
++		for k in kinds:
++			var b = kinds[k]
++			for h in [0.2, 2.5, 0.5 * float(b.floors), float(b.floors) - 1.5]:
++				if k == "house" and h != 0.2:
++					continue
++				var y: float = _mid(S, b, h)
++				var s: float = WorldBrunt.strength(S, b, y)
++				for f in [0.5, 0.999, 1.0, 1.001, 2.0]:
++					if s <= 0.0 and f != 1.0:
++						continue
++					rows += 1
++					var oc: Dictionary = WorldBrunt.outcomeOf(S, b, y, _sp(s * f), 1.0)
++					if (s * f >= s) != bool(oc.pass) and absf(s * f - s) > 1.0e-9 * maxf(s, 1.0):
++						edge += 1
++	WorldBrunt._upper = -1
++	ok(edge == 0, "strength is the number the ladder goes through at: under it held, over it through (%d of %d off, upper floors on and off)" % [edge, rows])
++
++	# --- take
++	var A := _match()
++	var Ab = _find(A, "house")
++	var f0 = A.fighters[1]
++	var X0: float = f0.x
++	var Y0: float = f0.y
++	A.out.fx.clear()
++	WorldBrunt.take(A, f0, Ab, _mid(A, Ab, 0.2), _word("through"), 1.0)
++	ok(not Ab.alive and Ab.hp <= 0.0, "through a house: it collapses")
++	ok(f0.x == X0 and f0.y == Y0 and _events(A, "building_hit") == 0 and _events(A, "lodge") == 0, "take moves no body and sends no building_hit or lodge")
++	ok(f0.splashed.has(WorldBrunt.MARK_HOUSE), "a house gone through is on the flight's list")
++
++	var T1 := _match()
++	var T2 := _match()
++	var t1 = _find(T1, "tall")
++	var t2 = _find(T2, "tall")
++	var y1: float = _mid(T1, t1, 0.3 * float(t1.floors))
++	var s1: float = WorldBrunt.strength(T1, t1, y1)
++	WorldBrunt.take(T1, T1.fighters[1], t1, y1, _word("through"), s1)
++	var oc2: Dictionary = WorldBrunt.outcomeOf(T2, t2, y1, _sp(s1 * 4.0), 1.0)
++	WorldBrunt.applyFloors(T2, t2, oc2, T2.fighters[0], 0.0, T2.fighters[1].x, T2.fighters[1], y1)
++	ok(t1.fmask == t2.fmask and t1.hp == t2.hp and t1.alive == t2.alive and t1.fmask != (1 << t1.floors) - 1, "through a tower: the covered floors go as the ladder's own hit does on a twin (mask %d against %d)" % [t1.fmask & 0xffffffff, t2.fmask & 0xffffffff])
++
++	var E1 := _match()
++	var e1 = _find(E1, "tall")
++	var ye: float = _mid(E1, e1, 0.3 * float(e1.floors))
++	var se: float = WorldBrunt.strength(E1, e1, ye)
++	var full: int = e1.fmask
++	WorldBrunt.take(E1, E1.fighters[1], e1, ye, "embed", 0.7 * se)
++	var dmg_e: float = 0.0
++	for v in e1.fdmg:
++		dmg_e += v
++	ok(e1.fmask == full and e1.alive and dmg_e > 0.0, "an embed cracks or dents the tower and clears nothing (damage %.2f)" % dmg_e)
++
++	var B1 := _match()
++	var B2 := _match()
++	var b1 = _find(B1, "tall")
++	var b2 = _find(B2, "tall")
++	var yb: float = _mid(B1, b1, 0.3 * float(b1.floors))
++	var sb: float = WorldBrunt.strength(B1, b1, yb)
++	WorldBrunt.take(B1, B1.fighters[1], b1, yb, "bounce", 0.1 * sb)
++	WorldBrunt.take(B2, B2.fighters[1], b2, yb, "bounce", 0.2 * sb)
++	var d1: float = 0.0
++	var d2: float = 0.0
++	for v in b1.fdmg:
++		d1 += v
++	for v in b2.fdmg:
++		d2 += v
++	ok(b1.fmask == full and d1 > 0.0 and absf(d2 - 2.0 * d1) < 1.0e-4 * d2, "a bounce dents in proportion to the energy lost (%.3f for 0.1, %.3f for 0.2)" % [d1, d2])
++
++	var M := _match()
++	var mb = _find(M, "low")
++	var ym: float = _mid(M, mb, 0.5)
++	var m0: int = mb.marks
++	WorldBrunt.take(M, M.fighters[1], mb, ym, "bounce", 0.05)
++	WorldBrunt.take(M, M.fighters[1], mb, ym, "stop", 0.0)
++	var m1: int = mb.marks
++	WorldBrunt.take(M, M.fighters[1], mb, ym, "bounce", 0.05)
++	WorldBrunt.take(M, M.fighters[1], mb, ym, "bounce", 0.05)
++	ok(m1 == m0 + 1 and mb.marks >= m0 + 3, "each impact that took energy adds a mark, a stop none (%d, %d, %d)" % [m0, m1, mb.marks])
++	c.repeatMarks = 0
++	var M0 := _match()
++	var mb0 = _find(M0, "low")
++	WorldBrunt.take(M0, M0.fighters[1], mb0, _mid(M0, mb0, 0.5), "bounce", 0.05)
++	ok(mb0.marks == 0, "with repeatMarks 0 no mark is kept")
++	c.repeatMarks = 2
++
++	# the strength falls with the marks: a tower that stood a body falls to repeats
++	var R := _match()
++	var rb = _find(R, "low")
++	var n_hits: int = 0
++	var yr: float = _mid(R, rb, 0.3 * float(rb.floors))
++	for i in range(40):
++		if not rb.alive:
++			break
++		WorldBrunt.take(R, R.fighters[1], rb, yr, "embed", 0.7 * WorldBrunt.strength(R, rb, yr))
++		n_hits += 1
++	print("      a low tower hit by embeds of 0.7 of its strength: %s after %d hits (floors standing %d of %d)" % ["gone" if not rb.alive else "still stands", n_hits, WorldBrunt.standingCount(rb) if rb.alive else 0, rb.floors])
++
++	# --- holdBody
++	var H := _match()
++	var hf = H.fighters[1]
++	var lh: String = str(c.lodgeHold)
++	var holds: bool = true
++	for w in ["world", "body"]:
++		c.lodgeHold = w
++		hf.stunTicks = 0
++		hf.wallZ = 0
++		WorldBrunt.holdBody(H, hf, 0.5)
++		holds = holds and hf.stunTicks >= 30 and hf.wallZ == 30
++	c.lodgeHold = lh
++	ok(holds, "holdBody stuns for the seconds and holds his depth, with lodgeHold world or body")
++
++	c.repeatMarks = was
++	print("STRENGTH TAKE: %d check(s) failed%s" % [fails, " (negative control)" if neg else ""])
++	end_check()
+diff --git a/sim/world/tools/strength_take_check.gd.uid b/sim/world/tools/strength_take_check.gd.uid
+new file mode 100644
+index 00000000..511e1f72
+--- /dev/null
++++ b/sim/world/tools/strength_take_check.gd.uid
+@@ -0,0 +1 @@
++uid://c6arc7xchftxk
+diff --git a/sim/world/tools/switchon_check.gd b/sim/world/tools/switchon_check.gd
+index 2e05aee1..65b791be 100644
+--- a/sim/world/tools/switchon_check.gd
++++ b/sim/world/tools/switchon_check.gd
+@@ -51,6 +51,7 @@ func _init() -> void:
+ 	var c: Dictionary = WorldBrunt.cfg()
+ 	c.interiorChain = 1
+ 	c.repeatMarks = 2
++	c.repeatCraters = 2
+ 	var tot := {"ic": 0, "ie": 0, "bad": 0, "bounces": 0, "links": 0, "marks": 0}
+ 	var same: int = 0
+ 	for s in range(1, seeds + 1):
+@@ -65,5 +66,6 @@ func _init() -> void:
+ 	ok(tot.ie <= tot.ic, "no end without a contact before it")
+ 	c.interiorChain = 0
+ 	c.repeatMarks = 0
++	c.repeatCraters = 0
+ 	print("SWITCHON: %d check(s) failed" % fails)
+ 	end_check()
+diff --git a/sim/world/tools/wall_hold_check.gd b/sim/world/tools/wall_hold_check.gd
+index cd547827..8cda4c6d 100644
+--- a/sim/world/tools/wall_hold_check.gd
++++ b/sim/world/tools/wall_hold_check.gd
+@@ -146,7 +146,7 @@ func _run(model: bool) -> void:
+ 	print("--- the energy model and the dash %s" % ("ON (the energy model and the dash on, the staging at launch travel 2.0)" if model else "OFF (main before GW1a)"))
+ 	var c: Dictionary = WorldBrunt.cfg()
+ 	ok(WorldBrunt.dataErrors().is_empty(), "brunt.json loads clean (%s)" % str(WorldBrunt.dataErrors()))
+-	ok(c.lodgeHold == "world" and absf(float(c.wallRebound) - 0.25) < 1.0e-9 and float(c.wallStop) == 1.0 and int(c.wallDepthHold) == 0 and int(c.repeatMarks) == 0, "the data's defaults are today's behaviour (lodgeHold %s, wallRebound %s, wallStop %s, wallDepthHold %s, repeatMarks %s)" % [c.lodgeHold, str(c.wallRebound), str(c.wallStop), str(c.wallDepthHold), str(c.repeatMarks)])
++	ok(c.lodgeHold == "world" and absf(float(c.wallRebound) - 0.25) < 1.0e-9 and float(c.wallStop) == 1.0 and int(c.wallDepthHold) == 0 and (int(c.repeatMarks) == 0 or int(c.repeatMarks) == 2), "the data's defaults are today's behaviour (lodgeHold %s, wallRebound %s, wallStop %s, wallDepthHold %s, repeatMarks %s)" % [c.lodgeHold, str(c.wallRebound), str(c.wallStop), str(c.wallDepthHold), str(c.repeatMarks)])
+ 	var offN: int = 0
+ 	var onN: int = 0
+ 	var offFreeze: float = 0.0
+diff --git a/tools/schemas/biomes-brunt.schema.json b/tools/schemas/biomes-brunt.schema.json
+index 07e71553..85b6b087 100644
+--- a/tools/schemas/biomes-brunt.schema.json
++++ b/tools/schemas/biomes-brunt.schema.json
+@@ -329,7 +329,13 @@
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 4,
+-      "description": "Repeats escalate (Orb, homework 30): 0 off, else the most marks a building counts, each one tier higher for the next send, and the most repeats a crater grows (Game Design: 2)."
++      "description": "Repeats escalate (Orb, homework 30): 0 off, else the most marks a building counts, each one tier higher for the next send (Game Design: 2)."
++    },
++    "repeatCraters": {
++      "type": "integer",
++      "minimum": 0,
++      "maximum": 4,
++      "description": "The old crater repeat on the strip world (gen 1 and 2 worlds): 0 off, else a blow within half a radius of a recent impact crater widens it by repeatCraterGrow, at most this many times. Separate from repeatMarks (the building's memory). The planet's own repeat is craters.json globe.repeats."
+     },
+     "repeatCraterGrow": {
+       "type": "number",
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index e14584f6..5f4ca0d9 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -28,6 +28,7 @@
+     "store_near_check",
+     "store_near_rows_check",
+     "store_batch_check",
++    "strength_take_check",
+     "planner_cost_rows_check",
+     "tier_ratio_check",
+     "upper_floor_check",
+@@ -152,6 +153,7 @@
+     "store_near_check": 13,
+     "store_near_rows_check": 39,
+     "store_batch_check": 40,
++    "strength_take_check": 20,
+     "planner_cost_rows_check": 43,
+     "tier_ratio_check": 3,
+     "upper_floor_check": 18,

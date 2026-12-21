@@ -48,8 +48,9 @@ const BRUNT_KEYS: Dictionary = {   # the defaults: what the file may leave out (
 	# a held slab bounces at interiorBounceSpeed or more between the two tangents (40 and 70 degrees), keeping interiorBounceKeep of the normal speed and interiorBounceTangent
 	# of the along-slab speed; he leaves a tower by the far face into the next link with interiorLinkSpeed or more (buildings.md section 7.3, ruled 2026-10-18)
 	"interiorBounceSpeed": 900.0, "interiorBounceTanMin": 0.8391, "interiorBounceTanMax": 2.7475, "interiorBounceKeep": 0.45, "interiorBounceTangent": 0.8, "interiorLinkSpeed": 900.0,
-	# repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts and the most repeats a crater grows; repeatCraterGrow the radius factor a repeat asks
-	"repeatMarks": 0, "repeatCraterGrow": 1.25,
+	# repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts; repeatCraters 0 off, else the most repeats a crater grows on the strip world (the planet's is craters.json globe.repeats);
+	# repeatCraterGrow the radius factor a repeat asks (the two are separate keys: the building's memory goes on with the walls, the old crater repeat with the strip world's gen 1 and 2)
+	"repeatMarks": 0, "repeatCraters": 0, "repeatCraterGrow": 1.25,
 	# the power model (data/fight/power.json, docs/world/power-world.md): the tower height under which a tower takes its low-tower mass, over it the tall-tower mass
 	"powerLowTowerMaxH": 1200.0,
 }
@@ -619,6 +620,41 @@ static func _upperMass(b, hit: Array) -> float:
 	return float(n) / float(b.floors)
 
 
+## The mass a body has to beat to go through a tower with floors, when the struck floors are only a share of it: the share of the mass, never less than the crown's floor (Game Design, buildings.md: a house's mass, weakened by
+## the tower's own marks as a house would be).
+static func _throughMass(b, m: float, share: float) -> float:
+	var mu: float = m * share
+	if not _noCrown:
+		mu = maxf(mu, float(_absorb().house) * _memory(b))
+	return mu
+
+
+## What a building holds against a body meeting it at height y, in the unit a body's energy is in ((speed / speedUnit) squared): the mass it takes (a house 1, a low tower 5, a tall tower 15) less its marks (_memory), and for a
+## tower with floors the share from the struck floors up (_upperMass, the crown's floor). A body with at least this much goes through (_outcomePower reads the same number). 0 where the floors there are gone: nothing holds him.
+## Pure. The projectile meeting's strength (docs/architecture/projectile-meet.md): SimMeet.decide reads it.
+static func strength(S: SimState, b, y: float) -> float:
+	var m: float = massOf(b) * _memory(b)
+	if isHouse(b):
+		return m
+	var probe: Dictionary = outcomeDmg(S, b, y, 1.0)
+	if not probe.floors:
+		return m
+	if probe.hit.is_empty():
+		return 0.0
+	var share: float = _upperMass(b, probe.hit)
+	return _throughMass(b, m, share) if share < 1.0 else m
+
+
+## The strength class of a building: 0 a house, 1 a low tower, 2 a tall tower or skyscraper (sizeClass).
+static func strengthClass(b) -> int:
+	return sizeClass(b)
+
+
+## An embed's hold in seconds: the lodge's (by the sender's tier, a finisher its own), as the brunt holds a body a wall stops. The body-only hold itself is holdBody.
+static func lodgeSecs(tier: float = 1.0, special: bool = false) -> float:
+	return lodgeSeconds(tier, special)
+
+
 ## The ladder under the power model: a building takes its mass of the body's energy, (spN / speedUnit) squared. A body with at least that much goes through (a house collapses, a tower is punched through) and keeps the root of what is
 ## left; with less it is held, a crack or a dent by how much of the mass it had. No tier, link or punch table is read: the energy is the whole budget, so a send can only go through what it can pay for.
 static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
@@ -640,9 +676,7 @@ static func _outcomePower(S: SimState, b, y: float, spN: float) -> Dictionary:
 		return probe   # its floors there are gone: nothing to hold him
 	var share: float = _upperMass(b, probe.hit)
 	if share < 1.0:   # the mass to beat, and what going through costs him, is from the struck floors up; a held hit's damage below is still read against the whole mass, as before
-		var mu: float = m * share
-		if not _noCrown:   # the crown's floor (Game Design, buildings.md): never less than a house's, weakened by the tower's own marks as a house would be
-			mu = maxf(mu, float(_absorb().house) * _memory(b))
+		var mu: float = _throughMass(b, m, share)
 		through = E >= mu
 		keep = keepAfter(E, mu) if through else 0.0
 	var hm: float = float(cfg().heldMul)
@@ -1522,7 +1556,7 @@ static func _checkRoof(S: SimState, f, b, ox: float, oy: float, dir: float) -> b
 static func roofHit(S: SimState, f, b, y: float, x: float, dir: float) -> void:
 	if WorldSettle.noTarget(b.landmark):
 		return
-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
+	var by = _sender(S, f)
 	var trav: float = f.launchT
 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
 	var tierB: float = tierAt(S, b, tierOf(by, f))
@@ -1588,11 +1622,16 @@ static func tierAt(S: SimState, b, tier: float) -> float:
 	return tier + float(mini(b.marks, m))
 
 
+## Who sent the body: the fighter whose launch it is, else the roster's opponent of it (the one place the brunt names SimRoster.opp).
+static func _sender(S: SimState, f):
+	return f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
+
+
 ## Resolve one hit on building b at height y on the near edge, and what happens to the fighter.
 static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
 	if WorldSettle.noTarget(b.landmark):   # RL-243 (a belt for the paths above): a barred landmark is never struck
 		return
-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
+	var by = _sender(S, f)
 	var trav: float = f.launchT
 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
 	var tierB: float = tierAt(S, b, tierOf(by, f))   # one higher for each mark on this building (repeats escalate)
@@ -1607,17 +1646,10 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
 	var cx: float = f.x
 	# --- apply to the building ---
 	var pancaked: bool = false
-	if oc.floors:
-		var res: Dictionary = applyFloors(S, b, oc, by, evt, cx, f, y)
-		pancaked = res.pancake
-		if res.collapse:
-			hitText = "collapse"
-		elif pancaked:
-			hitText = "pancake"
-	else:
-		WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", cx, evt)
-		if not b.alive:
-			hitText = "collapse"
+	var ap: Dictionary = _applyHit(S, f, b, y, oc, by, evt, cx)
+	pancaked = ap.pancake
+	if ap.text != "":
+		hitText = ap.text
 	# Under the energy model a body held by a tower (less energy than its mass) stays held when his hit brings it down (a collapse is the building's own energy, not his; Game Design, buildings.md, M-03): he holds at the face
 	# for the hold and drops with the rubble at no added speed, and is never carried through at keepHi. With heldMul above 1 (the held hit that can break the covered floors); with 1 nothing changes here
 	var passes: bool = oc.pass or ((hitText == "collapse" or hitText == "pancake") and not (S.powerOn and bool(oc.get("held", false)) and float(cfg().heldMul) > 1.0))
@@ -1726,6 +1758,85 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
 		endFlight(S, f)
 
 
+## The building's half of a hit, as the brunt has it: the floors (punch, crack, dent, the core's wear, the occupants, the pancake) or the whole building's damage. Returns {"text": "collapse" or "pancake" when the hit brought
+## it down, else "", "pancake": whether floors fell}. hit, through and take all call it.
+static func _applyHit(S: SimState, f, b, y: float, oc: Dictionary, by, evt: float, cx: float) -> Dictionary:
+	var text: String = ""
+	var pancaked: bool = false
+	if oc.floors:
+		var res: Dictionary = applyFloors(S, b, oc, by, evt, cx, f, y)
+		pancaked = res.pancake
+		if res.collapse:
+			text = "collapse"
+		elif pancaked:
+			text = "pancake"
+	else:
+		WorldStructures.damageBuilding(S, b, oc.dmg, by, "burst", cx, evt)
+		if not b.alive:
+			text = "collapse"
+	return {"text": text, "pancake": pancaked}
+
+
+## A sent body meets building b at height y and the building takes `lost` (docs/architecture/projectile-meet.md; SimMeet.meet calls it, the decision already made). lost is in the energy unit of strength(). outcome:
+##   "through"      the building takes its strength: a house collapses, a tower is punched through at the floors covered, and its floors fall by the pancake rule or the core wearing out;
+##   "embed"        the held hit: a crack or a dent by lost against the whole mass (heldMul as the held hit has it), the covered floors' occupants spared past heldDeathShare;
+##   "bounce", "glance"   a dent by lost against the whole mass (nothing is cleared);
+##   "stop"         nothing: lost is 0.
+## It runs the floors, the core, the occupants, the marks (one for an impact that takes energy, at most repeatMarks, as a hit marks), the once-a-launch splash on the neighbours and the debris, as the brunt's own hit does. It moves no
+## body, hurts none and sends no building_hit or lodge (SimMeet sends its own; the brunt's legacy building_hit is the meet-off path's). A building gone through is added to the flight's list (f.splashed), as hit does.
+static func take(S: SimState, f, b, y: float, outcome: String, lost: float) -> void:
+	if lost <= 0.0 or not b.alive or WorldSettle.noTarget(b.landmark):
+		return
+	var by = _sender(S, f)
+	var m: float = massOf(b) * _memory(b)
+	var oc: Dictionary
+	if outcome == "through":
+		if isHouse(b):
+			oc = {"floors": false, "dmg": b.hp, "ratio": 999.0, "outcome": "collapse", "pass": true, "keep": 0.0}
+		else:
+			var probe: Dictionary = outcomeDmg(S, b, y, 1.0)
+			if not probe.floors:
+				oc = outcomeDmg(S, b, y, 2.0 * b.maxhp)
+			elif probe.hit.is_empty():
+				oc = probe
+			else:
+				oc = outcomeDmg(S, b, y, 2.0 * probe.sumS)
+			oc.keep = 0.0
+	else:
+		var held: bool = outcome == "embed"
+		if isHouse(b):
+			oc = {"floors": false, "dmg": lost / m * b.maxhp * 0.5, "ratio": lost / m, "outcome": "crack", "pass": false, "keep": 0.0}
+		else:
+			var pr: Dictionary = outcomeDmg(S, b, y, 1.0)
+			if not pr.floors:
+				oc = outcomeDmg(S, b, y, lost / m * b.maxhp)
+			elif pr.hit.is_empty():
+				return
+			else:
+				var hm: float = float(cfg().heldMul)
+				oc = outcomeDmg(S, b, y, lost / m * hm * pr.sumS0 if (held and hm > 1.0) else lost / m * pr.sumS)
+			oc.pass = false
+			oc.keep = 0.0
+			if held:
+				oc.held = true
+	if int(cfg().repeatMarks) > 0:
+		b.marks += 1
+	var evt: float = f.chainEvt
+	var cx: float = f.x
+	var dir: float = -1.0 if f.vx < 0.0 else 1.0
+	var ap: Dictionary = _applyHit(S, f, b, y, oc, by, evt, cx)
+	if outcome == "through" or ap.text != "":
+		f.splashed.append(MARK_HOUSE if isHouse(b) else MARK_TOWER)
+	_splash(S, f, b, oc.dmg, by, evt, cx, farEdgeAt(b, dir, f.z), dir, false)
+	SimFx.debris(S, f.x, y + 20.0, 6, "#77808f", 500.0)
+
+
+## The body-only hold at a face (an embed): he is stunned for `seconds` and his depth stays where it is, whatever brunt.json lodgeHold says (that key is the meet-off path's: a lodge that freezes the whole fight).
+static func holdBody(S: SimState, f, seconds: float) -> void:
+	f.stunTicks = maxi(f.stunTicks, int(ceil(seconds * 60.0)))
+	f.wallZ = int(ceil(seconds * 60.0))
+
+
 ## A body that stays on its curve through a building (Encounter's meteor: DirArc steps him itself and calls this; docs/world/building-pass-through.md): `hit`'s building half and none of its fighter half. The
 ## ladder's outcome for the building (floors, collapse and pancake as `hit` has them), its damage capped at `capShare` of the building's hit points (DirArc's towerShare), the mark, the once-a-launch splash on
 ## the neighbours and the event Audio, VFX and the camera read, with the text "through" (or the ladder's "collapse" or "pancake"). Nothing of him changes: no velocity or position write, no chain, no lodge, no interior,
@@ -1733,7 +1844,7 @@ static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
 static func through(S: SimState, f, b, y: float, edge: float, dir: float, capShare: float) -> void:
 	if WorldSettle.noTarget(b.landmark):   # RL-243: the meteor passes a barred landmark as it passes air
 		return
-	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
+	var by = _sender(S, f)
 	var trav: float = f.launchT if f.launchT > 0.0 else 1.0
 	var spN: float = SimDetMath.hypot(f.vx / trav, f.vy)
 	var tierB: float = tierAt(S, b, tierOf(by, f))

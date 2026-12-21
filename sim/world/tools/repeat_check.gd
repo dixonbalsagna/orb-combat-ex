@@ -63,7 +63,10 @@ func _run(model: bool) -> void:
 	print("--- the energy model and the dash %s" % ("ON (Orb's real path)" if model else "OFF (main before GW1a)"))
 	var c: Dictionary = WorldBrunt.cfg()
 	ok(WorldBrunt.dataErrors().is_empty(), "brunt.json loads clean (%s)" % str(WorldBrunt.dataErrors()))
-	ok(int(c.repeatMarks) == 0 and float(c.repeatCraterGrow) == 1.25, "the switch is off in the data (repeatMarks %d), the crater factor 1.25" % int(c.repeatMarks))
+	ok((int(c.repeatMarks) == 0 or int(c.repeatMarks) == 2) and float(c.repeatCraterGrow) == 1.25, "the switch is at 0, or 2 in Orb's state (repeatMarks %d), the crater factor 1.25" % int(c.repeatMarks))
+	ok(int(c.repeatCraters) == 0 or int(c.repeatCraters) == 2, "the crater repeat is its own key, at 0 or 2 (repeatCraters %d): the building's memory does not turn it on" % int(c.repeatCraters))
+	c.repeatMarks = 0   # the off branch below sets it off itself, as the on branch sets it on
+	c.repeatCraters = 0
 	# --- off: no mark is kept, the tier is the launch's
 	var S0 := fresh(1)
 	var h0 = house(S0)
@@ -115,6 +118,13 @@ func _run(model: bool) -> void:
 	Sh.buildings[3].marks = 0
 	var hC: String = str(SimHash.stateHash(Sh).gameplay)
 	ok(hA != hB and hA == hC, "a mark changes the state hash and none leaves it as it was")
+	# --- ground: the building's memory alone does not repeat a crater (its own key, repeatCraters)
+	var Gk := fresh(1)
+	var Ak = Gk.fighters[1]
+	var k0 = WorldCrater.dig(Gk, 4800.0, 1.0, Ak, "impact", 0.0, 1.0)
+	var k1 = WorldCrater.dig(Gk, 4830.0, 1.0, Ak, "impact", 0.0, 1.0)
+	ok(k0 != null and (k1 == null or k1.r <= k0.r * 1.001), "repeatMarks 2 alone does not repeat a crater: a second impact beside it is today's (the same size or too dented to dig)")
+	c.repeatCraters = 2
 	# --- ground: an impact on cratered ground deepens and widens that crater
 	var G := fresh(1)
 	var X: float = 4800.0
@@ -135,6 +145,7 @@ func _run(model: bool) -> void:
 	ok(radii.size() < 4 or radii[3] <= radii[2] * 1.001, "the third repeat grows it no more (%s)" % str(radii))
 	# the same off
 	c.repeatMarks = 0
+	c.repeatCraters = 0
 	var Go := fresh(1)
 	var q0 = WorldCrater.dig(Go, X, 1.0, Go.fighters[1], "impact", 0.0, 1.0)
 	var q1 = WorldCrater.dig(Go, X + 30.0, 1.0, Go.fighters[1], "impact", 0.0, 1.0)
