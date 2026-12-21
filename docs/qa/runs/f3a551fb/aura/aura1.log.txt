@@ -1,0 +1,25 @@
+Q booted after 26309 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=54 keys=57 wrong=0 (read from the program's own pack)
+Q aura saved choice={"colour":"viridian","pattern":"black_plasma_waves"} aura_pick=true mine={"colour":"viridian","pattern":"black_plasma_waves"}
+Q match mode=solo load_ms=3878 seed=2083569 hordeOn=false bodies=2 p1_ai=false p2_ai=true p2_out=false
+Q aura fighters=PROTAGONIST,RIVAL look_on=true trial_fighter=PROTAGONIST chosen0=true chosen1=false looked0=true looked1=false ev_quads=2
+Q aura slot0 draws the chosen look=true (not the trial's look=false) layers=3
+Q aura[rest] slot=0 chosen=true looked=true lvl_max=0.00 rest|active=false|drawn=false=360
+Q aura[rest] slot=0 states_when_active={}
+Q aura[rest] slot=1 chosen=false looked=false lvl_max=0.00 rest|active=false|drawn=false=360
+Q aura[rest] slot=1 states_when_active={}
+Q aura charge try B held: frames in state charging=0 beamCharge_now=false
+Q aura charge try Y held: frames in state charging=0 beamCharge_now=false
+Q aura charge try RT held: frames in state charging=78
+Q aura[charge] slot=0 chosen=true looked=true lvl_max=1.00 charge|active=false|drawn=false=390 charge|active=false|drawn=true=122 charge|active=true|drawn=true=118 rest|active=false|drawn=false=360
+Q aura[charge] slot=0 states_when_active={"charging":79,"free":8,"locked":31}
+Q aura[charge] slot=1 chosen=false looked=false lvl_max=1.00 charge|active=false|drawn=false=559 charge|active=true|drawn=false=71 rest|active=false|drawn=false=360
+Q aura[charge] slot=1 states_when_active={"free":43,"locked":28}
+Q aura[attack] slot=0 chosen=true looked=true lvl_max=1.00 attack|active=false|drawn=false=264 attack|active=false|drawn=true=733 attack|active=true|drawn=false=2 attack|active=true|drawn=true=501 charge|active=false|drawn=false=390 charge|active=false|drawn=true=122 charge|active=true|drawn=true=118 rest|active=false|drawn=false=360
+Q aura[attack] slot=0 states_when_active={"charging":79,"free":8,"locked":534}
+Q aura[attack] slot=1 chosen=false looked=false lvl_max=1.00 attack|active=false|drawn=false=1323 attack|active=true|drawn=false=177 charge|active=false|drawn=false=559 charge|active=true|drawn=false=71 rest|active=false|drawn=false=360
+Q aura[attack] slot=1 states_when_active={"free":47,"locked":201}
+Q aura[rest2] slot=0 chosen=true looked=true lvl_max=1.00 attack|active=false|drawn=false=428 attack|active=false|drawn=true=833 attack|active=true|drawn=false=2 attack|active=true|drawn=true=537 charge|active=false|drawn=false=390 charge|active=false|drawn=true=122 charge|active=true|drawn=true=118 rest2|active=false|drawn=false=420 rest|active=false|drawn=false=360
+Q aura[rest2] slot=0 states_when_active={"charging":79,"free":8,"locked":570}
+Q aura[rest2] slot=1 chosen=false looked=false lvl_max=1.00 attack|active=false|drawn=false=1577 attack|active=true|drawn=false=223 charge|active=false|drawn=false=559 charge|active=true|drawn=false=71 rest2|active=false|drawn=false=230 rest2|active=true|drawn=false=190 rest|active=false|drawn=false=360
+Q aura[rest2] slot=1 states_when_active={"free":47,"locked":437}

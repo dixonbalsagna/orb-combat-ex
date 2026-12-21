@@ -1,0 +1,121 @@
+## The aura case added to the 790c2477 smoke probe (docs/qa/runs/790c2477/smoke/scripts/q_probe.gd): paste at the end, and add '_aura_step()' after '_mode_step()' in _process
+
+# ------------------------------------------------------------------ the aura check (QA, 2026-12-21; Legal RL-431's condition)
+# Reads, every rendered frame of a local match, whether the chosen aura is DRAWN for each slot (the energy view's rectangle visible and its last-drawn record set) against whether the fighter is
+# charging or attacking by the aura's own rule (VfxAura.is_active). Writes nothing to the sim. Headless: the shader's pixels are not seen, only that the view draws it.
+var _au: Dictionary = {}
+var _au_on: bool = false
+var _au_phase: String = ""
+
+
+func _energy_view():
+	if _main == null or _main.panes.is_empty():
+		return null
+	return _main.panes[0].vfx_layer.energy_view
+
+
+func _aura_step() -> void:
+	if not _au_on or _main == null or not _ready_match():
+		return
+	var S = _main.host.S
+	var ev = _energy_view()
+	if ev == null or ev._quads.is_empty():
+		_au["noview"] = int(_au.get("noview", 0)) + 1
+		return
+	var hub = _main.host.vfx
+	for slot in range(2):
+		var f = S.fighters[slot]
+		var active: bool = VfxAura.is_active(S, f)
+		var st: Dictionary = _au.get_or_add("s%d" % slot, {"since": 9999, "tally": {}, "state_at_active": {}, "viol": [], "chosen": false, "looked": false, "lvl_max": 0.0})
+		if active:
+			st.since = 0
+		else:
+			st.since = int(st.since) + 1
+		var shown: bool = bool(ev._quads[slot].visible)
+		var drew: bool = not (ev.last[slot] as Dictionary).is_empty()
+		var lvl: float = float(hub.aura.level[slot])
+		st.chosen = VfxLookProfile.chosen(slot)
+		st.looked = VfxLookProfile.looked(S, slot)
+		st.lvl_max = maxf(float(st.lvl_max), lvl)
+		var key: String = "%s|active=%s|drawn=%s" % [_au_phase, str(active), str(shown and drew)]
+		st.tally[key] = int(st.tally.get(key, 0)) + 1
+		if active:
+			st.state_at_active[str(f.state)] = int(st.state_at_active.get(str(f.state), 0)) + 1
+		# drawn while idle for longer than the hold and the ease-out can explain (brawl hold 50 + ease-out 24 ticks, a margin on top): a fault
+		if shown and drew and int(st.since) > 140 and st.viol.size() < 12:
+			st.viol.append("%s T=%.1f since_active=%d state=%s lvl=%.2f" % [_au_phase, float(S.T), int(st.since), str(f.state), lvl])
+
+
+func _au_print(tag: String) -> void:
+	for slot in range(2):
+		var st: Dictionary = _au.get("s%d" % slot, {})
+		if st.is_empty():
+			continue
+		var keys: Array = st.tally.keys()
+		keys.sort()
+		var parts: Array = []
+		for k in keys:
+			parts.append("%s=%d" % [k, int(st.tally[k])])
+		print("Q aura[%s] slot=%d chosen=%s looked=%s lvl_max=%.2f %s" % [tag, slot, str(st.chosen), str(st.looked), float(st.lvl_max), " ".join(parts)])
+		print("Q aura[%s] slot=%d states_when_active=%s" % [tag, slot, JSON.stringify(st.state_at_active)])
+		for v in st.viol:
+			print("Q aura VIOLATION slot=%d %s" % [slot, v])
+
+
+func _case_aura() -> void:
+	var pick: Dictionary = {"pattern": "black_plasma_waves", "colour": "viridian"}
+	UiAura.keep(pick)
+	print("Q aura saved choice=%s aura_pick=%s mine=%s" % [JSON.stringify(pick), str(UiData.feature("aura_pick")), JSON.stringify(UiAura.mine())])
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	var S = _main.host.S
+	print("Q aura fighters=%s,%s look_on=%s trial_fighter=%s chosen0=%s chosen1=%s looked0=%s looked1=%s ev_quads=%d" % [str(S.fighters[0].id), str(S.fighters[1].id), str(VfxLookProfile.on()), VfxLookProfile._fighter, str(VfxLookProfile.chosen(0)), str(VfxLookProfile.chosen(1)), str(VfxLookProfile.looked(S, 0)), str(VfxLookProfile.looked(S, 1)), _energy_view()._quads.size()])
+	var want: Dictionary = VfxLookProfile.pack(VfxAuraChoice.catalogue(), VfxAuraChoice.profile_of(pick))
+	var trial: Dictionary = VfxLookProfile.packed()
+	print("Q aura slot0 draws the chosen look=%s (not the trial's look=%s) layers=%d" % [str(VfxLookProfile.packed_for(0) == want), str(VfxLookProfile.packed_for(0) == trial), int(VfxLookProfile.packed_for(0).get("count", 0))])
+	_au_on = true
+	# 1: rest. Nobody of ours touches anything for 6 s (the computer fighter may come and strike; our slot 0 is then the one struck)
+	_au_phase = "rest"
+	await _frames(360)
+	_au_print("rest")
+	# 2: charge. Each way to charge in turn, 1.5 s held, state read each frame
+	_au_phase = "charge"
+	var tried: Array = [["B held", JOY_BUTTON_B], ["Y held", JOY_BUTTON_Y]]
+	for t in tried:
+		_press(0, int(t[1]), true)
+		var seen: int = 0
+		for i in range(90):
+			await get_tree().process_frame
+			if str(S.fighters[0].state) == "charging":
+				seen += 1
+		_press(0, int(t[1]), false)
+		print("Q aura charge try %s: frames in state charging=%d beamCharge_now=%s" % [str(t[0]), seen, str(S.fighters[0].beamCharge != null)])
+		await _frames(120)
+	var e := InputEventJoypadMotion.new()
+	e.device = 0
+	e.axis = JOY_AXIS_TRIGGER_RIGHT
+	e.axis_value = 1.0
+	Input.parse_input_event(e)
+	var seen2: int = 0
+	for i in range(90):
+		await get_tree().process_frame
+		if str(S.fighters[0].state) == "charging":
+			seen2 += 1
+	e.axis_value = 0.0
+	Input.parse_input_event(e)
+	print("Q aura charge try RT held: frames in state charging=%d" % seen2)
+	await _frames(120)
+	_au_print("charge")
+	# 3: attack. The bot flies at the other fighter and strikes
+	_au_phase = "attack"
+	_bots = [0]
+	await _frames(1500)
+	_bots_off()
+	_au_print("attack")
+	# 4: rest again
+	await _frames(300)
+	_au_phase = "rest2"
+	await _frames(420)
+	_au_print("rest2")
+	_au_on = false
+	await _quit_mid_match()
