@@ -38,25 +38,32 @@ Orb's own picture of the first one, 2026-11-14: "scoring a knockback on the oppo
 6. **Ranged attacks are bodies too.** A blast has speed and weight and shoves what it hits by them. It moves an airborne fighter more than a braced one. Shots meet shots. A beam is a push that lasts.
 7. **A beam clash is a place.** The meeting point is somewhere in the world. It moves toward whoever is losing, it tears the ground under it and it throws nearby bodies outward. Orb, 2026-11-27: "beam struggles felt really unintuitive... I still don't think i've won any beam struggles", and wanted them "intuitive, cool, and reliable enough" that players "create these encounters on purpose". The player should know who is winning, and why, from the picture alone.
 
-## What Orb would reject
+## What Orb would reject, and what Orb said about my guesses
 
-- **Prompts.** A button shown on screen, a ring closing, a flash that says now. (It would also be drawing over the fight.)
-- **Homing.** Shots that curve after they leave, or a rush that turns to follow a body it has already missed.
-- **Canned pairs.** A two-fighter animation that takes the pads away and plays both parts. A "team attack" button. An assist call.
-- **Slowing the world to make the window.** The time comes from the arc.
-- **Sends that ignore what the body was doing.** The enemy that drops, snaps to a spot or leaves at a fixed speed whatever hit it.
+Orb answered this list the same day (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`). Two of my guesses were wrong and two were too hard. Orb's words are in quote marks.
+
+- **Prompts: not ruled out.** "not outright rejection, but has to be done tastefully, with option to turn off". Where one sits still has to respect nothing on, over or between the fighters.
+- **Shots that curve: in.** I had homing as a reject. Orb: "actually this is cool". That was about shots. Whether a beam may bend was not asked.
+- **Canned pairs and a team button: a very high bar.** "this one would have to be really impressive or open up some emergent play opportunities I haven't thought of, i'd stay away from this one unless really impressive".
+- **Slowing the world: not now, perhaps for beam struggles.** Orb wants the game's speed tuned first ("still very fast paced"), and "probably don't want it except I'd consider it for beam struggles, would have to be very tastefully done".
+- **The enemy that falls straight down, stops dead or leaves at a fixed speed however it was hit: out.** My first wording was unclear; Orb's reply was "doesn't sound like i'd like it", and it is what Orb complained of on 20 December.
+
+Still my estimate, not yet put to Orb:
+
 - **A set-up only one seat can start,** or one that only works with both players on the same screen.
 - **A locked victim, when the victim is a real fighter.** Against a fighter, a set-up is a gamble: they must have a way out that costs them something.
 - **Side-stepping as the way to line up a shot** (ADR 0014).
 
 ## What should make Orb and Orb 2 shout
 
-1. **The rally.** Three returns between them, each one faster, then a spike that craters a street.
-2. **The clay pigeon.** One lobs a bruiser over the city; the other's charged beam takes it out of the sky and carries it through a tower.
-3. **The far side.** One sends an enemy through a skyscraper; the other is waiting where it comes out.
-4. **The accident.** A body one of them hit flies into the other's beam, and neither meant it.
-5. **The rescue.** One is being piled on; the other knocks an attacker up and off them, and the rescued player finishes it.
-6. **Two beams on one body.** Partners' beams never fight each other, so let them add.
+Orb's replies to the first five are in quote marks (same page).
+
+1. **The rally.** Three returns between them, each one faster, then a spike that craters a street. Orb: "sounds cool, more flashy rallies, more showboating, this will be very good under rule of cool".
+2. **The clay pigeon.** One lobs a bruiser over the city; the other's charged beam takes it out of the sky and carries it through a tower. Orb: "this sounds cool".
+3. **The far side, and the tackle.** One sends an enemy through a skyscraper; the other is waiting where it comes out. Orb turned this into a new ask: "I want the grab to followup on airborne enemies, a fighter collides in a spear-tackle with an enemy launched in an arc just sounds exhilerating". The grab on a flying enemy is a fourth pay-off, asked for by name.
+4. **The accident.** A body one of them hit flies into the other's beam, and neither meant it. Orb: "emergent, could be funny, definitely would fit in with rule of cool".
+5. **Two beams on one body.** Partners' beams never fight each other, so let them add. Orb: "YES cross the beams".
+6. **The rescue.** One is being piled on; the other knocks an attacker up and off them, and the rescued player finishes it.
 7. **Breaking a clash for your partner.** One holds a beam struggle with a strong enemy; the other gets behind it and hits. The clash collapses the enemy's way.
 
 Both players get the credit for a pay-off, and the partner strip is where the one who passed sees how it ended.
