@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, beam clash polish, ranged tuning
 
-Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen).
+Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen). **Fifth cut:** five taste fixes from the stand-in's second look, backed by the EP.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb also asked for beam clash polish, further tuning of the ranged energy attacks, and "emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters".
 
@@ -11,15 +11,15 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 - **One rule for every flying body, and no co-op feature.** A sent body has a place, a speed and a weight (heft). Every blow, blast, beam, building and landing changes that speed by one law (§2). Nothing replaces the speed with a stored value. A co-op attack is two players' ordinary attacks meeting the same flying body.
 - **Four pay-offs, all under the one rule:** the rush and return, the spike, the beam, and **the spear tackle Orb asked for by name.** That's a grab meeting a flying enemy and carrying both bodies on (§5).
 - **No canned team move** unless one is really impressive or opens play nobody has thought of. That's Orb's bar.
-- **One send rule wherever a flying body is struck:** the blow's own send plus the striker's speed along the line, capped at the launch ladder's top for the tier. A body coming at the hitter also keeps 0.6 of its incoming speed, the same 0.6 a wall gives back. So a rush hits harder than a tap, and a rally grows until the cap or the 6th catch ends it.
+- **One send rule wherever a flying body is struck:** the blow's own send plus a share of the striker's speed along the line, capped at the launch ladder's top for the tier. A body coming at the hitter also keeps 0.6 of its incoming speed, the same 0.6 a wall gives back. So a rush hits harder than a tap, and a rally grows until the cap or the 6th catch ends it.
 - **A real pass:** a charged blow toward your partner flies a body 15 to 25 body heights for 2 to 2.5 s. A plain blow still flies today's 1 to 3 bh, so the solo pinball is unchanged.
 - **The window is the flight.** A heavy or charged launch can be hit for its whole flight. From the first catch, the juggle has 6 catches or 2.5 s, as today.
 - **The partner learns a pass is coming without anything drawn over the fighters:**
   - the body's sound, from its side;
   - one pad tick when it comes into reach, once per body per juggle;
   - the partner pointer pulsing at the screen's edge;
-  - Camera easing the picture toward it;
-  - a tasteful prompt at the screen's edge that can be switched off (Orb: prompts aren't banned).
+  - a tasteful prompt at the screen's edge the first few times you're passed to, which can be switched off (Orb: prompts aren't banned).
+  - **Your partner's action never moves your picture.** Camera follows only your own press.
 - **Beam at a flying body (the EP's first question):** it's pushed along the beam's line for as long as it's in the beam. A standing body is worn first, and carried from the tick it breaks.
 - **Beam first.** The beam's touch on a flying body and its lead (C2a with C6, about 2.5M) wait on nothing. The rest of the law sits beside Simulation's `SimMeet` and lands after the projectiles and walls parks. Nothing is built before Orb's notes from tonight's LAN copy.
 
@@ -38,7 +38,7 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 
 | Touch | What it does to the velocity |
 | :--- | :--- |
-| **A blow** (a moving bat) | **The send is the blow's own send plus the striker's speed along the line.** The blow's own send is today's send table for a body at rest (its push ÷ the body's heft). **A body that was coming at the hitter also keeps 0.6 of that incoming speed,** sent back. Hit from behind or across, the send replaces its speed, as today's catch does. So a standing tap is today's catch, and a rushing return or a diving spike hits harder |
+| **A blow** (a moving bat) | **The send is the blow's own send plus a share of the striker's speed along the line** (first value 0.25, Combat's). The blow's own send is today's send table for a body at rest (its push ÷ the body's heft). **A body that was coming at the hitter also keeps 0.6 of that incoming speed,** sent back. Hit from behind or across, the send replaces its speed, as today's catch does. So a standing tap is today's catch, and a rushing return or a diving spike hits harder |
 | **A blast** (a shot) | Its momentum: Δv = the shot's heft × its speed ÷ the body's heft, along the shot's line, added. Then the shot bursts |
 | **A beam** (a push that lasts) | Each tick the body is inside the column: Δv = the stage's force ÷ heft, along the beam's line. A broken body is carried. A standing body is worn by its touch as today, and carried from the tick it breaks |
 | **A building** | `SimMeet`, as ruled (12-19 §2). A pack body bounces back at 0.6: **the same keep as a fist,** so a tower returns a pass the way a partner does |
@@ -48,7 +48,8 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 **The solo game doesn't move.**
 - A blow's push is set so that a body at rest, of a grunt's heft, flies today's distances: a light 1 bh at 60°, a medium 2 at 42°, a heavy 3 at 30°.
 - A bolt's momentum equals a light's push and a charged shot's a medium's. That's today's "a blast carries it on as a blow of its weight", now from the law.
-- **Today's 0.85 a catch goes.** Head-on returns of equal blows from standing hitters grow toward 2.5 times a blow's send: ×1, 1.6, 1.96, 2.18, 2.31. A rushing hitter adds their own speed. The tier's cap or the 6th catch ends the rally.
+- **Today's 0.85 a catch goes.** Head-on returns of equal blows from standing hitters grow toward 2.5 times a blow's send: ×1, 1.6, 1.96, 2.18, 2.31. The tier's cap or the 6th catch ends the rally.
+- **A rush rally climbs visibly before the cap.** A whole flat-out rush (3,500) would hit a 2,500 cap on the first return, so the striker's speed counts at a share. At 0.25, heavies returned by partners who both rush run about 395, 1,510 and 2,170, then the 2,500 cap at the fourth return at tiers 1 and 2. Standing returns climb more slowly: 395, 630, 770, 860. **Combat sets the share and the caps together** so that two or three returns visibly climb before the cap.
 - The up and down strikes, s05 (no rise after a rise), and the slam keep their rules. The slam is the blow law with the line pointing down (§5).
 
 **The test: pay-offs nobody wrote.** Each of these falls out of the table with no line of its own:
@@ -72,6 +73,12 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 | Charged level 3 | about 1,060 | **25 bh** | **2.5 s** | 6.3 bh |
 
 Combat owns the pushes, first values as above.
+
+**Passes may be as rare as clashes.**
+- A level-2 or level-3 charge is spoiled by any blow that lands on the charger, and Pile-On's pack throws plenty.
+- Orb's own sentence starts with a plain knock into the air, not a charge.
+- **A plain up strike may be enough.** By today's numbers a heavy up strike hangs a body about 1.3 s and a medium about 1 s, close by (1.6 and 0.9 bh up). **Combat confirms whether that buys the partner about a second,** and whether the up strike, not the charge, is the everyday pass.
+- QA counts passes tried against passes completed (§10).
 
 **Heft decides what's worth passing, with no rule by kind.**
 - Combat gives each kind a heft: fodder light, bruisers heavy, elites between.
@@ -106,7 +113,7 @@ Combat owns the pushes, first values as above.
 - **Judged at the press.** A press whose meeting comes before the landing claims the catch while the rush flies, as today's slam claim does (`T_JC`). A claim never blocks your partner: their catch lands, and your rush meets the new path if it can.
 - **Pointing at the body: the EP's second question.**
   - A press goes to your kept target. A flying body becomes the press's body when you point at it: **the left stick within its 45° cone, as today, or the right stick's strike toward it** (right-stick strikes are already aimed, Orb 12-18).
-  - **One addition: with no body within your lunge's reach, a plain press goes to a body your partner sent that your rush can meet.** There's nothing else it could have meant, so it's no surprise target (Orb 12-07).
+  - **One addition: with no body within your lunge's reach, a plain press goes to a pass sent your way,** and to nothing else. That's a body your partner sent along your pointer, within 45° (the same test that fires the tell), that your rush can meet. Never any other flying body, however near or far (Orb 12-07: no surprise targets).
   - Orb's notes from tonight's copy show whether players find the left stick. If they don't, Controls' tie-break lever (left stick picks only when you have no target) is the next step.
 - **Bearing decides the line, with no menu.** From the far side, the hit goes back (the rally). From behind, it's carried on. From above, it's spiked. From below, it's an up strike.
 - **From either player's ring** (12-19 §9.7):
@@ -172,8 +179,8 @@ Nothing is drawn on or over the fighters, any prompt sits at the screen's edge a
 | :--- | :--- |
 | **Audio** | **The body's sound, panned to its side:** a whoosh at the send by its speed, and a whistle in flight that grows as it comes into your reach. The rally's hits climb in weight with the closing speed |
 | **Controls** | **One pad tick when a body your partner sent comes into your reach, once per body per juggle,** so a juggle near you doesn't chatter. **It's quieter while you're in a blow of your own,** and a pattern clearly different from the target tap. **None when it can't reach you,** so nothing invites you to what you can't make |
-| **UI** | **The partner pointer** at the screen's edge pulses once when your partner sends a body your way (along the pointer within 45°). The passer aims along their own pointer to pass. **A tasteful prompt, switchable off** (Orb, 21 December: "has to be done tastefully, with option to turn off"): the pay-off's button glyph beside the partner pointer at the screen's edge, once per body per juggle, never on or over a fighter. An Options switch, "Co-op hints", is on by default. Accessibility and Legal read it |
-| **Camera** | **The picture eases toward a body that's coming into your reach.** On one screen, the shared picture already frames the body and both players. The partner inset (12-20 §8) gains one row: the passer sees the pay-off when it isn't in their picture (show-off, weight 2), under the inset's waits. **A body landing outside both pictures is Camera's call.** Game Design's wish: the last toucher sees it land, through the inset if it leaves their picture, and no picture is pulled off its own player's fight |
+| **UI** | **The partner pointer** at the screen's edge pulses once when your partner sends a body your way (along the pointer within 45°). The passer aims along their own pointer to pass. **A tasteful prompt, switchable off** (Orb, 21 December: "has to be done tastefully, with option to turn off"): the pay-off's button glyph beside the partner pointer at the screen's edge, once per body per juggle, never on or over a fighter. **It shows the first few times a player is passed to (first value 3), then stops.** The Options switch "Co-op hints" brings it back for good or turns it off. **No fade:** it appears and goes in one tick, as the beat panel does. Accessibility and Legal read it |
+| **Camera** | **Your partner's action never moves your picture** (Orb called that untenable). It eases toward a body only once **you** have pressed to claim it, as it frames any lunge of yours. The tell stays sound, rumble and the pointer. On one screen, the shared picture already frames the body and both players. The partner inset (12-20 §8) gains one row: the passer sees the pay-off when it isn't in their picture (show-off, weight 2), under the inset's waits. **A body landing outside both pictures is Camera's call.** Game Design's wish: the last toucher sees it land, through the inset if it leaves their picture, and no picture is pulled off its own player's fight |
 | **Narrative** | A call from the setter when a pass leaves with the partner in reach, and one from the payer on the claim, under the bark limits. **Narrative writes the lines under the voice rules;** none is written here |
 | **Accessibility** | Reads that each tell has a route with only sound or only rumble, and that the pointer's pulse is still under Reduce flashing (on by default) |
 
@@ -221,13 +228,14 @@ Sizes are rough, about 1M tokens a session with its gates.
 **QA**, Pile-On, two pads, Orb's state with the coop switch on:
 - with the switch off, or a lone body at rest hit once, every send flies today's distance, byte for byte (the solo pinball unchanged);
 - rallies a run and the longest, reported; returns faster than the one before, reported; speeds over the toucher's tier cap, 0;
-- passes (level 2 or 3, toward a partner) that landed inside the partner's reach, reported;
+- **passes tried against passes completed:** charges (level 2 or 3) and up strikes started toward a partner, against those that landed inside the partner's reach, reported; charges spoiled by a landed blow, reported;
+- your picture moving for a body you hadn't claimed, 0;
 - rushes that missed with no other touch on the body since the press, 0; rushes that turned after the body passed them, 0; rushes spoiled by a teammate's send that carried past or left an opening, 0;
-- presses that went to a body the player hadn't pointed at, wasn't their target, and wasn't the no-other-body case, 0;
+- presses that went to a body the player hadn't pointed at, wasn't their target, and wasn't a pass sent their way (along their pointer within 45°), 0;
 - beams at flying bodies with the stick within one direction: at least 70 in 100 touch at stage 1 from 20 to 40 bh, with today's assist reported beside it; beams that turned after the fire, 0;
 - spikes through a low tower's roof, reported; spike lines more than 20° off down or toward the striker, 0; slam craters against arrival speed, reported, and over the tier's cap, 0;
 - tackles a run, reported; pairs over the cap, 0; a carried body out of view or moving more than 3 bh a tick, 0 (g03); grabs inside the 90-tick lockout, 0;
-- prompts shown with "Co-op hints" off, 0; prompts on or over a fighter, 0;
+- prompts shown with "Co-op hints" off, 0; prompts on or over a fighter, 0; prompts after a player's third pass with the switch at its default, 0;
 - tells with the partner out of reach, 0; tells on unconfirmed ticks online, 0; more than one tell per body per juggle, 0;
 - co-op finishes that didn't pay 2 more than a solo one, 0;
 - `rollback_check`: a rally across a late input, the same on both PCs.
