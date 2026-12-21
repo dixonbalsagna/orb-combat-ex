@@ -37,12 +37,23 @@ So **the director is about half, and the bodies' movement about a third.** Insid
 
 With both (scratch), the tick fell from 2.08 to 1.45 ms (−30%). With 13 bodies it fell from 2.32 to 1.43: the away bodies stopped costing.
 
-## The parked cuts (exact: every hash the same)
+## The two cuts (landed in 9364d5f50; exact: every hash the same)
 
-- **`grant-encounter-bases.patch` (Encounter's, a grant):** the 28 bases are kept once, in Encounter's own form. The values are the same constants, so nothing a match does changes.
-- **`tick-hold.patch` (Simulation's):** a free body's step reads `holdMove` once and hands it to `flightSpeed`. Before, it asked once in `flightSpeed` and again for the kick's steer, on the same tick, with nothing between.
+- **Encounter's bases (a grant):** the 28 bases are kept once, in Encounter's own form. The values are the same constants, so nothing a match does changes.
+- **Simulation's held move:** a free body's step reads `holdMove` once and hands it to `flightSpeed`. Before, it asked once in `flightSpeed` and again for the kick's steer, on the same tick, with nothing between.
 
-**The clean means of the two parked cuts alone** (a tree with no timers, Orb's state) are owed. The first reading was taken while other sessions held the machine at 94 to 100% CPU, so it's void by the house rule and isn't given here. A rerun waits for a quiet machine, and its figures will be added here.
+**The clean timing of the two cuts alone.** Trees with no timers, main at 87d913a1b in Orb's state, before and after the cuts, the same scene as above. Each row is the mean of the runs (three at 9 bodies, two at 13), one Godot process at a time at below-normal priority, run only after the CPU had stayed under 40% for three readings a minute apart (30% before the runs, 40% after). Every run's gameplay hash is the same before and after (9 bodies `9c1db37ed4615dfb`, 13 bodies `2fcfebb4018c53ef`).
+
+| Bodies | | Before (µs) | After (µs) | Change |
+| :--- | :--- | ---: | ---: | ---: |
+| 9 | mean | 1,622 | 1,211 | −25% |
+| | median | 1,413 | 1,037 | −27% |
+| | p95 | 2,431 | 1,938 | −20% |
+| 13 (juggle on) | mean | 1,973 | 1,401 | −29% |
+| | median | 1,788 | 1,252 | −30% |
+| | p95 | 2,889 | 2,160 | −25% |
+
+Run by run, the mean fell 22%, 25% and 29% at 9 bodies, and 28% and 30% at 13. That's more than the bases' 16% above because the held move counts too: each free body's step skips one beam-switch read (about 34 µs), which comes to roughly 8% more with four free bodies. The extra cost of four away bodies fell from about 350 to about 190 µs. The first reading of these cuts, taken while the machine was at 94 to 100% CPU, was void and isn't used. The raw lines are in `docs/sim/runs/9364d5f50/tick-timing/`.
 
 ## What's left after the cuts (scratch, with the beam switches read once too)
 

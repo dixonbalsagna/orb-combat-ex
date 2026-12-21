@@ -1,0 +1,39 @@
+# The clean timing of the tick cuts (Simulation, 2026-12-22)
+# bo = main at 87d913a1b in Orb's state; co = the same with the two cuts (as landed in 9364d5f50).
+# Each run: tt.gd (docs/sim/runs/87d913a1b/tick-cuts/scripts/tt.gd.txt) via tools/godot-run.sh, headless, below-normal priority, one Godot process at a time.
+# Started by quiet.sh (same scripts folder) after three readings a minute apart under 40% CPU.
+
+## CPU readings before the runs (quiet.log, last lines)
+22:39 cpu 48 ok 0
+22:40 cpu 31 ok 1
+22:41 cpu 25 ok 2
+22:42 cpu 13 ok 3
+
+## CPU before and after the queue
+before: cpu 30
+after: cpu 40
+
+## Lanes
+bo_q1: exit 0 in 21 s; FAIL 0; script errors 0
+co_q1: exit 0 in 20 s; FAIL 0; script errors 0
+bo_q2: exit 0 in 20 s; FAIL 0; script errors 0
+co_q2: exit 0 in 19 s; FAIL 0; script errors 0
+bo_q3: exit 0 in 21 s; FAIL 0; script errors 0
+co_q3: exit 0 in 19 s; FAIL 0; script errors 0
+bo_qj1: exit 0 in 23 s; FAIL 0; script errors 0
+co_qj1: exit 0 in 20 s; FAIL 0; script errors 0
+bo_qj2: exit 0 in 21 s; FAIL 0; script errors 0
+co_qj2: exit 0 in 20 s; FAIL 0; script errors 0
+QUEUE DONE
+
+## Timing lines
+bo_q1: TT juggle false bodies 9: tick mean 1593.6 us, median 1390, p95 2312, hash { "gameplay": "9c1db37ed4615dfb" }
+co_q1: TT juggle false bodies 9: tick mean 1248.2 us, median 1080, p95 2027, hash { "gameplay": "9c1db37ed4615dfb" }
+bo_q2: TT juggle false bodies 9: tick mean 1605.5 us, median 1386, p95 2377, hash { "gameplay": "9c1db37ed4615dfb" }
+co_q2: TT juggle false bodies 9: tick mean 1204.6 us, median 1021, p95 1979, hash { "gameplay": "9c1db37ed4615dfb" }
+bo_q3: TT juggle false bodies 9: tick mean 1666.8 us, median 1464, p95 2604, hash { "gameplay": "9c1db37ed4615dfb" }
+co_q3: TT juggle false bodies 9: tick mean 1181.5 us, median 1011, p95 1809, hash { "gameplay": "9c1db37ed4615dfb" }
+bo_qj1: TT juggle true bodies 13: tick mean 2087.3 us, median 1980, p95 3169, hash { "gameplay": "2fcfebb4018c53ef" }
+co_qj1: TT juggle true bodies 13: tick mean 1492.1 us, median 1382, p95 2400, hash { "gameplay": "2fcfebb4018c53ef" }
+bo_qj2: TT juggle true bodies 13: tick mean 1858.4 us, median 1595, p95 2609, hash { "gameplay": "2fcfebb4018c53ef" }
+co_qj2: TT juggle true bodies 13: tick mean 1309.3 us, median 1122, p95 1920, hash { "gameplay": "2fcfebb4018c53ef" }
