@@ -1,6 +1,6 @@
 # The scene comparison for G21 (Tools' plan, 2026-12-21)
 
-For the EP, after Legal's RL-451 and the first complete Windows probe (run 50748280300). **Paper only: nothing here is built.** Made with AI assistance. It replaces the open design in `linux-picture-check.md` for Windows and Mac too (RL-451: "the design carries over") and is one tool for all three programs.
+For the EP, after Legal's RL-451 and the first complete Windows probe (run 50748280300). **Paper only: nothing here is built.** **Updated 2026-12-21 for Legal's RL-463 (the span; section 3b).** Made with AI assistance. It replaces the open design in `linux-picture-check.md` for Windows and Mac too (RL-451: "the design carries over") and is one tool for all three programs.
 
 ## 1. What has to be true (RL-451, RL-298 (3))
 
@@ -27,7 +27,20 @@ You asked for the whole match; this is what it costs, so you and Legal can confi
 
 A cheaper whole-match shape exists and is a better first build: **record the whole match but compare and analyse in chunks as they arrive**, and make the reference capture a second job that starts from the saved match file (a small file of inputs, not pictures; the Linux reading already keeps one for a day). That halves the wall-clock risk and lets a failed reference not cost the recording.
 
-**What I cannot say yet:** whether a match can end earlier. Reaching the end card (and "Save this match") needs the 12:00 backstop or a win or a loss; the recorder also has a `quit` and a `save` reason, so **the pause menu may write the match file partway**. That has to be tried on the runner (it is a probe, a few minutes): it would let a reading end at any minute. If it does, "the whole match the friend would play first" can be defined as **the first N waves**, and N decided by you and Legal.
+**Settled by Legal's RL-463 (section 3b):** the whole match is not required; a stated span counts, and "the first N waves" is not usable (wave 1 alone takes about five minutes at the driver's pace). What remains open is **whether a match can end earlier than the 12:00 backstop**: the recorder has `save` and `quit` reasons, so **the pause menu may write the match file partway**. That has to be tried on the runner (a probe of a few minutes). If it works, the driver can save at each chunk's end, list the events in the saved file (below), and **stop as soon as the span's conditions are met**; if not, it records to the backstop and the span is cut from the whole recording afterwards.
+
+## 3b. The span, as Legal ruled it (RL-463)
+
+1. **Start:** the first frame (the warning, RL-302 (4)).
+2. **Length:** at least **5 minutes of play, 18,000 ticks, after the card closes**, and then **until the run's own event list shows each of: a juggle, a charge to full, a beam, a slam, a hit into a building, a crater, and a body of each kind that has appeared so far.** The latest end is the 12:00 backstop, so a run that never shows them is the whole match. **A kind missing at the backstop is a finding, not a pass.**
+3. **The record** names the span in ticks and the kinds seen **with the tick of each**, and says the reading claims nothing for later minutes or waves.
+4. **The reference** replays the same span from the same match file; the replay's checkpoints must match or the verdict is "could not compare", never a pass.
+5. **Wave 3 on** (speedsters, guards, crowds) may not be reached in that time: if the list shows no speedster and no guard hit, the record **says so** and either starts a second span from a later wave if the setup allows it or **names it unread**; the browser reading at G4 owes the later part.
+6. A chunked run of the whole match is welcome if it fits; then 1 to 3 fall away.
+
+**How it is read without changing the program.** The program that is read must be the one a friend gets (the pack hash), so it prints nothing. **The event list comes from the saved match file**, replayed headless: `tools/flash/match_events.gd` already does this for five moments (beam, clash, signature, building down, knockout). It is extended with the new list: **juggle, charge full, beam, slam, building hit, crater, and each body kind**, each with its first tick, read from the sim's own events (`building_hit` and `crater` exist in `sim/core/fx.gd`; `charge_full` and the pop-slam are the director's events in `sim/director/brawl.gd`; the horde's juggle and body kinds are Encounter's: **I need their exact event names from Encounter, through you**, and will not guess them). The span is then **cut from the recording after the fact**: its end is the later of 18,000 ticks after the card closed and the tick at which the last kind was first seen, up to the backstop.
+
+**What the driver has to do.** The fixed pattern must now **reach** a juggle, a charge to full, a beam, a slam, a building hit and a crater, without seeing anything (open loop). The probe's pattern attacked about twice a second of game time in short windows and felled 4 bodies in 35 s. The new one, to be tried on the runner and judged by the event list: more strikes, the heavy after the light (a heavy breaks a toughened body into a juggle, then further blows and the slam), **a full charge held long enough** (Controls' stage length; I will read it from the data), a beam in the direction of the pack, and **a strong blow on the ground for a crater**. A **building hit** needs a building in the line of a sent body: the pattern cannot choose, so whether this match has a town near the fight is a fact of the setup, **to be read from the first event list** (and if there is none the span's record says "no building near" as a finding, and the remedy is the setup's, not the pattern's).
 
 ## 4. The design
 
@@ -43,7 +56,8 @@ A cheaper whole-match shape exists and is a better first build: **record the who
 
 | Step | Needs | Size |
 | :--- | :--- | :--- |
-| a. chunked analysis and the match-file save in the driver; probe whether the pause menu saves partway | nothing | one session; one dispatch |
+| a. chunked analysis and the match-file save in the driver; probe whether the pause menu saves partway; a pattern that reaches the kinds (judged by the event list) | Encounter's event names for the juggle and the body kinds | one session; two or three short dispatches |
+| a2. `match_events.gd` extended to the RL-463 list, with a self-test on made events | the same names | half a session; no runner |
 | b. `picture-check.mjs` and its self-test | nothing | one session; no runner |
 | c. the reference job (replay and capture) | step a's file; the guarded launcher | one session; two dispatches to size it |
 | d. the controls on a window | Rendering's or VFX's words for buildings hidden and the beam's effect off | one dispatch each |
