@@ -225,7 +225,7 @@ func build(S: SimState) -> void:
 ## screen): each a Callable that returns true when it is done (one that returns false goes again: the ground's meshes,
 ## a chunk a call). Run one after another they are build().
 func build_steps(S: SimState) -> Array:
-	var steps: Array = [_bs_begin.bind(S), _bs_materials, _bs_meshes, _bs_share.bind(S), _bs_setup.bind(S), _bs_copies, _bs_refresh.bind(S)]
+	var steps: Array = [_bs_begin.bind(S), _bs_materials, _bs_meshes, _bs_ground.bind(S), _bs_props.bind(S), _bs_back.bind(S), _bs_share.bind(S), _bs_setup.bind(S), _bs_copies, _bs_refresh.bind(S)]
 	if RenderTileGround.on and S.planetRing is Dictionary and not S.planetRing.is_empty():
 		steps.append(_bs_tiles.bind(S))
 	return steps
@@ -362,11 +362,29 @@ func _bs_meshes() -> bool:
 	return _mesh_jobs.is_empty()
 
 
-func _bs_share(S: SimState) -> bool:
+## The shared build's three long jobs, a step each (they were one step of 0.8 s on a Big planet's 6,954 buildings, QA's 1 s frame:
+## docs/rendering/big-planet-load-stall-2026-12-21.md): the ground's rows, the props, the walls set back. A second pane takes the
+## first's (_bs_share). In this order, as they ran inside _bs_share.
+func _bs_ground(S: SimState) -> bool:
 	if source == null:
 		ground.rebuild(S)
+	return true
+
+
+func _bs_props(S: SimState) -> bool:
+	if source == null:
 		_make_props(S)
+	return true
+
+
+func _bs_back(S: SimState) -> bool:
+	if source == null:
 		_find_back(S)
+	return true
+
+
+func _bs_share(S: SimState) -> bool:
+	if source == null:
 		water_fill.clear()
 		_water_cues.clear()
 		if cover_on:
@@ -1730,38 +1748,43 @@ const COPLANAR_BACK: float = 8.0      # ... and this is enough to tell apart at 
 
 
 func _find_back(S: SimState) -> void:
+	_back = back_of(S, RenderTileGround.on)
+
+
+## _find_back's rule as a function of the buildings alone (render/tools/back_check.gd holds the old sweep and checks this against it on
+## real matches). The neighbours a building's walls can fight are found through bands of front depth: it is compared only with the
+## buildings of its own band and the two beside it (a pair's fronts must be within COPLANAR_BACK * 3), from it along the line as far as
+## the old sweep went (to its first building past the widest one's width, found by a binary search), in the sweep's order. The old
+## sweep compared every building within the widest one's width, whatever its depth: on a Big planet's 6,954 buildings, one of them
+## 6,932 units wide, 1.3 million comparisons, 0.9 s of the match's build (docs/rendering/big-planet-load-stall-2026-12-21.md). The
+## same pairs, appended in the same order, so the result is the old one. Where the bands' reckoning can't hold (a building off the
+## wrapped line, or a line under twice the widest building) it sweeps as it did.
+static func back_of(S: SimState, tiles_on: bool) -> PackedFloat32Array:
 	var n: int = S.buildings.size()
-	_back = PackedFloat32Array()
-	_back.resize(n)
+	var back := PackedFloat32Array()
+	back.resize(n)
 	var x := PackedFloat64Array()
 	var front := PackedFloat64Array()
 	x.resize(n)
 	front.resize(n)
 	var wmax: float = 0.0
+	var on_line: bool = true
 	for bi in range(n):
 		var b = S.buildings[bi]
 		var zd: Vector2 = _depth(b)
-		x[bi] = float(b.g.x) if RenderTileGround.on else b.x   # where _set_building draws it
-		front[bi] = (float(b.g.z) if RenderTileGround.on else zd.x) + 0.5 * zd.y
+		x[bi] = float(b.g.x) if tiles_on else b.x   # where _set_building draws it
+		front[bi] = (float(b.g.z) if tiles_on else zd.x) + 0.5 * zd.y
 		wmax = maxf(wmax, b.w)
+		on_line = on_line and x[bi] >= 0.0 and x[bi] < SimConst.W
 	var by_x: Array = range(n)
 	by_x.sort_custom(func(i, j): return x[i] < x[j] or (x[i] == x[j] and i < j))
 	# Each building's neighbours whose walls overlap its own along the line by more than a unit.
 	var near: Dictionary = {}
-	for ii in range(n):
-		var i: int = by_x[ii]
-		for k in range(1, n):
-			var j: int = by_x[(ii + k) % n]
-			var dx: float = absf(SimWrap.sdx(x[i], x[j]))
-			if dx > wmax:
-				break
-			if dx < 0.5 * (S.buildings[i].w + S.buildings[j].w) - 1.0 and absf(front[i] - front[j]) < COPLANAR_BACK * 3.0:
-				if not near.has(i):
-					near[i] = []
-				if not near.has(j):
-					near[j] = []
-				near[i].append(j)
-				near[j].append(i)
+	if on_line and 2.0 * wmax < SimConst.W:
+		_near_banded(S, x, front, wmax, by_x, near)
+	else:
+		for ii in range(n):
+			_near_sweep(S, x, front, wmax, by_x, ii, near)
 	# The biggest first; each one after it steps back from any bigger neighbour already placed on its line.
 	var order: Array = near.keys()
 	order.sort_custom(func(i, j):
@@ -1780,7 +1803,81 @@ func _find_back(S: SimState) -> void:
 			if not moved:
 				break
 		placed[i] = f
-		_back[i] = front[i] - f
+		back[i] = front[i] - f
+	return back
+
+
+## One pair's test, and its note in both buildings' lists.
+static func _near_pair(S: SimState, x: PackedFloat64Array, front: PackedFloat64Array, i: int, j: int, near: Dictionary) -> void:
+	var dx: float = absf(SimWrap.sdx(x[i], x[j]))
+	if dx < 0.5 * (S.buildings[i].w + S.buildings[j].w) - 1.0 and absf(front[i] - front[j]) < COPLANAR_BACK * 3.0:
+		if not near.has(i):
+			near[i] = []
+		if not near.has(j):
+			near[j] = []
+		near[i].append(j)
+		near[j].append(i)
+
+
+## The old sweep from the building at place ii of the line's order: along the line until one is past the widest building's width.
+static func _near_sweep(S: SimState, x: PackedFloat64Array, front: PackedFloat64Array, wmax: float, by_x: Array, ii: int, near: Dictionary) -> void:
+	var n: int = by_x.size()
+	var i: int = by_x[ii]
+	for k in range(1, n):
+		var j: int = by_x[(ii + k) % n]
+		if absf(SimWrap.sdx(x[i], x[j])) > wmax:
+			break
+		_near_pair(S, x, front, i, j, near)
+
+
+## The sweep through bands of depth (back_of). On the wrapped line in its order the distance ahead only grows, so the old sweep from
+## place ii ran over the `a` buildings within wmax ahead and stopped at the next, unless that one is within wmax behind (it then went
+## all the way round, and so does this, by the old sweep).
+static func _near_banded(S: SimState, x: PackedFloat64Array, front: PackedFloat64Array, wmax: float, by_x: Array, near: Dictionary) -> void:
+	var n: int = by_x.size()
+	var w: float = SimConst.W
+	var bw: float = COPLANAR_BACK * 3.0
+	var xs := PackedFloat64Array()
+	xs.resize(n)
+	var bands: Dictionary = {}   # a band of front depth: the places in the line's order of its buildings, ascending
+	for r in range(n):
+		var i: int = by_x[r]
+		xs[r] = x[i]
+		var bk: int = int(floor(front[i] / bw))
+		if not bands.has(bk):
+			bands[bk] = []
+		bands[bk].append(r)
+	for ii in range(n):
+		var i: int = by_x[ii]
+		var xi: float = xs[ii]
+		var e1: int = xs.bsearch(xi + wmax, false)
+		var a: int = maxi(0, e1 - ii - 1)
+		if e1 >= n:
+			a += mini(ii, xs.bsearch(xi + wmax - w, false))
+		var kstop: int = n
+		if a + 1 <= n - 1:
+			var rs: int = (ii + a + 1) % n
+			if xs[rs] - xi + (w if rs < ii else 0.0) < w - wmax:
+				kstop = a + 1
+		if kstop == n:
+			_near_sweep(S, x, front, wmax, by_x, ii, near)
+			continue
+		var cand: Array = []
+		var b0: int = int(floor(front[i] / bw))
+		for bk in [b0 - 1, b0, b0 + 1]:
+			if not bands.has(bk):
+				continue
+			var ranks: Array = bands[bk]
+			var m: int = ranks.size()
+			var s0: int = ranks.bsearch(ii + 1)
+			for t in range(m):
+				var k: int = (int(ranks[(s0 + t) % m]) - ii + n) % n
+				if k == 0 or k >= kstop:
+					break
+				cand.append(k)
+		cand.sort()
+		for k in cand:
+			_near_pair(S, x, front, i, by_x[(ii + k) % n], near)
 
 
 ## A building's depth: [centre z, footprint depth] from the sim (B1), or the old render-side place if it has none.
