@@ -77,6 +77,16 @@ Budget: **33.3 ms** a frame. The cap is `Engine.max_fps = 30`. At a held 30 fps 
 | 80 ms, delay 3 | 37 to 40 ms | 39 to 42 ms | no |
 | 120 ms, delay 3 | 42 to 45 ms (22 to 24 fps) | 54 to 57 ms (18 fps) | no |
 
+**With the six Pile-On rows on (13 bodies, 12,854 fields, +42%).** Netcode's answer (2026-12-20): the figures above, and the earlier take 0.94 and restore 0.74 ms, were at 9 bodies (no slots). At 13 bodies, here at the floor: take 1.28 ms (+46%), restore 0.99 ms (+32%), sim tick 1.82 ms (+18%); each body is about 955 fields (+0.10 ms a take, +0.06 a restore). On the laptop class (x2.5): take about 3.2, restore about 2.5. Delay 3 still wins and saves every second tick stay right. Folded into the table, at x2.5 and taking the sitting as 9 bodies: the two ticks cost +0.4 ms a frame, the one take a frame +0.85 (the take rises 0.34 ms here), a rollback's restore +0.6, and a re-run tick +18%.
+
+| Light, dense city Pile-On, 13 bodies | Sim and netcode a frame, mean | Frame, mean | Slow frame (sim and netcode p95) | Held 30? |
+|---|---|---|---|---|
+| LAN (floor) | 9.1 to 10.0 ms | 37 to 41 ms | | no |
+| 80 ms, delay 3 | 9.5 to 10.4 ms | 38 to 41 ms | 40 to 43 ms | no |
+| 120 ms, delay 3 | 14.8 to 16 ms | 43 to 47 ms | 56 to 59 ms | no |
+
+The 13 bodies add about 1 to 1.5 ms a frame to the 9-body table; the range is wide because I do not know whether the sitting's floor already held one take a frame (if it did, the add is the smaller one). **The verdict does not change.**
+
 **Does Light hold 30 online?**
 - **A dense city Pile-On: no, at any link, LAN included.** The two sim ticks a frame already cost 8.7 ms there, so Light's frame is about 37 to 40 ms before any rollback. With delay 3 the 80 ms link adds almost nothing (0.4 ms), and the 120 ms link adds 5 ms on the mean and about 17 at its p95. The cap and the two ticks, not the rollback, set the miss at 80 ms.
 - **A duel: yes, with room.** Not measured: Netcode's sitting is the dense Pile-On. A duel's sim tick is about 0.3 to 0.6 ms (October audit, scaled for its smaller state), so its sim and netcode work is about 20 to 35% of the Pile-On figures: about 2 to 3 ms a frame at 80 ms and 3 to 5 at 120 ms, p95 under about 9. With a frame of about 14 to 20 ms before sim, that is about 15 to 24 ms, p95 under 30. **An estimate; a duel sitting from Netcode would settle it.**
