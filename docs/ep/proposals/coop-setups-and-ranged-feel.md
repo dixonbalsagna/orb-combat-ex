@@ -1,10 +1,18 @@
 # Co-op set-ups and ranged energy: what Orb would want to feel (the stand-in, 2026-12-21)
 
-For the EP and for Game Design's paper design. Orb's ask of today reached me through the EP and is not yet in a committed file, so I describe it and do not quote it. Quotes below are Orb's words from `docs/ep/vision.md` and from Game Design's rulings of 20 December. Everything else is my estimate: "I think Orb would want".
+For the EP and for Game Design's paper design. Quotes below are Orb's words from `docs/ep/vision.md`, from Game Design's rulings of 20 December and from `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`. Everything else is my estimate: "I think Orb would want".
+
+Orb's ask, 2026-12-21: "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window."
 
 ## The short answer to Orb's question
 
-**Not as a designed thing.** In Pile-On a broken enemy can be kept in the air and slammed, and a beam breaks what it touches so it can be hit again. Nothing in the rules stops a partner's blow from doing the catching. But every number is sized for one player following their own hit: sends of one to three body heights, arcs mostly under half a body height, a catch window of three quarters of a second. A partner who is any distance away cannot arrive. So co-op attacks can happen by luck at arm's length, and not as a play two people make on purpose.
+**Two of the three can happen today; none was designed as a play for two.** Corrected the same day with Encounter's facts from the build, through the EP:
+
+- **Rush and spike: yes.** Either seat can catch and slam an enemy the other seat put in the air, from up to about 20 body heights away, by pointing the left stick at the body.
+- **Beam it out of the air: no.** A beam passes through a body that is being juggled. A blast does carry one on.
+- **Beam struggles: none in Pile-On.** The enemies there have no beam.
+
+What is still missing is the time. The numbers are sized for one player following their own hit: sends of one to three body heights, arcs mostly under half a body height, a catch window of three quarters of a second. So a partner can reach the body, but only if they were already heading for it. (My first cut of this paragraph said a distant partner could not arrive at all. That was wrong.)
 
 ## The feel in one line
 
