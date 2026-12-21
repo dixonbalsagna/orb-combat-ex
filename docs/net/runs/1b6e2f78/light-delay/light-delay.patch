@@ -1,0 +1,240 @@
+diff --git a/docs/net/light-delay.md b/docs/net/light-delay.md
+new file mode 100644
+index 0000000..586a2ca
+--- /dev/null
++++ b/docs/net/light-delay.md
+@@ -0,0 +1,30 @@
++# A Light copy's input delay (Netcode, 2026-12-20)
++
++On the EP's brief, from Performance's Light budget (`docs/perf/light-setup-2026-12-20.md` §3b).
++
++**The rule.** A Light copy proposes an input delay of 3 ticks at the hello when the link's high round trip (the 75th percentile of its pings) is 80 ms or more:
++- On a LAN, or a faster link, the delay stays at 2.
++- It never asks for 4 on its own account. That's the EP's cap: 4's +33 ms response for both players is too much felt cost, and the rest of the saving comes from Simulation's body slimming.
++- It never lowers what the usual rule picks. A very slow link still gets the delay its rollbacks need, as it does for anyone.
++- Saves stay at every 2 ticks (`NetLan.SAVE_EVERY`). Fewer saves cost more than they save, because a re-run tick costs about two saves.
++
++**Who is a Light copy:** a PC whose frames are capped at 30 or under (`Engine.max_fps`, which Performance's Light setup sets to 30; `NetLan.lightCopy`). That's when a frame runs two ticks and a rollback lands inside it.
++
++**How:**
++- `NetLan.helloOpts` gives the hello `{"light": true}` on such a PC, beside `--lan-delay`'s floor.
++- `NetDelay.choose` applies the rule (`LIGHT_RTT_MS` 80, `LIGHT_DELAY` 3).
++- The hello takes the larger of the two PCs' proposals, as it always has. So the delay is the match's, and **both players feel it: +17 ms at 3.**
++
++**Why 3.** Measured in scratch: a 30 fps PC with a 60 fps partner, a dense Pile-On in Orb's state. The cost is the sim and netcode work in one Light frame, on this PC; about 2.5 times that on the laptop class.
++
++| Link | Delay 2 (mean / p95) | Delay 3 (mean / p95) |
++| :--- | ---: | ---: |
++| 80 ms ping | 5.3 / 6.9 ms, a rollback in 36% of frames | 3.7 / 4.4 ms, 4% |
++| 120 ms ping | 7.3 / 12.2 ms, 58% | 5.7 / 10.4 ms, 42% |
++
++The frame's own two ticks are 3.5 ms of that.
++
++**Checks:** `net/tools/delay_check.gd`.
++- The rule's rows: 2 on a LAN and at 60 ms, 3 at 80 and 120 ms, never above 3 and never below the usual rule across a grid of links and devices, and `maxDelay` holds over it.
++- The wiring: only a 30 fps cap makes a Light copy, and `--lan-delay` is kept beside it. Two handshakes over a 120 ms link, one of them a Light copy's, agree on 3; on a LAN, on 2.
++- Its negative control adds a chooser that drops the Light option, which must be caught.
+diff --git a/net/delay.gd b/net/delay.gd
+index bac79e9..46ccba2 100644
+--- a/net/delay.gd
++++ b/net/delay.gd
+@@ -24,7 +24,13 @@ const FRAME_MS: float = 1000.0 / 60.0
+ const REF_TICK: float = 0.60
+ const REF_SAVE: float = 1.57
+ const REF_RESTORE: float = 2.45
+-const DEFAULTS: Dictionary = {"minDelay": 2, "maxDelay": 8, "share": 0.75, "pct": 75.0, "noSamples": 2}
++const DEFAULTS: Dictionary = {"minDelay": 2, "maxDelay": 8, "share": 0.75, "pct": 75.0, "noSamples": 2, "light": false}
++## A Light copy (opts "light": its frames capped at 30, so a frame runs two ticks and a rollback lands in it; docs/net/light-delay.md) asks
++## for LIGHT_DELAY on a link whose high round trip is LIGHT_RTT_MS or more, and no more than that on its own account: the EP's cap of
++## 2026-12-20, as delay 4's +33 ms response for both players is too much felt cost. It never lowers what the rule above picks (a very slow
++## link still gets the delay its rollbacks need, as for anyone), and a LAN stays at the minimum.
++const LIGHT_RTT_MS: float = 80.0
++const LIGHT_DELAY: int = 3
+ 
+ 
+ ## The device's costs for a speed factor: 1 is the reference, 4 a device four times slower (a phone, an old laptop).
+@@ -37,6 +43,32 @@ static func device(slowdown: float) -> Dictionary:
+ ## ({tick, save, restore} in ms, as device() gives). opts overrides DEFAULTS. Returns {delay, fits, depth (the usual
+ ## worst rollback, ticks), frameMs (its cost), medianMs, highMs, reason}.
+ static func choose(rttMs: Array, dev: Dictionary, opts: Dictionary = {}) -> Dictionary:
++	var r: Dictionary = _choose(rttMs, dev, opts)
++	if opts.get("light", false) == true and float(r.highMs) >= LIGHT_RTT_MS:
++		var o: Dictionary = DEFAULTS.duplicate()
++		o.merge(opts, true)
++		var want: int = mini(LIGHT_DELAY, maxi(maxi(1, int(o.minDelay)), int(o.maxDelay)))
++		if int(r.delay) < want:
++			var oneWayTicks: int = int(ceil(float(r.highMs) * 0.5 / FRAME_MS))
++			var depth: int = maxi(0, oneWayTicks - want)
++			var c: Dictionary = _costs(dev)
++			r.delay = want
++			r.depth = depth
++			r.frameMs = 0.0 if depth == 0 else float(c.restore) + float(depth + 1) * (float(c.tick) + float(c.save))
++			r.reason = "a Light copy on a %.0f ms link: %d" % [float(r.highMs), want]
++	return r
++
++
++## The device's costs as the rule reads them (a missing or bad number is the reference's).
++static func _costs(dev: Dictionary) -> Dictionary:
++	var out: Dictionary = {}
++	for k in [["tick", REF_TICK], ["save", REF_SAVE], ["restore", REF_RESTORE]]:
++		var v = dev.get(k[0], k[1])
++		out[k[0]] = float(v) if (v is float or v is int) and is_finite(float(v)) else float(k[1])
++	return out
++
++
++static func _choose(rttMs: Array, dev: Dictionary, opts: Dictionary = {}) -> Dictionary:
+ 	var o: Dictionary = DEFAULTS.duplicate()
+ 	o.merge(opts, true)
+ 	var lo: int = maxi(1, int(o.minDelay))
+diff --git a/net/lan.gd b/net/lan.gd
+index f654950..c020b68 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -322,6 +322,29 @@ static func tune(sess: NetSession, host: NetHost) -> void:
+ 		host.sync.every = SYNC_EVERY
+ 
+ 
++const LIGHT_FPS: int = 30   # Performance's Light setup caps the frame at this (Engine.max_fps 30): a frame runs two ticks and a rollback lands in it
++static var lightForce: int = -1   # tests only: 1 a Light copy, 0 not; -1 the engine's frame cap says
++
++
++## Whether this PC is a Light copy for the hello's delay (docs/net/light-delay.md): its frames are capped at LIGHT_FPS or under.
++static func lightCopy() -> bool:
++	if lightForce >= 0:
++		return lightForce == 1
++	return Engine.max_fps > 0 and Engine.max_fps <= LIGHT_FPS
++
++
++## The hello's delay options for this PC (NetDelay.choose's opts): --lan-delay's floor, a test's (on a LAN the chooser always says 2, as
++## nothing is predicted there; the larger proposal wins, so one PC asking is enough), and a Light copy's rule: NetDelay.LIGHT_DELAY on a
++## link of NetDelay.LIGHT_RTT_MS and up, and no more on its own account.
++static func helloOpts(args_: Dictionary) -> Dictionary:
++	var o: Dictionary = {}
++	if args_.has("lan-delay"):
++		o["minDelay"] = int(args_["lan-delay"])
++	if lightCopy():
++		o["light"] = true
++	return o
++
++
+ ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
+ ## Before this PC's match has run a tick, the game is held by its card (the waiting card, the warning, the match-over card: UI's start menu and pause
+ ## menu hold the sim, as main.gd's _hold_for_overlay does), not paused in a match: the link and the hello go on and nothing is said, so the friend's
+@@ -424,8 +447,7 @@ func _open() -> void:
+ 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
+ 	shareMatch(not args.has("lan-join"))
+ 	holdForWarning()
+-	if args.has("lan-delay"):
+-		net.hs.opts = {"minDelay": int(args["lan-delay"])}   # on a LAN the chooser always says 2, as nothing is predicted there. The larger proposal wins, so one PC asking is enough
++	net.hs.opts = helloOpts(args)   # --lan-delay's floor, and a Light copy's rule
+ 	net.configure = setUp
+ 
+ 
+diff --git a/net/loopback.gd b/net/loopback.gd
+index 4501c7d..ee4b57a 100644
+--- a/net/loopback.gd
++++ b/net/loopback.gd
+@@ -139,7 +139,7 @@ static func make(matchSeed: int, setup: Dictionary, profile: Dictionary, delay:
+ ## device: {delay, proposals: [peer 0's, peer 1's], rttMedian: [ms, ms], frames, failed}. Its links are its own (other
+ ## seeds), so a check can run the match on make()'s links at the agreed delay. keys gives each peer its own match key,
+ ## and pickLarger = false breaks the rule (both for tests only).
+-static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSeed: int, keys: Array = [], pickLarger: bool = true) -> Dictionary:
++static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSeed: int, keys: Array = [], pickLarger: bool = true, opts: Array = []) -> Dictionary:
+ 	var skew: float = float(profile.get("skew", 0.5))
+ 	var ls: Array = []
+ 	for k in range(2):
+@@ -150,6 +150,8 @@ static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSee
+ 	for k in range(2):
+ 		hss.append(NetHandshake.new(keys[k] if keys.size() == 2 else matchKey, devices[k]))
+ 		hss[k].pickLarger = pickLarger   # tests only
++		if opts.size() == 2:
++			hss[k].opts = opts[k]   # each peer's NetDelay.choose options (a Light copy's, NetLan.helloOpts)
+ 	var t: float = 0.0
+ 	var f: int = 0
+ 	while f < 600:
+diff --git a/net/tools/delay_check.gd b/net/tools/delay_check.gd
+index 41be57c..35a3a6a 100644
+--- a/net/tools/delay_check.gd
++++ b/net/tools/delay_check.gd
+@@ -1,8 +1,10 @@
+ extends SceneTree
+ ## Tests for adaptive input delay (net/delay.gd, docs/net/rollback.md section 9). NetDelay.choose is a pure function, so
+ ## these are table cases and properties over a grid of links and devices, with no sim. Exit 0 only if every case passes.
+-## --negative-control runs the same properties against two broken choosers (one ignores the device, one reads only the
+-## first sample) and passes only if the tests catch both.
++## --negative-control runs the same properties against three broken choosers (one ignores the device, one reads only the
++## first sample, one ignores a Light copy's option) and passes only if the tests catch all three.
++## A Light copy (docs/net/light-delay.md): delay 3 on a link of 80 ms and up, never 4 on its own account, never lower than the rule; and, in
++## the plain run, NetLan.helloOpts gives the option only to a PC whose frames are capped at 30, and two handshakes agree on 3 at 120 ms.
+ ##   godot --headless --path . --script res://net/tools/delay_check.gd -- [--negative-control]
+ # horde-default: no match is started here; NetLoopback is read only for its table of link profiles
+ 
+@@ -17,6 +19,7 @@ func _init() -> void:
+ 		var broken: Dictionary = {
+ 			"ignores the device": func(r: Array, dev: Dictionary, o: Dictionary = {}) -> Dictionary: return NetDelay.choose(r, NetDelay.device(1.0), o),
+ 			"reads one sample": func(r: Array, dev: Dictionary, o: Dictionary = {}) -> Dictionary: return NetDelay.choose(r.slice(0, 1), dev, o),
++			"ignores a Light copy": _noLight,
+ 		}
+ 		quiet = true
+ 		for name in broken:
+@@ -32,10 +35,18 @@ func _init() -> void:
+ 	print("Orb Combat EX adaptive input delay check   Godot %s" % Engine.get_version_info().string)
+ 	_all()
+ 	_table()
++	_lightWiring()
+ 	print("%s  %d failure(s)" % ["PASS" if failures == 0 else "FAIL", failures])
+ 	quit(0 if failures == 0 else 1)
+ 
+ 
++## The negative control's third chooser: a Light copy's option dropped on the way in.
++func _noLight(r: Array, dev: Dictionary, o: Dictionary = {}) -> Dictionary:
++	var o2: Dictionary = o.duplicate()
++	o2.erase("light")
++	return NetDelay.choose(r, dev, o2)
++
++
+ func _expect(cond: bool, what: String) -> void:
+ 	if not cond:
+ 		failures += 1
+@@ -113,6 +124,41 @@ func _all() -> void:
+ 	_expect(int(_d(_link(400.0, 40.0), 8.0, {"maxDelay": 5}).delay) == 5, "maxDelay 5 is honoured")
+ 	# a bad device speed does not break it
+ 	_expect(int(_d(clean, NAN).delay) == int(_d(clean, 1.0).delay), "a NaN slowdown counts as the reference device")
++	# a Light copy (frames capped at 30): delay 3 from an 80 ms link, never 4 on its own account, never lower than the rule
++	var L: Dictionary = {"light": true}
++	_expect(int(_d(_link(0.0, 0.0), 1.0, L).delay) == 2, "a Light copy on a LAN keeps the minimum, 2")
++	_expect(int(_d(_link(60.0, 10.0), 1.0, L).delay) == 2, "a Light copy on a 60 ms link keeps 2")
++	_expect(int(_d(_link(80.0, 24.0), 1.0, L).delay) == 3, "a Light copy on p80j asks for 3")
++	_expect(int(_d(_link(120.0, 40.0), 1.0, L).delay) == 3, "a Light copy on p120 asks for 3, not 4 (the EP's cap)")
++	_expect(String(_d(_link(120.0, 40.0), 1.0, L).reason).begins_with("a Light copy"), "the answer says the Light rule raised it")
++	_expect(int(_d(_link(120.0, 40.0), 1.0, {"light": true, "maxDelay": 2}).delay) == 2, "maxDelay holds over the Light rule")
++	for slow in [1.0, 4.0]:
++		for ping in [0.0, 40.0, 80.0, 120.0, 200.0, 300.0, 400.0]:
++			var plain: int = int(_d(_link(ping, ping * 0.15), slow).delay)
++			var lit: int = int(_d(_link(ping, ping * 0.15), slow, L).delay)
++			_expect(lit >= plain and lit <= maxi(plain, NetDelay.LIGHT_DELAY), "a Light copy at %.0f ms (x%.1f) takes %d: never lower than the rule's %d, never above 3 on its own" % [ping, slow, lit, plain])
++
++
++## A Light copy's option reaches the hello: NetLan.helloOpts gives it only to a PC whose frames are capped at 30 (Engine.max_fps), keeps
++## --lan-delay's floor, and two handshakes over a 120 ms link, one of them a Light copy's, agree on 3; on a LAN, on 2.
++func _lightWiring() -> void:
++	var was: int = Engine.max_fps
++	Engine.max_fps = 0
++	_expect(not NetLan.lightCopy() and not NetLan.helloOpts({}).has("light"), "an uncapped PC is not a Light copy")
++	Engine.max_fps = 60
++	_expect(not NetLan.lightCopy(), "a PC capped at 60 is not a Light copy")
++	Engine.max_fps = 30
++	_expect(NetLan.lightCopy() and NetLan.helloOpts({}).get("light") == true, "a PC capped at 30 is a Light copy, and its hello says so")
++	var both: Dictionary = NetLan.helloOpts({"lan-delay": "4"})
++	_expect(both.get("minDelay") == 4 and both.get("light") == true, "--lan-delay's floor is kept beside the Light option")
++	Engine.max_fps = was
++	var dev: Array = [NetDelay.device(1.0), NetDelay.device(1.0)]
++	var slow := NetLoopback.agree("k", NetLoopback.PROFILES.p120, dev, 5, [], true, [{}, {"light": true}])
++	_expect(slow.failed == "" and int(slow.delay) == 3, "two hellos over p120, one a Light copy's, agree on 3 (got %s)" % str(slow.get("delays")))
++	var plain := NetLoopback.agree("k", NetLoopback.PROFILES.p120, dev, 5, [], true, [{}, {}])
++	_expect(plain.failed == "" and int(plain.delay) == 2, "the same with no Light copy agree on 2")
++	var lan := NetLoopback.agree("k", NetLoopback.PROFILES.lan, dev, 5, [], true, [{"light": true}, {"light": true}])
++	_expect(lan.failed == "" and int(lan.delay) == 2, "two Light copies on a LAN agree on 2")
+ 
+ 
+ ## The delays it picks for the network profiles the loopback tests (printed for the doc), checked against the bench:

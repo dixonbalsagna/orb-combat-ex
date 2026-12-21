@@ -1,0 +1,4 @@
+  caught  ignores the device: 4 failing case(s)
+  caught  reads one sample: 1 failing case(s)
+  caught  ignores a Light copy: 3 failing case(s)
+PASS  negative control: 3 of 3 broken choosers caught

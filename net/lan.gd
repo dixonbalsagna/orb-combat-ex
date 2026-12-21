@@ -322,6 +322,29 @@ static func tune(sess: NetSession, host: NetHost) -> void:
 		host.sync.every = SYNC_EVERY
 
 
+const LIGHT_FPS: int = 30   # Performance's Light setup caps the frame at this (Engine.max_fps 30): a frame runs two ticks and a rollback lands in it
+static var lightForce: int = -1   # tests only: 1 a Light copy, 0 not; -1 the engine's frame cap says
+
+
+## Whether this PC is a Light copy for the hello's delay (docs/net/light-delay.md): its frames are capped at LIGHT_FPS or under.
+static func lightCopy() -> bool:
+	if lightForce >= 0:
+		return lightForce == 1
+	return Engine.max_fps > 0 and Engine.max_fps <= LIGHT_FPS
+
+
+## The hello's delay options for this PC (NetDelay.choose's opts): --lan-delay's floor, a test's (on a LAN the chooser always says 2, as
+## nothing is predicted there; the larger proposal wins, so one PC asking is enough), and a Light copy's rule: NetDelay.LIGHT_DELAY on a
+## link of NetDelay.LIGHT_RTT_MS and up, and no more on its own account.
+static func helloOpts(args_: Dictionary) -> Dictionary:
+	var o: Dictionary = {}
+	if args_.has("lan-delay"):
+		o["minDelay"] = int(args_["lan-delay"])
+	if lightCopy():
+		o["light"] = true
+	return o
+
+
 ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
 ## Before this PC's match has run a tick, the game is held by its card (the waiting card, the warning, the match-over card: UI's start menu and pause
 ## menu hold the sim, as main.gd's _hold_for_overlay does), not paused in a match: the link and the hello go on and nothing is said, so the friend's
@@ -424,8 +447,7 @@ func _open() -> void:
 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
 	shareMatch(not args.has("lan-join"))
 	holdForWarning()
-	if args.has("lan-delay"):
-		net.hs.opts = {"minDelay": int(args["lan-delay"])}   # on a LAN the chooser always says 2, as nothing is predicted there. The larger proposal wins, so one PC asking is enough
+	net.hs.opts = helloOpts(args)   # --lan-delay's floor, and a Light copy's rule
 	net.configure = setUp
 
 

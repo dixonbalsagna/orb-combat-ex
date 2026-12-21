@@ -139,7 +139,7 @@ static func make(matchSeed: int, setup: Dictionary, profile: Dictionary, delay: 
 ## device: {delay, proposals: [peer 0's, peer 1's], rttMedian: [ms, ms], frames, failed}. Its links are its own (other
 ## seeds), so a check can run the match on make()'s links at the agreed delay. keys gives each peer its own match key,
 ## and pickLarger = false breaks the rule (both for tests only).
-static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSeed: int, keys: Array = [], pickLarger: bool = true) -> Dictionary:
+static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSeed: int, keys: Array = [], pickLarger: bool = true, opts: Array = []) -> Dictionary:
 	var skew: float = float(profile.get("skew", 0.5))
 	var ls: Array = []
 	for k in range(2):
@@ -150,6 +150,8 @@ static func agree(matchKey: String, profile: Dictionary, devices: Array, linkSee
 	for k in range(2):
 		hss.append(NetHandshake.new(keys[k] if keys.size() == 2 else matchKey, devices[k]))
 		hss[k].pickLarger = pickLarger   # tests only
+		if opts.size() == 2:
+			hss[k].opts = opts[k]   # each peer's NetDelay.choose options (a Light copy's, NetLan.helloOpts)
 	var t: float = 0.0
 	var f: int = 0
 	while f < 600:

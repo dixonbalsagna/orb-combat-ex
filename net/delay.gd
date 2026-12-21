@@ -24,7 +24,13 @@ const FRAME_MS: float = 1000.0 / 60.0
 const REF_TICK: float = 0.60
 const REF_SAVE: float = 1.57
 const REF_RESTORE: float = 2.45
-const DEFAULTS: Dictionary = {"minDelay": 2, "maxDelay": 8, "share": 0.75, "pct": 75.0, "noSamples": 2}
+const DEFAULTS: Dictionary = {"minDelay": 2, "maxDelay": 8, "share": 0.75, "pct": 75.0, "noSamples": 2, "light": false}
+## A Light copy (opts "light": its frames capped at 30, so a frame runs two ticks and a rollback lands in it; docs/net/light-delay.md) asks
+## for LIGHT_DELAY on a link whose high round trip is LIGHT_RTT_MS or more, and no more than that on its own account: the EP's cap of
+## 2026-12-20, as delay 4's +33 ms response for both players is too much felt cost. It never lowers what the rule above picks (a very slow
+## link still gets the delay its rollbacks need, as for anyone), and a LAN stays at the minimum.
+const LIGHT_RTT_MS: float = 80.0
+const LIGHT_DELAY: int = 3
 
 
 ## The device's costs for a speed factor: 1 is the reference, 4 a device four times slower (a phone, an old laptop).
@@ -37,6 +43,32 @@ static func device(slowdown: float) -> Dictionary:
 ## ({tick, save, restore} in ms, as device() gives). opts overrides DEFAULTS. Returns {delay, fits, depth (the usual
 ## worst rollback, ticks), frameMs (its cost), medianMs, highMs, reason}.
 static func choose(rttMs: Array, dev: Dictionary, opts: Dictionary = {}) -> Dictionary:
+	var r: Dictionary = _choose(rttMs, dev, opts)
+	if opts.get("light", false) == true and float(r.highMs) >= LIGHT_RTT_MS:
+		var o: Dictionary = DEFAULTS.duplicate()
+		o.merge(opts, true)
+		var want: int = mini(LIGHT_DELAY, maxi(maxi(1, int(o.minDelay)), int(o.maxDelay)))
+		if int(r.delay) < want:
+			var oneWayTicks: int = int(ceil(float(r.highMs) * 0.5 / FRAME_MS))
+			var depth: int = maxi(0, oneWayTicks - want)
+			var c: Dictionary = _costs(dev)
+			r.delay = want
+			r.depth = depth
+			r.frameMs = 0.0 if depth == 0 else float(c.restore) + float(depth + 1) * (float(c.tick) + float(c.save))
+			r.reason = "a Light copy on a %.0f ms link: %d" % [float(r.highMs), want]
+	return r
+
+
+## The device's costs as the rule reads them (a missing or bad number is the reference's).
+static func _costs(dev: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for k in [["tick", REF_TICK], ["save", REF_SAVE], ["restore", REF_RESTORE]]:
+		var v = dev.get(k[0], k[1])
+		out[k[0]] = float(v) if (v is float or v is int) and is_finite(float(v)) else float(k[1])
+	return out
+
+
+static func _choose(rttMs: Array, dev: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	var o: Dictionary = DEFAULTS.duplicate()
 	o.merge(opts, true)
 	var lo: int = maxi(1, int(o.minDelay))
