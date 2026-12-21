@@ -81,15 +81,16 @@ function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UI
 # a tap lasts two pictures, so the game sees the key down in at least one of its own frames
 function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
 # until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
-function Settle([int]$polls) {
-  $same = 0; $last = ''
-  while ($same -lt $polls) {
+function Settle([int]$frames) {
+  # counted in the game's own frames: the movie writer keeps the game's time (60 a second) however slowly the runner draws them, so a card that fades in over a second is 60 frames, not 1 second of the runner's clock (probe round 3 pressed a key during such a stretch)
+  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''
+  while ($run -lt $frames) {
     Need-Alive 'while the screen was settling'
     if (Over-Time) { return $false }
-    Start-Sleep -Seconds 1
-    $now = ''; if ((Count) -ge 30) { $now = Newest }
-    if ($now -ne '' -and $now -eq $last) { $same++ } else { $same = 0 }
-    $last = $now
+    Pulse 'waiting for the screen to settle'
+    $f = Files
+    while ($idx -lt $f.Length - 1) { $sg = Sig $f[$idx]; if ($sg -eq $lastSig) { $run++ } else { $run = 1; $lastSig = $sg }; $idx++ }
+    Start-Sleep -Milliseconds 500
   }
   return $true
 }
@@ -131,22 +132,22 @@ $p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStanda
 Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
 $exit = 0
 try {
-  if (-not (Settle 8)) { throw 'no screen ever held still: there was no first screen to answer' }
+  if (-not (Settle 120)) { throw 'no screen ever held still: there was no first screen to answer' }
   $menu = (Count) - 2
   Step 'the first screen held still (the list of modes)'
   $said = Select-String -LiteralPath $log -Pattern 'Movie Maker mode enabled' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -First 1
   Write-Host ("the program's own line: " + $(if ($said) { $said.Line } else { 'none (no "Movie Maker mode enabled" line)' }))
   if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
-  [void](Settle 5)
+  [void](Settle 90)
   $warning = (Count) - 2
   Step 'Against the computer chosen: the setup screen with the flashing warning'
   if (-not (Key 'UP' 4)) { throw 'the setup screen did not answer' }
-  [void](Settle 3)
+  [void](Settle 60)
   if (-not (Key 'UP' 3)) { throw 'the setup screen did not answer' }
-  [void](Settle 3)
+  [void](Settle 60)
   $pressed = Count
   if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
-  [void](Settle 5)
+  [void](Settle 90)
   if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
   $closed = Get-Date
   # probe round 3 (the screen was ONE still picture for 12 minutes while the program drew 6 frames a second at full processor): the screen is waiting for something. After a minute press Escape once more (a pause menu, if that is what it is, closes), after another minute Enter once (a card's button), and say what each did

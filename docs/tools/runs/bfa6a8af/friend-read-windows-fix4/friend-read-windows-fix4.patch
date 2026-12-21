@@ -1,0 +1,122 @@
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index cec29a817..650d85298 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { extraFileProblems, manifestOf, packListHash } from '../desktop-package.mjs';
+ import { LAN_KIT } from '../desktop-local-build.mjs';
+-import { measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
++import { cellMeans, cellsCompare, measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ const ROOT = join(HERE, '..', '..');
+@@ -124,6 +124,7 @@ check("a run of the checks on empty input is not a failure: every printf piped t
+ }
+ check('a hung program cannot run for hours: the driver step has its own time limit of an hour or less, the script a total limit passed in, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 60; })() && /-MaxSeconds (\d+)/.test(code) && Number(/-MaxSeconds (\d+)/.exec(code)[1]) <= 3600 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
+ check("a stuck screen is measured, not guessed: steps.txt's frame numbers are read, the workflow prints numbers for them before the motion check, and the driver presses Escape then Enter once, a minute apart, and says so", JSON.stringify(stepFrames('    step: ESC changed the picture (sent 1 time(s)) (frame 471, second 164)\nnot a step line\n    step: the first screen held still (the list of modes) (frame 343, second 77)')) === '[{"what":"ESC changed the picture (sent 1 time(s))","frame":471},{"what":"the first screen held still (the list of modes)","frame":343}]' && code.indexOf('friend-program-read.mjs steps') > 0 && code.indexOf('friend-program-read.mjs steps') < code.indexOf('motion.mjs') && /\$unstick = @\('ESC', 'ENTER'\)/.test(psCode) && /pressing \$uk once to see what the screen waits for/.test(psCode));
++check('two pictures are compared as cell numbers: the same picture differs nowhere, the same one dimmed to 70 per cent reads 0.7 as bright, and a different picture differs in many cells', (() => { const img = (w, h, f) => { const data = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { const v = f(i % w, Math.floor(i / w)); data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255; } return { w, h, data }; }; const A = cellMeans(img(160, 90, (x, y) => 40 + (x > 80 ? 100 : 0))), D = cellMeans(img(160, 90, (x, y) => 0.7 * (40 + (x > 80 ? 100 : 0)))), O = cellMeans(img(160, 90, (x, y) => (y > 45 ? 200 : 20))); const same = cellsCompare(A, A), dim = cellsCompare(A, D), other = cellsCompare(A, O); return A.length === 144 && same.changed === 0 && same.median === 1 && dim.median === 0.7 && other.changed > 30; })());
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
+ mkdirSync(join(tmpdir()), { recursive: true });
+ console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
+diff --git a/tools/first-run/friend-program-read.mjs b/tools/first-run/friend-program-read.mjs
+index 14fcd1236..4b30f4e4e 100644
+--- a/tools/first-run/friend-program-read.mjs
++++ b/tools/first-run/friend-program-read.mjs
+@@ -45,6 +45,27 @@ export function measureFrame(img) {
+   return { size: `${img.w}x${img.h}`, colours: seen.size, mean: n ? Math.round(sum / n * 10) / 10 : 0 };
+ }
+ 
++/** The mean brightness of each cell of a 16 by 9 grid over the picture: 144 numbers, enough to say whether two pictures are the same screen (or one is the other dimmed) and not to show either. Pure. */
++export function cellMeans(img, cols = 16, rows = 9) {
++  const out = new Array(cols * rows).fill(0), cnt = new Array(cols * rows).fill(0);
++  for (let y = 0; y < img.h; y += 3) for (let x = 0; x < img.w; x += 3) {
++    const c = Math.min(cols - 1, Math.floor(x * cols / img.w)) + cols * Math.min(rows - 1, Math.floor(y * rows / img.h)), i = (y * img.w + x) * 4;
++    out[c] += 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; cnt[c]++;
++  }
++  return out.map((v, i) => (cnt[i] ? v / cnt[i] : 0));
++}
++
++/** How two pictures' cell means differ: the share of cells that differ by more than 15 per cent (and 3 grey levels), and the median of b over a for the cells with some light in a. Pure. */
++export function cellsCompare(a, b) {
++  let diff = 0; const ratios = [];
++  for (let i = 0; i < a.length; i++) {
++    if (Math.abs(a[i] - b[i]) > 3 && Math.abs(a[i] - b[i]) > 0.15 * Math.max(a[i], b[i])) diff++;
++    if (a[i] > 8) ratios.push(b[i] / a[i]);
++  }
++  ratios.sort((x, y) => x - y);
++  return { changed: Math.round(100 * diff / a.length), median: ratios.length ? Math.round(ratios[Math.floor(ratios.length / 2)] * 100) / 100 : null };
++}
++
+ /** The frame numbers a driver's steps.txt names ("(frame 471, second 164)"), with the step's own words. Pure. */
+ export function stepFrames(text) {
+   return String(text).split(/\r?\n/).map((l) => /^\s*step: (.*) \(frame (\d+), second \d+\)\s*$/.exec(l)).filter(Boolean).map((m) => ({ what: m[1], frame: Number(m[2]) }));
+@@ -75,7 +96,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+     const pick = (i) => { const k = Math.min(all.length - 1, Math.max(0, i)), m = measureFrame(decodePng(readFileSync(join(dir, all[k])))); return `frame ${k}: ${m.size}, ${m.colours} colours, mean brightness ${m.mean}`; };
+     let text = '';
+     try { text = readFileSync(resolve(a[2]), 'utf8'); } catch { /* no steps file: the last frame only */ }
+-    for (const s of stepFrames(text)) console.log(`after "${s.what}": ${pick(s.frame + 2)}`);
++    const lastCells = cellMeans(decodePng(readFileSync(join(dir, all[all.length - 1]))));
++    for (const s of stepFrames(text)) {
++      const k = Math.min(all.length - 1, s.frame + 2), cmp = cellsCompare(cellMeans(decodePng(readFileSync(join(dir, all[k])))), lastCells);
++      console.log(`after "${s.what}": ${pick(s.frame + 2)}; against the last frame: ${cmp.changed} per cent of the screen's cells differ, the last is ${cmp.median === null ? 'n/a' : cmp.median} times as bright where this one has light`);
++    }
+     console.log(`the last frame: ${pick(all.length - 1)}; and ten before it: ${pick(all.length - 10)}`);
+     process.exit(0);
+   } else if (cmd === 'picture' && a[1] && opt('--size')) {
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index 1574ea005..9c687c435 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -81,15 +81,16 @@ function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UI
+ # a tap lasts two pictures, so the game sees the key down in at least one of its own frames
+ function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
+ # until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
+-function Settle([int]$polls) {
+-  $same = 0; $last = ''
+-  while ($same -lt $polls) {
++function Settle([int]$frames) {
++  # counted in the game's own frames: the movie writer keeps the game's time (60 a second) however slowly the runner draws them, so a card that fades in over a second is 60 frames, not 1 second of the runner's clock (probe round 3 pressed a key during such a stretch)
++  $f = Files; $idx = [Math]::Max(0, $f.Length - 1); $run = 0; $lastSig = ''
++  while ($run -lt $frames) {
+     Need-Alive 'while the screen was settling'
+     if (Over-Time) { return $false }
+-    Start-Sleep -Seconds 1
+-    $now = ''; if ((Count) -ge 30) { $now = Newest }
+-    if ($now -ne '' -and $now -eq $last) { $same++ } else { $same = 0 }
+-    $last = $now
++    Pulse 'waiting for the screen to settle'
++    $f = Files
++    while ($idx -lt $f.Length - 1) { $sg = Sig $f[$idx]; if ($sg -eq $lastSig) { $run++ } else { $run = 1; $lastSig = $sg }; $idx++ }
++    Start-Sleep -Milliseconds 500
+   }
+   return $true
+ }
+@@ -131,22 +132,22 @@ $p = Start-Process -FilePath $Exe -ArgumentList $args2 -PassThru -RedirectStanda
+ Write-Host "the program started (process $($p.Id)); the movie writer is asked for ${Size}"
+ $exit = 0
+ try {
+-  if (-not (Settle 8)) { throw 'no screen ever held still: there was no first screen to answer' }
++  if (-not (Settle 120)) { throw 'no screen ever held still: there was no first screen to answer' }
+   $menu = (Count) - 2
+   Step 'the first screen held still (the list of modes)'
+   $said = Select-String -LiteralPath $log -Pattern 'Movie Maker mode enabled' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -First 1
+   Write-Host ("the program's own line: " + $(if ($said) { $said.Line } else { 'none (no "Movie Maker mode enabled" line)' }))
+   if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
+-  [void](Settle 5)
++  [void](Settle 90)
+   $warning = (Count) - 2
+   Step 'Against the computer chosen: the setup screen with the flashing warning'
+   if (-not (Key 'UP' 4)) { throw 'the setup screen did not answer' }
+-  [void](Settle 3)
++  [void](Settle 60)
+   if (-not (Key 'UP' 3)) { throw 'the setup screen did not answer' }
+-  [void](Settle 3)
++  [void](Settle 60)
+   $pressed = Count
+   if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
+-  [void](Settle 5)
++  [void](Settle 90)
+   if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
+   $closed = Get-Date
+   # probe round 3 (the screen was ONE still picture for 12 minutes while the program drew 6 frames a second at full processor): the screen is waiting for something. After a minute press Escape once more (a pause menu, if that is what it is, closes), after another minute Enter once (a card's button), and say what each did

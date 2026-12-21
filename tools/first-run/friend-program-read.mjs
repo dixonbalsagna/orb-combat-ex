@@ -45,6 +45,27 @@ export function measureFrame(img) {
   return { size: `${img.w}x${img.h}`, colours: seen.size, mean: n ? Math.round(sum / n * 10) / 10 : 0 };
 }
 
+/** The mean brightness of each cell of a 16 by 9 grid over the picture: 144 numbers, enough to say whether two pictures are the same screen (or one is the other dimmed) and not to show either. Pure. */
+export function cellMeans(img, cols = 16, rows = 9) {
+  const out = new Array(cols * rows).fill(0), cnt = new Array(cols * rows).fill(0);
+  for (let y = 0; y < img.h; y += 3) for (let x = 0; x < img.w; x += 3) {
+    const c = Math.min(cols - 1, Math.floor(x * cols / img.w)) + cols * Math.min(rows - 1, Math.floor(y * rows / img.h)), i = (y * img.w + x) * 4;
+    out[c] += 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; cnt[c]++;
+  }
+  return out.map((v, i) => (cnt[i] ? v / cnt[i] : 0));
+}
+
+/** How two pictures' cell means differ: the share of cells that differ by more than 15 per cent (and 3 grey levels), and the median of b over a for the cells with some light in a. Pure. */
+export function cellsCompare(a, b) {
+  let diff = 0; const ratios = [];
+  for (let i = 0; i < a.length; i++) {
+    if (Math.abs(a[i] - b[i]) > 3 && Math.abs(a[i] - b[i]) > 0.15 * Math.max(a[i], b[i])) diff++;
+    if (a[i] > 8) ratios.push(b[i] / a[i]);
+  }
+  ratios.sort((x, y) => x - y);
+  return { changed: Math.round(100 * diff / a.length), median: ratios.length ? Math.round(ratios[Math.floor(ratios.length / 2)] * 100) / 100 : null };
+}
+
 /** The frame numbers a driver's steps.txt names ("(frame 471, second 164)"), with the step's own words. Pure. */
 export function stepFrames(text) {
   return String(text).split(/\r?\n/).map((l) => /^\s*step: (.*) \(frame (\d+), second \d+\)\s*$/.exec(l)).filter(Boolean).map((m) => ({ what: m[1], frame: Number(m[2]) }));
@@ -75,7 +96,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const pick = (i) => { const k = Math.min(all.length - 1, Math.max(0, i)), m = measureFrame(decodePng(readFileSync(join(dir, all[k])))); return `frame ${k}: ${m.size}, ${m.colours} colours, mean brightness ${m.mean}`; };
     let text = '';
     try { text = readFileSync(resolve(a[2]), 'utf8'); } catch { /* no steps file: the last frame only */ }
-    for (const s of stepFrames(text)) console.log(`after "${s.what}": ${pick(s.frame + 2)}`);
+    const lastCells = cellMeans(decodePng(readFileSync(join(dir, all[all.length - 1]))));
+    for (const s of stepFrames(text)) {
+      const k = Math.min(all.length - 1, s.frame + 2), cmp = cellsCompare(cellMeans(decodePng(readFileSync(join(dir, all[k])))), lastCells);
+      console.log(`after "${s.what}": ${pick(s.frame + 2)}; against the last frame: ${cmp.changed} per cent of the screen's cells differ, the last is ${cmp.median === null ? 'n/a' : cmp.median} times as bright where this one has light`);
+    }
     console.log(`the last frame: ${pick(all.length - 1)}; and ten before it: ${pick(all.length - 10)}`);
     process.exit(0);
   } else if (cmd === 'picture' && a[1] && opt('--size')) {

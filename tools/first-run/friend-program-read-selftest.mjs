@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extraFileProblems, manifestOf, packListHash } from '../desktop-package.mjs';
 import { LAN_KIT } from '../desktop-local-build.mjs';
-import { measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
+import { cellMeans, cellsCompare, measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -124,6 +124,7 @@ check("a run of the checks on empty input is not a failure: every printf piped t
 }
 check('a hung program cannot run for hours: the driver step has its own time limit of an hour or less, the script a total limit passed in, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 60; })() && /-MaxSeconds (\d+)/.test(code) && Number(/-MaxSeconds (\d+)/.exec(code)[1]) <= 3600 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
 check("a stuck screen is measured, not guessed: steps.txt's frame numbers are read, the workflow prints numbers for them before the motion check, and the driver presses Escape then Enter once, a minute apart, and says so", JSON.stringify(stepFrames('    step: ESC changed the picture (sent 1 time(s)) (frame 471, second 164)\nnot a step line\n    step: the first screen held still (the list of modes) (frame 343, second 77)')) === '[{"what":"ESC changed the picture (sent 1 time(s))","frame":471},{"what":"the first screen held still (the list of modes)","frame":343}]' && code.indexOf('friend-program-read.mjs steps') > 0 && code.indexOf('friend-program-read.mjs steps') < code.indexOf('motion.mjs') && /\$unstick = @\('ESC', 'ENTER'\)/.test(psCode) && /pressing \$uk once to see what the screen waits for/.test(psCode));
+check('two pictures are compared as cell numbers: the same picture differs nowhere, the same one dimmed to 70 per cent reads 0.7 as bright, and a different picture differs in many cells', (() => { const img = (w, h, f) => { const data = new Uint8Array(w * h * 4); for (let i = 0; i < w * h; i++) { const v = f(i % w, Math.floor(i / w)); data[i * 4] = v; data[i * 4 + 1] = v; data[i * 4 + 2] = v; data[i * 4 + 3] = 255; } return { w, h, data }; }; const A = cellMeans(img(160, 90, (x, y) => 40 + (x > 80 ? 100 : 0))), D = cellMeans(img(160, 90, (x, y) => 0.7 * (40 + (x > 80 ? 100 : 0)))), O = cellMeans(img(160, 90, (x, y) => (y > 45 ? 200 : 20))); const same = cellsCompare(A, A), dim = cellsCompare(A, D), other = cellsCompare(A, O); return A.length === 144 && same.changed === 0 && same.median === 1 && dim.median === 0.7 && other.changed > 30; })());
 check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
 mkdirSync(join(tmpdir()), { recursive: true });
 console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
