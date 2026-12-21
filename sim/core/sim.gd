@@ -98,6 +98,9 @@ class MatchJob extends RefCounted:
 	var setup: Dictionary = {}
 	var phase: int = 0
 	var gj = null                # World's GenJob, while the world is made
+	var pgj = null               # World's planet world (WorldPlanetWorld.GenJob), while it is made: a step is one of its units
+	var hadPlanetWorld: bool = false   # the match's world came from a planet (for progress)
+	var worldSteps: int = 0      # the steps the planet world took (they are not pieces of the estimate)
 	var planetCols := PackedByteArray()
 	var fineCols := PackedByteArray()
 	var gen: int = 0
@@ -120,7 +123,12 @@ class MatchJob extends RefCounted:
 			0:
 				SimCore._mHead(self)
 			1:
-				if WorldTerrain.genStep(S, gj):
+				if pgj != null:
+					worldSteps += 1
+					if pgj.step():
+						pgj = null
+						phase = 2
+				elif WorldTerrain.genStep(S, gj):
 					gj = null
 					phase = 2
 			2:
@@ -150,6 +158,10 @@ class MatchJob extends RefCounted:
 	func progress() -> float:
 		if done:
 			return 1.0
+		if pgj != null:   # a planet's world: the head's piece, then the world's own steps (90% of the bar), then the pieces after
+			return clampf(0.05 + 0.85 * pgj.progress(), 0.0, 0.9)
+		if hadPlanetWorld:
+			return clampf(0.9 + 0.1 * float(pieces - worldSteps - 1) / float(AFTER_WORLD), 0.9, 0.99)
 		var est: int = 1 + int(ceil(float(SimConst.PLANET_NC) / float(WorldTerrain.HEIGHT_SLICE))) + 3 + WorldSettle.data().get("settlements", []).size() + AFTER_WORLD
 		return clampf(float(pieces) / float(maxi(est, pieces + 1)), 0.0, 0.99)
 
@@ -190,7 +202,12 @@ static func _mHead(J: MatchJob) -> void:
 	S.storeHash = 0
 	SimField.cur = null
 	J.phase = 2
-	if not (setup.has("planet") and WorldPlanetWorld.gen(S, setup)):   # a setup with a planet reads its world from the slice; without one, today's world
+	if setup.has("planet"):   # a setup with a planet reads its world from the slice, in steps (WorldPlanetWorld.GenJob: the same work as WorldPlanetWorld.gen, a unit a step); without one, today's world
+		J.pgj = WorldPlanetWorld.begin(S, setup)
+		if J.pgj != null:
+			J.hadPlanetWorld = true
+			J.phase = 1
+	if J.pgj == null:
 		J.gj = WorldTerrain.genBegin(S)   # in pieces (WorldTerrain.genStep): genWorld's work in genWorld's order
 		J.phase = 1
 

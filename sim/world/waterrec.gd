@@ -168,60 +168,12 @@ static func _nb4(F: WorldField.Field, idx: int) -> Array:
 
 ## The nodes the old flood reaches at the plan's level: joined to the seed, ground under it, inside the bound, not held by an earlier lake (capped at MAX_NODES).
 static func _footprint(F: WorldField.Field, best: int, planLevel: float, q: Array, maxr: float, claimed: Dictionary) -> Dictionary:
-	var out: Dictionary = {best: true}
-	var stack: Array = [best]
-	while not stack.is_empty() and out.size() < MAX_NODES:
-		var cur: int = stack.pop_back()
-		for ni in _nb4(F, cur):
-			if out.has(ni) or claimed.has(ni) or not _within(F, ni, q, maxr):
-				continue
-			if float(F.h[ni]) < planLevel:
-				out[ni] = true
-				stack.append(ni)
-	return out
+	return FootJob.new(F, best, planLevel, q, maxr, claimed).finish()
 
 
 ## The priority flood of the spill on the given ground (g: node -> height where it is not the field's). {"level", "members": {node: true} under it}.
 static func _spillFlood(F: WorldField.Field, best: int, level: float, q: Array, maxr: float, claimed: Dictionary, g: Dictionary) -> Dictionary:
-	var bh: float = float(g.get(best, F.h[best]))
-	var heap: Array = [[bh, best]]
-	var seen: Dictionary = {best: true}
-	var spill: float = 1.0e18
-	var members: Array = []
-	while not heap.is_empty():
-		var top: Array = heap.pop_front()
-		var pp: float = float(top[0])
-		if pp >= minf(level, spill):
-			break
-		if members.size() >= MAX_NODES:
-			spill = minf(spill, pp)
-			break
-		var cur: int = int(top[1])
-		members.append([cur, pp])
-		for nj in _nb4(F, cur):
-			if seen.has(nj):
-				continue
-			seen[nj] = true
-			var hj: float = float(g.get(nj, F.h[nj]))
-			var p2: float = maxf(pp, hj)
-			if claimed.has(nj) or not _within(F, nj, q, maxr) or float(F.h[nj]) < WorldTerrain.TRIM_G:
-				spill = minf(spill, p2)
-				continue
-			var lo: int = 0
-			var hi: int = heap.size()
-			while lo < hi:
-				var mid: int = (lo + hi) / 2
-				if float(heap[mid][0]) <= p2:
-					lo = mid + 1
-				else:
-					hi = mid
-			heap.insert(lo, [p2, nj])
-	var lvl: float = maxf(minf(level, spill), bh)
-	var mem: Dictionary = {}
-	for mm in members:
-		if float(mm[1]) < lvl:
-			mem[int(mm[0])] = true
-	return {"level": lvl, "members": mem}
+	return FloodJob.new(F, best, level, q, maxr, claimed, g).finish()
 
 
 ## The dug lake, or {} where it is not dug: {"level", "nodes" (the water), "dug" (node -> floor), "area" (water nodes), "planned" (footprint nodes)}.
@@ -229,109 +181,7 @@ static func _spillFlood(F: WorldField.Field, best: int, level: float, q: Array, 
 ## the level and which the natural flood did not reach (X: the lower ground the water would run to) is never dug, and neither is a node that touches one (the rim: it keeps its height, so the level holds). Digging the
 ## rim down is what made the level crawl down a valley's exit; with it kept, a lake on a slope is a pit above its rim, and a hollow is the hollow, deepened.
 static func _digLake(F: WorldField.Field, q: Array, maxr: float, best: int, planLevel: float, level0: float, claimed: Dictionary, cfg: Dictionary) -> Dictionary:
-	_twinMemo.clear()
-	best = _canon(F, best)
-	var fp: Dictionary = _footprint(F, best, planLevel, q, maxr, claimed)
-	if fp.size() < 2:
-		return {}
-	var maxD: float = float(cfg.get("maxDepth", 300.0))
-	var slope: float = 0.97 * float(cfg.get("slope", 0.33)) / sqrt(2.0)   # the distance below is the length of the way along the grid (4-neighbours): a diagonal covers up to 1.41 times its straight length; 0.97 is a margin for the cube's face edges, where the grid's neighbours are not symmetric
-	var minNodes: int = int(cfg.get("minNodes", 40))
-	var L: float = level0
-	var nat: Dictionary = _spillFlood(F, best, L, q, maxr, claimed, {}).members   # the water the natural ground holds at the level
-	# the ground the bowl may take: joined to the seed through nodes of the footprint at most maxD over the level, other than the lower ground the natural flood did not hold
-	var C: Dictionary = {best: true}
-	var stack: Array = [best]
-	while not stack.is_empty():
-		var cur: int = stack.pop_back()
-		for ni in _nb4(F, cur):
-			if C.has(ni) or not fp.has(ni):
-				continue
-			var hn: float = float(F.h[ni])
-			if hn > L + maxD or (hn < L and not nat.has(ni)):
-				continue
-			C[ni] = true
-			stack.append(ni)
-	var dug: Dictionary = {}   # the nodes that may be cut: not the rim
-	for n in C:
-		var rim: bool = false
-		for ni in _nb4(F, n):
-			if float(F.h[ni]) < L and not nat.has(ni) and not C.has(ni):
-				rim = true
-				break
-			if float(F.h[ni]) < L and not nat.has(ni):
-				rim = true
-				break
-		if not rim:
-			dug[n] = true
-	if dug.is_empty():
-		digLog.append("footprint %d, cut %d: every node is the rim: not dug" % [fp.size(), C.size()])
-		return {}
-	# the distance of each cut node from the new shore (a cut node that touches a node not cut is the shore: 0), along the grid in units (a priority search)
-	var dist: Dictionary = {}
-	var heap: Array = []
-	for n in dug:
-		for ni in _nb4(F, n):
-			if not dug.has(ni):
-				dist[n] = 0.0
-				heap.append([0.0, n])
-				break
-	while not heap.is_empty():
-		var top: Array = heap.pop_front()
-		var cn: int = int(top[1])
-		var dn: float = float(top[0])
-		if dn > float(dist[cn]):
-			continue
-		for ni in _nb4(F, cn):
-			if not dug.has(ni):
-				continue
-			var nd2: float = dn + _edgeLen(F, cn, ni)
-			if not dist.has(ni) or nd2 < float(dist[ni]):
-				dist[ni] = nd2
-				var lo: int = 0
-				var hi: int = heap.size()
-				while lo < hi:
-					var mid: int = (lo + hi) / 2
-					if float(heap[mid][0]) <= nd2:
-						lo = mid + 1
-					else:
-						hi = mid
-				heap.insert(lo, [nd2, ni])
-	var g: Dictionary = {}
-	var seed: int = -1
-	var sg: float = 1.0e18
-	for n in dug:
-		var gd: float = L - minf(maxD, slope * float(dist.get(n, 0.0)))
-		var gn: float = minf(gd, float(F.h[n]))
-		if gd < float(F.h[n]):
-			g[n] = gd
-		if gn < sg:
-			sg = gn
-			seed = n
-	if seed < 0 or sg >= L:
-		digLog.append("footprint %d, cut %d, dug %d: nothing under the level: not dug" % [fp.size(), C.size(), dug.size()])
-		return {}
-	var fl: Dictionary = _spillFlood(F, seed, L, q, maxr, claimed, g)
-	var L2: float = float(fl.level)
-	var share: float = float(fl.members.size()) / float(fp.size())
-	digLog.append("footprint %d, cut %d, dug %d (rim %d), water %d (%.2f of the footprint), level %.1f (plan %.1f)%s%s" % [fp.size(), C.size(), g.size(), C.size() - dug.size(), fl.members.size(), share, L, planLevel, "" if L2 >= L - 0.001 else ", still leaks to %.1f" % L2, "" if fl.members.size() >= minNodes else ", under minNodes"])   # det-ok: a log for the tools (digLog), never read by the sim or hashed
-	if L2 < L - 0.001 or fl.members.size() < minNodes:
-		return {}
-	if not digNoTwins:   # a node on an edge of the cube is stored under its twin on the next face too (the water's nodes and the dug floors): a reader looks a cell's corners up by the face the point is on
-		var tg: Dictionary = {}
-		for n in g:
-			for t in _twinsOf(F, int(n)):
-				tg[t] = g[n]
-		for t in tg:
-			g[t] = tg[t]
-		var tm: Dictionary = {}
-		for n in fl.members:
-			for t in _twinsOf(F, int(n)):
-				tm[t] = true
-		for t in tm:
-			fl.members[t] = true
-		digEdgeAliases += tg.size()
-	return {"level": L, "nodes": fl.members, "dug": g, "area": fl.members.size(), "planned": fp.size()}
+	return DigJob.new(F, q, maxr, best, planLevel, level0, claimed, cfg).finish()
 
 
 ## ===================================================================== lakes
@@ -347,141 +197,7 @@ static func spillOn() -> bool:
 ## A lake record from a ring lake entry [first column, last column, level, width]: the seed is the lowest of its columns' points; the flood runs on the field's canonical nodes from the seed's cell.
 ## `claimed` is shared by the lakes of one plan, planned from the lowest level up: nodes a lake holds are not entered by the next.
 static func lakeOf(P: WorldPlanet.Planet, F: WorldField.Field, circ: Dictionary, lk: Array, base: PackedFloat32Array, id: int, claimed: Dictionary = {}) -> Dictionary:
-	var nc: int = base.size()
-	var first: int = int(lk[0])
-	var w: int = int(lk[3])
-	var level: float = float(lk[2])
-	var planLevel: float = level   # the ring plan's level, before the spill lowers it (the dig's footprint is what this reaches)
-	var m: int = first
-	var bm: float = 1.0e18
-	for k in range(w):
-		var c: int = (first + k) % nc
-		if base[c] < bm:
-			bm = base[c]
-			m = c
-	var q: Array = WorldPlanet.columnPoint(P, circ, m)
-	WorldField._locate(q[0], q[1], q[2], F.N)
-	var face: int = WorldField._lf
-	var ci: int = clampi(int(WorldField._la), 0, F.N - 1)
-	var cj: int = clampi(int(WorldField._lb), 0, F.N - 1)
-	var nodes: Dictionary = {}
-	var maxr: float = clampf(2.0 * float(w) * SimConst.COL, 800.0, 6000.0)   # the 2D basin is bounded to twice the lake's width on the line: the ring's plan reads a valley on one line, and its level may spill in 2D (a leak is cut here)
-	var s2: int = F.side * F.side
-	var best: int = -1
-	var bh: float = 1.0e18
-	for dj in range(2):
-		for di in range(2):
-			var idx: int = WorldField.ensure(F, face, ci + di, cj + dj)
-			nodes[idx] = true   # the seed cell's corners always count, so a lake narrower than a cell still has its cell
-			if F.h[idx] < bh:
-				bh = F.h[idx]
-				best = idx
-	if bh < level and spillOn():
-		var heap: Array = [[bh, best]]   # [pass height, node], ascending: the lowest pass out of the seed first (a node's pass is the highest ground on the best way to it)
-		var seen2: Dictionary = {best: true}
-		var spill: float = 1.0e18
-		var members: Array = []
-		var lastp: float = bh
-		while not heap.is_empty():
-			var top: Array = heap.pop_front()
-			var pp: float = float(top[0])
-			if pp >= minf(level, spill):
-				break
-			if members.size() >= MAX_NODES:
-				spill = minf(spill, pp)   # a basin that large is a sea: the level is held where the flood stopped
-				break
-			var cur2: int = int(top[1])
-			members.append([cur2, pp])
-			lastp = pp
-			var cf2: int = cur2 / s2
-			var rem3: int = cur2 - cf2 * s2
-			var j3: int = rem3 / F.side
-			var i3: int = rem3 - j3 * F.side
-			for nb2 in [[i3 - 1, j3], [i3 + 1, j3], [i3, j3 - 1], [i3, j3 + 1], [i3 + 1, j3 - 1], [i3 - 1, j3 + 1]]:   # six: the ground is two triangles a cell, so water also passes along their diagonal
-				var nj: int = _nodeAcross(F, cf2, nb2[0], nb2[1])
-				if seen2.has(nj):
-					continue
-				seen2[nj] = true
-				var p2: float = maxf(pp, float(F.h[nj]))
-				if claimed.has(nj) or not _within(F, nj, q, maxr) or float(F.h[nj]) < WorldTerrain.TRIM_G:
-					spill = minf(spill, p2)   # out of its bound, into a lake planned before it, or down to the sea: the water cannot stand above this pass
-					continue
-				var lo: int = 0
-				var hi: int = heap.size()
-				while lo < hi:
-					var mid: int = (lo + hi) / 2
-					if float(heap[mid][0]) <= p2:
-						lo = mid + 1
-					else:
-						hi = mid
-				heap.insert(lo, [p2, nj])
-		var lvl: float = minf(level, spill)
-		level = maxf(lvl, bh)   # never under the seed's own ground
-		nodes.clear()   # only what the flood holds under the level: a corner the water cannot reach would stand it over dry ground (GB-011)
-		for mm in members:
-			if float(mm[1]) < level:   # a node whose pass out of the seed is the level or more is not under water at it: the water would run off through it
-				nodes[int(mm[0])] = true
-	elif bh < level:
-		var stack: Array = [best]
-		var seen: Dictionary = {best: true}
-		while not stack.is_empty() and seen.size() < MAX_NODES:
-			var cur: int = stack.pop_back()
-			nodes[cur] = true
-			var cf: int = cur / s2
-			var rem: int = cur - cf * s2
-			var j: int = rem / F.side
-			var i: int = rem - j * F.side
-			for nb in [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]:
-				var ni: int = _nodeAcross(F, cf, nb[0], nb[1])
-				if seen.has(ni):
-					continue
-				seen[ni] = true
-				if claimed.has(ni) or not _within(F, ni, q, maxr):
-					continue
-				if F.h[ni] < level:
-					stack.append(ni)
-	var dug: Dictionary = {}
-	var dcfg: Dictionary = digCfg()
-	if not dcfg.is_empty() and spillOn() and bh < planLevel:
-		var dg: Dictionary = _digLake(F, q, maxr, best, planLevel, level, claimed, dcfg)
-		if not dg.is_empty():
-			level = float(dg.level)
-			var keep: Dictionary = {}
-			for k2 in dg.nodes:
-				keep[k2] = true
-			nodes = keep
-			dug = dg.dug
-	for idx in nodes:   # the nodes this lake holds are claimed: a lake planned after it (a higher level) stops at its shore
-		claimed[idx] = true
-	# the reach: the farthest node from the seed, and a cell for the shore
-	var R: float = _R()
-	var far2: float = 0.0
-	for idx in dug:   # the dug nodes are held too, and inside the lake's reach
-		claimed[idx] = true
-	for idx in nodes:
-		var f2: int = int(idx) / s2
-		var rem2: int = int(idx) - f2 * s2
-		var j2: int = rem2 / F.side
-		var i2: int = rem2 - j2 * F.side
-		var d: Array = WorldField.dirOf(f2, i2, j2, F.N)
-		var dx: float = (d[0] - q[0]) * R
-		var dy: float = (d[1] - q[1]) * R
-		var dz: float = (d[2] - q[2]) * R
-		far2 = maxf(far2, dx * dx + dy * dy + dz * dz)
-	for idx in dug:
-		var f3: int = int(idx) / s2
-		var rem4: int = int(idx) - f3 * s2
-		var j4: int = rem4 / F.side
-		var i4: int = rem4 - j4 * F.side
-		var d3: Array = WorldField.dirOf(f3, i4, j4, F.N)
-		var ex: float = (d3[0] - q[0]) * R
-		var ey: float = (d3[1] - q[1]) * R
-		var ez: float = (d3[2] - q[2]) * R
-		far2 = maxf(far2, ex * ex + ey * ey + ez * ez)
-	var rec: Dictionary = {"k": "lake", "id": id, "c": q, "r": sqrt(far2) + 2.0 * float(F.N > 0) * (float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)), "level": level, "nodes": nodes, "face": face, "tight": spillOn()}
-	if not dug.is_empty():
-		rec["dug"] = dug
-	return rec
+	return LakeJob.new(P, F, circ, lk, base, id, claimed).finish()
 
 
 ## The ground of a point under a dug lake's bowl (units): the field's `h` less what the dug nodes of its cell take off, each by its weight in the cell and its own depth under h (a convex mix of the ground and the floors, so
@@ -601,12 +317,23 @@ static var drainOverride: int = -1   # tests only: 0 never draws a lake down (la
 ## the records, every spill lake that holds water over one (at its centre or the middle of a side of its footprint) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
 ## pass is enough. Returns how many lakes were drawn down. Nothing with plans.lakeSpill off.
 static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array) -> int:
-	if not spillOn() or drainOverride == 0:
+	if not drainOn():
 		return 0
-	var R: float = _R()
 	var drawn: Dictionary = {}
+	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn)
+	return drawn.size()
+
+
+## Whether the drain is on (plans.lakeSpill, and not a test's override).
+static func drainOn() -> bool:
+	return spillOn() and drainOverride != 0
+
+
+## drainUnder's loop over buildings k0 to k1 (exclusive), `drawn` the lakes drawn down so far (by id): the stepped start reads a chunk of buildings a step, the whole function all of them at once.
+static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary) -> void:
+	var R: float = _R()
 	var F: WorldField.Field = WorldField.of(P)
-	for k in range(mini(buildings.size(), dirs.size())):
+	for k in range(k0, k1):
 		var q: Array = dirs[k]
 		var half: float = 0.5 * float(buildings[k].w)
 		var up: Array = [0.0, 0.0, 1.0] if absf(q[2]) < 0.9 else [1.0, 0.0, 0.0]
@@ -642,7 +369,6 @@ static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array) 
 				if rec.k == "lake" and lakeDepth(F, rec, px, py, pz, h) > 0.0:
 					rec.level = h
 					drawn[int(rec.id)] = true
-	return drawn.size()
 
 
 ## ===================================================================== rivers
@@ -859,3 +585,637 @@ static func _within(F: WorldField.Field, idx: int, q: Array, maxr: float) -> boo
 	var dy: float = (d[1] - q[1]) * R
 	var dz: float = (d[2] - q[2]) * R
 	return dx * dx + dy * dy + dz * dz <= maxr * maxr
+
+
+## ===================================================================== a lake's records in steps (the stepped match start, docs/world/stepped-world.md)
+## lakeOf, _digLake, _footprint and _spillFlood are each their job run to its end (a loop of a flood a chunk of nodes a step), the same statements in the same order with their locals kept in the job, so a lake's
+## record is the same however it is stepped. A lake at Big is 100 to 700 ms in one piece; a step is a few milliseconds.
+
+## The nodes the old flood reaches at the plan's level, in steps (see _footprint).
+class FootJob extends RefCounted:
+	const CH: int = 96   # nodes taken off the stack a step
+	var F: WorldField.Field
+	var best: int
+	var planLevel: float
+	var q: Array
+	var maxr: float
+	var claimed: Dictionary
+	var out: Dictionary = {}
+	var stack: Array = []
+	var done: bool = false
+
+	func _init(F_: WorldField.Field, best_: int, planLevel_: float, q_: Array, maxr_: float, claimed_: Dictionary) -> void:
+		F = F_
+		best = best_
+		planLevel = planLevel_
+		q = q_
+		maxr = maxr_
+		claimed = claimed_
+		out = {best: true}
+		stack = [best]
+
+	func step() -> bool:
+		if done:
+			return true
+		var n: int = 0
+		var Fl: WorldField.Field = F   # (locals in the loop: a member read is slower than a local one, and a flood reads these for every node)
+		var st: Array = stack
+		var o: Dictionary = out
+		var cl: Dictionary = claimed
+		var qq: Array = q
+		var mr: float = maxr
+		var pl: float = planLevel
+		while not st.is_empty() and o.size() < WorldWaterRec.MAX_NODES and n < CH:
+			n += 1
+			var cur: int = st.pop_back()
+			for ni in WorldWaterRec._nb4(Fl, cur):
+				if o.has(ni) or cl.has(ni) or not WorldWaterRec._within(Fl, ni, qq, mr):
+					continue
+				if float(Fl.h[ni]) < pl:
+					o[ni] = true
+					st.append(ni)
+		done = st.is_empty() or o.size() >= WorldWaterRec.MAX_NODES
+		return done
+
+	func finish() -> Dictionary:
+		while not step():
+			pass
+		return out
+
+
+## The priority flood of the spill on the given ground (g: node -> height where it is not the field's), in steps (see _spillFlood). result: {"level", "members": {node: true} under it}.
+class FloodJob extends RefCounted:
+	const CH: int = 48   # nodes taken off the front of the list a step
+	var F: WorldField.Field
+	var best: int
+	var level: float
+	var q: Array
+	var maxr: float
+	var claimed: Dictionary
+	var g: Dictionary
+	var bh: float = 0.0
+	var heap: Array = []
+	var seen: Dictionary = {}
+	var spill: float = 1.0e18
+	var members: Array = []
+	var running: bool = true
+	var done: bool = false
+	var result: Dictionary = {}
+
+	func _init(F_: WorldField.Field, best_: int, level_: float, q_: Array, maxr_: float, claimed_: Dictionary, g_: Dictionary) -> void:
+		F = F_
+		best = best_
+		level = level_
+		q = q_
+		maxr = maxr_
+		claimed = claimed_
+		g = g_
+		bh = float(g.get(best, F.h[best]))
+		heap = [[bh, best]]
+		seen = {best: true}
+
+	func step() -> bool:
+		if done:
+			return true
+		var n: int = 0
+		var Fl: WorldField.Field = F   # (locals in the loop: a member read is slower than a local one)
+		var hp: Array = heap
+		var sn: Dictionary = seen
+		var mem: Array = members
+		var gg: Dictionary = g
+		var cl: Dictionary = claimed
+		var qq: Array = q
+		var mr: float = maxr
+		var sp: float = spill
+		var run: bool = running
+		while run and not hp.is_empty() and n < CH:
+			n += 1
+			var top: Array = hp.pop_front()
+			var pp: float = float(top[0])
+			if pp >= minf(level, sp):
+				run = false
+				break
+			if mem.size() >= WorldWaterRec.MAX_NODES:
+				sp = minf(sp, pp)
+				run = false
+				break
+			var cur: int = int(top[1])
+			mem.append([cur, pp])
+			for nj in WorldWaterRec._nb4(Fl, cur):
+				if sn.has(nj):
+					continue
+				sn[nj] = true
+				var hj: float = float(gg.get(nj, Fl.h[nj]))
+				var p2: float = maxf(pp, hj)
+				if cl.has(nj) or not WorldWaterRec._within(Fl, nj, qq, mr) or float(Fl.h[nj]) < WorldTerrain.TRIM_G:
+					sp = minf(sp, p2)
+					continue
+				var lo: int = 0
+				var hi: int = hp.size()
+				while lo < hi:
+					var mid: int = (lo + hi) / 2
+					if float(hp[mid][0]) <= p2:
+						lo = mid + 1
+					else:
+						hi = mid
+				hp.insert(lo, [p2, nj])
+		spill = sp
+		running = run
+		if running and not heap.is_empty():
+			return false
+		var lvl: float = maxf(minf(level, spill), bh)
+		var inside: Dictionary = {}
+		for mm in members:
+			if float(mm[1]) < lvl:
+				inside[int(mm[0])] = true
+		result = {"level": lvl, "members": inside}
+		done = true
+		return true
+
+	func finish() -> Dictionary:
+		while not step():
+			pass
+		return result
+
+
+## The dug lake in steps (see _digLake): result {} where it is not dug.
+class DigJob extends RefCounted:
+	const CH: int = 48    # nodes of a flood or a search a step
+	const CI: int = 256   # items of a plain loop a step
+	var F: WorldField.Field
+	var q: Array
+	var maxr: float
+	var best: int
+	var planLevel: float
+	var level0: float
+	var claimed: Dictionary
+	var cfg: Dictionary
+	var ph: int = 0
+	var done: bool = false
+	var result: Dictionary = {}
+	var fpj = null
+	var fp: Dictionary = {}
+	var maxD: float = 0.0
+	var slope: float = 0.0
+	var minNodes: int = 0
+	var L: float = 0.0
+	var natj = null
+	var nat: Dictionary = {}
+	var C: Dictionary = {}
+	var stack: Array = []
+	var dug: Dictionary = {}
+	var keys: Array = []
+	var ki: int = 0
+	var dist: Dictionary = {}
+	var heap: Array = []
+	var g: Dictionary = {}
+	var seed: int = -1
+	var sg: float = 1.0e18
+	var flj = null
+	var fl: Dictionary = {}
+	var tg: Dictionary = {}
+	var tm: Dictionary = {}
+
+	func _init(F_: WorldField.Field, q_: Array, maxr_: float, best_: int, planLevel_: float, level0_: float, claimed_: Dictionary, cfg_: Dictionary) -> void:
+		F = F_
+		q = q_
+		maxr = maxr_
+		best = best_
+		planLevel = planLevel_
+		level0 = level0_
+		claimed = claimed_
+		cfg = cfg_
+
+	func _end(r: Dictionary) -> bool:
+		result = r
+		done = true
+		return true
+
+	func finish() -> Dictionary:
+		while not step():
+			pass
+		return result
+
+	func step() -> bool:
+		if done:
+			return true
+		match ph:
+			0:
+				WorldWaterRec._twinMemo.clear()
+				best = WorldWaterRec._canon(F, best)
+				fpj = FootJob.new(F, best, planLevel, q, maxr, claimed)
+				ph = 1
+			1:
+				if fpj.step():
+					fp = fpj.out
+					if fp.size() < 2:
+						return _end({})
+					maxD = float(cfg.get("maxDepth", 300.0))
+					slope = 0.97 * float(cfg.get("slope", 0.33)) / sqrt(2.0)   # the distance below is the length of the way along the grid (4-neighbours): a diagonal covers up to 1.41 times its straight length
+					minNodes = int(cfg.get("minNodes", 40))
+					L = level0
+					natj = FloodJob.new(F, best, L, q, maxr, claimed, {})   # the water the natural ground holds at the level
+					ph = 2
+			2:
+				if natj.step():
+					nat = natj.result.members
+					# the ground the bowl may take: joined to the seed through nodes of the footprint at most maxD over the level, other than the lower ground the natural flood did not hold
+					C = {best: true}
+					stack = [best]
+					ph = 3
+			3:
+				var n: int = 0
+				while not stack.is_empty() and n < CH:
+					n += 1
+					var cur: int = stack.pop_back()
+					for ni in WorldWaterRec._nb4(F, cur):
+						if C.has(ni) or not fp.has(ni):
+							continue
+						var hn: float = float(F.h[ni])
+						if hn > L + maxD or (hn < L and not nat.has(ni)):
+							continue
+						C[ni] = true
+						stack.append(ni)
+				if stack.is_empty():
+					keys = C.keys()
+					ki = 0
+					ph = 4
+			4:   # the nodes that may be cut: not the rim
+				var k1: int = mini(keys.size(), ki + CI)
+				while ki < k1:
+					var n = keys[ki]
+					ki += 1
+					var rim: bool = false
+					for ni in WorldWaterRec._nb4(F, n):
+						if float(F.h[ni]) < L and not nat.has(ni) and not C.has(ni):
+							rim = true
+							break
+						if float(F.h[ni]) < L and not nat.has(ni):
+							rim = true
+							break
+					if not rim:
+						dug[n] = true
+				if ki >= keys.size():
+					if dug.is_empty():
+						WorldWaterRec.digLog.append("footprint %d, cut %d: every node is the rim: not dug" % [fp.size(), C.size()])
+						return _end({})
+					# the distance of each cut node from the new shore (a cut node that touches a node not cut is the shore: 0), along the grid in units (a priority search)
+					keys = dug.keys()
+					ki = 0
+					ph = 5
+			5:
+				var k2: int = mini(keys.size(), ki + CI)
+				while ki < k2:
+					var n2 = keys[ki]
+					ki += 1
+					for ni in WorldWaterRec._nb4(F, n2):
+						if not dug.has(ni):
+							dist[n2] = 0.0
+							heap.append([0.0, n2])
+							break
+				if ki >= keys.size():
+					ph = 6
+			6:
+				var n3: int = 0
+				while not heap.is_empty() and n3 < CH:
+					n3 += 1
+					var top: Array = heap.pop_front()
+					var cn: int = int(top[1])
+					var dn: float = float(top[0])
+					if dn > float(dist[cn]):
+						continue
+					for ni in WorldWaterRec._nb4(F, cn):
+						if not dug.has(ni):
+							continue
+						var nd2: float = dn + WorldWaterRec._edgeLen(F, cn, ni)
+						if not dist.has(ni) or nd2 < float(dist[ni]):
+							dist[ni] = nd2
+							var lo: int = 0
+							var hi: int = heap.size()
+							while lo < hi:
+								var mid: int = (lo + hi) / 2
+								if float(heap[mid][0]) <= nd2:
+									lo = mid + 1
+								else:
+									hi = mid
+							heap.insert(lo, [nd2, ni])
+				if heap.is_empty():
+					keys = dug.keys()
+					ki = 0
+					ph = 7
+			7:
+				var k3: int = mini(keys.size(), ki + CI)
+				while ki < k3:
+					var n4 = keys[ki]
+					ki += 1
+					var gd: float = L - minf(maxD, slope * float(dist.get(n4, 0.0)))
+					var gn: float = minf(gd, float(F.h[n4]))
+					if gd < float(F.h[n4]):
+						g[n4] = gd
+					if gn < sg:
+						sg = gn
+						seed = n4
+				if ki >= keys.size():
+					if seed < 0 or sg >= L:
+						WorldWaterRec.digLog.append("footprint %d, cut %d, dug %d: nothing under the level: not dug" % [fp.size(), C.size(), dug.size()])
+						return _end({})
+					flj = FloodJob.new(F, seed, L, q, maxr, claimed, g)
+					ph = 8
+			8:
+				if flj.step():
+					fl = flj.result
+					var L2: float = float(fl.level)
+					var share: float = float(fl.members.size()) / float(fp.size())
+					WorldWaterRec.digLog.append("footprint %d, cut %d, dug %d (rim %d), water %d (%.2f of the footprint), level %.1f (plan %.1f)%s%s" % [fp.size(), C.size(), g.size(), C.size() - dug.size(), fl.members.size(), share, L, planLevel, "" if L2 >= L - 0.001 else ", still leaks to %.1f" % L2, "" if fl.members.size() >= minNodes else ", under minNodes"])   # det-ok: a log for the tools (digLog), never read by the sim or hashed
+					if L2 < L - 0.001 or fl.members.size() < minNodes:
+						return _end({})
+					if WorldWaterRec.digNoTwins:
+						return _end({"level": L, "nodes": fl.members, "dug": g, "area": fl.members.size(), "planned": fp.size()})
+					# a node on an edge of the cube is stored under its twin on the next face too (the water's nodes and the dug floors): a reader looks a cell's corners up by the face the point is on
+					keys = g.keys()
+					ki = 0
+					ph = 9
+			9:
+				var k4: int = mini(keys.size(), ki + CI)
+				while ki < k4:
+					var n5 = keys[ki]
+					ki += 1
+					for t in WorldWaterRec._twinsOf(F, int(n5)):
+						tg[t] = g[n5]
+				if ki >= keys.size():
+					for t in tg:
+						g[t] = tg[t]
+					keys = fl.members.keys()
+					ki = 0
+					ph = 10
+			10:
+				var k5: int = mini(keys.size(), ki + CI)
+				while ki < k5:
+					var n6 = keys[ki]
+					ki += 1
+					for t in WorldWaterRec._twinsOf(F, int(n6)):
+						tm[t] = true
+				if ki >= keys.size():
+					for t in tm:
+						fl.members[t] = true
+					WorldWaterRec.digEdgeAliases += tg.size()
+					return _end({"level": L, "nodes": fl.members, "dug": g, "area": fl.members.size(), "planned": fp.size()})
+		return done
+
+
+## One lake's record in steps (see lakeOf): result is the record.
+class LakeJob extends RefCounted:
+	const CH: int = 48    # nodes of a flood a step
+	const CI: int = 256   # items of a plain loop a step
+	var P: WorldPlanet.Planet
+	var F: WorldField.Field
+	var circ: Dictionary
+	var lk: Array
+	var base: PackedFloat32Array
+	var id: int
+	var claimed: Dictionary
+	var ph: int = 0
+	var done: bool = false
+	var result: Dictionary = {}
+	var nc: int = 0
+	var first: int = 0
+	var w: int = 0
+	var level: float = 0.0
+	var planLevel: float = 0.0
+	var m: int = 0
+	var bm: float = 1.0e18
+	var q: Array = []
+	var face: int = 0
+	var ci: int = 0
+	var cj: int = 0
+	var nodes: Dictionary = {}
+	var maxr: float = 0.0
+	var s2: int = 0
+	var best: int = -1
+	var bh: float = 1.0e18
+	var heap: Array = []
+	var seen2: Dictionary = {}
+	var spill: float = 1.0e18
+	var members: Array = []
+	var lastp: float = 0.0
+	var running: bool = true
+	var stack: Array = []
+	var seen: Dictionary = {}
+	var dug: Dictionary = {}
+	var dcfg: Dictionary = {}
+	var dj = null
+	var R: float = 0.0
+	var far2: float = 0.0
+	var keys: Array = []
+	var ki: int = 0
+
+	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary) -> void:
+		P = P_
+		F = F_
+		circ = circ_
+		lk = lk_
+		base = base_
+		id = id_
+		claimed = claimed_
+
+	func finish() -> Dictionary:
+		while not step():
+			pass
+		return result
+
+	func step() -> bool:
+		if done:
+			return true
+		match ph:
+			0:
+				_setup()
+			1:
+				_spillStep()
+			2:
+				_stackStep()
+			3:
+				_digStart()
+			4:
+				if dj.step():
+					var dg: Dictionary = dj.result
+					dj = null
+					if not dg.is_empty():
+						level = float(dg.level)
+						var keep: Dictionary = {}
+						for k2 in dg.nodes:
+							keep[k2] = true
+						nodes = keep
+						dug = dg.dug
+					_claim()
+			5:
+				_far()
+		return done
+
+	func _setup() -> void:
+		nc = base.size()
+		first = int(lk[0])
+		w = int(lk[3])
+		level = float(lk[2])
+		planLevel = level   # the ring plan's level, before the spill lowers it (the dig's footprint is what this reaches)
+		m = first
+		bm = 1.0e18
+		for k in range(w):
+			var c: int = (first + k) % nc
+			if base[c] < bm:
+				bm = base[c]
+				m = c
+		q = WorldPlanet.columnPoint(P, circ, m)
+		WorldField._locate(q[0], q[1], q[2], F.N)
+		face = WorldField._lf
+		ci = clampi(int(WorldField._la), 0, F.N - 1)
+		cj = clampi(int(WorldField._lb), 0, F.N - 1)
+		maxr = clampf(2.0 * float(w) * SimConst.COL, 800.0, 6000.0)   # the 2D basin is bounded to twice the lake's width on the line: the ring's plan reads a valley on one line, and its
+		s2 = F.side * F.side
+		best = -1
+		bh = 1.0e18
+		for dj2 in range(2):
+			for di in range(2):
+				var idx: int = WorldField.ensure(F, face, ci + di, cj + dj2)
+				nodes[idx] = true   # the seed cell's corners always count, so a lake narrower than a cell still has its cell
+				if F.h[idx] < bh:
+					bh = F.h[idx]
+					best = idx
+		if bh < level and WorldWaterRec.spillOn():
+			heap = [[bh, best]]   # [pass height, node], ascending: the lowest pass out of the seed first (a node's pass is the highest ground on the best way to it)
+			seen2 = {best: true}
+			spill = 1.0e18
+			members = []
+			lastp = bh
+			ph = 1
+		elif bh < level:
+			stack = [best]
+			seen = {best: true}
+			ph = 2
+		else:
+			ph = 3
+
+	func _spillStep() -> void:
+		var n: int = 0
+		var Fl: WorldField.Field = F   # (locals in the loop: a member read is slower than a local one)
+		var hp: Array = heap
+		var sn: Dictionary = seen2
+		var mem: Array = members
+		var cl: Dictionary = claimed
+		var qq: Array = q
+		var mr: float = maxr
+		var s2l: int = s2
+		var sp: float = spill
+		var run: bool = running
+		while run and not hp.is_empty() and n < CH:
+			n += 1
+			var top: Array = hp.pop_front()
+			var pp: float = float(top[0])
+			if pp >= minf(level, sp):
+				run = false
+				break
+			if mem.size() >= WorldWaterRec.MAX_NODES:
+				sp = minf(sp, pp)   # a basin that large is a sea: the level is held where the flood stopped
+				run = false
+				break
+			var cur2: int = int(top[1])
+			mem.append([cur2, pp])
+			lastp = pp
+			var cf2: int = cur2 / s2l
+			var rem3: int = cur2 - cf2 * s2l
+			var j3: int = rem3 / Fl.side
+			var i3: int = rem3 - j3 * Fl.side
+			for nb2 in [[i3 - 1, j3], [i3 + 1, j3], [i3, j3 - 1], [i3, j3 + 1], [i3 + 1, j3 - 1], [i3 - 1, j3 + 1]]:   # six: the ground is two triangles a cell, so water also passes along their diag
+				var nj: int = WorldWaterRec._nodeAcross(Fl, cf2, nb2[0], nb2[1])
+				if sn.has(nj):
+					continue
+				sn[nj] = true
+				var p2: float = maxf(pp, float(Fl.h[nj]))
+				if cl.has(nj) or not WorldWaterRec._within(Fl, nj, qq, mr) or float(Fl.h[nj]) < WorldTerrain.TRIM_G:
+					sp = minf(sp, p2)   # out of its bound, into a lake planned before it, or down to the sea: the water cannot stand above this pass
+					continue
+				var lo: int = 0
+				var hi: int = hp.size()
+				while lo < hi:
+					var mid: int = (lo + hi) / 2
+					if float(hp[mid][0]) <= p2:
+						lo = mid + 1
+					else:
+						hi = mid
+				hp.insert(lo, [p2, nj])
+		spill = sp
+		running = run
+		if running and not heap.is_empty():
+			return
+		var lvl: float = minf(level, spill)
+		level = maxf(lvl, bh)   # never under the seed's own ground
+		nodes.clear()   # only what the flood holds under the level: a corner the water cannot reach would stand it over dry ground (GB-011)
+		for mm in members:
+			if float(mm[1]) < level:   # a node whose pass out of the seed is the level or more is not under water at it: the water would run off through it
+				nodes[int(mm[0])] = true
+		ph = 3
+
+	func _stackStep() -> void:
+		var n: int = 0
+		while not stack.is_empty() and seen.size() < WorldWaterRec.MAX_NODES and n < CH:
+			n += 1
+			var cur: int = stack.pop_back()
+			nodes[cur] = true
+			var cf: int = cur / s2
+			var rem: int = cur - cf * s2
+			var j: int = rem / F.side
+			var i: int = rem - j * F.side
+			for nb in [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]:
+				var ni: int = WorldWaterRec._nodeAcross(F, cf, nb[0], nb[1])
+				if seen.has(ni):
+					continue
+				seen[ni] = true
+				if claimed.has(ni) or not WorldWaterRec._within(F, ni, q, maxr):
+					continue
+				if F.h[ni] < level:
+					stack.append(ni)
+		if stack.is_empty() or seen.size() >= WorldWaterRec.MAX_NODES:
+			ph = 3
+
+	func _digStart() -> void:
+		dcfg = WorldWaterRec.digCfg()
+		if not dcfg.is_empty() and WorldWaterRec.spillOn() and bh < planLevel:
+			dj = DigJob.new(F, q, maxr, best, planLevel, level, claimed, dcfg)
+			ph = 4
+		else:
+			_claim()
+
+	## The nodes this lake holds are claimed: a lake planned after it (a higher level) stops at its shore.
+	func _claim() -> void:
+		for idx in nodes:
+			claimed[idx] = true
+		# the reach: the farthest node from the seed, and a cell for the shore
+		R = WorldWaterRec._R()
+		far2 = 0.0
+		for idx in dug:   # the dug nodes are held too, and inside the lake's reach
+			claimed[idx] = true
+		keys = nodes.keys()
+		keys.append_array(dug.keys())
+		ki = 0
+		ph = 5
+
+	func _far() -> void:
+		var k1: int = mini(keys.size(), ki + CI)
+		while ki < k1:
+			var idx = keys[ki]
+			ki += 1
+			var f2: int = int(idx) / s2
+			var rem2: int = int(idx) - f2 * s2
+			var j2: int = rem2 / F.side
+			var i2: int = rem2 - j2 * F.side
+			var d: Array = WorldField.dirOf(f2, i2, j2, F.N)
+			var dx: float = (d[0] - q[0]) * R
+			var dy: float = (d[1] - q[1]) * R
+			var dz: float = (d[2] - q[2]) * R
+			far2 = maxf(far2, dx * dx + dy * dy + dz * dz)
+		if ki < keys.size():
+			return
+		var rec: Dictionary = {"k": "lake", "id": id, "c": q, "r": sqrt(far2) + 2.0 * float(F.N > 0) * (float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)), "level": level, "nodes": nodes, "face": face, "tight": WorldWaterRec.spillOn()}
+		if not dug.is_empty():
+			rec["dug"] = dug
+		result = rec
+		done = true

@@ -862,37 +862,75 @@ static func bakeIdxOf(F: Field, k: int) -> int:
 ## flat all the same (no building is buried), but Rendering draws no pad look for it, only a contact shadow. Lots reach beyond their edge by `blend`, at most half the gap to the nearest other lot, so a blend
 ## never reaches into a neighbour's footprint. {"k": "lot", "id", "c", "t", "s", "hl", "hd", "r", "blend", "h", "n", "lone"}; applied with the pads, by weighted mean.
 static func lotRecords(P: WorldPlanet.Planet, S, buildings: Array, dirs: Array, circ: Dictionary) -> Array:
-	var cfg: Dictionary = data().get("lots", {})
-	var side: float = float(cfg.get("sidewalk", 15.0))
-	var gap_max: float = float(cfg.get("gap", 60.0))
-	var groups: Dictionary = {}
-	for i in range(mini(buildings.size(), dirs.size())):
-		var b = buildings[i]
-		var key: String = "%08d/%d" % [int(b.place), int(b.row)]
-		if not groups.has(key):
-			groups[key] = []
-		groups[key].append(i)
-	var keys: Array = groups.keys()
-	keys.sort()
+	return LotJob.new(P, S, buildings, dirs, circ).finish()
+
+
+## `lotRecords` in steps (the stepped match start, docs/world/stepped-world.md): the runs are found first (the same grouping, order and splits as the whole function), then a lot a step (`_lot` reads the ground at each of its
+## buildings), then the blends. A lot's id is its index in `out`, as ever, so the records are the same.
+class LotJob extends RefCounted:
+	var P: WorldPlanet.Planet
+	var S
+	var buildings: Array
+	var dirs: Array
+	var circ: Dictionary
+	var cfg: Dictionary
+	var side: float
+	var runs: Array = []
 	var out: Array = []
-	for key in keys:
-		var idxs: Array = groups[key]
-		idxs.sort_custom(func(a, c): return float(buildings[a].x) < float(buildings[c].x) or (float(buildings[a].x) == float(buildings[c].x) and a < c))
-		var run: Array = []
-		var right: float = -1.0e30
-		for ii in idxs:
-			var bb = buildings[ii]
-			var left: float = float(bb.x) - float(bb.w) * 0.5
-			if not run.is_empty() and left - right > gap_max:
-				out.append(_lot(P, S, buildings, dirs, circ, run, side, out.size()))
-				run = []
-				right = -1.0e30
-			run.append(ii)
-			right = maxf(right, float(bb.x) + float(bb.w) * 0.5)
-		if not run.is_empty():
-			out.append(_lot(P, S, buildings, dirs, circ, run, side, out.size()))
-	_blends(out, P.R, cfg)
-	return out
+	var k: int = 0
+	var done: bool = false
+
+	func _init(P_: WorldPlanet.Planet, S_, buildings_: Array, dirs_: Array, circ_: Dictionary) -> void:
+		P = P_
+		S = S_
+		buildings = buildings_
+		dirs = dirs_
+		circ = circ_
+		cfg = WorldField.data().get("lots", {})
+		side = float(cfg.get("sidewalk", 15.0))
+		var gap_max: float = float(cfg.get("gap", 60.0))
+		var groups: Dictionary = {}
+		for i in range(mini(buildings.size(), dirs.size())):
+			var b = buildings[i]
+			var key: String = "%08d/%d" % [int(b.place), int(b.row)]
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(i)
+		var keys: Array = groups.keys()
+		keys.sort()
+		for key in keys:
+			var idxs: Array = groups[key]
+			idxs.sort_custom(func(a, c): return float(buildings[a].x) < float(buildings[c].x) or (float(buildings[a].x) == float(buildings[c].x) and a < c))
+			var run: Array = []
+			var right: float = -1.0e30
+			for ii in idxs:
+				var bb = buildings[ii]
+				var left: float = float(bb.x) - float(bb.w) * 0.5
+				if not run.is_empty() and left - right > gap_max:
+					runs.append(run)
+					run = []
+					right = -1.0e30
+				run.append(ii)
+				right = maxf(right, float(bb.x) + float(bb.w) * 0.5)
+			if not run.is_empty():
+				runs.append(run)
+
+	## A lot, or (after the last) the blends. True when the records are whole.
+	func step() -> bool:
+		if done:
+			return true
+		if k < runs.size():
+			out.append(WorldField._lot(P, S, buildings, dirs, circ, runs[k], side, out.size()))
+			k += 1
+			return false
+		WorldField._blends(out, P.R, cfg)
+		done = true
+		return true
+
+	func finish() -> Array:
+		while not step():
+			pass
+		return out
 
 
 ## A lot's blends: along the street, half the gap to the nearest lot that lies beyond its end (the ramp down an avenue), at most `blendMax`; across it, half the gap to the nearest lot beside it, at most `blendSide`

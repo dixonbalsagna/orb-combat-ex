@@ -705,30 +705,80 @@ static func pointAtX(P: WorldPlanet.Planet, circ: Dictionary, x: float, z: float
 ## ground (the bake, with the platform) is in the sea is not laid. People are 0: a far town's people wait on Game Design's ruling (they would otherwise fill the lure buckets at x that has nothing near the line).
 ## Returns {"buildings": [generate's dicts + pi, dir, pdir], "dist": the plan's districts, "yaw", "geo"}.
 static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary) -> Dictionary:
-	var yaw: float = freeYaw(P, id, circ)
-	var geo: Dictionary = geometry(P, id, 0.0)
-	var span: float = float(SimConst.NC) * SimConst.COL
+	return LayFreeJob.new(S, P, id, circ).finish()
+
+
+## `layFree` in steps (the stepped match start, docs/world/stepped-world.md): the plan's geometry, then its buildings CHUNK a step (each judged on the ground it stands on), then the claims and the one set of landmarks. The same
+## statements in the same order as the whole function, so the place is laid the same however it is stepped.
+class LayFreeJob extends RefCounted:
+	const CHUNK: int = 16   # plan buildings a step (a place's plan has hundreds; about 5 to 20 ms)
+
+	var S: SimState
+	var P: WorldPlanet.Planet
+	var id: int
+	var circ: Dictionary
+	var yaw: float = 0.0
+	var geo: Dictionary = {}
+	var span: float = 0.0
 	var kept: Array = []
-	var gmax: float = maxFootSlope()
+	var gmax: float = 0.0
 	var cliffed: int = 0
 	var drowned: int = 0
-	var lake_max: float = lakeMax()
-	var dig_corners: bool = lake_max >= 0.0 and not digCornersOff and WorldWaterRec.spillOn() and not WorldWaterRec.digCfg().is_empty()   # only where the dig is on: with it off the places are exactly what they were
-	for e in geo.b:
-		var q: Array = pointOf(P, id, yaw, float(e.x) - float(geo.xc), float(e.z))
+	var lake_max: float = 0.0
+	var dig_corners: bool = false
+	var k: int = 0            # the next plan building
+	var started: bool = false
+	var done: bool = false
+	var result: Dictionary = {}
+
+	func _init(S_: SimState, P_: WorldPlanet.Planet, id_: int, circ_: Dictionary) -> void:
+		S = S_
+		P = P_
+		id = id_
+		circ = circ_
+
+	func step() -> bool:
+		if done:
+			return true
+		if not started:
+			started = true
+			yaw = WorldPlan.freeYaw(P, id, circ)
+			geo = WorldPlan.geometry(P, id, 0.0)
+			span = float(SimConst.NC) * SimConst.COL
+			gmax = WorldPlan.maxFootSlope()
+			lake_max = WorldPlan.lakeMax()
+			dig_corners = lake_max >= 0.0 and not WorldPlan.digCornersOff and WorldWaterRec.spillOn() and not WorldWaterRec.digCfg().is_empty()   # only where the dig is on: with it off the places are exactly wh
+			return false
+		if k < geo.b.size():
+			var k1: int = mini(geo.b.size(), k + CHUNK)
+			while k < k1:
+				_building(geo.b[k])
+				k += 1
+			return false
+		_post()
+		done = true
+		return true
+
+	func finish() -> Dictionary:
+		while not step():
+			pass
+		return result
+
+	func _building(e: Dictionary) -> void:
+		var q: Array = WorldPlan.pointOf(P, id, yaw, float(e.x) - float(geo.xc), float(e.z))
 		var g0: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
-		if g0 < seaLine() or barredGround(P, q) or (g0 < COAST_NEAR and _placeCornerWet(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d))):
-			continue
+		if g0 < WorldPlan.seaLine() or WorldPlan.barredGround(P, q) or (g0 < WorldPlan.COAST_NEAR and WorldPlan._placeCornerWet(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d))):
+			return
 		if lake_max >= 0.0 and WorldField.recordWater(S, q[0], q[1], q[2], g0, P) > lake_max:   # under a lake's or a river's water: not laid
 			drowned += 1
-			continue
-		if dig_corners and _cornersDrowned(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), lake_max):   # a dug lake's shore is a slope and the pad is flat across the footprint: the centre alone can read dry while a corner stands deep
+			return
+		if dig_corners and WorldPlan._cornersDrowned(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), lake_max):   # a dug lake's shore is a slope and the pad is flat across
 			drowned += 1
-			continue
-		if gmax > 0.0 and _overhangs(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), g0, gmax):
+			return
+		if gmax > 0.0 and WorldPlan._overhangs(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), g0, gmax):
 			cliffed += 1
-			continue
-		var cx0: float = stripX(P, circ, q)
+			return
+		var cx0: float = WorldPlan.stripX(P, circ, q)
 		var b: Dictionary = e.duplicate()
 		b["x"] = cx0 - floor(cx0 / span) * span
 		b["z"] = -WorldPlanet.lateral(P, circ, q[0], q[1], q[2])
@@ -739,19 +789,21 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 		b["u"] = float(e.x) - float(geo.xc)
 		b["v"] = float(e.z)
 		kept.append(b)
-	var stood: Array = []
-	var clear: Dictionary = {}
-	for i in _claims(kept):
-		var r: Dictionary = kept[i]
-		if _clears(stood, float(r.x), float(r.z), float(r.w), float(r.d), span):   # as drawn: in the strip's coordinates
-			stood.append([r.x, r.z, r.w, r.d])
-			clear[i] = true
-	var out: Array = []
-	for i in range(kept.size()):
-		if clear.has(i):
-			out.append(kept[i])
-	oneSet([out])
-	return {"buildings": out, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned, "overlapped": kept.size() - out.size()}
+
+	func _post() -> void:
+		var stood: Array = []
+		var clear: Dictionary = {}
+		for i in WorldPlan._claims(kept):
+			var r: Dictionary = kept[i]
+			if WorldPlan._clears(stood, float(r.x), float(r.z), float(r.w), float(r.d), span):   # as drawn: in the strip's coordinates
+				stood.append([r.x, r.z, r.w, r.d])
+				clear[i] = true
+		var out: Array = []
+		for i in range(kept.size()):
+			if clear.has(i):
+				out.append(kept[i])
+		WorldPlan.oneSet([out])
+		result = {"buildings": out, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned, "overlapped": kept.size() - out.size()}
 
 
 ## Is the water over any of eight points on the circle round the footprint's centre (the half diagonal: the footprint turned to any line has its corners on it) deeper than `lake_max`? The same points as _overhangs.

@@ -234,9 +234,11 @@ func load_progress() -> float:
 ## One frame's slices of the load (SimRun.planetUnitsPerRead units, about 5 ms natively, until RenderLook.LOAD_STEP_MS has gone). When the planet is made the match starts, as new_match would have: the call it was waiting for runs now.
 ## Returns true when it has started.
 func load_step() -> bool:
-	if load_job == null and match_job != null:   # the match's own start, a piece a frame
-		if not match_job.step():
-			return false
+	if load_job == null and match_job != null:   # the match's own start: pieces until the frame's load time (RenderLook.LOAD_STEP_MS) is spent, as the planet's load does (a planet's world is many small pieces, a unit a piece)
+		var tm: int = Time.get_ticks_usec()
+		while not match_job.step():
+			if Time.get_ticks_usec() - tm >= int(RenderLook.LOAD_STEP_MS * 1000.0):
+				return false
 		match_job = null
 		_started(_start_args[0], _start_args[1])
 		_start_args = []

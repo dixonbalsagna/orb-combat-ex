@@ -34,13 +34,17 @@ func _init() -> void:
 	var longestPhase: int = -1
 	var phaseUs: Dictionary = {}
 	var tB0: int = Time.get_ticks_usec()
+	var worldPieces: Array = []   # [usec, stage] of the stepped planet world's pieces (WorldPlanetWorld.GenJob): the frame the host would spend on each
 	while true:
 		var ph: int = j.phase
+		var stg: int = j.pgj.stage if j.pgj != null else -1
 		var q0: int = Time.get_ticks_usec()
 		var fin: bool = j.step()
 		var dq: int = Time.get_ticks_usec() - q0
 		pieces += 1
 		phaseUs[ph] = int(phaseUs.get(ph, 0)) + dq
+		if stg >= 0:
+			worldPieces.append([dq, stg])
 		if dq > longest:
 			longest = dq
 			longestPhase = ph
@@ -52,6 +56,26 @@ func _init() -> void:
 	print("BUILD size=%s gen=%d cols=%d" % [size, gen, WorldPlanetSize.colsOf(setup)])
 	print("  stage A: begin %.0f ms, run %.0f ms (total %.0f ms), phase %s, units %d" % [float(tb - t0) / 1000.0, float(tA - tb) / 1000.0, float(tA - t0) / 1000.0, job.phase, job.total])
 	print("  stage B: %.0f ms in %d pieces; longest piece %.0f ms (phase %d); by phase ms %s" % [float(tB - tB0) / 1000.0, pieces, float(longest) / 1000.0, longestPhase, str(phaseUs.keys().map(func(k): return "%d:%.0f" % [k, float(phaseUs[k]) / 1000.0]))])
+	worldPieces.sort_custom(func(x, y): return x[0] > y[0])
+	var top: Array = []
+	for q in worldPieces.slice(0, 6):
+		top.append("%.0f ms (stage %d)" % [float(q[0]) / 1000.0, q[1]])
+	var byStage: Dictionary = {}
+	for q in worldPieces:
+		var e: Array = byStage.get(q[1], [0, 0])
+		e[0] += q[0]
+		e[1] += 1
+		byStage[q[1]] = e
+	var sparts: Array = []
+	for st in byStage:
+		sparts.append("stage %d: %.0f ms in %d" % [st, float(byStage[st][0]) / 1000.0, byStage[st][1]])
+	print("  world stages: ", "; ".join(PackedStringArray(sparts)))
+	var ms8: int = 0
+	var ms50: int = 0
+	for q in worldPieces:
+		ms8 += 1 if q[0] > 14000 else 0
+		ms50 += 1 if q[0] > 50000 else 0
+	print("  world pieces: %d; over 14 ms %d, over 50 ms %d; longest six: %s" % [worldPieces.size(), ms8, ms50, ", ".join(PackedStringArray(top))])
 	var pw: Dictionary = Engine.get_meta("pwt", {})
 	var parts: Array = []
 	for k in pw:
