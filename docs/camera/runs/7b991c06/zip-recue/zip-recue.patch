@@ -1,0 +1,39 @@
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -115,6 +115,7 @@
+ var _pin_point: Array = [false, false]   # the pin is on a point rush's end (the travel budget's cut put it there), not a fighter
+ var _rush_wait: Array = [0, 0]            # ticks before a long rush's cut ahead is made (a rush that ends in them is not cut for)
+ var lunge_holds: int = 0                 # lunges held for (counted for the tests); docs/camera/lunge-framing.md
++var lunge_recues: int = 0   # zips cued while a hold or its ease back was on the screen (its frame carried on, eased to the new pair)
+ var _lg_slot: int = -1                   # the attacker of a lunge being held for, else -1
+ var _lg_tgt: int = -1
+ var _wd_slot: int = -1                   # a one-way lunge's attacker during his wind-up (the incoming read counts down; no hold)
+@@ -1710,6 +1711,7 @@
+ 		_wd_tgt = lt
+ 		_wd_until = time + (wind + mv + 1.0) * DT
+ 		return
++	var going: bool = _lg_slot >= 0 or _lg_rel   # a hold, or its ease back, is on the screen now
+ 	_lg_slot = la
+ 	_lg_tgt = lt
+ 	_lg_rel = false
+@@ -1717,11 +1719,19 @@
+ 	_lg_until = minf(time + total * DT + CamParams.ZIP_HOLD_MARGIN, _lg_cap)
+ 	var d: float = SimWrap.sdx(_F[la].x, _F[lt].x)
+ 	_lg_sep = minf(absf(d), SimConst.HALF)
++	var mid_was: float = _lg_mid
+ 	_lg_mid = _F[la].x + d * 0.5
+ 	var ya: float = _F[la].y
+ 	var yb: float = _F[lt].y
+ 	_lg_box = [minf(-d * 0.5, d * 0.5), maxf(-d * 0.5, d * 0.5), minf(ya, yb), maxf(ya, yb)]
+-	_lg_f = [0.5 * (float(_lg_box[0]) + float(_lg_box[1])), float(_lg_box[1]) - float(_lg_box[0]), 0.5 * (float(_lg_box[2]) + float(_lg_box[3])), float(_lg_box[3]) - float(_lg_box[2])]
++	if going:
++		# A zip cued while a hold or its ease back is on the screen: the frame goes on from where it is (re-measured from the new middle) and eases
++		# to the new pair's box (_update_lunge). Taken at once, the frame the one view was holding stepped to the live pair: 216 units and a jolt of
++		# 0.100 of the width in a tick (launch_shots_check, AI fight 3, the energy model, tick 3062, after the computer's stick hold came in).
++		_lg_f[0] = float(_lg_f[0]) + SimWrap.sdx(_lg_mid, mid_was)
++		lunge_recues += 1
++	else:
++		_lg_f = [0.5 * (float(_lg_box[0]) + float(_lg_box[1])), float(_lg_box[1]) - float(_lg_box[0]), 0.5 * (float(_lg_box[2]) + float(_lg_box[3])), float(_lg_box[3]) - float(_lg_box[2])]
+ 	lunge_holds += 1
+ 
+ 

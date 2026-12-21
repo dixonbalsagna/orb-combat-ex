@@ -1,0 +1,57 @@
+zip-recue: results on main 5d048bdfa (headless, Godot 4.7.2, isolated run data, below normal)
+
+Before the fix, main's state: launch_shots_check 1 of 1061 FAILED, AI fight 3, energy model: a jolt of 0.100
+  (tick 3062: the one view holding zip slot 0, a second zip cue, the shared target 75,432 -> 75,648 in a tick; steps 0.112, 0.099, then 0.000)
+
+With the fix, AI fights (launch_shots_check):
+  main  AI fight 1             release 0.026 jolt 0.039 zoom 0.0109 lost 0 (run 0) whips 0 cuts {  }
+  main  AI fight 2             release 0.006 jolt 0.006 zoom 0.0072 lost 0 (run 0) whips 0 cuts { "side_swap": 1 }
+  main  AI fight 3             release 0.029 jolt 0.008 zoom 0.0069 lost 0 (run 0) whips 0 cuts { "side_swap": 2 }
+  orb   AI fight 1             release 0.006 jolt 0.060 zoom 0.0043 lost 0 (run 0) whips 0 cuts { "side_swap": 2 }
+  orb   AI fight 2             release 0.006 jolt 0.024 zoom 0.0061 lost 0 (run 0) whips 0 cuts { "side_swap": 3 }
+  orb   AI fight 3             release 0.008 jolt 0.006 zoom 0.0050 lost 0 (run 0) whips 0 cuts { "side_swap": 2 }
+
+main's state (m) and Orb's state (o, tools/orb-state.mjs: 57 keys of 54 rows):
+  m  cross_ko_check exit 0 cross_ko_check: 21 checks passed
+  m  cut_register_check exit 0 cut_register_check: 73 checks passed
+  m  flight_shots_check exit 0 flight_shots_check: 640 checks passed
+  m  launch_shots_check exit 0 launch_shots_check: 1061 checks passed
+  m  target_frame_check exit 0 target_frame_check: 36 checks passed
+  m  own_pane_check exit 0 own_pane_check: 12 checks passed
+  m  reduced_pan_cap_check exit 0 reduced_pan_cap_check: 141 checks passed
+  m  struggle_view_check exit 0 struggle_view_check: 17 checks passed
+  m  struggle_far_check exit 0 struggle_far_check: 11 checks passed
+  m  peak_retry_check exit 0 peak_retry_check: 1 check passed
+  m  peak_shot_check exit 0 peak_shot_check: 24 checks passed
+  m  reset_frame_check exit 0 reset_frame_check: 8 checks passed
+  m  split_share_check exit 0 split_share_check: 26 checks passed
+  m  split_vision_check exit 0 split_vision_check: 1303 checks passed
+  m  swing_places_check exit 0 swing_places_check: 33 checks passed
+  m  swing_real_check exit 0 swing_real_check: 48 checks passed
+  m  swing_shot_check exit 0 swing_shot_check: 164 checks passed
+  m  swing_read_check exit 0 swing_read_check: 14420 checks passed
+  m  swing_fight_check exit 0 swing_fight_check: 10 checks passed
+  m  chase_rush_check exit 0 chase_rush_check: 246 checks passed
+  m  pile_calm_check exit 0 pile_calm_check: 84 checks passed
+  o  cross_ko_check exit 0 cross_ko_check: 21 checks passed
+  o  cut_register_check exit 0 cut_register_check: 73 checks passed
+  o  flight_shots_check exit 0 flight_shots_check: 677 checks passed
+  o  launch_shots_check exit 0 launch_shots_check: 1070 checks passed
+  o  target_frame_check exit 0 target_frame_check: 36 checks passed
+  o  own_pane_check exit 0 own_pane_check: 12 checks passed
+  o  reduced_pan_cap_check exit 0 reduced_pan_cap_check: 141 checks passed
+  o  struggle_view_check exit 0 struggle_view_check: 17 checks passed
+  o  struggle_far_check exit 0 struggle_far_check: 11 checks passed
+  o  peak_retry_check exit 0 peak_retry_check: 1 check passed
+  o  peak_shot_check exit 0 peak_shot_check: 24 checks passed
+  o  reset_frame_check exit 0 reset_frame_check: 8 checks passed
+  o  split_share_check exit 0 split_share_check: 26 checks passed
+  o  split_vision_check exit 0 split_vision_check: 1303 checks passed
+  o  swing_places_check exit 0 swing_places_check: 33 checks passed
+  o  swing_real_check exit 0 swing_real_check: 48 checks passed
+  o  swing_shot_check exit 0 swing_shot_check: 164 checks passed
+  o  swing_read_check exit 0 swing_read_check: 14420 checks passed
+  o  swing_fight_check exit 0 swing_fight_check: 10 checks passed
+  o  chase_rush_check exit 0 chase_rush_check: 246 checks passed
+  o  pile_calm_check exit 0 pile_calm_check: 84 checks passed
+  m  split_sweep exit 0: split sweep passed (sim hash with and without the rig the same)
