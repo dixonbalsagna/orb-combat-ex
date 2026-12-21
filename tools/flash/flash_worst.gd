@@ -293,25 +293,55 @@ static func _tap(t: int, gap: int, phase: int) -> bool:
 	return ((t + phase) % gap) < 2
 
 
-## The clash: both human, ki kept full, both firing the signature together from range, so beams meet more than once and inside the measured window. Nothing for the first 90 ticks (a clip's first 60 frames
-## count no change); then 380 ticks of RT held with B every 30, and 120 ticks let go, walking apart, so the next signature is a fresh press from range. Changed 2026-11-26: held from tick 0 and never let go, the
-## buttons gave one clash and then melee (the nightly's window held no clash). The same in tools/flash/flash_worst.gd and render/tools/flash_capture.gd (the drift check).
+## The clash: both human, ki kept full, a signature and its answer from range, so beams meet more than once and inside the measured window.
+## Since sig-off-face (rulings-2026-12-20 sections 5 and 7: RT + B is the plain B) the signature is the stick's beam held to its top: RB and the
+## right stick toward the rival, held for the top stage's ticks (its ladder by its power, ownMove.stageTicks), then let go. Two beams let go
+## together don't meet as an answer, so the second is the answer: 10 ticks after the first is let go, the other presses RB toward the shooter
+## (the stick's fire-back while the beam's window is open; with the beam trial on, Orb's state, its own beam, held 20 ticks and let go,
+## meeting the first in the air). The stick is the pad's, read on the screen: each fighter's push toward the rival starts as the world's way and turns over once if the
+## game reads it as away (its hold not taken two ticks in), then holds. Nothing for the first 90 ticks (a clip's first 60 frames count no
+## change); then every 250 ticks the shooter and the answer, the shooter taking turns; the last 70 of each they walk apart if near, so the
+## next is from range. The same in render/tools/flash_capture.gd.
 func _clash(t: int, S: SimState) -> void:
 	for f in S.fighters:
 		f.ki = 100.0
-	var u: int = (t - 90) % 500
-	var on: bool = t >= 90 and u < 380
+	var c: int = maxi(0, t - 90) / 250
+	var u: int = (t - 90) % 250
+	var on: bool = t >= 90 and u < 180
 	var dx: float = SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)
-	if t >= 90 and u >= 380 and absf(dx) < 900.0:
+	if t >= 90 and u >= 180 and absf(dx) < 900.0:
 		_stick(0, -signf(dx))
 		_stick(1, signf(dx))
 	else:
 		_walk(S, 1500.0)
-	# the signature is the power layer's B (arena layout: RT held, then B); a base B is the heavy since the three-strength brawl
-	_btn(0, "rt", on)
-	_btn(1, "rt", on)
-	_btn(0, "east", on and u % 30 >= 3 and u % 30 < 15)
-	_btn(1, "east", on and u % 30 >= 3 and u % 30 < 15)
+	var a: int = c % 2   # the shooter, taking turns
+	var A = S.fighters[a]
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[maxi(1, DirBeamMove.stageCount(A)) - 1]) + 2
+	for d in range(2):
+		var f = S.fighters[d]
+		var o = S.fighters[1 - d]
+		var h0: int = 0 if d == a else hold + 10   # the hold's first tick
+		var h1: int = hold if d == a else hold + 30   # ... and its let-go
+		var holding: bool = on and u >= h0 and u < h1
+		var sk: String = "%d:sign" % d
+		if not held.has(sk):
+			held[sk] = 1.0
+		if holding and u == h0 + 2 and (d == a or DirBeamSpace.on()) and DirStick._g(f, DirStick.ST_ON) == 0:   # (a hold is due: the shooter's, or the answer's own beam with the trial on; the trial off, the answer is the fire-back, no hold)
+			held[sk] = -float(held[sk])   # read as away: the screen's right is the other way for this fighter
+			holding = false   # (a tick let go, then pushed again)
+		var ws: float = signf(SimWrap.sdx(f.x, o.x)) * float(held[sk])
+		_btn(d, "rb", holding)
+		_rstick(d, ws if holding else 0.0)
+
+
+## The right stick, along x (the strike stick: its beam with RB held), sent only when it changes.
+func _rstick(dev: int, x: float) -> void:
+	var k: String = "%d:rstick" % dev
+	var v: float = signf(x)
+	if held.get(k, 0.0) == v:
+		return
+	held[k] = v
+	main.host.hub.pad_stick_right(dev, v, 0.0)
 
 
 func _walk(S: SimState, near: float) -> void:
