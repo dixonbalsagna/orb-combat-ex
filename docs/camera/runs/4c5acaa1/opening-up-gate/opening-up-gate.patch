@@ -1,0 +1,29 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 3ea10de..1adc791 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -648,6 +648,8 @@ const POC_PANE_R: float = 0.078       # ... ... how big he is drawn, of the heig
+ const POC_PANE_OPEN: float = 0.28     # ... ... a split that opens for a player on his way out takes this long, all of it at one speed, s (not under Reduce flashing: POC_PANE_OPEN_REDUCED)
+ const POC_PANE_OPEN_REDUCED: float = 0.6   # ... ... under Reduce flashing every opening takes this long, s (2026-12-20, the friend copy's scatter clip: the hurried opening over the bright hill against the night sky read 4 at 960, 2.5 at 0.6 s; 0.45 s read 3 at 1024)
+ const POC_PANE_OPEN_UP_REDUCED: float = 0.5   # ... ... and each half takes up its own height over this meanwhile, s: a climbing player isn't left at the one view's height (pile_calm's "two, the opening" 0.17 of the height, at most 0.20) and the scatter clip passes at 960 (0.28 s read 3, 0.4 s 3.5, 0.5 s 2.5)
++const POC_PANE_UP_NEAR: float = 0.05   # ... ... but only for a half whose own height stands this far (of the height) from the one view's, fully from POC_PANE_UP_FAR: a climb;
++const POC_PANE_UP_FAR: float = 0.15    # ... ... a sideways parting keeps the opening's own pace (pileon-apart-night-2p read area 3.5 at 1024 with it for every half)
+ const POC_PANE_PICK: float = 6.0    # ... ... it takes up his own pace at most this sharply, widths a second squared ...
+ const POC_PANE_PACE: float = 1.6     # ... ... ... and at most this much of it, widths a second
+ const POC_PANE_SWEEP: float = 1.1    # ... ... in a long fast flight it pulls back until the scenery crosses it no faster than this, widths a second ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 59492e9..059e732 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -6249,7 +6249,10 @@ func _outputs(S: SimState) -> void:
+ 		# POC_PANE_OPEN_UP_REDUCED, so a climbing player isn't left at the one view's height while it opens slowly)
+ 		var w_y: float = w
+ 		if flash_reduced and calm_panes and bool(_cp_ok[i]) and _poc_two() and sep > 0.0 and sep < 1.0:
+-			w_y = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN_UP_REDUCED))
++			var far: float = absf(float(_owns[i].y) - float(shared.y)) * float(o.z) / vh   # (how far apart the two pictures stand up and down, of the height)
++			var k: float = smoothstep(CamParams.POC_PANE_UP_NEAR, CamParams.POC_PANE_UP_FAR, far)   # (only a half far off the one view's height takes it up early: a climb)
++			var w_fast: float = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN_UP_REDUCED))
++			w_y = lerpf(w, w_fast, k)
+ 			o.y = _blend_cam(_owns[i], shared, w_y).y
+ 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
+ 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at

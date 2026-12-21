@@ -1,0 +1,19 @@
+opening-up-gate, Camera, 2026-12-20. Scratch trees on 0791cef54 (main's state, and Orb's state via node tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong) with opening-height, POC_PANE_OPEN_UP_REDUCED 0.5 (as landed in 5e00801ab) and this change; the patch is cut against 3e843acc5 and applies.
+
+FLASH (tools/flash/run-pixels.mjs, full clips, Orb's state, Reduce flashing on; primary (area15, twoSec) verdict)
+  pileon-apart-night-2p
+    without opening-height (0791cef54)    960 s1 2.5 (2.5, 2) | s2 2 (2, 2) | 1024 s1 2.5 (2.5, 2.5) | s2 2.5 (2.5, 2)   PASS
+    take-up 0.28 s, every half (c342d52a5) 960 2 / 2 | 1024 s1 2.5 (3.5) FAIL | s2 2.5
+    take-up 0.4 s, every half             960 2 / 2 | 1024 s1 2 (3.5) FAIL | s2 2.5
+    take-up 0.5 s, every half (5e00801ab)  960 2 / 2 | 1024 s1 2 (3.5) FAIL | s2 2.5
+    this park                             960 s1 2.5 (2.5, 2) | s2 2 (2, 2) | 1024 s1 2.5 (2.5, 2.5) | s2 2.5 (2.5, 2)   PASS
+  pileon-scatter-night-2p
+    take-up 0.28 s (c342d52a5)            960 3 / 3 OVER GATE | 1024 2 / 2
+    take-up 0.4 s                         960 3.5 / 3.5 FAIL | 1024 2 / 2
+    take-up 0.5 s (5e00801ab)             960 2.5 / 2.5 | 1024 2 / 2 (area 3)   PASS
+    this park                             960 s1 2.5 (2.5, 0.5) | s2 2.5 (2.5, 0.5) | 1024 s1 2 (2.5, 0.5) | s2 2 (3, 0.5)   PASS
+
+CHECKS (with the change)
+  main's state  pile_calm_check --two   "two, the opening" 0.17 of the height (at most 0.20)
+  main's state  pile_calm_check         84 checks passed
+  Orb's state   pile_calm_check         84 checks passed

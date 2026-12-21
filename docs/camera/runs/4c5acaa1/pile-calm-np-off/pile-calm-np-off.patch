@@ -1,0 +1,35 @@
+diff --git a/render/camera/tests/pile_calm_check.gd b/render/camera/tests/pile_calm_check.gd
+index f31a710..ef837a6 100644
+--- a/render/camera/tests/pile_calm_check.gd
++++ b/render/camera/tests/pile_calm_check.gd
+@@ -313,6 +313,22 @@ static func _max10(ts: Array) -> int:
+ ## One run: "gate", "stand" or "two" players, the kept target on or off (the rows pass the data's, so on Orb's build state they read Orb's camera), the switch on or off. Returns the readings, and every drawn
+ ## camera value of every tick (for the inert rows). slots: whether the flight slots are made, true or false, said by a row that needs one; null
+ ## follows --flight, else the data's switch.
++## Pile-On's new pieces (Encounter's NP rows: the tougher waves, the juggle, the knock, the charge, the beams, energy on a fall) are off for every
++## row here, whatever the data says (Orb's state turns them on): the rows are sized on the fight before them (a carried body falls, it doesn't
++## break into a juggle; the gate's pack is the plain one), as juggle_check and horde_check set them for theirs. The camera with them on is read
++## by its own reads (render/camera/tests/juggle_look_read.gd, partner_inset_read.gd).
++func _np_off() -> void:
++	DirHorde.setToughForce(0)
++	DirHorde.setKnockForce(0)
++	DirHorde.setChargeForce(0)
++	DirHorde.setBeamsForce(0)
++	var hd: Dictionary = SimHorde.data()
++	if hd.has("energyOnFall"):
++		hd["energyOnFall"]["enabled"] = false
++	SimJuggle.data()["enabled"] = false
++	SimHorde.jugOn_ = false
++
++
+ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool = false, carry: bool = true, slots = null) -> Dictionary:
+ 	DirInterrupt.data().target.enabled = tgt
+ 	var su: Dictionary = PLAYS.duplicate(true)
+@@ -2081,6 +2097,7 @@ func _roof_rows(seeds: Array, ticks: int) -> void:
+ 
+ 
+ func _init() -> void:
++	_np_off()
+ 	var kept: bool = bool(DirInterrupt.data().target.enabled)   # the data's kept target, read before a run sets its own: the gate, stand and two-player rows play with it
+ 	flight = OS.get_cmdline_user_args().has("--flight")
+ 	if OS.get_cmdline_user_args().has("--lcn"):   # the layout-calm-normal rows alone

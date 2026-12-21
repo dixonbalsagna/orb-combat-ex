@@ -6249,7 +6249,10 @@ func _outputs(S: SimState) -> void:
 		# POC_PANE_OPEN_UP_REDUCED, so a climbing player isn't left at the one view's height while it opens slowly)
 		var w_y: float = w
 		if flash_reduced and calm_panes and bool(_cp_ok[i]) and _poc_two() and sep > 0.0 and sep < 1.0:
-			w_y = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN_UP_REDUCED))
+			var far: float = absf(float(_owns[i].y) - float(shared.y)) * float(o.z) / vh   # (how far apart the two pictures stand up and down, of the height)
+			var k: float = smoothstep(CamParams.POC_PANE_UP_NEAR, CamParams.POC_PANE_UP_FAR, far)   # (only a half far off the one view's height takes it up early: a climb)
+			var w_fast: float = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN_UP_REDUCED))
+			w_y = lerpf(w, w_fast, k)
 			o.y = _blend_cam(_owns[i], shared, w_y).y
 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
