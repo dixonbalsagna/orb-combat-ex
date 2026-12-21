@@ -1,0 +1,208 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 705ca5fbf..340820fdf 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -85,6 +85,8 @@ jobs:
+         run: node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
+       - name: Desktop capture self-test (the record only, nothing else is written or uploaded)
+         run: node tools/clips/desktop-record-selftest.mjs
++      - name: 'Horde split self-test (three parts of horde_check in Orb''s state, none left out and none twice, a new section lands in part c)'
++        run: node tools/horde-split-selftest.mjs
+       - name: 'Friend''s program reading self-test (hosted runner only, keys held to a short list, no frame kept, pack hash: Legal RL-449)'
+         run: node tools/first-run/friend-program-read-selftest.mjs
+       - name: 'Linux start check self-test (hosted runner only, nothing opened or uploaded, the glibc floor, the control that must fail, one match hash: docs/tools/linux-start-check.md)'
+@@ -988,9 +990,9 @@ jobs:
+ 
+   # CI tests Pile-On the way Orb's build plays it (the EP, 2026-12-12): until then each switch was tried alone, and never all together. These two jobs put the checkout in Orb's full state first (tools/orb-state.mjs: every row of tools/trial-switches.json, then --lan's three) and run the Pile-On checks there. They fail if the state is not fully on. Split in two for time: horde_check alone takes 13 to 21 minutes in this state.
+   orb-state:
+-    name: Orb's full state 1a (the Pile-On horde check, first half)
++    name: Orb's full state 1a (the Pile-On horde check, part a, t1 to t13)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; half a of the horde check, about 20 on a slow runner (the sections of run 50592990543); a new section lands in this half
++    timeout-minutes: 45   # budget 30 min; part a of the horde check (t1 to t13), about 9 minutes with the six Pile-On rows on (the EP, 2026-12-20, a busy PC); split in three on 2026-12-20, it was half a, about 20
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -1004,15 +1006,15 @@ jobs:
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
+-      - name: 'Horde, in Orb''s state, half a (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
++      - name: 'Horde, in Orb''s state, part a (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+         run: |
+           rows="$(node tools/horde-split.mjs a)"
+           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+ 
+   orb-state-horde-b:
+-    name: Orb's full state 1b (the Pile-On horde check, second half)
++    name: Orb's full state 1b (the Pile-On horde check, part b, t14 to t22)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; half b of the horde check, about 24 on a slow runner (run 50592990543: t30 alone is 11)
++    timeout-minutes: 45   # budget 30 min; part b of the horde check (t14 to t22), about 15 minutes with the six Pile-On rows on (the EP, 2026-12-20, a busy PC); split in three on 2026-12-20, it was half b, about 24
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -1026,11 +1028,33 @@ jobs:
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
+-      - name: 'Horde, in Orb''s state, half b (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
++      - name: 'Horde, in Orb''s state, part b (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+         run: |
+           rows="$(node tools/horde-split.mjs b)"
+           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+ 
++  orb-state-horde-c:
++    name: Orb's full state 1c (the Pile-On horde check, part c, t23 and up)
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # budget 30 min; part c of the horde check (t23 to t47 and any new section, which lands here by itself), about 23 minutes with the six Pile-On rows on (the EP, 2026-12-20, a busy PC; t30 alone was 11 on run 50592990543)
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: ./.github/actions/setup-godot
++      # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
++      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
++        run: node tools/orb-state.mjs .
++      - name: Orb's state is fully on (a second read, no key off)
++        run: node tools/orb-state.mjs . --check
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
++      - name: 'Horde, in Orb''s state, part c (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
++        run: |
++          rows="$(node tools/horde-split.mjs c)"
++          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
++
+   orb-state-b:
+     name: Orb's full state 2 of 2 (the flight, the build and the bodies)
+     runs-on: ubuntu-24.04
+@@ -1588,7 +1612,7 @@ jobs:
+ 
+   deploy:
+     name: Deploy to GitHub Pages
+-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
++    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index a7386f213..65bad49b1 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -22,8 +22,9 @@
+     "godot-roll-render-c": { "limitMin": 60, "budgetMin": 30, "measuredMin": "34.7; ballistic shots went to godot-parity-b and grab and charges to godot-parity-c on 2026-12-12: about 22 expected (the bark reads alone have run 8 to 26)", "runs": "49033167537" },
+     "godot-audio-vfx": { "limitMin": 30, "budgetMin": 20, "measuredMin": "22.8 with UI's steps (about 6.5); they moved to godot-director on 2026-12-12: about 16 expected", "runs": "49033167537" },
+     "godot-vfx-hash": { "limitMin": 60, "budgetMin": 40, "measuredMin": "19 to 25 for the hash check alone; the pile-on calm check joined 2026-12-11 (about 5 to 8 expected with Camera's carry rows); the next run re-measures it", "runs": "48784928381, 48792273303, 48804307811, 48826138456" },
+-    "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "half a of the horde check (split 2026-12-20; the whole took 43.4 on 50592990543): about 20 expected from that run's section times; new sections land here", "runs": "50592990543" },
+-    "orb-state-horde-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "half b of the horde check (t13, t16, t22, t28, t30): about 24 expected from the section times of 50592990543", "runs": "50592990543" },
++    "orb-state": { "limitMin": 45, "budgetMin": 30, "measuredMin": "part a of the horde check, t1 to t13 (split in three 2026-12-20; the whole took 43.4 on 50592990543 and runs longer with the six Pile-On rows on): about 9 with the rows on, the EP's figure on a busy PC", "runs": "50592990543" },
++    "orb-state-horde-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "part b of the horde check, t14 to t22: about 15 with the six Pile-On rows on, the EP's figure on a busy PC", "runs": "50592990543" },
++    "orb-state-horde-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-20: part c of the horde check, t23 to t47 and any new section: about 23 with the six Pile-On rows on, the EP's figure on a busy PC (t30 alone was 11 on 50592990543)", "runs": "none yet" },
+     "orb-state-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "18.4 to 28.1 on the last seven runs (28.1 on 49724459585, the highest: fall_flight 713 s against 362 to 584 before)", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585" },
+     "orb-state-c": { "limitMin": 45, "budgetMin": 30, "measuredMin": "14.4 on run 49724459585, without the pile-on calm check (director checks 544 s, of which swing_legal_check 161; it ran over 300 and was stopped on 5d9e362a6 before 04f1a20bf)", "runs": "49724459585" },
+     "orb-state-anim": { "limitMin": 30, "budgetMin": 20, "measuredMin": "9.8 to 21.9 on the last seven runs (10.1 on 49724459585; one of the seven over the budget)", "runs": "49629165416, 49657710694, 49668224694, 49682756234, 49702701373, 49714549901, 49724459585" },
+diff --git a/tools/horde-split-selftest.mjs b/tools/horde-split-selftest.mjs
+new file mode 100644
+index 000000000..b77bf5b5d
+--- /dev/null
++++ b/tools/horde-split-selftest.mjs
+@@ -0,0 +1,28 @@
++// Self-test of tools/horde-split.mjs and of the three CI jobs that use it (Tools, 2026-12-20): the parts of horde_check in Orb's state leave no section out and put none twice.
++//   node tools/horde-split-selftest.mjs
++import { readFileSync } from 'node:fs';
++import { spawnSync } from 'node:child_process';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { A_LAST, B_LAST, partOf, sectionsOf } from './horde-split.mjs';
++
++const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = join(HERE, '..');
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const all = sectionsOf(readFileSync(join(ROOT, 'sim', 'director', 'tools', 'horde_check.gd'), 'utf8'));
++check("the check's own list of sections is read", Array.isArray(all) && all.length > 40 && all.includes('t1') && all.includes('t47'), String(all && all.length));
++const [a, b, c] = ['a', 'b', 'c'].map((p) => partOf(all, p));
++check('the three parts together are every section, each in exactly one part, in the check\'s own order', [...a, ...b, ...c].length === all.length && new Set([...a, ...b, ...c]).size === all.length && all.every((s) => [a, b, c].filter((p) => p.includes(s)).length === 1));
++check('no part is empty, and the boundaries are the EP\'s: t1 to t13, t14 to t22, t23 and up', a.length && b.length && c.length && A_LAST === 13 && B_LAST === 22 && a.every((s) => Number(s.slice(1)) <= 13) && b.every((s) => Number(s.slice(1)) >= 14 && Number(s.slice(1)) <= 22) && c.every((s) => Number(s.slice(1)) >= 23) && a.includes('t13') && b.includes('t14') && b.includes('t22') && c.includes('t23'));
++check('a section that does not exist yet lands in part c by itself, whether it is t48 or a name that is not t<number>', partOf([...all, 't48', 'pile_x'], 'c').includes('t48') && partOf([...all, 't48', 'pile_x'], 'c').includes('pile_x') && !partOf([...all, 't48', 'pile_x'], 'a').includes('t48'));
++check('a source without the list gives none, and one with it is read in order', sectionsOf('nothing here') === null && JSON.stringify(sectionsOf('const SECTIONS: Array = ["t1", "t2", "x_y"]')) === '["t1","t2","x_y"]');
++const run = (...x) => spawnSync(process.execPath, [join(HERE, 'horde-split.mjs'), ...x], { encoding: 'utf8' });
++check('the command prints a part\'s sections as one comma list and exits 0; an unknown part prints nothing and exits 1', run('a').stdout === a.join(',') && run('c').stdout === c.join(',') && run('a').status === 0 && run('d').status === 1 && run('d').stdout === '' && run().status === 1);
++const ci = readFileSync(join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
++const job = (id) => { const i = ci.indexOf(`\n  ${id}:\n`); return i < 0 ? '' : ci.slice(i, ci.indexOf('\n  # ', i + 5) > 0 ? Math.min(ci.indexOf('\n\n  ', i + 5) > 0 ? ci.indexOf('\n\n  ', i + 5) : ci.length, ci.length) : ci.length); };
++const jobs = [['orb-state', 'a'], ['orb-state-horde-b', 'b'], ['orb-state-horde-c', 'c']];
++check('CI has one job a part, each passes exactly its own part to the check, in Orb\'s state, with the time limit', jobs.every(([id, p]) => { const j = job(id); return j.includes(`node tools/horde-split.mjs ${p})"`) && j.includes('--trial "--only=$rows"') && j.includes('node tools/orb-state.mjs .') && /timeout-minutes: 45/.test(j) && (j.match(/horde-split\.mjs [abc]\)/g) || []).length === 1; }), jobs.map(([id]) => job(id).length).join());
++const needs = /\n    needs: \[([^\]]*)\]/.exec(ci.slice(ci.indexOf('\n  deploy:')));
++check('all three jobs gate the deploy, and each has a written budget within two thirds of its limit', needs && jobs.every(([id]) => needs[1].split(',').map((x) => x.trim()).includes(id)) && (() => { const B = JSON.parse(readFileSync(join(ROOT, 'tools', 'ci-budgets.json'), 'utf8')); const t = B.jobs || B; return jobs.every(([id]) => t[id] && t[id].limitMin === 45 && t[id].budgetMin === 30); })());
++console.log(failed ? `horde split self-test FAILED: ${failed} of ${ran}` : `horde split self-test ok: ${ran} checks`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/horde-split.mjs b/tools/horde-split.mjs
+index a00b82686..8660116ac 100644
+--- a/tools/horde-split.mjs
++++ b/tools/horde-split.mjs
+@@ -1,33 +1,43 @@
+ #!/usr/bin/env node
+-// The two halves of horde_check in Orb's state (CI, 2026-12-20). The whole check took 43 minutes on a slow runner against a 45-minute limit
+-// (run 50592990543). Each half is a job of its own, and each passes its list to the check's --only switch.
++// The three parts of horde_check in Orb's state (CI, 2026-12-20). The whole check took 43 minutes on a slow runner against a 45-minute limit (run 50592990543), and with Encounter's six
++// Pile-On rows on (np-trial-fixes) it runs longer: T1 to T13 about 9 minutes, T14 to T22 about 15, T23 to T47 about 23 (a busy PC, the EP's figures, 2026-12-20). Each part is a job of its own,
++// and each passes its list to the check's --only switch.
+ //
+-//   node tools/horde-split.mjs a     the sections for the first job (every section not named below, so a NEW section lands here by itself)
+-//   node tools/horde-split.mjs b     the sections for the second job
++//   node tools/horde-split.mjs a     sections t1 to t13
++//   node tools/horde-split.mjs b     sections t14 to t22
++//   node tools/horde-split.mjs c     every other section: t23 and up, and any section not named t<number>, so a NEW section lands here by itself (the longest part, with the room)
+ //
+-// The list of sections is read from the check itself (its `const SECTIONS`), so none can be left out. It exits 1, printing nothing to stdout,
+-// if it can't read that list, if a name below is no longer a section, or if a half would be empty.
++// The list of sections is read from the check itself (its `const SECTIONS`), so none can be left out and none is in two parts. It exits 1, printing nothing to stdout, if it can't read that
++// list or if a part would be empty. Re-balance the two boundaries below from a log when a job nears its budget.
+ import { readFileSync } from 'node:fs';
++import { resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
+-// The heaviest sections of run 50592990543, seconds: t30 661, t22 273, t28 192, t16 153, t13 141 (1420 of 2605). The first half keeps the
+-// other 1185, with the more room of the two, because new sections land there. Re-balance from a log when either job nears its budget.
+-const SECOND = ['t13', 't16', 't22', 't28', 't30'];
++export const A_LAST = 13;   // part a: t1 .. t13
++export const B_LAST = 22;   // part b: t14 .. t22; part c: the rest
+ 
+ const CHECK = fileURLToPath(new URL('../sim/director/tools/horde_check.gd', import.meta.url));
+ 
+-function fail(why) {
+-  console.error(`horde-split: ${why}`);
+-  process.exit(1);
++/** The sections of a part ('a', 'b' or 'c') out of the check's own list, in its order. Pure. */
++export function partOf(all, part) {
++  const num = (s) => { const m = /^t(\d+)$/.exec(s); return m ? Number(m[1]) : null; };
++  const which = (s) => { const n = num(s); return n === null ? 'c' : n <= A_LAST ? 'a' : n <= B_LAST ? 'b' : 'c'; };
++  return all.filter((s) => which(s) === part);
+ }
+ 
+-const part = process.argv[2];
+-if (part !== 'a' && part !== 'b') fail('say which half: a or b');
+-const list = readFileSync(CHECK, 'utf8').match(/^const SECTIONS: Array = \[([^\]]*)\]/m);
+-if (!list) fail('no `const SECTIONS` line in sim/director/tools/horde_check.gd');
+-const all = [...list[1].matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+-const gone = SECOND.filter((s) => !all.includes(s));
+-if (gone.length) fail(`not a section any more: ${gone.join(', ')}`);
+-const rows = part === 'b' ? all.filter((s) => SECOND.includes(s)) : all.filter((s) => !SECOND.includes(s));
+-if (!rows.length) fail(`half ${part} is empty`);
+-process.stdout.write(rows.join(','));
++/** The check's own list of sections, from its source text. Pure. null when the line is not there. */
++export function sectionsOf(text) {
++  const list = text.match(/^const SECTIONS: Array = \[([^\]]*)\]/m);
++  return list ? [...list[1].matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]) : null;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const fail = (why) => { console.error(`horde-split: ${why}`); process.exit(1); };
++  const part = process.argv[2];
++  if (part !== 'a' && part !== 'b' && part !== 'c') fail('say which part: a, b or c');
++  const all = sectionsOf(readFileSync(CHECK, 'utf8'));
++  if (!all) fail('no `const SECTIONS` line in sim/director/tools/horde_check.gd');
++  const rows = partOf(all, part);
++  if (!rows.length) fail(`part ${part} is empty`);
++  process.stdout.write(rows.join(','));
++}
