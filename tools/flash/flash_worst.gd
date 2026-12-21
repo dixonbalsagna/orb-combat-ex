@@ -91,6 +91,8 @@ func _initialize() -> void:
 		push_error("--capture needs a real renderer (a display, with Mesa's software GL on a runner): a headless run draws nothing")
 		quit(2)
 		return
+	if capture_dir != "":
+		UiHud.notice_auto = false   # as the web capture hook does (main.gd, --flashcap): a capture run starts on the scene, with no notice card in front of it. Nobody sees the picture's window (a hidden desktop, a virtual display); the pictures are read by the analyser
 	var jf := FileAccess.open(SOURCES, FileAccess.READ)
 	if jf == null:
 		push_error("cannot read %s" % SOURCES)
@@ -218,13 +220,17 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var calm_seen: bool = false         # PaneWorld.flash_calm on the last tick: the look of the mode (the calm ground), which the register alone does not show
 	var rf_seen: bool = false           # the register's reduced-flashing flag on the last tick: what main.frame copied from the option
 	var guard: int = 0
-	while host.ticks < total and guard < total * 4:
+	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
 		_drive(sc, host.ticks, host.S)
 		if negative and [100, 110, 120, 130].has(host.ticks):
 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
 		var before: int = host.ticks
+		if capture_dir != "" and main.ui_hud._pm_open:
+			main.ui_hud._pm_close("resume")   # a window that never has focus (a hidden desktop, a virtual display) is "focus lost" to the HUD, which pauses a match with a person playing (docs/ui/focus-pause.md): a capture goes on
 		main.frame(DT)
 		guard += 1
+		if capture_dir != "" and host.ticks == before:
+			await process_frame   # the match start and the boot (shader warm-up) need real frames to move on; the headless run has none to wait for
 		if trace and host.ticks != before and host.ticks % 60 == 0:
 			var S2: SimState = host.S
 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])

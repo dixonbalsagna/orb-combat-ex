@@ -1,0 +1,117 @@
+// Self-test of tools/machine/window-guard.mjs, window-probe.ps1, window-allow.json and godot-run.sh --window (Tools, 2026-12-21). No Godot and no window: the Windows part starts only `cmd` on the hidden
+// desktop (it has no window, and nothing it makes can reach a screen). Safe to run on Orb's PC at any time; on Linux (CI) only the pure part and the launcher's refusals run.
+//   node tools/machine/window-guard.mjs --self-test
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { platform, tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { acquire, release, plan, idleDecision, judge, DEFAULTS } from './window-guard.mjs';
+
+const here = import.meta.dirname, repo = resolve(here, '..', '..');
+let ran = 0, failed = 0;
+const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+
+export async function run() {
+  const tmp = mkdtempSync(join(tmpdir(), 'orb-window-selftest-'));
+  const allow = JSON.parse(readFileSync(join(here, 'window-allow.json'), 'utf8'));
+  try {
+    // the lock
+    {
+      const d = join(tmp, 'lock'), now = 1_000_000_000_000;
+      const o = (pid, n) => ({ pid, nonce: n, session: 's', startedMs: now, startedAt: 'x', limitS: 60 });
+      check('the first run takes the lock', acquire(d, o(1, 'a'), { isAlive: () => true, now }).ok);
+      const second = acquire(d, o(2, 'b'), { isAlive: () => true, now: now + 1000 });
+      check('a second run is refused and told who holds it (one window at a time)', !second.ok && second.holder && second.holder.nonce === 'a');
+      release(d, 'wrong');
+      check('a release with another nonce leaves the lock alone', existsSync(join(d, 'owner.json')));
+      check('a holder that is dead is taken over', acquire(d, o(3, 'c'), { isAlive: () => false, now: now + 1000 }).ok && JSON.parse(readFileSync(join(d, 'owner.json'), 'utf8')).nonce === 'c');
+      check('a holder past its limit and the grace is taken over even if its pid lives', acquire(d, o(4, 'd'), { isAlive: () => true, now: now + (60 + DEFAULTS.graceS + 1) * 1000 }).ok);
+      check('a holder inside its limit is not taken over', !acquire(d, o(5, 'e'), { isAlive: () => true, now: now + (60 + DEFAULTS.graceS - 4) * 1000 }).ok);
+      release(d, 'd');
+      check('the owner releases it', !existsSync(d));
+    }
+    // what may open a window
+    {
+      const cap = ['--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--only=clash', '--capture=out'];
+      check('the capture tool with --capture is allowed', plan(cap, allow).length === 0);
+      check('the same tool without --capture is refused', plan(cap.filter((a) => !a.startsWith('--capture')), allow).length === 1);
+      check('another script is refused (checks stay headless)', plan(['--path', '.', '--script', 'res://sim/core/tools/parity.gd', '--', '--capture=x'], allow).some((p) => /not a capture or bench tool/.test(p)));
+      check('--headless, --editor, an export and --fresh are refused', ['--headless', '--editor', '--export-release', '--fresh', '--window'].every((a) => plan([a, ...cap], allow).some((p) => p.includes(a))));
+      check('a built program opens a window only with a bench or movie flag', plan(['--program', 'x.exe', '--', '--bench'], allow).length === 0 && plan(['--program', 'x.exe', '--', '--write-movie=a.avi'], allow).length === 0 && plan(['--program', 'x.exe', '--', '--seed=4'], allow).length === 1);
+      check('no script and no program is refused', plan(['--path', '.'], allow).length === 1);
+    }
+    // is the PC idle
+    {
+      check('idle: a quiet card and a window in front that is not full screen', idleDecision({ gpuMax: 3, fg: { coversMonitor: false, exe: 'claude' } }).ok);
+      const busy = idleDecision({ gpuMax: DEFAULTS.idleGpuPct + 1, fg: { coversMonitor: false } });
+      check('the card busy: not started, exit 76', !busy.ok && busy.code === 76);
+      const full = idleDecision({ gpuMax: 0, fg: { coversMonitor: true, exe: 'game' } });
+      check('a program full screen in front: not started, exit 77', !full.ok && full.code === 77 && /game/.test(full.why));
+    }
+    // the proof
+    {
+      const good = { ok: true, reason: 'exited', exitCode: 0, priority: 'BelowNormal', foregroundOnProgram: 0, foregroundEvents: [{ pid: 1 }], windowsOnVisibleDesktop: [], windowsOnHiddenDesktop: [{ pid: 7, rect: [-32000, -32000, -31040, -31460] }], monitors: [{ x: 0, y: 0, w: 2048, h: 1152 }], before: { hwnd: 5 }, after: { hwnd: 5 } };
+      const v = judge(good);
+      check('a clean run holds: no focus, nothing on the visible desktop, a window drawn, below normal', v.pass && v.notes.foregroundBeforeAfterSame && /off every monitor/.test(v.notes.placement), JSON.stringify(v));
+      check('the program becoming the foreground window fails it', !judge({ ...good, foregroundOnProgram: 1 }).pass);
+      check('a window of the program on the visible desktop fails it', !judge({ ...good, windowsOnVisibleDesktop: [{ pid: 7 }] }).pass);
+      check('no window seen fails it (it must prove it drew one), unless none is expected', !judge({ ...good, windowsOnHiddenDesktop: [] }).pass && judge({ ...good, windowsOnHiddenDesktop: [] }, { expectWindow: false }).pass);
+      check('a priority other than BelowNormal fails it', !judge({ ...good, priority: 'Normal' }).pass);
+      check('a run ended by the card going busy fails it and says why', /gpu-busy/.test(judge({ ...good, ok: false, reason: 'gpu-busy' }).findings.join()));
+      check('a missing result fails it', !judge(null).pass);
+      check('a window rectangle over a monitor is reported, not hidden', /lies over a monitor/.test(judge({ ...good, windowsOnHiddenDesktop: [{ pid: 7, rect: [10, 10, 500, 400] }] }).notes.placement));
+    }
+    // the launcher's own refusals and the engine's arguments (a fake engine: no Godot)
+    {
+      const bash = process.env.ORB_BASH || (platform() === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash');
+      const fake = join(tmp, 'fake-engine.sh');
+      writeFileSync(fake, '#!/bin/bash\necho "ARGS $*"\nexit 0\n');
+      try { chmodSync(fake, 0o755); } catch { /* windows */ }
+      const lock = join(tmp, 'lk'); mkdirSync(lock);
+      writeFileSync(join(lock, 'owner.json'), JSON.stringify({ pid: process.pid, nonce: 'abc123', limitS: 60 }, null, 2) + '\n');
+      const env = { ...process.env, ORB_GODOT_EXE: fake, ORB_RUN_DATA: join(tmp, 'data'), ORB_WINDOW_LOCK: '', ORB_WINDOW_NONCE: '' };
+      const go = (extra, e = env) => spawnSync(bash, ['tools/godot-run.sh', ...extra], { cwd: repo, env: e, encoding: 'utf8', timeout: 60000 });
+      const a = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x']);
+      check('godot-run.sh --window with no lock and nonce is refused', a.status === 2 && /only for tools\/machine\/window-guard/.test(a.stderr), a.stderr);
+      const b = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'wrong' });
+      check('a wrong nonce is refused', b.status === 2);
+      const c = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
+      check('the right nonce runs the engine WITHOUT --headless and WITH --position off every screen', c.status === 0 && /ARGS --position -32000,-32000 --path \. --script/.test(c.stdout) && !/--headless/.test(c.stdout), c.stdout + c.stderr);
+      const d = go(['--window', '--path', '.', '--script', 'res://x.gd'], { ...env, ORB_RUN_DATA: '', ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
+      check('--window needs ORB_RUN_DATA', d.status === 2 && /ORB_RUN_DATA/.test(d.stderr));
+      const e = go(['--path', '.', '--script', 'res://x.gd']);
+      check('a plain run is still headless (nothing changed for everyone else)', e.status === 0 && /ARGS --headless/.test(e.stdout), e.stdout + e.stderr);
+    }
+    // Windows only: the hidden desktop, with `cmd` (no window)
+    if (platform() === 'win32') {
+      const probe = join(here, 'window-probe.ps1');
+      const parse = spawnSync('powershell.exe', ['-NoProfile', '-Command', `$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('${probe.replace(/\//g, '\\')}',[ref]$t,[ref]$e);if($e){$e|%{$_.Message};exit 1}`], { encoding: 'utf8' });
+      check('window-probe.ps1 parses', parse.status === 0, parse.stdout);
+      const mon = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'monitors'], { encoding: 'utf8', timeout: 60000 });
+      check('the monitors are read', /"w":\d+/.test(mon.stdout), mon.stdout + mon.stderr);
+      const spec = join(tmp, 'spec.json');
+      writeFileSync(spec, JSON.stringify({ exe: 'C:\\Windows\\System32\\cmd.exe', args: ['/c', 'ping -n 8 127.0.0.1 > nul'], cwd: 'C:\\Windows', limitS: 3, gpuStopPct: 0 }));
+      const t0 = Date.now();
+      const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'run', '-Spec', spec], { encoding: 'utf8', timeout: 90000 });
+      const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
+      const res = line ? JSON.parse(line.slice(7)) : null;
+      check('a program on the hidden desktop is ended at its time limit', res && res.reason === 'time-limit' && res.secs >= 3 && res.secs < 9, r.stdout + r.stderr);
+      check('it ran at below-normal priority, was never the foreground window and left nothing on the visible desktop', res && /BelowNormal/i.test(res.priority) && res.foregroundOnProgram === 0 && (res.windowsOnVisibleDesktop || []).length === 0, JSON.stringify(res && { p: res.priority, f: res.foregroundOnProgram }));
+      check('and the proof judges it as holding (no window expected)', judge(res, { expectWindow: false }).pass, JSON.stringify(judge(res, { expectWindow: false })));
+      check('the job ended the whole tree: ping is gone', (() => { const q = spawnSync('tasklist', ['/FI', `PID eq ${res ? res.pid : 0}`], { encoding: 'utf8' }); return !/cmd\.exe/i.test(q.stdout); })());
+      // the whole guard, end to end, with the fake engine: lock, idle check, hidden desktop, the launcher's --window, the proof file
+      const fake = join(tmp, 'fake2.sh'); writeFileSync(fake, '#!/bin/bash\necho "FAKE $*"\nexit 0\n');
+      const proof = join(tmp, 'proof.json');
+      const g = spawnSync(process.execPath, [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', proof, '--no-window-expected', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'],
+        { cwd: repo, env: { ...process.env, ORB_GODOT_EXE: fake, ORB_RUN_DATA: join(tmp, 'data2'), ORB_WINDOW_LOCK_DIR: join(tmp, 'lock2') }, encoding: 'utf8', timeout: 150000 });
+      if (g.status === 76 || g.status === 77) console.log(`  (the end-to-end run was skipped: ${g.stderr.trim()})`);
+      else {
+        check('the whole guard, with a stand-in engine: starts, the launcher takes --window, the proof holds', g.status === 0 && existsSync(proof) && JSON.parse(readFileSync(proof, 'utf8')).verdict.pass, g.stdout + g.stderr);
+        check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
+        check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
+      }
+    }
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  console.log(failed ? `window guard self-test FAILED: ${failed} of ${ran}` : `window guard self-test ok: ${ran} checks`);
+  return failed ? 1 : 0;
+}

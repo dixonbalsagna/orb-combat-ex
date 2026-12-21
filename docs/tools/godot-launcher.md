@@ -19,6 +19,8 @@
 - `userdataEnv(dir)` places the templates too, so a node tool's export under it works.
 - From PowerShell: `& "C:\Program Files\Git\bin\bash.exe" tools/godot-run.sh ...`.
 
+**A run with a window** (Orb's decision of 2026-12-21; capture and bench tools only) is not made by hand: `tools/machine/window-guard.mjs` holds the lock, checks the PC is idle and runs it on a hidden desktop (`docs/tools/window-launcher.md`). `godot-run.sh --window` refuses anyone else.
+
 ## A script run cannot hang silently (2026-12-09)
 
 Found by Rendering: a feet_check whose script did not compile sat idle for 7.7 hours. Godot ran the main scene instead and never exited. A `--script` run now has a watcher and a time limit. The engine is a child of the launcher, and its output passes through line by line (stdout and stderr each on their own descriptor, as before).

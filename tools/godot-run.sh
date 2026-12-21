@@ -36,9 +36,10 @@ posix() { if [ "$win" = 1 ]; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
 native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
 
-fresh="${ORB_FRESH:-}"; limit=""
+fresh="${ORB_FRESH:-}"; limit=""; window=0
 while :; do   # the launcher's own options, first, in any order
   case "${1:-}" in
+    --window) window=1; shift ;;   # ONLY for tools/machine/window-guard.mjs (Orb's decision of 2026-12-21): see below
     --fresh) fresh=1; shift ;;
     --time-limit) [ -n "${2:-}" ] || refuse "--time-limit takes seconds (0 or none: no limit)"; limit="$2"; shift 2 ;;
     --time-limit=*) limit="${1#*=}"; shift ;;
@@ -59,6 +60,13 @@ for r in "$real_roaming/Godot" "$real_xdg/godot"; do
 done
 case "$(lower "$data")" in */app_userdata*) case "$(lower "$data")" in *orb-run-data*) ;; *) refuse "ORB_RUN_DATA is an app_userdata folder" ;; esac ;; esac
 
+# --window: a run WITH a window (capture and bench tools only). Taken only when window-guard.mjs started it: it holds the machine-wide lock, has put a nonce in its owner file and in ORB_WINDOW_NONCE,
+# and starts this script on a hidden desktop of the session (nothing is drawn to Orb's screen, nothing can take focus). Anyone else is refused. docs/tools/window-launcher.md.
+if [ "$window" = 1 ]; then
+  [ -n "${ORB_WINDOW_LOCK:-}" ] && [ -n "${ORB_WINDOW_NONCE:-}" ] && [ -f "$(posix "$ORB_WINDOW_LOCK")/owner.json" ] && grep -q "\"nonce\": \"$ORB_WINDOW_NONCE\"" "$(posix "$ORB_WINDOW_LOCK")/owner.json" \
+    || refuse "--window is only for tools/machine/window-guard.mjs (the machine-wide lock and its nonce are missing): runs are headless, pictures go through the guard (docs/tools/window-launcher.md)"
+  [ -n "${ORB_RUN_DATA:-}" ] || refuse "--window needs ORB_RUN_DATA (a scratch data folder; never Orb's game data)"
+fi
 if [ "${1:-}" = "--where" ]; then native "$data"; echo; exit 0; fi
 if [ "${1:-}" = "--drop" ]; then dropping=1; shift; else dropping=0; fi
 if [ "$dropping" = 0 ]; then
@@ -190,7 +198,12 @@ if [ "$exporting" = 1 ]; then
   t="$data/tmp/export-$$-$RANDOM"; mkdir -p "$t" || refuse "the export's temp folder cannot be made: $t"
   export TEMP="$(native "$t")" TMP="$(native "$t")" TMPDIR="$t"
 fi
-[ "$headless" = 1 ] || set -- --headless "$@"
+if [ "$window" = 1 ]; then
+  [ "$headless" = 0 ] || refuse "--window and --headless together"
+  case " $* " in *" --position "*) ;; *) set -- --position -32000,-32000 "$@" ;; esac   # belt and braces: the desktop is hidden already, and the window is placed off every screen as well
+else
+  [ "$headless" = 1 ] || set -- --headless "$@"
+fi
 
 # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
 guarded_run() {
