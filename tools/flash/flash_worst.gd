@@ -43,6 +43,11 @@ var trace: bool = false
 var _clear_data: float = -1.0   # planet.json touchClear as the data has it (_stage_opening)
 var negative: bool = false
 var VARIANT: int = 0           # --variant=N: a different run of a fixed scene (the pair set down N x 450 units further along the world)
+var capture_dir: String = ""        # --capture=<dir>: a picture of every tick after --skip, one PNG a tick, in <dir>/<scenario>-<normal|reduced>/ (a NATIVE capture, ADR 0016's spike: needs a display, never --headless)
+var cap_size: Vector2i = Vector2i(960, 540)   # --size=WxH: the capture's picture size (the web nightly's 960x540)
+var cap_skip: int = 0            # --skip=N: ticks played before the first picture (a window of a clip)
+var cap_modes: Array = [false, true]   # --modes=normal|reduced: which mode(s) to play (a capture is usually one)
+var vpn: SubViewport = null
 var budget: bool = false         # --budget: Camera's travel budget on (SplitRig.travel_budget, off by default), as the web hook's `budget=1`
 var merge_zoom: bool = false     # --merge-zoom: Camera's merge-zoom limit on (SplitRig.merge_zoom_limit, off by default), as the web hook's `mergezoom=1`
 var hold: bool = false           # --hold: Camera's launch hold on (SplitRig.launch_hold, off by default), as the web hook's `hold=1`
@@ -68,10 +73,24 @@ func _initialize() -> void:
 			trace = true
 		elif a.begins_with("--ticks="):
 			tick_override = int(a.substr(8))
+		elif a.begins_with("--capture="):
+			capture_dir = a.substr(10)
+		elif a.begins_with("--size="):
+			var wh: PackedStringArray = a.substr(7).split("x")
+			if wh.size() == 2:
+				cap_size = Vector2i(int(wh[0]), int(wh[1]))
+		elif a.begins_with("--skip="):
+			cap_skip = int(a.substr(7))
+		elif a.begins_with("--modes="):
+			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
 		elif a.begins_with("--slots="):
 			slots_override = Array(a.substr(8).split(","))
 		elif a.begins_with("--seeds="):
 			seed_override = Array(a.substr(8).split(",")).map(func(s): return int(s))
+	if capture_dir != "" and DisplayServer.get_name() == "headless":
+		push_error("--capture needs a real renderer (a display, with Mesa's software GL on a runner): a headless run draws nothing")
+		quit(2)
+		return
 	var jf := FileAccess.open(SOURCES, FileAccess.READ)
 	if jf == null:
 		push_error("cannot read %s" % SOURCES)
@@ -79,8 +98,8 @@ func _initialize() -> void:
 		return
 	defs = JSON.parse_string(jf.get_as_text())
 	jf.close()
-	var vpn := SubViewport.new()
-	vpn.size = Vector2i(1280, 720)
+	vpn = SubViewport.new()
+	vpn.size = cap_size if capture_dir != "" else Vector2i(1280, 720)
 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vpn)
 	main = load("res://render/main.tscn").instantiate()
@@ -132,7 +151,7 @@ func _run() -> void:
 			var label: String = "" if default_pair else "-" + "-".join(sl)
 			var seeds: Array = seed_override if not seed_override.is_empty() else r["seeds"]
 			for seed in seeds:
-				for reduced in [false, true]:
+				for reduced in cap_modes:
 					var run: Dictionary = await _play(sc, int(seed), reduced, int(sd["ticks"]), [] if default_pair else sl)
 					var name: String = "flash-%s-%s%s%s.json" % [sc, "reduced" if reduced else "normal", label, "" if r["seeds"].size() == 1 else "-%d" % int(seed)]
 					var f := FileAccess.open(_abs(out_dir).path_join(name), FileAccess.WRITE)
@@ -209,6 +228,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		if trace and host.ticks != before and host.ticks % 60 == 0:
 			var S2: SimState = host.S
 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])
+		if capture_dir != "" and host.ticks != before and host.ticks > cap_skip:
+			await _picture(sc, reduced, host.ticks - cap_skip)
 		if host.ticks != before:
 			_watch_body(host.S, host.ticks)
 			reduced_seen = reduced_seen or host.vfx.flashes.reduced
@@ -223,6 +244,23 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		"rows": fl.log_rows(), "asked": int(sm["granted"]) + int(sm["refused"]), "summary": sm, "events": events.duplicate(), "marks": marks.duplicate(true),
 		"proxy": {"body_hit": {"seconds": RenderLook.HIT_FLASH_S, "worst_per_fighter": [_worst_starts(body_starts[0]), _worst_starts(body_starts[1])], "worst_flashes_per_second": maxi(_worst_starts(body_starts[0]), _worst_starts(body_starts[1])), "starts": [body_starts[0].size(), body_starts[1].size()]}},
 	}
+
+
+## One picture of the tick just played (a native capture; ADR 0016's spike): the viewport after it has drawn, as a PNG. Needs a real renderer: a headless run draws nothing and says so.
+func _picture(sc: String, reduced: bool, n: int) -> void:
+	var dir: String = _abs(capture_dir).path_join("%s-%s" % [sc, "reduced" if reduced else "normal"])
+	if n == 1:
+		DirAccess.make_dir_recursive_absolute(dir)
+		var cj := FileAccess.open(dir.path_join("clip.json"), FileAccess.WRITE)
+		cj.store_string(JSON.stringify({"scenario": sc, "reduced": reduced, "fps": 60, "native": true, "size": [cap_size.x, cap_size.y]}))
+		cj.close()
+	await RenderingServer.frame_post_draw
+	var img: Image = vpn.get_texture().get_image()
+	if img == null or img.is_empty():
+		push_error("no picture: the viewport drew nothing (a headless run, or no GL)")
+		failed = true
+		return
+	img.save_png(dir.path_join("frame-%06d.png" % n))
 
 
 ## The body hit flash is Rendering's (fighter_view.gd: white while T - hurtT < HIT_FLASH_S) and is not under the register, so it is counted here from the same

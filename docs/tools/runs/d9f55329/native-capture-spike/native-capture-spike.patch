@@ -1,0 +1,284 @@
+diff --git a/.github/workflows/native-capture-spike.yml b/.github/workflows/native-capture-spike.yml
+new file mode 100644
+index 000000000..4fd1248ab
+--- /dev/null
++++ b/.github/workflows/native-capture-spike.yml
+@@ -0,0 +1,134 @@
++# Spike (a) of the native capture path (ADR 0016; docs/tools/browser-retirement-plan.md, section 4): can a nightly clip window be played and read WITHOUT the browser? By hand only (workflow_dispatch).
++# The real game scene is played by tools/flash/flash_worst.gd (the same staging and inputs the headless count uses), NOT headless: under Xvfb with Mesa's software GL, one PNG a tick is taken from its
++# viewport (--capture, 960x540 as the web nightly), read by the same analyser (tools/flash/native-read.mjs: full scale and the default scale, the worst counts) and set beside the nightly's recorded value
++# (tools/flash/nightly-baseline.json). It answers: how fast (seconds a tick, against the web's 8 to 21), and does it read the same.
++# The `renderer` input is the Forward+ line of the plan: forward_plus runs the same scene on Mesa's software Vulkan (lavapipe), a cost probe of today's look, not of a future High tier's.
++# What is kept: numbers only (the summary, the readings, the timings), one day. NO frame, still or clip is kept or uploaded (the picture shows fighters; Legal RL-348's rule for captures).
++# It counts for no gate and no flash reading: a native reading replaces the web one only by a Legal row. Free GitHub-hosted runner; one job; the pinned actions are the ones ci.yml uses.
++name: Native capture spike (a clip window played under a virtual display and read)
++
++on:
++  workflow_dispatch:
++    inputs:
++      scenario:
++        description: 'Scenario of tools/flash/sources.json: clash, collapse, signature (the nightly clips are <scenario>-<mode>)'
++        required: false
++        default: 'clash'
++      mode:
++        description: 'normal or reduced'
++        required: false
++        default: 'normal'
++      ticks:
++        description: 'Ticks played in all (the nightly window: clash 240, collapse 300, signature see tools/flash/nightly-windows.json)'
++        required: false
++        default: '240'
++      skip:
++        description: 'Ticks played before the first picture'
++        required: false
++        default: '0'
++      renderer:
++        description: 'gl_compatibility (Mesa llvmpipe, opengl3) or forward_plus (lavapipe Vulkan: the Forward+ cost probe)'
++        required: false
++        default: 'gl_compatibility'
++
++permissions:
++  contents: read
++
++defaults:
++  run:
++    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
++
++jobs:
++  spike:
++    name: Play a clip window under a virtual display, read it
++    runs-on: ubuntu-24.04
++    timeout-minutes: 90
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: A virtual display and the software GL and Vulkan it needs
++        run: |
++          start=$(date +%s)
++          sudo apt-get update -qq
++          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils
++          echo "installed in $(( $(date +%s) - start )) s"
++      - name: Play the window and take a picture of every tick
++        id: play
++        env:
++          SCENARIO: ${{ inputs.scenario || 'clash' }}
++          MODE: ${{ inputs.mode || 'normal' }}
++          TICKS: ${{ inputs.ticks || '240' }}
++          SKIP: ${{ inputs.skip || '0' }}
++          RENDERER: ${{ inputs.renderer || 'gl_compatibility' }}
++        run: |
++          mkdir -p "${RUNNER_TEMP}/frames" "${RUNNER_TEMP}/out"
++          Xvfb :99 -screen 0 1280x720x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
++          xvfb_pid=$!
++          sleep 3
++          export DISPLAY=:99
++          if [ "${RENDERER}" = "forward_plus" ]; then driver=vulkan; else driver=opengl3; fi
++          start=$(date +%s)
++          set +e
++          timeout 4800 "$GODOT" --path . --rendering-method "${RENDERER}" --rendering-driver "${driver}" --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- --only="${SCENARIO}" --modes="${MODE}" --ticks="${TICKS}" --skip="${SKIP}" --capture="${RUNNER_TEMP}/frames" --size=960x540 --out="${RUNNER_TEMP}/out" > "${RUNNER_TEMP}/play.txt" 2>&1
++          code=$?
++          set -e
++          secs=$(( $(date +%s) - start ))
++          kill "${xvfb_pid}" 2>/dev/null || true
++          frames=$(find "${RUNNER_TEMP}/frames" -name '*.png' | wc -l)
++          echo "exit=${code}" >> "$GITHUB_OUTPUT"
++          echo "secs=${secs}" >> "$GITHUB_OUTPUT"
++          echo "frames=${frames}" >> "$GITHUB_OUTPUT"
++          echo "played: exit ${code}, ${frames} pictures in ${secs} s"
++          tail -n 20 "${RUNNER_TEMP}/play.txt"
++      - name: Read it, beside the web nightly's recorded value
++        if: steps.play.outputs.frames != '0'
++        env:
++          SCENARIO: ${{ inputs.scenario || 'clash' }}
++          MODE: ${{ inputs.mode || 'normal' }}
++        run: |
++          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
++      - name: The summary (numbers only)
++        if: always()
++        env:
++          SCENARIO: ${{ inputs.scenario || 'clash' }}
++          MODE: ${{ inputs.mode || 'normal' }}
++          RENDERER: ${{ inputs.renderer || 'gl_compatibility' }}
++          SECS: ${{ steps.play.outputs.secs }}
++          FRAMES: ${{ steps.play.outputs.frames }}
++          CODE: ${{ steps.play.outputs.exit }}
++        run: |
++          {
++            echo "### Native capture spike on ${GITHUB_SHA::8}: ${SCENARIO}-${MODE}, ${RENDERER}"
++            echo
++            echo "runner: $(nproc) vCPUs, $(free -g | awk '/Mem:/{print $2}') GB; $(glxinfo -B 2>/dev/null | grep -m1 'OpenGL renderer' || echo 'glxinfo not installed')"
++            echo "- the Godot run exited ${CODE:-?}; ${FRAMES:-0} pictures in ${SECS:-?} s"
++            if [ "${FRAMES:-0}" != "0" ]; then echo "- $(( ${SECS:-0} * 1000 / ${FRAMES} )) ms a tick (the web nightly's was 8000 to 21000)"; fi
++            echo
++            echo '```'
++            cat "${RUNNER_TEMP}/out/reading.txt" 2>/dev/null || echo 'no reading'
++            echo '```'
++            echo
++            echo 'the last lines the game printed:'
++            echo '```'
++            tail -n 15 "${RUNNER_TEMP}/play.txt" 2>/dev/null || true
++            echo '```'
++          } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md"
++      - name: Keep the numbers (one day; no frame is kept)
++        if: always()
++        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
++        with:
++          name: native-capture-spike
++          path: |
++            ${{ runner.temp }}/out/summary.md
++            ${{ runner.temp }}/out/reading.json
++            ${{ runner.temp }}/out/reading.txt
++            ${{ runner.temp }}/play.txt
++          retention-days: 1
++          if-no-files-found: warn
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index dd2646d11..00a7278dd 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -43,6 +43,11 @@ var trace: bool = false
+ var _clear_data: float = -1.0   # planet.json touchClear as the data has it (_stage_opening)
+ var negative: bool = false
+ var VARIANT: int = 0           # --variant=N: a different run of a fixed scene (the pair set down N x 450 units further along the world)
++var capture_dir: String = ""        # --capture=<dir>: a picture of every tick after --skip, one PNG a tick, in <dir>/<scenario>-<normal|reduced>/ (a NATIVE capture, ADR 0016's spike: needs a display, never --headless)
++var cap_size: Vector2i = Vector2i(960, 540)   # --size=WxH: the capture's picture size (the web nightly's 960x540)
++var cap_skip: int = 0            # --skip=N: ticks played before the first picture (a window of a clip)
++var cap_modes: Array = [false, true]   # --modes=normal|reduced: which mode(s) to play (a capture is usually one)
++var vpn: SubViewport = null
+ var budget: bool = false         # --budget: Camera's travel budget on (SplitRig.travel_budget, off by default), as the web hook's `budget=1`
+ var merge_zoom: bool = false     # --merge-zoom: Camera's merge-zoom limit on (SplitRig.merge_zoom_limit, off by default), as the web hook's `mergezoom=1`
+ var hold: bool = false           # --hold: Camera's launch hold on (SplitRig.launch_hold, off by default), as the web hook's `hold=1`
+@@ -68,10 +73,24 @@ func _initialize() -> void:
+ 			trace = true
+ 		elif a.begins_with("--ticks="):
+ 			tick_override = int(a.substr(8))
++		elif a.begins_with("--capture="):
++			capture_dir = a.substr(10)
++		elif a.begins_with("--size="):
++			var wh: PackedStringArray = a.substr(7).split("x")
++			if wh.size() == 2:
++				cap_size = Vector2i(int(wh[0]), int(wh[1]))
++		elif a.begins_with("--skip="):
++			cap_skip = int(a.substr(7))
++		elif a.begins_with("--modes="):
++			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
+ 		elif a.begins_with("--slots="):
+ 			slots_override = Array(a.substr(8).split(","))
+ 		elif a.begins_with("--seeds="):
+ 			seed_override = Array(a.substr(8).split(",")).map(func(s): return int(s))
++	if capture_dir != "" and DisplayServer.get_name() == "headless":
++		push_error("--capture needs a real renderer (a display, with Mesa's software GL on a runner): a headless run draws nothing")
++		quit(2)
++		return
+ 	var jf := FileAccess.open(SOURCES, FileAccess.READ)
+ 	if jf == null:
+ 		push_error("cannot read %s" % SOURCES)
+@@ -79,8 +98,8 @@ func _initialize() -> void:
+ 		return
+ 	defs = JSON.parse_string(jf.get_as_text())
+ 	jf.close()
+-	var vpn := SubViewport.new()
+-	vpn.size = Vector2i(1280, 720)
++	vpn = SubViewport.new()
++	vpn.size = cap_size if capture_dir != "" else Vector2i(1280, 720)
+ 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+ 	root.add_child(vpn)
+ 	main = load("res://render/main.tscn").instantiate()
+@@ -132,7 +151,7 @@ func _run() -> void:
+ 			var label: String = "" if default_pair else "-" + "-".join(sl)
+ 			var seeds: Array = seed_override if not seed_override.is_empty() else r["seeds"]
+ 			for seed in seeds:
+-				for reduced in [false, true]:
++				for reduced in cap_modes:
+ 					var run: Dictionary = await _play(sc, int(seed), reduced, int(sd["ticks"]), [] if default_pair else sl)
+ 					var name: String = "flash-%s-%s%s%s.json" % [sc, "reduced" if reduced else "normal", label, "" if r["seeds"].size() == 1 else "-%d" % int(seed)]
+ 					var f := FileAccess.open(_abs(out_dir).path_join(name), FileAccess.WRITE)
+@@ -209,6 +228,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		if trace and host.ticks != before and host.ticks % 60 == 0:
+ 			var S2: SimState = host.S
+ 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])
++		if capture_dir != "" and host.ticks != before and host.ticks > cap_skip:
++			await _picture(sc, reduced, host.ticks - cap_skip)
+ 		if host.ticks != before:
+ 			_watch_body(host.S, host.ticks)
+ 			reduced_seen = reduced_seen or host.vfx.flashes.reduced
+@@ -225,6 +246,23 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	}
+ 
+ 
++## One picture of the tick just played (a native capture; ADR 0016's spike): the viewport after it has drawn, as a PNG. Needs a real renderer: a headless run draws nothing and says so.
++func _picture(sc: String, reduced: bool, n: int) -> void:
++	var dir: String = _abs(capture_dir).path_join("%s-%s" % [sc, "reduced" if reduced else "normal"])
++	if n == 1:
++		DirAccess.make_dir_recursive_absolute(dir)
++		var cj := FileAccess.open(dir.path_join("clip.json"), FileAccess.WRITE)
++		cj.store_string(JSON.stringify({"scenario": sc, "reduced": reduced, "fps": 60, "native": true, "size": [cap_size.x, cap_size.y]}))
++		cj.close()
++	await RenderingServer.frame_post_draw
++	var img: Image = vpn.get_texture().get_image()
++	if img == null or img.is_empty():
++		push_error("no picture: the viewport drew nothing (a headless run, or no GL)")
++		failed = true
++		return
++	img.save_png(dir.path_join("frame-%06d.png" % n))
++
++
+ ## The body hit flash is Rendering's (fighter_view.gd: white while T - hurtT < HIT_FLASH_S) and is not under the register, so it is counted here from the same
+ ## sim field and the same constant: a start is the tick the white comes on after it was off.
+ func _watch_body(S: SimState, tick: int) -> void:
+diff --git a/tools/flash/native-read.mjs b/tools/flash/native-read.mjs
+new file mode 100644
+index 000000000..33ab0537b
+--- /dev/null
++++ b/tools/flash/native-read.mjs
+@@ -0,0 +1,44 @@
++// Reads a NATIVE clip (a folder of PNGs, one a tick, from `flash_worst.gd --capture=`) the way the web nightly reads a clip, and sets it beside the nightly's recorded value (ADR 0016's spike, step a).
++//   node tools/flash/native-read.mjs <clip dir> [--clip clash-normal] [--out reading.json]
++// Two readings, as the nightly does at one size: full scale and the analyser's default for the width; the worst counts (tools/flash/readings.mjs). With --clip it prints the nightly's recorded four figures
++// (tools/flash/nightly-baseline.json) and whether the native reading equals or beats each. It counts for no gate: a native reading replaces the web one only by Legal's row (docs/tools/browser-retirement-plan.md, section 4).
++// Exit 0 read (whatever it read), 2 could not be read.
++import { spawnSync } from 'node:child_process';
++import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
++import { join, resolve } from 'node:path';
++import { createRequire } from 'node:module';
++import { defaultScale, numbers } from './readings.mjs';
++
++const here = import.meta.dirname;
++const W = createRequire(import.meta.url)('./wcag.js');
++const argv = process.argv.slice(2);
++const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
++const dir = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
++if (!dir) { console.error('usage: node tools/flash/native-read.mjs <clip dir> [--clip clash-normal] [--out reading.json]'); process.exit(2); }
++const pngs = readdirSync(resolve(dir)).filter((f) => /\.png$/i.test(f));
++if (!pngs.length) { console.error(`native-read: no PNG in ${dir}`); process.exit(2); }
++const first = W.decodePng(readFileSync(join(resolve(dir), pngs.sort()[0])));
++const scales = [...new Set([1, defaultScale(first.w)])];
++const readings = [];
++for (const scale of scales) {
++  const out = join(resolve(dir), `..`, `native-read-${scale}.json`);
++  const r = spawnSync(process.execPath, [join(here, 'analyse-frames.js'), resolve(dir), '--fps', '60', '--scale', String(scale), '--json', out], { encoding: 'utf8' });
++  let rep;
++  try { rep = JSON.parse(readFileSync(out, 'utf8')); } catch { console.error(`native-read: the analyser gave no reading at scale ${scale}: ${(r.stderr || r.stdout).slice(0, 300)}`); process.exit(2); }
++  readings.push({ size: `${first.w}x${first.h}`, scale, frames: rep[0].result.frames, ...numbers(rep[0].result) });
++}
++const worst = { primary: 0, red: 0, area15: 0, twoSec: 0 };
++for (const k of Object.keys(worst)) worst[k] = Math.max(...readings.map((x) => x[k] ?? 0));
++console.log(`native reading of ${dir} (${readings[0].frames} frames at ${readings[0].size})`);
++for (const x of readings) console.log(`  scale ${x.scale}: primary ${x.primary}, red ${x.red}, area-15% ${x.area15}, two-second ${x.twoSec}`);
++console.log(`  worst:    primary ${worst.primary}, red ${worst.red}, area-15% ${worst.area15}, two-second ${worst.twoSec}`);
++let rec = null;
++if (opt('--clip')) {
++  const base = JSON.parse(readFileSync(join(here, 'nightly-baseline.json'), 'utf8'));
++  rec = (base.clips || {})[opt('--clip')] || null;
++  if (rec) {
++    console.log(`  the web nightly's recorded value for ${opt('--clip')}: primary ${rec.primary}, red ${rec.red}, area-15% ${rec.area15}, two-second ${rec.twoSec}`);
++    for (const k of Object.keys(worst)) console.log(`    ${k}: native ${worst[k]} vs web ${rec[k]}: ${worst[k] <= rec[k] ? 'equal or better' : 'WORSE than the web reading'}`);
++  } else console.log(`  no recorded value for ${opt('--clip')} in nightly-baseline.json`);
++}
++if (opt('--out')) writeFileSync(opt('--out'), JSON.stringify({ clip: opt('--clip') || null, readings, worst, recorded: rec }, null, 2) + '\n');

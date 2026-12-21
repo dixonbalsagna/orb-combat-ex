@@ -17,7 +17,9 @@ Nothing in this block is used by `capture.mjs` for the look gate or flash readin
 
 Kept on purpose: the `webrtc` job and `net/` online code. They are the **desktop** online path (the add-on over native sockets), not the browser.
 
-## 2. Retire after Orb's word on /play/ (the public page and its guards)
+## 2. The public page (decided: Orb, 2026-12-21, no browser play for good)
+
+**Update:** parked as `docs/tools/pending/site-download-notice/` (new words, a hard refusal of a playable site on Actions, the `site` job cut to the notice only). The download page itself is planned in `docs/tools/download-page-plan.md`. What remains below is the later cleanup of dead code; the interim and pin code is entangled with the desktop builds' README words, the flash pass record and player-watch, so it is cut carefully, not with the park.
 
 | What | Where | Note |
 | :-- | :-- | :-- |
@@ -48,6 +50,8 @@ Steps, in order:
 4. **Legal's word:** the flash reading is Legal's condition tied to the public web build; with no web build the object becomes the desktop program, so the native reading should be the one that counts. Needs a Legal row that a native reading replaces the browser one, and new baselines (`nightly-baseline.json`, seed history) measured natively.
 5. **Move the look gate and scene comparison:** reference and candidate both native on one runner; the reference build comes from the desktop builds.
 6. **Then retire:** web nightly, Chrome driver and self-tests, the Web preset and web templates in setup-godot, `?flashcap` page hook.
+
+**Forward+ on a runner (EP, 2026-12-21).** Two routes, both free but slow, neither measured yet. (1) A Linux runner with Mesa's software Vulkan (lavapipe): the same Xvfb and `--write-movie` or viewport-grab path with `--rendering-method forward_plus --rendering-driver vulkan`; it is the cheapest to try and the spike's `renderer` input does exactly this. (2) A Windows runner: no GPU there either, so Vulkan needs a software driver we would have to fetch and pin, or D3D12 through the WARP software adapter; more set-up for the same speed class. GitHub's GPU runners cost money, so the zero budget rules them out. Rough cost, a guess to be replaced by the first run: software Vulkan is likely several times slower a tick than software GL, so a 240-tick window that takes minutes on GL could take tens of minutes; fine for a by-hand look-gate picture, too slow for a nightly of ten clips without trimming the window. Reflection and shadows at Forward+ may also make a flash reading change, so Legal's note that each tier needs its own reading (RL-467) applies to this path too.
 
 Open items for the new tier: a Forward+ look needs Vulkan on the runner (Mesa's software Vulkan driver, much slower than GL) or a Windows runner (software D3D12), neither measured; baselines for that tier start fresh. Mac has no hosted GL path I have run. Plan the Compatibility native path first; Forward+ capture is a separate spike.
 

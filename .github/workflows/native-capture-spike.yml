@@ -1,0 +1,134 @@
+# Spike (a) of the native capture path (ADR 0016; docs/tools/browser-retirement-plan.md, section 4): can a nightly clip window be played and read WITHOUT the browser? By hand only (workflow_dispatch).
+# The real game scene is played by tools/flash/flash_worst.gd (the same staging and inputs the headless count uses), NOT headless: under Xvfb with Mesa's software GL, one PNG a tick is taken from its
+# viewport (--capture, 960x540 as the web nightly), read by the same analyser (tools/flash/native-read.mjs: full scale and the default scale, the worst counts) and set beside the nightly's recorded value
+# (tools/flash/nightly-baseline.json). It answers: how fast (seconds a tick, against the web's 8 to 21), and does it read the same.
+# The `renderer` input is the Forward+ line of the plan: forward_plus runs the same scene on Mesa's software Vulkan (lavapipe), a cost probe of today's look, not of a future High tier's.
+# What is kept: numbers only (the summary, the readings, the timings), one day. NO frame, still or clip is kept or uploaded (the picture shows fighters; Legal RL-348's rule for captures).
+# It counts for no gate and no flash reading: a native reading replaces the web one only by a Legal row. Free GitHub-hosted runner; one job; the pinned actions are the ones ci.yml uses.
+name: Native capture spike (a clip window played under a virtual display and read)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: 'Scenario of tools/flash/sources.json: clash, collapse, signature (the nightly clips are <scenario>-<mode>)'
+        required: false
+        default: 'clash'
+      mode:
+        description: 'normal or reduced'
+        required: false
+        default: 'normal'
+      ticks:
+        description: 'Ticks played in all (the nightly window: clash 240, collapse 300, signature see tools/flash/nightly-windows.json)'
+        required: false
+        default: '240'
+      skip:
+        description: 'Ticks played before the first picture'
+        required: false
+        default: '0'
+      renderer:
+        description: 'gl_compatibility (Mesa llvmpipe, opengl3) or forward_plus (lavapipe Vulkan: the Forward+ cost probe)'
+        required: false
+        default: 'gl_compatibility'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # GitHub's `bash` is `bash --noprofile --norc -eo pipefail {0}`
+
+jobs:
+  spike:
+    name: Play a clip window under a virtual display, read it
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: A virtual display and the software GL and Vulkan it needs
+        run: |
+          start=$(date +%s)
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils
+          echo "installed in $(( $(date +%s) - start )) s"
+      - name: Play the window and take a picture of every tick
+        id: play
+        env:
+          SCENARIO: ${{ inputs.scenario || 'clash' }}
+          MODE: ${{ inputs.mode || 'normal' }}
+          TICKS: ${{ inputs.ticks || '240' }}
+          SKIP: ${{ inputs.skip || '0' }}
+          RENDERER: ${{ inputs.renderer || 'gl_compatibility' }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/frames" "${RUNNER_TEMP}/out"
+          Xvfb :99 -screen 0 1280x720x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
+          xvfb_pid=$!
+          sleep 3
+          export DISPLAY=:99
+          if [ "${RENDERER}" = "forward_plus" ]; then driver=vulkan; else driver=opengl3; fi
+          start=$(date +%s)
+          set +e
+          timeout 4800 "$GODOT" --path . --rendering-method "${RENDERER}" --rendering-driver "${driver}" --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- --only="${SCENARIO}" --modes="${MODE}" --ticks="${TICKS}" --skip="${SKIP}" --capture="${RUNNER_TEMP}/frames" --size=960x540 --out="${RUNNER_TEMP}/out" > "${RUNNER_TEMP}/play.txt" 2>&1
+          code=$?
+          set -e
+          secs=$(( $(date +%s) - start ))
+          kill "${xvfb_pid}" 2>/dev/null || true
+          frames=$(find "${RUNNER_TEMP}/frames" -name '*.png' | wc -l)
+          echo "exit=${code}" >> "$GITHUB_OUTPUT"
+          echo "secs=${secs}" >> "$GITHUB_OUTPUT"
+          echo "frames=${frames}" >> "$GITHUB_OUTPUT"
+          echo "played: exit ${code}, ${frames} pictures in ${secs} s"
+          tail -n 20 "${RUNNER_TEMP}/play.txt"
+      - name: Read it, beside the web nightly's recorded value
+        if: steps.play.outputs.frames != '0'
+        env:
+          SCENARIO: ${{ inputs.scenario || 'clash' }}
+          MODE: ${{ inputs.mode || 'normal' }}
+        run: |
+          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
+      - name: The summary (numbers only)
+        if: always()
+        env:
+          SCENARIO: ${{ inputs.scenario || 'clash' }}
+          MODE: ${{ inputs.mode || 'normal' }}
+          RENDERER: ${{ inputs.renderer || 'gl_compatibility' }}
+          SECS: ${{ steps.play.outputs.secs }}
+          FRAMES: ${{ steps.play.outputs.frames }}
+          CODE: ${{ steps.play.outputs.exit }}
+        run: |
+          {
+            echo "### Native capture spike on ${GITHUB_SHA::8}: ${SCENARIO}-${MODE}, ${RENDERER}"
+            echo
+            echo "runner: $(nproc) vCPUs, $(free -g | awk '/Mem:/{print $2}') GB; $(glxinfo -B 2>/dev/null | grep -m1 'OpenGL renderer' || echo 'glxinfo not installed')"
+            echo "- the Godot run exited ${CODE:-?}; ${FRAMES:-0} pictures in ${SECS:-?} s"
+            if [ "${FRAMES:-0}" != "0" ]; then echo "- $(( ${SECS:-0} * 1000 / ${FRAMES} )) ms a tick (the web nightly's was 8000 to 21000)"; fi
+            echo
+            echo '```'
+            cat "${RUNNER_TEMP}/out/reading.txt" 2>/dev/null || echo 'no reading'
+            echo '```'
+            echo
+            echo 'the last lines the game printed:'
+            echo '```'
+            tail -n 15 "${RUNNER_TEMP}/play.txt" 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md"
+      - name: Keep the numbers (one day; no frame is kept)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-capture-spike
+          path: |
+            ${{ runner.temp }}/out/summary.md
+            ${{ runner.temp }}/out/reading.json
+            ${{ runner.temp }}/out/reading.txt
+            ${{ runner.temp }}/play.txt
+          retention-days: 1
+          if-no-files-found: warn
