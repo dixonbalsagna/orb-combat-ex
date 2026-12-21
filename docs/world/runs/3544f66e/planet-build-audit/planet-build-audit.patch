@@ -1,0 +1,256 @@
+diff --git a/sim/world/tools/build_probe.gd b/sim/world/tools/build_probe.gd
+new file mode 100644
+index 000000000..dc519b00e
+--- /dev/null
++++ b/sim/world/tools/build_probe.gd
+@@ -0,0 +1,83 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (scratch): one cold build of a planet at a size and generation: stage A (SimPlanetLoad), stage B (the match's world, newMatch piece by piece), memory, and the statics each stage wrote.
++#   godot --headless --path . --script res://sim/world/tools/build_probe.gd -- size gen [census]
++
++const Census = preload("res://sim/world/tools/statics_census.gd")
++
++
++func _mb() -> float:
++	return float(OS.get_static_memory_usage()) / 1048576.0
++
++
++func _init() -> void:
++	var a: PackedStringArray = OS.get_cmdline_user_args()
++	var size: String = a[0] if a.size() > 0 else "medium"
++	var gen: int = int(a[1]) if a.size() > 1 else 3
++	var census: bool = a.has("census")
++	var setup: Dictionary = {"planet": 7, "touch": 3, "planetGen": gen, "planetSize": size, "horde": false, "intro": false, "v2": [true, true], "assists": [[], []]}
++	SimPlanetLoad.strict = false
++	var m0: float = _mb()
++	var s0: Dictionary = Census.snapshot() if census else {}
++	var t0: int = Time.get_ticks_usec()
++	var job: SimPlanetLoad.Job = SimPlanetLoad.beginFor(setup)
++	var tb: int = Time.get_ticks_usec()
++	job.finishNow()
++	var tA: int = Time.get_ticks_usec()
++	var m1: float = _mb()
++	var s1: Dictionary = Census.snapshot() if census else {}
++	Engine.set_meta("pwt", {})
++	Engine.set_meta("pwlast", Time.get_ticks_usec())
++	var S: SimState = SimCore.createSim()
++	var j = SimCore.beginMatch(S, 11, {"p1": false, "p2": false}, setup)
++	var pieces: int = 0
++	var longest: int = 0
++	var longestPhase: int = -1
++	var phaseUs: Dictionary = {}
++	var tB0: int = Time.get_ticks_usec()
++	while true:
++		var ph: int = j.phase
++		var q0: int = Time.get_ticks_usec()
++		var fin: bool = j.step()
++		var dq: int = Time.get_ticks_usec() - q0
++		pieces += 1
++		phaseUs[ph] = int(phaseUs.get(ph, 0)) + dq
++		if dq > longest:
++			longest = dq
++			longestPhase = ph
++		if fin:
++			break
++	var tB: int = Time.get_ticks_usec()
++	var m2: float = _mb()
++	var s2: Dictionary = Census.snapshot() if census else {}
++	print("BUILD size=%s gen=%d cols=%d" % [size, gen, WorldPlanetSize.colsOf(setup)])
++	print("  stage A: begin %.0f ms, run %.0f ms (total %.0f ms), phase %s, units %d" % [float(tb - t0) / 1000.0, float(tA - tb) / 1000.0, float(tA - t0) / 1000.0, job.phase, job.total])
++	print("  stage B: %.0f ms in %d pieces; longest piece %.0f ms (phase %d); by phase ms %s" % [float(tB - tB0) / 1000.0, pieces, float(longest) / 1000.0, longestPhase, str(phaseUs.keys().map(func(k): return "%d:%.0f" % [k, float(phaseUs[k]) / 1000.0]))])
++	var pw: Dictionary = Engine.get_meta("pwt", {})
++	var parts: Array = []
++	for k in pw:
++		parts.append("%s %.0f" % [k, float(pw[k]) / 1000.0])
++	print("  stage B world piece ms: ", ", ".join(parts))
++	print("  static memory MB: start %.0f, after A %.0f (+%.0f), after B %.0f (+%.0f); buildings %d, trees %d, fieldRecs %d" % [m0, m1, m1 - m0, m2, m2 - m1, S.buildings.size(), S.trees.size(), S.fieldRecs.size()])
++	if census:
++		var wa: Array = Census.diff(s0, s1)
++		var wb: Array = Census.diff(s1, s2)
++		print("  CENSUS statics: %d; written by stage A: %d; by stage B: %d" % [s0.size(), wa.size(), wb.size()])
++		print("  WRITTEN BY A: ", ", ".join(PackedStringArray(wa)))
++		print("  WRITTEN BY B (not already by A): ", ", ".join(PackedStringArray(wb)))
++	SimCore.dispose(S)
++	if census:
++		var setup2: Dictionary = setup.duplicate()
++		setup2["planet"] = 12
++		var u0: int = Time.get_ticks_usec()
++		var job2: SimPlanetLoad.Job = SimPlanetLoad.beginFor(setup2)
++		job2.finishNow()
++		var u1: int = Time.get_ticks_usec()
++		var S2: SimState = SimCore.createSim()
++		SimCore.newMatch(S2, 11, {"p1": false, "p2": false}, setup2)
++		var u2: int = Time.get_ticks_usec()
++		var s3: Dictionary = Census.snapshot()
++		var w3: Array = Census.diff(s2, s3)
++		print("  WARM BUILD of another seed (12): A %.0f ms, B %.0f ms; statics written: %d" % [float(u1 - u0) / 1000.0, float(u2 - u1) / 1000.0, w3.size()])
++		print("  WRITTEN BY A WARM BUILD: ", ", ".join(PackedStringArray(w3)))
++		SimCore.dispose(S2)
++	end_check(0)
+diff --git a/sim/world/tools/build_probe.gd.uid b/sim/world/tools/build_probe.gd.uid
+new file mode 100644
+index 000000000..8f809d705
+--- /dev/null
++++ b/sim/world/tools/build_probe.gd.uid
+@@ -0,0 +1 @@
++uid://yl33524eudul
+diff --git a/sim/world/tools/statics_census.gd b/sim/world/tools/statics_census.gd
+new file mode 100644
+index 000000000..d5d387e9e
+--- /dev/null
++++ b/sim/world/tools/statics_census.gd
+@@ -0,0 +1,134 @@
++extends RefCounted
++## The statics census (World, step 0 of docs/world/planet-while-you-choose.md): every `static var` of the sim's scripts, read by name through the script resource
++## (GDScript 4.7: load(path).get(name) reads a static; the script's property list does not list them), each reduced to a short digest, so two moments can be diffed.
++## The names come from the source (a `static var NAME` line); the values from the live script. Read only: it changes nothing.
++
++const ROOTS: Array = ["res://sim"]
++const SKIP: Array = ["/tools/", "/test/", "/tests/"]
++
++static var _names: Dictionary = {}   # path -> Array of names
++
++
++static func _scan(dir: String, out: Array) -> void:
++	var d := DirAccess.open(dir)
++	if d == null:
++		return
++	d.list_dir_begin()
++	var f: String = d.get_next()
++	while f != "":
++		var p: String = dir + "/" + f
++		if d.current_is_dir():
++			var skip: bool = false
++			for s in SKIP:
++				if (p + "/").contains(s):
++					skip = true
++			if not skip and f != ".godot":
++				_scan(p, out)
++		elif f.ends_with(".gd"):
++			out.append(p)
++		f = d.get_next()
++	d.list_dir_end()
++
++
++## Every script under the roots that declares a static variable: path -> names.
++static func names() -> Dictionary:
++	if not _names.is_empty():
++		return _names
++	var files: Array = []
++	for r in ROOTS:
++		_scan(r, files)
++	files.sort()
++	var re := RegEx.new()
++	re.compile("^static var (\\w+)")
++	for p in files:
++		var fa := FileAccess.open(p, FileAccess.READ)
++		if fa == null:
++			continue
++		var list: Array = []
++		for line in fa.get_as_text().split("\n"):
++			var m := re.search(line)
++			if m != null:
++				list.append(m.get_string(1))
++		if not list.is_empty():
++			_names[p] = list
++	return _names
++
++
++static func _up(ctx: HashingContext, b: PackedByteArray) -> void:
++	if b.size() > 0:
++		ctx.update(b)
++
++
++static func _feed(ctx: HashingContext, v, depth: int, seen: Dictionary) -> void:
++	var t: int = typeof(v)
++	if depth > 14:
++		return
++	match t:
++		TYPE_NIL, TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR2I, TYPE_VECTOR3I, TYPE_COLOR, TYPE_RECT2:
++			_up(ctx, var_to_bytes(v))
++		TYPE_STRING, TYPE_STRING_NAME:
++			_up(ctx, str(v).to_utf8_buffer())
++		TYPE_PACKED_BYTE_ARRAY:
++			_up(ctx, PackedInt32Array([typeof(v), v.size()]).to_byte_array())
++			_up(ctx, v)
++		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY:
++			_up(ctx, PackedInt32Array([typeof(v), v.size()]).to_byte_array())
++			_up(ctx, v.to_byte_array())
++		TYPE_PACKED_STRING_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_COLOR_ARRAY:
++			_up(ctx, var_to_bytes(v))
++		TYPE_ARRAY:
++			_up(ctx, PackedInt32Array([91, (v as Array).size()]).to_byte_array())
++			for e in v:
++				_feed(ctx, e, depth + 1, seen)
++		TYPE_DICTIONARY:
++			var ks: Array = (v as Dictionary).keys()
++			ks.sort_custom(func(a, b): return str(a) < str(b))
++			_up(ctx, PackedInt32Array([123, ks.size()]).to_byte_array())
++			for k in ks:
++				_feed(ctx, k, depth + 1, seen)
++				_feed(ctx, v[k], depth + 1, seen)
++		TYPE_OBJECT:
++			if v == null:
++				_up(ctx, PackedByteArray([0]))
++			else:
++				var id: int = (v as Object).get_instance_id()
++				if seen.has(id):
++					return
++				seen[id] = true
++				_up(ctx, str(v.get_class()).to_utf8_buffer())
++				for pr in v.get_property_list():
++					if (int(pr.usage) & 4096) != 0:
++						_up(ctx, str(pr.name).to_utf8_buffer())
++						_feed(ctx, v.get(pr.name), depth + 1, seen)
++		_:
++			_up(ctx, PackedInt32Array([t]).to_byte_array())
++
++
++static func digestOf(v) -> String:
++	var ctx := HashingContext.new()
++	ctx.start(HashingContext.HASH_MD5)
++	_feed(ctx, v, 0, {})
++	return ctx.finish().hex_encode().substr(0, 10)
++
++
++## Every static's digest: "path:name" -> digest.
++static func snapshot() -> Dictionary:
++	var out: Dictionary = {}
++	var nm: Dictionary = names()
++	for p in nm:
++		var sc = load(p)
++		if sc == null:
++			continue
++		for n in nm[p]:
++			out[p.trim_prefix("res://sim/") + ":" + n] = digestOf(sc.get(n))
++	return out
++
++
++## The keys that differ between two snapshots (a key in only one counts), sorted.
++static func diff(a: Dictionary, b: Dictionary) -> Array:
++	var out: Array = []
++	for k in b:
++		if not a.has(k) or a[k] != b[k]:
++			out.append(k)
++	out.sort()
++	return out
+diff --git a/sim/world/tools/statics_census.gd.uid b/sim/world/tools/statics_census.gd.uid
+new file mode 100644
+index 000000000..ecec3fe7e
+--- /dev/null
++++ b/sim/world/tools/statics_census.gd.uid
+@@ -0,0 +1 @@
++uid://be4g75ap6dlrn
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 3dfe88eb4..cf09180b2 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -193,6 +193,8 @@
+     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
+     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
+     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",
++    "statics_census": "helper: every static var of the sim scripts read by name and reduced to a digest, so two moments can be diffed (docs/world/planet-build-audit.md); no verdict",
++    "build_probe": "probe: one cold planet build at a size and generation, its stage A and B times, memory and the statics each wrote (docs/world/planet-build-audit.md; run by hand, one at a time, below normal priority); no verdict",
+     "check_base": "helper: the script every check extends, so a script error ends the run instead of leaving it idle for ever, no verdict",
+     "b_heights": "measurement: prints percentiles of dry land on B plates, no verdict",
+     "size_probe": "probe: a match on each named planet size, timed (scratch tool, no verdict)",

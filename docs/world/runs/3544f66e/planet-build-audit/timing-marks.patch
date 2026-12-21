@@ -1,0 +1,119 @@
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index a99576243..587d77f90 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -279,7 +279,17 @@ static func openingHover(S: SimState) -> Array:
+ 	return [0, b] if a < b else [1, a]
+ 
+ 
++static func _tk(n: String) -> void:
++	var now: int = Time.get_ticks_usec()
++	var d: Dictionary = Engine.get_meta("pwt", {})
++	var last: int = int(Engine.get_meta("pwlast", now))
++	d[n] = int(d.get(n, 0)) + now - last
++	Engine.set_meta("pwt", d)
++	Engine.set_meta("pwlast", now)
++
++
+ static func gen(S: SimState, setup: Dictionary) -> bool:
++	_tk("(before gen)")
+ 	WorldClimate.useGen(int(setup.get("planetGen", 0)))   # the generation this match's planet is made by: its setup's, else the data's (gen 1 unless Orb has flipped it)
+ 	WorldDials.use(setup)   # the planet dials this match's planet is made with (data/biomes/dials.json; step 0 and the switch off change nothing)
+ 	WorldBiomes.fineCols = PackedByteArray()
+@@ -291,6 +301,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 	if sl == null:
+ 		return false
+ 	var P: WorldPlanet.Planet = WorldPlanet.make(seed)
++	_tk("slice+make")
+ 	var NC: int = SimConst.NC
+ 	S.deform.resize(NC)
+ 	S.deform.fill(0.0)
+@@ -306,6 +317,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 	settleBiomes(cols, S.base, chords)
+ 	WorldBiomes.planetCols = cols
+ 	platform(S.base, chords)
++	_tk("biomes+platform")
+ 	if P.gen >= 3 and "fieldRecs" in S:   # gen 3: the platforms as planet records, for the sim's read through the frame (Simulation adds S.fieldRecs; until it does S.base above is the ground)
+ 		var pids: Array = []
+ 		for ch in chords:
+@@ -318,12 +330,14 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 				if not held_p.has(pid):
+ 					pids.append(pid)
+ 		S.fieldRecs = WorldField.recordsOf(P, pids)
++	_tk("recordsOf+sliceHash")
+ 	var sh: int = WorldPlanet.sliceHash(sl)
+ 	var lakes: Array = []
+ 	if sl.fine.size() == NC:   # a gen 2 planet: the fine biomes, and the trees they grow (data/biomes/ground.json)
+ 		WorldBiomes.fineCols = sl.fine
+ 		S.trees = WorldGround.layTrees(sl.fine, cols, S.base, WorldPlanet.treeSeed(P, sh), PackedFloat32Array(), WorldPlanet.treeKeys(sl))
+ 		lakes = WorldLakes.plan(S.base, chords, sl.fine, cols)   # window 5: the valleys of the ring that hold water; trees do not grow in them
++		_tk("layTrees+lakes plan")
+ 		if WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
+ 			var rsp: Dictionary = specOf(sl.circ)
+ 			if not rsp.is_empty():
+@@ -331,6 +345,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 				WorldRivers.carve(S.base, rv)
+ 				lakes = lakes + rv
+ 		S.trees = WorldLakes.dryTrees(S.trees, lakes, NC, S.base)
++		_tk("rivers+dryTrees")
+ 		if P.gen >= 3 and "fieldRecs" in S:   # gen 3: the lakes the ring's plan found, flooded in two dimensions, and the drainage near the ring, as planet records (world/waterrec.gd)
+ 			var wf: WorldField.Field = WorldField.of(P)
+ 			var sorted: Array = []
+@@ -343,12 +358,15 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 			for lk in sorted:
+ 				S.fieldRecs.append(WorldWaterRec.lakeOf(P, wf, sl.circ, lk, S.base, nl, claimed))
+ 				nl += 1
++			_tk("lakeOf loop")
+ 			S.fieldRecs.append_array(WorldWaterRec.riversNear(P, sl.circ))
++			_tk("lakeOf+riversNear")
+ 	# the settlements, by D1's generator
+ 	var wsum: float = 0.0
+ 	for ch in chords:
+ 		wsum += float(P.people[ch[0]])
+ 	var gen: Dictionary = settle(S, P, chords, wsum, 0, 0, 0, sl.circ)
++	_tk("settle first ring")
+ 	var lots_laid: bool = false
+ 	if P.gen >= 3 and "fieldRecs" in S and WorldPlan.enabled() and WorldPlan.everywhere() and not sl.circ.is_empty():   # gen 3: every place the first ring does not hold, as the whole of its plan
+ 		var held_ids: Dictionary = {}
+@@ -358,6 +376,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 		for i in range(gen.dirs.size()):
+ 			standing.append([float(gen.buildings[i].x), float(gen.buildings[i].z), float(gen.buildings[i].w), float(gen.buildings[i].d)])
+ 		var fr: Dictionary = settleFree(S, P, sl.circ, held_ids, gen.dlist.size(), chords.size(), gen.rest, wsum, standing)
++		_tk("settleFree")
+ 		if not gen.dirs.is_empty():   # the first ring's lots, from its own buildings only (read before any free lot exists), then the free places'
+ 			S.fieldRecs.append_array(WorldField.lotRecords(P, S, gen.buildings, gen.dirs, sl.circ))
+ 		S.fieldRecs.append_array(fr.lots)
+@@ -368,6 +387,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 		gen.buildings.append_array(fr.buildings)
+ 		gen.dirs.append_array(fr.dirs)
+ 		gen.dlist.append_array(fr.dlist)
++		_tk("free-lot records")
+ 	for nb in gen.buildings:
+ 		S.buildings.append(nb)
+ 	if P.gen >= 3 and "bDir" in S:   # gen 3: each building's planet direction, three numbers each in building order (Simulation's bound pose arrays are laid from these)
+@@ -381,14 +401,17 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 		S.fieldRecs.append_array(WorldField.lotRecords(P, S, gen.buildings, gen.dirs, sl.circ))
+ 	if P.gen >= 3 and "fieldRecs" in S and not gen.dirs.is_empty():   # no lake over a building (GB-011): after the pads, which the ground is read through
+ 		WorldWaterRec.drainUnder(S, P, gen.buildings, gen.dirs)
++		_tk("pads+drain")
+ 	var dlist: Array = gen.dlist
+ 	S.lanes = WorldLanes.build(S, dlist)
++	_tk("lanes")
+ 	S.world = SimState.World.new()
+ 	S.world.pop0 = maxf(gen.pop, 1.0)
+ 	S.rubble = PackedFloat32Array()
+ 	S.rubble.resize(NC)
+ 	S.rubble.fill(0.0)
+ 	WorldStructures.buildIndex(S)
++	_tk("index")
+ 	S.scorch = PackedFloat32Array()
+ 	S.scorch.resize(NC)
+ 	S.scorch.fill(0.0)
+@@ -406,6 +429,7 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ 		SimField.begin(S, seed, sl.circ.u, sl.circ.v, float(WorldPlanet.touchCol()) * SimConst.COL)
+ 		if WorldField.warmRadius() > 0.0 and S.frame != null:   # the nodes round the touch-down are read now, not by the first frame that needs them (field.json warm.radius; docs/world/node-warm.md)
+ 			WorldField.warmNear(WorldField.of(P), float(S.frame.px), float(S.frame.py), float(S.frame.pz), WorldField.warmRadius(), 0, {})
++	_tk("SimField.begin+warm")
+ 	WorldWater.init(S)
+ 	if S.frame == null:   # on a field world the lakes are records, read through the line
+ 		WorldLakes.apply(S, lakes)
