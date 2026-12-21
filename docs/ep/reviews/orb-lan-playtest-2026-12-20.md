@@ -90,3 +90,13 @@ So:
 - A second outside tester, on Linux. The friend's copy gains a Linux package; the friend preset refuses Linux today.
 - Some Linux distributions don't run ordinary prebuilt programs without help (no standard library paths), so the Linux copy must start on such a system as it is sent, with the fewest steps for the tester, and on other Linux systems too.
 - "Maximum compatibility" is Orb's aim: older and newer graphics drivers, X11 and Wayland, and a browser copy as the fallback if the desktop program can't start.
+
+## Orb on the next playtests (20 Dec, night)
+
+> picking and tuning is fine, use the game's generator for now with the host in charge of the planet details. its busy for everyone this week, its a holiday on december 25th, so I'm not expecting a lot of free time on anyone else's part. When my stand-in is confident with the state of planet generation I want to make sure I like the outputs, then we can get that folded in. I'm not expecting this playtest until next week, maybe even the week after when new year's has come and gone. I'm about to head to sleep, I'd like to have an updated LAN co-op playtest for myself and Orb 2 for tomorrow afternoon.
+
+So:
+- Aura: picking and tuning from our looks, saved before hosting or joining (no from-scratch creator).
+- Planets in the online playtest: the game's own generator, with the host choosing the planet details. The planet toy's options fold in later: first the stand-in gets planet generation to a state it is confident in, then Orb checks the outputs, then it goes into the game.
+- The online cross-platform playtest (Windows, Mac, Linux testers) is next week or after New Year, not before.
+- Tomorrow (21 Dec), 5 pm: an updated LAN co-op copy for Orb and Orb 2.
