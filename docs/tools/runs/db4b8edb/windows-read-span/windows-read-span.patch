@@ -1,0 +1,110 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index 338c1c974..d0fd48629 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -146,6 +146,16 @@ jobs:
+           node tools/flash/motion.mjs "${frames}" | tee -a "${RUNNER_TEMP}/out/run.txt" || code=$?
+           test "${code}" = "0"
+           node tools/first-run/friend-program-read.mjs picture "${frames}" --size "${SIZE}" | tee -a "${RUNNER_TEMP}/out/run.txt"
++      - name: The saved match is read for the RL-463 moments (the span, each moment with its tick, the body kinds; the program prints nothing, the file is replayed here)
++        if: ${{ !cancelled() }}
++        run: |
++          f=$(ls "${RUNNER_TEMP}"/read/match/solo-*.json 2>/dev/null | head -n 1 || true)
++          if [ -z "${f}" ]; then echo 'span: the program saved no match file (the Report this key did not write one)' | tee "${RUNNER_TEMP}/out/span.txt" | tee -a "${RUNNER_TEMP}/out/run.txt"; exit 0; fi
++          echo "span: reading $(basename "${f}")" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          code=0
++          "$GODOT" --headless --path . --script res://tools/flash/span_events.gd -- --file="$(cygpath -m "${f}")" > "${RUNNER_TEMP}/out/span-raw.txt" 2>&1 || code=$?
++          grep -vE '^(Godot Engine|WARNING: .* ObjectDB|   at: cleanup)' "${RUNNER_TEMP}/out/span-raw.txt" | tee "${RUNNER_TEMP}/out/span.txt" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          echo "span_events ended with ${code} (0 complete, 1 a finding, 2 the file does not reproduce here)" | tee -a "${RUNNER_TEMP}/out/run.txt"
+       - name: The analyser reads the frames (the whole recording, the warning and cards included)
+         if: ${{ !cancelled() }}
+         run: |
+@@ -193,6 +203,8 @@ jobs:
+             cat "${RUNNER_TEMP}/out/analysis.txt" 2>/dev/null || echo 'the analyser did not run'
+             echo
+             cat "${RUNNER_TEMP}/out/where.txt" 2>/dev/null || true
++            echo
++            cat "${RUNNER_TEMP}/out/span.txt" 2>/dev/null || true
+             echo '```'
+           } | tee -a "$GITHUB_STEP_SUMMARY" "${RUNNER_TEMP}/out/summary.md" > /dev/null || true
+           cp "${RUNNER_TEMP}/read/game.txt" "${RUNNER_TEMP}/out/game.txt" 2>/dev/null || true
+@@ -207,6 +219,7 @@ jobs:
+             ${{ runner.temp }}/out/run.txt
+             ${{ runner.temp }}/out/analysis.txt
+             ${{ runner.temp }}/out/where.txt
++            ${{ runner.temp }}/out/span.txt
+             ${{ runner.temp }}/out/packhash.txt
+             ${{ runner.temp }}/out/state.txt
+             ${{ runner.temp }}/out/steps.txt
+diff --git a/docs/tools/friend-read-windows.md b/docs/tools/friend-read-windows.md
+index ecf1b4bc8..47f39a75b 100644
+--- a/docs/tools/friend-read-windows.md
++++ b/docs/tools/friend-read-windows.md
+@@ -19,3 +19,7 @@ Step 1 of `friend-part2-plan.md`; gate G21 for a Windows copy (Legal RL-444, RL-
+ **What it is not.** It is a reading of the pictures the program draws under software Direct3D, not of a graphics card's; it plays a fixed key pattern and so cannot pose the worst-case scenes (those are read on the web export, `friend-copy-plan.md`); the **replay comparison** of `linux-picture-check.md` (the same match drawn by the browser build, compared tile by tile) is still a design, so the picture check is the measured values above and **a reading cannot count as G21 until that comparison exists or Legal accepts the values**. The program is exported on the runner, not the shipped file: "the packed files match" is the printed hash against the friend build's record, and the exe's own bytes are not compared.
+ 
+ **Minutes:** a public repository's standard hosted runners are free. The summary prints the minutes the job took.
++
++## The saved match and the span (2026-12-21; Legal RL-463, docs/tools/scene-comparison-plan.md section 3b)
++
++At the end of the recording the driver presses **F9, the game's own "Report this" key** (docs/ui/lan-report.md: one press saves the match so far as a file in the game's own reports folder, on the runner, nothing is sent). It is the one key added to the list the self-test holds (it was the ordinary keys, now with F9), and it is pressed once. The driver copies only the recorder's own `solo-*.json` file to a match folder and says its name. A new workflow step replays that file with `tools/flash/span_events.gd` (the data and every checkpoint held) and prints the span in ticks, each moment (juggle, charge to full, beam, slam, building hit, crater) with its first tick, and each body kind that arrived and broke: `span.txt` is kept with the numbers. A moment missing, or a file that does not reproduce on the runner, is a finding that is reported as it is, never a pass. The program prints nothing and changes nothing: it is still the one a friend gets.
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 80badd21a..a312e5863 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -84,10 +84,13 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
+   check('the program that is read is the one this job exported, in the friend\'s state, from a commit on main', /friend-state\.mjs apply/.test(code) && /compare\/main/.test(code) && /--export-release "Windows Desktop"/.test(code) && /friend-state\.mjs read/.test(code));
+   check('the inputs are checked to be plain numbers or a hash before they reach a command, and are passed as environment, not into the script text', /grep -Eq '\^\[0-9\]\{2,6\}\$'/.test(code) && !/\$\{\{\s*inputs\.(frames|size|expect_pack_hash)\s*\}\}[^\n]*(run|\|)/.test(code.replace(/^\s+(FRAMES|SIZE|EXPECT): .*$/gm, '')));
+ }
++{
++  check('the Report this key (F9) is pressed once, after the frames are recorded, copies only the recorder\'s own match files (solo-*.json) to the match folder and says their names, not paths; the workflow replays the file with span_events.gd and keeps its numbers', (psCode.match(/Tap 'F9'/g) || []).length === 1 && /Save-Report\r?\n\s*Step 'the match frames are recorded'/.test(psCode) && /-Filter 'solo-\*\.json'/.test(psCode) && /\$_\.Name \}\) -join/.test(psCode) && /span_events\.gd -- --file=/.test(code) && /out\/span\.txt/.test(code)  && /read\/match\/solo-\*\.json/.test(code));
++}
+ {
+   const table = /\$KEYS = @\{([^}]*)\}/.exec(psCode);
+   const keys = table ? [...table[1].matchAll(/(\w+)\s*=\s*0x([0-9A-Fa-f]+)/g)].map((m) => `${m[1]}=${m[2].toUpperCase()}`).sort() : [];
+-  check('(3) the keys it may press are exactly the ordinary ones: Enter, Escape, the four arrows, W A S D, Space, J K L E Q (and with their real virtual-key codes)', keys.join() === ['A=41', 'D=44', 'DOWN=28', 'E=45', 'ENTER=0D', 'ESC=1B', 'J=4A', 'K=4B', 'L=4C', 'LEFT=25', 'Q=51', 'RIGHT=27', 'S=53', 'SPACE=20', 'UP=26', 'W=57'].join(), keys.join());
++  check('(3) the keys it may press are exactly the ordinary ones: Enter, Escape, the four arrows, W A S D, Space, J K L E Q, and F9 (the game own Report this key, pressed once at the end so the saved match file can be read; with their real virtual-key codes)', keys.join() === ['A=41', 'D=44', 'DOWN=28', 'E=45', 'ENTER=0D', 'ESC=1B', 'F9=78', 'J=4A', 'K=4B', 'L=4C', 'LEFT=25', 'Q=51', 'RIGHT=27', 'S=53', 'SPACE=20', 'UP=26', 'W=57'].join(), keys.join());
+   check('the script presses only through its own key table, only after focusing its own process, and the window is the one of the process it started', /function Vk[\s\S]*?not one of the ordinary keys/.test(psCode) && /keybd_event\(\(Vk \$name\)/.test(psCode) && (psCode.match(/keybd_event/g) || []).length === 3 && /\$script:p\.MainWindowHandle/.test(psCode) && /\$p = Start-Process -FilePath \$Exe/.test(psCode));
+   check('it stops only the process it started, by its id, and uses no SendKeys, no taskkill, no process by name and no other window', /Stop-Process -Id \$p\.Id -Force/.test(psCode) && !/SendKeys|taskkill|Get-Process -Name|Stop-Process -Name|FindWindow|EnumWindows|SetWindowPos|MoveWindow|CloseWindow|SendMessage|PostMessage/i.test(psCode) && (psCode.match(/GetForegroundWindow/g) || []).length === 2 && /function ForegroundInfo \{[\s\S]*?GetForegroundWindow\(\)[\s\S]*?\n\}/.test(psCode) && (psCode.match(/\[RunnerRead\]::SetForegroundWindow\(\$h\)/g) || []).length === 1 && (psCode.match(/Stop-Process/g) || []).length === 1);
+   check('it opens no network connection and runs nothing but the one program it is given', !/Invoke-WebRequest|Invoke-RestMethod|Net\.WebClient|curl|Start-BitsTransfer|Invoke-Expression|\biex\b|New-PSSession|Enter-PSSession/i.test(psCode) && (psCode.match(/Start-Process/g) || []).length === 1);
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index c1384760a..1b2c71a8f 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -15,7 +15,7 @@ param(
+   [int]$MoveWait = 360   # how long after the card closes the match may take to start moving before the run stops and says what it saw
+ )
+ $ErrorActionPreference = 'Stop'
+-$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; SPACE = 0x20; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; A = 0x41; D = 0x44; S = 0x53; W = 0x57; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
++$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; SPACE = 0x20; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; A = 0x41; D = 0x44; S = 0x53; W = 0x57; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51; F9 = 0x78 }
+ 
+ if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
+   Write-Host "REFUSED: this is not a GitHub-hosted runner (RUNNER_ENVIRONMENT=$($env:RUNNER_ENVIRONMENT), GITHUB_ACTIONS=$($env:GITHUB_ACTIONS)): no key is pressed on any other screen (Legal RL-449)."
+@@ -150,6 +150,19 @@ function Pattern {
+   Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
+ }
+ 
++# The game's own "Report this" key (F9, docs/ui/lan-report.md: one press saves the match so far as a file in its own reports folder, on this PC, nothing is sent): pressed once at the end of the
++# recording so the span's events can be READ from the saved match file (tools/flash/span_events.gd, Legal RL-463) and the program itself prints and changes nothing. The file is copied to the match folder
++# next to the frames. Says only the NAMES of the files (the recorder's own names), never a path.
++function Save-Report {
++  Step 'Report this (F9, the game own key) saves the match so far as a file'
++  Tap 'F9'; Wait-Frames 90
++  $dest = Join-Path $Out 'match'
++  New-Item -ItemType Directory -Force -Path $dest | Out-Null
++  $found = @(Get-ChildItem -LiteralPath $userdata -Recurse -Filter 'solo-*.json' -ErrorAction SilentlyContinue)
++  foreach ($x in $found) { Copy-Item -LiteralPath $x.FullName -Destination $dest }
++  Write-Host ("saved match files: " + $found.Count + $(if ($found.Count) { ' (' + (($found | ForEach-Object { $_.Name }) -join ', ') + ')' } else { '' }))
++}
++
+ $log = Join-Path $Out 'game.txt'; $err = Join-Path $Out 'game-err.txt'
+ $userdata = Join-Path $Out 'userdata'
+ New-Item -ItemType Directory -Force -Path $userdata | Out-Null
+@@ -207,6 +220,7 @@ try {
+   $from = Count
+   Step 'the match is moving; the pattern begins'
+   while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
++  Save-Report
+   Step 'the match frames are recorded'
+   $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
+   ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $pics 'clip.json') -Encoding ascii

@@ -15,7 +15,7 @@ param(
   [int]$MoveWait = 360   # how long after the card closes the match may take to start moving before the run stops and says what it saw
 )
 $ErrorActionPreference = 'Stop'
-$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; SPACE = 0x20; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; A = 0x41; D = 0x44; S = 0x53; W = 0x57; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
+$KEYS = @{ ENTER = 0x0D; ESC = 0x1B; SPACE = 0x20; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; A = 0x41; D = 0x44; S = 0x53; W = 0x57; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51; F9 = 0x78 }
 
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:GITHUB_ACTIONS -ne 'true') {
   Write-Host "REFUSED: this is not a GitHub-hosted runner (RUNNER_ENVIRONMENT=$($env:RUNNER_ENVIRONMENT), GITHUB_ACTIONS=$($env:GITHUB_ACTIONS)): no key is pressed on any other screen (Legal RL-449)."
@@ -150,6 +150,19 @@ function Pattern {
   Key-Up 'RIGHT'; Key-Up 'Q'; Wait-Frames 20
 }
 
+# The game's own "Report this" key (F9, docs/ui/lan-report.md: one press saves the match so far as a file in its own reports folder, on this PC, nothing is sent): pressed once at the end of the
+# recording so the span's events can be READ from the saved match file (tools/flash/span_events.gd, Legal RL-463) and the program itself prints and changes nothing. The file is copied to the match folder
+# next to the frames. Says only the NAMES of the files (the recorder's own names), never a path.
+function Save-Report {
+  Step 'Report this (F9, the game own key) saves the match so far as a file'
+  Tap 'F9'; Wait-Frames 90
+  $dest = Join-Path $Out 'match'
+  New-Item -ItemType Directory -Force -Path $dest | Out-Null
+  $found = @(Get-ChildItem -LiteralPath $userdata -Recurse -Filter 'solo-*.json' -ErrorAction SilentlyContinue)
+  foreach ($x in $found) { Copy-Item -LiteralPath $x.FullName -Destination $dest }
+  Write-Host ("saved match files: " + $found.Count + $(if ($found.Count) { ' (' + (($found | ForEach-Object { $_.Name }) -join ', ') + ')' } else { '' }))
+}
+
 $log = Join-Path $Out 'game.txt'; $err = Join-Path $Out 'game-err.txt'
 $userdata = Join-Path $Out 'userdata'
 New-Item -ItemType Directory -Force -Path $userdata | Out-Null
@@ -207,6 +220,7 @@ try {
   $from = Count
   Step 'the match is moving; the pattern begins'
   while ((Count) -lt ($from + $Frames + 1)) { Need-Alive 'during the recording'; if (Over-Time) { throw 'the time limit was reached before the frames were recorded' }; Pattern }
+  Save-Report
   Step 'the match frames are recorded'
   $clip = [ordered]@{ scenario = 'windows-program-match-1'; reduced = $true; fps = 60; menuFrame = $menu; warningFrame = $warning; pressedAt = $pressed; matchFrom = $from }
   ($clip | ConvertTo-Json -Compress) | Set-Content -LiteralPath (Join-Path $pics 'clip.json') -Encoding ascii
