@@ -73,7 +73,7 @@ Under A the High tier's richness in a charge is the volume, the contact line and
 | Crack glow (tiers 3 and 4) | A faint rim on what lies on the crack, not a light onto the world | Same | Half a body height | The core line's peak, at tier 4 only | 6 ticks or more | Yes |
 | Beams and blasts | Not set here: the beam's and the blast's own pages (`beam-look.md`, `blast-cloud.md`) say; the same fields apply | Fighter's own beam colour | — | Under the register's flash weights | — | — |
 
-The "light pool" of the A/B table is this light, not a separate effect. Reduced motion and Reduce flashing keep the light and still it; neither mode removes it unless the flash check says so.
+**Two-band light on my pieces uses Rendering's shared band function** (the same ramp and edges as the world's), so the scene shows one kind of banding: the dust, rocks and crack rim ask that function for their bands and keep no ramp of their own (combined review, 21 December). The "light pool" of the A/B table is this light, not a separate effect. Reduced motion and Reduce flashing keep the light and still it; neither mode removes it unless the flash check says so.
 
 ## Rules from the stand-in's list, and where they land
 

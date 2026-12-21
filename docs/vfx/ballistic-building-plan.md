@@ -67,6 +67,12 @@ Paper only. The outcome table above is the **Low tier** (Compatibility) and stay
 
 Dropping pieces in flight that would cover a fighter leaves a clean bubble round the body, which with hundreds of pieces reads as a marker. So the rule is at the **throw**, and **the Low tier follows it too**: no piece is thrown toward the camera side of a fighter. Every piece's depth is chosen at or behind the deepest fighter's plane (plus its box's depth), and entry-side pieces are thrown along the face and up, not toward the camera. A piece may cross a fighter's box in x and y behind it, never in front. The cover check of `aura-body-plan.md` runs on a still with the opponent one lane deeper and one lane nearer.
 
+### Settled across the plans (the stand-in's combined review, 21 December)
+
+- **Dust and smoke in a broken tower are VFX's banded, lit puffs: no volumetric fog** (it is soft by nature; one owner, VFX).
+- **My two-band light on dust, rocks and cracks uses Rendering's shared band function**, not a ramp of my own, so there is one kind of banding in the scene.
+- **The many pieces are VFX's instanced meshes in a second pool**, which Rendering agrees in its revision. **Big slabs and big rocks may cast shadows on High: Rendering decides**; I ask for none and the pieces are drawn right either way (a shadow is richness, never identity, and never falls on a fighter's box in a way that hides it).
+
 ### Reading, limits, cost first
 
 - **New brightness** is the lit dust and the rim on the pieces. Both are capped at the fighters' existing aura peak, rise over 6 ticks or more, are steady (no flicker), and make no flash at the exit; the exit ring stays the thin existing one. The flash register counts their area at its own size (RL-318). Flash both modes on a scripted four-skyscraper chain at top tier, day and night; the analyser at 2.5; a three-picture side-by-side (reference, High, Low) at base and at top tier. Chain: two rings, as above (RL-246).
