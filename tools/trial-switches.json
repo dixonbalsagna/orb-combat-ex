@@ -389,6 +389,62 @@
       "path": ["globe", "heapRecords"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "pile_tough",
+      "what": "Pile-On's enemies take more hits to beat, more each wave, and from the third wave the big ones block some blows from the front.",
+      "owner": "Game Design (rulings 2026-12-20 section 1); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["toughByWave", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "pile_juggle",
+      "what": "In Pile-On a beaten enemy breaks open and flies, both players can keep hitting it in the air, and then you slam it into the ground. A slam press always slams.",
+      "owner": "Game Design (rulings 2026-12-20 sections 2 and 3); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["fall_flight"]
+    },
+    {
+      "id": "pile_knock",
+      "what": "In Pile-On a blow that does not beat an enemy knocks it back along the line of the blow, and one in the air stays at its height.",
+      "owner": "Game Design (rulings 2026-12-20 section 3); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["knock", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "pile_charge",
+      "what": "In Pile-On you can hold B or a right-stick strike to charge it up, as in a duel.",
+      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["charge", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "pile_beams",
+      "what": "In Pile-On RB and the right stick fire your beam: it hits every enemy on its line and never your partner.",
+      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["beams", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["beam_trial"]
+    },
+    {
+      "id": "pile_energy",
+      "what": "In Pile-On knocking an enemy out gives you energy, and a slam gives a little more.",
+      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["energyOnFall", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
