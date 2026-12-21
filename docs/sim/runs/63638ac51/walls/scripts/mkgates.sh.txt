@@ -1,0 +1,24 @@
+#!/bin/sh
+# mkgates.sh: the walls gate record on 63638ac51 (Simulation, 2026-12-21). Reads the lane logs and outputs under $W.
+W="$1"; O="$W/out"; cd "$W" || exit 1
+NEG="--negative-control"
+echo "The walls park (docs/sim/pending/walls: walls.patch, grant-world-inband.patch, grant-tools.patch, unchanged) on main 63638ac51, 2026-12-21."
+echo "Trees: m = 63638ac51 (one-commit clone); w = m + the three patches (git apply, then git add -N); mo, wo = m, w in Orb's full state (node tools/orb-state.mjs <tree>: 57 keys of 54 rows, read back, 0 wrong)."
+echo "Every Godot run: tools/godot-run.sh --headless through tools/gate.mjs, a fresh run-data folder, below-normal priority, one at a time per lane. The steps are CI's own, read from .github/workflows/ci.yml (scripts/steps.mjs.txt); ENet and LAN socket checks are CI-only (no local ports)."
+echo
+echo "== walls_check (the walls on, depth off, field planet 7)"
+for t in w_wc wo_wc; do echo "-- $t"; grep "^ok\|^FAIL\|^  the site\|WALLS CHECK" "$O/$t.txt"; done
+for t in w_wc_neg wo_wc_neg; do echo "-- $t (negative control: the line contact blind; the 4 contact rows must fail)"; grep "^FAIL\|negative control\|WALLS CHECK" "$O/$t.txt"; done
+echo
+echo "== With the walls off every gameplay hash is main's"
+for pr in "m_tr w_tr" "mo_tr wo_tr"; do set -- $pr; grep "^TRACE " "$O/$1.txt" > a.cmp; grep "^TRACE " "$O/$2.txt" > b.cmp; echo "hash trace $1 vs $2: $(wc -l < a.cmp) and $(wc -l < b.cmp) gameplay lines, $(diff a.cmp b.cmp | grep -c '^<') differ"; done
+echo "(the 5 TRACE-CASE header lines carry the replay's data hash, which reads depth.json (depth is on): the file gained \"walls\": false, so they move; the digest covers them)"
+echo "parity (w): $(grep -c '^ok ' "$O/w_p2.txt") ok, $(grep -c '^FAIL' "$O/w_p2.txt") FAIL; $(grep -h 'golden check passed' "$O/w_p2.txt")"
+echo
+echo "== Every run (exit, FAIL lines, script errors). A --negative-control row passes (exit 0) by catching its planted fault: some checks print the caught rows as FAIL lines, others one PASS line for the control."
+for l in lA lB lC lD; do echo "-- lane $l"; grep "exit" "$l.log" | while read -r r; do n=${r%%:*}; echo "$r | $(grep " $n " "$l.txt" | cut -d' ' -f3- | cut -c1-120)"; done; done
+echo
+echo "-- the CI data and sim jobs (node tools/ci-local.mjs --jobs data,sim on w): $(grep 'ci-local:' dj.log)"
+echo "-- the CI data and sim jobs again on today's newer main 9c97bf4eb (43 commits on; no sim/core code or data changed: the web removal, World's build_probe and statics_census, Tools' window guard) with the three patches: $(grep 'ci-local:' hdj.log) (one step fewer: web_parity's self-test is gone with the browser version)"
+echo
+echo "Read with: wo_rbp (lane B) is a Pile-On rollback run I added with shorter settings than CI's (one seed, 600 ticks); its one failure is the coverage row 'no roofHits landed' (no roof hit happened in so short a run), and its 80 hash comparisons all matched. wo_rbp2 (lane D) runs it with CI's own settings (net-4: two seeds, 900 ticks) and passes: 120 comparisons, 0 failures. Lane D adds CI's net-2, net-3, net-5, net-7, net-8 and net-4's Pile-On pair, which the first list missed (job names with digits)."

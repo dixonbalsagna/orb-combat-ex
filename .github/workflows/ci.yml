@@ -580,6 +580,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --ci'
       - name: Fights check, negative control (a draw from the wrong stream and a wrong shot number must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --negative-control'
+      - name: Walls check (ADR 0015, walls on and depth off on planet 7; a face, a wall, a roof, a way out, a building beside the line, the swing's stop-short and backstop, juggled bodies; Simulation walls; about 20 s)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd'
+      - name: Walls check, negative control (a blind line contact must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd -- --negative-control'
       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)

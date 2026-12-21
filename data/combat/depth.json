@@ -3,6 +3,8 @@
   "schema": "combat.depth/1",
   "enabled": false,
   "_enabled": "the one switch. SimCore.newMatch copies it into S.depthOn unless the match's setup has its own \"depth\". Off until the director's depth window: with it off nothing below is read by a match, and this file is not in a replay's data hash",
+  "walls": false,
+  "_walls": "ADR 0015, buildings collide (Game Design's rulings-2026-12-19.md): the contact rule (sim/core/fighter.gd, docs/design/depth.md section 2) for every body, depth on or off; with depth off it runs at the line's own depth, so a building across the line is a wall and one beside it isn't met. A swing stops short of carrying a player, partner or rival into a building, and eases a pack body out (sim/core/swing.gd). SimCore.newMatch copies it into S.wallsOn unless the setup has its own \"walls\". Off is today's game. With it on this file is in a replay's data hash",
   "maxBhPerSec": 1.2,
   "_maxBhPerSec": "the cap: the most a drift in depth moves a fighter, outside a flight or a rush. It holds the capped velocity (Fighter.vz) and a free fighter's ease to his home depth (depth.md section 3)",
   "planeEasePerTick": 20,

@@ -133,7 +133,7 @@ func _init() -> void:
 		return
 	_sets("planet 7", {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
 	_sets("planet 12", {"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
-	for c in [["a duel", {"intro": false, "horde": false}], ["Pile-On", {"intro": false, "horde": true}]]:
+	for c in [["a duel", {"intro": false, "horde": false}], ["Pile-On", {"intro": false, "horde": true}], ["a duel with the walls on (their stop-short reads the cells)", {"intro": false, "horde": false, "walls": true}]]:
 		var t0: int = Time.get_ticks_msec()
 		var a: Array = _match(c[1], false)
 		var b: Array = _match(c[1], true)

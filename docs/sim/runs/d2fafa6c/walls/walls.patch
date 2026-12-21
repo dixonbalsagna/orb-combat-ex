@@ -1,0 +1,980 @@
+diff --git a/data/combat/depth.json b/data/combat/depth.json
+index 864e14b..eefecd4 100644
+--- a/data/combat/depth.json
++++ b/data/combat/depth.json
+@@ -3,6 +3,8 @@
+   "schema": "combat.depth/1",
+   "enabled": false,
+   "_enabled": "the one switch. SimCore.newMatch copies it into S.depthOn unless the match's setup has its own \"depth\". Off until the director's depth window: with it off nothing below is read by a match, and this file is not in a replay's data hash",
++  "walls": false,
++  "_walls": "ADR 0015, buildings collide (Game Design's rulings-2026-12-19.md): the contact rule (sim/core/fighter.gd, docs/design/depth.md section 2) for every body, depth on or off; with depth off it runs at the line's own depth, so a building across the line is a wall and one beside it isn't met. A swing stops short of carrying a player, partner or rival into a building, and eases a pack body out (sim/core/swing.gd). SimCore.newMatch copies it into S.wallsOn unless the setup has its own \"walls\". Off is today's game. With it on this file is in a replay's data hash",
+   "maxBhPerSec": 1.2,
+   "_maxBhPerSec": "the cap: the most a drift in depth moves a fighter, outside a flight or a rush. It holds the capped velocity (Fighter.vz) and a free fighter's ease to his home depth (depth.md section 3)",
+   "planeEasePerTick": 20,
+diff --git a/sim/core/depth.gd b/sim/core/depth.gd
+index fef5275..20dd10d 100644
+--- a/sim/core/depth.gd
++++ b/sim/core/depth.gd
+@@ -16,6 +16,7 @@ static var _loaded: bool = false
+ static var _hash: String = ""
+ static var _errors: Array = []
+ static var _on: bool = false
++static var _walls: bool = false     # ADR 0015's switch: the contact for every body, depth on or off (data "walls")
+ static var cap: float = 0.0          # the most a drift in depth moves a fighter, units a second
+ static var margin: float = 0.0       # his centre keeps this far from a standing building's face, units
+ static var exempt: Dictionary = {}   # cause -> true: the causes the cap does not hold
+@@ -46,6 +47,10 @@ static func _ensure() -> void:
+ 	if not (on is bool):
+ 		_err("enabled: must be true or false, got " + str(on))
+ 	_on = on is bool and on
++	var wl = j.get("walls", false)
++	if not (wl is bool):
++		_err("walls: must be true or false, got " + str(wl))
++	_walls = wl is bool and wl
+ 	cap = _num("maxBhPerSec", j.get("maxBhPerSec"), false) * BH
+ 	margin = _num("faceMarginBh", j.get("faceMarginBh"), true) * BH
+ 	exempt = {}
+@@ -77,6 +82,13 @@ static func enabled() -> bool:
+ 	return _on
+ 
+ 
++## ADR 0015's switch ("walls"): buildings collide for every body, depth on or off. A match's setup may set its own
++## ("walls": true or false). Off when the data names none.
++static func walls() -> bool:
++	_ensure()
++	return _walls
++
++
+ static func dataHash() -> String:
+ 	_ensure()
+ 	return _hash
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 8734263..d09ddd7 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -86,6 +86,7 @@ var pause := PauseState.new()         # Q10 (sim/core/pause.gd): the pausing set
+ var intro := IntroState.new()         # the intro phase (sim/core/intro.gd): the pre-clock ticks of a match that asks for it
+ var depthOn: bool = false             # fight lanes: depth is physical (the director's depth.json switch, or the setup's "depth"); off until L4
+ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
++var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+ var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
+ var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
+ var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
+@@ -473,6 +474,7 @@ class Swing:
+ 	var nextHeld: bool = false
+ 	var nextX: float = 0.0
+ 	var nextRest: int = -1
++	var nextMin: float = 0.0     # the walls (ADR 0015): the least angle the waiting swing may be cut to and still be taken (hashed only with S.wallsOn)
+ 
+ 
+ class Clash:
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index daef6c9..c7e3225 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -173,6 +173,7 @@ static func _mHead(J: MatchJob) -> void:
+ 	S.epoch = null   # World's calm-moment turn (world/epoch.gd): a planet match with it on sets it
+ 	S.bFirst = 0
+ 	S.ringsOn = false   # two rings: set with the stage (SimRings.setup)
++	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
+ 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
+ 	S.frame0 = null
+ 	S.swing = null
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index a95bd0b..4c94290 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -104,6 +104,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 	_obj(out, S.mood, ["t", "sec", "v", "band", "cand", "candT", "act", "beats", "onceMask", "cause", "aggression", "crowd", "casGiven", "lastCombo", "breaks"])
+ 	_obj(out, S.pause, ["left", "kind", "version", "actor", "bank", "acc", "sinceEnd", "seen", "total", "count"])   # Q10
+ 	out.append(S.depthOn)   # fight lanes (L0)
++	if S.wallsOn:   # ADR 0015, buildings collide: only when on, so a match with it off hashes as before
++		out.append(true)
+ 	if S.powerOn:   # one energy model (on in the data since sprint A1): only when on, so a match with it off hashes as before
+ 		out.append(S.powerFlat)
+ 		out.append(S.powerTravel)
+@@ -306,6 +308,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 	if S.frame != null:   # a field world's line and swing (sim/core/swing.gd): only on one, so any other match hashes as before. Poses aren't here: they derive from the frame and the plan
+ 		_obj(out, S.frame, SimState.Frame.HASHED)
+ 		_obj(out, S.swing, SimSwing.HASHED)
++		if S.wallsOn:
++			out.append(S.swing.nextMin)   # the walls' cut for a waiting swing: only with them on
+ 		out.append(float(S.storeN)); out.append(float(S.storeHash >> 32)); out.append(float(S.storeHash & 0xFFFFFFFF))   # World's planet store: its length and running hash (two lanes: a float64 holds neither whole)
+ 	out.append(float(S.trees.size()))
+ 	for i in range(S.trees.size()):
+diff --git a/sim/core/replay.gd b/sim/core/replay.gd
+index 457c9a7..4c964fe 100644
+--- a/sim/core/replay.gd
++++ b/sim/core/replay.gd
+@@ -251,7 +251,7 @@ static func dataHash(setup: Dictionary = {}) -> String:
+ 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
+ 	if SimStage.fightsOf(setup) == 2 and setup.get("rings", SimRings.enabled()) == true:   # two rings: data/fight/rings.json, only for a match of two fights with them on
+ 		h.text(SimRings.dataHash())
+-	if SimDepth.enabled():   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it)
++	if SimDepth.enabled() or setup.get("walls", SimDepth.walls()) == true:   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it), or with the walls on (ADR 0015: the contact reads its margin)
+ 		h.text(SimDepth.dataHash())
+ 	if setup.has("boons"):   # the run's rare boons: data/fight/boons.json, only for a setup that names one
+ 		h.text(SimBoons.dataHash())
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 0894c71..5aed860 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -522,6 +522,132 @@ static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
+ 		f.zT = f.z   # a face stopped him in depth: his home is where he is until the director moves it
+ 
+ 
++## The walls (ADR 0015; Game Design's rulings-2026-12-19.md section 1), only when S.wallsOn with depth off: depth.md section 2's
++## contact at the line's own depth (f.z, 0 with depth off). A building across the line is a wall; one beside it isn't met. His
++## step this tick, from (x0, y0) to where he now is, is swept against the standing buildings along it (World's sweep). At a
++## side face (an end, or a turned footprint's side where the line meets it) the part of his step along the line stops there,
++## and the part up or down goes on, so he slides up or down the wall and over it by flying up; on a roof he stands; the
++## underside holds him where they met. Three passes at most. His velocity loses only its part into the face. A body that
++## starts inside one leaves by the nearest way out at that depth (either end along the line, or the roof), as depth.md's
++## rule puts it out by its nearest face: depth never moves here. A pack body a swing is easing out (SimSwing._packOut) is
++## left to the swing while it turns. His own movement never breaks a building. True when it moved him: where it meets nothing,
++## it leaves him to the bit as he was.
++static var wallsBlind: int = 0   # tests only (walls_check --negative-control): 1, the line contact meets nothing
++
++
++static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
++	if wallsBlind == 1:
++		return false
++	var rx: float = SimDepth.rx
++	var ry: float = SimDepth.ry
++	var rz: float = SimDepth.rz
++	var list: Array = WorldStructures.along(S, x0, f.x, rx)
++	if list.is_empty():
++		return false
++	var z: float = f.z
++	var skip: bool = S.hordeOn and f.hd != null and f.hd.kind != 0 and S.swing != null and S.swing.active
++	var px: float = x0
++	var py: float = y0
++	var tx: float = f.x
++	var ty: float = f.y
++	var clear: bool = false
++	for pass_ in range(3):
++		var h: Dictionary = WorldStructures.sweep(S, list, px, py, z, tx, ty, z, rx, ry, rz, skip)   # the sweep's point is his feet, as f.y is
++		if not h.hit:
++			clear = true
++			break
++		var b = S.buildings[h.b]
++		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
++		if float(h.t) <= 0.0:   # he starts inside it: out by the nearest clear way at this depth, an end or the roof
++			lineWayOut(S, px, py, z)
++			if outY != py:
++				py = outY
++				ty = maxf(ty, outY)
++				if f.vy < 0.0:
++					f.vy = 0.0
++			else:
++				var out: float = 1.0 if SimWrap.sdx(px, outX) >= 0.0 else -1.0   # the way out along the line
++				px = outX
++				tx = px
++				if f.vx * out < 0.0:
++					f.vx = 0.0
++			list = WorldStructures.along(S, px, tx, rx)   # where he is now
++			continue
++		var dir: float = 1.0 if SimWrap.sdx(px, tx) >= 0.0 else -1.0   # this pass's way along the line
++		px = h.x
++		py = h.y
++		if h.face == "top":
++			py = top
++			ty = py
++			if f.vy < 0.0:
++				f.vy = 0.0
++		elif h.face == "bottom":   # the underside: a building stands on the ground, so nothing comes up into it; he stays where they met
++			tx = px
++			ty = py
++		else:   # a side: the line stops at it, a skin short; the rest of the step goes on up or down
++			px = SimWrap.wrap(px - dir * SimDepth.SKIN)
++			tx = px
++			if f.vx * dir > 0.0:
++				f.vx = 0.0
++	if not clear:
++		tx = px
++		ty = py
++	var moved: bool = f.x != tx or f.y != ty
++	f.x = tx
++	f.y = ty
++	return moved
++
++
++## The walls: the nearest clear place for a body at strip (x, y) and depth z inside a standing building, the line's depth kept:
++## walking out along the line either way, or up onto the roof, each past every standing building that way (a gap narrower
++## than the body holds none), the least distance of the three. Sets outX and outY (one of them moves). Reads only.
++static var outX: float = 0.0
++static var outY: float = 0.0
++static func lineWayOut(S: SimState, x: float, y: float, z: float) -> void:
++	var rx: float = SimDepth.rx
++	var near: Array = WorldStructures.near(S, x, rx + 400.0)
++	var best: float = INF
++	outX = x
++	outY = y
++	for way in [-1.0, 1.0]:   # along the line: past each building in the way
++		var px: float = x
++		var ok: bool = false
++		for k in range(8):
++			var b = _lineIn(S, near, px, y, z)
++			if b == null:
++				ok = true
++				break
++			SimBox.span(b, z, rx, SimDepth.rz)
++			px = SimWrap.wrap(b.x + (SimBox.hi + SimDepth.SKIN if way > 0.0 else SimBox.lo - SimDepth.SKIN))
++		var d: float = absf(SimWrap.sdx(x, px))
++		if ok and d < best:
++			best = d
++			outX = px
++			outY = y
++	var py: float = y
++	for k in range(8):   # up: onto the highest roof over him
++		var b = _lineIn(S, near, x, py, z)
++		if b == null:
++			break
++		py = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
++	if py - y < best:
++		outX = x
++		outY = py
++
++
++## The first standing building of list a body at strip (x, y), depth z, is inside (World's sweep's own test: its footprint and,
++## from 2 ry under its base to its roof, its height), or null.
++static func _lineIn(S: SimState, list: Array, x: float, y: float, z: float):
++	for bi in list:
++		var b = S.buildings[bi]
++		if not b.alive or not SimBox.meets(b, x, z, SimDepth.rx, SimDepth.rz):
++			continue
++		var gy: float = WorldStructures.baseY(S, b)
++		if y >= gy - 2.0 * SimDepth.ry and y <= gy + WorldStructures.curH(b):
++			return b
++	return null
++
++
+ ## The director's own step for a fighter this tick: a blow's closing step, a placement. He is moved from where he is to
+ ## (x, y, z) through the contact rule, with no cap: it is an attack closing, as a rush is. He stays where it puts him.
+ ## Returns true when no face stopped him short. With depth off it is the plain assignment the director made before
+@@ -846,8 +972,9 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 			f.stateT += dt
+ 		if S.depthOn:   # the surface under him at his depth: the ground there, or the roof he lies on
+ 			f.y = WorldStructures.standingAt(S, f.x, f.y, f.z).y
+-		else:
+-			f.y = WorldTerrain.groundY(S, f.x)
++		else:   # (the walls, ADR 0015: a body that lies on a roof stays on it; with no roof under him, the ground as ever)
++			var lie: Dictionary = WorldStructures.standingAt(S, f.x, f.y, f.z) if S.wallsOn else {}
++			f.y = float(lie.y) if lie.get("kind", "") == "roof" else WorldTerrain.groundY(S, f.x)
+ 		if f.stateT > 0.75:
+ 			f.state = "free"
+ 			spin(S, f, dt, SPIN_STOP)
+@@ -891,6 +1018,11 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 			f.vzX *= keep
+ 		f.x = SimWrap.wrap(f.x + f.vx * dt)
+ 		f.y = SimMathx.jmax(floorFor(S, f, f.x, f.z, y0, x0, z0), f.y + f.vy * dt)
++	if not S.depthOn and S.wallsOn and not rushed and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets buildings by the juggle's own contact: SimJuggle._walls)
++		if contactLine(S, f, x0, y0):   # the walls (ADR 0015): with depth off, the contact at the line's own depth; where it moved him, the floor there
++			var gl: float = floorFor(S, f, f.x, f.z, y0, x0, z0)
++			if f.y < gl:
++				f.y = gl
+ 	if S.depthOn:
+ 		stepDepth(S, f, dt)   # his depth: the director's velocity, his home, the band
+ 		if not rushed and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets the buildings by its own sweep: SimJuggle)
+diff --git a/sim/core/swing.gd b/sim/core/swing.gd
+index d252f9b..3e93d84 100644
+--- a/sim/core/swing.gd
++++ b/sim/core/swing.gd
+@@ -44,9 +44,16 @@ static func ask(S: SimState, a: Dictionary) -> bool:
+ 		sw.nextHeld = a.has("pivotX")
+ 		sw.nextX = float(a.get("pivotX", 0.0))
+ 		sw.nextRest = S.tick + int(a.restBy) if a.has("restBy") else -1
++		sw.nextMin = float(a.get("min", 0.0)) if S.wallsOn else 0.0
+ 		if sw.rampIn > 0.0 or sw.kind != RAMPED:   # not already easing out
+ 			rest(S, int(data().causes.get(sw.cause, data().causes.launch).out))
+ 		return true
++	if S.wallsOn:   # the walls (ADR 0015; rulings-2026-12-19.md section 5): it stops at the last angle that leaves every player, partner and rival clear of a standing building, and isn't taken below the asker's own minimum (a.min, degrees)
++		var clear: float = clearAngle(S, float(a.pivotX) if a.has("pivotX") else _pivotFree(S), absf(deg), way)
++		if clear < absf(deg):
++			if clear <= 0.0 or clear < float(a.get("min", 0.0)):
++				return false
++			deg = way * clear
+ 	var r0: float = sw.rate / 60.0 if moving else 0.0
+ 	sw.nextDeg = 0.0
+ 	sw.active = true
+@@ -228,6 +235,11 @@ static func _pivot(S: SimState) -> float:
+ 	var sw = S.swing
+ 	if sw.pivotHeld:
+ 		return sw.pivotX
++	return _pivotFree(S)
++
++
++## The pivot with none held.
++static func _pivotFree(S: SimState) -> float:
+ 	if S.stage != null and not S.stage.split:   # (two rings, split: the pivot is the fight's own pair's)
+ 		return SimStage.middle(S)
+ 	var pair: Array = _pair(S)
+@@ -301,6 +313,10 @@ static func tick(S: SimState) -> void:
+ 	sw.tau = nt
+ 	sw.rate = deg * 60.0
+ 	sw.left = sw.way * (sw.deg - at(sw, nt))
++	if deg != 0.0 and S.wallsOn and _wouldTrap(S, px, deg * sw.way):   # the walls: this tick's turn would carry a player, partner or rival into a building, so it stops at the last clear angle
++		_stOn = false   # (the standing cache is this tick's, before the turn: never past it)
++		_stop(S)
++		return
+ 	if deg != 0.0:
+ 		var pair: Array = _pair(S)
+ 		var on: Array = []
+@@ -317,6 +333,8 @@ static func tick(S: SimState) -> void:
+ 		_stop(S)
+ 		return
+ 	_poses(S, false)
++	if S.wallsOn:
++		_packOut(S, ceilf(sw.ticks - sw.tau))   # a pack body the turn carried into a building leaves by its nearest way out over what's left of the turn
+ 	_aimsFollow(S)
+ 
+ 
+@@ -375,6 +393,8 @@ static func _stop(S: SimState) -> void:
+ 	if S.bFirst > 0:
+ 		sw.poseK = 0   # thousands of free buildings: the near ones now, as a swing tick has them, and the rest a share a tick. All at once was 25 ms
+ 	_aimsFollow(S)
++	if S.wallsOn:
++		_packOut(S, 1.0)   # at rest, the rest of the way out
+ 	_layBegin(S)
+ 	if sw.nextDeg != 0.0:   # what waited for this rest
+ 		var a: Dictionary = {"deg": sw.nextDeg, "cause": sw.nextCause, "rate": sw.nextRate, "blow": sw.nextBlow}
+@@ -382,6 +402,9 @@ static func _stop(S: SimState) -> void:
+ 			a["pivotX"] = sw.nextX
+ 		if sw.nextRest >= 0:
+ 			a["restBy"] = maxi(1, sw.nextRest - S.tick)
++		if sw.nextMin > 0.0:
++			a["min"] = sw.nextMin
++		sw.nextMin = 0.0
+ 		sw.nextDeg = 0.0
+ 		ask(S, a)
+ 
+@@ -559,6 +582,154 @@ static func _anchorAtRest(S: SimState) -> void:
+ 		_applyTurn(fr, m, 0.0)
+ 
+ 
++## ===================================================================== the walls (ADR 0015)
++## Game Design's rulings-2026-12-19.md section 5: no swing ends with a player, partner or rival inside a standing building (it stops
++## at the last clear angle, and isn't taken below the asker's minimum); a pack body a turn carries into one leaves by its nearest
++## way out over the turn's own ease. Only with S.wallsOn. A building stands on the planet and only the line turns, so these test
++## each body's place on the line in a turned copy of the frame against the buildings posed in it, and write nothing.
++
++## The bodies a turn may not carry into a building: every player, partner and rival, not a pack body or an away seat, and not a
++## body in flight (the brunt's: it smashes through or embeds by the power ladder).
++static func _kept(S: SimState) -> Array:
++	var out: Array = []
++	for f in S.fighters:
++		if f.out or f.state == "launched":
++			continue
++		if S.hordeOn and f.hd != null and f.hd.kind != 0:
++			continue
++		out.append(f)
++	return out
++
++
++## The standing buildings whose footprint could reach body f within reach of where he stands now: on the planet, by its point in fr.
++static func _nearOn(S: SimState, fr, f, reach: float) -> PackedInt32Array:
++	var out := PackedInt32Array()
++	var q: PackedFloat64Array = S.bDir
++	var n: int = S.buildings.size()
++	if q.size() != n * 3:
++		return out
++	SimField.placeIn(fr, f.x, f.z)
++	var ox: float = SimField.ox
++	var oy: float = SimField.oy
++	var oz: float = SimField.oz
++	var R: float = SimField.R
++	var cand: PackedInt32Array = PackedInt32Array(range(n))
++	if not ixOff:   # the index's cells (the swing index): one reach for all, the largest building's; each is tested as the walk tests it
++		_ixBuild(S)
++		var rr: float = (reach + _ixHD + SimDepth.rx + SimDepth.rz) / R
++		cand = _ixCand(S, PackedFloat64Array([ox, oy, oz]), PackedFloat64Array([SimDetMath.cos(minf(rr, 3.0))]))
++	for i in cand:
++		var b = S.buildings[i]
++		if not b.alive:
++			continue
++		var r: float = (reach + SimBox.halfDiag(b.w, b.d) + SimDepth.rx + SimDepth.rz) / R
++		if q[i * 3] * ox + q[i * 3 + 1] * oy + q[i * 3 + 2] * oz >= SimDetMath.cos(minf(r, 3.0)):
++			out.append(i)
++	return out
++
++
++## The candidates of cand that body f, at his place on the line, is inside in frame fr (their footprint posed there meets his box, and
++## he stands, or his feet are under the roof), less those in skip. With all false it stops at the first. Writes nothing.
++static func _insideIn(S: SimState, fr, f, cand, skip: Dictionary, all: bool) -> Dictionary:
++	var out: Dictionary = {}
++	var q: PackedFloat64Array = S.bDir
++	var rx: float = SimDepth.rx
++	var rz: float = SimDepth.rz
++	var stand: bool = _standing(S, f)
++	for bi in cand:
++		if skip.has(bi):
++			continue
++		var b = S.buildings[bi]
++		if not b.alive:
++			continue
++		SimField.stripIn(fr, q[bi * 3], q[bi * 3 + 1], q[bi * 3 + 2])
++		var dx: float = SimWrap.sdx(SimField.sx, f.x)
++		var dz: float = f.z - SimField.sz
++		var hd: float = SimBox.halfDiag(b.w, b.d)
++		if absf(dx) > hd + rx or absf(dz) > hd + rz:
++			continue
++		SimBox.footIn(S, fr, bi)
++		if not SimBox.spanLoaded(b.w, b.d, dz, rx, rz) or dx < SimBox.lo or dx > SimBox.hi:
++			continue
++		if stand or f.y < WorldStructures.baseY(S, b) + WorldStructures.curH(b):
++			out[bi] = true
++			if not all:
++				return out
++	return out
++
++
++## The largest angle up to deg (degrees, unsigned) the line may turn about strip px the way of way with every kept body clear of every
++## standing building he wasn't already in: the turn sampled at about 2 rx of travel for the farthest of them from the pivot (720
++## samples at most), the last clear sample. Reads only.
++static func clearAngle(S: SimState, px: float, deg: float, way: float) -> float:
++	var bodies: Array = _kept(S)
++	if bodies.is_empty() or deg <= 0.0 or S.frame == null:
++		return deg
++	var far: float = 1.0
++	for f in bodies:
++		far = maxf(far, absf(SimWrap.sdx(px, f.x)))
++	var step: float = clampf(2.0 * SimDepth.rx / far * 180.0 / SimMathx.PI, 0.05, 2.0)
++	var n: int = mini(int(ceil(deg / step)), 720)
++	step = deg / float(n)
++	var reach: float = far * deg * SimMathx.PI / 180.0
++	var cands: Array = []
++	var skips: Array = []
++	for f in bodies:
++		var c: PackedInt32Array = _nearOn(S, S.frame, f, reach)
++		cands.append(c)
++		skips.append(_insideIn(S, S.frame, f, c, {}, true))
++	var fr = S.frame.copy()
++	for i in range(1, n + 1):
++		_applyTurn(fr, px, step * way)
++		for k in range(bodies.size()):
++			if not _insideIn(S, fr, bodies[k], cands[k], skips[k], false).is_empty():
++				return step * float(i - 1)
++	return deg
++
++
++## Would turning the line by d (signed degrees) about strip px carry a kept body into a standing building he isn't in now? This tick's
++## step only: the candidates are the buildings posed near him (the index), each read in the turned copy. Reads only.
++static func _wouldTrap(S: SimState, px: float, d: float) -> bool:
++	var fr = S.frame.copy()
++	_applyTurn(fr, px, d)
++	for f in _kept(S):
++		var cand: Array = WorldStructures.near(S, f.x, SimDepth.rx + absf(SimWrap.sdx(px, f.x)) * absf(d) * SimMathx.PI / 180.0)
++		var now: Dictionary = _insideIn(S, S.frame, f, cand, {}, true)
++		if not _insideIn(S, fr, f, cand, now, false).is_empty():
++			return true
++	return false
++
++
++## A pack body the turn has carried into a standing building moves toward its nearest clear way out at its depth (SimFighter.lineWayOut: along the line, or
++## the roof) by 1 / left of the way this tick, left the turn's ticks to go: out by the turn's end, never in one tick while it runs. At
++## rest, left is 1. The buildings are as this tick's turn posed them.
++static func _packOut(S: SimState, left: float) -> void:
++	if not S.hordeOn:
++		return
++	var rx: float = SimDepth.rx
++	var rz: float = SimDepth.rz
++	var k: float = 1.0 / maxf(1.0, left)
++	for f in S.fighters:
++		if f.out or f.hd == null or f.hd.kind == 0 or f.state == "launched":
++			continue
++		for bi in WorldStructures.near(S, f.x, rx):
++			var b = S.buildings[bi]
++			if not b.alive or not SimBox.meets(b, f.x, f.z, rx, rz):
++				continue
++			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
++			if f.y >= top:
++				continue
++			SimFighter.lineWayOut(S, f.x, f.y, f.z)   # the nearest clear way out (past a neighbour a gap is too narrow for)
++			var dx: float = SimWrap.sdx(f.x, SimFighter.outX) * k
++			var dy: float = (SimFighter.outY - f.y) * k
++			f.x = SimWrap.wrap(f.x + dx)
++			f.y += dy
++			if f.state == "juggled" and f.jug != null and f.jug.phase == SimJuggle.AIR:   # its arc goes with it, or the next tick of the arc would put it back
++				f.jug.x0 = SimWrap.wrap(f.jug.x0 + dx)
++				f.jug.y0 += dy
++			break
++
++
+ ## ===================================================================== for the planners
+ ## Where the running swing's asked curve puts the line n ticks ahead, with today's pivot: a new frame; writes nothing. The law may slow the real one, not move where it ends. With no swing, the frame as it is.
+ static func frameAt(S: SimState, n: int):
+@@ -607,6 +778,8 @@ static func _poseThese(S: SimState, list) -> void:
+ 	var whole: bool = S.bFirst == 0
+ 	var front: float = 0.0 if whole else WorldPlan.indexFront()
+ 	var back: float = 0.0 if whole else -WorldPlan.indexBack(float(data().indexBand))
++	var walls: bool = S.wallsOn   # the walls (ADR 0015): a building that reaches the fighters' line is indexed too (WorldStructures.inBand's rule, to the bit)
++	var rzW: float = SimDepth.rz
+ 	var q: PackedFloat64Array = S.bDir
+ 	var blds: Array = S.buildings
+ 	var feet: bool = S.bJ.size() == S.bX.size() * 4
+@@ -626,8 +799,9 @@ static func _poseThese(S: SimState, list) -> void:
+ 		S.bZ[i] = sz
+ 		if feet:
+ 			SimBox.footAt(S, i, qx, qy, qz, qn)   # its footprint as drawn, with its pose (SimBox)
+-		var in0: bool = whole or (z0 + half <= front and z0 >= back)
+-		var in1: bool = whole or (sz + half <= front and sz >= back)
++		var hw: float = SimBox.halfDiag(blds[i].w, blds[i].d) if walls else 0.0
++		var in0: bool = whole or (z0 >= back and (z0 + half <= front or (walls and z0 - hw <= rzW)))
++		var in1: bool = whole or (sz >= back and (sz + half <= front or (walls and sz - hw <= rzW)))
+ 		if not in0 and not in1:
+ 			continue
+ 		var k0: int = mini(int(SimWrap.wrap(x0) / bw), buckets - 1)
+@@ -703,6 +877,7 @@ static var _cellK := PackedFloat64Array()   # ... the cosine of its radius, less
+ static var _cellS := PackedFloat64Array()   # ... and the sine
+ static var _ixDir = null                    # the S.bDir the buildings' cells were made from
+ static var _ixN: int = -1
++static var _ixHD: float = 0.0                # the largest building's half diagonal (the walls' _nearOn reads the cells with it)
+ static var _ixCells: Array = []             # each cell's buildings, in index order (a PackedInt32Array each)
+ static var _ixVis := PackedByteArray()
+ static var ixOff: bool = false              # tests only (pose_index_check): the walk of every building, as before
+@@ -795,6 +970,9 @@ static func _ixBuild(S: SimState) -> void:
+ 		return
+ 	_ixDir = q
+ 	_ixN = n
++	_ixHD = 0.0
++	for b in S.buildings:
++		_ixHD = maxf(_ixHD, SimBox.halfDiag(b.w, b.d))
+ 	_ixCells = []
+ 	for k in range(_cellK.size()):
+ 		_ixCells.append(PackedInt32Array())
+diff --git a/sim/core/tools/places_check.gd b/sim/core/tools/places_check.gd
+index 3ae3466..fef88f4 100644
+--- a/sim/core/tools/places_check.gd
++++ b/sim/core/tools/places_check.gd
+@@ -34,10 +34,10 @@ func _indexBad(S: SimState) -> int:
+ 				bad += 1
+ 			last = i
+ 			seen[i] = true
+-			if not WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d) or mini(int(SimWrap.wrap(S.bX[i]) / bw), WorldStructures.BUCKETS - 1) != k:
++			if not WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w) or mini(int(SimWrap.wrap(S.bX[i]) / bw), WorldStructures.BUCKETS - 1) != k:
+ 				bad += 1
+ 	for i in range(S.buildings.size()):
+-		if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d) and not seen.has(i):
++		if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w) and not seen.has(i):
+ 			bad += 1
+ 	return bad
+ 
+@@ -115,7 +115,7 @@ func _queries() -> void:
+ 			got[i] = true
+ 		for i in range(S.buildings.size()):
+ 			if absf(S.bZ[i]) <= 2500.0 and absf(SimWrap.sdx(x, S.bX[i])) <= 500.0 and not got.has(i):
+-				if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d):
++				if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w):
+ 					missed += 1
+ 				else:
+ 					ahead += 1
+diff --git a/sim/core/tools/pose_index_check.gd b/sim/core/tools/pose_index_check.gd
+index ddf2b97..427af67 100644
+--- a/sim/core/tools/pose_index_check.gd
++++ b/sim/core/tools/pose_index_check.gd
+@@ -133,7 +133,7 @@ func _init() -> void:
+ 		return
+ 	_sets("planet 7", {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3})
+ 	_sets("planet 12", {"intro": false, "horde": false, "planet": 12, "touch": 1, "planetGen": 3})
+-	for c in [["a duel", {"intro": false, "horde": false}], ["Pile-On", {"intro": false, "horde": true}]]:
++	for c in [["a duel", {"intro": false, "horde": false}], ["Pile-On", {"intro": false, "horde": true}], ["a duel with the walls on (their stop-short reads the cells)", {"intro": false, "horde": false, "walls": true}]]:
+ 		var t0: int = Time.get_ticks_msec()
+ 		var a: Array = _match(c[1], false)
+ 		var b: Array = _match(c[1], true)
+diff --git b/sim/core/tools/walls_check.gd b/sim/core/tools/walls_check.gd
+new file mode 100644
+index 0000000..dc6e933
+--- /dev/null
++++ b/sim/core/tools/walls_check.gd
+@@ -0,0 +1,312 @@
++extends SceneTree
++## The walls (ADR 0015; sim/core/fighter.gd contactLine, sim/core/swing.gd's stop-short; docs/architecture/walls.md), with the walls on
++## and depth off, on field planet 7 (buildings cross the fighters' line unturned):
++##   godot --headless --path . --script res://sim/core/tools/walls_check.gd [-- --negative-control]
++## - a step into a building's face stops a skin short of it, its speed into the face gone
++## - a step up a wall slides up it, past the roof; a step down onto a roof stands on it; a body inside leaves by the nearest clear way
++## - a building beside the line isn't met
++## - a swing toward a building beside a kept body is cut at the last clear angle, and refused below the asker's minimum
++## - a swing the per-tick backstop stops leaves the swing tick's standing cache off
++## - Pile-On with the juggle on: a juggled body sent at a face is moved only by its arc and the juggle's own contact, never left inside
++##   a building by its flight body (WorldLanes.body(), as the juggle sweeps it); a juggled body a swing carried into one leaves with
++##   its arc, and the arc's next tick doesn't put it back
++## --negative-control blinds the line contact (SimFighter.wallsBlind: it meets nothing), and the checks have to see it.
++## Ends on the verdict line "WALLS CHECK: N failed".
++
++var fails: int = 0
++const P7: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "depth": false}
++
++
++func ok(c: bool, what: String) -> void:
++	if not c:
++		fails += 1
++		print("FAIL  " + what)
++	else:
++		print("ok    " + what)
++
++
++func _new(setup: Dictionary) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
++	return S
++
++
++func _top(S: SimState, b) -> float:
++	return WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
++
++
++## Is a body at strip (x, y), depth 0, inside a standing building?
++func _inside(S: SimState, x: float, y: float) -> bool:
++	return SimFighter._lineIn(S, WorldStructures.near(S, x, SimDepth.rx + 400.0), x, y, 0.0) != null
++
++
++## Is a body in flight (the flight body, WorldLanes.body(): a juggled or launched one, as the juggle and the brunt sweep it) at strip
++## (x, y), depth 0, inside a standing building?
++func _insideFlight(S: SimState, x: float, y: float) -> bool:
++	var body: Array = WorldLanes.body()
++	for bi in WorldStructures.near(S, x, float(body[0]) + 400.0):
++		var b = S.buildings[bi]
++		if not b.alive or not SimBox.meets(b, x, 0.0, float(body[0]), float(body[2])):
++			continue
++		var gy: float = WorldStructures.baseY(S, b)
++		if y >= gy - 2.0 * float(body[1]) and y <= gy + WorldStructures.curH(b):
++			return true
++	return false
++
++
++## A building across the line at depth 0, at least 300 tall, with open air 400 before its left face at a body's height over its base.
++func _site(S: SimState) -> Array:
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if not b.alive or WorldStructures.curH(b) < 300.0 or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++			continue
++		var lo: float = SimBox.lo
++		var y: float = WorldStructures.baseY(S, b) + 20.0
++		var clear: bool = true
++		for s in [40.0, 200.0, 400.0]:
++			if _inside(S, SimWrap.wrap(b.x + lo - s), y):
++				clear = false
++		if clear:
++			return [i, lo, SimBox.hi]
++	return []
++
++
++func _free(f, x: float, y: float) -> void:
++	f.state = "free"
++	f.x = SimWrap.wrap(x)
++	f.y = y
++	f.z = 0.0
++	f.vx = 0.0
++	f.vy = 0.0
++
++
++func _contact(S: SimState, site: Array) -> void:
++	var b = S.buildings[int(site[0])]
++	var lo: float = float(site[1])
++	var face: float = SimWrap.wrap(b.x + lo - SimDepth.SKIN)
++	var base: float = WorldStructures.baseY(S, b)
++	var top: float = _top(S, b)
++	var f = S.fighters[0]
++	# a step into the face
++	_free(f, b.x + lo - 200.0, base + 20.0)
++	var x0: float = f.x
++	var y0: float = f.y
++	f.x = SimWrap.wrap(b.x + lo + 30.0)
++	f.vx = 600.0
++	SimFighter.contactLine(S, f, x0, y0)
++	var off: float = absf(SimWrap.sdx(face, f.x))
++	ok(off < 0.02 and f.vx == 0.0, "a step into a face stops a skin short of it, its speed into the face gone (%.3f off, vx %.1f)" % [off, f.vx])
++	# up the wall, past the roof
++	_free(f, face, base + 20.0)
++	x0 = f.x
++	y0 = f.y
++	f.x = SimWrap.wrap(face + 40.0)
++	f.y = top + 60.0
++	SimFighter.contactLine(S, f, x0, y0)
++	off = absf(SimWrap.sdx(face, f.x))
++	ok(off < 0.02 and absf(f.y - (top + 60.0)) < 0.001, "a step up a wall slides up it past the roof (%.3f off the face, %.2f over the roof)" % [off, f.y - top])
++	# down onto the roof
++	var mid: float = SimWrap.wrap(b.x + (lo + float(site[2])) * 0.5)
++	_free(f, mid, top + 100.0)
++	x0 = f.x
++	y0 = f.y
++	f.y = top - 40.0
++	f.vy = -300.0
++	SimFighter.contactLine(S, f, x0, y0)
++	ok(absf(f.y - top) < 0.02 and f.vy >= 0.0, "a step down onto a roof stands on it (%.3f off the roof, vy %.1f)" % [f.y - top, f.vy])
++	# inside: out by the nearest clear way
++	_free(f, mid, base + 30.0)
++	var moved: bool = SimFighter.contactLine(S, f, f.x, f.y)
++	ok(moved and not _inside(S, f.x, f.y), "a body inside a building leaves by the nearest clear way (moved %s, now %.0f along, %.0f up)" % [moved, SimWrap.sdx(mid, f.x), f.y - base - 30.0])
++
++
++func _beside(S: SimState) -> void:
++	var f = S.fighters[0]
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if not b.alive or SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++			continue
++		if absf(S.bZ[i]) > SimBox.halfDiag(b.w, b.d) + SimDepth.rz + 300.0:
++			continue
++		var y: float = WorldStructures.baseY(S, b) + 20.0
++		var any: bool = false
++		for s in range(-30, 31):
++			if _inside(S, SimWrap.wrap(b.x + float(s) * 10.0), y):
++				any = true
++				break
++		if any:
++			continue   # another building across the line there: not the case
++		_free(f, b.x - 300.0, y)
++		var x0: float = f.x
++		f.x = SimWrap.wrap(b.x + 300.0)
++		var moved: bool = SimFighter.contactLine(S, f, x0, y)
++		ok(not moved and absf(SimWrap.sdx(f.x, SimWrap.wrap(b.x + 300.0))) < 1.0e-9, "a building beside the line (%.0f off it) isn't met (moved %s)" % [absf(S.bZ[i]), moved])
++		return
++	ok(false, "a building beside the line: none found on planet 7")
++
++
++## A building beside the line near a kept body: turning the line about a far pivot brings it across him one way.
++func _swing() -> void:
++	var S := _new(P7)
++	var A = S.fighters[0]
++	var B = S.fighters[1]
++	var found: bool = false
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		var z: float = S.bZ[i]
++		if not b.alive or SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz) or absf(z) > 900.0 or absf(z) < 150.0:
++			continue
++		var y: float = WorldStructures.baseY(S, b) + 20.0
++		_free(A, b.x, y)
++		_free(B, b.x - 3000.0, y)
++		if _inside(S, A.x, A.y) or _inside(S, B.x, B.y):
++			continue
++		var cuts: Array = []
++		for way in [1.0, -1.0]:
++			cuts.append(SimSwing.clearAngle(S, B.x, 40.0, way))
++		var w: float = 1.0 if float(cuts[0]) < float(cuts[1]) else -1.0
++		var c: float = minf(float(cuts[0]), float(cuts[1]))
++		if c >= 40.0 or c <= 1.0:
++			continue
++		found = true
++		var refused: bool = not SimSwing.ask(S, {"deg": 40.0 * w, "cause": "launch", "pivotX": B.x, "min": c + 1.0})
++		var taken: bool = SimSwing.ask(S, {"deg": 40.0 * w, "cause": "launch", "pivotX": B.x, "min": 0.0})
++		var deg: float = absf(float(S.swing.deg)) if S.swing != null else -1.0
++		ok(refused and taken and absf(deg - c) < 0.5, "a swing toward a building %.0f off the line is cut from 40 to %.1f degrees (asked: %.1f), and refused with a minimum above that (%s)" % [absf(z), c, deg, refused])
++		break
++	if not found:
++		ok(false, "a swing toward a building: no site on planet 7")
++	SimCore.dispose(S)
++
++
++## The backstop: a swing asked with the walls off (no cut), then the walls on, stops where the next tick would carry a kept body into a
++## building; the swing tick's standing cache is off after it.
++func _backstop() -> void:
++	var S := _new(P7)
++	var A = S.fighters[0]
++	var B = S.fighters[1]
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		var z: float = S.bZ[i]
++		if not b.alive or SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz) or absf(z) > 900.0 or absf(z) < 150.0:
++			continue
++		var y: float = WorldStructures.baseY(S, b) + 20.0
++		_free(A, b.x, y)
++		_free(B, b.x - 3000.0, y)
++		if _inside(S, A.x, A.y) or _inside(S, B.x, B.y):
++			continue
++		var w: float = 1.0 if SimSwing.clearAngle(S, B.x, 40.0, 1.0) < SimSwing.clearAngle(S, B.x, 40.0, -1.0) else -1.0
++		S.wallsOn = false
++		var asked: bool = SimSwing.ask(S, {"deg": 40.0 * w, "cause": "launch", "pivotX": B.x})
++		S.wallsOn = true
++		if not asked:
++			continue
++		var stopped: int = -1
++		for t in range(400):
++			A.vx = 0.0
++			A.vy = 0.0
++			B.vx = 0.0
++			B.vy = 0.0
++			SimCore.step(S)
++			if S.swing == null or not S.swing.active:
++				stopped = t
++				break
++		var inside: bool = _inside(S, A.x, A.y)
++		ok(stopped >= 0 and not inside and not SimSwing._stOn, "a swing the backstop stops (at tick %d) leaves no kept body inside, and the standing cache off (%s)" % [stopped, SimSwing._stOn])
++		SimCore.dispose(S)
++		return
++	ok(false, "the backstop: no site on planet 7")
++	SimCore.dispose(S)
++
++
++## Pile-On with the juggle on: a juggled body is moved only by its arc and the juggle's own contact; _packOut takes its arc with it.
++func _juggle() -> void:
++	var setup: Dictionary = P7.duplicate()
++	setup["horde"] = true
++	setup["juggle"] = true
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
++	if not S.jugOn:
++		ok(false, "Pile-On with the juggle on")
++		SimCore.dispose(S)
++		return
++	var pack: Array = []
++	for t in range(1800):   # the pack comes in waves: until two bodies are in
++		pack.clear()
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var g = S.fighters[k]
++			if not g.out and g.hd != null and g.hd.kind != 0 and g.state != "juggled" and g.state != "launched":
++				pack.append(g)
++		if pack.size() >= 2:
++			break
++		SimCore.step(S)
++	var site: Array = _site(S)
++	if site.is_empty() or pack.size() < 2:
++		ok(false, "Pile-On with the juggle on: a site and two pack bodies (%s, %d)" % [not site.is_empty(), pack.size()])
++		SimCore.dispose(S)
++		return
++	var b = S.buildings[int(site[0])]
++	var base: float = WorldStructures.baseY(S, b)
++	# a send at the face
++	var J = pack[0]
++	_free(J, b.x + float(site[1]) - 300.0, base + 80.0)
++	SimJuggle.send(S, J, 900.0, 300.0)
++	var bad: int = 0
++	var ins: int = 0
++	var met: bool = false
++	for t in range(150):
++		SimCore.step(S)
++		if J.jug == null or J.state != "juggled":
++			break
++		if J.jug.phase == SimJuggle.AIR:
++			var ax: float = SimWrap.wrap(J.jug.x0 + J.jug.vx * J.jug.tau)
++			if absf(SimWrap.sdx(ax, J.x)) > 1.0e-6:
++				bad += 1
++		if J.jug.rebounds > 0 or J.jug.lands > 0:
++			met = true
++		if _insideFlight(S, J.x, J.y):
++			ins += 1
++	ok(bad == 0 and ins == 0 and met, "a juggled body sent at a face is moved only by its arc and the juggle's own contact, never inside by its flight body (%d ticks off its arc, %d inside; it met the building or the ground: %s)" % [bad, ins, met])
++	# carried in by a swing: out with its arc
++	var P = pack[1]
++	_free(P, b.x + (float(site[1]) + float(site[2])) * 0.5, base + 30.0)
++	SimJuggle.send(S, P, 0.0, 300.0)
++	P.x = SimWrap.wrap(b.x + (float(site[1]) + float(site[2])) * 0.5)
++	P.y = base + 30.0
++	P.jug.x0 = P.x
++	P.jug.y0 = P.y
++	P.jug.tau = 0.0
++	var in0: bool = _inside(S, P.x, P.y)
++	SimSwing._packOut(S, 1.0)
++	var out1: bool = not _inside(S, P.x, P.y)
++	SimJuggle.step(S, P, SimConst.DT)
++	var out2: bool = not _inside(S, P.x, P.y)
++	ok(in0 and out1 and out2, "a juggled body a swing carried into a building leaves with its arc, and the arc's next tick keeps it out (inside %s, out %s, out a tick on %s)" % [in0, out1, out2])
++	SimCore.dispose(S)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
++	if neg:
++		SimFighter.wallsBlind = 1
++	var S := _new(P7)
++	if not S.wallsOn or S.depthOn:
++		ok(false, "the walls on and depth off by the setup (walls %s, depth %s)" % [S.wallsOn, S.depthOn])
++	var site: Array = _site(S)
++	if site.is_empty():
++		ok(false, "a building across the line on planet 7")
++	else:
++		print("  the site: building %d, %.0f tall, the line meets it from %.0f to %.0f of its x" % [int(site[0]), WorldStructures.curH(S.buildings[int(site[0])]), float(site[1]), float(site[2])])
++		_contact(S, site)
++	_beside(S)
++	SimCore.dispose(S)
++	if neg:
++		print("walls_check negative control %s: the blind contact made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
++		quit(0 if fails > 0 else 1)
++		return
++	_swing()
++	_backstop()
++	_juggle()
++	print("WALLS CHECK: %d failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git b/docs/architecture/walls.md b/docs/architecture/walls.md
+new file mode 100644
+index 0000000..a484046
+--- /dev/null
++++ b/docs/architecture/walls.md
+@@ -0,0 +1,73 @@
++# Walls: buildings collide, the core's part (ADR 0015)
++
++Simulation, 2026-12-19. Game Design's `docs/design/rulings-2026-12-19.md`; the EP's brief of 19 December (the first playable cut). Off is today's game, to the bit.
++
++## The switch
++
++- `data/combat/depth.json` `"walls"` (true or false, off on main). A match's setup may set its own (`"walls": true`), as `"depth"` does.
++- `SimCore` copies it into `S.wallsOn` at the head of a match, before the world is made, because the buildings' index reads it (below).
++- The director reads `S.wallsOn` from the state. Nothing in sim/core names a director class (load_split).
++- With it on, depth.json is in a replay's data hash (`SimReplay.dataHash`), so in the LAN handshake's too.
++- The state hash takes `S.wallsOn` and a waiting swing's minimum only while it's on, so a match with it off hashes as before.
++
++## The contact at the line (`SimFighter.contactLine`)
++
++depth.md §2's contact, run with depth off at the line's own depth (`f.z`, 0 with depth off), for every body: players, partners, the computer and the pack. It's skipped for:
++- a body in a rush (attacks arc over: Encounter's);
++- a body in flight (the brunt's power ladder, unchanged);
++- a body that's down;
++- a juggled body (the pack's juggle, `sim/core/juggle.gd`): the juggle meets buildings by its own contact (`SimJuggle._walls`: a rebound off a face, a plain stop, a landing on a roof), so a juggled send never meets two.
++
++| Case | What happens |
++| :--- | :--- |
++| A side face (an end, or a turned footprint's side where the line meets it) | The part of his step along the line stops a skin short of it. The part up or down goes on: he slides up or down the wall, and goes over by flying up. His velocity into the face ends |
++| A roof | He stands on it. A body that lies down on a roof stays on it (`standingAt`, depth on or off with the walls) |
++| The underside | He stays where they met |
++| Starting inside a building | He leaves by the nearest **clear** way at that depth (`SimFighter.lineWayOut`): along the line either way, past every building that way, or up onto the highest roof over him. A gap narrower than the body (75 units) holds no one. A plain push-out would ping-pong two neighbours 73.7 apart on planet 7 |
++| His own movement | Never breaks a building |
++
++`SimFighter.stepTo`, the director's closing step, stays a plain move with depth off: attacks aren't stopped by a building.
++
++## The index: a building a fighter can touch is drawn, struck and met
++
++On a field world with places everywhere, World's index (`WorldStructures.inBand`) leaves out any building whose front face comes nearer the camera than `indexFrontBH` (−2 bh), so such a building is "neither drawn nor struck". Every building across the line is one of these, so with the walls on the band also takes a building whose footprint can reach the fighters' line (its half diagonal within the body's half depth). `SimSwing._poseThese` has the same sums, to the bit.
++- **World's line:** `inBand` and `buildIndex`, a grant.
++- **Rendering's part:** its rule still lowers a building as its front face passes −150 to −30. With the walls on, a building a fighter touches must stand, and the see-through model answers the view (ADR 0015 §5). Until then a wall can be drawn lowered.
++
++## The swing's stop-short (`SimSwing`)
++
++Only with the walls on. A building stands on the planet and only the line turns, so each test puts a body's place on the line into a turned copy of the frame and poses the buildings near him there, writing nothing.
++
++- **`ask`:**
++  - The turn is sampled at about 2 rx of travel for the kept body farthest from the pivot, 720 samples at most.
++  - It's cut at the last angle that leaves every player, partner and rival clear of a standing building they weren't already in (`clearAngle`).
++  - Below the asker's own minimum (`a.min`, degrees: 45 for a rest, 20 for the landmark swing; the director passes it), or at 0, it isn't taken: `ask` returns false.
++  - A swing waiting behind a reversal keeps its minimum (`Swing.nextMin`) for when it starts.
++- **Each tick (`_wouldTrap`):** a backstop. If this tick's step would carry a kept body into a building (the pivot drifts, and bodies move), the swing stops where it is: the last clear angle.
++- **Pack bodies (`_packOut`):** a pack body a turn has carried in moves toward its nearest clear way out by 1 / (ticks left) of the way each tick. It's out by the turn's end, and the rest of the way at rest. While a swing turns, the contact leaves a pack body inside to it. A juggled body in the air takes its arc with it.
++- **The candidates** (`_nearOn`) come from the swing index's cells (`docs/architecture/swing-pose-index.md`), one reach for all (the largest building's half diagonal), each tested exactly as a walk of every building tests it. The backstop's stop turns the swing tick's standing cache off before it returns.
++- **Two rings** (`docs/architecture/rings.md`): each ring's line carries its own buildings' index and poses, so the walls run on each ring's own line. A body carried at a join keeps its true place; one that lands a few units inside a wall (the depth residual set to 0 with depth off) leaves by the nearest way out on its next step. A juggled one keeps its arc, and the juggle's contact meets what's on it.
++- **Kept bodies** are every fighter but a pack body, an away seat or a body in flight.
++
++## The check
++
++`sim/core/tools/walls_check.gd` (walls on, depth off, field planet 7): a step into a face stops a skin short with its speed into it gone; a step up a wall slides up past the roof; a step down onto a roof stands on it; a body inside leaves by the nearest clear way; a building beside the line isn't met; a swing toward a building is cut at the last clear angle and refused below the asker's minimum; a swing the backstop stops leaves the standing cache off; in Pile-On with the juggle on, a juggled body is moved only by its arc and the juggle's own contact, and one a swing carried into a building leaves with its arc. Its negative control (`SimFighter.wallsBlind`: the contact meets nothing) has to fail the contact's rows.
++
++## Checked (scratch probes, records in `docs/sim/runs/<base>/walls/`)
++
++- **Rules:**
++  - walking into a face stops at it with his speed into it gone;
++  - flying up a wall slides up and over;
++  - pressing down onto a roof stands him there;
++  - a body inside leaves by the nearest way;
++  - a building beside the line isn't met;
++  - the swing is cut at its clear angle (4° of 40, a building 187 off the line, the pivot 1,500 back) and refused below its minimum.
++- **AI play on the default world:** no kept body is ever inside, but no body ever stands at a wall either. The fights don't reach a town in two minutes, and the line meets almost no building unturned.
++- **Stress: field planet 7, every body started among its 15 across-the-line buildings, 7,200 ticks in both states:**
++  - At a wall: 76 to 4,174 body-ticks a duel, so the walls are met.
++  - Stuck (free, at a face, still for 3 s): 0.
++  - After a body's own step, he's inside only where a rush ended that tick (attacks arc over: Encounter's).
++  - At the tick's end there are three more causes:
++    - a down body lying where a knock brought it down (the brunt, World's);
++    - a locked body the exchange placed after the step, up to 2,481 body-ticks in one duel (Encounter's);
++    - pack bodies inside at rest, 40 to 48 body-ticks, almost all rush ends (Encounter's).

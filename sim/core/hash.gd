@@ -104,6 +104,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 	_obj(out, S.mood, ["t", "sec", "v", "band", "cand", "candT", "act", "beats", "onceMask", "cause", "aggression", "crowd", "casGiven", "lastCombo", "breaks"])
 	_obj(out, S.pause, ["left", "kind", "version", "actor", "bank", "acc", "sinceEnd", "seen", "total", "count"])   # Q10
 	out.append(S.depthOn)   # fight lanes (L0)
+	if S.wallsOn:   # ADR 0015, buildings collide: only when on, so a match with it off hashes as before
+		out.append(true)
 	if S.powerOn:   # one energy model (on in the data since sprint A1): only when on, so a match with it off hashes as before
 		out.append(S.powerFlat)
 		out.append(S.powerTravel)
@@ -306,6 +308,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 	if S.frame != null:   # a field world's line and swing (sim/core/swing.gd): only on one, so any other match hashes as before. Poses aren't here: they derive from the frame and the plan
 		_obj(out, S.frame, SimState.Frame.HASHED)
 		_obj(out, S.swing, SimSwing.HASHED)
+		if S.wallsOn:
+			out.append(S.swing.nextMin)   # the walls' cut for a waiting swing: only with them on
 		out.append(float(S.storeN)); out.append(float(S.storeHash >> 32)); out.append(float(S.storeHash & 0xFFFFFFFF))   # World's planet store: its length and running hash (two lanes: a float64 holds neither whole)
 	out.append(float(S.trees.size()))
 	for i in range(S.trees.size()):

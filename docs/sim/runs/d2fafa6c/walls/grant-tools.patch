@@ -1,0 +1,30 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 068cd3a..2ab4918 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -573,6 +573,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --ci'
+       - name: Fights check, negative control (a draw from the wrong stream and a wrong shot number must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/fights_check.gd -- --negative-control'
++      - name: Walls check (ADR 0015, walls on and depth off on planet 7; a face, a wall, a roof, a way out, a building beside the line, the swing's stop-short and backstop, juggled bodies; Simulation walls; about 20 s)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd'
++      - name: Walls check, negative control (a blind line contact must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd -- --negative-control'
+       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
+       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)
+diff --git a/tools/schemas/combat-depth.schema.json b/tools/schemas/combat-depth.schema.json
+index 2cf8464..b0ffea0 100644
+--- a/tools/schemas/combat-depth.schema.json
++++ b/tools/schemas/combat-depth.schema.json
+@@ -18,6 +18,10 @@
+       "type": "boolean",
+       "description": "The one switch: fighters in depth on or off (a setup may set its own \"depth\")."
+     },
++    "walls": {
++      "type": "boolean",
++      "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
++    },
+     "maxBhPerSec": {
+       "type": "number",
+       "exclusiveMinimum": 0,

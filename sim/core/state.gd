@@ -86,6 +86,7 @@ var pause := PauseState.new()         # Q10 (sim/core/pause.gd): the pausing set
 var intro := IntroState.new()         # the intro phase (sim/core/intro.gd): the pre-clock ticks of a match that asks for it
 var depthOn: bool = false             # fight lanes: depth is physical (the director's depth.json switch, or the setup's "depth"); off until L4
 var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
+var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
 var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
 var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
@@ -473,6 +474,7 @@ class Swing:
 	var nextHeld: bool = false
 	var nextX: float = 0.0
 	var nextRest: int = -1
+	var nextMin: float = 0.0     # the walls (ADR 0015): the least angle the waiting swing may be cut to and still be taken (hashed only with S.wallsOn)
 
 
 class Clash:

@@ -34,10 +34,10 @@ func _indexBad(S: SimState) -> int:
 				bad += 1
 			last = i
 			seen[i] = true
-			if not WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d) or mini(int(SimWrap.wrap(S.bX[i]) / bw), WorldStructures.BUCKETS - 1) != k:
+			if not WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w) or mini(int(SimWrap.wrap(S.bX[i]) / bw), WorldStructures.BUCKETS - 1) != k:
 				bad += 1
 	for i in range(S.buildings.size()):
-		if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d) and not seen.has(i):
+		if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w) and not seen.has(i):
 			bad += 1
 	return bad
 
@@ -115,7 +115,7 @@ func _queries() -> void:
 			got[i] = true
 		for i in range(S.buildings.size()):
 			if absf(S.bZ[i]) <= 2500.0 and absf(SimWrap.sdx(x, S.bX[i])) <= 500.0 and not got.has(i):
-				if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d):
+				if WorldStructures.inBand(S, S.bZ[i], S.buildings[i].d, S.buildings[i].w):
 					missed += 1
 				else:
 					ahead += 1

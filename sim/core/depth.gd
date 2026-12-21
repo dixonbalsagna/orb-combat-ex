@@ -16,6 +16,7 @@ static var _loaded: bool = false
 static var _hash: String = ""
 static var _errors: Array = []
 static var _on: bool = false
+static var _walls: bool = false     # ADR 0015's switch: the contact for every body, depth on or off (data "walls")
 static var cap: float = 0.0          # the most a drift in depth moves a fighter, units a second
 static var margin: float = 0.0       # his centre keeps this far from a standing building's face, units
 static var exempt: Dictionary = {}   # cause -> true: the causes the cap does not hold
@@ -46,6 +47,10 @@ static func _ensure() -> void:
 	if not (on is bool):
 		_err("enabled: must be true or false, got " + str(on))
 	_on = on is bool and on
+	var wl = j.get("walls", false)
+	if not (wl is bool):
+		_err("walls: must be true or false, got " + str(wl))
+	_walls = wl is bool and wl
 	cap = _num("maxBhPerSec", j.get("maxBhPerSec"), false) * BH
 	margin = _num("faceMarginBh", j.get("faceMarginBh"), true) * BH
 	exempt = {}
@@ -75,6 +80,13 @@ static func _ensure() -> void:
 static func enabled() -> bool:
 	_ensure()
 	return _on
+
+
+## ADR 0015's switch ("walls"): buildings collide for every body, depth on or off. A match's setup may set its own
+## ("walls": true or false). Off when the data names none.
+static func walls() -> bool:
+	_ensure()
+	return _walls
 
 
 static func dataHash() -> String:

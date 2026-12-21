@@ -1,0 +1,20 @@
+// steps.mjs <ci.yml> <job,job,...>: print "job<TAB>script<TAB>args" for each single-line res:// Godot step, and "job<TAB>MULTI<TAB>first line" for others that call Godot.
+import { readFileSync } from 'node:fs';
+const [file, jobsArg] = process.argv.slice(2);
+const want = new Set(jobsArg.split(','));
+const lines = readFileSync(file, 'utf8').split('\n');
+let job = null, inJobs = false;
+for (let i = 0; i < lines.length; i++) {
+  const l = lines[i];
+  if (/^jobs:\s*$/.test(l)) { inJobs = true; continue; }
+  if (!inJobs) continue;
+  const m = /^  ([A-Za-z0-9_-]+):\s*$/.exec(l); if (m) { job = m[1]; continue; }
+  if (!want.has(job)) continue;
+  const r = /^\s+run:\s*(.*)$/.exec(l); if (!r) continue;
+  let cmd = r[1];
+  if (cmd === '|' ) { const body = []; for (let j = i + 1; j < lines.length && /^\s{10,}\S/.test(lines[j]); j++) body.push(lines[j].trim()); if (/GODOT|res:\/\//.test(body.join(' '))) console.log(`${job}\tMULTI\t${body.join(' ; ')}`); continue; }
+  cmd = cmd.replace(/^'(.*)'$/, '$1').replace(/^"(.*)"$/, '$1').replace(/''/g, "'");
+  const s = /--script\s+res:\/\/(\S+)(?:\s+--\s+(.*))?$/.exec(cmd);
+  if (s) console.log(`${job}\t${s[1]}\t${(s[2] || '').trim()}`);
+  else if (/GODOT/.test(cmd)) console.log(`${job}\tOTHER\t${cmd}`);
+}

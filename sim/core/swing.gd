@@ -44,9 +44,16 @@ static func ask(S: SimState, a: Dictionary) -> bool:
 		sw.nextHeld = a.has("pivotX")
 		sw.nextX = float(a.get("pivotX", 0.0))
 		sw.nextRest = S.tick + int(a.restBy) if a.has("restBy") else -1
+		sw.nextMin = float(a.get("min", 0.0)) if S.wallsOn else 0.0
 		if sw.rampIn > 0.0 or sw.kind != RAMPED:   # not already easing out
 			rest(S, int(data().causes.get(sw.cause, data().causes.launch).out))
 		return true
+	if S.wallsOn:   # the walls (ADR 0015; rulings-2026-12-19.md section 5): it stops at the last angle that leaves every player, partner and rival clear of a standing building, and isn't taken below the asker's own minimum (a.min, degrees)
+		var clear: float = clearAngle(S, float(a.pivotX) if a.has("pivotX") else _pivotFree(S), absf(deg), way)
+		if clear < absf(deg):
+			if clear <= 0.0 or clear < float(a.get("min", 0.0)):
+				return false
+			deg = way * clear
 	var r0: float = sw.rate / 60.0 if moving else 0.0
 	sw.nextDeg = 0.0
 	sw.active = true
@@ -228,6 +235,11 @@ static func _pivot(S: SimState) -> float:
 	var sw = S.swing
 	if sw.pivotHeld:
 		return sw.pivotX
+	return _pivotFree(S)
+
+
+## The pivot with none held.
+static func _pivotFree(S: SimState) -> float:
 	if S.stage != null and not S.stage.split:   # (two rings, split: the pivot is the fight's own pair's)
 		return SimStage.middle(S)
 	var pair: Array = _pair(S)
@@ -301,6 +313,10 @@ static func tick(S: SimState) -> void:
 	sw.tau = nt
 	sw.rate = deg * 60.0
 	sw.left = sw.way * (sw.deg - at(sw, nt))
+	if deg != 0.0 and S.wallsOn and _wouldTrap(S, px, deg * sw.way):   # the walls: this tick's turn would carry a player, partner or rival into a building, so it stops at the last clear angle
+		_stOn = false   # (the standing cache is this tick's, before the turn: never past it)
+		_stop(S)
+		return
 	if deg != 0.0:
 		var pair: Array = _pair(S)
 		var on: Array = []
@@ -317,6 +333,8 @@ static func tick(S: SimState) -> void:
 		_stop(S)
 		return
 	_poses(S, false)
+	if S.wallsOn:
+		_packOut(S, ceilf(sw.ticks - sw.tau))   # a pack body the turn carried into a building leaves by its nearest way out over what's left of the turn
 	_aimsFollow(S)
 
 
@@ -375,6 +393,8 @@ static func _stop(S: SimState) -> void:
 	if S.bFirst > 0:
 		sw.poseK = 0   # thousands of free buildings: the near ones now, as a swing tick has them, and the rest a share a tick. All at once was 25 ms
 	_aimsFollow(S)
+	if S.wallsOn:
+		_packOut(S, 1.0)   # at rest, the rest of the way out
 	_layBegin(S)
 	if sw.nextDeg != 0.0:   # what waited for this rest
 		var a: Dictionary = {"deg": sw.nextDeg, "cause": sw.nextCause, "rate": sw.nextRate, "blow": sw.nextBlow}
@@ -382,6 +402,9 @@ static func _stop(S: SimState) -> void:
 			a["pivotX"] = sw.nextX
 		if sw.nextRest >= 0:
 			a["restBy"] = maxi(1, sw.nextRest - S.tick)
+		if sw.nextMin > 0.0:
+			a["min"] = sw.nextMin
+		sw.nextMin = 0.0
 		sw.nextDeg = 0.0
 		ask(S, a)
 
@@ -559,6 +582,154 @@ static func _anchorAtRest(S: SimState) -> void:
 		_applyTurn(fr, m, 0.0)
 
 
+## ===================================================================== the walls (ADR 0015)
+## Game Design's rulings-2026-12-19.md section 5: no swing ends with a player, partner or rival inside a standing building (it stops
+## at the last clear angle, and isn't taken below the asker's minimum); a pack body a turn carries into one leaves by its nearest
+## way out over the turn's own ease. Only with S.wallsOn. A building stands on the planet and only the line turns, so these test
+## each body's place on the line in a turned copy of the frame against the buildings posed in it, and write nothing.
+
+## The bodies a turn may not carry into a building: every player, partner and rival, not a pack body or an away seat, and not a
+## body in flight (the brunt's: it smashes through or embeds by the power ladder).
+static func _kept(S: SimState) -> Array:
+	var out: Array = []
+	for f in S.fighters:
+		if f.out or f.state == "launched":
+			continue
+		if S.hordeOn and f.hd != null and f.hd.kind != 0:
+			continue
+		out.append(f)
+	return out
+
+
+## The standing buildings whose footprint could reach body f within reach of where he stands now: on the planet, by its point in fr.
+static func _nearOn(S: SimState, fr, f, reach: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var q: PackedFloat64Array = S.bDir
+	var n: int = S.buildings.size()
+	if q.size() != n * 3:
+		return out
+	SimField.placeIn(fr, f.x, f.z)
+	var ox: float = SimField.ox
+	var oy: float = SimField.oy
+	var oz: float = SimField.oz
+	var R: float = SimField.R
+	var cand: PackedInt32Array = PackedInt32Array(range(n))
+	if not ixOff:   # the index's cells (the swing index): one reach for all, the largest building's; each is tested as the walk tests it
+		_ixBuild(S)
+		var rr: float = (reach + _ixHD + SimDepth.rx + SimDepth.rz) / R
+		cand = _ixCand(S, PackedFloat64Array([ox, oy, oz]), PackedFloat64Array([SimDetMath.cos(minf(rr, 3.0))]))
+	for i in cand:
+		var b = S.buildings[i]
+		if not b.alive:
+			continue
+		var r: float = (reach + SimBox.halfDiag(b.w, b.d) + SimDepth.rx + SimDepth.rz) / R
+		if q[i * 3] * ox + q[i * 3 + 1] * oy + q[i * 3 + 2] * oz >= SimDetMath.cos(minf(r, 3.0)):
+			out.append(i)
+	return out
+
+
+## The candidates of cand that body f, at his place on the line, is inside in frame fr (their footprint posed there meets his box, and
+## he stands, or his feet are under the roof), less those in skip. With all false it stops at the first. Writes nothing.
+static func _insideIn(S: SimState, fr, f, cand, skip: Dictionary, all: bool) -> Dictionary:
+	var out: Dictionary = {}
+	var q: PackedFloat64Array = S.bDir
+	var rx: float = SimDepth.rx
+	var rz: float = SimDepth.rz
+	var stand: bool = _standing(S, f)
+	for bi in cand:
+		if skip.has(bi):
+			continue
+		var b = S.buildings[bi]
+		if not b.alive:
+			continue
+		SimField.stripIn(fr, q[bi * 3], q[bi * 3 + 1], q[bi * 3 + 2])
+		var dx: float = SimWrap.sdx(SimField.sx, f.x)
+		var dz: float = f.z - SimField.sz
+		var hd: float = SimBox.halfDiag(b.w, b.d)
+		if absf(dx) > hd + rx or absf(dz) > hd + rz:
+			continue
+		SimBox.footIn(S, fr, bi)
+		if not SimBox.spanLoaded(b.w, b.d, dz, rx, rz) or dx < SimBox.lo or dx > SimBox.hi:
+			continue
+		if stand or f.y < WorldStructures.baseY(S, b) + WorldStructures.curH(b):
+			out[bi] = true
+			if not all:
+				return out
+	return out
+
+
+## The largest angle up to deg (degrees, unsigned) the line may turn about strip px the way of way with every kept body clear of every
+## standing building he wasn't already in: the turn sampled at about 2 rx of travel for the farthest of them from the pivot (720
+## samples at most), the last clear sample. Reads only.
+static func clearAngle(S: SimState, px: float, deg: float, way: float) -> float:
+	var bodies: Array = _kept(S)
+	if bodies.is_empty() or deg <= 0.0 or S.frame == null:
+		return deg
+	var far: float = 1.0
+	for f in bodies:
+		far = maxf(far, absf(SimWrap.sdx(px, f.x)))
+	var step: float = clampf(2.0 * SimDepth.rx / far * 180.0 / SimMathx.PI, 0.05, 2.0)
+	var n: int = mini(int(ceil(deg / step)), 720)
+	step = deg / float(n)
+	var reach: float = far * deg * SimMathx.PI / 180.0
+	var cands: Array = []
+	var skips: Array = []
+	for f in bodies:
+		var c: PackedInt32Array = _nearOn(S, S.frame, f, reach)
+		cands.append(c)
+		skips.append(_insideIn(S, S.frame, f, c, {}, true))
+	var fr = S.frame.copy()
+	for i in range(1, n + 1):
+		_applyTurn(fr, px, step * way)
+		for k in range(bodies.size()):
+			if not _insideIn(S, fr, bodies[k], cands[k], skips[k], false).is_empty():
+				return step * float(i - 1)
+	return deg
+
+
+## Would turning the line by d (signed degrees) about strip px carry a kept body into a standing building he isn't in now? This tick's
+## step only: the candidates are the buildings posed near him (the index), each read in the turned copy. Reads only.
+static func _wouldTrap(S: SimState, px: float, d: float) -> bool:
+	var fr = S.frame.copy()
+	_applyTurn(fr, px, d)
+	for f in _kept(S):
+		var cand: Array = WorldStructures.near(S, f.x, SimDepth.rx + absf(SimWrap.sdx(px, f.x)) * absf(d) * SimMathx.PI / 180.0)
+		var now: Dictionary = _insideIn(S, S.frame, f, cand, {}, true)
+		if not _insideIn(S, fr, f, cand, now, false).is_empty():
+			return true
+	return false
+
+
+## A pack body the turn has carried into a standing building moves toward its nearest clear way out at its depth (SimFighter.lineWayOut: along the line, or
+## the roof) by 1 / left of the way this tick, left the turn's ticks to go: out by the turn's end, never in one tick while it runs. At
+## rest, left is 1. The buildings are as this tick's turn posed them.
+static func _packOut(S: SimState, left: float) -> void:
+	if not S.hordeOn:
+		return
+	var rx: float = SimDepth.rx
+	var rz: float = SimDepth.rz
+	var k: float = 1.0 / maxf(1.0, left)
+	for f in S.fighters:
+		if f.out or f.hd == null or f.hd.kind == 0 or f.state == "launched":
+			continue
+		for bi in WorldStructures.near(S, f.x, rx):
+			var b = S.buildings[bi]
+			if not b.alive or not SimBox.meets(b, f.x, f.z, rx, rz):
+				continue
+			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
+			if f.y >= top:
+				continue
+			SimFighter.lineWayOut(S, f.x, f.y, f.z)   # the nearest clear way out (past a neighbour a gap is too narrow for)
+			var dx: float = SimWrap.sdx(f.x, SimFighter.outX) * k
+			var dy: float = (SimFighter.outY - f.y) * k
+			f.x = SimWrap.wrap(f.x + dx)
+			f.y += dy
+			if f.state == "juggled" and f.jug != null and f.jug.phase == SimJuggle.AIR:   # its arc goes with it, or the next tick of the arc would put it back
+				f.jug.x0 = SimWrap.wrap(f.jug.x0 + dx)
+				f.jug.y0 += dy
+			break
+
+
 ## ===================================================================== for the planners
 ## Where the running swing's asked curve puts the line n ticks ahead, with today's pivot: a new frame; writes nothing. The law may slow the real one, not move where it ends. With no swing, the frame as it is.
 static func frameAt(S: SimState, n: int):
@@ -607,6 +778,8 @@ static func _poseThese(S: SimState, list) -> void:
 	var whole: bool = S.bFirst == 0
 	var front: float = 0.0 if whole else WorldPlan.indexFront()
 	var back: float = 0.0 if whole else -WorldPlan.indexBack(float(data().indexBand))
+	var walls: bool = S.wallsOn   # the walls (ADR 0015): a building that reaches the fighters' line is indexed too (WorldStructures.inBand's rule, to the bit)
+	var rzW: float = SimDepth.rz
 	var q: PackedFloat64Array = S.bDir
 	var blds: Array = S.buildings
 	var feet: bool = S.bJ.size() == S.bX.size() * 4
@@ -626,8 +799,9 @@ static func _poseThese(S: SimState, list) -> void:
 		S.bZ[i] = sz
 		if feet:
 			SimBox.footAt(S, i, qx, qy, qz, qn)   # its footprint as drawn, with its pose (SimBox)
-		var in0: bool = whole or (z0 + half <= front and z0 >= back)
-		var in1: bool = whole or (sz + half <= front and sz >= back)
+		var hw: float = SimBox.halfDiag(blds[i].w, blds[i].d) if walls else 0.0
+		var in0: bool = whole or (z0 >= back and (z0 + half <= front or (walls and z0 - hw <= rzW)))
+		var in1: bool = whole or (sz >= back and (sz + half <= front or (walls and sz - hw <= rzW)))
 		if not in0 and not in1:
 			continue
 		var k0: int = mini(int(SimWrap.wrap(x0) / bw), buckets - 1)
@@ -703,6 +877,7 @@ static var _cellK := PackedFloat64Array()   # ... the cosine of its radius, less
 static var _cellS := PackedFloat64Array()   # ... and the sine
 static var _ixDir = null                    # the S.bDir the buildings' cells were made from
 static var _ixN: int = -1
+static var _ixHD: float = 0.0                # the largest building's half diagonal (the walls' _nearOn reads the cells with it)
 static var _ixCells: Array = []             # each cell's buildings, in index order (a PackedInt32Array each)
 static var _ixVis := PackedByteArray()
 static var ixOff: bool = false              # tests only (pose_index_check): the walk of every building, as before
@@ -795,6 +970,9 @@ static func _ixBuild(S: SimState) -> void:
 		return
 	_ixDir = q
 	_ixN = n
+	_ixHD = 0.0
+	for b in S.buildings:
+		_ixHD = maxf(_ixHD, SimBox.halfDiag(b.w, b.d))
 	_ixCells = []
 	for k in range(_cellK.size()):
 		_ixCells.append(PackedInt32Array())

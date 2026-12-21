@@ -268,7 +268,7 @@ static func buildIndex(S: SimState) -> void:
 	for i in range(S.buildings.size()):
 		var b = S.buildings[i]
 		b.idx = i
-		if not inBand(S, b.z, b.d):
+		if not inBand(S, b.z, b.d, b.w):
 			continue
 		var k: int = mini(int(SimWrap.wrap(b.x) / (SimConst.W / 128.0)), BUCKETS - 1)
 		S.bIdx[k].append(i)
@@ -278,8 +278,16 @@ static func buildIndex(S: SimState) -> void:
 ## toward the camera): only a building whose FRONT FACE (z + half its depth, d) is no further than plans.indexFrontBH, as Rendering's rule tests it (it brings a building down as its front face goes from -150 to -30), so a building
 ## struck is one the view has not lowered. A planet-fixed building posed in front of that stands between the camera and the fight, and the first ring never lays one there (a free place has no lane; docs/world/front-limit.md).
 ## The pose (SimSwing._poseThese) passes the building's depth too, as the index build does: one predicate, or a rebucket would insert a building twice.
-static func inBand(S: SimState, z: float, d: float = 0.0) -> bool:
-	return S.bFirst == 0 or (z + 0.5 * d <= WorldPlan.indexFront() and z >= -WorldPlan.indexBack(float(SimSwing.data().indexBand)))
+## With the walls on (ADR 0015, S.wallsOn), a building whose footprint can reach the fighters' line (its half diagonal, any turn, within
+## the body's half depth of it) is indexed too: one a fighter can touch is drawn and struck, and met (SimFighter.contactLine), never
+## hidden by the front limit; Rendering's see-through model answers the view. w is its width (0: d alone). SimSwing._poseThese has
+## the same sums.
+static func inBand(S: SimState, z: float, d: float = 0.0, w: float = 0.0) -> bool:
+	if S.bFirst == 0:
+		return true
+	if not (z >= -WorldPlan.indexBack(float(SimSwing.data().indexBand))):
+		return false
+	return z + 0.5 * d <= WorldPlan.indexFront() or (S.wallsOn and z - (SimBox.halfDiag(w, d) if w > 0.0 else 0.5 * d) <= SimDepth.rz)
 
 
 ## How many buildings a share of "all of them" counts: the first ring's, since a far town isn't in this fight's budget.
