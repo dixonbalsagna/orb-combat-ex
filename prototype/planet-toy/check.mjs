@@ -296,6 +296,30 @@ for (const seed of SEEDS) {
   ok(PT.KNAMES[K.ice] === 'ice cap' && PT.KNAMES[K.seaIce] === 'sea ice', 'the ice is not named "ice cap" and "sea ice"');
   ok(/p\.ice = 4; p\.caps = 0;/.test(html), 'the "Ice world" mix does not ask for an ice cap at each pole'); }
 
+// 18. the sea between two continents is not a canal, and the coasts that face each other across it are not ruler-straight (seen on seed 42)
+{ const seaWidth = (P) => { const W = P.W, H = P.H, d = new Int16Array(W * H).fill(-1); let q = [];   // how far each place of sea is from land, and that distance along the line between two continents
+    for (let i = 0; i < W * H; i++) if (P.land[i]) { d[i] = 0; q.push(i); }
+    while (q.length) { const nq = []; for (const i of q) { const y = (i / W) | 0, x = i - y * W; for (const j of [y > 0 ? i - W : -1, y < H - 1 ? i + W : -1, y * W + (x + 1) % W, y * W + (x + W - 1) % W]) if (j >= 0 && d[j] < 0) { d[j] = d[i] + 1; nq.push(j); } } q = nq; }
+    const v = []; for (let y = 45; y < H - 45; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (P.land[i] || d[i] > 30) continue; if (P.own[i] !== P.own[y * W + (x + 1) % W] || P.own[i] !== P.own[i + W]) v.push(d[i]); }
+    v.sort((a, b) => a - b); return v.length > 40 ? v[Math.floor(v.length * 0.1)] : -1; };
+  const facing = (P, reach) => { const W = P.W, H = P.H, d = new Int16Array(W * H).fill(-1), near = new Uint8Array(W * H); let q = [];   // the coast places within reach, over the sea, of the line between two continents
+    for (let y = 1; y < H - 1; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!P.land[i] && (P.own[i] !== P.own[y * W + (x + 1) % W] || P.own[i] !== P.own[i + W])) { d[i] = 0; q.push(i); } }
+    while (q.length) { const nq = []; for (const i of q) { const y = (i / W) | 0, x = i - y * W; for (const j of [y > 0 ? i - W : -1, y < H - 1 ? i + W : -1, y * W + (x + 1) % W, y * W + (x + W - 1) % W]) { if (j < 0) continue; if (P.land[j]) { near[j] = 1; continue; } if (d[j] < 0 && d[i] < reach) { d[j] = d[i] + 1; nq.push(j); } } } q = nq; }
+    return near; };
+  const bend = (P, near) => { const W = P.W, H = P.H, a = [];   // lay a line through the coast round each such place (its own land only): how far the coast strays from the line, against how long it is. A straight coast gives a small number
+    for (let y = 50; y < H - 50; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (!near[i] || !P.land[i] || P.dcoast[i] > 1) continue;
+      let n = 0, sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; const cl = Math.cos((0.5 - (y + 0.5) / H) * Math.PI);
+      for (let dy = -9; dy <= 9; dy++) for (let dx = -12; dx <= 12; dx++) { const j = (y + dy) * W + (x + dx + W) % W; if (!P.land[j] || P.dcoast[j] > 1 || P.comp[j] !== P.comp[i]) continue; const X = dx * cl, Y = dy; if (X * X + Y * Y > 81) continue; n++; sx += X; sy += Y; sxx += X * X; syy += Y * Y; sxy += X * Y; }
+      if (n < 10) continue; const mx = sx / n, my = sy / n, a11 = sxx / n - mx * mx, a22 = syy / n - my * my, a12 = sxy / n - mx * my, tr = a11 + a22, det = a11 * a22 - a12 * a12, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - det));
+      a.push(Math.sqrt(Math.max(0, tr - l1) / Math.max(1e-9, l1))); }
+    a.sort((p, q) => p - q); return a.length > 100 ? a[a.length >> 1] : -1; };
+  let sum = 0, n = 0;
+  for (const seed of SEEDS) for (const count of [1, 2, 3]) { const P = planet(seed, { count }), w = seaWidth(P);
+    ok(w >= 7, 'seed ' + seed + ', count step ' + count + ': the sea between two continents is ' + w + ' places from land at its narrowest tenth: a canal, not a sea');
+    if (count > 1) { const b = bend(P, facing(P, 16)); ok(b > 0, 'seed ' + seed + ', count step ' + count + ': too few places of coast face another continent to judge them'); if (b > 0) { sum += b; n++; } } }
+  ok(n === 4 && sum / n >= 0.15, 'the coasts that face another continent stray from a straight line by ' + (n ? (sum / n).toFixed(3) : 'nothing') + ' of their length on the whole (four planets); under 0.15 they read as ruler-straight');
+  ok(PT.RULES.strait[1] >= 0.5 && PT.RULES.straitWander > 0.15 && PT.RULES.straitRough > 0.5, 'the rules for the sea between two continents no longer make it wide, wandering and rough-edged'); }
+
 console.log(fails ? fails + ' of ' + rows + ' checks FAILED' : 'all ' + rows + ' checks passed');
 console.log(planets + ' planets made, on seeds ' + SEEDS.join(' and '));
 process.exit(fails ? 1 : 0);

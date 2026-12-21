@@ -113,6 +113,8 @@ Asked whether the ice cap counts as a continent, Orb wrote (`docs/ep/reviews/orb
 
 **Older planet codes still work.** The new setting rolls after all the older ones, so a seed keeps every other roll it had, and a code from before today is read with its ice caps rolled. The poles of an older planet may look different now.
 
+**The sea between two continents is no longer a canal.** Where two continents faced each other, both coasts used to run along one smooth line a place or two from the middle of the sea the toy keeps between them, ruler-straight and side by side (seen on seed 42). On realistic and shattered land the line between two continents now wanders, the sea there is wider, and each coast takes its own shape from the land behind it. Long and winding land and rings are as they were: they keep their own shape and had no such coasts. Planets with two continents or more have other coasts than before where continents face each other; the number of continents is kept as often as it was.
+
 **What is whose.** The choice of poles and the sea ice are invented for the toy. The game has an ice cap in the south today, which World says is land of its own; what the game's generator could honour of this is World's to say.
 
 ## What is the game's and what is made up
@@ -162,8 +164,9 @@ Run it after any change to the toy. It fails if this page stops naming a setting
 
 ## Checked
 
-- `check.mjs`: 691 rows pass, on 223 planets.
+- `check.mjs`: 703 rows pass, on 226 planets.
 - What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one, two, three to five and six or more continents are what the planet has, for realistic, winding and ring-shaped land, and many islands are many; winding land has more coast, a ring holds a sea, shattered land is cut and holds together; a planet that falls short of the number says so; volcano islands never join two continents; a range stands partly at the sea, partly between and partly well inland; on the globe east is to the right and a drag carries the land; the larger map has only the planet's own colours; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
-- 42 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
+- 45 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
 - The ice: a cap stands only at the poles asked for, and is ice over land and sea alike; a pole with no cap has no ice cap at all, keeps its land, and has sea ice that is solid inside and broken at its edge; no ice at all when polar ice is None; ice is never counted as a continent or an island; every older setting rolls as it did before the new one came; an older planet code is still read.
+- The sea between two continents: at its narrowest tenth it is at least seven places wide, and the coasts that face each other across it are not straight lines.
 - Seen in headless Chrome only, at 1400 by 1000.
