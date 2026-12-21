@@ -1,0 +1,295 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 37bdd0e6a..a3bb0d95e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -216,6 +216,8 @@ jobs:
+         run: node tools/flash/known-fails.mjs --check
+       - name: 'Full safety read self-test (the reading order, the shards, a starved capture is no reading, the page; no browser)'
+         run: node tools/flash/safety-read.mjs --self-test
++      - name: Picture check self-test (the scene comparison for a friend's reading, Legal RL-451, on made pictures; the same scene passes and each control must differ; no browser)
++        run: node tools/flash/picture-check.mjs --self-test
+       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
+       - name: Interim site self-test (the click-through, no autoplay, no skip link, Reduce flashing on by default, the expiry)
+         run: node tools/site-interim-selftest.mjs
+diff --git a/docs/tools/scene-comparison-plan.md b/docs/tools/scene-comparison-plan.md
+index 6026d4024..c98f2c2eb 100644
+--- a/docs/tools/scene-comparison-plan.md
++++ b/docs/tools/scene-comparison-plan.md
+@@ -58,7 +58,7 @@ A cheaper whole-match shape exists and is a better first build: **record the who
+ | :--- | :--- | :--- |
+ | a. chunked analysis and the match-file save in the driver; probe whether the pause menu saves partway; a pattern that reaches the kinds (judged by the event list) | Encounter's event names for the juggle and the body kinds | one session; two or three short dispatches |
+ | a2. **Built, parked (`docs/tools/pending/span-events/`):** `tools/flash/span_events.gd`, the RL-463 span and its event list from a saved match file, with a self-test on made events and one short Pile-On match | Encounter's names (received 2026-12-21) | done; no runner |
+-| b. `picture-check.mjs` and its self-test | nothing | one session; no runner |
++| b. **Built, parked (`docs/tools/pending/picture-check/`):** `tools/flash/picture-check.mjs` and its self-test (made pictures, no browser); numbers uncalibrated until step d sets them | nothing | done; no runner |
+ | c. the reference job (replay and capture) | step a's file; the guarded launcher | one session; two dispatches to size it |
+ | d. the controls on a window | Rendering's or VFX's words for buildings hidden and the beam's effect off | one dispatch each |
+ | e. one whole-match run end to end, then a repeat | a friend build's record for the expected pack hash (Orb's PC) | 2 runs of 4 to 5 hours each |
+diff --git a/tools/flash/picture-check-selftest.mjs b/tools/flash/picture-check-selftest.mjs
+new file mode 100644
+index 000000000..e0f5b4ad8
+--- /dev/null
++++ b/tools/flash/picture-check-selftest.mjs
+@@ -0,0 +1,97 @@
++// Self-test of tools/flash/picture-check.mjs (Tools, 2026-12-21): the compare on MADE pictures, with no browser, no program and no runner. It holds what the controls will hold on real ones: the same scene passes, and a
++// building painted out, a reference without the building, a reference without the beam, a pair that is not of one size, and a recording that cannot be aligned each do not.
++//   node tools/flash/picture-check.mjs --self-test      (or: node tools/flash/picture-check-selftest.mjs)
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { spawnSync } from 'node:child_process';
++import { crc32, deflateSync } from 'node:zlib';
++import { tmpdir } from 'node:os';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++import { COLS, ROWS, comparePair, diffTiles, largestPatch, paint, pickOffset, shrink, verdictOf } from './picture-check.mjs';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++const W = 256, H = 144;
++
++/** A made scene of a tick: a sky gradient, a ground band, a building, a fighter that moves every tick, and a beam on ticks 300 to 360. Options leave things out or dim the picture. */
++function scene(tick, o = {}) {
++  const data = new Uint8Array(W * H * 4);
++  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
++    const i = (y * W + x) * 4;
++    let r = 60 + Math.floor(y * 0.5), g = 90 + Math.floor(y * 0.4), b = 160 - Math.floor(y * 0.3);
++    if (y > 110) { r = 70; g = 110; b = 60; }
++    if (!o.noBuilding && x >= 60 && x < 100 && y >= 50 && y < 110) { r = 190; g = 170; b = 150; }
++    const fx = 20 + Math.floor((tick * 1.5) % 200);
++    if (x >= fx && x < fx + 10 && y >= 90 && y < 110) { r = 240; g = 60; b = 60; }
++    if (!o.noBeam && tick >= 300 && tick <= 360 && x >= 100 && x < 220 && y >= 70 && y < 76) { r = 255; g = 255; b = 120; }
++    const k = o.dim ?? 1, sh = o.shift ?? 0;
++    data[i] = Math.min(255, Math.round(r * k)); data[i + 1] = Math.min(255, Math.round(g * k)); data[i + 2] = Math.min(255, Math.round(b * k)); data[i + 3] = 255;
++    void sh;
++  }
++  return { w: W, h: H, data };
++}
++
++function png(img) {
++  const raw = Buffer.alloc(img.h * (img.w * 4 + 1));
++  for (let y = 0; y < img.h; y++) { raw[y * (img.w * 4 + 1)] = 0; Buffer.from(img.data.buffer, img.data.byteOffset + y * img.w * 4, img.w * 4).copy(raw, y * (img.w * 4 + 1) + 1); }
++  const chunk = (type, body) => { const len = Buffer.alloc(4); len.writeUInt32BE(body.length); const td = Buffer.concat([Buffer.from(type, 'latin1'), body]); const c = Buffer.alloc(4); c.writeUInt32BE(crc32(td) >>> 0); return Buffer.concat([len, td, c]); };
++  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(img.w, 0); ihdr.writeUInt32BE(img.h, 4); ihdr[8] = 8; ihdr[9] = 6;
++  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
++}
++
++export async function run() {
++  let ran = 0, failed = 0;
++  const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++  const S = (img) => shrink(img);
++  const base = scene(100);
++
++  check('a picture is shrunk to 64 by 36 tiles of mean colour, and a flat one is flat', S(base).length === COLS * ROWS * 3 && (() => { const f = S({ w: W, h: H, data: new Uint8Array(W * H * 4).fill(128) }); return f.every((v) => Math.abs(v - 128 / 255) < 1e-6); })());
++  check('the same picture has no differing tile and no patch', diffTiles(S(base), S(base)).every((v) => v === 0) && comparePair(S(base), S(base)).patch === 0);
++  const lone = new Uint8Array(COLS * ROWS); [0, 5 * COLS + 9, 20 * COLS + 40, 35 * COLS + 63].forEach((t) => { lone[t] = 1; });
++  const block = new Uint8Array(COLS * ROWS); for (let y = 10; y < 13; y++) for (let x = 20; x < 23; x++) block[y * COLS + x] = 1; block[30 * COLS + 5] = 1;
++  check('connected tiles make a patch and lone tiles do not: four scattered tiles are 1; a 3 by 3 block with a lone tile elsewhere is 9; diagonal tiles do not join', largestPatch(lone) === 1 && largestPatch(block) === 9 && (() => { const d = new Uint8Array(COLS * ROWS); d[0] = 1; d[COLS + 1] = 1; return largestPatch(d) === 1; })());
++  check('a dimmed copy (95 per cent) is the same scene', !comparePair(S(base), S(scene(100, { dim: 0.95 }))).differs);
++  check('a building painted out is a different scene', comparePair(S(base), S(paint(base, 60, 50, 40, 60))).differs);
++  check('a reference without the building is a different scene, and one without the beam (at its tick) is too', comparePair(S(scene(100)), S(scene(100, { noBuilding: true }))).differs && comparePair(S(scene(320)), S(scene(320, { noBeam: true }))).differs && !comparePair(S(scene(320)), S(scene(320))).differs);
++  check('paint changes a copy and never the picture it was given', (() => { const keep = base.data[(60 * W + 70) * 4]; const p = paint(base, 60, 50, 40, 60); return base.data[(60 * W + 70) * 4] === keep && p.data[(60 * W + 70) * 4] === 0; })());
++  const costOf = (best) => (o) => (o === best ? 0.01 : 0.2 + Math.abs(o - best) * 0.01);
++  check('the offset search picks the clear best and refuses when no offset is clearly best (a still scene: every offset costs the same)', (() => { const a = pickOffset([-3, -2, -1, 0, 1, 2, 3], costOf(2)); const b = pickOffset([-3, -2, -1, 0, 1, 2, 3], () => 0.1); return a.best === 2 && a.ok && !b.ok; })());
++  const mk = (n, differs) => Array.from({ length: n }, (_, i) => ({ tick: i * 60, patch: differs.includes(i) ? 40 : 1, differs: differs.includes(i) }));
++  const v0 = verdictOf(mk(20, []), { calibrated: true }), v1 = verdictOf(mk(20, [4]), { calibrated: true }), vu = verdictOf(mk(20, []));
++  check('the verdict: no differing second is "drawn the same"; one is "DIFFERS (reading void)"; and while the numbers are not calibrated neither is claimed', v0.verdict === 'drawn the same' && !v0.failing && v1.verdict === 'DIFFERS (reading void)' && v1.failing && v1.worst[0].tick === 240 && /^not calibrated/.test(vu.verdict) && !vu.calibrated);
++
++  // the command on made PNG files: a reading whose frames are the scene shifted by an offset of 7, and references named for their ticks
++  const tmp = mkdtempSync(join(tmpdir(), 'pcheck-'));
++  try {
++    const ticks = []; for (let t = 60; t <= 720; t += 60) ticks.push(t);
++    const OFF = 7, FROM = 1000, SEARCH = 10;
++    const frames = join(tmp, 'frames'); mkdirSync(frames);
++    const names = [];
++    for (let idx = FROM + 60 - SEARCH; idx <= FROM + 720 + SEARCH; idx++) { writeFileSync(join(frames, `frame${String(idx).padStart(8, '0')}.png`), png(scene(idx - FROM - OFF))); names.push(idx); }
++    const clip = join(tmp, 'clip.json'); writeFileSync(clip, JSON.stringify({ matchFrom: FROM }));
++    const refs = (dir, o = {}, only = null) => { mkdirSync(dir); for (const t of ticks) writeFileSync(join(dir, `ref-${String(t).padStart(6, '0')}.png`), png(scene(t, only && only.includes(t) ? o : (only ? {} : o)))); };
++    const same = join(tmp, 'ref-same'), nob = join(tmp, 'ref-nobuilding'), nobeam = join(tmp, 'ref-nobeam'), small = join(tmp, 'ref-small');
++    refs(same); refs(nob, { noBuilding: true }); refs(nobeam, { noBeam: true }, [300, 360]);
++    mkdirSync(small); for (const t of ticks) writeFileSync(join(small, `ref-${String(t).padStart(6, '0')}.png`), png({ w: 128, h: 72, data: new Uint8Array(128 * 72 * 4).fill(100) }));
++    const go = (ref, ...more) => spawnSync(process.execPath, [join(HERE, 'picture-check.mjs'), '--frames', frames, '--ref', ref, '--clip', clip, '--search', String(SEARCH), ...more], { encoding: 'utf8' });
++    const a = go(same);
++    check('the command: the same scene is aligned at the offset it was made with (7), differs nowhere, and says it is not calibrated (exit 3, no pass claimed)', a.status === 3 && /offset search: best 7/.test(a.stdout) && /seconds compared: 12; differing: 0/.test(a.stdout) && /PICTURE CHECK: not calibrated \(it would read as drawn the same\)/.test(a.stdout), a.stdout.slice(-300));
++    const b = go(same, '--offset', '7', '--paint', '60,50,40,60');
++    check('the control, a building painted out of the reading, would read as DIFFERS (exit 1)', b.status === 1 && /PICTURE CHECK: not calibrated \(it would read as DIFFERS\)/.test(b.stdout) && /differing: (1[0-2]|[2-9])\b/.test(b.stdout), b.stdout.slice(-300));
++    const c = go(nob, '--offset', '7');
++    check('the control, a reference with the buildings hidden, would read as DIFFERS (exit 1)', c.status === 1 && /would read as DIFFERS/.test(c.stdout), c.stdout.slice(-300));
++    const d = go(nobeam, '--offset', '7');
++    check('the control, a reference with the beam\'s effect off, would read as DIFFERS at the two ticks of the beam and no others (exit 1)', d.status === 1 && /differing: 2;/.test(d.stdout) && /three worst ticks: (300|360) /.test(d.stdout), d.stdout.slice(-300));
++    const e = go(small);
++    check('the command: pictures of two sizes could not be compared (exit 2), never a pass', e.status === 2 && /could not compare: the pictures are not of one size/.test(e.stdout), e.stdout.slice(-200));
++    // a reading that is one still picture cannot be aligned
++    const still = join(tmp, 'still'); mkdirSync(still);
++    for (let idx = FROM + 60 - SEARCH; idx <= FROM + 720 + SEARCH; idx++) writeFileSync(join(still, `frame${String(idx).padStart(8, '0')}.png`), png(scene(500)));
++    const f = spawnSync(process.execPath, [join(HERE, 'picture-check.mjs'), '--frames', still, '--ref', same, '--clip', clip, '--search', String(SEARCH)], { encoding: 'utf8' });
++    check('the command: a recording that cannot be aligned (one still picture) could not be compared (exit 2), never a pass', f.status === 2 && /could not compare: no offset is clearly the best/.test(f.stdout), f.stdout.slice(-200));
++    check('the command prints numbers and names only: no line holds a picture, a path to one or a pixel', ![a, b, c, d, e, f].some((r) => /frame\d{8}|\.png|base64/.test(r.stdout)));
++  } finally { rmSync(tmp, { recursive: true, force: true }); }
++  console.log(failed ? `picture check self-test FAILED: ${failed} of ${ran}` : `picture check self-test ok: ${ran} checks`);
++  return failed ? 1 : 0;
++}
++
++if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) process.exit(await run());
+diff --git a/tools/flash/picture-check.mjs b/tools/flash/picture-check.mjs
+new file mode 100644
+index 000000000..db6177726
+--- /dev/null
++++ b/tools/flash/picture-check.mjs
+@@ -0,0 +1,160 @@
++// The scene comparison for G21 (Tools, 2026-12-21; Legal RL-451, RL-298 (3), RL-463; docs/tools/scene-comparison-plan.md section 4): are the scenes the program drew the scenes the reference build draws?
++//   node tools/flash/picture-check.mjs --frames <the reading's frames folder> --ref <folder of reference pictures ref-<tick>.png> --clip <the reading's clip.json> [--search 30] [--offset n] [--paint x,y,w,h]
++// --offset reuses the alignment found on the reading itself: a control (a reference with the buildings hidden, a painted-out block) must not be aligned on its own, or the difference it carries would hide the alignment.
++//   node tools/flash/picture-check.mjs --self-test
++// A reference picture is named for the tick of play it shows (ref-000060.png is the match's 60th tick); the reading's frame for that tick is `matchFrom + offset + tick` (the movie writer keeps the game's time,
++// one frame a tick). The offset is SEARCHED over twelve of the ticks, and must be clearly the best, or the verdict is "could not compare". Both pictures of a pair are shrunk to 64 by 36 tiles; a tile DIFFERS
++// when its colour differs by more than TILE_DIFF; a second DIFFERS when a connected patch of differing tiles (not a lone tile) has at least PATCH_MIN tiles. The verdict counts the differing seconds.
++// It reads only and prints numbers: the count, the largest patch, and the three worst ticks (never the pictures). The thresholds are NOT CALIBRATED until the controls have set them on a runner
++// (docs/tools/scene-comparison-plan.md section 4 (6)): until then the verdict says "not calibrated" and no pass is claimed. --paint paints a block out of every reading picture in memory (a control: must differ).
++import { existsSync, readFileSync, readdirSync } from 'node:fs';
++import { createRequire } from 'node:module';
++import { join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++const { decodePng } = createRequire(import.meta.url)('./wcag.js');
++
++export const COLS = 64, ROWS = 36;
++export const CALIBRATED = false;        // set true only by a commit that names the run whose controls set the numbers below
++export const TILE_DIFF = 0.12;          // the largest channel's difference of a tile's mean colour, 0 to 1
++export const PATCH_MIN = 6;             // connected tiles that make a second differ (a lone tile, or a handful, is the two drawings' own noise)
++export const FAIL_SECONDS = 1;          // differing seconds that make the verdict DIFFERS
++export const OFFSET_RATIO = 0.7;        // the best offset's mean difference must be under this share of the next best (a different offset)
++
++/** A picture {w,h,data (RGBA)} shrunk to cols by rows of mean colours: Float32Array(cols*rows*3), 0 to 1. Pure. */
++export function shrink(img, cols = COLS, rows = ROWS) {
++  const sum = new Float64Array(cols * rows * 3), cnt = new Float64Array(cols * rows);
++  for (let y = 0; y < img.h; y++) {
++    const ty = Math.min(rows - 1, Math.floor(y * rows / img.h));
++    for (let x = 0; x < img.w; x++) {
++      const t = ty * cols + Math.min(cols - 1, Math.floor(x * cols / img.w)), i = (y * img.w + x) * 4;
++      sum[t * 3] += img.data[i]; sum[t * 3 + 1] += img.data[i + 1]; sum[t * 3 + 2] += img.data[i + 2]; cnt[t]++;
++    }
++  }
++  const out = new Float32Array(cols * rows * 3);
++  for (let t = 0; t < cols * rows; t++) for (let c = 0; c < 3; c++) out[t * 3 + c] = cnt[t] ? sum[t * 3 + c] / cnt[t] / 255 : 0;
++  return out;
++}
++
++/** The tiles that differ: Uint8Array(cols*rows), 1 where the largest channel differs by more than `tile`. Pure. */
++export function diffTiles(a, b, tile = TILE_DIFF, cols = COLS, rows = ROWS) {
++  const m = new Uint8Array(cols * rows);
++  for (let t = 0; t < cols * rows; t++) {
++    const d = Math.max(Math.abs(a[t * 3] - b[t * 3]), Math.abs(a[t * 3 + 1] - b[t * 3 + 1]), Math.abs(a[t * 3 + 2] - b[t * 3 + 2]));
++    if (d > tile) m[t] = 1;
++  }
++  return m;
++}
++
++/** The size of the largest 4-connected patch of set tiles. Pure. */
++export function largestPatch(mask, cols = COLS, rows = ROWS) {
++  const seen = new Uint8Array(mask.length);
++  let best = 0;
++  for (let s = 0; s < mask.length; s++) {
++    if (!mask[s] || seen[s]) continue;
++    let n = 0; const stack = [s]; seen[s] = 1;
++    while (stack.length) {
++      const t = stack.pop(); n++;
++      const x = t % cols, y = Math.floor(t / cols);
++      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
++        const nx = x + dx, ny = y + dy;
++        if (nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
++        const u = ny * cols + nx;
++        if (mask[u] && !seen[u]) { seen[u] = 1; stack.push(u); }
++      }
++    }
++    if (n > best) best = n;
++  }
++  return best;
++}
++
++/** One pair: {patch (the largest connected patch of differing tiles), tiles (how many differ), differs}. Pure. */
++export function comparePair(a, b, o = {}) {
++  const m = diffTiles(a, b, o.tile ?? TILE_DIFF);
++  let tiles = 0; for (const v of m) tiles += v;
++  const patch = largestPatch(m);
++  return { patch, tiles, differs: patch >= (o.patchMin ?? PATCH_MIN) };
++}
++
++/** The mean of the tile differences of a pair (for the offset search). Pure. */
++export function meanDiff(a, b) {
++  let s = 0;
++  for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
++  return s / a.length;
++}
++
++/** The best offset among `offsets`, from a `cost(offset)` (the mean difference over the sample ticks): { best, ok, ratio }. ok only when the best is clearly best: its cost under OFFSET_RATIO of the MEDIAN offset's (neighbouring offsets look alike in slow play, so the next best is no measure; a still picture costs the same everywhere and never passes). Pure. */
++export function pickOffset(offsets, cost, ratio = OFFSET_RATIO) {
++  const c = offsets.map((o) => ({ o, v: cost(o) })).sort((x, y) => x.v - y.v);
++  if (c.length < 3) return { best: c[0] ? c[0].o : 0, ok: false, ratio: 1 };
++  const med = c[Math.floor(c.length / 2)].v;
++  const r = med > 0 ? c[0].v / med : 1;
++  return { best: c[0].o, ok: r < ratio, ratio: r };
++}
++
++/** The whole verdict from the pairs: {seconds, differing, worst (the three worst: tick and patch), largest, verdict}. verdict: "drawn the same", "DIFFERS (reading void)" or, when the numbers are not calibrated, "not calibrated". Pure. */
++export function verdictOf(pairs, o = {}) {
++  const differing = pairs.filter((p) => p.differs);
++  const worst = [...pairs].sort((x, y) => y.patch - x.patch).slice(0, 3).map((p) => ({ tick: p.tick, patch: p.patch }));
++  const largest = pairs.reduce((m, p) => Math.max(m, p.patch), 0);
++  const failing = differing.length >= (o.failSeconds ?? FAIL_SECONDS);
++  const calibrated = o.calibrated ?? CALIBRATED;
++  return { seconds: pairs.length, differing: differing.length, worst, largest, verdict: failing ? (calibrated ? 'DIFFERS (reading void)' : 'not calibrated (it would read as DIFFERS)') : (calibrated ? 'drawn the same' : 'not calibrated (it would read as drawn the same)'), failing, calibrated };
++}
++
++const pad = (n, w) => String(n).padStart(w, '0');
++const load = (p) => decodePng(readFileSync(p));
++/** Paints a block of a picture (in memory) to black: the control that must differ. Pure on the copy it returns. */
++export function paint(img, x, y, w, h) {
++  const d = new Uint8Array(img.data);
++  for (let yy = Math.max(0, y); yy < Math.min(img.h, y + h); yy++) for (let xx = Math.max(0, x); xx < Math.min(img.w, x + w); xx++) { const i = (yy * img.w + xx) * 4; d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; }
++  return { w: img.w, h: img.h, data: d };
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  const a = process.argv.slice(2);
++  const opt = (k) => { const i = a.indexOf(k); return i >= 0 && i + 1 < a.length ? a[i + 1] : null; };
++  if (a.includes('--self-test')) { import('./picture-check-selftest.mjs').then((m) => m.run()).then((c) => process.exit(c)); } else main(a);
++}
++
++function main(a) {
++  const opt = (k) => { const i = a.indexOf(k); return i >= 0 && i + 1 < a.length ? a[i + 1] : null; };
++  const frames = opt('--frames'), ref = opt('--ref'), clipFile = opt('--clip');
++  if (!frames || !ref || !clipFile) { console.error('usage: picture-check.mjs --frames <folder> --ref <folder> --clip <clip.json> [--search 30] [--offset n] [--paint x,y,w,h]'); process.exit(2); }
++  let clip; try { clip = JSON.parse(readFileSync(clipFile, 'utf8')); } catch { console.error('picture-check: the clip file cannot be read'); process.exit(2); }
++  const from = Number(clip.matchFrom), search = Number(opt('--search') ?? 30);
++  const refs = readdirSync(ref).map((n) => /^ref-(\d+)\.png$/.exec(n)).filter(Boolean).map((m) => ({ tick: Number(m[1]), name: m[0] })).sort((x, y) => x.tick - y.tick);
++  const names = new Set(readdirSync(frames));
++  if (!Number.isFinite(from) || !refs.length) { console.log('could not compare: no reference pictures or no matchFrom'); process.exit(2); }
++  const box = opt('--paint') ? opt('--paint').split(',').map(Number) : null;
++  const frameAt = (idx) => { const n = `frame${pad(idx, 8)}.png`; return names.has(n) ? load(join(frames, n)) : null; };
++  const readRef = (r) => shrink(load(join(ref, r.name)));
++  const readFrame = (idx) => { const im = frameAt(idx); return im ? shrink(box ? paint(im, ...box) : im) : null; };
++  const first = load(join(ref, refs[0].name));
++  const sampleN = Math.min(12, refs.length), sample = Array.from({ length: sampleN }, (_, i) => refs[Math.floor(i * (refs.length - 1) / Math.max(1, sampleN - 1))]);
++  const sampleRefs = sample.map(readRef);
++  const offsets = []; for (let o = -search; o <= search; o++) offsets.push(o);
++  const cache = new Map();
++  const cost = (o) => { let s = 0, n = 0; sample.forEach((r, i) => { const key = from + o + r.tick; if (!cache.has(key)) cache.set(key, readFrame(key)); const f = cache.get(key); if (f) { s += meanDiff(f, sampleRefs[i]); n++; } }); return n ? s / n : Infinity; };
++  const given = opt('--offset');
++  const off = given !== null ? { best: Number(given), ok: Number.isFinite(Number(given)), ratio: 0, given: true } : pickOffset(offsets, cost);
++  const sizeOf = (im) => `${im.w}x${im.h}`;
++  const fr0 = frameAt(from + off.best + refs[0].tick);
++  console.log(`reference pictures: ${refs.length} (ticks ${refs[0].tick} to ${refs[refs.length - 1].tick}); the reference is ${sizeOf(first)}${fr0 ? `, the reading's ${sizeOf(fr0)}` : ''}`);
++  if (!fr0 || sizeOf(first) !== sizeOf(fr0)) { console.log('could not compare: the pictures are not of one size, or the reading has no frame there'); process.exit(2); }
++  console.log(off.given ? `offset: ${off.best} (given: the controls reuse the alignment of the reading itself)` : `offset search: best ${off.best} (cost ratio to the median offset ${off.ratio.toFixed(2)}; clearly best needs under ${OFFSET_RATIO})`);
++  if (!off.ok) { console.log('could not compare: no offset is clearly the best (the pictures are not of the same play, or it is too still to align)'); process.exit(2); }
++  const pairs = [];
++  for (const r of refs) {
++    const f = readFrame(from + off.best + r.tick);
++    if (!f) { pairs.push({ tick: r.tick, patch: 0, tiles: 0, differs: false, missing: true }); continue; }
++    pairs.push({ tick: r.tick, ...comparePair(f, readRef(r)) });
++  }
++  const miss = pairs.filter((p) => p.missing).length;
++  if (miss) { console.log(`could not compare: ${miss} of ${pairs.length} reading frames are missing`); process.exit(2); }
++  const v = verdictOf(pairs);
++  console.log(`seconds compared: ${v.seconds}; differing: ${v.differing}; the largest connected patch of differing tiles: ${v.largest}; the three worst ticks: ${v.worst.map((w) => `${w.tick} (${w.patch})`).join(', ')}`);
++  console.log(`numbers: tile ${TILE_DIFF}, patch ${PATCH_MIN} tiles, fail at ${FAIL_SECONDS} second(s); calibrated: ${v.calibrated}`);
++  console.log(`PICTURE CHECK: ${v.verdict}`);
++  process.exit(v.failing ? 1 : (v.calibrated ? 0 : 3));
++}

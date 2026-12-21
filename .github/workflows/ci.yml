@@ -216,6 +216,8 @@ jobs:
         run: node tools/flash/known-fails.mjs --check
       - name: 'Full safety read self-test (the reading order, the shards, a starved capture is no reading, the page; no browser)'
         run: node tools/flash/safety-read.mjs --self-test
+      - name: Picture check self-test (the scene comparison for a friend's reading, Legal RL-451, on made pictures; the same scene passes and each control must differ; no browser)
+        run: node tools/flash/picture-check.mjs --self-test
       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
       - name: Interim site self-test (the click-through, no autoplay, no skip link, Reduce flashing on by default, the expiry)
         run: node tools/site-interim-selftest.mjs
@@ -875,6 +877,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/flash/match_events.gd -- --self-test'
+      - name: Span events self-test (the G21 span of a Pile-On match from its saved file, Legal RL-463, the moments and the body kinds, the span in ticks, a finding when one is missing; made events and one short Pile-On match)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/flash/span_events.gd -- --self-test'
       - name: Stretch causes (a saved match replayed through the game scene ends on the same state, and its events, cuts and flash asks are read; about two minutes)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/flash/stretch_causes.gd -- --self-test'
       # One mode a run through the real main scene, by row name: start menu, players, start, a match, a result card, a rematch, the pause menu and the way back (A-MODES-08). A step that fails fails the job; a run with no result file does too.
