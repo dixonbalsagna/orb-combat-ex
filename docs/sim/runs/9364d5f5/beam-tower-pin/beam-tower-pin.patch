@@ -1,0 +1,38 @@
+diff --git a/sim/core/tools/beam_segments_check.gd b/sim/core/tools/beam_segments_check.gd
+index 67c4a1b..bfcd585 100644
+--- a/sim/core/tools/beam_segments_check.gd
++++ b/sim/core/tools/beam_segments_check.gd
+@@ -261,14 +261,21 @@ func _delta(a: Dictionary, b: Dictionary) -> Dictionary:
+ 	return {"ground": dd, "hp": dh, "fell": int(a.up) - int(b.up), "trees": int(a.trees) - int(b.trees)}
+ 
+ 
++## The tall-tower row's tower stands within this of the fight's plane, inside a stage 5 stream's carve (damageArea's radius about 430). Batch 2's
++## city-landmarks put another tower of the same height (4,875) first in the list, 1,605 off the plane, where the stream passes it by; main's,
++## 187.5 off, is still the one taken.
++const TALL_DZ: float = 300.0
++
++
+ ## Where the carve rows stand (seed 11's planet): the tallest building on the fight's plane that a blast may reach, with A's place `back` units before it at the height
+-## `over` above the ground there, or at the roof's height (over < 0) with air under him. {} when there is none at least minH tall.
+-func _site(back: float, over: float, minH: float) -> Dictionary:
++## `over` above the ground there, or at the roof's height (over < 0) with air under him. {} when there is none at least minH tall. maxDz: how far
++## off the plane its footprint may stand (a blast's reach unless asked).
++func _site(back: float, over: float, minH: float, maxDz: float = INF) -> Dictionary:
+ 	var S: SimState = _air(3000.0, 1200.0, true)
+ 	var best: Dictionary = {}
+ 	for i in range(S.buildings.size()):
+ 		var b = S.buildings[i]
+-		if not b.alive or WorldSettle.noTarget(b.landmark) or WorldStructures.dz(b) > WorldStructures.Z_REACH:   # on the fight's plane, where a blast reaches
++		if not b.alive or WorldSettle.noTarget(b.landmark) or WorldStructures.dz(b) > minf(WorldStructures.Z_REACH, maxDz):   # on the fight's plane, where a blast reaches
+ 			continue
+ 		var h: float = WorldStructures.curH(b)
+ 		var top: float = WorldStructures.baseY(S, b) + h
+@@ -552,7 +559,7 @@ func _run_all() -> void:
+ 		print("      carry-on: steered up, the stream turned %.1f deg and its carry-on spanned %.2f deg (%d points over %d lines); held, %.1f and %.2f (%d points over %d lines)" % [float(fan[0].turn), float(fan[0].spread), int(fan[0].n), int(fan[0].lines), float(fan[1].turn), float(fan[1].spread), int(fan[1].n), int(fan[1].lines)])
+ 		ok(float(fan[0].turn) >= 15.0 and float(fan[0].spread) <= cap and float(fan[0].spread) * 3.0 < float(fan[0].turn) and float(fan[1].spread) < 0.01 and int(fan[0].n) > 0 and absf(float(fan[0].n) - float(fan[1].n)) <= 0.25 * float(fan[1].n), "a turned stream's carry-on is one line, not a fan: it turned %.1f deg, its carry-on spans %.2f (at most %.2f, what the aim turns while the carry-on runs), with %d points against the held stream's %d" % [float(fan[0].turn), float(fan[0].spread), cap, int(fan[0].n), int(fan[1].n)])
+ 		ok(bool(steady.pokeCell) and bool(steady.pokeThru), "the places a stream has carved and its spent segments carving on are in the gameplay hash (%s, %s)" % [str(steady.pokeCell), str(steady.pokeThru)])
+-	var tall: Dictionary = _site(3000.0, -1.0, 600.0)   # at a tower's roof height, 3,000 before it
++	var tall: Dictionary = _site(3000.0, -1.0, 600.0, TALL_DZ)   # at a tower's roof height, 3,000 before it, on the stream's own line
+ 	if tall.is_empty():
+ 		ok(false, "the carve rows found a tower at least 600 tall on seed 11's planet")
+ 	else:

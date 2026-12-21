@@ -1,0 +1,11 @@
+#!/bin/sh
+# mkgates.sh: the beam-tower-pin park's gate record (Simulation, 2026-12-22).
+Y="$SP/bs"; O="$Y/out"
+tw() { echo "  $1: $(grep -h 'a tower .* tall, 3,000 off' "$O/$1.txt" | sed 's/^ *//')"; echo "    $(grep -h '^beam_segments_check:' "$O/$1.txt")"; }
+echo "beam-tower-pin (docs/sim/pending/beam-tower-pin), 2026-12-22. Trees: m = main 26f2c1be7; h = m + batch 2 (the EP's list, 19 patches, all applying); v1, v3, v5 = m + the first 1, 3, 5 of batch 2's World patches (flat-buildings, sea-buildings, city-landmarks, sea-cost, ground-buildings). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority. The pin: scripts/pin.py.txt."
+echo; echo "== Before the pin: beam_segments_check.gd --ci"; for t in m_bs h_bs v1_bs v3_bs v5_bs; do tw $t; done
+echo; echo "== Why (a debug print in scratch copies of v1 and v3: the row's tower, its distance off the plane, and the buildings between)"; for t in v1_dbg v3_dbg; do echo "  $t:"; grep -h "^DBG site" "$O/$t.txt" | sed 's/^/    /'; done
+echo; echo "== After the pin"; for t in m_bs2 h_bs2; do tw $t; done
+grep "^ok\|^FAIL" "$O/m_bs.txt" > "$Y/a.cmp"; grep "^ok\|^FAIL" "$O/m_bs2.txt" > "$Y/b.cmp"; echo "  main, before and after, every row's line: $(wc -l < "$Y/a.cmp") and $(wc -l < "$Y/b.cmp"), $(diff "$Y/a.cmp" "$Y/b.cmp" | grep -c '^<') differ"
+echo; echo "== CI's node-only data and sim steps (tools/ci-local.mjs --jobs data,sim) on a one-commit clone of 9364d5f50 with the patch"; grep -h "^ci-local:\|^---\|^exit" "$Y/cilocal.txt" | sed 's/^/  /'
+echo; echo "== Lanes"; cat "$Y/l0.log" "$Y/l1.log" "$Y/l2.log" "$Y/l3.log" | grep -v "QUEUE DONE"

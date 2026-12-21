@@ -1,0 +1,27 @@
+"""pin.py <tree>: beam_segments_check's tall-tower row stands on the stream's own line (Simulation, 2026-12-22, for batch 2)."""
+import sys
+p = sys.argv[1].rstrip("/") + "/sim/core/tools/beam_segments_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(a, b):
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:70])
+    s = s.replace(a, b)
+sub("## `over` above the ground there, or at the roof's height (over < 0) with air under him. {} when there is none at least minH tall.\nfunc _site(back: float, over: float, minH: float) -> Dictionary:\n",
+    "## `over` above the ground there, or at the roof's height (over < 0) with air under him. {} when there is none at least minH tall. maxDz: how far\n"
+    "## off the plane its footprint may stand (a blast's reach unless asked).\n"
+    "func _site(back: float, over: float, minH: float, maxDz: float = INF) -> Dictionary:\n")
+sub("\t\tif not b.alive or WorldSettle.noTarget(b.landmark) or WorldStructures.dz(b) > WorldStructures.Z_REACH:   # on the fight's plane, where a blast reaches\n",
+    "\t\tif not b.alive or WorldSettle.noTarget(b.landmark) or WorldStructures.dz(b) > minf(WorldStructures.Z_REACH, maxDz):   # on the fight's plane, where a blast reaches\n")
+sub("\tvar tall: Dictionary = _site(3000.0, -1.0, 600.0)   # at a tower's roof height, 3,000 before it\n",
+    "\tvar tall: Dictionary = _site(3000.0, -1.0, 600.0, TALL_DZ)   # at a tower's roof height, 3,000 before it, on the stream's own line\n")
+sub("func _site(back: float, over: float, minH: float, maxDz: float = INF) -> Dictionary:\n",
+    "func _site(back: float, over: float, minH: float, maxDz: float = INF) -> Dictionary:\n", )
+# the constant, just above _site's comment
+sub("## Where the carve rows stand (seed 11's planet):",
+    "## The tall-tower row's tower stands within this of the fight's plane, inside a stage 5 stream's carve (damageArea's radius about 430). Batch 2's\n"
+    "## city-landmarks put another tower of the same height (4,875) first in the list, 1,605 off the plane, where the stream passes it by; main's,\n"
+    "## 187.5 off, is still the one taken.\n"
+    "const TALL_DZ: float = 300.0\n\n\n"
+    "## Where the carve rows stand (seed 11's planet):")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("pin ok")
