@@ -628,7 +628,14 @@ try {
     const co = node('check-site-offline.mjs', ['--site', out, '--config', f]);
     check('the build after the kill switch is the holding page alone and passes the offline check', bo.status === 0 && co.status === 0 && !existsSync(join(out, 'play/index.pck')), (bo.stderr || co.stderr).slice(0, 300));
     const page = existsSync(join(out, 'index.html')) ? readFileSync(join(out, 'index.html'), 'utf8') : '';
-    check('after the kill switch the holding page says the build is offline again (Legal RL-171: "The playable build is offline for now." and "they are not fixed yet.")', page.includes('The playable build is offline for now.') && page.includes('they are not fixed yet.') && page.includes('There is no date for its return.') && !/fix them|fixing them/.test(page) && !page.includes('limited test build'));
+    check('after the kill switch the page says the game will be a desktop download (ADR 0016: no browser version; the words are Legal\'s to confirm)', page.includes('The game will be a desktop download.') && page.includes('It will not be a browser game') && page.includes('There is no date for it.') && !/fix them|fixing them|offline for now|limited test build/.test(page));
+    {   // ADR 0016: on Actions no playable site is ever built, and the offline check fails on an online config
+      writeFileSync(join(tmp, 'playable.json'), JSON.stringify(cfg(), null, 2) + '\n');
+      const act = spawnSync(process.execPath, [join(here, 'build-site.mjs'), '--web', web, '--out', join(tmp, 'site-act'), '--config', join(tmp, 'playable.json'), '--local'], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true' } });
+      check('ADR 0016: with GITHUB_ACTIONS set, build-site refuses a config that is not offline, even with --local', act.status === 1 && /ADR 0016/.test(act.stderr) && !existsSync(join(tmp, 'site-act/play/index.pck')), (act.stderr || act.stdout).slice(0, 300));
+      const co2 = node('check-site-offline.mjs', ['--site', out, '--config', join(tmp, 'playable.json')]);
+      check('ADR 0016: check-site-offline fails when site.json is not offline (it used to say "nothing to check")', co2.status === 1 && /ADR 0016/.test(co2.stderr), (co2.stderr || co2.stdout).slice(0, 300));
+    }
     check('the shipped words file is an empty draft, so a build from it is refused (the RL-136 text must not be used by accident)', real.draft === true && real.gate.blocks.length === 0 && !JSON.stringify(real).includes('fixing them') && build(join(tmp, 'site-realwords'), cfg({ notice: join(here, 'site-interim.json') }), []).status === 1);
     check('the same holding page is /bench/, /band/, /404.html and /play/ (no game, no link)', ['bench/index.html', 'band/index.html', '404.html', 'play/index.html'].every((p) => existsSync(join(out, p)) && readFileSync(join(out, p), 'utf8') === page));
   }

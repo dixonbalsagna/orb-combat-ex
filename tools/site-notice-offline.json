@@ -1,5 +1,5 @@
 {
-  "_why": "The words of the offline notice, in one place (Legal's RL-121 text, 2026-10-06; Legal may amend them). tools/build-site.mjs renders them as plain static HTML: no script, no external request, no tracking, no description or social meta, noindex. The working title is in the visible heading and the tab title only. Block kinds: h2 (a heading), p (a paragraph), small (a small paragraph), ul (a list of items).",
+  "_why": "The words of the public page, in one place (Legal's RL-121 text, 2026-10-06; Legal may amend them). 2026-12-21, ADR 0016: the page says the game will be a desktop download; DRAFT WORDS until Legal's row says otherwise (the RL-171 flash finding is out of this page because no game is on it: Legal's call). tools/build-site.mjs renders them as plain static HTML: no script, no external request, no tracking, no description or social meta, noindex. The working title is in the visible heading and the tab title only. Block kinds: h2 (a heading), p (a paragraph), small (a small paragraph), ul (a list of items).",
   "title": "Orb Combat EX (working title)",
   "blocks": [
     {
@@ -9,10 +9,10 @@
       "p": "A one-person project: Orb directs it and builds it with AI tools."
     },
     {
-      "h2": "The playable build is offline for now."
+      "h2": "The game will be a desktop download."
     },
     {
-      "p": "Our own automated check found some scenes that flash more often than the recommended limit of three times a second, and they are not fixed yet. No independent photosensitivity analyzer has been run. There is no date for its return."
+      "p": "Orb Combat EX is being made as a desktop game for Windows, Linux and macOS. It will not be a browser game, and there is nothing to play on this page. When there is a release, the download link will be here. There is no date for it."
     },
     {
       "h2": "Combos that build as you fight"

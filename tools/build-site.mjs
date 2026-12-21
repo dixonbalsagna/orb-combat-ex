@@ -56,6 +56,12 @@ if (typeof config.offline !== 'boolean') {
   process.exit(1);
 }
 
+// ADR 0016 (Orb, 2026-12-21): no browser version for players. On GitHub Actions no playable site is built, whatever site.json says, so no green CI can publish one.
+if (process.env.GITHUB_ACTIONS && config.offline !== true) {
+  console.error('error: ADR 0016: the game is a desktop download, not a browser game. tools/site.json must say "offline": true on Actions; a playable /play/ is never built there.');
+  process.exit(1);
+}
+
 rmSync(outDir, { recursive: true, force: true });
 mkdirSync(outDir, { recursive: true });
 

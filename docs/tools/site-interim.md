@@ -1,5 +1,7 @@
 # The interim playable site (Orb's word 2026-10-14; Legal's ruling RL-136, seven days)
 
+> **ADR 0016 (2026-12-21): retired.** No browser version for players; CI builds only the notice (the `site` job, `tools/site-takedown.mjs`) and `build-site.mjs` refuses a playable site on GitHub Actions. This page and the interim code stay as history until the cleanup in docs/tools/browser-retirement-plan.md. The public page's words are tools/site-notice-offline.json.
+
 Owner: Tools and Pipeline. For the EP, Legal and UI. Built the night of 2026-10-14; **not applied**: `tools/site.json` still says `"offline": true, "interim": null`.
 
 ## What it is

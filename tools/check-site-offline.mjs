@@ -1,6 +1,6 @@
 // Checks a built site against tools/site.json: with "offline": true the site directory must hold NO game (no .wasm, no .pck, no script, no manifest, no icon, nothing but the notice pages)
 // and each notice page must be exactly the plain page of tools/site-notice-offline.json (no <script>, no external address, noindex, no description, keywords, og: or twitter: tag). With
-// "offline": false it only says so and passes.
+// "offline": false it fails (ADR 0016: no browser version for players).
 //   node tools/check-site-offline.mjs --site <site dir> [--config <site.json>]
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative, sep } from 'node:path';
@@ -12,7 +12,8 @@ const site = opt('--site');
 if (!site) { console.error('usage: node tools/check-site-offline.mjs --site <site dir> [--config <site.json>]'); process.exit(2); }
 const root = resolve(site);
 const config = JSON.parse(readFileSync(resolve(opt('--config') || join(import.meta.dirname, 'site.json')), 'utf8'));
-if (!config.offline) { console.log('site check: tools/site.json is online; nothing to check here'); process.exit(0); }
+// ADR 0016 (Orb, 2026-12-21): no browser version for players, so an online site.json is a failure here, not "nothing to check".
+if (!config.offline) { console.error('site check FAILED: ADR 0016: tools/site.json is not offline. The game is a desktop download; run node tools/site-offline.mjs and commit tools/site.json.'); process.exit(1); }
 
 const problems = [];
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));

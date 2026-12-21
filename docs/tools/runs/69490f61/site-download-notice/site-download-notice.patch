@@ -1,0 +1,246 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6245a0469..d0236f5a8 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1583,80 +1583,26 @@ jobs:
+ 
+   # Builds the Pages site on every run, so a broken export shows up on pull requests
+   # and branches too. Only pushes to main (and manual runs on main) upload it.
++  # ADR 0016 (Orb, 2026-12-21): no browser version for players. The public page is the plain notice only: no Web export, no pinned build, no interim and no band prototype are
++  # built here any more. Guard: tools/site.json must say offline (site-offline.mjs --check fails otherwise), and the page's files are checked to hold no game. The page's words are
++  # tools/site-notice-offline.json. The same notice is takedown.yml's page.
+   site:
+-    name: Build site (Godot web export)
++    name: Build the public page (the desktop-download notice, no game)
+     runs-on: ubuntu-24.04
+     timeout-minutes: 20
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
+-      - uses: ./.github/actions/setup-godot
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+         with:
+-          web-templates: 'true'
+-      - name: Import project
+-        run: '"$GODOT" --headless --path . --import'
+-      # build_info.json (commit and commit date) for the feedback report; git-ignored, packed by the export's include_filter.
+-      - name: Write build_info.json
+-        run: node tools/write-build-info.mjs --commit "${GITHUB_SHA}"
+-      # The freeze breadcrumbs (docs/perf/phone-freeze-2026-10-26.md): local-only, folded into THIS checkout's Web preset only when tools/site.json says "crumbs": true; off otherwise (the step prints which).
+-      - name: Fold the freeze breadcrumbs into the Web preset (only when tools/site.json says so)
+-        run: node tools/site-crumbs.mjs --apply
+-      - name: Export Web (Compatibility, single-threaded)
+-        run: |
+-          mkdir -p "${RUNNER_TEMP}/web"
+-          "$GODOT" --headless --path . --export-release "Web" "${RUNNER_TEMP}/web/index.html"
+-      # Research's band prototype (a standalone project, research/band-proto), hosted at /band/. Throwaway: it is not
+-      # validated or tested, and build-site shares /play/'s engine files when they are identical.
+-      - name: Export the band prototype (Web)
+-        run: |
+-          "$GODOT" --headless --path research/band-proto --import
+-          mkdir -p "${RUNNER_TEMP}/band"
+-          "$GODOT" --headless --path research/band-proto --export-release "Web" "${RUNNER_TEMP}/band/index.html"
+-      # PINNED DEPLOY (docs/tools/site-interim.md): when the site is online (an interim, or a full release pass) its /play/ is the Web build of the commit the pass file RECORDED, not of
+-      # HEAD, so main keeps moving while the published game stays the measured one. HEAD's export above is still built and checked on every run. Offline: no pin, nothing changes.
+-      - name: Resolve the pinned commit (the recorded pass's, when the site is online)
+-        id: pin
+-        run: |
+-          # an online site with no usable record fails here, with the reason
+-          PIN=$(node tools/site-pin.mjs)
+-          echo "sha=$PIN" >> "$GITHUB_OUTPUT"
+-      - name: Export the pinned commit's Web build (same way as HEAD's)
+-        if: steps.pin.outputs.sha != ''
+-        run: node tools/site-pin.mjs --export "${RUNNER_TEMP}/pinned-web" --tree "${RUNNER_TEMP}/pinned-tree"
+-      - name: Assemble the site (/, /play/, /bench/, /band/; the plain notice only while tools/site.json says offline; the pinned build when online)
+-        env:
+-          PIN: ${{ steps.pin.outputs.sha }}
+-        run: |
+-          if [ -n "$PIN" ]; then
+-            node tools/build-site.mjs --web "${RUNNER_TEMP}/pinned-web" --out "${RUNNER_TEMP}/site" --commit "$PIN" --band "${RUNNER_TEMP}/band"
+-          else
+-            node tools/build-site.mjs --web "${RUNNER_TEMP}/web" --out "${RUNNER_TEMP}/site" --commit "${GITHUB_SHA}" --band "${RUNNER_TEMP}/band"
+-          fi
+-      # tools/site.json "template" (default standard): with "custom" the pin record must be complete and measured, and the built site's engine must be the pinned one; standard must not carry it (docs/tools/site-template.md).
+-      - name: Check the site's Web template (standard by default; custom only when pinned and measured)
+-        run: node tools/site-template.mjs --check --site "${RUNNER_TEMP}/site"
+-      # With "offline": true in tools/site.json the output must hold no game: no .wasm, no .pck, no script, only the notice pages. Fails the job if it does.
+-      - name: Check the offline site holds no game
+-        run: |
+-          node tools/check-site-offline.mjs --site "${RUNNER_TEMP}/site"
+-          if grep -q '"offline": true' tools/site.json; then
+-            if find "${RUNNER_TEMP}/site" \( -name '*.wasm' -o -name '*.pck' \) | grep -q .; then echo "an offline site holds a .wasm or .pck"; exit 1; fi
+-          fi
+-      # With an "interim" block in tools/site.json the playable site is built under Legal's interim terms. The check fails the job if the page autoplays, if any page or link leads
+-      # around the click-through, if Reduce flashing is not on by default in the shipped prefs, if the interim has expired or its words are a draft. Without the block it passes.
+-      - name: Check the interim site (click-through, no autoplay, no skip, Reduce flashing default, expiry)
+-        env:
+-          PIN: ${{ steps.pin.outputs.sha }}
+-        run: |
+-          # the shipped prefs and the feedback target are the pinned tree's, not HEAD's
+-          if [ -n "$PIN" ]; then ROOT="${RUNNER_TEMP}/pinned-tree"; else ROOT="."; fi
+-          node tools/check-site-interim.mjs --site "${RUNNER_TEMP}/site" --root "$ROOT"
+-      # The EXPORTED public build, run as a visitor's browser runs it (Legal RL-196): on a public hostname, with the words that start a run without the gate in the URL, the capture hook does not exist.
+-      # Only when the site is online with a pinned build (the holding page has no game).
+-      - name: Check the exported public build (no capture hook on a public hostname with ?flashcap=1)
+-        if: steps.pin.outputs.sha != ''
+-        run: node tools/check-site-hook.mjs --site "${RUNNER_TEMP}/site" --software --timeout 420
++          node-version: '24.19.0'
++      - name: The site stays offline (ADR 0016, no browser version)
++        run: node tools/site-offline.mjs --check
++      - name: Write the notice (no game files)
++        run: node tools/site-takedown.mjs --out "${RUNNER_TEMP}/site"
++      - name: Check the page holds no game
++        run: node tools/check-site-offline.mjs --site "${RUNNER_TEMP}/site"
+       - name: Upload the Pages artifact
+         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+diff --git a/docs/tools/site-interim.md b/docs/tools/site-interim.md
+index dc537c974..ab6574ebd 100644
+--- a/docs/tools/site-interim.md
++++ b/docs/tools/site-interim.md
+@@ -1,5 +1,7 @@
+ # The interim playable site (Orb's word 2026-10-14; Legal's ruling RL-136, seven days)
+ 
++> **ADR 0016 (2026-12-21): retired.** No browser version for players; CI builds only the notice (the `site` job, `tools/site-takedown.mjs`) and `build-site.mjs` refuses a playable site on GitHub Actions. This page and the interim code stay as history until the cleanup in docs/tools/browser-retirement-plan.md. The public page's words are tools/site-notice-offline.json.
++
+ Owner: Tools and Pipeline. For the EP, Legal and UI. Built the night of 2026-10-14; **not applied**: `tools/site.json` still says `"offline": true, "interim": null`.
+ 
+ ## What it is
+diff --git a/tools/build-site.mjs b/tools/build-site.mjs
+index 7be9f062f..f9b06c4f3 100644
+--- a/tools/build-site.mjs
++++ b/tools/build-site.mjs
+@@ -56,6 +56,12 @@ if (typeof config.offline !== 'boolean') {
+   process.exit(1);
+ }
+ 
++// ADR 0016 (Orb, 2026-12-21): no browser version for players. On GitHub Actions no playable site is built, whatever site.json says, so no green CI can publish one.
++if (process.env.GITHUB_ACTIONS && config.offline !== true) {
++  console.error('error: ADR 0016: the game is a desktop download, not a browser game. tools/site.json must say "offline": true on Actions; a playable /play/ is never built there.');
++  process.exit(1);
++}
++
+ rmSync(outDir, { recursive: true, force: true });
+ mkdirSync(outDir, { recursive: true });
+ 
+diff --git a/tools/check-site-offline.mjs b/tools/check-site-offline.mjs
+index a536d155a..6171848ab 100644
+--- a/tools/check-site-offline.mjs
++++ b/tools/check-site-offline.mjs
+@@ -1,6 +1,6 @@
+ // Checks a built site against tools/site.json: with "offline": true the site directory must hold NO game (no .wasm, no .pck, no script, no manifest, no icon, nothing but the notice pages)
+ // and each notice page must be exactly the plain page of tools/site-notice-offline.json (no <script>, no external address, noindex, no description, keywords, og: or twitter: tag). With
+-// "offline": false it only says so and passes.
++// "offline": false it fails (ADR 0016: no browser version for players).
+ //   node tools/check-site-offline.mjs --site <site dir> [--config <site.json>]
+ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+ import { join, resolve, relative, sep } from 'node:path';
+@@ -12,7 +12,8 @@ const site = opt('--site');
+ if (!site) { console.error('usage: node tools/check-site-offline.mjs --site <site dir> [--config <site.json>]'); process.exit(2); }
+ const root = resolve(site);
+ const config = JSON.parse(readFileSync(resolve(opt('--config') || join(import.meta.dirname, 'site.json')), 'utf8'));
+-if (!config.offline) { console.log('site check: tools/site.json is online; nothing to check here'); process.exit(0); }
++// ADR 0016 (Orb, 2026-12-21): no browser version for players, so an online site.json is a failure here, not "nothing to check".
++if (!config.offline) { console.error('site check FAILED: ADR 0016: tools/site.json is not offline. The game is a desktop download; run node tools/site-offline.mjs and commit tools/site.json.'); process.exit(1); }
+ 
+ const problems = [];
+ const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index fc07cd27a..c0de3f95f 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -41,7 +41,7 @@
+     "net-8": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-03: the trial desync row on p120, split from net-7 (30.8 for both profiles on 30f9c097): expected about 18; with the field desync pair from net-4 (16 min on run 50678041990): expected about 20 (to be measured on the first run)", "runs": "50678041990" },
+     "webrtc": { "limitMin": 15, "budgetMin": 10, "measuredMin": "new 2026-12-20: the add-on's fetch, check and load; about 3 expected, plus about 3 for Netcode's two-game run (part c: its late pastes wait 10, 30 and 60 s)", "runs": "none yet" },
+     "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "seven shards, balanced again on 2026-12-17 from the step times of runs 49974360817, 49990815470 and 50006471084 (tools/world-checks.json seconds): each shard 718 to 720 s of checks by the sums (12 minutes), so about 13 with the set-up; those runs, with the old split, took the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5); the first run on the new split measures it", "runs": "49974360817, 49990815470, 50006471084" },
+-    "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
++    "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0 with the Web export (run 45069273235); since ADR 0016 (2026-12-21) it writes the notice only: under 1 expected, to be measured on the first run", "runs": "45069273235" },
+     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }
+   }
+ }
+diff --git a/tools/site-interim-selftest.mjs b/tools/site-interim-selftest.mjs
+index 993964400..edc3f64d4 100644
+--- a/tools/site-interim-selftest.mjs
++++ b/tools/site-interim-selftest.mjs
+@@ -628,7 +628,14 @@ try {
+     const co = node('check-site-offline.mjs', ['--site', out, '--config', f]);
+     check('the build after the kill switch is the holding page alone and passes the offline check', bo.status === 0 && co.status === 0 && !existsSync(join(out, 'play/index.pck')), (bo.stderr || co.stderr).slice(0, 300));
+     const page = existsSync(join(out, 'index.html')) ? readFileSync(join(out, 'index.html'), 'utf8') : '';
+-    check('after the kill switch the holding page says the build is offline again (Legal RL-171: "The playable build is offline for now." and "they are not fixed yet.")', page.includes('The playable build is offline for now.') && page.includes('they are not fixed yet.') && page.includes('There is no date for its return.') && !/fix them|fixing them/.test(page) && !page.includes('limited test build'));
++    check('after the kill switch the page says the game will be a desktop download (ADR 0016: no browser version; the words are Legal\'s to confirm)', page.includes('The game will be a desktop download.') && page.includes('It will not be a browser game') && page.includes('There is no date for it.') && !/fix them|fixing them|offline for now|limited test build/.test(page));
++    {   // ADR 0016: on Actions no playable site is ever built, and the offline check fails on an online config
++      writeFileSync(join(tmp, 'playable.json'), JSON.stringify(cfg(), null, 2) + '\n');
++      const act = spawnSync(process.execPath, [join(here, 'build-site.mjs'), '--web', web, '--out', join(tmp, 'site-act'), '--config', join(tmp, 'playable.json'), '--local'], { encoding: 'utf8', env: { ...process.env, GITHUB_ACTIONS: 'true' } });
++      check('ADR 0016: with GITHUB_ACTIONS set, build-site refuses a config that is not offline, even with --local', act.status === 1 && /ADR 0016/.test(act.stderr) && !existsSync(join(tmp, 'site-act/play/index.pck')), (act.stderr || act.stdout).slice(0, 300));
++      const co2 = node('check-site-offline.mjs', ['--site', out, '--config', join(tmp, 'playable.json')]);
++      check('ADR 0016: check-site-offline fails when site.json is not offline (it used to say "nothing to check")', co2.status === 1 && /ADR 0016/.test(co2.stderr), (co2.stderr || co2.stdout).slice(0, 300));
++    }
+     check('the shipped words file is an empty draft, so a build from it is refused (the RL-136 text must not be used by accident)', real.draft === true && real.gate.blocks.length === 0 && !JSON.stringify(real).includes('fixing them') && build(join(tmp, 'site-realwords'), cfg({ notice: join(here, 'site-interim.json') }), []).status === 1);
+     check('the same holding page is /bench/, /band/, /404.html and /play/ (no game, no link)', ['bench/index.html', 'band/index.html', '404.html', 'play/index.html'].every((p) => existsSync(join(out, p)) && readFileSync(join(out, p), 'utf8') === page));
+   }
+diff --git a/tools/site-notice-offline.json b/tools/site-notice-offline.json
+index de68a2a55..ba38ccc4b 100644
+--- a/tools/site-notice-offline.json
++++ b/tools/site-notice-offline.json
+@@ -1,5 +1,5 @@
+ {
+-  "_why": "The words of the offline notice, in one place (Legal's RL-121 text, 2026-10-06; Legal may amend them). tools/build-site.mjs renders them as plain static HTML: no script, no external request, no tracking, no description or social meta, noindex. The working title is in the visible heading and the tab title only. Block kinds: h2 (a heading), p (a paragraph), small (a small paragraph), ul (a list of items).",
++  "_why": "The words of the public page, in one place (Legal's RL-121 text, 2026-10-06; Legal may amend them). 2026-12-21, ADR 0016: the page says the game will be a desktop download; DRAFT WORDS until Legal's row says otherwise (the RL-171 flash finding is out of this page because no game is on it: Legal's call). tools/build-site.mjs renders them as plain static HTML: no script, no external request, no tracking, no description or social meta, noindex. The working title is in the visible heading and the tab title only. Block kinds: h2 (a heading), p (a paragraph), small (a small paragraph), ul (a list of items).",
+   "title": "Orb Combat EX (working title)",
+   "blocks": [
+     {
+@@ -9,10 +9,10 @@
+       "p": "A one-person project: Orb directs it and builds it with AI tools."
+     },
+     {
+-      "h2": "The playable build is offline for now."
++      "h2": "The game will be a desktop download."
+     },
+     {
+-      "p": "Our own automated check found some scenes that flash more often than the recommended limit of three times a second, and they are not fixed yet. No independent photosensitivity analyzer has been run. There is no date for its return."
++      "p": "Orb Combat EX is being made as a desktop game for Windows, Linux and macOS. It will not be a browser game, and there is nothing to play on this page. When there is a release, the download link will be here. There is no date for it."
+     },
+     {
+       "h2": "Combos that build as you fight"
+diff --git a/tools/site-offline.mjs b/tools/site-offline.mjs
+index 8d29fbe3f..5d991eebc 100644
+--- a/tools/site-offline.mjs
++++ b/tools/site-offline.mjs
+@@ -1,7 +1,6 @@
+ // The kill switch: takes the playable site down in ONE command (Legal's RL-136 condition 4).
+ //   node tools/site-offline.mjs [--config <site.json>] [--check]
+-// Sets "offline": true, "approved": null and "interim": null in tools/site.json, so the next build is the plain holding page of tools/site-notice-offline.json ("The playable build is
+-// offline for now.", "... they are not fixed yet.", "There is no date for its return.": Legal's RL-171 words, restored by being offline, not by an edit) and nothing else (the full-set path and the interim both end). Commit and push the file to publish it. --check only reports the state (exit 0 when the site is offline, 1 when it is not). Idempotent.
++// Sets "offline": true, "approved": null and "interim": null in tools/site.json, so the next build is the plain page of tools/site-notice-offline.json ("The game will be a desktop download.", "It will not be a browser game", "There is no date for it.": the words under ADR 0016, 2026-12-21) and nothing else (the full-set path and the interim both end). Commit and push the file to publish it. --check only reports the state (exit 0 when the site is offline, 1 when it is not). Idempotent.
+ import { readFileSync, writeFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+ 
+@@ -14,8 +13,8 @@ const c = JSON.parse(raw);
+ // the words the holding page will say are the offline file's; a kill switch that would publish other words fails before it changes anything
+ const NOTICE = JSON.parse(readFileSync(join(import.meta.dirname, 'site-notice-offline.json'), 'utf8'));
+ const said = JSON.stringify(NOTICE);
+-for (const w of ['The playable build is offline for now.', 'they are not fixed yet.', 'There is no date for its return.']) {
+-  if (!said.includes(w)) { console.error(`site-offline: tools/site-notice-offline.json does not say "${w}" (Legal's RL-171 words, docs/legal/page-fixed-lines.md): not changing anything`); process.exit(3); }
++for (const w of ['The game will be a desktop download.', 'It will not be a browser game', 'There is no date for it.']) {
++  if (!said.includes(w)) { console.error(`site-offline: tools/site-notice-offline.json does not say "${w}" (the page's words under ADR 0016): not changing anything`); process.exit(3); }
+ }
+ const offline = c.offline === true && (c.approved === null || c.approved === undefined) && !c.interim;
+ if (args.includes('--check')) {
+@@ -29,4 +28,4 @@ c.approved = null;
+ c.interim = null;
+ const out = JSON.stringify(c, null, 2) + '\n';
+ writeFileSync(file, crlf ? out.replace(/\n/g, '\r\n') : out);
+-console.log(`site: taken OFFLINE (${file}); it was ${was}. The holding page will say "The playable build is offline for now." and "... they are not fixed yet.". Commit and push tools/site.json to publish it.`);
++console.log(`site: taken OFFLINE (${file}); it was ${was}. The page will say "The game will be a desktop download.". Commit and push tools/site.json to publish it.`);
+diff --git a/tools/site.json b/tools/site.json
+index 815b6e777..5ea9d9f49 100644
+--- a/tools/site.json
++++ b/tools/site.json
+@@ -1,5 +1,5 @@
+ {
+-  "_why": "The one switch for what the public site serves. \"offline\": true publishes only the plain notice (tools/site-notice.json), as /, /play/, /bench/, /band/ and 404.html, and copies nothing of the web export. To bring the playable site back: set \"offline\" to false AND \"approved\" to the date of Orb's word, with a recorded full-set pass of the pixel check for the commit (tools/flash/release-pass.json); build-site.mjs refuses to build the playable site otherwise. CI exports and checks the build either way. Orb's order, 2026-10-06. INTERIM (Orb's word 2026-10-14, Legal's interim terms): set \"offline\": false, \"approved\" to the date, and \"interim\": {\"legal\": \"RL-<n>\", \"approved\": \"<date>\", \"expires\": \"<date>\", \"notice\": \"site-interim.json\"} to build the playable site behind a click-through without a recorded full-set pass (docs/tools/site-interim.md); tools/check-site-interim.mjs gates it in CI. \"interim\": null is the full-set path above, unchanged.",
++  "_why": "The one switch for what the public site serves. \"offline\": true publishes only the plain notice (tools/site-notice.json), as /, /play/, /bench/, /band/ and 404.html, and copies nothing of the web export. To bring the playable site back: set \"offline\" to false AND \"approved\" to the date of Orb's word, with a recorded full-set pass of the pixel check for the commit (tools/flash/release-pass.json); build-site.mjs refuses to build the playable site otherwise. CI exports and checks the build either way. Orb's order, 2026-10-06. ADR 0016 (Orb, 2026-12-21): the browser version is retired for good; \"offline\" stays true, build-site refuses anything else on GitHub Actions, and check-site-offline fails on it. INTERIM (Orb's word 2026-10-14, Legal's interim terms): set \"offline\": false, \"approved\" to the date, and \"interim\": {\"legal\": \"RL-<n>\", \"approved\": \"<date>\", \"expires\": \"<date>\", \"notice\": \"site-interim.json\"} to build the playable site behind a click-through without a recorded full-set pass (docs/tools/site-interim.md); tools/check-site-interim.mjs gates it in CI. \"interim\": null is the full-set path above, unchanged.",
+   "offline": true,
+   "approved": null,
+   "interim": null,

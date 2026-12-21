@@ -2,6 +2,8 @@
 
 Owner: Legal and IP Compliance. 2026-10-22. For Marketing's page, UI's gate and Tools' word-for-word checks (RL-166). These replace the "fixed parts" in `docs/marketing/public-page-drafts.md`. The gate and the page's flash box carry the **same words**. Spelling follows Orb's rule (p03). A screen, not legal advice.
 
+> **Since 2026-12-21 (RL-465, ADR 0016) the public page carries no game and no flash notice.** Its words are the addendum at the end of this file; the browser-page words below (the flash box, the lock line, the gate's buttons, the page order, the three RL-171 holding phrases) are history. They return, reworded, with a download page (`public-download-needs.md`).
+
 ## One change beyond spelling: the fix promise
 Addendum 11's words say "we are working to fix them". **Orb paused flash work on 2026-10-18**, so that sentence is no longer true as a statement of present work. A public notice must be true on the day. The honest version is **"and they are not fixed yet."** It is also what Orb's renewal records. If flash work restarts, "we are working to fix them" may come back. This change goes in the same commit as the spelling change and the check update.
 
@@ -113,3 +115,10 @@ Conditions: the network paragraph is true only while the link behaves as RL-338 
 ## Addendum (2026-12-03, RL-364): the locked line on network pages in an unlocked build
 A build locked for everything keeps the line ending "in this version". A build that is not locked, where Reduce flashing is held only for network play, shows this instead, word for word:
 > Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.
+
+## Addendum (2026-12-21, RL-465): the public page under ADR 0016 (no browser version)
+Tools' words, cleared as worded; they replace the RL-171 offline words (heading, flash paragraph) in `tools/site-notice-offline.json`:
+> **The game will be a desktop download.**
+> Orb Combat EX is being made as a desktop game for Windows, Linux and macOS. It will not be a browser game, and there is nothing to play on this page. When there is a release, the download link will be here. There is no date for it.
+
+Kept word for word: the title "Orb Combat EX (working title)"; the AI-made disclosure (RL-305's wording); "Features described here are in development and may change."; "This page collects and sends no personal data. It is hosted on GitHub Pages, which keeps its own server logs."; the issues contact line. The flash finding is not on this page because the page offers nothing to play (RL-465 gives the reason); it returns on the download page and at first start before any link goes up. Conditions: no "free", "soon", "coming", date, price, "safe" or "tested" and no link to a file until Legal has a row on the download page's words; Tools' word-for-word check holds the heading, "It will not be a browser game" and "There is no date for it".

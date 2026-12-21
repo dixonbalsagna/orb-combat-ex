@@ -1583,80 +1583,26 @@ jobs:
 
   # Builds the Pages site on every run, so a broken export shows up on pull requests
   # and branches too. Only pushes to main (and manual runs on main) upload it.
+  # ADR 0016 (Orb, 2026-12-21): no browser version for players. The public page is the plain notice only: no Web export, no pinned build, no interim and no band prototype are
+  # built here any more. Guard: tools/site.json must say offline (site-offline.mjs --check fails otherwise), and the page's files are checked to hold no game. The page's words are
+  # tools/site-notice-offline.json. The same notice is takedown.yml's page.
   site:
-    name: Build site (Godot web export)
+    name: Build the public page (the desktop-download notice, no game)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-godot
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          web-templates: 'true'
-      - name: Import project
-        run: '"$GODOT" --headless --path . --import'
-      # build_info.json (commit and commit date) for the feedback report; git-ignored, packed by the export's include_filter.
-      - name: Write build_info.json
-        run: node tools/write-build-info.mjs --commit "${GITHUB_SHA}"
-      # The freeze breadcrumbs (docs/perf/phone-freeze-2026-10-26.md): local-only, folded into THIS checkout's Web preset only when tools/site.json says "crumbs": true; off otherwise (the step prints which).
-      - name: Fold the freeze breadcrumbs into the Web preset (only when tools/site.json says so)
-        run: node tools/site-crumbs.mjs --apply
-      - name: Export Web (Compatibility, single-threaded)
-        run: |
-          mkdir -p "${RUNNER_TEMP}/web"
-          "$GODOT" --headless --path . --export-release "Web" "${RUNNER_TEMP}/web/index.html"
-      # Research's band prototype (a standalone project, research/band-proto), hosted at /band/. Throwaway: it is not
-      # validated or tested, and build-site shares /play/'s engine files when they are identical.
-      - name: Export the band prototype (Web)
-        run: |
-          "$GODOT" --headless --path research/band-proto --import
-          mkdir -p "${RUNNER_TEMP}/band"
-          "$GODOT" --headless --path research/band-proto --export-release "Web" "${RUNNER_TEMP}/band/index.html"
-      # PINNED DEPLOY (docs/tools/site-interim.md): when the site is online (an interim, or a full release pass) its /play/ is the Web build of the commit the pass file RECORDED, not of
-      # HEAD, so main keeps moving while the published game stays the measured one. HEAD's export above is still built and checked on every run. Offline: no pin, nothing changes.
-      - name: Resolve the pinned commit (the recorded pass's, when the site is online)
-        id: pin
-        run: |
-          # an online site with no usable record fails here, with the reason
-          PIN=$(node tools/site-pin.mjs)
-          echo "sha=$PIN" >> "$GITHUB_OUTPUT"
-      - name: Export the pinned commit's Web build (same way as HEAD's)
-        if: steps.pin.outputs.sha != ''
-        run: node tools/site-pin.mjs --export "${RUNNER_TEMP}/pinned-web" --tree "${RUNNER_TEMP}/pinned-tree"
-      - name: Assemble the site (/, /play/, /bench/, /band/; the plain notice only while tools/site.json says offline; the pinned build when online)
-        env:
-          PIN: ${{ steps.pin.outputs.sha }}
-        run: |
-          if [ -n "$PIN" ]; then
-            node tools/build-site.mjs --web "${RUNNER_TEMP}/pinned-web" --out "${RUNNER_TEMP}/site" --commit "$PIN" --band "${RUNNER_TEMP}/band"
-          else
-            node tools/build-site.mjs --web "${RUNNER_TEMP}/web" --out "${RUNNER_TEMP}/site" --commit "${GITHUB_SHA}" --band "${RUNNER_TEMP}/band"
-          fi
-      # tools/site.json "template" (default standard): with "custom" the pin record must be complete and measured, and the built site's engine must be the pinned one; standard must not carry it (docs/tools/site-template.md).
-      - name: Check the site's Web template (standard by default; custom only when pinned and measured)
-        run: node tools/site-template.mjs --check --site "${RUNNER_TEMP}/site"
-      # With "offline": true in tools/site.json the output must hold no game: no .wasm, no .pck, no script, only the notice pages. Fails the job if it does.
-      - name: Check the offline site holds no game
-        run: |
-          node tools/check-site-offline.mjs --site "${RUNNER_TEMP}/site"
-          if grep -q '"offline": true' tools/site.json; then
-            if find "${RUNNER_TEMP}/site" \( -name '*.wasm' -o -name '*.pck' \) | grep -q .; then echo "an offline site holds a .wasm or .pck"; exit 1; fi
-          fi
-      # With an "interim" block in tools/site.json the playable site is built under Legal's interim terms. The check fails the job if the page autoplays, if any page or link leads
-      # around the click-through, if Reduce flashing is not on by default in the shipped prefs, if the interim has expired or its words are a draft. Without the block it passes.
-      - name: Check the interim site (click-through, no autoplay, no skip, Reduce flashing default, expiry)
-        env:
-          PIN: ${{ steps.pin.outputs.sha }}
-        run: |
-          # the shipped prefs and the feedback target are the pinned tree's, not HEAD's
-          if [ -n "$PIN" ]; then ROOT="${RUNNER_TEMP}/pinned-tree"; else ROOT="."; fi
-          node tools/check-site-interim.mjs --site "${RUNNER_TEMP}/site" --root "$ROOT"
-      # The EXPORTED public build, run as a visitor's browser runs it (Legal RL-196): on a public hostname, with the words that start a run without the gate in the URL, the capture hook does not exist.
-      # Only when the site is online with a pinned build (the holding page has no game).
-      - name: Check the exported public build (no capture hook on a public hostname with ?flashcap=1)
-        if: steps.pin.outputs.sha != ''
-        run: node tools/check-site-hook.mjs --site "${RUNNER_TEMP}/site" --software --timeout 420
+          node-version: '24.19.0'
+      - name: The site stays offline (ADR 0016, no browser version)
+        run: node tools/site-offline.mjs --check
+      - name: Write the notice (no game files)
+        run: node tools/site-takedown.mjs --out "${RUNNER_TEMP}/site"
+      - name: Check the page holds no game
+        run: node tools/check-site-offline.mjs --site "${RUNNER_TEMP}/site"
       - name: Upload the Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
