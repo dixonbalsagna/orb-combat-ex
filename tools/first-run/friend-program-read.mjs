@@ -102,7 +102,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(`after "${s.what}": ${pick(s.frame + 2)}; against the last frame: ${cmp.changed} per cent of the screen's cells differ, the last is ${cmp.median === null ? 'n/a' : cmp.median} times as bright where this one has light`);
     }
     // a timeline: every so many frames, how much of the screen changed since the sample before (numbers only), so a screen that stops changing, or changes to another one, shows where
-    const every = Math.max(120, Math.ceil(all.length / 50));
+    const every = Math.max(60, Math.ceil(all.length / 70));
     let prev = null;
     for (let i = 0; i < all.length; i += every) {
       const im = decodePng(readFileSync(join(dir, all[i]))), m = measureFrame(im), c = cellMeans(im);

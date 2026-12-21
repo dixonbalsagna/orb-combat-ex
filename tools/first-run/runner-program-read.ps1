@@ -31,6 +31,9 @@ public static class RunnerRead {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
 }
 '@
 
@@ -54,13 +57,22 @@ function Alive { $script:p.Refresh(); return -not $script:p.HasExited }
 function Need-Alive([string]$what) { if (-not (Alive)) { throw "the program closed $what (see game.txt and game-err.txt)" } }
 # one line a minute while waiting, so a run that is stopped or cancelled still says where it was (probe round 1 waited 85 minutes after the card closed and left no word): frames written, the newest picture's id, the program's processor time and memory
 $script:lastPulse = Get-Date
+# READ ONLY: whose window is in front (its process id and title), to tell a game that has been left without focus from one that is waiting. It touches no window.
+function ForegroundInfo {
+  $h = [RunnerRead]::GetForegroundWindow(); [uint32]$wp = 0
+  [void][RunnerRead]::GetWindowThreadProcessId($h, [ref]$wp)
+  $sb = New-Object System.Text.StringBuilder 120
+  [void][RunnerRead]::GetWindowText($h, $sb, 120)
+  $who = if ($wp -eq $script:p.Id) { 'the game' } else { 'NOT the game' }
+  return ("in front: process {0} ({1}), title '{2}'" -f $wp, $who, $sb.ToString())
+}
 function Pulse([string]$where) {
   if (((Get-Date) - $script:lastPulse).TotalSeconds -lt 60) { return }
   $script:lastPulse = Get-Date
   $script:p.Refresh()
   $cpu = if ($script:p.HasExited) { 'exited' } else { [int]$script:p.TotalProcessorTime.TotalSeconds }
   $mem = if ($script:p.HasExited) { 0 } else { [int]($script:p.WorkingSet64 / 1MB) }
-  Write-Host "    pulse (${where}): frames $(Count), newest picture $((Newest).Substring(0, [Math]::Min(8, (Newest).Length))), program processor seconds $cpu, memory $mem MB, second $([int]((Get-Date) - $started).TotalSeconds)"
+  Write-Host "    pulse (${where}): frames $(Count), newest picture $((Newest).Substring(0, [Math]::Min(8, (Newest).Length))), program processor seconds $cpu, memory $mem MB, $(ForegroundInfo), second $([int]((Get-Date) - $started).TotalSeconds)"
 }
 function Over-Time { return ((Get-Date) - $started).TotalSeconds -gt $MaxSeconds }
 function Focus {
@@ -113,9 +125,16 @@ function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{};
 # one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
 function Pattern {
   # the guided first match's first hint is "Fly" (docs: ui/data/reads.json hints.b1), and in probe round 5 the match sat almost still for 12 seconds of game time with the attack keys alone: so the pattern flies first, with the keyboard's own move keys (WASD), dodges, then attacks
+  # probe round 7: the match changed 12 per cent of its cells at its start and then NOTHING for a thousand frames: the fighter may simply have flown up into the empty sky (the pattern only went up). It now comes back down as far as it went up, and each part says where it is (a step line with the frame), so the timeline can be read against the keys.
+  Step 'pattern: flying right'
   Key-Down 'D'; Wait-Frames 90; Key-Up 'D'; Wait-Frames 10
-  Key-Down 'W'; Key-Down 'D'; Wait-Frames 60; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
-  Key-Down 'A'; Wait-Frames 60; Key-Up 'A'; Wait-Frames 10
+  Step 'pattern: up and right'
+  Key-Down 'W'; Key-Down 'D'; Wait-Frames 40; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
+  Step 'pattern: down'
+  Key-Down 'S'; Wait-Frames 40; Key-Up 'S'; Wait-Frames 10
+  Step 'pattern: back left'
+  Key-Down 'A'; Wait-Frames 90; Key-Up 'A'; Wait-Frames 10
+  Step 'pattern: attacks'
   Tap 'SPACE'; Wait-Frames 30
   Tap 'J'; Wait-Frames 20
   Tap 'J'; Wait-Frames 20

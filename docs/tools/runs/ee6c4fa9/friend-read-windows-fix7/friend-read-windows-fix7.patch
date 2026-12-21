@@ -1,0 +1,83 @@
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index cab436a6f..0c9296012 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -88,7 +88,7 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
+   const keys = table ? [...table[1].matchAll(/(\w+)\s*=\s*0x([0-9A-Fa-f]+)/g)].map((m) => `${m[1]}=${m[2].toUpperCase()}`).sort() : [];
+   check('(3) the keys it may press are exactly the ordinary ones: Enter, Escape, the four arrows, W A S D, Space, J K L E Q (and with their real virtual-key codes)', keys.join() === ['A=41', 'D=44', 'DOWN=28', 'E=45', 'ENTER=0D', 'ESC=1B', 'J=4A', 'K=4B', 'L=4C', 'LEFT=25', 'Q=51', 'RIGHT=27', 'S=53', 'SPACE=20', 'UP=26', 'W=57'].join(), keys.join());
+   check('the script presses only through its own key table, only after focusing its own process, and the window is the one of the process it started', /function Vk[\s\S]*?not one of the ordinary keys/.test(psCode) && /keybd_event\(\(Vk \$name\)/.test(psCode) && (psCode.match(/keybd_event/g) || []).length === 3 && /\$script:p\.MainWindowHandle/.test(psCode) && /\$p = Start-Process -FilePath \$Exe/.test(psCode));
+-  check('it stops only the process it started, by its id, and uses no SendKeys, no taskkill, no process by name and no other window', /Stop-Process -Id \$p\.Id -Force/.test(psCode) && !/SendKeys|taskkill|Get-Process -Name|Stop-Process -Name|FindWindow|EnumWindows|GetForegroundWindow/i.test(psCode) && (psCode.match(/Stop-Process/g) || []).length === 1);
++  check('it stops only the process it started, by its id, and uses no SendKeys, no taskkill, no process by name and no other window', /Stop-Process -Id \$p\.Id -Force/.test(psCode) && !/SendKeys|taskkill|Get-Process -Name|Stop-Process -Name|FindWindow|EnumWindows|SetWindowPos|MoveWindow|CloseWindow|SendMessage|PostMessage/i.test(psCode) && (psCode.match(/GetForegroundWindow/g) || []).length === 2 && /function ForegroundInfo \{[\s\S]*?GetForegroundWindow\(\)[\s\S]*?\n\}/.test(psCode) && (psCode.match(/\[RunnerRead\]::SetForegroundWindow\(\$h\)/g) || []).length === 1 && (psCode.match(/Stop-Process/g) || []).length === 1);
+   check('it opens no network connection and runs nothing but the one program it is given', !/Invoke-WebRequest|Invoke-RestMethod|Net\.WebClient|curl|Start-BitsTransfer|Invoke-Expression|\biex\b|New-PSSession|Enter-PSSession/i.test(psCode) && (psCode.match(/Start-Process/g) || []).length === 1);
+   check('the program is started as a first start, with the movie writer on, the window size asked, no sound, and nothing that skips the warning', /--write-movie/.test(psCode) && /--resolution', \$Size/.test(psCode) && /--audio-driver', 'Dummy'/.test(psCode) && !/--skip|--bench|--frames=|dev[_-]?key|capture[_-]?hook/i.test(psCode));
+ }
+diff --git a/tools/first-run/friend-program-read.mjs b/tools/first-run/friend-program-read.mjs
+index a5572fed7..cc9e98638 100644
+--- a/tools/first-run/friend-program-read.mjs
++++ b/tools/first-run/friend-program-read.mjs
+@@ -102,7 +102,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+       console.log(`after "${s.what}": ${pick(s.frame + 2)}; against the last frame: ${cmp.changed} per cent of the screen's cells differ, the last is ${cmp.median === null ? 'n/a' : cmp.median} times as bright where this one has light`);
+     }
+     // a timeline: every so many frames, how much of the screen changed since the sample before (numbers only), so a screen that stops changing, or changes to another one, shows where
+-    const every = Math.max(120, Math.ceil(all.length / 50));
++    const every = Math.max(60, Math.ceil(all.length / 70));
+     let prev = null;
+     for (let i = 0; i < all.length; i += every) {
+       const im = decodePng(readFileSync(join(dir, all[i]))), m = measureFrame(im), c = cellMeans(im);
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index 4c5d8c9d8..8d2260e5e 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -31,6 +31,9 @@ public static class RunnerRead {
+   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
++  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
++  [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
++  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+ }
+ '@
+ 
+@@ -54,13 +57,22 @@ function Alive { $script:p.Refresh(); return -not $script:p.HasExited }
+ function Need-Alive([string]$what) { if (-not (Alive)) { throw "the program closed $what (see game.txt and game-err.txt)" } }
+ # one line a minute while waiting, so a run that is stopped or cancelled still says where it was (probe round 1 waited 85 minutes after the card closed and left no word): frames written, the newest picture's id, the program's processor time and memory
+ $script:lastPulse = Get-Date
++# READ ONLY: whose window is in front (its process id and title), to tell a game that has been left without focus from one that is waiting. It touches no window.
++function ForegroundInfo {
++  $h = [RunnerRead]::GetForegroundWindow(); [uint32]$wp = 0
++  [void][RunnerRead]::GetWindowThreadProcessId($h, [ref]$wp)
++  $sb = New-Object System.Text.StringBuilder 120
++  [void][RunnerRead]::GetWindowText($h, $sb, 120)
++  $who = if ($wp -eq $script:p.Id) { 'the game' } else { 'NOT the game' }
++  return ("in front: process {0} ({1}), title '{2}'" -f $wp, $who, $sb.ToString())
++}
+ function Pulse([string]$where) {
+   if (((Get-Date) - $script:lastPulse).TotalSeconds -lt 60) { return }
+   $script:lastPulse = Get-Date
+   $script:p.Refresh()
+   $cpu = if ($script:p.HasExited) { 'exited' } else { [int]$script:p.TotalProcessorTime.TotalSeconds }
+   $mem = if ($script:p.HasExited) { 0 } else { [int]($script:p.WorkingSet64 / 1MB) }
+-  Write-Host "    pulse (${where}): frames $(Count), newest picture $((Newest).Substring(0, [Math]::Min(8, (Newest).Length))), program processor seconds $cpu, memory $mem MB, second $([int]((Get-Date) - $started).TotalSeconds)"
++  Write-Host "    pulse (${where}): frames $(Count), newest picture $((Newest).Substring(0, [Math]::Min(8, (Newest).Length))), program processor seconds $cpu, memory $mem MB, $(ForegroundInfo), second $([int]((Get-Date) - $started).TotalSeconds)"
+ }
+ function Over-Time { return ((Get-Date) - $started).TotalSeconds -gt $MaxSeconds }
+ function Focus {
+@@ -113,9 +125,16 @@ function Moving { $f = Files; if ($f.Length -lt 12) { return $false }; $d = @{};
+ # one turn of player one's fixed pattern (the keyboard's own: J light, K heavy, L signature, hold E to charge, hold Q with a strike arrow and let go: a beam)
+ function Pattern {
+   # the guided first match's first hint is "Fly" (docs: ui/data/reads.json hints.b1), and in probe round 5 the match sat almost still for 12 seconds of game time with the attack keys alone: so the pattern flies first, with the keyboard's own move keys (WASD), dodges, then attacks
++  # probe round 7: the match changed 12 per cent of its cells at its start and then NOTHING for a thousand frames: the fighter may simply have flown up into the empty sky (the pattern only went up). It now comes back down as far as it went up, and each part says where it is (a step line with the frame), so the timeline can be read against the keys.
++  Step 'pattern: flying right'
+   Key-Down 'D'; Wait-Frames 90; Key-Up 'D'; Wait-Frames 10
+-  Key-Down 'W'; Key-Down 'D'; Wait-Frames 60; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
+-  Key-Down 'A'; Wait-Frames 60; Key-Up 'A'; Wait-Frames 10
++  Step 'pattern: up and right'
++  Key-Down 'W'; Key-Down 'D'; Wait-Frames 40; Key-Up 'W'; Key-Up 'D'; Wait-Frames 10
++  Step 'pattern: down'
++  Key-Down 'S'; Wait-Frames 40; Key-Up 'S'; Wait-Frames 10
++  Step 'pattern: back left'
++  Key-Down 'A'; Wait-Frames 90; Key-Up 'A'; Wait-Frames 10
++  Step 'pattern: attacks'
+   Tap 'SPACE'; Wait-Frames 30
+   Tap 'J'; Wait-Frames 20
+   Tap 'J'; Wait-Frames 20
