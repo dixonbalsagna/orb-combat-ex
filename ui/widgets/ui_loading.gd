@@ -40,14 +40,15 @@ static func plan(vp: Vector2, s: float, dp: float, safe: Rect2, st: Dictionary) 
 	var track := Rect2(cx - bar_w * 0.5, top + UiText.height(fs) + gap, bar_w, bar_h)
 	var fill := Rect2(track.position, Vector2(track.size.x * progress, track.size.y))
 	var back := Rect2(cx - btn_w * 0.5, track.end.y + gap2, btn_w, tm)
+	var back_on: bool = float(st.get("progress", 0.0)) < 1.0   # a full bar is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
 	var back_pos := Vector2(cx, back.position.y + (tm + UiText.ascent(bfs) - (UiText.height(bfs) - UiText.ascent(bfs))) * 0.5)
 	var fits: bool = tw <= area.size.x - 32.0 and area.encloses(track) and area.encloses(back) and area.encloses(Rect2(cx - tw * 0.5, top, tw, UiText.height(fs))) and UiText.width(back_text, bfs) <= btn_w
-	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}
+	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_on": back_on, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}
 
 
 ## Whether a point is on the Back button.
 static func hit_back(p: Dictionary, pos: Vector2) -> bool:
-	return (p["back"] as Rect2).has_point(pos)
+	return bool(p.get("back_on", true)) and (p["back"] as Rect2).has_point(pos)
 
 
 static func vp_rect(vp: Vector2, safe: Rect2) -> Rect2:
@@ -59,7 +60,7 @@ static func vp_rect(vp: Vector2, safe: Rect2) -> Rect2:
 
 ## What the picture depends on: the line, the percent and where the bar and button are.
 static func sig(p: Dictionary) -> Array:
-	return [str(p["line"]), int(float(p["progress"]) * 100.0), int((p["track"] as Rect2).position.x), int((p["track"] as Rect2).position.y), int((p["track"] as Rect2).size.x), int((p["back"] as Rect2).position.y), int((p["back"] as Rect2).size.x)]
+	return [str(p["line"]), int(float(p["progress"]) * 100.0), int((p["track"] as Rect2).position.x), int((p["track"] as Rect2).position.y), int((p["track"] as Rect2).size.x), int((p["back"] as Rect2).position.y), int((p["back"] as Rect2).size.x), int(bool(p.get("back_on", true)))]
 
 
 ## The screen: the menu's dark ground, the line in the dim ink, the track in a thin edge and the fill in ink, and the Back button in the same edge and ink. Steady shapes only.
@@ -73,6 +74,9 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 	var fill: Rect2 = p["fill"]
 	if fill.size.x > 1.0:
 		UiIcons.rrect(ci, fill.grow_individual(-1.0, -1.0, -1.0, -1.0) if fill.size.x > 3.0 else fill, rr * 0.8, Color(UiLook.col(UiLook.INK), 0.95), Color(0, 0, 0, 0), 0.0)
+	if not bool(p.get("back_on", true)):
+		UiText.no_outline = false
+		return   # the button is not drawn while the match builds (nothing moves: the line and the bar stay where they were)
 	var back: Rect2 = p["back"]
 	UiIcons.rrect(ci, back, minf(back.size.y * 0.3, 14.0), Color(UiLook.col(UiLook.SCRIM), 0.9), Color(UiLook.col(UiLook.EDGE), 0.55), 1.5)
 	UiText.draw(ci, str(p["back_text"]), p["back_pos"], int(p["back_fs"]), Color(UiLook.col(UiLook.INK)), 0)

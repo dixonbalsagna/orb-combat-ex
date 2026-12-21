@@ -1,0 +1,87 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 24232513..ceb7abec 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3090,7 +3090,7 @@ func show_loading(phase: String, progress: float) -> void:
+ 	_l_loading.update_sig(UiLoading.sig(loading_plan()))
+ 
+ 
+-## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest.
++## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest. Only while the planet is being made (bar under full): once it is made and the match is built, the press does nothing.
+ func _loading_input(event: InputEvent) -> void:
+ 	var back := false
+ 	if event is InputEventKey:
+@@ -3099,7 +3099,7 @@ func _loading_input(event: InputEvent) -> void:
+ 		back = event.pressed and event.button_index == JOY_BUTTON_B
+ 	elif event is InputEventMouseButton:
+ 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
+-	if back:
++	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
+ 		loading_back_requested.emit()
+ 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
+ 		get_viewport().set_input_as_handled()
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index a9bc1dc8..11d8d626 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -12034,6 +12034,19 @@ func _loading_rules() -> void:
+ 	_ok(backs[0] == 2, "loading: a pad's A, a click on the corner and a click on the bar do not go back")
+ 	hud._unhandled_input(click.call((bp["back"] as Rect2).get_center()))
+ 	_ok(backs[0] == 3, "loading: a click or tap on the Back button asks to go back")
++	# The match's own build (a full bar: the planet is made, Start was pressed): there is no Back. Esc, B and a click on the old button's place do nothing, nothing opens over the match, and the button is not drawn.
++	hud.show_start_menu(false)
++	hud.hide_photo_notice(false)   # Start's own close (not _menu_start: it files the choices and marks the first match played, which later rules read); Orb's LAN copy 790c2477: B pressed just after Start opened the list of modes over the match being built
++	hud.show_loading("match", 1.0)
++	var bp_full: Dictionary = hud.loading_plan()
++	hud._unhandled_input(key.call(KEY_ESCAPE))
++	hud._unhandled_input(jb)
++	hud._unhandled_input(click.call((bp_full["back"] as Rect2).get_center()))
++	_ok(backs[0] == 3 and hud.is_loading() and not hud.is_start_menu_open() and not hud.is_pause_menu_open(), "loading: while the match builds (bar full) Esc, a pad's B and a click do not go back, and no menu opens over the match")
++	_ok(not bool(bp_full["back_on"]) and not UiLoading.hit_back(bp_full, (bp_full["back"] as Rect2).get_center()) and UiLoading.sig(bp_full) != UiLoading.sig(UiLoading.plan(hud.layout.vp, hud.layout.s, hud.dp, hud.layout.safe, {"phase": "match", "progress": 0.999})), "loading: the full bar has no Back button (not drawn, not hit), and just under full it has")
++	hud.show_loading("ring", 0.99)
++	hud._unhandled_input(key.call(KEY_ESCAPE))
++	_ok(backs[0] == 4, "loading: still making the planet (under a full bar) Esc goes back")
+ 	hud.show_loading("rivers", 0.5)
+ 	var sg1 = hud._l_loading.sig
+ 	hud.show_loading("rivers", 0.5)
+diff --git a/ui/widgets/ui_loading.gd b/ui/widgets/ui_loading.gd
+index 3a6e6271..0919ff4a 100644
+--- a/ui/widgets/ui_loading.gd
++++ b/ui/widgets/ui_loading.gd
+@@ -40,14 +40,15 @@ static func plan(vp: Vector2, s: float, dp: float, safe: Rect2, st: Dictionary)
+ 	var track := Rect2(cx - bar_w * 0.5, top + UiText.height(fs) + gap, bar_w, bar_h)
+ 	var fill := Rect2(track.position, Vector2(track.size.x * progress, track.size.y))
+ 	var back := Rect2(cx - btn_w * 0.5, track.end.y + gap2, btn_w, tm)
++	var back_on: bool = float(st.get("progress", 0.0)) < 1.0   # a full bar is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
+ 	var back_pos := Vector2(cx, back.position.y + (tm + UiText.ascent(bfs) - (UiText.height(bfs) - UiText.ascent(bfs))) * 0.5)
+ 	var fits: bool = tw <= area.size.x - 32.0 and area.encloses(track) and area.encloses(back) and area.encloses(Rect2(cx - tw * 0.5, top, tw, UiText.height(fs))) and UiText.width(back_text, bfs) <= btn_w
+-	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}
++	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_on": back_on, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}
+ 
+ 
+ ## Whether a point is on the Back button.
+ static func hit_back(p: Dictionary, pos: Vector2) -> bool:
+-	return (p["back"] as Rect2).has_point(pos)
++	return bool(p.get("back_on", true)) and (p["back"] as Rect2).has_point(pos)
+ 
+ 
+ static func vp_rect(vp: Vector2, safe: Rect2) -> Rect2:
+@@ -59,7 +60,7 @@ static func vp_rect(vp: Vector2, safe: Rect2) -> Rect2:
+ 
+ ## What the picture depends on: the line, the percent and where the bar and button are.
+ static func sig(p: Dictionary) -> Array:
+-	return [str(p["line"]), int(float(p["progress"]) * 100.0), int((p["track"] as Rect2).position.x), int((p["track"] as Rect2).position.y), int((p["track"] as Rect2).size.x), int((p["back"] as Rect2).position.y), int((p["back"] as Rect2).size.x)]
++	return [str(p["line"]), int(float(p["progress"]) * 100.0), int((p["track"] as Rect2).position.x), int((p["track"] as Rect2).position.y), int((p["track"] as Rect2).size.x), int((p["back"] as Rect2).position.y), int((p["back"] as Rect2).size.x), int(bool(p.get("back_on", true)))]
+ 
+ 
+ ## The screen: the menu's dark ground, the line in the dim ink, the track in a thin edge and the fill in ink, and the Back button in the same edge and ink. Steady shapes only.
+@@ -73,6 +74,9 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
+ 	var fill: Rect2 = p["fill"]
+ 	if fill.size.x > 1.0:
+ 		UiIcons.rrect(ci, fill.grow_individual(-1.0, -1.0, -1.0, -1.0) if fill.size.x > 3.0 else fill, rr * 0.8, Color(UiLook.col(UiLook.INK), 0.95), Color(0, 0, 0, 0), 0.0)
++	if not bool(p.get("back_on", true)):
++		UiText.no_outline = false
++		return   # the button is not drawn while the match builds (nothing moves: the line and the bar stay where they were)
+ 	var back: Rect2 = p["back"]
+ 	UiIcons.rrect(ci, back, minf(back.size.y * 0.3, 14.0), Color(UiLook.col(UiLook.SCRIM), 0.9), Color(UiLook.col(UiLook.EDGE), 0.55), 1.5)
+ 	UiText.draw(ci, str(p["back_text"]), p["back_pos"], int(p["back_fs"]), Color(UiLook.col(UiLook.INK)), 0)

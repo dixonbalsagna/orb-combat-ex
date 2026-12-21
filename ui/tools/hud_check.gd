@@ -12034,6 +12034,19 @@ func _loading_rules() -> void:
 	_ok(backs[0] == 2, "loading: a pad's A, a click on the corner and a click on the bar do not go back")
 	hud._unhandled_input(click.call((bp["back"] as Rect2).get_center()))
 	_ok(backs[0] == 3, "loading: a click or tap on the Back button asks to go back")
+	# The match's own build (a full bar: the planet is made, Start was pressed): there is no Back. Esc, B and a click on the old button's place do nothing, nothing opens over the match, and the button is not drawn.
+	hud.show_start_menu(false)
+	hud.hide_photo_notice(false)   # Start's own close (not _menu_start: it files the choices and marks the first match played, which later rules read); Orb's LAN copy 790c2477: B pressed just after Start opened the list of modes over the match being built
+	hud.show_loading("match", 1.0)
+	var bp_full: Dictionary = hud.loading_plan()
+	hud._unhandled_input(key.call(KEY_ESCAPE))
+	hud._unhandled_input(jb)
+	hud._unhandled_input(click.call((bp_full["back"] as Rect2).get_center()))
+	_ok(backs[0] == 3 and hud.is_loading() and not hud.is_start_menu_open() and not hud.is_pause_menu_open(), "loading: while the match builds (bar full) Esc, a pad's B and a click do not go back, and no menu opens over the match")
+	_ok(not bool(bp_full["back_on"]) and not UiLoading.hit_back(bp_full, (bp_full["back"] as Rect2).get_center()) and UiLoading.sig(bp_full) != UiLoading.sig(UiLoading.plan(hud.layout.vp, hud.layout.s, hud.dp, hud.layout.safe, {"phase": "match", "progress": 0.999})), "loading: the full bar has no Back button (not drawn, not hit), and just under full it has")
+	hud.show_loading("ring", 0.99)
+	hud._unhandled_input(key.call(KEY_ESCAPE))
+	_ok(backs[0] == 4, "loading: still making the planet (under a full bar) Esc goes back")
 	hud.show_loading("rivers", 0.5)
 	var sg1 = hud._l_loading.sig
 	hud.show_loading("rivers", 0.5)

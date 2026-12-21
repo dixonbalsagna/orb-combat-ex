@@ -3090,7 +3090,7 @@ func show_loading(phase: String, progress: float) -> void:
 	_l_loading.update_sig(UiLoading.sig(loading_plan()))
 
 
-## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest.
+## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest. Only while the planet is being made (bar under full): once it is made and the match is built, the press does nothing.
 func _loading_input(event: InputEvent) -> void:
 	var back := false
 	if event is InputEventKey:
@@ -3099,7 +3099,7 @@ func _loading_input(event: InputEvent) -> void:
 		back = event.pressed and event.button_index == JOY_BUTTON_B
 	elif event is InputEventMouseButton:
 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
-	if back:
+	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
 		loading_back_requested.emit()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
