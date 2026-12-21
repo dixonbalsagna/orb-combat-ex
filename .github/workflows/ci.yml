@@ -1495,6 +1495,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200'
       - name: Two-process ENet match, the trial setup, negative control (a perturbed joiner must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200 --negative-control'
+      - name: Rollback desync on Pile-On's 13 bodies (Orb's Pile-On setup for two, two seeds, state hashes every 30 ticks, LAN and p120; about 70 s; Netcode's snapshot cuts)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
+      - name: Rollback desync on Pile-On's 13 bodies, negative control (a planted break must be caught on p120 and far; about 100 s)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=pileon --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
       # LAN discovery over real UDP sockets (docs/net/lan-v1.md): a host on 127.0.0.1 and a joiner on 127.0.0.2, port 47101 and the one after it, no outside service. CI only: never on Orb's PC (a firewall prompt).
       - name: LAN discovery over UDP (a joiner lists the hosting PC's game once, then the two port-taken failures are provoked for the log check; CI only, it opens two ports)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/discovery_check.gd'
