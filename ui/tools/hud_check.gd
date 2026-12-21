@@ -4405,7 +4405,7 @@ func _keyboard_words_rules() -> void:
 	_kw_row("prompt.keys_remap_defensive_toggle", [dft % "J, K, L and I", dft % "F, G, R and V", dft % "F, G, R and V", dft % "H, M, U and comma"])
 	for suffix in ["", "_toggle"]:
 		var mv: String = UiData.t("prompt.keys_remap_manoeuvre" + suffix)
-		_ok(mv.contains("the attack keys zip in and out") and not mv.contains("face button"), "keyboard words: the manoeuvre stance's help%s names the attack keys, no face buttons" % suffix)
+		_ok(mv.contains("the attack keys zip in and out") and not mv.contains("face button"), "keyboard words: the maneuver stance's help%s names the attack keys, no face buttons" % suffix)
 	# The beam struggle push help: player one's and player two's rows, on each layout (the doc's "UI's five gaps", 3).
 	var nm := "A change takes effect at the start of the next match."
 	var solo := "%s: tap the one toward them (the easiest). Attack keys: press %s (harder). " + nm
@@ -7657,7 +7657,7 @@ func _energy_rules() -> void:
 	for preset in ["arena", "kb-solo", "kb-shared-p1", "kb-shared-p2"]:
 		all_hold = all_hold and lab.call(preset, "hold") == "Energy (hold)" and lab.call(preset, "toggle") == "Energy (toggle)"
 	_ok(all_hold and lab.call("simple-pad", "hold") == "", "energy: the legend says Energy (hold) on Arena and every keyboard layout, (toggle) for a player who set it, and Simple (the game picks) has no energy row")
-	# Hold or toggle for guard, the manoeuvre stance and charging (Controls' hold_style): the legend says toggle for the player who chose it, and only for them.
+	# Hold or toggle for guard, the maneuver stance and charging (Controls' hold_style): the legend says toggle for the player who chose it, and only for them.
 	var rlab := func(preset: String, act: String, sty: Dictionary) -> String:
 		for r in UiHints.rows(m, preset, "hold", sty):
 			if str(r["acts"][0]) == act:
@@ -7677,7 +7677,7 @@ func _energy_rules() -> void:
 	var s2: Dictionary = UiHints.styles(m_p2, sp)
 	_ok(s1["guard"] == "hold" and s1["power"] == "toggle" and s1["dodge"] == "hold" and s1["mode"] == "toggle" and s2["guard"] == "toggle" and s2["dodge"] == "toggle" and s2["power"] == "hold" and s2["transform"] == "toggle", "hold or toggle: each player's own options pick their words (player two reads the _p2 ones)")
 	_ok(UiHints.sig(m, 1.0, "arena", "hold", false, false, {"guard": "hold"}) != UiHints.sig(m, 1.0, "arena", "hold", false, false, {"guard": "toggle"}), "hold or toggle: the legend redraws when the style changes")
-	_ok(UiStance.legend(1, true) == "Defensive (toggle)" and UiStance.legend(3, true) == "Charging (toggle)" and UiStance.legend(4, true) == "Manoeuvre (toggle)" and UiStance.legend(2, true) == "Energy (toggle)" and UiStance.legend(1, false) == "Defensive (hold)", "hold or toggle: the stance legend has its toggle words too")
+	_ok(UiStance.legend(1, true) == "Defensive (toggle)" and UiStance.legend(3, true) == "Charging (toggle)" and UiStance.legend(4, true) == "Maneuver (toggle)" and UiStance.legend(2, true) == "Energy (toggle)" and UiStance.legend(1, false) == "Defensive (hold)", "hold or toggle: the stance legend has its toggle words too")
 	var po := {"energy_style": "hold", "energy_style_p2": "toggle"}
 	var m1 := UiFighterModel.new()
 	m1.slot = 1
@@ -8015,7 +8015,7 @@ func _stance_badge_rules() -> void:
 		masks_ok = masks_ok and int(row["mask"]) == UiStance.MASKS[i] and UiStance.id(i) == order[i]
 		words.append(UiStance.word(i))
 	_ok(cells_ok and masks_ok, "stances: every stance has a name for X, Y, A and B and the mask the intent carries (0, 1, 2, 4, 8)")
-	_ok(words == ["MARTIAL", "DEFENSIVE", "ENERGY", "CHARGING", "MANOEUVRE"] and UiStance.cell(0, "b") == "Signature" and UiStance.cell(1, "x") == "Check" and UiStance.cell(4, "x") == "Zip strike" and UiStance.title(2) == "Energy arts", "stances: the badge words and the cells of section 10 of the melee notes")
+	_ok(words == ["MARTIAL", "DEFENSIVE", "ENERGY", "CHARGING", "MANEUVER"] and UiStance.cell(0, "b") == "Signature" and UiStance.cell(1, "x") == "Check" and UiStance.cell(4, "x") == "Zip strike" and UiStance.title(2) == "Energy arts", "stances: the badge words and the cells of section 10 of the melee notes")
 	_ok(UiStance.kind_of_mask(0) == 0 and UiStance.kind_of_mask(1) == 1 and UiStance.kind_of_mask(2) == 2 and UiStance.kind_of_mask(4) == 3 and UiStance.kind_of_mask(8) == 4 and UiStance.kind_of_mask(10) == 4 and UiStance.kind_of_mask(3) == 1 and UiStance.kind_of_mask(9) == 4 and UiStance.kind_of_mask(12) == 3, "stances: a held mask reads as a stance (RT dominates, then LT; a hybrid reads as its newer button)")
 	var cols := {}
 	for i in range(5):
@@ -8034,7 +8034,7 @@ func _stance_badge_rules() -> void:
 	await process_frame
 	await process_frame
 	layer.queue_free()
-	_ok(drawn["n"] >= 1, "stances: the five stance icons draw (and an unknown kind falls back to the manoeuvre icon)")
+	_ok(drawn["n"] >= 1, "stances: the five stance icons draw (and an unknown kind falls back to the maneuver icon)")
 	# The plate carries the badge for BOTH fighters, the rival's always, and it follows the mask.
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -8352,7 +8352,7 @@ func _key_help_rules() -> void:
 		return out
 	_ok(hold_words.call("hold") == ["Guard (hold)", "Energy (hold)", "Power (hold)", "Dodge, sprint"] and hold_words.call("toggle")[1] == "Energy (toggle)", "legend: a stance button keeps its old word until its stance is live (the energy one says hold or toggle by the player's setting)")
 	set_live.call([true, true, true, true, true])
-	_ok(hold_words.call("hold") == ["Defensive (hold)", "Energy (hold)", "Charging (hold)", "Manoeuvre (hold)"] and hold_words.call("toggle")[1] == "Energy (toggle)", "legend: live stances name their buttons (Defensive, Energy, Charging, Manoeuvre)")
+	_ok(hold_words.call("hold") == ["Defensive (hold)", "Energy (hold)", "Charging (hold)", "Maneuver (hold)"] and hold_words.call("toggle")[1] == "Energy (toggle)", "legend: live stances name their buttons (Defensive, Energy, Charging, Maneuver)")
 	var specials_in := func() -> bool:
 		for r in UiHints.rows(m, "arena"):
 			if (r["acts"] as Array).size() > 1:
@@ -8385,9 +8385,9 @@ func _key_help_rules() -> void:
 	m.stance_kind_t = 0.0
 	_ok(UiHints.legend_alpha(m, "auto", false, 40.0) == 0.0, "legend: an AI fighter has none")
 	m.ai = false
-	# The finisher telegraph answers in the five-stance model (Game Design): a launch the defensive stance, a melee the manoeuvre stance, a beam the signature.
+	# The finisher telegraph answers in the five-stance model (Game Design): a launch the defensive stance, a melee the maneuver stance, a beam the signature.
 	var ctr: Dictionary = UiData.stances().get("_counters", {})
-	_ok(ctr.get("launch", {}).get("kind") == "defensive" and ctr.get("melee", {}).get("kind") == "manoeuvre" and ctr.get("beam", {}).get("kind") == "signature" and str(ctr["launch"]["word"]) == "the defensive stance" and str(ctr["melee"]["word"]) == "the manoeuvre stance" and str(ctr["beam"]["word"]) == "the signature", "telegraph: the chip's answers come from data: LAUNCH the defensive stance, MELEE the manoeuvre stance, BEAM the signature")
+	_ok(ctr.get("launch", {}).get("kind") == "defensive" and ctr.get("melee", {}).get("kind") == "manoeuvre" and ctr.get("beam", {}).get("kind") == "signature" and str(ctr["launch"]["word"]) == "the defensive stance" and str(ctr["melee"]["word"]) == "the maneuver stance" and str(ctr["beam"]["word"]) == "the signature", "telegraph: the chip's answers come from data: LAUNCH the defensive stance, MELEE the maneuver stance, BEAM the signature")
 	var thub := _hub()
 	var tlay := UiLayout.new()
 	tlay.compute(Vector2(1920, 1080), false)
@@ -8496,8 +8496,8 @@ func _stances_page_rules() -> void:
 		for nt in stp["notes"]:
 			s += " ".join(nt["lines"]) + " | "
 		return s
-	_ok(str(notes_of.call(st)).begins_with("Hold Shift (defensive), Q (energy), E (charging) or Space (manoeuvre) to change stance. Let go and you are back in martial arts.") and not str(notes_of.call(st)).contains("Tap a stance button"), "stances page: the line under the table names the player's own keys (the solo keyboard), and has no touch line")
-	_ok(str(notes_of.call(pa["stances"])).begins_with("Hold LB (defensive), RB (energy), RT (charging) or LT (manoeuvre) to change stance.") and str(notes_of.call(p2["stances"])).begins_with("Hold ; (defensive), O (energy), / (charging) or . (manoeuvre) to change stance."), "stances page: and the pad's buttons on Arena, and player two's keys on a shared keyboard")
+	_ok(str(notes_of.call(st)).begins_with("Hold Shift (defensive), Q (energy), E (charging) or Space (maneuver) to change stance. Let go and you are back in martial arts.") and not str(notes_of.call(st)).contains("Tap a stance button"), "stances page: the line under the table names the player's own keys (the solo keyboard), and has no touch line")
+	_ok(str(notes_of.call(pa["stances"])).begins_with("Hold LB (defensive), RB (energy), RT (charging) or LT (maneuver) to change stance.") and str(notes_of.call(p2["stances"])).begins_with("Hold ; (defensive), O (energy), / (charging) or . (maneuver) to change stance."), "stances page: and the pad's buttons on Arena, and player two's keys on a shared keyboard")
 	# A narrow screen: one stance at a time, with five tabs.
 	var narrow_ok := true
 	var narrow_info := ""
@@ -8511,7 +8511,7 @@ func _stances_page_rules() -> void:
 		narrow_info += "%s:%s " % [cs[0], sn["mode"]]
 	_ok(narrow_ok, "stances page narrow (360x640, 390x844, 750x1334, 1170x2532): five tabs of at least a touch target, the held stance's tab selected, its four rows, and it fits (%s)" % narrow_info)
 	var pt: Dictionary = _stances_plan(Vector2(360, 640), 1.0, false, "kb-solo", {"held": 0, "tab": 4})
-	_ok(int(pt["stances"]["sel"]) == 4 and cell_words.call(pt["stances"], 4) == ["Light", "Heavy", "Action", "Big blow"] and (pt["stances"]["title"] as Dictionary)["text"] == "Manoeuvre", "stances page narrow: choosing a tab shows that stance (its full name, and its real words while it is not live)")
+	_ok(int(pt["stances"]["sel"]) == 4 and cell_words.call(pt["stances"], 4) == ["Light", "Heavy", "Action", "Big blow"] and (pt["stances"]["title"] as Dictionary)["text"] == "Maneuver", "stances page narrow: choosing a tab shows that stance (its full name, and its real words while it is not live)")
 	set_live.call([true, true, true, true, true])
 	var pt2: Dictionary = _stances_plan(Vector2(360, 640), 1.0, false, "kb-solo", {"held": 0, "tab": 4})
 	_ok(cell_words.call(pt2["stances"], 4) == ["Zip strike", "Zip heavy", "Zip tackle", "Terrain art"] and str((pt2["stances"]["notes"] as Array)[0]["lines"][0]).begins_with("Dodge, boost"), "stances page narrow: a live stance shows its names and its one line")
@@ -8569,7 +8569,7 @@ func _stances_page_rules() -> void:
 	_ok(ct_head.contains("Energy stance (hold; Settings can make it a toggle)") and ct_head.contains("Guard (hold)") and ct_head.contains("Power (hold to charge)") and not ct_head.contains("Defensive stance"), "controls page: a stance's button is named for its stance once the stance is live (energy now), and keeps the old word until then")
 	set_live.call([true, true, true, true, true])
 	var ct_live: String = controls_text.call()
-	_ok(ct_live.contains("Defensive stance (hold)") and ct_live.contains("Charging stance (hold to charge)") and ct_live.contains("Manoeuvre stance (hold), dodge (tap)"), "controls page: and all four once they are live")
+	_ok(ct_live.contains("Defensive stance (hold)") and ct_live.contains("Charging stance (hold to charge)") and ct_live.contains("Maneuver stance (hold), dodge (tap)"), "controls page: and all four once they are live")
 	set_live.call(head_flags)
 	var legacy := false
 	for pg in pages:
@@ -8606,7 +8606,7 @@ func _stances_page_rules() -> void:
 	hud.set_option("charge_style", "toggle")
 	hud.set_option("manoeuvre_style", "toggle")
 	hud.set_option("energy_style", "toggle")
-	_ok(str(row_of.call("guard")["help"]) == str(ht["guard"]) and str(row_of.call("power")["help"]) == str(ht["power"]) and str(row_of.call("dodge")["help"]) == str(ht["dodge"]) and str(row_of.call("mode")["help"]) == str(UiStance.remap_words("mode", true)["help"]) and str(row_of.call("mode")["help"]).begins_with("Press for energy") and str(ht["guard"]).begins_with("Press"), "remap toggle: a player whose guard, power, manoeuvre and energy are toggles reads Press, not Hold, in their helps")
+	_ok(str(row_of.call("guard")["help"]) == str(ht["guard"]) and str(row_of.call("power")["help"]) == str(ht["power"]) and str(row_of.call("dodge")["help"]) == str(ht["dodge"]) and str(row_of.call("mode")["help"]) == str(UiStance.remap_words("mode", true)["help"]) and str(row_of.call("mode")["help"]).begins_with("Press for energy") and str(ht["guard"]).begins_with("Press"), "remap toggle: a player whose guard, power, maneuver and energy are toggles reads Press, not Hold, in their helps")
 	_ok(not str(row_of.call("guard")["help"]).contains("Hold") and not str(row_of.call("power")["help"]).contains("Hold"), "remap toggle: and no Hold word is left in the guard and power helps")
 	hud._rm_slot = 1
 	_ok(str(row_of.call("guard")["help"]) == str(hh["guard"]), "remap toggle: player two's screen reads player two's style (hold), not player one's")
@@ -8701,7 +8701,7 @@ func _armed_touch_rules() -> void:
 	set_live.call(head_flags)
 	_ok(UiStance.touch_word("mode") == "ENERGY" and UiStance.touch_word("guard") == "" and UiStance.touch_word("power") == "" and UiStance.touch_word("dodge") == "" and UiStance.touch_word("light") == "", "touch labels: a Full touch stance button is named for its stance once the stance is live (energy now), and keeps the old word until then")
 	set_live.call([true, true, true, true, true])
-	_ok(UiStance.touch_word("guard") == "DEFENSIVE" and UiStance.touch_word("power") == "CHARGING" and UiStance.touch_word("dodge") == "MANOEUVRE", "touch labels: and all four when they are live")
+	_ok(UiStance.touch_word("guard") == "DEFENSIVE" and UiStance.touch_word("power") == "CHARGING" and UiStance.touch_word("dodge") == "MANEUVER", "touch labels: and all four when they are live")
 	set_live.call(head_flags)
 	_ok(UiStance.armed_word() == "NEXT BLOW" and UiStance.armed_word(true) == "NEXT", "armed: the words (the badge says NEXT BLOW, a touch button NEXT)")
 	# The crown's marker draws every stance (it reads the five-stance icons, not the old four).
@@ -10468,12 +10468,12 @@ func _rename_rules() -> void:
 
 func _press_mark_rules() -> void:
 	_ok(UiData.t("prompt.not_yet") == "not yet", "press marks: the words not yet are data")
-	# Which cells have a move today, by what the sim does: the martial A, the charging stance's X, Y and A (nothing reads special) and the manoeuvre A do nothing;
+	# Which cells have a move today, by what the sim does: the martial A, the charging stance's X, Y and A (nothing reads special) and the maneuver A do nothing;
 	# RT plus B is the plain signature, A with guard held the deflect, A in the energy stance a mine.
 	var works := {}
 	for k in range(5):
 		works[k] = [UiStance.cell_works(k, "x"), UiStance.cell_works(k, "y"), UiStance.cell_works(k, "a"), UiStance.cell_works(k, "b")]
-	_ok(works[0] == [true, true, false, true] and works[1] == [true, true, true, true] and works[2] == [true, true, true, true] and works[3] == [false, false, false, true] and works[4] == [true, true, false, true], "press marks: by stance, the cells with a move today (martial A, charging X Y A and manoeuvre A have none) %s" % str(works))
+	_ok(works[0] == [true, true, false, true] and works[1] == [true, true, true, true] and works[2] == [true, true, true, true] and works[3] == [false, false, false, true] and works[4] == [true, true, false, true], "press marks: by stance, the cells with a move today (martial A, charging X Y A and maneuver A have none) %s" % str(works))
 	# The legend: a greyed row says "not yet", for every layout with the stance buttons, and nothing that works is greyed.
 	var m := UiFighterModel.new()
 	m.setup(0, "protagonist", "ONE")
@@ -10502,7 +10502,7 @@ func _press_mark_rules() -> void:
 			if not same:
 				legend_ok = false
 				legend_info += "%s/%d:%s " % [preset, kind, str(got)]
-	_ok(legend_ok, "press marks: the legend greys the Specials row (shown only until the charging stance is live) and, per stance held, the rows of buttons with no move (martial and manoeuvre: Context; charging: Light, Heavy and Context), with the words not yet; guard's Context, the energy stance and Signature are not greyed %s" % legend_info)
+	_ok(legend_ok, "press marks: the legend greys the Specials row (shown only until the charging stance is live) and, per stance held, the rows of buttons with no move (martial and maneuver: Context; charging: Light, Heavy and Context), with the words not yet; guard's Context, the energy stance and Signature are not greyed %s" % legend_info)
 	var simple_dims: Array = dims_of.call(0, "simple-pad")
 	_ok(simple_dims.is_empty(), "press marks: Simple's legend greys nothing (the game picks its moves)")
 	# The charging stance live: its cells name the specials and nothing in it is greyed, and the Specials row goes.
@@ -14292,7 +14292,7 @@ func _plate_row1_rules() -> void:
 		[Vector2(2048, 1536), 2.0], [Vector2(1280, 800), 1.0], [Vector2(3840, 2160), 1.0], [Vector2(1920, 1200), 1.5], [Vector2(2560, 1600), 2.0], [Vector2(2340, 1080), 2.75]]
 	var names: Array = ["PROTAGONIST", "RIVAL"]
 	var tags: Array = ["YOU", "P1", "P2", UiData.t("state.ai")]
-	var words: Array = ["MANOEUVRE", "MARTIAL", "NEXT BLOW", "ENERGY"]
+	var words: Array = ["MANEUVER", "MARTIAL", "NEXT BLOW", "ENERGY"]
 	for cs in sizes:
 		for touch in [false, true]:
 			var sz: Vector2 = cs[0]
@@ -17347,7 +17347,24 @@ func _target_click_ui_rules() -> void:
 		SimInputData.invalidate()
 	var auto_rows := func() -> Array:
 		return UiSettings.rows().filter(func(r): return str(r["key"]).begins_with("auto_target"))
+	# RL-472: while a switch is off its key does nothing, so nothing says it does. The Controls page lists no target, partner-call or Auto-target row (and so none of their lines), and Settings has no line about the clicks, with
+	# the data's own switches (the shipped game: off) and with all of them pinned off; Remap's own rows come from the layouts as Controls joins them (targetBindings with targetActions, clickBindings with targetClicks).
+	var tgt_shown := func() -> Array:
+		var out: Array = []
+		for id in UiRemapModel.layouts():
+			for r in UiRemapModel.rows(UiRemapModel.preset(str(id))):
+				if ["target_next", "target_prev", "target_nearest", "target_auto", "target_partner", "target_call"].has(str(r["action"])):
+					out.append("%s:%s" % [str(id), str(r["action"])])
+		for r in UiSettings.rows():
+			if str(r.get("help", "")).contains("Clicking both sticks") or str(r.get("key", "")).begins_with("auto_target"):
+				out.append("settings:" + str(r.get("key", "")))
+		return out
+	if not SimInputData.target_actions_on() and not SimInputData.target_clicks_on():
+		var shipped: Array = tgt_shown.call()
+		_ok(shipped.is_empty(), "target switches (the data's own, off): no Remap row for a target, partner-call or Auto-target key, and no Auto-target row or click line in Settings (%s)" % str(shipped.slice(0, 4)))
 	set_sw.call(false)
+	var pinned: Array = tgt_shown.call()
+	_ok(pinned.is_empty(), "target switches pinned off: no Remap row for a target, partner-call or Auto-target key, and no Auto-target row or click line in Settings (%s)" % str(pinned.slice(0, 4)))
 	UiSettings.two_humans = true
 	UiSettings.lone_foe = false
 	var off_rows: Array = auto_rows.call()
