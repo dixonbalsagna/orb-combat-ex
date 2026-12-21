@@ -81,7 +81,7 @@ const READ_AHEAD_LATE_US: int = 22000    # a frame that took longer than this (u
 var read_ahead: bool = true             # a tool that wants no side work turns it off
 var lan = null   # Play over a network: Netcode's NetLan while a network match is on (its link sets it, net/lan_link.gd): the match's ticks go through it. Never set in a build without the network
 var read_ahead_cols: int = 0            # columns read ahead so far (for a tool)
-var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how], the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
+var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how, vx, vy, vz] (its last tick's speed: item 15's arc), the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
 var fallen_seq: int = 0
 var carried: Array = []                 # the horde's fall flight (Simulation's SimHorde.carry, cue horde_carry): [seq, the place a felled body left, the flight slot it flies on in, the falls before it (fallen_seq)], the last RenderLook.HORDE_FALLEN_MAX; each pane takes those past its own seq
 var carry_seq: int = 0
@@ -484,6 +484,15 @@ func _ask_body(i: int) -> bool:
 	return false
 
 
+## A pack body's speed over its last tick in the capture (x along the line, y up, z in depth; units a second), for its fallen picture's arc
+## (item 15). None across a park or a fresh body (a jump of HORDE_JUMP_Y) or faster than HORDE_FALL_ARC_MAX.
+func _fall_speed(o: int, oz: int) -> Vector3:
+	if o + 1 >= _prev.size() or o + 1 >= _cur.size():
+		return Vector3.ZERO
+	var v := Vector3(SimWrap.sdx(_prev[o], _cur[o]), _cur[o + 1] - _prev[o + 1], (_cur[oz] - _prev[oz]) if oz < _prev.size() and oz < _cur.size() else 0.0) / SimConst.DT
+	return v if v.length() <= RenderLook.HORDE_FALL_ARC_MAX else Vector3.ZERO
+
+
 ## The horde, from this tick's events (read only; Simulation's sim/core/horde.gd and Encounter's sim/director/horde.gd): a pack body that went away
 ## (its horde_fall cue with the body now out: dropped, or landed after it was sent) leaves its fallen picture where it was drawn last, before the
 ## sim parked it (_cur, the last tick's capture); the first cue of a send or a launch, the body still flying, leaves none. An arrival, or a seat's
@@ -502,7 +511,8 @@ func _horde_events() -> void:
 			var o: int = k * 3
 			var oz: int = n * 3 + 3 + k
 			fallen_seq += 1
-			fallen.append([fallen_seq, k, _cur[o], _cur[o + 1], _cur[oz] if oz < _cur.size() else 0.0, _cur[o + 2], float(f.face), String(e.text)])   # how: "dropped" (knocked out this tick) or "sent" (landed after its fall)
+			var fvel: Vector3 = _fall_speed(o, oz)
+			fallen.append([fallen_seq, k, _cur[o], _cur[o + 1], _cur[oz] if oz < _cur.size() else 0.0, _cur[o + 2], float(f.face), String(e.text), fvel.x, fvel.y, fvel.z])   # how: "dropped" (knocked out this tick) or "sent" (landed after its fall)
 		elif (e.kind == "horde_arrive" or (e.kind == "horde_join" and e.text == "fresh")) and k < horde_fresh.size():
 			horde_fresh[k] += 1
 	while fallen.size() > RenderLook.HORDE_FALLEN_MAX:

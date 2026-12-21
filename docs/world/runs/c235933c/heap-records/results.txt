@@ -1,0 +1,54 @@
+heap-records re-cut, 2026-12-20, on f0c230c2f (scratch copies)
+
+== heap_records_check
+  ok   felled houses lay their heaps on the strip, no record (strip rubble 650 after 3 falls)
+  ok   a felled house lays one heap record and nothing on the strip
+  ok   the heap stands where the house stood (38 high, 379 radius, the house 404 wide)
+  ok   no standing neighbour is lifted (0 of 68)
+  ok   the ground there reads as rubble (38)
+  ok   after the course turns 30 degrees the heap is where it was on the planet (38, was 38)
+  ok   a house far to the side (cos 0.70, 218 wide on the map): its heap's radius 152 is within its true width 152, and no neighbour is lifted (0 of 27)
+  ok   two neighbours down (991 apart): the ground between is no higher than the taller heap (89 of 89)
+  ok   with 50 records (heaps under craters) the short lists and the batch read the same bits as the whole box (0 of 2000 points differ; 785 on rubble)
+  ok   a later crater removes the heap in its bowl (38 before, 0 after; the bowl's floor -100.0)
+  ok   the landmarks' kept skylines answer as a fresh walk does after a fall
+  ok   the switch on is in a replay's data hash, and off it is as before
+HEAP RECORDS: 0 check(s) failed
+
+== main + patch + grant
+sim/core/tools/parity | exit 0 | Orb Combat EX golden check   Godot 4.7.2-stable (official)   res://sim/core/test/golden.json golden check passed 
+sim/world/tools/heap_records_check | exit 0 | HEAP RECORDS: 0 check(s) failed 
+sim/world/tools/store_batch_check | exit 0 | STORE BATCH: 0 check(s) failed 
+sim/world/tools/store_check | exit 0 | STORE: 0 check(s) failed 
+sim/world/tools/store_near_check | exit 0 | STORE NEAR: 0 check(s) failed 
+sim/world/tools/store_near_rows_check | exit 0 | STORE NEAR ROWS: 0 check(s) failed 
+sim/world/tools/crater_flatten_check | exit 0 | CRATERFLATTEN: 0 check(s) failed 
+sim/world/tools/globe_check | exit 0 | GLOBE: 0 check(s) failed 
+
+== five parks + patch, then Orb's state
+COST 40 records, whole box: heightDelta 4.7 us, rubbleAt 5.8 us
+COST 40 records, short list: heightDelta 4.5 us, rubbleAt 4.1 us
+COST 170 records, whole box: heightDelta 6.0 us, rubbleAt 4.6 us
+COST 170 records, short list: heightDelta 5.4 us, rubbleAt 4.4 us
+sim/world/tools/heap_records_check | exit 0 | HEAP RECORDS: 0 check(s) failed 
+sim/world/tools/flat_buildings_check | exit 0 | FLAT BUILDINGS: 0 check(s) failed 
+sim/world/tools/landmarks_cache_check | exit 0 | LANDMARKS CACHE: 0 check(s) failed 
+sim/world/tools/bury_check | exit 0 | BURY: 0 check(s) failed 
+sim/world/tools/store_batch_check | exit 0 | STORE BATCH: 0 check(s) failed 
+sim/world/tools/heap_records_check | exit 0 | HEAP RECORDS: 0 check(s) failed 
+sim/world/tools/store_batch_check | exit 0 | STORE BATCH: 0 check(s) failed 
+sim/world/tools/crater_flatten_check | exit 0 | CRATERFLATTEN: 0 check(s) failed 
+sim/world/tools/globe_check | exit 0 | GLOBE: 0 check(s) failed 
+sim/world/tools/landmarks_cache_check | exit 0 | LANDMARKS CACHE: 0 check(s) failed 
+sim/world/tools/memory_model_check | exit 0 | MEMORYMODEL: 0 check(s) failed 
+sim/world/tools/surface_follow_check | exit 0 | SURFFOLLOW: 0 check(s) failed 
+orb-state: set and read back 46 keys of 43 rows, 0 wrong
+heapRecords true cutOnly true
+sim/world/tools/heap_records_check | exit 0 | HEAP RECORDS: 0 check(s) failed 
+sim/world/tools/store_batch_check | exit 0 | STORE BATCH: 0 check(s) failed 
+sim/world/tools/crater_flatten_check | exit 0 | CRATERFLATTEN: 0 check(s) failed 
+sim/world/tools/globe_check | exit 0 | GLOBE: 0 check(s) failed 
+sim/world/tools/landmarks_cache_check | exit 0 | LANDMARKS CACHE: 0 check(s) failed 
+sim/world/tools/memory_model_check | exit 0 | MEMORYMODEL: 0 check(s) failed 
+sim/world/tools/surface_follow_check | exit 0 | SURFFOLLOW: 0 check(s) failed 
+sim/world/tools/flat_buildings_check | exit 0 | FLAT BUILDINGS: 0 check(s) failed 

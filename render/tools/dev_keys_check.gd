@@ -116,6 +116,8 @@ func _phase(phase: String, dev: bool, reduced: bool) -> void:
 		var label: String = k[0]
 		var field: String = k[5]
 		var should: bool = dev and not (reduced and bool(k[6]))
+		if field == "cracks" and main.host.vfx.ground_cracks:
+			should = false   # the ground draws its own cracks (Rendering's ground_cracks): VfxHub keeps its own off, F6 included (vfx_hub.gd cracks_enabled)
 		main.fighter_views[0].flash_view.cur = ""
 		var before: Dictionary = _state()
 		_press(k[1], k[2], k[3], k[4])
@@ -148,7 +150,7 @@ func _phase(phase: String, dev: bool, reduced: bool) -> void:
 func _run() -> void:
 	await process_frame
 	main.started = true
-	main.start_match(11, {"p1": false, "p2": true})
+	main.start_match(11, {"p1": false, "p2": true}, _duel(11))
 	_settle()
 	main.take_over()   # the first key hands P1 to the player: done here, so no row reads it
 	_settle()
@@ -277,3 +279,10 @@ func _dials_rows() -> void:
 	_row("dials", "reset", r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "every dial back to its start, the file's numbers as they were")
 	main.dev_keys = false
 	UiFeedback.extra_settings = PackedStringArray()
+
+
+## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
+func _duel(seed: int) -> Dictionary:
+	var su: Dictionary = main._match_setup(seed)
+	su["horde"] = false
+	return su

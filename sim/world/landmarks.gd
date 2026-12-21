@@ -211,7 +211,7 @@ static func _sync(S: SimState, P: WorldPlanet.Planet) -> bool:
 		return false
 	if frozen and _cTop.size() == P.n and _cGround.size() == n:
 		return true
-	var world: Array = [S.fieldRecs.size(), WorldCraters.globeFlatten(), WorldCraters.globeCutOnly(), WorldCraters.globeFloor(), WorldCraters.globeCeil()]
+	var world: Array = [S.fieldRecs.size(), WorldCraters.globeFlatten(), WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), WorldCraters.globeFloor(), WorldCraters.globeCeil()]
 	var sn: int = int(S.storeN)
 	var cn: int = _cStore.size() / WorldStore.STRIDE
 	var all: bool = _cTop.size() != P.n or _cGround.size() != n or world != _cWorld or h.g != _cGen

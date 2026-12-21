@@ -163,6 +163,8 @@ static func dataHash() -> String:
 	if WorldCraters.on():
 		h.text("biomes.craters")
 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+	if WorldCraters.globeHeapRecords():
+		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
 	if WorldCraters.globeCutOnly():
 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
 	return h.hex()
@@ -343,12 +345,20 @@ static func _g(a: String, b: String) -> float:
 
 # ===================================================================== the surface
 
+## The rubble the store's heap records put on the line at strip x (heaps as records; 0 with the switch off, when S.rubble holds the heaps).
+static func _recordRubble(S: SimState, x: float) -> float:
+	if not WorldCraters.globeHeapRecords() or S.frame == null:
+		return 0.0
+	SimField.pointAt(S, x)
+	return WorldStore.rubbleAt(S, SimField.ox, SimField.oy, SimField.oz)
+
+
 ## The surface class of the ground at x, by priority: rubble heap, paving (inside a paved biome and not dug), the biome's own.
 static func surfaceAt(S: SimState, x: float) -> String:
 	if _colSurfKey != WorldBiomes.worldId or _colSurf.size() != SimConst.NC:
 		_buildSurf()
 	var col: int = int(floor(SimWrap.wrap(x) / SimConst.COL)) % SimConst.NC
-	if S.rubble[col] >= K_RUBBLE_MIN:
+	if S.rubble[col] >= K_RUBBLE_MIN or _recordRubble(S, x) >= K_RUBBLE_MIN:
 		return "rubble"
 	if S.aftermath.size() > 0:   # a beam's strip (glaze, ember, crust) is rock (after.gd)
 		var al: String = WorldAfter.surfaceAt(S, x)
@@ -879,7 +889,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
 	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR:
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
-		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0:
+		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
 			cause = "heap"
 		elif _nearRim(S, b.x):
 			cause = "lip"             # a crater's lip
@@ -1461,7 +1471,7 @@ static func slideObstacle(S: SimState, x: float, z: float, dir: float, dist: flo
 		var rise: float = (g - gprev) / COL
 		if rise > K_WALL:
 			var col: int = int(floor(xk / COL)) % SimConst.NC
-			var kind: String = "heap" if S.rubble[col] > 0.0 else ("rim" if _nearRim(S, xk) else "wall")
+			var kind: String = "heap" if S.rubble[col] > 0.0 or _recordRubble(S, xk) > 0.0 else ("rim" if _nearRim(S, xk) else "wall")
 			return {"hit": true, "d": float(k) * COL, "x": xk, "kind": kind, "rise": rise}
 		gprev = g
 	return {"hit": false, "d": dist}

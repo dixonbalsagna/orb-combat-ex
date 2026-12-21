@@ -1,0 +1,161 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b123890..76eeed5 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318781,6 +318781,54 @@
+         "pointer": "/mask2d"
+       }
+     },
++    {
++      "id": "render-crater-bands-tones-required",
++      "schema": "render-crater-bands.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/tones"
++          ],
++          "file": "data/render/crater-bands.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-crater-bands-unknown-key",
++      "schema": "render-crater-bands.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/crater-bands.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-crater-bands-dugmin-type",
++      "schema": "render-crater-bands.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/dugMin": "8"
++          },
++          "file": "data/render/crater-bands.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/dugMin"
++      }
++    },
+     {
+       "id": "render-ground-cracks-styles-required",
+       "schema": "render-ground-cracks.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 9047e26..8693962 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -459,6 +459,10 @@
+       "match": "data/render/places.json",
+       "schema": "render-places.schema.json"
+     },
++    {
++      "match": "data/render/crater-bands.json",
++      "schema": "render-crater-bands.schema.json"
++    },
+     {
+       "match": "data/dev/dials.json",
+       "schema": "dev-dials.schema.json"
+diff --git a/tools/schemas/render-crater-bands.schema.json b/tools/schemas/render-crater-bands.schema.json
+new file mode 100644
+index 0000000..e16e507
+--- /dev/null
++++ b/tools/schemas/render-crater-bands.schema.json
+@@ -0,0 +1,61 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-crater-bands",
++  "title": "render.crater-bands/1",
++  "description": "data/render/crater-bands.json: Rendering's numbers for dug ground drawn as the ground's layers (render/core/crater_bands.gd; Art's docs/art/crater-wall-bands.md). Policy: closed except keys starting with an underscore; tones is open to any biome name.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "enabled", "dugMin", "bands", "thin", "rockStep", "jitter", "light", "floorMix", "minL", "tones"],
++  "$defs": {
++    "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
++    "two": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 2, "maxItems": 2 }
++  },
++  "properties": {
++    "schema": { "const": "render.crater-bands/1" },
++    "enabled": { "type": "boolean" },
++    "dugMin": { "type": "number", "exclusiveMinimum": 0 },
++    "bands": { "$ref": "#/$defs/two" },
++    "thin": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["biomes", "bands"],
++      "properties": {
++        "biomes": { "type": "array", "items": { "type": "string" } },
++        "bands": { "$ref": "#/$defs/two" }
++      }
++    },
++    "rockStep": { "type": "number", "exclusiveMinimum": 0 },
++    "jitter": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["cell", "step"],
++      "properties": {
++        "cell": { "type": "number", "exclusiveMinimum": 0 },
++        "step": { "type": "number", "minimum": 0 }
++      }
++    },
++    "light": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["lit", "litMix", "shade", "shadeMix"],
++      "properties": {
++        "lit": { "$ref": "#/$defs/hex" },
++        "litMix": { "type": "number", "minimum": 0, "maximum": 1 },
++        "shade": { "$ref": "#/$defs/hex" },
++        "shadeMix": { "type": "number", "minimum": 0, "maximum": 1 }
++      }
++    },
++    "floorMix": { "type": "number", "minimum": 0, "maximum": 1 },
++    "minL": { "type": "number", "minimum": 0, "maximum": 100 },
++    "tones": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "required": ["paved", "plains"],
++      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/hex" }, "minItems": 4, "maxItems": 4 }
++    }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 12f8c46..aa61951 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -209,6 +209,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "crater_bands",
++      "what": "A crater or a trench shows the layers it blasted through (topsoil, earth, then rock) instead of the ground's colours smeared down its walls, and road markings stop at its edge instead of zig-zagging into it.",
++      "owner": "Rendering (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md)",
++      "file": "data/render/crater-bands.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pile_on_teaching",
+       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",

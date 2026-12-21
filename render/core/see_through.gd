@@ -1,0 +1,30 @@
+class_name RenderSeeThrough
+extends RefCounted
+## See-through (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17): buildings in the way. Rendering's data
+## (data/render/see-through.json). On, and always with walls on (S.wallsOn): the tile ground's band no longer brings a building down
+## (bend.gdshaderinc globe_tower: every building stands, and within lensClear of the lens it isn't drawn); one between the lens and a
+## fighter in view, as the ground draws it, is the see-through model (PlanetView.occluders_bent, PaneWorld; building.gdshader).
+
+const PATH: String = "res://data/render/see-through.json"
+
+static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
+static var _data: Dictionary = {}
+
+
+## The data, read once (an empty Dictionary when the file is missing or broken).
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var t: String = FileAccess.get_file_as_string(PATH)
+		var d = JSON.parse_string(t) if t != "" else null
+		_data = d if d is Dictionary else {}
+	return _data
+
+
+## Whether it acts in this match: the switch, or the walls (a wall a fighter touches must stand).
+static func acts(S: SimState) -> bool:
+	return on or ("wallsOn" in S and bool(S.get("wallsOn")))
+
+
+## Units: nearer the lens than this a building isn't drawn.
+static func lens_clear() -> float:
+	return float(data().get("lensClear", 300.0))

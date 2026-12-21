@@ -1,0 +1,129 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 27d368f..421d0af 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -31,6 +31,7 @@ var hts: Texture2DArray
+ var ids: Texture2DArray
+ var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
+ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
++const RUB_STEP: float = 2.0          # rubble's height in the ids' fourth channel, in these units, down from 255 (255: none; docs/rendering/pending/rubble-colour)
+ const OFF_N: int = 1024
+ const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
+ 
+@@ -110,6 +111,9 @@ var _job_recs: bool = false
+ var _job_wet: bool = false
+ var _job_band: bool = false
+ var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
++var _job_heaps: bool = false        # ... and World's rubble heaps (the store holds one: docs/rendering/pending/rubble-colour)
++var _heap_key := Vector2i(-1, 0)    # the store (its count and hash) last looked at for a heap, and whether it held one
++var _heap_any: bool = false
+ var _marks_n: int = 0               # the store's records read for rebakes,
+ var _marks_hash: int = 0            # ... its hash then,
+ var _marks_was := PackedFloat64Array()   # ... and their own numbers: a rollback takes records back and puts others in their place
+@@ -722,6 +726,7 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
+ 		_job_read.resize(TEX * TEX)
+ 	_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
+ 	_job_marks = field_world and ((k >> 3) & 7) >= 1 and int(_S.storeN) > 0
++	_job_heaps = _job_marks and _heaps_now()
+ 	if field_world:
+ 		_job_recs = _records_reach(k)
+ 		var nc: int = level_n((k >> 3) & 7) * CELLS
+@@ -788,7 +793,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+ 		_job_c[o + 1] = wq & 255
+ 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
+-		_job_c[o + 3] = 255
++		_job_c[o + 3] = 255 - clampi(int(float(r[3]) / RUB_STEP + 0.5), 0, 255) if r.size() > 3 else 255   # the rubble's height (RUB_STEP), 255 none
+ 		if _job_part:
+ 			_job_read[q] = 1
+ 			rebake_nodes += 1
+@@ -828,6 +833,21 @@ func _reached(f: int, n: int, i: int, j: int, a: int, b: int) -> bool:
+ 
+ ## World's node at this tile's a, b, and the places' records on it. A node past the face's rim takes the rim's: only a slope at
+ ## the rim reads it, since a rim is on every coarser lattice and no vertex morphs past it.
++## Whether the store holds a rubble heap (WorldStore.KIND_HEAP: World's heap records on and a house fallen), looked at again only
++## when the store's count or hash changes (WorldStore._index's own key: a new record, a rollback, a swap).
++func _heaps_now() -> bool:
++	var key := Vector2i(int(_S.storeN), int(_S.storeHash))
++	if key != _heap_key:
++		_heap_key = key
++		_heap_any = false
++		if WorldCraters.globeHeapRecords():
++			for k in range(key.x):
++				if int(_S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_HEAP:
++					_heap_any = true
++					break
++	return _heap_any
++
++
+ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 	var ni: int
+ 	var nj: int
+@@ -880,11 +900,16 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 			if place_w > 0.0 and not _has_pads:
+ 				var col: float = px / SimConst.COL
+ 				h = lerpf(h, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
++	var rub: float = 0.0
+ 	if _job_marks:
+ 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
+ 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
+ 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
+ 		h += WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
++		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
++		# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
++		# the vertex stage's rubble tint. 0 with the switch off.
++		rub = WorldStore.rubbleAt(_S, dp[0], dp[1], dp[2]) if _job_heaps else 0.0
+ 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
+ 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
+ 	if place_w > 0.5:
+@@ -893,12 +918,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 			pn = "city"
+ 		if not _pal.has(pn):
+ 			_pal[pn] = RenderBiomeLook.id_of(pn)
+-		return [h, _pal[pn], wet]
++		return [h, _pal[pn], wet, rub]
+ 	var key: int = int(_F.f[idx]) * 16 + int(_F.b[idx])
+ 	if not _pal_field.has(key):
+ 		var fi: int = int(_F.f[idx])
+ 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
+-	return [h, _pal_field[key], wet]
++	return [h, _pal_field[key], wet, rub]
+ 
+ 
+ func _store() -> void:
+@@ -1376,6 +1401,7 @@ func _resume() -> void:
+ 	_job_wet = bool(_held["jw"])
+ 	_job_band = bool(_held["band"])
+ 	_job_marks = bool(_held["marks"])
++	_job_heaps = _job_marks and _heaps_now()
+ 	_job_dirty = _held["dirty"]
+ 	_job_dirty_at = int(_held["dat"])
+ 	_job_dirty_by = _held["dby"]
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 749381e..83d43c9 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -275,7 +275,8 @@ void fragment() {
+ 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
+ 		c = mix(sea_floor.rgb * tk, c, v_s);
+ #ifdef TILE_GROUND
+-	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
++	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || (v_base >= 0.0 && v_wet <= 0.0))) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
++		// (and with street_dry, none on a lake or a river either: World's playtest-1219, a district's stretch ran its road into the water)
+ 		vec2 spx = v_spx;
+ #else
+ 	} else if (v_street > 0.001) {
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index c481506..6a1b4e3 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -119,6 +119,9 @@ void vertex() {
+ 		v_rubble = rubble_at(ci, z0);
+ 		v_new = crater_new(ci, xw, z0, calm_ease > 0.0 ? crater_calm_s : crater_open_s);
+ 	}
++	// The rubble's colour from World's heap records (docs/rendering/pending/rubble-colour): the tiles carry its height (WorldStore.rubbleAt) in
++	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (2) units; with the records on, S.rubble's strip is empty.
++	v_rubble = max(v_rubble, (255.0 - floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5)) * 2.0);
+ 	h += bw0;
+ 	v_dent += bw0;
+ 	if (cb_n > 0) {

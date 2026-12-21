@@ -226,5 +226,30 @@ func _run() -> void:
 	var lz: Vector4 = tm.get_shader_parameter("lot_z")
 	var bl: Array = RenderLanes.blocks(t)
 	_expect(int(tm.get_shader_parameter("avenue_n")) == int(t[4]) and int(tm.get_shader_parameter("street_n")) == int(t[2]) and bl.size() == 2 and lz == Vector4(bl[0].x, bl[0].y, bl[1].x, bl[1].y) and (tm.get_shader_parameter("lot_col") as Array).size() == 8, "the ground shader has the table's %d strips, its %d avenues and the two block lanes (%s)" % [int(t[2]), int(t[4]), str(lz)])
+	# The walls' margin (World's docs/world/shape-boxes.md, ADR 0015): the ledger hall's top tier and the crown tower's chamfer, the
+	# highest solid part of each (ornaments, which a fighter flies through, left out), reach within 37.5 units of the building's box.
+	var sb_rows: Array = []
+	for key in ["ledger_hall", "crown_tower"]:
+		var short: float = INF
+		for bi in range(S.buildings.size()):
+			var b = S.buildings[bi]
+			if RenderShapes.landmark_key(b) != key:
+				continue
+			var top_y: float = -INF
+			var half: float = 0.0
+			for pt in P._parts[bi]:
+				if (int(pt[RenderShapes.FLAGS]) & RenderShapes.ORN) != 0:
+					continue
+				var y1: float = float(pt[RenderShapes.Y1])
+				var hw: float = 0.5 * float(pt[RenderShapes.W]) * float(pt[RenderShapes.TX])
+				if y1 > top_y + 0.01:
+					top_y = y1
+					half = hw
+				elif absf(y1 - top_y) <= 0.01:
+					half = maxf(half, hw)
+			short = 0.5 * float(b.w) - half
+			break
+		sb_rows.append([key, snappedf(short, 0.1)])
+	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)

@@ -89,7 +89,7 @@ static func farReach() -> float:
 ## A far place's laid plan (its buildings with their planet points and ground, its districts, its lots) is a pure function of the planet and the data, not of the ring: only a building's strip x and z read the ring,
 ## and they are two reads from its planet point. So the whole set is kept in the field cache (WorldFieldCache.writeBlob, one blob a planet, `var_to_bytes`) and a warm match start reads it back: the plans' geometry
 ## and the bake's ground reads, about 1 s native, are not done again. Not kept while rivers are on (a river cuts the ground the lots read, and it is read through the ring).
-const PLACES_REV: int = 6   # 6: far towns' streets are turned to the starting line and their footprints judged in the strip's coordinates, as drawn (far-streets); 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
+const PLACES_REV: int = 11   # 11: a landmark that goes back is sized as the plain building it was, and the landmark chosen for a place does not depend on plans.everywhere (batch2-fixes); 10: no building stands on ice or a peak; 9: the sea test reads the bake only; 8: a place has one set of landmarks (Orb, 2026-12-19); 7: no building stands in the sea (Orb, 2026-12-19); 6: far towns' streets are turned to the starting line and their footprints judged in the strip's coordinates, as drawn (far-streets); 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
 const PLACES_SPOTS: int = 3             # the starting spots whose far towns are kept, a planet and size, the newest laid first; about 2 MB a spot at medium. A cache choice, not a rule of the world: not in data, whose hash keys the cache and the replay header
 static var lastGround: String = ""       # the last match's groundDigest (checks read the kept places back with it)
 static var freeTurnOff: bool = false      # tests only: far towns keep the planet's own street yaw, as before (the measure's 'before'; far_streets_check --negative-control)
@@ -358,19 +358,23 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 		if lane.is_empty():
 			if int(e.get("landmark", 0)) > 0:
 				marks.append([cx, z, float(e.w), float(e.d)])
-			if everywhere():   # the rest of the plan, outside the lanes of this ring: it stands too (planet-fixed, no people), for a line that turns toward it
-				rest.append(_restOf(e, geo, q, cx, z))
+			rest.append(_restOf(e, geo, q, cx, z))   # the rest of the plan, outside the lanes of this ring: it stands too (planet-fixed, no people), for a line that turns toward it (laid with everywhere on; collected either way, below)
 			continue
 		if not WorldTerrain._footOk(S, cx, float(e.w)):
 			rejected += 1
 			if int(e.get("landmark", 0)) > 0:
 				marks.append([cx, z, float(e.w), float(e.d)])
-			if everywhere():
-				rest.append(_restOf(e, geo, q, cx, z))
+			rest.append(_restOf(e, geo, q, cx, z))
 			continue
 		var row: int = int(lane.row)
 		var dd: float = minf(float(e.d), float(lane.top) - float(lane.bottom))
 		var zc: float = (float(lane.top) - dd * 0.5) if String(lane.kind) == "block" else 0.5 * (float(lane.top) + float(lane.bottom))
+		if (not wetAsBefore and inSea(S, P, circ, pointAtX(P, circ, cx, zc), cx, zc, float(e.w), dd)) or barredGround(P, pointAtX(P, circ, cx, zc)):   # not in the sea, on ice or on a peak (before the people are shared out, so none are lost with it)
+			rejected += 1
+			if int(e.get("landmark", 0)) > 0:
+				marks.append([cx, z, float(e.w), float(e.d)])
+			rest.append(_restOf(e, geo, q, cx, z))
+			continue
 		var clash: bool = false
 		for o in byRow.get(row, []):
 			var dx: float = absf(sdx(float(o.x), cx, span))
@@ -385,8 +389,7 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 			rejected += 1
 			if int(e.get("landmark", 0)) > 0:
 				marks.append([cx, z, float(e.w), float(e.d)])
-			if everywhere():
-				rest.append(_restOf(e, geo, q, cx, z))
+			rest.append(_restOf(e, geo, q, cx, z))
 			continue
 		var b: Dictionary = e.duplicate()
 		b["x"] = cx
@@ -402,6 +405,9 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 	if kept.size() < minBuildings():
 		return {}
 	rest.sort_custom(func(p, r): return int(p.pi) < int(r.pi))   # the plan's order again (the landmarks went first above): the building indices follow it. WorldPlanetWorld.settle fits them in
+	oneSet([kept, rest])   # (the rest takes part in the choice whether or not it is laid: which band keeps a landmark is the plan's, not the switch's, so a building seen from two rings or with the switch either way is the same)
+	if not everywhere():
+		rest = []
 	WorldSettle.assignPeople(kept, popShare)
 	kept.sort_custom(func(p, r): return p.x < r.x or (p.x == r.x and p.row < r.row))
 	# districts: the extent each one has on this ring; its avenues only when the street runs along the line
@@ -468,6 +474,37 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 
 
 ## A plan building this ring does not lay (outside its lanes, on ground that takes no footprint, or clashing with one it laid), as a planet-fixed building at its plan point `q`: strip x `cx`, z `z`.
+## One set of landmarks a place (Orb, 2026-12-19). Every band of a plan has its own, so the same towers stood four and five times over. Of each kind, those in the band nearest the middle that still stand
+## keep it; the others stand as the plain building they were, on the same spot and no wider or deeper. Given what is left after the refusals, so a middle band in the sea leaves the landmark to the next.
+static func oneSet(lists: Array) -> void:
+	if landmarksEveryBand:
+		return
+	var best: Dictionary = {}
+	for l in lists:
+		for b in l:
+			var li: int = int(b.get("landmark", 0))
+			if li > 0:
+				best[li] = mini(int(best.get(li, 1000)), _bandRank(b))
+	for l in lists:
+		for b in l:
+			var li: int = int(b.get("landmark", 0))
+			if li <= 0 or _bandRank(b) <= int(best[li]):
+				continue
+			var was: Dictionary = b.was
+			b.landmark = 0
+			for k in ["shape", "h", "kind", "hp_mult", "pop_mult"]:
+				b[k] = was[k]
+			b.w = minf(float(b.w), float(was.w))
+			b.d = minf(float(b.d), float(was.d))
+			WorldSettle.sizeUp(b)   # its height held to the size's, and the floors and hit points that height makes (the landmark's were its own)
+
+
+## 0 the middle band, then -1, 1, -2, 2.
+static func _bandRank(b: Dictionary) -> int:
+	var k: int = int(b.get("band", 0))
+	return absi(k) * 2 - (1 if k < 0 else 0)
+
+
 static func _restOf(e: Dictionary, geo: Dictionary, q: Array, cx: float, z: float) -> Dictionary:
 	var rb: Dictionary = e.duplicate()
 	rb["x"] = cx
@@ -478,6 +515,75 @@ static func _restOf(e: Dictionary, geo: Dictionary, q: Array, cx: float, z: floa
 	rb["v"] = float(e.z)
 	rb["pop"] = 0
 	return rb
+
+
+## A building's width on the strip map. A field world's x and z are a map of the planet about the first line (x the arc along it, z the arc across), where a width along x covers less ground the farther the line is:
+## cos(z / R) of it, as a degree of longitude narrows toward a pole. A place laid far to the side was squeezed to a sliver (Orb, 2026-12-19). So a building out there is given the map width that covers its true width
+## (held at 10 times near the map's poles, and left alone within 1%: the streets' own rows). Its depth is true already. Claims between buildings are made with these widths.
+const MAP_W_FROM: float = 0.99
+const MAP_W_COS_MIN: float = 0.1
+## No building stands in the sea (Orb, 2026-12-19). A building's ground is read at its own planet point (a street building was judged along the line only, so one two blocks to the side could stand in the water; the far
+## ones were let up to half a fighter's height under it); near the coast (under COAST_NEAR) its four corners too. A ground read walks every record, so the further reads are made only near the coast.
+const COAST_NEAR: float = 150.0
+static var landmarksEveryBand: bool = false   # tests only: every band of a plan keeps its own landmarks, as before (city_landmarks_check --negative-control)
+static var onIceAsBefore: bool = false      # tests only: ice and peaks take buildings as before (ground_buildings_check --negative-control)
+const BARRED_FINE: Array = [4, 5, 6]         # climate.json's fine list: mountains, ice_sheet, sea_ice
+
+
+## Ground no building stands on (the planet toy's rule, 2026-12-19): ice and high peaks, by the bake's fine biome at the building's own point. A place's centre never is (sites.gd); its edges were.
+static func barredGround(P: WorldPlanet.Planet, q: Array) -> bool:
+	return not onIceAsBefore and BARRED_FINE.has(WorldField.fineBake(P, q[0], q[1], q[2]))
+
+
+static var wetAsBefore: bool = false        # tests only: buildings are judged as before (sea_buildings_check --negative-control)
+
+
+static func seaLine() -> float:
+	return WorldTerrain.TRIM_G if wetAsBefore else 0.0
+
+
+## The ground a building is judged by at a planet point: the lower of the bake and the fine ground (a lot lays its flat from the fine ground, which can lie under the bake near a shore).
+static func _judged(S: SimState, P: WorldPlanet.Planet, q: Array) -> float:
+	return WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
+
+
+static func _wetAt(S: SimState, P: WorldPlanet.Planet, q: Array) -> bool:
+	return _judged(S, P, q) < seaLine()
+
+
+## A corner of a far building's footprint in the sea (its place's frame: u along the street, v across).
+static func _placeCornerWet(S: SimState, P: WorldPlanet.Planet, id: int, yaw: float, u: float, v: float, hw: float, hd: float) -> bool:
+	if wetAsBefore:
+		return false
+	for su in [-1.0, 1.0]:
+		for sv in [-1.0, 1.0]:
+			if _wetAt(S, P, pointOf(P, id, yaw, u + su * hw, v + sv * hd)):
+				return true
+	return false
+
+
+## Whether a building at strip (x, z) on the ring `circ`, w by d on the map, whose centre's planet point is q, would stand in the sea. g0: the bake's ground with the records there, where the caller has it.
+static func inSea(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, q: Array, x: float, z: float, w: float, d: float, g0: float = NAN) -> bool:
+	var g: float = g0
+	if is_nan(g):
+		g = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
+	if g < seaLine():
+		return true
+	if wetAsBefore or g >= COAST_NEAR:
+		return false
+	for su in [-0.5, 0.5]:
+		for sv in [-0.5, 0.5]:
+			if _wetAt(S, P, dirAtStrip(P, circ, x + su * w, z + sv * d)):
+				return true
+	return false
+
+
+static var noMapWidth: bool = false        # tests only: buildings laid with their true width as the map width, as before (flat_buildings_check --negative-control)
+
+
+static func mapWidth(P: WorldPlanet.Planet, w: float, z: float) -> float:
+	var c: float = SimDetMath.cos(z / P.R)
+	return w if noMapWidth or c >= MAP_W_FROM else w / maxf(c, MAP_W_COS_MIN)
 
 
 static var rawSpans: bool = false        # tests only: the district stretches as before, the least and greatest wrapped x (lanes_seam_check --negative-control)
@@ -531,10 +637,13 @@ const _CELL: float = 1100.0
 
 
 static func stripClaim(grid: Dictionary, x: float, z: float, w: float, d: float) -> void:
-	var key: int = int(floor(x / _CELL))
-	if not grid.has(key):
-		grid[key] = []
-	grid[key].append([x, z, w, d])
+	var cells: int = int(ceil(float(SimConst.NC) * SimConst.COL / _CELL))
+	var claim: Array = [x, z, w, d]
+	for i in range(int(floor((x - w * 0.5) / _CELL)), int(floor((x + w * 0.5) / _CELL)) + 1):   # in every cell its width covers (a far building's map width can pass a cell)
+		var key: int = posmod(i, cells)
+		if not grid.has(key):
+			grid[key] = []
+		grid[key].append(claim)
 
 
 static func stripFree(grid: Dictionary, x: float, z: float, w: float, d: float) -> bool:
@@ -542,9 +651,8 @@ static func stripFree(grid: Dictionary, x: float, z: float, w: float, d: float) 
 		return true
 	var span: float = float(SimConst.NC) * SimConst.COL
 	var cells: int = int(ceil(span / _CELL))
-	var key: int = int(floor(x / _CELL))
-	for i in range(-1, 2):
-		for o in grid.get(posmod(key + i, cells), []):
+	for i in range(int(floor((x - w * 0.5) / _CELL)) - 1, int(floor((x + w * 0.5) / _CELL)) + 2):   # (a cell to spare each side: the last cell is short of a whole one)
+		for o in grid.get(posmod(i, cells), []):
 			if absf(sdx(float(o[0]), x, span)) < (float(o[2]) + w) * 0.5 - 0.01 and absf(float(o[1]) - z) < (float(o[3]) + d) * 0.5 - 0.01:
 				return false
 	return true
@@ -609,7 +717,7 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 	for e in geo.b:
 		var q: Array = pointOf(P, id, yaw, float(e.x) - float(geo.xc), float(e.z))
 		var g0: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
-		if g0 < WorldTerrain.TRIM_G:
+		if g0 < seaLine() or barredGround(P, q) or (g0 < COAST_NEAR and _placeCornerWet(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d))):
 			continue
 		if lake_max >= 0.0 and WorldField.recordWater(S, q[0], q[1], q[2], g0, P) > lake_max:   # under a lake's or a river's water: not laid
 			drowned += 1
@@ -642,6 +750,7 @@ static func layFree(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionar
 	for i in range(kept.size()):
 		if clear.has(i):
 			out.append(kept[i])
+	oneSet([out])
 	return {"buildings": out, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned, "overlapped": kept.size() - out.size()}
 
 
@@ -772,4 +881,14 @@ static func _freeLot(S: SimState, P: WorldPlanet.Planet, id: int, yaw: float, bs
 			var nn: float = 1.0 / sqrt(x * x + y * y + z * z)
 			gg.append(WorldField.applyRecords(S, x * nn, y * nn, z * nn, WorldField.heightBake(P, x * nn, y * nn, z * nn), P))
 		gs = clampf((float(gg[0]) - float(gg[1])) / (2.0 * hd), -gA, gA)
+	if not wetAsBefore:   # as WorldField._lot: a tilted flat fitted to dry ground can dip under the sea; raised by what its lowest footprint lacks
+		var low: float = 1.0e30
+		var um: float = 0.5 * (ul + ur)
+		for m in run:
+			var bm: Dictionary = bs[m]
+			var across: float = minf(absf(float(bm.v) - vsum / float(run.size())) + 0.5 * float(bm.d), hd)
+			for e in [-0.5, 0.5]:
+				low = minf(low, float(pl[0]) + float(pl[1]) * clampf(float(bm.u) + e * float(bm.w) - um, -hl, hl) - absf(gs) * across)
+		if low < WorldField.DRY_LOT:
+			pl[0] = float(pl[0]) + WorldField.DRY_LOT - low
 	return {"k": "lot", "id": lid, "c": c, "t": t, "s": s, "hl": hl, "hd": hd, "r": sqrt(hl * hl + hd * hd), "blend": 20.0, "bs": 20.0, "h": pl[0], "gt": pl[1], "gs": gs, "n": run.size(), "lone": run.size() == 1}

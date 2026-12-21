@@ -106,6 +106,8 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 			dlist.append(dd)
 		for ei in range(g.buildings.size()):
 			var e = g.buildings[ei]
+			if P.gen >= 3 and not circ.is_empty() and not e.has("dir") and not WorldPlan.wetAsBefore and WorldPlan.inSea(S, P, circ, WorldPlan.dirAtStrip(P, circ, float(e.x), float(e.z)), float(e.x), float(e.z), float(e.w), float(e.d)):
+				continue   # (the chord layout; a planned place judges its own, before its people are shared out)
 			var nb := SimState.Building.new()
 			nb.place = ch[0]
 			nb.plan = int(e.get("pi", ei)) + 1000 * planTag
@@ -121,7 +123,7 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 			buildings.append(nb)
 		for e in g.get("rest", []):   # gen 3 with places everywhere: the plan's buildings outside this ring's lanes, planet-fixed and without people, in the same districts
 			var g0: float = WorldField.applyRecords(S, e.dir[0], e.dir[1], e.dir[2], WorldField.heightBake(P, e.dir[0], e.dir[1], e.dir[2]), P)
-			if g0 < WorldTerrain.TRIM_G:
+			if WorldPlan.inSea(S, P, circ, e.dir, float(e.x), float(e.z), WorldPlan.mapWidth(P, float(e.w), float(e.z)), float(e.d), g0) or WorldPlan.barredGround(P, e.dir):
 				continue
 			e["g"] = g0
 			loose.append([e, ch[0], dOff, float(g.get("yaw", 0.0))])
@@ -132,8 +134,9 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 	var span: float = float(SimConst.NC) * SimConst.COL
 	for i in WorldPlan._claims(loose.map(func(o): return o[0])):
 		var r: Dictionary = loose[i][0]
-		if WorldPlan._clears(stood, float(r.x), float(r.z), float(r.w), float(r.d), span):
-			stood.append([r.x, r.z, r.w, r.d])
+		var rw: float = WorldPlan.mapWidth(P, float(r.w), float(r.z))   # (its width on the strip map: a far building's true width takes more of it)
+		if WorldPlan._clears(stood, float(r.x), float(r.z), rw, float(r.d), span):
+			stood.append([r.x, r.z, rw, r.d])
 			fit[i] = true
 	for i in range(loose.size()):
 		if not fit.has(i):
@@ -144,7 +147,7 @@ static func settle(S: SimState, P: WorldPlanet.Planet, chords: Array, wsum: floa
 		rb.place = pid
 		rb.plan = int(e.get("pi", 0)) + 1000 * planTag
 		rest_dirs.append(e["dir"])
-		rb.x = e.x; rb.w = e.w; rb.d = e.d; rb.h = e.h; rb.kind = e.kind; rb.row = float(e.row); rb.z = e.z; rb.seed = e.seed
+		rb.x = e.x; rb.w = WorldPlan.mapWidth(P, float(e.w), float(e.z)); rb.d = e.d; rb.h = e.h; rb.kind = e.kind; rb.row = float(e.row); rb.z = e.z; rb.seed = e.seed
 		rb.district = int(loose[i][2]) + int(e.district); rb.shape = String(e.shape); rb.landmark = int(e.landmark)
 		rb.floors = e.floors
 		rb.fmask = (1 << rb.floors) - 1
@@ -194,8 +197,9 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 			var m: Dictionary = g0.buildings[k]
 			if int(m.landmark) <= 0:
 				continue
-			if WorldPlan.stripFree(grid, float(m.x), float(m.z), float(m.w), float(m.d)):
-				WorldPlan.stripClaim(grid, float(m.x), float(m.z), float(m.w), float(m.d))
+			var mw: float = WorldPlan.mapWidth(P, float(m.w), float(m.z))
+			if WorldPlan.stripFree(grid, float(m.x), float(m.z), mw, float(m.d)):
+				WorldPlan.stripClaim(grid, float(m.x), float(m.z), mw, float(m.d))
 				marks[k] = true
 		laid[pid] = [warm0, g0, [] if warm0 else g0.buildings.duplicate(true), marks]   # (as laid, before the people are shared out)
 	for pid in range(P.n):
@@ -207,19 +211,16 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 		var plain: Array = laid[pid][2]
 		for dd in g.dist:
 			dlist.append({"name": dd.name, "look": dd.look, "a": 1.0, "b": 0.0, "avenues": [], "rows": dd.rows, "traffic": 0.0, "settlement": si})   # a > b: no x lies in it
-		var stand: Array = []   # the town's buildings that stand: its landmarks that claimed their ground, and the rest where nothing of an earlier town stands (within a town layFree has seen to it)
-		var fits: Array = []
+		var stand: Array = []   # the town's buildings that stand: its landmarks that claimed their ground, and the rest where nothing stands already, this town's own included
 		for k in range(g.buildings.size()):
 			var b0: Dictionary = g.buildings[k]
 			if int(b0.landmark) > 0:
 				if laid[pid][3].has(k):
 					stand.append(b0)
 				continue
-			if WorldPlan.stripFree(grid, float(b0.x), float(b0.z), float(b0.w), float(b0.d)):
+			if WorldPlan.stripFree(grid, float(b0.x), float(b0.z), WorldPlan.mapWidth(P, float(b0.w), float(b0.z)), float(b0.d)):
 				stand.append(b0)
-				fits.append(b0)
-		for c in fits:
-			WorldPlan.stripClaim(grid, float(c.x), float(c.z), float(c.w), float(c.d))
+				WorldPlan.stripClaim(grid, float(b0.x), float(b0.z), WorldPlan.mapWidth(P, float(b0.w), float(b0.z)), float(b0.d))   # at once: a town's own buildings must clear each other at their map widths too
 		if WorldPlan.farPeople():   # their people, by the place's share; asleep (popAlive 0) until the place is posed (WorldCollateral.wakeFar)
 			WorldSettle.assignPeople(stand, float(P.people[pid]) / maxf(wsum, 1.0))
 		for e in stand:
@@ -227,7 +228,7 @@ static func settleFree(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, hel
 			nb.place = pid
 			nb.plan = int(e.pi)
 			dirs.append(e["dir"])
-			nb.x = e.x; nb.w = e.w; nb.d = e.d; nb.h = e.h; nb.kind = e.kind; nb.row = float(e.row); nb.z = e.z; nb.seed = e.seed
+			nb.x = e.x; nb.w = WorldPlan.mapWidth(P, float(e.w), float(e.z)); nb.d = e.d; nb.h = e.h; nb.kind = e.kind; nb.row = float(e.row); nb.z = e.z; nb.seed = e.seed
 			nb.district = dOff + int(e.district); nb.shape = String(e.shape); nb.landmark = int(e.landmark)
 			nb.floors = e.floors
 			nb.fmask = (1 << nb.floors) - 1

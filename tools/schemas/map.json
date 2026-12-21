@@ -460,6 +460,14 @@
       "schema": "render-places.schema.json"
     },
     {
+      "match": "data/render/see-through.json",
+      "schema": "render-see-through.schema.json"
+    },
+    {
+      "match": "data/render/crater-bands.json",
+      "schema": "render-crater-bands.schema.json"
+    },
+    {
       "match": "data/dev/dials.json",
       "schema": "dev-dials.schema.json"
     },

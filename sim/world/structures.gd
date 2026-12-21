@@ -21,6 +21,7 @@ const NEAR_MIN: float = 60.0 * SimConst.WS
 const PLANE_ROW: float = 1.0
 ## Blasts that are hits or impacts reach buildings this far in depth (from the plane to the nearest face); beams do not care.
 const Z_REACH: float = 260.0 * WS
+const BEAM_Z_REACH: float = 46.0 * 75.0   # a beam runs through every row of a town's lanes (the back scenery ends at 44.5 body heights), and no farther to the side
 ## Spatial index: buildings by the bucket of their centre. A query reaches every bucket within r plus the widest half width.
 const BUCKETS: int = 128
 const MAX_HALF_W: float = 64.0 * WS / 2.0 + 8.0
@@ -658,6 +659,8 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
 ## and is relaxed to the angle of repose. Inside a fresh bowl it is capped so it never quietly rebuilds the crater. Returns the
 ## crest height (the cosmetic heap for a deeper row).
 static func _heap(S: SimState, b) -> float:
+	if WorldCraters.globeHeapRecords() and WorldCrater._globeLive(S) and not S.depthOn:
+		return _heapRecord(S, b)
 	if not S.depthOn or S.deformZ.is_empty():
 		return _heapRow(S, b, false)
 	# T: the heap goes on the rows strictly inside the footprint's depth interval (never on a street's row, so a carriageway stays
@@ -672,6 +675,44 @@ static func _heap(S: SimState, b) -> float:
 	if H <= 0.0:
 		H = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * RUBBLE_SPILL * (2.0 * SimBox.halfX(b)) / RUBBLE_CREST_K)
 	return H
+
+
+## Heaps as records (craters.json globe.heapRecords; docs/world/heaps-as-records.md): the fallen house's rubble at its own planet point, so it turns with the planet under the line. The same size as the strip's mound (as wide as the
+## house each way from its middle, the crest a share of its height, never steeper than RUBBLE_SLOPE, low inside a fresh bowl), round, and from any row. Its radius stops at the nearest standing building's footprint, so no
+## neighbour is lifted; with no room, no heap. Returns the crest height.
+## Sizes are on the ground, not on the strip map, where a width along the line covers cos(z / R) of the ground it says: the house's true width is its width x that cosine at where it was laid (frame0, as SimBox.footIn reads it),
+## and a neighbour's clearance along the line is narrowed the same way at the house's depth now.
+static func _heapRecord(S: SimState, b) -> float:
+	var q: PackedFloat64Array = S.bDir
+	var i: int = b.idx
+	var radius: float = RUBBLE_SPILL * b.w * _mapCos(S, i)
+	var zc: float = maxf(SimDetMath.cos(b.z / SimField.R), 0.1)
+	for j in near(S, b.x, (radius + maxf(MAX_HALF_W, WorldSettle.widestDiag() + 8.0)) / zc):   # (in the strip's own units: a far neighbour's map width is wider than its true one)
+		var o = S.buildings[j]
+		if j == i or not o.alive or o.fmask == 0:
+			continue
+		var dx: float = maxf(0.0, absf(SimWrap.sdx(b.x, o.x)) - SimBox.halfX(o)) * zc
+		var dz: float = maxf(0.0, absf(o.z - b.z) - SimBox.halfZ(o))
+		radius = minf(radius, sqrt(dx * dx + dz * dz))
+	var H: float = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * radius / RUBBLE_CREST_K)
+	if 3 * i + 2 >= q.size():
+		return H
+	var here: float = WorldStore.heightDelta(S, q[3 * i], q[3 * i + 1], q[3 * i + 2])
+	if here < -0.5 * H:
+		H = minf(H, RUBBLE_BOWL_CAP * (-here))
+	if radius < 0.5 * BH or H <= 0.0:
+		return maxf(H, 0.0)
+	WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1)
+	return H
+
+
+## How much of its strip-map width a building covers on the ground: cos of its angle from the first line (frame0), where the map was laid; its depth is true already. 1 with no frame or no planet point.
+static func _mapCos(S: SimState, i: int) -> float:
+	var f0 = S.frame0
+	if f0 == null or 3 * i + 2 >= S.bDir.size():
+		return 1.0
+	var a: float = S.bDir[3 * i] * (f0.ty * f0.pz - f0.tz * f0.py) + S.bDir[3 * i + 1] * (f0.tz * f0.px - f0.tx * f0.pz) + S.bDir[3 * i + 2] * (f0.tx * f0.py - f0.ty * f0.px)
+	return sqrt(maxf(0.0, 1.0 - a * a))
 
 
 static func _heapRow(S: SimState, b, anyRow: bool) -> float:
@@ -778,6 +819,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 			if d > r:
 				continue
 		elif not beam and dz(b) > Z_REACH:
+			continue
+		elif beam and dz(b) > BEAM_Z_REACH:
 			continue
 		var top: float = baseY(S, b) + curH(b)
 		if y - r * 0.6 > top:

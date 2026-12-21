@@ -53,6 +53,7 @@ const BOOT_FRAME_MS: float = 250.0
 const BOOT_PER_MAX: int = 4
 const LOAD_STEP_MS: float = 14.0   # a planet's load: slices run until this has gone in a frame, so the load uses the frame and doesn't pay a frame's overhead a slice (Performance, page-load-2026-10-31: 573 frames at 7 ms each). Where a slice stops changes no value
 const BOOT_STEP_MS: float = 30.0   # the first match's build: steps run until this has gone in a frame (main.gd _step_build)
+const BUILD_SLICE_MS: float = 20.0   # the stepped build: a match's first refresh of its buildings visits them for this long a step (planet_view.gd _bs_refresh)
 const BOOT_WORDS: String = "Preparing the graphics"
 const BOOT_INK := "#8a93a6"
 const BOOT_TRACK := "#252b37"
@@ -158,8 +159,15 @@ const PATCH_RESEAT: float = 4.0          # the whole patch as last drawn more th
 const PATCH_R_MAX: float = 0.42          # its radius is never more than this share of the pane's height
 const PATCH_BIG := Vector2(40.0, 70.0)
 const PATCH_UNDER := Vector2(0.1, 0.35)
-const PATCH_SINK_S: float = 0.45         # a building under a big patch sinks over this long,
-const PATCH_RISE_S: float = 0.8          # ... and stands again over this, once the hold has passed with nothing sinking
+const PATCH_SINK_S: float = 0.15         # a building under a big patch turns see-through over this long (see-through: it no longer sinks; 0.45 when it did),
+const PATCH_RISE_S: float = 0.15         # ... and solid again over this, once the hold has passed with nothing asking (0.8 when it rose)
+## The see-through model (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17): a building the patch or
+## the near-clip takes out of the way keeps its footing solid (STUB_H) and above it is drawn as itself, see-through: GHOST_FILL of its
+## wall's pixels in a fixed screen pattern, plain (no windows), and its edges whole, GHOST_LINE_PX wide, GHOST_EDGE_K of its tone. Orb:
+## "include a transparent model of the building ... it makes it slightly confusing to tell where buildings actually are".
+const GHOST_FILL: float = 0.25
+const GHOST_LINE_PX: float = 1.5
+const GHOST_EDGE_K: float = 0.55
 const STUB_SPAN: float = 150.0           # the stretch between two fighters is kept clear in steps of this
 ## Fight lanes (ADR 0009): the streets painted on the ground from the lane table (render/core/lanes.gd), and the lane
 ## cue, a stripe on the ground at a fighter's depth in his colour, shown while it says something: the fighters are at
@@ -696,6 +704,11 @@ const FORE_FLAT_SPAN: float = 60.0
 ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
 const STEADY_LENS: bool = true
 const PLANET_LINE: bool = true
+## LINE_TURN_SNAP (swing-line, with F2): while the course turns, the sight line's 64 points are a whole spacing apart along the strip from where
+## the turn began, so they stay where they are on the ground as the camera moves and only the turn itself moves them. About the camera, as before,
+## they slid over a cut crater's steep wall and the ground in front of the fighters jumped up to 14 px in a frame (crater_still's edges row in
+## Orb's state, with crater_cut_only on). Off: the points about the camera through a turn, as before.
+const LINE_TURN_SNAP: bool = true
 ## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
 ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
 ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
@@ -989,6 +1002,11 @@ const HORDE_JUMP_Y: float = 10000.0
 const HORDE_FALLEN_MAX: int = 64   # the EP, 2026-12-07: no picture taken while in view (two players pressing held 46 at most, over eleven seeds' whole runs)
 const HORDE_FALLEN_LIFT: float = 10.0
 const HORDE_FALLEN_PAD: float = 0.05
+## Item 15 (Orb's playtest; Game Design's rulings-2026-12-20 section 2): a fallen picture keeps the planet point it lies on through any turn of the
+## course (WorldLanes' read of the line as it is now), drawn only within HORDE_FALLEN_BAND of the lanes' depth; a body taken away in the air
+## flies on from its last speed (at most HORDE_FALL_ARC_MAX a second) at the sim's drop gravity until it meets the ground, then lies there.
+const HORDE_FALLEN_BAND: float = 600.0
+const HORDE_FALL_ARC_MAX: float = 6000.0
 const HIT_FLASH_S: float = 0.12
 ## A hit the shared flash register refuses the white body for: the outline lights in this colour for HIT_FLASH_S (a
 ## thin line, not a flash). (A beam it refuses, and every beam under reduced flashing, is drawn calm by VFX's beam look: the

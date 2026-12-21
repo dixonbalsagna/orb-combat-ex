@@ -15,7 +15,7 @@ extends RefCounted
 const LIST: String = "res://tools/trial-switches.json"
 const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
 const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well"}   # switch id -> its setup key (SimCore.newMatch reads it)
-const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
+const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
@@ -30,6 +30,8 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # Its streets (data/render/streets.json laid): the lane table's streets painted on the line they were laid on, read by render/core/ alone.
                          # Its ground scars (data/render/ground-scars.json enabled): the store's scorch, glow and slide cracks where they lie, read by render/ alone.
                          # Its place mask (data/render/places.json mask2d): where the tile ground takes a town's ground, read by render/core/tile_field.gd alone
+                         # Its see-through (data/render/see-through.json enabled): how a building in the way is drawn, read by render/ alone (the walls read by it are the sim's own)
+                         # Its crater bands (data/render/crater-bands.json enabled): dug ground drawn as its layers, read by render/core/crater_bands.gd and the shader alone
                          # UI's Pile-On teaching (ui/data/features.json pile_on_teaching): a How to play page, the legend and Controls page less the refused presses, and a teaching line for a swing
                          # from behind, read by ui/ alone from the sim's own state and cues
 const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
@@ -90,6 +92,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
 			"crater_cut_only":
 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
+			"heap_records":
+				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
 			"ballistic_shots":
 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
 				SimShots.ballisticOverride = v
@@ -195,6 +199,26 @@ static func craterCutOnly(on: bool) -> void:
 	WorldCraters.setCutOnly(on)
 
 
+## Heaps as records (World's data/biomes/craters.json globe.heapRecords: a fallen house's rubble is a KIND_HEAP store record at its own planet point, not
+## the strip's; docs/world/heaps-as-records.md) on or off in this process as in a build whose file says so, as craterCutOnly: the parsed file and
+## WorldCraters' switch. Unlike the cut, it writes: a house that falls with it on lays a record in the store (hashed, and kept by a snapshot like any
+## other), so a match must start with it as it will play. WorldContact.dataHash names it while it is on, so builds that differ refuse each other's hello.
+static func heapRecords(on: bool) -> void:
+	var g = WorldCraters.parsed().get("globe")
+	if g is Dictionary:
+		g["heapRecords"] = on
+	WorldCraters.setHeapRecords(on)
+
+
+## The heap records in the store (WorldStore.KIND_HEAP: a fallen house's rubble, with heaps as records on; none with it off).
+static func heaps(S: SimState) -> int:
+	var n: int = 0
+	for k in range(int(S.storeN)):
+		if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_HEAP:
+			n += 1
+	return n
+
+
 ## The value the last apply() found for a row's key in a trial build (its "to"); null for a row it never read.
 static func trialValue(id: String):
 	return _to.get(id)
@@ -237,6 +261,8 @@ class Flights:
 	var rollbacks: int = 0
 	var crossed: int = 0          # the rollbacks a flying body crossed
 	var eased: int = 0            # the rollbacks whose restored state held a body in its eased entrance (easing): its arrival tick and the rush's end came back from the snapshot
+	var heaped: int = 0           # the rollbacks whose span laid a heap record (heaps as records): restored with fewer than the last tick began with, so the re-run lays it again
+	var _heapsAt: int = 0         # the heap records the latest tick began with
 	var _last: Dictionary = {}    # tick -> the flight slots in use before it, on its latest run
 	var _upTo: int = -1           # the tick the rollback in hand came from; -1 none
 	var _still: int = 0           # the flight slots in use all through it so far
@@ -245,11 +271,13 @@ class Flights:
 		rollbacks += 1
 		_upTo = frame
 		eased += 1 if NetTrial.easing(S) != 0 else 0
+		heaped += 1 if NetTrial.heaps(S) < _heapsAt else 0
 		_still = NetTrial.flying(S)
 		for t in range(s, frame):
 			_still &= int(_last.get(t, 0))
 
 	func before(S: SimState, t: int) -> void:
+		_heapsAt = NetTrial.heaps(S)
 		var m: int = NetTrial.flying(S)
 		_last[t] = m
 		_last.erase(t - 128)
@@ -273,8 +301,8 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 
 ## What is on, for the check's log.
 static func line(pileOn: bool = false) -> String:
-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
+	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, heaps as records %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
+		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
 		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s, down grace %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn(), DirHorde.graceOn()]) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
@@ -285,7 +313,11 @@ static func line(pileOn: bool = false) -> String:
 ## felled bodies that left their places and flew on (the horde_carry cue).
 static func tally(S: SimState, c: Dictionary) -> void:
 	if not c.has("_seen"):
-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0})
+		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0, "heaps": 0, "_heaps": 0})
+	var hn: int = heaps(S)   # heap records laid (heaps as records): the store's count only grows within a match, so a drop is a new match (or a crater's bowl took one)
+	if hn > int(c._heaps):
+		c.heaps += hn - int(c._heaps)
+	c._heaps = hn
 	if S.hordeOn and S.horde != null and SimHorde.data().play.get("farFlatOut", false) == true:
 		var farBh: float = float(SimHorde.data().play.get("farBh", 19.0)) * DirBands.BH
 		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a circling pack body beyond farBh of its mark: one that flies flat out this tick (DirHorde.circlePush)
@@ -329,9 +361,10 @@ static func tally(S: SimState, c: Dictionary) -> void:
 
 
 static func summary(c: Dictionary, pileOn: bool = false) -> String:
-	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s" % [
+	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s%s" % [
 		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
-		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh, %d ticks of an eased entrance" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0)), int(c.get("eased", 0))]) if pileOn else ""]
+		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh, %d ticks of an eased entrance" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0)), int(c.get("eased", 0))]) if pileOn else "",
+		(", %d heap records laid" % int(c.get("heaps", 0))) if WorldCraters.globeHeapRecords() else ""]
 
 
 ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.

@@ -93,6 +93,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
 #include "res://render/shaders/ground_depth.gdshaderinc"
 #include "res://render/shaders/ground_cracks.gdshaderinc"
 #include "res://render/shaders/ground_scars.gdshaderinc"
+#include "res://render/shaders/crater_bands.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -229,12 +230,19 @@ void fragment() {
 	vec3 c = mix(mix(biome_tone(v_ba, tone), biome_tone(v_bb, tone), zf), mix(biome_tone(v_ba, 3 + tone), biome_tone(v_bb, 3 + tone), zf), rs);
 	float tk = tone == 0 ? tone_k.x : (tone == 2 ? tone_k.z : tone_k.y);
 #ifdef TILE_GROUND
+	// crater bands (RenderCraterBands): ground dug more than cb_k.x under its old surface, or heaped that much over it, is its layers alone:
+	// no pattern, paving, lane dashes, cracks, rock lines or snow on it (Art's crater-wall-bands.md, the one rule)
+	bool cb_dug = cb_on > 0 && (v_dug > cb_k.x || v_dent > cb_k.x);
+#else
+	bool cb_dug = false;
+#endif
+#ifdef TILE_GROUND
 	float gb_fwh = fwidth(v_h);   // G2b's strata: before any branch
 	bool gb_st = gb_on > 0 && gd_on > 0 && v_s < 0.5 && gb_strata_of(zf < 0.5 ? v_ba : v_bb);   // G2b's bands here: the old lines are left out
 #else
 	bool gb_st = false;
 #endif
-	if (rs > 0.5 && rk.r > 0.5 && !gb_st) {
+	if (rs > 0.5 && rk.r > 0.5 && !gb_st && !cb_dug) {
 		// strata lines on the rock: thin dark lines every strata_h of height (antialiased edges only)
 		float sb = v_h / strata_h;
 		float fw = fwidth(sb);
@@ -242,7 +250,7 @@ void fragment() {
 		c = mix(c, c * 0.62, ln);
 	}
 #ifdef TILE_GROUND
-	if (gd_on > 0 && v_s < 0.5) {
+	if (gd_on > 0 && v_s < 0.5 && !cb_dug) {
 		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
 		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
 		if (gb_st) {
@@ -275,7 +283,8 @@ void fragment() {
 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
 		c = mix(sea_floor.rgb * tk, c, v_s);
 #ifdef TILE_GROUND
-	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || v_base >= 0.0)) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
+	} else if (v_street > 0.001 && !cb_dug && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || (v_base >= 0.0 && v_wet <= 0.0))) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
+		// (and with street_dry, none on a lake or a river either: World's playtest-1219, a district's stretch ran its road into the water)
 		vec2 spx = v_spx;
 #else
 	} else if (v_street > 0.001) {
@@ -287,6 +296,21 @@ void fragment() {
 		}
 		c = mix(c, st.rgb * tk, st.a * v_street);
 	}
+#ifdef TILE_GROUND
+	if (cb_dug) {
+		// crater bands: the layers, lit by which way the dug face looks (eight flat sides, as Art's crater), the floor darker with its stripes
+		vec2 cg = length(v_dg) > 0.02 ? v_dg : v_grad;
+		float cbf = floor(atan(cg.y, cg.x) / 0.7853982 + 0.5) * 0.7853982;
+		float cbl = dot(-vec2(cos(cbf), sin(cbf)), normalize(sun_dir.xz));
+		bool cb_flr = v_dug > cb_k.x && length(cg) < crater_rings.w;
+		vec3 lay = cb_layers(zf < 0.5 ? v_ba : v_bb, v_dug > cb_k.x ? v_dug : -v_dent, v_h, v_q, cbl > 0.35 ? 0 : (cbl < -0.35 ? 2 : 1), cb_flr);
+		if (cb_flr) {
+			float cbz = dot(v_q.xz, vec2(0.83, 0.55)) + 0.35 * tile_tri(v_q.x * 0.31 - v_q.z * 0.17);
+			lay *= 1.0 + crater_steps.z * (mod(floor(cbz / crater_steps.w), 3.0) - 1.0);
+		}
+		c = v_new > 0.0 ? mix(lay, c, v_new) : lay;
+	} else
+#endif
 	if (v_dent < -dent_min) {
 #ifdef TILE_GROUND
 		vec3 earth;
@@ -323,7 +347,7 @@ void fragment() {
 			c = calm_hold(c, calm_mid, 0.5 * calm_crater / calm_l);   // C: the rubble too
 		}
 	}
-	if (v_h > snow_from) {
+	if (v_h > snow_from && !cb_dug) {
 		c = snow.rgb * tk;   // snow on the peaks: a hard edge
 		if (calm_snow > 0.0) {
 			// B: at most calm_snow over the lit rock beside it, after the world's light; its hue kept
@@ -348,7 +372,7 @@ void fragment() {
 	float gs_zz = min(gs_sz, 4.0);
 	float gs_fw = fwidth(gs_zz);   // before any branch: derivatives need every pixel of the quad
 #endif
-	if (f_crack > 0.01) {
+	if (f_crack > 0.01 && !cb_dug) {
 		vec2 q = v_px / 70.0;
 #ifdef TILE_GROUND
 		if (crack_planet > 0.5 || gs_on > 0) {
@@ -389,7 +413,7 @@ void fragment() {
 	if (crater_look > 0.5) {
 		if (gs_on > 0) {
 			// ground scars: the nearest run's band, as below from the column, from where the run lies on the planet
-			if (gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
+			if (!cb_dug && gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
 				gs_mark = true;
 				gs_core = gs_zz < 1.0;
 				if (gs_zz < 1.0) {
@@ -441,7 +465,9 @@ void fragment() {
 #endif
 #ifdef TILE_GROUND
 	// One tone in front of the plane: its big facets, close to the lens, are a swing's flash (docs/camera/swing-view.md). Marks keep their colours.
-	if (fore_relief > 0.5) {
+	if (cb_dug) {
+		// crater bands: dug ground keeps its layers (the one tone and the floor lift below ramp in by depth: a smooth fade, Art's look check)
+	} else if (fore_relief > 0.5) {
 		// Coming in over fore_tone_ramp of depth, at fore_tone_k of the colour, a mark's spare fading in: no line across a crater at the plane.
 		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
 			float fore_w = fore_tone_k * smoothstep(0.0, fore_tone_ramp, v_pv.y) * (1.0 - smoothstep(0.5 * dent_min, dent_min, abs(v_dent)));
@@ -452,7 +478,7 @@ void fragment() {
 	}
 #endif
 #ifdef TILE_GROUND
-	if (near_floor > 0.5) {
+	if (near_floor > 0.5 && !cb_dug) {
 		// The near ground's darkest step lifted (RenderLook.NEAR_FLOOR): no darker than near_floor_k of its own mid tone's value, the
 		// subsoil's inside a crater, hue kept. In front of the fighter plane, ramped out over near_floor_band behind it.
 		float nf_w = smoothstep(-near_floor_band, 0.0, v_pv.y);
@@ -468,7 +494,7 @@ void fragment() {
 	}
 #endif
 #ifdef TILE_GROUND
-	if (gc_on > 0 && v_s < 0.5) {
+	if (gc_on > 0 && v_s < 0.5 && !cb_dug) {
 		// G1: cracks in the ground's own pixels; their tones by Art's formula from this ground's own rows (rock, ground or subsoil by its style)
 		int gc_pid = zf < 0.5 ? v_ba : v_bb;
 		int gc_st = gc_style_of(gc_pid);
@@ -478,6 +504,11 @@ void fragment() {
 	}
 #endif
 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
+#ifdef TILE_GROUND
+	if (cb_dug) {
+		c = cb_floor_lift(c);   // crater bands: Art's floor, measured after the light
+	}
+#endif
 #ifdef TILE_GROUND
 	// Ice above the water (World's fine ids 5 and 6): a low sun would clip Art's warm white to the brightest thing in the frame, above a beam. Its hue stays.
 	if (v_h > sea_base && (v_ba == 5 || v_ba == 6 || v_bb == 5 || v_bb == 6)) {

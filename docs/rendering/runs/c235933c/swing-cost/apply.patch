@@ -1,0 +1,167 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index c7e0a00..202bb73 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1431,16 +1431,39 @@ func _resume() -> void:
+ func _bodies_off() -> void:
+ 	var bodies: Array = SimStage.bodies(_S) if _S.stage != null else _S.fighters
+ 	var now: Dictionary = {}
++	# On a field world a body's own column and the neighbour he's nearest take his lift (_body_at) whatever their middles read, so those two are
++	# only claimed for him (_off_claim), not read first; the third is read. On a turning line every column is read again, and this was a third of
++	# the body offsets' reads a frame (the swing cost, docs/perf/rotation-drops-2026-12-19.md). The table comes out as it did.
++	var at: Array = []
++	var his: Dictionary = {}
++	# The bowls under them asked of the store once (WorldStore.bowlsAtBatch: the bits bowlsAt gives, one lookup a box; docs/world/store-batch.md).
++	var bs: Array = bodies if field_world else []
++	var pl: Array = []
++	var dirs := PackedFloat64Array()
++	for f in bs:
++		var p: Array = _body_place(f)
++		pl.append(p)
++		var d: Vector3 = p[2]
++		dirs.append(d.x)
++		dirs.append(d.y)
++		dirs.append(d.z)
++	var bw: PackedFloat64Array = WorldStore.bowlsAtBatch(_S, dirs) if not bs.is_empty() else PackedFloat64Array()
++	for i in range(bs.size()):
++		var e: Array = _body_lift(pl[i], bw[i])
++		at.append(e)
++		his[posmod(int(e[0]), SimConst.NC)] = true
++		his[posmod(int(e[0]) + (1 if float(e[1]) >= 0.5 else -1), SimConst.NC)] = true
+ 	for f in bodies:
+ 		var fx: float = SimWrap.wrap(float(f.x))
+ 		var fc: int = int(floor(fx / SimConst.COL))
+ 		for dc in [0, -1, 1]:
+-			_off_read(posmod(fc + dc, SimConst.NC))
++			var col: int = posmod(fc + dc, SimConst.NC)
++			if his.has(col):
++				_off_claim(col)
++			else:
++				_off_read(col)
+ 	# The neighbours first, then the own columns: a column a body stands in carries his lift, never another's whose neighbour it is
+ 	# (two bodies a column apart on a steep slope: at the 9b opening's tick 24 the one standing was drawn 30 units over the ground).
+-	var at: Array = []
+-	for f in (bodies if field_world else []):
+-		at.append(_body_lift(f))
+ 	for own in [false, true]:
+ 		for e in at:
+ 			for c in _body_at(e, own):
+@@ -1476,18 +1499,32 @@ func _body_at(e: Array, own: bool) -> Array:
+ 	return out
+ 
+ 
+-## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on.
+-func _body_lift(f) -> Array:
++## ... his column, his place across it and his direction (_body_lift's, the direction asked of the store for all of them at once).
++func _body_place(f) -> Array:
+ 	var fx: float = SimWrap.wrap(float(f.x))
+ 	var fc: int = int(floor(fx / SimConst.COL))
+-	var t: float = fx / SimConst.COL - float(fc)
+-	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
++	return [fc, fx / SimConst.COL - float(fc), dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)]
++
++
++## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on. bowls: WorldStore.bowlsAt at his direction.
++func _body_lift(p: Array, bowls: float) -> Array:
++	var fc: int = p[0]
++	var t: float = p[1]
++	var d: Vector3 = p[2]
+ 	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
+-	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
++	var b: float = g - bowls   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
+ 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
+ 	return [fc, t, r, g]
+ 
+ 
++## A column of the table taken for a body's lift without reading its middle (_bodies_off: _body_at writes it at once), as _off_read takes it.
++func _off_claim(col: int) -> void:
++	var idx: int = col % OFF_N
++	if _off_col[idx] != col:
++		_off_open = true
++		_off_col[idx] = col
++
++
+ ## One column of the table, if it isn't read for that column yet: the drawn ground there less the ground he stands on. False
+ ## when it was read already.
+ func _off_read(col: int, force: bool = false) -> bool:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 7d8b19d..590b027 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -875,6 +875,9 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+ 	_drawn = 0
+ 	_drawn_w = 0
+ 	var n0: int = RenderTileField.LEVEL0
++	if n0 != _centres_l0:
++		_centres.clear()
++		_centres_l0 = n0
+ 	for f in range(6):
+ 		for j in range(n0):
+ 			for i in range(n0):
+@@ -887,6 +890,21 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+ 	mm_w.visible_instance_count = _drawn_w
+ 
+ 
++## The tile walk's centres, kept by key (RenderTileField.key_of) for one LEVEL0 (one planet's size): the walk runs again every frame of a swing
++## (the swing cost, docs/perf/rotation-drops-2026-12-19.md), and a tile's centre never changes.
++static var _centres: Dictionary = {}
++static var _centres_l0: int = -1
++
++
++static func _centre_of(f: int, L: int, n: int, i: int, j: int) -> Vector3:
++	var k: int = RenderTileField.key_of(f, L, i, j)
++	var c = _centres.get(k)
++	if c == null:
++		c = _center(f, n, i, j)
++		_centres[k] = c
++	return c
++
++
+ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
+ 	var size: float = 2.0 / float(n)
+ 	var s: float = -1.0 + (float(i) + 0.5) * size
+@@ -898,7 +916,7 @@ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
+ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
+ 	var n: int = RenderTileField.level_n(L)
+ 	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))   # a tile's width at level L, at the planet's size (12,800 / 2^L at medium)
+-	var c: Vector3 = _center(f, n, i, j)
++	var c: Vector3 = _centre_of(f, L, n, i, j)
+ 	var a: float = atan2(c.cross(_pv).length(), c.dot(_pv))
+ 	var d: float = a * field.R
+ 	var k: float = a / maxf(sin(a), 1.0e-5) * field.R
+@@ -1029,6 +1047,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	_prof_seq = field.line.seq
+ 	_prof_at.resize(n)
+ 	line_reads += 1
++	# A turning line (u0 NAN: RenderLineMarks keeps nothing while it turns) asks the store once for all its points at or over the sea
++	# (WorldStore.marksLessCarriedBatch: the bits the single read gives, one lookup a box; docs/world/store-batch.md). Most of the sight line's
++	# cost on a turn was these 64 reads one at a time (docs/perf/rotation-drops-2026-12-19.md).
++	var bat: bool = marks and is_nan(u0)
++	var bat_k := PackedInt32Array()
++	var bat_h := PackedFloat64Array()
++	var bat_at := PackedFloat64Array()
+ 	for k in range(n):
+ 		var along: float = lerpf(-half, half, float(k) / 63.0) if _prof_d <= 0.0 else _prof_o + float(k) * _prof_d - lu
+ 		var a: float = along / field.R
+@@ -1043,10 +1068,20 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		elif field.field_world:
+ 			if not marks:
+ 				_prof[k] = h
++			elif bat:   # a turning line: asked below, all at once
++				bat_k.append(k)
++				bat_h.append(h)
++				bat_at.append(pd.x)
++				bat_at.append(pd.y)
++				bat_at.append(pd.z)
+ 			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
+-				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 and not _turn else u0 + along, pd), 0.0)
++				_prof[k] = h + minf(field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 and not _turn else u0 + along, pd), 0.0)
+ 		else:
+ 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
++	if not bat_k.is_empty():
++		var got: PackedFloat64Array = WorldStore.marksLessCarriedBatch(S, bat_at)
++		for i in range(bat_k.size()):
++			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
+ 	for k in range(n):
+ 		_prof_rows[k] = _prof[k]
+ 	for r in range(1, nr):

@@ -25,6 +25,8 @@
     "flatten": true,
     "flattenFade": 1.45,
     "cutOnly": false,
+    "heapRecords": false,
+    "_heapRecords": "On: a fallen house's rubble is a record at its planet point (round, from any row, clear of standing neighbours), not a mark on the strip, so it stays by its house when the course turns. Overlapping heaps take the taller; a later crater removes what lies in its bowl. Folded into a replay's data hash when on. docs/world/heaps-as-records.md",
     "_cutOnly": "Orb, 2026-12-18: the old craters are the ground's new base level. On: a crater's level floor only cuts (the low side of a slope is not filled, and a further crater never raises ground already dug) and a newer rim is not laid inside an older bowl. A read, not a record; folded into a replay's data hash when on. docs/world/crater-new-base.md"
   },
   "classes": {

@@ -34,6 +34,7 @@ const BOX: float = 1024.0            # the grid's box, in units
 const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
 const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
 const CULL_MIN: int = 8              # a box's list longer than this is cut down by distance before a scan reads its records (_pick)
+const HEAP_DUG: float = 1.2           # a later bowl removes a heap inside its lip and eases it back by this many radii (heaps as records)
 const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
 const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
 
@@ -397,6 +398,56 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
 	return got
 
 
+## The height of the tallest heap at a point, each removed by any later crater whose bowl holds the point (gone inside the lip, easing back by HEAP_DUG radii). heaps: index and height, pairs; bowlsHere: index and u, pairs.
+static func _tallest(heaps: Array, bowlsHere: Array) -> float:
+	var best: float = 0.0
+	for i in range(0, heaps.size(), 2):
+		var f: float = 1.0
+		for j in range(0, bowlsHere.size(), 2):
+			if int(bowlsHere[j]) > int(heaps[i]):
+				var t: float = clampf((float(bowlsHere[j + 1]) - 1.0) / (HEAP_DUG - 1.0), 0.0, 1.0)
+				f = minf(f, t * t * (3.0 - 2.0 * t))
+		best = maxf(best, float(heaps[i + 1]) * f)
+	return best
+
+
+## The rubble at a unit direction from the store's heap records, as heightDelta lays it (0 with the switch off: the strip's S.rubble holds the heaps then). Its box's list is cut down by distance as a scan's is (_pick).
+static func rubbleAt(S, qx: float, qy: float, qz: float) -> float:
+	if not WorldCraters.globeHeapRecords() or int(S.storeN) == 0:
+		return 0.0
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+	if not ent.grid.has(key):
+		return 0.0
+	var lst: PackedInt32Array = ent.grid[key]
+	if lst.size() > CULL_MIN and not noCull:
+		lst = _pick(_cull(S, ent, key, lst), qx, qy, qz)
+	var sup: Dictionary = ent.sup
+	var heaps: Array = []
+	var bowlsHere: Array = []
+	for k in lst:
+		if not sup.is_empty() and sup.has(k):
+			continue
+		var o: int = k * STRIDE
+		var kd: int = int(S.store[o])
+		if kd != KIND_HEAP and kd != KIND_CRATER and kd != KIND_MERGE:
+			continue
+		var dx: float = (qx - S.store[o + 1]) * R
+		var dy: float = (qy - S.store[o + 2]) * R
+		var dz: float = (qz - S.store[o + 3]) * R
+		var u: float = sqrt(dx * dx + dy * dy + dz * dz) / S.store[o + 4]
+		if kd == KIND_HEAP:
+			if u < 1.0:
+				var th: float = 1.0 - u * u
+				heaps.append(k)
+				heaps.append(S.store[o + 5] * th * th)
+		elif u < HEAP_DUG:
+			bowlsHere.append(k)
+			bowlsHere.append(u)
+	return 0.0 if heaps.is_empty() else _tallest(heaps, bowlsHere)
+
+
 ## ===================================================================== the cull
 ## A box's records as a scan needs them to say which can reach a point: each one's place (a segment's middle) and the square of its reach, in the unit sphere's own units, packed in the list's order (cracks left out: they
 ## add no height). A scan reads in full only those that pass (_pick): a record left out adds exactly nothing at the point, by each kind's own test in _sum, so the bits are the same. Kept in the index by box, carried on
@@ -514,6 +565,9 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 	var lift: float = 0.0
 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
 	var inBowl: bool = false
+	var recs: bool = WorldCraters.globeHeapRecords()   # heaps as records (craters.json globe.heapRecords): the tallest stands for those that overlap, and a later bowl removes one
+	var heaps: Array = []    # [index, height here] of each heap at this point
+	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
 	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
 	var noSup: bool = sup.is_empty()
 	for k in lst:
@@ -536,6 +590,9 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 		var d: float = sqrt(dx * dx + dy * dy + dz * dz)
 		if kd == KIND_CRATER or kd == KIND_MERGE:
 			var u: float = d / st[o + 4]
+			if recs and u < HEAP_DUG:
+				bowlsHere.append(k)
+				bowlsHere.append(u)
 			if u < 2.0:
 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
@@ -550,12 +607,18 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 			var uh: float = d / st[o + 4]
 			if uh < 1.0:
 				var th: float = 1.0 - uh * uh
-				sum += st[o + 5] * th * th
+				if recs:
+					heaps.append(k)
+					heaps.append(st[o + 5] * th * th)
+				else:
+					sum += st[o + 5] * th * th
 		else:
 			var us: float = d / st[o + 4]
 			if us < 1.0:
 				var ts: float = 1.0 - us * us
 				groove = minf(groove, -st[o + 5] * ts * ts)
+	if not heaps.is_empty():
+		sum += _tallest(heaps, bowlsHere)
 	# (combine: the lower of the groove and the marks alone left a cliff as high as the rim at the groove's edge, where the groove (about 0) took over from a rim (up to 0.4 of a bowl's depth).)
 	if not fks.is_empty() and "planetRing" in S:   # (a bare record state, with no planet field to level to, keeps the bowls alone) the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
 		var fw: float = 0.0   # where bowls overlap the floor is the weights' mean of their centres' ground, at the largest weight: continuous where one bowl's hold gives way to another's (it was the strongest bowl's alone, a step at the changeover)

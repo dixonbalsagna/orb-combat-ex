@@ -9,6 +9,7 @@ varying float v_rad;
 varying float v_h0;
 varying vec2 v_pv;
 varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WET_STEP)
+varying float v_dug;     // crater bands: how far under its old surface the ground here stands (the bowls, the marks), units
 varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
 uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
 varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
@@ -119,8 +120,14 @@ void vertex() {
 		v_rubble = rubble_at(ci, z0);
 		v_new = crater_new(ci, xw, z0, calm_ease > 0.0 ? crater_calm_s : crater_open_s);
 	}
+	// The rubble's colour from World's heap records (docs/rendering/pending/rubble-colour): the tiles carry its height (WorldStore.rubbleAt) in
+	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (3) units; with the records on, S.rubble's strip is empty. Under 128 the
+	// channel is what the marks dug instead, in DUG_STEP (4) units (crater bands).
+	float ia = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5);
+	v_rubble = max(v_rubble, ia >= 128.0 ? (255.0 - ia) * 3.0 : 0.0);
 	h += bw0;
 	v_dent += bw0;
+	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0);
 	if (cb_n > 0) {
 		// A new bowl's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held).
 		bool bany;

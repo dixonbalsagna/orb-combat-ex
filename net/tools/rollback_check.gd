@@ -22,6 +22,9 @@ extends SceneTree
 ## went into, the felled bodies' landings and the ones that flew on outside their places in the straight runs and fails if a kind never happened (a
 ## Pile-On has no grab and no beam stream). It fails too if the sessions rolled back and no flying body ever crossed a rollback (NetTrial.Flights), or
 ## no rollback restored a body in its eased entrance (Flights.eased: with the eased entrance on, its arrival tick and the rush's end come back from the snapshot).
+## With heaps as records on (World's craters.json globe.heapRecords), both setups fell the house nearest the first fighter before tick FELL_AT and every
+## FELL_EVERY ticks after it (the bots fell none), count the heap records laid (NetTrial.tally) and fail if the sessions rolled back and no rollback
+## re-ran a tick that laid one (Flights.heaped: restored with fewer heap records than the last tick began with).
 ## --right-stick turns switches.rightStick on in this process: the bots throw strikes, so the word is on the wire, in every hash, in the straight
 ## run's replay and in its playback.
 ## --delay=auto runs each profile at the delay its handshake agrees (NetLoopback.agree: both peers ping over links of
@@ -109,6 +112,7 @@ var aiMode: bool = false    # --ai: the fighter AI drives every slot, to a KO
 var trialOn: bool = false   # --setup=trial or pileon
 var pileOn: bool = false    # --setup=pileon
 var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
+var heapsRolled: Array = [0, 0]   # --setup=trial or pileon, with heaps as records on: the sessions' rollbacks, and the ones whose span laid a heap record (NetTrial.Flights.heaped)
 var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
 var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
 var aiFlags: Dictionary = {"p1": false, "p2": false}
@@ -120,6 +124,10 @@ var by: String = ""         # --by: who proposes the takeover (owner, other, bot
 var dropAt: int = -1        # --drop=F: the slot's peer vanishes at loopback frame F
 var timeout: int = 30       # --timeout=N: frames with no packet before the survivor drops the slot
 var turnAt: int = -1        # --turn-at=N: a calm turn decided before tick N
+const FELL_AT: int = 300
+const FELL_EVERY: int = 50   # ... and another every so many ticks after it, until FELL_EVERY before the end: a heap's tick falls inside a rollback by chance, so there are several
+var fellAt: int = -1        # with heaps as records on, --setup=trial or pileon: a house falls before this tick, on every run of it (_forceFell)
+var fellEnd: int = -1
 var _logWords: Array = []   # with --right-stick: each slot's confirmed second words, for the straight replay of a log
 var near: float = -1.0      # --near=D, with two fights: the second pair starts crosswise inside the first, each enemy of the other fight D units from a player, nearer than his own rival (blows from outside, with hits across on)
 var outsideCues: Dictionary = {}   # the straight run's blows from outside: "start", "hit", "whiff" -> count
@@ -243,6 +251,10 @@ func _init() -> void:
 		trialOn = true
 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
+		if WorldCraters.globeHeapRecords() and not aiMode and turnAt < 0 and ticks > FELL_AT:
+			fellAt = FELL_AT   # heaps as records: the bots fell no house in these ticks (none in the trial's 900, nor in a Pile-On's 1,300), so houses are felled here
+			fellEnd = ticks - FELL_EVERY
+			print("heaps as records: the house nearest the first fighter falls before tick %d and every %d ticks after it to %d, on every run of those ticks" % [fellAt, FELL_EVERY, fellEnd])
 	if setupName == "kick":
 		NetBot.flyer = true
 		var kc: Array = NetBot.flyerCount(seeds[0], setup)
@@ -327,6 +339,12 @@ func _trialVerdict() -> int:
 	if miss.is_empty() and flightsRolled[0] > 0 and flightsRolled[2] == 0:
 		print("FAIL  --setup=pileon tested no eased entrance across a rollback: %d rollbacks, and none restored a body in one" % flightsRolled[0])
 		return 1
+	if WorldCraters.globeHeapRecords():   # heaps as records: a house that falls lays a store record, which a rollback must take back and lay again
+		if int(trialCount.get("heaps", 0)) == 0:
+			print("note  heaps as records is on, but no house fell in the straight runs, so no heap record was laid: untested here")
+		elif heapsRolled[0] > 0 and heapsRolled[1] == 0:
+			print("FAIL  --setup=%s laid %d heap record(s) in the straight runs, and none inside any of %d rollbacks" % ["pileon" if pileOn else "trial", int(trialCount.get("heaps", 0)), heapsRolled[0]])
+			return 1
 	if miss.is_empty():
 		return 0
 	print("FAIL  --setup=%s tested no %s: none happened in the straight runs" % ["pileon" if pileOn else "trial", ", ".join(miss)])
@@ -445,6 +463,8 @@ func _straight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: 
 				ins.append(NetSession.intentOf(p, w))
 		if turnAt >= 0:
 			_forceTurn(S, t)
+		if fellAt >= 0:
+			_forceFell(S, t)
 		if inFights:
 			_trade(S, t)   # after the inputs are placed, as a session's beforeTick runs
 		rec.step(ins)
@@ -466,7 +486,7 @@ func _straight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: 
 	aliases = aliases.filter(func(a): return not READ_ONLY_SHARED.has(a))
 	var play: Dictionary = SimReplay.play(rec.finish())
 	var ref := {"hash": hashes, "out": outs, "final": hashes[ticks], "log": log, "exN": S.dirS.exN, "outTicks": outTicks,
-		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0, "aliases": aliases, "ko": SimCore.ended(S)}   # a forced turn or trade, or a start moved, is not an input: no replay holds it
+		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0 or fellAt >= 0, "aliases": aliases, "ko": SimCore.ended(S)}   # a forced turn or trade, a start moved, or a house felled (heaps as records), is not an input: no replay holds it
 	SimCore.dispose(S)
 	return ref
 
@@ -549,10 +569,16 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 		var r := {"rb": [], "win": [], "open": -1, "n": 0, "lastSwap": -1}
 		recs.append(r)
 		var fly: NetTrial.Flights = null
-		if pileOn:
+		if pileOn or (trialOn and turnAt < 0):   # (the trial setup for its heap records alone: a duel has no flight slot)
 			fly = NetTrial.Flights.new()
 			flights.append(fly)
-			sess.beforeTick = fly.before
+			if fellAt >= 0:
+				var fl: NetTrial.Flights = fly
+				sess.beforeTick = func(S2: SimState, t: int) -> void:
+					_forceFell(S2, t)
+					fl.before(S2, t)
+			else:
+				sess.beforeTick = fly.before
 		var SS: SimState = sess.S   # the state, not the session: a session whose own hook holds it is never freed
 		sess.onRollback = func(s: int, f: int) -> void:
 			r.rb.append([s, f, 0])
@@ -606,6 +632,10 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
 		flightsRolled[1] += flights[0].crossed + flights[1].crossed
 		flightsRolled[2] += flights[0].eased + flights[1].eased
+	if flights.size() == 2 and WorldCraters.globeHeapRecords():
+		res.turns += "  a heap record was laid inside %d and %d rollbacks" % [flights[0].heaped, flights[1].heaped]
+		heapsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
+		heapsRolled[1] += flights[0].heaped + flights[1].heaped
 	L.close()
 	return res
 
@@ -940,6 +970,25 @@ func _worldCaches() -> void:
 	WorldPlanet.forget()
 	WorldLandmarks.forget()   # its cache keeps the last world's building gens (S.hold.g), World's since a2a2f5a3d: 3,388 objects of a disposed sim on the trial setup
 	NetBot.forgetField()
+
+
+## With heaps as records on (--setup=trial or pileon): before tick fellAt and every FELL_EVERY ticks after it to fellEnd, on every run of those ticks,
+## the standing house nearest the first fighter falls (WorldStructures.collapse, as World's heap_records_check fells one). Its heap record is laid in
+## that tick's step, so a rollback that re-runs the tick must take the record back with the snapshot and lay it again. The straight run fells the same
+## houses at the same ticks. Several, because whether a rollback re-runs a given tick is chance (one at tick 300 alone was crossed by none of 630).
+func _forceFell(S: SimState, t: int) -> void:
+	if fellAt < 0 or t < fellAt or t > fellEnd or (t - fellAt) % FELL_EVERY != 0:
+		return
+	var best = null
+	var bd: float = INF
+	for b in S.buildings:
+		if b.alive:
+			var d: float = absf(SimWrap.sdx(S.fighters[0].x, b.x))
+			if d < bd:
+				bd = d
+				best = b
+	if best != null:
+		WorldStructures.collapse(S, best, S.fighters[0], "topple", best.x, 0.0)
 
 
 ## --turn-at: a calm turn decided before tick turnAt, on every run of it, as two_states_check's TURN_AT (and World's

@@ -652,6 +652,13 @@ static func heightBake(P: WorldPlanet.Planet, x: float, y: float, z: float) -> f
 	return F.oh
 
 
+## The fine biome (climate.json's list) by the bake's read.
+static func fineBake(P: WorldPlanet.Planet, x: float, y: float, z: float) -> int:
+	var F: Field = of(P)
+	sample(F, x, y, z, F.stride)
+	return F.ofine
+
+
 static func biomeBake(P: WorldPlanet.Planet, x: float, y: float, z: float) -> int:
 	var F: Field = of(P)
 	sample(F, x, y, z, F.stride)
@@ -965,6 +972,7 @@ static func _plane(along: Array, ground: Array, mid: float, grade: float) -> Arr
 	return [sg / float(n) - slope * (sa / float(n) - mid), slope]
 
 
+const DRY_LOT: float = 2.0   # the least a lot's flat stands over the sea under any of its buildings
 static func _lot(P: WorldPlanet.Planet, S, buildings: Array, dirs: Array, circ: Dictionary, run: Array, side: float, id: int) -> Dictionary:
 	var xl: float = 1.0e30
 	var xr: float = -1.0e30
@@ -989,4 +997,13 @@ static func _lot(P: WorldPlanet.Planet, S, buildings: Array, dirs: Array, circ: 
 	var hl: float = 0.5 * (xr - xl) + side
 	var hd: float = 0.5 * dmax + side
 	var gs: float = _cross(P, S, c, s, hd, float(data().get("lots", {}).get("gradeAcross", 0.0)))
+	if not WorldPlan.wetAsBefore:   # a lot is a tilted flat: fitted to dry ground it can still dip under the sea at an end, and stand its buildings in the water (Orb, 2026-12-19): raised by what its lowest footprint lacks
+		var low: float = 1.0e30
+		for m in run:
+			var bm = buildings[m]
+			var across: float = minf(absf(float(bm.z) - zsum / float(run.size())) + 0.5 * float(bm.d), hd)
+			for e in [-0.5, 0.5]:
+				low = minf(low, float(pl[0]) + float(pl[1]) * clampf(float(bm.x) + e * float(bm.w) - xc, -hl, hl) - absf(gs) * across)
+		if low < DRY_LOT:
+			pl[0] = float(pl[0]) + DRY_LOT - low
 	return {"k": "lot", "id": id, "c": c, "t": t, "s": s, "hl": hl, "hd": hd, "r": sqrt(hl * hl + hd * hd), "blend": 20.0, "bs": 20.0, "h": pl[0], "gt": pl[1], "gs": gs, "n": run.size(), "lone": run.size() == 1}

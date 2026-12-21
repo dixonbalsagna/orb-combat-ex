@@ -319130,6 +319130,102 @@
       }
     },
     {
+      "id": "render-see-through-required",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/lensClear"
+          ],
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-see-through-unknown-key",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-see-through-enabled-type",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/enabled": 1
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "render-crater-bands-tones-required",
+      "schema": "render-crater-bands.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/tones"
+          ],
+          "file": "data/render/crater-bands.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-crater-bands-unknown-key",
+      "schema": "render-crater-bands.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/crater-bands.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-crater-bands-dugmin-type",
+      "schema": "render-crater-bands.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/dugMin": "8"
+          },
+          "file": "data/render/crater-bands.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/dugMin"
+      }
+    },
+    {
       "id": "render-ground-cracks-styles-required",
       "schema": "render-ground-cracks.schema.json",
       "mutate": [

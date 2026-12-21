@@ -1,0 +1,615 @@
+diff --git a/data/render/see-through.json b/data/render/see-through.json
+new file mode 100644
+index 0000000..b2ea5cf
+--- /dev/null
++++ b/data/render/see-through.json
+@@ -0,0 +1,8 @@
++{
++  "schema": "render.see-through/1",
++  "_doc": "Rendering's switch for buildings in the way (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17). Read by render/core/see_through.gd, the tile ground and the buildings' shader alone: nothing of the sim reads it.",
++  "enabled": false,
++  "_enabled": "Off on main: the tile ground's band brings a building down as its front face comes between the camera and the fight (RenderLook.TILE_BAND). On, and always with walls on (S.wallsOn): every building stands; one standing between the lens and a fighter in view, as the ground draws it, is drawn see-through over its footing; within lensClear of the lens it isn't drawn. Page words seethrough and noseethrough; trial row see_through.",
++  "lensClear": 300,
++  "_lensClear": "Units: a building whose front face is nearer the lens than this isn't drawn, in the way or not, so the lens never stands inside its walls (Camera's caution, 2026-12-19)."
++}
+diff --git a/render/core/look.gd b/render/core/look.gd
+index d37598c..1e2982c 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -158,8 +158,15 @@ const PATCH_RESEAT: float = 4.0          # the whole patch as last drawn more th
+ const PATCH_R_MAX: float = 0.42          # its radius is never more than this share of the pane's height
+ const PATCH_BIG := Vector2(40.0, 70.0)
+ const PATCH_UNDER := Vector2(0.1, 0.35)
+-const PATCH_SINK_S: float = 0.45         # a building under a big patch sinks over this long,
+-const PATCH_RISE_S: float = 0.8          # ... and stands again over this, once the hold has passed with nothing sinking
++const PATCH_SINK_S: float = 0.15         # a building under a big patch turns see-through over this long (see-through: it no longer sinks; 0.45 when it did),
++const PATCH_RISE_S: float = 0.15         # ... and solid again over this, once the hold has passed with nothing asking (0.8 when it rose)
++## The see-through model (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17): a building the patch or
++## the near-clip takes out of the way keeps its footing solid (STUB_H) and above it is drawn as itself, see-through: GHOST_FILL of its
++## wall's pixels in a fixed screen pattern, plain (no windows), and its edges whole, GHOST_LINE_PX wide, GHOST_EDGE_K of its tone. Orb:
++## "include a transparent model of the building ... it makes it slightly confusing to tell where buildings actually are".
++const GHOST_FILL: float = 0.25
++const GHOST_LINE_PX: float = 1.5
++const GHOST_EDGE_K: float = 0.55
+ const STUB_SPAN: float = 150.0           # the stretch between two fighters is kept clear in steps of this
+ ## Fight lanes (ADR 0009): the streets painted on the ground from the lane table (render/core/lanes.gd), and the lane
+ ## cue, a stripe on the ground at a fighter's depth in his colour, shown while it says something: the fighters are at
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 61f0e69..8363b5a 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -312,6 +312,7 @@ func _ready() -> void:
+ 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
+ 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+ 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
++	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+@@ -1928,8 +1929,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index f79ed26..0bdb3ec 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -523,6 +523,25 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
+ 				planet.occluders(S, cand, eye, cam_x, (chest[0] as Vector3).lerp(chest[1], float(k) / steps), RenderLook.OCCL_MARGIN, -1, want)
+ 			for bi in aim:
+ 				want.erase(bi)
++	# see-through (docs/rendering/pending/see-through; Orb's playtest 3, 6, 17): what may be taken out of the way is what stands between the
++	# lens and a fighter in view, or the gap between two neighbouring ones on the screen, as the pose stands now. The front row was taken
++	# whole under a big patch, and a swing re-poses its houses: behind the fighters they went too.
++	var los: Dictionary = {}
++	if on and not cand.is_empty():
++		var by_x: Array = []
++		for i in range(n):
++			if seen[i] and (only < 0 or only == i):
++				planet.occluders(S, cand, eye, cam_x, chest[i], RenderLook.STUB_MARGIN, aim[i], los)
++				by_x.append(i)
++		by_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
++		for k in range(by_x.size() - 1):
++			var c0: Vector3 = chest[by_x[k]]
++			var c1: Vector3 = chest[by_x[k + 1]]
++			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
++			for m in range(1, steps):
++				planet.occluders(S, cand, eye, cam_x, c0.lerp(c1, float(m) / steps), RenderLook.OCCL_MARGIN, -1, los)
++		for bi in aim:
++			los.erase(bi)
+ 	# Row 0, the foreground: one patch for the whole action, and the buildings under a big one lowered.
+ 	# With depth on the same patch works through every row in front of the action, and a tall building opens floors
+ 	# (RenderLook.OPEN_*): the pane's own hole and stubs are for a match with depth off.
+@@ -532,6 +551,29 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
+ 	if front.is_empty():
+ 		patch = {}
+ 		_patch_t = -1.0
++	for bi in soft.keys():
++		if not los.has(bi):
++			soft.erase(bi)
++	if on and not deep and _tiles != null and RenderSeeThrough.acts(S):
++		# see-through over the tile ground's band (RenderSeeThrough): the band no longer brings a building down, so what stands in the way as the
++		# ground draws it (bent, and turned in a swing: the plan's own test reads a pose the turn has moved) is the see-through model
++		var pts: Array = []
++		var on_x: Array = []
++		for i in range(n):
++			if seen[i] and (only < 0 or only == i):
++				pts.append(chest[i])
++				on_x.append(i)
++		on_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
++		for k in range(on_x.size() - 1):
++			var c0: Vector3 = chest[on_x[k]]
++			var c1: Vector3 = chest[on_x[k + 1]]
++			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
++			for m in range(1, steps):
++				pts.append(c0.lerp(c1, float(m) / steps))
++		var los_b: Dictionary = {}
++		planet.occluders_bent(S, _tiles, eye, cam_x, pts, RenderLook.STUB_MARGIN, Array(aim), los_b)
++		for bi in los_b:
++			soft[bi] = 1.0
+ 	var gone: Dictionary = {}
+ 	if deep:
+ 		want.clear()
+@@ -539,7 +581,9 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
+ 		# something to open. Nearer than the first distance it is not drawn; nearer than the second it is its stub.
+ 		for fc in planet.row0_faces(S, cam_x, cam_rig.half_width(vp.x) + 600.0, true):
+ 			var d_lens: float = eye.z - float(fc[5])
+-			if d_lens < RenderLook.NEAR_CLIP.y:
++			# see-through: the stub's distance takes only a building in the way (its see-through model); the first still takes any, in sight or
++			# not, so the lens never stands inside a block's walls (Camera's caution, 2026-12-19)
++			if d_lens < RenderLook.NEAR_CLIP.x or (d_lens < RenderLook.NEAR_CLIP.y and los.has(int(fc[0]))):
+ 				soft[int(fc[0])] = 1.0
+ 				if d_lens < RenderLook.NEAR_CLIP.x:
+ 					gone[int(fc[0])] = true
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 65a7c48..f015415 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -28,6 +28,7 @@ const COVER_SHADER: Shader = preload("res://render/shaders/cover.gdshader")
+ const CROWD_SHADER: Shader = preload("res://render/shaders/crowd.gdshader")
+ const BUILDING_SHADER: Shader = preload("res://render/shaders/building.gdshader")
+ const STUB_WHOLE := 1.0e9     # a stub height that cuts nothing
++const GHOST_BASE := 1.0e7     # see-through: stub_tex's r from this to GHOST_BASE + 1000 cuts nothing and draws the building see-through by (r - GHOST_BASE) / 1000
+ const OPEN_OFF := -2.0e9      # stub_tex's b for a building with no lobby (building.gdshader v_open),
+ const OPEN_SHUT := -1.0e9     # ... and for a tower with one, while this pane has nothing of it open (open, b is the lobby's top)
+ const STREET_STRIPS := 16     # the ground shader's array sizes (ground.gdshaderinc): three streets of five strips, and one to spare
+@@ -144,6 +145,9 @@ var _sink_last: float = -1.0e9       # the tick time a building last sank under
+ var _crowd_near: bool = false        # the crowd shader has the near-clip rule on (a match with depth on)
+ var _bld_soft: bool = false          # the rows' material has the patch's soft edge (a match with depth on)
+ var _focus_z: float = 0.0            # this pane's focus depth as last sent to the building shader
++var _gx_of: SimState = null          # see-through: the match the laid-place index is of, and the index (laid x, sorted; the building)
++var _gx_v := PackedFloat64Array()
++var _gx_i := PackedInt32Array()
+ var _gone: Dictionary = {}           # a building Camera's near-clip rule takes out of the picture -> how far gone it is, 0 (its stub) to 1 (under its footing)
+ var _open: Dictionary = {}           # this pane's lobbies and the towers' shares of the patch (set_open): building -> [the share of its lobby open, its share of the patch, the tick times each was last asked for, the pixels a unit of its height covers, its lobby's floor and top, the two shares wanted now]
+ var _open_t: float = -1.0
+@@ -2711,6 +2715,71 @@ func occluders(S: SimState, cand: Array, eye: Vector3, cam_x: float, p: Vector3,
+ 	return any
+ 
+ 
++## see-through (RenderSeeThrough): the buildings between the lens and any of pts as the tile ground draws them, bent and turned (tg.bent_place,
++## the shader's globe_dir: a swing's turn moves a building's place on the screen from where its plan has it). The same box test as occluders,
++## on the building's place in the view, its footprint turned with it. Added to out. skip: buildings to leave out (an aimed one stays whole).
++func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary) -> void:
++	if pts.is_empty():
++		return
++	for bi in (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
++		if _top[bi] == -INF or skip.has(bi) or out.has(bi):
++			continue
++		var b = S.buildings[bi]
++		var zd: Vector2 = _depth(b)
++		var gp: Vector2 = Vector2(b.g.x, b.g.z) if RenderTileGround.on else Vector2(b.x, zd.x)   # where it is drawn from: its laid place on the tile ground
++		var bx: float = SimWrap.sdx(cam_x, gp.x)
++		var pl: Vector2 = tg.bent_place(bx, gp.y)
++		var ax: Vector2 = (tg.bent_place(bx + 50.0, gp.y) - pl).normalized()   # its own x in the view: the footprint turned with it
++		var hx: float = 0.5 * (absf(ax.x) * b.w + absf(ax.y) * zd.y)
++		var hz: float = 0.5 * (absf(ax.y) * b.w + absf(ax.x) * zd.y)
++		var zf: float = pl.y + hz
++		var zb: float = pl.y - hz
++		for p in pts:
++			var q: Vector3 = p
++			var span: float = eye.z - q.z
++			if span < 1.0 or zf <= q.z + 1.0 or zb >= eye.z:
++				continue
++			var t0: float = (maxf(zb, q.z) - q.z) / span
++			var t1: float = (minf(zf, eye.z) - q.z) / span
++			var x0: float = q.x + (eye.x - q.x) * t0
++			var x1: float = q.x + (eye.x - q.x) * t1
++			if maxf(x0, x1) < pl.x - hx - m or minf(x0, x1) > pl.x + hx + m:
++				continue
++			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + m:
++				continue
++			out[bi] = true
++			break
++
++
++## see-through: the buildings whose laid place (b.g, where the tile ground draws them from) lies within r of x along the laid line, by an
++## index made once a match (the sim's own index is by its pose, which a swing leaves stale past its reach).
++func _laid_near(S: SimState, x: float, r: float) -> Array:
++	var n: int = S.buildings.size()
++	if _gx_of != S or _gx_i.size() != n:
++		_gx_of = S
++		var pairs: Array = []
++		for bi in range(n):
++			pairs.append([SimWrap.wrap(float(S.buildings[bi].g.x)), bi])
++		pairs.sort_custom(func(a, b): return a[0] < b[0])
++		_gx_v = PackedFloat64Array()
++		_gx_i = PackedInt32Array()
++		for p in pairs:
++			_gx_v.append(p[0])
++			_gx_i.append(p[1])
++	var out: Array = []
++	if n == 0:
++		return out
++	var lo: float = SimWrap.wrap(x - r)
++	var hi: float = SimWrap.wrap(x + r)
++	var spans: Array = [[lo, hi]] if lo <= hi else [[lo, SimConst.W], [0.0, hi]]
++	for sp in spans:
++		var k: int = _gx_v.bsearch(float(sp[0]))
++		while k < n and _gx_v[k] <= float(sp[1]):
++			out.append(_gx_i[k])
++			k += 1
++	return out
++
++
+ ## The clock the occlusion and the lane cue ease on: the sim's ticks, frozen ones included. It runs through a hit-stop
+ ## and a pausing set piece (Q10: the camera moves then, so a building newly in the way must still open), and stands
+ ## still while the player has the game paused.
+@@ -2761,6 +2830,12 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
+ 		var y: float = STUB_WHOLE
+ 		if v <= 0.0:
+ 			done.append(bi)
++			_gone.erase(bi)
++		elif not cut and not gone.has(bi) and not _gone.has(bi) and _top[bi] > -INF:
++			# see-through (docs/rendering/pending/see-through): what the patch or the near-clip's stub takes out of the way is not sunk (it read as
++			# the building collapsing, Orb's playtest 6): it stands, its footing solid and the rest drawn see-through (building.gdshader). Nearer
++			# the lens than NEAR_CLIP.x (gone) it still goes under its footing, below, so the lens never stands inside its walls.
++			y = GHOST_BASE + 1000.0 * (v * v * (3.0 - 2.0 * v))
+ 		elif _top[bi] > -INF:
+ 			var top: float = _top[bi]
+ 			var low: float = minf(top, top - WorldStructures.curH(S.buildings[bi]) + RenderLook.STUB_H)
+@@ -3089,6 +3164,7 @@ func _building_mat() -> ShaderMaterial:
+ 	m.set_shader_parameter("win_pitch", RenderLook.WINDOW_PITCH)
+ 	m.set_shader_parameter("win_lit_share", RenderLook.WINDOW_LIT_SHARE)
+ 	m.set_shader_parameter("win_lit", RenderLook.col(RenderLook.WINDOW_LIT))
++	m.set_shader_parameter("ghost_look", Vector4(RenderLook.STUB_H, RenderLook.GHOST_FILL, RenderLook.GHOST_LINE_PX, RenderLook.GHOST_EDGE_K))
+ 	m.set_shader_parameter("win_glass", RenderLook.col(RenderLook.WINDOW_GLASS))
+ 	m.set_shader_parameter("dmg_bite", RenderLook.DMG_BITE)
+ 	m.set_shader_parameter("dmg_crack", RenderLook.DMG_CRACK)
+diff --git a/render/core/see_through.gd b/render/core/see_through.gd
+new file mode 100644
+index 0000000..428446a
+--- /dev/null
++++ b/render/core/see_through.gd
+@@ -0,0 +1,30 @@
++class_name RenderSeeThrough
++extends RefCounted
++## See-through (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17): buildings in the way. Rendering's data
++## (data/render/see-through.json). On, and always with walls on (S.wallsOn): the tile ground's band no longer brings a building down
++## (bend.gdshaderinc globe_tower: every building stands, and within lensClear of the lens it isn't drawn); one between the lens and a
++## fighter in view, as the ground draws it, is the see-through model (PlanetView.occluders_bent, PaneWorld; building.gdshader).
++
++const PATH: String = "res://data/render/see-through.json"
++
++static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
++static var _data: Dictionary = {}
++
++
++## The data, read once (an empty Dictionary when the file is missing or broken).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var t: String = FileAccess.get_file_as_string(PATH)
++		var d = JSON.parse_string(t) if t != "" else null
++		_data = d if d is Dictionary else {}
++	return _data
++
++
++## Whether it acts in this match: the switch, or the walls (a wall a fighter touches must stand).
++static func acts(S: SimState) -> bool:
++	return on or ("wallsOn" in S and bool(S.get("wallsOn")))
++
++
++## Units: nearer the lens than this a building isn't drawn.
++static func lens_clear() -> float:
++	return float(data().get("lensClear", 300.0))
+diff --git a/render/core/see_through.gd.uid b/render/core/see_through.gd.uid
+new file mode 100644
+index 0000000..5546498
+--- /dev/null
++++ b/render/core/see_through.gd.uid
+@@ -0,0 +1 @@
++uid://x0kphj8un46o
+diff --git a/render/core/shapes.gd b/render/core/shapes.gd
+index 7b324dc..6b4201b 100644
+--- a/render/core/shapes.gd
++++ b/render/core/shapes.gd
+@@ -402,13 +402,13 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
+ 				# each setback, and a low stepped cap above. Generic: no real building.
+ 				var stone: Color = _c(tones[0])
+ 				var ledge: Color = _c("#d5d9df")
+-				out.append(_p(0.0, 0.0, w * 0.86, d * 0.9, 0.0, h, stone, 0, 1.0, 1.0, 0.0, STONE))
++				out.append(_p(0.0, 0.0, w * 0.89, d * 0.9, 0.0, h, stone, 0, 1.0, 1.0, 0.0, STONE))   # 0.89: within the walls' margin of its box (World's shape-boxes.md; 0.86 fell 47 short)
+ 				out.append(_p(0.0, 0.0, w, d, 0.0, a_top, stone, 0, 1.0, 1.0, 0.0, STONE))
+ 				out.append(_p(0.0, 0.0, w * 0.93, d * 0.95, 0.0, b_top, stone, 0, 1.0, 1.0, 0.0, STONE))
+ 				out.append(_p(0.0, d * 0.5 + 4.0, w * 0.98, 8.0, 0.0, minf(fh, a_top), _c(BELFRY), PLAIN))
+ 				out.append(_p(0.0, 3.0, w * 0.999, d + 6.0, a_top - 0.18 * fh, a_top, ledge, PLAIN))
+ 				out.append(_p(0.0, 3.0, w * 0.929, d * 0.95 + 6.0, b_top - 0.18 * fh, b_top, ledge, PLAIN))
+-				out.append(_p(0.0, 3.0, w * 0.859, d * 0.9 + 6.0, h - 0.18 * fh, h, ledge, PLAIN | CAP))
++				out.append(_p(0.0, 3.0, w * 0.889, d * 0.9 + 6.0, h - 0.18 * fh, h, ledge, PLAIN | CAP))
+ 				out.append(_p(0.0, 0.0, w * 0.6, d * 0.62, h, h + orn * 0.5, stone, PLAIN | CAP | ORN))
+ 				out.append(_p(0.0, 0.0, w * 0.34, d * 0.36, h + orn * 0.5, h + orn, ledge, PLAIN | CAP | ORN))
+ 			else:
+@@ -419,8 +419,9 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
+ 		"crown":
+ 			# A chamfer the box still fills (86 percent at the top), and the cut gem above it.
+ 			var c: float = clampf(0.5 * w, fh, 0.1 * h)
++			var ch: float = 0.89 if mark == "crown_tower" else 0.86   # the crown tower's chamfer within the walls' margin of its box (World's shape-boxes.md; 0.86 fell 46 short)
+ 			out.append(_p(0.0, 0.0, w, d, 0.0, h - c, wall))
+-			out.append(_p(0.0, 0.0, w, d, h - c, h, _c(tones[1]), PLAIN | CAP, 0.86, 0.86))
++			out.append(_p(0.0, 0.0, w, d, h - c, h, _c(tones[1]), PLAIN | CAP, ch, ch))
+ 			if mark == "crown_tower":
+ 				# The crown tower: a pale band under the chamfer and a crown above it, a low gem between four short
+ 				# square stubs on the corners of the chamfer's top (Legal RL-127: four thin pale points read from the
+@@ -432,7 +433,7 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
+ 				var stub: Color = _lift(_c(tones[1]), CROWN_STUB_LIFT)
+ 				for sx in [-1.0, 1.0]:
+ 					for sz in [-1.0, 1.0]:
+-						out.append(_p(sx * (0.43 * w - 0.5 * st), sz * (0.43 * d - 0.5 * st), st, st, h, h + minf(CROWN_STUB_H * fh, st), stub, PLAIN | CAP | ORN))
++						out.append(_p(sx * (0.5 * ch * w - 0.5 * st), sz * (0.5 * ch * d - 0.5 * st), st, st, h, h + minf(CROWN_STUB_H * fh, st), stub, PLAIN | CAP | ORN))
+ 			else:
+ 				out.append(_p(0.0, 0.0, w * 0.86, d * 0.86, h, h + orn * 0.6, _c(tones[1]), PLAIN | CAP | ORN, 0.55, 0.55))
+ 		"spire":
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 79851f8..d03279f 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -89,6 +89,8 @@ var _walk_x: float = 1.0e18
+ var _walk_hd := Vector3.ZERO
+ var _walk_v: int = -1
+ var _m_sent := Basis.IDENTITY
++var _st_sent: int = -1                   # see-through: the switch and the lens's depth as last sent to the buildings
++var _st_lens: float = 0.0
+ var _walk_z: float = -1.0
+ var _walk_y: float = -1.0
+ var _world_mats: Array = []
+@@ -238,6 +240,14 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 		_m_sent = world_m
+ 		for wm in _world_mats:
+ 			wm.set_shader_parameter("globe_m", world_m)
++	var st: int = 1 if RenderSeeThrough.acts(host.S) else 0   # see-through: the band stands every building, and clears the lens
++	if st != _st_sent or (st == 1 and absf(pane.cam_rig.position.z - _st_lens) > 0.5):
++		_st_sent = st
++		_st_lens = pane.cam_rig.position.z
++		for wm in [pane.planet._bld_mat, pane.planet._front_mat]:
++			if wm != null:
++				wm.set_shader_parameter("st_on", st)
++				wm.set_shader_parameter("st_lens", Vector2(_st_lens, RenderSeeThrough.lens_clear()))
+ 	if turned != _turn_sent:
+ 		_turn_sent = turned
+ 		if pane._sky_mat != null:
+@@ -762,6 +772,16 @@ func _cull_chunks(cam_x: float, cam_h: float, reff: float) -> void:
+ 		(e[0] as GeometryInstance3D).layers = 1 if absf(SimWrap.sdx(_pivot_x if _turn_sent != 0.0 else cam_x, float(e[1]))) - float(e[2]) < reach else 0
+ 
+ 
++## see-through: where a plan place (x from the camera along the line, z in depth) is drawn in the view, as the shader's globe_dir has it
++## (the globe's radius, its turn in a swing): its x along the view and its depth.
++func bent_place(xr: float, z: float) -> Vector2:
++	var r: float = _reff if _reff > 0.0 else field.R
++	var zr: float = z / r
++	var xa: float = xr / r
++	var d: Vector3 = _m_sent * Vector3(cos(zr) * sin(xa), cos(zr) * cos(xa), sin(zr))
++	return Vector2(atan2(d.x, d.y) * r, asin(clampf(d.z, -1.0, 1.0)) * r)
++
++
+ func _share_at(w: float) -> float:
+ 	if share >= 1.0:
+ 		return 1.0
+diff --git a/render/shaders/bend.gdshaderinc b/render/shaders/bend.gdshaderinc
+index 869c455..73aec37 100644
+--- a/render/shaders/bend.gdshaderinc
++++ b/render/shaders/bend.gdshaderinc
+@@ -25,6 +25,8 @@ uniform float globe_line = -80.0;
+ uniform vec3 globe_band = vec3(-150.0, -30.0, 150.0);   // RenderLook.TILE_BAND: a building comes down as its front face goes from .x to .y of depth; past .z a small thing is gone
+ uniform float globe_lead = 0.5;           // a near tower's roof: how far its near side leads, in its widest sides over its height (a rise of a quarter of its width across it)
+ uniform float globe_base = 90.0;          // ... and what's left of it, in units
++uniform int st_on = 0;                    // see-through (RenderSeeThrough): every building stands; none is drawn nearer the lens than st_lens.y
++uniform vec2 st_lens = vec2(1166.0, 300.0);   // ... the lens's depth, and that distance
+ uniform sampler2D globe_off : filter_nearest, repeat_enable;   // per column: drawn ground less the sim's, and the sim's
+ 
+ // How far a thing has come toward the near line, 0 to 1. plan: its depth in the plan; now: its depth in the view; width: the ramp.
+@@ -68,6 +70,13 @@ float globe_sag(vec3 w) {
+ 
+ // A tower near the line: where its height goes as it comes round. a: its anchor, v: this vertex, foot and top: its own, wide: its widest side.
+ float globe_tower(vec3 a, vec3 v, float foot, float top, float wide, float half_d) {
++	if (st_on > 0) {
++		// see-through (docs/rendering/pending/see-through): the band no longer brings a building down (Orb's playtest 3, 6, 17: it read as the
++		// building collapsing); one in the way is drawn see-through instead. Its front face nearer the lens than st_lens.y: not drawn, so the
++		// lens never stands inside its walls.
++		float reach0 = globe_view_z(a) + half_d;
++		return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;
++	}
+ 	// The band between the camera and the fight, at rest too: a building whose front face reaches it comes down, wherever its plan has it. A place laid
+ 	// anywhere on the planet has a plan that says nothing about where the fight is now. By its anchor and its depth, so it doesn't lean at rest.
+ 	float rest = smoothstep(globe_band.x, globe_band.y, globe_view_z(a) + half_d);
+diff --git a/render/shaders/building.gdshader b/render/shaders/building.gdshader
+index 44b907f..9dd6e15 100644
+--- a/render/shaders/building.gdshader
++++ b/render/shaders/building.gdshader
+@@ -95,6 +95,7 @@ render_mode unshaded, cull_disabled;
+ #include "res://render/shaders/own_hash.gdshaderinc"
+ 
+ uniform sampler2D stub_tex : filter_nearest, repeat_disable;
++uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
+ uniform sampler2D cut_tex : filter_nearest, repeat_disable;
+ uniform sampler2D win_tex : filter_nearest, repeat_disable;
+ uniform float windows = 1.0;         // 0: blank walls
+@@ -191,6 +192,7 @@ varying vec3 vi_open;     // this pane's lobby: x the share of it open (0: shut;
+ varying vec4 vi_shell;    // the footprint of the tower's shell at the street: xy its middle (x across from the camera, z in depth), zw half its width and depth (0: none)
+ varying vec2 vi_frame;    // x: the height over the building's base from which this part is its outermost wall (it carries the frame's columns there; huge: never); y: four times what rows 5 to 9 of win_tex hold (1 marks, 2 a stage spreading) plus the core's state (0 whole, 1 cracked, 2 broken)
+ varying float vi_inst;       // the instance, for the masks the fragment reads again (a 24-bit mask through a plain varying can lose its last bit)
++varying float vi_ghost;      // see-through: 0 solid to 1 the whole see-through model (stub_tex's r from PlanetView.GHOST_BASE)
+ 
+ // A world point on this pane's screen, in FRAGCOORD's pixels.
+ vec2 screen_px(mat4 view, mat4 proj, vec3 p, vec2 size) {
+@@ -223,7 +225,9 @@ vec4 win_at(int id, int row) {
+ void vertex() {
+ 	vi_inst = float(INSTANCE_ID);
+ 	vec4 so = stub_at(INSTANCE_ID);
+-	float stub = so.r;
++	// see-through (docs/rendering/pending/see-through): r from 1e7 to 1e7 + 1000 cuts nothing and draws the building see-through by its share
++	vi_ghost = so.r >= 1.0e7 && so.r < 2.0e7 ? clamp((so.r - 1.0e7) / 1000.0, 0.0, 1.0) : 0.0;
++	float stub = so.r >= 1.0e7 ? 1.0e9 : so.r;
+ 	vi_open = so.gba;
+ 	vec4 c = cut_at(INSTANCE_ID);
+ 	float top_floor = floor(c.z / 16384.0);
+@@ -289,7 +293,7 @@ void vertex() {
+ 	if (globe_r > 0.0) {
+ 		v_gz.y = -(VIEW_MATRIX * bw).z;
+ 	}
+-	if (globe_r <= 0.0 && c.w <= 0.0 && wb.z < 1.5 && ref_cull < 0.5 && so.g == 0.0) {
++	if (globe_r <= 0.0 && c.w <= 0.0 && wb.z < 1.5 && ref_cull < 0.5 && so.g == 0.0 && vi_ghost <= 0.0) {   // (see-through: a model shows its far walls)
+ 		// Nothing to cut: cull this face if it looks away from the camera, as cull_back would. Every corner of a face
+ 		// must decide the same, or a face thrown away at some corners only is drawn stretched to the screen's corner
+ 		// (a dark stripe from a roof). So the test uses the face's plane and nothing of the corner itself: the true
+@@ -431,6 +435,23 @@ void fragment() {
+ 	if (globe_r > 0.0 && (globe_near_mode == 2 || globe_near_mode == 4) && v_gz.x > 0.5) {
+ 		discard;
+ 	}
++	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
++	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
++	bool gh_on = vi_ghost > 0.001 && v_wy > vi_winb.x + ghost_look.x;
++	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
++	float gh_py = max(fwidth(v_wy), 1.0e-4);   // (outside the branch: a quad's pixels need not all take it)
++	float gh_px = max(fwidth(v_face.x), 1.0e-4);
++	if (gh_on) {
++		if (v_face.z > 0.5) {
++			gh_edge = min((0.5 * v_face.y - abs(v_face.x)) / gh_px, min(vi_dmg.y - v_wy, v_wy - vi_winb.x - ghost_look.x) / gh_py);
++		}
++		ivec2 bq = ivec2(FRAGCOORD.xy) & ivec2(3);
++		// the 4 by 4 ordered (Bayer) threshold of this pixel
++		float bt = (float(((bq.x ^ bq.y) & 1) * 8 + (bq.y & 1) * 4 + (((bq.x ^ bq.y) >> 1) & 1) * 2 + ((bq.y >> 1) & 1)) + 0.5) / 16.0;
++		if (gh_edge > ghost_look.z && bt >= mix(1.0, ghost_look.y, vi_ghost)) {
++			discard;
++		}
++	}
+ 	// The per-instance and per-face values, rebuilt from plain varyings (no flat varyings: they cost the old GPUs a
+ 	// rewrite of every draw's index buffer). The masks are read again; the small integers are rounded.
+ 	int inst = int(vi_inst + 0.5);
+@@ -967,6 +988,11 @@ void fragment() {
+ 		col = mix(col, roof_hole_col.rgb, roof_hole.z * roof_rim);   // ... and its broken edge
+ 	}
+ 	col = mix(col * wl_mul + wl_add, col, lit_w);   // the world's light, but not on a lit pane
++	if (gh_on) {
++		// see-through: plain, no windows or marks; the edges darker
++		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35);
++		col = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
++	}
+ 	if (v_look.z > 0.001) {
+ 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
+ 		col = mix(col, sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan)), v_look.z);
+diff --git a/render/tools/open_check.gd b/render/tools/open_check.gd
+index a6db1ee..b9446f0 100644
+--- a/render/tools/open_check.gd
++++ b/render/tools/open_check.gd
+@@ -28,8 +28,12 @@ extends SceneTree
+ ## - VFX's clear query: behind an open lobby a point on the lobby's face is hidden and one above it, one at the fight's
+ ##   depth and one behind the fight are not; behind a low building a point in front of the fight inside the patch is
+ ##   hidden;
+-## - Camera's near-clip rule: a low building nearer the lens than NEAR_CLIP.y stands as its stub, nearer than
+-##   NEAR_CLIP.x it is under its footing, and a tower as near is neither;
++## - Camera's near-clip rule, with see-through (docs/rendering/pending/see-through): a low building nearer the lens than
++##   NEAR_CLIP.y and in the way of the fight is drawn see-through over its footing, never sunk, and as near but off to the side
++##   it stands whole; nearer than NEAR_CLIP.x it is under its footing, in the way or not; and a tower as near is neither;
++## - see-through over the tile ground's band: in a view turned 60 degrees (a stand-in for a swing's) the low building on the line from the
++##   lens to a point behind it is found in the way and beside it not; and with the switch on the band's rule stands every building and
++##   clears only near the lens (bend.gdshaderinc);
+ ## - on every tick of all of it, no tall building sinks and no building without a lobby opens one.
+ ##   godot --headless --path . --script res://render/tools/open_check.gd
+ 
+@@ -44,6 +48,13 @@ var both: bool = false          # a tall building was seen sinking, or a buildin
+ var most: float = 0.0           # the most pixels the lobbies and the towers' shares turned in a tick since it was last cleared
+ 
+ 
++## A stand-in for a swing's view (RenderTileGround.bent_place): plan places turned by a about the camera's foot.
++class _Turn:
++	var a: float = 0.0
++	func bent_place(xr: float, z: float) -> Vector2:
++		return Vector2(xr * cos(a) - z * sin(a), xr * sin(a) + z * cos(a))
++
++
+ func _initialize() -> void:
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+@@ -402,7 +413,7 @@ func _run() -> void:
+ 	var eye_n: Vector3 = main.pane.cam_rig.position
+ 	fx = [low.x - 50.0, low.x + 50.0]
+ 	fz = [0.0, 0.0]
+-	var keep: Array = [low.row, low.z, tower.row, tower.z, tower.x]
++	var keep: Array = [low.row, low.z, tower.row, tower.z, tower.x, low.x]
+ 	low.z = eye_n.z - 0.5 * (RenderLook.NEAR_CLIP.x + RenderLook.NEAR_CLIP.y) - low.d * 0.5
+ 	low.row = 0.0
+ 	tower.z = low.z
+@@ -417,7 +428,7 @@ func _run() -> void:
+ 	var d_low: float = eye2.z - (low.z + low.d * 0.5)
+ 	var stub_y: float = _texel(li).r
+ 	var foot_low: float = P._top[li] - WorldStructures.curH(low)
+-	var as_stub: bool = P._stub[li] == 1.0 and not P._gone.has(li) and absf(stub_y - (foot_low + RenderLook.STUB_H)) < 0.5
++	var as_stub: bool = P._stub[li] == 1.0 and not P._gone.has(li) and absf(stub_y - (PlanetView.GHOST_BASE + 1000.0)) < 0.5
+ 	low.z = eye2.z - 0.5 * RenderLook.NEAR_CLIP.x - low.d * 0.5
+ 	for p in main.all_panes():
+ 		p.build(S)
+@@ -426,12 +437,51 @@ func _run() -> void:
+ 	var d_low2: float = main.pane.cam_rig.position.z - (low.z + low.d * 0.5)
+ 	var gone_y: float = _texel(li).r
+ 	var foot2: float = P._top[li] - WorldStructures.curH(low)
+-	_expect(d_low > RenderLook.NEAR_CLIP.x and d_low < RenderLook.NEAR_CLIP.y and as_stub and d_low2 < RenderLook.NEAR_CLIP.x and float(P._gone.get(li, 0.0)) == 1.0 and gone_y < foot2 and P._stub[ti] == 0.0 and not P._gone.has(ti), "Camera's near-clip rule: a low building %.0f units from the lens stands as its stub, and %.0f units from it is under its footing; a tower as near is neither" % [d_low, d_low2])
++	var near_ok: bool = float(P._gone.get(li, 0.0)) == 1.0 and gone_y < foot2
++	# ... and off to the side: at the stub's distance not in the way of the fight, so it stands whole; at the first, under its footing still
++	low.x = SimWrap.wrap(fx[1] + low.w + 260.0)
++	tower.x = SimWrap.wrap(low.x + 0.5 * (low.w + tower.w) + 60.0)
++	for p in main.all_panes():
++		p.build(S)
++	_settle(120)
++	_ticks(sink_ticks)
++	var aside_near: bool = float(P._gone.get(li, 0.0)) == 1.0
++	low.z = eye2.z - 0.5 * (RenderLook.NEAR_CLIP.x + RenderLook.NEAR_CLIP.y) - low.d * 0.5
++	tower.x = SimWrap.wrap(low.x + 0.5 * (low.w + tower.w) + 60.0)
++	for p in main.all_panes():
++		p.build(S)
++	_settle(120)
++	_ticks(sink_ticks)
++	var aside_y: float = _texel(li).r
++	_expect(d_low > RenderLook.NEAR_CLIP.x and d_low < RenderLook.NEAR_CLIP.y and as_stub and d_low2 < RenderLook.NEAR_CLIP.x and near_ok and aside_near and aside_y == PlanetView.STUB_WHOLE and P._stub[li] == 0.0 and P._stub[ti] == 0.0 and not P._gone.has(ti), "Camera's near-clip rule with see-through: a low building in the way %.0f units from the lens is drawn see-through, never sunk, and %.0f units from it is under its footing, in the way or off to the side; off to the side at the first distance it stands whole (%.0f); a tower as near is neither" % [d_low, d_low2, aside_y])
+ 	low.row = keep[0]
+ 	low.z = keep[1]
+ 	tower.row = keep[2]
+ 	tower.z = keep[3]
+ 	tower.x = keep[4]
++	low.x = keep[5]
++	# see-through over the tile ground's band: the line-of-sight test in the view as drawn, a turn standing in for a swing's
++	var tn := _Turn.new()
++	var lzd: Vector2 = PlanetView._depth(low)
++	var eye3: Vector3 = main.pane.cam_rig.position
++	var vcx: float = main.pane.view_cam_x
++	var lv := Vector2.ZERO
++	var lgp: Vector2 = Vector2(low.g.x, low.g.z) if RenderTileGround.on else Vector2(low.x, lzd.x)
++	for a in [60.0, -60.0]:
++		tn.a = deg_to_rad(a)
++		lv = tn.bent_place(SimWrap.sdx(vcx, lgp.x), lgp.y)
++		if lv.y < eye3.z - 400.0:
++			break
++	var mid := Vector3(lv.x, P._top[li] - 0.5 * WorldStructures.curH(low), lv.y)
++	var behind: Vector3 = eye3 + (mid - eye3) * 1.6
++	var beside: Vector3 = behind + Vector3(3.0 * low.w + 600.0, 0.0, 0.0)
++	var o1: Dictionary = {}
++	var o2: Dictionary = {}
++	P.occluders_bent(S, tn, eye3, vcx, [behind], RenderLook.STUB_MARGIN, [], o1)
++	P.occluders_bent(S, tn, eye3, vcx, [beside], RenderLook.STUB_MARGIN, [], o2)
++	var bsrc: String = FileAccess.get_file_as_string("res://render/shaders/bend.gdshaderinc")
++	var brule: bool = bsrc.find("if (st_on > 0) {") >= 0 and bsrc.find("return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;") >= 0
++	_expect(lv.y < eye3.z - 400.0 and o1.has(li) and not o2.has(li) and brule, "see-through over the tile ground's band: in a view turned %.0f degrees the low building on the line from the lens to a point behind it is in the way, and beside it not; with the switch on the band stands every building and clears only within %.0f of the lens" % [rad_to_deg(tn.a), RenderSeeThrough.lens_clear()])
+ 	_expect(not both, "on every tick of all of it, no tall building sinks, and no building without a lobby opens one")
+ 	print("open check %s" % ("passed" if fails == 0 else "FAILED: %d" % fails))
+ 	quit(0 if fails == 0 else 1)
+diff --git a/render/tools/shape_check.gd b/render/tools/shape_check.gd
+index b52f23a..2a1a6c9 100644
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -226,5 +226,30 @@ func _run() -> void:
+ 	var lz: Vector4 = tm.get_shader_parameter("lot_z")
+ 	var bl: Array = RenderLanes.blocks(t)
+ 	_expect(int(tm.get_shader_parameter("avenue_n")) == int(t[4]) and int(tm.get_shader_parameter("street_n")) == int(t[2]) and bl.size() == 2 and lz == Vector4(bl[0].x, bl[0].y, bl[1].x, bl[1].y) and (tm.get_shader_parameter("lot_col") as Array).size() == 8, "the ground shader has the table's %d strips, its %d avenues and the two block lanes (%s)" % [int(t[2]), int(t[4]), str(lz)])
++	# The walls' margin (World's docs/world/shape-boxes.md, ADR 0015): the ledger hall's top tier and the crown tower's chamfer, the
++	# highest solid part of each (ornaments, which a fighter flies through, left out), reach within 37.5 units of the building's box.
++	var sb_rows: Array = []
++	for key in ["ledger_hall", "crown_tower"]:
++		var short: float = INF
++		for bi in range(S.buildings.size()):
++			var b = S.buildings[bi]
++			if RenderShapes.landmark_key(b) != key:
++				continue
++			var top_y: float = -INF
++			var half: float = 0.0
++			for pt in P._parts[bi]:
++				if (int(pt[RenderShapes.FLAGS]) & RenderShapes.ORN) != 0:
++					continue
++				var y1: float = float(pt[RenderShapes.Y1])
++				var hw: float = 0.5 * float(pt[RenderShapes.W]) * float(pt[RenderShapes.TX])
++				if y1 > top_y + 0.01:
++					top_y = y1
++					half = hw
++				elif absf(y1 - top_y) <= 0.01:
++					half = maxf(half, hw)
++			short = 0.5 * float(b.w) - half
++			break
++		sb_rows.append([key, snappedf(short, 0.1)])
++	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
+ 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
+ 	quit(0 if fails == 0 else 1)

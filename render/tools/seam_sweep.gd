@@ -66,7 +66,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	pos_tol = 2.0 * _ulp32(float(RenderLook.PLANET_COPIES + 1) * SimConst.W)
-	main.start_match(1)
+	main.start_match(1, {}, _duel(1))   # a one-on-one: with no mode named, Orb's state plays a Pile-On, whose bodies read as away and aren't drawn
 	var S: SimState = main.host.S
 	var vp: Vector2 = main.get_viewport().get_visible_rect().size
 	print("Seam sweep  %dx%d  %s" % [int(vp.x), int(vp.y), "shots to " + shots if shots != "" else "numeric only"])
@@ -208,3 +208,10 @@ func _check_copies(label: String, s: int, vw: float) -> void:
 ## The spacing of float32 values around v (one unit in the last place).
 static func _ulp32(v: float) -> float:
 	return pow(2.0, floor(log(absf(v)) / log(2.0)) - 23.0)
+
+
+## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
+func _duel(seed: int) -> Dictionary:
+	var su: Dictionary = main._match_setup(seed)
+	su["horde"] = false
+	return su

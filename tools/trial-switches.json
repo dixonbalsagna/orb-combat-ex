@@ -210,6 +210,24 @@
       "to": true
     },
     {
+      "id": "see_through",
+      "what": "Buildings no longer sink out of the picture when the camera swings round: every building stands, and one between the camera and a fighter is drawn as a see-through model of itself, so you can still tell where it is.",
+      "owner": "Rendering (docs/rendering/pending/see-through)",
+      "file": "data/render/see-through.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "crater_bands",
+      "what": "A crater or a trench shows the layers it blasted through (topsoil, earth, then rock) instead of the ground's colours smeared down its walls, and road markings stop at its edge instead of zig-zagging into it.",
+      "owner": "Rendering (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md)",
+      "file": "data/render/crater-bands.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "pile_on_teaching",
       "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",
       "owner": "UI (docs/ui/pile-on-teaching.md; Legal RL-413; QA's record docs/qa/runs/27e84805/pile-on-page)",
@@ -360,6 +378,15 @@
       "owner": "World (docs/world/crater-new-base.md); Orb's rule of 2026-12-18",
       "file": "data/biomes/craters.json",
       "path": ["globe", "cutOnly"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "heap_records",
+      "what": "The rubble of a knocked-down house now stays by the house when the course turns, and lies in a round mound where it stood.",
+      "owner": "World (docs/world/heaps-as-records.md); the EP's go, 2026-12-18",
+      "file": "data/biomes/craters.json",
+      "path": ["globe", "heapRecords"],
       "from": false,
       "to": true
     }

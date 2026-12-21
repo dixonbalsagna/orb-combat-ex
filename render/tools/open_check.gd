@@ -28,8 +28,12 @@ extends SceneTree
 ## - VFX's clear query: behind an open lobby a point on the lobby's face is hidden and one above it, one at the fight's
 ##   depth and one behind the fight are not; behind a low building a point in front of the fight inside the patch is
 ##   hidden;
-## - Camera's near-clip rule: a low building nearer the lens than NEAR_CLIP.y stands as its stub, nearer than
-##   NEAR_CLIP.x it is under its footing, and a tower as near is neither;
+## - Camera's near-clip rule, with see-through (docs/rendering/pending/see-through): a low building nearer the lens than
+##   NEAR_CLIP.y and in the way of the fight is drawn see-through over its footing, never sunk, and as near but off to the side
+##   it stands whole; nearer than NEAR_CLIP.x it is under its footing, in the way or not; and a tower as near is neither;
+## - see-through over the tile ground's band: in a view turned 60 degrees (a stand-in for a swing's) the low building on the line from the
+##   lens to a point behind it is found in the way and beside it not; and with the switch on the band's rule stands every building and
+##   clears only near the lens (bend.gdshaderinc);
 ## - on every tick of all of it, no tall building sinks and no building without a lobby opens one.
 ##   godot --headless --path . --script res://render/tools/open_check.gd
 
@@ -42,6 +46,13 @@ var fz: Array = [0.0, 0.0]
 var lift: float = 0.0           # the pair's height above its ground
 var both: bool = false          # a tall building was seen sinking, or a building without a lobby with one
 var most: float = 0.0           # the most pixels the lobbies and the towers' shares turned in a tick since it was last cleared
+
+
+## A stand-in for a swing's view (RenderTileGround.bent_place): plan places turned by a about the camera's foot.
+class _Turn:
+	var a: float = 0.0
+	func bent_place(xr: float, z: float) -> Vector2:
+		return Vector2(xr * cos(a) - z * sin(a), xr * sin(a) + z * cos(a))
 
 
 func _initialize() -> void:
@@ -402,7 +413,7 @@ func _run() -> void:
 	var eye_n: Vector3 = main.pane.cam_rig.position
 	fx = [low.x - 50.0, low.x + 50.0]
 	fz = [0.0, 0.0]
-	var keep: Array = [low.row, low.z, tower.row, tower.z, tower.x]
+	var keep: Array = [low.row, low.z, tower.row, tower.z, tower.x, low.x]
 	low.z = eye_n.z - 0.5 * (RenderLook.NEAR_CLIP.x + RenderLook.NEAR_CLIP.y) - low.d * 0.5
 	low.row = 0.0
 	tower.z = low.z
@@ -417,7 +428,7 @@ func _run() -> void:
 	var d_low: float = eye2.z - (low.z + low.d * 0.5)
 	var stub_y: float = _texel(li).r
 	var foot_low: float = P._top[li] - WorldStructures.curH(low)
-	var as_stub: bool = P._stub[li] == 1.0 and not P._gone.has(li) and absf(stub_y - (foot_low + RenderLook.STUB_H)) < 0.5
+	var as_stub: bool = P._stub[li] == 1.0 and not P._gone.has(li) and absf(stub_y - (PlanetView.GHOST_BASE + 1000.0)) < 0.5
 	low.z = eye2.z - 0.5 * RenderLook.NEAR_CLIP.x - low.d * 0.5
 	for p in main.all_panes():
 		p.build(S)
@@ -426,12 +437,51 @@ func _run() -> void:
 	var d_low2: float = main.pane.cam_rig.position.z - (low.z + low.d * 0.5)
 	var gone_y: float = _texel(li).r
 	var foot2: float = P._top[li] - WorldStructures.curH(low)
-	_expect(d_low > RenderLook.NEAR_CLIP.x and d_low < RenderLook.NEAR_CLIP.y and as_stub and d_low2 < RenderLook.NEAR_CLIP.x and float(P._gone.get(li, 0.0)) == 1.0 and gone_y < foot2 and P._stub[ti] == 0.0 and not P._gone.has(ti), "Camera's near-clip rule: a low building %.0f units from the lens stands as its stub, and %.0f units from it is under its footing; a tower as near is neither" % [d_low, d_low2])
+	var near_ok: bool = float(P._gone.get(li, 0.0)) == 1.0 and gone_y < foot2
+	# ... and off to the side: at the stub's distance not in the way of the fight, so it stands whole; at the first, under its footing still
+	low.x = SimWrap.wrap(fx[1] + low.w + 260.0)
+	tower.x = SimWrap.wrap(low.x + 0.5 * (low.w + tower.w) + 60.0)
+	for p in main.all_panes():
+		p.build(S)
+	_settle(120)
+	_ticks(sink_ticks)
+	var aside_near: bool = float(P._gone.get(li, 0.0)) == 1.0
+	low.z = eye2.z - 0.5 * (RenderLook.NEAR_CLIP.x + RenderLook.NEAR_CLIP.y) - low.d * 0.5
+	tower.x = SimWrap.wrap(low.x + 0.5 * (low.w + tower.w) + 60.0)
+	for p in main.all_panes():
+		p.build(S)
+	_settle(120)
+	_ticks(sink_ticks)
+	var aside_y: float = _texel(li).r
+	_expect(d_low > RenderLook.NEAR_CLIP.x and d_low < RenderLook.NEAR_CLIP.y and as_stub and d_low2 < RenderLook.NEAR_CLIP.x and near_ok and aside_near and aside_y == PlanetView.STUB_WHOLE and P._stub[li] == 0.0 and P._stub[ti] == 0.0 and not P._gone.has(ti), "Camera's near-clip rule with see-through: a low building in the way %.0f units from the lens is drawn see-through, never sunk, and %.0f units from it is under its footing, in the way or off to the side; off to the side at the first distance it stands whole (%.0f); a tower as near is neither" % [d_low, d_low2, aside_y])
 	low.row = keep[0]
 	low.z = keep[1]
 	tower.row = keep[2]
 	tower.z = keep[3]
 	tower.x = keep[4]
+	low.x = keep[5]
+	# see-through over the tile ground's band: the line-of-sight test in the view as drawn, a turn standing in for a swing's
+	var tn := _Turn.new()
+	var lzd: Vector2 = PlanetView._depth(low)
+	var eye3: Vector3 = main.pane.cam_rig.position
+	var vcx: float = main.pane.view_cam_x
+	var lv := Vector2.ZERO
+	var lgp: Vector2 = Vector2(low.g.x, low.g.z) if RenderTileGround.on else Vector2(low.x, lzd.x)
+	for a in [60.0, -60.0]:
+		tn.a = deg_to_rad(a)
+		lv = tn.bent_place(SimWrap.sdx(vcx, lgp.x), lgp.y)
+		if lv.y < eye3.z - 400.0:
+			break
+	var mid := Vector3(lv.x, P._top[li] - 0.5 * WorldStructures.curH(low), lv.y)
+	var behind: Vector3 = eye3 + (mid - eye3) * 1.6
+	var beside: Vector3 = behind + Vector3(3.0 * low.w + 600.0, 0.0, 0.0)
+	var o1: Dictionary = {}
+	var o2: Dictionary = {}
+	P.occluders_bent(S, tn, eye3, vcx, [behind], RenderLook.STUB_MARGIN, [], o1)
+	P.occluders_bent(S, tn, eye3, vcx, [beside], RenderLook.STUB_MARGIN, [], o2)
+	var bsrc: String = FileAccess.get_file_as_string("res://render/shaders/bend.gdshaderinc")
+	var brule: bool = bsrc.find("if (st_on > 0) {") >= 0 and bsrc.find("return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;") >= 0
+	_expect(lv.y < eye3.z - 400.0 and o1.has(li) and not o2.has(li) and brule, "see-through over the tile ground's band: in a view turned %.0f degrees the low building on the line from the lens to a point behind it is in the way, and beside it not; with the switch on the band stands every building and clears only within %.0f of the lens" % [rad_to_deg(tn.a), RenderSeeThrough.lens_clear()])
 	_expect(not both, "on every tick of all of it, no tall building sinks, and no building without a lobby opens one")
 	print("open check %s" % ("passed" if fails == 0 else "FAILED: %d" % fails))
 	quit(0 if fails == 0 else 1)

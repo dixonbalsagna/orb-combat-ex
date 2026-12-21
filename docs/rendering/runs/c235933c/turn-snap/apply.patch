@@ -1,0 +1,144 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index e3b989c..426f8fb 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -704,6 +704,11 @@ const FORE_FLAT_SPAN: float = 60.0
+ ## moves a whole spacing (it was read at 64 points about the camera every 8 units of travel). In a swing it is the old line.
+ const STEADY_LENS: bool = true
+ const PLANET_LINE: bool = true
++## LINE_TURN_SNAP (swing-line, with F2): while the course turns, the sight line's 64 points are a whole spacing apart along the strip from where
++## the turn began, so they stay where they are on the ground as the camera moves and only the turn itself moves them. About the camera, as before,
++## they slid over a cut crater's steep wall and the ground in front of the fighters jumped up to 14 px in a frame (crater_still's edges row in
++## Orb's state, with crater_cut_only on). Off: the points about the camera through a turn, as before.
++const LINE_TURN_SNAP: bool = true
+ ## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
+ ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
+ ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
+diff --git a/render/core/main.gd b/render/core/main.gd
+index f0026da..df94892 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -306,6 +306,7 @@ func _ready() -> void:
+ 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
+ 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
++	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+ 		host.vfx.ground_cracks = RenderGroundCracks.on   # VFX's ground-crack-gate: its crack strips are off while the ground draws its own
+@@ -2016,8 +2017,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index d03279f..7d8b19d 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -44,6 +44,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
++static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
+ static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
+ static var gm_view: int = 0             # G0's developer look (--gmarkview=1 the chart's cells, 2 the marks' reach); never in Orb's builds
+ static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
+@@ -82,6 +83,10 @@ var _prof_half: float = 0.0            # ... how far it reached either side,
+ var _prof_seq: int = -1                # ... and the last change of the line's ground it had
+ var _prof_o: float = 0.0               # F2 (planet_line): the first point's place on the line, and the spacing (0: the points are about the camera, as before)
+ var _prof_d: float = 0.0
++var _turn: bool = false                 # swing-line's turning line (RenderLook.LINE_TURN_SNAP): its points a whole spacing apart along the strip from
++var _turn_u: float = NAN                # ... where the turn began (_turn_u, the camera's x unwrapped since then; _turn_x, its x last frame), so they
++var _turn_x: float = 0.0                # ... don't slide over the ground as the camera moves
++var _line_turn: bool = false            # the line the texture holds was a turning one (a change either way eases, as a change of spacing does)
+ var line_reads: int = 0                # the times it was read (the checks)
+ var _fill_at: int = 0
+ var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
+@@ -330,12 +335,25 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+ 	# as before: a rollback's records in the same places are only seen that way). NAN: the points about the camera, as before (in a swing, or for
+ 	# the frame the kept line is laid again).
+ 	var lu: float = _line_u(S, cam_x) if planet_line and not (S.swing != null and S.swing.active) else NAN
++	var turn: bool = swing_line and planet_line and turn_snap and S.swing != null and S.swing.active and field.field_world
++	if turn:
++		_turn_u = cam_x if not _turn else _turn_u + SimWrap.sdx(_turn_x, cam_x)
++		_turn_x = cam_x
++	_turn = turn
+ 	if not is_nan(lu):
+ 		var step: float = _line_step(width)
+ 		var o: float = floor((lu - 1.4 * width) / step) * step
+ 		due = o != _prof_o or step != _prof_d or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
+ 		_prof_o = o
+ 		_prof_d = step
++	elif turn:
++		# The turning line (LINE_TURN_SNAP): 64 points a whole spacing apart along the strip, counted from where the turn began. The strip's x is the
++		# sim's place on the line, which the turn swings about its pivot, so a point stays where it is on the ground while the camera moves.
++		var tstep: float = _turn_step(width)
++		_prof_o = floor((_turn_u - 1.4 * width) / tstep) * tstep
++		_prof_d = tstep
++		lu = _turn_u
++		due = true
+ 	elif _prof_d > 0.0:
+ 		_prof_d = 0.0
+ 		due = true
+@@ -983,18 +1001,18 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	var marks: bool = field.field_world and int(S.storeN) > 0
+ 	var u0: float = NAN
+ 	if field.field_world:
+-		u0 = lu if _prof_d > 0.0 else field.line.place(S, _pv, _hd)
++		u0 = lu if _prof_d > 0.0 and not _turn else field.line.place(S, _pv, _hd)   # (a turning line's: NAN, the store's own read, as before)
+ 		field.line.room = RenderLook.FORE_PROFILE_FRESH
+ 	_prof_u = u0
+ 	_prof_half = half
+ 	var n: int = 64
+ 	if _prof_d > 0.0:   # F2: 128 points, never further apart than the 64 about the camera were; the window's middle and reach on the line, for _line_edited
+-		n = PLANET_LINE_N
++		n = PLANET_LINE_N if not _turn else 64   # (the turning line: 64, as about the camera, at the spacing that reaches as far)
+ 		half = 0.5 * float(n - 1) * _prof_d
+-		_prof_u = _prof_o + half if field.field_world else NAN
++		_prof_u = _prof_o + half if field.field_world and not _turn else NAN
+ 		_prof_half = half
+ 	var nr: int = 6 if _prof_d > 0.0 else 5   # F2: a fifth window row (16 points either side): its points are up to twice as close
+-	if swing_line and _line_n > 0 and _ease_left == 0 and _prof_d != _line_d:
++	if swing_line and _line_n > 0 and _ease_left == 0 and (_prof_d != _line_d or _turn != _line_turn):
+ 		# the points change (a swing's start or stop, or F2's spacing halved or doubled by a zoom): the line the texture holds becomes the old one (a second change while it eases, the frame the kept line is laid
+ 		# again, keeps the first old line and the ease's count, so the picture moves by the ease's share alone)
+ 		_old_rows = _prof_rows.duplicate()
+@@ -1026,7 +1044,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 			if not marks:
+ 				_prof[k] = h
+ 			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
+-				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 else u0 + along, pd), 0.0)
++				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 and not _turn else u0 + along, pd), 0.0)
+ 		else:
+ 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
+ 	for k in range(n):
+@@ -1041,6 +1059,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	_line_n = n
+ 	_line_nr = nr
+ 	_line_d = _prof_d
++	_line_turn = _turn
+ 	_line_pv = _pv
+ 	_line_hd = _hd
+ 	_line_a0 = (-half if _prof_d <= 0.0 else _prof_o - lu) / field.R
+@@ -1089,6 +1108,15 @@ func _line_u(S: SimState, cam_x: float) -> float:
+ 	return cam_x
+ 
+ 
++## The turning line's spacing (LINE_TURN_SNAP): a power of two that keeps its 64 points over 1.4 widths either side, kept while the view needs
++## more than RenderLook.PLANET_LINE_KEEP of it, as F2's.
++func _turn_step(width: float) -> float:
++	var need: float = 2.8 * width / 62.0
++	if _prof_d > 0.0 and need <= _prof_d and need > _prof_d * RenderLook.PLANET_LINE_KEEP:
++		return _prof_d
++	return maxf(pow(2.0, ceil(log(need) / log(2.0))), RenderLineMarks.STEP)
++
++
+ ## F2: the spacing of the line's points for a view this wide: a power of two that keeps the 64 points over 1.4 widths either side, kept while the
+ ## view needs more than RenderLook.PLANET_LINE_KEEP of it, so a zoom changes it only now and then.
+ func _line_step(width: float) -> float:

@@ -402,13 +402,13 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
 				# each setback, and a low stepped cap above. Generic: no real building.
 				var stone: Color = _c(tones[0])
 				var ledge: Color = _c("#d5d9df")
-				out.append(_p(0.0, 0.0, w * 0.86, d * 0.9, 0.0, h, stone, 0, 1.0, 1.0, 0.0, STONE))
+				out.append(_p(0.0, 0.0, w * 0.89, d * 0.9, 0.0, h, stone, 0, 1.0, 1.0, 0.0, STONE))   # 0.89: within the walls' margin of its box (World's shape-boxes.md; 0.86 fell 47 short)
 				out.append(_p(0.0, 0.0, w, d, 0.0, a_top, stone, 0, 1.0, 1.0, 0.0, STONE))
 				out.append(_p(0.0, 0.0, w * 0.93, d * 0.95, 0.0, b_top, stone, 0, 1.0, 1.0, 0.0, STONE))
 				out.append(_p(0.0, d * 0.5 + 4.0, w * 0.98, 8.0, 0.0, minf(fh, a_top), _c(BELFRY), PLAIN))
 				out.append(_p(0.0, 3.0, w * 0.999, d + 6.0, a_top - 0.18 * fh, a_top, ledge, PLAIN))
 				out.append(_p(0.0, 3.0, w * 0.929, d * 0.95 + 6.0, b_top - 0.18 * fh, b_top, ledge, PLAIN))
-				out.append(_p(0.0, 3.0, w * 0.859, d * 0.9 + 6.0, h - 0.18 * fh, h, ledge, PLAIN | CAP))
+				out.append(_p(0.0, 3.0, w * 0.889, d * 0.9 + 6.0, h - 0.18 * fh, h, ledge, PLAIN | CAP))
 				out.append(_p(0.0, 0.0, w * 0.6, d * 0.62, h, h + orn * 0.5, stone, PLAIN | CAP | ORN))
 				out.append(_p(0.0, 0.0, w * 0.34, d * 0.36, h + orn * 0.5, h + orn, ledge, PLAIN | CAP | ORN))
 			else:
@@ -419,8 +419,9 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
 		"crown":
 			# A chamfer the box still fills (86 percent at the top), and the cut gem above it.
 			var c: float = clampf(0.5 * w, fh, 0.1 * h)
+			var ch: float = 0.89 if mark == "crown_tower" else 0.86   # the crown tower's chamfer within the walls' margin of its box (World's shape-boxes.md; 0.86 fell 46 short)
 			out.append(_p(0.0, 0.0, w, d, 0.0, h - c, wall))
-			out.append(_p(0.0, 0.0, w, d, h - c, h, _c(tones[1]), PLAIN | CAP, 0.86, 0.86))
+			out.append(_p(0.0, 0.0, w, d, h - c, h, _c(tones[1]), PLAIN | CAP, ch, ch))
 			if mark == "crown_tower":
 				# The crown tower: a pale band under the chamfer and a crown above it, a low gem between four short
 				# square stubs on the corners of the chamfer's top (Legal RL-127: four thin pale points read from the
@@ -432,7 +433,7 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
 				var stub: Color = _lift(_c(tones[1]), CROWN_STUB_LIFT)
 				for sx in [-1.0, 1.0]:
 					for sz in [-1.0, 1.0]:
-						out.append(_p(sx * (0.43 * w - 0.5 * st), sz * (0.43 * d - 0.5 * st), st, st, h, h + minf(CROWN_STUB_H * fh, st), stub, PLAIN | CAP | ORN))
+						out.append(_p(sx * (0.5 * ch * w - 0.5 * st), sz * (0.5 * ch * d - 0.5 * st), st, st, h, h + minf(CROWN_STUB_H * fh, st), stub, PLAIN | CAP | ORN))
 			else:
 				out.append(_p(0.0, 0.0, w * 0.86, d * 0.86, h, h + orn * 0.6, _c(tones[1]), PLAIN | CAP | ORN, 0.55, 0.55))
 		"spire":

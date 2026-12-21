@@ -15,6 +15,9 @@ extends SceneTree
 ## Runs: alone (seat 2 empty, away) for 2,400 ticks; two players for 1,800 ticks, seat 2 leaving at 600 and back at 1,000; two players with the
 ## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks, both seats throughout (of the
 ## eleven seeds read over whole runs, the most fallen pictures in view at once: 46, at tick 634).
+## 7. item 15 (Orb's playtest; Game Design's rulings-2026-12-20 section 2): a body taken away in the air flies on from its last speed, not
+##    straight down, and lies where it meets the ground; through a 90-degree turn of the course its picture lies on the ground at the same
+##    planet point (a fall laid into the host's list, as the horde's own are).
 ##   godot --headless --path . --script res://render/tools/horde_draw_check.gd
 ## Exits 0 when every check passes; the last line is "HORDE DRAW: N check(s) failed".
 
@@ -174,6 +177,83 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
 	RenderAnim.horde_poses = true
 
 
+## 7. item 15: a fall laid into the host's list in the air, 150 over the ground, going 600 a second along the line; the pane draws it by its own
+## rule (_draw_fallen) on the row's clock, with a screen wide enough that it isn't taken away (the camera of a running Pile-On frames fighters
+## high over the ground). Then the course turns 90 degrees (the real frames), and the picture, laid again where it lay, is drawn on the line as it now is.
+func _item15() -> void:
+	RenderAnim.horde_poses = true
+	main.start_match(4, {"p1": false, "p2": true}, {"horde": true})
+	var tk: int = 0
+	for t in range(1200):
+		main.host.film_in = [_pad(tk), null]   # pressing, as the runs above do, so the sim plays
+		main.frame(1.0 / 60.0)
+		tk += 1
+		if t >= 120 and not main.host.loading() and main._build_queue.is_empty() and main.host.ticks > 60:
+			break
+	var host: SimHost = main.host
+	var S: SimState = host.S
+	var pw: PaneWorld = main.pane
+	var wide := Rect2(Vector2(-1.0e7, -1.0e7), Vector2(2.0e7, 2.0e7))
+	var k: int = mini(2, pw.fighter_views.size() - 1)
+	var x: float = SimWrap.wrap(pw.view_cam_x - 100.0)
+	var z: float = 0.0
+	var g0: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
+	host.fallen_seq += 1
+	host.fallen.append([host.fallen_seq, k, x, g0 + 150.0, z, 0.0, 1.0, "dropped", 600.0, 0.0, 0.0])
+	var t0: float = float(host.ticks) * SimConst.DT
+	pw._take_falls(host, t0, 1 << 62)
+	var j: int = -1
+	for q in range(pw._fallen_at.size()):
+		var at0: Array = pw._fallen_at[q]
+		if not at0.is_empty() and absf(float(at0[0]) - x) < 0.01 and absf(float(at0[3]) - z) < 0.01:
+			j = q
+	_ok(j >= 0, "item 15: the fall laid into the host's list is taken as a picture")
+	if j < 0:
+		return
+	pw._draw_fallen(S, t0 + 0.25, pw.view_cam_x, wide)
+	var at: Array = pw._fallen_at[j]
+	var d1: Vector3 = at[11]
+	var g1: float = maxf(WorldTerrain.groundY(S, d1.x, d1.z), WorldWater.surfaceAt(S, d1.x))
+	var flew: float = SimWrap.sdx(x, d1.x)
+	notes.append("item 15: a quarter of a second after the fall, %.0f along the line and %.0f over the ground" % [flew, d1.y - g1])
+	_ok(at[10] == null and d1.y > g1 + 1.0 and flew > 0.8 * 600.0 * 0.25, "item 15: a body taken away in the air flies on, not straight down: %.0f along the line in a quarter of a second, %.0f over the ground" % [flew, d1.y - g1])
+	for step in range(1, 31):
+		pw._draw_fallen(S, t0 + 0.25 + 0.1 * float(step), pw.view_cam_x, wide)
+	at = pw._fallen_at[j]
+	var landed: bool = not at.is_empty() and at[10] is Vector3
+	var d2: Vector3 = at[11] if landed else Vector3.ZERO
+	var g2: float = maxf(WorldTerrain.groundY(S, d2.x, d2.z), WorldWater.surfaceAt(S, d2.x)) if landed else 0.0
+	_ok(landed and absf(d2.y - g2) < 1.0, "item 15: it lies where it met the ground (%s)" % ("%.1f over it" % (d2.y - g2) if landed else "not landed"))
+	if not landed:
+		return
+	var keep: Array = at.duplicate()
+	var q0: Vector3 = at[10]
+	var fr0: Array = pw._frame_now(S)
+	SimSwing.ask(S, DirSwing.tipAsk(90.0, float(S.fighters[0].x)))
+	var swung: bool = false
+	for t in range(900):
+		host.film_in = [_pad(tk), null]
+		tk += 1
+		main.frame(1.0 / 60.0)
+		swung = swung or (S.swing != null and S.swing.active)
+		if swung and not (S.swing != null and S.swing.active):
+			break
+	for t in range(10):
+		host.film_in = [_pad(tk), null]
+		tk += 1
+		main.frame(1.0 / 60.0)
+	var fr1: Array = pw._frame_now(S)
+	var turned: float = rad_to_deg(acos(clampf((fr0[1] as Vector3).dot(fr1[1]), -1.0, 1.0))) if not fr0.is_empty() and not fr1.is_empty() else 0.0
+	pw._fallen_at[j] = keep   # laid again as it lay (the real frames may have taken it away off the screen)
+	pw._draw_fallen(S, float(host.ticks) * SimConst.DT, pw.view_cam_x, wide)
+	var pl: Vector2 = pw._line_now(S, q0)
+	var d3: Vector3 = pw._fallen_at[j][11]
+	var dy: float = d3.y - maxf(WorldTerrain.groundY(S, d3.x, d3.z), WorldWater.surfaceAt(S, d3.x))
+	var back: float = pw._planet_of(fr1, d3.x, d3.z).distance_to(q0) * float(SimField.R)
+	notes.append("item 15: the course turned %.0f degrees; the picture is drawn %.2f units from its planet point, %.1f over the ground there, %.0f along the line from where it lay before" % [turned, back, dy, SimWrap.sdx(d2.x, d3.x)])
+	_ok(swung and turned > 30.0 and back < 2.0 and absf(SimWrap.sdx(pl.x, d3.x)) < 1.0 and absf(pl.y - d3.z) < 1.0 and absf(dy) < 1.0, "item 15: through a turn of %.0f degrees its picture lies at the same planet point (%.2f units), on the ground there (%.1f over it)" % [turned, back, dy])
+
+
 func _run() -> void:
 	await process_frame
 	# 6, and the plain match's shaders: a match without the horde, named so (in Orb's full state a match that names no mode is a Pile-On)
@@ -195,6 +275,7 @@ func _run() -> void:
 	_play("two", 1800, true, 600, 1000, seen)
 	_play("two, poses off", 900, true, -1, -1, seen, false)   # --no-horde-poses: no lying pose from Animation, so the last pose laid on its side
 	_play("two, seed 7", 900, true, -1, -1, seen, true, 7)   # the most in view of the seeds read: the pool's margin
+	_item15()
 	# 5: every shader drawn in the horde is a plain match's or the warm-up's
 	var warm: Dictionary = {}
 	for e in RenderWarmup.SHADERS:

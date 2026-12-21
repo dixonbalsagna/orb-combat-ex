@@ -1,0 +1,115 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 76eeed5..66a47a8 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318781,6 +318781,54 @@
+         "pointer": "/mask2d"
+       }
+     },
++    {
++      "id": "render-see-through-required",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/lensClear"
++          ],
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-see-through-unknown-key",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-see-through-enabled-type",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/enabled": 1
++          },
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
+     {
+       "id": "render-crater-bands-tones-required",
+       "schema": "render-crater-bands.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 8693962..2d3ea43 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -459,6 +459,10 @@
+       "match": "data/render/places.json",
+       "schema": "render-places.schema.json"
+     },
++    {
++      "match": "data/render/see-through.json",
++      "schema": "render-see-through.schema.json"
++    },
+     {
+       "match": "data/render/crater-bands.json",
+       "schema": "render-crater-bands.schema.json"
+diff --git a/tools/schemas/render-see-through.schema.json b/tools/schemas/render-see-through.schema.json
+new file mode 100644
+index 0000000..cf05bb3
+--- /dev/null
++++ b/tools/schemas/render-see-through.schema.json
+@@ -0,0 +1,15 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-see-through",
++  "title": "render.see-through/1",
++  "description": "data/render/see-through.json: Rendering's switch for buildings in the way (render/core/see_through.gd). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "enabled", "lensClear"],
++  "properties": {
++    "schema": { "const": "render.see-through/1" },
++    "enabled": { "type": "boolean" },
++    "lensClear": { "type": "number", "minimum": 0 }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index aa61951..0991c7f 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -209,6 +209,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "see_through",
++      "what": "Buildings no longer sink out of the picture when the camera swings round: every building stands, and one between the camera and a fighter is drawn as a see-through model of itself, so you can still tell where it is.",
++      "owner": "Rendering (docs/rendering/pending/see-through)",
++      "file": "data/render/see-through.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "crater_bands",
+       "what": "A crater or a trench shows the layers it blasted through (topsoil, earth, then rock) instead of the ground's colours smeared down its walls, and road markings stop at its edge instead of zig-zagging into it.",

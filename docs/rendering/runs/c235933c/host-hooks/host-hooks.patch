@@ -1,0 +1,115 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 8363b5a..5120e87 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -385,9 +385,42 @@ func all_panes() -> Array:
+ 	return panes + [inset] if inset != null else panes
+ 
+ 
++## The players' auras (VFX's aura-choice, docs/vfx/aura-choice.md): at a match's start this PC's player wears the card's choice
++## (ui_hud.aura_of) and, in a network match, the friend wears the one their hello carried (host.peer_aura; Netcode's). A choice is
++## {"pattern", "colour"} or {} for the fighter's own glow; VFX cleans it. Drawn only: never the sim's. Guarded: nothing until those land.
++func _wear_auras() -> void:
++	var lp: Script = VfxLookProfile
++	if not lp.has_method("wear") or not ui_hud.has_method("aura_of") or not UiData.feature("aura_pick"):
++		return   # (with the card off, a fighter nobody dresses keeps the trial's look, as VFX's contract has it)
++	var mine_slot: int = int(host.call("local_slot")) if host.has_method("local_slot") else 0
++	var mine: Dictionary = ui_hud.call("aura_of", 0)
++	lp.call("wear", mine_slot, str(mine.get("pattern", "")), str(mine.get("colour", "")))
++	var theirs = host.call("peer_aura") if host.has_method("peer_aura") else null
++	if theirs is Dictionary:   # the friend's hello carried a choice ({} their own glow)
++		lp.call("wear", 1 - mine_slot, str(theirs.get("pattern", "")), str(theirs.get("colour", "")))
++
++
++## ... and all taken off as a match is left for the next one.
++func _take_off_auras() -> void:
++	var lp: Script = VfxLookProfile
++	if lp.has_method("take_off_all"):
++		lp.call("take_off_all")
++
++
++## Controls' D-pad Up presses since the last frame (InputHub.take_view_events, w13-target-clicks): a tap opens the partner strip (UI's
++## SplitView.partner_tap; a hold is the camera's, when the ring work lands). Both ends guarded: nothing until their parks land.
++func _view_events() -> void:
++	if not host.hub.has_method("take_view_events"):
++		return
++	for e in host.hub.take_view_events():
++		if str((e as Dictionary).get("kind", "")) == "tap" and split_view != null and split_view.has_method("partner_tap"):
++			split_view.partner_tap()
++
++
+ ## A new match. setup: additions to the match setup; left out, the game's own (_match_setup), and the host files the
+ ## opening it composes in the session's intro memory.
+ func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
++	_take_off_auras()
+ 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
+ 	var own: bool = not (setup is Dictionary)
+ 	var su: Dictionary = _match_setup(seed) if own else setup
+@@ -433,6 +466,9 @@ func _mb_begin() -> bool:
+ 	var fl: Array = UiSimBridge.fighters(host.S)
+ 	ui_hud.setup(fl[0], fl[1])
+ 	barks = NarrativeBarks.make(host.S, host.setup_used)
++	if host.hub.has_method("set_target_clicks_live"):
++		host.hub.set_target_clicks_live(host.S.hordeOn or host.other_count() > 0)   # Controls' clicks (w13-target-clicks): more than one enemy to pick
++	_wear_auras()
+ 	return true
+ 
+ 
+@@ -499,6 +535,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
+ 	su.merge(_ai_part())
+ 	su.merge(_slots_part())
+ 	su.merge(_horde_part())
++	su.merge(_waves_part())
+ 	return su
+ 
+ 
+@@ -513,6 +550,16 @@ func _ai_part() -> Dictionary:
+ 	return {"aiLevel": _ai_level} if _ai_level != "" else {}
+ 
+ 
++## The host's Waves row (UI's waves-row; Game Design's rulings-2026-12-20 section 4): how many waves a Pile-On run has, 1 to 12, from the
++## menu's choice ("waves" in its config), part of every Pile-On's setup after the menu has run (Encounter reads it under play.hostWaves). 0 until
++## a menu with the row has run: the setup then names none, as before.
++var _waves: int = 0
++
++
++func _waves_part() -> Dictionary:
++	return {"waves": clampi(_waves, 1, 12)} if _waves > 0 and _horde else {}
++
++
+ func _horde_part() -> Dictionary:
+ 	return {"horde": _horde}   # always named: with Simulation's switch on, a setup that names no "horde" plays one (SimCore.newMatch), so Versus says false (Netcode's horde-lan-pick)
+ 
+@@ -938,6 +985,7 @@ func frame(delta: float) -> void:
+ 	var t1: int = Time.get_ticks_usec()
+ 	_sync_players()
+ 	ui_hud.refusals(host.hub.take_refusals())   # the presses the game let go of this frame (Controls' refusals), for UI's word at the edge (docs/ui/hud-spec.md section 85)
++	_view_events()
+ 	render_view(host.alpha())
+ 	ui_hud.advance(0.0 if host.paused else delta)
+ 	# Audio's warm-up takes its quiet budget while nothing is being played: the sim held, or a notice, a card, the start
+@@ -1522,6 +1570,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
+ 	_planet_next = planet_part(cfg)
+ 	_ai_level = str(cfg.get("ai_level", ""))
+ 	_horde = str(cfg.get("mode", "")) == "horde"
++	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
+ 	_size_picked = str(cfg.get("planet_size", ""))
+ 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+ 	if bool(cfg.get("intros", true)):
+@@ -1530,6 +1579,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
+ 		var su := _planet_setup()
+ 		su.merge(_ai_part())
+ 		su.merge(_slots_part())
++		su.merge(_waves_part())
+ 		su.merge(_horde_part())
+ 		start_match(sd, ai, su)
+ 	_planet_next = {}
+@@ -1559,6 +1609,8 @@ func lan_match(cfg: Dictionary) -> Dictionary:
+ 	_planet_next = planet_part(cfg)
+ 	_size_picked = str(cfg.get("planet_size", ""))
+ 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
++	if cfg.has("waves"):
++		_waves = int(cfg["waves"])
+ 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
+ 	su["intro"] = false
+ 	su["aiLevel"] = _ai_level

@@ -47,6 +47,7 @@ static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing 
 static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
 static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
 static var G_CUT_ONLY: bool = false     # ... and only ever cut: nothing is raised to the level, and a newer crater's rim is not laid inside an older bowl (globe.cutOnly; docs/world/crater-new-base.md)
+static var G_HEAPS: bool = false        # a fallen house's rubble is a record at its planet point, not the strip's (globe.heapRecords; docs/world/heaps-as-records.md)
 static var G_SETTLE_G: bool = false   # grooves (trenches, scars) settle to the angle of repose too: off until step 3 (trench widths by force), see globe-step2.md
 
 
@@ -133,6 +134,18 @@ static func setCutOnly(on_: bool) -> void:
 	if not _loaded:
 		_load()
 	G_CUT_ONLY = on_
+
+
+static func globeHeapRecords() -> bool:
+	if not _loaded:
+		_load()
+	return G_HEAPS
+
+
+static func setHeapRecords(on_: bool) -> void:
+	if not _loaded:
+		_load()
+	G_HEAPS = on_
 
 
 static func globeFlattenFade() -> float:
@@ -223,6 +236,7 @@ static func _load() -> void:
 	G_FLATTEN = false
 	G_FLATTEN_FADE = 1.45
 	G_CUT_ONLY = false
+	G_HEAPS = false
 	G_SETTLE_G = false
 	T_ON = false
 	T_E = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])
@@ -297,6 +311,7 @@ static func _load() -> void:
 		G_SETTLE = bool(j.globe.get("settle", true))
 		G_FURROW = bool(j.globe.get("furrow", false))
 		G_CUT_ONLY = bool(j.globe.get("cutOnly", false))
+		G_HEAPS = bool(j.globe.get("heapRecords", false))
 		G_FLATTEN = bool(j.globe.get("flatten", false))
 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))

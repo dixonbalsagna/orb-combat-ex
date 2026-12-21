@@ -44,6 +44,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
 static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
 static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
 static var gm_view: int = 0             # G0's developer look (--gmarkview=1 the chart's cells, 2 the marks' reach); never in Orb's builds
 static var gen: int = 3                 # the world it draws: 3 a field world, on the sim's frame; --tilegen=2 the gen 2 ring, to compare
@@ -82,6 +83,10 @@ var _prof_half: float = 0.0            # ... how far it reached either side,
 var _prof_seq: int = -1                # ... and the last change of the line's ground it had
 var _prof_o: float = 0.0               # F2 (planet_line): the first point's place on the line, and the spacing (0: the points are about the camera, as before)
 var _prof_d: float = 0.0
+var _turn: bool = false                 # swing-line's turning line (RenderLook.LINE_TURN_SNAP): its points a whole spacing apart along the strip from
+var _turn_u: float = NAN                # ... where the turn began (_turn_u, the camera's x unwrapped since then; _turn_x, its x last frame), so they
+var _turn_x: float = 0.0                # ... don't slide over the ground as the camera moves
+var _line_turn: bool = false            # the line the texture holds was a turning one (a change either way eases, as a change of spacing does)
 var line_reads: int = 0                # the times it was read (the checks)
 var _fill_at: int = 0
 var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
@@ -89,6 +94,8 @@ var _walk_x: float = 1.0e18
 var _walk_hd := Vector3.ZERO
 var _walk_v: int = -1
 var _m_sent := Basis.IDENTITY
+var _st_sent: int = -1                   # see-through: the switch and the lens's depth as last sent to the buildings
+var _st_lens: float = 0.0
 var _walk_z: float = -1.0
 var _walk_y: float = -1.0
 var _world_mats: Array = []
@@ -238,6 +245,14 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		_m_sent = world_m
 		for wm in _world_mats:
 			wm.set_shader_parameter("globe_m", world_m)
+	var st: int = 1 if RenderSeeThrough.acts(host.S) else 0   # see-through: the band stands every building, and clears the lens
+	if st != _st_sent or (st == 1 and absf(pane.cam_rig.position.z - _st_lens) > 0.5):
+		_st_sent = st
+		_st_lens = pane.cam_rig.position.z
+		for wm in [pane.planet._bld_mat, pane.planet._front_mat]:
+			if wm != null:
+				wm.set_shader_parameter("st_on", st)
+				wm.set_shader_parameter("st_lens", Vector2(_st_lens, RenderSeeThrough.lens_clear()))
 	if turned != _turn_sent:
 		_turn_sent = turned
 		if pane._sky_mat != null:
@@ -320,12 +335,25 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 	# as before: a rollback's records in the same places are only seen that way). NAN: the points about the camera, as before (in a swing, or for
 	# the frame the kept line is laid again).
 	var lu: float = _line_u(S, cam_x) if planet_line and not (S.swing != null and S.swing.active) else NAN
+	var turn: bool = swing_line and planet_line and turn_snap and S.swing != null and S.swing.active and field.field_world
+	if turn:
+		_turn_u = cam_x if not _turn else _turn_u + SimWrap.sdx(_turn_x, cam_x)
+		_turn_x = cam_x
+	_turn = turn
 	if not is_nan(lu):
 		var step: float = _line_step(width)
 		var o: float = floor((lu - 1.4 * width) / step) * step
 		due = o != _prof_o or step != _prof_d or _hd.dot(_prof_hd) < 0.9999999 or _line_edited(S, along != 0.0 or width != _prof_w or _hd != _prof_hd)
 		_prof_o = o
 		_prof_d = step
+	elif turn:
+		# The turning line (LINE_TURN_SNAP): 64 points a whole spacing apart along the strip, counted from where the turn began. The strip's x is the
+		# sim's place on the line, which the turn swings about its pivot, so a point stays where it is on the ground while the camera moves.
+		var tstep: float = _turn_step(width)
+		_prof_o = floor((_turn_u - 1.4 * width) / tstep) * tstep
+		_prof_d = tstep
+		lu = _turn_u
+		due = true
 	elif _prof_d > 0.0:
 		_prof_d = 0.0
 		due = true
@@ -598,6 +626,10 @@ func _make_tiles() -> void:
 		var gu: Dictionary = RenderGroundDepth.uniforms()
 		for k in gu:
 			mat.set_shader_parameter(k, gu[k])
+	if RenderCraterBands.on:
+		var bu: Dictionary = RenderCraterBands.uniforms()   # crater bands: dug ground as its layers
+		for k in bu:
+			mat.set_shader_parameter(k, bu[k])
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	_copy_to(water_mat, pane.planet._water_mat)
@@ -758,6 +790,16 @@ func _cull_chunks(cam_x: float, cam_h: float, reff: float) -> void:
 		(e[0] as GeometryInstance3D).layers = 1 if absf(SimWrap.sdx(_pivot_x if _turn_sent != 0.0 else cam_x, float(e[1]))) - float(e[2]) < reach else 0
 
 
+## see-through: where a plan place (x from the camera along the line, z in depth) is drawn in the view, as the shader's globe_dir has it
+## (the globe's radius, its turn in a swing): its x along the view and its depth.
+func bent_place(xr: float, z: float) -> Vector2:
+	var r: float = _reff if _reff > 0.0 else field.R
+	var zr: float = z / r
+	var xa: float = xr / r
+	var d: Vector3 = _m_sent * Vector3(cos(zr) * sin(xa), cos(zr) * cos(xa), sin(zr))
+	return Vector2(atan2(d.x, d.y) * r, asin(clampf(d.z, -1.0, 1.0)) * r)
+
+
 func _share_at(w: float) -> float:
 	if share >= 1.0:
 		return 1.0
@@ -833,6 +875,9 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 	_drawn = 0
 	_drawn_w = 0
 	var n0: int = RenderTileField.LEVEL0
+	if n0 != _centres_l0:
+		_centres.clear()
+		_centres_l0 = n0
 	for f in range(6):
 		for j in range(n0):
 			for i in range(n0):
@@ -843,6 +888,21 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 	mm_w.visible_instance_count = 0
 	mm_w.buffer = _buf_w
 	mm_w.visible_instance_count = _drawn_w
+
+
+## The tile walk's centres, kept by key (RenderTileField.key_of) for one LEVEL0 (one planet's size): the walk runs again every frame of a swing
+## (the swing cost, docs/perf/rotation-drops-2026-12-19.md), and a tile's centre never changes.
+static var _centres: Dictionary = {}
+static var _centres_l0: int = -1
+
+
+static func _centre_of(f: int, L: int, n: int, i: int, j: int) -> Vector3:
+	var k: int = RenderTileField.key_of(f, L, i, j)
+	var c = _centres.get(k)
+	if c == null:
+		c = _center(f, n, i, j)
+		_centres[k] = c
+	return c
 
 
 static func _center(f: int, n: int, i: int, j: int) -> Vector3:
@@ -856,7 +916,7 @@ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
 func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 	var n: int = RenderTileField.level_n(L)
 	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))   # a tile's width at level L, at the planet's size (12,800 / 2^L at medium)
-	var c: Vector3 = _center(f, n, i, j)
+	var c: Vector3 = _centre_of(f, L, n, i, j)
 	var a: float = atan2(c.cross(_pv).length(), c.dot(_pv))
 	var d: float = a * field.R
 	var k: float = a / maxf(sin(a), 1.0e-5) * field.R
@@ -959,18 +1019,18 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	var marks: bool = field.field_world and int(S.storeN) > 0
 	var u0: float = NAN
 	if field.field_world:
-		u0 = lu if _prof_d > 0.0 else field.line.place(S, _pv, _hd)
+		u0 = lu if _prof_d > 0.0 and not _turn else field.line.place(S, _pv, _hd)   # (a turning line's: NAN, the store's own read, as before)
 		field.line.room = RenderLook.FORE_PROFILE_FRESH
 	_prof_u = u0
 	_prof_half = half
 	var n: int = 64
 	if _prof_d > 0.0:   # F2: 128 points, never further apart than the 64 about the camera were; the window's middle and reach on the line, for _line_edited
-		n = PLANET_LINE_N
+		n = PLANET_LINE_N if not _turn else 64   # (the turning line: 64, as about the camera, at the spacing that reaches as far)
 		half = 0.5 * float(n - 1) * _prof_d
-		_prof_u = _prof_o + half if field.field_world else NAN
+		_prof_u = _prof_o + half if field.field_world and not _turn else NAN
 		_prof_half = half
 	var nr: int = 6 if _prof_d > 0.0 else 5   # F2: a fifth window row (16 points either side): its points are up to twice as close
-	if swing_line and _line_n > 0 and _ease_left == 0 and _prof_d != _line_d:
+	if swing_line and _line_n > 0 and _ease_left == 0 and (_prof_d != _line_d or _turn != _line_turn):
 		# the points change (a swing's start or stop, or F2's spacing halved or doubled by a zoom): the line the texture holds becomes the old one (a second change while it eases, the frame the kept line is laid
 		# again, keeps the first old line and the ease's count, so the picture moves by the ease's share alone)
 		_old_rows = _prof_rows.duplicate()
@@ -987,6 +1047,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	_prof_seq = field.line.seq
 	_prof_at.resize(n)
 	line_reads += 1
+	# A turning line (u0 NAN: RenderLineMarks keeps nothing while it turns) asks the store once for all its points at or over the sea
+	# (WorldStore.marksLessCarriedBatch: the bits the single read gives, one lookup a box; docs/world/store-batch.md). Most of the sight line's
+	# cost on a turn was these 64 reads one at a time (docs/perf/rotation-drops-2026-12-19.md).
+	var bat: bool = marks and is_nan(u0)
+	var bat_k := PackedInt32Array()
+	var bat_h := PackedFloat64Array()
+	var bat_at := PackedFloat64Array()
 	for k in range(n):
 		var along: float = lerpf(-half, half, float(k) / 63.0) if _prof_d <= 0.0 else _prof_o + float(k) * _prof_d - lu
 		var a: float = along / field.R
@@ -1001,10 +1068,20 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		elif field.field_world:
 			if not marks:
 				_prof[k] = h
+			elif bat:   # a turning line: asked below, all at once
+				bat_k.append(k)
+				bat_h.append(h)
+				bat_at.append(pd.x)
+				bat_at.append(pd.y)
+				bat_at.append(pd.z)
 			else:   # kept by column while the line holds still (RenderLineMarks): asked of the store at all 64 points a read, it was most of a brawl's frame
-				_prof[k] = h + minf(WorldStore.marksLessCarried(S, pd.x, pd.y, pd.z) if is_nan(u0) else field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 else u0 + along, pd), 0.0)
+				_prof[k] = h + minf(field.line.marks_at(S, (_prof_o + float(k) * _prof_d) if _prof_d > 0.0 and not _turn else u0 + along, pd), 0.0)
 		else:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
+	if not bat_k.is_empty():
+		var got: PackedFloat64Array = WorldStore.marksLessCarriedBatch(S, bat_at)
+		for i in range(bat_k.size()):
+			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
 	for k in range(n):
 		_prof_rows[k] = _prof[k]
 	for r in range(1, nr):
@@ -1017,6 +1094,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	_line_n = n
 	_line_nr = nr
 	_line_d = _prof_d
+	_line_turn = _turn
 	_line_pv = _pv
 	_line_hd = _hd
 	_line_a0 = (-half if _prof_d <= 0.0 else _prof_o - lu) / field.R
@@ -1063,6 +1141,15 @@ func _line_u(S: SimState, cam_x: float) -> float:
 	if field.field_world:
 		return field.line.place(S, _pv, _hd)
 	return cam_x
+
+
+## The turning line's spacing (LINE_TURN_SNAP): a power of two that keeps its 64 points over 1.4 widths either side, kept while the view needs
+## more than RenderLook.PLANET_LINE_KEEP of it, as F2's.
+func _turn_step(width: float) -> float:
+	var need: float = 2.8 * width / 62.0
+	if _prof_d > 0.0 and need <= _prof_d and need > _prof_d * RenderLook.PLANET_LINE_KEEP:
+		return _prof_d
+	return maxf(pow(2.0, ceil(log(need) / log(2.0))), RenderLineMarks.STEP)
 
 
 ## F2: the spacing of the line's points for a view this wide: a power of two that keeps the 64 points over 1.4 widths either side, kept while the

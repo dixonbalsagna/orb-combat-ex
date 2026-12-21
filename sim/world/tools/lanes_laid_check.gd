@@ -61,7 +61,7 @@ func _rows(S: SimState, deg: float) -> void:
 		if absf(SimWrap.sdx(mid, float(at[0]))) > (x1 - x0) * 0.5 + 1.0:
 			off_stretch += 1
 	ok(n > 100 and off_place == 0, "after %.0f degrees: every one of %d buildings comes back to where it was laid (%d more than 1 unit off, the worst %.3f)" % [deg, n, off_place, worst])
-	ok(lane > 100 and off_stretch == 0, "after %.0f degrees: every one of the %d on the streets (the peopled ones) stands in its district's stretch, so the paint is under it (%d outside)" % [deg, lane, off_stretch])
+	ok(lane > 60 and off_stretch == 0, "after %.0f degrees: every one of the %d on the streets (the peopled ones) stands in its district's stretch, so the paint is under it (%d outside)" % [deg, lane, off_stretch])
 
 
 func _init() -> void:

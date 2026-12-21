@@ -1,0 +1,124 @@
+diff --git a/render/tools/determinism.gd b/render/tools/determinism.gd
+index 6686ff3..fef0609 100644
+--- a/render/tools/determinism.gd
++++ b/render/tools/determinism.gd
+@@ -62,7 +62,9 @@ func _run() -> void:
+ 		if intro:
+ 			ok = await _intro_runs(seed) and ok
+ 			continue
+-		var pure: Array = _pure(seed, _as_host(_host_input(FIGHTS if fights else {})))
++		var ref_su: Dictionary = FIGHTS.duplicate() if fights else {}
++		ref_su["horde"] = false   # a one-on-one, as the rendered runs start it (_duel)
++		var pure: Array = _pure(seed, _as_host(_host_input(ref_su)))
+ 		var n: int = pure.size() - 1
+ 		var last: int = pure[n][0]
+ 		var runs: Dictionary = {
+@@ -148,12 +150,14 @@ func _rendered(seed: int, last: int, dt_of: Callable) -> Array:
+ 	var out: Array = []
+ 	if _as_game:
+ 		main.manual = false
+-		main.start_match(seed, {"p1": true, "p2": true})
++		main.start_match(seed, {"p1": true, "p2": true}, _duel(seed))
+ 		main.manual = true
+ 	elif fights:
+-		main.start_match(seed, {"p1": true, "p2": true}, FIGHTS)
++		var fsu: Dictionary = FIGHTS.duplicate()
++		fsu["horde"] = false
++		main.start_match(seed, {"p1": true, "p2": true}, fsu)
+ 	else:
+-		main.start_match(seed, {"p1": true, "p2": true})
++		main.start_match(seed, {"p1": true, "p2": true}, _duel(seed))
+ 	var host: SimHost = main.host
+ 	var rec := func(n: int):
+ 		if n <= last and (n % EVERY == 0 or n == last):
+@@ -184,3 +188,10 @@ static func _compare(a: Array, b: Array) -> String:
+ 		if a[i][0] != b[i][0] or a[i][1] != b[i][1]:
+ 			return "first at tick %d (%s vs %s)" % [a[i][0], a[i][1], b[i][1]]
+ 	return ""
++
++
++## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
++func _duel(seed: int) -> Dictionary:
++	var su: Dictionary = main._match_setup(seed)
++	su["horde"] = false
++	return su
+diff --git a/render/tools/dev_keys_check.gd b/render/tools/dev_keys_check.gd
+index 0910535..23a737a 100644
+--- a/render/tools/dev_keys_check.gd
++++ b/render/tools/dev_keys_check.gd
+@@ -116,6 +116,8 @@ func _phase(phase: String, dev: bool, reduced: bool) -> void:
+ 		var label: String = k[0]
+ 		var field: String = k[5]
+ 		var should: bool = dev and not (reduced and bool(k[6]))
++		if field == "cracks" and main.host.vfx.ground_cracks:
++			should = false   # the ground draws its own cracks (Rendering's ground_cracks): VfxHub keeps its own off, F6 included (vfx_hub.gd cracks_enabled)
+ 		main.fighter_views[0].flash_view.cur = ""
+ 		var before: Dictionary = _state()
+ 		_press(k[1], k[2], k[3], k[4])
+@@ -148,7 +150,7 @@ func _phase(phase: String, dev: bool, reduced: bool) -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(11, {"p1": false, "p2": true})
++	main.start_match(11, {"p1": false, "p2": true}, _duel(11))
+ 	_settle()
+ 	main.take_over()   # the first key hands P1 to the player: done here, so no row reads it
+ 	_settle()
+@@ -277,3 +279,10 @@ func _dials_rows() -> void:
+ 	_row("dials", "reset", r.ticks == file_ticks and r.speedMul == file_mul and UiFeedback.extra_settings.is_empty(), "every dial back to its start, the file's numbers as they were")
+ 	main.dev_keys = false
+ 	UiFeedback.extra_settings = PackedStringArray()
++
++
++## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
++func _duel(seed: int) -> Dictionary:
++	var su: Dictionary = main._match_setup(seed)
++	su["horde"] = false
++	return su
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 2ad71d6..a3f5b67 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -11,7 +11,7 @@ extends SceneTree
+ ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
+ ##    now gives.
+ ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
+-## crack's, which moves no ground, must fail by itself: the tiles are made right before each. A fifth isn't
++## crack's, which moves no ground (nor, with World's cut-only craters on, as in Orb's state, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
+ ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
+ 
+ const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "merged mark", "scorch", "trench", "trench with a lip", "scar with a lip", "heap", "crack"]
+@@ -292,7 +292,8 @@ func _run() -> void:
+ 			moved += fd.version - v0
+ 			_whole([[d, 1300.0]], sum)
+ 			table += _table()
+-		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (kind != "crack") and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
++		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
++		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+ 	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)
+ 	var share: float = float(fd.rebake_nodes - reads) / maxf(float(fd.rebake_boxes - boxes), 1.0)
+ 	_ok(share < READ_SHARE, "less is read: %d of the %d nodes in the marks' boxes (%.0f in 100)" % [fd.rebake_nodes - reads, fd.rebake_boxes - boxes, 100.0 * share])
+diff --git a/render/tools/seam_sweep.gd b/render/tools/seam_sweep.gd
+index 4ca3981..86a9e09 100644
+--- a/render/tools/seam_sweep.gd
++++ b/render/tools/seam_sweep.gd
+@@ -66,7 +66,7 @@ func _initialize() -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	pos_tol = 2.0 * _ulp32(float(RenderLook.PLANET_COPIES + 1) * SimConst.W)
+-	main.start_match(1)
++	main.start_match(1, {}, _duel(1))   # a one-on-one: with no mode named, Orb's state plays a Pile-On, whose bodies read as away and aren't drawn
+ 	var S: SimState = main.host.S
+ 	var vp: Vector2 = main.get_viewport().get_visible_rect().size
+ 	print("Seam sweep  %dx%d  %s" % [int(vp.x), int(vp.y), "shots to " + shots if shots != "" else "numeric only"])
+@@ -208,3 +208,10 @@ func _check_copies(label: String, s: int, vw: float) -> void:
+ ## The spacing of float32 values around v (one unit in the last place).
+ static func _ulp32(v: float) -> float:
+ 	return pow(2.0, floor(log(absf(v)) / log(2.0)) - 23.0)
++
++
++## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
++func _duel(seed: int) -> Dictionary:
++	var su: Dictionary = main._match_setup(seed)
++	su["horde"] = false
++	return su

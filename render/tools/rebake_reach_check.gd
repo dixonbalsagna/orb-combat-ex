@@ -11,7 +11,7 @@ extends SceneTree
 ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
 ##    now gives.
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
-## crack's, which moves no ground, must fail by itself: the tiles are made right before each. A fifth isn't
+## crack's, which moves no ground (nor, with World's cut-only craters on, as in Orb's state, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
 
 const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "merged mark", "scorch", "trench", "trench with a lip", "scar with a lip", "heap", "crack"]
@@ -292,7 +292,8 @@ func _run() -> void:
 			moved += fd.version - v0
 			_whole([[d, 1300.0]], sum)
 			table += _table()
-		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (kind != "crack") and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
+		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
 	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)
 	var share: float = float(fd.rebake_nodes - reads) / maxf(float(fd.rebake_boxes - boxes), 1.0)
 	_ok(share < READ_SHARE, "less is read: %d of the %d nodes in the marks' boxes (%.0f in 100)" % [fd.rebake_nodes - reads, fd.rebake_boxes - boxes, 100.0 * share])

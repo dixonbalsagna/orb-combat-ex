@@ -1,0 +1,161 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed 7, 54 places, 51 with landmarks, 83 landmarks
+    place 0: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 1: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 2: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 3: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 4: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 5: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 6: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 7: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 8: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 9: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 10: clock_tower x1 chimney_stack x1 ledger_hall x1
+    place 11: village_hall x1
+    place 12: village_hall x1
+    place 13: village_hall x1
+    place 14: village_hall x1
+    place 15: village_hall x1
+    place 16: village_hall x1
+    place 17: village_hall x1
+    place 18: village_hall x1
+    place 19: village_hall x1
+    place 20: village_hall x1
+    place 21: village_hall x1
+    place 22: village_hall x1
+    place 23: village_hall x1
+    place 24: village_hall x1
+    place 26: village_hall x1
+    place 27: village_hall x1
+    place 28: village_hall x1
+    place 29: village_hall x1
+    place 30: village_hall x1
+    place 31: village_hall x1
+    place 32: village_hall x1
+    place 33: village_hall x1
+    place 34: village_hall x1
+    place 35: village_hall x1
+    place 36: village_hall x1
+    place 37: village_hall x1
+    place 38: village_hall x1
+    place 39: village_hall x1
+    place 40: village_hall x1
+    place 41: village_hall x1
+    place 42: village_hall x1
+    place 43: village_hall x1
+    place 44: village_hall x1
+    place 46: village_hall x1
+    place 47: village_hall x1
+    place 48: village_hall x1
+    place 49: village_hall x1
+    place 50: village_hall x1
+    place 52: village_hall x1
+    place 53: village_hall x1
+  ok   no place stands more of a landmark than it names (0 over)
+seed 11, 54 places, 49 with landmarks, 82 landmarks
+    place 0: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 1: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 2: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 3: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 4: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 5: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 6: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 7: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 8: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 9: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 10: village_hall x1
+    place 11: village_hall x1
+    place 12: village_hall x1
+    place 13: village_hall x1
+    place 14: village_hall x1
+    place 15: village_hall x1
+    place 16: village_hall x1
+    place 17: village_hall x1
+    place 18: village_hall x1
+    place 19: village_hall x1
+    place 20: village_hall x1
+    place 21: village_hall x1
+    place 22: village_hall x1
+    place 23: village_hall x1
+    place 24: village_hall x1
+    place 25: village_hall x1
+    place 26: village_hall x1
+    place 27: village_hall x1
+    place 30: village_hall x1
+    place 31: village_hall x1
+    place 32: village_hall x1
+    place 33: village_hall x1
+    place 35: village_hall x1
+    place 37: village_hall x1
+    place 38: village_hall x1
+    place 39: village_hall x1
+    place 40: village_hall x1
+    place 41: village_hall x1
+    place 43: village_hall x1
+    place 44: village_hall x1
+    place 45: village_hall x1
+    place 46: village_hall x1
+    place 47: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 48: village_hall x1
+    place 49: village_hall x1
+    place 50: village_hall x1
+    place 51: village_hall x1
+    place 52: village_hall x1
+    place 53: village_hall x1
+  ok   no place stands more of a landmark than it names (0 over)
+seed 23, 53 places, 48 with landmarks, 84 landmarks
+    place 0: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 1: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 2: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 3: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 4: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 5: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 6: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 7: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 8: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 9: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 10: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 11: village_hall x1
+    place 12: village_hall x1
+    place 13: village_hall x1
+    place 14: village_hall x1
+    place 15: village_hall x1
+    place 16: village_hall x1
+    place 17: village_hall x1
+    place 18: village_hall x1
+    place 19: village_hall x1
+    place 21: village_hall x1
+    place 23: village_hall x1
+    place 24: village_hall x1
+    place 25: village_hall x1
+    place 26: village_hall x1
+    place 27: village_hall x1
+    place 28: village_hall x1
+    place 29: village_hall x1
+    place 30: village_hall x1
+    place 31: village_hall x1
+    place 32: village_hall x1
+    place 33: village_hall x1
+    place 34: village_hall x1
+    place 35: village_hall x1
+    place 36: village_hall x1
+    place 37: village_hall x1
+    place 38: village_hall x1
+    place 39: village_hall x1
+    place 40: village_hall x1
+    place 41: village_hall x1
+    place 42: village_hall x1
+    place 43: village_hall x1
+    place 44: village_hall x1
+    place 45: clock_tower x1 chimney_stack x1 crown_tower x1 ledger_hall x1
+    place 46: village_hall x1
+    place 49: village_hall x1
+    place 50: village_hall x1
+    place 51: village_hall x1
+  ok   no place stands more of a landmark than it names (0 over)
+CITY LANDMARKS: 0 check(s) failed
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/city_landmarks_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/city_landmarks_check.gd: the verdict line reports no failures

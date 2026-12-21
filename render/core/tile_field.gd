@@ -31,6 +31,8 @@ var hts: Texture2DArray
 var ids: Texture2DArray
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
 const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
+const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
+const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
 const OFF_N: int = 1024
 const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
 
@@ -110,6 +112,9 @@ var _job_recs: bool = false
 var _job_wet: bool = false
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
+var _job_heaps: bool = false        # ... and World's rubble heaps (the store holds one: docs/rendering/pending/rubble-colour)
+var _heap_key := Vector2i(-1, 0)    # the store (its count and hash) last looked at for a heap, and whether it held one
+var _heap_any: bool = false
 var _marks_n: int = 0               # the store's records read for rebakes,
 var _marks_hash: int = 0            # ... its hash then,
 var _marks_was := PackedFloat64Array()   # ... and their own numbers: a rollback takes records back and puts others in their place
@@ -722,6 +727,7 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
 		_job_read.resize(TEX * TEX)
 	_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
 	_job_marks = field_world and ((k >> 3) & 7) >= 1 and int(_S.storeN) > 0
+	_job_heaps = _job_marks and _heaps_now()
 	if field_world:
 		_job_recs = _records_reach(k)
 		var nc: int = level_n((k >> 3) & 7) * CELLS
@@ -788,7 +794,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
-		_job_c[o + 3] = 255
+		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
 		if _job_part:
 			_job_read[q] = 1
 			rebake_nodes += 1
@@ -828,6 +834,29 @@ func _reached(f: int, n: int, i: int, j: int, a: int, b: int) -> bool:
 
 ## World's node at this tile's a, b, and the places' records on it. A node past the face's rim takes the rim's: only a slope at
 ## the rim reads it, since a rim is on every coarser lattice and no vertex morphs past it.
+## The ids' fourth channel for a node: what the marks dug it, from 128 down in DUG_STEP units (1 to 128 steps), where they dug more than half
+## a step; else the rubble over it, from 255 down in RUB_STEP units (0 to 127 steps). The vertex stage reads it back (tile_vertex.gdshaderinc).
+static func _mark_byte(rub: float, dug: float) -> int:
+	if dug > 0.5 * DUG_STEP:
+		return 128 - clampi(int(dug / DUG_STEP + 0.5), 1, 128)
+	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
+
+
+## Whether the store holds a rubble heap (WorldStore.KIND_HEAP: World's heap records on and a house fallen), looked at again only
+## when the store's count or hash changes (WorldStore._index's own key: a new record, a rollback, a swap).
+func _heaps_now() -> bool:
+	var key := Vector2i(int(_S.storeN), int(_S.storeHash))
+	if key != _heap_key:
+		_heap_key = key
+		_heap_any = false
+		if WorldCraters.globeHeapRecords():
+			for k in range(key.x):
+				if int(_S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_HEAP:
+					_heap_any = true
+					break
+	return _heap_any
+
+
 func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var ni: int
 	var nj: int
@@ -880,11 +909,19 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 			if place_w > 0.0 and not _has_pads:
 				var col: float = px / SimConst.COL
 				h = lerpf(h, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
+	var rub: float = 0.0
+	var dug: float = 0.0
 	if _job_marks:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
-		h += WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
+		var mk: float = WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
+		h += mk
+		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
+		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
+		# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
+		# the vertex stage's rubble tint. 0 with the switch off.
+		rub = WorldStore.rubbleAt(_S, dp[0], dp[1], dp[2]) if _job_heaps else 0.0
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
 	if place_w > 0.5:
@@ -893,12 +930,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 			pn = "city"
 		if not _pal.has(pn):
 			_pal[pn] = RenderBiomeLook.id_of(pn)
-		return [h, _pal[pn], wet]
+		return [h, _pal[pn], wet, rub, dug]
 	var key: int = int(_F.f[idx]) * 16 + int(_F.b[idx])
 	if not _pal_field.has(key):
 		var fi: int = int(_F.f[idx])
 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
-	return [h, _pal_field[key], wet]
+	return [h, _pal_field[key], wet, rub, dug]
 
 
 func _store() -> void:
@@ -1376,6 +1413,7 @@ func _resume() -> void:
 	_job_wet = bool(_held["jw"])
 	_job_band = bool(_held["band"])
 	_job_marks = bool(_held["marks"])
+	_job_heaps = _job_marks and _heaps_now()
 	_job_dirty = _held["dirty"]
 	_job_dirty_at = int(_held["dat"])
 	_job_dirty_by = _held["dby"]
@@ -1393,16 +1431,39 @@ func _resume() -> void:
 func _bodies_off() -> void:
 	var bodies: Array = SimStage.bodies(_S) if _S.stage != null else _S.fighters
 	var now: Dictionary = {}
+	# On a field world a body's own column and the neighbour he's nearest take his lift (_body_at) whatever their middles read, so those two are
+	# only claimed for him (_off_claim), not read first; the third is read. On a turning line every column is read again, and this was a third of
+	# the body offsets' reads a frame (the swing cost, docs/perf/rotation-drops-2026-12-19.md). The table comes out as it did.
+	var at: Array = []
+	var his: Dictionary = {}
+	# The bowls under them asked of the store once (WorldStore.bowlsAtBatch: the bits bowlsAt gives, one lookup a box; docs/world/store-batch.md).
+	var bs: Array = bodies if field_world else []
+	var pl: Array = []
+	var dirs := PackedFloat64Array()
+	for f in bs:
+		var p: Array = _body_place(f)
+		pl.append(p)
+		var d: Vector3 = p[2]
+		dirs.append(d.x)
+		dirs.append(d.y)
+		dirs.append(d.z)
+	var bw: PackedFloat64Array = WorldStore.bowlsAtBatch(_S, dirs) if not bs.is_empty() else PackedFloat64Array()
+	for i in range(bs.size()):
+		var e: Array = _body_lift(pl[i], bw[i])
+		at.append(e)
+		his[posmod(int(e[0]), SimConst.NC)] = true
+		his[posmod(int(e[0]) + (1 if float(e[1]) >= 0.5 else -1), SimConst.NC)] = true
 	for f in bodies:
 		var fx: float = SimWrap.wrap(float(f.x))
 		var fc: int = int(floor(fx / SimConst.COL))
 		for dc in [0, -1, 1]:
-			_off_read(posmod(fc + dc, SimConst.NC))
+			var col: int = posmod(fc + dc, SimConst.NC)
+			if his.has(col):
+				_off_claim(col)
+			else:
+				_off_read(col)
 	# The neighbours first, then the own columns: a column a body stands in carries his lift, never another's whose neighbour it is
 	# (two bodies a column apart on a steep slope: at the 9b opening's tick 24 the one standing was drawn 30 units over the ground).
-	var at: Array = []
-	for f in (bodies if field_world else []):
-		at.append(_body_lift(f))
 	for own in [false, true]:
 		for e in at:
 			for c in _body_at(e, own):
@@ -1438,16 +1499,30 @@ func _body_at(e: Array, own: bool) -> Array:
 	return out
 
 
-## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on.
-func _body_lift(f) -> Array:
+## ... his column, his place across it and his direction (_body_lift's, the direction asked of the store for all of them at once).
+func _body_place(f) -> Array:
 	var fx: float = SimWrap.wrap(float(f.x))
 	var fc: int = int(floor(fx / SimConst.COL))
-	var t: float = fx / SimConst.COL - float(fc)
-	var d: Vector3 = dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)
+	return [fc, fx / SimConst.COL - float(fc), dir_at(fx, float(f.z) if "z" in f else 0.0, _S.frame)]
+
+
+## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on. bowls: WorldStore.bowlsAt at his direction.
+func _body_lift(p: Array, bowls: float) -> Array:
+	var fc: int = p[0]
+	var t: float = p[1]
+	var d: Vector3 = p[2]
 	var g: float = SimField.col(_S, posmod(fc, SimConst.NC)) * (1.0 - t) + SimField.col(_S, posmod(fc + 1, SimConst.NC)) * t   # the ground he stands on, store and all, as WorldTerrain.groundY reads it
-	var b: float = g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
+	var b: float = g - bowls   # less the bowls only (parts()[3] bit for bit, without measuring a level floor's lift): the tiles carry the rest of the store (_stand_ground)
 	var r: float = maxf(height_at(d), 0.0) - (b if b >= WorldWater.SHORE_WET else maxf(b, 0.0))
 	return [fc, t, r, g]
+
+
+## A column of the table taken for a body's lift without reading its middle (_bodies_off: _body_at writes it at once), as _off_read takes it.
+func _off_claim(col: int) -> void:
+	var idx: int = col % OFF_N
+	if _off_col[idx] != col:
+		_off_open = true
+		_off_col[idx] = col
 
 
 ## One column of the table, if it isn't read for that column yet: the drawn ground there less the ground he stands on. False

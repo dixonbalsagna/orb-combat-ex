@@ -62,7 +62,9 @@ func _run() -> void:
 		if intro:
 			ok = await _intro_runs(seed) and ok
 			continue
-		var pure: Array = _pure(seed, _as_host(_host_input(FIGHTS if fights else {})))
+		var ref_su: Dictionary = FIGHTS.duplicate() if fights else {}
+		ref_su["horde"] = false   # a one-on-one, as the rendered runs start it (_duel)
+		var pure: Array = _pure(seed, _as_host(_host_input(ref_su)))
 		var n: int = pure.size() - 1
 		var last: int = pure[n][0]
 		var runs: Dictionary = {
@@ -148,12 +150,14 @@ func _rendered(seed: int, last: int, dt_of: Callable) -> Array:
 	var out: Array = []
 	if _as_game:
 		main.manual = false
-		main.start_match(seed, {"p1": true, "p2": true})
+		main.start_match(seed, {"p1": true, "p2": true}, _duel(seed))
 		main.manual = true
 	elif fights:
-		main.start_match(seed, {"p1": true, "p2": true}, FIGHTS)
+		var fsu: Dictionary = FIGHTS.duplicate()
+		fsu["horde"] = false
+		main.start_match(seed, {"p1": true, "p2": true}, fsu)
 	else:
-		main.start_match(seed, {"p1": true, "p2": true})
+		main.start_match(seed, {"p1": true, "p2": true}, _duel(seed))
 	var host: SimHost = main.host
 	var rec := func(n: int):
 		if n <= last and (n % EVERY == 0 or n == last):
@@ -184,3 +188,10 @@ static func _compare(a: Array, b: Array) -> String:
 		if a[i][0] != b[i][0] or a[i][1] != b[i][1]:
 			return "first at tick %d (%s vs %s)" % [a[i][0], a[i][1], b[i][1]]
 	return ""
+
+
+## A one-on-one: the game's own setup, naming no Pile-On (in Orb's state a match that names no mode plays one; Animation, 2026-12-20).
+func _duel(seed: int) -> Dictionary:
+	var su: Dictionary = main._match_setup(seed)
+	su["horde"] = false
+	return su

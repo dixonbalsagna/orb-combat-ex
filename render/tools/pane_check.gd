@@ -265,6 +265,41 @@ func _run() -> void:
 		for i in range(2):
 			_chest(fr9, i, main.panes[i], S.fighters[i], 0.0, "Pile-On:")
 	print("two-player Pile-On: the sim plays one %s, the frame's places taken as drawn %s" % [S.hordeOn, str(fr9.globe > 0.0) if fr9 != null else "-"])
+	# The stepped build (docs/rendering/pending/stepped-build): a match that loads is built a few steps a frame in the game's own frames
+	# (manual off), its first refresh of the buildings in slices; the sim is held until the last step. A huge planet's build: how many frames,
+	# its longest, and the share it reports going only up to 1.
+	main.manual = false
+	var bsu: Dictionary = main._match_setup(13)
+	bsu["planetSize"] = "huge"
+	bsu["horde"] = false
+	main.start_match(13, {"p1": true, "p2": true}, bsu)
+	var b_frames: int = 0
+	var b_worst: float = 0.0
+	var b_seen: bool = false
+	var b_share: float = -1.0
+	var b_share_ok: bool = true
+	var b_ticked: bool = false
+	for f in range(20000):
+		var building: bool = not main._build_queue.is_empty()
+		var loading: bool = main.host.loading()
+		var tick0: int = main.host.ticks
+		var t0: int = Time.get_ticks_usec()
+		main.frame(1.0 / 60.0)
+		var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+		if building or (loading and not main._build_queue.is_empty()):
+			b_frames += 1
+			b_worst = maxf(b_worst, ms)
+			b_seen = true
+			b_ticked = b_ticked or main.host.ticks != tick0
+			var sh: float = main.build_share()
+			if sh >= 0.0:
+				b_share_ok = b_share_ok and sh >= b_share
+				b_share = sh
+		if b_seen and main._build_queue.is_empty() and not main.host.loading():
+			break
+	main.manual = true
+	print("stepped build: a huge planet's match built over %d frames, the longest %.1f ms" % [b_frames, b_worst])
+	_expect(b_frames >= 10 and b_worst < 1000.0 and b_share_ok and not b_ticked and main.build_share() == -1.0, "stepped build: a huge planet's match is built a few steps a frame (%d frames, the longest %.1f ms; whole it took one frame of 1.5 to 3.8 s headless), its share only going up, the sim held until the last step" % [b_frames, b_worst])
 	print("Pane check  %d checks; a drawn chest is at most %.3f px from where the rig says it is drawn" % [checks, worst_px])
 	if fails.is_empty():
 		print("\npane check passed")

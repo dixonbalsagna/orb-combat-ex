@@ -95,6 +95,7 @@ render_mode unshaded, cull_disabled;
 #include "res://render/shaders/own_hash.gdshaderinc"
 
 uniform sampler2D stub_tex : filter_nearest, repeat_disable;
+uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
 uniform sampler2D cut_tex : filter_nearest, repeat_disable;
 uniform sampler2D win_tex : filter_nearest, repeat_disable;
 uniform float windows = 1.0;         // 0: blank walls
@@ -191,6 +192,7 @@ varying vec3 vi_open;     // this pane's lobby: x the share of it open (0: shut;
 varying vec4 vi_shell;    // the footprint of the tower's shell at the street: xy its middle (x across from the camera, z in depth), zw half its width and depth (0: none)
 varying vec2 vi_frame;    // x: the height over the building's base from which this part is its outermost wall (it carries the frame's columns there; huge: never); y: four times what rows 5 to 9 of win_tex hold (1 marks, 2 a stage spreading) plus the core's state (0 whole, 1 cracked, 2 broken)
 varying float vi_inst;       // the instance, for the masks the fragment reads again (a 24-bit mask through a plain varying can lose its last bit)
+varying float vi_ghost;      // see-through: 0 solid to 1 the whole see-through model (stub_tex's r from PlanetView.GHOST_BASE)
 
 // A world point on this pane's screen, in FRAGCOORD's pixels.
 vec2 screen_px(mat4 view, mat4 proj, vec3 p, vec2 size) {
@@ -223,7 +225,9 @@ vec4 win_at(int id, int row) {
 void vertex() {
 	vi_inst = float(INSTANCE_ID);
 	vec4 so = stub_at(INSTANCE_ID);
-	float stub = so.r;
+	// see-through (docs/rendering/pending/see-through): r from 1e7 to 1e7 + 1000 cuts nothing and draws the building see-through by its share
+	vi_ghost = so.r >= 1.0e7 && so.r < 2.0e7 ? clamp((so.r - 1.0e7) / 1000.0, 0.0, 1.0) : 0.0;
+	float stub = so.r >= 1.0e7 ? 1.0e9 : so.r;
 	vi_open = so.gba;
 	vec4 c = cut_at(INSTANCE_ID);
 	float top_floor = floor(c.z / 16384.0);
@@ -289,7 +293,7 @@ void vertex() {
 	if (globe_r > 0.0) {
 		v_gz.y = -(VIEW_MATRIX * bw).z;
 	}
-	if (globe_r <= 0.0 && c.w <= 0.0 && wb.z < 1.5 && ref_cull < 0.5 && so.g == 0.0) {
+	if (globe_r <= 0.0 && c.w <= 0.0 && wb.z < 1.5 && ref_cull < 0.5 && so.g == 0.0 && vi_ghost <= 0.0) {   // (see-through: a model shows its far walls)
 		// Nothing to cut: cull this face if it looks away from the camera, as cull_back would. Every corner of a face
 		// must decide the same, or a face thrown away at some corners only is drawn stretched to the screen's corner
 		// (a dark stripe from a roof). So the test uses the face's plane and nothing of the corner itself: the true
@@ -430,6 +434,23 @@ vec3 core_look(vec4 shell, vec3 eye, vec3 view, float t, bool xface, vec3 stone,
 void fragment() {
 	if (globe_r > 0.0 && (globe_near_mode == 2 || globe_near_mode == 4) && v_gz.x > 0.5) {
 		discard;
+	}
+	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
+	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
+	bool gh_on = vi_ghost > 0.001 && v_wy > vi_winb.x + ghost_look.x;
+	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
+	float gh_py = max(fwidth(v_wy), 1.0e-4);   // (outside the branch: a quad's pixels need not all take it)
+	float gh_px = max(fwidth(v_face.x), 1.0e-4);
+	if (gh_on) {
+		if (v_face.z > 0.5) {
+			gh_edge = min((0.5 * v_face.y - abs(v_face.x)) / gh_px, min(vi_dmg.y - v_wy, v_wy - vi_winb.x - ghost_look.x) / gh_py);
+		}
+		ivec2 bq = ivec2(FRAGCOORD.xy) & ivec2(3);
+		// the 4 by 4 ordered (Bayer) threshold of this pixel
+		float bt = (float(((bq.x ^ bq.y) & 1) * 8 + (bq.y & 1) * 4 + (((bq.x ^ bq.y) >> 1) & 1) * 2 + ((bq.y >> 1) & 1)) + 0.5) / 16.0;
+		if (gh_edge > ghost_look.z && bt >= mix(1.0, ghost_look.y, vi_ghost)) {
+			discard;
+		}
 	}
 	// The per-instance and per-face values, rebuilt from plain varyings (no flat varyings: they cost the old GPUs a
 	// rewrite of every draw's index buffer). The masks are read again; the small integers are rounded.
@@ -967,6 +988,11 @@ void fragment() {
 		col = mix(col, roof_hole_col.rgb, roof_hole.z * roof_rim);   // ... and its broken edge
 	}
 	col = mix(col * wl_mul + wl_add, col, lit_w);   // the world's light, but not on a lit pane
+	if (gh_on) {
+		// see-through: plain, no windows or marks; the edges darker
+		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35);
+		col = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
+	}
 	if (v_look.z > 0.001) {
 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
 		col = mix(col, sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan)), v_look.z);

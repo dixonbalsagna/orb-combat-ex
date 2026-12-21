@@ -28,6 +28,7 @@ const COVER_SHADER: Shader = preload("res://render/shaders/cover.gdshader")
 const CROWD_SHADER: Shader = preload("res://render/shaders/crowd.gdshader")
 const BUILDING_SHADER: Shader = preload("res://render/shaders/building.gdshader")
 const STUB_WHOLE := 1.0e9     # a stub height that cuts nothing
+const GHOST_BASE := 1.0e7     # see-through: stub_tex's r from this to GHOST_BASE + 1000 cuts nothing and draws the building see-through by (r - GHOST_BASE) / 1000
 const OPEN_OFF := -2.0e9      # stub_tex's b for a building with no lobby (building.gdshader v_open),
 const OPEN_SHUT := -1.0e9     # ... and for a tower with one, while this pane has nothing of it open (open, b is the lobby's top)
 const STREET_STRIPS := 16     # the ground shader's array sizes (ground.gdshaderinc): three streets of five strips, and one to spare
@@ -144,6 +145,10 @@ var _sink_last: float = -1.0e9       # the tick time a building last sank under 
 var _crowd_near: bool = false        # the crowd shader has the near-clip rule on (a match with depth on)
 var _bld_soft: bool = false          # the rows' material has the patch's soft edge (a match with depth on)
 var _focus_z: float = 0.0            # this pane's focus depth as last sent to the building shader
+var _gx_of: SimState = null          # see-through: the match the laid-place index is of, and the index (laid x, sorted; the building)
+var _gx_v := PackedFloat64Array()
+var _gx_i := PackedInt32Array()
+var _bsr: Dictionary = {}           # the stepped build's first refresh: the next building to visit, and what refresh's beginning read
 var _gone: Dictionary = {}           # a building Camera's near-clip rule takes out of the picture -> how far gone it is, 0 (its stub) to 1 (under its footing)
 var _open: Dictionary = {}           # this pane's lobbies and the towers' shares of the patch (set_open): building -> [the share of its lobby open, its share of the patch, the tick times each was last asked for, the pixels a unit of its height covers, its lobby's floor and top, the two shares wanted now]
 var _open_t: float = -1.0
@@ -467,8 +472,26 @@ func _bs_copies() -> bool:
 
 
 func _bs_refresh(S: SimState) -> bool:
-	if source == null:
-		refresh(S, true)
+	# The match's first refresh visits every building (1.8 s on a medium planet's first match): in slices of RenderLook.BUILD_SLICE_MS a step,
+	# the stepped build coming back to it until the last (docs/rendering/pending/stepped-build), as refresh(S, true) does it at once.
+	if source != null:
+		return true
+	if _bsr.is_empty():
+		var rb: Array = _refresh_begin(S, true)
+		_bsr = {"i": 0, "dirty": rb[0], "dchg": rb[1]}
+		_all_at = _frame
+		swept = int(rb[3])
+		_later.clear()
+		_moved_owed.clear()
+	var t0: int = Time.get_ticks_usec()
+	var n: int = S.buildings.size()
+	while int(_bsr["i"]) < n and Time.get_ticks_usec() - t0 < int(RenderLook.BUILD_SLICE_MS * 1000.0):
+		_visit(S, int(_bsr["i"]), _bsr["dirty"], bool(_bsr["dchg"]), true)
+		_bsr["i"] = int(_bsr["i"]) + 1
+	if int(_bsr["i"]) < n:
+		return false
+	_refresh_end(S, bool(_bsr["dchg"]))
+	_bsr = {}
 	return true
 
 
@@ -1052,24 +1075,12 @@ func near_chunks() -> int:
 ## Props: buildings, roofs, trees and civilians whose state changed, or whose ground did (they stand on the ground as
 ## drawn at their own depth, so a bowl in depth does not leave them floating).
 func refresh(S: SimState, force: bool) -> void:
-	if not _roof_ev.is_empty():
-		_roof_resolve(S)
-	var dirty: PackedByteArray = ground.dirty
-	var dchg: bool = force or ground.any_dirty
-	_grow.clear()
-	var back: bool = int(S.tick) < _last_tick
-	if back:
-		_settle(S)
-	_last_tick = int(S.tick)
-	_share_n = 1
-	_frame += 1
-	var n: int = S.buildings.size()
-	var all: bool = force or back or not pane_sweep or _unseen or _see_all or _span.is_empty() or _visit_at.size() != n
-	if force or _visit_at.size() != n:
-		_sweep_index(S)
-	all = all or _xs.size() != n
-	deferred = 0
-	_moved_left = RenderLook.VIEW_MOVED_N
+	var rb: Array = _refresh_begin(S, force)
+	var dirty: PackedByteArray = rb[0]
+	var dchg: bool = rb[1]
+	var all: bool = rb[2]
+	var n: int = rb[3]
+	var back: bool = rb[4]
 	if all and not force and not back and pane_sweep and not _see_all and not _span.is_empty():
 		# Every building wanted (a first sweep of them, or one asked for) with the view known: what it can show now,
 		# the rest put off and visited over the next frames, as a pane comes to them or as the budget allows.
@@ -1092,6 +1103,34 @@ func refresh(S: SimState, force: bool) -> void:
 		var list: PackedInt32Array = _visit_list(S, dirty, dchg)
 		swept = list.size()
 		_visit_budgeted(S, list, dirty, dchg)
+	_refresh_end(S, dchg)
+
+
+## refresh's beginning (the stepped build runs it once, then its visits in slices, then its end): what the branches read.
+func _refresh_begin(S: SimState, force: bool) -> Array:
+	if not _roof_ev.is_empty():
+		_roof_resolve(S)
+	var dirty: PackedByteArray = ground.dirty
+	var dchg: bool = force or ground.any_dirty
+	_grow.clear()
+	var back: bool = int(S.tick) < _last_tick
+	if back:
+		_settle(S)
+	_last_tick = int(S.tick)
+	_share_n = 1
+	_frame += 1
+	var n: int = S.buildings.size()
+	var all: bool = force or back or not pane_sweep or _unseen or _see_all or _span.is_empty() or _visit_at.size() != n
+	if force or _visit_at.size() != n:
+		_sweep_index(S)
+	all = all or _xs.size() != n
+	deferred = 0
+	_moved_left = RenderLook.VIEW_MOVED_N
+	return [dirty, dchg, all, n, back]
+
+
+## refresh's end: what follows the visits (the stepped build runs it after its last slice).
+func _refresh_end(S: SimState, dchg: bool) -> void:
 	_span = PackedFloat64Array()
 	_cap = []
 	_see_all = false
@@ -2711,6 +2750,71 @@ func occluders(S: SimState, cand: Array, eye: Vector3, cam_x: float, p: Vector3,
 	return any
 
 
+## see-through (RenderSeeThrough): the buildings between the lens and any of pts as the tile ground draws them, bent and turned (tg.bent_place,
+## the shader's globe_dir: a swing's turn moves a building's place on the screen from where its plan has it). The same box test as occluders,
+## on the building's place in the view, its footprint turned with it. Added to out. skip: buildings to leave out (an aimed one stays whole).
+func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary) -> void:
+	if pts.is_empty():
+		return
+	for bi in (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
+		if _top[bi] == -INF or skip.has(bi) or out.has(bi):
+			continue
+		var b = S.buildings[bi]
+		var zd: Vector2 = _depth(b)
+		var gp: Vector2 = Vector2(b.g.x, b.g.z) if RenderTileGround.on else Vector2(b.x, zd.x)   # where it is drawn from: its laid place on the tile ground
+		var bx: float = SimWrap.sdx(cam_x, gp.x)
+		var pl: Vector2 = tg.bent_place(bx, gp.y)
+		var ax: Vector2 = (tg.bent_place(bx + 50.0, gp.y) - pl).normalized()   # its own x in the view: the footprint turned with it
+		var hx: float = 0.5 * (absf(ax.x) * b.w + absf(ax.y) * zd.y)
+		var hz: float = 0.5 * (absf(ax.y) * b.w + absf(ax.x) * zd.y)
+		var zf: float = pl.y + hz
+		var zb: float = pl.y - hz
+		for p in pts:
+			var q: Vector3 = p
+			var span: float = eye.z - q.z
+			if span < 1.0 or zf <= q.z + 1.0 or zb >= eye.z:
+				continue
+			var t0: float = (maxf(zb, q.z) - q.z) / span
+			var t1: float = (minf(zf, eye.z) - q.z) / span
+			var x0: float = q.x + (eye.x - q.x) * t0
+			var x1: float = q.x + (eye.x - q.x) * t1
+			if maxf(x0, x1) < pl.x - hx - m or minf(x0, x1) > pl.x + hx + m:
+				continue
+			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + m:
+				continue
+			out[bi] = true
+			break
+
+
+## see-through: the buildings whose laid place (b.g, where the tile ground draws them from) lies within r of x along the laid line, by an
+## index made once a match (the sim's own index is by its pose, which a swing leaves stale past its reach).
+func _laid_near(S: SimState, x: float, r: float) -> Array:
+	var n: int = S.buildings.size()
+	if _gx_of != S or _gx_i.size() != n:
+		_gx_of = S
+		var pairs: Array = []
+		for bi in range(n):
+			pairs.append([SimWrap.wrap(float(S.buildings[bi].g.x)), bi])
+		pairs.sort_custom(func(a, b): return a[0] < b[0])
+		_gx_v = PackedFloat64Array()
+		_gx_i = PackedInt32Array()
+		for p in pairs:
+			_gx_v.append(p[0])
+			_gx_i.append(p[1])
+	var out: Array = []
+	if n == 0:
+		return out
+	var lo: float = SimWrap.wrap(x - r)
+	var hi: float = SimWrap.wrap(x + r)
+	var spans: Array = [[lo, hi]] if lo <= hi else [[lo, SimConst.W], [0.0, hi]]
+	for sp in spans:
+		var k: int = _gx_v.bsearch(float(sp[0]))
+		while k < n and _gx_v[k] <= float(sp[1]):
+			out.append(_gx_i[k])
+			k += 1
+	return out
+
+
 ## The clock the occlusion and the lane cue ease on: the sim's ticks, frozen ones included. It runs through a hit-stop
 ## and a pausing set piece (Q10: the camera moves then, so a building newly in the way must still open), and stands
 ## still while the player has the game paused.
@@ -2761,6 +2865,12 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 		var y: float = STUB_WHOLE
 		if v <= 0.0:
 			done.append(bi)
+			_gone.erase(bi)
+		elif not cut and not gone.has(bi) and not _gone.has(bi) and _top[bi] > -INF:
+			# see-through (docs/rendering/pending/see-through): what the patch or the near-clip's stub takes out of the way is not sunk (it read as
+			# the building collapsing, Orb's playtest 6): it stands, its footing solid and the rest drawn see-through (building.gdshader). Nearer
+			# the lens than NEAR_CLIP.x (gone) it still goes under its footing, below, so the lens never stands inside its walls.
+			y = GHOST_BASE + 1000.0 * (v * v * (3.0 - 2.0 * v))
 		elif _top[bi] > -INF:
 			var top: float = _top[bi]
 			var low: float = minf(top, top - WorldStructures.curH(S.buildings[bi]) + RenderLook.STUB_H)
@@ -3089,6 +3199,7 @@ func _building_mat() -> ShaderMaterial:
 	m.set_shader_parameter("win_pitch", RenderLook.WINDOW_PITCH)
 	m.set_shader_parameter("win_lit_share", RenderLook.WINDOW_LIT_SHARE)
 	m.set_shader_parameter("win_lit", RenderLook.col(RenderLook.WINDOW_LIT))
+	m.set_shader_parameter("ghost_look", Vector4(RenderLook.STUB_H, RenderLook.GHOST_FILL, RenderLook.GHOST_LINE_PX, RenderLook.GHOST_EDGE_K))
 	m.set_shader_parameter("win_glass", RenderLook.col(RenderLook.WINDOW_GLASS))
 	m.set_shader_parameter("dmg_bite", RenderLook.DMG_BITE)
 	m.set_shader_parameter("dmg_crack", RenderLook.DMG_CRACK)

@@ -1,0 +1,271 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 1e2982c..3553401 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -996,6 +996,11 @@ const HORDE_JUMP_Y: float = 10000.0
+ const HORDE_FALLEN_MAX: int = 64   # the EP, 2026-12-07: no picture taken while in view (two players pressing held 46 at most, over eleven seeds' whole runs)
+ const HORDE_FALLEN_LIFT: float = 10.0
+ const HORDE_FALLEN_PAD: float = 0.05
++## Item 15 (Orb's playtest; Game Design's rulings-2026-12-20 section 2): a fallen picture keeps the planet point it lies on through any turn of the
++## course (WorldLanes' read of the line as it is now), drawn only within HORDE_FALLEN_BAND of the lanes' depth; a body taken away in the air
++## flies on from its last speed (at most HORDE_FALL_ARC_MAX a second) at the sim's drop gravity until it meets the ground, then lies there.
++const HORDE_FALLEN_BAND: float = 600.0
++const HORDE_FALL_ARC_MAX: float = 6000.0
+ const HIT_FLASH_S: float = 0.12
+ ## A hit the shared flash register refuses the white body for: the outline lights in this colour for HIT_FLASH_S (a
+ ## thin line, not a flash). (A beam it refuses, and every beam under reduced flashing, is drawn calm by VFX's beam look: the
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 0bdb3ec..5c75a53 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -34,7 +34,7 @@ var other_views: Array = []        # 2v2: the other fights' bodies (SimHost.draw
+ var other_shadows: Array = []      # ... and their shadows
+ var _other_for: Array = []         # ... the body each view was built for
+ var fallen_views: Array = []       # the horde: the pool of fallen pictures, built with a horde match (RenderLook.HORDE_FALLEN_MAX; _horde_fallen)
+-var _fallen_at: Array = []         # ... what each shows: [x, y at the fall, the ground's y, z, the time it fell, its pose still moving], or [] when free
++var _fallen_at: Array = []         # ... what each shows: [x, y, the ground's y, z at the fall, the time it fell, its pose still moving, the frame it fell in (_frame_now), vx, vy, vz, the planet point it lies on (null while it flies), where it was drawn last (x, z, y)], or [] when free
+ var _fallen_settle: float = 0.0    # ... seconds after a knock-out at which Animation's lying pose is still (its data's in_ticks)
+ var _fallen_seen: int = -1         # ... the host's last fall this pane has taken (-1: none yet, so it starts from the host's latest)
+ var fallen_stolen: int = 0         # ... falls that took a picture still in view, every view being in use (for the checks)
+@@ -1249,27 +1249,90 @@ func _take_falls(host: SimHost, now: float, upto: int) -> void:
+ 		var z: float = float(e[4])
+ 		var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
+ 		var fv: FighterView = fallen_views[j]
+-		var t0: float = 0.0 if String(e[7]) == "dropped" else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
++		var dropped: bool = String(e[7]) == "dropped"
++		var t0: float = 0.0 if dropped else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
+ 		var moving: bool = fv.lie(fighter_views[k], float(e[6]), t0) and t0 < _fallen_settle
+-		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving]
++		var fr: Array = _frame_now(S)
++		var vel := Vector3(float(e[8]), float(e[9]), float(e[10])) if e.size() > 10 else Vector3.ZERO
++		var flies: bool = dropped and float(e[3]) > g + 1.0   # item 15: taken away in the air, it flies on; a landed body lies where it landed at once
++		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving, fr, vel.x, vel.y, vel.z, null if flies else _planet_of(fr, x, z), Vector3(x, g, z)]
+ 		fv.visible = true
+ 
+ 
+-## The pictures taken, drawn where they lie (each falling to its ground first); one wholly off the screen is taken away.
++## The line's frame as it is now (S.frame: [p, t, n, x0], WorldLanes.laid's terms), or [] off a field world (the strip's own x and z are the place).
++func _frame_now(S: SimState) -> Array:
++	if S.frame == null:
++		return []
++	var f = S.frame
++	var p := Vector3(f.px, f.py, f.pz)
++	var t := Vector3(f.tx, f.ty, f.tz)
++	return [p, t, t.cross(p), float(f.x0)]
++
++
++## The planet point at line x and depth z of frame fr (WorldLanes.laid's mapping, the other way); with no frame, (x, 0, z) itself.
++func _planet_of(fr: Array, x: float, z: float) -> Vector3:
++	if fr.is_empty():
++		return Vector3(x, 0.0, z)
++	var R: float = float(SimField.R)
++	var a: float = SimWrap.sdx(float(fr[3]), x) / R
++	var zr: float = z / R
++	return ((fr[0] as Vector3) * cos(a) + (fr[1] as Vector3) * sin(a)) * cos(zr) + (fr[2] as Vector3) * sin(zr)
++
++
++## Where planet point q lies on the line as it is now: its line x and depth (WorldLanes.laid); with no frame, q's own x and z.
++func _line_now(S: SimState, q: Vector3) -> Vector2:
++	var fr: Array = _frame_now(S)
++	if fr.is_empty():
++		return Vector2(q.x, q.z)
++	var R: float = float(SimField.R)
++	return Vector2(SimWrap.wrap(float(fr[3]) + R * atan2(q.dot(fr[1]), q.dot(fr[0]))), R * asin(clampf(q.dot(fr[2]), -1.0, 1.0)))
++
++
++## The pictures taken, drawn where they lie: a flying one on its arc until it meets the ground, then each at its planet point on the line as it
++## is now (item 15: a turn of the course carries it with the ground it lies on); one wholly off the screen is taken away, one outside the
++## lanes' depth (HORDE_FALLEN_BAND past them) is not drawn.
+ func _draw_fallen(S: SimState, now: float, cam_x: float, near: Rect2) -> void:
++	var band := Vector2(-INF, INF)
++	if S.lanes.size() > 9:
++		band = Vector2(float(S.lanes[9]) - RenderLook.HORDE_FALLEN_BAND, float(S.lanes[8]) + RenderLook.HORDE_FALLEN_BAND)
+ 	for j in range(fallen_views.size()):
+ 		var at: Array = _fallen_at[j]
+ 		if at.is_empty():
+ 			continue
+ 		var fv: FighterView = fallen_views[j]
+-		var x: float = float(at[0])
+ 		var t: float = maxf(now - float(at[4]), 0.0)
+ 		if bool(at[5]):
+ 			fv.lie_pose(t)
+ 			at[5] = t < _fallen_settle
+-		var y: float = maxf(float(at[2]), float(at[1]) - 0.5 * SimFighter.DROP_GRAV * t * t)
++		var x: float
++		var z: float
++		var y: float
++		if at[10] == null:
++			# its arc, in the frame it fell in: on from its last speed at the sim's drop gravity
++			var fx: float = float(at[0]) + float(at[7]) * t
++			var fz: float = float(at[3]) + float(at[9]) * t
++			var fy: float = float(at[1]) + float(at[8]) * t - 0.5 * SimFighter.DROP_GRAV * t * t
++			var q: Vector3 = _planet_of(at[6], fx, fz)
++			var pl: Vector2 = _line_now(S, q)
++			x = pl.x
++			z = pl.y
++			var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
++			if fy <= g:
++				at[10] = q   # it meets the ground: it lies here from now on
++				y = g
++			else:
++				y = fy
++		else:
++			var pl: Vector2 = _line_now(S, at[10])
++			x = pl.x
++			z = pl.y
++			y = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
++		at[11] = Vector3(x, y, z)
++		if z < band.x or z > band.y:
++			fv.visible = false   # outside the drawn depth: kept, and drawn again if a turn brings it back
++			continue
++		fv.visible = true
+ 		var vx: float = SimWrap.sdx(cam_x, x)
+-		var z: float = float(at[3])
+ 		var sag: float = mats.sag(vx, z)
+ 		if _tiles != null:
+ 			sag -= _tiles.field.lift(x, y, z)
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index 60f1d9a..36afa50 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -81,7 +81,7 @@ const READ_AHEAD_LATE_US: int = 22000    # a frame that took longer than this (u
+ var read_ahead: bool = true             # a tool that wants no side work turns it off
+ var lan = null   # Play over a network: Netcode's NetLan while a network match is on (its link sets it, net/lan_link.gd): the match's ticks go through it. Never set in a build without the network
+ var read_ahead_cols: int = 0            # columns read ahead so far (for a tool)
+-var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how], the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
++var fallen: Array = []                  # the horde: pack bodies knocked out this match, [seq, slot, x, y, z, rot, face, how, vx, vy, vz] (its last tick's speed: item 15's arc), the last RenderLook.HORDE_FALLEN_MAX (_horde_events): each pane takes those past its own seq
+ var fallen_seq: int = 0
+ var carried: Array = []                 # the horde's fall flight (Simulation's SimHorde.carry, cue horde_carry): [seq, the place a felled body left, the flight slot it flies on in, the falls before it (fallen_seq)], the last RenderLook.HORDE_FALLEN_MAX; each pane takes those past its own seq
+ var carry_seq: int = 0
+@@ -478,6 +478,15 @@ func _ask_body(i: int) -> bool:
+ 	return false
+ 
+ 
++## A pack body's speed over its last tick in the capture (x along the line, y up, z in depth; units a second), for its fallen picture's arc
++## (item 15). None across a park or a fresh body (a jump of HORDE_JUMP_Y) or faster than HORDE_FALL_ARC_MAX.
++func _fall_speed(o: int, oz: int) -> Vector3:
++	if o + 1 >= _prev.size() or o + 1 >= _cur.size():
++		return Vector3.ZERO
++	var v := Vector3(SimWrap.sdx(_prev[o], _cur[o]), _cur[o + 1] - _prev[o + 1], (_cur[oz] - _prev[oz]) if oz < _prev.size() and oz < _cur.size() else 0.0) / SimConst.DT
++	return v if v.length() <= RenderLook.HORDE_FALL_ARC_MAX else Vector3.ZERO
++
++
+ ## The horde, from this tick's events (read only; Simulation's sim/core/horde.gd and Encounter's sim/director/horde.gd): a pack body that went away
+ ## (its horde_fall cue with the body now out: dropped, or landed after it was sent) leaves its fallen picture where it was drawn last, before the
+ ## sim parked it (_cur, the last tick's capture); the first cue of a send or a launch, the body still flying, leaves none. An arrival, or a seat's
+@@ -496,7 +505,8 @@ func _horde_events() -> void:
+ 			var o: int = k * 3
+ 			var oz: int = n * 3 + 3 + k
+ 			fallen_seq += 1
+-			fallen.append([fallen_seq, k, _cur[o], _cur[o + 1], _cur[oz] if oz < _cur.size() else 0.0, _cur[o + 2], float(f.face), String(e.text)])   # how: "dropped" (knocked out this tick) or "sent" (landed after its fall)
++			var fvel: Vector3 = _fall_speed(o, oz)
++			fallen.append([fallen_seq, k, _cur[o], _cur[o + 1], _cur[oz] if oz < _cur.size() else 0.0, _cur[o + 2], float(f.face), String(e.text), fvel.x, fvel.y, fvel.z])   # how: "dropped" (knocked out this tick) or "sent" (landed after its fall)
+ 		elif (e.kind == "horde_arrive" or (e.kind == "horde_join" and e.text == "fresh")) and k < horde_fresh.size():
+ 			horde_fresh[k] += 1
+ 	while fallen.size() > RenderLook.HORDE_FALLEN_MAX:
+diff --git a/render/tools/horde_draw_check.gd b/render/tools/horde_draw_check.gd
+index bceea35..e702954 100644
+--- a/render/tools/horde_draw_check.gd
++++ b/render/tools/horde_draw_check.gd
+@@ -15,6 +15,9 @@ extends SceneTree
+ ## Runs: alone (seat 2 empty, away) for 2,400 ticks; two players for 1,800 ticks, seat 2 leaving at 600 and back at 1,000; two players with the
+ ## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks, both seats throughout (of the
+ ## eleven seeds read over whole runs, the most fallen pictures in view at once: 46, at tick 634).
++## 7. item 15 (Orb's playtest; Game Design's rulings-2026-12-20 section 2): a body taken away in the air flies on from its last speed, not
++##    straight down, and lies where it meets the ground; through a 90-degree turn of the course its picture lies on the ground at the same
++##    planet point (a fall laid into the host's list, as the horde's own are).
+ ##   godot --headless --path . --script res://render/tools/horde_draw_check.gd
+ ## Exits 0 when every check passes; the last line is "HORDE DRAW: N check(s) failed".
+ 
+@@ -174,6 +177,83 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
+ 	RenderAnim.horde_poses = true
+ 
+ 
++## 7. item 15: a fall laid into the host's list in the air, 150 over the ground, going 600 a second along the line; the pane draws it by its own
++## rule (_draw_fallen) on the row's clock, with a screen wide enough that it isn't taken away (the camera of a running Pile-On frames fighters
++## high over the ground). Then the course turns 90 degrees (the real frames), and the picture, laid again where it lay, is drawn on the line as it now is.
++func _item15() -> void:
++	RenderAnim.horde_poses = true
++	main.start_match(4, {"p1": false, "p2": true}, {"horde": true})
++	var tk: int = 0
++	for t in range(1200):
++		main.host.film_in = [_pad(tk), null]   # pressing, as the runs above do, so the sim plays
++		main.frame(1.0 / 60.0)
++		tk += 1
++		if t >= 120 and not main.host.loading() and main._build_queue.is_empty() and main.host.ticks > 60:
++			break
++	var host: SimHost = main.host
++	var S: SimState = host.S
++	var pw: PaneWorld = main.pane
++	var wide := Rect2(Vector2(-1.0e7, -1.0e7), Vector2(2.0e7, 2.0e7))
++	var k: int = mini(2, pw.fighter_views.size() - 1)
++	var x: float = SimWrap.wrap(pw.view_cam_x - 100.0)
++	var z: float = 0.0
++	var g0: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
++	host.fallen_seq += 1
++	host.fallen.append([host.fallen_seq, k, x, g0 + 150.0, z, 0.0, 1.0, "dropped", 600.0, 0.0, 0.0])
++	var t0: float = float(host.ticks) * SimConst.DT
++	pw._take_falls(host, t0, 1 << 62)
++	var j: int = -1
++	for q in range(pw._fallen_at.size()):
++		var at0: Array = pw._fallen_at[q]
++		if not at0.is_empty() and absf(float(at0[0]) - x) < 0.01 and absf(float(at0[3]) - z) < 0.01:
++			j = q
++	_ok(j >= 0, "item 15: the fall laid into the host's list is taken as a picture")
++	if j < 0:
++		return
++	pw._draw_fallen(S, t0 + 0.25, pw.view_cam_x, wide)
++	var at: Array = pw._fallen_at[j]
++	var d1: Vector3 = at[11]
++	var g1: float = maxf(WorldTerrain.groundY(S, d1.x, d1.z), WorldWater.surfaceAt(S, d1.x))
++	var flew: float = SimWrap.sdx(x, d1.x)
++	notes.append("item 15: a quarter of a second after the fall, %.0f along the line and %.0f over the ground" % [flew, d1.y - g1])
++	_ok(at[10] == null and d1.y > g1 + 1.0 and flew > 0.8 * 600.0 * 0.25, "item 15: a body taken away in the air flies on, not straight down: %.0f along the line in a quarter of a second, %.0f over the ground" % [flew, d1.y - g1])
++	for step in range(1, 31):
++		pw._draw_fallen(S, t0 + 0.25 + 0.1 * float(step), pw.view_cam_x, wide)
++	at = pw._fallen_at[j]
++	var landed: bool = not at.is_empty() and at[10] is Vector3
++	var d2: Vector3 = at[11] if landed else Vector3.ZERO
++	var g2: float = maxf(WorldTerrain.groundY(S, d2.x, d2.z), WorldWater.surfaceAt(S, d2.x)) if landed else 0.0
++	_ok(landed and absf(d2.y - g2) < 1.0, "item 15: it lies where it met the ground (%s)" % ("%.1f over it" % (d2.y - g2) if landed else "not landed"))
++	if not landed:
++		return
++	var keep: Array = at.duplicate()
++	var q0: Vector3 = at[10]
++	var fr0: Array = pw._frame_now(S)
++	SimSwing.ask(S, DirSwing.tipAsk(90.0, float(S.fighters[0].x)))
++	var swung: bool = false
++	for t in range(900):
++		host.film_in = [_pad(tk), null]
++		tk += 1
++		main.frame(1.0 / 60.0)
++		swung = swung or (S.swing != null and S.swing.active)
++		if swung and not (S.swing != null and S.swing.active):
++			break
++	for t in range(10):
++		host.film_in = [_pad(tk), null]
++		tk += 1
++		main.frame(1.0 / 60.0)
++	var fr1: Array = pw._frame_now(S)
++	var turned: float = rad_to_deg(acos(clampf((fr0[1] as Vector3).dot(fr1[1]), -1.0, 1.0))) if not fr0.is_empty() and not fr1.is_empty() else 0.0
++	pw._fallen_at[j] = keep   # laid again as it lay (the real frames may have taken it away off the screen)
++	pw._draw_fallen(S, float(host.ticks) * SimConst.DT, pw.view_cam_x, wide)
++	var pl: Vector2 = pw._line_now(S, q0)
++	var d3: Vector3 = pw._fallen_at[j][11]
++	var dy: float = d3.y - maxf(WorldTerrain.groundY(S, d3.x, d3.z), WorldWater.surfaceAt(S, d3.x))
++	var back: float = pw._planet_of(fr1, d3.x, d3.z).distance_to(q0) * float(SimField.R)
++	notes.append("item 15: the course turned %.0f degrees; the picture is drawn %.2f units from its planet point, %.1f over the ground there, %.0f along the line from where it lay before" % [turned, back, dy, SimWrap.sdx(d2.x, d3.x)])
++	_ok(swung and turned > 30.0 and back < 2.0 and absf(SimWrap.sdx(pl.x, d3.x)) < 1.0 and absf(pl.y - d3.z) < 1.0 and absf(dy) < 1.0, "item 15: through a turn of %.0f degrees its picture lies at the same planet point (%.2f units), on the ground there (%.1f over it)" % [turned, back, dy])
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	# 6, and the plain match's shaders: a match without the horde, named so (in Orb's full state a match that names no mode is a Pile-On)
+@@ -195,6 +275,7 @@ func _run() -> void:
+ 	_play("two", 1800, true, 600, 1000, seen)
+ 	_play("two, poses off", 900, true, -1, -1, seen, false)   # --no-horde-poses: no lying pose from Animation, so the last pose laid on its side
+ 	_play("two, seed 7", 900, true, -1, -1, seen, true, 7)   # the most in view of the seeds read: the pool's margin
++	_item15()
+ 	# 5: every shader drawn in the horde is a plain match's or the warm-up's
+ 	var warm: Dictionary = {}
+ 	for e in RenderWarmup.SHADERS:

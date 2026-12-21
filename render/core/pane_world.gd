@@ -34,7 +34,7 @@ var other_views: Array = []        # 2v2: the other fights' bodies (SimHost.draw
 var other_shadows: Array = []      # ... and their shadows
 var _other_for: Array = []         # ... the body each view was built for
 var fallen_views: Array = []       # the horde: the pool of fallen pictures, built with a horde match (RenderLook.HORDE_FALLEN_MAX; _horde_fallen)
-var _fallen_at: Array = []         # ... what each shows: [x, y at the fall, the ground's y, z, the time it fell, its pose still moving], or [] when free
+var _fallen_at: Array = []         # ... what each shows: [x, y, the ground's y, z at the fall, the time it fell, its pose still moving, the frame it fell in (_frame_now), vx, vy, vz, the planet point it lies on (null while it flies), where it was drawn last (x, z, y)], or [] when free
 var _fallen_settle: float = 0.0    # ... seconds after a knock-out at which Animation's lying pose is still (its data's in_ticks)
 var _fallen_seen: int = -1         # ... the host's last fall this pane has taken (-1: none yet, so it starts from the host's latest)
 var fallen_stolen: int = 0         # ... falls that took a picture still in view, every view being in use (for the checks)
@@ -523,6 +523,25 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 				planet.occluders(S, cand, eye, cam_x, (chest[0] as Vector3).lerp(chest[1], float(k) / steps), RenderLook.OCCL_MARGIN, -1, want)
 			for bi in aim:
 				want.erase(bi)
+	# see-through (docs/rendering/pending/see-through; Orb's playtest 3, 6, 17): what may be taken out of the way is what stands between the
+	# lens and a fighter in view, or the gap between two neighbouring ones on the screen, as the pose stands now. The front row was taken
+	# whole under a big patch, and a swing re-poses its houses: behind the fighters they went too.
+	var los: Dictionary = {}
+	if on and not cand.is_empty():
+		var by_x: Array = []
+		for i in range(n):
+			if seen[i] and (only < 0 or only == i):
+				planet.occluders(S, cand, eye, cam_x, chest[i], RenderLook.STUB_MARGIN, aim[i], los)
+				by_x.append(i)
+		by_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
+		for k in range(by_x.size() - 1):
+			var c0: Vector3 = chest[by_x[k]]
+			var c1: Vector3 = chest[by_x[k + 1]]
+			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
+			for m in range(1, steps):
+				planet.occluders(S, cand, eye, cam_x, c0.lerp(c1, float(m) / steps), RenderLook.OCCL_MARGIN, -1, los)
+		for bi in aim:
+			los.erase(bi)
 	# Row 0, the foreground: one patch for the whole action, and the buildings under a big one lowered.
 	# With depth on the same patch works through every row in front of the action, and a tall building opens floors
 	# (RenderLook.OPEN_*): the pane's own hole and stubs are for a match with depth off.
@@ -532,6 +551,29 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 	if front.is_empty():
 		patch = {}
 		_patch_t = -1.0
+	for bi in soft.keys():
+		if not los.has(bi):
+			soft.erase(bi)
+	if on and not deep and _tiles != null and RenderSeeThrough.acts(S):
+		# see-through over the tile ground's band (RenderSeeThrough): the band no longer brings a building down, so what stands in the way as the
+		# ground draws it (bent, and turned in a swing: the plan's own test reads a pose the turn has moved) is the see-through model
+		var pts: Array = []
+		var on_x: Array = []
+		for i in range(n):
+			if seen[i] and (only < 0 or only == i):
+				pts.append(chest[i])
+				on_x.append(i)
+		on_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
+		for k in range(on_x.size() - 1):
+			var c0: Vector3 = chest[on_x[k]]
+			var c1: Vector3 = chest[on_x[k + 1]]
+			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
+			for m in range(1, steps):
+				pts.append(c0.lerp(c1, float(m) / steps))
+		var los_b: Dictionary = {}
+		planet.occluders_bent(S, _tiles, eye, cam_x, pts, RenderLook.STUB_MARGIN, Array(aim), los_b)
+		for bi in los_b:
+			soft[bi] = 1.0
 	var gone: Dictionary = {}
 	if deep:
 		want.clear()
@@ -539,7 +581,9 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 		# something to open. Nearer than the first distance it is not drawn; nearer than the second it is its stub.
 		for fc in planet.row0_faces(S, cam_x, cam_rig.half_width(vp.x) + 600.0, true):
 			var d_lens: float = eye.z - float(fc[5])
-			if d_lens < RenderLook.NEAR_CLIP.y:
+			# see-through: the stub's distance takes only a building in the way (its see-through model); the first still takes any, in sight or
+			# not, so the lens never stands inside a block's walls (Camera's caution, 2026-12-19)
+			if d_lens < RenderLook.NEAR_CLIP.x or (d_lens < RenderLook.NEAR_CLIP.y and los.has(int(fc[0]))):
 				soft[int(fc[0])] = 1.0
 				if d_lens < RenderLook.NEAR_CLIP.x:
 					gone[int(fc[0])] = true
@@ -1205,27 +1249,90 @@ func _take_falls(host: SimHost, now: float, upto: int) -> void:
 		var z: float = float(e[4])
 		var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
 		var fv: FighterView = fallen_views[j]
-		var t0: float = 0.0 if String(e[7]) == "dropped" else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
+		var dropped: bool = String(e[7]) == "dropped"
+		var t0: float = 0.0 if dropped else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
 		var moving: bool = fv.lie(fighter_views[k], float(e[6]), t0) and t0 < _fallen_settle
-		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving]
+		var fr: Array = _frame_now(S)
+		var vel := Vector3(float(e[8]), float(e[9]), float(e[10])) if e.size() > 10 else Vector3.ZERO
+		var flies: bool = dropped and float(e[3]) > g + 1.0   # item 15: taken away in the air, it flies on; a landed body lies where it landed at once
+		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving, fr, vel.x, vel.y, vel.z, null if flies else _planet_of(fr, x, z), Vector3(x, g, z)]
 		fv.visible = true
 
 
-## The pictures taken, drawn where they lie (each falling to its ground first); one wholly off the screen is taken away.
+## The line's frame as it is now (S.frame: [p, t, n, x0], WorldLanes.laid's terms), or [] off a field world (the strip's own x and z are the place).
+func _frame_now(S: SimState) -> Array:
+	if S.frame == null:
+		return []
+	var f = S.frame
+	var p := Vector3(f.px, f.py, f.pz)
+	var t := Vector3(f.tx, f.ty, f.tz)
+	return [p, t, t.cross(p), float(f.x0)]
+
+
+## The planet point at line x and depth z of frame fr (WorldLanes.laid's mapping, the other way); with no frame, (x, 0, z) itself.
+func _planet_of(fr: Array, x: float, z: float) -> Vector3:
+	if fr.is_empty():
+		return Vector3(x, 0.0, z)
+	var R: float = float(SimField.R)
+	var a: float = SimWrap.sdx(float(fr[3]), x) / R
+	var zr: float = z / R
+	return ((fr[0] as Vector3) * cos(a) + (fr[1] as Vector3) * sin(a)) * cos(zr) + (fr[2] as Vector3) * sin(zr)
+
+
+## Where planet point q lies on the line as it is now: its line x and depth (WorldLanes.laid); with no frame, q's own x and z.
+func _line_now(S: SimState, q: Vector3) -> Vector2:
+	var fr: Array = _frame_now(S)
+	if fr.is_empty():
+		return Vector2(q.x, q.z)
+	var R: float = float(SimField.R)
+	return Vector2(SimWrap.wrap(float(fr[3]) + R * atan2(q.dot(fr[1]), q.dot(fr[0]))), R * asin(clampf(q.dot(fr[2]), -1.0, 1.0)))
+
+
+## The pictures taken, drawn where they lie: a flying one on its arc until it meets the ground, then each at its planet point on the line as it
+## is now (item 15: a turn of the course carries it with the ground it lies on); one wholly off the screen is taken away, one outside the
+## lanes' depth (HORDE_FALLEN_BAND past them) is not drawn.
 func _draw_fallen(S: SimState, now: float, cam_x: float, near: Rect2) -> void:
+	var band := Vector2(-INF, INF)
+	if S.lanes.size() > 9:
+		band = Vector2(float(S.lanes[9]) - RenderLook.HORDE_FALLEN_BAND, float(S.lanes[8]) + RenderLook.HORDE_FALLEN_BAND)
 	for j in range(fallen_views.size()):
 		var at: Array = _fallen_at[j]
 		if at.is_empty():
 			continue
 		var fv: FighterView = fallen_views[j]
-		var x: float = float(at[0])
 		var t: float = maxf(now - float(at[4]), 0.0)
 		if bool(at[5]):
 			fv.lie_pose(t)
 			at[5] = t < _fallen_settle
-		var y: float = maxf(float(at[2]), float(at[1]) - 0.5 * SimFighter.DROP_GRAV * t * t)
+		var x: float
+		var z: float
+		var y: float
+		if at[10] == null:
+			# its arc, in the frame it fell in: on from its last speed at the sim's drop gravity
+			var fx: float = float(at[0]) + float(at[7]) * t
+			var fz: float = float(at[3]) + float(at[9]) * t
+			var fy: float = float(at[1]) + float(at[8]) * t - 0.5 * SimFighter.DROP_GRAV * t * t
+			var q: Vector3 = _planet_of(at[6], fx, fz)
+			var pl: Vector2 = _line_now(S, q)
+			x = pl.x
+			z = pl.y
+			var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
+			if fy <= g:
+				at[10] = q   # it meets the ground: it lies here from now on
+				y = g
+			else:
+				y = fy
+		else:
+			var pl: Vector2 = _line_now(S, at[10])
+			x = pl.x
+			z = pl.y
+			y = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
+		at[11] = Vector3(x, y, z)
+		if z < band.x or z > band.y:
+			fv.visible = false   # outside the drawn depth: kept, and drawn again if a turn brings it back
+			continue
+		fv.visible = true
 		var vx: float = SimWrap.sdx(cam_x, x)
-		var z: float = float(at[3])
 		var sag: float = mats.sag(vx, z)
 		if _tiles != null:
 			sag -= _tiles.field.lift(x, y, z)

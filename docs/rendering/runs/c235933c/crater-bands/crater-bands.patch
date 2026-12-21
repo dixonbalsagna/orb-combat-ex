@@ -1,0 +1,551 @@
+diff --git a/data/render/crater-bands.json b/data/render/crater-bands.json
+new file mode 100644
+index 0000000..c205e33
+--- /dev/null
++++ b/data/render/crater-bands.json
+@@ -0,0 +1,36 @@
++{
++  "schema": "render.crater-bands/1",
++  "_doc": "Rendering's numbers for dug ground drawn as the ground's layers (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md, from Orb's playtest of 19 Dec, items 11 and 14). Read by render/core/crater_bands.gd and the tile ground's shader alone: nothing of the sim reads it.",
++  "enabled": false,
++  "_enabled": "Off on main. On: any ground more than dugMin units below its old surface (a crater's bowl, a trench or a groove) is drawn as its layers and nothing else: no pattern, paving, lane dashes, cracks or rock lines; heaped more than dugMin above it, as flat loose earth. Page words cbands and nocbands; trial row crater_bands.",
++  "dugMin": 8,
++  "bands": [24, 90],
++  "_bands": "Below the old surface: band 1 (topsoil, or paving) from 0 to the first, band 2 (subsoil) to the second, both following the old surface; rock from there, level by height.",
++  "thin": { "biomes": ["mountains"], "bands": [10, 30] },
++  "rockStep": 60,
++  "_rockStep": "The rock's tones A and B alternate every this many units of height above the sea, so two craters on one hill line up.",
++  "jitter": { "cell": 72, "step": 6 },
++  "_jitter": "Each band's edge is a line of straight pieces about a cell long, each set up or down by at most step units (in steps of step / 2) by a hash of its planet cell: slightly broken, never soft, and keyed to the planet so it never moves with the camera.",
++  "light": { "lit": "#fff4dc", "litMix": 0.15, "shade": "#0d0f18", "shadeMix": 0.3 },
++  "floorMix": 0.2,
++  "minL": 20,
++  "_minL": "Nothing darker than this L* on the screen: after the world's light, before the haze (Art, 2026-12-19).",
++  "tones": {
++    "paved": ["#767a88", "#4b4f5c", "#6b5338", "#7e7a6e"],
++    "plains": ["#4e7c36", "#6b5338", "#7e7a6e", "#5a574e"],
++    "forest": ["#335a2a", "#4e3a28", "#6e6a5e", "#4c4a42"],
++    "jungle": ["#264e2a", "#4a3626", "#5e6e5a", "#404e40"],
++    "wetland": ["#436038", "#4a4232", "#6e6e62", "#4a4a42"],
++    "savanna": ["#c0a650", "#a8643c", "#b0a08a", "#645a4c"],
++    "tundra": ["#53664c", "#5a5448", "#777472", "#504d4e"],
++    "taiga": ["#3c5446", "#4a4036", "#6c6e72", "#4a4c52"],
++    "highland": ["#4c5640", "#4a4234", "#8c8070", "#5e5648"],
++    "mountains": ["#3a5c34", "#5a5448", "#7e786c", "#524e46"],
++    "desert": ["#d8b868", "#a07a44", "#d29a5a", "#8a5634"],
++    "beach": ["#d8c088", "#a89060", "#857c70", "#5f584e"],
++    "ice_sheet": ["#ebe8e2", "#485765", "#2f6a84", "#1b3f57"],
++    "sea_ice": ["#e3e4e0", "#485765", "#2f6a84", "#1b3f57"],
++    "volcanic": ["#43404a", "#2e2c32", "#6a666e", "#4a464e"]
++  },
++  "_tones": "Art's table: topsoil, subsoil, rock A, rock B. Paved is a city's or a village's ground: its rock is plains' subsoil and rock (Art's table, for plains). A biome not listed takes its alias's, else plains'."
++}
+diff --git a/render/core/crater_bands.gd b/render/core/crater_bands.gd
+new file mode 100644
+index 0000000..cdbb276
+--- /dev/null
++++ b/render/core/crater_bands.gd
+@@ -0,0 +1,107 @@
++class_name RenderCraterBands
++extends RefCounted
++## Crater bands (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md, from Orb's playtest of 19 Dec, items 11 and 14):
++## dug ground drawn as the ground's layers. Any ground more than dugMin units below its old surface (a crater's bowl, a trench, a groove) is
++## its layers and nothing else: topsoil (or paving), subsoil, both following the old surface, then rock, level by height, its two tones
++## alternating every rockStep units; heaped more than dugMin over it, flat loose earth. No pattern, paving, lane dashes, cracks or rock lines
++## on it, so nothing is stretched down a wall and road markings stop at its edge. Rendering's data (data/render/crater-bands.json), drawn by
++## the tile ground's shader (crater_bands.gdshaderinc) only with the data's switch or the page word cbands. This builds what it reads: a row
++## per palette column (RenderBiomeLook, COUNT of them), five texels, 32-bit floats, the palette's own numbers (as biome_tone reads them):
++##   0 to 3: topsoil, subsoil, rock A, rock B
++##   4: the two bands' depths (Art's thin soil for mountains), 0, 0
++
++const PATH: String = "res://data/render/crater-bands.json"
++const W: int = 5
++
++static var on: bool = false   # the data's enabled; --cbands, ?cbands=1 on a local page; --nocbands
++static var _data: Dictionary = {}
++static var _tex: ImageTexture = null
++
++
++## The data, read once (an empty Dictionary when the file is missing or broken: the switch then draws nothing).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var t: String = FileAccess.get_file_as_string(PATH)
++		var d = JSON.parse_string(t) if t != "" else null
++		_data = d if d is Dictionary else {}
++	return _data
++
++
++## A palette column's four tones (linear light) by Art's table: a city's or a village's ground is paved; a biome not in the table takes its
++## stored alias's, else plains'.
++static func tones_of(id: int) -> Array:
++	var tb: Dictionary = data().get("tones", {})
++	var name: String = RenderBiomeLook.name_of(id)
++	var key: String = "paved" if name == "city" or name == "village" else name
++	if not tb.has(key):
++		key = str(RenderBiomeLook.ALIAS.get(name, ""))
++	if not tb.has(key):
++		key = "plains"
++	var out: Array = []
++	for hx in tb.get(key, ["#4e7c36", "#6b5338", "#7e7a6e", "#5a574e"]):
++		out.append(Color(String(hx)))
++	return out
++
++
++## A palette column's two band depths: Art's thin soil for the biomes listed under thin, else the bands.
++static func bands_of(id: int) -> Vector2:
++	var d: Dictionary = data()
++	var b: Array = d.get("bands", [24.0, 90.0])
++	var th: Dictionary = d.get("thin", {})
++	if (th.get("biomes", []) as Array).has(RenderBiomeLook.name_of(id)):
++		b = th.get("bands", b)
++	return Vector2(float(b[0]), float(b[1]))
++
++
++## The table the shader reads (made once).
++static func texture() -> ImageTexture:
++	if _tex == null:
++		var rows := PackedFloat32Array()
++		rows.resize(W * RenderBiomeLook.COUNT * 4)
++		for k in range(RenderBiomeLook.COUNT):
++			var t: Array = tones_of(k)
++			for j in range(4):
++				var c: Color = t[j]
++				var o: int = (k * W + j) * 4
++				rows[o] = c.r
++				rows[o + 1] = c.g
++				rows[o + 2] = c.b
++				rows[o + 3] = 1.0
++			var b: Vector2 = bands_of(k)
++			rows[(k * W + 4) * 4] = b.x
++			rows[(k * W + 4) * 4 + 1] = b.y
++		var img := Image.create_from_data(W, RenderBiomeLook.COUNT, false, Image.FORMAT_RGBAF, rows.to_byte_array())
++		_tex = ImageTexture.create_from_image(img)
++	return _tex
++
++
++## Which layer a point is: 0 topsoil, 1 subsoil, 2 rock A, 3 rock B; -1 not dug (the ground as it is). dug: units below the old surface;
++## h: height over the sea; edge: the jitter of the point's planet cell, units (the shader's cb_jit). The shader's rule, for the checks.
++static func band_at(id: int, dug: float, h: float, edge: float = 0.0) -> int:
++	var d: Dictionary = data()
++	if dug <= float(d.get("dugMin", 8.0)):
++		return -1
++	var b: Vector2 = bands_of(id)
++	if dug < b.x + edge:
++		return 0
++	if dug < b.y + edge:
++		return 1
++	return 2 + (int(floor((h + edge) / float(d.get("rockStep", 60.0)))) & 1)
++
++
++## The shader's uniforms, by name.
++static func uniforms() -> Dictionary:
++	var d: Dictionary = data()
++	var lt: Dictionary = d.get("light", {})
++	var jt: Dictionary = d.get("jitter", {})
++	var lit: Color = Color(String(lt.get("lit", "#fff4dc")))
++	var shade: Color = Color(String(lt.get("shade", "#0d0f18")))
++	var ml: float = float(d.get("minL", 20.0))
++	return {
++		"cb_on": 1 if on and not d.is_empty() else 0,
++		"cb_tex": texture(),
++		"cb_k": Vector4(float(d.get("dugMin", 8.0)), float(d.get("rockStep", 60.0)), float(jt.get("cell", 72.0)), float(jt.get("step", 6.0))),
++		"cb_lit": Vector4(lit.r, lit.g, lit.b, float(lt.get("litMix", 0.15))),
++		"cb_shade": Vector4(shade.r, shade.g, shade.b, float(lt.get("shadeMix", 0.3))),
++		"cb_floor": Vector2(float(d.get("floorMix", 0.2)), pow((ml + 16.0) / 116.0, 3.0)),
++	}
+diff --git a/render/core/crater_bands.gd.uid b/render/core/crater_bands.gd.uid
+new file mode 100644
+index 0000000..893048a
+--- /dev/null
++++ b/render/core/crater_bands.gd.uid
+@@ -0,0 +1 @@
++uid://ccdw3n5hrrow4
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c60a9d3..61f0e69 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -311,6 +311,7 @@ func _ready() -> void:
+ 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
+ 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
+ 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
++	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+ 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
+@@ -1927,8 +1928,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 421d0af..c7e0a00 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -31,7 +31,8 @@ var hts: Texture2DArray
+ var ids: Texture2DArray
+ var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
+ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
+-const RUB_STEP: float = 2.0          # rubble's height in the ids' fourth channel, in these units, down from 255 (255: none; docs/rendering/pending/rubble-colour)
++const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
++const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
+ const OFF_N: int = 1024
+ const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
+ 
+@@ -793,7 +794,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+ 		_job_c[o + 1] = wq & 255
+ 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
+-		_job_c[o + 3] = 255 - clampi(int(float(r[3]) / RUB_STEP + 0.5), 0, 255) if r.size() > 3 else 255   # the rubble's height (RUB_STEP), 255 none
++		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
+ 		if _job_part:
+ 			_job_read[q] = 1
+ 			rebake_nodes += 1
+@@ -833,6 +834,14 @@ func _reached(f: int, n: int, i: int, j: int, a: int, b: int) -> bool:
+ 
+ ## World's node at this tile's a, b, and the places' records on it. A node past the face's rim takes the rim's: only a slope at
+ ## the rim reads it, since a rim is on every coarser lattice and no vertex morphs past it.
++## The ids' fourth channel for a node: what the marks dug it, from 128 down in DUG_STEP units (1 to 128 steps), where they dug more than half
++## a step; else the rubble over it, from 255 down in RUB_STEP units (0 to 127 steps). The vertex stage reads it back (tile_vertex.gdshaderinc).
++static func _mark_byte(rub: float, dug: float) -> int:
++	if dug > 0.5 * DUG_STEP:
++		return 128 - clampi(int(dug / DUG_STEP + 0.5), 1, 128)
++	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
++
++
+ ## Whether the store holds a rubble heap (WorldStore.KIND_HEAP: World's heap records on and a house fallen), looked at again only
+ ## when the store's count or hash changes (WorldStore._index's own key: a new record, a rollback, a swap).
+ func _heaps_now() -> bool:
+@@ -901,11 +910,14 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 				var col: float = px / SimConst.COL
+ 				h = lerpf(h, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
+ 	var rub: float = 0.0
++	var dug: float = 0.0
+ 	if _job_marks:
+ 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
+ 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
+ 		var pp: PackedFloat64Array = WorldStore.parts(_S, dp[0], dp[1], dp[2])
+-		h += WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
++		var mk: float = WorldStore.combine(pp[0], pp[1], pp[2], pp[4]) - pp[3]
++		h += mk
++		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
+ 		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
+ 		# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
+ 		# the vertex stage's rubble tint. 0 with the switch off.
+@@ -918,12 +930,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 			pn = "city"
+ 		if not _pal.has(pn):
+ 			_pal[pn] = RenderBiomeLook.id_of(pn)
+-		return [h, _pal[pn], wet, rub]
++		return [h, _pal[pn], wet, rub, dug]
+ 	var key: int = int(_F.f[idx]) * 16 + int(_F.b[idx])
+ 	if not _pal_field.has(key):
+ 		var fi: int = int(_F.f[idx])
+ 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
+-	return [h, _pal_field[key], wet, rub]
++	return [h, _pal_field[key], wet, rub, dug]
+ 
+ 
+ func _store() -> void:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 7a46837..79851f8 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -598,6 +598,10 @@ func _make_tiles() -> void:
+ 		var gu: Dictionary = RenderGroundDepth.uniforms()
+ 		for k in gu:
+ 			mat.set_shader_parameter(k, gu[k])
++	if RenderCraterBands.on:
++		var bu: Dictionary = RenderCraterBands.uniforms()   # crater bands: dug ground as its layers
++		for k in bu:
++			mat.set_shader_parameter(k, bu[k])
+ 	water_mat = ShaderMaterial.new()
+ 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+ 	_copy_to(water_mat, pane.planet._water_mat)
+diff --git a/render/shaders/crater_bands.gdshaderinc b/render/shaders/crater_bands.gdshaderinc
+new file mode 100644
+index 0000000..4d1fe8b
+--- /dev/null
++++ b/render/shaders/crater_bands.gdshaderinc
+@@ -0,0 +1,54 @@
++// Crater bands (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md): dug ground drawn as the ground's layers.
++// RenderCraterBands builds the table and the uniforms; the tile ground's fragment (terrain.gdshaderinc) calls cb_layers where the ground
++// stands more than cb_k.x below its old surface (v_dug), or heaped that much over it.
++
++uniform int cb_on = 0;
++uniform sampler2D cb_tex : filter_nearest, repeat_disable;   // a row per palette column: topsoil, subsoil, rock A, rock B (the palette's own numbers), the two band depths
++uniform vec4 cb_k = vec4(8.0, 60.0, 72.0, 6.0);   // dugMin, rockStep, the jitter's cell and its most
++uniform vec4 cb_lit = vec4(1.0, 0.957, 0.863, 0.15);   // a facet toward the sun: mixed this far (w) toward this
++uniform vec4 cb_shade = vec4(0.051, 0.059, 0.094, 0.3);   // a facet away from it
++uniform vec2 cb_floor = vec2(0.2, 0.0299);   // the floor's mix toward the shade; the least relative luminance on the screen (Art's L* 20)
++
++// The jitter of a planet cell: each band's edge steps up or down by at most cb_k.w units, in half steps, piece by piece along the wall.
++// q: the planet point (v_q). Keyed to the planet, so it never moves with the camera.
++float cb_jitter(vec3 q) {
++	vec3 cell = floor(q * (128.0 / cb_k.z));
++	float hsh = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
++	return (floor(hsh * 5.0) - 2.0) * 0.5 * cb_k.w;
++}
++
++// The layers' colour at a point of palette column col: dug units under the old surface (or, negative, heaped over it), h the height over the
++// sea, q the planet point, facing 0 toward the sun, 1 across, 2 away, flr 1 on a bowl's floor. Flat, hard edged, no texture.
++vec3 cb_layers(int col, float dug, float h, vec3 q, int facing, bool flr) {
++	vec4 bd = texelFetch(cb_tex, ivec2(4, col), 0);
++	float e = cb_jitter(q);
++	float d = abs(dug);
++	int band;
++	if (d < bd.x + e) {
++		band = 0;
++	} else if (d < bd.y + e || dug < 0.0) {
++		band = 1;   // (a heap is loose earth: topsoil, then subsoil, never rock)
++	} else {
++		band = 2 + int(mod(floor((h + e) / cb_k.y), 2.0));
++	}
++	vec3 c = texelFetch(cb_tex, ivec2(band, col), 0).rgb;
++	if (flr) {
++		c = mix(c, cb_shade.rgb, cb_floor.x);
++	} else if (facing == 0) {
++		c = mix(c, cb_lit.rgb, cb_lit.w);
++	} else if (facing == 2) {
++		c = mix(c, cb_shade.rgb, cb_shade.w);
++	}
++	return c;
++}
++
++// Art's floor: nothing darker than L* 20 on the screen, after the world's light and before the haze (the fragment calls it there). c is the
++// screen's own numbers: its luminance is taken in linear light, and a colour under the floor is raised to it, its hue kept.
++vec3 cb_floor_lift(vec3 c) {
++	vec3 cl = pow(max(c, vec3(0.0)), vec3(2.2));
++	float y = dot(cl, vec3(0.2126, 0.7152, 0.0722));
++	if (y >= cb_floor.y) {
++		return c;
++	}
++	return y > 1.0e-5 ? pow(cl * (cb_floor.y / y), vec3(1.0 / 2.2)) : vec3(pow(cb_floor.y, 1.0 / 2.2));
++}
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 83d43c9..b4e7bac 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -93,6 +93,7 @@ varying float v_new;          // how much of its own colour the ground keeps und
+ #include "res://render/shaders/ground_depth.gdshaderinc"
+ #include "res://render/shaders/ground_cracks.gdshaderinc"
+ #include "res://render/shaders/ground_scars.gdshaderinc"
++#include "res://render/shaders/crater_bands.gdshaderinc"
+ #else
+ void vertex() {
+ 	int i = int(UV.x + 0.5) % nc;
+@@ -228,13 +229,20 @@ void fragment() {
+ 	float rs = rr <= 0.0 ? 0.0 : (rr >= 1.0 ? 1.0 : (floor(rr * 5.0) + 0.5) / 5.0);
+ 	vec3 c = mix(mix(biome_tone(v_ba, tone), biome_tone(v_bb, tone), zf), mix(biome_tone(v_ba, 3 + tone), biome_tone(v_bb, 3 + tone), zf), rs);
+ 	float tk = tone == 0 ? tone_k.x : (tone == 2 ? tone_k.z : tone_k.y);
++#ifdef TILE_GROUND
++	// crater bands (RenderCraterBands): ground dug more than cb_k.x under its old surface, or heaped that much over it, is its layers alone:
++	// no pattern, paving, lane dashes, cracks, rock lines or snow on it (Art's crater-wall-bands.md, the one rule)
++	bool cb_dug = cb_on > 0 && (v_dug > cb_k.x || v_dent > cb_k.x);
++#else
++	bool cb_dug = false;
++#endif
+ #ifdef TILE_GROUND
+ 	float gb_fwh = fwidth(v_h);   // G2b's strata: before any branch
+ 	bool gb_st = gb_on > 0 && gd_on > 0 && v_s < 0.5 && gb_strata_of(zf < 0.5 ? v_ba : v_bb);   // G2b's bands here: the old lines are left out
+ #else
+ 	bool gb_st = false;
+ #endif
+-	if (rs > 0.5 && rk.r > 0.5 && !gb_st) {
++	if (rs > 0.5 && rk.r > 0.5 && !gb_st && !cb_dug) {
+ 		// strata lines on the rock: thin dark lines every strata_h of height (antialiased edges only)
+ 		float sb = v_h / strata_h;
+ 		float fw = fwidth(sb);
+@@ -242,7 +250,7 @@ void fragment() {
+ 		c = mix(c, c * 0.62, ln);
+ 	}
+ #ifdef TILE_GROUND
+-	if (gd_on > 0 && v_s < 0.5) {
++	if (gd_on > 0 && v_s < 0.5 && !cb_dug) {
+ 		vec3 gd_top = mix(mix(biome_tone(v_ba, 0), biome_tone(v_bb, 0), zf), mix(biome_tone(v_ba, 3), biome_tone(v_bb, 3), zf), rs);
+ 		c = gd_pattern(c, zf < 0.5 ? v_ba : v_bb, gd_place, gd_fw, length(v_view.xz), gd_top, tone != 1);   // G2a, Art's cue 1: the healthy ground's pattern
+ 		if (gb_st) {
+@@ -275,7 +283,7 @@ void fragment() {
+ 	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
+ 		c = mix(sea_floor.rgb * tk, c, v_s);
+ #ifdef TILE_GROUND
+-	} else if (v_street > 0.001 && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || (v_base >= 0.0 && v_wet <= 0.0))) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
++	} else if (v_street > 0.001 && !cb_dug && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || (v_base >= 0.0 && v_wet <= 0.0))) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road
+ 		// (and with street_dry, none on a lake or a river either: World's playtest-1219, a district's stretch ran its road into the water)
+ 		vec2 spx = v_spx;
+ #else
+@@ -288,6 +296,21 @@ void fragment() {
+ 		}
+ 		c = mix(c, st.rgb * tk, st.a * v_street);
+ 	}
++#ifdef TILE_GROUND
++	if (cb_dug) {
++		// crater bands: the layers, lit by which way the dug face looks (eight flat sides, as Art's crater), the floor darker with its stripes
++		vec2 cg = length(v_dg) > 0.02 ? v_dg : v_grad;
++		float cbf = floor(atan(cg.y, cg.x) / 0.7853982 + 0.5) * 0.7853982;
++		float cbl = dot(-vec2(cos(cbf), sin(cbf)), normalize(sun_dir.xz));
++		bool cb_flr = v_dug > cb_k.x && length(cg) < crater_rings.w;
++		vec3 lay = cb_layers(zf < 0.5 ? v_ba : v_bb, v_dug > cb_k.x ? v_dug : -v_dent, v_h, v_q, cbl > 0.35 ? 0 : (cbl < -0.35 ? 2 : 1), cb_flr);
++		if (cb_flr) {
++			float cbz = dot(v_q.xz, vec2(0.83, 0.55)) + 0.35 * tile_tri(v_q.x * 0.31 - v_q.z * 0.17);
++			lay *= 1.0 + crater_steps.z * (mod(floor(cbz / crater_steps.w), 3.0) - 1.0);
++		}
++		c = v_new > 0.0 ? mix(lay, c, v_new) : lay;
++	} else
++#endif
+ 	if (v_dent < -dent_min) {
+ #ifdef TILE_GROUND
+ 		vec3 earth;
+@@ -324,7 +347,7 @@ void fragment() {
+ 			c = calm_hold(c, calm_mid, 0.5 * calm_crater / calm_l);   // C: the rubble too
+ 		}
+ 	}
+-	if (v_h > snow_from) {
++	if (v_h > snow_from && !cb_dug) {
+ 		c = snow.rgb * tk;   // snow on the peaks: a hard edge
+ 		if (calm_snow > 0.0) {
+ 			// B: at most calm_snow over the lit rock beside it, after the world's light; its hue kept
+@@ -349,7 +372,7 @@ void fragment() {
+ 	float gs_zz = min(gs_sz, 4.0);
+ 	float gs_fw = fwidth(gs_zz);   // before any branch: derivatives need every pixel of the quad
+ #endif
+-	if (f_crack > 0.01) {
++	if (f_crack > 0.01 && !cb_dug) {
+ 		vec2 q = v_px / 70.0;
+ #ifdef TILE_GROUND
+ 		if (crack_planet > 0.5 || gs_on > 0) {
+@@ -390,7 +413,7 @@ void fragment() {
+ 	if (crater_look > 0.5) {
+ 		if (gs_on > 0) {
+ 			// ground scars: the nearest run's band, as below from the column, from where the run lies on the planet
+-			if (gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
++			if (!cb_dug && gs_zz < 1.0 + scar_look.w && clamp(gs_sb * 1.1, 0.0, 0.92) * char_gain * (1.0 - fresh) * (1.0 - v_new) > scar_band.y) {
+ 				gs_mark = true;
+ 				gs_core = gs_zz < 1.0;
+ 				if (gs_zz < 1.0) {
+@@ -442,7 +465,9 @@ void fragment() {
+ #endif
+ #ifdef TILE_GROUND
+ 	// One tone in front of the plane: its big facets, close to the lens, are a swing's flash (docs/camera/swing-view.md). Marks keep their colours.
+-	if (fore_relief > 0.5) {
++	if (cb_dug) {
++		// crater bands: dug ground keeps its layers (the one tone and the floor lift below ramp in by depth: a smooth fade, Art's look check)
++	} else if (fore_relief > 0.5) {
+ 		// Coming in over fore_tone_ramp of depth, at fore_tone_k of the colour, a mark's spare fading in: no line across a crater at the plane.
+ 		if (fore_tone > 0.5 && v_pv.y > 0.0 && v_rubble <= 0.01 && f_crack <= 0.01 && !gs_mark) {
+ 			float fore_w = fore_tone_k * smoothstep(0.0, fore_tone_ramp, v_pv.y) * (1.0 - smoothstep(0.5 * dent_min, dent_min, abs(v_dent)));
+@@ -453,7 +478,7 @@ void fragment() {
+ 	}
+ #endif
+ #ifdef TILE_GROUND
+-	if (near_floor > 0.5) {
++	if (near_floor > 0.5 && !cb_dug) {
+ 		// The near ground's darkest step lifted (RenderLook.NEAR_FLOOR): no darker than near_floor_k of its own mid tone's value, the
+ 		// subsoil's inside a crater, hue kept. In front of the fighter plane, ramped out over near_floor_band behind it.
+ 		float nf_w = smoothstep(-near_floor_band, 0.0, v_pv.y);
+@@ -469,7 +494,7 @@ void fragment() {
+ 	}
+ #endif
+ #ifdef TILE_GROUND
+-	if (gc_on > 0 && v_s < 0.5) {
++	if (gc_on > 0 && v_s < 0.5 && !cb_dug) {
+ 		// G1: cracks in the ground's own pixels; their tones by Art's formula from this ground's own rows (rock, ground or subsoil by its style)
+ 		int gc_pid = zf < 0.5 ? v_ba : v_bb;
+ 		int gc_st = gc_style_of(gc_pid);
+@@ -479,6 +504,11 @@ void fragment() {
+ 	}
+ #endif
+ 	c = c * wl_mul + wl_add;   // the world's light; the lane cue, the pair's mark and a groove's glow below are never dimmed
++#ifdef TILE_GROUND
++	if (cb_dug) {
++		c = cb_floor_lift(c);   // crater bands: Art's floor, measured after the light
++	}
++#endif
+ #ifdef TILE_GROUND
+ 	// Ice above the water (World's fine ids 5 and 6): a low sun would clip Art's warm white to the brightest thing in the frame, above a beam. Its hue stays.
+ 	if (v_h > sea_base && (v_ba == 5 || v_ba == 6 || v_bb == 5 || v_bb == 6)) {
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index 6a1b4e3..6900075 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -9,6 +9,7 @@ varying float v_rad;
+ varying float v_h0;
+ varying vec2 v_pv;
+ varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WET_STEP)
++varying float v_dug;     // crater bands: how far under its old surface the ground here stands (the bowls, the marks), units
+ varying vec2 v_dg;       // a crater's own slope here, without the land's: which way its wall faces
+ uniform float crack_planet = 0.0;   // F5 (RenderTileGround.crack_planet): the paving cracks keyed to the planet, not the strip
+ varying vec3 v_q;        // the planet's direction, in nodes: what a border's wander is keyed to, so it stays with the land
+@@ -120,10 +121,13 @@ void vertex() {
+ 		v_new = crater_new(ci, xw, z0, calm_ease > 0.0 ? crater_calm_s : crater_open_s);
+ 	}
+ 	// The rubble's colour from World's heap records (docs/rendering/pending/rubble-colour): the tiles carry its height (WorldStore.rubbleAt) in
+-	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (2) units; with the records on, S.rubble's strip is empty.
+-	v_rubble = max(v_rubble, (255.0 - floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5)) * 2.0);
++	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (3) units; with the records on, S.rubble's strip is empty. Under 128 the
++	// channel is what the marks dug instead, in DUG_STEP (4) units (crater bands).
++	float ia = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5);
++	v_rubble = max(v_rubble, ia >= 128.0 ? (255.0 - ia) * 3.0 : 0.0);
+ 	h += bw0;
+ 	v_dent += bw0;
++	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0);
+ 	if (cb_n > 0) {
+ 		// A new bowl's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held).
+ 		bool bany;
+diff --git a/render/tools/ground_marks_check.gd b/render/tools/ground_marks_check.gd
+index c8482b5..2d0eeeb 100644
+--- a/render/tools/ground_marks_check.gd
++++ b/render/tools/ground_marks_check.gd
+@@ -10,6 +10,9 @@ extends SceneTree
+ ## 6. read only: the store's hash and count are the same after the table is read as before;
+ ## 7. chart: gm_place's twin gives a 60-unit step within CHART_SPREAD of 60 anywhere on a face (the equal-angle cube's own spread, most at
+ ##    its corners), no jump inside a face, a cut at the face's edge, one cell for one place; and the shader's chart reads no camera, frame or clock.
++## 8. crater bands (docs/rendering/pending/crater-bands; Art's crater-wall-bands.md): the layers' table holds Art's four tones for each of the
++##    table's biomes in its palette column (a city's and a village's paved), and its band depths (mountains' thin soil); the layers by depth and
++##    height go as Art's rule has them; a tile node's fourth byte carries what the marks dug (or the rubble) and reads back within a step.
+ ##   godot --headless --path . --script res://render/tools/ground_marks_check.gd [-- --negative-control]
+ ## --negative-control: one row's number spoiled after it is written, and the made clocks forgotten before the rollback: rows 2 and 5 fail (exactly 2).
+ 
+@@ -239,6 +242,37 @@ func _run() -> void:
+ 		if body.find(w) >= 0:
+ 			reads_cam = true
+ 	_ok(a0 >= 0 and worst <= CHART_SPREAD and faces_cut and steady and not reads_cam, "chart: a 60-unit step is 60 within %.0f%% (at most %.0f%%, an equal-angle cube's own spread, most at a face's corners), the face's edge cuts, one place one cell, no jump, no camera read (%s)" % [worst * 100.0, CHART_SPREAD * 100.0, str(not reads_cam)])
++	# 8. crater bands: Art's table, the layers' rule, the node byte
++	var cb_tex: Image = RenderCraterBands.texture().get_image()
++	var cb_tb: Dictionary = RenderCraterBands.data().get("tones", {})
++	var cb_bad: Array = []
++	for nm in cb_tb:
++		var ids: Array = [RenderBiomeLook.CITY, RenderBiomeLook.VILLAGE] if nm == "paved" else [RenderBiomeLook.id_of(String(nm))]
++		for id in ids:
++			if nm != "paved" and RenderBiomeLook.name_of(id) != String(nm):
++				cb_bad.append("%s: no palette column" % nm)
++				continue
++			for j in range(4):
++				var want: Color = Color(String(cb_tb[nm][j]))
++				var got: Color = cb_tex.get_pixel(j, id)
++				if absf(got.r - want.r) + absf(got.g - want.g) + absf(got.b - want.b) > 1.0e-4:
++					cb_bad.append("%s %d" % [nm, j])
++	var bm: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("mountains"))
++	var bp: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("plains"))
++	_ok(cb_bad.is_empty() and cb_tb.size() == 15 and bm.r == 10.0 and bm.g == 30.0 and bp.r == 24.0 and bp.g == 90.0, "crater bands: Art's four tones for the table's %d rows (the paved for the city and the village) in their palette columns, plains' bands 24 and 90, mountains' 10 and 30 (%s)" % [cb_tb.size(), str(cb_bad)])
++	var pl: int = RenderBiomeLook.id_of("plains")
++	var mo: int = RenderBiomeLook.id_of("mountains")
++	var lay: Array = [RenderCraterBands.band_at(pl, 7.0, 30.0), RenderCraterBands.band_at(pl, 20.0, 30.0), RenderCraterBands.band_at(pl, 60.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 90.0), RenderCraterBands.band_at(mo, 20.0, 30.0), RenderCraterBands.band_at(mo, 40.0, 30.0), RenderCraterBands.band_at(pl, 88.0, 30.0, 6.0)]
++	_ok(lay == [-1, 0, 1, 2, 3, 1, 2, 1], "crater bands: 7 under is the ground, 20 topsoil, 60 subsoil, 120 rock A at 30 high and B at 90; mountains' 20 subsoil and 40 rock; an edge stepped up 6 keeps 88 in the subsoil (%s)" % str(lay))
++	var rt: Array = []
++	for pair in [[150.0, 0.0], [0.0, 40.0], [300.0, 12.0], [5.0, 1.5], [0.0, 0.0], [900.0, 0.0], [0.0, 900.0]]:
++		var a: int = RenderTileField._mark_byte(pair[0], pair[1])
++		var rub: float = (255.0 - a) * RenderTileField.RUB_STEP if a >= 128 else 0.0
++		var dg: float = (128.0 - a) * RenderTileField.DUG_STEP if a < 128 else 0.0
++		rt.append([a, rub, dg])
++	var rt_ok: bool = absf(rt[0][1] - 150.0) <= 1.5 and rt[0][2] == 0.0 and absf(rt[1][2] - 40.0) <= 2.0 and rt[1][1] == 0.0 and absf(rt[2][2] - 12.0) <= 2.0 and rt[2][1] == 0.0
++	rt_ok = rt_ok and absf(rt[3][1] - 5.0) <= 1.5 and rt[3][2] == 0.0 and rt[4][0] == 255 and rt[5][0] == 128 and rt[6][0] == 0
++	_ok(rt_ok, "crater bands: a node's fourth byte reads back 150 of rubble, 40 dug, dug over rubble where both, under half a step dug as rubble, 255 for nothing, and both ends held (%s)" % str(rt))
+ 	print("GROUND MARKS: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+ 

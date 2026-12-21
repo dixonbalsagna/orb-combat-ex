@@ -64,6 +64,8 @@ var flashcap: FlashCapture = null     # Tools' capture hook (--flashcap, on the 
 static var render_scale: float = 1.0      # the 3D render scale (_render_scale): lower on a phone
 var _build_queue: Array = []             # the boot's pane build still to run (_step_build): _match_built's steps
 var _build_phase: String = ""            # the loading screen's phase while they run (the sim's last)
+var _build_boot: bool = false             # ... the queue is the boot's first match (it compiles the panes' programs when done)
+var _build_total: int = 0                 # ... the steps queued, for build_share
 var boot: RenderBoot = null             # the boot's compile, spread over frames (render/core/boot.gd); null once it is done
 var _crumb_at: String = ""             # the last stage said to the page's freeze breadcrumbs (_crumb)
 var cam_pitch: float = 0.0          # the cameras' pitch in degrees (Alt+F9), unless the rig's frame carries its own
@@ -304,6 +306,7 @@ func _ready() -> void:
 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
 	if host != null:
 		host.vfx.ground_cracks = RenderGroundCracks.on   # VFX's ground-crack-gate: its crack strips are off while the ground draws its own
@@ -311,6 +314,8 @@ func _ready() -> void:
 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
+	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
@@ -383,9 +388,42 @@ func all_panes() -> Array:
 	return panes + [inset] if inset != null else panes
 
 
+## The players' auras (VFX's aura-choice, docs/vfx/aura-choice.md): at a match's start this PC's player wears the card's choice
+## (ui_hud.aura_of) and, in a network match, the friend wears the one their hello carried (host.peer_aura; Netcode's). A choice is
+## {"pattern", "colour"} or {} for the fighter's own glow; VFX cleans it. Drawn only: never the sim's. Guarded: nothing until those land.
+func _wear_auras() -> void:
+	var lp: Script = VfxLookProfile
+	if not lp.has_method("wear") or not ui_hud.has_method("aura_of") or not UiData.feature("aura_pick"):
+		return   # (with the card off, a fighter nobody dresses keeps the trial's look, as VFX's contract has it)
+	var mine_slot: int = int(host.call("local_slot")) if host.has_method("local_slot") else 0
+	var mine: Dictionary = ui_hud.call("aura_of", 0)
+	lp.call("wear", mine_slot, str(mine.get("pattern", "")), str(mine.get("colour", "")))
+	var theirs = host.call("peer_aura") if host.has_method("peer_aura") else null
+	if theirs is Dictionary:   # the friend's hello carried a choice ({} their own glow)
+		lp.call("wear", 1 - mine_slot, str(theirs.get("pattern", "")), str(theirs.get("colour", "")))
+
+
+## ... and all taken off as a match is left for the next one.
+func _take_off_auras() -> void:
+	var lp: Script = VfxLookProfile
+	if lp.has_method("take_off_all"):
+		lp.call("take_off_all")
+
+
+## Controls' D-pad Up presses since the last frame (InputHub.take_view_events, w13-target-clicks): a tap opens the partner strip (UI's
+## SplitView.partner_tap; a hold is the camera's, when the ring work lands). Both ends guarded: nothing until their parks land.
+func _view_events() -> void:
+	if not host.hub.has_method("take_view_events"):
+		return
+	for e in host.hub.take_view_events():
+		if str((e as Dictionary).get("kind", "")) == "tap" and split_view != null and split_view.has_method("partner_tap"):
+			split_view.partner_tap()
+
+
 ## A new match. setup: additions to the match setup; left out, the game's own (_match_setup), and the host files the
 ## opening it composes in the session's intro memory.
 func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
+	_take_off_auras()
 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
 	var own: bool = not (setup is Dictionary)
 	var su: Dictionary = _match_setup(seed) if own else setup
@@ -395,6 +433,16 @@ func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
 	host.new_match(seed, ai, RenderTileGround.setup_of(su) if RenderTileGround.on else su, own)
 	if host.loading():
 		ui_hud.show_loading(host.load_phase(), host.load_progress())   # frame() steps the load; the match is built when it is made (_match_built)
+		return
+	if not manual and flashcap == null:
+		# The stepped build: a planet made ahead (the menu makes it while the player chooses) has its match built a few steps a frame too
+		# (_step_build; frame() holds the sim until the last), and the boot compiles when it's done, as it did after the whole build.
+		_build_queue = _match_built_steps()
+		_build_total = _build_queue.size()
+		_build_boot = boot != null
+		_build_phase = "match"
+		ui_hud.show_loading(_build_phase, 1.0)
+		_step_build()
 		return
 	_match_built()
 	if boot != null:
@@ -431,6 +479,9 @@ func _mb_begin() -> bool:
 	var fl: Array = UiSimBridge.fighters(host.S)
 	ui_hud.setup(fl[0], fl[1])
 	barks = NarrativeBarks.make(host.S, host.setup_used)
+	if host.hub.has_method("set_target_clicks_live"):
+		host.hub.set_target_clicks_live(host.S.hordeOn or host.other_count() > 0)   # Controls' clicks (w13-target-clicks): more than one enemy to pick
+	_wear_auras()
 	return true
 
 
@@ -497,6 +548,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_ai_part())
 	su.merge(_slots_part())
 	su.merge(_horde_part())
+	su.merge(_waves_part())
 	return su
 
 
@@ -509,6 +561,16 @@ var _size_picked: String = ""   # the menu's size row at the last Start (World's
 
 func _ai_part() -> Dictionary:
 	return {"aiLevel": _ai_level} if _ai_level != "" else {}
+
+
+## The host's Waves row (UI's waves-row; Game Design's rulings-2026-12-20 section 4): how many waves a Pile-On run has, 1 to 12, from the
+## menu's choice ("waves" in its config), part of every Pile-On's setup after the menu has run (Encounter reads it under play.hostWaves). 0 until
+## a menu with the row has run: the setup then names none, as before.
+var _waves: int = 0
+
+
+func _waves_part() -> Dictionary:
+	return {"waves": clampi(_waves, 1, 12)} if _waves > 0 and _horde else {}
 
 
 func _horde_part() -> Dictionary:
@@ -796,6 +858,19 @@ func _step_load() -> void:
 			# still up with its bar full (it never goes back); then the compile (_step_build). A match that loads while the
 			# boot compiles is built whole below: its programs are the ones being compiled.
 			_build_queue = _match_built_steps()
+			_build_total = _build_queue.size()
+			_build_boot = true
+			_build_phase = phase
+			ui_hud.show_loading(_build_phase, 1.0)
+			_step_build()
+		elif not manual and flashcap == null:
+			# The stepped build (docs/rendering/pending/stepped-build): any match that loads is built the same way, a few steps a frame, the
+			# loading screen up with its bar full and the sim held until the last step (frame()). Built whole in one frame, a big planet's
+			# match held the old PC still for seconds, and a network join outlasted the link's timeout (Orb's LAN test). A tool that drives
+			# frames itself (manual) still has it built at once.
+			_build_queue = _match_built_steps()
+			_build_total = _build_queue.size()
+			_build_boot = false
 			_build_phase = phase
 			ui_hud.show_loading(_build_phase, 1.0)
 			_step_build()
@@ -817,8 +892,16 @@ func _step_build() -> void:
 	if not _build_queue.is_empty():
 		return
 	ui_hud.hide_loading()
-	if boot != null:
+	if boot != null and _build_boot:
 		boot.compile(all_panes(), pane.get_world_3d())
+
+
+## How far the match's build has got while its steps run, 0 to 1 (the steps done over those queued), or -1 with none running: for
+## Netcode's lan_build_progress, so a joiner's bar keeps moving through the build.
+func build_share() -> float:
+	if _build_queue.is_empty():
+		return -1.0
+	return 1.0 - float(_build_queue.size()) / float(maxi(_build_total, 1))
 
 
 ## The 3D render scale: RenderLook.TOUCH_3D_SCALE on the web with a coarse pointer (a phone or a tablet; a laptop's
@@ -937,6 +1020,7 @@ func frame(delta: float) -> void:
 	var t1: int = Time.get_ticks_usec()
 	_sync_players()
 	ui_hud.refusals(host.hub.take_refusals())   # the presses the game let go of this frame (Controls' refusals), for UI's word at the edge (docs/ui/hud-spec.md section 85)
+	_view_events()
 	render_view(host.alpha())
 	ui_hud.advance(0.0 if host.paused else delta)
 	# Audio's warm-up takes its quiet budget while nothing is being played: the sim held, or a notice, a card, the start
@@ -1521,6 +1605,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	_planet_next = planet_part(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
 	_horde = str(cfg.get("mode", "")) == "horde"
+	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if bool(cfg.get("intros", true)):
@@ -1529,6 +1614,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 		var su := _planet_setup()
 		su.merge(_ai_part())
 		su.merge(_slots_part())
+		su.merge(_waves_part())
 		su.merge(_horde_part())
 		start_match(sd, ai, su)
 	_planet_next = {}
@@ -1558,6 +1644,8 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	_planet_next = planet_part(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+	if cfg.has("waves"):
+		_waves = int(cfg["waves"])
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
@@ -1930,8 +2018,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of

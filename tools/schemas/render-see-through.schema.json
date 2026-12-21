@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-see-through",
+  "title": "render.see-through/1",
+  "description": "data/render/see-through.json: Rendering's switch for buildings in the way (render/core/see_through.gd). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "enabled", "lensClear"],
+  "properties": {
+    "schema": { "const": "render.see-through/1" },
+    "enabled": { "type": "boolean" },
+    "lensClear": { "type": "number", "minimum": 0 }
+  }
+}

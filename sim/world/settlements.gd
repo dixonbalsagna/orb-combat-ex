@@ -304,6 +304,15 @@ static func assignPeople(out: Array, popShare: float) -> void:
 ## Generate settlement s (an entry of data().settlements). Returns {"buildings": Array of Dictionary, "span": [a, b],
 ## "districts": Array of {name, look, a, b, avenues: [[x0, x1], ...]}, "rejected": int}. A building is {x, w, d, h, kind,
 ## shape, row, z, district, landmark, seed, floors, maxhp, pop}. It changes nothing in S.
+## A building's height, floors and hit points from what it is: its height held to a small planet's play height (sizes.json maxBuildingShare; medium's are as they were), the floors that height makes, and the hit points of that
+## many units. generate ends with it on every building, and WorldPlan.oneSet again on a landmark that went back to the plain building it was.
+static func sizeUp(b: Dictionary) -> void:
+	b.h = WorldPlanetSize.capHeight(b.h)
+	b.floors = WorldBrunt.floorCount(b.h)
+	var h0: float = b.h / SimConst.WS
+	b.maxhp = h0 * (6.0 if b.kind == "tower" else 3.0) * b.hp_mult
+
+
 static func generate(S: SimState, s: Dictionary) -> Dictionary:
 	var WS: float = SimConst.WS
 	var sp: Array = span(S, s)
@@ -437,6 +446,7 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				var b2: Dictionary = out[best]
 				if not is_nan(shift_x):
 					b2.x = shift_x
+				b2["was"] = {"shape": b2.shape, "h": b2.h, "w": b2.w, "d": b2.d, "kind": b2.kind, "hp_mult": b2.hp_mult, "pop_mult": b2.pop_mult}   # what it was before it became the landmark (WorldPlan.oneSet)
 				b2.landmark = li
 				b2.shape = lm.shape
 				b2.h = float(lm.height_bh) * BH
@@ -464,10 +474,7 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 		di += 1
 	assignPeople(out, float(s.pop_share))
 	for b in out:
-		b.h = WorldPlanetSize.capHeight(b.h)   # a small planet's buildings stay under its play height (sizes.json maxBuildingShare; medium's are as they were)
-		b.floors = WorldBrunt.floorCount(b.h)
-		var h0: float = b.h / WS
-		b.maxhp = h0 * (6.0 if b.kind == "tower" else 3.0) * b.hp_mult
+		sizeUp(b)
 	out.sort_custom(func(p, q): return p.x < q.x or (p.x == q.x and p.row < q.row))
 	return {"buildings": out, "span": sp, "districts": dinfo, "rejected": rejected}
 

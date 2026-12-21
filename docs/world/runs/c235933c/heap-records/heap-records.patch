@@ -1,0 +1,585 @@
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index a3bbdc9a..0c4d7545 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -25,6 +25,8 @@
+     "flatten": true,
+     "flattenFade": 1.45,
+     "cutOnly": false,
++    "heapRecords": false,
++    "_heapRecords": "On: a fallen house's rubble is a record at its planet point (round, from any row, clear of standing neighbours), not a mark on the strip, so it stays by its house when the course turns. Overlapping heaps take the taller; a later crater removes what lies in its bowl. Folded into a replay's data hash when on. docs/world/heaps-as-records.md",
+     "_cutOnly": "Orb, 2026-12-18: the old craters are the ground's new base level. On: a crater's level floor only cuts (the low side of a slope is not filled, and a further crater never raises ground already dug) and a newer rim is not laid inside an older bowl. A read, not a record; folded into a replay's data hash when on. docs/world/crater-new-base.md"
+   },
+   "classes": {
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 60c857de..f17bceda 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -163,6 +163,8 @@ static func dataHash() -> String:
+ 	if WorldCraters.on():
+ 		h.text("biomes.craters")
+ 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
++	if WorldCraters.globeHeapRecords():
++		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
+ 	if WorldCraters.globeCutOnly():
+ 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
+ 	return h.hex()
+@@ -343,12 +345,20 @@ static func _g(a: String, b: String) -> float:
+ 
+ # ===================================================================== the surface
+ 
++## The rubble the store's heap records put on the line at strip x (heaps as records; 0 with the switch off, when S.rubble holds the heaps).
++static func _recordRubble(S: SimState, x: float) -> float:
++	if not WorldCraters.globeHeapRecords() or S.frame == null:
++		return 0.0
++	SimField.pointAt(S, x)
++	return WorldStore.rubbleAt(S, SimField.ox, SimField.oy, SimField.oz)
++
++
+ ## The surface class of the ground at x, by priority: rubble heap, paving (inside a paved biome and not dug), the biome's own.
+ static func surfaceAt(S: SimState, x: float) -> String:
+ 	if _colSurfKey != WorldBiomes.worldId or _colSurf.size() != SimConst.NC:
+ 		_buildSurf()
+ 	var col: int = int(floor(SimWrap.wrap(x) / SimConst.COL)) % SimConst.NC
+-	if S.rubble[col] >= K_RUBBLE_MIN:
++	if S.rubble[col] >= K_RUBBLE_MIN or _recordRubble(S, x) >= K_RUBBLE_MIN:
+ 		return "rubble"
+ 	if S.aftermath.size() > 0:   # a beam's strip (glaze, ember, crust) is rock (after.gd)
+ 		var al: String = WorldAfter.surfaceAt(S, x)
+@@ -879,7 +889,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
+ 	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR:
+ 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
+-		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0:
++		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
+ 			cause = "heap"
+ 		elif _nearRim(S, b.x):
+ 			cause = "lip"             # a crater's lip
+@@ -1461,7 +1471,7 @@ static func slideObstacle(S: SimState, x: float, z: float, dir: float, dist: flo
+ 		var rise: float = (g - gprev) / COL
+ 		if rise > K_WALL:
+ 			var col: int = int(floor(xk / COL)) % SimConst.NC
+-			var kind: String = "heap" if S.rubble[col] > 0.0 else ("rim" if _nearRim(S, xk) else "wall")
++			var kind: String = "heap" if S.rubble[col] > 0.0 or _recordRubble(S, xk) > 0.0 else ("rim" if _nearRim(S, xk) else "wall")
+ 			return {"hit": true, "d": float(k) * COL, "x": xk, "kind": kind, "rise": rise}
+ 		gprev = g
+ 	return {"hit": false, "d": dist}
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index b68a829c..cc28f938 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -47,6 +47,7 @@ static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing
+ static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
+ static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
+ static var G_CUT_ONLY: bool = false     # ... and only ever cut: nothing is raised to the level, and a newer crater's rim is not laid inside an older bowl (globe.cutOnly; docs/world/crater-new-base.md)
++static var G_HEAPS: bool = false        # a fallen house's rubble is a record at its planet point, not the strip's (globe.heapRecords; docs/world/heaps-as-records.md)
+ static var G_SETTLE_G: bool = false   # grooves (trenches, scars) settle to the angle of repose too: off until step 3 (trench widths by force), see globe-step2.md
+ 
+ 
+@@ -135,6 +136,18 @@ static func setCutOnly(on_: bool) -> void:
+ 	G_CUT_ONLY = on_
+ 
+ 
++static func globeHeapRecords() -> bool:
++	if not _loaded:
++		_load()
++	return G_HEAPS
++
++
++static func setHeapRecords(on_: bool) -> void:
++	if not _loaded:
++		_load()
++	G_HEAPS = on_
++
++
+ static func globeFlattenFade() -> float:
+ 	if not _loaded:
+ 		_load()
+@@ -223,6 +236,7 @@ static func _load() -> void:
+ 	G_FLATTEN = false
+ 	G_FLATTEN_FADE = 1.45
+ 	G_CUT_ONLY = false
++	G_HEAPS = false
+ 	G_SETTLE_G = false
+ 	T_ON = false
+ 	T_E = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])
+@@ -297,6 +311,7 @@ static func _load() -> void:
+ 		G_SETTLE = bool(j.globe.get("settle", true))
+ 		G_FURROW = bool(j.globe.get("furrow", false))
+ 		G_CUT_ONLY = bool(j.globe.get("cutOnly", false))
++		G_HEAPS = bool(j.globe.get("heapRecords", false))
+ 		G_FLATTEN = bool(j.globe.get("flatten", false))
+ 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
+ 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+diff --git a/sim/world/landmarks.gd b/sim/world/landmarks.gd
+index cede2e65..1071edc1 100644
+--- a/sim/world/landmarks.gd
++++ b/sim/world/landmarks.gd
+@@ -211,7 +211,7 @@ static func _sync(S: SimState, P: WorldPlanet.Planet) -> bool:
+ 		return false
+ 	if frozen and _cTop.size() == P.n and _cGround.size() == n:
+ 		return true
+-	var world: Array = [S.fieldRecs.size(), WorldCraters.globeFlatten(), WorldCraters.globeCutOnly(), WorldCraters.globeFloor(), WorldCraters.globeCeil()]
++	var world: Array = [S.fieldRecs.size(), WorldCraters.globeFlatten(), WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), WorldCraters.globeFloor(), WorldCraters.globeCeil()]
+ 	var sn: int = int(S.storeN)
+ 	var cn: int = _cStore.size() / WorldStore.STRIDE
+ 	var all: bool = _cTop.size() != P.n or _cGround.size() != n or world != _cWorld or h.g != _cGen
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index d88f1f30..7d1fbce2 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -34,6 +34,7 @@ const BOX: float = 1024.0            # the grid's box, in units
+ const NEAR: float = 128.0            # the picture's reads: a box of this size inside a grid box keeps the short list of the records that can reach it (_near); it divides BOX
+ const NEAR_MIN: int = 8              # ... where the grid box holds more than this many
+ const CULL_MIN: int = 8              # a box's list longer than this is cut down by distance before a scan reads its records (_pick)
++const HEAP_DUG: float = 1.2           # a later bowl removes a heap inside its lip and eases it back by this many radii (heaps as records)
+ const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
+ const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
+ 
+@@ -397,6 +398,56 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
+ 	return got
+ 
+ 
++## The height of the tallest heap at a point, each removed by any later crater whose bowl holds the point (gone inside the lip, easing back by HEAP_DUG radii). heaps: index and height, pairs; bowlsHere: index and u, pairs.
++static func _tallest(heaps: Array, bowlsHere: Array) -> float:
++	var best: float = 0.0
++	for i in range(0, heaps.size(), 2):
++		var f: float = 1.0
++		for j in range(0, bowlsHere.size(), 2):
++			if int(bowlsHere[j]) > int(heaps[i]):
++				var t: float = clampf((float(bowlsHere[j + 1]) - 1.0) / (HEAP_DUG - 1.0), 0.0, 1.0)
++				f = minf(f, t * t * (3.0 - 2.0 * t))
++		best = maxf(best, float(heaps[i + 1]) * f)
++	return best
++
++
++## The rubble at a unit direction from the store's heap records, as heightDelta lays it (0 with the switch off: the strip's S.rubble holds the heaps then). Its box's list is cut down by distance as a scan's is (_pick).
++static func rubbleAt(S, qx: float, qy: float, qz: float) -> float:
++	if not WorldCraters.globeHeapRecords() or int(S.storeN) == 0:
++		return 0.0
++	var R: float = _R()
++	var ent: Dictionary = _index(S)
++	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
++	if not ent.grid.has(key):
++		return 0.0
++	var lst: PackedInt32Array = ent.grid[key]
++	if lst.size() > CULL_MIN and not noCull:
++		lst = _pick(_cull(S, ent, key, lst), qx, qy, qz)
++	var sup: Dictionary = ent.sup
++	var heaps: Array = []
++	var bowlsHere: Array = []
++	for k in lst:
++		if not sup.is_empty() and sup.has(k):
++			continue
++		var o: int = k * STRIDE
++		var kd: int = int(S.store[o])
++		if kd != KIND_HEAP and kd != KIND_CRATER and kd != KIND_MERGE:
++			continue
++		var dx: float = (qx - S.store[o + 1]) * R
++		var dy: float = (qy - S.store[o + 2]) * R
++		var dz: float = (qz - S.store[o + 3]) * R
++		var u: float = sqrt(dx * dx + dy * dy + dz * dz) / S.store[o + 4]
++		if kd == KIND_HEAP:
++			if u < 1.0:
++				var th: float = 1.0 - u * u
++				heaps.append(k)
++				heaps.append(S.store[o + 5] * th * th)
++		elif u < HEAP_DUG:
++			bowlsHere.append(k)
++			bowlsHere.append(u)
++	return 0.0 if heaps.is_empty() else _tallest(heaps, bowlsHere)
++
++
+ ## ===================================================================== the cull
+ ## A box's records as a scan needs them to say which can reach a point: each one's place (a segment's middle) and the square of its reach, in the unit sphere's own units, packed in the list's order (cracks left out: they
+ ## add no height). A scan reads in full only those that pass (_pick): a record left out adds exactly nothing at the point, by each kind's own test in _sum, so the bits are the same. Kept in the index by box, carried on
+@@ -514,6 +565,9 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 	var lift: float = 0.0
+ 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
+ 	var inBowl: bool = false
++	var recs: bool = WorldCraters.globeHeapRecords()   # heaps as records (craters.json globe.heapRecords): the tallest stands for those that overlap, and a later bowl removes one
++	var heaps: Array = []    # [index, height here] of each heap at this point
++	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
+ 	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
+ 	var noSup: bool = sup.is_empty()
+ 	for k in lst:
+@@ -536,6 +590,9 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 		var d: float = sqrt(dx * dx + dy * dy + dz * dz)
+ 		if kd == KIND_CRATER or kd == KIND_MERGE:
+ 			var u: float = d / st[o + 4]
++			if recs and u < HEAP_DUG:
++				bowlsHere.append(k)
++				bowlsHere.append(u)
+ 			if u < 2.0:
+ 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
+ 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+@@ -550,12 +607,18 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 			var uh: float = d / st[o + 4]
+ 			if uh < 1.0:
+ 				var th: float = 1.0 - uh * uh
+-				sum += st[o + 5] * th * th
++				if recs:
++					heaps.append(k)
++					heaps.append(st[o + 5] * th * th)
++				else:
++					sum += st[o + 5] * th * th
+ 		else:
+ 			var us: float = d / st[o + 4]
+ 			if us < 1.0:
+ 				var ts: float = 1.0 - us * us
+ 				groove = minf(groove, -st[o + 5] * ts * ts)
++	if not heaps.is_empty():
++		sum += _tallest(heaps, bowlsHere)
+ 	# (combine: the lower of the groove and the marks alone left a cliff as high as the rim at the groove's edge, where the groove (about 0) took over from a rim (up to 0.4 of a bowl's depth).)
+ 	if not fks.is_empty() and "planetRing" in S:   # (a bare record state, with no planet field to level to, keeps the bowls alone) the level floor: the ground there is the ground at the crater's centre, not the hills under the bowl (delta = w x (the centre's ground - the ground here); the bowl's profile is already in sum)
+ 		var fw: float = 0.0   # where bowls overlap the floor is the weights' mean of their centres' ground, at the largest weight: continuous where one bowl's hold gives way to another's (it was the strongest bowl's alone, a step at the changeover)
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index b1fead46..60216af5 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -659,6 +659,8 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
+ ## and is relaxed to the angle of repose. Inside a fresh bowl it is capped so it never quietly rebuilds the crater. Returns the
+ ## crest height (the cosmetic heap for a deeper row).
+ static func _heap(S: SimState, b) -> float:
++	if WorldCraters.globeHeapRecords() and WorldCrater._globeLive(S) and not S.depthOn:
++		return _heapRecord(S, b)
+ 	if not S.depthOn or S.deformZ.is_empty():
+ 		return _heapRow(S, b, false)
+ 	# T: the heap goes on the rows strictly inside the footprint's depth interval (never on a street's row, so a carriageway stays
+@@ -675,6 +677,44 @@ static func _heap(S: SimState, b) -> float:
+ 	return H
+ 
+ 
++## Heaps as records (craters.json globe.heapRecords; docs/world/heaps-as-records.md): the fallen house's rubble at its own planet point, so it turns with the planet under the line. The same size as the strip's mound (as wide as the
++## house each way from its middle, the crest a share of its height, never steeper than RUBBLE_SLOPE, low inside a fresh bowl), round, and from any row. Its radius stops at the nearest standing building's footprint, so no
++## neighbour is lifted; with no room, no heap. Returns the crest height.
++## Sizes are on the ground, not on the strip map, where a width along the line covers cos(z / R) of the ground it says: the house's true width is its width x that cosine at where it was laid (frame0, as SimBox.footIn reads it),
++## and a neighbour's clearance along the line is narrowed the same way at the house's depth now.
++static func _heapRecord(S: SimState, b) -> float:
++	var q: PackedFloat64Array = S.bDir
++	var i: int = b.idx
++	var radius: float = RUBBLE_SPILL * b.w * _mapCos(S, i)
++	var zc: float = maxf(SimDetMath.cos(b.z / SimField.R), 0.1)
++	for j in near(S, b.x, (radius + maxf(MAX_HALF_W, WorldSettle.widestDiag() + 8.0)) / zc):   # (in the strip's own units: a far neighbour's map width is wider than its true one)
++		var o = S.buildings[j]
++		if j == i or not o.alive or o.fmask == 0:
++			continue
++		var dx: float = maxf(0.0, absf(SimWrap.sdx(b.x, o.x)) - SimBox.halfX(o)) * zc
++		var dz: float = maxf(0.0, absf(o.z - b.z) - SimBox.halfZ(o))
++		radius = minf(radius, sqrt(dx * dx + dz * dz))
++	var H: float = minf(clampf(RUBBLE_H_FRAC * b.h, RUBBLE_MIN, RUBBLE_MAX), RUBBLE_SLOPE * radius / RUBBLE_CREST_K)
++	if 3 * i + 2 >= q.size():
++		return H
++	var here: float = WorldStore.heightDelta(S, q[3 * i], q[3 * i + 1], q[3 * i + 2])
++	if here < -0.5 * H:
++		H = minf(H, RUBBLE_BOWL_CAP * (-here))
++	if radius < 0.5 * BH or H <= 0.0:
++		return maxf(H, 0.0)
++	WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1)
++	return H
++
++
++## How much of its strip-map width a building covers on the ground: cos of its angle from the first line (frame0), where the map was laid; its depth is true already. 1 with no frame or no planet point.
++static func _mapCos(S: SimState, i: int) -> float:
++	var f0 = S.frame0
++	if f0 == null or 3 * i + 2 >= S.bDir.size():
++		return 1.0
++	var a: float = S.bDir[3 * i] * (f0.ty * f0.pz - f0.tz * f0.py) + S.bDir[3 * i + 1] * (f0.tz * f0.px - f0.tx * f0.pz) + S.bDir[3 * i + 2] * (f0.tx * f0.py - f0.ty * f0.px)
++	return sqrt(maxf(0.0, 1.0 - a * a))
++
++
+ static func _heapRow(S: SimState, b, anyRow: bool) -> float:
+ 	var NC: int = SimConst.NC
+ 	var COL: float = SimConst.COL
+diff --git a/sim/world/tools/heap_records_check.gd b/sim/world/tools/heap_records_check.gd
+new file mode 100644
+index 00000000..05655559
+--- /dev/null
++++ b/sim/world/tools/heap_records_check.gd
+@@ -0,0 +1,227 @@
++extends "res://sim/world/tools/check_base.gd"
++## Rubble heaps as planet records (craters.json globe.heapRecords; docs/world/heaps-as-records.md). Ends on "HEAP RECORDS: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/heap_records_check.gd [-- --negative-control]
++## Off: a felled house lays its heap on the strip, as before. On: it lays one record at its own planet point, which stays there when the course turns; no standing neighbour is lifted; overlapping heaps take the taller;
++## a later crater removes what lies in its bowl; the surface reads as rubble; the switch is in a replay's data hash. The negative control leaves the switch off in the "on" rows: they must fail.
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _mk(on: bool) -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	WorldCraters.setHeapRecords(on and not control)
++	return S
++
++
++## Standing houses with room about them, nearest the fighter first.
++func _houses(S: SimState) -> Array:
++	var f = S.fighters[0]
++	var found: Array = []
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if b.alive and b.fmask != 0 and b.pop > 0.0 and b.w >= 200.0:
++			found.append([absf(SimWrap.sdx(f.x, b.x)) + absf(b.z), i])
++	found.sort_custom(func(p, q): return p[0] < q[0])
++	var out: Array = []
++	for p in found:
++		out.append(p[1])
++	return out
++
++
++func _q(S: SimState, i: int) -> Array:
++	return [S.bDir[3 * i], S.bDir[3 * i + 1], S.bDir[3 * i + 2]]
++
++
++## The made ground over the field at a planet point as the game has it: the store's marks there, and the strip's at the column the line now puts the point in.
++func _made(S: SimState, q: Array) -> float:
++	SimField.strip(S, q[0], q[1], q[2])
++	var col: int = int(floor(SimWrap.wrap(SimField.sx) / SimConst.COL)) % SimConst.NC
++	return WorldStore.heightDelta(S, q[0], q[1], q[2]) + S.deform[col]
++
++
++func _fell(S: SimState, i: int) -> void:
++	WorldStructures.collapse(S, S.buildings[i], S.fighters[0], "topple", S.buildings[i].x, 0.0)
++
++
++func _sum(a: PackedFloat32Array) -> float:
++	var s: float = 0.0
++	for v in a:
++		s += absf(v)
++	return s
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++
++	print("off: as before")
++	var A := _mk(false)
++	WorldCraters.setHeapRecords(false)
++	var n0: int = A.storeN
++	var fell: int = 0
++	for j in _houses(A):   # (a standing building anywhere across the strip pins its columns: in a dense town many falls add nothing)
++		if A.buildings[j].row <= 1.0:
++			_fell(A, j)
++			fell += 1
++		if _sum(A.rubble) > 0.0 or fell >= 60:
++			break
++	ok(A.storeN == n0 and _sum(A.rubble) > 0.0 and _sum(A.deform) > 0.0, "felled houses lay their heaps on the strip, no record (strip rubble %.0f after %d falls)" % [_sum(A.rubble), fell])
++	var h0: String = WorldContact.dataHash()
++
++	print("on%s" % (": the negative control leaves it off" if control else ""))
++	var S := _mk(true)
++	var i: int = _houses(S)[0]
++	var q: Array = _q(S, i)
++	var near_: Array = []
++	for j in range(S.buildings.size()):
++		var o = S.buildings[j]
++		if j != i and o.alive and o.fmask != 0 and absf(SimWrap.sdx(o.x, S.buildings[i].x)) < 900.0:
++			near_.append([j, WorldStore.heightDelta(S, S.bDir[3 * j], S.bDir[3 * j + 1], S.bDir[3 * j + 2])])
++	n0 = S.storeN
++	_fell(S, i)
++	var rec: bool = S.storeN == n0 + 1 and int(S.store[n0 * WorldStore.STRIDE]) == WorldStore.KIND_HEAP
++	ok(rec and _sum(S.rubble) == 0.0 and _sum(S.deform) == 0.0, "a felled house lays one heap record and nothing on the strip")
++	var crest: float = _made(S, q)
++	var radius: float = S.store[n0 * WorldStore.STRIDE + 4] if rec else 0.0
++	ok(crest > 30.0, "the heap stands where the house stood (%.0f high, %.0f radius, the house %.0f wide)" % [crest, radius, S.buildings[i].w])
++	var lifted: int = 0
++	for p in near_:
++		if absf(WorldStore.heightDelta(S, S.bDir[3 * p[0]], S.bDir[3 * p[0] + 1], S.bDir[3 * p[0] + 2]) - p[1]) > 0.01:
++			lifted += 1
++	ok(near_.size() > 0 and lifted == 0, "no standing neighbour is lifted (%d of %d)" % [lifted, near_.size()])
++	ok(WorldStore.rubbleAt(S, q[0], q[1], q[2]) >= WorldContact.K_RUBBLE_MIN, "the ground there reads as rubble (%.0f)" % WorldStore.rubbleAt(S, q[0], q[1], q[2]))
++	var pivot: float = S.fighters[0].x
++	SimSwing._applyTurn(S.frame, pivot, 30.0)
++	SimSwing._poses(S, true)
++	ok(absf(_made(S, q) - crest) < 0.01, "after the course turns 30 degrees the heap is where it was on the planet (%.0f, was %.0f)" % [_made(S, q), crest])
++
++	# a house far to the side of the first line: its heap is sized on the ground, not by its width on the strip map
++	var F := _mk(true)
++	var far: int = -1
++	var crowd: int = -1
++	var side: Array = []   # every standing building well to the side (the far towns' people sleep, so _houses doesn't list them)
++	for j in range(F.buildings.size()):
++		var bj = F.buildings[j]
++		if bj.alive and bj.fmask != 0 and cos(bj.z / SimField.R) < 0.8:
++			side.append(j)
++	for j in side:
++		if F.buildings[j].w < 150.0:
++			continue
++		var near_n: int = 0
++		for k in side:
++			if k != j and Vector3(F.bDir[3 * k] - F.bDir[3 * j], F.bDir[3 * k + 1] - F.bDir[3 * j + 1], F.bDir[3 * k + 2] - F.bDir[3 * j + 2]).length() * SimField.R < 2000.0:
++				near_n += 1
++		if near_n > crowd:
++			crowd = near_n
++			far = j
++	var fw: float = F.buildings[far].w
++	var co: float = cos(F.buildings[far].z / SimField.R)
++	var fn: int = F.storeN
++	var fnear: Array = []
++	for j in range(F.buildings.size()):
++		var o = F.buildings[j]
++		if j != far and o.alive and o.fmask != 0 and Vector3(F.bDir[3 * j] - F.bDir[3 * far], F.bDir[3 * j + 1] - F.bDir[3 * far + 1], F.bDir[3 * j + 2] - F.bDir[3 * far + 2]).length() * SimField.R < 2000.0:
++			fnear.append([j, WorldStore.heightDelta(F, F.bDir[3 * j], F.bDir[3 * j + 1], F.bDir[3 * j + 2])])
++	_fell(F, far)
++	var frec: bool = F.storeN == fn + 1
++	var fr_: float = F.store[fn * WorldStore.STRIDE + 4] if frec else 0.0
++	var flift: int = 0
++	for p in fnear:
++		if absf(WorldStore.heightDelta(F, F.bDir[3 * p[0]], F.bDir[3 * p[0] + 1], F.bDir[3 * p[0] + 2]) - p[1]) > 0.01:
++			flift += 1
++	ok(co < 0.8 and fnear.size() > 0 and frec and fr_ > 0.0 and fr_ <= fw * co + 0.5 and flift == 0, "a house far to the side (cos %.2f, %.0f wide on the map): its heap's radius %.0f is within its true width %.0f, and no neighbour is lifted (%d of %d)" % [co, fw, fr_, fw * co, flift, fnear.size()])
++
++	# two neighbours down: the taller, not the sum
++	var T := _mk(true)
++	var list: Array = _houses(T)
++	var a: int = list[0]
++	var b: int = -1
++	var best: float = 1.0e30
++	for j in list.slice(1):
++		var d: float = Vector2(SimWrap.sdx(T.buildings[a].x, T.buildings[j].x), T.buildings[j].z - T.buildings[a].z).length()
++		if d < best:
++			best = d
++			b = j
++	_fell(T, a)
++	_fell(T, b)
++	var qa: Array = _q(T, a)
++	var qb: Array = _q(T, b)
++	var peak: float = 0.0
++	for k in range(T.storeN):
++		if int(T.store[k * WorldStore.STRIDE]) == WorldStore.KIND_HEAP:
++			peak = maxf(peak, T.store[k * WorldStore.STRIDE + 5])
++	var most: float = 0.0
++	for k in range(41):
++		var t: float = float(k) / 40.0
++		var m: Array = WorldPlanet._unit([qa[0] * (1.0 - t) + qb[0] * t, qa[1] * (1.0 - t) + qb[1] * t, qa[2] * (1.0 - t) + qb[2] * t])
++		most = maxf(most, WorldStore.heightDelta(T, m[0], m[1], m[2]))
++	ok(b >= 0 and most > 30.0 and most <= peak + 0.01, "two neighbours down (%.0f apart): the ground between is no higher than the taller heap (%.0f of %.0f)" % [best, most, peak])
++
++	# many heaps under craters: the store's short cut (the cull and the batch reads) gives the same bits
++	var G := _mk(true)
++	var town: Array = _houses(G).slice(0, 40)
++	for j in town:
++		_fell(G, j)
++	for k in range(0, town.size(), 4):
++		var qk: Array = _q(G, town[k])
++		WorldStore.add(G, qk[0], qk[1], qk[2], 250.0, 60.0, 8.0, 1.0, 0, 0, 0.0, 0)
++	var at := PackedFloat64Array()
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 5
++	for k in range(2000):
++		var qk2: Array = _q(G, town[k % town.size()])
++		var m2: Array = WorldPlanet._unit([qk2[0] + rng.randf_range(-600.0, 600.0) / SimField.R, qk2[1] + rng.randf_range(-600.0, 600.0) / SimField.R, qk2[2] + rng.randf_range(-600.0, 600.0) / SimField.R])
++		at.append_array(PackedFloat64Array(m2))
++	var batchA: PackedFloat64Array = WorldStore.marksLessCarriedBatch(G, at)
++	var differ: int = 0
++	var rubble: int = 0
++	for k in range(at.size() / 3):
++		var x: float = at[3 * k]
++		var y: float = at[3 * k + 1]
++		var z: float = at[3 * k + 2]
++		var h: float = WorldStore.heightDelta(G, x, y, z)
++		var r: float = WorldStore.rubbleAt(G, x, y, z)
++		var one: float = WorldStore.marksLessCarried(G, x, y, z)
++		WorldStore.noCull = true
++		WorldStore.noNear = true
++		if WorldStore.heightDelta(G, x, y, z) != h or WorldStore.rubbleAt(G, x, y, z) != r or WorldStore.marksLessCarried(G, x, y, z) != one or batchA[k] != one:
++			differ += 1
++		WorldStore.noCull = false
++		WorldStore.noNear = false
++		if r > 0.0:
++			rubble += 1
++	ok(G.storeN >= 30 and rubble > 100 and differ == 0, "with %d records (heaps under craters) the short lists and the batch read the same bits as the whole box (%d of %d points differ; %d on rubble)" % [G.storeN, differ, at.size() / 3, rubble])
++
++	# a crater over a heap removes it
++	var U := _mk(true)
++	var c: int = _houses(U)[0]
++	_fell(U, c)
++	var qc: Array = _q(U, c)
++	var had: float = WorldStore.rubbleAt(U, qc[0], qc[1], qc[2])
++	WorldStore.add(U, qc[0], qc[1], qc[2], 600.0, 100.0, 0.0, 1.0, 0, 0, 0.0, 0)
++	var left: float = WorldStore.rubbleAt(U, qc[0], qc[1], qc[2])
++	ok(had > 30.0 and left == 0.0 and absf(WorldStore.heightDelta(U, qc[0], qc[1], qc[2]) + 100.0) < 0.5, "a later crater removes the heap in its bowl (%.0f before, %.0f after; the bowl's floor %.1f)" % [had, left, WorldStore.heightDelta(U, qc[0], qc[1], qc[2])])
++
++	# the landmarks' kept skylines take heap records in their stride
++	var M: Array = qc
++	var kept: Array = WorldLandmarks.inView(U, M, 300.0)
++	_fell(U, _houses(U)[0])
++	kept = WorldLandmarks.inView(U, M, 300.0)
++	WorldLandmarks.noCache = true
++	var walked: Array = WorldLandmarks.inView(U, M, 300.0)
++	WorldLandmarks.noCache = false
++	ok(kept == walked, "the landmarks' kept skylines answer as a fresh walk does after a fall")
++
++	WorldCraters.setHeapRecords(not control)
++	var h1: String = WorldContact.dataHash()
++	WorldCraters.setHeapRecords(false)
++	ok(h1 != h0 and WorldContact.dataHash() == h0, "the switch on is in a replay's data hash, and off it is as before")
++	print("HEAP RECORDS: %d check(s) failed%s" % [bad, " (negative control)" if control else ""])
++	end_check()
+diff --git a/sim/world/tools/heap_records_check.gd.uid b/sim/world/tools/heap_records_check.gd.uid
+new file mode 100644
+index 00000000..60527686
+--- /dev/null
++++ b/sim/world/tools/heap_records_check.gd.uid
+@@ -0,0 +1 @@
++uid://dgyfdwi2ps3h0
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index c0377359..0eb23ab3 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -72,6 +72,7 @@
+         "furrow": { "type": "boolean" },
+         "flatten": { "type": "boolean" },
+         "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
++        "heapRecords": { "type": "boolean", "description": "A fallen house's rubble is a store record at its planet point, not the strip's (docs/world/heaps-as-records.md). Optional, off." },
+         "cutOnly": { "type": "boolean", "description": "Craters only ever cut: the level floor lowers ground to the centre's level and never raises it (the deepest cut wins), and a newer crater's rim is not laid inside an older bowl (docs/world/crater-new-base.md). Optional, off." }
+       }
+     },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index d6271e0b..12f8c469 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -362,6 +362,15 @@
+       "path": ["globe", "cutOnly"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "heap_records",
++      "what": "The rubble of a knocked-down house now stays by the house when the course turns, and lies in a round mound where it stood.",
++      "owner": "World (docs/world/heaps-as-records.md); the EP's go, 2026-12-18",
++      "file": "data/biomes/craters.json",
++      "path": ["globe", "heapRecords"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index ba3238bd..8c619614 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -29,6 +29,7 @@
+     "store_near_rows_check",
+     "store_batch_check",
+     "strength_take_check",
++    "heap_records_check",
+     "planner_cost_rows_check",
+     "tier_ratio_check",
+     "upper_floor_check",
+@@ -158,6 +159,7 @@
+     "store_near_rows_check": 39,
+     "store_batch_check": 40,
+     "strength_take_check": 20,
++    "heap_records_check": 60,
+     "planner_cost_rows_check": 43,
+     "tier_ratio_check": 3,
+     "upper_floor_check": 18,

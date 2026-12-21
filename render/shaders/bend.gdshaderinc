@@ -25,6 +25,8 @@ uniform float globe_line = -80.0;
 uniform vec3 globe_band = vec3(-150.0, -30.0, 150.0);   // RenderLook.TILE_BAND: a building comes down as its front face goes from .x to .y of depth; past .z a small thing is gone
 uniform float globe_lead = 0.5;           // a near tower's roof: how far its near side leads, in its widest sides over its height (a rise of a quarter of its width across it)
 uniform float globe_base = 90.0;          // ... and what's left of it, in units
+uniform int st_on = 0;                    // see-through (RenderSeeThrough): every building stands; none is drawn nearer the lens than st_lens.y
+uniform vec2 st_lens = vec2(1166.0, 300.0);   // ... the lens's depth, and that distance
 uniform sampler2D globe_off : filter_nearest, repeat_enable;   // per column: drawn ground less the sim's, and the sim's
 
 // How far a thing has come toward the near line, 0 to 1. plan: its depth in the plan; now: its depth in the view; width: the ramp.
@@ -68,6 +70,13 @@ float globe_sag(vec3 w) {
 
 // A tower near the line: where its height goes as it comes round. a: its anchor, v: this vertex, foot and top: its own, wide: its widest side.
 float globe_tower(vec3 a, vec3 v, float foot, float top, float wide, float half_d) {
+	if (st_on > 0) {
+		// see-through (docs/rendering/pending/see-through): the band no longer brings a building down (Orb's playtest 3, 6, 17: it read as the
+		// building collapsing); one in the way is drawn see-through instead. Its front face nearer the lens than st_lens.y: not drawn, so the
+		// lens never stands inside its walls.
+		float reach0 = globe_view_z(a) + half_d;
+		return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;
+	}
 	// The band between the camera and the fight, at rest too: a building whose front face reaches it comes down, wherever its plan has it. A place laid
 	// anywhere on the planet has a plan that says nothing about where the fight is now. By its anchor and its depth, so it doesn't lean at rest.
 	float rest = smoothstep(globe_band.x, globe_band.y, globe_view_z(a) + half_d);

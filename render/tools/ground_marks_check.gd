@@ -10,6 +10,9 @@ extends SceneTree
 ## 6. read only: the store's hash and count are the same after the table is read as before;
 ## 7. chart: gm_place's twin gives a 60-unit step within CHART_SPREAD of 60 anywhere on a face (the equal-angle cube's own spread, most at
 ##    its corners), no jump inside a face, a cut at the face's edge, one cell for one place; and the shader's chart reads no camera, frame or clock.
+## 8. crater bands (docs/rendering/pending/crater-bands; Art's crater-wall-bands.md): the layers' table holds Art's four tones for each of the
+##    table's biomes in its palette column (a city's and a village's paved), and its band depths (mountains' thin soil); the layers by depth and
+##    height go as Art's rule has them; a tile node's fourth byte carries what the marks dug (or the rubble) and reads back within a step.
 ##   godot --headless --path . --script res://render/tools/ground_marks_check.gd [-- --negative-control]
 ## --negative-control: one row's number spoiled after it is written, and the made clocks forgotten before the rollback: rows 2 and 5 fail (exactly 2).
 
@@ -239,6 +242,37 @@ func _run() -> void:
 		if body.find(w) >= 0:
 			reads_cam = true
 	_ok(a0 >= 0 and worst <= CHART_SPREAD and faces_cut and steady and not reads_cam, "chart: a 60-unit step is 60 within %.0f%% (at most %.0f%%, an equal-angle cube's own spread, most at a face's corners), the face's edge cuts, one place one cell, no jump, no camera read (%s)" % [worst * 100.0, CHART_SPREAD * 100.0, str(not reads_cam)])
+	# 8. crater bands: Art's table, the layers' rule, the node byte
+	var cb_tex: Image = RenderCraterBands.texture().get_image()
+	var cb_tb: Dictionary = RenderCraterBands.data().get("tones", {})
+	var cb_bad: Array = []
+	for nm in cb_tb:
+		var ids: Array = [RenderBiomeLook.CITY, RenderBiomeLook.VILLAGE] if nm == "paved" else [RenderBiomeLook.id_of(String(nm))]
+		for id in ids:
+			if nm != "paved" and RenderBiomeLook.name_of(id) != String(nm):
+				cb_bad.append("%s: no palette column" % nm)
+				continue
+			for j in range(4):
+				var want: Color = Color(String(cb_tb[nm][j]))
+				var got: Color = cb_tex.get_pixel(j, id)
+				if absf(got.r - want.r) + absf(got.g - want.g) + absf(got.b - want.b) > 1.0e-4:
+					cb_bad.append("%s %d" % [nm, j])
+	var bm: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("mountains"))
+	var bp: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("plains"))
+	_ok(cb_bad.is_empty() and cb_tb.size() == 15 and bm.r == 10.0 and bm.g == 30.0 and bp.r == 24.0 and bp.g == 90.0, "crater bands: Art's four tones for the table's %d rows (the paved for the city and the village) in their palette columns, plains' bands 24 and 90, mountains' 10 and 30 (%s)" % [cb_tb.size(), str(cb_bad)])
+	var pl: int = RenderBiomeLook.id_of("plains")
+	var mo: int = RenderBiomeLook.id_of("mountains")
+	var lay: Array = [RenderCraterBands.band_at(pl, 7.0, 30.0), RenderCraterBands.band_at(pl, 20.0, 30.0), RenderCraterBands.band_at(pl, 60.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 90.0), RenderCraterBands.band_at(mo, 20.0, 30.0), RenderCraterBands.band_at(mo, 40.0, 30.0), RenderCraterBands.band_at(pl, 88.0, 30.0, 6.0)]
+	_ok(lay == [-1, 0, 1, 2, 3, 1, 2, 1], "crater bands: 7 under is the ground, 20 topsoil, 60 subsoil, 120 rock A at 30 high and B at 90; mountains' 20 subsoil and 40 rock; an edge stepped up 6 keeps 88 in the subsoil (%s)" % str(lay))
+	var rt: Array = []
+	for pair in [[150.0, 0.0], [0.0, 40.0], [300.0, 12.0], [5.0, 1.5], [0.0, 0.0], [900.0, 0.0], [0.0, 900.0]]:
+		var a: int = RenderTileField._mark_byte(pair[0], pair[1])
+		var rub: float = (255.0 - a) * RenderTileField.RUB_STEP if a >= 128 else 0.0
+		var dg: float = (128.0 - a) * RenderTileField.DUG_STEP if a < 128 else 0.0
+		rt.append([a, rub, dg])
+	var rt_ok: bool = absf(rt[0][1] - 150.0) <= 1.5 and rt[0][2] == 0.0 and absf(rt[1][2] - 40.0) <= 2.0 and rt[1][1] == 0.0 and absf(rt[2][2] - 12.0) <= 2.0 and rt[2][1] == 0.0
+	rt_ok = rt_ok and absf(rt[3][1] - 5.0) <= 1.5 and rt[3][2] == 0.0 and rt[4][0] == 255 and rt[5][0] == 128 and rt[6][0] == 0
+	_ok(rt_ok, "crater bands: a node's fourth byte reads back 150 of rubble, 40 dug, dug over rubble where both, under half a step dug as rubble, 255 for nothing, and both ends held (%s)" % str(rt))
 	print("GROUND MARKS: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 

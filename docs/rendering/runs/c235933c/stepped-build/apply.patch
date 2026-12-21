@@ -1,0 +1,235 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 1e2982c..50e35f1 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -53,6 +53,7 @@ const BOOT_FRAME_MS: float = 250.0
+ const BOOT_PER_MAX: int = 4
+ const LOAD_STEP_MS: float = 14.0   # a planet's load: slices run until this has gone in a frame, so the load uses the frame and doesn't pay a frame's overhead a slice (Performance, page-load-2026-10-31: 573 frames at 7 ms each). Where a slice stops changes no value
+ const BOOT_STEP_MS: float = 30.0   # the first match's build: steps run until this has gone in a frame (main.gd _step_build)
++const BUILD_SLICE_MS: float = 20.0   # the stepped build: a match's first refresh of its buildings visits them for this long a step (planet_view.gd _bs_refresh)
+ const BOOT_WORDS: String = "Preparing the graphics"
+ const BOOT_INK := "#8a93a6"
+ const BOOT_TRACK := "#252b37"
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 5120e87..d53a153 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -64,6 +64,8 @@ var flashcap: FlashCapture = null     # Tools' capture hook (--flashcap, on the
+ static var render_scale: float = 1.0      # the 3D render scale (_render_scale): lower on a phone
+ var _build_queue: Array = []             # the boot's pane build still to run (_step_build): _match_built's steps
+ var _build_phase: String = ""            # the loading screen's phase while they run (the sim's last)
++var _build_boot: bool = false             # ... the queue is the boot's first match (it compiles the panes' programs when done)
++var _build_total: int = 0                 # ... the steps queued, for build_share
+ var boot: RenderBoot = null             # the boot's compile, spread over frames (render/core/boot.gd); null once it is done
+ var _crumb_at: String = ""             # the last stage said to the page's freeze breadcrumbs (_crumb)
+ var cam_pitch: float = 0.0          # the cameras' pitch in degrees (Alt+F9), unless the rig's frame carries its own
+@@ -431,6 +433,16 @@ func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
+ 	if host.loading():
+ 		ui_hud.show_loading(host.load_phase(), host.load_progress())   # frame() steps the load; the match is built when it is made (_match_built)
+ 		return
++	if not manual and flashcap == null:
++		# The stepped build: a planet made ahead (the menu makes it while the player chooses) has its match built a few steps a frame too
++		# (_step_build; frame() holds the sim until the last), and the boot compiles when it's done, as it did after the whole build.
++		_build_queue = _match_built_steps()
++		_build_total = _build_queue.size()
++		_build_boot = boot != null
++		_build_phase = "match"
++		ui_hud.show_loading(_build_phase, 1.0)
++		_step_build()
++		return
+ 	_match_built()
+ 	if boot != null:
+ 		boot.compile(all_panes(), pane.get_world_3d())   # a match built whole while the boot waited for its panes (once: boot.compile)
+@@ -845,6 +857,19 @@ func _step_load() -> void:
+ 			# still up with its bar full (it never goes back); then the compile (_step_build). A match that loads while the
+ 			# boot compiles is built whole below: its programs are the ones being compiled.
+ 			_build_queue = _match_built_steps()
++			_build_total = _build_queue.size()
++			_build_boot = true
++			_build_phase = phase
++			ui_hud.show_loading(_build_phase, 1.0)
++			_step_build()
++		elif not manual and flashcap == null:
++			# The stepped build (docs/rendering/pending/stepped-build): any match that loads is built the same way, a few steps a frame, the
++			# loading screen up with its bar full and the sim held until the last step (frame()). Built whole in one frame, a big planet's
++			# match held the old PC still for seconds, and a network join outlasted the link's timeout (Orb's LAN test). A tool that drives
++			# frames itself (manual) still has it built at once.
++			_build_queue = _match_built_steps()
++			_build_total = _build_queue.size()
++			_build_boot = false
+ 			_build_phase = phase
+ 			ui_hud.show_loading(_build_phase, 1.0)
+ 			_step_build()
+@@ -866,10 +891,18 @@ func _step_build() -> void:
+ 	if not _build_queue.is_empty():
+ 		return
+ 	ui_hud.hide_loading()
+-	if boot != null:
++	if boot != null and _build_boot:
+ 		boot.compile(all_panes(), pane.get_world_3d())
+ 
+ 
++## How far the match's build has got while its steps run, 0 to 1 (the steps done over those queued), or -1 with none running: for
++## Netcode's lan_build_progress, so a joiner's bar keeps moving through the build.
++func build_share() -> float:
++	if _build_queue.is_empty():
++		return -1.0
++	return 1.0 - float(_build_queue.size()) / float(maxi(_build_total, 1))
++
++
+ ## The 3D render scale: RenderLook.TOUCH_3D_SCALE on the web with a coarse pointer (a phone or a tablet; a laptop's
+ ## touchscreen with a mouse keeps its pixels), else 1. A phone draws at 2 to 3 times the pixels of its screen's points,
+ ## and the 3D's cost goes with the pixels (Performance: the Radeon's AI match 5.0 ms at 0.4 megapixels, 10.8 ms at a
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index f015415..f03a86b 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -148,6 +148,7 @@ var _focus_z: float = 0.0            # this pane's focus depth as last sent to t
+ var _gx_of: SimState = null          # see-through: the match the laid-place index is of, and the index (laid x, sorted; the building)
+ var _gx_v := PackedFloat64Array()
+ var _gx_i := PackedInt32Array()
++var _bsr: Dictionary = {}           # the stepped build's first refresh: the next building to visit, and what refresh's beginning read
+ var _gone: Dictionary = {}           # a building Camera's near-clip rule takes out of the picture -> how far gone it is, 0 (its stub) to 1 (under its footing)
+ var _open: Dictionary = {}           # this pane's lobbies and the towers' shares of the patch (set_open): building -> [the share of its lobby open, its share of the patch, the tick times each was last asked for, the pixels a unit of its height covers, its lobby's floor and top, the two shares wanted now]
+ var _open_t: float = -1.0
+@@ -471,8 +472,26 @@ func _bs_copies() -> bool:
+ 
+ 
+ func _bs_refresh(S: SimState) -> bool:
+-	if source == null:
+-		refresh(S, true)
++	# The match's first refresh visits every building (1.8 s on a medium planet's first match): in slices of RenderLook.BUILD_SLICE_MS a step,
++	# the stepped build coming back to it until the last (docs/rendering/pending/stepped-build), as refresh(S, true) does it at once.
++	if source != null:
++		return true
++	if _bsr.is_empty():
++		var rb: Array = _refresh_begin(S, true)
++		_bsr = {"i": 0, "dirty": rb[0], "dchg": rb[1]}
++		_all_at = _frame
++		swept = int(rb[3])
++		_later.clear()
++		_moved_owed.clear()
++	var t0: int = Time.get_ticks_usec()
++	var n: int = S.buildings.size()
++	while int(_bsr["i"]) < n and Time.get_ticks_usec() - t0 < int(RenderLook.BUILD_SLICE_MS * 1000.0):
++		_visit(S, int(_bsr["i"]), _bsr["dirty"], bool(_bsr["dchg"]), true)
++		_bsr["i"] = int(_bsr["i"]) + 1
++	if int(_bsr["i"]) < n:
++		return false
++	_refresh_end(S, bool(_bsr["dchg"]))
++	_bsr = {}
+ 	return true
+ 
+ 
+@@ -1056,24 +1075,12 @@ func near_chunks() -> int:
+ ## Props: buildings, roofs, trees and civilians whose state changed, or whose ground did (they stand on the ground as
+ ## drawn at their own depth, so a bowl in depth does not leave them floating).
+ func refresh(S: SimState, force: bool) -> void:
+-	if not _roof_ev.is_empty():
+-		_roof_resolve(S)
+-	var dirty: PackedByteArray = ground.dirty
+-	var dchg: bool = force or ground.any_dirty
+-	_grow.clear()
+-	var back: bool = int(S.tick) < _last_tick
+-	if back:
+-		_settle(S)
+-	_last_tick = int(S.tick)
+-	_share_n = 1
+-	_frame += 1
+-	var n: int = S.buildings.size()
+-	var all: bool = force or back or not pane_sweep or _unseen or _see_all or _span.is_empty() or _visit_at.size() != n
+-	if force or _visit_at.size() != n:
+-		_sweep_index(S)
+-	all = all or _xs.size() != n
+-	deferred = 0
+-	_moved_left = RenderLook.VIEW_MOVED_N
++	var rb: Array = _refresh_begin(S, force)
++	var dirty: PackedByteArray = rb[0]
++	var dchg: bool = rb[1]
++	var all: bool = rb[2]
++	var n: int = rb[3]
++	var back: bool = rb[4]
+ 	if all and not force and not back and pane_sweep and not _see_all and not _span.is_empty():
+ 		# Every building wanted (a first sweep of them, or one asked for) with the view known: what it can show now,
+ 		# the rest put off and visited over the next frames, as a pane comes to them or as the budget allows.
+@@ -1096,6 +1103,34 @@ func refresh(S: SimState, force: bool) -> void:
+ 		var list: PackedInt32Array = _visit_list(S, dirty, dchg)
+ 		swept = list.size()
+ 		_visit_budgeted(S, list, dirty, dchg)
++	_refresh_end(S, dchg)
++
++
++## refresh's beginning (the stepped build runs it once, then its visits in slices, then its end): what the branches read.
++func _refresh_begin(S: SimState, force: bool) -> Array:
++	if not _roof_ev.is_empty():
++		_roof_resolve(S)
++	var dirty: PackedByteArray = ground.dirty
++	var dchg: bool = force or ground.any_dirty
++	_grow.clear()
++	var back: bool = int(S.tick) < _last_tick
++	if back:
++		_settle(S)
++	_last_tick = int(S.tick)
++	_share_n = 1
++	_frame += 1
++	var n: int = S.buildings.size()
++	var all: bool = force or back or not pane_sweep or _unseen or _see_all or _span.is_empty() or _visit_at.size() != n
++	if force or _visit_at.size() != n:
++		_sweep_index(S)
++	all = all or _xs.size() != n
++	deferred = 0
++	_moved_left = RenderLook.VIEW_MOVED_N
++	return [dirty, dchg, all, n, back]
++
++
++## refresh's end: what follows the visits (the stepped build runs it after its last slice).
++func _refresh_end(S: SimState, dchg: bool) -> void:
+ 	_span = PackedFloat64Array()
+ 	_cap = []
+ 	_see_all = false
+diff --git a/render/tools/pane_check.gd b/render/tools/pane_check.gd
+index 5f39295..9634f7a 100644
+--- a/render/tools/pane_check.gd
++++ b/render/tools/pane_check.gd
+@@ -265,6 +265,41 @@ func _run() -> void:
+ 		for i in range(2):
+ 			_chest(fr9, i, main.panes[i], S.fighters[i], 0.0, "Pile-On:")
+ 	print("two-player Pile-On: the sim plays one %s, the frame's places taken as drawn %s" % [S.hordeOn, str(fr9.globe > 0.0) if fr9 != null else "-"])
++	# The stepped build (docs/rendering/pending/stepped-build): a match that loads is built a few steps a frame in the game's own frames
++	# (manual off), its first refresh of the buildings in slices; the sim is held until the last step. A huge planet's build: how many frames,
++	# its longest, and the share it reports going only up to 1.
++	main.manual = false
++	var bsu: Dictionary = main._match_setup(13)
++	bsu["planetSize"] = "huge"
++	bsu["horde"] = false
++	main.start_match(13, {"p1": true, "p2": true}, bsu)
++	var b_frames: int = 0
++	var b_worst: float = 0.0
++	var b_seen: bool = false
++	var b_share: float = -1.0
++	var b_share_ok: bool = true
++	var b_ticked: bool = false
++	for f in range(20000):
++		var building: bool = not main._build_queue.is_empty()
++		var loading: bool = main.host.loading()
++		var tick0: int = main.host.ticks
++		var t0: int = Time.get_ticks_usec()
++		main.frame(1.0 / 60.0)
++		var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
++		if building or (loading and not main._build_queue.is_empty()):
++			b_frames += 1
++			b_worst = maxf(b_worst, ms)
++			b_seen = true
++			b_ticked = b_ticked or main.host.ticks != tick0
++			var sh: float = main.build_share()
++			if sh >= 0.0:
++				b_share_ok = b_share_ok and sh >= b_share
++				b_share = sh
++		if b_seen and main._build_queue.is_empty() and not main.host.loading():
++			break
++	main.manual = true
++	print("stepped build: a huge planet's match built over %d frames, the longest %.1f ms" % [b_frames, b_worst])
++	_expect(b_frames >= 10 and b_worst < 1000.0 and b_share_ok and not b_ticked and main.build_share() == -1.0, "stepped build: a huge planet's match is built a few steps a frame (%d frames, the longest %.1f ms; whole it took one frame of 1.5 to 3.8 s headless), its share only going up, the sim held until the last step" % [b_frames, b_worst])
+ 	print("Pane check  %d checks; a drawn chest is at most %.3f px from where the rig says it is drawn" % [checks, worst_px])
+ 	if fails.is_empty():
+ 		print("\npane check passed")

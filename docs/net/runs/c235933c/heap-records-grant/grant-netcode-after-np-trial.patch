@@ -1,0 +1,54 @@
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+index f4f5294..89d5c09 100644
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -12,6 +12,7 @@
+   - `DirSwing.setLmForce(1)` (landmark_swing);
+   - `SimShots.ballisticOverride = 1` (ballistic_shots).
+ - **A data switch, in every match** (2026-12-18): crater_cut_only (World's `data/biomes/craters.json` `globe.cutOnly`, craters only ever cut). It has no tool force, so `NetTrial.craterCutOnly` sets the data in this process, both copies: the parsed file and `WorldCraters`' switch, which the store reads on every ground read. `WorldContact.dataHash` is made on every call and names the switch while it is on, so two PCs whose builds differ in it refuse each other at the hello, a one-on-one too. The trial line says "craters only cut".
++- **Another, the same way** (2026-12-18): heap_records (the same file's `globe.heapRecords`: a fallen house's rubble is a store record at its planet point, not the strip's). `NetTrial.heapRecords` sets both copies, and the hash names it while it is on. Unlike the cut it writes: a house that falls lays a record in the store, which a snapshot keeps and a rollback restores like any other. The trial line says "heaps as records".
+ - **Not in a match:** look_profiles, split_line_choice and dev_keys (an aura look, a Settings row and the developer keys); planet_map and planet_map_over (UI's globe and the match-over card's Where you flew, 2026-12-11: fed from the sim read only, read by `ui/` alone).
+ - **Pile-On only:** kept_target (2026-12-09), roof_send, pack_landing and fall_flight (2026-12-11), far_flat_out (2026-12-14), entry_ease (2026-12-15). These matches are one-on-one: the setup names no `horde`, and the horde switch is off on main. If they ever play Pile-On, the check fails until each of the six is turned on and tried there. The Pile-On trial (below) turns them on.
+   - **The kept target** is read in the sim only in a Pile-On, so it changes nothing here; the trial's straight run is the same tick for tick with it on.
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index d1e143d..206854d 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -92,6 +92,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+ 			"crater_cut_only":
+ 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
++			"heap_records":
++				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
+ 			"ballistic_shots":
+ 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+ 				SimShots.ballisticOverride = v
+@@ -211,6 +213,17 @@ static func craterCutOnly(on: bool) -> void:
+ 	WorldCraters.setCutOnly(on)
+ 
+ 
++## Heaps as records (World's data/biomes/craters.json globe.heapRecords: a fallen house's rubble is a KIND_HEAP store record at its own planet point, not
++## the strip's; docs/world/heaps-as-records.md) on or off in this process as in a build whose file says so, as craterCutOnly: the parsed file and
++## WorldCraters' switch. Unlike the cut, it writes: a house that falls with it on lays a record in the store (hashed, and kept by a snapshot like any
++## other), so a match must start with it as it will play. WorldContact.dataHash names it while it is on, so builds that differ refuse each other's hello.
++static func heapRecords(on: bool) -> void:
++	var g = WorldCraters.parsed().get("globe")
++	if g is Dictionary:
++		g["heapRecords"] = on
++	WorldCraters.setHeapRecords(on)
++
++
+ ## The value the last apply() found for a row's key in a trial build (its "to"); null for a row it never read.
+ static func trialValue(id: String):
+ 	return _to.get(id)
+@@ -289,8 +302,8 @@ static func _held(id: String, on: bool, now: bool) -> bool:
+ 
+ ## What is on, for the check's log.
+ static func line(pileOn: bool = false) -> String:
+-	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
+-		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
++	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, heaps as records %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
++		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
+ 		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s, down grace %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn(), DirHorde.graceOn()]) + ", " + ", ".join(PILE_KEYS.keys().map(func(id): return "%s %s" % [id, SimHorde.data()[PILE_KEYS[id][0]].get(PILE_KEYS[id][1], false)])) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+ 
+ 

@@ -1,0 +1,25 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+seed 7, 3314 buildings
+  ok   far buildings are many (2570 of 3314 stand where the map narrows by more than 1%)
+  ok   every building's true width is a building's: none under 85, none over 850 (0 thin, 0 wide; the narrowest 90)
+  ok   no building stands in the next one of its place and row, but for a few at the map's seams of bands (0 of 3314)
+  ok   a beam at its x reaches a street building (hit points 115 to -999885)
+  ok   a beam at its x leaves alone a building 13486 to the side (hit points 168 to 168)
+seed 23, 3414 buildings
+  ok   far buildings are many (2746 of 3414 stand where the map narrows by more than 1%)
+  ok   every building's true width is a building's: none under 85, none over 850 (0 thin, 0 wide; the narrowest 93)
+  ok   no building stands in the next one of its place and row, but for a few at the map's seams of bands (0 of 3414)
+  ok   a beam at its x reaches a street building (hit points 115 to -999885)
+  ok   a beam at its x leaves alone a building 31293 to the side (hit points 135 to 135)
+seed 3, 3298 buildings
+  ok   far buildings are many (2782 of 3298 stand where the map narrows by more than 1%)
+  ok   every building's true width is a building's: none under 85, none over 850 (0 thin, 0 wide; the narrowest 90)
+  ok   no building stands in the next one of its place and row, but for a few at the map's seams of bands (0 of 3298)
+  ok   a beam at its x reaches a street building (hit points 1331 to -998669)
+  ok   a beam at its x leaves alone a building 12638 to the side (hit points 1482 to 1482)
+FLAT BUILDINGS: 0 check(s) failed
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash --script res://sim/world/tools/flat_buildings_check.gd: no SCRIPT ERROR lines
+gate: bash --script res://sim/world/tools/flat_buildings_check.gd: the verdict line reports no failures
