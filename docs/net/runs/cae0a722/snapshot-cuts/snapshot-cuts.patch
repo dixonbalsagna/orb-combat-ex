@@ -1,0 +1,624 @@
+diff --git a/net/snapshot.gd b/net/snapshot.gd
+--- a/net/snapshot.gd
++++ b/net/snapshot.gd
+@@ -20,8 +20,17 @@
+ ## Plain arrays and dictionaries are copied by value, so two fields that share one Array would come back as two arrays.
+ ## aliasAudit() checks the live state has no such sharing (net/tools/rollback_check.gd runs it).
+ ##
+-## restore() writes the copy into the same SimState object, so a host's reference to S stays good; references the host
+-## kept to objects inside S (a fighter, a building) do not: it reads them from S again after a rollback.
++## restore() writes the copy into the same SimState object, so a host's reference to S stays good. Restored into the state it
++## was taken from, it writes each object of the copy into the live object it was copied from (the take's map, kept in the
++## snapshot), so a host's reference to a fighter stays good too, objects removed since the save come back, objects made
++## since drop out, and a rollback allocates nothing (docs/net/plans/snapshot-cuts.md, cut 3). Into any other state (a test
++## restoring one state's snapshot into another), it fills new or pooled objects, as before.
++##
++## Owned sub-objects (cut 2): a class's SNAPSHOT "owned" rule ({field: class name}, Fighter's: act, input, style, ...) names
++## objects only it holds. Such a field is copied straight into the destination's own object of that class, with no identity
++## map, pool or dispatch: a pooled fighter copy keeps its children, so a steady-state save allocates nothing. The promise
++## (reached from that one field only, and of the rule's class exactly) is checked by aliasAudit(); an object of another
++## class is copied the ordinary way. inPlaceOff turns both cuts off (tests and timing: the copy as it was before).
+ ##
+ ## Speed: reading and writing fields by name (Object.get/set) costs about a microsecond a field, and a match holds some
+ ## 5,000 of them (a building alone has about thirty). So on first use the copier writes a GDScript with one typed copy
+@@ -39,11 +48,19 @@
+ static var _gen = null               # the compiled copy script (GDScript), or false when it could not be built
+ static var _genSrc: String = ""
+ static var reflectOnly: bool = false # tests: force the reflective copy
++static var inPlaceOff: bool = false  # tests and timing: no owned in-place copy and no restore into the live objects (the copy before 2026-12-21)
++static var _genOld = null            # the compiled copy script without owned branches (inPlaceOff), or false
++static var _owned: Dictionary = {}   # Script -> {field: Script}: its SNAPSHOT "owned" rule, resolved
++static var _byName: Dictionary = {}  # "SimState.ActState" -> its Script: the classes the generated copier covers
++static var skipForTests: Array = []  # negative control: [class name, field] the generator leaves out of that class's copy
++static var missForTests: String = "" # negative control: a Fighter field an in-place restore leaves as the live fighter had it
+ const SCALARS: Array = [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING, TYPE_STRING_NAME]
+ 
+ var root: SimState = null   # the copy (never stepped)
+ var tick: int = 0           # the sim's S.tick when it was taken
+ var objs: Array = []        # every object of the copy but root, for the pool when the snapshot is dropped
++var map: Dictionary = {}    # the take's map, live object -> its copy (S -> root): an in-place restore writes each copy back into its live object
++var live: Dictionary = {}   # its inverse (copy -> live object), made at the first in-place restore
+ 
+ 
+ ## Copy S. With a pool, the copy is written into the objects of snapshots dropped earlier (Pool.put): a new object of
+@@ -51,7 +68,8 @@
+ static func take(S: SimState, pool: Pool = null) -> NetSnapshot:
+ 	var snap := NetSnapshot.new()
+ 	var c := Copier.new()
+-	c.pool = pool
++	c.pool = _poolFor(pool)
++	pool = c.pool
+ 	c.objs = snap.objs
+ 	snap.root = pool.pop(SimState) if pool != null else null
+ 	if snap.root == null:
+@@ -59,16 +77,24 @@
+ 	c.map[S] = snap.root
+ 	c.fill(S, snap.root, true)
+ 	snap.tick = S.tick
++	if not inPlaceOff:
++		snap.map = c.map
+ 	return snap
+ 
+ 
+-## Make S the state the snapshot holds. The snapshot itself stays as it was (it can be restored again). S's own
+-## objects are dropped: SimCore.dispose breaks their reference cycles first, so they are freed. With a pool, the
+-## restored objects are the pool's.
++## Make S the state the snapshot holds. The snapshot itself stays as it was (it can be restored again). Taken from S, each
++## object is written back into the live object it was copied from (S's objects of the save, those removed since included);
++## objects S made since are dropped. Taken from another state, S's own objects are dropped and the restored ones are new or,
++## with a pool, the pool's. SimCore.dispose breaks the reference cycles of the objects that drop out first, so they are freed.
+ static func restore(S: SimState, snap: NetSnapshot, pool: Pool = null) -> void:
+ 	SimCore.dispose(S, true)   # the state plays on: World's kept jobs and preparation stay (a rollback that runs a swap again finds them)
+ 	var c := Copier.new()
+-	c.pool = pool
++	c.pool = _poolFor(pool)
++	if not inPlaceOff and not snap.map.is_empty() and snap.map.get(S) == snap.root:   # taken from this very state
++		if snap.live.is_empty():
++			for o in snap.map:
++				snap.live[snap.map[o]] = o
++		c.live = snap.live
+ 	c.map[snap.root] = S
+ 	c.fill(snap.root, S, true)
+ 	S.afterRestore()   # the shared buildings and trees read the restored arrays
+@@ -76,9 +102,20 @@
+ 	S.out.fx.clear()
+ 
+ 
++## A pool used under the other copy (inPlaceOff changed while it was kept: tests) is cleared first: the classic copy pools a
++## fighter's owned children as objects of their own, and the in-place copy reuses them inside their fighter, so one object
++## could be handed out twice.
++static func _poolFor(pool: Pool) -> Pool:
++	if pool != null and pool.inPlace != (not inPlaceOff):
++		pool.clear()
++		pool.inPlace = not inPlaceOff
++	return pool
++
++
+ ## Objects of dropped snapshots, by class, for the next take() to write into. clear() frees them.
+ class Pool:
+ 	var free: Dictionary = {}   # Script -> Array of objects
++	var inPlace: bool = true    # the copy its objects were made under (NetSnapshot.inPlaceOff off)
+ 
+ 	func put(snap: NetSnapshot) -> void:
+ 		for o in snap.objs:
+@@ -91,6 +128,8 @@
+ 		free[SimState].append(snap.root)
+ 		snap.objs = []
+ 		snap.root = null
++		snap.map = {}    # (its keys are live objects: never pooled)
++		snap.live = {}
+ 
+ 	func pop(s: Script) -> Object:
+ 		var a = free.get(s)
+@@ -143,6 +182,46 @@
+ 	return _shallow[s]
+ 
+ 
++## The fields of an object's class that it alone holds (its SNAPSHOT "owned" rule), field -> the rule's class, cached per script.
++## A name the generated copier doesn't cover is left out (copied the ordinary way) and reported by aliasAudit.
++static func ownedOf(o: Object) -> Dictionary:
++	return _ownedRule(o.get_script())
++
++
++static func _ownedRule(s: Script) -> Dictionary:
++	if _owned.has(s):
++		return _owned[s]
++	var out: Dictionary = {}
++	var r = _rule(s).get("owned", {})
++	if r is Dictionary:
++		var by: Dictionary = _classesByName()
++		for k in r:
++			var cs = by.get(String(r[k]))
++			if cs != null:
++				out[String(k)] = cs
++	_owned[s] = out
++	return out
++
++
++## The owned rule's class names that name no class of the state (aliasAudit's finding), per script with a rule.
++static func _ownedUnknown(s: Script) -> Array:
++	var r = _rule(s).get("owned", {})
++	var by: Dictionary = _classesByName()
++	var bad: Array = []
++	if r is Dictionary:
++		for k in r:
++			if not by.has(String(r[k])):
++				bad.append("%s: %s" % [k, r[k]])
++	return bad
++
++
++static func _classesByName() -> Dictionary:
++	if _byName.is_empty():
++		for c in _classes():
++			_byName[c[1]] = c[0]
++	return _byName
++
++
+ static func shared(o: Object) -> bool:
+ 	_shareInit()
+ 	return _share.has(o.get_script())
+@@ -174,11 +253,16 @@
+ 	return out
+ 
+ 
+-## The generated copier's source: fill(s, d, m) copies s into d when it knows s's class (true), else returns false.
+-static func generatedSource() -> String:
++## The generated copier's source: fill(s, d, m) copies s into d when it knows s's class (true), else returns false. With
++## owned (the default), a field of a class's "owned" rule is copied straight into d's own object of the rule's class (the
++## class checked exactly; another class goes through m.value), with that class's copy function called directly.
++static func generatedSource(owned: bool = true) -> String:
+ 	var head: String = "extends RefCounted\n## Generated by NetSnapshot (net/snapshot.gd) from the state's property lists. Do not edit.\n\n\nstatic func fill(s, d, m) -> bool:\n"
+ 	var body: String = ""
+ 	var i: int = 0
++	var idx: Dictionary = {}   # Script -> [its copy function's number, its name]
++	for c in _classes():
++		idx[c[0]] = [idx.size(), c[1]]
+ 	for c in _classes():
+ 		var script: GDScript = c[0]
+ 		var name: String = c[1]
+@@ -189,14 +273,21 @@
+ 		var skip: Array = _rule(script).get("skip", [])
+ 		var share: Array = _rule(script).get("share", [])
+ 		var shallow: Array = _rule(script).get("shallow", [])
++		var own: Dictionary = _ownedRule(script) if owned else {}
+ 		for p in probe.get_property_list():
+ 			if not (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE):
+ 				continue
+ 			var k: String = p.name
+ 			if (script == SimState and SKIP_ROOT.has(k)) or skip.has(k):
+ 				continue
++			if owned and skipForTests.size() == 2 and skipForTests[0] == name and skipForTests[1] == k:
++				continue   # the negative control "skip a field"
+ 			var t: int = int(p.type)
+-			if SCALARS.has(t) or share.has(k):
++			if own.has(k) and idx.has(own[k]) and not share.has(k):
++				var cn: String = idx[own[k]][1]
++				body += "\tvar o_%s = s.%s\n\tif o_%s == null:\n\t\td.%s = null\n\telif o_%s.get_script() != %s:\n\t\td.%s = m.value(o_%s)\n\telse:\n" % [k, k, k, k, k, cn, k, k]
++				body += "\t\tvar t_%s = d.%s\n\t\tif t_%s == null or t_%s.get_script() != %s:\n\t\t\tt_%s = %s.new()\n\t\t\td.%s = t_%s\n\t\t_c%d(o_%s, t_%s, m)\n" % [k, k, k, k, cn, k, cn, k, k, int(idx[own[k]][0]), k, k]
++			elif SCALARS.has(t) or share.has(k):
+ 				body += "\td.%s = s.%s\n" % [k, k]
+ 			elif t >= TYPE_PACKED_BYTE_ARRAY or shallow.has(k):
+ 				body += "\td.%s = s.%s.duplicate()\n" % [k, k]
+@@ -210,22 +301,40 @@
+ 
+ 
+ static func _generated():
++	if inPlaceOff:
++		if _genOld == null:
++			_genOld = _compile(generatedSource(false))
++		return _genOld
+ 	if _gen == null:
+ 		_genSrc = generatedSource()
+-		var g := GDScript.new()
+-		g.source_code = _genSrc
+-		_gen = g if g.reload() == OK else false
+-		if _gen is bool:
+-			push_error("NetSnapshot: the generated copier did not compile; the reflective copy is used")
++		_gen = _compile(_genSrc)
+ 	return _gen
+ 
+ 
++static func _compile(src: String):
++	var g := GDScript.new()
++	g.source_code = src
++	if g.reload() == OK:
++		return g
++	push_error("NetSnapshot: the generated copier did not compile; the reflective copy is used")
++	return false
++
++
++## Tests: build the generated copiers again (after skipForTests or a rule changed).
++static func rebuild() -> void:
++	_gen = null
++	_genOld = null
++	_owned.clear()
++
++
+ ## One copy pass: map holds every object already copied (source -> copy), so shared references stay shared.
+ class Copier:
+ 	var map: Dictionary = {}
+ 	var gen = null
+ 	var pool: Pool = null
+ 	var objs = null   # Array that collects the copies made, or null
++	var live = null   # an in-place restore: copy -> the live object it was taken from (NetSnapshot.live), or null
++	var own: bool = true   # the owned rule applies (not inPlaceOff)
+ 
+ 	var share: Dictionary
+ 
+@@ -235,12 +344,14 @@
+ 			gen = null
+ 		NetSnapshot._shareInit()
+ 		share = NetSnapshot._share
++		own = not NetSnapshot.inPlaceOff
+ 
+ 	func fill(src: Object, dst: Object, isRoot: bool = false) -> void:
+ 		if gen != null and gen.fill(src, dst, self):
+ 			return
+ 		var sh: PackedStringArray = NetSnapshot.shareOf(src)
+ 		var sl: PackedStringArray = NetSnapshot.shallowOf(src)
++		var ow: Dictionary = NetSnapshot.ownedOf(src) if own else {}
+ 		for k in NetSnapshot.props(src):
+ 			if isRoot and NetSnapshot.SKIP_ROOT.has(k):
+ 				continue
+@@ -248,9 +359,25 @@
+ 				dst.set(k, src.get(k))
+ 			elif sl.has(k):
+ 				dst.set(k, src.get(k).duplicate())
++			elif ow.has(k):
++				_ownedInto(src.get(k), dst, k, ow[k])
+ 			else:
+ 				dst.set(k, value(src.get(k)))
+ 
++	## The reflective copy's owned branch, as the generated one: straight into dst's own object of the rule's class.
++	func _ownedInto(o, dst: Object, k: String, cls: Script) -> void:
++		if o == null:
++			dst.set(k, null)
++			return
++		if o.get_script() != cls:
++			dst.set(k, value(o))
++			return
++		var t = dst.get(k)
++		if t == null or t.get_script() != cls:
++			t = cls.new()
++			dst.set(k, t)
++		fill(o, t)
++
+ 	func value(v):
+ 		match typeof(v):
+ 			TYPE_OBJECT:
+@@ -262,6 +389,17 @@
+ 				var sc: Script = v.get_script()
+ 				if share.has(sc):
+ 					return v
++				if live != null:
++					o = live.get(v)   # an in-place restore: the live object this copy was taken from
++					if o != null:
++						map[v] = o
++						if NetSnapshot.missForTests != "" and o is SimState.Fighter:
++							var keep = o.get(NetSnapshot.missForTests)   # the negative control "in-place miss": one field left unwritten
++							fill(v, o)
++							o.set(NetSnapshot.missForTests, keep)
++						else:
++							fill(v, o)
++						return o
+ 				if pool != null:
+ 					var fl = pool.free.get(sc)
+ 					if fl != null and not fl.is_empty():
+@@ -364,29 +502,62 @@
+ 
+ ## Arrays, dictionaries or packed arrays reachable from S by two paths: a snapshot would split them in two (a packed array
+ ## in a field or an element is a reference too). Returns a list of "path and path" strings, empty when there is no
+-## sharing. Slow (a test tool, not for the tick).
++## sharing. The owned rule's promise too (cut 2): an object in an owned field reached by any other path ("owned P also
++## at Q": a copy would split it), one that is not of its rule's class exactly, and a rule naming no class of the state.
++## Slow (a test tool, not for the tick).
+ static func aliasAudit(S: SimState) -> Array:
+ 	var found: Array = []
+ 	var bySize: Dictionary = {}   # size -> [[container, path], ...]
+ 	var seen: Dictionary = {}
++	var a := Audit.new()
+ 	seen[S] = true
+ 	var sh: PackedStringArray = shareOf(S)
+ 	for k in props(S):
+ 		if not SKIP_ROOT.has(k) and not sh.has(k):
+-			_audit(S.get(k), "S." + k, seen, bySize, found)
++			_audit(S.get(k), "S." + k, seen, bySize, found, a)
++	for o in a.owned:
++		var others: Array = a.reach.get(o, []).filter(func(q): return q != a.owned[o])
++		if not others.is_empty():
++			found.append("owned %s also at %s" % [a.owned[o], ", ".join(others)])
+ 	return found
+ 
+ 
+-static func _audit(v, path: String, seen: Dictionary, bySize: Dictionary, found: Array) -> void:
++## aliasAudit's record of objects: the paths that reach each (the first few), and each owned object's own field.
++class Audit:
++	var reach: Dictionary = {}   # object -> up to REACH paths that reached it
++	var owned: Dictionary = {}   # an owned object -> the path of its owned field
++	var rules: Dictionary = {}   # a script whose owned rule was read
++	const REACH: int = 4
++
++
++static func _audit(v, path: String, seen: Dictionary, bySize: Dictionary, found: Array, a: Audit) -> void:
+ 	match typeof(v):
+ 		TYPE_OBJECT:
+-			if v == null or seen.has(v) or shared(v):
++			if v == null or shared(v):
++				return
++			var at: Array = a.reach.get(v, [])
++			if at.size() < Audit.REACH:
++				at.append(path)
++				a.reach[v] = at
++			if seen.has(v):
+ 				return
+ 			seen[v] = true
+ 			var sh: PackedStringArray = shareOf(v)
++			var sc: Script = v.get_script()
++			var ow: Dictionary = _ownedRule(sc)
++			if not a.rules.has(sc):
++				a.rules[sc] = true
++				for bad in _ownedUnknown(sc):
++					found.append("owned rule of %s names no class of the state (%s)" % [_nameOf(sc), bad])
+ 			for k in props(v):
+-				if not sh.has(k):
+-					_audit(v.get(k), path + "." + k, seen, bySize, found)
++				if sh.has(k):
++					continue
++				var c = v.get(k)
++				if ow.has(k) and c is Object and c != null:
++					a.owned[c] = path + "." + k
++					if c.get_script() != ow[k]:
++						found.append("owned %s.%s is %s, not %s" % [path, k, _nameOf(c.get_script()), _nameOf(ow[k])])
++				_audit(c, path + "." + k, seen, bySize, found, a)
+ 		_:
+ 			if typeof(v) < TYPE_DICTIONARY:
+ 				return
+@@ -402,7 +573,17 @@
+ 				return
+ 			if typeof(v) == TYPE_ARRAY:
+ 				for i in range(v.size()):
+-					_audit(v[i], "%s[%d]" % [path, i], seen, bySize, found)
++					_audit(v[i], "%s[%d]" % [path, i], seen, bySize, found, a)
+ 			else:
+ 				for key2 in v:
+-					_audit(v[key2], "%s[%s]" % [path, str(key2)], seen, bySize, found)
++					_audit(v[key2], "%s[%s]" % [path, str(key2)], seen, bySize, found, a)
++
++
++## A class's name as the generated copier writes it ("SimState.ActState"), or its file.
++static func _nameOf(sc) -> String:
++	if sc == null:
++		return "no class"
++	for n in _classesByName():
++		if _byName[n] == sc:
++			return n
++	return String(sc.resource_path) if sc is Script and sc.resource_path != "" else "another class"
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -35,6 +35,14 @@
+ ## the confirmed ticks whose state the session still holds (a save, or the present).
+ ## --negative-control breaks the session on purpose, twice (a restore that leaves one bit of the RNG wrong; late inputs
+ ## that never roll back), and passes only if the check catches both on every profile where an input arrived late.
++## The snapshot rows (docs/net/plans/snapshot-cuts.md, cuts 2 and 3), on every setup after its sessions: a straight run of the
++## bots to SNAP_AT; there the new copy (owned sub-objects copied in place), the classic one (NetSnapshot.inPlaceOff) and the
++## reflective one must be equal field by field (NetDesync.firstDiffs) and aliasAudit clean (its owned rules too); then SNAP_OFF
++## ticks of other play (the bots of another seed), and an in-place restore must give the classic copy field by field with the
++## live fighters kept; then SNAP_ON ticks of the first inputs, and the gameplay hash must equal the straight run's. With
++## --negative-control each of four breaks must be caught by them: "owned alias" (a second fighter's act is the first's),
++## "owned subclass" (an act of a subclass), "skip a field" (the generator leaves out a field of the act the live one has
++## changed) and "in-place miss" (the restore leaves a fighter's x as the live fighter had it).
+ ##
+ ## --ai (docs/net/rollback.md section 12): each slot's input comes from the fighter AI (NetAiDriver), run on its own peer
+ ## from that peer's present state (predictions included) to a KO. --ticks is then the cap (45000 by default) and a run
+@@ -101,6 +109,9 @@
+ ## E.next, never a spec, and ringFrom and turned only read one. Any other sharing fails the check.
+ const READ_ONLY_SHARED: Array = ["S.planetRing[c] and S.epoch[c0]", "S.planetRing[c] and S.epoch[ring][c]", "S.planetRing[t] and S.epoch[ring][t]", "S.fineCols and S.planetRing[fine]",
+ 	"S.epoch[next][spec] and S.epoch[warm][0][spec]", "S.epoch[next][spec] and S.epoch[warm][1][spec]"]
++const SNAP_AT: int = 300    # the snapshot rows: the save's tick,
++const SNAP_OFF: int = 30    # ... the ticks of other play before the restore,
++const SNAP_ON: int = 120    # ... and the ticks of the first inputs after it
+ const TURN_TAIL: int = 60   # AI mode: the full SimHash on every confirmed tick from a turn's decision to this many after its swap
+ 
+ var failures: int = 0
+@@ -313,6 +324,11 @@
+ 				print("  %s %-6s  delay %d  hashes %5d  outs %5d  rollbacks %5d  resim %6d  max depth %2d  stalls %4d  lost %4d/%d%s  %s" % [tag, pname, d, res.hashed, res.outs, res.rollbacks, res.resim, res.maxDepth, res.stalls, res.lost, res.sent, take, res.err])
+ 				if res.err != "":
+ 					failures += 1
++	var snapFound: Array = _snapRows(seeds[0], setup)
++	print("  %s snapshot rows at tick %d (the new copy = the classic = the reflective; an in-place restore after %d ticks of other play = the save; %d ticks on = the straight run)%s" % [
++		"ok  " if snapFound.is_empty() else "FAIL", SNAP_AT, SNAP_OFF, SNAP_ON, "" if snapFound.is_empty() else ": " + "; ".join(snapFound.slice(0, 6))])
++	if not snapFound.is_empty():
++		failures += 1
+ 	_worldCaches()
+ 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+ 	print("objects alive before %d, after %d" % [objects0, objects1])
+@@ -385,6 +401,13 @@
+ 					missed += 1
+ 				else:
+ 					caught += 1
++	for brk in ["owned alias", "owned subclass", "skip a field", "in-place miss"]:
++		var found: Array = _snapRows(seeds[0], setup, brk)
++		print("  %s snapshot rows, %s: %s" % ["caught" if not found.is_empty() else "MISSED", brk, found[0] if not found.is_empty() else "nothing found"])
++		if found.is_empty():
++			missed += 1
++		else:
++			caught += 1
+ 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
+ 	quit(0 if missed == 0 and caught > 0 else 1)
+ 
+@@ -1110,3 +1133,103 @@
+ 		drv.close()
+ 	SimCore.dispose(S)
+ 	return out
++
++
++## The snapshot rows (cuts 2 and 3; the header says what passes): a straight run of the bots (seed) to SNAP_AT + SNAP_ON, its inputs
++## logged; a second run of the same inputs to SNAP_AT, where the copies are compared and saved; SNAP_OFF ticks of other inputs; an
++## in-place restore; the first inputs again to SNAP_AT + SNAP_ON. Returns what was wrong, empty when nothing. brk plants a negative
++## control's break.
++func _snapRows(seed: int, setup: Dictionary, brk: String = "") -> Array:
++	var found: Array = []
++	var inFights: bool = _twoPlayers(setup)
++	var ai: Dictionary = NetLan.AI2 if inFights else {"p1": false, "p2": false}
++	var log: Array = []   # per tick [p0, w0, p1, w1]
++	var R := SimCore.createSim()
++	SimCore.newMatch(R, seed, ai, setup)
++	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
++	for t in range(SNAP_AT + SNAP_ON):
++		var e: Array = []
++		for k in range(2):
++			e.append(bots[k].next())
++			e.append(bots[k].word)
++		log.append(e)
++		_snapStep(R, e, inFights)
++	var hR: String = SimHash.stateHash(R).gameplay
++	SimCore.dispose(R)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, ai, setup)
++	for t in range(SNAP_AT):
++		_snapStep(S, log[t], inFights)
++	if brk == "owned alias":
++		S.fighters[1].act = S.fighters[0].act
++	elif brk == "owned subclass":
++		var g := GDScript.new()
++		g.source_code = "extends SimState.ActState\n"
++		if g.reload() == OK:
++			var sub = g.new()
++			NetSnapshot.Copier.new().fill(S.fighters[0].act, sub)
++			S.fighters[0].act = sub
++	elif brk == "skip a field":
++		var probe := SimState.ActState.new()
++		for k in NetSnapshot.props(probe):
++			if typeof(probe.get(k)) != TYPE_OBJECT and probe.get(k) != S.fighters[0].act.get(k):
++				NetSnapshot.skipForTests = ["SimState.ActState", k]   # a field whose live value a new object hasn't
++				break
++		NetSnapshot.rebuild()
++	elif brk == "in-place miss":
++		NetSnapshot.missForTests = "x"
++	found += NetSnapshot.aliasAudit(S).filter(func(a): return not READ_ONLY_SHARED.has(a)).map(func(a): return "aliasAudit at tick %d: %s" % [SNAP_AT, a])
++	var A: NetSnapshot = NetSnapshot.take(S)
++	NetSnapshot.inPlaceOff = true
++	var B: NetSnapshot = NetSnapshot.take(S)
++	NetSnapshot.inPlaceOff = false
++	NetSnapshot.reflectOnly = true
++	var C: NetSnapshot = NetSnapshot.take(S)
++	NetSnapshot.reflectOnly = false
++	for d in NetDesync.firstDiffs(A.root, B.root, 3):
++		found.append("the new copy differs from the classic at %s" % str(d))
++	for d in NetDesync.firstDiffs(C.root, B.root, 3):
++		found.append("the reflective copy differs from the classic at %s" % str(d))
++	var f0 = S.fighters[0]
++	var other: Array = [NetBot.new(seed + 77, 0), NetBot.new(seed + 77, 1)]
++	for t in range(SNAP_OFF):
++		var e: Array = []
++		for k in range(2):
++			e.append(other[k].next())
++			e.append(other[k].word)
++		_snapStep(S, e, inFights)
++	NetSnapshot.restore(S, A)
++	for d in NetDesync.firstDiffs(S, B.root, 3):
++		found.append("the in-place restore differs from the save at %s" % str(d))
++	if S.fighters[0] != f0:
++		found.append("the in-place restore replaced the live fighter")
++	NetSnapshot.missForTests = ""
++	if not NetSnapshot.skipForTests.is_empty():
++		NetSnapshot.skipForTests = []
++		NetSnapshot.rebuild()
++	for t in range(SNAP_AT, SNAP_AT + SNAP_ON):
++		_snapStep(S, log[t], inFights)
++	var hS: String = SimHash.stateHash(S).gameplay
++	if hS != hR:
++		found.append("%d ticks after the in-place restore the gameplay hash is %s, the straight run's %s" % [SNAP_ON, hS.left(8), hR.left(8)])
++	var drop := NetSnapshot.Pool.new()   # the copies' reference cycles broken, the live objects in A's map let go
++	for x in [A, B, C]:
++		drop.put(x)
++	drop.clear()
++	SimCore.dispose(S)
++	return found
++
++
++func _snapStep(S: SimState, e: Array, inFights: bool) -> void:
++	var ins: Array = []
++	if inFights:
++		ins.resize(4)
++	for k in range(2):
++		var it = NetSession.intentOf(int(e[2 * k]), int(e[2 * k + 1]))
++		if inFights:
++			ins[NetSession.slotNow(S, NetLan.SLOTS2[k])] = it
++		else:
++			ins.append(it)
++	SimCore.step(S, ins)
++	S.out.feed.clear()
++	S.out.fx.clear()
+diff --git a/docs/net/rollback.md b/docs/net/rollback.md
+--- a/docs/net/rollback.md
++++ b/docs/net/rollback.md
+@@ -25,6 +25,7 @@
+ 2. **`step(S, inputs)` is a pure function of `S` and `inputs`.** `S.out` is write-only output.
+ 3. **References stay inside the graph.** An object field points at an object of the same state (a fighter, an exchange, a clash), or at immutable data: `FighterData`'s `WoundsDef`, `MetersDef` and `LadderDef`, and `SimForms.FormsDef`, which a snapshot shares instead of copying.
+ 4. **No container is reachable by two paths.** An `Array`, a `Dictionary` or a packed array held in two fields is one value live but two values after a copy. In Godot 4, a packed array assigned to a second field is the same buffer, not a copy. `NetSnapshot.aliasAudit` checks this, and the check runs it at the start, middle and end of every straight run. It finds no sharing today.
++   - **Owned sub-objects are reached once.** An object in a field of a class's `SNAPSHOT` `"owned"` rule (`Fighter`'s `act`, `input`, `style` and ten more) is copied in place, with no identity map (section 3). Nothing else may point at it, and it must be of the rule's class exactly. `aliasAudit` reports any other path to it (`owned S.fighters[1].act also at ...`), an object of another class or a subclass, and a rule naming no class of the state (2026-12-21).
+ 5. **No Callables, Nodes or Resources in the state.** A copy would share them.
+ 6. **New fields need nothing from netcode.** The snapshot copies every script variable of every class it meets. The typed copier is generated from the classes' property lists at run time (section 3), so a field the sim adds is copied with no change in `net/`.
+ 7. **Inputs are canonical.** A peer steps with `SimIntent.unpack(packed)`, as the replay recorder does, so the bits a peer runs on are the bits it sends.
+@@ -34,10 +35,19 @@
+ 
+ ## 3. Snapshot and restore
+ 
+-`NetSnapshot.take(S, pool)` deep-copies the state graph and keeps object identity. A fighter that `game.ko`, a clash and a rush all point at stays one fighter in the copy. Arrays and dictionaries are copied deep and packed arrays duplicated. `S.out` is skipped. `restore(S, snap, pool)` writes the copy back into the same `SimState` object, so a host's reference to `S` stays good. References a host kept to objects inside `S` (a fighter) must be read again after a rollback. Before a restore, `SimCore.dispose` breaks the reference cycles of the objects being replaced, so they are freed. The check confirms sessions free their objects.
++`NetSnapshot.take(S, pool)` deep-copies the state graph and keeps object identity. A fighter that `game.ko`, a clash and a rush all point at stays one fighter in the copy. Arrays and dictionaries are copied deep and packed arrays duplicated. `S.out` is skipped. `restore(S, snap, pool)` writes the copy back into the same `SimState` object, so a host's reference to `S` stays good. Before a restore, `SimCore.dispose` breaks the reference cycles of the objects that drop out, so they are freed. The check confirms sessions free their objects.
++
++**Restore in place (2026-12-21, docs/net/plans/snapshot-cuts.md, cut 3).** A snapshot keeps its take's map (live object to copy). Restored into the state it was taken from, each copy is written back into the live object it came from:
++- a host's reference to a fighter or any other object of `S` stays good across a rollback (reading it from `S` again stays allowed);
++- an object removed since the save comes back (the map kept it), and one made since drops out;
++- a rollback allocates no objects and takes none from the pool, so the saves keep theirs.
++
++Restored into any other state (a test restoring one state's snapshot into another), it fills new or pooled objects, as before. A snapshot's map keeps the objects removed since the save alive until it is dropped: at most the session's lead.
++
++**Owned sub-objects (cut 2).** A field of a class's `SNAPSHOT` `"owned"` rule (Simulation's, on `Fighter`: `act`, `input`, `style`, `kik`, `hd`, `jug`, `wel`, `brk`, `fle`, `form`, `flt`, `ai`, `lastSeen`) is copied straight into the destination's own object of that class: no identity map, no pool, no dispatch. A pooled fighter copy keeps its children, so a steady save allocates nothing. The class is checked exactly; an object of another class is copied the ordinary way. The rule's promise is checked by `aliasAudit` (section 2). `NetSnapshot.inPlaceOff` turns both cuts off, for tests and timing; a pool used under the other setting is cleared first, since the classic copy pools owned children as objects of their own.
+ 
+ Speed, natively (section 5 has the numbers):
+-- **A generated, typed copier.** On first use `NetSnapshot` writes a GDScript with one typed copy function per class of the state (SimState's inner classes, `SimRng`, `SimIntent`) and compiles it. A typed field then copies as a plain member assignment instead of `Object.get`/`set` by name. A class it does not know, or a failed compile, falls back to the reflective copy, which gives the same result. `NetSnapshot.generatedSource()` shows the code.
++- **A generated, typed copier.** On first use `NetSnapshot` writes a GDScript with one typed copy function per class of the state (SimState's inner classes, `SimRng`, `SimIntent`) and compiles it. A typed field then copies as a plain member assignment instead of `Object.get`/`set` by name. An owned field calls its class's copy function directly. A class it does not know, or a failed compile, falls back to the reflective copy, which gives the same result (the owned branch too). `NetSnapshot.generatedSource()` shows the code.
+ - **A pool.** A new object of the state's classes costs more than copying its fields (a building about 3 µs). A save and a restore therefore write into the objects of dropped saves.
+ - **Number arrays.** An untyped array of plain numbers, such as a style's 660 buckets, is checked by the engine instead of a loop, and copied whole.
+ 
+@@ -113,6 +123,13 @@
+ 
+ Setups (`--setup=`): `default`, `features`, `planet` (gen 1), `calm` (the calm turn), `depth` (fight lanes physical), `planet2` (a gen 2 ring of 2,400 columns, as QA plays them) and `planet2depth`. The bots never reach a KO; `--ai` (section 12) plays the fighter AI to one.
+ 
++**The snapshot rows (2026-12-21).** After its sessions, every setup also runs the snapshot rows (`_snapRows`):
++- a straight run of the bots to tick 300, where the new copy, the classic one (`inPlaceOff`) and the reflective one must be equal field by field (`NetDesync.firstDiffs`), and `aliasAudit` clean;
++- 30 ticks of other play (another seed's bots), then an in-place restore, which must equal the classic copy field by field and keep the live fighter;
++- 120 ticks of the first inputs, whose gameplay hash must equal the straight run's.
++
++`--negative-control` adds four breaks they must catch: "owned alias" (a second fighter's `act` is the first's), "owned subclass", "skip a field" (the generator leaves out a field of the act that the live one has changed) and "in-place miss" (the restore leaves a fighter's `x` as the live fighter had it).
++
+ Section 13 adds these options:
+ - `--takeover=T` and `--drop=F`: a slot handed to the AI, or a peer that vanishes;
+ - `--turn-at=N` and `--calm-director`: a calm turn crossed under rollback;
+diff --git a/docs/net/plans/snapshot-cuts.md b/docs/net/plans/snapshot-cuts.md
+--- a/docs/net/plans/snapshot-cuts.md
++++ b/docs/net/plans/snapshot-cuts.md
+@@ -1,6 +1,19 @@
+ # Cheaper snapshots: cuts 2 and 3 (Netcode's plan, 2026-12-22)
+ 
+-From Simulation's `docs/sim/snapshot-cost.md`, on the EP's brief. **A plan, nothing built.** It's built after Orb's LAN co-op batch lands, on top of Simulation's cut 1.
++From Simulation's `docs/sim/snapshot-cost.md`, on the EP's brief. **Built 2026-12-21** on main 98b4bc2d7, after Simulation's cut 1: `net/snapshot.gd`, with the rows and controls in `rollback_check` (docs/net/rollback.md sections 2, 3 and 6). Where the build differs from this plan:
++- The rows build their own straight run and replay its inputs, rather than reusing the session's straight run.
++- `aliasAudit` also reports a rule that names no class of the state.
++- A pool kept across a change of `inPlaceOff` is cleared first.
++
++**Measured (2026-12-21).** Cuts 2 and 3 against the classic copy (`inPlaceOff`), both already on cut 1, in one headless process at a quiet time on this PC. Rounds alternated between the two, 200 and 300 rounds in two runs, 900 ticks into a bots' match. Floors, with the medians within a few percent:
++
++| | Pile-On, 13 bodies (Orb's trial switches) | duel |
++|---|---|---|
++| a steady save | 672 to 447 µs (−33%) | 164 to 136 µs (−17%) |
++| a restore | 702 to 489 µs (−30%) | 198 to 178 µs (−10%) |
++| a save right after a restore | 970 to 426 µs (−56%) | 214 to 122 µs (−43%) |
++
++Simulation's slow save after a restore is gone: the classic copy's runs about 0.3 ms over its steady save, and the in-place one's is no slower than its steady save. Simulation's −42% and −56% (below) were for all three cuts against the copy before cut 1, so they don't compare directly with these.
+ 
+ **Why.** In a dense Pile-On with 13 bodies, a rollback save (`NetSnapshot.take`) costs about 1.0 ms on this PC and a restore about 1.2 ms. On a Light laptop that's about 2.5 times as much, inside a 33 ms frame, and a rollback at 120 ms ping can take a restore and several saves in one frame.
+ 

@@ -1,6 +1,19 @@
 # Cheaper snapshots: cuts 2 and 3 (Netcode's plan, 2026-12-22)
 
-From Simulation's `docs/sim/snapshot-cost.md`, on the EP's brief. **A plan, nothing built.** It's built after Orb's LAN co-op batch lands, on top of Simulation's cut 1.
+From Simulation's `docs/sim/snapshot-cost.md`, on the EP's brief. **Built 2026-12-21** on main 98b4bc2d7, after Simulation's cut 1: `net/snapshot.gd`, with the rows and controls in `rollback_check` (docs/net/rollback.md sections 2, 3 and 6). Where the build differs from this plan:
+- The rows build their own straight run and replay its inputs, rather than reusing the session's straight run.
+- `aliasAudit` also reports a rule that names no class of the state.
+- A pool kept across a change of `inPlaceOff` is cleared first.
+
+**Measured (2026-12-21).** Cuts 2 and 3 against the classic copy (`inPlaceOff`), both already on cut 1, in one headless process at a quiet time on this PC. Rounds alternated between the two, 200 and 300 rounds in two runs, 900 ticks into a bots' match. Floors, with the medians within a few percent:
+
+| | Pile-On, 13 bodies (Orb's trial switches) | duel |
+|---|---|---|
+| a steady save | 672 to 447 µs (−33%) | 164 to 136 µs (−17%) |
+| a restore | 702 to 489 µs (−30%) | 198 to 178 µs (−10%) |
+| a save right after a restore | 970 to 426 µs (−56%) | 214 to 122 µs (−43%) |
+
+Simulation's slow save after a restore is gone: the classic copy's runs about 0.3 ms over its steady save, and the in-place one's is no slower than its steady save. Simulation's −42% and −56% (below) were for all three cuts against the copy before cut 1, so they don't compare directly with these.
 
 **Why.** In a dense Pile-On with 13 bodies, a rollback save (`NetSnapshot.take`) costs about 1.0 ms on this PC and a restore about 1.2 ms. On a Light laptop that's about 2.5 times as much, inside a 33 ms frame, and a rollback at 120 ms ping can take a restore and several saves in one frame.
 

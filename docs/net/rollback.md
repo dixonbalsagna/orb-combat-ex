@@ -25,6 +25,7 @@ The existing determinism rules (`docs/architecture/determinism.md`) stay in forc
 2. **`step(S, inputs)` is a pure function of `S` and `inputs`.** `S.out` is write-only output.
 3. **References stay inside the graph.** An object field points at an object of the same state (a fighter, an exchange, a clash), or at immutable data: `FighterData`'s `WoundsDef`, `MetersDef` and `LadderDef`, and `SimForms.FormsDef`, which a snapshot shares instead of copying.
 4. **No container is reachable by two paths.** An `Array`, a `Dictionary` or a packed array held in two fields is one value live but two values after a copy. In Godot 4, a packed array assigned to a second field is the same buffer, not a copy. `NetSnapshot.aliasAudit` checks this, and the check runs it at the start, middle and end of every straight run. It finds no sharing today.
+   - **Owned sub-objects are reached once.** An object in a field of a class's `SNAPSHOT` `"owned"` rule (`Fighter`'s `act`, `input`, `style` and ten more) is copied in place, with no identity map (section 3). Nothing else may point at it, and it must be of the rule's class exactly. `aliasAudit` reports any other path to it (`owned S.fighters[1].act also at ...`), an object of another class or a subclass, and a rule naming no class of the state (2026-12-21).
 5. **No Callables, Nodes or Resources in the state.** A copy would share them.
 6. **New fields need nothing from netcode.** The snapshot copies every script variable of every class it meets. The typed copier is generated from the classes' property lists at run time (section 3), so a field the sim adds is copied with no change in `net/`.
 7. **Inputs are canonical.** A peer steps with `SimIntent.unpack(packed)`, as the replay recorder does, so the bits a peer runs on are the bits it sends.
@@ -34,10 +35,19 @@ The existing determinism rules (`docs/architecture/determinism.md`) stay in forc
 
 ## 3. Snapshot and restore
 
-`NetSnapshot.take(S, pool)` deep-copies the state graph and keeps object identity. A fighter that `game.ko`, a clash and a rush all point at stays one fighter in the copy. Arrays and dictionaries are copied deep and packed arrays duplicated. `S.out` is skipped. `restore(S, snap, pool)` writes the copy back into the same `SimState` object, so a host's reference to `S` stays good. References a host kept to objects inside `S` (a fighter) must be read again after a rollback. Before a restore, `SimCore.dispose` breaks the reference cycles of the objects being replaced, so they are freed. The check confirms sessions free their objects.
+`NetSnapshot.take(S, pool)` deep-copies the state graph and keeps object identity. A fighter that `game.ko`, a clash and a rush all point at stays one fighter in the copy. Arrays and dictionaries are copied deep and packed arrays duplicated. `S.out` is skipped. `restore(S, snap, pool)` writes the copy back into the same `SimState` object, so a host's reference to `S` stays good. Before a restore, `SimCore.dispose` breaks the reference cycles of the objects that drop out, so they are freed. The check confirms sessions free their objects.
+
+**Restore in place (2026-12-21, docs/net/plans/snapshot-cuts.md, cut 3).** A snapshot keeps its take's map (live object to copy). Restored into the state it was taken from, each copy is written back into the live object it came from:
+- a host's reference to a fighter or any other object of `S` stays good across a rollback (reading it from `S` again stays allowed);
+- an object removed since the save comes back (the map kept it), and one made since drops out;
+- a rollback allocates no objects and takes none from the pool, so the saves keep theirs.
+
+Restored into any other state (a test restoring one state's snapshot into another), it fills new or pooled objects, as before. A snapshot's map keeps the objects removed since the save alive until it is dropped: at most the session's lead.
+
+**Owned sub-objects (cut 2).** A field of a class's `SNAPSHOT` `"owned"` rule (Simulation's, on `Fighter`: `act`, `input`, `style`, `kik`, `hd`, `jug`, `wel`, `brk`, `fle`, `form`, `flt`, `ai`, `lastSeen`) is copied straight into the destination's own object of that class: no identity map, no pool, no dispatch. A pooled fighter copy keeps its children, so a steady save allocates nothing. The class is checked exactly; an object of another class is copied the ordinary way. The rule's promise is checked by `aliasAudit` (section 2). `NetSnapshot.inPlaceOff` turns both cuts off, for tests and timing; a pool used under the other setting is cleared first, since the classic copy pools owned children as objects of their own.
 
 Speed, natively (section 5 has the numbers):
-- **A generated, typed copier.** On first use `NetSnapshot` writes a GDScript with one typed copy function per class of the state (SimState's inner classes, `SimRng`, `SimIntent`) and compiles it. A typed field then copies as a plain member assignment instead of `Object.get`/`set` by name. A class it does not know, or a failed compile, falls back to the reflective copy, which gives the same result. `NetSnapshot.generatedSource()` shows the code.
+- **A generated, typed copier.** On first use `NetSnapshot` writes a GDScript with one typed copy function per class of the state (SimState's inner classes, `SimRng`, `SimIntent`) and compiles it. A typed field then copies as a plain member assignment instead of `Object.get`/`set` by name. An owned field calls its class's copy function directly. A class it does not know, or a failed compile, falls back to the reflective copy, which gives the same result (the owned branch too). `NetSnapshot.generatedSource()` shows the code.
 - **A pool.** A new object of the state's classes costs more than copying its fields (a building about 3 µs). A save and a restore therefore write into the objects of dropped saves.
 - **Number arrays.** An untyped array of plain numbers, such as a style's 660 buckets, is checked by the engine instead of a loop, and copied whole.
 
@@ -112,6 +122,13 @@ Profiles (`NetLoopback.PROFILES`; ping is the round trip, and each way is half):
 `--sparse=K` runs the sessions as a game would (a save only before a predicted tick, at most every K ticks). `--negative-control` breaks the session on purpose, once with a restore that leaves one RNG bit wrong and once with late inputs that never roll back. It passes only if the check catches both. Results are in the cloud report (`docs/net/cloud-reports/2026-10-28-rollback-core.md`).
 
 Setups (`--setup=`): `default`, `features`, `planet` (gen 1), `calm` (the calm turn), `depth` (fight lanes physical), `planet2` (a gen 2 ring of 2,400 columns, as QA plays them) and `planet2depth`. The bots never reach a KO; `--ai` (section 12) plays the fighter AI to one.
+
+**The snapshot rows (2026-12-21).** After its sessions, every setup also runs the snapshot rows (`_snapRows`):
+- a straight run of the bots to tick 300, where the new copy, the classic one (`inPlaceOff`) and the reflective one must be equal field by field (`NetDesync.firstDiffs`), and `aliasAudit` clean;
+- 30 ticks of other play (another seed's bots), then an in-place restore, which must equal the classic copy field by field and keep the live fighter;
+- 120 ticks of the first inputs, whose gameplay hash must equal the straight run's.
+
+`--negative-control` adds four breaks they must catch: "owned alias" (a second fighter's `act` is the first's), "owned subclass", "skip a field" (the generator leaves out a field of the act that the live one has changed) and "in-place miss" (the restore leaves a fighter's `x` as the live fighter had it).
 
 Section 13 adds these options:
 - `--takeover=T` and `--drop=F`: a slot handed to the AI, or a peer that vanishes;

@@ -11,6 +11,10 @@ extends SceneTree
 ## --negative-control breaks the relay twice and passes only if the check catches both: a relay that forwards the inputs
 ## its ticks ran with (predictions included) instead of the confirmed ones, and a stream in which one slot's stick is thrown
 ## the other way for 12 ticks. Each must show as a state that differs from the straight run's and as a spectator desync.
+## Before it counts leaked objects it clears World's process caches, as rollback_check does (_worldCaches): they are
+## World's, kept by design for the next match and capped, not a session's. It prints what they held. In Orb's state the
+## landmark swing's cache keeps the last world's building gens, about 3,050 objects, and the check failed on that alone
+## (2026-12-21). A match more adds nothing to it.
 ##   godot --headless --path . --script res://net/tools/spectator_check.gd -- [--seeds=1,2] [--ticks=900] [--lag=6]
 ##     [--profiles=...|all] [--setup=default|features|planet] [--delay=2] [--relay=0] [--hash-every=10] [--negative-control]
 
@@ -89,7 +93,11 @@ func _init() -> void:
 		print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 		quit(0 if missed == 0 and caught > 0 else 1)
 		return
+	var cached: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	_worldCaches()
 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+	if cached > objects1:
+		print("World's process caches held %d object(s) at the end (the landmark swing's last world, the planet memo, the bots' field): cleared before the count" % (cached - objects1))
 	print("objects alive before %d, after %d" % [objects0, objects1])
 	if objects1 > objects0 + 50:
 		print("FAIL  runs leak objects (%d more)" % (objects1 - objects0))
@@ -101,6 +109,16 @@ func _init() -> void:
 
 
 ## The straight run: {hash: tick -> gameplay hash, out: per tick digest, final}.
+## World's process caches, once every sim is disposed (as rollback_check's _worldCaches): the calm turn's ring jobs and
+## preparations, the planet memo, the landmarks cache (the last world's building gens) and the bots' field.
+func _worldCaches() -> void:
+	WorldEpoch._jobs.clear()
+	WorldEpoch._plans.clear()
+	WorldPlanet.forget()
+	WorldLandmarks.forget()
+	NetBot.forgetField()
+
+
 func _straight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: int) -> Dictionary:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)

@@ -418,6 +418,7 @@ func _init() -> void:
 			failures += 1
 	NetBot.forgetField()
 	WorldPlanet.forget()
+	WorldLandmarks.forget()   # the landmark swing's cache keeps the last world's building gens (about 3,050 objects in Orb's state): World's, capped, not a leak
 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	print("objects alive before %d, after %d" % [objects0, objects1])
 	if objects1 > objects0 + 50:

@@ -35,6 +35,14 @@ extends SceneTree
 ## the confirmed ticks whose state the session still holds (a save, or the present).
 ## --negative-control breaks the session on purpose, twice (a restore that leaves one bit of the RNG wrong; late inputs
 ## that never roll back), and passes only if the check catches both on every profile where an input arrived late.
+## The snapshot rows (docs/net/plans/snapshot-cuts.md, cuts 2 and 3), on every setup after its sessions: a straight run of the
+## bots to SNAP_AT; there the new copy (owned sub-objects copied in place), the classic one (NetSnapshot.inPlaceOff) and the
+## reflective one must be equal field by field (NetDesync.firstDiffs) and aliasAudit clean (its owned rules too); then SNAP_OFF
+## ticks of other play (the bots of another seed), and an in-place restore must give the classic copy field by field with the
+## live fighters kept; then SNAP_ON ticks of the first inputs, and the gameplay hash must equal the straight run's. With
+## --negative-control each of four breaks must be caught by them: "owned alias" (a second fighter's act is the first's),
+## "owned subclass" (an act of a subclass), "skip a field" (the generator leaves out a field of the act the live one has
+## changed) and "in-place miss" (the restore leaves a fighter's x as the live fighter had it).
 ##
 ## --ai (docs/net/rollback.md section 12): each slot's input comes from the fighter AI (NetAiDriver), run on its own peer
 ## from that peer's present state (predictions included) to a KO. --ticks is then the cap (45000 by default) and a run
@@ -101,6 +109,9 @@ const SETUPS: Dictionary = {
 ## E.next, never a spec, and ringFrom and turned only read one. Any other sharing fails the check.
 const READ_ONLY_SHARED: Array = ["S.planetRing[c] and S.epoch[c0]", "S.planetRing[c] and S.epoch[ring][c]", "S.planetRing[t] and S.epoch[ring][t]", "S.fineCols and S.planetRing[fine]",
 	"S.epoch[next][spec] and S.epoch[warm][0][spec]", "S.epoch[next][spec] and S.epoch[warm][1][spec]"]
+const SNAP_AT: int = 300    # the snapshot rows: the save's tick,
+const SNAP_OFF: int = 30    # ... the ticks of other play before the restore,
+const SNAP_ON: int = 120    # ... and the ticks of the first inputs after it
 const TURN_TAIL: int = 60   # AI mode: the full SimHash on every confirmed tick from a turn's decision to this many after its swap
 
 var failures: int = 0
@@ -313,6 +324,11 @@ func _init() -> void:
 				print("  %s %-6s  delay %d  hashes %5d  outs %5d  rollbacks %5d  resim %6d  max depth %2d  stalls %4d  lost %4d/%d%s  %s" % [tag, pname, d, res.hashed, res.outs, res.rollbacks, res.resim, res.maxDepth, res.stalls, res.lost, res.sent, take, res.err])
 				if res.err != "":
 					failures += 1
+	var snapFound: Array = _snapRows(seeds[0], setup)
+	print("  %s snapshot rows at tick %d (the new copy = the classic = the reflective; an in-place restore after %d ticks of other play = the save; %d ticks on = the straight run)%s" % [
+		"ok  " if snapFound.is_empty() else "FAIL", SNAP_AT, SNAP_OFF, SNAP_ON, "" if snapFound.is_empty() else ": " + "; ".join(snapFound.slice(0, 6))])
+	if not snapFound.is_empty():
+		failures += 1
 	_worldCaches()
 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	print("objects alive before %d, after %d" % [objects0, objects1])
@@ -385,6 +401,13 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
 					missed += 1
 				else:
 					caught += 1
+	for brk in ["owned alias", "owned subclass", "skip a field", "in-place miss"]:
+		var found: Array = _snapRows(seeds[0], setup, brk)
+		print("  %s snapshot rows, %s: %s" % ["caught" if not found.is_empty() else "MISSED", brk, found[0] if not found.is_empty() else "nothing found"])
+		if found.is_empty():
+			missed += 1
+		else:
+			caught += 1
 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
@@ -1110,3 +1133,103 @@ func _aiStraight(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery
 		drv.close()
 	SimCore.dispose(S)
 	return out
+
+
+## The snapshot rows (cuts 2 and 3; the header says what passes): a straight run of the bots (seed) to SNAP_AT + SNAP_ON, its inputs
+## logged; a second run of the same inputs to SNAP_AT, where the copies are compared and saved; SNAP_OFF ticks of other inputs; an
+## in-place restore; the first inputs again to SNAP_AT + SNAP_ON. Returns what was wrong, empty when nothing. brk plants a negative
+## control's break.
+func _snapRows(seed: int, setup: Dictionary, brk: String = "") -> Array:
+	var found: Array = []
+	var inFights: bool = _twoPlayers(setup)
+	var ai: Dictionary = NetLan.AI2 if inFights else {"p1": false, "p2": false}
+	var log: Array = []   # per tick [p0, w0, p1, w1]
+	var R := SimCore.createSim()
+	SimCore.newMatch(R, seed, ai, setup)
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	for t in range(SNAP_AT + SNAP_ON):
+		var e: Array = []
+		for k in range(2):
+			e.append(bots[k].next())
+			e.append(bots[k].word)
+		log.append(e)
+		_snapStep(R, e, inFights)
+	var hR: String = SimHash.stateHash(R).gameplay
+	SimCore.dispose(R)
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, ai, setup)
+	for t in range(SNAP_AT):
+		_snapStep(S, log[t], inFights)
+	if brk == "owned alias":
+		S.fighters[1].act = S.fighters[0].act
+	elif brk == "owned subclass":
+		var g := GDScript.new()
+		g.source_code = "extends SimState.ActState\n"
+		if g.reload() == OK:
+			var sub = g.new()
+			NetSnapshot.Copier.new().fill(S.fighters[0].act, sub)
+			S.fighters[0].act = sub
+	elif brk == "skip a field":
+		var probe := SimState.ActState.new()
+		for k in NetSnapshot.props(probe):
+			if typeof(probe.get(k)) != TYPE_OBJECT and probe.get(k) != S.fighters[0].act.get(k):
+				NetSnapshot.skipForTests = ["SimState.ActState", k]   # a field whose live value a new object hasn't
+				break
+		NetSnapshot.rebuild()
+	elif brk == "in-place miss":
+		NetSnapshot.missForTests = "x"
+	found += NetSnapshot.aliasAudit(S).filter(func(a): return not READ_ONLY_SHARED.has(a)).map(func(a): return "aliasAudit at tick %d: %s" % [SNAP_AT, a])
+	var A: NetSnapshot = NetSnapshot.take(S)
+	NetSnapshot.inPlaceOff = true
+	var B: NetSnapshot = NetSnapshot.take(S)
+	NetSnapshot.inPlaceOff = false
+	NetSnapshot.reflectOnly = true
+	var C: NetSnapshot = NetSnapshot.take(S)
+	NetSnapshot.reflectOnly = false
+	for d in NetDesync.firstDiffs(A.root, B.root, 3):
+		found.append("the new copy differs from the classic at %s" % str(d))
+	for d in NetDesync.firstDiffs(C.root, B.root, 3):
+		found.append("the reflective copy differs from the classic at %s" % str(d))
+	var f0 = S.fighters[0]
+	var other: Array = [NetBot.new(seed + 77, 0), NetBot.new(seed + 77, 1)]
+	for t in range(SNAP_OFF):
+		var e: Array = []
+		for k in range(2):
+			e.append(other[k].next())
+			e.append(other[k].word)
+		_snapStep(S, e, inFights)
+	NetSnapshot.restore(S, A)
+	for d in NetDesync.firstDiffs(S, B.root, 3):
+		found.append("the in-place restore differs from the save at %s" % str(d))
+	if S.fighters[0] != f0:
+		found.append("the in-place restore replaced the live fighter")
+	NetSnapshot.missForTests = ""
+	if not NetSnapshot.skipForTests.is_empty():
+		NetSnapshot.skipForTests = []
+		NetSnapshot.rebuild()
+	for t in range(SNAP_AT, SNAP_AT + SNAP_ON):
+		_snapStep(S, log[t], inFights)
+	var hS: String = SimHash.stateHash(S).gameplay
+	if hS != hR:
+		found.append("%d ticks after the in-place restore the gameplay hash is %s, the straight run's %s" % [SNAP_ON, hS.left(8), hR.left(8)])
+	var drop := NetSnapshot.Pool.new()   # the copies' reference cycles broken, the live objects in A's map let go
+	for x in [A, B, C]:
+		drop.put(x)
+	drop.clear()
+	SimCore.dispose(S)
+	return found
+
+
+func _snapStep(S: SimState, e: Array, inFights: bool) -> void:
+	var ins: Array = []
+	if inFights:
+		ins.resize(4)
+	for k in range(2):
+		var it = NetSession.intentOf(int(e[2 * k]), int(e[2 * k + 1]))
+		if inFights:
+			ins[NetSession.slotNow(S, NetLan.SLOTS2[k])] = it
+		else:
+			ins.append(it)
+	SimCore.step(S, ins)
+	S.out.feed.clear()
+	S.out.fx.clear()
