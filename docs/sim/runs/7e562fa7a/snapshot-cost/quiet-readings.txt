@@ -1,0 +1,147 @@
+# The snapshot-cost probe's quiet-window readings (Simulation, 2026-12-22). Trees as in busy-readings.txt: o = main 7e562fa7a in Orb's
+# state; p1 = o + p1_style.py; p4 = o + p1 + p4_owned.py; p5 = o + p1 + p4 + p3_reuse.py. Started by scripts/quiet.sh.txt once the CPU
+# read under 40% three times a minute apart; one Godot process at a time, below-normal priority. 600 ticks, a restore every tenth.
+
+## CPU readings before the queue (quiet.log, last lines)
+23:10 cpu 28 ok 1
+23:11 cpu 31 ok 2
+23:12 cpu 23 ok 3
+
+## CPU as the queue began and after it
+before: cpu 62
+after: cpu 27
+
+## Lanes
+o_q1: exit 0 in 18 s; FAIL 0; script errors 0
+p1_q1: exit 0 in 16 s; FAIL 0; script errors 0
+p4_q1: exit 0 in 17 s; FAIL 0; script errors 0
+p5_q1: exit 0 in 18 s; FAIL 0; script errors 0
+o_q2: exit 0 in 18 s; FAIL 0; script errors 0
+p1_q2: exit 0 in 18 s; FAIL 0; script errors 0
+p4_q2: exit 0 in 17 s; FAIL 0; script errors 0
+p5_q2: exit 0 in 18 s; FAIL 0; script errors 0
+o_q3: exit 0 in 18 s; FAIL 0; script errors 0
+p1_q3: exit 0 in 18 s; FAIL 0; script errors 0
+p4_q3: exit 0 in 18 s; FAIL 0; script errors 0
+p5_q3: exit 0 in 17 s; FAIL 0; script errors 0
+QUEUE DONE
+
+## o_q1
+SN A restore every 10 ticks
+SN A take   mean 953.7 us  median 816  p95 1236
+SN A restore mean 1161.0 us  median 1054  p95 1554  (dispose 3.7, copy 1112.4, afterRestore 44.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [51.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [53.0, 53.0, 53.0, 53.0, 53.0, 53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 66 us, mean 67.5
+
+## p1_q1
+SN A restore every 10 ticks
+SN A take   mean 873.2 us  median 728  p95 1198
+SN A restore mean 1123.2 us  median 1004  p95 1543  (dispose 4.6, copy 1070.3, afterRestore 48.4)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [42.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [44.0, 44.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [44.0, 44.0, 44.0, 44.0, 44.0, 44.0, 60.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 65 us, mean 65.6
+
+## p4_q1
+SN A restore every 10 ticks
+SN A take   mean 507.2 us  median 410  p95 707
+SN A restore mean 660.0 us  median 625  p95 967  (dispose 3.2, copy 615.1, afterRestore 41.7)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 65.8
+
+## p5_q1
+SN A restore every 10 ticks
+SN A take   mean 596.7 us  median 467  p95 898
+SN A restore mean 531.4 us  median 470  p95 723  (dispose 4.2, copy 481.4, afterRestore 45.8)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 32.0, 36.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 31.0, 33.0, 23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 102 us, mean 102.0
+
+## o_q2
+SN A restore every 10 ticks
+SN A take   mean 994.7 us  median 819  p95 1248
+SN A restore mean 1169.1 us  median 1036  p95 1514  (dispose 3.5, copy 1121.6, afterRestore 44.0)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [51.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [53.0, 53.0, 53.0, 53.0, 53.0, 53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 65 us, mean 67.2
+
+## p1_q2
+SN A restore every 10 ticks
+SN A take   mean 856.5 us  median 708  p95 1169
+SN A restore mean 1053.4 us  median 983  p95 1335  (dispose 3.8, copy 1004.4, afterRestore 45.2)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [41.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [44.0, 43.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [47.0, 65.0, 65.0, 66.0, 66.0, 43.0, 43.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 97 us, mean 96.9
+
+## p4_q2
+SN A restore every 10 ticks
+SN A take   mean 601.5 us  median 480  p95 806
+SN A restore mean 824.3 us  median 755  p95 1142  (dispose 4.2, copy 772.3, afterRestore 47.7)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 31.0, 24.0, 26.0, 23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 70 us, mean 80.0
+
+## p5_q2
+SN A restore every 10 ticks
+SN A take   mean 542.2 us  median 424  p95 790
+SN A restore mean 501.8 us  median 433  p95 689  (dispose 3.6, copy 453.5, afterRestore 44.7)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [35.0, 36.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [37.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 23.0, 37.0, 36.0, 35.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 102 us, mean 101.3
+
+## o_q3
+SN A restore every 10 ticks
+SN A take   mean 1038.9 us  median 879  p95 1349
+SN A restore mean 1251.7 us  median 1126  p95 1621  (dispose 4.7, copy 1200.1, afterRestore 46.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [75.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [53.0, 53.0, 53.0, 56.0, 53.0, 53.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 94 us, mean 96.1
+
+## p1_q3
+SN A restore every 10 ticks
+SN A take   mean 865.9 us  median 715  p95 1117
+SN A restore mean 1071.8 us  median 992  p95 1354  (dispose 4.0, copy 1021.0, afterRestore 46.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [42.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [44.0, 43.0, 44.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [62.0, 44.0, 44.0, 44.0, 43.0, 44.0, 44.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 65.7
+
+## p4_q3
+SN A restore every 10 ticks
+SN A take   mean 537.7 us  median 423  p95 729
+SN A restore mean 691.8 us  median 646  p95 987  (dispose 3.2, copy 645.8, afterRestore 42.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 34.0, 34.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 72.5
+
+## p5_q3
+SN A restore every 10 ticks
+SN A take   mean 585.1 us  median 470  p95 865
+SN A restore mean 529.8 us  median 474  p95 708  (dispose 4.3, copy 479.4, afterRestore 46.2)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [35.0, 35.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [35.0, 36.0, 35.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 66.8

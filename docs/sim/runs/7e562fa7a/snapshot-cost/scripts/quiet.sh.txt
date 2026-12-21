@@ -1,0 +1,17 @@
+#!/bin/sh
+# quiet.sh: wait (at most 3 hours) for a quiet machine (CPU under 40% on three readings in a row, a minute apart), then run lane Q alone,
+# and read the load again after. Simulation's scratch, 2026-12-22.
+SP="$SP"; X="$SP/sn"
+ld() { powershell.exe -NoProfile -Command "[int](Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" | tr -d '\r'; }
+ok=0; n=0
+while [ $n -lt 180 ]; do
+  c=$(ld); n=$((n+1))
+  if [ "$c" -lt 40 ] 2>/dev/null; then ok=$((ok+1)); else ok=0; fi
+  echo "$(date +%H:%M) cpu $c ok $ok" >> "$X/quiet.log"
+  [ $ok -ge 3 ] && break
+  sleep 60
+done
+[ $ok -ge 3 ] || { echo "GAVE UP: no quiet window in 3 hours" >> "$X/quiet.log"; exit 0; }
+echo "before: cpu $(ld)" > "$X/lQ-load.txt"
+sh "$X/q.sh" "$X/lQ.txt" > "$X/lQ.log" 2>&1
+echo "after: cpu $(ld)" >> "$X/lQ-load.txt"

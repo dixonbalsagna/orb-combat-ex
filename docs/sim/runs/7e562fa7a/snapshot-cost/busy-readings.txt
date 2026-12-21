@@ -1,0 +1,751 @@
+# The snapshot-cost probe's busy-machine readings (Simulation, 2026-12-22): CPU about 50% from other sessions, so these compare
+# builds run side by side in one queue, not clean times. Trees: o = main 7e562fa7a in Orb's state (tools/orb-state.mjs, 54 keys);
+# p1 = o + scripts/p1_style.py; p2 = o + p2_dispatch.py; p3 = o + p3_reuse.py; pa = o + p1 + p2 + p3; p4 = o + p1 + p4_owned.py; p5 = o + p1 + p4 + p3.
+# Every run: scripts/snap.gd via tools/godot-run.sh (scripts/q.sh), headless, below-normal priority, one Godot process at a time.
+
+## t1 (t1: exit 0 in 17 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN A take   mean 1727.2 us  median 1384  p95 1874
+SN A restore mean 1320.0 us  median 1283  p95 1720  (dispose 4.6, copy 1271.0, afterRestore 44.5)
+SN A end tick 780 hash { "gameplay": "ec73f03938c6b75f" }
+SN B seat      bodies 2  copy median [52.0, 77.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [54.0, 54.0, 81.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [81.0, 54.0, 74.0, 54.0, 54.0, 54.0, 53.0, 56.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 69 us, mean 77.5
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 13.4us/714  input 4.3us/41  hd 3.0us/16  act 2.9us/11  kik 2.9us/7  wel 2.7us/8  fle 2.6us/10  brk 2.5us/8  wear 0.8us/4  stage 0.7us/4  ld 0.7us/0  md 0.7us/0  wd 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 13.8us/714  input 4.5us/41  act 3.8us/11  hd 3.1us/16  kik 2.9us/7  brk 2.8us/8  wel 2.8us/8  fle 2.6us/10  ai 2.1us/5  wear 1.3us/4  stage 1.1us/4  splashed 0.9us/0  ld 0.8us/0  wd 0.7us/0  md 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 19.6us/714  input 6.3us/41  hd 4.3us/16  act 4.0us/11  fle 3.9us/10  wel 3.8us/8  kik 3.7us/7  brk 3.5us/8  ai 3.3us/5  stage 1.4us/4  wd 1.2us/0  wear 1.1us/4  ld 1.1us/0  md 1.0us/0  splashed 0.8us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.5; fields (pairs x leaves): style:130 act:120 power:60 menaceQuiet:60 wear:30 hp:4 hd:4 face:3 hurtT:2 breathT:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.6; fields (pairs x leaves): style:366 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:99 input:70 heldMy:38 heldMx:28 hd:20 dashT:15 face:4
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:520 act:480
+
+## t2 (t2: exit 0 in 17 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN A restore every 10 ticks
+SN A take   mean 938.5 us  median 799  p95 1197
+SN A restore mean 1091.6 us  median 1014  p95 1484  (dispose 3.4, copy 1045.1, afterRestore 43.1)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [71.0, 74.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [52.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [52.0, 53.0, 52.0, 53.0, 53.0, 52.0, 52.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 91 us, mean 91.5
+SN B2 new Fighter median 16 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 19.1us/714  input 6.3us/41  act 4.5us/11  hd 4.3us/16  wel 4.0us/8  kik 3.6us/7  fle 3.6us/10  brk 3.6us/8  wear 1.3us/4  stage 1.2us/4  wd 1.0us/0  md 1.0us/0  ld 1.0us/0  splashed 0.8us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.9us/714  hd 4.8us/16  input 4.4us/41  wel 3.9us/8  act 3.8us/11  brk 3.8us/8  fle 3.7us/10  kik 3.6us/7  ai 3.4us/5  wear 1.2us/4  stage 1.1us/4  wd 1.1us/0  md 1.0us/0  ld 1.0us/0  splashed 0.8us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.2us/714  kik 9.2us/7  input 4.4us/41  hd 3.3us/16  brk 2.8us/8  act 2.6us/11  wel 2.6us/8  fle 2.6us/10  ai 2.5us/5  wear 0.7us/4  stage 0.7us/4  wd 0.7us/0  ld 0.7us/0  md 0.7us/0  splashed 0.7us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## t3 (t3: exit 0 in 17 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[686, 693, "DirBeamSpace"], [693, 697, "DirShotDodge"]]
+SN A fed: three spare sets in the pool
+SN A restore every 10 ticks
+SN A take   mean 988.5 us  median 849  p95 1361
+SN A restore mean 1208.3 us  median 1097  p95 1615  (dispose 4.6, copy 1157.4, afterRestore 46.4)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [50.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [52.0, 52.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [52.0, 52.0, 52.0, 52.0, 52.0, 52.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 66 us, mean 66.5
+SN B2 new Fighter median 17 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 12.4us/714  input 4.3us/41  act 3.0us/11  hd 3.0us/16  wel 2.9us/8  fle 2.7us/10  kik 2.6us/7  brk 2.5us/8  wear 0.9us/4  stage 0.7us/4  md 0.7us/0  wd 0.7us/0  ld 0.7us/0  splashed 0.5us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 17.6us/714  input 6.3us/41  act 4.0us/11  wel 4.0us/8  hd 4.0us/16  fle 3.8us/10  ai 3.8us/5  kik 3.5us/7  brk 3.5us/8  wear 1.2us/4  stage 1.1us/4  md 1.0us/0  ld 1.0us/0  wd 0.8us/0  splashed 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.9us/714  input 6.0us/41  act 4.3us/11  hd 4.0us/16  brk 3.6us/8  wel 3.6us/8  kik 3.5us/7  fle 3.5us/10  ai 3.3us/5  stage 1.1us/4  wear 1.1us/4  wd 1.1us/0  ld 1.1us/0  md 1.0us/0  splashed 0.8us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## o_r1 (o_r1: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 975.9 us  median 820  p95 1256
+SN A restore mean 1141.1 us  median 1043  p95 1481  (dispose 4.1, copy 1093.2, afterRestore 43.8)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [72.0, 77.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [52.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [52.0, 53.0, 53.0, 75.0, 76.0, 76.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 66 us, mean 70.0
+SN B2 new Fighter median 18 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 19.4us/714  input 6.3us/41  hd 4.2us/16  act 3.9us/11  brk 3.6us/8  wel 3.6us/8  fle 3.6us/10  kik 3.4us/7  wear 1.3us/4  stage 1.2us/4  wd 1.0us/0  md 0.9us/0  ld 0.8us/0  splashed 0.7us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 17.7us/714  input 4.5us/41  act 4.1us/11  hd 4.0us/16  wel 3.6us/8  fle 3.6us/10  kik 3.5us/7  brk 3.5us/8  ai 2.6us/5  wear 1.1us/4  stage 1.1us/4  ld 1.0us/0  md 0.9us/0  wd 0.9us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 13.9us/714  input 4.6us/41  act 4.0us/11  hd 3.0us/16  wel 2.9us/8  fle 2.6us/10  kik 2.5us/7  brk 2.5us/8  ai 2.4us/5  stage 1.1us/4  wear 1.0us/4  wd 0.8us/0  ld 0.8us/0  md 0.6us/0  splashed 0.5us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p1_r1 (p1_r1: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 803.0 us  median 668  p95 1067
+SN A restore mean 945.6 us  median 867  p95 1300  (dispose 3.3, copy 899.3, afterRestore 43.1)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [41.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [43.0, 43.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [43.0, 43.0, 43.0, 43.0, 43.0, 43.0, 43.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 68.7
+SN B2 new Fighter median 22 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  fle 5.3us/10  input 4.5us/41  brk 4.4us/8  hd 3.0us/16  style 3.0us/9  act 2.9us/11  wel 2.8us/8  kik 2.5us/7  wear 1.6us/4  stage 1.4us/4  wd 1.4us/0  md 0.9us/0  ld 0.7us/0  splashed 0.5us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 4.8us/41  hd 3.3us/16  style 3.0us/9  wel 2.9us/8  brk 2.7us/8  fle 2.6us/10  act 2.6us/11  kik 2.5us/7  ai 2.5us/5  wear 1.6us/4  stage 1.5us/4  wd 0.7us/0  md 0.7us/0  ld 0.7us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 6.3us/41  act 4.3us/11  style 4.3us/9  hd 4.2us/16  wel 3.8us/8  fle 3.8us/10  kik 3.7us/7  brk 3.6us/8  ai 3.4us/5  wear 1.3us/4  stage 1.1us/4  wd 1.0us/0  md 1.0us/0  ld 1.0us/0  splashed 0.8us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p2_r1 (p2_r1: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 975.7 us  median 805  p95 1266
+SN A restore mean 1116.4 us  median 1051  p95 1605  (dispose 3.9, copy 1068.1, afterRestore 44.5)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [48.0, 50.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [50.0, 50.0, 50.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [50.0, 50.0, 50.0, 50.0, 50.0, 50.0, 50.0, 50.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 90 us, mean 90.2
+SN B2 new Fighter median 21 us, new StyleState median 4 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 12.9us/714  input 3.5us/41  act 3.3us/11  hd 2.8us/16  brk 2.5us/8  fle 2.5us/10  kik 2.4us/7  wel 2.4us/8  stage 0.8us/4  wear 0.8us/4  wd 0.7us/0  ld 0.7us/0  md 0.7us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.4us/714  input 4.2us/41  act 4.0us/11  fle 3.6us/10  ai 3.6us/5  brk 3.2us/8  hd 2.6us/16  wel 2.4us/8  md 2.4us/0  kik 2.3us/7  stage 1.3us/4  wd 1.0us/0  wear 0.9us/4  splashed 0.9us/0  ld 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.9us/714  input 3.5us/41  act 3.2us/11  hd 2.6us/16  fle 2.5us/10  kik 2.5us/7  wel 2.4us/8  brk 2.4us/8  ai 2.3us/5  wear 0.9us/4  stage 0.8us/4  wd 0.7us/0  ld 0.7us/0  splashed 0.7us/0  md 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p3_r1 (p3_r1: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 996.8 us  median 825  p95 1276
+SN A restore mean 901.4 us  median 811  p95 1207  (dispose 3.6, copy 854.4, afterRestore 43.4)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [50.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [52.0, 52.0, 81.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [52.0, 52.0, 52.0, 52.0, 81.0, 80.0, 80.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 98 us, mean 99.6
+SN B2 new Fighter median 26 us, new StyleState median 4 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 17.8us/714  input 4.4us/41  act 4.3us/11  hd 4.2us/16  wel 3.9us/8  kik 3.7us/7  fle 3.6us/10  brk 3.6us/8  wear 1.4us/4  stage 1.1us/4  wd 0.9us/0  ld 0.8us/0  md 0.7us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.5us/714  input 4.5us/41  act 3.0us/11  hd 3.0us/16  wel 2.8us/8  fle 2.7us/10  brk 2.6us/8  kik 2.6us/7  ai 2.5us/5  stage 0.8us/4  ld 0.8us/0  wear 0.7us/4  wd 0.7us/0  md 0.7us/0  splashed 0.5us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.6us/714  input 6.5us/41  hd 4.3us/16  act 4.2us/11  fle 4.0us/10  wel 4.0us/8  brk 3.9us/8  kik 3.8us/7  ai 3.6us/5  wear 1.4us/4  stage 1.3us/4  wd 1.0us/0  md 1.0us/0  ld 0.9us/0  splashed 0.9us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## pa_r1 (pa_r1: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 910.0 us  median 726  p95 1220
+SN A restore mean 781.6 us  median 702  p95 1092  (dispose 4.3, copy 731.5, afterRestore 45.8)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [39.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [41.0, 41.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [41.0, 41.0, 41.0, 41.0, 41.0, 41.0, 41.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 63 us, mean 62.9
+SN B2 new Fighter median 24 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 3.5us/41  act 3.3us/11  style 3.1us/9  hd 2.8us/16  fle 2.5us/10  kik 2.5us/7  wel 2.5us/8  brk 2.3us/8  wear 0.9us/4  stage 0.8us/4  wd 0.8us/0  md 0.7us/0  ld 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 3.5us/41  act 3.5us/11  style 3.1us/9  hd 2.6us/16  fle 2.5us/10  wel 2.5us/8  kik 2.5us/7  brk 2.4us/8  ai 2.4us/5  wear 0.8us/4  stage 0.8us/4  wd 0.8us/0  md 0.7us/0  ld 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 3.5us/41  act 3.2us/11  style 3.1us/9  hd 2.9us/16  brk 2.5us/8  fle 2.5us/10  kik 2.4us/7  wel 2.4us/8  ai 2.4us/5  wear 1.2us/4  stage 0.8us/4  md 0.7us/0  ld 0.7us/0  wd 0.7us/0  splashed 0.5us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## o_r2 (o_r2: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 982.3 us  median 819  p95 1271
+SN A restore mean 1171.7 us  median 1044  p95 1525  (dispose 3.8, copy 1123.1, afterRestore 44.8)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [51.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [52.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [53.0, 53.0, 52.0, 53.0, 73.0, 54.0, 64.0, 59.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 71 us, mean 81.8
+SN B2 new Fighter median 17 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 14.5us/714  input 4.4us/41  hd 3.2us/16  act 3.0us/11  kik 2.9us/7  wel 2.8us/8  fle 2.7us/10  brk 2.6us/8  wear 0.8us/4  stage 0.8us/4  md 0.8us/0  ld 0.7us/0  wd 0.7us/0  splashed 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.4us/714  input 6.2us/41  act 4.7us/11  hd 4.3us/16  wel 3.9us/8  kik 3.9us/7  fle 3.9us/10  brk 3.8us/8  ai 3.3us/5  wear 1.3us/4  stage 1.2us/4  wd 1.0us/0  md 1.0us/0  ld 0.9us/0  splashed 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.4us/714  input 4.5us/41  act 3.0us/11  ai 3.0us/5  kik 2.9us/7  hd 2.9us/16  brk 2.7us/8  fle 2.6us/10  wel 2.5us/8  md 0.9us/0  ld 0.9us/0  wd 0.8us/0  wear 0.7us/4  stage 0.7us/4
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p1_r2 (p1_r2: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 882.8 us  median 777  p95 1219
+SN A restore mean 1060.2 us  median 983  p95 1423  (dispose 4.4, copy 1008.9, afterRestore 46.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [50.0, 59.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [47.0, 61.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [43.0, 43.0, 43.0, 43.0, 43.0, 43.0, 43.0, 43.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 66.0
+SN B2 new Fighter median 13 us, new StyleState median 2 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 4.5us/41  style 3.0us/9  hd 3.0us/16  wel 2.9us/8  act 2.8us/11  brk 2.5us/8  fle 2.5us/10  kik 2.5us/7  wear 0.8us/4  md 0.8us/0  ld 0.8us/0  stage 0.7us/4  wd 0.7us/0  splashed 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 6.0us/41  style 3.0us/9  hd 3.0us/16  act 2.9us/11  kik 2.8us/7  wel 2.8us/8  fle 2.8us/10  brk 2.5us/8  ai 2.5us/5  stage 0.8us/4  wear 0.7us/4  wd 0.7us/0  ld 0.7us/0  splashed 0.7us/0  md 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 6.6us/41  style 3.8us/9  act 3.8us/11  hd 3.6us/16  ai 3.6us/5  wel 3.4us/8  brk 3.3us/8  kik 3.1us/7  fle 3.1us/10  wear 1.7us/4  stage 1.1us/4  wd 0.9us/0  md 0.8us/0  splashed 0.8us/0  ld 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p2_r2 (p2_r2: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 1030.9 us  median 826  p95 1374
+SN A restore mean 1177.8 us  median 1063  p95 1592  (dispose 4.4, copy 1126.7, afterRestore 46.7)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [69.0, 72.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [72.0, 50.0, 51.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [50.0, 50.0, 50.0, 56.0, 76.0, 74.0, 74.0, 73.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 99 us, mean 99.3
+SN B2 new Fighter median 17 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 12.4us/714  input 3.5us/41  act 3.2us/11  hd 2.6us/16  fle 2.5us/10  brk 2.5us/8  kik 2.4us/7  wel 2.2us/8  md 0.8us/0  stage 0.8us/4  wd 0.8us/0  ld 0.8us/0  wear 0.7us/4
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.2us/714  input 3.5us/41  act 3.2us/11  hd 2.6us/16  fle 2.6us/10  kik 2.4us/7  wel 2.4us/8  brk 2.3us/8  ai 2.3us/5  wd 0.8us/0  wear 0.7us/4  stage 0.7us/4  md 0.7us/0  ld 0.7us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.3us/714  input 3.5us/41  act 3.2us/11  hd 2.7us/16  fle 2.5us/10  wel 2.5us/8  kik 2.4us/7  brk 2.2us/8  ai 2.2us/5  stage 0.9us/4  wear 0.8us/4  md 0.7us/0  ld 0.7us/0  wd 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## p3_r2 (p3_r2: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 1059.3 us  median 926  p95 1663
+SN A restore mean 992.3 us  median 920  p95 1233  (dispose 4.2, copy 941.3, afterRestore 46.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [73.0, 75.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [76.0, 53.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [52.0, 53.0, 53.0, 78.0, 80.0, 79.0, 53.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 66 us, mean 66.6
+SN B2 new Fighter median 21 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 14.5us/714  input 4.5us/41  hd 3.0us/16  wel 3.0us/8  act 2.9us/11  brk 2.7us/8  fle 2.6us/10  kik 2.6us/7  wear 1.8us/4  stage 1.6us/4  md 0.7us/0  ld 0.7us/0  wd 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.6us/714  input 4.5us/41  hd 3.3us/16  act 3.0us/11  wel 2.9us/8  kik 2.8us/7  brk 2.7us/8  fle 2.6us/10  ai 2.5us/5  wear 0.9us/4  stage 0.8us/4  md 0.8us/0  ld 0.7us/0  wd 0.7us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.5us/714  input 6.3us/41  hd 4.0us/16  act 3.0us/11  brk 2.8us/8  wel 2.7us/8  fle 2.7us/10  kik 2.6us/7  ai 2.5us/5  stage 0.8us/4  wear 0.8us/4  md 0.8us/0  ld 0.8us/0  wd 0.7us/0  splashed 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## pa_r2 (pa_r2: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 858.8 us  median 675  p95 1245
+SN A restore mean 750.9 us  median 659  p95 1003  (dispose 3.8, copy 702.3, afterRestore 44.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [61.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [41.0, 41.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [41.0, 41.0, 41.0, 41.0, 41.0, 41.0, 41.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 63 us, mean 62.9
+SN B2 new Fighter median 24 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 5.5us/41  act 5.0us/11  style 4.5us/9  hd 4.2us/16  brk 3.5us/8  kik 3.5us/7  wel 3.5us/8  fle 3.5us/10  wear 1.2us/4  stage 1.1us/4  wd 1.0us/0  md 1.0us/0  ld 1.0us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 3.4us/41  act 3.3us/11  style 3.1us/9  fle 3.0us/10  hd 2.9us/16  brk 2.5us/8  kik 2.4us/7  wel 2.4us/8  ai 2.3us/5  wear 0.8us/4  stage 0.7us/4  md 0.7us/0  wd 0.7us/0  ld 0.6us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 5.3us/41  act 4.9us/11  style 4.5us/9  hd 4.4us/16  fle 3.7us/10  kik 3.6us/7  wel 3.6us/8  brk 3.6us/8  ai 3.4us/5  wear 1.3us/4  stage 1.2us/4  wd 1.0us/0  md 1.0us/0  ld 0.9us/0  splashed 0.8us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## o_e1 (o_e1: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 1 ticks
+SN A take   mean 1309.7 us  median 1153  p95 1698
+SN A restore mean 1051.4 us  median 948  p95 1391  (dispose 3.2, copy 1003.8, afterRestore 44.4)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [76.0, 79.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [62.0, 64.0, 60.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [59.0, 60.0, 74.0, 75.0, 75.0, 77.0, 52.0, 52.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 66 us, mean 65.7
+SN B2 new Fighter median 13 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 12.3us/714  input 4.6us/41  act 3.0us/11  hd 3.0us/16  wel 2.8us/8  brk 2.7us/8  fle 2.7us/10  kik 2.6us/7  stage 0.8us/4  wear 0.8us/4  md 0.7us/0  ld 0.7us/0  wd 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 12.3us/714  input 4.3us/41  kik 3.2us/7  hd 3.0us/16  act 2.9us/11  wel 2.8us/8  brk 2.6us/8  fle 2.6us/10  ai 2.5us/5  stage 1.3us/4  wear 1.0us/4  ld 0.8us/0  wd 0.7us/0  md 0.7us/0  splashed 0.5us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.6us/714  input 4.5us/41  act 4.5us/11  hd 4.4us/16  wel 3.9us/8  fle 3.8us/10  kik 3.8us/7  brk 3.7us/8  ai 2.5us/5  stage 1.3us/4  wear 1.2us/4  wd 1.1us/0  ld 0.7us/0  splashed 0.7us/0  md 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.2; fields (pairs x leaves): style:365 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## pa_e1 (pa_e1: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 1 ticks
+SN A take   mean 1284.4 us  median 1113  p95 1623
+SN A restore mean 804.4 us  median 713  p95 1061  (dispose 4.0, copy 755.3, afterRestore 45.0)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [39.0, 42.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [42.0, 41.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [42.0, 41.0, 41.0, 41.0, 41.0, 41.0, 42.0, 41.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 64 us, mean 65.7
+SN B2 new Fighter median 26 us, new StyleState median 4 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 5.5us/41  act 4.5us/11  style 4.3us/9  hd 4.0us/16  wel 3.5us/8  brk 3.5us/8  fle 3.5us/10  kik 3.3us/7  stage 1.4us/4  wear 1.1us/4  ld 1.1us/0  md 1.0us/0  wd 0.9us/0  splashed 0.8us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  hd 5.5us/16  input 5.0us/41  act 4.5us/11  style 4.3us/9  ai 3.8us/5  kik 3.5us/7  wel 3.5us/8  fle 3.5us/10  brk 3.4us/8  stage 1.1us/4  wear 1.1us/4  md 1.0us/0  ld 1.0us/0  wd 0.9us/0  splashed 0.8us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 3.6us/41  act 3.2us/11  style 3.1us/9  hd 2.6us/16  brk 2.5us/8  kik 2.4us/7  fle 2.4us/10  ai 2.4us/5  wel 2.4us/8  wear 0.8us/4  wd 0.8us/0  stage 0.7us/4  md 0.7us/0  ld 0.7us/0  splashed 0.7us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+
+## f1 (f1: exit 0 in 17 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 136, "dicts": 3, "packed": 3115, "packedBytes": 452791, "scalars": 12537, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 1469.8 us  median 1182  p95 1816
+SN A restore mean 1296.3 us  median 1484  p95 1563  (dispose 4.7, copy 1244.3, afterRestore 47.3)
+SN A end tick 780 hash { "gameplay": "ec73f03938c6b75f" }
+SN B seat      bodies 2  copy median [51.0, 79.0] us  size [scalars, objects, arrays, dicts, packed] [945, 9, 9, 0, 2]
+SN B in play   bodies 3  copy median [82.0, 55.0, 53.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN B out       bodies 8  copy median [53.0, 53.0, 53.0, 54.0, 54.0, 53.0, 53.0, 76.0] us  size [scalars, objects, arrays, dicts, packed] [949, 10, 9, 0, 2]
+SN C state without bodies: copy median 65 us, mean 65.8
+SN B2 new Fighter median 13 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  style 18.4us/714  input 5.9us/41  act 5.5us/11  hd 3.7us/16  kik 3.5us/7  fle 3.5us/10  brk 3.3us/8  wel 3.2us/8  wear 1.1us/4  stage 1.1us/4  wd 1.0us/0  md 1.0us/0  ld 0.9us/0  splashed 0.7us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 19.6us/714  input 6.1us/41  act 5.5us/11  hd 4.1us/16  fle 3.9us/10  wel 3.6us/8  brk 3.6us/8  kik 3.5us/7  ai 3.4us/5  stage 1.2us/4  wear 1.1us/4  wd 1.0us/0  ld 0.9us/0  md 0.8us/0  splashed 0.7us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  style 18.3us/714  input 6.4us/41  act 5.5us/11  hd 4.2us/16  fle 3.9us/10  wel 3.6us/8  kik 3.5us/7  brk 3.4us/8  ai 3.3us/5  wear 1.3us/4  stage 1.2us/4  ld 1.0us/0  wd 0.9us/0  md 0.9us/0  splashed 0.8us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 24
+SN D2 SimState.StyleState: plain 9, duplicate 0, m.value 6
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 782: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 782: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 seat tick 783: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 783: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E1 out body 5 tick 784: [".act.dirI{1 of 387 at [162]}", ".style.cur[0]"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.5; fields (pairs x leaves): style:130 act:120 power:60 menaceQuiet:60 wear:30 hp:4 hd:4 face:3 hurtT:2 breathT:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 9.6; fields (pairs x leaves): style:366 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:99 input:70 heldMy:38 heldMx:28 hd:20 dashT:15 face:4
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:520 act:480
+SN F owned audit: 7 audits, faults []
+
+## f2 (f2: exit 0 in 18 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 527.5 us  median 419  p95 747
+SN A restore mean 699.8 us  median 648  p95 921  (dispose 3.4, copy 653.0, afterRestore 43.4)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 23.0, 23.0, 23.0, 23.0, 35.0, 35.0, 35.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 65 us, mean 65.7
+SN B2 new Fighter median 17 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 4.3us/41  act 4.1us/11  style 3.0us/9  fle 3.0us/10  hd 2.9us/16  wel 2.7us/8  kik 2.5us/7  brk 2.5us/8  stage 0.8us/4  wear 0.8us/4  wd 0.8us/0  ld 0.8us/0  md 0.7us/0  splashed 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 4.4us/41  act 4.0us/11  style 3.2us/9  hd 3.0us/16  wel 2.9us/8  fle 2.6us/10  kik 2.6us/7  brk 2.5us/8  ai 2.3us/5  stage 0.8us/4  md 0.8us/0  wear 0.7us/4  wd 0.7us/0  ld 0.7us/0  splashed 0.6us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  act 4.5us/11  input 4.5us/41  style 3.0us/9  hd 3.0us/16  wel 2.9us/8  ai 2.9us/5  fle 2.7us/10  kik 2.6us/7  brk 2.5us/8  wear 0.9us/4  stage 0.9us/4  ld 0.8us/0  wd 0.7us/0  md 0.7us/0  splashed 0.5us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 11
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+SN F owned audit: 7 audits, faults []
+
+## f3 (f3: exit 0 in 19 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 10 ticks
+SN A take   mean 524.3 us  median 415  p95 736
+SN A restore mean 466.4 us  median 427  p95 651  (dispose 3.1, copy 420.3, afterRestore 42.9)
+SN A end tick 1320 hash { "gameplay": "9b0acbf7919d35a8" }
+SN B seat      bodies 2  copy median [22.0, 34.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [34.0, 34.0, 34.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [34.0, 34.0, 34.0, 34.0, 34.0, 34.0, 34.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 66 us, mean 67.7
+SN B2 new Fighter median 24 us, new StyleState median 3 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  input 6.5us/41  act 5.7us/11  hd 4.5us/16  style 4.4us/9  fle 3.8us/10  kik 3.8us/7  wel 3.8us/8  brk 3.7us/8  stage 1.1us/4  wear 1.1us/4  wd 1.0us/0  md 1.0us/0  ld 1.0us/0  splashed 0.8us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 6.3us/41  act 5.5us/11  style 4.3us/9  hd 4.1us/16  fle 3.8us/10  wel 3.6us/8  kik 3.6us/7  brk 3.6us/8  ai 3.3us/5  stage 1.3us/4  wear 1.1us/4  wd 1.0us/0  md 1.0us/0  ld 1.0us/0  splashed 0.5us/0
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  fle 6.8us/10  input 4.5us/41  act 4.1us/11  style 3.0us/9  wel 3.0us/8  hd 3.0us/16  kik 2.7us/7  brk 2.6us/8  ai 2.4us/5  wd 1.6us/0  md 1.2us/0  stage 0.8us/4  wear 0.7us/4  ld 0.7us/0  splashed 0.5us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 11
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1322: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1322: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1323: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1323: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1324: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.1; fields (pairs x leaves): style:132 act:120 power:60 menaceQuiet:60 hd:2
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.3; fields (pairs x leaves): style:198 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:70 input:57 heldMy:33 heldMx:22 dashT:13 hd:12 face:1
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:528 act:480
+SN F owned audit: 7 audits, faults []
+
+## f4 (f4: exit 0 in 16 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN blocks: [[402, "DirMash._base"], [403, "DirPress._base"], [446, "DirRecoil._base"], [455, "DirCalm._base"], [458, "DirWallKick._base"], [467, "DirChase._base"], [471, "DirWater._base"], [473, "DirRally._base"], [500, "DirLaunch._hkBase"], [510, "DirPlane._base"], [512, "DirSwing._b"], [537, "DirStick._b"], [559, "DirVisit._b"], [591, "DirRelief._b"], [594, "DirWalk._b"], [597, "DirArc._b"], [610, "DirEnding._b"], [613, "DirFollow._b"], [614, "DirDriver._b"], [618, "DirStance._b"], [619, "DirPhrase._b"], [626, "DirChaseTap._b"], [643, "DirBeamAim._b"], [645, "DirStanceCost._b"], [647, "DirOutside._b"], [655, "DirBeamMove._b"], [663, "DirRefuse._b"], [664, "DirPace._b"], [686, "DirBeamSpace._b"], [693, "DirShotDodge._b"]]
+SN A restore every 1 ticks
+SN A take   mean 874.6 us  median 745  p95 1089
+SN A restore mean 525.9 us  median 464  p95 727  (dispose 3.6, copy 478.1, afterRestore 44.2)
+SN A end tick 1020 hash { "gameplay": "a6d7d0f6511d1bce" }
+SN B seat      bodies 2  copy median [22.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [240, 9, 3, 0, 8]
+SN B in play   bodies 3  copy median [23.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN B out       bodies 8  copy median [23.0, 26.0, 23.0, 23.0, 23.0, 26.0, 23.0, 23.0] us  size [scalars, objects, arrays, dicts, packed] [244, 10, 3, 0, 8]
+SN C state without bodies: copy median 93 us, mean 87.1
+SN B2 new Fighter median 24 us, new StyleState median 4 us
+SN D seat: 136 own fields, 122 plain scalars; containers by copy time (us/scalars):  act 5.7us/11  hd 5.0us/16  input 4.6us/41  style 4.5us/9  wel 3.8us/8  kik 3.6us/7  brk 3.6us/8  fle 3.0us/10  stage 1.1us/4  md 0.8us/0  wear 0.7us/4  ld 0.7us/0  wd 0.6us/0
+SN D in play: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 7.0us/41  hd 4.5us/16  act 4.3us/11  wel 4.0us/8  brk 4.0us/8  fle 4.0us/10  kik 3.9us/7  ai 3.7us/5  style 3.6us/9  wd 1.0us/0  md 1.0us/0  ld 1.0us/0  stage 0.9us/4  splashed 0.9us/0  wear 0.8us/4
+SN D out: 136 own fields, 121 plain scalars; containers by copy time (us/scalars):  input 4.5us/41  act 4.2us/11  style 3.3us/9  hd 3.0us/16  fle 2.9us/10  wel 2.9us/8  kik 2.6us/7  brk 2.5us/8  ai 2.5us/5  wear 1.2us/4  stage 0.8us/4  wd 0.8us/0  md 0.7us/0  ld 0.6us/0
+SN D2 SimState.Fighter: plain 111, duplicate 1, m.value 11
+SN D2 SimState.StyleState: plain 9, duplicate 6, m.value 0
+SN D2 SimState.HordeBody: plain 16, duplicate 0, m.value 0
+SN D2 SimState.ActState: plain 11, duplicate 1, m.value 1
+SN D2 SimState.KickState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.FleeState: plain 10, duplicate 0, m.value 0
+SN D2 SimState.BrakeState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.JugState: plain 18, duplicate 0, m.value 0
+SN D2 SimState.AiState: plain 5, duplicate 0, m.value 0
+SN D2 SimState.FormState: plain 13, duplicate 0, m.value 0
+SN D2 SimState.FlightState: plain 7, duplicate 0, m.value 0
+SN D2 SimState.WellState: plain 8, duplicate 0, m.value 0
+SN D2 SimState.LastSeen: plain 2, duplicate 0, m.value 0
+SN D2 SimState.Rush: plain 16, duplicate 0, m.value 1
+SN E1 seat tick 1022: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1022: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 seat tick 1023: [".power", ".menaceQuiet", ".act.dirI{1 of 742 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1023: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E1 out body 5 tick 1024: [".act.dirI{1 of 387 at [162]}", ".style.cur{1 of 11 at [0]}"]
+SN E seat             tick pairs 120, with a change 120, changed leaves a pair 3.3; fields (pairs x leaves): style:130 act:120 power:60 menaceQuiet:60 wear:17 hd:2 hp:2 hurtT:1 breathT:1 face:1
+SN E in play          tick pairs 180, with a change 180, changed leaves a pair 8.6; fields (pairs x leaves): style:195 x:180 y:180 vx:180 vy:180 menaceQuiet:180 act:180 fle:136 input:58 heldMy:38 heldMx:19 dashT:7 hd:7 face:4
+SN E out              tick pairs 480, with a change 480, changed leaves a pair 2.1; fields (pairs x leaves): style:520 act:480
+SN F owned audit: 7 audits, faults []
+
+## au1 (au1: exit 0 in 23 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 141, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 526111, "scalars": 3372, "bytes": 546792 }
+SN audit pile-on: 200 audits to tick 4720, faults []; owned fields seen set (body-audits): { "act": 2600, "input": 2600, "style": 2600, "kik": 2600, "hd": 2600, "wel": 2600, "brk": 2600, "fle": 2600, "ai": 2400 }
+
+## au2 (au2: exit 0 in 22 s; FAIL 0; script errors 0)
+SN bodies 13 at tick 720: ["seat", "seat", "in play", "in play", "in play", "out", "out", "out", "out", "out", "out", "out", "out"]
+SN whole state: { "objects": 142, "arrays": 58, "dicts": 3, "packed": 3193, "packedBytes": 523271, "scalars": 3376, "bytes": 543992 }
+SN audit duel: 200 audits to tick 4720, faults []; owned fields seen set (body-audits): { "act": 2600, "input": 2600, "style": 2600, "kik": 2600, "hd": 2600, "wel": 2600, "brk": 2600, "fle": 2600, "ai": 2600 }

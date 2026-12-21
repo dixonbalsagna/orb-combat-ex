@@ -1,0 +1,25 @@
+# p1_style.py <tree>: StyleState's six counter arrays become PackedInt64Array (sim/core/state.gd, sim/core/mood.gd).
+# Every value is an integer and the hash reads each as float(x), so the gameplay hash cannot move; a snapshot copies each array in one block.
+import sys
+t = sys.argv[1]
+def edit(path, pairs):
+    p = t + "/" + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, (path, a)
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+edit("sim/core/state.gd", [
+    ("\tvar cur: Array = []       # this second's counters", "\tvar cur := PackedInt64Array()       # this second's counters (packed: a snapshot copies each array in one block)"),
+    ("\tvar buckets: Array = []   # 60 seconds x 11, a ring", "\tvar buckets := PackedInt64Array()   # 60 seconds x 11, a ring"),
+    ("\tvar win: Array = []       # the window's sums", "\tvar win := PackedInt64Array()       # the window's sums"),
+    ("\tvar total: Array = []     # match-long sums", "\tvar total := PackedInt64Array()     # match-long sums"),
+    ("\tvar enterT: Array = []    # per label: seconds its enter condition has held", "\tvar enterT := PackedInt64Array()    # per label: seconds its enter condition has held"),
+    ("\tvar leftAt: Array = []    # per label: the second it last ended", "\tvar leftAt := PackedInt64Array()    # per label: the second it last ended"),
+])
+edit("sim/core/mood.gd", [
+    ("\tst.leftAt = []\n", "\tst.leftAt = PackedInt64Array()\n"),
+    ("static func _zeros(n: int) -> Array:\n\tvar a: Array = []\n\ta.resize(n)\n\ta.fill(0)\n\treturn a",
+     "static func _zeros(n: int) -> PackedInt64Array:\n\tvar a := PackedInt64Array()\n\ta.resize(n)\n\ta.fill(0)\n\treturn a"),
+])
+print("p1 ok")

@@ -1,0 +1,28 @@
+# p3_reuse.py <tree>: scratch prototype for Netcode (net/snapshot.gd): a snapshot remembers which live object each of its
+# copies came from, and restore() writes each copy back into that object (every field is written) instead of a new or
+# pooled one. A rollback then allocates nothing and takes nothing from the pool.
+import sys
+t = sys.argv[1]
+p = t + "/net/snapshot.gd"
+s = open(p, encoding="utf-8", newline="").read()
+pairs = [
+    ("var objs: Array = []        # every object of the copy but root, for the pool when the snapshot is dropped\n",
+     "var objs: Array = []        # every object of the copy but root, for the pool when the snapshot is dropped\nvar rev: Dictionary = {}    # copy -> the live object it was taken from (restore writes back into it)\n"),
+    ("\tc.objs = snap.objs\n\tsnap.root = pool.pop(SimState)",
+     "\tc.objs = snap.objs\n\tc.rev = snap.rev\n\tsnap.root = pool.pop(SimState)"),
+    ("\tc.map[snap.root] = S\n\tc.fill(snap.root, S, true)\n\tS.afterRestore()",
+     "\tc.map[snap.root] = S\n\tc.dest = snap.rev\n\tc.fill(snap.root, S, true)\n\tS.afterRestore()"),
+    ("\t\tsnap.objs = []\n\t\tsnap.root = null\n",
+     "\t\tsnap.objs = []\n\t\tsnap.rev = {}\n\t\tsnap.root = null\n"),
+    ("\tvar objs = null   # Array that collects the copies made, or null\n",
+     "\tvar objs = null   # Array that collects the copies made, or null\n\tvar rev = null    # take: Dictionary copy -> source, or null\n\tvar dest = null   # restore: Dictionary copy -> the live object to write it into, or null\n"),
+    ("\t\t\t\tif pool != null:\n\t\t\t\t\tvar fl = pool.free.get(sc)",
+     "\t\t\t\tif dest != null:\n\t\t\t\t\to = dest.get(v)\n\t\t\t\tif o == null and pool != null:\n\t\t\t\t\tvar fl = pool.free.get(sc)"),
+    ("\t\t\t\tmap[v] = o\n\t\t\t\tif objs != null:\n\t\t\t\t\tobjs.append(o)\n",
+     "\t\t\t\tmap[v] = o\n\t\t\t\tif objs != null:\n\t\t\t\t\tobjs.append(o)\n\t\t\t\tif rev != null:\n\t\t\t\t\trev[o] = v\n"),
+]
+for a, b in pairs:
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("p3 ok")

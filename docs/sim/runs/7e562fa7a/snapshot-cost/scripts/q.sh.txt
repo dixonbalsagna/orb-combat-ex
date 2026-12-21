@@ -1,0 +1,12 @@
+#!/bin/sh
+# q.sh <list file>: one Godot process, below normal. A line of the list is: tree name script args. It stops between runs while the file PAUSE exists.
+SP="$SP"; W="$SP/sn"
+read MYW < /proc/$$/winpid; powershell -NoProfile -Command "(Get-Process -Id $MYW).PriorityClass = 'BelowNormal'"
+while read -r t n f args <&3; do [ -n "$t" ] || continue
+  while [ -e "$W/PAUSE" ]; do sleep 10; done
+  [ -e "$W/rd/$n" ] && { echo "exists $n"; continue; }
+  cd "$W/$t" || exit 1; s=$(date +%s)
+  if [ "$f" = import ]; then ORB_RUN_DATA="$W/rd/$n" timeout 1500 bash tools/godot-run.sh --headless --path . --import > "$W/out/$n.txt" 2>&1 < /dev/null; echo "$n: exit $? in $(( $(date +%s) - s )) s"; continue; fi
+  ORB_RUN_DATA="$W/rd/$n" timeout 3600 node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script "res://$f" -- $args > "$W/out/$n.txt" 2>&1 < /dev/null; c=$?
+  echo "$n: exit $c in $(( $(date +%s) - s )) s; FAIL $(grep -c '^ *FAIL' "$W/out/$n.txt"); script errors $(grep 'SCRIPT ERROR' "$W/out/$n.txt" | grep -v -c 'no SCRIPT ERROR')"; grep '^ *FAIL' "$W/out/$n.txt" | head -12 | cut -c1-230
+done 3< "$1"; echo QUEUE DONE

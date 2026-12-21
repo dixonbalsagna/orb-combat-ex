@@ -1,0 +1,27 @@
+# p4_owned.py <tree>: scratch prototype. A fighter's own sub-objects (each held by that fighter alone: the snapshot audit
+# checks it) are named in Fighter's SNAPSHOT rule "owned" (sim/core/state.gd, Simulation's), and the generated copier
+# (net/snapshot.gd, Netcode's) copies each straight into the destination's own sub-object of that class, made only when
+# it has none: no identity map, no pool, no dispatch. The same copy, field for field.
+import sys
+t = sys.argv[1]
+def edit(path, pairs):
+    p = t + "/" + path
+    s = open(p, encoding="utf-8", newline="").read()
+    for a, b in pairs:
+        assert s.count(a) == 1, (path, a)
+        s = s.replace(a, b)
+    open(p, "w", encoding="utf-8", newline="").write(s)
+OWNED = '{"act": "SimState.ActState", "input": "SimIntent", "style": "SimState.StyleState", "kik": "SimState.KickState", "hd": "SimState.HordeBody", "jug": "SimState.JugState", "wel": "SimState.WellState", "brk": "SimState.BrakeState", "fle": "SimState.FleeState", "form": "SimState.FormState", "flt": "SimState.FlightState", "ai": "SimState.AiState", "lastSeen": "SimState.LastSeen"}'
+edit("sim/core/state.gd", [
+    ("class Fighter:\n\tvar name: String = \"\"\n",
+     "class Fighter:\n\t## A snapshot copies these sub-objects straight into the copy's own (net/snapshot.gd): each is held by this fighter alone.\n\tconst SNAPSHOT: Dictionary = {\"owned\": " + OWNED + "}\n\tvar name: String = \"\"\n"),
+])
+edit("net/snapshot.gd", [
+    ("\tvar body: String = \"\"\n\tvar i: int = 0\n\tfor c in _classes():\n",
+     "\tvar body: String = \"\"\n\tvar i: int = 0\n\tvar idx: Dictionary = {}\n\tvar cl0: Array = _classes()\n\tfor j in range(cl0.size()):\n\t\tidx[cl0[j][1]] = j\n\tfor c in cl0:\n"),
+    ("\t\tvar shallow: Array = _rule(script).get(\"shallow\", [])\n",
+     "\t\tvar shallow: Array = _rule(script).get(\"shallow\", [])\n\t\tvar owned: Dictionary = _rule(script).get(\"owned\", {})\n"),
+    ("\t\t\tvar t: int = int(p.type)\n\t\t\tif SCALARS.has(t) or share.has(k):",
+     "\t\t\tvar t: int = int(p.type)\n\t\t\tif owned.has(k) and idx.has(owned[k]):\n\t\t\t\tvar on: String = owned[k]\n\t\t\t\tbody += \"\\tif s.%s == null:\\n\\t\\td.%s = null\\n\\telse:\\n\\t\\tif not (d.%s is %s):\\n\\t\\t\\td.%s = %s.new()\\n\\t\\t_c%d(s.%s, d.%s, m)\\n\" % [k, k, k, on, k, on, int(idx[on]), k, k]\n\t\t\telif SCALARS.has(t) or share.has(k):"),
+])
+print("p4 ok")

@@ -1,0 +1,485 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-22): what a Pile-On body costs a rollback snapshot (net/snapshot.gd), in the dense-city
+## scene of docs/sim/runs/87d913a1b/tick-cuts/scripts/tt.gd.txt (Orb's state; one seat, a human pressing nothing, health
+## topped up; the fight moved to the densest block at tick 120; 600 ticks for the pack to come). Prints "SN ..." lines.
+##   --juggle      the juggle's flight slots too (13 bodies)
+##   --norestore   phase A takes but never restores (the hash check: the end hash must be the same)
+##   --n=600       ticks of phase A
+## A: the whole take and restore as the session does them (pooled), restore split into dispose, copy, afterRestore.
+## B: each body's own copy (other fighters left as they are), pooled, by the body's class.
+## C: the state without its bodies, pooled.
+## D: a body's fields: scalars by field and the copy time of each non-scalar field; the generated copier's line kinds.
+## E: what changes in each body from one tick to the next, by class.
+
+var pool := NetSnapshot.Pool.new()
+
+
+func _stage(S: SimState) -> void:
+	var w: float = SimConst.PLANET_NC * SimConst.COL
+	var n: int = int(w / 2000.0)
+	var bins := PackedInt32Array()
+	bins.resize(n)
+	for b in S.buildings:
+		if b.alive:
+			bins[clampi(int(SimWrap.wrap(b.x) / 2000.0), 0, n - 1)] += 1
+	var best: int = 0
+	var score: int = -1
+	for i in range(n):
+		var sum: int = bins[(i + n - 1) % n] + bins[i] + bins[(i + 1) % n]
+		if sum > score:
+			score = sum
+			best = i
+	var cx: float = best * 2000.0 + 1000.0
+	var x0: float = S.fighters[0].x
+	for f in S.fighters:
+		if f.hd != null and f.out:
+			continue
+		f.x = SimWrap.wrap(cx + SimWrap.sdx(x0, f.x))
+		f.y = maxf(float(f.y), WorldTerrain.groundY(S, f.x) + 100.0)
+
+
+func _cls(f) -> String:
+	if f.hd == null:
+		return "plain"
+	if f.hd.kind == 0:
+		return "seat"
+	if f.out:
+		return "out"
+	return ["away", "arriving", "in play", "in play", "in play", "in play", "sent", "down"][clampi(f.hd.phase, 0, 7)]
+
+
+func _others(S: SimState, f) -> Dictionary:
+	var m := {}
+	for g in S.fighters:
+		if g != f:
+			m[g] = g
+	return m
+
+
+func _recycle(objs: Array) -> void:
+	for o in objs:
+		var s: Script = o.get_script()
+		if not pool.free.has(s):
+			pool.free[s] = []
+		pool.free[s].append(o)
+
+
+func _step(S: SimState) -> void:
+	S.fighters[0].hp = S.fighters[0].maxhp
+	SimCore.step(S)
+	S.out.fx.clear()
+	S.out.feed.clear()
+
+
+static func _mean(a: Array) -> float:
+	var s: float = 0.0
+	for v in a:
+		s += float(v)
+	return s / maxf(1.0, float(a.size()))
+
+
+static func _pct(a: Array, q: float) -> float:
+	if a.is_empty():
+		return 0.0
+	var b: Array = a.duplicate()
+	b.sort()
+	return float(b[mini(b.size() - 1, int(floor(q * float(b.size()))))])
+
+
+static func _blank() -> Dictionary:
+	return {"objects": 0, "arrays": 0, "dicts": 0, "packed": 0, "packedBytes": 0, "scalars": 0, "bytes": 0}
+
+
+func _diff(a, b, path: String, out: Array, seen: Dictionary) -> void:
+	var ta: int = typeof(a)
+	if ta != typeof(b):
+		out.append(path)
+		return
+	match ta:
+		TYPE_OBJECT:
+			if a == null or b == null:
+				if a != b:
+					out.append(path)
+				return
+			if is_same(a, b) or seen.has(a):
+				return
+			seen[a] = true
+			for k in NetSnapshot.props(a):
+				_diff(a.get(k), b.get(k), path + "." + k, out, seen)
+		TYPE_ARRAY:
+			if a.size() != b.size():
+				out.append(path + "#size")
+				return
+			for i in range(a.size()):
+				_diff(a[i], b[i], "%s[%d]" % [path, i], out, seen)
+		TYPE_DICTIONARY:
+			if a.size() != b.size() or not a.keys() == b.keys():
+				out.append(path + "#keys")
+				return
+			for key in a:
+				_diff(a[key], b[key], "%s[%s]" % [path, str(key)], out, seen)
+		TYPE_FLOAT:
+			if a != b and not (is_nan(a) and is_nan(b)):
+				out.append(path)
+		_:
+			if typeof(a) >= TYPE_PACKED_BYTE_ARRAY:
+				if a != b:
+					var n: int = 0
+					var at: Array = []
+					for i in range(mini(a.size(), b.size())):
+						if a[i] != b[i]:
+							n += 1
+							if at.size() < 4:
+								at.append(i)
+					out.append("%s{%d of %d at %s}" % [path, n, a.size(), str(at)])
+			elif a != b:
+				out.append(path)
+
+
+const OWNED: Array = ["act", "input", "style", "kik", "hd", "jug", "wel", "brk", "fle", "form", "flt", "ai", "lastSeen"]
+
+
+func _refs(v, cnt: Dictionary, seen: Dictionary) -> void:
+	match typeof(v):
+		TYPE_OBJECT:
+			if v == null or NetSnapshot.shared(v):
+				return
+			cnt[v] = cnt.get(v, 0) + 1
+			if seen.has(v):
+				return
+			seen[v] = true
+			var sh: PackedStringArray = NetSnapshot.shareOf(v)
+			for k in NetSnapshot.props(v):
+				if not sh.has(k):
+					_refs(v.get(k), cnt, seen)
+		TYPE_ARRAY:
+			for e in v:
+				_refs(e, cnt, seen)
+		TYPE_DICTIONARY:
+			for key in v:
+				_refs(key, cnt, seen)
+				_refs(v[key], cnt, seen)
+
+
+## The owned audit: every fighter's OWNED sub-object is reached by exactly one reference in the whole state. Returns the faults.
+func _ownedAudit(S: SimState) -> Array:
+	var cnt: Dictionary = {}
+	var seen: Dictionary = {S: true}
+	var sh: PackedStringArray = NetSnapshot.shareOf(S)
+	for k in NetSnapshot.props(S):
+		if not NetSnapshot.SKIP_ROOT.has(k) and not sh.has(k):
+			_refs(S.get(k), cnt, seen)
+	var bad: Array = []
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		for k in OWNED:
+			var o = f.get(k)
+			if o != null and cnt.get(o, 0) != 1:
+				bad.append("fighter %d .%s reached %d times" % [i, k, cnt.get(o, 0)])
+	return bad
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var jug: bool = args.has("--juggle")
+	var restoreOn: bool = not args.has("--norestore")
+	var n: int = 600
+	var every: int = 10
+	for a in args:
+		if a.begins_with("--n="):
+			n = int(a.substr(4))
+		elif a.begins_with("--every="):
+			every = int(a.substr(8))
+	var duel: bool = args.has("--duel")
+	var setup: Dictionary = {"intro": false} if duel else {"intro": false, "horde": true}
+	if jug:
+		setup["juggle"] = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true} if duel else {"p1": false, "p2": true}, setup)
+	for t in range(720):
+		if t == 120:
+			_stage(S)
+		_step(S)
+	var cl: Array = []
+	for f in S.fighters:
+		cl.append(_cls(f))
+	print("SN bodies %d at tick %d: %s" % [S.fighters.size(), S.tick, str(cl)])
+	var m0: Dictionary = NetSnapshot.measure(S)
+	print("SN whole state: %s" % str(m0))
+	if args.has("--auditonly"):
+		var seenK: Dictionary = {}
+		var bad: Array = []
+		var na: int = 0
+		for t in range(4000):
+			_step(S)
+			if S.game.ko != null and duel:
+				print("SN audit: KO at tick %d" % S.tick)
+				break
+			if t % 20 == 0:
+				na += 1
+				for e in _ownedAudit(S):
+					if not bad.has(e):
+						bad.append(e)
+				for f in S.fighters:
+					for k in OWNED:
+						if f.get(k) != null:
+							seenK[k] = seenK.get(k, 0) + 1
+		print("SN audit %s: %d audits to tick %d, faults %s; owned fields seen set (body-audits): %s" % ["duel" if duel else "pile-on", na, S.tick, str(bad), str(seenK)])
+		quit(0)
+		return
+
+	# The director's blocks of dirI: [base, end, class].
+	var blocks: Array = []
+	for g in ProjectSettings.get_global_class_list():
+		var nm: String = String(g["class"])
+		if not nm.begins_with("Dir"):
+			continue
+		var sc: Script = load(g["path"])
+		var cm: Dictionary = sc.get_script_constant_map()
+		for md in sc.get_script_method_list():
+			if md.name in ["_b", "_base", "_hkBase"] and md.args.is_empty():
+				blocks.append([int(sc.call(md.name)), nm + "." + md.name])
+	blocks.sort_custom(func(a, b): return a[0] < b[0])
+	print("SN blocks: %s" % str(blocks))
+	if args.has("--blocksonly"):
+		quit(0)
+		return
+	if args.has("--fed"):
+		for r in range(3):
+			pool.put(NetSnapshot.take(S, pool))
+		print("SN A fed: three spare sets in the pool")
+
+	# A: the whole take and restore.
+	var take: Array = []
+	var rD: Array = []
+	var rC: Array = []
+	var rA: Array = []
+	var rAll: Array = []
+	var ring: Array = []
+	for t in range(n):
+		_step(S)
+		var t0: int = Time.get_ticks_usec()
+		var snap := NetSnapshot.take(S, pool)
+		take.append(Time.get_ticks_usec() - t0)
+		ring.append(snap)
+		if ring.size() > 8:
+			pool.put(ring.pop_front())
+		if restoreOn and t % every == every - 1:
+			var r0: int = Time.get_ticks_usec()
+			SimCore.dispose(S, true)
+			var r1: int = Time.get_ticks_usec()
+			var c := NetSnapshot.Copier.new()
+			c.pool = pool
+			c.map[snap.root] = S
+			c.fill(snap.root, S, true)
+			var r2: int = Time.get_ticks_usec()
+			S.afterRestore()
+			S.out.feed.clear()
+			S.out.fx.clear()
+			var r3: int = Time.get_ticks_usec()
+			rD.append(r1 - r0)
+			rC.append(r2 - r1)
+			rA.append(r3 - r2)
+			rAll.append(r3 - r0)
+	print("SN A restore every %d ticks" % every)
+	print("SN A take   mean %.1f us  median %d  p95 %d" % [_mean(take), _pct(take, 0.5), _pct(take, 0.95)])
+	if restoreOn:
+		print("SN A restore mean %.1f us  median %d  p95 %d  (dispose %.1f, copy %.1f, afterRestore %.1f)" % [_mean(rAll), _pct(rAll, 0.5), _pct(rAll, 0.95), _mean(rD), _mean(rC), _mean(rA)])
+	print("SN A end tick %d hash %s" % [S.tick, str(SimHash.stateHash(S))])
+	for s in ring:
+		pool.put(s)
+	ring.clear()
+
+	# B: each body's own copy, pooled.
+	var byCls: Dictionary = {}   # class -> [us...]
+	var sizeCls: Dictionary = {} # class -> [scalars...]
+	var reps: int = 40
+	for f in S.fighters:
+		var k: String = _cls(f)
+		var others: Dictionary = _others(S, f)
+		var us: Array = []
+		for r in range(reps + 5):
+			var map: Dictionary = others.duplicate()
+			var c := NetSnapshot.Copier.new()
+			c.pool = pool
+			c.objs = []
+			c.map = map
+			var t0: int = Time.get_ticks_usec()
+			c.value(f)
+			var dt: int = Time.get_ticks_usec() - t0
+			_recycle(c.objs)
+			if r >= 5:
+				us.append(dt)
+		var seen: Dictionary = {}
+		for g in S.fighters:
+			if g != f:
+				seen[g] = true
+		var m := _blank()
+		NetSnapshot._measure(f, m, seen)
+		if not byCls.has(k):
+			byCls[k] = []
+			sizeCls[k] = []
+		byCls[k].append(_pct(us, 0.5))
+		sizeCls[k].append([m.scalars, m.objects, m.arrays, m.dicts, m.packed])
+	for k in byCls:
+		print("SN B %-9s bodies %d  copy median %s us  size [scalars, objects, arrays, dicts, packed] %s" % [k, byCls[k].size(), str(byCls[k]), str(sizeCls[k][0])])
+
+	# C: the state without its bodies.
+	var cs: Array = []
+	for r in range(reps + 5):
+		var c := NetSnapshot.Copier.new()
+		c.pool = pool
+		c.objs = []
+		for g in S.fighters:
+			c.map[g] = g
+		var root = pool.pop(SimState)
+		if root == null:
+			root = SimState.new()
+		c.map[S] = root
+		var t0: int = Time.get_ticks_usec()
+		c.fill(S, root, true)
+		var dt: int = Time.get_ticks_usec() - t0
+		_recycle(c.objs)
+		if not pool.free.has(SimState):
+			pool.free[SimState] = []
+		pool.free[SimState].append(root)
+		if r >= 5:
+			cs.append(dt)
+	print("SN C state without bodies: copy median %d us, mean %.1f" % [_pct(cs, 0.5), _mean(cs)])
+
+	# B2: what a new object costs (a starved pool allocates).
+	var al: Array = []
+	var als: Array = []
+	var keep: Array = []
+	for r in range(60):
+		var t0: int = Time.get_ticks_usec()
+		keep.append(SimState.Fighter.new())
+		al.append(Time.get_ticks_usec() - t0)
+		t0 = Time.get_ticks_usec()
+		keep.append(SimState.StyleState.new())
+		als.append(Time.get_ticks_usec() - t0)
+	keep.clear()
+	print("SN B2 new Fighter median %d us, new StyleState median %d us" % [_pct(al, 0.5), _pct(als, 0.5)])
+
+	# D: a body's fields, for the first body of each class.
+	var done: Dictionary = {}
+	for f in S.fighters:
+		var k: String = _cls(f)
+		if done.has(k):
+			continue
+		done[k] = true
+		var rows: Array = []
+		var scal: int = 0
+		for p in NetSnapshot.props(f):
+			var v = f.get(p)
+			var seen: Dictionary = {}
+			for g in S.fighters:
+				seen[g] = true
+			var m := _blank()
+			NetSnapshot._measure(v, m, seen)
+			var t: int = typeof(v)
+			if t == TYPE_OBJECT or t == TYPE_ARRAY or t == TYPE_DICTIONARY or t >= TYPE_PACKED_BYTE_ARRAY:
+				var others: Dictionary = _others(S, f)
+				others[f] = f
+				var us: Array = []
+				for r in range(25):
+					var c := NetSnapshot.Copier.new()
+					c.pool = pool
+					c.objs = []
+					c.map = others.duplicate()
+					var t0: int = Time.get_ticks_usec()
+					c.value(v)
+					var dt: int = Time.get_ticks_usec() - t0
+					_recycle(c.objs)
+					if r >= 5:
+						us.append(dt)
+				rows.append([_mean(us), p, m.scalars, type_string(t)])
+			else:
+				scal += 1
+		rows.sort_custom(func(a, b): return a[0] > b[0])
+		var line: String = ""
+		for r in rows:
+			if r[0] >= 0.5 or r[2] >= 10:
+				line += "  %s %.1fus/%d" % [r[1], r[0], r[2]]
+		print("SN D %s: %d own fields, %d plain scalars; containers by copy time (us/scalars):%s" % [k, NetSnapshot.props(f).size(), scal, line])
+
+	# D2: the generated copier's lines by kind, for the classes a body holds.
+	var src: String = NetSnapshot.generatedSource()
+	var cur: String = ""
+	var counts: Dictionary = {}
+	for ln in src.split("\n"):
+		if ln.begins_with("static func _c"):
+			var i0: int = ln.find("(s: ") + 4
+			cur = ln.substr(i0, ln.find(",", i0) - i0)
+			counts[cur] = [0, 0, 0]
+		elif cur != "" and ln.begins_with("\td."):
+			if ln.contains("m.value("):
+				counts[cur][2] += 1
+			elif ln.contains(".duplicate()"):
+				counts[cur][1] += 1
+			else:
+				counts[cur][0] += 1
+	for k in ["SimState.Fighter", "SimState.StyleState", "SimState.HordeBody", "SimState.ActState", "SimState.KickState", "SimState.FleeState", "SimState.BrakeState", "SimState.JugState", "SimState.AiState", "SimState.FormState", "SimState.FlightState", "SimState.WellState", "SimState.LastSeen", "SimState.Rush"]:
+		if counts.has(k):
+			print("SN D2 %s: plain %d, duplicate %d, m.value %d" % [k, counts[k][0], counts[k][1], counts[k][2]])
+
+	# E: what changes in each body from one tick to the next.
+	var prev: Array = []
+	var firstOut: int = -1
+	for i in range(S.fighters.size()):
+		if firstOut < 0 and _cls(S.fighters[i]) == "out":
+			firstOut = i
+	var stats: Dictionary = {}   # class -> {"pairs": n, "changed": n, "leaves": n, "fields": {name: n}}
+	var audits: int = 0
+	var faults: Array = []
+	for t in range(61):
+		_step(S)
+		if t % 10 == 0:
+			audits += 1
+			for e in _ownedAudit(S):
+				if not faults.has(e):
+					faults.append(e)
+		var cur2: Array = []
+		for i in range(S.fighters.size()):
+			var f = S.fighters[i]
+			var c := NetSnapshot.Copier.new()
+			c.objs = []
+			c.map = _others(S, f)
+			var cp = c.value(f)
+			cur2.append([cp, _cls(f)])
+			if t > 0 and i < prev.size():
+				var k: String = cur2[i][1]
+				if prev[i][1] != k:
+					k = prev[i][1] + ">" + k
+				if not stats.has(k):
+					stats[k] = {"pairs": 0, "changed": 0, "leaves": 0, "fields": {}}
+				var st: Dictionary = stats[k]
+				var out: Array = []
+				_diff(prev[i][0], cp, "", out, {})
+				if k == "out" and i == firstOut and t <= 3:
+					print("SN E1 out body %d tick %d: %s" % [i, S.tick, str(out)])
+				if k == "seat" and i == 0 and t <= 2:
+					print("SN E1 seat tick %d: %s" % [S.tick, str(out)])
+				st.pairs += 1
+				if not out.is_empty():
+					st.changed += 1
+				st.leaves += out.size()
+				for pth in out:
+					var top: String = pth.substr(1).get_slice(".", 0).get_slice("[", 0).get_slice("{", 0).get_slice("#", 0)
+					st.fields[top] = st.fields.get(top, 0) + 1
+		prev = cur2
+	for k in stats:
+		var st: Dictionary = stats[k]
+		var fl: Array = []
+		for name in st.fields:
+			fl.append([st.fields[name], name])
+		fl.sort_custom(func(a, b): return a[0] > b[0])
+		var top: String = ""
+		for e in fl.slice(0, 14):
+			top += " %s:%d" % [e[1], e[0]]
+		print("SN E %-16s tick pairs %d, with a change %d, changed leaves a pair %.1f; fields (pairs x leaves):%s" % [k, st.pairs, st.changed, float(st.leaves) / maxf(1.0, float(st.pairs)), top])
+	print("SN F owned audit: %d audits, faults %s" % [audits, str(faults)])
+	pool.clear()
+	SimCore.dispose(S)
+	quit(0)
