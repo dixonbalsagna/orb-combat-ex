@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clash Toy</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; }
+  #say { font-size: 16px; color: #e6e8ec; margin: 8px 2px 0; min-height: 46px; }
+  #score { font-size: 14px; color: #aeb4bd; margin: 2px 2px 0; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  #bStart { font-size: 17px; padding: 8px 16px; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  label.sl { display: grid; grid-template-columns: 150px 1fr 24px; align-items: center; gap: 8px; font-size: 15px; padding: 2px 0; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 6px 0 0; }
+  kbd { font: inherit; font-size: 14px; border: 1px solid #5a616c; border-radius: 4px; padding: 0 6px; background: #262a31; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1040px) { #app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<noscript>The Clash Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>Clash Toy</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+  <p>This page has bright moving beams and a burst at the end of each clash. If flashing or moving light bothers you, do not use it.</p>
+</div>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="c" width="960" height="540" tabindex="-1" aria-label="Two fighters hold beams that meet between them. The meeting point moves toward the side that is losing."></canvas>
+    <p id="say" aria-live="polite"></p>
+    <p id="score"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>Play</legend>
+      <div class="row"><button id="bStart">Start a clash</button></div>
+      <p class="hint">You are on the left. Hold <kbd>Space</kbd> to keep your beam going. Tap <kbd>F</kbd> on the beat to shove. <kbd>R</kbd> starts a new clash.</p>
+      <p class="hint" id="p2keys" hidden>Player 2 is on the right. Hold <kbd>L</kbd> to keep the beam going. Tap <kbd>K</kbd> on the beat to shove.</p>
+      <p class="hint">The beat is the thud you hear, and the swell of the meeting point. Two beats play before the clash starts.</p>
+    </fieldset>
+    <fieldset>
+      <legend>What decides who wins</legend>
+      <div class="row" id="modes"></div>
+      <p class="hint" id="modeNote"></p>
+    </fieldset>
+    <fieldset>
+      <legend>The other side</legend>
+      <div class="row" id="foes"></div>
+    </fieldset>
+    <fieldset>
+      <legend>How strong each beam is</legend>
+      <label class="sl">Your beam <input type="range" id="rMine" min="1" max="6" step="1" value="2"> <span id="vMine">2</span></label>
+      <label class="sl">Their beam <input type="range" id="rTheirs" min="1" max="6" step="1" value="2"> <span id="vTheirs">2</span></label>
+      <p class="hint">The stronger beam starts with the meeting point a little nearer the other side.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Speed</legend>
+      <label class="ck"><input type="checkbox" id="kSlow"> Slow the world a little while the beams are locked</label>
+    </fieldset>
+    <fieldset>
+      <legend>Sound</legend>
+      <label class="ck"><input type="checkbox" id="kSound" checked> Play the beat and the hits</label>
+    </fieldset>
+    <details>
+      <summary>The rules this toy uses</summary>
+      <ul id="rules"></ul>
+    </details>
+  </div>
+</div>
+
+<script id="engine">
+// The clash's sums. No drawing, no page, no clock: one call to step() is one tick (a sixtieth of a second).
+// A meeting point p runs from -1 (at the left fighter) to +1 (at the right fighter). Seat 0 is on the left and pushes it right.
+var CL = (function () {
+  'use strict';
+  var RULES = {
+    pulse: 30,        // ticks between beats
+    beatHalf: 4,      // a tap this many ticks either side of a beat is on the beat (8 of 30 ticks)
+    countIn: 2,       // beats played before anything moves
+    edge: 0.92,       // the meeting point this near a fighter has reached them
+    headStart: 0.06,  // where the point starts, for each step of beam strength one side has over the other
+    hurtBase: 20, hurtStage: 8,   // a whole beam's hurt: base + stage * this (steps on the beat)
+    grace: 45,        // a seat that has not held yet is not counted as letting go until this many ticks in
+    steps: { hold: 0.03, surge: 0.14, pulses: 16, even: 0.05, evenHurt: 15, drop: 20 },
+    push: { k: 0.009, stage: 0.25, surge: 1, surgeTicks: 18, ki: 100, drain: 0.2, drainStage: 0.04, floor: 0.3,
+            letGo: 8, feed: 0.06, reach: 0.45, maxTicks: 1200 },
+    slow: 0.6,        // the Speed switch: the clash runs at this share of full speed while the beams are locked
+    ai: [0.35, 0.6, 0.85]   // how often the computer hits the beat: easy, medium, hard
+  };
+
+  function clamp(v) { return v < -1 ? -1 : v > 1 ? 1 : v; }
+  function rnd(S) {
+    var t = (S.rng = (S.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function seat(stage) {
+    return { stage: stage, ki: RULES.push.ki, hold: false, ever: false, off: 0, held: 0, beat: -1, hit: false, hits: 0, taps: 0, surge: 0, push: 0, empty: false };
+  }
+  function start(mode, s0, s1, seed) {
+    return { mode: mode === 'steps' ? 'steps' : 'push', t: 0, rng: seed | 0, p: clamp(RULES.headStart * (s0 - s1)), phase: 'count',
+             pulses: 0, stored: 0, result: null, f: [seat(s0), seat(s1)], ev: [] };
+  }
+  function beamHurt(stage) { return RULES.hurtBase + RULES.hurtStage * stage; }
+  function base(f) { return 1 + RULES.push.stage * (f.stage - 1); }
+
+  // The computer: it always holds, and at each beat it taps or not by its level. One draw a beat, so a seed replays.
+  function ai(S, level) {
+    var n = S.t / RULES.pulse;
+    var tap = S.t % RULES.pulse === 0 && n >= RULES.countIn && rnd(S) < RULES.ai[level];
+    return { hold: true, tap: tap };
+  }
+
+  function burst(S) {   // what the meeting point holds goes off where it stands: nearer hurts more
+    var P = RULES.push, E = S.stored * P.feed, d0 = S.p + 1, d1 = 1 - S.p;
+    return { size: E, hurt: [E / (1 + (d0 / P.reach) * (d0 / P.reach)), E / (1 + (d1 / P.reach) * (d1 / P.reach))] };
+  }
+  function finish(S, end, hurt, size) {
+    var w = hurt[0] < hurt[1] ? 0 : hurt[1] < hurt[0] ? 1 : -1;
+    S.phase = 'done';
+    S.result = { end: end, winner: w, hurt: hurt, at: S.p, size: size, ticks: S.t };
+    S.ev.push({ k: 'end', end: end });
+  }
+
+  function step(S, inp) {
+    if (S.phase === 'done') return S;
+    var R = RULES, t0 = R.countIn * R.pulse, i, f, n, on;
+    S.ev = [];
+    if (S.t % R.pulse === 0) S.ev.push({ k: 'beat', n: S.t / R.pulse });
+    for (i = 0; i < 2; i++) {
+      f = S.f[i]; f.hold = !!inp[i].hold; if (f.hold) f.ever = true;
+      if (inp[i].tap) {
+        n = Math.round(S.t / R.pulse);
+        on = Math.abs(S.t - n * R.pulse) <= R.beatHalf && n >= R.countIn && f.beat !== n;
+        f.taps++;
+        if (on) { f.beat = n; f.hit = true; f.hits++; f.surge = S.t + R.push.surgeTicks; }
+        S.ev.push({ k: 'tap', seat: i, on: on, early: S.t < n * R.pulse, again: f.beat === n && !on });
+      }
+    }
+    if (S.t >= t0) {
+      if (S.phase === 'count') S.phase = 'on';
+      if (S.mode === 'push') stepPush(S); else stepSteps(S);
+    }
+    S.t++;
+    return S;
+  }
+
+  // A. Smooth push: each beam pushes by its strength; the point moves by the difference, every tick.
+  function stepPush(S) {
+    var P = RULES.push, i, f, b, late = RULES.countIn * RULES.pulse + RULES.grace;
+    for (i = 0; i < 2; i++) {
+      f = S.f[i];
+      if (f.hold) {
+        f.off = 0;
+        f.ki -= P.drain + P.drainStage * f.stage;
+        if (f.ki <= 0) { f.ki = 0; f.empty = true; }
+        f.push = base(f) * (f.empty ? P.floor : 1) * (S.t < f.surge ? 1 + P.surge : 1);
+      } else { if (f.ever || S.t >= late) f.off++; f.push = 0; }
+    }
+    S.p = clamp(S.p + P.k * (S.f[0].push - S.f[1].push));
+    S.stored += S.f[0].push + S.f[1].push;
+    var end = Math.abs(S.p) >= RULES.edge ? 'overwhelm'
+      : (S.f[0].off >= P.letGo || S.f[1].off >= P.letGo) ? 'letgo'
+      : (S.f[0].empty && S.f[1].empty) || S.t >= P.maxTicks ? 'empty' : '';
+    if (end) { b = burst(S); finish(S, end, b.hurt, b.size); }
+  }
+
+  // B. Steps on the beat: the point moves once a beat, by who held and who hit the beat.
+  function stepSteps(S) {
+    var T = RULES.steps, R = RULES, i, f, a = S.f[0], c = S.f[1];
+    for (i = 0; i < 2; i++) {
+      f = S.f[i];
+      if (f.hold) { f.held++; f.off = 0; } else if (f.ever || S.t >= R.countIn * R.pulse + R.grace) f.off++;
+      f.push = f.hold ? 1 : 0;
+      if (f.off >= T.drop) {   // let go: the other beam comes through whole
+        var h = [0, 0]; h[i] = beamHurt(S.f[1 - i].stage);
+        return finish(S, 'drop', h, 0);
+      }
+    }
+    if ((S.t - R.beatHalf - 1) % R.pulse === 0 && S.t > R.countIn * R.pulse) {   // just after each beat's window shuts
+      var d = T.hold * ((a.held >= R.pulse / 2 ? 1 : 0) - (c.held >= R.pulse / 2 ? 1 : 0)) + T.surge * ((a.hit ? 1 : 0) - (c.hit ? 1 : 0));
+      S.p = clamp(S.p + d);
+      a.held = c.held = 0; a.hit = c.hit = false;
+      S.pulses++;
+      S.ev.push({ k: 'step', d: d });
+      if (Math.abs(S.p) >= R.edge) return finish(S, 'overwhelm', S.p > 0 ? [0, beamHurt(a.stage)] : [beamHurt(c.stage), 0], 0);
+      if (S.pulses >= T.pulses) {
+        if (Math.abs(S.p) < T.even) return finish(S, 'even', [T.evenHurt, T.evenHurt], T.evenHurt);
+        return finish(S, 'timeout', S.p > 0 ? [0, beamHurt(a.stage) / 2] : [beamHurt(c.stage) / 2, 0], 0);
+      }
+    }
+  }
+
+  return { RULES: RULES, start: start, step: step, ai: ai, burst: burst, beamHurt: beamHurt, base: base };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var R = CL.RULES, cv = document.getElementById('c'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  var COL = [{ dark: '#1b6f78', mid: '#39c2c9', lite: '#c8f4f2', body: '#2d8f96' },
+             { dark: '#8a4a14', mid: '#f0913a', lite: '#ffe2bd', body: '#b96a22' }];
+  var X0 = 150, X1 = W - 150, YB = 286, GROUND = 420;
+  var MODES = [{ id: 'push', name: 'A. How hard each beam pushes', note: 'The meeting point slides all the time, toward the weaker side. Holding uses up your energy. A tap on the beat is a shove. When it ends, everything both beams poured in goes off where the meeting point is.' },
+               { id: 'steps', name: 'B. Steps on the beat', note: 'As the game has it now. The meeting point moves once a beat: a little for holding, more for a tap on the beat. If nobody is pushed all the way, the side it ended nearer takes half a beam.' }];
+  var FOES = ['Computer, easy', 'Computer, medium', 'Computer, hard', 'Player 2'];
+  var U = { mode: 0, foe: 1, mine: 2, theirs: 2, sound: true, slow: false, round: 0, wins: [0, 0, 0] }, frozen = false;
+  var S = null, keys = {}, taps = [false, false], fx = null, said = '', tapSay = ['', ''], tapAt = [-99, -99], swell = 0, chev = [0, 0], shownP = 0;
+
+  // ----- sound: low and short. Made on the first key or click.
+  var ac = null;
+  function audio() { if (!ac && U.sound) { var A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } return U.sound ? ac : null; }
+  function tone(freq, len, vol, type) {
+    var a = audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.linearRampToValueAtTime(freq * 0.6, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+
+  // ----- a round
+  function newRound() {
+    U.round++;
+    S = CL.start(MODES[U.mode].id, U.mine, U.theirs, 7919 * U.round + 17);
+    fx = null; shownP = S.p; tapSay = ['', '']; chev = [0, 0];
+    say('Two beats, then it starts. Hold your beam and tap on the beat.');
+  }
+  function tick() {
+    if (!S || S.phase === 'done') { if (fx) fx.t++; return; }
+    var in0 = { hold: !!keys[' '], tap: taps[0] };
+    var in1 = U.foe === 3 ? { hold: !!keys.l, tap: taps[1] } : CL.ai(S, U.foe);
+    taps = [false, false];
+    CL.step(S, [in0, in1]);
+    for (var i = 0; i < S.ev.length; i++) {
+      var e = S.ev[i];
+      if (e.k === 'beat') { swell = 8; tone(e.n < R.countIn ? 96 : 68, 0.11, 0.5); tone(e.n < R.countIn ? 192 : 136, 0.05, 0.12, 'triangle'); }
+      if (e.k === 'tap') { tapSay[e.seat] = e.on ? 'on the beat' : e.again ? 'one shove a beat' : e.early ? 'early' : 'late'; tapAt[e.seat] = S.t; if (e.on) tone(e.seat ? 150 : 190, 0.07, 0.25, 'triangle'); }
+      if (e.k === 'step' && e.d) tone(110, 0.06, 0.2, 'square');
+      if (e.k === 'end') ended();
+    }
+    if (swell > 0) swell--;
+    chev[0] += S.f[0].push * 3.2; chev[1] += S.f[1].push * 3.2;
+    shownP = S.p;
+  }
+  function ended() {
+    var r = S.result, me = r.hurt[0], them = r.hurt[1], who = U.foe === 3 ? 'Player 2' : 'The computer', where, how;
+    fx = { t: 0, r: r };
+    tone(52, 0.5, 0.6); tone(40, 0.7, 0.5, 'triangle');
+    U.wins[r.winner < 0 ? 2 : r.winner]++;
+    where = Math.abs(r.at) < 0.15 ? 'in the middle' : r.at < 0 ? (r.at < -0.6 ? 'right in front of you' : 'on your side') : (r.at > 0.6 ? 'right in front of them' : 'on their side');
+    if (S.mode === 'push') {
+      how = r.end === 'overwhelm' ? 'The meeting point was pushed all the way.' : r.end === 'letgo' ? 'Someone let go.' : 'Both ran out of energy.';
+      say((r.winner === 0 ? 'You won. ' : r.winner === 1 ? who + ' won. ' : 'Even. ') + how + ' It went off ' + where + ': you took ' + me.toFixed(0) + ', they took ' + them.toFixed(0) + '.');
+    } else {
+      how = r.end === 'overwhelm' ? 'The meeting point was pushed all the way, and the whole beam came through.'
+        : r.end === 'drop' ? 'Someone let go, and the whole beam came through.'
+        : r.end === 'even' ? 'Nobody got ahead, so it went off in the middle.' : 'Time ran out. The side it ended nearer took half a beam.';
+      say((r.winner === 0 ? 'You won. ' : r.winner === 1 ? who + ' won. ' : 'Even. ') + how + ' You took ' + me.toFixed(0) + ', they took ' + them.toFixed(0) + '.');
+    }
+    document.getElementById('score').textContent = 'So far: you ' + U.wins[0] + ', them ' + U.wins[1] + ', even ' + U.wins[2] + '.';
+  }
+  function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
+
+  // ----- drawing: flat colours, hard edges, nothing over the fighters
+  function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+  function disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+  function fighter(x, dir, col, back) {
+    var bx = x - dir * back;
+    ctx.fillStyle = col.body;
+    ctx.beginPath(); ctx.moveTo(bx - dir * 26, GROUND); ctx.lineTo(bx - dir * 6, YB + 44); ctx.lineTo(bx + dir * 6, YB + 44); ctx.lineTo(bx - dir * 12, GROUND); ctx.fill();   // back leg, braced
+    ctx.beginPath(); ctx.moveTo(bx + dir * 22, GROUND); ctx.lineTo(bx - dir * 2, YB + 44); ctx.lineTo(bx + dir * 10, YB + 40); ctx.lineTo(bx + dir * 36, GROUND); ctx.fill();   // front leg
+    ctx.beginPath(); ctx.moveTo(bx - dir * 16, YB - 34); ctx.lineTo(bx + dir * 12, YB - 38); ctx.lineTo(bx + dir * 12, YB + 46); ctx.lineTo(bx - dir * 12, YB + 46); ctx.fill();   // torso
+    ctx.beginPath(); ctx.moveTo(bx + dir * 6, YB - 26); ctx.lineTo(bx + dir * 52, YB - 12); ctx.lineTo(bx + dir * 52, YB + 12); ctx.lineTo(bx + dir * 6, YB + 6); ctx.fill();   // arms out
+    disc(bx - dir * 2, YB - 56, 17, col.body);
+    rect(bx - dir * 2 + (dir > 0 ? 4 : -14), YB - 60, 10, 5, col.lite);   // a visor, so the face has a side
+    return bx + dir * 52;
+  }
+  function beam(xa, xb, dir, col, f, i) {
+    var thin = f.empty ? 0.45 : 1, surge = S && S.t < f.surge && S.mode === 'push' ? 1.3 : 1;
+    var w = (16 + 5 * f.stage) * thin * surge, x = Math.min(xa, xb), len = Math.abs(xb - xa), k, cx;
+    if (len < 2) return;
+    rect(x, YB - w / 2, len, w, col.dark);
+    rect(x, YB - w * 0.34, len, w * 0.68, col.mid);
+    rect(x, YB - w * 0.13, len, w * 0.26, col.lite);
+    ctx.fillStyle = col.dark;   // marks that run along the beam toward the meeting point: faster means pushing harder
+    for (k = 0; k < len / 46 + 1; k++) {
+      cx = xa + dir * (((k * 46 + chev[i]) % (len + 46)));
+      if ((cx - xa) * dir < 8 || (xb - cx) * dir < 8) continue;
+      ctx.beginPath(); ctx.moveTo(cx - dir * 10, YB - w * 0.34); ctx.lineTo(cx, YB); ctx.lineTo(cx - dir * 10, YB + w * 0.34);
+      ctx.lineTo(cx - dir * 16, YB + w * 0.34); ctx.lineTo(cx - dir * 6, YB); ctx.lineTo(cx - dir * 16, YB - w * 0.34); ctx.fill();
+    }
+  }
+  function draw() {
+    var i, f, r;
+    rect(0, 0, W, H, '#111a2a'); rect(0, 250, W, 170, '#16223a'); rect(0, GROUND, W, H - GROUND, '#232831'); rect(0, GROUND, W, 4, '#3a4250');
+    for (i = 0; i < 9; i++) rect(60 + i * 104, GROUND - 18 - (i * 37 % 46), 58, 18 + (i * 37 % 46), '#1b2740');   // a far skyline
+    var A = S ? S.f[0] : { stage: U.mine, push: 0 }, B = S ? S.f[1] : { stage: U.theirs, push: 0 };
+    var back0 = 0, back1 = 0, hx0, hx1, mx, live = S && S.phase !== 'done';
+    if (fx) { var e = Math.min(1, fx.t / 24), ease = 1 - (1 - e) * (1 - e); back0 = ease * Math.min(90, fx.r.hurt[0] * 1.5); back1 = ease * Math.min(90, fx.r.hurt[1] * 1.5); }
+    if (fx) {   // the mark it left on the ground
+      var mxs = X0 + 52 + (fx.r.at + 1) / 2 * (X1 - X0 - 104), sz = 16 + Math.sqrt(Math.max(0, fx.r.size || 12)) * 9;
+      ctx.fillStyle = '#12151b'; ctx.beginPath(); ctx.ellipse(mxs, GROUND + 6, sz, 7, 0, 0, 6.2832); ctx.fill();
+    }
+    hx0 = fighter(X0, 1, COL[0], back0); hx1 = fighter(X1, -1, COL[1], back1);
+    if (S && !fx) {
+      mx = hx0 + (shownP + 1) / 2 * (hx1 - hx0);
+      if (A.push > 0 || S.phase === 'count') beam(hx0, mx, 1, COL[0], A, 0);
+      if (B.push > 0 || S.phase === 'count') beam(hx1, mx, -1, COL[1], B, 1);
+      r = (S.mode === 'push' ? 14 + 2.4 * Math.sqrt(S.stored * R.push.feed) : 20) * (1 + 0.2 * swell / 8);
+      ctx.fillStyle = COL[0].mid; ctx.beginPath(); ctx.arc(mx, YB, r, 1.5708, 4.7124); ctx.fill();
+      ctx.fillStyle = COL[1].mid; ctx.beginPath(); ctx.arc(mx, YB, r, -1.5708, 1.5708); ctx.fill();
+      disc(mx, YB, r * 0.45, '#f4efe2');
+    }
+    if (fx) {   // the burst: rings and shards, hard-edged, in the two beams' colours
+      var bx = hx0 + back0 + (fx.r.at + 1) / 2 * ((hx1 + back1) - (hx0 + back0)), t = fx.t, big = 20 + Math.sqrt(Math.max(4, fx.r.size || 12)) * 16, k, a, d;
+      bx = X0 + 52 + (fx.r.at + 1) / 2 * (X1 - X0 - 104);
+      if (S.mode === 'steps' && fx.r.end !== 'even') {   // B: the winner's beam comes through
+        var win = fx.r.winner, wcol = COL[win < 0 ? 0 : win], wf = S.f[win < 0 ? 0 : win], wide = (16 + 5 * wf.stage) * (fx.r.end === 'timeout' ? 0.5 : 1);
+        if (t < 40 && win >= 0) { var xa = win === 0 ? hx0 : hx1, xb = win === 0 ? X1 + 40 : X0 - 40; rect(Math.min(xa, xb), YB - wide / 2, Math.abs(xb - xa), wide, wcol.dark); rect(Math.min(xa, xb), YB - wide * 0.3, Math.abs(xb - xa), wide * 0.6, wcol.mid); }
+      } else if (t < 46) {
+        var grow = 1 - (1 - t / 46) * (1 - t / 46);
+        ctx.lineWidth = Math.max(2, 14 * (1 - t / 46)); ctx.strokeStyle = COL[0].mid; ctx.beginPath(); ctx.arc(bx, YB, big * grow, 1.5708, 4.7124); ctx.stroke();
+        ctx.strokeStyle = COL[1].mid; ctx.beginPath(); ctx.arc(bx, YB, big * grow, -1.5708, 1.5708); ctx.stroke();
+        ctx.lineWidth = Math.max(1, 6 * (1 - t / 46)); ctx.strokeStyle = '#d9d2c0'; ctx.beginPath(); ctx.arc(bx, YB, big * grow * 0.6, 0, 6.2832); ctx.stroke();
+        for (k = 0; k < 14; k++) {
+          a = k * 0.449 + 0.3; d = big * grow * (0.5 + (k * 7 % 5) / 8);
+          ctx.fillStyle = COL[k % 2].lite; ctx.beginPath();
+          ctx.moveTo(bx + Math.cos(a) * d, YB + Math.sin(a) * d); ctx.lineTo(bx + Math.cos(a + 0.16) * (d + 16), YB + Math.sin(a + 0.16) * (d + 16)); ctx.lineTo(bx + Math.cos(a - 0.1) * (d + 9), YB + Math.sin(a - 0.1) * (d + 9)); ctx.fill();
+        }
+      }
+    }
+    // the edges: energy, hurt, the beat. Nothing here sits on a fighter or between them.
+    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+    for (i = 0; i < 2; i++) {
+      f = S ? S.f[i] : null; var lx = i ? W - 196 : 16;
+      ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'left';
+      ctx.fillText(i ? (U.foe === 3 ? 'Player 2' : 'Computer') : 'You', lx, 24);
+      if (S && S.mode === 'push') { rect(lx, 40, 180, 12, '#262a31'); rect(lx, 40, 180 * (f.ki / R.push.ki), 12, COL[i].mid); ctx.fillStyle = '#aeb4bd'; ctx.fillText('Energy', lx, 66); }
+      if (S && live && S.t - tapAt[i] < 40 && tapSay[i]) { ctx.fillStyle = tapSay[i] === 'on the beat' ? '#e6e8ec' : '#aeb4bd'; ctx.fillText(tapSay[i], lx, 88); }
+    }
+    // the beat strip, bottom middle: marks slide to the notch; the notch is as wide as the tap you are allowed
+    var bw = 320, bx0 = W / 2 - bw / 2, by = H - 44, pxT = 4, tt = S && live ? S.t : 0;
+    rect(bx0, by, bw, 12, '#262a31'); rect(W / 2 - R.beatHalf * pxT, by - 4, R.beatHalf * 2 * pxT, 20, '#454b55');
+    if (S && live) for (i = -1; i < 4; i++) { var bt = (Math.floor(tt / R.pulse) + i) * R.pulse, px = W / 2 + (bt - tt) * pxT; if (px > bx0 + 2 && px < bx0 + bw - 2) rect(px - 2, by - 6, 4, 24, bt / R.pulse < R.countIn ? '#8a909a' : '#e6e8ec'); }
+    ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'center'; ctx.fillText(S && S.phase === 'count' ? 'get ready' : 'the beat', W / 2, by + 30); ctx.textAlign = 'left';
+  }
+
+  // ----- the page
+  function buttons(id, list, label, pick, cur) {
+    var box = document.getElementById(id); box.textContent = '';
+    list.forEach(function (it, i) {
+      var b = document.createElement('button'); b.textContent = label(it); b.setAttribute('aria-pressed', i === cur() ? 'true' : 'false');
+      b.addEventListener('click', function () { pick(i); Array.prototype.forEach.call(box.children, function (c, j) { c.setAttribute('aria-pressed', j === cur() ? 'true' : 'false'); }); });
+      box.appendChild(b);
+    });
+  }
+  function setMode(i) { U.mode = i; document.getElementById('modeNote').textContent = MODES[i].note; S = null; fx = null; say('Press Start a clash, or R.'); }
+  function refresh() {   // the page's buttons and sliders, from what is set
+    buttons('modes', MODES, function (m) { return m.name; }, setMode, function () { return U.mode; });
+    buttons('foes', FOES, function (s) { return s; }, function (i) { U.foe = i; document.getElementById('p2keys').hidden = i !== 3; S = null; fx = null; }, function () { return U.foe; });
+    document.getElementById('modeNote').textContent = MODES[U.mode].note;
+    document.getElementById('p2keys').hidden = U.foe !== 3;
+    document.getElementById('rMine').value = U.mine; document.getElementById('vMine').textContent = U.mine;
+    document.getElementById('rTheirs').value = U.theirs; document.getElementById('vTheirs').textContent = U.theirs;
+  }
+  refresh();
+  function slider(id, out, key) { var el = document.getElementById(id); el.addEventListener('input', function () { U[key] = Number(el.value); document.getElementById(out).textContent = el.value; S = null; fx = null; }); }
+  slider('rMine', 'vMine', 'mine'); slider('rTheirs', 'vTheirs', 'theirs');
+  document.getElementById('kSound').addEventListener('change', function (e) { U.sound = e.target.checked; });
+  document.getElementById('kSlow').addEventListener('change', function (e) { U.slow = e.target.checked; });
+  document.getElementById('bStart').addEventListener('click', function () { audio(); frozen = false; newRound(); cv.focus(); });
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') && k !== ' ' && k !== 'r') return;
+    if (k === ' ') e.preventDefault();
+    if (e.repeat) return;
+    if (k === 'r') { audio(); frozen = false; newRound(); return; }
+    if (k === 'f') taps[0] = true;
+    if (k === 'k') taps[1] = true;
+    keys[k] = true;
+  });
+  window.addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === ' ') e.preventDefault(); keys[k] = false; });
+  window.addEventListener('blur', function () { keys = {}; });
+
+  var P = R.push, T = R.steps, sec = function (t) { return (t / 60).toFixed(1); };
+  [ 'A beat every ' + sec(R.pulse) + ' seconds. A tap within ' + R.beatHalf + ' sixtieths of a second either side of it is on the beat. One shove a beat.',
+    'Two beats play first, and nothing moves until they are done.',
+    'The meeting point starts in the middle, moved ' + Math.round(R.headStart * 50) + ' parts in a hundred toward the other side for each step your beam is stronger.',
+    'A: the point moves every sixtieth of a second by the difference between the two pushes. Each step of beam strength adds a quarter to the push.',
+    'A: a shove doubles your push for ' + sec(P.surgeTicks) + ' seconds.',
+    'A: holding uses energy, faster for a stronger beam. A strength 1 beam lasts about ' + sec(P.ki / (P.drain + P.drainStage)) + ' seconds, a strength 6 beam about ' + sec(P.ki / (P.drain + P.drainStage * 6)) + '. With none left your beam thins and pushes at ' + Math.round(P.floor * 100) + ' parts in a hundred.',
+    'A: it ends when the point reaches a fighter, when someone lets go, or when both are out of energy. What both beams poured in goes off where the point stands, and the nearer fighter takes far more of it.',
+    'B: once a beat the point moves ' + (T.hold * 50).toFixed(1) + ' parts in a hundred of the way for holding and ' + Math.round(T.surge * 50) + ' for a tap on the beat. Both sides doing the same cancels out.',
+    'B: it ends when the point reaches a fighter (the whole beam comes through), or after ' + T.pulses + ' beats: the side it ended nearer takes half a beam, and if it ended in the middle it goes off there and both take the same.',
+    'The computer always holds. It hits the beat ' + Math.round(R.ai[0] * 100) + ', ' + Math.round(R.ai[1] * 100) + ' or ' + Math.round(R.ai[2] * 100) + ' times in a hundred: easy, medium, hard.',
+    'The Speed switch runs the clash at ' + Math.round(R.slow * 100) + ' parts in a hundred of full speed while the beams are locked, in either way of deciding.',
+    'The numbers are first guesses for feeling the difference, not the game\'s own.'
+  ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
+
+  var last = -1, acc = 0;
+  function frame(ms) {
+    if (last < 0) last = ms;
+    acc += Math.min(100, ms - last); last = ms;
+    var one = 1000 / 60 / (U.slow && S && S.phase === 'on' ? R.slow : 1);
+    if (frozen) acc = 0;
+    while (acc >= one) { tick(); acc -= one; }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  setMode(0);
+  requestAnimationFrame(frame);
+
+  // for the team's pictures: play a scripted clash for some ticks and draw it. taps: how often seat 0 hits the beat, 0 to 1.
+  window.__clash = {
+    play: function (mode, ticks, share, foe, mine, theirs) {
+      U.mode = mode === 'steps' ? 1 : 0; U.foe = foe === undefined ? 1 : foe; U.mine = mine || 2; U.theirs = theirs || 2; U.sound = false; U.round = 0;
+      refresh(); newRound(); var n = 0;
+      for (var t = 0; t < ticks && S.phase !== 'done'; t++) {
+        var beat = S.t % R.pulse === 0 && S.t / R.pulse >= R.countIn; if (beat) n++;
+        keys[' '] = true; taps[0] = beat && (n * share) % 1 + share >= 1; tick();
+      }
+      if (fx) for (t = 0; t < 14; t++) tick();
+      keys = {}; frozen = true; draw(); return S.result || { p: S.p, t: S.t };
+    }
+  };
+})();
+</script>
+</body>
+</html>
