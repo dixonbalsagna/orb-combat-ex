@@ -1,0 +1,26 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 9ab8c55c1..f688cd4e4 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -89,7 +89,7 @@ func _own() -> void:
+ 	DirHorde.setBeamsForce(-1)
+ 
+ 
+-## Milestone NP's switches (Game Design, rulings-2026-12-20: toughByWave, juggle, knock, charge, beams, energyOnFall), off for the sections
++## Milestone NP's switches (Game Design, rulings-2026-12-20: toughByWave, juggle, knock, charge, beams, energyOnFall, and section 4's host waves, play.hostWaves), off for the sections
+ ## written before them, and auto-target off's T47 (PRE_NP): those rows test other features, and say so. Orb's state turns NP on (the trial rows of 20 December); T14
+ ## and T16's invariants (no target change unexplained, no hold that goes nowhere) run with it as the state has it, and NP's own rows set
+ ## their own. Off in the data as well as by the forces, so a section's own _own() keeps them off. false puts back the data's.
+@@ -137,7 +137,12 @@ func _npOff(off: bool) -> void:
+ 		for key in ["toughByWave", "juggle", "knock", "charge", "beams", "energyOnFall"]:
+ 			if d.get(key) is Dictionary:
+ 				npOwn[key] = d[key].get("enabled", false)
++		if d.get("play") is Dictionary:
++			npOwn["play.hostWaves"] = d.play.get("hostWaves", false)   # the seventh: the host sets the waves (section 4), on in Orb's state since its row
+ 	for key in npOwn:
++		if key == "play.hostWaves":
++			d.play["hostWaves"] = false if off else npOwn[key]   # (read at each match's setup: a section written before it runs the list's eight waves and cap.seconds)
++			continue
+ 		d[key]["enabled"] = false if off else npOwn[key]   # (in the data, as Orb's state has them; a section's own _own() resets the forces, which then read it)
+ 	if d.get("juggle") is Dictionary:
+ 		SimHorde.jugOn_ = bool(d.juggle.enabled)   # (the setup's slot count reads it)
