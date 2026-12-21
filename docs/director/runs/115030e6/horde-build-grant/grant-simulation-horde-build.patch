@@ -1,0 +1,26 @@
+diff --git a/sim/core/tools/horde_build_check.gd b/sim/core/tools/horde_build_check.gd
+index f16e735f7..9e82e1d91 100644
+--- a/sim/core/tools/horde_build_check.gd
++++ b/sim/core/tools/horde_build_check.gd
+@@ -234,7 +234,21 @@ func _offRow() -> void:
+ 	ok(none, "the switch off: no horde state, no horde body part, two fighters")
+ 
+ 
++## Pile-On's new switches off (Game Design, rulings-2026-12-20: toughByWave, juggle, knock, charge, beams, energyOnFall, and section 4's
++## host waves): these rows are the first size's, written before them, and Orb's state turns them on (Tools' trial rows). Off in the data,
++## where each match's setup and the director's switches read them (the director's own forces are the data's in a fresh process).
++func _npOff() -> void:
++	var d: Dictionary = SimHorde.data()
++	for key in ["toughByWave", "juggle", "knock", "charge", "beams", "energyOnFall"]:
++		if d.get(key) is Dictionary:
++			d[key]["enabled"] = false
++	if d.get("play") is Dictionary:
++		d.play["hostWaves"] = false
++	SimHorde.jugOn_ = false   # (the setup's slot count reads it)
++
++
+ func _init() -> void:
++	_npOff()
+ 	neg = OS.get_cmdline_user_args().has("--negative-control")
+ 	if neg:
+ 		var d: Dictionary = SimHorde.data()
