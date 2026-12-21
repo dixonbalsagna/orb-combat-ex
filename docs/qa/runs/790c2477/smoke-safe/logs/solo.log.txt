@@ -1,0 +1,71 @@
+Q start case=solo data_in_scratch=true
+Q main after 7424 ms
+Q boot_state T=0.00 ticks=0 paused=true howto=true start_menu=false pause=false notice=false
+Q howto card shown; closing with B
+Q booted after 21063 ms, window=(1280, 720) hud_screen=(1280.0, 720.0)
+Q switches rows=54 keys=57 wrong=0 (read from the program's own pack)
+Q new height_tilt=true ht_horizon=0.8 ht_cap=22.5 HT_HORIZON=0.8 HT_CAP=22.5 calm_sweep=true
+Q new POC_TWO_PACE=0.7 POC_TWO_LEAD=true POC_TWO_LEAD_MAX=0.85 POC_TWO_LEAD_PART=300.0 POC_TWO_LEAD_PICK=3.0 POC_TWO_LEAD_IN=0.06
+Q new horde enabled=true play.rear={"bh":4.0,"coneDeg":60.0,"enabled":true,"gapTicks":{"easy":600.0,"hard":300.0,"medium":480.0},"windupTicks":30.0}
+Q new grabCharge_enabled=true set_medium={"byCount":[0.0,0.3,0.6],"byCountStick":[0.0,0.15,0.3],"windowTicks":300.0} holdOther={"_note":"the hold answers that aren't a grab: [slip, giveGround, guard], one keyed draw an answer. giveGround is its existing step back; guard is held until the blow lands","easy":[0.5,0.3,0.2],"hard":[0.6,0.3,0.1],"medium":[0.67,0.33,0.0]} sees={"_note":"The computer sees every charge (Game Design, rulings-2026-12-13.md section 8; DirBrawl.aiSeesOut, _aiVsHold): at a level that's true, either hand, in a brawl or out of one (planted, carried out, let go and on its way). stickFromTicks: the right stick's hold is a charge from here, its stage 2; let go sooner it's never answered or counted. B from reactTicks, as ever. The hands are counted apart. A level that's false sees what it did: B, inside a brawl","easy":false,"hard":true,"medium":true,"stickFromTicks":28.0} holdCount={"_note":"How the computer counts a player's holds on one hand for holdAnswer's byCount (G
+Q new dials_file horizon=[0.8,0.75,0.85] cap=[22.5,30.0,15.0]
+Q new2 plain_fight_on=true down.lastGrace=true pile_on_teaching=true horde_plate_stage=true
+Q new2 camera pieces: swingLine=<null> layoutCalmNormal=true pileOnTips=<null> restLens=<null>
+Q new2 animation: rush_brace=true follow_through=true follow_through_pieces=74
+Q new2 dials in the pack: ["arrival", "top_speed", "lunge", "horizon", "speed", "cap"] speed key=Ctrl+F3 steps=[["off",0.0],["copies and tracers (as the game plays)",1.0],["the full pick, and top-speed lines",2.0]]
+Q new2 speed level at start: dash=1
+Q modes_list rows=["solo", "versus", "couch_2v2", "horde", "practice", "custom_planet", "lan", "campaign", "back", "quit"]
+Q setup_page mode=horde rows=["players", "p1", "f1", "f2", "ai", "psize", "waves", "intros", "shake", "edge_captions", "guide", "start", "back"] players=1 p1=kb ai_level=medium intros=true
+Q setup p1 now pad
+Q match mode=horde load_ms=3470 seed=3139485 hordeOn=true bodies=13 p1_ai=false p2_ai=true p2_out=true
+Q horde_data respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":2.0,"staggerTicks":20.0,"ticks":12.0} farFlatOut=true farBh=19.0 entryEaseTicks=8.0 enabled=true
+Q wave 1 at 0 s felled=0 hp=[1600.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 1 at 0 s felled=14 hp=[1578.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 1 at 0 s felled=31 hp=[1557.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 2 at 16 s felled=36 hp=[1555.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 2 at 0 s felled=40 hp=[1549.0, 1600.0] downs=[0, 0] p2_out=true
+Q flee seat0 right 6 s at 100 s T=100.0 tick=6001 wave=2
+Q wave 2 at 0 s felled=58 hp=[1539.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 2 at 0 s felled=73 hp=[1517.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 11 s felled=75 hp=[1515.0, 1600.0] downs=[0, 0] p2_out=true
+Q flee seat0 left 6 s at 150 s T=150.1 tick=9004 wave=3
+Q wave 3 at 0 s felled=81 hp=[1493.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 0 s felled=87 hp=[1450.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 0 s felled=101 hp=[1424.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 0 s felled=108 hp=[1393.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 3 at 0 s felled=118 hp=[1372.0, 1600.0] downs=[0, 0] p2_out=true
+Q wave 4 at 5 s felled=118 hp=[1372.0, 1600.0] downs=[0, 0] p2_out=true
+Q result solo how=cap T=275.1 ticks=16508 wave=4 felled=123 horde_t=275.1 over=0 hp=[1347.0, 1600.0] downs=[0, 0] head='' line=''
+Q pack solo seat=1 minutes=4.59 blows_landed=93 a_minute=20.3 a_minute_without_the_apart_flight=20.3 windups_a_minute=65.9 outcomes={"blocked":91,"guarded":9,"hit":93,"miss":79} health_left=1347 of 1600 downs=0
+Q watch {"first_hint":[0.0,-1.0],"first_plate":[0.0,0.0],"frames":16477,"hints":[6664,0],"in_at":[0.0,-1.0],"lastT":0.0,"note":{},"plate":[16477,1],"tag":"solo"}
+Q dials start step={} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":2.0,"staggerTicks":20.0,"ticks":12.0} rig pile_top_speed=0.0 lunge_gentle=0 ht_horizon=0.8 ht_cap=22.5 extra_settings=[] dev_keys=true
+Q dials start line='dials: arrival speed 2/3 the file's own,  picture top speed 1/3 as today,  lunge camera 1/3 today's,  tilt: ground kept 1/3 your pick (horizon at 0.80),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q report start settings_lines=["Settings: defaults"]
+Q dials after_F5 step={"arrival":3,"cap":1,"horizon":1,"lunge":1,"speed":2,"top_speed":1} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=0.0 lunge_gentle=0 ht_horizon=0.8 ht_cap=22.5 extra_settings=["dial_arrival=3"] dev_keys=true
+Q dials after_F5 line='dials: arrival speed 3/3 slower,  picture top speed 1/3 as today,  lunge camera 1/3 today's,  tilt: ground kept 1/3 your pick (horizon at 0.80),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_F12 step={"arrival":3,"cap":1,"horizon":1,"lunge":1,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=0 ht_horizon=0.8 ht_cap=22.5 extra_settings=["dial_arrival=3", "dial_top_speed=2"] dev_keys=true
+Q dials after_F12 line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 1/3 today's,  tilt: ground kept 1/3 your pick (horizon at 0.80),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_CtrlF12 step={"arrival":3,"cap":1,"horizon":1,"lunge":2,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=1 ht_horizon=0.8 ht_cap=22.5 extra_settings=["dial_arrival=3", "dial_lunge=2", "dial_top_speed=2"] dev_keys=true
+Q dials after_CtrlF12 line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 2/3 the new one,  tilt: ground kept 1/3 your pick (horizon at 0.80),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_CtrlF5 step={"arrival":3,"cap":1,"horizon":2,"lunge":2,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=1 ht_horizon=0.75 ht_cap=22.5 extra_settings=["dial_arrival=3", "dial_horizon=2", "dial_lunge=2", "dial_top_speed=2"] dev_keys=true
+Q dials after_CtrlF5 line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 2/3 the new one,  tilt: ground kept 2/3 a little more ground (horizon at 0.75),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_CtrlF5_twice step={"arrival":3,"cap":1,"horizon":3,"lunge":2,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=1 ht_horizon=0.85 ht_cap=22.5 extra_settings=["dial_arrival=3", "dial_horizon=3", "dial_lunge=2", "dial_top_speed=2"] dev_keys=true
+Q dials after_CtrlF5_twice line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 2/3 the new one,  tilt: ground kept 3/3 less ground (horizon at 0.85),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_CtrlF4 step={"arrival":3,"cap":2,"horizon":3,"lunge":2,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=1 ht_horizon=0.85 ht_cap=30.0 extra_settings=["dial_arrival=3", "dial_cap=2", "dial_horizon=3", "dial_lunge=2", "dial_top_speed=2"] dev_keys=true
+Q dials after_CtrlF4 line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 2/3 the new one,  tilt: ground kept 3/3 less ground (horizon at 0.85),  tilt: most it tips 2/3 30 degrees,  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials after_CtrlF4_twice step={"arrival":3,"cap":3,"horizon":3,"lunge":2,"speed":2,"top_speed":2} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":1.0,"staggerTicks":20.0,"ticks":45.0} rig pile_top_speed=1.5 lunge_gentle=1 ht_horizon=0.85 ht_cap=15.0 extra_settings=["dial_arrival=3", "dial_cap=3", "dial_horizon=3", "dial_lunge=2", "dial_top_speed=2"] dev_keys=true
+Q dials after_CtrlF4_twice line='dials: arrival speed 3/3 slower,  picture top speed 2/3 one step under,  lunge camera 2/3 the new one,  tilt: ground kept 3/3 less ground (horizon at 0.85),  tilt: most it tips 3/3 15 degrees,  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials speed press1: step=3 dash_level=2 note='SPEED EFFECTS  3 of 3  the full pick, and top-speed lines'
+Q dials speed press2: step=1 dash_level=0 note='SPEED EFFECTS  1 of 3  off'
+Q dials speed press3: step=2 dash_level=1 note='SPEED EFFECTS  2 of 3  copies and tracers (as the game plays)'
+Q dials note_shown=true 'SPEED EFFECTS  2 of 3  copies and tracers (as the game plays)'
+Q report after_three settings_lines=["Settings: dial_arrival=3, dial_cap=3, dial_horizon=3, dial_lunge=2, dial_top_speed=2"]
+Q logs after_F9_with_dials reports=["log-this-run.log 13783 has_this_runs_first_line=true account_name_in_it=0 user_path_in_it=false", "solo-790c247-main-20261221-140927-report.json 78327"]
+Q report_file solo-790c247-main-20261221-140927-report.json reason=report tick=16629.0 settings=dial_arrival=3, dial_cap=3, dial_horizon=3, dial_lunge=2, dial_top_speed=2 replayExact=false replay_present=true
+Q dials after_back_one_each step={"arrival":2,"cap":1,"horizon":1,"lunge":1,"speed":2,"top_speed":1} respawn={"parkBh":400.0,"spawnBh":40.0,"speedMul":2.0,"staggerTicks":20.0,"ticks":12.0} rig pile_top_speed=0.0 lunge_gentle=0 ht_horizon=0.8 ht_cap=22.5 extra_settings=[] dev_keys=true
+Q dials after_back_one_each line='dials: arrival speed 2/3 the file's own,  picture top speed 1/3 as today,  lunge camera 1/3 today's,  tilt: ground kept 1/3 your pick (horizon at 0.80),  tilt: most it tips 1/3 22.5 degrees (your pick),  speed effects 2/3 copies and tracers (as the game plays)'
+Q dials replay_armed=true
+Q pause_list mid-match ["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"] humans=1 model_ai=[false, true, true, true, true, true, true, true, true, true, true, true, true] drawn=["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"]
+Q quit_question ["quit_yes", "quit_no"] lit=quit_no
+Q frames worst={"loading":[4084.1,"T=0.0 tick=0"],"menu":[352.6,"T=0.0 tick=0"],"play":[105.9,"T=0.0 tick=1 wave=0"]} play_frames=16786 over33=55 over100=1
+Q tilt max_deg=7.45 frames_over_0.05=12132 feed_lines={}
