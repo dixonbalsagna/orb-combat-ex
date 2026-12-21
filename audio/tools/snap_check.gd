@@ -360,7 +360,8 @@ func _computer() -> void:
 	print("--- the computer against itself, the well on")
 	var n: Dictionary = {"snaps": 0, "go": 0, "miss": 0, "said": 0, "hold": 0, "held_said": 0, "left": 0}
 	var same: bool = true
-	for sd in [5101, 5102, 5103]:
+	# eight seeds: in Orb's state three seeds flew no snap at all (the computer snaps rarely), and the row needs one to mean anything
+	for sd in [5101, 5102, 5103, 5104, 5105, 5106, 5107, 5108]:
 		var S := _match(sd, {"v2": [true, true], "intro": false, "well": true, "wellDraw": "off"}, true)
 		var Q: SimState = _match(sd, {"v2": [true, true], "intro": false, "well": true, "wellDraw": "off"}, true) if sd == 5101 else null      # a twin that nothing listens to
 		var ac := AudioCues.new(bank)
