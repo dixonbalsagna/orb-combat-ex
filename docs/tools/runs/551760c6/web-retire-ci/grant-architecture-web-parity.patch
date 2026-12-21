@@ -1,0 +1,465 @@
+diff --git a/docs/architecture/web-parity.md b/docs/architecture/web-parity.md
+deleted file mode 100644
+index 083d6603a..000000000
+--- a/docs/architecture/web-parity.md
++++ /dev/null
+@@ -1,69 +0,0 @@
+-# Web parity: the sim bit for bit on the native and the web build
+-
+-Owner: Simulation and Engine. 2026-10-23, on the EP's brief: online rollback and shared replays both need the sim to give the same bits on every build, and until now only native determinism was proven.
+-
+-## The answer
+-
+-**Yes, for everything measured.** The native build and the web (WebAssembly) build of HEAD 5cca07df give the same sim to the bit, and so does 89ead43a through the one-command check below:
+-- **All 45 keys of `golden.json`** are identical, natively and on the web. That covers 184,300 ticks of AI matches, both human-input replays and the planet keys.
+-- **6 extra keys** cover what ships switched off: every fight switch on, the calm turn, and the run's stage rings. They are identical native and web.
+-
+-Builds measured: Godot 4.7.2's Windows x64 build and its web export (Compatibility renderer, single-threaded). The web build ran in headless Chrome 155 on Windows x64, through Tools' launcher.
+-
+-| Part | What it holds | Native | Web |
+-| :--- | :--- | :--- | :--- |
+-| **Our math** | 60 constants as bit patterns; sin and cos, pow, exp and log, keyed draws, wrap; 8 RNG seeds; 4 × 9 stream seeds | identical | identical |
+-| **Tick 0** | 6 seeds' state hashes, and 12,474 values of seed 1's state | identical | identical |
+-| **Modules and data** | rally, cripple, mood, wounds, the intro and the composed intro; the fight and roster data hashes | identical | identical |
+-| **9 AI matches** | 8 of 18,000 ticks and one of 40,300. Every tick folds the fighters, the feed and the effects into a light digest, and every 120 ticks a checkpoint holds the state, view and camera hashes | identical | identical |
+-| **2 human-input replays** | 3,000 and 2,400 ticks: the scripted inputs and the run | identical | identical |
+-| **The planet** | 3 slices, 3 tick-0 states, a 3,600-tick planet match | identical | identical |
+-| **Extras** | 2 AI matches of 6,000 ticks with every fight switch on (depth, the air brake, forms, the launch's curve, hit-stop by weight, the ricochet); a 6,000-tick planet match with the calm turn on; 3 sample runs' stage rings (12 picks: the ring's bits, the score) with each stage played 600 ticks | (no golden value) | identical to native |
+-
+-**The check works.** As a negative control I changed one character in the web results: one checkpoint's view hash in match 3, and the sin and cos hash. The comparison reported both, with the checkpoint's tick (9,240) and which hash.
+-
+-## Why it holds
+-
+-The four causes the EP listed, as the code stands:
+-- **Float printing.** No hash reads a printed float. `SimHash.Hasher.num` takes the double's 64 bits, and the golden's numbers are hex strings and whole numbers.
+-- **A built-in's rounding.** The sim's trig, exp and log are our own (`SimDetMath`), and so are JavaScript's rounding rules (`SimMathx`). Arithmetic is IEEE-754 binary64 on both: x64 builds use SSE2, never the x87, and WebAssembly's float operations are specified as IEEE-754. `sqrt` is correctly rounded on both. Tools' determinism lint keeps the engine's trig, PI and TAU, random numbers and clock out of the sim.
+-- **Dictionary order.** A GDScript Dictionary keeps insertion order on every platform. Key order in JSON is not a value: Godot's `JSON.stringify` sorts keys unless told not to, so the check compares keys, not text.
+-- **Our own math.** It is the same GDScript on both, and the constants come from bit patterns (`SimMathx.f64`), never from long literals.
+-
+-## What this does not cover
+-
+-- **Other browsers.** Firefox isn't installed on Orb's PC, and Safari (JavaScriptCore) was not run. WebAssembly specifies float results except NaN bit patterns, and the sim hashes no NaN, so they should agree, but they are unmeasured.
+-- **ARM builds** (phones, Apple silicon), which is the real risk for cross-device rollback. A C++ compiler may fuse `a * b + c` into one rounding on ARM. GDScript itself runs one operation at a time, but the engine's C++ built-ins that the sim calls (vector operations, `lerp`, `fposmod`, `snappedf`) could round differently. Run this check on the first ARM build. The Steam Deck is x86-64, like this PC.
+-- **The web build with threads**: the preset has thread support off, and the sim is single-threaded either way.
+-- **Another Godot version.** The engine is pinned at 4.7.2. A new version needs this check again.
+-- **The views** (render, VFX, audio) are not the sim. A difference there changes a picture, not a match.
+-
+-## The check (CI-able)
+-
+-`node sim/core/tools/web_parity.mjs [--godot <exe>] [--work <dir>] [--time-limit 3000] [--keep]` (parked at `pending/web-parity/`):
+-
+-1. A copy of the project (`git archive HEAD`), whose main scene becomes the probe (`sim/core/tools/web_parity.tscn`).
+-2. Import. The probe runs natively (headless) and writes its results.
+-3. The web export, with the project's own "Web" preset. It runs with a temp folder of its own, and its pack is checked before any browser starts (Tools' export guard, `tools/lib/export-guard.mjs`): two exports sharing `<temp>/tmpproject.binary` write a pack that can't start, and still exit 0.
+-4. The export runs in headless Chrome through Tools' launcher (`tools/machine/browser.mjs`: a time limit, below-normal priority, a CPU cap, a session-named profile). The probe publishes each result in `window.__wp`, read over the DevTools protocol.
+-5. Native and web are compared with `sim/core/test/golden.json` key by key, and the extras native against web. For a difference it reports the first checkpoint that differs and which hash. It exits 1 on any difference.
+-
+-**The engine's build label** (on main since bb988c0e; CI runs the self-test):
+-- The `godot` key, `Engine.get_version_info().string` (for example "4.7.2-stable (official)"), is compared by its version only.
+-- A build of the same version under another label passes: Performance's custom web template, "(custom_build)", has the lazy-specialization patch.
+-- The tool prints the three strings (golden.json, native, web) on every run.
+-- Any other version, or any other key, is still a difference.
+-- `--self-test` checks the comparison on made-up results, with no Godot and no browser.
+-
+-**Cost on Orb's PC:** about 5 minutes in all: import 11 s, the probe natively 126 s, the export 9 s, the browser's start and the web run 142 s. Native and web compute at nearly the same speed: the golden keys took 108 s natively and 125 s in Chrome. The 9 matches took 9.5 to 9.8 s each natively and 10.5 to 11.2 s on the web.
+-
+-**For CI (Tools'):** the Ubuntu runners already have Godot 4.7.2 with its web templates (`.github/actions/setup-godot`) and headless Chrome (the pixel pipeline's self-test uses it). A job that runs `node sim/core/tools/web_parity.mjs --godot "$GODOT"` on changes to `sim/`, `data/` or the engine pin would hold the line.
+-
+-**In CI since d435ca1d** (`.github/workflows/web-parity.yml`, Tools'): the first run on main passed (run 39967610998). In CI the tool folders are re-included in the copy's export filter, and the browser uses software GL.
+-
+-## Traps met
+-
+-- **Key order.** `JSON.stringify` in Godot sorts keys by default, and `golden.json` is written unsorted, so compare parsed values, not text.
+-- **The export's folder.** `--export-release` fails if its target folder doesn't exist.
+-- **The export filter's `tools/*`** only matches the top-level `tools/` folder. `sim/core/tools` (`SimGolden`, the parity and golden tools) ships in the web pack. It's small, and the game never runs it.
+-- **A frame that computes a whole match** (10 to 25 s on the web) holds the page, so a DevTools call waits until the frame ends. The probe does one key a frame, and the driver polls.
+diff --git a/sim/core/tools/golden_recipes.gd b/sim/core/tools/golden_recipes.gd
+index 89a283670..adce56c65 100644
+--- a/sim/core/tools/golden_recipes.gd
++++ b/sim/core/tools/golden_recipes.gd
+@@ -123,7 +123,7 @@ static func build() -> Dictionary:
+ 	return g
+ 
+ 
+-## One MATCHES row as the golden runs it, with its recorded setup (web_parity.gd runs the same).
++## One MATCHES row as the golden runs it, with its recorded setup.
+ static func matchEntry(m: Array) -> Dictionary:
+ 	return goldenRun(m[0], m[1], null, m[2] if m.size() > 2 else CAP, (m[3] as Dictionary).duplicate(true) if m.size() > 3 else {})
+ 
+diff --git a/sim/core/tools/web_parity.gd b/sim/core/tools/web_parity.gd
+deleted file mode 100644
+index 18500e00e..000000000
+--- a/sim/core/tools/web_parity.gd
++++ /dev/null
+@@ -1,121 +0,0 @@
+-extends Node
+-## Web parity probe (docs/architecture/web-parity.md; run by sim/core/tools/web_parity.mjs, which makes this scene a
+-## copy's main scene): SimGolden.build()'s keys, computed one a frame in build()'s order (so the statics a key leaves
+-## behind are the ones the next met natively), then extras for what ships switched off (keys "x.": every fight switch
+-## on, the calm turn, the run's stage rings). On the web each result is published as JSON in window.__wp.res[key], and
+-## window.__wp.i counts the keys done; natively the whole result is written to the path after "--" and the process
+-## quits. The same script on both sides, so what differs is the platform.
+-
+-var jobs: Array = []
+-var out: Dictionary = {}
+-var i: int = 0
+-var web: bool = false
+-var outPath: String = "user://webparity.json"
+-var only: String = ""
+-
+-
+-func _ready() -> void:
+-	web = OS.has_feature("web")
+-	var a: PackedStringArray = OS.get_cmdline_user_args()
+-	if a.size() > 0:
+-		outPath = a[0]
+-	if a.size() > 1:
+-		only = a[1]   # natively: one key's prefix only (a quick control)
+-	_add("godot", func(): return Engine.get_version_info().string)
+-	_add("constants", func(): return SimGolden.constants())
+-	for s in SimGolden.STREAM_SEEDS:
+-		_add("streamSeeds." + str(s), func(): return SimGolden.streamSeeds(s))
+-	for s in SimGolden.RNG_SEEDS:
+-		_add("rng." + str(s), func(): return SimGolden.rngHash(s))
+-	_add("wrap", func(): return SimGolden.wrapHash())
+-	_add("sincos", func(): return SimGolden.sincosHash())
+-	_add("powexplog", func(): return SimGolden.powHash())
+-	for s in SimGolden.TICK0_SEEDS:
+-		_add("tick0." + str(s), func(): return SimGolden.tick0Hash(s))
+-	_add("tick0Values", func(): return SimGolden.tick0Values(1))
+-	_add("rally", func(): return SimGolden.rallyHash())
+-	_add("cripple", func(): return SimGolden.crippleHash())
+-	_add("mood", func(): return SimGolden.moodHash())
+-	_add("fightHash", func(): return SimMood.dataHash() + SimPause.dataHash() + SimIntro.dataHash() + SimShots.dataHash())
+-	_add("intro", func(): return SimGolden.introHash())
+-	_add("introComposed", func(): return SimGolden.introComposedHash())
+-	_add("wounds", func(): return SimGolden.woundsHash())
+-	_add("rosterHash", func(): return FighterData.dataHash())
+-	_add("keyed", func(): return SimGolden.keyedHash())
+-	for k in range(SimGolden.MATCHES.size()):
+-		var m: Array = SimGolden.MATCHES[k]
+-		_add("matches." + str(k), func(): return SimGolden.matchEntry(m))   # as build() runs it, with its recorded setup (GW1b: two play the arena)
+-	for k in range(SimGolden.REPLAYS.size()):
+-		var p: Array = SimGolden.REPLAYS[k]
+-		_add("replays." + str(k), func(): return SimGolden.replayEntry(p))
+-	_add("planet", func(): return SimGolden.planetGolden())
+-	# extras, after the golden's keys (so those run as build() runs them): what ships switched off today
+-	var on: Dictionary = {"depth": true, "brake": true, "forms": true, "flight": true, "hitstop": true, "ricochet": true}
+-	for sd in [3, 5]:
+-		_add("x.switches." + str(sd), func(): return SimGolden.goldenRun("default", sd, null, 6000, on.duplicate(true)))
+-	_add("x.calmTurn", func(): return SimGolden.goldenRun("default", 1, null, 6000, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}}))
+-	_add("x.field.key", func(): return SimField.keyHash(7))
+-	_add("x.field.match", func(): return _fieldRun())
+-	for rs in ["00c0ffee0badf00d", "5eed0000decade42", "0123456789abcdef"]:
+-		_add("x.runGround." + rs, func(): return _runGround(rs))
+-	if only != "":
+-		jobs = jobs.filter(func(j): return String(j[0]).begins_with(only))
+-	if web:
+-		JavaScriptBridge.eval("window.__wp = {n: %d, i: 0, res: {}, ms: {}, keys: %s};" % [jobs.size(), JSON.stringify(jobs.map(func(j): return j[0]))], true)
+-
+-
+-## A sample run's grounds (SimRun, on main since 07876704): each stage's setup and a short match on it.
+-## A field world with swings: the state's hash, tick by tick, joined.
+-func _fieldRun() -> String:
+-	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 77, {"p1": true, "p2": true}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false})
+-	var out: String = ""
+-	for t in range(1200):
+-		if t % 300 == 120:
+-			SimSwing.ask(S, {"deg": 40.0 if (t / 300) % 2 == 0 else -40.0, "rate": 60.0, "cause": "launch"})
+-		SimCore.step(S)
+-		S.out.feed.clear()
+-		S.out.fx.clear()
+-		if t % 120 == 0:
+-			out += str(SimHash.stateHash(S).gameplay)
+-	SimCore.dispose(S)
+-	return out
+-
+-
+-func _runGround(run: String) -> Array:
+-	var outv: Array = []
+-	var used: Array = []
+-	var opps: Array = ["RIVAL", "EMPRESS", "CYBORG", "RIVAL"]
+-	for k in range(opps.size()):
+-		var g: SimRun.GroundJob = SimRun.beginGround(run, k + 1, opps[k], {"used": used.duplicate()})
+-		g.finishNow()
+-		var su: Dictionary = g.setup()
+-		used.append(su.arena)
+-		var r: Dictionary = SimGolden.goldenRun("default", g.matchSeed(), null, 600, su)
+-		outv.append({"setup": su, "score": SimMathx.bits(float(g.result.score)), "ok": g.result.ok, "light": r.light, "final": r.final})
+-	return outv
+-
+-
+-func _add(key: String, f: Callable) -> void:
+-	jobs.append([key, f])
+-
+-
+-func _process(_d: float) -> void:
+-	if i >= jobs.size():
+-		return
+-	var j: Array = jobs[i]
+-	var t0: int = Time.get_ticks_msec()
+-	var v = j[1].call()
+-	var ms: int = Time.get_ticks_msec() - t0
+-	out[j[0]] = v
+-	i += 1
+-	if web:
+-		JavaScriptBridge.eval("window.__wp.res[%s] = %s; window.__wp.ms[%s] = %d; window.__wp.i = %d;" % [JSON.stringify(j[0]), JSON.stringify(JSON.stringify(v, "", false)), JSON.stringify(j[0]), ms, i], true)
+-	else:
+-		print("%s %d ms" % [j[0], ms])
+-		if i >= jobs.size():
+-			var f := FileAccess.open(outPath, FileAccess.WRITE)
+-			f.store_string(JSON.stringify(out, "", false))
+-			f.close()
+-			print("webparity: %d keys written to %s" % [jobs.size(), outPath])
+-			get_tree().quit(0)
+diff --git a/sim/core/tools/web_parity.gd.uid b/sim/core/tools/web_parity.gd.uid
+deleted file mode 100644
+index f55aa82cb..000000000
+--- a/sim/core/tools/web_parity.gd.uid
++++ /dev/null
+@@ -1 +0,0 @@
+-uid://23xfv0s6bqf2
+diff --git a/sim/core/tools/web_parity.mjs b/sim/core/tools/web_parity.mjs
+deleted file mode 100644
+index 0fef4fa23..000000000
+--- a/sim/core/tools/web_parity.mjs
++++ /dev/null
+@@ -1,225 +0,0 @@
+-// Web parity (docs/architecture/web-parity.md): is the sim bit-identical between the native build and the web (wasm)
+-// build? One command, for a PC or CI:
+-//   node sim/core/tools/web_parity.mjs [--godot <exe>] [--work <dir>] [--time-limit 3000] [--session <name>] [--keep]
+-//   node sim/core/tools/web_parity.mjs --self-test   (the comparison on made-up results: no Godot, no browser)
+-// 1. A copy of the project: `git archive HEAD` when run in a repository, else the folder (no .godot, build, .git).
+-// 2. In the copy, the main scene becomes res://sim/core/tools/web_parity.tscn (the probe: SimGolden.build()'s keys one
+-//    a frame, then extras for what ships switched off).
+-// 3. Import; the probe natively (headless) writes native.json; the web export (the project's own "Web" preset), with a temp
+-//    folder of its own and its pack checked before any browser starts (Tools' export guard, tools/lib/export-guard.mjs: two
+-//    exports sharing <temp>/tmpproject.binary write a pack that cannot start, and still exit 0).
+-// 4. The export in headless Chrome through Tools' launcher (tools/machine/browser.mjs: a time limit, below-normal
+-//    priority, a CPU cap, a session-named profile), the probe's results read over the DevTools protocol: web.json.
+-// 5. Native and web against sim/core/test/golden.json key by key (the first checkpoint that differs, and which of its
+-//    state, view and camera hashes), and the extras native against web. Exit 1 on any difference or failure.
+-//    The engine's string ("godot") is compared by its version only: a build of the same version under another label (a
+-//    custom web template's "(custom_build)") passes, and the labels are printed. Any other version is a difference.
+-// Godot: --godot, else $GODOT, else Godot on the PATH. Node 24 built-ins only.
+-import { spawnSync } from 'node:child_process';
+-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+-import { tmpdir } from 'node:os';
+-import { join, resolve, dirname } from 'node:path';
+-import { fileURLToPath, pathToFileURL } from 'node:url';
+-import { exportProblems, refusal, tempEnv } from '../../../tools/lib/export-guard.mjs';
+-
+-const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+-const arg = (k, d) => { const i = process.argv.indexOf(k); return i >= 0 ? process.argv[i + 1] : d; };
+-const GODOT = arg('--godot', process.env.GODOT || 'godot');
+-const WORK = resolve(arg('--work', join(tmpdir(), `meridian-webparity-${process.pid}`)));
+-const LIMIT_S = Number(arg('--time-limit', 3000));
+-const SESSION = arg('--session', process.env.MERIDIAN_SESSION || 'meridian-simulation');
+-const KEEP = process.argv.includes('--keep');
+-const SCENE = 'res://sim/core/tools/web_parity.tscn';
+-const ROOT = join(WORK, 'root');
+-const log = (m) => console.log(`[web-parity] ${m}`);
+-
+-function run(cmd, args, opts = {}) {
+-  const t0 = Date.now();
+-  const r = spawnSync(cmd, args, { cwd: opts.cwd || ROOT, env: opts.env || process.env, encoding: 'utf8', maxBuffer: 1 << 28, timeout: (opts.timeoutS || 1800) * 1000 });
+-  const out = (r.stdout || '') + (r.stderr || '');
+-  if (opts.logTo) writeFileSync(opts.logTo, out);
+-  const errs = out.split('\n').filter((l) => /SCRIPT ERROR|Parse Error/.test(l));
+-  if (r.status !== 0 || errs.length) throw new Error(`${opts.what || cmd} failed (exit ${r.status}${r.error ? ', ' + r.error.message : ''}${errs.length ? ', ' + errs[0] : ''})`);
+-  log(`${opts.what || cmd}: ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+-  return out;
+-}
+-
+-function copyProject() {
+-  rmSync(ROOT, { recursive: true, force: true });
+-  mkdirSync(ROOT, { recursive: true });
+-  if (existsSync(join(REPO, '.git'))) {
+-    const tar = join(WORK, 'head.tar');
+-    run('git', ['archive', '--format=tar', '-o', tar, 'HEAD'], { cwd: REPO, what: 'git archive HEAD' });
+-    run('tar', ['-xf', '../head.tar'], { cwd: ROOT, what: 'unpack' });   // relative: a GNU tar reads "C:\..." as a remote host
+-  } else {
+-    const skip = new Set(['.godot', 'build', '.git', 'node_modules'].map((d) => join(REPO, d)));
+-    cpSync(REPO, ROOT, { recursive: true, filter: (p) => !skip.has(p) });
+-    log('copied the folder (not a repository)');
+-  }
+-  const p = join(ROOT, 'project.godot');
+-  const s = readFileSync(p, 'utf8');
+-  const s2 = s.replace(/run\/main_scene="[^"]*"/, `run/main_scene="${SCENE}"`);
+-  if (s2 === s) throw new Error('project.godot has no run/main_scene to replace');
+-  writeFileSync(p, s2);
+-  // The export presets leave the in-game tools folders out of the pack (they are never run in the game), and the probe lives in sim/core/tools: this copy keeps that one folder.
+-  const ep = join(ROOT, 'export_presets.cfg');
+-  if (existsSync(ep)) writeFileSync(ep, readFileSync(ep, 'utf8').split(', sim/core/tools/*').join(''));
+-}
+-
+-async function webRun(site) {
+-  const { launchBrowser, Cdp, serve } = await import(pathToFileURL(join(REPO, 'tools/machine/browser.mjs')).href);
+-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+-  const server = await serve(site);
+-  let b, page;
+-  try {
+-    b = await launchBrowser({ session: SESSION, purpose: 'webparity', timeoutS: LIMIT_S, log,
+-      flags: ['--window-size=640,360', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+-        // a CI runner has no GPU: the Compatibility renderer needs WebGL2, so Chrome falls back to its software renderer (it must be asked to since Chrome 137)
+-        ...(process.env.CI ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : [])] });
+-    page = await Cdp.open(b.target.webSocketDebuggerUrl);
+-    await page.send('Page.enable');
+-    const t0 = Date.now();
+-    await page.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html` });
+-    let n = 0, i = -1, lastI = -1;
+-    while (Date.now() < b.deadlineMs - 30000) {
+-      await sleep(3000);
+-      const st = await page.eval('window.__wp ? [window.__wp.n, window.__wp.i] : null').catch(() => null);
+-      if (!st) { if (Date.now() - t0 > 600000) throw new Error('the probe never started on the web (no window.__wp in 10 minutes)'); continue; }
+-      [n, i] = st;
+-      if (i !== lastI && (i === n || i % 10 === 0)) log(`web: ${i} of ${n} keys after ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+-      lastI = i;
+-      if (i >= n) break;
+-    }
+-    if (i < n) throw new Error(`the web run timed out at ${i} of ${n} keys`);
+-    const out = {};
+-    for (const k of await page.eval('window.__wp.keys')) out[k] = JSON.parse(await page.eval(`window.__wp.res[${JSON.stringify(k)}]`));
+-    log(`web: ${Object.keys(out).length} keys in ${((Date.now() - t0) / 1000).toFixed(0)} s (${await page.eval('navigator.userAgent')})`);
+-    return out;
+-  } finally {
+-    try { page && page.close(); } catch { /* gone */ }
+-    try { b && (await b.close()); } catch { /* gone */ }
+-    server.close();
+-  }
+-}
+-
+-// key order is not a value: Godot's JSON.stringify sorts keys unless told not to, and golden.json is written unsorted
+-const canon = (v) => Array.isArray(v) ? v.map(canon) : (v && typeof v === 'object') ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v;
+-const same = (x, y) => JSON.stringify(canon(x)) === JSON.stringify(canon(y));
+-
+-function runDiff(got, exp, every) {
+-  const out = [];
+-  for (const k of ['arm', 'seed', 'cap', 'ticks', 'light', 'final']) if (!same(got[k], exp[k])) out.push(`${k} ${JSON.stringify(got[k])} vs ${JSON.stringify(exp[k])}`);
+-  const n = Math.max(got.checkpoints.length, exp.checkpoints.length);
+-  for (let i = 0; i < n; i++) {
+-    if (got.checkpoints[i] !== exp.checkpoints[i]) {
+-      const a = String(got.checkpoints[i]).split(':'), b = String(exp.checkpoints[i]).split(':');
+-      out.push(`first checkpoint ${i} (tick ${i * every}) differs in ${['state', 'view', 'camera'].filter((_, j) => a[j] !== b[j]).join(', ') || 'length'}`);
+-      break;
+-    }
+-  }
+-  return out.join('; ');
+-}
+-
+-function why(key, got, exp, every) {
+-  if (got === undefined) return 'missing';
+-  if (key.startsWith('matches.') || (got && got.checkpoints)) return runDiff(got, exp, every);
+-  if (key.startsWith('replays.')) return (same(got.replay, exp.replay) ? '' : 'the scripted replay differs; ') + runDiff(got.run, exp.run, every);
+-  if (key === 'planet') return ['slices', 'tick0'].filter((k) => !same(got[k], exp[k])).concat(same(got.match, exp.match) ? [] : ['match: ' + runDiff(got.match, exp.match, every)]).join('; ');
+-  if (Array.isArray(got) && Array.isArray(exp)) { const i = got.findIndex((v, j) => !same(v, exp[j])); return `first entry ${i} of ${got.length}`; }
+-  return `${JSON.stringify(got).slice(0, 100)} vs ${JSON.stringify(exp).slice(0, 100)}`;
+-}
+-
+-// Engine.get_version_info().string is the version, then the build's label in brackets: "4.7.2-stable (official)".
+-const engineOf = (s) => { const m = /^(.*\S)\s+\(([^()]*)\)$/.exec(String(s)); return m ? { version: m[1], label: m[2] } : { version: String(s), label: '' }; };
+-const sameEngine = (x, y) => typeof x === 'string' && typeof y === 'string' && engineOf(x).version === engineOf(y).version;
+-
+-function compare(g, nat, web) {
+-  const want = (key) => { const [a, b] = key.split('.'); return b === undefined ? g[a] : g[a] === undefined ? undefined : (a === 'matches' || a === 'replays') ? g[a][Number(b)] : g[a][b]; };
+-  const every = g.checkEvery;
+-  const lines = [];
+-  let golden = 0, extras = 0, bad = 0;
+-  for (const key of Object.keys(nat)) {
+-    const exp = key.startsWith('x.') ? undefined : want(key);
+-    if (exp !== undefined) {
+-      golden++;
+-      const ok = (got) => key === 'godot' ? sameEngine(got, exp) : same(got, exp);   // the engine by its version, not its build's label
+-      for (const [side, r] of [['native', nat], ['web', web]]) if (!ok(r[key])) { bad++; lines.push(`DIFF ${side} ${key} against golden.json: ${why(key, r[key], exp, every)}`); }
+-    } else if (key.startsWith('x.')) {
+-      extras++;
+-      if (!same(web[key], nat[key])) { bad++; lines.push(`DIFF web ${key} against native: ${why(key, web[key], nat[key], every)}`); }
+-    } else { bad++; lines.push(`DIFF ${key}: not in golden.json`); }
+-  }
+-  const labels = [g.godot, nat.godot, web.godot].map((s) => engineOf(s).label);
+-  const engine = `engine: golden.json ${g.godot}, native ${nat.godot}, web ${web.godot}` +
+-    (sameEngine(nat.godot, g.godot) && sameEngine(web.godot, g.godot) && new Set(labels).size > 1 ? ' (the same version under another build label: not a difference)' : '');
+-  return { golden, extras, bad, lines, engine };
+-}
+-
+-// The comparison on made-up results: [what, native, web, the differences it must find].
+-function selfTest() {
+-  const OFF = '4.7.2-stable (official)', CUS = '4.7.2-stable (custom_build)';
+-  const rec = { arm: 'ai', seed: 1, cap: 60, ticks: 120, light: 'a1', final: 'b2', checkpoints: ['1:2:3', '4:5:6', '7:8:9'] };
+-  const g = { checkEvery: 60, godot: OFF, constants: { w: 9600 }, matches: [rec] };
+-  const res = (godot, o = {}) => ({ godot, constants: { w: 9600 }, 'matches.0': rec, 'x.calm': [7, 7], ...o });
+-  const cases = [
+-    ['the same version and label', res(OFF), res(OFF), 0],
+-    ['a custom build of the same version on the web', res(OFF), res(CUS), 0],
+-    ['a custom build of the same version on both', res(CUS), res(CUS), 0],
+-    ['another version on the web, a custom build', res(OFF), res('4.7.3-stable (custom_build)'), 1],
+-    ['another version natively, an official build', res('4.7.2-rc1 (official)'), res(OFF), 1],
+-    ['another version on both', res('4.8-stable (official)'), res('4.8-stable (official)'), 2],
+-    ['no engine string on the web', res(OFF), res(undefined), 1],
+-    ['a custom build and a key that differs', res(OFF), res(CUS, { constants: { w: 9601 } }), 1],
+-    ['a custom build and a checkpoint that differs', res(OFF), res(CUS, { 'matches.0': { ...rec, checkpoints: ['1:2:3', '4:5:7', '7:8:9'] } }), 1],
+-    ['a custom build and an extra that differs', res(OFF), res(CUS, { 'x.calm': [7, 8] }), 1],
+-    ['a custom build and a key golden.json lacks', res(OFF, { stray: 1 }), res(CUS, { stray: 1 }), 1],
+-  ];
+-  let fails = 0;
+-  for (const [what, nat, web, want] of cases) {
+-    const c = compare(g, nat, web);
+-    const ok = c.bad === want;
+-    if (!ok) fails++;
+-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}: ${c.bad} difference(s), want ${want}${c.lines.length ? ' (' + c.lines.join('; ').slice(0, 160) + ')' : ''}`);
+-  }
+-  const c = compare(g, res(OFF), res(CUS));
+-  const shown = c.engine.includes('(official)') && c.engine.includes('(custom_build)') && c.engine.includes('not a difference');
+-  if (!shown) fails++;
+-  console.log(`${shown ? 'ok  ' : 'FAIL'} the labels are printed: ${c.engine}`);
+-  console.log(fails ? `web parity self-test FAILED: ${fails} of ${cases.length + 1}` : `web parity self-test ok: ${cases.length + 1} checks`);
+-  return fails ? 1 : 0;
+-}
+-
+-if (process.argv.includes('--self-test')) process.exit(selfTest());
+-
+-let code = 0;
+-try {
+-  mkdirSync(WORK, { recursive: true });
+-  copyProject();
+-  run(GODOT, ['--headless', '--path', '.', '--import'], { what: 'import', logTo: join(WORK, 'import.log') });
+-  run(GODOT, ['--headless', '--path', '.', SCENE, '--', join(WORK, 'native.json')], { what: 'the probe, native', logTo: join(WORK, 'native.log') });
+-  mkdirSync(join(ROOT, 'build/web'), { recursive: true });
+-  const exportEnv = tempEnv(process.env, WORK);   // the export's own TEMP, TMP and TMPDIR, so no other export shares its tmpproject.binary
+-  let exportLog = '';
+-  try {
+-    exportLog = run(GODOT, ['--headless', '--path', '.', '--export-release', 'Web', 'build/web/index.html'], { what: 'the web export', logTo: join(WORK, 'export.log'), env: exportEnv });
+-  } finally {
+-    rmSync(exportEnv.TEMP, { recursive: true, force: true });
+-  }
+-  const broken = exportProblems(join(ROOT, 'build/web/index.html'), exportLog);   // an exit 0 is not proof: the log's lines and the pack itself
+-  if (broken.length) throw new Error(refusal(broken));
+-  const web = await webRun(join(ROOT, 'build/web'));
+-  writeFileSync(join(WORK, 'web.json'), JSON.stringify(web));
+-  const nat = JSON.parse(readFileSync(join(WORK, 'native.json'), 'utf8'));
+-  const g = JSON.parse(readFileSync(join(ROOT, 'sim/core/test/golden.json'), 'utf8'));
+-  const c = compare(g, nat, web);
+-  log(c.engine);
+-  for (const l of c.lines) console.log(l);
+-  console.log(c.bad ? `web parity FAILED: ${c.bad} difference(s)` : `web parity passed: ${c.golden} golden keys identical to golden.json natively and on the web, ${c.extras} extras identical native and web`);
+-  code = c.bad ? 1 : 0;
+-} catch (e) {
+-  console.log(`web parity FAILED: ${e.message}`);
+-  code = 1;
+-} finally {
+-  if (!KEEP) rmSync(ROOT, { recursive: true, force: true });
+-}
+-process.exit(code);
+diff --git a/sim/core/tools/web_parity.tscn b/sim/core/tools/web_parity.tscn
+deleted file mode 100644
+index a261610b4..000000000
+--- a/sim/core/tools/web_parity.tscn
++++ /dev/null
+@@ -1,6 +0,0 @@
+-[gd_scene load_steps=2 format=3]
+-
+-[ext_resource type="Script" path="res://sim/core/tools/web_parity.gd" id="1"]
+-
+-[node name="WebParity" type="Node"]
+-script = ExtResource("1")

@@ -1,0 +1,312 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index d0236f5a8..5fbedf2c3 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -178,9 +178,6 @@ jobs:
+       # The build check from packed data for a desktop build (A-TOOLS-10): the embedded pack, each switch row against the commit
+       - name: Build check self-test (a desktop build's packed data against its commit)
+         run: node tools/preview/build-check-selftest.mjs
+-      # Platform's phone head block in export_presets.cfg must match docs/perf/web-shell/ (node built-ins, a fifth of a second).
+-      - name: The web export's phone head is current
+-        run: node docs/perf/tools/web-head.mjs --check
+ 
+   # Photosensitivity check, half 1 (docs/tools/flash-check.md; Legal's condition for the public web build, WCAG 2.2 criterion 2.3.1): plays the worst cases
+   # (a mash, a beam clash, a signature, the transformation, a building collapse, real AI matches) in normal and in reduced-flashing mode, headless, and recounts
+@@ -388,8 +385,6 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/userdata/userdata_check.gd'
+       - name: GDScript parity
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd'
+-      - name: Web parity's compare self-test (a custom build of the same version passes, anything else fails)
+-        run: node sim/core/tools/web_parity.mjs --self-test
+       - name: The sim's load split (the core's load compiles none of the director)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd'
+       - name: Load split, negative control (a forward missing, a forward the world calls that SimDir lacks, a world call by SimDir._d)
+@@ -955,8 +950,6 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
+       - name: Audio warm check
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/warm_check.gd'
+-      - name: Audio web_policy check
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/web_policy_check.gd'
+       - name: Audio world check
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/world_check.gd'
+       - name: Audio scene check (the wind bed, the building sounds and the menu sounds)
+diff --git a/.github/workflows/flash-pixels-dryrun.yml b/.github/workflows/flash-pixels-dryrun.yml
+deleted file mode 100644
+index b2a1589a5..000000000
+--- a/.github/workflows/flash-pixels-dryrun.yml
++++ /dev/null
+@@ -1,77 +0,0 @@
+-# A manual measurement, not a check: how fast the pixel half of the photosensitivity check runs on a real GitHub runner (docs/tools/flash-check.md, "Can the pixel half run on a
+-# GitHub runner?"). It exports the web build, plays ONE scenario for a few hundred ticks in headless Chrome with software rendering (a runner has no GPU), and reports frames a
+-# second for the capture and for the analysis in the job summary. Nothing here gates anything and nothing deploys. Run it by hand once the file is on the default branch:
+-#   gh workflow run flash-pixels-dryrun.yml -f scenario=collapse -f ticks=300
+-# Free GitHub-hosted runner only; the pinned actions are the ones ci.yml uses.
+-
+-name: Flash pixels dry run
+-
+-on:
+-  workflow_dispatch:
+-    inputs:
+-      scenario:
+-        description: 'mash, clash, signature, transform, collapse or ai'
+-        required: false
+-        default: 'collapse'
+-      seed:
+-        description: 'seed'
+-        required: false
+-        default: '12345'
+-      ticks:
+-        description: 'ticks to capture (frames; the full clips are 1500 to 3600)'
+-        required: false
+-        default: '300'
+-
+-permissions:
+-  contents: read
+-
+-jobs:
+-  measure:
+-    name: Capture and analysis speed on a runner
+-    runs-on: ubuntu-24.04
+-    timeout-minutes: 120
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+-        with:
+-          node-version: '24.19.0'
+-      - uses: ./.github/actions/setup-godot
+-        with:
+-          web-templates: 'true'
+-      - name: Import project
+-        run: '"$GODOT" --headless --path . --import'
+-      - name: Write build_info.json
+-        run: node tools/write-build-info.mjs --commit "${GITHUB_SHA}"
+-      - name: Export Web (Compatibility, single-threaded)
+-        run: |
+-          mkdir -p "${RUNNER_TEMP}/web"
+-          "$GODOT" --headless --path . --export-release "Web" "${RUNNER_TEMP}/web/index.html"
+-      - name: Capture (software rendering) and analyse
+-        env:
+-          SCENARIO: ${{ inputs.scenario }}
+-          SEED: ${{ inputs.seed }}
+-          TICKS: ${{ inputs.ticks }}
+-        run: |
+-          {
+-            echo '### Pixel half on a GitHub runner'
+-            echo
+-            echo "runner: $(nproc) vCPUs, $(free -g | awk '/Mem:/{print $2}') GB; $(google-chrome --version)"
+-            echo
+-          } >> "$GITHUB_STEP_SUMMARY"
+-          start=$(date +%s)
+-          node tools/flash/capture-web.mjs --dir "${RUNNER_TEMP}/web" --path "/index.html?flashcap=1" --scenario "$SCENARIO" --seed "$SEED" --ticks "$TICKS" --width 1024 --height 768 --software --timeout 6000 --out "${RUNNER_TEMP}/clip" | tee "${RUNNER_TEMP}/capture.txt"
+-          cap=$(( $(date +%s) - start ))
+-          start=$(date +%s)
+-          node tools/flash/analyse-frames.js "${RUNNER_TEMP}/clip" --scale 1 | tee "${RUNNER_TEMP}/analyse.txt" || true
+-          ana=$(( $(date +%s) - start ))
+-          {
+-            echo "- capture: ${TICKS} frames in ${cap} s total (the capture line below has the frames a second without the start-up)"
+-            echo "- analysis: ${TICKS} frames at 1024x768 in ${ana} s"
+-            echo
+-            echo '```'
+-            grep "capture-web" "${RUNNER_TEMP}/capture.txt"
+-            cat "${RUNNER_TEMP}/analyse.txt"
+-            echo '```'
+-          } >> "$GITHUB_STEP_SUMMARY"
+diff --git a/.github/workflows/web-parity.yml b/.github/workflows/web-parity.yml
+deleted file mode 100644
+index 7537fdba7..000000000
+--- a/.github/workflows/web-parity.yml
++++ /dev/null
+@@ -1,69 +0,0 @@
+-# Web parity (docs/architecture/web-parity.md): is the sim bit for bit the same on the native build and the web (WebAssembly) build? Online rollback and shared replays both need it.
+-# One command, sim/core/tools/web_parity.mjs: it imports the project, runs the probe natively (headless), exports the Web build with the project's own "Web" preset, plays it in headless
+-# Chrome through Tools' launcher (tools/machine/browser.mjs: a time limit, below-normal priority) and compares both with sim/core/test/golden.json key by key. About 5 minutes on a PC.
+-#
+-# Its own workflow, so the path filter applies to it alone and the main CI stays as fast as it is: it runs on a push or pull request that touches the sim, the data, the engine pin
+-# (.github/actions/setup-godot) or what the check itself uses, and every night, and by hand. Chrome is already on the runner (the pixel pipeline's self-test uses it).
+-name: Web parity
+-
+-on:
+-  push:
+-    paths:
+-      - 'sim/**'
+-      - 'data/**'
+-      - 'project.godot'
+-      - 'export_presets.cfg'
+-      - 'tools/machine/**'
+-      - 'tools/godot-run.sh'
+-      - 'tools/lib/userdata.mjs'
+-      - 'tools/lib/export-guard.mjs'
+-      - 'tools/godot-export-check.mjs'
+-      - '.github/actions/setup-godot/**'
+-      - '.github/workflows/web-parity.yml'
+-  pull_request:
+-    paths:
+-      - 'sim/**'
+-      - 'data/**'
+-      - 'project.godot'
+-      - 'export_presets.cfg'
+-      - 'tools/machine/**'
+-      - 'tools/godot-run.sh'
+-      - 'tools/lib/userdata.mjs'
+-      - 'tools/lib/export-guard.mjs'
+-      - 'tools/godot-export-check.mjs'
+-      - '.github/actions/setup-godot/**'
+-      - '.github/workflows/web-parity.yml'
+-  schedule:
+-    - cron: '17 3 * * *'   # every night, 03:17 UTC
+-  workflow_dispatch:
+-
+-permissions:
+-  contents: read
+-
+-# A newer push cancels an older run of the same branch, except on main, where every run finishes.
+-concurrency:
+-  group: web-parity-${{ github.workflow }}-${{ github.ref }}
+-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+-
+-jobs:
+-  web-parity:
+-    name: Web parity (native and web give the same sim bits)
+-    runs-on: ubuntu-24.04
+-    timeout-minutes: 60
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-        with:
+-          persist-credentials: false
+-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+-        with:
+-          node-version: '24.19.0'
+-      - uses: ./.github/actions/setup-godot
+-        with:
+-          web-templates: 'true'
+-      - name: An export through the launcher writes the page, from a plain and from a moved environment
+-        run: node tools/godot-export-check.mjs --require
+-      - name: Web parity (golden.json natively and on the web, and the switched-off extras)
+-        env:
+-          CI: 'true'
+-          MERIDIAN_SESSION: ci-web-parity
+-        run: node sim/core/tools/web_parity.mjs --godot "$GODOT" --time-limit 2400
+diff --git a/.github/workflows/web-template.yml b/.github/workflows/web-template.yml
+deleted file mode 100644
+index 8900d00ab..000000000
+--- a/.github/workflows/web-template.yml
++++ /dev/null
+@@ -1,104 +0,0 @@
+-# Custom Web export template (docs/tools/web-template-size.md §5; the cloud report docs/tools/cloud-reports/2026-10-28-web-template.md).
+-# Builds Godot 4.7.2-stable's single-threaded Web release template from the official source, with our engine patches (tools/engine/patches/),
+-# and uploads the template zip as a workflow artifact with its SHA-512 printed. By hand only: nothing else depends on it yet. The build itself is about 12 minutes on 4 cores, plus about 3 for the toolchain.
+-# Every download is pinned and checked: the source against the release's SHA512-SUMS.txt and the hash below, emsdk by tag and commit, SCons by version.
+-# Nothing binary is committed. To pin the result for the site job, take the SHA-512 this run prints (as setup-godot pins the standard templates).
+-name: Web template
+-
+-on:
+-  workflow_dispatch:
+-    inputs:
+-      extra_flags:
+-        description: 'Extra SCons flags (for example module trims: module_jolt_physics_enabled=no ...). Empty builds the patched template with every module.'
+-        required: false
+-        default: ''
+-
+-permissions:
+-  contents: read
+-
+-jobs:
+-  build:
+-    runs-on: ubuntu-24.04
+-    timeout-minutes: 180
+-    env:
+-      GODOT_VERSION: 4.7.2-stable
+-      # SHA-512 of godot-4.7.2-stable.tar.xz, from the release's SHA512-SUMS.txt.
+-      GODOT_SRC_SHA512: 15e23f8423003f5d32da07c34a8651e43af23b050cc0dea2d4fba6944ca445d079edb52b66fdf82b6d5739bba1fe707b9e27b8836b19f09f64f313966160f8fc
+-      # The EM_VERSION of 4.7.2's own .github/workflows/web_builds.yml, and the emsdk commit its tag points to.
+-      EM_VERSION: 4.0.11
+-      EMSDK_COMMIT: d49219d03a41cd12f95a33ba84273c20d41fd350
+-      # The SCons version of 4.7.2's own .github/actions/godot-deps.
+-      SCONS_VERSION: 4.10.1
+-      SCONS_FLAGS: platform=web target=template_release threads=no production=yes optimize=size lto=none
+-    steps:
+-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+-
+-      - name: Fetch and check the Godot source
+-        working-directory: ${{ runner.temp }}
+-        run: |
+-          set -euo pipefail
+-          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}"
+-          curl -fsSL -o SHA512-SUMS.txt "${base}/SHA512-SUMS.txt"
+-          curl -fsSL -o "godot-${GODOT_VERSION}.tar.xz" "${base}/godot-${GODOT_VERSION}.tar.xz"
+-          # Both must agree: the release's own list, and the hash pinned here.
+-          grep " godot-${GODOT_VERSION}.tar.xz\$" SHA512-SUMS.txt | sha512sum -c -
+-          echo "${GODOT_SRC_SHA512}  godot-${GODOT_VERSION}.tar.xz" | sha512sum -c -
+-          tar xf "godot-${GODOT_VERSION}.tar.xz"
+-          rm "godot-${GODOT_VERSION}.tar.xz"
+-
+-      - name: Install emsdk ${{ env.EM_VERSION }} and SCons ${{ env.SCONS_VERSION }}
+-        working-directory: ${{ runner.temp }}
+-        run: |
+-          set -euo pipefail
+-          git clone --depth 1 --branch "${EM_VERSION}" https://github.com/emscripten-core/emsdk.git
+-          test "$(git -C emsdk rev-parse HEAD)" = "${EMSDK_COMMIT}"
+-          ./emsdk/emsdk install "${EM_VERSION}"
+-          ./emsdk/emsdk activate "${EM_VERSION}"
+-          # A venv: the runner's system Python refuses pip installs (PEP 668).
+-          python3 -m venv scons-venv
+-          ./scons-venv/bin/pip install "scons==${SCONS_VERSION}"
+-          echo "${RUNNER_TEMP}/scons-venv/bin" >> "${GITHUB_PATH}"
+-
+-      - name: Apply the engine patches
+-        working-directory: ${{ runner.temp }}/godot-${{ env.GODOT_VERSION }}
+-        run: |
+-          set -euo pipefail
+-          for p in "${GITHUB_WORKSPACE}"/tools/engine/patches/4.7.2-*.patch; do
+-            echo "Applying ${p##*/}"
+-            git apply --check -v "${p}"
+-            git apply "${p}"
+-          done
+-
+-      - name: Build the template
+-        working-directory: ${{ runner.temp }}/godot-${{ env.GODOT_VERSION }}
+-        env:
+-          EXTRA_FLAGS: ${{ inputs.extra_flags }}
+-        run: |
+-          set -euo pipefail
+-          source "${RUNNER_TEMP}/emsdk/emsdk_env.sh"
+-          emcc -v
+-          # Word-split EXTRA_FLAGS on purpose: it is a list of SCons options.
+-          # shellcheck disable=SC2086
+-          scons -j"$(nproc)" ${SCONS_FLAGS} ${EXTRA_FLAGS}
+-          out=bin/godot.web.template_release.wasm32.nothreads.zip
+-          mkdir -p "${RUNNER_TEMP}/out"
+-          cp "${out}" "${RUNNER_TEMP}/out/web_nothreads_release.zip"
+-          cd "${RUNNER_TEMP}/out"
+-          unzip -o -q web_nothreads_release.zip godot.wasm
+-          echo "wasm bytes: $(stat -c%s godot.wasm), gzip -9: $(gzip -9c godot.wasm | wc -c), zip bytes: $(stat -c%s web_nothreads_release.zip)"
+-          rm godot.wasm
+-          sha512sum web_nothreads_release.zip | tee web_nothreads_release.zip.sha512
+-          {
+-            echo "### web_nothreads_release.zip"
+-            echo "Flags: \`${SCONS_FLAGS} ${EXTRA_FLAGS}\`"
+-            echo
+-            echo "SHA-512: \`$(cut -d' ' -f1 web_nothreads_release.zip.sha512)\`"
+-          } >> "${GITHUB_STEP_SUMMARY}"
+-
+-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+-        with:
+-          name: web-template-4.7.2-${{ github.sha }}
+-          path: |
+-            ${{ runner.temp }}/out/web_nothreads_release.zip
+-            ${{ runner.temp }}/out/web_nothreads_release.zip.sha512
+-          if-no-files-found: error
+diff --git a/docs/tools/web-template-size.md b/docs/tools/web-template-size.md
+index e3c7197b2..e80c536b6 100644
+--- a/docs/tools/web-template-size.md
++++ b/docs/tools/web-template-size.md
+@@ -1,5 +1,7 @@
+ # A smaller web engine: what a custom export template could drop, and what it would buy (2026-10-26)
+ 
++> **ADR 0016 (2026-12-21): retired.** No browser version for players, so no custom web template: `web-template.yml` is deleted. `tools/web-template.json` and `tools/engine/` stay with the interim code until the cleanup in docs/tools/browser-retirement-plan.md.
++
+ Owner: Tools. For the EP, after the Android start freeze (`docs/perf/phone-freeze-2026-10-26.md`). **Nothing was downloaded or built.** What follows is measured on this PC from the files we already have (the exported `index.wasm` of HEAD, the Godot 4.7.2 executable on this PC, the project's own text), or it is marked as an estimate.
+ 
+ ## 1. The premise, measured: the wasm itself is not what takes the time

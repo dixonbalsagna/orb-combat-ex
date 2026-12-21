@@ -123,7 +123,7 @@ static func build() -> Dictionary:
 	return g
 
 
-## One MATCHES row as the golden runs it, with its recorded setup (web_parity.gd runs the same).
+## One MATCHES row as the golden runs it, with its recorded setup.
 static func matchEntry(m: Array) -> Dictionary:
 	return goldenRun(m[0], m[1], null, m[2] if m.size() > 2 else CAP, (m[3] as Dictionary).duplicate(true) if m.size() > 3 else {})
 

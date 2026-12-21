@@ -178,9 +178,6 @@ jobs:
       # The build check from packed data for a desktop build (A-TOOLS-10): the embedded pack, each switch row against the commit
       - name: Build check self-test (a desktop build's packed data against its commit)
         run: node tools/preview/build-check-selftest.mjs
-      # Platform's phone head block in export_presets.cfg must match docs/perf/web-shell/ (node built-ins, a fifth of a second).
-      - name: The web export's phone head is current
-        run: node docs/perf/tools/web-head.mjs --check
 
   # Photosensitivity check, half 1 (docs/tools/flash-check.md; Legal's condition for the public web build, WCAG 2.2 criterion 2.3.1): plays the worst cases
   # (a mash, a beam clash, a signature, the transformation, a building collapse, real AI matches) in normal and in reduced-flashing mode, headless, and recounts
@@ -388,8 +385,6 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/userdata/userdata_check.gd'
       - name: GDScript parity
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd'
-      - name: Web parity's compare self-test (a custom build of the same version passes, anything else fails)
-        run: node sim/core/tools/web_parity.mjs --self-test
       - name: The sim's load split (the core's load compiles none of the director)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/load_split.gd'
       - name: Load split, negative control (a forward missing, a forward the world calls that SimDir lacks, a world call by SimDir._d)
@@ -955,8 +950,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
       - name: Audio warm check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/warm_check.gd'
-      - name: Audio web_policy check
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/web_policy_check.gd'
       - name: Audio world check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/world_check.gd'
       - name: Audio scene check (the wind bed, the building sounds and the menu sounds)

@@ -1,5 +1,7 @@
 # A smaller web engine: what a custom export template could drop, and what it would buy (2026-10-26)
 
+> **ADR 0016 (2026-12-21): retired.** No browser version for players, so no custom web template: `web-template.yml` is deleted. `tools/web-template.json` and `tools/engine/` stay with the interim code until the cleanup in docs/tools/browser-retirement-plan.md.
+
 Owner: Tools. For the EP, after the Android start freeze (`docs/perf/phone-freeze-2026-10-26.md`). **Nothing was downloaded or built.** What follows is measured on this PC from the files we already have (the exported `index.wasm` of HEAD, the Godot 4.7.2 executable on this PC, the project's own text), or it is marked as an estimate.
 
 ## 1. The premise, measured: the wasm itself is not what takes the time
