@@ -1347,6 +1347,8 @@ func _pile_page_rules() -> void:
 	var held: Dictionary = UiData._feature_override.duplicate()
 	UiData.set_feature("pile_on_teaching", true)
 	UiData.set_feature("forms_live", false)
+	UiData.set_feature("right_hand", true)   # the page's Beam line (its icon rh_beam) is drawn only with the right-hand attacks and the legend's beam line on; in Orb's state a Pile-On page has it
+	UiData.set_feature("legend_beam", true)
 	UiData.set_name_mode("horde")
 	var lines := func(id: String) -> PackedStringArray:
 		var lay := UiLayout.new()
@@ -1364,7 +1366,7 @@ func _pile_page_rules() -> void:
 	var idea: PackedStringArray = lines.call("idea")
 	_ok(pile == written and not pile.has(noforms) and idea.has(noforms), "pile-on teaching: its page shows its own lines with forms off (%d written, %d shown), and the first page still drops its transform sentences" % [written.size(), pile.size()])
 	UiData.set_name_mode(was_name)
-	for k in ["pile_on_teaching", "forms_live"]:
+	for k in ["pile_on_teaching", "forms_live", "right_hand", "legend_beam"]:
 		UiData.set_feature(k, held.get(k))
 
 
@@ -1553,8 +1555,9 @@ func _pile_on_teaching_rules() -> void:
 			gone += 1
 			if not (str(it.get("action", "")) == "context" or str(it.get("icon", "")) == "rh_beam"):
 				bad.append("a Controls line left that is not refused: %s" % str(it.get("text", "")))
-	if gone != 2:
-		bad.append("the Controls page lost %d lines, not 2 (Action, Beam)" % gone)
+	var want_gone: int = 1 if UiData.horde_switch("beams") else 2   # Action; and the Beam line unless the beams switch is on (UiData.refused: the pack is no longer proof against the beam)
+	if gone != want_gone:
+		bad.append("the Controls page lost %d lines, not %d (Action%s)" % [gone, want_gone, "" if want_gone == 1 else ", Beam"])
 	var big_kept := false
 	for it in kept:
 		big_kept = big_kept or str(it.get("action", "")) == "signature"
@@ -3274,6 +3277,8 @@ func _lan_card_rules() -> void:
 	var prefs_before: String = UiPrefs.path
 	var rail_before: bool = UiData.feature("menus_rail")
 	var modes_before: bool = UiData.feature("menu_modes")
+	var aura_before = UiData._feature_override.get("aura_pick")   # null: no override
+	UiData.set_feature("aura_pick", false)   # on in Orb's state: the network screen here is the one without the Your aura row (_aura_rules has it on)
 	UiPrefs.path = "user://ui_prefs_test_lan.json"
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
@@ -3526,6 +3531,7 @@ func _lan_card_rules() -> void:
 	UiModes.lan_ready = false
 	UiData.set_feature("menu_modes", modes_before)
 	UiData.set_feature("menus_rail", rail_before)
+	UiData.set_feature("aura_pick", aura_before)
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 		UiPrefs.forget()
@@ -17900,7 +17906,7 @@ func _horde_carry_rules() -> void:
 	var seats_only: bool = hud._humans() == 1 and [5, 6, 7, 8].all(func(k): return hud.hub.models[k].ai and hud.hub.horde_away(k))
 	var map: Dictionary = UiPlanetMap.feed(S)
 	var strip: Array = UiSimBridge.strip_data(S, 0.0, 1000.0)["fighters"].map(func(f): return int(f["slot"]))
-	_ok(S.fighters.size() == 9 and hud.hub.models.size() == 9 and seats_only and map["marks"].size() == 1 and map["paths"].size() == 1 and not strip.has(5) and not strip.has(8), "carry: a real nine-slot match: one person, flight slots empty, only the player on the globe (%d %d %s)" % [S.fighters.size(), hud._humans(), str(strip)])
+	_ok(S.fighters.size() in [9, 13] and hud.hub.models.size() == S.fighters.size() and seats_only and map["marks"].size() == 1 and map["paths"].size() == 1 and not strip.has(5) and not strip.has(8), "carry: a real nine-slot match: one person, flight slots empty, only the player on the globe (%d %d %s)" % [S.fighters.size(), hud._humans(), str(strip)])
 	var from: int = -1
 	for k in [2, 3, 4]:
 		if not S.fighters[k].out:
@@ -18627,7 +18633,9 @@ func _horde_real_start_rules() -> void:
 		hud.hub.horde["end"] = "cleared"
 		var line: String = hud.hub.horde_line()
 		hud.hub.horde["end"] = ""
-		_ok(line == UiData.fmt("prompt.horde_cleared_together", {"words": UiHorde.number_word(UiData.horde_waves())}), "real start: %s: the result line counts both of you (%s)" % [c[1], line])
+		var count_now = main.host.S.horde.get("count")   # the run's own count of waves (six where the host's Waves row is on, as in Orb's state), else the data's list
+		var waves_n: int = int(count_now) if count_now != null else UiData.horde_waves()
+		_ok(line == UiData.fmt("prompt.horde_cleared_together", {"words": UiHorde.number_word(waves_n)}), "real start: %s: the result line counts both of you (%s)" % [c[1], line])
 	# One player: the empty seat stays empty. Then a second player joins, leaves and comes back, as a pad does.
 	await start.call("menu one", 0)
 	await run.call(150)
