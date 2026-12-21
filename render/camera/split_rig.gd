@@ -6245,11 +6245,11 @@ func _outputs(S: SimState) -> void:
 	_bm_drawn = bm_now
 	for i in range(2):
 		var o: Vector3 = _blend_cam(_owns[i], shared, w)
-		# (calm-panes under Reduce flashing: the opening sweeps across at POC_PANE_OPEN_REDUCED, but each half takes up its own height at the
-		# hurried opening's pace, so a climbing player isn't left at the one view's height while it opens slowly)
+		# (calm-panes under Reduce flashing: the opening sweeps across at POC_PANE_OPEN_REDUCED, but each half takes up its own height over
+		# POC_PANE_OPEN_UP_REDUCED, so a climbing player isn't left at the one view's height while it opens slowly)
 		var w_y: float = w
 		if flash_reduced and calm_panes and bool(_cp_ok[i]) and _poc_two() and sep > 0.0 and sep < 1.0:
-			w_y = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN))
+			w_y = 1.0 - _smootherstep(minf(1.0, sep * CamParams.POC_PANE_OPEN_REDUCED / CamParams.POC_PANE_OPEN_UP_REDUCED))
 			o.y = _blend_cam(_owns[i], shared, w_y).y
 		var sv_pt: Vector2 = Vector2(-1.0e9, 0.0)   # (the struggle's join: where fighter i is placed on the screen, kept at the drawn zoom below)
 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at

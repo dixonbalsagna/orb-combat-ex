@@ -647,6 +647,7 @@ const POC_PANE_GIVE: float = 0.08     # ... ... and nearer an edge than this the
 const POC_PANE_R: float = 0.078       # ... ... how big he is drawn, of the height (R_PANE, a little less), whatever his speed
 const POC_PANE_OPEN: float = 0.28     # ... ... a split that opens for a player on his way out takes this long, all of it at one speed, s (not under Reduce flashing: POC_PANE_OPEN_REDUCED)
 const POC_PANE_OPEN_REDUCED: float = 0.6   # ... ... under Reduce flashing every opening takes this long, s (2026-12-20, the friend copy's scatter clip: the hurried opening over the bright hill against the night sky read 4 at 960, 2.5 at 0.6 s; 0.45 s read 3 at 1024)
+const POC_PANE_OPEN_UP_REDUCED: float = 0.5   # ... ... and each half takes up its own height over this meanwhile, s: a climbing player isn't left at the one view's height (pile_calm's "two, the opening" 0.17 of the height, at most 0.20) and the scatter clip passes at 960 (0.28 s read 3, 0.4 s 3.5, 0.5 s 2.5)
 const POC_PANE_PICK: float = 6.0    # ... ... it takes up his own pace at most this sharply, widths a second squared ...
 const POC_PANE_PACE: float = 1.6     # ... ... ... and at most this much of it, widths a second
 const POC_PANE_SWEEP: float = 1.1    # ... ... in a long fast flight it pulls back until the scenery crosses it no faster than this, widths a second ...
