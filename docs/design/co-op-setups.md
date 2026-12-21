@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, beam clash polish, ranged tuning
 
-Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state).
+Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb also asked for beam clash polish, further tuning of the ranged energy attacks, and "emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters".
 
@@ -9,16 +9,16 @@ Three parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam
 ## The short version
 
 - **One rule for every flying body, and no co-op feature.** A sent body has a place, a speed and a weight (heft). Every blow, blast, beam, building and landing changes that speed by one law (§2). Nothing replaces the speed with a stored value. A co-op attack is two players' ordinary attacks meeting the same flying body.
-- **Returns add speed, with a fade and a cap.** A blow meeting a body that's coming at the hitter sends back 0.6 of the incoming speed plus its own push. That's the same 0.6 a wall gives back today. A rally speeds up for about three returns, then fades.
+- **One send rule wherever a flying body is struck:** the blow's own send plus the striker's speed along the line, capped at the launch ladder's top for the tier. A body coming at the hitter also keeps 0.6 of its incoming speed, the same 0.6 a wall gives back. So a rush hits harder than a tap, and a rally grows until the cap or the 6th catch ends it.
 - **A real pass:** a charged blow toward your partner flies a body 15 to 25 body heights for 2 to 2.5 s. A plain blow still flies today's 1 to 3 bh, so the solo pinball is unchanged.
-- **The window is the arc.** A body in the air can be hit until it lands. The 45-tick freshness and the 2.5 s cap go, and the catch cap of 6 stays.
+- **The window is the flight.** A heavy or charged launch can be hit for its whole flight. From the first catch, the juggle has 6 catches or 2.5 s, as today.
 - **The partner learns a pass is coming without anything drawn over the fighters:**
   - the body's sound, from its side;
-  - one pad tick when it comes into reach;
+  - one pad tick when it comes into reach, once per body per juggle;
   - the partner pointer pulsing at the screen's edge;
   - Camera easing the picture toward it.
 - **Beam at a flying body (the EP's first question):** it's pushed along the beam's line for as long as it's in the beam. A standing body is worn first, and carried from the tick it breaks.
-- **Builds on the physics stack.** The one law sits beside Simulation's `SimMeet` and lands after the projectiles and walls parks.
+- **Beam first.** The beam's touch on a flying body and its lead (C2a with C6, about 2.5M) wait on nothing. The rest of the law sits beside Simulation's `SimMeet` and lands after the projectiles and walls parks. Nothing is built before Orb's notes from tonight's LAN copy.
 
 # A. Co-op
 
@@ -35,17 +35,17 @@ Three parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam
 
 | Touch | What it does to the velocity |
 | :--- | :--- |
-| **A blow** (a moving bat) | Split the body's velocity along the blow's line (`n`) and across it (`t`). **If it's coming at the hitter,** n' = 0.6·\|n\| + Δv. **If it's going away,** n' = n + Δv. `t` is kept. Δv is the blow's push ÷ the body's heft, **plus the striker's own speed along the line,** so a diving spike or a rushing return hits harder |
+| **A blow** (a moving bat) | **The send is the blow's own send plus the striker's speed along the line.** The blow's own send is today's send table for a body at rest (its push ÷ the body's heft). **A body that was coming at the hitter also keeps 0.6 of that incoming speed,** sent back. Hit from behind or across, the send replaces its speed, as today's catch does. So a standing tap is today's catch, and a rushing return or a diving spike hits harder |
 | **A blast** (a shot) | Its momentum: Δv = the shot's heft × its speed ÷ the body's heft, along the shot's line, added. Then the shot bursts |
 | **A beam** (a push that lasts) | Each tick the body is inside the column: Δv = the stage's force ÷ heft, along the beam's line. A broken body is carried. A standing body is worn by its touch as today, and carried from the tick it breaks |
 | **A building** | `SimMeet`, as ruled (12-19 §2). A pack body bounces back at 0.6: **the same keep as a fist,** so a tower returns a pass the way a partner does |
 | **The ground** | A landing that isn't a slam opens the ground window, as today |
-| **The cap** | After any touch, no body is faster than its toucher's tier allows. First values: 2,500 at tiers 1 and 2, 3,000 at tier 3, 3,500 at tier 4 (Combat). Nothing leaves the planet at low power |
+| **The cap** | After any touch, no body is faster than the launch ladder's top for its toucher's tier (Combat). Where the ladder has no figure, the first values are 2,500 at tiers 1 and 2, 3,000 at tier 3 and 3,500 at tier 4. Nothing leaves the planet at low power |
 
 **The solo game doesn't move.**
 - A blow's push is set so that a body at rest, of a grunt's heft, flies today's distances: a light 1 bh at 60°, a medium 2 at 42°, a heavy 3 at 30°.
 - A bolt's momentum equals a light's push and a charged shot's a medium's. That's today's "a blast carries it on as a blow of its weight", now from the law.
-- **Today's 0.85 a catch now shrinks the push, not the distance.** Head-on returns of equal blows then run at ×1, 1.45, 1.59, 1.57, 1.46, 1.32 of the first send's speed. Three returns, each faster, and then it fades. A rally ends on its own, and the cap of 6 catches is the backstop.
+- **Today's 0.85 a catch goes.** Head-on returns of equal blows from standing hitters grow toward 2.5 times a blow's send: ×1, 1.6, 1.96, 2.18, 2.31. A rushing hitter adds their own speed. The tier's cap or the 6th catch ends the rally.
 - The up and down strikes, s05 (no rise after a rise), and the slam keep their rules. The slam is the blow law with the line pointing down (§5).
 
 **The test: pay-offs nobody wrote.** Each of these falls out of the table with no line of its own:
@@ -75,19 +75,31 @@ Combat owns the pushes, first values as above.
 - The same level-3 pass flies a fodder body far past a partner and a bruiser into the partner's reach.
 - Fodder breaks from a light anyway, so passing it is rarely worth a charge.
 - The showpiece wants a strong body: a bruiser from wave 3, or an elite. A strong single enemy for co-op is Encounter's call when it plans waves.
+- **Tough enemies too.** The send rule also sends a knocked elite that isn't broken yet, so two players can pass a tough enemy before it breaks. That's Encounter's call when elites come.
 
 **The ceiling gives way to Camera's frame.** 12-20 §2's 1 bh ceiling would flatten every pass. It becomes Camera's number: the highest a body may rise above the ground under it while both players are framed. First value 8 bh. Camera re-reads T41 with passes on.
 
 ## 4. The window is the arc, and the reach is your flight
 
-- **A body in the air can be hit until it lands.** The 45-tick freshness and the 2.5 s cap go. The catch cap of 6, shared by both seats, stays. A landing opens the ground window as today.
+- **A heavy or charged launch can be hit for its whole flight,** as a launch in 2v2 can. That's the real pass.
+- **From the first catch, the juggle has 6 catches or 2.5 s,** shared by both seats. The 2.5 s counts from the first catch, not the launch, by 12-20 §2's "the juggle starts at its first catch".
+- Inside that cap, a body in the air can be hit until it lands, and the 45-tick freshness goes. A landing opens the ground window as today.
 - **The press closes the gap** (pillar 3).
   - Inside the lunge's reach (about 18 bh at base, 22 with power on), it's today's lunge.
   - **Beyond it, the rush:** a press at a flying body whose path your flight can meet before it lands flies flat out to the meeting point.
-  - So the reach is the arc's time × your flight. A 2.5 s pass can be met from a long way off. A partner too far for the arc arrives late and catches it on the bounce, or misses. That's fair.
+  - So the reach is the arc's time × your flight. A partner too far for the arc arrives late and catches it on the bounce, or misses. That's fair.
+  - **The reach at the press,** flat out with power off, from flight's ramp:
+
+    | The arc | Press on tick 0 | Tick 15 | Tick 30 |
+    | :--- | ---: | ---: | ---: |
+    | A 45-tick arc | about 32 bh | 20 bh | 8 bh |
+    | A level-3 pass (2.5 s) | about 113 bh | 102 bh | 90 bh |
+
+  - A person needs about a third of a second (20 ticks) to see the body, point and press. So a short arc is a close-in pay-off, and a pass is the far one. Netcode's delay (§8) takes 2 ticks on LAN and 4 to 6 online off each.
 - **The rush flies to where the body will be, not where it was.** The meeting point is solved on the body's known path, and walls and roofs are in the path through `SimMeet`'s forecast. The rush steers each tick to the current meeting point within flight's own turn.
   - The point only moves when someone touches the body.
-  - **Once the body is behind the rusher, the rush ends** as the long strike's whiff, carried past for about 1 s. A rush never turns to follow a body it has missed, as a dodged seeker never comes back.
+  - **Once the body is behind the rusher, the rush ends.** A rush never turns to follow a body it has missed, as a dodged seeker never comes back.
+  - **If a teammate's send moved the body, the rush ends short** where it is, with no carry and no opening. The setter has to keep hitting to hold a juggle up, so that will happen often. Only a rush nobody else spoiled ends as the long strike's whiff, carried past for about 1 s.
 - **Judged at the press.** A press whose meeting comes before the landing claims the catch while the rush flies, as today's slam claim does (`T_JC`). A claim never blocks your partner: their catch lands, and your rush meets the new path if it can.
 - **Pointing at the body: the EP's second question.**
   - A press goes to your kept target. A flying body becomes the press's body when you point at it: **the left stick within its 45° cone, as today, or the right stick's strike toward it** (right-stick strikes are already aimed, Orb 12-18).
@@ -96,15 +108,15 @@ Combat owns the pushes, first values as above.
 - **Bearing decides the line, with no menu.** From the far side, the hit goes back (the rally). From behind, it's carried on. From above, it's spiked. From below, it's an up strike.
 - **From either player's ring** (12-19 §9.7):
   - On one shared ring, everything works from either player.
-  - On two rings, blasts and beams cross already. The rush and the spike need the body on your ring: a tap of Up first, and later the rush hand-over (§9, row C10).
+  - **On two rings, only the beam pay-off works at first,** because blasts and beams cross already. The rush and the spike wait for the rush hand-over (§9, C10).
 
 ## 5. Orb's three pay-offs, as the one rule
 
 | Pay-off | What the partner presses | What the rule does |
 | :--- | :--- | :--- |
-| **Rush and send it back** | An attack, pointed at the flying body | The rush meets it. The blow returns 0.6 of its incoming speed plus its own push and the rusher's speed. The other player can return it again, faster |
-| **Spike it into the ground** | B or the down strike, as today | The blow law along a line pointing down, within 20° (`slam.coneDeg`) and tilted away from the striker's side. At rest it goes down at 2,000, as today. **A body already falling adds its fall, and a diving striker adds their dive,** up to the cap. So a high pass spiked from above goes deeper, and through a low tower's roof by the one rule (energy about 7.7 at 2,500 against strength 5). The crater is a pack landing by the slammer's tier (12-21 §1) |
-| **Beam it out of the air** | RB and the right stick, as today | **Answering the EP's first question:** a flying body on a beam's line is pushed along it while it's inside the column (§2). It's already broken, so it's carried, not broken again. A standing body is worn first and carried from its break. When the beam ends, the body flies on by the law, into whatever the beam pointed it at. That's the clay pigeon carried through a tower |
+| **Rush and send it back** | An attack, pointed at the flying body | The rush meets it. The blow sends it back with 0.6 of its incoming speed, plus its own send and the rusher's speed. The other player can return it again, faster |
+| **Spike it into the ground** | B or the down strike, as today | The blow law along a line pointing down, within 20° (`slam.coneDeg`) and tilted away from the striker's side. At rest it goes down at 2,000, as today. **A body already falling adds its fall, and a diving striker adds their dive,** up to the cap. So a high pass spiked from above goes deeper, and through a low tower's roof by the one rule (energy about 7.7 at 2,500 against strength 5). **The crater follows the speed it arrived at, with the slammer's tier as the cap.** 12-21 §1's limits on a pack landing's blast by tier stay |
+| **Beam it out of the air** | RB and the right stick, as today | **Answering the EP's first question:** a flying body on a beam's line is pushed along it while it's inside the column (§2). It's already broken, so it's carried, not broken again. A standing body is worn first and carried from its break. When the beam ends, the body flies on by the law, into whatever the beam pointed it at. **It's a sent body until it lands, inside the cap,** so a partner can meet it at the far end. That's the clay pigeon carried through a tower |
 
 **The beam's aim leads; the beam doesn't home.**
 - At the fire, the 15° assist is centred on the solved meeting point: the first tick at which the body's known path is where the front gets to (6,000 plus 2,400 a stage).
@@ -114,10 +126,10 @@ Combat owns the pushes, first values as above.
 - **Nothing is drawn.** The lead lives in the assist.
 - **The co-op shape:** one player passes high, and the other charges while it flies. A level-3 pass's 2.5 s is the time a higher stage needs. The two of them made that time together.
 
-**What a set-up pays.** When one seat breaks a body and the other finishes it:
-- the finisher takes the knock-out's energy;
-- the slam bonus (2), for a slam or a beam finish, goes to the breaker.
-- The total is the same as today, and setting up your partner is never a loss.
+**What a set-up pays.** When one seat breaks a body and the other puts it down:
+- the finisher keeps today's pay: the knock-out's energy, plus 2 for a slam;
+- the breaker also takes 2.
+- So a co-op finish pays 2 more than a solo one. Setting up your partner is worth trying, not only fair.
 
 ## 6. A real fighter as the victim: the way out first
 
@@ -128,7 +140,7 @@ This covers 2v2 and, later, a strong single enemy who is a fighter.
   - This re-rules `control-rules.md`'s "not during a launch" for a launch with a second enemy within rush reach. A 1v1's own chain is unchanged.
 - **So the setter's launch buys the rising half, and after the top the victim decides.** The partner either arrives before the top or bets the victim is short of ki.
 - **One partner pay-off per launch on a fighter,** by the team limit's "one meeting per flight". The beam's one touch per launch (S1 ruling 2) is that pay-off when it's a beam.
-- Pack bodies have no way out, and they don't need one. The cap and the fade end their rallies.
+- Pack bodies have no way out, and they don't need one. The tier's cap and the 6 catches end their rallies.
 
 ## 7. Knowing a pass is coming: Audio, Controls, UI, Camera, Narrative
 
@@ -137,10 +149,10 @@ Nothing is drawn over the fighters, there are no prompts, and the world doesn't 
 | Who | The piece |
 | :--- | :--- |
 | **Audio** | **The body's sound, panned to its side:** a whoosh at the send by its speed, and a whistle in flight that grows as it comes into your reach. The rally's hits climb in weight with the closing speed |
-| **Controls** | **One pad tick when a body your partner sent comes into your reach,** once per send. **None when it can't reach you,** so nothing invites you to what you can't make |
+| **Controls** | **One pad tick when a body your partner sent comes into your reach, once per body per juggle,** so a juggle near you doesn't chatter. **It's quieter while you're in a blow of your own,** and a pattern clearly different from the target tap. **None when it can't reach you,** so nothing invites you to what you can't make |
 | **UI** | **The partner pointer** at the screen's edge pulses once when your partner sends a body your way (along the pointer within 45°). The passer aims along their own pointer to pass |
-| **Camera** | **The picture eases toward a body that's coming into your reach.** On one screen, the shared picture already frames the body and both players. The partner inset (12-20 §8) gains one row: the passer sees the pay-off when it isn't in their picture (show-off, weight 2), under the inset's waits |
-| **Narrative** | The setter's call ("Yours!") when a pass leaves with the partner in reach, and the payer's ("Got it!") on the claim, under the bark limits |
+| **Camera** | **The picture eases toward a body that's coming into your reach.** On one screen, the shared picture already frames the body and both players. The partner inset (12-20 §8) gains one row: the passer sees the pay-off when it isn't in their picture (show-off, weight 2), under the inset's waits. **A body landing outside both pictures is Camera's call.** Game Design's wish: the last toucher sees it land, through the inset if it leaves their picture, and no picture is pulled off its own player's fight |
+| **Narrative** | A call from the setter when a pass leaves with the partner in reach, and one from the payer on the claim, under the bark limits. **Narrative writes the lines under the voice rules;** none is written here |
 | **Accessibility** | Reads that each tell has a route with only sound or only rumble, and that the pointer's pulse is still under Reduce flashing (on by default) |
 
 ## 8. Online
@@ -149,9 +161,9 @@ Nothing is drawn over the fighters, there are no prompts, and the world doesn't 
 - The claim, the rush's meeting point and every body's velocity are hashed.
 - The tells, the barks and the inset play on confirmed ticks only. The presser's own hit may play on predicted ticks for feel.
 - **The shortest catch window must be at least four times the delay plus the confirm lag.**
-  - Today's figures: input delay 2 on LAN and 3 on links of 80 ms and up (Netcode, 4f70a7572), with a lead of 8 ticks.
-  - The shortest window in the design is a plain light's arc, about 0.66 s (40 ticks; the hang holds every send at least 40). A pass gives 1.9 to 2.5 s.
-  - **NEEDS FROM EP:** Netcode's figure for Orb's home network before the windows are set.
+  - **Netcode's figures** (`docs/net/light-delay.md`, `docs/net/confirmed-moments.md`): input delay 2 ticks on a home LAN, and 2 online up to about 120 ms (3 on a Light copy at 80 ms and up), capped at 8. Confirmed ticks trail by 0 on LAN, about 2 (at most 4) at 120 ms and about 10 (at most 14) at 400 ms, and never more than 20.
+  - **So a press reaches the partner's confirmed ticks** in 2 ticks on LAN, about 4 (at most 6) online, and 28 at the ceiling.
+  - The shortest window in the design is a plain light's arc, about 0.66 s (40 ticks; the hang holds every send at least 40). Four times the delay is 8 ticks on LAN and 24 online, so the rule is met. Only at the 400 ms ceiling does a short arc fall inside it. A pass (1.9 to 2.5 s) never does.
 - Netcode's row: a rally and a pass survive a late partner input in `rollback_check`.
 
 ## 9. Co-op pieces: owners, sizes and what waits
@@ -161,8 +173,9 @@ Sizes are rough, about 1M tokens a session with its gates.
 | # | Piece | Owners | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
 | C1 | **The one flying-body law:** blows as moving bats, shots' momentum, beams' push, the cap. At rest it equals today's numbers, beside `SimMeet` | Simulation 2.5M, Combat 0.5M (pushes, heft, caps) | 3M | **The projectiles and walls parks landing** |
-| C2 | A beam pushes a flying body, and a standing body from its break | Encounter (`beamTouch`) | 1M | C1 |
-| C3 | The window is the arc: the freshness and time cap go, and the ceiling becomes Camera's | Encounter 0.5M, Camera 0.5M (T41 re-read) | 1M | C1 |
+| C2a | **A beam touches a flying body:** one send along the beam's line by the send rule, and it's a sent body until it lands | Encounter (`beamTouch`) | 1M | **Nothing** |
+| C2b | The beam's push for each tick in the column, and a standing body carried from its break | Encounter | 0.5M | C1 |
+| C3 | The window is the flight: a heavy or charged launch hittable for its whole flight, the 2.5 s from the first catch, the freshness gone, and the ceiling Camera's | Encounter 0.5M, Camera 0.5M (T41 re-read) | 1M | C1 |
 | C4 | Pass pushes for the charged levels, and heft by kind | Combat | 1M | C1 |
 | C5 | **The rush:** the meeting point, the claim, the reach, the press rules of §4 | Encounter 1.5M, Simulation 0.5M (the meeting solve) | 2M | C1 |
 | C6 | **The lead solve,** shared: the beam's assist, and seekers on known paths (§17) | Simulation 1M, Encounter 0.5M | 1.5M | Nothing, for pack bodies |
@@ -171,12 +184,14 @@ Sizes are rough, about 1M tokens a session with its gates.
 | C9 | **2v2:** the law across fights, the way out (§6), one pay-off per launch, the flight plan published | Simulation 2.5M (resolver, flight plan), Encounter 1.5M, Combat 0.5M, QA 1M | 5.5M | **The physics stack and Simulation's cross-fight resolver,** and the body clock (11-07) |
 | C10 | The rush hand-over across rings | Simulation | 1.5M | The rings' first cut |
 
-**Order:**
-1. C6 and C8 now; they wait on nothing.
-2. C1 when the physics stack lands, then C2 to C5 and C7: Pile-On, about 13M in all.
+**Order** (nothing before Orb's notes from tonight's LAN copy):
+1. **The beam first: C2a with C6, about 2.5M.** It's the one pay-off Orb named that doesn't exist at all. C8 goes beside it.
+2. **The rush and the rest** once the send rule is settled and C1 lands after the physics stack: C2b, C3 to C5 and C7. Pile-On is about 13M in all.
 3. Then C9, then C10.
 
-**Switch:** `coop.enabled` in `horde.json` for C2 to C5, C7 and C8, off on main, with a trial row so Orb's build can turn it on. C1's law sits behind `SimMeet`'s own switch, and its at-rest equality is gated byte for byte.
+**Switch:** `coop.enabled` in `horde.json` for C2a, C2b, C3 to C5, C7 and C8, off on main, with a trial row so Orb's build can turn it on. C1's law sits behind `SimMeet`'s own switch, and its at-rest equality is gated byte for byte.
+
+**Risk, Camera's concern:** the send rule changes the arcs Camera tuned (T41 and the ceiling). Camera re-reads them before the rush (C5) is built.
 
 ## 10. Co-op QA rows, and rulings it changes
 
@@ -184,16 +199,17 @@ Sizes are rough, about 1M tokens a session with its gates.
 - with the switch off, or a lone body at rest hit once, every send flies today's distance, byte for byte (the solo pinball unchanged);
 - rallies a run and the longest, reported; returns faster than the one before, reported; speeds over the toucher's tier cap, 0;
 - passes (level 2 or 3, toward a partner) that landed inside the partner's reach, reported;
-- rushes that missed with no other touch on the body since the press, 0; rushes that turned after the body passed them, 0;
+- rushes that missed with no other touch on the body since the press, 0; rushes that turned after the body passed them, 0; rushes spoiled by a teammate's send that carried past or left an opening, 0;
 - presses that went to a body the player hadn't pointed at, wasn't their target, and wasn't the no-other-body case, 0;
 - beams at flying bodies with the stick within one direction: at least 70 in 100 touch at stage 1 from 20 to 40 bh, with today's assist reported beside it; beams that turned after the fire, 0;
-- spikes through a low tower's roof, reported; spike lines more than 20° off down or toward the striker, 0;
-- tells with the partner out of reach, 0; tells on unconfirmed ticks online, 0;
-- co-op finishes that paid the breaker nothing, 0;
+- spikes through a low tower's roof, reported; spike lines more than 20° off down or toward the striker, 0; slam craters against arrival speed, reported, and over the tier's cap, 0;
+- tells with the partner out of reach, 0; tells on unconfirmed ticks online, 0; more than one tell per body per juggle, 0;
+- co-op finishes that didn't pay 2 more than a solo one, 0;
 - `rollback_check`: a rally across a late input, the same on both PCs.
 
 **Rulings it changes:**
-- 12-20 §2: the catch window (freshness and time cap), the ceiling, the slam's line, and the 0.85 now on the push;
+- 12-20 §2: the catch window (the freshness goes, the 2.5 s counts from the first catch), the ceiling, the slam's line, and the 0.85 goes;
+- 12-21 §1: a slam's crater follows its arrival speed, with the tier as the cap;
 - 12-20 §3: distances become the at-rest case of the law;
 - 12-20 §5: beams push flying bodies;
 - `two-v-two.md`'s "no send from outside" and "no pass at first": one pay-off per launch;
@@ -239,7 +255,7 @@ Sizes are rough, about 1M tokens a session with its gates.
 
 | # | Piece | Owners | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
-| B1 | Pushes, drain, the beat as surge | Encounter 2M, Combat 0.5M | 2.5M | **Orb's yes** (§15) |
+| B1 | Pushes, drain, the beat as surge | Encounter 2M, Combat 0.5M | 2.5M | **Orb's yes, with the toy open** (§15) |
 | B2 | Aim and the glance | Encounter | 0.5M | B1 |
 | B3 | **The knot as a place:** the carve, the throw, the sized burst | Encounter 1M, World 0.5M, VFX and Audio 1M | 2.5M | B1, and C1 for the throw |
 | B4 | Breaking a clash for your partner | Encounter | 0.5M | B1, and 2v2's cross rule |
@@ -257,7 +273,10 @@ Sizes are rough, about 1M tokens a session with its gates.
 
 ## 15. For Orb, one at a time, through the EP
 
-1. **The clash:** "In a beam clash, should the knot move by how hard each beam pushes, with your stick's angle able to deflect the other beam, and the knot tearing the ground and bursting where it stands when the clash ends? Or keep today's beat-pressing struggle and only make it easier to read?"
+1. **The clash, with a toy first.**
+   - The stand-in builds a small toy, on the EP's brief: two beams meeting, with a switch between today's steps on the beat and a smooth push. Orb answers with the toy open.
+   - If it must be asked in words, it's the stand-in's A or B (its review, "If it must be asked in words"). That wording uses no "knot", and the stick's angle is shown in the toy, not asked.
+   - **What's pressed in A:** hold RB and the stick toward the rival to push, press on the beat for a shove, and let go to end it.
 2. **Later, with B5:** "Should two partners' beams add together in a clash, pushing the knot along their combined line?" That's the Unison pick.
 
 # C. Ranged tuning
