@@ -37,8 +37,84 @@ static func cfg() -> Dictionary:
 	return DirBeamPlay.data().get("space", {})
 
 
+## The beam trial's switch: the move's (the stick's, the front's, stationary), the aim's and the trial's own. Asked twice on every free step
+## (SimDir.holdMove, planted), so it's read through _on's kept references: the same answer as onSlow, the chain it stands for, in fewer
+## steps (Simulation's Pile-On tick profile, 2026-12-22: about 12% of the tick).
 static func on() -> bool:
+	return _on()
+
+
+## The chain on() stands for, as it was: for the checks, which hold on() to it whatever they change.
+static func onSlow() -> bool:
 	return DirBeamMove.on() and DirBeamAim.on() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
+
+
+# on()'s kept references. Each is checked by identity on every call, so a replaced dictionary (a check's `data["space"] = {...}`, the grab
+# charge's own copy of the data, a reload) is read again; the switches' values are read from them on every call, so a value changed in place
+# (`cfg["stationary"] = false`, a check's sw["rightStick"] = true) is seen at once. What's kept between calls is only what's read from the
+# templates (DirInterrupt.on and DirData.beamAtFire), which nothing writes after loading, keyed as DirData.perfectBlock is (the templates
+# and their forced profile).
+static var _kD = null
+static var _kBp = null
+static var _kFront = null
+static var _kOm = null
+static var _kAim = null
+static var _kSpace = null
+static var _kTim = null
+static var _kSw = null
+static var _kTpl = null
+static var _kProf: String = ""
+static var _kFixed: bool = false   # DirInterrupt.on() and DirData.beamAtFire(), for _kTpl and _kProf
+static var _kOk: bool = false
+
+
+static func _on() -> bool:
+	var d: Dictionary = DirInterrupt.data()
+	var bp = d.get("beamPlays")
+	var front = bp.get("front") if bp is Dictionary else null
+	var tim: Dictionary = SimInputData.timing
+	if not (_kOk and is_same(d, _kD) and is_same(bp, _kBp) and is_same(front, _kFront) and is_same(tim, _kTim) and is_same(DirData._tpl, _kTpl) and DirData.templatesProfile == _kProf \
+			and (not (front is Dictionary) or (is_same(front.get("ownMove"), _kOm) and is_same(front.get("aim"), _kAim))) and (not (bp is Dictionary) or is_same(bp.get("space"), _kSpace)) \
+			and is_same(tim.get("switches"), _kSw)):
+		_kD = d
+		_kBp = bp
+		_kFront = front
+		_kOm = front.get("ownMove") if front is Dictionary else null
+		_kAim = front.get("aim") if front is Dictionary else null
+		_kSpace = bp.get("space") if bp is Dictionary else null
+		_kTim = tim
+		_kSw = tim.get("switches")
+		_kTpl = DirData._tpl
+		_kProf = DirData.templatesProfile
+		_kFixed = DirInterrupt.on() and DirData.beamAtFire()
+		_kTpl = DirData._tpl   # (read again: DirData loads its templates on the first ask)
+		_kOk = true
+	if not _kFixed or not (bp is Dictionary) or not bool(bp.get("enabled", false)):
+		return false   # DirBeamPlay.on()
+	if not _switch(front, DirBeamPlay._frontForce):
+		return false   # DirBeamPlay.frontOn()
+	if not (front is Dictionary) or not bool(front.get("stationary", false)):
+		return false   # DirBeamPlay.stationary()
+	if DirStick._force >= 0:
+		if DirStick._force != 1:
+			return false
+	elif _kSw is Dictionary and (_kSw as Dictionary).has("rightStick"):
+		if not bool(_kSw["rightStick"]):
+			return false   # DirStick.on(): SimInputData.right_stick_on(), read where it lives
+	elif not SimInputData.right_stick_on():
+		return false   # (no such key in the data: its fallbacks)
+	if not _switch(_kOm, DirBeamMove._force):
+		return false   # DirBeamMove.on()
+	if not _switch(_kAim, DirBeamAim._force):
+		return false   # DirBeamAim.on()
+	return _switch(_kSpace, _force)   # the trial's own
+
+
+## A block's switch, as each of the chain's reads it: its force when set, else its data's "enabled" (none: off).
+static func _switch(c, force: int) -> bool:
+	if force >= 0:
+		return force == 1
+	return bool(c.get("enabled", false)) if c is Dictionary else false
 
 
 static func speed(st: int) -> float:

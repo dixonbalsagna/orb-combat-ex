@@ -36,6 +36,7 @@ func _init() -> void:
 	DirBeamMove.setForce(0)
 	_off()
 	DirBeamMove.setForce(-1)
+	_switchCache()
 	DirBeamPlay.setFrontForce(-1)
 	DirStick.setForce(-1)
 	print("BEAM MOVE: %d check(s) failed" % failed)
@@ -509,3 +510,108 @@ func _fireTo(S: SimState, stage: int) -> int:
 			return st
 		_step(S)
 	return 0
+
+
+## DirBeamSpace.on() reads the beam trial's switch through kept references (Simulation's Pile-On tick profile, 2026-12-22): it must give
+## onSlow()'s answer, the chain it stands for, whatever changes between two asks. 400 seeded changes, each followed by both: every tool
+## force (the stick, the front, the move, the aim, the trial, the grab charge), a switch changed in place in the data (the beam plays, the
+## front, stationary, the move, the aim), the trial's block replaced, the right-hand switch changed in place with no invalidate, and the
+## templates' profile. Everything is put back.
+func _switchCache() -> void:
+	var dataOff: Dictionary = DirInterrupt.data()
+	DirInterrupt.setGrabChargeForce(1)
+	var dataOn: Dictionary = DirInterrupt.data()
+	DirInterrupt.setGrabChargeForce(-1)
+	var saved: Array = []
+	for d in [dataOff, dataOn]:
+		var bp: Dictionary = d.beamPlays
+		saved.append([bp, bp.get("enabled"), bp.get("space"), bp.front, bp.front.get("stationary"), bp.front.get("enabled"), bp.front.ownMove, bp.front.ownMove.get("enabled"), bp.front.aim, bp.front.aim.get("enabled")])
+	SimInputData.ensure()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var rsWas = sw.get("rightStick")
+	for r in saved:   # (from everything on, so the chain's every link is met both ways)
+		r[0]["enabled"] = true
+		r[0]["space"] = {"enabled": true}
+		r[3]["stationary"] = true
+		r[3]["enabled"] = true
+		r[6]["enabled"] = true
+		r[8]["enabled"] = true
+	sw["rightStick"] = true
+	# each link alone: from everything on, turned off and back on, asked after each (a link read stale shows here at once)
+	var oneBad: Array = []
+	var oneN: int = 0
+	for what in range(13):
+		for on in [false, true]:
+			_switchSet(what, -1 if on else 0, on, sw)
+			if what < 6 and on:
+				_switchSet(what, 1, true, sw)   # (a force: off, then on)
+			oneN += 1
+			if DirBeamSpace.on() != DirBeamSpace.onSlow():
+				oneBad.append("change %d %s: on %s, the chain %s" % [what, str(on), str(DirBeamSpace.on()), str(DirBeamSpace.onSlow())])
+			_switchSet(what, -1, true, sw)
+	_expect(oneBad.is_empty() and DirBeamSpace.onSlow(), "the beam trial's switch, each of its thirteen links turned off alone and back on (from everything on, %d asks): the chain's answer every time%s" % [oneN, "" if oneBad.is_empty() else ": " + "; ".join(oneBad)])
+	var x: int = 12345
+	var bad: Array = []
+	var seen: Dictionary = {true: 0, false: 0}
+	for step in range(400):
+		x = (x * 1103515245 + 12345) % 2147483648
+		var what: int = (x >> 8) % 13
+		var v: int = [-1, -1, -1, 1, 1, 1, 1, 0][(x >> 4) % 8]   # a force: the data's or on, off one time in eight
+		var on: bool = (x >> 4) % 8 != 0   # a switch in the data: off one time in eight (thirteen links: the chain is on about a fifth of the time)
+		_switchSet(what, v, on, sw)
+		var fast: bool = DirBeamSpace.on()
+		var slow: bool = DirBeamSpace.onSlow()
+		seen[slow] = int(seen[slow]) + 1
+		if fast != slow and bad.size() < 5:
+			bad.append("step %d (change %d, %d, %s): on %s, the chain %s" % [step, what, v, str(on), str(fast), str(slow)])
+	DirStick.setForce(-1)
+	DirBeamMove.setForce(-1)
+	DirBeamAim.setForce(-1)
+	DirBeamSpace.setForce(-1)
+	DirBeamPlay.setFrontForce(-1)
+	DirInterrupt.setGrabChargeForce(-1)
+	DirData.templatesProfile = ""
+	for r in saved:
+		var bp: Dictionary = r[0]
+		_putBack(bp, "enabled", r[1])
+		_putBack(bp, "space", r[2])
+		bp["front"] = r[3]
+		_putBack(r[3], "stationary", r[4])
+		_putBack(r[3], "enabled", r[5])
+		r[3]["ownMove"] = r[6]
+		_putBack(r[6], "enabled", r[7])
+		r[3]["aim"] = r[8]
+		_putBack(r[8], "enabled", r[9])
+	_putBack(sw, "rightStick", rsWas)
+	SimInputData.invalidate()
+	_expect(bad.is_empty() and int(seen[true]) > 20 and int(seen[false]) > 20, "the beam trial's switch, read through kept references, gives the chain's answer through 400 seeded changes (%d on, %d off)%s" % [int(seen[true]), int(seen[false]), "" if bad.is_empty() else ": " + "; ".join(bad)])
+	_expect(DirBeamSpace.on() == DirBeamSpace.onSlow(), "and after everything is put back, the two agree (%s)" % str(DirBeamSpace.on()))
+
+
+## A key put back as it was: its value, or gone if it wasn't there.
+func _putBack(d: Dictionary, k: String, v) -> void:
+	if v == null:
+		d.erase(k)
+	else:
+		d[k] = v
+
+
+## One of the beam trial switch's thirteen links set: 0 to 5 the forces (v: -1 the data's, 0 off, 1 on: the stick, the front, the move, the
+## aim, the trial, the grab charge), 6 to 12 the data (on: stationary, the beam plays, the trial's block replaced, the move, the aim, the
+## right-hand switch in place with no invalidate, the templates' profile; parity has no beam at its fire, so the beam plays are off).
+func _switchSet(what: int, v: int, on: bool, sw: Dictionary) -> void:
+	var bp: Dictionary = DirInterrupt.data().beamPlays
+	match what:
+		0: DirStick.setForce(v)
+		1: DirBeamPlay.setFrontForce(v)
+		2: DirBeamMove.setForce(v)
+		3: DirBeamAim.setForce(v)
+		4: DirBeamSpace.setForce(v)
+		5: DirInterrupt.setGrabChargeForce(v)
+		6: bp.front["stationary"] = on
+		7: bp["enabled"] = on
+		8: bp["space"] = {"enabled": on}
+		9: bp.front.ownMove["enabled"] = on
+		10: bp.front.aim["enabled"] = on
+		11: sw["rightStick"] = on
+		12: DirData.templatesProfile = "" if on else "parity"
