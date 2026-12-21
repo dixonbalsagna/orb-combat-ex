@@ -6,6 +6,7 @@ extends Node
 
 var _out: String = ""
 var _seed: int = 77
+var _size: String = ""   # --size=small|medium|big: the planet size (World sizes.json; offered sizes only)
 var _planet: int = 7   # the first match's planet (data/biomes/world.json fixed)
 var _lan: bool = false
 var _frames: int = 7200
@@ -31,6 +32,8 @@ func _ready() -> void:
 			Engine.set_meta("chase_seed", _seed)
 		elif a.begins_with("--load="):
 			Engine.set_meta("chase_load", int(a.substr(7)))   # microseconds of busy-wait a tick: a slower processor's stand-in
+		elif a.begins_with("--size="):
+			_size = a.substr(7)
 		elif a.begins_with("--planet="):
 			_planet = int(a.substr(9))
 		elif a.begins_with("--mode="):
@@ -67,10 +70,14 @@ func _process(_delta: float) -> void:
 		if _lan:   # the network's setup: two human seats (net/lan.gd SETUP)
 			var su: Dictionary = load("res://net/lan.gd").SETUP.duplicate(true)
 			su["horde"] = true
+			if _size != "":
+				su["planetSize"] = _size
 			_main.start_match(_seed, {"p1": false, "p2": false}, su)
 		else:   # a local match, as the menu starts one: Pile-On picked, one player, the game's own setup on the planet asked for
 			_main._horde = true
 			_main._planet_next = {"planet": _planet, "touch": 3, "planetGen": 3}
+			if _size != "":
+				_main._planet_next["planetSize"] = _size
 			_main.start_match(_seed, {"p1": false, "p2": true})
 		_stage = 2
 		return

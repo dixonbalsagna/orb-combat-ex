@@ -1,0 +1,29 @@
+{
+ "size": "small",
+ "mode": "brawl",
+ "seed": "77",
+ "seconds": 60,
+ "valid": true,
+ "loadBefore": 7,
+ "loadAfter": 8,
+ "launchToBuiltMs": 24719,
+ "samples": 60,
+ "maxPrivateMB": 415,
+ "maxWorkingSetMB": 449,
+ "peakWorkingSetMB": 483,
+ "atBuiltPrivateMB": 396,
+ "lines": [
+  [
+   24719,
+   "chase_frame: screen 1280x720 (asked 1280x720)"
+  ],
+  [
+   85575,
+   "chase_frame: screen at end 1280x720"
+  ],
+  [
+   85575,
+   "chase_frame: 3599 frames, match tick 3769, wave 1, felled 35, houses down 3, bodies 13, swings 1, unpaused 0 times"
+  ]
+ ]
+}

@@ -5,6 +5,7 @@
 // --export also makes the release program (as Orb's build is) with an override.cfg beside it that runs the chase: run it with
 //   bash tools/godot-run.sh --program <out>/tree/build/win/orb-combat-ex.exe -- --out=<file> [--ticks=N]
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ if (!OUT) { console.error('usage: prepare.mjs --out <new folder> [--rev <commit>
 const out = resolve(OUT), tree = join(out, 'tree');
 if (existsSync(tree)) { console.error('--out must be new'); process.exit(2); }
 mkdirSync(tree, { recursive: true });
+if (argv.includes('--below-normal')) os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL);   // the children (import, export) inherit it: other sessions' gates keep their time
 const a = spawnSync(`git -C "${repo}" -c core.autocrlf=false archive ${REV} | tar -x`, { cwd: tree, shell: true, encoding: 'utf8' });
 if (a.status) throw new Error('git archive failed: ' + a.stderr);
 
@@ -78,6 +80,10 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
   if (argv.includes('--city')) {   // frame drops while turning, a city against open country: staging, asked swings and timers (hook-city.mjs)
     const k = spawnSync('node', [join(here, 'hook-city.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-city failed: ' + k.stderr);
+  }
+  if (argv.includes('--beam')) {   // a stage-6 beam in the pack (hook-beam.mjs; give np-c-beams.patch with --patch), --juggle with the juggle on
+    const k = spawnSync('node', [join(here, 'hook-beam.mjs'), tree, ...(argv.includes('--juggle') ? ['--juggle'] : [])], { encoding: 'utf8' });
+    if (k.status) throw new Error('hook-beam failed: ' + k.stderr);
   }
   if (argv.includes('--stall')) {   // the stall hook: HUD and audio split three ways, cue ids, sounds rendered on first play (hook-stall.mjs)
     const k = spawnSync('node', [join(here, 'hook-stall.mjs'), tree], { encoding: 'utf8' });

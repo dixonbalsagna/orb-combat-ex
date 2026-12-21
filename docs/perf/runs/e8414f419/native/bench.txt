@@ -1,0 +1,53 @@
+Plain game bench (--seed=4 --frames=2400 --bench, --fixed-fps 60), exported release program of e8414f419, through the guarded window launcher (hidden desktop, below-normal). RTX 5070 Ti, OpenGL Compatibility.
+
+## run 1 (default)
+guard verdict: proof holds; program exit 0, 64.1 s, priority BelowNormal
+
+BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH split on; two full panes in 12% of frames
+BENCH audio 318 played, 0 dropped
+BENCH frame ms (vsync off)     mean 9.932  p50 10.378  p95 14.431  p99 16.924  max 26.401
+BENCH frame ms, two full panes mean 12.161  p50 11.806  p95 15.641  p99 18.331  max 26.401
+BENCH frame ms, other          mean 9.634  p50 10.125  p95 14.144  p99 16.667  max 21.645
+BENCH view update ms / frame   mean 6.628  p50 7.375  p95 9.458  p99 11.370  max 15.968
+BENCH sim tick ms (per tick)   mean 0.606  p50 0.561  p95 1.187  p99 1.710  max 5.593
+BENCH fx+camera ms (per tick)  mean 1.344  p50 1.263  p95 2.077  p99 2.682  max 5.766
+BENCH render cpu ms            mean 0.432  p50 0.401  p95 0.644  p99 0.859  max 1.267
+BENCH render gpu ms            mean 0.072  p50 0.068  p95 0.076  p99 0.257  max 0.600
+BENCH draw calls               mean 174.182  p50 158.000  p95 261.000  p99 264.000  max 267.000
+gameplay hash at tick 2400: cba568b562a0f2eb
+
+## run 2 (default)
+guard verdict: proof holds; program exit 0, 40.4 s, priority BelowNormal
+
+BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH split on; two full panes in 12% of frames
+BENCH audio 318 played, 0 dropped
+BENCH frame ms (vsync off)     mean 9.574  p50 10.191  p95 13.768  p99 15.929  max 28.410
+BENCH frame ms, two full panes mean 12.203  p50 11.864  p95 15.322  p99 18.643  max 28.410
+BENCH frame ms, other          mean 9.222  p50 9.915  p95 13.429  p99 15.546  max 24.019
+BENCH view update ms / frame   mean 6.454  p50 7.256  p95 9.335  p99 10.728  max 18.097
+BENCH sim tick ms (per tick)   mean 0.578  p50 0.554  p95 1.089  p99 1.626  max 6.849
+BENCH fx+camera ms (per tick)  mean 1.273  p50 1.221  p95 1.879  p99 2.368  max 5.995
+BENCH render cpu ms            mean 0.402  p50 0.374  p95 0.572  p99 0.666  max 0.866
+BENCH render gpu ms            mean 0.075  p50 0.067  p95 0.135  p99 0.189  max 0.959
+BENCH draw calls               mean 174.182  p50 158.000  p95 261.000  p99 264.000  max 267.000
+gameplay hash at tick 2400: cba568b562a0f2eb
+
+## run 3 (--resolution 1280x720 asked; the window stayed 2560x1440)
+guard verdict: proof holds; program exit 0, 38.9 s, priority BelowNormal
+
+BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH split on; two full panes in 12% of frames
+BENCH audio 318 played, 0 dropped
+BENCH frame ms (vsync off)     mean 9.244  p50 9.913  p95 13.241  p99 15.537  max 22.602
+BENCH frame ms, two full panes mean 11.967  p50 11.575  p95 15.576  p99 18.366  max 22.504
+BENCH frame ms, other          mean 8.880  p50 9.713  p95 12.772  p99 14.651  max 22.602
+BENCH view update ms / frame   mean 6.299  p50 7.168  p95 9.107  p99 10.587  max 14.293
+BENCH sim tick ms (per tick)   mean 0.554  p50 0.530  p95 1.032  p99 1.626  max 6.767
+BENCH fx+camera ms (per tick)  mean 1.215  p50 1.165  p95 1.810  p99 2.293  max 4.452
+BENCH render cpu ms            mean 0.372  p50 0.343  p95 0.530  p99 0.601  max 0.874
+BENCH render gpu ms            mean 0.073  p50 0.067  p95 0.085  p99 0.234  max 1.268
+BENCH draw calls               mean 174.182  p50 158.000  p95 261.000  p99 264.000  max 267.000
+gameplay hash at tick 2400: cba568b562a0f2eb
+

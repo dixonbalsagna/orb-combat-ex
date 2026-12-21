@@ -29,7 +29,8 @@ if (MARKS) {
 }
 function godot(args, log, limitS) {
   return new Promise((ok) => {
-    const p = spawn(GODOT, args, { cwd: dir, windowsHide: true });
+    // through the launcher (the 2026-11-28 rule): Orb's own data folders are never touched; the run data sits under --out
+    const p = spawn('bash', [join(repo, 'tools', 'godot-run.sh').split('\\').join('/'), ...args.filter((a) => a !== '--headless')], { cwd: dir, windowsHide: true, env: { ...process.env, ORB_RUN_DATA: join(out, 'data').split('\\').join('/') } });
     try { setPriority(p.pid, constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* gone */ }
     let text = '';
     p.stdout.on('data', (d) => { text += d; }); p.stderr.on('data', (d) => { text += d; });
