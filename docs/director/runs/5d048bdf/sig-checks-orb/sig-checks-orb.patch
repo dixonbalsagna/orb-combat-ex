@@ -1,0 +1,60 @@
+diff --git a/sim/director/tools/morning_fixes_check.gd b/sim/director/tools/morning_fixes_check.gd
+index c2f127810..1a3e8c5c2 100644
+--- a/sim/director/tools/morning_fixes_check.gd
++++ b/sim/director/tools/morning_fixes_check.gd
+@@ -14,6 +14,7 @@ var _cues: Array = []
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # (the travelling beam's rows, as main's data has it: in Orb's state the beam trial is on and the stick's beam is the beam in space, beam_trial_check's)
+ 	DirStick.setForce(1)
+ 	DirStick.setArmourForce(0)
+ 	DirBeamPlay.setFrontForce(1)
+@@ -33,6 +34,7 @@ func _init() -> void:
+ 	DirStick.setArmourForce(-1)
+ 	DirStick.setForce(-1)
+ 	print("MORNING FIXES: %d check(s) failed" % failed)
++	DirBeamSpace.setForce(-1)
+ 	quit(1 if failed > 0 else 0)
+ 
+ 
+diff --git a/sim/director/tools/outside_check.gd b/sim/director/tools/outside_check.gd
+index 03de4dfc6..55be53934 100644
+--- a/sim/director/tools/outside_check.gd
++++ b/sim/director/tools/outside_check.gd
+@@ -12,6 +12,7 @@ var _cues: Array = []
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # (the travelling beam's rows, as main's data has it: in Orb's state the beam trial is on and the stick's beam is the beam in space, beam_trial_check's)
+ 	DirOutside.setForce(1)
+ 	_opening()
+ 	_waits()
+@@ -32,6 +33,7 @@ func _init() -> void:
+ 	_off()
+ 	DirOutside.setForce(-1)
+ 	print("OUTSIDE: %d check(s) failed" % failed)
++	DirBeamSpace.setForce(-1)
+ 	quit(1 if failed > 0 else 0)
+ 
+ 
+diff --git a/sim/director/tools/push_mode_check.gd b/sim/director/tools/push_mode_check.gd
+index 3b35feacf..b84e46e06 100644
+--- a/sim/director/tools/push_mode_check.gd
++++ b/sim/director/tools/push_mode_check.gd
+@@ -11,6 +11,7 @@ var _cues: Array = []
+ 
+ 
+ func _init() -> void:
++	DirBeamSpace.setForce(0)   # (the travelling beam's rows, as main's data has it: in Orb's state the beam trial is on and the stick's beam is the beam in space, beam_trial_check's)
+ 	var bs: Dictionary = DirBeam._bs()
+ 	bs["enabled"] = true
+ 	var pm: Dictionary = bs.pushMode
+@@ -25,6 +26,7 @@ func _init() -> void:
+ 	DirStick.setForce(-1)
+ 	bs["enabled"] = false
+ 	print("PUSH MODE: %d check(s) failed" % failed)
++	DirBeamSpace.setForce(-1)
+ 	quit(1 if failed > 0 else 0)
+ 
+ 

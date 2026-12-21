@@ -12,6 +12,7 @@ var _cues: Array = []
 
 
 func _init() -> void:
+	DirBeamSpace.setForce(0)   # (the travelling beam's rows, as main's data has it: in Orb's state the beam trial is on and the stick's beam is the beam in space, beam_trial_check's)
 	DirOutside.setForce(1)
 	_opening()
 	_waits()
@@ -32,6 +33,7 @@ func _init() -> void:
 	_off()
 	DirOutside.setForce(-1)
 	print("OUTSIDE: %d check(s) failed" % failed)
+	DirBeamSpace.setForce(-1)
 	quit(1 if failed > 0 else 0)
 
 

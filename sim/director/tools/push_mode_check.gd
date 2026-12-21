@@ -11,6 +11,7 @@ var _cues: Array = []
 
 
 func _init() -> void:
+	DirBeamSpace.setForce(0)   # (the travelling beam's rows, as main's data has it: in Orb's state the beam trial is on and the stick's beam is the beam in space, beam_trial_check's)
 	var bs: Dictionary = DirBeam._bs()
 	bs["enabled"] = true
 	var pm: Dictionary = bs.pushMode
@@ -25,6 +26,7 @@ func _init() -> void:
 	DirStick.setForce(-1)
 	bs["enabled"] = false
 	print("PUSH MODE: %d check(s) failed" % failed)
+	DirBeamSpace.setForce(-1)
 	quit(1 if failed > 0 else 0)
 
 
