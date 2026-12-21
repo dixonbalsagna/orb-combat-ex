@@ -24,6 +24,7 @@ And earlier, recorded in the vision page: "ideally each planet should have a meg
 - **Number of continents** is a count the planet keeps (one, two, three to five, six or more, many islands), and it sits next to **Continent shape**, which is now only a shape (realistic, long and winding, ring around a sea, shattered). "One great continent" and "twin continents" are gone from the shapes: they were numbers.
 - **Where plates meet** raises a range along the leading coast of each drifting continent and belts inland where two plates close, in place of straight bands.
 - **East coasts, west coasts and every coast** wander: some of a range stands in the sea as cliffs, some a little inland, some well inland.
+- **Ice** (Orb, 20 December, `docs/ep/reviews/orb-planet-toy-ice-2026-12-20.md`): the ice cap is not a continent. A new setting, **Ice caps**, says which poles carry one (north and south, north only, south only, neither); a pole with none has sea ice. "Polar ice" is still how far the ice reaches, and its steps are now None, Small, Normal, Large, Ice age.
 
 What the game's own generator could honour of this is World's to say.
 

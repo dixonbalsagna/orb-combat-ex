@@ -39,7 +39,7 @@ ok(!/\r/.test(html), 'the page has CR line ends');
 ok(!/opacity|globalAlpha|transition|animation:|blur\(/.test(html), 'the page fades, blurs or animates something in its styles');
 
 // 2. the settings themselves
-ok(PT.SETTINGS.length === 25, 'the toy has ' + PT.SETTINGS.length + ' settings, not 25 (24 and the great landmark\'s own switch)');
+ok(PT.SETTINGS.length === 26, 'the toy has ' + PT.SETTINGS.length + ' settings, not 26 (25 and the great landmark\'s own switch)');
 ok(PT.SETTINGS.filter((s) => s.main).length === 7, 'the toy does not put exactly seven settings up front');
 // Orb, 20 December 2026: the number of continents and their shape, organised logically. They sit side by side up front, the number first; no step of
 // the shape is really a number ("One great continent", "Twin continents"), and islands are a number of continents, not a shape
@@ -49,7 +49,7 @@ ok(PT.SETTINGS.filter((s) => s.main).length === 7, 'the toy does not put exactly
   ok(!/Twin continents|One great continent/.test(html) && html.includes("name: 'The main settings'") && !html.includes('The main six'), 'the page still has a shape that is really a number, or still calls the front group by a count'); }
 // World's read of the toy, 19 December 2026: rivers are written in the game and switched off, not built; five settings carry a cost.
 // World's read of the second sitting, 20 December 2026: the number of continents carries a cost, and where mountains rise carries two, each under its own name
-ok(/tuned over many seeds, not as a promise on every seed/.test(readme) && /Does the ice cap count as a continent\?/.test(readme), 'README.md does not say that the three new behaviours are targets and not promises, or does not ask whether the ice cap is a continent');
+ok(/tuned over many seeds, not as a promise on every seed/.test(readme), 'README.md does not say that the three new behaviours are targets and not promises');
 ok(PT.SETTINGS.every((s) => ['built', 'off', 'dial', 'new'].includes(s.today)) && PT.SETTINGS.find((s) => s.id === 'rivers').today === 'off', 'a setting does not say where it stands in the game today, or rivers are called built');
 ok(['cities', 'megas', 'rugged', 'great', 'worn'].every((id) => (PT.SETTINGS.find((s) => s.id === id).cost || '').length > 30) && PT.SETTINGS.filter((s) => s.cost).length === 6, 'World\'s costs are not on the five settings they belong to');
 for (const s of PT.SETTINGS) {
@@ -79,7 +79,7 @@ for (const s of PT.SETTINGS) {
     const picks = { ...EVERYDAY, shape: 2, count: 4, megas: 2, cities: 20, rain: -1 }, back = PT.parse(PT.code(seed, picks));
     ok(back && back.seed === seed && PT.SETTINGS.every((s) => back.picks[s.id] === picks[s.id]), 'a planet code does not read back as the seed and steps it was made from');
   }
-  for (const bad of ['', 'hello', '7', '7.abc', '7.' + '0'.repeat(PT.SETTINGS.length + 1)]) ok(PT.parse(bad) === null, 'the text "' + bad + '" was taken for a planet code');
+  for (const bad of ['', 'hello', '7', '7.abc', '7.' + '0'.repeat(PT.SETTINGS.length + 1), '7.' + '0'.repeat(24)]) ok(PT.parse(bad) === null, 'the text "' + bad + '" was taken for a planet code');
 }
 
 for (const seed of SEEDS) {
@@ -236,6 +236,65 @@ for (const seed of SEEDS) {
   ok(moved === 0, moved + ' places lost more than three quarters of themselves when the map was drawn larger');
   ok(html.includes("firstNote = lines.length - P.notes.length;") && html.includes("if (i >= firstNote) li.className = 'short';") && !html.includes('if (i >= 5) li.className'), 'the page marks a line as the planet\'s own note by counting lines, so a plain fact can be marked as a warning');
   ok(html.includes('state.big = PT.grow(g1.data, g1.W, g1.H);') && html.includes('PT.globe(P, state.big.data, d, S, state.yaw, state.pitch, state.big.W, state.big.H);'), 'the page does not draw the globe from the larger map'); }
+
+// 17. ice (Orb, 20 December 2026): the ice cap is not a continent; ice caps north and south, north only, south only or neither; sea ice where there is no cap
+{ const K = PT.KIND, S = PT.SETTINGS, at = S.findIndex((s) => s.id === 'caps'), caps = S[at], ice = S.find((s) => s.id === 'ice');
+  ok(caps && S[at - 1].id === 'ice' && caps.group === 'climate' && !caps.main && caps.name === 'Ice caps' && caps.steps.join('|') === 'North and south|North only|South only|Neither', 'there is no "Ice caps" setting next to "Polar ice" with the steps North and south, North only, South only, Neither');
+  ok(ice.steps.join('|') === 'None|Small|Normal|Large|Ice age', 'the steps of "Polar ice" still speak of caps, though a pole may have none');
+  ok(readme.includes('The third sitting: Orb on ice') && readme.includes('the ice cap doesn\'t count as a continent.') && !/Does the ice cap count as a continent\?/.test(readme), 'README.md does not carry Orb\'s answer on the ice cap, or still asks the question');
+  // every older setting rolls as it did before the new one came (the rolls of three seeds, written down from the toy of the second sitting)
+  const OLD = { 7: [2,0,4,0,0,0,1,2,3,2,2,2,2,2,0,8,0,2,0,1,0,2,2,0,2], 101: [2,0,2,2,1,2,1,1,2,2,0,2,0,3,2,11,1,2,5,1,1,1,1,0,0], 1234: [2,2,2,0,0,2,2,1,4,2,2,2,0,2,2,16,1,2,0,1,0,1,1,0,1] };
+  for (const seed of [7, 101, 1234]) { const r = PT.resolve(seed, {}), now = S.filter((s) => s.id !== 'caps').map((s) => r[s.id]); ok(now.join() === OLD[seed].join(), 'seed ' + seed + ': an older setting rolls differently since the ice caps setting came (' + now.join() + ')'); }
+  { let seen = new Set(); for (let seed = 1; seed <= 60; seed++) seen.add(PT.resolve(seed, {}).caps); ok(seen.size === 4, 'over 60 seeds the ice caps setting rolls only ' + seen.size + ' of its 4 steps'); }
+  // an older planet code is still read, with the ice caps rolled; a new code carries them as its last mark
+  { const old = PT.parse('7.' + '2' + '-'.repeat(24)), neu = PT.code(7, { size: 2, caps: 3 }), back = PT.parse(neu);
+    ok(old && old.seed === 7 && old.picks.size === 2 && old.picks.caps === -1, 'a planet code from before the ice caps setting is refused, or does not leave the ice caps rolled');
+    ok(neu === '7.2' + '-'.repeat(24) + '3' && back && back.picks.caps === 3 && back.picks.size === 2, 'a planet code does not carry the ice caps as its last mark (' + neu + ')'); }
+  const lat = (P, i) => (0.5 - (Math.floor(i / P.W) + 0.5) / P.H) * 180;   // degrees, north up
+  for (const seed of SEEDS) for (const iceStep of [2, 3]) { const edge = PT.RULES.iceLat[iceStep], rim = 0.09 * 180 / Math.PI + 0.5;
+    for (const step of [0, 1, 2, 3]) { const P = planet(seed, { ice: iceStep, caps: step }), f = P.facts, tag = 'seed ' + seed + ', polar ice step ' + iceStep + ', ice caps "' + caps.steps[step] + '": ';
+      for (const pole of [1, -1]) { const name = pole > 0 ? 'north' : 'south', has = step === 0 || (step === 1 && pole > 0) || (step === 2 && pole < 0);
+        let capCells = 0, inside = 0, insideIce = 0, floes = 0, holes = 0, seaIn = 0, deepSea = 0, deepFloe = 0, landIn = 0, landIce = 0;
+        for (let i = 0; i < P.land.length; i++) { const la = lat(P, i) * pole; if (la < 0) continue; const k = P.kind[i];
+          if (k === K.ice) capCells++;
+          if (k === K.seaIce) floes++;
+          if (k === K.sea) { const y = Math.floor(i / P.W), x = i - y * P.W; if (y > 0 && y < P.H - 1 && [i - P.W, i + P.W, y * P.W + (x + 1) % P.W, y * P.W + (x + P.W - 1) % P.W].filter((j) => P.kind[j] === K.seaIce).length >= 3) holes++; }   // open water with ice on three sides or more
+          if (la > edge + rim) { inside++; if (k === K.ice) insideIce++; if (P.land[i]) { landIn++; if (k === K.ice) landIce++; } else { seaIn++; if (la > edge + rim + 9.5) { deepSea++; if (k === K.seaIce) deepFloe++; } } } }
+        if (has) { ok(capCells > 0 && (pole > 0 ? f.capNorth : f.capSouth) > 0, tag + 'there is no ice cap in the ' + name);
+          ok(inside > 50 && insideIce === inside, tag + 'the ' + name + ' cap is not one sheet: ' + (inside - insideIce) + ' of ' + inside + ' places well inside it are not ice (land ' + landIn + ', sea ' + seaIn + ')'); }
+        else { ok(capCells === 0 && (pole > 0 ? f.capNorth : f.capSouth) === 0, tag + 'there are ' + capCells + ' places of ice cap in the ' + name + ', where none was asked for');
+          ok(landIce === 0, tag + landIce + ' places of land in the ' + name + ' are under ice, with no cap there');
+          if (seaIn > 200) { ok(floes > 0 && (pole > 0 ? f.seaIceNorth : f.seaIceSouth) > 0, tag + 'the ' + name + ' has no cap and no sea ice either');
+            ok(holes >= 5, tag + 'the sea ice of the ' + name + ' is not broken: only ' + holes + ' places of open water lie among the floes');
+            if (deepSea > 100) ok(deepFloe >= deepSea * 0.9, tag + 'the sea ice of the ' + name + ' is not solid well inside: ' + deepFloe + ' of ' + deepSea + ' places are ice'); } } }
+      const want = [': an ice cap at each pole.', ': an ice cap in the north, sea ice in the south.', ': an ice cap in the south, sea ice in the north.', ': no ice cap, sea ice at both poles.'][step];
+      ok(PT.facts(P).some((l) => l.includes('Ice covers ') && l.endsWith(' of the planet' + want)), tag + 'no line under the globe says so');
+      // nothing is built on a cap and no road crosses it, over land or over sea
+      let built = 0; for (let i = 0; i < P.kind.length; i++) if ((P.kind[i] === K.ice || P.kind[i] === K.seaIce) && (P.urban[i] || P.road[i])) built++; for (const pl of P.places) if (P.kind[pl.i] === K.ice || P.kind[pl.i] === K.seaIce) built++; for (const m of P.marks) if (!P.land[m.i] || P.kind[m.i] === K.ice) built++;
+      ok(built === 0, tag + built + ' places, roads, landmarks or marked peaks stand on the ice or in the sea');
+      // the cap is painted as one flat sheet: the land under it does not show
+      { const tex = PT.paint(P), c = PT.COL[K.ice]; let off = 0, n = 0; for (let i = 0; i < P.kind.length; i++) if (P.kind[i] === K.ice && !P.urban[i] && !P.road[i]) { n++; if (tex[i * 4] !== c[0] || tex[i * 4 + 1] !== c[1] || tex[i * 4 + 2] !== c[2]) off++; }
+        ok(off === 0, tag + off + ' of ' + n + ' places of ice cap are not painted the one tone of the cap'); } } }
+  // no ice at all when polar ice is None, whatever the caps setting says
+  for (const step of [0, 1, 2, 3]) { const P = planet(7, { ice: 0, caps: step }); let n = 0; for (let i = 0; i < P.kind.length; i++) if (P.kind[i] === K.ice || P.kind[i] === K.seaIce) n++;
+    ok(n === 0 && P.facts.ice === 0 && PT.facts(P).some((l) => l.endsWith('Ice covers 0% of the planet.')), 'polar ice None, ice caps "' + caps.steps[step] + '": ' + n + ' places are ice, or the line under the globe does not say 0%'); }
+  // ice is never a continent, and land wholly under the ice is not an island: counted by the ground that shows
+  { let buried = 0;
+    for (const seed of SEEDS) for (const count of [1, 2, 3]) for (const step of [0, 3]) { const P = planet(seed, { ice: 4, caps: step, count }), free = new Float64Array(P.comps.length); let tot = 0;
+      for (let i = 0; i < P.land.length; i++) if (P.land[i] && P.kind[i] !== K.ice) { free[P.comp[i]] += P.area[i]; tot += P.area[i]; }
+      const big = Array.from(free).filter((a) => a > tot * 0.04).length, shown = Array.from(free).filter((a) => a > 0).length; if (shown < P.comps.length) buried++;
+      ok(P.facts.continents === big && P.facts.islands === shown - big, 'seed ' + seed + ', ice age, ice caps "' + caps.steps[step] + '", count step ' + count + ': the planet says ' + P.facts.continents + ' continents and ' + P.facts.islands + ' islands; by the ground that shows there are ' + big + ' and ' + (shown - big) + ' (' + P.comps.length + ' lands in all)');
+      if (step === 3) ok(shown === P.comps.length, 'seed ' + seed + ', ice age with no ice cap, count step ' + count + ': ' + (P.comps.length - shown) + ' lands are wholly under ice'); }
+    ok(buried > 0, 'no planet tried had a land wholly under the ice, so the rows above do not show that such a land goes uncounted: pick other seeds'); }
+  // the side view: sea ice is a thin slab on the water, and a cap over the sea is ground, not water
+  { const P = planet(7, { ice: 3, caps: 1 }), W2 = 200, H2 = 150, buf = new Uint8ClampedArray(W2 * H2 * 4), col = (x, y) => [buf[(y * W2 + x) * 4], buf[(y * W2 + x) * 4 + 1], buf[(y * W2 + x) * 4 + 2]].join();
+    let floe = -1, capSea = -1; for (let i = 0; i < P.kind.length; i++) { const x = i % P.W, l = P.kind[i - 1], r = P.kind[i + 1]; if (x < 2 || x > P.W - 3) continue; if (floe < 0 && P.kind[i] === K.seaIce && l === K.seaIce && r === K.seaIce) floe = i; if (capSea < 0 && P.kind[i] === K.ice && !P.land[i] && l === K.ice && r === K.ice && !P.land[i - 1] && !P.land[i + 1]) capSea = i; }
+    ok(floe >= 0 && capSea >= 0, 'seed 7 with a large cap in the north has no stretch of sea ice or no cap over the sea to look at from the side');
+    if (floe >= 0 && capSea >= 0) { const ground = H2 - 46, si = PT.COL[K.seaIce].join(), ic = PT.COL[K.ice].join();
+      PT.strip(P, floe, buf, W2, H2); ok(col(W2 / 2, ground + 1) === si && col(W2 / 2, ground + 20) !== si && col(W2 / 2, ground + 20) !== ic, 'seen from the side, sea ice is not a thin slab on the water (' + col(W2 / 2, ground + 1) + ' over ' + col(W2 / 2, ground + 20) + ')');
+      PT.strip(P, capSea, buf, W2, H2); ok(col(W2 / 2, ground + 1) === ic, 'seen from the side, an ice cap over the sea is drawn as water (' + col(W2 / 2, ground + 1) + ')'); } }
+  ok(PT.KNAMES[K.ice] === 'ice cap' && PT.KNAMES[K.seaIce] === 'sea ice', 'the ice is not named "ice cap" and "sea ice"');
+  ok(/p\.ice = 4; p\.caps = 0;/.test(html), 'the "Ice world" mix does not ask for an ice cap at each pole'); }
 
 console.log(fails ? fails + ' of ' + rows + ' checks FAILED' : 'all ' + rows + ' checks passed');
 console.log(planets + ' planets made, on seeds ' + SEEDS.join(' and '));

@@ -11,7 +11,7 @@ It is for judging the settings: which are worth having, what their steps should 
 ## What it does
 
 - **One press makes a planet.** "Roll a planet" takes a new seed. Every setting starts on "Roll", so each seed is a different kind of world.
-- **Twenty-four settings,** and one switch for a great landmark. Seven are up front (land and sea, the number of continents, their shape, mountains or plains, temperature, cities, megacities); the rest are behind "More settings", in six groups. Each is a row of named steps. Pick a step to hold it; held steps stay put when you roll again.
+- **Twenty-five settings,** and one switch for a great landmark. Seven are up front (land and sea, the number of continents, their shape, mountains or plains, temperature, cities, megacities); the rest are behind "More settings", in six groups. Each is a row of named steps. Pick a step to hold it; held steps stay put when you roll again.
 - **A globe you drag to turn,** or a flat map. The globe is seen from outside: with north up, east is to the right, and a drag carries the land with it. Megacities, cities, towns, landmarks and peaks are marked on it.
 - **What you got, in plain lines** under the globe: land and sea, continents, mountains, ice, the commonest climates, the places and roads. Where the planet could not give what was asked, a line says so in yellow.
 - **A strip of the land side-on:** click any place to see the ground along a line through it, with its skyline.
@@ -26,7 +26,7 @@ It is for judging the settings: which are worth having, what their steps should 
 4. Press "Desert world", then "Ice world", then "Megacity".
 5. Ask for 24 cities and 4 megacities on a "Mostly sea" planet and read the yellow lines.
 6. Click a megacity on the globe and look at the strip under it. Change "City variety".
-7. Say which settings you would cut, which steps are missing, and whether twenty-four is too many.
+7. Say which settings you would cut, which steps are missing, and whether twenty-five is too many.
 
 ## The settings
 
@@ -53,7 +53,8 @@ It is for judging the settings: which are worth having, what their steps should 
 | Setting | Steps (the everyday one in bold) | In the game today |
 | :--- | :--- | :--- |
 | Temperature | Cold, Cool, **Normal**, Warm, Hot | Built in the game |
-| Polar ice | None, Small caps, **Normal**, Large caps, Ice age | A new dial over numbers the game has |
+| Polar ice | None, Small, **Normal**, Large, Ice age | A new dial over numbers the game has |
+| Ice caps | **North and south**, North only, South only, Neither | New generator work |
 | Rain | Very dry, Dry, **Normal**, Wet, Very wet | A new dial over numbers the game has |
 | Forest | Bare, Thin, **Normal**, Thick | A new dial over numbers the game has |
 | Climate pattern | **Hot middle, cold poles**, Patchy, Same everywhere | New generator work |
@@ -100,6 +101,20 @@ Orb tried the toy and wrote (`docs/ep/reviews/orb-planet-toy-2026-12-20.md`): "p
 
 **Planet codes from before 20 December mean other planets now,** because the steps of two settings changed.
 
+## The third sitting: Orb on ice, 20 December 2026
+
+Asked whether the ice cap counts as a continent, Orb wrote (`docs/ep/reviews/orb-planet-toy-ice-2026-12-20.md`): "the ice cap doesn't count as a continent. can the generator include options for "north or south" or "north and south" or "neither", with sea ice where there is no ice cap"
+
+1. **Ice is never a continent.** A land is counted by the ground that shows. A land wholly under the ice is neither a continent nor an island, and the share each land holds is its share of the ground that shows. "Two" means two continents you can see, whatever the ice does.
+2. **"Ice caps" is a new setting, under Climate, next to "Polar ice":** North and south, North only, South only, or Neither. "Polar ice" is still how far the ice reaches (None, Small, Normal, Large, Ice age; two of its steps lost the word "caps", since the ice is not always a cap now).
+3. **An ice cap is one sheet of ice** over land and sea alike, drawn as one flat white. Nothing is built on it and no road crosses it. The sea is frozen a little way past its edge.
+4. **A pole with no cap has sea ice.** Its land keeps its own cold ground, tundra and snow peaks, and its sea freezes: solid well inside, broken into floes with open water at its edge. Sea ice is sea, not ground: it is a thin slab on the water in the side view.
+5. **The line under the globe says which:** "an ice cap at each pole", "an ice cap in the north, sea ice in the south", and so on.
+
+**Older planet codes still work.** The new setting rolls after all the older ones, so a seed keeps every other roll it had, and a code from before today is read with its ice caps rolled. The poles of an older planet may look different now.
+
+**What is whose.** The choice of poles and the sea ice are invented for the toy. The game has an ice cap in the south today, which World says is land of its own; what the game's generator could honour of this is World's to say.
+
 ## What is the game's and what is made up
 
 - **The game's:** the five planet sizes with their city and town counts and lap times (World's table), and the names and steps of the three dials World has built (land and sea, temperature, cities).
@@ -125,9 +140,8 @@ World is also parking a fix that keeps buildings off ice and mountains in the ga
 
 ## Rough edges and open questions
 
-- **Does the ice cap count as a continent?** In the game the south ice cap is land of its own, so "Two" would show two continents and the ice. Orb's to say.
 - **A cliff coast holds no harbour city** in the game (World). The toy does not know this yet, and a Many-islands planet may leave the game no land on the line a fight flies.
-- **Twenty-four may be too many.** Seven are up front and the rest behind "More settings". Which seven is Orb's to say.
+- **Twenty-five may be too many.** Seven are up front and the rest behind "More settings". Which seven is Orb's to say.
 - **Holding a setting is done by picking a step,** and "Roll" lets it go. The design had a separate pin; this is simpler and I think it reads better.
 - **A megacity** is three times a city's reach and nothing more here. What it is in the game, in districts and towers, is World's and Art's to say.
 - **Roads are drawn where a route over land exists.** A place on another continent gets none, and the toy says how many are left out. Ports and bridges would be the game's answer.
@@ -148,7 +162,8 @@ Run it after any change to the toy. It fails if this page stops naming a setting
 
 ## Checked
 
-- `check.mjs`: 496 rows pass, on 191 planets.
+- `check.mjs`: 691 rows pass, on 223 planets.
 - What the rows hold: land is the share of the planet each "Land and sea" step asks for; mountains are the share of the land each "Mountains or plains" step asks for; "None" for polar ice, rivers, lakes, towns and roads means none; a cold planet has more cold land than a hot one, an arid one more desert, thick forest more trees; one, two, three to five and six or more continents are what the planet has, for realistic, winding and ring-shaped land, and many islands are many; winding land has more coast, a ring holds a sea, shattered land is cut and holds together; a planet that falls short of the number says so; volcano islands never join two continents; a range stands partly at the sea, partly between and partly well inland; on the globe east is to the right and a drag carries the land; the larger map has only the planet's own colours; ranges on east sides, west sides, along coasts and down the middle stand where they are asked; no ground open to building is water, ice, a peak or a river; no built-up ground or road lies in water or on ice; a planet that cannot hold what was asked says so; a held step never moves and a rolled one does; a planet code reads back as itself.
-- 30 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
+- 42 deliberate breaks of the toy were each caught by a failing row (a city allowed in a lake, a road over a lake and the ice, falling short in silence, a held step that moves, a mirrored globe, volcano islands joining two continents, a range at one fixed distance from the sea, and the rest).
+- The ice: a cap stands only at the poles asked for, and is ice over land and sea alike; a pole with no cap has no ice cap at all, keeps its land, and has sea ice that is solid inside and broken at its edge; no ice at all when polar ice is None; ice is never counted as a continent or an island; every older setting rolls as it did before the new one came; an older planet code is still read.
 - Seen in headless Chrome only, at 1400 by 1000.
