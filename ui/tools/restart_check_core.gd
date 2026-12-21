@@ -70,7 +70,7 @@ func _ready_game() -> bool:
 			if main == null or main.get("ui_hud") == null:
 				continue
 		hud = main.get("ui_hud")
-		if hud != null and main.get("host") != null and not main.host.loading() and i > 30:
+		if hud != null and main.get("host") != null and not main.host.loading() and not hud.is_loading() and i > 30:   # the HUD's loading screen answers every press, and the stepped build keeps it up after the host's load is done
 			return true
 	return false
 
