@@ -1,0 +1,966 @@
+diff --git a/data/fight/meet.json b/data/fight/meet.json
+new file mode 100644
+index 00000000..375745b9
+--- /dev/null
++++ b/data/fight/meet.json
+@@ -0,0 +1,32 @@
++{
++  "schema": "fight.meet/1",
++  "_note": "A sent body meets a building: Game Design's rulings-2026-12-19.md section 2 (a hit body is a projectile), the interface docs/architecture/projectile-meet.md, sim/core/meet.gd. The values are Combat's (docs/combat/pending/meet-values/meet.combat.json); the switch is Simulation's, and Tools' trial row for Orb's build",
++  "enabled": false,
++  "_enabled": "the one switch (S.meetOn; a setup may set its own \"meet\"). Off, every send meets buildings as before and a match is the same to the bit",
++  "glanceDeg": 40,
++  "_glanceDeg": "degrees: shallower than this to the face glances, at any energy (ricochet.json maxAngle)",
++  "along": 0.7,
++  "_along": "the speed along the face (and up it) goes on at this on a glance, a bounce or a stop (ricochet.json keep)",
++  "rebound": {
++    "fighter": 0.4,
++    "pack": 0.6
++  },
++  "_rebound": "the speed into the face comes back at this: a fighter, a broken pack body",
++  "floor": {
++    "fighter": 900,
++    "pack": 60
++  },
++  "_floor": "units a second into the face, unboosted, under which the body stops at the face. Fighter 900 is energy 1, a house's strength; pack 60, so the juggle's slow sends still rebound",
++  "embedFrom": 0.5,
++  "_embedFrom": "an embed needs energy from this share of the building's strength up to the strength (Game Design)",
++  "embedLine": 1500,
++  "_embedLine": "and this or more into the face, unboosted (Game Design, 3c312152b): houses never embed",
++  "hurt": {
++    "embed": 2,
++    "bounce": 1,
++    "glance": 1,
++    "throughPerStrength": 2,
++    "stop": 0
++  },
++  "_hurt": "an embed, a bounce and a glance hurt their multiplier x the speed into the face x 0.012 (the brunt's FIGHTER_DMG); a crash through throughPerStrength HP for each unit of strength the building took; a stop none. A broken pack body takes no hurt from a building"
++}
+diff --git a/docs/architecture/projectile-meet.md b/docs/architecture/projectile-meet.md
+index c6b75cb0..8d98b9e2 100644
+--- a/docs/architecture/projectile-meet.md
++++ b/docs/architecture/projectile-meet.md
+@@ -1,76 +1,114 @@
+-# A sent body meets a building: the one call (interface, Simulation, 2026-12-22)
++# A sent body meets a building: the one call (Simulation, 2026-12-22; as built in the projectiles park)
+ 
+ Game Design's `docs/design/rulings-2026-12-19.md` section 2, as amended 20 December (a5f2c10a and after): a body sent by a hit is a projectile. This note fixes the interface first, so World (the brunt), Encounter (the sends) and Simulation (the decision, the juggle, the cue) can build in parallel. Simulation's park follows the walls park.
+ 
+ ## The rule, as the call decides it
+ 
+-For a sent body meeting a standing building's face, with its velocity split into **into** the face (`vi`, toward the building, > 0), **along** it and **up**:
+-1. **Glance**, at any energy: the angle to the face under `glanceDeg` (40). Into comes back by the rebound, along goes on × `along` (0.7).
++For a sent body meeting a standing building's face, with its velocity split into **into** the face (`vi`, toward the building, > 0), **along** it and **up**. **Every speed is the unboosted one** (Combat): a launched flight's `spN` (its horizontal part over the launch's travel factor), never the screen speed; the juggle's arc speeds are already real.
++1. **Glance**, at any energy: the angle to the face under `glanceDeg` (40). Into comes back by the body's rebound, along goes on × `along` (0.7).
+ 2. Else **energy against strength:**
+    - energy `E = (speed / SimPower.speedUnit)²`, the body's whole speed at the hit;
+    - strength `s` = the brunt's mass for the building where it's struck (a house 1, a low tower 5, a tall tower 15, from `data/fight/power.json` `absorb`), less what it has taken (its marks, and the upper floors' share), from World.
+ 3. `E ≥ s`: **through.** The building takes `s`. The body flies on in its own direction at its speed × √(1 − s/E), into the next building on its path or the open air.
+-4. `s × embedFrom ≤ E < s` (`embedFrom` 0.5): **embed.** Held at the face for the lodge's seconds (World's `brunt.json`). The building takes `E`.
+-5. `E < s × embedFrom`: **bounce**, at any speed. Into comes back × the rebound (0.4 a fighter, 0.6 a broken pack body), along × 0.7. The building takes the energy the bounce lost (dented).
+-6. A bounce or glance whose speed into the face is under `stopInto` (300 units a second) comes back as 0: **stop**, along × 0.7. The run of bounces ends there.
++4. `E < s`, `E ≥ s × embedFrom` and `vi ≥ embedLine`: **embed.** Held at the face for the lodge's seconds (World's `brunt.json`). The building takes `E`.
++5. Otherwise below the strength: **bounce.** Into comes back × the body's `rebound` (0.4 a fighter, 0.6 a broken pack body), along × `along`. The building takes the energy the bounce lost (dented).
++6. A bounce or glance whose speed into the face is under the body's `floor` comes back as 0: **stop**, along × `along`. The run of bounces ends there.
++
++**Two readings of the embed, one formula.** Game Design's committed §2 embeds from half the strength up to the strength, at any speed (`embedFrom` 0.5, `embedLine` 0). Combat's numbers note (`docs/combat/pending/ballistic-numbers/`) embeds below the strength at 1,500 or more into the face (`embedFrom` 0, `embedLine` 1,500). The data picks; the code reads both.
+ 
+ The 1,500 line no longer decides a building meeting. Free bodies (walking, flying, dashing, backed against a wall, the burst's shove) never call this: the walls stop them (ADR 0015, `docs/architecture/walls.md`).
+ 
+ ## The calls
+ 
+-**`SimMeet.decide(S, f, b, y, vi, va, vu, by) -> Dictionary`**: pure, writes nothing.
+-- `f`: the sent body; its kind gives the rebound. `b`: the building; `y`: the hit's height (the floors it covers).
+-- `vi, va, vu`: speed into the face (> 0), along it in the strip, and up (units a second). `by`: the sender, for its tier.
++**`SimMeet.decide(S, f, b, y, vi, vp, by) -> Dictionary`**: pure, writes nothing.
++- `f`: the sent body; its kind gives the rebound and the floor. `b`: the building; `y`: the hit's height (the floors it covers).
++- `vi`: the speed into the face (> 0). `vp`: the speed in the face's plane (along it and up together). Units a second, unboosted. `by`: the sender, for its tier.
+ - Returns:
+   - `outcome`: "glance", "through", "embed", "bounce" or "stop";
+-  - `vi`, `va`, `vu`: the velocity out, in the same frame (vi < 0 is away from the face; 0 for embed and stop);
++  - how the caller builds the velocity out: `throughMul` (through: the whole velocity times it, its way held), or `away` (the speed back off the face, along its normal: 0 for embed and stop) and `alongMul` (the part in the face's plane times it);
+   - `E`, `s`, `ratio` (`E / s`), `k` (speed into the face in), `speedIn`, `speedOut`;
+   - `lost`: the energy the building takes;
+   - `hold`: an embed's seconds, 0 otherwise.
+ 
+-**`SimMeet.meet(S, f, b, y, vi, va, vu, by, side) -> Dictionary`**: the same decision, applied.
+-- It asks World to take the energy off the building (`WorldBrunt.take`, below).
+-- It counts the body's run of throughs this flight, sends the `building_hit` cue, and returns the decision.
+-- The caller moves the body: a flight goes on with the velocity out (through, glance, bounce), held at the face for `hold` (embed), or dead along the face (stop).
++**`SimMeet.meet(S, f, b, y, vi, vp, by, side, x, z) -> Dictionary`**: the same decision, applied.
++- It asks World to take the energy off the building (`WorldBrunt.take`, below), and adds what it took to the building's `taken`.
++- It hurts the body by the outcome (Combat): an embed `hurt.embed` (2) × `k` × 0.012; a bounce or glance `hurt.bounce` or `hurt.glance` (1) × `k` × 0.012; a crash through `hurt.throughPerStrength` (2) HP for each unit of strength the building took; a stop 0. 0.012 is the brunt's `FIGHTER_DMG`. A broken pack body takes no hurt from a building.
++- It counts the body's run of throughs this flight, sends the `building_hit` event, and returns the decision. A building gone through is on the flight's list (`Fighter.splashed`, the brunt's own), so the next steps of the same flight pass it.
++- It touches no body. The caller moves it: a flight goes on with the velocity out (through, glance, bounce) or dead along the face (stop). On an embed the caller holds it for `hold`: World's launched flight by `WorldBrunt.holdBody(S, f, hold)` (body-only: stun and the face's depth), the juggle by its own state.
+ 
+ **Callers:**
+ - **World**, the launched flight (`WorldBrunt.checkHit` / `hit`): at every building on the path (B2 lifted), not only the aimed one.
+ - **Simulation**, the juggle (`SimJuggle._walls`): its dead stop at the face goes.
+ - **Encounter**, every other send (`walls-sends`: knocks, recoils, pops, Pile-On's sends) where it meets a face.
+ 
++## What a building keeps: `taken` (Simulation's park, the core's state)
++
++Each building keeps a running `taken` (Game Design, rulings-2026-12-19 section 2): the energy it has absorbed, in the same units as `E` and the strength, so 2 to 3 embeds or 3 to 4 hard bounces fell a low tower.
++- It's a float on `SimState.Building`, a per-tick field like `hp`, `marks` and `wear`: an `S.bTaken` array in the building hold, `Building.taken` reading it when bound, and "taken" in `Building.TICK`, so snapshots and rollback copy it.
++- It's hashed only when it isn't 0 (as `marks` is), so a match with the meet off hashes as before. `pristine` counts it.
++- `SimMeet.meet` adds to it (what each meeting cost the building). The decision's strength is `WorldBrunt.strength` less it, never below 0. **For World:** on the meet path, `taken` replaces the marks' weakening, so `strength` should leave the marks out with the meet on, or a repeat counts twice. With the meet off, marks stand as today. When it reaches the building's whole mass, World's fall rule fells it.
++
+ ## What World provides (its grant, on `sim/world/brunt.gd`)
+ 
+ - **`WorldBrunt.strength(S, b, y) -> float`**: the mass to beat at height y (`massOf × _memory × _upperMass` share, the crown floor), as `_outcomePower` reads it today. Pure.
+ - **`WorldBrunt.take(S, f, b, y, outcome, lost)`**: the building takes `lost`. It runs the floors, punch, pancake, crack, dent and its marks, the fall rule for a holed building, its debris and dust, as the brunt's own hit does today. It doesn't move the body.
+-- **`WorldBrunt.lodgeSecs() -> float`**: an embed's hold (`brunt.json`).
++- **`WorldBrunt.lodgeSecs(tier) -> float`**: an embed's hold (`brunt.json`).
++- **`WorldBrunt.holdBody(S, f, seconds)`**: holds a launched body at the face, always body-only (its stun and the face's depth). The meet path never reads `lodgeHold`, `wallStop` or `wallDepthHold`, so with meet off nothing changes.
+ - **`WorldBrunt.strengthClass(b) -> int`**: 0 a house, 1 a low tower, 2 a tall tower (`sizeClass`).
+ - **B2 lifted:** the launched flight meets any standing building its swept body meets on the path.
+ 
+-## The cue: `building_hit` (SimFx.cue, one per meeting)
++## The event: `building_hit` (one in `S.out.fx` per meeting)
+ 
+-Audio, Animation, VFX and Camera all read it. Kind `building_hit`, with `actor` the sent body and these fields:
++Audio, Animation, VFX and Camera all read it: an event of type `building_hit`, with `actor` the sent body's slot, `b` the building's index, and these fields:
+ 
+ | Field | What |
+ | :--- | :--- |
+-| `outcome` | glance, through, embed, bounce, stop |
+-| `k` | speed into the face in, units a second |
+-| `speedIn`, `speedOut` | the body's whole speed before and after |
+-| `ratio` | `E / s` |
++| Field (FxEvent) | What |
++| :--- | :--- |
++| `text` | the outcome: glance, through, embed, bounce, stop |
++| `k` | the speed into the face, coming in, units a second |
++| `spd`, `spdOut` | the body's whole speed before and after |
++| `amount` | the ratio `E / s` |
+ | `tier` | the sender's tier (1 to 4; the power model's level as a tier) |
+-| `side` | the face met: "end" (across the line), "front" or "back" (with depth), "top" |
+-| `n` | the place in this flight's run of throughs: 1 for the first building gone through |
+-| `class` | the building's strength class: 0 a house, 1 a low tower, 2 a tall tower |
+-| `hold` | an embed's hold, seconds (0 otherwise) |
++| `side` | the face met: "end" (across the line), "front" or "back" (with depth) |
++| `n` | the place in this flight's run of throughs: 1 for the first building gone through, 0 otherwise |
++| `cls` | the building's strength class: 0 a house, 1 a low tower, 2 a tall tower |
++| `dur` | an embed's hold, seconds (0 otherwise) |
+ | `x`, `y`, `z` | where on the face |
+ 
+-It's a cue: nothing in it is hashed or read back by the sim.
++It's an event for the readers: the sim reads nothing back from it. A body coming down onto a roof lands, as today; it isn't a face meeting.
+ 
+ ## The switch and the data (Simulation's park)
+ 
+-- **`data/fight/meet.json`** (new, Simulation's file): `enabled` (off on main; a trial row for Orb's build, Tools'), `glanceDeg` 40, `along` 0.7, `rebound` {fighter 0.4, pack 0.6}, `stopInto` 300, `embedFrom` 0.5. These are first values: Combat's to tune, Game Design's to rule.
++- **`data/fight/meet.json`** (new, Simulation's file), with Combat's key names:
++  - `enabled` (off on main; a trial row for Orb's build, Tools');
++  - `glanceDeg` 40 and `along` 0.7;
++  - `rebound` {`fighter` 0.4, `pack` 0.6} and `floor` {`fighter` 900, `pack` 60}, the speed into the face under which it stops;
++  - `embedFrom` and `embedLine` (above);
++  - `hurt` {`embed` 2, `bounce` 1, `glance` 1, `throughPerStrength` 2, `stop` 0}.
++
++  Combat parks the values; Game Design rules the embed's reading. `maxInRow` 2 stays for pack bodies (the juggle's own, `ricochet.json`).
+ - **Off, every send meets buildings as today:** the brunt's ladder, the juggle's stop, Encounter's walls-sends. A match is then the same to the bit.
+ - **Its schema** is Tools' grant, with its cases and fixture.
+ 
++## As built (Simulation's park)
++
++- **`sim/core/meet.gd`** (`SimMeet`): `decide`, `meet`, the data (`data/fight/meet.json`, Combat's values) and the switch (`S.meetOn`, from the data or the setup's "meet"). `SimMeet.blind` (tests only) makes every building unbreakable, for `meet_check`'s negative control.
++- **The juggle** (`SimJuggle._walls`, with the meet on): a face its arc meets goes through `SimMeet.meet`.
++  - Through: the arc goes on from the face at the speed left, and passes that building for the rest of the send (`JugState.passed`).
++  - Embed: held at the face (`JugState.hold`, ticks), then down.
++  - Otherwise: back off the face at its speed and along it at `along`. The juggle's run of rebounds still ends at `ricochet.json` `maxInRow`.
++  - A juggled body's sender isn't kept, so its tier reads as 1.
++- **The state, hashed only with the meet on:** `Fighter.meetRun`, `JugState.hold` and `JugState.passed`. A building's `taken` is hashed when it isn't 0. Off, a match is the same to the bit.
++- **`sim/core/tools/meet_check.gd`:**
++  - the decision for a fighter and a broken pack body;
++  - applied: the hurt, `taken`, a repeat embed going through, the event's fields, the run;
++  - a juggled body crashing through a house and stopping under the floor;
++  - at a tall tower: past the run's `maxInRow` a bounce sends it no way back, and a body coming down onto the roof lies there with no meeting;
++  - no event with the meet off;
++  - its negative control (unbreakable buildings).
++- **`juggle_check`'s building rows** (the plain stop, the ricochet line, the roof) are the meet-off rule, so they run with `S.meetOn` false whatever the data says. With the meet on, one building would keep what each row took, and the rows would weaken it row by row (Orb's state may turn it on).
++
+ ## Order
+ 
+ Simulation's park (SimMeet, the data, the juggle, the cue) lands first. It's written against World's four calls, and its check stubs them until World's grant lands with it or right after. World's B2 and Encounter's walls-sends re-cut route their sends through `SimMeet.meet`.
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 7350dbce..c8535266 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -106,6 +106,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 	out.append(S.depthOn)   # fight lanes (L0)
+ 	if S.wallsOn:   # ADR 0015, buildings collide: only when on, so a match with it off hashes as before
+ 		out.append(true)
++	if S.meetOn:   # the projectile meeting: only when on
++		out.append(2.0)
+ 	if S.powerOn:   # one energy model (on in the data since sprint A1): only when on, so a match with it off hashes as before
+ 		out.append(S.powerFlat)
+ 		out.append(S.powerTravel)
+@@ -216,6 +218,12 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 					_obj(out, f.jug, SimJuggle.HASHED)
+ 				else:
+ 					out.append(-1.0)
++		if S.meetOn:   # the projectile meeting: only when on, so a match with it off hashes as before
++			out.append(float(f.meetRun))
++			if f.jug != null:
++				out.append(float(f.jug.hold))
++				for v in f.jug.passed:
++					out.append(float(v))
+ 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
+ 			_obj(out, f.kik, SimKick.HASHED)
+ 			out.append(S.kickInstant); out.append(float(S.kickClimb))
+@@ -295,6 +303,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 		var mk: int = S.bMarks[i] if bound else b.marks
+ 		if mk != 0:
+ 			out.append(float(mk))   # World: repeats escalate (only with brunt.json repeatMarks above 0)
++		var tk: float = S.bTaken[i] if bound else b.taken
++		if tk != 0.0:
++			out.append(tk)   # the projectile meeting: what it has absorbed (only ever set with the meet on)
+ 	if S.bFirst > 0:
+ 		out.append(freePop)
+ 	out.append(1.0 if S.contactOn else 0.0)   # World's ground contact (G2)
+@@ -445,7 +456,7 @@ static func hashValues(vals: Array) -> String:
+ ## A building as it was laid, by the fields that change in a match, but for its people: the hash adds those up.
+ static func pristine(S: SimState, i: int) -> bool:
+ 	var g = S.bG[i]
+-	return S.bHp[i] == g.maxhp and S.bAlive[i] != 0 and S.bFmask[i] == (1 << int(g.floors)) - 1 and S.bWear[i] == 0 and S.bFled[i] == 0.0 and S.bMarks[i] == 0 and S.bFdmg[i].is_empty()
++	return S.bHp[i] == g.maxhp and S.bAlive[i] != 0 and S.bFmask[i] == (1 << int(g.floors)) - 1 and S.bWear[i] == 0 and S.bTaken[i] == 0.0 and S.bFled[i] == 0.0 and S.bMarks[i] == 0 and S.bFdmg[i].is_empty()
+ 
+ 
+ static func stateHash(S: SimState) -> Dictionary:
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+index 816b04d3..4b772a8c 100644
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -84,6 +84,10 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
+ 	j.rebounds = 0
+ 	j.bounce = maxf(0.0, float(o.get("bounce", 0.0)))
+ 	j.byKeys = ""
++	if S.meetOn:   # the projectile meeting: a new flight, its own run and its own buildings passed
++		j.hold = 0
++		j.passed = PackedInt32Array()
++		f.meetRun = 0
+ 	if vx != 0.0:
+ 		j.way = 1.0 if vx > 0.0 else -1.0
+ 	elif j.sends == 1:
+@@ -218,7 +222,57 @@ static func _surface(S: SimState, x: float, y: float, z: float) -> float:
+ 	return maxf(WorldStructures.standingAt(S, x, y, z).y, WorldWater.surfaceAt(S, x))
+ 
+ 
++## The projectile meeting at a face the arc met (S.meetOn): SimMeet decides and applies it, and the arc goes on from the face by
++## what it returns. Through: on its way at the speed left, past this building. Embedded: held at the face, then down. Otherwise
++## the part in the face's plane at alongMul and away from the face at its speed back; the juggle's own run of rebounds still ends
++## at ricochet.json maxInRow (Combat: a broken pack body's), as a stop. A juggled body's sender isn't kept: tier 1.
++static func _meet(S: SimState, f, j, hr: Dictionary, vx: float, vy: float, vz: float) -> void:
++	var nx: float = float(hr.get("nx", 0.0))
++	var nz: float = float(hr.get("nz", 0.0))
++	var nl: float = sqrt(nx * nx + nz * nz)
++	if nl <= 0.0:
++		nx = -1.0 if vx > 0.0 else 1.0
++		nz = 0.0
++	else:
++		nx /= nl
++		nz /= nl
++	var dn: float = vx * nx + vz * nz   # (the face's normal points out of it: into the face is dn < 0)
++	var vi: float = maxf(0.0, -dn)
++	var px: float = vx - dn * nx
++	var pz: float = vz - dn * nz
++	var vp: float = sqrt(px * px + vy * vy + pz * pz)
++	var b = S.buildings[int(hr.b)]
++	var d: Dictionary = SimMeet.meet(S, f, b, f.y, vi, vp, null, String(hr.face), f.x, f.z)
++	match String(d.outcome):
++		"through":
++			j.passed.append(int(hr.b))
++			var m: float = float(d.throughMul)
++			_arc(S, f, j, vx * m, vy * m, vz * m, false)
++		"embed":
++			j.hold = int(ceil(float(d.hold) * 60.0))
++			j.rebounds = _ricRow()
++			_arc(S, f, j, 0.0, 0.0, 0.0, false)
++			f.spin = 0.0
++		_:
++			var am: float = float(d.alongMul)
++			var away: float = float(d.away)
++			if away > 0.0:
++				j.rebounds += 1
++				if j.rebounds > _ricRow():
++					away = 0.0   # the run of rebounds ends (ricochet.json maxInRow)
++			_arc(S, f, j, px * am + nx * away, vy * am, (pz * am + nz * away) if S.depthOn else 0.0, false)
++			if j.vx != 0.0:
++				j.way = 1.0 if j.vx > 0.0 else -1.0
++			if away > 0.0:
++				f.spin = -f.spin * float(SimMeet.byKind("rebound", f, 0.6))   # the tumble turns back
++
++
+ static func _air(S: SimState, f, j, dt: float) -> void:
++	if j.hold > 0:   # the projectile meeting: embedded at the face, held there until the hold ends, then down
++		j.hold -= 1
++		f.vx = 0.0
++		f.vy = 0.0
++		return
+ 	if j.left <= 0 and j.k < 1.0:
+ 		j.k = 1.0   # the hang is spent: its forecast landing has passed in the air (a rebound or a stop sent it a longer way, off a cliff), so it falls on at real pace; the path is the same, only the clock
+ 	var t1: float = j.tau + dt * j.k
+@@ -257,7 +311,7 @@ static func _air(S: SimState, f, j, dt: float) -> void:
+ static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float) -> bool:
+ 	var body: Array = WorldLanes.body()
+ 	var list: Array = WorldStructures.along(S, f.x, nx, body[0] + 64.0)
+-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))   # RL-243: a barred landmark is passed
++	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not (S.meetOn and j.passed.has(i)))   # RL-243: a barred landmark is passed (and, meeting on, one this send went through)
+ 	if list.is_empty():
+ 		return false
+ 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, nx, ny, nz, body[0], body[1], body[2], true)
+@@ -277,6 +331,9 @@ static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float
+ 	if f.y < sfc:   # the ground came first, before the face: it lands at the face's foot, never a tick under its floor (Animation's find, 2026-12-21)
+ 		_land(S, f, j, f.x, sfc, f.z, vxh)
+ 		return true
++	if S.meetOn and String(hr.face) != "bottom":   # the projectile meeting (sim/core/meet.gd): one rule for every sent body
++		_meet(S, f, j, hr, vxh, vyh, vzh)
++		return true
+ 	var sp: float = sqrt(vxh * vxh + vyh * vyh + vzh * vzh)
+ 	var nxh: float = float(hr.get("nx", 0.0))
+ 	var nzh: float = float(hr.get("nz", 0.0))
+diff --git a/sim/core/meet.gd b/sim/core/meet.gd
+new file mode 100644
+index 00000000..7c1d9740
+--- /dev/null
++++ b/sim/core/meet.gd
+@@ -0,0 +1,179 @@
++class_name SimMeet
++extends RefCounted
++## A sent body meets a building's face: Game Design's rulings-2026-12-19.md section 2 (a hit body is a projectile), as amended on
++## 20 December (3c312152b); the interface is docs/architecture/projectile-meet.md. One rule for every sent body: a launched flight
++## (World's brunt), a juggled send (SimJuggle) and every other send (Encounter's). Free bodies never come here: the walls stop them.
++##
++## decide: pure. The angle to the face first (a glance, at any energy), then the body's energy against the building's strength:
++## through (energy at or above it), an embed (from embedFrom of it up, and embedLine or more into the face), a bounce (above the
++## body's floor into the face), or a stop. meet: the same decision applied to the building (World's take), the body's hurt and
++## the building_hit event; it moves no body, and the caller flies it on by what it returns. A building keeps what it takes
++## (Building.taken): the strength a later meeting has to beat is the brunt's less it.
++##
++## Every speed is unboosted: a launched flight's spN, the juggle's arc speeds as they are. The switch is data/fight/meet.json
++## "enabled" (off), or a setup's "meet"; S.meetOn for the match. Off, nothing here runs and a match is the same to the bit.
++## Float64, the sim's own trig, no draw from S.rng.
++
++const FILE: String = "res://data/fight/meet.json"
++
++static var _d = null
++static var _hash: String = ""
++static var _errors: Array = []
++static var _on: bool = false
++static var blind: int = 0   # tests only (meet_check --negative-control): 1, every building unbreakable (no through, no embed)
++
++
++static func _ensure() -> void:
++	if _d != null:
++		return
++	_errors = []
++	var j = JSON.parse_string(FileAccess.get_file_as_string(FILE)) if FileAccess.file_exists(FILE) else null
++	if not (j is Dictionary):
++		_err("data/fight/meet.json is missing or not valid JSON")
++		j = {}
++	_d = j
++	var h := SimHash.Hasher.new()
++	h.text("meet")
++	FighterData._canon(h, j)
++	_hash = h.hex()
++	if j.get("schema", "") != "fight.meet/1":
++		_err("schema: expected fight.meet/1, got " + str(j.get("schema", "")))
++	var on = j.get("enabled", false)
++	if not (on is bool):
++		_err("enabled: must be true or false, got " + str(on))
++	_on = on is bool and on
++
++
++static func _err(msg: String) -> void:
++	_errors.append(msg)
++	push_error("SimMeet: " + msg)
++
++
++## The data's switch. A match's setup may set its own ("meet": true or false).
++static func enabled() -> bool:
++	_ensure()
++	return _on
++
++
++static func dataHash() -> String:
++	_ensure()
++	return _hash
++
++
++static func errors() -> Array:
++	_ensure()
++	return _errors
++
++
++## For a match about to start (SimCore.newMatch).
++static func onFor(setup: Dictionary) -> bool:
++	return setup.get("meet", enabled()) == true
++
++
++static func num(k: String, dflt: float) -> float:
++	_ensure()
++	var v = _d.get(k, dflt)
++	return float(v) if (v is float or v is int) else dflt
++
++
++## A number by the body's kind (the rebound, the floor): a broken pack body's, or a fighter's.
++static func byKind(k: String, f, dflt: float) -> float:
++	_ensure()
++	var g = _d.get(k, {})
++	var v = g.get("pack" if isPack(f) else "fighter", dflt) if g is Dictionary else dflt
++	return float(v) if (v is float or v is int) else dflt
++
++
++static func hurtMul(k: String) -> float:
++	_ensure()
++	var g = _d.get("hurt", {})
++	var v = g.get(k, 0.0) if g is Dictionary else 0.0
++	return float(v) if (v is float or v is int) else 0.0
++
++
++## A pack body (the horde's, not a seat): sent, it's a broken one.
++static func isPack(f) -> bool:
++	return f.hd != null and f.hd.kind != 0
++
++
++## The meeting of sent body f with building b at height y (the floors it covers), coming in at vi into the face (> 0) and vp in the
++## face's plane (along it and up together), units a second, unboosted; by sent it. Writes nothing. The velocity out is built by the
++## caller: through, the whole velocity × throughMul (its way held); otherwise the part in the face's plane × alongMul and the face's
++## outward normal × away.
++static func decide(S: SimState, f, b, y: float, vi: float, vp: float, by) -> Dictionary:
++	vi = maxf(0.0, vi)
++	vp = maxf(0.0, vp)
++	var sp: float = sqrt(vi * vi + vp * vp)
++	var u: float = maxf(SimPower.speedUnit, 1.0)
++	var E: float = (sp / u) * (sp / u)
++	var s: float = INF if blind == 1 else maxf(WorldBrunt.strength(S, b, y) - b.taken, 1.0e-9)   # the mass to beat there, less what the building has already absorbed (rulings section 2: it keeps what it takes)
++	var along: float = num("along", 0.7)
++	var reb: float = byKind("rebound", f, 0.4)
++	var flo: float = byKind("floor", f, 900.0)
++	var tier: float = WorldBrunt.tierOf(by, f) if by != null else 1.0
++	var out: Dictionary = {"outcome": "", "throughMul": 0.0, "away": 0.0, "alongMul": along, "E": E, "s": s, "ratio": E / s,
++		"k": vi, "speedIn": sp, "speedOut": 0.0, "lost": 0.0, "hold": 0.0, "tier": tier, "cls": WorldBrunt.strengthClass(b)}
++	var t: float = SimDetMath.sin(num("glanceDeg", 40.0) * SimMathx.PI / 180.0) / maxf(SimDetMath.cos(num("glanceDeg", 40.0) * SimMathx.PI / 180.0), 1.0e-9)
++	if vi < vp * t:   # shallower than glanceDeg to the face: a glance, at any energy
++		out.outcome = "glance"
++		out.away = vi * reb if vi >= flo else 0.0
++	elif E >= s:
++		out.outcome = "through"
++		out.throughMul = sqrt(1.0 - s / E)
++		out.alongMul = 0.0
++		out.speedOut = sp * float(out.throughMul)
++		out.lost = s
++		return out
++	elif E >= s * num("embedFrom", 0.5) and vi >= num("embedLine", 1500.0):
++		out.outcome = "embed"
++		out.alongMul = 0.0
++		out.lost = E
++		out.hold = WorldBrunt.lodgeSecs(tier)
++		return out
++	elif vi >= flo:
++		out.outcome = "bounce"
++		out.away = vi * reb
++	else:
++		out.outcome = "stop"
++		out.away = 0.0
++	var vo: float = sqrt(float(out.away) * float(out.away) + vp * along * vp * along)
++	out.speedOut = vo
++	out.lost = maxf(0.0, E - (vo / u) * (vo / u))
++	return out
++
++
++## The meeting applied: the building takes what it lost (World), the body is hurt by the outcome (Combat's: a broken pack body takes
++## none), its run of throughs counts on, and the building_hit event goes out. It moves no body. side: "end", "front" or "back";
++## (x, z) where on the face, at height y.
++static func meet(S: SimState, f, b, y: float, vi: float, vp: float, by, side: String, x: float, z: float) -> Dictionary:
++	var d: Dictionary = decide(S, f, b, y, vi, vp, by)
++	if float(d.lost) > 0.0:
++		WorldBrunt.take(S, f, b, y, String(d.outcome), float(d.lost))
++		b.taken += float(d.lost)   # the building keeps what it took (World's strength and fall rule read it)
++	if not isPack(f):
++		var amt: float = 0.0
++		match String(d.outcome):
++			"through":
++				amt = hurtMul("throughPerStrength") * float(d.s)
++			"embed", "bounce", "glance":
++				amt = hurtMul(String(d.outcome)) * float(d.k) * WorldBrunt.FIGHTER_DMG
++		if amt > 0.0:
++			SimDamage.hurt(S, f, amt, by)
++	f.meetRun = f.meetRun + 1 if String(d.outcome) == "through" else 0
++	var e := SimFx._ev(S, "building_hit")
++	e.actor = float(S.fighters.find(f))
++	e.b = float(b.idx)
++	e.text = String(d.outcome)
++	e.k = float(d.k)
++	e.spd = float(d.speedIn)
++	e.spdOut = float(d.speedOut)
++	e.amount = float(d.ratio)
++	e.tier = float(d.tier)
++	e.side = side
++	e.n = f.meetRun
++	e.cls = int(d.cls)
++	e.dur = float(d.hold)
++	e.x = x
++	e.y = y
++	e.z = z
++	return d
+diff --git a/sim/core/replay.gd b/sim/core/replay.gd
+index 4c964feb..38c5e545 100644
+--- a/sim/core/replay.gd
++++ b/sim/core/replay.gd
+@@ -251,6 +251,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
+ 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
+ 	if SimStage.fightsOf(setup) == 2 and setup.get("rings", SimRings.enabled()) == true:   # two rings: data/fight/rings.json, only for a match of two fights with them on
+ 		h.text(SimRings.dataHash())
++	if setup.get("meet", SimMeet.enabled()) == true:   # the projectile meeting: data/fight/meet.json, only for a match with it on
++		h.text(SimMeet.dataHash())
+ 	if SimDepth.enabled() or setup.get("walls", SimDepth.walls()) == true:   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it), or with the walls on (ADR 0015: the contact reads its margin)
+ 		h.text(SimDepth.dataHash())
+ 	if setup.has("boons"):   # the run's rare boons: data/fight/boons.json, only for a setup that names one
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index c7e32258..6963ec30 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -283,6 +283,7 @@ static func _mSetupsA(J: MatchJob) -> void:
+ 	SimKick.setup(S, setup)
+ 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
+ 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
++	S.meetOn = SimMeet.onFor(setup)   # the projectile meeting: data/fight/meet.json, or the setup's "meet" (sim/core/meet.gd)
+ 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
+ 	J.phase = 4
+ 
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 1d9f3df7..3e5f5dc8 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -64,6 +64,7 @@ var bMarks := PackedInt64Array()
+ var bFled := PackedFloat64Array()
+ var bPopAlive := PackedFloat64Array()
+ var bWear := PackedFloat64Array()
++var bTaken := PackedFloat64Array()   # the projectile meeting (sim/core/meet.gd): what each building has absorbed, in energy units; 0 untouched
+ var bX := PackedFloat64Array()      # a field world's poses, by index (SimSwing): empty on every other world, where a building's x and z are its record's. Derived from the frame and the plan: not hashed
+ var bZ := PackedFloat64Array()
+ var bJ := PackedFloat64Array()      # ... and each one's footprint as drawn, four numbers: the first frame's strip axes at it, in the line as it is now (SimBox.footAt, set with the pose). Derived: not hashed
+@@ -94,6 +95,7 @@ var dashOn: bool = false              # ... LT held is fast at any range: power.
+ var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
+ var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
+ var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
++var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
+ var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
+ var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): data/fight/horde.json flight.enabled, or the setup's "hordeFlight", in a horde match only; off
+ var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
+@@ -158,7 +160,7 @@ func bindStructures(fresh: bool = false) -> void:
+ 	var bs: Array = []
+ 	bs.resize(n)
+ 	h.hp.resize(n); h.alive.resize(n); h.fmask.resize(n); h.fdmg.resize(n); h.marks.resize(n)
+-	h.fled.resize(n); h.popAlive.resize(n); h.wear.resize(n); h.g.resize(n)
++	h.fled.resize(n); h.popAlive.resize(n); h.wear.resize(n); h.taken.resize(n); h.g.resize(n)
+ 	for i in range(n):
+ 		var b: Building = buildings[i]
+ 		var o: Building = b
+@@ -168,7 +170,7 @@ func bindStructures(fresh: bool = false) -> void:
+ 			o = Building.new()
+ 			o.g = b.g
+ 		h.hp[i] = b.hp; h.alive[i] = 1 if b.alive else 0; h.fmask[i] = b.fmask; h.fdmg[i] = b.fdmg; h.marks[i] = b.marks
+-		h.fled[i] = b.fled; h.popAlive[i] = b.popAlive; h.wear[i] = b.wear; h.g[i] = b.g
++		h.fled[i] = b.fled; h.popAlive[i] = b.popAlive; h.wear[i] = b.wear; h.taken[i] = b.taken; h.g[i] = b.g
+ 		o._h = h
+ 		o._i = i
+ 		bs[i] = o
+@@ -196,7 +198,7 @@ func bindStructures(fresh: bool = false) -> void:
+ 	tBound = ts
+ 	hold = h
+ 	bHp = h.hp; bAlive = h.alive; bFmask = h.fmask; bFdmg = h.fdmg; bMarks = h.marks
+-	bFled = h.fled; bPopAlive = h.popAlive; bWear = h.wear; bG = h.g
++	bFled = h.fled; bPopAlive = h.popAlive; bWear = h.wear; bTaken = h.taken; bG = h.g
+ 	tAlive = h.tAlive; tBurn = h.tBurn; tG = h.tG
+ 
+ 
+@@ -254,7 +256,7 @@ func afterRestore() -> void:
+ 	var h: Hold = hold
+ 	var gSame: bool = h.g == bG and h.tG == tG   # the records' g are the hold's (an engine compare of references)
+ 	h.hp = bHp; h.alive = bAlive; h.fmask = bFmask; h.fdmg = bFdmg; h.marks = bMarks
+-	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.g = bG
++	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.taken = bTaken; h.g = bG
+ 	h.tAlive = tAlive; h.tBurn = tBurn; h.tG = tG
+ 	h.bX = bX; h.bZ = bZ; h.bJ = bJ
+ 	if h.moved:
+@@ -287,7 +289,7 @@ func _rebuildRecords() -> void:
+ 		var o := Building.new()
+ 		o.g = bG[i]
+ 		o._hp = bHp[i]; o._alive = bAlive[i] != 0; o._fmask = bFmask[i]; o._fdmg = bFdmg[i]; o._marks = bMarks[i]
+-		o._fled = bFled[i]; o._popAlive = bPopAlive[i]; o._wear = bWear[i]
++		o._fled = bFled[i]; o._popAlive = bPopAlive[i]; o._wear = bWear[i]; o._taken = bTaken[i]
+ 		bs.append(o)
+ 	var ts: Array = []
+ 	for i in range(trees.size()):
+@@ -317,6 +319,7 @@ class Hold:
+ 	var fled := PackedFloat64Array()
+ 	var popAlive := PackedFloat64Array()
+ 	var wear := PackedFloat64Array()
++	var taken := PackedFloat64Array()
+ 	var g: Array = []
+ 	var tAlive := PackedByteArray()
+ 	var tBurn := PackedFloat64Array()
+@@ -577,7 +580,7 @@ class Crater:
+ ## fields (a record a world's generation or a tool makes). Every field reads and writes as a field of the building, as
+ ## before. The record itself is shared by every rollback snapshot of the state (net/snapshot.gd reads SNAPSHOT).
+ class Building:
+-	const TICK: Array = ["hp", "alive", "fmask", "fdmg", "marks", "fled", "popAlive", "wear"]
++	const TICK: Array = ["hp", "alive", "fmask", "fdmg", "marks", "fled", "popAlive", "wear", "taken"]
+ 	const SNAPSHOT: Dictionary = {"shared": true}
+ 	var g: BuildingGen = SimState._b0   # the generation fields (shared, copy on write)
+ 	var _h: Hold = null       # the hold it is bound to (null: not bound, its fields are its own)
+@@ -590,6 +593,7 @@ class Building:
+ 	var _fled: float = 0.0
+ 	var _popAlive: float = 0.0
+ 	var _wear: float = 0.0
++	var _taken: float = 0.0
+ 	var district: int:          # D1: the district it stands in (index over all settlements), set at generation
+ 		get: return g.district
+ 		set(v): _w().district = v
+@@ -689,6 +693,11 @@ class Building:
+ 		set(v):
+ 			if _h == null: _wear = v
+ 			else: _h.wear[_i] = v
++	var taken: float:          # the projectile meeting (SimMeet adds what each meeting cost it; World's strength reads it): energy units, 0 untouched
++		get: return _taken if _h == null else _h.taken[_i]
++		set(v):
++			if _h == null: _taken = v
++			else: _h.taken[_i] = v
+ 
+ 	func _w() -> BuildingGen:
+ 		if g.sealed:
+@@ -933,6 +942,9 @@ class FxEvent:
+ 	var pop: float = 0.0         # slide: civilians it killed
+ 	var b: float = -1.0          # evacuate, building_fall: the building's index
+ 	var dest: float = -1.0       # evacuate: the building the people ran to (-1: out of the district for good)
++	var spdOut: float = 0.0      # building_hit: the body's whole speed after the meeting (spd: before)
++	var side: String = ""       # building_hit: the face met, "end", "front" or "back"
++	var cls: int = -1           # building_hit: the building's strength class, 0 a house, 1 a low tower, 2 a tall tower
+ 	var cx: float = 0.0          # evacuate, building_fall: the event's x (the crowd flees from it; the ripple starts there)
+ 	var reason: String = ""      # evacuate: "budget", "ceiling" or "flight"
+ 	var mode: String = ""        # building_fall: "implode" or "burst"
+@@ -1176,6 +1188,8 @@ class JugState:
+ 	var bounce: float = 0.0  # units: the first landing's hop still to come, 0 for none
+ 	var way: float = 1.0     # the way along the line it last flew
+ 	var byKeys: String = ""  # a slam's slammer, the crater's cause
++	var hold: int = 0        # the projectile meeting (S.meetOn): ticks an embedded body is still held at the face
++	var passed := PackedInt32Array()   # ... the buildings this send has gone through, which its arc then passes
+ 
+ 
+ ## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.
+@@ -1346,6 +1360,7 @@ class Fighter:
+ 	var vz: float = 0.0              # D1: his velocity in depth that the cap holds (the director's drift: a push, the carry, the ease home), units a second. Hashed only with depth on
+ 	var vzX: float = 0.0             # D1: his velocity in depth that the cap does not hold (depth.json capExempt: a shove, a sidestep; a drop). Hashed only with depth on
+ 	var zWay: bool = false           # L0: a depth waypoint is armed for this flight whether or not it is aimed (aimX0, aimZ0, aimZ1, aimD)
++	var meetRun: int = 0             # the projectile meeting (sim/core/meet.gd): this flight's run of buildings gone through (building_hit's n)
+ 	var splashed := PackedInt32Array()   # buildings already splashed by this launch (at most WorldBrunt.SPLASH_CAP)
+ 	var launchSpecial: bool = false  # the current launch is a signature, finisher or break launch (its ground mark may be big)
+ 	var boon: String = ""           # the run's rare boon (sim/core/boons.gd): born_ready, second_skin or borrowed; "" for none
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+index 753ece7f..215f3166 100644
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -7,7 +7,8 @@ extends SceneTree
+ ##   a short send hangs hangTicks, a tiny one no slower than paceFloor; a long one keeps real pace; it lies still once down
+ ## - the bounce: the first landing hops the send's length along its way, the next lies; a hop's own length
+ ## - a face below the line rebounds mirrored at reboundKeep, the third in a row is a plain stop; at or above the line a plain
+-##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground)
++##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground);
++##   these are the rule with the projectile meeting off, so they run with it off whatever the data says (meet_check.gd checks it on)
+ ## - the slam: straight down at slam.speed from any height, a crater dug, then it lies (SLAMMED)
+ ## - a refused send: a seat, an away body, the juggle off
+ ## - with the director running and the check's own sends, catches, hops and slams through a whole match: two runs give one
+@@ -163,6 +164,8 @@ func _building(S: SimState) -> Array:
+ 
+ func _walls() -> void:
+ 	var S := _new(5, true)
++	S.meetOn = false   # the meet-off rule (a plain stop, the ricochet line): with the meeting on a face is SimMeet's, and a building keeps what
++	                   # it takes, so these rows' one building would be weakened row by row (data/fight/meet.json; Orb's state may turn it on)
+ 	var q: Array = _building(S)
+ 	ok(not q.is_empty(), "a building to meet")
+ 	if q.is_empty():
+diff --git a/sim/core/tools/meet_check.gd b/sim/core/tools/meet_check.gd
+new file mode 100644
+index 00000000..9355166a
+--- /dev/null
++++ b/sim/core/tools/meet_check.gd
+@@ -0,0 +1,277 @@
++extends SceneTree
++## The projectile meeting (sim/core/meet.gd; Game Design's rulings-2026-12-19.md section 2; docs/architecture/projectile-meet.md), with the
++## meet on by the setup, on the default world's buildings:
++##   godot --headless --path . --script res://sim/core/tools/meet_check.gd [-- --negative-control]
++## - the decision, for a fighter: a shallow hit glances (back off the face only above the floor); head-on, energy at or above the
++##   strength goes through at the speed the rest carries; an embed needs both half the strength and 1,500 into the face, so a house
++##   never embeds and a low tower under the line bounces; under half it bounces at 0.4, and under the floor it stops
++## - for a broken pack body: it bounces at 0.6 above its floor of 60, and stops under it
++## - applied: the building takes the energy (its taken grows) and a repeat embed then goes through; an embed hurts 2 x the speed into
++##   the face x 0.012 and a crash through 2 HP a unit of strength; a pack body is never hurt; each meeting sends one building_hit
++##   event with its fields, and a run of throughs counts on
++## - a juggled body meets a face by the same rule (planet 7 with the walls on, where houses stand across the line): a
++##   crash through a house at 1,200, carrying on at the speed the rest carries, and a stop at 600; with the meet off, no
++##   building_hit at all; at a tall tower (depth off, the body at its depth), past the run's maxInRow a bounce sends it no way back
++##   (it slides down the face), and coming down onto the roof it lies there with no meeting (juggle_check runs these with the meet off)
++## --negative-control makes every building unbreakable (SimMeet.blind: no through, no embed), and the checks have to see it.
++## Ends on the verdict line "MEET CHECK: N failed".
++
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	if not c:
++		fails += 1
++		print("FAIL  " + what)
++	else:
++		print("ok    " + what)
++
++
++func _new(setup: Dictionary) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
++	return S
++
++
++## A standing building of strength class c (0 a house, 1 a low tower, 2 a tall tower) with floors to meet at 40 over its base, or null.
++func _of(S: SimState, c: int):
++	for b in S.buildings:
++		if b.alive and not WorldSettle.noTarget(b.landmark) and WorldBrunt.strengthClass(b) == c and WorldBrunt.strength(S, b, WorldStructures.baseY(S, b) + 40.0) > 0.0:
++			return b
++	return null
++
++
++## A standing building the fighters' line crosses (it spans depth 0 by the flight body), or null. On planet 7 they're houses.
++func _across(S: SimState):
++	for b in S.buildings:
++		if b.alive and not WorldSettle.noTarget(b.landmark) and SimBox.span(b, 0.0, 22.5, 22.5) and WorldBrunt.strength(S, b, WorldStructures.baseY(S, b) + 40.0) > 0.0:
++			return b
++	return null
++
++
++## The speed that gives energy r x the building's strength left there (unboosted).
++func _sp(S: SimState, b, y: float, r: float) -> float:
++	var s: float = WorldBrunt.strength(S, b, y) - b.taken
++	return SimPower.speedUnit * sqrt(r * s)
++
++
++func _decide(S: SimState) -> void:
++	var f = S.fighters[0]
++	var house = _of(S, 0)
++	var low = _of(S, 1)
++	var tall = _of(S, 2)
++	if house == null or low == null or tall == null:
++		ok(false, "the default world has a house, a low tower and a tall tower to meet (%s %s %s)" % [house != null, low != null, tall != null])
++		return
++	var yh: float = WorldStructures.baseY(S, house) + 40.0
++	var yl: float = WorldStructures.baseY(S, low) + 40.0
++	var yt: float = WorldStructures.baseY(S, tall) + 40.0
++	print("  strengths: a house %.2f, a low tower %.2f, a tall tower %.2f" % [WorldBrunt.strength(S, house, yh), WorldBrunt.strength(S, low, yl), WorldBrunt.strength(S, tall, yt)])
++	var d: Dictionary = SimMeet.decide(S, f, tall, yt, 300.0, 3000.0, null)
++	ok(d.outcome == "glance" and float(d.away) == 0.0 and absf(float(d.alongMul) - 0.7) < 1e-9, "a shallow hit glances, along at 0.7, not back off the face under the floor (%s, away %.1f)" % [d.outcome, float(d.away)])
++	d = SimMeet.decide(S, f, tall, yt, 1000.0, 5000.0, null)
++	ok(d.outcome == "glance" and absf(float(d.away) - 400.0) < 1e-6, "... and back at 0.4 above it (%s, away %.1f)" % [d.outcome, float(d.away)])
++	var sp: float = _sp(S, low, yl, 1.44)
++	d = SimMeet.decide(S, f, low, yl, sp, 0.0, null)
++	ok(d.outcome == "through" and absf(float(d.throughMul) - sqrt(1.0 - 1.0 / 1.44)) < 1e-6, "head-on with 1.44 times the strength, through at the speed the rest carries (%s, x%.4f)" % [d.outcome, float(d.throughMul)])
++	d = SimMeet.decide(S, f, house, yh, 1500.0, 0.0, null)
++	ok(d.outcome == "through", "a house at 1,500 is gone through: houses never embed (%s, energy %.2f)" % [d.outcome, float(d.ratio)])
++	sp = _sp(S, tall, yt, 0.75)
++	d = SimMeet.decide(S, f, tall, yt, sp, 0.0, null)
++	ok(d.outcome == "embed" and float(d.hold) > 0.0, "a tall tower at 0.75 of its strength, %.0f into the face, embeds and holds %.2f s (%s)" % [sp, float(d.hold), d.outcome])
++	sp = _sp(S, low, yl, 0.6)
++	var dIn: Dictionary = SimMeet.decide(S, f, low, yl, sp, 0.0, null)
++	var sp2: float = _sp(S, low, yl, 0.55)
++	var dUnder: Dictionary = SimMeet.decide(S, f, low, yl, sp2, 0.0, null)
++	ok(dIn.outcome == ("embed" if sp >= 1500.0 else "bounce") and (dUnder.outcome == "bounce" or sp2 >= 1500.0), "a low tower: both conditions decide its embed (0.6 at %.0f: %s; 0.55 at %.0f: %s)" % [sp, dIn.outcome, sp2, dUnder.outcome])
++	d = SimMeet.decide(S, f, tall, yt, 1500.0, 0.0, null)
++	ok(d.outcome == "bounce" and absf(float(d.away) - 600.0) < 1e-6, "under half the strength it bounces, back at 0.4 (%s, away %.1f)" % [d.outcome, float(d.away)])
++	d = SimMeet.decide(S, f, tall, yt, 800.0, 0.0, null)
++	ok(d.outcome == "stop" and float(d.away) == 0.0, "under a fighter's floor of 900 it stops (%s)" % d.outcome)
++
++
++func _pack(S: SimState) -> void:
++	var g = null
++	for k in range(SimHorde.seats, S.fighters.size()):
++		if S.fighters[k].hd != null and S.fighters[k].hd.kind != 0:
++			g = S.fighters[k]
++			break
++	var tall = _of(S, 2)
++	if g == null or tall == null:
++		ok(false, "Pile-On: a pack body and a tall tower (%s %s)" % [g != null, tall != null])
++		return
++	var yt: float = WorldStructures.baseY(S, tall) + 40.0
++	var d: Dictionary = SimMeet.decide(S, g, tall, yt, 200.0, 0.0, null)
++	ok(d.outcome == "bounce" and absf(float(d.away) - 120.0) < 1e-6, "a broken pack body bounces at 0.6 (%s, away %.1f)" % [d.outcome, float(d.away)])
++	d = SimMeet.decide(S, g, tall, yt, 50.0, 0.0, null)
++	ok(d.outcome == "stop", "... and stops under its floor of 60 (%s)" % d.outcome)
++	var hp0: float = g.hp
++	var n0: int = S.out.fx.size()
++	SimMeet.meet(S, g, tall, yt, 200.0, 0.0, null, "end", tall.x, 0.0)
++	ok(g.hp == hp0, "a pack body takes no hurt from a building (%.1f to %.1f)" % [hp0, g.hp])
++
++
++func _applied(S: SimState) -> void:
++	var f = S.fighters[0]
++	var low = _of(S, 1)
++	var tall = _of(S, 2)
++	if low == null or tall == null:
++		return
++	var yl: float = WorldStructures.baseY(S, low) + 40.0
++	var yt: float = WorldStructures.baseY(S, tall) + 40.0
++	# an embed: hurt, taken, the event
++	var sp: float = _sp(S, tall, yt, 0.75)
++	var hp0: float = f.hp
++	var t0: float = tall.taken
++	var n0: int = S.out.fx.size()
++	var d: Dictionary = SimMeet.meet(S, f, tall, yt, sp, 0.0, null, "end", tall.x, 0.0)
++	var want: float = 2.0 * sp * WorldBrunt.FIGHTER_DMG
++	ok(d.outcome == "embed" and absf((hp0 - f.hp) - want) < 0.01, "an embed hurts 2 x the speed into the face x 0.012 (%.2f, want %.2f)" % [hp0 - f.hp, want])
++	ok(absf(tall.taken - t0 - float(d.lost)) < 1e-9 and float(d.lost) > 0.0, "... and the building keeps what it took (taken %.2f to %.2f)" % [t0, tall.taken])
++	var ev = null
++	for k in range(n0, S.out.fx.size()):
++		if S.out.fx[k].type == "building_hit":
++			ev = S.out.fx[k]
++	ok(ev != null and ev.text == "embed" and absf(ev.k - sp) < 1e-6 and ev.cls == 2 and absf(ev.dur - float(d.hold)) < 1e-9 and ev.side == "end" and ev.b == float(tall.idx) and absf(ev.amount - float(d.ratio)) < 1e-9, "one building_hit event with its fields (outcome, k, class, hold, side, building, ratio)")
++	# a low tower: two embeds of 0.75 of its strength, and the second goes through
++	var e1: float = _sp(S, low, yl, 0.75)
++	var first: Dictionary = SimMeet.meet(S, f, low, yl, e1, 0.0, null, "end", low.x, 0.0)
++	var hp1: float = f.hp
++	var s1: float = WorldBrunt.strength(S, low, yl) - low.taken
++	var second: Dictionary = SimMeet.meet(S, f, low, yl, e1, 0.0, null, "end", low.x, 0.0)
++	ok(first.outcome == "embed" and second.outcome == "through", "a repeat embed goes through: what the first took weakens it (%s, then %s)" % [first.outcome, second.outcome])
++	ok(absf((hp1 - f.hp) - 2.0 * maxf(s1, 0.0)) < 0.01 and f.meetRun == 1, "a crash through hurts 2 HP a unit of strength (%.2f against %.2f), and starts a run (%d)" % [hp1 - f.hp, 2.0 * s1, f.meetRun])
++
++
++## A juggled body sent at a building's face: the walls check's planet 7 duel with the walls on (houses stand across its line, and the
++## walls index them), the juggle's switch set for the match (tests only: no duel runs it), a fighter as the body, at speed sp.
++func _juggle(meet: bool, sp: float) -> Dictionary:
++	var S := _new({"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "depth": false, "meet": meet})
++	S.jugOn = true
++	var out: Dictionary = {"meetOn": S.meetOn}
++	var tall = _across(S)
++	if tall == null:
++		print("  juggle row (meet %s): no tower across the line" % meet)
++		out.ready = false
++		SimCore.dispose(S)
++		return out
++	out.ready = true
++	var J = S.fighters[0]
++	SimBox.span(tall, 0.0, 22.5, 22.5)
++	var face: float = SimWrap.wrap(tall.x + SimBox.lo)
++	var base: float = WorldStructures.baseY(S, tall)
++	J.state = "free"
++	J.x = SimWrap.wrap(face - 150.0)
++	J.y = base + 60.0
++	J.z = 0.0
++	J.vx = 0.0
++	J.vy = 0.0
++	SimJuggle.send(S, J, sp, 0.0)
++	out.house = tall.idx
++	var hits: Array = []
++	for t in range(60):
++		var n0: int = S.out.fx.size()
++		SimJuggle.step(S, J, SimConst.DT)
++		for k in range(n0, S.out.fx.size()):
++			if S.out.fx[k].type == "building_hit":
++				hits.append(S.out.fx[k].text)
++		if not hits.is_empty() or (J.jug != null and J.jug.rebounds > 0):
++			out.vxBack = J.jug.vx
++			out.passed = J.jug.passed.has(tall.idx)
++			break
++	out.hits = hits
++	SimCore.dispose(S)
++	return out
++
++
++## The juggle at a tall tower with the meet on (the default world, depth off, the body put at the tower's depth): past the run's
++## maxInRow a bounce sends it no way back, and a body coming down onto the roof lies on it with no meeting. Two rows, or why not.
++func _jugTower() -> void:
++	var S := _new({"intro": false, "horde": false, "meet": true, "depth": false})
++	S.jugOn = true
++	var tw = _of(S, 2)
++	if tw == null:
++		ok(false, "a tall tower for the juggle's rows")
++		SimCore.dispose(S)
++		return
++	var J = S.fighters[0]
++	var base: float = WorldStructures.baseY(S, tw)
++	var y: float = base + 60.0
++	var sp: float = maxf(_sp(S, tw, y, 0.3), 1100.0)   # a bounce: under half the strength, over a fighter's floor
++	var e: float = pow(sp / SimPower.speedUnit, 2.0)
++	var s: float = WorldBrunt.strength(S, tw, y) - tw.taken
++	SimBox.span(tw, tw.z, 22.5, 22.5)
++	var face: float = SimWrap.wrap(tw.x + SimBox.lo)
++	J.state = "free"
++	J.x = SimWrap.wrap(face - 150.0)
++	J.y = y
++	J.z = tw.z
++	J.vx = 0.0
++	J.vy = 0.0
++	SimJuggle.send(S, J, sp, 0.0)
++	J.jug.rebounds = SimJuggle._ricRow()   # the run is spent
++	var hits: Array = []
++	for t in range(60):
++		var n0: int = S.out.fx.size()
++		SimJuggle.step(S, J, SimConst.DT)
++		for k in range(n0, S.out.fx.size()):
++			if S.out.fx[k].type == "building_hit":
++				hits.append(S.out.fx[k].text)
++		if not hits.is_empty():
++			break
++	ok(e < 0.5 * s and hits == ["bounce"] and absf(J.jug.vx) < 1e-6 and SimWrap.sdx(J.x, tw.x) > 0.0, "a juggled body past maxInRow: a bounce sends it no way back, it slides down the face (%s at %.0f, energy %.2f of %.2f; vx %.2f)" % [str(hits), sp, e, s, J.jug.vx])
++	var top: float = base + WorldStructures.curH(tw)
++	J.x = tw.x
++	J.y = top + 150.0
++	J.z = tw.z
++	J.vx = 0.0
++	J.vy = 0.0
++	SimJuggle.send(S, J, 0.0, 50.0)
++	var roofHits: int = 0
++	for t in range(400):
++		var n0: int = S.out.fx.size()
++		SimJuggle.step(S, J, SimConst.DT)
++		for k in range(n0, S.out.fx.size()):
++			if S.out.fx[k].type == "building_hit":
++				roofHits += 1
++		if J.jug.phase == SimJuggle.GROUND:
++			break
++	ok(J.jug.phase == SimJuggle.GROUND and absf(J.y - top) < 0.5 and roofHits == 0, "... and coming down onto its roof it lies there, no meeting (%.1f, the roof %.1f, %d building_hit)" % [J.y, top, roofHits])
++	SimCore.dispose(S)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
++	if neg:
++		SimMeet.blind = 1
++	var S := _new({"intro": false, "horde": false, "meet": true})
++	ok(S.meetOn, "the meet on by the setup")
++	_decide(S)
++	_applied(S)
++	SimCore.dispose(S)
++	if neg:
++		print("meet_check negative control %s: unbreakable buildings made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
++		quit(0 if fails > 0 else 1)
++		return
++	var P := _new({"intro": false, "horde": true, "meet": true})
++	for t in range(600):
++		SimCore.step(P)
++		var any: bool = false
++		for k in range(SimHorde.seats, P.fighters.size()):
++			if P.fighters[k].hd != null and P.fighters[k].hd.kind != 0 and not P.fighters[k].out:
++				any = true
++		if any:
++			break
++	_pack(P)
++	SimCore.dispose(P)
++	var through: Dictionary = _juggle(true, 1200.0)
++	var keep: float = 1200.0 * sqrt(1.0 - 1.0 / pow(1200.0 / SimPower.speedUnit, 2.0))
++	ok(bool(through.get("ready", false)) and through.hits == ["through"] and absf(float(through.vxBack) - keep) < 0.01 * keep and float(through.vxBack) < 1200.0 and bool(through.get("passed", false)), "a juggled body at 1,200 crashes through a house on the same rule, flies on slower at about the speed the rest carries (its fall adds a little to the energy) and passes it (%s, vx %.1f against %.1f)" % [str(through.get("hits", [])), float(through.get("vxBack", 0.0)), keep])
++	var stop: Dictionary = _juggle(true, 600.0)
++	ok(bool(stop.get("ready", false)) and stop.hits == ["stop"] and absf(float(stop.vxBack)) < 1e-6, "... and at 600, under a fighter's floor, stops at the face (%s, vx %.2f)" % [str(stop.get("hits", [])), float(stop.get("vxBack", 0.0))])
++	var off: Dictionary = _juggle(false, 1200.0)
++	ok(bool(off.get("ready", false)) and off.hits.is_empty(), "with the meet off, no building_hit at all (%s)" % str(off.get("hits", [])))
++	_jugTower()
++	print("MEET CHECK: %d failed" % fails)
++	quit(1 if fails > 0 else 0)

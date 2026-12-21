@@ -958,6 +958,10 @@
     {
       "match": "data/fight/rings.json",
       "schema": "fight-rings.schema.json"
+    },
+    {
+      "match": "data/fight/meet.json",
+      "schema": "fight-meet.schema.json"
     }
   ]
 }

@@ -84,6 +84,10 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 	j.rebounds = 0
 	j.bounce = maxf(0.0, float(o.get("bounce", 0.0)))
 	j.byKeys = ""
+	if S.meetOn:   # the projectile meeting: a new flight, its own run and its own buildings passed
+		j.hold = 0
+		j.passed = PackedInt32Array()
+		f.meetRun = 0
 	if vx != 0.0:
 		j.way = 1.0 if vx > 0.0 else -1.0
 	elif j.sends == 1:
@@ -218,7 +222,57 @@ static func _surface(S: SimState, x: float, y: float, z: float) -> float:
 	return maxf(WorldStructures.standingAt(S, x, y, z).y, WorldWater.surfaceAt(S, x))
 
 
+## The projectile meeting at a face the arc met (S.meetOn): SimMeet decides and applies it, and the arc goes on from the face by
+## what it returns. Through: on its way at the speed left, past this building. Embedded: held at the face, then down. Otherwise
+## the part in the face's plane at alongMul and away from the face at its speed back; the juggle's own run of rebounds still ends
+## at ricochet.json maxInRow (Combat: a broken pack body's), as a stop. A juggled body's sender isn't kept: tier 1.
+static func _meet(S: SimState, f, j, hr: Dictionary, vx: float, vy: float, vz: float) -> void:
+	var nx: float = float(hr.get("nx", 0.0))
+	var nz: float = float(hr.get("nz", 0.0))
+	var nl: float = sqrt(nx * nx + nz * nz)
+	if nl <= 0.0:
+		nx = -1.0 if vx > 0.0 else 1.0
+		nz = 0.0
+	else:
+		nx /= nl
+		nz /= nl
+	var dn: float = vx * nx + vz * nz   # (the face's normal points out of it: into the face is dn < 0)
+	var vi: float = maxf(0.0, -dn)
+	var px: float = vx - dn * nx
+	var pz: float = vz - dn * nz
+	var vp: float = sqrt(px * px + vy * vy + pz * pz)
+	var b = S.buildings[int(hr.b)]
+	var d: Dictionary = SimMeet.meet(S, f, b, f.y, vi, vp, null, String(hr.face), f.x, f.z)
+	match String(d.outcome):
+		"through":
+			j.passed.append(int(hr.b))
+			var m: float = float(d.throughMul)
+			_arc(S, f, j, vx * m, vy * m, vz * m, false)
+		"embed":
+			j.hold = int(ceil(float(d.hold) * 60.0))
+			j.rebounds = _ricRow()
+			_arc(S, f, j, 0.0, 0.0, 0.0, false)
+			f.spin = 0.0
+		_:
+			var am: float = float(d.alongMul)
+			var away: float = float(d.away)
+			if away > 0.0:
+				j.rebounds += 1
+				if j.rebounds > _ricRow():
+					away = 0.0   # the run of rebounds ends (ricochet.json maxInRow)
+			_arc(S, f, j, px * am + nx * away, vy * am, (pz * am + nz * away) if S.depthOn else 0.0, false)
+			if j.vx != 0.0:
+				j.way = 1.0 if j.vx > 0.0 else -1.0
+			if away > 0.0:
+				f.spin = -f.spin * float(SimMeet.byKind("rebound", f, 0.6))   # the tumble turns back
+
+
 static func _air(S: SimState, f, j, dt: float) -> void:
+	if j.hold > 0:   # the projectile meeting: embedded at the face, held there until the hold ends, then down
+		j.hold -= 1
+		f.vx = 0.0
+		f.vy = 0.0
+		return
 	if j.left <= 0 and j.k < 1.0:
 		j.k = 1.0   # the hang is spent: its forecast landing has passed in the air (a rebound or a stop sent it a longer way, off a cliff), so it falls on at real pace; the path is the same, only the clock
 	var t1: float = j.tau + dt * j.k
@@ -257,7 +311,7 @@ static func _air(S: SimState, f, j, dt: float) -> void:
 static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float) -> bool:
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, f.x, nx, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))   # RL-243: a barred landmark is passed
+	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not (S.meetOn and j.passed.has(i)))   # RL-243: a barred landmark is passed (and, meeting on, one this send went through)
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, nx, ny, nz, body[0], body[1], body[2], true)
@@ -276,6 +330,9 @@ static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float
 	var sfc: float = _surface(S, f.x, f.y, f.z)
 	if f.y < sfc:   # the ground came first, before the face: it lands at the face's foot, never a tick under its floor (Animation's find, 2026-12-21)
 		_land(S, f, j, f.x, sfc, f.z, vxh)
+		return true
+	if S.meetOn and String(hr.face) != "bottom":   # the projectile meeting (sim/core/meet.gd): one rule for every sent body
+		_meet(S, f, j, hr, vxh, vyh, vzh)
 		return true
 	var sp: float = sqrt(vxh * vxh + vyh * vyh + vzh * vzh)
 	var nxh: float = float(hr.get("nx", 0.0))

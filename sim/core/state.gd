@@ -64,6 +64,7 @@ var bMarks := PackedInt64Array()
 var bFled := PackedFloat64Array()
 var bPopAlive := PackedFloat64Array()
 var bWear := PackedFloat64Array()
+var bTaken := PackedFloat64Array()   # the projectile meeting (sim/core/meet.gd): what each building has absorbed, in energy units; 0 untouched
 var bX := PackedFloat64Array()      # a field world's poses, by index (SimSwing): empty on every other world, where a building's x and z are its record's. Derived from the frame and the plan: not hashed
 var bZ := PackedFloat64Array()
 var bJ := PackedFloat64Array()      # ... and each one's footprint as drawn, four numbers: the first frame's strip axes at it, in the line as it is now (SimBox.footAt, set with the pose). Derived: not hashed
@@ -94,6 +95,7 @@ var dashOn: bool = false              # ... LT held is fast at any range: power.
 var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
 var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
+var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
 var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
 var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): data/fight/horde.json flight.enabled, or the setup's "hordeFlight", in a horde match only; off
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
@@ -158,7 +160,7 @@ func bindStructures(fresh: bool = false) -> void:
 	var bs: Array = []
 	bs.resize(n)
 	h.hp.resize(n); h.alive.resize(n); h.fmask.resize(n); h.fdmg.resize(n); h.marks.resize(n)
-	h.fled.resize(n); h.popAlive.resize(n); h.wear.resize(n); h.g.resize(n)
+	h.fled.resize(n); h.popAlive.resize(n); h.wear.resize(n); h.taken.resize(n); h.g.resize(n)
 	for i in range(n):
 		var b: Building = buildings[i]
 		var o: Building = b
@@ -168,7 +170,7 @@ func bindStructures(fresh: bool = false) -> void:
 			o = Building.new()
 			o.g = b.g
 		h.hp[i] = b.hp; h.alive[i] = 1 if b.alive else 0; h.fmask[i] = b.fmask; h.fdmg[i] = b.fdmg; h.marks[i] = b.marks
-		h.fled[i] = b.fled; h.popAlive[i] = b.popAlive; h.wear[i] = b.wear; h.g[i] = b.g
+		h.fled[i] = b.fled; h.popAlive[i] = b.popAlive; h.wear[i] = b.wear; h.taken[i] = b.taken; h.g[i] = b.g
 		o._h = h
 		o._i = i
 		bs[i] = o
@@ -196,7 +198,7 @@ func bindStructures(fresh: bool = false) -> void:
 	tBound = ts
 	hold = h
 	bHp = h.hp; bAlive = h.alive; bFmask = h.fmask; bFdmg = h.fdmg; bMarks = h.marks
-	bFled = h.fled; bPopAlive = h.popAlive; bWear = h.wear; bG = h.g
+	bFled = h.fled; bPopAlive = h.popAlive; bWear = h.wear; bTaken = h.taken; bG = h.g
 	tAlive = h.tAlive; tBurn = h.tBurn; tG = h.tG
 
 
@@ -254,7 +256,7 @@ func afterRestore() -> void:
 	var h: Hold = hold
 	var gSame: bool = h.g == bG and h.tG == tG   # the records' g are the hold's (an engine compare of references)
 	h.hp = bHp; h.alive = bAlive; h.fmask = bFmask; h.fdmg = bFdmg; h.marks = bMarks
-	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.g = bG
+	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.taken = bTaken; h.g = bG
 	h.tAlive = tAlive; h.tBurn = tBurn; h.tG = tG
 	h.bX = bX; h.bZ = bZ; h.bJ = bJ
 	if h.moved:
@@ -287,7 +289,7 @@ func _rebuildRecords() -> void:
 		var o := Building.new()
 		o.g = bG[i]
 		o._hp = bHp[i]; o._alive = bAlive[i] != 0; o._fmask = bFmask[i]; o._fdmg = bFdmg[i]; o._marks = bMarks[i]
-		o._fled = bFled[i]; o._popAlive = bPopAlive[i]; o._wear = bWear[i]
+		o._fled = bFled[i]; o._popAlive = bPopAlive[i]; o._wear = bWear[i]; o._taken = bTaken[i]
 		bs.append(o)
 	var ts: Array = []
 	for i in range(trees.size()):
@@ -317,6 +319,7 @@ class Hold:
 	var fled := PackedFloat64Array()
 	var popAlive := PackedFloat64Array()
 	var wear := PackedFloat64Array()
+	var taken := PackedFloat64Array()
 	var g: Array = []
 	var tAlive := PackedByteArray()
 	var tBurn := PackedFloat64Array()
@@ -577,7 +580,7 @@ class Crater:
 ## fields (a record a world's generation or a tool makes). Every field reads and writes as a field of the building, as
 ## before. The record itself is shared by every rollback snapshot of the state (net/snapshot.gd reads SNAPSHOT).
 class Building:
-	const TICK: Array = ["hp", "alive", "fmask", "fdmg", "marks", "fled", "popAlive", "wear"]
+	const TICK: Array = ["hp", "alive", "fmask", "fdmg", "marks", "fled", "popAlive", "wear", "taken"]
 	const SNAPSHOT: Dictionary = {"shared": true}
 	var g: BuildingGen = SimState._b0   # the generation fields (shared, copy on write)
 	var _h: Hold = null       # the hold it is bound to (null: not bound, its fields are its own)
@@ -590,6 +593,7 @@ class Building:
 	var _fled: float = 0.0
 	var _popAlive: float = 0.0
 	var _wear: float = 0.0
+	var _taken: float = 0.0
 	var district: int:          # D1: the district it stands in (index over all settlements), set at generation
 		get: return g.district
 		set(v): _w().district = v
@@ -689,6 +693,11 @@ class Building:
 		set(v):
 			if _h == null: _wear = v
 			else: _h.wear[_i] = v
+	var taken: float:          # the projectile meeting (SimMeet adds what each meeting cost it; World's strength reads it): energy units, 0 untouched
+		get: return _taken if _h == null else _h.taken[_i]
+		set(v):
+			if _h == null: _taken = v
+			else: _h.taken[_i] = v
 
 	func _w() -> BuildingGen:
 		if g.sealed:
@@ -933,6 +942,9 @@ class FxEvent:
 	var pop: float = 0.0         # slide: civilians it killed
 	var b: float = -1.0          # evacuate, building_fall: the building's index
 	var dest: float = -1.0       # evacuate: the building the people ran to (-1: out of the district for good)
+	var spdOut: float = 0.0      # building_hit: the body's whole speed after the meeting (spd: before)
+	var side: String = ""       # building_hit: the face met, "end", "front" or "back"
+	var cls: int = -1           # building_hit: the building's strength class, 0 a house, 1 a low tower, 2 a tall tower
 	var cx: float = 0.0          # evacuate, building_fall: the event's x (the crowd flees from it; the ripple starts there)
 	var reason: String = ""      # evacuate: "budget", "ceiling" or "flight"
 	var mode: String = ""        # building_fall: "implode" or "burst"
@@ -1176,6 +1188,8 @@ class JugState:
 	var bounce: float = 0.0  # units: the first landing's hop still to come, 0 for none
 	var way: float = 1.0     # the way along the line it last flew
 	var byKeys: String = ""  # a slam's slammer, the crater's cause
+	var hold: int = 0        # the projectile meeting (S.meetOn): ticks an embedded body is still held at the face
+	var passed := PackedInt32Array()   # ... the buildings this send has gone through, which its arc then passes
 
 
 ## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.
@@ -1346,6 +1360,7 @@ class Fighter:
 	var vz: float = 0.0              # D1: his velocity in depth that the cap holds (the director's drift: a push, the carry, the ease home), units a second. Hashed only with depth on
 	var vzX: float = 0.0             # D1: his velocity in depth that the cap does not hold (depth.json capExempt: a shove, a sidestep; a drop). Hashed only with depth on
 	var zWay: bool = false           # L0: a depth waypoint is armed for this flight whether or not it is aimed (aimX0, aimZ0, aimZ1, aimD)
+	var meetRun: int = 0             # the projectile meeting (sim/core/meet.gd): this flight's run of buildings gone through (building_hit's n)
 	var splashed := PackedInt32Array()   # buildings already splashed by this launch (at most WorldBrunt.SPLASH_CAP)
 	var launchSpecial: bool = false  # the current launch is a signature, finisher or break launch (its ground mark may be big)
 	var boon: String = ""           # the run's rare boon (sim/core/boons.gd): born_ready, second_skin or borrowed; "" for none

@@ -584,6 +584,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd'
       - name: Walls check, negative control (a blind line contact must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd -- --negative-control'
+      - name: Meet check (a sent body meets a building, the projectile rule; glance, through, embed, bounce, stop, what a building keeps, the juggle; Simulation projectiles; about 20 s)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd'
+      - name: Meet check, negative control (unbreakable buildings must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd -- --negative-control'
       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)

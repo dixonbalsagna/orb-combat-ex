@@ -106,6 +106,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 	out.append(S.depthOn)   # fight lanes (L0)
 	if S.wallsOn:   # ADR 0015, buildings collide: only when on, so a match with it off hashes as before
 		out.append(true)
+	if S.meetOn:   # the projectile meeting: only when on
+		out.append(2.0)
 	if S.powerOn:   # one energy model (on in the data since sprint A1): only when on, so a match with it off hashes as before
 		out.append(S.powerFlat)
 		out.append(S.powerTravel)
@@ -216,6 +218,12 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 					_obj(out, f.jug, SimJuggle.HASHED)
 				else:
 					out.append(-1.0)
+		if S.meetOn:   # the projectile meeting: only when on, so a match with it off hashes as before
+			out.append(float(f.meetRun))
+			if f.jug != null:
+				out.append(float(f.jug.hold))
+				for v in f.jug.passed:
+					out.append(float(v))
 		if S.kickOn:   # the kick: only when on, so a match without it hashes as before
 			_obj(out, f.kik, SimKick.HASHED)
 			out.append(S.kickInstant); out.append(float(S.kickClimb))
@@ -295,6 +303,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		var mk: int = S.bMarks[i] if bound else b.marks
 		if mk != 0:
 			out.append(float(mk))   # World: repeats escalate (only with brunt.json repeatMarks above 0)
+		var tk: float = S.bTaken[i] if bound else b.taken
+		if tk != 0.0:
+			out.append(tk)   # the projectile meeting: what it has absorbed (only ever set with the meet on)
 	if S.bFirst > 0:
 		out.append(freePop)
 	out.append(1.0 if S.contactOn else 0.0)   # World's ground contact (G2)
@@ -445,7 +456,7 @@ static func hashValues(vals: Array) -> String:
 ## A building as it was laid, by the fields that change in a match, but for its people: the hash adds those up.
 static func pristine(S: SimState, i: int) -> bool:
 	var g = S.bG[i]
-	return S.bHp[i] == g.maxhp and S.bAlive[i] != 0 and S.bFmask[i] == (1 << int(g.floors)) - 1 and S.bWear[i] == 0 and S.bFled[i] == 0.0 and S.bMarks[i] == 0 and S.bFdmg[i].is_empty()
+	return S.bHp[i] == g.maxhp and S.bAlive[i] != 0 and S.bFmask[i] == (1 << int(g.floors)) - 1 and S.bWear[i] == 0 and S.bTaken[i] == 0.0 and S.bFled[i] == 0.0 and S.bMarks[i] == 0 and S.bFdmg[i].is_empty()
 
 
 static func stateHash(S: SimState) -> Dictionary:

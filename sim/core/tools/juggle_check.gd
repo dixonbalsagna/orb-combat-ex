@@ -7,7 +7,8 @@ extends SceneTree
 ##   a short send hangs hangTicks, a tiny one no slower than paceFloor; a long one keeps real pace; it lies still once down
 ## - the bounce: the first landing hops the send's length along its way, the next lies; a hop's own length
 ## - a face below the line rebounds mirrored at reboundKeep, the third in a row is a plain stop; at or above the line a plain
-##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground)
+##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground);
+##   these are the rule with the projectile meeting off, so they run with it off whatever the data says (meet_check.gd checks it on)
 ## - the slam: straight down at slam.speed from any height, a crater dug, then it lies (SLAMMED)
 ## - a refused send: a seat, an away body, the juggle off
 ## - with the director running and the check's own sends, catches, hops and slams through a whole match: two runs give one
@@ -163,6 +164,8 @@ func _building(S: SimState) -> Array:
 
 func _walls() -> void:
 	var S := _new(5, true)
+	S.meetOn = false   # the meet-off rule (a plain stop, the ricochet line): with the meeting on a face is SimMeet's, and a building keeps what
+	                   # it takes, so these rows' one building would be weakened row by row (data/fight/meet.json; Orb's state may turn it on)
 	var q: Array = _building(S)
 	ok(not q.is_empty(), "a building to meet")
 	if q.is_empty():

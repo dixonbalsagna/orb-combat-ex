@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-meet",
+  "title": "fight-meet (schema \"fight.meet/1\")",
+  "description": "data/fight/meet.json: the projectile meeting's switch and numbers (sim/core/meet.gd; docs/architecture/projectile-meet.md; Game Design's rulings-2026-12-19.md section 2; Combat's values). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": [
+    "schema",
+    "enabled",
+    "glanceDeg",
+    "along",
+    "rebound",
+    "floor",
+    "embedFrom",
+    "embedLine",
+    "hurt"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.meet/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "glanceDeg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90
+    },
+    "along": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "rebound": {
+      "type": "object",
+      "required": [
+        "fighter",
+        "pack"
+      ],
+      "properties": {
+        "fighter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pack": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "floor": {
+      "type": "object",
+      "required": [
+        "fighter",
+        "pack"
+      ],
+      "properties": {
+        "fighter": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "pack": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "embedFrom": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "embedLine": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "hurt": {
+      "type": "object",
+      "required": [
+        "embed",
+        "bounce",
+        "glance",
+        "throughPerStrength",
+        "stop"
+      ],
+      "properties": {
+        "embed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "bounce": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "glance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "throughPerStrength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "stop": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}

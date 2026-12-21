@@ -298123,6 +298123,83 @@
       }
     },
     {
+      "id": "fight-meet-valid",
+      "schema": "fight-meet.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/meet.json",
+          "set": {
+            "/schema": "fight.meet/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-meet-key-required-enabled",
+      "schema": "fight-meet.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/meet.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-meet-along-high",
+      "schema": "fight-meet.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/meet.json",
+          "set": {
+            "/along": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/along"
+      }
+    },
+    {
+      "id": "fight-meet-rebound-kind-missing",
+      "schema": "fight-meet.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/meet.json",
+          "del": [
+            "/rebound/pack"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/rebound"
+      }
+    },
+    {
+      "id": "fight-meet-stray-key",
+      "schema": "fight-meet.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/meet.json",
+          "set": {
+            "/stray": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/stray"
+      }
+    },
+    {
       "id": "fight-rings-valid",
       "schema": "fight-rings.schema.json",
       "mutate": [

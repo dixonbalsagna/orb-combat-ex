@@ -1,0 +1,78 @@
+"""mc_edit.py <tree>: meet_check gains the juggle's two meet-on rows that juggle_check now runs with the meet off:
+past maxInRow a bounce sends a juggled body no way back, and a body coming down onto a roof lies on it (no meeting)."""
+import sys
+p = sys.argv[1] + "/sim/core/tools/meet_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = ("##   crash through a house at 1,200, carrying on at the speed the rest carries, and a stop at 600; with the meet off, no\n"
+     "##   building_hit at all\n")
+b = ("##   crash through a house at 1,200, carrying on at the speed the rest carries, and a stop at 600; with the meet off, no\n"
+     "##   building_hit at all; at a tall tower (depth off, the body at its depth), past the run's maxInRow a bounce sends it no way back\n"
+     "##   (it slides down the face), and coming down onto the roof it lies there with no meeting (juggle_check runs these with the meet off)\n")
+assert s.count(a) == 1
+s = s.replace(a, b)
+fn = '''
+
+## The juggle at a tall tower with the meet on (the default world, depth off, the body put at the tower's depth): past the run's
+## maxInRow a bounce sends it no way back, and a body coming down onto the roof lies on it with no meeting. Two rows, or why not.
+func _jugTower() -> void:
+	var S := _new({"intro": false, "horde": false, "meet": true, "depth": false})
+	S.jugOn = true
+	var tw = _of(S, 2)
+	if tw == null:
+		ok(false, "a tall tower for the juggle's rows")
+		SimCore.dispose(S)
+		return
+	var J = S.fighters[0]
+	var base: float = WorldStructures.baseY(S, tw)
+	var y: float = base + 60.0
+	var sp: float = maxf(_sp(S, tw, y, 0.3), 1100.0)   # a bounce: under half the strength, over a fighter's floor
+	var e: float = pow(sp / SimPower.speedUnit, 2.0)
+	var s: float = WorldBrunt.strength(S, tw, y) - tw.taken
+	SimBox.span(tw, tw.z, 22.5, 22.5)
+	var face: float = SimWrap.wrap(tw.x + SimBox.lo)
+	J.state = "free"
+	J.x = SimWrap.wrap(face - 150.0)
+	J.y = y
+	J.z = tw.z
+	J.vx = 0.0
+	J.vy = 0.0
+	SimJuggle.send(S, J, sp, 0.0)
+	J.jug.rebounds = SimJuggle._ricRow()   # the run is spent
+	var hits: Array = []
+	for t in range(60):
+		var n0: int = S.out.fx.size()
+		SimJuggle.step(S, J, SimConst.DT)
+		for k in range(n0, S.out.fx.size()):
+			if S.out.fx[k].type == "building_hit":
+				hits.append(S.out.fx[k].text)
+		if not hits.is_empty():
+			break
+	ok(e < 0.5 * s and hits == ["bounce"] and absf(J.jug.vx) < 1e-6 and SimWrap.sdx(J.x, tw.x) < 0.0, "a juggled body past maxInRow: a bounce sends it no way back, it slides down the face (%s at %.0f, energy %.2f of %.2f; vx %.2f)" % [str(hits), sp, e, s, J.jug.vx])
+	var top: float = base + WorldStructures.curH(tw)
+	J.x = tw.x
+	J.y = top + 150.0
+	J.z = tw.z
+	J.vx = 0.0
+	J.vy = 0.0
+	SimJuggle.send(S, J, 0.0, 50.0)
+	var roofHits: int = 0
+	for t in range(400):
+		var n0: int = S.out.fx.size()
+		SimJuggle.step(S, J, SimConst.DT)
+		for k in range(n0, S.out.fx.size()):
+			if S.out.fx[k].type == "building_hit":
+				roofHits += 1
+		if J.jug.phase == SimJuggle.GROUND:
+			break
+	ok(J.jug.phase == SimJuggle.GROUND and absf(J.y - top) < 0.5 and roofHits == 0, "... and coming down onto its roof it lies there, no meeting (%.1f, the roof %.1f, %d building_hit)" % [J.y, top, roofHits])
+	SimCore.dispose(S)
+
+'''
+a2 = "\n\nfunc _init() -> void:\n"
+assert s.count(a2) == 1
+s = s.replace(a2, fn + "\nfunc _init() -> void:\n")
+a3 = '\tprint("MEET CHECK: %d failed" % fails)\n'
+assert s.count(a3) == 1
+s = s.replace(a3, "\t_jugTower()\n" + a3)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("edited", p)

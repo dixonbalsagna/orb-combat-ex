@@ -1,0 +1,335 @@
+The projectiles park (docs/sim/pending/projectiles), 2026-12-21, gated on 63638ac51 + the walls park (landed since as b7049e901), then re-cut on af27d5cf with two check edits (scripts/jc_edit.py.txt, scripts/mc_edit.py.txt) and gated again for them.
+Trees: p = 63638ac51 + walls (3 patches) + projectiles.patch a96a19ee + grant-tools.patch 02d89f40 (the 12-22 cut, unchanged code); po = p in Orb's full state (57 keys of 54 rows, read back, 0 wrong); pk = p with data/fight/meet.json enabled true.
+q = af27d5cf (walls landed) + the same two patches + jc_edit + mc_edit; qk = q, meet on; qo = q in Orb's full state; qok = qo, meet on (as Tools' trial row will make Orb's state). The re-cut patches are q's diff. w_tr, wo_tr: the walls park's own traces (docs/sim/runs/63638ac51/walls).
+Every Godot run: tools/godot-run.sh --headless through tools/gate.mjs, a fresh run-data folder, below-normal priority, one at a time per lane; CI's own steps read from ci.yml (the walls record's scripts/steps.mjs.txt); ENet and socket checks are CI's only.
+
+== meet_check (the meet on by the setup)
+-- p_mc (the 12-22 check)
+ok    the meet on by the setup
+ok    a shallow hit glances, along at 0.7, not back off the face under the floor (glance, away 0.0)
+ok    ... and back at 0.4 above it (glance, away 400.0)
+ok    head-on with 1.44 times the strength, through at the speed the rest carries (through, x0.5528)
+ok    a house at 1,500 is gone through: houses never embed (through, energy 2.78)
+ok    a tall tower at 0.75 of its strength, 3019 into the face, embeds and holds 0.50 s (embed)
+ok    a low tower: both conditions decide its embed (0.6 at 1559: embed; 0.55 at 1492: bounce)
+ok    under half the strength it bounces, back at 0.4 (bounce, away 600.0)
+ok    under a fighter's floor of 900 it stops (stop)
+ok    an embed hurts 2 x the speed into the face x 0.012 (72.45, want 72.45)
+ok    ... and the building keeps what it took (taken 0.00 to 11.25)
+ok    one building_hit event with its fields (outcome, k, class, hold, side, building, ratio)
+ok    a repeat embed goes through: what the first took weakens it (embed, then through)
+ok    a crash through hurts 2 HP a unit of strength (2.50 against 2.50), and starts a run (1)
+ok    a broken pack body bounces at 0.6 (bounce, away 120.0)
+ok    ... and stops under its floor of 60 (stop)
+ok    a pack body takes no hurt from a building (1600.0 to 1600.0)
+ok    a juggled body at 1,200 crashes through a house on the same rule, flies on slower at about the speed the rest carries (its fall adds a little to the energy) and passes it (["through"], vx 795.7 against 793.7)
+ok    ... and at 600, under a fighter's floor, stops at the face (["stop"], vx 0.00)
+ok    with the meet off, no building_hit at all ([])
+MEET CHECK: 0 failed
+-- q_mc (with mc_edit's two juggle rows): 22 ok, 0 FAIL; MEET CHECK: 0 failed
+-- qk_mc (with mc_edit's two juggle rows): 22 ok, 0 FAIL; MEET CHECK: 0 failed
+-- qo_mc (with mc_edit's two juggle rows): 22 ok, 0 FAIL; MEET CHECK: 0 failed
+-- qok_mc (with mc_edit's two juggle rows): 22 ok, 0 FAIL; MEET CHECK: 0 failed
+ok    a juggled body past maxInRow: a bounce sends it no way back, it slides down the face (["bounce"] at 1909, energy 4.50 of 15.00; vx 0.00)
+ok    ... and coming down onto its roof it lies there, no meeting (2097.5, the roof 2097.5, 0 building_hit)
+-- p_mc_neg (negative control: unbreakable buildings): meet_check negative control PASS: unbreakable buildings made 8 checks fail
+-- po_mc_neg (negative control: unbreakable buildings): meet_check negative control PASS: unbreakable buildings made 8 checks fail
+-- q_mc_neg (negative control: unbreakable buildings): meet_check negative control PASS: unbreakable buildings made 8 checks fail
+
+== With the meet off every gameplay hash is the walls' (the base)
+hash trace w_tr vs p_tr: 300 and 300 gameplay lines, 0 differ; case headers differ: 0
+hash trace wo_tr vs po_tr: 300 and 300 gameplay lines, 0 differ; case headers differ: 0
+parity (p): 90 ok, 0 FAIL; golden check passed
+
+== The meet on
+hash trace twice (pk_tr, pk_tr2): 300 and 300 lines, 0 differ
+hash trace twice (qok_tr, qok_tr2): 300 and 300 lines, 0 differ
+replay_xproc pk_xp: PASS  6 replays from 2 recording processes, each played in a fresh process: Hard 21fec9d5a
+replay_xproc qok_xp: PASS  6 replays from 2 recording processes, each played in a fresh process: Hard 0c1a451c3
+rollback pk_rba: PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confirmed-tick digest and 60 SimHash comparisons (every 60 ticks), 0 failure(s)
+rollback pk_rbf: PASS  2 sessions, 1200 confirmed-tick hash comparisons, 0 failure(s)
+rollback pk_rbt: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback qok_rbp: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback qok_rbp_neg: PASS  negative control: 8 break(s) caught, 0 missed
+
+== juggle_check: the 12-22 check fails 3 building rows with the meet on (pk_jc): by design, the meeting decides there and the building keeps what each row took
+FAIL  past maxInRow: a plain stop at the face (vx 58.2)
+FAIL  at or above the line: a plain stop (vx 728.4, rebounds 0)
+FAIL  down onto a roof: lies on it (1147.8, the roof 1425.7)
+With jc_edit (those rows run the meet-off rule with S.meetOn false), it passes in all four: q: JUGGLE CHECK: 0 failed; qk: JUGGLE CHECK: 0 failed; qo: JUGGLE CHECK: 0 failed; qok: JUGGLE CHECK: 0 failed; 
+negative control (q_jc_neg): juggle_check negative control PASS: no hang made 1 checks fail
+
+== Every run (exit, FAIL lines, script errors). A --negative-control row passes (exit 0) by catching its planted fault: some checks print the caught rows as FAIL lines, others one PASS line.
+-- lane lP1
+p_mc: exit 0 in 21 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+p_mc_neg: exit 0 in 15 s; FAIL 8; script errors 0 | sim/core/tools/meet_check.gd --negative-control
+p_tr: exit 0 in 47 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+p_wc: exit 0 in 16 s; FAIL 0; script errors 0 | sim/core/tools/walls_check.gd
+p_p1: exit 0 in 3 s; FAIL 0; script errors 0 | tools/userdata/userdata_check.gd 
+p_p2: exit 0 in 781 s; FAIL 0; script errors 0 | sim/core/tools/parity.gd 
+p_p3: exit 0 in 9 s; FAIL 0; script errors 0 | sim/core/tools/load_split.gd 
+p_p4: exit 0 in 7 s; FAIL 3; script errors 0 | sim/core/tools/load_split.gd --negative-control
+p_p5: exit 0 in 35 s; FAIL 0; script errors 0 | sim/core/tools/places_check.gd 
+p_p6: exit 0 in 69 s; FAIL 0; script errors 0 | sim/core/tools/rings_check.gd 
+p_p7: exit 0 in 38 s; FAIL 4; script errors 0 | sim/core/tools/rings_check.gd --negative-control
+p_s1: exit 0 in 253 s; FAIL 0; script errors 0 | sim/core/tools/two_states_check.gd 
+p_s2: exit 0 in 425 s; FAIL 0; script errors 0 | sim/core/tools/two_states_check.gd --negative-control
+p_s3: exit 0 in 3 s; FAIL 0; script errors 0 | sim/core/tools/lerp_check.gd 
+p_s4: exit 0 in 3 s; FAIL 0; script errors 0 | sim/core/tools/lerp_check.gd --negative-control
+p_s5: exit 0 in 185 s; FAIL 0; script errors 0 | sim/core/tools/cross_check.gd 
+p_s6: exit 0 in 11 s; FAIL 8; script errors 0 | sim/core/tools/cross_check.gd --negative-control
+p_s7: exit 0 in 267 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd 
+p_s8: exit 0 in 76 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control
+p_s9: exit 0 in 31 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control-ceil
+p_c1: exit 0 in 124 s; FAIL 0; script errors 0 | sim/core/tools/fork_check.gd 
+p_c2: exit 0 in 120 s; FAIL 0; script errors 0 | sim/core/tools/fork_check.gd --negative-control
+p_c3: exit 0 in 73 s; FAIL 0; script errors 0 | sim/core/tools/memo_check.gd 
+p_c4: exit 0 in 25 s; FAIL 0; script errors 0 | sim/core/tools/memo_check.gd --negative-control
+p_c5: exit 0 in 46 s; FAIL 0; script errors 0 | sim/director/tools/chase_tap_check.gd 
+p_c6: exit 0 in 161 s; FAIL 0; script errors 0 | render/camera/tests/chase_rush_check.gd 
+p_c7: exit 0 in 415 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd 
+p_c8: exit 0 in 129 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd --negative-control
+p_c9: exit 0 in 124 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd 
+p_c10: exit 0 in 118 s; FAIL 1; script errors 0 | sim/core/tools/juggle_check.gd --negative-control
+p_c11: exit 0 in 59 s; FAIL 0; script errors 0 | sim/core/tools/pose_index_check.gd 
+p_c12: exit 0 in 15 s; FAIL 1; script errors 0 | sim/core/tools/pose_index_check.gd --negative-control
+p_g1: exit 0 in 244 s; FAIL 0; script errors 0 | sim/core/tools/power_check.gd 
+p_g2: exit 0 in 110 s; FAIL 25; script errors 0 | sim/core/tools/power_check.gd --negative-control
+p_g3: exit 0 in 30 s; FAIL 0; script errors 0 | sim/director/tools/press_decides_check.gd 
+p_g4: exit 0 in 69 s; FAIL 0; script errors 0 | sim/core/tools/rec_check.gd 
+p_g5: exit 0 in 15 s; FAIL 0; script errors 0 | sim/core/tools/rec_check.gd --negative-control
+p_g6: exit 0 in 46 s; FAIL 0; script errors 0 | sim/core/tools/fights_check.gd --ci
+p_g7: exit 0 in 10 s; FAIL 0; script errors 0 | sim/core/tools/fights_check.gd --negative-control
+p_g8: exit 0 in 33 s; FAIL 0; script errors 0 | render/tools/match_recorder_check.gd 
+p_g9: exit 0 in 67 s; FAIL 0; script errors 0 | sim/director/tools/match_end_check.gd 
+p_g10: exit 0 in 23 s; FAIL 0; script errors 0 | sim/director/tools/stray_beam_check.gd 
+p_g11: exit 0 in 15 s; FAIL 0; script errors 0 | sim/director/tools/aim_throw_check.gd 
+p_g12: exit 0 in 105 s; FAIL 0; script errors 0 | sim/director/tools/launch_cone_check.gd 
+p_g13: exit 0 in 28 s; FAIL 0; script errors 0 | sim/core/tools/launch_tier_check.gd 
+p_g14: exit 0 in 21 s; FAIL 0; script errors 0 | sim/core/tools/launch_tier_check.gd --negative-control
+p_i1: exit 0 in 14 s; FAIL 0; script errors 0 | sim/input/test/agency_input_test.gd
+p_i2: exit 0 in 4 s; FAIL 0; script errors 0 | sim/input/test/aim_test.gd
+p_i3: exit 0 in 18 s; FAIL 0; script errors 0 | sim/input/test/auto_target_manual_test.gd
+p_i4: exit 0 in 103 s; FAIL 0; script errors 0 | sim/input/test/b_no_beam_layouts_test.gd
+p_i5: exit 0 in 74 s; FAIL 0; script errors 0 | sim/input/test/b_no_beam_test.gd
+p_i6: exit 0 in 14 s; FAIL 0; script errors 0 | sim/input/test/beam_aim_test.gd
+p_i7: exit 0 in 16 s; FAIL 0; script errors 0 | sim/input/test/beam_trial_rumble_test.gd
+p_i8: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/brake_grapple_test.gd
+p_i9: exit 0 in 17 s; FAIL 0; script errors 0 | sim/input/test/brake_ready_test.gd
+p_i10: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/charge_lost_test.gd
+p_i11: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/charge_test.gd
+p_i12: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/chord_pick_test.gd
+p_i13: exit 0 in 21 s; FAIL 0; script errors 0 | sim/input/test/dash_handover_test.gd
+p_i14: exit 0 in 6 s; FAIL 0; script errors 0 | sim/input/test/dodge_held_test.gd
+p_i15: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/dpad_test.gd
+p_i16: exit 0 in 14 s; FAIL 0; script errors 0 | sim/input/test/fast_settle_test.gd
+p_i17: exit 0 in 5 s; FAIL 0; script errors 0 | sim/input/test/flight_strike_b_test.gd
+p_i18: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/full_send_haptic_test.gd
+p_i19: exit 0 in 15 s; FAIL 0; script errors 0 | sim/input/test/grab_charge_rumble_test.gd
+p_i20: exit 0 in 18 s; FAIL 0; script errors 0 | sim/input/test/haptics_test.gd
+p_i21: exit 0 in 49 s; FAIL 0; script errors 0 | sim/input/test/hold_toggle_test.gd
+p_i22: exit 0 in 17 s; FAIL 0; script errors 0 | sim/input/test/horde_refusals_test.gd
+p_i23: exit 0 in 30 s; FAIL 0; script errors 0 | sim/input/test/hub_test.gd
+p_i24: exit 0 in 24 s; FAIL 0; script errors 0 | sim/input/test/impact_haptics_test.gd
+p_i25: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/inert_knock_test.gd
+p_i26: exit 0 in 25 s; FAIL 0; script errors 0 | sim/input/test/join_test.gd
+p_i27: exit 0 in 6 s; FAIL 0; script errors 0 | sim/input/test/layout_test.gd
+p_i28: exit 0 in 6 s; FAIL 0; script errors 0 | sim/input/test/left_hand_test.gd
+p_i29: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/mode_test.gd
+p_i30: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/pad_first_press_test.gd
+p_i31: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/pad_return_test.gd
+p_i32: exit 0 in 5 s; FAIL 0; script errors 0 | sim/input/test/params_cache_test.gd
+p_i33: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/press_read_test.gd
+p_i34: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/push_stick_test.gd
+p_i35: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/quick_read_test.gd
+p_i36: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/refusal_cue_test.gd
+p_i37: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/refusals_test.gd
+p_i38: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/remap_test.gd
+p_i39: exit 0 in 13 s; FAIL 0; script errors 0 | sim/input/test/ring_up_test.gd
+p_i40: exit 0 in 7 s; FAIL 0; script errors 0 | sim/input/test/stage_cue_test.gd
+p_i41: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/stage_haptics_test.gd
+p_i42: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/stall_keep_test.gd
+p_i43: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/stance_test.gd
+p_i44: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/stick_feel_test.gd
+p_i45: exit 0 in 24 s; FAIL 0; script errors 0 | sim/input/test/stray_beams_input_test.gd
+p_i46: exit 0 in 11 s; FAIL 0; script errors 0 | sim/input/test/strike_gate_test.gd
+p_i47: exit 0 in 8 s; FAIL 0; script errors 0 | sim/input/test/strike_hub_test.gd
+p_i48: exit 0 in 4 s; FAIL 0; script errors 0 | sim/input/test/strike_read_test.gd
+p_i49: exit 0 in 4 s; FAIL 0; script errors 0 | sim/input/test/struggle_test.gd
+p_i50: exit 0 in 45 s; FAIL 0; script errors 0 | sim/input/test/t1_latency_test.gd
+p_i51: exit 0 in 6 s; FAIL 0; script errors 0 | sim/input/test/take_back_claw_test.gd
+p_i52: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/target_actions_test.gd
+p_i53: exit 0 in 9 s; FAIL 0; script errors 0 | sim/input/test/target_clicks_test.gd
+p_i54: exit 0 in 63 s; FAIL 0; script errors 0 | sim/input/test/target_tap_test.gd
+p_i55: exit 0 in 14 s; FAIL 0; script errors 0 | sim/input/test/touch_full_test.gd
+p_i56: exit 0 in 61 s; FAIL 0; script errors 0 | sim/input/test/touch_glue_test.gd
+p_i57: exit 0 in 20 s; FAIL 0; script errors 0 | sim/input/test/touch_test.gd
+p_i58: exit 0 in 25 s; FAIL 0; script errors 0 | sim/input/test/warn_behind_test.gd
+-- lane lP2
+po_tr: exit 0 in 56 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+po_mc: exit 0 in 21 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+po_mc_neg: exit 0 in 15 s; FAIL 8; script errors 0 | sim/core/tools/meet_check.gd --negative-control
+po_wc: exit 0 in 16 s; FAIL 0; script errors 0 | sim/core/tools/walls_check.gd
+po_xp: exit 0 in 106 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+po_xp_neg: exit 0 in 131 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd --negative-control
+po_rbp: exit 1 in 51 s; FAIL 2; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=1 --ticks=600 --hash-every=30 --profiles=lan,p120
+po_rbp_neg: exit 0 in 62 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=1 --ticks=600 --hash-every=30 --profiles=lan,p120 --negative-control
+po_b1: exit 0 in 550 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd 
+po_b2: exit 0 in 136 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd --negative-control
+po_b3: exit 0 in 35 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd 
+po_b4: exit 0 in 16 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd --negative-control
+po_b5: exit 0 in 31 s; FAIL 0; script errors 0 | sim/core/tools/horde_body_check.gd 
+po_b6: exit 0 in 215 s; FAIL 0; script errors 0 | sim/world/tools/roof_send_check.gd 
+po_b7: exit 0 in 87 s; FAIL 0; script errors 0 | sim/world/tools/pack_land_check.gd 
+po_b8: exit 0 in 90 s; FAIL 0; script errors 0 | audio/tools/host_check.gd 
+po_b9: exit 0 in 25 s; FAIL 0; script errors 0 | audio/tools/beam_sound_check.gd 
+po_b10: exit 0 in 18 s; FAIL 0; script errors 0 | audio/tools/brawl_check.gd 
+po_b11: exit 0 in 17 s; FAIL 0; script errors 0 | audio/tools/carry_check.gd 
+po_b12: exit 0 in 30 s; FAIL 0; script errors 0 | audio/tools/moments_check.gd 
+po_b13: exit 0 in 16 s; FAIL 0; script errors 0 | audio/tools/tug_check.gd 
+po_b14: exit 0 in 99 s; FAIL 0; script errors 0 | audio/tools/snap_check.gd 
+po_c1: exit 0 in 42 s; FAIL 0; script errors 0 | audio/tools/coop_check.gd 
+po_c2: exit 0 in 85 s; FAIL 0; script errors 0 | render/camera/tests/target_frame_check.gd 
+po_c3: exit 0 in 102 s; FAIL 0; script errors 0 | ui/tools/difficulty_check.gd 
+po_c4: exit 0 in 76 s; FAIL 0; script errors 0 | ui/tools/frame_cost_check.gd 
+po_c5: exit 0 in 135 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd 
+po_d1: exit 0 in 1066 s; FAIL 0; script errors 0 | sim/director/tools/grab_charge_check.gd --ci --trial
+po_f1: exit 0 in 838 s; FAIL 0; script errors 0 | render/camera/tests/pile_calm_check.gd 
+po_f2: exit 0 in 512 s; FAIL 0; script errors 0 | render/tools/determinism.gd 
+po_ha: exit 0 in 395 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t1,t2,t3,t5,t6,t7,t8,t9,t10,t11,t12,t13
+po_hb: exit 0 in 558 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t14,t15,t16,t17,t18,t19,t20,t21,t22
+po_hc: exit 0 in 1064 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t23,t24,t25,t26,t27,t28,t29,t30,t31,t32,t33,t34,t35,t36,t37,t38,t39,t40
+-- lane lP3a
+po_rbp2: exit 0 in 71 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+pk_mc: exit 0 in 22 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+pk_rba: exit 0 in 73 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+pk_rbt: exit 0 in 47 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+p_xp_neg: exit 0 in 141 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd --negative-control
+p_b3: exit 0 in 50 s; FAIL 0; script errors 0 | sim/core/tools/brink_act_check.gd 
+p_b8: exit 0 in 17 s; FAIL 0; script errors 0 | sim/director/tools/blur_loop_check.gd 
+p_b11: exit 0 in 46 s; FAIL 0; script errors 0 | sim/core/tools/cross_rules_check.gd 
+p_b14: exit 0 in 23 s; FAIL 24; script errors 0 | sim/core/tools/loop_check.gd --negative-control
+p_n2: exit 0 in 61 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+p_n7: exit 0 in 38 s; FAIL 0; script errors 0 | net/tools/spectator_check.gd --seeds=1 --ticks=600 --profiles=lan,p120,far
+p_n10: exit 0 in 8 s; FAIL 0; script errors 0 | net/tools/delay_check.gd --negative-control
+p_n13: exit 0 in 4 s; FAIL 0; script errors 0 | net/tools/online_code_check.gd 
+p_n16: exit 0 in 23 s; FAIL 2; script errors 0 | net/tools/capture_check.gd --negative-control
+p_nb1: exit 0 in 209 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_nb4: exit 0 in 134 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_nb7: exit 0 in 77 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+p_rr3: exit 0 in 153 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=fights2 --trade-at=0 --seeds=1 --ticks=300 --profiles=lan,p120
+p_rr6: exit 0 in 121 s; FAIL 0; script errors 0 | sim/core/tools/frame_check.gd 
+p_rr9: exit 0 in 666 s; FAIL 0; script errors 0 | sim/director/tools/hold_answer_check.gd 
+p_sb3: exit 0 in 91 s; FAIL 0; script errors 0 | sim/director/tools/swing_landmark_check.gd 
+p_sb6: exit 0 in 18 s; FAIL 0; script errors 0 | sim/director/tools/wave1_levers_check.gd 
+p_sb9: exit 0 in 20 s; FAIL 5; script errors 0 | sim/core/tools/box_turn_check.gd --negative-control
+p_sb12: exit 0 in 18 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd --negative-control
+p_sb15: exit 0 in 20 s; FAIL 0; script errors 0 | sim/core/tools/horde_gates.gd --jump-row --negative-control
+p_sb18: exit 0 in 46 s; FAIL 0; script errors 0 | render/tools/ground_cracks_check.gd 
+p_x1: exit 0 in 290 s; FAIL 0; script errors 0 | net/tools/swing_check.gd --right-stick
+p_x4: exit 0 in 181 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+p_x9: exit 0 in 119 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --right-stick --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+p_x12: exit 0 in 82 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far
+p_x15: exit 0 in 61 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_x18: exit 0 in 58 s; FAIL 0; script errors 0 | net/tools/moments_check.gd --seeds=1 --ticks=600 --profiles=lan,p120,far
+p_x22: exit 0 in 123 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_x25: exit 0 in 92 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control
+p_x28: exit 0 in 293 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control
+-- lane lP3b
+pk_tr: exit 0 in 60 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+pk_xp: exit 0 in 126 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+pk_rbf: exit 0 in 93 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=field --seeds=1 --ticks=300 --profiles=lan,p120
+pk_jc: exit 1 in 149 s; FAIL 3; script errors 0 | sim/core/tools/juggle_check.gd
+p_b1: exit 0 in 99 s; FAIL 0; script errors 0 | sim/core/tools/kick_check.gd 
+p_b6: exit 0 in 124 s; FAIL 0; script errors 0 | sim/director/tools/sigafter_probe.gd --ci
+p_b9: exit 0 in 57 s; FAIL 0; script errors 0 | sim/core/tools/ceil_check.gd 
+p_b12: exit 0 in 61 s; FAIL 11; script errors 0 | sim/core/tools/cross_rules_check.gd --negative-control
+p_b15: exit 0 in 265 s; FAIL 0; script errors 0 | sim/core/tools/ballistic_check.gd 
+p_n3: exit 0 in 144 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120
+p_n8: exit 0 in 57 s; FAIL 0; script errors 0 | net/tools/spectator_check.gd --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+p_n11: exit 0 in 117 s; FAIL 0; script errors 0 | net/tools/transport_check.gd 
+p_n14: exit 0 in 4 s; FAIL 0; script errors 0 | net/tools/online_code_check.gd --negative-control
+p_n17: exit 0 in 88 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+p_nb2: exit 0 in 319 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_nb5: exit 0 in 97 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far
+p_rr1: exit 0 in 216 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_rr4: exit 0 in 122 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --seeds=1 --ticks=300 --profiles=lan,p80j,p200
+p_rr7: exit 0 in 18 s; FAIL 0; script errors 0 | sim/core/tools/frame_check.gd --negative-control
+p_sb1: exit 0 in 163 s; FAIL 0; script errors 0 | sim/core/tools/flee_check.gd 
+p_sb4: exit 0 in 43 s; FAIL 0; script errors 0 | sim/director/tools/neutral_aim_check.gd 
+p_sb7: exit 0 in 40 s; FAIL 0; script errors 0 | sim/director/tools/snap_rules_check.gd 
+p_sb10: exit 0 in 68 s; FAIL 0; script errors 0 | sim/core/tools/beam_segments_check.gd --ci
+p_sb13: exit 0 in 34 s; FAIL 0; script errors 0 | sim/core/tools/horde_body_check.gd 
+p_sb16: exit 0 in 108 s; FAIL 0; script errors 0 | render/tools/crater_still_check.gd 
+p_sb19: exit 0 in 65 s; FAIL 0; script errors 0 | render/tools/streets_check.gd 
+p_x2: exit 0 in 298 s; FAIL 0; script errors 0 | net/tools/swing_check.gd --negative-control
+p_x7: exit 0 in 224 s; FAIL 0; script errors 0 | net/tools/word_check.gd 
+p_x10: exit 0 in 59 s; FAIL 0; script errors 0 | net/tools/two_pc_check.gd --self-test --ticks=900
+p_x13: exit 0 in 151 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+p_x16: exit 0 in 48 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_x19: exit 0 in 89 s; FAIL 0; script errors 0 | net/tools/moments_check.gd --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+p_x23: exit 0 in 68 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_x26: exit 0 in 135 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=p120
+p_x36: exit 0 in 82 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+-- lane lP3c
+pk_tr2: exit 0 in 58 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+pk_xp_neg: exit 0 in 163 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd --negative-control
+pk_rbp: exit 1 in 64 s; FAIL 2; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=1 --ticks=600 --hash-every=30 --profiles=lan,p120
+p_xp: exit 0 in 122 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+p_b2: exit 0 in 204 s; FAIL 0; script errors 0 | sim/core/tools/well_check.gd 
+p_b7: exit 0 in 19 s; FAIL 0; script errors 0 | sim/director/tools/carryon_check.gd 
+p_b10: exit 0 in 19 s; FAIL 0; script errors 0 | sim/core/tools/ceil_check.gd --negative-control
+p_b13: exit 0 in 28 s; FAIL 0; script errors 0 | sim/core/tools/loop_check.gd 
+p_n1: exit 0 in 187 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --seeds=1 --ticks=600 --profiles=lan,p120
+p_n4: exit 0 in 89 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control
+p_n9: exit 0 in 10 s; FAIL 0; script errors 0 | net/tools/delay_check.gd 
+p_n12: exit 0 in 131 s; FAIL 0; script errors 0 | net/tools/transport_check.gd --negative-control
+p_n15: exit 0 in 28 s; FAIL 0; script errors 0 | net/tools/capture_check.gd 
+p_n18: exit 0 in 158 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control
+p_nb3: exit 0 in 128 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_nb6: exit 0 in 54 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+p_rr2: exit 0 in 88 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_rr5: exit 0 in 59 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --seeds=1 --ticks=240 --profiles=lan,p80j,p200 --negative-control
+p_rr8: exit 0 in 87 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=field --seeds=1 --ticks=300 --profiles=lan,p120
+p_sb2: exit 0 in 19 s; FAIL 0; script errors 0 | sim/director/tools/flee_brink_check.gd 
+p_sb5: exit 0 in 192 s; FAIL 0; script errors 0 | sim/director/tools/shot_dodge_check.gd 
+p_sb8: exit 0 in 31 s; FAIL 0; script errors 0 | sim/core/tools/box_turn_check.gd 
+p_sb11: exit 0 in 34 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd 
+p_sb14: exit 0 in 18 s; FAIL 0; script errors 0 | sim/core/tools/horde_gates.gd --jump-row
+p_sb17: exit 0 in 40 s; FAIL 0; script errors 0 | render/tools/ground_marks_check.gd 
+p_sb20: exit 0 in 64 s; FAIL 0; script errors 0 | render/tools/ground_scars_check.gd 
+p_x3: exit 0 in 416 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120
+-- lane lP3cr
+p_x37: exit 0 in 119 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+p_x27: exit 0 in 619 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120
+p_x24: exit 0 in 120 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=lan
+p_x21: exit 0 in 62 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_x17: exit 0 in 25 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control
+p_x14: exit 0 in 112 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far
+p_x11: exit 0 in 58 s; FAIL 0; script errors 0 | net/tools/two_pc_check.gd --negative-control --ticks=900
+p_x8: exit 0 in 316 s; FAIL 0; script errors 0 | net/tools/word_check.gd --negative-control
+-- lane lQ
+q_imp: exit 0 in 16 s | import
+qk_imp: exit 0 in 20 s | import
+qo_imp: exit 0 in 17 s | import
+qok_imp: exit 0 in 18 s | import
+q_mc: exit 0 in 24 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+q_mc_neg: exit 0 in 18 s; FAIL 8; script errors 0 | sim/core/tools/meet_check.gd --negative-control
+q_jc: exit 0 in 154 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd
+q_jc_neg: exit 0 in 154 s; FAIL 1; script errors 0 | sim/core/tools/juggle_check.gd --negative-control
+qk_jc: exit 0 in 154 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd
+qk_mc: exit 0 in 24 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+qo_jc: exit 0 in 157 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd
+qo_mc: exit 0 in 25 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+qok_jc: exit 0 in 156 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd
+qok_mc: exit 0 in 25 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+qok_rbp: exit 0 in 83 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+qok_rbp_neg: exit 0 in 116 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control
+qok_tr: exit 0 in 61 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+qok_tr2: exit 0 in 62 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+qok_xp: exit 0 in 124 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+
+-- the CI data and sim jobs: p (63638ac51 + walls + the 12-22 cut): ci-local: 47/47 steps ok in 82 s (0 skipped: they need Godot, a browser, the network or a variable); the re-cut on 418dc282 (walls landed): ci-local: 46/46 steps ok in 85 s (0 skipped: they need Godot, a browser, the network or a variable)
+-- Combat's check_meet.py on the re-cut: ok, 13 Combat values match
+
+Read with: po_rbp and pk_rbp are Pile-On rollback runs I added with shorter settings than CI's (one seed, 600 ticks); their one failure is the coverage row 'no roofHits landed'. With CI's settings (net-4: two seeds, 900 ticks) po_rbp2 (Orb's state) and qok_rbp (Orb's state, the meet on) pass, 120 comparisons, 0 failures. pk_jc is the finding the re-cut fixes (above).

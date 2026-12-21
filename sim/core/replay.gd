@@ -251,6 +251,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
 	if SimStage.fightsOf(setup) == 2 and setup.get("rings", SimRings.enabled()) == true:   # two rings: data/fight/rings.json, only for a match of two fights with them on
 		h.text(SimRings.dataHash())
+	if setup.get("meet", SimMeet.enabled()) == true:   # the projectile meeting: data/fight/meet.json, only for a match with it on
+		h.text(SimMeet.dataHash())
 	if SimDepth.enabled() or setup.get("walls", SimDepth.walls()) == true:   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it), or with the walls on (ADR 0015: the contact reads its margin)
 		h.text(SimDepth.dataHash())
 	if setup.has("boons"):   # the run's rare boons: data/fight/boons.json, only for a setup that names one

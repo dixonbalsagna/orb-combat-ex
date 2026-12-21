@@ -1,0 +1,17 @@
+"""jc_edit.py <tree>: juggle_check's building rows run with the projectile meeting off (they test the meet-off rule)."""
+import sys
+p = sys.argv[1] + "/sim/core/tools/juggle_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = "##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground)\n"
+b = ("##   stop; down onto a roof it lands on the roof; ground sloped minSlope or more rebounds it (when the world has such ground);\n"
+     "##   these are the rule with the projectile meeting off, so they run with it off whatever the data says (meet_check.gd checks it on)\n")
+assert s.count(a) == 1
+s = s.replace(a, b)
+a2 = "func _walls() -> void:\n\tvar S := _new(5, true)\n"
+b2 = ("func _walls() -> void:\n\tvar S := _new(5, true)\n"
+      "\tS.meetOn = false   # the meet-off rule (a plain stop, the ricochet line): with the meeting on a face is SimMeet's, and a building keeps what\n"
+      "\t                   # it takes, so these rows' one building would be weakened row by row (data/fight/meet.json; Orb's state may turn it on)\n")
+assert s.count(a2) == 1
+s = s.replace(a2, b2)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("edited", p)

@@ -1,0 +1,32 @@
+{
+  "schema": "fight.meet/1",
+  "_note": "A sent body meets a building: Game Design's rulings-2026-12-19.md section 2 (a hit body is a projectile), the interface docs/architecture/projectile-meet.md, sim/core/meet.gd. The values are Combat's (docs/combat/pending/meet-values/meet.combat.json); the switch is Simulation's, and Tools' trial row for Orb's build",
+  "enabled": false,
+  "_enabled": "the one switch (S.meetOn; a setup may set its own \"meet\"). Off, every send meets buildings as before and a match is the same to the bit",
+  "glanceDeg": 40,
+  "_glanceDeg": "degrees: shallower than this to the face glances, at any energy (ricochet.json maxAngle)",
+  "along": 0.7,
+  "_along": "the speed along the face (and up it) goes on at this on a glance, a bounce or a stop (ricochet.json keep)",
+  "rebound": {
+    "fighter": 0.4,
+    "pack": 0.6
+  },
+  "_rebound": "the speed into the face comes back at this: a fighter, a broken pack body",
+  "floor": {
+    "fighter": 900,
+    "pack": 60
+  },
+  "_floor": "units a second into the face, unboosted, under which the body stops at the face. Fighter 900 is energy 1, a house's strength; pack 60, so the juggle's slow sends still rebound",
+  "embedFrom": 0.5,
+  "_embedFrom": "an embed needs energy from this share of the building's strength up to the strength (Game Design)",
+  "embedLine": 1500,
+  "_embedLine": "and this or more into the face, unboosted (Game Design, 3c312152b): houses never embed",
+  "hurt": {
+    "embed": 2,
+    "bounce": 1,
+    "glance": 1,
+    "throughPerStrength": 2,
+    "stop": 0
+  },
+  "_hurt": "an embed, a bounce and a glance hurt their multiplier x the speed into the face x 0.012 (the brunt's FIGHTER_DMG); a crash through throughPerStrength HP for each unit of strength the building took; a stop none. A broken pack body takes no hurt from a building"
+}

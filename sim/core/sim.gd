@@ -283,6 +283,7 @@ static func _mSetupsA(J: MatchJob) -> void:
 	SimKick.setup(S, setup)
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
+	S.meetOn = SimMeet.onFor(setup)   # the projectile meeting: data/fight/meet.json, or the setup's "meet" (sim/core/meet.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
 	J.phase = 4
 

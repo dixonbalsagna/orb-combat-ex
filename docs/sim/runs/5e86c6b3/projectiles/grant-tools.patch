@@ -1,0 +1,299 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 4aef64c1..2df48961 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -584,6 +584,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd'
+       - name: Walls check, negative control (a blind line contact must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd -- --negative-control'
++      - name: Meet check (a sent body meets a building, the projectile rule; glance, through, embed, bounce, stop, what a building keeps, the juggle; Simulation projectiles; about 20 s)
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd'
++      - name: Meet check, negative control (unbreakable buildings must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd -- --negative-control'
+       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
+       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index d0e8a65c..86a22188 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -298122,6 +298122,83 @@
+         "pointer": "/stray"
+       }
+     },
++    {
++      "id": "fight-meet-valid",
++      "schema": "fight-meet.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/meet.json",
++          "set": {
++            "/schema": "fight.meet/1"
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "fight-meet-key-required-enabled",
++      "schema": "fight-meet.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/meet.json",
++          "del": [
++            "/enabled"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "fight-meet-along-high",
++      "schema": "fight-meet.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/meet.json",
++          "set": {
++            "/along": 1.5
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/along"
++      }
++    },
++    {
++      "id": "fight-meet-rebound-kind-missing",
++      "schema": "fight-meet.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/meet.json",
++          "del": [
++            "/rebound/pack"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/rebound"
++      }
++    },
++    {
++      "id": "fight-meet-stray-key",
++      "schema": "fight-meet.schema.json",
++      "mutate": [
++        {
++          "file": "data/fight/meet.json",
++          "set": {
++            "/stray": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/stray"
++      }
++    },
+     {
+       "id": "fight-rings-valid",
+       "schema": "fight-rings.schema.json",
+diff --git a/tools/fixtures/virtual/data/fight/meet.json b/tools/fixtures/virtual/data/fight/meet.json
+new file mode 100644
+index 00000000..375745b9
+--- /dev/null
++++ b/tools/fixtures/virtual/data/fight/meet.json
+@@ -0,0 +1,32 @@
++{
++  "schema": "fight.meet/1",
++  "_note": "A sent body meets a building: Game Design's rulings-2026-12-19.md section 2 (a hit body is a projectile), the interface docs/architecture/projectile-meet.md, sim/core/meet.gd. The values are Combat's (docs/combat/pending/meet-values/meet.combat.json); the switch is Simulation's, and Tools' trial row for Orb's build",
++  "enabled": false,
++  "_enabled": "the one switch (S.meetOn; a setup may set its own \"meet\"). Off, every send meets buildings as before and a match is the same to the bit",
++  "glanceDeg": 40,
++  "_glanceDeg": "degrees: shallower than this to the face glances, at any energy (ricochet.json maxAngle)",
++  "along": 0.7,
++  "_along": "the speed along the face (and up it) goes on at this on a glance, a bounce or a stop (ricochet.json keep)",
++  "rebound": {
++    "fighter": 0.4,
++    "pack": 0.6
++  },
++  "_rebound": "the speed into the face comes back at this: a fighter, a broken pack body",
++  "floor": {
++    "fighter": 900,
++    "pack": 60
++  },
++  "_floor": "units a second into the face, unboosted, under which the body stops at the face. Fighter 900 is energy 1, a house's strength; pack 60, so the juggle's slow sends still rebound",
++  "embedFrom": 0.5,
++  "_embedFrom": "an embed needs energy from this share of the building's strength up to the strength (Game Design)",
++  "embedLine": 1500,
++  "_embedLine": "and this or more into the face, unboosted (Game Design, 3c312152b): houses never embed",
++  "hurt": {
++    "embed": 2,
++    "bounce": 1,
++    "glance": 1,
++    "throughPerStrength": 2,
++    "stop": 0
++  },
++  "_hurt": "an embed, a bounce and a glance hurt their multiplier x the speed into the face x 0.012 (the brunt's FIGHTER_DMG); a crash through throughPerStrength HP for each unit of strength the building took; a stop none. A broken pack body takes no hurt from a building"
++}
+diff --git a/tools/schemas/fight-meet.schema.json b/tools/schemas/fight-meet.schema.json
+new file mode 100644
+index 00000000..24ddd455
+--- /dev/null
++++ b/tools/schemas/fight-meet.schema.json
+@@ -0,0 +1,137 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/fight-meet",
++  "title": "fight-meet (schema \"fight.meet/1\")",
++  "description": "data/fight/meet.json: the projectile meeting's switch and numbers (sim/core/meet.gd; docs/architecture/projectile-meet.md; Game Design's rulings-2026-12-19.md section 2; Combat's values). Policy: closed; a key starting with _ is a comment.",
++  "type": "object",
++  "required": [
++    "schema",
++    "enabled",
++    "glanceDeg",
++    "along",
++    "rebound",
++    "floor",
++    "embedFrom",
++    "embedLine",
++    "hurt"
++  ],
++  "properties": {
++    "schema": {
++      "const": "fight.meet/1"
++    },
++    "enabled": {
++      "type": "boolean"
++    },
++    "glanceDeg": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 90
++    },
++    "along": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 1
++    },
++    "rebound": {
++      "type": "object",
++      "required": [
++        "fighter",
++        "pack"
++      ],
++      "properties": {
++        "fighter": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "pack": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "floor": {
++      "type": "object",
++      "required": [
++        "fighter",
++        "pack"
++      ],
++      "properties": {
++        "fighter": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 10000
++        },
++        "pack": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 10000
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "embedFrom": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 1
++    },
++    "embedLine": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 100000
++    },
++    "hurt": {
++      "type": "object",
++      "required": [
++        "embed",
++        "bounce",
++        "glance",
++        "throughPerStrength",
++        "stop"
++      ],
++      "properties": {
++        "embed": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 100
++        },
++        "bounce": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 100
++        },
++        "glance": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 100
++        },
++        "throughPerStrength": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 100
++        },
++        "stop": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 100
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    }
++  },
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 3c95d38d..42280b59 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -958,6 +958,10 @@
+     {
+       "match": "data/fight/rings.json",
+       "schema": "fight-rings.schema.json"
++    },
++    {
++      "match": "data/fight/meet.json",
++      "schema": "fight-meet.schema.json"
+     }
+   ]
+ }

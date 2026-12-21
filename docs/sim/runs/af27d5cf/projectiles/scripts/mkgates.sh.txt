@@ -1,0 +1,35 @@
+#!/bin/sh
+# mkgates_p.sh <W>: the projectiles gate record on today's main (Simulation, 2026-12-21).
+W="$1"; O="$W/out"; cd "$W" || exit 1
+echo "The projectiles park (docs/sim/pending/projectiles), 2026-12-21, gated on 63638ac51 + the walls park (landed since as b7049e901), then re-cut on af27d5cf with two check edits (scripts/jc_edit.py.txt, scripts/mc_edit.py.txt) and gated again for them."
+echo "Trees: p = 63638ac51 + walls (3 patches) + projectiles.patch a96a19ee + grant-tools.patch 02d89f40 (the 12-22 cut, unchanged code); po = p in Orb's full state (57 keys of 54 rows, read back, 0 wrong); pk = p with data/fight/meet.json enabled true."
+echo "q = af27d5cf (walls landed) + the same two patches + jc_edit + mc_edit; qk = q, meet on; qo = q in Orb's full state; qok = qo, meet on (as Tools' trial row will make Orb's state). The re-cut patches are q's diff. w_tr, wo_tr: the walls park's own traces (docs/sim/runs/63638ac51/walls)."
+echo "Every Godot run: tools/godot-run.sh --headless through tools/gate.mjs, a fresh run-data folder, below-normal priority, one at a time per lane; CI's own steps read from ci.yml (the walls record's scripts/steps.mjs.txt); ENet and socket checks are CI's only."
+echo
+echo "== meet_check (the meet on by the setup)"
+echo "-- p_mc (the 12-22 check)"; grep "^ok\|^FAIL\|MEET CHECK" "$O/p_mc.txt"
+for t in q_mc qk_mc qo_mc qok_mc; do echo "-- $t (with mc_edit's two juggle rows): $(grep -c '^ok' "$O/$t.txt") ok, $(grep -c '^FAIL' "$O/$t.txt") FAIL; $(grep 'MEET CHECK' "$O/$t.txt")"; done
+grep "maxInRow\|onto its roof" "$O/q_mc.txt"
+for t in p_mc_neg po_mc_neg q_mc_neg; do echo "-- $t (negative control: unbreakable buildings): $(grep 'negative control' "$O/$t.txt")"; done
+echo
+echo "== With the meet off every gameplay hash is the walls' (the base)"
+for pr in "w_tr p_tr" "wo_tr po_tr"; do set -- $pr; grep "^TRACE " "$O/$1.txt" > a.cmp; grep "^TRACE " "$O/$2.txt" > b.cmp; grep "^TRACE-CASE" "$O/$1.txt" | cut -c1-50 > c.cmp; grep "^TRACE-CASE" "$O/$2.txt" | cut -c1-50 > d.cmp; echo "hash trace $1 vs $2: $(wc -l < a.cmp) and $(wc -l < b.cmp) gameplay lines, $(diff a.cmp b.cmp | grep -c '^<') differ; case headers differ: $(diff c.cmp d.cmp | grep -c '^<')"; done
+echo "parity (p): $(grep -c '^ok ' "$O/p_p2.txt") ok, $(grep -c '^FAIL' "$O/p_p2.txt") FAIL; $(grep -h 'golden check passed' "$O/p_p2.txt")"
+echo
+echo "== The meet on"
+for pr in "pk_tr pk_tr2" "qok_tr qok_tr2"; do set -- $pr; grep "^TRACE " "$O/$1.txt" > a.cmp; grep "^TRACE " "$O/$2.txt" > b.cmp; echo "hash trace twice ($1, $2): $(wc -l < a.cmp) and $(wc -l < b.cmp) lines, $(diff a.cmp b.cmp | grep -c '^<') differ"; done
+for t in pk_xp qok_xp; do echo "replay_xproc $t: $(grep -h '^PASS' "$O/$t.txt" | cut -c1-90)"; done
+for t in pk_rba pk_rbf pk_rbt qok_rbp qok_rbp_neg; do echo "rollback $t: $(grep -h 'hash comparisons\|negative control\|^PASS' "$O/$t.txt" | tail -1)"; done
+echo
+echo "== juggle_check: the 12-22 check fails 3 building rows with the meet on (pk_jc): by design, the meeting decides there and the building keeps what each row took"
+grep "^FAIL" "$O/pk_jc.txt"
+echo "With jc_edit (those rows run the meet-off rule with S.meetOn false), it passes in all four: $(for t in q qk qo qok; do printf '%s: %s; ' $t "$(grep -h 'JUGGLE CHECK' "$O/${t}_jc.txt")"; done)"
+echo "negative control (q_jc_neg): $(grep -h 'negative control' "$O/q_jc_neg.txt" | tail -1)"
+echo
+echo "== Every run (exit, FAIL lines, script errors). A --negative-control row passes (exit 0) by catching its planted fault: some checks print the caught rows as FAIL lines, others one PASS line."
+for l in lP1 lP2 lP3a lP3b lP3c lP3cr lQ; do echo "-- lane $l"; grep "exit" "$l.log" | while read -r r; do n=${r%%:*}; echo "$r | $(grep -h " $n " lP1.txt lP2.txt lP3all.txt lQ.txt | head -1 | cut -d' ' -f3- | cut -c1-120)"; done; done
+echo
+echo "-- the CI data and sim jobs: p (63638ac51 + walls + the 12-22 cut): $(grep 'ci-local:' pdj.log); the re-cut on 418dc282 (walls landed): $(grep 'ci-local:' t2dj.log)"
+echo "-- Combat's check_meet.py on the re-cut: ok, 13 Combat values match"
+echo
+echo "Read with: po_rbp and pk_rbp are Pile-On rollback runs I added with shorter settings than CI's (one seed, 600 ticks); their one failure is the coverage row 'no roofHits landed'. With CI's settings (net-4: two seeds, 900 ticks) po_rbp2 (Orb's state) and qok_rbp (Orb's state, the meet on) pass, 120 comparisons, 0 failures. pk_jc is the finding the re-cut fixes (above)."
