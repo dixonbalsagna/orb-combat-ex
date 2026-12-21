@@ -102,13 +102,13 @@ func paste_why() -> String:
 	return lan.pasteWhy() if lan != null else ""
 
 
-## Whether this copy can play online: a check's stand-in, or the WebRTC add-on loaded; in a browser, only with NetWebRtc.webOn (off).
+## Whether this copy can play online: a check's stand-in, or the WebRTC add-on loaded; never in a browser (ADR 0016).
 func online_available() -> bool:
 	return rtcFn.is_valid() or NetWebRtc.available()
 
 
 ## Whether this copy can play on the home network: not in a browser, which can't open the game's UDP port or hear the home network's
-## broadcast (docs/net/web-online.md). UI shows only Online there.
+## broadcast. A web build is a test tool only (ADR 0016) and offers neither this nor Online.
 func lan_available() -> bool:
 	return not NetWebRtc.isWeb()
 

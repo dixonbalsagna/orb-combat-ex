@@ -4,12 +4,15 @@
 > - The park for turning browser online on (Legal's row, `render/core/main.gd`'s link gate, UI's web cards) will not be made.
 > - The "Later" list at the end is dropped.
 >
-> What stays for now:
-> - The switch `NetWebRtc.webOn` stays off, as in every build.
-> - `net/tools/web_online_check.gd` and its six CI lines guard browser play only (the switch rows, the page, `--local`, and their controls). They go on Tools' retire list and keep passing until then.
-> - When the check retires, Netcode removes `webOn` and its rows. `available()` and `lan_available()` stay false in a web build, since the internal web build is still a test tool.
+> **Removed (2026-12-21):**
+> - The switch `NetWebRtc.webOn` and the browser's `RTCPeerConnection` probe are gone from `net/webrtc.gd`.
+> - `net/tools/web_online_check.gd` is gone, and Tools' matching cut takes its CI steps out of net-2.
 >
-> The text below is kept as a record of what was proved.
+> What stays:
+> - A web build, which is now only the internal test tool, offers neither Online nor the home network: `NetWebRtc.available()` and `NetLanLink.lan_available()` are false there.
+> - `net/tools/lan_cards_check.gd` proves it with a web-build row (the test hook `NetWebRtc.webBuild` makes the check act as a web build). The row also checks that a native build offers the home network. Its control reads a native build as the web build and must fail.
+>
+> The text below is kept as a record of what was proved. The park that added the check is `docs/net/runs/d5e1a42a/web-online/`.
 
 Steps 1 and 2 of the plan in `docs/net/runs/a098dfbf/web-vs-native/README.md`, on the EP's brief. Before them, the web and native builds were shown to play the same matches bit for bit, in Orb's state and in the friend's. **Nothing a player sees changes: the switch is off in every build.** Legal needs a row before any browser peer connection is shown to a player.
 

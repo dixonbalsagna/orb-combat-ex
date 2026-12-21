@@ -20,12 +20,7 @@ const CHANNEL: Dictionary = {"negotiated": true, "id": 1, "ordered": false, "max
 ## The address servers asked. A CI check's only, which runs two peers on the runner's own address and asks no one ([]); the game never sets it.
 static var servers: Array = [STUN]
 static var _available: int = -1   # whether this build can make a peer connection: -1 not asked yet
-## Online play in a browser build, with the browser's own WebRTC (docs/net/web-online.md). OFF: it stays off in every build, Orb's and the
-## friend's included, until Legal's row for a browser peer connection, UI's web cards and the web CI row (a later park). It is in code, not
-## in the trial list, so no build's switches can turn it on. Only a check sets it.
-static var webOn: bool = false
 static var webBuild: int = -1   # tests only: 1 acts as a web build, 0 as a native one; -1 the build's own (OS.has_feature("web"))
-static var _browserRtc: int = -1   # whether the page has the browser's RTCPeerConnection: -1 not asked yet
 
 var pc: WebRTCPeerConnection = null
 var ch: WebRTCDataChannel = null
@@ -37,10 +32,10 @@ var _tr: WeakRef = null   # the transport, once made: weak, as the transport hol
 
 ## Whether this copy can play online. A native build: the add-on's peer connection is registered (Tools' load check reads the same class).
 ## Nothing is made to find out: without the add-on, Godot's own WebRTCPeerConnection is a stand-in whose calls only warn. A browser build:
-## webOn, and the page has the browser's RTCPeerConnection, which Godot's WebRTCPeerConnection is in a web build (no add-on there).
+## never. There is no browser version for players (ADR 0016); the internal web build is a test tool (docs/net/web-online.md).
 static func available() -> bool:
 	if isWeb():
-		return webOn and _pageRtc()
+		return false
 	if _available < 0:
 		_available = 1 if ClassDB.class_exists(&"WebRTCLibPeerConnection") else 0
 	return _available == 1
@@ -49,15 +44,6 @@ static func available() -> bool:
 ## A browser build (or a check acting as one: webBuild).
 static func isWeb() -> bool:
 	return webBuild == 1 if webBuild >= 0 else OS.has_feature("web")
-
-
-## Whether the page has RTCPeerConnection, asked once; a check acting as a web build in a native one has it.
-static func _pageRtc() -> bool:
-	if not OS.has_feature("web"):
-		return true
-	if _browserRtc < 0:
-		_browserRtc = 1 if JavaScriptBridge.eval("typeof RTCPeerConnection === 'function'", true) == true else 0
-	return _browserRtc == 1
 
 
 func begin(offer: bool, remote: String) -> void:

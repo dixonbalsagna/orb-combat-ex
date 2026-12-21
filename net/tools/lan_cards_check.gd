@@ -23,6 +23,8 @@ extends SceneTree
 ##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
 ##         agreement; no code, address or description in the state log or the LAN log; and no_internet, no_webrtc and no_route (refused, and
 ##         waited out) on the failure card;
+##   a web build (ADR 0016: no browser version; the internal web build is a test tool): it offers neither Online nor the home network, and a
+##         native build offers the home network;
 ##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
 ##   build progress (Orb's LAN test of d0e047ef: a big planet looked hung): with a game that says how far its build is, the host's waiting
 ##         state carries its own build's percent, the joiner's building state its own, rising, and the host's "friend is here" state the
@@ -42,7 +44,8 @@ extends SceneTree
 ## must fail; with a host's link opened on its first tick only (NetLan.listenEarly off, fdc0ed4d's), the held host and held join rows must
 ## fail (the joiner gets no answer); with a PC held before its match's first tick saying it's paused (NetLan.quietBefore off, fdc0ed4d's,
 ## and a pause heard then counted and kept into the match), the held join row must fail (each waits on the other's pause), and so must the held
-## Play again row with it off from the match-over card on; and with Play again kept on an end that is undone (NetLan.againLoose), the corrected end's row must fail.
+## Play again row with it off from the match-over card on; and with Play again kept on an end that is undone (NetLan.againLoose), the corrected end's row must fail;
+## and with a native build read as the web build, the web build's row must fail.
 ## It passes only if each does.
 
 const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
@@ -317,10 +320,14 @@ func _initialize() -> void:
 		await _onlineRow()
 		var homeCarried: int = fails - before
 		NetOnlineCode.testBreak = ""
+		before = fails
+		_webBuildRow(true)
+		var webMissed: int = fails - before
 		print("  with home candidates carried into the online codes, %d of the online rows failed" % homeCarried)
+		print("  with a native build read as the web build, %d web build row failed" % webMissed)
 		print("  with Play again kept on an end that is undone, %d of the corrected end's rows failed" % loose)
 		fails = 0
-		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0
+		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0
 		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
 			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
 		quit(0 if all else 1)
@@ -349,6 +356,7 @@ func _initialize() -> void:
 	await _wavesRow()
 	await _onlineRow()
 	await _onlineFailRows()
+	_webBuildRow()
 	await _rfRow()
 	print("LAN CARDS: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
@@ -1101,6 +1109,18 @@ func _onlineFailRows() -> void:
 		"online, no_route: a connection that never comes is waited out (%.0f s) on the host's card (%s)" % [waited / 1000.0, str(_names(h))])
 	await _done(p)
 	ok(not NetWebRtc.available(), "this build has no WebRTC add-on, so Online is not offered (NetWebRtc.available() is false)")
+
+
+## A web build (ADR 0016: no browser version for players; the internal web build is a test tool): it offers neither Online nor the home
+## network, and a native build offers the home network. control: the native build read as the web build, so the web half must fail.
+func _webBuildRow(control: bool = false) -> void:
+	var link := NetLanLink.new(null)
+	NetWebRtc.webBuild = 0 if control else 1
+	var web: bool = not NetWebRtc.available() and not link.online_available() and not link.lan_available()
+	NetWebRtc.webBuild = 0
+	var native: bool = link.lan_available()
+	NetWebRtc.webBuild = -1
+	ok(web and native, "a web build offers neither Online nor the home network, and a native build offers the home network (%s %s)" % [web, native])
 
 
 func _cancelRow() -> void:

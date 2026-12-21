@@ -1,0 +1,56 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6245a0469..290f0ac81 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1350,9 +1350,9 @@ jobs:
+   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
+   # net-2 is three jobs since 2026-11-22 (net-2, net-3, net-4): on GW1b the one job needed about 57 minutes against its 45 (run 45053322332: cancelled in the kick check after 40 minutes of the first 14 steps; the last green run took 25).
+   net-2:
+-    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2, confirmed moments, web online)
++    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2, confirmed moments)
+     runs-on: ubuntu-24.04
+-    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19; with the confirmed moments pair (73 and 116 s on a busy PC, 2026-12-20) about 22; with the web online steps (the switch and the page, under 2 in all) about 24
++    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19; with the confirmed moments pair (73 and 116 s on a busy PC, 2026-12-20) about 22; the web online steps (the switch and the page, under 2 in all) left on 2026-12-21 (ADR 0016): about 22
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+@@ -1389,26 +1389,6 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
+       - name: Confirmed moments check, negative control (keeping the first runs must be caught)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
+-      # Online in a browser, steps 1 and 2 (docs/net/web-online.md): the switch stays off as shipped, and headless Chrome takes the descriptions our codes rebuild.
+-      # The page half sets local descriptions here (?local=1), which gathers, so it runs on the runner only, never on Orb's PC.
+-      - name: Web online check, the switch (off as shipped; a web build plays online only with it, never on the home network)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd'
+-      - name: Web online check, the switch, negative control (a shipped on must be caught)
+-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --negative-control'
+-      - name: Web online check, the page (headless Chrome takes our rebuilt offers and answers, and its own read into codes)
+-        env:
+-          MERIDIAN_SESSION: ci-web-online
+-        run: |
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --make="${RUNNER_TEMP}/web-online"
+-          node tools/machine/capture.mjs eval --dir "${RUNNER_TEMP}/web-online" --path "/index.html?local=1" --wait-js "typeof window.__web === 'string'" --js "window.__web" --time-limit 300 --quiet > "${RUNNER_TEMP}/web-online.json"
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --read="${RUNNER_TEMP}/web-online.json" --local
+-      - name: Web online check, the page, negative control (an offer without its fingerprint must be refused, and caught)
+-        env:
+-          MERIDIAN_SESSION: ci-web-online
+-        run: |
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --make="${RUNNER_TEMP}/web-online-control" --negative-control
+-          node tools/machine/capture.mjs eval --dir "${RUNNER_TEMP}/web-online-control" --path "/index.html?local=1" --wait-js "typeof window.__web === 'string'" --js "window.__web" --time-limit 300 --quiet > "${RUNNER_TEMP}/web-online-control.json"
+-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --read="${RUNNER_TEMP}/web-online-control.json" --local --negative-control
+ 
+   net-3:
+     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index fc07cd27a..a670c29e0 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -34,7 +34,7 @@
+     "net": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 31.1 over the budget of 30 (desync 9.4, spectator 1.6, transport 5.3, rollback AIs 5.2, sim AI 4.9, depth 2.8, planet2 about 1.4); after the rebalance expected about 22, from the same steps", "runs": "45069273235" },
+     "net-b": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.4 to 24.6 on runs 49974360817, 49990815470, 50006471084 with the LAN side's control (305 to 404 s; the takeover pair 376 to 554 s)", "runs": "49974360817, 49990815470, 50006471084" },
+     "net-5": { "limitMin": 45, "budgetMin": 30, "measuredMin": "19.2 on 30f9c097 (the swing pair and the kick's desync pair); with the LAN cards pair (about 1 with its set-up): about 20", "runs": "47067731910" },
+-    "net-2": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 9.8; after the rebalance it also runs the rollback sim AI, depth and planet2 pairs (9.1 in the first run): expected about 19", "runs": "45069273235" },
++    "net-2": { "limitMin": 45, "budgetMin": 30, "measuredMin": "was 9.8; after the rebalance it also runs the rollback sim AI, depth and planet2 pairs (9.1 in the first run): expected about 19; the web online pair (under 2) left on 2026-12-21 (ADR 0016): about 22", "runs": "45069273235" },
+     "net-3": { "limitMin": 45, "budgetMin": 30, "measuredMin": "12.2 to 19.3 on runs 49974360817, 49990815470, 50006471084 without the LAN side's control (the LAN game side check 557 to 898 s)", "runs": "49974360817, 49990815470, 50006471084" },
+     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.2 on 15a1216a; with enet-trial's two rows (the trial setup over ENet and its control, seed 2, 900 ticks, about 5) and the discovery and log check pairs (under 1 with their set-up): expected about 23; the field desync pair (16 min) moved to net-8 on 2026-12-20, the job ran 26 to 31.7: expected about 10; with the Pile-On rollback pair (71 s and 106 s on a quiet PC, 2026-12-21): expected about 14", "runs": "50678041990" },
+     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "37.6 on 30f9c097 with both profiles (the row 30.8, the control 6.1); the row on lan only since 2026-12-03, p120 in net-8: expected about 22", "runs": "47067731910" },
