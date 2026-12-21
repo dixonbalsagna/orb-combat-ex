@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, beam clash polish, ranged tuning
 
-Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion.
+Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen).
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb also asked for beam clash polish, further tuning of the ranged energy attacks, and "emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters".
 
@@ -66,7 +66,7 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 **Its numbers** (a grunt's heft, the hang's gravity, 45°):
 
 | Blow | Speed | Distance | In the air | Top |
-| :--- | ---: | ---: | ---: | ---: |
+   | :--- | ---: | ---: | ---: | ---: |
 | Heavy, plain | 395 | 3 bh (at 30°) | about 0.6 s | 0.4 bh |
 | Charged level 2 | about 820 | **15 bh** | **1.9 s** | 3.8 bh |
 | Charged level 3 | about 1,060 | **25 bh** | **2.5 s** | 6.3 bh |
@@ -244,67 +244,97 @@ Sizes are rough, about 1M tokens a session with its gates.
 
 # B. The beam clash (its own job)
 
-## 11. What a clash is today
+**Orb, 21 December, on the clash:** "beam struggles are pretty rare in the current version just because of the timing, while a deflect could be cool, I'd prefer to keep them straightforward and dramatic. satisfying, dramatic, direct beam confrontations should be what we're aiming to provide players with."
+
+So the clash stays **straight and head-on,** with no deflect and no glance. The first goal is new: **clashes have to happen.**
+
+## 11. What a clash is today, and why it's rare
 
 | | What happens |
 | :--- | :--- |
-| **Duel** (the beam-in-space trial in Orb's build) | **How it starts:** two fronts meet, or a front meets a lit beam. **The point** starts in the middle plus power's head start. **The pulses:** 8 of 30 ticks, after a 2-pulse count-in. Holding pushes 0.03 a pulse, and a press on the beat surges. **The ends:** overwhelm; a time-out loss (half the other beam); an even one detonates. **The computer** fires back at its level's rate. **The beat panel** shows for the first three struggles |
-| **Pile-On** | **None.** The pack has no beam, and partners' beams never meet as foes. Orb has played Pile-On with beams off lately |
-| **2v2** | **Two fighters only.** A third fighter's shots are eaten, and their beam does nothing to the point. On two rings, beams pass through each other |
+| **Duel** (the beam-in-space trial in Orb's build) | **How it starts:** two fronts meet, or a front meets a lit beam (`litMeets`), aimed within 15° of head-on, with the two lines overlapping. **The point** starts in the middle plus power's head start. **The pulses:** 8 of 30 ticks, after a 2-pulse count-in. Holding pushes 0.03 a pulse, and a press on the beat surges. **The ends:** overwhelm; a time-out loss (half the other beam); an even one detonates. **The computer** fires back 30 to 40% of the time. **The beat panel** shows for the first three struggles |
+| **Pile-On** | **None.** The pack has no beam, and partners' beams never meet as foes |
+| **2v2** | **Two fighters only.** On two rings, beams pass through each other |
 
-**Orb, 27 November:** "beam struggles felt really unintuitive... I still don't think i've won any beam struggles". Nothing since says that has changed.
+**Why it's rare, from the code** (`beam_space.gd` `_clashCheck` and `fire`, `stick.gd`, `interrupts.json`):
 
-## 12. What should change: the clash as a place with forces
+1. **The incoming beam stops your answer.** "A heavy, a beam or a grab stops" a hold. If you start charging when you see the rival's charge, their front breaks your charge as it reaches you. So the only answer that survives starts after their front has hit you.
+2. **By then, their beam may be dark.** A beam stays lit for its front's flight plus its hold: 0.33 s at stage 1, 0.6 at stage 2, 0.9 at stage 3.
+   - **In open air** its front flies its full reach (56 to 88 bh at stages 1 to 3).
+   - **When the ground stops it at you,** as when it's fired down at a grounded fighter, it's lit only for its flight to you plus its hold.
 
-1. **Pushes, not points.**
-   - Each beam pushes the knot along its own line with its stage's force (§2's beam force, the same number) and its power level. The knot moves by the difference.
+   | Their beam | Lit, open air | Lit, stopped at you (10 / 30 / 50 bh) | Its front reaches you (10 / 30 / 50 bh) |
+   | :--- | ---: | ---: | ---: |
+   | Stage 1 | 62 ticks | 28 / 43 / 58 | 8 / 23 / 38 |
+   | Stage 2 | 75 | 41 / 52 / 63 | 5 / 16 / 27 |
+   | Stage 3 | 91 | 58 / 67 / 75 | 4 / 13 / 21 |
+
+   - **When your answer can fire:** at the soonest, 18 ticks (12 to stage 1, plus the 6-tick fire) after you can start it. You can start it only after their front has touched you and its hit-stop has passed (point 1), and after you've seen it coming (about 15 to 20 ticks from their fire).
+   - **So a stage-1 beam stopped at you can't be answered at any range,** and one from 50 bh can't even in open air. Elsewhere the margin is about 5 to 26 ticks, and all of it depends on waiting for their front to hit you first.
+3. **Both beams fully out never clash** ("no front is travelling"). An answer that fires as the other beam's front finishes, with both landed, is lost.
+4. **Any exchange other than a brawl blocks it** ("something else plays: the beams go on").
+5. **The computer answers only 30 to 40% of the time,** so most clashes need the player to answer, and the player meets 1 and 2 above.
+
+**B0, the measured read, comes first:** answers that didn't meet, by which of 1 to 5 stopped them, on Encounter's probe. The arithmetic says 1 and 2 are most of it, and the read confirms it before anything is built.
+
+## 12. What should change
+
+**First: two beams fired at each other within a fair window meet and clash.**
+
+1. **You can answer under fire.** A hold whose stick points back along a beam that's coming at you or is on you (within the beam's 15° assist) isn't stopped by that beam. You still take its front's 40% and every tick you're inside it, as today. So you can start your answer the moment you see their charge glow, and the two fronts meet in the air, between you: the genre's picture. A heavy blow or a grab still stops the hold.
+2. **An answer meets head-on.** A fire-back inside the assist cone of an incoming beam fires exactly along that beam's line, so the 15° and overlap tests always pass. A beam aimed elsewhere passes, as now. There's no glance and no deflect.
+3. **A beam stays answerable for at least 0.75 s** (45 ticks) from its fire, even when the ground stops it at you. A short beam stays lit at its stop until then, carrying the same damage spread over the longer hold, so a beam fired does what it did (N2's row is re-read). With point 1, an answer started on reaction fires by about 36 ticks, so 45 is the fair window with a margin.
+4. **A clash outranks an exchange.** Any exchange but a finisher or a cinematic gives way to a clash, as a brawl does today. Two landed beams that meet while one is still lit clash.
+5. **The computer answers more:** `aiFireBack` up 0.05 at a time until clashes sit in the band (§14).
+
+**Then: the clash itself, direct and dramatic.**
+
+6. **The push you can see.**
+   - Each beam pushes the meeting point along the one line with its stage's force (§2's beam force) and its power level. The point moves by the difference.
    - Holding drains ki at the stage's rate. Empty, your push falls to a floor and your beam visibly thins.
-   - A press on the beat still surges: the skill stays.
-   - Who is winning, and by how much, reads from the knot's speed and its side.
-2. **Aim matters.**
-   - Your stick angles your beam. Off the line, your push along it falls by the cosine, and the knot is shoved sideways.
-   - **Past 40° off, beams glance instead of locking,** the same glance line as buildings. The weaker beam is deflected along the stronger one's push and carves where it goes.
-3. **The knot is a place.**
-   - It tears the ground under it as it moves (World's carve).
-   - It throws nearby bodies outward by §2's law, so it hits bodies and the pack alike.
+   - **A press on the beat is the surge:** the skill stays.
+   - Who is winning, and by how much, reads from the point's speed and its side.
+   - **What's pressed:** hold RB and the stick toward the rival, press on the beat, let go to end it.
+7. **It bursts where it stands.**
+   - The meeting point tears the ground under it (World's carve) and throws bodies near it outward by §2's law.
    - When the clash ends (an overwhelm, a let-go or empty ki), it bursts where it stands, sized by what both beams fed it. A clash lost close to you costs more, and one won close to them pays more.
-   - An even end still detonates in the middle, the set piece, now sized.
+   - An even end still detonates in the middle.
    - This replaces "half the other beam".
-4. **Breaking a clash for your partner.** A blow or blast that lands on a fighter holding a clash drops their push to the floor for its stun. The knot then runs their way. Your partner's clash is yours to win too.
-5. **Two beams on one knot.**
-   - A partner's beam into the knot adds its push along its own line, and the knot moves along the sum. That's the Unison line as physics, not a struggle of three.
-   - It waits on Orb's Unison pick (open since 11-07) and Legal's near-fusion row (RL-249 (5)).
-   - Partners' beams that cross with no knot pass through each other, as now.
-6. **Pile-On is unchanged** until an enemy has a beam. An elite with one would clash by the same law, and so would the strong single enemy of §3.
-7. **Slow motion, maybe, only here, and later.** Orb would consider it for beam struggles, "very tastefully done", and only after the game-speed pass (Part D). It isn't in these pieces.
+8. **Breaking a clash for your partner.** A blow or blast that lands on a fighter holding a clash drops their push to the floor for its stun, and the point runs their way.
+9. **Two beams on one meeting point** (B5) wait on Orb's Unison pick and Legal's near-fusion row (RL-249 (5)). Orb's "YES cross the beams" was about two beams on one enemy (§5), not a clash of three.
+10. **Pile-On is unchanged** until an enemy has a beam. An elite with one clashes by the same law.
+11. **Slow motion, maybe, only here, and later.** Orb would consider it for beam struggles, "very tastefully done", and only after the game-speed pass (Part D). It isn't in these pieces.
 
-## 13. Clash pieces
+## 13. Clash pieces (re-costed without the deflect)
 
 | # | Piece | Owners | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
-| B1 | Pushes, drain, the beat as surge | Encounter 2M, Combat 0.5M | 2.5M | **Orb's yes, with the toy open** (§15) |
-| B2 | Aim and the glance | Encounter | 0.5M | B1 |
-| B3 | **The knot as a place:** the carve, the throw, the sized burst | Encounter 1M, World 0.5M, VFX and Audio 1M | 2.5M | B1, and C1 for the throw |
+| B0 | **Why answers miss,** measured by cause (§11) | Encounter (probe), QA | 0.5M | Nothing |
+| B2 | **Clashes that happen** (§12, 1 to 5): the answer under fire, head-on, the 0.75 s floor, outranking an exchange, the computer's rate | Encounter 2M, Combat 0.5M (the hold's damage spread) | 2.5M | B0 |
+| B1 | The push you can see, the drain, the beat as surge (§12, 6) | Encounter 2M, Combat 0.5M | 2.5M | Orb's answer (taken as yes by the EP) |
+| B3 | It bursts where it stands: the carve, the throw, the sized burst (§12, 7) | Encounter 1M, World 0.5M, VFX and Audio 1M | 2.5M | B1, and C1 for the throw |
+| B6 | The read: the point's speed and side, and the beat panel kept for the first three | UI, VFX | 0.5M | B1 |
 | B4 | Breaking a clash for your partner | Encounter | 0.5M | B1, and 2v2's cross rule |
-| B5 | Two beams on one knot | Encounter, Simulation | 1.5M | B1, Orb's Unison pick, Legal |
-| B6 | The read: the knot's speed and side, and the beat panel kept for the first three | UI, VFX | 0.5M | B1 |
+| B5 | Two beams on one meeting point | Encounter, Simulation | 1.5M | B1, Orb's Unison pick, Legal |
+
+**Order: B0, B2, B1, B3 with B6, B4, B5.** About 10.5M in all. **B2 works with today's struggle too,** so Orb feels clashes happen before the push changes.
 
 ## 14. Clash QA rows
 
-- Against Easy, holding alone wins at least 70 in 100 (M4, kept), and holding with the beat wins more than holding alone against Medium.
-- Clashes a match between 2.5 and 6 (kept).
-- Glances: every meet past 40° glances, and none under it.
-- Bursts sized by what the knot held: the size against the fed energy, reported. Bodies thrown by the knot, reported.
-- A partner's blow on a clashing fighter: the knot runs their way within the stun, every time.
-- Orb's own read: can you tell who's winning, and why, from the picture alone?
+- **An answer started within 20 ticks of the rival's fire, stick back along the beam,** meets and clashes at least 95 in 100, at stages 1 to 3, from 10 to 60 bh.
+- **Answers that didn't meet,** by cause (B0's five), reported before and after B2.
+- **Clashes a match,** for the kit player on Easy and Medium: in the 2.5 to 6 band (kept). If it's under, the lever is `aiFireBack`.
+- Clashes started more than 15° off head-on, 0. Answers broken by the beam they answered, 0.
+- **N2 kept:** damage per beam fired is at least the baseline's.
+- **M4 kept:** against Easy, holding alone wins at least 70 in 100. Holding with the beat beats holding alone against Medium.
+- Bursts sized by what the point held, reported. Bodies thrown, reported.
+- A partner's blow on a clashing fighter: the point runs their way within the stun, every time.
+- Orb's own read: do clashes happen when you want one, and can you tell who's winning, and why, from the picture alone?
 
-## 15. For Orb, one at a time, through the EP
+## 15. For Orb, through the EP
 
-1. **The clash, with a toy first.**
-   - The stand-in builds a small toy, on the EP's brief: two beams meeting, with a switch between today's steps on the beat and a smooth push. Orb answers with the toy open.
-   - If it must be asked in words, it's the stand-in's A or B (its review, "If it must be asked in words"). That wording uses no "knot", and the stick's angle is shown in the toy, not asked.
-   - **What's pressed in A:** hold RB and the stick toward the rival to push, press on the beat for a shove, and let go to end it.
-2. **Later, with B5:** "Should two partners' beams add together in a clash, pushing the knot along their combined line?" That's the Unison pick.
+1. **Nothing more on the clash now.** Orb's answer settles straight and head-on. The stand-in's toy can still show the push against today's steps if the EP wants Orb to feel it before B1.
+2. **Later, with B5:** "Should two partners' beams add together in a clash, pushing the meeting point along their combined line?" That's the Unison pick.
 
 # C. Ranged tuning
 
