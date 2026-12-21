@@ -137,34 +137,44 @@ try {
   Step 'the first screen held still (the list of modes)'
   $said = Select-String -LiteralPath $log -Pattern 'Movie Maker mode enabled' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -First 1
   Write-Host ("the program's own line: " + $(if ($said) { $said.Line } else { 'none (no "Movie Maker mode enabled" line)' }))
-  if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
-  [void](Settle 90)
-  $warning = (Count) - 2
-  Step 'Against the computer chosen: the setup screen with the flashing warning'
-  if (-not (Key 'UP' 4)) { throw 'the setup screen did not answer' }
-  [void](Settle 60)
-  if (-not (Key 'UP' 3)) { throw 'the setup screen did not answer' }
-  [void](Settle 60)
-  $pressed = Count
-  if (-not (Key 'ENTER' 3)) { throw 'the button under the warning did not answer' }
-  [void](Settle 90)
-  if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
-  $closed = Get-Date
-  # probe round 3 (the screen was ONE still picture for 12 minutes while the program drew 6 frames a second at full processor): the screen is waiting for something. After a minute press Escape once more (a pause menu, if that is what it is, closes), after another minute Enter once (a card's button), and say what each did
-  $unstick = @('ESC', 'ENTER'); $ui = 0; $lastTry = Get-Date
-  while (-not (Moving)) {
-    Need-Alive 'before the match moved'
-    if (Over-Time) { throw 'the match never moved' }
-    Pulse 'waiting for the match to move'
-    if ($ui -lt $unstick.Count -and ((Get-Date) - $lastTry).TotalSeconds -gt 60) { $uk = $unstick[$ui]; $ui++; $lastTry = Get-Date; Step "the match has not moved: pressing $uk once to see what the screen waits for"; [void](Key $uk 1) }
-    if (((Get-Date) - $closed).TotalSeconds -gt $MoveWait) {
-      $f = Files; $last = @(); if ($f.Length -ge 8) { $last = $f[($f.Length - 8)..($f.Length - 2)] }
-      $d = @{}; foreach ($x in $last) { $d[(Sig $x)] = 1 }
-      Write-Host "the match did not move $MoveWait seconds after the card closed: frames $(Count), $($d.Count) different pictures among the last 7. The program's own last lines:"
-      foreach ($lf in @($log, $err)) { if (Test-Path -LiteralPath $lf) { Get-Content -LiteralPath $lf -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    | $_" } } }
-      throw 'the match did not start to move'
+  # Probe round 4 (the screen after "I understand, start" was a still picture that Escape did not move, and Enter sent back to the first screen): the game's own code says the warning's buttons
+  # take focus first (Up and Down scroll the text when it does not fit, as it does at this size; Left and Right move between the buttons; Enter on no focus only sets it), so the keys that start
+  # a match differ from the Linux kit's at its bigger window. Three key sequences are tried, one after another, each from the first screen, and each is said with the numbers of what it did.
+  $variants = @(@('UP', 'UP', 'ENTER'), @('LEFT', 'ENTER'), @('ENTER', 'ENTER'))
+  $matchOn = $false
+  $menu = 0; $warning = 0; $pressed = 0
+  for ($vi = 0; $vi -lt $variants.Count -and -not $matchOn; $vi++) {
+    $seq = $variants[$vi]
+    Step "attempt $($vi + 1): the keys $($seq -join ', ') on the warning"
+    if ($vi -gt 0) {
+      # back to the first screen: in probe round 4 Enter on the still picture did that
+      [void](Key 'ENTER' 1)
+      [void](Settle 120)
     }
-    Start-Sleep -Seconds 1
+    if (-not (Key 'ENTER' 4)) { throw 'the list of modes never answered a key: it is not the list, or the keys do not reach the game' }
+    [void](Settle 90)
+    $warning = (Count) - 2
+    Step 'Against the computer chosen: the setup screen with the flashing warning'
+    for ($ki = 0; $ki -lt $seq.Count; $ki++) {
+      if ($ki -eq $seq.Count - 1) { $pressed = Count }
+      [void](Key $seq[$ki] 1)
+      [void](Settle 60)
+    }
+    [void](Settle 90)
+    if (Moving) { $matchOn = $true; Step 'the match is moving with no card to close'; break }
+    [void](Key 'ESC' 1)
+    $t0 = Get-Date
+    while (((Get-Date) - $t0).TotalSeconds -lt 45) { Need-Alive 'before the match moved'; if (Moving) { $matchOn = $true; break }; Pulse 'waiting for the match to move'; Start-Sleep -Seconds 1 }
+    if ($matchOn) { Step 'the match is moving after the card was closed'; break }
+    Step "attempt $($vi + 1): the match did not move"
+    if (Over-Time) { throw 'the time limit was reached' }
+  }
+  if (-not $matchOn) {
+    $f = Files; $last = @(); if ($f.Length -ge 8) { $last = $f[($f.Length - 8)..($f.Length - 2)] }
+    $d = @{}; foreach ($x in $last) { $d[(Sig $x)] = 1 }
+    Write-Host "no key sequence started a match that moves: frames $(Count), $($d.Count) different pictures among the last 7. The program's own last lines:"
+    foreach ($lf in @($log, $err)) { if (Test-Path -LiteralPath $lf) { Get-Content -LiteralPath $lf -Tail 15 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    | $_" } } }
+    throw 'the match did not start to move'
   }
   $from = Count
   Step 'the match is moving; the pattern begins'
