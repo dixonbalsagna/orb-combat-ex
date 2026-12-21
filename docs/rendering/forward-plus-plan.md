@@ -71,6 +71,13 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 - At first start, integrated graphics get low (the engine reports the adapter type) and a dedicated GPU gets high.
 - A settings row changes it at the next start: the renderer is chosen when the program starts (`--rendering-method`, or an override file written next to the program).
 - If Vulkan, D3D12 or Metal fails to start, the engine falls back to Compatibility.
+- **The switch is built with its lock from the start** (Legal RL-467 (4)). A package whose High tier has no passing flash reading ships with High unreachable:
+  - the settings row hidden;
+  - the start choice forced to Low, whatever the GPU;
+  - the lock shown by the route scan and the lock check on that same package, as Reduce flashing's lock is (RL-275).
+  
+  So a friend or public copy can be Low-only and go out on Low's reading alone. Orb's own PC is not held and may run High any time (RL-253).
+- **Each tier is read on its own** (RL-467). Every G4 and G21 record names the tier, the renderer and the adapter. Low's readings stand only while its path is unchanged, and the drift check (section 4) is the proof. A change to shared band, palette or glow code is read again on both tiers.
 
 ## 4. Two tiers, one look: how the materials stay together
 
@@ -150,7 +157,17 @@ These are the rules in `docs/ep/proposals/going-native-what-orb-would-want.md`. 
    - Low twin: the energy-tint uniform in the same ramp (section 2, row 2).
    - It is the same light as row 2's aura light, so it needs no extra system.
 
-## 9. Risks
+## 9. Who owns the lights (the stand-in's review, settled by the EP 2026-12-21)
+
+**Rendering owns every light in the world:** the sun, the shadows, the fog, and the light that the aura, beams, charges and blasts throw onto the world.
+
+- **VFX says what each energy emits:** its colour, strength and shape (a point, or a row of points along a beam), as data with the effect. Rendering's light system reads it and places the lights. The aura light of section 8 is one of these: VFX names its colour from the saved aura and its strength by tier, and Rendering draws it.
+- **The low twin is Rendering's too:** the energy-tint uniforms read the same emit data. So the two tiers always agree on what glows and how strongly.
+- **VFX keeps the energy's own drawing:** shells, beams, particles and the sea's bowl as a drawn shape, on both tiers. It never adds a light node or a lighting term of its own.
+
+So no light gets built twice.
+
+## 10. Risks
 
 - **The CPU, not the GPU, is the city's limit.** Forward+ does not fix it, and shadows add to it (section 3).
 - **Shader compile stutter.** Forward+ builds more pipeline variants. The boot warm-up (`docs/rendering/boot.md`) must draw the high tier's variants too, or the first beam hitches.
