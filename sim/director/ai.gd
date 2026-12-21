@@ -284,6 +284,7 @@ static func aiInput(S: SimState, f) -> void:
 		i.dash = true
 	if st == 3.0 or not DirChase.steer(S, f, o, i):   # 7c: its chase of a launch it threw (not in Escape): the zip's rush, which the cap doesn't hold
 		_capApproach(S, f, o, i)   # 4d: at a human, its free-flight approach is held near Camera's whip limit
+	DirWalls.steer(S, f, i)   # the walls (ADR 0015): a building ahead in its way, approach or retreat, is climbed and crossed (sim/director/walls.gd)
 	# A hunter sometimes swings blind at the last-seen spot (it pays the lock-lost cost: 2 ki and a 0.5 s cooldown).
 	# A beat is not spent on a press the director would refuse (the cooldown, or a target in the air): it waits.
 	var ready: bool = S.dirS.cool <= 0.0 and o.state != "launched" and o.state != "locked" and DirBands.who(S) < 0 and not DirBands.taunting(o)

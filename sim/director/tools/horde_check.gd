@@ -48,7 +48,7 @@ extends SceneTree
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49"]
 
 var fails: int = 0
 var checks: int = 0
@@ -7724,3 +7724,21 @@ func _t48() -> void:
 	DirBeamMove.setStrikeForce(-1)
 	ok(int(n.land) > 0 and int(n.badLand) == 0 and int(n.land) <= int(n.damage), "T48 a two-seat run (seed 5, 30 s, full power, charge and juggle on): %d landed blows said (%d charged, %d guarded; %d seat hits on bodies), %d out of range; releases by level %s" % [n.land, n.charged, n.guarded, n.damage, n.badLand, str(rel)])
 	ok(int(n["break"]) > 0 and int(n.badBreak) == 0, "T48 the same run: %d breaks, every one with its seat and a cause (%s), %d out of range" % [n["break"], str(causes), n.badBreak])
+
+
+## T49 (the projectile meeting, docs/architecture/projectile-meet.md): a juggled body keeps who sent it, so a building it meets reads that
+## seat's tier (SimJuggle.send's o.by, Simulation's grant). The meeting on: a seat's break sends it with its keys kept; the meeting off: as
+## before, nobody (the juggle's byKeys is a slam's alone).
+func _t49() -> void:
+	print("-- T49: a juggled body keeps its sender (the projectile meeting)")
+	var got: Array = []
+	for meet in [true, false]:
+		var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true, "meet": meet})
+		var A = S.fighters[0]
+		var M = S.fighters[SimHorde.seats]
+		DirHorde._break(S, A, M, 1, 0)
+		var keys: String = String(M.jug.byKeys) if M.jug != null else "(no juggle)"
+		got.append([meet, S.meetOn, keys, String(A.keys)])
+		SimCore.dispose(S)
+	ok(bool(got[0][1]) and String(got[0][2]) == String(got[0][3]) and String(got[0][2]) != "" and not bool(got[1][1]) and String(got[1][2]) == "",
+		"T49 the meeting on, a break's send keeps its seat as the sender (%s, the seat %s); off, nobody (\"%s\")" % [String(got[0][2]), String(got[0][3]), String(got[1][2])])

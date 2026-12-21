@@ -591,7 +591,7 @@ static func burst(S: SimState, f) -> bool:
 	var dx: float = SimWrap.sdx(f.x, o.x)
 	if absf(dx) <= float(c.rangeBh) * BH and absf(o.y - f.y) <= float(c.rangeBh) * BH and o.state != "launched":
 		o.rush = null
-		o.vx = SimDamage.jor(SimMathx.jsign(dx), f.face) * float(c.pushSpeed)
+		o.vx = SimDamage.jor(SimMathx.jsign(dx), f.face) * float(c.pushSpeed)   # a shove, never a send (Combat, ADR 0015): with the walls on it stops at a building as a walked push does (the contact), no slam, no stagger, whatever pushSpeed (walls_check W8)
 	if ex != null:
 		_takeOver(ex)
 		DirBrawl.over(S, ex, "burst")

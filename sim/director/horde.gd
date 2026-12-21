@@ -383,7 +383,7 @@ static func _fell(S: SimState, A, M, w: int) -> void:
 		r.px = SimWrap.wrap(M.x + A.face * float(_c().blow.sendBh.medium) * DirBands.BH)
 		r.py = M.y
 		r.pz = M.z
-		r.end = S.T + 6.0 * SimConst.DT
+		r.end = S.T + DirWalls.stopShort(S, M, r, 6.0) * SimConst.DT   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
 		M.rush = r
 		SimFx.cue(S, M, "horde_fall", "sent", SimHorde.KINDS[M.hd.kind])
 	else:
@@ -829,7 +829,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 			elif kd - 1 == SimStrikeRead.DOWN:
 				rise = float(c.stickDownRiseDeg)
 			v = _sendV(sp, rise, hx)
-		SimJuggle.send(S, M, v[0], v[1], 0.0, {"bounce": float(c.bounceBh) * DirBands.BH})
+		SimJuggle.send(S, M, v[0], v[1], 0.0, {"bounce": float(c.bounceBh) * DirBands.BH, "by": A})
 		M.hd.phase = 6
 	_ts(M, T_JS, S.tick + 1)
 	_ts(M, T_JR, 1 if rising else 0)
@@ -876,7 +876,7 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 		if not drawn:
 			jugPiece(S, A, M, "brawl.slam" if b else "brawl.slam.down")
 		if M.jug == null or M.state != "juggled":
-			SimJuggle.send(S, M, 0.0, 0.0)   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
+			SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
 		SimJuggle.slam(S, M, A)
 		_ts(M, T_JSB, (s + 1) | ((1 if b else 2) << 3))
 		_ts(M, T_JOK, 0)
@@ -904,7 +904,7 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 		v = _sendV(sp, rise, hx)
 	if _overCeiling(M):
 		v = _sendV(sp, 0.0, SimMathx.jsign(v[0]) if v[0] != 0.0 else hx)   # over its ceiling: the speed kept, turned level along its line
-	SimJuggle.send(S, M, v[0], v[1])
+	SimJuggle.send(S, M, v[0], v[1], 0.0, {"by": A})   # (by: the sender, whose tier a building it meets reads, the meeting on)
 	_ts(M, T_JH, n + 1)
 	_ts(M, T_JS, S.tick + 1)
 	_ts(M, T_JR, 1 if rose else 0)
@@ -1020,7 +1020,7 @@ static func _claimSlam(S: SimState, A, M, w: int) -> void:
 	_ts(M, T_JC, 0)
 	_ts(M, T_JA, s + 1)
 	if M.jug == null or M.state != "juggled":
-		SimJuggle.send(S, M, 0.0, 0.0)   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
+		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
 	SimJuggle.slam(S, M, A)
 	_ts(M, T_JSB, (s + 1) | ((1 if w >= 3 else 2) << 3))
 	_ts(M, T_JOK, 0)
@@ -2432,6 +2432,25 @@ static func circlePush(f, P, sm: float) -> float:
 	return 1.0 if farFlatOut() and DirBands.dist(f, P) > float(_c().play.get("farBh", 19.0)) * DirBands.BH else sm
 
 
+## The walls: the nearest open place on a circling body's circle round P to its place at phase ph (fold side fs, as aiInput has it), at
+## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs; [x, y], or [] when
+## every step is inside a building (it then keeps its place, and the contact holds it at the face).
+static func _openPlace(S: SimState, P, fs: float, ph: float, z: float) -> Array:
+	var wc: Dictionary = DirWalls.cfg()
+	var step: float = float(wc.get("placeStepDeg", 10.0)) * SimMathx.PI / 180.0
+	for n in range(1, int(wc.get("placeSteps", 0)) + 1):
+		for way in [1.0, -1.0]:
+			var q: float = ph + way * float(n) * step
+			var sx: float = SimDetMath.sin(q)
+			if fs != 0.0:
+				sx = fs * absf(sx)
+			var x: float = SimWrap.wrap(P.x + _crowdR() * sx)
+			var y: float = _circleY(S, P, fs != 0.0, q)
+			if DirWalls.openAt(S, x, y, z):
+				return [x, y]
+	return []
+
+
 static func _crowdR() -> float:
 	return 0.5 * (float(_c().play.crowdBh[0]) + float(_c().play.crowdBh[1])) * DirBands.BH   # across, the middle of 2 to 4 bh
 
@@ -2628,6 +2647,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 		if d > float(c.blow.reachBh) * DirBands.BH * 0.6:
 			i.mx = SimMathx.jsign(dx) * sm
 			i.my = clampf(dy / 200.0, -1.0, 1.0) * sm
+		DirWalls.steer(S, f, i)   # the walls (ADR 0015): a building in the way is climbed and crossed
 		return true
 	# in the fight: circle the mark, a third of a turn apart by place, at its own flying speed
 	var ph: float = S.T * CIRCLE_RATE + 2.0 * SimMathx.PI * float(S.fighters.find(f) - SimHorde.seats) / float(SimHorde.places)
@@ -2635,11 +2655,19 @@ static func aiInput(S: SimState, f, i) -> bool:
 	var fs: float = _foldSide(S, P, S.fighters.find(f))
 	if fs != 0.0:
 		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
-	var cx: float = SimWrap.sdx(f.x, P.x + _crowdR() * sx)
-	var cy: float = _circleY(S, P, fs != 0.0, ph) - f.y   # the lean down: a folded place over the town sits level with the player down to 2 bh below
+	var tx: float = P.x + _crowdR() * sx   # (unwrapped, as it always was: sdx takes it so, and the walls off keep every bit)
+	var ty: float = _circleY(S, P, fs != 0.0, ph)   # the lean down: a folded place over the town sits level with the player down to 2 bh below
+	if S.wallsOn and not DirWalls.openAt(S, SimWrap.wrap(tx), ty, f.z):   # the walls (ADR 0015; rulings-2026-12-19.md section 4): a place inside a standing building takes the nearest open place on its circle
+		var op: Array = _openPlace(S, P, fs, ph, f.z)
+		if not op.is_empty():
+			tx = float(op[0])
+			ty = float(op[1])
+	var cx: float = SimWrap.sdx(f.x, tx)
+	var cy: float = ty - f.y
 	var push: float = circlePush(f, P, sm)
 	i.mx = SimMathx.jsign(cx) * push if absf(cx) > 20.0 else 0.0
 	i.my = SimMathx.jsign(cy) * push if absf(cy) > 20.0 else 0.0
+	DirWalls.steer(S, f, i)
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
 	var rear: bool = ln >= 0 and rearOn() and inRear(f, P)   # from its mark's rear third (play.rear; off on main)
 	if rear and S.tick < P.hd.ready:

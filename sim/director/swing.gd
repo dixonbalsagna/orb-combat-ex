@@ -131,6 +131,29 @@ static func setLmForce(v: int) -> void:
 	_lmForce = v
 
 
+## The walls (ADR 0015; rulings-2026-12-19.md section 5): a swing's own minimum, below which the core's stop-short doesn't take it (SimSwing.ask's
+## "min"): a rest's (horde.json rest.swing minDeg, 45), a tip's (tip.minDeg), a nudge's and a jolt's (their leastDeg), else the least swing that runs
+## (_minDeg: the landmark swing's 20 while it's on).
+static func wallMin(cause: String) -> float:
+	match cause:
+		"rest":
+			return float(_restCfg().get("minDeg", 0.0))
+		"tip":
+			return float(_tipCfg().get("minDeg", 0.0))
+		"nudge":
+			return float(cfg().get("nudge", {}).get("leastDeg", 0.0))
+		"jolt":
+			return float(cfg().get("jolt", {}).get("leastDeg", 0.0))
+	return _minDeg()
+
+
+## An ask with its walls minimum (wallMin), only with the walls on; the ask as it was with them off.
+static func _walled(a: Dictionary, S: SimState, cause: String) -> Dictionary:
+	if S.wallsOn:
+		a["min"] = wallMin(cause)
+	return a
+
+
 ## The least swing that runs: the landmark's floor while it is on (the directive: a swing is never subtle), else the data's.
 static func _minDeg() -> float:
 	return float(cfg().landmark.minDeg) if lmOn() else float(cfg().minDeg)
@@ -732,8 +755,11 @@ static func _take(S: SimState, cause: String, A, top: Dictionary, spec: Dictiona
 		_s(S, W_PDEG, int(round(float(spec.deg) * 4096.0)))
 		_s(S, W_PPV, int(round(float(spec.pivotX) * 16.0)))
 		_s(S, W_PBY, int(spec.restBy))
-	elif not SimSwing.ask(S, spec):
-		return false
+	else:
+		if S.wallsOn:
+			spec["min"] = wallMin(cause)   # the walls: the core cuts it at its last clear angle, and refuses it below its own minimum
+		if not SimSwing.ask(S, spec):
+			return false
 	var now: int = DirBrawl._now(S)
 	_s(S, W_LAST, now + 1)
 	var counts: int = _g(S, W_CAUSE) & ~15
@@ -1179,7 +1205,10 @@ static func _tipGo(S: SimState, A, bi: int) -> void:
 		SimEvents.feed(S, "SWING tip", _n(size) + " deg the partner allows; not taken")
 		return
 	var deg: float = signf(turn) * size
-	if not SimSwing.ask(S, tipAsk(deg, pv)):
+	var ta: Dictionary = tipAsk(deg, pv)
+	if S.wallsOn:
+		ta["min"] = wallMin("tip")
+	if not SimSwing.ask(S, ta):
 		return
 	_s(S, W_JOLT, now + 1)
 	_s(S, W_NCAUSE, CAUSES.find("tip") + 1)
@@ -1326,6 +1355,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 	var c: Dictionary = _restCfg()
 	if _g(S, W_LAST) - 1 >= DirBrawl._now(S) - (ticks - left):
 		return   # one a rest: a big swing has run since it began
+	if S.wallsOn and (ticks - left) % maxi(1, int(DirWalls.cfg().get("restEveryTicks", 1))) != 0:
+		return   # the walls: a rest swing the stop-short refused (under its minimum) is asked again every walls.restEveryTicks, not every tick
 	var seats: Array = []
 	for k in range(S.fighters.size()):
 		var f = S.fighters[k]
@@ -1487,7 +1518,7 @@ static func atImpact(S: SimState, A, D, bi: int) -> void:
 ## The jolt's ask, and what it leaves for the next.
 static func _joltGo(S: SimState, A, deg: float, score: float, pv: float) -> void:
 	var now: int = DirBrawl._now(S)
-	if not SimSwing.ask(S, {"deg": deg, "cause": "small", "blow": true, "pivotX": pv}):
+	if not SimSwing.ask(S, _walled({"deg": deg, "cause": "small", "blow": true, "pivotX": pv}, S, "jolt")):
 		return
 	_s(S, W_JOLT, now + 1)
 	_s(S, W_NCAUSE, CAUSES.find("jolt") + 1)
@@ -1677,7 +1708,7 @@ static func _nudgeTick(S: SimState) -> void:
 	var lead: int = _g(S, N_LEAD)
 	if lead > 0:
 		_s(S, N_LEAD, lead - 1)
-		if lead == 1 and not SimSwing.ask(S, {"deg": float(_g(S, N_DEG)) / 4096.0, "rate": float(c.rate), "cause": "small"}):
+		if lead == 1 and not SimSwing.ask(S, _walled({"deg": float(_g(S, N_DEG)) / 4096.0, "rate": float(c.rate), "cause": "small"}, S, "nudge")):
 			_nudgeEnd(S, false)
 		return
 	if _g(S, N_ON) > 0:
@@ -1740,7 +1771,7 @@ static func tick(S: SimState, dt: float) -> void:
 	var waiting: int = _g(S, W_PDEG)
 	if waiting != 0:
 		_s(S, W_PDEG, 0)
-		SimSwing.ask(S, {"deg": float(waiting) / 4096.0, "cause": "launch", "pivotX": float(_g(S, W_PPV)) / 16.0, "restBy": _g(S, W_PBY)})
+		SimSwing.ask(S, _walled({"deg": float(waiting) / 4096.0, "cause": "launch", "pivotX": float(_g(S, W_PPV)) / 16.0, "restBy": _g(S, W_PBY)}, S, "launch"))
 	if not jd.is_empty() and not (sw.active and int(sw.age) == 0 and String(sw.cause) != "small"):
 		_joltGo(S, S.fighters[int(jd.a)], float(jd.deg), float(jd.score), float(jd.pv))   # no big swing started this tick: the jolt goes
 	if sw.active and not _resting(sw):
@@ -1748,7 +1779,7 @@ static func tick(S: SimState, dt: float) -> void:
 		if restRule(S) != "" or int(sw.age) >= int(cfg().stallTicks):   # (a swing the law has all but stopped lets the next one come)
 			SimSwing.rest(S, int(cfg().restOut))
 		elif ex != null and DirBrawl.isBrawl(ex) and sw.cause != "small" and sw.cause != "brawl" and float(sw.rate) > float(SimSwing.data().causes.brawl.peak):
-			SimSwing.ask(S, {"deg": float(sw.left), "cause": "brawl"})   # a swing the pair has caught up with comes down to a brawl's rate
+			SimSwing.ask(S, _walled({"deg": float(sw.left), "cause": "brawl"}, S, "brawl"))   # a swing the pair has caught up with comes down to a brawl's rate
 	_impacts(S)
 	_showTick(S)
 	_nudgeTick(S)

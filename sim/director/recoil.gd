@@ -159,6 +159,10 @@ static func heavyRecoil(S: SimState, ex, f, o) -> bool:
 	var g2: float = SimFighter.floorFor(S, o, r.px, 0.0)
 	r.py = g2 if ground else maxf(o.y, g2)
 	r.pz = o.z
+	var px0: float = r.px
+	ticks = int(DirWalls.stopShort(S, o, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+	if r.px != px0:
+		dist = absf(SimWrap.sdx(o.x, r.px))   # ... and knocked's windows and the feed see the true way (Combat)
 	r.end = S.T + float(ticks) * SimConst.DT
 	o.rush = r
 	knocked(S, f, o, dist, 4, S.tick + ticks)
@@ -190,6 +194,8 @@ static func popFlip(S: SimState, f, o) -> bool:
 	r.pz = f.z
 	r.end = S.T + float(ticks) * SimConst.DT
 	r.arc = float(c.arcBh) * BH * dir
+	ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+	r.end = S.T + float(ticks) * SimConst.DT
 	f.rush = r
 	f.vx = 0.0
 	f.vy = 0.0
@@ -276,6 +282,8 @@ static func _flip(S: SimState, f) -> void:
 	r.pz = f.z
 	r.end = S.T + float(ticks) * SimConst.DT
 	r.arc = float(c.arcBh) * BH * dir   # bowed up whichever way he goes (Rush.arc bows to the mover's left)
+	ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+	r.end = S.T + float(ticks) * SimConst.DT
 	f.rush = r
 	f.vx = 0.0
 	f.vy = 0.0

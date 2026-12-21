@@ -37,6 +37,7 @@
     { "check": "walk_check", "plan": "off", "nov": 22, "why": "the wall push (launch.json walk)" },
     { "check": "city_push_check", "plan": "off", "nov": 10, "why": "the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam)" },
     { "check": "plain_fight_check", "plan": "keep", "nov": 35, "why": "the plain fight (data/director/plain_fight.json; Game Design rulings-2026-12-18 section 1.1): a duel beside a town takes nothing from it, and a launch, a throw and a swing score the same whoever attacks; it forces the switch both ways" },
+    { "check": "walls_check", "plan": "keep", "nov": 60, "limit": 600, "why": "the walls' director side (ADR 0015; Game Design rulings-2026-12-19 sections 1, 4 and 5): a lunge at a rival behind a building arcs over it and lands, the computer and the pack climb over a building in their way, a pack body's place inside one moves round its circle, each swing keeps its own minimum, and in a town nobody is left inside a building or stuck at a face; it sets the walls itself" },
     { "check": "knock_wall_check", "plan": "off", "nov": 9, "why": "a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit); the aimed sends' cone is launch_cone_check's, in CI" },
     { "check": "launch_cuts_check", "plan": "off", "nov": 15, "why": "the launch cuts (launch.json aimCuts)" },
     { "check": "relief_check", "plan": "off", "nov": 5, "why": "the hero's relief (launch.json relief); Legal's RL-219 conditions, so it runs before the switch is ever turned on" },

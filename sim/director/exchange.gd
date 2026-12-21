@@ -754,6 +754,7 @@ static func dirUpdate(S: SimState, dt: float) -> void:
 	DirStick.tick(S, dt)   # the right stick's strike (docs/design/right-hand-attacks-rulings.md section 2)
 	DirOutside.tick(S, dt)   # 2v2: a blow from outside lands on an opening, waits or whiffs
 	DirHorde.tick(S, dt)   # the horde: the run, the waves, the refills, the pack (sim/director/horde.gd)
+	DirWalls.tick(S)   # the walls (ADR 0015), last: the rushes arc over, and a body left inside a building is put out
 
 
 static func _update(S: SimState, dt: float) -> void:

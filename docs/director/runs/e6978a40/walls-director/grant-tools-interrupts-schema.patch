@@ -1,0 +1,25 @@
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index dea029de6..2df478594 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -5854,6 +5854,20 @@
+         "pushBh",
+         "stepPastBh"
+       ]
++    },
++    "walls": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "_note": {"type": "string"},
++        "lookBh": {"type": "number", "minimum": 0},
++        "clearBh": {"type": "number", "minimum": 0},
++        "placeStepDeg": {"type": "number", "exclusiveMinimum": 0, "maximum": 180},
++        "placeSteps": {"type": "integer", "minimum": 0, "maximum": 180},
++        "restEveryTicks": {"type": "integer", "minimum": 1},
++        "sendLine": {"type": "number", "minimum": 0}
++      },
++      "required": ["lookBh", "clearBh", "placeStepDeg", "placeSteps", "restEveryTicks", "sendLine"]
+     }
+   },
+   "additionalProperties": false,

@@ -1424,17 +1424,7 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upri
 	var dist: float = float(kb.distBh[ti]) * BH * mul
 	var wall = _wall(S, att, tgt, s, dist) if is_nan(ox) else null
 	if wall != null:
-		if "launchPower" in tgt:
-			tgt.launchPower = 1.0
-		var wsp: float = float(wall.sp)
-		doLaunch(S, att, tgt, wall, wsp, false)
-		tgt.launchT = 1.0          # a knock's own speed, as a skid's: no travel boost
-		tgt.vx = s * wsp
-		tgt.vy = float(wall.uy) * wsp
-		var at: int = S.tick + int(ceil(float(wall.brunt.hit.t) * DirData.TICKS_PER_SEC))
-		SimFx.cue(S, tgt, "knock_wall", "", "")
-		SimFx.knockback(S, tgt, att, "slideLong", dist, at)
-		DirRecoil.knocked(S, att, tgt, dist, 1, at)
+		_wallGo(S, att, tgt, wall, s, dist)
 		return
 	var ground: bool = String(kb.groundMode) == "skid" and tgt.y - g <= float(kb.groundWithinBh) * BH and not WorldTerrain.seaAt(S, tgt.x)
 	if ground:
@@ -1454,6 +1444,11 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upri
 	var slide: bool = ground and not WorldTerrain.seaAt(S, r.px)   # the upright slide ends on the ground; a drift keeps its height
 	r.py = g2 if slide else SimMathx.jmax(tgt.y, g2)
 	var ticks: float = float(kb.slideTicks if slide else kb.driftTicks)
+	if S.wallsOn and not S.depthOn:
+		var sent: Dictionary = _wallsSend(S, att, tgt, s, dist, dist / (ticks * SimConst.DT))
+		if sent.has("plan"):
+			_wallGo(S, att, tgt, sent.plan, s, dist)   # the walls: at or over the line, World's brunt takes him at the building in his way
+			return
 	# The bump (World, ground-contact.md section 24): an obstacle inside an upright slide's length ends it early, a body
 	# short of it. World's slideObstacle finds it and its bump pays the light brunt when the slide ends; until World has
 	# both, the hook does nothing.
@@ -1470,6 +1465,10 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upri
 			bumpKind = maxi(1, BUMP_KINDS.find(String(ob.get("kind", "wall"))))
 			DirInterrupt.si(tgt, DirInterrupt.BUMP_AT, S.tick + int(ticks))
 			DirInterrupt.si(tgt, DirInterrupt.BUMP_REQ, bumpKind | (int(dist / (ticks * SimConst.DT)) << 4))
+	var px0: float = r.px
+	ticks = DirWalls.stopShort(S, tgt, r, ticks)   # the walls: under the line, or no flight reaching the building (World's fallback), a skin short of its face
+	if r.px != px0:
+		dist = absf(SimWrap.sdx(tgt.x, r.px))   # ... and the knock-back's cue, its windows and its wear see the true way (Combat)
 	r.py = DirWater.rushTop(S, tgt, r.py, ticks)   # under a lake's floor, up a rising bed: no faster than the floor brings him (floorlift_check)
 	r.end = S.T + ticks * SimConst.DT
 	tgt.rush = r
@@ -1611,9 +1610,59 @@ static func _wall(S: SimState, att, tgt, s: float, dist: float):
 	return null
 
 
-## The knock's flight to one wall: its speed all the way to it, the first arc that meets its face clear of the ground. Null with none.
-static func _wallPlan(S: SimState, att, tgt, s: float, w: Dictionary, best, bd: float):
-	var sp: float = maxf(float(w.speed[clampi(int(att.tier) - 1, 0, 3)]), bd * float(w.perUnit))   # all the way to it, whatever his tier
+## A knock that meets a wall (its plan from _wall or _wallsSend): World's brunt takes him there, his flight planned to its face.
+static func _wallGo(S: SimState, att, tgt, wall: Dictionary, s: float, dist: float) -> void:
+	if "launchPower" in tgt:
+		tgt.launchPower = 1.0
+	var wsp: float = float(wall.sp)
+	doLaunch(S, att, tgt, wall, wsp, false)
+	tgt.launchT = 1.0          # a knock's own speed, as a skid's: no travel boost
+	tgt.vx = s * wsp
+	tgt.vy = float(wall.uy) * wsp
+	var at: int = S.tick + int(ceil(float(wall.brunt.hit.t) * DirData.TICKS_PER_SEC))
+	SimFx.cue(S, tgt, "knock_wall", "", "")
+	SimFx.knockback(S, tgt, att, "slideLong", dist, at)
+	DirRecoil.knocked(S, att, tgt, dist, 1, at)
+
+
+## The walls (ADR 0015; Game Design's ruling on section 2, 19 December): a knock-back sent as a rush (a drift, or a short slide) as fast as
+## walls.sendLine or faster, whose own way meets a standing building across the line under its roof, is not a rush through it: World's
+## brunt takes him at that building (the knock's wall plan, _wallPlan: the flight to its face, then the glance, the ladder and the wall slam).
+## The nearest of up to three inside its distance that a flight reaches, at the drift's own speed: {"plan": the wall plan}. {} when none
+## does (World: too far for the speed, the ground in the way, a barred landmark), with no building in the way, or under the line: the rush
+## then stops a skin short of the first face (DirWalls.stopShort, in knock). Not an aim: no care roll, no cone, no draw. Reads only.
+static var wallsNoPlanForTests: bool = false   # tools: as if no flight reached any building (walls_check W9's fallback)
+
+
+static func _wallsSend(S: SimState, att, tgt, s: float, dist: float, sp: float) -> Dictionary:
+	if sp < float(DirWalls.cfg().get("sendLine", INF)):
+		return {}
+	var hits: Array = []   # [distance to its near face along the line, building], nearest first
+	for bi in WorldStructures.along(S, tgt.x, SimWrap.wrap(tgt.x + s * dist), SimDepth.rx):
+		var b = S.buildings[bi]
+		if not b.alive or not SimBox.span(b, tgt.z, SimDepth.rx, SimDepth.rz):
+			continue
+		var d: float = minf(SimWrap.sdx(tgt.x, b.x + SimBox.lo) * s, SimWrap.sdx(tgt.x, b.x + SimBox.hi) * s)
+		if d <= 0.0 or d > dist or tgt.y > WorldStructures.baseY(S, b) + WorldStructures.curH(b):
+			continue   # behind him, past the knock's end, or under him: not in his way
+		var at: int = hits.size()
+		while at > 0 and float(hits[at - 1][0]) > d:
+			at -= 1
+		hits.insert(at, [d, b])
+	if hits.is_empty():
+		return {}
+	var w: Dictionary = data().knockBack.wall
+	for k in range(mini(hits.size(), 3) if not wallsNoPlanForTests else 0):
+		var plan = _wallPlan(S, att, tgt, s, w, hits[k][1], float(hits[k][0]), sp)
+		if plan != null:
+			return {"plan": plan}
+	return {}
+
+
+## The knock's flight to one wall: its speed all the way to it (or own, the walls' send's own speed), the first arc that meets its face clear
+## of the ground. Null with none.
+static func _wallPlan(S: SimState, att, tgt, s: float, w: Dictionary, best, bd: float, own: float = -1.0):
+	var sp: float = own if own > 0.0 else maxf(float(w.speed[clampi(int(att.tier) - 1, 0, 3)]), bd * float(w.perUnit))   # all the way to it, whatever his tier (own: the walls' send, at its own speed)
 	for uy in w.uy:
 		var fr: Dictionary = WorldBrunt.flightTo(S, tgt.x, tgt.y, s * sp, float(uy) * sp, 1.0, best, tgt.z)
 		if fr.ok and fr.spN >= WorldBrunt.AIM_MIN_SP and float(fr.y) >= WorldStructures.baseY(S, best) + float(w.clear) and _wallClear(S, tgt, s * sp, float(uy) * sp, float(fr.t), float(w.clear) * 0.25):

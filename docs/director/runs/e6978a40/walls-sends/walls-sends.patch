@@ -1,0 +1,934 @@
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index 3c30409f8..af9d13340 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -1982,6 +1982,7 @@ static func _pop(S: SimState, ex, f, o, p: float) -> void:
+ 		var bh: Array = pc.get("bh", [1.5, 3.0])
+ 		h = SimMathx.jlerp(float(bh[0]), float(bh[1]), clampf(p / maxf(0.001, float(pc.get("full", 0.8))), 0.0, 1.0)) * DirInterrupt.BH
+ 		r.arc = h
++	ticks = int(DirWalls.stopShort(S, o, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+ 	r.end = S.T + float(ticks) * SimConst.DT
+ 	o.rush = r
+ 	o.vx = 0.0
+@@ -2024,6 +2025,7 @@ static func _spike(S: SimState, ex, f, o) -> void:
+ 	r.px = o.x
+ 	r.py = SimFighter.floorFor(S, o, o.x, 0.0)
+ 	r.pz = o.z
++	fall = int(DirWalls.stopShort(S, o, r, float(fall)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+ 	r.end = S.T + float(fall) * SimConst.DT
+ 	o.rush = r
+ 	o.vx = 0.0
+@@ -2090,6 +2092,7 @@ static func _popTick(S: SimState) -> void:
+ 				r.px = f.x
+ 				r.py = f.rush.py
+ 				r.pz = f.z
++				ft = int(DirWalls.stopShort(S, f, r, float(ft)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+ 				r.end = S.T + float(ft) * SimConst.DT
+ 				f.rush = r
+ 				f.stunTicks = 0
+@@ -4270,6 +4273,7 @@ static func _thrownApart(S: SimState, ex) -> void:
+ 		var g: float = SimFighter.floorFor(S, f, r.px, _gz())
+ 		var ground: bool = f.y - WorldWater.floorAt(S, f.x, _gz()) <= within and not WorldTerrain.seaAt(S, r.px)
+ 		r.py = g if ground else maxf(f.y, g)
++		ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+ 		r.end = S.T + float(ticks) * SimConst.DT
+ 		f.rush = r
+ 		f.vx = 0.0
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index cd31b7329..f05ccab92 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -383,7 +383,7 @@ static func _fell(S: SimState, A, M, w: int) -> void:
+ 		r.px = SimWrap.wrap(M.x + A.face * float(_c().blow.sendBh.medium) * DirBands.BH)
+ 		r.py = M.y
+ 		r.pz = M.z
+-		r.end = S.T + 6.0 * SimConst.DT
++		r.end = S.T + DirWalls.stopShort(S, M, r, 6.0) * SimConst.DT   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
+ 		M.rush = r
+ 		SimFx.cue(S, M, "horde_fall", "sent", SimHorde.KINDS[M.hd.kind])
+ 	else:
+@@ -829,7 +829,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
+ 			elif kd - 1 == SimStrikeRead.DOWN:
+ 				rise = float(c.stickDownRiseDeg)
+ 			v = _sendV(sp, rise, hx)
+-		SimJuggle.send(S, M, v[0], v[1], 0.0, {"bounce": float(c.bounceBh) * DirBands.BH})
++		SimJuggle.send(S, M, v[0], v[1], 0.0, {"bounce": float(c.bounceBh) * DirBands.BH, "by": A})
+ 		M.hd.phase = 6
+ 	_ts(M, T_JS, S.tick + 1)
+ 	_ts(M, T_JR, 1 if rising else 0)
+@@ -876,7 +876,7 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
+ 		if not drawn:
+ 			jugPiece(S, A, M, "brawl.slam" if b else "brawl.slam.down")
+ 		if M.jug == null or M.state != "juggled":
+-			SimJuggle.send(S, M, 0.0, 0.0)   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
++			SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
+ 		SimJuggle.slam(S, M, A)
+ 		_ts(M, T_JSB, (s + 1) | ((1 if b else 2) << 3))
+ 		_ts(M, T_JOK, 0)
+@@ -904,7 +904,7 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
+ 		v = _sendV(sp, rise, hx)
+ 	if _overCeiling(M):
+ 		v = _sendV(sp, 0.0, SimMathx.jsign(v[0]) if v[0] != 0.0 else hx)   # over its ceiling: the speed kept, turned level along its line
+-	SimJuggle.send(S, M, v[0], v[1])
++	SimJuggle.send(S, M, v[0], v[1], 0.0, {"by": A})   # (by: the sender, whose tier a building it meets reads, the meeting on)
+ 	_ts(M, T_JH, n + 1)
+ 	_ts(M, T_JS, S.tick + 1)
+ 	_ts(M, T_JR, 1 if rose else 0)
+@@ -1020,7 +1020,7 @@ static func _claimSlam(S: SimState, A, M, w: int) -> void:
+ 	_ts(M, T_JC, 0)
+ 	_ts(M, T_JA, s + 1)
+ 	if M.jug == null or M.state != "juggled":
+-		SimJuggle.send(S, M, 0.0, 0.0)   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
++		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
+ 	SimJuggle.slam(S, M, A)
+ 	_ts(M, T_JSB, (s + 1) | ((1 if w >= 3 else 2) << 3))
+ 	_ts(M, T_JOK, 0)
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index 7d03b4848..8af4ba582 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -1449,13 +1449,6 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upri
+ 		if sent.has("plan"):
+ 			_wallGo(S, att, tgt, sent.plan, s, dist)   # the walls: at or over the line, World's brunt takes him at the building in his way
+ 			return
+-		if sent.has("stop"):   # ... and when no flight reaches it (too far, the ground in the way, a barred landmark), he stops short of its face
+-			var d3: float = maxf(0.0, float(sent.stop) - SimDepth.SKIN)
+-			ticks = maxf(1.0, round(ticks * d3 / maxf(dist, 1.0)))   # the same speed, a shorter way
+-			dist = d3
+-			r.px = SimWrap.wrap(tgt.x + s * dist)
+-			g2 = SimFighter.floorFor(S, tgt, r.px, 0.0)
+-			r.py = g2 if slide else SimMathx.jmax(tgt.y, g2)
+ 	# The bump (World, ground-contact.md section 24): an obstacle inside an upright slide's length ends it early, a body
+ 	# short of it. World's slideObstacle finds it and its bump pays the light brunt when the slide ends; until World has
+ 	# both, the hook does nothing.
+@@ -1472,6 +1465,10 @@ static func knock(S: SimState, att, tgt, mul: float = 1.0, ox: float = NAN, upri
+ 			bumpKind = maxi(1, BUMP_KINDS.find(String(ob.get("kind", "wall"))))
+ 			DirInterrupt.si(tgt, DirInterrupt.BUMP_AT, S.tick + int(ticks))
+ 			DirInterrupt.si(tgt, DirInterrupt.BUMP_REQ, bumpKind | (int(dist / (ticks * SimConst.DT)) << 4))
++	var px0: float = r.px
++	ticks = DirWalls.stopShort(S, tgt, r, ticks)   # the walls: under the line, or no flight reaching the building (World's fallback), a skin short of its face
++	if r.px != px0:
++		dist = absf(SimWrap.sdx(tgt.x, r.px))   # ... and the knock-back's cue, its windows and its wear see the true way (Combat)
+ 	r.py = DirWater.rushTop(S, tgt, r.py, ticks)   # under a lake's floor, up a rising bed: no faster than the floor brings him (floorlift_check)
+ 	r.end = S.T + ticks * SimConst.DT
+ 	tgt.rush = r
+@@ -1631,10 +1628,9 @@ static func _wallGo(S: SimState, att, tgt, wall: Dictionary, s: float, dist: flo
+ ## The walls (ADR 0015; Game Design's ruling on section 2, 19 December): a knock-back sent as a rush (a drift, or a short slide) as fast as
+ ## walls.sendLine or faster, whose own way meets a standing building across the line under its roof, is not a rush through it: World's
+ ## brunt takes him at that building (the knock's wall plan, _wallPlan: the flight to its face, then the glance, the ladder and the wall slam).
+-## The nearest of up to three inside its distance that a flight reaches, at the drift's own speed: {"plan": the wall plan}. When none does
+-## (World: too far for the speed, the ground in the way, a barred landmark), {"stop": the distance to the nearest one's face}: the rush ends
+-## short of it, as the contact can't stop a rush. {} with no building in the way, or under the line (that rush's stop at a face is
+-## Simulation's). Not an aim: no care roll, no cone, no draw. Reads only.
++## The nearest of up to three inside its distance that a flight reaches, at the drift's own speed: {"plan": the wall plan}. {} when none
++## does (World: too far for the speed, the ground in the way, a barred landmark), with no building in the way, or under the line: the rush
++## then stops a skin short of the first face (DirWalls.stopShort, in knock). Not an aim: no care roll, no cone, no draw. Reads only.
+ static var wallsNoPlanForTests: bool = false   # tools: as if no flight reached any building (walls_check W9's fallback)
+ 
+ 
+@@ -1660,7 +1656,7 @@ static func _wallsSend(S: SimState, att, tgt, s: float, dist: float, sp: float)
+ 		var plan = _wallPlan(S, att, tgt, s, w, hits[k][1], float(hits[k][0]), sp)
+ 		if plan != null:
+ 			return {"plan": plan}
+-	return {"stop": float(hits[0][0])}
++	return {}
+ 
+ 
+ ## The knock's flight to one wall: its speed all the way to it (or own, the walls' send's own speed), the first arc that meets its face clear
+diff --git a/sim/director/recoil.gd b/sim/director/recoil.gd
+index abea04e75..c0e7fdf16 100644
+--- a/sim/director/recoil.gd
++++ b/sim/director/recoil.gd
+@@ -159,6 +159,10 @@ static func heavyRecoil(S: SimState, ex, f, o) -> bool:
+ 	var g2: float = SimFighter.floorFor(S, o, r.px, 0.0)
+ 	r.py = g2 if ground else maxf(o.y, g2)
+ 	r.pz = o.z
++	var px0: float = r.px
++	ticks = int(DirWalls.stopShort(S, o, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
++	if r.px != px0:
++		dist = absf(SimWrap.sdx(o.x, r.px))   # ... and knocked's windows and the feed see the true way (Combat)
+ 	r.end = S.T + float(ticks) * SimConst.DT
+ 	o.rush = r
+ 	knocked(S, f, o, dist, 4, S.tick + ticks)
+@@ -190,6 +194,8 @@ static func popFlip(S: SimState, f, o) -> bool:
+ 	r.pz = f.z
+ 	r.end = S.T + float(ticks) * SimConst.DT
+ 	r.arc = float(c.arcBh) * BH * dir
++	ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
++	r.end = S.T + float(ticks) * SimConst.DT
+ 	f.rush = r
+ 	f.vx = 0.0
+ 	f.vy = 0.0
+@@ -276,6 +282,8 @@ static func _flip(S: SimState, f) -> void:
+ 	r.pz = f.z
+ 	r.end = S.T + float(ticks) * SimConst.DT
+ 	r.arc = float(c.arcBh) * BH * dir   # bowed up whichever way he goes (Rush.arc bows to the mover's left)
++	ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
++	r.end = S.T + float(ticks) * SimConst.DT
+ 	f.rush = r
+ 	f.vx = 0.0
+ 	f.vy = 0.0
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index f688cd4e4..d258843b7 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -48,7 +48,7 @@ extends SceneTree
+ ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
+ ## -- --only=t8,t20 runs those sections alone.
+ 
+-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48"]
++const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49"]
+ 
+ var fails: int = 0
+ var checks: int = 0
+@@ -7724,3 +7724,21 @@ func _t48() -> void:
+ 	DirBeamMove.setStrikeForce(-1)
+ 	ok(int(n.land) > 0 and int(n.badLand) == 0 and int(n.land) <= int(n.damage), "T48 a two-seat run (seed 5, 30 s, full power, charge and juggle on): %d landed blows said (%d charged, %d guarded; %d seat hits on bodies), %d out of range; releases by level %s" % [n.land, n.charged, n.guarded, n.damage, n.badLand, str(rel)])
+ 	ok(int(n["break"]) > 0 and int(n.badBreak) == 0, "T48 the same run: %d breaks, every one with its seat and a cause (%s), %d out of range" % [n["break"], str(causes), n.badBreak])
++
++
++## T49 (the projectile meeting, docs/architecture/projectile-meet.md): a juggled body keeps who sent it, so a building it meets reads that
++## seat's tier (SimJuggle.send's o.by, Simulation's grant). The meeting on: a seat's break sends it with its keys kept; the meeting off: as
++## before, nobody (the juggle's byKeys is a slam's alone).
++func _t49() -> void:
++	print("-- T49: a juggled body keeps its sender (the projectile meeting)")
++	var got: Array = []
++	for meet in [true, false]:
++		var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true, "meet": meet})
++		var A = S.fighters[0]
++		var M = S.fighters[SimHorde.seats]
++		DirHorde._break(S, A, M, 1, 0)
++		var keys: String = String(M.jug.byKeys) if M.jug != null else "(no juggle)"
++		got.append([meet, S.meetOn, keys, String(A.keys)])
++		SimCore.dispose(S)
++	ok(bool(got[0][1]) and String(got[0][2]) == String(got[0][3]) and String(got[0][2]) != "" and not bool(got[1][1]) and String(got[1][2]) == "",
++		"T49 the meeting on, a break's send keeps its seat as the sender (%s, the seat %s); off, nobody (\"%s\")" % [String(got[0][2]), String(got[0][3]), String(got[1][2])])
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 570d41374..7f34f2201 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -17,9 +17,15 @@ extends SceneTree
+ ## W8: the burst's shove (1,800 a second) into a building is a shove (Combat): it stops at the face, no brunt, no slam, no stagger, no damage. Off
+ ##     (the control): it goes into the building.
+ ## W9: a knock-back's drift at walls.sendLine or faster into a building: World's brunt takes him at it; when no flight reaches it, the
+-##     drift stops short of its face; under the line (tier 3) and with the walls off it is the rush it was.
+-
+-const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9"]
++##     drift stops short of its face; under the line (tier 3) it stops short too (W11); with the walls off it is the rush it was.
++## W10: a send stops a skin short of the first face (DirWalls.stopShort): a straight one through a building, a bowed one, and a spike down onto a
++##      roof; the shorter way is clear, at the same speed; the walls off leave it as it was.
++## W11: the sends end to end, the walls on and off: a tier-1 knock's slide at a face (DirLaunch.knock), and Pile-On's medium send (DirHorde._fell).
++## W12-W14 (Combat's read): a send cut when it is planned shows its true end everywhere. W12 a knock's drift in the air (kind 3): the knockback
++##      cue's distance and end tick, knocked's distance. W13 the heavy recoil's slide off the ground: knocked's distance, the reel (RC_BSL), the
++##      cue's end. W14 the knock-back's flip in the air: its end, its air time (RC_AIR). (recoilFlip on for W13 and W14: off on main.)
++
++const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15"]
+ var fails: int = 0
+ var checks: int = 0
+ 
+@@ -56,8 +62,8 @@ func _duel(seed: int, walls: bool, ai: bool = false) -> SimState:
+ 	return S
+ 
+ 
+-## The standing buildings the line meets at depth 0 that the walls index, as [index, near face x, far face x (the body's half width in), roof],
+-## the faces in +x order, lowest first. With the walls off the index may leave them out: the geometry is read either way.
++## The standing buildings the line meets at depth 0, as [index, near face x, far face x (the body's half width in), roof], the faces in +x
++## order, lowest first. The geometry, the walls on or off (the same list both ways: with the walls on World's index takes every one of them).
+ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
+ 	var out: Array = []
+ 	for bi in range(S.buildings.size()):
+@@ -70,13 +76,29 @@ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
+ 		var h: float = top - WorldTerrain.groundY(S, b.x, 0.0)
+ 		if h < minH or h > maxH or hi - lo > maxW:
+ 			continue
+-		if not WorldStructures.near(S, SimWrap.wrap(b.x), 1.0).has(bi) and S.wallsOn:
+-			continue
+ 		out.append([bi, SimWrap.wrap(lo), SimWrap.wrap(hi), top])
+ 	out.sort_custom(func(a, b): return float(a[3]) < float(b[3]))
+ 	return out
+ 
+ 
++## The first of list whose staging spots (each [x from its near face, height over the ground]) are clear of every building; [] for none.
++func _pick(S: SimState, list: Array, spots: Array) -> Array:
++	for w in list:
++		var good: bool = true
++		for sp in spots:
++			var x: float = SimWrap.wrap(float(w[1]) + float(sp[0]))
++			var y: float = WorldTerrain.groundY(S, x, 0.0) + float(sp[1])
++			for b in S.buildings:
++				if _in(S, b, x, y):
++					good = false
++					break
++			if not good:
++				break
++		if good:
++			return w
++	return []
++
++
+ ## Whether a body at strip (x, y), depth 0, is inside building b (the contact's test), the walls on or off.
+ func _in(S: SimState, b, x: float, y: float) -> bool:
+ 	if not b.alive or not SimBox.meets(b, x, 0.0, SimDepth.rx, SimDepth.rz):
+@@ -516,7 +538,7 @@ func _w9() -> void:
+ 	ok(bool(a.found) and int(a.aim) == int(a.b) and String(a.state) == "launched" and not bool(a.rush),
+ 		"W9 tier 4 (%.0f a second, the line %.0f), walls on: the brunt takes him at the building in his way (aimed at %d, the building %d; %s)" % [float(a.sp), float(DirWalls.cfg().sendLine), int(a.aim), int(a.b), String(a.state)])
+ 	ok(bool(b.found) and int(b.aim) < 0 and bool(b.rush), "W9 tier 4, walls off (the control): the rush it was (aimed at %d, a rush %s)" % [int(b.aim), str(b.rush)])
+-	ok(bool(c.found) and int(c.aim) < 0 and bool(c.rush), "W9 tier 3 (%.0f a second, under the line), walls on: the rush it was (aimed at %d, a rush %s; its stop at the face is Simulation's next cut)" % [float(c.sp), int(c.aim), str(c.rush)])
++	ok(bool(c.found) and int(c.aim) < 0 and bool(c.rush) and int(c.inside) == 0, "W9 tier 3 (%.0f a second, under the line), walls on: no brunt (aimed at %d), a rush (%s) that stops short of the face (it ends %.2f from it), never inside (%d)" % [float(c.sp), int(c.aim), str(c.rush), float(c.gap), int(c.inside)])
+ 	var d: Dictionary = _w9run(4.0, true, true)
+ 	ok(bool(d.found) and int(d.aim) < 0 and bool(d.rush) and float(d.gap) >= 0.0 and float(d.gap) < 1.0 and int(d.inside) == 0,
+ 		"W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends %.2f from it) and is never inside (%d ticks)" % [float(d.gap), int(d.inside)])
+@@ -525,11 +547,10 @@ func _w9() -> void:
+ func _w9run(tier: float, walls: bool, noPlan: bool = false) -> Dictionary:
+ 	var S: SimState = _duel(5, walls)
+ 	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0}
+-	var list: Array = _across(S, 400.0, 3000.0, 900.0)
+-	if list.is_empty():
++	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-150.0, 200.0], [-260.0, 200.0]])
++	if w.is_empty():
+ 		SimCore.dispose(S)
+ 		return r
+-	var w: Array = list[0]
+ 	r.found = true
+ 	r.b = int(w[0])
+ 	var A = S.fighters[0]
+@@ -562,3 +583,411 @@ func _w9run(tier: float, walls: bool, noPlan: bool = false) -> Dictionary:
+ 			r.inside = int(r.inside) + 1
+ 	SimCore.dispose(S)
+ 	return r
++
++
++## W10: DirWalls.stopShort on rushes made here, against the lowest building across the line.
++func _w10() -> void:
++	print("-- W10: a send stops a skin short of the first face: straight, bowed, and a spike onto a roof")
++	var S: SimState = _duel(5, true)
++	var list: Array = _across(S, 150.0, 900.0, 900.0)
++	if list.is_empty():
++		ok(false, "W10: no building across the line")
++		SimCore.dispose(S)
++		return
++	var w: Array = list[0]
++	var b = S.buildings[int(w[0])]
++	var f = S.fighters[0]
++	_ground(S, S.fighters[1], float(w[2]) + 3000.0)
++	var gy: float = WorldTerrain.groundY(S, float(w[1]), 0.0)
++	# (a) straight, at a third of the roof's height, from 200 before the face to 200 past the far one
++	_ground(S, f, float(w[1]) - 200.0)
++	f.y = gy + (float(w[3]) - gy) / 3.0
++	var r := SimState.Rush.new()
++	r.px = SimWrap.wrap(float(w[2]) + 200.0)
++	r.py = f.y
++	var len0: float = absf(SimWrap.sdx(f.x, r.px))
++	var t: float = DirWalls.stopShort(S, f, r, 30.0)
++	var gap: float = SimWrap.sdx(r.px, float(w[1]))
++	ok(gap >= 0.0 and gap < 1.0 and DirWalls._firstIn(S, f.x, f.y, r.px, r.py, 0.0, 0.0) > 1.0 and absf(t - round(30.0 * 200.0 / len0)) <= 1.0,
++		"W10 straight: ends %.3f short of the face, its way clear, in %.0f of its 30 ticks (the same speed: %.1f)" % [gap, t, 30.0 * 200.0 / len0])
++	# (b) bowed (1 bh up), the same way
++	var rb := SimState.Rush.new()
++	rb.px = SimWrap.wrap(float(w[2]) + 200.0)
++	rb.py = f.y
++	rb.arc = DirInterrupt.BH
++	var tb: float = DirWalls.stopShort(S, f, rb, 30.0)
++	ok(tb >= 1.0 and tb < 30.0 and DirWalls._firstIn(S, f.x, f.y, rb.px, rb.py, rb.arc, 0.0) > 1.0 and DirWalls.inside(S, rb.px, rb.py, 0.0) == null,
++		"W10 bowed: stops short in %.0f ticks, its shorter way clear and its end outside (bow %.0f of %.0f)" % [tb, rb.arc, DirInterrupt.BH])
++	# (c) a spike straight down from 300 over the roof's middle to the ground under it
++	var mid: float = SimWrap.wrap(float(w[1]) + SimWrap.sdx(float(w[1]), float(w[2])) * 0.5)
++	f.x = mid
++	f.y = float(w[3]) + 300.0
++	var rs := SimState.Rush.new()
++	rs.px = mid
++	rs.py = WorldTerrain.groundY(S, mid, 0.0)
++	var ts: float = DirWalls.stopShort(S, f, rs, 12.0)
++	ok(rs.py >= float(w[3]) and rs.py - float(w[3]) < 1.0 and ts < 12.0,
++		"W10 spike: stops on the roof (%.3f over it) in %.0f of 12 ticks" % [rs.py - float(w[3]), ts])
++	# (d) the walls off: untouched
++	var S2: SimState = _duel(5, false)
++	var f2 = S2.fighters[0]
++	f2.x = SimWrap.wrap(float(w[1]) - 200.0)
++	f2.y = gy + 50.0
++	var r2 := SimState.Rush.new()
++	r2.px = SimWrap.wrap(float(w[2]) + 200.0)
++	r2.py = f2.y
++	var px0: float = r2.px
++	ok(DirWalls.stopShort(S2, f2, r2, 30.0) == 30.0 and r2.px == px0, "W10 walls off: the rush as it was")
++	SimCore.dispose(S2)
++	SimCore.dispose(S)
++
++
++## W11: the real sends. A tier-1 knock-back on the ground 120 before a face (its slide: 3.5 bh in slideTicks, under the line), and Pile-On's
++## medium send of a pack body 40 before one (1 bh in 6 ticks). Each is followed until it has ended.
++func _w11() -> void:
++	print("-- W11: the sends end to end: a knock's slide and Pile-On's medium send stop at a face")
++	for walls in [true, false]:
++		var k: Dictionary = _w11knock(walls)
++		var h: Dictionary = _w11send(walls)
++		if walls:
++			ok(bool(k.found) and int(k.inside) == 0 and float(k.near) < 2.0,
++				"W11 walls on, a tier-1 knock's slide: never inside (%d ticks), it reached the face (%.2f short at the nearest)" % [int(k.inside), float(k.near)])
++			ok(bool(h.found) and int(h.inside) == 0 and bool(h.sent),
++				"W11 walls on, Pile-On's medium send: never inside before it went away (%d ticks; sent %s, %.2f short of the face at its end)" % [int(h.inside), str(h.sent), float(h.gap)])
++		else:
++			ok(bool(k.found) and (int(k.inside) > 0 or bool(k.bump)), "W11 walls off (the control), the knock's slide: into the building (%d ticks), or World's bump stopped it (%s)" % [int(k.inside), str(k.bump)])
++			ok(bool(h.found) and int(h.inside) > 0, "W11 walls off (the control), the medium send: into the building (%d ticks)" % int(h.inside))
++
++
++func _w11knock(walls: bool) -> Dictionary:
++	var S: SimState = _duel(5, walls)
++	var r := {"found": false, "inside": 0, "near": INF, "bump": false}
++	var w: Array = _pick(S, _across(S, 150.0, 900.0, 900.0), [[-120.0, 0.0], [-230.0, 0.0]])
++	if w.is_empty():
++		SimCore.dispose(S)
++		return r
++	var b = S.buildings[int(w[0])]
++	r.found = true
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	_ground(S, D, float(w[1]) - 120.0)
++	_ground(S, A, float(w[1]) - 230.0)
++	A.face = 1.0
++	D.face = -1.0
++	A.tier = 1.0
++	DirLaunch.setWallForce(0)
++	DirLaunch.knock(S, A, D)
++	DirLaunch.setWallForce(-1)
++	r.bump = DirInterrupt.gi(D, DirInterrupt.BUMP_AT) > 0
++	for t in range(40):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if _in(S, b, D.x, D.y):
++			r.inside = int(r.inside) + 1
++		r.near = minf(float(r.near), absf(SimWrap.sdx(D.x, float(w[1]))))
++	SimCore.dispose(S)
++	return r
++
++
++func _w11send(walls: bool) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": walls, "hordeFlight": false})
++	var r := {"found": false, "inside": 0, "sent": false, "gap": -1.0}
++	var M = null
++	for t in range(1200):   # the first wave's bodies in the crowd (felling one before then clears an empty wave)
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(SimHorde.seats, SimHorde.seats + SimHorde.places):
++			if not S.fighters[k].out and S.fighters[k].hd.phase == 2 and int(S.horde.up) >= 2:
++				M = S.fighters[k]
++				break
++		if M != null:
++			break
++	var w: Array = _pick(S, _across(S, 150.0, 900.0, 900.0), [[-40.0, 0.0], [-140.0, 0.0]])
++	if w.is_empty() or M == null:
++		SimCore.dispose(S)
++		return r
++	var b = S.buildings[int(w[0])]
++	r.found = true
++	var A = S.fighters[0]
++	_ground(S, M, float(w[1]) - 40.0)
++	_ground(S, A, float(w[1]) - 140.0)
++	A.face = 1.0
++	M.hd.phase = 2
++	DirHorde._fell(S, A, M, 2)
++	r.sent = M.rush != null
++	if M.rush != null:
++		r.gap = SimWrap.sdx(M.rush.px, float(w[1]))
++	for t in range(12):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if M.out:
++			break
++		if _in(S, b, M.x, M.y):
++			r.inside = int(r.inside) + 1
++	SimCore.dispose(S)
++	return r
++
++
++## W12: seat 1 in the air 60 short of a building's face, knocked back toward it at tier 3 (a drift, under the line).
++func _w12() -> void:
++	print("-- W12: a knock's drift in the air cut short: its cue, its windows and its distance see the true end")
++	var S: SimState = _duel(5, true)
++	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-60.0, 200.0], [-170.0, 200.0]])
++	if w.is_empty():
++		ok(false, "W12: no staging")
++		SimCore.dispose(S)
++		return
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	_ground(S, D, float(w[1]) - 60.0)
++	_ground(S, A, float(w[1]) - 170.0)
++	D.y += 200.0
++	A.y += 200.0
++	A.face = 1.0
++	A.tier = 3.0
++	DirLaunch.setWallForce(0)
++	DirLaunch.knock(S, A, D)
++	DirLaunch.setWallForce(-1)
++	var cue = null
++	for e in S.out.fx:
++		if e.type == "knockback" and int(e.victim) == 1:
++			cue = e
++	var trueD: float = absf(SimWrap.sdx(D.x, D.rush.px)) if D.rush != null else -1.0
++	var endT: int = int(round((D.rush.end - S.T) / SimConst.DT)) + S.tick if D.rush != null else -1
++	ok(D.rush != null and cue != null and String(cue.kind) == "drift" and absf(float(cue.amount) - trueD) < 0.01 and int(cue.n) == endT and trueD < 61.0,
++		"W12: the drift's cue says %.2f (the true way %.2f, cut from %.0f) ending tick %d (the rush's %d)" % [float(cue.amount) if cue != null else -1.0, trueD, float(DirLaunch.data().knockBack.distBh[2]) * DirLaunch.BH, int(cue.n) if cue != null else -1, endT])
++	SimCore.dispose(S)
++
++
++## A duel with the recoil flips on (off on main and in Orb's state: the rows turn them on as their own setup, before the match sizes them).
++func _recoilDuel(seed: int) -> SimState:
++	var c: Dictionary = DirRecoil.cfg()
++	var was: bool = bool(c.get("enabled", false))
++	c["enabled"] = true
++	var S: SimState = _duel(seed, true)
++	c["enabled"] = was
++	return S
++
++
++## W13: the heavy recoil's slide (DirRecoil.heavyRecoil) of seat 1 in the air, 40 short of a face, 1.5 bh due.
++func _w13() -> void:
++	print("-- W13: the heavy recoil's slide off the ground cut short: knocked's distance, the reel and the cue see the true end")
++	var c: Dictionary = DirRecoil.cfg()
++	var was: bool = bool(c.get("enabled", false))
++	var S: SimState = _recoilDuel(5)
++	c["enabled"] = true
++	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-40.0, 200.0], [-150.0, 200.0]])
++	if w.is_empty():
++		c["enabled"] = was
++		ok(false, "W13: no staging")
++		SimCore.dispose(S)
++		return
++	var f = S.fighters[0]
++	var o = S.fighters[1]
++	_ground(S, o, float(w[1]) - 40.0)
++	_ground(S, f, float(w[1]) - 150.0)
++	o.y += 200.0
++	f.y += 200.0
++	f.face = 1.0
++	o.face = -1.0
++	var ex := SimState.Exchange.new()
++	ex.A = f
++	ex.D = o
++	var took: bool = DirRecoil.heavyRecoil(S, ex, f, o)
++	var trueD: float = absf(SimWrap.sdx(o.x, o.rush.px)) if o.rush != null else -1.0
++	var ticks: int = int(round((o.rush.end - S.T) / SimConst.DT)) if o.rush != null else -1
++	var dist: int = DirRecoil._g(o, DirRecoil.RC_DIST)
++	var bsl: int = DirRecoil._g(o, DirRecoil.RC_BSL)
++	var inside: int = 0
++	for t in range(30):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if DirWalls.inside(S, o.x, o.y, 0.0) != null:
++			inside += 1
++	c["enabled"] = was
++	ok(took and trueD >= 0.0 and trueD < 41.0 and dist == int(trueD) and bsl == ticks and ticks < 8 and inside == 0,
++		"W13: the recoil (%s) cut to %.2f of 1.5 bh over %d of 8 ticks; knocked's distance %d, the reel %d, never inside (%d)" % [str(took), trueD, ticks, dist, bsl, inside])
++	SimCore.dispose(S)
++
++
++## W14: the knock-back's flip (DirRecoil._flip) in the air, out of a drift cut at a face: it lands a skin short of it.
++func _w14() -> void:
++	print("-- W14: the knock-back's flip in the air cut short: its end and its air time see the true end")
++	var c: Dictionary = DirRecoil.cfg()
++	var was: bool = bool(c.get("enabled", false))
++	var S: SimState = _recoilDuel(5)
++	c["enabled"] = true
++	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-30.0, 200.0], [-140.0, 200.0]])
++	if w.is_empty():
++		c["enabled"] = was
++		ok(false, "W14: no staging")
++		SimCore.dispose(S)
++		return
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	_ground(S, D, float(w[1]) - 30.0)
++	_ground(S, A, float(w[1]) - 140.0)
++	D.y += 200.0
++	A.y += 200.0
++	A.face = 1.0
++	A.tier = 1.0
++	DirLaunch.setWallForce(0)
++	DirLaunch.knock(S, A, D)
++	DirLaunch.setWallForce(-1)
++	DirRecoil._flip(S, D)   # at once: the drift, cut at the face, is two ticks long
++	var flipped: bool = D.rush != null and DirRecoil._g(D, DirRecoil.RC_AIR) > 0
++	var gap: float = SimWrap.sdx(D.rush.px, float(w[1])) if D.rush != null else -1.0
++	var air: int = DirRecoil._g(D, DirRecoil.RC_AIR)
++	var ticks: int = int(round((D.rush.end - S.T) / SimConst.DT)) if D.rush != null else -1
++	var inside: int = 0
++	for t in range(30):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if DirWalls.inside(S, D.x, D.y, 0.0) != null:
++			inside += 1
++	c["enabled"] = was
++	ok(flipped and gap >= 0.0 and gap < 1.0 and air == ticks and ticks < int(c.flipTicks) and inside == 0,
++		"W14: the flip (%s) lands %.3f short of the face, in the air for %d of %d ticks (RC_AIR %d), never inside (%d)" % [str(flipped), gap, ticks, int(c.flipTicks), air, inside])
++	SimCore.dispose(S)
++
++
++## W15 (the projectile meeting, docs/architecture/projectile-meet.md, Encounter's part): with the meet on, a send meets the first face on
++## its way through SimMeet.meet, and goes on by what it decides. Each row sends a body as a point rush straight at a face on field planet 7,
++## its speed set from the building's own strength at that height (E = (speed / 900)^2 against it), so the outcome it's after is the one
++## the rules give: a bounce and an embed on a tower, a crash through a house, a glance off a tower, a stop at a tower, a spike onto a roof.
++## Read: the building_hit it sent (its text, the outcome) and where the body goes after. Then the same bounce with the meet off: the old
++## stop a skin short, no meeting.
++func _w15() -> void:
++	print("-- W15: a send meets a face as a projectile (the meet on): bounce, embed, through, glance, stop, a roof")
++	var probe: SimState = _duel(5, true)
++	var all: Array = _across(probe, 150.0, 4000.0, 900.0)
++	var tower: Array = []
++	var house: Array = []
++	for w in all:
++		var b = probe.buildings[int(w[0])]
++		if tower.is_empty() and WorldBrunt.strengthClass(b) >= 1 and float(w[3]) - WorldTerrain.groundY(probe, float(w[1]), 0.0) > 400.0:
++			tower = _pick(probe, [w], [[-100.0, 150.0], [-60.0, 150.0]])
++		if house.is_empty() and WorldBrunt.isHouse(b):
++			house = _pick(probe, [w], [[-100.0, 60.0], [-60.0, 60.0]])
++	SimCore.dispose(probe)
++	if tower.is_empty() or house.is_empty():
++		ok(false, "W15: field planet 7 has a tower (%s) and a house (%s) across the line" % [str(not tower.is_empty()), str(not house.is_empty())])
++		return
++	var rows: Array = [
++		["bounce", tower, 150.0, 0.3, 0.0, true],
++		["embed", tower, 150.0, 0.75, 0.0, true],
++		["through", house, 60.0, 1.6, 0.0, true],
++		["glance", tower, 150.0, 0.3, 1.5, true],
++		["stop", tower, 150.0, -1.0, 0.0, true],
++	]
++	for row in rows:
++		var r: Dictionary = _w15send(row)
++		ok(bool(r.ok), "W15 %s: %s" % [String(row[0]), String(r.said)])
++	var rr: Dictionary = _w15roof(tower)
++	ok(bool(rr.ok), "W15 a spike onto a roof: %s" % String(rr.said))
++	var off: Dictionary = _w15send(["bounce", tower, 150.0, 0.3, 0.0, false])
++	ok(bool(off.ok), "W15 the meet off (the control): %s" % String(off.said))
++
++
++## One send at building w (row: [outcome, w, height over the ground, E as a share of the strength there (-1: a stop's 600 a second),
++## how many times faster it goes along the face than into it (0: straight in), the meet on]).
++func _w15send(row: Array) -> Dictionary:
++	var want: String = String(row[0])
++	var w: Array = row[1]
++	var meet: bool = bool(row[5])
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": 7, "planetGen": 3, "intro": false, "walls": true, "meet": meet, "v2": [true, true], "horde": false})
++	var b = S.buildings[int(w[0])]
++	var f = S.fighters[0]
++	_ground(S, S.fighters[1], float(w[2]) + 3000.0)
++	var gy: float = WorldTerrain.groundY(S, float(w[1]), 0.0)
++	_ground(S, f, float(w[1]) - 100.0)
++	f.y = gy + float(row[2])
++	var st: float = WorldBrunt.strength(S, b, f.y) - b.taken
++	var vi: float = 600.0 if float(row[3]) < 0.0 else 900.0 * sqrt(float(row[3]) * st)
++	if want == "embed":
++		vi = maxf(vi, 1550.0)   # (an embed needs embedLine, 1,500, into the face)
++	var up: float = vi * float(row[4])
++	var T: float = 0.6
++	var r := SimState.Rush.new()
++	r.px = SimWrap.wrap(f.x + vi * T)
++	r.py = f.y + up * T
++	var ticks: float = DirWalls.stopShort(S, f, r, T * 60.0)   # (as every send site calls it: the meeting on, it leaves the send whole)
++	var whole: bool = absf(ticks - T * 60.0) < 0.001
++	r.end = S.T + ticks * SimConst.DT
++	f.rush = r
++	f.state = "hit"
++	var x0: float = f.x
++	var hits: Array = []
++	var after: Array = []
++	for t in range(80):
++		f.hp = f.maxhp
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		for e in S.out.fx:
++			if e.type == "building_hit" and int(e.actor) == 0:
++				hits.append(String(e.text))
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if not hits.is_empty() and after.is_empty():
++			after = [f.x, f.y, f.stunTicks, f.rush != null]
++		if hits.size() > 0 and t > 40:
++			break
++	var face: float = float(w[1])
++	var xEnd: float = f.x
++	var past: bool = SimWrap.sdx(face, xEnd) > 1.0
++	var back: bool = SimWrap.sdx(xEnd, face) > 30.0
++	var out := {"ok": false, "said": ""}
++	if not meet:
++		out.ok = hits.is_empty() and not past and not whole and SimWrap.sdx(xEnd, face) < 40.0
++		out.said = "no meeting (%d), the send stopped short of the face (%.1f before it, in %.0f of its %.0f ticks)" % [hits.size(), SimWrap.sdx(xEnd, face), ticks, T * 60.0]
++	else:
++		var first: String = String(hits[0]) if not hits.is_empty() else "none"
++		var moved: String = "%.0f past the face" % SimWrap.sdx(face, xEnd) if past else "%.0f before it" % SimWrap.sdx(xEnd, face)
++		match want:
++			"bounce":
++				out.ok = first == "bounce" and back and whole
++			"embed":
++				out.ok = first == "embed" and not after.is_empty() and int(after[2]) > 0 and not bool(after[3]) and absf(SimWrap.sdx(xEnd, face)) < 40.0
++			"through":
++				out.ok = first == "through" and past
++			"glance":
++				out.ok = first == "glance" and f.y > float(row[2]) + gy + 20.0
++			"stop":
++				out.ok = first == "stop" and not past and absf(SimWrap.sdx(xEnd, face)) < 40.0
++		out.said = "into the face at %.0f a second (E %.2f against the building's %.2f): the meeting says %s; it ends %s%s" % [vi, (vi / 900.0) * (vi / 900.0), st, first, moved, (", held %d ticks" % int(after[2])) if want == "embed" and not after.is_empty() else ""]
++	SimCore.dispose(S)
++	return out
++
++
++## A spike straight down from 300 over the tower's roof to the ground under it: it stops on the roof, with no meeting.
++func _w15roof(w: Array) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": 7, "planetGen": 3, "intro": false, "walls": true, "meet": true, "v2": [true, true], "horde": false})
++	var f = S.fighters[0]
++	_ground(S, S.fighters[1], float(w[2]) + 3000.0)
++	var mid: float = SimWrap.wrap(float(w[1]) + SimWrap.sdx(float(w[1]), float(w[2])) * 0.5)
++	f.x = mid
++	f.y = float(w[3]) + 300.0
++	var r := SimState.Rush.new()
++	r.px = mid
++	r.py = WorldTerrain.groundY(S, mid, 0.0)
++	r.end = S.T + 0.3
++	f.rush = r
++	f.state = "hit"
++	var hits: int = 0
++	for t in range(40):
++		f.hp = f.maxhp
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		for e in S.out.fx:
++			hits += 1 if e.type == "building_hit" and int(e.actor) == 0 else 0
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var on: float = f.y - float(w[3])
++	SimCore.dispose(S)
++	return {"ok": hits == 0 and on >= -1.0 and on < 30.0, "said": "it ends %.1f over the roof, %d meeting(s)" % [on, hits]}
+diff --git a/sim/director/walls.gd b/sim/director/walls.gd
+index ed24ea321..f87041cd5 100644
+--- a/sim/director/walls.gd
++++ b/sim/director/walls.gd
+@@ -8,7 +8,7 @@ class_name DirWalls
+ ##           from its far corner to the rush's end. It never stops at the wall and never ploughs through. For every fighter: depth.md
+ ##           section 5's split by care is not made here (plain_fight's rule). A body sent by a blow (a recoil shove, a pop, Pile-On's
+ ##           medium send) never arcs (Game Design's ruling on section 2, 19 December). Sent as a rush at walls.sendLine or faster into
+-##           a building, World's brunt takes him there (DirLaunch._wallsSend); under the line its stop at a face is Simulation's (next cut).
++##           a building, World's brunt takes him there (DirLaunch._wallsSend); otherwise it stops a skin short of the first face (stopShort).
+ ##           The burst's shove (DirInterrupt.burst) is a shove, never a send, whatever its speed (Combat): the contact stops it at a face.
+ ##   out     a body the director left inside a standing building at the line this tick (a rush that ended in one, an exchange's
+ ##           placement after the step) is put at the nearest clear place (SimFighter.lineWayOut) on the same tick, so none is drawn
+@@ -34,6 +34,8 @@ static func tick(S: SimState) -> void:
+ 		if S.hordeOn and f.out:
+ 			continue
+ 		if f.rush != null:
++			if S.meetOn and _meetSend(S, f):
++				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
+ 			if closing(S, f):
+ 				_over(S, f)
+ 			continue
+@@ -54,6 +56,205 @@ static func tick(S: SimState) -> void:
+ 				f.vx = 0.0
+ 
+ 
++## The walls (Game Design's ruling on section 2, 19 December): a body sent by a blow (a point rush: a knock-back's drift or slide, a recoil, a
++## pop or a spike, a throw apart, Pile-On's medium send) whose way meets a standing building at the line stops a skin short of its first face:
++## the same speed over a shorter way, no lodge, no pin. Its way is known when it is sent (straight, or Rush.arc's bow, as SimFighter.rushAt
++## steps it from where he is), so the stop is made then, with no state of its own: r's end point moves (and a bow's size, in proportion,
++## checked clear again), and the ticks it returns are the rush's in proportion to the shorter way (one at least). The walls off, depth on, a
++## rush with a target (it arcs) or a loop: ticks as given, r untouched. A send at walls.sendLine or faster that World's brunt takes
++## (DirLaunch._wallsSend) never comes here.
++static func stopShort(S: SimState, f, r, ticks: float) -> float:
++	if not S.wallsOn or S.depthOn or r.tgt != null or r.loop != 0 or S.meetOn:
++		return ticks   # (the meeting on: the send keeps its whole way, and meets the face when it gets there, _meetSend)
++	var sx: float = f.x
++	var sy: float = f.y
++	var z: float = f.z
++	var u: float = _firstIn(S, sx, sy, r.px, r.py, r.arc, z)
++	if u > 1.0:
++		return ticks   # clear all the way
++	var whole: float = _len(sx, sy, r.px, r.py, r.arc, 1.0)
++	var us: float = maxf(0.0, u - SimDepth.SKIN / maxf(whole, 1.0))
++	var arc: float = r.arc
++	var e: PackedFloat64Array = _at(sx, sy, r.px, r.py, arc, us)
++	if r.arc != 0.0:   # a bow: the shorter way keeps its bow in proportion to its chord, and is checked clear again (a little shorter each time)
++		var chord: float = SimDetMath.hypot(SimWrap.sdx(sx, r.px), r.py - sy)
++		var k: int = 0
++		while k < 10:
++			e = _at(sx, sy, r.px, r.py, r.arc, us)
++			arc = r.arc * SimDetMath.hypot(SimWrap.sdx(sx, e[0]), e[1] - sy) / maxf(chord, 1.0)
++			if us <= 0.0 or _firstIn(S, sx, sy, e[0], e[1], arc, z) > 1.0:
++				break
++			us = maxf(0.0, us - 0.1)
++			k += 1
++		if us <= 0.0 or k >= 10:
++			us = 0.0
++			e = PackedFloat64Array([sx, sy])
++			arc = 0.0
++	var part: float = _len(sx, sy, r.px, r.py, r.arc, us)
++	r.px = SimWrap.wrap(e[0])
++	r.py = e[1]
++	r.arc = arc
++	return maxf(1.0, round(ticks * part / maxf(whole, 1.0e-6)))
++
++
++## The projectile meeting for a send (S.meetOn; Game Design's rulings-2026-12-19.md section 2 as amended, a hit body is a projectile;
++## docs/architecture/projectile-meet.md, Encounter's part): every point rush that isn't a launch (a knock-back's drift or slide, a recoil,
++## a pop or a spike, a throw apart, Pile-On's sends) meets the first building face its next step crosses (WorldStructures.sweep, the
++## juggle's own test, a building it already overlaps passed). It's met there, now: the body is put at the face, SimMeet.meet decides and
++## applies it with the way's own pace at that point (unboosted: the rush's), and the body goes on by what it returns, for what's left of
++## the rush's time. Through: on along its way at the speed left (the building it's in is passed). Embedded: held at the face
++## (WorldBrunt.holdBody), the rush over. Otherwise the part along the face at alongMul and away from it at the speed back; a stop keeps
++## only the part along. Down onto a roof: it stops on it. No state of its own: the rush's own fields say where it is on its way. The
++## sender's tier is World's reading (WorldBrunt._sender); a pack body takes none (tier 1), as the juggle's. True when it met one.
++static func _meetSend(S: SimState, f) -> bool:
++	var r = f.rush
++	if r.tgt != null or r.loop != 0:
++		return false
++	var dt: float = SimConst.DT
++	var remN: float = r.end - S.T - dt   # the next step's (S.T moves on a tick before the core steps it, SimFighter.stepRush)
++	if remN <= 0.0:
++		return false
++	var x0: float = r.x0 if r.dur > 0.0 else f.x   # (a rush not yet stepped, sent this tick: its first step takes where he is, and remN as its time)
++	var y0: float = r.y0 if r.dur > 0.0 else f.y
++	var dur: float = r.dur if r.dur > 0.0 else remN
++	var uC: float = clampf(1.0 - remN / dur, 0.0, 1.0)   # where he is on its way (a bow's reckoning)
++	var uN: float = clampf(1.0 - (remN - dt) / dur, 0.0, 1.0)   # ... and where the next step puts him
++	var p2: PackedFloat64Array
++	if remN <= dt:
++		p2 = PackedFloat64Array([r.px, r.py])   # its last step: to the end
++	elif r.arc != 0.0:
++		p2 = _at(x0, y0, r.px, r.py, r.arc, uN)
++	else:
++		p2 = PackedFloat64Array([SimWrap.wrap(f.x + SimWrap.sdx(f.x, r.px) * dt / remN), f.y + (r.py - f.y) * dt / remN])
++	var body: Array = WorldLanes.body()
++	var list: Array = WorldStructures.along(S, f.x, p2[0], float(body[0]) + 64.0)
++	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))   # RL-243: a barred landmark is passed
++	if list.is_empty():
++		return false
++	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, p2[0], p2[1], f.z, float(body[0]), float(body[1]), float(body[2]), true)
++	if not hr.hit or String(hr.face) == "bottom":
++		return false
++	var vx: float
++	var vy: float
++	if r.arc == 0.0:
++		vx = SimWrap.sdx(f.x, r.px) / remN   # a straight rush's pace: what's left of its way over what's left of its time
++		vy = (r.py - f.y) / remN
++	else:
++		var uh: float = uC + (uN - uC) * float(hr.t)
++		var ua: float = maxf(0.0, uh - 0.01)
++		var ub: float = minf(1.0, uh + 0.01)
++		var pa: PackedFloat64Array = _at(x0, y0, r.px, r.py, r.arc, ua)
++		var pb: PackedFloat64Array = _at(x0, y0, r.px, r.py, r.arc, ub)
++		vx = SimWrap.sdx(pa[0], pb[0]) / ((ub - ua) * dur)   # a bow's tangent there
++		vy = (pb[1] - pa[1]) / ((ub - ua) * dur)
++	var rem: float = remN + dt
++	f.x = SimWrap.wrap(float(hr.x))
++	f.y = float(hr.y)
++	if String(hr.face) == "top":
++		f.rush = null   # down onto a roof: it stops on it
++		f.vx = 0.0
++		f.vy = 0.0
++		return true
++	var nx: float = float(hr.get("nx", 0.0))
++	if nx == 0.0:
++		nx = -1.0 if vx > 0.0 else 1.0
++	nx = 1.0 if nx > 0.0 else -1.0   # (the face's outward normal along x: depth is off here)
++	var dn: float = vx * nx
++	var vi: float = maxf(0.0, -dn)
++	var px: float = vx - dn * nx
++	var vp: float = SimDetMath.hypot(px, vy)
++	var by = null if SimMeet.isPack(f) else WorldBrunt._sender(S, f)
++	var d: Dictionary = SimMeet.meet(S, f, S.buildings[int(hr.b)], f.y, vi, vp, by, String(hr.face), f.x, f.z)
++	match String(d.outcome):
++		"through":
++			var m: float = float(d.throughMul)
++			_goOn(S, f, vx * m, vy * m, rem)
++		"embed":
++			f.rush = null
++			f.vx = 0.0
++			f.vy = 0.0
++			WorldBrunt.holdBody(S, f, float(d.hold))
++		_:
++			var am: float = float(d.alongMul)
++			_goOn(S, f, px * am + nx * float(d.away), vy * am, rem)
++	return true
++
++
++## A send going on from where it is at (vx, vy), units a second, for rem seconds: a point rush of its own (the core steps it, its first
++## step taking where it began). Under a unit of way, it stops there.
++static func _goOn(S: SimState, f, vx: float, vy: float, rem: float) -> void:
++	if SimDetMath.hypot(vx, vy) * rem < 1.0:
++		f.rush = null
++		f.vx = 0.0
++		f.vy = 0.0
++		return
++	var r2 := SimState.Rush.new()
++	r2.px = SimWrap.wrap(f.x + vx * rem)
++	r2.py = f.y + vy * rem
++	r2.pz = f.z
++	r2.end = S.T + rem
++	f.rush = r2
++
++
++## Where a rush from (sx, sy) to (px, py) with bow arc is at u (0 to 1): SimFighter.rushAt's own sums, the floor left out. [x, y].
++static func _at(sx: float, sy: float, px: float, py: float, arc: float, u: float) -> PackedFloat64Array:
++	var bx: float = SimWrap.sdx(sx, px)
++	var by: float = py - sy
++	var x: float = sx + bx * u
++	var y: float = sy + by * u
++	if arc != 0.0:
++		var bl: float = SimDetMath.hypot(bx, by)
++		var bow: float = arc * 4.0 * u * (1.0 - u)
++		if bl > 0.0:
++			x += -by / bl * bow
++			y += bx / bl * bow
++		else:
++			y += bow
++	return PackedFloat64Array([SimWrap.wrap(x), y])
++
++
++## The length of that way from its start to u (a straight one exactly; a bow by 32 chords).
++static func _len(sx: float, sy: float, px: float, py: float, arc: float, u: float) -> float:
++	if arc == 0.0:
++		return SimDetMath.hypot(SimWrap.sdx(sx, px), py - sy) * u
++	var n: int = 32
++	var out: float = 0.0
++	var a: PackedFloat64Array = _at(sx, sy, px, py, arc, 0.0)
++	for k in range(1, n + 1):
++		var b: PackedFloat64Array = _at(sx, sy, px, py, arc, u * float(k) / float(n))
++		out += SimDetMath.hypot(SimWrap.sdx(a[0], b[0]), b[1] - a[1])
++		a = b
++	return out
++
++
++## The first u (0 to 1) where that way's body enters a standing building (the contact's test, inside), found to a hair; above 1 when it
++## never does. A building it starts in is not one it enters (the director's net puts such a body out by the tick's end). Samples at half the
++## body's half width along it, then halves the last gap 20 times. Reads only.
++static func _firstIn(S: SimState, sx: float, sy: float, px: float, py: float, arc: float, z: float) -> float:
++	var n: int = maxi(8, int(ceil(_len(sx, sy, px, py, arc, 1.0) / maxf(1.0, 0.5 * SimDepth.rx))))
++	var lo: float = 0.0
++	var out: bool = inside(S, sx, sy, z) == null
++	for k in range(1, n + 1):
++		var u: float = float(k) / float(n)
++		var p: PackedFloat64Array = _at(sx, sy, px, py, arc, u)
++		if inside(S, p[0], p[1], z) == null:
++			lo = u
++			out = true
++			continue
++		if not out:
++			continue   # still in the one it started in
++		var hi: float = u
++		for i in range(20):
++			var m: float = 0.5 * (lo + hi)
++			var q: PackedFloat64Array = _at(sx, sy, px, py, arc, m)
++			if inside(S, q[0], q[1], z) == null:
++				lo = m
++			else:
++				hi = m
++		return lo
++	return 2.0
++
++
+ ## Whether f's rush closes on a target, so it arcs (Game Design, 19 December): a fighter rush homes on its target (Rush.tgt), and the meeting
+ ## after a dare is a point rush of both (DirBands.meet: the one who answered is on his way in with MEET, and the dared rushes to meet him).
+ ## A point rush that is neither is a body sent by a blow. Reads only.

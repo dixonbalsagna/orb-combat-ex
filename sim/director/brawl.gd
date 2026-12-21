@@ -1982,6 +1982,7 @@ static func _pop(S: SimState, ex, f, o, p: float) -> void:
 		var bh: Array = pc.get("bh", [1.5, 3.0])
 		h = SimMathx.jlerp(float(bh[0]), float(bh[1]), clampf(p / maxf(0.001, float(pc.get("full", 0.8))), 0.0, 1.0)) * DirInterrupt.BH
 		r.arc = h
+	ticks = int(DirWalls.stopShort(S, o, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
 	r.end = S.T + float(ticks) * SimConst.DT
 	o.rush = r
 	o.vx = 0.0
@@ -2024,6 +2025,7 @@ static func _spike(S: SimState, ex, f, o) -> void:
 	r.px = o.x
 	r.py = SimFighter.floorFor(S, o, o.x, 0.0)
 	r.pz = o.z
+	fall = int(DirWalls.stopShort(S, o, r, float(fall)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
 	r.end = S.T + float(fall) * SimConst.DT
 	o.rush = r
 	o.vx = 0.0
@@ -2090,6 +2092,7 @@ static func _popTick(S: SimState) -> void:
 				r.px = f.x
 				r.py = f.rush.py
 				r.pz = f.z
+				ft = int(DirWalls.stopShort(S, f, r, float(ft)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
 				r.end = S.T + float(ft) * SimConst.DT
 				f.rush = r
 				f.stunTicks = 0
@@ -4270,6 +4273,7 @@ static func _thrownApart(S: SimState, ex) -> void:
 		var g: float = SimFighter.floorFor(S, f, r.px, _gz())
 		var ground: bool = f.y - WorldWater.floorAt(S, f.x, _gz()) <= within and not WorldTerrain.seaAt(S, r.px)
 		r.py = g if ground else maxf(f.y, g)
+		ticks = int(DirWalls.stopShort(S, f, r, float(ticks)))   # the walls: a send stops a skin short of a building's face (DirWalls.stopShort)
 		r.end = S.T + float(ticks) * SimConst.DT
 		f.rush = r
 		f.vx = 0.0
