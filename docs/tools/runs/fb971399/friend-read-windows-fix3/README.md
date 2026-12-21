@@ -1,0 +1,12 @@
+# Probe round 3: the match is a still picture; fix3 asks the screen what it waits for (Tools, 2026-12-21)
+
+Run 50705081236 (commit 06dcf0d0b; queued 44 minutes for a runner, then 22 minutes running, free). **What it settled:**
+
+- **The renderer** is what the plan assumed: `OpenGL ES 3.0 (ANGLE ...) ... Microsoft Basic Render Driver ... Direct3D11` (software, a hosted runner has no GPU), at **1152x648**.
+- **The program is not hung and not compiling shaders.** After Escape closed the card (frame 471, second 164) it wrote **frames at about 6 a second for 12 minutes (4,147 frames in 765 s), the program's processor time rose steadily (about 2 processor-seconds a second), and memory settled at 154 MB: but the newest picture's id never changed.** It is drawing one still picture over and over. So my guess last round (shader compiling) was wrong, and Rendering's boot warm-up is not in play.
+- Everything before that worked again: Enter, Up, Up, Enter and Escape each changed the picture on their first send; the warning was on screen before the press.
+- The analyser, run on the 4,147 identical frames, said `PASS 0.5` (a still picture has no flashes): that is exactly the false reading Legal's motion rule exists to stop, and the run is correctly marked failed.
+
+**The unknown that remains:** what the still picture is. The likeliest are a pause menu (an Escape pressed at the wrong moment opens it) or a card still waiting for a button. Linux's kit gets a moving match after the same keys, so the difference is in timing, not in the keys.
+
+**fix3** (patch `friend-read-windows-fix3.patch`, sha1 in the report; applies on today's tree; 0 CR bytes by node count): (1) after the card closes, if the match has not moved for a minute, the driver presses **Escape once more**, and a minute later **Enter once**, and says what each did (a pause menu closes on the first; a card's button takes the second); (2) a new workflow step before the motion check prints, as numbers only (size, colours, mean brightness), **the picture two frames after each logged step and the last frame**, so the stuck picture can be told (a bright card, or a dimmed overlay) without any picture being shown or kept; (3) the wait before the run stops itself is 360 seconds, not 600. Self-test 33 checks (2 new), data job, `check-workflows`, the PowerShell parser all ok. Not run on a runner: the next dispatch (the queue for a Windows runner was 44 minutes this time).

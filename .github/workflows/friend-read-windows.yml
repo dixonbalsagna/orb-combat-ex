@@ -117,6 +117,10 @@ jobs:
           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
           & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Where the picture was at each step, as numbers (a stuck screen shows as one picture, size, colours and brightness only)
+        if: ${{ !cancelled() }}
+        run: |
+          test -d "${RUNNER_TEMP}/read/frames" && node tools/first-run/friend-program-read.mjs steps "${RUNNER_TEMP}/read/frames" "${RUNNER_TEMP}/read/steps.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
       - name: The recording moves (different pictures, and a scene that changes), and the picture check as measured values (RL-449 (4))
         if: ${{ !cancelled() }}
         run: |

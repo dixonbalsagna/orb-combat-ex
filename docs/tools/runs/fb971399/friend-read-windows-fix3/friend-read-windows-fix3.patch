@@ -1,0 +1,97 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index d7c01d527..35f622a12 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -117,6 +117,10 @@ jobs:
+           New-Item -ItemType Directory -Force -Path (Join-Path $env:RUNNER_TEMP 'read'), (Join-Path $env:RUNNER_TEMP 'out') | Out-Null
+           & (Join-Path $env:GITHUB_WORKSPACE 'tools\first-run\runner-program-read.ps1') -Exe (Join-Path $env:RUNNER_TEMP 'export\windows\orb-combat-ex.exe') -Out (Join-Path $env:RUNNER_TEMP 'read') -Frames ([int]$env:FRAMES) -Size $env:SIZE -MaxSeconds 2700 | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'out\drive.txt')
+           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++      - name: Where the picture was at each step, as numbers (a stuck screen shows as one picture, size, colours and brightness only)
++        if: ${{ !cancelled() }}
++        run: |
++          test -d "${RUNNER_TEMP}/read/frames" && node tools/first-run/friend-program-read.mjs steps "${RUNNER_TEMP}/read/frames" "${RUNNER_TEMP}/read/steps.txt" | tee -a "${RUNNER_TEMP}/out/run.txt" || true
+       - name: The recording moves (different pictures, and a scene that changes), and the picture check as measured values (RL-449 (4))
+         if: ${{ !cancelled() }}
+         run: |
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index 52f3ca96f..cec29a817 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -9,7 +9,7 @@ import { dirname, join, relative } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { extraFileProblems, manifestOf, packListHash } from '../desktop-package.mjs';
+ import { LAN_KIT } from '../desktop-local-build.mjs';
+-import { measureFrame, warningEvidence } from './friend-program-read.mjs';
++import { measureFrame, stepFrames, warningEvidence } from './friend-program-read.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ const ROOT = join(HERE, '..', '..');
+@@ -123,6 +123,7 @@ check("a run of the checks on empty input is not a failure: every printf piped t
+   check('the script assigns no variable that shares a name (in any letter case) with one of its parameters', params.length >= 5 && clash.length === 0, clash.join());
+ }
+ check('a hung program cannot run for hours: the driver step has its own time limit of an hour or less, the script a total limit passed in, a wait for the match to start with a diagnosis, and a pulse line every minute', (() => { const m = /name: The program is started[^\n]*\n\s+timeout-minutes: (\d+)/.exec(code); return m && Number(m[1]) <= 60; })() && /-MaxSeconds (\d+)/.test(code) && Number(/-MaxSeconds (\d+)/.exec(code)[1]) <= 3600 && /\$MoveWait/.test(psCode) && /function Pulse/.test(psCode) && /Pulse 'waiting for the match to move'/.test(psCode) && /Get-Content -LiteralPath \$lf -Tail 15/.test(psCode));
++check("a stuck screen is measured, not guessed: steps.txt's frame numbers are read, the workflow prints numbers for them before the motion check, and the driver presses Escape then Enter once, a minute apart, and says so", JSON.stringify(stepFrames('    step: ESC changed the picture (sent 1 time(s)) (frame 471, second 164)\nnot a step line\n    step: the first screen held still (the list of modes) (frame 343, second 77)')) === '[{"what":"ESC changed the picture (sent 1 time(s))","frame":471},{"what":"the first screen held still (the list of modes)","frame":343}]' && code.indexOf('friend-program-read.mjs steps') > 0 && code.indexOf('friend-program-read.mjs steps') < code.indexOf('motion.mjs') && /\$unstick = @\('ESC', 'ENTER'\)/.test(psCode) && /pressing \$uk once to see what the screen waits for/.test(psCode));
+ check('the script and the workflow were read (not empty)', ps.length > 3000 && wf.length > 3000);
+ mkdirSync(join(tmpdir()), { recursive: true });
+ console.log(failed ? `friend program read self-test FAILED: ${failed} of ${ran}` : `friend program read self-test ok: ${ran} checks`);
+diff --git a/tools/first-run/friend-program-read.mjs b/tools/first-run/friend-program-read.mjs
+index 92f0de1ae..14fcd1236 100644
+--- a/tools/first-run/friend-program-read.mjs
++++ b/tools/first-run/friend-program-read.mjs
+@@ -45,6 +45,11 @@ export function measureFrame(img) {
+   return { size: `${img.w}x${img.h}`, colours: seen.size, mean: n ? Math.round(sum / n * 10) / 10 : 0 };
+ }
+ 
++/** The frame numbers a driver's steps.txt names ("(frame 471, second 164)"), with the step's own words. Pure. */
++export function stepFrames(text) {
++  return String(text).split(/\r?\n/).map((l) => /^\s*step: (.*) \(frame (\d+), second \d+\)\s*$/.exec(l)).filter(Boolean).map((m) => ({ what: m[1], frame: Number(m[2]) }));
++}
++
+ const names = (dir) => readdirSync(dir).filter((x) => /^frame.*\.png$/i.test(x)).sort();
+ const sig = (p) => createHash('sha1').update(readFileSync(p)).digest('hex');
+ 
+@@ -62,6 +67,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+     const same = want.trim().toLowerCase() === ph.list;
+     console.log(same ? 'the file-list hash is the one the friend build\'s record names: the packed files match' : `FINDING: the file-list hash differs from the one asked (${want.trim()}): the packed files do not match the friend build, so this reading is void`);
+     process.exit(same ? 0 : 1);
++  } else if (cmd === 'steps' && a[1] && a[2]) {
++    // numbers only: size, colours and mean brightness of the picture two frames after each step the driver logged, and of the last frame: where a stuck screen is, with no picture shown or kept
++    const dir = resolve(a[1]);
++    const all = existsSync(dir) ? names(dir) : [];
++    if (!all.length) { console.log('no frames to measure'); process.exit(0); }
++    const pick = (i) => { const k = Math.min(all.length - 1, Math.max(0, i)), m = measureFrame(decodePng(readFileSync(join(dir, all[k])))); return `frame ${k}: ${m.size}, ${m.colours} colours, mean brightness ${m.mean}`; };
++    let text = '';
++    try { text = readFileSync(resolve(a[2]), 'utf8'); } catch { /* no steps file: the last frame only */ }
++    for (const s of stepFrames(text)) console.log(`after "${s.what}": ${pick(s.frame + 2)}`);
++    console.log(`the last frame: ${pick(all.length - 1)}; and ten before it: ${pick(all.length - 10)}`);
++    process.exit(0);
+   } else if (cmd === 'picture' && a[1] && opt('--size')) {
+     const dir = resolve(a[1]), want = opt('--size');
+     if (!existsSync(dir)) { console.error('friend-program-read: no such folder'); process.exit(2); }
+diff --git a/tools/first-run/runner-program-read.ps1 b/tools/first-run/runner-program-read.ps1
+index bc49de193..1574ea005 100644
+--- a/tools/first-run/runner-program-read.ps1
++++ b/tools/first-run/runner-program-read.ps1
+@@ -12,7 +12,7 @@ param(
+   [int]$Frames = 600,
+   [string]$Size = '1152x648',   # the program's own default picture (the movie writer drew 1152x648 whatever window size was asked, in probe round 1)
+   [int]$MaxSeconds = 3000,
+-  [int]$MoveWait = 600   # how long after the card closes the match may take to start moving before the run stops and says what it saw
++  [int]$MoveWait = 360   # how long after the card closes the match may take to start moving before the run stops and says what it saw
+ )
+ $ErrorActionPreference = 'Stop'
+ $KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
+@@ -149,10 +149,13 @@ try {
+   [void](Settle 5)
+   if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
+   $closed = Get-Date
++  # probe round 3 (the screen was ONE still picture for 12 minutes while the program drew 6 frames a second at full processor): the screen is waiting for something. After a minute press Escape once more (a pause menu, if that is what it is, closes), after another minute Enter once (a card's button), and say what each did
++  $unstick = @('ESC', 'ENTER'); $ui = 0; $lastTry = Get-Date
+   while (-not (Moving)) {
+     Need-Alive 'before the match moved'
+     if (Over-Time) { throw 'the match never moved' }
+     Pulse 'waiting for the match to move'
++    if ($ui -lt $unstick.Count -and ((Get-Date) - $lastTry).TotalSeconds -gt 60) { $uk = $unstick[$ui]; $ui++; $lastTry = Get-Date; Step "the match has not moved: pressing $uk once to see what the screen waits for"; [void](Key $uk 1) }
+     if (((Get-Date) - $closed).TotalSeconds -gt $MoveWait) {
+       $f = Files; $last = @(); if ($f.Length -ge 8) { $last = $f[($f.Length - 8)..($f.Length - 2)] }
+       $d = @{}; foreach ($x in $last) { $d[(Sig $x)] = 1 }

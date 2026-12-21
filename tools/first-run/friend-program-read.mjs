@@ -45,6 +45,11 @@ export function measureFrame(img) {
   return { size: `${img.w}x${img.h}`, colours: seen.size, mean: n ? Math.round(sum / n * 10) / 10 : 0 };
 }
 
+/** The frame numbers a driver's steps.txt names ("(frame 471, second 164)"), with the step's own words. Pure. */
+export function stepFrames(text) {
+  return String(text).split(/\r?\n/).map((l) => /^\s*step: (.*) \(frame (\d+), second \d+\)\s*$/.exec(l)).filter(Boolean).map((m) => ({ what: m[1], frame: Number(m[2]) }));
+}
+
 const names = (dir) => readdirSync(dir).filter((x) => /^frame.*\.png$/i.test(x)).sort();
 const sig = (p) => createHash('sha1').update(readFileSync(p)).digest('hex');
 
@@ -62,6 +67,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const same = want.trim().toLowerCase() === ph.list;
     console.log(same ? 'the file-list hash is the one the friend build\'s record names: the packed files match' : `FINDING: the file-list hash differs from the one asked (${want.trim()}): the packed files do not match the friend build, so this reading is void`);
     process.exit(same ? 0 : 1);
+  } else if (cmd === 'steps' && a[1] && a[2]) {
+    // numbers only: size, colours and mean brightness of the picture two frames after each step the driver logged, and of the last frame: where a stuck screen is, with no picture shown or kept
+    const dir = resolve(a[1]);
+    const all = existsSync(dir) ? names(dir) : [];
+    if (!all.length) { console.log('no frames to measure'); process.exit(0); }
+    const pick = (i) => { const k = Math.min(all.length - 1, Math.max(0, i)), m = measureFrame(decodePng(readFileSync(join(dir, all[k])))); return `frame ${k}: ${m.size}, ${m.colours} colours, mean brightness ${m.mean}`; };
+    let text = '';
+    try { text = readFileSync(resolve(a[2]), 'utf8'); } catch { /* no steps file: the last frame only */ }
+    for (const s of stepFrames(text)) console.log(`after "${s.what}": ${pick(s.frame + 2)}`);
+    console.log(`the last frame: ${pick(all.length - 1)}; and ten before it: ${pick(all.length - 10)}`);
+    process.exit(0);
   } else if (cmd === 'picture' && a[1] && opt('--size')) {
     const dir = resolve(a[1]), want = opt('--size');
     if (!existsSync(dir)) { console.error('friend-program-read: no such folder'); process.exit(2); }

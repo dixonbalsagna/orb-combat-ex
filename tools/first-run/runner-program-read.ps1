@@ -12,7 +12,7 @@ param(
   [int]$Frames = 600,
   [string]$Size = '1152x648',   # the program's own default picture (the movie writer drew 1152x648 whatever window size was asked, in probe round 1)
   [int]$MaxSeconds = 3000,
-  [int]$MoveWait = 600   # how long after the card closes the match may take to start moving before the run stops and says what it saw
+  [int]$MoveWait = 360   # how long after the card closes the match may take to start moving before the run stops and says what it saw
 )
 $ErrorActionPreference = 'Stop'
 $KEYS = @{ ENTER = 0x0D; ESC = 0x1B; LEFT = 0x25; UP = 0x26; RIGHT = 0x27; DOWN = 0x28; J = 0x4A; K = 0x4B; L = 0x4C; E = 0x45; Q = 0x51 }
@@ -149,10 +149,13 @@ try {
   [void](Settle 5)
   if (-not (Key 'ESC' 3)) { throw 'the card after the warning did not close' }
   $closed = Get-Date
+  # probe round 3 (the screen was ONE still picture for 12 minutes while the program drew 6 frames a second at full processor): the screen is waiting for something. After a minute press Escape once more (a pause menu, if that is what it is, closes), after another minute Enter once (a card's button), and say what each did
+  $unstick = @('ESC', 'ENTER'); $ui = 0; $lastTry = Get-Date
   while (-not (Moving)) {
     Need-Alive 'before the match moved'
     if (Over-Time) { throw 'the match never moved' }
     Pulse 'waiting for the match to move'
+    if ($ui -lt $unstick.Count -and ((Get-Date) - $lastTry).TotalSeconds -gt 60) { $uk = $unstick[$ui]; $ui++; $lastTry = Get-Date; Step "the match has not moved: pressing $uk once to see what the screen waits for"; [void](Key $uk 1) }
     if (((Get-Date) - $closed).TotalSeconds -gt $MoveWait) {
       $f = Files; $last = @(); if ($f.Length -ge 8) { $last = $f[($f.Length - 8)..($f.Length - 2)] }
       $d = @{}; foreach ($x in $last) { $d[(Sig $x)] = 1 }
