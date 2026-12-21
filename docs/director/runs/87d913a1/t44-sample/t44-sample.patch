@@ -1,0 +1,75 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index ce7b14542..cd185497f 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -7264,38 +7264,44 @@ func _t44() -> void:
+ 		shares.append("%s %.2f (%.2f)" % ["tap" if lvl < 1 else "level %d" % lvl, got, want2])
+ 		SimCore.dispose(S)
+ 	ok(good2, "T44 a heavy break's launch at plannerShare: %s" % ", ".join(shares))
+-	# a seeded two-seat run with the charge and the juggle on: every hold is released or spoiled
++	# seeded two-seat runs with the charge and the juggle on: every hold is released or spoiled. Seeds from 5 until more than 10 holds have
++	# started (the count a seed gives moves with every change to the pack's play; the rule is about each hold, so the sample is what's fixed)
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+-	S = SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+-	var mem: Dictionary = {}
+ 	var n: Dictionary = {"start": 0, "release": 0, "spoiled": 0, "slam": 0}
+-	for t in range(2400):
+-		if S.horde.over != 0:
++	var open: int = 0
++	var seeds: Array = []
++	for sd in [5, 6, 7, 8]:
++		if int(n.start) > 10:
+ 			break
++		seeds.append(sd)
++		var mem: Dictionary = {}
++		S = SimCore.createSim()
++		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
++		for t in range(2400):
++			if S.horde.over != 0:
++				break
++			for q in range(2):
++				S.fighters[q].hp = S.fighters[q].maxhp
++				S.fighters[q].ki = 100.0
++			var ins: Array = [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null]
++			for q in range(2):
++				var i: SimIntent = ins[q]
++				i.sigHeld = i.sig or (t % 40 < 25 and DirHorde._tg(S.fighters[q], DirHorde.T_CK) == 2)   # B held a while now and then
++			SimCore.step(S, ins)
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_charge" and n.has(String(e.text)):
++					n[String(e.text)] = int(n[String(e.text)]) + 1
++				elif e.type == "cue" and String(e.kind) == "horde_slam":
++					n.slam = int(n.slam) + 1
++			S.out.fx.clear()
++			S.out.feed.clear()
+ 		for q in range(2):
+-			S.fighters[q].hp = S.fighters[q].maxhp
+-			S.fighters[q].ki = 100.0
+-		var ins: Array = [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null]
+-		for q in range(2):
+-			var i: SimIntent = ins[q]
+-			i.sigHeld = i.sig or (t % 40 < 25 and DirHorde._tg(S.fighters[q], DirHorde.T_CK) == 2)   # B held a while now and then
+-		SimCore.step(S, ins)
+-		for e in S.out.fx:
+-			if e.type == "cue" and String(e.kind) == "horde_charge" and n.has(String(e.text)):
+-				n[String(e.text)] = int(n[String(e.text)]) + 1
+-			elif e.type == "cue" and String(e.kind) == "horde_slam":
+-				n.slam = int(n.slam) + 1
+-		S.out.fx.clear()
+-		S.out.feed.clear()
+-	var open: int = 0
+-	for q in range(2):
+-		if DirHorde._tg(S.fighters[q], DirHorde.T_CH) != 0:
+-			open += 1
++			if DirHorde._tg(S.fighters[q], DirHorde.T_CH) != 0:
++				open += 1
++		SimCore.dispose(S)
+ 	ok(int(n.start) > 10 and int(n.start) == int(n.release) + int(n.spoiled) + open,
+-		"T44 a two-seat run (seed 5, 40 s, charge and juggle on): %s; open at the end %d; every hold released or spoiled" % [str(n), open])
+-	SimCore.dispose(S)
++		"T44 two-seat runs (seeds %s, 40 s each, charge and juggle on): %s; open at the ends %d; every hold released or spoiled" % [str(seeds), str(n), open])
+ 	DirHorde.setChargeForce(-1)
+ 
+ 
