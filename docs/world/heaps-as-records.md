@@ -14,7 +14,7 @@ In a default match on main's data, heaps are the only thing still written to the
 
 ## The change (on a planet world with the store live; the hand-made world keeps the strip)
 
-1. **A fallen house lays a record** at its planet point: radius from its width as now, height as now (the same cap inside a fresh bowl). The heap is then round, in the ground, where the house stood.
+1. **A fallen house lays a record** at its planet point: radius from its width on the ground (the map width x cos of its angle from the first line; a far house is wider on the map than it is), height as now (the same cap inside a fresh bowl). The heap is then round, in the ground, where the house stood.
 2. **Standing neighbours are not lifted:** the radius is clipped to the gap to the nearest standing building.
 3. **Overlapping heaps take the taller, not the sum,** so a fallen block never stacks into a spike (the strip does this today by relaxing to the slope).
 4. **A later dig removes the heap** inside its bowl (a newer crater's bowl reads older heaps as nothing), as the strip dig does.
@@ -40,3 +40,11 @@ In a default match on main's data, heaps are the only thing still written to the
 3. Rendering's colour and depth drawing, with the look gate.
 
 **One question for the EP:** should the back rows' houses leave heaps (my recommendation: yes), or only rows 0 and 1 as today?
+
+## When is a heap's size known? (answer to VFX's skyscraper plan, 2026-12-21; read from `WorldStructures._heapRecord`, main 9d7431f2a)
+
+- **A heap is one record, laid once, at the tick the building falls, and it never grows.** `_heap` runs inside the collapse (`damageBuilding` with hp spent), before the `building_fall` cue is emitted, so the record and the cue are the same tick. Nothing adds to it afterwards. Heaps that overlap take the taller, not the sum (`WorldStore._tallest`); a later crater can remove one (`HEAP_DUG`); that is all.
+- **Its size is fixed at that tick, not before.** Radius = `RUBBLE_SPILL x w x mapCos`, then cut back to the gap to the nearest standing building (so a neighbour is never lifted); crest = `clamp(0.06 x h, 0.5 BH, 4 BH)`, held to the slope cap `0.6 x radius / 1.54`, and low inside a fresh bowl; no heap at all if the radius is under 0.5 BH. The neighbours and the bowl are the state at the fall tick.
+- **So at a body's first meeting with a building the size is not known** (the building may take several hits; its neighbours may fall first). It is known **at the meeting that brings it down**, the same tick.
+- **What the cue carries today:** `building_fall` has `rubble` (the crest) and the building's `w`, `x`, `z`; not the radius. A picture can compute an upper bound before the fall as a pure function of the building (`w x mapCos` and the capped crest), and the exact crest from the cue at the fall.
+- **What would make it exact for every thrown piece:** one more unhashed field on the cue, `rubbleR` (the record's radius), set by `_heapRecord`'s caller. It is a line in Simulation's `sim/core/fx.gd` (`buildingFall`) and one in `structures.gd`: a grant, no hash change. Until then, the piece count follows the envelope, not the record.
