@@ -15,7 +15,7 @@ var S: SimState
 var local: int = 0
 var remote: int = 1           # the other PC's slot
 var hs: NetHandshake
-var bot: NetBot
+var bot   # NetBot, or NetAiDriver (Tools' capture, NetLan.capture): next() -> int, and a NetBot's word
 var session: NetSession = null
 var sync := NetTimeSync.new()
 var configure: Callable       # (session) -> void, once the session exists (verify mode, callbacks, test hooks)

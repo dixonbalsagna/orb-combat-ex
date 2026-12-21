@@ -464,6 +464,10 @@
       "schema": "render-see-through.schema.json"
     },
     {
+      "match": "data/render/collapse.json",
+      "schema": "render-collapse.schema.json"
+    },
+    {
       "match": "data/render/crater-bands.json",
       "schema": "render-crater-bands.schema.json"
     },
@@ -688,6 +692,14 @@
       "schema": "vfx-energy.schema.json"
     },
     {
+      "match": "data/look/energy-limits.json",
+      "schema": "vfx-look-limits.schema.json"
+    },
+    {
+      "match": "data/look/find.json",
+      "schema": "vfx-look-find.schema.json"
+    },
+    {
       "match": "data/look/look.json",
       "schema": "vfx-look-switch.schema.json"
     },
@@ -714,6 +726,10 @@
     {
       "match": "data/vfx/meteor.json",
       "schema": "vfx-meteor.schema.json"
+    },
+    {
+      "match": "data/vfx/collapse.json",
+      "schema": "vfx-collapse.schema.json"
     },
     {
       "match": "data/vfx/dash.json",

@@ -94,13 +94,10 @@ void fragment() {
 		vec3 hc = max(vec3(hmx) - (vec3(hmx) - halo_col) * halo_sat, vec3(0.0));
 		e.rgb = max(e.rgb, hc * hfloor);
 	}
-	// the limits (spec section 5), after the look: light compressed and capped, no red, darkness short of black, fading out before the reach limit
-	vec3 L = e.rgb * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk));
-	L.r = min(L.r, (L.g + L.b) * 3.4);
-	vec3 c = min(L / (vec3(1.0) + L), vec3(0.94));
-	float a = clamp(e.a, 0.0, 1.0) * 0.93 * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk));
-	a = max(a, cover * max(c.r, max(c.g, c.b)));
-	a = max(a, hfloor * halo_cover * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk)));      // the floor hides some of the scene behind it, so it reads over a pale wall too      // strong light also hides some of what is behind it, so a look reads over a bright wall as it does over night
+	// the limits (spec section 5), after the look (energy_core aura_limits); strong light also hides some of what is behind it, so a look reads over a bright wall as it does over night
+	vec4 out_c = aura_limits(e, level, 1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk), hfloor, cover, halo_cover);
+	vec3 c = out_c.rgb;
+	float a = out_c.a;
 	if (a < 0.004 && max(c.r, max(c.g, c.b)) < 0.004) {
 		discard;
 	}

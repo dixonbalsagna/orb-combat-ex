@@ -3,7 +3,7 @@ class_name UiKeyWords
 ## tokens ({mode}, {strike}, ...) filled from the player's own layout as it is played, so a remap, the swapped layout and the shared keyboard print the right keys. The words are in
 ## ui/data/terms.json (prompt.*). Pad and touch wording is untouched. Reads only.
 
-const ACTIONS: Array = ["mode", "guard", "dodge", "power", "signature", "light", "heavy", "context", "brace_key", "strike_key"]
+const ACTIONS: Array = ["mode", "guard", "dodge", "power", "signature", "light", "heavy", "context", "brace_key", "strike_key", "target_auto"]
 const SPECIALS: Array = ["special1", "special2", "special3"]   # the power layer
 
 
@@ -29,6 +29,8 @@ static func fill(path: String, layout: String, slot: int = 0) -> String:
 			tk["strike"] = UiData.fmt("prompt.keys_toward", {"key": str(tk["strike_key"])})   # "E + B toward them: fire back", the short form
 		elif path == "prompt.keys_howto_beam":
 			path = "prompt.keys_howto_beam_shared"   # one strike key: held toward them, and let go of it to fire
+		elif path == "prompt.howto_pile_beam_keys":
+			path = "prompt.howto_pile_beam_keys_shared"   # one strike key: the same short form as the Controls page's, with the partner
 		elif path == "prompt.teach_beam_keys":
 			path = "prompt.teach_beam_keys_shared"   # names the key to let go of: letting go of the movement key moves the aim instead
 	return UiData.fmt(path, tk)
@@ -100,6 +102,8 @@ static func setting_help(key: String, layout: String, slot: int) -> String:
 			return fill(("prompt.keys_help_struggle_shared" if is_shared(layout) else "prompt.keys_help_struggle") + two, layout, slot)
 		"brace_style":
 			return fill("prompt.keys_help_brace" + two, layout, slot)
+		"auto_target":
+			return fill("prompt.keys_help_auto_target" + two, layout, slot)
 	return ""
 
 

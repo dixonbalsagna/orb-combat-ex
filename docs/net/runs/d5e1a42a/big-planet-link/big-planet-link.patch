@@ -1,0 +1,570 @@
+diff --git a/net/handshake.gd b/net/handshake.gd
+index 3d5fe49..29c570b 100644
+--- a/net/handshake.gd
++++ b/net/handshake.gd
+@@ -19,6 +19,9 @@ extends RefCounted
+ ## fails the handshake with OFFER_REFUSED (offerWhy says which part, for the log). A peer without `adopt` ignores an offer.
+ ## The hello also carries `world`, the world this PC built (NetWorld.digest; NetHost sets it), and two different worlds fail
+ ## the handshake too: `failed` is the sentence the testers read, `worldDiff` the part that differs, for the log.
++## While a joiner builds the host's match (adoptPending) it says how far it has got, once a second: {hs: "building", p} with p 0 to 100, and
++## 100 once built (NetLan sets `building` from the game; Orb's LAN test of d0e047ef, where a big planet's build on the old PC looked hung).
++## A peer that doesn't know the kind ignores it, so it needs no new PROTO.
+ ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
+ ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
+ ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
+@@ -33,6 +36,7 @@ static var worldBlind: bool = false # tests only: the hello's worlds are not com
+ const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
+ const OFFER_REFUSED: String = "the two PCs have different game files. Use the same copy on both."   # Legal's RL-337 line for different game files: a host's match this copy can't build is one
+ const MAX_DELAY: int = 8            # the most a peer may propose: NetDelay.DEFAULTS.maxDelay, 133 ms
++const BUILD_EVERY_MS: float = 1000.0   # a building joiner says how far it has got this often
+ 
+ var matchKey: String = ""
+ var device: Dictionary = {}
+@@ -66,6 +70,11 @@ var blocked: bool = false      # this PC may not play now (Legal RL-362: its Red
+                                # hello and agrees to nothing, so no match starts on either PC (a host's hello is its offer too)
+ var doneAt: float = -1.0
+ var heardAt: float = -1.0       # when the first packet from the other peer arrived
++var building: float = -1.0      # a joiner's: its build of the host's match so far, 0 to 1, while adoptPending (NetLan sets it); -1 when the game can't say
++var theirBuilding: float = -1.0 # the other PC's build so far, 0 to 1, from its last "building"; -1 none heard
++var theirBuildingAt: float = -1.0   # when that arrived
++var _buildSentAt: float = -1.0
++var _buildFinal: bool = false  # built(): the 100 goes on the next step
+ 
+ 
+ func _init(matchKey_: String, device_: Dictionary, opts_: Dictionary = {}) -> void:
+@@ -90,6 +99,12 @@ func step(now: float, tr: NetTransport) -> void:
+ 			rtts.clear()
+ 			heardAt = now
+ 			startMs = now
++	if adoptPending and building >= 0.0 and (_buildSentAt < 0.0 or now - _buildSentAt >= BUILD_EVERY_MS):
++		tr.send(now, {"hs": "building", "p": int(roundf(clampf(building, 0.0, 1.0) * 100.0))})   # the host's card says how far this PC's build is
++		_buildSentAt = now
++	if _buildFinal:
++		_buildFinal = false
++		tr.send(now, {"hs": "building", "p": 100})
+ 	if mine.is_empty():
+ 		if rtts.size() >= samples or now - startMs >= timeoutMs:
+ 			mine = NetDelay.choose(rtts, device, opts)
+@@ -115,6 +130,11 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
+ 				theirAgain = maxi(theirAgain, int(n))
+ 		"bye":   # the other PC left
+ 			bye = true
++		"building":   # the other PC builds the match, this far (a joiner, before its hello); only a number 0 to 100 is taken
++			var p = pk.get("p", -1)
++			if (p is int or p is float) and float(p) >= 0.0 and float(p) <= 100.0:
++				theirBuilding = float(p) / 100.0
++				theirBuildingAt = now
+ 		"ping":
+ 			tr.send(now, {"hs": "pong", "ts": pk.get("ts", 0.0)})
+ 		"pong":
+@@ -177,6 +197,7 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
+ func built() -> void:
+ 	adoptPending = false
+ 	_repings = true
++	_buildFinal = _buildSentAt >= 0.0   # a host told of the build hears it end
+ 
+ 
+ func _agree(now: float) -> void:
+diff --git a/net/lan.gd b/net/lan.gd
+index 3658e7a..990a788 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -75,6 +75,7 @@ var sendAgain: bool = true      # tests only: false sends no "again" (lan_check:
+ var _byeLeft: int = -1          # frames left to say bye before closing (leave)
+ const BYE_FRAMES: int = 30
+ var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
++var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
+ var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
+                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
+ var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
+@@ -82,6 +83,8 @@ var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduc
+                                 # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
+ static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
+ var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
++const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
++var lost: bool = false          # the link to the friend closed before the match began, after it was heard (_checkLost): "failed", "lost", and no more calls
+ var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
+ static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
+ var _state: String = ""
+@@ -348,7 +351,7 @@ func view() -> void:
+ 
+ ## The caller, before the other PC has answered: call again every few seconds.
+ func _keepCalling(now: float) -> void:
+-	if _addr == "" or local != 1 or net.session != null or not (net.tr is NetEnetTransport):
++	if _addr == "" or local != 1 or net.session != null or lost or not (net.tr is NetEnetTransport):
+ 		return
+ 	var t: NetEnetTransport = net.tr
+ 	if t.connected():
+@@ -487,6 +490,8 @@ func _report(now: float) -> void:
+ 	var sess: NetSession = net.session
+ 	if net.hs.failed != "":
+ 		_say("Couldn't start: " + net.hs.failed)
++	elif sess == null and lost:
++		_say("Couldn't start: the link to the other PC was lost")
+ 	elif sess == null:
+ 		_say("Waiting for the other PC")
+ 	elif not sess.desync.is_empty():
+@@ -621,7 +626,11 @@ func netState(now: float) -> Dictionary:
+ 		if joinCode != "":
+ 			return {"state": "join_calling", "code": joinCode}
+ 		if disc != null and disc.hosting:
+-			return {"state": "host_waiting", "code": disc.code()}
++			var hw: Dictionary = {"state": "host_waiting", "code": disc.code()}
++			var own: int = _pct(_buildProgress()) if buildingFn.is_valid() and bool(buildingFn.call()) else -1
++			if own >= 0:
++				hw["progress"] = own   # this PC's own match, still being built behind the waiting card
++			return hw
+ 		return {"state": "off"}
+ 	if _noAnswer:
+ 		return {"state": "failed", "reason": "no_answer"}
+@@ -629,13 +638,18 @@ func netState(now: float) -> Dictionary:
+ 	if hs.failed != "":
+ 		return {"state": "failed", "reason": hs.failReason}
+ 	var sess: NetSession = net.session
++	if sess == null and lost:
++		return {"state": "failed", "reason": "lost"}   # never "getting ready" on a link that has gone (Orb's LAN test of d0e047ef)
+ 	if sess == null:
+ 		if local == 0:
+ 			if hs.heardAt >= 0.0:
++				if hs.theirBuilding >= 0.0 and hs.theirBuilding < 1.0 and (now < 0.0 or now - hs.theirBuildingAt < 6.0 * NetHandshake.BUILD_EVERY_MS):   # held 6 s: a joiner's frame can last seconds (a planet's load step)
++					return {"state": "host_ready", "building": _pct(hs.theirBuilding)}   # the friend's PC is still building this match
+ 				return {"state": "host_ready"}
+ 			return {"state": "host_waiting", "code": disc.code()} if disc != null else {"state": "host_waiting"}
+ 		if _adoptPending:
+-			return {"state": "join_building"}
++			var p: int = _pct(_buildProgress())
++			return {"state": "join_building", "progress": p} if p >= 0 else {"state": "join_building"}
+ 		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
+ 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
+ 		if hs.hold:
+@@ -660,9 +674,22 @@ func netState(now: float) -> Dictionary:
+ 	return {"state": "off"}
+ 
+ 
++## The link to the friend closed before the match began, after the friend was heard: ENet dropped a PC that went quiet too long (before the
++## longer limits, a big planet's last frame on the old PC), or the friend's game closed. Before this, both cards said "getting ready" for ever,
++## and the joiner's calls again were turned away by a host still holding the dead link. Now it is a card on each PC, said once in the log.
++func _checkLost() -> void:
++	if lost or net == null or net.session != null or net.hs.heardAt < 0.0 or net.tr.isOpen() or _cancelled:
++		return
++	lost = true
++	net.hs.failed = LOST   # the handshake stops here too: no hello and no match, even if a packet still came through
++	net.hs.failReason = "lost"
++	_note("the link to the other PC was lost before the match began")
++
++
+ ## A change of state goes to UI (onNetState) and, by name only, to the LAN log. Two are passing events: "starting" when the match
+ ## begins (its first tick runs in the frame its session starts) and "back" when packets return after "silent".
+ func _emitState(now: float) -> void:
++	_checkLost()
+ 	if statesOff:
+ 		return
+ 	var s: Dictionary = netState(now)
+@@ -675,7 +702,8 @@ func _emitState(now: float) -> void:
+ 		return
+ 	_ns = s
+ 	stateLog.append(s.duplicate(true))
+-	_note("net_state %s%s%s" % [s.state, (" " + String(s.reason)) if s.has("reason") else "", " saved" if bool(s.get("saved", false)) else ""])
++	if String(s.state) != was:   # (a build's progress changes the state's numbers, not its name: the log says the name once)
++		_note("net_state %s%s%s" % [s.state, (" " + String(s.reason)) if s.has("reason") else "", " saved" if bool(s.get("saved", false)) else ""])
+ 	if onNetState.is_valid():
+ 		onNetState.call(s)
+ 
+@@ -749,6 +777,16 @@ func begun() -> bool:
+ 	return net != null and net.session != null and net.session.frame > 0
+ 
+ 
++## How far the game's build of a match has got, 0 to 1 (buildProgressFn), or -1 when it can't say.
++func _buildProgress() -> float:
++	return float(buildProgressFn.call()) if buildProgressFn.is_valid() else -1.0
++
++
++## A share 0 to 1 as a percent in steps of 5 (so the cards and the state change at most 20 times a build), or -1 for one below 0.
++static func _pct(x: float) -> int:
++	return -1 if x < 0.0 else int(floor(clampf(x, 0.0, 1.0) * 20.0)) * 5
++
++
+ ## A joining PC's frame while its game's ticks don't go through this yet (NetLanLink, until the host's match is built here): the call,
+ ## the handshake up to the host's offer and the warning, and the states. No tick of the sim runs here.
+ func pump(now: float) -> void:
+@@ -758,6 +796,7 @@ func pump(now: float) -> void:
+ 	if net != null and net.session == null and not _cancelled and not _noAnswer:
+ 		_gate()
+ 		_keepCalling(now)
++		net.hs.building = _buildProgress() if _adoptPending else -1.0   # said to the host once a second while this PC builds its match
+ 		net.frame(now, FOREVER)
+ 	_discover(now)
+ 	_giveUp(now)
+diff --git a/net/lan_link.gd b/net/lan_link.gd
+index 78fe8b5..7fb2e04 100644
+--- a/net/lan_link.gd
++++ b/net/lan_link.gd
+@@ -10,6 +10,7 @@ extends RefCounted
+ ##   lan_start(seed, ai, setup, slot)        start it, this PC's player on the hub's `slot` (a joining PC plays the second fighter); its
+ ##                                           planet may load over frames
+ ##   lan_building() -> bool                  ... and says so while it does
++##   lan_build_progress() -> float          ... and how far it has got, 0 to 1 (optional: a game without it shows no percent)
+ ##   lan_end()                               the network match is over for this PC (left or cancelled)
+ ##   lan_reduced() -> bool                   Reduce flashing is on and locked here (Legal RL-362: UI holds it on from Host or Join);
+ ##                                           no match starts while it says false (NetLan.mayPlayFn)
+@@ -169,6 +170,7 @@ func _newLan() -> NetLan:
+ 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
+ 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
+ 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
++	l.buildProgressFn = func() -> float: return float(game.lan_build_progress()) if game.has_method("lan_build_progress") else -1.0   # 0 to 1 while it builds (main.gd); -1 from a game that can't say
+ 	l.mayPlayFn = func() -> bool: return bool(game.lan_reduced())
+ 	return l
+ 
+diff --git a/net/enet_transport.gd b/net/enet_transport.gd
+index a5ba456..4834b4c 100644
+--- a/net/enet_transport.gd
++++ b/net/enet_transport.gd
+@@ -24,6 +24,23 @@ static var listenSlots: int = SLOTS   # tests only: enet_check's --one-slot cont
+ 
+ 
+ ## Start calling again from scratch: a call that went out before the other PC was listening gets no answer, and ENet gives up on it. The caller's only, before anything has been heard.
++## ENet drops a peer whose reliable traffic goes unacknowledged: by default after about 5 s of a PC not servicing its link (set_timeout 32, 5000,
++## 30000). A big planet's build ends in one long frame on a slow PC, so the joiner's link was dropped before the match, silently (Orb's LAN
++## test of d0e047ef; World: a big planet's match start is one blocking call of 12 s on the main PC and several times that on the old one).
++## These are the peers' limits now: three minutes at least, five at most. A friend who leaves mid-match is still caught in
++## NetLan.DROP_MS by its own silence rule, so nothing a match does waits on these. oldTimeouts: tests only (enet_check's stall control).
++const PEER_TIMEOUT: Array = [32, 180000, 300000]
++const ENET_DEFAULT_TIMEOUT: Array = [32, 5000, 30000]
++static var oldTimeouts: bool = false
++
++
++static func _limits(p: ENetPacketPeer) -> void:
++	if p == null:
++		return
++	var t: Array = ENET_DEFAULT_TIMEOUT if oldTimeouts else PEER_TIMEOUT
++	p.set_timeout(int(t[0]), int(t[1]), int(t[2]))
++
++
+ func redial(addr: String, port: int) -> void:
+ 	if conn != null:
+ 		conn.destroy()
+@@ -34,6 +51,7 @@ func redial(addr: String, port: int) -> void:
+ 		failed = "create_host failed"
+ 		return
+ 	peer = conn.connect_to_host(addr, port, 1)
++	_limits(peer)
+ 	if peer == null:
+ 		failed = "connect failed"
+ 
+@@ -58,6 +76,7 @@ static func dial(addr: String, port: int) -> NetEnetTransport:
+ 		t.failed = "create_host failed (error %d)" % e
+ 		return t
+ 	t.peer = t.conn.connect_to_host(addr, port, 1)
++	_limits(t.peer)
+ 	if t.peer == null:
+ 		t.failed = "connect to port %d failed" % port
+ 	return t
+@@ -118,6 +137,7 @@ func receive(now: float) -> Array:
+ 			if listening:
+ 				if peer == null and allowed(ev[1].get_remote_address(), allowPrefix):
+ 					peer = ev[1]
++					_limits(peer)
+ 				else:
+ 					ev[1].peer_disconnect_now()   # off the home network, or a second peer (one slot turned that away before it connected)
+ 		elif kind == ENetConnection.EVENT_DISCONNECT:
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 3f46cf3..4ae4506 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -14,6 +14,10 @@ extends SceneTree
+ ##         Pile-On, still plays both): the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch
+ ##         starts on both and the card closes. The one-on-one ends on a K.O.; the Pile-On on the run's own end, reached by the sim (_endHook);
+ ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
++##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
++##   build progress (Orb's LAN test of d0e047ef: a big planet looked hung): with a game that says how far its build is, the host's waiting
++##         state carries its own build's percent, the joiner's building state its own, rising, and the host's "friend is here" state the
++##         friend's, said by the joiner once a second; then the match starts on both as before;
+ ##   Reduce flashing (Legal RL-362): a joining PC whose saved setting is off plays with it on and locked, and has its choice back on leaving.
+ ##   held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10): each stand-in game holds its sim as main.gd does from the HUD's signals (the
+ ##         start menu says it's open as How to play does; the pause menu, the match-over card with it), and a held game's frame goes to the
+@@ -37,6 +41,7 @@ const HOST_AT: String = "192.168.1.20"
+ const JOIN_AT: String = "192.168.1.7"
+ const NOBODY_AT: String = "192.168.1.99"
+ const BUILD_FRAMES: int = 20   # the stand-in game builds a match over this many frames, as a planet loads
++const PROGRESS_FRAMES: int = 300   # ... in the build-progress row: five seconds of frames, so the joiner says how far it is several times
+ const DIR: String = "user://lan_cards_check"
+ ## The two modes a row names (what the menus' mode adds to the host's setup). A setup that names none reads the horde switch (data/fight/horde.json),
+ ## so in Orb's state, where it is on, a row that named none would play a Pile-On and stage a one-on-one's end in it.
+@@ -64,6 +69,8 @@ class Game:
+ 	var left: int = 0
+ 	var job: Array = []
+ 	var starts: int = 0
++	var buildFrames: int = BUILD_FRAMES
++	var progressOn: bool = false   # the build-progress row: this game says how far its build is (main.gd's lan_build_progress)
+ 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
+ 	var ended: int = 0
+ 	var held: bool = false        # the held rows: SimHost.paused, as main.gd keeps it from the HUD's signals (_hold_for_overlay and the pause menu's)
+@@ -91,11 +98,14 @@ class Game:
+ 	func lan_start(seed: int, ai: Dictionary, setup: Dictionary, _slot: int) -> void:
+ 		job = [seed, ai, setup]
+ 		starts += 1
+-		left = BUILD_FRAMES
++		left = buildFrames
+ 
+ 	func lan_building() -> bool:
+ 		return left > 0
+ 
++	func lan_build_progress() -> float:
++		return (1.0 - float(left) / float(buildFrames)) if progressOn and left > 0 else -1.0
++
+ 	func lan_end() -> void:
+ 		ended += 1
+ 
+@@ -114,6 +124,21 @@ class Game:
+ 					host.S.base = b
+ 
+ 
++## A link the lost row can cut: closed (isOpen false), and nothing goes either way, as when ENet drops a peer.
++class Cut extends NetLinkTransport:
++	var cut: bool = false
++
++	func isOpen() -> bool:
++		return not cut
++
++	func send(now: float, pk: Dictionary) -> void:
++		if not cut:
++			super.send(now, pk)
++
++	func receive(now: float) -> Array:
++		return [] if cut else super.receive(now)
++
++
+ ## A hello rewritten on its way to the joiner: another version, another match, or an input wait past the limit.
+ class Tamper extends NetLinkTransport:
+ 	var mode: String = ""
+@@ -141,6 +166,7 @@ class PC:
+ 	var press := SimIntent.new()   # what this PC's player holds
+ 	var shown: bool = false        # the HUD is shown the game (_show): the new ticks' events, then the state
+ 	var ends: int = 0              # ... the ends those events told it of (ko, horde_over)
++	var tr: NetTransport = null     # its game link (the lost row cuts it)
+ 
+ 
+ func ok(c: bool, s: String) -> void:
+@@ -216,6 +242,8 @@ func _initialize() -> void:
+ 		await _missedRow(false, mode)
+ 		await _missedRow(true, mode)
+ 	await _cancelRow()
++	await _progressRow()
++	await _lostRow()
+ 	await _rfRow()
+ 	print("LAN CARDS: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+@@ -241,8 +269,13 @@ func _pc(me: String, host: bool, opts: Dictionary) -> PC:
+ 			var t := Tamper.new(wire[0], wire[1], true)
+ 			t.mode = String(opts["tamper"])
+ 			return t
+-		return NetLinkTransport.new(wire[0] if isHost else wire[1], wire[1] if isHost else wire[0], true)
++		var ct := Cut.new(wire[0] if isHost else wire[1], wire[1] if isHost else wire[0], true)
++		pc.tr = ct
++		return ct
+ 	pc.game.mode = opts.get("mode", {})
++	if bool(opts.get("progress", false)):
++		pc.game.progressOn = true
++		pc.game.buildFrames = PROGRESS_FRAMES
+ 	pc.hud = UiHud.new()
+ 	pc.hud.size = Vector2(1280, 800)
+ 	root.add_child(pc.hud)
+@@ -704,6 +737,60 @@ func _inOrder(got: Array, want: Array) -> bool:
+ 	return k == want.size()
+ 
+ 
++## The build's progress on both cards (Orb's LAN test of d0e047ef): the host's own build on its waiting card, the joiner's on its building
++## card, and the joiner's, said once a second, on the host's "friend is here" card; the 100 at the end clears it; the match starts as before.
++func _progressRow() -> void:
++	_fresh()
++	var h: PC = await _pc(HOST_AT, true, {"progress": true})
++	var j: PC = await _pc(JOIN_AT, false, {"progress": true})
++	_hostUp(h)
++	_frames([h, j], PROGRESS_FRAMES + 30)   # the host's own build, behind its waiting card (the joiner calls once it's built: before, it would give up)
++	_row(j.hud, "lan")
++	_row(j.hud, "join")
++	var code: String = NetDiscovery.codeOf(HOST_AT)
++	_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
++	_row(j.hud, "game:" + code)
++	_frames([h, j], PROGRESS_FRAMES + 120, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++	_frames([h, j], 30)   # the joiner's last "building" (its 100) on its way to the host
++	var own: Array = h.states.filter(func(x): return String(x.state) == "host_waiting" and x.has("progress")).map(func(x): return int(x.progress))
++	var jb: Array = j.states.filter(func(x): return String(x.state) == "join_building" and x.has("progress")).map(func(x): return int(x.progress))
++	var hb: Array = h.states.filter(func(x): return String(x.state) == "host_ready" and x.has("building")).map(func(x): return int(x.building))
++	var rising: bool = jb.size() >= 3 and jb == _sorted(jb) and int(jb.back()) >= 80
++	var told: bool = hb.size() >= 3 and hb == _sorted(hb) and int(hb.back()) >= 60
++	var cleared: bool = h.states.size() > 0 and String(h.states.back().state) == "host_ready" and not h.states.back().has("building")
++	ok(own.size() >= 3 and rising and told and cleared,
++		"build progress: the host's own build on its waiting state %s; the joiner's rising on its building state %s; the joiner's on the host's friend-is-here state, once a second %s, and gone once built (%s)" % [str(own), str(jb), str(hb), cleared])
++	_row(j.hud, "start")
++	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++	ok(h.hud.lan.in_match and j.hud.lan.in_match, "build progress: then the match starts on both PCs, as before (%s %s)" % [h.hud.lan.in_match, j.hud.lan.in_match])
++	await _done([h, j])
++
++
++static func _sorted(a: Array) -> Array:
++	var b: Array = a.duplicate()
++	b.sort()
++	return b
++
++
++## The link lost before the match (Orb's LAN test of d0e047ef: ENet dropped the joiner during a big planet's last frame, and both cards said
++## "getting ready" for ever). The joiner has pressed I understand; both links close. Each PC's card fails, "lost", and neither waits on.
++func _lostRow() -> void:
++	var p: Array = await _join()
++	var h: PC = p[0]
++	var j: PC = p[1]
++	_row(j.hud, "game:" + String(p[2]))
++	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++	(h.tr as Cut).cut = true
++	(j.tr as Cut).cut = true
++	_row(j.hud, "start")
++	_frames([h, j], 120, func() -> bool: return h.hud.lan.card == "failed" and j.hud.lan.card == "failed")
++	var both: bool = h.hud.lan.card == "failed" and j.hud.lan.card == "failed" and h.hud.lan.reason == "lost" and j.hud.lan.reason == "lost"
++	var none: bool = not h.hud.lan.in_match and not j.hud.lan.in_match and h.link.lan.net.session == null and j.link.lan.net.session == null
++	ok(both and none, "lost: a link that closes before the match fails the card on both PCs, \"lost\", and no match starts (%s %s; cards %s %s, reasons %s %s; host %s; joiner %s)" % [both, none,
++		h.hud.lan.card, j.hud.lan.card, h.hud.lan.reason, j.hud.lan.reason, str(_names(h).slice(-3)), str(_names(j).slice(-3))])
++	await _done([h, j])
++
++
+ func _cancelRow() -> void:
+ 	_fresh()
+ 	var h: PC = await _pc(HOST_AT, true, {})
+diff --git a/net/tools/enet_check.gd b/net/tools/enet_check.gd
+index ef6c5de..09341f0 100644
+--- a/net/tools/enet_check.gd
++++ b/net/tools/enet_check.gd
+@@ -19,6 +19,10 @@ extends SceneTree
+ ## joiner has dropped wait in the queue ahead of the live one (8000 is past the 4.5 s that guarantees it). The row also needs
+ ## the joiner to have called again at least twice before the host answered. --one-slot is its control: the old one-slot
+ ## listener, with --timeout=S on both peers; it passes only if the peers never meet (a dropped call holds the slot).
++## --join-stall=MS stops the joiner's process for MS once it has heard the host and before the handshake is done (a slow PC's long last frame
++## of a big planet, Orb's LAN test of d0e047ef): with ENet's limits raised (NetEnetTransport.PEER_TIMEOUT) the match still starts and agrees.
++## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the peers never meet (the link
++## dropped, as it did on the old PC). Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
+ ## --slowdowns gives each peer's device (NetDelay.device) for its proposal. --hitch freezes the joiner for F frames at
+ ## tick T, so time sync has to bring the peers back together.
+ ## --setup=trial plays Orb's trial switches (net/tools/trial.gd) in all three processes: this one's straight runs and both peers. It
+@@ -33,7 +37,7 @@ var failures: int = 0
+ func _init() -> void:
+ 	var o := {"seed": 1, "ticks": 3600, "profiles": ["lan", "p120", "p200"], "slowdowns": ["1", "1"], "hashEvery": 60, "hitch": "",
+ 		"setup": "default", "port": 47100, "negative": false, "maxLead": 12.0, "maxLeadMean": 3.0, "lateHost": 0, "pause": "",
+-		"listenStall": 0, "oneSlot": false, "timeout": 0.0}
++		"listenStall": 0, "oneSlot": false, "timeout": 0.0, "joinStall": 0, "stallControl": false}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
+ 		match kv[0]:
+@@ -52,6 +56,8 @@ func _init() -> void:
+ 			"pause": o.pause = kv[1]
+ 			"listen-stall": o.listenStall = int(kv[1])
+ 			"one-slot": o.oneSlot = true
++			"join-stall": o.joinStall = int(kv[1])
++			"stall-control": o.stallControl = true
+ 			"timeout": o.timeout = float(kv[1])
+ 	if o.setup == "trial":   # Orb's trial switches in this process too: the straight runs play them
+ 		var why: String = NetTrial.apply(true)
+@@ -76,6 +82,13 @@ func _init() -> void:
+ 		if outs.is_empty():
+ 			failures += 1
+ 			continue
++		if o.stallControl:
++			var met2: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
++			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s" % ["MISSED" if met2 else "caught", o.joinStall, pname,
++				"the peers met anyway" if met2 else "; ".join(["host: " + str(outs[0].err), "join: " + str(outs[1].err)])])
++			if not met2:
++				caught += 1
++			continue
+ 		if o.oneSlot:
+ 			var met: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
+ 			print("  %s  one slot on %s, dropped calls queued while the host's port went unserviced: %s" % ["MISSED" if met else "caught", pname,
+@@ -100,6 +113,10 @@ func _init() -> void:
+ 				caught += 1
+ 		elif err != "":
+ 			failures += 1
++	if o.stallControl:
++		print("%s  stall control: %d of %d stalled joiners lost the link with ENet's own limits" % ["PASS" if caught == runs else "FAIL", caught, runs])
++		quit(0 if caught == runs else 1)
++		return
+ 	if o.oneSlot:
+ 		print("%s  one-slot control: %d of %d matches never started" % ["PASS" if caught == runs else "FAIL", caught, runs])
+ 		quit(0 if caught == runs else 1)
+@@ -143,6 +160,10 @@ func _play(o: Dictionary, pname: String, port: int, dir: String) -> Array:
+ 				args.append("--redial=1")
+ 		if o.oneSlot and role == "host":
+ 			args.append("--slots=1")
++		if o.joinStall > 0 and role == "join":
++			args.append("--join-stall=%d" % o.joinStall)
++		if o.stallControl:
++			args.append("--old-timeouts=1")
+ 		if o.timeout > 0.0:
+ 			args.append("--timeout=%s" % str(o.timeout))
+ 		if role == "join" and o.pause != "":
+diff --git a/net/tools/enet_peer.gd b/net/tools/enet_peer.gd
+index 886504b..be78877 100644
+--- a/net/tools/enet_peer.gd
++++ b/net/tools/enet_peer.gd
+@@ -14,13 +14,16 @@ extends SceneTree
+ ## --hitch=T:F freezes the process for F frames when its session reaches tick T (time sync must recover).
+ ## --listen-stall=MS (the host's): its port is open but nothing answers for MS, as when the host's first frame after listen()
+ ## runs long; the caller's calls queue up meanwhile. --slots=N sets the listener's peer slots (enet_check's one-slot control).
++## --join-stall=MS (the joiner's): once it has heard the host, and before the handshake is done, the process stops for MS: its link goes
++## unserviced, as a slow PC's does through a big planet's last frame (Orb's LAN test of d0e047ef). --old-timeouts=1 gives this peer's
++## ENet link the engine's own limits (NetEnetTransport.oldTimeouts: enet_check's stall control).
+ 
+ const FRAME_MS: float = 1000.0 / 60.0
+ 
+ 
+ func _init() -> void:
+ 	var o := {"role": "", "port": 47100, "out": "", "seed": 1, "ticks": 3600, "setup": "default", "profile": "lan", "slowdown": 1.0,
+-		"hashEvery": 60, "perturb": -1, "hitchAt": -1, "hitchFrames": 0, "timeout": 0.0, "startAfter": 0, "redial": false, "pauseAt": -1, "pauseMs": 0.0, "listenStall": 0, "slots": 0}
++		"hashEvery": 60, "perturb": -1, "hitchAt": -1, "hitchFrames": 0, "timeout": 0.0, "startAfter": 0, "redial": false, "pauseAt": -1, "pauseMs": 0.0, "listenStall": 0, "slots": 0, "joinStall": 0, "oldTimeouts": false}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
+ 		if kv.size() < 2:
+@@ -45,6 +48,8 @@ func _init() -> void:
+ 			"redial": o.redial = true
+ 			"listen-stall": o.listenStall = int(kv[1])
+ 			"slots": o.slots = int(kv[1])
++			"join-stall": o.joinStall = int(kv[1])
++			"old-timeouts": o.oldTimeouts = kv[1] == "1"
+ 			"pause":
+ 				var q: PackedStringArray = kv[1].split(":")
+ 				o.pauseAt = int(q[0])
+@@ -70,6 +75,7 @@ func _run(o: Dictionary) -> int:
+ 	var key: String = NetHandshake.keyOf(o.seed, ai, setup)   # before listen(), as NetLan._open does: the first call reads and hashes the data (1.6 s on the main PC), and an open port that isn't serviced leaves calls unanswered
+ 	if o.slots > 0:
+ 		NetEnetTransport.listenSlots = o.slots
++	NetEnetTransport.oldTimeouts = o.oldTimeouts
+ 	if o.startAfter > 0:
+ 		OS.delay_msec(o.startAfter)   # --late-host: the other peer has been calling all this while
+ 	var tr: NetEnetTransport = NetEnetTransport.listen("127.0.0.1", o.port) if slot == 0 else NetEnetTransport.dial("127.0.0.1", o.port)
+@@ -113,6 +119,7 @@ func _run(o: Dictionary) -> int:
+ 	var dialAt: float = 0.0
+ 	var calls: int = 0   # --redial: the calls made again (for a timeout's message)
+ 	var pausedAt: float = -1.0
++	var stalled: bool = false
+ 	while true:
+ 		var now: float = float(Time.get_ticks_usec() - t0) / 1000.0
+ 		if o.redial and host.session == null and not tr.connected() and now - dialAt >= NetLan.REDIAL_MS:   # as NetLan does
+@@ -127,6 +134,9 @@ func _run(o: Dictionary) -> int:
+ 			OS.delay_msec(16)
+ 			continue
+ 		host.frame(now, o.ticks)
++		if o.joinStall > 0 and not stalled and slot == 1 and host.session == null and host.hs.heardAt >= 0.0:
++			stalled = true
++			OS.delay_msec(o.joinStall)   # --join-stall: the link unserviced, as through a big planet's last frame on a slow PC
+ 		if host.session != null:
+ 			frameUs.append(Time.get_ticks_usec() - f0)
+ 			if not hitched and o.hitchAt >= 0 and host.session.frame >= o.hitchAt:
+diff --git a/docs/net/lan-v1.md b/docs/net/lan-v1.md
+index 2cdf15d..0ae0e68 100644
+--- a/docs/net/lan-v1.md
++++ b/docs/net/lan-v1.md
+@@ -55,6 +55,7 @@ None of it changes what the sim does or the packets: only when a PC waits, what
+ | Every status as a state for UI's cards and edge line (UI's `net_state`, `docs/ui/lan-cards.md` section 8): host_waiting, host_ready, join_calling, join_warning (the joining PC holds its hello until its player has read the warning, `accept_warning()`), join_ready, starting, silent (nothing for 3 s), back, gone, paused_by_friend, out_of_step (with whether the report saved), failed (version, files, world, slow, port, no_answer). The LAN log has each one's name, never a code or the match. The kit's title stays as it is | `NetLan.netState`, `onNetState` |
+ | UI's cards on the link (section 8a of `docs/ui/lan-cards.md`). `NetLanLink` is the one object the HUD is given; the game makes it only in a build that packs the network and switches it on (`features.json` `lan_play`), never on the web, and names no net class itself, so a public build's row says Coming. Host builds the match from the menu's choices; Join lists, calls, builds the host's match from its offer (`join_building`, the planet loading over frames), then the warning. The game's ticks go through the link from the frame its match is built, so none runs before the friend's. A rematch is built the same way. After `cancel()` or `leave()` the stream says off, never starting. This PC's home-network address is found here, never from a virtual, VPN or ZeroTier adapter, and kept in memory only. The LAN log goes in the saved folder, which the one-press report zip carries, so a failure before a match is in the zip. No match starts on a PC whose Reduce flashing isn't locked on (Legal RL-362; UI holds it on from Play over a network, and `mayPlayFn` is the link's backstop: the handshake sends no hello and agrees to nothing). `lan_cards_check` drives UI's real HUD from two links' states | `NetLanLink`, `NetLan.pump`, `buildingFn`, `mayPlayFn` |
+ | Held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10). UI's start menu and pause menu hold the sim, so a host on its waiting card ran no tick, and its link opened only on a tick: nothing listened on the port, and every join failed no_answer. A host now opens its link from the menus' frame as soon as its match is built, without running a tick; a port that won't open is "port" on its card. Before its match's first tick, a held PC keeps the link and the hello going and says nothing about a pause, and a pause heard then doesn't count, so two PCs held at their cards both start, and so do two held at their match-over cards for Play again. `lan_cards_check`'s held rows hold each stand-in game as main.gd does; their controls put back each half of the old behaviour | `NetLan._listen`, `NetLan.idle`, `NetLan.begun` |
++| The build's progress on the cards (Orb's LAN test of d0e047ef, 2026-12-20: a big planet looked hung at "Getting ready"). While a joiner builds the host's match it says how far it has got, once a second (`{hs: "building", p}`, 0 to 100, then 100 once built). The joiner's building card, the host's waiting card (its own build) and the host's "friend is here" card show the percent in steps of 5. The host's card keeps the friend's percent for 6 s after the last word of it, since a joiner's frame can last a few seconds (a medium planet's load step). The game says how far its build is (`main.gd` `lan_build_progress`); a game that can't say shows the words as before. An older peer ignores the packet, so PROTO stays. The LAN log names each state once, not each step. **The hang itself** was a link lost before the match: ENet drops a peer that doesn't service its link for about 5 s by default, the old PC's big-planet build ends in one long frame, and before a match a closed link was never reported, so both cards said "getting ready" for ever while the joiner's calls again were turned away. Now ENet's limits are three minutes at least and five at most (World: a big planet's match start is one blocking call, 12 s on the main PC and several times that on the old one) (`NetEnetTransport.PEER_TIMEOUT`; mid-match the 8 s `DROP_MS` still applies), and a link that closes before the match, after the friend was heard, is a card on both PCs ("failed", "lost"), with no more calls. `lan_cards_check`'s build-progress and lost rows play it; `enet_check --join-stall` and its `--stall-control` prove the limits (CI only) | `NetHandshake.building`, `theirBuilding`; `NetLan.buildProgressFn`, `lost`, `_checkLost`; `NetLanLink`; `NetEnetTransport.PEER_TIMEOUT` |
+ | Pile-On for two with Orb's trial switches (2026-12-11), as Orb's build plays it over the network. The host offers the LAN setup with the trial's keys and the horde on, and the joiner adopts it. Two people's seats are played by the checks' bots, with every trial switch on, the kept target, the roof send, the pack landing and the fall flight too. On lan and p120, both PCs play at least 1,200 ticks and agree at every checkpoint. Kept-target changes, ballistic shots, roof sends into a house, felled bodies' landings and felled bodies flying on outside their places happen, and on p120 a flying body crosses a rollback. A PC whose build has the roof send, the pack landing or the fall flight off is refused at the hello ("files"). With any of the five off on one PC alone while the match runs, the PCs are found out of step. `rollback_check --setup=pileon` plays the same match against a straight run | `lan_check`'s Pile-On rows, `NetTrial.pileOnSetup`, `NetTrial.apply(on, true)` |
+ | The two PCs stop agreeing: each saves a report by itself, marked "desync" with the tick, and the title says "A report was saved." only if it was (the folder README's network paragraph says a report is saved by itself, Legal RL-342) | `NetLan._onOutOfStep` |
+ | Two PCs that built different worlds (a cache that differs by what was played before) refuse each other at the start: the title says "Couldn't start: the two PCs built different worlds. Close both games and try again.", and the LAN log says which part (the ground, the towns or the match) with both PCs' worlds | `NetWorld`, `NetHandshake.DIFFERENT_WORLDS` |

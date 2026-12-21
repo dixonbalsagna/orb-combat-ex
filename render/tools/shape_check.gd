@@ -251,5 +251,119 @@ func _run() -> void:
 			break
 		sb_rows.append([key, snappedf(short, 0.1)])
 	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
+	_collapse()
+	_collapse_rollback()
 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+## The collapse (docs/rendering/pending/collapse; data/render/collapse.json): with it on, the tallest standing building and a house, felled (the sim's
+## building_fall as VFX's mock makes it, the blast to one side), come down in their tiers on VFX's plan: the top breaks at once and the standing part is
+## cut lower tier by tier, never higher; a tier in the air drops and tips toward the side away from the blast; something of it is still drawn past
+## half a second (today's sink is over by then); and by the plan's end nothing is left drawn, the pool given back. With it off (the control), the
+## same fall is the half-second sink. The sim is not stepped: its clock is moved and the planet view refreshed, recording what it writes.
+func _collapse() -> void:
+	for on in [true, false]:
+		RenderCollapse.on = on
+		main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+		main.frame(1.0 / 60.0)
+		var S: SimState = main.host.S
+		var P: PlanetView = main.planet
+		PlanetView.record_writes = true
+		var tall: int = -1
+		var house: int = -1
+		for bi in range(S.buildings.size()):
+			var b = S.buildings[bi]
+			if not b.alive or P._row0[bi] >= 0:
+				continue
+			if tall < 0 or b.h > S.buildings[tall].h:
+				tall = bi
+			if house < 0 and str(b.shape) == "house":
+				house = bi
+		for bi in [tall, house]:
+			if bi < 0:
+				_expect(false, "collapse: a %s to fell" % ("tower" if bi == tall else "house"))
+				continue
+			var b = S.buildings[bi]
+			var dir: float = 1.0
+			P.refresh(S, true)
+			var top0: float = P._top[bi]
+			b.alive = false
+			P.consume([VfxMock.building_fall(S, bi, "implode", 0.0, b.x - 500.0)], S.T)
+			var plan: Dictionary = VfxCollapse.plan(b.h, b.w, 0.0, 500.0)
+			var dur: float = float(plan["dur"])
+			var t0: float = S.T
+			var tops: Array = []
+			var tipped: bool = false
+			var dropped: bool = false
+			var drawn_half: bool = false
+			var drawn_end: bool = true
+			var last_y: Dictionary = {}
+			for f in range(int((dur + 0.3) * 60.0)):
+				S.T = t0 + float(f + 1) / 60.0
+				P.refresh(S, false)
+				var t: float = S.T - t0
+				var drawn: bool = P._top[bi] > -INF
+				tops.append(P._top[bi])
+				if P._coll.has(bi):
+					for ti in (P._coll[bi][1] as Dictionary).keys():
+						var w = P.writes.get(Vector2i(0, int(P._coll[bi][1][ti])), [null, null])[0]
+						if w is Transform3D and (w as Transform3D).basis.get_scale().y > 0.0:
+							drawn = true
+							tipped = tipped or (w as Transform3D).basis.y.x * dir > 0.0
+							if last_y.has(ti) and (w as Transform3D).origin.y < float(last_y[ti]) - 0.01:
+								dropped = true
+							last_y[ti] = (w as Transform3D).origin.y
+				if t > 0.55 and t < 0.6:
+					drawn_half = drawn
+				if t > dur + 0.2:
+					drawn_end = drawn_end and not drawn
+			var lower: bool = true
+			for i in range(1, tops.size()):
+				lower = lower and float(tops[i]) <= float(tops[i - 1]) + 0.01
+			var what: String = "tower" if bi == tall else "house"
+			if on:
+				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderLook.COLLAPSE_POOL,
+					"collapse on, the %s (%.0f high, %d tiers over %.2f s): its top breaks at once (drawn top %.0f, was %.0f), the standing part only comes lower (%s), still drawn at 0.55 s (%s), a tier in the air tips away from the blast (%s) and drops (%s), nothing drawn after %.2f s and the pool whole again (%s, %d of %d free)" % [what, b.h, (plan["tiers"] as Array).size(), dur, float(tops[0]), top0, lower, drawn_half, tipped, dropped, dur + 0.2, drawn_end, P._pool_free.size(), RenderLook.COLLAPSE_POOL])
+			else:
+				_expect(not drawn_half and P._pool_free.is_empty(), "collapse off (the control), the %s: the half-second sink as before, nothing drawn at 0.55 s (%s), no pool (%d)" % [what, drawn_half, P._pool_free.size()])
+		PlanetView.record_writes = false
+	RenderCollapse.on = false
+
+
+## A rollback that undoes a fall (online: the restored state has the building standing; a re-run's events never reach the picture): the tallest
+## building falls, and 2 or 18 ticks on the sim stands it up again. The frame after, it is drawn whole at its old top with nothing of the fall left,
+## with the collapse on (no tier in the air, the pool whole) and off (today's sink ends, rather than going on sinking for the rest of its half second).
+func _collapse_rollback() -> void:
+	for on in [true, false]:
+		RenderCollapse.on = on
+		for back in [2, 18]:
+			main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
+			main.frame(1.0 / 60.0)
+			var S: SimState = main.host.S
+			var P: PlanetView = main.planet
+			var tall: int = -1
+			for bi in range(S.buildings.size()):
+				var b = S.buildings[bi]
+				if b.alive and P._row0[bi] < 0 and (tall < 0 or b.h > S.buildings[tall].h):
+					tall = bi
+			if tall < 0:
+				_expect(false, "collapse rollback: a building to fell")
+				continue
+			var b = S.buildings[tall]
+			P.refresh(S, true)
+			var top0: float = P._top[tall]
+			b.alive = false
+			P.consume([VfxMock.building_fall(S, tall, "implode", 0.0, b.x - 500.0)], S.T)
+			var t0: float = S.T
+			for f in range(back):
+				S.T = t0 + float(f + 1) / 60.0
+				P.refresh(S, false)
+			var mid: float = P._top[tall]
+			b.alive = true
+			S.T = t0 + float(back + 1) / 60.0
+			P.refresh(S, false)
+			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderLook.COLLAPSE_POOL if on else P._pool_free.is_empty())
+			_expect(mid < top0 - 1.0 and absf(P._top[tall] - top0) < 0.5 and clean,
+				"collapse %s, a fall rolled back %d ticks in: drawn top %.0f mid-fall (was %.0f), then %.0f the frame the sim stands it again, nothing of the fall left (%s)" % ["on" if on else "off", back, mid, top0, P._top[tall], clean])
+	RenderCollapse.on = false

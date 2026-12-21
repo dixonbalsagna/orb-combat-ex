@@ -1,0 +1,963 @@
+diff --git a/data/vfx/collapse.json b/data/vfx/collapse.json
+new file mode 100644
+index 0000000..015a4b1
+--- /dev/null
++++ b/data/vfx/collapse.json
+@@ -0,0 +1,44 @@
++{
++ "version": 1,
++ "_note": "A fallen building's collapse as effects (render/vfx/collapse.gd; docs/vfx/collapse.md). plan: the fall's schedule, shared with Rendering's fall (seconds; heights in world units, a fighter is 75). cap: the most falls, chunks and dust puffs alive; the oldest gives way. chunk: facade pieces breaking off each tier. dust: solid cel discs rolling out at the base as tiers land (grow, hold, shrink; never faded). front_z/front_r_max: a building in front of the fighters' line keeps small dust.",
++ "plan": {
++  "dur_min": 1.5,
++  "dur_max": 2.0,
++  "dur_h0": 600,
++  "dur_h1": 3000,
++  "tier_h": 700,
++  "tiers_min": 2,
++  "tiers_max": 6,
++  "break_share": 0.55,
++  "lean_top": 0.2,
++  "lean_base": 0.06
++ },
++ "cap": {
++  "falls": 8,
++  "chunks": 360,
++  "dust": 150
++ },
++ "chunk": {
++  "per_tier": 7,
++  "size_min": 26,
++  "size_max": 74,
++  "side_speed": 260,
++  "up_speed": 180,
++  "spin": 7,
++  "rest_s": 1.4,
++  "dark": 0.35
++ },
++ "dust": {
++  "per_tier": 9,
++  "r_min": 22,
++  "r_max": 66,
++  "flat": 0.62,
++  "grow_s": 0.45,
++  "hold_s": 0.35,
++  "shrink_s": 0.7,
++  "speed": 520,
++  "drag": 0.93,
++  "front_r_max": 46,
++  "front_z": -20
++ }
++}
+diff --git a/render/vfx/collapse.gd b/render/vfx/collapse.gd
+new file mode 100644
+index 0000000..44cad24
+--- /dev/null
++++ b/render/vfx/collapse.gd
+@@ -0,0 +1,266 @@
++class_name VfxCollapse
++extends RefCounted
++## A building's fall that reads as one (Orb's playtest of 19 December: a tower sank in half a second and read as culled): the debris and dust of a collapse. The fall itself is Rendering's to draw;
++## this lays facade chunks breaking off each tier as it breaks, and dust rolling out at the base as the tiers land, on the same schedule (`plan`). Nothing fades and nothing dissolves: a chunk flies, lands,
++## lies a moment and is gone in one step; a dust puff is a solid cel disc that grows, rolls out and shrinks to nothing. Presentation only: it reads the sim's `building_fall` event and writes nothing.
++## Behind the hub's `collapse_on` (off: nothing here runs and the old skirt of dust draws). Numbers: data/vfx/collapse.json.
++
++## The gravity of the fall, world units a second each second: the schedule's tiers and the chunks drop by it (a named constant here because Rendering's fall reads the same plan; their ROOF_FALL_G is 1000 too).
++const G: float = 1000.0
++
++const DEFAULTS: Dictionary = {
++	"plan": {"dur_min": 1.5, "dur_max": 2.0, "dur_h0": 600.0, "dur_h1": 3000.0, "tier_h": 700.0, "tiers_min": 2, "tiers_max": 6, "break_share": 0.55, "lean_top": 0.2, "lean_base": 0.06},
++	"cap": {"falls": 8, "chunks": 360, "dust": 150},
++	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
++	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
++}
++
++class Fall:
++	var bi: int = -1
++	var x: float = 0.0            # the building's place (wrapped x), its front face depth, the ground under it
++	var z: float = 0.0
++	var g: float = 0.0
++	var w: float = 300.0
++	var h: float = 800.0
++	var t0: float = 0.0           # the sim time the fall starts
++	var plan: Dictionary = {}
++	var broke: int = 0            # tiers that have broken, and landed
++	var landed: int = 0
++	var cols: Array = []          # facade tones for the chunks: the wall, the dark
++	var biome: String = "plains"
++
++class Chunk:
++	var x: float = 0.0
++	var y: float = 0.0
++	var z: float = 0.0
++	var vx: float = 0.0
++	var vy: float = 0.0
++	var rot: float = 0.0
++	var spin: float = 0.0
++	var sx: float = 40.0
++	var sy: float = 24.0
++	var col: Color = Color.GRAY
++	var floor_y: float = 0.0      # where it comes to rest
++	var rest: float = 0.0         # seconds lain there
++	var lying: bool = false
++
++class Puff:
++	var x: float = 0.0
++	var y: float = 0.0
++	var z: float = 0.0
++	var vx: float = 0.0
++	var age: float = 0.0
++	var r_max: float = 90.0
++	var lift: float = 0.0         # the bank's second tone stands a little higher
++	var biome: String = "plains"
++
++var falls: Array = []
++var chunks: Array = []
++var dust: Array = []
++var made: Dictionary = {}          # counters, for the tests
++var _rng: SimRng
++
++static var _data: Dictionary = {}
++static var _loaded: bool = false
++
++
++static func warm() -> void:
++	if _loaded:
++		return
++	_loaded = true
++	var path := "res://data/vfx/collapse.json"
++	if FileAccess.file_exists(path):
++		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
++		if v is Dictionary:
++			_data = v
++
++
++## The word for trying it (`--collapse=1` or `?collapse=1`; `=0` off), only where the game honours its bypass words (UiHud.bypass_allowed). "" when there is no word. Rendering's switch is the real one.
++static func word() -> String:
++	if not UiHud.bypass_allowed():
++		return ""
++	if OS.has_feature("web"):
++		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('collapse') || ''", true))
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--collapse="):
++			return a.substr(11)
++	return ""
++
++
++static func p(group: String, key: String) -> float:
++	warm()
++	var g = _data.get(group)
++	if g is Dictionary and g.has(key):
++		return float(g[key])
++	return float(DEFAULTS[group][key])
++
++
++## The fall's schedule, a pure function of the building's height and width, its ripple delay and which side is away from the blast (+1 or -1). Times are seconds after the fall starts
++## (the tick's sim time plus the event's delay); heights are above the base. Tiers are listed top first: each breaks, drops under gravity onto the heap and lands, and tips toward `lean_dir`.
++## This is the one both the building's own fall and these effects read (docs/vfx/collapse.md).
++static func plan(h: float, w: float, delay: float, away: float) -> Dictionary:
++	var k: float = clampf((h - p("plan", "dur_h0")) / maxf(p("plan", "dur_h1") - p("plan", "dur_h0"), 1.0), 0.0, 1.0)
++	var dur: float = lerpf(p("plan", "dur_min"), p("plan", "dur_max"), k)
++	var n: int = clampi(int(round(h / p("plan", "tier_h"))) + 1, int(p("plan", "tiers_min")), int(p("plan", "tiers_max")))
++	var tiers: Array = []
++	var th: float = h / float(n)
++	for i in range(n):
++		var y1: float = h - th * float(i)
++		var y0: float = y1 - th
++		var br: float = p("plan", "break_share") * dur * float(i) / float(n)
++		var land: float = minf(br + sqrt(2.0 * maxf(y0 + 0.5 * th, th * 0.5) / G), dur - 0.1)
++		tiers.append({"y0": y0, "y1": y1, "brk": br, "land": maxf(land, br + 0.1), "lean": lerpf(p("plan", "lean_top"), p("plan", "lean_base"), float(i) / float(maxi(n - 1, 1)))})
++	return {"dur": dur, "lean_dir": 1.0 if away >= 0.0 else -1.0, "delay": delay, "w": w, "h": h, "tiers": tiers}
++
++
++func reset(seed: int) -> void:
++	falls.clear()
++	chunks.clear()
++	dust.clear()
++	made = {}
++	_rng = SimRng.new(SimRng.deriveSeed(seed, "vfx.collapse"))
++	warm()
++
++
++## A building_fall (implode). `z` is its front face, `ground` the ground under it, `cols` two tones of its wall.
++func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: float, delay: float, cx: float, cols: Array) -> void:
++	while falls.size() >= int(p("cap", "falls")):      # the oldest gives way
++		falls.remove_at(0)
++		made["given_way"] = int(made.get("given_way", 0)) + 1
++	var f := Fall.new()
++	f.bi = bi
++	f.x = x
++	f.z = z
++	f.g = ground
++	f.w = w
++	f.h = h
++	f.t0 = S.T + delay
++	f.plan = plan(h, w, delay, SimWrap.sdx(cx, x))
++	f.cols = cols
++	f.biome = VfxPalette.biome_key(x)
++	falls.append(f)
++	made["falls"] = int(made.get("falls", 0)) + 1
++
++
++## One unfrozen tick. `q` scales the counts (quality, and half with reduced motion).
++func step(S: SimState, dt: float, q: float = 1.0) -> void:
++	var i: int = 0
++	while i < falls.size():
++		var f: Fall = falls[i]
++		var t: float = S.T - f.t0
++		var tiers: Array = f.plan["tiers"]
++		while f.broke < tiers.size() and t >= float(tiers[f.broke]["brk"]):
++			_break(f, tiers[f.broke], q)
++			f.broke += 1
++		while f.landed < tiers.size() and t >= float(tiers[f.landed]["land"]):
++			_land(S, f, tiers[f.landed], f.landed, q)
++			f.landed += 1
++		if t > float(f.plan["dur"]) and f.landed >= tiers.size():
++			falls.remove_at(i)
++		else:
++			i += 1
++	_move_chunks(dt)
++	_move_dust(dt)
++
++
++## Chunks break off a tier: across its width, out to the sides and to the side it leans to, spinning.
++func _break(f: Fall, tier: Dictionary, q: float) -> void:
++	var n: int = int(round(p("chunk", "per_tier") * q))
++	var dir: float = float(f.plan["lean_dir"])
++	var y0: float = float(tier["y0"])
++	var y1: float = float(tier["y1"])
++	for k in range(n):
++		var c := Chunk.new()
++		var u: float = _rng.range_(-0.5, 0.5)
++		c.x = SimWrap.wrap(f.x + u * f.w)
++		c.y = f.g + lerpf(y0, y1, _rng.next())
++		c.z = f.z + _rng.range_(-10.0, 6.0)
++		c.vx = (signf(u) if absf(u) > 0.1 else dir) * _rng.range_(0.25, 1.0) * p("chunk", "side_speed") + dir * _rng.range_(0.2, 0.7) * p("chunk", "side_speed")
++		c.vy = _rng.range_(-0.3, 1.0) * p("chunk", "up_speed")
++		c.rot = _rng.range_(0.0, TAU)
++		c.spin = _rng.range_(-1.0, 1.0) * p("chunk", "spin")
++		c.sx = _rng.range_(p("chunk", "size_min"), p("chunk", "size_max"))
++		c.sy = c.sx * _rng.range_(0.45, 0.8)
++		var cols: Array = f.cols
++		c.col = cols[0] if _rng.next() < 0.7 else cols[1]
++		c.floor_y = f.g + _rng.range_(0.0, minf(f.h * 0.08, 90.0))
++		while chunks.size() >= int(p("cap", "chunks")):
++			chunks.remove_at(0)
++		chunks.append(c)
++	made["chunks"] = int(made.get("chunks", 0)) + n
++
++
++## Dust rolls out at the base as a tier lands: solid puffs both ways along the ground, more with a higher tier and more to the side it leans to.
++func _land(S: SimState, f: Fall, tier: Dictionary, index: int, q: float) -> void:
++	var tiers: int = (f.plan["tiers"] as Array).size()
++	var n: int = int(round(p("dust", "per_tier") * q * (1.0 + 0.5 * float(tiers - 1 - index) / float(maxi(tiers - 1, 1)))))
++	var dir: float = float(f.plan["lean_dir"])
++	var front: bool = f.z > p("dust", "front_z")          # a building in front of the fighters' line: keep its dust small, so it covers no one
++	for k in range(n):
++		var d := Puff.new()
++		var side: float = dir if k % 3 != 2 else -dir
++		d.x = SimWrap.wrap(f.x + side * _rng.range_(0.3, 0.6) * f.w)
++		d.y = f.g
++		d.z = f.z + _rng.range_(2.0, 14.0)
++		d.vx = side * _rng.range_(0.35, 1.0) * p("dust", "speed")
++		d.r_max = _rng.range_(p("dust", "r_min"), p("dust", "r_max")) * clampf(0.7 + f.h / 2400.0, 0.7, 1.6)
++		if front:
++			d.r_max = minf(d.r_max, p("dust", "front_r_max"))
++		d.lift = _rng.range_(0.0, 0.5)
++		d.biome = f.biome
++		while dust.size() >= int(p("cap", "dust")):
++			dust.remove_at(0)
++		dust.append(d)
++	made["dust"] = int(made.get("dust", 0)) + n
++
++
++func _move_chunks(dt: float) -> void:
++	var g: float = G
++	var rest_s: float = p("chunk", "rest_s")
++	var i: int = 0
++	while i < chunks.size():
++		var c: Chunk = chunks[i]
++		if c.lying:
++			c.rest += dt
++			if c.rest >= rest_s:
++				chunks.remove_at(i)
++				continue
++		else:
++			c.vy -= g * dt
++			c.x = SimWrap.wrap(c.x + c.vx * dt)
++			c.y += c.vy * dt
++			c.rot += c.spin * dt
++			if c.y <= c.floor_y and c.vy < 0.0:
++				c.y = c.floor_y
++				c.lying = true
++				c.rot = 0.0 if absf(cos(c.rot)) > 0.5 else PI * 0.5 * 0.15    # lies flat, or nearly
++		i += 1
++
++
++func _move_dust(dt: float) -> void:
++	var life: float = p("dust", "grow_s") + p("dust", "hold_s") + p("dust", "shrink_s")
++	var drag: float = pow(p("dust", "drag"), dt * 60.0)
++	var i: int = 0
++	while i < dust.size():
++		var d: Puff = dust[i]
++		d.age += dt
++		if d.age >= life:
++			dust.remove_at(i)
++			continue
++		d.vx *= drag
++		d.x = SimWrap.wrap(d.x + d.vx * dt)
++		i += 1
++
++
++## A puff's radius at its age: out from a third as it grows, held, then shrunk to nothing (never faded).
++static func radius(d: Puff) -> float:
++	var grow: float = p("dust", "grow_s")
++	var hold: float = p("dust", "hold_s")
++	var shrink: float = p("dust", "shrink_s")
++	if d.age < grow:
++		var u: float = d.age / grow
++		return d.r_max * (0.3 + 0.7 * (1.0 - (1.0 - u) * (1.0 - u)))
++	if d.age < grow + hold:
++		return d.r_max
++	var v: float = clampf((d.age - grow - hold) / maxf(shrink, 0.01), 0.0, 1.0)
++	return d.r_max * (1.0 - v * v)
+diff --git a/render/vfx/collapse.gd.uid b/render/vfx/collapse.gd.uid
+new file mode 100644
+index 0000000..b2db376
+--- /dev/null
++++ b/render/vfx/collapse.gd.uid
+@@ -0,0 +1 @@
++uid://cor0oa17bwa7y
+diff --git a/render/vfx/collapse_view.gd b/render/vfx/collapse_view.gd
+new file mode 100644
+index 0000000..b01579e
+--- /dev/null
++++ b/render/vfx/collapse_view.gd
+@@ -0,0 +1,103 @@
++class_name VfxCollapseView
++extends MultiMeshInstance3D
++## One pane's drawing of collapse.gd: facade chunks and the base dust, all solid. One MultiMesh of quads with the transformation's shader (a disc and a hard wedge, unshaded, bent with the globe): no light,
++## no fade and no blend. A chunk is a slab in the building's own tone with a darker strip across it (a row of windows); a puff is two discs, a shadow one and a lit one up and to the left, so a bank of them
++## reads as cel dust. Reads only; a child of the layer (vfx_layer.gd).
++
++const CAP := 1024
++const STRIDE := 20
++const SHAPE_DISC := 1.0
++const SHAPE_SLAB := 6.0
++
++var count: int = 0
++var chunks_drawn: int = 0
++var dust_drawn: int = 0
++var _buf := PackedFloat32Array()
++
++
++func _init() -> void:
++	var q := QuadMesh.new()
++	q.size = Vector2.ONE
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.use_custom_data = true
++	mm.mesh = q
++	mm.instance_count = CAP
++	mm.visible_instance_count = 0
++	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -4000.0), Vector3(80000.0, 40000.0, 8000.0))
++	multimesh = mm
++	var m := ShaderMaterial.new()
++	m.shader = preload("res://render/vfx/shaders/transform.gdshader")
++	material_override = m
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	_buf.resize(CAP * STRIDE)
++
++
++func clear() -> void:
++	count = 0
++	multimesh.visible_instance_count = 0
++
++
++func update(hub: VfxHub, cam_x: float, half_w: float) -> void:
++	chunks_drawn = 0
++	dust_drawn = 0
++	var col: VfxCollapse = hub.collapse
++	var n: int = 0
++	var dark: float = VfxCollapse.p("chunk", "dark")
++	for c: VfxCollapse.Chunk in col.chunks:
++		var dx: float = SimWrap.sdx(cam_x, c.x)
++		if absf(dx) > half_w + 400.0 or n + 2 > CAP:
++			continue
++		var dir := Vector2(cos(c.rot), sin(c.rot))
++		n = _put(n, Vector2(dx, c.y), dir, c.sx, c.sy, c.z, c.col, 1.0, 1.0, SHAPE_SLAB)
++		var row := Vector2(-dir.y, dir.x)
++		n = _put(n, Vector2(dx, c.y) + row * (c.sy * 0.12), dir, c.sx * 0.72, c.sy * 0.26, c.z + 0.5, c.col.darkened(dark), 1.0, 1.0, SHAPE_SLAB)
++		chunks_drawn += 1
++	for d: VfxCollapse.Puff in col.dust:
++		var dx2: float = SimWrap.sdx(cam_x, d.x)
++		if absf(dx2) > half_w + 800.0 or n + 2 > CAP:
++			continue
++		var r: float = VfxCollapse.radius(d)
++		if r < 1.0:
++			continue
++		var tall: float = VfxCollapse.p("dust", "flat")       # wider than tall: a bank rolling along the ground, not a ball
++		var c2 := Vector2(dx2, d.y + r * tall * (0.6 + d.lift))
++		var shadow: Color = VfxPalette.dust(d.biome, "shadow")
++		var mid: Color = VfxPalette.dust(d.biome, "mid")
++		shadow.a = 1.0
++		mid.a = 1.0
++		n = _put(n, c2, Vector2(1.0, 0.0), 2.0 * r, 2.0 * r * tall, d.z, shadow, 1.0, 0.0, SHAPE_DISC)
++		n = _put(n, c2 + Vector2(-0.12, 0.2 * tall) * r, Vector2(1.0, 0.0), 1.55 * r, 1.55 * r * tall, d.z + 0.5, mid, 1.0, 0.0, SHAPE_DISC)
++		dust_drawn += 1
++	count = n
++	multimesh.visible_instance_count = n
++	if n > 0:
++		multimesh.buffer = _buf
++
++
++func _put(n: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: Color, cx: float, cy: float, shape: float) -> int:
++	if n >= CAP:
++		return n
++	var o: int = n * STRIDE
++	_buf[o] = dir.x * l
++	_buf[o + 1] = -dir.y * w
++	_buf[o + 2] = 0.0
++	_buf[o + 3] = c.x
++	_buf[o + 4] = dir.y * l
++	_buf[o + 5] = dir.x * w
++	_buf[o + 6] = 0.0
++	_buf[o + 7] = c.y
++	_buf[o + 8] = 0.0
++	_buf[o + 9] = 0.0
++	_buf[o + 10] = 1.0
++	_buf[o + 11] = z
++	_buf[o + 12] = col.r
++	_buf[o + 13] = col.g
++	_buf[o + 14] = col.b
++	_buf[o + 15] = 1.0
++	_buf[o + 16] = cx
++	_buf[o + 17] = cy
++	_buf[o + 18] = shape
++	_buf[o + 19] = 0.0
++	return n + 1
+diff --git a/render/vfx/collapse_view.gd.uid b/render/vfx/collapse_view.gd.uid
+new file mode 100644
+index 0000000..b8e2227
+--- /dev/null
++++ b/render/vfx/collapse_view.gd.uid
+@@ -0,0 +1 @@
++uid://bd5ga0lqlhdo5
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 5dbe88c..5abd746 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -247,6 +247,7 @@ func _run() -> void:
+ 	_crack_planet()
+ 	_dash()
+ 	_dash_full()
++	_collapse()
+ 	_meteor()
+ 	_flight_lines()
+ 	_perf_level()
+@@ -10756,3 +10757,124 @@ func _crack_planet() -> void:
+ 		var pz: float = float(pl[1]) + float(pl[4]) * off.x + float(pl[5]) * off.y
+ 		worst = maxf(worst, Vector2(SimWrap.sdx(px, at.x), pz - at.y).length())
+ 	_check(worst < 3.0, "a point 100 to 200 units from the set's origin lands where the turn puts it (off by %.2f units at most)" % worst)
++
++
++## A fallen building's collapse as effects (collapse.gd; docs/vfx/collapse.md): the shared schedule, the chunks and dust, the caps, and off.
++func _collapse() -> void:
++	print("a building's collapse: the schedule, the chunks and the dust")
++	VfxCollapse._loaded = false
++	VfxCollapse._data = {}
++	VfxCollapse.warm()
++	var off: Array = []
++	for g in VfxCollapse.DEFAULTS:
++		for k in VfxCollapse.DEFAULTS[g]:
++			if not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
++				off.append("%s.%s" % [g, k])
++	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
++	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
++	var tower: Dictionary = VfxCollapse.plan(4000.0, 700.0, 0.2, -1.0)
++	_check(is_equal_approx(float(house.dur), 1.5) and is_equal_approx(float(tower.dur), 2.0) and (house.tiers as Array).size() == 2 and (tower.tiers as Array).size() == 6, "a house falls in 1.5 s in two tiers, a tall tower in 2.0 s in six (%.2f/%d, %.2f/%d)" % [house.dur, house.tiers.size(), tower.dur, tower.tiers.size()])
++	var order: bool = true
++	for pl in [house, tower]:
++		var last: float = -1.0
++		var top: float = 1e18
++		for t in pl.tiers:
++			if not (float(t.brk) > last and float(t.land) > float(t.brk) and float(t["land"]) <= float(pl.dur) - 0.09 and float(t.y1) <= top + 0.01):
++				order = false
++			last = float(t.brk)
++			top = float(t.y0)
++	_check(order, "the top tier breaks first, each lands after it breaks and before the fall ends")
++	_check(float(house.lean_dir) == 1.0 and float(tower.lean_dir) == -1.0, "it leans away from the blast, on the side it is")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"horde": false})
++	for i in range(240):
++		SimCore.step(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var bi: int = -1
++	for k in range(S.buildings.size()):
++		if S.buildings[k].alive and S.buildings[k].h > 1200.0 and S.buildings[k].z < -40.0:
++			bi = k
++			break
++	_check(bi >= 0, "a tall building behind the line to fell (%d)" % bi)
++	var h := VfxHub.new()
++	h.reset(S, 12345)
++	h.collapse_on = true
++	var ev := VfxMock.building_fall(S, bi, "implode", 0.0, S.buildings[bi].x - 500.0)
++	h.consume(S, [ev])
++	_check(h.collapse.falls.size() == 1 and h.collapse.made.get("falls", 0) == 1, "an implode starts one collapse")
++	var tiers: int = (h.collapse.falls[0].plan.tiers as Array).size()
++	var view := VfxCollapseView.new()
++	root.add_child(view)
++	var most_c: int = 0
++	var most_d: int = 0
++	var drawn: int = 0
++	var alpha_one: bool = true
++	var broke: int = 0
++	var landed: int = 0
++	var cam: float = S.buildings[bi].x
++	for i in range(int(5.0 * 60.0)):
++		_collapse_tick(h, S)
++		if not h.collapse.falls.is_empty():
++			broke = maxi(broke, h.collapse.falls[0].broke)
++			landed = maxi(landed, h.collapse.falls[0].landed)
++		most_c = maxi(most_c, h.collapse.chunks.size())
++		most_d = maxi(most_d, h.collapse.dust.size())
++		view.update(h, cam, 6000.0)
++		drawn = maxi(drawn, view.count)
++		for k in range(view.count):
++			if absf(view._buf[k * VfxCollapseView.STRIDE + 15] - 1.0) > 0.001:
++				alpha_one = false
++	_check(broke == tiers and landed == tiers, "every tier breaks and lands (%d of %d)" % [landed, tiers])
++	_check(most_c > 0 and most_d > 0 and drawn > 0 and drawn <= VfxCollapseView.CAP, "chunks and dust are thrown and drawn (%d chunks, %d puffs, %d quads)" % [most_c, most_d, drawn])
++	_check(alpha_one, "nothing is drawn see-through: every quad is solid")
++	_check(h.collapse.falls.is_empty() and h.collapse.chunks.is_empty() and h.collapse.dust.is_empty(), "all of it is gone in a step or by shrinking: nothing left after five seconds (%d, %d, %d)" % [h.collapse.falls.size(), h.collapse.chunks.size(), h.collapse.dust.size()])
++	# A burst of many falls: the oldest gives way, the pools stay under their caps.
++	var hm := VfxHub.new()
++	hm.reset(S, 12345)
++	hm.collapse_on = true
++	var many: Array = []
++	var n: int = 0
++	for k in range(S.buildings.size()):
++		if S.buildings[k].alive and n < 14:
++			many.append(VfxMock.building_fall(S, k, "implode", 0.0, S.buildings[k].x - 400.0))
++			n += 1
++	hm.consume(S, many)
++	var first_left: int = hm.collapse.falls[0].bi if not hm.collapse.falls.is_empty() else -1
++	_check(n > int(VfxCollapse.p("cap", "falls")) and hm.collapse.falls.size() == int(VfxCollapse.p("cap", "falls")) and first_left == int(many[n - int(VfxCollapse.p("cap", "falls"))].b), "past the cap the oldest fall gives way (%d of %d kept)" % [hm.collapse.falls.size(), n])
++	var peak_c: int = 0
++	var peak_d: int = 0
++	for i in range(150):
++		_collapse_tick(hm, S)
++		peak_c = maxi(peak_c, hm.collapse.chunks.size())
++		peak_d = maxi(peak_d, hm.collapse.dust.size())
++	_check(peak_c > 0 and peak_d > 0 and peak_c <= int(VfxCollapse.p("cap", "chunks")) and peak_d <= int(VfxCollapse.p("cap", "dust")), "chunks and dust stay under their caps (%d, %d)" % [peak_c, peak_d])
++	# In front of the fighters' line a building keeps small dust.
++	var hf := VfxHub.new()
++	hf.reset(S, 12345)
++	hf.collapse_on = true
++	hf.collapse.add(S, 0, 100.0, 40.0, 0.0, 600.0, 2000.0, 0.0, 0.0, [Color.GRAY, Color.DIM_GRAY])
++	for i in range(160):
++		_collapse_tick(hf, S)
++		for d in hf.collapse.dust:
++			if d.r_max > VfxCollapse.p("dust", "front_r_max") + 0.01:
++				peak_d = 100000
++	_check(peak_d < 100000 and hf.collapse.made.get("dust", 0) > 0, "a building in front of the line keeps its dust small (%d puffs)" % int(hf.collapse.made.get("dust", 0)))
++	# Off: nothing of it runs.
++	var h0 := VfxHub.new()
++	h0.reset(S, 12345)
++	h0.destruction_enabled = true
++	h0.consume(S, [VfxMock.building_fall(S, 0, "implode", 0.0, S.buildings[0].x)])
++	_check(h0.collapse.falls.is_empty() and h0.collapse.chunks.is_empty(), "switched off, a fall makes no collapse and keeps today's dust (%d jobs)" % h0.debris.jobs.size())
++	view.queue_free()
++
++
++## One unfrozen tick for a hub, with the sim's clock moved on by hand (the collapse reads S.T): no match, so a hit-stop cannot hold the test still.
++func _collapse_tick(h: VfxHub, S: SimState) -> void:
++	S.T += SimConst.DT
++	var t := SimState.FxEvent.new()
++	t.type = "tick"
++	t.dt = SimConst.DT
++	t.frozen = false
++	h.consume(S, [t])
++
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 8505c35..8dd3554 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -147,6 +147,9 @@ var afterfx := VfxAfter.new()                        # what a beam leaves in the
+ var after_enabled: bool = VfxLook.AFTER_DEFAULT
+ var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten gen 2 signature variants' own debris by name (biome.gd `variant`; data/vfx/biome.json `variants`)
+ var debris := VfxDebris.new()
++var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
++var collapse := VfxCollapse.new()
++var _lane_table := PackedFloat32Array()           # the lane table of this match, for a building's wall tones (read once)
+ var water := VfxWater.new()
+ var holes: Array = []               # Hole
+ var trails: Array = [VfxTrailState.new(), VfxTrailState.new()]
+@@ -204,6 +207,11 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	stages.reset()
+ 	zip.reset()
+ 	dash.reset()
++	collapse.reset(seed)
++	var collapse_w: String = VfxCollapse.word()
++	if collapse_w != "":
++		collapse_on = collapse_w != "0"
++	_lane_table = PackedFloat32Array()
+ 	if dash.full_on:      # the full pick (the data's switch or the word `--dash=pick`) lays the flight lines too, as the dial's third step does
+ 		flight_enabled = true
+ 		meteor_enabled = true
+@@ -549,7 +557,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 		if react_enabled:
+ 			react.prune(fx_now(S))
+ 		var fall_xs: Dictionary = {}          # the dust and debris of a building that fell in this tick are the fall's (building_fall), not the `debris` events'
+-		if destruction_enabled and earth_enabled:
++		if (destruction_enabled or collapse_on) and earth_enabled:
+ 			var any_fall: bool = false
+ 			for e in events:
+ 				if e.type == "building_fall":
+@@ -578,7 +586,9 @@ func _consume(S: SimState, events: Array) -> void:
+ 					if destruction_enabled:
+ 						_on_chain_link(S, e)
+ 				"building_fall":
+-					if destruction_enabled:
++					if collapse_on and int(_g(e, "b", -1)) >= 0 and String(_g(e, "mode", "implode")) == "implode":
++						_on_collapse(S, e)
++					elif destruction_enabled:
+ 						_on_building_fall(S, e)
+ 				"scorch":
+ 					var own: bool = variant_debris_enabled and VfxBiome.has_variant(String(e.variant))   # a gen 2 row's own debris, in place of the scorch embers
+@@ -658,6 +668,8 @@ func _consume(S: SimState, events: Array) -> void:
+ 			water.step_fills(S)
+ 		# Bits fly on sim time: a tenth of a step in hit-stop, like the reference consumer's particles.
+ 		debris.step(S, dt * 0.1 if frozen else dt)
++	if collapse_on and not frozen:
++		collapse.step(S, dt, VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
+ 	if frozen:
+ 		return
+ 	ticks += 1
+@@ -813,6 +825,33 @@ func _on_chain_link(S: SimState, e) -> void:
+ 	debris.chain_tunnel(float(_g(e, "x", _g(e, "x0", 0.0))), float(_g(e, "y", _g(e, "y0", 0.0))), float(_g(e, "x1", 0.0)), float(_g(e, "y1", 0.0)), z, int(_g(e, "link", 1)), 1.0)
+ 
+ 
++## A building falls while Rendering draws it as a collapse (collapse.gd): its chunks and the dust at its base, on the schedule both share. Its holes go with it.
++func _on_collapse(S: SimState, e) -> void:
++	var bi: int = int(_g(e, "b", -1))
++	holes = holes.filter(func(h): return h.b != bi)
++	var x: float = float(_g(e, "x", 0.0))
++	var w: float = float(_g(e, "w", 300.0))
++	var h: float = float(_g(e, "depth", 800.0))
++	var fz: float = front_z(null)
++	if bi < S.buildings.size():
++		fz = front_z(S.buildings[bi])
++	collapse.add(S, bi, x, fz, WorldTerrain.groundY(S, x), w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi))
++
++
++## Two tones of a building's wall, as Rendering builds it: the body's colour and a darker one.
++func wall_tones(S: SimState, bi: int) -> Array:
++	var wall := Color(0.55, 0.56, 0.58)
++	if bi >= 0 and bi < S.buildings.size():
++		if _lane_table.is_empty():
++			_lane_table = RenderLanes.table(S)
++		var b = S.buildings[bi]
++		var ps: Array = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(_lane_table, b)), -1.0)
++		if not ps.is_empty():
++			wall = ps[0][RenderShapes.COL]
++	wall.a = 1.0
++	return [wall, wall.darkened(0.3)]
++
++
+ ## A building fell (the sim's building_fall: b, x, y = its depth z, w, depth = its height, mode, delay, cx, rubble, n).
+ ## Its holes go with it. b -1 is a district of implodes folded into one event (n of them).
+ func _on_building_fall(S: SimState, e) -> void:
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index 6371b27..9258b05 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -11,6 +11,7 @@ var hub: VfxHub
+ var trail_view := VfxTrailView.new()
+ var transform_view := VfxTransformView.new()
+ var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
++var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
+ var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
+ var rocks_view := VfxRocksView.new()
+ var crack_view := VfxCrackView.new()
+@@ -38,6 +39,8 @@ func _init() -> void:
+ 	add_child(energy_view)
+ 	dash_view.name = "Dash"
+ 	add_child(dash_view)
++	collapse_view.name = "Collapse"
++	add_child(collapse_view)
+ 	add_child(rocks_view)
+ 
+ 
+@@ -47,6 +50,7 @@ func _init() -> void:
+ func build(_S: SimState) -> void:
+ 	crack_view.clear()
+ 	dash_view.clear()
++	collapse_view.clear()
+ 	trail_view.visible = true
+ 	var pw = get_parent()
+ 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
+@@ -71,6 +75,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 		rocks_view.visible = false
+ 		energy_view.visible = false
+ 		dash_view.visible = false
++		collapse_view.visible = false
+ 		crack_view.visible = false
+ 		hole_view.visible = false
+ 		shard_view.visible = false
+@@ -92,6 +97,9 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 	if pw != null and pw.get("cam_rig") != null:
+ 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
+ 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
++	collapse_view.visible = hub.collapse_on
++	if hub.collapse_on:
++		collapse_view.update(hub, cam_x, half_w)
+ 	dash_view.visible = true
+ 	dash_view.update(hub, host, a, cam_x, zoom, half_w, pw as PaneWorld)
+ 	rocks_view.visible = hub.rocks_enabled
+diff --git a/tools/schemas/vfx-collapse.schema.json b/tools/schemas/vfx-collapse.schema.json
+new file mode 100644
+index 0000000..0d80d6b
+--- /dev/null
++++ b/tools/schemas/vfx-collapse.schema.json
+@@ -0,0 +1,239 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-collapse",
++  "title": "vfx building collapse (version 1)",
++  "description": "data/vfx/collapse.json: a fallen building's chunks, dust and schedule (docs/vfx/collapse.md). Presentation only: read by render/vfx/collapse.gd and collapse_view.gd, never by the sim. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": [
++    "version",
++    "plan",
++    "cap",
++    "chunk",
++    "dust"
++  ],
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  },
++  "properties": {
++    "version": {
++      "const": 1
++    },
++    "plan": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": [
++        "dur_min",
++        "dur_max",
++        "dur_h0",
++        "dur_h1",
++        "tier_h",
++        "tiers_min",
++        "tiers_max",
++        "break_share",
++        "lean_top",
++        "lean_base"
++      ],
++      "properties": {
++        "dur_min": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "dur_max": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "dur_h0": {
++          "type": "number",
++          "minimum": 0
++        },
++        "dur_h1": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "tier_h": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "tiers_min": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 10
++        },
++        "tiers_max": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 10
++        },
++        "break_share": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "lean_top": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "lean_base": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      }
++    },
++    "cap": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": [
++        "falls",
++        "chunks",
++        "dust"
++      ],
++      "properties": {
++        "falls": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 32
++        },
++        "chunks": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 480
++        },
++        "dust": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 200
++        }
++      }
++    },
++    "chunk": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": [
++        "per_tier",
++        "size_min",
++        "size_max",
++        "side_speed",
++        "up_speed",
++        "spin",
++        "rest_s",
++        "dark"
++      ],
++      "properties": {
++        "per_tier": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 20
++        },
++        "size_min": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "size_max": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "side_speed": {
++          "type": "number",
++          "minimum": 0
++        },
++        "up_speed": {
++          "type": "number",
++          "minimum": 0
++        },
++        "spin": {
++          "type": "number",
++          "minimum": 0
++        },
++        "rest_s": {
++          "type": "number",
++          "minimum": 0
++        },
++        "dark": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 0.8
++        }
++      }
++    },
++    "dust": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": [
++        "per_tier",
++        "r_min",
++        "r_max",
++        "flat",
++        "grow_s",
++        "hold_s",
++        "shrink_s",
++        "speed",
++        "drag",
++        "front_r_max",
++        "front_z"
++      ],
++      "properties": {
++        "per_tier": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 20
++        },
++        "r_min": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "r_max": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "grow_s": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "hold_s": {
++          "type": "number",
++          "minimum": 0
++        },
++        "shrink_s": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "speed": {
++          "type": "number",
++          "minimum": 0
++        },
++        "drag": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "front_r_max": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "front_z": {
++          "type": "number"
++        },
++        "flat": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1
++        }
++      }
++    }
++  }
++}

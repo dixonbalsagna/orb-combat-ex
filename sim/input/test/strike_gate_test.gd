@@ -7,10 +7,10 @@ extends SceneTree
 ##   L  the direction is locked at the settle
 ##   M  the same tick: the face press wins, the strike starts R later
 ##   N  the layer is the stance mask at the crossing tick, whichever event came first
-##   O  right-hand noise leaves a slip, a brace and a vanish where they were
+##   O  right-hand noise leaves a slip, a brace and the LB and LT pair where they were
 ##   P  the arrow keys, the D-pad mirror and the strike key act on the stick's tick
-##   Q  the vanish chord: LB and LT within 6 either order upgrade the dodge; 7 apart is a dodge and a guard; LT after a held LB is a plain dodge
-##   R  R3 never produces an escape once freed
+##   Q  LB and LT together (the old vanish): the dodge starts on LT's press tick, and nothing is sent for the pair (Escape is no button)
+##   R  R3 never produces an escape
 ##   S  the swap: the same script on a mirrored pad with mirrored controls gives the identical intent stream
 ##   T  switches.rightStick off: the second word is 0 on every tick and the intents equal the layout without the strike bindings
 ##   U  the hybrids 3 and 10 come on with the switch, 9 does not; with it off none
@@ -51,7 +51,6 @@ func _init() -> void:
 		_row_o()
 		_row_p()
 		_row_q()
-		_row_r()
 		_row_u()
 		_row_inert()
 		_row_struggle()
@@ -68,7 +67,6 @@ func _init() -> void:
 	_row_hand_layout()
 	_switch(false)
 	_row_t()
-	_row_r_off()
 	_row_u_off()
 	print("strike_gate_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -338,10 +336,7 @@ func _has_stick(evs: Array) -> bool:
 # ---- O --------------------------------------------------------------------------------------------------------
 
 func _left_marks(its: Array) -> Dictionary:
-	var m: Dictionary = {"dodge": _first(its, "dodge"), "escape": _first(its, "escape"), "brace": _first(its, "brace")}
-	var e: int = int(m["escape"])
-	m["escape_mx"] = its[e].mx if e >= 0 else 0.0
-	m["escape_my"] = its[e].my if e >= 0 else 0.0
+	var m: Dictionary = {"dodge": _first(its, "dodge"), "brace": _first(its, "brace")}
 	var b: int = int(m["brace"])
 	m["brace_dir"] = its[b].braceDir if b >= 0 else 0
 	return m
@@ -373,8 +368,7 @@ func _row_o() -> void:
 	var a3: Dictionary = _left_marks(_run(_pad(), van, 50))
 	var noisy: Array = van + _noise(9) + [[10, "t", "rb", 1.0]]
 	var b3: Dictionary = _left_marks(_run(_pad(), noisy, 50))
-	ok(a3["escape"] >= 0 and a3["escape"] == b3["escape"] and a3["escape_my"] == b3["escape_my"] and a3["escape_my"] > 0.5, "O vanish: the same tick and direction with the right hand busy (%s vs %s)" % [str(a3["escape"]), str(b3["escape"])])
-	ok(a3["dodge"] == b3["dodge"], "O vanish: and the dodge's own press tick")
+	ok(a3["dodge"] == b3["dodge"] and a3["dodge"] == 12, "O pair: and the dodge's own press tick, the same both ways (%s vs %s)" % [str(a3["dodge"]), str(b3["dodge"])])
 
 
 # ---- P --------------------------------------------------------------------------------------------------------
@@ -396,41 +390,14 @@ func _row_p() -> void:
 # ---- Q --------------------------------------------------------------------------------------------------------
 
 func _row_q() -> void:
-	# LB first, LT 3 later, a flick up: the dodge on LT's press tick, the escape at max(10 + 6, 13 + 2) = 16, with up.
+	# LB first, LT 3 later, a flick up: the dodge on LT's press tick.
 	var a: Array = _run(_pad(), [[10, "b", "lb", true], [11, "ls", "", 0.0, 1.0], [13, "t", "lt", 1.0], [13, "ls", "", 0.0, 0.0]], 50)
 	ok(_first(a, "dodge") == 13, "Q: the dodge still starts on LT's press tick")
-	ok(_first(a, "escape") == 16, "Q: LB then LT 3 apart: the escape at 16 (got %d)" % _first(a, "escape"))
-	ok(a[16].my > 0.5, "Q: with the flick's direction (up)")
-	var b: Array = _run(_pad(), [[10, "t", "lt", 1.0], [11, "b", "lb", true], [11, "ls", "", 1.0, 0.0], [13, "ls", "", 0.0, 0.0]], 50)
-	ok(_first(b, "escape") == 16 and b[16].mx > 0.5, "Q: LT then LB: the same, to the right (%d)" % _first(b, "escape"))
 	var c: Array = _run(_pad(), [[10, "b", "lb", true], [17, "t", "lt", 1.0]], 60)
-	ok(_first(c, "escape") < 0 and _first(c, "dodge") == 17, "Q: LT 7 after LB is a dodge out of guard, no vanish")
-	var d: Array = _run(_pad(), [[10, "b", "lb", true], [16, "t", "lt", 1.0]], 60)
-	ok(_first(d, "escape") == 18, "Q: 6 apart is still the chord, and resolves at 18")
-	var e: Array = _run(_pad(), [[10, "b", "lb", true], [12, "t", "lt", 1.0], [14, "t", "lt", 0.0]], 60)
-	ok(_first(e, "escape") < 0, "Q: LT let go before it resolved: no vanish")
-	var f: Array = _run(_pad(), [[10, "b", "lb", true], [12, "t", "lt", 1.0]], 60)
-	ok(_first(f, "escape") == 16 and f[16].mx == 0.0 and f[16].my == 0.0, "Q: a neutral stick sends escape with a zero vector (away)")
-	var n: int = 0
-	for t in range(0, f.size()):
-		if f[t].escape:
-			n += 1
-	ok(n == 1, "Q: one escape for one chord")
+	ok(_first(c, "dodge") == 17, "Q: LT 7 after LB is a dodge out of guard")
 
 
 # ---- R --------------------------------------------------------------------------------------------------------
-
-func _row_r() -> void:
-	var its: Array = _run(_pad(), [[10, "b", "r3", true], [12, "b", "r3", false], [20, "b", "l3", true], [22, "b", "l3", false]], 40)
-	ok(_first(its, "escape") < 0, "R: R3 (and L3) produce no escape once freed")
-
-
-func _row_r_off() -> void:
-	var its: Array = _run(_pad(), [[10, "b", "r3", true], [12, "b", "r3", false]], 40)
-	ok(_first(its, "escape") == 10, "R off: with the switch off R3 is Escape, as it was")
-
-
-# ---- S --------------------------------------------------------------------------------------------------------
 
 func _random_script(seed: int, ticks: int) -> Array:
 	var rng := RandomNumberGenerator.new()
@@ -458,7 +425,6 @@ func _row_s() -> void:
 	var diffs: int = 0
 	var ticks: int = 600
 	var any_strike: int = 0
-	var any_escape: int = 0
 	for sd in range(1, 9):
 		var evs: Array = _random_script(sd, ticks)
 		var plain: Array = _run(_pad(), evs, ticks)
@@ -469,10 +435,8 @@ func _row_s() -> void:
 				diffs += 1
 			if plain[t].rsStart:
 				any_strike += 1
-			if plain[t].escape:
-				any_escape += 1
 	ok(diffs == 0, "S swap: 8 random scripts of 600 ticks give the identical intent stream on a mirrored pad (%d differing ticks)" % diffs)
-	ok(any_strike > 20 and any_escape > 0, "S swap: and the scripts did strike (%d starts) and vanish (%d)" % [any_strike, any_escape])
+	ok(any_strike > 20, "S swap: and the scripts did strike (%d starts)" % any_strike)
 	# The mirror is its own inverse and leaves the keyboard and the Start button alone.
 	var p: Dictionary = SimInputData.preset("arena")
 	ok(SimSwap.mirror_preset(SimSwap.mirror_preset(p)) == p, "S swap: swapping twice is the shipped preset")
@@ -585,17 +549,12 @@ func _row_brace_button() -> void:
 
 
 func _row_vanish_button() -> void:
-	# The single-control vanish: Escape bound to any control by the player (here L3), a pad's one-button Escape; the direction is the left stick at the press.
-	var l: SimLayout = _pad_with("escape", "pad:l3")
-	var its: Array = _run(l, [[10, "ls", "", 0.0, 1.0], [10, "b", "l3", true], [12, "b", "l3", false]], 40)
-	ok(_first(its, "escape") == 10 and its[10].my > 0.5, "vanish button: one control sends escape on its press tick with the stick's direction (up)")
-	var plain: Array = _run(_pad(), [[10, "b", "l3", true], [12, "b", "l3", false]], 40)
-	ok(_first(plain, "escape") < 0, "vanish button: unbound by default (R3 and L3 are freed)")
-	# A toggled guard plus LT is a plain dodge, but the button does not need the chord.
-	var tg: SimLayout = _pad_with("escape", "pad:l3")
-	tg.set_hold_style("guard", "toggle")
-	var tgi: Array = _run(tg, [[5, "b", "lb", true], [6, "b", "lb", false], [20, "b", "l3", true]], 40)
-	ok(_first(tgi, "escape") == 20, "vanish button: reachable with a toggled guard (no chord needed)")
+	# There is no one-button Escape: a player's saved binding of it is dropped on load.
+	var saved: Dictionary = SimInputRemap.apply_overrides(SimInputData.preset("arena"), [{"controls": ["pad:l3"], "action": "escape"}])
+	var found: bool = false
+	for b in saved.get("bindings", []):
+		found = found or str(b["action"]) == "escape"
+	ok(not found, "vanish button: a saved Escape binding is not brought back")
 
 
 # ---- the inert layers (pure 4a) --------------------------------------------------------------------------------------
@@ -763,11 +722,6 @@ func _row_kb() -> void:
 	ok(_first(kf, "light") >= _first(kf, "rsRelease") + L, "kb P: F during a strike waits for the throw + L")
 	var kk: Array = _run(_kb("kb-solo"), [[10, "k", "ArrowRight", true], [15, "k", "ArrowRight", false], [13, "k", "KeyJ", true], [14, "k", "KeyJ", false]], 60)
 	ok(_first(kk, "light") >= _first(kk, "rsRelease") + L, "kb P: and J during an arrow strike on the solo keyboard")
-	# The vanish chord and its single-key mirror.
-	var kv: Array = _run(_kb(), [[10, "k", "Shift", true], [11, "k", "Space", true], [11, "k", "KeyW", true], [13, "k", "KeyW", false]], 50)
-	ok(_first(kv, "escape") == 16 and kv[16].my > 0.5, "kb Q: Shift + Space and a tap of W is the vanish up (%d)" % _first(kv, "escape"))
-	var kc: Array = _run(_kb(), [[10, "k", "KeyC", true], [11, "k", "KeyC", false]], 20)
-	ok(_first(kc, "escape") == 10, "kb Q: the single-key mirror C still sends escape on its press tick")
 	# The brace: a tap with Shift down, and the brace key (timing-free) with the direction held.
 	var kt: Array = _run(_kb(), [[2, "k", "Shift", true], [20, "k", "KeyW", true], [23, "k", "KeyW", false]], 50)
 	ok(_first(kt, "brace") == 23 and kt[23].braceDir == SimStrikeRead.UP, "kb brace: a tap of W with Shift down sets the up read on the release")
@@ -775,9 +729,6 @@ func _row_kb() -> void:
 	ok(_first(kw, "brace") < 0, "kb brace: walking guarded (a hold) sets none")
 	var kbk: Array = _run(_kb(), [[10, "k", "KeyW", true], [10, "k", "KeyX", true], [12, "k", "KeyX", false]], 40)
 	ok(_first(kbk, "brace") == 12 and kbk[12].braceDir == SimStrikeRead.UP, "kb brace key: X with W held sets the up read 2 ticks later, no Shift, no flick")
-	# R3 mirrors stay.
-	var kr: Array = _run(_kb(), [[10, "k", "KeyC", true]], 20)
-	ok(_first(kr, "escape") == 10, "kb R: the keyboard's C is still Escape")
 
 
 ## The swapped solo keyboard (hand_layout "swapped"): arrows move, WASD strikes, F G R V are the faces, the law and the reads are the same.
@@ -793,12 +744,8 @@ func _row_kb_swapped() -> void:
 	ok(_first(b, "light") >= _first(b, "rsRelease") + L, "kb swapped: F during a strike waits for the throw + L")
 	var c: Array = _run(sw.call(), [[10, "k", "KeyF", true], [11, "k", "KeyF", false], [10, "k", "KeyD", true], [15, "k", "KeyD", false]], 60)
 	ok(_first(c, "light") == 10 and _first(c, "rsStart") == 10 + R, "kb swapped: the same tick: the face wins, the strike starts R later")
-	var d: Array = _run(sw.call(), [[10, "k", "Shift", true], [11, "k", "Space", true], [11, "k", "ArrowUp", true], [13, "k", "ArrowUp", false]], 50)
-	ok(_first(d, "escape") == 16 and d[16].my > 0.5, "kb swapped: Shift + Space and a tap of Up is the vanish up")
 	var e: Array = _run(sw.call(), [[10, "k", "Period", true], [10, "k", "ArrowUp", true], [12, "k", "Period", false]], 40)
 	ok(_first(e, "brace") == 12 and e[12].braceDir == SimStrikeRead.UP, "kb swapped: the brace key (Period) with Up held sets the up read")
-	var f: Array = _run(sw.call(), [[10, "k", "Quote", true]], 20)
-	ok(_first(f, "escape") == 10, "kb swapped: Quote is the single-key Escape")
 	var g: Array = _run(sw.call(), [[10, "k", "KeyF", true], [11, "k", "KeyF", false], [2, "k", "KeyE", true]], 30)
 	ok(_first(g, "special") == 10, "kb swapped: E + F is special 1")
 	# The preset passes the checks and shares no key within itself; the swapped law takes the swapped thumb's lockouts.

@@ -448,7 +448,6 @@ func _roamer(S: SimState, s: int, t: int) -> SimIntent:
 		i.rsRelease = true
 		i.rsDir = 1 + (t / 131) % 4
 	i.dodge = t % 97 == 11
-	i.escape = t % 701 == 13
 	return i
 
 

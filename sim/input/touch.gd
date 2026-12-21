@@ -90,7 +90,6 @@ var _special_edge: int = 0
 var _tf_t0: int = -1              # the Transform button's press tick, or -1
 var _tf_sent: bool = false
 var _transform_edge: bool = false
-var _escape_edge: bool = false    # a swipe up on Guard (provisional Escape, docs/controls/agency-input.md)
 var _edge_t0: int = -1            # the tick the oldest unconsumed request was made at, -1 for none (the intent's `waited`)
 var _stance_since: Dictionary = {}   # Simple: stance bit -> tick it went on (the newest wins)
 var _stance_on: int = 0
@@ -326,8 +325,6 @@ func touch_move(id: int, x: float, y: float) -> void:
 	match t.w:
 		"attack":
 			_check_swipe(t)
-		"guard":
-			_check_escape_swipe(t)
 		"stick":
 			_check_flick(t)
 
@@ -382,20 +379,9 @@ func release_all() -> void:
 	_special_edge = 0
 	_tf_t0 = -1
 	_transform_edge = false
-	_escape_edge = false
 	_edge_t0 = -1
 	_stance_since.clear()
 	_stance_on = 0
-
-
-## Escape on touch: a swipe up on the Guard button within swipeUpTicks of touching it (Guard stays down). Provisional, like the
-## pad's R3; the finger is already on the button, so it costs no new control and cannot be hit by a stray tap.
-func _check_escape_swipe(t: Dictionary) -> void:
-	if t.fired:
-		return
-	if (tick - int(t.t0)) <= int(cfg.swipeTicks) and (float(t.y0) - float(t.y)) >= float(cfg.swipeDp) * dp:
-		t.fired = true
-		_escape_edge = true
 
 
 func _check_swipe(t: Dictionary) -> void:
@@ -500,7 +486,6 @@ func build() -> SimIntent:
 	i.sig = req_sig
 	i.special = _special_edge
 	i.transform = _transform_edge
-	i.escape = _escape_edge
 	# The attack level: the weight the hold has reached, in live ticks: light, then the medium (heavyHeld), then the heavy (sigHeld).
 	for id in _touches:
 		var at: Dictionary = _touches[id]
@@ -539,7 +524,7 @@ func build() -> SimIntent:
 
 ## Whether any request or edge is pending, unconsumed.
 func _has_edges() -> bool:
-	return req_light or req_heavy or req_sig or _guard_press or _dodge_edge or _power_press or _power_tap or _special_edge != 0 or _transform_edge or _escape_edge
+	return req_light or req_heavy or req_sig or _guard_press or _dodge_edge or _power_press or _power_tap or _special_edge != 0 or _transform_edge
 
 
 ## What the on-screen controls show (UI's touch_state_fn, docs/ui/hud-spec.md section 24): {attack: {down, hold 0..1},
@@ -619,7 +604,6 @@ func _build_full() -> SimIntent:
 	_full.axis("touch:stick", vx, vy)
 	_full.sprint_override = sprint_now
 	var i: SimIntent = _full.build()
-	i.escape = _escape_edge
 	if _edge_t0 >= 0:
 		i.waited = maxi(i.waited, clampi(tick - 1 - _edge_t0, 0, 15))   # the swipe's own wait, beside the layout's
 	if tick <= _dash_until:
@@ -678,5 +662,4 @@ func _clear_requests() -> void:
 	_power_tap = false
 	_special_edge = 0
 	_transform_edge = false
-	_escape_edge = false
 	_edge_t0 = -1

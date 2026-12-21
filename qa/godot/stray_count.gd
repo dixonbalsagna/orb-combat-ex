@@ -57,7 +57,7 @@ func _init() -> void:
 				rel = t
 				presses.clear()
 			if rel >= 0 and not itx.rsHeld:
-				for k in ["light", "heavy", "sig", "guardPress", "dodge", "powerPress", "context", "transform", "escape", "rsStart"]:
+				for k in ["light", "heavy", "sig", "guardPress", "dodge", "powerPress", "context", "transform", "rsStart"]:
 					if itx.get(k):
 						presses.append("%d:%s" % [t, k])
 		SimCore.step(S, cur)

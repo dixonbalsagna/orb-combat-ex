@@ -12,7 +12,7 @@ extends RefCounted
 ## The intent schema version (the replay header's `intent`). 3 since `waited` (a press is graded at its own tick); 4 since the
 ## stance mask, `contextHeld` and `sigHeld` (the stances, docs/controls/lunge-control.md): replays recorded before it are refused
 ## rather than played back differently. 5 when stance, dash and charge leave (I3, its own later slice).
-const VERSION: int = 4
+const VERSION: int = 5
 ## pack(): bit widths, least significant first.
 const BITS: int = 53
 ## pack2(): the second word's width.
@@ -25,6 +25,10 @@ const TARGET_NEXT: int = 2
 const TARGET_PARTNER: int = 3
 const TARGET_CALL: int = 4
 const TARGET_NEAREST: int = 5
+const RING_TAP: int = 6      # D-pad Up tapped: swing the ring toward the partner once (SimRings.CMD_TAP)
+const RING_LOCK: int = 7     # ... held to the hold line: the ring's lock toggles (SimRings.CMD_LOCK)
+## The record's `special` values 4, 5 and 6 are taunts 1, 2 and 3: pack() writes `taunt` there when no special is pressed and unpack() gives it back as `taunt`, so nothing that reads `special` sees one.
+const SPECIAL_TAUNT_1: int = 4
 
 var mx: float = 0.0          # the stick, -1 to 1; canonical values are k / 127 (canon())
 var my: float = 0.0
@@ -40,13 +44,13 @@ var light: bool = false      # edge: an attack request
 var heavy: bool = false
 var sig: bool = false
 var upgrade: int = 0         # edge: 1 heavy, 2 signature, replacing this button's last request
-var special: int = 0         # edge: 0 none, 1 to 3 the loadout, 4 reserved, 7 the layout's auto pick
+var special: int = 0         # edge: 0 none, 1 to 3 the loadout, 4 to 6 not used here (the record carries `taunt` in those values), 7 the layout's auto pick
+var taunt: int = 0           # edge: the D-pad's taunt, 0 none, 1 Left, 2 Right, 3 Down (switches.dpadTaunts). They differ in look and voice only. Packed as special 4 to 6
 var context: bool = false    # edge: the context action
 var transform: bool = false  # edge: the layout's transform chord completed
 ## Agency pass (docs/controls/agency-input.md), additive: bits 40 to 42, so every older packed intent is still valid.
 var lightHeld: bool = false  # held: a light attack button is down (a hold gesture reads as light until holdStart, then heavy)
 var heavyHeld: bool = false  # held: a heavy attack button is down
-var escape: bool = false     # edge: the Escape control (provisional: R3, a key, a swipe up on Guard)
 ## Ticks (0 to 15) the oldest edge in this record waited, because the sim was frozen (hit-stop, a pausing set piece) when it was
 ## pressed: the layout counts its own ticks. A press is graded at S.tick - waited, its own tick, so only the first ticks of a
 ## freeze count as on the beat. 0 on every ordinary tick. Bits 43 to 46.
@@ -72,7 +76,7 @@ var rsAim: int = 0           # the stick's sector now, 0 to 31 (the beam's sweep
 var rsLag: int = 0           # 0 to 15: ticks the oldest strike edge waited, because the sim was frozen
 var brace: bool = false      # edge: LB and a left flick set a read (the old v2 read, on the left thumb)
 var braceDir: int = 0        # which read: 1 up (his heavy), 2 down (his flurry), 3 and 4 the two sides (his grab / his shot, by facing)
-var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call
+var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call; 6 and 7 are Up's ring commands (RING_*), sent only when no target command is
 var targetManual: bool = false   # held (bit 30): auto-targeting is off for this player. Reserved for the stick clicks: nothing writes it yet, and the sim reads nothing of either
 var dodgeHeld: bool = false  # held: the dodge control (LT) is physically down this tick (switches.dodgeHeld, off); the flight strike's take-back needs LT still held at the face press (Game Design, playable-build.md section 1)
 # Today's fields, until I3:
@@ -98,11 +102,11 @@ static func clearIntent(i: SimIntent) -> void:
 	i.sig = false
 	i.upgrade = 0
 	i.special = 0
+	i.taunt = 0
 	i.context = false
 	i.transform = false
 	i.lightHeld = false
 	i.heavyHeld = false
-	i.escape = false
 	i.waited = 0
 	i.stanceMask = 0
 	i.contextHeld = false
@@ -148,11 +152,11 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
 	dst.sig = src.sig
 	dst.upgrade = src.upgrade
 	dst.special = src.special
+	dst.taunt = src.taunt
 	dst.context = src.context
 	dst.transform = src.transform
 	dst.lightHeld = src.lightHeld
 	dst.heavyHeld = src.heavyHeld
-	dst.escape = src.escape
 	dst.waited = src.waited
 	dst.stanceMask = src.stanceMask
 	dst.contextHeld = src.contextHeld
@@ -178,11 +182,11 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
 
 ## The whole record as one integer (53 bits; the sim keeps it as one integer and only the replay's JSON splits it): mx and my as 8 bits each (k + 127 for k / 127), mode + 1 in
 ## 2 bits, upgrade in 2, special in 3, twelve single bits, then today's stance + 1 in 3 bits, dash and charge, then the
-## agency fields lightHeld, heavyHeld and escape in bits 40 to 42, waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
+## agency fields lightHeld and heavyHeld in bits 40 and 41 (bit 42 was Escape's; spare, and unpack ignores it so an older record still reads), waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
 ## and sigHeld in 52. Replays
 ## and, later, rollback carry this integer; equal canonical intents are equal integers.
 static func pack(i: SimIntent) -> int:
-	var p: int = _q(i.mx) | (_q(i.my) << 8) | ((clampi(i.mode, -1, 1) + 1) << 16) | (clampi(i.upgrade, 0, 2) << 18) | (clampi(i.special, 0, 7) << 20)
+	var p: int = _q(i.mx) | (_q(i.my) << 8) | ((clampi(i.mode, -1, 1) + 1) << 16) | (clampi(i.upgrade, 0, 2) << 18) | (_specialBits(i) << 20)
 	var b: int = 23
 	for on in [i.guard, i.guardPress, i.dodge, i.sprint, i.power, i.powerPress, i.powerTap, i.light, i.heavy, i.sig, i.context, i.transform]:
 		if on:
@@ -197,8 +201,6 @@ static func pack(i: SimIntent) -> int:
 		p |= 1 << 40
 	if i.heavyHeld:
 		p |= 1 << 41
-	if i.escape:
-		p |= 1 << 42
 	p |= clampi(i.waited, 0, 15) << 43
 	p |= (i.stanceMask & 15) << 47
 	if i.contextHeld:
@@ -206,6 +208,14 @@ static func pack(i: SimIntent) -> int:
 	if i.sigHeld:
 		p |= 1 << 52
 	return p
+
+
+## The special field as the record carries it: the special pressed, or, with none, the taunt as 4 to 6.
+static func _specialBits(i: SimIntent) -> int:
+	var sp: int = clampi(i.special, 0, 7)
+	if sp == 0 and i.taunt > 0:
+		return SPECIAL_TAUNT_1 + clampi(i.taunt, 1, 3) - 1
+	return sp
 
 
 ## The stick as 0 to 254: the nearest k / 127, k from -127 to 127.
@@ -230,7 +240,11 @@ static func unpack(p: int) -> SimIntent:
 	i.my = float(qy - 127) / 127.0
 	i.mode = md - 1
 	i.upgrade = up
-	i.special = (p >> 20) & 7
+	var sp: int = (p >> 20) & 7
+	if sp >= SPECIAL_TAUNT_1 and sp < SPECIAL_TAUNT_1 + 3:
+		i.taunt = sp - SPECIAL_TAUNT_1 + 1
+	else:
+		i.special = sp
 	i.guard = ((p >> 23) & 1) == 1
 	i.guardPress = ((p >> 24) & 1) == 1
 	i.dodge = ((p >> 25) & 1) == 1
@@ -248,7 +262,6 @@ static func unpack(p: int) -> SimIntent:
 	i.charge = ((p >> 39) & 1) == 1
 	i.lightHeld = ((p >> 40) & 1) == 1
 	i.heavyHeld = ((p >> 41) & 1) == 1
-	i.escape = ((p >> 42) & 1) == 1
 	i.waited = (p >> 43) & 15
 	i.stanceMask = (p >> 47) & 15
 	i.contextHeld = ((p >> 51) & 1) == 1

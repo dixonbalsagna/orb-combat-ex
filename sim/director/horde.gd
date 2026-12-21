@@ -156,8 +156,6 @@ static func tick(S: SimState, dt: float) -> void:
 		if h.kind == 0:
 			_worn(S, f)
 			_graceRead(S, f)
-			if f.input != null and f.input.escape and targetOn() and hasTarget(f):
-				_setTarget(S, f, -1, "escape")   # escape lets the target go (a dodge keeps it)
 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
 				h.dgOk = 1 if f.act.dodgeTick - h.dg > int(_c().play.dodgeAgainTicks) else 0
 				h.dg = f.act.dodgeTick
@@ -2086,7 +2084,7 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 	var k: int = _tg(A, T_HT) - 1
 	var now: int = S.horde.mark[S.fighters.find(A)] if hasTarget(A) else -1
 	var hit: bool = _breath(A) != _tg(A, T_HB)   # a blow or a shot landed on him since the press
-	if not go and now < 0 and k >= 0 and (not _gone(S.fighters[k]) or broken(S.fighters[k])) and not (i != null and i.escape):   # (a juggled target between its hit windows let go by the leash is let go, not fallen)
+	if not go and now < 0 and k >= 0 and (not _gone(S.fighters[k]) or broken(S.fighters[k])):   # (a juggled target between its hit windows let go by the leash is let go, not fallen)
 		k = -1   # the leash let the target go while the hold counts: it carries on as a hold with nobody (it takes whom he faces), never one that goes nowhere
 		_ts(A, T_HT, 0)
 	var cause: String = ""

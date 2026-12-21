@@ -14,6 +14,19 @@ extends SceneTree
 ##         Pile-On, still plays both): the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch
 ##         starts on both and the card closes. The one-on-one ends on a K.O.; the Pile-On on the run's own end, reached by the sim (_endHook);
 ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
+##   aura (NP-02): each player's look in the hello, the friend's cleaned on arrival (garbage on the wire arrives as the fighter's own), never in
+##         the match key or a hash; the match starts and agrees as ever;
+##   waves (rulings-2026-12-20 section 4): the joiner builds the host's wave count, its warning card says it, the match keys hold it, and an
+##         offer of more than 12 is refused;
+##   online (docs/net/plans/online-webrtc.md, part b): the code swap with the WebRTC side a stand-in (FakeRtc: descriptions like the add-on's,
+##         an in-memory link once each side holds the other's): the host's offer code and the joiner's reply carry only the internet address,
+##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
+##         agreement; no code, address or description in the state log or the LAN log; and no_internet, no_webrtc and no_route (refused, and
+##         waited out) on the failure card;
+##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
+##   build progress (Orb's LAN test of d0e047ef: a big planet looked hung): with a game that says how far its build is, the host's waiting
+##         state carries its own build's percent, the joiner's building state its own, rising, and the host's "friend is here" state the
+##         friend's, said by the joiner once a second; then the match starts on both as before;
 ##   Reduce flashing (Legal RL-362): a joining PC whose saved setting is off plays with it on and locked, and has its choice back on leaving.
 ##   held at the cards (Orb's LAN test of fdc0ed4d, 2026-12-10): each stand-in game holds its sim as main.gd does from the HUD's signals (the
 ##         start menu says it's open as How to play does; the pause menu, the match-over card with it), and a held game's frame goes to the
@@ -37,6 +50,7 @@ const HOST_AT: String = "192.168.1.20"
 const JOIN_AT: String = "192.168.1.7"
 const NOBODY_AT: String = "192.168.1.99"
 const BUILD_FRAMES: int = 20   # the stand-in game builds a match over this many frames, as a planet loads
+const PROGRESS_FRAMES: int = 300   # ... in the build-progress row: five seconds of frames, so the joiner says how far it is several times
 const DIR: String = "user://lan_cards_check"
 ## The two modes a row names (what the menus' mode adds to the host's setup). A setup that names none reads the horde switch (data/fight/horde.json),
 ## so in Orb's state, where it is on, a row that named none would play a Pile-On and stage a one-on-one's end in it.
@@ -48,6 +62,9 @@ var fails: int = 0
 var clockMs: float = 0.0
 var bus: NetDiscovery.Bus
 var wire: Array = []   # [host to joiner, joiner to host]
+var rtcs: int = 0      # stand-in WebRTC sides made (each its own ICE user name)
+const ONLINE_HOST: String = "203.0.113.5"   # the online rows' internet addresses: documentation ones
+const ONLINE_JOIN: String = "203.0.113.7"
 
 
 ## The SimHost's part the link reads and sets.
@@ -64,6 +81,9 @@ class Game:
 	var left: int = 0
 	var job: Array = []
 	var starts: int = 0
+	var buildFrames: int = BUILD_FRAMES
+	var aura: Dictionary = {}     # this PC's player's look (the aura row), as main.gd's HUD would give it
+	var progressOn: bool = false   # the build-progress row: this game says how far its build is (main.gd's lan_build_progress)
 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
 	var ended: int = 0
 	var held: bool = false        # the held rows: SimHost.paused, as main.gd keeps it from the HUD's signals (_hold_for_overlay and the pause menu's)
@@ -91,10 +111,16 @@ class Game:
 	func lan_start(seed: int, ai: Dictionary, setup: Dictionary, _slot: int) -> void:
 		job = [seed, ai, setup]
 		starts += 1
-		left = BUILD_FRAMES
+		left = buildFrames
 
 	func lan_building() -> bool:
 		return left > 0
+
+	func lan_aura() -> Dictionary:
+		return aura
+
+	func lan_build_progress() -> float:
+		return (1.0 - float(left) / float(buildFrames)) if progressOn and left > 0 else -1.0
 
 	func lan_end() -> void:
 		ended += 1
@@ -114,6 +140,91 @@ class Game:
 					host.S.base = b
 
 
+## A link the lost row can cut: closed (isOpen false), and nothing goes either way, as when ENet drops a peer.
+class Cut extends NetLinkTransport:
+	var cut: bool = false
+
+	func isOpen() -> bool:
+		return not cut
+
+	func send(now: float, pk: Dictionary) -> void:
+		if not cut:
+			super.send(now, pk)
+
+	func receive(now: float) -> Array:
+		return [] if cut else super.receive(now)
+
+
+## The WebRTC side's stand-in for the online rows (NetOnline drives it as it drives NetWebRtc): a description like the add-on's, with a home
+## stand-in host candidate and a documentation internet address (none: the address server never answered), gathered over a few frames; and a
+## connection once each side holds the other's description, on the row's in-memory links. mode "blocked": it fails a while after it has the
+## other's description; "silent": it neither connects nor fails. No socket and no address server.
+class FakeRtc:
+	var pair: Dictionary
+	var wires: Array
+	var ufrag: String
+	var home: String
+	var public: String
+	var mode: String
+	var offer: bool = false
+	var remote: String = ""
+	var closed: bool = false
+	var polls: int = 0
+	var tr = null
+
+	func _init(pair_: Dictionary, wires_: Array, ufrag_: String, home_: String, public_: String, mode_: String) -> void:
+		pair = pair_
+		wires = wires_
+		ufrag = ufrag_
+		home = home_
+		public = public_
+		mode = mode_
+
+	func begin(offer_: bool, remoteSdp: String) -> void:
+		offer = offer_
+		pair[ufrag] = self
+		if not offer:
+			remote = _ufragOf(remoteSdp)
+
+	func answer(remoteSdp: String) -> void:
+		remote = _ufragOf(remoteSdp)
+
+	func poll() -> void:
+		polls += 1
+
+	func local() -> Dictionary:
+		var hex: Array = []
+		for i in range(32):
+			hex.append("%02X" % ((i * 7 + ufrag.unicode_at(3)) & 0xFF))
+		var lines: Array = ["v=0", "o=rtc 1 0 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0", "a=setup:" + ("actpass" if offer else "active"),
+			"a=ice-ufrag:" + ufrag, "a=ice-pwd:abcdefghijklmnopqrstuv", "a=fingerprint:sha-256 " + ":".join(hex), "m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "a=mid:0"]
+		var cands: Array = ["a=candidate:1 1 UDP 2122317823 %s 50000 typ host" % home]
+		if public != "":
+			cands.append("a=candidate:2 1 UDP 1686052607 %s 50000 typ srflx raddr %s rport 50000" % [public, home])
+		return {"sdp": "\r\n".join(lines) + "\r\n", "cands": cands if polls >= 2 else [], "done": polls >= 3}
+
+	func connected() -> bool:
+		var o = pair.get(remote) if remote != "" else null
+		return not closed and mode == "" and o != null and not o.closed and o.remote == ufrag
+
+	func failed() -> bool:
+		return closed or (mode == "blocked" and remote != "" and polls > 120)
+
+	func transport():
+		if tr == null and connected():
+			tr = Cut.new(wires[0] if offer else wires[1], wires[1] if offer else wires[0], true)
+		return tr
+
+	func close() -> void:
+		closed = true
+
+	static func _ufragOf(sdp: String) -> String:
+		for l in sdp.split("\r\n"):
+			if l.begins_with("a=ice-ufrag:"):
+				return l.substr(12)
+		return ""
+
+
 ## A hello rewritten on its way to the joiner: another version, another match, or an input wait past the limit.
 class Tamper extends NetLinkTransport:
 	var mode: String = ""
@@ -128,6 +239,15 @@ class Tamper extends NetLinkTransport:
 					pk["match"] = "x"
 				"slow":
 					pk["delay"] = 99
+				"aura":
+					pk["aura"] = {"pattern": "x".repeat(400), "colour": 7, "more": [1, 2, 3]}   # nothing a copy of the game would send
+				"waves":
+					var o: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
+					if o.has("setup"):
+						o.setup["waves"] = 99   # past the most a host can set
+						pk["offer"] = o
+				"aura_colour":
+					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
 		super.send(now, pk)
 
 
@@ -141,6 +261,7 @@ class PC:
 	var press := SimIntent.new()   # what this PC's player holds
 	var shown: bool = false        # the HUD is shown the game (_show): the new ticks' events, then the state
 	var ends: int = 0              # ... the ends those events told it of (ko, horde_over)
+	var tr: NetTransport = null     # its game link (the lost row cuts it)
 
 
 func ok(c: bool, s: String) -> void:
@@ -191,9 +312,15 @@ func _initialize() -> void:
 		await _undoneRow(false)
 		var loose: int = fails - before
 		NetLan.againLoose = false
+		NetOnlineCode.testBreak = "host"   # home host candidates carried into the online codes
+		before = fails
+		await _onlineRow()
+		var homeCarried: int = fails - before
+		NetOnlineCode.testBreak = ""
+		print("  with home candidates carried into the online codes, %d of the online rows failed" % homeCarried)
 		print("  with Play again kept on an end that is undone, %d of the corrected end's rows failed" % loose)
 		fails = 0
-		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0
+		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0
 		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
 			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
 		quit(0 if all else 1)
@@ -216,6 +343,12 @@ func _initialize() -> void:
 		await _missedRow(false, mode)
 		await _missedRow(true, mode)
 	await _cancelRow()
+	await _progressRow()
+	await _lostRow()
+	await _auraRow()
+	await _wavesRow()
+	await _onlineRow()
+	await _onlineFailRows()
 	await _rfRow()
 	print("LAN CARDS: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
@@ -241,8 +374,13 @@ func _pc(me: String, host: bool, opts: Dictionary) -> PC:
 			var t := Tamper.new(wire[0], wire[1], true)
 			t.mode = String(opts["tamper"])
 			return t
-		return NetLinkTransport.new(wire[0] if isHost else wire[1], wire[1] if isHost else wire[0], true)
+		var ct := Cut.new(wire[0] if isHost else wire[1], wire[1] if isHost else wire[0], true)
+		pc.tr = ct
+		return ct
 	pc.game.mode = opts.get("mode", {})
+	if bool(opts.get("progress", false)):
+		pc.game.progressOn = true
+		pc.game.buildFrames = PROGRESS_FRAMES
 	pc.hud = UiHud.new()
 	pc.hud.size = Vector2(1280, 800)
 	root.add_child(pc.hud)
@@ -702,6 +840,267 @@ func _inOrder(got: Array, want: Array) -> bool:
 		if k < want.size() and s == want[k]:
 			k += 1
 	return k == want.size()
+
+
+## The build's progress on both cards (Orb's LAN test of d0e047ef): the host's own build on its waiting card, the joiner's on its building
+## card, and the joiner's, said once a second, on the host's "friend is here" card; the 100 at the end clears it; the match starts as before.
+func _progressRow() -> void:
+	_fresh()
+	var h: PC = await _pc(HOST_AT, true, {"progress": true})
+	var j: PC = await _pc(JOIN_AT, false, {"progress": true})
+	_hostUp(h)
+	_frames([h, j], PROGRESS_FRAMES + 30)   # the host's own build, behind its waiting card (the joiner calls once it's built: before, it would give up)
+	_row(j.hud, "lan")
+	_row(j.hud, "join")
+	var code: String = NetDiscovery.codeOf(HOST_AT)
+	_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
+	_row(j.hud, "game:" + code)
+	_frames([h, j], PROGRESS_FRAMES + 120, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	_frames([h, j], 30)   # the joiner's last "building" (its 100) on its way to the host
+	var own: Array = h.states.filter(func(x): return String(x.state) == "host_waiting" and x.has("progress")).map(func(x): return int(x.progress))
+	var jb: Array = j.states.filter(func(x): return String(x.state) == "join_building" and x.has("progress")).map(func(x): return int(x.progress))
+	var hb: Array = h.states.filter(func(x): return String(x.state) == "host_ready" and x.has("building")).map(func(x): return int(x.building))
+	var rising: bool = jb.size() >= 3 and jb == _sorted(jb) and int(jb.back()) >= 80
+	var told: bool = hb.size() >= 3 and hb == _sorted(hb) and int(hb.back()) >= 60
+	var cleared: bool = h.states.size() > 0 and String(h.states.back().state) == "host_ready" and not h.states.back().has("building")
+	ok(own.size() >= 3 and rising and told and cleared,
+		"build progress: the host's own build on its waiting state %s; the joiner's rising on its building state %s; the joiner's on the host's friend-is-here state, once a second %s, and gone once built (%s)" % [str(own), str(jb), str(hb), cleared])
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	ok(h.hud.lan.in_match and j.hud.lan.in_match, "build progress: then the match starts on both PCs, as before (%s %s)" % [h.hud.lan.in_match, j.hud.lan.in_match])
+	await _done([h, j])
+
+
+static func _sorted(a: Array) -> Array:
+	var b: Array = a.duplicate()
+	b.sort()
+	return b
+
+
+## The link lost before the match (Orb's LAN test of d0e047ef: ENet dropped the joiner during a big planet's last frame, and both cards said
+## "getting ready" for ever). The joiner has pressed I understand; both links close. Each PC's card fails, "lost", and neither waits on.
+func _lostRow() -> void:
+	var p: Array = await _join()
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	(h.tr as Cut).cut = true
+	(j.tr as Cut).cut = true
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.card == "failed" and j.hud.lan.card == "failed")
+	var both: bool = h.hud.lan.card == "failed" and j.hud.lan.card == "failed" and h.hud.lan.reason == "lost" and j.hud.lan.reason == "lost"
+	var none: bool = not h.hud.lan.in_match and not j.hud.lan.in_match and h.link.lan.net.session == null and j.link.lan.net.session == null
+	ok(both and none, "lost: a link that closes before the match fails the card on both PCs, \"lost\", and no match starts (%s %s; cards %s %s, reasons %s %s; host %s; joiner %s)" % [both, none,
+		h.hud.lan.card, j.hud.lan.card, h.hud.lan.reason, j.hud.lan.reason, str(_names(h).slice(-3)), str(_names(j).slice(-3))])
+	await _done([h, j])
+
+
+## Each player's aura over the network (NP-02): sent in the hello, the friend's cleaned on arrival, never in the match key or a hash.
+## Two looks that differ arrive whole on the other PC, and the match agrees as ever; a hello that carries garbage arrives as the
+## fighter's own ({}), and one with an unknown colour as the pattern's own; the match starts either way (a look is never compared).
+func _auraRow() -> void:
+	var cs: Array = UiAura.colours()
+	var mineH: Dictionary = {"pattern": "blue_jump_sparks", "colour": str(cs[0]) if not cs.is_empty() else ""}
+	var mineJ: Dictionary = {"pattern": "black_plasma_waves", "colour": ""}
+	var rows: Array = [["", mineH, mineJ], ["aura", {}, mineJ], ["aura_colour", {"pattern": "blue_jump_sparks", "colour": ""}, mineJ]]
+	for r in rows:
+		var opts: Dictionary = {} if String(r[0]) == "" else {"tamper": String(r[0])}
+		_fresh()
+		var h: PC = await _pc(HOST_AT, true, opts)
+		var j: PC = await _pc(JOIN_AT, false, opts)
+		h.game.aura = mineH
+		j.game.aura = mineJ
+		_hostUp(h)
+		_frames([h, j], BUILD_FRAMES + 5)
+		_row(j.hud, "lan")
+		_row(j.hud, "join")
+		var code: String = NetDiscovery.codeOf(HOST_AT)
+		_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
+		_row(j.hud, "game:" + code)
+		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+		_row(j.hud, "start")
+		_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+		var atJ = j.link.lan.peerAura()
+		var atH = h.link.lan.peerAura()
+		var keys: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and not h.link.lan.net.hs.matchKey.contains("pattern") and not h.link.lan.net.hs.matchKey.contains("aura")
+		var want: Dictionary = r[1]
+		ok(h.hud.lan.in_match and j.hud.lan.in_match and atJ == want and atH == mineJ and keys,
+			"aura%s: the friend's look arrives %s on each PC and the match starts and agrees as ever; no look in the match key (joiner sees %s, host sees %s; in match %s %s; keys %s)" % [
+			"" if String(r[0]) == "" else " (" + String(r[0]) + " on the wire)", "whole" if String(r[0]) == "" else "cleaned", JSON.stringify(atJ), JSON.stringify(atH),
+			h.hud.lan.in_match, j.hud.lan.in_match, keys])
+		await _done([h, j])
+
+
+## The host's wave count (rulings-2026-12-20 section 4, the setup's "waves"): the joiner builds the host's count, its warning card says it,
+## and the two match keys hold it; an offer whose count is past the most a host can set (99) is refused ("files", "the waves").
+func _wavesRow() -> void:
+	var p: Array = await _join({"mode": {"waves": 3}})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	var shown: bool = int(j.link.lan._matchInfo().get("waves", -1)) == 3 and int(j.hud.lan.match_info.get("waves", -1)) == 3
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	var built: bool = int(j.game.host.setup_used.get("waves", -1)) == 3 and int(h.game.host.setup_used.get("waves", -1)) == 3
+	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains("\"waves\":3")
+	ok(shown and built and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
+		"waves: the joiner builds the host's 3, its warning card says so, and both match keys hold it (%s %s %s; in match %s %s)" % [shown, built, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
+	await _done([h, j])
+	var q: Array = await _join({"mode": {"waves": 3}, "tamper": "waves"})
+	var h2: PC = q[0]
+	var j2: PC = q[1]
+	_row(j2.hud, "game:" + String(q[2]))
+	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
+	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the waves" and not j2.hud.lan.in_match
+	ok(refused, "waves: an offer of 99 waves is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
+	await _done([h2, j2])
+
+
+func _fakeRtc(pair: Dictionary, w: Array, home: String, public: String, mode: String) -> FakeRtc:
+	rtcs += 1
+	return FakeRtc.new(pair, w, "Fk%02d" % rtcs, home, public, mode)
+
+
+## Two PCs for an online row, each link's WebRTC side the stand-in (none with noRtc), and both PCs' Reduce flashing locked on, as UI's online
+## cards will lock it (Legal RL-362; the LAN rows do it through UI's Host and Join).
+func _onlinePCs(o: Dictionary = {}) -> Array:
+	_fresh()
+	var pair: Dictionary = {}
+	var w: Array = wire
+	var h: PC = await _pc(HOST_AT, true, {})
+	var j: PC = await _pc(JOIN_AT, false, {})
+	var none: bool = bool(o.get("noRtc", false))
+	var hp: String = String(o.get("hostPublic", ONLINE_HOST))
+	var mode: String = String(o.get("mode", ""))
+	h.link.rtcFn = func(): return null if none else _fakeRtc(pair, w, HOST_AT, hp, mode)
+	j.link.rtcFn = func(): return null if none else _fakeRtc(pair, w, JOIN_AT, ONLINE_JOIN, mode)
+	UiData.rf_net_lock = true
+	for pc in [h, j]:
+		pc.hud.opts["reduce_flashing"] = true
+	return [h, j]
+
+
+func _last(pc: PC, state: String) -> Dictionary:
+	for i in range(pc.states.size() - 1, -1, -1):
+		if String(pc.states[i].get("state", "")) == state:
+			return pc.states[i]
+	return {}
+
+
+## The host's code made and swapped: the host's code from its state, and the joiner's reply from its own, or "" if one never came.
+func _swapCodes(h: PC, j: PC) -> Array:
+	h.link.host({"online": true})
+	_frames([h, j], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("online_host_code") or _names(h).has("failed"))
+	var hostCode: String = String(_last(h, "online_host_code").get("code", ""))
+	j.link.find({"online": true})
+	_frames([h, j], 5)
+	if hostCode != "":
+		j.link.join(hostCode)
+	_frames([h, j], 30, func() -> bool: return _names(j).has("online_join_reply") or _names(j).has("failed"))
+	return [hostCode, String(_last(j, "online_join_reply").get("code", ""))]
+
+
+## Online, the whole way (docs/net/plans/online-webrtc.md, part b), with the WebRTC side a stand-in.
+func _onlineRow() -> void:
+	var p: Array = await _onlinePCs()
+	var h: PC = p[0]
+	var j: PC = p[1]
+	var avail: bool = h.link.online_available() and j.link.online_available()
+	h.link.host({"online": true})
+	_frames([h, j], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("online_host_code"))
+	var hostCode: String = String(_last(h, "online_host_code").get("code", ""))
+	var hf: Dictionary = NetOnlineCode.read(hostCode, NetOnlineCode.OFFER)
+	var hostPublic: bool = hf.why == "" and str(hf.cands) == str([[ONLINE_HOST, 50000]])
+	j.link.find({"online": true})
+	_frames([h, j], 5)
+	var idle: bool = j.link.lan.online.state == "idle" and not _names(j).has("online_making")   # nothing made or sent before a paste (Legal B1)
+	var junk: bool = not j.link.join("not a code") and j.link.paste_why() == "code_bad"
+	var spaced: String = " " + hostCode.substr(0, 40).to_lower() + "\n" + hostCode.substr(40) + " "
+	var took: bool = j.link.join(spaced) and j.link.paste_why() == ""
+	_frames([h, j], 30, func() -> bool: return _names(j).has("online_join_reply"))
+	var joinCode: String = String(_last(j, "online_join_reply").get("code", ""))
+	var jf: Dictionary = NetOnlineCode.read(joinCode, NetOnlineCode.REPLY)
+	var joinPublic: bool = jf.why == "" and str(jf.cands) == str([[ONLINE_JOIN, 50000]]) and int(jf.of) == NetOnlineCode.tagOf(hostCode)
+	var kind: bool = not h.link.reply(hostCode) and h.link.paste_why() == "code_kind"
+	var old: String = NetOnlineCode.encode({"kind": NetOnlineCode.REPLY, "mid": "0", "setup": "active", "ufrag": "Old1", "pwd": "abcdefghijklmnopqrstuv",
+		"fp": jf.get("fp", PackedByteArray()), "cands": [[ONLINE_JOIN, 50000]], "of": (NetOnlineCode.tagOf(hostCode) + 1) & 0xFFFF})
+	var stale: bool = old != "" and not h.link.reply(old) and h.link.paste_why() == "code_old"
+	var taken: bool = h.link.reply(joinCode)
+	ok(avail and hostPublic and idle and junk and took and joinPublic and kind and stale and taken,
+		"online: the host's offer code and the joiner's reply carry only their internet address (no home address); nothing is made on the joiner before its paste; junk is code_bad, the host's own code code_kind, a reply for an earlier code code_old; a paste with spaces, a break and lower case is taken (%s %s %s %s %s %s %s %s %s; host %s)" % [
+		avail, hostPublic, idle, junk, took, joinPublic, kind, stale, taken, str(_names(h))])
+	_frames([h, j], 200, func() -> bool: return _names(j).has("join_warning"))
+	var warned: bool = _names(j).has("join_warning") and j.link.lan.net != null and j.link.lan.net.session == null
+	j.link.accept_warning()
+	_frames([h, j], 200, func() -> bool: return h.link.in_match() and j.link.in_match())
+	var both: bool = h.link.in_match() and j.link.in_match() and h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.tr is Cut
+	_frames([h, j], 200)
+	var sess: NetSession = h.link.lan.net.session if both else null
+	var agree: bool = sess != null and sess.checksMatched > 0 and sess.desync.is_empty()
+	var hOrder: bool = _inOrder(_names(h), ["online_making", "online_host_code", "online_connecting", "host_ready", "starting"])
+	var jOrder: bool = _inOrder(_names(j), ["online_making", "online_join_reply", "online_connecting", "join_warning", "starting"])
+	ok(warned and both and agree and hOrder and jOrder,
+		"online: connected, the joiner's warning held until its press, then the match on both over the online link, and the two agree (%s %s %s %s %s; host %s; joiner %s)" % [
+		warned, both, agree, hOrder, jOrder, str(_names(h)), str(_names(j))])
+	var kept: int = 0
+	for pc in [h, j]:
+		for st in pc.link.lan.stateLog:
+			if String(st.get("state", "")).begins_with("online_") and st.has("code"):
+				kept += 1
+	var logText: String = FileAccess.get_file_as_string(DIR + "/lan-log.txt")
+	var leaks: Array = []
+	for needle in [hostCode, joinCode, hostCode.substr(0, 16), joinCode.substr(30, 16), ONLINE_HOST, ONLINE_JOIN, "candidate", "ice-ufrag", "ice-pwd", "fingerprint", "srflx"]:
+		if String(needle) != "" and logText.contains(String(needle)):
+			leaks.append(needle if not String(needle).begins_with(hostCode.substr(0, 8)) and not String(needle).begins_with(joinCode.substr(0, 8)) else "a code")
+	ok(hostCode != "" and joinCode != "" and kept == 0 and logText.contains("online_host_code") and leaks.is_empty(),
+		"online: no code in the state log, and no code, address or description in the LAN log, which names the online states (%d kept; %s)" % [kept, str(leaks)])
+	await _done([h, j])
+
+
+## Online's failures, each on the failure card of the PC that meets it.
+func _onlineFailRows() -> void:
+	var p: Array = await _onlinePCs({"hostPublic": ""})
+	var h: PC = p[0]
+	h.link.host({"online": true})
+	_frames([h, p[1]], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("failed"))
+	ok(String(_last(h, "failed").get("reason", "")) == "no_internet" and h.hud.lan.card == "failed" and not _names(h).has("online_host_code"),
+		"online, no_internet: no internet address came (only the home one), so no code is made: the failure card (%s)" % str(_names(h)))
+	await _done(p)
+	p = await _onlinePCs({"noRtc": true})
+	h = p[0]
+	var j: PC = p[1]
+	h.link.host({"online": true})
+	j.link.find({"online": true})
+	var anyOffer: String = NetOnlineCode.encode({"kind": NetOnlineCode.OFFER, "mid": "0", "setup": "actpass", "ufrag": "Any1", "pwd": "abcdefghijklmnopqrstuv",
+		"fp": PackedByteArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]), "cands": [[ONLINE_HOST, 50000]]})
+	var pasted: bool = j.link.join(anyOffer)
+	_frames([h, j], 10)
+	ok(String(_last(h, "failed").get("reason", "")) == "no_webrtc" and String(_last(j, "failed").get("reason", "")) == "no_webrtc" and pasted,
+		"online, no_webrtc: a copy that can't make the connection says so on Host and at the joiner's paste (%s; %s)" % [str(_names(h)), str(_names(j))])
+	await _done(p)
+	p = await _onlinePCs({"mode": "blocked"})
+	h = p[0]
+	j = p[1]
+	var codes: Array = _swapCodes(h, j)
+	var replied: bool = String(codes[1]) != "" and h.link.reply(String(codes[1]))
+	_frames([h, j], 300, func() -> bool: return _names(h).has("failed") and _names(j).has("failed"))
+	ok(replied and String(_last(h, "failed").get("reason", "")) == "no_route" and String(_last(j, "failed").get("reason", "")) == "no_route" and not h.link.in_match(),
+		"online, no_route: a direct connection refused fails both cards (%s; %s)" % [str(_names(h)), str(_names(j))])
+	await _done(p)
+	p = await _onlinePCs({"mode": "silent"})
+	h = p[0]
+	j = p[1]
+	codes = _swapCodes(h, j)
+	replied = String(codes[1]) != "" and h.link.reply(String(codes[1]))
+	var t0: float = clockMs
+	_frames([h, j], int(NetOnline.CONNECT_MS / 1000.0 * 60.0) + 120, func() -> bool: return _names(h).has("failed"))
+	var waited: float = clockMs - t0
+	ok(replied and String(_last(h, "failed").get("reason", "")) == "no_route" and waited >= NetOnline.CONNECT_MS - 100.0,
+		"online, no_route: a connection that never comes is waited out (%.0f s) on the host's card (%s)" % [waited / 1000.0, str(_names(h))])
+	await _done(p)
+	ok(not NetWebRtc.available(), "this build has no WebRTC add-on, so Online is not offered (NetWebRtc.available() is false)")
 
 
 func _cancelRow() -> void:

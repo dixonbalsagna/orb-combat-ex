@@ -21,6 +21,12 @@ const BIND := "bind"        # the Remap screen's row: an action's name and the c
 
 ## True while two people play: the HUD sets it before it asks for the rows. Then the controller layout and Remap rows for player two are listed.
 static var two_humans: bool = false
+## Whether this picture has a partner whose moments a strip can show (a network match with two seats, one of them yours): the HUD sets it as Settings opens.
+static var partner_here: bool = false
+## Whether the Performance row's Light was chosen for the player by the offer (the saved `performance_chosen`): the row then reads "Light (your choice)". The HUD keeps it current.
+static var perf_chosen: bool = false
+## True while the match being played has one opponent: there is nothing to pick, so the Auto-target rows are greyed and say why. The HUD sets it with two_humans.
+static var lone_foe: bool = false
 
 
 static func data() -> Dictionary:
@@ -35,7 +41,7 @@ static func data() -> Dictionary:
 ## Options with no row in the browser (it has its own full screen): the window row. `web_forced` is a test's stand-in for the web feature tag; the game never sets it.
 const WEB_HIDDEN := ["window_mode"]
 static var web_forced: bool = false
-const HIDE_UNTIL := {"reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live", "target_tap": "target_tap_live", "target_tap_p2": "target_tap_live"}
+const HIDE_UNTIL := {"reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live", "target_tap": "target_tap_live", "target_tap_p2": "target_tap_live", "auto_target": "target_clicks", "auto_target_p2": "target_clicks"}
 ## Rows for what a feature stops the HUD drawing: minimal_hud draws no damage ring, no beat ring and no planet strip, so their settings are not listed while it is on, and are back when it is off.
 const HIDE_WHILE := {"crown_always": "minimal_hud", "thickness": "minimal_hud", "brink_cue": "minimal_hud", "beat_ring": "minimal_hud", "region_label": "minimal_hud"}
 ## The touch controls' rows: listed only while the player is on touch (a phone, or a PC's touch screen once it has been touched). The HUD sets `touch_in_use` as Settings opens, so a change of
@@ -88,7 +94,7 @@ static func rows() -> Array:
 				continue
 			var key: String = str(it)
 			var o: Dictionary = od.get(key, {})
-			if o.is_empty() or ((key == "pad_preset_p2" or key == "energy_style_p2" or key == "latch_charge_p2" or key == "charges_off_p2" or key == "target_tap_p2" or HOLD_STYLE_P2.has(key) or (key.ends_with("_p2") and _right_hand_key(key))) and not two_humans):
+			if o.is_empty() or ((key == "pad_preset_p2" or key == "energy_style_p2" or key == "latch_charge_p2" or key == "charges_off_p2" or key == "target_tap_p2" or key == "auto_target_p2" or HOLD_STYLE_P2.has(key) or (key.ends_with("_p2") and _right_hand_key(key))) and not two_humans):
 				continue
 			if _right_hand_key(key) and not UiData.feature("right_hand"):
 				continue   # the right-hand attacks are off: no row for them
@@ -100,6 +106,10 @@ static func rows() -> Array:
 				continue   # the music is switched off: a volume for it would do nothing
 			if key == "captions" and not UiData.barks_on():
 				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
+			if key == "performance" and not UiData.feature("light_setup"):
+				continue   # Rendering's Light levers are not live: no row that does nothing
+			if key == "partner_inset" and not (UiData.feature("partner_inset") and partner_here):
+				continue   # Camera's switch is off, or this picture has no partner: a row that would do nothing is not listed
 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
 				continue   # a row for something that is not live yet is not listed
 			if HIDE_WHILE.has(key) and UiData.feature(str(HIDE_WHILE[key])):
@@ -121,6 +131,9 @@ static func rows() -> Array:
 			if key == "planet_map" and UiData.feature("planet_map_over"):
 				help += " " + UiData.t("prompt.over_map_off")   # said only where the match-over map ships too (Legal RL-394)
 			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": help, "enabled": need2 == "" or UiData.feature(need2), "o": o})
+			if lone_foe and key.trim_suffix("_p2") == "auto_target":
+				out[-1]["enabled"] = false
+				out[-1]["off_word"] = UiData.t("prompt.settings_one_foe")   # not "Soon": the row is live, this match has nothing to pick
 		if out.size() == heading_at + 1:
 			out.pop_back()   # every row of the section is hidden for now: no heading over nothing
 	return out
@@ -148,6 +161,8 @@ static func _same(a, b) -> bool:
 
 ## A choice row's word for a value: the row's own words (the Remap screen's layouts) or the labels in settings.json, else the value itself.
 static func row_word(row: Dictionary, value) -> String:
+	if str(row.get("key", "")) == "performance" and str(value) == "light" and perf_chosen:
+		return UiData.t("card.light_chosen")
 	if row.has("words"):
 		return str((row["words"] as Dictionary).get(str(value), str(value)))
 	return choice_word(str(row["key"]), value)
@@ -177,7 +192,7 @@ static func value_word(row: Dictionary, opts: Dictionary) -> String:
 	if row["kind"] == HEADING:
 		return ""
 	if not bool(row["enabled"]):
-		return str(d.get("soon", "Soon"))
+		return str(row.get("off_word", d.get("soon", "Soon")))
 	match row["kind"]:
 		TOGGLE:
 			return str(d.get("on", "On")) if bool(value_of(row, opts)) else str(d.get("off", "Off"))

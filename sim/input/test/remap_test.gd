@@ -231,7 +231,7 @@ func _names() -> void:
 func _chords() -> void:
 	var ar: Dictionary = SimInputData.original("arena")
 	var used: Dictionary = _used(ar)
-	ok(not used.has("pad:l3") and used.get("pad:r3", "") == "escape" and used.get("pad:lt", "") == "dodge" and used.get("pad:rt", "") == "power", "chords: L3 is free, R3 is Escape; LT and RT are dodge and power's own")
+	ok(not used.has("pad:l3") and not used.has("pad:r3") and used.get("pad:lt", "") == "dodge" and used.get("pad:rt", "") == "power", "chords: L3 and R3 are free; LT and RT are dodge and power's own")
 	var chords_before: int = 0
 	for b in ar["bindings"]:
 		if b["controls"].size() > 1:

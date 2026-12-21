@@ -10,7 +10,7 @@
       "id": "idea",
       "title": "What you control",
       "items": [
-        { "icon": "plan", "col": 0, "text": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature, transform. Transform when the prompt shows: you hit harder for the rest of the match." },
+        { "icon": "plan", "col": 0, "text": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, charge a beam to its top for your signature, transform. Transform when the prompt shows: you hit harder for the rest of the match." },
         { "icon": "auto", "col": 0, "text": "No combo inputs to learn. Blows and combos play out on their own." },
         { "icon": "body", "col": 0, "text": "No health bars. Damage shows on the bodies." },
         { "icon": "finisher", "col": 0, "text": "A finishing move ends the fight, not a clock." },
@@ -32,17 +32,16 @@
         { "action": "strike_key", "col": 0, "text": "Strike (press with a direction held)" },
         { "action": "brace_key", "col": 1, "text": "Brace (press toward the blow you expect)" },
         { "icon": "rh_brace", "col": 1, "text": "Brace: hold guard and flick the move stick toward the blow you expect. Settings can make it a button." },
-        { "icon": "rh_vanish", "col": 1, "text": "Vanish: guard and dodge together, then a direction. It is an escape." },
         { "action": "signature", "col": 0, "text": "Big blow" },
         { "icon": "rh_beam", "col": 1, "text": "Beam: hold Energy, hold the strike stick, let go to fire." },
         { "action": "context", "col": 0, "text": "Action (grab, throw: it depends on your stance)" },
+        { "action": "partner_view", "col": 1, "text": "Your partner's strip shows when they need you or do something big. Tap this to swing toward them; the strip stays open until the swing ends." },
         { "action": "mode", "col": 0, "text": "Energy (hold; Settings can make it a toggle)", "text_toggle": "Energy (toggle; Settings can make it hold)" },
         { "action": "guard", "col": 1, "text": "Guard (hold)", "text_toggle": "Guard (toggle)" },
-        { "action": "dodge", "col": 1, "text": "Dodge (tap), sprint (hold)", "text_toggle": "Dodge (tap), sprint (toggle)" },
+        { "action": "dodge", "col": 1, "text": "Dodge (tap), sprint (hold). Sprint off to get away.", "text_toggle": "Dodge (tap), sprint (toggle). Sprint off to get away." },
         { "action": "power", "col": 1, "text": "Power (hold to charge)", "text_toggle": "Power (toggle to charge)" },
         { "action": "specials", "col": 1, "text": "Specials" },
         { "action": "transform", "col": 1, "text": "Transform (when the prompt shows)" },
-        { "action": "escape", "col": 1, "text": "Escape (get out of a fight)" },
         { "action": "pause", "col": 1, "text": "Pause" },
         { "note": "kbd_p2", "col": 1, "text": "Two on one keyboard: P1 has the left keys, P2 the right (I J K L to fly). This page shows yours." }
       ],
@@ -52,7 +51,6 @@
         { "icon": "stance_1", "col": 1, "text": "Guard: hold." },
         { "icon": "touch_hold", "col": 1, "text": "Power: hold to charge." },
         { "icon": "form", "col": 1, "text": "Transform: the button pulses when a form is ready." },
-        { "icon": "stance_3", "col": 1, "text": "Escape: swipe up on Guard." },
         { "icon": "touch_pause", "col": 1, "text": "Pause: the top button." }
       ]
     },

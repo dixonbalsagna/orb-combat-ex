@@ -1,0 +1,123 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 8aead89..4b9d724 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -318781,6 +318781,54 @@
+         "pointer": "/mask2d"
+       }
+     },
++    {
++      "id": "render-collapse-required",
++      "schema": "render-collapse.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/enabled"
++          ],
++          "file": "data/render/collapse.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-collapse-unknown-key",
++      "schema": "render-collapse.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/collapse.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-collapse-enabled-type",
++      "schema": "render-collapse.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/enabled": "yes"
++          },
++          "file": "data/render/collapse.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
+     {
+       "id": "render-see-through-required",
+       "schema": "render-see-through.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 56beb99..db77663 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -463,6 +463,10 @@
+       "match": "data/render/see-through.json",
+       "schema": "render-see-through.schema.json"
+     },
++    {
++      "match": "data/render/collapse.json",
++      "schema": "render-collapse.schema.json"
++    },
+     {
+       "match": "data/render/crater-bands.json",
+       "schema": "render-crater-bands.schema.json"
+diff --git a/tools/schemas/render-collapse.schema.json b/tools/schemas/render-collapse.schema.json
+new file mode 100644
+index 0000000..805cc87
+--- /dev/null
++++ b/tools/schemas/render-collapse.schema.json
+@@ -0,0 +1,23 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-collapse",
++  "title": "render.collapse/1",
++  "description": "data/render/collapse.json: Rendering's switch for a fallen building's collapse (render/core/building_collapse.gd, RenderCollapse). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": {
++    "^_": {}
++  },
++  "additionalProperties": false,
++  "required": [
++    "schema",
++    "enabled"
++  ],
++  "properties": {
++    "schema": {
++      "const": "render.collapse/1"
++    },
++    "enabled": {
++      "type": "boolean"
++    }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 0991c7f..7316723 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -218,6 +218,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "building_collapse",
++      "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
++      "owner": "Rendering (docs/rendering/pending/collapse)",
++      "file": "data/render/collapse.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "crater_bands",
+       "what": "A crater or a trench shows the layers it blasted through (topsoil, earth, then rock) instead of the ground's colours smeared down its walls, and road markings stop at its edge instead of zig-zagging into it.",

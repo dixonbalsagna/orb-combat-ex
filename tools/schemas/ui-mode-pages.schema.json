@@ -81,6 +81,22 @@
                     "text": {
                       "type": "string",
                       "minLength": 1
+                    },
+                    "text_juggle": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "text_waves": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "keys": {
+                      "type": "string",
+                      "pattern": "^prompt\\."
+                    },
+                    "needs": {
+                      "type": "string",
+                      "enum": ["juggle", "charge", "beams"]
                     }
                   }
                 }

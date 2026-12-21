@@ -825,7 +825,6 @@ func _pack() -> void:
 	all.contextHeld = true
 	all.sigHeld = true
 	all.waited = 15
-	all.escape = true
 	all.lightHeld = true
 	all.heavyHeld = true
 	all.mx = 1.0
@@ -833,7 +832,7 @@ func _pack() -> void:
 	var p: int = SimIntent.pack(all)
 	ok(p < (1 << 53) and p >= 0, "pack: the whole record fits the 53 bits")
 	var ua2: SimIntent = SimIntent.unpack(p)
-	ok(ua2.stanceMask == 15 and ua2.contextHeld and ua2.sigHeld and ua2.waited == 15 and ua2.escape and ua2.lightHeld and ua2.heavyHeld and ua2.mx == 1.0 and ua2.my == -1.0, "pack: and every field comes back")
+	ok(ua2.stanceMask == 15 and ua2.contextHeld and ua2.sigHeld and ua2.waited == 15 and ua2.lightHeld and ua2.heavyHeld and ua2.mx == 1.0 and ua2.my == -1.0, "pack: and every field comes back")
 	ok(SimIntent.unpack(1 << 53) == null and SimIntent.unpack((1 << 53) | 5) == null and SimIntent.unpack(-5) == null, "pack: a bit above 52 or a negative is refused")
 	# Applying and clearing.
 	var dst := SimIntent.new()

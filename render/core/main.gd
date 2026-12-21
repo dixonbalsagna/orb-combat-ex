@@ -315,6 +315,10 @@ func _ready() -> void:
 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
+	var cw: String = VfxCollapse.word()
+	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+	if host != null:
+		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
@@ -1372,6 +1376,9 @@ func _on_option_changed(key: String, value) -> void:
 		var rh_fn: String = str(RIGHT_HAND_OPTIONS[key.trim_suffix("_p2")])
 		if host.hub.has_method(rh_fn):
 			host.hub.call(rh_fn, str(value), 1 if key.ends_with("_p2") else 0)
+	elif key == "auto_target" or key == "auto_target_p2":   # UI's Auto-target rows (Controls' set_auto_target; both stick clicks flip the same setting)
+		if host.hub.has_method("set_auto_target"):
+			host.hub.set_auto_target(bool(value), 1 if key.ends_with("_p2") else 0)
 	elif key == "pad_right_stick" or key == "pad_right_stick_p2":   # "Controller has a second stick": the pad that player holds (Controls' set_pad_has_right_stick; the mirror's auto reads it)
 		var rh_dev: int = int(host.hub.slot_pad[1 if key.ends_with("_p2") else 0])
 		if rh_dev >= 0 and host.hub.has_method("set_pad_has_right_stick"):
@@ -1672,6 +1679,17 @@ func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
 
 func lan_building() -> bool:
 	return host.loading() or not _build_queue.is_empty()
+
+
+## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second; Orb's LAN test of d0e047ef,
+## where a big planet's build looked hung): one figure that only rises, the planet's load and the match's own start (SimHost.load_progress) to 0.8,
+## then the stepped build's steps done over those queued (build_share) from 0.8 to 1 while the panes are built (Netcode: a bar that reached 100% and
+## began again at 0 read as the build starting over). -1 when nothing is being built.
+func lan_build_progress() -> float:
+	if host.loading():
+		return 0.8 * clampf(host.load_progress(), 0.0, 1.0)
+	var b: float = build_share()
+	return -1.0 if b < 0.0 else 0.8 + 0.2 * b
 
 
 ## Legal RL-362: a network match plays with Reduce flashing on and locked (UI holds it from Host or Join); the link starts none otherwise.

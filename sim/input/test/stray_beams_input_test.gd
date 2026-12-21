@@ -1,12 +1,11 @@
 extends SceneTree
 ## Headless checks, through the real hub, for the two stray beams of Orb's 9 November play (Encounter's park docs/director/pending/stray-beams/; A-COMBAT-05 and A-COMBAT-11; Controls' acceptance item 6):
-##  1. RT + B at the last tick of its window and one tick after (switches bNoBeam and bNoBeamKeepRt on, tapHold.holdStart 12): from a pad the layout makes RT a charge on its 12th tick (the intent's `charge` bit, tick 11 from the press),
-##     so B pressed 0 to 11 ticks after RT's press is the signature (11 is the last tick of the window) and B 12 ticks after (one tick after) is the heavy, B never beams; and after a brawl has begun with RT still held
-##     (Orb's tick 6617: RT, a blow, B 26 ticks later) B is the heavy. (Encounter's own check feeds intents with no charge bit and counts the window to 12 ticks; a pad cannot reach that last tick.)
+##  1. RT + B is the plain B at every delay (the RT window of bNoBeamKeepRt is retired with the face signature: sig-off-face; Game Design, rulings-2026-12-20.md section 5): RT, then B 0, 1, 11, 12 or 13 ticks later, from a pad, starts no beam,
+##     and after a brawl has begun with RT still held (Orb's tick 6617: RT, a blow, B 26 ticks later) B is the heavy as well.
 ##  2. A stick beam let go of that cannot start (its target is held, so the release waits) is dropped by a face press made after the release (ownMove.dropOnPress): no beam comes, the cue is stick_refused beam replaced;
 ##     with nothing pressed it still fires once the target is free.
-## The fight is idle when RT is pressed (_fresh waits the opening brawl of the GW1a data out), so a clock tick is a live tick and the window is read as written.
-## It needs Encounter's `stray-beams.diff` applied (its brawl.gd window and dropOnPress); on a tree without it the rows marked (fix) fail, which is the control. From the repo root:
+## The fight is idle when RT is pressed (_fresh waits the opening brawl of the GW1a data out).
+## It needs Encounter's `stray-beams.diff` applied (its dropOnPress) and sig-off-face's (the RT window gone); on a tree without them the rows marked (fix) fail, which is the control. From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/stray_beams_input_test.gd
 ## Exit 0 if every check passes.
 
@@ -28,11 +27,10 @@ func _init() -> void:
 	sw["rightStick"] = true
 	sw["signatureRtOnly"] = true
 	sw["bNoBeam"] = true
-	sw["bNoBeamKeepRt"] = true
 	SimInputData.timing["switches"] = sw
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()
-	_window()
+	_retired()
 	_released()
 	SimInputData.pin_switches_off()
 	print("stray_beams_input_test: %d checks, %d failed" % [checks, fails])
@@ -107,20 +105,15 @@ func _rt_b(lead: int, blow_first: bool) -> Dictionary:
 	return seen
 
 
-func _window() -> void:
-	var hs: int = SimInputData.ti(["tapHold", "holdStart"], 12)
-	ok(hs == 12, "window: tapHold.holdStart is 12")
-	# lead 0 is B on RT's own tick: the pad's chord. The press is read the tick after the one it was made on, so `lead` counts ticks from RT's press.
-	for lead in [0, 1, hs - 1]:
+func _retired() -> void:
+	# lead 0 is B on RT's own tick: the pad's chord. The press is read the tick after the one it was made on, so `lead` counts ticks from RT's press. 11 and 12 were the old window's last tick and the one after.
+	for lead in [0, 1, 11, 12, 13]:
 		var s: Dictionary = _rt_b(lead, false)
-		ok(_beam(s), "window: RT, then B %d ticks later (inside the window; %d is its last tick from a pad) is still the signature: %s" % [lead, hs - 1, str(s.keys())])
-	for lead in [hs, hs + 1]:
-		var after: Dictionary = _rt_b(lead, false)
-		ok(not _beam(after), "window: RT, then B %d ticks later (%s) is the heavy, no beam: %s" % [lead, "one tick after the window" if lead == hs else "two after", str(after.keys())])
+		ok(not _beam(s), "retired: RT, then B %d ticks later is the heavy, no beam: %s" % [lead, str(s.keys())])
 	# Orb's 6617: RT, a blow begins a brawl, B 26 ticks after RT while RT is still held
 	var brawl: Dictionary = _rt_b(26, true)
-	ok(brawl.has("brawl_start") or brawl.has("blow"), "window: the setup begins a brawl before B (a blow or brawl_start is seen): %s" % str(brawl.keys()))
-	ok(not _beam(brawl), "window (fix): in a brawl, RT held, B 26 ticks after RT is the heavy: no signature (Orb's 6617): %s" % str(brawl.keys()))
+	ok(brawl.has("brawl_start") or brawl.has("blow"), "retired: the setup begins a brawl before B (a blow or brawl_start is seen): %s" % str(brawl.keys()))
+	ok(not _beam(brawl), "retired: in a brawl, RT held, B 26 ticks after RT is the heavy: no signature (Orb's 6617): %s" % str(brawl.keys()))
 
 
 ## A stage 1 stick hold, let go while the target is held: it waits. `press` (north: Y, east: B, "": nothing) is pressed 8 ticks after the release.

@@ -20,6 +20,9 @@ const IN_D: Array = ["form", "spin", "hue", "spread"]
 
 static var _loaded: bool = false
 static var _on: bool = false
+static var _choice: bool = false      # players may wear their own aura (look.json `choice`): the look's program is warmed at boot for it
+static var _by_slot: Dictionary = {}   # slot -> {profile, packed}: a player's own aura (wear())
+static var _rev: int = 0               # rises whenever what a slot wears changes, so the view sets its shader again
 static var _fighter: String = ""
 static var _worn: String = ""
 static var _packed: Dictionary = {}
@@ -34,6 +37,7 @@ static func warm() -> void:
 	_loaded = true
 	var cfg: Dictionary = _json(DIR + "look.json")
 	_on = bool(cfg.get("enabled", false))
+	_choice = bool(cfg.get("choice", false))
 	_fighter = String(cfg.get("fighter", "PROTAGONIST"))
 	_worn = String(cfg.get("look", ""))
 	var word: String = _word()
@@ -48,6 +52,8 @@ static func warm() -> void:
 ## For the checks: forget what was read, or force a look (`id` "" turns it off).
 static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
 	_loaded = true
+	_choice = false
+	take_off_all()
 	_fighter = fighter
 	_worn = id
 	_packed = pack(_json(DIR + "energy-catalogue.json"), _json(DIR + "presets/%s.json" % id)) if id != "" else {}
@@ -56,12 +62,61 @@ static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
 
 static func reset_for_test() -> void:
 	_loaded = false
+	_choice = false
+	take_off_all()
 	_ladder = []
 
 
+## Whether the look's program is wanted at all: the trial's switch, players' own auras, or someone wearing one.
 static func on() -> bool:
 	warm()
-	return _on
+	return _on or _choice or not _by_slot.is_empty()
+
+
+## The player in `slot` wears a chosen aura: `pattern` a ready-made look's id, `colour` a colour set's id or "" for the pattern's own; a pattern of "" is the fighter's own glow. Held to the limits
+## (VfxAuraChoice). When both players chose the same, the second (slot 1) is drawn told apart. True when the slot wears a look, false when it is the own glow. Call it for each player at each match
+## start, and take_off_all() on leaving.
+static func wear(slot: int, pattern: String, colour: String = "") -> bool:
+	warm()
+	_by_slot[slot] = {"choice": VfxAuraChoice.clean({"pattern": pattern, "colour": colour}), "packed": {}}
+	_dress()
+	return not (_by_slot[slot]["packed"] as Dictionary).is_empty()
+
+
+## Each worn slot's look from its choice (again whenever one changes: the second player's depends on the first's).
+static func _dress() -> void:
+	for slot in _by_slot:
+		var choice: Dictionary = _by_slot[slot]["choice"]
+		var same: bool = slot == 1 and not choice.is_empty() and _by_slot.has(0) and _by_slot[0]["choice"] == choice
+		var look: Dictionary = VfxAuraChoice.profile_of(choice, same)
+		_by_slot[slot]["packed"] = pack(VfxAuraChoice.catalogue(), look) if not look.is_empty() else {}
+	_rev += 1
+
+
+static func take_off(slot: int) -> void:
+	if _by_slot.erase(slot):
+		_dress()
+
+
+static func take_off_all() -> void:
+	if not _by_slot.is_empty():
+		_by_slot.clear()
+		_rev += 1
+
+
+## Whether a slot draws a player's chosen aura (not the trial's look, not the own glow).
+static func chosen(slot: int) -> bool:
+	return _by_slot.has(slot) and not (_by_slot[slot]["packed"] as Dictionary).is_empty()
+
+
+static func rev() -> int:
+	return _rev
+
+
+## What a slot is drawn with: its own, or the trial's.
+static func packed_for(slot: int) -> Dictionary:
+	warm()
+	return _by_slot[slot]["packed"] if chosen(slot) else _packed
 
 
 static func worn() -> String:
@@ -76,7 +131,12 @@ static func packed() -> Dictionary:
 
 ## Whether the fighter in `slot` wears the look (so the old aura is not drawn for him and the energy view is).
 static func looked(S: SimState, slot: int) -> bool:
-	return on() and slot >= 0 and slot < S.fighters.size() and String(S.fighters[slot].id) == _fighter
+	warm()
+	if slot < 0 or slot >= S.fighters.size():
+		return false
+	if _by_slot.has(slot):
+		return chosen(slot)      # a player who chose their own glow has it, whatever the trial's switch says
+	return _on and String(S.fighters[slot].id) == _fighter
 
 
 ## The address word (?look=) or command-line word (--look=), only where the game honours its bypass words (UiHud.bypass_allowed, as the blast heads' word does): never on a public page or in a build players get.

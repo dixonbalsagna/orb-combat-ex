@@ -44,7 +44,8 @@
           "near": { "type": "number", "exclusiveMinimum": 0 },
           "near_secs": { "type": "number", "exclusiveMinimum": 0 },
           "replaces": { "type": "string", "pattern": "^[a-z_]+$" },
-          "unless_open_line": { "type": "boolean" }
+          "unless_open_line": { "type": "boolean" },
+          "unless_line": { "type": "string", "pattern": "^[a-z_]+$" }
         },
         "additionalProperties": false
       }

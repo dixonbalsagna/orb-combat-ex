@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the grab, and the beam until its switch is on (data/fight/horde.json beams); the big blow is not refused. A line with `needs` shows only while that horde switch is on, and `text_juggle` or `text_waves` replace its words with juggling or the host's wave count): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
   "modes": {
     "horde": {
       "refused_actions": [
@@ -16,17 +16,33 @@
           {
             "icon": "plan",
             "col": 0,
-            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win."
+            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win.",
+            "text_waves": "Pile-On: waves of weaker fighters, alone or with a friend. Clear the last wave to win."
           },
           {
             "icon": "auto",
             "col": 0,
-            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying."
+            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying.",
+            "text_juggle": "Hit them. A beaten one goes flying: a light blow pops it up, a heavy blow sends it far."
           },
           {
             "icon": "stance_1",
             "col": 0,
             "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
+          },
+          {
+            "icon": "plan",
+            "col": 0,
+            "needs": "juggle",
+            "keys": "prompt.howto_pile_slam_keys",
+            "text": "Catch a body you sent flying and hit it again. Press the big blow, or strike down, to slam it to the ground."
+          },
+          {
+            "icon": "plan",
+            "col": 0,
+            "needs": "charge",
+            "keys": "prompt.howto_pile_charge_keys",
+            "text": "Hold the strike stick, or the big blow, to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge."
           },
           {
             "icon": "body",
@@ -47,6 +63,13 @@
             "icon": "plan",
             "col": 1,
             "text": "If your friend is down at the end, you both still win."
+          },
+          {
+            "icon": "rh_beam",
+            "col": 1,
+            "needs": "beams",
+            "keys": "prompt.howto_pile_beam_keys",
+            "text": "Hold Energy and flick the strike stick for a blast. Push and hold it to charge a beam, then let go. The longer the hold, the bigger the beam. A beam costs Charge and never hits your partner."
           }
         ]
       }

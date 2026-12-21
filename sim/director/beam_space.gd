@@ -217,8 +217,8 @@ static func fire(S: SimState, A, st: int) -> void:
 ## here: with the trial on the signature is marked and its choice goes on (in a brawl, a blow), and aiWaits starts the hold as soon as
 ## it can, as a player has to. True when marked; false with the trial off, where the old press goes as before.
 static func aiLater(S: SimState, f) -> bool:
-	if not on():
-		return false
+	if not on() and not DirBeamMove.stickOnly():
+		return false   # (stickOnly: never the face press either, trial or not)
 	if _g(f, AI) == 0:
 		_s(f, AI, 1)
 		SimEvents.feed(S, f.name + " HOLDS ITS BEAM", "it can't start its beam's hold now: it fights on and starts it once it can")
@@ -228,7 +228,7 @@ static func aiLater(S: SimState, f) -> bool:
 ## Each tick of the computer's input, after its hold (DirAI.aiInput): a signature that waits (aiLater) starts its hold once it can,
 ## out of a brawl. True when the hold starts this tick.
 static func aiWaits(S: SimState, f, i) -> bool:
-	if not on() or _g(f, AI) == 0 or DirBrawl.inBrawl(S, f):
+	if (not on() and not DirBeamMove.stickOnly()) or _g(f, AI) == 0 or DirBrawl.inBrawl(S, f):
 		return false
 	return DirBeamMove.aiStart(S, f, i)   # (its hold starting clears the mark: aiStarted)
 

@@ -1,0 +1,19 @@
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index 9e60f356f..dea029de6 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -1903,6 +1903,14 @@
+                     "minimum": 0,
+                     "maximum": 1
+                   }
++                },
++                "stickOnly": {
++                  "type": "boolean"
++                },
++                "lastStandCover": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 100
+                 }
+               }
+             },

@@ -66,10 +66,6 @@
           "label": "[Špééçíáĺš]"
         },
         {
-          "action": "escape",
-          "label": "[Éšçápé]"
-        },
-        {
           "action": "transform",
           "label": "[Ţŕááñšfööŕm]",
           "only_when_avail": true
@@ -134,10 +130,6 @@
             "special3"
           ],
           "label": "[Špééçíáĺš]"
-        },
-        {
-          "action": "escape",
-          "label": "[Éšçápé]"
         },
         {
           "action": "transform",
@@ -205,10 +197,6 @@
           "label": "[Špééçíáĺš]"
         },
         {
-          "action": "escape",
-          "label": "[Éšçápé]"
-        },
-        {
           "action": "transform",
           "label": "[Ţŕááñšfööŕm]",
           "only_when_avail": true
@@ -272,10 +260,6 @@
             "special3"
           ],
           "label": "[Špééçíáĺš]"
-        },
-        {
-          "action": "escape",
-          "label": "[Éšçápé]"
         },
         {
           "action": "transform",
@@ -345,10 +329,6 @@
           "label": "[Špééçíáĺš]"
         },
         {
-          "action": "escape",
-          "label": "[Éšçápé]"
-        },
-        {
           "action": "transform",
           "label": "[Ţŕááñšfööŕm]",
           "only_when_avail": true
@@ -387,10 +367,6 @@
         {
           "action": "context",
           "label": "[Åçţíöñ]"
-        },
-        {
-          "action": "escape",
-          "label": "[Éšçápé]"
         },
         {
           "action": "transform",

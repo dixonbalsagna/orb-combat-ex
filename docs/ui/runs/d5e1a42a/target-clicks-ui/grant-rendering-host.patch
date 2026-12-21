@@ -1,0 +1,12 @@
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1287,6 +1287,9 @@
+ 		var rh_fn: String = str(RIGHT_HAND_OPTIONS[key.trim_suffix("_p2")])
+ 		if host.hub.has_method(rh_fn):
+ 			host.hub.call(rh_fn, str(value), 1 if key.ends_with("_p2") else 0)
++	elif key == "auto_target" or key == "auto_target_p2":   # UI's Auto-target rows (Controls' set_auto_target; both stick clicks flip the same setting)
++		if host.hub.has_method("set_auto_target"):
++			host.hub.set_auto_target(bool(value), 1 if key.ends_with("_p2") else 0)
+ 	elif key == "pad_right_stick" or key == "pad_right_stick_p2":   # "Controller has a second stick": the pad that player holds (Controls' set_pad_has_right_stick; the mirror's auto reads it)
+ 		var rh_dev: int = int(host.hub.slot_pad[1 if key.ends_with("_p2") else 0])
+ 		if rh_dev >= 0 and host.hub.has_method("set_pad_has_right_stick"):

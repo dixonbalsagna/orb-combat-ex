@@ -471,27 +471,7 @@ func _zero() -> void:
 			bt = t
 		lb.consumed()
 	ok(bt == 20, "settle 0: the flick brace goes out on its crossing tick (%d)" % bt)
-	# the vanish: a direction already out at the second press resolves at once; with none it still waits the settle
-	var vt: int = _vanish_tick(true)
-	var vn: int = _vanish_tick(false)
-	ok(vt == 10 and vn == 12, "quick vanish: stick already out at the second press: that tick (%d); no stick: the settle, 2 later (%d)" % [vt, vn])
 	_set_settle(1)
-
-
-func _vanish_tick(stick_out: bool) -> int:
-	var l: SimLayout = SimLayout.new(SimInputData.preset("arena"))
-	var got: int = -1
-	for t in range(40):
-		if stick_out and t >= 4:
-			l.axis("pad:ls", 1.0, 0.0)
-		if t == 9:
-			l.press("pad:lb")
-		if t == 10:
-			l.analog("pad:lt", 1.0)
-		if l.build().escape and got < 0:
-			got = t
-		l.consumed()
-	return got
 
 
 ## The audit's gap 2: a stick press the game did not answer tells its pad (switches.hapticRefused), unless the director said it started.

@@ -56,6 +56,7 @@ var _ready_told: bool = false
 var VARIANT: int = 0                # a different run of a fixed scene: the pair set down VARIANT x 450 units further along the world (the page's start option)
 var _shown_due: bool = false     # a tick was drawn last frame: its step() resolves now
 const LOAD_LIMIT_MS: int = 240000   # a gen 2 planet loads in pieces after start_match: the most the hook waits for it before it reports the error
+var _net_side: int = -1          # Netcode's two-sided capture: the page's net=host (0) or net=join (1), -1 without (_start_net)
 var _pend: Dictionary = {}       # begin()'s arguments while the planet loads: what _finish_begin() sets up once it is made
 var _load_since: int = 0         # when the wait began (Time.get_ticks_msec)
 var _pads: Array = []            # the Pile-On scenes' pads, one a player (PadMix)
@@ -130,12 +131,34 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
 	if PILEON.has(sc):
 		su = _pileon_setup(sc, seed if seed != 0 else SEED)
 		err = _pileon_state()
+	_net_side = ["host", "join"].find(_page_kv("net"))   # Netcode's two-sided capture (_start_net)
+	if _page_kv("net") != "":
+		if _net_side < 0 or sc != "plain":
+			err = "net=%s plays only as net=host or net=join, with the plain scene (the others write into the sim, which the far game would not have)" % _page_kv("net")
+			_net_side = -1
+		else:
+			ai_set = {"p1": false, "p2": false}   # both fighters are the AI sent as presses (NetLan.capture), not the sim's own
+			su["v2"] = [true, true]               # ... which the AI driver needs
 	_stage_opening(sc)
 	main.start_match(seed if seed != 0 else SEED, ai_set, su)   # its own setup: no intro, not filed; empty unless a film word is in the address
-	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai}
+	_pend = {"sc": sc, "reduced": reduced, "skip": skip, "err": err, "ai": ai, "seed": seed if seed != 0 else SEED}
 	_load_since = Time.get_ticks_msec()
 	if not _loading():   # a gen 1 world is made whole by start_match: set up at once, as it always was
 		_finish_begin()
+
+
+## Netcode's two-sided capture (docs/net/plans/online-webrtc.md section 4; Tools' friend-copy-plan section 3, row 12): with the page's
+## net=host|join and ping=<profile> (a NetLoopback profile; p80j when none), this match plays over a simulated network to a second game in
+## this program (NetLan.capture), and the clip is one side's screen with the friend's presses arriving late and the game rolling back.
+## Only with `plain`, both fighters the AI sent as presses. The reach into net/ is in render/tools/flash_capture_net.gd, a file no desktop package carries (this file is packed
+## everywhere, so it names no res://net path: Legal RL-374 (1)); a build without that file or without net/ says so in `error`.
+const NET_STEP := "res://render/tools/flash_capture_net.gd"
+
+
+func _start_net(side: int, profile: String, seed_: int) -> String:
+	if not ResourceLoader.exists(NET_STEP):
+		return "net= needs a build that packs net/"
+	return load(NET_STEP).start(main.host, side, profile, seed_)
 
 
 ## Whether the match is still being made: the sim's planet load and the panes' pieces (main.frame steps both and runs no tick meanwhile).
@@ -158,6 +181,7 @@ func _finish_begin() -> void:
 	var skip: int = _pend["skip"]
 	var err: String = _pend["err"]
 	var ai: Array = _pend["ai"]
+	var net_seed: int = int(_pend.get("seed", SEED))
 	var host: SimHost = main.host
 	_pend = {}
 	# Camera's travel budget (off by default): the page's `budget=1`, set by tools/flash/run-pixels.mjs --budget, so a run with and without it is the same sim
@@ -206,6 +230,13 @@ func _finish_begin() -> void:
 		main.set("film_cam", _closed_houses)
 		main.film_shake = true
 		applied["scenery"] = true
+	if _net_side >= 0:
+		var ping: String = _page_kv("ping") if _page_kv("ping") != "" else "p80j"
+		var why: String = _start_net(_net_side, ping, net_seed)
+		if why != "":
+			err = why
+		else:
+			applied["net"] = "%s %s" % ["host" if _net_side == 0 else "join", ping]
 	JavaScriptBridge.eval("window.__flashcap.switches = %s;" % JSON.stringify(applied), true)
 	main.started = true              # the demo's prompt is not part of a worst case
 	if _page_flag("nohud"):          # clip kit: the HUD layer and the take-over prompt hidden: a picture of the world and the fighters (film only; the sim is untouched)

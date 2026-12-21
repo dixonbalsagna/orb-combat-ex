@@ -1,5 +1,7 @@
 # Remap data, presets and schemas for Tools (ADR 0008)
 
+**Escape is retired (2026-12-19, rulings-2026-12-19 section 8.1).** The input record has no `escape` field, no control sends it and no layout binds it: getting away is holding dodge and flying off. What this page says about an Escape control, its bit or its swipe is history.
+
 Owner: Controls and Game Feel. Audience: Tools and Pipeline. Date: 2026-09-30. Status: proposal; **no files are created in `data/input/` yet**, so CI's data job is not affected. This page supersedes `feel-schema.md` (its hit-stop, hold and stick values carry over into `timing.json` below). The scheme itself is in [input-scheme.md](input-scheme.md).
 
 Conventions (from `tools/schemas/*.schema.json`): JSON Schema 2020-12, `$id` `meridian/<name>`, an integer `schema` constant, closed objects except underscore keys, folder map entry in `tools/validate.js --list`.

@@ -284,12 +284,17 @@ func _beamStop() -> void:
 	var was = fc.get("stationary", false)
 	fc["stationary"] = true   # the shooter stays put: the beam runs level, along the ground
 	var fired: bool = false
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top, at his rival (sig-off-face)
 	for k in range(300):
 		var h := SimIntent.new()
-		if k == 0:
-			h.sig = true
-			h.stanceMask = 4   # the charging stance: B is the signature (beam_front_check's _fire)
-			h.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+		if k <= hold:
+			h.rsStart = k == 0
+			h.rsHeld = k < hold
+			h.rsRelease = k == hold
+			h.rsMask = DirStick.RB
+			h.stanceMask = DirStick.RB
+			h.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, R.x) >= 0.0 else SimStrikeRead.LEFT
+			h.rsAim = DirBeamSpace.sectorTo(S, A, R)
 		_step(S, h)
 		warned = warned or DirOutside._g(D, DirOutside.O_WARN) != 0
 		fired = fired or not S.beams.is_empty()

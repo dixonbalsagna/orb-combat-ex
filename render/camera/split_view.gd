@@ -35,6 +35,8 @@ var _panel_vp: SubViewport = null     # the inset pane's viewport, made when the
 var _panel_rect: TextureRect          # the strip
 var _panel_mat: ShaderMaterial
 var _panel_frames: int = 0            # frames the current panel has been drawn (a still strip is drawn twice, then frozen)
+const PartnerView := preload("res://render/camera/partner_view.gd")
+var partner: Control = null           # the partner's picture on each half (Orb's D-pad Up; partner_view.gd, GD rulings-2026-12-19 9.6)
 var _host_ticks: int = -1
 var _host_seed: int = -1
 var _attached: bool = false
@@ -86,6 +88,9 @@ func _ready() -> void:
 	_panel_rect.material = _panel_mat
 	_panel_rect.visible = false
 	add_child(_panel_rect)
+	partner = PartnerView.new()
+	partner.view = self
+	add_child(partner)   # above the panes and the strip, below the HUD
 	resized.connect(_on_resized)
 
 
@@ -329,6 +334,13 @@ func set_launch_follow(v: String) -> void:
 		main.split_rig.launch_follow = v
 
 
+## Orb's D-pad Up (GD rulings-2026-12-19 9.7), for Controls: a tap shows both players the other's picture for a few seconds. It does nothing with the switch off (data/camera/swing.json pieces.partnerView)
+## or while the split is merged. It never reaches the sim.
+func partner_tap() -> void:
+	if partner != null:
+		partner.tap()
+
+
 ## The panel cut-in (Orb's pick B): "full", "still" (a frozen strip) or "off". Reduced motion means still. Option name
 ## for UI: `camera_panels`, a choice of full, still and off, default full.
 func set_panel_mode(v: String) -> void:
@@ -451,6 +463,8 @@ func _on_ticked(n: int) -> void:
 	if n < _host_ticks or int(h.seed) != _host_seed:
 		shake_a.reset(int(h.seed), "camera")
 		shake_b.reset(int(h.seed))
+		if partner != null:
+			partner.reset()
 		_host_seed = int(h.seed)
 	_host_ticks = n
 	if h.get("vfx") != null and h.vfx.get("flashes") != null:
@@ -551,3 +565,5 @@ func present(fr: SplitFrame) -> void:
 	_mat.set_shader_parameter("active0", 1.0 if fr.shows(0) else 0.0)
 	_mat.set_shader_parameter("active1", 1.0 if (fr.shows(1) and v1 != null) else 0.0)
 	_present_panel(fr)
+	if partner != null and main != null and main.split_rig != null:
+		partner.update(fr, float(main.split_rig.time), CamPlaces.piece("partnerView"), flash_reduced or reduced_motion)

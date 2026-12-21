@@ -25,7 +25,7 @@
     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
     "partnerInset": false,
     "_partnerInset": "off on main; the partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): online and on LAN, your partner's big moments in the strip, the camera's scoring, holding back, hold and shot",
-    "layoutCalmNormal": false,
+    "layoutCalmNormal": false, "partnerView": false, "_partnerView": "off on main; the partner's picture (render/camera/partner_view.gd; GD rulings-2026-12-19 9.7): a small inset of your partner's view on your half of the split, on a tap of Up",
     "_layoutCalmNormal": "off on main; layout-calm-normal (docs/camera/pending/layout-calm-normal): in a Pile-On with Reduce flashing off, the layout changes at most once a second too, as reducedLayoutCalm does with it on (it acts only where reducedLayoutCalm is on); never in a one-on-one"
   },
   "_pieces": "the camera Orb played on 9 November (A-CAMERA-01), each on at a plain start: the swing with the turning world (docs/camera/swing-view.md), the peak launch shot, the launch director (docs/camera/launch-director.md), the close brawl, the readable size, the follow-through and the flight reveal. Until A-CAMERA-01 they rode on the tile-ground start word. swingView and peakLaunch also need the globe ground drawn (render/core/main.gd): the peak shot's widest view needs the globe, so on the flat ground they stay off whatever this says",

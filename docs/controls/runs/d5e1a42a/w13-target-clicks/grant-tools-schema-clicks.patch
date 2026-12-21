@@ -1,0 +1,86 @@
+diff --git a/tools/schemas/input-layouts.schema.json b/tools/schemas/input-layouts.schema.json
+index 432da675..82baef77 100644
+--- a/tools/schemas/input-layouts.schema.json
++++ b/tools/schemas/input-layouts.schema.json
+@@ -191,6 +191,48 @@
+             },
+             "description": "Parked bindings of the right-hand attacks (strike, strike_mirror, strike_key): joined to `bindings` only while timing.json switches.rightStick is on (sim/input/input_data.gd)."
+           },
++          "tauntBindings": {
++            "type": "array",
++            "description": "The three taunts (D-pad Left, Right, Down; keys), joined to `bindings` only while timing.json switches.dpadTaunts is on. Two controls: Back held and a direction, for a pad that strikes on the D-pad.",
++            "items": {
++              "type": "object",
++              "required": ["controls", "action"],
++              "properties": {
++                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
++                "action": {"enum": ["taunt_1", "taunt_2", "taunt_3"]}
++              },
++              "additionalProperties": false,
++              "patternProperties": {"^_": true}
++            }
++          },
++          "viewBindings": {
++            "type": "array",
++            "description": "The partner view (D-pad Up; a key), joined only while switches.partnerView is on.",
++            "items": {
++              "type": "object",
++              "required": ["controls", "action"],
++              "properties": {
++                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
++                "action": {"enum": ["partner_view"]}
++              },
++              "additionalProperties": false,
++              "patternProperties": {"^_": true}
++            }
++          },
++          "clickBindings": {
++            "type": "array",
++            "description": "The stick clicks (and a key for the two the keyboards' targetBindings do not have): target actions, or target_auto on two controls pressed together. Joined to `bindings` only while timing.json switches.targetClicks is on (sim/input/input_data.gd).",
++            "items": {
++              "type": "object",
++              "required": ["controls", "action"],
++              "properties": {
++                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
++                "action": {"enum": ["target_prev", "target_next", "target_partner", "target_call", "target_nearest", "target_auto"]}
++              },
++              "additionalProperties": false,
++              "patternProperties": {"^_": true}
++            }
++          },
+           "targetBindings": {
+             "type": "array",
+             "description": "The four target actions (target_prev, target_next, target_partner, target_call), one control each, or two held together (a pad that strikes on the D-pad gives the four to its Back button and a direction): joined to `bindings` only while timing.json switches.targetActions is on (sim/input/input_data.gd; docs/controls/target-actions.md).",
+diff --git a/tools/schemas/input-timing.schema.json b/tools/schemas/input-timing.schema.json
+index 0d4c1237..a9179144 100644
+--- a/tools/schemas/input-timing.schema.json
++++ b/tools/schemas/input-timing.schema.json
+@@ -1081,6 +1081,18 @@
+           "type": "boolean",
+           "description": "The four target actions (previous target, next target, partner, call) are bound: each preset's targetBindings (the D-pad on a pad, keys on the keyboards) are joined to its bindings, and a press of one is an edge the hub reports (SimInputHub.target_actions_of). The D-pad mirror of the strike stick keeps its priority. The input record carries a press as a 3-bit command (SimIntent.targetCmd) only once the park's target-record patch is in, and nothing in the sim reads it yet (docs/controls/target-actions.md). Off."
+         },
++        "targetClicks": {
++          "type": "boolean",
++          "description": "The stick clicks (docs/controls/target-actions.md): each preset's clickBindings (L3 next target, R3 nearest, both clicks auto-target on or off; a key each on the keyboards) are joined to its bindings, and no stick click is Escape. Nothing in the sim reads the commands yet. Off."
++        },
++        "dpadTaunts": {
++          "type": "boolean",
++          "description": "D-pad Left, Right and Down (and three keys) are three taunts: each preset's tauntBindings are joined, and a press is the record's special 4, 5 or 6. The sim must treat those as taunts before this is switched on. Off."
++        },
++        "partnerView": {
++          "type": "boolean",
++          "description": "D-pad Up (and a key) is the partner view: each preset's viewBindings are joined, and the hub reports a tap or a hold for the camera (SimInputHub.take_view_events). Never in the record. Off."
++        },
+         "hapticStages": {
+           "type": "boolean",
+           "description": "The charge rumble from the director's stages (docs/controls/stage-pulses.md; needs hapticLadder and rightStick): a pulse at every stage of Encounter's stick_stage cue (a base fighter's two stages are two pulses, the last the thud), and the hub's own three rungs step aside. Flip with beam-move and strike-stages: with them off no cue comes and a hold is silent. Off."
+@@ -1639,7 +1651,8 @@
+       "type": "object",
+       "description": "The four target actions (switches.targetActions; docs/controls/target-actions.md).",
+       "properties": {
+-        "keepStickTicks": {"type": "integer", "minimum": 0, "maximum": 30, "description": "A press of a target action from a pad keeps the move stick last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter) (6)."}
++        "keepStickTicks": {"type": "integer", "minimum": 0, "maximum": 30, "description": "A press of a target action from a pad keeps the move stick last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter) (6)."},
++        "clickStickMax": {"type": "number", "minimum": 0, "maximum": 1, "description": "The attack stick's own click is nothing while that stick is pushed further than this: a hard flick clicks the stick (0.35)."}
+       },
+       "additionalProperties": false,
+       "patternProperties": {"^_": true}

@@ -67,6 +67,11 @@ static func words(rule: Dictionary, name: String, side: int) -> String:
 func offer(id: String, text: String, rule: Dictionary) -> void:
 	if not enabled:
 		return
+	if rule.has("unless_line"):
+		var said: String = str(rule["unless_line"]) + id.substr(id.rfind("."))   # the same fighter's line of that kind is up: the knock-out is not said twice
+		for l in lines:
+			if l != null and str(l["id"]) == said:
+				return
 	var secs: float = float(rule.get("secs", 1.0))
 	if rule.has("near") and _last.has(id) and _t - float(_last[id]) < float(rule["near"]):
 		secs = float(rule.get("near_secs", secs))

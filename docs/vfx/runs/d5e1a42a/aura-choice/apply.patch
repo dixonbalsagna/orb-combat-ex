@@ -1,0 +1,784 @@
+diff --git a/data/look/look.json b/data/look/look.json
+index da7d6eb..0010afc 100644
+--- a/data/look/look.json
++++ b/data/look/look.json
+@@ -1,7 +1,10 @@
+ {
+  "version": 1,
+- "_note": "L3, the one-aura trial (docs/vfx/look-l3.md): the switch look_profiles, off on main. fighter: the roster id that wears the look; look: the preset in data/look/presets/ he wears (a page word ?look=<id> overrides it for comparisons).",
++ "_note": "L3, the one-aura trial (docs/vfx/look-l3.md): the switch look_profiles, off on main. fighter: the roster id that wears the look; look: the preset in data/look/presets/ he wears (a page word ?look=<id> overrides it for comparisons). choice: players may wear their own aura (docs/vfx/aura-choice.md): true warms the look's shader at boot. patterns: the presets a player may choose. partner: the colour the second player gets when both chose the same and the look has one colour.",
+  "enabled": false,
++ "choice": true,
++ "patterns": ["blue_jump_sparks", "black_plasma_waves", "golden_cloud_atom_rain", "orb_first_find"],
++ "partner": {"azure": "gold", "gold": "azure", "viridian": "violet", "violet": "viridian", "anomaly": "azure"},
+  "fighter": "PROTAGONIST",
+  "look": "orb_first_find"
+ }
+diff --git a/render/vfx/look/aura_choice.gd b/render/vfx/look/aura_choice.gd
+new file mode 100644
+index 0000000..4ff2c03
+--- /dev/null
++++ b/render/vfx/look/aura_choice.gd
+@@ -0,0 +1,132 @@
++class_name VfxAuraChoice
++extends RefCounted
++## A player's own aura (Orb, LAN playtest of 2026-12-20; docs/vfx/aura-choice.md): a pattern (a ready-made look's id) and a colour (a colour set's id), or {} for the fighter's own glow. clean() is the one
++## door for what a saved file or the other player says; profile_of() makes the look it stands for, inside the limits. Drawing only: nothing here is read by the sim or enters a hash.
++
++static var _cat: Dictionary = {}
++static var _limits: Dictionary = {}
++static var _switch: Dictionary = {}
++
++
++static func catalogue() -> Dictionary:
++	if _cat.is_empty():
++		_cat = VfxFindMaker.load_json("energy-catalogue.json")
++	return _cat
++
++
++static func limits() -> Dictionary:
++	if _limits.is_empty():
++		_limits = VfxFindMaker.load_json("energy-limits.json")
++	return _limits
++
++
++static func _data() -> Dictionary:
++	if _switch.is_empty():
++		_switch = VfxFindMaker.load_json("look.json")
++	return _switch
++
++
++## The patterns a player may choose, in the order to list them.
++static func patterns() -> PackedStringArray:
++	return PackedStringArray(_data().get("patterns", []))
++
++
++## The colours a player may choose, in the order to list them. "" (the pattern's own colours) is always allowed besides.
++static func colours() -> PackedStringArray:
++	var out := PackedStringArray()
++	for e in catalogue().get("palettes", []):
++		out.append(String(e["id"]))
++	return out
++
++
++## Anything in; {} (the fighter's own glow) or {"pattern", "colour"} with ids this game has out. An unknown pattern is the own glow, an unknown colour is the pattern's own colours. This is what is
++## saved for the match and sent to the other player.
++static func clean(choice) -> Dictionary:
++	if not choice is Dictionary:
++		return {}
++	var pattern = choice.get("pattern")
++	if not (pattern is String and patterns().has(pattern)):
++		return {}
++	var colour = choice.get("colour")
++	return {"pattern": String(pattern), "colour": String(colour) if colour is String and colours().has(colour) else ""}
++
++
++## The look a choice stands for, or {} for the own glow. `second`: the other player wears the same choice, so this one is told apart (Game Design, 2026-12-09): the look's first two colours change
++## places; where it has only one, that colour gives way to its partner (look.json `partner`), so the two always differ.
++static func profile_of(choice, second: bool = false) -> Dictionary:
++	var c: Dictionary = clean(choice)
++	if c.is_empty():
++		return {}
++	var look: Dictionary = VfxFindMaker.load_json("presets/%s.json" % c["pattern"])
++	var layers: Array = look.get("parts", {}).get("energy", {}).get("layers", [])
++	if layers.is_empty():
++		return {}
++	if c["colour"] != "":
++		for layer in layers:
++			layer["palette"] = c["colour"]
++	if second:
++		var first: String = String(layers[0].get("palette", ""))
++		var other: String = String(layers[1].get("palette", "")) if layers.size() > 1 else first
++		if other == first:
++			other = String(_data().get("partner", {}).get(first, first))
++		for layer in layers:
++			var p: String = String(layer.get("palette", ""))
++			if p == first:
++				layer["palette"] = other
++			elif p == other:
++				layer["palette"] = first
++	return read(look)
++
++
++## A look held to the data limits (data/look/energy-limits.json), or {} when there is nothing to draw: at most `maxLayers` layers, catalogue ids (an unknown one draws the default), a seed of 1 to
++## 65,535, every slider inside its range, and a layer past the cost left out. The red rule and the rest are the shader's (energy_core.gdshaderinc).
++static func read(v) -> Dictionary:
++	if not v is Dictionary:
++		return {}
++	var parts = v.get("parts")
++	var energy = parts.get("energy") if parts is Dictionary else null
++	var layers = energy.get("layers") if energy is Dictionary else null
++	if not layers is Array:
++		return {}
++	var cat: Dictionary = catalogue()
++	var most: float = float(limits().get("cost", {}).get("max", 120))
++	var out: Array = []
++	var spent: float = 0.0
++	for raw in layers:
++		if out.size() >= int(limits().get("maxLayers", 5)):
++			break
++		if not raw is Dictionary:
++			continue
++		var layer: Dictionary = {}
++		for k in VfxFindMaker.KINDS:
++			layer[k] = _id_of(cat, VfxFindMaker.KINDS[k], raw.get(k), String(cat.get("defaults", {}).get(k, "")))
++		layer["seed"] = clampi(int(floor(minf(absf(_num(raw.get("seed"), 1.0)), 65535.0))), 1, 65535)
++		var given = raw.get("sliders")
++		var sliders: Dictionary = {}
++		for s in cat.get("sliders", []):
++			var x: float = _num(given.get(String(s["id"])) if given is Dictionary else null, float(s["def"]))
++			sliders[String(s["id"])] = clampf(VfxFindMaker._round3(clampf(x, float(s["min"]), float(s["max"]))), float(s["min"]), float(s["max"]))
++		layer["sliders"] = sliders
++		var cost: float = VfxFindMaker.layer_cost(layer, limits())
++		if spent + cost > most:
++			continue
++		spent += cost
++		out.append(layer)
++	if out.is_empty():
++		return {}
++	return {"schema": "look.profile/1", "id": "lp_00000000", "fighter": "*",
++		"parts": {"energy": {"v": 1, "trail": VfxFindMaker._round3(clampf(_num(energy.get("trail"), 0.0), 0.0, 1.0)), "layers": out}}}
++
++
++static func _num(x, other: float) -> float:
++	if (x is float or x is int) and is_finite(float(x)):
++		return float(x)
++	return other
++
++
++static func _id_of(cat: Dictionary, kind: String, id, other: String) -> String:
++	if id is String:
++		for e in cat.get(kind, []):
++			if String(e.get("id", "")) == id:
++				return id
++	return other
+diff --git a/render/vfx/look/aura_choice.gd.uid b/render/vfx/look/aura_choice.gd.uid
+new file mode 100644
+index 0000000..3cc2e04
+--- /dev/null
++++ b/render/vfx/look/aura_choice.gd.uid
+@@ -0,0 +1 @@
++uid://cl4s668eps013
+diff --git a/render/vfx/look/aura_preview.gd b/render/vfx/look/aura_preview.gd
+new file mode 100644
+index 0000000..85e5367
+--- /dev/null
++++ b/render/vfx/look/aura_preview.gd
+@@ -0,0 +1,101 @@
++class_name VfxAuraPreview
++extends Control
++## A player's aura shown in a menu (docs/vfx/aura-choice.md): a standing figure in outline with the chosen look round it, drawn by the same energy code and the same limits as the match. UI places it
++## and calls show_choice(); it sizes itself to the rectangle it is given. Its clock is the wall's (a menu is not the sim). Drawing only.
++
++const SHADER: String = "res://render/vfx/look/shaders/aura_preview.gdshader"
++const VIEW := Vector2(120.0, 130.0)     # world units shown: a fighter is about 80 tall
++const FEET: float = 16.0                # and the feet this far above the bottom edge
++## The figure: ten capsules (a.x, a.y, b.x, b.y, radius), world units from between the feet, y up.
++const FIGURE: Array = [
++	[0.0, 71.0, 0.0, 73.0, 7.0], [0.0, 58.0, 0.0, 48.0, 9.0], [0.0, 45.0, 0.0, 39.0, 7.5],
++	[-9.0, 58.0, -16.0, 45.0, 3.6], [-16.0, 45.0, -17.0, 33.0, 3.0], [9.0, 58.0, 16.0, 45.0, 3.6], [16.0, 45.0, 17.0, 33.0, 3.0],
++	[-5.0, 38.0, -9.0, 4.0, 4.6], [5.0, 38.0, 9.0, 4.0, 4.6], [0.0, 62.0, 0.0, 66.0, 4.0]]
++
++## Set from the player's "Reduced motion" option: the look holds still as it does in a match.
++var reduced_motion: bool = false
++## The glow round the figure when the choice is the fighter's own ({}): UI passes the fighter's aura colour.
++var own_colour: Color = Color(0.56, 0.84, 1.0)
++
++var _mat := ShaderMaterial.new()
++var _glow := ColorRect.new()
++var _figure := Control.new()
++var _packed: Dictionary = {}
++var _clock: float = 0.0
++
++
++func _init() -> void:
++	clip_contents = true
++	mouse_filter = Control.MOUSE_FILTER_IGNORE
++	_mat.shader = load(SHADER)
++	_glow.material = _mat
++	for c in [_glow, _figure]:
++		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
++		add_child(c)
++	_figure.draw.connect(_draw_figure)
++	var seg := PackedVector4Array()
++	var rad := PackedFloat32Array()
++	for k in FIGURE:
++		seg.append(Vector4(k[0], k[1], k[2], k[3]))
++		rad.append(k[4])
++	_mat.set_shader_parameter("seg", seg)
++	_mat.set_shader_parameter("rad", rad)
++	show_choice({})
++
++
++## The choice to show ({} or {"pattern", "colour"}; anything else is read as VfxAuraChoice.clean reads it). `second`: as the second player wearing the same choice is drawn.
++func show_choice(choice, second: bool = false) -> void:
++	var look: Dictionary = VfxAuraChoice.profile_of(choice, second)
++	_packed = VfxLookProfile.pack(VfxAuraChoice.catalogue(), look)      # {} packs as no layers: the own glow
++	VfxEnergyView._apply_look(_mat, _packed)
++
++
++## World units to pixels at this size, and where the point between the feet lands.
++static func fit(area: Vector2) -> Dictionary:
++	var k: float = minf(area.x / VIEW.x, area.y / VIEW.y)
++	return {"scale": k, "feet": Vector2(area.x * 0.5, area.y - FEET * k - (area.y - VIEW.y * k) * 0.5)}
++
++
++func _process(delta: float) -> void:
++	if not is_visible_in_tree():
++		return
++	_clock = fmod(_clock + delta, 3600.0)
++	update_look()
++
++
++## Sets the shader for this size and moment.
++func update_look() -> void:
++	_glow.size = size
++	_figure.size = size
++	var f: Dictionary = fit(size)
++	var q: Dictionary = VfxLookProfile.detail(VfxLook.Q_HIGH)
++	var own: bool = int(_packed.get("count", 0)) == 0
++	_mat.set_shader_parameter("feet", f["feet"])
++	_mat.set_shader_parameter("area", size)
++	_mat.set_shader_parameter("ppu", f["scale"])
++	_mat.set_shader_parameter("uTime", _clock)
++	_mat.set_shader_parameter("uOctaves", int(q["octaves"]))
++	_mat.set_shader_parameter("uEchoOct", int(q["echo_oct"]))
++	_mat.set_shader_parameter("uFill", float(q["fill"]))
++	_mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) and not reduced_motion else 0.0)
++	_mat.set_shader_parameter("uCalm", 1.0 if reduced_motion else 0.0)
++	_mat.set_shader_parameter("uNoRed", 1.0)
++	_mat.set_shader_parameter("layers_max", float(q["layers"]))
++	_mat.set_shader_parameter("halo_col", Vector3(own_colour.r, own_colour.g, own_colour.b) if own else _packed.get("lead", Vector3.ZERO))
++	_mat.set_shader_parameter("halo_k", 0.55 if own else float(q["halo"]))
++	_mat.set_shader_parameter("halo_px", float(q["halo_px"]) * (2.5 if own else 1.0))
++	_figure.queue_redraw()
++
++
++func _draw_figure() -> void:
++	var f: Dictionary = fit(size)
++	var k: float = f["scale"]
++	var feet: Vector2 = f["feet"]
++	for pass_ in [[1.2, Color(0.55, 0.6, 0.72)], [0.0, Color(0.09, 0.1, 0.15)]]:      # a light rim, then the dark body over it
++		for c in FIGURE:
++			var a: Vector2 = feet + Vector2(c[0], -c[1]) * k
++			var b: Vector2 = feet + Vector2(c[2], -c[3]) * k
++			var r: float = (float(c[4]) + float(pass_[0])) * k
++			_figure.draw_line(a, b, pass_[1], 2.0 * r, true)
++			_figure.draw_circle(a, r, pass_[1])
++			_figure.draw_circle(b, r, pass_[1])
+diff --git a/render/vfx/look/aura_preview.gd.uid b/render/vfx/look/aura_preview.gd.uid
+new file mode 100644
+index 0000000..e357c26
+--- /dev/null
++++ b/render/vfx/look/aura_preview.gd.uid
+@@ -0,0 +1 @@
++uid://bohkls186bevd
+diff --git a/render/vfx/look/energy_view.gd b/render/vfx/look/energy_view.gd
+index 46e7500..3d5eb7a 100644
+--- a/render/vfx/look/energy_view.gd
++++ b/render/vfx/look/energy_view.gd
+@@ -19,12 +19,17 @@ var _quads: Array = []
+ var _hist: Array = [[], []]      # each slot's last places: [sim clock, anchor x, anchor y], a little over the earlier moment's length back (the trail follows the body)
+ var _caps: Array = []
+ var _rival: AnimCapsules.Caps = null
++var _applied: Array = [-1, -1]      # the look revision each rectangle's shader was set for
+ var _pane_mats = null
+ 
+ 
+ func _init() -> void:
+-	if not VfxLookProfile.on():
+-		return
++	if VfxLookProfile.on():
++		_build()
++
++
++## The two rectangles and the shader. Built at the start when the look is wanted then, else the first time it is (a player's aura chosen after).
++func _build() -> void:
+ 	var shader: Shader = load("res://render/vfx/look/shaders/energy.gdshader")
+ 	var quad := QuadMesh.new()
+ 	quad.size = Vector2.ONE
+@@ -41,7 +46,6 @@ func _init() -> void:
+ 		add_child(mi)
+ 		_quads.append(mi)
+ 		_caps.append(AnimCapsules.Caps.new())
+-		_apply_look(mat, VfxLookProfile.packed())
+ 	_rival = AnimCapsules.Caps.new()
+ 
+ 
+@@ -117,7 +121,9 @@ static func body_shift(hist: Array, clock: float, at: Vector2) -> Vector2:
+ 
+ func update(host: SimHost, a: float, pane) -> void:
+ 	if _quads.is_empty():
+-		return
++		if not VfxLookProfile.on():
++			return
++		_build()
+ 	var hub: VfxHub = host.vfx
+ 	var S: SimState = host.S
+ 	for i in range(SLOTS):
+@@ -137,7 +143,11 @@ func update(host: SimHost, a: float, pane) -> void:
+ 			_pane_mats = pane.mats
+ 			for q in _quads:
+ 				pane.mats.track(q.material_override)     # the globe's uniforms reach it
+-		var reach: float = reach_for(VfxLookProfile.packed(), float(sg["grow"]))
++		var worn: Dictionary = VfxLookProfile.packed_for(i)
++		if _applied[i] != VfxLookProfile.rev():
++			_apply_look(mat, worn)
++			_applied[i] = VfxLookProfile.rev()
++		var reach: float = reach_for(worn, float(sg["grow"]))
+ 		var box: Rect2 = caps.box.grow(reach)
+ 		# the trail: the body as it was ECHO_S ago, from the clock the aura already runs on (frozen when the sim is, so a still reproduces); the rectangle takes in both places
+ 		var shift: Vector2 = body_shift(_hist[i], float(S.T), Vector2(caps.anchor.x, caps.anchor.y))
+@@ -158,16 +168,20 @@ func update(host: SimHost, a: float, pane) -> void:
+ 		mat.set_shader_parameter("uTime", fmod(float(S.T), 3600.0))      # the sim's own clock (LP4): frozen when it is, slowed with it, so a still reproduces
+ 		# the quality level's share (data/look/energy-quality.json): the noise detail, the layers, and the trail's stand-in (one earlier moment, faint, drawn in the same pass) for the looks that have trails
+ 		var q: Dictionary = VfxLookProfile.detail(hub.quality)
+-		var echo: float = minf(0.7, float(VfxLookProfile.packed().get("trail", 0.0)) * 1.4) * float(q["trail_share"]) * ghost_fade(raw_len) if bool(q["trail"]) else 0.0
++		var calm: bool = hub.reduced_motion      # spec section 5: the look holds still; a chosen aura also never draws the limiter's red
++		var echo: float = minf(0.7, float(worn.get("trail", 0.0)) * 1.4) * float(q["trail_share"]) * ghost_fade(raw_len) if bool(q["trail"]) and not calm else 0.0
+ 		mat.set_shader_parameter("uOctaves", int(q["octaves"]))
+ 		mat.set_shader_parameter("uEchoOct", int(q["echo_oct"]))
+-		mat.set_shader_parameter("halo_col", VfxLookProfile.packed().get("lead", Vector3.ZERO))
++		mat.set_shader_parameter("halo_col", worn.get("lead", Vector3.ZERO))
+ 		mat.set_shader_parameter("halo_k", float(q["halo"]))
+ 		mat.set_shader_parameter("halo_px", float(q["halo_px"]))
+ 		mat.set_shader_parameter("halo_sat", float(q["halo_sat"]))
+ 		mat.set_shader_parameter("halo_cover", float(q["halo_cover"]))
+ 		mat.set_shader_parameter("uFill", float(q["fill"]))
+-		mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) else 0.0)
++		mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) and not calm else 0.0)
++		mat.set_shader_parameter("uCalm", 1.0 if calm else 0.0)
++		mat.set_shader_parameter("uNoRed", 1.0 if VfxLookProfile.chosen(i) else 0.0)
++		mat.set_shader_parameter("uLinger", 0.0 if calm else float(worn.get("trail", 0.0)))
+ 		mat.set_shader_parameter("uEcho", echo)
+ 		mat.set_shader_parameter("uEchoS", ECHO_S)
+ 		# a rival standing deeper than this aura is cut out of it: nothing darkens or lights another fighter's body
+diff --git a/render/vfx/look/look_profile.gd b/render/vfx/look/look_profile.gd
+index 04803f4..fda39cd 100644
+--- a/render/vfx/look/look_profile.gd
++++ b/render/vfx/look/look_profile.gd
+@@ -20,6 +20,9 @@ const IN_D: Array = ["form", "spin", "hue", "spread"]
+ 
+ static var _loaded: bool = false
+ static var _on: bool = false
++static var _choice: bool = false      # players may wear their own aura (look.json `choice`): the look's program is warmed at boot for it
++static var _by_slot: Dictionary = {}   # slot -> {profile, packed}: a player's own aura (wear())
++static var _rev: int = 0               # rises whenever what a slot wears changes, so the view sets its shader again
+ static var _fighter: String = ""
+ static var _worn: String = ""
+ static var _packed: Dictionary = {}
+@@ -34,6 +37,7 @@ static func warm() -> void:
+ 	_loaded = true
+ 	var cfg: Dictionary = _json(DIR + "look.json")
+ 	_on = bool(cfg.get("enabled", false))
++	_choice = bool(cfg.get("choice", false))
+ 	_fighter = String(cfg.get("fighter", "PROTAGONIST"))
+ 	_worn = String(cfg.get("look", ""))
+ 	var word: String = _word()
+@@ -48,6 +52,8 @@ static func warm() -> void:
+ ## For the checks: forget what was read, or force a look (`id` "" turns it off).
+ static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
+ 	_loaded = true
++	_choice = false
++	take_off_all()
+ 	_fighter = fighter
+ 	_worn = id
+ 	_packed = pack(_json(DIR + "energy-catalogue.json"), _json(DIR + "presets/%s.json" % id)) if id != "" else {}
+@@ -56,12 +62,61 @@ static func set_for_test(id: String, fighter: String = "PROTAGONIST") -> void:
+ 
+ static func reset_for_test() -> void:
+ 	_loaded = false
++	_choice = false
++	take_off_all()
+ 	_ladder = []
+ 
+ 
++## Whether the look's program is wanted at all: the trial's switch, players' own auras, or someone wearing one.
+ static func on() -> bool:
+ 	warm()
+-	return _on
++	return _on or _choice or not _by_slot.is_empty()
++
++
++## The player in `slot` wears a chosen aura: `pattern` a ready-made look's id, `colour` a colour set's id or "" for the pattern's own; a pattern of "" is the fighter's own glow. Held to the limits
++## (VfxAuraChoice). When both players chose the same, the second (slot 1) is drawn told apart. True when the slot wears a look, false when it is the own glow. Call it for each player at each match
++## start, and take_off_all() on leaving.
++static func wear(slot: int, pattern: String, colour: String = "") -> bool:
++	warm()
++	_by_slot[slot] = {"choice": VfxAuraChoice.clean({"pattern": pattern, "colour": colour}), "packed": {}}
++	_dress()
++	return not (_by_slot[slot]["packed"] as Dictionary).is_empty()
++
++
++## Each worn slot's look from its choice (again whenever one changes: the second player's depends on the first's).
++static func _dress() -> void:
++	for slot in _by_slot:
++		var choice: Dictionary = _by_slot[slot]["choice"]
++		var same: bool = slot == 1 and not choice.is_empty() and _by_slot.has(0) and _by_slot[0]["choice"] == choice
++		var look: Dictionary = VfxAuraChoice.profile_of(choice, same)
++		_by_slot[slot]["packed"] = pack(VfxAuraChoice.catalogue(), look) if not look.is_empty() else {}
++	_rev += 1
++
++
++static func take_off(slot: int) -> void:
++	if _by_slot.erase(slot):
++		_dress()
++
++
++static func take_off_all() -> void:
++	if not _by_slot.is_empty():
++		_by_slot.clear()
++		_rev += 1
++
++
++## Whether a slot draws a player's chosen aura (not the trial's look, not the own glow).
++static func chosen(slot: int) -> bool:
++	return _by_slot.has(slot) and not (_by_slot[slot]["packed"] as Dictionary).is_empty()
++
++
++static func rev() -> int:
++	return _rev
++
++
++## What a slot is drawn with: its own, or the trial's.
++static func packed_for(slot: int) -> Dictionary:
++	warm()
++	return _by_slot[slot]["packed"] if chosen(slot) else _packed
+ 
+ 
+ static func worn() -> String:
+@@ -76,7 +131,12 @@ static func packed() -> Dictionary:
+ 
+ ## Whether the fighter in `slot` wears the look (so the old aura is not drawn for him and the energy view is).
+ static func looked(S: SimState, slot: int) -> bool:
+-	return on() and slot >= 0 and slot < S.fighters.size() and String(S.fighters[slot].id) == _fighter
++	warm()
++	if slot < 0 or slot >= S.fighters.size():
++		return false
++	if _by_slot.has(slot):
++		return chosen(slot)      # a player who chose their own glow has it, whatever the trial's switch says
++	return _on and String(S.fighters[slot].id) == _fighter
+ 
+ 
+ ## The address word (?look=) or command-line word (--look=), only where the game honours its bypass words (UiHud.bypass_allowed, as the blast heads' word does): never on a public page or in a build players get.
+diff --git a/render/vfx/look/shaders/aura_preview.gdshader b/render/vfx/look/shaders/aura_preview.gdshader
+new file mode 100644
+index 0000000..dff1980
+--- /dev/null
++++ b/render/vfx/look/shaders/aura_preview.gdshader
+@@ -0,0 +1,49 @@
++// A player's aura in a menu (render/vfx/look/aura_preview.gd): the match's energy code and its limits (energy_core), on a flat rectangle round a standing figure.
++shader_type canvas_item;
++render_mode unshaded, blend_premul_alpha;
++
++#include "res://render/vfx/look/shaders/energy_core.gdshaderinc"
++
++uniform vec4 seg[10];                       // the figure's ten capsules, world units from between the feet, y up
++uniform float rad[10];
++uniform vec2 area = vec2(1.0);              // the rectangle, pixels
++uniform vec2 feet = vec2(0.0);              // where between the feet lands in it, pixels
++uniform float ppu = 1.0;                    // pixels to a world unit
++uniform float layers_max = 5.0;
++uniform vec3 halo_col = vec3(0.0);
++uniform float halo_k = 0.0;
++uniform float halo_px = 6.0;
++
++const float UNIT = 65.6;
++const float REACH = 80.0;
++const float JOIN = 3.5;
++const vec2 MIDDLE = vec2(0.0, 40.0);
++
++float body_dist(vec2 p) {
++	float d[10];
++	float low = 1.0e9;
++	for (int i = 0; i < 10; i++) {
++		d[i] = seg_dist(p, seg[i].xy, seg[i].zw) - rad[i];
++		low = min(low, d[i]);
++	}
++	float sum = 0.0;
++	for (int i = 0; i < 10; i++) {
++		sum += exp(-(d[i] - low) / JOIN);
++	}
++	return low - JOIN * log(sum);
++}
++
++void fragment() {
++	vec2 px_at = UV * area;
++	vec2 at = vec2(px_at.x - feet.x, feet.y - px_at.y) / ppu;
++	float pixel = 1.0 / ppu;
++	float d = body_dist(at);
++	vec2 p = (at - MIDDLE) / UNIT + vec2(0.0, -0.14);
++	vec4 e = energy_at(p, d / UNIT, d / UNIT, vec2(0.0), layers_max, 1.0, pixel / UNIT, uTime);
++	float hfloor = 0.0;
++	if (halo_k > 0.001) {
++		hfloor = exp(-max(d, 0.0) / max(halo_px * pixel, 6.0)) * step(-1.0, d) * halo_k;
++		e.rgb = max(e.rgb, halo_col * hfloor);
++	}
++	COLOR = aura_limits(e, 1.0, 1.0 - smoothstep(REACH * 0.75, REACH, d), hfloor, 0.8, 0.0);
++}
+diff --git a/render/vfx/look/shaders/aura_preview.gdshader.uid b/render/vfx/look/shaders/aura_preview.gdshader.uid
+new file mode 100644
+index 0000000..b1e0fe9
+--- /dev/null
++++ b/render/vfx/look/shaders/aura_preview.gdshader.uid
+@@ -0,0 +1 @@
++uid://drosdnovrsa1q
+diff --git a/render/vfx/look/shaders/energy.gdshader b/render/vfx/look/shaders/energy.gdshader
+index a4bbd0e..a145c30 100644
+--- a/render/vfx/look/shaders/energy.gdshader
++++ b/render/vfx/look/shaders/energy.gdshader
+@@ -94,13 +94,10 @@ void fragment() {
+ 		vec3 hc = max(vec3(hmx) - (vec3(hmx) - halo_col) * halo_sat, vec3(0.0));
+ 		e.rgb = max(e.rgb, hc * hfloor);
+ 	}
+-	// the limits (spec section 5), after the look: light compressed and capped, no red, darkness short of black, fading out before the reach limit
+-	vec3 L = e.rgb * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk));
+-	L.r = min(L.r, (L.g + L.b) * 3.4);
+-	vec3 c = min(L / (vec3(1.0) + L), vec3(0.94));
+-	float a = clamp(e.a, 0.0, 1.0) * 0.93 * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk));
+-	a = max(a, cover * max(c.r, max(c.g, c.b)));
+-	a = max(a, hfloor * halo_cover * level * (1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk)));      // the floor hides some of the scene behind it, so it reads over a pale wall too      // strong light also hides some of what is behind it, so a look reads over a bright wall as it does over night
++	// the limits (spec section 5), after the look (energy_core aura_limits); strong light also hides some of what is behind it, so a look reads over a bright wall as it does over night
++	vec4 out_c = aura_limits(e, level, 1.0 - smoothstep(reach_limit * 0.75, reach_limit, dk), hfloor, cover, halo_cover);
++	vec3 c = out_c.rgb;
++	float a = out_c.a;
+ 	if (a < 0.004 && max(c.r, max(c.g, c.b)) < 0.004) {
+ 		discard;
+ 	}
+diff --git a/render/vfx/look/shaders/energy_core.gdshaderinc b/render/vfx/look/shaders/energy_core.gdshaderinc
+index b6f8232..d0d840b 100644
+--- a/render/vfx/look/shaders/energy_core.gdshaderinc
++++ b/render/vfx/look/shaders/energy_core.gdshaderinc
+@@ -5,6 +5,8 @@
+ // Space: toy units (about the figure's height = 1.2), y up, the figure's middle at (0, -0.14).
+ 
+ uniform int uCount = 0;
++uniform float uCalm = 0.0;        // 1: reduced motion (spec section 5): no vibrate, lightning, twinkle and colour drift held still (the view also drops the trail and the jitter)
++uniform float uNoRed = 0.0;       // 1: a chosen aura never draws the shared limiter's red (VfxFlashRegistry.is_red), whatever its colours and their drift
+ // Loop lengths are uniforms ON PURPOSE: with a fixed length the web build's shader compiler (through D3D) unrolls every loop into one huge program and takes tens of seconds; with a length it only learns at run time it keeps them
+ // as loops. Nothing sets these: their values here are the shader's.
+ uniform int uOctaves = 4;    // the noise detail: 4, 3 or 2 (data/look/energy-quality.json)
+@@ -170,7 +172,7 @@ float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float
+ 			float along = dot(r, dir);
+ 			float side = dot(r, vec2(-dir.y, dir.x));
+ 			float dl = length(vec2(max(abs(along) - streak, 0.0), side));
+-			float v = (1.0 - smoothstep(0.0, rad, dl)) * (0.55 + 0.45 * sin(h.y * 6.283 + T * (1.5 + h.x * 2.0)));
++			float v = (1.0 - smoothstep(0.0, rad, dl)) * (0.55 + 0.45 * sin(h.y * 6.283 + T * (1.5 + h.x * 2.0) * (1.0 - uCalm)));
+ 			if (v > m) {
+ 				m = v;
+ 				hsh = h.y;
+@@ -232,7 +234,7 @@ float forms(vec2 q, vec2 off, float cs, float prob, float form, float err, float
+ // lightning: a path with a fractal sideways wobble, redrawn at most twice a second with a cross-fade (never a hard blink)
+ // `qe` is the same point in the earlier moment's frame: its line is drawn from the path already worked out.
+ float bolts(vec2 q, vec2 qe, float T, float spd, float size, float reach, float dens, float det, float seed, bool leap, float err, out float hsh, out float echo, out float echo_h) {
+-	float st = T * min(1.2 + spd * 0.6, 2.0);
++	float st = uCalm > 0.5 ? 0.25 : T * min(1.2 + spd * 0.6, 2.0);
+ 	float k0 = floor(st);
+ 	float fr = st - k0;
+ 	float m = 0.0;
+@@ -458,7 +460,7 @@ vec4 energy_at(vec2 p0, float g_d, float g_de, vec2 shift, float layers_max, flo
+ 		if (pw < 0.003) {
+ 			continue;
+ 		}
+-		float vib = max(C.z, bh == 6 ? 0.5 : 0.0);
++		float vib = uCalm > 0.5 ? 0.0 : max(C.z, bh == 6 ? 0.5 : 0.0);
+ 		float err = C.y * uJitter;
+ 		vec2 p = p0 + vib * 0.010 * vec2(sin(now * 57.0 + seed * 3.0), cos(now * 51.0 + seed * 5.0));
+ 		float al = along_of(p);
+@@ -512,13 +514,28 @@ vec4 energy_at(vec2 p0, float g_d, float g_de, vec2 shift, float layers_max, flo
+ 			aux = r * r;
+ 		}
+ 		if (m >= 0.004) {
+-			float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05;
++			float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05 * (1.0 - uCalm);
+ 			finish(mt, m, aux, pal(i, tc), pw, tc, L, Dk);
+ 		}
+ 		if (me >= 0.004) {
+-			float tce = D.z + D.w * (me * 0.6 + hsh_e * 0.4) + Ev.x * then * 0.05;
++			float tce = D.z + D.w * (me * 0.6 + hsh_e * 0.4) + Ev.x * then * 0.05 * (1.0 - uCalm);
+ 			finish(mt, me, aux, pal(i, tce), pw, tce, Le, Dke);
+ 		}
+ 	}
+ 	return trail ? max(vec4(L, Dk), vec4(Le, Dke) * uEcho) : vec4(L, Dk);
+ }
++
++// The limits (spec section 5), after the look: the one place the match's rectangle and the menu's preview go through. Light compressed and capped, the red share held, darkness short of black, fading
++// out by `fade`; strong light and the floor (`hfloor`) hide some of the scene behind. Premultiplied: the colour is the light, the alpha what it hides.
++vec4 aura_limits(vec4 e, float level, float fade, float hfloor, float cover, float halo_cover) {
++	vec3 L = e.rgb * level * fade;
++	L.r = min(L.r, (L.g + L.b) * 3.4);
++	vec3 c = min(L / (vec3(1.0) + L), vec3(0.94));
++	if (uNoRed > 0.5 && c.r > 0.55 && c.g < 0.45 * c.r && c.b < 0.45 * c.r) {
++		c.r = max(0.55, max(c.g, c.b) / 0.449);
++	}
++	float a = clamp(e.a, 0.0, 1.0) * 0.93 * level * fade;
++	a = max(a, cover * max(c.r, max(c.g, c.b)));
++	a = max(a, hfloor * halo_cover * level * fade);      // the floor hides some of the scene behind it, so it reads over a pale wall too
++	return vec4(c, a);
++}
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 50ecec7..47d20cf 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -261,6 +261,7 @@ func _run() -> void:
+ 	_shared_register()
+ 	_crater_refused()
+ 	_look_l3()
++	_aura_choice()
+ 	_look_near()
+ 	_spark_reach()
+ 	_beam_trial()
+@@ -8394,6 +8395,124 @@ func _beam_trial() -> void:
+ 		_check(int(got["heavy"]["n"]) == 0, "with no beams in space nothing is shed")
+ 	SimCore.dispose(S)
+ 
++## A player's own aura (docs/vfx/aura-choice.md): a pattern and a colour, inside the limits for every mix, the two players told apart, still in reduced motion, and the menu's preview.
++func _aura_choice() -> void:
++	print("a player's own aura")
++	VfxLookProfile.reset_for_test()
++	var cat: Dictionary = VfxAuraChoice.catalogue()
++	var limits: Dictionary = VfxAuraChoice.limits()
++	var pats: PackedStringArray = VfxAuraChoice.patterns()
++	var cols: PackedStringArray = VfxAuraChoice.colours()
++	_check(pats.size() == 4 and cols.size() == 5, "4 patterns and 5 colours: 20 mixes")
++	var inside: bool = true
++	var differ: bool = true
++	var as_made: bool = true
++	var red_free: bool = true
++	var red_data: int = 0
++	var mixes: int = 0
++	for p in pats:
++		var raw: Dictionary = VfxLookProfile._json("res://data/look/presets/%s.json" % p)
++		as_made = as_made and VfxLookProfile.pack(cat, VfxAuraChoice.profile_of({"pattern": p, "colour": ""})) == VfxLookProfile.pack(cat, raw)
++		for c in [""] + Array(cols):
++			var look: Dictionary = VfxAuraChoice.profile_of({"pattern": p, "colour": c})
++			var other: Dictionary = VfxAuraChoice.profile_of({"pattern": p, "colour": c}, true)
++			mixes += 1 if c != "" else 0
++			for l in [look, other]:
++				var n: int = (l["parts"]["energy"]["layers"] as Array).size()
++				inside = inside and n == (raw["parts"]["energy"]["layers"] as Array).size() and VfxFindMaker.cost(l, limits) <= float(limits["cost"]["max"])
++				for v in VfxFindMaker.violations(l, cat, limits):
++					if String(v).begins_with("a red colour"):
++						red_data += 1      # held in the shader, below
++					else:
++						inside = false
++				for layer in l["parts"]["energy"]["layers"]:
++					red_free = red_free and _drawn_red_free(cat, layer)
++			differ = differ and VfxLookProfile.pack(cat, look) != VfxLookProfile.pack(cat, other)
++	_check(mixes == 20 and inside, "all 20 mixes, and each pattern in its own colours, are whole and inside the layer, cost and slider limits, for either player")
++	_check(as_made, "a pattern in its own colours is drawn number for number as made")
++	_check(differ, "where both players choose the same, the second's always differs")
++	_check(red_data > 0 and red_free, "where a mix's colours would pass through the limiter's red, the drawn colour never is it (checked through the shader's arithmetic)")
++	var core: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")
++	var game: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
++	var card: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/aura_preview.gdshader")
++	_check(core.contains("L.r = min(L.r, (L.g + L.b) * 3.4);") and core.contains("c.r = max(0.55, max(c.g, c.b) / 0.449);") and game.contains("aura_limits(") and card.contains("aura_limits("), "the match and the menu's preview go through the one set of limits")
++	var bad: bool = true
++	for v in [null, 3, "x", [], {}, {"pattern": 1}, {"pattern": "no_such", "colour": "gold"}, {"colour": "gold"}]:
++		bad = bad and VfxAuraChoice.clean(v).is_empty() and VfxAuraChoice.profile_of(v).is_empty()
++	_check(bad and VfxAuraChoice.clean({"pattern": "orb_first_find", "colour": "plaid", "extra": 1}) == {"pattern": "orb_first_find", "colour": ""}, "anything else is the own glow, and an unknown colour is the pattern's own")
++	var odd: Dictionary = VfxAuraChoice.read({"parts": {"energy": {"trail": INF, "layers": [{"shape": "no_such", "behaviour": 5, "palette": "gold", "seed": -900000, "sliders": {"size": 99.0, "power": "x", "speed": NAN, "made_up": 1.0}}]}}})
++	var ol: Dictionary = odd["parts"]["energy"]["layers"][0]
++	var dear: Array = []
++	for i in range(7):
++		dear.append({"shape": "sparks", "behaviour": "jump", "material": "smoke", "palette": "azure", "seed": i + 1})
++	var held: Dictionary = VfxAuraChoice.read({"parts": {"energy": {"layers": dear}}})
++	_check(ol["shape"] == "shell" and ol["seed"] == 65535 and ol["sliders"]["size"] == 3.0 and ol["sliders"]["power"] == 0.7 and ol["sliders"]["speed"] == 0.8 and not ol["sliders"].has("made_up") and odd["parts"]["energy"]["trail"] == 0.0 and (held["parts"]["energy"]["layers"] as Array).size() == 4, "a look with bad numbers or too dear is held: ranges, defaults, and the cost")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4)
++	VfxLookProfile.set_for_test("")
++	var view := VfxEnergyView.new()
++	_check(not VfxLookProfile.on() and view.get_child_count() == 0, "nobody wearing anything: the look is off and nothing is built")
++	var worn0: bool = VfxLookProfile.wear(0, "blue_jump_sparks", "gold")
++	var worn1: bool = VfxLookProfile.wear(1, "orb_first_find")
++	_check(worn0 and worn1 and VfxLookProfile.looked(S, 0) and VfxLookProfile.looked(S, 1) and VfxLookProfile.packed_for(0) != VfxLookProfile.packed_for(1) and not VfxLookProfile.looked(S, 7), "each player wears their own, whoever their fighter is, with the trial's switch off")
++	view._build()
++	_check(view.get_child_count() == 2, "an aura chosen after the start still gets its rectangles")
++	VfxLookProfile.wear(1, "blue_jump_sparks", "gold")
++	var apart: bool = VfxLookProfile.packed_for(0) != VfxLookProfile.packed_for(1)
++	VfxLookProfile.wear(0, "orb_first_find")
++	var back: bool = VfxLookProfile.packed_for(1) == VfxLookProfile.pack(cat, VfxAuraChoice.profile_of({"pattern": "blue_jump_sparks", "colour": "gold"}))
++	_check(apart and back, "the second player is told apart only while both choices match, whichever changes")
++	VfxLookProfile.set_for_test("orb_first_find", String(S.fighters[0].id))
++	var trial: bool = VfxLookProfile.looked(S, 0) and not VfxLookProfile.chosen(0)
++	var own: bool = not VfxLookProfile.wear(0, "") and not VfxLookProfile.looked(S, 0)
++	_check(trial and own, "a player who chooses their own glow gets it, even where the trial's switch is on")
++	VfxLookProfile.set_for_test("")
++	var hub := VfxHub.new()
++	_calm_rows(hub, core)
++	var card_node := VfxAuraPreview.new()
++	card_node.size = Vector2(360.0, 390.0)
++	card_node.show_choice({"pattern": "golden_cloud_atom_rain", "colour": ""})
++	card_node.update_look()
++	var m: ShaderMaterial = card_node._mat
++	var shown: bool = int(m.get_shader_parameter("uCount")) == 2 and float(m.get_shader_parameter("uNoRed")) == 1.0 and is_equal_approx(float(m.get_shader_parameter("ppu")), 3.0)
++	card_node.reduced_motion = true
++	card_node.show_choice({})
++	card_node.update_look()
++	_check(shown and int(m.get_shader_parameter("uCount")) == 0 and float(m.get_shader_parameter("halo_k")) > 0.0 and float(m.get_shader_parameter("uCalm")) == 1.0, "the menu's preview shows a choice, the own glow for {}, and holds still in reduced motion")
++	card_node.free()
++	VfxLookProfile.take_off_all()
++	_check(not VfxLookProfile.looked(S, 0) and not VfxLookProfile.on(), "and taking all off leaves the game as it was")
++	view.free()
++	SimCore.dispose(S)
++	VfxLookProfile.reset_for_test()
++
++
++## Reduced motion reaches the look (spec section 5): the view's switches for it, and the shader's gates.
++func _calm_rows(hub: VfxHub, core: String) -> void:
++	var view_src: String = FileAccess.get_file_as_string("res://render/vfx/look/energy_view.gd")
++	var wired: bool = view_src.contains("var calm: bool = hub.reduced_motion") and view_src.contains("\"uCalm\", 1.0 if calm else 0.0") and view_src.contains("\"uLinger\", 0.0 if calm") and view_src.contains("and not calm else 0.0")
++	var gates: bool = core.contains("uCalm > 0.5 ? 0.0 : max(C.z") and core.contains("uCalm > 0.5 ? 0.25 : T * min") and core.count("0.05 * (1.0 - uCalm)") == 2 and core.contains("(1.5 + h.x * 2.0) * (1.0 - uCalm)")
++	_check(hub != null and wired and gates, "reduced motion: no vibrate, jitter or trail; lightning, twinkle and colour drift held still")
++
++
++## Whether a layer's colours, through the shader's limit arithmetic (aura_limits with uNoRed), are never the limiter's red, at any strength.
++func _drawn_red_free(cat: Dictionary, layer: Dictionary) -> bool:
++	var pal: Dictionary = VfxLookProfile._entry(cat, "palettes", String(layer["palette"]), "palette")
++	for i in range(101):
++		var t: float = float(i) / 100.0
++		var rgb: Array = []
++		for ch in range(3):
++			rgb.append(clampf(float(pal["a"][ch]) + float(pal["b"][ch]) * cos(TAU * (float(pal["c"][ch]) * t + float(pal["d"][ch]))), 0.0, 1.0))
++		for strength in [0.5, 1.5, 6.0, 40.0]:
++			var lr: float = minf(rgb[0] * strength, (rgb[1] + rgb[2]) * strength * 3.4)
++			var c := Color(minf(lr / (1.0 + lr), 0.94), minf(rgb[1] * strength / (1.0 + rgb[1] * strength), 0.94), minf(rgb[2] * strength / (1.0 + rgb[2] * strength), 0.94))
++			if c.r > 0.55 and c.g < 0.45 * c.r and c.b < 0.45 * c.r:
++				c.r = maxf(0.55, maxf(c.g, c.b) / 0.449)
++			if VfxFlashRegistry.is_red(c):
++				return false
++	return true
++
++
+ ## L3, the one-aura trial (docs/vfx/look-l3.md): the switch, the tolerant loader, the four looks, and the game's signals on the looked aura.
+ ## The aura's spark search looks only at the cells a spark can reach from (energy_core.gdshaderinc, parts()). The same arithmetic here, against all nine cells, on random sparks: the brightest is the same.
+ func _spark_reach() -> void:
+diff --git a/tools/schemas/vfx-look-switch.schema.json b/tools/schemas/vfx-look-switch.schema.json
+index b0c7589..fd2f231 100644
+--- a/tools/schemas/vfx-look-switch.schema.json
++++ b/tools/schemas/vfx-look-switch.schema.json
+@@ -21,6 +21,24 @@
+     "enabled": {
+       "type": "boolean"
+     },
++    "choice": {
++      "type": "boolean"
++    },
++    "patterns": {
++      "type": "array",
++      "minItems": 1,
++      "items": {
++        "type": "string",
++        "pattern": "^[a-z][a-z0-9_]{0,40}$"
++      }
++    },
++    "partner": {
++      "type": "object",
++      "additionalProperties": {
++        "type": "string",
++        "pattern": "^[a-z][a-z0-9_]{0,40}$"
++      }
++    },
+     "fighter": {
+       "type": "string",
+       "pattern": "^[A-Z][A-Z_]*$"

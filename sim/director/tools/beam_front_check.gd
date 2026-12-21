@@ -77,12 +77,31 @@ func _step(S: SimState, a: SimIntent = null, d: SimIntent = null) -> void:
 	S.out.feed.clear()
 
 
+## Seat who's right stick at tick t of a hold `hold` ticks long: RB and the stick toward its rival (start, held, let go at `hold`).
+func _stickIn(S: SimState, who: int, t: int, hold: int) -> SimIntent:
+	var f = S.fighters[who]
+	var o = S.fighters[1 - who]
+	var i := SimIntent.new()
+	i.rsStart = t == 0
+	i.rsHeld = t < hold
+	i.rsRelease = t == hold
+	i.rsMask = DirStick.RB
+	i.stanceMask = DirStick.RB
+	i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
+	i.rsAim = DirBeamSpace.sectorTo(S, f, o)
+	return i
+
+
+## The live ticks a hold takes to reach seat who's top stage (DirBeamMove's own move), and a little more.
+func _topHold(S: SimState, who: int) -> int:
+	return int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(S.fighters[who]) - 1]) + 2
+
+
+## His signature (sig-off-face: the stick's beam held to its top; RT + B is the plain B): the hold, let go, on until it fires.
 func _fire(S: SimState) -> void:
-	var a := SimIntent.new()
-	a.sig = true
-	a.stanceMask = 4   # the charging stance: B is the signature, and RB's is the Driver's
-	a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-	_step(S, a)
+	var hold: int = _topHold(S, 0)
+	for t in range(hold + 1):
+		_step(S, _stickIn(S, 0, t, hold))
 	var guard: int = 0
 	while _fireAt < 0 and guard < 400:
 		_step(S)
@@ -142,11 +161,8 @@ func _midAfter(k: int) -> float:
 	_fire(S)
 	for _n in range(k):
 		_step(S)
-	var y := SimIntent.new()
-	y.sig = true
-	y.stanceMask = 2
 	S.fighters[1].sigReadyT = 0.0
-	_step(S, null, y)
+	_step(S, null, _stickIn(S, 1, 0, 1))   # the stick's fire-back (sig-off-face: the face answer is gone)
 	_step(S)
 	_step(S)
 	var mid: float = float(S.game.clash.mid) if S.game.clash != null else -1.0
@@ -155,10 +171,8 @@ func _midAfter(k: int) -> float:
 
 
 func _fireBack() -> void:
-	SimInputData.pin_switches_off()   # (main's pad: RB + B fires back. In the 9 November pad RB + B is the Driver (driverOnRb))
-	var soon: float = _midAfter(2)
+	var soon: float = _midAfter(2)   # (the answer is the stick's fire-back: sig-off-face)
 	var late: float = _midAfter(40)
-	SimInputData.load_and_apply()
 	print("      the struggle's start: answered at once %.3f, late %.3f" % [soon, late])
 	_expect(soon >= 0.0, "a fire-back starts a struggle")
 	_expect(late > soon + 0.05, "a late one meets nearer his hands")
@@ -224,37 +238,23 @@ func _tapAtArrival(off: int) -> bool:
 
 ## The charge's press: 30 and 10 ticks before he fires, RT + B, RB + B or RB and the stick, it's held and goes as he fires. ([press] ticks after his.)
 func _litHand() -> void:
-	SimInputData.pin_switches_off()   # (main's pad: B answers a beam. In the 9 November pad B never fires one (bNoBeam); its answer is the stick, these rows' last two)
 	DirStick.setForce(1)
-	for row in [[18, 4, "sig"], [38, 4, "sig"], [18, 2, "sig"], [38, 2, "sig"], [18, 2, "stick"], [38, 2, "stick"]]:
+	var tell: int = int(DirBeamPlay.frontCfg().releaseTell)
+	for back in [1, maxi(1, tell - 2)]:
 		var S := _fresh(2400.0)
-		var a := SimIntent.new()
-		a.sig = true
-		a.stanceMask = 4
-		a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-		_step(S, a)
+		var hold: int = _topHold(S, 0)
+		var row: int = hold + back   # (his window: from his release, through the tell, to his fire)
 		S.fighters[1].sigReadyT = 0.0
-		for _k in range(int(row[0]) - 1):
-			_step(S)
-		var y := SimIntent.new()
-		y.stanceMask = int(row[1])
-		y.powerPress = int(row[1]) == 4   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-		if String(row[2]) == "sig":
-			y.sig = true
-		else:
-			y.rsStart = true
-			y.rsHeld = true
-			y.rsDir = SimStrikeRead.LEFT if SimWrap.sdx(S.fighters[1].x, S.fighters[0].x) < 0.0 else SimStrikeRead.RIGHT
-			y.rsMask = int(row[1])
-		_step(S, null, y)
 		var clashAt: int = -1
-		for k in range(120):
-			_step(S)
+		var t0: int = S.tick
+		for t in range(hold + 120):
+			_step(S, _stickIn(S, 0, t, hold) if t <= hold else null, _stickIn(S, 1, 0, 1) if t == row else null)
 			if clashAt < 0 and S.game.clash != null:
-				clashAt = k + int(row[0])
+				clashAt = S.tick
 				break
-		print("      pressed %d after his, mask %d, %s: the struggle starts %d after his press (he fires at about 48)" % [row[0], row[1], row[2], clashAt])
-		_expect(clashAt >= 40 and clashAt <= 60, "a %s pressed %d ticks into the charge answers it as he fires (%d)" % [row[2], row[0], clashAt])
+		var fires: int = t0 + hold + 1 + tell   # his release, then the tell: he fires (an answer already lit meets it there, with no window cue)
+		print("      a stick fire-back pressed %d after his release (hold %d, tell %d): he fires at about %d, the struggle starts at %d" % [back, hold, tell, fires - t0, clashAt - t0])
+		_expect(clashAt >= fires and clashAt <= fires + 12, "a stick fire-back pressed %d ticks after his release, in the tell, answers it as he fires (+%d)" % [back, clashAt - fires])
 		SimCore.dispose(S)
 	DirStick.setForce(-1)
 	SimInputData.load_and_apply()   # (the data's pad again)
@@ -263,7 +263,7 @@ func _litHand() -> void:
 ## Stationary (Orb, first play): nothing moves him in the charge. With it off, the old rise and the stand-off.
 func _standoff() -> void:
 	var cfg: Dictionary = DirBeamPlay.frontCfg()
-	for row in [[58.0, true], [3000.0, true], [58.0, false]]:
+	for row in [[58.0, true], [3000.0, true]]:   # (the stationary charge off, point blank: its stand-off kick was the face signature's, retired with it: sig-off-face)
 		cfg["stationary"] = bool(row[1])
 		var S := _fresh(float(row[0]))
 		var A = S.fighters[0]
@@ -334,19 +334,11 @@ func _release() -> void:
 
 func _cantPay() -> void:
 	var S := _fresh(2400.0)
-	var a := SimIntent.new()
-	a.sig = true
-	a.stanceMask = 4
-	a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-	_step(S, a)
-	for _k in range(10):
+	_fire(S)
+	for _k in range(4):
 		_step(S)
 	S.fighters[1].ki = 1.0
-	var y := SimIntent.new()
-	y.sig = true
-	y.stanceMask = 4
-	y.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-	SimCore.step(S, [SimIntent.new(), y])
+	SimCore.step(S, [SimIntent.new(), _stickIn(S, 1, 0, 1)])   # the stick's fire-back, with 1 ki
 	var said: bool = false
 	for e in S.out.fx:
 		if e.type == "cue" and e.kind == "answer_refused" and String(e.source) == "ki" and e.actor == 1.0:

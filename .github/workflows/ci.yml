@@ -1255,6 +1255,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120'
       - name: Desync detection, the AI's timers, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control'
+      # A slow PC's long last frame (Netcode, 2026-12-20: a big planet hung at "Getting ready"): the joiner stops for 20 s before the handshake and the match must still begin; its control runs ENet's own limits and must lose the link. They open a port: CI only, never on Orb's PC
+      - name: 'Two-process ENet match, the joiner unserviced for 20 s before the handshake (it must start and agree; CI only, it opens a port)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000'
+      - name: 'Two-process ENet match, the same stall with the engine''s own limits, control (the link must be lost; CI only, it opens a port)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000 --stall-control --timeout=60'
       - name: Spectator check (a spectator's hashes match the players', LAN, p120 and far)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/spectator_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Spectator check, negative control (deliberate breaks must be caught)
@@ -1271,6 +1276,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd'
       - name: Online code check, negative control (a skipped check, home addresses let through and home candidates carried must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd -- --negative-control'
+      - name: Capture check (Tools' two-sided capture, the host's and the joiner's screens at p80j and p200 roll back and agree, no socket)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd'
+      - name: Capture check, negative control (at no delay nothing rolls back, so its rows must fail)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd -- --negative-control'
       # Rollback with the fighter AIs driving both slots to a KO (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
       - name: Rollback check, fighter AIs to a KO (NetAiDriver on every slot, lan, p120 and far)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'
@@ -1337,9 +1346,9 @@ jobs:
   # the kick, and the two-process ENet proofs (they open ports on 127.0.0.1, UDP 47100 and 47102, with no outside service: CI only, never on Orb's PC). The same steps as before, in the same order, none changed.
   # net-2 is three jobs since 2026-11-22 (net-2, net-3, net-4): on GW1b the one job needed about 57 minutes against its 45 (run 45053322332: cancelled in the kick check after 40 minutes of the first 14 steps; the last green run took 25).
   net-2:
-    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2, confirmed moments)
+    name: Network checks 3 of 6 (second word, right stick, two-PC, rollback sim AI, depth, planet2, confirmed moments, web online)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19; with the confirmed moments pair (73 and 116 s on a busy PC, 2026-12-20) about 22
+    timeout-minutes: 45   # budget 30 min; measured 9.8 on run 45069273235 (second word pair, right stick, two-PC pair); with the rollback sim AI, depth and planet2 pairs from net (9.1 there) about 19; with the confirmed moments pair (73 and 116 s on a busy PC, 2026-12-20) about 22; with the web online steps (the switch and the page, under 2 in all) about 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1376,6 +1385,26 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Confirmed moments check, negative control (keeping the first runs must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
+      # Online in a browser, steps 1 and 2 (docs/net/web-online.md): the switch stays off as shipped, and headless Chrome takes the descriptions our codes rebuild.
+      # The page half sets local descriptions here (?local=1), which gathers, so it runs on the runner only, never on Orb's PC.
+      - name: Web online check, the switch (off as shipped; a web build plays online only with it, never on the home network)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd'
+      - name: Web online check, the switch, negative control (a shipped on must be caught)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --negative-control'
+      - name: Web online check, the page (headless Chrome takes our rebuilt offers and answers, and its own read into codes)
+        env:
+          MERIDIAN_SESSION: ci-web-online
+        run: |
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --make="${RUNNER_TEMP}/web-online"
+          node tools/machine/capture.mjs eval --dir "${RUNNER_TEMP}/web-online" --path "/index.html?local=1" --wait-js "typeof window.__web === 'string'" --js "window.__web" --time-limit 300 --quiet > "${RUNNER_TEMP}/web-online.json"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --read="${RUNNER_TEMP}/web-online.json" --local
+      - name: Web online check, the page, negative control (an offer without its fingerprint must be refused, and caught)
+        env:
+          MERIDIAN_SESSION: ci-web-online
+        run: |
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --make="${RUNNER_TEMP}/web-online-control" --negative-control
+          node tools/machine/capture.mjs eval --dir "${RUNNER_TEMP}/web-online-control" --path "/index.html?local=1" --wait-js "typeof window.__web === 'string'" --js "window.__web" --time-limit 300 --quiet > "${RUNNER_TEMP}/web-online-control.json"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/web_online_check.gd -- --read="${RUNNER_TEMP}/web-online-control.json" --local --negative-control
 
   net-3:
     name: Network checks 4 of 6 (LAN game side, field rollback, the kick's rollback)
@@ -1443,6 +1472,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Online play's test switches are set only by the checks in net/tools (Legal RL-438), with the log mask's self-test
+        run: node net/tools/log_mask.mjs --self-test && node net/tools/log_mask.mjs --source-check .
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
@@ -1501,6 +1532,18 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: The add-on loads
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://tools/webrtc_load_check.gd'
+      # Netcode's online part c (docs/net/plans/online-webrtc.md): two games on this runner over the add-on, with no address server. The run's whole
+      # output goes to a file the job never prints as it is; net/tools/log_mask.mjs prints it with every code, credential, description line and address
+      # masked, and fails the job on any (Legal's online terms B3). The needles file (what the run made) stays in RUNNER_TEMP and is never uploaded.
+      - name: Two games connect over the add-on and play a match that agrees, a reply pasted 10 and 30 s late still connects (60 s measured), and the output holds no code or address
+        run: |
+          set +e
+          timeout 420 "$GODOT" --headless --path . --script res://net/tools/webrtc_check.gd -- --needles="$RUNNER_TEMP/webrtc-needles.txt" > "$RUNNER_TEMP/webrtc.log" 2>&1
+          code=$?
+          set -e
+          node net/tools/log_mask.mjs --log "$RUNNER_TEMP/webrtc.log" --needles "$RUNNER_TEMP/webrtc-needles.txt"
+          node tools/gate.mjs --verdict --log "$RUNNER_TEMP/webrtc.log"
+          exit $code
 
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7

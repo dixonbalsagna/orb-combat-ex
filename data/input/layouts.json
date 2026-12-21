@@ -7,15 +7,22 @@
       "device": "pad",
       "players": 1,
       "default": true,
-      "targetBindings": [
-        { "controls": ["pad:dpad_left"], "action": "target_prev" },
-        { "controls": ["pad:dpad_right"], "action": "target_next" },
-        { "controls": ["pad:dpad_down"], "action": "target_partner" },
-        { "controls": ["pad:dpad_up"], "action": "target_call" },
-        { "controls": ["pad:back", "pad:dpad_left"], "action": "target_prev" },
-        { "controls": ["pad:back", "pad:dpad_right"], "action": "target_next" },
-        { "controls": ["pad:back", "pad:dpad_down"], "action": "target_partner" },
-        { "controls": ["pad:back", "pad:dpad_up"], "action": "target_call" }
+      "tauntBindings": [
+        { "controls": ["pad:dpad_left"], "action": "taunt_1" },
+        { "controls": ["pad:dpad_right"], "action": "taunt_2" },
+        { "controls": ["pad:dpad_down"], "action": "taunt_3" },
+        { "controls": ["pad:back", "pad:dpad_left"], "action": "taunt_1" },
+        { "controls": ["pad:back", "pad:dpad_right"], "action": "taunt_2" },
+        { "controls": ["pad:back", "pad:dpad_down"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["pad:dpad_up"], "action": "partner_view" },
+        { "controls": ["pad:back", "pad:dpad_up"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["pad:l3"], "action": "target_next" },
+        { "controls": ["pad:r3"], "action": "target_nearest" },
+        { "controls": ["pad:l3", "pad:r3"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -118,12 +125,6 @@
             "pad:back"
           ],
           "action": "hints"
-        },
-        {
-          "controls": [
-            "pad:r3"
-          ],
-          "action": "escape"
         }
       ],
       "strikeBindings": [
@@ -161,11 +162,18 @@
         "autoBurst": true,
         "specialPick": "auto"
       },
-      "targetBindings": [
-        { "controls": ["pad:dpad_left"], "action": "target_prev" },
-        { "controls": ["pad:dpad_right"], "action": "target_next" },
-        { "controls": ["pad:dpad_down"], "action": "target_partner" },
-        { "controls": ["pad:dpad_up"], "action": "target_call" }
+      "tauntBindings": [
+        { "controls": ["pad:dpad_left"], "action": "taunt_1" },
+        { "controls": ["pad:dpad_right"], "action": "taunt_2" },
+        { "controls": ["pad:dpad_down"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["pad:dpad_up"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["pad:l3"], "action": "target_next" },
+        { "controls": ["pad:r3"], "action": "target_nearest" },
+        { "controls": ["pad:l3", "pad:r3"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -245,12 +253,6 @@
         },
         {
           "controls": [
-            "pad:r3"
-          ],
-          "action": "escape"
-        },
-        {
-          "controls": [
             "pad:lb"
           ],
           "layer": "power",
@@ -269,6 +271,18 @@
         { "controls": ["kb:KeyO"], "action": "target_next" },
         { "controls": ["kb:KeyH"], "action": "target_partner" },
         { "controls": ["kb:KeyM"], "action": "target_call" }
+      ],
+      "tauntBindings": [
+        { "controls": ["kb:Digit1"], "action": "taunt_1" },
+        { "controls": ["kb:Digit2"], "action": "taunt_2" },
+        { "controls": ["kb:Digit3"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["kb:Digit4"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["kb:KeyZ"], "action": "target_nearest" },
+        { "controls": ["kb:KeyB"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -374,12 +388,6 @@
             "kb:KeyR"
           ],
           "action": "transform"
-        },
-        {
-          "controls": [
-            "kb:KeyC"
-          ],
-          "action": "escape"
         }
       ],
       "strikeBindings": [
@@ -412,6 +420,18 @@
         { "controls": ["kb:KeyL"], "action": "target_next" },
         { "controls": ["kb:KeyK"], "action": "target_partner" },
         { "controls": ["kb:KeyI"], "action": "target_call" }
+      ],
+      "tauntBindings": [
+        { "controls": ["kb:Digit8"], "action": "taunt_1" },
+        { "controls": ["kb:Digit9"], "action": "taunt_2" },
+        { "controls": ["kb:Digit0"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["kb:Digit7"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["kb:KeyH"], "action": "target_nearest" },
+        { "controls": ["kb:KeyN"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -517,12 +537,6 @@
             "kb:KeyU"
           ],
           "action": "transform"
-        },
-        {
-          "controls": [
-            "kb:Quote"
-          ],
-          "action": "escape"
         }
       ],
       "strikeBindings": [
@@ -560,6 +574,18 @@
         { "controls": ["kb:KeyC"], "action": "target_next" },
         { "controls": ["kb:Tab"], "action": "target_partner" },
         { "controls": ["kb:Digit2"], "action": "target_call" }
+      ],
+      "tauntBindings": [
+        { "controls": ["kb:Digit5"], "action": "taunt_1" },
+        { "controls": ["kb:Digit6"], "action": "taunt_2" },
+        { "controls": ["kb:Backquote"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["kb:KeyX"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["kb:Digit3"], "action": "target_nearest" },
+        { "controls": ["kb:Digit4"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -659,12 +685,6 @@
             "kb:KeyQ"
           ],
           "action": "transform"
-        },
-        {
-          "controls": [
-            "kb:KeyX"
-          ],
-          "action": "escape"
         }
       ],
       "strikeBindings": [
@@ -693,6 +713,18 @@
         { "controls": ["kb:Digit9"], "action": "target_next" },
         { "controls": ["kb:Digit0"], "action": "target_partner" },
         { "controls": ["kb:Digit7"], "action": "target_call" }
+      ],
+      "tauntBindings": [
+        { "controls": ["kb:ArrowLeft"], "action": "taunt_1" },
+        { "controls": ["kb:ArrowRight"], "action": "taunt_2" },
+        { "controls": ["kb:ArrowDown"], "action": "taunt_3" }
+      ],
+      "viewBindings": [
+        { "controls": ["kb:ArrowUp"], "action": "partner_view" }
+      ],
+      "clickBindings": [
+        { "controls": ["kb:Minus"], "action": "target_nearest" },
+        { "controls": ["kb:Equal"], "action": "target_auto" }
       ],
       "bindings": [
         {
@@ -792,12 +824,6 @@
             "kb:Slash"
           ],
           "action": "transform"
-        },
-        {
-          "controls": [
-            "kb:Quote"
-          ],
-          "action": "escape"
         }
       ],
       "strikeBindings": [

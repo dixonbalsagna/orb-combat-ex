@@ -1,0 +1,212 @@
+diff --git a/localization/pseudo/ui/data/mode_pages.json b/localization/pseudo/ui/data/mode_pages.json
+index ddffe13b..6a1a5bb1 100644
+--- a/localization/pseudo/ui/data/mode_pages.json
++++ b/localization/pseudo/ui/data/mode_pages.json
+@@ -4,7 +4,8 @@
+   "modes": {
+     "horde": {
+       "refused_actions": [
+-        "context"
++        "context",
++        "sig_chord"
+       ],
+       "refused_icons": [
+         "rh_beam"
+@@ -68,7 +69,8 @@
+             "icon": "rh_beam",
+             "col": 1,
+             "needs": "beams",
+-            "text": "[Ĥööĺď ÉÉñééŕĝýý ááñď püüšĥ ţĥéé šţŕííķéé šţííçķ ţöö fííŕéé áá bééáám. Püüšĥ fáášţ fööŕ áá qüüííçķ ööñéé, ĥööĺď ţöö çĥááŕĝéé áá bííĝĝééŕ ööñéé. ÎÎţ çööšţš Çĥááŕĝéé, ááñď ííţ ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~~~~~~~~~~]"
++            "keys": "prompt.howto_pile_beam_keys",
++            "text": "[Ĥööĺď ÉÉñééŕĝýý ááñď fĺííçķ ţĥéé šţŕííķéé šţííçķ fööŕ áá bĺáášţ. Püüšĥ ááñď ĥööĺď ííţ ţöö çĥááŕĝéé áá bééáám, ţĥééñ ĺééţ ĝöö. Ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé bííĝĝééŕ ţĥéé bééáám. ÅÅ bééáám çööšţš Çĥááŕĝéé ááñď ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~~~~~~~~~~~~~~~~~~]"
+           }
+         ]
+       }
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index c900d945..4812b444 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -229,6 +229,10 @@
+     "horde_teach_slam_keys": "[Šĺáám ííţ: {signature}, ööŕ šţŕííķéé ďööŵñ. ~]",
+     "horde_teach_beam": "[ÉÉñééŕĝýý + šţŕííķéé šţííçķ: bééáám. ]",
+     "horde_teach_beam_keys": "[{mode} + {strike}: bééáám.]",
++    "howto_pile_beam_keys": "[Bééáám: ĥööĺď {mode}, ĥööĺď {strike}, ĺééţ ĝöö ţöö fííŕéé. ÅÅ bééáám ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~]",
++    "howto_pile_beam_keys_shared": "[Bééáám: ĥööĺď {mode}, ĥööĺď {strike_key} ááñď ţĥéé möövéémééñţ ķééýý ţööŵááŕď ţĥéém, ĺééţ ĝöö ööf {strike_key} ţöö fííŕéé. ÅÅ bééáám ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~~~~~]",
++    "horde_teach_charge": "[Ĥööĺď ţĥéé bííĝ bĺööŵ ööŕ šţŕííķéé šţííçķ: çĥááŕĝéé. ~~~~]",
++    "horde_teach_charge_keys": "[Ĥööĺď {signature} ööŕ {strike}: çĥááŕĝéé. ]",
+     "howto_pile_charge_keys": "[Ĥööĺď {strike} ööŕ {signature} ţöö çĥááŕĝéé ííţ: ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé ĥááŕďééŕ ííţ šééñďš. ÅÅ ĥííţ ööñ ýýööüü špööííĺš ţĥéé çĥááŕĝéé. ~~~~~~~~~]",
+     "howto_pile_slam_keys": "[Çááţçĥ áá bööďýý ýýööüü šééñţ fĺýýííñĝ ááñď ĥííţ ííţ ááĝááííñ. Pŕééšš {signature}, ööŕ šţŕííķéé ďööŵñ, ţöö šĺáám ííţ ţöö ţĥéé ĝŕööüüñď. ~~~~~~~]",
+     "menu_waves": "[Ŵávéš]",
+diff --git a/ui/core/ui_event_hub.gd b/ui/core/ui_event_hub.gd
+index 6bfcd678..15d360c6 100644
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -1123,6 +1123,7 @@ func _teach(m: UiFighterModel, text: String, acts: Array, secs: float, hold: flo
+ const JUGGLE_SHOWN := 2
+ const SLAM_SHOWN := 3
+ const PILE_BEAM_SHOWN := 2
++const PILE_CHARGE_SHOWN := 2
+ 
+ 
+ func _pile_human(slot: int) -> UiFighterModel:
+@@ -1176,6 +1177,27 @@ func _on_pile_slam(slot: int) -> void:
+ 		m.teach_left = 0.0
+ 
+ 
++## From the fourth wave (the beam's line has the second and third), how to charge a blow; never to a player who has already charged one.
++func _on_pile_charge_wave(wave: int) -> void:
++	if wave < 4 or not UiData.horde_switch("charge") or UiPrefs.get_bool("taught_pile_charge"):
++		return
++	for slot in range(mini(2, models.size())):
++		var m: UiFighterModel = _pile_human(slot)
++		if m != null:
++			_pile_teach(m, "prompt.horde_teach_charge", ["signature", "strike"], "taught_pile_charge_n", PILE_CHARGE_SHOWN)
++
++
++## `horde_charge` "start" (the player who is holding a blow): they know it now, and the line goes if it is up.
++func _on_pile_charge(slot: int) -> void:
++	var m: UiFighterModel = _pile_human(slot)
++	if m == null:
++		return
++	UiPrefs.set_bool("taught_pile_charge", true)
++	if m.teach == _pile_line(m, "prompt.horde_teach_charge"):
++		m.teach = ""
++		m.teach_left = 0.0
++
++
+ ## From the second wave, once the beam reaches the pack.
+ func _on_pile_beam_wave(wave: int) -> void:
+ 	if wave < 2 or not UiData.horde_switch("beams"):
+@@ -1260,9 +1282,13 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+ 			_on_pile_juggle(int(d.get("attacker", -1)))
+ 		"horde_slam":
+ 			_on_pile_slam(int(d.get("attacker", -1)))
++		"horde_charge":
++			if str(d.get("text", "")) == "start":
++				_on_pile_charge(actor)
+ 		"horde_wave":
+ 			horde["wave"] = int(str(d.get("text", "0")))
+ 			_on_pile_beam_wave(int(horde["wave"]))
++			_on_pile_charge_wave(int(horde["wave"]))
+ 			var total: int = wave_total(int(horde["wave"]))
+ 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
+ 			banner_cut = {}
+diff --git a/ui/core/ui_key_words.gd b/ui/core/ui_key_words.gd
+index 00269867..906eeb4e 100644
+--- a/ui/core/ui_key_words.gd
++++ b/ui/core/ui_key_words.gd
+@@ -29,6 +29,8 @@ static func fill(path: String, layout: String, slot: int = 0) -> String:
+ 			tk["strike"] = UiData.fmt("prompt.keys_toward", {"key": str(tk["strike_key"])})   # "E + B toward them: fire back", the short form
+ 		elif path == "prompt.keys_howto_beam":
+ 			path = "prompt.keys_howto_beam_shared"   # one strike key: held toward them, and let go of it to fire
++		elif path == "prompt.howto_pile_beam_keys":
++			path = "prompt.howto_pile_beam_keys_shared"   # one strike key: the same short form as the Controls page's, with the partner
+ 		elif path == "prompt.teach_beam_keys":
+ 			path = "prompt.teach_beam_keys_shared"   # names the key to let go of: letting go of the movement key moves the aim instead
+ 	return UiData.fmt(path, tk)
+diff --git a/ui/data/mode_pages.json b/ui/data/mode_pages.json
+index 192ebeb3..91135302 100644
+--- a/ui/data/mode_pages.json
++++ b/ui/data/mode_pages.json
+@@ -4,7 +4,8 @@
+   "modes": {
+     "horde": {
+       "refused_actions": [
+-        "context"
++        "context",
++        "sig_chord"
+       ],
+       "refused_icons": [
+         "rh_beam"
+@@ -68,7 +69,8 @@
+             "icon": "rh_beam",
+             "col": 1,
+             "needs": "beams",
+-            "text": "Hold Energy and push the strike stick to fire a beam. Push fast for a quick one, hold to charge a bigger one. It costs Charge, and it never hits your partner."
++            "keys": "prompt.howto_pile_beam_keys",
++            "text": "Hold Energy and flick the strike stick for a blast. Push and hold it to charge a beam, then let go. The longer the hold, the bigger the beam. A beam costs Charge and never hits your partner."
+           }
+         ]
+       }
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index c31b7b17..2ba3c608 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -90,7 +90,7 @@
+     "cackle": "cackle", "snort": "snort", "shriek": "shriek"
+   },
+   "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
+-    "horde_teach_juggle": "Hit it again while it's in the air.", "horde_teach_juggle_keys": "Hit it again while it's in the air.", "horde_teach_slam": "Slam it: the big blow, or strike down.", "horde_teach_slam_keys": "Slam it: {signature}, or strike down.", "horde_teach_beam": "Energy + strike stick: beam.", "horde_teach_beam_keys": "{mode} + {strike}: beam.", "howto_pile_charge_keys": "Hold {strike} or {signature} to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge.", "howto_pile_slam_keys": "Catch a body you sent flying and hit it again. Press {signature}, or strike down, to slam it to the ground.",
++    "horde_teach_juggle": "Hit it again while it's in the air.", "horde_teach_juggle_keys": "Hit it again while it's in the air.", "horde_teach_slam": "Slam it: the big blow, or strike down.", "horde_teach_slam_keys": "Slam it: {signature}, or strike down.", "horde_teach_beam": "Energy + strike stick: beam.", "horde_teach_beam_keys": "{mode} + {strike}: beam.", "howto_pile_beam_keys": "Beam: hold {mode}, hold {strike}, let go to fire. A beam never hits your partner.", "howto_pile_beam_keys_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire. A beam never hits your partner.", "horde_teach_charge": "Hold the big blow or strike stick: charge.", "horde_teach_charge_keys": "Hold {signature} or {strike}: charge.", "howto_pile_charge_keys": "Hold {strike} or {signature} to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge.", "howto_pile_slam_keys": "Catch a body you sent flying and hit it again. Press {signature}, or strike down, to slam it to the ground.",
+     "menu_waves": "Waves", "over_waves": "Waves cleared: {n} of {total}",
+     "aura_tile": "Your aura: {look}", "aura_title": "Your aura", "aura_random": "Random", "aura_undo": "Undo", "aura_done": "Done", "aura_keep": "Save this look", "aura_cancel_keep": "Cancel", "aura_replace": "All 8 are full. Pick one to replace.", "aura_kept": "Saved looks", "aura_pattern": "Pattern", "aura_colour": "Color", "aura_preview_note": "In a fight your aura shows when you charge or attack.", "aura_sketch": "Rough preview. In a fight your aura shows when you charge or attack.", "aura_pattern_own": "Fighter's own", "aura_pattern_blue_jump_sparks": "Sparks", "aura_pattern_black_plasma_waves": "Plasma waves", "aura_pattern_golden_cloud_atom_rain": "Cloud and rain", "aura_pattern_orb_first_find": "Strands", "aura_colour_made": "Original", "aura_colour_azure": "Blue", "aura_colour_gold": "Gold", "aura_colour_viridian": "Green", "aura_colour_violet": "Purple", "aura_colour_anomaly": "Rainbow",
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index bc388fa3..a1e0d95d 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -1398,10 +1398,12 @@ func _pile_hint_rules() -> void:
+ 	_ok((UiData.mode_page()["items"] as Array).size() == 7 and off.contains("eight waves") and off.contains("drops a weak one") and not off.contains("slam") and not off.contains("fire a beam") and UiData.refused("icons").has("rh_beam"), "pile hints: with the switches off the page is as it was and the beam is still refused")
+ 	all.call(true)
+ 	var on: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
+-	_ok((UiData.mode_page()["items"] as Array).size() == 10 and on.contains("slam it to the ground") and on.contains("spoils the charge") and on.contains("never hits your partner") and on.contains("goes flying") and not on.contains("drops a weak one") and on.contains("Clear the last wave") and not on.contains("eight") and not UiData.refused("icons").has("rh_beam"), "pile hints: with them on the page adds the slam, the charge and the beam, says what a blow does with juggling, and no count of waves")
++	_ok((UiData.mode_page()["items"] as Array).size() == 10 and on.contains("slam it to the ground") and on.contains("spoils the charge") and on.contains("never hits your partner") and on.contains("bigger the beam") and on.contains("goes flying") and not on.contains("drops a weak one") and on.contains("Clear the last wave") and not on.contains("eight") and not UiData.refused("icons").has("rh_beam"), "pile hints: with them on the page adds the slam, the charge and the beam, says what a blow does with juggling, and no count of waves")
+ 	var keys: String = said.call(page.call("kbd", "kb-solo", Vector2(1280, 720), false))
+ 	var touched: String = said.call(page.call("touch", "touch-simple", Vector2(844, 390), true))
+ 	_ok(not keys.contains("big blow") and keys.contains("slam it to the ground") and keys.contains("to charge it") and not keys.contains("strike stick") and not touched.contains("slam it to the ground") and not touched.contains("spoils the charge"), "pile hints: a keyboard reads its own keys, and touch is given no line about sticks and buttons")
++	var pair: String = said.call(page.call("kbd", "kb-shared-p1", Vector2(1280, 720), false))
++	_ok(keys.contains("A beam never hits your partner") and pair.contains("A beam never hits your partner") and pair.contains("movement key toward them") and not keys.contains("movement key toward them"), "pile hints: a keyboard's beam line on the Pile-On page says the partner is safe, in the solo and the shared keys")
+ 	var bad: Array = []
+ 	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)], ["xbox", "arena", Vector2(1024, 576)], ["kbd", "kb-solo", Vector2(1024, 576)]]:
+ 		var pl: Dictionary = page.call(c[0], c[1], c[2], false)
+@@ -1464,11 +1466,37 @@ func _pile_hint_rules() -> void:
+ 	m.teach_left = 0.0
+ 	hub.consume_all([real])
+ 	_ok(m.teach == juggle, "pile hints: the sim's own event names the player in its attacker field (%s)" % m.teach)
++	UiPrefs.set_bool("taught_pile_charge", true)   # this row counts the beam's line alone
+ 	var one: String = cue.call("horde_wave", "1", -1)
+ 	var waves: Array = [cue.call("horde_wave", "2", -1), cue.call("horde_wave", "3", -1), cue.call("horde_wave", "4", -1)]
+ 	m.device = "xbox"
+ 	var pad_beam: String = hud._line_for(m, "prompt.horde_teach_beam")
+ 	_ok(one == "" and waves == [beam, beam, ""] and beam.begins_with("Q + ") and beam.ends_with(": beam.") and pad_beam == "Energy + strike stick: beam.", "pile hints: the beam line from the second wave, twice, in keys or on a pad (%s | %s)" % [str(waves), pad_beam])
++	# The charge, and the signature's chord row.
++	UiPrefs.set_value("taught_pile_charge_n", 0)
++	UiPrefs.set_bool("taught_pile_charge", false)
++	m.device = ""
++	var charge: String = hud._line_for(m, "prompt.horde_teach_charge")
++	var early: String = cue.call("horde_wave", "3", -1)
++	var charges: Array = [cue.call("horde_wave", "4", -1), cue.call("horde_wave", "5", -1), cue.call("horde_wave", "6", -1)]
++	m.device = "xbox"
++	var pad_charge: String = hud._line_for(m, "prompt.horde_teach_charge")
++	m.device = ""
++	_ok(early != charge and charges == [charge, charge, ""] and charge.begins_with("Hold ") and charge.ends_with(": charge.") and not charge.contains("big blow") and pad_charge == "Hold the big blow or strike stick: charge.", "pile hints: the charge line from the fourth wave, twice, in keys or on a pad (%s | %s)" % [str(charges), pad_charge])
++	UiPrefs.set_value("taught_pile_charge_n", 0)
++	var shown: String = cue.call("horde_wave", "4", -1)
++	hub.consume({"type": "cue", "kind": "horde_charge", "text": "start", "source": "B", "actor": 0})
++	_ok(shown == charge and m.teach == "" and cue.call("horde_wave", "5", -1) != charge and UiPrefs.get_bool("taught_pile_charge"), "pile hints: once they hold a charge, the line goes and is not said again")
++	var chord := func() -> bool:
++		for r in UiHints.rows(m, "kb-solo"):
++			if r["acts"] == ["power", "signature"]:
++				return true
++		return false
++	var in_pile: bool = chord.call()
++	UiData.set_name_mode("")
++	var in_duel: bool = chord.call()
++	UiData.set_name_mode("horde")
++	_ok(not in_pile and (in_duel or not UiStance.three()), "pile hints: the legend drops the signature's chord row in a Pile-On, where the press is refused, and keeps it in a fight (%s, %s)" % [str(in_pile), str(in_duel)])
+ 	hud.queue_free()
+ 	await process_frame
+ 	sw["rightStick"] = stick_was
+diff --git a/ui/widgets/ui_hints.gd b/ui/widgets/ui_hints.gd
+index e3a7498a..94788dfa 100644
+--- a/ui/widgets/ui_hints.gd
++++ b/ui/widgets/ui_hints.gd
+@@ -370,7 +370,7 @@ static func rows(m: UiFighterModel, scheme: String, energy: String = "hold", sty
+ 	for br in m.beat_rows:
+ 		out.append({"acts": br["acts"], "label": br["label"], "held": false, "dim": false, "note": "", "cell": "", "teach": true, "beat": true})   # struggle_teach: what to press on the beat (its glyphs are ringed at each beat)
+ 	if UiStance.three():
+-		if by_stance and m.stance_kind != UiStance.CHARGING:
++		if by_stance and m.stance_kind != UiStance.CHARGING and not UiData.refused("actions").has("sig_chord"):
+ 			# The signature is on the power button held with B: a chord row after the heavy row.
+ 			var at: int = out.size()
+ 			for i in range(out.size()):

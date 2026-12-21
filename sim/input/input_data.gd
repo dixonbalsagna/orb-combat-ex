@@ -203,11 +203,6 @@ static func b_no_beam() -> bool:
 	return bool(t(["switches", "bNoBeam"], false))
 
 
-## The interim of bNoBeam (the EP, 2026-11-08; Game Design's condition): RT + B is still the signature as a chord only, B within tapHold.holdStart ticks of RT's press, until RT + right stick is built, so the signature is never unreachable. A B during an RT channel is the heavy. Needs bNoBeam. switches.bNoBeamKeepRt, off.
-static func b_no_beam_keep_rt() -> bool:
-	return bool(t(["switches", "bNoBeamKeepRt"], false))
-
-
 ## A right-stick push on a layer where the strike stick is inert (RT held, or LB + RB: strike.inertMasks) is told, once per push (docs/controls/inert-knock.md): the layout adds a refusal "charging" ("warding")
 ## to its dropped list, so the hub knocks the pad once and UI can say "Charging". Needs rightStick and hapticRefused (the hub's refusal cues). switches.inertKnock, off.
 static func inert_knock_on() -> bool:
@@ -309,7 +304,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()
@@ -326,6 +321,72 @@ static func beam_aim_on() -> bool:
 ## With it off the bindings are not joined to the preset, so no control carries them and every record, every device claim and every layout is what it always was.
 static func target_actions_on() -> bool:
 	return bool(t(["switches", "targetActions"], false))
+
+
+## Whether the stick clicks are on (timing.json switches.targetClicks, off; docs/controls/target-actions.md): each preset's `clickBindings` (on a pad L3 next target, R3 nearest, both
+## clicks auto-target on or off; a key each for the last two) are joined to its bindings, and no stick click is Escape. Off, every preset is what it was.
+static func target_clicks_on() -> bool:
+	return bool(t(["switches", "targetClicks"], false))
+
+
+## The D-pad (rulings-2026-12-19 sections 8.2 and 9.6): Left, Right and Down are three taunts (switches.dpadTaunts, off) and Up is the partner view, a camera control (switches.partnerView, off).
+static func dpad_taunts_on() -> bool:
+	return bool(t(["switches", "dpadTaunts"], false))
+
+
+static func partner_view_on() -> bool:
+	return bool(t(["switches", "partnerView"], false))
+
+
+## Up swings the ring (rulings-2026-12-19 section 9.7; sim/core/rings.gd): while the data's rings are on (data/fight/rings.json "enabled"), D-pad Up's tap and hold go into the record as
+## targetCmd 6 and 7, which only a match with rings reads. The second word is the right stick's, so it needs that switch too. Off, every preset and record is what it was.
+static var ringsForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (call invalidate() after)
+
+
+static func rings_on() -> bool:
+	return right_stick_on() and (SimRings.enabled() if ringsForce < 0 else ringsForce == 1)
+
+
+## A preset with its `tauntBindings` and `viewBindings` joined while their switches are on, as `_with_target` does.
+static func _with_dpad(p: Dictionary) -> Dictionary:
+	var keys: Array = []
+	if dpad_taunts_on() and p.has("tauntBindings"):
+		keys.append("tauntBindings")
+	if (partner_view_on() or rings_on()) and p.has("viewBindings"):
+		keys.append("viewBindings")
+	if keys.is_empty():
+		return p
+	var q: Dictionary = p.duplicate(true)
+	for k in keys:
+		for b in q[k]:
+			q["bindings"].append(b)
+		q.erase(k)
+	return q
+
+
+## A preset with its `clickBindings` joined while switches.targetClicks is on. A click that the clicks take loses what was on it: a single-control Escape (the Simple pad's R3; Arena's
+## is already freed) goes, and the brace button on L3 is kept aside as `braceClick`, which the layout gives back to a player whose brace style is the button ("press").
+static func _with_clicks(p: Dictionary) -> Dictionary:
+	if p.is_empty() or not p.has("clickBindings") or not target_clicks_on():
+		return p
+	var q: Dictionary = p.duplicate(true)
+	var taken: Dictionary = {}
+	for b in q["clickBindings"]:
+		if (b["controls"] as Array).size() == 1:
+			taken[str(b["controls"][0])] = true
+	var kept: Array = []
+	for b in q["bindings"]:
+		var c: Array = b["controls"]
+		var a: String = str(b["action"])
+		if c.size() == 1 and taken.has(str(c[0])) and b.get("layer", null) == null and a == "brace_key":
+			q["braceClick"] = str(c[0])
+			continue
+		kept.append(b)
+	for b in q["clickBindings"]:
+		kept.append(b)
+	q["bindings"] = kept
+	q.erase("clickBindings")
+	return q
 
 
 ## A preset with its `targetBindings` (the same shape as `bindings`) joined to its bindings while switches.targetActions is on, so the layout, the remap screen and the checks see one list. Off, or none: as it is.
@@ -348,15 +409,6 @@ static func _with_strike(p: Dictionary) -> Dictionary:
 	for b in q["strikeBindings"]:
 		q["bindings"].append(b)
 	q.erase("strikeBindings")
-	if str(q.get("device", "")) == "pad" and bool(t(["strike", "freeR3"], true)):
-		# R3 (and L3, its swapped twin) is freed: a hard flick clicks the stick. The shipped Escape on it goes; the player may bind `escape` to any control in Remap.
-		var kept: Array = []
-		for b in q["bindings"]:
-			var c: Array = b["controls"]
-			if str(b["action"]) == "escape" and c.size() == 1 and (str(c[0]) == "pad:r3" or str(c[0]) == "pad:l3"):
-				continue
-			kept.append(b)
-		q["bindings"] = kept
 	return q
 
 
@@ -365,15 +417,15 @@ static func preset(id: String, slot: int = 0) -> Dictionary:
 	ensure()
 	if overrides[slot].has(id) and presets.has(id):
 		if not _merged[slot].has(id):
-			_merged[slot][id] = SimInputRemap.apply_overrides(_with_target(_with_strike(presets[id])), overrides[slot][id])
+			_merged[slot][id] = SimInputRemap.apply_overrides(_with_dpad(_with_clicks(_with_target(_with_strike(presets[id])))), overrides[slot][id])
 		return _merged[slot][id]
-	return _with_target(_with_strike(presets.get(id, {})))
+	return _with_dpad(_with_clicks(_with_target(_with_strike(presets.get(id, {})))))
 
 
 ## The shipped preset, without the player's changes (what Reset goes back to).
 static func original(id: String) -> Dictionary:
 	ensure()
-	return _with_target(_with_strike(presets.get(id, {})))
+	return _with_dpad(_with_clicks(_with_target(_with_strike(presets.get(id, {})))))
 
 
 ## Apply the player's overrides for a preset: the shipped bindings stay, the effective preset is those plus the overrides

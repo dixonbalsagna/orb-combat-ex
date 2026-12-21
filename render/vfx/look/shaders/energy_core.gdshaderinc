@@ -5,6 +5,8 @@
 // Space: toy units (about the figure's height = 1.2), y up, the figure's middle at (0, -0.14).
 
 uniform int uCount = 0;
+uniform float uCalm = 0.0;        // 1: reduced motion (spec section 5): no vibrate, lightning, twinkle and colour drift held still (the view also drops the trail and the jitter)
+uniform float uNoRed = 0.0;       // 1: a chosen aura never draws the shared limiter's red (VfxFlashRegistry.is_red), whatever its colours and their drift
 // Loop lengths are uniforms ON PURPOSE: with a fixed length the web build's shader compiler (through D3D) unrolls every loop into one huge program and takes tens of seconds; with a length it only learns at run time it keeps them
 // as loops. Nothing sets these: their values here are the shader's.
 uniform int uOctaves = 4;    // the noise detail: 4, 3 or 2 (data/look/energy-quality.json)
@@ -170,7 +172,7 @@ float parts(vec2 q, vec2 off, vec2 mv, float cs, float prob, float streak, float
 			float along = dot(r, dir);
 			float side = dot(r, vec2(-dir.y, dir.x));
 			float dl = length(vec2(max(abs(along) - streak, 0.0), side));
-			float v = (1.0 - smoothstep(0.0, rad, dl)) * (0.55 + 0.45 * sin(h.y * 6.283 + T * (1.5 + h.x * 2.0)));
+			float v = (1.0 - smoothstep(0.0, rad, dl)) * (0.55 + 0.45 * sin(h.y * 6.283 + T * (1.5 + h.x * 2.0) * (1.0 - uCalm)));
 			if (v > m) {
 				m = v;
 				hsh = h.y;
@@ -232,7 +234,7 @@ float forms(vec2 q, vec2 off, float cs, float prob, float form, float err, float
 // lightning: a path with a fractal sideways wobble, redrawn at most twice a second with a cross-fade (never a hard blink)
 // `qe` is the same point in the earlier moment's frame: its line is drawn from the path already worked out.
 float bolts(vec2 q, vec2 qe, float T, float spd, float size, float reach, float dens, float det, float seed, bool leap, float err, out float hsh, out float echo, out float echo_h) {
-	float st = T * min(1.2 + spd * 0.6, 2.0);
+	float st = uCalm > 0.5 ? 0.25 : T * min(1.2 + spd * 0.6, 2.0);
 	float k0 = floor(st);
 	float fr = st - k0;
 	float m = 0.0;
@@ -458,7 +460,7 @@ vec4 energy_at(vec2 p0, float g_d, float g_de, vec2 shift, float layers_max, flo
 		if (pw < 0.003) {
 			continue;
 		}
-		float vib = max(C.z, bh == 6 ? 0.5 : 0.0);
+		float vib = uCalm > 0.5 ? 0.0 : max(C.z, bh == 6 ? 0.5 : 0.0);
 		float err = C.y * uJitter;
 		vec2 p = p0 + vib * 0.010 * vec2(sin(now * 57.0 + seed * 3.0), cos(now * 51.0 + seed * 5.0));
 		float al = along_of(p);
@@ -512,13 +514,28 @@ vec4 energy_at(vec2 p0, float g_d, float g_de, vec2 shift, float layers_max, flo
 			aux = r * r;
 		}
 		if (m >= 0.004) {
-			float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05;
+			float tc = D.z + D.w * (m * 0.6 + hsh * 0.4) + Ev.x * now * 0.05 * (1.0 - uCalm);
 			finish(mt, m, aux, pal(i, tc), pw, tc, L, Dk);
 		}
 		if (me >= 0.004) {
-			float tce = D.z + D.w * (me * 0.6 + hsh_e * 0.4) + Ev.x * then * 0.05;
+			float tce = D.z + D.w * (me * 0.6 + hsh_e * 0.4) + Ev.x * then * 0.05 * (1.0 - uCalm);
 			finish(mt, me, aux, pal(i, tce), pw, tce, Le, Dke);
 		}
 	}
 	return trail ? max(vec4(L, Dk), vec4(Le, Dke) * uEcho) : vec4(L, Dk);
+}
+
+// The limits (spec section 5), after the look: the one place the match's rectangle and the menu's preview go through. Light compressed and capped, the red share held, darkness short of black, fading
+// out by `fade`; strong light and the floor (`hfloor`) hide some of the scene behind. Premultiplied: the colour is the light, the alpha what it hides.
+vec4 aura_limits(vec4 e, float level, float fade, float hfloor, float cover, float halo_cover) {
+	vec3 L = e.rgb * level * fade;
+	L.r = min(L.r, (L.g + L.b) * 3.4);
+	vec3 c = min(L / (vec3(1.0) + L), vec3(0.94));
+	if (uNoRed > 0.5 && c.r > 0.55 && c.g < 0.45 * c.r && c.b < 0.45 * c.r) {
+		c.r = max(0.55, max(c.g, c.b) / 0.449);
+	}
+	float a = clamp(e.a, 0.0, 1.0) * 0.93 * level * fade;
+	a = max(a, cover * max(c.r, max(c.g, c.b)));
+	a = max(a, hfloor * halo_cover * level * fade);      // the floor hides some of the scene behind it, so it reads over a pale wall too
+	return vec4(c, a);
 }

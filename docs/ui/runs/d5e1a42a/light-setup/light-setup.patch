@@ -1,0 +1,507 @@
+diff --git a/docs/ui/light-setup.md b/docs/ui/light-setup.md
+new file mode 100644
+index 00000000..375d5351
+--- /dev/null
++++ b/docs/ui/light-setup.md
+@@ -0,0 +1,15 @@
++# The Light setup: the row and the one-time offer (UI & UX, 2026-12-20; docs/perf/light-setup-2026-12-20.md)
++
++Behind `features.json` `light_setup` (false): UI's mirror of Rendering's levers (the 30 fps cap, the fixed 1280x800 render size, the ground stride, the civilian cut, the probe). The host turns it on when they are live, so there is never a row or a question for something that does nothing. Nothing here touches the sim. Words: Legal reads them with the row.
++
++| Piece | Where | What the player sees |
++| :--- | :--- | :--- |
++| The row | `options.json` `performance` (auto, standard, light; default auto), Display, after Beam detail | "Performance: Auto / Standard / Light". After the offer's Yes it reads "Light (your choice)" (`performance_chosen`, a saved flag with no row of its own); picking the row by hand clears the flag. The help: Auto keeps the full game and offers the Light setup once if the computer is slow, never switching by itself; Standard is full detail; Light is a smaller, steadier picture at 30 frames a second, stretched to the screen. |
++| The offer | `UiHud.offer_light(quiet)`, on the pause card's ask (as Quit's "Close the game?" is) | "This computer is running the game slowly. Use the Light setup?" with **Yes** and **Not now**, the focus on Not now so a stray press says no. Never inside a fight: the host calls it at a quiet moment (between rounds or at the results) and says so with `quiet`; a card, a menu or Settings being open puts it off (it returns false and the host asks again). At the results it sits on the card that is there and hands it back. |
++
++## The interface
++
++- **Setting keys (agreed with Rendering through the EP):** `performance` and `performance_chosen`. Rendering applies Light on `option_changed("performance", ...)`.
++- **The offer:** Rendering's probe calls `hud.offer_light(true)` at a quiet moment. The HUD emits `perf_offer_shown` when the card is up (the host marks it asked: once only, and the 25% size re-read are Rendering's), and `perf_offer_declined` on Not now. Yes emits `option_changed("performance", "light")` then `option_changed("performance_chosen", true)`.
++- The card pauses the match as the pause card does (`pause_menu_opened` / `pause_menu_closed`), so a question never lands in the middle of a fight even if the host asks late.
++- **What Light does** is Rendering's and Animation's, applied on `option_changed("performance", "light")`: the 30 fps cap, the fixed render size, the ground stride and civilian cut, animation quality set to `quality_pref = "low"` (not "minimal") and effects at LOW. UI only emits the choice; the Effects quality row stays as the player has it.
+diff --git a/localization/pseudo/ui/data/options.json b/localization/pseudo/ui/data/options.json
+index 80695854..27c049cf 100644
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -454,2 +454,19 @@
+     },
++    "performance": {
++      "default": "auto",
++      "group": "display",
++      "label": "[Pééŕföŕmááñçé]",
++      "help": "[ÅÅüüţöö ķéééépš ţĥéé füüĺĺ ĝááméé ááñď, ííf ţĥííš çöömpüüţééŕ ííš ŕüüññííñĝ ţĥéé ĝááméé šĺööŵĺýý, ööffééŕš ţĥéé Ĺííĝĥţ šééţüüp ööñçéé; ííţ ñéévééŕ šŵííţçĥééš býý ííţšééĺf. Šţááñďááŕď: füüĺĺ ďééţááííĺ, ááš fáášţ ááš ýýööüüŕ šçŕééééñ ááĺĺööŵš. Ĺííĝĥţ: áá šmááĺĺééŕ, šţééááďííééŕ pííçţüüŕéé fööŕ šĺööŵééŕ çöömpüüţééŕš, ááţ 30 fŕáámééš áá šééçööñď, šţŕééţçĥééď ţöö ýýööüüŕ šçŕééééñ. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
++      "choices": [
++        "auto",
++        "standard",
++        "light"
++      ]
++    },
++    "performance_chosen": {
++      "default": false,
++      "group": "display",
++      "label": "[Ĺííĝĥţ, ýýööüŕ çĥööííçé]",
++      "help": "[Šééţ ŵĥééñ ýýööüü šááííď ýýééš ţöö ţĥéé Ĺííĝĥţ šééţüüp; ţĥéé Pééŕfööŕmááñçéé ŕööŵ ţĥééñ ŕééááďš Ĺííĝĥţ (ýýööüüŕ çĥööííçéé). Ñööţ áá ŕööŵ ööf ííţš ööŵñ. ~~~~~~~]"
++    },
+     "vfx_quality": {
+diff --git a/localization/pseudo/ui/data/settings.json b/localization/pseudo/ui/data/settings.json
+index 4753c361..a3c1b509 100644
+--- a/localization/pseudo/ui/data/settings.json
++++ b/localization/pseudo/ui/data/settings.json
+@@ -125,2 +125,3 @@
+         "beam_detail",
++        "performance",
+         "hud_sides",
+@@ -182,3 +183,4 @@
+     "hitstop_scale",
+-    "hotseat_alt_layout"
++    "hotseat_alt_layout",
++    "performance_chosen"
+   ],
+@@ -453,2 +455,7 @@
+     },
++    "performance": {
++      "auto": "[Åüţö]",
++      "standard": "[Šţááñďáŕď]",
++      "light": "[Ĺíĝĥţ]"
++    },
+     "planet_map": {
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index 9de9d167..8b0f2e49 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -54,2 +54,6 @@
+     "brink_open_sub": "[ÅÅ fííñííšĥííñĝ möövéé çááñ ééñď ííţ.]",
++    "light_ask": "[Ţĥííš çöömpüüţééŕ ííš ŕüüññííñĝ ţĥéé ĝááméé šĺööŵĺýý. ÜÜšéé ţĥéé Ĺííĝĥţ šééţüüp? ~~~~]",
++    "light_yes": "[Ýéš]",
++    "light_no": "Not now",
++    "light_chosen": "[Ĺííĝĥţ (ýýööüüŕ çĥööííçé)]",
+     "brink_sub": "[ÅÅ fííñííšĥííñĝ möövéé çááñ ééñď ííţ. Šöö çááñ áá füüĺĺýý çĥááŕĝééď bĺööŵ. ~~~]",
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 3e6ed8ec..b3f3711b 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -9,2 +9,3 @@
+     "about_voice": false,
++    "light_setup": false,
+     "three_strengths": false,
+diff --git a/ui/data/options.json b/ui/data/options.json
+index e2ed8849..ccc5f2d6 100644
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -52,2 +52,4 @@
+     "window_mode": { "default": "fullscreen", "group": "display", "label": "Window", "help": "Full screen fills the screen. Windowed opens a window you can move and resize. The change takes effect at once.", "choices": ["fullscreen", "windowed"] },
++    "performance": { "default": "auto", "group": "display", "label": "Performance", "help": "Auto keeps the full game and, if this computer is running the game slowly, offers the Light setup once; it never switches by itself. Standard: full detail, as fast as your screen allows. Light: a smaller, steadier picture for slower computers, at 30 frames a second, stretched to your screen.", "choices": ["auto", "standard", "light"] },
++    "performance_chosen": { "default": false, "group": "display", "label": "Light, your choice", "help": "Set when you said yes to the Light setup; the Performance row then reads Light (your choice). Not a row of its own." },
+     "vfx_quality": { "default": "auto", "group": "display", "label": "Effects quality", "help": "How much debris, dust and cracking the effects draw. Auto picks by how fast the game is running; the others fix it. Fewer effects never hide a warning.", "choices": ["auto", "high", "medium", "low"] },
+diff --git a/ui/data/settings.json b/ui/data/settings.json
+index 864e49d5..cdb1b276 100644
+--- a/ui/data/settings.json
++++ b/ui/data/settings.json
+@@ -56,3 +56,3 @@
+     { "id": "camera", "title": "Camera", "items": ["camera_zoom", "camera_shake", "camera_launch_follow", "world_turning", "camera_panels", "partner_inset", "split_solo", "camera_split_line"] },
+-    { "id": "display", "title": "Display", "items": ["window_mode", "vfx_quality", "beam_detail", "hud_sides", "you_marker", "info_flashes", "brink_cue", "silhouette", "planet_map", "region_label"] },
++    { "id": "display", "title": "Display", "items": ["window_mode", "vfx_quality", "beam_detail", "performance", "hud_sides", "you_marker", "info_flashes", "brink_cue", "silhouette", "planet_map", "region_label"] },
+     { "id": "sound", "title": "Sound", "items": ["volume_master", "volume_effects", "volume_music", "volume_voice", "mono_audio"] },
+@@ -62,3 +62,3 @@
+   "needs": { "touch_preset": "touch_full", "camera_split_line": "split_line_choice" },
+-  "hidden": ["glyph_style", "hitstop_scale", "hotseat_alt_layout"],
++  "hidden": ["glyph_style", "hitstop_scale", "hotseat_alt_layout", "performance_chosen"],
+   "hidden_note": "glyph_style has one choice. hitstop_scale (Hit pause) and hotseat_alt_layout are saved options that nothing in the game reads yet (2026-11-28): they come back to their rows when something does.",
+@@ -122,2 +122,3 @@
+     "window_mode": { "fullscreen": "Full screen", "windowed": "Windowed" },
++    "performance": { "auto": "Auto", "standard": "Standard", "light": "Light" },
+     "planet_map": { "off": "Off", "auto": "Auto", "small": "Small", "medium": "Medium", "large": "Large" },
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 9c3ed2ca..76cca35f 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -20,2 +20,6 @@
+     "brink_open_sub": "A finishing move can end it.",
++    "light_ask": "This computer is running the game slowly. Use the Light setup?",
++    "light_yes": "Yes",
++    "light_no": "Not now",
++    "light_chosen": "Light (your choice)",
+     "brink_sub": "A finishing move can end it. So can a fully charged blow.",
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 53c979ad..24232513 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -36,6 +36,8 @@ signal settings_action_requested(action: String)   # a button on the screen was
+ signal remap_slot_changed(layout_id: String, overrides: Array, slot: int)   # the same, with whose layout it is (0 player one, 1 player two): UI has applied and saved it; the host calls reload_layouts
+ signal remap_changed(layout_id: String, overrides: Array)   # the player changed a layout's controls: the host applies the rows (Controls' applier) and saves
+ signal pause_menu_opened                   # the pause menu opened: the host freezes the sim and lets go of held keys
++signal perf_offer_shown                    # the Light setup's offer is on screen: the host marks it asked (it is asked once)
++signal perf_offer_declined                 # Not now: the host keeps Standard and does not ask again
+ signal pause_menu_closed(reason: String)   # it closed: "resume" (the host unfreezes) or "new" (the host unfreezes and starts a match)
+ signal pause_entry(entry: String)          # an entry was chosen: resume, howto, settings, feedback, about, new (then new_yes or new_no)
+ signal new_match_requested                 # New match was confirmed
+@@ -75,6 +77,8 @@ var opts: Dictionary = {
+ 	"hotseat_alt_layout": false,  # Controls' alternate hot-seat keyboard layout; the HUD only carries it
+ 	"control_hints": "auto",   # the legend of the player's controls: auto (match start and first matches), always, off
+ 	"control_scheme": "",      # "" = the scheme of the player's own layout (ui/data/hints.json); a layout id forces one (a preview or a test)
++	"performance": "auto",     # the Light setup (docs/ui/light-setup.md): auto, standard or light; Rendering applies it on option_changed
++	"performance_chosen": false,   # the offer's Yes set Light: the row reads Light (your choice); any pick of the row clears it
+ 	"partner_inset": "all",    # the partner inset (rulings 2026-12-20 section 8): all, big, stakes or off; the host passes it to the strip as it does camera_panels
+ 	"camera_panels": "full",   # Camera's panel cut-ins (rule-of-cool row 11): full, still or off; the host calls SplitView.set_panel_mode on option_changed
+ 	"camera_split_line": "standard",   # how soon the screen splits: later, standard or sooner (Camera reads it; the Settings row shows only with the feature split_line_choice)
+@@ -161,6 +165,8 @@ var _l_pmenu: UiLayer
+ var _pm_open := false
+ var _pm_confirm := false              # New match is asking "Start a new match?"
+ var _pm_world := ""                  # which planet this match plays on (the host's report context), read when the pause card opens
++var _pm_light := false                # the pause card is asking the Light setup's question
++var _pm_light_own := false            # ... and the offer opened the card itself (so the answer closes it)
+ var _pm_quit := false                 # the pause card is asking "Close the game?"
+ var _pm_focus := 0                    # index into UiPause.ids(_pm_confirm)
+ ## Play over a network (docs/ui/lan-cards.md): the host's link object (see UiLanFlow), or null in a build with no network. With one, the mode row can be chosen.
+@@ -827,6 +833,10 @@ func set_option(key: String, value) -> void:
+ 			_touch_ui_t = _t
+ 	var changed: bool = not opts.has(key) or opts[key] != value
+ 	opts[key] = value
++	if key == "performance_chosen":
++		UiSettings.perf_chosen = bool(value)
++	elif key == "performance" and bool(opts.get("performance_chosen", false)) and changed:
++		set_option("performance_chosen", false)   # the row was picked by hand: it is the player's own again
+ 	if changed:
+ 		option_changed.emit(key, value)
+ 		if key.begins_with("alert_") and not _alert_applying:
+@@ -1322,7 +1332,7 @@ func _globe_off() -> void:
+ 
+ ## The whole flight on the match-over card (features.json planet_map_over, on top of planet_map; the Planet map option's Off hides it too). It slides in with the card's right side and then stands still.
+ func _over_map_wanted() -> bool:
+-	return _pm_open and _pm_over and not _pm_confirm and not _pm_quit and UiData.feature("planet_map_over") and _map_size() != "" and not bool(opts["touch_ui"]) and not (_pm_state.get("trails", {}) as Dictionary).is_empty()
++	return _pm_open and _pm_over and not _pm_confirm and not _pm_quit and not _pm_light and UiData.feature("planet_map_over") and _map_size() != "" and not bool(opts["touch_ui"]) and not (_pm_state.get("trails", {}) as Dictionary).is_empty()
+ 
+ 
+ func _update_over_map() -> void:
+@@ -2983,7 +2993,7 @@ func _pm_focus_harmless() -> void:
+ 
+ ## The pause card's entries as shown.
+ func _pm_ids() -> Array:
+-	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit), {"hide": _lan_hidden()})
++	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit, _pm_light), {"hide": _lan_hidden()})
+ 
+ 
+ # --- The "turn your phone" card (docs/ui/hud-spec.md section 56) ---------------------------------------------------------------------
+@@ -3307,7 +3317,7 @@ func pad_returned() -> void:
+ 
+ ## Whether the card on screen is the one a drop opened and nothing sits on it (no panel, no question).
+ func _unplug_plain_card() -> bool:
+-	return _unplug_opened and _pm_open and not (_rm_open or _set_open or _fb_open or _howto_open) and not (_pm_confirm or _pm_quit or _pm_over)
++	return _unplug_opened and _pm_open and not (_rm_open or _set_open or _fb_open or _howto_open) and not (_pm_confirm or _pm_quit or _pm_light or _pm_over)
+ 
+ 
+ ## A drop is over and the card waits for the returning controller's first press (the host asks, in its pad handler, before it hands that press to the hub).
+@@ -3376,6 +3386,8 @@ func show_pause_menu(over: bool = false) -> void:
+ 	_pm_world = UiFeedback.world_line((feedback_context()).get("world"), false)
+ 	_pm_confirm = false
+ 	_pm_quit = false
++	_pm_light = false
++	_pm_light_own = false
+ 	_pm_focus = 0
+ 	_pm_down = ""
+ 	_pm_t0 = _ut
+@@ -3386,6 +3398,37 @@ func show_pause_menu(over: bool = false) -> void:
+ 	pause_menu_opened.emit()
+ 
+ 
++## The Light setup's one-time offer (docs/perf/light-setup-2026-12-20.md section 2; Rendering's probe asks at a quiet moment, between rounds or at the results: `quiet` is the host's
++## word that this is one). It rides the pause card as Quit's question does: "This computer is running the game slowly. Use the Light setup?" with Yes and Not now, the focus on Not now so a
++## stray press says no. Never inside a fight (a card, a menu or Settings being open puts it off until they close), never to a player who has Light already. Returns whether it is on screen
++## now; on false the host asks again at its next quiet moment (it owns "asked once").
++func offer_light(quiet: bool = true) -> bool:
++	if not UiData.feature("light_setup") or str(opts["performance"]) == "light":
++		return false
++	if not quiet or _pm_confirm or _pm_quit or _pm_light or _howto_open or _fb_open or _set_open or _notice_open or _turn_open or _rm_open or is_start_menu_open() or is_loading():
++		return false
++	var own: bool = not _pm_open
++	if own:
++		show_pause_menu(hub.match_over)
++		if not _pm_open:
++			return false
++	_pm_light_own = own   # after the card's own reset
++	_pm_light = true
++	_pm_focus = 1
++	_l_pmenu.invalidate()
++	perf_offer_shown.emit()
++	return true
++
++
++func _light_answered() -> void:
++	var own: bool = _pm_light_own
++	_pm_light_own = false
++	if own:
++		_pm_close("resume")
++	else:
++		_pm_focus = 0
++
++
+ func _pm_close(reason: String) -> void:
+ 	if not _pm_open:
+ 		return
+@@ -3393,6 +3436,8 @@ func _pm_close(reason: String) -> void:
+ 	_pm_open = false
+ 	_pm_confirm = false
+ 	_pm_quit = false
++	_pm_light = false
++	_pm_light_own = false
+ 	_pm_down = ""
+ 	_unplug.clear()
+ 	_unplug_two = false
+@@ -3415,7 +3460,7 @@ func pause_menu_plan() -> Dictionary:
+ 		_pm_prev = _pm_seen
+ 		_pm_seen = _pm_focus
+ 		_pm_bar_t0 = _ut
+-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
++	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+ 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
+ 
+ 
+@@ -3481,6 +3526,15 @@ func pause_menu_choose(id: String) -> void:
+ 		"quit":
+ 			_pm_quit = true
+ 			_pm_focus = 1   # Stay is where the focus starts: the game is not closed by a stray Enter
++		"light_yes":
++			_pm_light = false
++			set_option("performance", "light")
++			set_option("performance_chosen", true)   # after the pick, which clears it
++			_light_answered()
++		"light_no":
++			_pm_light = false
++			perf_offer_declined.emit()
++			_light_answered()
+ 		"quit_no":
+ 			_pm_quit = false
+ 			_pm_focus = maxi(UiPause.ids(false, _humans() >= 2, _pm_over).find("quit"), 0)
+@@ -3513,7 +3567,9 @@ func pause_menu_action(act: String) -> void:
+ 		"accept":
+ 			pause_menu_choose(str(list[clampi(_pm_focus, 0, list.size() - 1)]))
+ 		"back":
+-			if _pm_quit:
++			if _pm_light:
++				pause_menu_choose("light_no")
++			elif _pm_quit:
+ 				pause_menu_choose("quit_no")
+ 			elif _pm_confirm:
+ 				pause_menu_choose("new_no")
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index b1d1904c..430d640e 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -183,6 +183,7 @@ func _run() -> void:
+ 	await _waves_rules()
+ 	await _online_rules()
+ 	await _partner_inset_rules()
++	await _light_rules()
+ 	await _horde_ui_rules()
+ 	await _end_from_state_rules()
+ 	await _own_ending_rules()
+@@ -2873,6 +2874,95 @@ class _OnlineLink extends RefCounted:
+ 		return calls.filter(func(c): return c[0] == name).size()
+ 
+ 
++## The Light setup's row and one-time offer (docs/ui/light-setup.md; docs/perf/light-setup-2026-12-20.md): behind `light_setup`, the row after Effects quality, the offer on the pause card's ask.
++func _light_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	var chosen_before: bool = UiSettings.perf_chosen
++	var restore := func() -> void:
++		UiData.set_feature("light_setup", held.get("light_setup"))
++		UiSettings.perf_chosen = chosen_before
++	var keys_of := func() -> Array:
++		var out: Array = []
++		for r in UiSettings.rows():
++			out.append(str(r["key"]))
++		return out
++	UiData.set_feature("light_setup", false)
++	var hidden: bool = not (keys_of.call() as Array).has("performance")
++	UiData.set_feature("light_setup", true)
++	var ks: Array = keys_of.call()
++	var at: int = ks.find("performance")
++	var row: Dictionary = {}
++	for r in UiSettings.rows():
++		if str(r["key"]) == "performance":
++			row = r
++	UiSettings.perf_chosen = false
++	var plain: String = UiSettings.row_word(row, "light") if not row.is_empty() else ""
++	UiSettings.perf_chosen = true
++	var told: String = UiSettings.row_word(row, "light") if not row.is_empty() else ""
++	var auto_word: String = UiSettings.row_word(row, "auto") if not row.is_empty() else ""
++	UiSettings.perf_chosen = false
++	_ok(hidden and at > ks.find("vfx_quality") and at < ks.find("hud_sides") and not ks.has("performance_chosen") and str(row["label"]) == "Performance" and plain == "Light" and told == "Light (your choice)" and auto_word == "Auto" and str((row["o"] as Dictionary)["default"]) == "auto" and UiSettings.row_word(row, "standard") == "Standard", "light setup: the Performance row is not listed while Rendering's levers are off, and sits in Display after Effects quality as Auto, Standard, Light, reading Light (your choice) when the offer set it")
++	# The offer.
++	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++	var heard := {"opts": [], "shown": 0, "declined": 0, "closed": []}
++	hud.option_changed.connect(func(k, v) -> void: (heard["opts"] as Array).append([k, v]))
++	hud.perf_offer_shown.connect(func() -> void: heard["shown"] = int(heard["shown"]) + 1)
++	hud.perf_offer_declined.connect(func() -> void: heard["declined"] = int(heard["declined"]) + 1)
++	hud.pause_menu_closed.connect(func(why: String) -> void: (heard["closed"] as Array).append(why))
++	UiData.set_feature("light_setup", false)
++	var off: bool = not hud.offer_light(true) and not hud.is_pause_menu_open()
++	UiData.set_feature("light_setup", true)
++	var not_quiet: bool = not hud.offer_light(false) and not hud.is_pause_menu_open()
++	hud.show_settings()
++	var in_settings: bool = not hud.offer_light(true)
++	hud._set_open = false
++	hud.set_option("performance", "light")
++	var has_light: bool = not hud.offer_light(true)
++	hud.set_option("performance", "auto")
++	hud.set_option("performance_chosen", false)
++	(heard["opts"] as Array).clear()
++	_ok(off and not_quiet and in_settings and has_light and int(heard["shown"]) == 0, "light setup: no offer with the levers off, at a moment the host says is not quiet, while Settings is open, or to a player who has Light")
++	var shown: bool = hud.offer_light(true)
++	var ids: Array = hud._pm_ids()
++	var plan: Dictionary = hud.pause_menu_plan()
++	var labels := PackedStringArray()
++	for it in plan["items"]:
++		labels.append(str((it as Dictionary)["label"]))
++	var title_ok: bool = str(plan["title"]).contains("This computer is running the game slowly. Use the Light setup?") or " ".join(PackedStringArray(plan.get("title_lines", PackedStringArray()))).contains("running the game slowly")
++	_ok(shown and int(heard["shown"]) == 1 and ids == ["light_yes", "light_no"] and hud.pause_menu_focus() == 1 and labels == PackedStringArray(["Yes", "Not now"]) and title_ok, "light setup: the offer is the pause card's question, Yes and Not now, with the focus on Not now (%s)" % ", ".join(labels))
++	hud.pause_menu_action("accept")   # a stray press says no
++	_ok(int(heard["declined"]) == 1 and not hud.is_pause_menu_open() and str(hud.opts["performance"]) == "auto" and (heard["closed"] as Array) == ["resume"] and (heard["opts"] as Array).is_empty(), "light setup: Not now (even a stray press) asks nothing more, changes nothing and closes the card the offer opened (%d %s %s %s %s)" % [int(heard["declined"]), str(hud.is_pause_menu_open()), str(hud.opts["performance"]), str(heard["closed"]), str(heard["opts"])])
++	hud.offer_light(true)
++	hud.pause_menu_action("back")
++	var back_declines: bool = int(heard["declined"]) == 2 and not hud.is_pause_menu_open()
++	hud.offer_light(true)
++	hud.pause_menu_action("up")
++	hud.pause_menu_action("accept")   # Yes
++	var yes: Array = heard["opts"]
++	UiSettings.perf_chosen = bool(hud.opts["performance_chosen"])
++	var word_now: String = UiSettings.row_word(row, str(hud.opts["performance"]))
++	_ok(back_declines and yes == [["performance", "light"], ["performance_chosen", true]] and not hud.is_pause_menu_open() and word_now == "Light (your choice)", "light setup: Back is Not now; Yes sets Light and that it was chosen for the player, and the row says so (%s %s %s %s)" % [str(back_declines), str(yes), str(hud.is_pause_menu_open()), word_now])
++	hud.set_option("performance", "standard")
++	var cleared: bool = not bool(hud.opts["performance_chosen"]) and not UiSettings.perf_chosen
++	hud.set_option("performance", "auto")
++	# At the results: the card is already up, so the offer sits on it and Yes or No hands it back.
++	hud.show_pause_menu(true)
++	var on_results: bool = hud.offer_light(true) and hud._pm_light and not hud._pm_light_own
++	hud.pause_menu_choose("light_no")
++	var back_to_card: bool = hud.is_pause_menu_open() and not hud._pm_light and hud.pause_menu_focus() == 0
++	_ok(cleared and on_results and back_to_card, "light setup: a pick of the row by hand clears chosen-for-you; at the results the offer sits on the card that is there and hands it back")
++	var fits := true
++	for size in [Vector2(854, 480), Vector2(1280, 720), Vector2(1920, 1080)]:
++		var hh: UiHud = await _lan_hud(size)
++		hh.offer_light(true)
++		fits = fits and bool(hh.pause_menu_plan()["fits"])
++		hh.queue_free()
++	_ok(fits, "light setup: the offer fits the card at 854x480, 1280x720 and 1920x1080")
++	hud.queue_free()
++	await process_frame
++	restore.call()
++
++
+ ## The partner inset's UI pieces (rulings 2026-12-20 section 8; docs/ui/partner-inset.md): the four-way setting beside Panel cut-ins, the captions, the name plate and the Up chip, and How to play's line. All behind Camera's switch.
+ func _partner_inset_rules() -> void:
+ 	var held: Dictionary = UiData._feature_override.duplicate()
+diff --git a/ui/widgets/ui_pause.gd b/ui/widgets/ui_pause.gd
+index a3b8833e..8d05baa6 100644
+--- a/ui/widgets/ui_pause.gd
++++ b/ui/widgets/ui_pause.gd
+@@ -15,10 +15,14 @@ const ENTRIES_OVER_SAVE: Array = ["again", "save", "menu", "feedback"]
+ const CONFIRM: Array = ["new_yes", "new_no"]
+ ## Quit's question (features.json menu_modes): "Close the game?", asked once.
+ const CONFIRM_QUIT: Array = ["quit_yes", "quit_no"]
++## The Light setup's offer (docs/ui/light-setup.md), asked once at a quiet moment: Not now is where the focus starts.
++const CONFIRM_LIGHT: Array = ["light_yes", "light_no"]
+ const KEYS: Dictionary = {"resume": "pause_resume_key", "howto": "pause_howto_key", "new": "pause_new_key"}
+ 
+ 
+-static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: bool = false) -> Array:
++static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: bool = false, light_ask: bool = false) -> Array:
++	if light_ask:
++		return CONFIRM_LIGHT
+ 	if quit_ask:
+ 		return CONFIRM_QUIT
+ 	var base: Array
+@@ -47,6 +51,8 @@ static var quit_row_shown: bool = false
+ 
+ 
+ static func label(id: String) -> String:
++	if id == "light_yes" or id == "light_no":
++		return UiData.t("card." + id)
+ 	return UiData.t("prompt.pause_" + id)
+ 
+ 
+@@ -59,9 +65,10 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary)
+ 		if bool(rp["fits"]):
+ 			return rp   # the Rail (docs/ui/menus-rail.md); where it does not fit, the card below is laid out as before
+ 	var quit_ask: bool = bool(st.get("quit_ask", false))
+-	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
++	var light_ask: bool = bool(st.get("light_ask", false))
++	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
+ 	var over: bool = bool(st.get("over", false))
+-	var list: Array = shown(ids(confirm and not quit_ask, bool(st.get("two", false)), over, quit_ask), st)
++	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, bool(st.get("two", false)), over, quit_ask, light_ask), st)
+ 	var status: String = str(st.get("status", "")) if not confirm else ""   # a short line under the buttons (Save this match says what happened); it takes the join line's place for its moment
+ 	var notice: String = str(st.get("notice", "")) if not confirm else ""   # a dropped controller's notice (the pause it caused); it comes first and takes the join line's place
+ 	var where_text: String = str(st.get("where", "")) if not confirm else ""   # where saved reports go (a LAN build)
+@@ -76,7 +83,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary)
+ 	var fs_body: int = UiText.px(22.0, cs)
+ 	var fs_small: int = UiText.px(18.0, cs)
+ 	var gap: float = maxf(10.0 * cs, 6.0)
+-	var title: String = UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
++	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
+ 	var title_h: float = UiText.height(fs_title) * 1.15 + gap
+ 	var avail_w: float = vp.x - 2.0 * margin - 2.0 * pad
+ 	var avail_h: float = vp.y - 2.0 * my - 2.0 * pad
+@@ -224,10 +231,11 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
+ 	var m: Dictionary = UiRail.metrics(vp, s, dp)
+ 	var cs: float = float(m["cs"])
+ 	var quit_ask: bool = bool(st.get("quit_ask", false))
+-	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
++	var light_ask: bool = bool(st.get("light_ask", false))
++	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
+ 	var over: bool = bool(st.get("over", false))
+ 	var two: bool = bool(st.get("two", false))
+-	var list: Array = shown(ids(confirm and not quit_ask, two, over, quit_ask), st)
++	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, two, over, quit_ask, light_ask), st)
+ 	var device: String = str(st.get("device", "kbd"))
+ 	var style: String = str(st.get("style", "neutral"))
+ 	var reduced: bool = bool(st.get("reduced", false))
+@@ -250,7 +258,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
+ 	# The title block: a small line over the screen's name (the result, on the match-over card).
+ 	var win: String = str(st.get("win", ""))
+ 	var kicker: String = UiData.t("prompt.rail_over") if (over and not confirm and win != "") else UiData.t("prompt.rail_kicker")
+-	var title: String = UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
++	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
+ 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
+ 	var top: float = maxf(vp.y * 0.07, 28.0 * cs)
+ 	var lh_title: float = UiText.height(fs_title) * 1.1
+@@ -286,7 +294,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
+ 	# The hint strip: what the player's own device presses, wrapped inside the rail.
+ 	var hint_gh: float = maxf(26.0 * cs, 22.0)
+ 	var hint_fs: int = fs_small
+-	var back_word: String = UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
++	var back_word: String = UiData.t("card.light_no") if light_ask else UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
+ 	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", back_word]]
+ 	if over and not confirm and ((st.get("disabled", []) as Array).has("again") or (st.get("hide", []) as Array).has("again")):
+ 		pairs.pop_back()   # Back would only point at a Play again that is greyed or gone
+diff --git a/ui/widgets/ui_settings.gd b/ui/widgets/ui_settings.gd
+index 6348acf8..dab336e0 100644
+--- a/ui/widgets/ui_settings.gd
++++ b/ui/widgets/ui_settings.gd
+@@ -23,6 +23,8 @@ const BIND := "bind"        # the Remap screen's row: an action's name and the c
+ static var two_humans: bool = false
+ ## Whether this picture has a partner whose moments a strip can show (a network match with two seats, one of them yours): the HUD sets it as Settings opens.
+ static var partner_here: bool = false
++## Whether the Performance row's Light was chosen for the player by the offer (the saved `performance_chosen`): the row then reads "Light (your choice)". The HUD keeps it current.
++static var perf_chosen: bool = false
+ ## True while the match being played has one opponent: there is nothing to pick, so the Auto-target rows are greyed and say why. The HUD sets it with two_humans.
+ static var lone_foe: bool = false
+ 
+@@ -104,6 +106,8 @@ static func rows() -> Array:
+ 				continue   # the music is switched off: a volume for it would do nothing
+ 			if key == "captions" and not UiData.barks_on():
+ 				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
++			if key == "performance" and not UiData.feature("light_setup"):
++				continue   # Rendering's Light levers are not live: no row that does nothing
+ 			if key == "partner_inset" and not (UiData.feature("partner_inset") and partner_here):
+ 				continue   # Camera's switch is off, or this picture has no partner: a row that would do nothing is not listed
+ 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
+@@ -157,6 +161,8 @@ static func _same(a, b) -> bool:
+ 
+ ## A choice row's word for a value: the row's own words (the Remap screen's layouts) or the labels in settings.json, else the value itself.
+ static func row_word(row: Dictionary, value) -> String:
++	if str(row.get("key", "")) == "performance" and str(value) == "light" and perf_chosen:
++		return UiData.t("card.light_chosen")
+ 	if row.has("words"):
+ 		return str((row["words"] as Dictionary).get(str(value), str(value)))
+ 	return choice_word(str(row["key"]), value)

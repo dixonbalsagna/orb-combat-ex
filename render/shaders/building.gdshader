@@ -259,7 +259,11 @@ void vertex() {
 	NORMAL = nm;
 	vec4 w = MODEL_MATRIX * vec4(mv, 1.0);
 	float top = MODEL_MATRIX[3].y + 0.5 * length(MODEL_MATRIX[1].xyz);
-	vi_base = vec2(top - (top_floor + 1.0) * c.w, top_floor);
+	// The collapse (planet_view _coll_tiers; docs/rendering/pending/collapse): a tier in the air, INSTANCE_CUSTOM w 2 (x its bottom and y its height
+	// where it stood), is drawn as it stood: its windows, its top's damage and the heights the look reads go with it as it drops and tips.
+	bool tier = INSTANCE_CUSTOM.w > 1.5;
+	float top_stood = tier ? INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y : top;
+	vi_base = vec2(top_stood - (top_floor + 1.0) * c.w, top_floor);
 	vi_back = n0.z < -0.5 ? 1.0 : 0.0;
 	float stubbed = COLOR.a < 0.5 ? stub - 1.0 : stub;
 	w.y = min(w.y, stubbed);
@@ -268,12 +272,12 @@ void vertex() {
 		// The building's own base, so a part stacked on another (a roof, a crown) comes down with it and doesn't hang in the air. And the
 		// building's own anchor and half depth (INSTANCE_CUSTOM, planet_view: its centre less this part's, its footprint's half depth), so the
 		// rule removes, lowers or keeps the building as one: a set-back crown no longer stands over a body that is gone. Without them (w 0), the part's own.
-		bool whole = INSTANCE_CUSTOM.w > 0.5;
+		bool whole = INSTANCE_CUSTOM.w > 0.5 && !tier;
 		vec3 ba = whole ? MODEL_MATRIX[3].xyz + vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) : MODEL_MATRIX[3].xyz;
 		float bhd = whole ? INSTANCE_CUSTOM.z : 0.5 * length(MODEL_MATRIX[2].xyz);
 		w.y = globe_tower(ba, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
 	}
-	v_wy = w.y;
+	v_wy = tier ? INSTANCE_CUSTOM.x + up * INSTANCE_CUSTOM.y : w.y;
 	vi_win = win_at(id, 0);
 	vec4 wb = win_at(id, 1);
 	bool zface = abs(n0.z) > 0.5;
@@ -281,7 +285,7 @@ void vertex() {
 	float sz = length(MODEL_MATRIX[2].xyz);
 	vi_winb = vec3(wb.x, wb.y, float(INSTANCE_ID) + (zface ? 0.0 : 0.5));
 	v_face = vec4(zface ? v0.x * sx : v0.z * sz, zface ? sx : sz, COLOR.a < 0.5 ? -1.0 : (abs(n0.y) < 0.5 ? 1.0 : 0.0), v0.x * sx);
-	vi_dmg = vec3(wb.z, min(top, stubbed), sx);
+	vi_dmg = vec3(wb.z, min(top_stood, stubbed), sx);
 	vec4 fr4 = win_at(id, 4);
 	vi_look = vec4(sh.w, max(1.0, wb.w), row_haze.x * clamp((-(MODEL_MATRIX[3].z + 0.5 * sz - haze_focus) - row_haze.y) / max(row_haze.z - row_haze.y, 1.0), 0.0, 1.0), fr4.w);
 	vi_frame = vec2(fr4.x, fr4.y + 4.0 * fr4.z);   // the core's state, and four times what rows 5 to 12 hold (1 marks, 2 a stage spreading, 4 a second wave inside it, 8 a blow-out's wave)

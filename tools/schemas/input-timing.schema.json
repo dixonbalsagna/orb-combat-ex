@@ -1041,10 +1041,6 @@
           "type": "boolean",
           "description": "A player's B never starts a beam, whatever he holds (docs/controls/b-no-beam.md; Orb's rule of 2026-11-01: beams come only from the right stick). The director reads a player's B press as the heavy (DirBrawl.isB) with RT held, with LT held past the flight strike's take-back window, with an energy mode on, and with no layer held; the right stick's own beam is unaffected. Off: B with RT held, or with LT held when the flight strike does not take it, is the signature beam."
         },
-        "bNoBeamKeepRt": {
-          "type": "boolean",
-          "description": "The interim of bNoBeam (docs/controls/b-no-beam.md; the EP's decision of 2026-11-08): with bNoBeam on, B pressed within tapHold.holdStart (12) ticks of RT's press (the chord, before RT's hold becomes the channel) is still the signature (the beam), so the signature stays reachable until RT + right stick is built; a B during an RT channel is the heavy; B alone, with LB, RB or LT, and with an energy mode are never a beam. Turn it off when RT + stick lands, and RT + B is the big blow. Needs bNoBeam. Off."
-        },
         "inertKnock": {
           "type": "boolean",
           "description": "A right-stick push on a layer where the strike stick is inert (RT held: strike.inertMasks, the charge owns the stick; LB + RB) is told, once per push: the refusal code charging (or warding), one pad knock and one row for UI (docs/controls/inert-knock.md). Before, it did nothing and said nothing. Needs rightStick and hapticRefused. Off."
@@ -1080,6 +1076,18 @@
         "targetActions": {
           "type": "boolean",
           "description": "The four target actions (previous target, next target, partner, call) are bound: each preset's targetBindings (the D-pad on a pad, keys on the keyboards) are joined to its bindings, and a press of one is an edge the hub reports (SimInputHub.target_actions_of). The D-pad mirror of the strike stick keeps its priority. The input record carries a press as a 3-bit command (SimIntent.targetCmd) only once the park's target-record patch is in, and nothing in the sim reads it yet (docs/controls/target-actions.md). Off."
+        },
+        "targetClicks": {
+          "type": "boolean",
+          "description": "The stick clicks (docs/controls/target-actions.md): each preset's clickBindings (L3 next target, R3 nearest, both clicks auto-target on or off; a key each on the keyboards) are joined to its bindings, and no stick click is Escape. Nothing in the sim reads the commands yet. Off."
+        },
+        "dpadTaunts": {
+          "type": "boolean",
+          "description": "D-pad Left, Right and Down (and three keys) are three taunts: each preset's tauntBindings are joined, and a press is the record's special 4, 5 or 6. The sim must treat those as taunts before this is switched on. Off."
+        },
+        "partnerView": {
+          "type": "boolean",
+          "description": "D-pad Up (and a key) is the partner view: each preset's viewBindings are joined, and the hub reports a tap or a hold for the camera (SimInputHub.take_view_events). Never in the record. Off."
         },
         "hapticStages": {
           "type": "boolean",
@@ -1639,7 +1647,8 @@
       "type": "object",
       "description": "The four target actions (switches.targetActions; docs/controls/target-actions.md).",
       "properties": {
-        "keepStickTicks": {"type": "integer", "minimum": 0, "maximum": 30, "description": "A press of a target action from a pad keeps the move stick last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter) (6)."}
+        "keepStickTicks": {"type": "integer", "minimum": 0, "maximum": 30, "description": "A press of a target action from a pad keeps the move stick last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter) (6)."},
+        "clickStickMax": {"type": "number", "minimum": 0, "maximum": 1, "description": "The attack stick's own click is nothing while that stick is pushed further than this: a hard flick clicks the stick (0.35)."}
       },
       "additionalProperties": false,
       "patternProperties": {"^_": true}

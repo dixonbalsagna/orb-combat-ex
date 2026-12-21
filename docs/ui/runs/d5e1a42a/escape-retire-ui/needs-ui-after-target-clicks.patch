@@ -1,0 +1,44 @@
+--- a/ui/data/howto.json
++++ b/ui/data/howto.json
+@@ -50,7 +50,6 @@
+         { "icon": "stance_1", "col": 1, "text": "Guard: hold." },
+         { "icon": "touch_hold", "col": 1, "text": "Power: hold to charge." },
+         { "icon": "form", "col": 1, "text": "Transform: the button pulses when a form is ready." },
+-        { "icon": "stance_3", "col": 1, "text": "Escape: swipe up on Guard." },
+         { "icon": "touch_pause", "col": 1, "text": "Pause: the top button." }
+       ]
+     },
+--- a/localization/pseudo/ui/data/howto.json
++++ b/localization/pseudo/ui/data/howto.json
+@@ -193,11 +193,6 @@
+           "text": "[Ţŕááñšfööŕm: ţĥéé büüţţööñ püüĺšééš ŵĥééñ áá fööŕm ííš ŕééááďýý. ~~~]"
+         },
+         {
+-          "icon": "stance_3",
+-          "col": 1,
+-          "text": "[ÉÉšçáápéé: šŵíípéé üüp ööñ Ĝüüáŕď.]"
+-        },
+-        {
+           "icon": "touch_pause",
+           "col": 1,
+           "text": "[Pááüüšéé: ţĥéé ţööp büüţţööñ.]"
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -16504,6 +16504,9 @@
+ 	for pg in UiData._read("res://ui/data/howto.json").get("pages", []):
+ 		for it in (pg as Dictionary).get("items", []):
+ 			howto_old += 1 if str(it.get("action", "")) == "escape" or str(it.get("icon", "")) == "rh_vanish" else 0
++	for pg in UiData._read("res://ui/data/howto.json").get("pages", []):
++		for it in (pg as Dictionary).get("touch_items", []):
++			howto_old += 1 if str(it.get("text", "")).begins_with("Escape") else 0
+ 	_ok(escape_rows == 0 and howto_old == 0, "target words: no Escape row in the legend's data, and How to play names no Escape button and no vanish (%d, %d)" % [escape_rows, howto_old])
+ 	for k in ["targetClicks", "dpadTaunts", "partnerView", "targetActions", "rightStick"]:
+ 		if was.has(k):
+--- a/docs/ui/target-clicks-ui.md
++++ b/docs/ui/target-clicks-ui.md
+@@ -41,4 +41,4 @@
+ ## Removed
+ 
+ - The legend's Escape rows (`ui/data/hints.json`) and Remap's Escape words: no layout binds it.
+-- How to play: the Vanish line (guard and dodge together no longer does anything of its own) and the Escape button row. The touch line "Escape: swipe up on Guard" stays, since the parked touch swipe still sends it.
++- How to play: the Vanish line (guard and dodge together no longer does anything of its own) and the Escape button row. The touch line "Escape: swipe up on Guard" went with Controls' escape retirement, which removed the swipe.

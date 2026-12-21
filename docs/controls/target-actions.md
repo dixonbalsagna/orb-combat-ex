@@ -1,47 +1,70 @@
-# The four target actions (switches.targetActions)
+# The target actions: the stick clicks and the keys (switches.targetClicks, switches.targetActions)
 
-Owner: Controls. Park: `docs/controls/pending/w12-target-actions/`. From the EP's brief of 2026-12-09 (the target spec's step 4, `docs/ep/proposals/target-and-partner-spec.md` section 9 row 4 and question 2) and Controls' sheet `docs/controls/facts/target-partner-inputs-2026-12-08.md`.
+Owner: Controls. Orb's answers of 2026-12-19 (`docs/ep/reviews/orb-answers-2026-12-19.md`): layout 1 of `docs/controls/stick-click-targeting.md`, the clicks do nothing in a one-on-one, and the D-pad is the taunts' (`docs/controls/dpad-taunts.md`; Up is a camera control, rulings-2026-12-19 section 9.6). The game never reads a button for targeting: it reads named actions, and which control sends each is a line of data.
 
-Orb's question 2 asks whether the D-pad is a comfortable place for "next target" and "to my partner". The answer has to be cheap to change, so **the game never reads a button for these: it reads four named actions**, and which control sends each one is a line of data in the layout.
+## Where each action is
 
-## The actions
+| Action | What it is for | Pad | One player | Swapped | Shared, left | Shared, right | Switch |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `target_next` | the next enemy | **L3** | O | L | C | 9 | clicks (pad), actions (keys) |
+| `target_nearest` | the nearest enemy | **R3** | Z | H | 3 | Minus | clicks |
+| `target_auto` | auto-target on or off | **L3 and R3 together** | B | N | 4 | Equal | clicks |
+| `target_prev` | the previous enemy | none (Remap) | U | J | 1 | 8 | actions |
+| `target_partner` | headed for your partner | none (Remap) | H | K | Tab | 0 | actions |
+| `target_call` | "I need you" | none (Remap) | M | I | 2 | 7 | actions |
 
-| Action | What it is for (the spec) | Pad (first binding) | Keyboard, one player | Swapped, one player | Shared, left player | Shared, right player |
+Data: `data/input/layouts.json`, `clickBindings` (joined while `switches.targetClicks` is on) and `targetBindings` (keys, joined while `switches.targetActions` is on). Both switches are off. The left-handed swap carries the clicks with the sticks. Touch has none (parked).
+
+## The clicks
+
+- **One click acts on its release, or 6 ticks (a tenth of a second) after the press if held**, so that the other click can join it. Both within 6 ticks, in either order, are auto-target alone.
+- **The attack stick's click is nothing while that stick is pushed past `target.clickStickMax` (0.35).** A hard flick clicks the stick, and a surprise target is what Orb asked to be rid of. The move stick's click works while steering.
+- **No stick click is Escape.** With the clicks on, a single-control Escape on a click leaves the preset (the Simple pad's R3; Arena's was already freed by `strike.freeR3`).
+- **The brace button gives up L3.** The brace is still the LB flick. A player whose brace style is the button ("press", the flick read off) keeps the button on L3 and has no next-target click; they can give next a button in Remap.
+- A click keeps no move push (the claw rule is for a thumb that leaves its stick). A pause drops a waiting click.
+
+## The record
+
+`SimIntent`'s second word (31 bits, on main since 2026-12-18): `targetCmd`, bits 27 to 29 (1 previous, 2 next, 3 partner, 4 call, 5 nearest), an edge; `targetManual`, bit 30, a **level**: auto-targeting is off for this player. The layout writes the command, the hub writes the level (`SimInputHub.set_auto_target`, `auto_target_of`), both only with the right stick on. A prediction keeps bit 30 (Netcode's line). **The sim reads neither yet**: with the switch on, the clicks do nothing in a match until Encounter builds them.
+
+## Auto-target
+
+A per-player setting, on to start, kept across matches. Both clicks flip it; a settings row sets it. When it flips by the clicks the pad says which way: **two quick taps for on, one slow tap for off** (none with Target tap set to Off). In a one-on-one the host calls `set_target_clicks_live(false)` and the clicks then flip nothing.
+
+**What off means** (Game Design, rulings-2026-12-19 section 8.4; Encounter builds it). The game never picks a target for you. Pointing, the clicks and the hold's take still pick, because each is your own act.
+- **Your target falls:** you have nobody, with the change's sound and no new pick. A kept press on its way to the fallen body is dropped with its cue.
+- **A press with no target** takes only the enemy you point at. Otherwise it swings at the air and turns you, and a hold of it takes the enemy you face and flies.
+- **Off with it:** the near-first rule, the two automatic steps after it, and Team Battle's ease across.
+
+## What holds from the first cuts
+
+- A press is an **edge**: it waits for a step, a held control is not a second press, and it changes nothing else in the record.
+- `SimInputHub.target_actions_of(slot)` reports each slot's actions from its last `intent`.
+- **The strike D-pad mirror keeps priority** over any target action a player has put on the D-pad. The Back-and-direction chords remain in the code for such a binding; no shipped preset uses them.
+- **Remap:** next and nearest are rows on L3 and R3 that a player can move; both clicks is a fixed row; previous and call are empty rows a player can fill. There is **no row for partner** ("Head for partner" is the parked partner flight, not built), though the record and the keys' data keep it.
+- The chosen-tap rules (`target-tap.md`): one tap for a chosen change, and the knock when there is nobody to switch to.
+- **Off is byte-identical.** With both switches off nothing is bound or joined, and every record is the one it always was.
+
+## The D-pad: taunts and the partner view (switches.dpadTaunts, switches.partnerView; both off)
+
+Orb, 2026-12-19; Game Design, rulings sections 8.2 and 9.7.
+
+| Action | Pad | One player | Swapped | Shared, left | Shared, right | Carried as |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `target_prev` | the previous enemy, to the left on screen | D-pad left | U | J | 1 | 8 |
-| `target_next` | the next enemy, to the right | D-pad right | O | L | C | 9 |
-| `target_partner` | your partner is who you are headed for | D-pad down | H | K | Tab | 0 |
-| `target_call` | "I need you" | D-pad up | M | I | 2 | 7 |
+| `taunt_1` | D-pad left | 1 | 8 | 5 | Left arrow | `SimIntent.taunt` 1 |
+| `taunt_2` | D-pad right | 2 | 9 | 6 | Right arrow | 2 |
+| `taunt_3` | D-pad down | 3 | 0 | Backquote | Down arrow | 3 |
+| `partner_view` | D-pad up | 4 | 7 | X | Up arrow | the ring's 6 and 7 with the rings on, else never in the record |
 
-- They are four rows of `data/input/actions.json` (kind `press`, no intent field yet: Simulation's bits carry them, below) and one `targetBindings` list in each pad and keyboard preset of `data/input/layouts.json` (Arena, Simple, and the four keyboard presets). Touch has none (parked, ADR 0011).
-- The keys are the sheet's (U and O, J and K, C and Tab, 9 and 0) with the missing two of each four chosen beside them: none is a key the preset already uses, none is one the system keeps (N, T, Y, P, Esc, the F-keys), and the two shared-keyboard players never share one. Both of the shared keyboard's players use keys Rendering already names (digits, Tab), so no `RenderKeys` change.
-- A pad's left-handed swap moves the actions with the hand, like everything else on the D-pad: in the swapped Arena they sit on the face buttons (west previous, east next, south partner, north call) and the D-pad is the attacks. `SimSwap.mirror_preset` mirrors `targetBindings` with the others.
+- Data: `tauntBindings` and `viewBindings`. A pad that strikes on the D-pad uses Back held and a direction. The left-handed swap puts them on the face buttons.
+- **A taunt is an edge, `SimIntent.taunt` 1 to 3.** On the record it travels as `special` 4 to 6, and `unpack` gives it back as `taunt` with `special` 0, so nothing that reads `special` sees one. It takes no armed stance and works with the right stick off.
+- **Up is a tap or a short hold** (the hold line is `tapHold.holdStart`): let go sooner and it is a tap; reach the line and it is one `hold`. The host takes them with `SimInputHub.take_view_events()` for the camera. They are not on the record, so nothing in the sim can read them and the other machine never sees them. This hand-off serves the partner strip.
+- **The ring (rulings-2026-12-19 section 9.7):** with `data/fight/rings.json` `enabled` on, the same tap and hold also go into the record, as `targetCmd` 6 (swing the ring toward the partner) and 7 (toggle the lock), for rollback and the other machine. A target command on the same tick wins the field. Only a match with rings reads them; with the data off, nothing changes. No on-screen hint yet: the split picture and rings step 2 come first.
 
-## What a press does
+## Escape is no button
 
-The layout turns a press of a bound control into the action's **edge** (`SimLayout.target_edges`, in the order previous, next, partner, call). Like every edge it stays until a step takes the intent (`consumed()`), a held control is not a second press, a press made during a pause is dropped, and a press changes **nothing else in the record**: no stance, blow, move or `waited` (the actions have their own edge store, not the layout's `_aedge`). The hub reports each slot's actions, `SimInputHub.target_actions_of(slot)`, from its last `intent(slot)`.
+No pad or key preset binds it (the R3 of the Simple pad and the keys C, X and Quote are free of it), Remap lists no row for it, a saved binding of it is dropped on load, and LB with LT together (the old vanish) send nothing. Getting away is holding dodge and flying off. The record has no `escape` field any more (its bit, 42, is spare and `unpack` ignores it, so an older record still reads), and the touch swipe up on Guard that sent it is gone.
 
-**The D-pad mirror keeps its priority** (the setting for a pad with no right stick, where the D-pad is the strike stick): while it is on, the D-pad carries no target action (`SimLayout._target_live`). A keyboard has no D-pad, so its keys are never taken. The spec's other answer for that case, **Back is "next" when the mirror is on** (Game Design, 2026-11-01), is replaced below by Back held and a direction, which covers all four with the one button.
+## Tests
 
-**Behind a switch, off on main:** `switches.targetActions` in `data/input/timing.json` (it is in `pin_switches_off`). Off, each preset's `targetBindings` are not joined to its bindings (`SimInputData._with_target`, the way `strikeBindings` wait for the right stick), so no control carries an action, a D-pad or a key press is exactly what it was, the hub claims no device for these keys, and every record is the one it always was. No file the sim reads changes in this park.
-
-## The second cut (the EP's amendments of 2026-12-09)
-
-- **On a pad that strikes on the D-pad ("Strike on the D-pad" on) the four go to Back held and a direction**: Back and left are the previous target, Back and right the next, Back and down the partner, Back and up the call (data: four chords in Arena's `targetBindings`, live only while the mirror has the D-pad; in the left-handed swap the same on the face buttons). Under Back the D-pad's strike does not fire; the host's hints toggle on Back must wait until Back comes up with `SimLayout.target_mod_used` false (`SimInputHub.target_mod_used_of`), or opening a chord would pop the hints each time (UI's). The Simple layout has no strike on the D-pad, so its D-pad stays the actions. No pad is left without a button for any of the four: with the mirror on every one is reachable, with it off the D-pad is.
-- **Remap.** All four are ordinary bindings once the switch is on, so `SimInputRemap.listing` gives each its own row a player can change (the chords are listed as fixed rows); a rebind moves the one, the diff carries only it, a clash is named; the layout checks (conflict, reserved, device) find nothing wrong. UI's rows need a label for each action id (target_prev, target_next, target_partner, target_call).
-- **Partner and call are recorded and silent until step 6.** They are edges and bits like the others, and nothing acts on them yet; they are not in the hint row or the move guide.
-- **The claw rule is built:** a press of an action from a pad keeps the move stick's last push for `target.keepStickTicks` (6) builds when the stick is at rest and was pushed within the 12 before, so a thumb that goes to the D-pad does not stop the fighter. A new push, a push long past, and a keyboard (held keys) are untouched.
-- **A D-pad press on a pad that has just come back** is swallowed like A: the hub drops the press that brings a lost pad back for every button (a test row says so for the D-pad).
-- **Left and right are screen left and right**: previous is the screen's left, next the screen's right; the layout names the order, the director reads it against the screen as it does the right stick's directions.
-- **Every previous or next press gets an answer within about 6 ticks, and the tap's rule for a chosen change** is this park's `w12-target-tap-chosen.patch` (it applies after the tap-strength park, `docs/controls/pending/w12-tap-strength/`): one tap for a press 8 or more ticks after the last, 4 in 60 at most, counted apart; Off sends nothing and the turn answers alone; with nobody to switch to the refusal knock that exists (`press_refused`, source `no_target`). The turn and the sound are Animation's and Audio's and unrationed.
-- **Off is byte-identical.** With the switch off nothing is bound or joined, the record, the hash and a saved match are what they were; no file the sim reads is touched; no network build is needed before the co-op test. **The input record's version does not go up** (an edge bit that is 0 changes nothing an old replay says: version 4 stays), but the bits patch widens the second word (27 to 31) and a build without it refuses a packet or a replay whose word has one of the new bits set, so the bits are held until after Orb's co-op test and both PCs take them together.
-
-## What is not built here (and whose it is)
-
-- **The record (re-cut 2026-12-18):** `target-record.patch` (sim/input only, held until both PCs take it together): the second word grows from 27 to 31 bits, once, and the four actions are **one 3-bit command** (bits 27 to 29: 1 previous, 2 next, 3 partner, 4 call; 5 is the stick clicks' "nearest", 6 and 7 are held) and **one level bit** (30, `targetManual`: auto-targeting off, reserved for the clicks, written by nothing yet), so a later layout never widens the word again (docs/controls/stick-click-targeting.md). The layout writes the command only with the right stick on, which owns the second word; two actions on one tick give the first of previous, next, partner, call (the hub still reports both edges). The sim reads neither field yet. `needs-simulation.patch` is only the replay header's comment (sim/core). Every reader of the word already goes through `pack2` and `unpack2`, so the hash, the replay, the digest and the wire take them without another change; an edge is not predicted (a prediction keeps held fields only), so nothing is added to the rollback's prediction. Netcode's two test lines are `needs-netcode.patch`.
-- **Remap** treats the four as ordinary bindings once the switch is on (they are in `bindings` then); UI's rows, glyphs and the hint row are UI's.
-- **Tools' xref** (`tools/lib/xref-input.js`) does not check `targetBindings` yet, as it does not check `strikeBindings` for shape; the schema (a grant) does: one control, one of the four actions.
-
-## What the test shows (`sim/input/test/target_actions_test.gd`, 333 checks; more with the record patch applied)
-
-The data (four actions, each preset binds each once on four controls, none a control the preset already uses nor a system key, the shared keyboard's players with their own keys, touch none, the switch in the data and off); off (nothing bound, a press of each control is no action and no change in the record, the hub reports nothing); on (each control gives its action and nothing else, the intent the same integer, a held control does not repeat, let go and pressed again does, all four in one tick in the actions' order, a step spends them, a pause drops them, a blow and an action on one tick both there with the blow's record unchanged, `release_all`); the swapped hand; a rebinding in data (the same edge from any other pad control or key; a chord is not a binding); the mirror's priority (and a keyboard never taken); the hub (the solo keyboard, the swapped keyboard, a pad, two pads, the shared keyboard's two players each their own); and, with Simulation's bits, each action as its own bit alone, canon and apply, a bit above the word refused, and the right stick off carries none. The second cut adds: the chords (all four, in Arena and its swap; the D-pad's strike stays quiet under Back for six ticks; with no Back the D-pad strikes; with the mirror off the chord adds nothing; all four reachable; the Simple layout), the claw (kept for 6 ticks, no press no keep, a push long past, a new push, a keyboard), Remap (listing, fixed chords, the layout checks, a rebind, the diff, a named clash) and the returning pad. Broken on purpose (records): the mirror losing its priority, the switch not gating the join, the swap leaving the bindings alone, the claw not kept, the strike not held under Back and a chord live with the mirror off each fail rows.
+`sim/input/test/target_clicks_test.gd` (93 checks): the data, off, the single clicks and their timing, the chord in both orders and at its edges, the flick guard (and swapped), the brace style, the swap, the keys, Remap, the hub's level and rumble, the one-on-one word, and the right stick off. `target_actions_test.gd` (358 checks) keeps the mechanism's rows, putting the old D-pad set on the pads itself. `dpad_test.gd` (110 checks): the taunts, the view's tap and hold, the Back chords, the swap, Remap, the hub, and no Escape anywhere.

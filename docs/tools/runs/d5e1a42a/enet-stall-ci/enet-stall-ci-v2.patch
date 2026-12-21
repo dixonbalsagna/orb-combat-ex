@@ -1,0 +1,16 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index e8324c691..5d3a18a43 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1203,6 +1203,11 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120'
+       - name: Desync detection, the AI's timers, negative control
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control'
++      # A slow PC's long last frame (Netcode, 2026-12-20: a big planet hung at "Getting ready"): the joiner stops for 20 s before the handshake and the match must still begin; its control runs ENet's own limits and must lose the link. They open a port: CI only, never on Orb's PC
++      - name: 'Two-process ENet match, the joiner unserviced for 20 s before the handshake (it must start and agree; CI only, it opens a port)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000'
++      - name: 'Two-process ENet match, the same stall with the engine''s own limits, control (the link must be lost; CI only, it opens a port)'
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000 --stall-control --timeout=60'
+       - name: Spectator check (a spectator's hashes match the players', LAN, p120 and far)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/spectator_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
+       - name: Spectator check, negative control (deliberate breaks must be caught)

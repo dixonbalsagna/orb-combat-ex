@@ -1,0 +1,45 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 69f5cbe..12a9334 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1462,6 +1462,8 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Online play's test switches are set only by the checks in net/tools (Legal RL-438), with the log mask's self-test
++        run: node net/tools/log_mask.mjs --self-test && node net/tools/log_mask.mjs --source-check .
+       - uses: ./.github/actions/setup-godot
+       - name: Import project
+         run: '"$GODOT" --headless --path . --import'
+@@ -1473,6 +1475,18 @@ jobs:
+         run: '"$GODOT" --headless --path . --import'
+       - name: The add-on loads
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://tools/webrtc_load_check.gd'
++      # Netcode's online part c (docs/net/plans/online-webrtc.md): two games on this runner over the add-on, with no address server. The run's whole
++      # output goes to a file the job never prints as it is; net/tools/log_mask.mjs prints it with every code, credential, description line and address
++      # masked, and fails the job on any (Legal's online terms B3). The needles file (what the run made) stays in RUNNER_TEMP and is never uploaded.
++      - name: Two games connect over the add-on and play a match that agrees, a reply pasted 10 and 30 s late still connects (60 s measured), and the output holds no code or address
++        run: |
++          set +e
++          timeout 420 "$GODOT" --headless --path . --script res://net/tools/webrtc_check.gd -- --needles="$RUNNER_TEMP/webrtc-needles.txt" > "$RUNNER_TEMP/webrtc.log" 2>&1
++          code=$?
++          set -e
++          node net/tools/log_mask.mjs --log "$RUNNER_TEMP/webrtc.log" --needles "$RUNNER_TEMP/webrtc-needles.txt"
++          node tools/gate.mjs --verdict --log "$RUNNER_TEMP/webrtc.log"
++          exit $code
+ 
+   world:
+     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
+diff --git a/tools/ci-budgets.json b/tools/ci-budgets.json
+index 60422bd..92be50c 100644
+--- a/tools/ci-budgets.json
++++ b/tools/ci-budgets.json
+@@ -38,7 +38,7 @@
+     "net-4": { "limitMin": 45, "budgetMin": 30, "measuredMin": "17.2 on 15a1216a; with enet-trial's two rows (the trial setup over ENet and its control, seed 2, 900 ticks, about 5) and the discovery and log check pairs (under 1 with their set-up): expected about 23; the field desync pair (16 min) moved to net-8 on 2026-12-20, the job ran 26 to 31.7: expected about 10", "runs": "50678041990" },
+     "net-7": { "limitMin": 45, "budgetMin": 30, "measuredMin": "37.6 on 30f9c097 with both profiles (the row 30.8, the control 6.1); the row on lan only since 2026-12-03, p120 in net-8: expected about 22", "runs": "47067731910" },
+     "net-8": { "limitMin": 45, "budgetMin": 30, "measuredMin": "new 2026-12-03: the trial desync row on p120, split from net-7 (30.8 for both profiles on 30f9c097): expected about 18; with the field desync pair from net-4 (16 min on run 50678041990): expected about 20 (to be measured on the first run)", "runs": "50678041990" },
+-    "webrtc": { "limitMin": 15, "budgetMin": 10, "measuredMin": "new 2026-12-20: the add-on's fetch, check and load; about 3 expected", "runs": "none yet" },
++    "webrtc": { "limitMin": 15, "budgetMin": 10, "measuredMin": "new 2026-12-20: the add-on's fetch, check and load; about 3 expected, plus about 3 for Netcode's two-game run (part c: its late pastes wait 10, 30 and 60 s)", "runs": "none yet" },
+     "world": { "limitMin": 35, "budgetMin": 20, "measuredMin": "seven shards, balanced again on 2026-12-17 from the step times of runs 49974360817, 49990815470 and 50006471084 (tools/world-checks.json seconds): each shard 718 to 720 s of checks by the sums (12 minutes), so about 13 with the set-up; those runs, with the old split, took the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5); the first run on the new split measures it", "runs": "49974360817, 49990815470, 50006471084" },
+     "site": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1.0", "runs": "45069273235" },
+     "deploy": { "limitMin": 10, "budgetMin": 6, "measuredMin": "0.1", "runs": "45069273235" }

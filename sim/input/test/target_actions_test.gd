@@ -25,6 +25,7 @@ const TABLE: Dictionary = {
 
 
 ## The pad that strikes on the D-pad (the mirror on) has the D-pad's directions for its strike, so the four go to Back held and a direction: no pad is left without a button for any of them.
+const PADS: Array = ["arena", "simple-pad"]
 const CHORDS: Dictionary = {"pad:dpad_left": "target_prev", "pad:dpad_right": "target_next", "pad:dpad_down": "target_partner", "pad:dpad_up": "target_call"}
 
 
@@ -39,6 +40,7 @@ func _init() -> void:
 	SimInputData.load_and_apply()
 	_sw(false, false)
 	_data()
+	_bind_dpad()
 	_off()
 	_sw(false, true)
 	_on()
@@ -101,6 +103,9 @@ func _data() -> void:
 	ok(tj["switches"].has("targetActions") and not bool(tj["switches"]["targetActions"]), "data: switches.targetActions is in timing.json and off")
 	for id in TABLE:
 		var p: Dictionary = _raw(id)
+		if PADS.has(id):
+			ok(not p.has("targetBindings"), "data: %s ships no target action on a button (Orb, 2026-12-19: the D-pad is the taunts'; the clicks are target_clicks_test)" % id)
+			continue
 		var tb: Array = p.get("targetBindings", [])
 		var seen_a: Dictionary = {}
 		var seen_c: Dictionary = {}
@@ -142,6 +147,22 @@ func _data() -> void:
 		if TABLE["kb-shared-p2"].has(c):
 			shared = true
 	ok(not shared, "data: the two shared-keyboard players have their own four keys")
+
+
+## No shipped pad preset binds the four any more. A player can still give them buttons, and the mechanism (bindings, the Back chords under the D-pad mirror, the swap, the
+## claw rule) is read here with the D-pad set the pads shipped with until 2026-12-19, put on the loaded presets and their swapped twins.
+func _bind_dpad() -> void:
+	for id in PADS:
+		for swapped in [false, true]:
+			var p: Dictionary = _raw(SimSwap.swapped_id(id) if swapped else id)
+			var tb: Array = []
+			for c in CHORDS:
+				tb.append({"controls": [SimSwap.control(c) if swapped else c], "action": CHORDS[c]})
+			if id == "arena":
+				for c in CHORDS:
+					tb.append({"controls": [SimSwap.control("pad:back") if swapped else "pad:back", SimSwap.control(c) if swapped else c], "action": CHORDS[c]})
+			p["targetBindings"] = tb
+	SimInputData.invalidate()
 
 
 ## Off: nothing is bound, and a press of the very control is nothing.
@@ -535,8 +556,8 @@ func _remap() -> void:
 					fixed_n += 1
 				else:
 					got[str(r["action"])] = r
-		ok(got.size() == 4, "remap: %s lists the four as rows a player can change (%d)" % [id, got.size()])
-		ok(fixed_n == (4 if id == "arena" else 0), "remap: %s's chords are listed as fixed rows (%d): the screen shows them, a rebind never changes them" % [id, fixed_n])
+		ok(got.size() == 3 and not got.has("target_partner"), "remap: %s lists previous, next and call as rows a player can change, and no Head for partner (%d)" % [id, got.size()])
+		ok(fixed_n == (3 if id == "arena" else 0), "remap: %s's chords are listed as fixed rows (%d): the screen shows them, a rebind never changes them" % [id, fixed_n])
 		var probs: Array = SimInputRemap.check_bindings(p)
 		var mine: int = 0
 		for pr in probs:

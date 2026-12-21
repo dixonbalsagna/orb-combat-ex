@@ -1,6 +1,7 @@
 extends SceneTree
 ## Headless checks for "B never fires a beam" (docs/controls/b-no-beam.md; timing.json switches.bNoBeam, off; Orb's rule of 2026-11-01: beams come only from the right stick). The real hub into the sim, a standing rival:
 ## with the switch on, B with no layer held, with LB, RB, LT (past the flight strike's take-back window, the flight strikes on) or RT, tapped or held, starts no beam; the right stick's own beam (RB + stick, released) still does.
+## The interim that left RT + B as the signature is retired (Game Design, rulings-2026-12-20.md section 5: the signature is the stick's beam held to its top): the shipped data has bNoBeamKeepRt off.
 ## Off (the control), RT + B and LT + B (flight strikes on, past the window) are the signature beam, as they were. From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/b_no_beam_test.gd
 ## Exit 0 if every check passes.
@@ -19,30 +20,32 @@ func ok(c: bool, what: String) -> void:
 
 func _init() -> void:
 	SimInputData.load_and_apply()
+	ok(SimInputData.b_no_beam(), "shipped data: B never fires a beam, RT held or not (bNoBeam on)")
+	ok(not SimInputData.timing.get("switches", {}).has("bNoBeamKeepRt"), "shipped data: the RT interim is gone (no bNoBeamKeepRt key)")
 	SimInputData.pin_switches_off()
 	zip_fs0 = bool(DirZip.fsCfg().get("enabled", false))
 	DirZip.fsCfg()["enabled"] = true   # the Sunday build's flight strikes row: one key in interrupts.json, two in timing.json
 	_sw(true)
 	_on()
 	_stick()
-	_sw(true, true)
-	_interim()
+	_retired()
 	_sw(false)
+	DirBeamMove.setStickOnlyForce(0)   # the control is the old face signature: Encounter's stickOnly (RT + B is the plain B, whatever bNoBeam says) is off for it
 	_off()
+	DirBeamMove.setStickOnlyForce(-1)
 	DirZip.fsCfg()["enabled"] = zip_fs0
 	SimInputData.pin_switches_off()
 	print("b_no_beam_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
 
-func _sw(on: bool, keep_rt: bool = false) -> void:
+func _sw(on: bool) -> void:
 	var sw: Dictionary = SimInputData.timing.get("switches", {})
 	sw["rightStick"] = true
 	sw["signatureRtOnly"] = true
 	sw["flightStrikeB"] = true
 	sw["dodgeHeld"] = true
 	sw["bNoBeam"] = on
-	sw["bNoBeamKeepRt"] = keep_rt
 	SimInputData.timing["switches"] = sw
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()
@@ -110,14 +113,6 @@ func _run(pre: Array, hold_b: bool, dist: float = 212.0, stick: bool = false, le
 	return names
 
 
-## True when this tree has Encounter's RT window for B (DirBrawl.noteRt, the stray-beams park: RT + B is the signature only within tapHold.holdStart of RT's press). Orb's 9 Nov build does not.
-func _has_window() -> bool:
-	for m in (DirBrawl as GDScript).get_script_method_list():
-		if String(m["name"]) == "noteRt":
-			return true
-	return false
-
-
 func _beam(n: Dictionary) -> bool:
 	return n.has("beam_fire") or n.has("beam_charge") or n.has("beam_outcome")
 
@@ -135,34 +130,14 @@ func _on() -> void:
 	ok(rt.has("blow") or rt.has("windup") or rt.has("rush") or rt.has("lunge_heavy"), "on: RT + B is the big blow, not nothing: %s" % str(rt.keys()))
 
 
-## The interim (bNoBeamKeepRt, the EP's decision of 2026-11-08): until RT + right stick is built, B with RT held is still the signature, so it can always be fired. Everything else stays out: B alone, LB, RB, LT past the window, LT + LB.
-func _interim() -> void:
-	var layers: Array = [["B alone", []], ["LB + B", [["b", "lb"]]], ["RB + B", [["b", "rb"]]], ["LT + B (past the take-back window)", [["t", "lt"]]], ["LT + LB + B", [["t", "lt"], ["b", "lb"]]]]
-	for lay in layers:
-		for hold_b in [false, true]:
-			for dist in [80.0, 212.0, 800.0]:
-				var n: Dictionary = _run(lay[1], hold_b, dist)
-				ok(not _beam(n), "interim: %s (%s, %d units) starts no beam: %s" % [lay[0], "held" if hold_b else "tap", int(dist), str(n.keys())])
-	for hold_b in [false, true]:
-		for dist in [80.0, 212.0, 800.0]:
-			var r: Dictionary = _run([["t", "rt"]], hold_b, dist)
-			ok(_beam(r), "interim: RT + B (%s, %d units) is still the signature beam: %s" % ["held" if hold_b else "tap", int(dist), str(r.keys())])
-	var s: Dictionary = _run([["b", "rb"]], false, 400.0, true)
-	ok(_beam(s), "interim: the right stick's own beam still fires: %s" % str(s.keys()))
-	# Game Design's condition: RT + B is the signature only as a chord, B within tapHold.holdStart (12) ticks of RT's press; a B during an RT channel is not.
+## The retired interim: RT and then B inside what was the chord window (holdStart ticks) fires nothing, and RT + B answers no beam either.
+func _retired() -> void:
 	var hs: int = SimInputData.ti(["tapHold", "holdStart"], 12)
-	for lead in [1, 3, hs - 3]:
-		for hold_b in [false, true]:
-			var c: Dictionary = _run([["t", "rt"]], hold_b, 212.0, false, lead)
-			ok(_beam(c), "interim: RT, then B %d ticks later (inside the %d-tick chord window, %s) is the signature: %s" % [lead, hs, "held" if hold_b else "tap", str(c.keys())])
-	if not _has_window():
-		ok(true, "interim: (the RT window's far side is not checked here: Encounter's stray-beams fix, A-COMBAT-11, is not in this tree; in Orb's 9 Nov build B past the window is still the signature, and stray_beams_input_test holds the rows once the fix is in)")
-		return
-	for lead in [hs + 3, 20, 40]:
+	for lead in [1, 3, hs - 3, hs + 3, 20, 40]:
 		for hold_b in [false, true]:
 			for dist in [80.0, 212.0, 800.0]:
-				var ch: Dictionary = _run([["t", "rt"]], hold_b, dist, false, lead)
-				ok(not _beam(ch), "interim: B %d ticks into an RT channel (past the %d-tick window, %s, %d units) fires no signature: %s" % [lead, hs, "held" if hold_b else "tap", int(dist), str(ch.keys())])
+				var n: Dictionary = _run([["t", "rt"]], hold_b, dist, false, lead)
+				ok(not _beam(n), "retired: RT, then B %d ticks later (%s, %d units) starts no beam: %s" % [lead, "held" if hold_b else "tap", int(dist), str(n.keys())])
 
 
 func _stick() -> void:

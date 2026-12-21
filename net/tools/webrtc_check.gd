@@ -1,0 +1,208 @@
+extends SceneTree
+## Online play over the real WebRTC add-on (docs/net/plans/online-webrtc.md, part c). CI ONLY, in the "webrtc" job after the add-on is
+## unpacked and imported: two peer connections on one machine open sockets, which on Orb's PC raise the firewall prompt (as enet_check).
+##   godot --headless --path . --script res://net/tools/webrtc_check.gd -- --needles=<file> [--delays=10,30,60]
+## No address server is asked (NetWebRtc.servers = []): the two games meet on this runner's own addresses, which the codes carry only here
+## (NetOnlineCode.localTest). Passes (exit 0) only if:
+##   - the add-on is loaded, the host's offer code and the joiner's reply are made, and the two connect within 15 s of the reply's paste;
+##   - packets go both ways through NetWebRtcTransport (a handshake packet and a game packet), and a packet that isn't the game's ends the link;
+##   - a match over the link: two NetHosts, one on each side, play 600 ticks and agree tick by tick (no desync, digests matched);
+##   - the reply pasted late: after 10 s and after 30 s the two still connect. Each later delay (60 s by default) is measured and printed, with
+##     when the joiner's side gave up if it did, and not gated: it is what the fix is planned on;
+##   - nothing it prints holds a code. Every code, ICE user name and password, fingerprint and candidate address it made goes to --needles
+##     (a file the job keeps out of its log; opened at the start and written as each is made, so a run that sticks or quits leaves them), and net/tools/log_mask.mjs then looks for them, for any description or candidate line and for
+##     any IPv4 address in the whole output, the add-on's included, and fails the job on one.
+
+const MATCH: Dictionary = {"horde": false}   # a one-on-one whatever the data's horde switch
+const SEED: int = 4242
+const TICKS: int = 600
+const OPEN_MS: float = 15000.0     # the most a connection is waited on after the reply's paste
+const MAKE_WAIT_MS: float = 15000.0
+const GATED_DELAYS: Array = [10, 30]
+
+var fails: int = 0
+var needles: Array = []
+var needleFile: FileAccess = null   # --needles: opened at the start, each needle written as it is made (a run that sticks or quits still leaves them)
+var opened: Array = []   # every NetOnline made, closed at the end
+
+
+func ok(c: bool, s: String) -> void:
+	print("  %s  %s" % ["ok  " if c else "FAIL", s])
+	if not c:
+		fails += 1
+
+
+static func now() -> float:
+	return float(Time.get_ticks_usec()) / 1000.0
+
+
+## Polls the swaps until done() or ms have passed; the ms waited.
+func _pump(ons: Array, ms: float, done: Callable) -> float:
+	var t0: float = now()
+	while now() - t0 < ms:
+		for o in ons:
+			o.poll(now())
+		if bool(done.call()):
+			break
+		OS.delay_msec(5)
+	return now() - t0
+
+
+## One needle: kept, and written to the needles file at once.
+func _needle(n: String) -> void:
+	needles.append(n)
+	if needleFile != null:
+		needleFile.store_line(n)
+		needleFile.flush()
+
+
+## Every part of a code that must never be printed, to the needles: the code, its ICE user name and password, its fingerprint's first bytes
+## and its addresses (an IPv6 one also by its first three groups, as the add-on may write it shortened).
+func _keep(code: String) -> void:
+	_needle(code)
+	var f: Dictionary = NetOnlineCode.decode(code)
+	if f.why != "":
+		return
+	_needle(String(f.ufrag))
+	_needle(String(f.pwd))
+	var hx: Array = []
+	for x in (f.fp as PackedByteArray).slice(0, 8):
+		hx.append("%02X" % x)
+	_needle(":".join(hx))
+	for c in f.cands:
+		var a: String = String(c[0])
+		_needle(a)
+		if a.contains(":"):
+			_needle(":".join(a.split(":").slice(0, 3)) + ":")
+
+
+## A host and a joiner swap codes; the host pastes the reply delayMs after the joiner's is made. What happened, never a code.
+func _swap(delayMs: float) -> Dictionary:
+	var h := NetOnline.new(NetOnlineCode.OFFER, NetWebRtc.new())
+	var j := NetOnline.new(NetOnlineCode.REPLY, NetWebRtc.new())
+	opened.append_array([h, j])
+	var r: Dictionary = {"h": h, "j": j, "err": "", "open": false, "ms": -1.0, "joinerGaveUp": -1.0}
+	h.start(now())
+	_pump([h], MAKE_WAIT_MS, func() -> bool: return h.state != "making")
+	if h.state != "code":
+		r.err = "the host's code wasn't made (%s %s)" % [h.state, h.why]
+		return r
+	_keep(h.code)
+	if not j.takeOffer(h.code, now()):
+		r.err = "the joiner didn't take the host's code (%s)" % j.pasteWhy
+		return r
+	_pump([h, j], MAKE_WAIT_MS, func() -> bool: return j.state != "making")
+	if j.state != "code":
+		r.err = "the joiner's reply wasn't made (%s %s)" % [j.state, j.why]
+		return r
+	_keep(j.code)
+	var t0: float = now()
+	while now() - t0 < delayMs:
+		h.poll(now())
+		j.poll(now())
+		if r.joinerGaveUp < 0.0 and (j.state == "failed" or j.rtc.failed()):
+			r.joinerGaveUp = now() - t0
+		OS.delay_msec(5)
+	if not h.takeReply(j.code, now()):
+		r.err = "the host didn't take the reply (%s)" % h.pasteWhy
+		return r
+	r.ms = _pump([h, j], OPEN_MS, func() -> bool: return (h.isOpen() and j.isOpen()) or h.state == "failed")
+	r.open = h.isOpen() and j.isOpen()
+	r.states = "host %s %s, joiner %s %s" % [h.state, h.why, j.state, j.why]
+	return r
+
+
+## Packets both ways over a connected pair, then a match on two NetHosts over it.
+func _overLink(r: Dictionary) -> void:
+	var trs: Array = [r.h.transport(), r.j.transport()]
+	ok(trs[0] is NetWebRtcTransport and trs[1] is NetWebRtcTransport and trs[0].isOpen() and trs[1].isOpen(), "the link is NetWebRtcTransport on both sides, open")
+	var game: Dictionary = {"from": 0, "frame": 5, "ack": 4, "first": 3, "inputs": PackedInt64Array([1, 2]), "chk": [], "ts": 1.0, "echo": 0.5, "age": 0.0, "adv": 0.0}
+	trs[0].send(now(), game)
+	trs[1].send(now(), {"hs": "ping", "t": 7.0})
+	var got: Array = [[], []]
+	var t0: float = now()
+	while now() - t0 < 5000.0 and (got[0].is_empty() or got[1].is_empty()):
+		for k in range(2):
+			got[k].append_array(trs[k].receive(now()))
+		OS.delay_msec(5)
+	ok(got[1].size() == 1 and int(got[1][0].get("frame", -1)) == 5 and got[0].size() == 1 and String(got[0][0].get("hs", "")) == "ping",
+		"a game packet reaches the joiner and a handshake packet the host (%d and %d)" % [got[1].size(), got[0].size()])
+	var ai: Dictionary = {"p1": false, "p2": false}
+	var key: String = NetHandshake.keyOf(SEED, ai, MATCH)
+	var hosts: Array = []
+	var digests: Array = [[], []]
+	for k in range(2):
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, SEED, ai, MATCH)
+		var host := NetHost.new(trs[k], S, k, key, NetDelay.device(1.0), NetBot.new(SEED, k))
+		var mine: Array = digests[k]
+		mine.resize(TICKS)
+		host.configure = func(sess: NetSession) -> void:
+			sess.verify = true
+			sess.onConfirmed = func(b: int, st, out: String) -> void:
+				if b <= TICKS and st != null:
+					mine[b - 1] = NetDesync.digest(st) + "|" + out
+		hosts.append(host)
+	t0 = now()
+	while now() - t0 < 60000.0 and not (hosts[0].finished(TICKS) and hosts[1].finished(TICKS)):
+		for k in range(2):
+			hosts[k].frame(now(), TICKS)
+		OS.delay_msec(2)
+	var same: bool = true
+	for t in range(TICKS):
+		if digests[0][t] == null or str(digests[0][t]) != str(digests[1][t]):
+			same = false
+	var clean: bool = hosts[0].hs.failed == "" and hosts[1].hs.failed == "" and hosts[0].session != null and hosts[1].session != null \
+		and hosts[0].session.desync.is_empty() and hosts[1].session.desync.is_empty() and hosts[0].session.checksMatched > 0
+	ok(hosts[0].finished(TICKS) and hosts[1].finished(TICKS) and same and clean,
+		"a match over the link: two NetHosts play %d ticks in %.1f s and agree tick by tick, digests matched (%s %s %s)" % [TICKS, (now() - t0) / 1000.0, same, clean, hosts[0].finished(TICKS) and hosts[1].finished(TICKS)])
+	for host in hosts:
+		if host.session != null:
+			host.session.close()
+	r.h.rtc.ch.put_packet(PackedByteArray([7, 7, 7, 7]))   # not the game's: kind 7
+	t0 = now()
+	while now() - t0 < 5000.0 and trs[1].isOpen():
+		trs[1].receive(now())
+		OS.delay_msec(5)
+	ok(not trs[1].isOpen() and trs[1].failed != "", "a packet that isn't the game's ends the link on the side that gets it (Legal B5)")
+
+
+func _initialize() -> void:
+	var path: String = ""
+	var delays: Array = [10, 30, 60]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--needles="):
+			path = a.substr(10)
+		elif a.begins_with("--delays="):
+			delays = Array(a.substr(9).split(",")).map(func(x: String) -> int: return int(x))
+	print("Orb Combat EX WebRTC check   Godot %s   CI only: two games on this runner over the add-on" % Engine.get_version_info().string)
+	if path != "":
+		needleFile = FileAccess.open(path, FileAccess.WRITE)   # at once, empty: log_mask.mjs reads it whatever happens next
+	NetWebRtc.servers = []            # no address server: the runner's own addresses
+	NetOnlineCode.localTest = true    # ... which the codes may carry here only
+	ok(NetWebRtc.available(), "the add-on is loaded (WebRTCLibPeerConnection)")
+	if fails > 0:
+		print("WEBRTC: %d check(s) failed" % fails)
+		quit(1)
+		return
+	var r: Dictionary = _swap(0.0)
+	ok(r.err == "" and r.open, "codes swapped and connected %.1f s after the reply's paste (%s%s)" % [r.ms / 1000.0, r.err, r.get("states", "")])
+	if r.open:
+		_overLink(r)
+	for d in delays:
+		var late: Dictionary = _swap(float(d) * 1000.0)
+		var line: String = "the reply pasted %d s after it was made: %s%s; the joiner's side %s" % [d, "connected in %.1f s" % (late.ms / 1000.0) if late.open else "not connected", (" (" + late.err + ")") if late.err != "" else (" (" + String(late.get("states", "")) + ")"),
+			"gave up after %.1f s" % (late.joinerGaveUp / 1000.0) if late.joinerGaveUp >= 0.0 else "never gave up"]
+		if GATED_DELAYS.has(d):
+			ok(late.err == "" and late.open, line)
+		else:
+			print("  measured  " + line)
+		late.h.close()
+		late.j.close()
+	for o in opened:
+		o.close()
+	if needleFile != null:
+		needleFile.close()
+	print("  %d needle(s) for the log check" % needles.size())
+	print("WEBRTC: %d check(s) failed" % fails)
+	quit(0 if fails == 0 else 1)

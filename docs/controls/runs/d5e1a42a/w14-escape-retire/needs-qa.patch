@@ -1,0 +1,13 @@
+diff --git a/qa/godot/stray_count.gd b/qa/godot/stray_count.gd
+index 6a8d45d1..8cb92f3b 100644
+--- a/qa/godot/stray_count.gd
++++ b/qa/godot/stray_count.gd
+@@ -57,7 +57,7 @@ func _init() -> void:
+ 				rel = t
+ 				presses.clear()
+ 			if rel >= 0 and not itx.rsHeld:
+-				for k in ["light", "heavy", "sig", "guardPress", "dodge", "powerPress", "context", "transform", "escape", "rsStart"]:
++				for k in ["light", "heavy", "sig", "guardPress", "dodge", "powerPress", "context", "transform", "rsStart"]:
+ 					if itx.get(k):
+ 						presses.append("%d:%s" % [t, k])
+ 		SimCore.step(S, cur)

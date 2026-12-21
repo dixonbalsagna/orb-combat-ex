@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-collapse",
+  "title": "render.collapse/1",
+  "description": "data/render/collapse.json: Rendering's switch for a fallen building's collapse (render/core/building_collapse.gd, RenderCollapse). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "enabled"
+  ],
+  "properties": {
+    "schema": {
+      "const": "render.collapse/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    }
+  }
+}

@@ -1,0 +1,143 @@
+diff --git a/data/input/timing.json b/data/input/timing.json
+index adc5581b..6007dc14 100644
+--- a/data/input/timing.json
++++ b/data/input/timing.json
+@@ -56,7 +56,7 @@
+     "inertKnock": true,
+     "chargeLostCue": true,
+     "bNoBeam": true,
+-    "bNoBeamKeepRt": true,
++    "bNoBeamKeepRt": false,
+     "stallKeep": true,
+     "hapticImpact": true,
+     "hapticStages": true,
+diff --git a/docs/controls/b-no-beam.md b/docs/controls/b-no-beam.md
+index 5fb86979..e4af3555 100644
+--- a/docs/controls/b-no-beam.md
++++ b/docs/controls/b-no-beam.md
+@@ -4,6 +4,12 @@ Owner: Controls (input side); one grant in `sim/director/brawl.gd` (Encounter's)
+ 
+ Orb's rule of 2026-11-01: beams come only from the right stick (RB + the stick). B must never start one.
+ 
++## Retired on 2026-12-20: RT + B is the plain B
++
++Game Design, `rulings-2026-12-20.md` section 5: **the signature is the stick's beam held to its top**, and `beam-answers.md`, "In the first playable": RT + B is the plain B, with no hint, until Orb picks what it becomes. So the interim below is over: `switches.bNoBeamKeepRt` is off in the data, and no press of B fires a beam in any layout. RT + right stick is not being built, so RT still makes the strike stick inert. Park: `docs/controls/pending/sig-off-face/`. The interim's code (`DirBrawl.noteRt`, `rtKeeps`) and the key are Encounter's and this file's to delete once nothing reads them. The computer's own signature is not a press of B here and is Encounter's.
++
++The sections below are the record of the interim.
++
+ ## Game Design's ruling of 2026-11-08 (docs/design/overnight-2026-11-08.md (b)) and where it lands
+ 
+ No press of B fires a beam or a signature, alone or with any shoulder, in any stance or layout. Beams are RB + the right stick; the signature is RT + the right stick. Controls was asked for the layout fix. B's identity in the intent is the `sig` bit (`sigHeld`), the one the director reads as B (`DirBrawl.isB`); a stance's signature and B are the same bit, and the layout cannot tell the director which it meant without a new intent field (the intent is packed for rollback). So the guarantee is at the one place every path reads, `isB`, which Encounter approved, and the layout test below runs the real layout of every preset into the sim to prove it.
+diff --git a/sim/input/test/b_no_beam_layouts_test.gd b/sim/input/test/b_no_beam_layouts_test.gd
+index eace9304..0ed7db03 100644
+--- a/sim/input/test/b_no_beam_layouts_test.gd
++++ b/sim/input/test/b_no_beam_layouts_test.gd
+@@ -37,22 +37,6 @@ func _init() -> void:
+ 	ok(leaks_on.is_empty(), "on: no B press starts a beam in any preset, stance, hold or distance (%d leaks: %s)" % [leaks_on.size(), str(leaks_on.slice(0, 6))])
+ 	print("scanned %d runs with the switch on" % runs)
+ 	_sample(leaks_on, "on")
+-	_sw(true, true)
+-	runs = 0
+-	var leaks_keep: Array = _scan()
+-	var all_rt: bool = true
+-	var rt_alone: bool = false
+-	for l in leaks_keep:
+-		all_rt = all_rt and (" power " in (" " + String(l) + " ") or String(l).contains("power"))
+-		rt_alone = rt_alone or String(l).begins_with("arena power ")
+-	ok(not leaks_keep.is_empty() and all_rt and rt_alone, "interim (bNoBeamKeepRt): the only beams from B are the ones with RT in the combination, and RT + B on the pad is still one (%d leaks, e.g. %s)" % [leaks_keep.size(), str(leaks_keep.slice(0, 4))])
+-	print("scanned %d runs with the interim: %d beams from B, all with RT held" % [runs, leaks_keep.size()])
+-	_sample(leaks_keep, "interim")
+-	runs = 0
+-	var leaks_chan: Array = _scan(30)   # the same scan with B 30 ticks after the stances (an RT channel is on): Game Design's condition
+-	ok(leaks_chan.is_empty(), "interim: B pressed 30 ticks after the stance (an RT channel) fires no signature in any preset or stance combination (%d leaks: %s)" % [leaks_chan.size(), str(leaks_chan.slice(0, 4))])
+-	print("scanned %d runs with the interim and B 30 ticks after the stance: %d beams from B" % [runs, leaks_chan.size()])
+-	_sample(leaks_chan, "interim, B 30 ticks later", 30)
+ 	_sw(false)
+ 	runs = 0
+ 	var leaks_off: Array = _scan()
+@@ -66,14 +50,14 @@ func _init() -> void:
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
+-func _sw(on: bool, keep_rt: bool = false) -> void:
++func _sw(on: bool) -> void:
+ 	var sw: Dictionary = SimInputData.timing.get("switches", {})
+ 	sw["rightStick"] = true
+ 	sw["signatureRtOnly"] = true
+ 	sw["flightStrikeB"] = true
+ 	sw["dodgeHeld"] = true
+ 	sw["bNoBeam"] = on
+-	sw["bNoBeamKeepRt"] = keep_rt
++	sw["bNoBeamKeepRt"] = false
+ 	SimInputData.timing["switches"] = sw
+ 	SimInputData.clear_overrides()
+ 	SimInputData.invalidate()
+diff --git a/sim/input/test/b_no_beam_test.gd b/sim/input/test/b_no_beam_test.gd
+index b723efc1..44edf556 100644
+--- a/sim/input/test/b_no_beam_test.gd
++++ b/sim/input/test/b_no_beam_test.gd
+@@ -1,6 +1,7 @@
+ extends SceneTree
+ ## Headless checks for "B never fires a beam" (docs/controls/b-no-beam.md; timing.json switches.bNoBeam, off; Orb's rule of 2026-11-01: beams come only from the right stick). The real hub into the sim, a standing rival:
+ ## with the switch on, B with no layer held, with LB, RB, LT (past the flight strike's take-back window, the flight strikes on) or RT, tapped or held, starts no beam; the right stick's own beam (RB + stick, released) still does.
++## The interim that left RT + B as the signature is retired (Game Design, rulings-2026-12-20.md section 5: the signature is the stick's beam held to its top): the shipped data has bNoBeamKeepRt off.
+ ## Off (the control), RT + B and LT + B (flight strikes on, past the window) are the signature beam, as they were. From the repo root:
+ ##   godot --headless --path . --script res://sim/input/test/b_no_beam_test.gd
+ ## Exit 0 if every check passes.
+@@ -19,14 +20,14 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _init() -> void:
+ 	SimInputData.load_and_apply()
++	ok(SimInputData.b_no_beam() and not SimInputData.b_no_beam_keep_rt(), "shipped data: B never fires a beam, RT held or not (bNoBeam on, bNoBeamKeepRt off)")
+ 	SimInputData.pin_switches_off()
+ 	zip_fs0 = bool(DirZip.fsCfg().get("enabled", false))
+ 	DirZip.fsCfg()["enabled"] = true   # the Sunday build's flight strikes row: one key in interrupts.json, two in timing.json
+ 	_sw(true)
+ 	_on()
+ 	_stick()
+-	_sw(true, true)
+-	_interim()
++	_retired()
+ 	_sw(false)
+ 	_off()
+ 	DirZip.fsCfg()["enabled"] = zip_fs0
+@@ -135,34 +136,14 @@ func _on() -> void:
+ 	ok(rt.has("blow") or rt.has("windup") or rt.has("rush") or rt.has("lunge_heavy"), "on: RT + B is the big blow, not nothing: %s" % str(rt.keys()))
+ 
+ 
+-## The interim (bNoBeamKeepRt, the EP's decision of 2026-11-08): until RT + right stick is built, B with RT held is still the signature, so it can always be fired. Everything else stays out: B alone, LB, RB, LT past the window, LT + LB.
+-func _interim() -> void:
+-	var layers: Array = [["B alone", []], ["LB + B", [["b", "lb"]]], ["RB + B", [["b", "rb"]]], ["LT + B (past the take-back window)", [["t", "lt"]]], ["LT + LB + B", [["t", "lt"], ["b", "lb"]]]]
+-	for lay in layers:
+-		for hold_b in [false, true]:
+-			for dist in [80.0, 212.0, 800.0]:
+-				var n: Dictionary = _run(lay[1], hold_b, dist)
+-				ok(not _beam(n), "interim: %s (%s, %d units) starts no beam: %s" % [lay[0], "held" if hold_b else "tap", int(dist), str(n.keys())])
+-	for hold_b in [false, true]:
+-		for dist in [80.0, 212.0, 800.0]:
+-			var r: Dictionary = _run([["t", "rt"]], hold_b, dist)
+-			ok(_beam(r), "interim: RT + B (%s, %d units) is still the signature beam: %s" % ["held" if hold_b else "tap", int(dist), str(r.keys())])
+-	var s: Dictionary = _run([["b", "rb"]], false, 400.0, true)
+-	ok(_beam(s), "interim: the right stick's own beam still fires: %s" % str(s.keys()))
+-	# Game Design's condition: RT + B is the signature only as a chord, B within tapHold.holdStart (12) ticks of RT's press; a B during an RT channel is not.
++## The retired interim: RT and then B inside what was the chord window (holdStart ticks) fires nothing, and RT + B answers no beam either.
++func _retired() -> void:
+ 	var hs: int = SimInputData.ti(["tapHold", "holdStart"], 12)
+-	for lead in [1, 3, hs - 3]:
+-		for hold_b in [false, true]:
+-			var c: Dictionary = _run([["t", "rt"]], hold_b, 212.0, false, lead)
+-			ok(_beam(c), "interim: RT, then B %d ticks later (inside the %d-tick chord window, %s) is the signature: %s" % [lead, hs, "held" if hold_b else "tap", str(c.keys())])
+-	if not _has_window():
+-		ok(true, "interim: (the RT window's far side is not checked here: Encounter's stray-beams fix, A-COMBAT-11, is not in this tree; in Orb's 9 Nov build B past the window is still the signature, and stray_beams_input_test holds the rows once the fix is in)")
+-		return
+-	for lead in [hs + 3, 20, 40]:
++	for lead in [1, 3, hs - 3, hs + 3, 20, 40]:
+ 		for hold_b in [false, true]:
+ 			for dist in [80.0, 212.0, 800.0]:
+-				var ch: Dictionary = _run([["t", "rt"]], hold_b, dist, false, lead)
+-				ok(not _beam(ch), "interim: B %d ticks into an RT channel (past the %d-tick window, %s, %d units) fires no signature: %s" % [lead, hs, "held" if hold_b else "tap", int(dist), str(ch.keys())])
++				var n: Dictionary = _run([["t", "rt"]], hold_b, dist, false, lead)
++				ok(not _beam(n), "retired: RT, then B %d ticks later (%s, %d units) starts no beam: %s" % [lead, "held" if hold_b else "tap", int(dist), str(n.keys())])
+ 
+ 
+ func _stick() -> void:

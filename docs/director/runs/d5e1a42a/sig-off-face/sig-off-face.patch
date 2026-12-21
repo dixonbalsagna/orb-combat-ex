@@ -1,0 +1,949 @@
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 039326dba..fb1666db7 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -334,6 +334,9 @@
+         "topDrainPerSec": 4.0,
+         "ai": true,
+         "aiStage": {"easy": 0.5, "medium": 0.75, "hard": 1.0},
++        "stickOnly": true,
++        "lastStandCover": 45,
++        "_stickOnly": "Orb, 2026-11-01: beams from the right stick only (Game Design, rulings-2026-12-20.md sections 5 and 7). On: RT + B is the plain B everywhere, with no refusal word (a sig that is not the stick's own beam is B's heavy), and the computer's signature is its stick hold to the top stage, waiting to start it where it can't yet (never the face press; aiStage no longer shortens its signature). lastStandCover: in the last stand's window the first beam released at the top stage has its price covered up to this many ki (the old press's 45), once, and climbs with the same cover; below its top it pays and keeps the free one. On on main with Controls' sig-off-face (Encounter, docs/director/pending/sig-off-face)",
+         "_note": "The stick beam as its own move (docs/design/beams-third-play.md section 2; playable-build.md section 2; beam-answers-2.md section 1; docs/director/beams-own-move-plan.md step 1). The RB hold is the charge: nobody is locked by it, and it never fires by itself. Its stages: the count is 2 + round(4 x level), level from tier and power as power-scale.md has it, taken as the charge starts; stage s is reached at stageTicks[s-1] live ticks held, and no higher than the energy affords. Holding at the top costs topDrainPerSec, stepping down a stage when it can't pay. The release pays price[s-1] and starts the beam's exchange at the fire, with no signature wait: in a brawl the brawl gives way then. It fires only once its target has been free to act freeTicks (0.3 s); the lit hand holds till then, up to maxWaitTicks, then it's refused. Its hit does dmgUnit x dmgMul[s-1] (96, 153, 230, 268, 307, 345; a guarded hit the same share of the guard's: Game Design, playable-build.md section 2), and it lasts lastsSec[s-1] past its arrival. While the stick holds a charge, a beam's or a strike's, his energy doesn't refill (SimDir.refillHeld), from the press to the release."
+       },
+       "aim": {
+diff --git a/sim/director/beam_move.gd b/sim/director/beam_move.gd
+index 5512e3f42..b1e9efa4f 100644
+--- a/sim/director/beam_move.gd
++++ b/sim/director/beam_move.gd
+@@ -31,6 +31,7 @@ const CAPPED: int = 64
+ static var _force: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+ static var _strikeForce: int = -1   # tools: the plain hold's stages, as _force
+ static var _aiForce: int = -1       # tools: the computer through this move, as _force
++static var _stickOnlyForce: int = -1   # tools: stickOnly, as _force
+ 
+ 
+ static func setForce(v: int) -> void:
+@@ -104,7 +105,56 @@ static func holding(S: SimState, f, held: int, dt: float) -> void:
+ 	var c: Dictionary = cfg()
+ 	if _g(f, M_COUNT) <= 0:
+ 		began(S, f)
+-	_climb(S, f, held, dt, c.stageTicks, c.price, float(c.topDrainPerSec))
++	_climb(S, f, held, dt, c.stageTicks, _prices(f), 0.0 if _lastStand(f) else float(c.topDrainPerSec))   # (the last stand's window: each stage's price less the cover, so it can climb to its top, and no drain at the top, so the free beam costs its price less the cover and no more)
++
++
++## The last stand's free signature, the stick's under stickOnly (Game Design, rulings-2026-12-20 section 7): while the last stand's 20 s are
++## open (SimFighter.sigFree), the first beam released at the top stage the fighter's ladder allows is the free one: its price covered up to
++## ownMove.lastStandCover (45 ki, the old press's), and no cooldown bars it. One beam: it closes the window (lastStandUse). A beam released
++## below its top pays its stage as usual and keeps the free one. The computer's last stand uses the same hold.
++static func _lastStand(f) -> bool:
++	return stickOnly() and SimFighter.sigFree(f)
++
++
++static func _cover() -> float:
++	return float(cfg().get("lastStandCover", 45.0))
++
++
++## The climb's prices: in the window each stage's less the cover (so it can reach its top), else each stage's.
++static func _prices(f) -> Array:
++	var p: Array = cfg().price
++	if not _lastStand(f):
++		return p
++	var out: Array = []
++	for v in p:
++		out.append(maxf(0.0, float(v) - _cover()))
++	return out
++
++
++## A fired stage's price: the free top's less the cover, any other its own.
++static func _priceOf(f, st: int) -> float:
++	var v: float = float(cfg().price[st - 1])
++	return maxf(0.0, v - _cover()) if _freeTop(f, st) else v
++
++
++static func _freeTop(f, st: int) -> bool:
++	return _lastStand(f) and st >= _g(f, M_COUNT)
++
++
++## A fired beam's word on its beam_stage cue (its source; a cue, nothing hashed): "free" for the last stand's free top, "top" for any
++## other beam at the top stage its ladder allows (a full beam: UI's beat 6 is met by one, rulings-2026-12-20 section 7), "" below it.
++static func _how(f, st: int) -> String:
++	if _freeTop(f, st):
++		return "free"
++	return "top" if st >= stageCount(f) else ""
++
++
++## Pays a fired stage: its price; the last stand's free top its price less the cover, and the window closes.
++static func _pay(S: SimState, f, st: int) -> void:
++	var free: bool = _freeTop(f, st)
++	f.ki = maxf(0.0, f.ki - _priceOf(f, st))
++	if free:
++		SimFighter.lastStandUse(S, f)
+ 
+ 
+ ## The ladder, for a beam's hold or a plain one: stage by the clock (ticks), no higher than he can pay (prices), the top's price (drain a second).
+@@ -150,6 +200,18 @@ static func fullNow(f) -> bool:
+ 
+ # ---- the computer through this move (beams-own-move-plan.md step 3; beams-third-play.md section 2) ---------------------------
+ 
++## The signature from the right stick only (Orb, 2026-11-01: beams from the right stick only; Game Design, rulings-2026-12-20.md section 5):
++## ownMove.stickOnly (section 7 too). RT + B is the plain B everywhere, with no refusal word (DirBrawl.isB; a signature that isn't the
++## stick's own beam starts as B's heavy, DirExchange._start), and the computer's signature is its stick hold to the top stage: where it
++## can't start the hold now it waits and starts it once it can (DirBeamSpace.aiLater, as under the trial), never the face press.
++static func stickOnly() -> bool:
++	return on() and (bool(cfg().get("stickOnly", false)) if _stickOnlyForce < 0 else _stickOnlyForce == 1)
++
++
++static func setStickOnlyForce(v: int) -> void:
++	_stickOnlyForce = v
++
++
+ static func setAiForce(v: int) -> void:
+ 	_aiForce = v
+ 
+@@ -170,7 +232,7 @@ static func aiStart(S: SimState, f, i) -> bool:
+ 	var lvName: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))
+ 	var n: int = stageCount(f)
+ 	var share: float = float(cfg().get("aiStage", {}).get(lvName, 1.0))
+-	_s(f, M_AIT, clampi(int(SimMathx.jround(float(n) * share)), 1, n))
++	_s(f, M_AIT, n if stickOnly() else clampi(int(SimMathx.jround(float(n) * share)), 1, n))   # (stickOnly: the signature is the top stage)
+ 	if DirBeamSpace.on() and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > DirBeamSpace.reach(_g(f, M_AIT)):
+ 		_s(f, M_AIT, 0)
+ 		return false   # the trial: the computer doesn't fire past its stage's reach
+@@ -301,7 +363,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 		return true
+ 	if S.game.ko != null or not freeLong(S, D):
+ 		return false   # the lit hand holds a little longer
+-	if f.ki < float(cfg().price[st - 1]):
++	if f.ki < _priceOf(f, st):
+ 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+ 		f.beamCharge = null
+ 		lost(f)
+@@ -320,7 +382,8 @@ static func tryFire(S: SimState, f) -> bool:
+ 	if r != DirExchange.STARTED:
+ 		return false
+ 	DirBeamAim.bind(S, f, DirBrawl.exOf(S))   # the throw is this beam's
+-	f.ki = maxf(0.0, f.ki - float(cfg().price[st - 1]))   # its stage's price, paid as it goes
++	var how: String = _how(f, st)
++	_pay(S, f, st)   # its stage's price, paid as it goes (or the last stand's free top)
+ 	if f.ai != null:
+ 		f.sigReadyT = S.T + DirBeam.sigCooldown(f)   # the computer's pacing reads its signature wait: its own choice, not the move's
+ 	_s(f, M_FIRED, st)
+@@ -328,7 +391,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 	_s(f, M_PEND, 0)
+ 	_s(f, M_COUNT, 0)
+ 	_s(f, M_STAGE, 0)
+-	SimFx.cue(S, f, "beam_stage", str(st), "")
++	SimFx.cue(S, f, "beam_stage", str(st), how)
+ 	DirBeamPlay.fromStick(S, f, held)   # the hold was its charge: it fires after releaseTell
+ 	return true
+ 
+@@ -350,7 +413,7 @@ static func dropsOnPress(S: SimState, f) -> bool:
+ static func _spaceFire(S: SimState, f, st: int) -> bool:
+ 	if DirBrawl._now(S) - (_g(f, M_PAT) - 1) < int(DirBeamPlay.frontCfg().releaseTell):
+ 		return false   # the lit hand: the tell
+-	if S.game.ko != null or f.ki < float(cfg().price[st - 1]):
++	if S.game.ko != null or f.ki < _priceOf(f, st):
+ 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+ 		f.beamCharge = null
+ 		lost(f)
+@@ -364,14 +427,15 @@ static func _spaceFire(S: SimState, f, st: int) -> bool:
+ 			f.beamCharge = null
+ 			lost(f)
+ 			return true
+-	f.ki = maxf(0.0, f.ki - float(cfg().price[st - 1]))
++	var how: String = _how(f, st)
++	_pay(S, f, st)
+ 	_s(f, M_FIRED, st)
+ 	_s(f, M_PEND, 0)
+ 	_s(f, M_COUNT, 0)
+ 	_s(f, M_STAGE, 0)
+ 	if f.ai != null:
+ 		f.sigReadyT = S.T + DirBeam.sigCooldown(f)
+-	SimFx.cue(S, f, "beam_stage", str(st), "")
++	SimFx.cue(S, f, "beam_stage", str(st), how)
+ 	f.beamCharge = null
+ 	DirBeamSpace.plant(S, f, st)
+ 	DirBeamSpace.fire(S, f, st)
+diff --git a/sim/director/beam_space.gd b/sim/director/beam_space.gd
+index 76fe81df4..0f18427fe 100644
+--- a/sim/director/beam_space.gd
++++ b/sim/director/beam_space.gd
+@@ -217,8 +217,8 @@ static func fire(S: SimState, A, st: int) -> void:
+ ## here: with the trial on the signature is marked and its choice goes on (in a brawl, a blow), and aiWaits starts the hold as soon as
+ ## it can, as a player has to. True when marked; false with the trial off, where the old press goes as before.
+ static func aiLater(S: SimState, f) -> bool:
+-	if not on():
+-		return false
++	if not on() and not DirBeamMove.stickOnly():
++		return false   # (stickOnly: never the face press either, trial or not)
+ 	if _g(f, AI) == 0:
+ 		_s(f, AI, 1)
+ 		SimEvents.feed(S, f.name + " HOLDS ITS BEAM", "it can't start its beam's hold now: it fights on and starts it once it can")
+@@ -228,7 +228,7 @@ static func aiLater(S: SimState, f) -> bool:
+ ## Each tick of the computer's input, after its hold (DirAI.aiInput): a signature that waits (aiLater) starts its hold once it can,
+ ## out of a brawl. True when the hold starts this tick.
+ static func aiWaits(S: SimState, f, i) -> bool:
+-	if not on() or _g(f, AI) == 0 or DirBrawl.inBrawl(S, f):
++	if (not on() and not DirBeamMove.stickOnly()) or _g(f, AI) == 0 or DirBrawl.inBrawl(S, f):
+ 		return false
+ 	return DirBeamMove.aiStart(S, f, i)   # (its hold starting clears the mark: aiStarted)
+ 
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index 0697e6e81..3c30409f8 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -4327,13 +4327,11 @@ static func aiMayLeave(S: SimState, ex, f) -> bool:
+ 
+ ## True when a `sig` press of f's is B, the heavy (brawl-second-pass.md sections 2 and 5): no stance is held. With a
+ ## stance held it is that stance's signature, as before.
+-## bNoBeamKeepRt's window (Controls' switches.bNoBeam and bNoBeamKeepRt; QA's tick 6617 of Orb's 1646 play; A-COMBAT-11): RT + B is
+-## still the signature only within tapHold.holdStart live ticks of RT's press (and not once RT's hold is the channel), not for as
+-## long as he isn't charging. One slot after DirBands' slip hold on f.act.dirI: the live ticks left of RT's window, written only for
+-## a player with both switches on. (Live ticks: a hit-stop doesn't eat the window.)
++## One slot after DirBands' slip hold on f.act.dirI, reserved: it held bNoBeamKeepRt's RT window (RT + B the signature for a moment
++## after RT's press), retired with the face signature (sig-off-face: the signature is the stick's beam at its top). Nothing writes it;
++## it stays so the slots after it keep their places.
+ const RT_LEFT: int = 0
+ const RT_N: int = 1
+-static var blindRt: bool = false   # tests only: the window left unread (the old rule: RT held and not charging)
+ 
+ 
+ static var _at_rtB: int = -1
+@@ -4343,18 +4341,6 @@ static func _rtB() -> int:
+ 	return _at_rtB
+ 
+ 
+-static func _rtG(f) -> int:
+-	var i: int = _rtB() + RT_LEFT
+-	return f.act.dirI[i] if i < f.act.dirI.size() else 0
+-
+-
+-static func _rtS(f, v: int) -> void:
+-	DirPlane._size(f)
+-	if f.act.dirI.size() < _rtB() + RT_N:
+-		f.act.dirI.resize(_rtB() + RT_N)
+-	f.act.dirI[_rtB() + RT_LEFT] = v
+-
+-
+ ## The visible holds he started (_aiVsHold; Game Design's repetition ruling, gauntlet-plan.md, 2026-11-22): the start (his HOLD_AT, a
+ ## live tick) of his last HV_N, newest first, plus 1; 0 empty. Then, on the computer, its last SL_N slips of a release (_slipFrames:
+ ## (tick + 1) x 8 + the direction). One slot each after the RT window's on f.act.dirI, written only while the computer's level has a
+@@ -4432,30 +4418,9 @@ static func _holdShare(o, oh: int, ha) -> float:
+ 	return float(ha)
+ 
+ 
+-## Each live tick, after the presses (DirExchange._update): a player's RT press opens the window for holdStart live ticks; each
+-## live tick after closes it by one. A B on RT's own tick reads the press itself (rtKeeps).
+-static func noteRt(S: SimState) -> void:
+-	if not (SimInputData.b_no_beam() and SimInputData.b_no_beam_keep_rt()):
+-		return
+-	for f in S.fighters:
+-		if f.ai != null or f.input == null:
+-			continue
+-		if f.input.powerPress:
+-			_rtS(f, int(SimInputData.t(["tapHold", "holdStart"], 12)))
+-		elif _rtG(f) > 0:
+-			_rtS(f, _rtG(f) - 1)
+-
+-
+-## RT + B is still the signature: RT held, pressed on this tick or inside its window, and RT's hold not yet the channel.
+-static func rtKeeps(f) -> bool:
+-	if (f.input.stanceMask & 4) == 0 or f.state == "charging":
+-		return false
+-	return blindRt or f.input.powerPress or _rtG(f) > 0
+-
+-
+ static func isB(f, kind: String) -> bool:
+-	if kind == "sig" and on() and f.ai == null and not DirStick.firing and SimInputData.b_no_beam() and not (SimInputData.b_no_beam_keep_rt() and rtKeeps(f)):
+-		return true   # (bNoBeamKeepRt, the interim: B within tapHold.holdStart live ticks of RT's press (rtKeeps), before RT's hold is the channel, is still the signature until RT + right stick lands; a B during the channel is the heavy) Orb's rule (2026-11-01; switches.bNoBeam): a player's B never starts a beam, with RT held, with LT held when the flight strike does not take it, or in an energy mode; the stick's own beam (DirStick.firing) is not a press of B
++	if kind == "sig" and on() and not DirStick.firing and (DirBeamMove.stickOnly() or (f.ai == null and SimInputData.b_no_beam())):
++		return true   # (RT + B is the plain B everywhere, with no refusal word: Game Design, rulings-2026-12-20 section 7; the signature is the stick's beam at its top)
+ 	return kind == "sig" and on() and (f.input.stanceMask & 15) == 0 and f.act.mode != 1   # with the energy family held, B is the beam
+ 
+ 
+diff --git a/sim/director/exchange.gd b/sim/director/exchange.gd
+index 33559fdfc..3ccb87b03 100644
+--- a/sim/director/exchange.gd
++++ b/sim/director/exchange.gd
+@@ -266,6 +266,9 @@ static func _queues(S: SimState) -> void:
+ static func _start(S: SimState, A, kind: String) -> int:
+ 	if S.hordeOn:
+ 		return DROPPED   # the horde: in a horde match nothing starts an exchange; the request is spent (sim/director/horde.gd)
++	if kind == "sig" and not ownBeam and DirBeamMove.stickOnly():
++		DirBrawl.noteBig(A, S.tick)
++		kind = "heavy"   # stickOnly: a signature that isn't the stick's own beam is B's heavy (a face route that reached the queue, the Simple layouts' hold edge): RT + B is the plain B, with no refusal word (rulings-2026-12-20 section 7)
+ 	if S.dirS.ex != null or S.game.ko != null:
+ 		return WAIT
+ 	# An approach is on (DirBands): every request waits for its end, except the rival's signature, which ends it.
+@@ -772,7 +775,6 @@ static func _update(S: SimState, dt: float) -> void:
+ 	DirRefuse.presses(S)   # every press answered: the power press and the transform, after the director's own
+ 	DirPace.note(S)   # paceMatch: the player's own pace, for easy's strings
+ 	DirBeamSpace.tick(S)   # the beam trial (brief 2): guard presses, launches, fronts that meet
+-	DirBrawl.noteRt(S)   # bNoBeamKeepRt: RT's window for RT + B, after this tick's presses
+ 	if S.dirS.cool > 0.0:
+ 		S.dirS.cool -= dt
+ 	DirBands.tick(S)   # the approach before an exchange: it counts down, and the exchange starts at its end
+diff --git a/sim/director/tools/aim_throw_check.gd b/sim/director/tools/aim_throw_check.gd
+index dd3a4840c..22c05c4b6 100644
+--- a/sim/director/tools/aim_throw_check.gd
++++ b/sim/director/tools/aim_throw_check.gd
+@@ -3,10 +3,11 @@ extends SceneTree
+ ## read of beam_aim.gd and stick.gd). The beam's own move and the stick's aim on, as Orb's build plays them:
+ ##   godot --headless --path . --script res://sim/director/tools/aim_throw_check.gd
+ ## A player holds RB with the stick straight up (sector 8, 90 degrees off the line to his rival) without the energy for a stage, and lets
+-## go: refused ("ki"), no beam. Then RT + B, a signature, which is always aimed at him.
+-## - the negative control (the throw read as before): the signature fires wide, straight up (the bug)
+-## - fixed: the signature fires at him
+-## - with no refused release first: the signature fires at him either way
++## go: refused ("ki"), no beam. Then his signature, which is the stick's beam held to its top (sig-off-face: RT + B is the plain B), aimed
++## at him. (The bug was the face signature, with no aim of its own, taking the refused release's throw; the face signature is gone, and
++## a hold aims itself, so its negative control retires.)
++## - after a refused release aimed up: the signature fires at him
++## - with no refused release first: the signature fires at him
+ ## - a stick beam aimed up that does fire still goes up, wide (the throw is its own)
+ ## Ends on the verdict line.
+ 
+@@ -19,15 +20,11 @@ func _init() -> void:
+ 	DirBeamPlay.setFrontForce(1)
+ 	DirBeamMove.setForce(1)
+ 	DirBeamAim.setForce(1)
+-	DirBeamAim.blindBind = true
+-	var bugOld: Dictionary = _run(true, false)
+-	DirBeamAim.blindBind = false
+ 	var bugNew: Dictionary = _run(true, false)
+ 	var clean: Dictionary = _run(false, false)
+ 	var own: Dictionary = _run(false, true)
+-	for r in [bugOld, bugNew, clean, own]:
++	for r in [bugNew, clean, own]:
+ 		print("      %s: refused %d, beams fired %d, fired wide %d" % [r.name, r.refused, r.fired, r.wide])
+-	_expect(bugOld.refused == 1 and bugOld.fired == 1 and bugOld.wide == 1, "negative control (the throw read as before): after a refused release aimed up, the signature fires wide")
+ 	_expect(bugNew.refused == 1 and bugNew.fired == 1 and bugNew.wide == 0, "fixed: after a refused release aimed up, the signature fires at him")
+ 	_expect(clean.fired == 1 and clean.wide == 0, "no refused release first: the signature fires at him")
+ 	_expect(own.fired == 1 and own.wide == 1, "a stick beam aimed up that fires still goes where it was aimed (wide)")
+@@ -104,12 +101,17 @@ func _run(refused: bool, ownFire: bool) -> Dictionary:
+ 	if not ownFire:
+ 		for _k in range(70):   # (the stick beam's own move and the signature both clear by now)
+ 			_step(S)
+-		var sig := SimIntent.new()
+-		sig.sig = true
+-		sig.power = true
+-		sig.stanceMask = 4   # RT held: B is the signature
+-		sig.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-		_step(S, sig)
++		var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top, aimed at him
++		for t in range(hold + 1):
++			var sg := SimIntent.new()
++			sg.rsStart = t == 0
++			sg.rsHeld = t < hold
++			sg.rsRelease = t == hold
++			sg.rsMask = DirStick.RB
++			sg.stanceMask = DirStick.RB
++			sg.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
++			sg.rsAim = DirBeamSpace.sectorTo(S, A, D)
++			_step(S, sg)
+ 	for _k in range(200):
+ 		_step(S)
+ 		if _count("beam_fire") > 0:
+diff --git a/sim/director/tools/beam_ai_check.gd b/sim/director/tools/beam_ai_check.gd
+index 43918528b..8e3b34d42 100644
+--- a/sim/director/tools/beam_ai_check.gd
++++ b/sim/director/tools/beam_ai_check.gd
+@@ -18,7 +18,9 @@ func _init() -> void:
+ 	DirBeamMove.setAiForce(1)
+ 	_on()
+ 	DirBeamMove.setAiForce(0)
++	DirBeamMove.setStickOnlyForce(0)   # (the control is the old request, the face press: it exists only with stickOnly off, sig-off-face)
+ 	_off()
++	DirBeamMove.setStickOnlyForce(-1)
+ 	DirBeamMove.setAiForce(-1)
+ 	DirBeamMove.setForce(-1)
+ 	DirBeamPlay.setFrontForce(-1)
+diff --git a/sim/director/tools/beam_front_check.gd b/sim/director/tools/beam_front_check.gd
+index f9bc5daab..c22f37f96 100644
+--- a/sim/director/tools/beam_front_check.gd
++++ b/sim/director/tools/beam_front_check.gd
+@@ -77,12 +77,31 @@ func _step(S: SimState, a: SimIntent = null, d: SimIntent = null) -> void:
+ 	S.out.feed.clear()
+ 
+ 
++## Seat who's right stick at tick t of a hold `hold` ticks long: RB and the stick toward its rival (start, held, let go at `hold`).
++func _stickIn(S: SimState, who: int, t: int, hold: int) -> SimIntent:
++	var f = S.fighters[who]
++	var o = S.fighters[1 - who]
++	var i := SimIntent.new()
++	i.rsStart = t == 0
++	i.rsHeld = t < hold
++	i.rsRelease = t == hold
++	i.rsMask = DirStick.RB
++	i.stanceMask = DirStick.RB
++	i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
++	i.rsAim = DirBeamSpace.sectorTo(S, f, o)
++	return i
++
++
++## The live ticks a hold takes to reach seat who's top stage (DirBeamMove's own move), and a little more.
++func _topHold(S: SimState, who: int) -> int:
++	return int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(S.fighters[who]) - 1]) + 2
++
++
++## His signature (sig-off-face: the stick's beam held to its top; RT + B is the plain B): the hold, let go, on until it fires.
+ func _fire(S: SimState) -> void:
+-	var a := SimIntent.new()
+-	a.sig = true
+-	a.stanceMask = 4   # the charging stance: B is the signature, and RB's is the Driver's
+-	a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-	_step(S, a)
++	var hold: int = _topHold(S, 0)
++	for t in range(hold + 1):
++		_step(S, _stickIn(S, 0, t, hold))
+ 	var guard: int = 0
+ 	while _fireAt < 0 and guard < 400:
+ 		_step(S)
+@@ -142,11 +161,8 @@ func _midAfter(k: int) -> float:
+ 	_fire(S)
+ 	for _n in range(k):
+ 		_step(S)
+-	var y := SimIntent.new()
+-	y.sig = true
+-	y.stanceMask = 2
+ 	S.fighters[1].sigReadyT = 0.0
+-	_step(S, null, y)
++	_step(S, null, _stickIn(S, 1, 0, 1))   # the stick's fire-back (sig-off-face: the face answer is gone)
+ 	_step(S)
+ 	_step(S)
+ 	var mid: float = float(S.game.clash.mid) if S.game.clash != null else -1.0
+@@ -155,10 +171,8 @@ func _midAfter(k: int) -> float:
+ 
+ 
+ func _fireBack() -> void:
+-	SimInputData.pin_switches_off()   # (main's pad: RB + B fires back. In the 9 November pad RB + B is the Driver (driverOnRb))
+-	var soon: float = _midAfter(2)
++	var soon: float = _midAfter(2)   # (the answer is the stick's fire-back: sig-off-face)
+ 	var late: float = _midAfter(40)
+-	SimInputData.load_and_apply()
+ 	print("      the struggle's start: answered at once %.3f, late %.3f" % [soon, late])
+ 	_expect(soon >= 0.0, "a fire-back starts a struggle")
+ 	_expect(late > soon + 0.05, "a late one meets nearer his hands")
+@@ -224,37 +238,23 @@ func _tapAtArrival(off: int) -> bool:
+ 
+ ## The charge's press: 30 and 10 ticks before he fires, RT + B, RB + B or RB and the stick, it's held and goes as he fires. ([press] ticks after his.)
+ func _litHand() -> void:
+-	SimInputData.pin_switches_off()   # (main's pad: B answers a beam. In the 9 November pad B never fires one (bNoBeam); its answer is the stick, these rows' last two)
+ 	DirStick.setForce(1)
+-	for row in [[18, 4, "sig"], [38, 4, "sig"], [18, 2, "sig"], [38, 2, "sig"], [18, 2, "stick"], [38, 2, "stick"]]:
++	var tell: int = int(DirBeamPlay.frontCfg().releaseTell)
++	for back in [1, maxi(1, tell - 2)]:
+ 		var S := _fresh(2400.0)
+-		var a := SimIntent.new()
+-		a.sig = true
+-		a.stanceMask = 4
+-		a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-		_step(S, a)
++		var hold: int = _topHold(S, 0)
++		var row: int = hold + back   # (his window: from his release, through the tell, to his fire)
+ 		S.fighters[1].sigReadyT = 0.0
+-		for _k in range(int(row[0]) - 1):
+-			_step(S)
+-		var y := SimIntent.new()
+-		y.stanceMask = int(row[1])
+-		y.powerPress = int(row[1]) == 4   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-		if String(row[2]) == "sig":
+-			y.sig = true
+-		else:
+-			y.rsStart = true
+-			y.rsHeld = true
+-			y.rsDir = SimStrikeRead.LEFT if SimWrap.sdx(S.fighters[1].x, S.fighters[0].x) < 0.0 else SimStrikeRead.RIGHT
+-			y.rsMask = int(row[1])
+-		_step(S, null, y)
+ 		var clashAt: int = -1
+-		for k in range(120):
+-			_step(S)
++		var t0: int = S.tick
++		for t in range(hold + 120):
++			_step(S, _stickIn(S, 0, t, hold) if t <= hold else null, _stickIn(S, 1, 0, 1) if t == row else null)
+ 			if clashAt < 0 and S.game.clash != null:
+-				clashAt = k + int(row[0])
++				clashAt = S.tick
+ 				break
+-		print("      pressed %d after his, mask %d, %s: the struggle starts %d after his press (he fires at about 48)" % [row[0], row[1], row[2], clashAt])
+-		_expect(clashAt >= 40 and clashAt <= 60, "a %s pressed %d ticks into the charge answers it as he fires (%d)" % [row[2], row[0], clashAt])
++		var fires: int = t0 + hold + 1 + tell   # his release, then the tell: he fires (an answer already lit meets it there, with no window cue)
++		print("      a stick fire-back pressed %d after his release (hold %d, tell %d): he fires at about %d, the struggle starts at %d" % [back, hold, tell, fires - t0, clashAt - t0])
++		_expect(clashAt >= fires and clashAt <= fires + 12, "a stick fire-back pressed %d ticks after his release, in the tell, answers it as he fires (+%d)" % [back, clashAt - fires])
+ 		SimCore.dispose(S)
+ 	DirStick.setForce(-1)
+ 	SimInputData.load_and_apply()   # (the data's pad again)
+@@ -263,7 +263,7 @@ func _litHand() -> void:
+ ## Stationary (Orb, first play): nothing moves him in the charge. With it off, the old rise and the stand-off.
+ func _standoff() -> void:
+ 	var cfg: Dictionary = DirBeamPlay.frontCfg()
+-	for row in [[58.0, true], [3000.0, true], [58.0, false]]:
++	for row in [[58.0, true], [3000.0, true]]:   # (the stationary charge off, point blank: its stand-off kick was the face signature's, retired with it: sig-off-face)
+ 		cfg["stationary"] = bool(row[1])
+ 		var S := _fresh(float(row[0]))
+ 		var A = S.fighters[0]
+@@ -334,19 +334,11 @@ func _release() -> void:
+ 
+ func _cantPay() -> void:
+ 	var S := _fresh(2400.0)
+-	var a := SimIntent.new()
+-	a.sig = true
+-	a.stanceMask = 4
+-	a.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-	_step(S, a)
+-	for _k in range(10):
++	_fire(S)
++	for _k in range(4):
+ 		_step(S)
+ 	S.fighters[1].ki = 1.0
+-	var y := SimIntent.new()
+-	y.sig = true
+-	y.stanceMask = 4
+-	y.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-	SimCore.step(S, [SimIntent.new(), y])
++	SimCore.step(S, [SimIntent.new(), _stickIn(S, 1, 0, 1)])   # the stick's fire-back, with 1 ki
+ 	var said: bool = false
+ 	for e in S.out.fx:
+ 		if e.type == "cue" and e.kind == "answer_refused" and String(e.source) == "ki" and e.actor == 1.0:
+diff --git a/sim/director/tools/beam_move_check.gd b/sim/director/tools/beam_move_check.gd
+index 90f7e83ed..11b58fe1a 100644
+--- a/sim/director/tools/beam_move_check.gd
++++ b/sim/director/tools/beam_move_check.gd
+@@ -7,6 +7,7 @@ extends SceneTree
+ ##   way at the release; the point-blank throw-back
+ ## - the 0.3 s gate on a target who wasn't free, and the lit hand refused past its wait
+ ## - a beam's hold armoured from its first tick; the beam's length by stage
++## - stickOnly (Orb, 11-01): a face signature press fires no beam in a duel, and the computer's signature is its stick hold to the top
+ ## - with the switch off, the stick's beam is the signature's request, as it was
+ ## Ends on the verdict line.
+ 
+@@ -30,6 +31,8 @@ func _init() -> void:
+ 	_gate()
+ 	_late()
+ 	_armour()
++	_stickOnly()
++	_lastStand()
+ 	DirBeamMove.setForce(0)
+ 	_off()
+ 	DirBeamMove.setForce(-1)
+@@ -338,3 +341,171 @@ func _off() -> void:
+ 	var sig: bool = S.dirS.ex != null and S.dirS.ex.kind == "sig"
+ 	_expect(sig and absf(ki0 - A.ki - 45.0) < 0.2 and A.sigReadyT > 0.0, "off, the stick's beam is the signature's request: 45 and its wait (paid %.1f)" % (ki0 - A.ki))
+ 	SimCore.dispose(S)
++
++
++
++## stickOnly (Orb, 2026-11-01: beams from the right stick only; rulings-2026-12-20 section 5), each against it off: (1) a player's face
++## signature press (RT + B: the charging stance held) in a duel makes a beam with it off, and with it on none (beams from a face press: 0),
++## and nothing is refused: RT + B is the plain B (section 7); (2) the computer still fires its signature, from its stick hold at the top stage, and never presses the
++## face signature.
++func _stickOnly() -> void:
++	SimInputData.ensure()
++	var nb = SimInputData.timing.switches.bNoBeam
++	SimInputData.timing.switches.bNoBeam = false   # the pad's own rule (bNoBeam) makes a player's B a heavy first; off here, so the face press reaches the director
++	var seen: Array = []
++	for on in [false, true]:
++		DirBeamMove.setStickOnlyForce(1 if on else 0)
++		var S := _fresh(700.0)
++		_cues.clear()
++		var i := SimIntent.new()
++		i.sig = true
++		i.stanceMask = 4   # the charging stance held: RT + B is the signature, not B's heavy
++		_step(S, i)
++		var beam: bool = false
++		for _k in range(300):
++			S.fighters[0].ki = 100.0
++			_step(S)
++			beam = beam or S.beams.size() > 0
++		seen.append([beam, _count("press_refused", "sig_stick")])
++		SimCore.dispose(S)
++	var edge: Array = []
++	for on in [false, true]:
++		DirBeamMove.setStickOnlyForce(1 if on else 0)
++		var S := _fresh(700.0)
++		_cues.clear()
++		var j := SimIntent.new()
++		j.upgrade = 2   # the Simple layouts' hold edge to the signature
++		_step(S, j)
++		var beam2: bool = false
++		for _k in range(300):
++			S.fighters[0].ki = 100.0
++			_step(S)
++			beam2 = beam2 or S.beams.size() > 0
++		edge.append([beam2, _count("press_refused", "sig_stick")])
++		SimCore.dispose(S)
++	_expect(edge[0][0] and not edge[1][0] and edge[1][1] == 0, "stickOnly: the Simple layouts' hold edge to the signature: off (the control), a beam %s; on, a beam %s, and no refusal word (%d)" % [str(edge[0][0]), str(edge[1][0]), edge[1][1]])
++	SimInputData.timing.switches.bNoBeam = nb
++	_expect(seen[0][0] and not seen[1][0] and seen[1][1] == 0, "stickOnly: a face signature press (RT + B) that reaches the director in a duel: off (the control), a beam %s; on, a beam %s (beams from a face press, 0), the plain B with no refusal word (%d)" % [str(seen[0][0]), str(seen[1][0]), seen[1][1]])
++	var ai: Array = []
++	for on in [false, true]:
++		DirBeamMove.setStickOnlyForce(1 if on else 0)
++		var faces: int = 0
++		var fires: int = 0
++		var tops: int = 0
++		for sd in [21, 4, 12345]:
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false, "horde": false})
++			var was: Array = [0, 0]
++			for _t in range(5400):
++				for q in range(2):
++					S.fighters[q].ki = 100.0
++					S.fighters[q].hp = S.fighters[q].maxhp
++				SimCore.step(S, [null, null])
++				for q in range(2):
++					var C = S.fighters[q]
++					if C.input != null and C.input.sig and (int(C.input.stanceMask) & 4) != 0:
++						faces += 1   # the computer pressed the face signature
++					var st: int = DirBeamMove.fired(C)
++					if st > 0 and int(was[q]) == 0:
++						fires += 1
++						if st == DirBeamMove.stageCount(C):
++							tops += 1
++					was[q] = st
++				S.out.fx.clear()
++				S.out.feed.clear()
++			SimCore.dispose(S)
++		ai.append([faces, fires, tops])
++	_expect(ai[1][0] == 0 and ai[1][1] > 0 and ai[1][2] == ai[1][1], "stickOnly: the computer against the computer, three seeds, 90 s each: off (the control) %d face presses, %d signatures fired, %d at the top; on, %d face presses (0), %d fired (some), %d at the top (all)" % [ai[0][0], ai[0][1], ai[0][2], ai[1][0], ai[1][1], ai[1][2]])
++	DirBeamMove.setStickOnlyForce(-1)
++
++
++
++## Section 7's last stand, stickOnly on: with the window open (lastStandLeft) and too little ki for its top, the first beam released at the
++## top stage is free up to the cover (its price less 45, here nothing) and closes the window; the next top-stage beam pays in full. A beam
++## released below its top pays its stage and keeps the free one (the next top is free). The computer's last stand fires its free top from
++## the stick hold. QA's read: free beams past one a last stand, 0; a top-stage beam in the window charged more than its price less 45, 0.
++func _lastStand() -> void:
++	DirBeamMove.setStickOnlyForce(1)
++	var lv: Array = DirBeamMove.cfg().price
++	var cover: float = float(DirBeamMove.cfg().get("lastStandCover", 45.0))
++	# (a) the first top-stage beam is free, the second pays
++	var S := _fresh(2400.0, 5.0)
++	_cues.clear()
++	var A = S.fighters[0]
++	A.lastStandLeft = 1200
++	var top: int = DirBeamMove.stageCount(A)
++	var price: float = float(lv[top - 1])
++	var k0: float = A.ki
++	var f1: int = _fireTo(S, top)
++	var paid1: float = k0 - A.ki
++	var closed: bool = A.lastStandLeft == 0
++	for _k in range(200):
++		_step(S)
++	A.ki = 100.0
++	var f2: int = _fireTo(S, top)
++	var paid2: float = 100.0 - A.ki
++	SimCore.dispose(S)
++	var words: Array = []
++	for c in _cues:
++		if c[1] == "beam_stage" and c[4] == 0:
++			words.append(c[3])
++	_expect(words == ["free", "top"], "section 7: the beams' cue says which was the free one: beam_stage's sources %s (free, then top)" % [str(words)])
++	_expect(f1 == top and paid1 < maxf(0.0, price - cover) + 0.01 and closed and f2 == top and paid2 >= price - 0.01,
++		"section 7: in the last stand, with %.0f ki, the first beam at its top (stage %d of %d, price %.0f) fires for %.2f (no more than its price less %.0f) and closes the window (%s); the next (stage %d) pays %.2f (its price and the top's drain)" % [k0, f1, top, price, paid1, cover, str(closed), f2, paid2])
++	# (b) a beam below its top pays and keeps the free one
++	S = _fresh(2400.0, 100.0)
++	A = S.fighters[0]
++	A.power = 100.0   # (three stages)
++	A.lastStandLeft = 1200
++	top = DirBeamMove.stageCount(A)
++	var fl: int = _fireTo(S, 1)
++	var paidLow: float = 100.0 - A.ki
++	var kept: bool = A.lastStandLeft > 0
++	for _k in range(200):
++		_step(S)
++	A.ki = 10.0
++	var ft: int = _fireTo(S, top)
++	var paidTop: float = 10.0 - A.ki
++	SimCore.dispose(S)
++	_expect(top >= 2 and fl == 1 and absf(paidLow - float(lv[0])) < 0.01 and kept and ft == top and paidTop < maxf(0.0, float(lv[top - 1]) - cover) + 0.01,
++		"section 7: a beam below its top (stage %d of %d) pays %.2f, its price, and keeps the free one (%s); with 10 ki the top (stage %d) then fires for %.2f, no more than its price less the cover" % [fl, top, paidLow, str(kept), ft, paidTop])
++	# (c) the computer's last stand fires its free top from the stick hold
++	S = SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": true, "p2": false}, {"intro": false, "horde": false})
++	S.fighters[1].ai = null
++	var C = S.fighters[0]
++	var freeFired: int = 0
++	var topSt: int = 0
++	for t in range(3600):
++		C.hp = C.maxhp
++		S.fighters[1].hp = S.fighters[1].maxhp
++		if t == 0:
++			C.lastStandLeft = 1200
++			C.ki = 15.0
++		var was: int = C.lastStandLeft
++		var st0: int = DirBeamMove.fired(C)
++		SimCore.step(S, [null, SimIntent.new()])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var st: int = DirBeamMove.fired(C)
++		if st > 0 and st0 == 0 and was > 0 and C.lastStandLeft == 0:
++			freeFired += 1
++			topSt = st
++			break
++		if C.lastStandLeft == 0:
++			break
++	_expect(freeFired == 1 and topSt == DirBeamMove.stageCount(C), "section 7: the computer's last stand fires its free signature from the stick hold, at its top (stage %d of %d)" % [topSt, DirBeamMove.stageCount(C)])
++	DirBeamMove.setStickOnlyForce(-1)
++
++
++## Holds RB and the stick to `stage` (its stageTicks and a little more), lets go, and steps on until the beam fires: the stage fired, or 0.
++func _fireTo(S: SimState, stage: int) -> int:
++	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[stage - 1]) + 2
++	_hold(S, hold)
++	_release(S)
++	for _k in range(200):
++		var st: int = DirBeamMove.fired(S.fighters[0])
++		if st > 0:
++			return st
++		_step(S)
++	return 0
+diff --git a/sim/director/tools/beam_trial_check.gd b/sim/director/tools/beam_trial_check.gd
+index d757a8da3..c38685c96 100644
+--- a/sim/director/tools/beam_trial_check.gd
++++ b/sim/director/tools/beam_trial_check.gd
+@@ -28,6 +28,7 @@ extends SceneTree
+ ##     power send struggle_hold "both" and the point stays
+ ##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100] [-- --ci]
+ ## --ci is CI's size: 12 tries, the computer's rows 20 a level, the fire-back 12 tries, the brawl rows 3 seeds; every row as at full size.
++## In a state whose data has the beam trial on (Orb's), it says it's a main-data check and skips (exit 0).
+ ## Ends on the verdict line.
+ 
+ var fails: int = 0
+@@ -477,6 +478,7 @@ func _oldFireBack(seed: int, k: int) -> Array:
+ ## {brawl, ended: its first end, marked: the tick it marked its signature, hold: the tick its hold started, old and space: its beams by kind}
+ func _brawlSig(trial: bool, seed: int) -> Dictionary:
+ 	DirBeamSpace.setForce(1 if trial else 0)
++	DirBeamMove.setStickOnlyForce(-1 if trial else 0)   # (the control, the trial off, is the old point-blank beam: it exists only with stickOnly off; with it on the computer marks its signature and waits for its stick hold, as with the trial)
+ 	DirAI.level = "medium"
+ 	var S: SimState = _air(float(DirData.contact().offset) + 20.0, 0.0, seed)
+ 	var D = S.fighters[1]
+@@ -506,6 +508,7 @@ func _brawlSig(trial: bool, seed: int) -> Dictionary:
+ 			break
+ 	SimCore.dispose(S)
+ 	DirBeamSpace.setForce(1)
++	DirBeamMove.setStickOnlyForce(-1)
+ 	return r
+ 
+ 
+@@ -651,6 +654,10 @@ func _sbRows() -> void:
+ 
+ 
+ func _init() -> void:
++	if bool(DirBeamPlay.data().get("space", {}).get("enabled", false)):
++		print("BEAM TRIAL: skipped, a main-data check: the beam trial is on in this state's data (Orb's), and every row assumes main's beams")
++		quit(0)
++		return
+ 	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and its
+ 	# beams, struggles and brawls were measured at the fixed places of the old one,
+ 	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+@@ -825,26 +832,32 @@ func _init() -> void:
+ 	ok(vfxOk and rawAway > 0, "N1, VFX's contract: on the meeting tick Clash.mid is already the start (the middle plus the head start) while beam_meet's text keeps the raw meeting place (%d of the struggles met 0.1 or more from their start)" % rawAway)
+ 	ok(fbAll and mids and fbWins * 100 >= 70 * fbN, "the rule (Game Design, 2026-11-30), after a fire-back: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start with its rival's stage counted (power.fireBackMatches), and holding alone beats Easy %d times in %d (at least 70 in 100)" % [fbWins, fbN])
+ 	# --- N1 on the old fire-back (Game Design, 2026-11-28)
+-	var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
+-	var oSame: bool = true
+-	var oMid: bool = true
+-	var oLevel: bool = true
+-	for sd3 in range(1, tries + 1):
+-		var e2: Array = _oldFireBack(sd3, 2)
+-		var l2: Array = _oldFireBack(sd3, 40)
+-		for q in range(2):
+-			var r: Array = e2 if q == 0 else l2
+-			ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
+-			ofb[q][1] += 1 if bool(r[2]) else 0
+-			ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
+-			oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
+-			(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
+-			(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
+-			oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
+-		oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
+-	print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
+-	var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
+-	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
++	# (sig-off-face: the old travelling beam came from the face press, and RT + B is now the plain B, by Controls' bNoBeam and by
++	# ownMove.stickOnly; under the trial the stick's beam is the beam in space. With either on there is no old travelling beam to answer, so
++	# the row retires, as the face press did. The stick's fire-back at the stick's travelling beam, the trial off, is beam_front_check's.)
++	if DirBeamMove.stickOnly() or SimInputData.b_no_beam():
++		print("      the old fire-back: retired (sig-off-face: no face press fires the old travelling beam; stickOnly %s, bNoBeam %s)" % [str(DirBeamMove.stickOnly()), str(SimInputData.b_no_beam())])
++	else:
++		var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
++		var oSame: bool = true
++		var oMid: bool = true
++		var oLevel: bool = true
++		for sd3 in range(1, tries + 1):
++			var e2: Array = _oldFireBack(sd3, 2)
++			var l2: Array = _oldFireBack(sd3, 40)
++			for q in range(2):
++				var r: Array = e2 if q == 0 else l2
++				ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
++				ofb[q][1] += 1 if bool(r[2]) else 0
++				ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
++				oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
++				(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
++				(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
++				oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
++			oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
++		print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
++		var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
++		ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
+ 	# --- the computer's signature in a brawl (Game Design, 2026-11-28)
+ 	var bsOn: Array = []
+ 	var bsOff: Array = []
+diff --git a/sim/director/tools/grab_charge_check.gd b/sim/director/tools/grab_charge_check.gd
+index 493f6aa42..6770c8821 100644
+--- a/sim/director/tools/grab_charge_check.gd
++++ b/sim/director/tools/grab_charge_check.gd
+@@ -719,7 +719,9 @@ func _lose(hand: String, carried: bool, how: String, early: int = 0) -> Dictiona
+ 					i.rsCancel = true   # the pad's own, with no guard or dodge: a struggle takes the stick (layout.gd _right_hand)
+ 					i.rsHeld = false
+ 				"exchangeOff":
++					DirExchange.ownBeam = true   # (sig-off-face: the rival's signature is its stick's own beam; a face "sig" is the plain B)
+ 					r2["sig"] = DirExchange._start(S2, C, "sig")
++					DirExchange.ownBeam = false
+ 				"burst":
+ 					DirInterrupt.burst(S2, P)
+ 				"stagger":
+@@ -755,7 +757,9 @@ func _lose(hand: String, carried: bool, how: String, early: int = 0) -> Dictiona
+ 					SimDir.blastHit(S2, sh, P)   # it meets him now: what a shot's contact calls
+ 					sh.dead = true
+ 				"waySig":
++					DirExchange.ownBeam = true   # (sig-off-face: the rival's signature is its stick's own beam; a face "sig" is the plain B)
+ 					r2["sig"] = DirExchange._start(S2, C, "sig")
++					DirExchange.ownBeam = false
+ 				"wayLost":
+ 					P.rush = null
+ 				"wayGone":
+diff --git a/sim/director/tools/morning_fixes_check.gd b/sim/director/tools/morning_fixes_check.gd
+index 093d291bb..c2f127810 100644
+--- a/sim/director/tools/morning_fixes_check.gd
++++ b/sim/director/tools/morning_fixes_check.gd
+@@ -150,11 +150,12 @@ func _fireBack() -> void:
+ 		var S := _fresh(2400.0)
+ 		var A = S.fighters[0]
+ 		var D = S.fighters[1]
+-		var sg := SimIntent.new()
+-		sg.sig = true
+-		sg.stanceMask = 4
+-		sg.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-		_step(S, sg)
++		var at: int = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
++		var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top (sig-off-face)
++		_step(S, _rb(true, false, true, at))
++		for _k in range(hold - 1):
++			_step(S, _rb(false, false, true, at))
++		_step(S, _rb(false, true, false, at))
+ 		for _k in range(240):
+ 			if DirBeamPlay.windowOpen(S, D):
+ 				break
+diff --git a/sim/director/tools/outside_check.gd b/sim/director/tools/outside_check.gd
+index 77f90d52c..03de4dfc6 100644
+--- a/sim/director/tools/outside_check.gd
++++ b/sim/director/tools/outside_check.gd
+@@ -284,12 +284,17 @@ func _beamStop() -> void:
+ 	var was = fc.get("stationary", false)
+ 	fc["stationary"] = true   # the shooter stays put: the beam runs level, along the ground
+ 	var fired: bool = false
++	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top, at his rival (sig-off-face)
+ 	for k in range(300):
+ 		var h := SimIntent.new()
+-		if k == 0:
+-			h.sig = true
+-			h.stanceMask = 4   # the charging stance: B is the signature (beam_front_check's _fire)
+-			h.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
++		if k <= hold:
++			h.rsStart = k == 0
++			h.rsHeld = k < hold
++			h.rsRelease = k == hold
++			h.rsMask = DirStick.RB
++			h.stanceMask = DirStick.RB
++			h.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, R.x) >= 0.0 else SimStrikeRead.LEFT
++			h.rsAim = DirBeamSpace.sectorTo(S, A, R)
+ 		_step(S, h)
+ 		warned = warned or DirOutside._g(D, DirOutside.O_WARN) != 0
+ 		fired = fired or not S.beams.is_empty()
+diff --git a/sim/director/tools/push_mode_check.gd b/sim/director/tools/push_mode_check.gd
+index f0502702a..3b35feacf 100644
+--- a/sim/director/tools/push_mode_check.gd
++++ b/sim/director/tools/push_mode_check.gd
+@@ -82,11 +82,17 @@ func _modes() -> void:
+ func _toStruggle(S: SimState) -> bool:
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+-	var sg := SimIntent.new()
+-	sg.sig = true
+-	sg.stanceMask = 4   # the charging stance: B is the signature
+-	sg.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
+-	_step(S, sg)
++	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # the signature: the stick's beam held to its top (sig-off-face)
++	for t in range(hold + 1):
++		var sg := SimIntent.new()
++		sg.rsStart = t == 0
++		sg.rsHeld = t < hold
++		sg.rsRelease = t == hold
++		sg.rsMask = DirStick.RB
++		sg.stanceMask = DirStick.RB
++		sg.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
++		sg.rsAim = DirBeamSpace.sectorTo(S, A, D)
++		_step(S, sg)
+ 	for _k in range(240):
+ 		if DirBeamPlay.windowOpen(S, D):
+ 			break
+diff --git a/sim/director/tools/stray_beam_check.gd b/sim/director/tools/stray_beam_check.gd
+index 366cdba54..65e658dfa 100644
+--- a/sim/director/tools/stray_beam_check.gd
++++ b/sim/director/tools/stray_beam_check.gd
+@@ -7,10 +7,10 @@ extends SceneTree
+ ## - on: with nothing pressed it still fires once the target is free; a press on the release's own tick is part of it (it still waits)
+ ## - on, at close range (Orb's case): a Y that begins a brawl after the release: no beam ends that brawl
+ ## - off (the negative control): after a guard press, or the brawl's Y, the waiting beam fires later anyway
+-## Tick 6617 (bNoBeamKeepRt's window, with Controls' bNoBeam and bNoBeamKeepRt on): RT pressed, held, then B
+-## - B on RT's own tick, and 12 live ticks after, is still the signature; 13 after, and 26 (Orb's), is the heavy (B never beams)
+-## - the negative control (the window unread: the old rule, RT held and not charging): 26 after is still the signature
+-## - the switches off: nothing is written for RT
++## Tick 6617 (Orb's 1646 play): RT pressed, held, then B. bNoBeamKeepRt's window is retired with the face signature (sig-off-face:
++## the signature is the stick's beam at its top), so with Controls' bNoBeam on
++## - B on RT's own tick, 12 live ticks after, 13 and 26 (Orb's): the heavy each time (B never beams)
++## - nothing is written for RT
+ ## Ends on the verdict line.
+ 
+ var failed: int = 0
+@@ -143,34 +143,23 @@ func _rtRows() -> void:
+ 	SimInputData.t(["tapHold", "holdStart"], 12)   # (the timing loaded)
+ 	var sw: Dictionary = SimInputData.timing["switches"]
+ 	var b0 = sw.get("bNoBeam", false)
+-	var k0 = sw.get("bNoBeamKeepRt", false)
+ 	sw["bNoBeam"] = true
+-	sw["bNoBeamKeepRt"] = true
+ 	SimInputData.invalidate()
+ 	var hs: int = int(SimInputData.t(["tapHold", "holdStart"], 12))
+ 	var r: Dictionary = {}
+ 	for k in [0, hs, hs + 1, 26]:
+ 		r[k] = _rtB(k)
+-	DirBrawl.blindRt = true
+-	var old26: bool = _rtB(26)
+-	DirBrawl.blindRt = false
+-	print("      RT + B, isB (true: B is the heavy, never a beam; false: the signature) with B %s live ticks after RT: %s; the old rule at 26: %s" % [str([0, hs, hs + 1, 26]), str([r[0], r[hs], r[hs + 1], r[26]]), str(old26)])
+-	_expect(not r[0] and not r[hs], "RT + B on RT's own tick, and %d live ticks after, is still the signature" % hs)
+-	_expect(r[hs + 1] and r[26], "B %d live ticks after RT, and 26 (Orb's 6617), is the heavy" % (hs + 1))
+-	_expect(not old26, "negative control, the window unread (RT held, not charging): 26 after is still the signature")
+-	sw["bNoBeam"] = false
+-	sw["bNoBeamKeepRt"] = false
+-	SimInputData.invalidate()
++	print("      RT + B, isB (true: B is the heavy, never a beam) with B %s live ticks after RT: %s" % [str([0, hs, hs + 1, 26]), str([r[0], r[hs], r[hs + 1], r[26]])])
++	_expect(r[0] and r[hs] and r[hs + 1] and r[26], "RT + B is the heavy on RT's own tick and %d, %d and 26 live ticks after: the window retired with the face signature (sig-off-face)" % [hs, hs + 1])
+ 	var S := _fresh(1200.0)
+ 	var A = S.fighters[0]
+ 	var n0: int = A.act.dirI.size()
+ 	_step(S, _rt(true, false))
+ 	for _k in range(5):
+ 		_step(S, _rt(false, false))
+-	_expect(A.act.dirI.size() == n0, "the switches off: nothing is written for RT (%d slots before and after)" % n0)
++	_expect(A.act.dirI.size() == n0, "nothing is written for RT (%d slots before and after)" % n0)
+ 	SimCore.dispose(S)
+ 	sw["bNoBeam"] = b0
+-	sw["bNoBeamKeepRt"] = k0
+ 	SimInputData.invalidate()
+ 
+ 

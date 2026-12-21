@@ -1,0 +1,138 @@
+diff --git a/sim/core/test/golden.json b/sim/core/test/golden.json
+index f0fb8821..bd571d32 100644
+--- a/sim/core/test/golden.json
++++ b/sim/core/test/golden.json
+@@ -44345,33 +44345,33 @@
+     "light": "60dae5a2937bf48c",
+     "checkpoints": [
+      "e42531bada73bba4:8d548a45c9362954:2d8f73acd2d0aedd",
+-     "d469b6680721bb77:6314051ff24223c7:3f7deb6700799b2f",
+-     "efa5815828d163f0:a3d649016397b3a9:e0e7238b5240336b",
+-     "16420fa640d804c2:3e930e25a890f55e:244f7a63669abfe8",
+-     "ad862f181b4932d6:4ee4bdb055ad958b:b49a20226d8d7ef8",
+-     "243047cb72039726:340f4aad5c0c6349:5716dc907236214a",
+-     "58f40f243ccdd5d9:ac026ca48e1b1d29:626273b02cc66125",
+-     "3ea82d6e404f0b7d:e3c4abc64238bd38:18500558db3f6127",
+-     "50f8db2b5bf6b98d:271ce05a08391640:23473bcd75698f5f",
+-     "13c76c77ba86417b:a8914d2ec7445611:da4eaeda21a35aea",
+-     "1067228de8bc4370:572c0c6ba7c08d96:2eecbbb49ea66b4e",
+-     "023d95def5f5d2bf:590fa19216a42914:9a838daa25d3ceb5",
+-     "bc2c605d2d534230:7a73b20a358dd9f7:5ff9203cece9bcd7",
+-     "fe70d559e15a25c5:283c1fed90294fa6:cfe6825926056b03",
+-     "0d9b6651f29b1065:799d7337fc36910e:085013e18abcea06",
+-     "96b43ac6b1848e93:967de440f21e5189:4c5e76eda886a992",
+-     "b62fcbbc8ecc4b42:0497970be4df535a:a752feef9ca848e2",
+-     "6083535bb75397d3:6535e1c332dda858:810bcfec52db0fbf",
+-     "610cd38c47307925:24af7e1f028041e7:c05f06558f1ef783",
+-     "88a9dc3d14fafb2c:d8cbb495c115e8ac:3d6826a3f0db956d",
+-     "642a9eea0c972a2b:5220db7f3ed53943:28a48e0b73b7c5dc",
+-     "abab5d49d2cb4c4b:34d446b48c63b427:de3a4422d57548e7",
+-     "29ca530b2da5e995:a7b2d6ddc60344b1:dfe2397915590da5",
+-     "4d922d769b949cc1:becd1cf58e075c20:f67c4e0dc5841199",
+-     "eb88da8b53e5b556:1d54a3af40adc34d:a97d6d141f65f549",
+-     "6624fccc8069ff84:22ba203109e6195b:8680ebf9ebc310cf"
++     "d5a020bd9e180cda:6314051ff24223c7:3f7deb6700799b2f",
++     "b1e02fb71da80088:a3d649016397b3a9:e0e7238b5240336b",
++     "391f3efb0d23bbac:3e930e25a890f55e:244f7a63669abfe8",
++     "d7ded3e3c8c37462:4ee4bdb055ad958b:b49a20226d8d7ef8",
++     "27619372e9e57ddd:340f4aad5c0c6349:5716dc907236214a",
++     "4990d16df3df92e2:ac026ca48e1b1d29:626273b02cc66125",
++     "46f4ef033ff58a26:e3c4abc64238bd38:18500558db3f6127",
++     "0b610c5e9301d963:271ce05a08391640:23473bcd75698f5f",
++     "c2e7e28aedf8304e:a8914d2ec7445611:da4eaeda21a35aea",
++     "ab12659aeb17a6d6:572c0c6ba7c08d96:2eecbbb49ea66b4e",
++     "43d921e5afe5c76f:590fa19216a42914:9a838daa25d3ceb5",
++     "10f165582123e4d4:7a73b20a358dd9f7:5ff9203cece9bcd7",
++     "702b0e6a8dfc6152:283c1fed90294fa6:cfe6825926056b03",
++     "68c9f85281f31b51:799d7337fc36910e:085013e18abcea06",
++     "8960b6b58b304c12:967de440f21e5189:4c5e76eda886a992",
++     "487f2f39650f7db1:0497970be4df535a:a752feef9ca848e2",
++     "ad98a122e41fcd19:6535e1c332dda858:810bcfec52db0fbf",
++     "98f02ecfaa7cd730:24af7e1f028041e7:c05f06558f1ef783",
++     "bab5e364b5f4a916:d8cbb495c115e8ac:3d6826a3f0db956d",
++     "252f7e9f309b3d13:5220db7f3ed53943:28a48e0b73b7c5dc",
++     "230ab914d57ef3e9:34d446b48c63b427:de3a4422d57548e7",
++     "dda7fba6199c49f6:a7b2d6ddc60344b1:dfe2397915590da5",
++     "3659cfd7b7e216c5:becd1cf58e075c20:f67c4e0dc5841199",
++     "5409d220bbfa3253:1d54a3af40adc34d:a97d6d141f65f549",
++     "d2de08150fafc73e:22ba203109e6195b:8680ebf9ebc310cf"
+     ],
+-    "final": "6624fccc8069ff84:22ba203109e6195b:8680ebf9ebc310cf",
++    "final": "d2de08150fafc73e:22ba203109e6195b:8680ebf9ebc310cf",
+     "setup": {
+      "world": "arena"
+     }
+@@ -91408,28 +91408,28 @@
+     "light": "542711b6d2cf0301",
+     "checkpoints": [
+      "d92cc0545f9d3aed:8d548a45c9362954:2d8f73acd2d0aedd",
+-     "dfcc674fe3afa322:2132f0ebdea5db3c:10852d14f9665c5e",
+-     "227b5cf3a231b14d:98d94b6fd848cc5f:a6de6321801fd12e",
+-     "84d5ce46fcdaf03a:7cbe812a8d79ceb3:91bf4008f11713ab",
+-     "fd97ca78844d234f:3523059a20ed8fe8:baf4a072af3c7fc6",
+-     "3f41dff64aa3d2c6:6a0d08fed7bfe3bc:b7681605befdbc8f",
+-     "431e8fc522ac1583:349881ce7bd3ff62:9cf2f96c9972144e",
+-     "08993c88ca4edc65:ea138d7892fafd22:de9dcd059c3286a4",
+-     "98b7223dcda5eff4:bc36a16b1a481831:3945c4efdcdef192",
+-     "87463a1885299c49:ccbd13fbfcac9b6e:0d59db7bc034c272",
+-     "c5258b7e1ffe226f:0b401ed2c8ca3f2d:396e1b9237956c35",
+-     "04f7574f8f81ee09:90aa5bbf0e10b7c1:dbaaddecf1d6a197",
+-     "cd5a57d67191a9fc:8d574942944f292c:69e4f15d4b83b41f",
+-     "529fcc8c7b793b46:d0db374a5e0650cc:225d0a23f1cd2979",
+-     "c6063550b61c2579:fd641ebeef78e6bb:d14154789f7fc5fd",
+-     "5560af40e2c9f600:0ae32fedf4fef989:f188a4f268eb976f",
+-     "122f70c1363ce6a3:4197c7b9b8a623af:91624ebc6d9a75ca",
+-     "82c32b47408e3607:3c89ad1ed0cebf2b:50d78e0bdda01ca1",
+-     "d780ba1a4a73722e:c3bc38972c5c686f:5b949d7b5b454934",
+-     "e9374bc21febcf46:55271b04a749fff4:495a31f7ff728c86",
+-     "9d8483fe283e257f:c9158f5bf6ecc559:0ad8e38d081df348"
++     "11fda5e567a96c5f:2132f0ebdea5db3c:10852d14f9665c5e",
++     "f7cadfb0bd83e19d:98d94b6fd848cc5f:a6de6321801fd12e",
++     "3d71076b426ff7ca:7cbe812a8d79ceb3:91bf4008f11713ab",
++     "dc0d7d8166f1db78:3523059a20ed8fe8:baf4a072af3c7fc6",
++     "3d1a274fdaf3f3f0:6a0d08fed7bfe3bc:b7681605befdbc8f",
++     "13d86f860469caa0:349881ce7bd3ff62:9cf2f96c9972144e",
++     "e395fd855eaa9b5b:ea138d7892fafd22:de9dcd059c3286a4",
++     "5494c133a17c5bc0:bc36a16b1a481831:3945c4efdcdef192",
++     "426508e0cd1aef28:ccbd13fbfcac9b6e:0d59db7bc034c272",
++     "2618cf2e6d94cbf5:0b401ed2c8ca3f2d:396e1b9237956c35",
++     "e7bc0275f43947d6:90aa5bbf0e10b7c1:dbaaddecf1d6a197",
++     "1c3fc608625a9b2c:8d574942944f292c:69e4f15d4b83b41f",
++     "4eef720ca90945d1:d0db374a5e0650cc:225d0a23f1cd2979",
++     "27e74f248edd05c4:fd641ebeef78e6bb:d14154789f7fc5fd",
++     "7f9816585f5bc52d:0ae32fedf4fef989:f188a4f268eb976f",
++     "dde3076f7bf891b8:4197c7b9b8a623af:91624ebc6d9a75ca",
++     "42b7dad5b3126bc1:3c89ad1ed0cebf2b:50d78e0bdda01ca1",
++     "27f5c7881445b5b5:c3bc38972c5c686f:5b949d7b5b454934",
++     "82be67ae4f509569:55271b04a749fff4:495a31f7ff728c86",
++     "b0687fa0aa0653a1:c9158f5bf6ecc559:0ad8e38d081df348"
+     ],
+-    "final": "9d8483fe283e257f:c9158f5bf6ecc559:0ad8e38d081df348",
++    "final": "b0687fa0aa0653a1:c9158f5bf6ecc559:0ad8e38d081df348",
+     "setup": {
+      "world": "arena"
+     }
+diff --git a/sim/core/tools/parity.gd b/sim/core/tools/parity.gd
+index 12d96fe3..e60c63c7 100644
+--- a/sim/core/tools/parity.gd
++++ b/sim/core/tools/parity.gd
+@@ -1488,7 +1488,19 @@ func _lastStand() -> String:
+ 
+ 
+ ## The director's side of the last stand; "" until its gates are in.
++## This row reads the director's gate through the face signature, which the game's data no longer allows a player (docs/controls/pending/sig-off-face): it turns bNoBeamKeepRt on for its own run and puts it back.
+ func _lastStandGates() -> String:
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	var keep = sw.get("bNoBeamKeepRt", false)
++	sw["bNoBeamKeepRt"] = true
++	SimInputData.invalidate()
++	var out: String = _lastStandRow()
++	sw["bNoBeamKeepRt"] = keep
++	SimInputData.invalidate()
++	return out
++
++
++func _lastStandRow() -> String:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false})
+ 	var a = S.fighters[0]

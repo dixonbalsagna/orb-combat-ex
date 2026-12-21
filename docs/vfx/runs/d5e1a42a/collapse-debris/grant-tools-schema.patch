@@ -1,0 +1,87 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b123890..abc2e63 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319388,6 +319388,67 @@
+         "pointer": "/rear/seat_pitch"
+       }
+     },
++    {
++      "id": "vfx-collapse-valid",
++      "schema": "vfx-collapse.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/collapse.json",
++          "set": {
++            "/dust/speed": 300
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-collapse-cap-required",
++      "schema": "vfx-collapse.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/collapse.json",
++          "del": [
++            "/cap"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-collapse-too-many-chunks",
++      "schema": "vfx-collapse.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/collapse.json",
++          "set": {
++            "/cap/chunks": 481
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/cap/chunks"
++      }
++    },
++    {
++      "id": "vfx-collapse-unknown-key",
++      "schema": "vfx-collapse.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/collapse.json",
++          "set": {
++            "/dust/fade": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/dust/fade"
++      }
++    },
+     {
+       "id": "vfx-dash-valid",
+       "schema": "vfx-dash.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 9047e26..350b753 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -707,6 +707,10 @@
+       "match": "data/vfx/meteor.json",
+       "schema": "vfx-meteor.schema.json"
+     },
++    {
++      "match": "data/vfx/collapse.json",
++      "schema": "vfx-collapse.schema.json"
++    },
+     {
+       "match": "data/vfx/dash.json",
+       "schema": "vfx-dash.schema.json"

@@ -1,0 +1,34 @@
+diff --git a/localization/pseudo/ui/data/reads.json b/localization/pseudo/ui/data/reads.json
+index 8ebed7029..fd125c4cf 100644
+--- a/localization/pseudo/ui/data/reads.json
++++ b/localization/pseudo/ui/data/reads.json
+@@ -42,9 +42,9 @@
+     "b5.alt1": "[Šéééé ţĥéé ŵííñď-üüp? Ţááp Ďööďĝéé ööŕ ĥööĺď Ĝüüááŕď. ~]",
+     "b5.nudge": "[Ŵĥééñ ţĥééýý ŵííñď üüp bííĝ, ţááp Ďööďĝéé ööŕ ĥööĺď Ĝüüááŕď. ~~~]",
+     "b5.done": "[ÝÝööüü ŕééááď ííţ ááñď ááñšŵééŕééď ííţ. Ţĥááţ'š ţĥéé ĝááméé. ]",
+-    "b6.hint": "[Çĥááŕĝéé, ţĥééñ çááĺĺ ýýööüüŕ šííĝñááţüüŕéé.]",
+-    "b6.alt0": "[Çĥááŕĝéé üüñţííĺ ýýööüü ĥáávéé ééñööüüĝĥ, ţĥééñ çááĺĺ ýýööüüŕ šííĝñááţüüŕé.]",
+-    "b6.nudge": "[ÝÝööüüŕ šííĝñááţüüŕéé ñééééďš áá füüĺĺ 45 Çĥááŕĝéé.]",
++    "b6.hint": "[Çĥááŕĝéé üüp, ţĥééñ ĥööĺď áá bééáám üüñţííĺ ííţ'š füüĺĺ. ~~~]",
++    "b6.alt0": "[ÅÅ füüĺĺ bééáám ííš ýýööüüŕ šííĝñááţüüŕéé. Çĥááŕĝéé üüp ááñď ĥööĺď ííţ. ]",
++    "b6.nudge": "[Ĥööĺď Pööŵééŕ ţöö çĥááŕĝéé üüp. Ţĥééñ ĥööĺď áá bééáám üüñţííĺ ííţ'š füüĺĺ. ~~~~]",
+     "b6.done": "[Šííĝñááţüüŕéé ááŵááýý. Ŵááţçĥ ííţ ĺááñď.]",
+     "b7.hint": "[ÝÝööüü'ŕéé ŕééááďýý. Ţŕáñšfööŕm ŵĥééñ ýýööüü çĥööööšé.]",
+     "b7.alt0": "[Ţĥéé çĥááñĝéé ííš ŕééááďýý. Ţááķéé ííţ ŵĥééñéévééŕ ýýööüü ĺííķé.]",
+diff --git a/ui/data/reads.json b/ui/data/reads.json
+index 92bb149e2..c25db0236 100644
+--- a/ui/data/reads.json
++++ b/ui/data/reads.json
+@@ -28,9 +28,9 @@
+     "b5.alt1": "See the wind-up? Tap Dodge or hold Guard.",
+     "b5.nudge": "When they wind up big, tap Dodge or hold Guard.",
+     "b5.done": "You read it and answered it. That's the game.",
+-    "b6.hint": "Charge, then call your signature.",
+-    "b6.alt0": "Charge until you have enough, then call your signature.",
+-    "b6.nudge": "Your signature needs a full 45 Charge.",
++    "b6.hint": "Charge up, then hold a beam until it's full.",
++    "b6.alt0": "A full beam is your signature. Charge up and hold it.",
++    "b6.nudge": "Hold Power to charge up. Then hold a beam until it's full.",
+     "b6.done": "Signature away. Watch it land.",
+     "b7.hint": "You're ready. Transform when you choose.",
+     "b7.alt0": "The change is ready. Take it whenever you like.",

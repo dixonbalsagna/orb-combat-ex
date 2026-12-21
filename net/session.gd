@@ -35,6 +35,8 @@ const EDGE_MASK: int = (3 << 18) | (7 << 20) | (1 << 24) | (1 << 25) | (1 << 28)
 const WORD_HELD: int = 1 | (7 << 4) | (3 << 7) | (15 << 9) | (31 << 13)
 ## LT held (dodgeHeld, bit 26): a held state like the first word's held fields, so a prediction keeps it with or without a strike (a player who holds LT keeps holding it).
 const WORD_DODGE_HELD: int = 1 << 26
+## The second word's auto-target level (SimIntent.targetManual, bit 30; Controls' stick clicks): a player's setting, so it is held over a predicted tick like LT, never dropped.
+const WORD_TARGET_MANUAL: int = 1 << 30
 const NEVER: int = 0x3FFFFFFF   # a slot's contig once the AI plays it: it needs no more inputs (contig is 32-bit)
 
 var S: SimState
@@ -267,7 +269,7 @@ func wordFor(k: int, t: int) -> int:
 
 ## What a prediction makes of a slot's last confirmed second word.
 static func predictWord(w: int) -> int:
-	var keep: int = w & WORD_DODGE_HELD
+	var keep: int = w & (WORD_DODGE_HELD | WORD_TARGET_MANUAL)
 	return (w & WORD_HELD) | keep if (w & 1) != 0 else keep
 
 

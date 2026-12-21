@@ -11,6 +11,7 @@
     {"id": "practice", "label": "Practice", "detail": "A fighter that stands still, to try moves on.", "state": "coming", "testers": true},
     {"id": "custom_planet", "label": "Custom planet", "detail": "Pick the planet and shape it before the match.", "state": "coming", "testers": true},
     {"id": "lan", "label": "Play over a network", "detail": "Host a match or join one on your local network.", "state": "coming", "testers": false},
+    {"id": "online", "label": "Play online", "detail": "Play a friend over the internet.", "state": "coming", "testers": true},
     {"id": "campaign", "label": "Campaign", "detail": "A run of fights across the planet.", "state": "coming", "testers": false}
   ]
 }

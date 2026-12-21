@@ -1,0 +1,162 @@
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -207,6 +207,7 @@
+ 	await _sim_untouched_rules()
+ 	await _switches_on_rules()
+ 	await _horde_real_start_rules()   # last: it runs the game's own scene
++	await _partner_view_rules()   # also the game's own scene (the partner's picture, render/camera/partner_view.gd)
+ 	print("hud_check: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+ 
+@@ -1617,6 +1618,127 @@
+ 	_ok(bad.is_empty(), "plate stage: a Pile-On seat's plate says WEARING DOWN at a quarter of the body and NEARLY BEATEN on its last legs, in words, nothing at the other stages or with the switch off; the bridge reads the director's stage and a refill takes it down %s" % str(bad.slice(0, 12)))
+ 
+ 
++# --- the partner's picture (Orb's D-pad Up; GD rulings-2026-12-19 section 9.6; render/camera/partner_view.gd, behind data/camera/swing.json pieces.partnerView) ---------------------------
++
++## Plays the game until the sim is `ticks` further on, holding the two players `apart` world units from each other (a test's own hand on the sim, to keep the split open or shut).
++func _pv_run(main: Node, ticks: int, apart: float) -> void:
++	var until: int = main.host.S.tick + ticks
++	var guard := 0
++	while main.host.S.tick < until and guard < ticks * 20 + 200:
++		guard += 1
++		var a = main.host.S.fighters[0]
++		var b = main.host.S.fighters[1]
++		b.x = SimWrap.wrap(a.x + apart)
++		b.y = a.y
++		b.vx = 0.0
++		b.vy = 0.0
++		main.host.paused = false
++		await process_frame
++
++
++func _partner_view_rules() -> void:
++	SimInputData.load_data()
++	UiData.reload()
++	var pieces: Dictionary = CamPlaces.data()["pieces"]
++	var was: bool = bool(pieces.get("partnerView", false))
++	pieces["partnerView"] = true
++	var main: Node = load("res://render/main.tscn").instantiate()
++	root.add_child(main)
++	for i in range(20):
++		await process_frame
++	root.size = Vector2i(1280, 720)
++	for i in range(5):
++		await process_frame
++	main.start_match(7, {"p1": false, "p2": false}, {"intro": false})
++	var guard := 0
++	while main.lan_building() and guard < 6000:
++		guard += 1
++		await process_frame
++	var sv = main.split_view
++	var pv = sv.partner
++	var bad := PackedStringArray()
++	await _pv_run(main, 120, 3000.0)
++	var split: bool = sv.last_frame != null and sv.last_frame.shows(0) and sv.last_frame.shows(1)
++	if not split:
++		bad.append("the two did not split at 3,000 apart")
++	sv.partner_tap()
++	await _pv_run(main, 30, 3000.0)
++	var fr = sv.last_frame
++	if not (bool(pv.up[0]) and bool(pv.up[1])):
++		bad.append("a tap did not open both halves (%s)" % str(pv.up))
++	else:
++		for i in range(2):
++			var box: Rect2 = pv.box[i]
++			var f = main.host.S.fighters[i]
++			var n: Vector2 = fr.n.normalized()
++			var mine: float = signf((fr.screen_pos(i, f.x, f.y, float(f.z)) - fr.c).dot(n))
++			if signf((box.get_center() - fr.c).dot(n)) != mine:
++				bad.append("half %d's inset is not on its own side" % i)
++			if absf((box.get_center() - fr.c).dot(n)) > 0.45 * sv.size.x:
++				bad.append("half %d's inset is not on the facing edge (%.0f from the divider)" % [i, absf((box.get_center() - fr.c).dot(n))])
++			if not Rect2(Vector2.ZERO, sv.size).encloses(box):
++				bad.append("half %d's inset runs off the screen" % i)
++			for k in range(2):
++				var g = main.host.S.fighters[k]
++				var feet: Vector2 = fr.screen_pos(i, g.x, g.y, float(g.z))
++				var head: Vector2 = fr.screen_pos(i, g.x, g.y + CamParams.BODY_H, float(g.z))
++				var fh: float = absf(feet.y - head.y)
++				if box.intersects(Rect2(feet.x - fh * 0.4, minf(head.y, feet.y), fh * 0.8, fh)):
++					bad.append("half %d's inset is over fighter %d" % [i, k])
++			if pv.src[i].size.x <= 0.0 or not Rect2(Vector2.ZERO, sv.size).grow(1.0).encloses(pv.src[i]):
++				bad.append("half %d shows no part of the partner's pane (%s)" % [i, str(pv.src[i])])
++	await _pv_run(main, 200, 3000.0)   # 3.8 s after the tap
++	if bool(pv.up[0]) or bool(pv.up[1]):
++		bad.append("a tap's inset did not close after 3 s")
++	sv.partner_tap()
++	await _pv_run(main, 30, 3000.0)
++	await _pv_run(main, 120, 40.0)   # close: merged
++	var merged: bool = sv.last_frame != null and not (sv.last_frame.shows(0) and sv.last_frame.shows(1))
++	if merged and (bool(pv.up[0]) or bool(pv.up[1])):
++		bad.append("an inset is up while the two are merged")
++	if not merged:
++		bad.append("the two did not merge at 40 apart")
++	sv.partner_tap()   # a tap while merged is dropped
++	await _pv_run(main, 6, 40.0)
++	await _pv_run(main, 100, 3000.0)
++	if bool(pv.up[0]) or bool(pv.up[1]):
++		bad.append("a tap while merged opened the insets once they parted")
++	# The switch off: a tap does nothing.
++	pieces["partnerView"] = false
++	await _pv_run(main, 120, 3000.0)
++	sv.partner_tap()
++	await _pv_run(main, 30, 3000.0)
++	if bool(pv.up[0]) or bool(pv.up[1]):
++		bad.append("with the switch off an inset opened")
++	pieces["partnerView"] = true
++	# Reduced: a still that changes at most once a second.
++	sv.set_reduced_motion(true)
++	await _pv_run(main, 200, 3000.0)
++	sv.partner_tap()
++	await _pv_run(main, 6, 3000.0)
++	var on_now: bool = bool(pv.up[0]) and bool(pv.up[1])
++	# A still keeps the region it opened on while the partner moves (the picture it holds is that one).
++	var src_open: Rect2 = pv.src[0]
++	var box_open: Rect2 = pv.box[0]
++	await _pv_run(main, 30, 3400.0)
++	if not (src_open.size.x > 0.0 and pv.src[0] == src_open and pv.box[0] == box_open):
++		bad.append("reduced: the still moved with the partner (%s to %s)" % [str(src_open), str(pv.src[0])])
++	await _pv_run(main, 170, 3000.0)   # past the tap's 3 s: closed
++	var closed: bool = not bool(pv.up[0]) and not bool(pv.up[1])
++	sv.partner_tap()   # half a second after it closed: not for a second
++	await _pv_run(main, 30, 3000.0)
++	var held_shut: bool = not bool(pv.up[0])
++	await _pv_run(main, 45, 3000.0)   # past a second since it closed, the tap still running: it opens
++	var opened_again: bool = bool(pv.up[0])
++	if not (on_now and closed and held_shut and opened_again):
++		bad.append("reduced: opened %s, closed %s, held shut under a second %s, opened after %s" % [str(on_now), str(closed), str(held_shut), str(opened_again)])
++	sv.set_reduced_motion(false)
++	pieces["partnerView"] = was
++	main.queue_free()
++	await process_frame
++	_ok(bad.is_empty(), "partner view: a tap of Up opens a picture of the partner on each half of the split, on the facing edge, off every fighter, for 3 s; nothing while merged or with the switch off; with reduced motion it is a still place that changes at most once a second %s" % str(bad.slice(0, 4)))
++
++
+ # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
+ 
+ func _legend_clear_rules() -> void:
+--- /dev/null
++++ b/docs/ui/partner-view.md
+@@ -0,0 +1,21 @@
++# The partner's picture (UI & UX, 2026-12-19)
++
++Game Design, `docs/design/rulings-2026-12-19.md` section 9.7 (Orb's D-pad Up swings the ring; it replaces 9.6 and keeps the partner strip). Up's binding is Controls'. **Behind `data/camera/swing.json` `pieces.partnerView` (the trial row `partner_camera`), off on main.**
++
++## What a player sees
++In a two-player split, a tap of Up opens a small live picture on each half: on yours, your partner's view; on theirs, yours. Each sits on the edge that faces the other half, for 3 seconds. It follows the strip's own rules: with Reduce flashing or reduced motion it is a still that stays where it opened and opens or closes at most once a second; it is never shown while the two halves are merged (a tap then is dropped), nor while a close-up strip is running; and it is never drawn over a fighter (it keeps off every fighter's picture in that half, and if there is no room it is left out). Nothing reaches the sim.
++
++## How it is built (`render/camera/partner_view.gd`, added to `SplitView`)
++- **No extra view.** Each half's pane already draws its full screen; the inset is a crop of the partner's pane round the partner (1.35 times the inset's size). No second camera, no extra 3D pass.
++- **For Controls:** `SplitView.partner_tap()` (both halves, 3 s). It does nothing with the switch off or while merged. Time is the rig's own sim seconds, so a replay shows the same.
++- **Size and place.** 20% of the width by 20% of the height, in the top band (16%, or below the HUD's plates) or the bottom band (62%), beside the divider on the half's own side, 12 px in.
++- **The flash register** is asked once when insets open (their area together; two asks at one instant read as two flashes and the second is refused), as the strip asks.
++- **A still** (Reduce flashing or reduced motion) is one read of the partner's pane when it opens.
++
++**The old lock is gone.** Section 9.6's lock that held an inset open is removed, not just unused: 9.7's ring lock is on from the match start, so an inset hung on it would stay open all match.
++
++## Cost
++Headless (processor only, 1280 by 720): 28 µs a frame with both insets open, 3 µs with the switch off. The graphics cost is two textured rectangles sampling textures already drawn; it was not measured here (no GPU run on this PC). The frame-time measurement in a city at 1280 by 720 with the strip open is Performance's.
++
++## Checks
++`hud_check` `_partner_view_rules` (the game's own scene, two players held 3,000 world units apart by the test): the tap opens both halves on their own side and facing edge, on screen, off every fighter, showing part of the partner's pane; closes after 3 s; nothing while merged, a tap while merged is not kept, nothing with the switch off; with reduced motion it is a still that holds its region and place, closes after its 3 s and does not reopen within a second.

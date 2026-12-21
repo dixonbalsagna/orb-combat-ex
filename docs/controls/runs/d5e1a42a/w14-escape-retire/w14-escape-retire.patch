@@ -1,0 +1,1075 @@
+diff --git a/data/input/actions.json b/data/input/actions.json
+index fd11fa08..c688ea10 100644
+--- a/data/input/actions.json
++++ b/data/input/actions.json
+@@ -105,13 +105,6 @@
+         "contextHeld"
+       ]
+     },
+-    {
+-      "id": "escape",
+-      "kind": "press",
+-      "fields": [
+-        "escape"
+-      ]
+-    },
+     {
+       "id": "mode",
+       "kind": "press",
+diff --git a/docs/controls/agency-input.md b/docs/controls/agency-input.md
+index 47cdfd96..12dde96f 100644
+--- a/docs/controls/agency-input.md
++++ b/docs/controls/agency-input.md
+@@ -1,5 +1,7 @@
+ # Input for the agency pass: the press reader, energy hold, boost and escape, air recovery, the taunt
+ 
++**Escape is retired (2026-12-19, rulings-2026-12-19 section 8.1).** The input record has no `escape` field, no control sends it and no layout binds it: getting away is holding dodge and flying off. What this page says about an Escape control, its bit or its swipe is history.
++
+ Owner: Controls and Game Feel. Date: 2026-10-02. Answers the EP's brief from Orb's first two-player playtest (`docs/ep/vision.md`, "Orb's first two-player playtest", items 1, 3, 6, 8, 9). **Proposal only: nothing is built, no code touched.** Game Design leads the pass (`agency-pass.md`); every number below is data in `timing.json` and Game Design's to retune. Ticks at 60 a second. Terms: ADR 0008 and `input-scheme.md`.
+ 
+ **Revised 2026-10-02 for Orb's questionnaire 14.** Confirmed: hold RB for energy; hold LT to boost in any direction, draining ki; the alchemist reads **5 presses** (the log is sized for it); the recipe display is a setting. **Changed: air recovery is hold to brake at a ki cost, on the Guard button, not the dodge tap** (4a). Escape: Orb picked the counters (chase and catch, blasts clip the escaper, intercept ahead at a ki cost, exhaustion at empty ki) and **not** paying to break out of a brawl, so the R3 Escape control is an **open question** for Orb (3). The ranged press and hold, mash and timed results stay open for hybrid pitches. **Built (no grant needed):** `sim/input/press_read.gd`, momentary mode with the hold-or-toggle setting, the attack debounce; see the last section.
+diff --git a/docs/controls/input-schema.md b/docs/controls/input-schema.md
+index 09e9a385..162560db 100644
+--- a/docs/controls/input-schema.md
++++ b/docs/controls/input-schema.md
+@@ -1,5 +1,7 @@
+ # Remap data, presets and schemas for Tools (ADR 0008)
+ 
++**Escape is retired (2026-12-19, rulings-2026-12-19 section 8.1).** The input record has no `escape` field, no control sends it and no layout binds it: getting away is holding dodge and flying off. What this page says about an Escape control, its bit or its swipe is history.
++
+ Owner: Controls and Game Feel. Audience: Tools and Pipeline. Date: 2026-09-30. Status: proposal; **no files are created in `data/input/` yet**, so CI's data job is not affected. This page supersedes `feel-schema.md` (its hit-stop, hold and stick values carry over into `timing.json` below). The scheme itself is in [input-scheme.md](input-scheme.md).
+ 
+ Conventions (from `tools/schemas/*.schema.json`): JSON Schema 2020-12, `$id` `meridian/<name>`, an integer `schema` constant, closed objects except underscore keys, folder map entry in `tools/validate.js --list`.
+diff --git a/docs/controls/target-actions.md b/docs/controls/target-actions.md
+index ed0c0855..45a00b01 100644
+--- a/docs/controls/target-actions.md
++++ b/docs/controls/target-actions.md
+@@ -51,19 +51,19 @@ Orb, 2026-12-19; Game Design, rulings sections 8.2 and 9.7.
+ 
+ | Action | Pad | One player | Swapped | Shared, left | Shared, right | Carried as |
+ | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+-| `taunt_1` | D-pad left | 1 | 8 | 5 | Left arrow | `SimIntent.special` 4 |
+-| `taunt_2` | D-pad right | 2 | 9 | 6 | Right arrow | 5 |
+-| `taunt_3` | D-pad down | 3 | 0 | Backquote | Down arrow | 6 |
++| `taunt_1` | D-pad left | 1 | 8 | 5 | Left arrow | `SimIntent.taunt` 1 |
++| `taunt_2` | D-pad right | 2 | 9 | 6 | Right arrow | 2 |
++| `taunt_3` | D-pad down | 3 | 0 | Backquote | Down arrow | 3 |
+ | `partner_view` | D-pad up | 4 | 7 | X | Up arrow | never in the record |
+ 
+ - Data: `tauntBindings` and `viewBindings`. A pad that strikes on the D-pad uses Back held and a direction. The left-handed swap puts them on the face buttons.
+-- **A taunt is an edge in `special`**, whose values 4 to 6 were unused. It takes no armed stance. It works with the right stick off. **Whoever reads `special` must treat 4 to 6 as a taunt before `dpadTaunts` is switched on** (today `DirBrawl` reads any non-zero special as the driver).
++- **A taunt is an edge, `SimIntent.taunt` 1 to 3.** On the record it travels as `special` 4 to 6, and `unpack` gives it back as `taunt` with `special` 0, so nothing that reads `special` sees one. It takes no armed stance and works with the right stick off.
+ - **Up is a tap or a short hold** (the hold line is `tapHold.holdStart`): let go sooner and it is a tap; reach the line and it is one `hold`. The host takes them with `SimInputHub.take_view_events()` for the camera. They are not on the record, so nothing in the sim can read them and the other machine never sees them. This hand-off serves the partner strip.
+ - **Owed to the ring work (rulings-2026-12-19 section 9.7, which replaced 9.6 here):** Up now swings and locks the ring, which is sim state, so its tap and hold must also reach the record for rollback. That is not built: `partnerRing` in `docs/controls/ask-simulation-record.md`.
+ 
+ ## Escape is no button
+ 
+-No pad or key preset binds it (the R3 of the Simple pad and the keys C, X and Quote are free of it), Remap lists no row for it, a saved binding of it is dropped on load, and LB with LT together (the old vanish) send nothing. Getting away is holding dodge and flying off. The record's `escape` field stays for now (it is in the state hash's list): no control writes it but the parked touch swipe.
++No pad or key preset binds it (the R3 of the Simple pad and the keys C, X and Quote are free of it), Remap lists no row for it, a saved binding of it is dropped on load, and LB with LT together (the old vanish) send nothing. Getting away is holding dodge and flying off. The record has no `escape` field any more (its bit, 42, is spare and `unpack` ignores it, so an older record still reads), and the touch swipe up on Guard that sent it is gone.
+ 
+ ## Tests
+ 
+diff --git a/sim/input/input_data.gd b/sim/input/input_data.gd
+index 9dfc8233..9e561749 100644
+--- a/sim/input/input_data.gd
++++ b/sim/input/input_data.gd
+@@ -374,9 +374,8 @@ static func _with_clicks(p: Dictionary) -> Dictionary:
+ 	for b in q["bindings"]:
+ 		var c: Array = b["controls"]
+ 		var a: String = str(b["action"])
+-		if c.size() == 1 and taken.has(str(c[0])) and b.get("layer", null) == null and (a == "escape" or a == "brace_key"):
+-			if a == "brace_key":
+-				q["braceClick"] = str(c[0])
++		if c.size() == 1 and taken.has(str(c[0])) and b.get("layer", null) == null and a == "brace_key":
++			q["braceClick"] = str(c[0])
+ 			continue
+ 		kept.append(b)
+ 	for b in q["clickBindings"]:
+@@ -406,15 +405,6 @@ static func _with_strike(p: Dictionary) -> Dictionary:
+ 	for b in q["strikeBindings"]:
+ 		q["bindings"].append(b)
+ 	q.erase("strikeBindings")
+-	if str(q.get("device", "")) == "pad" and bool(t(["strike", "freeR3"], true)):
+-		# R3 (and L3, its swapped twin) is freed: a hard flick clicks the stick. The shipped Escape on it goes; the player may bind `escape` to any control in Remap.
+-		var kept: Array = []
+-		for b in q["bindings"]:
+-			var c: Array = b["controls"]
+-			if str(b["action"]) == "escape" and c.size() == 1 and (str(c[0]) == "pad:r3" or str(c[0]) == "pad:l3"):
+-				continue
+-			kept.append(b)
+-		q["bindings"] = kept
+ 	return q
+ 
+ 
+diff --git a/sim/input/intent.gd b/sim/input/intent.gd
+index 23ad7de8..e508a7de 100644
+--- a/sim/input/intent.gd
++++ b/sim/input/intent.gd
+@@ -12,7 +12,7 @@ extends RefCounted
+ ## The intent schema version (the replay header's `intent`). 3 since `waited` (a press is graded at its own tick); 4 since the
+ ## stance mask, `contextHeld` and `sigHeld` (the stances, docs/controls/lunge-control.md): replays recorded before it are refused
+ ## rather than played back differently. 5 when stance, dash and charge leave (I3, its own later slice).
+-const VERSION: int = 4
++const VERSION: int = 5
+ ## pack(): bit widths, least significant first.
+ const BITS: int = 53
+ ## pack2(): the second word's width.
+@@ -25,7 +25,7 @@ const TARGET_NEXT: int = 2
+ const TARGET_PARTNER: int = 3
+ const TARGET_CALL: int = 4
+ const TARGET_NEAREST: int = 5
+-## `special` 4, 5 and 6: the three taunts of the D-pad (switches.dpadTaunts). Not a special: whoever reads `special` must leave these to the taunt.
++## The record's `special` values 4, 5 and 6 are taunts 1, 2 and 3: pack() writes `taunt` there when no special is pressed and unpack() gives it back as `taunt`, so nothing that reads `special` sees one.
+ const SPECIAL_TAUNT_1: int = 4
+ 
+ var mx: float = 0.0          # the stick, -1 to 1; canonical values are k / 127 (canon())
+@@ -42,13 +42,13 @@ var light: bool = false      # edge: an attack request
+ var heavy: bool = false
+ var sig: bool = false
+ var upgrade: int = 0         # edge: 1 heavy, 2 signature, replacing this button's last request
+-var special: int = 0         # edge: 0 none, 1 to 3 the loadout, 4 to 6 the D-pad's taunts (SPECIAL_TAUNT_1 and the two after it; a taunt differs from the others in look and voice only), 7 the layout's auto pick
++var special: int = 0         # edge: 0 none, 1 to 3 the loadout, 4 to 6 not used here (the record carries `taunt` in those values), 7 the layout's auto pick
++var taunt: int = 0           # edge: the D-pad's taunt, 0 none, 1 Left, 2 Right, 3 Down (switches.dpadTaunts). They differ in look and voice only. Packed as special 4 to 6
+ var context: bool = false    # edge: the context action
+ var transform: bool = false  # edge: the layout's transform chord completed
+ ## Agency pass (docs/controls/agency-input.md), additive: bits 40 to 42, so every older packed intent is still valid.
+ var lightHeld: bool = false  # held: a light attack button is down (a hold gesture reads as light until holdStart, then heavy)
+ var heavyHeld: bool = false  # held: a heavy attack button is down
+-var escape: bool = false     # edge: the Escape control (provisional: R3, a key, a swipe up on Guard)
+ ## Ticks (0 to 15) the oldest edge in this record waited, because the sim was frozen (hit-stop, a pausing set piece) when it was
+ ## pressed: the layout counts its own ticks. A press is graded at S.tick - waited, its own tick, so only the first ticks of a
+ ## freeze count as on the beat. 0 on every ordinary tick. Bits 43 to 46.
+@@ -100,11 +100,11 @@ static func clearIntent(i: SimIntent) -> void:
+ 	i.sig = false
+ 	i.upgrade = 0
+ 	i.special = 0
++	i.taunt = 0
+ 	i.context = false
+ 	i.transform = false
+ 	i.lightHeld = false
+ 	i.heavyHeld = false
+-	i.escape = false
+ 	i.waited = 0
+ 	i.stanceMask = 0
+ 	i.contextHeld = false
+@@ -150,11 +150,11 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
+ 	dst.sig = src.sig
+ 	dst.upgrade = src.upgrade
+ 	dst.special = src.special
++	dst.taunt = src.taunt
+ 	dst.context = src.context
+ 	dst.transform = src.transform
+ 	dst.lightHeld = src.lightHeld
+ 	dst.heavyHeld = src.heavyHeld
+-	dst.escape = src.escape
+ 	dst.waited = src.waited
+ 	dst.stanceMask = src.stanceMask
+ 	dst.contextHeld = src.contextHeld
+@@ -180,11 +180,11 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
+ 
+ ## The whole record as one integer (53 bits; the sim keeps it as one integer and only the replay's JSON splits it): mx and my as 8 bits each (k + 127 for k / 127), mode + 1 in
+ ## 2 bits, upgrade in 2, special in 3, twelve single bits, then today's stance + 1 in 3 bits, dash and charge, then the
+-## agency fields lightHeld, heavyHeld and escape in bits 40 to 42, waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
++## agency fields lightHeld and heavyHeld in bits 40 and 41 (bit 42 was Escape's; spare, and unpack ignores it so an older record still reads), waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
+ ## and sigHeld in 52. Replays
+ ## and, later, rollback carry this integer; equal canonical intents are equal integers.
+ static func pack(i: SimIntent) -> int:
+-	var p: int = _q(i.mx) | (_q(i.my) << 8) | ((clampi(i.mode, -1, 1) + 1) << 16) | (clampi(i.upgrade, 0, 2) << 18) | (clampi(i.special, 0, 7) << 20)
++	var p: int = _q(i.mx) | (_q(i.my) << 8) | ((clampi(i.mode, -1, 1) + 1) << 16) | (clampi(i.upgrade, 0, 2) << 18) | (_specialBits(i) << 20)
+ 	var b: int = 23
+ 	for on in [i.guard, i.guardPress, i.dodge, i.sprint, i.power, i.powerPress, i.powerTap, i.light, i.heavy, i.sig, i.context, i.transform]:
+ 		if on:
+@@ -199,8 +199,6 @@ static func pack(i: SimIntent) -> int:
+ 		p |= 1 << 40
+ 	if i.heavyHeld:
+ 		p |= 1 << 41
+-	if i.escape:
+-		p |= 1 << 42
+ 	p |= clampi(i.waited, 0, 15) << 43
+ 	p |= (i.stanceMask & 15) << 47
+ 	if i.contextHeld:
+@@ -210,6 +208,14 @@ static func pack(i: SimIntent) -> int:
+ 	return p
+ 
+ 
++## The special field as the record carries it: the special pressed, or, with none, the taunt as 4 to 6.
++static func _specialBits(i: SimIntent) -> int:
++	var sp: int = clampi(i.special, 0, 7)
++	if sp == 0 and i.taunt > 0:
++		return SPECIAL_TAUNT_1 + clampi(i.taunt, 1, 3) - 1
++	return sp
++
++
+ ## The stick as 0 to 254: the nearest k / 127, k from -127 to 127.
+ static func _q(v: float) -> int:
+ 	return clampi(int(floor(v * 127.0 + 0.5)), -127, 127) + 127
+@@ -232,7 +238,11 @@ static func unpack(p: int) -> SimIntent:
+ 	i.my = float(qy - 127) / 127.0
+ 	i.mode = md - 1
+ 	i.upgrade = up
+-	i.special = (p >> 20) & 7
++	var sp: int = (p >> 20) & 7
++	if sp >= SPECIAL_TAUNT_1 and sp < SPECIAL_TAUNT_1 + 3:
++		i.taunt = sp - SPECIAL_TAUNT_1 + 1
++	else:
++		i.special = sp
+ 	i.guard = ((p >> 23) & 1) == 1
+ 	i.guardPress = ((p >> 24) & 1) == 1
+ 	i.dodge = ((p >> 25) & 1) == 1
+@@ -250,7 +260,6 @@ static func unpack(p: int) -> SimIntent:
+ 	i.charge = ((p >> 39) & 1) == 1
+ 	i.lightHeld = ((p >> 40) & 1) == 1
+ 	i.heavyHeld = ((p >> 41) & 1) == 1
+-	i.escape = ((p >> 42) & 1) == 1
+ 	i.waited = (p >> 43) & 15
+ 	i.stanceMask = (p >> 47) & 15
+ 	i.contextHeld = ((p >> 51) & 1) == 1
+diff --git a/sim/input/layout.gd b/sim/input/layout.gd
+index 66b7d1b8..36801e2b 100644
+--- a/sim/input/layout.gd
++++ b/sim/input/layout.gd
+@@ -31,7 +31,7 @@ extends RefCounted
+ ##  - sigHeld and contextHeld are levels like lightHeld and heavyHeld (B and A held, on any layer for the signature);
+ ##  - lightHeld and heavyHeld are levels: true while a light or a heavy button is down (a Simple attack control with a hold
+ ##    gesture reads as light until holdStart, then as heavy), so the sim can tell a tap from a hold and see its release;
+-##  - escape is no button (rulings-2026-12-19 section 8.1: getting away is holding dodge and flying off). No shipped pad or key preset binds it; the touch swipe up on Guard still sends the edge (touch is parked);
++##  - escape is no button (rulings-2026-12-19 section 8.1: getting away is holding dodge and flying off). No shipped pad or key preset binds it; the record has no escape field and no control sends one;
+ ##  - a press of an attack button within debounce ticks of its own release is the same press (worn pad contacts);
+ ##  - a preset whose attack control has a hold gesture (the Simple layouts): THE HOLD IS THE WIND-UP (brawl second pass section 2,
+ ##    docs/controls/windup-read.md). One button carries the three strengths and the blow goes when it is let go, at the weight the
+@@ -110,7 +110,7 @@ var _left: SimLeftHand
+ ## The target actions (switches.targetActions, off; docs/controls/target-actions.md): previous target, next target, partner and call. A press of a control a preset binds to one is an edge of the action,
+ ## held in `_tedge` until a step takes it and read by the hub as `target_edges` after build(). Nothing in the layout or the code that reads it knows which control it was: the binding is data.
+ const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call", "target_nearest", "target_auto"]   # the first five are the record's commands 1 to 5 in this order; the last flips a setting the hub holds
+-const TAUNT_ACTIONS: Array = ["taunt_1", "taunt_2", "taunt_3"]   # the record's special 4, 5 and 6
++const TAUNT_ACTIONS: Array = ["taunt_1", "taunt_2", "taunt_3"]   # SimIntent.taunt 1, 2 and 3
+ const VIEW_ACTION: String = "partner_view"   # D-pad Up: the camera's, never on the record. A tap and a short hold, told apart at the hold line (hold_start)
+ var view_events: Array = []        # "tap" and "hold" not yet taken (take_view)
+ var _view_t0: Dictionary = {}      # the control carrying the view press -> the tick it went down, or -1 once its hold is sent
+@@ -827,8 +827,6 @@ func _base_press(action: String, c: String) -> void:
+ 			if not _charges_off_on():   # charges off: on for the press tick only (the edge), so a press is always a tap
+ 				_hold_add(action, c)
+ 			_aedge[action] = true
+-		"escape":
+-			_aedge[action] = true
+ 
+ 
+ func _base_release(action: String, c: String) -> void:
+@@ -1088,7 +1086,6 @@ func build() -> SimIntent:
+ 	i.sigHeld = _is_down("signature") or (_aedge.has("signature") and not _wound.has("signature"))        # B held (the signature's held reading), on any layer
+ 	i.contextHeld = _is_down("context") or _aedge.has("context")        # A held (the channel, the zip tackle)
+ 
+-	i.escape = _aedge.has("escape")
+ 	i.special = _special_edge
+ 	# The attack levels: a press shorter than a tick still counts for its tick; a hold-gesture control reads as light until
+ 	# holdStart and as heavy from then on (the upgrade).
+@@ -1187,11 +1184,10 @@ func build() -> SimIntent:
+ 			target_edges.append(a)
+ 	if SimInputData.right_stick_on() and not target_edges.is_empty() and target_edges[0] != "target_auto":   # the command rides the second word, which is the right stick's: with it off the record is what it always was
+ 		i.targetCmd = TARGET_ACTIONS.find(target_edges[0]) + SimIntent.TARGET_PREV   # two on one tick: the first in TARGET_ACTIONS order (auto is last and is no command)
+-	if i.special == 0:   # a taunt is no attack: it takes no armed stance and no waited count, and a power-layer special on the same tick is the special
+-		for k in range(TAUNT_ACTIONS.size()):
+-			if _tedge.has(TAUNT_ACTIONS[k]):
+-				i.special = SimIntent.SPECIAL_TAUNT_1 + k
+-				break
++	for k in range(TAUNT_ACTIONS.size()):   # a taunt is no attack: it takes no armed stance and no waited count; two on one tick are the first
++		if _tedge.has(TAUNT_ACTIONS[k]):
++			i.taunt = k + 1
++			break
+ 	return i
+ 
+ 
+diff --git a/sim/input/test/agency_input_test.gd b/sim/input/test/agency_input_test.gd
+index ca783e6f..1a20e8d9 100644
+--- a/sim/input/test/agency_input_test.gd
++++ b/sim/input/test/agency_input_test.gd
+@@ -42,25 +42,24 @@ func _run(l: SimLayout, n: int) -> SimIntent:
+ 
+ 
+ func _pack() -> void:
+-	ok(SimIntent.BITS == 53 and SimIntent.VERSION == 4, "pack: the record is 53 bits, intent version 4 (the stance mask, contextHeld, sigHeld)")
+-	for f in ["lightHeld", "heavyHeld", "escape"]:
++	ok(SimIntent.BITS == 53 and SimIntent.VERSION == 5, "pack: the record is 53 bits, intent version 5 (no escape; taunt as special 4 to 6)")
++	for f in ["lightHeld", "heavyHeld"]:
+ 		var i := SimIntent.new()
+ 		i.set(f, true)
+ 		var u: SimIntent = SimIntent.unpack(SimIntent.pack(i))
+ 		ok(u != null and u.get(f) == true, "pack: %s round-trips" % f)
+ 		var others: bool = false
+-		for g in ["lightHeld", "heavyHeld", "escape", "light", "heavy", "guard"]:
++		for g in ["lightHeld", "heavyHeld", "light", "heavy", "guard"]:
+ 			if g != f and u.get(g):
+ 				others = true
+ 		ok(not others, "pack: %s sets no other field" % f)
+ 	var all := SimIntent.new()
+ 	all.lightHeld = true
+ 	all.heavyHeld = true
+-	all.escape = true
+ 	all.mx = 1.0
+ 	all.mode = 1
+ 	var ua: SimIntent = SimIntent.canon(all)
+-	ok(ua.lightHeld and ua.heavyHeld and ua.escape and ua.mx == 1.0 and ua.mode == 1, "pack: canon keeps the new fields with the old")
++	ok(ua.lightHeld and ua.heavyHeld and ua.mx == 1.0 and ua.mode == 1, "pack: canon keeps the new fields with the old")
+ 	# An older packed intent (bits 0 to 39) is still valid and has the new fields off.
+ 	var old := SimIntent.new()
+ 	old.light = true
+@@ -68,14 +67,14 @@ func _pack() -> void:
+ 	var packed: int = SimIntent.pack(old)
+ 	ok(packed < (1 << 40), "pack: an intent without the new fields uses no new bit, so older replays unpack as they were")
+ 	var uo: SimIntent = SimIntent.unpack(packed)
+-	ok(uo != null and not uo.lightHeld and not uo.heavyHeld and not uo.escape and uo.light and uo.guard, "pack: an old packed intent unpacks with the new fields off")
++	ok(uo != null and not uo.lightHeld and not uo.heavyHeld and uo.light and uo.guard, "pack: an old packed intent unpacks with the new fields off")
+ 	ok(SimIntent.unpack(1 << 53) == null and SimIntent.unpack(-1) == null, "pack: bits above 52 and a negative are refused")
+ 	# waited: bits 43 to 46, 0 to 15, clamped; an older packed intent has it 0.
+ 	for w in range(16):
+ 		var iw := SimIntent.new()
+ 		iw.waited = w
+ 		var uw: SimIntent = SimIntent.unpack(SimIntent.pack(iw))
+-		ok(uw != null and uw.waited == w and not uw.light and not uw.escape, "pack: waited %d round-trips alone" % w)
++		ok(uw != null and uw.waited == w and not uw.light, "pack: waited %d round-trips alone" % w)
+ 	var big := SimIntent.new()
+ 	big.waited = 40
+ 	ok(SimIntent.unpack(SimIntent.pack(big)).waited == 15, "pack: waited clamps to 15")
+@@ -87,12 +86,34 @@ func _pack() -> void:
+ 	ok(wb.waited == 6, "pack: applyIntent copies waited")
+ 	SimIntent.clearIntent(wb)
+ 	ok(wb.waited == 0, "pack: clearIntent clears waited")
++	# Escape's bit 42 is spare: a record from an older build still reads, and the bit is nothing.
++	var was: SimIntent = SimIntent.unpack(SimIntent.pack(old) | (1 << 42))
++	ok(was != null and SimIntent.pack(was) == SimIntent.pack(old), "pack: an older record with bit 42 set reads, without it")
++	# taunt: the field travels as special 4 to 6, and a reader of special never sees it.
++	for n in range(1, 4):
++		var it := SimIntent.new()
++		it.taunt = n
++		var w: int = SimIntent.pack(it)
++		var ut: SimIntent = SimIntent.unpack(w)
++		ok(((w >> 20) & 7) == 3 + n and ut != null and ut.taunt == n and ut.special == 0, "pack: taunt %d is special %d on the record and taunt %d off it" % [n, 3 + n, n])
++	var both := SimIntent.new()
++	both.special = 2
++	both.taunt = 1
++	var ub: SimIntent = SimIntent.canon(both)
++	ok(ub.special == 2 and ub.taunt == 0, "pack: a power special on the same tick wins over the taunt")
++	var tx := SimIntent.new()
++	tx.taunt = 3
++	var ty := SimIntent.new()
++	SimIntent.applyIntent(ty, tx)
++	ok(ty.taunt == 3, "pack: applyIntent copies the taunt")
++	SimIntent.clearIntent(ty)
++	ok(ty.taunt == 0, "pack: clearIntent clears it")
+ 	# clear and apply cover the new fields.
+ 	var dst := SimIntent.new()
+ 	SimIntent.applyIntent(dst, all)
+-	ok(dst.lightHeld and dst.heavyHeld and dst.escape, "pack: applyIntent copies them")
++	ok(dst.lightHeld and dst.heavyHeld, "pack: applyIntent copies them")
+ 	SimIntent.clearIntent(dst)
+-	ok(not dst.lightHeld and not dst.heavyHeld and not dst.escape, "pack: clearIntent clears them")
++	ok(not dst.lightHeld and not dst.heavyHeld, "pack: clearIntent clears them")
+ 
+ 
+ ## Escape is no button (Orb, 2026-12-19; rulings section 8.1): the controls that sent it send nothing, and no layout binds it.
+@@ -101,7 +122,7 @@ func _escape_controls() -> void:
+ 		var l: SimLayout = _mk(c[0])
+ 		l.press(c[1])
+ 		var i: SimIntent = l.build()
+-		ok(not i.escape, "%s: %s is not Escape" % [c[0], c[1]])
++		ok(not i.transform and not i.light and not i.heavy and not i.dodge and not i.guardPress and i.special == 0 and i.taunt == 0, "%s: %s does nothing (it was Escape)" % [c[0], c[1]])
+ 		l.consumed()
+ 		l.release(c[1])
+ 	for id in ["arena", "simple-pad", "kb-solo", "kb-shared-p1", "kb-shared-p2"]:
+@@ -195,53 +216,17 @@ func _touch(dp: float) -> void:
+ 	ok(i.heavy and not i.light, "touch: the release carries the medium's edge")
+ 	t.consumed()
+ 	ok(not t.build().heavyHeld, "touch: lifted, no level")
+-	# Escape: a swipe up on Guard (Simple touch), within swipeUpTicks, 40 dp or more.
++	# A swipe up on Guard sends nothing now (it was Escape): Guard stays down.
+ 	var g := SimTouch.new()
+ 	g.dp = dp
+ 	g.touch_down(1, 400.0, 300.0, "guard")
+ 	for n in range(3):
+ 		g.build()
+-	g.touch_move(1, 400.0, 300.0 - 39.0 * dp)
+-	ok(not g.build().escape, "touch: 39 dp up on Guard is not Escape")
+-	g.touch_move(1, 400.0, 300.0 - 41.0 * dp)
++	g.touch_move(1, 400.0, 300.0 - 60.0 * dp)
+ 	i = g.build()
+-	ok(i.escape and i.guard, "touch: 41 dp up on Guard is Escape, and Guard stays down")
+-	g.consumed()
+-	g.touch_move(1, 400.0, 300.0 - 80.0 * dp)
+-	ok(not g.build().escape, "touch: once only")
++	ok(i.guard and not i.dodge and not i.transform, "touch: a swipe up on Guard is only the guard")
+ 	g.touch_up(1)
+-	# A slow drift is not an Escape.
+-	var s := SimTouch.new()
+-	s.dp = dp
+-	s.touch_down(1, 400.0, 300.0, "guard")
+-	for n in range(30):
+-		s.build()
+-	s.touch_move(1, 400.0, 300.0 - 80.0 * dp)
+-	ok(not s.build().escape, "touch: a drag after 24 ticks is not Escape (a held Guard is not a trap)")
+-	s.touch_up(1)
+-	# Full touch: the same swipe on its Guard widget.
+-	var f := SimTouch.new()
+-	f.dp = dp
+-	f.set_preset("touch-full")
+-	f.touch_down(1, 100.0, 500.0, "guard")
+-	f.build()
+-	f.touch_move(1, 100.0, 500.0 - 45.0 * dp)
+-	i = f.build()
+-	ok(i.escape and i.guard, "touch Full: a swipe up on Guard is Escape too")
+-	f.consumed()
+-	ok(not f.build().escape, "touch Full: an edge, once")
+-	# Through the hub, with the canonical packing.
+-	var hub := SimInputHub.new()
+-	hub.touch.set_preset("touch-simple")
+-	hub.touch.dp = dp
+-	hub.set_humans(true, false)
+-	hub.touch_down(1, 400.0, 300.0, "guard")
+-	hub.intent(0)
+-	hub.touch_move(1, 400.0, 300.0 - 45.0 * dp)
+-	ok(hub.intent(0).escape, "touch: the hub carries Escape through canon()")
+-
+ 
+-## `waited`: how many ticks the oldest edge in the record waited because the sim was frozen. 0 on every live tick.
+ func _waited() -> void:
+ 	# A live press: pressed, built, taken: waited 0, whatever the tick.
+ 	var l: SimLayout = _mk("arena")
+@@ -329,18 +314,15 @@ func _waited() -> void:
+ 	ok(tw == [0, 1, 2, 3], "waited: a touch tap waits the same way (%s)" % str(tw))
+ 	t1.consumed()
+ 	ok(t1.build().waited == 0, "waited: and resets once taken")
+-	# Full touch: the swipe's Escape ages, the layout's presses too.
++	# Full touch: a widget's press ages the same way.
+ 	var t2 := SimTouch.new()
+ 	t2.dp = 2.75
+ 	t2.set_preset("touch-full")
+-	t2.touch_down(1, 100.0, 500.0, "guard")
+-	t2.build()
+-	t2.consumed()
+-	t2.touch_move(1, 100.0, 500.0 - 45.0 * 2.75)
++	t2.touch_down(1, 100.0, 500.0, "light")
+ 	var fw: Array = []
+ 	for n in range(3):
+ 		fw.append(t2.build().waited)
+-	ok(fw[0] == 0 and fw[2] == 2, "waited: a Full touch swipe ages too (%s)" % str(fw))
++	ok(fw[0] == 0 and fw[2] == 2, "waited: a Full touch press ages too (%s)" % str(fw))
+ 	# The director: a human press is logged at its own tick, S.tick - waited; the AI keeps the old rule.
+ 	var S: SimState = SimCore.createSim()
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"v2": [true, true]})
+diff --git a/sim/input/test/dpad_test.gd b/sim/input/test/dpad_test.gd
+index b8d6c682..468658bb 100644
+--- a/sim/input/test/dpad_test.gd
++++ b/sim/input/test/dpad_test.gd
+@@ -62,17 +62,15 @@ func _layout(id: String) -> SimLayout:
+ func _run(l: SimLayout, n: int) -> Dictionary:
+ 	var specials: Array = []
+ 	var views: Array = []
+-	var escaped: bool = false
+ 	var words: Array = []
+ 	for k in range(n):
+ 		var i: SimIntent = l.build()
+-		if i.special != 0:
+-			specials.append(i.special)
++		if i.taunt != 0:
++			specials.append(i.taunt)
+ 		views.append_array(l.take_view())
+-		escaped = escaped or i.escape
+ 		words.append([SimIntent.pack(i), SimIntent.pack2(i)])
+ 		l.consumed()
+-	return {"specials": specials, "views": views, "escape": escaped, "words": words}
++	return {"specials": specials, "views": views, "words": words}
+ 
+ 
+ func _data() -> void:
+@@ -142,15 +140,6 @@ func _no_escape() -> void:
+ 		for b in saved.get("bindings", []):
+ 			back = back or str(b["action"]) == "escape"
+ 		ok(not back, "escape: a saved binding of it is not brought back")
+-	var l: SimLayout = _layout("arena")
+-	l.press("pad:r3")
+-	ok(not _run(l, 8)["escape"], "escape: R3 sends none")
+-	# The old vanish (LB and LT together) was an Escape control: it sends nothing now.
+-	var v: SimLayout = _layout("arena")
+-	v.axis("pad:ls", 0.0, 1.0)
+-	v.press("pad:lb")
+-	v.press("pad:lt")
+-	ok(not _run(v, 30)["escape"], "escape: LB and LT together send none")
+ 
+ 
+ func _off() -> void:
+@@ -174,18 +163,18 @@ func _taunts() -> void:
+ 		var l: SimLayout = _layout("arena")
+ 		ok(l.press(c), "taunt: %s is taken" % c)
+ 		var i: SimIntent = l.build()
+-		ok(i.special == SimIntent.SPECIAL_TAUNT_1 + n and not i.light and not i.heavy and not i.sig and i.targetCmd == 0, "taunt: %s is taunt %d (special %d) and nothing else: %d" % [c, n + 1, SimIntent.SPECIAL_TAUNT_1 + n, i.special])
++		ok(i.taunt == n + 1 and i.special == 0 and not i.light and not i.heavy and not i.sig and i.targetCmd == 0, "taunt: %s is taunt %d and nothing else: %d %d" % [c, n + 1, i.taunt, i.special])
+ 		var u: SimIntent = SimIntent.unpack(SimIntent.pack(i))
+-		ok(u != null and u.special == i.special, "taunt: it packs and comes back")
++		ok(u != null and u.taunt == i.taunt and u.special == 0, "taunt: it packs and comes back")
+ 		l.consumed()
+-		ok(l.build().special == 0, "taunt: once, on the press (held, it does not repeat)")
++		ok(l.build().taunt == 0, "taunt: once, on the press (held, it does not repeat)")
+ 		n += 1
+ 	var keys: int = 0
+ 	for id in KEYS:
+ 		for k in range(3):
+ 			var l2: SimLayout = _layout(id)
+ 			l2.press(KEYS[id][k])
+-			if l2.build().special == SimIntent.SPECIAL_TAUNT_1 + k:
++			if l2.build().taunt == k + 1:
+ 				keys += 1
+ 	ok(keys == 12, "taunt: the three keys of each keyboard preset (%d)" % keys)
+ 	# A taunt leaves an armed stance armed (it is no attack), and a press paused away is dropped.
+@@ -200,7 +189,7 @@ func _taunts() -> void:
+ 	var armed: int = a.armed_bits()
+ 	a.press("pad:dpad_left")
+ 	var ai: SimIntent = a.build()
+-	ok(armed != 0 and ai.special == SimIntent.SPECIAL_TAUNT_1 and a.armed_bits() == armed, "taunt: an armed stance stays armed: %d %d" % [armed, a.armed_bits()])
++	ok(armed != 0 and ai.taunt == 1 and a.armed_bits() == armed, "taunt: an armed stance stays armed: %d %d" % [armed, a.armed_bits()])
+ 	var d: SimLayout = _layout("arena")
+ 	d.press("pad:dpad_left")
+ 	d.drop_edges()
+@@ -250,7 +239,7 @@ func _view() -> void:
+ 
+ ## A pad that strikes on the D-pad: Back held and a direction, and the strike does not fire under it.
+ func _mirror() -> void:
+-	for pair in [["pad:dpad_left", 4], ["pad:dpad_right", 5], ["pad:dpad_down", 6]]:
++	for pair in [["pad:dpad_left", 1], ["pad:dpad_right", 2], ["pad:dpad_down", 3]]:
+ 		var l: SimLayout = _layout("arena")
+ 		l.set_mirror_dpad(true)
+ 		l.press("pad:back")
+@@ -260,8 +249,8 @@ func _mirror() -> void:
+ 		for k in range(8):
+ 			var i: SimIntent = l.build()
+ 			struck = struck or i.rsStart or i.rsHeld
+-			if i.special != 0:
+-				specials.append(i.special)
++			if i.taunt != 0:
++				specials.append(i.taunt)
+ 			l.consumed()
+ 		ok(specials == [pair[1]] and not struck and l.target_mod_used, "mirror: Back and %s is that taunt and no strike: %s" % [pair[0], str(specials)])
+ 		var m: SimLayout = _layout("arena")
+@@ -278,11 +267,11 @@ func _mirror() -> void:
+ 
+ 
+ func _swapped() -> void:
+-	var want: Dictionary = {"pad:west": 4, "pad:east": 5, "pad:south": 6}
++	var want: Dictionary = {"pad:west": 1, "pad:east": 2, "pad:south": 3}
+ 	for c in want:
+ 		var l: SimLayout = _layout("arena-swapped")
+ 		l.press(c)
+-		ok(l.build().special == want[c], "swap: %s is that taunt" % c)
++		ok(l.build().taunt == want[c], "swap: %s is that taunt" % c)
+ 	var v: SimLayout = _layout("arena-swapped")
+ 	v.press("pad:north")
+ 	v.release("pad:north")
+@@ -290,7 +279,7 @@ func _swapped() -> void:
+ 	var d: SimLayout = _layout("arena-swapped")
+ 	d.press("pad:dpad_left")
+ 	var i: SimIntent = d.build()
+-	ok(i.light and i.special == 0, "swap: and the D-pad's left is the light attack")
++	ok(i.light and i.taunt == 0, "swap: and the D-pad's left is the light attack")
+ 
+ 
+ func _remap() -> void:
+@@ -326,11 +315,11 @@ func _hub() -> void:
+ 	ok(hub.take_view_events().is_empty(), "hub: taken once")
+ 	hub.pad_button(5, "dpad_right", true)
+ 	var i: SimIntent = hub.intent(0)
+-	ok(i.special == 5, "hub: taunt 2 is on the record: %d" % i.special)
++	ok(i.taunt == 2, "hub: taunt 2 is on the record: %d" % i.taunt)
+ 
+ 
+ func _no_right_stick() -> void:
+ 	var l: SimLayout = _layout("arena")
+ 	l.press("pad:dpad_left")
+ 	var i: SimIntent = l.build()
+-	ok(i.special == SimIntent.SPECIAL_TAUNT_1 and SimIntent.pack2(i) == 0, "no right stick: a taunt is in the first word, so it still works")
++	ok(i.taunt == 1 and SimIntent.pack2(i) == 0, "no right stick: a taunt is in the first word, so it still works")
+diff --git a/sim/input/test/layout_test.gd b/sim/input/test/layout_test.gd
+index 8a9f5e23..ba3f56b4 100644
+--- a/sim/input/test/layout_test.gd
++++ b/sim/input/test/layout_test.gd
+@@ -300,14 +300,11 @@ func _pad() -> void:
+ 	l.press("pad:l3")
+ 	l.press("pad:r3")
+ 	got = false
+-	var esc: bool = false
+ 	for k in range(33):
+ 		i = l.build()
+ 		l.consumed()
+ 		got = got or i.transform
+-		esc = esc or i.escape
+ 	ok(not got, "pad: L3 and R3 are no transform")
+-	ok(not esc, "pad: and R3 is no Escape (no button is)")
+ 	l.release("pad:l3")
+ 	l.release("pad:r3")
+ 	_run(l, 2)
+diff --git a/sim/input/test/quick_read_test.gd b/sim/input/test/quick_read_test.gd
+index 87ff5471..d1b21d2e 100644
+--- a/sim/input/test/quick_read_test.gd
++++ b/sim/input/test/quick_read_test.gd
+@@ -55,7 +55,6 @@ func _first(its: Array, what: String) -> int:
+ 			"rsStart": if i.rsStart: return t
+ 			"rsRelease": if i.rsRelease: return t
+ 			"brace": if i.brace: return t
+-			"escape": if i.escape: return t
+ 			"light": if i.light: return t
+ 	return -1
+ 
+@@ -98,23 +97,18 @@ func _timings() -> Dictionary:
+ 	d["brace"] = got
+ 	for g in [0, 3, 6]:
+ 		var lv: SimLayout = _pad()
+-		var e: int = -1
+ 		for t in range(30):
+ 			if t == 5:
+ 				lv.press("pad:lb")
+ 			if t == 5 + g:
+ 				lv.analog("pad:lt", 1.0)
+ 			var iv: SimIntent = lv.build()
+-			if iv.escape and e < 0:
+-				e = t - 5
+ 			lv.consumed()
+-		d["vanish%d" % g] = e
+ 	return d
+ 
+ 
+ func _off(base: Dictionary) -> void:
+ 	ok(base["start3"] == 4 and base["start1"] == 2, "off: a ramp-3 flick starts 4 ticks after the thumb moved, a ramp-1 flick 2 (the settle of 2): %s %s" % [base["start3"], base["start1"]])
+-	ok(base["vanish0"] == -1 and base["vanish3"] == -1 and base["vanish6"] == -1, "off: LB and LT together send nothing (the old vanish was an Escape): %s %s %s" % [base["vanish0"], base["vanish3"], base["vanish6"]])
+ 
+ 
+ func _sooner(base: Dictionary, quick: Dictionary) -> void:
+@@ -122,50 +116,6 @@ func _sooner(base: Dictionary, quick: Dictionary) -> void:
+ 		ok(quick["start%d" % ramp] == base["start%d" % ramp] - 1, "quick: a ramp-%d flick starts one tick sooner (%s -> %s)" % [ramp, base["start%d" % ramp], quick["start%d" % ramp]])
+ 		ok(quick["dir%d" % ramp] == base["dir%d" % ramp] and quick["dir%d" % ramp] == SimStrikeRead.RIGHT, "quick: the locked direction is the same (right) at ramp %d" % ramp)
+ 	ok(quick["brace"] == base["brace"] - 1, "quick: the flick brace is one tick sooner (%s -> %s)" % [base["brace"], quick["brace"]])
+-	ok(quick["vanish0"] == -1 and quick["vanish3"] == -1 and quick["vanish6"] == -1, "quick: nor with the quick read: %s %s %s" % [quick["vanish0"], quick["vanish3"], quick["vanish6"]])
+-	# A vanish with the stick already leaning keeps the direction.
+-	var l: SimLayout = _pad()
+-	var vy: float = -9.0
+-	var sent: bool = false
+-	for t in range(30):
+-		if t >= 3:
+-			l.axis("pad:ls", 0.0, 1.0)
+-		if t == 5:
+-			l.press("pad:lb")
+-			l.analog("pad:lt", 1.0)
+-		var i: SimIntent = l.build()
+-		sent = sent or i.escape
+-		if t == 29:
+-			vy = i.my
+-		l.consumed()
+-	ok(not sent and vy > 0.5, "quick: with the stick leaning up the pair sends no Escape and the stick is still the stick (my %.2f)" % vy)
+-	# A guard and a dodge more than the window apart are no vanish, quick or not.
+-	var l2: SimLayout = _pad()
+-	var any_escape: bool = false
+-	for t in range(40):
+-		if t == 5:
+-			l2.press("pad:lb")
+-		if t == 14:
+-			l2.analog("pad:lt", 1.0)
+-		if l2.build().escape:
+-			any_escape = true
+-		l2.consumed()
+-	ok(not any_escape, "quick: LT 9 ticks after LB is the plain dodge out of guard, no vanish")
+-	# One of the two let go before the second press + 2: no vanish.
+-	var l3: SimLayout = _pad()
+-	var esc3: bool = false
+-	for t in range(30):
+-		if t == 5:
+-			l3.press("pad:lb")
+-			l3.analog("pad:lt", 1.0)
+-		if t == 6:
+-			l3.release("pad:lb")
+-		if l3.build().escape:
+-			esc3 = true
+-		l3.consumed()
+-	ok(not esc3, "quick: LB let go the next tick: no vanish")
+-
+-
+ func _pre() -> void:
+ 	var l: SimLayout = _pad()
+ 	var pre_first: int = -1
+diff --git a/sim/input/test/stance_test.gd b/sim/input/test/stance_test.gd
+index 7b665764..ea0400a0 100644
+--- a/sim/input/test/stance_test.gd
++++ b/sim/input/test/stance_test.gd
+@@ -825,7 +825,6 @@ func _pack() -> void:
+ 	all.contextHeld = true
+ 	all.sigHeld = true
+ 	all.waited = 15
+-	all.escape = true
+ 	all.lightHeld = true
+ 	all.heavyHeld = true
+ 	all.mx = 1.0
+@@ -833,7 +832,7 @@ func _pack() -> void:
+ 	var p: int = SimIntent.pack(all)
+ 	ok(p < (1 << 53) and p >= 0, "pack: the whole record fits the 53 bits")
+ 	var ua2: SimIntent = SimIntent.unpack(p)
+-	ok(ua2.stanceMask == 15 and ua2.contextHeld and ua2.sigHeld and ua2.waited == 15 and ua2.escape and ua2.lightHeld and ua2.heavyHeld and ua2.mx == 1.0 and ua2.my == -1.0, "pack: and every field comes back")
++	ok(ua2.stanceMask == 15 and ua2.contextHeld and ua2.sigHeld and ua2.waited == 15 and ua2.lightHeld and ua2.heavyHeld and ua2.mx == 1.0 and ua2.my == -1.0, "pack: and every field comes back")
+ 	ok(SimIntent.unpack(1 << 53) == null and SimIntent.unpack((1 << 53) | 5) == null and SimIntent.unpack(-5) == null, "pack: a bit above 52 or a negative is refused")
+ 	# Applying and clearing.
+ 	var dst := SimIntent.new()
+diff --git a/sim/input/test/stick_feel_test.gd b/sim/input/test/stick_feel_test.gd
+index 0d38e391..130529bc 100644
+--- a/sim/input/test/stick_feel_test.gd
++++ b/sim/input/test/stick_feel_test.gd
+@@ -471,27 +471,9 @@ func _zero() -> void:
+ 			bt = t
+ 		lb.consumed()
+ 	ok(bt == 20, "settle 0: the flick brace goes out on its crossing tick (%d)" % bt)
+-	# the vanish: a direction already out at the second press resolves at once; with none it still waits the settle
+-	ok(_vanish_tick(true) < 0 and _vanish_tick(false) < 0, "quick: LB and LT send no Escape, stick out or not (%d, %d)" % [_vanish_tick(true), _vanish_tick(false)])
+ 	_set_settle(1)
+ 
+ 
+-func _vanish_tick(stick_out: bool) -> int:
+-	var l: SimLayout = SimLayout.new(SimInputData.preset("arena"))
+-	var got: int = -1
+-	for t in range(40):
+-		if stick_out and t >= 4:
+-			l.axis("pad:ls", 1.0, 0.0)
+-		if t == 9:
+-			l.press("pad:lb")
+-		if t == 10:
+-			l.analog("pad:lt", 1.0)
+-		if l.build().escape and got < 0:
+-			got = t
+-		l.consumed()
+-	return got
+-
+-
+ ## The audit's gap 2: a stick press the game did not answer tells its pad (switches.hapticRefused), unless the director said it started.
+ func _refusal_hub(on: bool) -> SimInputHub:
+ 	var sw: Dictionary = SimInputData.timing.get("switches", {})
+diff --git a/sim/input/test/strike_gate_test.gd b/sim/input/test/strike_gate_test.gd
+index 96d9be53..436fbccb 100644
+--- a/sim/input/test/strike_gate_test.gd
++++ b/sim/input/test/strike_gate_test.gd
+@@ -51,7 +51,6 @@ func _init() -> void:
+ 		_row_o()
+ 		_row_p()
+ 		_row_q()
+-		_row_r()
+ 		_row_u()
+ 		_row_inert()
+ 		_row_struggle()
+@@ -68,7 +67,6 @@ func _init() -> void:
+ 	_row_hand_layout()
+ 	_switch(false)
+ 	_row_t()
+-	_row_r_off()
+ 	_row_u_off()
+ 	print("strike_gate_test: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+@@ -338,10 +336,7 @@ func _has_stick(evs: Array) -> bool:
+ # ---- O --------------------------------------------------------------------------------------------------------
+ 
+ func _left_marks(its: Array) -> Dictionary:
+-	var m: Dictionary = {"dodge": _first(its, "dodge"), "escape": _first(its, "escape"), "brace": _first(its, "brace")}
+-	var e: int = int(m["escape"])
+-	m["escape_mx"] = its[e].mx if e >= 0 else 0.0
+-	m["escape_my"] = its[e].my if e >= 0 else 0.0
++	var m: Dictionary = {"dodge": _first(its, "dodge"), "brace": _first(its, "brace")}
+ 	var b: int = int(m["brace"])
+ 	m["brace_dir"] = its[b].braceDir if b >= 0 else 0
+ 	return m
+@@ -373,7 +368,6 @@ func _row_o() -> void:
+ 	var a3: Dictionary = _left_marks(_run(_pad(), van, 50))
+ 	var noisy: Array = van + _noise(9) + [[10, "t", "rb", 1.0]]
+ 	var b3: Dictionary = _left_marks(_run(_pad(), noisy, 50))
+-	ok(a3["escape"] < 0 and b3["escape"] < 0, "O pair: LB and LT send no Escape, with the right hand busy or not (%s vs %s)" % [str(a3["escape"]), str(b3["escape"])])
+ 	ok(a3["dodge"] == b3["dodge"] and a3["dodge"] == 12, "O pair: and the dodge's own press tick, the same both ways (%s vs %s)" % [str(a3["dodge"]), str(b3["dodge"])])
+ 
+ 
+@@ -396,32 +390,15 @@ func _row_p() -> void:
+ # ---- Q --------------------------------------------------------------------------------------------------------
+ 
+ func _row_q() -> void:
+-	# LB first, LT 3 later, a flick up: the dodge on LT's press tick, and no Escape at any tick.
++	# LB first, LT 3 later, a flick up: the dodge on LT's press tick.
+ 	var a: Array = _run(_pad(), [[10, "b", "lb", true], [11, "ls", "", 0.0, 1.0], [13, "t", "lt", 1.0], [13, "ls", "", 0.0, 0.0]], 50)
+ 	ok(_first(a, "dodge") == 13, "Q: the dodge still starts on LT's press tick")
+-	ok(_first(a, "escape") < 0, "Q: LB then LT 3 apart: no Escape (got %d)" % _first(a, "escape"))
+-	var b: Array = _run(_pad(), [[10, "t", "lt", 1.0], [11, "b", "lb", true], [11, "ls", "", 1.0, 0.0], [13, "ls", "", 0.0, 0.0]], 50)
+-	ok(_first(b, "escape") < 0, "Q: LT then LB: none (%d)" % _first(b, "escape"))
+ 	var c: Array = _run(_pad(), [[10, "b", "lb", true], [17, "t", "lt", 1.0]], 60)
+-	ok(_first(c, "escape") < 0 and _first(c, "dodge") == 17, "Q: LT 7 after LB is a dodge out of guard")
+-	var f: Array = _run(_pad(), [[10, "b", "lb", true], [12, "t", "lt", 1.0]], 60)
+-	ok(_first(f, "escape") < 0, "Q: a neutral stick: none")
++	ok(_first(c, "dodge") == 17, "Q: LT 7 after LB is a dodge out of guard")
+ 
+ 
+ # ---- R --------------------------------------------------------------------------------------------------------
+ 
+-func _row_r() -> void:
+-	var its: Array = _run(_pad(), [[10, "b", "r3", true], [12, "b", "r3", false], [20, "b", "l3", true], [22, "b", "l3", false]], 40)
+-	ok(_first(its, "escape") < 0, "R: R3 (and L3) produce no escape")
+-
+-
+-func _row_r_off() -> void:
+-	var its: Array = _run(_pad(), [[10, "b", "r3", true], [12, "b", "r3", false]], 40)
+-	ok(_first(its, "escape") < 0, "R off: with the right-hand switch off R3 is no Escape either")
+-
+-
+-# ---- S --------------------------------------------------------------------------------------------------------
+-
+ func _random_script(seed: int, ticks: int) -> Array:
+ 	var rng := RandomNumberGenerator.new()
+ 	rng.seed = seed
+@@ -448,7 +425,6 @@ func _row_s() -> void:
+ 	var diffs: int = 0
+ 	var ticks: int = 600
+ 	var any_strike: int = 0
+-	var any_escape: int = 0
+ 	for sd in range(1, 9):
+ 		var evs: Array = _random_script(sd, ticks)
+ 		var plain: Array = _run(_pad(), evs, ticks)
+@@ -459,10 +435,8 @@ func _row_s() -> void:
+ 				diffs += 1
+ 			if plain[t].rsStart:
+ 				any_strike += 1
+-			if plain[t].escape:
+-				any_escape += 1
+ 	ok(diffs == 0, "S swap: 8 random scripts of 600 ticks give the identical intent stream on a mirrored pad (%d differing ticks)" % diffs)
+-	ok(any_strike > 20 and any_escape == 0, "S swap: and the scripts did strike (%d starts), with no Escape anywhere (%d)" % [any_strike, any_escape])
++	ok(any_strike > 20, "S swap: and the scripts did strike (%d starts)" % any_strike)
+ 	# The mirror is its own inverse and leaves the keyboard and the Start button alone.
+ 	var p: Dictionary = SimInputData.preset("arena")
+ 	ok(SimSwap.mirror_preset(SimSwap.mirror_preset(p)) == p, "S swap: swapping twice is the shipped preset")
+@@ -575,14 +549,12 @@ func _row_brace_button() -> void:
+ 
+ 
+ func _row_vanish_button() -> void:
+-	# There is no one-button Escape any more: a player's saved binding of it is dropped on load, and L3 and R3 send none.
++	# There is no one-button Escape: a player's saved binding of it is dropped on load.
+ 	var saved: Dictionary = SimInputRemap.apply_overrides(SimInputData.preset("arena"), [{"controls": ["pad:l3"], "action": "escape"}])
+ 	var found: bool = false
+ 	for b in saved.get("bindings", []):
+ 		found = found or str(b["action"]) == "escape"
+ 	ok(not found, "vanish button: a saved Escape binding is not brought back")
+-	var plain: Array = _run(_pad(), [[10, "b", "l3", true], [12, "b", "l3", false]], 40)
+-	ok(_first(plain, "escape") < 0, "vanish button: nothing on L3 by default")
+ 
+ 
+ # ---- the inert layers (pure 4a) --------------------------------------------------------------------------------------
+@@ -750,11 +722,6 @@ func _row_kb() -> void:
+ 	ok(_first(kf, "light") >= _first(kf, "rsRelease") + L, "kb P: F during a strike waits for the throw + L")
+ 	var kk: Array = _run(_kb("kb-solo"), [[10, "k", "ArrowRight", true], [15, "k", "ArrowRight", false], [13, "k", "KeyJ", true], [14, "k", "KeyJ", false]], 60)
+ 	ok(_first(kk, "light") >= _first(kk, "rsRelease") + L, "kb P: and J during an arrow strike on the solo keyboard")
+-	# Shift + Space (the old vanish) and C (its old key) send no Escape.
+-	var kv: Array = _run(_kb(), [[10, "k", "Shift", true], [11, "k", "Space", true], [11, "k", "KeyW", true], [13, "k", "KeyW", false]], 50)
+-	ok(_first(kv, "escape") < 0, "kb Q: Shift + Space and a tap of W send no Escape (%d)" % _first(kv, "escape"))
+-	var kc: Array = _run(_kb(), [[10, "k", "KeyC", true], [11, "k", "KeyC", false]], 20)
+-	ok(_first(kc, "escape") < 0, "kb Q: nor does C")
+ 	# The brace: a tap with Shift down, and the brace key (timing-free) with the direction held.
+ 	var kt: Array = _run(_kb(), [[2, "k", "Shift", true], [20, "k", "KeyW", true], [23, "k", "KeyW", false]], 50)
+ 	ok(_first(kt, "brace") == 23 and kt[23].braceDir == SimStrikeRead.UP, "kb brace: a tap of W with Shift down sets the up read on the release")
+@@ -777,12 +744,8 @@ func _row_kb_swapped() -> void:
+ 	ok(_first(b, "light") >= _first(b, "rsRelease") + L, "kb swapped: F during a strike waits for the throw + L")
+ 	var c: Array = _run(sw.call(), [[10, "k", "KeyF", true], [11, "k", "KeyF", false], [10, "k", "KeyD", true], [15, "k", "KeyD", false]], 60)
+ 	ok(_first(c, "light") == 10 and _first(c, "rsStart") == 10 + R, "kb swapped: the same tick: the face wins, the strike starts R later")
+-	var d: Array = _run(sw.call(), [[10, "k", "Shift", true], [11, "k", "Space", true], [11, "k", "ArrowUp", true], [13, "k", "ArrowUp", false]], 50)
+-	ok(_first(d, "escape") < 0, "kb swapped: Shift + Space and a tap of Up send no Escape")
+ 	var e: Array = _run(sw.call(), [[10, "k", "Period", true], [10, "k", "ArrowUp", true], [12, "k", "Period", false]], 40)
+ 	ok(_first(e, "brace") == 12 and e[12].braceDir == SimStrikeRead.UP, "kb swapped: the brace key (Period) with Up held sets the up read")
+-	var f: Array = _run(sw.call(), [[10, "k", "Quote", true]], 20)
+-	ok(_first(f, "escape") < 0, "kb swapped: nor does Quote")
+ 	var g: Array = _run(sw.call(), [[10, "k", "KeyF", true], [11, "k", "KeyF", false], [2, "k", "KeyE", true]], 30)
+ 	ok(_first(g, "special") == 10, "kb swapped: E + F is special 1")
+ 	# The preset passes the checks and shares no key within itself; the swapped law takes the swapped thumb's lockouts.
+diff --git a/sim/input/test/target_clicks_test.gd b/sim/input/test/target_clicks_test.gd
+index a059becf..ffeb3af1 100644
+--- a/sim/input/test/target_clicks_test.gd
++++ b/sim/input/test/target_clicks_test.gd
+@@ -70,16 +70,14 @@ func _run(l: SimLayout, n: int) -> Dictionary:
+ 	var edges: Array = []
+ 	var cmds: Array = []
+ 	var brace: bool = false
+-	var escaped: bool = false
+ 	for k in range(n):
+ 		var i: SimIntent = l.build()
+ 		edges.append_array(l.target_edges)
+ 		if i.targetCmd != 0:
+ 			cmds.append(i.targetCmd)
+ 		brace = brace or i.brace
+-		escaped = escaped or i.escape
+ 		l.consumed()
+-	return {"edges": edges, "cmds": cmds, "brace": brace, "escape": escaped}
++	return {"edges": edges, "cmds": cmds, "brace": brace}
+ 
+ 
+ func _data() -> void:
+@@ -140,7 +138,7 @@ func _singles() -> void:
+ 		q.release(pair[0])
+ 		var i: SimIntent = q.build()
+ 		ok(q.target_edges == [pair[1]] and i.targetCmd == pair[2], "on: a quick %s is %s, command %d: %s %d" % [pair[0], pair[1], pair[2], str(q.target_edges), i.targetCmd])
+-		ok(not i.escape and not i.brace, "on: and nothing else")
++		ok(not i.brace and i.special == 0 and i.taunt == 0, "on: and nothing else")
+ 		# A held click: sent once, after the wait for the other click.
+ 		var h: SimLayout = _layout("arena")
+ 		h.press(pair[0])
+diff --git a/sim/input/test/target_tap_test.gd b/sim/input/test/target_tap_test.gd
+index be2d1aa2..bc03ec6a 100644
+--- a/sim/input/test/target_tap_test.gd
++++ b/sim/input/test/target_tap_test.gd
+@@ -448,7 +448,6 @@ func _roamer(S: SimState, s: int, t: int) -> SimIntent:
+ 		i.rsRelease = true
+ 		i.rsDir = 1 + (t / 131) % 4
+ 	i.dodge = t % 97 == 11
+-	i.escape = t % 701 == 13
+ 	return i
+ 
+ 
+diff --git a/sim/input/tools/audit_probe.gd b/sim/input/tools/audit_probe.gd
+index 7c78bc1d..ed74d974 100644
+--- a/sim/input/tools/audit_probe.gd
++++ b/sim/input/tools/audit_probe.gd
+@@ -90,7 +90,6 @@ func _cases() -> void:
+ 	_run("brace button (L3), stick up held", 80.0, [[-3, "ls", "", 0.0, 1.0]], _tap("l3"))
+ 	_run("vanish: LB + LT together", 80.0, [], [[0, "b", "lb", true], [0, "t", "lt", 1.0], [8, "b", "lb", false], [8, "t", "lt", 0.0]])
+ 	_run("vanish: LB + LT together, stick right", 80.0, [[-2, "ls", "", 1.0, 0.0]], [[0, "b", "lb", true], [0, "t", "lt", 1.0], [8, "b", "lb", false], [8, "t", "lt", 0.0]])
+-	_run("escape (R3)", 80.0, [], _tap("r3"))
+ 	_run("transform chord (LT + RT)", 80.0, [], [[0, "t", "lt", 1.0], [0, "t", "rt", 1.0], [8, "t", "lt", 0.0], [8, "t", "rt", 0.0]])
+ 	_run("mode toggle (RB tap)", 80.0, [], _tap("rb"))
+ 	_run("power (RT held 40)", 80.0, [], _trig("rt", 0, 40))
+@@ -193,7 +192,7 @@ func _run(name: String, dist: float, pre: Array, script: Array) -> void:
+ 		for r in hub.take_haptics():
+ 			rumble[String(r["kind"])] = true
+ 		if t >= 0:
+-			for en in ["light", "heavy", "sig", "context", "dodge", "guardPress", "escape", "brace", "rsStart", "rsRelease", "rsCancel", "mode", "powerPress", "transform"]:
++			for en in ["light", "heavy", "sig", "context", "dodge", "guardPress", "brace", "rsStart", "rsRelease", "rsCancel", "mode", "powerPress", "transform"]:
+ 				if bool(i.get(en)):
+ 					edges[en] = true
+ 			if int(i.special) != 0:
+@@ -420,8 +419,6 @@ func _soak() -> void:
+ 				counts["rsRelease"] = int(counts.get("rsRelease", 0)) + 1
+ 			if i.brace:
+ 				counts["brace"] = int(counts.get("brace", 0)) + 1
+-			if i.escape:
+-				counts["escape"] = int(counts.get("escape", 0)) + 1
+ 			for rq in hub.take_haptics():
+ 				counts["rumble_" + String(rq["kind"])] = int(counts.get("rumble_" + String(rq["kind"]), 0)) + 1
+ 			SimCore.step(S, [i, null])
+diff --git a/sim/input/tools/latency_probe.gd b/sim/input/tools/latency_probe.gd
+index d555263e..6da9aaea 100644
+--- a/sim/input/tools/latency_probe.gd
++++ b/sim/input/tools/latency_probe.gd
+@@ -7,7 +7,6 @@ extends SceneTree
+ ##   stick   the strike stick through the reader, with synthetic thumbs (ramp length, aim error, rest-offset): motion to crossing, to the start edge,
+ ##           to the throw; and how often the locked direction is the intended one, by the settle and the `on` threshold
+ ##   brace   LB and a flick from rest, and the brace button; motion to the brace edge
+-##   vanish  LB and LT at gaps of 0 to 6 ticks: first press to the escape edge
+ ##   law     a face press, then the stick: how many ticks the no-claw law adds to the start
+ ## The synthetic thumbs are assumptions, not captures (no real stick traces exist yet: docs/controls/right-stick-capture.md); the probe says so in its output.
+ 
+@@ -36,8 +35,6 @@ func _init() -> void:
+ 			_stick(quick)
+ 		if part == "all" or part == "brace":
+ 			_brace()
+-		if part == "all" or part == "vanish":
+-			_vanish()
+ 		if part == "all" or part == "law":
+ 			_law()
+ 	_switch(false)
+@@ -275,23 +272,6 @@ func _brace() -> void:
+ 	print("button (L3), the stick already held up: brace at +%s" % _t(got2))
+ 
+ 
+-func _vanish() -> void:
+-	print("== VANISH: LB first, LT after a gap of g ticks; ticks from the FIRST press to the escape edge (the dodge itself starts on the LT press)")
+-	for g in range(0, 7):
+-		var l: SimLayout = _pad_layout()
+-		var got: int = -1
+-		for t in range(30):
+-			if t == 5:
+-				l.press("pad:lb")
+-			if t == 5 + g:
+-				l.analog("pad:lt", 1.0)
+-			var i: SimIntent = l.build()
+-			if i.escape and got < 0:
+-				got = t - 5
+-			l.consumed()
+-		print("gap %d: escape at +%s (second press +%d)" % [g, _t(got), g])
+-
+-
+ # ---- the no-claw law ---------------------------------------------------------------------------------------------------------------------------
+ 
+ func _law() -> void:
+diff --git a/sim/input/touch.gd b/sim/input/touch.gd
+index 7fa3e86c..535a2fc5 100644
+--- a/sim/input/touch.gd
++++ b/sim/input/touch.gd
+@@ -90,7 +90,6 @@ var _special_edge: int = 0
+ var _tf_t0: int = -1              # the Transform button's press tick, or -1
+ var _tf_sent: bool = false
+ var _transform_edge: bool = false
+-var _escape_edge: bool = false    # a swipe up on Guard (provisional Escape, docs/controls/agency-input.md)
+ var _edge_t0: int = -1            # the tick the oldest unconsumed request was made at, -1 for none (the intent's `waited`)
+ var _stance_since: Dictionary = {}   # Simple: stance bit -> tick it went on (the newest wins)
+ var _stance_on: int = 0
+@@ -326,8 +325,6 @@ func touch_move(id: int, x: float, y: float) -> void:
+ 	match t.w:
+ 		"attack":
+ 			_check_swipe(t)
+-		"guard":
+-			_check_escape_swipe(t)
+ 		"stick":
+ 			_check_flick(t)
+ 
+@@ -382,22 +379,11 @@ func release_all() -> void:
+ 	_special_edge = 0
+ 	_tf_t0 = -1
+ 	_transform_edge = false
+-	_escape_edge = false
+ 	_edge_t0 = -1
+ 	_stance_since.clear()
+ 	_stance_on = 0
+ 
+ 
+-## Escape on touch: a swipe up on the Guard button within swipeUpTicks of touching it (Guard stays down). Provisional, like the
+-## pad's R3; the finger is already on the button, so it costs no new control and cannot be hit by a stray tap.
+-func _check_escape_swipe(t: Dictionary) -> void:
+-	if t.fired:
+-		return
+-	if (tick - int(t.t0)) <= int(cfg.swipeTicks) and (float(t.y0) - float(t.y)) >= float(cfg.swipeDp) * dp:
+-		t.fired = true
+-		_escape_edge = true
+-
+-
+ func _check_swipe(t: Dictionary) -> void:
+ 	if t.fired:
+ 		return
+@@ -500,7 +486,6 @@ func build() -> SimIntent:
+ 	i.sig = req_sig
+ 	i.special = _special_edge
+ 	i.transform = _transform_edge
+-	i.escape = _escape_edge
+ 	# The attack level: the weight the hold has reached, in live ticks: light, then the medium (heavyHeld), then the heavy (sigHeld).
+ 	for id in _touches:
+ 		var at: Dictionary = _touches[id]
+@@ -539,7 +524,7 @@ func build() -> SimIntent:
+ 
+ ## Whether any request or edge is pending, unconsumed.
+ func _has_edges() -> bool:
+-	return req_light or req_heavy or req_sig or _guard_press or _dodge_edge or _power_press or _power_tap or _special_edge != 0 or _transform_edge or _escape_edge
++	return req_light or req_heavy or req_sig or _guard_press or _dodge_edge or _power_press or _power_tap or _special_edge != 0 or _transform_edge
+ 
+ 
+ ## What the on-screen controls show (UI's touch_state_fn, docs/ui/hud-spec.md section 24): {attack: {down, hold 0..1},
+@@ -619,7 +604,6 @@ func _build_full() -> SimIntent:
+ 	_full.axis("touch:stick", vx, vy)
+ 	_full.sprint_override = sprint_now
+ 	var i: SimIntent = _full.build()
+-	i.escape = _escape_edge
+ 	if _edge_t0 >= 0:
+ 		i.waited = maxi(i.waited, clampi(tick - 1 - _edge_t0, 0, 15))   # the swipe's own wait, beside the layout's
+ 	if tick <= _dash_until:
+@@ -678,5 +662,4 @@ func _clear_requests() -> void:
+ 	_power_tap = false
+ 	_special_edge = 0
+ 	_transform_edge = false
+-	_escape_edge = false
+ 	_edge_t0 = -1

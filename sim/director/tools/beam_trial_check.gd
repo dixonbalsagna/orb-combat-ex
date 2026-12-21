@@ -28,6 +28,7 @@ extends SceneTree
 ##     power send struggle_hold "both" and the point stays
 ##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100] [-- --ci]
 ## --ci is CI's size: 12 tries, the computer's rows 20 a level, the fire-back 12 tries, the brawl rows 3 seeds; every row as at full size.
+## In a state whose data has the beam trial on (Orb's), it says it's a main-data check and skips (exit 0).
 ## Ends on the verdict line.
 
 var fails: int = 0
@@ -477,6 +478,7 @@ func _oldFireBack(seed: int, k: int) -> Array:
 ## {brawl, ended: its first end, marked: the tick it marked its signature, hold: the tick its hold started, old and space: its beams by kind}
 func _brawlSig(trial: bool, seed: int) -> Dictionary:
 	DirBeamSpace.setForce(1 if trial else 0)
+	DirBeamMove.setStickOnlyForce(-1 if trial else 0)   # (the control, the trial off, is the old point-blank beam: it exists only with stickOnly off; with it on the computer marks its signature and waits for its stick hold, as with the trial)
 	DirAI.level = "medium"
 	var S: SimState = _air(float(DirData.contact().offset) + 20.0, 0.0, seed)
 	var D = S.fighters[1]
@@ -506,6 +508,7 @@ func _brawlSig(trial: bool, seed: int) -> Dictionary:
 			break
 	SimCore.dispose(S)
 	DirBeamSpace.setForce(1)
+	DirBeamMove.setStickOnlyForce(-1)
 	return r
 
 
@@ -651,6 +654,10 @@ func _sbRows() -> void:
 
 
 func _init() -> void:
+	if bool(DirBeamPlay.data().get("space", {}).get("enabled", false)):
+		print("BEAM TRIAL: skipped, a main-data check: the beam trial is on in this state's data (Orb's), and every row assumes main's beams")
+		quit(0)
+		return
 	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and its
 	# beams, struggles and brawls were measured at the fixed places of the old one,
 	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
@@ -825,26 +832,32 @@ func _init() -> void:
 	ok(vfxOk and rawAway > 0, "N1, VFX's contract: on the meeting tick Clash.mid is already the start (the middle plus the head start) while beam_meet's text keeps the raw meeting place (%d of the struggles met 0.1 or more from their start)" % rawAway)
 	ok(fbAll and mids and fbWins * 100 >= 70 * fbN, "the rule (Game Design, 2026-11-30), after a fire-back: firing back 15 ticks after beam_coming from 1,500, 3,000 and 4,000 starts a struggle each time, at the middle plus power's head start with its rival's stage counted (power.fireBackMatches), and holding alone beats Easy %d times in %d (at least 70 in 100)" % [fbWins, fbN])
 	# --- N1 on the old fire-back (Game Design, 2026-11-28)
-	var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
-	var oSame: bool = true
-	var oMid: bool = true
-	var oLevel: bool = true
-	for sd3 in range(1, tries + 1):
-		var e2: Array = _oldFireBack(sd3, 2)
-		var l2: Array = _oldFireBack(sd3, 40)
-		for q in range(2):
-			var r: Array = e2 if q == 0 else l2
-			ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
-			ofb[q][1] += 1 if bool(r[2]) else 0
-			ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
-			oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
-			(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
-			(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
-			oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
-		oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
-	print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
-	var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
-	ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
+	# (sig-off-face: the old travelling beam came from the face press, and RT + B is now the plain B, by Controls' bNoBeam and by
+	# ownMove.stickOnly; under the trial the stick's beam is the beam in space. With either on there is no old travelling beam to answer, so
+	# the row retires, as the face press did. The stick's fire-back at the stick's travelling beam, the trial off, is beam_front_check's.)
+	if DirBeamMove.stickOnly() or SimInputData.b_no_beam():
+		print("      the old fire-back: retired (sig-off-face: no face press fires the old travelling beam; stickOnly %s, bNoBeam %s)" % [str(DirBeamMove.stickOnly()), str(SimInputData.b_no_beam())])
+	else:
+		var ofb: Array = [[0, 0, 0, [], []], [0, 0, 0, [], []]]   # early, late: [struggles, wins, -, starts, where the fronts met]
+		var oSame: bool = true
+		var oMid: bool = true
+		var oLevel: bool = true
+		for sd3 in range(1, tries + 1):
+			var e2: Array = _oldFireBack(sd3, 2)
+			var l2: Array = _oldFireBack(sd3, 40)
+			for q in range(2):
+				var r: Array = e2 if q == 0 else l2
+				ofb[q][0] += 1 if bool(r[0]) and float(r[1]) >= 0.0 else 0
+				ofb[q][1] += 1 if bool(r[2]) else 0
+				ofb[q][2] += 1 if int(r[4]) == -1 else 0   # fireback-draws: the detonations
+				oLevel = oLevel and absf(float(r[1]) - 0.5) <= 0.0005   # (a): a fire-back isn't a heavy blast, so equal power starts level
+				(ofb[q][3] as Array).append(snappedf(float(r[1]), 0.01))
+				(ofb[q][4] as Array).append(snappedf(float(r[3]), 0.01))
+				oMid = oMid and absf(float(r[1]) - 0.5) <= float(DirBeam._bs().headMax) + 0.001
+			oSame = oSame and absf(float(e2[1]) - float(l2[1])) <= 0.02 and float(l2[3]) - float(e2[3]) >= 0.1   # the late one met nearer him, and starts where the early one does (ki's few ticks of regain apart)
+		print("      the stick's fire-back at today's travelling beam (Easy, %d tries each): answered 2 ticks into the window, %d struggles, the fronts met at %s, it starts at %s, holding alone wins %d; answered 40 ticks in, %d struggles, met at %s, starts at %s, holding alone wins %d" % [tries, int(ofb[0][0]), str((ofb[0][4] as Array).slice(0, 6)), str((ofb[0][3] as Array).slice(0, 6)), int(ofb[0][1]), int(ofb[1][0]), str((ofb[1][4] as Array).slice(0, 6)), str((ofb[1][3] as Array).slice(0, 6)), int(ofb[1][1])])
+		var oDec: int = int(ofb[0][0]) - int(ofb[0][2])
+		ok(int(ofb[0][0]) == tries and int(ofb[1][0]) == tries and oSame and oMid and oLevel and int(ofb[0][1]) * 100 >= 70 * oDec and int(ofb[0][2]) * 100 <= 10 * tries, "the old fire-back (Game Design, 2026-11-30; fireback-draws, ruling (a)): the stick's fire-back at today's travelling beam starts level, early or late (a fire-back isn't a heavy blast: no answer's handicap); an early answer held alone beats Easy in at least 70%% of decided struggles with at most 10 detonations in 100 (%d won, %d lost, %d detonated); the late one: %d won, %d detonated" % [int(ofb[0][1]), oDec - int(ofb[0][1]), int(ofb[0][2]), int(ofb[1][1]), int(ofb[1][2])])
 	# --- the computer's signature in a brawl (Game Design, 2026-11-28)
 	var bsOn: Array = []
 	var bsOff: Array = []

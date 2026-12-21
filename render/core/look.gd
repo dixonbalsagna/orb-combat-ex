@@ -108,6 +108,8 @@ const Z_BUILDING_FRONT: float = -140.0   # a building with no depth from the sim
 ## A building between a pane's camera and a fighter is opened by one of two methods (docs/rendering/README.md,
 ## "Occlusion"): a round hole around him (HOLE_*), or the building cut down to a low stub (STUB_*).
 const IMPLODE_S: float = 0.5
+const COLLAPSE_POOL: int = 48   # the collapse (data/render/collapse.json): building instances kept for tiers in the air, behind the fighter plane (eight towers of six)
+const COLLAPSE_POOL0: int = 12  # ... and in row 0, in front of it
 ## The roof break (Game Design's roof send, World's data/biomes/roof.json; docs/rendering/pending/roof-break/). A house a felled body is
 ## sent down into breaks where he went in: a ragged hole of ROOF_HOLE_R units (at most ROOF_HOLE_W of the house's width) round his
 ## entry, in its roof's top, reaching ROOF_HOLE_DEEP times that down through the lid and the floors under it, opening over ROOF_HOLE_TICKS

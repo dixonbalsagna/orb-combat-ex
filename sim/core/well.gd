@@ -221,7 +221,7 @@ static func heldAway(f, o) -> bool:
 static func _hands(f) -> bool:
 	var i = f.input
 	return i.guard or i.dash or i.light or i.heavy or i.sig or i.lightHeld or i.heavyHeld or i.sigHeld or i.rsHeld or i.rsStart \
-		or i.dodge or i.dodgeHeld or i.sprint or i.escape or i.charge or i.power or i.contextHeld or i.context or f.beamCharge != null
+		or i.dodge or i.dodgeHeld or i.sprint or i.charge or i.power or i.contextHeld or i.context or f.beamCharge != null
 
 
 ## The latch, for every body before any silence is read: launched, down, dropped, stunned, or a rush with no target (a send's

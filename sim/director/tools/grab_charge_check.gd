@@ -719,7 +719,9 @@ func _lose(hand: String, carried: bool, how: String, early: int = 0) -> Dictiona
 					i.rsCancel = true   # the pad's own, with no guard or dodge: a struggle takes the stick (layout.gd _right_hand)
 					i.rsHeld = false
 				"exchangeOff":
+					DirExchange.ownBeam = true   # (sig-off-face: the rival's signature is its stick's own beam; a face "sig" is the plain B)
 					r2["sig"] = DirExchange._start(S2, C, "sig")
+					DirExchange.ownBeam = false
 				"burst":
 					DirInterrupt.burst(S2, P)
 				"stagger":
@@ -755,7 +757,9 @@ func _lose(hand: String, carried: bool, how: String, early: int = 0) -> Dictiona
 					SimDir.blastHit(S2, sh, P)   # it meets him now: what a shot's contact calls
 					sh.dead = true
 				"waySig":
+					DirExchange.ownBeam = true   # (sig-off-face: the rival's signature is its stick's own beam; a face "sig" is the plain B)
 					r2["sig"] = DirExchange._start(S2, C, "sig")
+					DirExchange.ownBeam = false
 				"wayLost":
 					P.rush = null
 				"wayGone":

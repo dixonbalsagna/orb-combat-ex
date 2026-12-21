@@ -106,13 +106,6 @@
       ]
     },
     {
-      "id": "escape",
-      "kind": "press",
-      "fields": [
-        "escape"
-      ]
-    },
-    {
       "id": "mode",
       "kind": "press",
       "fields": [
@@ -157,6 +150,30 @@
     },
     {
       "id": "target_call",
+      "kind": "press"
+    },
+    {
+      "id": "target_nearest",
+      "kind": "press"
+    },
+    {
+      "id": "target_auto",
+      "kind": "press"
+    },
+    {
+      "id": "taunt_1",
+      "kind": "press"
+    },
+    {
+      "id": "taunt_2",
+      "kind": "press"
+    },
+    {
+      "id": "taunt_3",
+      "kind": "press"
+    },
+    {
+      "id": "partner_view",
       "kind": "press"
     },
     {

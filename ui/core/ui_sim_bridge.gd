@@ -173,6 +173,9 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 			"energy": int(f.act.mode) == 1 if "act" in f else false,   # the intent's mode: 1 while the mode control is held (or latched on a toggle)
 			"form_free": S.dirS.ex == null and S.game.ko == null and (str(f.state) == "free" or str(f.state) == "charging"),
 		})
+	if S.hordeOn:
+		var count = S.horde.get("count")   # Encounter's: the run's own count of waves; null until it has one
+		hud.hub.horde_total = int(count) if count != null else 0
 	if S.hordeOn:   # which of Pile-On's bodies are in: each one's own away flag (cues mark only a change, and a rollback sends none)
 		var in_run: Array = []
 		for f in S.fighters:
@@ -189,6 +192,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 		hud.hub.set_damage(int(w.structuresLost), int(w.craters))
 	else:
 		hud.hub.consume({"type": "world", "structures": int(w.structuresLost), "craters": int(w.craters)})
+	hud.set_many_foes(bool(S.hordeOn) or S.fighters.size() > 2)   # more than one opponent: a pack, or two against two
 	patch_input(hud, input_hub)   # the arming, when the host passes its input hub (SimHost.hub)
 	planet_map(hud, S)
 
@@ -201,6 +205,9 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 static func patch_input(hud: UiHud, hub) -> void:
 	if hub == null:
 		return
+	if hub.has_method("auto_target_of"):
+		for slot in range(2):
+			hud.follow_auto_target(slot, hub.auto_target_of(slot))   # both stick clicks flip it mid-match: the Settings row follows
 	for slot in range(mini(2, hud.hub.models.size())):
 		var armed: int = int(hub.armed_stance(slot))
 		if UiFast.on and armed == 0 and hud.hub.models[slot].stance_armed == 0.0:

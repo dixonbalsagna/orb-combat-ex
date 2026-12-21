@@ -266,6 +266,9 @@ static func _queues(S: SimState) -> void:
 static func _start(S: SimState, A, kind: String) -> int:
 	if S.hordeOn:
 		return DROPPED   # the horde: in a horde match nothing starts an exchange; the request is spent (sim/director/horde.gd)
+	if kind == "sig" and not ownBeam and DirBeamMove.stickOnly():
+		DirBrawl.noteBig(A, S.tick)
+		kind = "heavy"   # stickOnly: a signature that isn't the stick's own beam is B's heavy (a face route that reached the queue, the Simple layouts' hold edge): RT + B is the plain B, with no refusal word (rulings-2026-12-20 section 7)
 	if S.dirS.ex != null or S.game.ko != null:
 		return WAIT
 	# An approach is on (DirBands): every request waits for its end, except the rival's signature, which ends it.
@@ -772,7 +775,6 @@ static func _update(S: SimState, dt: float) -> void:
 	DirRefuse.presses(S)   # every press answered: the power press and the transform, after the director's own
 	DirPace.note(S)   # paceMatch: the player's own pace, for easy's strings
 	DirBeamSpace.tick(S)   # the beam trial (brief 2): guard presses, launches, fronts that meet
-	DirBrawl.noteRt(S)   # bNoBeamKeepRt: RT's window for RT + B, after this tick's presses
 	if S.dirS.cool > 0.0:
 		S.dirS.cool -= dt
 	DirBands.tick(S)   # the approach before an exchange: it counts down, and the exchange starts at its end

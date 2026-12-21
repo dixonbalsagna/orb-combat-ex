@@ -284,15 +284,15 @@ func _replays(g: Dictionary) -> String:
 
 
 ## A stunned fighter's intent (SimWounds.gateIntent): the stick, every edge and every held state end, the stance mask and
-## the two held levels of intent version 4 among them; the mode stays, and so does escape (the way out of any situation).
+## the two held levels of intent version 4 among them; the mode stays.
 func _stunGate() -> String:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false})
 	var hold := SimIntent.new()
 	hold.mx = 1.0
 	hold.mode = 1
-	hold.escape = true
 	hold.stanceMask = 13
+	hold.taunt = 2
 	for k in ["guard", "sprint", "power", "light", "heavy", "lightHeld", "heavyHeld", "contextHeld", "sigHeld", "context", "dodge"]:
 		hold.set(k, true)
 	var res: String = ""
@@ -304,8 +304,12 @@ func _stunGate() -> String:
 		var held: bool = i.guard or i.sprint or i.power or i.lightHeld or i.heavyHeld or i.contextHeld or i.sigHeld or i.stanceMask != 0 or i.mx != 0.0
 		if stunned and (held or i.light or i.context or i.dodge):
 			res = "a stunned fighter's intent still holds something (mask %d, contextHeld %s, sigHeld %s)" % [i.stanceMask, str(i.contextHeld), str(i.sigHeld)]
-		elif stunned and (i.mode != 1 or not i.escape):
-			res = "a stun dropped the mode or the escape"
+		elif stunned and i.mode != 1:
+			res = "a stun dropped the mode"
+		elif stunned and i.taunt != 0:
+			res = "a stun kept the taunt"
+		elif not stunned and i.taunt != 2:
+			res = "a free fighter's taunt did not reach his input"
 		elif not stunned and (i.stanceMask != 13 or not i.contextHeld or not i.sigHeld or not i.lightHeld):
 			res = "a free fighter's held states did not reach his input"
 	SimCore.dispose(S)
@@ -358,8 +362,8 @@ func _expPlain(x: float) -> float:
 
 
 func _intentPack() -> String:
-	var bools: Array = ["guard", "guardPress", "dodge", "sprint", "power", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "dash", "charge", "lightHeld", "heavyHeld", "escape", "contextHeld", "sigHeld"]
-	var fields: Array = ["mx", "my", "mode", "upgrade", "special", "stance", "waited", "stanceMask"] + bools
+	var bools: Array = ["guard", "guardPress", "dodge", "sprint", "power", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "dash", "charge", "lightHeld", "heavyHeld", "contextHeld", "sigHeld"]
+	var fields: Array = ["mx", "my", "mode", "upgrade", "special", "taunt", "stance", "waited", "stanceMask"] + bools
 	var same := func(x: SimIntent, y: SimIntent) -> bool:
 		for k in fields:
 			if x.get(k) != y.get(k):
@@ -373,10 +377,26 @@ func _intentPack() -> String:
 		var i := SimIntent.new()
 		i.set(b, true)
 		cases.append(i)
-	for v in [[-1, 0, 0, -1.0], [0, 1, 1, 0.0], [1, 2, 4, 1.0], [1, 2, 7, 2.0], [0, 0, 3, 3.0]]:
+	for v in [[-1, 0, 0, -1.0], [0, 1, 1, 0.0], [1, 2, 2, 1.0], [1, 2, 7, 2.0], [0, 0, 3, 3.0]]:
 		var i2 := SimIntent.new()
 		i2.mode = v[0]; i2.upgrade = v[1]; i2.special = v[2]; i2.stance = v[3]
 		cases.append(i2)
+	for t in range(4):   # the D-pad's taunt, 0 to 3 (packed as special 4 to 6)
+		var it := SimIntent.new()
+		it.taunt = t
+		cases.append(it)
+	# A special and a taunt on one tick: the special is carried, the taunt is not. A raw special 4 to 6 is a taunt on the record, and reads back as one.
+	var both := SimIntent.new()
+	both.special = 1
+	both.taunt = 2
+	var bothBack: SimIntent = SimIntent.unpack(SimIntent.pack(both))
+	if bothBack == null or bothBack.special != 1 or bothBack.taunt != 0:
+		return "special 1 with taunt 2 does not round-trip as special 1, taunt 0"
+	var raw := SimIntent.new()
+	raw.special = 5
+	var rawBack: SimIntent = SimIntent.unpack(SimIntent.pack(raw))
+	if rawBack == null or rawBack.taunt != 2 or rawBack.special != 0:
+		return "a raw special 5 does not read back as taunt 2, special 0"
 	for w in range(16):   # waited, 0 to 15
 		var iw := SimIntent.new()
 		iw.waited = w
@@ -400,7 +420,8 @@ func _intentPack() -> String:
 		i4.my = float(int(floor(r.next() * 255.0)) - 127) / 127.0
 		i4.mode = int(floor(r.next() * 3.0)) - 1
 		i4.upgrade = int(floor(r.next() * 3.0))
-		i4.special = int(floor(r.next() * 8.0))
+		i4.special = [0, 1, 2, 3, 7][int(floor(r.next() * 5.0))]   # 4 to 6 on the record are the taunts
+		i4.taunt = int(floor(r.next() * 4.0)) if i4.special == 0 else 0
 		i4.stance = float(int(floor(r.next() * 5.0)) - 1)
 		i4.waited = int(floor(r.next() * 16.0))
 		i4.stanceMask = int(floor(r.next() * 16.0))
@@ -1467,7 +1488,22 @@ func _lastStand() -> String:
 
 
 ## The director's side of the last stand; "" until its gates are in.
+## This row is the face signature's gate (a request for "sig" with no ki, inside the cooldown): the code stays for a player whose B is the signature (bNoBeam off) and with ownMove.stickOnly off, and the row runs with both off
+## and puts them back. With them on (main's data) a player's face signature is B's heavy and the last stand's free signature is the stick's beam held to its top (DirBeamMove, rulings-2026-12-20 section 7), which beam_move_check's last-stand rows cover.
 func _lastStandGates() -> String:
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var nb = sw.get("bNoBeam", false)
+	sw["bNoBeam"] = false
+	SimInputData.invalidate()
+	DirBeamMove.setStickOnlyForce(0)
+	var out: String = _lastStandRow()
+	DirBeamMove.setStickOnlyForce(-1)
+	sw["bNoBeam"] = nb
+	SimInputData.invalidate()
+	return out
+
+
+func _lastStandRow() -> String:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false})
 	var a = S.fighters[0]
@@ -1478,7 +1514,7 @@ func _lastStandGates() -> String:
 	a.ki = 0.0
 	a.sigReadyT = S.T + 100.0
 	a.input.stanceMask = 4   # a stance held: with three strengths B alone is the heavy
-	a.input.powerPress = true   # and RT pressed on this tick: with Controls' bNoBeam and bNoBeamKeepRt, RT + B is the signature only inside RT's window (stray-beams, GW1b)
+	a.input.powerPress = true   # and RT pressed on this tick
 	DirExchange.requestAttack(S, a, "sig")
 	if S.dirS.ex != null:
 		return "a signature with no ki, inside the cooldown, started without a last stand"

@@ -150,11 +150,12 @@ func _fireBack() -> void:
 		var S := _fresh(2400.0)
 		var A = S.fighters[0]
 		var D = S.fighters[1]
-		var sg := SimIntent.new()
-		sg.sig = true
-		sg.stanceMask = 4
-		sg.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-		_step(S, sg)
+		var at: int = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+		var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top (sig-off-face)
+		_step(S, _rb(true, false, true, at))
+		for _k in range(hold - 1):
+			_step(S, _rb(false, false, true, at))
+		_step(S, _rb(false, true, false, at))
 		for _k in range(240):
 			if DirBeamPlay.windowOpen(S, D):
 				break

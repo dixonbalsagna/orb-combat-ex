@@ -339,7 +339,7 @@ static func _carryStart(S: SimState, A, D) -> void:
 ## Any input of his this tick (Game Design: his stick and LT stay live from the first tick): the stick off rest, a held stance or
 ## trigger (LT, guard, sprint, power, the dash, a charge), or a fresh press. A button held from the snap's own press is none.
 static func _carryInput(i: SimIntent) -> bool:
-	return i.mx != 0.0 or i.my != 0.0 or i.stanceMask != 0 or i.guard or i.guardPress or i.dodge or i.dodgeHeld or i.sprint or i.power or i.powerPress or i.dash or i.charge or i.light or i.heavy or i.sig or i.escape or i.context or i.transform or i.rsStart or i.brace
+	return i.mx != 0.0 or i.my != 0.0 or i.stanceMask != 0 or i.guard or i.guardPress or i.dodge or i.dodgeHeld or i.sprint or i.power or i.powerPress or i.dash or i.charge or i.light or i.heavy or i.sig or i.context or i.transform or i.rsStart or i.brace
 
 
 ## The carry's tick, inside his own free step after the stick has steered him (SimFighter.stepFighter, through SimDir.arrive): with no

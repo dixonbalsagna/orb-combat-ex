@@ -31,7 +31,7 @@ extends RefCounted
 ##  - sigHeld and contextHeld are levels like lightHeld and heavyHeld (B and A held, on any layer for the signature);
 ##  - lightHeld and heavyHeld are levels: true while a light or a heavy button is down (a Simple attack control with a hold
 ##    gesture reads as light until holdStart, then as heavy), so the sim can tell a tap from a hold and see its release;
-##  - escape is an edge from its own control (provisional: R3, a key, a swipe up on Guard on touch);
+##  - escape is no button (rulings-2026-12-19 section 8.1: getting away is holding dodge and flying off). No shipped pad or key preset binds it; the record has no escape field and no control sends one;
 ##  - a press of an attack button within debounce ticks of its own release is the same press (worn pad contacts);
 ##  - a preset whose attack control has a hold gesture (the Simple layouts): THE HOLD IS THE WIND-UP (brawl second pass section 2,
 ##    docs/controls/windup-read.md). One button carries the three strengths and the blow goes when it is let go, at the weight the
@@ -47,7 +47,7 @@ extends RefCounted
 ##  - the RIGHT-HAND ATTACKS (switches.rightStick, off; docs/controls/right-hand-attacks.md): a preset that carries a `strike` binding (the pad's right
 ##    stick, the keyboard's arrow keys, a strike key, a D-pad mirror) gets the strike reader (SimStrikeRead), the no-claw law (SimStrikeLaw) and the
 ##    left hand's brace and vanish (SimLeftHand), all in the intent's second word. The stance mask this build is the strike's layer; the guard or the
-##    dodge press cancels a charge; the face buttons are inert while the stick is out; LB and LT together are the vanish (an `escape` edge). All of it is
+##    dodge press cancels a charge; the face buttons are inert while the stick is out; LB and LT together are read by SimLeftHand (the old vanish) and send nothing. All of it is
 ##    written on ACTIONS, so it is the same for a swapped pad (SimSwap) and for every device;
 ##  - the slow buttons (Y, B, A) have two accessibility settings, layout only: a LATCHED CHARGE (a press starts the wind-up and its level
 ##    stays on; the next press of that button lets it go and sends no edge) and CHARGES OFF (the slow buttons report held only on the
@@ -109,7 +109,14 @@ var _law: SimStrikeLaw
 var _left: SimLeftHand
 ## The target actions (switches.targetActions, off; docs/controls/target-actions.md): previous target, next target, partner and call. A press of a control a preset binds to one is an edge of the action,
 ## held in `_tedge` until a step takes it and read by the hub as `target_edges` after build(). Nothing in the layout or the code that reads it knows which control it was: the binding is data.
-const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call"]
+const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call", "target_nearest", "target_auto"]   # the first five are the record's commands 1 to 5 in this order; the last flips a setting the hub holds
+const TAUNT_ACTIONS: Array = ["taunt_1", "taunt_2", "taunt_3"]   # SimIntent.taunt 1, 2 and 3
+const VIEW_ACTION: String = "partner_view"   # D-pad Up. A tap and a short hold, told apart at the hold line (hold_start): the camera's (switches.partnerView, never on the record) and, with the rings on, the ring's (on the record)
+var view_events: Array = []        # "tap" and "hold" not yet taken (take_view)
+var _view_t0: Dictionary = {}      # the control carrying the view press -> the tick it went down, or -1 once its hold is sent
+var _click_chord: Array = []       # [a, b]: two clicks that together are target_auto (switches.targetClicks); a single action on either waits chordWindow ticks for the other
+var _click_wait: Dictionary = {}   # click control -> the tick it went down, its own action not yet sent
+var _brace_click: String = ""      # the click the brace button gave up to the clicks: it is the brace again when the brace's flick read is off (brace style "press")
 var _target_single: Dictionary = {}    # control -> its target action (one control each)
 var _target_chords: Array = []         # [{controls, action}]: a target action on two controls held together (the D-pad mirror's stand-in: Back and a direction); live only while the mirror is on
 var _target_mods: Dictionary = {}      # the first control of a target chord (Back) -> true: held, it keeps the D-pad's strike from firing while the mirror is on
@@ -145,8 +152,6 @@ var _push_prev: bool = false        # the last build was a stick-push struggle (
 var _b_hold_prev: bool = false      # B was held in the energy layer on the last build (E131: the stick is inert while it is)
 var _inert_masks: Array = []        # the stance masks on which the strike stick does nothing (pure 4a: the power layer, and the lay), from data
 var _brace_dir: int = 0             # a brace read waiting for a step to take it
-var _vanish_pending: bool = false   # the vanish resolved and waits for a step to take it
-var _vanish_vec: Vector2 = Vector2.ZERO
 ## One-shot (accessibility, and touch Full by default): a TAP on a stance button arms that stance for the next blow, which clears it
 ## (or oneshot_ticks without one); a hold is momentary as usual; a tap on an armed button cancels it.
 var stance_oneshot: bool = false
@@ -232,6 +237,8 @@ func set_preset(p: Dictionary) -> void:
 	_target_single.clear()
 	_target_chords.clear()
 	_target_mods.clear()
+	_click_chord = []
+	_brace_click = str(p.get("braceClick", ""))
 	_strike_control = ""
 	_strike_keys = []
 	_mirror_keys = []
@@ -264,7 +271,10 @@ func set_preset(p: Dictionary) -> void:
 			continue
 		if action == "pause" or action == "hints":
 			continue   # the host's, not the sim's
-		if TARGET_ACTIONS.has(action):
+		if TARGET_ACTIONS.has(action) or TAUNT_ACTIONS.has(action) or action == VIEW_ACTION:
+			if action == "target_auto" and controls.size() == 2:
+				_click_chord = controls.duplicate()
+				continue
 			if controls.size() == 1:
 				_target_single[str(controls[0])] = action   # a press of this control is the action's edge (never a stance, a blow or a move)
 			elif controls.size() == 2:
@@ -308,7 +318,9 @@ func has_control(c: String) -> bool:
 		for tc in _target_chords:
 			if tc["controls"].has(c):
 				return true
-	if rs_on and (c == _strike_control or c == _strike_key or c == _brace_key or _strike_keys.has(c) or _mirror_keys.has(c)):
+	if _click_chord.has(c) and c != _brace_ctl():
+		return true
+	if rs_on and (c == _strike_control or c == _strike_key or c == _brace_ctl() or _strike_keys.has(c) or _mirror_keys.has(c)):
 		return true
 	for ch in _chords:
 		if ch["controls"].has(c):
@@ -324,7 +336,70 @@ func _target_kept(c: String) -> void:
 
 ## A control that carries a target action now. The D-pad mirror of the strike stick keeps its priority (a setting; docs/controls/target-actions.md): while it is on, the D-pad is the strike stick and carries no target action.
 func _target_live(c: String) -> bool:
-	return _target_single.has(c) and not (rs_on and mirror_dpad and _mirror_keys.has(c))
+	return _target_single.has(c) and c != _brace_ctl() and not (rs_on and mirror_dpad and _mirror_keys.has(c))
+
+
+## The brace button's control: the preset's, or the click it gave up to the target clicks while the brace's flick read is off.
+func _brace_ctl() -> String:
+	if _brace_key != "":
+		return _brace_key
+	return "" if brace_flick else _brace_click
+
+
+## A stick's click is a target control. The strike stick's click is nothing while that stick is out: a hard flick clicks it, and a surprise target is what Orb asked to be rid of.
+func _click_is_flick(c: String) -> bool:
+	if not rs_on or (c != "pad:l3" and c != "pad:r3"):
+		return false
+	var own: String = "pad:r3" if _strike_control == "pad:rs" else ("pad:l3" if _strike_control == "pad:ls" else "")
+	return c == own and _rs.length() > SimInputData.tf(["target", "clickStickMax"], 0.35)
+
+
+## A press of a target control: its action's edge, or, for a click that is half of the both-click chord, a short wait for the other.
+func _target_press(c: String) -> void:
+	if _click_is_flick(c):
+		return
+	if _click_chord.has(c) and c != _brace_ctl():
+		var other: String = str(_click_chord[0] if c == str(_click_chord[1]) else _click_chord[1])
+		if _down.get(other, false) and _press_tick.has(other) and tick - int(_press_tick[other]) <= chord_window and (_click_wait.has(other) or not _target_live(other)):
+			_click_wait.erase(other)
+			_tedge["target_auto"] = true
+		elif _target_live(c):
+			_click_wait[c] = tick
+		return
+	if _target_live(c):
+		_action_down(c, str(_target_single[c]))
+		if c != "pad:l3" and c != "pad:r3":
+			_target_kept(c)   # a click never takes the thumb off its stick: only a button away from it keeps the push
+
+
+## One of the targets, taunts or the view press went down on a control: an edge, or, for the view, the start of its tap or hold.
+func _action_down(c: String, action: String) -> void:
+	if action == VIEW_ACTION:
+		_view_t0[c] = tick
+	else:
+		_tedge[action] = true
+
+
+## Up let go short of the hold line ("tap") or reaching it ("hold"): the camera's event while the partner view is on, and the ring's edge, kept for the record until a step takes it, while the rings are on.
+func _view(kind: String) -> void:
+	if SimInputData.partner_view_on():
+		view_events.append(kind)
+	if SimInputData.rings_on():
+		_tedge["ring_" + kind] = true
+
+
+## The view presses of this pad or keyboard since the last call ("tap", "hold"). They are the camera's: never in the record.
+func take_view() -> Array:
+	var out: Array = view_events
+	view_events = []
+	return out
+
+
+## A waiting click sends its own action: the other never came, or it was let go.
+func _click_send(c: String) -> void:
+	_click_wait.erase(c)
+	if _target_live(c):
+		_tedge[str(_target_single[c])] = true
 
 
 ## The mirror has the D-pad: a pad that strikes on the D-pad (a setting; docs/controls/target-actions.md) gives the four actions to a chord instead, the pad's Back button held and a direction.
@@ -349,6 +424,9 @@ func release_all() -> void:
 	_held.clear()
 	_aedge.clear()
 	_tedge.clear()
+	_click_wait.clear()
+	_view_t0.clear()
+	view_events.clear()
 	target_edges = []
 	target_mod_used = false
 	_target_keep_until = -1
@@ -568,13 +646,11 @@ func _real_press(c: String) -> bool:
 	_down[c] = true
 	_press_tick[c] = tick
 	_chorded.erase(c)
-	if _target_live(c):
-		_tedge[str(_target_single[c])] = true
-		_target_kept(c)
+	_target_press(c)
 	if _target_chord_on():
 		for tc in _target_chords:
 			if tc["controls"].has(c) and _down.get(str(tc["controls"][0]), false) and _down.get(str(tc["controls"][1]), false) and str(tc["controls"][1]) == c:
-				_tedge[str(tc["action"])] = true
+				_action_down(c, str(tc["action"]))
 				target_mod_used = true
 				_target_kept(c)
 	if _single.has(c):
@@ -613,6 +689,12 @@ func _real_release(c: String) -> void:
 	if not _down.get(c, false):
 		return
 	_down[c] = false
+	if _click_wait.has(c):
+		_click_send(c)   # a quick click: no wait left to make
+	if _view_t0.has(c):
+		if int(_view_t0[c]) >= 0:
+			_view("tap")   # let go short of the hold line
+		_view_t0.erase(c)
 	if _target_mods.has(c):
 		target_mod_used = false
 	_up_tick[c] = tick
@@ -752,8 +834,6 @@ func _base_press(action: String, c: String) -> void:
 				return
 			if not _charges_off_on():   # charges off: on for the press tick only (the edge), so a press is always a tap
 				_hold_add(action, c)
-			_aedge[action] = true
-		"escape":
 			_aedge[action] = true
 
 
@@ -948,6 +1028,13 @@ func build() -> SimIntent:
 	if _edge_t0 < 0 and (not _aedge.is_empty() or _special_edge != 0):
 		_edge_t0 = tick   # pressed since the last build: it waits from here
 	tick += 1
+	for c in _click_wait.keys():
+		if tick - int(_click_wait[c]) > chord_window:
+			_click_send(c)
+	for c in _view_t0:
+		if int(_view_t0[c]) >= 0 and tick - int(_view_t0[c]) >= hold_start:
+			_view("hold")
+			_view_t0[c] = -1   # sent: its release is nothing
 	var i := SimIntent.new()
 	# Move: a pad stick through the dead zone and the per-axis gate; keys as +-1, as the keyboard always was.
 	if _stick_control != "":
@@ -1007,7 +1094,6 @@ func build() -> SimIntent:
 	i.sigHeld = _is_down("signature") or (_aedge.has("signature") and not _wound.has("signature"))        # B held (the signature's held reading), on any layer
 	i.contextHeld = _is_down("context") or _aedge.has("context")        # A held (the channel, the zip tackle)
 
-	i.escape = _aedge.has("escape")
 	i.special = _special_edge
 	# The attack levels: a press shorter than a tick still counts for its tick; a hold-gesture control reads as light until
 	# holdStart and as heavy from then on (the upgrade).
@@ -1104,8 +1190,17 @@ func build() -> SimIntent:
 	for a in TARGET_ACTIONS:
 		if _tedge.has(a):
 			target_edges.append(a)
-	if SimInputData.right_stick_on() and not target_edges.is_empty():   # the command rides the second word, which is the right stick's: with it off the record is what it always was
-		i.targetCmd = TARGET_ACTIONS.find(target_edges[0]) + SimIntent.TARGET_PREV   # two on one tick: the first of previous, next, partner, call
+	if SimInputData.right_stick_on() and not target_edges.is_empty() and target_edges[0] != "target_auto":   # the command rides the second word, which is the right stick's: with it off the record is what it always was
+		i.targetCmd = TARGET_ACTIONS.find(target_edges[0]) + SimIntent.TARGET_PREV   # two on one tick: the first in TARGET_ACTIONS order (auto is last and is no command)
+	if i.targetCmd == 0 and SimInputData.rings_on():   # a target command wins the field; a hold wins over a tap still waiting
+		if _tedge.has("ring_hold"):
+			i.targetCmd = SimIntent.RING_LOCK
+		elif _tedge.has("ring_tap"):
+			i.targetCmd = SimIntent.RING_TAP
+	for k in range(TAUNT_ACTIONS.size()):   # a taunt is no attack: it takes no armed stance and no waited count; two on one tick are the first
+		if _tedge.has(TAUNT_ACTIONS[k]):
+			i.taunt = k + 1
+			break
 	return i
 
 
@@ -1135,7 +1230,6 @@ func _build_right_hand() -> void:
 		_left = null
 	_brace_dir = 0
 	_brace_pending = false
-	_vanish_pending = false
 	brace_flick = true
 
 
@@ -1192,7 +1286,6 @@ func _right_hand_reset() -> void:
 	_brace_t0 = -1000
 	_brace_was = false
 	_brace_dir = 0
-	_vanish_pending = false
 	if _strike != null:
 		_strike.reset()
 	if _law != null:
@@ -1204,9 +1297,10 @@ func _right_hand_reset() -> void:
 ## The brace BUTTON (timing-free): pressed, it takes the direction held on the left stick or the movement keys over `settle` ticks (the strongest push in the window)
 ## and sets the read then; with no direction held it sets the read with direction 0 (the director picks). No LB, no flick speed, no second press.
 func _brace_button(lv: Vector2, tick: int) -> void:
-	if _brace_key == "":
+	var bc: String = _brace_ctl()
+	if bc == "":
 		return
-	var d: bool = _down.get(_brace_key, false)
+	var d: bool = _down.get(bc, false)
 	if d and not _brace_was:
 		_brace_t0 = tick
 		_brace_peak = lv
@@ -1331,9 +1425,6 @@ func _right_hand(i: SimIntent, mask: int) -> void:
 		_brace_pending = true
 		_brace_dir = _left.brace_dir
 	_brace_button(lv, tick)
-	if _left.vanish:
-		_vanish_pending = true
-		_vanish_vec = _left.vanish_vec
 	var busy: bool = _strike.phase == SimStrikeRead.ACTIVE or (_strike.phase == SimStrikeRead.SPENT and _strike.down)
 	_law.filter(i, tick, busy)
 	var was_down: bool = _strike.down
@@ -1368,10 +1459,6 @@ func _right_hand(i: SimIntent, mask: int) -> void:
 	if _brace_pending:
 		i.brace = true
 		i.braceDir = _brace_dir
-	if _vanish_pending:
-		i.escape = true
-		i.mx = signf(_vanish_vec.x) if digital else _axis_value(_vanish_vec.x)
-		i.my = signf(_vanish_vec.y) if digital else _axis_value(_vanish_vec.y)
 
 
 ## The transform's hold progress, 0 to 1: the chord counted from when both triggers went down, or a single transform
@@ -1391,6 +1478,9 @@ func transform_hold() -> float:
 ## ends) so a pile of presses is not released at once.
 func drop_edges() -> void:
 	_clear_edges()
+	_view_t0.clear()
+	view_events.clear()
+	_click_wait.clear()   # a click waiting for the other goes with the pause (not in _clear_edges: a step taken must not drop it)
 	if stall_keep and rs_on and _strike != null:
 		_reset_peak()   # what was kept during a pause is not carried out of it
 	if rs_on:
@@ -1429,7 +1519,6 @@ func consumed() -> void:
 func _clear_edges() -> void:
 	_brace_dir = 0
 	_brace_pending = false
-	_vanish_pending = false
 	if _strike != null:
 		_strike.clear_edges()
 	_wound.clear()

@@ -75,6 +75,9 @@ var sendAgain: bool = true      # tests only: false sends no "again" (lan_check:
 var _byeLeft: int = -1          # frames left to say bye before closing (leave)
 const BYE_FRAMES: int = 30
 var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
+var auraFn: Callable            # () -> Dictionary: this PC's player's aura, cleaned (NetLanLink: UI's UiAura), sent in every hello of this link (NP-02)
+var auraCleanFn: Callable       # (Variant) -> Dictionary: makes whatever the friend sent a look that can be worn (UiAura.clean); without one, nothing they sent is used
+var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
 var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
 var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
@@ -82,6 +85,8 @@ var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduc
                                 # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
 static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
 var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
+const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
+var lost: bool = false          # the link to the friend closed before the match began, after it was heard (_checkLost): "failed", "lost", and no more calls
 var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
 var _state: String = ""
@@ -107,6 +112,9 @@ var _openAt: float = -1.0
 var _noAnswer: bool = false
 var disc: NetDiscovery = null   # step 4: finding a game by its code (host, find, join); null in the kit, which dials an address
 var joinCode: String = ""       # the code this PC is calling: in memory and on screen only, never in the log (Legal RL-338)
+var saveOff: bool = false       # Tools' capture (capture()): no match file, no report, and no checkpoint hash kept (so none runs on a worker thread)
+static var captureWhy: String = ""   # why the last capture() made nothing ("" when it made one)
+var online: NetOnline = null    # online play (docs/net/plans/online-webrtc.md): the code swap in place of discovery and the dial; its link is the game link
 static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
 static var listenEarly: bool = true   # tests only: false opens a host's link on its first tick only, as before 2026-12-10 (lan_cards_check's control: a host held at its card never answers)
 static var quietBefore: bool = true   # tests only: false puts back the pause before a match's first tick as it was before 2026-12-10: a held PC says it's paused, and a pause
@@ -178,9 +186,11 @@ func tick(i: SimIntent) -> bool:
 		return false   # the match is being built: no tick runs on the one before it
 	if i == null:   # the hub's slot holds the computer for a moment (a trade, before the pad moves)
 		i = SimIntent.new()
-	if net == null and failed == "":
+	if net == null and failed == "" and (online == null or online.isOpen()):
 		_open()
 	if net == null:
+		if online != null and failed == "":
+			return false   # online: no tick until the friend's game has connected (the swap goes on in poll)
 		_say("Couldn't connect: " + failed)
 		_emitState(-1.0)
 		return false
@@ -306,11 +316,13 @@ func setUp(sess: NetSession) -> void:
 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
 	sess.presentOut = keepOut
 	tune(sess, net)
-	sess.hashChecks = true   # a saved match's checkpoints
+	sess.hashChecks = not saveOff   # a saved match's checkpoints (a capture saves none)
 	sess.onDesync = func(_s: NetSession) -> void: _onOutOfStep()
 	sess.logRollbacks = true
 	if two:
 		sess.slotOf = SLOTS2
+	if args.has("lan-ai"):
+		net.bot = NetAiDriver.new(local, seed, sess)   # Tools' capture: this side's fighter is the game's AI, sent as presses
 
 
 ## The LAN's session and time sync (LAN_AHEAD, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
@@ -378,7 +390,7 @@ func view() -> void:
 
 ## The caller, before the other PC has answered: call again every few seconds.
 func _keepCalling(now: float) -> void:
-	if _addr == "" or local != 1 or net.session != null or not (net.tr is NetEnetTransport):
+	if _addr == "" or local != 1 or net.session != null or lost or not (net.tr is NetEnetTransport):
 		return
 	var t: NetEnetTransport = net.tr
 	if t.connected():
@@ -401,10 +413,11 @@ static func _frozenPast(S: SimState, delay: int) -> bool:
 static func _heldOnly(i: SimIntent) -> SimIntent:
 	var o: SimIntent = SimIntent.new()
 	SimIntent.applyIntent(o, i)
-	for k in ["guardPress", "dodge", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "escape", "rsStart", "rsRelease", "rsCancel", "brace"]:
+	for k in ["guardPress", "dodge", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "rsStart", "rsRelease", "rsCancel", "brace"]:
 		o.set(k, false)
 	o.upgrade = 0
 	o.special = 0
+	o.taunt = 0
 	o.braceDir = 0
 	o.rsLag = 0
 	o.stance = -1.0
@@ -427,11 +440,18 @@ func _open() -> void:
 			tune(sess, peer)
 			if two:
 				sess.slotOf = SLOTS2
+			if args.has("lan-ai"):
+				peer.bot = NetAiDriver.new(1 - local, seed, sess)   # ... and so is the far game's, whose presses arrive late
 	else:
 		var host: bool = args.has("lan-host")
 		var addr: String = String(args.get("lan-host" if host else "lan-join", ""))
 		_addr = addr
-		if openFn.is_valid():   # a check's in-memory link in place of the port
+		if online != null:   # online: the link the code swap opened (NetWebRtcTransport, or a check's stand-in)
+			tr = online.transport()
+			if tr == null:
+				failed = "the online link closed before the match began"
+				return
+		elif openFn.is_valid():   # a check's in-memory link in place of the port
 			tr = openFn.call(host, addr)
 			if tr == null:
 				failed = "the port's in use"
@@ -454,10 +474,26 @@ func _open() -> void:
 ## PROTO 10: a host offers its match in its hello (NetOffer); a joiner with adoptOffers builds its own from the host's. A joiner
 ## without it ignores the offer, and the match keys must agree as before (the kit's two PCs both play SEED and NetLan's setup).
 func shareMatch(host: bool) -> void:
+	if auraFn.is_valid():
+		net.hs.aura = auraFn.call()   # this player's look for the friend's screen: never compared, never hashed
 	if host:
 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
 	elif adoptOffers:
 		net.hs.adopt = func(o: Dictionary) -> String: return adoptMatch(o)
+
+
+## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
+## pattern's own), or null when their hello carried none (an older copy) or there is no link yet. A look for the screen (SimHost.peer_aura):
+## never the sim, never a hash. Cleaned on every read, so nothing raw is ever handed on.
+func peerAura():
+	if net == null or net.hs.theirAura == null:
+		return null
+	return auraCleanFn.call(net.hs.theirAura) if auraCleanFn.is_valid() else {}
+
+
+## The match's slot this PC's player plays (SimHost.local_slot): the host the first, a joining PC the second; with two fights, its pair's.
+func localSlot() -> int:
+	return int(SLOTS2[local]) if two else local
 
 
 ## The host's match, built on this PC: its seed, AI flags and setup exactly, then the match key and the world the hello compares.
@@ -516,6 +552,8 @@ func _report(now: float) -> void:
 	var sess: NetSession = net.session
 	if net.hs.failed != "":
 		_say("Couldn't start: " + net.hs.failed)
+	elif sess == null and lost:
+		_say("Couldn't start: the link to the other PC was lost")
 	elif sess == null:
 		_say("Waiting for the other PC")
 	elif not sess.desync.is_empty():
@@ -643,6 +681,8 @@ func netState(now: float) -> Dictionary:
 	if _cancelled or _rematchPending:
 		return {"state": "off"}
 	if net == null:
+		if online != null:
+			return _onlineState()
 		if failed != "":
 			return {"state": "failed", "reason": "port" if local == 0 else "no_answer"}
 		if disc != null and disc.finding:
@@ -650,7 +690,11 @@ func netState(now: float) -> Dictionary:
 		if joinCode != "":
 			return {"state": "join_calling", "code": joinCode}
 		if disc != null and disc.hosting:
-			return {"state": "host_waiting", "code": disc.code()}
+			var hw: Dictionary = {"state": "host_waiting", "code": disc.code()}
+			var own: int = _pct(_buildProgress()) if buildingFn.is_valid() and bool(buildingFn.call()) else -1
+			if own >= 0:
+				hw["progress"] = own   # this PC's own match, still being built behind the waiting card
+			return hw
 		return {"state": "off"}
 	if _noAnswer:
 		return {"state": "failed", "reason": "no_answer"}
@@ -658,13 +702,22 @@ func netState(now: float) -> Dictionary:
 	if hs.failed != "":
 		return {"state": "failed", "reason": hs.failReason}
 	var sess: NetSession = net.session
+	if sess == null and lost:
+		return {"state": "failed", "reason": "lost"}   # never "getting ready" on a link that has gone (Orb's LAN test of d0e047ef)
 	if sess == null:
 		if local == 0:
 			if hs.heardAt >= 0.0:
+				if hs.theirBuilding >= 0.0 and hs.theirBuilding < 1.0 and (now < 0.0 or now - hs.theirBuildingAt < 6.0 * NetHandshake.BUILD_EVERY_MS):   # held 6 s: a joiner's frame can last seconds (a planet's load step)
+					return {"state": "host_ready", "building": _pct(hs.theirBuilding)}   # the friend's PC is still building this match
 				return {"state": "host_ready"}
+			if online != null:
+				return {"state": "online_connecting"}   # connected; the friend's hello is on its way
 			return {"state": "host_waiting", "code": disc.code()} if disc != null else {"state": "host_waiting"}
 		if _adoptPending:
-			return {"state": "join_building"}
+			var p: int = _pct(_buildProgress())
+			return {"state": "join_building", "progress": p} if p >= 0 else {"state": "join_building"}
+		if online != null and (hs.heardAt < 0.0 or (adoptOffers and not hs.adopted)):
+			return {"state": "online_connecting"}
 		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
 		if hs.hold:
@@ -689,9 +742,22 @@ func netState(now: float) -> Dictionary:
 	return {"state": "off"}
 
 
+## The link to the friend closed before the match began, after the friend was heard: ENet dropped a PC that went quiet too long (before the
+## longer limits, a big planet's last frame on the old PC), or the friend's game closed. Before this, both cards said "getting ready" for ever,
+## and the joiner's calls again were turned away by a host still holding the dead link. Now it is a card on each PC, said once in the log.
+func _checkLost() -> void:
+	if lost or net == null or net.session != null or net.hs.heardAt < 0.0 or net.tr.isOpen() or _cancelled:
+		return
+	lost = true
+	net.hs.failed = LOST   # the handshake stops here too: no hello and no match, even if a packet still came through
+	net.hs.failReason = "lost"
+	_note("the link to the other PC was lost before the match began")
+
+
 ## A change of state goes to UI (onNetState) and, by name only, to the LAN log. Two are passing events: "starting" when the match
 ## begins (its first tick runs in the frame its session starts) and "back" when packets return after "silent".
 func _emitState(now: float) -> void:
+	_checkLost()
 	if statesOff:
 		return
 	var s: Dictionary = netState(now)
@@ -703,20 +769,28 @@ func _emitState(now: float) -> void:
 	if s == _ns:
 		return
 	_ns = s
-	stateLog.append(s.duplicate(true))
-	_note("net_state %s%s%s" % [s.state, (" " + String(s.reason)) if s.has("reason") else "", " saved" if bool(s.get("saved", false)) else ""])
+	var kept: Dictionary = s.duplicate(true)
+	if String(s.state).begins_with("online_"):
+		kept.erase("code")   # an online code is an address (Legal B3): on screen only, never kept
+	stateLog.append(kept)
+	if String(s.state) != was:   # (a build's progress changes the state's numbers, not its name: the log says the name once)
+		_note("net_state %s%s%s" % [s.state, (" " + String(s.reason)) if s.has("reason") else "", " saved" if bool(s.get("saved", false)) else ""])
 	if onNetState.is_valid():
 		onNetState.call(s)
 
 
-## What the warning card shows on the joining PC: the host's planet size and who plays whom (fighter ids; UI names them).
+## What the warning card shows on the joining PC: the host's planet size, who plays whom (fighter ids; UI names them) and, when the host set
+## one, its wave count ("waves").
 func _matchInfo() -> Dictionary:
 	var S: SimState = gameHost.S
 	var me: int = int(SLOTS2[local]) if two else local
 	var other: int = int(SLOTS2[1 - local]) if two else 1 - local
 	var a = bodyAt(S, me) if two else S.fighters[me]
 	var b = bodyAt(S, other) if two else S.fighters[other]
-	return {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
+	var info: Dictionary = {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
+	if gameHost.setup_used.has("waves"):
+		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
+	return info
 
 
 ## The joining PC holds its hello until its player has read the warning (needWarning; UI's J3).
@@ -728,6 +802,108 @@ func host(me: String, link: NetDiscovery.Link) -> void:
 	args["lan-host"] = me
 	disc = NetDiscovery.new(link, me)
 	disc.hosting = true
+
+
+## Tools' two-sided capture (docs/net/plans/online-webrtc.md section 4; docs/tools/friend-copy-plan.md section 3, row 12): this game's match over
+## a simulated network to a second game in this program, so a capture draws what a player's screen shows when the friend's presses arrive
+## late and the game rolls back. Call it once the match is built; it sets gameHost.lan, and the far game builds the same match (seed, setup).
+##   side      0 draws the host's screen, 1 the joiner's
+##   profile   a NetLoopback profile: its ping, jitter and loss (p80j and p200 for the friend's copy)
+## Both fighters are the game's own AI sent as presses (NetAiDriver), so the far side's arrive late as a player's would: with the AI inside
+## the sim on both, every input is known and nothing ever rolls back. So the match must have v2 slots (the driver needs them) and its AI flags
+## off, and the scene must write nothing into the sim after it starts (the far game wouldn't have it, and the two would part). The link's
+## clock counts the game's ticks, so a capture, which steps far slower than play, meets the profile's delays in ticks as a player would.
+## Nothing is saved, no checkpoint hash is kept (none runs on a worker thread, which a web build may not have), and no socket is opened.
+## null, with captureWhy saying why, for a side, a profile or a match it can't use.
+static func capture(gameHost, side: int, profile: String, seed_: int) -> NetLan:
+	captureWhy = _captureWhy(gameHost, side, profile)
+	if captureWhy != "":
+		return null
+	var l := NetLan.new(gameHost, {"lan-loop": profile, "lan-as": str(side), "lan-ai": true})
+	l.seed = seed_
+	l.saveOff = true
+	l.sayTitle = false
+	l.reportBanner = false
+	l.clock = func() -> float: return float(gameHost.ticks) * 1000.0 / 60.0
+	gameHost.lan = l
+	return l
+
+
+static func _captureWhy(gameHost, side: int, profile: String) -> String:
+	if side != 0 and side != 1:
+		return "side %d: 0 draws the host's screen, 1 the joiner's" % side
+	if not NetLoopback.PROFILES.has(profile):
+		return "no network profile '%s' (%s)" % [profile, ", ".join(PackedStringArray(NetLoopback.PROFILES.keys()))]
+	if gameHost == null or gameHost.S == null or gameHost.S.fighters.size() != 2:
+		return "no one-on-one match to play"
+	if gameHost.lan != null:
+		return "the match is already played over a link"
+	var v2 = (gameHost.setup_used as Dictionary).get("v2")
+	if not (v2 is Array) or (v2 as Array).size() < 2 or not bool(v2[0]) or not bool(v2[1]):
+		return "the match has no v2 slots (setup \"v2\": [true, true]), which the AI driver needs"
+	for f in gameHost.S.fighters:
+		if f.ai != null:
+			return "the match has the sim's own AI on a slot: its AI flags must be off (the drivers play both)"
+	return ""
+
+
+## Online, the host (docs/net/plans/online-webrtc.md): its offer is made now, while its match is built; the link opens once the friend's
+## reply is pasted (replyOnline) and their game has connected. No discovery and no home-network address.
+func hostOnline(on: NetOnline, now: float) -> void:
+	local = 0
+	hubSlot = 0
+	args["lan-host"] = ""
+	online = on
+	online.start(now)
+
+
+## Online, the joiner: nothing is made or sent until the host's code is pasted (joinOnline).
+func findOnline(on: NetOnline) -> void:
+	local = 1
+	hubSlot = 0 if two else 1
+	online = on
+
+
+## The joiner's paste of the host's code. False if it isn't taken (pasteWhy says why).
+func joinOnline(text: String, now: float) -> bool:
+	if online == null or not online.takeOffer(text, now):
+		return false
+	args["lan-join"] = ""
+	return true
+
+
+## The host's paste of the friend's reply. False if it isn't taken (pasteWhy says why).
+func replyOnline(text: String, now: float) -> bool:
+	return online != null and online.takeReply(text, now)
+
+
+## Why the last paste wasn't taken: code_bad, code_kind, version or code_old; "" when it was.
+func pasteWhy() -> String:
+	return online.pasteWhy if online != null else ""
+
+
+## The code swap's frame, until its link is open and the game link has it.
+func _swap(now: float) -> void:
+	if online != null and net == null and not _cancelled:
+		online.poll(now)
+
+
+## The states of the code swap (UI's cards): online_making (asking for this computer's internet address), online_host_code and
+## online_join_reply (this side's code, to send), online_connecting, or failed with no_webrtc, no_internet or no_route. "off" while the
+## joiner's paste box waits. The code is in the state for the card only: never in the log or the state log.
+func _onlineState() -> Dictionary:
+	match online.state:
+		"failed":
+			return {"state": "failed", "reason": online.why}
+		"making":
+			return {"state": "online_making"}
+		"code":
+			return {"state": "online_host_code" if local == 0 else "online_join_reply", "code": online.code}
+		"connecting", "open":
+			return {"state": "online_connecting"}
+	if failed != "":
+		return {"state": "failed", "reason": "no_route"}
+	return {"state": "off"}
 
 
 ## UI's Join card: look for games on the home network (join_looking, with the list).
@@ -754,6 +930,7 @@ func join(code: String) -> bool:
 ## The menus' frame, before there is a match to tick: a host's link, discovery, and the state for UI.
 func poll(now: float) -> void:
 	_adoptDone()
+	_swap(now)
 	_listen()
 	_discover(now)
 	_afterMatch(now)
@@ -766,8 +943,10 @@ func poll(now: float) -> void:
 ## idle() while the card is up. A game that ticks has opened it on its first tick already, as before; a port that won't open is "failed",
 ## "port" on the card, as before.
 func _listen() -> void:
-	if not listenEarly or net != null or failed != "" or _cancelled or local != 0 or disc == null or not args.has("lan-host"):
+	if not listenEarly or net != null or failed != "" or _cancelled or local != 0 or (disc == null and online == null) or not args.has("lan-host"):
 		return
+	if online != null and not online.isOpen():
+		return   # online: the link opens when the friend's game has connected
 	if _adoptPending or _rematchPending or gameHost == null or gameHost.get("lan") != self:
 		return
 	_open()
@@ -778,15 +957,27 @@ func begun() -> bool:
 	return net != null and net.session != null and net.session.frame > 0
 
 
+## How far the game's build of a match has got, 0 to 1 (buildProgressFn), or -1 when it can't say.
+func _buildProgress() -> float:
+	return float(buildProgressFn.call()) if buildProgressFn.is_valid() else -1.0
+
+
+## A share 0 to 1 as a percent in steps of 5 (so the cards and the state change at most 20 times a build), or -1 for one below 0.
+static func _pct(x: float) -> int:
+	return -1 if x < 0.0 else int(floor(clampf(x, 0.0, 1.0) * 20.0)) * 5
+
+
 ## A joining PC's frame while its game's ticks don't go through this yet (NetLanLink, until the host's match is built here): the call,
 ## the handshake up to the host's offer and the warning, and the states. No tick of the sim runs here.
 func pump(now: float) -> void:
 	_adoptDone()
-	if net == null and failed == "" and not _cancelled and args.has("lan-join"):
+	_swap(now)
+	if net == null and failed == "" and not _cancelled and args.has("lan-join") and (online == null or online.isOpen()):
 		_open()
 	if net != null and net.session == null and not _cancelled and not _noAnswer:
 		_gate()
 		_keepCalling(now)
+		net.hs.building = _buildProgress() if _adoptPending else -1.0   # said to the host once a second while this PC builds its match
 		net.frame(now, FOREVER)
 	_discover(now)
 	_giveUp(now)
@@ -920,6 +1111,8 @@ func accept_warning() -> void:
 
 func cancel() -> void:
 	_cancelled = true
+	if online != null and net == null:
+		online.close()
 	if disc != null:
 		disc.hosting = false
 		disc.finding = false
@@ -954,6 +1147,8 @@ func report(tag: String = "", note: String = "") -> String:
 
 ## The match as a file (see the top). reason: over, pause, quit, report, test. Returns the file's name, or "".
 func save(reason: String) -> String:
+	if saveOff:
+		return ""
 	if net == null or net.session == null or gameHost.S == null:
 		return ""
 	var sess: NetSession = net.session

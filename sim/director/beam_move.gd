@@ -31,6 +31,7 @@ const CAPPED: int = 64
 static var _force: int = -1   # tools: -1 the data's switch, 0 off, 1 on
 static var _strikeForce: int = -1   # tools: the plain hold's stages, as _force
 static var _aiForce: int = -1       # tools: the computer through this move, as _force
+static var _stickOnlyForce: int = -1   # tools: stickOnly, as _force
 
 
 static func setForce(v: int) -> void:
@@ -104,7 +105,56 @@ static func holding(S: SimState, f, held: int, dt: float) -> void:
 	var c: Dictionary = cfg()
 	if _g(f, M_COUNT) <= 0:
 		began(S, f)
-	_climb(S, f, held, dt, c.stageTicks, c.price, float(c.topDrainPerSec))
+	_climb(S, f, held, dt, c.stageTicks, _prices(f), 0.0 if _lastStand(f) else float(c.topDrainPerSec))   # (the last stand's window: each stage's price less the cover, so it can climb to its top, and no drain at the top, so the free beam costs its price less the cover and no more)
+
+
+## The last stand's free signature, the stick's under stickOnly (Game Design, rulings-2026-12-20 section 7): while the last stand's 20 s are
+## open (SimFighter.sigFree), the first beam released at the top stage the fighter's ladder allows is the free one: its price covered up to
+## ownMove.lastStandCover (45 ki, the old press's), and no cooldown bars it. One beam: it closes the window (lastStandUse). A beam released
+## below its top pays its stage as usual and keeps the free one. The computer's last stand uses the same hold.
+static func _lastStand(f) -> bool:
+	return stickOnly() and SimFighter.sigFree(f)
+
+
+static func _cover() -> float:
+	return float(cfg().get("lastStandCover", 45.0))
+
+
+## The climb's prices: in the window each stage's less the cover (so it can reach its top), else each stage's.
+static func _prices(f) -> Array:
+	var p: Array = cfg().price
+	if not _lastStand(f):
+		return p
+	var out: Array = []
+	for v in p:
+		out.append(maxf(0.0, float(v) - _cover()))
+	return out
+
+
+## A fired stage's price: the free top's less the cover, any other its own.
+static func _priceOf(f, st: int) -> float:
+	var v: float = float(cfg().price[st - 1])
+	return maxf(0.0, v - _cover()) if _freeTop(f, st) else v
+
+
+static func _freeTop(f, st: int) -> bool:
+	return _lastStand(f) and st >= _g(f, M_COUNT)
+
+
+## A fired beam's word on its beam_stage cue (its source; a cue, nothing hashed): "free" for the last stand's free top, "top" for any
+## other beam at the top stage its ladder allows (a full beam: UI's beat 6 is met by one, rulings-2026-12-20 section 7), "" below it.
+static func _how(f, st: int) -> String:
+	if _freeTop(f, st):
+		return "free"
+	return "top" if st >= stageCount(f) else ""
+
+
+## Pays a fired stage: its price; the last stand's free top its price less the cover, and the window closes.
+static func _pay(S: SimState, f, st: int) -> void:
+	var free: bool = _freeTop(f, st)
+	f.ki = maxf(0.0, f.ki - _priceOf(f, st))
+	if free:
+		SimFighter.lastStandUse(S, f)
 
 
 ## The ladder, for a beam's hold or a plain one: stage by the clock (ticks), no higher than he can pay (prices), the top's price (drain a second).
@@ -150,6 +200,18 @@ static func fullNow(f) -> bool:
 
 # ---- the computer through this move (beams-own-move-plan.md step 3; beams-third-play.md section 2) ---------------------------
 
+## The signature from the right stick only (Orb, 2026-11-01: beams from the right stick only; Game Design, rulings-2026-12-20.md section 5):
+## ownMove.stickOnly (section 7 too). RT + B is the plain B everywhere, with no refusal word (DirBrawl.isB; a signature that isn't the
+## stick's own beam starts as B's heavy, DirExchange._start), and the computer's signature is its stick hold to the top stage: where it
+## can't start the hold now it waits and starts it once it can (DirBeamSpace.aiLater, as under the trial), never the face press.
+static func stickOnly() -> bool:
+	return on() and (bool(cfg().get("stickOnly", false)) if _stickOnlyForce < 0 else _stickOnlyForce == 1)
+
+
+static func setStickOnlyForce(v: int) -> void:
+	_stickOnlyForce = v
+
+
 static func setAiForce(v: int) -> void:
 	_aiForce = v
 
@@ -170,7 +232,7 @@ static func aiStart(S: SimState, f, i) -> bool:
 	var lvName: String = DirAI.level if DirAI.level != "" else String(DirAI.skill().get("level", "medium"))
 	var n: int = stageCount(f)
 	var share: float = float(cfg().get("aiStage", {}).get(lvName, 1.0))
-	_s(f, M_AIT, clampi(int(SimMathx.jround(float(n) * share)), 1, n))
+	_s(f, M_AIT, n if stickOnly() else clampi(int(SimMathx.jround(float(n) * share)), 1, n))   # (stickOnly: the signature is the top stage)
 	if DirBeamSpace.on() and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > DirBeamSpace.reach(_g(f, M_AIT)):
 		_s(f, M_AIT, 0)
 		return false   # the trial: the computer doesn't fire past its stage's reach
@@ -301,7 +363,7 @@ static func tryFire(S: SimState, f) -> bool:
 		return true
 	if S.game.ko != null or not freeLong(S, D):
 		return false   # the lit hand holds a little longer
-	if f.ki < float(cfg().price[st - 1]):
+	if f.ki < _priceOf(f, st):
 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
 		f.beamCharge = null
 		lost(f)
@@ -320,7 +382,8 @@ static func tryFire(S: SimState, f) -> bool:
 	if r != DirExchange.STARTED:
 		return false
 	DirBeamAim.bind(S, f, DirBrawl.exOf(S))   # the throw is this beam's
-	f.ki = maxf(0.0, f.ki - float(cfg().price[st - 1]))   # its stage's price, paid as it goes
+	var how: String = _how(f, st)
+	_pay(S, f, st)   # its stage's price, paid as it goes (or the last stand's free top)
 	if f.ai != null:
 		f.sigReadyT = S.T + DirBeam.sigCooldown(f)   # the computer's pacing reads its signature wait: its own choice, not the move's
 	_s(f, M_FIRED, st)
@@ -328,7 +391,7 @@ static func tryFire(S: SimState, f) -> bool:
 	_s(f, M_PEND, 0)
 	_s(f, M_COUNT, 0)
 	_s(f, M_STAGE, 0)
-	SimFx.cue(S, f, "beam_stage", str(st), "")
+	SimFx.cue(S, f, "beam_stage", str(st), how)
 	DirBeamPlay.fromStick(S, f, held)   # the hold was its charge: it fires after releaseTell
 	return true
 
@@ -343,14 +406,14 @@ static func dropsOnPress(S: SimState, f) -> bool:
 	if DirBrawl._now(S) <= _g(f, M_PAT) - 1:
 		return false
 	var i = f.input
-	return i.light or i.heavy or i.sig or i.special > 0 or i.guardPress or i.dodge or i.powerPress or i.rsStart or i.context or i.transform or i.escape
+	return i.light or i.heavy or i.sig or i.special > 0 or i.guardPress or i.dodge or i.powerPress or i.rsStart or i.context or i.transform
 
 
 ## The beam in space (brief 2 trial): the release fires after releaseTell from the release, or is refused at once with a word. No wait.
 static func _spaceFire(S: SimState, f, st: int) -> bool:
 	if DirBrawl._now(S) - (_g(f, M_PAT) - 1) < int(DirBeamPlay.frontCfg().releaseTell):
 		return false   # the lit hand: the tell
-	if S.game.ko != null or f.ki < float(cfg().price[st - 1]):
+	if S.game.ko != null or f.ki < _priceOf(f, st):
 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
 		f.beamCharge = null
 		lost(f)
@@ -364,14 +427,15 @@ static func _spaceFire(S: SimState, f, st: int) -> bool:
 			f.beamCharge = null
 			lost(f)
 			return true
-	f.ki = maxf(0.0, f.ki - float(cfg().price[st - 1]))
+	var how: String = _how(f, st)
+	_pay(S, f, st)
 	_s(f, M_FIRED, st)
 	_s(f, M_PEND, 0)
 	_s(f, M_COUNT, 0)
 	_s(f, M_STAGE, 0)
 	if f.ai != null:
 		f.sigReadyT = S.T + DirBeam.sigCooldown(f)
-	SimFx.cue(S, f, "beam_stage", str(st), "")
+	SimFx.cue(S, f, "beam_stage", str(st), how)
 	f.beamCharge = null
 	DirBeamSpace.plant(S, f, st)
 	DirBeamSpace.fire(S, f, st)

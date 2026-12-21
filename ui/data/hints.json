@@ -18,7 +18,6 @@
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     },
@@ -36,7 +35,6 @@
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     },
@@ -54,7 +52,6 @@
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     },
@@ -72,7 +69,6 @@
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     },
@@ -90,7 +86,6 @@
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     },
@@ -103,7 +98,6 @@
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
         { "action": "context", "label": "Action" },
-        { "action": "escape", "label": "Escape" },
         { "action": "transform", "label": "Transform", "only_when_avail": true }
       ]
     }

@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "_note": "The find maker's dials (render/vfx/look/find_maker.gd; docs/vfx/finds.md). `reach` 0 is the shortest story's find, 1 the longest; Game Design's table by story length (G3) will set the reach. tierAt: the reach at which a tier of catalogue entries opens. batch2At: at which the second batch's entries (marked batch 2 in the catalogue) open. widthLow/High: how far a slider may stray from its default toward its ends. layers: how many a find has. rareLean: how much a rarer open entry is favoured.",
+ "tierAt": {
+  "common": 0,
+  "rare": 0.2,
+  "exotic": 0.45,
+  "mythic": 0.75
+ },
+ "batch2At": 0.6,
+ "widthLow": 0.3,
+ "widthHigh": 1.0,
+ "layers": {
+  "minLow": 2,
+  "minHigh": 2,
+  "minHighAt": 0.3,
+  "maxLow": 2,
+  "maxHigh": 5
+ },
+ "rareLean": 1.2,
+ "powerMin": 0.55,
+ "dampChance": 0.6,
+ "damp": 0.3,
+ "trailHigh": 0.8,
+ "tries": 40
+}

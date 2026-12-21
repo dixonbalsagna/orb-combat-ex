@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-look-find",
+  "title": "find maker dials (version 1)",
+  "description": "data/look/find.json: the find maker's reach dial (docs/vfx/finds.md). Presentation only. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "required": [
+    "version",
+    "tierAt",
+    "batch2At",
+    "widthLow",
+    "widthHigh",
+    "layers",
+    "rareLean",
+    "powerMin",
+    "dampChance",
+    "damp",
+    "trailHigh",
+    "tries"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "tierAt": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "common",
+        "rare",
+        "exotic",
+        "mythic"
+      ],
+      "properties": {
+        "common": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "exotic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "mythic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "batch2At": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "widthLow": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "widthHigh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "layers": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "minLow",
+        "minHigh",
+        "minHighAt",
+        "maxLow",
+        "maxHigh"
+      ],
+      "properties": {
+        "minLow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "minHigh": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "minHighAt": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "maxLow": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        },
+        "maxHigh": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5
+        }
+      }
+    },
+    "rareLean": {
+      "type": "number",
+      "minimum": 0
+    },
+    "powerMin": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "dampChance": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "damp": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "trailHigh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "tries": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+    }
+  }
+}

@@ -1,0 +1,348 @@
+diff --git a/docs/controls/target-actions.md b/docs/controls/target-actions.md
+index 45a00b01..6da17043 100644
+--- a/docs/controls/target-actions.md
++++ b/docs/controls/target-actions.md
+@@ -54,12 +54,12 @@ Orb, 2026-12-19; Game Design, rulings sections 8.2 and 9.7.
+ | `taunt_1` | D-pad left | 1 | 8 | 5 | Left arrow | `SimIntent.taunt` 1 |
+ | `taunt_2` | D-pad right | 2 | 9 | 6 | Right arrow | 2 |
+ | `taunt_3` | D-pad down | 3 | 0 | Backquote | Down arrow | 3 |
+-| `partner_view` | D-pad up | 4 | 7 | X | Up arrow | never in the record |
++| `partner_view` | D-pad up | 4 | 7 | X | Up arrow | the ring's 6 and 7 with the rings on, else never in the record |
+ 
+ - Data: `tauntBindings` and `viewBindings`. A pad that strikes on the D-pad uses Back held and a direction. The left-handed swap puts them on the face buttons.
+ - **A taunt is an edge, `SimIntent.taunt` 1 to 3.** On the record it travels as `special` 4 to 6, and `unpack` gives it back as `taunt` with `special` 0, so nothing that reads `special` sees one. It takes no armed stance and works with the right stick off.
+ - **Up is a tap or a short hold** (the hold line is `tapHold.holdStart`): let go sooner and it is a tap; reach the line and it is one `hold`. The host takes them with `SimInputHub.take_view_events()` for the camera. They are not on the record, so nothing in the sim can read them and the other machine never sees them. This hand-off serves the partner strip.
+-- **Owed to the ring work (rulings-2026-12-19 section 9.7, which replaced 9.6 here):** Up now swings and locks the ring, which is sim state, so its tap and hold must also reach the record for rollback. That is not built: `partnerRing` in `docs/controls/ask-simulation-record.md`.
++- **The ring (rulings-2026-12-19 section 9.7):** with `data/fight/rings.json` `enabled` on, the same tap and hold also go into the record, as `targetCmd` 6 (swing the ring toward the partner) and 7 (toggle the lock), for rollback and the other machine. A target command on the same tick wins the field. Only a match with rings reads them; with the data off, nothing changes. No on-screen hint yet: the split picture and rings step 2 come first.
+ 
+ ## Escape is no button
+ 
+diff --git a/sim/input/input_data.gd b/sim/input/input_data.gd
+index 9e561749..fde1e563 100644
+--- a/sim/input/input_data.gd
++++ b/sim/input/input_data.gd
+@@ -343,12 +343,21 @@ static func partner_view_on() -> bool:
+ 	return bool(t(["switches", "partnerView"], false))
+ 
+ 
++## Up swings the ring (rulings-2026-12-19 section 9.7; sim/core/rings.gd): while the data's rings are on (data/fight/rings.json "enabled"), D-pad Up's tap and hold go into the record as
++## targetCmd 6 and 7, which only a match with rings reads. The second word is the right stick's, so it needs that switch too. Off, every preset and record is what it was.
++static var ringsForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (call invalidate() after)
++
++
++static func rings_on() -> bool:
++	return right_stick_on() and (SimRings.enabled() if ringsForce < 0 else ringsForce == 1)
++
++
+ ## A preset with its `tauntBindings` and `viewBindings` joined while their switches are on, as `_with_target` does.
+ static func _with_dpad(p: Dictionary) -> Dictionary:
+ 	var keys: Array = []
+ 	if dpad_taunts_on() and p.has("tauntBindings"):
+ 		keys.append("tauntBindings")
+-	if partner_view_on() and p.has("viewBindings"):
++	if (partner_view_on() or rings_on()) and p.has("viewBindings"):
+ 		keys.append("viewBindings")
+ 	if keys.is_empty():
+ 		return p
+diff --git a/sim/input/intent.gd b/sim/input/intent.gd
+index e508a7de..1068b87b 100644
+--- a/sim/input/intent.gd
++++ b/sim/input/intent.gd
+@@ -25,6 +25,8 @@ const TARGET_NEXT: int = 2
+ const TARGET_PARTNER: int = 3
+ const TARGET_CALL: int = 4
+ const TARGET_NEAREST: int = 5
++const RING_TAP: int = 6      # D-pad Up tapped: swing the ring toward the partner once (SimRings.CMD_TAP)
++const RING_LOCK: int = 7     # ... held to the hold line: the ring's lock toggles (SimRings.CMD_LOCK)
+ ## The record's `special` values 4, 5 and 6 are taunts 1, 2 and 3: pack() writes `taunt` there when no special is pressed and unpack() gives it back as `taunt`, so nothing that reads `special` sees one.
+ const SPECIAL_TAUNT_1: int = 4
+ 
+@@ -74,7 +76,7 @@ var rsAim: int = 0           # the stick's sector now, 0 to 31 (the beam's sweep
+ var rsLag: int = 0           # 0 to 15: ticks the oldest strike edge waited, because the sim was frozen
+ var brace: bool = false      # edge: LB and a left flick set a read (the old v2 read, on the left thumb)
+ var braceDir: int = 0        # which read: 1 up (his heavy), 2 down (his flurry), 3 and 4 the two sides (his grab / his shot, by facing)
+-var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call
++var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call; 6 and 7 are Up's ring commands (RING_*), sent only when no target command is
+ var targetManual: bool = false   # held (bit 30): auto-targeting is off for this player. Reserved for the stick clicks: nothing writes it yet, and the sim reads nothing of either
+ var dodgeHeld: bool = false  # held: the dodge control (LT) is physically down this tick (switches.dodgeHeld, off); the flight strike's take-back needs LT still held at the face press (Game Design, playable-build.md section 1)
+ # Today's fields, until I3:
+diff --git a/sim/input/layout.gd b/sim/input/layout.gd
+index 36801e2b..75b31ae8 100644
+--- a/sim/input/layout.gd
++++ b/sim/input/layout.gd
+@@ -111,7 +111,7 @@ var _left: SimLeftHand
+ ## held in `_tedge` until a step takes it and read by the hub as `target_edges` after build(). Nothing in the layout or the code that reads it knows which control it was: the binding is data.
+ const TARGET_ACTIONS: Array = ["target_prev", "target_next", "target_partner", "target_call", "target_nearest", "target_auto"]   # the first five are the record's commands 1 to 5 in this order; the last flips a setting the hub holds
+ const TAUNT_ACTIONS: Array = ["taunt_1", "taunt_2", "taunt_3"]   # SimIntent.taunt 1, 2 and 3
+-const VIEW_ACTION: String = "partner_view"   # D-pad Up: the camera's, never on the record. A tap and a short hold, told apart at the hold line (hold_start)
++const VIEW_ACTION: String = "partner_view"   # D-pad Up. A tap and a short hold, told apart at the hold line (hold_start): the camera's (switches.partnerView, never on the record) and, with the rings on, the ring's (on the record)
+ var view_events: Array = []        # "tap" and "hold" not yet taken (take_view)
+ var _view_t0: Dictionary = {}      # the control carrying the view press -> the tick it went down, or -1 once its hold is sent
+ var _click_chord: Array = []       # [a, b]: two clicks that together are target_auto (switches.targetClicks); a single action on either waits chordWindow ticks for the other
+@@ -380,6 +380,14 @@ func _action_down(c: String, action: String) -> void:
+ 		_tedge[action] = true
+ 
+ 
++## Up let go short of the hold line ("tap") or reaching it ("hold"): the camera's event while the partner view is on, and the ring's edge, kept for the record until a step takes it, while the rings are on.
++func _view(kind: String) -> void:
++	if SimInputData.partner_view_on():
++		view_events.append(kind)
++	if SimInputData.rings_on():
++		_tedge["ring_" + kind] = true
++
++
+ ## The view presses of this pad or keyboard since the last call ("tap", "hold"). They are the camera's: never in the record.
+ func take_view() -> Array:
+ 	var out: Array = view_events
+@@ -685,7 +693,7 @@ func _real_release(c: String) -> void:
+ 		_click_send(c)   # a quick click: no wait left to make
+ 	if _view_t0.has(c):
+ 		if int(_view_t0[c]) >= 0:
+-			view_events.append("tap")   # let go short of the hold line
++			_view("tap")   # let go short of the hold line
+ 		_view_t0.erase(c)
+ 	if _target_mods.has(c):
+ 		target_mod_used = false
+@@ -1025,7 +1033,7 @@ func build() -> SimIntent:
+ 			_click_send(c)
+ 	for c in _view_t0:
+ 		if int(_view_t0[c]) >= 0 and tick - int(_view_t0[c]) >= hold_start:
+-			view_events.append("hold")
++			_view("hold")
+ 			_view_t0[c] = -1   # sent: its release is nothing
+ 	var i := SimIntent.new()
+ 	# Move: a pad stick through the dead zone and the per-axis gate; keys as +-1, as the keyboard always was.
+@@ -1184,6 +1192,11 @@ func build() -> SimIntent:
+ 			target_edges.append(a)
+ 	if SimInputData.right_stick_on() and not target_edges.is_empty() and target_edges[0] != "target_auto":   # the command rides the second word, which is the right stick's: with it off the record is what it always was
+ 		i.targetCmd = TARGET_ACTIONS.find(target_edges[0]) + SimIntent.TARGET_PREV   # two on one tick: the first in TARGET_ACTIONS order (auto is last and is no command)
++	if i.targetCmd == 0 and SimInputData.rings_on():   # a target command wins the field; a hold wins over a tap still waiting
++		if _tedge.has("ring_hold"):
++			i.targetCmd = SimIntent.RING_LOCK
++		elif _tedge.has("ring_tap"):
++			i.targetCmd = SimIntent.RING_TAP
+ 	for k in range(TAUNT_ACTIONS.size()):   # a taunt is no attack: it takes no armed stance and no waited count; two on one tick are the first
+ 		if _tedge.has(TAUNT_ACTIONS[k]):
+ 			i.taunt = k + 1
+diff --git a/sim/input/test/ring_up_test.gd b/sim/input/test/ring_up_test.gd
+new file mode 100644
+index 00000000..64299a34
+--- /dev/null
++++ b/sim/input/test/ring_up_test.gd
+@@ -0,0 +1,216 @@
++extends SceneTree
++## Headless checks for D-pad Up on the ring (docs/controls/target-actions.md; rulings-2026-12-19 section 9.7; sim/core/rings.gd): with the data's rings on, Up's tap goes into the record as targetCmd 6 and its
++## hold as 7, from a pad, a pad that strikes with the D-pad (Back and Up) and the keyboards, for either player; with them off the record is what it was. Then the real hub into a two-fight match with the rings on:
++## a hold toggles that player's lock and no other's, the rings part with both unlocked and apart, and a tap with the partner locked starts the rejoin. From the repo root:
++##   godot --headless --path . --script res://sim/input/test/ring_up_test.gd
++## Exit 0 if every check passes.
++
++var fails: int = 0
++var checks: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++		print("FAIL  ", what)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	SimInputData.pin_switches_off()
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	sw["rightStick"] = true
++	SimInputData.timing["switches"] = sw
++	_rings(0)
++	_off()
++	_rings(1)
++	_record()
++	_match()
++	_rings(-1)
++	SimInputData.pin_switches_off()
++	print("ring_up_test: %d checks, %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
++
++
++func _rings(v: int) -> void:
++	SimInputData.ringsForce = v
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++
++
++func _hold_ticks() -> int:
++	return SimInputData.ti(["tapHold", "holdStart"], 12)
++
++
++## A hub with the given seats' pads claimed (or the keyboards, `kb`), `no_rs`: pads with no right stick, so the D-pad strikes.
++func _hub(two: bool, kb: bool, no_rs: bool = false) -> SimInputHub:
++	var hub := SimInputHub.new()
++	hub.set_humans(true, two)
++	if not kb:
++		for d in range(2 if two else 1):
++			hub.pad_button(d, "back", true)
++			hub.pad_button(d, "back", false)
++			if no_rs:
++				hub.set_pad_has_right_stick(d, false)
++		for s in range(2):
++			hub.intent(s)
++		hub.consumed()
++	return hub
++
++
++## Presses the controls for `held` ticks in a stream of `ticks`, stepping the hub as a sim that takes every tick. Returns the non-zero commands by seat: [[tick, cmd], ...].
++func _cmds(hub: SimInputHub, press: Callable, held: int, ticks: int = 40) -> Array:
++	var out: Array = [[], []]
++	for t in range(ticks):
++		if t == 2:
++			press.call(true)
++		if t == 2 + held:
++			press.call(false)
++		for s in range(2):
++			var i: SimIntent = hub.intent(s)
++			if i.targetCmd != 0:
++				out[s].append([t, i.targetCmd])
++		hub.consumed()
++	return out
++
++
++func _just(got: Array, cmd: int) -> bool:
++	return got.size() == 1 and int(got[0][1]) == cmd
++
++
++func _pad(hub: SimInputHub, dev: int, name: String = "dpad_up") -> Callable:
++	return func(d: bool): hub.pad_button(dev, name, d)
++
++
++func _keys(hub: SimInputHub, code: String) -> Callable:
++	return func(d: bool): hub.key(code, d)
++
++
++## Off: Up's press writes nothing, and the two words are the ones of a run with no press at all.
++func _off() -> void:
++	for held in [3, 40]:
++		var words: Array = []
++		for press in [false, true]:
++			var hub := _hub(false, false)
++			var run: Array = []
++			for t in range(60):
++				if press and t == 2:
++					hub.pad_button(0, "dpad_up", true)
++				if press and t == 2 + held:
++					hub.pad_button(0, "dpad_up", false)
++				var i: SimIntent = hub.intent(0)
++				run.append([SimIntent.pack(i), SimIntent.pack2(i)])
++				hub.consumed()
++			words.append(run)
++		ok(words[0] == words[1], "off: D-pad Up %s writes nothing: the record is that of no press" % ("tapped" if held == 3 else "held"))
++
++
++func _record() -> void:
++	var hs: int = _hold_ticks()
++	for dev in range(2):
++		var hub := _hub(true, false)
++		var tap: Array = _cmds(hub, _pad(hub, dev), 3)
++		ok(_just(tap[dev], SimIntent.RING_TAP) and int(tap[dev][0][0]) == 5 and tap[1 - dev].is_empty(), "pad %d: a tap of Up is one tick of 6, on its release, for that player alone: %s" % [dev + 1, str(tap)])
++		var hold: Array = _cmds(hub, _pad(hub, dev), 40, 60)
++		ok(_just(hold[dev], SimIntent.RING_LOCK) and int(hold[dev][0][0]) >= 2 + hs - 1 and int(hold[dev][0][0]) <= 2 + hs + 1 and hold[1 - dev].is_empty(), "pad %d: a hold of Up is one tick of 7 at the hold line (%d), and its release is nothing: %s" % [dev + 1, hs, str(hold)])
++	var short: SimInputHub = _hub(false, false)
++	var edge: Array = _cmds(short, _pad(short, 0), hs - 2)
++	ok(_just(edge[0], SimIntent.RING_TAP), "a press let go just short of the line is still a tap: %s" % str(edge[0]))
++	var mirror: SimInputHub = _hub(false, false, true)
++	var plain: Array = _cmds(mirror, _pad(mirror, 0), 3)
++	ok(plain[0].is_empty(), "a pad that strikes with the D-pad: Up alone is a strike, not the ring: %s" % str(plain[0]))
++	mirror.pad_button(0, "back", true)
++	var chord: Array = _cmds(mirror, _pad(mirror, 0), 3)
++	mirror.pad_button(0, "back", false)
++	ok(_just(chord[0], SimIntent.RING_TAP), "a pad that strikes with the D-pad: Back and Up tapped is the ring's tap: %s" % str(chord[0]))
++	for row in [["keyboard alone", false, 0, "Digit4"], ["shared keyboard, player one", true, 0, "KeyX"], ["shared keyboard, player two", true, 1, "ArrowUp"]]:
++		var hub := _hub(row[1], true)
++		var tap: Array = _cmds(hub, _keys(hub, row[3]), 3)
++		var hold: Array = _cmds(hub, _keys(hub, row[3]), 40, 60)
++		ok(_just(tap[row[2]], SimIntent.RING_TAP) and _just(hold[row[2]], SimIntent.RING_LOCK), "%s: %s tapped is 6, held is 7: %s %s" % [row[0], row[3], str(tap), str(hold)])
++	# a command waits for a step that takes it, and goes once
++	var frozen: SimInputHub = _hub(false, false)
++	frozen.pad_button(0, "dpad_up", true)
++	frozen.intent(0)
++	frozen.pad_button(0, "dpad_up", false)
++	var waiting: Array = [frozen.intent(0).targetCmd, frozen.intent(0).targetCmd]
++	frozen.consumed()
++	waiting.append(frozen.intent(0).targetCmd)
++	ok(waiting == [SimIntent.RING_TAP, SimIntent.RING_TAP, 0], "a tap made while no step takes it waits, and goes once: %s" % str(waiting))
++	# the record carries both, and a predicted tick carries neither
++	for cmd in [SimIntent.RING_TAP, SimIntent.RING_LOCK]:
++		var i := SimIntent.new()
++		i.targetCmd = cmd
++		var w: int = SimIntent.pack2(i)
++		var j := SimIntent.new()
++		SimIntent.unpack2(w, j)
++		ok(j.targetCmd == cmd and (NetSession.predictWord(w) >> 27) & 7 == 0, "the record: %d survives the second word, and prediction does not repeat it" % cmd)
++	# a target command wins the field
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	sw["targetActions"] = true
++	sw["targetClicks"] = true
++	_rings(1)
++	var both: SimInputHub = _hub(false, false)
++	both.pad_button(0, "dpad_up", true)
++	both.intent(0)
++	both.consumed()
++	both.pad_button(0, "dpad_up", false)
++	both.pad_button(0, "r3", true)
++	both.pad_button(0, "r3", false)
++	var won: int = both.intent(0).targetCmd
++	ok(won == SimIntent.TARGET_NEAREST, "a target command (R3, the nearest) on the same tick as Up wins the field (%d)" % won)
++	sw["targetActions"] = false
++	sw["targetClicks"] = false
++	_rings(1)
++
++
++func _tick(S: SimState, hub: SimInputHub) -> void:
++	var a: SimIntent = hub.intent(0)
++	var b: SimIntent = hub.intent(1)
++	if SimCore.step(S, [a, null, b, null]):   # two fights: the players are slots 0 and 2
++		hub.consumed()
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++func _press(S: SimState, hub: SimInputHub, dev: int, held: int) -> void:
++	hub.pad_button(dev, "dpad_up", true)
++	for t in range(held):
++		_tick(S, hub)
++	hub.pad_button(dev, "dpad_up", false)
++	for t in range(3):
++		_tick(S, hub)
++
++
++func _match() -> void:
++	var hub := _hub(true, false)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": true, "p3": false, "p4": true}, {"intro": false, "fights": 2, "cross": true, "horde": false, "rings": true})
++	if S.stage == null or not S.ringsOn:
++		ok(false, "match: two fights with the rings on (stage %s, ringsOn %s)" % [str(S.stage != null), str(S.ringsOn)])
++		return
++	for t in range(10):
++		_tick(S, hub)
++	var st = S.stage
++	ok(bool(st.locks[0]) and bool(st.locks[1]), "match: both locks on at the start")
++	_press(S, hub, 0, 3)
++	ok(bool(st.locks[0]) and bool(st.locks[1]) and not st.split, "match: a tap with one shared ring changes nothing")
++	_press(S, hub, 1, 20)
++	ok(bool(st.locks[0]) and not bool(st.locks[1]), "match: player two's hold turns their own lock off, and no other (%s %s)" % [str(st.locks[0]), str(st.locks[1])])
++	_press(S, hub, 0, 20)
++	ok(not bool(st.locks[0]) and not bool(st.locks[1]), "match: player one's hold turns theirs off")
++	# the fights put apart, as rings_check does: the rings part
++	var fs: Array = S.stage.fights[1].fighters
++	var d: float = SimWrap.sdx(fs[0].x, SimWrap.wrap(S.fighters[0].x + SimConst.NC * SimConst.COL * 0.25))
++	for f in fs:
++		f.x = SimWrap.wrap(f.x + d)
++	for t in range(5):
++		_tick(S, hub)
++	ok(st.split, "match: with both unlocked and apart, the rings part")
++	_press(S, hub, 1, 20)
++	ok(bool(st.locks[1]), "match: player two holds again and is locked again")
++	var before: int = st.merged
++	_press(S, hub, 0, 3)
++	ok(st.rejoining == 0 or st.merged > before or not st.split, "match: player one's tap with the partner locked starts the rejoin (rejoining %d, split %s)" % [st.rejoining, str(st.split)])
++	SimCore.dispose(S)

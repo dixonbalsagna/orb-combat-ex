@@ -90,7 +90,6 @@ func _cases() -> void:
 	_run("brace button (L3), stick up held", 80.0, [[-3, "ls", "", 0.0, 1.0]], _tap("l3"))
 	_run("vanish: LB + LT together", 80.0, [], [[0, "b", "lb", true], [0, "t", "lt", 1.0], [8, "b", "lb", false], [8, "t", "lt", 0.0]])
 	_run("vanish: LB + LT together, stick right", 80.0, [[-2, "ls", "", 1.0, 0.0]], [[0, "b", "lb", true], [0, "t", "lt", 1.0], [8, "b", "lb", false], [8, "t", "lt", 0.0]])
-	_run("escape (R3)", 80.0, [], _tap("r3"))
 	_run("transform chord (LT + RT)", 80.0, [], [[0, "t", "lt", 1.0], [0, "t", "rt", 1.0], [8, "t", "lt", 0.0], [8, "t", "rt", 0.0]])
 	_run("mode toggle (RB tap)", 80.0, [], _tap("rb"))
 	_run("power (RT held 40)", 80.0, [], _trig("rt", 0, 40))
@@ -193,7 +192,7 @@ func _run(name: String, dist: float, pre: Array, script: Array) -> void:
 		for r in hub.take_haptics():
 			rumble[String(r["kind"])] = true
 		if t >= 0:
-			for en in ["light", "heavy", "sig", "context", "dodge", "guardPress", "escape", "brace", "rsStart", "rsRelease", "rsCancel", "mode", "powerPress", "transform"]:
+			for en in ["light", "heavy", "sig", "context", "dodge", "guardPress", "brace", "rsStart", "rsRelease", "rsCancel", "mode", "powerPress", "transform"]:
 				if bool(i.get(en)):
 					edges[en] = true
 			if int(i.special) != 0:
@@ -420,8 +419,6 @@ func _soak() -> void:
 				counts["rsRelease"] = int(counts.get("rsRelease", 0)) + 1
 			if i.brace:
 				counts["brace"] = int(counts.get("brace", 0)) + 1
-			if i.escape:
-				counts["escape"] = int(counts.get("escape", 0)) + 1
 			for rq in hub.take_haptics():
 				counts["rumble_" + String(rq["kind"])] = int(counts.get("rumble_" + String(rq["kind"]), 0)) + 1
 			SimCore.step(S, [i, null])

@@ -1,0 +1,191 @@
+diff --git a/data/input/timing.json b/data/input/timing.json
+index 6007dc14..adc35995 100644
+--- a/data/input/timing.json
++++ b/data/input/timing.json
+@@ -56,7 +56,6 @@
+     "inertKnock": true,
+     "chargeLostCue": true,
+     "bNoBeam": true,
+-    "bNoBeamKeepRt": false,
+     "stallKeep": true,
+     "hapticImpact": true,
+     "hapticStages": true,
+diff --git a/docs/controls/b-no-beam.md b/docs/controls/b-no-beam.md
+index e4af3555..cf9212e5 100644
+--- a/docs/controls/b-no-beam.md
++++ b/docs/controls/b-no-beam.md
+@@ -6,7 +6,7 @@ Orb's rule of 2026-11-01: beams come only from the right stick (RB + the stick).
+ 
+ ## Retired on 2026-12-20: RT + B is the plain B
+ 
+-Game Design, `rulings-2026-12-20.md` section 5: **the signature is the stick's beam held to its top**, and `beam-answers.md`, "In the first playable": RT + B is the plain B, with no hint, until Orb picks what it becomes. So the interim below is over: `switches.bNoBeamKeepRt` is off in the data, and no press of B fires a beam in any layout. RT + right stick is not being built, so RT still makes the strike stick inert. Park: `docs/controls/pending/sig-off-face/`. The interim's code (`DirBrawl.noteRt`, `rtKeeps`) and the key are Encounter's and this file's to delete once nothing reads them. The computer's own signature is not a press of B here and is Encounter's.
++Game Design, `rulings-2026-12-20.md` section 5: **the signature is the stick's beam held to its top**, and `beam-answers.md`, "In the first playable": RT + B is the plain B, with no hint, until Orb picks what it becomes. So the interim below is over: no press of B fires a beam in any layout, and the key `switches.bNoBeamKeepRt` and its reader `SimInputData.b_no_beam_keep_rt` are deleted (the same landing as Encounter's removal of the RT window, `DirBrawl.noteRt` and `rtKeeps`; the key's value on the way there was false). RT + right stick is not being built, so RT still makes the strike stick inert. Park: `docs/controls/pending/sig-off-face/`. The interim's code (`DirBrawl.noteRt`, `rtKeeps`) went with Encounter's sig-off-face, and the key and its reader with Controls' `retire-keep-rt.patch`. The computer's own signature is not a press of B here and is Encounter's.
+ 
+ The sections below are the record of the interim.
+ 
+diff --git a/sim/input/input_data.gd b/sim/input/input_data.gd
+index 9e561749..2c330ecf 100644
+--- a/sim/input/input_data.gd
++++ b/sim/input/input_data.gd
+@@ -203,11 +203,6 @@ static func b_no_beam() -> bool:
+ 	return bool(t(["switches", "bNoBeam"], false))
+ 
+ 
+-## The interim of bNoBeam (the EP, 2026-11-08; Game Design's condition): RT + B is still the signature as a chord only, B within tapHold.holdStart ticks of RT's press, until RT + right stick is built, so the signature is never unreachable. A B during an RT channel is the heavy. Needs bNoBeam. switches.bNoBeamKeepRt, off.
+-static func b_no_beam_keep_rt() -> bool:
+-	return bool(t(["switches", "bNoBeamKeepRt"], false))
+-
+-
+ ## A right-stick push on a layer where the strike stick is inert (RT held, or LB + RB: strike.inertMasks) is told, once per push (docs/controls/inert-knock.md): the layout adds a refusal "charging" ("warding")
+ ## to its dropped list, so the hub knocks the pad once and UI can say "Charging". Needs rightStick and hapticRefused (the hub's refusal cues). switches.inertKnock, off.
+ static func inert_knock_on() -> bool:
+@@ -309,7 +304,7 @@ static func haptic_impact_on() -> bool:
+ ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
+ static func pin_switches_off() -> void:
+ 	var sw: Dictionary = timing.get("switches", {})
+-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "bNoBeamKeepRt", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView"]:
++	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView"]:
+ 		sw[k] = false
+ 	timing["switches"] = sw
+ 	clear_overrides()
+diff --git a/sim/input/test/b_no_beam_layouts_test.gd b/sim/input/test/b_no_beam_layouts_test.gd
+index 0ed7db03..4cf1d3f0 100644
+--- a/sim/input/test/b_no_beam_layouts_test.gd
++++ b/sim/input/test/b_no_beam_layouts_test.gd
+@@ -38,11 +38,13 @@ func _init() -> void:
+ 	print("scanned %d runs with the switch on" % runs)
+ 	_sample(leaks_on, "on")
+ 	_sw(false)
++	DirBeamMove.setStickOnlyForce(0)   # the control is the old face signature: Encounter's stickOnly (RT + B is the plain B, whatever bNoBeam says) is off for it
+ 	runs = 0
+ 	var leaks_off: Array = _scan()
+ 	ok(leaks_off.size() >= 1, "off (the control): the same scan finds beams from B (%d found, e.g. %s), so it can tell" % [leaks_off.size(), str(leaks_off.slice(0, 3))])
+ 	print("scanned %d runs with the switch off: %d beams from B (%s)" % [runs, leaks_off.size(), str(leaks_off.slice(0, 12))])
+ 	_sample(leaks_off, "off")
++	DirBeamMove.setStickOnlyForce(-1)
+ 	DirZip.fsCfg()["enabled"] = zip_fs0
+ 	SimInputData.pin_switches_off()
+ 	print("the latest beam was first seen %d ticks after the press, of %d watched" % [latest, WATCH])
+@@ -57,7 +59,6 @@ func _sw(on: bool) -> void:
+ 	sw["flightStrikeB"] = true
+ 	sw["dodgeHeld"] = true
+ 	sw["bNoBeam"] = on
+-	sw["bNoBeamKeepRt"] = false
+ 	SimInputData.timing["switches"] = sw
+ 	SimInputData.clear_overrides()
+ 	SimInputData.invalidate()
+diff --git a/sim/input/test/b_no_beam_test.gd b/sim/input/test/b_no_beam_test.gd
+index 44edf556..5be92467 100644
+--- a/sim/input/test/b_no_beam_test.gd
++++ b/sim/input/test/b_no_beam_test.gd
+@@ -20,7 +20,8 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _init() -> void:
+ 	SimInputData.load_and_apply()
+-	ok(SimInputData.b_no_beam() and not SimInputData.b_no_beam_keep_rt(), "shipped data: B never fires a beam, RT held or not (bNoBeam on, bNoBeamKeepRt off)")
++	ok(SimInputData.b_no_beam(), "shipped data: B never fires a beam, RT held or not (bNoBeam on)")
++	ok(not SimInputData.timing.get("switches", {}).has("bNoBeamKeepRt"), "shipped data: the RT interim is gone (no bNoBeamKeepRt key)")
+ 	SimInputData.pin_switches_off()
+ 	zip_fs0 = bool(DirZip.fsCfg().get("enabled", false))
+ 	DirZip.fsCfg()["enabled"] = true   # the Sunday build's flight strikes row: one key in interrupts.json, two in timing.json
+@@ -29,21 +30,22 @@ func _init() -> void:
+ 	_stick()
+ 	_retired()
+ 	_sw(false)
++	DirBeamMove.setStickOnlyForce(0)   # the control is the old face signature: Encounter's stickOnly (RT + B is the plain B, whatever bNoBeam says) is off for it
+ 	_off()
++	DirBeamMove.setStickOnlyForce(-1)
+ 	DirZip.fsCfg()["enabled"] = zip_fs0
+ 	SimInputData.pin_switches_off()
+ 	print("b_no_beam_test: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
+-func _sw(on: bool, keep_rt: bool = false) -> void:
++func _sw(on: bool) -> void:
+ 	var sw: Dictionary = SimInputData.timing.get("switches", {})
+ 	sw["rightStick"] = true
+ 	sw["signatureRtOnly"] = true
+ 	sw["flightStrikeB"] = true
+ 	sw["dodgeHeld"] = true
+ 	sw["bNoBeam"] = on
+-	sw["bNoBeamKeepRt"] = keep_rt
+ 	SimInputData.timing["switches"] = sw
+ 	SimInputData.clear_overrides()
+ 	SimInputData.invalidate()
+@@ -111,14 +113,6 @@ func _run(pre: Array, hold_b: bool, dist: float = 212.0, stick: bool = false, le
+ 	return names
+ 
+ 
+-## True when this tree has Encounter's RT window for B (DirBrawl.noteRt, the stray-beams park: RT + B is the signature only within tapHold.holdStart of RT's press). Orb's 9 Nov build does not.
+-func _has_window() -> bool:
+-	for m in (DirBrawl as GDScript).get_script_method_list():
+-		if String(m["name"]) == "noteRt":
+-			return true
+-	return false
+-
+-
+ func _beam(n: Dictionary) -> bool:
+ 	return n.has("beam_fire") or n.has("beam_charge") or n.has("beam_outcome")
+ 
+diff --git a/sim/input/test/stray_beams_input_test.gd b/sim/input/test/stray_beams_input_test.gd
+index 6d69b64e..f61c2db5 100644
+--- a/sim/input/test/stray_beams_input_test.gd
++++ b/sim/input/test/stray_beams_input_test.gd
+@@ -1,12 +1,11 @@
+ extends SceneTree
+ ## Headless checks, through the real hub, for the two stray beams of Orb's 9 November play (Encounter's park docs/director/pending/stray-beams/; A-COMBAT-05 and A-COMBAT-11; Controls' acceptance item 6):
+-##  1. RT + B at the last tick of its window and one tick after (switches bNoBeam and bNoBeamKeepRt on, tapHold.holdStart 12): from a pad the layout makes RT a charge on its 12th tick (the intent's `charge` bit, tick 11 from the press),
+-##     so B pressed 0 to 11 ticks after RT's press is the signature (11 is the last tick of the window) and B 12 ticks after (one tick after) is the heavy, B never beams; and after a brawl has begun with RT still held
+-##     (Orb's tick 6617: RT, a blow, B 26 ticks later) B is the heavy. (Encounter's own check feeds intents with no charge bit and counts the window to 12 ticks; a pad cannot reach that last tick.)
++##  1. RT + B is the plain B at every delay (the RT window of bNoBeamKeepRt is retired with the face signature: sig-off-face; Game Design, rulings-2026-12-20.md section 5): RT, then B 0, 1, 11, 12 or 13 ticks later, from a pad, starts no beam,
++##     and after a brawl has begun with RT still held (Orb's tick 6617: RT, a blow, B 26 ticks later) B is the heavy as well.
+ ##  2. A stick beam let go of that cannot start (its target is held, so the release waits) is dropped by a face press made after the release (ownMove.dropOnPress): no beam comes, the cue is stick_refused beam replaced;
+ ##     with nothing pressed it still fires once the target is free.
+-## The fight is idle when RT is pressed (_fresh waits the opening brawl of the GW1a data out), so a clock tick is a live tick and the window is read as written.
+-## It needs Encounter's `stray-beams.diff` applied (its brawl.gd window and dropOnPress); on a tree without it the rows marked (fix) fail, which is the control. From the repo root:
++## The fight is idle when RT is pressed (_fresh waits the opening brawl of the GW1a data out).
++## It needs Encounter's `stray-beams.diff` applied (its dropOnPress) and sig-off-face's (the RT window gone); on a tree without them the rows marked (fix) fail, which is the control. From the repo root:
+ ##   godot --headless --path . --script res://sim/input/test/stray_beams_input_test.gd
+ ## Exit 0 if every check passes.
+ 
+@@ -28,11 +27,10 @@ func _init() -> void:
+ 	sw["rightStick"] = true
+ 	sw["signatureRtOnly"] = true
+ 	sw["bNoBeam"] = true
+-	sw["bNoBeamKeepRt"] = true
+ 	SimInputData.timing["switches"] = sw
+ 	SimInputData.clear_overrides()
+ 	SimInputData.invalidate()
+-	_window()
++	_retired()
+ 	_released()
+ 	SimInputData.pin_switches_off()
+ 	print("stray_beams_input_test: %d checks, %d failed" % [checks, fails])
+@@ -107,20 +105,15 @@ func _rt_b(lead: int, blow_first: bool) -> Dictionary:
+ 	return seen
+ 
+ 
+-func _window() -> void:
+-	var hs: int = SimInputData.ti(["tapHold", "holdStart"], 12)
+-	ok(hs == 12, "window: tapHold.holdStart is 12")
+-	# lead 0 is B on RT's own tick: the pad's chord. The press is read the tick after the one it was made on, so `lead` counts ticks from RT's press.
+-	for lead in [0, 1, hs - 1]:
++func _retired() -> void:
++	# lead 0 is B on RT's own tick: the pad's chord. The press is read the tick after the one it was made on, so `lead` counts ticks from RT's press. 11 and 12 were the old window's last tick and the one after.
++	for lead in [0, 1, 11, 12, 13]:
+ 		var s: Dictionary = _rt_b(lead, false)
+-		ok(_beam(s), "window: RT, then B %d ticks later (inside the window; %d is its last tick from a pad) is still the signature: %s" % [lead, hs - 1, str(s.keys())])
+-	for lead in [hs, hs + 1]:
+-		var after: Dictionary = _rt_b(lead, false)
+-		ok(not _beam(after), "window: RT, then B %d ticks later (%s) is the heavy, no beam: %s" % [lead, "one tick after the window" if lead == hs else "two after", str(after.keys())])
++		ok(not _beam(s), "retired: RT, then B %d ticks later is the heavy, no beam: %s" % [lead, str(s.keys())])
+ 	# Orb's 6617: RT, a blow begins a brawl, B 26 ticks after RT while RT is still held
+ 	var brawl: Dictionary = _rt_b(26, true)
+-	ok(brawl.has("brawl_start") or brawl.has("blow"), "window: the setup begins a brawl before B (a blow or brawl_start is seen): %s" % str(brawl.keys()))
+-	ok(not _beam(brawl), "window (fix): in a brawl, RT held, B 26 ticks after RT is the heavy: no signature (Orb's 6617): %s" % str(brawl.keys()))
++	ok(brawl.has("brawl_start") or brawl.has("blow"), "retired: the setup begins a brawl before B (a blow or brawl_start is seen): %s" % str(brawl.keys()))
++	ok(not _beam(brawl), "retired: in a brawl, RT held, B 26 ticks after RT is the heavy: no signature (Orb's 6617): %s" % str(brawl.keys()))
+ 
+ 
+ ## A stage 1 stick hold, let go while the target is held: it waits. `press` (north: Y, east: B, "": nothing) is pressed 8 ticks after the release.

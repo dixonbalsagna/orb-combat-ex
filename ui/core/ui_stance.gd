@@ -63,7 +63,7 @@ static func windup_ticks(cell: String) -> float:
 	return float(((UiData.stances().get("_windup_ticks", {}) as Dictionary)).get(cell, 12))
 
 
-## Whether the three-strength layout is on (features.json `three_strengths`): X light, Y medium, B heavy, and the signature on the power button held with B.
+## Whether the three-strength layout is on (features.json `three_strengths`): X light, Y medium, B heavy (the signature is the strike stick's beam held to its top; RT + B is the plain B).
 static func three() -> bool:
 	return UiData.feature("three_strengths")
 
@@ -92,7 +92,7 @@ static func three_word(action: String) -> String:
 
 ## Whether a face button (x, y, a or b) has a move in the stance on the live build: once the stance is live every cell does; until then the cells that do nothing
 ## are listed in stances.json `_works` (false for them; the rest default to true). The martial A, the charging stance's X, Y and A (the sim never reads `special`) and
-## the manoeuvre stance's A do nothing today; RT plus B is the plain signature, A with guard held the deflect and A in the energy stance a mine, so those are not listed.
+## the manoeuvre stance's A do nothing today; RT plus B is the plain B, A with guard held the deflect and A in the energy stance a mine, so those are not listed.
 static func cell_works(kind: int, button: String) -> bool:
 	if live(kind):
 		return true

@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "_note": "A fallen building's collapse as effects (render/vfx/collapse.gd; docs/vfx/collapse.md). plan: the fall's schedule, shared with Rendering's fall (seconds; heights in world units, a fighter is 75). cap: the most falls, chunks and dust puffs alive; the oldest gives way. chunk: facade pieces breaking off each tier. dust: solid cel discs rolling out at the base as tiers land (grow, hold, shrink; never faded). front_z/front_r_max: a building in front of the fighters' line keeps small dust.",
+ "plan": {
+  "dur_min": 1.5,
+  "dur_max": 2.0,
+  "dur_h0": 600,
+  "dur_h1": 3000,
+  "tier_h": 700,
+  "tiers_min": 2,
+  "tiers_max": 6,
+  "break_share": 0.55,
+  "lean_top": 0.2,
+  "lean_base": 0.06
+ },
+ "cap": {
+  "falls": 8,
+  "chunks": 360,
+  "dust": 150
+ },
+ "chunk": {
+  "per_tier": 7,
+  "size_min": 26,
+  "size_max": 74,
+  "side_speed": 260,
+  "up_speed": 180,
+  "spin": 7,
+  "rest_s": 1.4,
+  "dark": 0.35
+ },
+ "dust": {
+  "per_tier": 9,
+  "r_min": 22,
+  "r_max": 66,
+  "flat": 0.62,
+  "grow_s": 0.45,
+  "hold_s": 0.35,
+  "shrink_s": 0.7,
+  "speed": 520,
+  "drag": 0.93,
+  "front_r_max": 46,
+  "front_z": -20
+ }
+}

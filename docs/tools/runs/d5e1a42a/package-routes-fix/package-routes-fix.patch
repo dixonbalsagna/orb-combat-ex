@@ -1,0 +1,84 @@
+diff --git a/export_presets.cfg b/export_presets.cfg
+index b59a496e..d90d1ff2 100644
+--- a/export_presets.cfg
++++ b/export_presets.cfg
+@@ -52,7 +52,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
+ export_path="build/win/orb-combat-ex.exe"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+@@ -98,7 +98,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
+ export_path="build/linux/orb-combat-ex.x86_64"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+@@ -129,7 +129,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
+ export_path="build/macos/orb-combat-ex.zip"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 3f7cbfb8..f4f2b64a 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -150,14 +150,15 @@ func begin(sc: String, reduced: bool, seed: int = 0, skip: int = 0, variant: int
+ ## Netcode's two-sided capture (docs/net/plans/online-webrtc.md section 4; Tools' friend-copy-plan section 3, row 12): with the page's
+ ## net=host|join and ping=<profile> (a NetLoopback profile; p80j when none), this match plays over a simulated network to a second game in
+ ## this program (NetLan.capture), and the clip is one side's screen with the friend's presses arriving late and the game rolling back.
+-## Only with `plain`, both fighters the AI sent as presses. Netcode's script is loaded by its path, so a build without net/ says so in `error`.
++## Only with `plain`, both fighters the AI sent as presses. The reach into net/ is in render/tools/flash_capture_net.gd, a file no desktop package carries (this file is packed
++## everywhere, so it names no res://net path: Legal RL-374 (1)); a build without that file or without net/ says so in `error`.
++const NET_STEP := "res://render/tools/flash_capture_net.gd"
++
++
+ func _start_net(side: int, profile: String, seed_: int) -> String:
+-	if not ResourceLoader.exists("res://net/lan.gd"):
++	if not ResourceLoader.exists(NET_STEP):
+ 		return "net= needs a build that packs net/"
+-	var lan_script = load("res://net/lan.gd")
+-	if lan_script.capture(main.host, side, profile, seed_) == null:
+-		return "net=: " + str(lan_script.captureWhy)
+-	return ""
++	return load(NET_STEP).start(main.host, side, profile, seed_)
+ 
+ 
+ ## Whether the match is still being made: the sim's planet load and the panes' pieces (main.frame steps both and runs no tick meanwhile).
+diff --git a/render/tools/flash_capture_net.gd b/render/tools/flash_capture_net.gd
+new file mode 100644
+index 00000000..47a41c36
+--- /dev/null
++++ b/render/tools/flash_capture_net.gd
+@@ -0,0 +1,14 @@
++extends RefCounted
++## Netcode's two-sided capture, the one place the capture hook reaches into net/ (docs/net/plans/online-webrtc.md section 4; Tools' friend-copy-plan section 3, row 12).
++## It is its own file so that NO desktop package carries it: the desktop presets' exclude_filter names it beside net/*, and render/tools/flash_capture.gd (which every build packs, because
++## main.gd types it) names only THIS file's path, never res://net (Legal RL-374 (1): no packed script but main.gd's guarded line names res://net). A build without net/ or without this file says so in the error.
++
++
++## With the page's net=host|join and ping=<profile> this match plays over a simulated network to a second game in this program (NetLan.capture). "" when it started, else why not.
++static func start(host, side: int, profile: String, seed_: int) -> String:
++	if not ResourceLoader.exists("res://net/lan.gd"):
++		return "net= needs a build that packs net/"
++	var lan_script = load("res://net/lan.gd")
++	if lan_script.capture(host, side, profile, seed_) == null:
++		return "net=: " + str(lan_script.captureWhy)
++	return ""
+diff --git a/render/tools/flash_capture_net.gd.uid b/render/tools/flash_capture_net.gd.uid
+new file mode 100644
+index 00000000..282aa48d
+--- /dev/null
++++ b/render/tools/flash_capture_net.gd.uid
+@@ -0,0 +1 @@
++uid://be43ex1q2n5ar

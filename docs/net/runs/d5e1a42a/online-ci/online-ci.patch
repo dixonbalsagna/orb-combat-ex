@@ -1,0 +1,384 @@
+diff --git a/net/online_code.gd b/net/online_code.gd
+index 24bca65b..e9aa4ced 100644
+--- a/net/online_code.gd
++++ b/net/online_code.gd
+@@ -41,6 +41,10 @@ const FP_BYTES: int = 32
+ ## "host" carries host candidates too. The game never sets it.
+ static var testBreak: String = ""
+ 
++## CI's webrtc_check only: two games on one runner with no address server meet on the runner's own addresses, so the codes carry and
++## accept addresses that aren't public there. The game never sets it.
++static var localTest: bool = false
++
+ 
+ ## Bits, most significant first, one byte per bit.
+ class Bits:
+@@ -171,7 +175,7 @@ static func decode(text) -> Dictionary:
+ 			return bad
+ 		var a: PackedByteArray = rest.takeBytes(4 if fam == 0 else 16)
+ 		var port: int = rest.take(16)
+-		if a.is_empty() or port < 1 or not (testBreak == "local" or public(a)):
++		if a.is_empty() or port < 1 or not (testBreak == "local" or localTest or public(a)):
+ 			return bad
+ 		var c: Array = [addrText(a), port]
+ 		if cands.has(c):
+@@ -429,7 +433,7 @@ static func _candidate(l: String) -> Array:
+ 	var a: PackedByteArray = addrBytes(t[4])
+ 	if a.is_empty() or not t[5].is_valid_int() or int(t[5]) < 1 or int(t[5]) > 65535:
+ 		return []
+-	if not public(a) and testBreak != "host":
++	if not public(a) and testBreak != "host" and not localTest:
+ 		return []
+ 	return [addrText(a), int(t[5])]
+ 
+diff --git a/net/tools/log_mask.mjs b/net/tools/log_mask.mjs
+new file mode 100644
+index 00000000..f789cb9f
+--- /dev/null
++++ b/net/tools/log_mask.mjs
+@@ -0,0 +1,131 @@
++// Online play's log check (Legal's online terms B3; docs/net/plans/online-webrtc.md, part c). A code is an address: it must never be in any
++// output, the WebRTC add-on's and Godot's included. This reads a run's whole output and the needles the run wrote (every code, ICE user name
++// and password, fingerprint and candidate address it made, one per line), prints the output with each of them masked, and with any SDP or
++// candidate line and any IPv4 address masked too, and fails when there was anything to mask. It never prints what it masked.
++// A run that left no needles file still has its output printed masked (the patterns), and fails.
++//   node net/tools/log_mask.mjs --log <file> --needles <file>
++//   node net/tools/log_mask.mjs --source-check [root]   Legal RL-438: online play's test switches (NetOnlineCode.localTest and testBreak,
++//                                                        NetWebRtc.servers) are set only by the checks in net/tools/; nowhere else in the game
++//   node net/tools/log_mask.mjs --self-test
++import { execFileSync } from 'node:child_process';
++import { existsSync, readFileSync } from 'node:fs';
++import { join } from 'node:path';
++
++const PATTERNS = [
++  ['a description or candidate line', /a=candidate|\bcandidate:\d|ice-ufrag|ice-pwd|fingerprint:sha-256|\btyp (?:host|srflx|prflx|relay)\b|m=application /gi],
++  ['an IPv4 address', /\b(?!127\.0\.0\.1\b)(?!0\.0\.0\.0\b)(?:\d{1,3}\.){3}\d{1,3}\b/g],
++];
++const MIN_NEEDLE = 4;
++
++// A test switch set: assigned (`=`, not `==`), or named as a string (set("localTest", ...), and the like). Declarations are `static var x: T = ...`,
++// which these don't match, and reads (`!=`, `==`, in a condition) aren't sets.
++const SETS = [/\b(?:localTest|testBreak)\s*=(?!=)/, /\bNetWebRtc\.servers\s*=(?!=)/, /["'](?:localTest|testBreak|servers)["']/];
++const ALLOWED_DIR = 'net/tools/';
++
++/** The lines of the given files ({path: text}) that set a test switch outside net/tools/: [path:line: text]. Pure. */
++export function switchSets(files) {
++  const out = [];
++  for (const [path, text] of Object.entries(files)) {
++    if (path.startsWith(ALLOWED_DIR) || !path.endsWith('.gd')) continue;
++    String(text).split(/\r?\n/).forEach((l, i) => {
++      const code = l.replace(/#.*$/, '');
++      if (SETS.some((re) => re.test(code))) out.push(`${path}:${i + 1}: ${l.trim().slice(0, 120)}`);
++    });
++  }
++  return out;
++}
++
++function sourceCheck(root) {
++  const paths = execFileSync('git', ['ls-files', '*.gd'], { cwd: root, encoding: 'utf8' }).split(/\r?\n/).filter(Boolean);
++  const files = {};
++  for (const p of paths) files[p] = readFileSync(join(root, p), 'utf8');
++  const bad = switchSets(files);
++  if (bad.length) {
++    console.error(`log_mask source check: online play's test switches set outside ${ALLOWED_DIR} (Legal RL-438):\n  ${bad.join('\n  ')}`);
++    process.exit(1);
++  }
++  console.log(`log_mask source check: ${paths.length} scripts read; the test switches are set only in ${ALLOWED_DIR}`);
++}
++
++/** The text with every needle and pattern masked, and how many of each kind were found. Pure. */
++export function mask(text, needles) {
++  const found = {};
++  const ns = [...new Set(needles.map((n) => String(n).trim()).filter((n) => n.length >= MIN_NEEDLE))].sort((a, b) => b.length - a.length);
++  const lines = String(text).split(/\r?\n/).map((line) => {
++    let l = line;
++    for (const n of ns) {
++      if (l.includes(n)) {
++        found['a code, credential or address the run made'] = (found['a code, credential or address the run made'] || 0) + 1;
++        l = l.split(n).join('<masked>');
++      }
++    }
++    for (const [kind, re] of PATTERNS) {
++      const m = l.match(re);
++      if (m) {
++        found[kind] = (found[kind] || 0) + m.length;
++        l = l.replace(re, '<masked>');
++      }
++    }
++    return l;
++  });
++  return { out: lines.join('\n'), found };
++}
++
++function selfTest() {
++  const fails = [];
++  const check = (c, s) => { if (!c) fails.push(s); };
++  const needles = ['ABCDEFGHJKMNPQRSTVWXYZ0123456789', 'Ab3d', 'abcdefghijklmnopqrstuv', '10.1.0.4', 'ab', ''];
++  const log = ['Godot Engine v4.7.2.stable.official - https://godotengine.org', 'a line with ABCDEFGHJKMNPQRSTVWXYZ0123456789 in it',
++    'rtc: a=candidate:1 1 UDP 2122317823 10.1.0.4 50000 typ host', 'ice user Ab3d', 'connecting to 198.51.100.9 port 4000',
++    'at 127.0.0.1 and 0.0.0.0', 'WebRTCPeerConnectionExtension::_initialize', 'ok  the link is open'].join('\n');
++  const r = mask(log, needles);
++  check(!r.out.includes('ABCDEFGHJKMNPQRSTVWXYZ0123456789') && !r.out.includes('Ab3d') && !r.out.includes('10.1.0.4') && !r.out.includes('198.51.100.9'), 'every needle and address is masked');
++  check(!/a=candidate|typ host/.test(r.out), 'a candidate line is masked');
++  check(r.found['a code, credential or address the run made'] >= 3 && r.found['an IPv4 address'] >= 1 && r.found['a description or candidate line'] >= 1, 'each kind is counted');
++  check(r.out.includes('Godot Engine v4.7.2.stable') && r.out.includes('127.0.0.1') && r.out.includes('::_initialize') && r.out.includes('ok  the link is open'), 'a version, loopback, a C++ name and a plain line are left alone');
++  const clean = mask('Godot Engine v4.7.2.stable.official\nWEBRTC: 0 check(s) failed\nab ab ab', needles);
++  check(Object.keys(clean.found).length === 0, 'a clean log finds nothing, and needles shorter than 4 are ignored');
++  const files = {
++    'net/online_code.gd': 'static var testBreak: String = ""\nstatic var localTest: bool = false\nif chk != x and testBreak != "check":\n\tif localTest or testBreak == "local":',
++    'net/webrtc.gd': 'static var servers: Array = [STUN]\nfor s in servers:',
++    'net/tools/webrtc_check.gd': 'NetWebRtc.servers = []\nNetOnlineCode.localTest = true\nNetOnlineCode.testBreak = "host"',
++    'ui/hud/x.gd': 'NetOnlineCode.localTest = true',
++    'render/core/y.gd': 'NetOnlineCode.set("testBreak", "local")\nNetWebRtc.servers = []\nvar a = 1   # testBreak = "x" in a comment',
++    'net/lan.gd': 'NetOnlineCode.testBreak="check"',
++    'tools/z.mjs': 'NetOnlineCode.localTest = true',
++  };
++  const sets = switchSets(files);
++  check(sets.length === 4 && sets.some((l) => l.startsWith('ui/hud/x.gd:1')) && sets.some((l) => l.startsWith('render/core/y.gd:1')) && sets.some((l) => l.startsWith('render/core/y.gd:2'))
++    && sets.some((l) => l.startsWith('net/lan.gd:1')), `the source check finds the four sets outside net/tools/ and nothing else (${sets.length}: ${sets.join(' | ')})`);
++  check(switchSets({ 'net/online_code.gd': files['net/online_code.gd'], 'net/webrtc.gd': files['net/webrtc.gd'], 'net/tools/webrtc_check.gd': files['net/tools/webrtc_check.gd'] }).length === 0,
++    'declarations, reads and net/tools/ checks are not sets');
++  if (fails.length) { console.error(`log_mask self-test FAILED: ${fails.join('; ')}`); process.exit(1); }
++  console.log('log_mask self-test: 7 checks, 0 failed');
++}
++
++const args = process.argv.slice(2);
++if (args.includes('--self-test')) {
++  selfTest();
++} else if (args.includes('--source-check')) {
++  const i = args.indexOf('--source-check');
++  sourceCheck(args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : '.');
++} else {
++  const at = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : ''; };
++  const logFile = at('--log');
++  const needleFile = at('--needles');
++  if (!logFile || !existsSync(logFile)) { console.error('log_mask: no log to read (--log <file>)'); process.exit(1); }
++  const noNeedles = !needleFile || !existsSync(needleFile);
++  const needles = noNeedles ? [] : readFileSync(needleFile, 'utf8').split(/\r?\n/);
++  const { out, found } = mask(readFileSync(logFile, 'utf8'), needles);
++  console.log(out);
++  const kinds = Object.entries(found);
++  if (noNeedles) {
++    console.error('log_mask: the run left no needles file, so only the patterns were masked above (it may have stopped before it began): this fails');
++    process.exit(1);
++  }
++  if (kinds.length) {
++    console.error(`log_mask: the output held ${kinds.map(([k, n]) => `${n} x ${k}`).join(', ')} (masked above). A code is an address (Legal B3): find what printed it and silence it.`);
++    process.exit(1);
++  }
++  console.log(`log_mask: clean (${needles.filter((n) => n.trim().length >= MIN_NEEDLE).length} needles looked for)`);
++}
+diff --git a/net/tools/webrtc_check.gd b/net/tools/webrtc_check.gd
+new file mode 100644
+index 00000000..c1e35e80
+--- /dev/null
++++ b/net/tools/webrtc_check.gd
+@@ -0,0 +1,208 @@
++extends SceneTree
++## Online play over the real WebRTC add-on (docs/net/plans/online-webrtc.md, part c). CI ONLY, in the "webrtc" job after the add-on is
++## unpacked and imported: two peer connections on one machine open sockets, which on Orb's PC raise the firewall prompt (as enet_check).
++##   godot --headless --path . --script res://net/tools/webrtc_check.gd -- --needles=<file> [--delays=10,30,60]
++## No address server is asked (NetWebRtc.servers = []): the two games meet on this runner's own addresses, which the codes carry only here
++## (NetOnlineCode.localTest). Passes (exit 0) only if:
++##   - the add-on is loaded, the host's offer code and the joiner's reply are made, and the two connect within 15 s of the reply's paste;
++##   - packets go both ways through NetWebRtcTransport (a handshake packet and a game packet), and a packet that isn't the game's ends the link;
++##   - a match over the link: two NetHosts, one on each side, play 600 ticks and agree tick by tick (no desync, digests matched);
++##   - the reply pasted late: after 10 s and after 30 s the two still connect. Each later delay (60 s by default) is measured and printed, with
++##     when the joiner's side gave up if it did, and not gated: it is what the fix is planned on;
++##   - nothing it prints holds a code. Every code, ICE user name and password, fingerprint and candidate address it made goes to --needles
++##     (a file the job keeps out of its log; opened at the start and written as each is made, so a run that sticks or quits leaves them), and net/tools/log_mask.mjs then looks for them, for any description or candidate line and for
++##     any IPv4 address in the whole output, the add-on's included, and fails the job on one.
++
++const MATCH: Dictionary = {"horde": false}   # a one-on-one whatever the data's horde switch
++const SEED: int = 4242
++const TICKS: int = 600
++const OPEN_MS: float = 15000.0     # the most a connection is waited on after the reply's paste
++const MAKE_WAIT_MS: float = 15000.0
++const GATED_DELAYS: Array = [10, 30]
++
++var fails: int = 0
++var needles: Array = []
++var needleFile: FileAccess = null   # --needles: opened at the start, each needle written as it is made (a run that sticks or quits still leaves them)
++var opened: Array = []   # every NetOnline made, closed at the end
++
++
++func ok(c: bool, s: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", s])
++	if not c:
++		fails += 1
++
++
++static func now() -> float:
++	return float(Time.get_ticks_usec()) / 1000.0
++
++
++## Polls the swaps until done() or ms have passed; the ms waited.
++func _pump(ons: Array, ms: float, done: Callable) -> float:
++	var t0: float = now()
++	while now() - t0 < ms:
++		for o in ons:
++			o.poll(now())
++		if bool(done.call()):
++			break
++		OS.delay_msec(5)
++	return now() - t0
++
++
++## One needle: kept, and written to the needles file at once.
++func _needle(n: String) -> void:
++	needles.append(n)
++	if needleFile != null:
++		needleFile.store_line(n)
++		needleFile.flush()
++
++
++## Every part of a code that must never be printed, to the needles: the code, its ICE user name and password, its fingerprint's first bytes
++## and its addresses (an IPv6 one also by its first three groups, as the add-on may write it shortened).
++func _keep(code: String) -> void:
++	_needle(code)
++	var f: Dictionary = NetOnlineCode.decode(code)
++	if f.why != "":
++		return
++	_needle(String(f.ufrag))
++	_needle(String(f.pwd))
++	var hx: Array = []
++	for x in (f.fp as PackedByteArray).slice(0, 8):
++		hx.append("%02X" % x)
++	_needle(":".join(hx))
++	for c in f.cands:
++		var a: String = String(c[0])
++		_needle(a)
++		if a.contains(":"):
++			_needle(":".join(a.split(":").slice(0, 3)) + ":")
++
++
++## A host and a joiner swap codes; the host pastes the reply delayMs after the joiner's is made. What happened, never a code.
++func _swap(delayMs: float) -> Dictionary:
++	var h := NetOnline.new(NetOnlineCode.OFFER, NetWebRtc.new())
++	var j := NetOnline.new(NetOnlineCode.REPLY, NetWebRtc.new())
++	opened.append_array([h, j])
++	var r: Dictionary = {"h": h, "j": j, "err": "", "open": false, "ms": -1.0, "joinerGaveUp": -1.0}
++	h.start(now())
++	_pump([h], MAKE_WAIT_MS, func() -> bool: return h.state != "making")
++	if h.state != "code":
++		r.err = "the host's code wasn't made (%s %s)" % [h.state, h.why]
++		return r
++	_keep(h.code)
++	if not j.takeOffer(h.code, now()):
++		r.err = "the joiner didn't take the host's code (%s)" % j.pasteWhy
++		return r
++	_pump([h, j], MAKE_WAIT_MS, func() -> bool: return j.state != "making")
++	if j.state != "code":
++		r.err = "the joiner's reply wasn't made (%s %s)" % [j.state, j.why]
++		return r
++	_keep(j.code)
++	var t0: float = now()
++	while now() - t0 < delayMs:
++		h.poll(now())
++		j.poll(now())
++		if r.joinerGaveUp < 0.0 and (j.state == "failed" or j.rtc.failed()):
++			r.joinerGaveUp = now() - t0
++		OS.delay_msec(5)
++	if not h.takeReply(j.code, now()):
++		r.err = "the host didn't take the reply (%s)" % h.pasteWhy
++		return r
++	r.ms = _pump([h, j], OPEN_MS, func() -> bool: return (h.isOpen() and j.isOpen()) or h.state == "failed")
++	r.open = h.isOpen() and j.isOpen()
++	r.states = "host %s %s, joiner %s %s" % [h.state, h.why, j.state, j.why]
++	return r
++
++
++## Packets both ways over a connected pair, then a match on two NetHosts over it.
++func _overLink(r: Dictionary) -> void:
++	var trs: Array = [r.h.transport(), r.j.transport()]
++	ok(trs[0] is NetWebRtcTransport and trs[1] is NetWebRtcTransport and trs[0].isOpen() and trs[1].isOpen(), "the link is NetWebRtcTransport on both sides, open")
++	var game: Dictionary = {"from": 0, "frame": 5, "ack": 4, "first": 3, "inputs": PackedInt64Array([1, 2]), "chk": [], "ts": 1.0, "echo": 0.5, "age": 0.0, "adv": 0.0}
++	trs[0].send(now(), game)
++	trs[1].send(now(), {"hs": "ping", "t": 7.0})
++	var got: Array = [[], []]
++	var t0: float = now()
++	while now() - t0 < 5000.0 and (got[0].is_empty() or got[1].is_empty()):
++		for k in range(2):
++			got[k].append_array(trs[k].receive(now()))
++		OS.delay_msec(5)
++	ok(got[1].size() == 1 and int(got[1][0].get("frame", -1)) == 5 and got[0].size() == 1 and String(got[0][0].get("hs", "")) == "ping",
++		"a game packet reaches the joiner and a handshake packet the host (%d and %d)" % [got[1].size(), got[0].size()])
++	var ai: Dictionary = {"p1": false, "p2": false}
++	var key: String = NetHandshake.keyOf(SEED, ai, MATCH)
++	var hosts: Array = []
++	var digests: Array = [[], []]
++	for k in range(2):
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, SEED, ai, MATCH)
++		var host := NetHost.new(trs[k], S, k, key, NetDelay.device(1.0), NetBot.new(SEED, k))
++		var mine: Array = digests[k]
++		mine.resize(TICKS)
++		host.configure = func(sess: NetSession) -> void:
++			sess.verify = true
++			sess.onConfirmed = func(b: int, st, out: String) -> void:
++				if b <= TICKS and st != null:
++					mine[b - 1] = NetDesync.digest(st) + "|" + out
++		hosts.append(host)
++	t0 = now()
++	while now() - t0 < 60000.0 and not (hosts[0].finished(TICKS) and hosts[1].finished(TICKS)):
++		for k in range(2):
++			hosts[k].frame(now(), TICKS)
++		OS.delay_msec(2)
++	var same: bool = true
++	for t in range(TICKS):
++		if digests[0][t] == null or str(digests[0][t]) != str(digests[1][t]):
++			same = false
++	var clean: bool = hosts[0].hs.failed == "" and hosts[1].hs.failed == "" and hosts[0].session != null and hosts[1].session != null \
++		and hosts[0].session.desync.is_empty() and hosts[1].session.desync.is_empty() and hosts[0].session.checksMatched > 0
++	ok(hosts[0].finished(TICKS) and hosts[1].finished(TICKS) and same and clean,
++		"a match over the link: two NetHosts play %d ticks in %.1f s and agree tick by tick, digests matched (%s %s %s)" % [TICKS, (now() - t0) / 1000.0, same, clean, hosts[0].finished(TICKS) and hosts[1].finished(TICKS)])
++	for host in hosts:
++		if host.session != null:
++			host.session.close()
++	r.h.rtc.ch.put_packet(PackedByteArray([7, 7, 7, 7]))   # not the game's: kind 7
++	t0 = now()
++	while now() - t0 < 5000.0 and trs[1].isOpen():
++		trs[1].receive(now())
++		OS.delay_msec(5)
++	ok(not trs[1].isOpen() and trs[1].failed != "", "a packet that isn't the game's ends the link on the side that gets it (Legal B5)")
++
++
++func _initialize() -> void:
++	var path: String = ""
++	var delays: Array = [10, 30, 60]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--needles="):
++			path = a.substr(10)
++		elif a.begins_with("--delays="):
++			delays = Array(a.substr(9).split(",")).map(func(x: String) -> int: return int(x))
++	print("Orb Combat EX WebRTC check   Godot %s   CI only: two games on this runner over the add-on" % Engine.get_version_info().string)
++	if path != "":
++		needleFile = FileAccess.open(path, FileAccess.WRITE)   # at once, empty: log_mask.mjs reads it whatever happens next
++	NetWebRtc.servers = []            # no address server: the runner's own addresses
++	NetOnlineCode.localTest = true    # ... which the codes may carry here only
++	ok(NetWebRtc.available(), "the add-on is loaded (WebRTCLibPeerConnection)")
++	if fails > 0:
++		print("WEBRTC: %d check(s) failed" % fails)
++		quit(1)
++		return
++	var r: Dictionary = _swap(0.0)
++	ok(r.err == "" and r.open, "codes swapped and connected %.1f s after the reply's paste (%s%s)" % [r.ms / 1000.0, r.err, r.get("states", "")])
++	if r.open:
++		_overLink(r)
++	for d in delays:
++		var late: Dictionary = _swap(float(d) * 1000.0)
++		var line: String = "the reply pasted %d s after it was made: %s%s; the joiner's side %s" % [d, "connected in %.1f s" % (late.ms / 1000.0) if late.open else "not connected", (" (" + late.err + ")") if late.err != "" else (" (" + String(late.get("states", "")) + ")"),
++			"gave up after %.1f s" % (late.joinerGaveUp / 1000.0) if late.joinerGaveUp >= 0.0 else "never gave up"]
++		if GATED_DELAYS.has(d):
++			ok(late.err == "" and late.open, line)
++		else:
++			print("  measured  " + line)
++		late.h.close()
++		late.j.close()
++	for o in opened:
++		o.close()
++	if needleFile != null:
++		needleFile.close()
++	print("  %d needle(s) for the log check" % needles.size())
++	print("WEBRTC: %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)

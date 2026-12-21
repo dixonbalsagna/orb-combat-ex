@@ -637,7 +637,7 @@ static func scriptedReplay(seed: int, ticks: int, both: bool, toggleAt: Array) -
 			i.powerPress = r2.next() < 0.01
 			i.powerTap = r2.next() < 0.01
 			i.upgrade = (1 + int(floor(r2.next() * 2.0))) if r2.next() < 0.01 else 0
-			i.special = (1 + int(floor(r2.next() * 7.0))) if r2.next() < 0.005 else 0
+			i.special = [1, 2, 3, 7][int(floor(r2.next() * 4.0))] if r2.next() < 0.005 else 0
 			i.context = r2.next() < 0.01
 			i.transform = r2.next() < 0.002
 			var changed: bool = last[k] == null

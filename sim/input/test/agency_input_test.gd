@@ -42,25 +42,24 @@ func _run(l: SimLayout, n: int) -> SimIntent:
 
 
 func _pack() -> void:
-	ok(SimIntent.BITS == 53 and SimIntent.VERSION == 4, "pack: the record is 53 bits, intent version 4 (the stance mask, contextHeld, sigHeld)")
-	for f in ["lightHeld", "heavyHeld", "escape"]:
+	ok(SimIntent.BITS == 53 and SimIntent.VERSION == 5, "pack: the record is 53 bits, intent version 5 (no escape; taunt as special 4 to 6)")
+	for f in ["lightHeld", "heavyHeld"]:
 		var i := SimIntent.new()
 		i.set(f, true)
 		var u: SimIntent = SimIntent.unpack(SimIntent.pack(i))
 		ok(u != null and u.get(f) == true, "pack: %s round-trips" % f)
 		var others: bool = false
-		for g in ["lightHeld", "heavyHeld", "escape", "light", "heavy", "guard"]:
+		for g in ["lightHeld", "heavyHeld", "light", "heavy", "guard"]:
 			if g != f and u.get(g):
 				others = true
 		ok(not others, "pack: %s sets no other field" % f)
 	var all := SimIntent.new()
 	all.lightHeld = true
 	all.heavyHeld = true
-	all.escape = true
 	all.mx = 1.0
 	all.mode = 1
 	var ua: SimIntent = SimIntent.canon(all)
-	ok(ua.lightHeld and ua.heavyHeld and ua.escape and ua.mx == 1.0 and ua.mode == 1, "pack: canon keeps the new fields with the old")
+	ok(ua.lightHeld and ua.heavyHeld and ua.mx == 1.0 and ua.mode == 1, "pack: canon keeps the new fields with the old")
 	# An older packed intent (bits 0 to 39) is still valid and has the new fields off.
 	var old := SimIntent.new()
 	old.light = true
@@ -68,14 +67,14 @@ func _pack() -> void:
 	var packed: int = SimIntent.pack(old)
 	ok(packed < (1 << 40), "pack: an intent without the new fields uses no new bit, so older replays unpack as they were")
 	var uo: SimIntent = SimIntent.unpack(packed)
-	ok(uo != null and not uo.lightHeld and not uo.heavyHeld and not uo.escape and uo.light and uo.guard, "pack: an old packed intent unpacks with the new fields off")
+	ok(uo != null and not uo.lightHeld and not uo.heavyHeld and uo.light and uo.guard, "pack: an old packed intent unpacks with the new fields off")
 	ok(SimIntent.unpack(1 << 53) == null and SimIntent.unpack(-1) == null, "pack: bits above 52 and a negative are refused")
 	# waited: bits 43 to 46, 0 to 15, clamped; an older packed intent has it 0.
 	for w in range(16):
 		var iw := SimIntent.new()
 		iw.waited = w
 		var uw: SimIntent = SimIntent.unpack(SimIntent.pack(iw))
-		ok(uw != null and uw.waited == w and not uw.light and not uw.escape, "pack: waited %d round-trips alone" % w)
+		ok(uw != null and uw.waited == w and not uw.light, "pack: waited %d round-trips alone" % w)
 	var big := SimIntent.new()
 	big.waited = 40
 	ok(SimIntent.unpack(SimIntent.pack(big)).waited == 15, "pack: waited clamps to 15")
@@ -87,49 +86,53 @@ func _pack() -> void:
 	ok(wb.waited == 6, "pack: applyIntent copies waited")
 	SimIntent.clearIntent(wb)
 	ok(wb.waited == 0, "pack: clearIntent clears waited")
+	# Escape's bit 42 is spare: a record from an older build still reads, and the bit is nothing.
+	var was: SimIntent = SimIntent.unpack(SimIntent.pack(old) | (1 << 42))
+	ok(was != null and SimIntent.pack(was) == SimIntent.pack(old), "pack: an older record with bit 42 set reads, without it")
+	# taunt: the field travels as special 4 to 6, and a reader of special never sees it.
+	for n in range(1, 4):
+		var it := SimIntent.new()
+		it.taunt = n
+		var w: int = SimIntent.pack(it)
+		var ut: SimIntent = SimIntent.unpack(w)
+		ok(((w >> 20) & 7) == 3 + n and ut != null and ut.taunt == n and ut.special == 0, "pack: taunt %d is special %d on the record and taunt %d off it" % [n, 3 + n, n])
+	var both := SimIntent.new()
+	both.special = 2
+	both.taunt = 1
+	var ub: SimIntent = SimIntent.canon(both)
+	ok(ub.special == 2 and ub.taunt == 0, "pack: a power special on the same tick wins over the taunt")
+	var tx := SimIntent.new()
+	tx.taunt = 3
+	var ty := SimIntent.new()
+	SimIntent.applyIntent(ty, tx)
+	ok(ty.taunt == 3, "pack: applyIntent copies the taunt")
+	SimIntent.clearIntent(ty)
+	ok(ty.taunt == 0, "pack: clearIntent clears it")
 	# clear and apply cover the new fields.
 	var dst := SimIntent.new()
 	SimIntent.applyIntent(dst, all)
-	ok(dst.lightHeld and dst.heavyHeld and dst.escape, "pack: applyIntent copies them")
+	ok(dst.lightHeld and dst.heavyHeld, "pack: applyIntent copies them")
 	SimIntent.clearIntent(dst)
-	ok(not dst.lightHeld and not dst.heavyHeld and not dst.escape, "pack: clearIntent clears them")
+	ok(not dst.lightHeld and not dst.heavyHeld, "pack: clearIntent clears them")
 
 
-## Escape is an edge on its own control; nothing else sets it.
+## Escape is no button (Orb, 2026-12-19; rulings section 8.1): the controls that sent it send nothing, and no layout binds it.
 func _escape_controls() -> void:
 	for c in [["arena", "pad:r3"], ["simple-pad", "pad:r3"], ["kb-solo", "kb:KeyC"], ["kb-shared-p1", "kb:KeyX"], ["kb-shared-p2", "kb:Quote"]]:
 		var l: SimLayout = _mk(c[0])
-		ok(not _run(l, 3).escape, "%s: no Escape at rest" % c[0])
 		l.press(c[1])
 		var i: SimIntent = l.build()
-		ok(i.escape, "%s: %s is Escape on the tick it is pressed (no delay)" % [c[0], c[1]])
-		l.consumed()
-		ok(not l.build().escape, "%s: and only that tick (an edge)" % c[0])
+		ok(not i.transform and not i.light and not i.heavy and not i.dodge and not i.guardPress and i.special == 0 and i.taunt == 0, "%s: %s does nothing (it was Escape)" % [c[0], c[1]])
 		l.consumed()
 		l.release(c[1])
-		# Held through a freeze: the edge waits for the step, as every edge does.
-		l.press(c[1])
-		l.build()          # a frozen tick: not consumed
-		ok(l.build().escape, "%s: a press during a freeze is kept for the first live tick" % c[0])
-		l.consumed()
-		l.release(c[1])
-	# Escape does not disturb the other actions or the transform.
-	var a: SimLayout = _mk("arena")
-	a.press("pad:r3")
-	var ai: SimIntent = a.build()
-	ok(ai.escape and not ai.transform and not ai.light and not ai.heavy and not ai.dodge and not ai.guardPress and not ai.powerPress, "arena: R3 is Escape and nothing else")
-	# Every layout the player can remap has Escape bound once, and it is not a required action.
 	for id in ["arena", "simple-pad", "kb-solo", "kb-shared-p1", "kb-shared-p2"]:
 		var used: Dictionary = SimInputRemap.controls_used(SimInputData.preset(id))
 		var n: int = 0
 		for k in used:
 			if used[k] == "escape":
 				n += 1
-		ok(n == 1, "%s: Escape is bound once" % id)
+		ok(n == 0, "%s: Escape is bound nowhere" % id)
 		ok(SimInputRemap.missing_required(SimInputData.preset(id)).is_empty() and SimInputData.check_bindings(SimInputData.preset(id)).is_empty(), "%s: the layout is complete and checks clean" % id)
-	# Remappable: Escape moves to another control.
-	var r: Dictionary = SimInputRemap.rebind(SimInputData.original("arena"), "escape", null, 0, ["pad:dpad_down"])
-	ok(r["ok"] and SimInputRemap.controls_used(r["preset"]).get("pad:dpad_down", "") == "escape", "arena: Escape can be remapped")
 
 
 func _levels() -> void:
@@ -213,53 +216,17 @@ func _touch(dp: float) -> void:
 	ok(i.heavy and not i.light, "touch: the release carries the medium's edge")
 	t.consumed()
 	ok(not t.build().heavyHeld, "touch: lifted, no level")
-	# Escape: a swipe up on Guard (Simple touch), within swipeUpTicks, 40 dp or more.
+	# A swipe up on Guard sends nothing now (it was Escape): Guard stays down.
 	var g := SimTouch.new()
 	g.dp = dp
 	g.touch_down(1, 400.0, 300.0, "guard")
 	for n in range(3):
 		g.build()
-	g.touch_move(1, 400.0, 300.0 - 39.0 * dp)
-	ok(not g.build().escape, "touch: 39 dp up on Guard is not Escape")
-	g.touch_move(1, 400.0, 300.0 - 41.0 * dp)
+	g.touch_move(1, 400.0, 300.0 - 60.0 * dp)
 	i = g.build()
-	ok(i.escape and i.guard, "touch: 41 dp up on Guard is Escape, and Guard stays down")
-	g.consumed()
-	g.touch_move(1, 400.0, 300.0 - 80.0 * dp)
-	ok(not g.build().escape, "touch: once only")
+	ok(i.guard and not i.dodge and not i.transform, "touch: a swipe up on Guard is only the guard")
 	g.touch_up(1)
-	# A slow drift is not an Escape.
-	var s := SimTouch.new()
-	s.dp = dp
-	s.touch_down(1, 400.0, 300.0, "guard")
-	for n in range(30):
-		s.build()
-	s.touch_move(1, 400.0, 300.0 - 80.0 * dp)
-	ok(not s.build().escape, "touch: a drag after 24 ticks is not Escape (a held Guard is not a trap)")
-	s.touch_up(1)
-	# Full touch: the same swipe on its Guard widget.
-	var f := SimTouch.new()
-	f.dp = dp
-	f.set_preset("touch-full")
-	f.touch_down(1, 100.0, 500.0, "guard")
-	f.build()
-	f.touch_move(1, 100.0, 500.0 - 45.0 * dp)
-	i = f.build()
-	ok(i.escape and i.guard, "touch Full: a swipe up on Guard is Escape too")
-	f.consumed()
-	ok(not f.build().escape, "touch Full: an edge, once")
-	# Through the hub, with the canonical packing.
-	var hub := SimInputHub.new()
-	hub.touch.set_preset("touch-simple")
-	hub.touch.dp = dp
-	hub.set_humans(true, false)
-	hub.touch_down(1, 400.0, 300.0, "guard")
-	hub.intent(0)
-	hub.touch_move(1, 400.0, 300.0 - 45.0 * dp)
-	ok(hub.intent(0).escape, "touch: the hub carries Escape through canon()")
 
-
-## `waited`: how many ticks the oldest edge in the record waited because the sim was frozen. 0 on every live tick.
 func _waited() -> void:
 	# A live press: pressed, built, taken: waited 0, whatever the tick.
 	var l: SimLayout = _mk("arena")
@@ -347,18 +314,15 @@ func _waited() -> void:
 	ok(tw == [0, 1, 2, 3], "waited: a touch tap waits the same way (%s)" % str(tw))
 	t1.consumed()
 	ok(t1.build().waited == 0, "waited: and resets once taken")
-	# Full touch: the swipe's Escape ages, the layout's presses too.
+	# Full touch: a widget's press ages the same way.
 	var t2 := SimTouch.new()
 	t2.dp = 2.75
 	t2.set_preset("touch-full")
-	t2.touch_down(1, 100.0, 500.0, "guard")
-	t2.build()
-	t2.consumed()
-	t2.touch_move(1, 100.0, 500.0 - 45.0 * 2.75)
+	t2.touch_down(1, 100.0, 500.0, "light")
 	var fw: Array = []
 	for n in range(3):
 		fw.append(t2.build().waited)
-	ok(fw[0] == 0 and fw[2] == 2, "waited: a Full touch swipe ages too (%s)" % str(fw))
+	ok(fw[0] == 0 and fw[2] == 2, "waited: a Full touch press ages too (%s)" % str(fw))
 	# The director: a human press is logged at its own tick, S.tick - waited; the AI keeps the old rule.
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"v2": [true, true]})

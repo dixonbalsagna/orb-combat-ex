@@ -1,0 +1,14 @@
+diff --git a/tools/schemas/ui-sound-captions.schema.json b/tools/schemas/ui-sound-captions.schema.json
+index fc1d7465..0c754a97 100644
+--- a/tools/schemas/ui-sound-captions.schema.json
++++ b/tools/schemas/ui-sound-captions.schema.json
+@@ -44,7 +44,8 @@
+           "near": { "type": "number", "exclusiveMinimum": 0 },
+           "near_secs": { "type": "number", "exclusiveMinimum": 0 },
+           "replaces": { "type": "string", "pattern": "^[a-z_]+$" },
+-          "unless_open_line": { "type": "boolean" }
++          "unless_open_line": { "type": "boolean" },
++          "unless_line": { "type": "string", "pattern": "^[a-z_]+$" }
+         },
+         "additionalProperties": false
+       }

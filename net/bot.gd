@@ -129,7 +129,7 @@ func next() -> int:
 	i.special = (1 + int(floor(r.next() * 7.0))) if r.next() < 0.005 else 0
 	i.context = r.next() < 0.01
 	i.transform = r.next() < 0.002
-	i.escape = r.next() < 0.003
+	r.next()   # (Escape's old draw, kept since the field left the record: every bot's later presses stay as they were, and the net checks' seeds, picks and counts were chosen against them)
 	word = _word() if r2 != null else 0
 	if r3 != null:
 		_fly(i)
@@ -200,7 +200,6 @@ func _fly(i: SimIntent) -> void:
 		i.special = 0
 		i.context = false
 		i.transform = false
-		i.escape = false
 		i.dodge = false
 		i.guardPress = false
 		i.powerPress = false

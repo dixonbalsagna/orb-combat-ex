@@ -528,13 +528,15 @@ func _offerRows() -> void:
 	_close(r)
 	var good: Dictionary = NetOffer.of(4242, {"p1": false, "p2": false}, OFFER.setup)
 	ok(NetOffer.check(good) == "", "offer: a real offer passes the check")
+	ok(NetOffer.check(_withSetup(good, "waves", 1)) == "" and NetOffer.check(_withSetup(good, "waves", 12)) == "" and NetOffer.check(_withSetup(good, "waves", 6.0)) == "",
+		"offer: a host's wave count from 1 to 12 passes the check (rulings-2026-12-20 section 4)")
 	var deep: Dictionary = good.duplicate(true)
 	deep.setup["assists"] = [[[["x"]]]]
 	var big: Dictionary = good.duplicate(true)
 	for i in range(70):
 		big.setup["k%d" % i] = i
 	var bad: Array = [["no offer", null], ["the seed", _with(good, "seed", -1)], ["the seed", _with(good, "seed", 1.5)], ["the computer players", _with(good, "ai", {"p9": true})],
-		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
+		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the waves", _withSetup(good, "waves", 0)], ["the waves", _withSetup(good, "waves", 13)], ["the waves", _withSetup(good, "waves", 2.5)], ["the waves", _withSetup(good, "waves", "6")], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
 		["the setup's keys", _withSetup(good, "a friend's PC", "x".repeat(200))]]   # a key the game doesn't know is not named in the log
 	for row in bad:
 		var built: Array = [0]

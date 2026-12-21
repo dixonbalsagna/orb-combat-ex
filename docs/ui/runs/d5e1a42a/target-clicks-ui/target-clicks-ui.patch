@@ -1,0 +1,735 @@
+--- a/localization/pseudo/ui/data/hints.json
++++ b/localization/pseudo/ui/data/hints.json
+@@ -66,10 +66,6 @@
+           "label": "[Špééçíáĺš]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+@@ -136,10 +132,6 @@
+           "label": "[Špééçíáĺš]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+@@ -205,10 +197,6 @@
+           "label": "[Špééçíáĺš]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+@@ -274,10 +262,6 @@
+           "label": "[Špééçíáĺš]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+@@ -345,10 +329,6 @@
+           "label": "[Špééçíáĺš]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+@@ -389,10 +369,6 @@
+           "label": "[Åçţíöñ]"
+         },
+         {
+-          "action": "escape",
+-          "label": "[Éšçápé]"
+-        },
+-        {
+           "action": "transform",
+           "label": "[Ţŕááñšfööŕm]",
+           "only_when_avail": true
+--- a/localization/pseudo/ui/data/howto.json
++++ b/localization/pseudo/ui/data/howto.json
+@@ -107,11 +107,6 @@
+           "text": "[Bŕááçéé: ĥööĺď ĝüüááŕď ááñď fĺííçķ ţĥéé möövéé šţííçķ ţööŵááŕď ţĥéé bĺööŵ ýýööüü ééxpééçţ. Šééţţííñĝš çááñ mááķéé ííţ áá büüţţööñ. ~~~~~~~~]"
+         },
+         {
+-          "icon": "rh_vanish",
+-          "col": 1,
+-          "text": "[Vááñííšĥ: ĝüüááŕď ááñď ďööďĝéé ţööĝééţĥééŕ, ţĥééñ áá ďííŕééçţííööñ. ÎÎţ ííš ááñ ééšçáápéé. ~~]"
+-        },
+-        {
+           "action": "signature",
+           "col": 0,
+           "text": "[Bííĝ bĺöŵ]"
+@@ -141,8 +136,8 @@
+         {
+           "action": "dodge",
+           "col": 1,
+-          "text": "[Ďööďĝéé (ţááp), špŕííñţ (ĥööĺď) ~~]",
+-          "text_toggle": "[Ďööďĝéé (ţááp), špŕííñţ (ţööĝĝĺéé) ~~]"
++          "text": "[Ďööďĝéé (ţááp), špŕííñţ (ĥööĺď). Špŕííñţ ööff ţöö ĝééţ ááŵááýý. ~~~~~]",
++          "text_toggle": "[Ďööďĝéé (ţááp), špŕííñţ (ţööĝĝĺéé). Špŕííñţ ööff ţöö ĝééţ ááŵááýý. ~~~~~]"
+         },
+         {
+           "action": "power",
+@@ -161,11 +156,6 @@
+           "text": "[Ţŕááñšfööŕm (ŵĥééñ ţĥéé pŕöömpţ šĥööŵš) ~~~~]"
+         },
+         {
+-          "action": "escape",
+-          "col": 1,
+-          "text": "[ÉÉšçáápéé (ĝééţ ööüüţ ööf áá fííĝĥţ)]"
+-        },
+-        {
+           "action": "pause",
+           "col": 1,
+           "text": "[Páüšé]"
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -699,6 +699,20 @@
+         "strong"
+       ]
+     },
++    "auto_target": {
++      "default": true,
++      "group": "controls",
++      "label": "[ÅÅüţöö-ţáŕĝéţ]",
++      "help": "[ÖÖñ: ţĥéé ĝááméé pííçķš áá ţááŕĝééţ ŵĥééñ ýýööüü ñééééď ööñéé. ÖÖff: ýýööüü çĥööööšéé éévééŕýý ţááŕĝééţ. Çĺííçķííñĝ bööţĥ šţííçķš šŵííţçĥééš ííţ ţöööö. ~~~~~~]",
++      "accessibility": true
++    },
++    "auto_target_p2": {
++      "default": true,
++      "group": "controls",
++      "label": "[ÅÅüüţöö-ţáŕĝééţ, pĺááýýéŕ 2]",
++      "help": "[Ţĥéé šááméé fööŕ pĺááýýééŕ ţŵöö ŵĥééñ ţŵöö pééööpĺéé pĺááýý. Pĺááýýééŕ ööñéé'š ííš ţĥéé ööñéé ááböövéé. ]",
++      "accessibility": true
++    },
+     "brace_style_p2": {
+       "default": "flick",
+       "group": "controls",
+--- a/localization/pseudo/ui/data/settings.json
++++ b/localization/pseudo/ui/data/settings.json
+@@ -29,6 +29,8 @@
+         "brace_style_p2",
+         "target_tap",
+         "target_tap_p2",
++        "auto_target",
++        "auto_target_p2",
+         "touch_preset",
+         "left_handed",
+         "control_hints",
+@@ -509,7 +511,16 @@
+       "power": "Power",
+       "mode": "Energy",
+       "context": "Action",
+-      "escape": "Escape",
++      "target_next": "Next target",
++      "target_prev": "Previous target",
++      "target_nearest": "Nearest target",
++      "target_auto": "Auto-target on/off",
++      "target_partner": "Head for partner",
++      "target_call": "Call partner",
++      "taunt_1": "Taunt 1",
++      "taunt_2": "Taunt 2",
++      "taunt_3": "Taunt 3",
++      "partner_view": "Partner view",
+       "transform": "Transform"
+     },
+     "helps": {
+@@ -522,7 +533,16 @@
+       "power": "[Ĥööĺď ţöö çĥááŕĝéé. Ĥééĺď ŵííţĥ áá fááçéé büüţţööñ ííţ çááĺĺš áá špééçííááĺ. ~~~~]",
+       "mode": "[Ĥööĺď fööŕ ééñééŕĝýý ááţţááçķš: bĺáášţš ííñšţééááď ööf bĺööŵš. Ĺééţ ĝöö fööŕ pĥýýšííçááĺ. Šééţţííñĝš çááñ mááķéé ííţ áá ţööĝĝĺéé. ~~~~~~~~~]",
+       "context": "[Ţĥéé möövéé ţĥááţ fííţš ţĥéé möömééñţ, šüüçĥ ááš áá ĝŕááb. Ţĥéé ţĥííŕď špééçííááĺ ŵĥííĺéé Pööŵééŕ ííš ĥééĺď. ~~~~~~~~]",
+-      "escape": "[ÅÅ ŵááýý öüüţ ööf áá fíĝĥţ.]",
++      "target_next": "[Šŵííţçĥ ţöö ţĥéé ñééxţ ööppööñééñţ ţöö ţĥéé ŕííĝĥţ. ~~~]",
++      "target_prev": "[Šŵííţçĥ ţöö ţĥéé ñééxţ ööppööñééñţ ţöö ţĥéé ĺééfţ. ~~~]",
++      "target_nearest": "[Šŵííţçĥ ţöö ţĥéé çĺööšééšţ ööppööñééñţ. ~]",
++      "target_auto": "[Ţüüŕñ ÅÅüüţöö-ţááŕĝééţ ööñ ööŕ ööff.]",
++      "target_partner": "[Ĥééááď fööŕ ýýööüüŕ pááŕţñééŕ ííñšţééááď ööf ááñ ööppööñééñţ.]",
++      "target_call": "[ÅÅšķ ýýööüüŕ pááŕţñééŕ fööŕ ĥééĺp.]",
++      "taunt_1": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
++      "taunt_2": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
++      "taunt_3": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
++      "partner_view": "[Šĥööŵš ýýööüüŕ pááŕţñééŕ fööŕ áá möömééñţ. ]",
+       "transform": "[Ţááķééš áá fööŕm ţĥááţ ííš ŕééááďýý: ĥööĺď ííţ fööŕ ĥááĺf áá šééçööñď. ~~~]"
+     },
+     "helps_toggle": {
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -573,2 +573,5 @@
+     "keys_howto_beam_shared": "[Bééáám: ĥööĺď {mode}, ĥööĺď {strike_key} ááñď ţĥéé möövéémééñţ ķééýý ţööŵááŕď ţĥéém, ĺééţ ĝöö ööf {strike_key} ţöö fííŕéé. ~~~~~~]",
++    "settings_one_foe": "[ÖÖñéé öppööñéñţ]",
++    "keys_help_auto_target": "[ÖÖñ: ţĥéé ĝááméé pííçķš áá ţááŕĝééţ ŵĥééñ ýýööüü ñééééď ööñéé. ÖÖff: ýýööüü çĥööööšéé éévééŕýý ţááŕĝééţ. {target_auto} šŵííţçĥééš ííţ ţöööö. ~~]",
++    "keys_help_auto_target_p2": "[Ţĥéé šááméé fööŕ pĺááýýééŕ ţŵöö. {target_auto} šŵííţçĥééš ţĥééííŕš ďüüŕííñĝ áá mááţçĥ. ~~~~]",
+     "keys_help_brace": "[Ţááp: ŵĥííĺéé ýýööüü'ŕéé ñööţ möövííñĝ, ĥööĺď {guard} ááñď qüüííçķĺýý ţááp áá möövéémééñţ ķééýý ({move}) ţööŵááŕď ţĥéé bĺööŵ, ööŕ pŕééšš {brace_key}. Ķééýý ööñĺýý: ööñĺýý {brace_key} bŕááçééš, šöö ţááppííñĝ áá möövéémééñţ ķééýý ŵĥííĺéé ýýööüü ĝüüááŕď ñéévééŕ bŕááçééš. Çĥááñĝéé ţĥéé ķééýý ííñ Ŕéémááp çööñţŕööĺš. ~~~~~~~~~~~~~~~]",
+--- a/ui/core/ui_data.gd
++++ b/ui/core/ui_data.gd
+@@ -542,10 +542,12 @@
+ static var _feature_override: Dictionary = {}
+ 
+ 
+-## A feature flag from ui/data/features.json (off when missing). Tests may override with set_feature. `right_hand` is not in the file: it is Controls' switch.
++## A feature flag from ui/data/features.json (off when missing). Tests may override with set_feature. `right_hand` and `target_clicks` are not in the file: they are Controls' switches.
+ static func feature(key: String) -> bool:
+ 	if key == "right_hand" and not _feature_override.has(key):
+ 		return SimInputData.right_stick_on()   # the right-hand attacks' rows, legend and words follow Controls' switch (timing.json switches.rightStick); never memoed, the switch is data
++	if key == "target_clicks" and not _feature_override.has(key):
++		return SimInputData.target_clicks_on()   # the Auto-target rows follow Controls' switch (timing.json switches.targetClicks)
+ 	if UiFast.on:
+ 		var seen = _feature_memo.get(key)
+ 		if seen != null:
+--- a/ui/core/ui_key_words.gd
++++ b/ui/core/ui_key_words.gd
+@@ -3,7 +3,7 @@
+ ## tokens ({mode}, {strike}, ...) filled from the player's own layout as it is played, so a remap, the swapped layout and the shared keyboard print the right keys. The words are in
+ ## ui/data/terms.json (prompt.*). Pad and touch wording is untouched. Reads only.
+ 
+-const ACTIONS: Array = ["mode", "guard", "dodge", "power", "signature", "light", "heavy", "context", "brace_key", "strike_key"]
++const ACTIONS: Array = ["mode", "guard", "dodge", "power", "signature", "light", "heavy", "context", "brace_key", "strike_key", "target_auto"]
+ const SPECIALS: Array = ["special1", "special2", "special3"]   # the power layer
+ 
+ 
+@@ -100,6 +100,8 @@
+ 			return fill(("prompt.keys_help_struggle_shared" if is_shared(layout) else "prompt.keys_help_struggle") + two, layout, slot)
+ 		"brace_style":
+ 			return fill("prompt.keys_help_brace" + two, layout, slot)
++		"auto_target":
++			return fill("prompt.keys_help_auto_target" + two, layout, slot)
+ 	return ""
+ 
+ 
+--- a/ui/core/ui_remap_model.gd
++++ b/ui/core/ui_remap_model.gd
+@@ -8,12 +8,12 @@
+ ## user://input.json, written by SimInputData.save_overrides and read at startup by SimInputData.load_and_apply.
+ ##
+ ## A ROW of the screen is a base-layer binding. An ENTRY is one the player can change: a single-control action (Light, Heavy, Signature,
+-## Guard, Dodge, Power, Mode, Context, Escape, Transform where a layout has a single control for it) and, on a keyboard, Fly: four keys in order
++## Guard, Dodge, Power, Mode, Context, Transform, the target actions, the taunts and the partner view where a layout has a single control for it) and, on a keyboard, Fly: four keys in order
+ ## (up, left, down, right), captured one after the other and rebound together. A FIXED row is shown greyed and cannot be captured: a chord
+ ## (Arena's LT + RT, a keyboard's two keys; its members are free to be bound as single controls) and the pad stick. Not listed: gesture bindings and
+ ## the power layer (they follow their action), Pause and Hints.
+ 
+-const ORDER: Array = ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape", "transform", "strike_key", "brace_key"]
++const ORDER: Array = ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "transform", "strike_key", "brace_key", "target_next", "target_prev", "target_nearest", "target_auto", "target_call", "taunt_1", "taunt_2", "taunt_3", "partner_view"]
+ const MOVE_STEPS: Array = ["up", "left", "down", "right"]
+ const FIXED: Array = ["pause", "hints"]
+ const PAD_RESERVED: Array = ["pad:start", "pad:back"]
+@@ -113,7 +113,8 @@
+ 	var e: Dictionary = entry(p, id)
+ 	if e.is_empty() or str(e["action"]) == "move":
+ 		return {"status": "reserved"}
+-	if (e["controls"] as Array)[0] == control:
++	var had: Array = e["controls"]
++	if not had.is_empty() and had[0] == control:   # an empty row (a target action no control carries yet) has nothing to compare
+ 		return {"status": "same"}
+ 	if PAD_RESERVED.has(control):
+ 		return {"status": "reserved"}
+--- a/ui/core/ui_sim_bridge.gd
++++ b/ui/core/ui_sim_bridge.gd
+@@ -189,6 +189,7 @@
+ 		hud.hub.set_damage(int(w.structuresLost), int(w.craters))
+ 	else:
+ 		hud.hub.consume({"type": "world", "structures": int(w.structuresLost), "craters": int(w.craters)})
++	hud.set_many_foes(bool(S.hordeOn) or S.fighters.size() > 2)   # more than one opponent: a pack, or two against two
+ 	patch_input(hud, input_hub)   # the arming, when the host passes its input hub (SimHost.hub)
+ 	planet_map(hud, S)
+ 
+@@ -201,6 +202,9 @@
+ static func patch_input(hud: UiHud, hub) -> void:
+ 	if hub == null:
+ 		return
++	if hub.has_method("auto_target_of"):
++		for slot in range(2):
++			hud.follow_auto_target(slot, hub.auto_target_of(slot))   # both stick clicks flip it mid-match: the Settings row follows
+ 	for slot in range(mini(2, hud.hub.models.size())):
+ 		var armed: int = int(hub.armed_stance(slot))
+ 		if UiFast.on and armed == 0 and hud.hub.models[slot].stance_armed == 0.0:
+--- a/ui/data/hints.json
++++ b/ui/data/hints.json
+@@ -18,7 +18,6 @@
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     },
+@@ -36,7 +35,6 @@
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     },
+@@ -54,7 +52,6 @@
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     },
+@@ -72,7 +69,6 @@
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     },
+@@ -90,7 +86,6 @@
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "actions": ["power", "special1", "special2", "special3"], "label": "Specials" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     },
+@@ -103,7 +98,6 @@
+         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
+         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },
+         { "action": "context", "label": "Action" },
+-        { "action": "escape", "label": "Escape" },
+         { "action": "transform", "label": "Transform", "only_when_avail": true }
+       ]
+     }
+--- a/ui/data/howto.json
++++ b/ui/data/howto.json
+@@ -32,17 +32,15 @@
+         { "action": "strike_key", "col": 0, "text": "Strike (press with a direction held)" },
+         { "action": "brace_key", "col": 1, "text": "Brace (press toward the blow you expect)" },
+         { "icon": "rh_brace", "col": 1, "text": "Brace: hold guard and flick the move stick toward the blow you expect. Settings can make it a button." },
+-        { "icon": "rh_vanish", "col": 1, "text": "Vanish: guard and dodge together, then a direction. It is an escape." },
+         { "action": "signature", "col": 0, "text": "Big blow" },
+         { "icon": "rh_beam", "col": 1, "text": "Beam: hold Energy, hold the strike stick, let go to fire." },
+         { "action": "context", "col": 0, "text": "Action (grab, throw: it depends on your stance)" },
+         { "action": "mode", "col": 0, "text": "Energy (hold; Settings can make it a toggle)", "text_toggle": "Energy (toggle; Settings can make it hold)" },
+         { "action": "guard", "col": 1, "text": "Guard (hold)", "text_toggle": "Guard (toggle)" },
+-        { "action": "dodge", "col": 1, "text": "Dodge (tap), sprint (hold)", "text_toggle": "Dodge (tap), sprint (toggle)" },
++        { "action": "dodge", "col": 1, "text": "Dodge (tap), sprint (hold). Sprint off to get away.", "text_toggle": "Dodge (tap), sprint (toggle). Sprint off to get away." },
+         { "action": "power", "col": 1, "text": "Power (hold to charge)", "text_toggle": "Power (toggle to charge)" },
+         { "action": "specials", "col": 1, "text": "Specials" },
+         { "action": "transform", "col": 1, "text": "Transform (when the prompt shows)" },
+-        { "action": "escape", "col": 1, "text": "Escape (get out of a fight)" },
+         { "action": "pause", "col": 1, "text": "Pause" },
+         { "note": "kbd_p2", "col": 1, "text": "Two on one keyboard: P1 has the left keys, P2 the right (I J K L to fly). This page shows yours." }
+       ],
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -73,6 +73,8 @@
+     "brace_style": { "default": "flick", "group": "controls", "label": "Brace style", "help": "Flick: guard and flick the stick, or press the brace button. Button only: only the brace button braces, so no flick speed is needed. The button is L3 on Arena (R3 if swapped); change it in Remap controls.", "accessibility": true, "choices": ["flick", "press"] },
+     "target_tap": { "default": "medium", "group": "controls", "label": "Target tap", "help": "Your controller may give a short tap when your target changes to another enemy. Off turns it off.", "accessibility": true, "choices": ["off", "soft", "medium", "strong"] },
+     "target_tap_p2": { "default": "medium", "group": "controls", "label": "Target tap, player 2", "help": "The same for player two when two people play. Player one's is the one above.", "accessibility": true, "choices": ["off", "soft", "medium", "strong"] },
++    "auto_target": { "default": true, "group": "controls", "label": "Auto-target", "help": "On: the game picks a target when you need one. Off: you choose every target. Clicking both sticks switches it too.", "accessibility": true },
++    "auto_target_p2": { "default": true, "group": "controls", "label": "Auto-target, player 2", "help": "The same for player two when two people play. Player one's is the one above.", "accessibility": true },
+     "brace_style_p2": { "default": "flick", "group": "controls", "label": "Brace style, player 2", "help": "Flick: guard and flick the stick, or press the brace button. Button only: only the brace button braces, so no flick speed is needed. The button is L3 on Arena (R3 if swapped); change it in Remap controls. Player one's is the row above.", "accessibility": true, "choices": ["flick", "press"] },
+     "pad_right_stick": { "default": true, "group": "controls", "label": "Controller has a second stick", "help": "Off tells the game your controller has only one stick, so the D-pad strikes. A handheld or a one-stick controller needs this off.", "accessibility": true },
+     "pad_right_stick_p2": { "default": true, "group": "controls", "label": "Controller has a second stick, player 2", "help": "The same for player two's controller when two people play. Player one's is the one above.", "accessibility": true },
+--- a/ui/data/settings.json
++++ b/ui/data/settings.json
+@@ -26,6 +26,8 @@
+       "brace_style_p2",
+       "target_tap",
+       "target_tap_p2",
++      "auto_target",
++      "auto_target_p2",
+       "touch_preset",
+       "left_handed",
+       "control_hints",
+@@ -170,7 +172,16 @@
+       "power": "Power",
+       "mode": "Energy",
+       "context": "Action",
+-      "escape": "Escape",
++      "target_next": "Next target",
++      "target_prev": "Previous target",
++      "target_nearest": "Nearest target",
++      "target_auto": "Auto-target on/off",
++      "target_partner": "Head for partner",
++      "target_call": "Call partner",
++      "taunt_1": "Taunt 1",
++      "taunt_2": "Taunt 2",
++      "taunt_3": "Taunt 3",
++      "partner_view": "Partner view",
+       "transform": "Transform"
+     },
+     "helps": {
+@@ -183,7 +194,16 @@
+       "power": "Hold to charge. Held with a face button it calls a special.",
+       "mode": "Hold for energy attacks: blasts instead of blows. Let go for physical. Settings can make it a toggle.",
+       "context": "The move that fits the moment, such as a grab. The third special while Power is held.",
+-      "escape": "A way out of a fight.",
++      "target_next": "Switch to the next opponent to the right.",
++      "target_prev": "Switch to the next opponent to the left.",
++      "target_nearest": "Switch to the closest opponent.",
++      "target_auto": "Turn Auto-target on or off.",
++      "target_partner": "Head for your partner instead of an opponent.",
++      "target_call": "Ask your partner for help.",
++      "taunt_1": "Taunt your opponent. A hit cuts it short.",
++      "taunt_2": "Taunt your opponent. A hit cuts it short.",
++      "taunt_3": "Taunt your opponent. A hit cuts it short.",
++      "partner_view": "Shows your partner for a moment.",
+       "transform": "Takes a form that is ready: hold it for half a second."
+     },
+     "helps_toggle": {
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -95,3 +95,3 @@
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+-    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "pause_p2_join_pad": "Player two: press any button on a controller to join", "pause_p2_join_board": "Player two: press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
++    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press View + RB to report a problem", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, call your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "pause_p2_join": "Player two: press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: press T to join", "pause_p2_join_pad": "Player two: press any button on a controller to join", "pause_p2_join_board": "Player two: press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "settings_one_foe": "One opponent", "keys_help_auto_target": "On: the game picks a target when you need one. Off: you choose every target. {target_auto} switches it too.", "keys_help_auto_target_p2": "The same for player two. {target_auto} switches theirs during a match.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the manoeuvre stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the manoeuvre stance: boost, and the attack keys zip in and out. Press again to stop." },
+   "planet": "EVERHOLD",
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3575,6 +3575,7 @@
+ 	if _set_open or _howto_open or _fb_open or _turn_open or (_notice_open and not _notice_allow_settings):
+ 		return
+ 	UiSettings.two_humans = _humans() >= 2
++	UiSettings.lone_foe = _lone_foe()
+ 	UiSettings.touch_in_use = bool(_touch_pending if _touch_pending != null else opts["touch_ui"])   # a tap that opened it counts, even while the change of device is still pending
+ 	UiSettings.keys_for = [_keys_layout(0), _keys_layout(1)]
+ 	_set_open = true
+@@ -3636,6 +3637,7 @@
+ 
+ func settings_plan() -> Dictionary:
+ 	UiSettings.two_humans = _humans() >= 2
++	UiSettings.lone_foe = _lone_foe()
+ 	if _set_help_focus != _set_focus:
+ 		_set_help_focus = _set_focus
+ 		_set_help_scroll = 0
+@@ -3661,6 +3663,36 @@
+ 		UiSettings.draw(ci, settings_plan(), opts)
+ 
+ 
++var _many_foes: int = -1          # -1 no match has said; 0 one opponent; 1 more than one (UiSimBridge.patch)
++var _auto_seen: Array = [null, null]   # per player, the input hub's auto-target as last seen
++
++
++func set_many_foes(many: bool) -> void:
++	_many_foes = 1 if many else 0
++
++
++## A match is being played and it has one opponent. On the start menu the next match is not chosen yet, so nothing is greyed there.
++func _lone_foe() -> bool:
++	return _many_foes == 0 and not is_start_menu_open()
++
++
++## Both stick clicks (or their key) flip Controls' auto-target in a match: the row follows the input hub and keeps it like a pick from the screen.
++## Only a change seen at the hub is copied, so a host that never passes the row to the hub leaves the player's pick alone.
++func follow_auto_target(slot: int, on: bool) -> void:
++	var was = _auto_seen[slot]
++	_auto_seen[slot] = on
++	if was == null or on == was:
++		return
++	var key: String = "auto_target" if slot == 0 else "auto_target_p2"
++	if opts.has(key) and bool(opts[key]) == on:
++		return
++	opts[key] = on
++	_saved_opts[key] = on
++	UiPrefs.set_value("options", _saved_opts)
++	if _set_open:
++		_l_settings.invalidate()
++
++
+ ## Change an option from the screen: through set_option (the clamp and option_changed), and remembered.
+ func settings_set(key: String, value) -> void:
+ 	if key == "reduce_flashing" and UiData.rf_net_lock:
+@@ -3693,6 +3725,7 @@
+ 
+ func _settings_row(i: int) -> Dictionary:
+ 	UiSettings.two_humans = _humans() >= 2
++	UiSettings.lone_foe = _lone_foe()
+ 	var rws: Array = UiSettings.rows()
+ 	return rws[i] if i >= 0 and i < rws.size() else {}
+ 
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -137,6 +137,7 @@
+ 	await _mode_list_fit_rules()
+ 	await _world_plan_rules()
+ 	await _target_tap_row_rules()
++	await _target_click_ui_rules()
+ 	await _launch_marks_rules()
+ 	await _tug_rules()
+ 	await _struggle_record_rules()
+@@ -313,7 +314,7 @@
+ 	var h_pad: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena"))
+ 	var h_mir: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena", "neutral", {"styles": {"_mirror": "on"}}))
+ 	var h_kb: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "kbd", 0, "kb-shared-p1"))
+-	_ok(h_pad.has(["strike", ""]) and not h_pad.has(["strike_mirror", ""]) and h_pad.has(["", "rh_brace"]) and h_pad.has(["", "rh_vanish"]) and h_mir.has(["strike_mirror", ""]) and not h_mir.has(["strike", ""]), "right hand: How to play names the strike stick (or the D-pad), the brace and the vanish for a controller")
++	_ok(h_pad.has(["strike", ""]) and not h_pad.has(["strike_mirror", ""]) and h_pad.has(["", "rh_brace"]) and not h_pad.has(["", "rh_vanish"]) and h_mir.has(["strike_mirror", ""]) and not h_mir.has(["strike", ""]), "right hand: How to play names the strike stick (or the D-pad) and the brace for a controller, and no vanish")
+ 	_ok(h_kb.has(["strike_key", ""]) and h_kb.has(["brace_key", ""]) and not h_kb.has(["", "rh_brace"]), "right hand: How to play names a keyboard's strike and brace keys, not the controller's lines")
+ 	# Remap: the swapped layouts are offered, named, and the new keys are rows.
+ 	var lays: Array = UiRemapModel.layouts()
+@@ -8025,7 +8026,7 @@
+ 	_ok(rows0.size() == 10, "hints: ten rows at first on a keyboard (fly, the four face buttons, the four stance buttons, specials)")
+ 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": true})
+ 	_ok(UiHints.rows(m, "kb-solo").size() == 11, "hints: Transform joins the legend only while a form is ready")
+-	_ok(UiHints.rows(m, "no_such_scheme").size() == UiHints.rows(m, "today").size() and UiHints.rows(m, "today").size() == 12, "hints: an unknown scheme falls back to today (a layout is looked up by its own id)")
++	_ok(UiHints.rows(m, "no_such_scheme").size() == UiHints.rows(m, "today").size() and UiHints.rows(m, "today").size() == 11, "hints: an unknown scheme falls back to today (a layout is looked up by its own id)")
+ 	_ok(UiHints.rows(m, "simple-pad").size() == 8 and UiHints.rows(m, "arena").size() == 11, "hints: Simple's legend is shorter (no heavy, mode or specials) and Arena shows every row")
+ 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": false})
+ 	var pid := func(dev: String, slot: int, o: Dictionary) -> String:
+@@ -16380,6 +16381,146 @@
+ 	UiData.set_feature("target_tap_live", tap_was)
+ 
+ 
++## The stick clicks' words and the Auto-target rows (docs/ui/target-clicks-ui.md; Controls' switches.targetClicks, dpadTaunts, partnerView).
++func _target_click_ui_rules() -> void:
++	SimInputData.ensure()
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	var was: Dictionary = sw.duplicate()
++	var prefs_before: String = UiPrefs.path
++	UiPrefs.path = "user://ui_prefs_test_clicks.json"
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.forget()
++	var set_sw := func(on: bool) -> void:
++		for k in ["targetClicks", "dpadTaunts", "partnerView", "targetActions", "rightStick"]:
++			sw[k] = on
++		SimInputData.timing["switches"] = sw
++		SimInputData.clear_overrides()
++		SimInputData.invalidate()
++	var auto_rows := func() -> Array:
++		return UiSettings.rows().filter(func(r): return str(r["key"]).begins_with("auto_target"))
++	set_sw.call(false)
++	UiSettings.two_humans = true
++	UiSettings.lone_foe = false
++	var off_rows: Array = auto_rows.call()
++	set_sw.call(true)
++	var two_rows: Array = auto_rows.call()
++	UiSettings.two_humans = false
++	var one_rows: Array = auto_rows.call()
++	_ok(off_rows.is_empty() and two_rows.size() == 2 and one_rows.size() == 1 and str(one_rows[0]["label"]) == "Auto-target" and str(one_rows[0]["kind"]) == UiSettings.TOGGLE, "auto-target rows: none while the stick clicks are off; a toggle for player one with them on, and player two's while two people play")
++	var live: bool = bool(one_rows[0]["enabled"]) and UiSettings.value_word(one_rows[0], {}) == "On"
++	UiSettings.lone_foe = true
++	var grey: Array = auto_rows.call()
++	var rws: Array = UiSettings.rows()
++	var at := -1
++	for i in range(rws.size()):
++		if str(rws[i]["key"]) == "auto_target":
++			at = i
++	_ok(live and not bool(grey[0]["enabled"]) and UiSettings.value_word(grey[0], {}) == "One opponent" and not UiSettings.focusable(rws).has(at), "auto-target rows: On to begin with; greyed in a one-on-one, saying One opponent, and the focus skips it")
++	# At every size, with both players' rows greyed: the word sits clear of the label and each row's help fits the foot.
++	UiSettings.two_humans = true
++	var both: Array = UiSettings.rows()
++	var crowded: Array = []
++	for c in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(844, 390), 1.0], [Vector2(360, 640), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(750, 1334), 2.0]]:
++		var lay := UiLayout.new()
++		lay.dp = c[1]
++		lay.compute(c[0], false)
++		for i in range(both.size()):
++			if not str(both[i]["key"]).begins_with("auto_target"):
++				continue
++			var p: Dictionary = UiSettings.plan(c[0], lay.s, c[1], false, {"focus": i, "scroll": 0.0}, {})
++			for rec in p["rows"]:
++				if int(rec["idx"]) != i:
++					continue
++				var tm: float = (rec["ctl"]["tap"] as Rect2).size.y
++				var sw_r: Rect2 = rec["ctl"]["switch"]
++				var fs: int = int(p["fs_body"])
++				var left: float = sw_r.position.x - tm * 0.2 - UiText.width(str(rec["word"]), fs)
++				var label_end: float = 0.0
++				for ln in rec["label_lines"]:
++					label_end = maxf(label_end, float(rec["label_x"]) + UiText.width(str(ln), fs))
++				var stacked: bool = sw_r.get_center().y > float(rec["label_y"]) + float(rec["lbl_h"]) - UiText.ascent(fs)
++				if str(rec["word"]) != "One opponent" or left < (rec["rect"] as Rect2).position.x or (not stacked and left < label_end) or int(UiSettings.help_wrap(p)["max"]) > 0:
++					crowded.append("%dx%d %s" % [int(c[0].x), int(c[0].y), str(both[i]["key"])])
++	_ok(crowded.is_empty(), "auto-target rows: greyed, the word stays clear of the label and the help fits, at every size (%s)" % str(crowded.slice(0, 4)))
++	UiSettings.two_humans = false
++	UiSettings.lone_foe = false
++	# What the HUD says about the match, and the hub's own flips.
++	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	root.add_child(hud)
++	await process_frame
++	var heard: Array = []
++	hud.option_changed.connect(func(k: String, v) -> void:
++		if k.begins_with("auto_target"):
++			heard.append([k, v]))
++	var unknown: bool = not hud._lone_foe()
++	hud.set_many_foes(false)
++	var lone: bool = hud._lone_foe() or hud.is_start_menu_open()
++	hud.set_many_foes(true)
++	_ok(unknown and lone and not hud._lone_foe(), "auto-target rows: greyed only once a match says it has one opponent; a pack or two against two leaves them live")
++	var input := SimInputHub.new()
++	UiSimBridge.patch_input(hud, input)
++	hud.settings_set("auto_target", false)
++	UiSimBridge.patch_input(hud, input)
++	var pick_kept: bool = not bool(hud.opts.get("auto_target", true))
++	input.set_auto_target(false, 0)   # what the host does with the row
++	UiSimBridge.patch_input(hud, input)
++	input.set_auto_target(true, 0)    # both clicks, mid-match
++	input.set_auto_target(false, 1)
++	UiSimBridge.patch_input(hud, input)
++	_ok(pick_kept and bool(hud.opts.get("auto_target", false)) and not bool(hud.opts.get("auto_target_p2", true)) and heard == [["auto_target", false]], "auto-target rows: a pick is told to the host once and is not undone while the hub has not heard it; a flip by the clicks shows in that player's row and is not sent back (heard %s)" % str(heard))
++	hud.queue_free()
++	await process_frame
++	var hud2: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	root.add_child(hud2)
++	await process_frame
++	hud2.load_saved_options()
++	_ok(bool(hud2.opts.get("auto_target", false)) and not bool(hud2.opts.get("auto_target_p2", true)), "auto-target rows: what the clicks left is kept for the next run")
++	hud2.queue_free()
++	await process_frame
++	# Remap: every action the screen can list has a word and a line, and an empty row takes a control.
++	var w: Dictionary = UiSettings.data().get("remap", {})
++	var bare: Array = UiRemapModel.ORDER.filter(func(a): return a != "strike_key" and a != "brace_key" and (not (w.get("actions", {}) as Dictionary).has(a) or not (w.get("helps", {}) as Dictionary).has(a)))
++	_ok(bare.is_empty() and not UiRemapModel.ORDER.has("escape") and not (w.get("actions", {}) as Dictionary).has("escape"), "target words: every action the Remap screen lists has a name and a line, and Escape is gone (%s bare)" % str(bare))
++	var listed := func(id: String) -> Array:
++		return UiRemapModel.rows(UiRemapModel.preset(id)).map(func(r): return str(r["action"]))
++	var pad_rows: Array = listed.call("arena")
++	var kb_rows: Array = listed.call("kb-solo")
++	var want: Array = ["target_next", "target_nearest", "target_auto", "target_prev", "target_call", "taunt_1", "taunt_2", "taunt_3", "partner_view"]
++	var missing: Array = want.filter(func(a): return not pad_rows.has(a) or not kb_rows.has(a))
++	_ok(not pad_rows.has("target_partner") and not kb_rows.has("target_partner"), "target words: no Head for partner row until it is built")
++	_ok(missing.is_empty(), "target words: with the switches on the controller and the keyboard list the target actions, the taunts and the partner view (%s missing)" % str(missing))
++	var got: Dictionary = UiRemapModel.attempt("arena", "target_prev", "pad:l3", true)
++	var free: Dictionary = UiRemapModel.attempt("kb-solo", "taunt_1", "kb:Digit9")
++	_ok(str(got.get("status", "")) in ["ok", "conflict", "reserved"] and str(free.get("status", "")) == "ok", "target words: an empty row can be given a control without an error (%s, %s)" % [str(got.get("status", "")), str(free.get("status", ""))])
++	var keyed: String = UiKeyWords.setting_help("auto_target", "kb-solo", 0)
++	var keyed2: String = UiKeyWords.setting_help("auto_target_p2", "kb-shared-p2", 1)
++	_ok(keyed.contains("B switches it") and keyed2.contains("= switches theirs") and not keyed.contains("stick"), "target words: on a keyboard the row's help names the player's own key (%s | %s)" % [keyed, keyed2])
++	var escape_rows := 0
++	for scheme in UiHints.data().get("schemes", {}).values():
++		for r in (scheme as Dictionary).get("rows", []):
++			escape_rows += 1 if str(r.get("action", "")) == "escape" else 0
++	var howto_old := 0
++	for pg in UiData._read("res://ui/data/howto.json").get("pages", []):
++		for it in (pg as Dictionary).get("items", []):
++			howto_old += 1 if str(it.get("action", "")) == "escape" or str(it.get("icon", "")) == "rh_vanish" else 0
++	_ok(escape_rows == 0 and howto_old == 0, "target words: no Escape row in the legend's data, and How to play names no Escape button and no vanish (%d, %d)" % [escape_rows, howto_old])
++	for k in ["targetClicks", "dpadTaunts", "partnerView", "targetActions", "rightStick"]:
++		if was.has(k):
++			sw[k] = was[k]
++		else:
++			sw.erase(k)
++	SimInputData.timing["switches"] = sw
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++	UiSettings.two_humans = false
++	UiSettings.lone_foe = false
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.forget()
++	UiPrefs.path = prefs_before
++
++
+ func _horde_target_words_rules() -> void:
+ 	var refusal_before: bool = UiData.feature("refusal_words")   # put back what the run had: earlier rules leave it on or off
+ 	UiData.set_feature("refusal_words", true)
+--- a/ui/widgets/ui_settings.gd
++++ b/ui/widgets/ui_settings.gd
+@@ -21,6 +21,8 @@
+ 
+ ## True while two people play: the HUD sets it before it asks for the rows. Then the controller layout and Remap rows for player two are listed.
+ static var two_humans: bool = false
++## True while the match being played has one opponent: there is nothing to pick, so the Auto-target rows are greyed and say why. The HUD sets it with two_humans.
++static var lone_foe: bool = false
+ 
+ 
+ static func data() -> Dictionary:
+@@ -35,7 +37,7 @@
+ ## Options with no row in the browser (it has its own full screen): the window row. `web_forced` is a test's stand-in for the web feature tag; the game never sets it.
+ const WEB_HIDDEN := ["window_mode"]
+ static var web_forced: bool = false
+-const HIDE_UNTIL := {"reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live", "target_tap": "target_tap_live", "target_tap_p2": "target_tap_live"}
++const HIDE_UNTIL := {"reduce_flashing": "reduce_flashing", "planet_map": "planet_map", "world_turning": "swing", "camera_split_line": "split_line_choice", "brace_style": "brace_live", "brace_style_p2": "brace_live", "unlock_all": "cosmetics", "show_recipe": "recipe_live", "info_flashes": "hiding", "transform_style": "forms_live", "transform_style_p2": "forms_live", "keep_hints": "tutorial_live", "target_tap": "target_tap_live", "target_tap_p2": "target_tap_live", "auto_target": "target_clicks", "auto_target_p2": "target_clicks"}
+ ## Rows for what a feature stops the HUD drawing: minimal_hud draws no damage ring, no beat ring and no planet strip, so their settings are not listed while it is on, and are back when it is off.
+ const HIDE_WHILE := {"crown_always": "minimal_hud", "thickness": "minimal_hud", "brink_cue": "minimal_hud", "beat_ring": "minimal_hud", "region_label": "minimal_hud"}
+ ## The touch controls' rows: listed only while the player is on touch (a phone, or a PC's touch screen once it has been touched). The HUD sets `touch_in_use` as Settings opens, so a change of
+@@ -88,7 +90,7 @@
+ 				continue
+ 			var key: String = str(it)
+ 			var o: Dictionary = od.get(key, {})
+-			if o.is_empty() or ((key == "pad_preset_p2" or key == "energy_style_p2" or key == "latch_charge_p2" or key == "charges_off_p2" or key == "target_tap_p2" or HOLD_STYLE_P2.has(key) or (key.ends_with("_p2") and _right_hand_key(key))) and not two_humans):
++			if o.is_empty() or ((key == "pad_preset_p2" or key == "energy_style_p2" or key == "latch_charge_p2" or key == "charges_off_p2" or key == "target_tap_p2" or key == "auto_target_p2" or HOLD_STYLE_P2.has(key) or (key.ends_with("_p2") and _right_hand_key(key))) and not two_humans):
+ 				continue
+ 			if _right_hand_key(key) and not UiData.feature("right_hand"):
+ 				continue   # the right-hand attacks are off: no row for them
+@@ -121,6 +123,9 @@
+ 			if key == "planet_map" and UiData.feature("planet_map_over"):
+ 				help += " " + UiData.t("prompt.over_map_off")   # said only where the match-over map ships too (Legal RL-394)
+ 			out.append({"kind": kind, "key": key, "label": str(o.get("label", key)), "help": help, "enabled": need2 == "" or UiData.feature(need2), "o": o})
++			if lone_foe and key.trim_suffix("_p2") == "auto_target":
++				out[-1]["enabled"] = false
++				out[-1]["off_word"] = UiData.t("prompt.settings_one_foe")   # not "Soon": the row is live, this match has nothing to pick
+ 		if out.size() == heading_at + 1:
+ 			out.pop_back()   # every row of the section is hidden for now: no heading over nothing
+ 	return out
+@@ -177,7 +182,7 @@
+ 	if row["kind"] == HEADING:
+ 		return ""
+ 	if not bool(row["enabled"]):
+-		return str(d.get("soon", "Soon"))
++		return str(row.get("off_word", d.get("soon", "Soon")))
+ 	match row["kind"]:
+ 		TOGGLE:
+ 			return str(d.get("on", "On")) if bool(value_of(row, opts)) else str(d.get("off", "Off"))
+--- /dev/null
++++ b/docs/ui/target-clicks-ui.md
+@@ -0,0 +1,44 @@
++# The stick clicks on screen: names and the Auto-target row
++
++UI & UX, 2026-12-19, on the EP's brief. Controls' side: `docs/controls/target-actions.md`. Everything here follows Controls' switches, which are off, so nothing new shows until they are on.
++
++## The Auto-target row
++
++Settings, Controls section, after Target tap: **Auto-target** and **Auto-target, player 2** (the second only while two people play). A toggle, On to begin with.
++
++| State | What the row shows |
++| :--- | :--- |
++| `switches.targetClicks` off | no row |
++| A pack, two against two, or the start menu | On or Off, and it can be changed |
++| A one-on-one being played | greyed, **One opponent**; the focus skips it |
++
++- The pick goes out as `option_changed("auto_target"` or `"auto_target_p2")`. The host passes it to `SimInputHub.set_auto_target` (Rendering's line).
++- Both stick clicks, or their key, flip the same setting in a match. `UiSimBridge.patch_input` reads `auto_target_of` and the row follows, and it is saved like a pick from the screen. Only a change seen at the hub is copied.
++- On a keyboard the help names the player's own key.
++- The HUD learns how many opponents there are from `UiSimBridge.patch` (`UiHud.set_many_foes`): a pack, or more than two fighters.
++
++## Remap names
++
++| Action | Name | Help |
++| :--- | :--- | :--- |
++| `target_next` | Next target | Switch to the next opponent to the right. |
++| `target_prev` | Previous target | Switch to the next opponent to the left. |
++| `target_nearest` | Nearest target | Switch to the closest opponent. |
++| `target_auto` | Auto-target on/off | Turn Auto-target on or off. |
++| `target_partner` | Head for partner | Head for your partner instead of an opponent. (No row until it is built.) |
++| `target_call` | Call partner | Ask your partner for help. |
++| `taunt_1` to `taunt_3` | Taunt 1 to Taunt 3 | Taunt your opponent. A hit cuts it short. |
++| `partner_view` | Partner view | Shows your partner for a moment. |
++
++`target_prev` and `target_call` have no pad button: their rows are empty until the player gives them one.
++
++## Words
++
++Narrative's (`docs/narrative/target-clicks-words.md`), cleared by Legal (RL-420). Up stays **Partner view**, "Shows your partner for a moment.", until a build swings; then it becomes "Partner swing", "Tap: swing toward your partner. Hold: stay with them, or go your own way." The Auto-target and taunt lines sit behind switches that are off: a switch goes on only when its line is true (QA checks).
++
++How to play's dodge line now ends "Sprint off to get away."
++
++## Removed
++
++- The legend's Escape rows (`ui/data/hints.json`) and Remap's Escape words: no layout binds it.
++- How to play: the Vanish line (guard and dodge together no longer does anything of its own) and the Escape button row. The touch line "Escape: swipe up on Guard" stays, since the parked touch swipe still sends it.

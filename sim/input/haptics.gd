@@ -233,6 +233,19 @@ const DEFAULTS: Dictionary = {
 		"gapMs": 0,
 		"quiet": true,
 	},
+	# Auto-target flipped by both clicks (switches.targetClicks): two quick taps for on, one slow tap for off. Never the only word: UI shows the setting's state.
+	"target_auto_on": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.2, "ms": 30}, {"at": 110, "weak": 0.0, "strong": 0.2, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 15}, {"at": 110, "ms": 15}],
+		"gapMs": 300,
+		"quiet": true,
+	},
+	"target_auto_off": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.2, "ms": 120}],
+		"handheld": [{"at": 0, "ms": 60}],
+		"gapMs": 300,
+		"quiet": true,
+	},
 	# The player's setting "Target tap" (docs/controls/target-tap.md; options keys target_tap and target_tap_p2): Soft and Strong are the same pulse at the other two strengths, Medium is target_tap above. Soft is 0.15 for 22 ms (the least a pad
 	# shows), Strong 0.3 for 30 ms (about a light blow's own strength, the most the data allows). The numbers are `haptics.targetTap.levels.soft` and `.strong` in data (steps).
 	"target_tap_soft": {

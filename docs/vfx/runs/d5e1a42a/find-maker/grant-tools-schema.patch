@@ -1,0 +1,152 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b123890..29d84f7 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319494,6 +319494,128 @@
+         "pointer": "/enabled"
+       }
+     },
++    {
++      "id": "vfx-look-limits-valid",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/cost/max": 100
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-look-limits-vibrate-looser",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/drawn/vibratePerS": 20
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/drawn/vibratePerS"
++      }
++    },
++    {
++      "id": "vfx-look-limits-cost-required",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "del": [
++            "/cost"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-look-limits-unknown-key",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/flash": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/flash"
++      }
++    },
++    {
++      "id": "vfx-look-find-valid",
++      "schema": "vfx-look-find.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/find.json",
++          "set": {
++            "/trailHigh": 0.5
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-look-find-too-many-layers",
++      "schema": "vfx-look-find.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/find.json",
++          "set": {
++            "/layers/maxHigh": 6
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/layers/maxHigh"
++      }
++    },
++    {
++      "id": "vfx-look-find-tiers-required",
++      "schema": "vfx-look-find.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/find.json",
++          "del": [
++            "/tierAt"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-look-find-unknown-key",
++      "schema": "vfx-look-find.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/find.json",
++          "set": {
++            "/luck": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/luck"
++      }
++    },
+     {
+       "id": "director-plain-fight-unknown-key",
+       "schema": "director-plain-fight.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 9047e26..5d5ccf2 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -679,6 +679,14 @@
+       "match": "data/vfx/energy.json",
+       "schema": "vfx-energy.schema.json"
+     },
++    {
++      "match": "data/look/energy-limits.json",
++      "schema": "vfx-look-limits.schema.json"
++    },
++    {
++      "match": "data/look/find.json",
++      "schema": "vfx-look-find.schema.json"
++    },
+     {
+       "match": "data/look/look.json",
+       "schema": "vfx-look-switch.schema.json"

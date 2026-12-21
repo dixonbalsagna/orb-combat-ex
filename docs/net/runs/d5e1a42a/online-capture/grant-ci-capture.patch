@@ -1,0 +1,15 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 77dfeb6e..690cd1df 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1233,6 +1233,10 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd'
+       - name: Online code check, negative control (a skipped check, home addresses let through and home candidates carried must be caught)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd -- --negative-control'
++      - name: Capture check (Tools' two-sided capture, the host's and the joiner's screens at p80j and p200 roll back and agree, no socket)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd'
++      - name: Capture check, negative control (at no delay nothing rolls back, so its rows must fail)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd -- --negative-control'
+       # Rollback with the fighter AIs driving both slots to a KO (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
+       - name: Rollback check, fighter AIs to a KO (NetAiDriver on every slot, lan, p120 and far)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'

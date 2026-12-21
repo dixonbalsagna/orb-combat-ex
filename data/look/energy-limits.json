@@ -1,0 +1,39 @@
+{
+ "version": 1,
+ "_note": "What no glow may exceed (docs/ep/proposals/look-profile-spec.md section 5, value for value; docs/vfx/finds.md). The find maker (render/vfx/look/find_maker.gd) holds the parts that are data: the layers, the cost of a look (in the spec's units), the red rule on the colour picked, and the catalogue's slider ranges. The `drawn` rows are held by the shader and are recorded here so there is one place.",
+ "maxLayers": 5,
+ "cost": {
+  "max": 120,
+  "other": 1,
+  "shapes": {
+   "shell": 4,
+   "sparks": 18,
+   "arcs": 12,
+   "cloud": 12
+  },
+  "materials": {
+   "smoke": 12
+  },
+  "behaviours": {},
+  "rewindTimes": 2
+ },
+ "colour": {
+  "redAbove": 0.55,
+  "redRatio": 0.45,
+  "redShare": 0.78
+ },
+ "drawn": {
+  "lightCap": 0.94,
+  "coreLightness": 86,
+  "bandsPerS": 2,
+  "lightningPerS": 2,
+  "swell": 0.1,
+  "stopAndGoPerS": 1.5,
+  "vibratePerS": 12,
+  "driftPerS": 0.05,
+  "reachBodyHeights": 1,
+  "decorationShare": 0.4,
+  "darkening": 0.93,
+  "floorPx": 6
+ }
+}

@@ -17,7 +17,7 @@
   },
   "rules": [
     { "id": "ko", "cls": "moment.ko", "word": "snd_ko", "priority": 100, "secs": 2.5 },
-    { "id": "horde_down", "cls": "horde.down", "word": "snd_horde_down", "priority": 96, "secs": 2.0, "who": true },
+    { "id": "horde_down", "cls": "horde.down", "word": "snd_horde_down", "priority": 96, "secs": 2.0, "who": true, "replaces": "inset_stakes" },
     { "id": "meteor", "cls": "moment.meteor", "word": "snd_meteor", "priority": 98, "secs": 1.5 },
     { "id": "brink", "cls": "coop.brink", "word": "snd_brink", "priority": 95, "secs": 2.0, "who": true },
     { "id": "beam_charge", "cls": "moment.charge", "word": "snd_beam_charge", "priority": 92, "secs": 1.5, "who": true, "side": true },
@@ -47,6 +47,8 @@
     { "id": "blocked", "cls": "hit.guard", "word": "snd_blocked", "priority": 35, "secs": 0.7 },
     { "id": "building", "cls": "build.fall", "word": "snd_building", "priority": 33, "secs": 1.0 },
     { "id": "horde_spoil", "cls": "horde.spoil", "word": "snd_horde_spoil", "priority": 68, "secs": 1.0, "who": true },
+    { "id": "inset_stakes", "cls": "inset.stakes", "word": "snd_inset_stakes", "priority": 94, "secs": 3.0, "who": true, "unless_line": "horde_down" },
+    { "id": "inset_awesome", "cls": "inset.awesome", "word": "snd_inset_awesome", "priority": 74, "secs": 3.0, "who": true },
     { "id": "horde_slam", "cls": "horde.slam", "word": "snd_horde_slam", "priority": 64, "secs": 1.0 },
     { "id": "horde_break", "cls": "horde.break", "word": "snd_horde_break", "priority": 56, "secs": 1.0 },
     { "id": "horde_target", "cls": "horde.target", "word": "snd_horde_target", "priority": 28, "secs": 0.7 },

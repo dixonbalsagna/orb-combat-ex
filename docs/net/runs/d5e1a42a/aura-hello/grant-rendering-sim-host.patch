@@ -1,0 +1,22 @@
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index 60f1d9a..a6f7397 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -212,6 +212,17 @@ func loading() -> bool:
+ 	return load_job != null or match_job != null
+ 
+ 
++## The friend's aura in a network match (NetLan.peerAura: their hello's look, cleaned on arrival by UiAura.clean), or null when their
++## hello carried none or there is no network match. A look for VFX only: never the sim, never a hash (NP-02).
++func peer_aura():
++	return lan.peerAura() if lan != null and lan.has_method("peerAura") else null
++
++
++## This PC's player's slot in the match (NetLan.localSlot: the host the first, a joining PC the second), or 0 with no network match.
++func local_slot() -> int:
++	return int(lan.localSlot()) if lan != null and lan.has_method("localSlot") else 0
++
++
+ func load_phase() -> String:
+ 	return load_job.phase if load_job != null else ("match" if match_job != null else "done")
+ 

@@ -490,13 +490,48 @@ func intent(slot: int) -> SimIntent:
 			drops = kl.take_dropped()
 	var out: SimIntent = SimIntent.canon(i)
 	_target_actions[slot] = tl.target_edges.duplicate() if tl != null else []
+	if SimInputData.target_clicks_on():
+		if _target_actions[slot].has("target_auto") and _clicks_live:
+			set_auto_target(not auto_target_of(slot), slot)
+			if SimHaptics.tap_level(slot) != "off":
+				var kind: String = "target_auto_on" if auto_target_of(slot) else "target_auto_off"
+				_haptic_pending.append({"slot": slot, "kind": kind, "scale": 1.0, "reason": kind})
+		if SimInputData.right_stick_on():
+			out.targetManual = not auto_target_of(slot)
 	_target_mod_used[slot] = tl.target_mod_used if tl != null else false
+	if tl != null:
+		for k in tl.take_view():
+			_view_events.append({"slot": slot, "kind": k})
 	_note_ladder(slot, out)
 	_note_plant(slot, out)
 	_note_short_hold(slot, out)
 	_note_refusal(slot, out)
 	_note_drops(slot, drops)
 	return out
+
+
+## D-pad Up's presses since the last call, {slot, kind}: "tap" (let go before the hold line) and "hold" (reached it; a camera toggles its lock). The host drains them once a tick and hands
+## them to the camera and the partner strip. Not in the record: nothing in the sim can read them, and a replay or the other machine never sees them.
+func take_view_events() -> Array:
+	var out: Array = _view_events
+	_view_events = []
+	return out
+
+
+## A player's "Auto-target" (on unless set off; -1 both): the settings row's way in, and what both clicks flip. It is on the record while the right stick is (SimIntent.targetManual).
+func set_auto_target(on: bool, slot: int = -1) -> void:
+	for s in range(2):
+		if slot < 0 or s == slot:
+			_auto_target[s] = on
+
+
+func auto_target_of(slot: int) -> bool:
+	return bool(_auto_target[slot])
+
+
+## The host's word that this match has more than one enemy to pick (false for a one-on-one, where the clicks do nothing, so both clicks must not flip a setting unseen).
+func set_target_clicks_live(on: bool) -> void:
+	_clicks_live = on
 
 
 ## The target actions this slot pressed, as of its last intent(): "target_prev", "target_next", "target_partner", "target_call", a subset in that order (docs/controls/target-actions.md; switches.targetActions, off: always []).
@@ -841,6 +876,9 @@ func mode_style_of(slot: int) -> String:
 ## The player's choice of "Energy: hold or toggle" (the accessibility setting): "hold", "toggle" or "" for the default. With no
 ## slot (-1) it is both players'. Takes effect on the next tick, mid-match; a latched mode is let go when the style changes.
 var _target_actions: Array = [[], []]   # per slot, the target actions of its last intent()
+var _view_events: Array = []              # D-pad Up's presses, {slot, kind}, until take_view_events (switches.partnerView)
+var _auto_target: Array = [true, true]   # per slot, auto-targeting (switches.targetClicks): kept across matches, a player's setting that both clicks also flip
+var _clicks_live: bool = true            # false in a one-on-one (the host says): both clicks then flip nothing
 var _target_mod_used: Array = [false, false]   # per slot, a target chord fired since Back went down (SimLayout.target_mod_used)
 
 

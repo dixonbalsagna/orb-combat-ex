@@ -21,6 +21,24 @@
     "enabled": {
       "type": "boolean"
     },
+    "choice": {
+      "type": "boolean"
+    },
+    "patterns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,40}$"
+      }
+    },
+    "partner": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]{0,40}$"
+      }
+    },
     "fighter": {
       "type": "string",
       "pattern": "^[A-Z][A-Z_]*$"

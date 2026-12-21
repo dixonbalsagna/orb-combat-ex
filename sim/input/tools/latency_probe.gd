@@ -7,7 +7,6 @@ extends SceneTree
 ##   stick   the strike stick through the reader, with synthetic thumbs (ramp length, aim error, rest-offset): motion to crossing, to the start edge,
 ##           to the throw; and how often the locked direction is the intended one, by the settle and the `on` threshold
 ##   brace   LB and a flick from rest, and the brace button; motion to the brace edge
-##   vanish  LB and LT at gaps of 0 to 6 ticks: first press to the escape edge
 ##   law     a face press, then the stick: how many ticks the no-claw law adds to the start
 ## The synthetic thumbs are assumptions, not captures (no real stick traces exist yet: docs/controls/right-stick-capture.md); the probe says so in its output.
 
@@ -36,8 +35,6 @@ func _init() -> void:
 			_stick(quick)
 		if part == "all" or part == "brace":
 			_brace()
-		if part == "all" or part == "vanish":
-			_vanish()
 		if part == "all" or part == "law":
 			_law()
 	_switch(false)
@@ -273,23 +270,6 @@ func _brace() -> void:
 			got2 = t - 5
 		l2.consumed()
 	print("button (L3), the stick already held up: brace at +%s" % _t(got2))
-
-
-func _vanish() -> void:
-	print("== VANISH: LB first, LT after a gap of g ticks; ticks from the FIRST press to the escape edge (the dodge itself starts on the LT press)")
-	for g in range(0, 7):
-		var l: SimLayout = _pad_layout()
-		var got: int = -1
-		for t in range(30):
-			if t == 5:
-				l.press("pad:lb")
-			if t == 5 + g:
-				l.analog("pad:lt", 1.0)
-			var i: SimIntent = l.build()
-			if i.escape and got < 0:
-				got = t - 5
-			l.consumed()
-		print("gap %d: escape at +%s (second press +%d)" % [g, _t(got), g])
 
 
 # ---- the no-claw law ---------------------------------------------------------------------------------------------------------------------------

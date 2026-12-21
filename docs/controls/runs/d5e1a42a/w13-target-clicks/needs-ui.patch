@@ -1,0 +1,79 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 8fb0502b..8fe93a2b 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -6743,12 +6743,12 @@ func _remap_every_layout() -> void:
+ 				captures += 1
+ 		opened += 1
+ 		hud.hide_remap()
+-	_ok(opened == 5 and no_escape.is_empty() and captures >= 40, "remap every layout: all %d layouts open, list Escape (%s without) and start a capture on every row they can change (%d)" % [opened, no_escape, captures])
+-	var esc := {"arena": ["pad:r3"], "simple-pad": ["pad:r3"], "kb-solo": ["kb:KeyC"], "kb-shared-p1": ["kb:KeyX"], "kb-shared-p2": ["kb:Quote"]}
++	_ok(opened == 5 and no_escape.size() == 5 and captures >= 40, "remap every layout: all %d layouts open, list no Escape (%s without) and start a capture on every row they can change (%d)" % [opened, no_escape, captures])
++	var esc := {"arena": [], "simple-pad": [], "kb-solo": [], "kb-shared-p1": [], "kb-shared-p2": []}
+ 	var esc_ok := true
+ 	for id in esc:
+ 		esc_ok = esc_ok and _binding_controls(SimInputData.preset(id), "escape") == esc[id]
+-	_ok(esc_ok, "remap every layout: Escape is R3 on the pads and C, X and Quote on the keyboards")
++	_ok(esc_ok, "remap every layout: no pad or key is Escape (getting away is holding dodge and flying off)")
+ 	var tf := {"simple-pad": ["pad:rb"]}
+ 	var tf_ok := true
+ 	for id in tf:
+@@ -7304,7 +7304,7 @@ func _key_help_rules() -> void:
+ 	m.stance_kind = 0
+ 	var order_of := func(preset: String) -> Array:
+ 		return UiHints.rows(m, preset).map(func(r): return (r["acts"] as Array)[0])
+-	_ok(order_of.call("arena") == ["move", "light", "heavy", "context", "signature", "guard", "mode", "power", "dodge", "power", "escape"], "legend: the rows run Fly, X Y A B, the four stance buttons, the Specials row (until the charging stance is live) and Escape")
++	_ok(order_of.call("arena") == ["move", "light", "heavy", "context", "signature", "guard", "mode", "power", "dodge", "power"], "legend: the rows run Fly, X Y A B, the four stance buttons and the Specials row (until the charging stance is live), and no Escape")
+ 	var hold_words := func(energy: String) -> Array:
+ 		var out: Array = []
+ 		for r in UiHints.rows(m, "arena", energy):
+@@ -7329,7 +7329,7 @@ func _key_help_rules() -> void:
+ 			held_rows.append((r["acts"] as Array)[0])
+ 	_ok(held_rows == ["guard"], "legend: the row of the stance held now is marked")
+ 	m.stance_kind = 0
+-	_ok(UiHints.rows(m, "simple-pad").size() == 8 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Light (hold: heavy)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
++	_ok(UiHints.rows(m, "simple-pad").size() == 7 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Light (hold: heavy)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
+ 	var tf_rows: int = UiHints.rows(m, "arena").size()
+ 	m.avail["transform"] = true
+ 	_ok(UiHints.rows(m, "arena").size() == tf_rows + 1 and (UiHints.rows(m, "arena").back()["acts"] as Array)[0] == "transform", "legend: Transform is the last row, and only while a form is ready")
+@@ -7900,11 +7900,11 @@ func _hints_rules() -> void:
+ 	_ok(UiHints.visible_alpha(m, "always", true, 0.0) == 0.0, "hints: an AI fighter never gets a legend")
+ 	m.ai = false
+ 	var rows0: Array = UiHints.rows(m, "kb-solo")
+-	_ok(rows0.size() == 11, "hints: eleven rows at first on a keyboard (fly, the four face buttons, the four stance buttons, specials, escape)")
++	_ok(rows0.size() == 10, "hints: ten rows at first on a keyboard (fly, the four face buttons, the four stance buttons, specials)")
+ 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": true})
+-	_ok(UiHints.rows(m, "kb-solo").size() == 12, "hints: Transform joins the legend only while a form is ready")
++	_ok(UiHints.rows(m, "kb-solo").size() == 11, "hints: Transform joins the legend only while a form is ready")
+ 	_ok(UiHints.rows(m, "no_such_scheme").size() == UiHints.rows(m, "today").size() and UiHints.rows(m, "today").size() == 12, "hints: an unknown scheme falls back to today (a layout is looked up by its own id)")
+-	_ok(UiHints.rows(m, "simple-pad").size() == 9 and UiHints.rows(m, "arena").size() == 12, "hints: Simple's legend is shorter (no heavy, mode or specials) and Arena shows every row")
++	_ok(UiHints.rows(m, "simple-pad").size() == 8 and UiHints.rows(m, "arena").size() == 11, "hints: Simple's legend is shorter (no heavy, mode or specials) and Arena shows every row")
+ 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": false})
+ 	var pid := func(dev: String, slot: int, o: Dictionary) -> String:
+ 		var mm := UiFighterModel.new()
+@@ -8763,7 +8763,7 @@ func _remap_rules() -> void:
+ 		for e in UiRemapModel.entries(SimInputData.preset(id)):
+ 			out.append(e["id"])
+ 		return out
+-	_ok(ids.call("kb-solo") == ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape", "transform"] and ids.call("arena") == ["light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape"] and ids.call("simple-pad") == ["light", "signature", "guard", "dodge", "power", "context", "escape", "transform"], "remap: a keyboard lists Fly (four keys) and every action, a pad its single-control actions")
++	_ok(ids.call("kb-solo") == ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "transform"] and ids.call("arena") == ["light", "heavy", "signature", "guard", "dodge", "power", "mode", "context"] and ids.call("simple-pad") == ["light", "signature", "guard", "dodge", "power", "context", "transform"], "remap: a keyboard lists Fly (four keys) and every action, a pad its single-control actions")
+ 	var fixed_ids := func(id: String) -> Array:
+ 		var out: Array = []
+ 		for r in UiRemapModel.rows(SimInputData.preset(id)):
+@@ -8949,9 +8949,14 @@ func _remap_rules() -> void:
+ 	var pl_fx: Dictionary = hud.remap_plan()
+ 	var fx_rec: Dictionary = (pl_fx["rows"] as Array)[hud._rm_row_index("transform@fixed0")]
+ 	_ok(fixed_rows == 2 and fixed_off and UiSettings.hit(pl_fx, (fx_rec["rect"] as Rect2).get_center()).get("part", "") == "off", "remap pad: the stick and the trigger chord are greyed rows that cannot be captured")
+-	hud._rm_focus = idx.call("escape")
++	var last_on := -1
++	var rm_rows: Array = hud._rm_rows()
++	for k in range(rm_rows.size()):
++		if rm_rows[k]["kind"] == UiSettings.BIND and bool(rm_rows[k]["enabled"]):
++			last_on = k
++	hud._rm_focus = last_on
+ 	hud._unhandled_input(pad.call(JOY_BUTTON_DPAD_DOWN))
+-	_ok(hud.remap_plan()["focus"] == hud._rm_rows().size() - 1, "remap pad: the focus skips the greyed rows (Down from Escape goes to Reset)")
++	_ok(hud.remap_plan()["focus"] == hud._rm_rows().size() - 1, "remap pad: the focus skips the greyed rows (Down from the last row a player can change goes to Reset)")
+ 	hud._rm_focus = idx.call("light")
+ 	hud._unhandled_input(pad.call(JOY_BUTTON_DPAD_DOWN))
+ 	_ok(hud.remap_layout() == "arena" and hud.remap_plan()["focus"] == idx.call("heavy"), "remap pad: the D-pad moves the focus")

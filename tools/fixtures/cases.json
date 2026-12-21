@@ -319130,6 +319130,54 @@
       }
     },
     {
+      "id": "render-collapse-required",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/enabled"
+          ],
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-collapse-unknown-key",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-collapse-enabled-type",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/enabled": "yes"
+          },
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
       "id": "render-see-through-required",
       "schema": "render-see-through.schema.json",
       "mutate": [
@@ -319833,6 +319881,67 @@
       }
     },
     {
+      "id": "vfx-collapse-valid",
+      "schema": "vfx-collapse.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/collapse.json",
+          "set": {
+            "/dust/speed": 300
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-collapse-cap-required",
+      "schema": "vfx-collapse.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/collapse.json",
+          "del": [
+            "/cap"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-collapse-too-many-chunks",
+      "schema": "vfx-collapse.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/collapse.json",
+          "set": {
+            "/cap/chunks": 481
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/cap/chunks"
+      }
+    },
+    {
+      "id": "vfx-collapse-unknown-key",
+      "schema": "vfx-collapse.schema.json",
+      "mutate": [
+        {
+          "file": "data/vfx/collapse.json",
+          "set": {
+            "/dust/fade": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/dust/fade"
+      }
+    },
+    {
       "id": "vfx-dash-valid",
       "schema": "vfx-dash.schema.json",
       "mutate": [
@@ -319936,6 +320045,176 @@
       "expect": {
         "rule": "type",
         "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "vfx-look-limits-valid",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/cost/max": 100
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-look-limits-vibrate-looser",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/drawn/vibratePerS": 20
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/drawn/vibratePerS"
+      }
+    },
+    {
+      "id": "vfx-look-limits-cost-required",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "del": [
+            "/cost"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-look-limits-unknown-key",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/flash": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/flash"
+      }
+    },
+    {
+      "id": "vfx-look-limits-red-share-looser",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/colour/redShare": 0.9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/colour/redShare"
+      }
+    },
+    {
+      "id": "vfx-look-limits-red-above-looser",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/colour/redAbove": 0.7
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/colour/redAbove"
+      }
+    },
+    {
+      "id": "vfx-look-limits-red-ratio-looser",
+      "schema": "vfx-look-limits.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/energy-limits.json",
+          "set": {
+            "/colour/redRatio": 0.3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/colour/redRatio"
+      }
+    },
+    {
+      "id": "vfx-look-find-valid",
+      "schema": "vfx-look-find.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/find.json",
+          "set": {
+            "/trailHigh": 0.5
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-look-find-too-many-layers",
+      "schema": "vfx-look-find.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/find.json",
+          "set": {
+            "/layers/maxHigh": 6
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/layers/maxHigh"
+      }
+    },
+    {
+      "id": "vfx-look-find-tiers-required",
+      "schema": "vfx-look-find.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/find.json",
+          "del": [
+            "/tierAt"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-look-find-unknown-key",
+      "schema": "vfx-look-find.schema.json",
+      "mutate": [
+        {
+          "file": "data/look/find.json",
+          "set": {
+            "/luck": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/luck"
       }
     },
     {

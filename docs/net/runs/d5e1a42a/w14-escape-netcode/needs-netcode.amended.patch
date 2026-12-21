@@ -1,0 +1,51 @@
+diff --git a/net/bot.gd b/net/bot.gd
+index 02ca9da..91ca42e 100644
+--- a/net/bot.gd
++++ b/net/bot.gd
+@@ -129,7 +129,7 @@ func next() -> int:
+ 	i.special = (1 + int(floor(r.next() * 7.0))) if r.next() < 0.005 else 0
+ 	i.context = r.next() < 0.01
+ 	i.transform = r.next() < 0.002
+-	i.escape = r.next() < 0.003
++	r.next()   # (Escape's old draw, kept since the field left the record: every bot's later presses stay as they were, and the net checks' seeds, picks and counts were chosen against them)
+ 	word = _word() if r2 != null else 0
+ 	if r3 != null:
+ 		_fly(i)
+@@ -200,7 +200,6 @@ func _fly(i: SimIntent) -> void:
+ 		i.special = 0
+ 		i.context = false
+ 		i.transform = false
+-		i.escape = false
+ 		i.dodge = false
+ 		i.guardPress = false
+ 		i.powerPress = false
+diff --git a/net/lan.gd b/net/lan.gd
+index 3658e7a..9ea83f7 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -371,10 +371,11 @@ static func _frozenPast(S: SimState, delay: int) -> bool:
+ static func _heldOnly(i: SimIntent) -> SimIntent:
+ 	var o: SimIntent = SimIntent.new()
+ 	SimIntent.applyIntent(o, i)
+-	for k in ["guardPress", "dodge", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "escape", "rsStart", "rsRelease", "rsCancel", "brace"]:
++	for k in ["guardPress", "dodge", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "rsStart", "rsRelease", "rsCancel", "brace"]:
+ 		o.set(k, false)
+ 	o.upgrade = 0
+ 	o.special = 0
++	o.taunt = 0
+ 	o.braceDir = 0
+ 	o.rsLag = 0
+ 	o.stance = -1.0
+diff --git a/net/handshake.gd b/net/handshake.gd
+index 3d5fe49..e56cce4 100644
+--- a/net/handshake.gd
++++ b/net/handshake.gd
+@@ -23,7 +23,7 @@ extends RefCounted
+ ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
+ ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
+ 
+-const PROTO: int = 10   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused
++const PROTO: int = 11   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
+ 
+ static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
+ static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)

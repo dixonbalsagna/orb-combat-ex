@@ -10,6 +10,7 @@ const MAX_TEXT: int = 64       # a key's or a text value's length
 const MAX_LIST: int = 16       # a list's or a nested dictionary's entries
 const MAX_DEPTH: int = 3       # lists and dictionaries inside a value (assists: a list of lists of words)
 const AI_SLOTS: Array = ["p1", "p2", "p3", "p4"]
+const WAVES_MAX: int = 12      # the host's wave count, "waves" (Game Design's rulings-2026-12-20 section 4): a whole number 1 to 12
 
 
 ## The offer of a match this PC started.
@@ -38,6 +39,10 @@ static func check(o) -> String:
 			return "the setup's %s" % _name(k)
 	if su.has("planetSize") and not WorldPlanetSize.names().has(str(su.planetSize)):
 		return "the planet size"
+	if su.has("waves"):   # the host's wave count: it sizes the run, so nothing but a whole number in range is built
+		var w = su.waves
+		if not ((w is int or (w is float and is_finite(w) and w == floorf(w))) and int(w) >= 1 and int(w) <= WAVES_MAX):
+			return "the waves"
 	if su.has("fights"):
 		var f = su.fights
 		if not ((f is int or f is float) and [1, 2].has(int(f))):
@@ -48,7 +53,7 @@ static func check(o) -> String:
 ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
 ## rule for the LAN log, game numbers only).
 static func _name(k) -> String:
-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside"].has(k)):
+	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves"].has(k)):
 		return String(k)
 	return "keys"
 

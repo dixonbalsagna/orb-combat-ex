@@ -1904,17 +1904,14 @@ func _t13rules() -> void:
 	var lc: Array = _cues(ev, "horde_target")
 	ok(not DirHorde.hasTarget(S.fighters[0]) and lc.size() == 1 and lc[0][0] == "leash", "T13: past the leash (31 bh), nobody, said (%s)" % str(lc))
 	SimCore.dispose(S)
-	# escape lets it go, said; a dodge keeps it.
-	var esc: Array = []
-	for k in ["escape", "dodge"]:
-		S = _stage([[3.0, 0.0, 1]], 1.0)
-		_aim(S, 2)
-		var i := SimIntent.new()
-		i.set(k, true)
-		ev = _press(S, i)
-		esc.append([DirHorde.hasTarget(S.fighters[0]), _cues(ev, "horde_target")])
-		SimCore.dispose(S)
-	ok(not esc[0][0] and esc[0][1].size() == 1 and esc[0][1][0][0] == "escape" and esc[1][0] and esc[1][1].is_empty(), "T13: escape lets the target go, said (%s); a dodge keeps it (%s)" % [str(esc[0][1]), str(esc[1][0])])
+	# a dodge keeps it (there is no Escape press: running past the leash lets it go, the row above).
+	S = _stage([[3.0, 0.0, 1]], 1.0)
+	_aim(S, 2)
+	var dg := SimIntent.new()
+	dg.dodge = true
+	ev = _press(S, dg)
+	ok(DirHorde.hasTarget(S.fighters[0]) and _cues(ev, "horde_target").is_empty(), "T13: a dodge keeps the target")
+	SimCore.dispose(S)
 	# a pack blow landing on the player never changes the target.
 	var rk: bool = bool(SimHorde.data().play.rear.enabled)
 	SimHorde.data().play.rear["enabled"] = false   # (the blow comes from 1 bh behind, unwarned: with the rear third on, judged on arrival, it would miss; T29 is that rule's row)
@@ -1967,7 +1964,6 @@ func _roamer(S: SimState, s: int, t: int) -> SimIntent:
 		i.rsRelease = true
 		i.rsDir = 1 + (t / 131) % 4
 	i.dodge = t % 97 == 11
-	i.escape = t % 701 == 13
 	return i
 
 
@@ -2126,8 +2122,6 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
 				elif why == "hold":
 					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
-				elif why == "escape":
-					fine = i.escape and curHas
 				if not fine:
 					bad = why
 					break
@@ -2232,7 +2226,7 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 	if int(st.airT) < 0:
 		return
 	if t == int(st.airT) + hticks:
-		if not st.spoilt and not hitNow and held and not (i.dodge or i.guard or i.guardPress or i.escape) and A.state == "free" and A.stunTicks <= 0 and _near(S, s) != null:
+		if not st.spoilt and not hitNow and held and not (i.dodge or i.guard or i.guardPress) and A.state == "free" and A.stunTicks <= 0 and _near(S, s) != null:
 			r.holdsDue += 1
 			if not (go or A.hd.at != 0):
 				r.nowhere += 1
@@ -2240,7 +2234,7 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 					r.firstHold = "t %d seat %d: held since t %d, no flight (target %s p%d)" % [t, s, int(st.airT), str(has), mk]
 		st.airT = -1
 		return
-	if not held or pressed or hitNow or i.dodge or i.guard or i.guardPress or i.escape or A.state != "free" or A.stunTicks > 0 or A.hd.at != 0 or (mk if has else -1) != int(st.tgtAt):
+	if not held or pressed or hitNow or i.dodge or i.guard or i.guardPress or A.state != "free" or A.stunTicks > 0 or A.hd.at != 0 or (mk if has else -1) != int(st.tgtAt):
 		st.spoilt = true
 	if not held:
 		st.airT = -1
@@ -2303,8 +2297,6 @@ func _changesOff(seed: int, two: bool, ticks: int, wave: int) -> Dictionary:
 				why = "press" if pressed else ("kept" if w[3] != 0 and w[4] > 0 and S.fighters[w[4] - 1].out or w[3] != 0 and w[4] > 0 and S.fighters[w[4] - 1].hd.phase == 6 else "")
 			elif S.fighters[w[2]].out or S.fighters[w[2]].hd.phase == 6:
 				why = "fall"
-			elif i.escape and not has:
-				why = "escape"
 			elif not has and DirBands.dist(A, S.fighters[w[2]]) > lsh:
 				why = "leash"
 			elif pointed and has:

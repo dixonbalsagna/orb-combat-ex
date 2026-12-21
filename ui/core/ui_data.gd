@@ -67,6 +67,28 @@ static func horde_on() -> bool:
 	return bool(_horde_file().get("enabled", false))
 
 
+const WAVES_MAX := 12       # the host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with
+const WAVES_DEFAULT := 6
+
+
+## Any value as a count the Waves row can hold.
+static func waves_of(v) -> int:
+	if v is int or v is float or (v is String and (v as String).is_valid_int()):
+		return clampi(int(v), 1, WAVES_MAX)
+	return WAVES_DEFAULT
+
+
+## Encounter's switch for the host's Waves row (data/fight/horde.json play.hostWaves). A check sets it with set_feature("host_waves", ...).
+static func host_waves() -> bool:
+	if _feature_override.has("host_waves"):
+		return bool(_feature_override["host_waves"])
+	var play = _horde_file().get("play", {})
+	var v = (play as Dictionary).get("hostWaves") if play is Dictionary else null
+	if v is Dictionary:
+		return bool((v as Dictionary).get("enabled", false))
+	return v is bool and v
+
+
 ## How many waves a run has (the data's list), or 0 with no data. `horde_waves_override` is for checks (-1 reads the file).
 static var horde_waves_override: int = -1
 
@@ -294,14 +316,41 @@ static func mode_teaching() -> Dictionary:
 	return ((_mode_pages.get("modes", {}) as Dictionary).get(name_mode, {}) as Dictionary)
 
 
-## The how-to page the mode adds ({} when none).
+## A Pile-On switch of GD's rulings-2026-12-20 (data/fight/horde.json `juggle`, `beams`, `charge`: {"enabled": true}). A check sets it with set_feature("horde_juggle", ...).
+static func horde_switch(name: String) -> bool:
+	if _feature_override.has("horde_" + name):
+		return bool(_feature_override["horde_" + name])
+	var v = _horde_file().get(name)
+	return v is Dictionary and bool((v as Dictionary).get("enabled", false))
+
+
+## The how-to page the mode adds ({} when none). A line that `needs` a switch is there only while it is on, and a line with other words for a switch (`text_juggle`, `text_waves`) says those.
 static func mode_page() -> Dictionary:
-	return mode_teaching().get("page", {})
+	var page: Dictionary = mode_teaching().get("page", {})
+	if page.is_empty():
+		return page
+	var items: Array = []
+	for it in page.get("items", []):
+		var need: String = str((it as Dictionary).get("needs", ""))
+		if need != "" and not horde_switch(need):
+			continue
+		var line: Dictionary = (it as Dictionary).duplicate()
+		if line.has("text_juggle") and horde_switch("juggle"):
+			line["text"] = line["text_juggle"]
+		if line.has("text_waves") and host_waves():
+			line["text"] = line["text_waves"]
+		items.append(line)
+	var out: Dictionary = page.duplicate()
+	out["items"] = items
+	return out
 
 
 ## What the mode refuses, as action ids (kind "actions") or icon names (kind "icons"): the legend and the Controls page leave them out. [] when none.
 static func refused(kind: String) -> Array:
-	return mode_teaching().get("refused_" + kind, [])
+	var out: Array = mode_teaching().get("refused_" + kind, [])
+	if kind == "icons" and out.has("rh_beam") and horde_switch("beams"):
+		return out.filter(func(i): return i != "rh_beam")   # the pack is no longer proof against the beam (GD 2026-12-20 section 5)
+	return out
 
 
 static func set_name_mode(mode: String) -> void:
@@ -542,10 +591,12 @@ static var _feature_memo: Dictionary = {}   # feature()'s answers: the HUD asks 
 static var _feature_override: Dictionary = {}
 
 
-## A feature flag from ui/data/features.json (off when missing). Tests may override with set_feature. `right_hand` is not in the file: it is Controls' switch.
+## A feature flag from ui/data/features.json (off when missing). Tests may override with set_feature. `right_hand` and `target_clicks` are not in the file: they are Controls' switches.
 static func feature(key: String) -> bool:
 	if key == "right_hand" and not _feature_override.has(key):
 		return SimInputData.right_stick_on()   # the right-hand attacks' rows, legend and words follow Controls' switch (timing.json switches.rightStick); never memoed, the switch is data
+	if key == "target_clicks" and not _feature_override.has(key):
+		return SimInputData.target_clicks_on()   # the Auto-target rows follow Controls' switch (timing.json switches.targetClicks)
 	if UiFast.on:
 		var seen = _feature_memo.get(key)
 		if seen != null:

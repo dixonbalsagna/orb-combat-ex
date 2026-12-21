@@ -1,0 +1,49 @@
+--- a/tools/fixtures/virtual/data/input/actions.json
++++ b/tools/fixtures/virtual/data/input/actions.json
+@@ -130,6 +130,46 @@
+       "value": 2
+     },
+     {
++      "id": "target_prev",
++      "kind": "press"
++    },
++    {
++      "id": "target_next",
++      "kind": "press"
++    },
++    {
++      "id": "target_nearest",
++      "kind": "press"
++    },
++    {
++      "id": "target_auto",
++      "kind": "press"
++    },
++    {
++      "id": "target_partner",
++      "kind": "press"
++    },
++    {
++      "id": "target_call",
++      "kind": "press"
++    },
++    {
++      "id": "taunt_1",
++      "kind": "press"
++    },
++    {
++      "id": "taunt_2",
++      "kind": "press"
++    },
++    {
++      "id": "taunt_3",
++      "kind": "press"
++    },
++    {
++      "id": "partner_view",
++      "kind": "press"
++    },
++    {
+       "id": "pause",
+       "kind": "system"
+     },

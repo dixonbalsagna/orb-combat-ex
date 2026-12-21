@@ -297,10 +297,10 @@ static func gateIntent(f, i: SimIntent) -> void:
 		i.powerTap = false
 		i.upgrade = 0
 		i.special = 0
+		i.taunt = 0   # a taunt is an edge: a stun drops it
 		i.context = false
 		i.transform = false
-		# Agency pass: the held attack levels end with the rest. `escape` is deliberately NOT dropped: the provisional Escape is
-		# "a way out of any situation", so it passes a stun (drop it here if Game Design rules otherwise).
+		# Agency pass: the held attack levels end with the rest.
 		i.lightHeld = false
 		i.heavyHeld = false
 		# Intent version 4: the stance mask and the two held levels end with the rest (the EP's ruling, 2026-10-05).

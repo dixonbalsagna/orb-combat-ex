@@ -7,10 +7,10 @@ extends SceneTree
 ## - on: with nothing pressed it still fires once the target is free; a press on the release's own tick is part of it (it still waits)
 ## - on, at close range (Orb's case): a Y that begins a brawl after the release: no beam ends that brawl
 ## - off (the negative control): after a guard press, or the brawl's Y, the waiting beam fires later anyway
-## Tick 6617 (bNoBeamKeepRt's window, with Controls' bNoBeam and bNoBeamKeepRt on): RT pressed, held, then B
-## - B on RT's own tick, and 12 live ticks after, is still the signature; 13 after, and 26 (Orb's), is the heavy (B never beams)
-## - the negative control (the window unread: the old rule, RT held and not charging): 26 after is still the signature
-## - the switches off: nothing is written for RT
+## Tick 6617 (Orb's 1646 play): RT pressed, held, then B. bNoBeamKeepRt's window is retired with the face signature (sig-off-face:
+## the signature is the stick's beam at its top), so with Controls' bNoBeam on
+## - B on RT's own tick, 12 live ticks after, 13 and 26 (Orb's): the heavy each time (B never beams)
+## - nothing is written for RT
 ## Ends on the verdict line.
 
 var failed: int = 0
@@ -143,34 +143,23 @@ func _rtRows() -> void:
 	SimInputData.t(["tapHold", "holdStart"], 12)   # (the timing loaded)
 	var sw: Dictionary = SimInputData.timing["switches"]
 	var b0 = sw.get("bNoBeam", false)
-	var k0 = sw.get("bNoBeamKeepRt", false)
 	sw["bNoBeam"] = true
-	sw["bNoBeamKeepRt"] = true
 	SimInputData.invalidate()
 	var hs: int = int(SimInputData.t(["tapHold", "holdStart"], 12))
 	var r: Dictionary = {}
 	for k in [0, hs, hs + 1, 26]:
 		r[k] = _rtB(k)
-	DirBrawl.blindRt = true
-	var old26: bool = _rtB(26)
-	DirBrawl.blindRt = false
-	print("      RT + B, isB (true: B is the heavy, never a beam; false: the signature) with B %s live ticks after RT: %s; the old rule at 26: %s" % [str([0, hs, hs + 1, 26]), str([r[0], r[hs], r[hs + 1], r[26]]), str(old26)])
-	_expect(not r[0] and not r[hs], "RT + B on RT's own tick, and %d live ticks after, is still the signature" % hs)
-	_expect(r[hs + 1] and r[26], "B %d live ticks after RT, and 26 (Orb's 6617), is the heavy" % (hs + 1))
-	_expect(not old26, "negative control, the window unread (RT held, not charging): 26 after is still the signature")
-	sw["bNoBeam"] = false
-	sw["bNoBeamKeepRt"] = false
-	SimInputData.invalidate()
+	print("      RT + B, isB (true: B is the heavy, never a beam) with B %s live ticks after RT: %s" % [str([0, hs, hs + 1, 26]), str([r[0], r[hs], r[hs + 1], r[26]])])
+	_expect(r[0] and r[hs] and r[hs + 1] and r[26], "RT + B is the heavy on RT's own tick and %d, %d and 26 live ticks after: the window retired with the face signature (sig-off-face)" % [hs, hs + 1])
 	var S := _fresh(1200.0)
 	var A = S.fighters[0]
 	var n0: int = A.act.dirI.size()
 	_step(S, _rt(true, false))
 	for _k in range(5):
 		_step(S, _rt(false, false))
-	_expect(A.act.dirI.size() == n0, "the switches off: nothing is written for RT (%d slots before and after)" % n0)
+	_expect(A.act.dirI.size() == n0, "nothing is written for RT (%d slots before and after)" % n0)
 	SimCore.dispose(S)
 	sw["bNoBeam"] = b0
-	sw["bNoBeamKeepRt"] = k0
 	SimInputData.invalidate()
 
 

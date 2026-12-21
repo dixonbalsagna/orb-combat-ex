@@ -1,0 +1,20 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c60a9d3..5b89e41 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1584,6 +1584,15 @@ func lan_building() -> bool:
+ 	return host.loading() or not _build_queue.is_empty()
+ 
+ 
++## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second; Orb's LAN test of d0e047ef,
++## where a big planet's build looked hung): the planet's load and the match's own start (SimHost.load_progress), then 1 while the panes are built.
++## -1 when nothing is being built.
++func lan_build_progress() -> float:
++	if host.loading():
++		return clampf(host.load_progress(), 0.0, 1.0)
++	return 1.0 if not _build_queue.is_empty() else -1.0
++
++
+ ## Legal RL-362: a network match plays with Reduce flashing on and locked (UI holds it from Host or Join); the link starts none otherwise.
+ func lan_reduced() -> bool:
+ 	return UiData.rf_locked() and bool(ui_hud.opts.get("reduce_flashing", false))

@@ -23,6 +23,7 @@ signal form_prompt_shown(slot: int, device: String)   # a human fighter's form b
 signal howto_opened(first_run: bool)   # the How to play card opened: the host pauses the sim and releases held keys
 signal feedback_opened(context: String)   # the feedback panel opened ("pause" or "match_end"): the host pauses the sim and releases held keys
 signal feedback_closed()                  # it closed: the host restores the pause it found
+signal aura_changed(look: Dictionary)   # this player's aura was picked on the network screen (UiAura; VFX draws it, Netcode sends it)
 signal option_changed(key: String, value)   # set_option changed an option's value: the host applies the ones it owns (pad_preset to SimInputHub.pad_preset)
 signal settings_opened                     # the Settings screen opened: the host pauses the sim and releases held keys (as for How to play)
 signal settings_closed                     # it closed: the host restores the pause it found
@@ -35,6 +36,8 @@ signal settings_action_requested(action: String)   # a button on the screen was 
 signal remap_slot_changed(layout_id: String, overrides: Array, slot: int)   # the same, with whose layout it is (0 player one, 1 player two): UI has applied and saved it; the host calls reload_layouts
 signal remap_changed(layout_id: String, overrides: Array)   # the player changed a layout's controls: the host applies the rows (Controls' applier) and saves
 signal pause_menu_opened                   # the pause menu opened: the host freezes the sim and lets go of held keys
+signal perf_offer_shown                    # the Light setup's offer is on screen: the host marks it asked (it is asked once)
+signal perf_offer_declined                 # Not now: the host keeps Standard and does not ask again
 signal pause_menu_closed(reason: String)   # it closed: "resume" (the host unfreezes) or "new" (the host unfreezes and starts a match)
 signal pause_entry(entry: String)          # an entry was chosen: resume, howto, settings, feedback, about, new (then new_yes or new_no)
 signal new_match_requested                 # New match was confirmed
@@ -74,6 +77,9 @@ var opts: Dictionary = {
 	"hotseat_alt_layout": false,  # Controls' alternate hot-seat keyboard layout; the HUD only carries it
 	"control_hints": "auto",   # the legend of the player's controls: auto (match start and first matches), always, off
 	"control_scheme": "",      # "" = the scheme of the player's own layout (ui/data/hints.json); a layout id forces one (a preview or a test)
+	"performance": "auto",     # the Light setup (docs/ui/light-setup.md): auto, standard or light; Rendering applies it on option_changed
+	"performance_chosen": false,   # the offer's Yes set Light: the row reads Light (your choice); any pick of the row clears it
+	"partner_inset": "all",    # the partner inset (rulings 2026-12-20 section 8): all, big, stakes or off; the host passes it to the strip as it does camera_panels
 	"camera_panels": "full",   # Camera's panel cut-ins (rule-of-cool row 11): full, still or off; the host calls SplitView.set_panel_mode on option_changed
 	"camera_split_line": "standard",   # how soon the screen splits: later, standard or sooner (Camera reads it; the Settings row shows only with the feature split_line_choice)
 	"camera_zoom": 7,          # Camera's framing, 0 to 10 (render/camera reads it from these opts); the HUD only carries it
@@ -159,6 +165,8 @@ var _l_pmenu: UiLayer
 var _pm_open := false
 var _pm_confirm := false              # New match is asking "Start a new match?"
 var _pm_world := ""                  # which planet this match plays on (the host's report context), read when the pause card opens
+var _pm_light := false                # the pause card is asking the Light setup's question
+var _pm_light_own := false            # ... and the offer opened the card itself (so the answer closes it)
 var _pm_quit := false                 # the pause card is asking "Close the game?"
 var _pm_focus := 0                    # index into UiPause.ids(_pm_confirm)
 ## Play over a network (docs/ui/lan-cards.md): the host's link object (see UiLanFlow), or null in a build with no network. With one, the mode row can be chosen.
@@ -166,6 +174,7 @@ var lan_link: Object = null:
 	set(v):
 		lan_link = v
 		UiModes.lan_ready = v != null
+		UiModes.online_ready = v != null and v.has_method("online_available") and bool(v.call("online_available"))
 var lan := UiLanFlow.new()
 var _lan_rf_before: bool = true   # the player's own Reduce flashing while network play holds it on
 var _pm_down := ""                    # the button a press started on (a release over the same one chooses it)
@@ -234,6 +243,9 @@ var touch_state_fn: Callable = Callable()   # the host's touch state for drawing
 var _l_touchctl: UiLayer
 var feedback_fn: Callable = Callable()   # the host's report context: {commit, date, seed, setup, time, ended}; any key may be missing
 var _l_tele: UiLayer
+var inset_fn: Callable = Callable()   # () -> Dictionary: the strip's frame (SplitRig._panel_frame, as `f.panel`), for the partner inset's name plate and Up chip; empty when no strip is open
+var partner_fn: Callable = Callable()   # () -> int: the partner's slot, or -1; left unset, a network match in a Pile-On has its other seat as the partner
+var _l_inset: UiLayer
 var _l_caption: UiLayer              # the Captions setting's lines at the bottom edge (accessibility, off by default)
 var _cap_place: String = "mid"      # where the lines stand: mid, left or right of the foot, whichever no fighter or pointer chip is on
 var _cap_place_t: float = -1.0       # when they last moved (-1: nothing up, so the next lines may stand anywhere at once)
@@ -414,6 +426,7 @@ func _ready() -> void:
 	_l_tele = _layer(_paint_tele)     # the finisher telegraph and the tutorial hint share the banner slot (telegraph first)
 	_l_hint = _layer(_paint_hint)
 	_l_caption = _layer(_paint_caption)
+	_l_inset = _layer(_paint_inset)
 	_l_fbpill = _layer(_paint_fbpill)
 	_l_join = _layer(_paint_join)     # under the menus: the pause menu and How to play cover the join prompt, not the other way round
 	_l_pmenu = _layer(_paint_pmenu)
@@ -491,7 +504,7 @@ func _chip_layer(slot: int) -> UiLayer:
 
 
 func _all_layers() -> Array:
-	return [_l_caption, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
+	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
 
 
 ## Total redraws of every layer so far, for the perf counters.
@@ -574,8 +587,8 @@ func sound_captions(list: Array, S = null) -> void:
 
 ## Who made a sound: a voice carries its fighter; anything else is the fighter nearest to it (along the planet's shorter way).
 func _sound_slot(c, S) -> int:
-	if str(c.group).begins_with("voice."):
-		return int(str(c.group).get_slice(".", 1))
+	if str(c.group).begins_with("voice.") or str(c.group).begins_with("inset."):
+		return int(str(c.group).get_slice(".", 1))   # a voice carries its fighter; so does an inset cue, which names the partner (the cue is heard at the listener, not at them)
 	var best: int = -1
 	var bd: float = INF
 	if S != null:
@@ -820,6 +833,10 @@ func set_option(key: String, value) -> void:
 			_touch_ui_t = _t
 	var changed: bool = not opts.has(key) or opts[key] != value
 	opts[key] = value
+	if key == "performance_chosen":
+		UiSettings.perf_chosen = bool(value)
+	elif key == "performance" and bool(opts.get("performance_chosen", false)) and changed:
+		set_option("performance_chosen", false)   # the row was picked by hand: it is the player's own again
 	if changed:
 		option_changed.emit(key, value)
 		if key.begins_with("alert_") and not _alert_applying:
@@ -1180,6 +1197,7 @@ func _update_layers() -> void:
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
 			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
+	_update_inset()
 	_join_step(hub.t_now - _join_prev_t, _dt)
 	_join_prev_t = hub.t_now
 	_join_ready = true
@@ -1211,6 +1229,7 @@ func _update_layers() -> void:
 		_l_notice.update_sig((UiLan.sig(menu_plan()) if _menu_page == "lan" else UiMenu.sig(menu_plan())) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
 	else:
 		_l_notice.update_sig(UiNotice.sig(notice_plan()) if (_notice_open and (_notice_gate and not _set_open or not _notice_gate)) else null)
+	_aura_preview_step()
 	_l_gate_back.update_sig([_set_open] if (_notice_open and _notice_gate) else null)
 	_l_settings.update_sig(_settings_sig() if (_set_open and not _rm_open) else null)
 	_l_remap.update_sig(_remap_sig() if _rm_open else null)
@@ -1313,7 +1332,7 @@ func _globe_off() -> void:
 
 ## The whole flight on the match-over card (features.json planet_map_over, on top of planet_map; the Planet map option's Off hides it too). It slides in with the card's right side and then stands still.
 func _over_map_wanted() -> bool:
-	return _pm_open and _pm_over and not _pm_confirm and not _pm_quit and UiData.feature("planet_map_over") and _map_size() != "" and not bool(opts["touch_ui"]) and not (_pm_state.get("trails", {}) as Dictionary).is_empty()
+	return _pm_open and _pm_over and not _pm_confirm and not _pm_quit and not _pm_light and UiData.feature("planet_map_over") and _map_size() != "" and not bool(opts["touch_ui"]) and not (_pm_state.get("trails", {}) as Dictionary).is_empty()
 
 
 func _update_over_map() -> void:
@@ -2056,6 +2075,12 @@ func _menu_load() -> void:
 		if not UiModes.sizes().is_empty():
 			_menu_cfg["planet_size"] = UiModes.size_of(s.get("planet_size", UiModes.size_default()))
 		_menu_fix_pair()
+	_menu_cfg["waves"] = UiData.waves_of(s.get("waves", UiData.WAVES_DEFAULT))   # the host's count, or this player's own run's
+
+
+## The Waves row goes round 1 to 12.
+func _menu_waves_step(d: int) -> void:
+	_menu_cfg["waves"] = posmod(UiData.waves_of(_menu_cfg.get("waves")) - 1 + d, UiData.WAVES_MAX) + 1
 
 
 ## Two players may not pick the same fighter until the two can be told apart on screen (modes.json mirror_pick): the second one moves on to the next.
@@ -2129,7 +2154,7 @@ func menu_plan() -> Dictionary:
 		_menu_bar_t0 = _ut
 	if _menu_page == "lan":
 		var ids: Array = lan.row_ids()
-		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version})
+		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version, "own": hub.models[0].aura if not hub.models.is_empty() else Color(0.56, 0.84, 1.0), "real_preview": aura_preview_real()})
 	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version, "join_line": _menu_join_line() if str(_menu_cfg.get("mode", "")) == "horde" else ""})
 
 
@@ -2233,6 +2258,9 @@ func _menu_activate(row: String) -> void:
 	if row == "lan" and UiModes.ready("lan") and lan_link != null:
 		_lan_open()
 		return
+	if row == "online" and UiModes.ready("online") and lan_link != null:
+		_lan_open(true)
+		return
 	if _menu_page == UiMenu.PAGE_SETUP and str(_menu_cfg.get("mode", "")).begins_with("lan"):
 		if row == "start":
 			_lan_start()
@@ -2282,6 +2310,8 @@ func _menu_activate(row: String) -> void:
 			_menu_fighter_step(row, 1)
 		"psize":
 			_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), 1)
+		"waves":
+			_menu_waves_step(1)
 		_:
 			if UiMenu.CHECKS.has(row):
 				_menu_cfg[row] = not bool(_menu_cfg.get(row, true))
@@ -2328,6 +2358,8 @@ func _menu_page_action(act: String, row: String, rows: Array) -> void:
 				_menu_fighter_step(row, d)
 			elif row == "psize":
 				_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), d)
+			elif row == "waves":
+				_menu_waves_step(d)
 			elif UiMenu.CHECKS.has(row):
 				_menu_cfg[row] = not bool(_menu_cfg.get(row, true))
 		"accept":
@@ -2417,7 +2449,9 @@ func _menu_press(h: Dictionary) -> void:
 			_menu_focus = prs.find(row)
 		match str(h.get("kind", "")):
 			"cycle":
-				if row == "psize":
+				if row == "waves":
+					_menu_waves_step(int(h["value"]))
+				elif row == "psize":
 					_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), int(h["value"]))
 				else:
 					_menu_fighter_step(row, int(h["value"]))
@@ -2521,6 +2555,10 @@ func _menu_hint_device(d: String) -> void:
 
 
 func _menu_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and _menu_page == "lan" and (lan.card == "onpaste" or lan.card == "onhost") and event.keycode == KEY_V and (event.ctrl_pressed or event.meta_pressed):
+		_lan_paste()   # Ctrl+V, Command+V on a Mac
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo and _menu_page == "lan" and lan.card == "code" and event.unicode > 0 and lan.type_letter(char(event.unicode)):
 		_menu_focus = lan.slot   # (A, D and W are letters of codes: typing comes before the menu's keys here; the arrows still move)
 		_menu_invalidate()
@@ -2614,6 +2652,7 @@ func _lan_show(was_card: String) -> void:
 			_menu_cfg["p2_fighter"] = UiModes.fighter_of(lan.match_info.get("friend", ""), 0)
 			if str(lan.match_info.get("planet_size", "")) != "":
 				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
+			_menu_cfg["join_waves"] = UiData.waves_of(lan.match_info["waves"]) if lan.match_info.has("waves") else 0
 			_menu_go(UiMenu.PAGE_SETUP, maxi(UiMenu.rows_page(UiMenu.PAGE_SETUP, _menu_cfg, false, false).find("start"), 0))   # the focus starts on I understand, start
 		return
 	if _menu_page != "lan" or was_card != lan.card:
@@ -2640,11 +2679,12 @@ func _lan_lock(on: bool) -> void:
 			_menu_cfg["reduce_flashing"] = bool(opts["reduce_flashing"])
 
 
-## A on "Play over a network": Host or Join.
-func _lan_open() -> void:
+## A on "Play over a network" or "Play online": Host or Join. Reduce flashing is held on either way.
+func _lan_open(online: bool = false) -> void:
 	_lan_lock(true)
 	lan.reset()
-	lan.card = "n0"
+	lan.online = online
+	lan.card = "on0" if online else "n0"
 	_menu_go("lan", 0)
 
 
@@ -2660,9 +2700,65 @@ func _lan_card(name: String) -> void:
 	_menu_go("lan", 0)
 
 
+## VFX's own preview of a look (docs/vfx/aura-choice.md): the real drawing, when the build has it. Without it the card draws UI's sketch.
+var aura_preview_path: String = "res://render/vfx/look/aura_preview.gd"
+var _aura_preview: Control = null
+var _aura_shown = null
+
+
+func aura_preview_real() -> bool:
+	return ResourceLoader.exists(aura_preview_path)
+
+
+## Every frame: the preview stands where the menu plan keeps room for it, and is hidden on every other screen.
+func _aura_preview_step() -> void:
+	var p: Dictionary = {}
+	if _menu_kind and _notice_open and _menu_page == "lan" and not _set_open and not is_loading() and aura_preview_real():
+		p = menu_plan()
+	var r: Rect2 = p.get("preview", Rect2())
+	if r.size.x <= 0.0:
+		if _aura_preview != null:
+			_aura_preview.visible = false
+		return
+	if _aura_preview == null:
+		_aura_preview = load(aura_preview_path).new()
+		_l_notice.add_child(_aura_preview)   # over the card the menu draws, and under every screen drawn over the menu
+		_aura_shown = null
+	_aura_preview.position = r.position + Vector2((1.0 - float(p.get("slide", 1.0))) * (layout.vp.x - (p["rail_rect"] as Rect2).size.x), 0.0)   # it slides in with the card
+	_aura_preview.size = r.size
+	_aura_preview.set("own_colour", p.get("own", Color.WHITE))
+	_aura_preview.set("reduced_motion", bool(opts["reduced_motion"]))
+	if _aura_shown != p["aura"]:
+		_aura_shown = p["aura"]
+		_aura_preview.call("show_choice", _aura_shown)
+	_aura_preview.visible = true
+
+
+## The aura this PC's player wears ({} is the fighter's own glow): Netcode sends it in the hello, the host hands it to VFX. One player to a PC.
+func aura_of(slot: int = 0) -> Dictionary:
+	return UiAura.mine() if slot == 0 and UiData.feature("aura_pick") else {}
+
+
+var _aura_rng: RandomNumberGenerator = null
+
+
 func _lan_activate(row: String) -> void:
 	if lan_link == null or not lan.row_ids().has(row):
 		return   # a greyed game cannot be picked
+	if lan.card == "aura" and row != "back":
+		if _aura_rng == null:
+			_aura_rng = RandomNumberGenerator.new()
+			_aura_rng.randomize()   # the screen's own, never the sim's
+		if lan.aura_pick(row, _aura_rng):
+			aura_changed.emit(UiAura.mine())
+		_menu_focus = maxi(lan.row_ids().find(row), 0)   # the lit row stays lit when Back one step comes or goes
+		_menu_invalidate()
+		return
+	if row == "aura":
+		lan.aura_history = []
+		lan.aura_replace = false
+		_lan_card("aura")
+		return
 	if row.begins_with("slot"):
 		var i: int = int(row.trim_prefix("slot"))
 		if i < UiLanFlow.CODE_LEN - 1:
@@ -2683,9 +2779,20 @@ func _lan_activate(row: String) -> void:
 			lan.card = ""
 			_menu_go(UiMenu.PAGE_SETUP, 0)
 		"join":
+			if lan.online:
+				lan.paste_line = ""
+				_lan_card("onpaste")
+				lan_link.find({"online": true})   # readies the paste box; nothing is made or sent until a paste
+				return
 			lan.games = []
 			_lan_card("looking")
 			lan_link.find()
+		"copy":
+			_clip_write(lan.code)   # the code on one line, to send in a private message; never to a log or a file
+			lan.paste_line = UiLanFlow.word("online_copied")
+			_menu_invalidate()
+		"paste":
+			_lan_paste()
 		"type":
 			lan.typed = [0, 0, 0, 0]
 			lan.slot = 0
@@ -2703,6 +2810,30 @@ func _lan_call(code: String) -> void:
 		_lan_card("calling")
 
 
+## The clipboard, so a check can stand in for it.
+var clip_read: Callable = Callable()
+var clip_write: Callable = Callable()
+
+
+func _clip_read() -> String:
+	return str(clip_read.call()) if clip_read.is_valid() else DisplayServer.clipboard_get()
+
+
+func _clip_write(text: String) -> void:
+	if clip_write.is_valid():
+		clip_write.call(text)
+	else:
+		DisplayServer.clipboard_set(text)
+
+
+## Paste code, or Paste their reply: what is on the clipboard goes to the link, which says whether it is the code wanted here. A refusal leaves the card as it is, with a line saying why.
+func _lan_paste() -> void:
+	var text: String = _clip_read().strip_edges().left(1024)   # a code is never near this long: anything longer is not one
+	var taken: bool = bool(lan_link.reply(text)) if lan.card == "onhost" else bool(lan_link.join(text))
+	lan.paste_line = "" if taken else UiLanFlow.refusal(str(lan_link.paste_why()))
+	_menu_invalidate()
+
+
 ## I understand, start: the host opens the game and waits; the joining PC says it has read the warning.
 func _lan_start() -> void:
 	if lan_link == null:
@@ -2716,7 +2847,12 @@ func _lan_start() -> void:
 		lan_link.accept_warning()
 	else:
 		lan.code = ""
-		_lan_card("waiting")
+		if lan.online:
+			cfg["online"] = true
+			lan.paste_line = ""
+			_lan_card("onmaking")
+		else:
+			_lan_card("waiting")
 		lan_link.host(cfg)
 
 
@@ -2725,13 +2861,26 @@ func _lan_back() -> void:
 	if _menu_page == UiMenu.PAGE_SETUP:
 		if str(_menu_cfg.get("mode", "")) == "lan_join" and lan_link != null:
 			lan_link.leave()
-		_lan_open()
+		_lan_open(lan.online)
 		return
 	match lan.card:
-		"n0":
+		"aura" when lan.aura_replace:
+			lan.aura_replace = false   # Back out of choosing a slot first
+			_menu_invalidate()
+		"aura":
+			lan.card = "on0" if lan.online else "n0"
+			_menu_go("lan", maxi(lan.row_ids().find("aura"), 0))
+		"n0", "on0":
+			var from: String = "online" if lan.online else "lan"
+			if lan.online and lan_link != null:
+				lan_link.leave()   # leaving closes it all (Legal RL-423)
 			lan.reset()
 			_lan_lock(false)
-			_menu_go(UiMenu.PAGE_MODES, maxi(UiMenu.rows_page(UiMenu.PAGE_MODES, _menu_cfg, _menu_mid, _menu_not_now_allowed()).find("lan"), 0))
+			_menu_go(UiMenu.PAGE_MODES, maxi(UiMenu.rows_page(UiMenu.PAGE_MODES, _menu_cfg, _menu_mid, _menu_not_now_allowed()).find(from), 0))
+		"onpaste", "onmaking", "onhost", "onreply", "onconnect":
+			if lan_link != null:
+				lan_link.cancel()
+			_lan_open(true)
 		"waiting", "ready", "starting":
 			if lan_link != null:
 				lan_link.cancel()   # stops answering; the picks are kept
@@ -2740,12 +2889,13 @@ func _lan_back() -> void:
 		"code":
 			_lan_card("looking")
 		"out":
+			var net: bool = lan.online
 			_lan_leave()
-			_lan_open()
+			_lan_open(net)
 		_:
 			if lan_link != null and lan.card != "failed":
 				lan_link.cancel()
-			_lan_open()
+			_lan_open(lan.online)
 
 
 ## Save a report on a failure card (Legal RL-343): the link's own file when it has one, then the one-press zip; the card says which, or that it could not.
@@ -2843,7 +2993,7 @@ func _pm_focus_harmless() -> void:
 
 ## The pause card's entries as shown.
 func _pm_ids() -> Array:
-	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit), {"hide": _lan_hidden()})
+	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit, _pm_light), {"hide": _lan_hidden()})
 
 
 # --- The "turn your phone" card (docs/ui/hud-spec.md section 56) ---------------------------------------------------------------------
@@ -3167,7 +3317,7 @@ func pad_returned() -> void:
 
 ## Whether the card on screen is the one a drop opened and nothing sits on it (no panel, no question).
 func _unplug_plain_card() -> bool:
-	return _unplug_opened and _pm_open and not (_rm_open or _set_open or _fb_open or _howto_open) and not (_pm_confirm or _pm_quit or _pm_over)
+	return _unplug_opened and _pm_open and not (_rm_open or _set_open or _fb_open or _howto_open) and not (_pm_confirm or _pm_quit or _pm_light or _pm_over)
 
 
 ## A drop is over and the card waits for the returning controller's first press (the host asks, in its pad handler, before it hands that press to the hub).
@@ -3215,6 +3365,8 @@ func over_facts() -> Array:
 	var wins: Array = []
 	if not hub.horde.is_empty() and hub.horde_head() != "":
 		wins = [hub.horde_head(), hub.horde_line()]   # the headline is the card's title (skipped below it); the line goes under it
+		if hub.horde_waves_line() != "":
+			wins.append(hub.horde_waves_line())
 	elif UiData.feature("versus_flow") and hub.no_contest:
 		wins = [UiData.t("prompt.over_no_contest")]
 	elif UiData.feature("versus_flow") and hub.win_line() != "":
@@ -3234,6 +3386,8 @@ func show_pause_menu(over: bool = false) -> void:
 	_pm_world = UiFeedback.world_line((feedback_context()).get("world"), false)
 	_pm_confirm = false
 	_pm_quit = false
+	_pm_light = false
+	_pm_light_own = false
 	_pm_focus = 0
 	_pm_down = ""
 	_pm_t0 = _ut
@@ -3244,6 +3398,37 @@ func show_pause_menu(over: bool = false) -> void:
 	pause_menu_opened.emit()
 
 
+## The Light setup's one-time offer (docs/perf/light-setup-2026-12-20.md section 2; Rendering's probe asks at a quiet moment, between rounds or at the results: `quiet` is the host's
+## word that this is one). It rides the pause card as Quit's question does: "This computer is running the game slowly. Use the Light setup?" with Yes and Not now, the focus on Not now so a
+## stray press says no. Never inside a fight (a card, a menu or Settings being open puts it off until they close), never to a player who has Light already. Returns whether it is on screen
+## now; on false the host asks again at its next quiet moment (it owns "asked once").
+func offer_light(quiet: bool = true) -> bool:
+	if not UiData.feature("light_setup") or str(opts["performance"]) == "light":
+		return false
+	if not quiet or _pm_confirm or _pm_quit or _pm_light or _howto_open or _fb_open or _set_open or _notice_open or _turn_open or _rm_open or is_start_menu_open() or is_loading():
+		return false
+	var own: bool = not _pm_open
+	if own:
+		show_pause_menu(hub.match_over)
+		if not _pm_open:
+			return false
+	_pm_light_own = own   # after the card's own reset
+	_pm_light = true
+	_pm_focus = 1
+	_l_pmenu.invalidate()
+	perf_offer_shown.emit()
+	return true
+
+
+func _light_answered() -> void:
+	var own: bool = _pm_light_own
+	_pm_light_own = false
+	if own:
+		_pm_close("resume")
+	else:
+		_pm_focus = 0
+
+
 func _pm_close(reason: String) -> void:
 	if not _pm_open:
 		return
@@ -3251,6 +3436,8 @@ func _pm_close(reason: String) -> void:
 	_pm_open = false
 	_pm_confirm = false
 	_pm_quit = false
+	_pm_light = false
+	_pm_light_own = false
 	_pm_down = ""
 	_unplug.clear()
 	_unplug_two = false
@@ -3273,7 +3460,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
 
 
@@ -3339,6 +3526,15 @@ func pause_menu_choose(id: String) -> void:
 		"quit":
 			_pm_quit = true
 			_pm_focus = 1   # Stay is where the focus starts: the game is not closed by a stray Enter
+		"light_yes":
+			_pm_light = false
+			set_option("performance", "light")
+			set_option("performance_chosen", true)   # after the pick, which clears it
+			_light_answered()
+		"light_no":
+			_pm_light = false
+			perf_offer_declined.emit()
+			_light_answered()
 		"quit_no":
 			_pm_quit = false
 			_pm_focus = maxi(UiPause.ids(false, _humans() >= 2, _pm_over).find("quit"), 0)
@@ -3371,7 +3567,9 @@ func pause_menu_action(act: String) -> void:
 		"accept":
 			pause_menu_choose(str(list[clampi(_pm_focus, 0, list.size() - 1)]))
 		"back":
-			if _pm_quit:
+			if _pm_light:
+				pause_menu_choose("light_no")
+			elif _pm_quit:
 				pause_menu_choose("quit_no")
 			elif _pm_confirm:
 				pause_menu_choose("new_no")
@@ -3575,8 +3773,10 @@ func show_settings(focus_key: String = "") -> void:
 	if _set_open or _howto_open or _fb_open or _turn_open or (_notice_open and not _notice_allow_settings):
 		return
 	UiSettings.two_humans = _humans() >= 2
+	UiSettings.lone_foe = _lone_foe()
 	UiSettings.touch_in_use = bool(_touch_pending if _touch_pending != null else opts["touch_ui"])   # a tap that opened it counts, even while the change of device is still pending
 	UiSettings.keys_for = [_keys_layout(0), _keys_layout(1)]
+	UiSettings.partner_here = partner_slot() >= 0
 	_set_open = true
 	_set_t0 = _ut
 	_set_scroll = 0.0
@@ -3636,6 +3836,7 @@ func _settings_st() -> Dictionary:
 
 func settings_plan() -> Dictionary:
 	UiSettings.two_humans = _humans() >= 2
+	UiSettings.lone_foe = _lone_foe()
 	if _set_help_focus != _set_focus:
 		_set_help_focus = _set_focus
 		_set_help_scroll = 0
@@ -3659,6 +3860,36 @@ func _settings_sig() -> Array:
 func _paint_settings(ci: CanvasItem) -> void:
 	if _set_open:
 		UiSettings.draw(ci, settings_plan(), opts)
+
+
+var _many_foes: int = -1          # -1 no match has said; 0 one opponent; 1 more than one (UiSimBridge.patch)
+var _auto_seen: Array = [null, null]   # per player, the input hub's auto-target as last seen
+
+
+func set_many_foes(many: bool) -> void:
+	_many_foes = 1 if many else 0
+
+
+## A match is being played and it has one opponent. On the start menu the next match is not chosen yet, so nothing is greyed there.
+func _lone_foe() -> bool:
+	return _many_foes == 0 and not is_start_menu_open()
+
+
+## Both stick clicks (or their key) flip Controls' auto-target in a match: the row follows the input hub and keeps it like a pick from the screen.
+## Only a change seen at the hub is copied, so a host that never passes the row to the hub leaves the player's pick alone.
+func follow_auto_target(slot: int, on: bool) -> void:
+	var was = _auto_seen[slot]
+	_auto_seen[slot] = on
+	if was == null or on == was:
+		return
+	var key: String = "auto_target" if slot == 0 else "auto_target_p2"
+	if opts.has(key) and bool(opts[key]) == on:
+		return
+	opts[key] = on
+	_saved_opts[key] = on
+	UiPrefs.set_value("options", _saved_opts)
+	if _set_open:
+		_l_settings.invalidate()
 
 
 ## Change an option from the screen: through set_option (the clamp and option_changed), and remembered.
@@ -3693,6 +3924,7 @@ func load_saved_options() -> void:
 
 func _settings_row(i: int) -> Dictionary:
 	UiSettings.two_humans = _humans() >= 2
+	UiSettings.lone_foe = _lone_foe()
 	var rws: Array = UiSettings.rows()
 	return rws[i] if i >= 0 and i < rws.size() else {}
 
@@ -4682,7 +4914,7 @@ func report_setup() -> String:
 	var head: String = UiData.t("prompt.horde_label")
 	var wave: int = int(hub.horde.get("wave", 0))
 	if wave > 0:
-		var total: int = maxi(UiData.horde_waves(), wave)
+		var total: int = hub.wave_total(wave)
 		head += ", " + (UiData.t("prompt.horde_last") if wave >= total else UiData.fmt("prompt.horde_wave", {"n": wave, "total": total}))
 	return "%s: %s" % [head, ", ".join(parts)]
 
@@ -5825,6 +6057,9 @@ func caption_rect() -> Rect2:
 ## What the lines must not cover: the fighters' bodies and the pointer chips.
 func _caption_obstacles() -> Array:
 	var out: Array = []
+	var pf: Dictionary = _inset_frame()
+	if UiPartnerInset.shown(pf):
+		out.append((pf["rect"] as Rect2).grow(4.0))   # the partner's strip is open: a caption line keeps off it
 	if anchor_fn.is_valid():
 		for i in range(mini(2, hub.models.size())):
 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
@@ -5868,6 +6103,52 @@ func _update_caption() -> void:
 	for line in caption_stack():
 		sig.append([line["text"], (line["rect"] as Rect2).position])
 	_l_caption.update_sig(sig)
+
+
+## The partner's slot for the inset: the host's own answer when it gives one, else the other seat of a network match in a Pile-On (local split play shows the partner's half already: no partner).
+func partner_slot() -> int:
+	if partner_fn.is_valid():
+		return int(partner_fn.call())
+	if lan != null and lan.in_match and UiData.name_mode == "horde":
+		var p: int = 1 - _lan_slot()
+		return p if p >= 0 and p < hub.models.size() else -1
+	return -1
+
+
+## The strip's frame while a partner inset is up and its setting allows it; {} otherwise.
+func _inset_frame() -> Dictionary:
+	if not inset_fn.is_valid() or not UiData.feature("partner_inset") or str(opts["partner_inset"]) == "off" or str(opts["camera_panels"]) == "off":
+		return {}
+	var f: Dictionary = inset_fn.call()
+	return f if UiPartnerInset.shown(f) else {}
+
+
+func _inset_name(frame: Dictionary) -> String:
+	var ps: int = int(frame.get("partner_slot", -1))
+	return hub.models[ps].name if ps >= 0 and ps < hub.models.size() else ""
+
+
+func _inset_specs(local: int) -> Array:
+	if not bool(opts["show_prompts"]) or local < 0 or local >= hub.models.size():
+		return []   # hints off: no Up chip
+	var m: UiFighterModel = hub.models[local]
+	return UiGlyphs.group_specs(["partner_view"], m.device if m.device != "" else "kbd", m.slot, "neutral", UiHints.preset_id(m, _o()))
+
+
+func _update_inset() -> void:
+	var f: Dictionary = _inset_frame()
+	var ps: int = int(f.get("partner_slot", -1))
+	_l_inset.update_sig(UiPartnerInset.sig(f, _inset_name(f), ps, bool(f.get("up_hold", false)), not _inset_specs(1 - ps).is_empty() if ps in [0, 1] else false, UiText.size_mult) if not f.is_empty() else null)
+
+
+func _paint_inset(ci: CanvasItem) -> void:
+	var f: Dictionary = _inset_frame()
+	if f.is_empty():
+		return
+	var ps: int = int(f["partner_slot"])
+	var lane: Color = hub.models[ps].aura if ps >= 0 and ps < hub.models.size() else Color(0.7, 0.7, 0.7)
+	var local: int = 1 - ps if ps in [0, 1] else -1   # the other seat is this picture's player
+	UiPartnerInset.draw(ci, f, _inset_name(f), lane, _inset_specs(local), UiData.t("prompt.inset_up"), layout.s, bool(f.get("up_hold", false)))
 
 
 func _paint_caption(ci: CanvasItem) -> void:

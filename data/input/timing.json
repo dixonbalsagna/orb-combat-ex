@@ -56,18 +56,21 @@
     "inertKnock": true,
     "chargeLostCue": true,
     "bNoBeam": true,
-    "bNoBeamKeepRt": true,
     "stallKeep": true,
     "hapticImpact": true,
     "hapticStages": true,
     "dodgeHeld": true,
     "webRumble": true,
     "hapticTarget": false,
-    "targetActions": false
+    "targetActions": false,
+    "targetClicks": false,
+    "dpadTaunts": false,
+    "partnerView": false
   },
   "target": {
     "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",
-    "keepStickTicks": 6
+    "keepStickTicks": 6,
+    "clickStickMax": 0.35
   },
   "strike": {
     "_note": "Pitch 4a (Orb, 2026-10-30): directional-charge strikes on the right stick, their own class. Read only while switches.rightStick is on (docs/controls/right-hand-attacks.md). Every value is a first value; the ladder and the lockouts are Game Design's and the capture tool's to move.",

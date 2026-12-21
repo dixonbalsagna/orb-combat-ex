@@ -200,13 +200,13 @@ func _presets() -> void:
 	var ks: Dictionary = SimInputData.preset("kb-solo-swapped")
 	ok(not ks.is_empty() and str(ks["hand"]) == "swapped" and ks["device"] == "kb", "presets: kb-solo-swapped is shipped, for the keyboard")
 	ok(SimInputData.default_preset("pad") == "arena" and SimInputData.default_preset("kb") == "kb-solo", "presets: the defaults are still Arena and the solo keyboard")
-	# Remap: the optional rows (the pad leaves the strike button and Escape unbound; the brace button is L3 by default, so a player who picks "Button only" is never stranded: audit CD-14), and binding one.
+	# Remap: the optional rows (the pad leaves the strike button unbound; Escape has no row; the brace button is L3 by default, so a player who picks "Button only" is never stranded: audit CD-14), and binding one.
 	var rows: Array = SimInputRemap.listing(a)
 	var opt: Dictionary = {}
 	for r in rows:
 		if (r["controls"] as Array).is_empty():
 			opt[str(r["action"])] = r
-	ok(opt.has("strike_key") and opt.has("escape") and not opt.has("brace_key"), "remap: the pad lists the strike button and Escape as rows with no control, and the brace button as bound: %s" % str(opt.keys()))
+	ok(opt.has("strike_key") and not opt.has("escape") and not opt.has("brace_key"), "remap: the pad lists the strike button as a row with no control, no Escape, and the brace button as bound: %s" % str(opt.keys()))
 	var brace_l3: bool = false
 	for r in rows:
 		if str(r["action"]) == "brace_key" and r["controls"] == ["pad:l3"]:
@@ -237,7 +237,7 @@ func _presets() -> void:
 	res = SimInputRemap.rebind(a, "strike_key", null, 0, ["pad:l3"])
 	ok(not bool(res["ok"]) and str(res["conflict"].get("action", "")) == "brace_key", "remap: L3 is the brace button's, a conflict named")
 	var res2: Dictionary = SimInputRemap.rebind(a, "escape", null, 0, ["pad:r3"])
-	ok(bool(res2["ok"]), "remap: Escape (the single-control vanish) binds to any control, R3 included, by the player's choice")
+	ok(bool(res2["ok"]), "remap: the rebind function still takes any action (no screen offers Escape)")
 	var res3: Dictionary = SimInputRemap.rebind(a, "brace_key", null, 0, ["pad:west"])
 	ok(not bool(res3["ok"]) and str(res3["conflict"].get("action", "")) == "light", "remap: a taken control is a conflict, named")
 	SimInputData.set_overrides("arena", SimInputRemap.diff(a, res2["preset"]))
@@ -246,7 +246,7 @@ func _presets() -> void:
 	for b in back["bindings"]:
 		if str(b["action"]) == "escape" and b["controls"] == ["pad:r3"]:
 			has_esc = true
-	ok(has_esc, "remap: the saved override gives the Escape button back")
+	ok(not has_esc, "remap: a saved Escape binding is not brought back")
 	SimInputData.clear_overrides()
 	# The shared keyboard's two halves share nothing, strike and brace keys included, and the solo's brace key is a row.
 	ok(not _kb_row(SimInputRemap.listing(SimInputData.preset("kb-solo")), "brace_key").is_empty(), "remap: the keyboard's brace key is a row")

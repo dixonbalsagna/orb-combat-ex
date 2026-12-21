@@ -4,6 +4,12 @@ Owner: Controls (input side); one grant in `sim/director/brawl.gd` (Encounter's)
 
 Orb's rule of 2026-11-01: beams come only from the right stick (RB + the stick). B must never start one.
 
+## Retired on 2026-12-20: RT + B is the plain B
+
+Game Design, `rulings-2026-12-20.md` section 5: **the signature is the stick's beam held to its top**, and `beam-answers.md`, "In the first playable": RT + B is the plain B, with no hint, until Orb picks what it becomes. So the interim below is over: no press of B fires a beam in any layout, and the key `switches.bNoBeamKeepRt` and its reader `SimInputData.b_no_beam_keep_rt` are deleted (the same landing as Encounter's removal of the RT window, `DirBrawl.noteRt` and `rtKeeps`; the key's value on the way there was false). RT + right stick is not being built, so RT still makes the strike stick inert. Park: `docs/controls/pending/sig-off-face/`. The interim's code (`DirBrawl.noteRt`, `rtKeeps`) went with Encounter's sig-off-face, and the key and its reader with Controls' `retire-keep-rt.patch`. The computer's own signature is not a press of B here and is Encounter's.
+
+The sections below are the record of the interim.
+
 ## Game Design's ruling of 2026-11-08 (docs/design/overnight-2026-11-08.md (b)) and where it lands
 
 No press of B fires a beam or a signature, alone or with any shoulder, in any stance or layout. Beams are RB + the right stick; the signature is RT + the right stick. Controls was asked for the layout fix. B's identity in the intent is the `sig` bit (`sigHeld`), the one the director reads as B (`DirBrawl.isB`); a stance's signature and B are the same bit, and the layout cannot tell the director which it meant without a new intent field (the intent is packed for rollback). So the guarantee is at the one place every path reads, `isB`, which Encounter approved, and the layout test below runs the real layout of every preset into the sim to prove it.

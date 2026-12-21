@@ -1,0 +1,460 @@
+diff --git a/data/render/collapse.json b/data/render/collapse.json
+new file mode 100644
+index 0000000..c6a7805
+--- /dev/null
++++ b/data/render/collapse.json
+@@ -0,0 +1,6 @@
++{
++  "schema": "render.collapse/1",
++  "_doc": "Rendering's switch for a fallen building's collapse (docs/rendering/pending/collapse; Orb's playtest of 19 Dec, shots 6 and 17: a tower sank in half a second and read as culled). Read by render/core/building_collapse.gd (RenderCollapse), planet_view and the building shader. The fall's schedule is VFX's (VfxCollapse.plan, render/vfx/collapse.gd), so the building and its chunks and dust keep time.",
++  "enabled": false,
++  "_enabled": "Off on main: an imploding building sinks straight down over half a second (RenderLook.IMPLODE_S). On: it comes down in its tiers over 1.5 s (a house) to 2 s (a tall tower), the top first, each tier breaking, dropping and tipping away from the blast and gone as it lands on World's heap, while the part below stands whole with its top cut until its own tier breaks; VFX's chunks and dust go with it (VfxHub.collapse_on). The word ?collapse=1 / --collapse=1 (=0 off) tries it on a local page."
++}
+diff --git a/render/core/building_collapse.gd b/render/core/building_collapse.gd
+new file mode 100644
+index 0000000..ebadc09
+--- /dev/null
++++ b/render/core/building_collapse.gd
+@@ -0,0 +1,53 @@
++class_name RenderCollapse
++extends RefCounted
++## A fallen building comes down in pieces (docs/rendering/pending/collapse; Orb's playtest of 19 Dec, shots 6 and 17: a tower sank straight down in
++## half a second and read as culled). The schedule is VFX's (VfxCollapse.plan, render/vfx/collapse.gd), so the building and its chunks and dust keep
++## time: tiers top first, each breaking at its time, dropping under VfxCollapse.G and tipping toward the side away from the blast, gone as it lands on
++## World's heap; the part under the tiers that have broken stands whole, cut off at the top of the highest one still standing (PlanetView._set_building,
++## its falling tiers drawn from a pool of the building shader's instances). Read only: it reads the sim's building_fall event and writes nothing.
++
++const PATH: String = "res://data/render/collapse.json"
++
++static var on: bool = false   # the data's enabled, or VFX's word (?collapse=1 / --collapse=1; =0 off): main.gd sets it, and VfxHub.collapse_on with it
++static var _data: Dictionary = {}
++
++
++## The data, read once (an empty Dictionary when the file is missing or broken).
++static func data() -> Dictionary:
++	if _data.is_empty():
++		var t: String = FileAccess.get_file_as_string(PATH)
++		var d = JSON.parse_string(t) if t != "" else null
++		_data = d if d is Dictionary else {}
++	return _data
++
++
++## The plan a building_fall event gives: VFX's, from the same numbers VFX reads (its height, width, delay and the side away from the blast).
++static func plan_of(e) -> Dictionary:
++	var x: float = float(e.x)
++	var cx = e.get("cx")
++	return VfxCollapse.plan(float(e.depth), float(e.w), float(e.delay), SimWrap.sdx(x if cx == null else float(cx), x))
++
++
++## The building t seconds into its fall (t from the plan's start: the event's tick plus its delay), its heights scaled by k (the height it was drawn
++## at over the plan's): `stand`, the height the standing part is cut at (-1: none stands); `fall`, the tiers in the air, each [tier, bottom, top as they
++## stood, how far it has dropped, its tip in radians]; `done` once the last has landed and the plan's time is out. Drops go by VfxCollapse.G times k, so
++## a tier lands half into the heap whatever the drawn height. The tip grows as the square of its share of the drop (it starts slowly, as a tier
++## that has just broken off).
++static func pose(plan: Dictionary, t: float, k: float) -> Dictionary:
++	var tiers: Array = plan.get("tiers", [])
++	var n: int = tiers.size()
++	var broke: int = 0
++	while broke < n and t >= float(tiers[broke]["brk"]):
++		broke += 1
++	var fall: Array = []
++	for i in range(broke):
++		var tr: Dictionary = tiers[i]
++		var brk: float = float(tr["brk"])
++		var land: float = float(tr["land"])
++		if t >= land:
++			continue
++		var s: float = maxf(t - brk, 0.0)
++		var u: float = clampf(s / maxf(land - brk, 1.0e-3), 0.0, 1.0)
++		fall.append([i, float(tr["y0"]) * k, float(tr["y1"]) * k, 0.5 * VfxCollapse.G * k * s * s, float(tr["lean"]) * u * u])
++	var stand: float = float(tiers[broke]["y1"]) * k if broke < n else -1.0
++	return {"stand": stand, "fall": fall, "done": broke >= n and fall.is_empty() and t >= float(plan.get("dur", 0.0))}
+diff --git a/render/core/building_collapse.gd.uid b/render/core/building_collapse.gd.uid
+new file mode 100644
+index 0000000..7b2a0e9
+--- /dev/null
++++ b/render/core/building_collapse.gd.uid
+@@ -0,0 +1 @@
++uid://pva0qsx0u0c1m
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 50e35f1..f2f93b2 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -108,6 +108,8 @@ const Z_BUILDING_FRONT: float = -140.0   # a building with no depth from the sim
+ ## A building between a pane's camera and a fighter is opened by one of two methods (docs/rendering/README.md,
+ ## "Occlusion"): a round hole around him (HOLE_*), or the building cut down to a low stub (STUB_*).
+ const IMPLODE_S: float = 0.5
++const COLLAPSE_POOL: int = 48   # the collapse (data/render/collapse.json): building instances kept for tiers in the air, behind the fighter plane (eight towers of six)
++const COLLAPSE_POOL0: int = 12  # ... and in row 0, in front of it
+ ## The roof break (Game Design's roof send, World's data/biomes/roof.json; docs/rendering/pending/roof-break/). A house a felled body is
+ ## sent down into breaks where he went in: a ragged hole of ROOF_HOLE_R units (at most ROOF_HOLE_W of the house's width) round his
+ ## entry, in its roof's top, reaching ROOF_HOLE_DEEP times that down through the lid and the floors under it, opening over ROOF_HOLE_TICKS
+diff --git a/render/core/main.gd b/render/core/main.gd
+index d53a153..c3087e7 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -314,6 +314,10 @@ func _ready() -> void:
+ 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
+ 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+ 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
++	var cw: String = VfxCollapse.word()
++	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
++	if host != null:
++		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
+ 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index f03a86b..f8b23a0 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -172,6 +172,9 @@ var _cv_ver := PackedInt32Array()    # ... and the version its figures were last
+ var _ft_field: RenderTileField = null   # the field those are of
+ var _ft_dirs: Array = []             # ... and each footing's nine points on the planet (PackedVector3Array)
+ var _falls: Dictionary = {}          # building -> [sim time its sink starts, standing height]: implodes in progress
++var _coll: Dictionary = {}           # the collapse (RenderCollapse, on): building -> [VFX's plan, {tier: its pool instance}]: one of _falls coming down in its tiers
++var _pool_free: Array = []           # ... the pool's free instances (RenderLook.COLLAPSE_POOL at the end of _bld; none with the collapse off)
++var _pool_free0: Array = []          # ... and _bld0's (RenderLook.COLLAPSE_POOL0)
+ var _spread: Dictionary = {}         # building -> [x from its shell's middle, y over its base, the tick it started, the stage before, sharing]: a stage spreading over it from where it was hit (shared by panes)
+ var _marks: Dictionary = {}          # building -> its held hits' marks as written: [[first floor, floors, share, side, the share before, the tick it grows from, sharing], ...] (shared by panes)
+ var _busy: Dictionary = {}           # building -> the tick its spread or its mark's growth is over (shared by panes)
+@@ -389,6 +392,7 @@ func _bs_share(S: SimState) -> bool:
+ 		_foot = source._foot
+ 		_top = source._top
+ 		_falls = source._falls
++		_coll = source._coll
+ 		_roof_at = source._roof_at
+ 		roof_in = source.roof_in
+ 		_cut = source._cut
+@@ -726,6 +730,9 @@ func consume(events: Array, T: float = 0.0) -> void:
+ 		elif e.type == "building_fall" and String(e.mode) == "implode":
+ 			if int(e.b) >= 0:
+ 				_falls[int(e.b)] = [T + float(e.delay), -1.0]
++				if RenderCollapse.on:
++					_coll_end(int(e.b))
++					_coll[int(e.b)] = [RenderCollapse.plan_of(e), {}]   # it comes down in its tiers on VFX's schedule (_set_building), its chunks and dust with it
+ 			else:
+ 				_fold = [float(e.cx), T]
+ 		elif e.type == "lodge" or e.type == "building_hit" or e.type == "floor_hit" or e.type == "building_stage":
+@@ -1888,6 +1895,7 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 	var foot: Vector2 = _foot[bi]
+ 	var standing: bool = b.alive
+ 	var sink: float = 0.0
++	var collapsing: bool = false
+ 	if _falls.has(bi) and (_falls[bi] as Array).size() > 2:
+ 		# A roof send brought it down (_roof_resolve): its top falls as he does, from where he went in, and the gap over him closes in
+ 		# ROOF_CLOSE_S, so he passes over what is left of it. Gone when its top is down to the lowest ground under it (on a hillside its
+@@ -1905,10 +1913,27 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 			standing = true
+ 			h = hs
+ 			sink = clampf(top0 - top_h, 0.0, top0 - low)
++	elif _falls.has(bi) and _coll.has(bi):
++		# The collapse (RenderCollapse; docs/rendering/pending/collapse): the part under the tiers that have broken stands whole, cut off at the top of the
++		# highest one still standing (not scaled: cut_top below); the tiers in the air are drawn from the pool (_coll_tiers). Its heights are the plan's
++		# times the height it stood at over the plan's, so it comes down from what was drawn. A rollback that stood it up again ends it.
++		var f: Array = _falls[bi]
++		var cp: Array = _coll[bi]
++		var k: float = float(f[1]) / maxf(float(cp[0].get("h", 0.0)), 1.0)
++		var po: Dictionary = RenderCollapse.pose(cp[0], S.T - float(f[0]), k)
++		if float(f[1]) < 0.0 or b.alive or bool(po["done"]):
++			_coll_end(bi)
++			_falls.erase(bi)
++		else:
++			_coll_tiers(S, bi, b, cp, po)
++			if float(po["stand"]) > 0.0:
++				standing = true
++				h = float(po["stand"])
++				collapsing = true
+ 	elif _falls.has(bi):
+ 		var f: Array = _falls[bi]
+ 		var u: float = (S.T - float(f[0])) / RenderLook.IMPLODE_S
+-		if u >= 1.0 or float(f[1]) < 0.0:
++		if u >= 1.0 or float(f[1]) < 0.0 or b.alive:   # (b.alive: a rollback stood it up again, online: it stands at once, not after the sink)
+ 			_falls.erase(bi)
+ 		else:
+ 			standing = true
+@@ -1954,7 +1979,7 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 	var ps: Array = _parts[bi]
+ 	var ix: PackedInt32Array = _inst[bi]
+ 	# A tower whose top floors are gone is cut off at its height and loses its caps; any other building is scaled.
+-	var cut_top: bool = int(b.floors) >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << int(b.floors)) - 1
++	var cut_top: bool = collapsing or (int(b.floors) >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << int(b.floors)) - 1)   # (a collapse's standing part is cut too)
+ 	var spans: Array = []
+ 	for j in range(ps.size()):
+ 		var p: Array = ps[j]
+@@ -1985,6 +2010,92 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 	return stage
+ 
+ 
++## The collapse's tiers in the air (RenderCollapse.pose's `fall`): each a box of the building's body from its bottom to its top as they stood, dropped and
++## tipped toward the plan's lean_dir about its bottom edge on that side, from the pool (one instance a tier, taken as it breaks and given back as it lands).
++## Its windows are the body's as they were drawn (its texels copied once, a plain box, all its floors), and the shader draws them as the tier stood
++## (INSTANCE_CUSTOM w 2: x its bottom and y its height where it stood; building.gdshader), so they tip with it. Past the pool's last (eight towers at
++## once), a tier is not drawn: the standing part still comes down.
++func _coll_tiers(S: SimState, bi: int, b, cp: Array, po: Dictionary) -> void:
++	var front: bool = _row0[bi] >= 0
++	var mm: MultiMesh = _bld0 if front else _bld
++	var free: Array = _pool_free0 if front else _pool_free
++	var held: Dictionary = cp[1]
++	var p: Array = _parts[bi][0]
++	var base: float = WorldStructures.baseY(S, b)
++	var zc: float = float(b.g.z) if RenderTileGround.on else _depth(b).x
++	if bi < _back.size():
++		zc -= _back[bi]
++	var x: float = (b.g.x if RenderTileGround.on else b.x) + float(p[RenderShapes.X])
++	var z: float = zc + float(p[RenderShapes.Z])
++	var wd: float = float(p[RenderShapes.W])
++	var dp: float = float(p[RenderShapes.D])
++	var dir: float = float(cp[0].get("lean_dir", 1.0))
++	var now: Dictionary = {}
++	for e in po["fall"]:
++		var ti: int = int(e[0])
++		var kk: int = int(held.get(ti, -1))
++		if kk < 0:
++			if free.is_empty():
++				continue
++			kk = int(free.pop_back())
++			held[ti] = kk
++			_tier_texels(front, _inst[bi][0], kk, int(b.floors))
++			mm.set_instance_color(kk, Color(p[RenderShapes.COL] as Color, 1.0))
++		now[ti] = true
++		var y0: float = base + float(e[1])
++		var y1: float = base + float(e[2])
++		var drop: float = float(e[3])
++		mm.set_instance_custom_data(kk, Color(y0, y1 - y0, 0.0, 2.0))
++		var rot := Basis(Vector3(0.0, 0.0, 1.0), -dir * float(e[4]))
++		var piv := Vector3(x + dir * 0.5 * wd, y0 - drop, z)
++		var mid := Vector3(x, 0.5 * (y0 + y1) - drop, z)
++		var t := Transform3D(rot * Basis.from_scale(Vector3(wd, maxf(y1 - y0, 1.0), dp)), piv + rot * (mid - piv))
++		mm.set_instance_transform(kk, t)
++		if record_writes:
++			_record(front, kk, t, null)
++	for ti in held.keys():
++		if not now.has(ti):
++			var kg: int = int(held[ti])
++			mm.set_instance_transform(kg, _hidden(b.x))
++			if record_writes:
++				_record(front, kg, _hidden(b.x), null)
++			free.append(kg)
++			held.erase(ti)
++
++
++## A pool instance takes the body's (k0) texels: its windows, damage and look as drawn; a plain box (no taper or lean); all of its floors standing; no
++## floor cut.
++func _tier_texels(front: bool, k0: int, kk: int, floors: int) -> void:
++	var wt: Array = _win0 if front else _win
++	var ct: Array = _cut0 if front else _cut
++	var img: Image = wt[0]
++	for r in range(13):
++		var c: Color = img.get_pixelv(inst_xy(k0, r, 13))
++		if r == 1:
++			c.g = float(maxi(floors, 1))
++		elif r == 2:
++			c = Color(1.0, 1.0, 0.0, c.a)
++		img.set_pixelv(inst_xy(kk, r, 13), c)
++	wt[2] = true
++	(ct[0] as Image).set_pixelv(inst_xy(kk, 0, 1), Color(0, 0, 0, 0))
++	ct[2] = true
++
++
++## A collapse is over (or taken back): its tiers' instances go back to the pool, hidden.
++func _coll_end(bi: int) -> void:
++	if not _coll.has(bi):
++		return
++	var front: bool = bi < _row0.size() and _row0[bi] >= 0
++	var mm: MultiMesh = _bld0 if front else _bld
++	var free: Array = _pool_free0 if front else _pool_free
++	for ti in (_coll[bi][1] as Dictionary).keys():
++		var kg: int = int(_coll[bi][1][ti])
++		if mm != null:
++			mm.set_instance_transform(kg, _hidden(0.0))
++		free.append(kg)
++	_coll.erase(bi)
++
++
+ ## Tools only (record_writes): an instance's last transform and colour as written (null: left as it was). A headless
+ ## run keeps no MultiMesh data to read back.
+ func _record(front: bool, k: int, t, c) -> void:
+@@ -3352,6 +3463,17 @@ func _make_props(S: SimState) -> void:
+ 				_n_inst += 1
+ 		_parts.append(ps)
+ 		_inst.append(ix)
++	# The collapse's pool (RenderCollapse, on): instances at the end of each, hidden, for the tiers in the air (_coll_tiers).
++	_pool_free.clear()
++	_pool_free0.clear()
++	_coll.clear()
++	if RenderCollapse.on:
++		for q in range(RenderLook.COLLAPSE_POOL):
++			_pool_free.append(_n_inst + q)
++		for q in range(RenderLook.COLLAPSE_POOL0):
++			_pool_free0.append(_n_inst0 + q)
++		_n_inst += RenderLook.COLLAPSE_POOL
++		_n_inst0 += RenderLook.COLLAPSE_POOL0
+ 	_bld = _multimesh(box, _n_inst, BUILDING_TOP, true, true, z0, z1)
+ 	_bld0 = _multimesh(box, _n_inst0, BUILDING_TOP, true, true, z0, z1)
+ 	for k in range(_n_inst):
+diff --git a/render/shaders/building.gdshader b/render/shaders/building.gdshader
+index 9dd6e15..f75778b 100644
+--- a/render/shaders/building.gdshader
++++ b/render/shaders/building.gdshader
+@@ -259,7 +259,11 @@ void vertex() {
+ 	NORMAL = nm;
+ 	vec4 w = MODEL_MATRIX * vec4(mv, 1.0);
+ 	float top = MODEL_MATRIX[3].y + 0.5 * length(MODEL_MATRIX[1].xyz);
+-	vi_base = vec2(top - (top_floor + 1.0) * c.w, top_floor);
++	// The collapse (planet_view _coll_tiers; docs/rendering/pending/collapse): a tier in the air, INSTANCE_CUSTOM w 2 (x its bottom and y its height
++	// where it stood), is drawn as it stood: its windows, its top's damage and the heights the look reads go with it as it drops and tips.
++	bool tier = INSTANCE_CUSTOM.w > 1.5;
++	float top_stood = tier ? INSTANCE_CUSTOM.x + INSTANCE_CUSTOM.y : top;
++	vi_base = vec2(top_stood - (top_floor + 1.0) * c.w, top_floor);
+ 	vi_back = n0.z < -0.5 ? 1.0 : 0.0;
+ 	float stubbed = COLOR.a < 0.5 ? stub - 1.0 : stub;
+ 	w.y = min(w.y, stubbed);
+@@ -268,12 +272,12 @@ void vertex() {
+ 		// The building's own base, so a part stacked on another (a roof, a crown) comes down with it and doesn't hang in the air. And the
+ 		// building's own anchor and half depth (INSTANCE_CUSTOM, planet_view: its centre less this part's, its footprint's half depth), so the
+ 		// rule removes, lowers or keeps the building as one: a set-back crown no longer stands over a body that is gone. Without them (w 0), the part's own.
+-		bool whole = INSTANCE_CUSTOM.w > 0.5;
++		bool whole = INSTANCE_CUSTOM.w > 0.5 && !tier;
+ 		vec3 ba = whole ? MODEL_MATRIX[3].xyz + vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) : MODEL_MATRIX[3].xyz;
+ 		float bhd = whole ? INSTANCE_CUSTOM.z : 0.5 * length(MODEL_MATRIX[2].xyz);
+ 		w.y = globe_tower(ba, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
+ 	}
+-	v_wy = w.y;
++	v_wy = tier ? INSTANCE_CUSTOM.x + up * INSTANCE_CUSTOM.y : w.y;
+ 	vi_win = win_at(id, 0);
+ 	vec4 wb = win_at(id, 1);
+ 	bool zface = abs(n0.z) > 0.5;
+@@ -281,7 +285,7 @@ void vertex() {
+ 	float sz = length(MODEL_MATRIX[2].xyz);
+ 	vi_winb = vec3(wb.x, wb.y, float(INSTANCE_ID) + (zface ? 0.0 : 0.5));
+ 	v_face = vec4(zface ? v0.x * sx : v0.z * sz, zface ? sx : sz, COLOR.a < 0.5 ? -1.0 : (abs(n0.y) < 0.5 ? 1.0 : 0.0), v0.x * sx);
+-	vi_dmg = vec3(wb.z, min(top, stubbed), sx);
++	vi_dmg = vec3(wb.z, min(top_stood, stubbed), sx);
+ 	vec4 fr4 = win_at(id, 4);
+ 	vi_look = vec4(sh.w, max(1.0, wb.w), row_haze.x * clamp((-(MODEL_MATRIX[3].z + 0.5 * sz - haze_focus) - row_haze.y) / max(row_haze.z - row_haze.y, 1.0), 0.0, 1.0), fr4.w);
+ 	vi_frame = vec2(fr4.x, fr4.y + 4.0 * fr4.z);   // the core's state, and four times what rows 5 to 12 hold (1 marks, 2 a stage spreading, 4 a second wave inside it, 8 a blow-out's wave)
+diff --git a/render/tools/shape_check.gd b/render/tools/shape_check.gd
+index 2a1a6c9..6a08636 100644
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -251,5 +251,119 @@ func _run() -> void:
+ 			break
+ 		sb_rows.append([key, snappedf(short, 0.1)])
+ 	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
++	_collapse()
++	_collapse_rollback()
+ 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
+ 	quit(0 if fails == 0 else 1)
++
++
++## The collapse (docs/rendering/pending/collapse; data/render/collapse.json): with it on, the tallest standing building and a house, felled (the sim's
++## building_fall as VFX's mock makes it, the blast to one side), come down in their tiers on VFX's plan: the top breaks at once and the standing part is
++## cut lower tier by tier, never higher; a tier in the air drops and tips toward the side away from the blast; something of it is still drawn past
++## half a second (today's sink is over by then); and by the plan's end nothing is left drawn, the pool given back. With it off (the control), the
++## same fall is the half-second sink. The sim is not stepped: its clock is moved and the planet view refreshed, recording what it writes.
++func _collapse() -> void:
++	for on in [true, false]:
++		RenderCollapse.on = on
++		main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
++		main.frame(1.0 / 60.0)
++		var S: SimState = main.host.S
++		var P: PlanetView = main.planet
++		PlanetView.record_writes = true
++		var tall: int = -1
++		var house: int = -1
++		for bi in range(S.buildings.size()):
++			var b = S.buildings[bi]
++			if not b.alive or P._row0[bi] >= 0:
++				continue
++			if tall < 0 or b.h > S.buildings[tall].h:
++				tall = bi
++			if house < 0 and str(b.shape) == "house":
++				house = bi
++		for bi in [tall, house]:
++			if bi < 0:
++				_expect(false, "collapse: a %s to fell" % ("tower" if bi == tall else "house"))
++				continue
++			var b = S.buildings[bi]
++			var dir: float = 1.0
++			P.refresh(S, true)
++			var top0: float = P._top[bi]
++			b.alive = false
++			P.consume([VfxMock.building_fall(S, bi, "implode", 0.0, b.x - 500.0)], S.T)
++			var plan: Dictionary = VfxCollapse.plan(b.h, b.w, 0.0, 500.0)
++			var dur: float = float(plan["dur"])
++			var t0: float = S.T
++			var tops: Array = []
++			var tipped: bool = false
++			var dropped: bool = false
++			var drawn_half: bool = false
++			var drawn_end: bool = true
++			var last_y: Dictionary = {}
++			for f in range(int((dur + 0.3) * 60.0)):
++				S.T = t0 + float(f + 1) / 60.0
++				P.refresh(S, false)
++				var t: float = S.T - t0
++				var drawn: bool = P._top[bi] > -INF
++				tops.append(P._top[bi])
++				if P._coll.has(bi):
++					for ti in (P._coll[bi][1] as Dictionary).keys():
++						var w = P.writes.get(Vector2i(0, int(P._coll[bi][1][ti])), [null, null])[0]
++						if w is Transform3D and (w as Transform3D).basis.get_scale().y > 0.0:
++							drawn = true
++							tipped = tipped or (w as Transform3D).basis.y.x * dir > 0.0
++							if last_y.has(ti) and (w as Transform3D).origin.y < float(last_y[ti]) - 0.01:
++								dropped = true
++							last_y[ti] = (w as Transform3D).origin.y
++				if t > 0.55 and t < 0.6:
++					drawn_half = drawn
++				if t > dur + 0.2:
++					drawn_end = drawn_end and not drawn
++			var lower: bool = true
++			for i in range(1, tops.size()):
++				lower = lower and float(tops[i]) <= float(tops[i - 1]) + 0.01
++			var what: String = "tower" if bi == tall else "house"
++			if on:
++				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderLook.COLLAPSE_POOL,
++					"collapse on, the %s (%.0f high, %d tiers over %.2f s): its top breaks at once (drawn top %.0f, was %.0f), the standing part only comes lower (%s), still drawn at 0.55 s (%s), a tier in the air tips away from the blast (%s) and drops (%s), nothing drawn after %.2f s and the pool whole again (%s, %d of %d free)" % [what, b.h, (plan["tiers"] as Array).size(), dur, float(tops[0]), top0, lower, drawn_half, tipped, dropped, dur + 0.2, drawn_end, P._pool_free.size(), RenderLook.COLLAPSE_POOL])
++			else:
++				_expect(not drawn_half and P._pool_free.is_empty(), "collapse off (the control), the %s: the half-second sink as before, nothing drawn at 0.55 s (%s), no pool (%d)" % [what, drawn_half, P._pool_free.size()])
++		PlanetView.record_writes = false
++	RenderCollapse.on = false
++
++
++## A rollback that undoes a fall (online: the restored state has the building standing; a re-run's events never reach the picture): the tallest
++## building falls, and 2 or 18 ticks on the sim stands it up again. The frame after, it is drawn whole at its old top with nothing of the fall left,
++## with the collapse on (no tier in the air, the pool whole) and off (today's sink ends, rather than going on sinking for the rest of its half second).
++func _collapse_rollback() -> void:
++	for on in [true, false]:
++		RenderCollapse.on = on
++		for back in [2, 18]:
++			main.start_match(seed_n, {"p1": true, "p2": true}, {"intro": "skip", "horde": false})
++			main.frame(1.0 / 60.0)
++			var S: SimState = main.host.S
++			var P: PlanetView = main.planet
++			var tall: int = -1
++			for bi in range(S.buildings.size()):
++				var b = S.buildings[bi]
++				if b.alive and P._row0[bi] < 0 and (tall < 0 or b.h > S.buildings[tall].h):
++					tall = bi
++			if tall < 0:
++				_expect(false, "collapse rollback: a building to fell")
++				continue
++			var b = S.buildings[tall]
++			P.refresh(S, true)
++			var top0: float = P._top[tall]
++			b.alive = false
++			P.consume([VfxMock.building_fall(S, tall, "implode", 0.0, b.x - 500.0)], S.T)
++			var t0: float = S.T
++			for f in range(back):
++				S.T = t0 + float(f + 1) / 60.0
++				P.refresh(S, false)
++			var mid: float = P._top[tall]
++			b.alive = true
++			S.T = t0 + float(back + 1) / 60.0
++			P.refresh(S, false)
++			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderLook.COLLAPSE_POOL if on else P._pool_free.is_empty())
++			_expect(mid < top0 - 1.0 and absf(P._top[tall] - top0) < 0.5 and clean,
++				"collapse %s, a fall rolled back %d ticks in: drawn top %.0f mid-fall (was %.0f), then %.0f the frame the sim stands it again, nothing of the fall left (%s)" % ["on" if on else "off", back, mid, top0, P._top[tall], clean])
++	RenderCollapse.on = false

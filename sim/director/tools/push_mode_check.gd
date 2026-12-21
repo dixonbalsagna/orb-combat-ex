@@ -82,11 +82,17 @@ func _modes() -> void:
 func _toStruggle(S: SimState) -> bool:
 	var A = S.fighters[0]
 	var D = S.fighters[1]
-	var sg := SimIntent.new()
-	sg.sig = true
-	sg.stanceMask = 4   # the charging stance: B is the signature
-	sg.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-	_step(S, sg)
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # the signature: the stick's beam held to its top (sig-off-face)
+	for t in range(hold + 1):
+		var sg := SimIntent.new()
+		sg.rsStart = t == 0
+		sg.rsHeld = t < hold
+		sg.rsRelease = t == hold
+		sg.rsMask = DirStick.RB
+		sg.stanceMask = DirStick.RB
+		sg.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+		sg.rsAim = DirBeamSpace.sectorTo(S, A, D)
+		_step(S, sg)
 	for _k in range(240):
 		if DirBeamPlay.windowOpen(S, D):
 			break

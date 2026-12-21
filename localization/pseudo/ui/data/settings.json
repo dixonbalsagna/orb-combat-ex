@@ -29,6 +29,8 @@
         "brace_style_p2",
         "target_tap",
         "target_tap_p2",
+        "auto_target",
+        "auto_target_p2",
         "touch_preset",
         "left_handed",
         "control_hints",
@@ -109,6 +111,7 @@
         "camera_launch_follow",
         "world_turning",
         "camera_panels",
+        "partner_inset",
         "split_solo",
         "camera_split_line"
       ]
@@ -120,6 +123,7 @@
         "window_mode",
         "vfx_quality",
         "beam_detail",
+        "performance",
         "hud_sides",
         "you_marker",
         "info_flashes",
@@ -177,7 +181,8 @@
   "hidden": [
     "glyph_style",
     "hitstop_scale",
-    "hotseat_alt_layout"
+    "hotseat_alt_layout",
+    "performance_chosen"
   ],
   "hidden_note": "glyph_style has one choice. hitstop_scale (Hit pause) and hotseat_alt_layout are saved options that nothing in the game reads yet (2026-11-28): they come back to their rows when something does.",
   "labels": {
@@ -438,9 +443,20 @@
       "still": "[Šţíĺĺ]",
       "off": "[Öff]"
     },
+    "partner_inset": {
+      "all": "[Åĺĺ]",
+      "big": "[Bííĝ mööméñţš]",
+      "stakes": "[Šţááķéš ööñĺý]",
+      "off": "[Öff]"
+    },
     "window_mode": {
       "fullscreen": "[Füüĺĺ šçŕéééñ]",
       "windowed": "[Ŵííñďöŵéď]"
+    },
+    "performance": {
+      "auto": "[Åüţö]",
+      "standard": "[Šţááñďáŕď]",
+      "light": "[Ĺíĝĥţ]"
     },
     "planet_map": {
       "off": "[Öff]",
@@ -503,26 +519,44 @@
       "move": "Fly",
       "light": "Light",
       "heavy": "Heavy",
-      "signature": "Signature",
+      "signature": "Big blow",
       "guard": "Guard",
       "dodge": "Dodge",
       "power": "Power",
       "mode": "Energy",
       "context": "Action",
-      "escape": "Escape",
+      "target_next": "Next target",
+      "target_prev": "Previous target",
+      "target_nearest": "Nearest target",
+      "target_auto": "Auto-target on/off",
+      "target_partner": "Head for partner",
+      "target_call": "Call partner",
+      "taunt_1": "Taunt 1",
+      "taunt_2": "Taunt 2",
+      "taunt_3": "Taunt 3",
+      "partner_view": "Partner view",
       "transform": "Transform"
     },
     "helps": {
       "move": "[Ţĥéé fööüüŕ ķééýýš ţĥááţ fĺýý ýýööüü. Pŕééšš ţĥéém ííñ ööŕďééŕ: üüp, ĺééfţ, ďööŵñ, ŕííĝĥţ. ~~~~~~]",
       "light": "[ÅÅ qüüííçķ bĺööŵ. ÅÅĺšöö ţĥéé fííŕšţ špééçííááĺ ŵĥííĺéé Pööŵééŕ ííš ĥééĺď. ~~~]",
       "heavy": "[ÅÅ šĺööŵ, ĥááŕď bĺööŵ. ÅÅĺšöö ţĥéé šééçööñď špééçííááĺ ŵĥííĺéé Pööŵééŕ ííš ĥééĺď. ~~~~]",
-      "signature": "[ÝÝööüüŕ šííĝñááţüüŕéé möövéé, ŵĥééñ ýýööüü ĥáávéé ţĥéé Çĥááŕĝéé fööŕ íţ.]",
+      "signature": "[ÅÅ šĺööŵ, ĥááŕď bĺööŵ. ÝÝööüüŕ šííĝñááţüüŕéé ííš áá bééáám ĥééĺď ţöö ííţš ţööp. ~~]",
       "guard": "[Ĥööĺď ţöö ĝüüááŕď.]",
       "dodge": "[Ţááp ţöö ďööďĝéé, ĥööĺď ţöö špŕííñţ. ~~]",
       "power": "[Ĥööĺď ţöö çĥááŕĝéé. Ĥééĺď ŵííţĥ áá fááçéé büüţţööñ ííţ çááĺĺš áá špééçííááĺ. ~~~~]",
       "mode": "[Ĥööĺď fööŕ ééñééŕĝýý ááţţááçķš: bĺáášţš ííñšţééááď ööf bĺööŵš. Ĺééţ ĝöö fööŕ pĥýýšííçááĺ. Šééţţííñĝš çááñ mááķéé ííţ áá ţööĝĝĺéé. ~~~~~~~~~]",
       "context": "[Ţĥéé möövéé ţĥááţ fííţš ţĥéé möömééñţ, šüüçĥ ááš áá ĝŕááb. Ţĥéé ţĥííŕď špééçííááĺ ŵĥííĺéé Pööŵééŕ ííš ĥééĺď. ~~~~~~~~]",
-      "escape": "[ÅÅ ŵááýý öüüţ ööf áá fíĝĥţ.]",
+      "target_next": "[Šŵííţçĥ ţöö ţĥéé ñééxţ ööppööñééñţ ţöö ţĥéé ŕííĝĥţ. ~~~]",
+      "target_prev": "[Šŵííţçĥ ţöö ţĥéé ñééxţ ööppööñééñţ ţöö ţĥéé ĺééfţ. ~~~]",
+      "target_nearest": "[Šŵííţçĥ ţöö ţĥéé çĺööšééšţ ööppööñééñţ. ~]",
+      "target_auto": "[Ţüüŕñ ÅÅüüţöö-ţááŕĝééţ ööñ ööŕ ööff.]",
+      "target_partner": "[Ĥééááď fööŕ ýýööüüŕ pááŕţñééŕ ííñšţééááď ööf ááñ ööppööñééñţ.]",
+      "target_call": "[ÅÅšķ ýýööüüŕ pááŕţñééŕ fööŕ ĥééĺp.]",
+      "taunt_1": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
+      "taunt_2": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
+      "taunt_3": "[Ţááüüñţ ýýööüüŕ ööppööñééñţ. ÅÅ ĥííţ çüüţš ííţ šĥööŕţ. ]",
+      "partner_view": "[Šĥööŵš ýýööüüŕ pááŕţñééŕ fööŕ áá möömééñţ. ]",
       "transform": "[Ţááķééš áá fööŕm ţĥááţ ííš ŕééááďýý: ĥööĺď ííţ fööŕ ĥááĺf áá šééçööñď. ~~~]"
     },
     "helps_toggle": {

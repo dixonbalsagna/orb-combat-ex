@@ -19,12 +19,17 @@ var _quads: Array = []
 var _hist: Array = [[], []]      # each slot's last places: [sim clock, anchor x, anchor y], a little over the earlier moment's length back (the trail follows the body)
 var _caps: Array = []
 var _rival: AnimCapsules.Caps = null
+var _applied: Array = [-1, -1]      # the look revision each rectangle's shader was set for
 var _pane_mats = null
 
 
 func _init() -> void:
-	if not VfxLookProfile.on():
-		return
+	if VfxLookProfile.on():
+		_build()
+
+
+## The two rectangles and the shader. Built at the start when the look is wanted then, else the first time it is (a player's aura chosen after).
+func _build() -> void:
 	var shader: Shader = load("res://render/vfx/look/shaders/energy.gdshader")
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -41,7 +46,6 @@ func _init() -> void:
 		add_child(mi)
 		_quads.append(mi)
 		_caps.append(AnimCapsules.Caps.new())
-		_apply_look(mat, VfxLookProfile.packed())
 	_rival = AnimCapsules.Caps.new()
 
 
@@ -117,7 +121,9 @@ static func body_shift(hist: Array, clock: float, at: Vector2) -> Vector2:
 
 func update(host: SimHost, a: float, pane) -> void:
 	if _quads.is_empty():
-		return
+		if not VfxLookProfile.on():
+			return
+		_build()
 	var hub: VfxHub = host.vfx
 	var S: SimState = host.S
 	for i in range(SLOTS):
@@ -137,7 +143,11 @@ func update(host: SimHost, a: float, pane) -> void:
 			_pane_mats = pane.mats
 			for q in _quads:
 				pane.mats.track(q.material_override)     # the globe's uniforms reach it
-		var reach: float = reach_for(VfxLookProfile.packed(), float(sg["grow"]))
+		var worn: Dictionary = VfxLookProfile.packed_for(i)
+		if _applied[i] != VfxLookProfile.rev():
+			_apply_look(mat, worn)
+			_applied[i] = VfxLookProfile.rev()
+		var reach: float = reach_for(worn, float(sg["grow"]))
 		var box: Rect2 = caps.box.grow(reach)
 		# the trail: the body as it was ECHO_S ago, from the clock the aura already runs on (frozen when the sim is, so a still reproduces); the rectangle takes in both places
 		var shift: Vector2 = body_shift(_hist[i], float(S.T), Vector2(caps.anchor.x, caps.anchor.y))
@@ -158,16 +168,20 @@ func update(host: SimHost, a: float, pane) -> void:
 		mat.set_shader_parameter("uTime", fmod(float(S.T), 3600.0))      # the sim's own clock (LP4): frozen when it is, slowed with it, so a still reproduces
 		# the quality level's share (data/look/energy-quality.json): the noise detail, the layers, and the trail's stand-in (one earlier moment, faint, drawn in the same pass) for the looks that have trails
 		var q: Dictionary = VfxLookProfile.detail(hub.quality)
-		var echo: float = minf(0.7, float(VfxLookProfile.packed().get("trail", 0.0)) * 1.4) * float(q["trail_share"]) * ghost_fade(raw_len) if bool(q["trail"]) else 0.0
+		var calm: bool = hub.reduced_motion      # spec section 5: the look holds still; a chosen aura also never draws the limiter's red
+		var echo: float = minf(0.7, float(worn.get("trail", 0.0)) * 1.4) * float(q["trail_share"]) * ghost_fade(raw_len) if bool(q["trail"]) and not calm else 0.0
 		mat.set_shader_parameter("uOctaves", int(q["octaves"]))
 		mat.set_shader_parameter("uEchoOct", int(q["echo_oct"]))
-		mat.set_shader_parameter("halo_col", VfxLookProfile.packed().get("lead", Vector3.ZERO))
+		mat.set_shader_parameter("halo_col", worn.get("lead", Vector3.ZERO))
 		mat.set_shader_parameter("halo_k", float(q["halo"]))
 		mat.set_shader_parameter("halo_px", float(q["halo_px"]))
 		mat.set_shader_parameter("halo_sat", float(q["halo_sat"]))
 		mat.set_shader_parameter("halo_cover", float(q["halo_cover"]))
 		mat.set_shader_parameter("uFill", float(q["fill"]))
-		mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) else 0.0)
+		mat.set_shader_parameter("uJitter", 1.0 if bool(q["jitter"]) and not calm else 0.0)
+		mat.set_shader_parameter("uCalm", 1.0 if calm else 0.0)
+		mat.set_shader_parameter("uNoRed", 1.0 if VfxLookProfile.chosen(i) else 0.0)
+		mat.set_shader_parameter("uLinger", 0.0 if calm else float(worn.get("trail", 0.0)))
 		mat.set_shader_parameter("uEcho", echo)
 		mat.set_shader_parameter("uEchoS", ECHO_S)
 		# a rival standing deeper than this aura is cut out of it: nothing darkens or lights another fighter's body

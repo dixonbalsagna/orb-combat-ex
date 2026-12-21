@@ -1,0 +1,144 @@
+diff --git a/net/offer.gd b/net/offer.gd
+index b8458da..598e9f2 100644
+--- a/net/offer.gd
++++ b/net/offer.gd
+@@ -10,6 +10,7 @@ const MAX_TEXT: int = 64       # a key's or a text value's length
+ const MAX_LIST: int = 16       # a list's or a nested dictionary's entries
+ const MAX_DEPTH: int = 3       # lists and dictionaries inside a value (assists: a list of lists of words)
+ const AI_SLOTS: Array = ["p1", "p2", "p3", "p4"]
++const WAVES_MAX: int = 12      # the host's wave count, "waves" (Game Design's rulings-2026-12-20 section 4): a whole number 1 to 12
+ 
+ 
+ ## The offer of a match this PC started.
+@@ -38,6 +39,10 @@ static func check(o) -> String:
+ 			return "the setup's %s" % _name(k)
+ 	if su.has("planetSize") and not WorldPlanetSize.names().has(str(su.planetSize)):
+ 		return "the planet size"
++	if su.has("waves"):   # the host's wave count: it sizes the run, so nothing but a whole number in range is built
++		var w = su.waves
++		if not ((w is int or (w is float and is_finite(w) and w == floorf(w))) and int(w) >= 1 and int(w) <= WAVES_MAX):
++			return "the waves"
+ 	if su.has("fights"):
+ 		var f = su.fights
+ 		if not ((f is int or f is float) and [1, 2].has(int(f))):
+@@ -48,7 +53,7 @@ static func check(o) -> String:
+ ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
+ ## rule for the LAN log, game numbers only).
+ static func _name(k) -> String:
+-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside"].has(k)):
++	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves"].has(k)):
+ 		return String(k)
+ 	return "keys"
+ 
+diff --git a/net/lan.gd b/net/lan.gd
+index 7748b96..30deeb9 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -726,14 +726,18 @@ func _emitState(now: float) -> void:
+ 		onNetState.call(s)
+ 
+ 
+-## What the warning card shows on the joining PC: the host's planet size and who plays whom (fighter ids; UI names them).
++## What the warning card shows on the joining PC: the host's planet size, who plays whom (fighter ids; UI names them) and, when the host set
++## one, its wave count ("waves").
+ func _matchInfo() -> Dictionary:
+ 	var S: SimState = gameHost.S
+ 	var me: int = int(SLOTS2[local]) if two else local
+ 	var other: int = int(SLOTS2[1 - local]) if two else 1 - local
+ 	var a = bodyAt(S, me) if two else S.fighters[me]
+ 	var b = bodyAt(S, other) if two else S.fighters[other]
+-	return {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
++	var info: Dictionary = {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
++	if gameHost.setup_used.has("waves"):
++		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
++	return info
+ 
+ 
+ ## The joining PC holds its hello until its player has read the warning (needWarning; UI's J3).
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 675f068..feb45b9 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -16,6 +16,8 @@ extends SceneTree
+ ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
+ ##   aura (NP-02): each player's look in the hello, the friend's cleaned on arrival (garbage on the wire arrives as the fighter's own), never in
+ ##         the match key or a hash; the match starts and agrees as ever;
++##   waves (rulings-2026-12-20 section 4): the joiner builds the host's wave count, its warning card says it, the match keys hold it, and an
++##         offer of more than 12 is refused;
+ ##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
+ ##   build progress (Orb's LAN test of d0e047ef: a big planet looked hung): with a game that says how far its build is, the host's waiting
+ ##         state carries its own build's percent, the joiner's building state its own, rising, and the host's "friend is here" state the
+@@ -161,6 +163,11 @@ class Tamper extends NetLinkTransport:
+ 					pk["delay"] = 99
+ 				"aura":
+ 					pk["aura"] = {"pattern": "x".repeat(400), "colour": 7, "more": [1, 2, 3]}   # nothing a copy of the game would send
++				"waves":
++					var o: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
++					if o.has("setup"):
++						o.setup["waves"] = 99   # past the most a host can set
++						pk["offer"] = o
+ 				"aura_colour":
+ 					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
+ 		super.send(now, pk)
+@@ -255,6 +262,7 @@ func _initialize() -> void:
+ 	await _progressRow()
+ 	await _lostRow()
+ 	await _auraRow()
++	await _wavesRow()
+ 	await _rfRow()
+ 	print("LAN CARDS: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+@@ -838,6 +846,32 @@ func _auraRow() -> void:
+ 		await _done([h, j])
+ 
+ 
++## The host's wave count (rulings-2026-12-20 section 4, the setup's "waves"): the joiner builds the host's count, its warning card says it,
++## and the two match keys hold it; an offer whose count is past the most a host can set (99) is refused ("files", "the waves").
++func _wavesRow() -> void:
++	var p: Array = await _join({"mode": {"waves": 3}})
++	var h: PC = p[0]
++	var j: PC = p[1]
++	_row(j.hud, "game:" + String(p[2]))
++	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++	var shown: bool = int(j.link.lan._matchInfo().get("waves", -1)) == 3 and int(j.hud.lan.match_info.get("waves", -1)) == 3
++	_row(j.hud, "start")
++	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++	var built: bool = int(j.game.host.setup_used.get("waves", -1)) == 3 and int(h.game.host.setup_used.get("waves", -1)) == 3
++	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains("\"waves\":3")
++	ok(shown and built and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
++		"waves: the joiner builds the host's 3, its warning card says so, and both match keys hold it (%s %s %s; in match %s %s)" % [shown, built, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
++	await _done([h, j])
++	var q: Array = await _join({"mode": {"waves": 3}, "tamper": "waves"})
++	var h2: PC = q[0]
++	var j2: PC = q[1]
++	_row(j2.hud, "game:" + String(q[2]))
++	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
++	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the waves" and not j2.hud.lan.in_match
++	ok(refused, "waves: an offer of 99 waves is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
++	await _done([h2, j2])
++
++
+ func _cancelRow() -> void:
+ 	_fresh()
+ 	var h: PC = await _pc(HOST_AT, true, {})
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 8b1278a..6a648ad 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -528,13 +528,15 @@ func _offerRows() -> void:
+ 	_close(r)
+ 	var good: Dictionary = NetOffer.of(4242, {"p1": false, "p2": false}, OFFER.setup)
+ 	ok(NetOffer.check(good) == "", "offer: a real offer passes the check")
++	ok(NetOffer.check(_withSetup(good, "waves", 1)) == "" and NetOffer.check(_withSetup(good, "waves", 12)) == "" and NetOffer.check(_withSetup(good, "waves", 6.0)) == "",
++		"offer: a host's wave count from 1 to 12 passes the check (rulings-2026-12-20 section 4)")
+ 	var deep: Dictionary = good.duplicate(true)
+ 	deep.setup["assists"] = [[[["x"]]]]
+ 	var big: Dictionary = good.duplicate(true)
+ 	for i in range(70):
+ 		big.setup["k%d" % i] = i
+ 	var bad: Array = [["no offer", null], ["the seed", _with(good, "seed", -1)], ["the seed", _with(good, "seed", 1.5)], ["the computer players", _with(good, "ai", {"p9": true})],
+-		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
++		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the waves", _withSetup(good, "waves", 0)], ["the waves", _withSetup(good, "waves", 13)], ["the waves", _withSetup(good, "waves", 2.5)], ["the waves", _withSetup(good, "waves", "6")], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
+ 		["the setup's keys", _withSetup(good, "a friend's PC", "x".repeat(200))]]   # a key the game doesn't know is not named in the log
+ 	for row in bad:
+ 		var built: Array = [0]

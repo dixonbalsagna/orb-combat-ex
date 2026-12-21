@@ -29,7 +29,8 @@
         "calmSweep": { "type": "boolean" },
         "heightTilt": { "type": "boolean" },
         "layoutCalmNormal": { "type": "boolean" },
-        "partnerInset": { "type": "boolean" }
+        "partnerInset": { "type": "boolean" },
+        "partnerView": { "type": "boolean" }
       }
     },
     "flatMode": { "enum": ["", "wide", "hold"] },

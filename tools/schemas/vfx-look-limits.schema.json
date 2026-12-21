@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-look-limits",
+  "title": "look limits (version 1)",
+  "description": "data/look/energy-limits.json: what no glow may exceed (docs/ep/proposals/look-profile-spec.md section 5). The maxima here are the spec's: a file may only be stricter. Presentation only. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "required": [
+    "version",
+    "maxLayers",
+    "cost",
+    "colour",
+    "drawn"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "maxLayers": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "max",
+        "other",
+        "shapes",
+        "materials",
+        "behaviours",
+        "rewindTimes"
+      ],
+      "properties": {
+        "max": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 120
+        },
+        "other": {
+          "type": "number",
+          "minimum": 1
+        },
+        "shapes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "patternProperties": {
+            "^_": true
+          },
+          "required": [
+            "shell",
+            "sparks",
+            "arcs",
+            "cloud"
+          ],
+          "properties": {
+            "shell": {
+              "type": "number",
+              "minimum": 4
+            },
+            "sparks": {
+              "type": "number",
+              "minimum": 18
+            },
+            "arcs": {
+              "type": "number",
+              "minimum": 12
+            },
+            "cloud": {
+              "type": "number",
+              "minimum": 12
+            }
+          }
+        },
+        "materials": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "patternProperties": {
+            "^_": true
+          },
+          "required": [
+            "smoke"
+          ],
+          "properties": {
+            "smoke": {
+              "type": "number",
+              "minimum": 12
+            }
+          }
+        },
+        "behaviours": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          },
+          "patternProperties": {
+            "^_": true
+          }
+        },
+        "rewindTimes": {
+          "type": "number",
+          "minimum": 2
+        }
+      }
+    },
+    "colour": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "redAbove",
+        "redRatio",
+        "redShare"
+      ],
+      "properties": {
+        "redAbove": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.55
+        },
+        "redRatio": {
+          "type": "number",
+          "minimum": 0.45,
+          "maximum": 1
+        },
+        "redShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.78
+        }
+      }
+    },
+    "drawn": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "lightCap",
+        "coreLightness",
+        "bandsPerS",
+        "lightningPerS",
+        "swell",
+        "stopAndGoPerS",
+        "vibratePerS",
+        "driftPerS",
+        "reachBodyHeights",
+        "decorationShare",
+        "darkening",
+        "floorPx"
+      ],
+      "properties": {
+        "lightCap": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.94
+        },
+        "coreLightness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 86
+        },
+        "bandsPerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "lightningPerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "swell": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.1
+        },
+        "stopAndGoPerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.5
+        },
+        "vibratePerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "driftPerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.05
+        },
+        "reachBodyHeights": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "decorationShare": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.4
+        },
+        "darkening": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.93
+        },
+        "floorPx": {
+          "type": "number",
+          "minimum": 6
+        }
+      }
+    }
+  }
+}

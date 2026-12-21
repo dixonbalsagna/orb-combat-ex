@@ -145,9 +145,9 @@ func prediction() -> void:
 	i.targetManual = true
 	var all: int = SimIntent.pack2(i)
 	ok(all == (1 << SimIntent.BITS2) - 1 or all == held | 2 | 4 | 8 | (15 << 18) | (1 << 22) | (4 << 23) | (7 << 27) | (1 << 30), "every field of the word is set here, so a new one would show")
-	ok(NetSession.predictWord(all) == held, "a prediction drops every edge")
+	ok(NetSession.predictWord(all) == held | (1 << 30), "a prediction drops every edge and keeps the auto-target level")
 	i.rsHeld = false
-	ok(NetSession.predictWord(SimIntent.pack2(i)) == 0, "after a throw's last tick, the next is 0")
+	ok(NetSession.predictWord(SimIntent.pack2(i)) == (1 << 30), "after a throw's last tick, the next is only the auto-target level")
 	ok(NetSession.predictWord(0) == 0, "no word predicts no word")
 	var d := SimIntent.new()
 	d.dodgeHeld = true

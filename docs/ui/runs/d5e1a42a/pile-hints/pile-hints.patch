@@ -1,0 +1,441 @@
+--- a/localization/pseudo/ui/data/mode_pages.json
++++ b/localization/pseudo/ui/data/mode_pages.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
++  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the grab, and the beam until its switch is on (data/fight/horde.json beams); the big blow is not refused. A line with `needs` shows only while that horde switch is on, and `text_juggle` or `text_waves` replace its words with juggling or the host's wave count): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+   "modes": {
+     "horde": {
+       "refused_actions": [
+@@ -16,12 +16,14 @@
+           {
+             "icon": "plan",
+             "col": 0,
+-            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]"
++            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]",
++            "text_waves": "[Pííĺéé-ÖÖñ: ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ĺáášţ ŵáávéé ţöö ŵííñ. ~~~~]"
+           },
+           {
+             "icon": "auto",
+             "col": 0,
+-            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]"
++            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]",
++            "text_juggle": "[Ĥííţ ţĥéém. ÅÅ bééááţééñ ööñéé ĝööééš fĺýýííñĝ: áá ĺííĝĥţ bĺööŵ pööpš ííţ üüp, áá ĥééáávýý bĺööŵ šééñďš ííţ fááŕ. ~~~~~~]"
+           },
+           {
+             "icon": "stance_1",
+@@ -29,6 +31,20 @@
+             "text": "[ÅÅ fííĝĥţééŕ ţĥááţ šţéépš ííñ ááñď püüĺĺš ááñ ááŕm bááçķ ííš áábööüüţ ţöö šŵííñĝ. Ĥííţ ííţ fííŕšţ, ţááp ďööďĝéé, ööŕ ĥööĺď ĝüüááŕď. ~~~~~~~~~~~~]"
+           },
+           {
++            "icon": "plan",
++            "col": 0,
++            "needs": "juggle",
++            "keys": "prompt.howto_pile_slam_keys",
++            "text": "[Çááţçĥ áá bööďýý ýýööüü šééñţ fĺýýííñĝ ááñď ĥííţ ííţ ááĝááííñ. Pŕééšš ţĥéé bííĝ bĺööŵ, ööŕ šţŕííķéé ďööŵñ, ţöö šĺáám ííţ ţöö ţĥéé ĝŕööüüñď. ~~~~~~~~~]"
++          },
++          {
++            "icon": "plan",
++            "col": 0,
++            "needs": "charge",
++            "keys": "prompt.howto_pile_charge_keys",
++            "text": "[Ĥööĺď ţĥéé šţŕííķéé šţííçķ, ööŕ ţĥéé bííĝ bĺööŵ, ţöö çĥááŕĝéé ííţ: ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé ĥááŕďééŕ ííţ šééñďš. ÅÅ ĥííţ ööñ ýýööüü špööííĺš ţĥéé çĥááŕĝéé. ~~~~~~~~~~~~~~]"
++          },
++          {
+             "icon": "body",
+             "col": 1,
+             "text": "[Ţĥééŕéé ííš ñöö ĥééááĺţĥ bááŕ. ÝÝööüüŕ pĺááţéé šááýýš ŴÉÉÅÅŔÎÎÑĜ ĎÖÖŴÑ, ţĥééñ ÑÉÉÅÅŔĹÝÝ BÉÉÅÅŢÉÉÑ. ~]"
+@@ -47,6 +63,12 @@
+             "icon": "plan",
+             "col": 1,
+             "text": "[ÎÎf ýýööüüŕ fŕííééñď ííš ďööŵñ ááţ ţĥéé ééñď, ýýööüü bööţĥ šţííĺĺ ŵííñ. ~~]"
++          },
++          {
++            "icon": "rh_beam",
++            "col": 1,
++            "needs": "beams",
++            "text": "[Ĥööĺď ÉÉñééŕĝýý ááñď püüšĥ ţĥéé šţŕííķéé šţííçķ ţöö fííŕéé áá bééáám. Püüšĥ fáášţ fööŕ áá qüüííçķ ööñéé, ĥööĺď ţöö çĥááŕĝéé áá bííĝĝééŕ ööñéé. ÎÎţ çööšţš Çĥááŕĝéé, ááñď ííţ ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~~~~~~~~~~]"
+           }
+         ]
+       }
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -223,2 +223,10 @@
+     "move_hint": "[FĹÎÎÇĶ ŢÖÖ ĎÖÖĎĜÉÉ]",
++    "horde_teach_juggle": "[Ĥííţ ííţ ááĝááííñ ŵĥííĺéé ííţ'š ííñ ţĥéé ááííŕ.]",
++    "horde_teach_juggle_keys": "[Ĥííţ ííţ ááĝááííñ ŵĥííĺéé ííţ'š ííñ ţĥéé ááííŕ.]",
++    "horde_teach_slam": "[Šĺáám ííţ: ţĥéé bííĝ bĺööŵ, ööŕ šţŕííķéé ďööŵñ. ~~~]",
++    "horde_teach_slam_keys": "[Šĺáám ííţ: {signature}, ööŕ šţŕííķéé ďööŵñ. ~]",
++    "horde_teach_beam": "[ÉÉñééŕĝýý + šţŕííķéé šţííçķ: bééáám. ]",
++    "horde_teach_beam_keys": "[{mode} + {strike}: bééáám.]",
++    "howto_pile_charge_keys": "[Ĥööĺď {strike} ööŕ {signature} ţöö çĥááŕĝéé ííţ: ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé ĥááŕďééŕ ííţ šééñďš. ÅÅ ĥííţ ööñ ýýööüü špööííĺš ţĥéé çĥááŕĝéé. ~~~~~~~~~]",
++    "howto_pile_slam_keys": "[Çááţçĥ áá bööďýý ýýööüü šééñţ fĺýýííñĝ ááñď ĥííţ ííţ ááĝááííñ. Pŕééšš {signature}, ööŕ šţŕííķéé ďööŵñ, ţöö šĺáám ííţ ţöö ţĥéé ĝŕööüüñď. ~~~~~~~]",
+     "menu_waves": "[Ŵávéš]",
+--- a/ui/core/ui_data.gd
++++ b/ui/core/ui_data.gd
+@@ -316,14 +316,41 @@
+ 	return ((_mode_pages.get("modes", {}) as Dictionary).get(name_mode, {}) as Dictionary)
+ 
+ 
+-## The how-to page the mode adds ({} when none).
++## A Pile-On switch of GD's rulings-2026-12-20 (data/fight/horde.json `juggle`, `beams`, `charge`: {"enabled": true}). A check sets it with set_feature("horde_juggle", ...).
++static func horde_switch(name: String) -> bool:
++	if _feature_override.has("horde_" + name):
++		return bool(_feature_override["horde_" + name])
++	var v = _horde_file().get(name)
++	return v is Dictionary and bool((v as Dictionary).get("enabled", false))
++
++
++## The how-to page the mode adds ({} when none). A line that `needs` a switch is there only while it is on, and a line with other words for a switch (`text_juggle`, `text_waves`) says those.
+ static func mode_page() -> Dictionary:
+-	return mode_teaching().get("page", {})
++	var page: Dictionary = mode_teaching().get("page", {})
++	if page.is_empty():
++		return page
++	var items: Array = []
++	for it in page.get("items", []):
++		var need: String = str((it as Dictionary).get("needs", ""))
++		if need != "" and not horde_switch(need):
++			continue
++		var line: Dictionary = (it as Dictionary).duplicate()
++		if line.has("text_juggle") and horde_switch("juggle"):
++			line["text"] = line["text_juggle"]
++		if line.has("text_waves") and host_waves():
++			line["text"] = line["text_waves"]
++		items.append(line)
++	var out: Dictionary = page.duplicate()
++	out["items"] = items
++	return out
+ 
+ 
+ ## What the mode refuses, as action ids (kind "actions") or icon names (kind "icons"): the legend and the Controls page leave them out. [] when none.
+ static func refused(kind: String) -> Array:
+-	return mode_teaching().get("refused_" + kind, [])
++	var out: Array = mode_teaching().get("refused_" + kind, [])
++	if kind == "icons" and out.has("rh_beam") and horde_switch("beams"):
++		return out.filter(func(i): return i != "rh_beam")   # the pack is no longer proof against the beam (GD 2026-12-20 section 5)
++	return out
+ 
+ 
+ static func set_name_mode(mode: String) -> void:
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -1118,6 +1118,74 @@
+ 	return true
+ 
+ 
++## Pile-On's teaching for the juggle, the slam and the beam (GD rulings-2026-12-20 sections 2 and 5), each only while its switch is on. Said to the person it is about, a few times and then not again.
++## Encounter's three cues keep the broken BODY as `actor`; the player who did it is `attacker` (0 or 1, -1 when nobody did: a rebound, a bowled body, the cap's fall).
++const JUGGLE_SHOWN := 2
++const SLAM_SHOWN := 3
++const PILE_BEAM_SHOWN := 2
++
++
++func _pile_human(slot: int) -> UiFighterModel:
++	if not UiData.feature("pile_on_teaching") or slot < 0 or slot >= mini(2, models.size()) or models[slot].ai:
++		return null
++	return models[slot]
++
++
++func _pile_line(m: UiFighterModel, path: String) -> String:
++	return str(line_for.call(m, path)) if line_for.is_valid() else UiData.t(path)
++
++
++## Show a line under a count in the player's file; counted only if the row was free to show it.
++func _pile_teach(m: UiFighterModel, path: String, acts: Array, key: String, limit: int) -> bool:
++	var n: int = int(UiPrefs.get_value(key, 0))
++	var line: String = _pile_line(m, path)
++	if m.teach == line and m.teach_left > 0.0:
++		return false   # still up: a quick run of blows is one showing, not several
++	if n >= limit or not _teach(m, line, acts, 3.0):
++		return false
++	UiPrefs.set_value(key, n + 1)
++	return true
++
++
++## `horde_break`: a body this player broke open is flying, and can be hit again.
++func _on_pile_break(slot: int) -> void:
++	var m: UiFighterModel = _pile_human(slot)
++	if m != null and UiData.horde_switch("juggle"):
++		_pile_teach(m, "prompt.horde_teach_juggle", ["light", "heavy"], "taught_juggle_n", JUGGLE_SHOWN)
++
++
++## `horde_juggle`: they have hit one again, so they know that; until they have slammed once, how to slam it.
++func _on_pile_juggle(slot: int) -> void:
++	var m: UiFighterModel = _pile_human(slot)
++	if m == null or not UiData.horde_switch("juggle"):
++		return
++	if int(UiPrefs.get_value("taught_juggle_n", 0)) < JUGGLE_SHOWN:
++		UiPrefs.set_value("taught_juggle_n", JUGGLE_SHOWN)
++	if not UiPrefs.get_bool("taught_juggle_slam"):
++		_pile_teach(m, "prompt.horde_teach_slam", ["signature"], "taught_juggle_slam_n", SLAM_SHOWN)
++
++
++## `horde_slam` (the player who slammed): they know it now, and the line goes if it is up.
++func _on_pile_slam(slot: int) -> void:
++	var m: UiFighterModel = _pile_human(slot)
++	if m == null:
++		return
++	UiPrefs.set_bool("taught_juggle_slam", true)
++	if m.teach == _pile_line(m, "prompt.horde_teach_slam"):
++		m.teach = ""
++		m.teach_left = 0.0
++
++
++## From the second wave, once the beam reaches the pack.
++func _on_pile_beam_wave(wave: int) -> void:
++	if wave < 2 or not UiData.horde_switch("beams"):
++		return
++	for slot in range(mini(2, models.size())):
++		var m: UiFighterModel = _pile_human(slot)
++		if m != null:
++			_pile_teach(m, "prompt.horde_teach_beam", ["mode", "strike"], "taught_pile_beam_n", PILE_BEAM_SHOWN)
++
++
+ ## A plain line in the legend's teaching row for a moment (the HUD's own confirmations: a report saved). Read only for the sim.
+ func say(m: UiFighterModel, text: String, secs: float) -> void:
+ 	_teach(m, text, [], secs)
+@@ -1186,8 +1254,15 @@
+ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
+ 	_horde_open()
+ 	match ck:
++		"horde_break":
++			_on_pile_break(int(d.get("attacker", -1)))
++		"horde_juggle":
++			_on_pile_juggle(int(d.get("attacker", -1)))
++		"horde_slam":
++			_on_pile_slam(int(d.get("attacker", -1)))
+ 		"horde_wave":
+ 			horde["wave"] = int(str(d.get("text", "0")))
++			_on_pile_beam_wave(int(horde["wave"]))
+ 			var total: int = wave_total(int(horde["wave"]))
+ 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
+ 			banner_cut = {}
+--- a/ui/data/mode_pages.json
++++ b/ui/data/mode_pages.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
++  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the grab, and the beam until its switch is on (data/fight/horde.json beams); the big blow is not refused. A line with `needs` shows only while that horde switch is on, and `text_juggle` or `text_waves` replace its words with juggling or the host's wave count): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+   "modes": {
+     "horde": {
+       "refused_actions": [
+@@ -16,12 +16,14 @@
+           {
+             "icon": "plan",
+             "col": 0,
+-            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win."
++            "text": "Pile-On: eight waves of weaker fighters, alone or with a friend. Clear the eighth wave to win.",
++            "text_waves": "Pile-On: waves of weaker fighters, alone or with a friend. Clear the last wave to win."
+           },
+           {
+             "icon": "auto",
+             "col": 0,
+-            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying."
++            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying.",
++            "text_juggle": "Hit them. A beaten one goes flying: a light blow pops it up, a heavy blow sends it far."
+           },
+           {
+             "icon": "stance_1",
+@@ -29,6 +31,20 @@
+             "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
+           },
+           {
++            "icon": "plan",
++            "col": 0,
++            "needs": "juggle",
++            "keys": "prompt.howto_pile_slam_keys",
++            "text": "Catch a body you sent flying and hit it again. Press the big blow, or strike down, to slam it to the ground."
++          },
++          {
++            "icon": "plan",
++            "col": 0,
++            "needs": "charge",
++            "keys": "prompt.howto_pile_charge_keys",
++            "text": "Hold the strike stick, or the big blow, to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge."
++          },
++          {
+             "icon": "body",
+             "col": 1,
+             "text": "There is no health bar. Your plate says WEARING DOWN, then NEARLY BEATEN."
+@@ -47,6 +63,12 @@
+             "icon": "plan",
+             "col": 1,
+             "text": "If your friend is down at the end, you both still win."
++          },
++          {
++            "icon": "rh_beam",
++            "col": 1,
++            "needs": "beams",
++            "text": "Hold Energy and push the strike stick to fire a beam. Push fast for a quick one, hold to charge a bigger one. It costs Charge, and it never hits your partner."
+           }
+         ]
+       }
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -92,2 +92,3 @@
+   "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
++    "horde_teach_juggle": "Hit it again while it's in the air.", "horde_teach_juggle_keys": "Hit it again while it's in the air.", "horde_teach_slam": "Slam it: the big blow, or strike down.", "horde_teach_slam_keys": "Slam it: {signature}, or strike down.", "horde_teach_beam": "Energy + strike stick: beam.", "horde_teach_beam_keys": "{mode} + {strike}: beam.", "howto_pile_charge_keys": "Hold {strike} or {signature} to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge.", "howto_pile_slam_keys": "Catch a body you sent flying and hit it again. Press {signature}, or strike down, to slam it to the ground.",
+     "menu_waves": "Waves", "over_waves": "Waves cleared: {n} of {total}",
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -55,6 +55,7 @@
+ 	await _horde_rest_banner_rules()
+ 	await _pile_on_teaching_rules()
+ 	_pile_page_rules()
++	await _pile_hint_rules()
+ 	_bark_timing()
+ 	_hub_rules()
+ 	_crown_rules()
+@@ -1362,6 +1363,126 @@
+ 		UiData.set_feature(k, held.get(k))
+ 
+ 
++## Pile-On's lines for the juggle, the slam, the charge and the beam (GD rulings-2026-12-20 sections 2 and 5): on its How to play page and in the fight, each only while its switch is on.
++func _pile_hint_rules() -> void:
++	var prefs_before: String = UiPrefs.path
++	var was_name: String = UiData.name_mode
++	var held: Dictionary = UiData._feature_override.duplicate()
++	UiPrefs.path = "user://ui_prefs_test_pilehints.json"
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiData.set_feature("pile_on_teaching", true)
++	UiData.set_name_mode("horde")
++	UiData.set_feature("right_hand", true)   # the beam is the right stick's
++	UiData.set_feature("legend_beam", true)   # as the game ships: the beam's line is on the How to play pages
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	var stick_was = sw.get("rightStick")
++	sw["rightStick"] = true
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++	var all := func(on: bool) -> void:
++		for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves"]:
++			UiData.set_feature(k, on)
++	var page := func(device: String, preset: String, size: Vector2, touch: bool) -> Dictionary:
++		var lay := UiLayout.new()
++		lay.compute(size, touch)
++		return UiHowto.plan(size, lay.s, 1.0, touch, UiHowto.page_index("pile_on"), device, 0, preset, "neutral", {})
++	var said := func(pl: Dictionary) -> String:
++		var out := ""
++		for rec in pl["items"]:
++			out += " ".join(rec.get("lines", PackedStringArray())) + "\n"
++		return out
++	all.call(false)
++	var off: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
++	_ok((UiData.mode_page()["items"] as Array).size() == 7 and off.contains("eight waves") and off.contains("drops a weak one") and not off.contains("slam") and not off.contains("fire a beam") and UiData.refused("icons").has("rh_beam"), "pile hints: with the switches off the page is as it was and the beam is still refused")
++	all.call(true)
++	var on: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
++	_ok((UiData.mode_page()["items"] as Array).size() == 10 and on.contains("slam it to the ground") and on.contains("spoils the charge") and on.contains("never hits your partner") and on.contains("goes flying") and not on.contains("drops a weak one") and on.contains("Clear the last wave") and not on.contains("eight") and not UiData.refused("icons").has("rh_beam"), "pile hints: with them on the page adds the slam, the charge and the beam, says what a blow does with juggling, and no count of waves")
++	var keys: String = said.call(page.call("kbd", "kb-solo", Vector2(1280, 720), false))
++	var touched: String = said.call(page.call("touch", "touch-simple", Vector2(844, 390), true))
++	_ok(not keys.contains("big blow") and keys.contains("slam it to the ground") and keys.contains("to charge it") and not keys.contains("strike stick") and not touched.contains("slam it to the ground") and not touched.contains("spoils the charge"), "pile hints: a keyboard reads its own keys, and touch is given no line about sticks and buttons")
++	var bad: Array = []
++	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)], ["xbox", "arena", Vector2(1024, 576)], ["kbd", "kb-solo", Vector2(1024, 576)]]:
++		var pl: Dictionary = page.call(c[0], c[1], c[2], false)
++		if not bool(pl["fits"]):
++			bad.append("%s %dx%d" % [c[0], int(c[2].x), int(c[2].y)])
++	_ok(bad.is_empty(), "pile hints: the fuller page still fits (%s)" % str(bad))
++	# In the fight.
++	var hud: UiHud = UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	var hub: UiEventHub = hud.hub
++	var m: UiFighterModel = hub.model(0)
++	m.ai = false
++	hub.model(1).ai = true
++	var cue := func(kind: String, text: String, by: int, clear: bool = true) -> String:
++		if clear:
++			m.teach = ""
++			m.teach_left = 0.0
++			m.teach_hold = 0.0
++		# As Encounter sends them: the broken body is the actor (here a pack body), the player who did it the attacker.
++		hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": 3, "attacker": float(by)})
++		return m.teach
++	var count := func(key: String) -> int:
++		return int(UiPrefs.get_value(key, 0))
++	var juggle: String = hud._line_for(m, "prompt.horde_teach_juggle")   # in this player's own words: keys here
++	var slam: String = hud._line_for(m, "prompt.horde_teach_slam")
++	var beam: String = hud._line_for(m, "prompt.horde_teach_beam")
++	all.call(false)
++	var quiet: bool = cue.call("horde_break", "light", 0) == "" and cue.call("horde_juggle", "1", 0) == "" and cue.call("horde_wave", "2", -1) == ""
++	all.call(true)
++	var nobody: bool = cue.call("horde_break", "light", 1) == "" and hub.model(1).teach == "" and cue.call("horde_break", "light", -1) == "" and cue.call("horde_juggle", "1", -1) == ""
++	var first: String = cue.call("horde_break", "light", 0)
++	cue.call("horde_break", "medium", 0, false)   # a second break while the line is up
++	var once: int = count.call("taught_juggle_n")
++	var second: Array = [cue.call("horde_break", "light", 0), cue.call("horde_break", "heavy", 0)]
++	_ok(quiet and nobody and first == juggle and once == 1 and second == [juggle, ""], "pile hints: a break by the player says it can be hit again, twice; nothing with the switches off, for the computer or for a body nobody broke (%s)" % str(second))
++	UiPrefs.set_value("taught_juggle_n", 0)
++	var how: String = cue.call("horde_juggle", "1", 0)
++	for i in range(5):
++		cue.call("horde_juggle", str(i + 2), 0, false)   # a quick run of blows
++	var one_showing: int = count.call("taught_juggle_slam_n")
++	var knows: bool = count.call("taught_juggle_n") == 2 and cue.call("horde_break", "light", 0) == ""
++	var more: Array = [cue.call("horde_juggle", "1", 0), cue.call("horde_juggle", "1", 0), cue.call("horde_juggle", "1", 0)]
++	_ok(how == slam and one_showing == 1 and knows and more == [slam, slam, ""], "pile hints: once they hit one again, how to slam it, up to three times, a run of blows counting once (%d; %s)" % [one_showing, str(more)])
++	UiPrefs.set_value("taught_juggle_slam_n", 0)
++	var up: String = cue.call("horde_juggle", "1", 0)
++	cue.call("horde_slam", "", 0, false)
++	_ok(up == slam and m.teach == "" and cue.call("horde_juggle", "1", 0) == "" and UiPrefs.get_bool("taught_juggle_slam"), "pile hints: once they have slammed, the line goes and is not said again")
++	# A real event as the sim makes it, not only a dictionary.
++	UiPrefs.set_value("taught_juggle_n", 0)
++	var real := SimState.FxEvent.new()
++	real.type = "cue"
++	real.kind = "horde_break"
++	real.text = "light"
++	real.actor = 3.0
++	real.attacker = 0.0
++	m.teach = ""
++	m.teach_left = 0.0
++	hub.consume_all([real])
++	_ok(m.teach == juggle, "pile hints: the sim's own event names the player in its attacker field (%s)" % m.teach)
++	var one: String = cue.call("horde_wave", "1", -1)
++	var waves: Array = [cue.call("horde_wave", "2", -1), cue.call("horde_wave", "3", -1), cue.call("horde_wave", "4", -1)]
++	m.device = "xbox"
++	var pad_beam: String = hud._line_for(m, "prompt.horde_teach_beam")
++	_ok(one == "" and waves == [beam, beam, ""] and beam.begins_with("Q + ") and beam.ends_with(": beam.") and pad_beam == "Energy + strike stick: beam.", "pile hints: the beam line from the second wave, twice, in keys or on a pad (%s | %s)" % [str(waves), pad_beam])
++	hud.queue_free()
++	await process_frame
++	sw["rightStick"] = stick_was
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++	for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves", "right_hand", "legend_beam", "pile_on_teaching"]:
++		UiData.set_feature(k, held.get(k))
++	UiData.set_name_mode(was_name)
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.path = prefs_before
++
++
+ func _pile_on_teaching_rules() -> void:
+ 	var bad := PackedStringArray()
+ 	var was_mode: String = UiData.name_mode
+--- a/ui/widgets/ui_howto.gd
++++ b/ui/widgets/ui_howto.gd
+@@ -205,8 +205,10 @@
+ 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
+ 		if icon_name == "rh_vanish" and not UiData.feature("vanish_live"):
+ 			continue   # the vanish is off the first press (it is only the dodge today): no line for it
+-		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or touch or (device == "kbd" and not HOWTO_KEYS.has(icon_name))):
++		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or touch or (device == "kbd" and not HOWTO_KEYS.has(icon_name) and not it.has("keys"))):
+ 			continue   # a line about the right-hand attacks: only while Controls' switch is on, never on touch, and on a keyboard only the lines with keyboard words (the beam; the keyboard's own Brace row says the brace)
++		if it.has("keys") and touch:
++			continue   # a line about sticks and buttons, with keyboard words of its own: none for touch
+ 		if it.has("action") and UiHints.RIGHT_HAND_ACTIONS.has(str(it["action"])) and not UiData.feature("right_hand"):
+ 			continue   # the right-hand attacks' lines are there only while Controls' switch is on, whatever the layout says
+ 		if it.has("action") and ["strike", "strike_mirror"].has(str(it["action"])):
+@@ -241,6 +243,8 @@
+ 			text = UiData.t("prompt.three_howto_" + str(it["action"]))   # Y is the medium and B the heavy; the signature is the power button held with B
+ 		if device == "kbd" and not touch and HOWTO_KEYS.has(icon_name):
+ 			text = UiKeyWords.fill(str(HOWTO_KEYS[icon_name]), preset, slot)   # the lines with fixed text that name controller buttons, in the player's own keys
++		if device == "kbd" and not touch and it.has("keys"):
++			text = UiKeyWords.fill(str(it["keys"]), preset, slot)   # a mode's line that names its own keyboard words
+ 		if it.has("action") and UiHints.HOLD_STANCES.has(str(it["action"])):
+ 			var hw: String = UiStance.howto_word(int(UiHints.HOLD_STANCES[str(it["action"])]), is_toggle)   # the stance button's row, named for its stance once the stance is live
+ 			if hw != "":

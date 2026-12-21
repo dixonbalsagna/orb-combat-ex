@@ -1,0 +1,20 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8c1ac84ed..80c834329 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -445,6 +445,15 @@
+       "path": ["energyOnFall", "enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "pile_host_waves",
++      "what": "In Pile-On the host picks how many waves to fight, 1 to 12. It starts at 6 (it was 8).",
++      "owner": "Game Design (rulings 2026-12-20 section 4); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
++      "file": "data/fight/horde.json",
++      "path": ["play", "hostWaves"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

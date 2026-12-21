@@ -1,0 +1,15 @@
+diff --git a/tools/schemas/input-timing.schema.json b/tools/schemas/input-timing.schema.json
+index a9179144..16c71554 100644
+--- a/tools/schemas/input-timing.schema.json
++++ b/tools/schemas/input-timing.schema.json
+@@ -1041,10 +1041,6 @@
+           "type": "boolean",
+           "description": "A player's B never starts a beam, whatever he holds (docs/controls/b-no-beam.md; Orb's rule of 2026-11-01: beams come only from the right stick). The director reads a player's B press as the heavy (DirBrawl.isB) with RT held, with LT held past the flight strike's take-back window, with an energy mode on, and with no layer held; the right stick's own beam is unaffected. Off: B with RT held, or with LT held when the flight strike does not take it, is the signature beam."
+         },
+-        "bNoBeamKeepRt": {
+-          "type": "boolean",
+-          "description": "The interim of bNoBeam (docs/controls/b-no-beam.md; the EP's decision of 2026-11-08): with bNoBeam on, B pressed within tapHold.holdStart (12) ticks of RT's press (the chord, before RT's hold becomes the channel) is still the signature (the beam), so the signature stays reachable until RT + right stick is built; a B during an RT channel is the heavy; B alone, with LB, RB or LT, and with an energy mode are never a beam. Turn it off when RT + stick lands, and RT + B is the big blow. Needs bNoBeam. Off."
+-        },
+         "inertKnock": {
+           "type": "boolean",
+           "description": "A right-stick push on a layer where the strike stick is inert (RT held: strike.inertMasks, the charge owns the stick; LB + RB) is told, once per push: the refusal code charging (or warding), one pad knock and one row for UI (docs/controls/inert-knock.md). Before, it did nothing and said nothing. Needs rightStick and hapticRefused. Off."

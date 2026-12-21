@@ -56,6 +56,13 @@
       "testers": false
     },
     {
+      "id": "online",
+      "label": "[Pĺááý ööñĺíñé]",
+      "detail": "[Pĺááýý áá fŕííééñď öövééŕ ţĥéé ííñţééŕñééţ.]",
+      "state": "coming",
+      "testers": true
+    },
+    {
       "id": "campaign",
       "label": "[Çáámpáíĝñ]",
       "detail": "[ÅÅ ŕüüñ ööf fííĝĥţš ááçŕööšš ţĥéé pĺááñééţ. ~~]",

@@ -323,12 +323,10 @@ static func rows(m: UiFighterModel, scheme: String, energy: String = "hold", sty
 				label = cell   # what this face button does in the stance held now (only for a stance whose names are true on the live build)
 			dim = not UiStance.cell_works(m.stance_kind, str(FACE_CELLS[aid]))   # a button with no move in the stance held now reads as not yet, greyed
 			if UiStance.three() and not UiStance.live(m.stance_kind):
-				# The three strengths: the action ids are the same, the words are Light, Medium, Heavy (and under the power button, the signature held with B).
+				# The three strengths: the action ids are the same, the words are Light, Medium, Heavy (B is the heavy under the power button too).
 				var tw: String = UiStance.three_word(aid)
 				if tw != "":
 					label = tw
-				if m.stance_kind == UiStance.CHARGING and aid == "signature":
-					label = UiData.t("prompt.three_sig_chord")
 		elif UiStance.three() and r.has("action") and aid == "light":
 			label = UiData.t("prompt.three_attack")   # Simple: one button, light or medium by how long it is held
 		elif by_stance and r.has("action") and HOLD_STANCES.has(aid):
@@ -370,15 +368,8 @@ static func rows(m: UiFighterModel, scheme: String, energy: String = "hold", sty
 	for br in m.beat_rows:
 		out.append({"acts": br["acts"], "label": br["label"], "held": false, "dim": false, "note": "", "cell": "", "teach": true, "beat": true})   # struggle_teach: what to press on the beat (its glyphs are ringed at each beat)
 	if UiStance.three():
-		if by_stance and m.stance_kind != UiStance.CHARGING:
-			# The signature is on the power button held with B: a chord row after the heavy row.
-			var at: int = out.size()
-			for i in range(out.size()):
-				if _act0(out[i]) == "signature":
-					at = i + 1
-					break
-			out.insert(at, {"acts": ["power", "signature"], "label": UiData.t("prompt.three_sig_chord"), "held": false, "dim": false, "note": "", "cell": ""})
-		elif not by_stance and UiGlyphs.bound(scheme, "heavy", m.slot):
+		# No chord row for the signature: RT + B is the plain B (the signature is the stick's beam held to its top), so B's own row says it.
+		if not by_stance and UiGlyphs.bound(scheme, "heavy", m.slot):
 			var has_heavy := false
 			var li := -1
 			for i in range(out.size()):

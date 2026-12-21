@@ -19,6 +19,10 @@ extends SceneTree
 ## joiner has dropped wait in the queue ahead of the live one (8000 is past the 4.5 s that guarantees it). The row also needs
 ## the joiner to have called again at least twice before the host answered. --one-slot is its control: the old one-slot
 ## listener, with --timeout=S on both peers; it passes only if the peers never meet (a dropped call holds the slot).
+## --join-stall=MS stops the joiner's process for MS once it has heard the host and before the handshake is done (a slow PC's long last frame
+## of a big planet, Orb's LAN test of d0e047ef): with ENet's limits raised (NetEnetTransport.PEER_TIMEOUT) the match still starts and agrees.
+## --stall-control is its control: the same stall with the engine's own limits on both peers; it passes only if the peers never meet (the link
+## dropped, as it did on the old PC). Give it --timeout=S. Both run in CI only (a firewall prompt on a PC).
 ## --slowdowns gives each peer's device (NetDelay.device) for its proposal. --hitch freezes the joiner for F frames at
 ## tick T, so time sync has to bring the peers back together.
 ## --setup=trial plays Orb's trial switches (net/tools/trial.gd) in all three processes: this one's straight runs and both peers. It
@@ -33,7 +37,7 @@ var failures: int = 0
 func _init() -> void:
 	var o := {"seed": 1, "ticks": 3600, "profiles": ["lan", "p120", "p200"], "slowdowns": ["1", "1"], "hashEvery": 60, "hitch": "",
 		"setup": "default", "port": 47100, "negative": false, "maxLead": 12.0, "maxLeadMean": 3.0, "lateHost": 0, "pause": "",
-		"listenStall": 0, "oneSlot": false, "timeout": 0.0}
+		"listenStall": 0, "oneSlot": false, "timeout": 0.0, "joinStall": 0, "stallControl": false}
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		match kv[0]:
@@ -52,6 +56,8 @@ func _init() -> void:
 			"pause": o.pause = kv[1]
 			"listen-stall": o.listenStall = int(kv[1])
 			"one-slot": o.oneSlot = true
+			"join-stall": o.joinStall = int(kv[1])
+			"stall-control": o.stallControl = true
 			"timeout": o.timeout = float(kv[1])
 	if o.setup == "trial":   # Orb's trial switches in this process too: the straight runs play them
 		var why: String = NetTrial.apply(true)
@@ -75,6 +81,13 @@ func _init() -> void:
 		var outs: Array = _play(o, pname, o.port + i * 2, dir)
 		if outs.is_empty():
 			failures += 1
+			continue
+		if o.stallControl:
+			var met2: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
+			print("  %s  the joiner stalled %d ms mid-handshake on %s with ENet's own limits: %s" % ["MISSED" if met2 else "caught", o.joinStall, pname,
+				"the peers met anyway" if met2 else "; ".join(["host: " + str(outs[0].err), "join: " + str(outs[1].err)])])
+			if not met2:
+				caught += 1
 			continue
 		if o.oneSlot:
 			var met: bool = outs[0].has("delay") or outs[1].has("delay")   # a peer that reached its session wrote its delay
@@ -100,6 +113,10 @@ func _init() -> void:
 				caught += 1
 		elif err != "":
 			failures += 1
+	if o.stallControl:
+		print("%s  stall control: %d of %d stalled joiners lost the link with ENet's own limits" % ["PASS" if caught == runs else "FAIL", caught, runs])
+		quit(0 if caught == runs else 1)
+		return
 	if o.oneSlot:
 		print("%s  one-slot control: %d of %d matches never started" % ["PASS" if caught == runs else "FAIL", caught, runs])
 		quit(0 if caught == runs else 1)
@@ -143,6 +160,10 @@ func _play(o: Dictionary, pname: String, port: int, dir: String) -> Array:
 				args.append("--redial=1")
 		if o.oneSlot and role == "host":
 			args.append("--slots=1")
+		if o.joinStall > 0 and role == "join":
+			args.append("--join-stall=%d" % o.joinStall)
+		if o.stallControl:
+			args.append("--old-timeouts=1")
 		if o.timeout > 0.0:
 			args.append("--timeout=%s" % str(o.timeout))
 		if role == "join" and o.pause != "":

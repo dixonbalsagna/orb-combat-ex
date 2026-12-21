@@ -24,6 +24,8 @@ static func modes() -> Array:
 	var out: Array = []
 	var testers: bool = UiData.feature("testers_package")
 	for m in data().get("modes", []):
+		if m is Dictionary and str((m as Dictionary).get("id", "")) == "online" and not online_ready:
+			continue   # a copy that cannot play online has no row for it, not even a "Coming" one
 		if m is Dictionary and not (testers and not bool((m as Dictionary).get("testers", true))):
 			if testers and not ready(str((m as Dictionary).get("id", ""))):
 				continue
@@ -46,6 +48,8 @@ static func mode(id: String) -> Dictionary:
 
 ## Whether the host gave the HUD a network link (UiHud.lan_link): only a build that packs the network does, and only there can "Play over a network" be chosen.
 static var lan_ready: bool = false
+## Whether that link can also play over the internet (Netcode's online_available: the add-on is loaded). Only then is "Play online" listed.
+static var online_ready: bool = false
 
 
 ## What the list reads for a mode: its row's own words, except Horde, which reads Narrative's words (prompt.horde_label and prompt.horde_detail) while it is switched on, so the list is as it was with the switch off.
@@ -67,6 +71,8 @@ static func ready(id: String) -> bool:
 		return UiData.horde_on()   # Simulation's switch: off, the row says Coming as it does today
 	if id == "lan" and lan_ready:
 		return true
+	if id == "online":
+		return online_ready
 	return str(mode(id).get("state", "coming")) == "ready"
 
 

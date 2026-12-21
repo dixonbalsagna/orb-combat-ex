@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the beam, with the energy family held or on the right stick, and the grab; the big blow is not refused): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
+  "note": "What a mode adds to the teaching and takes out of it (first-five-minutes items 2 and 7; docs/ui/pile-on-teaching.md). Keyed by the mode's id (UiData.name_mode: \"horde\" in a Pile-On). `page` is a How to play page like those of howto.json: in that mode's first run the card opens on it, then Controls, and the full How to play lists it first. `refused_actions` and `refused_icons` are what the mode refuses (\"Not in this mode\": in a Pile-On the sim refuses the grab, and the beam until its switch is on (data/fight/horde.json beams); the big blow is not refused. A line with `needs` shows only while that horde switch is on, and `text_juggle` or `text_waves` replace its words with juggling or the host's wave count): the legend and the Controls page leave them out. Read only while features.json pile_on_teaching is on. The words are Narrative's and Legal's to read before the switch is turned on.",
   "modes": {
     "horde": {
       "refused_actions": [
@@ -16,17 +16,33 @@
           {
             "icon": "plan",
             "col": 0,
-            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]"
+            "text": "[Pííĺéé-ÖÖñ: ééííĝĥţ ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ééííĝĥţĥ ŵáávéé ţöö ŵííñ. ~~~~~]",
+            "text_waves": "[Pííĺéé-ÖÖñ: ŵáávééš ööf ŵééááķééŕ fííĝĥţééŕš, ááĺööñéé ööŕ ŵííţĥ áá fŕííééñď. Çĺééááŕ ţĥéé ĺáášţ ŵáávéé ţöö ŵííñ. ~~~~]"
           },
           {
             "icon": "auto",
             "col": 0,
-            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]"
+            "text": "[Ĥííţ ţĥéém. ÅÅ ĺííĝĥţ bĺööŵ ďŕööpš áá ŵééááķ ööñéé ŵĥééŕéé ííţ šţááñďš; áá ĥééáávýý bĺööŵ šééñďš ííţ fĺýýííñĝ. ~~~~~~~]",
+            "text_juggle": "[Ĥííţ ţĥéém. ÅÅ bééááţééñ ööñéé ĝööééš fĺýýííñĝ: áá ĺííĝĥţ bĺööŵ pööpš ííţ üüp, áá ĥééáávýý bĺööŵ šééñďš ííţ fááŕ. ~~~~~~]"
           },
           {
             "icon": "stance_1",
             "col": 0,
             "text": "[ÅÅ fííĝĥţééŕ ţĥááţ šţéépš ííñ ááñď püüĺĺš ááñ ááŕm bááçķ ííš áábööüüţ ţöö šŵííñĝ. Ĥííţ ííţ fííŕšţ, ţááp ďööďĝéé, ööŕ ĥööĺď ĝüüááŕď. ~~~~~~~~~~~~]"
+          },
+          {
+            "icon": "plan",
+            "col": 0,
+            "needs": "juggle",
+            "keys": "prompt.howto_pile_slam_keys",
+            "text": "[Çááţçĥ áá bööďýý ýýööüü šééñţ fĺýýííñĝ ááñď ĥííţ ííţ ááĝááííñ. Pŕééšš ţĥéé bííĝ bĺööŵ, ööŕ šţŕííķéé ďööŵñ, ţöö šĺáám ííţ ţöö ţĥéé ĝŕööüüñď. ~~~~~~~~~]"
+          },
+          {
+            "icon": "plan",
+            "col": 0,
+            "needs": "charge",
+            "keys": "prompt.howto_pile_charge_keys",
+            "text": "[Ĥööĺď ţĥéé šţŕííķéé šţííçķ, ööŕ ţĥéé bííĝ bĺööŵ, ţöö çĥááŕĝéé ííţ: ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé ĥááŕďééŕ ííţ šééñďš. ÅÅ ĥííţ ööñ ýýööüü špööííĺš ţĥéé çĥááŕĝéé. ~~~~~~~~~~~~~~]"
           },
           {
             "icon": "body",
@@ -47,6 +63,13 @@
             "icon": "plan",
             "col": 1,
             "text": "[ÎÎf ýýööüüŕ fŕííééñď ííš ďööŵñ ááţ ţĥéé ééñď, ýýööüü bööţĥ šţííĺĺ ŵííñ. ~~]"
+          },
+          {
+            "icon": "rh_beam",
+            "col": 1,
+            "needs": "beams",
+            "keys": "prompt.howto_pile_beam_keys",
+            "text": "[Ĥööĺď ÉÉñééŕĝýý ááñď fĺííçķ ţĥéé šţŕííķéé šţííçķ fööŕ áá bĺáášţ. Püüšĥ ááñď ĥööĺď ííţ ţöö çĥááŕĝéé áá bééáám, ţĥééñ ĺééţ ĝöö. Ţĥéé ĺööñĝééŕ ţĥéé ĥööĺď, ţĥéé bííĝĝééŕ ţĥéé bééáám. ÅÅ bééáám çööšţš Çĥááŕĝéé ááñď ñéévééŕ ĥííţš ýýööüüŕ pááŕţñééŕ. ~~~~~~~~~~~~~~~~~~~~~]"
           }
         ]
       }

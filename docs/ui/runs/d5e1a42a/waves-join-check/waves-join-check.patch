@@ -1,0 +1,42 @@
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -2519,6 +2519,39 @@
+ 		h.queue_free()
+ 		await process_frame
+ 	_ok(bad.is_empty(), "waves: the two-player Pile-On setup with the row still fits (%s)" % str(bad))
++	# The joining PC's card, fed as Netcode's hello feeds it (match_info.waves, only when the host set one); the joiner's own switch plays no part.
++	UiData.set_feature("host_waves", false)
++	var card_says := func(info: Dictionary) -> Array:
++		var j: UiHud = await _lan_hud(Vector2(1280, 720))
++		j.lan_link = _LanLink.new()
++		j.show_start_menu(false)
++		j._lan_open()
++		_lan_row(j, "join")
++		j.net_state({"state": "join_warning", "match": info})
++		var out: Array = (j.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Waves")
++		j.queue_free()
++		await process_frame
++		return out
++	var three: Array = await card_says.call({"waves": 3, "you": "RIVAL", "friend": "PROTAGONIST"})
++	var unsent: Array = await card_says.call({"you": "RIVAL", "friend": "PROTAGONIST"})
++	_ok(three.size() == 1 and str(three[0][1]) == "3" and unsent.is_empty(), "waves: the joining PC's card says the host's count when one is sent, and nothing when none is (%s %s)" % [str(three), str(unsent)])
++	var crowded: Array = []
++	for size in [Vector2(1920, 1080), Vector2(1280, 800), Vector2(1280, 720), Vector2(1024, 576), Vector2(854, 480)]:
++		var fits: Array = []
++		for info in [{"you": "RIVAL", "friend": "PROTAGONIST", "planet_size": "small"}, {"you": "RIVAL", "friend": "PROTAGONIST", "planet_size": "small", "waves": 12}]:
++			var j: UiHud = await _lan_hud(size)
++			j.lan_link = _LanLink.new()
++			j.show_start_menu(false)
++			j._lan_open()
++			j.net_state({"state": "join_warning", "match": info})
++			fits.append(bool(j.menu_plan()["fits"]))
++			j.queue_free()
++			await process_frame
++		if fits[0] and not fits[1]:
++			crowded.append("%dx%d" % [int(size.x), int(size.y)])
++		elif not fits[0]:
++			print("note  waves: the joining PC's page does not fit without the line either at %dx%d" % [int(size.x), int(size.y)])
++	_ok(crowded.is_empty(), "waves: the line costs the joining PC's page no fit at any size (%s)" % str(crowded))
+ 	UiData.set_feature("host_waves", null)
+ 	UiData.horde_override = horde_was
+ 	UiModes.lan_ready = false

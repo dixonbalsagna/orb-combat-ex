@@ -7,6 +7,7 @@ extends SceneTree
 ##   way at the release; the point-blank throw-back
 ## - the 0.3 s gate on a target who wasn't free, and the lit hand refused past its wait
 ## - a beam's hold armoured from its first tick; the beam's length by stage
+## - stickOnly (Orb, 11-01): a face signature press fires no beam in a duel, and the computer's signature is its stick hold to the top
 ## - with the switch off, the stick's beam is the signature's request, as it was
 ## Ends on the verdict line.
 
@@ -30,6 +31,8 @@ func _init() -> void:
 	_gate()
 	_late()
 	_armour()
+	_stickOnly()
+	_lastStand()
 	DirBeamMove.setForce(0)
 	_off()
 	DirBeamMove.setForce(-1)
@@ -338,3 +341,171 @@ func _off() -> void:
 	var sig: bool = S.dirS.ex != null and S.dirS.ex.kind == "sig"
 	_expect(sig and absf(ki0 - A.ki - 45.0) < 0.2 and A.sigReadyT > 0.0, "off, the stick's beam is the signature's request: 45 and its wait (paid %.1f)" % (ki0 - A.ki))
 	SimCore.dispose(S)
+
+
+
+## stickOnly (Orb, 2026-11-01: beams from the right stick only; rulings-2026-12-20 section 5), each against it off: (1) a player's face
+## signature press (RT + B: the charging stance held) in a duel makes a beam with it off, and with it on none (beams from a face press: 0),
+## and nothing is refused: RT + B is the plain B (section 7); (2) the computer still fires its signature, from its stick hold at the top stage, and never presses the
+## face signature.
+func _stickOnly() -> void:
+	SimInputData.ensure()
+	var nb = SimInputData.timing.switches.bNoBeam
+	SimInputData.timing.switches.bNoBeam = false   # the pad's own rule (bNoBeam) makes a player's B a heavy first; off here, so the face press reaches the director
+	var seen: Array = []
+	for on in [false, true]:
+		DirBeamMove.setStickOnlyForce(1 if on else 0)
+		var S := _fresh(700.0)
+		_cues.clear()
+		var i := SimIntent.new()
+		i.sig = true
+		i.stanceMask = 4   # the charging stance held: RT + B is the signature, not B's heavy
+		_step(S, i)
+		var beam: bool = false
+		for _k in range(300):
+			S.fighters[0].ki = 100.0
+			_step(S)
+			beam = beam or S.beams.size() > 0
+		seen.append([beam, _count("press_refused", "sig_stick")])
+		SimCore.dispose(S)
+	var edge: Array = []
+	for on in [false, true]:
+		DirBeamMove.setStickOnlyForce(1 if on else 0)
+		var S := _fresh(700.0)
+		_cues.clear()
+		var j := SimIntent.new()
+		j.upgrade = 2   # the Simple layouts' hold edge to the signature
+		_step(S, j)
+		var beam2: bool = false
+		for _k in range(300):
+			S.fighters[0].ki = 100.0
+			_step(S)
+			beam2 = beam2 or S.beams.size() > 0
+		edge.append([beam2, _count("press_refused", "sig_stick")])
+		SimCore.dispose(S)
+	_expect(edge[0][0] and not edge[1][0] and edge[1][1] == 0, "stickOnly: the Simple layouts' hold edge to the signature: off (the control), a beam %s; on, a beam %s, and no refusal word (%d)" % [str(edge[0][0]), str(edge[1][0]), edge[1][1]])
+	SimInputData.timing.switches.bNoBeam = nb
+	_expect(seen[0][0] and not seen[1][0] and seen[1][1] == 0, "stickOnly: a face signature press (RT + B) that reaches the director in a duel: off (the control), a beam %s; on, a beam %s (beams from a face press, 0), the plain B with no refusal word (%d)" % [str(seen[0][0]), str(seen[1][0]), seen[1][1]])
+	var ai: Array = []
+	for on in [false, true]:
+		DirBeamMove.setStickOnlyForce(1 if on else 0)
+		var faces: int = 0
+		var fires: int = 0
+		var tops: int = 0
+		for sd in [21, 4, 12345]:
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false, "horde": false})
+			var was: Array = [0, 0]
+			for _t in range(5400):
+				for q in range(2):
+					S.fighters[q].ki = 100.0
+					S.fighters[q].hp = S.fighters[q].maxhp
+				SimCore.step(S, [null, null])
+				for q in range(2):
+					var C = S.fighters[q]
+					if C.input != null and C.input.sig and (int(C.input.stanceMask) & 4) != 0:
+						faces += 1   # the computer pressed the face signature
+					var st: int = DirBeamMove.fired(C)
+					if st > 0 and int(was[q]) == 0:
+						fires += 1
+						if st == DirBeamMove.stageCount(C):
+							tops += 1
+					was[q] = st
+				S.out.fx.clear()
+				S.out.feed.clear()
+			SimCore.dispose(S)
+		ai.append([faces, fires, tops])
+	_expect(ai[1][0] == 0 and ai[1][1] > 0 and ai[1][2] == ai[1][1], "stickOnly: the computer against the computer, three seeds, 90 s each: off (the control) %d face presses, %d signatures fired, %d at the top; on, %d face presses (0), %d fired (some), %d at the top (all)" % [ai[0][0], ai[0][1], ai[0][2], ai[1][0], ai[1][1], ai[1][2]])
+	DirBeamMove.setStickOnlyForce(-1)
+
+
+
+## Section 7's last stand, stickOnly on: with the window open (lastStandLeft) and too little ki for its top, the first beam released at the
+## top stage is free up to the cover (its price less 45, here nothing) and closes the window; the next top-stage beam pays in full. A beam
+## released below its top pays its stage and keeps the free one (the next top is free). The computer's last stand fires its free top from
+## the stick hold. QA's read: free beams past one a last stand, 0; a top-stage beam in the window charged more than its price less 45, 0.
+func _lastStand() -> void:
+	DirBeamMove.setStickOnlyForce(1)
+	var lv: Array = DirBeamMove.cfg().price
+	var cover: float = float(DirBeamMove.cfg().get("lastStandCover", 45.0))
+	# (a) the first top-stage beam is free, the second pays
+	var S := _fresh(2400.0, 5.0)
+	_cues.clear()
+	var A = S.fighters[0]
+	A.lastStandLeft = 1200
+	var top: int = DirBeamMove.stageCount(A)
+	var price: float = float(lv[top - 1])
+	var k0: float = A.ki
+	var f1: int = _fireTo(S, top)
+	var paid1: float = k0 - A.ki
+	var closed: bool = A.lastStandLeft == 0
+	for _k in range(200):
+		_step(S)
+	A.ki = 100.0
+	var f2: int = _fireTo(S, top)
+	var paid2: float = 100.0 - A.ki
+	SimCore.dispose(S)
+	var words: Array = []
+	for c in _cues:
+		if c[1] == "beam_stage" and c[4] == 0:
+			words.append(c[3])
+	_expect(words == ["free", "top"], "section 7: the beams' cue says which was the free one: beam_stage's sources %s (free, then top)" % [str(words)])
+	_expect(f1 == top and paid1 < maxf(0.0, price - cover) + 0.01 and closed and f2 == top and paid2 >= price - 0.01,
+		"section 7: in the last stand, with %.0f ki, the first beam at its top (stage %d of %d, price %.0f) fires for %.2f (no more than its price less %.0f) and closes the window (%s); the next (stage %d) pays %.2f (its price and the top's drain)" % [k0, f1, top, price, paid1, cover, str(closed), f2, paid2])
+	# (b) a beam below its top pays and keeps the free one
+	S = _fresh(2400.0, 100.0)
+	A = S.fighters[0]
+	A.power = 100.0   # (three stages)
+	A.lastStandLeft = 1200
+	top = DirBeamMove.stageCount(A)
+	var fl: int = _fireTo(S, 1)
+	var paidLow: float = 100.0 - A.ki
+	var kept: bool = A.lastStandLeft > 0
+	for _k in range(200):
+		_step(S)
+	A.ki = 10.0
+	var ft: int = _fireTo(S, top)
+	var paidTop: float = 10.0 - A.ki
+	SimCore.dispose(S)
+	_expect(top >= 2 and fl == 1 and absf(paidLow - float(lv[0])) < 0.01 and kept and ft == top and paidTop < maxf(0.0, float(lv[top - 1]) - cover) + 0.01,
+		"section 7: a beam below its top (stage %d of %d) pays %.2f, its price, and keeps the free one (%s); with 10 ki the top (stage %d) then fires for %.2f, no more than its price less the cover" % [fl, top, paidLow, str(kept), ft, paidTop])
+	# (c) the computer's last stand fires its free top from the stick hold
+	S = SimCore.createSim()
+	SimCore.newMatch(S, 21, {"p1": true, "p2": false}, {"intro": false, "horde": false})
+	S.fighters[1].ai = null
+	var C = S.fighters[0]
+	var freeFired: int = 0
+	var topSt: int = 0
+	for t in range(3600):
+		C.hp = C.maxhp
+		S.fighters[1].hp = S.fighters[1].maxhp
+		if t == 0:
+			C.lastStandLeft = 1200
+			C.ki = 15.0
+		var was: int = C.lastStandLeft
+		var st0: int = DirBeamMove.fired(C)
+		SimCore.step(S, [null, SimIntent.new()])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var st: int = DirBeamMove.fired(C)
+		if st > 0 and st0 == 0 and was > 0 and C.lastStandLeft == 0:
+			freeFired += 1
+			topSt = st
+			break
+		if C.lastStandLeft == 0:
+			break
+	_expect(freeFired == 1 and topSt == DirBeamMove.stageCount(C), "section 7: the computer's last stand fires its free signature from the stick hold, at its top (stage %d of %d)" % [topSt, DirBeamMove.stageCount(C)])
+	DirBeamMove.setStickOnlyForce(-1)
+
+
+## Holds RB and the stick to `stage` (its stageTicks and a little more), lets go, and steps on until the beam fires: the stage fired, or 0.
+func _fireTo(S: SimState, stage: int) -> int:
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[stage - 1]) + 2
+	_hold(S, hold)
+	_release(S)
+	for _k in range(200):
+		var st: int = DirBeamMove.fired(S.fighters[0])
+		if st > 0:
+			return st
+		_step(S)
+	return 0

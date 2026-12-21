@@ -205,14 +205,18 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
 		if icon_name == "rh_vanish" and not UiData.feature("vanish_live"):
 			continue   # the vanish is off the first press (it is only the dodge today): no line for it
-		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or touch or (device == "kbd" and not HOWTO_KEYS.has(icon_name))):
+		if icon_name.begins_with("rh_") and (not UiData.feature("right_hand") or touch or (device == "kbd" and not HOWTO_KEYS.has(icon_name) and not it.has("keys"))):
 			continue   # a line about the right-hand attacks: only while Controls' switch is on, never on touch, and on a keyboard only the lines with keyboard words (the beam; the keyboard's own Brace row says the brace)
+		if it.has("keys") and touch:
+			continue   # a line about sticks and buttons, with keyboard words of its own: none for touch
 		if it.has("action") and UiHints.RIGHT_HAND_ACTIONS.has(str(it["action"])) and not UiData.feature("right_hand"):
 			continue   # the right-hand attacks' lines are there only while Controls' switch is on, whatever the layout says
 		if it.has("action") and ["strike", "strike_mirror"].has(str(it["action"])):
 			var mir_on: bool = str((extra.get("styles", {}) as Dictionary).get("_mirror", "off")) == "on"
 			if (str(it["action"]) == "strike_mirror") != mir_on and UiGlyphs.bound(preset, "strike_mirror", slot):
 				continue   # the D-pad's strike line while the D-pad strikes, the stick's line while the stick does
+		if it.has("action") and str(it["action"]) == "partner_view" and not (UiData.feature("partner_inset") and UiSettings.partner_here):
+			continue   # the partner inset's line: only where Camera's switch is on and this picture has a partner (the layout's own binding draws the glyph)
 		if icon_name.begins_with("three_") and not UiStance.three():
 			continue   # a line that is true only under the three strengths (features.json)
 		if it.has("hud") and (str(it["hud"]) == "minimal") != bool(UiData.feature("minimal_hud")):
@@ -238,9 +242,11 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		if it.has("text_own_ending") and UiData.own_ending():
 			text = str(it["text_own_ending"])   # your own full-charge blow can end a match (Encounter's switch): the page has no opening to read, so it says so whenever the switch is on
 		if it.has("action") and UiStance.three() and ["heavy", "signature"].has(str(it["action"])):
-			text = UiData.t("prompt.three_howto_" + str(it["action"]))   # Y is the medium and B the heavy; the signature is the power button held with B
+			text = UiData.t("prompt.three_howto_" + str(it["action"]))   # Y is the medium and B the heavy (the signature is the stick's beam held to its top)
 		if device == "kbd" and not touch and HOWTO_KEYS.has(icon_name):
 			text = UiKeyWords.fill(str(HOWTO_KEYS[icon_name]), preset, slot)   # the lines with fixed text that name controller buttons, in the player's own keys
+		if device == "kbd" and not touch and it.has("keys"):
+			text = UiKeyWords.fill(str(it["keys"]), preset, slot)   # a mode's line that names its own keyboard words
 		if it.has("action") and UiHints.HOLD_STANCES.has(str(it["action"])):
 			var hw: String = UiStance.howto_word(int(UiHints.HOLD_STANCES[str(it["action"])]), is_toggle)   # the stance button's row, named for its stance once the stance is live
 			if hw != "":

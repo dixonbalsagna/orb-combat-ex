@@ -15,10 +15,14 @@ const ENTRIES_OVER_SAVE: Array = ["again", "save", "menu", "feedback"]
 const CONFIRM: Array = ["new_yes", "new_no"]
 ## Quit's question (features.json menu_modes): "Close the game?", asked once.
 const CONFIRM_QUIT: Array = ["quit_yes", "quit_no"]
+## The Light setup's offer (docs/ui/light-setup.md), asked once at a quiet moment: Not now is where the focus starts.
+const CONFIRM_LIGHT: Array = ["light_yes", "light_no"]
 const KEYS: Dictionary = {"resume": "pause_resume_key", "howto": "pause_howto_key", "new": "pause_new_key"}
 
 
-static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: bool = false) -> Array:
+static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: bool = false, light_ask: bool = false) -> Array:
+	if light_ask:
+		return CONFIRM_LIGHT
 	if quit_ask:
 		return CONFIRM_QUIT
 	var base: Array
@@ -47,6 +51,8 @@ static var quit_row_shown: bool = false
 
 
 static func label(id: String) -> String:
+	if id == "light_yes" or id == "light_no":
+		return UiData.t("card." + id)
 	return UiData.t("prompt.pause_" + id)
 
 
@@ -59,9 +65,10 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		if bool(rp["fits"]):
 			return rp   # the Rail (docs/ui/menus-rail.md); where it does not fit, the card below is laid out as before
 	var quit_ask: bool = bool(st.get("quit_ask", false))
-	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
+	var light_ask: bool = bool(st.get("light_ask", false))
+	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
 	var over: bool = bool(st.get("over", false))
-	var list: Array = shown(ids(confirm and not quit_ask, bool(st.get("two", false)), over, quit_ask), st)
+	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, bool(st.get("two", false)), over, quit_ask, light_ask), st)
 	var status: String = str(st.get("status", "")) if not confirm else ""   # a short line under the buttons (Save this match says what happened); it takes the join line's place for its moment
 	var notice: String = str(st.get("notice", "")) if not confirm else ""   # a dropped controller's notice (the pause it caused); it comes first and takes the join line's place
 	var where_text: String = str(st.get("where", "")) if not confirm else ""   # where saved reports go (a LAN build)
@@ -76,7 +83,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var fs_body: int = UiText.px(22.0, cs)
 	var fs_small: int = UiText.px(18.0, cs)
 	var gap: float = maxf(10.0 * cs, 6.0)
-	var title: String = UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
+	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
 	var title_h: float = UiText.height(fs_title) * 1.15 + gap
 	var avail_w: float = vp.x - 2.0 * margin - 2.0 * pad
 	var avail_h: float = vp.y - 2.0 * my - 2.0 * pad
@@ -224,10 +231,11 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var m: Dictionary = UiRail.metrics(vp, s, dp)
 	var cs: float = float(m["cs"])
 	var quit_ask: bool = bool(st.get("quit_ask", false))
-	var confirm: bool = bool(st.get("confirm", false)) or quit_ask
+	var light_ask: bool = bool(st.get("light_ask", false))
+	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
 	var over: bool = bool(st.get("over", false))
 	var two: bool = bool(st.get("two", false))
-	var list: Array = shown(ids(confirm and not quit_ask, two, over, quit_ask), st)
+	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, two, over, quit_ask, light_ask), st)
 	var device: String = str(st.get("device", "kbd"))
 	var style: String = str(st.get("style", "neutral"))
 	var reduced: bool = bool(st.get("reduced", false))
@@ -250,7 +258,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	# The title block: a small line over the screen's name (the result, on the match-over card).
 	var win: String = str(st.get("win", ""))
 	var kicker: String = UiData.t("prompt.rail_over") if (over and not confirm and win != "") else UiData.t("prompt.rail_kicker")
-	var title: String = UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
+	var title: String = UiData.t("card.light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
 	var top: float = maxf(vp.y * 0.07, 28.0 * cs)
 	var lh_title: float = UiText.height(fs_title) * 1.1
@@ -286,7 +294,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	# The hint strip: what the player's own device presses, wrapped inside the rail.
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var hint_fs: int = fs_small
-	var back_word: String = UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
+	var back_word: String = UiData.t("card.light_no") if light_ask else UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
 	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", back_word]]
 	if over and not confirm and ((st.get("disabled", []) as Array).has("again") or (st.get("hide", []) as Array).has("again")):
 		pairs.pop_back()   # Back would only point at a Play again that is greyed or gone

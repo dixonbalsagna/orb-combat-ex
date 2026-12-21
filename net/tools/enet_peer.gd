@@ -14,13 +14,16 @@ extends SceneTree
 ## --hitch=T:F freezes the process for F frames when its session reaches tick T (time sync must recover).
 ## --listen-stall=MS (the host's): its port is open but nothing answers for MS, as when the host's first frame after listen()
 ## runs long; the caller's calls queue up meanwhile. --slots=N sets the listener's peer slots (enet_check's one-slot control).
+## --join-stall=MS (the joiner's): once it has heard the host, and before the handshake is done, the process stops for MS: its link goes
+## unserviced, as a slow PC's does through a big planet's last frame (Orb's LAN test of d0e047ef). --old-timeouts=1 gives this peer's
+## ENet link the engine's own limits (NetEnetTransport.oldTimeouts: enet_check's stall control).
 
 const FRAME_MS: float = 1000.0 / 60.0
 
 
 func _init() -> void:
 	var o := {"role": "", "port": 47100, "out": "", "seed": 1, "ticks": 3600, "setup": "default", "profile": "lan", "slowdown": 1.0,
-		"hashEvery": 60, "perturb": -1, "hitchAt": -1, "hitchFrames": 0, "timeout": 0.0, "startAfter": 0, "redial": false, "pauseAt": -1, "pauseMs": 0.0, "listenStall": 0, "slots": 0}
+		"hashEvery": 60, "perturb": -1, "hitchAt": -1, "hitchFrames": 0, "timeout": 0.0, "startAfter": 0, "redial": false, "pauseAt": -1, "pauseMs": 0.0, "listenStall": 0, "slots": 0, "joinStall": 0, "oldTimeouts": false}
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		if kv.size() < 2:
@@ -45,6 +48,8 @@ func _init() -> void:
 			"redial": o.redial = true
 			"listen-stall": o.listenStall = int(kv[1])
 			"slots": o.slots = int(kv[1])
+			"join-stall": o.joinStall = int(kv[1])
+			"old-timeouts": o.oldTimeouts = kv[1] == "1"
 			"pause":
 				var q: PackedStringArray = kv[1].split(":")
 				o.pauseAt = int(q[0])
@@ -70,6 +75,7 @@ func _run(o: Dictionary) -> int:
 	var key: String = NetHandshake.keyOf(o.seed, ai, setup)   # before listen(), as NetLan._open does: the first call reads and hashes the data (1.6 s on the main PC), and an open port that isn't serviced leaves calls unanswered
 	if o.slots > 0:
 		NetEnetTransport.listenSlots = o.slots
+	NetEnetTransport.oldTimeouts = o.oldTimeouts
 	if o.startAfter > 0:
 		OS.delay_msec(o.startAfter)   # --late-host: the other peer has been calling all this while
 	var tr: NetEnetTransport = NetEnetTransport.listen("127.0.0.1", o.port) if slot == 0 else NetEnetTransport.dial("127.0.0.1", o.port)
@@ -113,6 +119,7 @@ func _run(o: Dictionary) -> int:
 	var dialAt: float = 0.0
 	var calls: int = 0   # --redial: the calls made again (for a timeout's message)
 	var pausedAt: float = -1.0
+	var stalled: bool = false
 	while true:
 		var now: float = float(Time.get_ticks_usec() - t0) / 1000.0
 		if o.redial and host.session == null and not tr.connected() and now - dialAt >= NetLan.REDIAL_MS:   # as NetLan does
@@ -127,6 +134,9 @@ func _run(o: Dictionary) -> int:
 			OS.delay_msec(16)
 			continue
 		host.frame(now, o.ticks)
+		if o.joinStall > 0 and not stalled and slot == 1 and host.session == null and host.hs.heardAt >= 0.0:
+			stalled = true
+			OS.delay_msec(o.joinStall)   # --join-stall: the link unserviced, as through a big planet's last frame on a slow PC
 		if host.session != null:
 			frameUs.append(Time.get_ticks_usec() - f0)
 			if not hitched and o.hitchAt >= 0 and host.session.frame >= o.hitchAt:

@@ -1,0 +1,23 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ae238aba..25060c37 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -15,7 +15,7 @@ extends RefCounted
+ const LIST: String = "res://tools/trial-switches.json"
+ const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
+ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well"}   # switch id -> its setup key (SimCore.newMatch reads it)
+-const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "building_collapse", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+@@ -31,6 +31,9 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # Its ground scars (data/render/ground-scars.json enabled): the store's scorch, glow and slide cracks where they lie, read by render/ alone.
+                          # Its place mask (data/render/places.json mask2d): where the tile ground takes a town's ground, read by render/core/tile_field.gd alone
+                          # Its see-through (data/render/see-through.json enabled): how a building in the way is drawn, read by render/ alone (the walls read by it are the sim's own)
++                         # Its collapse (data/render/collapse.json enabled): a fallen building drawn coming down in its tiers, read by render/ alone (VFX's chunks and dust read the sim's own event)
++                         # UI's aura pick (ui/data/features.json aura_pick): the look a player picks before a network match, carried in the hello (NetHandshake aura) and drawn by VFX: never the sim, never a hash
++                         # Camera's partner inset (data/camera/swing.json pieces.partnerInset): the strip's picture of the partner, drawn by render/ from Netcode's confirmed moments (net/moments.gd), which nothing hashes
+                          # Its crater bands (data/render/crater-bands.json enabled): dug ground drawn as its layers, read by render/core/crater_bands.gd and the shader alone
+                          # UI's Pile-On teaching (ui/data/features.json pile_on_teaching): a How to play page, the legend and Controls page less the refused presses, and a teaching line for a swing
+                          # from behind, read by ui/ alone from the sim's own state and cues

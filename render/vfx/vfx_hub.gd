@@ -147,6 +147,9 @@ var afterfx := VfxAfter.new()                        # what a beam leaves in the
 var after_enabled: bool = VfxLook.AFTER_DEFAULT
 var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten gen 2 signature variants' own debris by name (biome.gd `variant`; data/vfx/biome.json `variants`)
 var debris := VfxDebris.new()
+var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
+var collapse := VfxCollapse.new()
+var _lane_table := PackedFloat32Array()           # the lane table of this match, for a building's wall tones (read once)
 var water := VfxWater.new()
 var holes: Array = []               # Hole
 var trails: Array = [VfxTrailState.new(), VfxTrailState.new()]
@@ -204,6 +207,11 @@ func reset(S: SimState, p_seed: int) -> void:
 	stages.reset()
 	zip.reset()
 	dash.reset()
+	collapse.reset(seed)
+	var collapse_w: String = VfxCollapse.word()
+	if collapse_w != "":
+		collapse_on = collapse_w != "0"
+	_lane_table = PackedFloat32Array()
 	if dash.full_on:      # the full pick (the data's switch or the word `--dash=pick`) lays the flight lines too, as the dial's third step does
 		flight_enabled = true
 		meteor_enabled = true
@@ -549,7 +557,7 @@ func _consume(S: SimState, events: Array) -> void:
 		if react_enabled:
 			react.prune(fx_now(S))
 		var fall_xs: Dictionary = {}          # the dust and debris of a building that fell in this tick are the fall's (building_fall), not the `debris` events'
-		if destruction_enabled and earth_enabled:
+		if (destruction_enabled or collapse_on) and earth_enabled:
 			var any_fall: bool = false
 			for e in events:
 				if e.type == "building_fall":
@@ -578,7 +586,9 @@ func _consume(S: SimState, events: Array) -> void:
 					if destruction_enabled:
 						_on_chain_link(S, e)
 				"building_fall":
-					if destruction_enabled:
+					if collapse_on and int(_g(e, "b", -1)) >= 0 and String(_g(e, "mode", "implode")) == "implode":
+						_on_collapse(S, e)
+					elif destruction_enabled:
 						_on_building_fall(S, e)
 				"scorch":
 					var own: bool = variant_debris_enabled and VfxBiome.has_variant(String(e.variant))   # a gen 2 row's own debris, in place of the scorch embers
@@ -658,6 +668,8 @@ func _consume(S: SimState, events: Array) -> void:
 			water.step_fills(S)
 		# Bits fly on sim time: a tenth of a step in hit-stop, like the reference consumer's particles.
 		debris.step(S, dt * 0.1 if frozen else dt)
+	if collapse_on and not frozen:
+		collapse.step(S, dt, VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
 	if frozen:
 		return
 	ticks += 1
@@ -811,6 +823,33 @@ func _on_chain_link(S: SimState, e) -> void:
 	if bi >= 0 and bi < S.buildings.size():
 		z = front_z(S.buildings[bi])
 	debris.chain_tunnel(float(_g(e, "x", _g(e, "x0", 0.0))), float(_g(e, "y", _g(e, "y0", 0.0))), float(_g(e, "x1", 0.0)), float(_g(e, "y1", 0.0)), z, int(_g(e, "link", 1)), 1.0)
+
+
+## A building falls while Rendering draws it as a collapse (collapse.gd): its chunks and the dust at its base, on the schedule both share. Its holes go with it.
+func _on_collapse(S: SimState, e) -> void:
+	var bi: int = int(_g(e, "b", -1))
+	holes = holes.filter(func(h): return h.b != bi)
+	var x: float = float(_g(e, "x", 0.0))
+	var w: float = float(_g(e, "w", 300.0))
+	var h: float = float(_g(e, "depth", 800.0))
+	var fz: float = front_z(null)
+	if bi < S.buildings.size():
+		fz = front_z(S.buildings[bi])
+	collapse.add(S, bi, x, fz, WorldTerrain.groundY(S, x), w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi))
+
+
+## Two tones of a building's wall, as Rendering builds it: the body's colour and a darker one.
+func wall_tones(S: SimState, bi: int) -> Array:
+	var wall := Color(0.55, 0.56, 0.58)
+	if bi >= 0 and bi < S.buildings.size():
+		if _lane_table.is_empty():
+			_lane_table = RenderLanes.table(S)
+		var b = S.buildings[bi]
+		var ps: Array = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(_lane_table, b)), -1.0)
+		if not ps.is_empty():
+			wall = ps[0][RenderShapes.COL]
+	wall.a = 1.0
+	return [wall, wall.darkened(0.3)]
 
 
 ## A building fell (the sim's building_fall: b, x, y = its depth z, w, depth = its height, mode, delay, cx, rubble, n).

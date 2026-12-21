@@ -10,10 +10,15 @@ extends RefCounted
 ##   lan_start(seed, ai, setup, slot)        start it, this PC's player on the hub's `slot` (a joining PC plays the second fighter); its
 ##                                           planet may load over frames
 ##   lan_building() -> bool                  ... and says so while it does
+##   lan_build_progress() -> float          ... and how far it has got, 0 to 1 (optional: a game without it shows no percent)
 ##   lan_end()                               the network match is over for this PC (left or cancelled)
 ##   lan_reduced() -> bool                   Reduce flashing is on and locked here (Legal RL-362: UI holds it on from Host or Join);
 ##                                           no match starts while it says false (NetLan.mayPlayFn)
 ##   host                                    the SimHost: S, setup_used, and `lan`, the NetLan its ticks go through (null: none)
+## Online (docs/net/plans/online-webrtc.md): host({"online": true, ...}) makes the offer code while the match builds; find({"online": true})
+## readies the joiner's paste box; join(code) takes the host's code, reply(code) the friend's reply on the host; paste_why() says why a paste
+## wasn't taken. online_available() says whether this copy can play online at all. A code is an address (Legal B3): it reaches UI in the
+## state for its card, and nothing here keeps or logs it.
 ## The game calls poll() every frame, while a planet loads too, before its own ticks.
 ##
 ## This PC's home-network address is found here (homeAddress) and kept in memory only, never in a file or a log (Orb's rule, Legal
@@ -23,6 +28,7 @@ const GIVE_UP_MS: float = 15000.0   # a joining PC that hears nothing this long 
 const VIRTUAL: Array = ["zerotier", "vpn", "virtual", "vethernet", "vmware", "vbox", "hyper-v", "wsl", "docker", "tailscale", "hamachi", "wireguard", "openvpn", "tap-windows", "loopback", "bluetooth"]
 
 var game
+var rtcFn: Callable             # () -> the WebRTC side for one Host or Join: a check's stand-in; none: NetWebRtc (the add-on)
 var lan: NetLan = null          # this Host or Join's link (null: none)
 var onState: Callable           # (Dictionary) -> void: UiHud.net_state
 var me: String = ""             # this PC's home-network address ("" until a Host or Join needs it)
@@ -46,33 +52,71 @@ func _init(game_) -> void:
 func host(cfg: Dictionary) -> void:
 	_drop()
 	_role = "host"
-	if not _haveHome():
-		return
-	lan = _newLan()
-	_discLink = _discovery()
-	lan.host(me, _discLink)
+	if bool(cfg.get("online", false)):
+		lan = _newLan()
+		lan.hostOnline(NetOnline.new(NetOnlineCode.OFFER, _rtc()), _now())
+	else:
+		if not _haveHome():
+			return
+		lan = _newLan()
+		_discLink = _discovery()
+		lan.host(me, _discLink)
 	var m: Dictionary = game.lan_match(cfg)
 	lan.seed = int(m.seed)
 	_startReq = [int(m.seed), NetLan.AI.duplicate(), (m.setup as Dictionary).duplicate(true)]
 
 
-## UI's Join: look for games (join_looking, with the list).
-func find() -> void:
+## UI's Join: look for games (join_looking, with the list); online ({"online": true}), the paste box, and nothing sent until a paste.
+func find(cfg: Dictionary = {}) -> void:
 	_drop()
 	_role = "join"
-	if not _haveHome():
+	var on: bool = bool(cfg.get("online", false))
+	if not on and not _haveHome():
 		return
 	lan = _newLan()
 	lan.adoptOffers = true    # this PC builds the host's match from its offer (PROTO 10)
 	lan.needWarning = true    # ... and its hello waits for the warning (Legal RL-337)
 	lan.joinGiveUpMs = giveUpMs
+	if on:
+		lan.findOnline(NetOnline.new(NetOnlineCode.REPLY, _rtc()))
+		return
 	_discLink = _discovery()
 	lan.find(me, _discLink)
 
 
-## UI's pick, or a typed code. False if it isn't a code of this home network.
+## UI's pick, or a typed code. False if it isn't a code of this home network. Online: the pasted host code, false if it isn't taken (paste_why).
 func join(code: String) -> bool:
+	if lan != null and _role == "join" and lan.online != null:
+		return lan.joinOnline(code, _now())
 	return lan != null and _role == "join" and lan.join(code)
+
+
+## Online, the host: the friend's pasted reply. False if it isn't taken (paste_why).
+func reply(code: String) -> bool:
+	return lan != null and _role == "host" and lan.replyOnline(code, _now())
+
+
+## Why the last paste wasn't taken: code_bad (not a whole code from this game), code_kind (the other player's kind: each pastes the other's),
+## version (another version of the game) or code_old (a reply made for an earlier code); "" when it was.
+func paste_why() -> String:
+	return lan.pasteWhy() if lan != null else ""
+
+
+## Whether this copy can play online: a check's stand-in, or the WebRTC add-on loaded; in a browser, only with NetWebRtc.webOn (off).
+func online_available() -> bool:
+	return rtcFn.is_valid() or NetWebRtc.available()
+
+
+## Whether this copy can play on the home network: not in a browser, which can't open the game's UDP port or hear the home network's
+## broadcast (docs/net/web-online.md). UI shows only Online there.
+func lan_available() -> bool:
+	return not NetWebRtc.isWeb()
+
+
+func _rtc():
+	if rtcFn.is_valid():
+		return rtcFn.call()
+	return NetWebRtc.new() if NetWebRtc.available() else null
 
 
 func accept_warning() -> void:
@@ -169,8 +213,22 @@ func _newLan() -> NetLan:
 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
+	l.auraFn = func() -> Dictionary: return _myAura()
+	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)
+	l.buildProgressFn = func() -> float: return float(game.lan_build_progress()) if game.has_method("lan_build_progress") else -1.0   # 0 to 1 while it builds (main.gd); -1 from a game that can't say
 	l.mayPlayFn = func() -> bool: return bool(game.lan_reduced())
 	return l
+
+
+## This PC's player's aura for the hello, cleaned: the game's own (lan_aura, a check's stand-in), else its HUD's pick (UiHud.aura_of; {} with
+## the aura_pick switch off: the fighter's own glow).
+func _myAura() -> Dictionary:
+	if game.has_method("lan_aura"):
+		return UiAura.clean(game.lan_aura())
+	var h = game.get("ui_hud")
+	if h != null and h.has_method("aura_of"):
+		return UiAura.clean(h.aura_of(0))
+	return {}
 
 
 ## This PC's address on its home network, or a failure card if it has none.

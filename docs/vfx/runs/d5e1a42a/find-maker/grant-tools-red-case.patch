@@ -1,0 +1,59 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 2c3692cdf..bf78e7a07 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319616,6 +319616,54 @@
+         "pointer": "/flash"
+       }
+     },
++    {
++      "id": "vfx-look-limits-red-share-looser",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/colour/redShare": 0.9
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/colour/redShare"
++      }
++    },
++    {
++      "id": "vfx-look-limits-red-above-looser",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/colour/redAbove": 0.7
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/colour/redAbove"
++      }
++    },
++    {
++      "id": "vfx-look-limits-red-ratio-looser",
++      "schema": "vfx-look-limits.schema.json",
++      "mutate": [
++        {
++          "file": "data/look/energy-limits.json",
++          "set": {
++            "/colour/redRatio": 0.3
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/colour/redRatio"
++      }
++    },
+     {
+       "id": "vfx-look-find-valid",
+       "schema": "vfx-look-find.schema.json",

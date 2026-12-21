@@ -1,0 +1,266 @@
+class_name VfxCollapse
+extends RefCounted
+## A building's fall that reads as one (Orb's playtest of 19 December: a tower sank in half a second and read as culled): the debris and dust of a collapse. The fall itself is Rendering's to draw;
+## this lays facade chunks breaking off each tier as it breaks, and dust rolling out at the base as the tiers land, on the same schedule (`plan`). Nothing fades and nothing dissolves: a chunk flies, lands,
+## lies a moment and is gone in one step; a dust puff is a solid cel disc that grows, rolls out and shrinks to nothing. Presentation only: it reads the sim's `building_fall` event and writes nothing.
+## Behind the hub's `collapse_on` (off: nothing here runs and the old skirt of dust draws). Numbers: data/vfx/collapse.json.
+
+## The gravity of the fall, world units a second each second: the schedule's tiers and the chunks drop by it (a named constant here because Rendering's fall reads the same plan; their ROOF_FALL_G is 1000 too).
+const G: float = 1000.0
+
+const DEFAULTS: Dictionary = {
+	"plan": {"dur_min": 1.5, "dur_max": 2.0, "dur_h0": 600.0, "dur_h1": 3000.0, "tier_h": 700.0, "tiers_min": 2, "tiers_max": 6, "break_share": 0.55, "lean_top": 0.2, "lean_base": 0.06},
+	"cap": {"falls": 8, "chunks": 360, "dust": 150},
+	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
+	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
+}
+
+class Fall:
+	var bi: int = -1
+	var x: float = 0.0            # the building's place (wrapped x), its front face depth, the ground under it
+	var z: float = 0.0
+	var g: float = 0.0
+	var w: float = 300.0
+	var h: float = 800.0
+	var t0: float = 0.0           # the sim time the fall starts
+	var plan: Dictionary = {}
+	var broke: int = 0            # tiers that have broken, and landed
+	var landed: int = 0
+	var cols: Array = []          # facade tones for the chunks: the wall, the dark
+	var biome: String = "plains"
+
+class Chunk:
+	var x: float = 0.0
+	var y: float = 0.0
+	var z: float = 0.0
+	var vx: float = 0.0
+	var vy: float = 0.0
+	var rot: float = 0.0
+	var spin: float = 0.0
+	var sx: float = 40.0
+	var sy: float = 24.0
+	var col: Color = Color.GRAY
+	var floor_y: float = 0.0      # where it comes to rest
+	var rest: float = 0.0         # seconds lain there
+	var lying: bool = false
+
+class Puff:
+	var x: float = 0.0
+	var y: float = 0.0
+	var z: float = 0.0
+	var vx: float = 0.0
+	var age: float = 0.0
+	var r_max: float = 90.0
+	var lift: float = 0.0         # the bank's second tone stands a little higher
+	var biome: String = "plains"
+
+var falls: Array = []
+var chunks: Array = []
+var dust: Array = []
+var made: Dictionary = {}          # counters, for the tests
+var _rng: SimRng
+
+static var _data: Dictionary = {}
+static var _loaded: bool = false
+
+
+static func warm() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var path := "res://data/vfx/collapse.json"
+	if FileAccess.file_exists(path):
+		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if v is Dictionary:
+			_data = v
+
+
+## The word for trying it (`--collapse=1` or `?collapse=1`; `=0` off), only where the game honours its bypass words (UiHud.bypass_allowed). "" when there is no word. Rendering's switch is the real one.
+static func word() -> String:
+	if not UiHud.bypass_allowed():
+		return ""
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('collapse') || ''", true))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--collapse="):
+			return a.substr(11)
+	return ""
+
+
+static func p(group: String, key: String) -> float:
+	warm()
+	var g = _data.get(group)
+	if g is Dictionary and g.has(key):
+		return float(g[key])
+	return float(DEFAULTS[group][key])
+
+
+## The fall's schedule, a pure function of the building's height and width, its ripple delay and which side is away from the blast (+1 or -1). Times are seconds after the fall starts
+## (the tick's sim time plus the event's delay); heights are above the base. Tiers are listed top first: each breaks, drops under gravity onto the heap and lands, and tips toward `lean_dir`.
+## This is the one both the building's own fall and these effects read (docs/vfx/collapse.md).
+static func plan(h: float, w: float, delay: float, away: float) -> Dictionary:
+	var k: float = clampf((h - p("plan", "dur_h0")) / maxf(p("plan", "dur_h1") - p("plan", "dur_h0"), 1.0), 0.0, 1.0)
+	var dur: float = lerpf(p("plan", "dur_min"), p("plan", "dur_max"), k)
+	var n: int = clampi(int(round(h / p("plan", "tier_h"))) + 1, int(p("plan", "tiers_min")), int(p("plan", "tiers_max")))
+	var tiers: Array = []
+	var th: float = h / float(n)
+	for i in range(n):
+		var y1: float = h - th * float(i)
+		var y0: float = y1 - th
+		var br: float = p("plan", "break_share") * dur * float(i) / float(n)
+		var land: float = minf(br + sqrt(2.0 * maxf(y0 + 0.5 * th, th * 0.5) / G), dur - 0.1)
+		tiers.append({"y0": y0, "y1": y1, "brk": br, "land": maxf(land, br + 0.1), "lean": lerpf(p("plan", "lean_top"), p("plan", "lean_base"), float(i) / float(maxi(n - 1, 1)))})
+	return {"dur": dur, "lean_dir": 1.0 if away >= 0.0 else -1.0, "delay": delay, "w": w, "h": h, "tiers": tiers}
+
+
+func reset(seed: int) -> void:
+	falls.clear()
+	chunks.clear()
+	dust.clear()
+	made = {}
+	_rng = SimRng.new(SimRng.deriveSeed(seed, "vfx.collapse"))
+	warm()
+
+
+## A building_fall (implode). `z` is its front face, `ground` the ground under it, `cols` two tones of its wall.
+func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: float, delay: float, cx: float, cols: Array) -> void:
+	while falls.size() >= int(p("cap", "falls")):      # the oldest gives way
+		falls.remove_at(0)
+		made["given_way"] = int(made.get("given_way", 0)) + 1
+	var f := Fall.new()
+	f.bi = bi
+	f.x = x
+	f.z = z
+	f.g = ground
+	f.w = w
+	f.h = h
+	f.t0 = S.T + delay
+	f.plan = plan(h, w, delay, SimWrap.sdx(cx, x))
+	f.cols = cols
+	f.biome = VfxPalette.biome_key(x)
+	falls.append(f)
+	made["falls"] = int(made.get("falls", 0)) + 1
+
+
+## One unfrozen tick. `q` scales the counts (quality, and half with reduced motion).
+func step(S: SimState, dt: float, q: float = 1.0) -> void:
+	var i: int = 0
+	while i < falls.size():
+		var f: Fall = falls[i]
+		var t: float = S.T - f.t0
+		var tiers: Array = f.plan["tiers"]
+		while f.broke < tiers.size() and t >= float(tiers[f.broke]["brk"]):
+			_break(f, tiers[f.broke], q)
+			f.broke += 1
+		while f.landed < tiers.size() and t >= float(tiers[f.landed]["land"]):
+			_land(S, f, tiers[f.landed], f.landed, q)
+			f.landed += 1
+		if t > float(f.plan["dur"]) and f.landed >= tiers.size():
+			falls.remove_at(i)
+		else:
+			i += 1
+	_move_chunks(dt)
+	_move_dust(dt)
+
+
+## Chunks break off a tier: across its width, out to the sides and to the side it leans to, spinning.
+func _break(f: Fall, tier: Dictionary, q: float) -> void:
+	var n: int = int(round(p("chunk", "per_tier") * q))
+	var dir: float = float(f.plan["lean_dir"])
+	var y0: float = float(tier["y0"])
+	var y1: float = float(tier["y1"])
+	for k in range(n):
+		var c := Chunk.new()
+		var u: float = _rng.range_(-0.5, 0.5)
+		c.x = SimWrap.wrap(f.x + u * f.w)
+		c.y = f.g + lerpf(y0, y1, _rng.next())
+		c.z = f.z + _rng.range_(-10.0, 6.0)
+		c.vx = (signf(u) if absf(u) > 0.1 else dir) * _rng.range_(0.25, 1.0) * p("chunk", "side_speed") + dir * _rng.range_(0.2, 0.7) * p("chunk", "side_speed")
+		c.vy = _rng.range_(-0.3, 1.0) * p("chunk", "up_speed")
+		c.rot = _rng.range_(0.0, TAU)
+		c.spin = _rng.range_(-1.0, 1.0) * p("chunk", "spin")
+		c.sx = _rng.range_(p("chunk", "size_min"), p("chunk", "size_max"))
+		c.sy = c.sx * _rng.range_(0.45, 0.8)
+		var cols: Array = f.cols
+		c.col = cols[0] if _rng.next() < 0.7 else cols[1]
+		c.floor_y = f.g + _rng.range_(0.0, minf(f.h * 0.08, 90.0))
+		while chunks.size() >= int(p("cap", "chunks")):
+			chunks.remove_at(0)
+		chunks.append(c)
+	made["chunks"] = int(made.get("chunks", 0)) + n
+
+
+## Dust rolls out at the base as a tier lands: solid puffs both ways along the ground, more with a higher tier and more to the side it leans to.
+func _land(S: SimState, f: Fall, tier: Dictionary, index: int, q: float) -> void:
+	var tiers: int = (f.plan["tiers"] as Array).size()
+	var n: int = int(round(p("dust", "per_tier") * q * (1.0 + 0.5 * float(tiers - 1 - index) / float(maxi(tiers - 1, 1)))))
+	var dir: float = float(f.plan["lean_dir"])
+	var front: bool = f.z > p("dust", "front_z")          # a building in front of the fighters' line: keep its dust small, so it covers no one
+	for k in range(n):
+		var d := Puff.new()
+		var side: float = dir if k % 3 != 2 else -dir
+		d.x = SimWrap.wrap(f.x + side * _rng.range_(0.3, 0.6) * f.w)
+		d.y = f.g
+		d.z = f.z + _rng.range_(2.0, 14.0)
+		d.vx = side * _rng.range_(0.35, 1.0) * p("dust", "speed")
+		d.r_max = _rng.range_(p("dust", "r_min"), p("dust", "r_max")) * clampf(0.7 + f.h / 2400.0, 0.7, 1.6)
+		if front:
+			d.r_max = minf(d.r_max, p("dust", "front_r_max"))
+		d.lift = _rng.range_(0.0, 0.5)
+		d.biome = f.biome
+		while dust.size() >= int(p("cap", "dust")):
+			dust.remove_at(0)
+		dust.append(d)
+	made["dust"] = int(made.get("dust", 0)) + n
+
+
+func _move_chunks(dt: float) -> void:
+	var g: float = G
+	var rest_s: float = p("chunk", "rest_s")
+	var i: int = 0
+	while i < chunks.size():
+		var c: Chunk = chunks[i]
+		if c.lying:
+			c.rest += dt
+			if c.rest >= rest_s:
+				chunks.remove_at(i)
+				continue
+		else:
+			c.vy -= g * dt
+			c.x = SimWrap.wrap(c.x + c.vx * dt)
+			c.y += c.vy * dt
+			c.rot += c.spin * dt
+			if c.y <= c.floor_y and c.vy < 0.0:
+				c.y = c.floor_y
+				c.lying = true
+				c.rot = 0.0 if absf(cos(c.rot)) > 0.5 else PI * 0.5 * 0.15    # lies flat, or nearly
+		i += 1
+
+
+func _move_dust(dt: float) -> void:
+	var life: float = p("dust", "grow_s") + p("dust", "hold_s") + p("dust", "shrink_s")
+	var drag: float = pow(p("dust", "drag"), dt * 60.0)
+	var i: int = 0
+	while i < dust.size():
+		var d: Puff = dust[i]
+		d.age += dt
+		if d.age >= life:
+			dust.remove_at(i)
+			continue
+		d.vx *= drag
+		d.x = SimWrap.wrap(d.x + d.vx * dt)
+		i += 1
+
+
+## A puff's radius at its age: out from a third as it grows, held, then shrunk to nothing (never faded).
+static func radius(d: Puff) -> float:
+	var grow: float = p("dust", "grow_s")
+	var hold: float = p("dust", "hold_s")
+	var shrink: float = p("dust", "shrink_s")
+	if d.age < grow:
+		var u: float = d.age / grow
+		return d.r_max * (0.3 + 0.7 * (1.0 - (1.0 - u) * (1.0 - u)))
+	if d.age < grow + hold:
+		return d.r_max
+	var v: float = clampf((d.age - grow - hold) / maxf(shrink, 0.01), 0.0, 1.0)
+	return d.r_max * (1.0 - v * v)

@@ -1118,6 +1118,96 @@ func _teach(m: UiFighterModel, text: String, acts: Array, secs: float, hold: flo
 	return true
 
 
+## Pile-On's teaching for the juggle, the slam and the beam (GD rulings-2026-12-20 sections 2 and 5), each only while its switch is on. Said to the person it is about, a few times and then not again.
+## Encounter's three cues keep the broken BODY as `actor`; the player who did it is `attacker` (0 or 1, -1 when nobody did: a rebound, a bowled body, the cap's fall).
+const JUGGLE_SHOWN := 2
+const SLAM_SHOWN := 3
+const PILE_BEAM_SHOWN := 2
+const PILE_CHARGE_SHOWN := 2
+
+
+func _pile_human(slot: int) -> UiFighterModel:
+	if not UiData.feature("pile_on_teaching") or slot < 0 or slot >= mini(2, models.size()) or models[slot].ai:
+		return null
+	return models[slot]
+
+
+func _pile_line(m: UiFighterModel, path: String) -> String:
+	return str(line_for.call(m, path)) if line_for.is_valid() else UiData.t(path)
+
+
+## Show a line under a count in the player's file; counted only if the row was free to show it.
+func _pile_teach(m: UiFighterModel, path: String, acts: Array, key: String, limit: int) -> bool:
+	var n: int = int(UiPrefs.get_value(key, 0))
+	var line: String = _pile_line(m, path)
+	if m.teach == line and m.teach_left > 0.0:
+		return false   # still up: a quick run of blows is one showing, not several
+	if n >= limit or not _teach(m, line, acts, 3.0):
+		return false
+	UiPrefs.set_value(key, n + 1)
+	return true
+
+
+## `horde_break`: a body this player broke open is flying, and can be hit again.
+func _on_pile_break(slot: int) -> void:
+	var m: UiFighterModel = _pile_human(slot)
+	if m != null and UiData.horde_switch("juggle"):
+		_pile_teach(m, "prompt.horde_teach_juggle", ["light", "heavy"], "taught_juggle_n", JUGGLE_SHOWN)
+
+
+## `horde_juggle`: they have hit one again, so they know that; until they have slammed once, how to slam it.
+func _on_pile_juggle(slot: int) -> void:
+	var m: UiFighterModel = _pile_human(slot)
+	if m == null or not UiData.horde_switch("juggle"):
+		return
+	if int(UiPrefs.get_value("taught_juggle_n", 0)) < JUGGLE_SHOWN:
+		UiPrefs.set_value("taught_juggle_n", JUGGLE_SHOWN)
+	if not UiPrefs.get_bool("taught_juggle_slam"):
+		_pile_teach(m, "prompt.horde_teach_slam", ["signature"], "taught_juggle_slam_n", SLAM_SHOWN)
+
+
+## `horde_slam` (the player who slammed): they know it now, and the line goes if it is up.
+func _on_pile_slam(slot: int) -> void:
+	var m: UiFighterModel = _pile_human(slot)
+	if m == null:
+		return
+	UiPrefs.set_bool("taught_juggle_slam", true)
+	if m.teach == _pile_line(m, "prompt.horde_teach_slam"):
+		m.teach = ""
+		m.teach_left = 0.0
+
+
+## From the fourth wave (the beam's line has the second and third), how to charge a blow; never to a player who has already charged one.
+func _on_pile_charge_wave(wave: int) -> void:
+	if wave < 4 or not UiData.horde_switch("charge") or UiPrefs.get_bool("taught_pile_charge"):
+		return
+	for slot in range(mini(2, models.size())):
+		var m: UiFighterModel = _pile_human(slot)
+		if m != null:
+			_pile_teach(m, "prompt.horde_teach_charge", ["signature", "strike"], "taught_pile_charge_n", PILE_CHARGE_SHOWN)
+
+
+## `horde_charge` "start" (the player who is holding a blow): they know it now, and the line goes if it is up.
+func _on_pile_charge(slot: int) -> void:
+	var m: UiFighterModel = _pile_human(slot)
+	if m == null:
+		return
+	UiPrefs.set_bool("taught_pile_charge", true)
+	if m.teach == _pile_line(m, "prompt.horde_teach_charge"):
+		m.teach = ""
+		m.teach_left = 0.0
+
+
+## From the second wave, once the beam reaches the pack.
+func _on_pile_beam_wave(wave: int) -> void:
+	if wave < 2 or not UiData.horde_switch("beams"):
+		return
+	for slot in range(mini(2, models.size())):
+		var m: UiFighterModel = _pile_human(slot)
+		if m != null:
+			_pile_teach(m, "prompt.horde_teach_beam", ["mode", "strike"], "taught_pile_beam_n", PILE_BEAM_SHOWN)
+
+
 ## A plain line in the legend's teaching row for a moment (the HUD's own confirmations: a report saved). Read only for the sim.
 func say(m: UiFighterModel, text: String, secs: float) -> void:
 	_teach(m, text, [], secs)
@@ -1186,16 +1276,27 @@ func set_result(r: Dictionary) -> void:
 func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 	_horde_open()
 	match ck:
+		"horde_break":
+			_on_pile_break(int(d.get("attacker", -1)))
+		"horde_juggle":
+			_on_pile_juggle(int(d.get("attacker", -1)))
+		"horde_slam":
+			_on_pile_slam(int(d.get("attacker", -1)))
+		"horde_charge":
+			if str(d.get("text", "")) == "start":
+				_on_pile_charge(actor)
 		"horde_wave":
 			horde["wave"] = int(str(d.get("text", "0")))
-			var total: int = maxi(UiData.horde_waves(), int(horde["wave"]))
+			_on_pile_beam_wave(int(horde["wave"]))
+			_on_pile_charge_wave(int(horde["wave"]))
+			var total: int = wave_total(int(horde["wave"]))
 			var words: String = UiData.t("prompt.horde_last") if int(horde["wave"]) >= total else UiData.fmt("prompt.horde_wave", {"n": int(horde["wave"]), "total": total})
 			banner_cut = {}
 			banner = {"text": words, "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}   # Pile-On's one banner that gives way to a body (docs/ui/horde-ui.md)
 		"horde_rest":
 			# A wave is cleared and the breather starts (the last wave ends the run instead and has no rest): one banner in the wave banner's place and rules, so the quiet reads as a pause and not a stall.
 			var cleared: int = str(d.get("text", "0")).to_int()
-			if cleared > 0 and cleared < maxi(UiData.horde_waves(), cleared):
+			if cleared > 0 and cleared < wave_total(cleared):
 				banner_cut = {}
 				banner = {"text": UiData.fmt("prompt.horde_wave_cleared", {"n": cleared}), "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}
 		"horde_wind":
@@ -1280,9 +1381,24 @@ func horde_away(slot: int) -> bool:
 	return not (horde["pack"] as Dictionary).has(slot)
 
 
+## The run's count of waves, never less than the wave it is on.
+func wave_total(at_least: int = 0) -> int:
+	return maxi(horde_total if horde_total > 0 else UiData.horde_waves(), at_least)
+
+
+## "Waves cleared: 3 of 6" for a run that has ended, or "" (the host's Waves row's build only).
+func horde_waves_line() -> String:
+	var end: String = str(horde.get("end", ""))
+	if end == "" or not UiData.host_waves():
+		return ""
+	var at: int = int(horde.get("wave", 0))
+	var total: int = wave_total(at)
+	return UiData.fmt("prompt.over_waves", {"n": total if end == "cleared" else maxi(at - 1, 0), "total": total})
+
+
 ## The result card's headline for a horde run that has ended, or "".
 func horde_head() -> String:
-	var total: int = maxi(UiData.horde_waves(), int(horde.get("wave", 0)))
+	var total: int = wave_total(int(horde.get("wave", 0)))
 	match str(horde.get("end", "")):
 		"cleared":
 			return UiData.fmt("prompt.horde_cleared", {"total": total})
@@ -1301,7 +1417,7 @@ func horde_line() -> String:
 	for k in present:
 		if bool(present[k]):
 			seats.append(int(k))
-	var total: int = maxi(UiData.horde_waves(), int(horde.get("wave", 0)))
+	var total: int = wave_total(int(horde.get("wave", 0)))
 	match str(horde.get("end", "")):
 		"cleared":
 			if seats.size() >= 2:
@@ -1326,6 +1442,7 @@ func horde_line() -> String:
 const ALERT_DODGE_FROM := 14
 ## The HUD's line for a term that names buttons, in a fighter's own words (the keyboard's keys): func(model, path) -> String. Unset, the controller line.
 var line_for: Callable = Callable()
+var horde_total: int = 0   # this run's own count of waves, as the sim has it (UiSimBridge); 0: the data's list
 const ALERT_RAMP := 6.0 / 60.0   # RL-227: the screen-edge line ramps in and out over at least 6 ticks
 func _on_alert_cue(kind: String, d: Dictionary) -> void:
 	var start: bool = str(d.get("text", "start")).to_lower() != "end"

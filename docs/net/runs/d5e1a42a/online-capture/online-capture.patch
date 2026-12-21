@@ -1,0 +1,254 @@
+diff --git a/net/host.gd b/net/host.gd
+index 056b41ab..17fd71e4 100644
+--- a/net/host.gd
++++ b/net/host.gd
+@@ -15,7 +15,7 @@ var S: SimState
+ var local: int = 0
+ var remote: int = 1           # the other PC's slot
+ var hs: NetHandshake
+-var bot: NetBot
++var bot   # NetBot, or NetAiDriver (Tools' capture, NetLan.capture): next() -> int, and a NetBot's word
+ var session: NetSession = null
+ var sync := NetTimeSync.new()
+ var configure: Callable       # (session) -> void, once the session exists (verify mode, callbacks, test hooks)
+diff --git a/net/lan.gd b/net/lan.gd
+index 6c29be2c..42c4b077 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -112,6 +112,8 @@ var _openAt: float = -1.0
+ var _noAnswer: bool = false
+ var disc: NetDiscovery = null   # step 4: finding a game by its code (host, find, join); null in the kit, which dials an address
+ var joinCode: String = ""       # the code this PC is calling: in memory and on screen only, never in the log (Legal RL-338)
++var saveOff: bool = false       # Tools' capture (capture()): no match file, no report, and no checkpoint hash kept (so none runs on a worker thread)
++static var captureWhy: String = ""   # why the last capture() made nothing ("" when it made one)
+ var online: NetOnline = null    # online play (docs/net/plans/online-webrtc.md): the code swap in place of discovery and the dial; its link is the game link
+ static var desyncSaves: bool = true   # tests only: false saves nothing when the PCs stop agreeing (lan_check's control)
+ static var listenEarly: bool = true   # tests only: false opens a host's link on its first tick only, as before 2026-12-10 (lan_cards_check's control: a host held at its card never answers)
+@@ -307,11 +309,13 @@ func setUp(sess: NetSession) -> void:
+ 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
+ 	sess.presentOut = keepOut
+ 	tune(sess, net)
+-	sess.hashChecks = true   # a saved match's checkpoints
++	sess.hashChecks = not saveOff   # a saved match's checkpoints (a capture saves none)
+ 	sess.onDesync = func(_s: NetSession) -> void: _onOutOfStep()
+ 	sess.logRollbacks = true
+ 	if two:
+ 		sess.slotOf = SLOTS2
++	if args.has("lan-ai"):
++		net.bot = NetAiDriver.new(local, seed, sess)   # Tools' capture: this side's fighter is the game's AI, sent as presses
+ 
+ 
+ ## The LAN's session and time sync (LAN_AHEAD, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
+@@ -405,6 +409,8 @@ func _open() -> void:
+ 			tune(sess, peer)
+ 			if two:
+ 				sess.slotOf = SLOTS2
++			if args.has("lan-ai"):
++				peer.bot = NetAiDriver.new(1 - local, seed, sess)   # ... and so is the far game's, whose presses arrive late
+ 	else:
+ 		var host: bool = args.has("lan-host")
+ 		var addr: String = String(args.get("lan-host" if host else "lan-join", ""))
+@@ -768,6 +774,49 @@ func host(me: String, link: NetDiscovery.Link) -> void:
+ 	disc.hosting = true
+ 
+ 
++## Tools' two-sided capture (docs/net/plans/online-webrtc.md section 4; docs/tools/friend-copy-plan.md section 3, row 12): this game's match over
++## a simulated network to a second game in this program, so a capture draws what a player's screen shows when the friend's presses arrive
++## late and the game rolls back. Call it once the match is built; it sets gameHost.lan, and the far game builds the same match (seed, setup).
++##   side      0 draws the host's screen, 1 the joiner's
++##   profile   a NetLoopback profile: its ping, jitter and loss (p80j and p200 for the friend's copy)
++## Both fighters are the game's own AI sent as presses (NetAiDriver), so the far side's arrive late as a player's would: with the AI inside
++## the sim on both, every input is known and nothing ever rolls back. So the match must have v2 slots (the driver needs them) and its AI flags
++## off, and the scene must write nothing into the sim after it starts (the far game wouldn't have it, and the two would part). The link's
++## clock counts the game's ticks, so a capture, which steps far slower than play, meets the profile's delays in ticks as a player would.
++## Nothing is saved, no checkpoint hash is kept (none runs on a worker thread, which a web build may not have), and no socket is opened.
++## null, with captureWhy saying why, for a side, a profile or a match it can't use.
++static func capture(gameHost, side: int, profile: String, seed_: int) -> NetLan:
++	captureWhy = _captureWhy(gameHost, side, profile)
++	if captureWhy != "":
++		return null
++	var l := NetLan.new(gameHost, {"lan-loop": profile, "lan-as": str(side), "lan-ai": true})
++	l.seed = seed_
++	l.saveOff = true
++	l.sayTitle = false
++	l.reportBanner = false
++	l.clock = func() -> float: return float(gameHost.ticks) * 1000.0 / 60.0
++	gameHost.lan = l
++	return l
++
++
++static func _captureWhy(gameHost, side: int, profile: String) -> String:
++	if side != 0 and side != 1:
++		return "side %d: 0 draws the host's screen, 1 the joiner's" % side
++	if not NetLoopback.PROFILES.has(profile):
++		return "no network profile '%s' (%s)" % [profile, ", ".join(PackedStringArray(NetLoopback.PROFILES.keys()))]
++	if gameHost == null or gameHost.S == null or gameHost.S.fighters.size() != 2:
++		return "no one-on-one match to play"
++	if gameHost.lan != null:
++		return "the match is already played over a link"
++	var v2 = (gameHost.setup_used as Dictionary).get("v2")
++	if not (v2 is Array) or (v2 as Array).size() < 2 or not bool(v2[0]) or not bool(v2[1]):
++		return "the match has no v2 slots (setup \"v2\": [true, true]), which the AI driver needs"
++	for f in gameHost.S.fighters:
++		if f.ai != null:
++			return "the match has the sim's own AI on a slot: its AI flags must be off (the drivers play both)"
++	return ""
++
++
+ ## Online, the host (docs/net/plans/online-webrtc.md): its offer is made now, while its match is built; the link opens once the friend's
+ ## reply is pasted (replyOnline) and their game has connected. No discovery and no home-network address.
+ func hostOnline(on: NetOnline, now: float) -> void:
+@@ -1068,6 +1117,8 @@ func report(tag: String = "", note: String = "") -> String:
+ 
+ ## The match as a file (see the top). reason: over, pause, quit, report, test. Returns the file's name, or "".
+ func save(reason: String) -> String:
++	if saveOff:
++		return ""
+ 	if net == null or net.session == null or gameHost.S == null:
+ 		return ""
+ 	var sess: NetSession = net.session
+diff --git a/net/tools/capture_check.gd b/net/tools/capture_check.gd
+new file mode 100644
+index 00000000..e4154736
+--- /dev/null
++++ b/net/tools/capture_check.gd
+@@ -0,0 +1,139 @@
++extends SceneTree
++## Tools' two-sided capture (NetLan.capture; docs/net/plans/online-webrtc.md section 4). No socket and no window: a stand-in game host steps
++## its match one tick at a time through the link the helper gives it, as SimHost.advance does under the capture hook (lan.tick, then its
++## tick count, whether or not the link let the sim run).
++##   godot --headless --path . --script res://net/tools/capture_check.gd [-- --negative-control]
++## Passes (exit 0) only if, for the host's screen and the joiner's, at p80j and at p200:
++##   - the far game is reached and the match runs on both, both fighters played as presses (each side's NetAiDriver answers);
++##   - the drawn game rolls back and re-runs ticks: what the capture is for;
++##   - the two games agree (checkpoint digests matched, no desync), nothing is saved and no checkpoint hash is kept (no worker thread);
++##   - the waits (steps on which the link held the drawn game) are counted and printed, with the re-run ticks: online play keeps the LAN's lead;
++## and capture() refuses a side, a profile or a match it can't use (no v2 slots, the sim's own AI, a link already on), making nothing.
++## --negative-control: the same rows at the "lan" profile (no delay): nothing rolls back there, so the re-run rows must fail.
++
++const SETUP: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena", "horde": false}
++const SEED: int = 4242
++const STEPS: int = 1200
++
++var fails: int = 0
++
++
++class Host:
++	var S: SimState
++	var setup_used: Dictionary = {}
++	var lan = null
++	var ticks: int = 0
++
++	## One step under the capture hook: SimHost.advance's tick through the link, then its count.
++	func step() -> bool:
++		var went: bool = lan.tick(SimIntent.new()) if lan != null else false
++		ticks += 1
++		return went
++
++
++func ok(c: bool, s: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", s])
++	if not c:
++		fails += 1
++
++
++static func _host(ai: bool, setup: Dictionary = SETUP) -> Host:
++	var h := Host.new()
++	h.S = SimCore.createSim()
++	SimCore.newMatch(h.S, SEED, {"p1": ai, "p2": ai}, setup)
++	h.setup_used = setup.duplicate(true)
++	return h
++
++
++## One capture: STEPS steps of the drawn game; what happened.
++func _run(side: int, profile: String) -> Dictionary:
++	var h: Host = _host(false)
++	var l: NetLan = NetLan.capture(h, side, profile, SEED)
++	if l == null:
++		return {"err": NetLan.captureWhy}
++	var waits: int = 0
++	var began: int = -1
++	for i in range(STEPS):
++		var went: bool = h.step()
++		if l.net != null and l.net.session != null:
++			if began < 0:
++				began = i
++			elif not went:
++				waits += 1
++	var sess: NetSession = l.net.session if l.net != null else null
++	var far: NetSession = l.peer.session if l.peer != null else null
++	var r: Dictionary = {"err": "" if sess != null and far != null else "the match never started (%s)" % l.net.hs.failed if l.net != null else "no link"}
++	if sess != null and far != null:
++		r.frames = sess.frame
++		r.resim = sess.resimTicks
++		r.waits = waits
++		r.began = began
++		r.delay = sess.delay
++		r.agree = sess.desync.is_empty() and far.desync.is_empty() and sess.checksMatched > 0
++		r.drivers = l.net.bot is NetAiDriver and l.peer.bot is NetAiDriver and l.net.bot.answers > 0 and l.peer.bot.answers > 0
++		r.quiet = l.saveOff and not sess.hashChecks and sess.hashFinal.is_empty() and l.save("test") == ""
++		r.ticks = h.ticks
++		sess.close()
++		far.close()
++	if l.peerS != null:
++		SimCore.dispose(l.peerS)
++	SimCore.dispose(h.S)
++	return r
++
++
++func _rows(profiles: Array) -> Array:
++	var out: Array = []
++	for profile in profiles:
++		for side in [0, 1]:
++			var r: Dictionary = _run(side, profile)
++			var who: String = "the host's screen" if side == 0 else "the joiner's screen"
++			if r.err != "":
++				ok(false, "%s at %s: %s" % [who, profile, r.err])
++				out.append(false)
++				continue
++			ok(r.drivers and r.frames > STEPS / 2 and r.agree and r.quiet,
++				"%s at %s: the far game reached and the match played on both by the AI as presses, %d of %d steps ran (delay %d); the two agree; nothing saved, no hash kept (%s %s %s)" % [
++				who, profile, r.frames, STEPS, r.delay, r.drivers, r.agree, r.quiet])
++			var redrew: bool = r.resim > 0
++			ok(redrew, "%s at %s: the drawn game rolled back and re-ran %d ticks; it waited on the link %d steps after the match began at step %d" % [who, profile, r.resim, r.waits, r.began])
++			out.append(redrew)
++	return out
++
++
++func _refusals() -> void:
++	var bad: Array = []
++	var h: Host = _host(false)
++	bad.append(["side 2", NetLan.capture(h, 2, "p80j", SEED), h, NetLan.captureWhy])
++	h = _host(false)
++	bad.append(["an unknown profile", NetLan.capture(h, 0, "p999", SEED), h, NetLan.captureWhy])
++	h = _host(false, {"assists": [[], []], "intro": false, "world": "arena", "horde": false})
++	bad.append(["no v2 slots", NetLan.capture(h, 0, "p80j", SEED), h, NetLan.captureWhy])
++	h = _host(true)
++	bad.append(["the sim's own AI", NetLan.capture(h, 0, "p80j", SEED), h, NetLan.captureWhy])
++	h = _host(false)
++	h.lan = RefCounted.new()
++	bad.append(["a link already on", NetLan.capture(h, 0, "p80j", SEED), h, NetLan.captureWhy])
++	for b in bad:
++		var host: Host = b[2]
++		ok(b[1] == null and b[3] != "", "capture() refuses %s and makes nothing (%s)" % [b[0], b[3]])
++		SimCore.dispose(host.S)
++	var h2: Host = _host(true)
++	var none = NetLan.capture(h2, 0, "p80j", SEED)
++	ok(none == null and h2.lan == null and NetLan.captureWhy.contains("AI"), "a refused capture leaves the game's link alone and says why")
++	SimCore.dispose(h2.S)
++
++
++func _initialize() -> void:
++	var negative: bool = OS.get_cmdline_user_args().has("--negative-control")
++	print("Orb Combat EX capture check   Godot %s   %s" % [Engine.get_version_info().string, "negative control" if negative else "the two-sided capture (NetLan.capture)"])
++	if negative:
++		var redrew: Array = _rows(["lan"])
++		var caught: bool = not redrew.has(true)
++		fails = 0
++		print("%s  negative control: at the lan profile (no delay) nothing rolled back on either screen, so the re-run rows failed (%s)" % ["PASS" if caught else "FAIL", str(redrew)])
++		quit(0 if caught else 1)
++		return
++	_rows(["p80j", "p200"])
++	_refusals()
++	print("CAPTURE: %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)

@@ -55,6 +55,7 @@ func _run() -> void:
 	await _horde_rest_banner_rules()
 	await _pile_on_teaching_rules()
 	_pile_page_rules()
+	await _pile_hint_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -138,6 +139,7 @@ func _run() -> void:
 	await _mode_list_fit_rules()
 	await _world_plan_rules()
 	await _target_tap_row_rules()
+	await _target_click_ui_rules()
 	await _launch_marks_rules()
 	await _tug_rules()
 	await _struggle_record_rules()
@@ -177,6 +179,11 @@ func _run() -> void:
 	await _legend_shift_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
+	await _aura_rules()
+	await _waves_rules()
+	await _online_rules()
+	await _partner_inset_rules()
+	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
 	await _own_ending_rules()
@@ -208,6 +215,7 @@ func _run() -> void:
 	await _sim_untouched_rules()
 	await _switches_on_rules()
 	await _horde_real_start_rules()   # last: it runs the game's own scene
+	await _partner_view_rules()   # also the game's own scene (the partner's picture, render/camera/partner_view.gd)
 	print("hud_check: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -313,7 +321,7 @@ func _right_hand_rules() -> void:
 	var h_pad: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena"))
 	var h_mir: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena", "neutral", {"styles": {"_mirror": "on"}}))
 	var h_kb: Array = texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "kbd", 0, "kb-shared-p1"))
-	_ok(h_pad.has(["strike", ""]) and not h_pad.has(["strike_mirror", ""]) and h_pad.has(["", "rh_brace"]) and h_pad.has(["", "rh_vanish"]) and h_mir.has(["strike_mirror", ""]) and not h_mir.has(["strike", ""]), "right hand: How to play names the strike stick (or the D-pad), the brace and the vanish for a controller")
+	_ok(h_pad.has(["strike", ""]) and not h_pad.has(["strike_mirror", ""]) and h_pad.has(["", "rh_brace"]) and not h_pad.has(["", "rh_vanish"]) and h_mir.has(["strike_mirror", ""]) and not h_mir.has(["strike", ""]), "right hand: How to play names the strike stick (or the D-pad) and the brace for a controller, and no vanish")
 	_ok(h_kb.has(["strike_key", ""]) and h_kb.has(["brace_key", ""]) and not h_kb.has(["", "rh_brace"]), "right hand: How to play names a keyboard's strike and brace keys, not the controller's lines")
 	# Remap: the swapped layouts are offered, named, and the new keys are rows.
 	var lays: Array = UiRemapModel.layouts()
@@ -1360,6 +1368,154 @@ func _pile_page_rules() -> void:
 		UiData.set_feature(k, held.get(k))
 
 
+## Pile-On's lines for the juggle, the slam, the charge and the beam (GD rulings-2026-12-20 sections 2 and 5): on its How to play page and in the fight, each only while its switch is on.
+func _pile_hint_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was_name: String = UiData.name_mode
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiPrefs.path = "user://ui_prefs_test_pilehints.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("pile_on_teaching", true)
+	UiData.set_name_mode("horde")
+	UiData.set_feature("right_hand", true)   # the beam is the right stick's
+	UiData.set_feature("legend_beam", true)   # as the game ships: the beam's line is on the How to play pages
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var stick_was = sw.get("rightStick")
+	sw["rightStick"] = true
+	SimInputData.clear_overrides()
+	SimInputData.invalidate()
+	var all := func(on: bool) -> void:
+		for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves"]:
+			UiData.set_feature(k, on)
+	var page := func(device: String, preset: String, size: Vector2, touch: bool) -> Dictionary:
+		var lay := UiLayout.new()
+		lay.compute(size, touch)
+		return UiHowto.plan(size, lay.s, 1.0, touch, UiHowto.page_index("pile_on"), device, 0, preset, "neutral", {})
+	var said := func(pl: Dictionary) -> String:
+		var out := ""
+		for rec in pl["items"]:
+			out += " ".join(rec.get("lines", PackedStringArray())) + "\n"
+		return out
+	all.call(false)
+	var off: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
+	_ok((UiData.mode_page()["items"] as Array).size() == 7 and off.contains("eight waves") and off.contains("drops a weak one") and not off.contains("slam") and not off.contains("fire a beam") and UiData.refused("icons").has("rh_beam"), "pile hints: with the switches off the page is as it was and the beam is still refused")
+	all.call(true)
+	var on: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
+	_ok((UiData.mode_page()["items"] as Array).size() == 10 and on.contains("slam it to the ground") and on.contains("spoils the charge") and on.contains("never hits your partner") and on.contains("bigger the beam") and on.contains("goes flying") and not on.contains("drops a weak one") and on.contains("Clear the last wave") and not on.contains("eight") and not UiData.refused("icons").has("rh_beam"), "pile hints: with them on the page adds the slam, the charge and the beam, says what a blow does with juggling, and no count of waves")
+	var keys: String = said.call(page.call("kbd", "kb-solo", Vector2(1280, 720), false))
+	var touched: String = said.call(page.call("touch", "touch-simple", Vector2(844, 390), true))
+	_ok(not keys.contains("big blow") and keys.contains("slam it to the ground") and keys.contains("to charge it") and not keys.contains("strike stick") and not touched.contains("slam it to the ground") and not touched.contains("spoils the charge"), "pile hints: a keyboard reads its own keys, and touch is given no line about sticks and buttons")
+	var pair: String = said.call(page.call("kbd", "kb-shared-p1", Vector2(1280, 720), false))
+	_ok(keys.contains("A beam never hits your partner") and pair.contains("A beam never hits your partner") and pair.contains("movement key toward them") and not keys.contains("movement key toward them"), "pile hints: a keyboard's beam line on the Pile-On page says the partner is safe, in the solo and the shared keys")
+	var bad: Array = []
+	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)], ["xbox", "arena", Vector2(1024, 576)], ["kbd", "kb-solo", Vector2(1024, 576)]]:
+		var pl: Dictionary = page.call(c[0], c[1], c[2], false)
+		if not bool(pl["fits"]):
+			bad.append("%s %dx%d" % [c[0], int(c[2].x), int(c[2].y)])
+	_ok(bad.is_empty(), "pile hints: the fuller page still fits (%s)" % str(bad))
+	# In the fight.
+	var hud: UiHud = UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var hub: UiEventHub = hud.hub
+	var m: UiFighterModel = hub.model(0)
+	m.ai = false
+	hub.model(1).ai = true
+	var cue := func(kind: String, text: String, by: int, clear: bool = true) -> String:
+		if clear:
+			m.teach = ""
+			m.teach_left = 0.0
+			m.teach_hold = 0.0
+		# As Encounter sends them: the broken body is the actor (here a pack body), the player who did it the attacker.
+		hub.consume({"type": "cue", "kind": kind, "text": text, "source": "", "actor": 3, "attacker": float(by)})
+		return m.teach
+	var count := func(key: String) -> int:
+		return int(UiPrefs.get_value(key, 0))
+	var juggle: String = hud._line_for(m, "prompt.horde_teach_juggle")   # in this player's own words: keys here
+	var slam: String = hud._line_for(m, "prompt.horde_teach_slam")
+	var beam: String = hud._line_for(m, "prompt.horde_teach_beam")
+	all.call(false)
+	var quiet: bool = cue.call("horde_break", "light", 0) == "" and cue.call("horde_juggle", "1", 0) == "" and cue.call("horde_wave", "2", -1) == ""
+	all.call(true)
+	var nobody: bool = cue.call("horde_break", "light", 1) == "" and hub.model(1).teach == "" and cue.call("horde_break", "light", -1) == "" and cue.call("horde_juggle", "1", -1) == ""
+	var first: String = cue.call("horde_break", "light", 0)
+	cue.call("horde_break", "medium", 0, false)   # a second break while the line is up
+	var once: int = count.call("taught_juggle_n")
+	var second: Array = [cue.call("horde_break", "light", 0), cue.call("horde_break", "heavy", 0)]
+	_ok(quiet and nobody and first == juggle and once == 1 and second == [juggle, ""], "pile hints: a break by the player says it can be hit again, twice; nothing with the switches off, for the computer or for a body nobody broke (%s)" % str(second))
+	UiPrefs.set_value("taught_juggle_n", 0)
+	var how: String = cue.call("horde_juggle", "1", 0)
+	for i in range(5):
+		cue.call("horde_juggle", str(i + 2), 0, false)   # a quick run of blows
+	var one_showing: int = count.call("taught_juggle_slam_n")
+	var knows: bool = count.call("taught_juggle_n") == 2 and cue.call("horde_break", "light", 0) == ""
+	var more: Array = [cue.call("horde_juggle", "1", 0), cue.call("horde_juggle", "1", 0), cue.call("horde_juggle", "1", 0)]
+	_ok(how == slam and one_showing == 1 and knows and more == [slam, slam, ""], "pile hints: once they hit one again, how to slam it, up to three times, a run of blows counting once (%d; %s)" % [one_showing, str(more)])
+	UiPrefs.set_value("taught_juggle_slam_n", 0)
+	var up: String = cue.call("horde_juggle", "1", 0)
+	cue.call("horde_slam", "", 0, false)
+	_ok(up == slam and m.teach == "" and cue.call("horde_juggle", "1", 0) == "" and UiPrefs.get_bool("taught_juggle_slam"), "pile hints: once they have slammed, the line goes and is not said again")
+	# A real event as the sim makes it, not only a dictionary.
+	UiPrefs.set_value("taught_juggle_n", 0)
+	var real := SimState.FxEvent.new()
+	real.type = "cue"
+	real.kind = "horde_break"
+	real.text = "light"
+	real.actor = 3.0
+	real.attacker = 0.0
+	m.teach = ""
+	m.teach_left = 0.0
+	hub.consume_all([real])
+	_ok(m.teach == juggle, "pile hints: the sim's own event names the player in its attacker field (%s)" % m.teach)
+	UiPrefs.set_bool("taught_pile_charge", true)   # this row counts the beam's line alone
+	var one: String = cue.call("horde_wave", "1", -1)
+	var waves: Array = [cue.call("horde_wave", "2", -1), cue.call("horde_wave", "3", -1), cue.call("horde_wave", "4", -1)]
+	m.device = "xbox"
+	var pad_beam: String = hud._line_for(m, "prompt.horde_teach_beam")
+	_ok(one == "" and waves == [beam, beam, ""] and beam.begins_with("Q + ") and beam.ends_with(": beam.") and pad_beam == "Energy + strike stick: beam.", "pile hints: the beam line from the second wave, twice, in keys or on a pad (%s | %s)" % [str(waves), pad_beam])
+	# The charge, and the signature's chord row.
+	UiPrefs.set_value("taught_pile_charge_n", 0)
+	UiPrefs.set_bool("taught_pile_charge", false)
+	m.device = ""
+	var charge: String = hud._line_for(m, "prompt.horde_teach_charge")
+	var early: String = cue.call("horde_wave", "3", -1)
+	var charges: Array = [cue.call("horde_wave", "4", -1), cue.call("horde_wave", "5", -1), cue.call("horde_wave", "6", -1)]
+	m.device = "xbox"
+	var pad_charge: String = hud._line_for(m, "prompt.horde_teach_charge")
+	m.device = ""
+	_ok(early != charge and charges == [charge, charge, ""] and charge.begins_with("Hold ") and charge.ends_with(": charge.") and not charge.contains("big blow") and pad_charge == "Hold the big blow or strike stick: charge.", "pile hints: the charge line from the fourth wave, twice, in keys or on a pad (%s | %s)" % [str(charges), pad_charge])
+	UiPrefs.set_value("taught_pile_charge_n", 0)
+	var shown: String = cue.call("horde_wave", "4", -1)
+	hub.consume({"type": "cue", "kind": "horde_charge", "text": "start", "source": "B", "actor": 0})
+	_ok(shown == charge and m.teach == "" and cue.call("horde_wave", "5", -1) != charge and UiPrefs.get_bool("taught_pile_charge"), "pile hints: once they hold a charge, the line goes and is not said again")
+	var chord := func() -> bool:
+		for r in UiHints.rows(m, "kb-solo"):
+			if r["acts"] == ["power", "signature"]:
+				return true
+		return false
+	var in_pile: bool = chord.call()
+	UiData.set_name_mode("")
+	var in_duel: bool = chord.call()
+	UiData.set_name_mode("horde")
+	_ok(not in_pile and not in_duel, "pile hints: the legend has no signature chord row, in a Pile-On or a fight (RT + B is the plain B: %s, %s)" % [str(in_pile), str(in_duel)])
+	hud.queue_free()
+	await process_frame
+	sw["rightStick"] = stick_was
+	SimInputData.clear_overrides()
+	SimInputData.invalidate()
+	for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves", "right_hand", "legend_beam", "pile_on_teaching"]:
+		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(was_name)
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
 func _pile_on_teaching_rules() -> void:
 	var bad := PackedStringArray()
 	var was_mode: String = UiData.name_mode
@@ -1643,6 +1799,127 @@ func _plate_stage_rules() -> void:
 	await process_frame
 	UiData.set_name_mode("")   # the Pile-On above named the mode; the rules after this one are written for a plain start
 	_ok(bad.is_empty(), "plate stage: a Pile-On seat's plate says WEARING DOWN at a quarter of the body and NEARLY BEATEN on its last legs, in words, nothing at the other stages or with the switch off; the bridge reads the director's stage and a refill takes it down %s" % str(bad.slice(0, 12)))
+
+
+# --- the partner's picture (Orb's D-pad Up; GD rulings-2026-12-19 section 9.6; render/camera/partner_view.gd, behind data/camera/swing.json pieces.partnerView) ---------------------------
+
+## Plays the game until the sim is `ticks` further on, holding the two players `apart` world units from each other (a test's own hand on the sim, to keep the split open or shut).
+func _pv_run(main: Node, ticks: int, apart: float) -> void:
+	var until: int = main.host.S.tick + ticks
+	var guard := 0
+	while main.host.S.tick < until and guard < ticks * 20 + 200:
+		guard += 1
+		var a = main.host.S.fighters[0]
+		var b = main.host.S.fighters[1]
+		b.x = SimWrap.wrap(a.x + apart)
+		b.y = a.y
+		b.vx = 0.0
+		b.vy = 0.0
+		main.host.paused = false
+		await process_frame
+
+
+func _partner_view_rules() -> void:
+	SimInputData.load_data()
+	UiData.reload()
+	var pieces: Dictionary = CamPlaces.data()["pieces"]
+	var was: bool = bool(pieces.get("partnerView", false))
+	pieces["partnerView"] = true
+	var main: Node = load("res://render/main.tscn").instantiate()
+	root.add_child(main)
+	for i in range(20):
+		await process_frame
+	root.size = Vector2i(1280, 720)
+	for i in range(5):
+		await process_frame
+	main.start_match(7, {"p1": false, "p2": false}, {"intro": false})
+	var guard := 0
+	while main.lan_building() and guard < 6000:
+		guard += 1
+		await process_frame
+	var sv = main.split_view
+	var pv = sv.partner
+	var bad := PackedStringArray()
+	await _pv_run(main, 120, 3000.0)
+	var split: bool = sv.last_frame != null and sv.last_frame.shows(0) and sv.last_frame.shows(1)
+	if not split:
+		bad.append("the two did not split at 3,000 apart")
+	sv.partner_tap()
+	await _pv_run(main, 30, 3000.0)
+	var fr = sv.last_frame
+	if not (bool(pv.up[0]) and bool(pv.up[1])):
+		bad.append("a tap did not open both halves (%s)" % str(pv.up))
+	else:
+		for i in range(2):
+			var box: Rect2 = pv.box[i]
+			var f = main.host.S.fighters[i]
+			var n: Vector2 = fr.n.normalized()
+			var mine: float = signf((fr.screen_pos(i, f.x, f.y, float(f.z)) - fr.c).dot(n))
+			if signf((box.get_center() - fr.c).dot(n)) != mine:
+				bad.append("half %d's inset is not on its own side" % i)
+			if absf((box.get_center() - fr.c).dot(n)) > 0.45 * sv.size.x:
+				bad.append("half %d's inset is not on the facing edge (%.0f from the divider)" % [i, absf((box.get_center() - fr.c).dot(n))])
+			if not Rect2(Vector2.ZERO, sv.size).encloses(box):
+				bad.append("half %d's inset runs off the screen" % i)
+			for k in range(2):
+				var g = main.host.S.fighters[k]
+				var feet: Vector2 = fr.screen_pos(i, g.x, g.y, float(g.z))
+				var head: Vector2 = fr.screen_pos(i, g.x, g.y + CamParams.BODY_H, float(g.z))
+				var fh: float = absf(feet.y - head.y)
+				if box.intersects(Rect2(feet.x - fh * 0.4, minf(head.y, feet.y), fh * 0.8, fh)):
+					bad.append("half %d's inset is over fighter %d" % [i, k])
+			if pv.src[i].size.x <= 0.0 or not Rect2(Vector2.ZERO, sv.size).grow(1.0).encloses(pv.src[i]):
+				bad.append("half %d shows no part of the partner's pane (%s)" % [i, str(pv.src[i])])
+	await _pv_run(main, 200, 3000.0)   # 3.8 s after the tap
+	if bool(pv.up[0]) or bool(pv.up[1]):
+		bad.append("a tap's inset did not close after 3 s")
+	sv.partner_tap()
+	await _pv_run(main, 30, 3000.0)
+	await _pv_run(main, 120, 40.0)   # close: merged
+	var merged: bool = sv.last_frame != null and not (sv.last_frame.shows(0) and sv.last_frame.shows(1))
+	if merged and (bool(pv.up[0]) or bool(pv.up[1])):
+		bad.append("an inset is up while the two are merged")
+	if not merged:
+		bad.append("the two did not merge at 40 apart")
+	sv.partner_tap()   # a tap while merged is dropped
+	await _pv_run(main, 6, 40.0)
+	await _pv_run(main, 100, 3000.0)
+	if bool(pv.up[0]) or bool(pv.up[1]):
+		bad.append("a tap while merged opened the insets once they parted")
+	# The switch off: a tap does nothing.
+	pieces["partnerView"] = false
+	await _pv_run(main, 120, 3000.0)
+	sv.partner_tap()
+	await _pv_run(main, 30, 3000.0)
+	if bool(pv.up[0]) or bool(pv.up[1]):
+		bad.append("with the switch off an inset opened")
+	pieces["partnerView"] = true
+	# Reduced: a still that changes at most once a second.
+	sv.set_reduced_motion(true)
+	await _pv_run(main, 200, 3000.0)
+	sv.partner_tap()
+	await _pv_run(main, 6, 3000.0)
+	var on_now: bool = bool(pv.up[0]) and bool(pv.up[1])
+	# A still keeps the region it opened on while the partner moves (the picture it holds is that one).
+	var src_open: Rect2 = pv.src[0]
+	var box_open: Rect2 = pv.box[0]
+	await _pv_run(main, 30, 3400.0)
+	if not (src_open.size.x > 0.0 and pv.src[0] == src_open and pv.box[0] == box_open):
+		bad.append("reduced: the still moved with the partner (%s to %s)" % [str(src_open), str(pv.src[0])])
+	await _pv_run(main, 170, 3000.0)   # past the tap's 3 s: closed
+	var closed: bool = not bool(pv.up[0]) and not bool(pv.up[1])
+	sv.partner_tap()   # half a second after it closed: not for a second
+	await _pv_run(main, 30, 3000.0)
+	var held_shut: bool = not bool(pv.up[0])
+	await _pv_run(main, 45, 3000.0)   # past a second since it closed, the tap still running: it opens
+	var opened_again: bool = bool(pv.up[0])
+	if not (on_now and closed and held_shut and opened_again):
+		bad.append("reduced: opened %s, closed %s, held shut under a second %s, opened after %s" % [str(on_now), str(closed), str(held_shut), str(opened_again)])
+	sv.set_reduced_motion(false)
+	pieces["partnerView"] = was
+	main.queue_free()
+	await process_frame
+	_ok(bad.is_empty(), "partner view: a tap of Up opens a picture of the partner on each half of the split, on the facing edge, off every fighter, for 3 s; nothing while merged or with the switch off; with reduced motion it is a still place that changes at most once a second %s" % str(bad.slice(0, 4)))
 
 
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
@@ -2263,6 +2540,734 @@ func _horde_cards_rules() -> void:
 	_ok(pack_card and not words.contains("LEGS") and words.contains("Pack line."), "horde cards: a pack body's wound card has no column and is not drawn; a line it speaks still shows (%s)" % words)
 	hud.queue_free()
 	await process_frame
+
+
+## The player's own aura on the network screen (docs/ui/aura-step.md): a tile on Host or Join, a card of patterns, colours, Random and Back one step, saved as it is picked.
+func _aura_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+	UiPrefs.path = "user://ui_prefs_test_aura.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("aura_pick", false)
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var link := _LanLink.new()
+	hud.lan_link = link
+	hud.show_start_menu(false)
+	_lan_row(hud, "lan")
+	UiAura.keep({"pattern": "orb_first_find", "colour": "gold"})
+	_ok(hud._menu_rows() == ["host", "join", "back"] and hud.aura_of(0).is_empty(), "aura: with its switch off the network screen is as it was and nobody wears a picked aura")
+	UiAura.keep({})
+	UiData.set_feature("aura_pick", true)
+	hud._menu_invalidate()
+	var tile: String = str((hud.lan.view()["rows"] as Array)[2]["label"])
+	_ok(hud._menu_rows() == ["host", "join", "aura", "back"] and _lan_focused(hud) == "host" and tile == "Your aura: Fighter's own", "aura: Host and Join first, then Your aura, saying what is worn (%s)" % tile)
+	var heard: Array = []
+	hud.aura_changed.connect(func(look: Dictionary) -> void: heard.append(look.duplicate()))
+	_lan_row(hud, "aura")
+	var v: Dictionary = hud.lan.view()
+	_ok(hud.lan.card == "aura" and _lan_focused(hud) == "aura_random" and (v["tiles"] as Array).size() == 5 and (v["swatches"] as Array).size() == 6 and not hud._menu_rows().has("aura_undo") and link.calls.is_empty(), "aura: the card opens on Random, with the fighter's own and four patterns, as made and five colours, and nothing is asked of the link")
+	_lan_row(hud, "pat:blue_jump_sparks")
+	var one: Dictionary = hud.aura_of(0)
+	var stayed: bool = _lan_focused(hud) == "pat:blue_jump_sparks"
+	_lan_row(hud, "col:gold")
+	_ok(one == {"pattern": "blue_jump_sparks", "colour": ""} and stayed and hud.aura_of(0) == {"pattern": "blue_jump_sparks", "colour": "gold"} and UiAura.label(hud.aura_of(0)) == "Sparks, Gold" and heard.size() == 2 and _lan_focused(hud) == "col:gold", "aura: one press wears a pattern or a colour, the lit one stays lit, and the change is told once")
+	_lan_row(hud, "col:gold")
+	var quiet: bool = heard.size() == 2
+	var seen: Array = [hud.aura_of(0)]
+	var fresh := true
+	for i in range(8):
+		_lan_row(hud, "aura_random")
+		fresh = fresh and hud.aura_of(0) != seen.back() and UiAura.clean(hud.aura_of(0)) == hud.aura_of(0) and not hud.aura_of(0).is_empty()
+		seen.append(hud.aura_of(0))
+	_ok(quiet and fresh and heard.size() == 10, "aura: pressing what is worn says nothing; Random is always a new mix that draws")
+	_lan_row(hud, "aura_undo")
+	var back1: bool = hud.aura_of(0) == seen[seen.size() - 2] and _lan_focused(hud) == "aura_undo"
+	for i in range(20):
+		_lan_row(hud, "aura_undo")
+	_ok(back1 and hud.aura_of(0).is_empty() and not hud._menu_rows().has("aura_undo"), "aura: Back one step walks back to where the card was opened and then greys out")
+	_lan_row(hud, "col:violet")
+	var from_own: Dictionary = hud.aura_of(0)
+	_lan_row(hud, "pat:")
+	_ok(from_own == {"pattern": "blue_jump_sparks", "colour": "violet"} and hud.aura_of(0).is_empty(), "aura: a colour on the fighter's own glow takes the first pattern; Fighter's own takes it off again")
+	_lan_row(hud, "pat:golden_cloud_atom_rain")
+	_lan_row(hud, "col:viridian")
+	# Eight numbered slots: keep, wear, and never overwrite without being asked.
+	var keep_on := func() -> bool: return hud._menu_rows().has("aura_keep")
+	var first: Dictionary = hud.aura_of(0)
+	var could: bool = keep_on.call()
+	_lan_row(hud, "aura_keep")
+	_ok(could and UiAura.slots()[0] == first and UiAura.slots().count({}) == 7 and not keep_on.call(), "aura slots: Keep this look puts what is worn in the first empty slot, once")
+	_lan_row(hud, "pat:blue_jump_sparks")
+	var second: Dictionary = hud.aura_of(0)
+	_lan_row(hud, "slot_aura:5")
+	var put: bool = UiAura.slots()[5] == second
+	_lan_row(hud, "slot_aura:0")
+	_ok(put and hud.aura_of(0) == first and UiAura.slots()[5] == second, "aura slots: an empty slot takes what is worn; a filled one is worn")
+	for i in range(UiAura.SLOTS):
+		UiAura.keep_in(i, {"pattern": "black_plasma_waves", "colour": (["azure", "gold", "viridian", "violet", "anomaly", "", "azure", "gold"] as Array)[i]})
+	UiAura.keep({"pattern": "golden_cloud_atom_rain", "colour": "viridian"})
+	hud._menu_invalidate()
+	var full: Array = UiAura.slots()
+	_lan_row(hud, "aura_keep")
+	var asked: bool = hud.lan.aura_replace and UiAura.slots() == full and _lan_words(hud).contains("All 8 are full. Pick one to replace.")
+	_lan_row(hud, "aura_keep")   # Cancel
+	var cancelled: bool = not hud.lan.aura_replace and UiAura.slots() == full
+	_lan_row(hud, "aura_keep")
+	hud.menu_action("back")
+	var backed: bool = hud.lan.card == "aura" and not hud.lan.aura_replace
+	_lan_row(hud, "aura_keep")
+	_lan_row(hud, "slot_aura:2")
+	_ok(asked and cancelled and backed and UiAura.slots()[2] == {"pattern": "golden_cloud_atom_rain", "colour": "viridian"} and UiAura.slots()[3] == full[3], "aura slots: with all eight full, Keep asks which one to replace, and Cancel or Back leaves them alone")
+	_ok(UiAura.clean(5).is_empty() and UiAura.slots().size() == 8, "aura slots: always eight, whatever the file holds")
+	_lan_row(hud, "pat:golden_cloud_atom_rain")
+	# The picture: VFX's preview where the build has it, else the sketch, with the line that goes with each.
+	hud.advance(0.0)
+	var card_plan: Dictionary = hud.menu_plan()
+	var line := ""
+	for nt in card_plan.get("notes", []):
+		line += str(nt["t"]) + " "
+	if hud.aura_preview_real():
+		var pv: Control = hud._aura_preview
+		var there: bool = pv != null and pv.visible and pv.size.is_equal_approx((card_plan["preview"] as Rect2).size) and hud._aura_shown == hud.aura_of(0)
+		_lan_row(hud, "col:gold")
+		hud.advance(0.0)
+		var follows: bool = hud._aura_shown == hud.aura_of(0)
+		_lan_row(hud, "aura_undo")
+		_ok(there and follows and line.contains("In a fight your aura shows") and not line.contains("Rough preview"), "aura: the card shows VFX's own preview of what is worn, in the room the sketch had, and says when it shows in a fight")
+	else:
+		_ok(hud._aura_preview == null and line.contains("Rough preview."), "aura: without VFX's preview the card draws a sketch and calls it a rough preview")
+	# A click on a tile picks it, as a key does.
+	var plan: Dictionary = hud.menu_plan()
+	for it in plan["items"]:
+		if str(it["row"]) == "pat:black_plasma_waves":
+			hud._menu_press(UiMenu.hit(plan, (it["rect"] as Rect2).get_center()))
+	_ok(hud.aura_of(0) == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: a click on a tile wears it")
+	_lan_row(hud, "back")
+	_ok(hud.lan.card == "n0" and _lan_focused(hud) == "aura" and str((hud.lan.view()["rows"] as Array)[2]["label"]) == "Your aura: Plasma waves, Green", "aura: Done goes back to Host or Join with the tile lit and naming it")
+	_lan_row(hud, "host")
+	_ok(hud._menu_page == UiMenu.PAGE_SETUP and hud.aura_of(0) == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: Host goes straight on; the card is never a step in the way")
+	hud.advance(0.0)
+	_ok(hud._aura_preview == null or not hud._aura_preview.visible, "aura: the preview is gone from any other screen")
+	hud.queue_free()
+	await process_frame
+	# Saved: it is there for a new run, read back from the file.
+	UiPrefs.flush()
+	UiPrefs.forget()
+	_ok(UiAura.mine() == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: what was worn is read back from the player's file in a new run")
+	_ok(UiAura.slots()[2] == {"pattern": "golden_cloud_atom_rain", "colour": "viridian"} and UiAura.slots().size() == 8, "aura slots: and so are the eight kept ones")
+	# What arrives from outside is only ever ids that draw.
+	var junk: Array = [null, 5, "x", [], {}, {"pattern": "../../x", "colour": "gold"}, {"pattern": 7}, {"colour": "gold"}]
+	var all_own := true
+	for j in junk:
+		all_own = all_own and UiAura.clean(j).is_empty()
+	_ok(all_own and UiAura.clean({"pattern": "orb_first_find", "colour": "red", "size": 99}) == {"pattern": "orb_first_find", "colour": ""}, "aura: anything that is not a pattern there is to draw is the fighter's own; an unknown colour is the pattern's own; nothing else is carried")
+	# It fits, with nothing on anything, from a small window to a large one.
+	var bad: Array = []
+	for size in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1024, 576), Vector2(854, 480)]:
+		var h: UiHud = await _lan_hud(size)
+		h.lan_link = _LanLink.new()
+		h.show_start_menu(false)
+		h._lan_open()   # the layout at this size, however its menu would be reached
+		var home: Dictionary = h.menu_plan()
+		var home_ok: bool = bool(home["fits"]) and (home["preview"] as Rect2).size.y >= 40.0 and Rect2(Vector2.ZERO, size).encloses(home["card_rect"]) and not (home["card_rect"] as Rect2).intersects(home["rail_rect"])
+		if not home_ok:
+			bad.append("%dx%d home" % [int(size.x), int(size.y)])
+		_lan_row(h, "aura")
+		var p: Dictionary = h.menu_plan()
+		if h.lan.card != "aura" or not p.has("preview"):
+			bad.append("%dx%d no card (%s)" % [int(size.x), int(size.y), h.lan.card])
+			h.queue_free()
+			await process_frame
+			continue
+		var rects: Array = [p["preview"]]
+		for it in p["items"]:
+			rects.append(it["rect"])
+		var clash := 0
+		for i in range(rects.size()):
+			clash += 0 if Rect2(Vector2.ZERO, size).encloses(rects[i]) else 1
+			for k in range(i + 1, rects.size()):
+				clash += 1 if (rects[i] as Rect2).grow(-0.5).intersects(rects[k]) else 0
+		if not bool(p["fits"]) or clash > 0 or (p["preview"] as Rect2).size.y < 40.0:
+			bad.append("%dx%d fits %s clash %d sketch %d" % [int(size.x), int(size.y), str(p["fits"]), clash, int((p["preview"] as Rect2).size.y)])
+		h.queue_free()
+		await process_frame
+	_ok(bad.is_empty(), "aura: the card fits, with the sketch, every tile and swatch apart, from 854x480 to 4K (%s)" % str(bad))
+	UiData.set_feature("aura_pick", null)
+	UiModes.lan_ready = false   # as the network card rules leave it: a link here must not make the next rule's menu offer a network
+	UiData.rf_net_lock = false
+	for k in was:
+		UiData.set_feature(k, was[k])
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+## The host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with, on a solo Pile-On and a hosted one, shown to the joiner, counted on the result card.
+func _waves_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+	UiPrefs.path = "user://ui_prefs_test_waves.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true   # Pile-On switched on, as Orb's build has it
+	UiData.set_feature("host_waves", false)
+	var cfg := {"mode": "horde", "players": 1}
+	var rows_off: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, cfg, false, false)
+	UiData.set_feature("host_waves", true)
+	var rows_on: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, cfg, false, false)
+	var duel: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "duel", "players": 1}, false, false)
+	var join: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan_join"}, false, false)
+	_ok(not rows_off.has("waves") and rows_on.has("waves") and not duel.has("waves") and not join.has("waves"), "waves: a Waves row on a Pile-On setup with its switch on, never off, in a duel or for the joiner")
+	_ok(UiData.waves_of(null) == 6 and UiData.waves_of("x") == 6 and UiData.waves_of(0) == 1 and UiData.waves_of(99) == 12 and UiData.waves_of(3.0) == 3, "waves: 1 to 12, and 6 when nothing is said")
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var started: Array = []
+	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+	hud.show_start_menu(false)
+	_lan_row(hud, "horde")
+	var at: int = hud._menu_rows().find("waves")
+	hud._menu_focus = maxi(at, 0)
+	var first: int = UiData.waves_of(hud._menu_cfg.get("waves"))
+	hud.menu_action("right")
+	var up: int = int(hud._menu_cfg["waves"])
+	hud.menu_action("left")
+	hud.menu_action("left")
+	var down: int = int(hud._menu_cfg["waves"])
+	for i in range(5):
+		hud.menu_action("left")
+	var round_to: int = int(hud._menu_cfg["waves"])
+	_ok(at >= 0 and first == 6 and up == 7 and down == 5 and round_to == 12, "waves: Left and Right step it, 1 round to 12 (%d %d %d %d)" % [first, up, down, round_to])
+	var p: Dictionary = hud.menu_plan()
+	var said := false
+	for it in p["items"]:
+		if str(it["row"]) == "waves" and str(it["kind"]) == "cycle" and str(it.get("part", "")) == "right":
+			hud._menu_press(UiMenu.hit(p, (it["rect"] as Rect2).get_center()))
+			said = true
+	_ok(said and int(hud._menu_cfg["waves"]) == 1, "waves: its arrow steps it too")
+	hud.menu_action("right")
+	hud.menu_action("right")
+	_lan_row(hud, "start")
+	_ok(started.size() == 1 and int(started[0].get("waves", 0)) == 3, "waves: the count goes to the host with the match's choices")
+	hud.queue_free()
+	await process_frame
+	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud2.show_start_menu(false)
+	_ok(int(hud2._menu_cfg.get("waves", 0)) == 3, "waves: the last count is offered next time")
+	# The run's own count, once the sim has one, drives the banner and the card.
+	hud2.hub.horde_total = 3
+	hud2.hub.consume({"type": "cue", "kind": "horde_wave", "text": "2", "source": "", "actor": -1})
+	var banner: String = str(hud2.hub.banner.get("text", ""))
+	hud2.hub.horde["end"] = "down"
+	var lost: String = hud2.hub.horde_waves_line()
+	hud2.hub.horde["end"] = "cleared"
+	var all_done: String = hud2.hub.horde_waves_line()
+	UiData.set_feature("host_waves", false)
+	var none: String = hud2.hub.horde_waves_line()
+	UiData.set_feature("host_waves", true)
+	_ok(banner == "WAVE 2 OF 3" and lost == "Waves cleared: 1 of 3" and all_done == "Waves cleared: 3 of 3" and none == "", "waves: the banner and the result count against the run's own total (%s | %s | %s)" % [banner, lost, all_done])
+	hud2.queue_free()
+	await process_frame
+	var bad: Array = []
+	for size in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1024, 576), Vector2(854, 480), Vector2(844, 390), Vector2(360, 640)]:
+		var h: UiHud = await _lan_hud(size)
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = "horde"
+		h._menu_cfg["players"] = 2
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		var pl: Dictionary = h.menu_plan()
+		UiData.set_feature("host_waves", false)
+		h._menu_invalidate()
+		var without: bool = bool(h.menu_plan()["fits"])
+		UiData.set_feature("host_waves", true)
+		if without and not bool(pl["fits"]):
+			bad.append("%dx%d" % [int(size.x), int(size.y)])
+		elif not without:
+			print("note  waves: the setup page does not fit without the row either at %dx%d" % [int(size.x), int(size.y)])
+		h.queue_free()
+		await process_frame
+	_ok(bad.is_empty(), "waves: the two-player Pile-On setup with the row still fits (%s)" % str(bad))
+	# The joining PC's card, fed as Netcode's hello feeds it (match_info.waves, only when the host set one); the joiner's own switch plays no part.
+	UiData.set_feature("host_waves", false)
+	var card_says := func(info: Dictionary) -> Array:
+		var j: UiHud = await _lan_hud(Vector2(1280, 720))
+		j.lan_link = _LanLink.new()
+		j.show_start_menu(false)
+		j._lan_open()
+		_lan_row(j, "join")
+		j.net_state({"state": "join_warning", "match": info})
+		var out: Array = (j.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Waves")
+		j.queue_free()
+		await process_frame
+		return out
+	var three: Array = await card_says.call({"waves": 3, "you": "RIVAL", "friend": "PROTAGONIST"})
+	var unsent: Array = await card_says.call({"you": "RIVAL", "friend": "PROTAGONIST"})
+	_ok(three.size() == 1 and str(three[0][1]) == "3" and unsent.is_empty(), "waves: the joining PC's card says the host's count when one is sent, and nothing when none is (%s %s)" % [str(three), str(unsent)])
+	var crowded: Array = []
+	for size in [Vector2(1920, 1080), Vector2(1280, 800), Vector2(1280, 720), Vector2(1024, 576), Vector2(854, 480)]:
+		var fits: Array = []
+		for info in [{"you": "RIVAL", "friend": "PROTAGONIST", "planet_size": "small"}, {"you": "RIVAL", "friend": "PROTAGONIST", "planet_size": "small", "waves": 12}]:
+			var j: UiHud = await _lan_hud(size)
+			j.lan_link = _LanLink.new()
+			j.show_start_menu(false)
+			j._lan_open()
+			j.net_state({"state": "join_warning", "match": info})
+			fits.append(bool(j.menu_plan()["fits"]))
+			j.queue_free()
+			await process_frame
+		if fits[0] and not fits[1]:
+			crowded.append("%dx%d" % [int(size.x), int(size.y)])
+		elif not fits[0]:
+			print("note  waves: the joining PC's page does not fit without the line either at %dx%d" % [int(size.x), int(size.y)])
+	_ok(crowded.is_empty(), "waves: the line costs the joining PC's page no fit at any size (%s)" % str(crowded))
+	UiData.set_feature("host_waves", null)
+	UiData.horde_override = horde_was
+	UiModes.lan_ready = false
+	for k in was:
+		UiData.set_feature(k, was[k])
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+## Netcode's online link as the screens see it (docs/net/plans/online-webrtc.md section 3): no socket, no add-on. A real code is an address, so the ones here are made up.
+class _OnlineLink extends RefCounted:
+	var calls: Array = []
+	var able := true
+	var good := ""          # the one text a paste is taken for
+	var why := "code_bad"
+	func online_available() -> bool:
+		return able
+	func host(cfg: Dictionary) -> void:
+		calls.append(["host", cfg])
+	func find(cfg: Dictionary = {}) -> void:
+		calls.append(["find", cfg])
+	func join(code: String) -> bool:
+		calls.append(["join", code])
+		return code == good
+	func reply(code: String) -> bool:
+		calls.append(["reply", code])
+		return code == good
+	func paste_why() -> String:
+		return why
+	func accept_warning() -> void:
+		calls.append(["accept_warning"])
+	func cancel() -> void:
+		calls.append(["cancel"])
+	func play_again() -> void:
+		calls.append(["play_again"])
+	func leave() -> void:
+		calls.append(["leave"])
+	func save_report() -> String:
+		return ""
+	func local_slot() -> int:
+		return 0
+	func count(name: String) -> int:
+		return calls.filter(func(c): return c[0] == name).size()
+
+
+## The Light setup's row and one-time offer (docs/ui/light-setup.md; docs/perf/light-setup-2026-12-20.md): behind `light_setup`, the row after Effects quality, the offer on the pause card's ask.
+func _light_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var chosen_before: bool = UiSettings.perf_chosen
+	var restore := func() -> void:
+		UiData.set_feature("light_setup", held.get("light_setup"))
+		UiSettings.perf_chosen = chosen_before
+	var keys_of := func() -> Array:
+		var out: Array = []
+		for r in UiSettings.rows():
+			out.append(str(r["key"]))
+		return out
+	UiData.set_feature("light_setup", false)
+	var hidden: bool = not (keys_of.call() as Array).has("performance")
+	UiData.set_feature("light_setup", true)
+	var ks: Array = keys_of.call()
+	var at: int = ks.find("performance")
+	var row: Dictionary = {}
+	for r in UiSettings.rows():
+		if str(r["key"]) == "performance":
+			row = r
+	UiSettings.perf_chosen = false
+	var plain: String = UiSettings.row_word(row, "light") if not row.is_empty() else ""
+	UiSettings.perf_chosen = true
+	var told: String = UiSettings.row_word(row, "light") if not row.is_empty() else ""
+	var auto_word: String = UiSettings.row_word(row, "auto") if not row.is_empty() else ""
+	UiSettings.perf_chosen = false
+	_ok(hidden and at > ks.find("vfx_quality") and at < ks.find("hud_sides") and not ks.has("performance_chosen") and str(row["label"]) == "Performance" and plain == "Light" and told == "Light (your choice)" and auto_word == "Auto" and str((row["o"] as Dictionary)["default"]) == "auto" and UiSettings.row_word(row, "standard") == "Standard", "light setup: the Performance row is not listed while Rendering's levers are off, and sits in Display after Effects quality as Auto, Standard, Light, reading Light (your choice) when the offer set it")
+	# The offer.
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var heard := {"opts": [], "shown": 0, "declined": 0, "closed": []}
+	hud.option_changed.connect(func(k, v) -> void: (heard["opts"] as Array).append([k, v]))
+	hud.perf_offer_shown.connect(func() -> void: heard["shown"] = int(heard["shown"]) + 1)
+	hud.perf_offer_declined.connect(func() -> void: heard["declined"] = int(heard["declined"]) + 1)
+	hud.pause_menu_closed.connect(func(why: String) -> void: (heard["closed"] as Array).append(why))
+	UiData.set_feature("light_setup", false)
+	var off: bool = not hud.offer_light(true) and not hud.is_pause_menu_open()
+	UiData.set_feature("light_setup", true)
+	var not_quiet: bool = not hud.offer_light(false) and not hud.is_pause_menu_open()
+	hud.show_settings()
+	var in_settings: bool = not hud.offer_light(true)
+	hud._set_open = false
+	hud.set_option("performance", "light")
+	var has_light: bool = not hud.offer_light(true)
+	hud.set_option("performance", "auto")
+	hud.set_option("performance_chosen", false)
+	(heard["opts"] as Array).clear()
+	_ok(off and not_quiet and in_settings and has_light and int(heard["shown"]) == 0, "light setup: no offer with the levers off, at a moment the host says is not quiet, while Settings is open, or to a player who has Light")
+	var shown: bool = hud.offer_light(true)
+	var ids: Array = hud._pm_ids()
+	var plan: Dictionary = hud.pause_menu_plan()
+	var labels := PackedStringArray()
+	for it in plan["items"]:
+		labels.append(str((it as Dictionary)["label"]))
+	var title_ok: bool = str(plan["title"]).contains("This computer is running the game slowly. Use the Light setup?") or " ".join(PackedStringArray(plan.get("title_lines", PackedStringArray()))).contains("running the game slowly")
+	_ok(shown and int(heard["shown"]) == 1 and ids == ["light_yes", "light_no"] and hud.pause_menu_focus() == 1 and labels == PackedStringArray(["Yes", "Not now"]) and title_ok, "light setup: the offer is the pause card's question, Yes and Not now, with the focus on Not now (%s)" % ", ".join(labels))
+	hud.pause_menu_action("accept")   # a stray press says no
+	_ok(int(heard["declined"]) == 1 and not hud.is_pause_menu_open() and str(hud.opts["performance"]) == "auto" and (heard["closed"] as Array) == ["resume"] and (heard["opts"] as Array).is_empty(), "light setup: Not now (even a stray press) asks nothing more, changes nothing and closes the card the offer opened (%d %s %s %s %s)" % [int(heard["declined"]), str(hud.is_pause_menu_open()), str(hud.opts["performance"]), str(heard["closed"]), str(heard["opts"])])
+	hud.offer_light(true)
+	hud.pause_menu_action("back")
+	var back_declines: bool = int(heard["declined"]) == 2 and not hud.is_pause_menu_open()
+	hud.offer_light(true)
+	hud.pause_menu_action("up")
+	hud.pause_menu_action("accept")   # Yes
+	var yes: Array = heard["opts"]
+	UiSettings.perf_chosen = bool(hud.opts["performance_chosen"])
+	var word_now: String = UiSettings.row_word(row, str(hud.opts["performance"]))
+	_ok(back_declines and yes == [["performance", "light"], ["performance_chosen", true]] and not hud.is_pause_menu_open() and word_now == "Light (your choice)", "light setup: Back is Not now; Yes sets Light and that it was chosen for the player, and the row says so (%s %s %s %s)" % [str(back_declines), str(yes), str(hud.is_pause_menu_open()), word_now])
+	hud.set_option("performance", "standard")
+	var cleared: bool = not bool(hud.opts["performance_chosen"]) and not UiSettings.perf_chosen
+	hud.set_option("performance", "auto")
+	# At the results: the card is already up, so the offer sits on it and Yes or No hands it back.
+	hud.show_pause_menu(true)
+	var on_results: bool = hud.offer_light(true) and hud._pm_light and not hud._pm_light_own
+	hud.pause_menu_choose("light_no")
+	var back_to_card: bool = hud.is_pause_menu_open() and not hud._pm_light and hud.pause_menu_focus() == 0
+	_ok(cleared and on_results and back_to_card, "light setup: a pick of the row by hand clears chosen-for-you; at the results the offer sits on the card that is there and hands it back")
+	var fits := true
+	for size in [Vector2(854, 480), Vector2(1280, 720), Vector2(1920, 1080)]:
+		var hh: UiHud = await _lan_hud(size)
+		hh.offer_light(true)
+		fits = fits and bool(hh.pause_menu_plan()["fits"])
+		hh.queue_free()
+	_ok(fits, "light setup: the offer fits the card at 854x480, 1280x720 and 1920x1080")
+	hud.queue_free()
+	await process_frame
+	restore.call()
+
+
+## The partner inset's UI pieces (rulings 2026-12-20 section 8; docs/ui/partner-inset.md): the four-way setting beside Panel cut-ins, the captions, the name plate and the Up chip, and How to play's line. All behind Camera's switch.
+func _partner_inset_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var name_before: String = UiData.name_mode
+	var here_before: bool = UiSettings.partner_here
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var view_before = sw.get("partnerView", false)
+	var restore := func() -> void:
+		for k in ["partner_inset", "forms_live"]:
+			UiData.set_feature(k, held.get(k))
+		UiData.set_name_mode(name_before)
+		UiSettings.partner_here = here_before
+		sw["partnerView"] = view_before
+		SimInputData.timing["switches"] = sw
+		SimInputData.clear_overrides()
+		SimInputData.invalidate()
+	# The setting: not listed while the switch is off or with no partner; listed after Panel cut-ins when both hold.
+	var row_of := func() -> Array:
+		var rows: Array = UiSettings.rows()
+		var at := -1
+		for i in range(rows.size()):
+			if str(rows[i]["key"]) == "partner_inset":
+				at = i
+		return [at, rows]
+	UiData.set_feature("partner_inset", false)
+	UiSettings.partner_here = true
+	var off_switch: bool = int(row_of.call()[0]) < 0
+	UiData.set_feature("partner_inset", true)
+	UiSettings.partner_here = false
+	var no_partner: bool = int(row_of.call()[0]) < 0
+	UiSettings.partner_here = true
+	var got: Array = row_of.call()
+	var at: int = int(got[0])
+	var rows: Array = got[1]
+	var row: Dictionary = rows[at] if at >= 0 else {}
+	var words := PackedStringArray()
+	for v in ["all", "big", "stakes", "off"]:
+		words.append(UiSettings.row_word(row, v) if at >= 0 else "")
+	_ok(off_switch and no_partner and at > 0 and str(rows[at - 1]["key"]) == "camera_panels" and str(row["label"]) == "Partner inset" and words == PackedStringArray(["All", "Big moments", "Stakes only", "Off"]) and str((row["o"] as Dictionary)["default"]) == "all", "partner inset: the setting is not listed while Camera's switch is off or this picture has no partner, and sits after Panel cut-ins as All, Big moments, Stakes only, Off (%s)" % ", ".join(words))
+	_ok(str(row.get("help", "")).contains("calmer one wins") and str(row.get("help", "")).contains("Panel cut-ins"), "partner inset: the help says Panel cut-ins comes first and the calmer one wins")
+	# The partner of a picture: the other seat of a network match in a Pile-On, else none.
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud.lan_link = _OnlineLink.new()
+	UiData.set_name_mode("horde")
+	var lone: int = hud.partner_slot()
+	hud.lan.in_match = true
+	var net: int = hud.partner_slot()
+	UiData.set_name_mode("")
+	var duel: int = hud.partner_slot()
+	UiData.set_name_mode("horde")
+	hud.partner_fn = func() -> int: return -1
+	var local_split: int = hud.partner_slot()
+	hud.partner_fn = Callable()
+	_ok(lone == -1 and net == 1 and duel == -1 and local_split == -1, "partner inset: the partner is the other seat of a network Pile-On, and nobody in local play or a duel (%d %d %d %d)" % [lone, net, duel, local_split])
+	# Captions: Audio's two classes, the partner named from the cue's group, up for 3 s, the knock-out not said twice.
+	hud.set_option("edge_captions", true)
+	hud.hub.setup_fighters(["protagonist", "anti_hero"], ["Grist", "Loupe"])
+	var stakes: Dictionary = UiSoundCaptions.rule_for(_snd_cue("inset.stakes", "inset.stakes"))
+	var awesome: Dictionary = UiSoundCaptions.rule_for(_snd_cue("inset.awesome", "inset.awesome"))
+	_ok(UiSoundCaptions.words(stakes, "Loupe", 0) == "Loupe: needs you" and UiSoundCaptions.words(awesome, "Loupe", 0) == "Loupe: big moment" and float(stakes.get("secs", 0.0)) >= 3.0 and float(awesome.get("secs", 0.0)) >= 3.0 and bool(stakes.get("who", false)) and bool(awesome.get("who", false)), "partner inset: the captions say {name}: needs you and {name}: big moment, each up for at least 3 s")
+	var cue := func(cls: String, grp: String) -> AudioCues.Cue:
+		var c: AudioCues.Cue = _snd_cue(cls, cls, 0.0)   # heard at the listener, not at the partner
+		c.group = grp
+		return c
+	var down_at := func() -> AudioCues.Cue: return _snd_cue("horde.down", "horde.down", 900.0)   # the knock-out is at the partner
+	hud.hub.sounds.clear()
+	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
+	var named: String = " ".join(hud.hub.sounds.texts())
+	hud.hub.sounds.advance(2.9)
+	var still_up: bool = not hud.hub.sounds.texts().is_empty()
+	hud.hub.sounds.advance(0.2)
+	var gone: bool = hud.hub.sounds.texts().is_empty()
+	hud.hub.sounds.clear()
+	hud.sound_captions([down_at.call()], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
+	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
+	var down_first: String = " ".join(hud.hub.sounds.texts())
+	hud.hub.sounds.clear()
+	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
+	hud.sound_captions([down_at.call()], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
+	var inset_first: String = " ".join(hud.hub.sounds.texts())
+	_ok(named == "Loupe: needs you" and still_up and gone and down_first == "Loupe: down" and inset_first == "Loupe: down", "partner inset: the caption names the partner the cue is about, holds 3 s, and a knock-out is said once, in either order (%s | %s | %s)" % [named, down_first, inset_first])
+	# The frame: the plate and the Up chip, from the strip's own frame, at every size and text size.
+	var frame_for := func(vw: float, vh: float, end: int) -> Dictionary:
+		var ph: float = vh * CamParams.PANEL_H
+		var pw: float = vw * CamParams.PANEL_W
+		var slant: float = ph * CamParams.PANEL_SLANT
+		var wb: float = pw + slant
+		return {"kind": "partner", "open": 1.0, "rect": Rect2((vw - wb) * 0.5, vh * CamParams.PANEL_BOTTOM_Y, wb, ph), "slant": slant, "partner_slot": 1, "slot": 1, "moment": "stakes", "up_hold": false, "end": end}
+	var mult_before: float = UiText.size_mult
+	var bad := PackedStringArray()
+	for size in [Vector2(854, 480), Vector2(1280, 720), Vector2(1920, 1080)]:
+		for mult in [1.0, 1.25, 1.5]:
+			UiText.size_mult = mult
+			for end in [-1, 1]:
+				for nm in ["Loupe", "Empress Orza"]:
+					var f: Dictionary = frame_for.call(size.x, size.y, end)
+					var sc: float = size.y / 720.0
+					var fs: int = maxi(UiPartnerInset.MIN_FS, UiText.px(15.0, sc))
+					var pl: Dictionary = UiPartnerInset.plan(f, nm, sc, float(fs), "Up")
+					var plate: Rect2 = pl["plate"]
+					var chip: Rect2 = pl["chip"]
+					var r: Rect2 = f["rect"]
+					if not bool(pl["fits"]) or int(pl["fs"]) < 14 or plate.size.x < UiText.width(nm, int(pl["fs"])) or not r.encloses(plate) or not r.encloses(chip) or plate.intersects(chip) or (end < 0) != (plate.get_center().x < r.get_center().x):
+						bad.append("%dx%d x%.2f end %d %s" % [int(size.x), int(size.y), mult, end, nm])
+	UiText.size_mult = mult_before
+	_ok(bad.is_empty(), "partner inset: the name plate is at least 14 px, never cut, and with the Up chip sits inside the strip at its partner's end at every size and Text size, clear of the middle (%s)" % ", ".join(bad.slice(0, 3)))
+	# Shown only with the strip fully open and the right kind; the HUD reads Camera's frame and writes nothing to the sim.
+	var good: Dictionary = frame_for.call(1280.0, 720.0, 1)
+	var half: Dictionary = good.duplicate()
+	half["open"] = 0.5
+	var other: Dictionary = good.duplicate()
+	other["kind"] = "double"
+	_ok(UiPartnerInset.shown(good) and not UiPartnerInset.shown(half) and not UiPartnerInset.shown(other) and not UiPartnerInset.shown({}) and UiPartnerInset.sig(half, "x", 1, false, true, 1.0) == null, "partner inset: the plate is there when the strip is fully open and is a partner's, with no fade")
+	hud.inset_fn = func() -> Dictionary: return good
+	UiData.set_feature("partner_inset", false)
+	var f_off: bool = hud._inset_frame().is_empty()
+	UiData.set_feature("partner_inset", true)
+	var f_on: bool = not hud._inset_frame().is_empty()
+	hud.set_option("partner_inset", "off")
+	var f_setting: bool = hud._inset_frame().is_empty()
+	hud.set_option("partner_inset", "all")
+	hud.set_option("camera_panels", "off")
+	var f_panels: bool = hud._inset_frame().is_empty()
+	hud.set_option("camera_panels", "full")
+	hud.set_option("partner_inset", "stakes")
+	var f_stakes: bool = not hud._inset_frame().is_empty()   # which kinds open is Camera's; the plate follows the strip
+	hud.set_option("partner_inset", "all")
+	_ok(f_off and f_on and f_setting and f_panels and f_stakes, "partner inset: no plate with Camera's switch off, the setting Off or Panel cut-ins Off; otherwise it follows the strip")
+	# The Up chip is a hint: not drawn with hints off, and it is the player's own binding.
+	sw["partnerView"] = true
+	SimInputData.timing["switches"] = sw
+	SimInputData.clear_overrides()
+	SimInputData.invalidate()
+	hud.set_option("show_prompts", false)
+	var off_hints: bool = hud._inset_specs(0).is_empty()
+	hud.set_option("show_prompts", true)
+	var m0: UiFighterModel = hud.hub.models[0]
+	var want: Array = UiGlyphs.group_specs(["partner_view"], m0.device if m0.device != "" else "kbd", 0, "neutral", UiHints.preset_id(m0, hud._o()))
+	_ok(off_hints and hud._inset_specs(0) == want, "partner inset: the Up chip shows the player's own binding, and not with hints off")
+	# How to play: one line, with the layout's own glyph, only where the strip can open.
+	var line_in := func() -> bool:
+		var pl: Dictionary = UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena")
+		for rec in pl["items"]:
+			if str((rec["item"] as Dictionary).get("action", "")) == "partner_view":
+				return true
+		return false
+	UiData.set_feature("partner_inset", false)
+	UiSettings.partner_here = true
+	var l_off: bool = line_in.call()
+	UiData.set_feature("partner_inset", true)
+	UiSettings.partner_here = false
+	var l_alone: bool = line_in.call()
+	UiSettings.partner_here = true
+	var l_on: bool = line_in.call()
+	_ok(not l_off and not l_alone and l_on, "partner inset: How to play has the Up line only with Camera's switch on and a partner (%s %s %s)" % [str(l_off), str(l_alone), str(l_on)])
+	hud.queue_free()
+	await process_frame
+	restore.call()
+
+
+## Play online (docs/ui/online-cards.md; Legal RL-423): its row only where the copy can, the privacy lines before anything is sent, a code copied and pasted and never typed or kept.
+func _online_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiPrefs.path = "user://ui_prefs_test_online.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("aura_pick", false)
+	var made := "ABCDE0FGHJ1KMNPQ2RSTVW3XYZ45".repeat(4)   # 112 letters of the code's alphabet, made up
+	var groups: String = UiLanFlow.grouped(made)
+	var has_row := func(id: String) -> bool:
+		return UiModes.modes().any(func(m): return str(m["id"]) == id)
+	var words := func(h: UiHud) -> String:
+		var out := ""
+		for ln in h.lan.view()["lines"]:
+			out += str(ln["t"]) + " | "
+		return out
+	# The row.
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var lan_only := _LanLink.new()
+	hud.lan_link = lan_only
+	var none: bool = not has_row.call("online")
+	var no_add_on := _OnlineLink.new()
+	no_add_on.able = false
+	hud.lan_link = no_add_on
+	none = none and not has_row.call("online")
+	var link := _OnlineLink.new()
+	hud.lan_link = link
+	UiData.set_feature("testers_package", true)
+	var friend: bool = has_row.call("online") and not has_row.call("lan")
+	UiData.set_feature("testers_package", false)
+	_ok(none and friend and has_row.call("online") and has_row.call("lan") and groups.split(" ").size() == 23 and groups.replace(" ", "") == made, "online: the row is there only where the link can play online; a testers' copy shows it and not the network row")
+	# The first card.
+	var clip := {"text": "", "wrote": []}
+	hud.clip_read = func() -> String: return str(clip["text"])
+	hud.clip_write = func(t: String) -> void: (clip["wrote"] as Array).append(t)
+	hud.show_start_menu(false)
+	_lan_row(hud, "online")
+	var law: String = FileAccess.get_file_as_string("res://docs/legal/online-play-terms.md")
+	var privacy: String = UiLanFlow.word("online_privacy")
+	var p0: Dictionary = hud.menu_plan()
+	_ok(hud.lan.card == "on0" and hud._menu_rows() == ["host", "join", "back"] and link.calls.is_empty() and words.call(hud).contains(privacy) and (law == "" or law.contains("> " + privacy)) and str(hud.lan.view()["title"]) == "Play online" and UiData.rf_net_lock and bool(hud.opts["reduce_flashing"]) and bool(p0["fits"]), "online: its first card shows Legal's privacy lines word for word over Host and Join, with Reduce flashing held on and nothing asked of the link")
+	# Host.
+	_lan_row(hud, "host")
+	var setup: bool = hud._menu_page == UiMenu.PAGE_SETUP
+	_lan_row(hud, "start")
+	var sent: Array = link.calls.filter(func(c): return c[0] == "host")
+	_ok(setup and sent.size() == 1 and bool((sent[0][1] as Dictionary).get("online", false)) and hud.lan.card == "onmaking", "online: Host goes by the setup page and asks the link for an online game")
+	hud.net_state({"state": "online_making"})
+	hud.net_state({"state": "online_host_code", "code": made})
+	var shown: bool = hud.lan.card == "onhost" and words.call(hud).contains(groups) and words.call(hud).contains("right away in a private message") and hud._menu_rows() == ["copy", "paste", "cancel"]
+	_lan_row(hud, "copy")
+	var copied: bool = clip["wrote"] == [made] and words.call(hud).contains("Copied.")
+	hud.net_state({"state": "host_waiting", "code": "", "progress": 40})
+	_ok(shown and copied and hud.lan.card == "onhost", "online: the host's code is shown in groups of five and copied as one line, and stays while the match builds")
+	clip["text"] = "not a code"
+	link.good = "THE-REPLY"
+	var refused := true
+	for why in ["code_bad", "code_kind", "version", "code_old"]:
+		link.why = why
+		_lan_row(hud, "paste")
+		refused = refused and hud.lan.card == "onhost" and words.call(hud).contains(UiLanFlow.refusal(why)) and UiLanFlow.refusal(why) != ""
+	clip["text"] = "  THE-REPLY \n"
+	var ev := InputEventKey.new()
+	ev.keycode = KEY_V
+	ev.ctrl_pressed = true
+	ev.pressed = true
+	hud._unhandled_input(ev)
+	_ok(refused and link.count("reply") == 5 and link.calls.back() == ["reply", "THE-REPLY"] and hud.lan.paste_line == "", "online: a paste that isn't taken leaves the card and says why, each of the four ways; Ctrl+V pastes, spaces trimmed")
+	hud.net_state({"state": "online_connecting"})
+	var connecting: bool = hud.lan.card == "onconnect" and hud.lan.code == ""
+	hud.net_state({"state": "failed", "reason": "no_route"})
+	var fail: String = words.call(hud)
+	_ok(connecting and fail.contains("friend's computer") and fail.contains("send the codes right away") and fail.contains("may be blocking it") and fail.contains("Play over a network") and not fail.contains("PC"), "online: connecting, then a failure in its own words, naming the home network's way where the copy has it (%s)" % fail)
+	_lan_row(hud, "back")
+	_ok(hud.lan.card == "on0" and hud.lan.online, "online: Back from a failure is the first online card again")
+	# Join.
+	_lan_row(hud, "join")
+	var box: bool = hud.lan.card == "onpaste" and hud._menu_rows() == ["paste", "cancel"] and link.calls.back() == ["find", {"online": true}]
+	link.good = made
+	link.why = "code_kind"
+	clip["text"] = "x"
+	_lan_row(hud, "paste")
+	var bad_line: bool = words.call(hud).contains("each of you pastes the other's")
+	clip["text"] = made
+	_lan_row(hud, "paste")
+	hud.net_state({"state": "online_join_reply", "code": made})
+	_lan_row(hud, "copy")
+	_ok(box and bad_line and hud.lan.card == "onreply" and words.call(hud).contains(groups) and (clip["wrote"] as Array).back() == made, "online: Join is a paste, then the reply to copy and send back")
+	var record: String = JSON.stringify(hud.match_record()) + JSON.stringify(hud.feedback_context()) + FileAccess.get_file_as_string(UiPrefs.path)
+	_ok(not record.contains(made) and not record.contains(made.substr(0, 20)), "online: the code is in no match record, report or saved file")
+	_lan_row(hud, "cancel")
+	var left: int = link.count("leave")
+	_lan_row(hud, "back")
+	_ok(hud._menu_page != "lan" and link.count("leave") == left + 1 and not UiData.rf_net_lock and hud.lan.code == "", "online: leaving the screens closes it all and gives Reduce flashing back")
+	# The end of a match and the other failures say "computer".
+	hud.lan.online = true
+	var pcs: Array = []
+	for r in ["no_webrtc", "no_internet", "no_route", "version", "files", "world", "slow", "lost"]:
+		hud.lan.card = "failed"
+		hud.lan.reason = r
+		var t: String = words.call(hud)
+		if t.contains(" PC") or t.contains("prompt."):
+			pcs.append(r)
+	hud.lan.card = "out"
+	if words.call(hud).contains(" PC"):
+		pcs.append("out")
+	_ok(pcs.is_empty(), "online: every failure and end line says computer, not PC (%s)" % str(pcs))
+	hud.lan.online = false
+	hud.lan.card = "failed"
+	hud.lan.reason = "version"
+	_ok(words.call(hud).contains("PCs"), "online: the network screens keep their own words")
+	hud.queue_free()
+	await process_frame
+	# Every card fits.
+	var crowded: Array = []
+	for size in [Vector2(1920, 1080), Vector2(1280, 800), Vector2(1280, 720), Vector2(1024, 576), Vector2(854, 480)]:
+		var h: UiHud = await _lan_hud(size)
+		h.lan_link = _OnlineLink.new()
+		h.show_start_menu(false)
+		h._lan_open(true)
+		for c in ["on0", "onpaste", "onhost", "onreply", "onconnect", "failed"]:
+			h.lan.card = c
+			h.lan.code = made + made.substr(0, 19)   # 131 letters, the longest measured
+			h.lan.reason = "no_route"
+			h.lan.paste_line = UiLanFlow.refusal("code_old") if c == "onhost" else ""
+			h._menu_go("lan", 0)
+			var pl: Dictionary = h.menu_plan()
+			if not bool(pl["fits"]) or not Rect2(Vector2.ZERO, size).encloses(pl["card_rect"]):
+				crowded.append("%dx%d %s" % [int(size.x), int(size.y), c])
+		h.queue_free()
+		await process_frame
+	_ok(crowded.is_empty(), "online: every card fits from 854x480 to 1920x1080, with the longest code (%s)" % str(crowded))
+	for k in ["menu_modes", "menus_rail", "aura_pick", "testers_package"]:
+		UiData.set_feature(k, held.get(k))
+	UiModes.lan_ready = false
+	UiModes.online_ready = false
+	UiData.rf_net_lock = false
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
 
 
 func _lan_card_rules() -> void:
@@ -6771,12 +7776,12 @@ func _remap_every_layout() -> void:
 				captures += 1
 		opened += 1
 		hud.hide_remap()
-	_ok(opened == 5 and no_escape.is_empty() and captures >= 40, "remap every layout: all %d layouts open, list Escape (%s without) and start a capture on every row they can change (%d)" % [opened, no_escape, captures])
-	var esc := {"arena": ["pad:r3"], "simple-pad": ["pad:r3"], "kb-solo": ["kb:KeyC"], "kb-shared-p1": ["kb:KeyX"], "kb-shared-p2": ["kb:Quote"]}
+	_ok(opened == 5 and no_escape.size() == 5 and captures >= 40, "remap every layout: all %d layouts open, list no Escape (%s without) and start a capture on every row they can change (%d)" % [opened, no_escape, captures])
+	var esc := {"arena": [], "simple-pad": [], "kb-solo": [], "kb-shared-p1": [], "kb-shared-p2": []}
 	var esc_ok := true
 	for id in esc:
 		esc_ok = esc_ok and _binding_controls(SimInputData.preset(id), "escape") == esc[id]
-	_ok(esc_ok, "remap every layout: Escape is R3 on the pads and C, X and Quote on the keyboards")
+	_ok(esc_ok, "remap every layout: no pad or key is Escape (getting away is holding dodge and flying off)")
 	var tf := {"simple-pad": ["pad:rb"]}
 	var tf_ok := true
 	for id in tf:
@@ -7332,7 +8337,7 @@ func _key_help_rules() -> void:
 	m.stance_kind = 0
 	var order_of := func(preset: String) -> Array:
 		return UiHints.rows(m, preset).map(func(r): return (r["acts"] as Array)[0])
-	_ok(order_of.call("arena") == ["move", "light", "heavy", "context", "signature", "guard", "mode", "power", "dodge", "power", "escape"], "legend: the rows run Fly, X Y A B, the four stance buttons, the Specials row (until the charging stance is live) and Escape")
+	_ok(order_of.call("arena") == ["move", "light", "heavy", "context", "signature", "guard", "mode", "power", "dodge", "power"], "legend: the rows run Fly, X Y A B, the four stance buttons and the Specials row (until the charging stance is live), and no Escape")
 	var hold_words := func(energy: String) -> Array:
 		var out: Array = []
 		for r in UiHints.rows(m, "arena", energy):
@@ -7357,7 +8362,7 @@ func _key_help_rules() -> void:
 			held_rows.append((r["acts"] as Array)[0])
 	_ok(held_rows == ["guard"], "legend: the row of the stance held now is marked")
 	m.stance_kind = 0
-	_ok(UiHints.rows(m, "simple-pad").size() == 8 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Light (hold: heavy)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
+	_ok(UiHints.rows(m, "simple-pad").size() == 7 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Light (hold: heavy)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
 	var tf_rows: int = UiHints.rows(m, "arena").size()
 	m.avail["transform"] = true
 	_ok(UiHints.rows(m, "arena").size() == tf_rows + 1 and (UiHints.rows(m, "arena").back()["acts"] as Array)[0] == "transform", "legend: Transform is the last row, and only while a form is ready")
@@ -7928,11 +8933,11 @@ func _hints_rules() -> void:
 	_ok(UiHints.visible_alpha(m, "always", true, 0.0) == 0.0, "hints: an AI fighter never gets a legend")
 	m.ai = false
 	var rows0: Array = UiHints.rows(m, "kb-solo")
-	_ok(rows0.size() == 11, "hints: eleven rows at first on a keyboard (fly, the four face buttons, the four stance buttons, specials, escape)")
+	_ok(rows0.size() == 10, "hints: ten rows at first on a keyboard (fly, the four face buttons, the four stance buttons, specials)")
 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": true})
-	_ok(UiHints.rows(m, "kb-solo").size() == 12, "hints: Transform joins the legend only while a form is ready")
-	_ok(UiHints.rows(m, "no_such_scheme").size() == UiHints.rows(m, "today").size() and UiHints.rows(m, "today").size() == 12, "hints: an unknown scheme falls back to today (a layout is looked up by its own id)")
-	_ok(UiHints.rows(m, "simple-pad").size() == 9 and UiHints.rows(m, "arena").size() == 12, "hints: Simple's legend is shorter (no heavy, mode or specials) and Arena shows every row")
+	_ok(UiHints.rows(m, "kb-solo").size() == 11, "hints: Transform joins the legend only while a form is ready")
+	_ok(UiHints.rows(m, "no_such_scheme").size() == UiHints.rows(m, "today").size() and UiHints.rows(m, "today").size() == 11, "hints: an unknown scheme falls back to today (a layout is looked up by its own id)")
+	_ok(UiHints.rows(m, "simple-pad").size() == 8 and UiHints.rows(m, "arena").size() == 11, "hints: Simple's legend is shorter (no heavy, mode or specials) and Arena shows every row")
 	hub.consume({"type": "availability", "actor": 0, "action": "transform", "available": false})
 	var pid := func(dev: String, slot: int, o: Dictionary) -> String:
 		var mm := UiFighterModel.new()
@@ -8791,7 +9796,7 @@ func _remap_rules() -> void:
 		for e in UiRemapModel.entries(SimInputData.preset(id)):
 			out.append(e["id"])
 		return out
-	_ok(ids.call("kb-solo") == ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape", "transform"] and ids.call("arena") == ["light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape"] and ids.call("simple-pad") == ["light", "signature", "guard", "dodge", "power", "context", "escape", "transform"], "remap: a keyboard lists Fly (four keys) and every action, a pad its single-control actions")
+	_ok(ids.call("kb-solo") == ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "transform"] and ids.call("arena") == ["light", "heavy", "signature", "guard", "dodge", "power", "mode", "context"] and ids.call("simple-pad") == ["light", "signature", "guard", "dodge", "power", "context", "transform"], "remap: a keyboard lists Fly (four keys) and every action, a pad its single-control actions")
 	var fixed_ids := func(id: String) -> Array:
 		var out: Array = []
 		for r in UiRemapModel.rows(SimInputData.preset(id)):
@@ -8932,7 +9937,7 @@ func _remap_rules() -> void:
 	hud._unhandled_input(key.call(KEY_1))
 	_ok(str(hud.remap_plan()["status"]) == "Pick four different keys." and hud.remap_mode() == "capture", "remap keys: the same key twice is refused and the wait goes on")
 	hud._unhandled_input(key.call(KEY_L))
-	_ok(str(hud.remap_plan()["status"]) == "L is already Signature. Pick another." and (hud.remap_plan()["confirm_labels"] as Array) == ["CANCEL"], "remap keys: another action's key is named, and there is no swap for a Fly key")
+	_ok(str(hud.remap_plan()["status"]) == "L is already Big blow. Pick another." and (hud.remap_plan()["confirm_labels"] as Array) == ["CANCEL"], "remap keys: another action's key is named, and there is no swap for a Fly key")
 	var before_n: int = got["changes"].size()
 	for k in [KEY_2, KEY_3, KEY_4]:
 		hud._unhandled_input(key.call(k))
@@ -8977,9 +9982,14 @@ func _remap_rules() -> void:
 	var pl_fx: Dictionary = hud.remap_plan()
 	var fx_rec: Dictionary = (pl_fx["rows"] as Array)[hud._rm_row_index("transform@fixed0")]
 	_ok(fixed_rows == 2 and fixed_off and UiSettings.hit(pl_fx, (fx_rec["rect"] as Rect2).get_center()).get("part", "") == "off", "remap pad: the stick and the trigger chord are greyed rows that cannot be captured")
-	hud._rm_focus = idx.call("escape")
+	var last_on := -1
+	var rm_rows: Array = hud._rm_rows()
+	for k in range(rm_rows.size()):
+		if rm_rows[k]["kind"] == UiSettings.BIND and bool(rm_rows[k]["enabled"]):
+			last_on = k
+	hud._rm_focus = last_on
 	hud._unhandled_input(pad.call(JOY_BUTTON_DPAD_DOWN))
-	_ok(hud.remap_plan()["focus"] == hud._rm_rows().size() - 1, "remap pad: the focus skips the greyed rows (Down from Escape goes to Reset)")
+	_ok(hud.remap_plan()["focus"] == hud._rm_rows().size() - 1, "remap pad: the focus skips the greyed rows (Down from the last row a player can change goes to Reset)")
 	hud._rm_focus = idx.call("light")
 	hud._unhandled_input(pad.call(JOY_BUTTON_DPAD_DOWN))
 	_ok(hud.remap_layout() == "arena" and hud.remap_plan()["focus"] == idx.call("heavy"), "remap pad: the D-pad moves the focus")
@@ -9644,13 +10654,26 @@ func _three_strength_rules() -> void:
 		var enrg: Dictionary = labels_of.call(2, preset)
 		if mart.get("light") != ["Light", false] or mart.get("heavy") != ["Medium", false] or mart.get("signature") != ["Heavy", false] or mart.get("context") != ["Action", true]:
 			bad.append("%s martial %s" % [preset, str(mart)])
-		if not mart.has("power,signature") or mart["power,signature"] != ["Signature (hold)", false]:
+		if mart.has("power,signature") or chrg.has("power,signature") or enrg.has("power,signature"):
 			bad.append("%s chord row %s" % [preset, str(mart.keys())])
-		if chrg.get("light") != ["Light", true] or chrg.get("heavy") != ["Medium", true] or chrg.get("context") != ["Action", true] or chrg.get("signature") != ["Signature (hold)", false] or chrg.has("power,signature"):
+		if chrg.get("light") != ["Light", true] or chrg.get("heavy") != ["Medium", true] or chrg.get("context") != ["Action", true] or chrg.get("signature") != ["Heavy", false]:
 			bad.append("%s charging %s" % [preset, str(chrg)])
 		if enrg.get("signature") == null or str(enrg["signature"][0]) != "Driver" or str(enrg["light"][0]) != "Bolts":
 			bad.append("%s energy %s" % [preset, str(enrg)])
-	_ok(bad.is_empty(), "three strengths: the legend on Arena, the solo keyboard and the shared keyboard reads Light, Medium, Heavy, with Context greyed (martial), a Signature (hold) chord row, and under the power button Light, Medium and Context greyed with B as the signature; the energy stance keeps its own words %s" % str(bad.slice(0, 2)))
+	_ok(bad.is_empty(), "three strengths: the legend on Arena, the solo keyboard and the shared keyboard reads Light, Medium, Heavy, with Context greyed (martial), no chord row for the signature (RT + B is the plain B), and under the power button Light, Medium and Context greyed with B still the Heavy; the energy stance keeps its own words %s" % str(bad.slice(0, 2)))
+	# The signature is a beam held to its top (Orb, 2026-11-01; Controls' sig-off-face): no line says RT + B, a chord, or calling it with a face button.
+	var said := PackedStringArray()
+	for k in ["three_sig_chord"]:
+		if UiData.has_term("prompt." + k):
+			said.append(k)
+	var guide := ""
+	for pg in (UiData.howto()["pages"] as Array):
+		for it in pg.get("items", []):
+			guide += " " + str((it as Dictionary).get("text", ""))
+	var plan: String = UiData.t("prompt.howto_plan_noforms")
+	_ok(said.is_empty() and not guide.contains("call your signature") and not plan.contains("call your signature") and guide.contains("to its top for your signature") and plan.contains("to its top for your signature") and not guide.contains("RT + B") and not plan.contains("RT + B"), "signature words: no Signature (hold) line and no calling it with a button; the guide and the plan say a beam held to its top (%s)" % ", ".join(said))
+	var remap_words: Dictionary = UiData.settings()["remap"]
+	_ok(str(remap_words["actions"]["signature"]) == "Big blow" and str(remap_words["helps"]["signature"]).contains("held to its top"), "signature words: the Controls page calls B the Big blow, as the legend does, and its help names the beam")
 	var simple: Dictionary = labels_of.call(0, "simple-pad")
 	_ok(simple.get("light") != null and str(simple["light"][0]) == "Attack (hold: stronger)" and not simple.has("power,signature"), "three strengths: Simple's one button reads Attack (hold: stronger) and has no chord row")
 	# Full touch words, the How to play and Remap words, the weight mark's third value.
@@ -14587,7 +15610,8 @@ func _menus_a1_rules() -> void:
 	var setup2: Array = UiMenu.rows_page("setup", cfg2, false, false)
 	_ok(setup1.slice(0, 4) == ["p1", "f1", "ai", "f2"] and setup2.slice(0, 4) == ["p1", "f1", "p2", "f2"] and setup1.back() == "back" and setup1[setup1.size() - 2] == "start" and setup1.size() == setup2.size(), "a1 menus: the setup's rows are Player 1, its fighter, the computer's level or Player 2, that fighter, the boxes, Start, Back; the two cases are the same length")
 	var mrows: Array = UiMenu.rows_page("modes", cfg1, false, false)
-	_ok(mrows.slice(0, UiModes.modes().size()) == ids.slice(0, UiModes.modes().size()) and mrows.has("quit") == UiPause.quit_listed() and UiMenu.rows_page("modes", cfg1, true, false).has("back"), "a1 menus: the list's rows are the modes from the data, then Back to the match mid-match and Quit")
+	var listed: Array = ids.filter(func(i): return i != "online" or UiModes.online_ready)   # Play online has no row in a copy that cannot
+	_ok(mrows.slice(0, UiModes.modes().size()) == listed.slice(0, UiModes.modes().size()) and mrows.has("quit") == UiPause.quit_listed() and UiMenu.rows_page("modes", cfg1, true, false).has("back"), "a1 menus: the list's rows are the modes from the data, then Back to the match mid-match and Quit")
 	# The HUD: opened as the game opens it, a pad alone.
 	UiPrefs.path = "user://ui_prefs_test_a1.json"
 	if FileAccess.file_exists(UiPrefs.path):
@@ -16284,6 +17308,152 @@ func _target_tap_row_rules() -> void:
 		UiPrefs.forget()
 	UiPrefs.path = prefs_before
 	UiData.set_feature("target_tap_live", tap_was)
+
+
+## The stick clicks' words and the Auto-target rows (docs/ui/target-clicks-ui.md; Controls' switches.targetClicks, dpadTaunts, partnerView).
+func _target_click_ui_rules() -> void:
+	SimInputData.ensure()
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var was: Dictionary = sw.duplicate()
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_clicks.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	var set_sw := func(on: bool) -> void:
+		for k in ["targetClicks", "dpadTaunts", "partnerView", "targetActions", "rightStick"]:
+			sw[k] = on
+		SimInputData.timing["switches"] = sw
+		SimInputData.clear_overrides()
+		SimInputData.invalidate()
+	var auto_rows := func() -> Array:
+		return UiSettings.rows().filter(func(r): return str(r["key"]).begins_with("auto_target"))
+	set_sw.call(false)
+	UiSettings.two_humans = true
+	UiSettings.lone_foe = false
+	var off_rows: Array = auto_rows.call()
+	set_sw.call(true)
+	var two_rows: Array = auto_rows.call()
+	UiSettings.two_humans = false
+	var one_rows: Array = auto_rows.call()
+	_ok(off_rows.is_empty() and two_rows.size() == 2 and one_rows.size() == 1 and str(one_rows[0]["label"]) == "Auto-target" and str(one_rows[0]["kind"]) == UiSettings.TOGGLE, "auto-target rows: none while the stick clicks are off; a toggle for player one with them on, and player two's while two people play")
+	var live: bool = bool(one_rows[0]["enabled"]) and UiSettings.value_word(one_rows[0], {}) == "On"
+	UiSettings.lone_foe = true
+	var grey: Array = auto_rows.call()
+	var rws: Array = UiSettings.rows()
+	var at := -1
+	for i in range(rws.size()):
+		if str(rws[i]["key"]) == "auto_target":
+			at = i
+	_ok(live and not bool(grey[0]["enabled"]) and UiSettings.value_word(grey[0], {}) == "One opponent" and not UiSettings.focusable(rws).has(at), "auto-target rows: On to begin with; greyed in a one-on-one, saying One opponent, and the focus skips it")
+	# At every size, with both players' rows greyed: the word sits clear of the label and each row's help fits the foot.
+	UiSettings.two_humans = true
+	var both: Array = UiSettings.rows()
+	var crowded: Array = []
+	for c in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(844, 390), 1.0], [Vector2(360, 640), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(750, 1334), 2.0]]:
+		var lay := UiLayout.new()
+		lay.dp = c[1]
+		lay.compute(c[0], false)
+		for i in range(both.size()):
+			if not str(both[i]["key"]).begins_with("auto_target"):
+				continue
+			var p: Dictionary = UiSettings.plan(c[0], lay.s, c[1], false, {"focus": i, "scroll": 0.0}, {})
+			for rec in p["rows"]:
+				if int(rec["idx"]) != i:
+					continue
+				var tm: float = (rec["ctl"]["tap"] as Rect2).size.y
+				var sw_r: Rect2 = rec["ctl"]["switch"]
+				var fs: int = int(p["fs_body"])
+				var left: float = sw_r.position.x - tm * 0.2 - UiText.width(str(rec["word"]), fs)
+				var label_end: float = 0.0
+				for ln in rec["label_lines"]:
+					label_end = maxf(label_end, float(rec["label_x"]) + UiText.width(str(ln), fs))
+				var stacked: bool = sw_r.get_center().y > float(rec["label_y"]) + float(rec["lbl_h"]) - UiText.ascent(fs)
+				if str(rec["word"]) != "One opponent" or left < (rec["rect"] as Rect2).position.x or (not stacked and left < label_end) or int(UiSettings.help_wrap(p)["max"]) > 0:
+					crowded.append("%dx%d %s" % [int(c[0].x), int(c[0].y), str(both[i]["key"])])
+	_ok(crowded.is_empty(), "auto-target rows: greyed, the word stays clear of the label and the help fits, at every size (%s)" % str(crowded.slice(0, 4)))
+	UiSettings.two_humans = false
+	UiSettings.lone_foe = false
+	# What the HUD says about the match, and the hub's own flips.
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	var heard: Array = []
+	hud.option_changed.connect(func(k: String, v) -> void:
+		if k.begins_with("auto_target"):
+			heard.append([k, v]))
+	var unknown: bool = not hud._lone_foe()
+	hud.set_many_foes(false)
+	var lone: bool = hud._lone_foe() or hud.is_start_menu_open()
+	hud.set_many_foes(true)
+	_ok(unknown and lone and not hud._lone_foe(), "auto-target rows: greyed only once a match says it has one opponent; a pack or two against two leaves them live")
+	var input := SimInputHub.new()
+	UiSimBridge.patch_input(hud, input)
+	hud.settings_set("auto_target", false)
+	UiSimBridge.patch_input(hud, input)
+	var pick_kept: bool = not bool(hud.opts.get("auto_target", true))
+	input.set_auto_target(false, 0)   # what the host does with the row
+	UiSimBridge.patch_input(hud, input)
+	input.set_auto_target(true, 0)    # both clicks, mid-match
+	input.set_auto_target(false, 1)
+	UiSimBridge.patch_input(hud, input)
+	_ok(pick_kept and bool(hud.opts.get("auto_target", false)) and not bool(hud.opts.get("auto_target_p2", true)) and heard == [["auto_target", false]], "auto-target rows: a pick is told to the host once and is not undone while the hub has not heard it; a flip by the clicks shows in that player's row and is not sent back (heard %s)" % str(heard))
+	hud.queue_free()
+	await process_frame
+	var hud2: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud2)
+	await process_frame
+	hud2.load_saved_options()
+	_ok(bool(hud2.opts.get("auto_target", false)) and not bool(hud2.opts.get("auto_target_p2", true)), "auto-target rows: what the clicks left is kept for the next run")
+	hud2.queue_free()
+	await process_frame
+	# Remap: every action the screen can list has a word and a line, and an empty row takes a control.
+	var w: Dictionary = UiSettings.data().get("remap", {})
+	var bare: Array = UiRemapModel.ORDER.filter(func(a): return a != "strike_key" and a != "brace_key" and (not (w.get("actions", {}) as Dictionary).has(a) or not (w.get("helps", {}) as Dictionary).has(a)))
+	_ok(bare.is_empty() and not UiRemapModel.ORDER.has("escape") and not (w.get("actions", {}) as Dictionary).has("escape"), "target words: every action the Remap screen lists has a name and a line, and Escape is gone (%s bare)" % str(bare))
+	var listed := func(id: String) -> Array:
+		return UiRemapModel.rows(UiRemapModel.preset(id)).map(func(r): return str(r["action"]))
+	var pad_rows: Array = listed.call("arena")
+	var kb_rows: Array = listed.call("kb-solo")
+	var want: Array = ["target_next", "target_nearest", "target_auto", "target_prev", "target_call", "taunt_1", "taunt_2", "taunt_3", "partner_view"]
+	var missing: Array = want.filter(func(a): return not pad_rows.has(a) or not kb_rows.has(a))
+	_ok(not pad_rows.has("target_partner") and not kb_rows.has("target_partner"), "target words: no Head for partner row until it is built")
+	_ok(missing.is_empty(), "target words: with the switches on the controller and the keyboard list the target actions, the taunts and the partner view (%s missing)" % str(missing))
+	var got: Dictionary = UiRemapModel.attempt("arena", "target_prev", "pad:l3", true)
+	var free: Dictionary = UiRemapModel.attempt("kb-solo", "taunt_1", "kb:Digit9")
+	_ok(str(got.get("status", "")) in ["ok", "conflict", "reserved"] and str(free.get("status", "")) == "ok", "target words: an empty row can be given a control without an error (%s, %s)" % [str(got.get("status", "")), str(free.get("status", ""))])
+	var keyed: String = UiKeyWords.setting_help("auto_target", "kb-solo", 0)
+	var keyed2: String = UiKeyWords.setting_help("auto_target_p2", "kb-shared-p2", 1)
+	_ok(keyed.contains("B switches it") and keyed2.contains("= switches theirs") and not keyed.contains("stick"), "target words: on a keyboard the row's help names the player's own key (%s | %s)" % [keyed, keyed2])
+	var legal_help := "On: the game picks your target when you have none. Off: it never does. You point at the enemy you want, or click it; when your target falls you have none until you pick another, and a tap with no target swings at the air; holding it flies at the enemy you face."
+	var pad_help: String = str(UiData.options()["auto_target"]["help"])
+	_ok(pad_help.begins_with(legal_help) and keyed.begins_with(legal_help) and pad_help.ends_with("Clicking both sticks switches it too.") and str(UiData.options()["auto_target"]["label"]) == "Auto-target", "target words: the Auto-target row's help is Legal's (RL-450), then how the clicks and the key switch it (%s)" % pad_help.substr(legal_help.length()))
+	var escape_rows := 0
+	for scheme in UiHints.data().get("schemes", {}).values():
+		for r in (scheme as Dictionary).get("rows", []):
+			escape_rows += 1 if str(r.get("action", "")) == "escape" else 0
+	var howto_old := 0
+	for pg in UiData._read("res://ui/data/howto.json").get("pages", []):
+		for it in (pg as Dictionary).get("items", []):
+			howto_old += 1 if str(it.get("action", "")) == "escape" or str(it.get("icon", "")) == "rh_vanish" else 0
+	for pg in UiData._read("res://ui/data/howto.json").get("pages", []):
+		for it in (pg as Dictionary).get("touch_items", []):
+			howto_old += 1 if str(it.get("text", "")).begins_with("Escape") else 0
+	_ok(escape_rows == 0 and howto_old == 0, "target words: no Escape row in the legend's data, and How to play names no Escape button and no vanish (%d, %d)" % [escape_rows, howto_old])
+	for k in ["targetClicks", "dpadTaunts", "partnerView", "targetActions", "rightStick"]:
+		if was.has(k):
+			sw[k] = was[k]
+		else:
+			sw.erase(k)
+	SimInputData.timing["switches"] = sw
+	SimInputData.clear_overrides()
+	SimInputData.invalidate()
+	UiSettings.two_humans = false
+	UiSettings.lone_foe = false
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	UiPrefs.path = prefs_before
 
 
 func _horde_target_words_rules() -> void:

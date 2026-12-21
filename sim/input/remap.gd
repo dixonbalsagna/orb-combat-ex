@@ -19,8 +19,14 @@ const REQUIRED_PAD_TOUCH: Array = ["pause"]
 const AXIS_ACTIONS: Array = ["move", "strike"]
 ## Actions a player may bind although the shipped preset leaves them unbound, by device (switches.rightStick on): the pad has no free control to give them by default, and
 ## a click of a stick is a hard-flick risk. `listing` shows each as a row with no controls, so the screen has a place to bind it: the strike BUTTON (the direction is the
-## left stick's, Accessibility's one-stick form), the brace button, and Escape (the single-control vanish).
-const OPTIONAL: Dictionary = {"pad": ["strike_key", "brace_key", "escape"]}
+## left stick's, Accessibility's one-stick form), and the brace button.
+const OPTIONAL: Dictionary = {"pad": ["strike_key", "brace_key"]}
+## Actions no control may carry any more: a player's saved binding of one is not brought back. Escape is movement now (hold dodge and fly away; rulings-2026-12-19 section 8.1).
+const RETIRED: Array = ["escape"]
+## With switches.targetClicks on, the target actions a pad preset leaves unbound (the D-pad is the taunts') are rows with no control, so a player can give them one.
+const TARGET_OPTIONAL: Array = ["target_prev", "target_next", "target_nearest", "target_call"]
+## Actions with no row on the screen, however they are bound: "Head for partner" is the parked partner flight, which is not built, so a row would bind nothing (Narrative, 2026-12-19). The record and the keys' data keep it.
+const HIDDEN: Array = ["target_partner"]
 ## The strike D-pad mirror is part of the layout (four fixed controls): shown, never rebound.
 const FIXED_AXIS: Array = ["strike_mirror"]
 
@@ -35,6 +41,8 @@ static func listing(preset: Dictionary) -> Array:
 		var layer = b.get("layer", null)
 		var key: String = "%s|%s" % [b["action"], str(layer)]
 		var idx: int = seen.get(key, 0)
+		if HIDDEN.has(str(b["action"])):
+			continue
 		var fixed: bool = not _remappable(b)
 		rows.append({"action": b["action"], "layer": layer, "index": 0 if fixed else idx, "controls": b["controls"].duplicate(), "fixed": fixed})
 		if not fixed:
@@ -47,6 +55,14 @@ static func listing(preset: Dictionary) -> Array:
 					bound = true
 			if not bound:
 				rows.append({"action": a, "layer": null, "index": 0, "controls": [], "fixed": false})
+	if SimInputData.target_clicks_on() and str(preset.get("device", "")) == "pad":
+		for a in TARGET_OPTIONAL:
+			var has: bool = false
+			for b in preset.get("bindings", []):
+				if str(b["action"]) == a and (b["controls"] as Array).size() == 1:
+					has = true
+			if not has:
+				rows.append({"action": a, "layer": null, "index": 0, "controls": [], "fixed": false})
 	return rows
 
 
@@ -57,7 +73,7 @@ static func controls_used(preset: Dictionary, layer: String = "") -> Dictionary:
 	var out: Dictionary = {}
 	for b in preset.get("bindings", []):
 		var l: String = str(b.get("layer", "")) if b.get("layer", null) != null else ""
-		if l != layer or not _remappable(b):
+		if l != layer or not _remappable(b) or HIDDEN.has(str(b["action"])):   # (a row nobody sees never makes a conflict)
 			continue
 		for c in b["controls"]:
 			out[c] = b["action"]
@@ -296,7 +312,7 @@ static func apply_overrides(preset: Dictionary, overrides: Array) -> Dictionary:
 	var groups: Dictionary = {}
 	for o in overrides:
 		var layer = o.get("layer", null)
-		if FIXED_ACTIONS.has(str(o["action"])) or layer != null:
+		if FIXED_ACTIONS.has(str(o["action"])) or RETIRED.has(str(o["action"])) or layer != null:
 			continue   # a layered row follows its base action; it is never edited on its own
 		var n_ctl: int = (o["controls"] as Array).size()
 		if AXIS_ACTIONS.has(str(o["action"])):

@@ -1,0 +1,884 @@
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -221,6 +221,30 @@
+     "power_hint": "[ĤÖĹĎ]",
+     "move": "[MÖVÉ]",
+     "move_hint": "[FĹÎÎÇĶ ŢÖÖ ĎÖÖĎĜÉÉ]",
++    "aura_tile": "[ÝÝöüŕ ááüŕá: {look}]",
++    "aura_title": "[ÝÝöüŕ ááüŕá]",
++    "aura_random": "[Ŕáñďöm]",
++    "aura_undo": "[Üñďö]",
++    "aura_done": "[Ďöñé]",
++    "aura_keep": "[Šáávéé ţĥííš ĺöööķ]",
++    "aura_cancel_keep": "[Çáñçéĺ]",
++    "aura_replace": "[ÅÅĺĺ 8 ááŕéé füüĺĺ. Pííçķ ööñéé ţöö ŕéépĺááçéé. ]",
++    "aura_kept": "[Šáávéď ĺöööķš]",
++    "aura_pattern": "[Pááţţéŕñ]",
++    "aura_colour": "[Çöĺöŕ]",
++    "aura_preview_note": "In a fight your aura shows when you charge or attack.",
++    "aura_sketch": "[Ŕööüüĝĥ pŕéévííééŵ. ÎÎñ áá fííĝĥţ ýýööüüŕ ááüüŕáá šĥööŵš ŵĥééñ ýýööüü çĥááŕĝéé ööŕ ááţţááçķ. ]",
++    "aura_pattern_own": "[Fííĝĥţééŕ'š ööŵñ]",
++    "aura_pattern_blue_jump_sparks": "[Špáŕķš]",
++    "aura_pattern_black_plasma_waves": "[Pĺáášmáá ŵáávéš]",
++    "aura_pattern_golden_cloud_atom_rain": "[Çĺööüüď ááñď ŕááíñ]",
++    "aura_pattern_orb_first_find": "[Šţŕááñďš]",
++    "aura_colour_made": "[ÖÖŕíĝíñáĺ]",
++    "aura_colour_azure": "[Bĺüé]",
++    "aura_colour_gold": "[Ĝöĺď]",
++    "aura_colour_viridian": "[Ĝŕééñ]",
++    "aura_colour_violet": "[Püŕpĺé]",
++    "aura_colour_anomaly": "[Ŕááíñböŵ]",
+     "full_light": "[ĹÎĜĤŢ]",
+     "full_heavy": "[ĤÉÅVÝ]",
+     "full_signature": "[ŠÎÎĜÑÅŢÜÜŔÉ]",
+--- a/ui/core/ui_lan_flow.gd
++++ b/ui/core/ui_lan_flow.gd
+@@ -25,6 +25,8 @@
+ var over: String = ""            # on the match-over card: "", "waiting" (this PC pressed Play again), "wants" (the friend did), "left"
+ var gone: bool = false           # the friend is gone: the computer plays their side
+ var line: String = ""            # the one network line in a match: "silent", "paused", "gone" or ""
++var aura_history: Array = []      # the auras worn before this one on the aura card, for Back one step
++var aura_replace := false         # the slots are full and Keep this look was pressed: the next slot pressed is replaced
+ 
+ 
+ func reset() -> void:
+@@ -80,7 +82,17 @@
+ 	var back: Dictionary = {"id": "back", "label": UiData.t("prompt.rail_hint_back"), "enabled": true}
+ 	match card:
+ 		"n0":
+-			rows = [{"id": "host", "label": word("host"), "enabled": true}, {"id": "join", "label": word("join"), "enabled": true}, back]
++			rows = [{"id": "host", "label": word("host"), "enabled": true}, {"id": "join", "label": word("join"), "enabled": true}]
++			if UiData.feature("aura_pick"):
++				rows.append({"id": "aura", "label": UiData.fmt("prompt.aura_tile", {"look": UiAura.label(UiAura.mine())}), "enabled": true})
++			rows.append(back)
++		"aura":
++			var worn: Dictionary = UiAura.mine()
++			rows = [{"id": "aura_random", "label": UiData.t("prompt.aura_random"), "enabled": true},
++				{"id": "aura_undo", "label": UiData.t("prompt.aura_undo"), "enabled": not aura_history.is_empty()},
++				{"id": "aura_keep", "label": UiData.t("prompt.aura_cancel_keep" if aura_replace else "prompt.aura_keep"), "enabled": aura_replace or (not worn.is_empty() and not UiAura.slots().has(worn))},
++				{"id": "back", "label": UiData.t("prompt.aura_done"), "enabled": true}]
++			lines = [{"t": UiData.t("prompt.aura_replace" if aura_replace else "prompt.aura_title"), "dim": false}]
+ 		"waiting":
+ 			rows = cancel
+ 			lines = [{"t": word("waiting"), "dim": false}, {"t": word("your_code"), "dim": false}]
+@@ -120,7 +132,76 @@
+ 			lines = [{"t": word("out") + (" " + word("out_saved") if saved else ""), "dim": false}]
+ 	if report_line != "" and card == "failed":
+ 		lines.append({"t": report_line, "dim": true})
+-	return {"rows": rows, "lines": lines, "code": big, "slots": slots}
++	var out := {"rows": rows, "lines": lines, "code": big, "slots": slots}
++	if card == "n0" and UiData.feature("aura_pick"):
++		out["aura"] = UiAura.mine()   # the look that will be worn, shown beside Host and Join
++	if card == "aura":
++		var mine: Dictionary = UiAura.mine()
++		var tiles: Array = []
++		for id in [""] + UiAura.patterns():
++			tiles.append({"id": "pat:" + str(id), "label": UiAura.pattern_name(str(id)), "lit": str(mine.get("pattern", "")) == str(id)})
++		var swatches: Array = []
++		for c in [""] + UiAura.colours():
++			swatches.append({"id": "col:" + str(c), "label": UiAura.colour_name(str(c)), "lit": not mine.is_empty() and str(mine.get("colour", "")) == str(c)})
++		out["aura"] = mine
++		out["tiles"] = tiles
++		out["swatches"] = swatches
++		var kept: Array = []
++		var all: Array = UiAura.slots()
++		for i in range(all.size()):
++			kept.append({"id": "slot_aura:%d" % i, "label": str(i + 1), "look": all[i], "lit": not (all[i] as Dictionary).is_empty() and all[i] == mine})
++		out["kept"] = kept
++	return out
++
++
++## A press on the aura card: a pattern, a colour, Random or Back one step. What is worn is saved at once. True if the aura changed.
++func aura_pick(row: String, rng: RandomNumberGenerator) -> bool:
++	var was: Dictionary = UiAura.mine()
++	var to: Dictionary = was
++	if row.begins_with("pat:"):
++		var p: String = row.substr(4)
++		to = {} if p == "" else {"pattern": p, "colour": str(was.get("colour", ""))}
++	elif row.begins_with("col:"):
++		# A colour needs a pattern to wear it: on the fighter's own glow it takes the first one.
++		to = {"pattern": str(was.get("pattern", UiAura.patterns()[0])), "colour": row.substr(4)}
++	elif row == "aura_random":
++		to = UiAura.random(rng, was)
++	elif row == "aura_keep":
++		if aura_replace:
++			aura_replace = false
++			return false
++		if was.is_empty() or UiAura.slots().has(was):
++			return false
++		var free: int = UiAura.slots().find({})
++		if free >= 0:
++			UiAura.keep_in(free, was)
++		else:
++			aura_replace = true   # never overwritten quietly: the player picks which one goes
++		return false
++	elif row.begins_with("slot_aura:"):
++		var i: int = int(row.trim_prefix("slot_aura:"))
++		var there: Dictionary = UiAura.slots()[clampi(i, 0, UiAura.SLOTS - 1)]
++		if aura_replace or there.is_empty():
++			# A full set being replaced, or an empty slot pressed: what is worn goes there.
++			aura_replace = false
++			UiAura.keep_in(i, was)
++			return false
++		to = there
++	elif row == "aura_undo":
++		if aura_history.is_empty():
++			return false
++		UiAura.keep(aura_history.pop_back())
++		return true
++	else:
++		return false
++	to = UiAura.clean(to)
++	if to == was:
++		return false
++	aura_history.append(was)
++	if aura_history.size() > 30:
++		aura_history.pop_front()
++	UiAura.keep(to)
++	return true
+ 
+ 
+ ## The focusable ids of the card up, in order: the code's slots first, then the rail's buttons that can be pressed.
+@@ -132,6 +213,8 @@
+ 	for r in v["rows"]:
+ 		if bool(r["enabled"]):
+ 			out.append(str(r["id"]))
++	for t in (v.get("tiles", []) as Array) + (v.get("swatches", []) as Array) + (v.get("kept", []) as Array):
++		out.append(str(t["id"]))
+ 	return out
+ 
+ 
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -47,6 +47,7 @@
+     "specials_live": false,
+     "brace_live": false,
+     "vanish_live": false,
++    "aura_pick": false,
+     "versus_flow": true,
+     "answer_alert": false,
+     "alert_vfx": false,
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -90,6 +90,7 @@
+     "cackle": "cackle", "snort": "snort", "shriek": "shriek"
+   },
+   "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
++    "aura_tile": "Your aura: {look}", "aura_title": "Your aura", "aura_random": "Random", "aura_undo": "Undo", "aura_done": "Done", "aura_keep": "Save this look", "aura_cancel_keep": "Cancel", "aura_replace": "All 8 are full. Pick one to replace.", "aura_kept": "Saved looks", "aura_pattern": "Pattern", "aura_colour": "Color", "aura_preview_note": "In a fight your aura shows when you charge or attack.", "aura_sketch": "Rough preview. In a fight your aura shows when you charge or attack.", "aura_pattern_own": "Fighter's own", "aura_pattern_blue_jump_sparks": "Sparks", "aura_pattern_black_plasma_waves": "Plasma waves", "aura_pattern_golden_cloud_atom_rain": "Cloud and rain", "aura_pattern_orb_first_find": "Strands", "aura_colour_made": "Original", "aura_colour_azure": "Blue", "aura_colour_gold": "Gold", "aura_colour_viridian": "Green", "aura_colour_violet": "Purple", "aura_colour_anomaly": "Rainbow",
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+     "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_sig_chord": "Signature (hold)", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_level": "Difficulty", "menu_against_pack": "Waves of weaker fighters", "card_brink_sub_short": "A finisher or a full charge can end it.", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_behind_hint": "Behind you. Dodge or guard.", "horde_wave_cleared": "WAVE {n} CLEARED", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -23,6 +23,7 @@
+ signal howto_opened(first_run: bool)   # the How to play card opened: the host pauses the sim and releases held keys
+ signal feedback_opened(context: String)   # the feedback panel opened ("pause" or "match_end"): the host pauses the sim and releases held keys
+ signal feedback_closed()                  # it closed: the host restores the pause it found
++signal aura_changed(look: Dictionary)   # this player's aura was picked on the network screen (UiAura; VFX draws it, Netcode sends it)
+ signal option_changed(key: String, value)   # set_option changed an option's value: the host applies the ones it owns (pad_preset to SimInputHub.pad_preset)
+ signal settings_opened                     # the Settings screen opened: the host pauses the sim and releases held keys (as for How to play)
+ signal settings_closed                     # it closed: the host restores the pause it found
+@@ -1211,6 +1212,7 @@
+ 		_l_notice.update_sig((UiLan.sig(menu_plan()) if _menu_page == "lan" else UiMenu.sig(menu_plan())) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
+ 	else:
+ 		_l_notice.update_sig(UiNotice.sig(notice_plan()) if (_notice_open and (_notice_gate and not _set_open or not _notice_gate)) else null)
++	_aura_preview_step()
+ 	_l_gate_back.update_sig([_set_open] if (_notice_open and _notice_gate) else null)
+ 	_l_settings.update_sig(_settings_sig() if (_set_open and not _rm_open) else null)
+ 	_l_remap.update_sig(_remap_sig() if _rm_open else null)
+@@ -2129,7 +2131,7 @@
+ 		_menu_bar_t0 = _ut
+ 	if _menu_page == "lan":
+ 		var ids: Array = lan.row_ids()
+-		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version})
++		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version, "own": hub.models[0].aura if not hub.models.is_empty() else Color(0.56, 0.84, 1.0), "real_preview": aura_preview_real()})
+ 	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version, "join_line": _menu_join_line() if str(_menu_cfg.get("mode", "")) == "horde" else ""})
+ 
+ 
+@@ -2660,9 +2662,65 @@
+ 	_menu_go("lan", 0)
+ 
+ 
++## VFX's own preview of a look (docs/vfx/aura-choice.md): the real drawing, when the build has it. Without it the card draws UI's sketch.
++var aura_preview_path: String = "res://render/vfx/look/aura_preview.gd"
++var _aura_preview: Control = null
++var _aura_shown = null
++
++
++func aura_preview_real() -> bool:
++	return ResourceLoader.exists(aura_preview_path)
++
++
++## Every frame: the preview stands where the menu plan keeps room for it, and is hidden on every other screen.
++func _aura_preview_step() -> void:
++	var p: Dictionary = {}
++	if _menu_kind and _notice_open and _menu_page == "lan" and not _set_open and not is_loading() and aura_preview_real():
++		p = menu_plan()
++	var r: Rect2 = p.get("preview", Rect2())
++	if r.size.x <= 0.0:
++		if _aura_preview != null:
++			_aura_preview.visible = false
++		return
++	if _aura_preview == null:
++		_aura_preview = load(aura_preview_path).new()
++		_l_notice.add_child(_aura_preview)   # over the card the menu draws, and under every screen drawn over the menu
++		_aura_shown = null
++	_aura_preview.position = r.position + Vector2((1.0 - float(p.get("slide", 1.0))) * (layout.vp.x - (p["rail_rect"] as Rect2).size.x), 0.0)   # it slides in with the card
++	_aura_preview.size = r.size
++	_aura_preview.set("own_colour", p.get("own", Color.WHITE))
++	_aura_preview.set("reduced_motion", bool(opts["reduced_motion"]))
++	if _aura_shown != p["aura"]:
++		_aura_shown = p["aura"]
++		_aura_preview.call("show_choice", _aura_shown)
++	_aura_preview.visible = true
++
++
++## The aura this PC's player wears ({} is the fighter's own glow): Netcode sends it in the hello, the host hands it to VFX. One player to a PC.
++func aura_of(slot: int = 0) -> Dictionary:
++	return UiAura.mine() if slot == 0 and UiData.feature("aura_pick") else {}
++
++
++var _aura_rng: RandomNumberGenerator = null
++
++
+ func _lan_activate(row: String) -> void:
+ 	if lan_link == null or not lan.row_ids().has(row):
+ 		return   # a greyed game cannot be picked
++	if lan.card == "aura" and row != "back":
++		if _aura_rng == null:
++			_aura_rng = RandomNumberGenerator.new()
++			_aura_rng.randomize()   # the screen's own, never the sim's
++		if lan.aura_pick(row, _aura_rng):
++			aura_changed.emit(UiAura.mine())
++		_menu_focus = maxi(lan.row_ids().find(row), 0)   # the lit row stays lit when Back one step comes or goes
++		_menu_invalidate()
++		return
++	if row == "aura":
++		lan.aura_history = []
++		lan.aura_replace = false
++		_lan_card("aura")
++		return
+ 	if row.begins_with("slot"):
+ 		var i: int = int(row.trim_prefix("slot"))
+ 		if i < UiLanFlow.CODE_LEN - 1:
+@@ -2728,6 +2786,12 @@
+ 		_lan_open()
+ 		return
+ 	match lan.card:
++		"aura" when lan.aura_replace:
++			lan.aura_replace = false   # Back out of choosing a slot first
++			_menu_invalidate()
++		"aura":
++			lan.card = "n0"
++			_menu_go("lan", maxi(lan.row_ids().find("aura"), 0))
+ 		"n0":
+ 			lan.reset()
+ 			_lan_lock(false)
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -176,6 +176,7 @@
+ 	await _legend_shift_rules()
+ 	await _answer_alert_rules()
+ 	await _lan_card_rules()
++	await _aura_rules()
+ 	await _horde_ui_rules()
+ 	await _end_from_state_rules()
+ 	await _own_ending_rules()
+@@ -2237,6 +2238,171 @@
+ 	await process_frame
+ 
+ 
++## The player's own aura on the network screen (docs/ui/aura-step.md): a tile on Host or Join, a card of patterns, colours, Random and Back one step, saved as it is picked.
++func _aura_rules() -> void:
++	var prefs_before: String = UiPrefs.path
++	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
++	UiPrefs.path = "user://ui_prefs_test_aura.json"
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiData.set_feature("menu_modes", true)
++	UiData.set_feature("menus_rail", true)
++	UiData.set_feature("aura_pick", false)
++	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++	var link := _LanLink.new()
++	hud.lan_link = link
++	hud.show_start_menu(false)
++	_lan_row(hud, "lan")
++	UiAura.keep({"pattern": "orb_first_find", "colour": "gold"})
++	_ok(hud._menu_rows() == ["host", "join", "back"] and hud.aura_of(0).is_empty(), "aura: with its switch off the network screen is as it was and nobody wears a picked aura")
++	UiAura.keep({})
++	UiData.set_feature("aura_pick", true)
++	hud._menu_invalidate()
++	var tile: String = str((hud.lan.view()["rows"] as Array)[2]["label"])
++	_ok(hud._menu_rows() == ["host", "join", "aura", "back"] and _lan_focused(hud) == "host" and tile == "Your aura: Fighter's own", "aura: Host and Join first, then Your aura, saying what is worn (%s)" % tile)
++	var heard: Array = []
++	hud.aura_changed.connect(func(look: Dictionary) -> void: heard.append(look.duplicate()))
++	_lan_row(hud, "aura")
++	var v: Dictionary = hud.lan.view()
++	_ok(hud.lan.card == "aura" and _lan_focused(hud) == "aura_random" and (v["tiles"] as Array).size() == 5 and (v["swatches"] as Array).size() == 6 and not hud._menu_rows().has("aura_undo") and link.calls.is_empty(), "aura: the card opens on Random, with the fighter's own and four patterns, as made and five colours, and nothing is asked of the link")
++	_lan_row(hud, "pat:blue_jump_sparks")
++	var one: Dictionary = hud.aura_of(0)
++	var stayed: bool = _lan_focused(hud) == "pat:blue_jump_sparks"
++	_lan_row(hud, "col:gold")
++	_ok(one == {"pattern": "blue_jump_sparks", "colour": ""} and stayed and hud.aura_of(0) == {"pattern": "blue_jump_sparks", "colour": "gold"} and UiAura.label(hud.aura_of(0)) == "Sparks, Gold" and heard.size() == 2 and _lan_focused(hud) == "col:gold", "aura: one press wears a pattern or a colour, the lit one stays lit, and the change is told once")
++	_lan_row(hud, "col:gold")
++	var quiet: bool = heard.size() == 2
++	var seen: Array = [hud.aura_of(0)]
++	var fresh := true
++	for i in range(8):
++		_lan_row(hud, "aura_random")
++		fresh = fresh and hud.aura_of(0) != seen.back() and UiAura.clean(hud.aura_of(0)) == hud.aura_of(0) and not hud.aura_of(0).is_empty()
++		seen.append(hud.aura_of(0))
++	_ok(quiet and fresh and heard.size() == 10, "aura: pressing what is worn says nothing; Random is always a new mix that draws")
++	_lan_row(hud, "aura_undo")
++	var back1: bool = hud.aura_of(0) == seen[seen.size() - 2] and _lan_focused(hud) == "aura_undo"
++	for i in range(20):
++		_lan_row(hud, "aura_undo")
++	_ok(back1 and hud.aura_of(0).is_empty() and not hud._menu_rows().has("aura_undo"), "aura: Back one step walks back to where the card was opened and then greys out")
++	_lan_row(hud, "col:violet")
++	var from_own: Dictionary = hud.aura_of(0)
++	_lan_row(hud, "pat:")
++	_ok(from_own == {"pattern": "blue_jump_sparks", "colour": "violet"} and hud.aura_of(0).is_empty(), "aura: a colour on the fighter's own glow takes the first pattern; Fighter's own takes it off again")
++	_lan_row(hud, "pat:golden_cloud_atom_rain")
++	_lan_row(hud, "col:viridian")
++	# Eight numbered slots: keep, wear, and never overwrite without being asked.
++	var keep_on := func() -> bool: return hud._menu_rows().has("aura_keep")
++	var first: Dictionary = hud.aura_of(0)
++	var could: bool = keep_on.call()
++	_lan_row(hud, "aura_keep")
++	_ok(could and UiAura.slots()[0] == first and UiAura.slots().count({}) == 7 and not keep_on.call(), "aura slots: Keep this look puts what is worn in the first empty slot, once")
++	_lan_row(hud, "pat:blue_jump_sparks")
++	var second: Dictionary = hud.aura_of(0)
++	_lan_row(hud, "slot_aura:5")
++	var put: bool = UiAura.slots()[5] == second
++	_lan_row(hud, "slot_aura:0")
++	_ok(put and hud.aura_of(0) == first and UiAura.slots()[5] == second, "aura slots: an empty slot takes what is worn; a filled one is worn")
++	for i in range(UiAura.SLOTS):
++		UiAura.keep_in(i, {"pattern": "black_plasma_waves", "colour": (["azure", "gold", "viridian", "violet", "anomaly", "", "azure", "gold"] as Array)[i]})
++	UiAura.keep({"pattern": "golden_cloud_atom_rain", "colour": "viridian"})
++	hud._menu_invalidate()
++	var full: Array = UiAura.slots()
++	_lan_row(hud, "aura_keep")
++	var asked: bool = hud.lan.aura_replace and UiAura.slots() == full and _lan_words(hud).contains("All 8 are full. Pick one to replace.")
++	_lan_row(hud, "aura_keep")   # Cancel
++	var cancelled: bool = not hud.lan.aura_replace and UiAura.slots() == full
++	_lan_row(hud, "aura_keep")
++	hud.menu_action("back")
++	var backed: bool = hud.lan.card == "aura" and not hud.lan.aura_replace
++	_lan_row(hud, "aura_keep")
++	_lan_row(hud, "slot_aura:2")
++	_ok(asked and cancelled and backed and UiAura.slots()[2] == {"pattern": "golden_cloud_atom_rain", "colour": "viridian"} and UiAura.slots()[3] == full[3], "aura slots: with all eight full, Keep asks which one to replace, and Cancel or Back leaves them alone")
++	_ok(UiAura.clean(5).is_empty() and UiAura.slots().size() == 8, "aura slots: always eight, whatever the file holds")
++	_lan_row(hud, "pat:golden_cloud_atom_rain")
++	# The picture: VFX's preview where the build has it, else the sketch, with the line that goes with each.
++	hud.advance(0.0)
++	var card_plan: Dictionary = hud.menu_plan()
++	var line := ""
++	for nt in card_plan.get("notes", []):
++		line += str(nt["t"]) + " "
++	if hud.aura_preview_real():
++		var pv: Control = hud._aura_preview
++		var there: bool = pv != null and pv.visible and pv.size.is_equal_approx((card_plan["preview"] as Rect2).size) and hud._aura_shown == hud.aura_of(0)
++		_lan_row(hud, "col:gold")
++		hud.advance(0.0)
++		var follows: bool = hud._aura_shown == hud.aura_of(0)
++		_lan_row(hud, "aura_undo")
++		_ok(there and follows and line.contains("In a fight your aura shows") and not line.contains("Rough preview"), "aura: the card shows VFX's own preview of what is worn, in the room the sketch had, and says when it shows in a fight")
++	else:
++		_ok(hud._aura_preview == null and line.contains("Rough preview."), "aura: without VFX's preview the card draws a sketch and calls it a rough preview")
++	# A click on a tile picks it, as a key does.
++	var plan: Dictionary = hud.menu_plan()
++	for it in plan["items"]:
++		if str(it["row"]) == "pat:black_plasma_waves":
++			hud._menu_press(UiMenu.hit(plan, (it["rect"] as Rect2).get_center()))
++	_ok(hud.aura_of(0) == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: a click on a tile wears it")
++	_lan_row(hud, "back")
++	_ok(hud.lan.card == "n0" and _lan_focused(hud) == "aura" and str((hud.lan.view()["rows"] as Array)[2]["label"]) == "Your aura: Plasma waves, Green", "aura: Done goes back to Host or Join with the tile lit and naming it")
++	_lan_row(hud, "host")
++	_ok(hud._menu_page == UiMenu.PAGE_SETUP and hud.aura_of(0) == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: Host goes straight on; the card is never a step in the way")
++	hud.advance(0.0)
++	_ok(hud._aura_preview == null or not hud._aura_preview.visible, "aura: the preview is gone from any other screen")
++	hud.queue_free()
++	await process_frame
++	# Saved: it is there for a new run, read back from the file.
++	UiPrefs.flush()
++	UiPrefs.forget()
++	_ok(UiAura.mine() == {"pattern": "black_plasma_waves", "colour": "viridian"}, "aura: what was worn is read back from the player's file in a new run")
++	_ok(UiAura.slots()[2] == {"pattern": "golden_cloud_atom_rain", "colour": "viridian"} and UiAura.slots().size() == 8, "aura slots: and so are the eight kept ones")
++	# What arrives from outside is only ever ids that draw.
++	var junk: Array = [null, 5, "x", [], {}, {"pattern": "../../x", "colour": "gold"}, {"pattern": 7}, {"colour": "gold"}]
++	var all_own := true
++	for j in junk:
++		all_own = all_own and UiAura.clean(j).is_empty()
++	_ok(all_own and UiAura.clean({"pattern": "orb_first_find", "colour": "red", "size": 99}) == {"pattern": "orb_first_find", "colour": ""}, "aura: anything that is not a pattern there is to draw is the fighter's own; an unknown colour is the pattern's own; nothing else is carried")
++	# It fits, with nothing on anything, from a small window to a large one.
++	var bad: Array = []
++	for size in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1024, 576), Vector2(854, 480)]:
++		var h: UiHud = await _lan_hud(size)
++		h.lan_link = _LanLink.new()
++		h.show_start_menu(false)
++		h._lan_open()   # the layout at this size, however its menu would be reached
++		var home: Dictionary = h.menu_plan()
++		var home_ok: bool = bool(home["fits"]) and (home["preview"] as Rect2).size.y >= 40.0 and Rect2(Vector2.ZERO, size).encloses(home["card_rect"]) and not (home["card_rect"] as Rect2).intersects(home["rail_rect"])
++		if not home_ok:
++			bad.append("%dx%d home" % [int(size.x), int(size.y)])
++		_lan_row(h, "aura")
++		var p: Dictionary = h.menu_plan()
++		if h.lan.card != "aura" or not p.has("preview"):
++			bad.append("%dx%d no card (%s)" % [int(size.x), int(size.y), h.lan.card])
++			h.queue_free()
++			await process_frame
++			continue
++		var rects: Array = [p["preview"]]
++		for it in p["items"]:
++			rects.append(it["rect"])
++		var clash := 0
++		for i in range(rects.size()):
++			clash += 0 if Rect2(Vector2.ZERO, size).encloses(rects[i]) else 1
++			for k in range(i + 1, rects.size()):
++				clash += 1 if (rects[i] as Rect2).grow(-0.5).intersects(rects[k]) else 0
++		if not bool(p["fits"]) or clash > 0 or (p["preview"] as Rect2).size.y < 40.0:
++			bad.append("%dx%d fits %s clash %d sketch %d" % [int(size.x), int(size.y), str(p["fits"]), clash, int((p["preview"] as Rect2).size.y)])
++		h.queue_free()
++		await process_frame
++	_ok(bad.is_empty(), "aura: the card fits, with the sketch, every tile and swatch apart, from 854x480 to 4K (%s)" % str(bad))
++	UiData.set_feature("aura_pick", null)
++	UiModes.lan_ready = false   # as the network card rules leave it: a link here must not make the next rule's menu offer a network
++	UiData.rf_net_lock = false
++	for k in was:
++		UiData.set_feature(k, was[k])
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.path = prefs_before
++
++
+ func _lan_card_rules() -> void:
+ 	var prefs_before: String = UiPrefs.path
+ 	var rail_before: bool = UiData.feature("menus_rail")
+--- a/ui/widgets/ui_lan.gd
++++ b/ui/widgets/ui_lan.gd
+@@ -90,7 +90,78 @@
+ 	var code_fs: int = 0
+ 	var code_step: float = 0.0
+ 	var after_pos := Vector2()
+-	if not before.is_empty():
++	var tiles: Array = v.get("tiles", [])
++	var preview := Rect2()
++	var notes: Array = []
++	if not tiles.is_empty():
++		# The aura card: a sketch of the fighter, the patterns as tiles, the colours as swatches, all pressed once.
++		var swatches: Array = v.get("swatches", [])
++		var fs_note: int = UiText.px(17.0, cs)
++		var cols_t: int = _cols(tiles, inner, tm * 1.4, gap, fs_note)
++		var cols_s: int = _cols(swatches, inner, tm, gap, fs_note)
++		var rows_t: int = int(ceil(float(tiles.size()) / float(cols_t)))
++		var rows_s: int = int(ceil(float(swatches.size()) / float(cols_s)))
++		var kept: Array = v.get("kept", [])
++		var cols_k: int = kept.size() if inner >= float(kept.size()) * tm + float(kept.size() - 1) * gap else 4
++		var rows_k: int = int(ceil(float(kept.size()) / float(maxi(cols_k, 1))))
++		var lh_note: float = UiText.height(fs_note) * 1.3
++		var th: float = tm * 1.55
++		var sw_h: float = tm * 1.1
++		var cap: PackedStringArray = UiText.wrap(UiData.t("prompt.aura_preview_note" if bool(st.get("real_preview", false)) else "prompt.aura_sketch"), fs_note, inner)
++		var fixed: float = cp * 2.0 + lh_n * float(before.size()) + lh_note * float(3 + cap.size()) + float(rows_t) * (th + gap) + float(rows_s) * (sw_h + gap) + float(rows_k) * (tm + gap) + gap * 2.0
++		var room: float = vp.y - top - maxf(vp.y * 0.02, 8.0) - fixed
++		var heads := true
++		var pv: float = minf(room, 230.0 * maxf(cs, 1.0))
++		if pv < tm * 1.4:
++			# A short screen: the tiles shrink to one touch target so the sketch keeps a place.
++			room += float(rows_t) * (th - tm) + float(rows_s) * (sw_h - tm)
++			th = tm
++			sw_h = tm
++			pv = minf(room, 230.0 * maxf(cs, 1.0))
++			if pv < tm:
++				heads = false   # shorter still: the three headings go, since every tile and swatch says its own name or number
++				room += lh_note * 3.0
++				pv = minf(room, 230.0 * maxf(cs, 1.0))
++			fits = fits and pv >= tm
++		pv = maxf(pv, tm)
++		var cy: float = top + cp + lh_n * float(before.size()) + gap
++		preview = Rect2(cx + cp + (inner - pv * 1.5) * 0.5, cy, pv * 1.5, pv) if inner >= pv * 1.5 else Rect2(cx + cp, cy, inner, pv)
++		cy = preview.end.y
++		for ln in cap:
++			notes.append({"t": str(ln), "pos": Vector2(cx + cp, cy + UiText.ascent(fs_note) + lh_note * 0.1), "dim": true, "fs": fs_note})
++			cy += lh_note
++		for block in [["prompt.aura_pattern", tiles, cols_t, th, "tile"], ["prompt.aura_colour", swatches, cols_s, sw_h, "swatch"], ["prompt.aura_kept", kept, cols_k, tm, "kept"]]:
++			if heads:
++				notes.append({"t": UiData.t(str(block[0])), "pos": Vector2(cx + cp, cy + UiText.ascent(fs_note) + lh_note * 0.15), "dim": false, "fs": fs_note})
++				cy += lh_note
++			var list: Array = block[1]
++			var cols: int = int(block[2])
++			var bh: float = float(block[3])
++			var bw: float = (inner - float(cols - 1) * gap) / float(cols)
++			for i in range(list.size()):
++				var br := Rect2(cx + cp + float(i % cols) * (bw + gap), cy + float(i / cols) * (bh + gap), bw, bh)
++				var fs_b: int = fs_note
++				while fs_b > mini(lo, fs_note - 4) and UiText.width(str(list[i]["label"]), fs_b) > bw - 6.0:
++					fs_b -= 1
++				items.append({"row": str(list[i]["id"]), "kind": str(block[4]), "value": "", "label": str(list[i]["label"]), "enabled": true, "rect": br, "rail": false, "lit": bool(list[i]["lit"]), "fs": fs_b, "look": list[i].get("look", {})})
++				if br.size.x < tm - 0.01 or br.size.y < tm - 0.01 or UiText.width(str(list[i]["label"]), fs_b) > bw - 2.0 or br.end.y > vp.y:
++					fits = false
++			cy += float(int(ceil(float(list.size()) / float(cols)))) * (bh + gap)
++		card = Rect2(cx, top, cw, cy - top + cp)
++		fits = fits and cx >= rw + gap and UiRail.holds(Rect2(Vector2.ZERO, vp), card)
++	elif v.has("aura") and rows.size() > 0:
++		# Host or Join: a small sketch of the aura that will be worn, with its name.
++		var fs_note: int = UiText.px(19.0, cs)
++		var lh_note: float = UiText.height(fs_note) * 1.3
++		var pv: float = minf(minf(220.0 * maxf(cs, 1.0), vp.y * 0.4), minf(cw, vp.x - rw - margin * 2.0) - cp * 2.0)
++		if pv >= tm:
++			var w2: float = maxf(pv, UiText.width(UiAura.label(v["aura"]), fs_note)) + cp * 2.0
++			var x2: float = vp.x - margin - w2
++			preview = Rect2(x2 + (w2 - pv) * 0.5, top + cp, pv, pv)
++			notes.append({"t": UiAura.label(v["aura"]), "pos": Vector2(x2 + (w2 - UiText.width(UiAura.label(v["aura"]), fs_note)) * 0.5, preview.end.y + UiText.ascent(fs_note) + lh_note * 0.1), "dim": false, "fs": fs_note})
++			card = Rect2(x2, top, w2, preview.size.y + lh_note + cp * 2.0)
++			fits = fits and x2 >= rw + gap and UiRail.holds(Rect2(Vector2.ZERO, vp), card)
++	elif not before.is_empty():
+ 		var cy: float = top + cp + lh_n * float(before.size())
+ 		if code != "":
+ 			code_fs = int(round(float(fs_n) * 3.0))
+@@ -119,16 +190,27 @@
+ 			bar_vis = true
+ 	return {"rail": true, "page": "lan", "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title_lines": title_lines, "title_pos": title_pos, "lh_title": lh_title, "fs_title": fs_title, "kicker": UiData.t("prompt.rail_kicker"),
+ 		"kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "fs_kicker": fs_kicker, "items": items, "fs": fs_r, "fs_s": fs_small, "fs_n": fs_n, "cs": cs, "tm": tm, "gap": gap, "x0": x0, "fits": fits,
+-		"card_rect": card, "pad": cp, "before": before, "after": after, "after_pos": after_pos, "lh": lh_n, "code": code, "code_fs": code_fs, "code_pos": code_pos, "code_step": code_step,
++		"card_rect": card, "pad": cp, "before": before, "preview": preview, "real": bool(st.get("real_preview", false)), "notes": notes, "aura": v.get("aura", {}), "own": st.get("own", Color(0.56, 0.84, 1.0)), "after": after, "after_pos": after_pos, "lh": lh_n, "code": code, "code_fs": code_fs, "code_pos": code_pos, "code_step": code_step,
+ 		"focus_id": focus_id, "bar_y": bar_y, "bar_vis": bar_vis, "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "version": version,
+ 		"version_pos": ver["pos"], "vp_y": vp.y, "slide": UiRail.slide(float(st.get("since", 99.0)), bool(st.get("reduced", false)))}
+ 
+ 
++## How many across: all of them, else three, else two, so that each is at least `least` wide and holds its widest name.
++static func _cols(list: Array, inner: float, least: float, gap: float, fs: int) -> int:
++	var need: float = least
++	for e in list:
++		need = maxf(need, UiText.width(str(e["label"]), fs) + 10.0)
++	for n in [list.size(), 3]:
++		if float(n) * need + float(n - 1) * gap <= inner:
++			return n
++	return 2
++
++
+ static func sig(p: Dictionary) -> Array:
+ 	var labels: Array = []
+ 	for it in p["items"]:
+-		labels.append([str(it["label"]), bool(it["enabled"])])
+-	return ["lan", str(p["focus_id"]), labels, str(p["code"]), str(p["before"]), str(p["after"]), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(float(p["slide"]) * 40.0), str(p["version"])]
++		labels.append([str(it["label"]), bool(it["enabled"]), bool(it.get("lit", false))])
++	return ["lan", str(p["focus_id"]), labels, str(p.get("aura", {})), str(p["code"]), str(p["before"]), str(p["after"]), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(float(p["slide"]) * 40.0), str(p["version"])]
+ 
+ 
+ static func draw(ci: CanvasItem, p: Dictionary) -> void:
+@@ -165,6 +247,11 @@
+ 		var code: String = str(p["code"])
+ 		for i in range(code.length()):
+ 			UiText.draw(ci, code[i], (p["code_pos"] as Vector2) + Vector2(coff + float(p["code_step"]) * (float(i) + 0.5), 0.0), int(p["code_fs"]), ink, 0)
++		if (p.get("preview", Rect2()) as Rect2).size.x > 0.0 and not bool(p.get("real", false)):
++			var pr := Rect2((p["preview"] as Rect2).position + cshift, (p["preview"] as Rect2).size)
++			UiAura.sketch(ci, pr, p["aura"], p["own"])
++		for nt in p.get("notes", []):
++			UiText.draw(ci, str(nt["t"]), (nt["pos"] as Vector2) + cshift, int(nt["fs"]), dim if bool(nt["dim"]) else ink, -1)
+ 		var ay: Vector2 = (p["after_pos"] as Vector2) + cshift
+ 		for ln2 in p["after"]:
+ 			UiText.draw(ci, str(ln2["t"]), ay, int(p["fs_n"]), dim if bool(ln2["dim"]) else ink, -1)
+@@ -175,8 +262,11 @@
+ 		if bool(it["rail"]):
+ 			UiRail.draw_row_text(ci, Rect2(r.position + shift, r.size), str(it["label"]), "", lit, int(p["fs"]), int(p["fs"]), bool(it["enabled"]))
+ 			continue
+-		# A slot of the typed code: a box, the lit one solid with an arrow above and below (up and down step its letter).
+ 		var rs := Rect2(r.position + cshift, r.size)
++		if str(it["kind"]) == "tile" or str(it["kind"]) == "swatch" or str(it["kind"]) == "kept":
++			_draw_choice(ci, p, it, rs, lit, cs)
++			continue
++		# A slot of the typed code: a box, the lit one solid with an arrow above and below (up and down step its letter).
+ 		UiIcons.rrect(ci, rs, 10.0 * cs, Color(ink, 0.95) if lit else Color(UiLook.col(UiLook.SCRIM), 0.95), Color(ink, 0.8), 2.0)
+ 		var fs: int = int(round(r.size.y * 0.55))
+ 		UiText.draw(ci, str(it["label"]), Vector2(rs.get_center().x, rs.get_center().y + float(fs) * 0.35), fs, dark if lit else ink, 0)
+@@ -194,3 +284,37 @@
+ 		UiRail.draw_hints(ci, entries.slice(int(ln3[0]), int(ln3[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p["gap"]) * 3.0, 1.0)
+ 		hy += float(p["hint_lh"])
+ 	UiText.no_outline = false
++
++
++## One tile (a pattern) or swatch (a colour) of the aura card. The one worn has a thick border and a tick, so colour is never the only sign; the one under the focus is filled.
++static func _draw_choice(ci: CanvasItem, p: Dictionary, it: Dictionary, r: Rect2, focused: bool, cs: float) -> void:
++	var ink := Color(UiLook.col(UiLook.INK))
++	var worn: bool = bool(it.get("lit", false))
++	var fs: int = int(it.get("fs", 16))
++	UiIcons.rrect(ci, r, 8.0 * cs, Color(ink, 0.16) if focused else Color(UiLook.col(UiLook.SCRIM), 0.95), Color(ink, 1.0 if worn or focused else 0.3), 3.0 if worn else (2.0 if focused else 1.0))
++	var art := Rect2(r.position + Vector2(4.0, 3.0), Vector2(r.size.x - 8.0, r.size.y - UiText.height(fs) - 8.0))
++	var row: String = str(it["row"])
++	var aura: Dictionary = p["aura"]
++	if str(it["kind"]) == "kept":
++		var look: Dictionary = it.get("look", {})
++		art = Rect2(r.position + Vector2(3.0, 3.0), r.size - Vector2(6.0, 6.0))
++		if not look.is_empty():
++			UiAura.sketch(ci, art, look, p["own"], false)
++		UiText.draw(ci, str(it["label"]), Vector2(r.position.x + 9.0, r.position.y + 3.0 + UiText.ascent(fs)), fs, Color(ink, 0.95 if not look.is_empty() else 0.5), 0)
++		if worn:
++			var c0 := Vector2(r.end.x - 11.0, r.position.y + 10.0)
++			ci.draw_polyline(PackedVector2Array([c0 + Vector2(-5, 0), c0 + Vector2(-1, 4), c0 + Vector2(6, -4)]), ink, 2.5, true)
++		return
++	if art.size.y > 8.0:
++		if str(it["kind"]) == "tile":
++			var pat: String = row.substr(4)
++			UiAura.sketch(ci, art, {} if pat == "" else {"pattern": pat, "colour": str(aura.get("colour", ""))}, p["own"], false)
++		else:
++			var sh: Array = UiAura.shades_of({"pattern": str(aura.get("pattern", UiAura.patterns()[0])), "colour": row.substr(4)}, p["own"])
++			var w: float = art.size.x * 0.7 / float(sh.size())
++			for i in range(sh.size()):
++				ci.draw_rect(Rect2(art.position.x + art.size.x * 0.15 + w * float(i), art.position.y + 2.0, w, art.size.y - 4.0), sh[i])
++	UiText.draw(ci, str(it["label"]), Vector2(r.get_center().x, r.end.y - 5.0 - (UiText.height(fs) - UiText.ascent(fs))), fs, ink, 0)
++	if worn:
++		var c := Vector2(r.end.x - 11.0, r.position.y + 10.0)
++		ci.draw_polyline(PackedVector2Array([c + Vector2(-5, 0), c + Vector2(-1, 4), c + Vector2(6, -4)]), ink, 2.5, true)
+--- /dev/null
++++ b/ui/core/ui_aura.gd
+@@ -0,0 +1,202 @@
++class_name UiAura
++extends RefCounted
++## A player's own aura (docs/ui/aura-step.md): a pattern, which is one of the looks on main (data/look/presets), and a colour, which is a palette of data/look/energy-catalogue.json.
++## {} is the fighter's own glow. {"pattern": id, "colour": id or ""} is a chosen one; "" keeps the pattern's own colours. It is a look on this player's screen and the friend's: never the sim,
++## never a hash. Netcode sends it in the hello and VFX draws it; whatever arrives from outside goes through clean().
++
++const CATALOGUE := "res://data/look/energy-catalogue.json"
++const PRESETS := "res://data/look/presets/%s.json"
++const PATTERNS: Array = ["blue_jump_sparks", "black_plasma_waves", "golden_cloud_atom_rain", "orb_first_find"]
++const PREF := "aura"
++const SLOTS_PREF := "aura_slots"
++const SLOTS := 8
++## Where a swatch and the sketch sample a palette. Rainbow is sampled lower, so that it shows pink, cyan and yellow and reads as one (Narrative, aura-card-words.md).
++const SAMPLE := {"anomaly": [0.0, 0.2, 0.5]}
++
++static var _catalogue: Dictionary = {}
++static var _leads: Dictionary = {}   # a pattern's own first palette
++
++
++static func _read(path: String) -> Dictionary:
++	var f := FileAccess.open(path, FileAccess.READ)
++	if f == null:
++		return {}
++	var v = JSON.parse_string(f.get_as_text())
++	return v if v is Dictionary else {}
++
++
++## The patterns that can be picked: those whose look is there to draw.
++static func patterns() -> Array:
++	return PATTERNS.filter(func(id): return FileAccess.file_exists(PRESETS % id))
++
++
++static func _palettes() -> Array:
++	if _catalogue.is_empty():
++		_catalogue = _read(CATALOGUE)
++	return _catalogue.get("palettes", [])
++
++
++static func colours() -> Array:
++	return _palettes().map(func(p): return str((p as Dictionary).get("id", "")))
++
++
++## Any value as an aura that can be worn: an unknown pattern is the fighter's own ({}), an unknown colour is the pattern's own.
++static func clean(d) -> Dictionary:
++	if not (d is Dictionary):
++		return {}
++	var p: String = str((d as Dictionary).get("pattern", ""))
++	if not patterns().has(p):
++		return {}
++	var c: String = str((d as Dictionary).get("colour", ""))
++	return {"pattern": p, "colour": c if colours().has(c) else ""}
++
++
++static func mine() -> Dictionary:
++	return clean(UiPrefs.get_value(PREF, {}))
++
++
++static func keep(d: Dictionary) -> void:
++	UiPrefs.set_value(PREF, clean(d))
++
++
++## The eight kept looks, {} for an empty slot. Numbers only: no names are typed.
++static func slots() -> Array:
++	var saved = UiPrefs.get_value(SLOTS_PREF, [])
++	var out: Array = []
++	for i in range(SLOTS):
++		out.append(clean(saved[i] if saved is Array and i < (saved as Array).size() else {}))
++	return out
++
++
++static func keep_in(i: int, d: Dictionary) -> void:
++	var all: Array = slots()
++	if i < 0 or i >= SLOTS:
++		return
++	all[i] = clean(d)
++	UiPrefs.set_value(SLOTS_PREF, all)
++
++
++## A new aura from the patterns and colours that draw, never the one in `not_this`.
++static func random(rng: RandomNumberGenerator, not_this: Dictionary) -> Dictionary:
++	var all: Array = []
++	for p in patterns():
++		for c in [""] + colours():
++			var d := {"pattern": p, "colour": c}
++			if d != not_this:
++				all.append(d)
++	return all[rng.randi_range(0, all.size() - 1)] if not all.is_empty() else {}
++
++
++static func pattern_name(id: String) -> String:
++	return UiData.t("prompt.aura_pattern_" + (id if id != "" else "own"))
++
++
++static func colour_name(id: String) -> String:
++	return UiData.t("prompt.aura_colour_" + (id if id != "" else "made"))
++
++
++## One line for the aura: "Fighter's own", "Jump sparks" or "Jump sparks, Gold".
++static func label(d: Dictionary) -> String:
++	var p: String = str(d.get("pattern", ""))
++	var c: String = str(d.get("colour", ""))
++	return pattern_name(p) + ("" if p == "" or c == "" else ", " + colour_name(c))
++
++
++## Three colours across a palette (the shader's cosine gradient), for a sketch or a swatch.
++static func shades(colour: String) -> Array:
++	for p in _palettes():
++		if str((p as Dictionary).get("id", "")) != colour:
++			continue
++		var out: Array = []
++		for t in SAMPLE.get(colour, [0.2, 0.5, 0.8]):
++			var v: Array = [0.0, 0.0, 0.0]
++			for i in range(3):
++				v[i] = clampf(float(p["a"][i]) + float(p["b"][i]) * cos(TAU * (float(p["c"][i]) * t + float(p["d"][i]))), 0.0, 1.0)
++			out.append(Color(v[0], v[1], v[2]))
++		return out
++	return []
++
++
++## The colours an aura is drawn in: its chosen palette, else the pattern's own first one; `own` (the fighter's glow) when it has no pattern.
++static func shades_of(d: Dictionary, own: Color) -> Array:
++	var p: String = str(d.get("pattern", ""))
++	var c: String = str(d.get("colour", ""))
++	if p != "" and c == "":
++		if not _leads.has(p):
++			var layers: Array = ((_read(PRESETS % p).get("parts", {}) as Dictionary).get("energy", {}) as Dictionary).get("layers", [])
++			_leads[p] = str((layers[0] as Dictionary).get("palette", "")) if not layers.is_empty() else ""
++		c = str(_leads[p])
++	var out: Array = shades(c) if p != "" else []
++	return out if not out.is_empty() else [own.darkened(0.25), own, own.lightened(0.35)]
++
++
++# --- The sketch --------------------------------------------------------------------------------------------------------------
++
++## A still sketch of a fighter wearing an aura, inside `r`: the pattern's shapes in the aura's colours round a plain figure. Nothing moves or flashes. It is a sketch, not the game's drawing.
++static func sketch(ci: CanvasItem, r: Rect2, d: Dictionary, own: Color, figure: bool = true) -> void:
++	var sh: Array = shades_of(d, own)
++	var c: Vector2 = r.get_center()
++	var k: float = minf(r.size.x, r.size.y)
++	var w: float = maxf(k * 0.014, 1.5)
++	var at := func(a: float, rr: float) -> Vector2:
++		return c + Vector2(cos(a) * rr * 0.72, sin(a) * rr)
++	for i in range(3):
++		_disc(ci, c, Vector2(0.30, 0.42) * k * (1.0 - 0.18 * float(i)), Color(sh[0], 0.10 + 0.05 * float(i)))
++	match str(d.get("pattern", "")):
++		"blue_jump_sparks":
++			for i in range(14):
++				var p: Vector2 = at.call(TAU * float(i) / 14.0 + (0.2 if i % 2 == 0 else 0.0), k * (0.36 if i % 2 == 0 else 0.45))
++				var s: float = k * (0.026 if i % 3 == 0 else 0.018)
++				ci.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s, 0), p + Vector2(0, s * 1.6), p + Vector2(-s, 0)]), sh[1 + i % 2])
++		"black_plasma_waves":
++			for n in range(3):
++				var pts := PackedVector2Array()
++				for i in range(49):
++					var a: float = TAU * float(i) / 48.0
++					pts.append(at.call(a, k * (0.33 + 0.065 * float(n) + 0.018 * sin(a * 7.0 + float(n) * 1.7))))
++				ci.draw_polyline(pts, Color(sh[n], 0.9), w * (1.8 - 0.4 * float(n)), true)
++		"golden_cloud_atom_rain":
++			for i in range(11):
++				var a: float = TAU * float(i) / 11.0
++				_disc(ci, at.call(a, k * 0.37), Vector2.ONE * k * (0.07 if i % 2 == 0 else 0.05), Color(sh[i % 3], 0.45))
++			for i in range(9):
++				var x: float = c.x + (float(i) - 4.0) * k * 0.075
++				var y: float = c.y - k * (0.44 - 0.06 * float((i * 5) % 7))
++				ci.draw_line(Vector2(x, y), Vector2(x, y + k * 0.07), Color(sh[2], 0.9), w, true)
++		"orb_first_find":
++			for i in range(9):
++				var a: float = TAU * float(i) / 9.0 + 0.3
++				var pts := PackedVector2Array()
++				for j in range(9):
++					var t: float = float(j) / 8.0
++					pts.append(at.call(a + 0.75 * t, k * (0.24 + 0.23 * t)))
++				ci.draw_polyline(pts, Color(sh[i % 3], 0.95), w, true)
++		_:
++			_ring(ci, at, k * 0.4, Color(sh[1], 0.85), w * 1.6)
++	if not figure:
++		return
++	var body := Color(0.08, 0.09, 0.13, 1.0)
++	var edge := Color(UiLook.col(UiLook.INK), 0.75)
++	_disc(ci, c + Vector2(0.0, -k * 0.19), Vector2.ONE * k * 0.058, body)
++	var torso := PackedVector2Array([c + Vector2(-0.085, -0.12) * k, c + Vector2(0.085, -0.12) * k, c + Vector2(0.055, 0.06) * k, c + Vector2(-0.055, 0.06) * k])
++	ci.draw_colored_polygon(torso, body)
++	for side in [-1.0, 1.0]:
++		ci.draw_line(c + Vector2(side * 0.04, 0.05) * k, c + Vector2(side * 0.09, 0.27) * k, body, k * 0.055, true)
++		ci.draw_line(c + Vector2(side * 0.085, -0.1) * k, c + Vector2(side * 0.14, 0.05) * k, body, k * 0.038, true)
++	torso.append(torso[0])
++	ci.draw_polyline(torso, edge, 1.0, true)
++
++
++static func _disc(ci: CanvasItem, c: Vector2, rad: Vector2, col: Color) -> void:
++	var pts := PackedVector2Array()
++	for i in range(24):
++		var a: float = TAU * float(i) / 24.0
++		pts.append(c + Vector2(cos(a) * rad.x, sin(a) * rad.y))
++	ci.draw_colored_polygon(pts, col)
++
++
++static func _ring(ci: CanvasItem, at: Callable, rr: float, col: Color, w: float) -> void:
++	var pts := PackedVector2Array()
++	for i in range(41):
++		pts.append(at.call(TAU * float(i) / 40.0, rr))
++	ci.draw_polyline(pts, col, w, true)
+--- /dev/null
++++ b/ui/core/ui_aura.gd.uid
+@@ -0,0 +1 @@
++uid://dbiolb3l7rehi
+--- /dev/null
++++ b/docs/ui/aura-step.md
+@@ -0,0 +1,38 @@
++# Your aura, before hosting or joining
++
++UI & UX, 2026-12-20, on the EP's brief from Orb's LAN playtest: "allow both players to customize their aura before joining/hosting and save this aura for later use." Reference: the stand-in's `docs/ep/proposals/aura-before-a-match-lessons.md` and Style screen page. Behind `aura_pick` (`ui/data/features.json`), off until the match draws the choice and sends it.
++
++## What the player sees
++
++- **On Host or Join:** a third button, "Your aura: Sparks, Gold", and a small sketch of it. Never a step in the way: Host and Join go straight on and wear what was worn last.
++- **The card:** a sketch of a fighter wearing it, five pattern tiles, six colour swatches, eight saved slots, **Random** (lit first), **Undo**, **Save this look** and **Done**. One press wears a tile, a swatch or a filled slot. The one worn has a thick border and a tick.
++- **Saved looks:** Save this look takes the first empty slot (or press an empty one). With all eight full it asks which to replace; Cancel or Back leaves them. Slots are numbered; no names are typed. On a short screen the three headings go.
++- **Saved** as it is picked, in the player's file (`ui_prefs.json`, keys `aura` and `aura_slots`), and read back next time.
++
++## What an aura is
++
++`{"pattern": id, "colour": id or ""}`; `{}` is the fighter's own glow.
++
++| | From | Choices |
++| :--- | :--- | :--- |
++| Pattern | the looks in `data/look/presets/` | Fighter's own, Sparks, Plasma waves, Cloud and rain, Strands |
++| Color | `data/look/energy-catalogue.json` palettes | Original (the look's own), Blue, Gold, Green, Purple, Rainbow |
++
++A colour picked on the fighter's own glow takes the first pattern, since the colour needs one to sit in.
++
++## For the other owners
++
++| Owner | What they read or call |
++| :--- | :--- |
++| Netcode | `UiHud.aura_of(0)` for the hello. Run whatever arrives through `UiAura.clean()`: only a pattern and a colour that draw come out. It never enters the sim or a hash |
++| VFX | `UiHud.aura_changed(look)` and `aura_of(0)`: a look per slot, with their limits; the second player's first two colours swapped if both match (Game Design, 9 December) |
++| Rendering | hands this PC's aura and the friend's to VFX at match start |
++
++## Not here yet
++
++- **The picture is a sketch,** and says so. The real drawing is VFX's shader; if VFX gives the menu a preview, it replaces the sketch.
++- No layers, sliders or "Change more", and no names. Random is lit first; it is not a bigger button.
++- The second player on one keyboard or a second pad: the ask was for play over a network.
++- **Reduced motion:** the menu's sketch does not move. In a match it does not reach looks yet (VFX), and it must before anyone outside sees this.
++
++The words are Narrative's (`docs/narrative/aura-card-words.md`), cleared by Legal (RL-431, RL-432). The preview's line is true only once a fight draws the chosen look, so `aura_pick` stays off until it does and QA has checked the sentence.

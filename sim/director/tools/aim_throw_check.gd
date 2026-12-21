@@ -3,10 +3,11 @@ extends SceneTree
 ## read of beam_aim.gd and stick.gd). The beam's own move and the stick's aim on, as Orb's build plays them:
 ##   godot --headless --path . --script res://sim/director/tools/aim_throw_check.gd
 ## A player holds RB with the stick straight up (sector 8, 90 degrees off the line to his rival) without the energy for a stage, and lets
-## go: refused ("ki"), no beam. Then RT + B, a signature, which is always aimed at him.
-## - the negative control (the throw read as before): the signature fires wide, straight up (the bug)
-## - fixed: the signature fires at him
-## - with no refused release first: the signature fires at him either way
+## go: refused ("ki"), no beam. Then his signature, which is the stick's beam held to its top (sig-off-face: RT + B is the plain B), aimed
+## at him. (The bug was the face signature, with no aim of its own, taking the refused release's throw; the face signature is gone, and
+## a hold aims itself, so its negative control retires.)
+## - after a refused release aimed up: the signature fires at him
+## - with no refused release first: the signature fires at him
 ## - a stick beam aimed up that does fire still goes up, wide (the throw is its own)
 ## Ends on the verdict line.
 
@@ -19,15 +20,11 @@ func _init() -> void:
 	DirBeamPlay.setFrontForce(1)
 	DirBeamMove.setForce(1)
 	DirBeamAim.setForce(1)
-	DirBeamAim.blindBind = true
-	var bugOld: Dictionary = _run(true, false)
-	DirBeamAim.blindBind = false
 	var bugNew: Dictionary = _run(true, false)
 	var clean: Dictionary = _run(false, false)
 	var own: Dictionary = _run(false, true)
-	for r in [bugOld, bugNew, clean, own]:
+	for r in [bugNew, clean, own]:
 		print("      %s: refused %d, beams fired %d, fired wide %d" % [r.name, r.refused, r.fired, r.wide])
-	_expect(bugOld.refused == 1 and bugOld.fired == 1 and bugOld.wide == 1, "negative control (the throw read as before): after a refused release aimed up, the signature fires wide")
 	_expect(bugNew.refused == 1 and bugNew.fired == 1 and bugNew.wide == 0, "fixed: after a refused release aimed up, the signature fires at him")
 	_expect(clean.fired == 1 and clean.wide == 0, "no refused release first: the signature fires at him")
 	_expect(own.fired == 1 and own.wide == 1, "a stick beam aimed up that fires still goes where it was aimed (wide)")
@@ -104,12 +101,17 @@ func _run(refused: bool, ownFire: bool) -> Dictionary:
 	if not ownFire:
 		for _k in range(70):   # (the stick beam's own move and the signature both clear by now)
 			_step(S)
-		var sig := SimIntent.new()
-		sig.sig = true
-		sig.power = true
-		sig.stanceMask = 4   # RT held: B is the signature
-		sig.powerPress = true   # RT pressed on this tick: with bNoBeamKeepRt, RT + B is the signature inside RT's window after its press (stray-beams)
-		_step(S, sig)
+		var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2   # his signature: the stick's beam held to its top, aimed at him
+		for t in range(hold + 1):
+			var sg := SimIntent.new()
+			sg.rsStart = t == 0
+			sg.rsHeld = t < hold
+			sg.rsRelease = t == hold
+			sg.rsMask = DirStick.RB
+			sg.stanceMask = DirStick.RB
+			sg.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+			sg.rsAim = DirBeamSpace.sectorTo(S, A, D)
+			_step(S, sg)
 	for _k in range(200):
 		_step(S)
 		if _count("beam_fire") > 0:

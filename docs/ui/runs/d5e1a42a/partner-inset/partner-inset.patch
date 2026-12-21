@@ -1,0 +1,601 @@
+diff --git a/docs/ui/partner-inset.md b/docs/ui/partner-inset.md
+new file mode 100644
+index 00000000..857dae0b
+--- /dev/null
++++ b/docs/ui/partner-inset.md
+@@ -0,0 +1,21 @@
++# The partner inset: UI's pieces (UI & UX, 2026-12-20; GD rulings-2026-12-20 section 8; Camera's plan docs/camera/partner-inset-plan.md)
++
++All behind `features.json` `partner_inset` (false), UI's mirror of Camera's `partnerInset` switch: the host turns it on with the switch. Nothing here touches the sim. Legal cleared the setting's words (RL-445) and the caption words; the help and How to play lines are drafts for Legal.
++
++| Piece | Where | What the player sees |
++| :--- | :--- | :--- |
++| The setting | `options.json` `partner_inset`, listed after Panel cut-ins (`UiSettings.rows`) | "Partner inset: All / Big moments / Stakes only / Off", default All. Listed only while the switch is on and the picture has a partner (`UiSettings.partner_here`, set as Settings opens from `UiHud.partner_slot()`). The help says Panel cut-ins comes first and the calmer one wins. The host passes the value to the strip as it does `camera_panels`. |
++| The captions | `sound_captions.json` rules `inset_stakes`, `inset_awesome` | "{name}: needs you" (priority 94) and "{name}: big moment" (74), up 3 s, naming the partner the cue is about (the cue's `group` is `inset.<partner slot>`: the cue is heard at the listener, so the nearest fighter would be the wrong one). A knock-out is said once: `horde_down` takes the stakes line down (`replaces`), and a stakes line is not offered while the same fighter's "down" line is up (`unless_line`). Show-offs have none. |
++| The name plate and the Up chip | `ui/widgets/ui_partner_inset.gd`, layer `_l_inset` in `UiHud` | In the strip's frame, at the end nearer the partner: the partner's name in a plate (14 px or more, follows Text size, never cut, the partner's lane colour on its border) and, below it, the player's own binding for Up (the layout's glyph, following a remap) with the word "Up". The chip is a hint: not drawn with Show prompts off. It thickens its border while a tap of Up is holding the strip. Both come with a cut when the strip is fully open and go with it: no fade. |
++| How to play | `howto.json` Controls page, the `partner_view` row | One line with the player's own glyph: "Your partner's strip shows when they need you or do something big. Tap this to swing toward them; the strip stays open until the swing ends." Only with the switch on and a partner. |
++
++## What it reads (the interface)
++
++- **The strip's frame**, `UiHud.inset_fn: () -> Dictionary`, the host's `frame.panel` (SplitRig `_panel_frame`): `kind` "partner", `open`, `rect` (screen pixels), `slant`, and, for this kind, `partner_slot`, `moment`, `up_hold` and **`end`** (-1 or 1: the end of the strip nearer the partner, which the plan does not name yet; the plate and chip go there).
++- **The setting**: `option_changed("partner_inset", "all"|"big"|"stakes"|"off")`. The strip leaves out show-offs for "big", and everything but stakes for "stakes" (Camera's).
++- **Audio's cue** (docs/audio/partner-inset-plan.md): classes `inset.stakes` and `inset.awesome`, with `group` = `inset.<partner slot>`, and played for a stakes moment even when the inset is dropped (GD: "a stakes moment that gets no inset still reaches you"). Audio's plan says the host calls only for strips it opens: the two need to agree.
++- **The partner**: `UiHud.partner_fn` if the host sets it, else the other seat of a network match in a Pile-On. Local split play and duels have none.
++
++## Not done here
++
++The drawn strip and its border (Camera, Rendering); the setting's pass to the strip and the host's frame hook (a host line, Rendering's); the voice panel (not built, rulings section 8). Not seen on screen: it needs Camera's strip.
+diff --git a/localization/pseudo/ui/data/howto.json b/localization/pseudo/ui/data/howto.json
+index fec7c64b..fb6a724d 100644
+--- a/localization/pseudo/ui/data/howto.json
++++ b/localization/pseudo/ui/data/howto.json
+@@ -123,2 +123,7 @@
+         },
++        {
++          "action": "partner_view",
++          "col": 1,
++          "text": "[ÝÝööüüŕ pááŕţñééŕ'š šţŕííp šĥööŵš ŵĥééñ ţĥééýý ñééééď ýýööüü ööŕ ďöö šöömééţĥííñĝ bííĝ. Ţááp ţĥííš ţöö šŵííñĝ ţööŵááŕď ţĥéém; ţĥéé šţŕííp šţááýýš ööpééñ üüñţííĺ ţĥéé šŵííñĝ ééñďš. ~~~~~~~~~~~~~~]"
++        },
+         {
+diff --git a/localization/pseudo/ui/data/options.json b/localization/pseudo/ui/data/options.json
+index 12ec5bd8..80695854 100644
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -522,2 +522,14 @@
+     },
++    "partner_inset": {
++      "default": "all",
++      "group": "display",
++      "label": "[Pááŕţñééŕ ííñšéţ]",
++      "help": "[ÝÝööüüŕ pááŕţñééŕ'š möömééñţš, šĥööŵñ ííñ áá šţŕííp ŵĥééñ ýýööüü çááñ'ţ šéééé ţĥéém. ÅÅĺĺ: éévééŕýý ķííñď. Bííĝ möömééñţš: ááĺĺ büüţ ýýööüüŕ pááŕţñééŕ'š šĥööŵ-ööff ĥííţš. Šţááķééš ööñĺýý: ööñĺýý ŵĥééñ ýýööüüŕ pááŕţñééŕ ííš ííñ ďááñĝééŕ. ÖÖff: ñööñéé. Pááñééĺ çüüţ-ííñš çöömééš fííŕšţ: ÖÖff ţĥééŕéé mééááñš ñöö ííñšééţ, ááñď Šţííĺĺ mééááñš áá šţííĺĺ. Ŵĥééŕéé ţĥéé ţŵöö ďííšááĝŕéééé, ţĥéé çááĺmééŕ ööñéé ŵííñš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",
++      "choices": [
++        "all",
++        "big",
++        "stakes",
++        "off"
++      ]
++    },
+     "camera_panels": {
+diff --git a/localization/pseudo/ui/data/settings.json b/localization/pseudo/ui/data/settings.json
+index ba8c0480..4753c361 100644
+--- a/localization/pseudo/ui/data/settings.json
++++ b/localization/pseudo/ui/data/settings.json
+@@ -113,2 +113,3 @@
+         "camera_panels",
++        "partner_inset",
+         "split_solo",
+@@ -442,2 +443,8 @@
+     },
++    "partner_inset": {
++      "all": "[Åĺĺ]",
++      "big": "[Bííĝ mööméñţš]",
++      "stakes": "[Šţááķéš ööñĺý]",
++      "off": "[Öff]"
++    },
+     "window_mode": {
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index e456f265..9de9d167 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -184,2 +184,4 @@
+     "snd_horde_slam": "[Šĺám]",
++    "snd_inset_stakes": "[{name}: ñéééďš ýýöü]",
++    "snd_inset_awesome": "[{name}: bííĝ möömééñţ]",
+     "snd_horde_spoil": "[{name}: çĥááŕĝéé ĺööšţ]",
+@@ -488,2 +490,3 @@
+     "pause_new": "[Ñééŵ mááţçĥ]",
++    "inset_up": "[Üp]",
+     "pause_new_ask": "[Šţááŕţ áá ñééŵ mááţçĥ? ]",
+diff --git a/ui/core/ui_sound_captions.gd b/ui/core/ui_sound_captions.gd
+index d5491ac4..a9043ac9 100644
+--- a/ui/core/ui_sound_captions.gd
++++ b/ui/core/ui_sound_captions.gd
+@@ -67,6 +67,11 @@ static func words(rule: Dictionary, name: String, side: int) -> String:
+ func offer(id: String, text: String, rule: Dictionary) -> void:
+ 	if not enabled:
+ 		return
++	if rule.has("unless_line"):
++		var said: String = str(rule["unless_line"]) + id.substr(id.rfind("."))   # the same fighter's line of that kind is up: the knock-out is not said twice
++		for l in lines:
++			if l != null and str(l["id"]) == said:
++				return
+ 	var secs: float = float(rule.get("secs", 1.0))
+ 	if rule.has("near") and _last.has(id) and _t - float(_last[id]) < float(rule["near"]):
+ 		secs = float(rule.get("near_secs", secs))
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 15822a44..3e6ed8ec 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -10,2 +10,3 @@
+     "three_strengths": false,
++    "partner_inset": false,
+     "reduce_flashing": true,
+diff --git a/ui/data/howto.json b/ui/data/howto.json
+index 45e0261d..ae2df28d 100644
+--- a/ui/data/howto.json
++++ b/ui/data/howto.json
+@@ -37,2 +37,3 @@
+         { "action": "context", "col": 0, "text": "Action (grab, throw: it depends on your stance)" },
++        { "action": "partner_view", "col": 1, "text": "Your partner's strip shows when they need you or do something big. Tap this to swing toward them; the strip stays open until the swing ends." },
+         { "action": "mode", "col": 0, "text": "Energy (hold; Settings can make it a toggle)", "text_toggle": "Energy (toggle; Settings can make it hold)" },
+diff --git a/ui/data/options.json b/ui/data/options.json
+index 9c3619d8..e2ed8849 100644
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -59,2 +59,3 @@
+     "camera_launch_follow": { "default": "auto", "group": "display", "label": "Launch camera", "help": "Where the camera goes when a fighter is launched. Auto: it follows you if you are launched, keeps the computer in view if you launch it, and splits when two people play. Chase always follows the launched fighter. Split always shows both. Hold: when you launch someone the camera stays on you, then cuts to the impact.", "choices": ["auto", "chase", "split", "hold"] },
++    "partner_inset": { "default": "all", "group": "display", "label": "Partner inset", "help": "Your partner's moments, shown in a strip when you can't see them. All: every kind. Big moments: all but your partner's show-off hits. Stakes only: only when your partner is in danger. Off: none. Panel cut-ins comes first: Off there means no inset, and Still means a still. Where the two disagree, the calmer one wins.", "choices": ["all", "big", "stakes", "off"] },
+     "camera_panels": { "default": "full", "group": "display", "label": "Panel cut-ins", "help": "A slanted strip of the action in close-up for the big hits and finishing moments. Full: it opens and shuts with a wipe. Still: it shows a frozen frame and does not move. Off: none.", "choices": ["full", "still", "off"] },
+diff --git a/ui/data/settings.json b/ui/data/settings.json
+index cce498f2..864e49d5 100644
+--- a/ui/data/settings.json
++++ b/ui/data/settings.json
+@@ -55,3 +55,3 @@
+     { "id": "alerts", "title": "Beam alerts", "items": ["alert_preset", "alert_preset_p2", "alert_edge", "alert_edge_p2", "alert_edge_width", "alert_edge_width_p2", "alert_caption", "alert_caption_p2", "alert_caption_size", "alert_caption_size_p2", "alert_caption_pos", "alert_caption_pos_p2", "alert_early", "alert_early_p2", "alert_which", "alert_which_p2", "alert_glint", "alert_glint_p2", "alert_air", "alert_air_p2", "alert_sound", "alert_sound_p2", "alert_sound_volume", "alert_sound_volume_p2", "alert_rumble", "alert_rumble_p2", "alert_rumble_strength", "alert_rumble_strength_p2"] },
+-    { "id": "camera", "title": "Camera", "items": ["camera_zoom", "camera_shake", "camera_launch_follow", "world_turning", "camera_panels", "split_solo", "camera_split_line"] },
++    { "id": "camera", "title": "Camera", "items": ["camera_zoom", "camera_shake", "camera_launch_follow", "world_turning", "camera_panels", "partner_inset", "split_solo", "camera_split_line"] },
+     { "id": "display", "title": "Display", "items": ["window_mode", "vfx_quality", "beam_detail", "hud_sides", "you_marker", "info_flashes", "brink_cue", "silhouette", "planet_map", "region_label"] },
+@@ -120,2 +120,3 @@
+     "camera_panels": { "full": "Full", "still": "Still", "off": "Off" },
++    "partner_inset": { "all": "All", "big": "Big moments", "stakes": "Stakes only", "off": "Off" },
+     "window_mode": { "fullscreen": "Full screen", "windowed": "Windowed" },
+diff --git a/ui/data/sound_captions.json b/ui/data/sound_captions.json
+index 76842c03..7c52ae59 100644
+--- a/ui/data/sound_captions.json
++++ b/ui/data/sound_captions.json
+@@ -19,3 +19,3 @@
+     { "id": "ko", "cls": "moment.ko", "word": "snd_ko", "priority": 100, "secs": 2.5 },
+-    { "id": "horde_down", "cls": "horde.down", "word": "snd_horde_down", "priority": 96, "secs": 2.0, "who": true },
++    { "id": "horde_down", "cls": "horde.down", "word": "snd_horde_down", "priority": 96, "secs": 2.0, "who": true, "replaces": "inset_stakes" },
+     { "id": "meteor", "cls": "moment.meteor", "word": "snd_meteor", "priority": 98, "secs": 1.5 },
+@@ -49,2 +49,4 @@
+     { "id": "horde_spoil", "cls": "horde.spoil", "word": "snd_horde_spoil", "priority": 68, "secs": 1.0, "who": true },
++    { "id": "inset_stakes", "cls": "inset.stakes", "word": "snd_inset_stakes", "priority": 94, "secs": 3.0, "who": true, "unless_line": "horde_down" },
++    { "id": "inset_awesome", "cls": "inset.awesome", "word": "snd_inset_awesome", "priority": 74, "secs": 3.0, "who": true },
+     { "id": "horde_slam", "cls": "horde.slam", "word": "snd_horde_slam", "priority": 64, "secs": 1.0 },
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 4b38ad38..9c3ed2ca 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -84,3 +84,3 @@
+   },
+-  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_horde_spoil": "{name}: charge lost", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
++  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_inset_stakes": "{name}: needs you", "snd_inset_awesome": "{name}: big moment", "snd_horde_spoil": "{name}: charge lost", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
+     "effort.light": "grunt", "effort.heavy": "hard grunt", "pain.head": "yelp", "pain.limb": "wince",
+@@ -98,2 +98,3 @@
+     "rail_kicker": "Orb Combat EX", "replay_wrong_build": "This replay was saved by a different version of the game (build {build}, {date}), so it can't be played in this one.", "replay_wrong_build_nodate": "This replay was saved by a different version of the game (build {build}), so it can't be played in this one.", "replay_wrong_build_unknown": "This replay was saved by a different version of the game, so it can't be played in this one.", "pad_dropped": "Controller disconnected, reconnect to carry on", "pad_dropped_p1": "Player 1's controller disconnected, reconnect to carry on", "pad_dropped_p2": "Player 2's controller disconnected, reconnect to carry on", "pad_dropped_both": "Both controllers disconnected, reconnect to carry on", "pad_back": "Controller connected, press any button on it to carry on", "modes_title": "Choose a mode", "pad_tip": "You can play with a keyboard or a controller. A controller feels best.", "ai_line": "Orb Combat EX is a one-person project. Orb directs it, and AI tools write the code and draft the art, animation, sound, music, dialogue and design documents. Nothing in the game is generated by AI while you play: the fight director and the world are ordinary game code.", "setup_title": "Set up the match", "mode_coming": "Coming", "mode_not_ready": "This mode is not in the game yet.", "menu_quit": "Quit", "pause_quit": "Quit", "pause_quit_ask": "Close the game?", "pause_quit_yes": "Close the game", "pause_quit_no": "Stay", "menu_f1": "Player 1 fighter", "menu_f2": "Player 2 fighter", "menu_fc": "Computer's fighter", "no_mirror": "Two of the same fighter can't be told apart yet, so each player needs a different one.", "rail_hint_back_modes": "Back", "rail_hint_change_fighter": "Change", "version_line": "Version {v}", "menu_psize": "Planet size", "size_tiny": "Tiny", "size_small": "Small", "size_medium": "Medium", "size_big": "Big", "size_huge": "Huge", "world_short": "Planet {planet}", "world_arena": "The hand-made arena", "world_full": "Planet {planet}, generator {gen}, {cols} columns around", "version_build_line": "Version {v} (build {commit}, {date})", "rail_hint_back": "Back", "rail_hint_choose_change": "Choose and change", "rail_now_default": "Now: {now}. Default: {default}.", "rail_start_title": "Start a match", "rail_read_first": "Read this first", "rail_you": "You", "rail_against": "Against", "rail_the_computer": "The computer", "rail_paused": "Paused", "rail_over": "Match over", "rail_this_match": "This match", "rail_hint_choose": "Choose", "rail_hint_select": "Select", "rail_hint_resume": "Resume", "rail_hint_keep": "Keep playing", "rail_hint_again": "Play again", "rail_hint_menu": "Main menu", "rail_hint_change": "Change", "rail_hint_tabs": "Tabs", "rail_hint_details": "Details", "rail_hint_not_now": "Not now", "rail_hint_reset": "Reset this page", "rail_hint_start": "Start", "rail_p2_leave": "Hand player two back", "pause_title": "PAUSED", "pause_resume": "Resume", "pause_howto": "How to play", "pause_settings": "Settings", "pause_feedback": "Send feedback", "not_yet": "not yet", "three_light": "Light", "three_medium": "Medium", "three_heavy": "Heavy", "three_context": "Action", "three_attack": "Attack (hold: stronger)", "three_full_heavy": "MEDIUM", "three_full_signature": "HEAVY", "three_howto_heavy": "Medium", "three_howto_signature": "Heavy: the big blow", "three_remap_heavy": "Medium", "three_remap_signature": "Heavy", "photo_title": "This game contains flashing effects.", "photo_body_a": "Our own automated check has found some scenes, such as a camera fly-past of collapsing buildings and some beam impacts, that flash more often than the recommended limit of three times a second, and they are not fixed yet.", "photo_settings_line": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_settings_line_rf": "The \"Reduced motion\" setting (pause menu, Settings) changes a few effects but does not fix these scenes.", "photo_body_b": "No independent photosensitivity analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "photo_start": "I understand, start", "photo_settings": "Open Settings", "photo_more": "Scroll for more", "menu_notice": "This game contains flashing effects. Our own automated check found some scenes that go over the recommended limit of three flashes a second, and they are not fixed yet. No independent analyzer has been run. If you or someone in your family has photosensitive epilepsy, please do not play this version.", "menu_rf_on": "Reduce flashing: on. Turning it off restores full effects, which flash more.", "menu_rf_locked": "Reduce flashing is on and cannot be turned off in this version. It lowers some effects but does not remove the flagged scenes.", "menu_rf_off": "Reduce flashing: off. Full effects are on, and they flash more.", "menu_not_now": "Not now", "menu_holding_url": "../", "menu_players": "Players", "menu_one": "1 player", "menu_two": "2 players", "menu_one_note": "One player plays against the computer.", "menu_ai": "Computer", "menu_level": "Difficulty", "menu_against_pack": "Waves of weaker fighters", "card_brink_sub_short": "A finisher or a full charge can end it.", "menu_ai_easy": "Easy", "menu_ai_medium": "Medium", "menu_ai_hard": "Hard", "menu_p1": "Player 1", "menu_p2": "Player 2", "menu_kb": "Keyboard", "menu_pad": "Controller", "menu_intros": "Intros", "menu_reduce_flashing": "Reduce flashing", "cap_struggle": "Beam struggle: press on the beat", "cap_open": "Open: press B", "demo_hint": "Press any key to play", "hint_full": "Full! Let go to knock your rival back.", "hint_miss": "Open! Hit the lit button.", "menu_shake": "Screen shake", "menu_edge_captions": "Captions", "over_map": "Where you flew", "over_map_off": "Off also hides the map after a match.", "horde_label": "Pile-On", "horde_detail": "Clear eight waves of weaker fighters, alone or with a friend.", "horde_wave": "WAVE {n} OF {total}", "horde_last": "LAST WAVE", "horde_behind_hint": "Behind you. Dodge or guard.", "horde_wave_cleared": "WAVE {n} CLEARED", "horde_cleared": "Wave {total} cleared", "horde_cleared_alone": "You cleared all {words} waves.", "horde_cleared_together": "You cleared all {words} together.", "horde_cleared_partner": "{name} was down, and shares the win.", "horde_down": "Down in wave {n}", "horde_down_alone": "You were down before the wave ended.", "horde_down_both": "Both of you were down in wave {n}.", "horde_time": "Time", "horde_time_line": "Twelve minutes are up. The run stops here.", "lan_title": "Play over a network", "lan_host": "Host a match", "lan_join": "Join a match", "lan_waiting": "Waiting for your friend.", "lan_your_code": "Your code:", "lan_pick_hint": "Your friend picks this code on their PC.", "lan_here": "Your friend is here. Getting ready…", "lan_starting": "Starting", "lan_looking": "Looking for games on this network…", "lan_game": "{code}, waiting for a friend", "lan_type": "Type a code", "lan_calling": "Calling {code}…", "lan_getting": "Getting ready…", "lan_building": "Building the world…", "lan_building_p": "Building the world… {p}%", "lan_friend_building": "Your friend is building the world… {p}%", "lan_cancel": "Cancel", "lan_silent": "Waiting for your friend", "lan_gone": "Your friend left. The computer plays their side.", "lan_paused": "Paused by your friend", "lan_out": "Out of step: the two PCs stopped agreeing, so the match stopped.", "lan_out_saved": "A report was saved.", "lan_wait_again": "Waiting for your friend to press Play again", "lan_wants_again": "Your friend wants to play again.", "lan_left_menu": "Your friend went back to the menu.", "lan_back_menu": "Back to menu", "lan_save_report": "Save a report", "lan_fail_no_answer": "Couldn't connect: no answer from {code}. Check both PCs are on the same network, then try again.", "lan_fail_port": "Couldn't host: the game couldn't open its network port. Close any other copy of the game, then try again.", "lan_fail_version": "Couldn't start: the two PCs have different versions of the game. Use the same copy on both.", "lan_fail_files": "Couldn't start: the two PCs have different game files. Use the same copy on both.", "lan_fail_world": "Couldn't start: the two PCs built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_lost": "Couldn't start: the link to your friend's PC was lost. Both of you go back and try again. If it happens again, choose Save a report.", "lan_fail_slow": "Couldn't start: the connection between the PCs is too slow for a match.", "lan_friend_tag": "FRIEND", "lan_you": "YOU", "lan_friend": "your friend", "menu_rf_net": "Reduce flashing is on and cannot be turned off in a network match. It lowers some effects but does not remove the flagged scenes.", "lan_game_quiet": "{code}, not answering", "lan_hint_letter": "Change letter", "lan_hint_next": "Next box", "lan_hint_join": "Join", "lan_friend_fighter": "Friend's fighter", "menu_captions": "Sound tags", "menu_guide": "Move guide", "menu_start": "I understand, start", "menu_back": "Back to the match", "menu_both_kb": "Both on the keyboard: you share it, and the guide shows each player's keys.", "menu_no_pad": "No controller found yet. Press a button on it.", "pause_menu": "Main menu", "pause_again": "Play again", "pause_over_title": "MATCH OVER", "turn_title": "Turn your phone", "turn_body": "This game plays sideways. Turn your phone to landscape and the match carries on; it waits for you.", "turn_anyway": "Play upright anyway", "photo_close": "Close", "pause_about": "About", "pause_new": "New match",
++    "inset_up": "Up",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 4454819d..53c979ad 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -75,6 +75,7 @@ var opts: Dictionary = {
+ 	"hotseat_alt_layout": false,  # Controls' alternate hot-seat keyboard layout; the HUD only carries it
+ 	"control_hints": "auto",   # the legend of the player's controls: auto (match start and first matches), always, off
+ 	"control_scheme": "",      # "" = the scheme of the player's own layout (ui/data/hints.json); a layout id forces one (a preview or a test)
++	"partner_inset": "all",    # the partner inset (rulings 2026-12-20 section 8): all, big, stakes or off; the host passes it to the strip as it does camera_panels
+ 	"camera_panels": "full",   # Camera's panel cut-ins (rule-of-cool row 11): full, still or off; the host calls SplitView.set_panel_mode on option_changed
+ 	"camera_split_line": "standard",   # how soon the screen splits: later, standard or sooner (Camera reads it; the Settings row shows only with the feature split_line_choice)
+ 	"camera_zoom": 7,          # Camera's framing, 0 to 10 (render/camera reads it from these opts); the HUD only carries it
+@@ -236,6 +237,9 @@ var touch_state_fn: Callable = Callable()   # the host's touch state for drawing
+ var _l_touchctl: UiLayer
+ var feedback_fn: Callable = Callable()   # the host's report context: {commit, date, seed, setup, time, ended}; any key may be missing
+ var _l_tele: UiLayer
++var inset_fn: Callable = Callable()   # () -> Dictionary: the strip's frame (SplitRig._panel_frame, as `f.panel`), for the partner inset's name plate and Up chip; empty when no strip is open
++var partner_fn: Callable = Callable()   # () -> int: the partner's slot, or -1; left unset, a network match in a Pile-On has its other seat as the partner
++var _l_inset: UiLayer
+ var _l_caption: UiLayer              # the Captions setting's lines at the bottom edge (accessibility, off by default)
+ var _cap_place: String = "mid"      # where the lines stand: mid, left or right of the foot, whichever no fighter or pointer chip is on
+ var _cap_place_t: float = -1.0       # when they last moved (-1: nothing up, so the next lines may stand anywhere at once)
+@@ -416,6 +420,7 @@ func _ready() -> void:
+ 	_l_tele = _layer(_paint_tele)     # the finisher telegraph and the tutorial hint share the banner slot (telegraph first)
+ 	_l_hint = _layer(_paint_hint)
+ 	_l_caption = _layer(_paint_caption)
++	_l_inset = _layer(_paint_inset)
+ 	_l_fbpill = _layer(_paint_fbpill)
+ 	_l_join = _layer(_paint_join)     # under the menus: the pause menu and How to play cover the join prompt, not the other way round
+ 	_l_pmenu = _layer(_paint_pmenu)
+@@ -493,7 +498,7 @@ func _chip_layer(slot: int) -> UiLayer:
+ 
+ 
+ func _all_layers() -> Array:
+-	return [_l_caption, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
++	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
+ 
+ 
+ ## Total redraws of every layer so far, for the perf counters.
+@@ -576,8 +581,8 @@ func sound_captions(list: Array, S = null) -> void:
+ 
+ ## Who made a sound: a voice carries its fighter; anything else is the fighter nearest to it (along the planet's shorter way).
+ func _sound_slot(c, S) -> int:
+-	if str(c.group).begins_with("voice."):
+-		return int(str(c.group).get_slice(".", 1))
++	if str(c.group).begins_with("voice.") or str(c.group).begins_with("inset."):
++		return int(str(c.group).get_slice(".", 1))   # a voice carries its fighter; so does an inset cue, which names the partner (the cue is heard at the listener, not at them)
+ 	var best: int = -1
+ 	var bd: float = INF
+ 	if S != null:
+@@ -1182,6 +1187,7 @@ func _update_layers() -> void:
+ 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
+ 			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+ 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
++	_update_inset()
+ 	_join_step(hub.t_now - _join_prev_t, _dt)
+ 	_join_prev_t = hub.t_now
+ 	_join_ready = true
+@@ -3714,6 +3720,7 @@ func show_settings(focus_key: String = "") -> void:
+ 	UiSettings.lone_foe = _lone_foe()
+ 	UiSettings.touch_in_use = bool(_touch_pending if _touch_pending != null else opts["touch_ui"])   # a tap that opened it counts, even while the change of device is still pending
+ 	UiSettings.keys_for = [_keys_layout(0), _keys_layout(1)]
++	UiSettings.partner_here = partner_slot() >= 0
+ 	_set_open = true
+ 	_set_t0 = _ut
+ 	_set_scroll = 0.0
+@@ -5994,6 +6001,9 @@ func caption_rect() -> Rect2:
+ ## What the lines must not cover: the fighters' bodies and the pointer chips.
+ func _caption_obstacles() -> Array:
+ 	var out: Array = []
++	var pf: Dictionary = _inset_frame()
++	if UiPartnerInset.shown(pf):
++		out.append((pf["rect"] as Rect2).grow(4.0))   # the partner's strip is open: a caption line keeps off it
+ 	if anchor_fn.is_valid():
+ 		for i in range(mini(2, hub.models.size())):
+ 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
+@@ -6039,6 +6049,52 @@ func _update_caption() -> void:
+ 	_l_caption.update_sig(sig)
+ 
+ 
++## The partner's slot for the inset: the host's own answer when it gives one, else the other seat of a network match in a Pile-On (local split play shows the partner's half already: no partner).
++func partner_slot() -> int:
++	if partner_fn.is_valid():
++		return int(partner_fn.call())
++	if lan != null and lan.in_match and UiData.name_mode == "horde":
++		var p: int = 1 - _lan_slot()
++		return p if p >= 0 and p < hub.models.size() else -1
++	return -1
++
++
++## The strip's frame while a partner inset is up and its setting allows it; {} otherwise.
++func _inset_frame() -> Dictionary:
++	if not inset_fn.is_valid() or not UiData.feature("partner_inset") or str(opts["partner_inset"]) == "off" or str(opts["camera_panels"]) == "off":
++		return {}
++	var f: Dictionary = inset_fn.call()
++	return f if UiPartnerInset.shown(f) else {}
++
++
++func _inset_name(frame: Dictionary) -> String:
++	var ps: int = int(frame.get("partner_slot", -1))
++	return hub.models[ps].name if ps >= 0 and ps < hub.models.size() else ""
++
++
++func _inset_specs(local: int) -> Array:
++	if not bool(opts["show_prompts"]) or local < 0 or local >= hub.models.size():
++		return []   # hints off: no Up chip
++	var m: UiFighterModel = hub.models[local]
++	return UiGlyphs.group_specs(["partner_view"], m.device if m.device != "" else "kbd", m.slot, "neutral", UiHints.preset_id(m, _o()))
++
++
++func _update_inset() -> void:
++	var f: Dictionary = _inset_frame()
++	var ps: int = int(f.get("partner_slot", -1))
++	_l_inset.update_sig(UiPartnerInset.sig(f, _inset_name(f), ps, bool(f.get("up_hold", false)), not _inset_specs(1 - ps).is_empty() if ps in [0, 1] else false, UiText.size_mult) if not f.is_empty() else null)
++
++
++func _paint_inset(ci: CanvasItem) -> void:
++	var f: Dictionary = _inset_frame()
++	if f.is_empty():
++		return
++	var ps: int = int(f["partner_slot"])
++	var lane: Color = hub.models[ps].aura if ps >= 0 and ps < hub.models.size() else Color(0.7, 0.7, 0.7)
++	var local: int = 1 - ps if ps in [0, 1] else -1   # the other seat is this picture's player
++	UiPartnerInset.draw(ci, f, _inset_name(f), lane, _inset_specs(local), UiData.t("prompt.inset_up"), layout.s, bool(f.get("up_hold", false)))
++
++
+ func _paint_caption(ci: CanvasItem) -> void:
+ 	var fs: int = UiText.px(16.0, layout.s)
+ 	UiText.no_outline = true
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 88469181..b1d1904c 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -182,6 +182,7 @@ func _run() -> void:
+ 	await _aura_rules()
+ 	await _waves_rules()
+ 	await _online_rules()
++	await _partner_inset_rules()
+ 	await _horde_ui_rules()
+ 	await _end_from_state_rules()
+ 	await _own_ending_rules()
+@@ -2872,6 +2873,166 @@ class _OnlineLink extends RefCounted:
+ 		return calls.filter(func(c): return c[0] == name).size()
+ 
+ 
++## The partner inset's UI pieces (rulings 2026-12-20 section 8; docs/ui/partner-inset.md): the four-way setting beside Panel cut-ins, the captions, the name plate and the Up chip, and How to play's line. All behind Camera's switch.
++func _partner_inset_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	var name_before: String = UiData.name_mode
++	var here_before: bool = UiSettings.partner_here
++	var sw: Dictionary = SimInputData.timing.get("switches", {})
++	var view_before = sw.get("partnerView", false)
++	var restore := func() -> void:
++		for k in ["partner_inset", "forms_live"]:
++			UiData.set_feature(k, held.get(k))
++		UiData.set_name_mode(name_before)
++		UiSettings.partner_here = here_before
++		sw["partnerView"] = view_before
++		SimInputData.timing["switches"] = sw
++		SimInputData.clear_overrides()
++		SimInputData.invalidate()
++	# The setting: not listed while the switch is off or with no partner; listed after Panel cut-ins when both hold.
++	var row_of := func() -> Array:
++		var rows: Array = UiSettings.rows()
++		var at := -1
++		for i in range(rows.size()):
++			if str(rows[i]["key"]) == "partner_inset":
++				at = i
++		return [at, rows]
++	UiData.set_feature("partner_inset", false)
++	UiSettings.partner_here = true
++	var off_switch: bool = int(row_of.call()[0]) < 0
++	UiData.set_feature("partner_inset", true)
++	UiSettings.partner_here = false
++	var no_partner: bool = int(row_of.call()[0]) < 0
++	UiSettings.partner_here = true
++	var got: Array = row_of.call()
++	var at: int = int(got[0])
++	var rows: Array = got[1]
++	var row: Dictionary = rows[at] if at >= 0 else {}
++	var words := PackedStringArray()
++	for v in ["all", "big", "stakes", "off"]:
++		words.append(UiSettings.row_word(row, v) if at >= 0 else "")
++	_ok(off_switch and no_partner and at > 0 and str(rows[at - 1]["key"]) == "camera_panels" and str(row["label"]) == "Partner inset" and words == PackedStringArray(["All", "Big moments", "Stakes only", "Off"]) and str((row["o"] as Dictionary)["default"]) == "all", "partner inset: the setting is not listed while Camera's switch is off or this picture has no partner, and sits after Panel cut-ins as All, Big moments, Stakes only, Off (%s)" % ", ".join(words))
++	_ok(str(row.get("help", "")).contains("calmer one wins") and str(row.get("help", "")).contains("Panel cut-ins"), "partner inset: the help says Panel cut-ins comes first and the calmer one wins")
++	# The partner of a picture: the other seat of a network match in a Pile-On, else none.
++	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++	hud.lan_link = _OnlineLink.new()
++	UiData.set_name_mode("horde")
++	var lone: int = hud.partner_slot()
++	hud.lan.in_match = true
++	var net: int = hud.partner_slot()
++	UiData.set_name_mode("")
++	var duel: int = hud.partner_slot()
++	UiData.set_name_mode("horde")
++	hud.partner_fn = func() -> int: return -1
++	var local_split: int = hud.partner_slot()
++	hud.partner_fn = Callable()
++	_ok(lone == -1 and net == 1 and duel == -1 and local_split == -1, "partner inset: the partner is the other seat of a network Pile-On, and nobody in local play or a duel (%d %d %d %d)" % [lone, net, duel, local_split])
++	# Captions: Audio's two classes, the partner named from the cue's group, up for 3 s, the knock-out not said twice.
++	hud.set_option("edge_captions", true)
++	hud.hub.setup_fighters(["protagonist", "anti_hero"], ["Grist", "Loupe"])
++	var stakes: Dictionary = UiSoundCaptions.rule_for(_snd_cue("inset.stakes", "inset.stakes"))
++	var awesome: Dictionary = UiSoundCaptions.rule_for(_snd_cue("inset.awesome", "inset.awesome"))
++	_ok(UiSoundCaptions.words(stakes, "Loupe", 0) == "Loupe: needs you" and UiSoundCaptions.words(awesome, "Loupe", 0) == "Loupe: big moment" and float(stakes.get("secs", 0.0)) >= 3.0 and float(awesome.get("secs", 0.0)) >= 3.0 and bool(stakes.get("who", false)) and bool(awesome.get("who", false)), "partner inset: the captions say {name}: needs you and {name}: big moment, each up for at least 3 s")
++	var cue := func(cls: String, grp: String) -> AudioCues.Cue:
++		var c: AudioCues.Cue = _snd_cue(cls, cls, 0.0)   # heard at the listener, not at the partner
++		c.group = grp
++		return c
++	var down_at := func() -> AudioCues.Cue: return _snd_cue("horde.down", "horde.down", 900.0)   # the knock-out is at the partner
++	hud.hub.sounds.clear()
++	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
++	var named: String = " ".join(hud.hub.sounds.texts())
++	hud.hub.sounds.advance(2.9)
++	var still_up: bool = not hud.hub.sounds.texts().is_empty()
++	hud.hub.sounds.advance(0.2)
++	var gone: bool = hud.hub.sounds.texts().is_empty()
++	hud.hub.sounds.clear()
++	hud.sound_captions([down_at.call()], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
++	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
++	var down_first: String = " ".join(hud.hub.sounds.texts())
++	hud.hub.sounds.clear()
++	hud.sound_captions([cue.call("inset.stakes", "inset.1")], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
++	hud.sound_captions([down_at.call()], _SndWorld.new({"fighters": [{"x": 0.0, "y": 0.0}, {"x": 900.0, "y": 0.0}]}))
++	var inset_first: String = " ".join(hud.hub.sounds.texts())
++	_ok(named == "Loupe: needs you" and still_up and gone and down_first == "Loupe: down" and inset_first == "Loupe: down", "partner inset: the caption names the partner the cue is about, holds 3 s, and a knock-out is said once, in either order (%s | %s | %s)" % [named, down_first, inset_first])
++	# The frame: the plate and the Up chip, from the strip's own frame, at every size and text size.
++	var frame_for := func(vw: float, vh: float, end: int) -> Dictionary:
++		var ph: float = vh * CamParams.PANEL_H
++		var pw: float = vw * CamParams.PANEL_W
++		var slant: float = ph * CamParams.PANEL_SLANT
++		var wb: float = pw + slant
++		return {"kind": "partner", "open": 1.0, "rect": Rect2((vw - wb) * 0.5, vh * CamParams.PANEL_BOTTOM_Y, wb, ph), "slant": slant, "partner_slot": 1, "slot": 1, "moment": "stakes", "up_hold": false, "end": end}
++	var mult_before: float = UiText.size_mult
++	var bad := PackedStringArray()
++	for size in [Vector2(854, 480), Vector2(1280, 720), Vector2(1920, 1080)]:
++		for mult in [1.0, 1.25, 1.5]:
++			UiText.size_mult = mult
++			for end in [-1, 1]:
++				for nm in ["Loupe", "Empress Orza"]:
++					var f: Dictionary = frame_for.call(size.x, size.y, end)
++					var sc: float = size.y / 720.0
++					var fs: int = maxi(UiPartnerInset.MIN_FS, UiText.px(15.0, sc))
++					var pl: Dictionary = UiPartnerInset.plan(f, nm, sc, float(fs), "Up")
++					var plate: Rect2 = pl["plate"]
++					var chip: Rect2 = pl["chip"]
++					var r: Rect2 = f["rect"]
++					if not bool(pl["fits"]) or int(pl["fs"]) < 14 or plate.size.x < UiText.width(nm, int(pl["fs"])) or not r.encloses(plate) or not r.encloses(chip) or plate.intersects(chip) or (end < 0) != (plate.get_center().x < r.get_center().x):
++						bad.append("%dx%d x%.2f end %d %s" % [int(size.x), int(size.y), mult, end, nm])
++	UiText.size_mult = mult_before
++	_ok(bad.is_empty(), "partner inset: the name plate is at least 14 px, never cut, and with the Up chip sits inside the strip at its partner's end at every size and Text size, clear of the middle (%s)" % ", ".join(bad.slice(0, 3)))
++	# Shown only with the strip fully open and the right kind; the HUD reads Camera's frame and writes nothing to the sim.
++	var good: Dictionary = frame_for.call(1280.0, 720.0, 1)
++	var half: Dictionary = good.duplicate()
++	half["open"] = 0.5
++	var other: Dictionary = good.duplicate()
++	other["kind"] = "double"
++	_ok(UiPartnerInset.shown(good) and not UiPartnerInset.shown(half) and not UiPartnerInset.shown(other) and not UiPartnerInset.shown({}) and UiPartnerInset.sig(half, "x", 1, false, true, 1.0) == null, "partner inset: the plate is there when the strip is fully open and is a partner's, with no fade")
++	hud.inset_fn = func() -> Dictionary: return good
++	UiData.set_feature("partner_inset", false)
++	var f_off: bool = hud._inset_frame().is_empty()
++	UiData.set_feature("partner_inset", true)
++	var f_on: bool = not hud._inset_frame().is_empty()
++	hud.set_option("partner_inset", "off")
++	var f_setting: bool = hud._inset_frame().is_empty()
++	hud.set_option("partner_inset", "all")
++	hud.set_option("camera_panels", "off")
++	var f_panels: bool = hud._inset_frame().is_empty()
++	hud.set_option("camera_panels", "full")
++	hud.set_option("partner_inset", "stakes")
++	var f_stakes: bool = not hud._inset_frame().is_empty()   # which kinds open is Camera's; the plate follows the strip
++	hud.set_option("partner_inset", "all")
++	_ok(f_off and f_on and f_setting and f_panels and f_stakes, "partner inset: no plate with Camera's switch off, the setting Off or Panel cut-ins Off; otherwise it follows the strip")
++	# The Up chip is a hint: not drawn with hints off, and it is the player's own binding.
++	sw["partnerView"] = true
++	SimInputData.timing["switches"] = sw
++	SimInputData.clear_overrides()
++	SimInputData.invalidate()
++	hud.set_option("show_prompts", false)
++	var off_hints: bool = hud._inset_specs(0).is_empty()
++	hud.set_option("show_prompts", true)
++	var m0: UiFighterModel = hud.hub.models[0]
++	var want: Array = UiGlyphs.group_specs(["partner_view"], m0.device if m0.device != "" else "kbd", 0, "neutral", UiHints.preset_id(m0, hud._o()))
++	_ok(off_hints and hud._inset_specs(0) == want, "partner inset: the Up chip shows the player's own binding, and not with hints off")
++	# How to play: one line, with the layout's own glyph, only where the strip can open.
++	var line_in := func() -> bool:
++		var pl: Dictionary = UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena")
++		for rec in pl["items"]:
++			if str((rec["item"] as Dictionary).get("action", "")) == "partner_view":
++				return true
++		return false
++	UiData.set_feature("partner_inset", false)
++	UiSettings.partner_here = true
++	var l_off: bool = line_in.call()
++	UiData.set_feature("partner_inset", true)
++	UiSettings.partner_here = false
++	var l_alone: bool = line_in.call()
++	UiSettings.partner_here = true
++	var l_on: bool = line_in.call()
++	_ok(not l_off and not l_alone and l_on, "partner inset: How to play has the Up line only with Camera's switch on and a partner (%s %s %s)" % [str(l_off), str(l_alone), str(l_on)])
++	hud.queue_free()
++	await process_frame
++	restore.call()
++
++
+ ## Play online (docs/ui/online-cards.md; Legal RL-423): its row only where the copy can, the privacy lines before anything is sent, a code copied and pasted and never typed or kept.
+ func _online_rules() -> void:
+ 	var prefs_before: String = UiPrefs.path
+diff --git a/ui/widgets/ui_howto.gd b/ui/widgets/ui_howto.gd
+index 412ac0d9..68498c24 100644
+--- a/ui/widgets/ui_howto.gd
++++ b/ui/widgets/ui_howto.gd
+@@ -215,6 +215,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
+ 			var mir_on: bool = str((extra.get("styles", {}) as Dictionary).get("_mirror", "off")) == "on"
+ 			if (str(it["action"]) == "strike_mirror") != mir_on and UiGlyphs.bound(preset, "strike_mirror", slot):
+ 				continue   # the D-pad's strike line while the D-pad strikes, the stick's line while the stick does
++		if it.has("action") and str(it["action"]) == "partner_view" and not (UiData.feature("partner_inset") and UiSettings.partner_here):
++			continue   # the partner inset's line: only where Camera's switch is on and this picture has a partner (the layout's own binding draws the glyph)
+ 		if icon_name.begins_with("three_") and not UiStance.three():
+ 			continue   # a line that is true only under the three strengths (features.json)
+ 		if it.has("hud") and (str(it["hud"]) == "minimal") != bool(UiData.feature("minimal_hud")):
+diff --git a/ui/widgets/ui_partner_inset.gd b/ui/widgets/ui_partner_inset.gd
+new file mode 100644
+index 00000000..5e4cb049
+--- /dev/null
++++ b/ui/widgets/ui_partner_inset.gd
+@@ -0,0 +1,77 @@
++class_name UiPartnerInset
++extends RefCounted
++## The partner inset's frame (Game Design rulings 2026-12-20 section 8; Camera's strip kind `partner`, docs/camera/partner-inset-plan.md): your partner's name in a plate, and your own binding for Up
++## on the strip's edge. The strip, its wipe and its border (the partner's lane colour, from UiHud.lane_colors) are Camera's and Rendering's; this is what UI adds on top.
++## It reads the strip's frame (SplitRig._panel_frame: kind, open, rect, slant and, for this kind, partner_slot, moment, up_hold and `end`, the end of the strip nearer the partner, -1 left, 1 right) and
++## writes nothing. It never fades or slides: it is there when the strip is fully open and gone when it is not.
++
++const MIN_FS := 14                # a plate-style label of at least 14 px, which follows Text size (Accessibility's read M8)
++const OPEN_AT := 0.95             # the strip's wipe is nearly done: the plate comes with a cut, never a fade
++
++
++## Whether this frame is a partner inset that is open enough to carry the plate.
++static func shown(frame: Dictionary) -> bool:
++	return not frame.is_empty() and str(frame.get("kind", "")) == "partner" and float(frame.get("open", 0.0)) >= OPEN_AT and frame.has("rect") and int(frame.get("partner_slot", -1)) >= 0
++
++
++## Where the pieces go, in screen pixels. `name` is the partner's name, `up_w` the width of the Up glyph at the chip's height (0 for no chip: hints are off, or Up is not bound),
++## `word` the chip's word. The plate sits in the top corner at the strip's end nearer the partner, the chip in the bottom corner of the same end, both inside the slanted ends and clear
++## of the middle where the partner is filmed. {plate, chip, fs, fits}; chip is an empty Rect2 when there is none.
++static func plan(frame: Dictionary, name: String, s: float, up_w: float, word: String) -> Dictionary:
++	var rect: Rect2 = frame["rect"]
++	var slant: float = absf(float(frame.get("slant", 0.0)))
++	var end: int = -1 if int(frame.get("end", 1)) < 0 else 1
++	var fs: int = maxi(MIN_FS, UiText.px(15.0, s))
++	var pad: float = 8.0 * s
++	var margin: float = 6.0 * s
++	var ph: float = UiText.height(fs) + 6.0 * s
++	var pw: float = UiText.width(name, fs) + 2.0 * pad
++	var plate := Rect2(0.0, rect.position.y + margin, pw, ph)
++	var chip := Rect2()
++	if up_w > 0.0:
++		var cw: float = pad + up_w + 6.0 * s + UiText.width(word, fs) + pad
++		chip = Rect2(0.0, rect.end.y - margin - ph, cw, ph)
++	var x_left: float = rect.position.x + slant + margin
++	var x_right: float = rect.end.x - slant - margin
++	plate.position.x = x_left if end < 0 else x_right - plate.size.x
++	if chip.size.x > 0.0:
++		chip.position.x = x_left if end < 0 else x_right - chip.size.x
++	var inner := Rect2(rect.position.x + slant, rect.position.y, maxf(rect.size.x - 2.0 * slant, 0.0), rect.size.y)
++	var mid_free: float = rect.size.x * 0.30   # the middle 40 per cent is where the shot holds the partner
++	var fits: bool = inner.encloses(plate) and (chip.size.x <= 0.0 or (inner.encloses(chip) and not plate.intersects(chip)))
++	fits = fits and plate.size.x <= mid_free + slant and (chip.size.x <= 0.0 or chip.size.x <= mid_free + slant)
++	return {"plate": plate, "chip": chip, "fs": fs, "fits": fits}
++
++
++## Draw the plate and the chip. `lane` is the partner's lane colour (the plate's border: colour is never the only cue, the name is the other), `specs` the glyph specs of the Up binding
++## (UiGlyphs.group_specs), `held` that a tap of Up is keeping the strip open (the chip's border thickens).
++static func draw(ci: CanvasItem, frame: Dictionary, name: String, lane: Color, specs: Array, word: String, s: float, held: bool) -> void:
++	var up_h: float = float(maxi(MIN_FS, UiText.px(15.0, s)))
++	var up_w: float = 0.0
++	for i in range(specs.size()):
++		up_w += UiGlyphs.width_spec(specs[i], up_h) + (up_h * 0.08 if i < specs.size() - 1 else 0.0)
++	var p: Dictionary = plan(frame, name, s, up_w, word)
++	var fs: int = int(p["fs"])
++	var ink := Color(UiLook.col(UiLook.INK))
++	var edge: float = maxf(2.0, 2.5 * s)
++	UiText.no_outline = true
++	var plate: Rect2 = p["plate"]
++	UiIcons.rrect(ci, plate, plate.size.y * 0.3, Color(UiLook.col(UiLook.SCRIM), 0.92), lane, edge)
++	UiText.draw(ci, name, Vector2(plate.get_center().x, plate.position.y + (plate.size.y - UiText.height(fs)) * 0.5 + UiText.ascent(fs)), fs, ink, 0)
++	var chip: Rect2 = p["chip"]
++	if chip.size.x > 0.0:
++		UiIcons.rrect(ci, chip, chip.size.y * 0.3, Color(UiLook.col(UiLook.SCRIM), 0.92), Color(UiLook.col(UiLook.EDGE), 0.9), edge * (1.8 if held else 1.0))
++		var x: float = chip.position.x + 8.0 * s
++		var cy: float = chip.get_center().y
++		for i in range(specs.size()):
++			x += UiGlyphs.draw_spec(ci, specs[i], Vector2(x, cy), up_h, 1.0, true) + (up_h * 0.08 if i < specs.size() - 1 else 0.0)
++		UiText.draw(ci, word, Vector2(x + 6.0 * s + UiText.width(word, fs) * 0.5, chip.position.y + (chip.size.y - UiText.height(fs)) * 0.5 + UiText.ascent(fs)), fs, ink, 0)
++	UiText.no_outline = false
++
++
++## The whole thing as one small value, for a layer's signature: it changes only when something drawn does.
++static func sig(frame: Dictionary, name: String, slot: int, held: bool, hints_on: bool, text_mult: float) -> Variant:
++	if not shown(frame):
++		return null
++	var r: Rect2 = frame["rect"]
++	return [int(r.position.x), int(r.position.y), int(r.size.x), int(r.size.y), int(float(frame.get("slant", 0.0))), int(frame.get("end", 1)), name, slot, held, hints_on, int(text_mult * 100.0)]
+diff --git a/ui/widgets/ui_partner_inset.gd.uid b/ui/widgets/ui_partner_inset.gd.uid
+new file mode 100644
+index 00000000..11f7345c
+--- /dev/null
++++ b/ui/widgets/ui_partner_inset.gd.uid
+@@ -0,0 +1 @@
++uid://bf8aek4hq63h7
+diff --git a/ui/widgets/ui_settings.gd b/ui/widgets/ui_settings.gd
+index 268eaba5..6348acf8 100644
+--- a/ui/widgets/ui_settings.gd
++++ b/ui/widgets/ui_settings.gd
+@@ -21,6 +21,8 @@ const BIND := "bind"        # the Remap screen's row: an action's name and the c
+ 
+ ## True while two people play: the HUD sets it before it asks for the rows. Then the controller layout and Remap rows for player two are listed.
+ static var two_humans: bool = false
++## Whether this picture has a partner whose moments a strip can show (a network match with two seats, one of them yours): the HUD sets it as Settings opens.
++static var partner_here: bool = false
+ ## True while the match being played has one opponent: there is nothing to pick, so the Auto-target rows are greyed and say why. The HUD sets it with two_humans.
+ static var lone_foe: bool = false
+ 
+@@ -102,6 +104,8 @@ static func rows() -> Array:
+ 				continue   # the music is switched off: a volume for it would do nothing
+ 			if key == "captions" and not UiData.barks_on():
+ 				continue   # no spoken line is ever shown while the live barks are off: the switch would change nothing
++			if key == "partner_inset" and not (UiData.feature("partner_inset") and partner_here):
++				continue   # Camera's switch is off, or this picture has no partner: a row that would do nothing is not listed
+ 			if HIDE_UNTIL.has(key) and not UiData.feature(str(HIDE_UNTIL[key])):
+ 				continue   # a row for something that is not live yet is not listed
+ 			if HIDE_WHILE.has(key) and UiData.feature(str(HIDE_WHILE[key])):

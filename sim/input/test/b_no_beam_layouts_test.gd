@@ -37,28 +37,14 @@ func _init() -> void:
 	ok(leaks_on.is_empty(), "on: no B press starts a beam in any preset, stance, hold or distance (%d leaks: %s)" % [leaks_on.size(), str(leaks_on.slice(0, 6))])
 	print("scanned %d runs with the switch on" % runs)
 	_sample(leaks_on, "on")
-	_sw(true, true)
-	runs = 0
-	var leaks_keep: Array = _scan()
-	var all_rt: bool = true
-	var rt_alone: bool = false
-	for l in leaks_keep:
-		all_rt = all_rt and (" power " in (" " + String(l) + " ") or String(l).contains("power"))
-		rt_alone = rt_alone or String(l).begins_with("arena power ")
-	ok(not leaks_keep.is_empty() and all_rt and rt_alone, "interim (bNoBeamKeepRt): the only beams from B are the ones with RT in the combination, and RT + B on the pad is still one (%d leaks, e.g. %s)" % [leaks_keep.size(), str(leaks_keep.slice(0, 4))])
-	print("scanned %d runs with the interim: %d beams from B, all with RT held" % [runs, leaks_keep.size()])
-	_sample(leaks_keep, "interim")
-	runs = 0
-	var leaks_chan: Array = _scan(30)   # the same scan with B 30 ticks after the stances (an RT channel is on): Game Design's condition
-	ok(leaks_chan.is_empty(), "interim: B pressed 30 ticks after the stance (an RT channel) fires no signature in any preset or stance combination (%d leaks: %s)" % [leaks_chan.size(), str(leaks_chan.slice(0, 4))])
-	print("scanned %d runs with the interim and B 30 ticks after the stance: %d beams from B" % [runs, leaks_chan.size()])
-	_sample(leaks_chan, "interim, B 30 ticks later", 30)
 	_sw(false)
+	DirBeamMove.setStickOnlyForce(0)   # the control is the old face signature: Encounter's stickOnly (RT + B is the plain B, whatever bNoBeam says) is off for it
 	runs = 0
 	var leaks_off: Array = _scan()
 	ok(leaks_off.size() >= 1, "off (the control): the same scan finds beams from B (%d found, e.g. %s), so it can tell" % [leaks_off.size(), str(leaks_off.slice(0, 3))])
 	print("scanned %d runs with the switch off: %d beams from B (%s)" % [runs, leaks_off.size(), str(leaks_off.slice(0, 12))])
 	_sample(leaks_off, "off")
+	DirBeamMove.setStickOnlyForce(-1)
 	DirZip.fsCfg()["enabled"] = zip_fs0
 	SimInputData.pin_switches_off()
 	print("the latest beam was first seen %d ticks after the press, of %d watched" % [latest, WATCH])
@@ -66,14 +52,13 @@ func _init() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-func _sw(on: bool, keep_rt: bool = false) -> void:
+func _sw(on: bool) -> void:
 	var sw: Dictionary = SimInputData.timing.get("switches", {})
 	sw["rightStick"] = true
 	sw["signatureRtOnly"] = true
 	sw["flightStrikeB"] = true
 	sw["dodgeHeld"] = true
 	sw["bNoBeam"] = on
-	sw["bNoBeamKeepRt"] = keep_rt
 	SimInputData.timing["switches"] = sw
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()

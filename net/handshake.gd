@@ -19,11 +19,17 @@ extends RefCounted
 ## fails the handshake with OFFER_REFUSED (offerWhy says which part, for the log). A peer without `adopt` ignores an offer.
 ## The hello also carries `world`, the world this PC built (NetWorld.digest; NetHost sets it), and two different worlds fail
 ## the handshake too: `failed` is the sentence the testers read, `worldDiff` the part that differs, for the log.
+## While a joiner builds the host's match (adoptPending) it says how far it has got, once a second: {hs: "building", p} with p 0 to 100, and
+## 100 once built (NetLan sets `building` from the game; Orb's LAN test of d0e047ef, where a big planet's build on the old PC looked hung).
+## A peer that doesn't know the kind ignores it, so it needs no new PROTO.
+## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
+## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
+## that doesn't know the key ignores it.
 ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
 ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
 ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
 
-const PROTO: int = 10   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused
+const PROTO: int = 11   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
 
 static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
 static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
@@ -33,6 +39,7 @@ static var worldBlind: bool = false # tests only: the hello's worlds are not com
 const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
 const OFFER_REFUSED: String = "the two PCs have different game files. Use the same copy on both."   # Legal's RL-337 line for different game files: a host's match this copy can't build is one
 const MAX_DELAY: int = 8            # the most a peer may propose: NetDelay.DEFAULTS.maxDelay, 133 ms
+const BUILD_EVERY_MS: float = 1000.0   # a building joiner says how far it has got this often
 
 var matchKey: String = ""
 var device: Dictionary = {}
@@ -66,6 +73,13 @@ var blocked: bool = false      # this PC may not play now (Legal RL-362: its Red
                                # hello and agrees to nothing, so no match starts on either PC (a host's hello is its offer too)
 var doneAt: float = -1.0
 var heardAt: float = -1.0       # when the first packet from the other peer arrived
+var building: float = -1.0      # a joiner's: its build of the host's match so far, 0 to 1, while adoptPending (NetLan sets it); -1 when the game can't say
+var theirBuilding: float = -1.0 # the other PC's build so far, 0 to 1, from its last "building"; -1 none heard
+var theirBuildingAt: float = -1.0   # when that arrived
+var _buildSentAt: float = -1.0
+var _buildFinal: bool = false  # built(): the 100 goes on the next step
+var aura = null                # this PC's player's look, sent in the hello (NetLan sets it: a Dictionary, cleaned); null: none sent
+var theirAura = null           # the other PC's, as its hello carried it: raw, never trusted (NetLan.peerAura cleans it); null: none came
 
 
 func _init(matchKey_: String, device_: Dictionary, opts_: Dictionary = {}) -> void:
@@ -90,6 +104,12 @@ func step(now: float, tr: NetTransport) -> void:
 			rtts.clear()
 			heardAt = now
 			startMs = now
+	if adoptPending and building >= 0.0 and (_buildSentAt < 0.0 or now - _buildSentAt >= BUILD_EVERY_MS):
+		tr.send(now, {"hs": "building", "p": int(roundf(clampf(building, 0.0, 1.0) * 100.0))})   # the host's card says how far this PC's build is
+		_buildSentAt = now
+	if _buildFinal:
+		_buildFinal = false
+		tr.send(now, {"hs": "building", "p": 100})
 	if mine.is_empty():
 		if rtts.size() >= samples or now - startMs >= timeoutMs:
 			mine = NetDelay.choose(rtts, device, opts)
@@ -115,6 +135,11 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				theirAgain = maxi(theirAgain, int(n))
 		"bye":   # the other PC left
 			bye = true
+		"building":   # the other PC builds the match, this far (a joiner, before its hello); only a number 0 to 100 is taken
+			var p = pk.get("p", -1)
+			if (p is int or p is float) and float(p) >= 0.0 and float(p) <= 100.0:
+				theirBuilding = float(p) / 100.0
+				theirBuildingAt = now
 		"ping":
 			tr.send(now, {"hs": "pong", "ts": pk.get("ts", 0.0)})
 		"pong":
@@ -133,6 +158,8 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
 				failReason = "version"
 				return
+			if pk.has("aura"):
+				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
 				var o = pk.get("offer", null)
 				var bad: String = NetOffer.check(o)
@@ -177,6 +204,7 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 func built() -> void:
 	adoptPending = false
 	_repings = true
+	_buildFinal = _buildSentAt >= 0.0   # a host told of the build hears it end
 
 
 func _agree(now: float) -> void:
@@ -192,6 +220,8 @@ func _hello() -> Dictionary:
 		h["world"] = world
 	if not offer.is_empty():
 		h["offer"] = offer
+	if aura != null:
+		h["aura"] = aura
 	return h
 
 

@@ -50,6 +50,15 @@
       "to": true
     },
     {
+      "id": "aura_pick",
+      "what": "your own aura for a network match: a pattern and a colour picked beside Host or Join, saved, worn by your fighter and shown to your friend",
+      "owner": "UI (the screen), VFX (the drawing), Netcode (the hello)",
+      "file": "ui/data/features.json",
+      "path": ["features", "aura_pick"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "look_profiles",
       "what": "the one-aura trial: the Protagonist wears a look from the energy toy as his aura (Orb's first find)",
       "owner": "VFX",
@@ -214,6 +223,15 @@
       "what": "Buildings no longer sink out of the picture when the camera swings round: every building stands, and one between the camera and a fighter is drawn as a see-through model of itself, so you can still tell where it is.",
       "owner": "Rendering (docs/rendering/pending/see-through)",
       "file": "data/render/see-through.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "building_collapse",
+      "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
+      "owner": "Rendering (docs/rendering/pending/collapse)",
+      "file": "data/render/collapse.json",
       "path": ["enabled"],
       "from": false,
       "to": true
@@ -443,6 +461,15 @@
       "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
       "file": "data/fight/horde.json",
       "path": ["energyOnFall", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "pile_host_waves",
+      "what": "In Pile-On the host picks how many waves to fight, 1 to 12. It starts at 6 (it was 8).",
+      "owner": "Game Design (rulings 2026-12-20 section 4); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
+      "file": "data/fight/horde.json",
+      "path": ["play", "hostWaves"],
       "from": false,
       "to": true
     }

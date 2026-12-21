@@ -8,12 +8,12 @@ extends RefCounted
 ## user://input.json, written by SimInputData.save_overrides and read at startup by SimInputData.load_and_apply.
 ##
 ## A ROW of the screen is a base-layer binding. An ENTRY is one the player can change: a single-control action (Light, Heavy, Signature,
-## Guard, Dodge, Power, Mode, Context, Escape, Transform where a layout has a single control for it) and, on a keyboard, Fly: four keys in order
+## Guard, Dodge, Power, Mode, Context, Transform, the target actions, the taunts and the partner view where a layout has a single control for it) and, on a keyboard, Fly: four keys in order
 ## (up, left, down, right), captured one after the other and rebound together. A FIXED row is shown greyed and cannot be captured: a chord
 ## (Arena's LT + RT, a keyboard's two keys; its members are free to be bound as single controls) and the pad stick. Not listed: gesture bindings and
 ## the power layer (they follow their action), Pause and Hints.
 
-const ORDER: Array = ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "escape", "transform", "strike_key", "brace_key"]
+const ORDER: Array = ["move", "light", "heavy", "signature", "guard", "dodge", "power", "mode", "context", "transform", "strike_key", "brace_key", "target_next", "target_prev", "target_nearest", "target_auto", "target_call", "taunt_1", "taunt_2", "taunt_3", "partner_view"]
 const MOVE_STEPS: Array = ["up", "left", "down", "right"]
 const FIXED: Array = ["pause", "hints"]
 const PAD_RESERVED: Array = ["pad:start", "pad:back"]
@@ -113,7 +113,8 @@ static func attempt(layout_id: String, id: String, control: String, swap: bool =
 	var e: Dictionary = entry(p, id)
 	if e.is_empty() or str(e["action"]) == "move":
 		return {"status": "reserved"}
-	if (e["controls"] as Array)[0] == control:
+	var had: Array = e["controls"]
+	if not had.is_empty() and had[0] == control:   # an empty row (a target action no control carries yet) has nothing to compare
 		return {"status": "same"}
 	if PAD_RESERVED.has(control):
 		return {"status": "reserved"}

@@ -1,0 +1,205 @@
+diff --git a/net/handshake.gd b/net/handshake.gd
+index 29c570b..bdf5b86 100644
+--- a/net/handshake.gd
++++ b/net/handshake.gd
+@@ -22,6 +22,9 @@ extends RefCounted
+ ## While a joiner builds the host's match (adoptPending) it says how far it has got, once a second: {hs: "building", p} with p 0 to 100, and
+ ## 100 once built (NetLan sets `building` from the game; Orb's LAN test of d0e047ef, where a big planet's build on the old PC looked hung).
+ ## A peer that doesn't know the kind ignores it, so it needs no new PROTO.
++## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
++## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
++## that doesn't know the key ignores it.
+ ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
+ ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
+ ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
+@@ -75,6 +78,8 @@ var theirBuilding: float = -1.0 # the other PC's build so far, 0 to 1, from its
+ var theirBuildingAt: float = -1.0   # when that arrived
+ var _buildSentAt: float = -1.0
+ var _buildFinal: bool = false  # built(): the 100 goes on the next step
++var aura = null                # this PC's player's look, sent in the hello (NetLan sets it: a Dictionary, cleaned); null: none sent
++var theirAura = null           # the other PC's, as its hello carried it: raw, never trusted (NetLan.peerAura cleans it); null: none came
+ 
+ 
+ func _init(matchKey_: String, device_: Dictionary, opts_: Dictionary = {}) -> void:
+@@ -153,6 +158,8 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
+ 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
+ 				failReason = "version"
+ 				return
++			if pk.has("aura"):
++				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
+ 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
+ 				var o = pk.get("offer", null)
+ 				var bad: String = NetOffer.check(o)
+@@ -213,6 +220,8 @@ func _hello() -> Dictionary:
+ 		h["world"] = world
+ 	if not offer.is_empty():
+ 		h["offer"] = offer
++	if aura != null:
++		h["aura"] = aura
+ 	return h
+ 
+ 
+diff --git a/net/lan.gd b/net/lan.gd
+index 990a788..7748b96 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -75,6 +75,8 @@ var sendAgain: bool = true      # tests only: false sends no "again" (lan_check:
+ var _byeLeft: int = -1          # frames left to say bye before closing (leave)
+ const BYE_FRAMES: int = 30
+ var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own match start for an adopted match, when it has one (its view); none: the sim's newMatch on gameHost.S
++var auraFn: Callable            # () -> Dictionary: this PC's player's aura, cleaned (NetLanLink: UI's UiAura), sent in every hello of this link (NP-02)
++var auraCleanFn: Callable       # (Variant) -> Dictionary: makes whatever the friend sent a look that can be worn (UiAura.clean); without one, nothing they sent is used
+ var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
+ var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
+                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
+@@ -428,12 +430,28 @@ func _open() -> void:
+ ## PROTO 10: a host offers its match in its hello (NetOffer); a joiner with adoptOffers builds its own from the host's. A joiner
+ ## without it ignores the offer, and the match keys must agree as before (the kit's two PCs both play SEED and NetLan's setup).
+ func shareMatch(host: bool) -> void:
++	if auraFn.is_valid():
++		net.hs.aura = auraFn.call()   # this player's look for the friend's screen: never compared, never hashed
+ 	if host:
+ 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
+ 	elif adoptOffers:
+ 		net.hs.adopt = func(o: Dictionary) -> String: return adoptMatch(o)
+ 
+ 
++## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
++## pattern's own), or null when their hello carried none (an older copy) or there is no link yet. A look for the screen (SimHost.peer_aura):
++## never the sim, never a hash. Cleaned on every read, so nothing raw is ever handed on.
++func peerAura():
++	if net == null or net.hs.theirAura == null:
++		return null
++	return auraCleanFn.call(net.hs.theirAura) if auraCleanFn.is_valid() else {}
++
++
++## The match's slot this PC's player plays (SimHost.local_slot): the host the first, a joining PC the second; with two fights, its pair's.
++func localSlot() -> int:
++	return int(SLOTS2[local]) if two else local
++
++
+ ## The host's match, built on this PC: its seed, AI flags and setup exactly, then the match key and the world the hello compares.
+ func adoptMatch(o: Dictionary) -> String:
+ 	var built: bool = int(o.seed) == seed and (o.ai as Dictionary) == ai() and (o.setup as Dictionary) == gameHost.setup_used   # a rematch's offer: this PC built that match already
+diff --git a/net/lan_link.gd b/net/lan_link.gd
+index 7fb2e04..5cc39ea 100644
+--- a/net/lan_link.gd
++++ b/net/lan_link.gd
+@@ -170,11 +170,24 @@ func _newLan() -> NetLan:
+ 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
+ 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
+ 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
++	l.auraFn = func() -> Dictionary: return _myAura()
++	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)
+ 	l.buildProgressFn = func() -> float: return float(game.lan_build_progress()) if game.has_method("lan_build_progress") else -1.0   # 0 to 1 while it builds (main.gd); -1 from a game that can't say
+ 	l.mayPlayFn = func() -> bool: return bool(game.lan_reduced())
+ 	return l
+ 
+ 
++## This PC's player's aura for the hello, cleaned: the game's own (lan_aura, a check's stand-in), else its HUD's pick (UiHud.aura_of; {} with
++## the aura_pick switch off: the fighter's own glow).
++func _myAura() -> Dictionary:
++	if game.has_method("lan_aura"):
++		return UiAura.clean(game.lan_aura())
++	var h = game.get("ui_hud")
++	if h != null and h.has_method("aura_of"):
++		return UiAura.clean(h.aura_of(0))
++	return {}
++
++
+ ## This PC's address on its home network, or a failure card if it has none.
+ func _haveHome() -> bool:
+ 	if me == "":
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 4ae4506..675f068 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -14,6 +14,8 @@ extends SceneTree
+ ##         Pile-On, still plays both): the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch
+ ##         starts on both and the card closes. The one-on-one ends on a K.O.; the Pile-On on the run's own end, reached by the sim (_endHook);
+ ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
++##   aura (NP-02): each player's look in the hello, the friend's cleaned on arrival (garbage on the wire arrives as the fighter's own), never in
++##         the match key or a hash; the match starts and agrees as ever;
+ ##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
+ ##   build progress (Orb's LAN test of d0e047ef: a big planet looked hung): with a game that says how far its build is, the host's waiting
+ ##         state carries its own build's percent, the joiner's building state its own, rising, and the host's "friend is here" state the
+@@ -70,6 +72,7 @@ class Game:
+ 	var job: Array = []
+ 	var starts: int = 0
+ 	var buildFrames: int = BUILD_FRAMES
++	var aura: Dictionary = {}     # this PC's player's look (the aura row), as main.gd's HUD would give it
+ 	var progressOn: bool = false   # the build-progress row: this game says how far its build is (main.gd's lan_build_progress)
+ 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
+ 	var ended: int = 0
+@@ -103,6 +106,9 @@ class Game:
+ 	func lan_building() -> bool:
+ 		return left > 0
+ 
++	func lan_aura() -> Dictionary:
++		return aura
++
+ 	func lan_build_progress() -> float:
+ 		return (1.0 - float(left) / float(buildFrames)) if progressOn and left > 0 else -1.0
+ 
+@@ -153,6 +159,10 @@ class Tamper extends NetLinkTransport:
+ 					pk["match"] = "x"
+ 				"slow":
+ 					pk["delay"] = 99
++				"aura":
++					pk["aura"] = {"pattern": "x".repeat(400), "colour": 7, "more": [1, 2, 3]}   # nothing a copy of the game would send
++				"aura_colour":
++					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
+ 		super.send(now, pk)
+ 
+ 
+@@ -244,6 +254,7 @@ func _initialize() -> void:
+ 	await _cancelRow()
+ 	await _progressRow()
+ 	await _lostRow()
++	await _auraRow()
+ 	await _rfRow()
+ 	print("LAN CARDS: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+@@ -791,6 +802,42 @@ func _lostRow() -> void:
+ 	await _done([h, j])
+ 
+ 
++## Each player's aura over the network (NP-02): sent in the hello, the friend's cleaned on arrival, never in the match key or a hash.
++## Two looks that differ arrive whole on the other PC, and the match agrees as ever; a hello that carries garbage arrives as the
++## fighter's own ({}), and one with an unknown colour as the pattern's own; the match starts either way (a look is never compared).
++func _auraRow() -> void:
++	var cs: Array = UiAura.colours()
++	var mineH: Dictionary = {"pattern": "blue_jump_sparks", "colour": str(cs[0]) if not cs.is_empty() else ""}
++	var mineJ: Dictionary = {"pattern": "black_plasma_waves", "colour": ""}
++	var rows: Array = [["", mineH, mineJ], ["aura", {}, mineJ], ["aura_colour", {"pattern": "blue_jump_sparks", "colour": ""}, mineJ]]
++	for r in rows:
++		var opts: Dictionary = {} if String(r[0]) == "" else {"tamper": String(r[0])}
++		_fresh()
++		var h: PC = await _pc(HOST_AT, true, opts)
++		var j: PC = await _pc(JOIN_AT, false, opts)
++		h.game.aura = mineH
++		j.game.aura = mineJ
++		_hostUp(h)
++		_frames([h, j], BUILD_FRAMES + 5)
++		_row(j.hud, "lan")
++		_row(j.hud, "join")
++		var code: String = NetDiscovery.codeOf(HOST_AT)
++		_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
++		_row(j.hud, "game:" + code)
++		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++		_row(j.hud, "start")
++		_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++		var atJ = j.link.lan.peerAura()
++		var atH = h.link.lan.peerAura()
++		var keys: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and not h.link.lan.net.hs.matchKey.contains("pattern") and not h.link.lan.net.hs.matchKey.contains("aura")
++		var want: Dictionary = r[1]
++		ok(h.hud.lan.in_match and j.hud.lan.in_match and atJ == want and atH == mineJ and keys,
++			"aura%s: the friend's look arrives %s on each PC and the match starts and agrees as ever; no look in the match key (joiner sees %s, host sees %s; in match %s %s; keys %s)" % [
++			"" if String(r[0]) == "" else " (" + String(r[0]) + " on the wire)", "whole" if String(r[0]) == "" else "cleaned", JSON.stringify(atJ), JSON.stringify(atH),
++			h.hud.lan.in_match, j.hud.lan.in_match, keys])
++		await _done([h, j])
++
++
+ func _cancelRow() -> void:
+ 	_fresh()
+ 	var h: PC = await _pc(HOST_AT, true, {})

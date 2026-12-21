@@ -198,6 +198,7 @@ func _run() -> void:
 		t.step(S, f, SimConst.DT, rng, VfxLook.Q_HIGH, false)
 	_check(t.rings == 1, "one break ring on reaching full speed (%d)" % t.rings)
 	_water_v2()
+	_finds()
 	_water(S)
 	_transform(S)
 	_aura()
@@ -247,6 +248,7 @@ func _run() -> void:
 	_crack_planet()
 	_dash()
 	_dash_full()
+	_collapse()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -259,6 +261,7 @@ func _run() -> void:
 	_shared_register()
 	_crater_refused()
 	_look_l3()
+	_aura_choice()
 	_look_near()
 	_spark_reach()
 	_beam_trial()
@@ -3138,6 +3141,9 @@ func _pressure() -> void:
 	SimCore.dispose(S)
 
 
+const FIND_GOLDEN: String = "540da505acb172de"
+
+
 class FakeHost:
 	var S: SimState
 	func fighter_x(i: int, _a: float) -> float:
@@ -3146,6 +3152,78 @@ class FakeHost:
 		return Vector3(S.fighters[i].x, S.fighters[i].y, 0.0)
 	func fighter_z(_i: int, _a: float) -> float:
 		return 0.0
+
+
+## The find maker (render/vfx/look/find_maker.gd; docs/vfx/finds.md): the same seed gives the same glow, never outside the limits, and the reach changes the spread.
+func _finds() -> void:
+	print("finds: a glow from a planet's seed")
+	var cat: Dictionary = VfxFindMaker.load_json("energy-catalogue.json")
+	var cfg: Dictionary = VfxFindMaker.load_json("find.json")
+	var lim: Dictionary = VfxFindMaker.load_json("energy-limits.json")
+	_check(not cat.is_empty() and not cfg.is_empty() and not lim.is_empty(), "the catalogue, the dials and the limits load")
+	var a: String = JSON.stringify(VfxFindMaker.make(12345, 0.5, cat, cfg, lim))
+	var b: String = JSON.stringify(VfxFindMaker.make(12345, 0.5, cat, cfg, lim))
+	_check(a == b and a != JSON.stringify(VfxFindMaker.make(12346, 0.5, cat, cfg, lim)), "the same seed and reach give the same find, the next seed another")
+	var joined: String = ""
+	for seed in [1, 2, 3, 4, 5]:
+		for reach in [0.0, 0.5, 1.0]:
+			joined += JSON.stringify(VfxFindMaker.make(seed, reach, cat, cfg, lim))
+	var digest: String = joined.sha256_text().substr(0, 16)
+	print("    golden finds (seeds 1 to 5, reach 0, 0.5, 1): %s" % digest)
+	_check(digest == FIND_GOLDEN, "fifteen finds are the ones recorded, so every machine makes the same (%s)" % digest)
+	var bad: Array = []
+	var made: int = 0
+	var packed_ok: bool = true
+	var reds: int = 0
+	var spread: Dictionary = {}
+	for reach in [0.0, 0.33, 0.66, 1.0]:
+		var layers: float = 0.0
+		var rare: int = 0
+		var wide: float = 0.0
+		var seen: Dictionary = {}
+		for seed in range(500):
+			var p: Dictionary = VfxFindMaker.make(seed, reach, cat, cfg, lim)
+			made += 1
+			var v: Array = VfxFindMaker.violations(p, cat, lim)
+			if not v.is_empty() and bad.size() < 3:
+				bad.append("seed %d reach %.2f: %s" % [seed, reach, str(v)])
+			var ls: Array = p["parts"]["energy"]["layers"]
+			layers += float(ls.size())
+			if int(VfxLookProfile.pack(cat, p)["count"]) != ls.size():
+				packed_ok = false
+			for l in ls:
+				for k in VfxFindMaker.KINDS:
+					seen[String(l[k])] = true
+				for e in cat["shapes"]:
+					if String(e["id"]) == String(l["shape"]) and String(e["tier"]) != "common":
+						rare += 1
+				wide += absf(float(l["sliders"]["size"]) - 1.0)
+		spread[reach] = {"layers": layers / 500.0, "rare": rare, "wide": wide / layers, "entries": seen.size()}
+		print("    reach %.2f: %.2f layers a find, %d rare shapes, size strays %.3f from its default, %d different entries" % [reach, spread[reach]["layers"], rare, spread[reach]["wide"], seen.size()])
+	_check(bad.is_empty(), "%d finds, none outside the limits (%s)" % [made, str(bad)])
+	_check(packed_ok, "every find loads into the glow as made (no layer dropped)")
+	_check(spread[1.0]["layers"] > spread[0.0]["layers"] and spread[1.0]["wide"] > spread[0.0]["wide"] * 1.8 and spread[1.0]["entries"] > spread[0.0]["entries"] and spread[0.0]["rare"] == 0 and spread[1.0]["rare"] > spread[0.33]["rare"], "a longer reach has more layers, wider sliders and rarer entries; the shortest only common ones")
+	# The second batch: an entry marked batch 2 is met only past batch2At.
+	var cat2: Dictionary = cat.duplicate(true)
+	cat2["shapes"].append({"id": "lattice", "tier": "common", "code": 0, "batch": 2})
+	var held_low: int = 0
+	var held_high: int = 0
+	for seed in range(300):
+		for l in VfxFindMaker.make(seed, 0.4, cat2, cfg, lim)["parts"]["energy"]["layers"]:
+			held_low += 1 if l["shape"] == "lattice" else 0
+		for l in VfxFindMaker.make(seed, 0.9, cat2, cfg, lim)["parts"]["energy"]["layers"]:
+			held_high += 1 if l["shape"] == "lattice" else 0
+	_check(held_low == 0 and held_high > 0, "a second-batch entry opens only for a long reach (%d short, %d long)" % [held_low, held_high])
+	# The limits bite: a tight cost limit is still held, and a red palette is never worn.
+	var tight: Dictionary = lim.duplicate(true)
+	tight["cost"]["max"] = 16
+	var over: int = 0
+	for seed in range(200):
+		if VfxFindMaker.cost(VfxFindMaker.make(seed, 1.0, cat, cfg, tight), tight) > 16.0:
+			over += 1
+	_check(over == 0, "a tighter cost limit is held too (%d over)" % over)
+	var red: Dictionary = {"palette": "anomaly", "sliders": {"hue": 0.0, "spread": 2.0, "cycle": 0.0}}
+	_check(VfxFindMaker.layer_red(red, cat, lim), "the red rule sees a palette that turns red")
 
 
 ## Energy blasts (Encounter's slice 5): every shot in S.shots drawn, the charge on the hand, the hits by outcome.
@@ -8347,6 +8425,124 @@ func _beam_trial() -> void:
 		_check(int(got["heavy"]["n"]) == 0, "with no beams in space nothing is shed")
 	SimCore.dispose(S)
 
+## A player's own aura (docs/vfx/aura-choice.md): a pattern and a colour, inside the limits for every mix, the two players told apart, still in reduced motion, and the menu's preview.
+func _aura_choice() -> void:
+	print("a player's own aura")
+	VfxLookProfile.reset_for_test()
+	var cat: Dictionary = VfxAuraChoice.catalogue()
+	var limits: Dictionary = VfxAuraChoice.limits()
+	var pats: PackedStringArray = VfxAuraChoice.patterns()
+	var cols: PackedStringArray = VfxAuraChoice.colours()
+	_check(pats.size() == 4 and cols.size() == 5, "4 patterns and 5 colours: 20 mixes")
+	var inside: bool = true
+	var differ: bool = true
+	var as_made: bool = true
+	var red_free: bool = true
+	var red_data: int = 0
+	var mixes: int = 0
+	for p in pats:
+		var raw: Dictionary = VfxLookProfile._json("res://data/look/presets/%s.json" % p)
+		as_made = as_made and VfxLookProfile.pack(cat, VfxAuraChoice.profile_of({"pattern": p, "colour": ""})) == VfxLookProfile.pack(cat, raw)
+		for c in [""] + Array(cols):
+			var look: Dictionary = VfxAuraChoice.profile_of({"pattern": p, "colour": c})
+			var other: Dictionary = VfxAuraChoice.profile_of({"pattern": p, "colour": c}, true)
+			mixes += 1 if c != "" else 0
+			for l in [look, other]:
+				var n: int = (l["parts"]["energy"]["layers"] as Array).size()
+				inside = inside and n == (raw["parts"]["energy"]["layers"] as Array).size() and VfxFindMaker.cost(l, limits) <= float(limits["cost"]["max"])
+				for v in VfxFindMaker.violations(l, cat, limits):
+					if String(v).begins_with("a red colour"):
+						red_data += 1      # held in the shader, below
+					else:
+						inside = false
+				for layer in l["parts"]["energy"]["layers"]:
+					red_free = red_free and _drawn_red_free(cat, layer)
+			differ = differ and VfxLookProfile.pack(cat, look) != VfxLookProfile.pack(cat, other)
+	_check(mixes == 20 and inside, "all 20 mixes, and each pattern in its own colours, are whole and inside the layer, cost and slider limits, for either player")
+	_check(as_made, "a pattern in its own colours is drawn number for number as made")
+	_check(differ, "where both players choose the same, the second's always differs")
+	_check(red_data > 0 and red_free, "where a mix's colours would pass through the limiter's red, the drawn colour never is it (checked through the shader's arithmetic)")
+	var core: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy_core.gdshaderinc")
+	var game: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/energy.gdshader")
+	var card: String = FileAccess.get_file_as_string("res://render/vfx/look/shaders/aura_preview.gdshader")
+	_check(core.contains("L.r = min(L.r, (L.g + L.b) * 3.4);") and core.contains("c.r = max(0.55, max(c.g, c.b) / 0.449);") and game.contains("aura_limits(") and card.contains("aura_limits("), "the match and the menu's preview go through the one set of limits")
+	var bad: bool = true
+	for v in [null, 3, "x", [], {}, {"pattern": 1}, {"pattern": "no_such", "colour": "gold"}, {"colour": "gold"}]:
+		bad = bad and VfxAuraChoice.clean(v).is_empty() and VfxAuraChoice.profile_of(v).is_empty()
+	_check(bad and VfxAuraChoice.clean({"pattern": "orb_first_find", "colour": "plaid", "extra": 1}) == {"pattern": "orb_first_find", "colour": ""}, "anything else is the own glow, and an unknown colour is the pattern's own")
+	var odd: Dictionary = VfxAuraChoice.read({"parts": {"energy": {"trail": INF, "layers": [{"shape": "no_such", "behaviour": 5, "palette": "gold", "seed": -900000, "sliders": {"size": 99.0, "power": "x", "speed": NAN, "made_up": 1.0}}]}}})
+	var ol: Dictionary = odd["parts"]["energy"]["layers"][0]
+	var dear: Array = []
+	for i in range(7):
+		dear.append({"shape": "sparks", "behaviour": "jump", "material": "smoke", "palette": "azure", "seed": i + 1})
+	var held: Dictionary = VfxAuraChoice.read({"parts": {"energy": {"layers": dear}}})
+	_check(ol["shape"] == "shell" and ol["seed"] == 65535 and ol["sliders"]["size"] == 3.0 and ol["sliders"]["power"] == 0.7 and ol["sliders"]["speed"] == 0.8 and not ol["sliders"].has("made_up") and odd["parts"]["energy"]["trail"] == 0.0 and (held["parts"]["energy"]["layers"] as Array).size() == 4, "a look with bad numbers or too dear is held: ranges, defaults, and the cost")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4)
+	VfxLookProfile.set_for_test("")
+	var view := VfxEnergyView.new()
+	_check(not VfxLookProfile.on() and view.get_child_count() == 0, "nobody wearing anything: the look is off and nothing is built")
+	var worn0: bool = VfxLookProfile.wear(0, "blue_jump_sparks", "gold")
+	var worn1: bool = VfxLookProfile.wear(1, "orb_first_find")
+	_check(worn0 and worn1 and VfxLookProfile.looked(S, 0) and VfxLookProfile.looked(S, 1) and VfxLookProfile.packed_for(0) != VfxLookProfile.packed_for(1) and not VfxLookProfile.looked(S, 7), "each player wears their own, whoever their fighter is, with the trial's switch off")
+	view._build()
+	_check(view.get_child_count() == 2, "an aura chosen after the start still gets its rectangles")
+	VfxLookProfile.wear(1, "blue_jump_sparks", "gold")
+	var apart: bool = VfxLookProfile.packed_for(0) != VfxLookProfile.packed_for(1)
+	VfxLookProfile.wear(0, "orb_first_find")
+	var back: bool = VfxLookProfile.packed_for(1) == VfxLookProfile.pack(cat, VfxAuraChoice.profile_of({"pattern": "blue_jump_sparks", "colour": "gold"}))
+	_check(apart and back, "the second player is told apart only while both choices match, whichever changes")
+	VfxLookProfile.set_for_test("orb_first_find", String(S.fighters[0].id))
+	var trial: bool = VfxLookProfile.looked(S, 0) and not VfxLookProfile.chosen(0)
+	var own: bool = not VfxLookProfile.wear(0, "") and not VfxLookProfile.looked(S, 0)
+	_check(trial and own, "a player who chooses their own glow gets it, even where the trial's switch is on")
+	VfxLookProfile.set_for_test("")
+	var hub := VfxHub.new()
+	_calm_rows(hub, core)
+	var card_node := VfxAuraPreview.new()
+	card_node.size = Vector2(360.0, 390.0)
+	card_node.show_choice({"pattern": "golden_cloud_atom_rain", "colour": ""})
+	card_node.update_look()
+	var m: ShaderMaterial = card_node._mat
+	var shown: bool = int(m.get_shader_parameter("uCount")) == 2 and float(m.get_shader_parameter("uNoRed")) == 1.0 and is_equal_approx(float(m.get_shader_parameter("ppu")), 3.0)
+	card_node.reduced_motion = true
+	card_node.show_choice({})
+	card_node.update_look()
+	_check(shown and int(m.get_shader_parameter("uCount")) == 0 and float(m.get_shader_parameter("halo_k")) > 0.0 and float(m.get_shader_parameter("uCalm")) == 1.0, "the menu's preview shows a choice, the own glow for {}, and holds still in reduced motion")
+	card_node.free()
+	VfxLookProfile.take_off_all()
+	_check(not VfxLookProfile.looked(S, 0) and not VfxLookProfile.on(), "and taking all off leaves the game as it was")
+	view.free()
+	SimCore.dispose(S)
+	VfxLookProfile.reset_for_test()
+
+
+## Reduced motion reaches the look (spec section 5): the view's switches for it, and the shader's gates.
+func _calm_rows(hub: VfxHub, core: String) -> void:
+	var view_src: String = FileAccess.get_file_as_string("res://render/vfx/look/energy_view.gd")
+	var wired: bool = view_src.contains("var calm: bool = hub.reduced_motion") and view_src.contains("\"uCalm\", 1.0 if calm else 0.0") and view_src.contains("\"uLinger\", 0.0 if calm") and view_src.contains("and not calm else 0.0")
+	var gates: bool = core.contains("uCalm > 0.5 ? 0.0 : max(C.z") and core.contains("uCalm > 0.5 ? 0.25 : T * min") and core.count("0.05 * (1.0 - uCalm)") == 2 and core.contains("(1.5 + h.x * 2.0) * (1.0 - uCalm)")
+	_check(hub != null and wired and gates, "reduced motion: no vibrate, jitter or trail; lightning, twinkle and colour drift held still")
+
+
+## Whether a layer's colours, through the shader's limit arithmetic (aura_limits with uNoRed), are never the limiter's red, at any strength.
+func _drawn_red_free(cat: Dictionary, layer: Dictionary) -> bool:
+	var pal: Dictionary = VfxLookProfile._entry(cat, "palettes", String(layer["palette"]), "palette")
+	for i in range(101):
+		var t: float = float(i) / 100.0
+		var rgb: Array = []
+		for ch in range(3):
+			rgb.append(clampf(float(pal["a"][ch]) + float(pal["b"][ch]) * cos(TAU * (float(pal["c"][ch]) * t + float(pal["d"][ch]))), 0.0, 1.0))
+		for strength in [0.5, 1.5, 6.0, 40.0]:
+			var lr: float = minf(rgb[0] * strength, (rgb[1] + rgb[2]) * strength * 3.4)
+			var c := Color(minf(lr / (1.0 + lr), 0.94), minf(rgb[1] * strength / (1.0 + rgb[1] * strength), 0.94), minf(rgb[2] * strength / (1.0 + rgb[2] * strength), 0.94))
+			if c.r > 0.55 and c.g < 0.45 * c.r and c.b < 0.45 * c.r:
+				c.r = maxf(0.55, maxf(c.g, c.b) / 0.449)
+			if VfxFlashRegistry.is_red(c):
+				return false
+	return true
+
+
 ## L3, the one-aura trial (docs/vfx/look-l3.md): the switch, the tolerant loader, the four looks, and the game's signals on the looked aura.
 ## The aura's spark search looks only at the cells a spark can reach from (energy_core.gdshaderinc, parts()). The same arithmetic here, against all nine cells, on random sparks: the brightest is the same.
 func _spark_reach() -> void:
@@ -10786,3 +10982,124 @@ func _crack_planet() -> void:
 		var pz: float = float(pl[1]) + float(pl[4]) * off.x + float(pl[5]) * off.y
 		worst = maxf(worst, Vector2(SimWrap.sdx(px, at.x), pz - at.y).length())
 	_check(worst < 3.0, "a point 100 to 200 units from the set's origin lands where the turn puts it (off by %.2f units at most)" % worst)
+
+
+## A fallen building's collapse as effects (collapse.gd; docs/vfx/collapse.md): the shared schedule, the chunks and dust, the caps, and off.
+func _collapse() -> void:
+	print("a building's collapse: the schedule, the chunks and the dust")
+	VfxCollapse._loaded = false
+	VfxCollapse._data = {}
+	VfxCollapse.warm()
+	var off: Array = []
+	for g in VfxCollapse.DEFAULTS:
+		for k in VfxCollapse.DEFAULTS[g]:
+			if not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
+				off.append("%s.%s" % [g, k])
+	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
+	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
+	var tower: Dictionary = VfxCollapse.plan(4000.0, 700.0, 0.2, -1.0)
+	_check(is_equal_approx(float(house.dur), 1.5) and is_equal_approx(float(tower.dur), 2.0) and (house.tiers as Array).size() == 2 and (tower.tiers as Array).size() == 6, "a house falls in 1.5 s in two tiers, a tall tower in 2.0 s in six (%.2f/%d, %.2f/%d)" % [house.dur, house.tiers.size(), tower.dur, tower.tiers.size()])
+	var order: bool = true
+	for pl in [house, tower]:
+		var last: float = -1.0
+		var top: float = 1e18
+		for t in pl.tiers:
+			if not (float(t.brk) > last and float(t.land) > float(t.brk) and float(t["land"]) <= float(pl.dur) - 0.09 and float(t.y1) <= top + 0.01):
+				order = false
+			last = float(t.brk)
+			top = float(t.y0)
+	_check(order, "the top tier breaks first, each lands after it breaks and before the fall ends")
+	_check(float(house.lean_dir) == 1.0 and float(tower.lean_dir) == -1.0, "it leans away from the blast, on the side it is")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"horde": false})
+	for i in range(240):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var bi: int = -1
+	for k in range(S.buildings.size()):
+		if S.buildings[k].alive and S.buildings[k].h > 1200.0 and S.buildings[k].z < -40.0:
+			bi = k
+			break
+	_check(bi >= 0, "a tall building behind the line to fell (%d)" % bi)
+	var h := VfxHub.new()
+	h.reset(S, 12345)
+	h.collapse_on = true
+	var ev := VfxMock.building_fall(S, bi, "implode", 0.0, S.buildings[bi].x - 500.0)
+	h.consume(S, [ev])
+	_check(h.collapse.falls.size() == 1 and h.collapse.made.get("falls", 0) == 1, "an implode starts one collapse")
+	var tiers: int = (h.collapse.falls[0].plan.tiers as Array).size()
+	var view := VfxCollapseView.new()
+	root.add_child(view)
+	var most_c: int = 0
+	var most_d: int = 0
+	var drawn: int = 0
+	var alpha_one: bool = true
+	var broke: int = 0
+	var landed: int = 0
+	var cam: float = S.buildings[bi].x
+	for i in range(int(5.0 * 60.0)):
+		_collapse_tick(h, S)
+		if not h.collapse.falls.is_empty():
+			broke = maxi(broke, h.collapse.falls[0].broke)
+			landed = maxi(landed, h.collapse.falls[0].landed)
+		most_c = maxi(most_c, h.collapse.chunks.size())
+		most_d = maxi(most_d, h.collapse.dust.size())
+		view.update(h, cam, 6000.0)
+		drawn = maxi(drawn, view.count)
+		for k in range(view.count):
+			if absf(view._buf[k * VfxCollapseView.STRIDE + 15] - 1.0) > 0.001:
+				alpha_one = false
+	_check(broke == tiers and landed == tiers, "every tier breaks and lands (%d of %d)" % [landed, tiers])
+	_check(most_c > 0 and most_d > 0 and drawn > 0 and drawn <= VfxCollapseView.CAP, "chunks and dust are thrown and drawn (%d chunks, %d puffs, %d quads)" % [most_c, most_d, drawn])
+	_check(alpha_one, "nothing is drawn see-through: every quad is solid")
+	_check(h.collapse.falls.is_empty() and h.collapse.chunks.is_empty() and h.collapse.dust.is_empty(), "all of it is gone in a step or by shrinking: nothing left after five seconds (%d, %d, %d)" % [h.collapse.falls.size(), h.collapse.chunks.size(), h.collapse.dust.size()])
+	# A burst of many falls: the oldest gives way, the pools stay under their caps.
+	var hm := VfxHub.new()
+	hm.reset(S, 12345)
+	hm.collapse_on = true
+	var many: Array = []
+	var n: int = 0
+	for k in range(S.buildings.size()):
+		if S.buildings[k].alive and n < 14:
+			many.append(VfxMock.building_fall(S, k, "implode", 0.0, S.buildings[k].x - 400.0))
+			n += 1
+	hm.consume(S, many)
+	var first_left: int = hm.collapse.falls[0].bi if not hm.collapse.falls.is_empty() else -1
+	_check(n > int(VfxCollapse.p("cap", "falls")) and hm.collapse.falls.size() == int(VfxCollapse.p("cap", "falls")) and first_left == int(many[n - int(VfxCollapse.p("cap", "falls"))].b), "past the cap the oldest fall gives way (%d of %d kept)" % [hm.collapse.falls.size(), n])
+	var peak_c: int = 0
+	var peak_d: int = 0
+	for i in range(150):
+		_collapse_tick(hm, S)
+		peak_c = maxi(peak_c, hm.collapse.chunks.size())
+		peak_d = maxi(peak_d, hm.collapse.dust.size())
+	_check(peak_c > 0 and peak_d > 0 and peak_c <= int(VfxCollapse.p("cap", "chunks")) and peak_d <= int(VfxCollapse.p("cap", "dust")), "chunks and dust stay under their caps (%d, %d)" % [peak_c, peak_d])
+	# In front of the fighters' line a building keeps small dust.
+	var hf := VfxHub.new()
+	hf.reset(S, 12345)
+	hf.collapse_on = true
+	hf.collapse.add(S, 0, 100.0, 40.0, 0.0, 600.0, 2000.0, 0.0, 0.0, [Color.GRAY, Color.DIM_GRAY])
+	for i in range(160):
+		_collapse_tick(hf, S)
+		for d in hf.collapse.dust:
+			if d.r_max > VfxCollapse.p("dust", "front_r_max") + 0.01:
+				peak_d = 100000
+	_check(peak_d < 100000 and hf.collapse.made.get("dust", 0) > 0, "a building in front of the line keeps its dust small (%d puffs)" % int(hf.collapse.made.get("dust", 0)))
+	# Off: nothing of it runs.
+	var h0 := VfxHub.new()
+	h0.reset(S, 12345)
+	h0.destruction_enabled = true
+	h0.consume(S, [VfxMock.building_fall(S, 0, "implode", 0.0, S.buildings[0].x)])
+	_check(h0.collapse.falls.is_empty() and h0.collapse.chunks.is_empty(), "switched off, a fall makes no collapse and keeps today's dust (%d jobs)" % h0.debris.jobs.size())
+	view.queue_free()
+
+
+## One unfrozen tick for a hub, with the sim's clock moved on by hand (the collapse reads S.T): no match, so a hit-stop cannot hold the test still.
+func _collapse_tick(h: VfxHub, S: SimState) -> void:
+	S.T += SimConst.DT
+	var t := SimState.FxEvent.new()
+	t.type = "tick"
+	t.dt = SimConst.DT
+	t.frozen = false
+	h.consume(S, [t])
+

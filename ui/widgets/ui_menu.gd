@@ -128,6 +128,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 				out = ["p1", "f1", "f2"]
 				if UiModes.size_row():
 					out.append("psize")
+				if UiData.host_waves() and UiData.horde_on():
+					out.append("waves")
 				out.append_array(checks())
 				out.erase("intros")
 				out.append_array(["start", "back"])
@@ -145,6 +147,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 				out.append("f2")
 			if UiModes.size_row():
 				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
+			if str(cfg.get("mode", "")) == "horde" and UiData.host_waves():
+				out.append("waves")
 			out.append_array(checks())
 			if UiData.feature("testers_package") and out.has("ai"):
 				out.erase("ai")
@@ -598,9 +602,13 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		var before: Dictionary = st.duplicate()
 		before["without_players"] = true
 		held = bool(rail_plan(vp, s, dp, before)["fits"])   # Pile-On's players row came later too: the page as it was before it
+	if not held and str(st.get("page", "")) == PAGE_SETUP and UiData.host_waves() and not st.has("without_waves"):
+		var no_waves: Dictionary = st.duplicate()
+		no_waves["without_waves"] = true
+		held = bool(rail_plan(vp, s, dp, no_waves)["fits"])   # the Waves row came later still
 	if not held:
 		return first
-	for tight in [1, 2, 3]:
+	for tight in ([1, 2, 3, 4] if UiData.host_waves() else [1, 2, 3]):
 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
 		if bool(p["fits"]):
 			return p
@@ -614,6 +622,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var page: String = str(st.get("page", ""))
 	var list: Array = rows_page(page, cfg, mid, not_now) if page == PAGE_SETUP else rows(cfg, mid, not_now)
 	list.erase(str(st.get("without", "")))   # (only to ask whether the page fitted before a row was added)
+	if bool(st.get("without_waves", false)):
+		list.erase("waves")
 	if bool(st.get("without_players", false)):
 		list.erase("players")
 		if int(cfg.get("players", 1)) == 2:
@@ -638,11 +648,11 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var floor_px: int = int(UiLook.text_floor)
 	var top: float = maxf(vp.y * 0.07, 28.0 * cs) if page != PAGE_SETUP else maxf(vp.y * 0.04, 20.0 * cs)   # the setup has the most rows: its header sits higher
 	var title: String = UiData.t("prompt.setup_title") if page == PAGE_SETUP else UiData.t("prompt.rail_start_title")
-	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
+	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0) if tight < 4 else PackedStringArray()   # the very last step has no page title either
 	var lh_title: float = UiText.height(fs_title) * 1.1
 	var y: float = top + (UiText.height(fs_kicker) * 1.3 if tight < 2 else 0.0)
 	var title_pos := Vector2(x0, y + UiText.ascent(fs_title))
-	y += lh_title * float(title_lines.size()) + gap * (3.0 if tight == 0 else 1.0)
+	y += lh_title * float(title_lines.size()) + gap * (3.0 if tight == 0 else (1.0 if tight < 4 else 0.0))
 	var row_gap: float = gap if tight == 0 else 0.0
 	if tight > 0:
 		y = ceilf(y)   # closed-up rows sit on whole pixels: rows that touch must not overlap by a rounding hair
@@ -692,7 +702,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var radio_rows: Array = []
 	var yy: float = y
 	for id2 in rail_drawn:
-		var h: float = rh if (_is_radio(id2) or _is_cycle(id2)) else rh_sub
+		var h: float = rh if (tight < 4 and (_is_radio(id2) or _is_cycle(id2))) else rh_sub   # the last step, for the row too many: the pickers at the tick rows' height, still a full touch target
 		var r := Rect2(rx, yy, row_w, h)
 		row_boxes[id2] = r
 		if id2 != ghost:
@@ -769,6 +779,13 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			against_val = UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + against_val   # (a horde run is against the pack: no fighter to name)
 		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
+		var waves_set: int = 0
+		if str(cfg.get("mode", "")) == "lan_join":
+			waves_set = int(cfg.get("join_waves", 0))   # the host's count, as it was sent; 0 when it sent none
+		elif UiData.host_waves() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.horde_on())):
+			waves_set = UiData.waves_of(cfg.get("waves"))
+		if waves_set > 0:
+			kv.append([word("waves"), str(waves_set)])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
 		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
@@ -879,7 +896,7 @@ static func _is_radio(id: String) -> bool:
 
 ## A row that steps through a list (the fighters): its label, then the chosen one between two arrows.
 static func _is_cycle(id: String) -> bool:
-	return id in ["f1", "f2", "psize"]
+	return id in ["f1", "f2", "psize", "waves"]
 
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
@@ -894,7 +911,7 @@ static func _label(id: String, cfg: Dictionary) -> String:
 		return word("f2" if int(cfg.get("players", 1)) == 2 else "fc")
 	if id == "psize":
 		return word("psize")
-	return word(id)
+	return word(id)   # "waves" among them
 
 
 ## The widest fighter name at a size (the arrows' value space).
@@ -907,6 +924,8 @@ static func _widest_fighter(fs: int) -> float:
 
 ## The widest value of a cycle row: a fighter's name, or a size's word.
 static func _widest_cycle(id: String, fs: int) -> float:
+	if id == "waves":
+		return UiText.width(str(UiData.WAVES_MAX), fs) + 24.0
 	if id != "psize":
 		return _widest_fighter(fs)
 	var w: float = 0.0
@@ -956,7 +975,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
 		if _is_cycle(id):
 			var fkey: String = str(cfg.get("p1_fighter" if id == "f1" else "p2_fighter", ""))
-			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else UiData.display_name(fkey)
+			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else (str(UiData.waves_of(cfg.get("waves"))) if id == "waves" else UiData.display_name(fkey))
 			var dimc: Color = Color(dark, 0.8) if lit else Color(dim, 0.95)
 			var inkc: Color = dark if lit else ink
 			for itc in p["items"]:

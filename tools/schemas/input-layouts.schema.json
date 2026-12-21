@@ -191,6 +191,48 @@
             },
             "description": "Parked bindings of the right-hand attacks (strike, strike_mirror, strike_key): joined to `bindings` only while timing.json switches.rightStick is on (sim/input/input_data.gd)."
           },
+          "tauntBindings": {
+            "type": "array",
+            "description": "The three taunts (D-pad Left, Right, Down; keys), joined to `bindings` only while timing.json switches.dpadTaunts is on. Two controls: Back held and a direction, for a pad that strikes on the D-pad.",
+            "items": {
+              "type": "object",
+              "required": ["controls", "action"],
+              "properties": {
+                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
+                "action": {"enum": ["taunt_1", "taunt_2", "taunt_3"]}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^_": true}
+            }
+          },
+          "viewBindings": {
+            "type": "array",
+            "description": "The partner view (D-pad Up; a key), joined only while switches.partnerView is on.",
+            "items": {
+              "type": "object",
+              "required": ["controls", "action"],
+              "properties": {
+                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
+                "action": {"enum": ["partner_view"]}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^_": true}
+            }
+          },
+          "clickBindings": {
+            "type": "array",
+            "description": "The stick clicks (and a key for the two the keyboards' targetBindings do not have): target actions, or target_auto on two controls pressed together. Joined to `bindings` only while timing.json switches.targetClicks is on (sim/input/input_data.gd).",
+            "items": {
+              "type": "object",
+              "required": ["controls", "action"],
+              "properties": {
+                "controls": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "pattern": "^(kb|pad|touch):[A-Za-z0-9_]+$"}},
+                "action": {"enum": ["target_prev", "target_next", "target_partner", "target_call", "target_nearest", "target_auto"]}
+              },
+              "additionalProperties": false,
+              "patternProperties": {"^_": true}
+            }
+          },
           "targetBindings": {
             "type": "array",
             "description": "The four target actions (target_prev, target_next, target_partner, target_call), one control each, or two held together (a pad that strikes on the D-pad gives the four to its Back button and a direction): joined to `bindings` only while timing.json switches.targetActions is on (sim/input/input_data.gd; docs/controls/target-actions.md).",

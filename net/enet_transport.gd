@@ -24,6 +24,23 @@ static var listenSlots: int = SLOTS   # tests only: enet_check's --one-slot cont
 
 
 ## Start calling again from scratch: a call that went out before the other PC was listening gets no answer, and ENet gives up on it. The caller's only, before anything has been heard.
+## ENet drops a peer whose reliable traffic goes unacknowledged: by default after about 5 s of a PC not servicing its link (set_timeout 32, 5000,
+## 30000). A big planet's build ends in one long frame on a slow PC, so the joiner's link was dropped before the match, silently (Orb's LAN
+## test of d0e047ef; World: a big planet's match start is one blocking call of 12 s on the main PC and several times that on the old one).
+## These are the peers' limits now: three minutes at least, five at most. A friend who leaves mid-match is still caught in
+## NetLan.DROP_MS by its own silence rule, so nothing a match does waits on these. oldTimeouts: tests only (enet_check's stall control).
+const PEER_TIMEOUT: Array = [32, 180000, 300000]
+const ENET_DEFAULT_TIMEOUT: Array = [32, 5000, 30000]
+static var oldTimeouts: bool = false
+
+
+static func _limits(p: ENetPacketPeer) -> void:
+	if p == null:
+		return
+	var t: Array = ENET_DEFAULT_TIMEOUT if oldTimeouts else PEER_TIMEOUT
+	p.set_timeout(int(t[0]), int(t[1]), int(t[2]))
+
+
 func redial(addr: String, port: int) -> void:
 	if conn != null:
 		conn.destroy()
@@ -34,6 +51,7 @@ func redial(addr: String, port: int) -> void:
 		failed = "create_host failed"
 		return
 	peer = conn.connect_to_host(addr, port, 1)
+	_limits(peer)
 	if peer == null:
 		failed = "connect failed"
 
@@ -58,6 +76,7 @@ static func dial(addr: String, port: int) -> NetEnetTransport:
 		t.failed = "create_host failed (error %d)" % e
 		return t
 	t.peer = t.conn.connect_to_host(addr, port, 1)
+	_limits(t.peer)
 	if t.peer == null:
 		t.failed = "connect to port %d failed" % port
 	return t
@@ -118,6 +137,7 @@ func receive(now: float) -> Array:
 			if listening:
 				if peer == null and allowed(ev[1].get_remote_address(), allowPrefix):
 					peer = ev[1]
+					_limits(peer)
 				else:
 					ev[1].peer_disconnect_now()   # off the home network, or a second peer (one slot turned that away before it connected)
 		elif kind == ENetConnection.EVENT_DISCONNECT:

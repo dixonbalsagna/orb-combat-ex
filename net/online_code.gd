@@ -41,6 +41,10 @@ const FP_BYTES: int = 32
 ## "host" carries host candidates too. The game never sets it.
 static var testBreak: String = ""
 
+## CI's webrtc_check only: two games on one runner with no address server meet on the runner's own addresses, so the codes carry and
+## accept addresses that aren't public there. The game never sets it.
+static var localTest: bool = false
+
 
 ## Bits, most significant first, one byte per bit.
 class Bits:
@@ -171,7 +175,7 @@ static func decode(text) -> Dictionary:
 			return bad
 		var a: PackedByteArray = rest.takeBytes(4 if fam == 0 else 16)
 		var port: int = rest.take(16)
-		if a.is_empty() or port < 1 or not (testBreak == "local" or public(a)):
+		if a.is_empty() or port < 1 or not (testBreak == "local" or localTest or public(a)):
 			return bad
 		var c: Array = [addrText(a), port]
 		if cands.has(c):
@@ -429,7 +433,7 @@ static func _candidate(l: String) -> Array:
 	var a: PackedByteArray = addrBytes(t[4])
 	if a.is_empty() or not t[5].is_valid_int() or int(t[5]) < 1 or int(t[5]) > 65535:
 		return []
-	if not public(a) and testBreak != "host":
+	if not public(a) and testBreak != "host" and not localTest:
 		return []
 	return [addrText(a), int(t[5])]
 

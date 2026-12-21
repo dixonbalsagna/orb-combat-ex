@@ -55,7 +55,6 @@ func _first(its: Array, what: String) -> int:
 			"rsStart": if i.rsStart: return t
 			"rsRelease": if i.rsRelease: return t
 			"brace": if i.brace: return t
-			"escape": if i.escape: return t
 			"light": if i.light: return t
 	return -1
 
@@ -98,23 +97,18 @@ func _timings() -> Dictionary:
 	d["brace"] = got
 	for g in [0, 3, 6]:
 		var lv: SimLayout = _pad()
-		var e: int = -1
 		for t in range(30):
 			if t == 5:
 				lv.press("pad:lb")
 			if t == 5 + g:
 				lv.analog("pad:lt", 1.0)
 			var iv: SimIntent = lv.build()
-			if iv.escape and e < 0:
-				e = t - 5
 			lv.consumed()
-		d["vanish%d" % g] = e
 	return d
 
 
 func _off(base: Dictionary) -> void:
 	ok(base["start3"] == 4 and base["start1"] == 2, "off: a ramp-3 flick starts 4 ticks after the thumb moved, a ramp-1 flick 2 (the settle of 2): %s %s" % [base["start3"], base["start1"]])
-	ok(base["vanish0"] == 6 and base["vanish3"] == 6 and base["vanish6"] == 8, "off: the vanish resolves at the later of the window and the second press + 2 (6, 6, 8): %s %s %s" % [base["vanish0"], base["vanish3"], base["vanish6"]])
 
 
 func _sooner(base: Dictionary, quick: Dictionary) -> void:
@@ -122,48 +116,6 @@ func _sooner(base: Dictionary, quick: Dictionary) -> void:
 		ok(quick["start%d" % ramp] == base["start%d" % ramp] - 1, "quick: a ramp-%d flick starts one tick sooner (%s -> %s)" % [ramp, base["start%d" % ramp], quick["start%d" % ramp]])
 		ok(quick["dir%d" % ramp] == base["dir%d" % ramp] and quick["dir%d" % ramp] == SimStrikeRead.RIGHT, "quick: the locked direction is the same (right) at ramp %d" % ramp)
 	ok(quick["brace"] == base["brace"] - 1, "quick: the flick brace is one tick sooner (%s -> %s)" % [base["brace"], quick["brace"]])
-	ok(quick["vanish0"] == 2 and quick["vanish3"] == 5 and quick["vanish6"] == 8, "quick: the vanish resolves on the second press + 2 (2, 5, 8; was 6, 6, 8): %s %s %s" % [quick["vanish0"], quick["vanish3"], quick["vanish6"]])
-	# A vanish with the stick already leaning keeps the direction.
-	var l: SimLayout = _pad()
-	var vy: float = -9.0
-	for t in range(30):
-		if t >= 3:
-			l.axis("pad:ls", 0.0, 1.0)
-		if t == 5:
-			l.press("pad:lb")
-			l.analog("pad:lt", 1.0)
-		var i: SimIntent = l.build()
-		if i.escape and vy < -5.0:
-			vy = i.my
-		l.consumed()
-	ok(vy > 0.5, "quick: a vanish with the stick leaning up before the presses is sent up (my %.2f)" % vy)
-	# A guard and a dodge more than the window apart are no vanish, quick or not.
-	var l2: SimLayout = _pad()
-	var any_escape: bool = false
-	for t in range(40):
-		if t == 5:
-			l2.press("pad:lb")
-		if t == 14:
-			l2.analog("pad:lt", 1.0)
-		if l2.build().escape:
-			any_escape = true
-		l2.consumed()
-	ok(not any_escape, "quick: LT 9 ticks after LB is the plain dodge out of guard, no vanish")
-	# One of the two let go before the second press + 2: no vanish.
-	var l3: SimLayout = _pad()
-	var esc3: bool = false
-	for t in range(30):
-		if t == 5:
-			l3.press("pad:lb")
-			l3.analog("pad:lt", 1.0)
-		if t == 6:
-			l3.release("pad:lb")
-		if l3.build().escape:
-			esc3 = true
-		l3.consumed()
-	ok(not esc3, "quick: LB let go the next tick: no vanish")
-
-
 func _pre() -> void:
 	var l: SimLayout = _pad()
 	var pre_first: int = -1
