@@ -37,3 +37,7 @@ Typed by Orb in the stand-in's session, against the stand-in's summary of `docs/
 6. **A grab that follows up on an airborne enemy.** A fighter meets an enemy launched in an arc with a spear tackle. This is a fourth pay-off beside the rush, the spike and the beam, and Orb asked for it by name.
 7. **More flashy rallies and more showboating,** under the rule of cool. That supports the review's main finding on Game Design's draft: a partner's returns must grow, not shrink.
 8. **"YES cross the beams."** Two partners' beams adding on one enemy is wanted. Game Design's second question for Orb (should two partners' beams add together in a beam clash) is close to this but not the same: Orb answered about one enemy hit by both beams, not about a three-way clash. Legal's open row on that question stands until Legal clears it.
+
+## Orb, 2026-12-21, on beam struggles (asked by the EP: a pushing contest where the stick's angle can deflect, or today's beat struggle made easier to read)
+
+"beam struggles are pretty rare in the current version just because of the timing, while a deflect could be cool, I'd prefer to keep them straightforward and dramatic. satisfying, dramatic, direct beam confrontations should be what we're aiming to provide players with"
