@@ -143,7 +143,7 @@ func _ready() -> void:
 	args = parse_args()
 	if not manual:
 		SimPlanetLoad.strict = true   # the game never makes a cold gen 2 planet inside a match's start: the host loads it first, with UI's loading screen (a tool leaves this off)
-	if args.has("flashcap") and not manual:
+	if args.has("flashcap") and not manual and UiHud.bypass_allowed():   # a locked build (every build players get) answers no: the word cannot skip the flashing notice there (Legal RL-469 (b))
 		UiHud.notice_auto = false   # a capture run starts on the scene, as a bench does: no notice, no card (below)
 	# A debug route to Animation's study scenes: never taken unless the argument is there (_study_scene), and only by
 	# the game's own main scene. A tool's main is not the game (a study scene drives a main of its own, and would be

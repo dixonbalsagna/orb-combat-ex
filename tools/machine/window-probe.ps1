@@ -121,7 +121,7 @@ public static class WinProbe {
   // The foreground window's changes, exactly (the OS's own event, not a poll): each is (milliseconds since the start, window handle, process id)
   public static List<long[]> Events = new List<long[]>();
   static IntPtr hook = IntPtr.Zero; static Thread th; static uint thId; static WinEventProc keep; static long t0;
-  public static void WatchForeground() {
+  public static bool WatchForeground() {
     t0 = Environment.TickCount;
     var ready = new ManualResetEvent(false);
     th = new Thread(delegate () {
@@ -137,7 +137,7 @@ public static class WinProbe {
       if (hook != IntPtr.Zero) UnhookWinEvent(hook);
     });
     th.IsBackground = true; th.SetApartmentState(ApartmentState.STA); th.Start();
-    ready.WaitOne(5000);
+    return ready.WaitOne(5000) && hook != IntPtr.Zero;   // false: the focus cannot be recorded, so a run could not prove it took none
   }
   public static void StopWatch() { if (thId != 0) PostThreadMessage(thId, 0x0012, IntPtr.Zero, IntPtr.Zero); if (th != null) th.Join(2000); }
   public static List<long[]> Snapshot() { lock (Events) return new List<long[]>(Events); }
@@ -188,7 +188,8 @@ switch ($Cmd) {
     if ($desk -eq [IntPtr]::Zero) { 'RESULT ' + (@{ ok = $false; reason = 'no-hidden-desktop'; error = [WinProbe]::LastError() } | ConvertTo-Json -Compress); exit 3 }
     $job = [WinProbe]::MakeJob()
     $before = Get-Foreground
-    [WinProbe]::WatchForeground()
+    # RL-469 (f): a run that cannot prove its window stays off every screen does not start, and one that stops proving it is stopped (below)
+    if (-not [WinProbe]::WatchForeground()) { [WinProbe]::DropDesktop($desk); 'RESULT ' + (@{ ok = $false; reason = 'cannot-prove-focus'; error = 'the foreground-change event could not be hooked' } | ConvertTo-Json -Compress); exit 3 }
     $cmdline = (@($cfg.exe) + @($cfg.args) | ForEach-Object { Quote-Arg ([string]$_) }) -join ' '
     $hp = [IntPtr]::Zero
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
@@ -209,6 +210,8 @@ switch ($Cmd) {
           if ([WinProbe]::Visible($w)) { $r = [WinProbe]::Rect($w); $hidden += , @{ pid = [int][WinProbe]::PidOf($w); rect = $r; ex = [WinProbe]::ExStyle($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
         }
         foreach ($w in [WinProbe]::Windows([IntPtr]::Zero)) { $wp = [int][WinProbe]::PidOf($w); if ($tree -contains $wp) { $onInput += , @{ pid = $wp; rect = [WinProbe]::Rect($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } } }
+        if ($onInput.Count -gt 0) { $reason = 'visible-window'; break }   # a window of the program on the desktop Orb sees: stop at once
+        if ($sw.Elapsed.TotalSeconds -ge 0) { $evNow = [WinProbe]::Snapshot(); $took = @($evNow | Where-Object { $tree -contains [int]$_[2] }); if ($took.Count -gt 0) { $reason = 'took-focus'; break } }   # a window of the program became the foreground window: stop at once
         # Orb starting something: a program in front that covers a whole monitor (not ours), or the card busy with others
         $fg = Get-Foreground
         if ($fg.coversMonitor -and -not ($tree -contains $fg.pid) -and $fg.exe -notin @('explorer', 'SearchHost', 'ShellExperienceHost', 'LockApp')) { $fgFull = $fg; $reason = 'foreground-fullscreen'; break }

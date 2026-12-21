@@ -268,6 +268,8 @@ jobs:
         run: node tools/flash/nightly-windows-selftest.mjs && node tools/flash/nightly-windows.mjs --check && node tools/flash/window-check-selftest.mjs
       - name: Four-readings self-test (a clip captured at two sizes and read at two scales, the worst counts, the AI-seed clips staged; Legal RL-209)
         run: node tools/flash/readings-selftest.mjs
+      - name: The native reading's self-test (Legal RL-469, a reading without the guard's printed proof is void, a busy-ended or unproven run is no reading, the tier and renderer and adapter named, the frames deleted after the analyser)
+        run: node tools/flash/native-read-selftest.mjs
       - name: The guarded window launcher's self-test (the lock, what may open a window, the idle check, the proof's rules, the launcher's --window; the hidden desktop part runs on Windows only)
         run: node tools/machine/window-guard.mjs --self-test
       - name: Pixel run self-test (the real run-pixels.mjs against stand-in capture and analysis, four readings, the folders, the staged seed clips, --sizes, --capture-only)

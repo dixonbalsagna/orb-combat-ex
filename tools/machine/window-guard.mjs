@@ -71,6 +71,28 @@ export function plan(argv, allow) {
   return problems;
 }
 
+/** RL-469 (d): a capture reading names its tier (Low or High); the renderer is what the run asked for; the adapter is what the program's own log said it used. */
+export function tierProblem(own, godotArgs) {
+  const dd = godotArgs.indexOf('--');
+  const isCapture = dd >= 0 && godotArgs.slice(dd + 1).some((a) => a === '--capture' || a.startsWith('--capture='));
+  if (!isCapture) return [];
+  const i = own.indexOf('--tier');
+  const v = i >= 0 ? String(own[i + 1] || '').toLowerCase() : '';
+  return /^(low|high)$/.test(v) ? [] : ['a capture reading names the tier it is taken at: --tier low or --tier high (Legal RL-469 (d))'];
+}
+export function rendererOf(godotArgs) {
+  const at = (n) => { const i = godotArgs.indexOf(n); return i >= 0 ? godotArgs[i + 1] : null; };
+  return { method: at('--rendering-method') || 'the project default', driver: at('--rendering-driver') || 'the default' };
+}
+export function adapterOf(logText) {
+  const m = /Using Device:\s*([^\r\n]+)/.exec(logText || '');
+  return m ? m[1].trim() : null;
+}
+/** Which ends of a run are "the machine got busy": no reading (RL-469 (a)). */
+export const BUSY_REASONS = ['gpu-busy', 'foreground-fullscreen'];
+/** The reasons the guard stopped because it could not prove the window stays off every screen (RL-469 (f)). */
+export const UNPROVEN_REASONS = ['visible-window', 'took-focus', 'cannot-prove-focus'];
+
 /** Is the PC idle enough to start? gpu: the other programs' 3D use (percent, the highest of the samples); fg: the foreground window of window-probe.ps1. */
 export function idleDecision({ gpuMax, fg }, o = {}) {
   const gpuLimit = o.idleGpuPct ?? DEFAULTS.idleGpuPct;
@@ -84,7 +106,8 @@ const rectsMeet = (a, b) => a[0] < b.x + b.w && a[2] > b.x && a[1] < b.y + b.h &
 export function judge(r, { expectWindow = true } = {}) {
   const f = [];
   if (!r) return { pass: false, findings: ['no result from window-probe.ps1'] };
-  if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (' + r.fgFullscreen.exe + ' went full screen)' : ''}`);
+  if (UNPROVEN_REASONS.includes(r.reason)) f.push(`STOPPED: the guard could not prove the window stays off every screen (${r.reason}${r.error ? ': ' + r.error : ''}); this run is no reading (Legal RL-469 (f))`);
+  else if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (' + r.fgFullscreen.exe + ' went full screen)' : ''}${BUSY_REASONS.includes(r.reason) ? ': the machine got busy, so this run is no reading (Legal RL-469 (a))' : ''}`);
   if ((r.foregroundOnProgram ?? 1) !== 0) f.push(`a window of the program became the foreground window ${r.foregroundOnProgram} time(s): it took focus`);
   if ((r.windowsOnVisibleDesktop || []).length) f.push(`${r.windowsOnVisibleDesktop.length} window(s) of the program were on the desktop Orb sees`);
   const hid = r.windowsOnHiddenDesktop || [];
@@ -121,7 +144,7 @@ function main(argv) {
   const own = argv.slice(0, dd), godotArgs = argv.slice(dd + 1);
   const limitS = Math.min(DEFAULTS.maxLimitS, Math.max(5, Number(opt('--limit', DEFAULTS.limitS)) || DEFAULTS.limitS));
   const allow = JSON.parse(readFileSync(join(here, 'window-allow.json'), 'utf8'));
-  const problems = plan(godotArgs, allow);
+  const problems = [...plan(godotArgs, allow), ...tierProblem(own, godotArgs)];
   if (!process.env.ORB_RUN_DATA) problems.push('ORB_RUN_DATA is not set: a window run needs its own scratch data folder (never Orb\'s game data)');
   if (problems.length) { for (const p of problems) console.error(`window-guard REFUSED: ${p}`); return 2; }
 
@@ -157,11 +180,19 @@ function main(argv) {
     const proofFile = opt('--proof', join(process.env.ORB_RUN_DATA, `window-proof-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
     mkdirSync(resolve(proofFile, '..'), { recursive: true });
     let tail = '', proofLog = []; try { tail = readFileSync(log, 'utf8').split('\n').slice(-12).join('\n'); proofLog = readFileSync(log, 'utf8').split('\n').filter((x) => !/leaked|^\s+at: |ObjectDB|still in use/.test(x)).slice(-60); } catch { /* none */ }
-    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, preflight: pre, result: res, verdict, programLog: proofLog }, null, 2) + '\n');
-    console.log(`window-guard: ${res ? res.reason : 'no result'}, program exit ${res ? res.exitCode : '?'}, ${res ? res.secs : '?'} s; proof ${verdict.pass ? 'HOLDS' : 'FAILED'} (${proofFile})`);
-    if (!verdict.pass) for (const x of verdict.findings) console.error(`  finding: ${x}`);
-    else console.log(`  ${verdict.notes.placement}; the foreground window changed ${verdict.notes.foregroundChanges} time(s), none to the program; before and after ${verdict.notes.foregroundBeforeAfterSame ? 'the same window' : 'different (Orb\'s own change)'}`);
+    const tierAt = opt('--tier', null);
+    const record = { tier: tierAt ? tierAt.toLowerCase() : null, renderer: rendererOf(godotArgs), adapter: adapterOf(proofLog.join('\n')) };
+    const noReading = !verdict.pass || !res || res.reason !== 'exited' || res.exitCode !== 0;
+    // the proof as printed, saved WITH the proof file: a reading without it is void (RL-469 (a))
+    const printed = [`window-guard: ${res ? res.reason : 'no result'}, program exit ${res ? res.exitCode : '?'}, ${res ? res.secs : '?'} s; proof ${verdict.pass ? 'HOLDS' : 'FAILED'}`];
+    if (!verdict.pass) for (const x of verdict.findings) printed.push(`  finding: ${x}`);
+    else printed.push(`  ${verdict.notes.placement}; the foreground window changed ${verdict.notes.foregroundChanges} time(s), none to the program; before and after ${verdict.notes.foregroundBeforeAfterSame ? 'the same window' : 'different (Orb\'s own change)'}`);
+    printed.push(`  tier ${record.tier || '-'}, renderer ${record.renderer.method} / ${record.renderer.driver}, adapter ${record.adapter || 'not named in the log'}`);
+    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, record, preflight: pre, result: res, verdict, noReading, printed, programLog: proofLog }, null, 2) + '\n');
+    for (const l of printed) (l.startsWith('  finding') ? console.error : console.log)(l);
+    console.log(`  proof saved: ${proofFile}`);
     if (tail) console.log(`  the program's last lines:\n${tail.split('\n').map((x) => '    ' + x).join('\n')}`);
+    if (res && BUSY_REASONS.includes(res.reason)) return 78;
     if (!verdict.pass) return 5;
     if (res.reason === 'time-limit') return 124;
     return res.exitCode > 0 ? res.exitCode : 0;

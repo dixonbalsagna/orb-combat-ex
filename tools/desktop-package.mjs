@@ -400,7 +400,7 @@ export function lanProblems(read, scripts) {
 }
 
 // Folders that hold the project's records and never ship (the audit of 2026-11-07 was found inside builds on 2026-12-03: no preset excluded it): every preset excludes them, and a built pack holding one is refused.
-export const NEVER_PACKED = ['audit'];
+export const NEVER_PACKED = ['audit', 'tools', 'ui/demo'];   // tools/ holds the capture path's notice skip (flash_worst.gd) and ui/demo/ a demo that writes notice_auto from an argument: neither is ever in a package (Legal RL-469 (b))
 
 /** The paths in a built program's pack: the pack inside an exported program (the pack, its size in 8 bytes, "GDPC"), or a .pck's own bytes. Throws when the list cannot be read. */
 export function packPaths(bytes) {
@@ -518,6 +518,21 @@ export function routeProblems(root, o = {}) {
     const text = read(rel);
     if (text === null) continue;
     text.split(String.fromCharCode(10)).forEach((l, i) => { if (/set_feature\(\s*"lock_reduce_flashing"\s*,\s*(false|null)/.test(l)) out.push(`${rel}:${i + 1} switches the lock off (${l.trim().slice(0, 70)}) in a script that is packed`); });
+  }
+  // 4b. Legal's RL-469 (b): the flashing notice is skipped only by the capture path (tools/flash/flash_worst.gd, never packed: tools/ is in NEVER_PACKED). In what IS packed, every write of the notice's switch
+  //     (UiHud.notice_auto =) must sit in a branch that asks UiHud.bypass_allowed(), which a locked build (every build players get) answers "no" to, however the argument, setting or file arrives.
+  for (const rel of files) {
+    const text = read(rel);
+    if (text === null) continue;
+    const lines = text.split(String.fromCharCode(10));
+    for (let i = 0; i < lines.length; i++) {
+      const code = lines[i].replace(/#.*$/, '');
+      if (!/\bnotice_auto\s*=(?!=)/.test(code)) continue;
+      const ind = /^\t*/.exec(lines[i])[0].length;
+      let guard = '';
+      for (let j = i - 1; j >= 0; j--) { const l = lines[j]; if (l.trim() === '' || /^\s*#/.test(l)) continue; if (/^\t*/.exec(l)[0].length < ind) { guard = l; break; } }
+      if (!/\bUiHud\.bypass_allowed\(\)|\bbypass_allowed\(\)/.test(guard)) out.push(`${rel}:${i + 1} writes notice_auto (${lines[i].trim().slice(0, 60)}) outside a branch that asks bypass_allowed(): a command-line word, a setting or a demo scene could skip the flashing notice in a build players get (Legal RL-469 (b))`);
+    }
   }
   if (o.flashOnly) return out;
   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset

@@ -93,7 +93,7 @@ jobs:
           SCENARIO: ${{ inputs.scenario || 'clash' }}
           MODE: ${{ inputs.mode || 'normal' }}
         run: |
-          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
+          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --unproven --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
       - name: The summary (numbers only)
         if: always()
         env:

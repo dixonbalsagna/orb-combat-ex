@@ -1,0 +1,530 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 550975faf..9f24bec0b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -268,6 +268,8 @@ jobs:
+         run: node tools/flash/nightly-windows-selftest.mjs && node tools/flash/nightly-windows.mjs --check && node tools/flash/window-check-selftest.mjs
+       - name: Four-readings self-test (a clip captured at two sizes and read at two scales, the worst counts, the AI-seed clips staged; Legal RL-209)
+         run: node tools/flash/readings-selftest.mjs
++      - name: The native reading's self-test (Legal RL-469, a reading without the guard's printed proof is void, a busy-ended or unproven run is no reading, the tier and renderer and adapter named, the frames deleted after the analyser)
++        run: node tools/flash/native-read-selftest.mjs
+       - name: The guarded window launcher's self-test (the lock, what may open a window, the idle check, the proof's rules, the launcher's --window; the hidden desktop part runs on Windows only)
+         run: node tools/machine/window-guard.mjs --self-test
+       - name: Pixel run self-test (the real run-pixels.mjs against stand-in capture and analysis, four readings, the folders, the staged seed clips, --sizes, --capture-only)
+diff --git a/.github/workflows/native-capture-spike.yml b/.github/workflows/native-capture-spike.yml
+index 4fd1248ab..2492319cb 100644
+--- a/.github/workflows/native-capture-spike.yml
++++ b/.github/workflows/native-capture-spike.yml
+@@ -93,7 +93,7 @@ jobs:
+           SCENARIO: ${{ inputs.scenario || 'clash' }}
+           MODE: ${{ inputs.mode || 'normal' }}
+         run: |
+-          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
++          node tools/flash/native-read.mjs "${RUNNER_TEMP}/frames/${SCENARIO}-${MODE}" --unproven --clip "${SCENARIO}-${MODE}" --out "${RUNNER_TEMP}/out/reading.json" | tee "${RUNNER_TEMP}/out/reading.txt"
+       - name: The summary (numbers only)
+         if: always()
+         env:
+diff --git a/docs/tools/window-launcher.md b/docs/tools/window-launcher.md
+index 821ebc680..2142e9c3d 100644
+--- a/docs/tools/window-launcher.md
++++ b/docs/tools/window-launcher.md
+@@ -50,3 +50,14 @@ The self-test runs the whole chain with a stand-in engine (no Godot): the lock,
+ - **Priority** BelowNormal. The card's use by other programs peaked at 12.6% (so the run was never stopped); nothing was ended early.
+ - The pictures are real (about 110 distinct coarse colours, moving) and the analyser read them: primary 1, red 0, area-15% 1.5, two-second 1, against the web nightly's recorded 1, 0, 1, 1 for the same clip (`tools/flash/native-read.mjs`). The area-15% figure is half a flash higher; it is a different renderer and a different draw point, and the web reading stays the one that counts until Legal's row.
+ - Before it worked, three things stopped a windowed capture: the program's own first-start flashing notice (a capture run now starts without it, as the web capture hook does: `flash_worst.gd --capture` sets `UiHud.notice_auto = false`); the focus-lost pause (a window on a hidden desktop never has focus: the capture closes the pause card); and the match start needing real frames. All three are in `flash_worst.gd`'s `--capture` path and change nothing for the headless count.
++
++## Legal's RL-469 (a reading through the hidden window counts for G4, per tier, not G21): how each condition is held
++
++| Condition | Where |
++| :-- | :-- |
++| (a) the printed proof saved with every reading; a reading without it is void; a run ended because the machine got busy is no reading | The guard saves the lines it printed in the proof file (`printed`), with the verdict, the record and `noReading`. `tools/flash/native-read.mjs` takes `--proof` and refuses (VOID, exit 2, frames left alone) with no proof, a proof that did not hold, a run that did not finish (busy card, a program full screen, time limit, a non-zero exit), a proof of another capture folder. A busy end is exit 78 from the guard. `--unproven` (the runner spike) asks no proof and the record says it counts for nothing. |
++| (b) the notice skip lives in the capture path only; the route scan proves no packaged route, setting, command line or file reaches it | The skip is `UiHud.notice_auto = false` in `tools/flash/flash_worst.gd` (`--capture`), and `tools/` is never packed (`NEVER_PACKED` now holds `tools` and `ui/demo`: every preset must exclude them and the built pack's file list is read for them). The route scan (`desktop-package.mjs routeProblems` 4b) names every packed write of `notice_auto` that is not inside a branch asking `UiHud.bypass_allowed()` (which a locked build answers no to). It found two: `render/core/main.gd` (the word `flashcap` skipped the notice in a locked desktop build) and `ui/demo/hud_demo.gd` (sets it from an argument, and was packed): the first is a one-line grant (`grant-main-flashcap-bypass.patch`), the second is excluded from the presets. |
++| (c) frames stay on Orb's PC, are deleted after the analyser, never in run files, uploads or the repo; only numbers and the proof are kept | `native-read.mjs` deletes the PNGs after the analyser and the record says `framesDeleted`; `--keep-frames` keeps them and the reading counts for nothing. The window guard never copies a frame. |
++| (d) each record names tier, renderer and adapter | A capture run needs `--tier low` or `--tier high`; the proof's `record` holds the tier, the renderer the run asked for and the adapter the program's log named; `native-read` voids a proof with any missing. |
++| (e) one window at a time, Windows only | The lock; the guard refuses off Windows. |
++| (f) if the guard cannot prove the window stays off every screen, the run stops and says so | The probe stops the run at once (reason `visible-window` or `took-focus`) if a window of the program appears on the visible desktop or becomes the foreground window, and does not start (`cannot-prove-focus`) if the foreground-change event cannot be hooked. The proof says "STOPPED: the guard could not prove the window stays off every screen" and the run is no reading. |
+diff --git a/export_presets.cfg b/export_presets.cfg
+index d90d1ff23..b8bea9c17 100644
+--- a/export_presets.cfg
++++ b/export_presets.cfg
+@@ -8,7 +8,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*, ui/demo/*"
+ export_path="build/web/index.html"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+@@ -52,7 +52,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*, ui/demo/*"
+ export_path="build/win/orb-combat-ex.exe"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+@@ -98,7 +98,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*, ui/demo/*"
+ export_path="build/linux/orb-combat-ex.x86_64"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+@@ -129,7 +129,7 @@ dedicated_server=false
+ custom_features=""
+ export_filter="all_resources"
+ include_filter="build_info.json"
+-exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*"
++exclude_filter="net/*, render/tools/flash_capture_net.gd, sim/input/test/*, prototype/*, qa/*, research/*, docs/*, tools/*, .github/*, sim/core/tools/*, sim/director/tools/*, sim/world/tools/*, audio/tools/*, ui/tools/*, render/anim/tools/*, render/vfx/tools/*, audit/*, ui/demo/*"
+ export_path="build/macos/orb-combat-ex.zip"
+ patches=PackedStringArray()
+ encryption_include_filters=""
+diff --git a/tools/desktop-package-selftest.mjs b/tools/desktop-package-selftest.mjs
+index be90bbed2..3c98baadb 100644
+--- a/tools/desktop-package-selftest.mjs
++++ b/tools/desktop-package-selftest.mjs
+@@ -315,6 +315,19 @@ try {
+     const R = (o = {}) => routeProblems(repo, { presets: presetsOk, ...o, files: { 'ui/data/features.json': lockedFeatures, ...(o.files || {}) } });
+     const base = R();
+     check('routes: the real tree, locked, with net/ excluded and a macOS preset, has no problem', base.length === 0, JSON.stringify(base));
++    {   // Legal RL-469 (b): the flashing notice is skipped by the capture path only (tools/, never packed); every packed write of notice_auto asks bypass_allowed()
++      const NLn = String.fromCharCode(10), TAB = String.fromCharCode(9);
++      const mainGd = readFileSync(join(repo, 'render', 'core', 'main.gd'), 'utf8').split(String.fromCharCode(13)).join('');
++      const noticeProblem = (m) => /notice_auto/.test(m) && /RL-469/.test(m);
++      const ungated = mainGd.replace(' and UiHud.bypass_allowed():', ':');
++      check('notice skip: the real tree\'s one packed write is inside a bypass_allowed() branch (no problem)', ungated !== mainGd && !R().some(noticeProblem));
++      check('notice skip: the same write without the bypass_allowed() branch is named (a flashcap word would skip the notice in a locked build)', R({ files: { 'render/core/main.gd': ungated } }).some(noticeProblem));
++      check('notice skip: a new packed write of notice_auto, in a branch that does not ask, is named', R({ files: { 'render/core/main.gd': mainGd + NLn + 'func _skip_notice():' + NLn + TAB + 'if args.has("x"):' + NLn + TAB + TAB + 'UiHud.notice_auto = false' + NLn } }).some(noticeProblem));
++      check('notice skip: a comment or a comparison is not a write', !R({ files: { 'render/core/main.gd': mainGd + NLn + '# UiHud.notice_auto = false' + NLn + 'func _p():' + NLn + TAB + 'return UiHud.notice_auto == false' + NLn } }).some(noticeProblem));
++      const noTools = presetsOk.split(NLn).map((l) => l.replace('tools/*, ', '')).join(NLn);
++      const noDemo = presetsOk.split(NLn).map((l) => l.replace(', ui/demo/*', '')).join(NLn);
++      check('notice skip: a preset that packs tools/ (the capture path) is named, and so is one that packs ui/demo/ (a demo that writes notice_auto from an argument)', R({ presets: noTools }).some((m) => /exclude tools\/\*/.test(m)) && R({ presets: noDemo }).some((m) => /exclude ui\/demo\/\*/.test(m)));
++    }
+     // the testers' package (path to Alpha 1 job 14): the flag on and the menu hiding the rows testers cannot use; off in Orb's own build
+     const testersOn = features.replace(/"testers_package"\s*:\s*false/, '"testers_package": true');
+     check('testers: the testers\' package with the flag on has no problem; the flag off in it is named', R({ testers: true, files: { 'ui/data/features.json': lockedFeatures.replace(/"testers_package"\s*:\s*false/, '"testers_package": true') } }).length === 0 && R({ testers: true }).some((p) => /testers_package is not true/.test(p)));
+@@ -370,7 +383,7 @@ try {
+     check('routes: a flag that switches the lock off is found by the argument check (the route scan reads the disk, not this override; it has its own tests)', lifted.some((m) => /a flag could reach normal mode/.test(m)) && lifted.some((m) => /switches the lock off/.test(m)), JSON.stringify(lifted));
+     check('routes: a flag that writes the register is found', R({ files: { 'render/core/main.gd': main + `${NL}func _e2() -> void:${NL}\tif args.has("calm"):${NL}\t\tPaneWorld.flash_calm = false${NL}` } }).some((m) => /a flag could reach normal mode/.test(m)));
+     check('routes: a flag that writes the Reduce flashing option is found', R({ files: { 'render/core/main.gd': main + `${NL}func _e3() -> void:${NL}\tif OS.get_cmdline_user_args().has("--rf0"):${NL}\t\tui_hud.settings_set("reduce_flashing", false)${NL}` } }).some((m) => /a flag could reach normal mode/.test(m)));
+-    check('routes: a packed script that switches the lock off is found', R({ files: { 'ui/demo/hud_demo.gd': readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8') + `${NL}func _e4() -> void:${NL}\tUiData.set_feature("lock_reduce_flashing", false)${NL}` } }).some((m) => /switches the lock off/.test(m)));
++    check('routes: a packed script that switches the lock off is found', R({ files: { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + `${NL}func _e4() -> void:${NL}\tUiData.set_feature("lock_reduce_flashing", false)${NL}` } }).some((m) => /switches the lock off/.test(m)));
+     check('routes: a network class in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _h = HTTPRequest.new()${NL}` } }).some((m) => /network class/.test(m)));
+     check('routes: a reference to res://net in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _s = preload("res://net/session.gd")${NL}` } }).some((m) => /network class or res:\/\/net/.test(m)));
+     // network play's lock (RL-362): "rf_net_lock or" in front of the build's flag passes; anything that drops the flag or takes it back does not
+@@ -426,8 +439,8 @@ try {
+       check('lan: a load after the block, in its else, by preload, and the path handed elsewhere are found', [{ after: ['var l = load(LAN_LINK)'] }, { after: ['else:', T + 'var l = load(LAN_LINK)'] }, { body: ['var l = preload(LAN_LINK)'] }, { body: ['var p := LAN_LINK'] }, { body: ['var l = ResourceLoader.load(LAN_LINK)'] }].every((c) => found(withMain(c), /outside its guarded load/)));
+       const feats = (v) => withMain({}, { 'ui/data/features.json': lockedFeatures.replace(/("features"\s*:\s*\{)/, `$1 "lan_play": ${v},`) });
+       check('lan: lan_play off or absent passes, on (or anything that is not false) is found', good.length === 0 && feats('false').length === 0 && found(feats('true'), /lan_play is on/) && found(feats('"false"'), /lan_play is on/));
+-      const demo = readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8');
+-      const inDemo = (line) => withMain({}, { 'ui/demo/hud_demo.gd': demo + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
++      const demo = readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8');
++      const inDemo = (line) => withMain({}, { 'ui/core/ui_modes.gd': demo + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
+       check('lan: a packed script turning lan_play on, by name, by an argument\'s name, by a joined name or through the store, is found', found(inDemo('UiData.set_feature("lan_play", true)'), /names lan_play/) && found(inDemo('UiData.set_feature(key, true)'), /not written out/) && found(inDemo('UiData.set_feature("lan_" + "play", true)'), /not written out/) && found(inDemo('var f = UiData.set_feature'), /not written out/) && found(inDemo('UiData._feature_override[key] = true'), /feature flags' store/) && found(inDemo('UiData._features[key] = true'), /feature flags' store/));
+       const ud = readFileSync(join(repo, 'ui', 'core', 'ui_data.gd'), 'utf8').split(String.fromCharCode(13)).join('');
+       const inData = (text) => withMain({}, { 'ui/core/ui_data.gd': text });
+diff --git a/tools/desktop-package.mjs b/tools/desktop-package.mjs
+index a6cfc53e7..783b00c36 100644
+--- a/tools/desktop-package.mjs
++++ b/tools/desktop-package.mjs
+@@ -400,7 +400,7 @@ export function lanProblems(read, scripts) {
+ }
+ 
+ // Folders that hold the project's records and never ship (the audit of 2026-11-07 was found inside builds on 2026-12-03: no preset excluded it): every preset excludes them, and a built pack holding one is refused.
+-export const NEVER_PACKED = ['audit'];
++export const NEVER_PACKED = ['audit', 'tools', 'ui/demo'];   // tools/ holds the capture path's notice skip (flash_worst.gd) and ui/demo/ a demo that writes notice_auto from an argument: neither is ever in a package (Legal RL-469 (b))
+ 
+ /** The paths in a built program's pack: the pack inside an exported program (the pack, its size in 8 bytes, "GDPC"), or a .pck's own bytes. Throws when the list cannot be read. */
+ export function packPaths(bytes) {
+@@ -519,6 +519,21 @@ export function routeProblems(root, o = {}) {
+     if (text === null) continue;
+     text.split(String.fromCharCode(10)).forEach((l, i) => { if (/set_feature\(\s*"lock_reduce_flashing"\s*,\s*(false|null)/.test(l)) out.push(`${rel}:${i + 1} switches the lock off (${l.trim().slice(0, 70)}) in a script that is packed`); });
+   }
++  // 4b. Legal's RL-469 (b): the flashing notice is skipped only by the capture path (tools/flash/flash_worst.gd, never packed: tools/ is in NEVER_PACKED). In what IS packed, every write of the notice's switch
++  //     (UiHud.notice_auto =) must sit in a branch that asks UiHud.bypass_allowed(), which a locked build (every build players get) answers "no" to, however the argument, setting or file arrives.
++  for (const rel of files) {
++    const text = read(rel);
++    if (text === null) continue;
++    const lines = text.split(String.fromCharCode(10));
++    for (let i = 0; i < lines.length; i++) {
++      const code = lines[i].replace(/#.*$/, '');
++      if (!/\bnotice_auto\s*=(?!=)/.test(code)) continue;
++      const ind = /^\t*/.exec(lines[i])[0].length;
++      let guard = '';
++      for (let j = i - 1; j >= 0; j--) { const l = lines[j]; if (l.trim() === '' || /^\s*#/.test(l)) continue; if (/^\t*/.exec(l)[0].length < ind) { guard = l; break; } }
++      if (!/\bUiHud\.bypass_allowed\(\)|\bbypass_allowed\(\)/.test(guard)) out.push(`${rel}:${i + 1} writes notice_auto (${lines[i].trim().slice(0, 60)}) outside a branch that asks bypass_allowed(): a command-line word, a setting or a demo scene could skip the flashing notice in a build players get (Legal RL-469 (b))`);
++    }
++  }
+   if (o.flashOnly) return out;
+   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset
+   //    and play over a network is off or absent in a build that packs no network code (RL-374 (2))
+diff --git a/tools/flash/native-read-selftest.mjs b/tools/flash/native-read-selftest.mjs
+new file mode 100644
+index 000000000..9542cf3be
+--- /dev/null
++++ b/tools/flash/native-read-selftest.mjs
+@@ -0,0 +1,57 @@
++// Self-test of tools/flash/native-read.mjs: Legal's RL-469 (a), (c) and (d) as the tool holds them. Made clips only (no Godot, no window).
++//   node tools/flash/native-read-selftest.mjs
++import { spawnSync } from 'node:child_process';
++import { deflateSync } from 'node:zlib';
++import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join, resolve } from 'node:path';
++import { proofVoid, recordOf } from './native-read.mjs';
++
++const here = import.meta.dirname;
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const crcT = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
++const crc = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
++const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
++const png = (w, h, v) => { const raw = Buffer.alloc((w * 3 + 1) * h, v); for (let y = 0; y < h; y++) raw[y * (w * 3 + 1)] = 0; const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 2; return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); };
++
++const tmp = mkdtempSync(join(tmpdir(), 'native-read-'));
++const read = (args) => spawnSync(process.execPath, [join(here, 'native-read.mjs'), ...args], { encoding: 'utf8', timeout: 120000 });
++const mk = (name) => { const d = join(tmp, name, 'clash-normal'); mkdirSync(d, { recursive: true }); for (let i = 1; i <= 130; i++) writeFileSync(join(d, `frame-${String(i).padStart(6, '0')}.png`), png(64, 36, i % 20 < 3 ? 235 : 40)); writeFileSync(join(d, 'clip.json'), JSON.stringify({ scenario: 'clash', reduced: false, fps: 60 })); return d; };
++const pngCount = (d) => readdirSync(d).filter((f) => f.endsWith('.png')).length;
++const good = (capDir) => ({ args: ['--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--only=clash', `--capture=${capDir}`], record: { tier: 'low', renderer: { method: 'the project default', driver: 'opengl3' }, adapter: 'NVIDIA - Test Card' },
++  result: { ok: true, reason: 'exited', exitCode: 0, foregroundOnProgram: 0 }, verdict: { pass: true, findings: [] }, noReading: false, printed: ['window-guard: exited, program exit 0, 50 s; proof HOLDS'] });
++const withProof = (name, mut) => { const d = mk(name); const p = good(join(tmp, name)); mut(p); const f = join(tmp, name, 'proof.json'); writeFileSync(f, JSON.stringify(p)); return { d, f }; };
++try {
++  // the pure rules
++  const dir0 = join(tmp, 'x', 'clash-normal');
++  check('a proof that holds is not void', proofVoid(good(join(tmp, 'x')), dir0).length === 0);
++  check('no proof is void', proofVoid(null, dir0).length === 1 && /without the guard's printed proof is void/.test(proofVoid(null, dir0)[0]));
++  const v = (mut) => { const p = good(join(tmp, 'x')); mut(p); return proofVoid(p, dir0).join(' | '); };
++  check('a run ended because the machine got busy is void and says so (RL-469 (a))', /machine got busy/.test(v((p) => { p.result.reason = 'gpu-busy'; p.result.ok = false; })));
++  check('a program full screen in front is the same', /machine got busy/.test(v((p) => { p.result.reason = 'foreground-fullscreen'; })));
++  check('a run the guard could not prove stayed off every screen is void and says so (RL-469 (f))', /could not prove the window stayed off every screen/.test(v((p) => { p.result.reason = 'took-focus'; })) && /could not prove/.test(v((p) => { p.result.reason = 'visible-window'; })) && /could not prove/.test(v((p) => { p.result.reason = 'cannot-prove-focus'; })));
++  check('a time-limit end is void (the capture is not whole)', /time-limit/.test(v((p) => { p.result.reason = 'time-limit'; })));
++  check('a program that exited non-zero is void', /exited 3/.test(v((p) => { p.result.exitCode = 3; })));
++  check('a proof whose verdict is not pass, or marked no reading, is void', /did not hold/.test(v((p) => { p.verdict.pass = false; })) && /no reading/.test(v((p) => { p.noReading = true; })));
++  check('no tier, a tier other than low or high, no renderer, no adapter: each is void (RL-469 (d))', /no tier/.test(v((p) => { delete p.record.tier; })) && /no tier/.test(v((p) => { p.record.tier = 'medium'; })) && /no renderer/.test(v((p) => { p.record.renderer = null; })) && /no adapter/.test(v((p) => { p.record.adapter = null; })));
++  check('a proof without the guard\'s printed lines is void', /printed lines/.test(v((p) => { delete p.printed; })));
++  check('a proof of another capture folder is void', /not to the folder these frames are in/.test(v((p) => { p.args = p.args.map((a) => (a.startsWith('--capture=') ? '--capture=' + join(tmp, 'other') : a)); })));
++  check('a proof of a run with no --capture is void', /not a capture run/.test(v((p) => { p.args = p.args.filter((a) => !a.startsWith('--capture=')); })));
++  // the tool
++  { const d = mk('a'); const r = read([d]); check('no --proof: void, exit 2, the frames left alone', r.status === 2 && /VOID: there is no proof file/.test(r.stderr) && pngCount(d) === 130, r.stderr); }
++  { const { d, f } = withProof('b', (p) => { p.result.reason = 'gpu-busy'; }); const r = read([d, '--proof', f]); check('a busy-ended proof: void, exit 2, the frames left alone', r.status === 2 && /VOID/.test(r.stderr) && pngCount(d) === 130); }
++  { const { d, f } = withProof('c', () => {}); const out = join(tmp, 'c', 'reading.json'); const r = read([d, '--proof', f, '--out', out, '--clip', 'clash-normal']);
++    const rec = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
++    check('a good proof: read, exit 0', r.status === 0 && /native reading of/.test(r.stdout), r.stdout + r.stderr);
++    check('the record names tier, renderer and adapter and carries the proof (RL-469 (a), (d))', rec && rec.tier === 'low' && rec.renderer.driver === 'opengl3' && rec.adapter === 'NVIDIA - Test Card' && rec.proof && rec.proof.printed.length === 1 && rec.countsForG4 === true);
++    check('the frames are deleted after the analyser and the record says so (RL-469 (c)); only numbers and the proof are in the record', pngCount(d) === 0 && rec && rec.framesDeleted === true && !JSON.stringify(rec).includes('frame-0'), String(pngCount(d)));
++    check('the reading has its four numbers', rec && rec.worst && typeof rec.worst.primary === 'number' && rec.readings.length >= 1); }
++  { const { d, f } = withProof('d', () => {}); const out = join(tmp, 'd', 'reading.json'); const r = read([d, '--proof', f, '--out', out, '--keep-frames']); const rec = JSON.parse(readFileSync(out, 'utf8'));
++    check('--keep-frames keeps them and the reading counts for nothing', r.status === 0 && pngCount(d) === 130 && rec.countsForG4 === false && rec.framesDeleted === false); }
++  { const d = mk('e'); const out = join(tmp, 'e', 'reading.json'); const r = read([d, '--unproven', '--out', out]); const rec = JSON.parse(readFileSync(out, 'utf8'));
++    check('--unproven (a runner\'s virtual display) needs no proof and counts for nothing', r.status === 0 && rec.countsForG4 === false && rec.proof === null && /UNPROVEN/.test(r.stdout)); }
++  check('recordOf with no proof counts for nothing', recordOf({ clip: 'x', readings: [], worst: {}, recorded: null, proof: null, keptFrames: false }).countsForG4 === false);
++} finally { rmSync(tmp, { recursive: true, force: true }); }
++console.log(failed ? `native read self-test FAILED: ${failed} of ${ran}` : `native read self-test ok: ${ran} checks`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/flash/native-read.mjs b/tools/flash/native-read.mjs
+index 33ab0537b..2a140fe5f 100644
+--- a/tools/flash/native-read.mjs
++++ b/tools/flash/native-read.mjs
+@@ -1,44 +1,101 @@
+-// Reads a NATIVE clip (a folder of PNGs, one a tick, from `flash_worst.gd --capture=`) the way the web nightly reads a clip, and sets it beside the nightly's recorded value (ADR 0016's spike, step a).
+-//   node tools/flash/native-read.mjs <clip dir> [--clip clash-normal] [--out reading.json]
+-// Two readings, as the nightly does at one size: full scale and the analyser's default for the width; the worst counts (tools/flash/readings.mjs). With --clip it prints the nightly's recorded four figures
+-// (tools/flash/nightly-baseline.json) and whether the native reading equals or beats each. It counts for no gate: a native reading replaces the web one only by Legal's row (docs/tools/browser-retirement-plan.md, section 4).
+-// Exit 0 read (whatever it read), 2 could not be read.
++// Reads a NATIVE clip (a folder of PNGs, one a tick, from `flash_worst.gd --capture=` taken through the guarded window launcher) the way the web nightly reads a clip, and sets it beside the nightly's
++// recorded value (ADR 0016, step a). Under Legal's RL-469 a reading through the hidden window counts for G4, per tier, only on these conditions, which this tool holds:
++//   (a) the guard's printed proof is saved WITH the reading, and a reading without it is VOID: no proof file, a proof that did not hold, a run that did not finish (it ended because the machine got busy,
++//       a program went full screen, or the guard could not prove the window stayed off every screen) is no reading at all (exit 2, "VOID");
++//   (c) the frames stay on Orb's PC and are DELETED after the analyser (never in run files, uploads or the repo); only the numbers and the proof are kept (--keep-frames keeps them and the reading then
++//       counts for nothing: countsForG4 false);
++//   (d) the record names the tier, the renderer and the adapter.
++//   node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--keep-frames]
++//   node tools/flash/native-read.mjs <clip dir> --unproven [...]      a reading that counts for nothing (the runner spike's virtual display): no proof asked, the record says countsForG4 false
++// Two readings, as the nightly does at one size: full scale and the analyser's default for the width; the worst counts (tools/flash/readings.mjs). With --clip it prints the nightly's recorded four
++// figures (tools/flash/nightly-baseline.json). It counts for no gate until Legal's row says so for this tier; the web reading stays the one that counts today.
++// Exit 0 read (whatever it read), 2 void or could not be read.
+ import { spawnSync } from 'node:child_process';
+-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
++import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+ import { createRequire } from 'node:module';
+ import { defaultScale, numbers } from './readings.mjs';
+ 
+ const here = import.meta.dirname;
+-const W = createRequire(import.meta.url)('./wcag.js');
+-const argv = process.argv.slice(2);
+-const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+-const dir = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !argv[i - 1].startsWith('--')));
+-if (!dir) { console.error('usage: node tools/flash/native-read.mjs <clip dir> [--clip clash-normal] [--out reading.json]'); process.exit(2); }
+-const pngs = readdirSync(resolve(dir)).filter((f) => /\.png$/i.test(f));
+-if (!pngs.length) { console.error(`native-read: no PNG in ${dir}`); process.exit(2); }
+-const first = W.decodePng(readFileSync(join(resolve(dir), pngs.sort()[0])));
+-const scales = [...new Set([1, defaultScale(first.w)])];
+-const readings = [];
+-for (const scale of scales) {
+-  const out = join(resolve(dir), `..`, `native-read-${scale}.json`);
+-  const r = spawnSync(process.execPath, [join(here, 'analyse-frames.js'), resolve(dir), '--fps', '60', '--scale', String(scale), '--json', out], { encoding: 'utf8' });
+-  let rep;
+-  try { rep = JSON.parse(readFileSync(out, 'utf8')); } catch { console.error(`native-read: the analyser gave no reading at scale ${scale}: ${(r.stderr || r.stdout).slice(0, 300)}`); process.exit(2); }
+-  readings.push({ size: `${first.w}x${first.h}`, scale, frames: rep[0].result.frames, ...numbers(rep[0].result) });
++const norm = (p) => resolve(String(p)).replace(/\\/g, '/').toLowerCase();
++
++/** Why a proof makes a reading void, as a list of plain sentences ([] when it holds). Pure. `dir` is the frames folder the reading would read; the capture the proof's run was told to make is `dir`'s parent. */
++export function proofVoid(proof, dir) {
++  const v = [];
++  if (!proof || typeof proof !== 'object') return ['there is no proof file: a reading without the guard\'s printed proof is void'];
++  if (!Array.isArray(proof.printed) || !proof.printed.length) v.push('the proof does not carry the guard\'s printed lines (it is not a proof this tool takes)');
++  const r = proof.result;
++  if (!r) v.push('the proof holds no result of the run');
++  else {
++    if (r.reason !== 'exited') v.push(`the run ended as "${r.reason}", not by finishing${['gpu-busy', 'foreground-fullscreen'].includes(r.reason) ? ' (the machine got busy: no reading)' : ''}${['visible-window', 'took-focus', 'cannot-prove-focus'].includes(r.reason) ? ' (the guard could not prove the window stayed off every screen)' : ''}`);
++    else if (r.exitCode !== 0) v.push(`the program exited ${r.exitCode}`);
++  }
++  if (!proof.verdict || proof.verdict.pass !== true) v.push('the proof did not hold (its own verdict is not "pass")');
++  if (proof.noReading === true) v.push('the guard marked the run "no reading"');
++  const rec = proof.record || {};
++  if (!/^(low|high)$/.test(String(rec.tier || ''))) v.push('the proof names no tier (low or high): a reading counts per tier');
++  if (!rec.renderer || !rec.renderer.method || !rec.renderer.driver) v.push('the proof names no renderer');
++  if (!rec.adapter) v.push('the proof names no adapter (the program\'s log did not say which graphics device it used)');
++  const cap = (proof.args || []).find((a) => String(a).startsWith('--capture='));
++  if (!cap) v.push('the proof\'s run was not a capture run (no --capture)');
++  else if (dir && norm(String(cap).slice(10)) !== norm(resolve(dir, '..'))) v.push(`the proof is of a run that captured to ${String(cap).slice(10)}, not to the folder these frames are in`);
++  return v;
++}
++
++/** The reading's record: what is kept (numbers and the proof; never a frame). Pure. */
++export function recordOf({ clip, readings, worst, recorded, proof, keptFrames }) {
++  const rec = proof ? proof.record : {};
++  return { clip: clip || null, tier: rec.tier || null, renderer: rec.renderer || null, adapter: rec.adapter || null, readings, worst, recorded, proof: proof || null, framesDeleted: !keptFrames, countsForG4: !!proof && !keptFrames };
+ }
+-const worst = { primary: 0, red: 0, area15: 0, twoSec: 0 };
+-for (const k of Object.keys(worst)) worst[k] = Math.max(...readings.map((x) => x[k] ?? 0));
+-console.log(`native reading of ${dir} (${readings[0].frames} frames at ${readings[0].size})`);
+-for (const x of readings) console.log(`  scale ${x.scale}: primary ${x.primary}, red ${x.red}, area-15% ${x.area15}, two-second ${x.twoSec}`);
+-console.log(`  worst:    primary ${worst.primary}, red ${worst.red}, area-15% ${worst.area15}, two-second ${worst.twoSec}`);
+-let rec = null;
+-if (opt('--clip')) {
+-  const base = JSON.parse(readFileSync(join(here, 'nightly-baseline.json'), 'utf8'));
+-  rec = (base.clips || {})[opt('--clip')] || null;
+-  if (rec) {
+-    console.log(`  the web nightly's recorded value for ${opt('--clip')}: primary ${rec.primary}, red ${rec.red}, area-15% ${rec.area15}, two-second ${rec.twoSec}`);
+-    for (const k of Object.keys(worst)) console.log(`    ${k}: native ${worst[k]} vs web ${rec[k]}: ${worst[k] <= rec[k] ? 'equal or better' : 'WORSE than the web reading'}`);
+-  } else console.log(`  no recorded value for ${opt('--clip')} in nightly-baseline.json`);
++
++function main(argv) {
++  const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
++  const dir = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !['--proof', '--clip', '--out'].includes(argv[i - 1])));
++  if (!dir) { console.error('usage: node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--keep-frames] | --unproven (counts for nothing)'); return 2; }
++  let proof = null;
++  if (opt('--proof') && existsSync(opt('--proof'))) { try { proof = JSON.parse(readFileSync(opt('--proof'), 'utf8')); } catch { proof = null; } }
++  const unproven = argv.includes('--unproven');   // a reading that counts for NOTHING (a runner's virtual display, a trial): no proof is asked, and the record says so
++  if (unproven) proof = null;
++  const voids = unproven ? [] : proofVoid(proof, dir);
++  if (voids.length) { for (const x of voids) console.error(`native-read: VOID: ${x}`); console.error('native-read: no reading was made (Legal RL-469 (a)); the frames were left where they are'); return 2; }
++
++  const W = createRequire(import.meta.url)('./wcag.js');
++  const pngs = readdirSync(resolve(dir)).filter((f) => /\.png$/i.test(f)).sort();
++  if (!pngs.length) { console.error(`native-read: no PNG in ${dir}`); return 2; }
++  const first = W.decodePng(readFileSync(join(resolve(dir), pngs[0])));
++  const scales = [...new Set([1, defaultScale(first.w)])];
++  const readings = [];
++  for (const scale of scales) {
++    const out = join(resolve(dir), '..', `native-read-${scale}.json`);
++    const r = spawnSync(process.execPath, [join(here, 'analyse-frames.js'), resolve(dir), '--fps', '60', '--scale', String(scale), '--json', out], { encoding: 'utf8' });
++    let rep;
++    try { rep = JSON.parse(readFileSync(out, 'utf8')); } catch { console.error(`native-read: the analyser gave no reading at scale ${scale}: ${(r.stderr || r.stdout).slice(0, 300)}`); return 2; }
++    try { rmSync(out, { force: true }); } catch { /* a leftover json holds numbers only */ }
++    readings.push({ size: `${first.w}x${first.h}`, scale, frames: rep[0].result.frames, ...numbers(rep[0].result) });
++  }
++  const worst = { primary: 0, red: 0, area15: 0, twoSec: 0 };
++  for (const k of Object.keys(worst)) worst[k] = Math.max(...readings.map((x) => x[k] ?? 0));
++  console.log(`native reading of ${dir} (${readings[0].frames} frames at ${readings[0].size}; ${proof ? `tier ${proof.record.tier}, ${proof.record.renderer.method} / ${proof.record.renderer.driver}, adapter ${proof.record.adapter}` : 'UNPROVEN: counts for nothing'})`);
++  for (const x of readings) console.log(`  scale ${x.scale}: primary ${x.primary}, red ${x.red}, area-15% ${x.area15}, two-second ${x.twoSec}`);
++  console.log(`  worst:    primary ${worst.primary}, red ${worst.red}, area-15% ${worst.area15}, two-second ${worst.twoSec}`);
++  let rec = null;
++  if (opt('--clip')) {
++    const base = JSON.parse(readFileSync(join(here, 'nightly-baseline.json'), 'utf8'));
++    rec = (base.clips || {})[opt('--clip')] || null;
++    if (rec) {
++      console.log(`  the web nightly's recorded value for ${opt('--clip')}: primary ${rec.primary}, red ${rec.red}, area-15% ${rec.area15}, two-second ${rec.twoSec}`);
++      for (const k of Object.keys(worst)) console.log(`    ${k}: native ${worst[k]} vs web ${rec[k]}: ${worst[k] <= rec[k] ? 'equal or better' : 'WORSE than the web reading'}`);
++    } else console.log(`  no recorded value for ${opt('--clip')} in nightly-baseline.json`);
++  }
++  const keep = argv.includes('--keep-frames');
++  const record = recordOf({ clip: opt('--clip'), readings, worst, recorded: rec, proof, keptFrames: keep });
++  if (opt('--out')) writeFileSync(opt('--out'), JSON.stringify(record, null, 2) + '\n');
++  // (c): the frames are deleted after the analyser, and only the numbers and the proof are kept
++  if (!keep) {
++    for (const f of pngs) rmSync(join(resolve(dir), f), { force: true });
++    console.log(`  the ${pngs.length} frames were deleted after the analyser (RL-469 (c)); the numbers and the proof are kept${opt('--out') ? ' in ' + opt('--out') : ''}`);
++  } else console.log('  --keep-frames: the frames were kept and this reading counts for nothing (countsForG4 false)');
++  return 0;
+ }
+-if (opt('--out')) writeFileSync(opt('--out'), JSON.stringify({ clip: opt('--clip') || null, readings, worst, recorded: rec }, null, 2) + '\n');
++
++if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) process.exit(main(process.argv.slice(2)));
+diff --git a/tools/machine/window-guard-selftest.mjs b/tools/machine/window-guard-selftest.mjs
+index 00bb76085..6ce9a69c1 100644
+--- a/tools/machine/window-guard-selftest.mjs
++++ b/tools/machine/window-guard-selftest.mjs
+@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
+ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { platform, tmpdir } from 'node:os';
+ import { join, resolve } from 'node:path';
+-import { acquire, release, plan, idleDecision, judge, DEFAULTS } from './window-guard.mjs';
++import { acquire, release, plan, idleDecision, judge, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
+ 
+ const here = import.meta.dirname, repo = resolve(here, '..', '..');
+ let ran = 0, failed = 0;
+@@ -61,6 +61,16 @@ export async function run() {
+       check('a missing result fails it', !judge(null).pass);
+       check('a window rectangle over a monitor is reported, not hidden', /lies over a monitor/.test(judge({ ...good, windowsOnHiddenDesktop: [{ pid: 7, rect: [10, 10, 500, 400] }] }).notes.placement));
+     }
++    // Legal's RL-469 (a), (d), (f)
++    {
++      const cap = ['--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--only=clash', '--capture=out'];
++      check('a capture run must name its tier, low or high (RL-469 (d))', tierProblem([], cap).length === 1 && tierProblem(['--tier', 'medium'], cap).length === 1 && tierProblem(['--tier', 'LOW'], cap).length === 0 && tierProblem(['--tier', 'high'], cap).length === 0);
++      check('a run that is not a capture asks no tier', tierProblem([], ['--program', 'x.exe', '--', '--bench']).length === 0);
++      check('the renderer is what the run asked for, and the adapter what the program\'s log said', rendererOf(['--rendering-method', 'forward_plus', '--rendering-driver', 'vulkan']).method === 'forward_plus' && rendererOf([]).driver === 'the default' && adapterOf('x\nOpenGL API 3.3.0 NVIDIA 621.47 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070 Ti\ny') === 'NVIDIA - NVIDIA GeForce RTX 5070 Ti' && adapterOf('nothing') === null);
++      const base = { ok: true, reason: 'exited', exitCode: 0, priority: 'BelowNormal', foregroundOnProgram: 0, windowsOnVisibleDesktop: [], windowsOnHiddenDesktop: [{ pid: 1, rect: [0, 0, 960, 540] }], monitors: [] };
++      for (const reason of UNPROVEN_REASONS) { const v = judge({ ...base, ok: false, reason }); check(`the guard stopping because it could not prove the window stays off every screen (${reason}) is a failed proof that says so (RL-469 (f))`, !v.pass && /could not prove the window stays off every screen/.test(v.findings.join()) && /no reading/.test(v.findings.join())); }
++      for (const reason of BUSY_REASONS) { const v = judge({ ...base, ok: false, reason }); check(`a run ended because the machine got busy (${reason}) is no reading, and says so (RL-469 (a))`, !v.pass && /no reading/.test(v.findings.join())); }
++    }
+     // the launcher's own refusals and the engine's arguments (a fake engine: no Godot)
+     {
+       const bash = process.env.ORB_BASH || (platform() === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash');
+@@ -102,11 +112,12 @@ export async function run() {
+       // the whole guard, end to end, with the fake engine: lock, idle check, hidden desktop, the launcher's --window, the proof file
+       const fake = join(tmp, 'fake2.sh'); writeFileSync(fake, '#!/bin/bash\necho "FAKE $*"\nexit 0\n');
+       const proof = join(tmp, 'proof.json');
+-      const g = spawnSync(process.execPath, [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', proof, '--no-window-expected', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'],
++      const g = spawnSync(process.execPath, [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', proof, '--no-window-expected', '--tier', 'low', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'],
+         { cwd: repo, env: { ...process.env, ORB_GODOT_EXE: fake, ORB_RUN_DATA: join(tmp, 'data2'), ORB_WINDOW_LOCK_DIR: join(tmp, 'lock2') }, encoding: 'utf8', timeout: 150000 });
+       if (g.status === 76 || g.status === 77) console.log(`  (the end-to-end run was skipped: ${g.stderr.trim()})`);
+       else {
+         check('the whole guard, with a stand-in engine: starts, the launcher takes --window, the proof holds', g.status === 0 && existsSync(proof) && JSON.parse(readFileSync(proof, 'utf8')).verdict.pass, g.stdout + g.stderr);
++        check('the proof file holds the printed proof, the tier, the renderer and (none for a stand-in engine) the adapter (RL-469 (a), (d))', (() => { const p = JSON.parse(readFileSync(proof, 'utf8')); return Array.isArray(p.printed) && p.printed.length >= 2 && p.record.tier === 'low' && p.record.renderer.driver === 'the default' && p.noReading === false; })());
+         check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
+         check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
+       }
+diff --git a/tools/machine/window-guard.mjs b/tools/machine/window-guard.mjs
+index c2728bac9..97db4290f 100644
+--- a/tools/machine/window-guard.mjs
++++ b/tools/machine/window-guard.mjs
+@@ -71,6 +71,28 @@ export function plan(argv, allow) {
+   return problems;
+ }
+ 
++/** RL-469 (d): a capture reading names its tier (Low or High); the renderer is what the run asked for; the adapter is what the program's own log said it used. */
++export function tierProblem(own, godotArgs) {
++  const dd = godotArgs.indexOf('--');
++  const isCapture = dd >= 0 && godotArgs.slice(dd + 1).some((a) => a === '--capture' || a.startsWith('--capture='));
++  if (!isCapture) return [];
++  const i = own.indexOf('--tier');
++  const v = i >= 0 ? String(own[i + 1] || '').toLowerCase() : '';
++  return /^(low|high)$/.test(v) ? [] : ['a capture reading names the tier it is taken at: --tier low or --tier high (Legal RL-469 (d))'];
++}
++export function rendererOf(godotArgs) {
++  const at = (n) => { const i = godotArgs.indexOf(n); return i >= 0 ? godotArgs[i + 1] : null; };
++  return { method: at('--rendering-method') || 'the project default', driver: at('--rendering-driver') || 'the default' };
++}
++export function adapterOf(logText) {
++  const m = /Using Device:\s*([^\r\n]+)/.exec(logText || '');
++  return m ? m[1].trim() : null;
++}
++/** Which ends of a run are "the machine got busy": no reading (RL-469 (a)). */
++export const BUSY_REASONS = ['gpu-busy', 'foreground-fullscreen'];
++/** The reasons the guard stopped because it could not prove the window stays off every screen (RL-469 (f)). */
++export const UNPROVEN_REASONS = ['visible-window', 'took-focus', 'cannot-prove-focus'];
++
+ /** Is the PC idle enough to start? gpu: the other programs' 3D use (percent, the highest of the samples); fg: the foreground window of window-probe.ps1. */
+ export function idleDecision({ gpuMax, fg }, o = {}) {
+   const gpuLimit = o.idleGpuPct ?? DEFAULTS.idleGpuPct;
+@@ -84,7 +106,8 @@ const rectsMeet = (a, b) => a[0] < b.x + b.w && a[2] > b.x && a[1] < b.y + b.h &
+ export function judge(r, { expectWindow = true } = {}) {
+   const f = [];
+   if (!r) return { pass: false, findings: ['no result from window-probe.ps1'] };
+-  if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (' + r.fgFullscreen.exe + ' went full screen)' : ''}`);
++  if (UNPROVEN_REASONS.includes(r.reason)) f.push(`STOPPED: the guard could not prove the window stays off every screen (${r.reason}${r.error ? ': ' + r.error : ''}); this run is no reading (Legal RL-469 (f))`);
++  else if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (' + r.fgFullscreen.exe + ' went full screen)' : ''}${BUSY_REASONS.includes(r.reason) ? ': the machine got busy, so this run is no reading (Legal RL-469 (a))' : ''}`);
+   if ((r.foregroundOnProgram ?? 1) !== 0) f.push(`a window of the program became the foreground window ${r.foregroundOnProgram} time(s): it took focus`);
+   if ((r.windowsOnVisibleDesktop || []).length) f.push(`${r.windowsOnVisibleDesktop.length} window(s) of the program were on the desktop Orb sees`);
+   const hid = r.windowsOnHiddenDesktop || [];
+@@ -121,7 +144,7 @@ function main(argv) {
+   const own = argv.slice(0, dd), godotArgs = argv.slice(dd + 1);
+   const limitS = Math.min(DEFAULTS.maxLimitS, Math.max(5, Number(opt('--limit', DEFAULTS.limitS)) || DEFAULTS.limitS));
+   const allow = JSON.parse(readFileSync(join(here, 'window-allow.json'), 'utf8'));
+-  const problems = plan(godotArgs, allow);
++  const problems = [...plan(godotArgs, allow), ...tierProblem(own, godotArgs)];
+   if (!process.env.ORB_RUN_DATA) problems.push('ORB_RUN_DATA is not set: a window run needs its own scratch data folder (never Orb\'s game data)');
+   if (problems.length) { for (const p of problems) console.error(`window-guard REFUSED: ${p}`); return 2; }
+ 
+@@ -157,11 +180,19 @@ function main(argv) {
+     const proofFile = opt('--proof', join(process.env.ORB_RUN_DATA, `window-proof-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
+     mkdirSync(resolve(proofFile, '..'), { recursive: true });
+     let tail = '', proofLog = []; try { tail = readFileSync(log, 'utf8').split('\n').slice(-12).join('\n'); proofLog = readFileSync(log, 'utf8').split('\n').filter((x) => !/leaked|^\s+at: |ObjectDB|still in use/.test(x)).slice(-60); } catch { /* none */ }
+-    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, preflight: pre, result: res, verdict, programLog: proofLog }, null, 2) + '\n');
+-    console.log(`window-guard: ${res ? res.reason : 'no result'}, program exit ${res ? res.exitCode : '?'}, ${res ? res.secs : '?'} s; proof ${verdict.pass ? 'HOLDS' : 'FAILED'} (${proofFile})`);
+-    if (!verdict.pass) for (const x of verdict.findings) console.error(`  finding: ${x}`);
+-    else console.log(`  ${verdict.notes.placement}; the foreground window changed ${verdict.notes.foregroundChanges} time(s), none to the program; before and after ${verdict.notes.foregroundBeforeAfterSame ? 'the same window' : 'different (Orb\'s own change)'}`);
++    const tierAt = opt('--tier', null);
++    const record = { tier: tierAt ? tierAt.toLowerCase() : null, renderer: rendererOf(godotArgs), adapter: adapterOf(proofLog.join('\n')) };
++    const noReading = !verdict.pass || !res || res.reason !== 'exited' || res.exitCode !== 0;
++    // the proof as printed, saved WITH the proof file: a reading without it is void (RL-469 (a))
++    const printed = [`window-guard: ${res ? res.reason : 'no result'}, program exit ${res ? res.exitCode : '?'}, ${res ? res.secs : '?'} s; proof ${verdict.pass ? 'HOLDS' : 'FAILED'}`];
++    if (!verdict.pass) for (const x of verdict.findings) printed.push(`  finding: ${x}`);
++    else printed.push(`  ${verdict.notes.placement}; the foreground window changed ${verdict.notes.foregroundChanges} time(s), none to the program; before and after ${verdict.notes.foregroundBeforeAfterSame ? 'the same window' : 'different (Orb\'s own change)'}`);
++    printed.push(`  tier ${record.tier || '-'}, renderer ${record.renderer.method} / ${record.renderer.driver}, adapter ${record.adapter || 'not named in the log'}`);
++    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, record, preflight: pre, result: res, verdict, noReading, printed, programLog: proofLog }, null, 2) + '\n');
++    for (const l of printed) (l.startsWith('  finding') ? console.error : console.log)(l);
++    console.log(`  proof saved: ${proofFile}`);
+     if (tail) console.log(`  the program's last lines:\n${tail.split('\n').map((x) => '    ' + x).join('\n')}`);
++    if (res && BUSY_REASONS.includes(res.reason)) return 78;
+     if (!verdict.pass) return 5;
+     if (res.reason === 'time-limit') return 124;
+     return res.exitCode > 0 ? res.exitCode : 0;
+diff --git a/tools/machine/window-probe.ps1 b/tools/machine/window-probe.ps1
+index f17e76a4b..95d0b610f 100644
+--- a/tools/machine/window-probe.ps1
++++ b/tools/machine/window-probe.ps1
+@@ -121,7 +121,7 @@ public static class WinProbe {
+   // The foreground window's changes, exactly (the OS's own event, not a poll): each is (milliseconds since the start, window handle, process id)
+   public static List<long[]> Events = new List<long[]>();
+   static IntPtr hook = IntPtr.Zero; static Thread th; static uint thId; static WinEventProc keep; static long t0;
+-  public static void WatchForeground() {
++  public static bool WatchForeground() {
+     t0 = Environment.TickCount;
+     var ready = new ManualResetEvent(false);
+     th = new Thread(delegate () {
+@@ -137,7 +137,7 @@ public static class WinProbe {
+       if (hook != IntPtr.Zero) UnhookWinEvent(hook);
+     });
+     th.IsBackground = true; th.SetApartmentState(ApartmentState.STA); th.Start();
+-    ready.WaitOne(5000);
++    return ready.WaitOne(5000) && hook != IntPtr.Zero;   // false: the focus cannot be recorded, so a run could not prove it took none
+   }
+   public static void StopWatch() { if (thId != 0) PostThreadMessage(thId, 0x0012, IntPtr.Zero, IntPtr.Zero); if (th != null) th.Join(2000); }
+   public static List<long[]> Snapshot() { lock (Events) return new List<long[]>(Events); }
+@@ -188,7 +188,8 @@ switch ($Cmd) {
+     if ($desk -eq [IntPtr]::Zero) { 'RESULT ' + (@{ ok = $false; reason = 'no-hidden-desktop'; error = [WinProbe]::LastError() } | ConvertTo-Json -Compress); exit 3 }
+     $job = [WinProbe]::MakeJob()
+     $before = Get-Foreground
+-    [WinProbe]::WatchForeground()
++    # RL-469 (f): a run that cannot prove its window stays off every screen does not start, and one that stops proving it is stopped (below)
++    if (-not [WinProbe]::WatchForeground()) { [WinProbe]::DropDesktop($desk); 'RESULT ' + (@{ ok = $false; reason = 'cannot-prove-focus'; error = 'the foreground-change event could not be hooked' } | ConvertTo-Json -Compress); exit 3 }
+     $cmdline = (@($cfg.exe) + @($cfg.args) | ForEach-Object { Quote-Arg ([string]$_) }) -join ' '
+     $hp = [IntPtr]::Zero
+     $sw = [System.Diagnostics.Stopwatch]::StartNew()
+@@ -209,6 +210,8 @@ switch ($Cmd) {
+           if ([WinProbe]::Visible($w)) { $r = [WinProbe]::Rect($w); $hidden += , @{ pid = [int][WinProbe]::PidOf($w); rect = $r; ex = [WinProbe]::ExStyle($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
+         }
+         foreach ($w in [WinProbe]::Windows([IntPtr]::Zero)) { $wp = [int][WinProbe]::PidOf($w); if ($tree -contains $wp) { $onInput += , @{ pid = $wp; rect = [WinProbe]::Rect($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } } }
++        if ($onInput.Count -gt 0) { $reason = 'visible-window'; break }   # a window of the program on the desktop Orb sees: stop at once
++        if ($sw.Elapsed.TotalSeconds -ge 0) { $evNow = [WinProbe]::Snapshot(); $took = @($evNow | Where-Object { $tree -contains [int]$_[2] }); if ($took.Count -gt 0) { $reason = 'took-focus'; break } }   # a window of the program became the foreground window: stop at once
+         # Orb starting something: a program in front that covers a whole monitor (not ours), or the card busy with others
+         $fg = Get-Foreground
+         if ($fg.coversMonitor -and -not ($tree -contains $fg.pid) -and $fg.exe -notin @('explorer', 'SearchHost', 'ShellExperienceHost', 'LockApp')) { $fgFull = $fg; $reason = 'foreground-fullscreen'; break }

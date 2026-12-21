@@ -315,6 +315,19 @@ try {
     const R = (o = {}) => routeProblems(repo, { presets: presetsOk, ...o, files: { 'ui/data/features.json': lockedFeatures, ...(o.files || {}) } });
     const base = R();
     check('routes: the real tree, locked, with net/ excluded and a macOS preset, has no problem', base.length === 0, JSON.stringify(base));
+    {   // Legal RL-469 (b): the flashing notice is skipped by the capture path only (tools/, never packed); every packed write of notice_auto asks bypass_allowed()
+      const NLn = String.fromCharCode(10), TAB = String.fromCharCode(9);
+      const mainGd = readFileSync(join(repo, 'render', 'core', 'main.gd'), 'utf8').split(String.fromCharCode(13)).join('');
+      const noticeProblem = (m) => /notice_auto/.test(m) && /RL-469/.test(m);
+      const ungated = mainGd.replace(' and UiHud.bypass_allowed():', ':');
+      check('notice skip: the real tree\'s one packed write is inside a bypass_allowed() branch (no problem)', ungated !== mainGd && !R().some(noticeProblem));
+      check('notice skip: the same write without the bypass_allowed() branch is named (a flashcap word would skip the notice in a locked build)', R({ files: { 'render/core/main.gd': ungated } }).some(noticeProblem));
+      check('notice skip: a new packed write of notice_auto, in a branch that does not ask, is named', R({ files: { 'render/core/main.gd': mainGd + NLn + 'func _skip_notice():' + NLn + TAB + 'if args.has("x"):' + NLn + TAB + TAB + 'UiHud.notice_auto = false' + NLn } }).some(noticeProblem));
+      check('notice skip: a comment or a comparison is not a write', !R({ files: { 'render/core/main.gd': mainGd + NLn + '# UiHud.notice_auto = false' + NLn + 'func _p():' + NLn + TAB + 'return UiHud.notice_auto == false' + NLn } }).some(noticeProblem));
+      const noTools = presetsOk.split(NLn).map((l) => l.replace('tools/*, ', '')).join(NLn);
+      const noDemo = presetsOk.split(NLn).map((l) => l.replace(', ui/demo/*', '')).join(NLn);
+      check('notice skip: a preset that packs tools/ (the capture path) is named, and so is one that packs ui/demo/ (a demo that writes notice_auto from an argument)', R({ presets: noTools }).some((m) => /exclude tools\/\*/.test(m)) && R({ presets: noDemo }).some((m) => /exclude ui\/demo\/\*/.test(m)));
+    }
     // the testers' package (path to Alpha 1 job 14): the flag on and the menu hiding the rows testers cannot use; off in Orb's own build
     const testersOn = features.replace(/"testers_package"\s*:\s*false/, '"testers_package": true');
     check('testers: the testers\' package with the flag on has no problem; the flag off in it is named', R({ testers: true, files: { 'ui/data/features.json': lockedFeatures.replace(/"testers_package"\s*:\s*false/, '"testers_package": true') } }).length === 0 && R({ testers: true }).some((p) => /testers_package is not true/.test(p)));
@@ -370,7 +383,7 @@ try {
     check('routes: a flag that switches the lock off is found by the argument check (the route scan reads the disk, not this override; it has its own tests)', lifted.some((m) => /a flag could reach normal mode/.test(m)) && lifted.some((m) => /switches the lock off/.test(m)), JSON.stringify(lifted));
     check('routes: a flag that writes the register is found', R({ files: { 'render/core/main.gd': main + `${NL}func _e2() -> void:${NL}\tif args.has("calm"):${NL}\t\tPaneWorld.flash_calm = false${NL}` } }).some((m) => /a flag could reach normal mode/.test(m)));
     check('routes: a flag that writes the Reduce flashing option is found', R({ files: { 'render/core/main.gd': main + `${NL}func _e3() -> void:${NL}\tif OS.get_cmdline_user_args().has("--rf0"):${NL}\t\tui_hud.settings_set("reduce_flashing", false)${NL}` } }).some((m) => /a flag could reach normal mode/.test(m)));
-    check('routes: a packed script that switches the lock off is found', R({ files: { 'ui/demo/hud_demo.gd': readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8') + `${NL}func _e4() -> void:${NL}\tUiData.set_feature("lock_reduce_flashing", false)${NL}` } }).some((m) => /switches the lock off/.test(m)));
+    check('routes: a packed script that switches the lock off is found', R({ files: { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + `${NL}func _e4() -> void:${NL}\tUiData.set_feature("lock_reduce_flashing", false)${NL}` } }).some((m) => /switches the lock off/.test(m)));
     check('routes: a network class in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _h = HTTPRequest.new()${NL}` } }).some((m) => /network class/.test(m)));
     check('routes: a reference to res://net in a packed script is found', R({ files: { 'render/core/main.gd': main + `${NL}var _s = preload("res://net/session.gd")${NL}` } }).some((m) => /network class or res:\/\/net/.test(m)));
     // network play's lock (RL-362): "rf_net_lock or" in front of the build's flag passes; anything that drops the flag or takes it back does not
@@ -426,8 +439,8 @@ try {
       check('lan: a load after the block, in its else, by preload, and the path handed elsewhere are found', [{ after: ['var l = load(LAN_LINK)'] }, { after: ['else:', T + 'var l = load(LAN_LINK)'] }, { body: ['var l = preload(LAN_LINK)'] }, { body: ['var p := LAN_LINK'] }, { body: ['var l = ResourceLoader.load(LAN_LINK)'] }].every((c) => found(withMain(c), /outside its guarded load/)));
       const feats = (v) => withMain({}, { 'ui/data/features.json': lockedFeatures.replace(/("features"\s*:\s*\{)/, `$1 "lan_play": ${v},`) });
       check('lan: lan_play off or absent passes, on (or anything that is not false) is found', good.length === 0 && feats('false').length === 0 && found(feats('true'), /lan_play is on/) && found(feats('"false"'), /lan_play is on/));
-      const demo = readFileSync(join(repo, 'ui', 'demo', 'hud_demo.gd'), 'utf8');
-      const inDemo = (line) => withMain({}, { 'ui/demo/hud_demo.gd': demo + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
+      const demo = readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8');
+      const inDemo = (line) => withMain({}, { 'ui/core/ui_modes.gd': demo + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
       check('lan: a packed script turning lan_play on, by name, by an argument\'s name, by a joined name or through the store, is found', found(inDemo('UiData.set_feature("lan_play", true)'), /names lan_play/) && found(inDemo('UiData.set_feature(key, true)'), /not written out/) && found(inDemo('UiData.set_feature("lan_" + "play", true)'), /not written out/) && found(inDemo('var f = UiData.set_feature'), /not written out/) && found(inDemo('UiData._feature_override[key] = true'), /feature flags' store/) && found(inDemo('UiData._features[key] = true'), /feature flags' store/));
       const ud = readFileSync(join(repo, 'ui', 'core', 'ui_data.gd'), 'utf8').split(String.fromCharCode(13)).join('');
       const inData = (text) => withMain({}, { 'ui/core/ui_data.gd': text });

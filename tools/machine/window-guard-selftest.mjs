@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { acquire, release, plan, idleDecision, judge, DEFAULTS } from './window-guard.mjs';
+import { acquire, release, plan, idleDecision, judge, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
 
 const here = import.meta.dirname, repo = resolve(here, '..', '..');
 let ran = 0, failed = 0;
@@ -61,6 +61,16 @@ export async function run() {
       check('a missing result fails it', !judge(null).pass);
       check('a window rectangle over a monitor is reported, not hidden', /lies over a monitor/.test(judge({ ...good, windowsOnHiddenDesktop: [{ pid: 7, rect: [10, 10, 500, 400] }] }).notes.placement));
     }
+    // Legal's RL-469 (a), (d), (f)
+    {
+      const cap = ['--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--only=clash', '--capture=out'];
+      check('a capture run must name its tier, low or high (RL-469 (d))', tierProblem([], cap).length === 1 && tierProblem(['--tier', 'medium'], cap).length === 1 && tierProblem(['--tier', 'LOW'], cap).length === 0 && tierProblem(['--tier', 'high'], cap).length === 0);
+      check('a run that is not a capture asks no tier', tierProblem([], ['--program', 'x.exe', '--', '--bench']).length === 0);
+      check('the renderer is what the run asked for, and the adapter what the program\'s log said', rendererOf(['--rendering-method', 'forward_plus', '--rendering-driver', 'vulkan']).method === 'forward_plus' && rendererOf([]).driver === 'the default' && adapterOf('x\nOpenGL API 3.3.0 NVIDIA 621.47 - Compatibility - Using Device: NVIDIA - NVIDIA GeForce RTX 5070 Ti\ny') === 'NVIDIA - NVIDIA GeForce RTX 5070 Ti' && adapterOf('nothing') === null);
+      const base = { ok: true, reason: 'exited', exitCode: 0, priority: 'BelowNormal', foregroundOnProgram: 0, windowsOnVisibleDesktop: [], windowsOnHiddenDesktop: [{ pid: 1, rect: [0, 0, 960, 540] }], monitors: [] };
+      for (const reason of UNPROVEN_REASONS) { const v = judge({ ...base, ok: false, reason }); check(`the guard stopping because it could not prove the window stays off every screen (${reason}) is a failed proof that says so (RL-469 (f))`, !v.pass && /could not prove the window stays off every screen/.test(v.findings.join()) && /no reading/.test(v.findings.join())); }
+      for (const reason of BUSY_REASONS) { const v = judge({ ...base, ok: false, reason }); check(`a run ended because the machine got busy (${reason}) is no reading, and says so (RL-469 (a))`, !v.pass && /no reading/.test(v.findings.join())); }
+    }
     // the launcher's own refusals and the engine's arguments (a fake engine: no Godot)
     {
       const bash = process.env.ORB_BASH || (platform() === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash');
@@ -102,11 +112,12 @@ export async function run() {
       // the whole guard, end to end, with the fake engine: lock, idle check, hidden desktop, the launcher's --window, the proof file
       const fake = join(tmp, 'fake2.sh'); writeFileSync(fake, '#!/bin/bash\necho "FAKE $*"\nexit 0\n');
       const proof = join(tmp, 'proof.json');
-      const g = spawnSync(process.execPath, [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', proof, '--no-window-expected', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'],
+      const g = spawnSync(process.execPath, [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', proof, '--no-window-expected', '--tier', 'low', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'],
         { cwd: repo, env: { ...process.env, ORB_GODOT_EXE: fake, ORB_RUN_DATA: join(tmp, 'data2'), ORB_WINDOW_LOCK_DIR: join(tmp, 'lock2') }, encoding: 'utf8', timeout: 150000 });
       if (g.status === 76 || g.status === 77) console.log(`  (the end-to-end run was skipped: ${g.stderr.trim()})`);
       else {
         check('the whole guard, with a stand-in engine: starts, the launcher takes --window, the proof holds', g.status === 0 && existsSync(proof) && JSON.parse(readFileSync(proof, 'utf8')).verdict.pass, g.stdout + g.stderr);
+        check('the proof file holds the printed proof, the tier, the renderer and (none for a stand-in engine) the adapter (RL-469 (a), (d))', (() => { const p = JSON.parse(readFileSync(proof, 'utf8')); return Array.isArray(p.printed) && p.printed.length >= 2 && p.record.tier === 'low' && p.record.renderer.driver === 'the default' && p.noReading === false; })());
         check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
         check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
       }
