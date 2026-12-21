@@ -45,8 +45,11 @@ static func on() -> bool:
 	return DirStick.on() and DirBeamPlay.stationary() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirOutside._b() + DirOutside.O_N
+	if _at_b < 0:
+		_at_b = DirOutside._b() + DirOutside.O_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

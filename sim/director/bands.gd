@@ -81,8 +81,11 @@ const AH_PRESS: int = 0
 const AH_N: int = 1
 
 
+static var _at_hb: int = -1
 static func _hb() -> int:
-	return DirPace._b() + DirPace.PC_N
+	if _at_hb < 0:
+		_at_hb = DirPace._b() + DirPace.PC_N
+	return _at_hb
 
 
 static func _hg(f) -> int:
@@ -124,8 +127,11 @@ const SNF_ESC: int = 8    # on the attacker: the rival made a deliberate escape 
 const SN_FX: float = 16.0
 
 
+static var _at_sb: int = -1
 static func _sb() -> int:
-	return DirShotDodge._b() + DirShotDodge.N
+	if _at_sb < 0:
+		_at_sb = DirShotDodge._b() + DirShotDodge.N
+	return _at_sb
 
 
 static func _sg(f, k: int) -> int:

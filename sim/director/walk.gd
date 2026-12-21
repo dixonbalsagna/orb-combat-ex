@@ -24,8 +24,11 @@ static func on() -> bool:
 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirRelief._b() + DirRelief.R_N
+	if _at_b < 0:
+		_at_b = DirRelief._b() + DirRelief.R_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

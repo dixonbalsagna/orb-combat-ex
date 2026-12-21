@@ -1,0 +1,18 @@
+"""instr2.py <tree>: scratch timers inside DirExchange.dirUpdate (Simulation's profile, 2026-12-22). Never parked."""
+import sys
+T = sys.argv[1].rstrip("/") + "/"
+p = T + "sim/director/exchange.gd"
+s = open(p, encoding="utf-8", newline="").read()
+old = s[s.index("static func dirUpdate(S: SimState, dt: float) -> void:\n"):s.index("\n\nstatic func _update(")]
+lines = old.split("\n")
+out = [lines[0], "\tvar t0: int = Time.get_ticks_usec()"]
+for ln in lines[1:]:
+    if not ln.strip():
+        continue
+    call = ln.strip().split("(")[0]
+    out.append(ln)
+    out.append("\tSimCore._pa(\"dir:" + call + "\", t0)")
+    out.append("\tt0 = Time.get_ticks_usec()")
+s = s.replace(old, "\n".join(out))
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("instrumented", len(lines) - 1)

@@ -46,8 +46,11 @@ static func dataText() -> String:
 	return _text
 
 
+static var _at_base: int = -1
 static func _base() -> int:
-	return DirLaunch._hkBase() + DirLaunch.HK_N
+	if _at_base < 0:
+		_at_base = DirLaunch._hkBase() + DirLaunch.HK_N
+	return _at_base
 
 
 static func _sized(f) -> bool:

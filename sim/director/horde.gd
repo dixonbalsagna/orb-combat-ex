@@ -1704,8 +1704,11 @@ static func _circleY(S: SimState, P, folded: bool, ph: float) -> float:
 	return minf(P.y, maxf(y, top + float(fl.floorBh) * DirBands.BH))
 
 
+static var _at_tb: int = -1
 static func _tb() -> int:
-	return DirBands._sb() + DirBands.SN_N   # after the shot dodge's nine (DirBands), the chain's last block
+	if _at_tb < 0:
+		_at_tb = DirBands._sb() + DirBands.SN_N
+	return _at_tb   # after the shot dodge's nine (DirBands), the chain's last block
 
 
 static func _tg(f, k: int) -> int:

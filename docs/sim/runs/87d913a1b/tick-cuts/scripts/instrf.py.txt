@@ -1,0 +1,32 @@
+"""instrf.py <tree> <spec>: scratch segment timers in one function (Simulation's profile, 2026-12-22). Never parked.
+spec: line 1 'file|func signature start|prefix expression'; then 'anchor line start (after one tab)|label expression' per segment.
+The first segment starts at the function's first line (label from a line '^|label')."""
+import sys, re
+T = sys.argv[1].rstrip("/") + "/"
+spec = [l.rstrip("\n") for l in open(sys.argv[2], encoding="utf-8") if l.strip() and not l.startswith("#")]
+fn, sig, pre = spec[0].split("|", 2)
+segs = [l.split("|", 1) for l in spec[1:]]
+p = T + fn
+L = open(p, encoding="utf-8", newline="").read().split("\n")
+a = next(i for i, l in enumerate(L) if l.startswith(sig))
+e = a + 1
+while e < len(L) and (L[e] == "" or L[e].startswith("\t") or L[e].startswith("#")):
+    e += 1
+while L[e - 1] == "" or L[e - 1].startswith("#"):
+    e -= 1
+first = segs[0]
+assert first[0] == "^"
+out = L[:a + 1] + ["\tvar _t0: int = Time.get_ticks_usec()", "\tvar _lb: String = " + first[1]]
+n = 0
+for i in range(a + 1, e):
+    l = L[i]
+    hit = [s for s in segs[1:] if l.startswith("\t" + s[0]) and not l.startswith("\t\t")]
+    if hit:
+        out += ["\tSimCore._pa(" + pre + " + _lb, _t0)", "\t_t0 = Time.get_ticks_usec()", "\t_lb = " + hit[0][1]]
+        n += 1
+    out.append(l)
+out += ["\tSimCore._pa(" + pre + " + _lb, _t0)"]
+out += L[e:]
+assert n == len(segs) - 1, (n, len(segs) - 1)
+open(p, "w", encoding="utf-8", newline="").write("\n".join(out))
+print("instrumented", fn, n + 1, "segments")

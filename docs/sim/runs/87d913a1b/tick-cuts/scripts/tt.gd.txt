@@ -1,0 +1,59 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-22): the dense-city Pile-On sim tick's mean, median and p95 (a clean tree; no part timers). Orb's state; one seat (seat 1 a human pressing nothing, its health topped up each tick so the run goes on; seat 2
+## empty, as one-player Pile-On has it); the fight moved to the densest city block at tick 120; 600 ticks for the
+## pack to come; then 3,000 measured. --juggle turns the juggle on (its flight slots: 13 bodies). Prints "PT ..." lines.
+func _stage(S: SimState) -> void:
+	var w: float = SimConst.PLANET_NC * SimConst.COL
+	var n: int = int(w / 2000.0)
+	var bins := PackedInt32Array()
+	bins.resize(n)
+	for b in S.buildings:
+		if b.alive:
+			bins[clampi(int(SimWrap.wrap(b.x) / 2000.0), 0, n - 1)] += 1
+	var best: int = 0
+	var score: int = -1
+	for i in range(n):
+		var sum: int = bins[(i + n - 1) % n] + bins[i] + bins[(i + 1) % n]
+		if sum > score:
+			score = sum
+			best = i
+	var cx: float = best * 2000.0 + 1000.0
+	var x0: float = S.fighters[0].x
+	for f in S.fighters:
+		if f.hd != null and f.out:
+			continue
+		f.x = SimWrap.wrap(cx + SimWrap.sdx(x0, f.x))
+		f.y = maxf(float(f.y), WorldTerrain.groundY(S, f.x) + 100.0)
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var jug: bool = OS.get_cmdline_user_args().has("--juggle")
+	var setup: Dictionary = {"intro": false, "horde": true}
+	if jug:
+		setup["juggle"] = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": false, "p2": true}, setup)
+	var P = S.fighters[0]
+	for t in range(720):
+		if t == 120:
+			_stage(S)
+		P.hp = P.maxhp
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var n: int = 3000
+	var us: Array = []
+	for t in range(n):
+		P.hp = P.maxhp
+		var t0: int = Time.get_ticks_usec()
+		SimCore.step(S)
+		us.append(Time.get_ticks_usec() - t0)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var tot: float = 0.0
+	for u in us:
+		tot += float(u)
+	us.sort()
+	print("TT juggle %s bodies %d: tick mean %.1f us, median %d, p95 %d, hash %s" % [jug, S.fighters.size(), tot / n, us[n / 2], us[int(n * 0.95)], str(SimHash.hashState(S)) if SimHash.has_method("hashState") else "-"])
+	quit(0)

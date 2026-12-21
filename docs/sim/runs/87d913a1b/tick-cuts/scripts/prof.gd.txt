@@ -1,0 +1,78 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-22): the dense-city Pile-On sim tick, part by part (SimCore.prof, a scratch-instrumented
+## sim.gd). Orb's state; one seat (seat 1 a human pressing nothing, its health topped up each tick so the run goes on; seat 2
+## empty, as one-player Pile-On has it); the fight moved to the densest city block at tick 120; 600 ticks for the
+## pack to come; then 3,000 measured. --juggle turns the juggle on (its flight slots: 13 bodies). Prints "PT ..." lines.
+func _stage(S: SimState) -> void:
+	var w: float = SimConst.PLANET_NC * SimConst.COL
+	var n: int = int(w / 2000.0)
+	var bins := PackedInt32Array()
+	bins.resize(n)
+	for b in S.buildings:
+		if b.alive:
+			bins[clampi(int(SimWrap.wrap(b.x) / 2000.0), 0, n - 1)] += 1
+	var best: int = 0
+	var score: int = -1
+	for i in range(n):
+		var sum: int = bins[(i + n - 1) % n] + bins[i] + bins[(i + 1) % n]
+		if sum > score:
+			score = sum
+			best = i
+	var cx: float = best * 2000.0 + 1000.0
+	var x0: float = S.fighters[0].x
+	for f in S.fighters:
+		if f.hd != null and f.out:
+			continue
+		f.x = SimWrap.wrap(cx + SimWrap.sdx(x0, f.x))
+		f.y = maxf(float(f.y), WorldTerrain.groundY(S, f.x) + 100.0)
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var jug: bool = OS.get_cmdline_user_args().has("--juggle")
+	var setup: Dictionary = {"intro": false, "horde": true}
+	if jug:
+		setup["juggle"] = true
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": false, "p2": true}, setup)
+	var P = S.fighters[0]
+	for t in range(720):
+		if t == 120:
+			_stage(S)
+		P.hp = P.maxhp
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	SimCore.prof = {}
+	var n: int = 3000
+	var seats: int = 0
+	var pack: int = 0
+	var jugd: int = 0
+	var out: int = 0
+	var swinging: int = 0
+	for t in range(n):
+		for f in S.fighters:
+			if f.out:
+				out += 1
+			elif f.hd == null or f.hd.kind == 0:
+				seats += 1
+			elif f.state == "juggled":
+				jugd += 1
+			else:
+				pack += 1
+		if S.swing != null and S.swing.active:
+			swinging += 1
+		P.hp = P.maxhp
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var total: float = float(SimCore.prof.get("z_step", 0)) + float(SimCore.prof.get("bind_seal", 0))
+	print("PT juggle %s: %d bodies; a tick on average %.1f seats, %.1f pack, %.1f juggled, %.1f away; swinging %.0f%% of ticks; buildings %d" % [jug, S.fighters.size(), float(seats) / n, float(pack) / n, float(jugd) / n, float(out) / n, 100.0 * swinging / n, S.buildings.size()])
+	print("PT tick mean %.1f us (step %.1f, bind and seal %.1f)" % [total / n, float(SimCore.prof.get("z_step", 0)) / n, float(SimCore.prof.get("bind_seal", 0)) / n])
+	var keys: Array = SimCore.prof.keys()
+	keys.sort_custom(func(a, b): return int(SimCore.prof[a]) > int(SimCore.prof[b]))
+	for k in keys:
+		if k == "z_step":
+			continue
+		print("PT   %-24s %8.1f us a tick  %5.1f%%" % [k, float(SimCore.prof[k]) / n, 100.0 * float(SimCore.prof[k]) / maxf(total, 1.0)])
+	quit(0)

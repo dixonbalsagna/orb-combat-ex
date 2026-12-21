@@ -1,0 +1,14 @@
+"""hold_once.py <tree>: stepFighter's free flight reads SimDir.holdMove once for its step (Simulation, 2026-12-22; the dense-city tick)."""
+import sys
+p = sys.argv[1].rstrip("/") + "/sim/core/fighter.gd"
+s = open(p, encoding="utf-8", newline="").read()
+def sub(a, b):
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:70])
+    s = s.replace(a, b)
+sub("static func flightSpeed(S: SimState, f, dash: bool) -> float:\n\tvar sp: float = 430.0 * f.spd * SimForms.speedMul(S, f)   # the tier's step (with forms: his own steps, by the coil's factor on his form)\n\tvar hold: float = SimDir.holdMove(S, f)\n",
+    "static func flightSpeed(S: SimState, f, dash: bool, held: float = NAN) -> float:\n\tvar sp: float = 430.0 * f.spd * SimForms.speedMul(S, f)   # the tier's step (with forms: his own steps, by the coil's factor on his form)\n\tvar hold: float = SimDir.holdMove(S, f) if is_nan(held) else held   # (held: a caller that has read it this tick, as stepFighter)\n")
+sub("\t\t\tvar sp: float = flightSpeed(S, f, i.dash)\n\t\t\tvar k: float = 1.0 - SimDetMath.pow(0.0008, dt)\n\t\t\tif S.kickOn and SimDir.holdMove(S, f) == 1.0:\n",
+    "\t\t\tvar hm: float = SimDir.holdMove(S, f)   # read once a step: the speed and the kick's steer both ask (the dense-city tick, docs/sim/pileon-tick-profile.md)\n\t\t\tvar sp: float = flightSpeed(S, f, i.dash, hm)\n\t\t\tvar k: float = 1.0 - SimDetMath.pow(0.0008, dt)\n\t\t\tif S.kickOn and hm == 1.0:\n")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("hold_once ok")

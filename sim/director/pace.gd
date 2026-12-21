@@ -14,8 +14,11 @@ const PC_T: int = 1        # RING slots: an attack press's tick, plus 1; 0 empty
 const PC_N: int = 1 + RING
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirRefuse._b() + DirRefuse.RF_N
+	if _at_b < 0:
+		_at_b = DirRefuse._b() + DirRefuse.RF_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

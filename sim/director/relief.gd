@@ -11,8 +11,11 @@ const R_ON: int = 2      # 1 while it's on, so a firing counts once
 const R_N: int = 3
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirStick._b() + DirStick.ST_N + 32   # clear of DirVisit's and Combat's DirMixed's, whichever lands first
+	if _at_b < 0:
+		_at_b = DirStick._b() + DirStick.ST_N + 32
+	return _at_b   # clear of DirVisit's and Combat's DirMixed's, whichever lands first
 
 
 static func _g(f, k: int) -> int:

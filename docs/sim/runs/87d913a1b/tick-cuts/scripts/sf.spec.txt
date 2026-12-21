@@ -1,0 +1,10 @@
+sim/core/fighter.gd|static func stepFighter(|"sf_" + SimCore._kind(f) + ":"
+^|"pre"
+f.power = SimMathx.jmin(100.0, f.power + f.ld.fill * dt)|"power_tier"
+var regen: float|"regen"
+SimWounds.step(S, f)|"wounds"
+if f.state != "launched" and f.state != "juggled":|"spin"
+if S.kickOn:|"kick_slip"
+if f.rush != null:|"move_" + ("rush" if f.rush != null else String(f.state))
+if S.depthOn:|"depth_contact"
+if S.game.ko == null:|"hiding"

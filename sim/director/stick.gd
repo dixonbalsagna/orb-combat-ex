@@ -98,8 +98,11 @@ static func _wind() -> int:
 	return int(cfg().windTicks)
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirSwing._b() + DirSwing.W_N
+	if _at_b < 0:
+		_at_b = DirSwing._b() + DirSwing.W_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

@@ -78,8 +78,11 @@ static func reach(st: int) -> float:
 	return float(cfg().length.base) + float(cfg().length.perStage) * float(st - 1)
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirBrawl._hvB() + DirBrawl.HV_N + DirBrawl.SL_N + DirBrawl.GC_N   # after grab-charge's four (the stand-in's B1: RT's window and the hold record follow DirBands')
+	if _at_b < 0:
+		_at_b = DirBrawl._hvB() + DirBrawl.HV_N + DirBrawl.SL_N + DirBrawl.GC_N
+	return _at_b   # after grab-charge's four (the stand-in's B1: RT's window and the hold record follow DirBands')
 
 
 static func _g(f, k: int) -> int:

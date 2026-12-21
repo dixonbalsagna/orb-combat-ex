@@ -1,0 +1,29 @@
+"""instr3.py <tree>: scratch timers on each top-level call of DirExchange._update (Simulation's profile, 2026-12-22). Never parked."""
+import sys, re
+T = sys.argv[1].rstrip("/") + "/"
+p = T + "sim/director/exchange.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = s.index("static func _update(S: SimState, dt: float) -> void:\n")
+import re as _re
+b = a + _re.search(r"\n\n(?=[^\t\n])", s[a:]).start()
+body = s[a:b].split("\n")
+out = [body[0], "\tvar t0: int = Time.get_ticks_usec()"]
+n = 0
+for ln in body[1:]:
+    m = re.match(r"^\t([A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?)\(S", ln)
+    if m and not ln.startswith("\t\t"):
+        out.append("\tt0 = Time.get_ticks_usec()")
+        out.append(ln)
+        out.append("\tSimCore._pa(\"up:" + m.group(1) + "\", t0)")
+        n += 1
+    elif ln.startswith("\tvar i: int = 0"):
+        out.append("\tt0 = Time.get_ticks_usec()")
+        out.append(ln)
+    elif ln.startswith("\tDirBrawl.lineLeave(S)   # D1: the frame closes"):
+        out.append("\tSimCore._pa(\"up:beats\", t0)")
+        out.append(ln)
+    else:
+        out.append(ln)
+s = s[:a] + "\n".join(out) + s[b:]
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("instrumented", n)

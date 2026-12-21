@@ -1,0 +1,75 @@
+extends SceneTree
+## Scratch probe (Simulation, 2026-12-22): the dense-city Pile-On sim tick, part by part (SimCore.prof, a scratch-instrumented
+## sim.gd). Orb's state; one seat (seat 1 a human pressing nothing, its health topped up each tick so the run goes on; seat 2
+## empty, as one-player Pile-On has it); the fight moved to the densest city block at tick 120; 600 ticks for the
+## pack to come; then 3,000 measured. --juggle turns the juggle on (its flight slots: 13 bodies). Prints "PT ..." lines.
+func _stage(S: SimState) -> void:
+	var w: float = SimConst.PLANET_NC * SimConst.COL
+	var n: int = int(w / 2000.0)
+	var bins := PackedInt32Array()
+	bins.resize(n)
+	for b in S.buildings:
+		if b.alive:
+			bins[clampi(int(SimWrap.wrap(b.x) / 2000.0), 0, n - 1)] += 1
+	var best: int = 0
+	var score: int = -1
+	for i in range(n):
+		var sum: int = bins[(i + n - 1) % n] + bins[i] + bins[(i + 1) % n]
+		if sum > score:
+			score = sum
+			best = i
+	var cx: float = best * 2000.0 + 1000.0
+	var x0: float = S.fighters[0].x
+	for f in S.fighters:
+		if f.hd != null and f.out:
+			continue
+		f.x = SimWrap.wrap(cx + SimWrap.sdx(x0, f.x))
+		f.y = maxf(float(f.y), WorldTerrain.groundY(S, f.x) + 100.0)
+
+
+func _t(name: String, c: Callable) -> void:
+	var t0: int = Time.get_ticks_usec()
+	for k in range(2000):
+		c.call()
+	print("MB %-34s %7.2f us a call" % [name, float(Time.get_ticks_usec() - t0) / 2000.0])
+
+
+func _init() -> void:
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": false, "p2": true}, {"intro": false, "horde": true})
+	var P = S.fighters[0]
+	for t in range(720):
+		if t == 120:
+			_stage(S)
+		P.hp = P.maxhp
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var f = null
+	for g in S.fighters:
+		if g.hd != null and g.hd.kind != 0 and not g.out and g.state == "free":
+			f = g
+			break
+	print("MB pack body %s state %s kickOn %s wellOn %s depthOn %s powerOn %s formsOn %s" % [f.name, f.state, S.kickOn, S.wellOn, S.depthOn, S.powerOn, S.formsOn])
+	_t("empty", func(): pass)
+	_t("SimDir.holdMove", func(): SimDir.holdMove(S, f))
+	_t("DirStick.holdMove", func(): DirStick.holdMove(S, f))
+	_t("DirBeamSpace.planted", func(): DirBeamSpace.planted(S, f))
+	_t("DirBrawl.inPlace", func(): DirBrawl.inPlace(f))
+	_t("DirInterrupt.grabChargeOn", func(): DirInterrupt.grabChargeOn())
+	_t("DirBeamMove.pending", func(): DirBeamMove.pending(f))
+	_t("DirStick.on", func(): DirStick.on())
+	_t("SimForms.speedMul", func(): SimForms.speedMul(S, f))
+	_t("SimWounds.battered", func(): SimWounds.battered(f, SimWounds.LEGS))
+	_t("SimFighter.stanceMul", func(): SimFighter.stanceMul(f))
+	_t("WorldWater.seaTop", func(): WorldWater.seaTop(S, f.x))
+	_t("WorldFill.floorOn", func(): WorldFill.floorOn())
+	_t("SimFighter.flightSpeed", func(): SimFighter.flightSpeed(S, f, false))
+	_t("SimDir.arrive (dt 0)", func(): SimDir.arrive(S, f, 0.0))
+	_t("SimFighter.floorFor", func(): SimFighter.floorFor(S, f, f.x, f.z, f.y, f.x, f.z))
+	_t("WorldTerrain.groundY", func(): WorldTerrain.groundY(S, f.x, f.z))
+	_t("SimRoster.opp", func(): SimRoster.opp(S, f))
+	_t("DirBrawl.rivalOf", func(): DirBrawl.rivalOf(S, f))
+	_t("DirInterrupt.gi", func(): DirInterrupt.gi(f, DirInterrupt.BAND))
+	quit(0)

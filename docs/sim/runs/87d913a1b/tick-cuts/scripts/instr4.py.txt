@@ -1,0 +1,23 @@
+"""instr4.py <tree>: scratch timers inside stepFighter's free flight (Simulation's profile, 2026-12-22). Never parked."""
+import sys
+p = sys.argv[1].rstrip("/") + "/sim/core/fighter.gd"
+s = open(p, encoding="utf-8", newline="").read()
+K = '"ff_" + SimCore._kind(f) + ":'
+def sub(a, b):
+    global s
+    assert s.count(a) == 1, (s.count(a), a[:60])
+    s = s.replace(a, b)
+sub("\t\t\tvar sp: float = flightSpeed(S, f, i.dash)\n",
+    "\t\t\tvar _u: int = Time.get_ticks_usec()\n\t\t\tvar sp: float = flightSpeed(S, f, i.dash)\n\t\t\tSimCore._pa(" + K + "flightSpeed\", _u)\n\t\t\t_u = Time.get_ticks_usec()\n")
+sub("\t\t\tif S.kickOn and SimDir.holdMove(S, f) == 1.0:\n",
+    "\t\t\tSimCore._pa(" + K + "pow\", _u)\n\t\t\t_u = Time.get_ticks_usec()\n\t\t\tif S.kickOn and SimDir.holdMove(S, f) == 1.0:\n")
+sub("\t\t\tSimDir.arrive(S, f, dt)   #",
+    "\t\t\tSimCore._pa(" + K + "steer\", _u)\n\t\t\t_u = Time.get_ticks_usec()\n\t\t\tSimDir.arrive(S, f, dt)   #")
+sub("\t\t\tif S.wellOn:   # the well's draw",
+    "\t\t\tSimCore._pa(" + K + "arrive\", _u)\n\t\t\t_u = Time.get_ticks_usec()\n\t\t\tif S.wellOn:   # the well's draw")
+sub("\t\t\tvar g: float = floorFor(S, f, f.x, f.z, y0, x0, z0)   # at his depth",
+    "\t\t\tSimCore._pa(" + K + "well_move\", _u)\n\t\t\t_u = Time.get_ticks_usec()\n\t\t\tvar g: float = floorFor(S, f, f.x, f.z, y0, x0, z0)   # at his depth")
+sub("\t\t\tif f.y > SimConst.CEILING:\n\t\t\t\tf.y = SimConst.CEILING\n\t\t\t\tf.vy = 0.0\n\telif f.state == \"charging\":",
+    "\t\t\tif f.y > SimConst.CEILING:\n\t\t\t\tf.y = SimConst.CEILING\n\t\t\t\tf.vy = 0.0\n\t\t\tSimCore._pa(" + K + "floorFor\", _u)\n\telif f.state == \"charging\":")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("ok")

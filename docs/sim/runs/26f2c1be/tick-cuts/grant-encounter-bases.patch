@@ -1,0 +1,464 @@
+diff --git a/sim/director/arc.gd b/sim/director/arc.gd
+index ac3c3a2..954a0c6 100644
+--- a/sim/director/arc.gd
++++ b/sim/director/arc.gd
+@@ -39,8 +39,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirWalk._b() + DirWalk.W_SZ
++	if _at_b < 0:
++		_at_b = DirWalk._b() + DirWalk.W_SZ
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index f755ac0..baf569b 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -81,8 +81,11 @@ const AH_PRESS: int = 0
+ const AH_N: int = 1
+ 
+ 
++static var _at_hb: int = -1
+ static func _hb() -> int:
+-	return DirPace._b() + DirPace.PC_N
++	if _at_hb < 0:
++		_at_hb = DirPace._b() + DirPace.PC_N
++	return _at_hb
+ 
+ 
+ static func _hg(f) -> int:
+@@ -124,8 +127,11 @@ const SNF_ESC: int = 8    # on the attacker: the rival made a deliberate escape
+ const SN_FX: float = 16.0
+ 
+ 
++static var _at_sb: int = -1
+ static func _sb() -> int:
+-	return DirShotDodge._b() + DirShotDodge.N
++	if _at_sb < 0:
++		_at_sb = DirShotDodge._b() + DirShotDodge.N
++	return _at_sb
+ 
+ 
+ static func _sg(f, k: int) -> int:
+diff --git a/sim/director/beam_aim.gd b/sim/director/beam_aim.gd
+index 1c8f648..d0f7b2a 100644
+--- a/sim/director/beam_aim.gd
++++ b/sim/director/beam_aim.gd
+@@ -31,8 +31,11 @@ static func on() -> bool:
+ 	return DirBeamPlay.stationary() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirChaseTap._b() + DirChaseTap.T_N
++	if _at_b < 0:
++		_at_b = DirChaseTap._b() + DirChaseTap.T_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/beam_move.gd b/sim/director/beam_move.gd
+index a7416ee..de29eab 100644
+--- a/sim/director/beam_move.gd
++++ b/sim/director/beam_move.gd
+@@ -45,8 +45,11 @@ static func on() -> bool:
+ 	return DirStick.on() and DirBeamPlay.stationary() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirOutside._b() + DirOutside.O_N
++	if _at_b < 0:
++		_at_b = DirOutside._b() + DirOutside.O_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/beam_space.gd b/sim/director/beam_space.gd
+index 3ee8028..76fe81d 100644
+--- a/sim/director/beam_space.gd
++++ b/sim/director/beam_space.gd
+@@ -78,8 +78,11 @@ static func reach(st: int) -> float:
+ 	return float(cfg().length.base) + float(cfg().length.perStage) * float(st - 1)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirBrawl._hvB() + DirBrawl.HV_N + DirBrawl.SL_N + DirBrawl.GC_N   # after grab-charge's four (the stand-in's B1: RT's window and the hold record follow DirBands')
++	if _at_b < 0:
++		_at_b = DirBrawl._hvB() + DirBrawl.HV_N + DirBrawl.SL_N + DirBrawl.GC_N
++	return _at_b   # after grab-charge's four (the stand-in's B1: RT's window and the hold record follow DirBands')
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index c1a359b..0697e6e 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -2696,8 +2696,11 @@ static func _aiLevel() -> String:
+ 	return DirAI.level if DirAI.level != "" else String(DirAI.skill().level)
+ 
+ 
++static var _at_seeB: int = -1
+ static func _seeB() -> int:
+-	return DirHorde._tb() + 1
++	if _at_seeB < 0:
++		_at_seeB = DirHorde._tb() + 1
++	return _at_seeB
+ 
+ 
+ static func _seeG(f, k: int) -> int:
+@@ -4333,8 +4336,11 @@ const RT_N: int = 1
+ static var blindRt: bool = false   # tests only: the window left unread (the old rule: RT held and not charging)
+ 
+ 
++static var _at_rtB: int = -1
+ static func _rtB() -> int:
+-	return DirBands._hb() + DirBands.AH_N
++	if _at_rtB < 0:
++		_at_rtB = DirBands._hb() + DirBands.AH_N
++	return _at_rtB
+ 
+ 
+ static func _rtG(f) -> int:
+@@ -4357,8 +4363,11 @@ const HV_N: int = 3
+ const SL_N: int = 2
+ 
+ 
++static var _at_hvB: int = -1
+ static func _hvB() -> int:
+-	return _rtB() + RT_N
++	if _at_hvB < 0:
++		_at_hvB = _rtB() + RT_N
++	return _at_hvB
+ 
+ 
+ static func _hvG(f, k: int) -> int:
+diff --git a/sim/director/chase_tap.gd b/sim/director/chase_tap.gd
+index 0f75752..8049078 100644
+--- a/sim/director/chase_tap.gd
++++ b/sim/director/chase_tap.gd
+@@ -49,8 +49,11 @@ static func on() -> bool:
+ 	return DirInterrupt.on() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirPhrase._b() + DirPhrase.P_N_SLOTS
++	if _at_b < 0:
++		_at_b = DirPhrase._b() + DirPhrase.P_N_SLOTS
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/driver.gd b/sim/director/driver.gd
+index 6a849f2..60bb260 100644
+--- a/sim/director/driver.gd
++++ b/sim/director/driver.gd
+@@ -27,8 +27,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirFollow._b() + DirFollow.F_N
++	if _at_b < 0:
++		_at_b = DirFollow._b() + DirFollow.F_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/ending.gd b/sim/director/ending.gd
+index 30ccab7..487b9a4 100644
+--- a/sim/director/ending.gd
++++ b/sim/director/ending.gd
+@@ -34,8 +34,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirArc._b() + DirArc.A_N
++	if _at_b < 0:
++		_at_b = DirArc._b() + DirArc.A_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/follow.gd b/sim/director/follow.gd
+index 44e629e..4ec63bb 100644
+--- a/sim/director/follow.gd
++++ b/sim/director/follow.gd
+@@ -22,8 +22,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirEnding._b() + DirEnding.E_N
++	if _at_b < 0:
++		_at_b = DirEnding._b() + DirEnding.E_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 18b2570..f2b8fd5 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1704,8 +1704,11 @@ static func _circleY(S: SimState, P, folded: bool, ph: float) -> float:
+ 	return minf(P.y, maxf(y, top + float(fl.floorBh) * DirBands.BH))
+ 
+ 
++static var _at_tb: int = -1
+ static func _tb() -> int:
+-	return DirBands._sb() + DirBands.SN_N   # after the shot dodge's nine (DirBands), the chain's last block
++	if _at_tb < 0:
++		_at_tb = DirBands._sb() + DirBands.SN_N
++	return _at_tb   # after the shot dodge's nine (DirBands), the chain's last block
+ 
+ 
+ static func _tg(f, k: int) -> int:
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index f729680..870780d 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -1244,8 +1244,11 @@ const HK_N: int = 10
+ const HOOKS: Array = ["MARSH SWALLOW", "TREE LINE", "PROP SMASH", "ICE SKID"]
+ 
+ 
++static var _at_hkBase: int = -1
+ static func _hkBase() -> int:
+-	return DirRally._base() + DirRally.RL_N
++	if _at_hkBase < 0:
++		_at_hkBase = DirRally._base() + DirRally.RL_N
++	return _at_hkBase
+ 
+ 
+ static func _hkSize(f) -> void:
+diff --git a/sim/director/outside.gd b/sim/director/outside.gd
+index 4bd6d59..314a2a1 100644
+--- a/sim/director/outside.gd
++++ b/sim/director/outside.gd
+@@ -42,8 +42,11 @@ static func enabled(S: SimState) -> bool:
+ 	return o == 1 if o >= 0 else bool(cfg().get("enabled", false))
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirStanceCost._b() + DirStanceCost.C_SZ
++	if _at_b < 0:
++		_at_b = DirStanceCost._b() + DirStanceCost.C_SZ
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/pace.gd b/sim/director/pace.gd
+index e8d5797..ef3791d 100644
+--- a/sim/director/pace.gd
++++ b/sim/director/pace.gd
+@@ -14,8 +14,11 @@ const PC_T: int = 1        # RING slots: an attack press's tick, plus 1; 0 empty
+ const PC_N: int = 1 + RING
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirRefuse._b() + DirRefuse.RF_N
++	if _at_b < 0:
++		_at_b = DirRefuse._b() + DirRefuse.RF_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/phrase.gd b/sim/director/phrase.gd
+index 4dd41a0..840928c 100644
+--- a/sim/director/phrase.gd
++++ b/sim/director/phrase.gd
+@@ -48,8 +48,11 @@ static func on() -> bool:
+ 	return (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1) and not cfg().is_empty()
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirStance._b() + DirStance.S_N
++	if _at_b < 0:
++		_at_b = DirStance._b() + DirStance.S_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/plane.gd b/sim/director/plane.gd
+index 83ee86c..9dd0392 100644
+--- a/sim/director/plane.gd
++++ b/sim/director/plane.gd
+@@ -46,8 +46,11 @@ static func dataText() -> String:
+ 	return _text
+ 
+ 
++static var _at_base: int = -1
+ static func _base() -> int:
+-	return DirLaunch._hkBase() + DirLaunch.HK_N
++	if _at_base < 0:
++		_at_base = DirLaunch._hkBase() + DirLaunch.HK_N
++	return _at_base
+ 
+ 
+ static func _sized(f) -> bool:
+diff --git a/sim/director/refuse.gd b/sim/director/refuse.gd
+index e96e327..bac5ebe 100644
+--- a/sim/director/refuse.gd
++++ b/sim/director/refuse.gd
+@@ -9,8 +9,11 @@ const RF_LAST: int = 0   # the tick of the last press let go of, plus 1; 0 none
+ const RF_N: int = 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirBeamMove._b() + DirBeamMove.M_N
++	if _at_b < 0:
++		_at_b = DirBeamMove._b() + DirBeamMove.M_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/relief.gd b/sim/director/relief.gd
+index 120c7e2..449237c 100644
+--- a/sim/director/relief.gd
++++ b/sim/director/relief.gd
+@@ -11,8 +11,11 @@ const R_ON: int = 2      # 1 while it's on, so a firing counts once
+ const R_N: int = 3
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirStick._b() + DirStick.ST_N + 32   # clear of DirVisit's and Combat's DirMixed's, whichever lands first
++	if _at_b < 0:
++		_at_b = DirStick._b() + DirStick.ST_N + 32
++	return _at_b   # clear of DirVisit's and Combat's DirMixed's, whichever lands first
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/shot_dodge.gd b/sim/director/shot_dodge.gd
+index 4a8656e..46955b7 100644
+--- a/sim/director/shot_dodge.gd
++++ b/sim/director/shot_dodge.gd
+@@ -28,8 +28,11 @@ const N: int = 4
+ static var _chance: float = -1.0   # tools only (shot_dodge_check): the dash-out chance forced, -1 the level's
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirBeamSpace._b() + DirBeamSpace.N   # after the beam trial's six
++	if _at_b < 0:
++		_at_b = DirBeamSpace._b() + DirBeamSpace.N
++	return _at_b   # after the beam trial's six
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/stance.gd b/sim/director/stance.gd
+index bed00d7..e08dbed 100644
+--- a/sim/director/stance.gd
++++ b/sim/director/stance.gd
+@@ -29,8 +29,11 @@ static func on() -> bool:
+ 	return DirStick.on() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirDriver._b() + DirDriver.D_N
++	if _at_b < 0:
++		_at_b = DirDriver._b() + DirDriver.D_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/stance_cost.gd b/sim/director/stance_cost.gd
+index 65ab1d3..cc4f107 100644
+--- a/sim/director/stance_cost.gd
++++ b/sim/director/stance_cost.gd
+@@ -8,8 +8,11 @@ const C_N: int = 1    # circles in a row, each inside repeatSec of the one befor
+ const C_SZ: int = 2
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirBeamAim._b() + DirBeamAim.B_N
++	if _at_b < 0:
++		_at_b = DirBeamAim._b() + DirBeamAim.B_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/stick.gd b/sim/director/stick.gd
+index 63c5850..c0a966e 100644
+--- a/sim/director/stick.gd
++++ b/sim/director/stick.gd
+@@ -98,8 +98,11 @@ static func _wind() -> int:
+ 	return int(cfg().windTicks)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirSwing._b() + DirSwing.W_N
++	if _at_b < 0:
++		_at_b = DirSwing._b() + DirSwing.W_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 500a807..63c792c 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -199,8 +199,11 @@ static func on(S: SimState) -> bool:
+ 	return enabled() and S.frame != null and not SimStage.halts(S)
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirPlane._base() + DirPlane.PL_N
++	if _at_b < 0:
++		_at_b = DirPlane._base() + DirPlane.PL_N
++	return _at_b
+ 
+ 
+ ## Who keeps the swing director's memory: the match's first body. It's the line's memory, so there's one copy, whichever fight the
+diff --git a/sim/director/visit.gd b/sim/director/visit.gd
+index f5b92ac..548461c 100644
+--- a/sim/director/visit.gd
++++ b/sim/director/visit.gd
+@@ -25,8 +25,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirStick._b() + DirStick.ST_N
++	if _at_b < 0:
++		_at_b = DirStick._b() + DirStick.ST_N
++	return _at_b
+ 
+ 
+ static func _g(S: SimState, k: int) -> int:
+diff --git a/sim/director/walk.gd b/sim/director/walk.gd
+index 244b58b..ac49e36 100644
+--- a/sim/director/walk.gd
++++ b/sim/director/walk.gd
+@@ -24,8 +24,11 @@ static func on() -> bool:
+ 	return bool(cfg().get("enabled", false)) if _force < 0 else _force == 1
+ 
+ 
++static var _at_b: int = -1
+ static func _b() -> int:
+-	return DirRelief._b() + DirRelief.R_N
++	if _at_b < 0:
++		_at_b = DirRelief._b() + DirRelief.R_N
++	return _at_b
+ 
+ 
+ static func _g(f, k: int) -> int:

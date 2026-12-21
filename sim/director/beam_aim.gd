@@ -31,8 +31,11 @@ static func on() -> bool:
 	return DirBeamPlay.stationary() and (bool(cfg().get("enabled", false)) if _force < 0 else _force == 1)
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirChaseTap._b() + DirChaseTap.T_N
+	if _at_b < 0:
+		_at_b = DirChaseTap._b() + DirChaseTap.T_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

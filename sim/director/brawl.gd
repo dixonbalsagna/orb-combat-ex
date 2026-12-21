@@ -2696,8 +2696,11 @@ static func _aiLevel() -> String:
 	return DirAI.level if DirAI.level != "" else String(DirAI.skill().level)
 
 
+static var _at_seeB: int = -1
 static func _seeB() -> int:
-	return DirHorde._tb() + 1
+	if _at_seeB < 0:
+		_at_seeB = DirHorde._tb() + 1
+	return _at_seeB
 
 
 static func _seeG(f, k: int) -> int:
@@ -4333,8 +4336,11 @@ const RT_N: int = 1
 static var blindRt: bool = false   # tests only: the window left unread (the old rule: RT held and not charging)
 
 
+static var _at_rtB: int = -1
 static func _rtB() -> int:
-	return DirBands._hb() + DirBands.AH_N
+	if _at_rtB < 0:
+		_at_rtB = DirBands._hb() + DirBands.AH_N
+	return _at_rtB
 
 
 static func _rtG(f) -> int:
@@ -4357,8 +4363,11 @@ const HV_N: int = 3
 const SL_N: int = 2
 
 
+static var _at_hvB: int = -1
 static func _hvB() -> int:
-	return _rtB() + RT_N
+	if _at_hvB < 0:
+		_at_hvB = _rtB() + RT_N
+	return _at_hvB
 
 
 static func _hvG(f, k: int) -> int:

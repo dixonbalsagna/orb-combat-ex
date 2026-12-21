@@ -42,8 +42,11 @@ static func enabled(S: SimState) -> bool:
 	return o == 1 if o >= 0 else bool(cfg().get("enabled", false))
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirStanceCost._b() + DirStanceCost.C_SZ
+	if _at_b < 0:
+		_at_b = DirStanceCost._b() + DirStanceCost.C_SZ
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

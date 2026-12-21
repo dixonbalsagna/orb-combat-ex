@@ -1,0 +1,143 @@
+Tick cuts (docs/sim/pending/tick-cuts), 2026-12-22. Trees: b = main 87d913a1b; c = b + tick-hold.patch + grant-encounter-bases.patch (scripts/hold_once.py.txt, scripts/memob.py.txt); bo, co = b, c in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority.
+
+== The same to the bit
+b_tr vs c_tr (gameplay lines): 301 and 301, 0 differ
+bo_tr vs co_tr (gameplay lines): 301 and 301, 0 differ
+b_swh vs c_swh: 241 and 241, 0 differ
+bo_swh vs co_swh: 241 and 241, 0 differ
+13 AI matches (ph3.gd): b and c identical: yes
+parity (c): 90 ok, 0 FAIL; golden check passed
+determinism (plain, then --intro): determinism passed
+determinism (plain, then --intro): determinism passed
+replay_xproc: PASS negative control: 4 of 4 breaks caught (183.4 s)
+
+== horde_check --trial T44 alone (lane D), main and the cuts: the same failure on both (pre-existing at 87d913a1b; Encounter fixed it in bfa6a8af5, CI green since)
+  bo_t44: FAIL  T44 a two-seat run (seed 5, 40 s, charge and juggle on): { "start": 9, "release": 9, "spoiled": 0, "slam": 44 }; open at the end 0; ev
+  co_t44: FAIL  T44 a two-seat run (seed 5, 40 s, charge and juggle on): { "start": 9, "release": 9, "spoiled": 0, "slam": 44 }; open at the end 0; ev
+
+== The clean timing (tt.gd: Orb's state, no part timers; lane C alone, bo and co alternating). VOID as timing: the machine was saturated by other sessions (cpu 94% godot 18
+ after: cpu 100% godot 18
+ ). Only its end-of-run hashes count: bo and co the same
+  bo_t1: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  co_t1: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  bo_t2: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  co_t2: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  bo_t3: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  co_t3: TT juggle false bodies 9: hash { "gameplay": "9c1db37ed4615dfb" }
+  bo_j1: TT juggle true bodies 13: hash { "gameplay": "2fcfebb4018c53ef" }
+  co_j1: TT juggle true bodies 13: hash { "gameplay": "2fcfebb4018c53ef" }
+  bo_j2: TT juggle true bodies 13: hash { "gameplay": "2fcfebb4018c53ef" }
+  co_j2: TT juggle true bodies 13: hash { "gameplay": "2fcfebb4018c53ef" }
+
+== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines are what it must see
+b_imp: exit 0 in 17 s
+c_imp: exit 0 in 18 s
+bo_imp: exit 0 in 19 s
+co_imp: exit 0 in 18 s
+b_tr: exit 0 in 67 s; FAIL 0; script errors 0
+c_tr: exit 0 in 65 s; FAIL 0; script errors 0
+bo_tr: exit 0 in 82 s; FAIL 0; script errors 0
+co_tr: exit 0 in 74 s; FAIL 0; script errors 0
+b_swh: exit 0 in 58 s; FAIL 0; script errors 0
+c_swh: exit 0 in 53 s; FAIL 0; script errors 0
+bo_swh: exit 0 in 61 s; FAIL 0; script errors 0
+co_swh: exit 0 in 55 s; FAIL 0; script errors 0
+b_ph: exit 0 in 91 s; FAIL 0; script errors 0
+c_ph: exit 0 in 101 s; FAIL 0; script errors 0
+c_det: exit 0 in 599 s; FAIL 0; script errors 0
+c_det_intro: exit 0 in 689 s; FAIL 0; script errors 0
+c_xproc: exit 0 in 154 s; FAIL 0; script errors 0
+c_xproc_neg: exit 0 in 204 s; FAIL 0; script errors 0
+co_xproc: exit 0 in 146 s; FAIL 0; script errors 0
+c_ls: exit 0 in 12 s; FAIL 0; script errors 0
+c_ls_neg: exit 0 in 11 s; FAIL 3; script errors 0
+FAIL: SimDir calls flightHookGone in launch.gd with 2 arguments, which is not a static function of it that takes them
+FAIL: res://sim/world/contact.gd calls SimDir.propBroke, which res://sim/core/dir.gd does not define
+FAIL: res://sim/world/contact.gd calls the director by SimDir._d: give the call a named forward in res://sim/core/dir.gd
+c_parity: exit 0 in 1122 s; FAIL 0; script errors 0
+c_g1: exit 0 in 353 s; FAIL 0; script errors 0
+c_g2: exit 0 in 129 s; FAIL 25; script errors 0
+c_g3: exit 0 in 36 s; FAIL 0; script errors 0
+c_g4: exit 0 in 87 s; FAIL 0; script errors 0
+c_g5: exit 0 in 17 s; FAIL 0; script errors 0
+c_g6: exit 0 in 62 s; FAIL 0; script errors 0
+c_g7: exit 0 in 17 s; FAIL 0; script errors 0
+c_g8: exit 0 in 58 s; FAIL 0; script errors 0
+c_g9: exit 0 in 116 s; FAIL 0; script errors 0
+c_g10: exit 0 in 33 s; FAIL 0; script errors 0
+c_g11: exit 0 in 23 s; FAIL 0; script errors 0
+c_g12: exit 0 in 145 s; FAIL 0; script errors 0
+c_g13: exit 0 in 39 s; FAIL 0; script errors 0
+c_g14: exit 0 in 29 s; FAIL 0; script errors 0
+c_h1: exit 0 in 1707 s; FAIL 0; script errors 0
+c_h2: exit 0 in 140 s; FAIL 0; script errors 0
+co_h3: exit 1 in 1980 s; FAIL 1; script errors 0
+FAIL  T44 a two-seat run (seed 5, 40 s, charge and juggle on): { "start": 9, "release": 9, "spoiled": 0, "slam": 44 }; open at the end 0; every hold released or spoiled
+c_in_agency_input_test: exit 0 in 14 s; FAIL 0; script errors 0
+c_in_aim_test: exit 0 in 4 s; FAIL 0; script errors 0
+c_in_b_no_beam_layouts_test: exit 0 in 238 s; FAIL 0; script errors 0
+c_in_b_no_beam_test: exit 0 in 118 s; FAIL 0; script errors 0
+c_in_beam_aim_test: exit 0 in 19 s; FAIL 0; script errors 0
+c_in_beam_trial_rumble_test: exit 0 in 21 s; FAIL 0; script errors 0
+c_in_brake_grapple_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_brake_ready_test: exit 0 in 29 s; FAIL 0; script errors 0
+c_in_charge_lost_test: exit 0 in 15 s; FAIL 0; script errors 0
+c_in_charge_test: exit 0 in 21 s; FAIL 0; script errors 0
+c_in_chord_pick_test: exit 0 in 19 s; FAIL 0; script errors 0
+c_in_dash_handover_test: exit 0 in 34 s; FAIL 0; script errors 0
+c_in_dodge_held_test: exit 0 in 6 s; FAIL 0; script errors 0
+c_in_fast_settle_test: exit 0 in 22 s; FAIL 0; script errors 0
+c_in_flight_strike_b_test: exit 0 in 7 s; FAIL 0; script errors 0
+c_in_full_send_haptic_test: exit 0 in 15 s; FAIL 0; script errors 0
+c_in_grab_charge_rumble_test: exit 0 in 36 s; FAIL 0; script errors 0
+c_in_haptics_test: exit 0 in 39 s; FAIL 0; script errors 0
+c_in_hold_toggle_test: exit 0 in 89 s; FAIL 0; script errors 0
+c_in_horde_refusals_test: exit 0 in 24 s; FAIL 0; script errors 0
+c_in_hub_test: exit 0 in 40 s; FAIL 0; script errors 0
+c_in_impact_haptics_test: exit 0 in 33 s; FAIL 0; script errors 0
+c_in_inert_knock_test: exit 0 in 14 s; FAIL 0; script errors 0
+c_in_join_test: exit 0 in 35 s; FAIL 0; script errors 0
+c_in_layout_test: exit 0 in 6 s; FAIL 0; script errors 0
+c_in_left_hand_test: exit 0 in 7 s; FAIL 0; script errors 0
+c_in_mode_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_pad_first_press_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_pad_return_test: exit 0 in 12 s; FAIL 0; script errors 0
+c_in_params_cache_test: exit 0 in 7 s; FAIL 0; script errors 0
+c_in_press_read_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_push_stick_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_quick_read_test: exit 0 in 12 s; FAIL 0; script errors 0
+c_in_refusal_cue_test: exit 0 in 12 s; FAIL 0; script errors 0
+c_in_refusals_test: exit 0 in 13 s; FAIL 0; script errors 0
+c_in_remap_test: exit 0 in 11 s; FAIL 0; script errors 0
+c_in_stage_cue_test: exit 0 in 11 s; FAIL 0; script errors 0
+c_in_stage_haptics_test: exit 0 in 12 s; FAIL 0; script errors 0
+c_in_stall_keep_test: exit 0 in 11 s; FAIL 0; script errors 0
+c_in_stance_test: exit 0 in 11 s; FAIL 0; script errors 0
+c_in_stick_feel_test: exit 0 in 11 s; FAIL 0; script errors 0
+c_in_stray_beams_input_test: exit 0 in 30 s; FAIL 0; script errors 0
+c_in_strike_gate_test: exit 0 in 15 s; FAIL 0; script errors 0
+c_in_strike_hub_test: exit 0 in 10 s; FAIL 0; script errors 0
+c_in_strike_read_test: exit 0 in 7 s; FAIL 0; script errors 0
+c_in_struggle_test: exit 0 in 7 s; FAIL 0; script errors 0
+c_in_t1_latency_test: exit 0 in 58 s; FAIL 0; script errors 0
+c_in_take_back_claw_test: exit 0 in 8 s; FAIL 0; script errors 0
+c_in_target_actions_test: exit 0 in 12 s; FAIL 0; script errors 0
+c_in_target_tap_test: exit 0 in 85 s; FAIL 0; script errors 0
+c_in_touch_full_test: exit 0 in 21 s; FAIL 0; script errors 0
+c_in_touch_glue_test: exit 0 in 83 s; FAIL 0; script errors 0
+c_in_touch_test: exit 0 in 29 s; FAIL 0; script errors 0
+c_in_warn_behind_test: exit 0 in 38 s; FAIL 0; script errors 0
+bo_t44: exit 1 in 59 s; FAIL 1; script errors 0
+FAIL  T44 a two-seat run (seed 5, 40 s, charge and juggle on): { "start": 9, "release": 9, "spoiled": 0, "slam": 44 }; open at the end 0; every hold released or spoiled
+co_t44: exit 1 in 57 s; FAIL 1; script errors 0
+FAIL  T44 a two-seat run (seed 5, 40 s, charge and juggle on): { "start": 9, "release": 9, "spoiled": 0, "slam": 44 }; open at the end 0; every hold released or spoiled
+bo_t1: exit 0 in 31 s; FAIL 0; script errors 0
+co_t1: exit 0 in 28 s; FAIL 0; script errors 0
+bo_t2: exit 0 in 30 s; FAIL 0; script errors 0
+co_t2: exit 0 in 29 s; FAIL 0; script errors 0
+bo_t3: exit 0 in 32 s; FAIL 0; script errors 0
+co_t3: exit 0 in 27 s; FAIL 0; script errors 0
+bo_j1: exit 0 in 35 s; FAIL 0; script errors 0
+co_j1: exit 0 in 29 s; FAIL 0; script errors 0
+bo_j2: exit 0 in 33 s; FAIL 0; script errors 0
+co_j2: exit 0 in 31 s; FAIL 0; script errors 0

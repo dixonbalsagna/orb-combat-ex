@@ -1,0 +1,29 @@
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 0894c71..7d5969d 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -665,9 +665,9 @@ static func stanceMul(f) -> float:
+ ## The speed f flies at in free flight now, in units a second: his own speed and tier, his legs, his stance, the dash
+ ## (dash: he holds it; far from the rival it is the traversal dash) and the sea. The free branch of stepFighter steers his
+ ## velocity toward the stick times this (the vertical toward 0.85 of it). One read for the director and the view.
+-static func flightSpeed(S: SimState, f, dash: bool) -> float:
++static func flightSpeed(S: SimState, f, dash: bool, held: float = NAN) -> float:
+ 	var sp: float = 430.0 * f.spd * SimForms.speedMul(S, f)   # the tier's step (with forms: his own steps, by the coil's factor on his form)
+-	var hold: float = SimDir.holdMove(S, f)
++	var hold: float = SimDir.holdMove(S, f) if is_nan(held) else held   # (held: a caller that has read it this tick, as stepFighter)
+ 	if hold != 1.0:
+ 		sp *= hold   # holding a beam: he barely moves, and has no dash
+ 		dash = false
+@@ -799,9 +799,10 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 			if f.hidden:
+ 				SimHiding.regainLock(S, f)   # charging gives him away: the lock comes back announced (found, and no new break for a while)
+ 		else:
+-			var sp: float = flightSpeed(S, f, i.dash)
++			var hm: float = SimDir.holdMove(S, f)   # read once a step: the speed and the kick's steer both ask (the dense-city tick, docs/sim/pileon-tick-profile.md)
++			var sp: float = flightSpeed(S, f, i.dash, hm)
+ 			var k: float = 1.0 - SimDetMath.pow(0.0008, dt)
+-			if S.kickOn and SimDir.holdMove(S, f) == 1.0:
++			if S.kickOn and hm == 1.0:
+ 				SimKick.move(S, f, i, sp, k)
+ 			else:
+ 				f.vx += (i.mx * sp - f.vx) * k

@@ -1,0 +1,17 @@
+#!/bin/sh
+# mkgates.sh: the tick-cuts park's gate record (Simulation, 2026-12-22).
+X="$SP/pt"; O="$X/out"
+gl() { grep "^TRACE" "$O/$1.txt" | grep -v "TRACE-CASE" > "$X/a.cmp"; grep "^TRACE" "$O/$2.txt" | grep -v "TRACE-CASE" > "$X/b.cmp"; echo "$1 vs $2 (gameplay lines): $(wc -l < "$X/a.cmp") and $(wc -l < "$X/b.cmp"), $(diff "$X/a.cmp" "$X/b.cmp" | grep -c '^<') differ"; }
+sw() { grep "^SW" "$O/$1.txt" > "$X/a.cmp"; grep "^SW" "$O/$2.txt" > "$X/b.cmp"; echo "$1 vs $2: $(wc -l < "$X/a.cmp") and $(wc -l < "$X/b.cmp"), $(diff "$X/a.cmp" "$X/b.cmp" | grep -c '^<') differ"; }
+echo "Tick cuts (docs/sim/pending/tick-cuts), 2026-12-22. Trees: b = main 87d913a1b; c = b + tick-hold.patch + grant-encounter-bases.patch (scripts/hold_once.py.txt, scripts/memob.py.txt); bo, co = b, c in Orb's full state (tools/orb-state.mjs: 45 keys of 42 rows, 0 wrong). Every Godot run through tools/godot-run.sh, headless, a fresh run-data folder, below-normal priority."
+echo; echo "== The same to the bit"; gl b_tr c_tr; gl bo_tr co_tr; sw b_swh c_swh; sw bo_swh co_swh
+for a in b_ph c_ph; do grep "^PH" "$O/$a.txt" | awk -F'[:|]' '{split($1,h," "); print h[2], h[3], $2, $3}' > "$X/$a.cmp"; done; echo "13 AI matches (ph3.gd): b and c identical: $(diff "$X/b_ph.cmp" "$X/c_ph.cmp" >/dev/null && echo yes || echo NO)"
+echo "parity (c): $(grep -c '^ok ' "$O/c_parity.txt") ok, $(grep -c '^FAIL' "$O/c_parity.txt") FAIL; $(grep -h 'golden check passed' "$O/c_parity.txt")"
+grep -h "determinism passed" "$O/c_det.txt" "$O/c_det_intro.txt" | sed 's/^/determinism (plain, then --intro): /'
+grep -h "PASS negative control" "$O/c_xproc_neg.txt" | sed 's/^/replay_xproc: /'
+echo; echo "== horde_check --trial T44 alone (lane D), main and the cuts: the same failure on both (pre-existing at 87d913a1b; Encounter fixed it in bfa6a8af5, CI green since)"
+for t in bo_t44 co_t44; do echo "  $t: $(grep -h 'T44 a two-seat' "$O/$t.txt" | cut -c1-140)"; done
+echo; echo "== The clean timing (tt.gd: Orb's state, no part timers; lane C alone, bo and co alternating). VOID as timing: the machine was saturated by other sessions ($(tr '\n' ' ' < "$X/lC-load.txt")). Only its end-of-run hashes count: bo and co the same"
+for t in bo_t1 co_t1 bo_t2 co_t2 bo_t3 co_t3 bo_j1 co_j1 bo_j2 co_j2; do echo "  $t: $(grep -h '^TT' "$O/$t.txt" | sed 's/: tick mean.*hash/: hash/')"; done
+echo; echo "== Lanes (exit, FAIL lines, script errors); a negative control's FAIL lines are what it must see"
+cat "$X/lA.log" "$X/lB.log" "$X/lD.log" "$X/lC.log" | grep -v "QUEUE DONE" | grep -v "^FAIL  \(the page\|the factor\|a send\|x0\|x9\|the dash\|at the top\|with the kick\|close from\)"

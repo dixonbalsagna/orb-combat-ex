@@ -28,8 +28,11 @@ const N: int = 4
 static var _chance: float = -1.0   # tools only (shot_dodge_check): the dash-out chance forced, -1 the level's
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirBeamSpace._b() + DirBeamSpace.N   # after the beam trial's six
+	if _at_b < 0:
+		_at_b = DirBeamSpace._b() + DirBeamSpace.N
+	return _at_b   # after the beam trial's six
 
 
 static func _g(f, k: int) -> int:

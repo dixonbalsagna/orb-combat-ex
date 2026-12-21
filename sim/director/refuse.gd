@@ -9,8 +9,11 @@ const RF_LAST: int = 0   # the tick of the last press let go of, plus 1; 0 none
 const RF_N: int = 1
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirBeamMove._b() + DirBeamMove.M_N
+	if _at_b < 0:
+		_at_b = DirBeamMove._b() + DirBeamMove.M_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

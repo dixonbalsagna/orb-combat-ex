@@ -8,8 +8,11 @@ const C_N: int = 1    # circles in a row, each inside repeatSec of the one befor
 const C_SZ: int = 2
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirBeamAim._b() + DirBeamAim.B_N
+	if _at_b < 0:
+		_at_b = DirBeamAim._b() + DirBeamAim.B_N
+	return _at_b
 
 
 static func _g(f, k: int) -> int:

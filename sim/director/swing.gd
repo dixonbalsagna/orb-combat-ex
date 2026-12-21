@@ -199,8 +199,11 @@ static func on(S: SimState) -> bool:
 	return enabled() and S.frame != null and not SimStage.halts(S)
 
 
+static var _at_b: int = -1
 static func _b() -> int:
-	return DirPlane._base() + DirPlane.PL_N
+	if _at_b < 0:
+		_at_b = DirPlane._base() + DirPlane.PL_N
+	return _at_b
 
 
 ## Who keeps the swing director's memory: the match's first body. It's the line's memory, so there's one copy, whichever fight the

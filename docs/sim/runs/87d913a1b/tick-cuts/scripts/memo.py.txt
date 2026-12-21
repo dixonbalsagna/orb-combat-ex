@@ -1,0 +1,23 @@
+"""memo.py <tree>: SCRATCH experiment (Simulation's profile, 2026-12-22): the beam trial's switch chain read once a run, to measure what
+the chain costs a tick. Ignores tools' forces and data reloads: never parked, never a fix as it stands."""
+import sys
+T = sys.argv[1].rstrip("/") + "/"
+def memo(fn, sig, var):
+    p = T + fn
+    s = open(p, encoding="utf-8", newline="").read()
+    a = s.index(sig + "\n")
+    body_start = a + len(sig) + 1
+    # the next line is the one-line body 'return ...'
+    e = s.index("\n", body_start)
+    line = s[body_start:e]
+    assert line.startswith("\treturn "), line
+    expr = line[len("\treturn "):]
+    s = s[:a] + "static var " + var + ": int = -1\n" + sig + "\n\tif " + var + " < 0:\n\t\t" + var + " = 1 if (" + expr + ") else 0\n\treturn " + var + " == 1" + s[e:]
+    open(p, "w", encoding="utf-8", newline="").write(s)
+memo("sim/director/beam_space.gd", "static func on() -> bool:", "_memoOn")
+memo("sim/director/beam_move.gd", "static func on() -> bool:", "_memoOn")
+memo("sim/director/beam_aim.gd", "static func on() -> bool:", "_memoOn")
+memo("sim/director/beamplay.gd", "static func stationary() -> bool:", "_memoSt")
+memo("sim/director/beamplay.gd", "static func frontOn() -> bool:", "_memoFr")
+memo("sim/director/beamplay.gd", "static func on() -> bool:", "_memoOn")
+print("memo ok")

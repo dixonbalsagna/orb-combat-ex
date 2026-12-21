@@ -1244,8 +1244,11 @@ const HK_N: int = 10
 const HOOKS: Array = ["MARSH SWALLOW", "TREE LINE", "PROP SMASH", "ICE SKID"]
 
 
+static var _at_hkBase: int = -1
 static func _hkBase() -> int:
-	return DirRally._base() + DirRally.RL_N
+	if _at_hkBase < 0:
+		_at_hkBase = DirRally._base() + DirRally.RL_N
+	return _at_hkBase
 
 
 static func _hkSize(f) -> void:
