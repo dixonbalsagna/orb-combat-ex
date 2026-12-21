@@ -31,6 +31,7 @@ public static class RunnerRead {
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+  [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint mapType);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
@@ -88,8 +89,11 @@ function Wait-Frames([int]$n) {
   $to = (Count) + $n
   while ((Count) -lt $to) { if (-not (Alive)) { return }; if (Over-Time) { throw 'the time limit was reached' }; Pulse 'waiting for frames'; Start-Sleep -Milliseconds 100 }
 }
-function Key-Down([string]$name) { Focus; [RunnerRead]::keybd_event((Vk $name), 0, 0, [UIntPtr]::Zero) }
-function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), 0, 2, [UIntPtr]::Zero) }
+# A key as a keyboard sends it: the virtual key AND its scan code, and the extended flag for the arrows. Probe round 9 (the sim's own prints): with the scan code left at 0, the menus took every key (they read the key's meaning) but the match took NONE (player one pressed nothing in 2,100 ticks): the game's controls read the key's place on the keyboard, which a scan code of 0 does not give.
+function Scan([string]$name) { return [byte][RunnerRead]::MapVirtualKey([uint32](Vk $name), 0) }
+function Ext([string]$name) { if (@('LEFT', 'UP', 'RIGHT', 'DOWN') -contains $name) { return 1 } else { return 0 } }
+function Key-Down([string]$name) { Focus; [RunnerRead]::keybd_event((Vk $name), (Scan $name), [uint32](0 -bor (Ext $name)), [UIntPtr]::Zero) }
+function Key-Up([string]$name) { [RunnerRead]::keybd_event((Vk $name), (Scan $name), [uint32](2 -bor (Ext $name)), [UIntPtr]::Zero) }
 # a tap lasts two pictures, so the game sees the key down in at least one of its own frames
 function Tap([string]$name) { Key-Down $name; Wait-Frames 2; Key-Up $name }
 # until the finished picture has been the same for `polls` polls in a row (and at least 30 pictures exist)
