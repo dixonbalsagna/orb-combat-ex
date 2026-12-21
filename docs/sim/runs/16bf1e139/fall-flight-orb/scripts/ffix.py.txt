@@ -1,0 +1,24 @@
+# ffix.py <tree>: fall_flight_check's rows 1 and 4 in a state whose data has the juggle on (Orb's state, with Tools' six
+# Pile-On rows): the juggle gives a seat flight.perSeatJuggle slots (four), not the fall flight's perSeat (two).
+# Row 1 counts the slots the setup makes (the juggle's when the match has it on); row 4, the fall flight's cap on a seat's
+# slots, plays with the juggle off (its four a seat leave the three places no overflow to keep in place).
+import sys
+p = sys.argv[1] + "/sim/core/tools/fall_flight_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+pairs = [
+    ("##   1 off: no flight slot (five slots, and carry refuses); the setup's \"hordeFlight\" makes four, away and parked; a setup that says nothing\n##     follows the data's switch, off or on.\n",
+     "##   1 off: no flight slot (five slots, and carry refuses); the setup's \"hordeFlight\" makes four, away and parked (eight with the juggle on:\n##     flight.perSeatJuggle a seat); a setup that says nothing follows the data's switch, off or on.\n"),
+    ("##   4 a seat's two: three bodies felled by one seat at once fill its two flight slots and the third keeps its place; the other seat's stay\n",
+     "##   4 a seat's two (the juggle off: its four a seat leave three places nothing to overflow): three bodies felled by one seat at once fill\n##     its two flight slots and the third keeps its place; the other seat's stay\n"),
+    ("\tvar T := _match(11, {\"hordeFlight\": true})\n\tvar n: int = SimHorde.seats * SimHorde.perSeat\n\tok(T.fallOn and T.fighters.size() == SimHorde.placeEnd() + n and SimHorde.flights(T) == n, \"on: %d flight slots past the five (%d slots)\" % [n, T.fighters.size()])\n",
+     "\tvar T := _match(11, {\"hordeFlight\": true})\n\tvar n: int = SimHorde.seats * (SimHorde.perSeatJuggle if T.jugOn else SimHorde.perSeat)   # the juggle on (Orb's state): its slots a seat\n\tok(T.fallOn and T.fighters.size() == SimHorde.placeEnd() + n and SimHorde.flights(T) == n, \"on: %d flight slots past the five (%d slots%s)\" % [n, T.fighters.size(), \", the juggle on\" if T.jugOn else \"\"])\n"),
+    ("\tvar dataOn: bool = SimHorde.data().flight.enabled == true\n\tok(D.fallOn == dataOn and SimHorde.flights(D) == (n if dataOn else 0) and",
+     "\tvar dataOn: bool = SimHorde.data().flight.enabled == true\n\tvar nD: int = SimHorde.seats * (SimHorde.perSeatJuggle if D.jugOn else SimHorde.perSeat)\n\tok(D.fallOn == dataOn and SimHorde.flights(D) == (nD if dataOn else 0) and"),
+    ("\tprint(\"-- row 4: a seat's two flight slots\")\n\tvar S := _match(51, {\"hordeFlight\": true})\n",
+     "\tprint(\"-- row 4: a seat's two flight slots\")\n\tvar S := _match(51, {\"hordeFlight\": true, \"juggle\": false})   # the fall flight's two a seat (the juggle's four leave nothing to overflow)\n"),
+]
+for a, b in pairs:
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("ffix ok")

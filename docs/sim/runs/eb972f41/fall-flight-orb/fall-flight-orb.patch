@@ -1,0 +1,55 @@
+diff --git a/sim/core/tools/fall_flight_check.gd b/sim/core/tools/fall_flight_check.gd
+index c0dd552..6189ead 100644
+--- a/sim/core/tools/fall_flight_check.gd
++++ b/sim/core/tools/fall_flight_check.gd
+@@ -5,8 +5,8 @@ extends SceneTree
+ ## The plain run is CI's (a few minutes); --full is the record run: row 3 on three openings in each scenario, rows 2 and 5 longer.
+ ## --probe=touch,n[,free]: one flight of row 3 (the n-th heavy at that opening, main's data), its first difference said; free leaves the refills on.
+ ## Rows:
+-##   1 off: no flight slot (five slots, and carry refuses); the setup's "hordeFlight" makes four, away and parked; a setup that says nothing
+-##     follows the data's switch, off or on.
++##   1 off: no flight slot (five slots, and carry refuses); the setup's "hordeFlight" makes four, away and parked (eight with the juggle on:
++##     flight.perSeatJuggle a seat); a setup that says nothing follows the data's switch, off or on.
+ ##   2 idle: flight slots that carry nothing change nothing: a run with them, its flight slots taken out, hashes as the same run without them
+ ##     every tick, with the same events.
+ ##   3 the carried flight is the flight in place: the same match twice, one carrying a felled body at its fall and one leaving it in its place,
+@@ -16,7 +16,8 @@ extends SceneTree
+ ##     1 bh send; the data's switches, Orb's trial switches (the Pile-On ones too), and World's roof send (seat 0 started where
+ ##     WorldBrunt.roofStart puts a Pile-On, as Encounter's setup will). The data's scenario must see a crater dug: when none of its falls digs,
+ ##     further falls are flown (MORE_FALLS, in order) until one does, and the floor fails only if none of those digs either.
+-##   4 a seat's two: three bodies felled by one seat at once fill its two flight slots and the third keeps its place; the other seat's stay
++##   4 a seat's two (the juggle off: its four a seat leave three places nothing to overflow): three bodies felled by one seat at once fill
++##     its two flight slots and the third keeps its place; the other seat's stay
+ ##     free; a slot whose flier has landed is free again for the next fall. Encounter's wiring is stood in for: the place refills after
+ ##     respawn.ticks, and a landed flight slot refills nothing.
+ ##   5 determinism: a carried run played twice hashes the same every tick.
+@@ -258,8 +259,8 @@ func _row1() -> void:
+ 	S.fighters[2].hd.phase = 6
+ 	ok(SimHorde.carry(S, 2, 0) == -1, "off: carry refuses")
+ 	var T := _match(11, {"hordeFlight": true})
+-	var n: int = SimHorde.seats * SimHorde.perSeat
+-	ok(T.fallOn and T.fighters.size() == SimHorde.placeEnd() + n and SimHorde.flights(T) == n, "on: %d flight slots past the five (%d slots)" % [n, T.fighters.size()])
++	var n: int = SimHorde.seats * (SimHorde.perSeatJuggle if T.jugOn else SimHorde.perSeat)   # the juggle on (Orb's state): its slots a seat
++	ok(T.fallOn and T.fighters.size() == SimHorde.placeEnd() + n and SimHorde.flights(T) == n, "on: %d flight slots past the five (%d slots%s)" % [n, T.fighters.size(), ", the juggle on" if T.jugOn else ""])
+ 	var parked: bool = true
+ 	for j in range(SimHorde.placeEnd(), T.fighters.size()):
+ 		var f = T.fighters[j]
+@@ -270,7 +271,8 @@ func _row1() -> void:
+ 	var D := SimCore.createSim()
+ 	SimCore.newMatch(D, 11, {"p1": false, "p2": true}, su)
+ 	var dataOn: bool = SimHorde.data().flight.enabled == true
+-	ok(D.fallOn == dataOn and SimHorde.flights(D) == (n if dataOn else 0) and D.fighters.size() == SimHorde.placeEnd() + SimHorde.flights(D), "a setup that says nothing follows the data's switch (%s here: %d slots)" % ["on" if dataOn else "off", D.fighters.size()])
++	var nD: int = SimHorde.seats * (SimHorde.perSeatJuggle if D.jugOn else SimHorde.perSeat)
++	ok(D.fallOn == dataOn and SimHorde.flights(D) == (nD if dataOn else 0) and D.fighters.size() == SimHorde.placeEnd() + SimHorde.flights(D), "a setup that says nothing follows the data's switch (%s here: %d slots)" % ["on" if dataOn else "off", D.fighters.size()])
+ 	var U := _match(11, {"horde": false, "hordeFlight": true})
+ 	ok(not U.fallOn and U.fighters.size() == 2, "a match that is not a horde has no flight slot, whatever the setup says")
+ 
+@@ -497,7 +499,7 @@ func _row3() -> void:
+ # ---------------------------------------------------------------- row 4
+ func _row4() -> void:
+ 	print("-- row 4: a seat's two flight slots")
+-	var S := _match(51, {"hordeFlight": true})
++	var S := _match(51, {"hordeFlight": true, "juggle": false})   # the fall flight's two a seat (the juggle's four leave nothing to overflow)
+ 	var pe: int = SimHorde.placeEnd()
+ 	var t: int = 0
+ 	var all3: bool = false
