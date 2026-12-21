@@ -1,0 +1,89 @@
+juggle_check's "data's off" row in Orb's state (docs/sim/pending/juggle-check-orb), 2026-12-21. Trees: m = main 2771a4c7e; c = m + juggle-check-orb.patch
+(scripts/jfix.py.txt); mo, co = m, c in Orb's full state (tools/orb-state.mjs: 54 keys of 51 rows, 0 wrong). Every run: node tools/gate.mjs -- bash tools/godot-run.sh
+--headless --path . --script res://sim/core/tools/juggle_check.gd [-- --negative-control], a fresh run-data folder, below-normal priority (CPU 18% at the start).
+
+## Lanes
+im: exit 0 in 14 s
+m_j: exit 0 in 106 s; FAIL 0; script errors 0
+ic: exit 0 in 20 s
+c_j: exit 0 in 108 s; FAIL 0; script errors 0
+c_n: exit 0 in 111 s; FAIL 1; script errors 0
+FAIL  a short send hangs hangTicks (19 against 40, up to 2 early by LAND_EPS)
+QUEUE DONE
+imo: exit 0 in 12 s
+mo_j: exit 1 in 108 s; FAIL 1; script errors 0
+FAIL  juggle off by the setup is the data's off
+ico: exit 0 in 19 s
+co_j: exit 0 in 111 s; FAIL 0; script errors 0
+co_n: exit 0 in 114 s; FAIL 1; script errors 0
+FAIL  a short send hangs hangTicks (19 against 40, up to 2 early by LAND_EPS)
+QUEUE DONE
+
+## m_j
+
+  short send: real 20.0 ticks, flew 38 (forecast 0), pace 0.500
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 40 ticks at pace 0.25, a fall of 81 real ticks; lies after 99
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check PASS
+JUGGLE CHECK: 0 failed
+gate: bash res://sim/core/tools/juggle_check.gd --: no SCRIPT ERROR lines
+
+## c_j
+
+  short send: real 20.0 ticks, flew 38 (forecast 0), pace 0.500
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 40 ticks at pace 0.25, a fall of 81 real ticks; lies after 99
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check PASS
+JUGGLE CHECK: 0 failed
+gate: bash res://sim/core/tools/juggle_check.gd --: no SCRIPT ERROR lines
+
+## c_n
+
+  short send: real 20.0 ticks, flew 19 (forecast 0), pace 1.000
+FAIL  a short send hangs hangTicks (19 against 40, up to 2 early by LAND_EPS)
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 22 ticks at pace 0.25, a fall of 81 real ticks; lies after 81
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check negative control PASS: no hang made 1 checks fail
+gate: bash -- --negative-control: no SCRIPT ERROR lines
+
+## mo_j
+
+  short send: real 20.0 ticks, flew 38 (forecast 0), pace 0.500
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 40 ticks at pace 0.25, a fall of 81 real ticks; lies after 99
+  match: 3 bodies juggled, 6 sends by the check
+FAIL  juggle off by the setup is the data's off
+juggle_check FAIL
+JUGGLE CHECK: 1 failed
+gate: bash res://sim/core/tools/juggle_check.gd --: no SCRIPT ERROR lines
+
+## co_j
+
+  short send: real 20.0 ticks, flew 38 (forecast 0), pace 0.500
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 40 ticks at pace 0.25, a fall of 81 real ticks; lies after 99
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check PASS
+JUGGLE CHECK: 0 failed
+gate: bash res://sim/core/tools/juggle_check.gd --: no SCRIPT ERROR lines
+
+## co_n
+
+  short send: real 20.0 ticks, flew 19 (forecast 0), pace 1.000
+FAIL  a short send hangs hangTicks (19 against 40, up to 2 early by LAND_EPS)
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 22 ticks at pace 0.25, a fall of 81 real ticks; lies after 81
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check negative control PASS: no hang made 1 checks fail
+gate: bash -- --negative-control: no SCRIPT ERROR lines
+
+## main's data, before and after: the same output, line for line (the row sets nothing where the data has the juggle off)

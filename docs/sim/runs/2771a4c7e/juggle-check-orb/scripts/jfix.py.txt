@@ -1,0 +1,31 @@
+# jfix.py <tree>: juggle_check's row "juggle off by the setup is the data's off" compares against a run whose data has the
+# juggle off, in any state: where the data has it on (Orb's state, with Tools' six Pile-On rows), the data's switch and
+# SimHorde's copy of it are set off for that run and put back (as horde_check and net/tools/trial.gd set them).
+import sys
+p = sys.argv[1] + "/sim/core/tools/juggle_check.gd"
+s = open(p, encoding="utf-8", newline="").read()
+pairs = [
+    ("##   hash, a rollback mid-juggle replays the same ticks, the live state shares no arrays; with the juggle off by the setup it\n##   is the data's off\n",
+     "##   hash, a rollback mid-juggle replays the same ticks, the live state shares no arrays; with the juggle off by the setup it\n##   is the data's off (where the data has it on, as in Orb's state, the data's switch is set off for that one run)\n"),
+    ("\tvar c: Array = _match(9, false, 600)\n\tvar S2 := SimCore.createSim()\n",
+     "\tvar c: Array = _match(9, false, 600)\n"
+     "\t# The data's off: where the data has the juggle on (Orb's state), its switch and SimHorde's copy (the setup's slot count reads\n"
+     "\t# it) are set off for this run and put back after, as horde_check and net/tools/trial.gd set them.\n"
+     "\tvar jd: Dictionary = SimJuggle.data()\n"
+     "\tvar dataOn: bool = SimJuggle.enabled()\n"
+     "\tvar hordeWas: bool = SimHorde.jugOn_\n"
+     "\tif dataOn:\n"
+     "\t\tjd[\"enabled\"] = false\n"
+     "\t\tSimHorde.jugOn_ = false\n"
+     "\tvar S2 := SimCore.createSim()\n"),
+    ("\tok(c[0] == hs2, \"juggle off by the setup is the data's off\")\n",
+     "\tif dataOn:\n"
+     "\t\tjd[\"enabled\"] = true\n"
+     "\t\tSimHorde.jugOn_ = hordeWas\n"
+     "\tok(c[0] == hs2, \"juggle off by the setup is the data's off%s\" % (\" (the data has it on here: set off for that run)\" if dataOn else \"\"))\n"),
+]
+for a, b in pairs:
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("jfix ok")

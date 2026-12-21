@@ -1,0 +1,40 @@
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+index d131c00..753ece7 100644
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -12,7 +12,7 @@ extends SceneTree
+ ## - a refused send: a seat, an away body, the juggle off
+ ## - with the director running and the check's own sends, catches, hops and slams through a whole match: two runs give one
+ ##   hash, a rollback mid-juggle replays the same ticks, the live state shares no arrays; with the juggle off by the setup it
+-##   is the data's off
++##   is the data's off (where the data has it on, as in Orb's state, the data's switch is set off for that one run)
+ ## - Encounter's slice B find: a body grazing a falling slope with its rebounds spent lands (the 2-unit backstop, and with its forecast passed);
+ ##   a hang whose forecast has passed in the air falls on at real pace; a body another system takes out of the juggle has its phase closed;
+ ##   a rush set on a juggled body is dropped
+@@ -395,6 +395,14 @@ func _init() -> void:
+ 	print("  match: %d bodies juggled, %d sends by the check" % [a[1], _sent])
+ 	ok(int(a[1]) > 0, "... bodies were juggled")
+ 	var c: Array = _match(9, false, 600)
++	# The data's off: where the data has the juggle on (Orb's state), its switch and SimHorde's copy (the setup's slot count reads
++	# it) are set off for this run and put back after, as horde_check and net/tools/trial.gd set them.
++	var jd: Dictionary = SimJuggle.data()
++	var dataOn: bool = SimJuggle.enabled()
++	var hordeWas: bool = SimHorde.jugOn_
++	if dataOn:
++		jd["enabled"] = false
++		SimHorde.jugOn_ = false
+ 	var S2 := SimCore.createSim()
+ 	SimCore.newMatch(S2, 9, {"p1": true, "p2": true}, {"horde": true, "intro": false, "hordeFlight": true})
+ 	var hs2: Array = []
+@@ -404,7 +412,10 @@ func _init() -> void:
+ 		S2.out.feed.clear()
+ 		if (t + 1) % 60 == 0:
+ 			hs2.append(str(SimHash.stateHash(S2).gameplay))
+-	ok(c[0] == hs2, "juggle off by the setup is the data's off")
++	if dataOn:
++		jd["enabled"] = true
++		SimHorde.jugOn_ = hordeWas
++	ok(c[0] == hs2, "juggle off by the setup is the data's off%s" % (" (the data has it on here: set off for that run)" if dataOn else ""))
+ 	if neg:
+ 		print("juggle_check negative control %s: no hang made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
+ 		quit(0 if fails > 0 else 1)
