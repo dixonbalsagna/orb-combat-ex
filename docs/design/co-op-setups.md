@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, beam clash polish, ranged tuning
 
-Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen). **Fifth cut:** five taste fixes from the stand-in's second look, backed by the EP.
+Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen). **Fifth cut:** five taste fixes from the stand-in's second look, backed by the EP. **Sixth cut:** Part B's B2 on Encounter's measure (B0, `docs/director/b0-clash-misses.md`): the window is the stream, an answered stream waits at your hands, and the computer's own charging beam is its answer.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb also asked for beam clash polish, further tuning of the ranged energy attacks, and "emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters".
 
@@ -283,17 +283,36 @@ So the clash stays **straight and head-on,** with no deflect and no glance. The 
 4. **Any exchange other than a brawl blocks it** ("something else plays: the beams go on").
 5. **The computer answers only 30 to 40% of the time,** so most clashes need the player to answer, and the player meets 1 and 2 above.
 
-**B0, the measured read, comes first:** answers that didn't meet, by which of 1 to 5 stopped them, on Encounter's probe. The arithmetic says 1 and 2 are most of it, and the read confirms it before anything is built.
+**B0, measured** (Encounter, `docs/director/b0-clash-misses.md`, Orb's state), corrects that list:
+- **1 never happens inside the window.** The "lit meets" rule already keeps a hold started under fire. What fails is the meeting, not the hold.
+- **2 isn't what closes the window, and the ground changes nothing.** The beam is a stream of pieces flying from the shooter's hands. An answer meets only the front, or a piece still between the fighters. Once the stream's tail has gone past you, your answer has nothing to meet, though their beam is still out. B0 calls this **passed**.
+- **3 is never seen. 4 is 1% of misses, always a light.** A 2% one-tick edge is the "geometry" that 12.2 answers.
+- **The latest push that meets,** in ticks after their fire: stage 1, 5 / 13 / 21 at 10 / 20 / 30 bh; stage 2, 28 to 56; stage 3, 45 to 67. A push during their charge always meets. So a player reacting in 15 to 20 ticks can't answer stage 1 inside 20 bh, and can answer stages 2 and 3 at every range.
+- **The front's hit-stop is 9 ticks** at every stage and range, and the stream stands still in it.
+- **5 is most of it in computer duels.** At Medium only 19% of beams met. Its draw said no (31%) or step out (31%). 5% were fire-backs it drew and couldn't start (the code refuses one while its own stick hold is on, and when it's stunned, busy or short of ki). 10% were answers started and never fired: 20 of those 28 were its own beam, already charging and held past the rival's. That's 1.7 clashes a match, against the band's 2.5 to 6.
 
 ## 12. What should change
 
 **First: two beams fired at each other within a fair window meet and clash.**
 
-1. **You can answer under fire.** A hold whose stick points back along a beam that's coming at you or is on you (within the beam's 15° assist) isn't stopped by that beam. You still take its front's 40% and every tick you're inside it, as today. So you can start your answer the moment you see their charge glow, and the two fronts meet in the air, between you: the genre's picture. A heavy blow or a grab still stops the hold.
-2. **An answer meets head-on.** A fire-back inside the assist cone of an incoming beam fires exactly along that beam's line, so the 15° and overlap tests always pass. A beam aimed elsewhere passes, as now. There's no glance and no deflect.
-3. **A beam stays answerable for at least 0.75 s** (45 ticks) from its fire, even when the ground stops it at you. A short beam stays lit at its stop until then, carrying the same damage spread over the longer hold, so a beam fired does what it did (N2's row is re-read). With point 1, an answer started on reaction fires by about 36 ticks, so 45 is the fair window with a margin.
-4. **A clash outranks an exchange.** Any exchange but a finisher or a cinematic gives way to a clash, as a brawl does today. Two landed beams that meet while one is still lit clash.
-5. **The computer answers more:** `aiFireBack` up 0.05 at a time until clashes sit in the band (§14).
+1. **You can answer under fire: already true** (B0). A hold started while their beam is coming or on you isn't stopped by it. Nothing to build; it stays a QA row. You still take its front's 40% and every tick you're inside it. A heavy blow or a grab still stops the hold.
+2. **An answer meets head-on.** A fire-back inside the assist cone of an incoming beam fires exactly along that beam's line, so the 15° and overlap tests always pass. A beam aimed elsewhere passes, as now. There's no glance and no deflect. This also closes B0's 2% one-tick edge.
+3. **An answered stream waits at your hands.** This replaces the 0.75 s floor, which B0 showed was set on the wrong clock.
+   - **The catch.** From the tick your answer's hold starts (RB, the stick back along their line within its 15° assist), their stream stops at you as it stops at the ground, with the same impact look, instead of flying past. Its end stays there, lit, until your answer fires into it.
+   - **Where it starts.** The struggle starts there, at your hands. Today's `startAt` middle still slides it to the middle over the count-in. Whether a late catch should start nearer you is B1's call.
+   - **How long it waits.** At most **20 live ticks** (`catchTicks`, data) from when their tail reaches you; a stage-1 answer pushed on that tick fires in 19. Hold for a bigger stage than that and their beam is gone: greed can cost the clash.
+   - **Letting go.** Let go, or have your hold stopped, and the caught pieces fly on; the beam ends as today.
+   - **Damage.** You take what you took: every tick inside, capped by the beam's whole (the room rule), so a caught beam never deals more than one that passed. A caught stream carves nothing past you.
+   - **Unanswered beams don't change.** No longer pour, no damage spread, no N2 re-read.
+   - **So you can push until their tail reaches you,** about 20 to 30 ticks later than B0's table in every cell. The shortest, stage 1 at 10 bh, goes from 5 to about 34 ticks (0.57 s) after their fire. A 15-to-20-tick reaction clears it with about 14 to spare. Counted from their charge's glow, it's at least 54 ticks (0.9 s).
+   - **Fallback, if the look gate rejects the catch:** a stage-1 pour floor (`lastsSec[0]`, 0.33 s to about 0.55 s). It lengthens every stage-1 beam, so it's second choice.
+4. **A clash outranks an exchange.** Any exchange but a finisher or a cinematic gives way to a clash, as a brawl does today. Two landed beams that meet while one is still lit clash. B0 puts this at 1% of misses (always a light); it's cheap, so it stays.
+5. **The computer answers, and its own beam counts.** All four parts sit in B2:
+   - **a. A beam it's already charging is its answer.** With a beam coming at it, a computer already holding its own beam turns it onto the incoming line (point 2) and fires at the stage it has, the moment it may: stage 1 at the least, inside the catch's 20 ticks. A hold it starts after the rival's fire counts the same. Every level; Easy after its 18 reaction ticks.
+   - **b. A fire-back it draws while its own hold is on is that hold,** not a refusal. The other refusals stay: stunned, busy, or short of ki.
+   - **c. A fire-back fires at stage 1,** never held past it.
+   - **d. Then the rate.** `aiFireBack` goes up 0.05 a level at a time, read after each step against the band (§14). The step out keeps its share of the rest: it's the escape, and the same chance sidesteps seekers.
+   - **The estimate.** B0's Medium misses that a to c reach (28 never fired, 14 couldn't start) come to about 1 clash a match; most should turn into clashes, so 1.7 goes to about 2.4. Each 0.05 step adds about 0.3, so one or two steps reach the band.
 
 **Then: the clash itself, direct and dramatic.**
 
@@ -317,20 +336,23 @@ So the clash stays **straight and head-on,** with no deflect and no glance. The 
 
 | # | Piece | Owners | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
-| B0 | **Why answers miss,** measured by cause (§11) | Encounter (probe), QA | 0.5M | Nothing |
-| B2 | **Clashes that happen** (§12, 1 to 5): the answer under fire, head-on, the 0.75 s floor, outranking an exchange, the computer's rate | Encounter 2M, Combat 0.5M (the hold's damage spread) | 2.5M | B0 |
+| B0 | **Why answers miss,** measured by cause (§11) | Encounter (probe), QA | 0.5M | **Done** (8aee3bb41) |
+| B2 | **Clashes that happen** (§12, 2 to 5): head-on, the catch, outranking an exchange, the computer's own beam and rate | Encounter. The catch's stream rule sits in Simulation's `sim/core/beam_seg.gd` (a grant, or Simulation's hand) | About 0.5M (Encounter's 0.3M plus the catch), and about 105 minutes of runs | B0 |
 | B1 | The push you can see, the drain, the beat as surge (§12, 6) | Encounter 2M, Combat 0.5M | 2.5M | Orb's answer (taken as yes by the EP) |
 | B3 | It bursts where it stands: the carve, the throw, the sized burst (§12, 7) | Encounter 1M, World 0.5M, VFX and Audio 1M | 2.5M | B1, and C1 for the throw |
 | B6 | The read: the point's speed and side, and the beat panel kept for the first three | UI, VFX | 0.5M | B1 |
 | B4 | Breaking a clash for your partner | Encounter | 0.5M | B1, and 2v2's cross rule |
 | B5 | Two beams on one meeting point | Encounter, Simulation | 1.5M | B1, Orb's Unison pick, Legal |
 
-**Order: B0, B2, B1, B3 with B6, B4, B5.** About 10.5M in all. **B2 works with today's struggle too,** so Orb feels clashes happen before the push changes.
+**Order: B0, B2, B1, B3 with B6, B4, B5.** About 8.5M in all, B0 spent. Combat's 0.5M went with the floor. **B2 works with today's struggle too,** so Orb feels clashes happen before the push changes.
 
 ## 14. Clash QA rows
 
 - **An answer started within 20 ticks of the rival's fire, stick back along the beam,** meets and clashes at least 95 in 100, at stages 1 to 3, from 10 to 60 bh.
-- **Answers that didn't meet,** by cause (B0's five), reported before and after B2.
+- **Answers that didn't meet,** by B0's causes (passed included), reported before and after B2 on B0's probe. Every cell of the latest-push grid moves about 20 to 30 ticks later; stage 1 at 10 bh reaches 30 or more.
+- **The catch.** A caught end waits no longer than `catchTicks`. A let-go releases it, and the beam ends as today. No beam, caught or not, deals more than its whole.
+- **Unanswered beams play as before B2:** the same pour, reach, damage and carve. Buildings fallen a match, read (a caught stream carves nothing past the answerer).
+- **The computer.** Answers started and never fired: at most 2% of beams (B0: 10%). Fire-backs refused because its own hold was on: 0.
 - **Clashes a match,** for the kit player on Easy and Medium: in the 2.5 to 6 band (kept). If it's under, the lever is `aiFireBack`.
 - Clashes started more than 15° off head-on, 0. Answers broken by the beam they answered, 0.
 - **N2 kept:** damage per beam fired is at least the baseline's.
