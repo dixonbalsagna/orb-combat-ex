@@ -1,0 +1,75 @@
+diff --git a/sim/world/tools/beam_grid_check.gd b/sim/world/tools/beam_grid_check.gd
+index b1b703b89..96b0d30ed 100644
+--- a/sim/world/tools/beam_grid_check.gd
++++ b/sim/world/tools/beam_grid_check.gd
+@@ -46,11 +46,25 @@ func _duel(planet: int, touch: int, x: float, gap: float, off: bool, plays: bool
+ 	var hp0 := PackedFloat64Array()
+ 	for b in S.buildings:
+ 		hp0.append(b.hp if b.alive else 0.0)
+-	var a := SimIntent.new()
+-	a.sig = true
+-	a.stanceMask = 4
+-	a.powerPress = true   # RT pressed on this tick: since stray-beams (A-COMBAT-11) RT + B is the signature only inside RT's window after its press, so the staged RT + B names the press (as beam_front_check does)
+-	_step(a)
++	# The signature (sig-off-face, rulings-2026-12-20 sections 5 and 7: RT + B is the plain B): the stick's beam held to its top, let go.
++	# With the beam not playing that beam isn't there (the stick's move rides on the beam plays), so the row's beam is the old signature,
++	# the face press, with the two switches that retired it (ownMove.stickOnly, Controls' bNoBeam) off for its run.
++	var nb = null
++	if plays:
++		var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(S.fighters[0]) - 1]) + 2
++		for t in range(hold + 1):
++			_step(_stick(t, hold))
++	else:
++		DirBeamMove.setStickOnlyForce(0)
++		SimInputData.ensure()
++		nb = SimInputData.timing.switches.get("bNoBeam")
++		SimInputData.timing.switches["bNoBeam"] = false
++		SimInputData.invalidate()
++		var a := SimIntent.new()
++		a.sig = true
++		a.stanceMask = 4
++		a.powerPress = true
++		_step(a)
+ 	var guard: int = 0
+ 	while fireTick < 0 and guard < 400:
+ 		_step()
+@@ -70,9 +84,31 @@ func _duel(planet: int, touch: int, x: float, gap: float, off: bool, plays: bool
+ 				near += d
+ 				if h <= 0.0:
+ 					down += 1
++	if not plays:
++		DirBeamMove.setStickOnlyForce(-1)
++		if nb == null:
++			SimInputData.timing.switches.erase("bNoBeam")
++		else:
++			SimInputData.timing.switches["bNoBeam"] = nb
++		SimInputData.invalidate()
+ 	return [near, down, all, str(SimHash.stateHash(S).gameplay)]
+ 
+ 
++## The shooter's stick at tick t of a hold `hold` ticks long (RB and the stick toward the rival), let go at `hold`.
++func _stick(t: int, hold: int) -> SimIntent:
++	var f = S.fighters[0]
++	var o = S.fighters[1]
++	var i := SimIntent.new()
++	i.rsStart = t == 0
++	i.rsHeld = t < hold
++	i.rsRelease = t == hold
++	i.rsMask = DirStick.RB
++	i.stanceMask = DirStick.RB
++	i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(f.x, o.x) >= 0.0 else SimStrikeRead.LEFT
++	i.rsAim = DirBeamSpace.sectorTo(S, f, o)
++	return i
++
++
+ func _init() -> void:
+ 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
+ 	var planet: int = 7
+@@ -119,6 +155,7 @@ func _init() -> void:
+ 	ok(gridAll > 0.0 and gridAll <= offAll, "the beam still carves its path (%.0f hp across it, %.0f before)" % [gridAll, offAll])
+ 	# the beam not playing (beamPlays off: the beam is as it was, its front at 0.22 s): a sample is where it was, so the grid changes nothing
+ 	var q0: Array = _duel(planet, touch, float(cands[0][0]) - 300.0, 750.0, true, false)
++	ok(float(q0[2]) > 0.0, "the beam not playing fires and carves (the old signature, its two switches off for the run: %.0f hp along its path)" % float(q0[2]))
+ 	var q1: Array = _duel(planet, touch, float(cands[0][0]) - 300.0, 750.0, false, false)
+ 	ok(str(q0[3]) == str(q1[3]), "a beam that does not play is sampled as before: one hash")
+ 	var d0: Array = _duel(planet, touch, float(cands[0][0]) - 300.0, 750.0, false, true)
