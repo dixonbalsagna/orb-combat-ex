@@ -4,11 +4,13 @@ extends SceneTree
 ## the vertex stage's (tile_read.gdshaderinc tile_fore, with fore_relief), twinned here: the field's height and the drawn bowls, held under the
 ## sight line, at 9 x 8 planet points over a crater dug at the camera's ground point every DIG ticks of a Pile-On the pads play.
 ## 1. back: behind the plane nothing is held, and nothing moves: the twin reads the planet, not the camera (exact);
-## 2. still: in front, over the frames with no new record and no swing turning (nor in the two frames after one: row 6 is the swing's), the worst point's move a frame is at most STILL_MEDIAN px at the median and STILL_P99 px
+## 2. still: in front, over the frames with no new record, no swing turning (nor in the two frames after one: row 6 is the swing's) and every drawn bowl open (a crater the
+##    play digs, the Pile-On's juggle landings among them, deepens over RenderLook.TILE_BOWL_OPEN as it is meant to: that is no quiver), the worst point's move a frame is at most STILL_MEDIAN px at the median and STILL_P99 px
 ##    at 99 in 100 (with the line's points about the camera: about 5 and 23 px). What is left is the sight line itself following the camera;
 ## 3. pan: the sim held and the camera panned 200 units in steps of 2, no point of the crater's front moves more than PAN_STEP units in one step
 ##    (the sight line follows the camera smoothly; before F2 it jumped whenever the line was read again, every 8 units);
-## 4. shake: the screen shake moves no point (F1; at most SHAKE_MAX units, float rounding);
+## 4. shake: the screen shake moves no point (F1; at most SHAKE_MAX units, float rounding), read after SETTLE still frames (what was still easing when the sim was
+##    held, a swing's line among them, is not the shake's);
 ## 5. off: with both switches off the line is the old one: 64 points about the camera, plane_d 0 (the shader's old path).
 ## 6. swing (swing-line, docs/rendering/pending/swing-line): a rest swing forced on (DirSwing.setRestForce), then three in-wave tips asked as the tips
 ##    ask them (DirSwing.tipAsk: a small swing eased over tip.easeTicks), a crater dug every DIG ticks outside them; over the
@@ -28,6 +30,7 @@ const STILL_MEDIAN: float = 1.5
 const STILL_P99: float = 6.0
 const PAN_STEP: float = 3.0
 const SHAKE_MAX: float = 0.001
+const SETTLE: int = 30
 const SWING_MEAN: float = 6.0
 const SWING_P95: float = 12.0
 const SWING_TICKS: int = 5000
@@ -75,6 +78,15 @@ func _pad(t: int) -> SimIntent:
 
 
 ## tile_bowls' twin (tile_read.gdshaderinc).
+## Every bowl the tile ground draws is open (its depth grows over RenderLook.TILE_BOWL_OPEN from its record's time): a frame where one still opens is
+## the ground changing, not the lens moving it.
+func _all_open(tg: RenderTileGround) -> bool:
+	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
+		if tg._clock - tg._cb_b[k].z < RenderLook.TILE_BOWL_OPEN + 1.0 / 60.0:
+			return false
+	return true
+
+
 func _bowls(tg: RenderTileGround, d: Vector3) -> float:
 	var n: int = int(tg.mat.get_shader_parameter("cb_n"))
 	var s: float = 0.0
@@ -225,7 +237,7 @@ func _run() -> void:
 		since_swing = 0 if S.swing != null and S.swing.active else since_swing + 1
 		if not pts.is_empty():
 			var now: Array = _drawn(tg, pts)
-			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev and since_swing > 2
+			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev and since_swing > 2 and _all_open(tg)
 			if quiet and not prev.is_empty():
 				frames += 1
 				var worst: float = 0.0
@@ -269,6 +281,8 @@ func _run() -> void:
 	_ok(worst_p <= PAN_STEP, "pan: over a still crater the camera panned 200 units in steps of 2; its front moved at most %.2f units in a step (at most %.1f), %.1f in all" % [worst_p, PAN_STEP, total_p])
 	for k in range(10):
 		tg.apply(main.host, x0, Vector2(1280, 720))
+	for k in range(SETTLE):
+		main.pane.render(main.host, 0.0, x0, Vector3(0.0, cy, z0), Vector2.ZERO, rig.pitch_deg)
 	base = _drawn(tg, pts)
 	var worst_s: float = 0.0
 	for s in range(60):
@@ -330,7 +344,7 @@ func _swing_row() -> void:
 		was_on = on
 		if not pts.is_empty():
 			var now: Array = _drawn(tg, pts)
-			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev
+			var quiet: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and fv == fv_prev and cb == cb_prev and int(S.storeN) == n_prev and _all_open(tg)
 			if quiet and not prev.is_empty() and on and after > 0:
 				tip_frames += 1
 			# 7. the edges: no new record, and the frames from a swing's start or stop until the ease is over (the line's own reads move nothing new)
