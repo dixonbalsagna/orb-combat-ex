@@ -400,16 +400,16 @@ class MoodState:
 ## M1: one fighter's play style (sim/core/mood.gd): a 60 s window of one-second buckets of 11 counters, match totals and
 ## the label with its holds.
 class StyleState:
-	var cur: Array = []       # this second's counters
-	var buckets: Array = []   # 60 seconds x 11, a ring
+	var cur := PackedInt64Array()       # this second's counters (packed: a snapshot copies each array in one block)
+	var buckets := PackedInt64Array()   # 60 seconds x 11, a ring
 	var bi: int = 0
 	var filled: int = 0
-	var win: Array = []       # the window's sums
-	var total: Array = []     # match-long sums
+	var win := PackedInt64Array()       # the window's sums
+	var total := PackedInt64Array()     # match-long sums
 	var label: int = -1       # the current label (SimMood.LABELS index), -1 none
 	var leaveT: int = 0       # seconds the current label's leave condition has held
-	var enterT: Array = []    # per label: seconds its enter condition has held
-	var leftAt: Array = []    # per label: the second it last ended
+	var enterT := PackedInt64Array()    # per label: seconds its enter condition has held
+	var leftAt := PackedInt64Array()    # per label: the second it last ended
 	var shiftAt: int = 0      # the second the current label began (entry or shift): a shift waits minGapS from it
 	var runKind: int = -1     # the current run of one attack kind ...
 	var runLen: int = 0
@@ -1234,6 +1234,10 @@ class FleeState:
 
 
 class Fighter:
+	## The sub-objects this fighter alone holds, by class: each is made for its body and never shared (docs/sim/snapshot-cost.md,
+	## cut 2). Netcode's snapshot may copy them straight into a copy's own, with no identity map; a field that ever shares
+	## its object with another must leave this list.
+	const SNAPSHOT: Dictionary = {"owned": {"act": "SimState.ActState", "input": "SimIntent", "style": "SimState.StyleState", "kik": "SimState.KickState", "hd": "SimState.HordeBody", "jug": "SimState.JugState", "wel": "SimState.WellState", "brk": "SimState.BrakeState", "fle": "SimState.FleeState", "form": "SimState.FormState", "flt": "SimState.FlightState", "ai": "SimState.AiState", "lastSeen": "SimState.LastSeen"}}
 	var name: String = ""
 	var role: String = ""
 	var col: String = ""

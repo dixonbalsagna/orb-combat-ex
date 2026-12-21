@@ -253,15 +253,15 @@ static func newStyle() -> SimState.StyleState:
 	st.win = _zeros(M)
 	st.total = _zeros(M)
 	st.enterT = _zeros(LABELS.size())
-	st.leftAt = []
+	st.leftAt = PackedInt64Array()
 	for i in range(LABELS.size()):
 		st.leftAt.append(NO_TIME)
 	st.shiftAt = NO_TIME
 	return st
 
 
-static func _zeros(n: int) -> Array:
-	var a: Array = []
+static func _zeros(n: int) -> PackedInt64Array:
+	var a := PackedInt64Array()
 	a.resize(n)
 	a.fill(0)
 	return a

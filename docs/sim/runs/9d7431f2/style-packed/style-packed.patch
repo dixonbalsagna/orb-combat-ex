@@ -1,0 +1,61 @@
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 8734263..5505c17 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -400,16 +400,16 @@ class MoodState:
+ ## M1: one fighter's play style (sim/core/mood.gd): a 60 s window of one-second buckets of 11 counters, match totals and
+ ## the label with its holds.
+ class StyleState:
+-	var cur: Array = []       # this second's counters
+-	var buckets: Array = []   # 60 seconds x 11, a ring
++	var cur := PackedInt64Array()       # this second's counters (packed: a snapshot copies each array in one block)
++	var buckets := PackedInt64Array()   # 60 seconds x 11, a ring
+ 	var bi: int = 0
+ 	var filled: int = 0
+-	var win: Array = []       # the window's sums
+-	var total: Array = []     # match-long sums
++	var win := PackedInt64Array()       # the window's sums
++	var total := PackedInt64Array()     # match-long sums
+ 	var label: int = -1       # the current label (SimMood.LABELS index), -1 none
+ 	var leaveT: int = 0       # seconds the current label's leave condition has held
+-	var enterT: Array = []    # per label: seconds its enter condition has held
+-	var leftAt: Array = []    # per label: the second it last ended
++	var enterT := PackedInt64Array()    # per label: seconds its enter condition has held
++	var leftAt := PackedInt64Array()    # per label: the second it last ended
+ 	var shiftAt: int = 0      # the second the current label began (entry or shift): a shift waits minGapS from it
+ 	var runKind: int = -1     # the current run of one attack kind ...
+ 	var runLen: int = 0
+@@ -1234,6 +1234,10 @@ class FleeState:
+ 
+ 
+ class Fighter:
++	## The sub-objects this fighter alone holds, by class: each is made for its body and never shared (docs/sim/snapshot-cost.md,
++	## cut 2). Netcode's snapshot may copy them straight into a copy's own, with no identity map; a field that ever shares
++	## its object with another must leave this list.
++	const SNAPSHOT: Dictionary = {"owned": {"act": "SimState.ActState", "input": "SimIntent", "style": "SimState.StyleState", "kik": "SimState.KickState", "hd": "SimState.HordeBody", "jug": "SimState.JugState", "wel": "SimState.WellState", "brk": "SimState.BrakeState", "fle": "SimState.FleeState", "form": "SimState.FormState", "flt": "SimState.FlightState", "ai": "SimState.AiState", "lastSeen": "SimState.LastSeen"}}
+ 	var name: String = ""
+ 	var role: String = ""
+ 	var col: String = ""
+diff --git a/sim/core/mood.gd b/sim/core/mood.gd
+index af2bdf5..f3d4f41 100644
+--- a/sim/core/mood.gd
++++ b/sim/core/mood.gd
+@@ -253,15 +253,15 @@ static func newStyle() -> SimState.StyleState:
+ 	st.win = _zeros(M)
+ 	st.total = _zeros(M)
+ 	st.enterT = _zeros(LABELS.size())
+-	st.leftAt = []
++	st.leftAt = PackedInt64Array()
+ 	for i in range(LABELS.size()):
+ 		st.leftAt.append(NO_TIME)
+ 	st.shiftAt = NO_TIME
+ 	return st
+ 
+ 
+-static func _zeros(n: int) -> Array:
+-	var a: Array = []
++static func _zeros(n: int) -> PackedInt64Array:
++	var a := PackedInt64Array()
+ 	a.resize(n)
+ 	a.fill(0)
+ 	return a

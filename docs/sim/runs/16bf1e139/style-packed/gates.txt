@@ -1,0 +1,124 @@
+Style tracker packed + Fighter's owned rule (docs/sim/pending/style-packed), 2026-12-21. Trees: n = main 16bf1e139 (after a37b0e39f's chain); c1 = n + style-packed.patch
+(scripts/park_cut1.py.txt, which runs scripts/p1_style.py.txt); no, c1o = n, c1 in Orb's full state (tools/orb-state.mjs: 57 keys of 54 rows, 0 wrong). Every Godot run:
+node tools/gate.mjs -- bash tools/godot-run.sh --headless --path . --script res://<script> [-- args], a fresh run-data folder, below-normal priority, three lanes.
+The snapshot probe is docs/sim/runs/7e562fa7a/snapshot-cost/scripts/snap.gd.txt (600 ticks, a restore every tenth).
+
+== The same to the bit
+b_tr vs c1_tr (hash_trace gameplay lines: duel, lan, vs2, pile, trial): 301 and 301, 0 differ
+bo_tr vs co_tr (hash_trace gameplay lines: duel, lan, vs2, pile, trial): 301 and 301, 0 differ
+snapshot probe b_sn: end tick 1320 hash { "gameplay": "d5336ba30b2f3f52" }; main's data has 5 bodies, none parked: a body in play copies in 48 us
+snapshot probe c1_sn: end tick 1320 hash { "gameplay": "d5336ba30b2f3f52" }; main's data has 5 bodies, none parked: a body in play copies in 39 us
+snapshot probe bo_sn: end tick 1320 hash { "gameplay": "78cb35ea853fd46c" }; a parked body's copy 53.0 us
+snapshot probe co_sn: end tick 1320 hash { "gameplay": "78cb35ea853fd46c" }; a parked body's copy 44.0 us
+parity (c1): 90 ok, 0 FAIL; golden check passed
+determinism (render/tools/determinism.gd): c1 determinism passed, c1o determinism passed
+replay_xproc c1_xproc: PASS  6 replays from 2 recording processes, each played in a fresh process: Hard c7f5014b255535fc, Easy ca7ae902d2ec8d6f, Medium 2a31a27e799592c4 (600 ticks, 85.6 s)
+replay_xproc c1_xproc_neg: PASS negative control: 4 of 4 breaks caught (112.4 s)
+replay_xproc co_xproc: PASS  6 replays from 2 recording processes, each played in a fresh process: Hard ea3668f3398d8a32, Easy aa4d7c8a036a3a75, Medium 23158e563785d55c (600 ticks, 86.2 s)
+load_split c1: ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name
+load_split c1 --negative-control: PASS  negative control: 3 of 3 breaks caught
+rollback_check c1_rb1: PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+rollback_check c1_rb1n: PASS  negative control: 4 break(s) caught, 0 missed
+rollback_check c1_rb2: PASS  3 sessions, 1800 confirmed-tick hash comparisons, 0 failure(s)
+rollback_check c1_rb3: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback_check co_rb4: PASS  2 sessions, 4800 confirmed-tick hash comparisons, 0 failure(s)
+
+== CI's node-only steps (tools/ci-local.mjs --jobs data,sim) on a clone of main 54126188b with the patch, git add -N: ci-local: 47/47 steps ok in 71 s (0 skipped: they need Godot, a browser, the network or a variable)
+
+== Lanes: A the godot-sim job's 14 steps, B every sim/input/test/*_test.gd (the job's last step), C the identity, replay, rollback and determinism gates.
+(power_check --negative-control's FAIL lines are the breaks it must see; it exits 0, as CI wants)
+c1_imp: exit 0 in 11 s
+c1_g1: exit 0 in 247 s; FAIL 0; script errors 0
+c1_g2: exit 0 in 112 s; FAIL 25; script errors 0
+c1_g3: exit 0 in 28 s; FAIL 0; script errors 0
+c1_g4: exit 0 in 68 s; FAIL 0; script errors 0
+c1_g5: exit 0 in 12 s; FAIL 0; script errors 0
+c1_g6: exit 0 in 45 s; FAIL 0; script errors 0
+c1_g7: exit 0 in 10 s; FAIL 0; script errors 0
+c1_g8: exit 0 in 31 s; FAIL 0; script errors 0
+c1_g9: exit 0 in 66 s; FAIL 0; script errors 0
+c1_g10: exit 0 in 21 s; FAIL 0; script errors 0
+c1_g11: exit 0 in 15 s; FAIL 0; script errors 0
+c1_g12: exit 0 in 111 s; FAIL 0; script errors 0
+c1_g13: exit 0 in 28 s; FAIL 0; script errors 0
+c1_g14: exit 0 in 20 s; FAIL 0; script errors 0
+c1_in_agency_input_test: exit 0 in 14 s; FAIL 0; script errors 0
+c1_in_aim_test: exit 0 in 5 s; FAIL 0; script errors 0
+c1_in_auto_target_manual_test: exit 0 in 19 s; FAIL 0; script errors 0
+c1_in_b_no_beam_layouts_test: exit 0 in 111 s; FAIL 0; script errors 0
+c1_in_b_no_beam_test: exit 0 in 77 s; FAIL 0; script errors 0
+c1_in_beam_aim_test: exit 0 in 13 s; FAIL 0; script errors 0
+c1_in_beam_trial_rumble_test: exit 0 in 15 s; FAIL 0; script errors 0
+c1_in_brake_grapple_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_brake_ready_test: exit 0 in 15 s; FAIL 0; script errors 0
+c1_in_charge_lost_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_charge_test: exit 0 in 9 s; FAIL 0; script errors 0
+c1_in_chord_pick_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_dash_handover_test: exit 0 in 21 s; FAIL 0; script errors 0
+c1_in_dodge_held_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_dpad_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_fast_settle_test: exit 0 in 14 s; FAIL 0; script errors 0
+c1_in_flight_strike_b_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_full_send_haptic_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_grab_charge_rumble_test: exit 0 in 16 s; FAIL 0; script errors 0
+c1_in_haptics_test: exit 0 in 17 s; FAIL 0; script errors 0
+c1_in_hold_toggle_test: exit 0 in 49 s; FAIL 0; script errors 0
+c1_in_horde_refusals_test: exit 0 in 16 s; FAIL 0; script errors 0
+c1_in_hub_test: exit 0 in 26 s; FAIL 0; script errors 0
+c1_in_impact_haptics_test: exit 0 in 22 s; FAIL 0; script errors 0
+c1_in_inert_knock_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_join_test: exit 0 in 22 s; FAIL 0; script errors 0
+c1_in_layout_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_left_hand_test: exit 0 in 5 s; FAIL 0; script errors 0
+c1_in_mode_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_pad_first_press_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_pad_return_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_params_cache_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_press_read_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_push_stick_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_quick_read_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_refusal_cue_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_refusals_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_remap_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_ring_up_test: exit 0 in 15 s; FAIL 0; script errors 0
+c1_in_stage_cue_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_stage_haptics_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_stall_keep_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_stance_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_stick_feel_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_stray_beams_input_test: exit 0 in 21 s; FAIL 0; script errors 0
+c1_in_strike_gate_test: exit 0 in 10 s; FAIL 0; script errors 0
+c1_in_strike_hub_test: exit 0 in 8 s; FAIL 0; script errors 0
+c1_in_strike_read_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_struggle_test: exit 0 in 5 s; FAIL 0; script errors 0
+c1_in_t1_latency_test: exit 0 in 37 s; FAIL 0; script errors 0
+c1_in_take_back_claw_test: exit 0 in 4 s; FAIL 0; script errors 0
+c1_in_target_actions_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_target_clicks_test: exit 0 in 7 s; FAIL 0; script errors 0
+c1_in_target_tap_test: exit 0 in 56 s; FAIL 0; script errors 0
+c1_in_touch_full_test: exit 0 in 12 s; FAIL 0; script errors 0
+c1_in_touch_glue_test: exit 0 in 53 s; FAIL 0; script errors 0
+c1_in_touch_test: exit 0 in 18 s; FAIL 0; script errors 0
+c1_in_warn_behind_test: exit 0 in 24 s; FAIL 0; script errors 0
+c1o_imp: exit 0 in 12 s
+b_tr: exit 0 in 48 s; FAIL 0; script errors 0
+c1_tr: exit 0 in 49 s; FAIL 0; script errors 0
+bo_tr: exit 0 in 55 s; FAIL 0; script errors 0
+co_tr: exit 0 in 53 s; FAIL 0; script errors 0
+b_sn: exit 0 in 15 s; FAIL 0; script errors 0
+c1_sn: exit 0 in 16 s; FAIL 0; script errors 0
+bo_sn: exit 0 in 19 s; FAIL 0; script errors 0
+co_sn: exit 0 in 18 s; FAIL 0; script errors 0
+c1_parity: exit 0 in 797 s; FAIL 0; script errors 0
+c1_ls: exit 0 in 8 s; FAIL 0; script errors 0
+c1_ls_neg: exit 0 in 7 s; FAIL 3; script errors 0
+c1_xproc: exit 0 in 93 s; FAIL 0; script errors 0
+c1_xproc_neg: exit 0 in 119 s; FAIL 0; script errors 0
+co_xproc: exit 0 in 94 s; FAIL 0; script errors 0
+c1_rb1: exit 0 in 87 s; FAIL 0; script errors 0
+c1_rb1n: exit 0 in 35 s; FAIL 0; script errors 0
+c1_rb2: exit 0 in 149 s; FAIL 0; script errors 0
+c1_rb3: exit 0 in 38 s; FAIL 0; script errors 0
+co_rb4: exit 0 in 358 s; FAIL 0; script errors 0
+c1_det: exit 0 in 372 s; FAIL 0; script errors 0
+co_det: exit 0 in 385 s; FAIL 0; script errors 0

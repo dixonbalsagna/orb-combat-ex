@@ -1,0 +1,24 @@
+# park_cut1.py <tree>: Simulation's cut 1 of docs/sim/snapshot-cost.md, with the "owned" rule for Netcode's cut 2.
+# (a) StyleState's six counter arrays become PackedInt64Array (sim/core/state.gd, sim/core/mood.gd): every value is a whole
+#     number and SimHash reads each as float(x), so no hash moves; a snapshot copies each array in one block.
+# (b) Fighter's SNAPSHOT rule names its owned sub-objects (sim/core/state.gd). net/snapshot.gd reads only "share", "skip",
+#     "shallow" and "shared" today, so this changes nothing until Netcode's generator reads it.
+import subprocess, sys
+t = sys.argv[1]
+subprocess.run([sys.executable, __file__.replace("park_cut1.py", "p1_style.py"), t], check=True)
+p = t + "/sim/core/state.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = "class Fighter:\n\tvar name: String = \"\"\n"
+b = ("class Fighter:\n"
+     "\t## The sub-objects this fighter alone holds, by class: each is made for its body and never shared (docs/sim/snapshot-cost.md,\n"
+     "\t## cut 2). Netcode's snapshot may copy them straight into a copy's own, with no identity map; a field that ever shares\n"
+     "\t## its object with another must leave this list.\n"
+     "\tconst SNAPSHOT: Dictionary = {\"owned\": {\"act\": \"SimState.ActState\", \"input\": \"SimIntent\", \"style\": \"SimState.StyleState\", "
+     "\"kik\": \"SimState.KickState\", \"hd\": \"SimState.HordeBody\", \"jug\": \"SimState.JugState\", \"wel\": \"SimState.WellState\", "
+     "\"brk\": \"SimState.BrakeState\", \"fle\": \"SimState.FleeState\", \"form\": \"SimState.FormState\", \"flt\": \"SimState.FlightState\", "
+     "\"ai\": \"SimState.AiState\", \"lastSeen\": \"SimState.LastSeen\"}}\n"
+     "\tvar name: String = \"\"\n")
+assert s.count(a) == 1
+s = s.replace(a, b)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("park cut 1 ok")
