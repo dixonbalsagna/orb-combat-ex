@@ -6,8 +6,9 @@ For the EP, on ADR 0016 item 2: desktop may add a Forward+ high tier as the look
 - **First wins, in order:**
   1. sun light and real shadows on fighters, buildings and ground;
   2. the energy lights the world: beams, auras, charges and blasts as real lights;
-  3. atmosphere: height fog and dust lit by the energy;
-  4. bloom, only if Orb's eye passes it.
+  3. atmosphere: height and depth fog beyond the fight only, with no volumetric fog (VFX's banded puffs own dust and smoke);
+  4. bloom: not built, and not in the first slice; one picture after the first slice decides it.
+- **Revised 2026-12-21 for the stand-in's combined review** (`docs/ep/reviews/native-plans-combined-review-2026-12-21.md`): its eleven points and three cross-plan points are answered in section 2b, and the rows below follow it.
 - **Cost.** On Orb's PC, the GPU side is small. The city frame is limited by the CPU, and Forward+ doesn't fix that: shadows add CPU work of their own.
 - **Two blockers before any of it can pass the look gate:**
   - a way to take pictures of the high tier, which needs a window and so Orb's word;
@@ -33,13 +34,55 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 
 | # | High tier | Low tier (Compatibility) | Why first |
 |---|---|---|---|
-| 1 | **Sun and shadow.** One directional light from the sky drive's sun, drawn in the same hard bands as today. Towers cast hard shadows across streets. A fighter's shadow falls on the ground and on walls, showing height and depth. Shadow distance stops at the near band: the far land and the horizon are not shadowed. | Today's fake light, its direction taken from the same sun (one uniform), plus the flat shadow under the fighter that is there now. | It answers the "nothing over the fighters" rule honestly: a real shadow is how height reads. It lights everything Orb already likes at once. |
-| 2 | **The energy lights the world.** Beams, auras, charge orbs and blasts carry real point lights (Forward+ handles dozens cheaply). A beam is a short row of lights along its length. At most one or two cast shadows: a passing beam's moving tower shadows. In a beam struggle each face is lit in the other's colour. | A tint on what is near the energy: a few light positions and colours as shader uniforms, laid onto the same bands. | The stand-in's item 1, and the largest gap between what Orb describes and what the old renderer could do. |
-| 3 | **Atmosphere.** Height and depth fog coloured by the sky drive, so the far land, the sky and the haze meet in one colour. Later, volumetric fog for dust in a broken tower and smoke columns, lit by the energy (stand-in items 2 and 6). | Today's distance colour, matched to the same fog colour. Dust that hides a fighter on one tier hides them on both, or on neither. | Cheap, and it makes the planet read as a planet. |
-| 4 | **Bloom on the energy only**: a high threshold and a tight halo around beams and auras. Reduce flashing lowers it (reduced is the default look). | Today's additive glow meshes, kept on both tiers. Bloom only adds. | Last of the four: bloom is a screen effect and can read as the haze or blur Orb rejected on 2026-10-18. A pair of stills decides it, not a test. |
+| 1 | **Sun and shadow.** One directional light from the sky drive's sun, drawn in the same hard bands as today. Towers cast hard shadows across streets. A fighter's shadow falls on the ground and on walls, showing height and depth. Shadow distance stops at the near band: the far land and the horizon are not shadowed. The sun follows your place on the planet, and night has a key light of its own (section 2b). | Today's fake light, its direction taken from the same sun (one uniform), plus the flat shadow under the fighter that is there now. The same night key. | It answers the "nothing over the fighters" rule honestly: a real shadow is how height reads. It lights everything Orb already likes at once. |
+| 2 | **The energy lights the world.** Beams, auras, charge orbs and blasts carry real point lights (Forward+ handles dozens cheaply). A beam is a short row of lights along its length. At most one or two cast shadows: a passing beam's moving tower shadows. In a beam struggle each face is lit in the other's colour. On a body, energy light is a capped rim or band, never a wash (section 2b). | A tint on what is near the energy: a few light positions and colours as shader uniforms, laid onto the same bands. | The stand-in's item 1, and the largest gap between what Orb describes and what the old renderer could do. |
+| 3 | **Atmosphere.** Height and depth fog coloured by the sky drive, so the far land, the sky and the haze meet in one colour. It starts beyond the fight: never between the lens and a fighter, never over the near city. No volumetric fog: dust and smoke are VFX's banded puffs, which the energy lights like any piece. | Today's distance colour, matched to the same fog colour. Dust that hides a fighter on one tier hides them on both, or on neither. | Cheap, and it makes the planet read as a planet. |
+| 4 | **Bloom on the energy only**: a high threshold and a tight halo around beams and auras. Reduce flashing lowers it (reduced is the default look). **Not built, and not in the first slice.** | Today's additive glow meshes, kept on both tiers. Bloom only adds. | Last, and maybe never: bloom is a screen effect and can read as the haze or blur Orb rejected on 2026-10-18, and under the default reduced look little of it shows. After the first slice, a third picture (tight bloom, and a close crop of the beam's edge) goes with the pair, and Orb's eye decides. |
+
+## 2b. Light on the fight: answers to the combined review
+
+The stand-in's eleven points on this plan, then its three cross-plan points. Each is a rule the first slice is built and judged by.
+
+1. **Bloom stays out of the first slice.** It is not built until Orb's eye passes a picture of it (row 4).
+2. **Fog only beyond the fight, and no volumetric fog.**
+   - Height and depth fog start past the far city band. They never lie between the lens and a fighter or over the near city (Orb's close-fog complaint, 2026-10-15).
+   - Dust and smoke are VFX's banded puffs.
+3. **Night has a key light on both tiers. Shade drops a fighter one band at most.**
+   - Night's key is the sky drive's night colour, from the night key's direction, with a floor that never goes dark: on High a second directional light, on Low the fake light with the same floor (today's night lift).
+   - A fighter in a building's shadow or at night drops at most one band, never darker than the Low tier shows them.
+   - Tells and hit flashes are laid on after the light (the hit flash's white is never dimmed, as now), so they read the same in shade.
+4. **A height cue at every hour on High.** The flat shadow under the fighter stays on High at every hour and in shade, beside the cast shadow, with a contrast floor against the ground under it on both tiers. The cast shadow adds; it never replaces.
+5. **Energy light is a capped rim or band on a body, never a wash.**
+   - On a fighter, an energy light adds at most one band, in its colour, on the side facing it.
+   - The body's own palette stays underneath: a red beam never makes a blue fighter look red.
+   - The ground and buildings take the colour in the same capped bands.
+6. **The first-start pick is a suggestion, not a lock** (section 3, Choosing the tier):
+   - a short timed reading, not the adapter type, decides the suggestion, because Apple silicon reports as integrated;
+   - the player can always choose, except where Legal's package lock hides High;
+   - a fallback to Low is told once, in plain words at the screen's edge.
+7. **Motion faults are judged by clips, on both tiers, with pass or fail lines:**
+   - **Crawling shadow edges:** a launch with a zoom. Pass: on frames where neither the caster nor the ground under its shadow moves, the shadow's edge moves by 1 pixel or less while the camera zooms.
+   - **The first-beam hitch:** the first beam after a fresh install (fresh data and an empty shader cache). Pass: no frame over 33 ms from the press to the beam's end, on Orb's PC.
+8. **A light cap per pane, with a rule for who loses theirs, and lights that ease in and out.**
+   - Each pane draws at most 16 energy lights, and at most 1 of them casts a shadow.
+   - The order: the pane's own player's energy first, then their opponent's, then the rest by brightness and nearness to the pane's middle.
+   - A light that loses its place is not dropped: it falls back to the Low tier's tint on the same bands, so it never vanishes.
+   - Every light rises and falls over about 6 ticks (0.1 s), never popping on or off. Hit flashes stay instant: they are not lights.
+   - The case to read: a Pile-On with a crowd throwing blasts.
+9. **The first slice:** a night city beam pair (today against High, both tiers in the gate) plus one day still for tower and fighter shadows (section 6).
+10. **The old PC's step is richness only.** "High, lighter" means fewer shadow splits, a shorter shadow distance and a lower light cap. Never the palette, the bands, the night key, the height cue or the saved aura.
+11. **The sun follows your place on the planet, with an eased turn.**
+    - The sky drive already makes a lap round the planet one day, with the shown place slewed within Art's budget, a place per pane. The sun's direction and colour come from that same place, so flying round the planet turns day into night, and the turn is as slow as the sky's.
+    - In a split, each pane has its own sun.
+
+**The three cross-plan points:**
+
+- **VFX's bands use the shared band function.** VFX's lit dust, rocks and cracks call the band ramp in `color.gdshaderinc` instead of a two-band light of their own, so the scene shows one kind of banding.
+- **Many pieces: VFX's instanced pool, now.** The wreck's pieces, rocks and slabs are VFX's instanced meshes on both tiers. There is no GPU-particle path for them later, so the wreck is built once.
+- **The big slabs and big rocks cast shadows on High.** A piece bigger than a body height casts, up to 24 casters a pane, the biggest and nearest first. Smaller pieces, crowds and trees never cast. On Low no piece casts (richness only, so rule 3 holds).
 
 **Later, not first.**
-- **GPU particles.** Many more debris pieces, for rendering only. A dense debris storm would differ by tier, so the rule "nothing the player needs in one tier only" applies.
+- **Many more pieces: VFX's instanced pool, not GPU particles.** The wreck's pieces, rocks and slabs are VFX's instanced meshes (its second pool), built once for both tiers. There is no later GPU-particle path for them, so the wreck is not built twice. The high tier only lights them and lets the big ones cast (section 2b).
 - **Ambient occlusion in the cities.**
 - **Compute for the ground.** Not first: the low tier keeps the CPU path, so it would be two code paths to keep equal.
 
@@ -48,18 +91,18 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 - Screen-space reflections.
 - Depth of field and motion blur: the taste rules.
 - TAA: it makes each frame depend on the frames before, so the gate's pictures would stop repeating.
+- Volumetric fog: soft by nature, and VFX's banded puffs do the job crisply (the combined review).
 
 ## 3. Cost (estimates, before any measure)
 
 | | Orb's PC (Ryzen 7 9800X3D, RTX 5070 Ti) | The old PC (i5-6600K, GTX 1080) | Integrated (M1, Intel 11th-gen) |
 |---|---|---|---|
-| Tier | High | High, with shadows and fog lower | **Low, always** |
+| Tier suggested at first start | High | High, lighter: richness only (section 2b) | Low suggested; **the player may choose High** |
 | Forward+ itself, same picture | Roughly even on the GPU; its draw path is cheaper on the CPU than Compatibility's GL | Roughly even | n/a |
 | Sun shadow, 2 to 4 splits | GPU about 0.5 to 1.5 ms. CPU: each split draws the casters again, so 200 to 360 draws become about 600 to 1,400 | GPU about 2 to 4 ms; fewer splits | n/a |
 | 20 to 40 unshadowed energy lights | Under 0.5 ms | About 1 ms | n/a |
 | 1 or 2 shadowed energy lights | About 0.5 to 1 ms each | About 1.5 to 3 ms each; maybe none | n/a |
 | Fog (height and depth) | Near free | Near free | n/a |
-| Volumetric fog | About 1 to 2 ms | About 3 to 5 ms; off | n/a |
 | Bloom | About 0.3 to 0.6 ms at 1440p | About 1 ms | n/a |
 | Split screen | Every pane draws its own shadows and effects: **double** the lines above | Double | n/a |
 
@@ -68,9 +111,12 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 - So the city profile (next in my queue) and the shadow casters list belong together. Small things (crowds, trees, debris) should not cast shadows, and far buildings should stop casting past the shadow distance.
 
 **Choosing the tier.**
-- At first start, integrated graphics get low (the engine reports the adapter type) and a dedicated GPU gets high.
-- A settings row changes it at the next start: the renderer is chosen when the program starts (`--rendering-method`, or an override file written next to the program).
-- If Vulkan, D3D12 or Metal fails to start, the engine falls back to Compatibility.
+- **The first-start pick is a suggestion, never a lock.**
+  - The adapter type is only a first guess: every Apple silicon Mac reports as integrated, and some old cards are weaker than new integrated chips.
+  - The suggestion comes from a short timed reading at first start: the same first-start reading and offer as Light setup (`docs/rendering/pending/light-setup/`), one card, one choice.
+  - The settings row always offers both tiers, except where Legal's package lock (below) hides High.
+- The renderer is chosen when the program starts (`--rendering-method`, or an override file written next to the program), so a change applies at the next start, and the row says so.
+- If Vulkan, D3D12 or Metal fails to start, the engine falls back to Compatibility. **The game then tells the player once, in plain words at the screen's edge,** that it is running on Low and why.
 - **The switch is built with its lock from the start** (Legal RL-467 (4)). A package whose High tier has no passing flash reading ships with High unreachable:
   - the settings row hidden;
   - the start choice forced to Low, whatever the GPU;
@@ -107,7 +153,7 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
 - **Flash safety reads the high tier.** Real light and bloom add brightness and lit area.
   - The flash analyser must read the high tier, in both modes (normal and reduced), before any high-tier change ships.
   - The Legal rows (G4, G21) need to name which tier they read.
-- **Repeatable pictures.** In capture: no TAA, volumetric fog's temporal filter off, a fixed time step.
+- **Repeatable pictures.** In capture: no TAA and no other filter that carries frames over, and a fixed time step.
 
 ## 6. Order when building is allowed
 
@@ -118,8 +164,13 @@ Low-tier twin: on every item, the low tier shows the same thing with less in it,
    - `FLAT_LIGHT` from the sun.
    
    The low tier must come out unchanged: the web side-by-side proves it, and the drift check sets its baseline.
-3. **First slice:** the stand-in's night city. One beam and one aura lit, the sun's shadow on fighters and towers, both tiers. One pair of stills goes to Orb (the stand-in's push 6).
-4. Then the energy lights everywhere, fog, and bloom if the stills pass.
+3. **First slice** (section 2b, point 9):
+   - a night city beam pair for Orb: the same beam today and on High, the aura lit, with the night key and the light cap working;
+   - one day still for tower and fighter shadows;
+   - the two clips of section 2b, point 7, as pass or fail lines on both tiers;
+   - every gate picture three ways: reference, high, low.
+4. Then the energy lights everywhere and the far fog.
+5. Bloom only if Orb passes its picture: a third still with the tight bloom and a close crop of the beam's edge, shown after the first slice.
 
 ## 7. The stand-in's seven rules, and how this plan keeps them
 
