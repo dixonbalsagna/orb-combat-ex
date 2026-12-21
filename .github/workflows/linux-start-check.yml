@@ -133,8 +133,9 @@ jobs:
             while [ "$n" -lt 8 ]; do
               out=$("$@" 2>&1) && { printf '%s\n' "$out"; return 0; }
               rc=$?
-              p=$(printf '%s\n' "$out" | sed -n "s/.*Can't find source path \(.*\): No such file or directory.*/\1/p" | tail -n 1)
-              if [ -z "$p" ]; then printf '%s\n' "$out"; return "$rc"; fi
+              line=$(printf '%s\n' "$out" | grep 'find source path' | tail -n 1)
+              p=${line#*source path }; p=${p%%: No such*}
+              if [ -z "$line" ] || [ "$p" = "$line" ] || [ -z "$p" ]; then printf '%s\n' "$out"; echo "helper: no missing folder named in the output (exit $rc, the line seen: ${line:-none})"; return "$rc"; fi
               echo "the container lacks $p, which a NixOS system has: made empty, trying again"
               mkdir -p "$p"; n=$((n + 1))
             done
