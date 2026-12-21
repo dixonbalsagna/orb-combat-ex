@@ -1026,6 +1026,8 @@ func _seen(seed: int, hand: String, where: String, level: String, chance: float,
 			C.x = SimWrap.wrap(P.x + toC * (float(DirData.contact().offset) + 2.8 * DirInterrupt.BH))
 		if t == rel - 1:
 			r2["whole"] = DirBrawl.inPlace(P) or (DirBrawl.exOf(S2) != null and (not DirBrawl.winding(S2, P).is_empty() or DirStick.holding(P)))
+			if hand == "stick" and DirBeamMove.stage(P) < 2:
+				r2["whole"] = false   # (Combat, 2026-12-20: the computer never answers a stick hold below stage 2, by design; a burst of its can hold the hold's clock back, so a try still at stage 1 at the release isn't one it could answer)
 		return [i, null], r)
 	var hurt: float = 0.0
 	var slips: int = 0

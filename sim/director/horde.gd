@@ -794,6 +794,9 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
 	for i in range(T_JP, T_JN):
 		_ts(M, i, 0)
+	for q in range(SimHorde.seats):
+		if _tg(M, F_L0 + q) != 0:
+			_fs(M, F_L0 + q, 0)   # the flurry stops at the break (Game Design, rulings-2026-12-20 section 2): its record clears
 	var s: int = S.fighters.find(A)
 	_ts(M, T_J0, S.tick + 1)
 	_ts(M, T_JA, s + 1)
@@ -1222,7 +1225,8 @@ static func shots(S: SimState) -> void:
 ## lands the first light late and the next right behind it, whatever the player's pace (section 10). A shot has no press here: it counts from when
 ## it lands, as ruled. Fodder are unchanged (flurry.fodder, Game Design's next lever, off); the other seat's lights never count: each body keeps
 ## each seat's last light on it apart (a pack body's own integers, F_L0 + the seat: that light's press tick plus 1; a refill is a fresh body, with
-## none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes.
+## none). Said on the blow's cue (horde_blow "half"); the toughness is all that changes. It stops at the break (rulings-2026-12-20 section 2): a
+## broken body's lights count whole and show no lighter hit, and its record clears when it breaks.
 ## A blow can have more than one press: the kept press is one deep, and each press after it takes its place. So a blow has a first press and a
 ## last one, and the gap counted is from the last light's last press to this one's first: the pause the player really left. (By the first alone, a
 ## press that was replaced would open the gap after it and a masher's next light would count whole; by the last alone, the gap before it.)
@@ -1264,6 +1268,8 @@ static func _pressed(A, first: int, last: int) -> void:
 static func _flurry(S: SimState, A, M, first: int, last: int) -> float:
 	if not _flurryOn() or A == null or A.hd == null or A.hd.kind != 0:
 		return 1.0
+	if broken(M):
+		return 1.0   # the flurry's half is about spending toughness, so it counts only on a body that isn't broken: a juggle's hits spend none (rulings-2026-12-20 section 2)
 	var fl: Dictionary = _c().blow.flurry
 	if M.hd.kind == 1 and not bool(fl.fodder):
 		return 1.0

@@ -93,7 +93,7 @@ func _own() -> void:
 ## written before them, and auto-target off's T47 (PRE_NP): those rows test other features, and say so. Orb's state turns NP on (the trial rows of 20 December); T14
 ## and T16's invariants (no target change unexplained, no hold that goes nowhere) run with it as the state has it, and NP's own rows set
 ## their own. Off in the data as well as by the forces, so a section's own _own() keeps them off. false puts back the data's.
-const PRE_NP: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t15", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t47"]
+const PRE_NP: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t15", "t17", "t18", "t19", "t20", "t21", "t22", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t47"]   # (T23 runs with NP's switches: the flurry stops at the break, rulings-2026-12-20 section 2)
 var npOwn: Dictionary = {}
 
 
@@ -4081,7 +4081,8 @@ func _t23() -> void:
 		var last: Dictionary = {}   # [body, seat] -> the last press tick of that seat's last light on it
 		var hand: Array = [[-1000, -1000], [-1000, -1000]]
 		var kept: Array = [[-1000, -1000], [-1000, -1000]]
-		var r := {"halves": 0, "fodder": 0, "late": 0, "other": 0, "missing": 0, "lights": 0}
+		var r := {"halves": 0, "fodder": 0, "late": 0, "other": 0, "missing": 0, "lights": 0, "brokenHalf": 0, "brokenRec": 0, "broke": 0}
+		var wasBroken: Dictionary = {}   # the bodies broken before this tick's step: a half said on one is the hard row (the light that breaks one may count half)
 		for t in range(5400):
 			for s in range(2 if two else 1):
 				S5.fighters[s].hp = S5.fighters[s].maxhp
@@ -4089,7 +4090,23 @@ func _t23() -> void:
 			var busy: Array = []
 			for s in range(SimHorde.seats):
 				busy.append([S5.fighters[s].hd.at != 0, S5.fighters[s].hd.buf, S5.fighters[s].state == "free"])
+			wasBroken.clear()
+			for q in range(SimHorde.seats, S5.fighters.size()):
+				if S5.fighters[q].hd != null and DirHorde.broken(S5.fighters[q]):
+					wasBroken[S5.fighters[q].get_instance_id()] = true
 			SimCore.step(S5, ins)
+			for e in S5.out.fx:
+				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
+					for q in range(SimHorde.seats, S5.fighters.size()):
+						if String(S5.fighters[q].keys) == String(e.source) and wasBroken.has(S5.fighters[q].get_instance_id()):
+							r.brokenHalf += 1
+			for q in range(SimHorde.seats, S5.fighters.size()):
+				var B5 = S5.fighters[q]
+				if B5.hd != null and DirHorde.broken(B5):
+					if not wasBroken.has(B5.get_instance_id()):
+						r.broke += 1
+					for s2 in range(SimHorde.seats):
+						r.brokenRec += 1 if DirHorde._tg(B5, DirHorde.F_L0 + s2) != 0 else 0
 			for s in range(SimHorde.seats):
 				if ins[s] != null and ins[s].light and busy[s][0] and busy[s][2]:
 					kept[s] = [S5.tick if busy[s][1] != 1 else kept[s][0], S5.tick]
@@ -4100,7 +4117,7 @@ func _t23() -> void:
 				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
 					said[str(int(e.actor)) + "|" + String(e.source)] = int(said.get(str(int(e.actor)) + "|" + String(e.source), 0)) + 1
 			for e in S5.out.fx:
-				var light: bool = (e.type == "damage" and bool(e.number) and String(e.kind) == "light") or (e.type == "shot_hit" and String(e.outcome) == "hit" and String(e.kind) != "charged")
+				var light: bool = (e.type == "damage" and bool(e.number) and (String(e.kind) == "light" or String(e.kind) == "guard")) or (e.type == "shot_hit" and String(e.outcome) == "hit" and String(e.kind) != "charged")   # (a light a bruiser's guard took is a light too, kind "guard": the game counts it in the flurry; the seats press X alone here, so a seat's guarded blow is a light, and a Pile-On blow's damage event carries no weight)
 				if not light:
 					continue
 				var s: int = int(e.attacker) if e.type == "damage" else int(e.actor)
@@ -4144,6 +4161,7 @@ func _t23() -> void:
 	var b: Dictionary = res[1]
 	ok(a.halves > 0 and a.fodder == 0 and a.late == 0 and a.other == 0 and a.missing == 0, "T23 seeded, one masher (X every 8): %d of %d lights half; hard rows: fodder half %d, half past %d ticks between presses %d, half from the other seat %d (all 0); halves missed %d" % [a.halves, a.lights, a.fodder, win, a.late, a.other, a.missing])
 	ok(b.lights > 0 and b.halves == 0, "T23 seeded, two seats each X every 15, 7 apart: %d lights, %d half (0: a steady pace never counts half, and the other seat's lights never do)" % [b.lights, b.halves])
+	ok(a.brokenHalf + b.brokenHalf == 0 and a.brokenRec + b.brokenRec == 0, "T23 seeded (rulings-2026-12-20 section 2, the flurry stops at the break): half cues on broken bodies %d, flurry records on broken bodies %d (both 0); breaks seen %d%s" % [a.brokenHalf + b.brokenHalf, a.brokenRec + b.brokenRec, a.broke + b.broke, "" if SimJuggle.enabled() else " (the juggle is off in this state: none to see)"])
 
 
 ## Seat s's horde_blow cues with this text in events.
