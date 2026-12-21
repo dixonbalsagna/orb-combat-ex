@@ -395,7 +395,7 @@ func _stick(dev: int, x: float) -> void:
 ## meeting the first in the air). The stick is the pad's, read on the screen: each fighter's push toward the rival starts as the world's way and turns over once if the
 ## game reads it as away (its hold not taken two ticks in), then holds. Nothing for the first 90 ticks (a clip's first 60 frames count no
 ## change); then every 250 ticks the shooter and the answer, the shooter taking turns; the last 70 of each they walk apart if near, so the
-## next is from range. The same in render/tools/flash_capture.gd.
+## next is from range. The same in tools/flash/flash_worst.gd.
 func _clash(t: int, S: SimState) -> void:
 	for f in S.fighters:
 		f.ki = 100.0
@@ -477,13 +477,7 @@ func drive(sc: String, t: int, S: SimState) -> void:
 		"clashcity":    # the clash, started beside the tallest tower
 			if t == 0:
 				_to_the_city(S)
-			_walk(S, 1500.0)
-			for f in S.fighters:
-				f.ki = 100.0
-			_btn(0, "rt", true)
-			_btn(1, "rt", true)
-			_btn(0, "east", t % 30 < 12)
-			_btn(1, "east", t % 30 < 12)
+			_clash(t, S)   # the clash's own staging (the stick's beam held to its top and its answer; RT + B is the plain B since sig-off-face)
 		"signaturedummy":    # player one fires the signature on a cycle at the idle dummy, beside the tallest tower
 			if t == 0:
 				_to_the_city(S)
@@ -531,13 +525,25 @@ func _mash(t: int, S: SimState) -> void:
 	_btn(1, "north", t % 41 < 2)
 
 
-## Player one firing the signature on a cycle.
+## P1 fires the signature on a cycle against the AI. Since sig-off-face (RT + B is the plain B) the signature is the stick's beam held to its top, as in
+## _clash: RB and the right stick toward the rival, held for the top stage's ticks and a little more (the push turns over once if the game reads it as
+## away, three ticks lost), then let go. From tick 20, every 150 ticks, so the first beam's outcome is inside the signature window (ticks 61 to 180);
+## the light tapped in the rest of each. The same in render/tools/flash_capture.gd and tools/flash/flash_worst.gd.
 func _signature(t: int, S: SimState) -> void:
 	_walk(S, 1800.0)
-	S.fighters[0].ki = 100.0
-	_btn(0, "rt", t % 90 < 60)
-	_btn(0, "east", t % 90 > 2 and t % 90 < 14)
-	_btn(0, "west", t % 90 > 40 and _tap(t, 6, 0))
+	var f = S.fighters[0]
+	f.ki = 100.0
+	var u: int = (t - 20) % 150
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[maxi(1, DirBeamMove.stageCount(f)) - 1]) + 6
+	var holding: bool = t >= 20 and u < hold
+	if not _held.has("0:sign"):
+		_held["0:sign"] = 1.0
+	if holding and u == 2 and DirStick._g(f, DirStick.ST_ON) == 0:
+		_held["0:sign"] = -float(_held["0:sign"])   # read as away: the screen's right is the other way for this fighter
+		holding = false   # (a tick let go, then pushed again)
+	_btn(0, "rb", holding)
+	_rstick(0, signf(SimWrap.sdx(f.x, S.fighters[1].x)) * float(_held["0:sign"]) if holding else 0.0)
+	_btn(0, "west", t >= 20 and u >= hold + 40 and _tap(t, 6, 0))
 
 
 ## Player one sprints.

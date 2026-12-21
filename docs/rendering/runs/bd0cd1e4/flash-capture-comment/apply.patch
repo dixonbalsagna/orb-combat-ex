@@ -1,0 +1,13 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index f2fd280..44660df 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -395,7 +395,7 @@ func _stick(dev: int, x: float) -> void:
+ ## meeting the first in the air). The stick is the pad's, read on the screen: each fighter's push toward the rival starts as the world's way and turns over once if the
+ ## game reads it as away (its hold not taken two ticks in), then holds. Nothing for the first 90 ticks (a clip's first 60 frames count no
+ ## change); then every 250 ticks the shooter and the answer, the shooter taking turns; the last 70 of each they walk apart if near, so the
+-## next is from range. The same in render/tools/flash_capture.gd.
++## next is from range. The same in tools/flash/flash_worst.gd.
+ func _clash(t: int, S: SimState) -> void:
+ 	for f in S.fighters:
+ 		f.ki = 100.0
