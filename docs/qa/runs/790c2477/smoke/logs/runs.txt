@@ -1,0 +1,13 @@
+run lan exit=0 wall=35s at 07:47
+run big exit=0 wall=80s at 07:48
+run dials exit=0 wall=49s at 07:49
+run solo exit=0 wall=308s at 07:52
+run join1 exit=0 wall=67s at 07:53
+run duel exit=0 wall=382s at 07:53
+run quick1 exit=0 wall=35s at 07:53
+run again1 exit=0 wall=54s at 07:54
+run logs exit=0 wall=49s at 07:54
+run again2 exit=0 wall=48s at 07:54
+run two exit=0 wall=534s at 07:58
+run big2 exit=0 wall=73s at 08:01
+run big3 exit=0 wall=71s at 08:02
