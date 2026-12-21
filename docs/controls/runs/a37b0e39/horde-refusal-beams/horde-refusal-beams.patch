@@ -1,0 +1,37 @@
+diff --git a/sim/input/test/horde_refusals_test.gd b/sim/input/test/horde_refusals_test.gd
+index bc9ee66fe..ecfbb4b57 100644
+--- a/sim/input/test/horde_refusals_test.gd
++++ b/sim/input/test/horde_refusals_test.gd
+@@ -32,7 +32,9 @@ func _init() -> void:
+ 	_refusals()
+ 	_reads()
+ 	_gates()
+-	_end_to_end()
++	_end_to_end(0)   # Pile-On beams off (horde.json beams.enabled, forced here so the row reads the same in either state): the stick's beam is refused
++	_end_to_end(1)   # Pile-On beams on: the stick's beam is let through, so no horde_sig refusal comes from the stick; the grab is refused all the same
++	DirHorde.setBeamsForce(-1)
+ 	print("horde_refusals_test: %d checks, %d failed" % [checks, fails])
+ 	quit(1 if fails > 0 else 0)
+ 
+@@ -113,7 +115,8 @@ func _gates() -> void:
+ 
+ 
+ ## A real horde match: a stick beam pushed with the signature held, the signature and the grab pressed, then each cue the director sent read through the mapping.
+-func _end_to_end() -> void:
++func _end_to_end(beams: int) -> void:
++	DirHorde.setBeamsForce(beams)
+ 	var S := SimCore.createSim()
+ 	var su: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true]}
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, su)
+@@ -165,6 +168,9 @@ func _end_to_end() -> void:
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 	print("  e2e cues seen: ", str(seen), " knocks: ", str(knocks))
+-	ok(int(seen["press_sig"]) + int(seen["stick_sig"]) > 0 and int(knocks["sig"]) > 0, "e2e: the stick's beam, pushed in a horde match, is refused and knocked (horde_sig)")
+-	ok(int(seen["press_grab"]) > 0 and int(knocks["grab"]) > 0, "e2e: the grab, pressed in a horde match, is refused and knocked (horde_grab)")
++	if beams == 0:
++		ok(int(seen["press_sig"]) + int(seen["stick_sig"]) > 0 and int(knocks["sig"]) > 0, "e2e: the stick's beam, pushed in a horde match with Pile-On beams off, is refused and knocked (horde_sig)")
++	elif DirBeamSpace.on():
++		ok(int(seen["stick_sig"]) == 0, "e2e: with Pile-On beams on, the stick's beam is not refused (no horde_sig from the stick): %s" % str(seen))
++	ok(int(seen["press_grab"]) > 0 and int(knocks["grab"]) > 0, "e2e: the grab, pressed in a horde match (beams %d), is refused and knocked (horde_grab)" % beams)
+ 	SimCore.dispose(S)
