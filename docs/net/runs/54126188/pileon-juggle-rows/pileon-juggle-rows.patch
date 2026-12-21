@@ -1,0 +1,166 @@
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -85,12 +85,18 @@
+ ## network checks' bots (NetBot, its trial presses on, brawling near the start), with every trial switch on, the Pile-On only ones too (the kept
+ ## target, the roof send, the pack landing, the fall flight). On lan and p120: both PCs play the
+ ## Pile-On, at least 1,200 ticks, the digests match at every checkpoint and so does the full SimHash at every checkpoint both PCs hold; on
+-## lan, kept-target changes, ballistic shots, roof sends into a house, felled bodies' landings and felled bodies flying on outside their
+-## places happened, and on p120 a flying body crossed a rollback (NetTrial.Flights). With the roof send, the pack landing, then the fall flight
++## lan, kept-target changes, ballistic shots, felled bodies' landings and felled bodies flying on outside their places happened, and on p120 a
++## flying body crossed a rollback (NetTrial.Flights). Orb's state has the juggle on (pile_juggle): a body a heavy fells is broken open and
++## juggled (DirHorde._break), so a roof send comes only from a heavy break whose launch picks ROOF SMASH, and the pack landing (WorldBrunt.packScope,
++## a felled body in phase 6) never acts on a juggled body (phase 8). So the same Pile-On is played once more on lan with the juggle off by the
++## host's setup (PILE_ON_NO_JUGGLE, which the joiner adopts): the PCs agree as above, and every kind of NetTrial.NEEDS_PILE_ON happened, roof sends
++## into a house among them; each run says whether its match had the juggle (S.jugOn). With the roof send, the pack landing, then the fall flight
+ ## off on the second PC from the start (a build without that trial row), the hello is refused on UI's "files" card and no match starts: the first
+ ## two are part of World's data hash, the fall flight of horde.json's, which a Pile-On's data hash folds. --negative-control: with the kept target
+ ## off on the second PC alone (its ticks run with the data's switch off, as a PC whose build differs), then the ballistic shots, then the roof send,
+-## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES).
++## the pack landing and the fall flight once the match is running, the row must find the PCs out of step (in PILE_ON_CONTROL_FRAMES). The pack landing
++## and the fall flight are played with the juggle off by the setup: the pack landing never acts on a juggled body, and the fall flight's test lever
++## (DirHorde.noCarryForTests) holds the carry at a fall (DirHorde._fell), not the one at a juggle's break.
+ ## The far flat out (Encounter's DirHorde.circlePush): the same Pile-On with the bots flying flat out away from the pack twice (NetBot.roam), on lan and
+ ## p120: the digests and the full SimHash match at every checkpoint, and a circling body was beyond play.farBh (so the switch acted). --negative-control:
+ ## with it off on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
+@@ -105,6 +111,8 @@
+ const PILE_ON_FRAMES: int = 1320  # 1,200 ticks of play and the hello's frames before them
+ const PILE_ON_CONTROL_FRAMES: int = 360   # the control's: its breaks put the PCs out of step well before the end
+ const PILE_ON_BREAK_FROM: int = 60        # the frame the control turns the last three switches off at: past the hello, which refuses them off from the start
++const PILE_ON_NO_JUGGLE: Dictionary = {"juggle": false}   # the host's setup keys for the rows played with the juggle off (SimJuggle.onFor reads the setup's "juggle" first)
++const PILE_ON_JUGGLE_RARE: Array = ["roofs", "roofHits"]  # NEEDS_PILE_ON kinds the juggle-on lan run may lack (a heavy break's launch rarely picks ROOF SMASH); the juggle-off run must have them
+ const FAR_ROAM: Array = [[200, 440], [700, 940]]   # the far flat out rows: the bots' flights away, 4 s each, in their own ticks (NetBot.roam)
+ const FAR_FRAMES: int = 1100              # ... the rows' frames: both flights and the pack's return after the second
+ const FAR_CONTROL_FRAMES: int = FAR_FRAMES   # ... the control's: both flights, as the rows (with the eased entrance on, the first flight alone left no body
+@@ -1554,13 +1562,15 @@
+ 	return out
+ 
+ 
+-## A Pile-On for two with Orb's trial switches on (the caller turns them on): the host offers NetTrial.pileOnSetup() at PILE_ON_SEED, the
+-## joiner adopts it, the bots play both seats, `frames` frames. No scripted hit-stops (pure): the match as it plays. A report it saves goes
+-## in the run's own data folder.
+-func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES) -> Dictionary:
++## A Pile-On for two with Orb's trial switches on (the caller turns them on): the host offers NetTrial.pileOnSetup() at PILE_ON_SEED, with the
++## keys of `su` over it (PILE_ON_NO_JUGGLE), the joiner adopts it, the bots play both seats, `frames` frames. No scripted hit-stops (pure): the
++## match as it plays. A report it saves goes in the run's own data folder.
++func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES, su: Dictionary = {}) -> Dictionary:
+ 	var keepT: int = ticks
+ 	ticks = frames
+-	var o: Dictionary = {"offer": {"seed": PILE_ON_SEED, "setup": NetTrial.pileOnSetup()}, "bots": PILE_ON_SEED, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
++	var setup: Dictionary = NetTrial.pileOnSetup()
++	setup.merge(su, true)
++	var o: Dictionary = {"offer": {"seed": PILE_ON_SEED, "setup": setup}, "bots": PILE_ON_SEED, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
+ 		"saveDir": OS.get_user_data_dir().path_join("lan_check_pileon")}
+ 	o.merge(more, true)
+ 	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, o)
+@@ -1597,8 +1607,10 @@
+ 	NetBot.trial = true
+ 	NetBot.brawler = true
+ 	print("  Pile-On " + NetTrial.line(true))
+-	for pname in ["lan", "p120"]:
+-		var r := _pileOnRun(pname)
++	for run in [["lan", {}], ["p120", {}], ["lan", PILE_ON_NO_JUGGLE]]:
++		var su: Dictionary = run[1]
++		var pname: String = run[0] + (" (the juggle off by the setup)" if su.has("juggle") else "")
++		var r := _pileOnRun(run[0], {}, PILE_ON_FRAMES, su)
+ 		var a: NetLan = r.lans[0]
+ 		var b: NetLan = r.lans[1]
+ 		var sa: NetSession = a.net.session
+@@ -1611,16 +1623,18 @@
+ 		ok(sa != null and sb != null and b.net.hs.adopted and b.net.hs.matchKey == a.net.hs.matchKey and Sa.hordeOn and Sb.hordeOn and Sa.fighters[0].ai == null and Sa.fighters[1].ai == null and Sb.fighters[1].ai == null,
+ 			"%s, Pile-On trial: the joiner built the host's Pile-On (its match key), both seats people (horde %s and %s)" % [pname, Sa.hordeOn, Sb.hordeOn])
+ 		ok(mini(fa, fb) >= 1200, "%s, Pile-On trial: both PCs played at least 1,200 ticks (%d and %d)" % [pname, fa, fb])
++		var jug: bool = not su.has("juggle")   # Orb's state has it on
++		ok(Sa.jugOn == jug and Sb.jugOn == jug, "%s, Pile-On trial: both PCs' matches have the juggle %s (%s and %s)" % [pname, "on" if jug else "off", Sa.jugOn, Sb.jugOn])
+ 		ok(sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched >= 15 and hz[0] >= 15 and hz[1] == 0,
+ 			"%s, Pile-On trial: the PCs agree (digests matched at %d checkpoints; the full SimHash the same at %d, not at %d)" % [pname, sa.checksMatched if sa != null else -1, hz[0], hz[1]])
+-		if pname == "lan":   # p120's predictions hold some presses back past a frozen tick, so its events are read, not required
+-			var miss: Array = NetTrial.missing(r.tally, true)
+-			ok(miss.is_empty(), "lan, Pile-On trial: every kind of NetTrial.NEEDS_PILE_ON happened (none of %s)" % ", ".join(miss))
++		if run[0] == "lan":   # p120's predictions hold some presses back past a frozen tick, so its events are read, not required
++			var miss: Array = NetTrial.missing(r.tally, true).filter(func(k): return not (jug and PILE_ON_JUGGLE_RARE.has(k)))
++			ok(miss.is_empty(), "%s, Pile-On trial: every kind of NetTrial.NEEDS_PILE_ON happened%s (none of %s)" % [pname, " but %s" % ", ".join(PILE_ON_JUGGLE_RARE) if jug else "", ", ".join(miss)])
+ 		else:
+ 			ok(r.flights[0].crossed + r.flights[1].crossed >= 1, "%s, Pile-On trial: a flying body crossed a rollback (%d and %d rollbacks, none through a flight)" % [pname, r.flights[0].rollbacks, r.flights[1].rollbacks])
+ 			ok(r.flights[0].eased + r.flights[1].eased >= 1, "%s, Pile-On trial: a rollback restored a body in its eased entrance (%d and %d rollbacks, none in one)" % [pname, r.flights[0].rollbacks, r.flights[1].rollbacks])
+ 			print("  %-5s Pile-On trial: %d and %d rollbacks restored a body in its eased entrance" % [pname, r.flights[0].eased, r.flights[1].eased])
+-		print("  %-5s Pile-On trial: ticks %d and %d, wave %d, felled %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d, a flying body through %d and %d of them; %s" % [pname, fa, fb,
++		print("  %s Pile-On trial: ticks %d and %d, wave %d, felled %d, digests matched %d, full SimHash %d the same and %d not, rollbacks %d and %d, a flying body through %d and %d of them; %s" % [pname, fa, fb,
+ 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, r.flights[0].crossed, r.flights[1].crossed,
+ 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
+ 		_close(r)
+@@ -1637,16 +1651,17 @@
+ 	NetTrial.apply(false, true)
+ 
+ 
+-## The Pile-On trial switches a build carries in its data hash: [name, off, on, and off and on for a match already running]. The fall flight is copied
+-## into each match as it starts, so a running one is turned off at its one use (DirHorde.noCarryForTests: a felled body stays in its place).
++## The Pile-On trial switches a build carries in its data hash: [name, off, on, and off and on for a match already running, the setup keys the
++## control plays that with]. The fall flight is copied into each match as it starts, so a running one is turned off at the fall (DirHorde.noCarryForTests:
++## a felled body stays in its place), with the juggle off: the carry at a juggle's break doesn't read the lever. The pack landing acts on no juggled body.
+ static func _buildSwitches() -> Array:
+ 	var roof: Array = [func() -> void: WorldBrunt.setRoof(false), func() -> void: WorldBrunt.setRoof(true)]
+ 	var land: Array = [func() -> void: WorldBrunt.setPackLand(false), func() -> void: WorldBrunt.setPackLand(true)]
+ 	return [
+-		["the roof send", roof[0], roof[1], roof[0], roof[1]],
+-		["the pack landing", land[0], land[1], land[0], land[1]],
++		["the roof send", roof[0], roof[1], roof[0], roof[1], {}],
++		["the pack landing", land[0], land[1], land[0], land[1], PILE_ON_NO_JUGGLE],
+ 		["the fall flight", func() -> void: NetTrial.fallFlight(false), func() -> void: NetTrial.fallFlight(true),
+-			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false]]
++			func() -> void: DirHorde.noCarryForTests = true, func() -> void: DirHorde.noCarryForTests = false, PILE_ON_NO_JUGGLE]]
+ 
+ 
+ ## The far flat out over the link (Encounter's DirHorde.circlePush, data/fight/horde.json play.farFlatOut): the Pile-On trial with the bots flying flat out away
+@@ -1688,22 +1703,22 @@
+ 	NetBot.trial = true
+ 	NetBot.brawler = true
+ 	NetLan.desyncSaves = false
+-	var rows: Array = [
+-		["the kept target", func() -> void: DirInterrupt.data().target.enabled = false, func() -> void: DirInterrupt.data().target.enabled = true],
+-		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1]]
++	var rows: Array = [   # [name, off, on, from, the bots' flights away, the setup keys]
++		["the kept target", func() -> void: DirInterrupt.data().target.enabled = false, func() -> void: DirInterrupt.data().target.enabled = true, 0, [], {}],
++		["the ballistic shots", func() -> void: SimShots.ballisticOverride = 0, func() -> void: SimShots.ballisticOverride = 1, 0, [], {}]]
+ 	for row in _buildSwitches():
+-		rows.append([row[0], row[3], row[4], PILE_ON_BREAK_FROM])
+-	rows.append(["the far flat out", func() -> void: SimHorde.data().play["farFlatOut"] = false, func() -> void: SimHorde.data().play["farFlatOut"] = true, PILE_ON_BREAK_FROM, FAR_ROAM])
+-	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM])
++		rows.append([row[0], row[3], row[4], PILE_ON_BREAK_FROM, [], row[5]])
++	rows.append(["the far flat out", func() -> void: SimHorde.data().play["farFlatOut"] = false, func() -> void: SimHorde.data().play["farFlatOut"] = true, PILE_ON_BREAK_FROM, FAR_ROAM, {}])
++	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM, [], {}])
+ 	for row in rows:
+-		NetBot.roam = row[4] if row.size() > 4 else []
+-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3] if row.size() > 3 else 0}}, FAR_CONTROL_FRAMES if row.size() > 4 else PILE_ON_CONTROL_FRAMES)
++		NetBot.roam = row[4]
++		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_CONTROL_FRAMES, row[5])
+ 		NetBot.roam = []
+ 		var sa: NetSession = r.lans[0].net.session
+ 		var sb: NetSession = r.lans[1].net.session
+ 		var hz: Array = _fullHashes(sa, sb)
+ 		var at: Array = [int(sa.desync.get("tick", -1)) if sa != null else -1, int(sb.desync.get("tick", -1)) if sb != null else -1]
+-		print("control, Pile-On trial with %s off on the second PC alone: out of step found at ticks %d and %d (-1: not found); full SimHash %d the same, %d not; the first PC's %s" % [row[0], at[0], at[1], hz[0], hz[1],
++		print("control, Pile-On trial%s with %s off on the second PC alone: out of step found at ticks %d and %d (-1: not found); full SimHash %d the same, %d not; the first PC's %s" % [" (the juggle off by the setup)" if row[5].has("juggle") else "", row[0], at[0], at[1], hz[0], hz[1],
+ 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
+ 		ok(sa != null and sb != null and (at[0] >= 0 or at[1] >= 0 or hz[1] > 0), "with %s off on one PC, the Pile-On trial row must find the PCs out of step" % row[0])
+ 		_close(r)
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -53,11 +53,14 @@
+ - **What passes, on lan and p120:**
+   - both PCs play the Pile-On, at least 1,200 ticks;
+   - the digests match at every checkpoint, and so does the full `SimHash` at every checkpoint both PCs hold;
+-  - on lan, every kind the trial needs happened, and on p120 a flying body crossed a rollback and a rollback restored an eased entrance;
++  - both PCs' matches have the juggle on (`S.jugOn`), as Orb's state has it;
++  - on lan, every kind the trial needs happened except roof sends, and on p120 a flying body crossed a rollback and a rollback restored an eased entrance;
+   - on lan, a PC whose build has the roof send, the pack landing, the fall flight, the far flat out or the eased entrance off is refused at the hello with the "files" reason (UI's card), and no match starts.
++- **With the juggle off (2026-12-21).** The six Pile-On rows put the juggle on in Orb's state (`pile_juggle`). A body a heavy fells is then broken open and juggled (`DirHorde._break`), not sent by the fall. So a roof send comes only from a heavy break whose launch picks ROOF SMASH: none in lan's 1,200 ticks at seed 2, four on p120. The pack landing (`WorldBrunt.packScope`) reads only a felled body in phase 6, so it never acts on a juggled body (phase 8). The same Pile-On is therefore played once more on lan with `"juggle": false` in the host's setup, which the joiner adopts (`PILE_ON_NO_JUGGLE`). Both PCs' matches must have the juggle off, the PCs must agree as above, and every kind the trial needs must happen, roof sends into a house among them.
+ - **The negative control.** One switch at a time is off on the second PC alone: its ticks run with the switch off, like a PC whose build differs. Each time, the PCs must be found out of step within 360 frames.
+   - The kept target and the ballistic shots are off from the start. In this process they are forced without changing the data's text, so the hello can't tell.
+-  - The roof send, the pack landing, the fall flight, the far flat out and the eased entrance go off at frame 60, once the match is running (the far flat out's row has the bots fly off and runs as long as its own rows, 1,100 frames: with the eased entrance on, the first flight alone left no body far enough behind). Off from the start, the hello refuses them. A running match keeps its own copy of the fall flight's switch, so that one is turned off at its one use: a felled body stays in its place (`DirHorde.noCarryForTests`).
++  - The roof send, the pack landing, the fall flight, the far flat out and the eased entrance go off at frame 60, once the match is running (the far flat out's row has the bots fly off and runs as long as its own rows, 1,100 frames: with the eased entrance on, the first flight alone left no body far enough behind). Off from the start, the hello refuses them. A running match keeps its own copy of the fall flight's switch, so that one is turned off at the fall: a felled body stays in its place (`DirHorde.noCarryForTests`).
++  - The pack landing's and the fall flight's rows play with the juggle off, as above. The pack landing acts on no juggled body, and `noCarryForTests` holds the carry at a fall (`DirHorde._fell`), not the one at a juggle's break. With the juggle on, neither row put the PCs out of step (CI on 2fd696494).
+ 
+ **rollback_check --setup=pileon** plays seed 2 for 1,200 ticks on lan and p120, and compares every confirmed tick with the straight run.
+ 
