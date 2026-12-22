@@ -58,7 +58,7 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 
 Orb: fighters should "unleash more environment destruction as they power up through transformations".
 
-By size, only partly. A tier-4 crater is 2.7 times as wide as a tier-1 one, but the tier-1 full hit is already 7 bh across, almost half of a close picture. Two answers:
+By size, only partly. A tier-4 crater is 2.7 times as wide as a tier-1 one, but the tier-1 full hit is already 7 bh across, two thirds of the picture in a close brawl (10.5 wide, measured). Two answers:
 
 1. **Growth in kind (ruled).** Each tier unlocks a new thing the ground does (§1.3). This carries the escalation even where sizes look alike.
 2. **A smaller tier 1 (to try).** The crater's radius takes a share by tier: **0.7, 0.8, 0.9, 1**. A full hit then goes 2.5, 3.9, 6.1, 9.5 bh: nearly four times from first tier to last. Only the hole changes; speed, distance and damage don't. Show Orb both, side by side, in the joined toy. Soil's narrower holes already leave tier 1 more room, so this matters less than it did.
@@ -130,7 +130,7 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 
 **The edge test, for every ground.** A fighter stands in the middle of their own full-power hole with the rival close by, 3 bh away, in one shared picture. **Is the hole's edge in the picture on the rival's side?** One edge is enough.
 
-How far the picture reaches that way, at tier 3 (Camera, by sums from its code; real widths come later): **about 10 bh in a close duel,** and about 7 the other way, because the picture is centred between the two fighters. It's 15 bh wide in a close duel at tier 1, 17 at tier 3, and 17 to 23 in Pile-On.
+How far the picture reaches that way, with the rival 3 bh off or more: **about 10 bh in a duel at tier 3,** and about 7 the other way, because the picture is centred between the two fighters. In Pile-On on your own PC it's about 10 too. Camera's sums, and its readings from played matches agree ([broken-ground.md](../camera/broken-ground.md), 22 December; tier 3 not measured). Closer than 3 bh the picture is much tighter: see the inside test below.
 
 | | Tiers 1 to 3 | Tier 4 |
 | :--- | :--- | :--- |
@@ -138,8 +138,15 @@ How far the picture reaches that way, at tier 3 (Camera, by sums from its code; 
 | Rock, street, frozen soil, cooled lava | Pass (up to 8.9) | **May fail** (10 to 12). A stepped wall 4 bh tall stands behind the fighter |
 
 - **Only hard ground at tier 4 may fail,** because its stepped wall shows the hole by itself. A signature may too, on any ground: it's rare, and 3 to 6 deep.
-- **Camera's recorded widths come next.** If the picture turns out to reach clearly further than 10 at tier 4, soil and snow may go back up a little.
+- **Measured, and the sizes stay.** The picture doesn't reach further than 10 at tier 4, so soil and snow don't go back up.
 - **A split screen is left out of the test.** Each half is only 10 to 12 wide, so no tier-3 hole would pass.
+
+**The inside test, for a close brawl (new, 22 December).** A duel spends most of its time closer than 3 bh. There the picture shows only 5.6 bh of ground toward the rival at tier 1 and 6.8 at tier 4, and 4.8 and 6.0 the other way. So from tier 3 a full hit is wider than the picture, and **that stays:** a hole bigger than the brawl is what power should look like, and the picture opens up again as they part. But the hole then has to show from the inside:
+- **The ground starts to rise within 4.5 bh of the middle, on every ground at every tier,** by a slope or by its lowest ledge. Then some of it shows on both sides of the fighters.
+- **Soil does already** (3.5 at tier 4), and sand just does (4.5).
+- **Rock, street, frozen soil and lava:** the lowest ledge stands there. The page only said the floor is at least 3 bh across, so a tier-4 hole could have had 6 bh of flat floor each way.
+- **Mud:** the edge of its standing water lies within 4.5, since that's all that shows it.
+- **The far wall, behind the fighters, does the rest:** its layers, and a lit edge along its top. It's there however tight the picture is.
 
 **Orb's ramp has to survive the edge.** By World's record of Orb's brief, a fighter who skids up the side of a crater like a ramp leaves the lip and flies on ([ground-contact.md](../world/ground-contact.md)). Today the game stops a skidding body at anything steeper than 45°, measured over one step of its slide, so soil's edge would turn every ramp into a wall. Measured **over two body heights** instead, every edge in the table stays under 45° and the body tears through it and flies on. Rock's ledges need the same. **Until that is in, the edge belongs in the toy and in pictures, not in the game.**
 
@@ -481,7 +488,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 33 | A full-power smash at a low tower 40 bh away, at each tier | Stands at tiers 1 and 2, breaks at 3 and 4 |
 | 34 | A full hit on soil at each tier, a still from the fight's own camera, shown for a second | At least 9 of 10 say "a hole", and tell it from rock |
 | 35 | Bodies skidding up a crater's side, soil and rock, before and after the edge | As many fly off the lip as today, within a tenth |
-| 36 | The edge test: a full hit on every ground at every tier, fighter in the middle, rival 3 bh away, no split | The edge on the rival's side in the picture, everywhere except where §1.4 lets it fail |
+| 36 | The edge test: a full hit on every ground at every tier, fighter in the middle, rival 3 bh away, no split. Then the inside test: the same holes, rival 1 bh away | The edge on the rival's side in the picture, everywhere except where §1.4 lets it fail. Then: rising ground (on mud, the water's edge) in the picture on both sides, and the hole told from flat ground in a still without a label |
 | 37 | Sand's walls one second after the hit | At 30° or less, and still from then on until something hits them |
 | 38 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
 
