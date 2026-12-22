@@ -4,19 +4,45 @@ extends SceneTree
 ##   copy into a tree's sim/director/tools/, set that tree to Orb's state, then:
 ##   godot --headless --path . --script res://sim/director/tools/first_throw.gd -- [--planets=1,2] [--tiers=1,2,3,4] [--trace=1] [--intro=skip|play|flat] [--off=N]
 ## --intro: skip, the entrance's end state as the game leaves it (the default); play, the entrance played out as the game does; flat, no entrance and no craters. --off: the rival stands this many bh further from the thrower's own start than the match puts them.
+## --dish=R,D,K,ramp (needs SimIntro.dishShape, a scratch line: docs/combat/the-throw.md section 9): the entrance craters as dishes R units across the radius and D deep, their rim K of the depth high; ramp 0 takes them off the
+## list the lip rule reads (leave.rimLift), so they are ground like any other. --energy=E: today's bowl at that energy.
 ## The trench is read from the planet's store of marks at the planet points the body passed, never at strip x: the ring may turn during a throw (World's finding, the same day).
 
 const BH: float = 75.0
 
 
+var dish: PackedFloat64Array = PackedFloat64Array()
+
+
 func _init() -> void:
 	var tiers: PackedStringArray = _arg("tiers", "1,2,3,4").split(",")
-	for p in _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(","):
-		for side in ["on", "back"]:
-			for t in tiers:
-				print("T " + JSON.stringify(_one(int(p), side, int(t))))
+	for want in _arg("dish", "").split("/"):   # several dishes in one run: a/b/c
+		dish = PackedFloat64Array() if want == "" else PackedFloat64Array(Array(want.split(",")).map(func(v): return float(v)))
+		for p in _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(","):
+			for side in ["on", "back"]:
+				for t in tiers:
+					var o: Dictionary = _one(int(p), side, int(t))
+					o["dish"] = want
+					print("T " + JSON.stringify(o))
 	print("FIRST THROW: done")
 	quit(0)
+
+
+## The entrance craters this run asks for, set on the sim's own statics (loaded first, so the file's numbers don't come back over them).
+func _entrance() -> void:
+	SimIntro._ensure()
+	if _arg("energy", "") != "":
+		SimIntro.craterE = float(_arg("energy", "1.5"))
+	if dish.is_empty():
+		return
+	var e: float = pow(dish[0] / WorldCrater.R_BASE, 2.0)
+	var today: float = dish[0] * WorldCrater.DEPTH_RATIO   # a bowl of this radius as the game digs it: its depth and its rim
+	var t: float = clampf((e - WorldCrater.RIM_E_LOW) / (WorldCrater.RIM_E_HIGH - WorldCrater.RIM_E_LOW), 0.0, 1.0)
+	var rim: float = minf(today * lerpf(WorldCrater.RIM_VOL_LOW, WorldCrater.RIM_VOL_HIGH, t * t * (3.0 - 2.0 * t)) * WorldCrater.RIM_H_PER_VOL, WorldCrater.RIM_DEPTH_MAX * today)
+	SimIntro.craterE = e
+	var sc: GDScript = load("res://sim/core/intro.gd")
+	sc.set("dishShape", PackedFloat64Array([1.0, dish[1] / today, dish[2] * dish[1] / rim, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]))
+	assert(sc.get("dishShape") != null, "this tree has no SimIntro.dishShape")
 
 
 func _arg(name_: String, d: String) -> String:
@@ -64,7 +90,13 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 	if not st.is_empty():
 		su["arena"] = st.arena
 	var S: SimState = SimCore.createSim()
+	_entrance()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	var dug: Array = []
+	for c in S.craters:
+		dug.append([snappedf(c.r, 1.0), snappedf(c.depth, 0.1), snappedf(c.rim, 0.1)])
+	if dish.size() > 3 and dish[3] == 0.0:
+		S.craters.clear()
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:
@@ -87,7 +119,7 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 	A.y = WorldTerrain.groundY(S, A.x, A.z)
 	D.y = WorldTerrain.groundY(S, D.x, D.z)
 	var r: Dictionary = {"planet": planet, "start": "none" if st.is_empty() else ("two" if st.two else "one"), "side": side, "tier": tier, "gap": snappedf(gap, 0.1), "fam": "", "plan": "", "how": "", "v": 0.0, "len": 0.0, "bounces": 0,
-		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "causes": {}}
+		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "dug": dug, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "causes": {}}
 	for _k in range(10):
 		SimCore.step(S, [none, none])
 		S.out.fx.clear(); S.out.feed.clear()

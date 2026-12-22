@@ -233,3 +233,35 @@ Logs: `runs/the-throw/2026-12-22-count-full-stack.txt` and `2026-12-22-lengths-f
 **The ring turns during many throws:** by 5° or more in 41 of the 96 slides, up to 24°. The cause is always the brawl's own turn, which starts before the send and carries on under the slide. It never happens at tier 1. The hold turns it too, by 4 to 11° in 38 of the 48 throws at tiers 3 and 4, so the body doesn't go down quite the line World picked.
 
 Logs: `runs/the-throw/2026-12-22-first-throw-12-planets.txt`, made with `first_throw.gd`.
+
+## 9. Throws late in a fight, and what crosses a crater
+
+**22 December 2026, on the version Orb gets, before World's cure.** Two Medium computers fought on each of the 12 planets, from an entrance that dug no craters. After 60 and 120 seconds both stopped, and the first threw the second toward, from where the fight had left them, both ways, at tiers 2 to 4. The fight was put back after each throw. That is 114 throws from 19 places; at 5 more moments the rival was over water.
+
+| | Throws | Cross a crater | Of those, over 5 bh up | Cross none | Of those, over 5 bh up |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| After 60 s | 60 | 24 | 11 | 36 | 0 |
+| After 120 s | 54 | 39 | 18 | 15 | 0 |
+| **All** | **114** | **63** | **29** | **51** | **0** |
+
+- **Every throw that went high had crossed a crater.** The highest was 99 bh. By tier, 7, 10 and 12 went over 5 bh up at tiers 2, 3 and 4, of 38 each.
+- **By place:** a throw went high at 4 of 10 places after 60 s, and at 7 of 9 after 120 s.
+- **As they should (section 8's measure):** 17 of the 63 that crossed a crater, 42 of the 51 that didn't.
+- **Most of it is the lip rule** (`leave.rimLift` 3). The same throws from the same places with it at 1: 8 of 63 over 5 bh up, 13 bh at most, 33 good.
+- These fights were at tier 1 or 2, so their craters are the small ones. Later in a match they are bigger.
+
+**Two things about the lip rule, for World:**
+- **It reads craters by strip x, and nothing moves that x when the ring turns.** Each one is exact when dug. After 120 s of a fight on planets 7, 10 and 12 they are up to 17 of their own radii to the side of the line and 11 along it, and the rule still counts them as on it (`crater_places.gd`, `2026-12-22-crater-places.txt`). In 22 of the 114 throws it held for at least a tick where there is no lip, and one of them clearly went up there (planet 12, tier 2, 5.1 bh). In 14 it missed a real lip.
+- **It triples ordinary uphill ground beside any crater, however shallow.** An entrance dish 600 units across the radius and 6 deep still gives only 69 of 96 good first throws, against 82 with no craters.
+
+**The shallow dish, dropped on the EP's word:** with the lip rule as it is, no dish reached 80 of 96; the best was 70 (900 across the radius, 20 deep). With the entrance's craters off the lip rule's list, 80 of 96 are good at 600 by 43, today's depth and three times as wide, and also at 400 by 20. `first_throw.gd --dish` needs one scratch line in `sim/core/intro.gd` (a static `dishShape`, passed to `WorldCrater.dig`).
+
+**Orb asked for flights off a crater's lip** (`docs/design/balance-targets.md` section 20: "A fighter who skids up a crater's side should fly off the lip"). A cure for the throw shouldn't take that away from every other knock.
+
+**To run it again on another version** (a scratch clone set to Orb's state; copy both probes into its `sim/director/tools/`):
+1. `first_throw.gd`, all 96, the entrance as the game leaves it.
+2. `late_throw.gd`, the whole fight on that version: compare the shares.
+3. `late_throw.gd --arms=game,try --try=<script>:<static>=<value>`, if the cure has a switch: the same places, throw against throw.
+4. `python late_read.py <logs> --before <the before logs>`.
+
+Before: `runs/the-throw/2026-12-22-first-throws-before.txt` and `2026-12-22-late-throws-before.txt`.
