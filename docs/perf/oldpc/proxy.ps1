@@ -2,7 +2,7 @@
 # the other PC. Why: the game will not start at all on a plain http address ("Secure Context" is missing), and treats only 127.0.0.1 / localhost as a local page (otherwise it drops ?tiles=1 and ?meteor=).
 # A page opened at http://127.0.0.1:8780/ on the old PC is both. No installation, no administrator rights, no firewall prompt (it listens on loopback, and only makes an outgoing request).
 #
-#   powershell -ExecutionPolicy Bypass -File proxy.ps1 -Target http://10.0.0.135:8780          (the address the server on the other PC printed, without /oldpc/)
+#   powershell -ExecutionPolicy Bypass -File proxy.ps1 -Target http://<server-address>:8780          (the address the server on the other PC printed, without /oldpc/)
 #   then open  http://127.0.0.1:8780/oldpc/  in Chrome or Edge on this PC.
 # Ctrl-C or closing the window stops it. It refuses everything except /oldpc/ and /game/ paths and the report POST, and it ends by itself after -Minutes (default 45).
 param(

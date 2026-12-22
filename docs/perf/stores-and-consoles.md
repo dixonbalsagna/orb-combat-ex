@@ -137,7 +137,7 @@ Full steps in section 3. Summary: legal entity (EU sole traders accepted) [S], d
 
 **What I can state from measurements** (all from the engine spike, a stand-in scene, not the real game [G: `research/engine-spike/RESULT.md`]):
 
-- Spike worst-case scene at 1920 by 1080, vsync off: Godot Compatibility 0.25 ms average (RTX 5070 Ti); Godot web in Chrome 0.79 ms on the RTX 5070 Ti and 3.09 ms average on the integrated Radeon (2 compute units) in the 9800X3D, p95 3.46 ms. The 60 fps budget is 16.7 ms.
+- Spike worst-case scene at 1920 by 1080, vsync off: Godot Compatibility 0.25 ms average (graphics card); Godot web in Chrome 0.79 ms on the graphics card and 3.09 ms average on the built-in graphics (2 compute units) in the processor, p95 3.46 ms. The 60 fps budget is 16.7 ms.
 - GDScript sim tick on the spike's stand-in: 0.020 ms in game. Projection for the real sim: 0.13 to 0.20 ms on desktop and 0.25 to 0.38 ms in a browser on an old laptop CPU (a projection, not a measurement).
 - Downloads: Windows exe 109 MB; web 10.1 MB gzipped.
 
@@ -149,7 +149,7 @@ Full steps in section 3. Summary: legal entity (EU sole traders accepted) [S], d
 
 **Unmeasured, and needed first:**
 1. The real game (not the spike scene) on the canonical worst-case scene from my wave-1 brief. **That brief is still open**: `docs/perf/budgets.md` and the timing scripts were never written, because my session stopped at the usage limit.
-2. A real old laptop (the spike's integrated Radeon is the 9800X3D's own 2-CU graphics, far newer than "old").
+2. A real old laptop (the spike's built-in graphics is the processor's own 2-CU graphics, far newer than "old").
 3. A phone (Android and iPhone), single-threaded web build included.
 4. A Steam Deck at 800p.
 5. Peak memory (CPU RAM and VRAM), which every console and mobile target caps.

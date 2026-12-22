@@ -185,6 +185,8 @@ func _run() -> void:
 	await _waves_rules()
 	await _pace_rules()
 	await _online_rules()
+	await _making_rules()
+	await _start_pages_rules()
 	_setup_hint_rules()
 	await _partner_inset_rules()
 	await _light_rules()
@@ -3658,6 +3660,202 @@ func _setup_hint_rules() -> void:
 	for k in ["menu_modes", "menus_rail", "move_guide", "planet_sizes"]:
 		UiData.set_feature(k, held.get(k))
 	_ok(seen >= 16 and over.is_empty(), "menu: on the setup page no row reaches into the key hints, at six window sizes (%d pages; %s)" % [seen, ", ".join(over)])
+
+
+## "Getting your code" can stay up for ten seconds with no internet: a slow mark goes round, and after three seconds the line says it is still looking. Driven through the menus' public hook.
+func _making_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiPrefs.path = "user://ui_prefs_test_making.json"
+	UiPrefs.forget()
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("aura_pick", false)
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var link := _OnlineLink.new()
+	hud.lan_link = link
+	hud.set_process(false)
+	var play := func(seconds: float) -> void:
+		for i in range(int(round(seconds * 60.0))):
+			hud.advance_ui(1.0 / 60.0)
+			hud.advance(0.0)
+	var shut: Dictionary = hud.menu_where()
+	var none: bool = not bool(shut["open"]) and (shut["rows"] as Array).is_empty() and not hud.menu_pick("online") and not hud.menu_back()
+	hud.show_start_menu(false)
+	var first: Dictionary = hud.menu_where()
+	var same: bool = hud.menu_where() == first
+	_ok(none and same and bool(first["open"]) and str(first["page"]) == UiMenu.PAGE_MODES and str(first["card"]) == "" and (first["rows"] as Array).has("online") and str(first["focus"]) != "" and not hud.menu_pick("no_such_item") and hud.menu_where() == first, "menu hook: closed it says so and presses nothing; open it names the page and its items, and reading changes nothing (%s)" % str(first))
+	var went: bool = hud.menu_pick("online")
+	var card: Dictionary = hud.menu_where()
+	went = went and str(card["page"]) == "lan" and str(card["card"]) == "on0" and hud.menu_pick("host") and str(hud.menu_where()["page"]) == UiMenu.PAGE_SETUP and hud.menu_pick("start")
+	var making: Dictionary = hud.menu_where()
+	_ok(went and str(making["card"]) == "onmaking" and link.calls.size() == 1 and str(link.calls[0][0]) == "host", "menu hook: a press by id walks to Host and starts it, as the player's presses do (%s)" % str(making))
+	var line := func() -> String: return str(hud.lan.view()["lines"][0]["t"])
+	var turn := func() -> float: return float((hud.menu_plan().get("mark", {}) as Dictionary).get("turn", -1.0))
+	play.call(0.05)
+	var t0: float = turn.call()
+	var said0: String = line.call()
+	var always := true
+	var fits := true
+	var sigs: Array = []
+	for i in range(30):
+		play.call(1.0 / 30.0)
+		var p: Dictionary = hud.menu_plan()
+		var mk: Dictionary = p.get("mark", {})
+		always = always and not mk.is_empty() and (p["card_rect"] as Rect2).has_point(mk["pos"])
+		fits = fits and bool(p["fits"])
+		sigs.append(str(UiLan.sig(p)))
+	var t1: float = turn.call()
+	var moved: int = 0
+	for i in range(1, sigs.size()):
+		moved += 1 if sigs[i] != sigs[i - 1] else 0
+	_ok(always and fits and t0 >= 0.0 and absf(fposmod(t1 - t0, 1.0) - 1.0 / UiLan.MARK_TURN_S) < 0.03 and moved >= 25, "code wait: a mark is on the card in every frame and goes round once in %.1f s, redrawn as it goes (%.3f to %.3f, %d changes)" % [UiLan.MARK_TURN_S, t0, t1, moved])
+	play.call(1.5)
+	var before3: String = line.call()
+	play.call(0.7)
+	_ok(said0 == UiLanFlow.word("online_making") and before3 == said0 and line.call() == UiLanFlow.word("online_still") and UiLanFlow.word("online_still") != said0 and bool(hud.menu_plan()["fits"]), "code wait: after three seconds the line says it is still looking, not before (%s)" % line.call())
+	_ok(hud.menu_back() and str(hud.menu_where()["card"]) == "on0", "menu hook: Back goes one card out")
+	hud.menu_pick("host")
+	hud.menu_pick("start")
+	play.call(0.05)
+	_ok(str(hud.menu_where()["card"]) == "onmaking" and line.call() == said0 and hud.lan.waited < 0.2, "code wait: hosting again counts from the start")
+	hud.set_option("reduced_motion", true)
+	play.call(0.5)
+	var still: bool = (hud.menu_plan().get("mark", {}) as Dictionary).is_empty() and line.call() == said0
+	play.call(3.0)
+	_ok(still and (hud.menu_plan().get("mark", {}) as Dictionary).is_empty() and line.call() == UiLanFlow.word("online_still"), "code wait: under Reduce motion there is no mark, and only the line changes")
+	hud.set_option("reduced_motion", false)
+	# The smallest window with the list of modes, and two larger.
+	for sz in [Vector2(960, 540), Vector2(1280, 720), Vector2(1920, 1080)]:
+		var h2: UiHud = await _lan_hud(sz)
+		h2.lan_link = _OnlineLink.new()
+		h2.show_start_menu(false)
+		h2.menu_pick("online")
+		h2.menu_pick("host")
+		h2.menu_pick("start")
+		h2.lan.waited = 4.0
+		var p2: Dictionary = h2.menu_plan()
+		_ok(h2.lan.card == "onmaking" and bool(p2["fits"]) and not (p2.get("mark", {}) as Dictionary).is_empty() and (p2["card_rect"] as Rect2).grow(0.5).encloses(Rect2((p2["mark"] as Dictionary)["pos"], Vector2.ZERO).grow(float((p2["mark"] as Dictionary)["r"]))), "code wait: the mark sits inside the card and the card fits at %dx%d (%s, fits %s, card %s, mark %s)" % [int(sz.x), int(sz.y), str(h2.menu_where()), str(p2.get("fits")), str(p2.get("card_rect")), str(p2.get("mark"))])
+		h2.queue_free()
+	hud.queue_free()
+	await process_frame
+	for k in ["menu_modes", "menus_rail", "aura_pick"]:
+		UiData.set_feature(k, held.get(k))
+	UiModes.lan_ready = false
+	UiModes.online_ready = false
+	UiData.rf_net_lock = false
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
+
+
+## The start menu's two long pages at small windows: every entry can be reached by keys, pad, wheel and mouse, and is on screen while it is lit. Under 1000x600, and in a window less than 1.3 times as wide as tall,
+## the game used to fall back to the single card, which has no Practice, Play over a network or Play online.
+func _start_pages_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiPrefs.path = "user://ui_prefs_test_start_pages.json"
+	UiPrefs.forget()
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("aura_pick", false)
+	var sizes: Array = [Vector2(960, 540), Vector2(1000, 600), Vector2(1280, 650), Vector2(1280, 720), Vector2(960, 1000), Vector2(1280, 1024)]
+	var no_list := PackedStringArray()
+	var lost := PackedStringArray()
+	var wrong := PackedStringArray()
+	var no_way := PackedStringArray()
+	var scrolled_somewhere := false
+	var whole_at_720 := true
+	for sz in sizes:
+		for step in [1.0, 1.5]:
+			var h: UiHud = await _lan_hud(sz)
+			h.set_option("text_size", step)
+			h.lan_link = _OnlineLink.new()
+			h.hide_photo_notice(false)
+			h.show_start_menu(false)
+			var at := "%dx%d x%.1f" % [int(sz.x), int(sz.y), step]
+			var w: Dictionary = h.menu_where()
+			var rows: Array = w["rows"]
+			if str(w["page"]) != "modes" or not rows.has("practice") or not rows.has("lan") or not rows.has("online"):
+				no_list.append("%s page %s" % [at, str(w["page"])])
+			else:
+				for device in ["kbd", "pad"]:
+					h._set_device = device
+					for page in ["modes", "setup"]:
+						h.hide_photo_notice(false)
+						h.show_start_menu(false)
+						if page == "setup":
+							h.menu_pick("solo")
+						var ids: Array = h.menu_where()["rows"]
+						for way in ["down", "up"]:
+							for k in range(ids.size()):
+								var p: Dictionary = h.menu_plan()
+								var id: String = str(ids[h._menu_focus])
+								scrolled_somewhere = scrolled_somewhere or bool(p.get("scroll", false))
+								if sz == Vector2(1280, 720) and step == 1.0 and bool(p.get("scroll", false)):
+									whole_at_720 = false
+								var seen := false
+								for it in p["items"]:
+									var r: Rect2 = it["rect"]
+									var on_screen: bool = Rect2(Vector2.ZERO, sz).grow(0.5).encloses(r) and r.size.y >= float(p["tm"]) - 0.01 and (str(it["kind"]) == "button" and r.position.x > (p["rail_rect"] as Rect2).end.x or r.end.y <= float(p["hint_top"]) + 0.5)
+									if not on_screen:
+										wrong.append("%s %s %s %s" % [at, page, str(it["row"]), str(r)])
+									seen = seen or str(it["row"]) == id
+								if not seen or not bool(p["fits"]):
+									lost.append("%s %s %s %s (fits %s)" % [at, device, page, id, str(p["fits"])])
+								h.menu_action(way)
+				# Each entry that can be started opens its page (Practice is listed, and says Coming until it is built).
+				for id2 in ["solo", "lan", "online"]:
+					h.hide_photo_notice(false)
+					h.show_start_menu(false)
+					var picked: bool = h.menu_pick(id2)
+					var now: Dictionary = h.menu_where()
+					var went: bool = str(now["page"]) == ("setup" if id2 == "solo" else "lan")
+					var q: Dictionary = h.menu_plan()
+					if not picked or not went or not bool(q["fits"]):
+						no_way.append("%s %s picked %s page %s fits %s" % [at, id2, str(picked), str(now["page"]), str(q.get("fits"))])
+					h.menu_back()
+			h.queue_free()
+			await process_frame
+	_ok(no_list.is_empty(), "start pages: the list of modes, with Practice, Play over a network and Play online, shows at every window from 960x540, any shape, both text sizes (%s)" % str(no_list.slice(0, 4)))
+	_ok(lost.is_empty() and wrong.is_empty(), "start pages: walking the list and the setup page down and up, by keys and by pad, the lit row is on screen every time, and nothing drawn is off screen or on the hints (%s; %s)" % [str(lost.slice(0, 3)), str(wrong.slice(0, 3))])
+	_ok(no_way.is_empty(), "start pages: Against the computer, Play over a network and Play online each open their page, which fits (%s)" % str(no_way.slice(0, 4)))
+	_ok(scrolled_somewhere and whole_at_720, "start pages: a small window scrolls; 1280x720 at normal text shows them whole")
+	# The mouse, on the smallest window: the marks and the wheel reach the last entry.
+	var m: UiHud = await _lan_hud(Vector2(960, 540))
+	m.set_option("text_size", 1.5)
+	m.lan_link = _OnlineLink.new()
+	m.show_start_menu(false)
+	var p0: Dictionary = m.menu_plan()
+	var down: Rect2 = p0.get("more_down", Rect2())
+	var first_off: int = int(p0.get("to", 0))
+	var marked: bool = bool(p0.get("scroll", false)) and down.size.y > 0.0 and (p0.get("more_up", Rect2()) as Rect2).size.y == 0.0
+	var by_mark := false
+	if marked:
+		m._menu_press(UiMenu.hit(p0, down.get_center()))
+		var p1: Dictionary = m.menu_plan()
+		by_mark = m._menu_focus == first_off and (p1.get("more_up", Rect2()) as Rect2).size.y > 0.0 and (p1["items"] as Array).any(func(it): return str(it["row"]) == str((p1["rows"] as Array)[first_off]))
+	var n: int = m._menu_rows().size()
+	for k in range(n + 3):
+		m._menu_wheel(1)
+		m.menu_plan()
+	var at_end: bool = m._menu_focus == n - 1 and (m.menu_plan().get("more_down", Rect2()) as Rect2).size.y == 0.0
+	for k in range(n + 3):
+		m._menu_wheel(-1)
+		m.menu_plan()
+	_ok(marked and by_mark and at_end and m._menu_focus == 0 and int(m.menu_plan().get("from", -1)) == 0, "start pages: the mark under the list and the mouse wheel move through it, and stop at its ends (marks %s, mark press %s, end %s)" % [marked, by_mark, at_end])
+	m.queue_free()
+	await process_frame
+	for k in ["menu_modes", "menus_rail", "aura_pick"]:
+		UiData.set_feature(k, held.get(k))
+	UiModes.lan_ready = false
+	UiModes.online_ready = false
+	UiData.rf_net_lock = false
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
 
 
 func _lan_card_rules() -> void:
@@ -14360,7 +14558,7 @@ func _single_quit_rules() -> void:
 		hud.hide_photo_notice(false)
 	hud.queue_free()
 	await process_frame
-	# A short desktop window: the single screen on the Rail.
+	# A short desktop window: 1000 by 600 shows the list of modes, and its Quit.
 	root.size = Vector2i(1000, 600)
 	var low := UiHud.new()
 	low.size = Vector2(1000, 600)
@@ -14376,13 +14574,13 @@ func _single_quit_rules() -> void:
 	for it in r0["items"]:
 		if str(it["row"]) != "quit" and (it["rect"] as Rect2).intersects(qr):
 			apart = false
-	_ok(str(r0.get("page", "")) == "" and bool(r0.get("rail", false)) and apart, "single quit (hud): at 1000 by 600 the single screen has Quit beside Start, whole and apart (%s)" % str(qr))
+	_ok(str(r0.get("page", "")) == "modes" and apart, "single quit (hud): at 1000 by 600 the list of modes has Quit, whole and apart (%s)" % str(qr))
 	_click(low, qr)
 	var a1: Dictionary = low.menu_plan()
 	var asked: bool = str(a1.get("page", "")) == "quit" and str((a1["rows"] as Array)[int(a1["focus"])]) == "quit_no" and closed2[0] == 0
 	low.menu_action("back")
 	var home: Dictionary = low.menu_plan()
-	_ok(asked and str(home.get("page", "x")) == "" and str((home["rows"] as Array)[int(home["focus"])]) == "quit", "single quit (hud): it asks there too, and B goes back to the single screen with Quit lit")
+	_ok(asked and str(home.get("page", "x")) == "modes" and str((home["rows"] as Array)[int(home["focus"])]) == "quit", "single quit (hud): it asks there too, and B goes back to the list with Quit lit")
 	low.menu_action("accept")
 	low.menu_action("up")
 	low.menu_action("accept")
@@ -14409,8 +14607,8 @@ func _ai_line_rules() -> void:
 	var missing := PackedStringArray()
 	var clash := PackedStringArray()
 	var forms := {}
-	# 1152x648 is the window the desktop build opens; the shorter ones get the single start card, the others the list of modes.
-	for sz in [Vector2(1000, 600), Vector2(1152, 648), Vector2(1280, 680), Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 705), Vector2(1920, 1009), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160)]:
+	# 960x540 is the smallest window with the list of modes (docs/ui/menus-rail.md): it shows from there up.
+	for sz in [Vector2(960, 540), Vector2(1000, 600), Vector2(1152, 648), Vector2(1280, 680), Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 705), Vector2(1920, 1009), Vector2(1920, 1080), Vector2(2560, 1440), Vector2(3840, 2160)]:
 		root.size = Vector2i(sz)
 		var hud := UiHud.new()
 		hud.size = sz
@@ -14438,8 +14636,8 @@ func _ai_line_rules() -> void:
 			_ok((hud.menu_plan().get("ai_lines", PackedStringArray()) as PackedStringArray).is_empty(), "ai line: with the list of modes it is on that first screen, not on the setup page")
 		hud.queue_free()
 		await process_frame
-	_ok(missing.is_empty() and clash.is_empty(), "ai line: whole and readable on the first screen from 1000x600 to 4K, whichever row is lit, clear of everything else (missing %s; overlapping %s)" % [str(missing.slice(0, 3)), str(clash.slice(0, 3))])
-	_ok(str(forms.get("1000x600", "")) == "card" and str(forms.get("1280x800", "")) == "modes", "ai line: both first screens are covered, the single card (a 1000x600 window; with no Captions box the pages now fit 1152x648) and the list of modes (%s)" % str(forms))
+	_ok(missing.is_empty() and clash.is_empty(), "ai line: whole and readable on the first screen from 960x540 to 4K, whichever row is lit, clear of everything else (missing %s; overlapping %s)" % [str(missing.slice(0, 3)), str(clash.slice(0, 3))])
+	_ok(str(forms.get("960x540", "")) == "modes" and str(forms.get("1280x800", "")) == "modes", "ai line: it is the list of modes that carries it, from 960x540 (%s)" % str(forms))
 	UiData.set_feature("menus_rail", false)
 	UiData.set_feature("menu_modes", false)
 	root.size = Vector2i(1280, 720)

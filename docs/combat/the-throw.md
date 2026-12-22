@@ -1,13 +1,13 @@
 # The throw: getting a body along the ground, on purpose
 
-Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-22.md`. Beside `blows-on-ground.md`. It comes from reading the code on main and from arithmetic (`runs/blows-on-ground/throw_table.py`). **§6 is what was run:** 54 throws on main. 1 bh is a body height. The poses are Animation's.
+Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-22.md`. Beside `blows-on-ground.md`. It comes from reading the code on main and from arithmetic (`runs/blows-on-ground/throw_table.py`). **§6 is what was run:** 54 throws on main first, then the finished throw on World's full stack. **§7 is how often it lands.** 1 bh is a body height. The poses are Animation's.
 
 ## 1. In short
 
 1. **One press gives this throw today, and only at tiers 1 and 2:** hold the right stick **down** to its top stage beside a rival who's standing. From tier 3 the same press often slams him straight down instead.
 2. **The press you'd expect, right stick *toward*, sends him through the air.** At tier 3 he lands with about an eighth of the force he left with, and at tier 4 a tenth.
-3. **Smallest fix: one rule.** Held to the top toward a rival who's *standing*, the right stick throws him along the ground, at every tier (§5).
-4. **Best throw: 20° to the ground, at full power,** onto ground no steeper than 10° for 45 bh. At tier 3 that's a trench about 40 long on level rock (on paper; the first real ones, on uneven ground, ran 23 to 32), 5 bh wide and 1.6 deep where he touches, narrowing to 3 by 0.9 (§3), and the slide lasts 1.7 seconds.
+3. **Smallest fix: one rule.** Held to the top toward a rival who's *on the ground*, the right stick throws him along it, at every tier. It's written and parked, off (§5).
+4. **Best throw: 20° to the ground, at full power,** onto ground no steeper than 10° for 45 bh. At tier 3 that's a trench about 40 long on level rock (on paper; the real throws, on uneven ground, ran 31 to 40, §6), 4.8 bh wide and 1.5 deep just past the opening scoop, narrowing to 3 by 0.9 (§3), and the slide lasts 1.7 seconds.
 5. **The thrown fighter can do nothing** from the release until he gets up. Fine for the milestone, not for later (§4).
 
 ## 2. What each press does today
@@ -36,7 +36,7 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 
 **20° to the ground, and anything from 10° to 35° works.** Flatter runs longer, but almost none of its force goes into the bowl. At 40° and up, tiers 3 and 4 **bounce,** which breaks the trench in two. From 70° it's a slam.
 
-**Full power, thrown at 25° (today's angle) on level ground.** At 20° it runs about 6% longer. Width and depth are Game Design's, with World's rule that no side reaches 45°. **They are the size where he touches,** the biggest the trench gets, not an average.
+**Full power, thrown at 25° (today's angle) on level ground.** At 20° it runs about 6% longer. Width and depth are Game Design's, with World's rule that no side reaches 45°. **They are the rule's size where he touches.** The scoop covers that spot, so the biggest trench anyone sees is the one just past it, a little smaller (next table).
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | ---: | ---: | ---: | ---: |
@@ -52,15 +52,18 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | ---: | ---: | ---: | ---: |
-| **Rock:** where he touched | 2.6 x 0.8 | 3.6 x 1.1 | **5.1 x 1.6** | 7.1 x 2.2 |
+| The rule's size where he touches, rock | 2.6 x 0.8 | 3.6 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
+| **Rock: just past the scoop, the biggest you see** | 2.4 x 0.8 | 3.4 x 1.1 | **4.8 x 1.5** | 6.7 x 2.1 |
 | where the trench ends | 1.9 x 0.5 | 2.3 x 0.7 | **3.0 x 0.9** | 4.0 x 1.2 |
-| **Soil:** where he touched | 3.1 x 0.8 | 3.8 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
+| The rule's size where he touches, soil | 3.1 x 0.8 | 3.8 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
+| **Soil: just past the scoop** | 3.0 x 0.7 | 3.7 x 1.0 | 4.8 x 1.5 | 6.7 x 2.1 |
 | where the trench ends | 2.4 x 0.5 | 2.8 x 0.7 | 3.4 x 0.9 | 4.1 x 1.2 |
 
-- **It opens with a scoop twice as wide,** for the first trench's width of the way, and no deeper.
+- **The table follows the ground here, not the other way round.** World's first real trenches, thrown at today's 25° on uneven ground, came out 2.8 x 0.7, 3.6 x 1.0, 4.5 x 1.4 and 6.4 x 2.0 just past the scoop. The sum for 25° on soil gives 2.9 x 0.7, 3.6 x 1.0, 4.7 x 1.4 and 6.6 x 2.0. He slows while the scoop opens, and the trench goes by his speed.
+- **It opens with a scoop about one and a half times as wide,** for the first trench's width of the way, and no deeper. It was written as twice. World's comes out at 1.5 to 1.7, because it can't open behind the spot he touched. That's enough to read as the start, and a longer scoop would only eat into the trench.
 - **The last 4 bh on rock, 3 on soil, are only a thin furrow,** because he's rolling by then. The heap lies past that.
 - **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone.
-- **The heap he stops against** is half as high as the trench is deep where he touched (ruled 22 December): 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4.
+- **The heap he stops against** is half the rule's depth where he touched (ruled 22 December): 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4.
 
 **Half power** gives nearly the length and depth of the tier below at full power.
 
@@ -73,6 +76,8 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 | Level | 25° | A 39 bh skid |
 | 10° uphill | 35° | A 33 bh skid |
 | **15° uphill or steeper** | **40° or more** | **A bounce, and no long trench** |
+
+**The downhill lines hold only once the body stays down** (World's parked fix, on with the mended trench). On today's code, a tier 3 body thrown with right stick down keeps to the ground on a 2° or 4° slope, and leaves it at 6° and 10°. There he slides about 21 bh instead of 32 to 39.
 
 **So throw him level or downhill.** The start should face a valley floor or a shoulder: under 10° for 45 bh ahead, with no sharp crest.
 
@@ -99,61 +104,104 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 
 **For after the milestone, Game Design's to rule:** let the brake he already knows work on the ground. LT held while he skids digs his hands in, ends the skid about a third sooner for the same energy, and gets him up at once. No new button, and the trench shows that he did it.
 
-## 5. What's missing, in the smallest form
+## 5. The rule, as ruled and written
 
-| | What | Size | Whose |
-| :--- | :--- | :--- | :--- |
-| **1** | **Right stick toward, held to the top, on a rival standing within 1 bh of the ground: throw him along it.** The game already has the drive. This press only has to ask for the "down" kind of send while still aiming toward, and the slam and the flights drop out | One line in `stick.gd` `_fullSend`, one switch in `stick.json` `fullSend`, off | Encounter |
-| **2** | **Aim it from the ground, not from level:** 20° to the slope he's standing on | A few lines in `launch.gd` `driveDir`, for this throw only | Encounter |
-| **3** | **A start that faces 45 bh of ground under 10°** | A rule for the range start | World, Game Design |
+Game Design ruled on it the same day (`docs/design/rulings-2026-12-22.md` sections 4, 7 and 8). It's parked in `docs/director/pending/ground-throw/`: Encounter wrote it first, and Combat took it over. It's one switch, `fullSend.groundThrow` in `stick.json`, **off**.
 
-- **1 is the only one the milestone can't do without.** If 3 is in, 2 can wait.
-- **What it costs:** toward no longer sends a *standing* rival across. A rival in the air still goes across, and B still does it too. Buildings can lose some hits this way, so Game Design should say yes first.
-- **The skid itself needs World's trench fix first.** Until then a body can still ride its own trench and stop somewhere else.
+**The press: right stick toward, held to the top stage, on a rival on the ground.** He goes along the ground, 20° to it, at every tier.
 
-## 6. To check when the PC is free
+| | |
+| :--- | :--- |
+| **On the ground** | Within **1 bh** of it and not flying: up, staggered, lying down or getting up. Read as the stick is let go and again as the blow lands. **Either is enough** |
+| **Not on the ground** | More than 1 bh up, sent (bouncing and sliding too), dropped, juggled, popped up, over the sea, or buried. These go across, as today |
+| **Right stick down** | Has its own line, also 1 bh (`airBh`). The throw's is a separate number (`upBh`), so it can go to 2 later without touching this. What would bring 2 back is in Game Design's [section 9](../design/rulings-2026-12-22.md); the count behind it is in §7 |
+| **Just thrown** | He can't be thrown again until he's up and in control. Until then the same press goes across |
+| **The angle** | 20° to the ground over the next 2 bh. Never less than 5° or more than 45° below level, so a steep bank can't send him up and a drop can't turn it into a slam |
+| **A building** | It takes the throw only if the game can reach it and its near wall is **within 10 bh** of where the thrower let go. Past that he goes along the ground, and breaks it if he slides that far |
+| **A full B** | Wins over the stick, as today |
+| **Pile-On, and the computer** | Unchanged. Pile-On's blows go another way, and the computer never makes this press |
 
-`runs/the-throw/throw_probe.gd` does rows 1 to 3 with a real hold of the stick. With World's trench on, it also reads both ends of the trench.
+- **What it costs:** toward no longer sends a rival on the ground across. A rival in the air still goes across, and B still does it too. Trees and mountains no longer take this press either.
+- **The start still matters:** a range start that faces 45 bh of ground under 10° (World and Game Design).
+- **The skid itself needs World's trench work.** Without it a body hops off its own trench, and 4 of 12 throws at tiers 3 and 4 stopped dead at over 1,400 u/s (§6).
 
-**What was run:** 22 December, main, World's trench off, every throw the first send of its match. Six open spots on one planet, both facings, rival standing, the stick held to the top. I asked for ten spots, but only six had 45 bh clear of buildings, water and steep ground.
+## 6. What was measured
 
-**Right stick down: along the ground, 24 of 24.** No bounce at the touch, meeting the ground at 19° to 40°.
+**The throw itself, with the real press** (22 December, the last measurement). Six open places on one planet, one throw at each per tier. The copy's settings, a rival standing still, the stick held to the top and let go. **All 24 went along the ground, and met it at 18 to 21°.** Slide length in bh, the middle one, then shortest to longest:
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | ---: | ---: | ---: | ---: |
-| Force where he touched | 6.4 | 12.4 | 24.2 | 47.2 |
-| Length, bh: shortest to longest, average | 6 to 11, **8** | 14 to 19, **17** | 23 to 32, **26** | 38 to 51, **45** |
-| On paper, level soil (§3) | 13 | 21 | 33 | 52 |
+| **On World's full stack:** the mended trench, and a fast body slides out | **14** (14 to 16) | **23** (22 to 25) | **36** (34 to 40) | **59** (54 to 60) |
+| Game Design's plan | 14 | 22 | 35 | 55 |
 
-**Where the missing length goes** (tier 3, average of the six; the last row but one is the same six throws with no trench dug):
+- **It lands on the plan.** Nothing was tuned.
+- **It keeps him down.** 23 of the 24 never leave the ground. The other, at tier 4, goes over a crest and bounces once.
+- **Every slide ends slowly.** Those 23 end by the ground's own grip, at 60 to 78 u/s on the last tick. The one that bounced ends on a clock at 174. Nobody stops dead.
+- **On today's trench they can.** 4 of 12 at tiers 3 and 4 hopped off their own trench, touched a third time and stopped at 1,417 to 2,481 u/s. The middle slides there were 12, 20, 31 and 54 bh, measured before the angle was fixed.
+- **From 1 to 2 bh up,** if the limit ever goes to 2 (10 throws a tier): along the ground 10 of 10 at every tier, with no bounce. The middle slide is 0.94, 0.95, 0.96 and 0.98 of the same throw's from the ground, and the worst single one 0.83.
+- **For the start on the range:** no crest in the first 45 bh matters more than how steep it is.
+
+**If the trench misses the first copy:** today's ground, with only World's slide-out at 900. The same 24 throws:
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| Slide, bh | 12 (9 to 12) | 22 (18 to 24) | 34 (23 to 37) | 57 (43 to 63) |
+
+- **The hops don't matter.** Every body leaves the ground, but in 19 of the 24 it's for 4 to 6 ticks in all. 46 of the 47 take-offs rise 0.4 bh or less.
+- **Nobody stops over 900 u/s, but some catch on their own furrow.** That's 4 of the 12 at tiers 3 and 4, at 658, 718, 878 and 883 u/s, and it leaves some of the shortest slides. A fifth met a wall of ground at 233.
+- **The smallest cure is one number of World's:** `leave.wall` in `data/biomes/contact.json`, 1.0 to 1.25, in the copy only. The furrow's lip rises 1.03 to 1.13 a unit, just over what counts as a wall. With 1.25, one of the five is left, at 658 u/s. It also lets a slide ride real slopes of 45 to 51°, which stop it today.
+
+**Right stick down, on the mended trench:** 14, 22, 33 and 53, along the ground 24 of 24. It leaves at 25° from level, so it runs a little shorter than the throw's 20°.
+
+**The first measurements, before the rule was written** (main's settings, today's trench): down went along the ground 24 of 24, average 8, 17, 26 and 45 bh. **Toward went along the ground only 6 of 24,** always as a flat send the game offers near trees. BUILDING SMASH came up in 5 of those 24 with no building inside 45 bh, because the game looks further than that. With the 10 bh limit (§5) that can't happen.
+
+**Where the missing length went then** (tier 3, down, average of the six):
 
 | | Length, bh | It costs |
 | :--- | ---: | ---: |
 | On paper | 33.2 | |
 | At the angle he really met the ground, on that ground's grip | 32.1 | 1.1 |
-| Along the real slope, never leaving it | 32.1 | **0** |
 | With the ground's own bumps | 28.3 | **3.8** |
 | With today's trench as well | 26.4 | **1.9** |
 
-- **Bumps cost the most, and they come from single crests, not from rough ground.** Three of the six spots had a crest that threw him into the air, at a cost of 2 to 13 bh each. On the other three, with no trench, he came within 0.6 bh of the sum. So the braking on paper is right.
-- **The worst is a crest met at full speed.** At tier 4 one hop of 15 bh cost him 40% of his speed and 19 bh of length.
-- **Today's trench kicks him up near the end.** Once he's under about 1,500 units a second he hops off it, usually twice, and each landing costs speed. That happened in 21 of 24 throws, and in none of the six with no trench (tier 3 only). It's probably why tier 1 loses a third of its length, but tier 1 wasn't run without a trench. World's mended trench should end this, and the probe will show it.
-- **For the start on the range:** no crest in the first 45 bh matters more than how steep it is.
-- **For QA's TH-1:** compare with the probe's "along this ground" length, not with the table. Without the trench, five of the six pass at 80% of it. The sixth is the full-speed crest.
+Bumps cost the most, and they come from single crests, not from rough ground. World's stay-down answers most of them.
 
-**Right stick toward, today: along the ground 6 times of 24,** always as TREE LINE, a flat send the planner offers near trees. Those six slid 14, 24, 33 to 35, and 59 to 72 bh at tiers 1 to 4.
+**A fault found on the way, in today's game and not from the throw.** On the copy's settings, a full hold started out of reach and let go about 2.75 to 3.4 bh from the rival loses its full blow and lands as an ordinary planned hit. It works from closer and from further. It's Encounter's to fix.
 
-| What toward gave | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
-| :--- | ---: | ---: | ---: | ---: |
-| Along the ground (TREE LINE) | 1 | 1 | 2 | 2 |
-| Through the air (SMASH ACROSS, DOWNHILL) | 5 | 3 | 3 | 2 |
-| BUILDING SMASH | 0 | 2 | 1 | 2 |
+**100 seconds into a match, tiers 3 and 4** (six places, World's full stack):
+- **Toward is the same throw:** 34 to 40 bh at tier 3 and 55 to 61 at tier 4. 11 of the 12 end by friction.
+- **Down is the straight slam, 12 of 12,** with no slide at all. So once the slam is due (§2), toward is the only sure way to a long trench at those tiers.
 
-- **BUILDING SMASH came up in 5 of 24, with no building inside 45 bh.** The planner looks further than that. With Game Design's exception, those five would still go at the building and not along the ground. So "no building ahead" in QA's rows has to mean that the planner offers none.
+**On steep ground they bounce off instead of sliding.** Over 40° to the ground is a bounce, and a throw never points less than 5° below level, so a slope of about 35° or more ahead is too steep. In eight real matches:
 
-**Still to check:**
+| Slope over the 2 bh ahead | Throws | Didn't slide within a second |
+| :--- | ---: | ---: |
+| Under 35° | 55 | 4 |
+| 35 to 45° | 3 | 1 |
+| Over 45° | 10 | **8** |
 
-1. The same press later in a match, at tiers 3 and 4, once the straight slam is due (§2).
-2. With rule 1 on: ten out of ten give the drive, at every tier.
-3. On the range: the length, whether he bounced, and whether he left the ground on a crest.
-4. **How often a player lands a full hold on a standing rival.** Nobody has counted, and it decides whether this is a moment or a rarity.
+- **Most bounce 5 to 16 bh up.** 11 of the 13 were on the same stretch of steep rock.
+- **Over the 16 counted matches (§7), 14 of the 141 throws never slid at all.**
+- **Combat would leave it.** Being thrown into a cliff and bouncing off is what should happen there.
+
+## 7. How often it lands
+
+**This is a script, not a person.** It starts the hold at every chance, against the computer on Medium, on World's full stack. It's the most anyone could get. Game Design's bar was one try in three, and no more than 3 throws a minute.
+
+| | Matches | Tries that threw him | Throws a minute |
+| :--- | ---: | ---: | ---: |
+| **Tier 3, 1 bh: the first copy** | 16 | 141 of 338, **42%** | **2.43** |
+| Tier 3, 2 bh | 16 | 188 of 447, 42% | 3.23 |
+| Tier 4, 2 bh | 8 | 42 of 116, 36% | 1.43 |
+
+- **Tier 4 wasn't counted at 1 bh.** 14 of its 42 throws came only from the higher limit, so expect about 1 a minute.
+- **2 bh didn't make a try likelier to land.** It only made more tries. It's over the line, though not by a clear margin: the rates are good to about 0.3 a minute, and 2 bh gave more throws in 9 of the 16 pairs.
+- **What stopped the 197 other tries at 1 bh:** 65 full holds went across, 47 were broken by a blow, 33 were out of reach, and 27 were guarded. The rest were taken by the game, dodged or lost.
+
+**The number that would bring 2 back:** full holds that went across with him 1 to 2 bh up. At 1 bh that was **30 in 16 matches, about 2 a match** (0 to 5), or 14% of the 207 holds that sent him.
+
+- **Some of those 30 were over the sea,** where he goes across at any height. The logs don't say how many. In four matches replayed at 2 bh, every hold that went across from under the limit was over the sea.
+- **So a count from Orb's recording should leave out the sea,** as it leaves out flying and buildings.
+- **A person will see more of these than the script,** because it waits for him to come under 1 bh and nobody can judge that by eye.
+
+Logs: `runs/the-throw/2026-12-22-count-full-stack.txt` and `2026-12-22-lengths-full-stack.txt`.

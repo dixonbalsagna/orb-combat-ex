@@ -1,4 +1,4 @@
-// (Performance, 2026-12-18) waits for 03:30 local, then for a quiet machine (load 45% or less, fewer than 4 Godot programs, no capture browsers), then runs research/ground-hybrids/bench.mjs on the RTX and then the integrated GPU, one at a time, retrying a void read
+// (Performance, 2026-12-18) waits for 03:30 local, then for a quiet machine (load 45% or less, fewer than 4 Godot programs, no capture browsers), then runs research/ground-hybrids/bench.mjs on the card and then the integrated GPU, one at a time, retrying a void read
 import { spawnSync } from 'node:child_process';
 import { readFileSync, existsSync, appendFileSync } from 'node:fs';
 const S = process.argv[2], REPO = process.argv[3];
@@ -12,10 +12,10 @@ log('waiting for 03:30');
 while (now() < START || now() > 12 * 60) sleep(30000);
 const quiet = () => { for (let i = 0; i < 3; i++) { const s = state(); if (!(s.load <= 45 && s.procs < 4 && noCaptures())) return false; sleep(5000); } return true; };
 for (const igpu of [false, true]) {
-  const out = `${S}/hyb/bench-${igpu ? 'igpu' : 'rtx'}.json`;
+  const out = `${S}/hyb/bench-${igpu ? 'igpu' : 'card'}.json`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     while (!quiet()) { if (now() > END) { log('window over'); process.exit(0); } log(`not quiet: ${JSON.stringify(state())}`); sleep(20000); }
-    log(`run ${igpu ? 'igpu' : 'rtx'} attempt ${attempt}`);
+    log(`run ${igpu ? 'igpu' : 'card'} attempt ${attempt}`);
     const r = spawnSync('node', ['research/ground-hybrids/bench.mjs', ...(igpu ? ['--igpu'] : []), '--out', out], { cwd: REPO, encoding: 'utf8', timeout: 900000 });
     log(`exit ${r.status} ${(r.stderr || '').slice(-200).replace(/\s+/g, ' ')}`);
     if (r.status === 0 && existsSync(out)) { const j = JSON.parse(readFileSync(out, 'utf8')); log(`valid ${j.valid} loads ${j.loadBefore}/${j.loadAfter} renderer ${j.renderer}`); if (j.valid) break; }

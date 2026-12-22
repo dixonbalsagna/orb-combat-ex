@@ -4,27 +4,27 @@ Performance and Platform, 2026-12-01, the EP's brief of 2026-11-30. Read on 6094
 
 ## Answer
 
-**Over budget on the stage-6 flight frame on the built-in Radeon: +3.8 ms against 1.0 ms.** Inside it in the struggle. No change in the frame time on the RTX.
+**Over budget on the stage-6 flight frame on the built-in graphics: +3.8 ms against 1.0 ms.** Inside it in the struggle. No change in the frame time on the card.
 
 Added to the average frame, 1280x720, web build, Reduce flashing on. Two rounds each.
 
 | Chip and level | Flight (stage 6) | Struggle (6 against 1) |
 | :-- | :-- | :-- |
-| Radeon, High | **+3.76 ms** (18.0 → 21.8) | +0.72 ms (10.4 → 11.1) |
-| Radeon, Medium | **+3.78 ms** (18.0 → 21.8) | +0.72 ms (10.4 → 11.1) |
-| Radeon, Low | **+3.76 ms** (18.0 → 21.8) | +0.60 ms (10.1 → 10.7) |
-| RTX, High | -0.02 ms (2.1 → 2.0) | -0.04 ms (2.0 → 2.0) |
+| Built-in, High | **+3.76 ms** (18.0 → 21.8) | +0.72 ms (10.4 → 11.1) |
+| Built-in, Medium | **+3.78 ms** (18.0 → 21.8) | +0.72 ms (10.4 → 11.1) |
+| Built-in, Low | **+3.76 ms** (18.0 → 21.8) | +0.60 ms (10.1 → 10.7) |
+| Card, High | -0.02 ms (2.1 → 2.0) | -0.04 ms (2.0 → 2.0) |
 
 - **Budget:** the Look Profile spec, section 6: at most 1.0 ms added at the middle and 1.5 ms at the slow end, on a modest built-in chip at 720p. The flight frame is about 3.8 times the first figure, **with no aura or blast on screen**, which that budget also has to hold.
 - **Lower quality levels don't help:** the setting doesn't change the beam's width.
 - **The two rounds agree within 0.03 ms.** The median says the same as the mean (flight +3.6 to +3.9 ms).
 - **Draw calls are unchanged** (331 flight, 316 struggle). Drawn half-width goes from about 50 units to 176. So the extra time is the area filled; the flight frame shows the beam much larger on screen than the struggle frame does.
 - **The slow end (95th percentile):** struggle +0.05 to +0.65 ms, inside 1.5. **Not readable for the flight frame:** on main it comes out 33 ms against the park's 23, a timing artefact (below). Read the mean or the median there.
-- **RTX:** the whole frame is about 2 ms in both scenes and both arms. It says the extra fits there, not what the extra drawing costs that chip.
+- **Card:** the whole frame is about 2 ms in both scenes and both arms. It says the extra fits there, not what the extra drawing costs that chip.
 
 ## The 33 ms frame on main (follow-up, the same day)
 
-**It is how the browser times frames with sync off, not work in the game.** Six more runs on the Radeon at High, every frame time kept (`tools/beam-width/tail.mjs`; `runs/6094eb05/beam-width/tail.txt` and `tail-*.json`).
+**It is how the browser times frames with sync off, not work in the game.** Six more runs on the built-in graphics at High, every frame time kept (`tools/beam-width/tail.mjs`; `runs/6094eb05/beam-width/tail.txt` and `tail-*.json`).
 
 | Arm and window | Typical frame | Frames over 28 ms | Frames under 12 ms |
 | :-- | --: | --: | --: |

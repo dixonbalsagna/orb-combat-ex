@@ -19,6 +19,10 @@ UI & UX, 2026-12-20, on the EP's brief. Netcode's side: `docs/net/plans/online-w
 
 After these come the network screens' own cards (the warning, building, ready, the match). Reduce flashing is held on from the first card, as for a home network.
 
+## While the code is being made (2026-12-22)
+
+"Getting your code…" can stay up for ten seconds on a PC with no internet. Under the line a short arc goes round a faint ring, one turn in 2.4 s. Its brightness never changes, so nothing blinks. After 3 s the line reads "Still looking. This can take a few seconds more." Under Reduce motion there is no arc and only the line changes.
+
 ## Where a first-time player can go wrong, and what the cards say (2026-12-21)
 
 | What happens | What they see |

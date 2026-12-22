@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The 1-in-20 frame of about 33 ms on main at the flight frame (Performance and Platform, 2026-12-01; the EP's follow-up). Six short runs on the built-in Radeon at High keeping every frame time:
+// The 1-in-20 frame of about 33 ms on main at the flight frame (Performance and Platform, 2026-12-01; the EP's follow-up). Six short runs on the built-in graphics at High keeping every frame time:
 // main and park at 720p, then window sizes that move each arm's frame time towards or away from 16.7 ms (one 60 Hz refresh). Waits for a quiet machine before each run (the matrix's rule).
 //   node docs/perf/tools/beam-width/tail.mjs --park <site> --main <site> --out <folder> [--max-wait-h 3]
 //   node docs/perf/tools/beam-width/tail.mjs --read <folder>      the table again from saved runs

@@ -21,7 +21,7 @@ node docs/perf/tools/frame-bench.mjs --site <scratch>/head/build/site --scene me
 
 ## Tried
 
-One run on main in the browser (2026-12-02, RTX): straight into the match, the trail's first frame found at tick 271. **The PC was busy, so the run is invalid and no timing is taken from it.** The match's loading uses frames before tick 0 (about 180 of them), which is why `--ticks` is 900: it reaches the landing.
+One run on main in the browser (2026-12-02, card): straight into the match, the trail's first frame found at tick 271. **The PC was busy, so the run is invalid and no timing is taken from it.** The match's loading uses frames before tick 0 (about 180 of them), which is why `--ticks` is 900: it reaches the landing.
 
 ## Limits
 

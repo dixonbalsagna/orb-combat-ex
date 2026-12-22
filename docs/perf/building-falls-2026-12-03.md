@@ -1,6 +1,6 @@
 # What a row of falling buildings costs the frame
 
-Performance and Platform, 2026-12-03, for the EP, in the quiet window. Asked because tier 4 now brings down about 51.5 buildings a minute (about 19.6 before). Web build of dc7f4253, built-in Radeon, 1280x720, High, Reduce flashing on.
+Performance and Platform, 2026-12-03, for the EP, in the quiet window. Asked because tier 4 now brings down about 51.5 buildings a minute (about 19.6 before). Web build of dc7f4253, built-in graphics, 1280x720, High, Reduce flashing on.
 
 ## Answer
 

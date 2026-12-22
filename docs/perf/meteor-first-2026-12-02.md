@@ -1,6 +1,6 @@
 # The first meteor, with and without the warm-up patch (A-RENDER-08, the meteor half)
 
-Performance and Platform, 2026-12-02, in the EP's quiet window. The staged scene of `tools/meteor/README.md` on 1cdfe064: main, and main + `docs/rendering/pending/warm-clash-meteor/`. RTX, 1280x720, Reduce flashing on, a fresh browser each run, two rounds, order turned round. 4 of 4 valid. Records: `runs/1cdfe064/meteor/`. The clash half is Rendering's record.
+Performance and Platform, 2026-12-02, in the EP's quiet window. The staged scene of `tools/meteor/README.md` on 1cdfe064: main, and main + `docs/rendering/pending/warm-clash-meteor/`. Card, 1280x720, Reduce flashing on, a fresh browser each run, two rounds, order turned round. 4 of 4 valid. Records: `runs/1cdfe064/meteor/`. The clash half is Rendering's record.
 
 ## Answer
 

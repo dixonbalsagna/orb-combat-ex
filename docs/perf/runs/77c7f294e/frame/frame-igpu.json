@@ -20,5 +20,5 @@
   "ticks": 2400,
   "view update ms / frame": "mean 8.887  p50 8.800  p95 12.000  p99 13.300  max 17.000"
  },
- "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+ "gpu": "ANGLE (the development machine's built-in graphics, D3D11)"
 }

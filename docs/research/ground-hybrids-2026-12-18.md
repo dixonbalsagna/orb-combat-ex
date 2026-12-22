@@ -122,7 +122,7 @@ Each figure is the median of interleaved rounds over the game's view and the low
 - **The raw results** are in `research/ground-hybrids/runs/`:
   - `bench-igpu.json`, the first Radeon run, before the bound existed;
   - `bench-igpu-bound.json` and `bench-igpu-nobound.json`, the pair above;
-  - `bench-rtx.json`, the noise.
+  - `bench-card.json`, the noise.
 
   The bound leaves the picture identical, byte for byte.
 - **These runs are invalid by the load rule.** The machine stood at 81 to 100% load throughout: other sessions' night runs, with no quiet window in two half-hour waits.

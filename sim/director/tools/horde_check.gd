@@ -38,7 +38,7 @@ extends SceneTree
 ## T44 (section 5, charge.enabled): off, B is thrown at its press; on, B and the stick's strike are held and thrown at their release, their
 ## level by the ladder (12, 28 and 46 live ticks), the fight's price paid then, the worth by level (6, 9, 12; a tap 6, a quick strike 2.5); a pack
 ## blow that lands spoils a hold at no cost, and one in a charged blow's wind-up leaves its level with no other blow; with charge.landsOnRelease a
-## charged blow lands a fight's landTicks after the release; a heavy break launches at plannerShare by level.
+## charged blow lands a fight's landTicks after the release; with charge.shrugsLight one hit from a fodder or a speedster after the first flash doesn't spoil it; a heavy break launches at plannerShare by level.
 ## T45 (section 2's ceiling): a broken body's sends rise only under juggle.ceilingBh above where it broke or last touched the ground; at or over it
 ## a send keeps its speed and goes level, an up strike's too. Staged, and QA's read on two seeded two-seat runs: sends that rise from over it, 0.
 ## T46 (section 5, beams.enabled, with the beam in space): off, the stick's beam is refused in Pile-On; on, its column touches each pack body on
@@ -7398,6 +7398,52 @@ func _t44spoiled(S: SimState, k: int, pack: bool) -> Dictionary:
 	return r
 
 
+## B held 30 ticks by seat 0 at body k (a bruiser that never swings), and pack blows on the seat at their ticks from the press: hits as [tick, kind], late by `late` ticks. Returns [the
+## level the charged blow landed at (-1 it never did), pack blows that landed on the seat, the body lost to them, "shrug" cues, the seat went down]. brink: the seat is on its last legs.
+func _t44shrug(S: SimState, k: int, hits: Array, late: int, brink: bool = false) -> Array:
+	_aim(S, k)
+	S.horde.mark[0] = k
+	var A = S.fighters[0]
+	var M = S.fighters[k]
+	A.power = 100.0
+	A.hp = A.maxhp
+	var out: Array = [-1, 0, 0.0, 0, false]
+	for t in range(110):
+		A.ki = 100.0
+		M.hd.kind = 2
+		M.hd.phase = 5
+		M.hd.t = S.tick + 1000
+		var i := SimIntent.new()
+		i.sig = t == 0
+		i.sigHeld = t < 30
+		var was: float = A.hp
+		for h in hits:
+			if t == int(h[0]) + late:
+				S.horde.mark[k] = 0
+				M.hd.kind = int(h[1])
+				M.hd.phase = 3
+				M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)   # in reach, in front
+				M.y = A.y
+				A.brink = A.brink or brink
+				DirHorde._strike(S, M)
+				out[4] = A.hd.phase == 7
+				M.hd.kind = 2
+				out[2] += was - A.hp
+		SimCore.step(S, [i, null, null, null, null])
+		for e in S.out.fx:
+			if e.type != "cue":
+				continue
+			if String(e.kind) == "horde_pack" and String(e.text) == "hit":
+				out[1] += 1
+			elif String(e.kind) == "horde_charge" and String(e.text) == "shrug":
+				out[3] += 1
+			elif String(e.kind) == "horde_blow" and String(e.text) == "land":
+				out[0] = int(e.stage)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	return out
+
+
 ## A staged hold as _t44hold's: [ticks from the release to the landing (-1 none), its lunge's flight in ticks (0 a step in), the level it landed at].
 func _t44lands(S: SimState, k: int, how: String, ticks: int) -> Array:
 	_aim(S, k)
@@ -7513,6 +7559,53 @@ func _t44() -> void:
 		lines.append("%s level %d at %.0f bh: %d ticks, %d with it%s" % [row[0], int(row[2]), float(row[3]), was2, now2, "" if fine else " <- off"])
 	cdat["landsOnRelease"] = keep
 	ok(good3, "T44 landsOnRelease: a charged blow from level 1 lands %d ticks after the release, a lunge's flight on top, and a tap as ever: %s" % [land, "; ".join(lines)])
+	# a charge shrugs one light hit (shrugsLight): who hits, and at which ticks of a 30-tick hold (30 on: the wind-up after the release), against the switch off
+	var keep2: bool = bool(cdat.get("shrugsLight", false))
+	cdat["landsOnRelease"] = false   # (the longer wind-up leaves room for a hit in it)
+	for row in [
+			["a fodder's hit after the first flash", [[20, 1]], true], ["a speedster's", [[20, 3]], true], ["a fodder's in the wind-up", [[36, 1]], true],
+			["a bruiser's hit after the first flash", [[20, 2]], false], ["a bruiser's in the wind-up", [[36, 2]], false], ["a fodder's before the first flash", [[6, 1]], false],
+			["a second hit in the hold", [[16, 1], [24, 1]], false], ["a second in the wind-up", [[20, 1], [36, 1]], false], ["the second a speedster's", [[20, 1], [36, 3]], false]]:
+		var tries: Array = []
+		for v in [false, true]:
+			cdat["shrugsLight"] = v
+			var won: int = 0
+			var hurt: int = 0
+			var said2: int = 0
+			for n2 in range(10 if v else 1):   # (off, the control: once)
+				S = _stage([[1.0, 0.0, 2]], 1.0, false, {})
+				S.fighters[k].hd.worth = 500.0
+				var g: Array = _t44shrug(S, k, row[1], n2 % 3)
+				won += int(g[0] == 2)
+				hurt += int(g[1] == row[1].size() and g[2] > 0.0)
+				said2 += g[3]
+				SimCore.dispose(S)
+			tries.append([won, hurt, said2])
+		var lands: bool = row[2]
+		ok(tries[0] == [0, 1, 0] and tries[1][0] == (10 if lands else 0) and tries[1][1] == 10 and tries[1][2] == (10 if lands or row[1].size() == 2 else 0),
+			"T44 shrugsLight, %s: the charge lands at level 2 in %d of 10 (%d), the hits hurt in %d of 10, \"shrug\" said %d times; off, it lands in %d" % [row[0], tries[1][0], 10 if lands else 0, tries[1][1], tries[1][2], tries[0][0]])
+	# ... and the count starts again with the next hold
+	cdat["shrugsLight"] = true
+	S = _stage([[1.0, 0.0, 2]], 1.0, false, {})
+	S.fighters[k].hd.worth = 500.0
+	var again: Array = [_t44shrug(S, k, [[20, 1]], 0), _t44shrug(S, k, [[20, 1]], 0)]
+	ok(again[0][0] == 2 and again[1][0] == 2, "T44 shrugsLight: each charge shrugs off its own one (two holds, a hit in each: levels %d and %d, 2 and 2)" % [again[0][0], again[1][0]])
+	SimCore.dispose(S)
+	# ... and the hit that puts the player down does so; inside the down's grace it's an ordinary hit, so it is shrugged off
+	for grace in [0, 1]:
+		DirHorde.setGraceForce(grace)
+		var fell: Array = []
+		for at in [20, 36]:
+			S = _stage([[1.0, 0.0, 2]], 1.0, false, {})
+			S.fighters[k].hd.worth = 500.0
+			var dn: Array = _t44shrug(S, k, [[at, 1]], 0, true)
+			fell.append([dn[0], dn[3], dn[4]])
+			SimCore.dispose(S)
+		var must: Array = [-1, 0, true] if grace == 0 else [2, 1, false]
+		ok(fell == [must, must], "T44 shrugsLight, a fodder's hit on a player at the brink, in the hold and in the wind-up, the down's grace %s: [level landed, shrugs said, down] %s (%s each)" % ["on" if grace == 1 else "off", str(fell), str(must)])
+	DirHorde.setGraceForce(-1)
+	cdat["shrugsLight"] = keep2
+	cdat["landsOnRelease"] = keep
 	# a heavy break launches at plannerShare by level (juggle on)
 	var ps: Dictionary = SimHorde.data().juggle.plannerShare
 	var shares: Array = []

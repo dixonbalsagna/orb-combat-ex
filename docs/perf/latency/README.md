@@ -4,7 +4,7 @@ Performance and Platform, 2026-12-01; **read 2026-12-02** in the EP's quiet wind
 
 ## The record (2026-12-02)
 
-The Windows program, build 0.1.2 8da9da50 (the owner's trial build, its switches on), headless, 60 frames a second, 24 presses an action, two runs, both valid (load 8% at most, no other Godot process). Pad events down the game's own input path (method below). AMD Ryzen 7 9800X3D.
+The Windows program, build 0.1.2 8da9da50 (the owner's trial build, its switches on), headless, 60 frames a second, 24 presses an action, two runs, both valid (load 8% at most, no other Godot process). Pad events down the game's own input path (method below). Run on the development machine.
 
 **From a press at a random moment (modelled, see below) to the frame that holds the first changed state being handed to the renderer, in ms** (run 1 / run 2):
 

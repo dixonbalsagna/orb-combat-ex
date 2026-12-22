@@ -4,6 +4,11 @@ extends RefCounted
 ## Pure plan and draw from UiLanFlow.view(); words and the code are drawn text only, never a text field, and there is no copy button (Legal RL-338).
 
 
+## The moving mark of a wait that has no percent ("Getting your code"): a short arc going round a faint ring, one turn in this many seconds. Its brightness never changes, so nothing blinks;
+## under Reduce motion there is none, and the words alone say it (docs/ui/online-cards.md).
+const MARK_TURN_S := 2.4
+
+
 static func plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary:
 	var v: Dictionary = st.get("view", {})
 	var m: Dictionary = UiRail.metrics(vp, s, dp)
@@ -93,6 +98,7 @@ static func plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary
 	var tiles: Array = v.get("tiles", [])
 	var preview := Rect2()
 	var notes: Array = []
+	var mark := {}
 	if not tiles.is_empty():
 		# The aura card: a sketch of the fighter, the patterns as tiles, the colours as swatches, all pressed once.
 		var swatches: Array = v.get("swatches", [])
@@ -163,6 +169,10 @@ static func plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary
 			fits = fits and x2 >= rw + gap and UiRail.holds(Rect2(Vector2.ZERO, vp), card)
 	elif not before.is_empty():
 		var cy: float = top + cp + lh_n * float(before.size())
+		if v.has("wait") and not bool(st.get("reduced", false)):
+			var mr: float = maxf(11.0 * cs, 8.0)
+			mark = {"pos": Vector2(cx + cp + mr, cy + gap + mr), "r": mr, "turn": fposmod(float(v["wait"]) / MARK_TURN_S, 1.0)}
+			cy += gap * 2.0 + mr * 2.0
 		if code != "":
 			code_fs = int(round(float(fs_n) * 3.0))
 			code_step = minf(float(code_fs) * 1.15, inner / float(code.length()))   # the letters set apart, so they can be read aloud
@@ -190,7 +200,7 @@ static func plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary
 			bar_vis = true
 	return {"rail": true, "page": "lan", "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title_lines": title_lines, "title_pos": title_pos, "lh_title": lh_title, "fs_title": fs_title, "kicker": UiData.t("prompt.rail_kicker"),
 		"kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "fs_kicker": fs_kicker, "items": items, "fs": fs_r, "fs_s": fs_small, "fs_n": fs_n, "cs": cs, "tm": tm, "gap": gap, "x0": x0, "fits": fits,
-		"card_rect": card, "pad": cp, "before": before, "preview": preview, "real": bool(st.get("real_preview", false)), "notes": notes, "aura": v.get("aura", {}), "own": st.get("own", Color(0.56, 0.84, 1.0)), "after": after, "after_pos": after_pos, "lh": lh_n, "code": code, "code_fs": code_fs, "code_pos": code_pos, "code_step": code_step,
+		"card_rect": card, "mark": mark, "pad": cp, "before": before, "preview": preview, "real": bool(st.get("real_preview", false)), "notes": notes, "aura": v.get("aura", {}), "own": st.get("own", Color(0.56, 0.84, 1.0)), "after": after, "after_pos": after_pos, "lh": lh_n, "code": code, "code_fs": code_fs, "code_pos": code_pos, "code_step": code_step,
 		"focus_id": focus_id, "bar_y": bar_y, "bar_vis": bar_vis, "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "version": version,
 		"version_pos": ver["pos"], "vp_y": vp.y, "slide": UiRail.slide(float(st.get("since", 99.0)), bool(st.get("reduced", false)))}
 
@@ -210,7 +220,7 @@ static func sig(p: Dictionary) -> Array:
 	var labels: Array = []
 	for it in p["items"]:
 		labels.append([str(it["label"]), bool(it["enabled"]), bool(it.get("lit", false))])
-	return ["lan", str(p["focus_id"]), labels, str(p.get("aura", {})), str(p["code"]), str(p["before"]), str(p["after"]), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(float(p["slide"]) * 40.0), str(p["version"])]
+	return ["lan", str(p["focus_id"]), labels, str(p.get("aura", {})), str(p["code"]), str(p["before"]), str(p["after"]), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(float(p["slide"]) * 40.0), str(p["version"]), int(float((p.get("mark", {}) as Dictionary).get("turn", -1.0)) * 72.0)]
 
 
 static func draw(ci: CanvasItem, p: Dictionary) -> void:
@@ -244,6 +254,13 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 		for ln in p["before"]:
 			UiText.draw(ci, str(ln["t"]), Vector2(card.position.x + float(p["pad"]) + coff, y + UiText.ascent(int(p["fs_n"]))), int(p["fs_n"]), dim if bool(ln["dim"]) else ink, -1)
 			y += float(p["lh"])
+		var mark: Dictionary = p.get("mark", {})
+		if not mark.is_empty():
+			var mc: Vector2 = (mark["pos"] as Vector2) + Vector2(coff, 0.0)
+			var mw: float = maxf(3.0 * cs, 2.0)
+			var a0: float = float(mark["turn"]) * TAU
+			ci.draw_arc(mc, float(mark["r"]), 0.0, TAU, 32, Color(ink, 0.12), mw, true)
+			ci.draw_arc(mc, float(mark["r"]), a0, a0 + PI * 0.5, 12, Color(ink, 0.4), mw, true)
 		var code: String = str(p["code"])
 		for i in range(code.length()):
 			UiText.draw(ci, code[i], (p["code_pos"] as Vector2) + Vector2(coff + float(p["code_step"]) * (float(i) + 0.5), 0.0), int(p["code_fs"]), ink, 0)

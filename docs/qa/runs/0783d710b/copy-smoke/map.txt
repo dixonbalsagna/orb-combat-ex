@@ -1,0 +1,11 @@
+## default settings, two players
+Q map off frames=49 match_s=0.0 T=0.0 feature=true feed_empty=true map_h=102 lb=0.00 no_models=false
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q page mapauto setting=auto hints=auto first15_play=725 first15_off=49 all_play=1763 all_off=49 size=(102.0, 102.0)
+## Medium picked
+Q map off frames=49 match_s=0.0 T=0.0 feature=true feed_empty=true map_h=144 lb=0.00 no_models=false
+Q page mapmed setting=medium match_s=73 map_play=3665 map_off=49
+## over whole matches
+Q page run two pace='' windups_a_minute=119.2 waves_set=4 end_s=417 how=ended map_play=21786 map_off=49
+Q page run slower pace='slower' windups_a_minute=40.2 waves_set=4 end_s=270 how=cap map_play=15847 map_off=50
+Q page run normal pace='' windups_a_minute=69.7 waves_set=4 end_s=270 how=cap map_play=15934 map_off=48

@@ -1,0 +1,13 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 2860ed2d1..f1166f911 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -89,6 +89,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 		var id: String = String(r.get("id", ""))
+ 		_to[id] = r.get("to")
+ 		match id:
++			"furrow_wall":
++				WorldContact.setWall(on, float(r.get("to", 1.25)))   # a slide rides a steeper lip (World's data/biomes/contact.json leave.wall): every match
+ 			"beam_trial":
+ 				DirBeamSpace.setForce(v)
+ 			"grab_charge":

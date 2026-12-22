@@ -3586,9 +3586,10 @@ func _plant_probe(slot: int, stick: bool, rel: int, on: bool, gc: int = 1, ticks
 	return res
 
 
-## The charged strike held in Pile-On (docs/animation/pile-charge.md), on the real sim with the switch forced on: a tap shows nothing, a hold comes on and stays, a pack blow takes it away, a release throws the blow out of it.
-## `how`: "B" or "stick"; `rel`: the tick it is let go; `spoil`: the tick a pack blow lands on the seat (-1 none).
-func _pile_probe(slot: int, how: String, rel: int, on: bool, spoil: int = -1) -> Dictionary:
+## The charged strike held in Pile-On (docs/animation/pile-charge.md), on the real sim with the switch forced on: a tap shows nothing, a hold comes on and stays, a pack blow takes it away
+## (one more than charge.shrugsLight lets it outlast; those leave it on), a release throws the blow out of it.
+## `how`: "B" or "stick"; `rel`: the tick it is let go; `spoil`: the tick a pack blow lands on the seat (-1 none); `blows`: how many land, one a tick from there.
+func _pile_probe(slot: int, how: String, rel: int, on: bool, spoil: int = -1, blows: int = 1) -> Dictionary:
 	SimInputData.load_and_apply()
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
@@ -3642,7 +3643,7 @@ func _pile_probe(slot: int, how: String, rel: int, on: bool, spoil: int = -1) ->
 				i.rsHeld = t < rel
 				i.rsRelease = t == rel
 				i.rsDir = SimStrikeRead.RIGHT
-		if t == spoil:
+		if spoil >= 0 and t >= spoil and t < spoil + blows:
 			S.horde.mark[k] = slot
 			M.hd.phase = 3
 			M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)
@@ -3692,13 +3693,16 @@ func _test_pile_charge() -> void:
 	DirHorde.setChargeForce(1)
 	var bad: Array = []
 	var seen: Array = []
+	var ch: Dictionary = DirHorde._c().charge
+	var outlasts: int = int(ch.shrug.hits) if bool(ch.get("shrugsLight", false)) else 0   # the light hits a charge outlasts from its first flash (Encounter's charge.shrugsLight)
+	var blows: int = 1 + outlasts
 	for slot in [0, 1]:
 		for how in ["B", "stick"]:
 			var who: String = "%s %s" % ["P" if slot == 0 else "R", how]
 			var tap: Array = [_pile_probe(slot, how, 2, true), _pile_probe(slot, how, 2, false)]
 			var on: Dictionary = _pile_probe(slot, how, 40, true)
 			var off: Dictionary = _pile_probe(slot, how, 40, false)
-			var sp: Array = [_pile_probe(slot, how, 60, true, 20), _pile_probe(slot, how, 60, false, 20)]
+			var sp: Array = [_pile_probe(slot, how, 60, true, 20, blows), _pile_probe(slot, how, 60, false, 20, blows)]
 			if not bool(on.staged) or not on.cues.has("start") or not on.cues.has("release"):
 				bad.append("%s: not staged (cues %s)" % [who, str(on.cues)])
 				continue
@@ -3717,6 +3721,14 @@ func _test_pile_charge() -> void:
 			var after: float = 0.0
 			for t in range(24, mini(ds.size(), 40)):
 				after = maxf(after, float(ds[t]))
+			var kept: float = 99.0   # the hold after as many hits as it outlasts: the pose stays on
+			if outlasts > 0:
+				var sh: Array = [_pile_probe(slot, how, 60, true, 20, outlasts), _pile_probe(slot, how, 60, false, 20, outlasts)]
+				var dk: Array = _pile_diff(sh[0], sh[1])
+				for t in range(24, mini(dk.size(), 40)):
+					kept = minf(kept, float(dk[t]))
+				if not sh[0].cues.has("shrug") or sh[0].cues.has("spoiled") or kept < 8.0:
+					bad.append("%s: a hit the charge outlasts took the hold away: %.1f units left (cues %s)" % [who, kept, str(sh[0].cues)])
 			var jump: float = 0.0   # the hands on the ticks the hold gives way to the blow (the blow's own snap at contact comes later)
 			for t in range(39, 46):
 				for q in range(2):
@@ -3746,7 +3758,7 @@ func _test_pile_charge() -> void:
 	RenderAnim.horde_poses = was_p
 	RenderAnim.horde_strikes = was_s
 	RenderAnim._fighters.clear()
-	_expect(bad.is_empty(), "pile charge: a tap shows nothing, a hold is up by tick 12, a pack blow clears it, the release throws a charged piece (%s)" % str(bad))
+	_expect(bad.is_empty(), "pile charge: a tap shows nothing, a hold is up by tick 12, a pack blow clears it (one more than the charge outlasts), the release throws a charged piece (%s)" % str(bad))
 	print("pile charge: %s" % " | ".join(seen))
 
 

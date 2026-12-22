@@ -25,7 +25,7 @@ The hint strip draws the buttons of the device the player last used: a pad shows
 
 ## 3. Where it does not apply
 
-`UiRail.usable`: the switch on, not a touch screen (phone work is parked, ADR 0011), at least 1000 by 600, and wide (at least 1.3 to 1). Anything else keeps today's layout. Each screen's Rail plan also falls back to today's layout wherever it does not fit (a title over three lines, rows that do not fit above the hints, a file name wider than the card), so no size is ever worse than today. The Remap screen keeps its card.
+`UiRail.usable`: the switch on, not a touch screen (phone work is parked, ADR 0011), at least 1000 by 600, and wide (at least 1.3 to 1) (the start menu's list of modes and setup page are the exception: `UiRail.start_usable`, from 960 by 540 at any shape, scrolling if they must; docs/ui/menus-a1.md). Anything else keeps today's layout. Each screen's Rail plan also falls back to today's layout wherever it does not fit (a title over three lines, rows that do not fit above the hints, a file name wider than the card), so no size is ever worse than today. The Remap screen keeps its card.
 
 ## 4. Input (unchanged except the tabs)
 

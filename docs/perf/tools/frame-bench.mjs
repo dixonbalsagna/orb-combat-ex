@@ -42,7 +42,7 @@ const FREEZE = Number(opt('--freeze', 104));   // the tick a --layers run pauses
 const LAYERS = argv.includes('--layers');   // also measure with each layer cut (scratch hook window.__cut; needs an export that carries it)
 const PAGE_ARGS = opt('--page-args', '');   // extra page query, for example depth=1 (scratch hook: fight-lane depth on, which is what the lobby needs)
 const REDUCED = argv.includes('--reduced');   // the hook's reduced mode: reduced motion and the flash register's reduced mode (Orb's Reduce flashing, locked on in the live demo)
-const IGPU = argv.includes('--igpu');   // force the integrated GPU (Chrome's --force_low_power_gpu, as Research's engine spike did); the run refuses to report if the GPU string is not AMD or Radeon
+const IGPU = argv.includes('--igpu');   // force the integrated GPU (Chrome's --force_low_power_gpu, as Research's engine spike did); the run refuses to report if the GPU string is not the built-in graphics'
 if (!SITE) { console.error('usage: node docs/perf/tools/frame-bench.mjs --site <built site> --scene <id> --label <name> [--throttle N] [--slots A,B,C] [--out file.json]'); process.exit(2); }
 const exe = opt('--browser-path') || browserExe('chrome');
 if (!exe) { console.error('no Chrome found'); process.exit(2); }
@@ -101,7 +101,7 @@ try {
   if (!ready) throw new Error('the page never offered window.__flashcap.ready');
   result.loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
   result.gpu = await page.eval(`(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e.UNMASKED_RENDERER_WEBGL); } catch (e) { return 'unavailable'; } })()`);
-  if (IGPU && !/AMD|Radeon/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
+  if (IGPU && !/\(TM\) Graphics|built-in graphics/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
   if (THROTTLE !== 1) await page.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
   if (SLICE) {
     result.slice = {};

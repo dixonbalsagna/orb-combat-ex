@@ -1,0 +1,102 @@
+The throw, counted: a script that tries at every chance, against the computer on Medium (seeker.gd), 22 December 2026.
+World's full stack (mended trench, stay-down, slide-out A at 900), the copy's settings, the throw on. 8 matches a run, about 29 minutes.
+
+== Tier 3, limit 1 bh, seeds 101 to 108
+MATCH seed 101: time in 216 s, 31 tries, tiers at the end 3 and 4
+MATCH seed 102: time in 217 s, 22 tries, tiers at the end 3 and 4
+MATCH seed 103: time in 217 s, 16 tries, tiers at the end 3 and 4
+MATCH seed 104: time in 216 s, 20 tries, tiers at the end 3 and 4
+MATCH seed 105: time in 216 s, 16 tries, tiers at the end 3 and 4
+MATCH seed 106: time in 219 s, 20 tries, tiers at the end 3 and 3
+MATCH seed 107: time in 221 s, 22 tries, tiers at the end 3 and 3
+MATCH seed 108: time in 221 s, 24 tries, tiers at the end 3 and 3
+SEEKER, computer medium, tier 3, fights between chances, low 1 bh, reach 4 bh, wait 0: 29.0 minutes, matches { "won": 0, "lost": 0, "time": 8 }
+  chances 160, 5.5 a minute; tries 171, 5.9 a minute
+  THROWN: 69 of 171 tries (40%), 2.38 a minute; sent any way 101; the hold got to the top in 143
+  the known fault took 0; without those tries: 69 of 171 (40%)
+  how they ended: sent 101, out of reach 23, broken by a blow 22, guarded 11, taken by the game 5, nothing seen 4, dodged 3, perfect-blocked 1, never started 1
+  the word for each: throw 69,  39, across 31, a beam 10, a light blow 10, refused: late 5, dodged 3, acrossBehind 1, free 1, a blast 1, a grab 1
+  thrown, by what he met: DRIVE DOWN 69; sent some other way: SMASH ACROSS 17, PROP SMASH 6, DOWNHILL 4, BUILDING SMASH 4, SKIM ASHORE 1
+  the rival at the push: in the exchange 78, guarding 26, staggered 24, free 18, lying down 15, charging a beam 10
+  the rival at the release: in the exchange 138, free 17, guarding 15, charging a beam 1
+  his height while in reach and not thrown, at or under: 0.25 bh 13%, 1.00 bh 22%, 2.00 bh 29%, 3.00 bh 37%, 5.00 bh 50%, 8.00 bh 69% (15577 reads)
+
+== Tier 3, limit 1 bh, seeds 201 to 208
+MATCH seed 201: time in 218 s, 26 tries, tiers at the end 3 and 4
+MATCH seed 202: time in 218 s, 21 tries, tiers at the end 3 and 4
+MATCH seed 203: time in 218 s, 20 tries, tiers at the end 3 and 4
+MATCH seed 204: time in 214 s, 3 tries, tiers at the end 3 and 4
+MATCH seed 205: time in 218 s, 44 tries, tiers at the end 3 and 4
+MATCH seed 206: time in 218 s, 13 tries, tiers at the end 3 and 3
+MATCH seed 207: time in 218 s, 15 tries, tiers at the end 3 and 4
+MATCH seed 208: time in 216 s, 25 tries, tiers at the end 3 and 4
+SEEKER, computer medium, tier 3, fights between chances, low 1 bh, reach 4 bh, wait 0: 29.0 minutes, matches { "won": 0, "lost": 0, "time": 8 }
+  chances 165, 5.7 a minute; tries 167, 5.8 a minute
+  THROWN: 72 of 167 tries (43%), 2.48 a minute; sent any way 106; the hold got to the top in 138
+  the known fault took 0; without those tries: 72 of 167 (43%)
+  how they ended: sent 106, broken by a blow 25, out of reach 10, perfect-blocked 8, guarded 7, taken by the game 6, nothing seen 2, dodged 1, never got to the top 1, never started 1
+  the word for each: throw 72, across 34,  28, a beam 12, a light blow 11, refused: late 2, launch 2, refused: not_yours 1, a grab 1, a heavy blow 1, no word from the game 1, dodged 1, free 1
+  thrown, by what he met: DRIVE DOWN 72; sent some other way: SMASH ACROSS 20, BUILDING SMASH 7, PROP SMASH 3, CLIFFSIDE 2, DOWNHILL 2
+  the rival at the push: in the exchange 69, guarding 30, staggered 23, free 21, charging a beam 13, lying down 8, winding up a blow 3
+  the rival at the release: in the exchange 141, free 13, guarding 10, charging a beam 3
+  his height while in reach and not thrown, at or under: 0.25 bh 12%, 1.00 bh 21%, 2.00 bh 30%, 3.00 bh 38%, 5.00 bh 55%, 8.00 bh 67% (15505 reads)
+
+== Tier 3, limit 2 bh, seeds 101 to 108
+MATCH seed 101: time in 220 s, 24 tries, tiers at the end 3 and 4
+MATCH seed 102: time in 219 s, 27 tries, tiers at the end 3 and 4
+MATCH seed 103: time in 223 s, 49 tries, tiers at the end 3 and 3
+MATCH seed 104: time in 216 s, 28 tries, tiers at the end 3 and 4
+MATCH seed 105: time in 219 s, 27 tries, tiers at the end 3 and 4
+MATCH seed 106: time in 216 s, 18 tries, tiers at the end 3 and 4
+MATCH seed 107: time in 222 s, 49 tries, tiers at the end 3 and 3
+MATCH seed 108: time in 220 s, 15 tries, tiers at the end 3 and 3
+SEEKER, computer medium, tier 3, fights between chances, low 2 bh, reach 4 bh, wait 0: 29.3 minutes, matches { "won": 0, "lost": 0, "time": 8 }
+  chances 218, 7.5 a minute; tries 237, 8.1 a minute
+  THROWN: 105 of 237 tries (44%), 3.59 a minute; sent any way 141; the hold got to the top in 183
+  the known fault took 0; without those tries: 105 of 237 (44%)
+  how they ended: sent 141, broken by a blow 32, out of reach 20, taken by the game 18, guarded 15, nothing seen 3, never started 3, perfect-blocked 3, the match ended 1, never got to the top 1
+  the word for each: throw 105,  43, across 35, a light blow 14, a beam 11, refused: late 11, a blast 4, launch 3, free 3, no word from the game 3, a medium blow 2, refused: not_yours 1, acrossBehind 1, a grab 1
+  thrown, by what he met: DRIVE DOWN 105; sent some other way: SMASH ACROSS 23, BUILDING SMASH 4, DOWNHILL 3, CLIFFSIDE 3, TREE LINE 2, PROP SMASH 1
+  the rival at the push: in the exchange 98, staggered 49, guarding 32, free 31, charging a beam 14, lying down 9, winding up a blow 4
+  the rival at the release: in the exchange 188, free 23, guarding 22, charging a beam 2, winding up a blow 1,  1
+  his height while in reach and not thrown, at or under: 0.25 bh 12%, 1.00 bh 22%, 2.00 bh 33%, 3.00 bh 43%, 5.00 bh 60%, 8.00 bh 79% (14193 reads)
+
+== Tier 3, limit 2 bh, seeds 201 to 208
+MATCH seed 201: time in 216 s, 34 tries, tiers at the end 3 and 4
+MATCH seed 202: time in 216 s, 18 tries, tiers at the end 3 and 4
+MATCH seed 203: time in 217 s, 29 tries, tiers at the end 3 and 4
+MATCH seed 204: time in 217 s, 30 tries, tiers at the end 3 and 4
+MATCH seed 205: time in 220 s, 35 tries, tiers at the end 3 and 3
+MATCH seed 206: time in 215 s, 13 tries, tiers at the end 3 and 4
+MATCH seed 207: time in 216 s, 17 tries, tiers at the end 3 and 4
+MATCH seed 208: time in 216 s, 34 tries, tiers at the end 3 and 4
+SEEKER, computer medium, tier 3, fights between chances, low 2 bh, reach 4 bh, wait 0: 28.9 minutes, matches { "won": 0, "lost": 0, "time": 8 }
+  chances 186, 6.4 a minute; tries 210, 7.3 a minute
+  THROWN: 83 of 210 tries (40%), 2.87 a minute; sent any way 112; the hold got to the top in 154
+  the known fault took 0; without those tries: 83 of 210 (40%)
+  how they ended: sent 112, broken by a blow 39, out of reach 22, taken by the game 15, guarded 10, perfect-blocked 5, never started 3, nothing seen 3, dodged 1
+  the word for each: throw 83,  40, across 29, a light blow 19, a beam 16, refused: late 10, free 3, launch 3, a grab 2, a medium blow 2, no word from the game 2, dodged 1
+  thrown, by what he met: DRIVE DOWN 79, BUILDING SMASH 4; sent some other way: SMASH ACROSS 14, BUILDING SMASH 6, DOWNHILL 4, PROP SMASH 3, SKIM ASHORE 1, CLIFFSIDE 1
+  the rival at the push: in the exchange 76, free 38, guarding 34, staggered 32, charging a beam 18, lying down 8, winding up a blow 4
+  the rival at the release: in the exchange 167, free 29, guarding 11, charging a beam 3
+  his height while in reach and not thrown, at or under: 0.25 bh 10%, 1.00 bh 17%, 2.00 bh 25%, 3.00 bh 34%, 5.00 bh 50%, 8.00 bh 68% (15646 reads)
+
+== Tier 4, limit 2 bh, seeds 101 to 108
+MATCH seed 101: time in 219 s, 6 tries, tiers at the end 4 and 4
+MATCH seed 102: time in 220 s, 10 tries, tiers at the end 4 and 4
+MATCH seed 103: time in 220 s, 16 tries, tiers at the end 4 and 4
+MATCH seed 104: time in 221 s, 25 tries, tiers at the end 4 and 4
+MATCH seed 105: time in 221 s, 21 tries, tiers at the end 4 and 4
+MATCH seed 106: time in 220 s, 12 tries, tiers at the end 4 and 4
+MATCH seed 107: time in 219 s, 21 tries, tiers at the end 4 and 4
+MATCH seed 108: time in 219 s, 5 tries, tiers at the end 4 and 4
+SEEKER, computer medium, tier 4, fights between chances, low 2 bh, reach 4 bh, wait 0: 29.3 minutes, matches { "won": 0, "lost": 0, "time": 8 }
+  chances 106, 3.6 a minute; tries 116, 4.0 a minute
+  THROWN: 42 of 116 tries (36%), 1.43 a minute; sent any way 67; the hold got to the top in 85
+  the known fault took 0; without those tries: 42 of 116 (36%)
+  how they ended: sent 67, broken by a blow 23, taken by the game 9, out of reach 9, guarded 5, nothing seen 1, perfect-blocked 1, the match ended 1
+  the word for each: throw 42, across 25,  17, a beam 13, a light blow 6, refused: late 5, launch 3, a blast 2, his flight strike 1, a heavy blow 1, a grab 1
+  thrown, by what he met: DRIVE DOWN 42; sent some other way: SMASH ACROSS 17, BUILDING SMASH 4, DOWNHILL 3, PROP SMASH 1
+  the rival at the push: in the exchange 44, free 24, staggered 19, guarding 12, charging a beam 11, lying down 5, winding up a blow 1
+  the rival at the release: in the exchange 89, free 16, guarding 9, charging a beam 1,  1
+  his height while in reach and not thrown, at or under: 0.25 bh 5%, 1.00 bh 11%, 2.00 bh 16%, 3.00 bh 20%, 5.00 bh 33%, 8.00 bh 51% (15364 reads)

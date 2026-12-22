@@ -25,7 +25,7 @@ node docs/perf/tools/beam-width/tabulate.mjs <S>/runs
 
 - `head` is the park, `prev` is main (the names are `build.mjs`'s).
 - To check the scenes headless first: copy `scene_check.gd` into `<S>/head/probe/` and run `bash tools/godot-run.sh --path <S>/head --script res://probe/scene_check.gd` with `ORB_RUN_DATA` set; the same for `prev`. Delete `probe/` before any export.
-- `matrix.mjs --list` prints the 56 runs, the asked ones first: the built-in Radeon at three levels and the RTX at High, two rounds. Then the beams hidden, the beam as a stream, 1920x1080, normal flashing and tier 2.
+- `matrix.mjs --list` prints the 56 runs, the asked ones first: the built-in graphics at three levels and the card at High, two rounds. Then the beams hidden, the beam as a stream, 1920x1080, normal flashing and tier 2.
 - About an hour of quiet PC. A run counts only with no other capture browser, load at 60% or less and under 4 Godot jobs, before and after.
 - Saved frames (`<S>/runs/frames/`) show the fighters: they stay in scratch.
 

@@ -434,7 +434,17 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "worth": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 3, "maxItems": 3 },
-        "landsOnRelease": { "type": "boolean" }
+        "landsOnRelease": { "type": "boolean" },
+        "shrugsLight": { "type": "boolean" },
+        "shrug": {
+          "type": "object",
+          "required": ["hits", "from"],
+          "properties": {
+            "hits": { "type": "integer", "minimum": 1, "maximum": 5 },
+            "from": { "type": "array", "items": { "enum": ["fodder", "bruiser", "speedster"] }, "minItems": 1, "uniqueItems": true }
+          },
+          "additionalProperties": false
+        }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

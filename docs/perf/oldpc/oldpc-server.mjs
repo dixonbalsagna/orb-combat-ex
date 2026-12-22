@@ -3,7 +3,7 @@
 // report back as a file, and stops itself. Node 24 built-ins only. It changes nothing in the project and uploads nothing anywhere.
 //
 //   node docs/perf/oldpc/oldpc-server.mjs --site <the stack's web build folder>            show the plan; listens on nothing (a dry run)
-//   node docs/perf/oldpc/oldpc-server.mjs --site <folder> --bind 10.0.0.135 --go           listen on that one address only (the PC's address on the home network)
+//   node docs/perf/oldpc/oldpc-server.mjs --site <folder> --bind <server-address> --go           listen on that one address only (the PC's address on the home network)
 //   node docs/perf/oldpc/oldpc-server.mjs --site <folder> --bind 127.0.0.1 --go            listen on this PC alone (for trying the page; nothing leaves the PC)
 //   options: --port 8780   --minutes 45 (it stops itself after this long)   --out <folder for the reports>   --alias oldpc.test (the name the printed address uses; for a local trial only)
 //

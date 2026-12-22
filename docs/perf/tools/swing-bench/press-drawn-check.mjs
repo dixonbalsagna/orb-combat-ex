@@ -1,5 +1,5 @@
 // Does the clash scene DRAW the press, and does its level change the picture? (Performance, 2026-10-31). Steps the hook's clash scene to the same tick on each page and hashes ONE screenshot per page IN MEMORY (nothing is
-// saved or shown; a hash is all that leaves): equal hashes mean the same pixels. Through Tools' launcher, the Radeon with --igpu. Order of the RL-226 note: no clips, no pictures kept, no flash numbers.
+// saved or shown; a hash is all that leaves): equal hashes mean the same pixels. Through Tools' launcher, the built-in graphics with --igpu. Order of the RL-226 note: no clips, no pictures kept, no flash numbers.
 //   node docs/perf/tools/swing-bench/press-drawn-check.mjs --a <siteA> --b <siteB> [--ticks 400]
 import { createHash } from 'node:crypto';
 import { Cdp, launchBrowser, serve, browserExe } from '../../../../tools/machine/browser.mjs';

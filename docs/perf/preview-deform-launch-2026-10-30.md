@@ -18,11 +18,11 @@ Not in the three, for the record: the Animation first-use hitch: in 6 of the 11 
 
 ## What is measured, and how (and what load may skew)
 
-- **A stage-timer tree of 12966cf4** with the preview's switches and planet entry, plus `docs/perf/tools/scratch-hooks/hook-stages.mjs`: 75 inclusive `Time.get_ticks_usec()` pairs around the sim's sub-steps, the host's event consumers, the frame, `render_view`, `PaneWorld.render`, `PlanetView.update` and `refresh`, `GroundField`; one CSV row a frame with gauges (craters, fill windows, fastest body, launched bodies, camera speed in units a frame, buildings swept). Not in the repo. `make-stage-tree.mjs`, `stage-run.mjs` (native, `--headless`, 1280 x 720 set in the tree, 60 fps fixed, below-normal), `stage-web.mjs` (the web export in Tools' guarded browser, a real window, RTX and `--igpu` Radeon, vsync off), `stage-report.mjs`.
+- **A stage-timer tree of 12966cf4** with the preview's switches and planet entry, plus `docs/perf/tools/scratch-hooks/hook-stages.mjs`: 75 inclusive `Time.get_ticks_usec()` pairs around the sim's sub-steps, the host's event consumers, the frame, `render_view`, `PaneWorld.render`, `PlanetView.update` and `refresh`, `GroundField`; one CSV row a frame with gauges (craters, fill windows, fastest body, launched bodies, camera speed in units a frame, buildings swept). Not in the repo. `make-stage-tree.mjs`, `stage-run.mjs` (native, `--headless`, 1280 x 720 set in the tree, 60 fps fixed, below-normal), `stage-web.mjs` (the web export in Tools' guarded browser, a real window, card and `--igpu` built-in, vsync off), `stage-report.mjs`.
 - **The sim is deterministic, so a repeat is the same work frame for frame.** The report takes **each frame's minimum over the repeats**: load only adds time, so the minimum is the frame's own cost, and a spike that is real (the same frame in every run) stays while a preemption does not. Native: 3 repeats; web: 2.
 - **Scenes.** (a) The AI match, seeds 4 and 12 (2 minutes), where the AI digs 3 to 6 craters in all and launches rarely. (b) **A stress: a ground-level power-up every 75 frames** (tiers 2 to 4, through `SimFighter.tierUp`, so the crater, area damage, debris, dust and every event take the game's own path), about 16 craters in 3,600 frames, three times what the AI digs; the AI plays the rest and launches as it does. A scripted first player (key presses) was tried; it took the slot but the charge never powered up, and it is not used.
-- **Load.** The PC was at 87 to 100% for all of it (other sessions' Godot, Chrome and Python). The native minimums of 3 are the least skewed; I would not put them 15% off. **The web numbers are upper bounds**: 2 repeats, a browser competing at below-normal priority, and the RTX runs read heavier than the Radeon's (11.0 against 9.4 ms a frame of work) which is the load and my own native runs alongside, not the GPUs. Read the web tables for their ratios between classes, not for their absolute milliseconds; these runs' wall time is 15 to 21 ms mean (best of 2) where the quiet audit of 2026-10-16 read 6.5 ms p50 on other scenes.
-- **What the timers do not see.** The frame's `wall` minus its script `work` is the engine's draw and the GPU and browser: **mean 10 ms (RTX), 9 ms (Radeon) in the web stress run**, p95 23 and 18. It has no per-stage timers (they would need GPU timestamp queries); the draw-call and primitive audit of 2026-10-16 (budgets.md) is its last reading.
+- **Load.** The PC was at 87 to 100% for all of it (other sessions' Godot, Chrome and Python). The native minimums of 3 are the least skewed; I would not put them 15% off. **The web numbers are upper bounds**: 2 repeats, a browser competing at below-normal priority, and the card runs read heavier than the built-in graphics' (11.0 against 9.4 ms a frame of work) which is the load and my own native runs alongside, not the GPUs. Read the web tables for their ratios between classes, not for their absolute milliseconds; these runs' wall time is 15 to 21 ms mean (best of 2) where the quiet audit of 2026-10-16 read 6.5 ms p50 on other scenes.
+- **What the timers do not see.** The frame's `wall` minus its script `work` is the engine's draw and the GPU and browser: **mean 10 ms (card), 9 ms (built-in) in the web stress run**, p95 23 and 18. It has no per-stage timers (they would need GPU timestamp queries); the draw-call and primitive audit of 2026-10-16 (budgets.md) is its last reading.
 
 ## Where a frame goes (planet 7, the stress scene)
 
@@ -39,7 +39,7 @@ Native, best of 3, ms of script work in the frame (`work` = advance + render + H
 | (The AI match, seed 4, all frames) | 4.06 | 6.10 | 8.52 | 24.8 |
 | (The AI match, seed 12, fast camera) | 7.23 | 14.1 | 17.1 | 19.2 |
 
-Web build, RTX, best of 2, stress scene (work / wall, ms; wall is frame to frame):
+Web build, card, best of 2, stress scene (work / wall, ms; wall is frame to frame):
 
 | Class | Work mean | Work p95 | Wall mean | Wall p95 | Wall p99 | Wall worst |
 |---|---|---|---|---|---|---|
@@ -49,13 +49,13 @@ Web build, RTX, best of 2, stress scene (work / wall, ms; wall is frame to frame
 | Camera fast | 17.2 | 31.0 | 31.8 | 56.8 | 105 | 109 |
 | A body is launched | 15.1 | 30.6 | 27.8 | 47.1 | 66.9 | 67.2 |
 
-Radeon (integrated, `--force_low_power_gpu`; "the nearer stand-in"), same scene: work 9.4 / p95 16.9; wall 18.0 / p95 32.2 / p99 46.8 / worst 152; fast camera wall 28.3 / p95 47.6 / p99 72.9; a body launched 25.1 / 46.3 / 73.4. The AI match, seed 12, first 1,500 frames: RTX wall 15.4 / p95 25.9 / p99 33.4; Radeon 12.1 / 19.2 / 25.1 (fast camera 19.3 / p95 28.3).
+Built-in (integrated, `--force_low_power_gpu`; "the nearer stand-in"), same scene: work 9.4 / p95 16.9; wall 18.0 / p95 32.2 / p99 46.8 / worst 152; fast camera wall 28.3 / p95 47.6 / p99 72.9; a body launched 25.1 / 46.3 / 73.4. The AI match, seed 12, first 1,500 frames: card wall 15.4 / p95 25.9 / p99 33.4; built-in 12.1 / 19.2 / 25.1 (fast camera 19.3 / p95 28.3).
 
 ## Terrain deformation: a dig frame, stage by stage
 
-Native, best of 3, ms (mean / p95) on the new planet against the hand-made world, and the web build (RTX):
+Native, best of 3, ms (mean / p95) on the new planet against the hand-made world, and the web build (card):
 
-| Stage | New planet, native | Hand-made, native | New planet, web RTX | A normal frame, planet native |
+| Stage | New planet, native | Hand-made, native | New planet, web card | A normal frame, planet native |
 |---|---|---|---|---|
 | **Work** | **13.3 / 30.3** | 7.90 / 15.8 | 22.8 / 46.6 | 5.75 / 9.63 |
 | Sim step (`SimCore.step`) | 0.83 / 2.66 | 0.46 / 0.90 | 1.25 / 4.10 | 0.56 / 1.09 |
@@ -74,7 +74,7 @@ Native, best of 3, ms (mean / p95) on the new planet against the hand-made world
 
 ## High-speed launches
 
-- **The frames.** A launch that sends the camera across the planet (up to 240 units a frame; the planet's whole ring is 4,800 columns of 32 units): `r_vfxlayer` 1.2 ms mean and 3.0 p95 in the fast-camera class native against 0.3 and 1.0 on all frames (seed 12); web RTX 3.55 mean, **9.7 p95**, **19 p99**. `h_vfx` and `r_planetupdate` roughly double (the sweep covers up to 56 buildings in the fast frames against a mean of 18; `p_startle` and `r_cull` reach 0.5 ms at p95 from nothing).
+- **The frames.** A launch that sends the camera across the planet (up to 240 units a frame; the planet's whole ring is 4,800 columns of 32 units): `r_vfxlayer` 1.2 ms mean and 3.0 p95 in the fast-camera class native against 0.3 and 1.0 on all frames (seed 12); web card 3.55 mean, **9.7 p95**, **19 p99**. `h_vfx` and `r_planetupdate` roughly double (the sweep covers up to 56 buildings in the fast frames against a mean of 18; `p_startle` and `r_cull` reach 0.5 ms at p95 from nothing).
 - **The launch plan's own frame** (above, #1): 13 ms of flight simulation at best. In AI play one call in 6,000 frames reaches it (the AI mostly launches by the old paths), so the AI match understates it; a player who lands a finisher on the new planet calls it every time. **Not measured with a human**; the count of calls per minute needs Orb's play or Game Design's number.
 - **Camera speed's own cost is small**: `r_panhaze` 0.01 ms, `r_cull` 0.1 ms; there is no per-frame cost in the camera.
 
@@ -82,7 +82,7 @@ Native, best of 3, ms (mean / p95) on the new planet against the hand-made world
 
 - Native planet stress: work p95 9.6 ms (budget for the whole frame at p95: 8.3 ms at x1, ADR 0011), p99 16.6, worst 44.1 (a dig frame with a tier-4 power-up).
 - Native AI match: p95 6.1 / 7.0, p99 8.5 / 10.5, worst 24.8 (the launch plan) / 23.0.
-- Web RTX stress: wall p95 37.4, p99 51.4, worst 109 (load-skewed; the 109 ms frame is not explained by a script timer). Web Radeon: p95 32.2, p99 46.8.
+- Web card stress: wall p95 37.4, p99 51.4, worst 109 (load-skewed; the 109 ms frame is not explained by a script timer). Web built-in: p95 32.2, p99 46.8.
 - **Vs the limits** (budgets.md): "no frame over 50 ms after the warm-up" is broken in every web scene here, on both GPUs, by a handful of frames a minute; the p95 at the laptop stand-in is 3 to 4 times its 8.3 ms. The sim-side rows hold: sim tick 0.5 ms mean, 1.0 p95, 1.3 to 1.7 p99 (the row's p99 limit is 1.0: at it on the planet).
 
 ## Not covered

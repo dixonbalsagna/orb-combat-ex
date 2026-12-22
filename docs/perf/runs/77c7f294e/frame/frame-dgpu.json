@@ -20,5 +20,5 @@
   "ticks": 2400,
   "view update ms / frame": "mean 8.925  p50 8.700  p95 12.200  p99 13.400  max 17.400"
  },
- "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+ "gpu": "ANGLE (the development machine's graphics card, D3D11)"
 }
