@@ -1,0 +1,269 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -231,6 +231,32 @@
+ 	WorldCraters.setHeapRecords(on)
+ 
+ 
++const WALL_EPS: float = 1.0   # a body within this of a building's face (the walls' contact leaves him 0.01 from it) is at it
++
++
++## The bodies at a wall (ADR 0015, with S.wallsOn), one bit a fighter: against a standing building's side within WALL_EPS along the line, or standing on
++## its roof, as Simulation's contact sweeps him (SimDepth's half extents, at his own depth). It only reads: WorldStructures.along and sweep write nothing.
++static func atWall(S: SimState) -> int:
++	if not S.wallsOn:
++		return 0
++	var m: int = 0
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out:
++			continue
++		var list: Array = WorldStructures.along(S, f.x, f.x, SimDepth.rx + WALL_EPS)
++		if list.is_empty():
++			continue
++		for d in [-1.0, 1.0]:
++			var hit: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, SimWrap.wrap(f.x + d * WALL_EPS), f.y, f.z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
++			if hit.hit and String(hit.face) != "top" and String(hit.face) != "bottom":
++				m |= 1 << k
++		var down: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, f.x, f.y - WALL_EPS, f.z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
++		if down.hit and String(down.face) == "top":
++			m |= 1 << k
++	return m
++
++
+ ## The heap records in the store (WorldStore.KIND_HEAP: a fallen house's rubble, with heaps as records on; none with it off).
+ static func heaps(S: SimState) -> int:
+ 	var n: int = 0
+@@ -284,6 +310,8 @@
+ 	var eased: int = 0            # the rollbacks whose restored state held a body in its eased entrance (easing): its arrival tick and the rush's end came back from the snapshot
+ 	var heaped: int = 0           # the rollbacks whose span laid a heap record (heaps as records): restored with fewer than the last tick began with, so the re-run lays it again
+ 	var _heapsAt: int = 0         # the heap records the latest tick began with
++	var walled: int = 0           # the rollbacks that re-ran a tick at whose start a body was at a wall (the walls, ADR 0015): its contact came back from the snapshot and was met again
++	var _wallAt: Dictionary = {}  # tick -> a body was at a wall at its start, on its latest run
+ 	var _last: Dictionary = {}    # tick -> the flight slots in use before it, on its latest run
+ 	var _upTo: int = -1           # the tick the rollback in hand came from; -1 none
+ 	var _still: int = 0           # the flight slots in use all through it so far
+@@ -296,9 +324,15 @@
+ 		_still = NetTrial.flying(S)
+ 		for t in range(s, frame):
+ 			_still &= int(_last.get(t, 0))
++		for t in range(s, frame):
++			if bool(_wallAt.get(t, false)):
++				walled += 1
++				break
+ 
+ 	func before(S: SimState, t: int) -> void:
+ 		_heapsAt = NetTrial.heaps(S)
++		_wallAt[t] = NetTrial.atWall(S) != 0
++		_wallAt.erase(t - 128)
+ 		var m: int = NetTrial.flying(S)
+ 		_last[t] = m
+ 		_last.erase(t - 128)
+@@ -334,11 +368,17 @@
+ ## felled bodies that left their places and flew on (the horde_carry cue).
+ static func tally(S: SimState, c: Dictionary) -> void:
+ 	if not c.has("_seen"):
+-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0, "heaps": 0, "_heaps": 0})
++		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0, "heaps": 0, "_heaps": 0, "walled": 0, "_walls": false})
+ 	var hn: int = heaps(S)   # heap records laid (heaps as records): the store's count only grows within a match, so a drop is a new match (or a crater's bowl took one)
+ 	if hn > int(c._heaps):
+ 		c.heaps += hn - int(c._heaps)
+ 	c._heaps = hn
++	if S.wallsOn:   # body-ticks at a wall (the walls, ADR 0015)
++		c._walls = true
++		var wm: int = atWall(S)
++		while wm != 0:
++			c.walled += wm & 1
++			wm >>= 1
+ 	if S.hordeOn and S.horde != null and SimHorde.data().play.get("farFlatOut", false) == true:
+ 		var farBh: float = float(SimHorde.data().play.get("farBh", 19.0)) * DirBands.BH
+ 		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a circling pack body beyond farBh of its mark: one that flies flat out this tick (DirHorde.circlePush)
+@@ -382,10 +422,11 @@
+ 
+ 
+ static func summary(c: Dictionary, pileOn: bool = false) -> String:
+-	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s%s" % [
++	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s%s%s" % [
+ 		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
+ 		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh, %d ticks of an eased entrance" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0)), int(c.get("eased", 0))]) if pileOn else "",
+-		(", %d heap records laid" % int(c.get("heaps", 0))) if WorldCraters.globeHeapRecords() else ""]
++		(", %d heap records laid" % int(c.get("heaps", 0))) if WorldCraters.globeHeapRecords() else "",
++		(", %d body-ticks at a wall" % int(c.get("walled", 0))) if bool(c.get("_walls", false)) else ""]
+ 
+ 
+ ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -16,6 +16,9 @@
+ ## --setup=trial plays with every trial switch on, as Orb's trial build has them (net/tools/trial.gd reads tools/trial-switches.json:
+ ## the beam in space and its stream, grab and charges, ballistic shots, flee, the landmark swing). It counts the streams, grabs and
+ ## ballistic shots in the straight runs and fails if a kind never happened.
++## --setup=walls (ADR 0015) is the trial on a world whose line crosses buildings: field planet 7 at touch 1 (15 across the line; the trial's own
++## world has none, so it never meets a wall). The two start either side of the one nearest the first fighter (_townStart), no house is felled,
++## and it fails if no body was ever at a wall, or if the sessions rolled back and none re-ran a tick with a body at one (NetTrial.Flights.walled).
+ ## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
+ ## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing, the
+ ## fall flight), and the bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they
+@@ -123,6 +126,10 @@
+ var trialOn: bool = false   # --setup=trial or pileon
+ var pileOn: bool = false    # --setup=pileon
+ var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.tally)
++var wallsRolled: Array = [0, 0]   # --setup=trial or pileon, with the walls on: the sessions' rollbacks, and the ones that re-ran a tick with a body at a wall (NetTrial.Flights.walled)
++const WALLS_WORLD: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3}   # --setup=walls: the world whose line crosses buildings (15 across it)
++var townStart: bool = false   # --setup=walls: the two start either side of the nearest building across the line (_townStart), before tick 0 on every run of it
++var wallsOn: bool = false     # the match's walls: the setup's "walls", or depth.json's
+ var heapsRolled: Array = [0, 0]   # --setup=trial or pileon, with heaps as records on: the sessions' rollbacks, and the ones whose span laid a heap record (NetTrial.Flights.heaped)
+ var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
+ var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
+@@ -249,11 +256,13 @@
+ 	if by == "":
+ 		by = "owner" if aiMode else "both"
+ 	pileOn = setupName == "pileon"
+-	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else SETUPS[setupName]
++	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else (WALLS_WORLD.merged(NetTrial.SETUP) if setupName == "walls" else SETUPS[setupName])
++	if setupName == "walls":
++		setup["walls"] = true   # whatever SETUP says: this setup is for them
+ 	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
+ 		setup = setup.duplicate(true)
+ 		setup["horde"] = false
+-	if setupName == "trial" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
++	if setupName == "trial" or setupName == "walls" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
+ 		var why: String = NetTrial.apply(true, pileOn)
+ 		if why != "":
+ 			print("FAIL  " + why)
+@@ -262,7 +271,11 @@
+ 		trialOn = true
+ 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+ 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
+-		if WorldCraters.globeHeapRecords() and not aiMode and turnAt < 0 and ticks > FELL_AT:
++		wallsOn = setup.get("walls", SimDepth.walls()) == true
++		if setupName == "walls" and wallsOn and not aiMode and turnAt < 0:
++			townStart = true   # the walls: on the default world the fights never reach a town (Simulation's read), so the two start either side of a building across the line
++			print("walls: the two start either side of the building across the line nearest the first fighter, before tick 0 on every run of it")
++		if WorldCraters.globeHeapRecords() and not aiMode and turnAt < 0 and ticks > FELL_AT and not townStart:   # (not with --setup=walls: its building stays)
+ 			fellAt = FELL_AT   # heaps as records: the bots fell no house in these ticks (none in the trial's 900, nor in a Pile-On's 1,300), so houses are felled here
+ 			fellEnd = ticks - FELL_EVERY
+ 			print("heaps as records: the house nearest the first fighter falls before tick %d and every %d ticks after it to %d, on every run of those ticks" % [fellAt, FELL_EVERY, fellEnd])
+@@ -358,9 +371,18 @@
+ 	if WorldCraters.globeHeapRecords():   # heaps as records: a house that falls lays a store record, which a rollback must take back and lay again
+ 		if int(trialCount.get("heaps", 0)) == 0:
+ 			print("note  heaps as records is on, but no house fell in the straight runs, so no heap record was laid: untested here")
+-		elif heapsRolled[0] > 0 and heapsRolled[1] == 0:
++		elif heapsRolled[0] > 0 and heapsRolled[1] == 0 and fellAt >= 0:   # (the recipe fells a house every FELL_EVERY ticks, so one falls inside a rollback; a heap the fight lays alone, as with --setup=walls, may not)
+ 			print("FAIL  --setup=%s laid %d heap record(s) in the straight runs, and none inside any of %d rollbacks" % ["pileon" if pileOn else "trial", int(trialCount.get("heaps", 0)), heapsRolled[0]])
+ 			return 1
++		elif heapsRolled[0] > 0 and heapsRolled[1] == 0:
++			print("note  the fight laid %d heap record(s) in the straight runs, none inside any of %d rollbacks (no house felled by the check here): untested here" % [int(trialCount.get("heaps", 0)), heapsRolled[0]])
++	if wallsOn and townStart:   # the walls: a body at a face must be taken back with the snapshot and meet the face again
++		if int(trialCount.get("walled", 0)) == 0:
++			print("FAIL  --setup=walls tested no wall: the two started beside a building, but no body was ever at one")
++			return 1
++		if wallsRolled[0] > 0 and wallsRolled[1] == 0:
++			print("FAIL  --setup=walls had %d body-ticks at a wall in the straight runs, and none inside any of %d rollbacks" % [int(trialCount.get("walled", 0)), wallsRolled[0]])
++			return 1
+ 	if miss.is_empty():
+ 		return 0
+ 	print("FAIL  --setup=%s tested no %s: none happened in the straight runs" % ["pileon" if pileOn else "trial", ", ".join(miss)])
+@@ -486,6 +508,8 @@
+ 				ins.append(NetSession.intentOf(p, w))
+ 		if turnAt >= 0:
+ 			_forceTurn(S, t)
++		if townStart:
++			_townStart(S, t)
+ 		if fellAt >= 0:
+ 			_forceFell(S, t)
+ 		if inFights:
+@@ -509,7 +533,7 @@
+ 	aliases = aliases.filter(func(a): return not READ_ONLY_SHARED.has(a))
+ 	var play: Dictionary = SimReplay.play(rec.finish())
+ 	var ref := {"hash": hashes, "out": outs, "final": hashes[ticks], "log": log, "exN": S.dirS.exN, "outTicks": outTicks,
+-		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0 or fellAt >= 0, "aliases": aliases, "ko": SimCore.ended(S)}   # a forced turn or trade, a start moved, or a house felled (heaps as records), is not an input: no replay holds it
++		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0 or fellAt >= 0 or townStart, "aliases": aliases, "ko": SimCore.ended(S)}   # a forced turn or trade, a start moved, or a house felled (heaps as records), is not an input: no replay holds it
+ 	SimCore.dispose(S)
+ 	return ref
+ 
+@@ -595,9 +619,10 @@
+ 		if pileOn or (trialOn and turnAt < 0):   # (the trial setup for its heap records alone: a duel has no flight slot)
+ 			fly = NetTrial.Flights.new()
+ 			flights.append(fly)
+-			if fellAt >= 0:
++			if fellAt >= 0 or townStart:
+ 				var fl: NetTrial.Flights = fly
+ 				sess.beforeTick = func(S2: SimState, t: int) -> void:
++					_townStart(S2, t)
+ 					_forceFell(S2, t)
+ 					fl.before(S2, t)
+ 			else:
+@@ -659,6 +684,10 @@
+ 		res.turns += "  a heap record was laid inside %d and %d rollbacks" % [flights[0].heaped, flights[1].heaped]
+ 		heapsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
+ 		heapsRolled[1] += flights[0].heaped + flights[1].heaped
++	if flights.size() == 2 and wallsOn:
++		res.turns += "  a body at a wall in %d and %d rollbacks" % [flights[0].walled, flights[1].walled]
++		wallsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
++		wallsRolled[1] += flights[0].walled + flights[1].walled
+ 	L.close()
+ 	return res
+ 
+@@ -995,6 +1024,41 @@
+ 	NetBot.forgetField()
+ 
+ 
++## The walls (--setup=walls, ADR 0015): before tick 0, on every run of it and in the straight run, the two start either side of the standing building
++## across the line nearest the first fighter (one a sweep along the line at its foot meets side on), each a few body widths from its ends and on the
++## ground, so the duel is fought round it. Not an input: the straight run's replay check passes it, as it does --near.
++func _townStart(S: SimState, t: int) -> void:
++	if not townStart or t != 0:
++		return
++	var rx: float = SimDepth.rx
++	var best: int = -1
++	var bd: float = INF
++	for bi in range(S.buildings.size()):
++		var b = S.buildings[bi]
++		if not b.alive:
++			continue
++		var d: float = absf(SimWrap.sdx(S.fighters[0].x, b.x))
++		if d >= bd:
++			continue
++		var hw: float = SimBox.halfX(b)
++		var x0: float = SimWrap.wrap(b.x - hw - 4.0 * rx)
++		var gy: float = WorldTerrain.groundY(S, x0)
++		var hit: Dictionary = WorldStructures.sweep(S, [bi], x0, gy, 0.0, SimWrap.wrap(b.x + hw + 4.0 * rx), gy, 0.0, rx, SimDepth.ry, SimDepth.rz)
++		if hit.hit and String(hit.face) != "top" and String(hit.face) != "bottom":
++			best = bi
++			bd = d
++	if best < 0:
++		return
++	var B = S.buildings[best]
++	var off: float = SimBox.halfX(B) + 3.0 * rx
++	for k in range(2):
++		var f = S.fighters[k]
++		f.x = SimWrap.wrap(B.x + (-off if k == 0 else off))
++		f.y = WorldTerrain.groundY(S, f.x)
++		f.vx = 0.0
++		f.vy = 0.0
++
++
+ ## With heaps as records on (--setup=trial or pileon): before tick fellAt and every FELL_EVERY ticks after it to fellEnd, on every run of those ticks,
+ ## the standing house nearest the first fighter falls (WorldStructures.collapse, as World's heap_records_check fells one). Its heap record is laid in
+ ## that tick's step, so a rollback that re-runs the tick must take the record back with the snapshot and lay it again. The straight run fells the same
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -29,6 +29,15 @@
+ - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
+ - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+ 
++## The walls, met (2026-12-19)
++
++`rollback_check --setup=walls` proves the walls (ADR 0015) across rollbacks. The trial's own world has no building across the fighters' line (the nearest edge is 58 units off it, more than a body's 37.5), so `--setup=trial` plays with the walls on but never meets one.
++- **The world:** field planet 7 at touch 1 (`WALLS_WORLD`), whose line crosses 15 buildings, with every trial switch and `"walls": true`.
++- **The start:** before tick 0, on every run of it and in the straight run, the two start either side of the building across the line nearest the first fighter (`_townStart`). It is not an input, so the replay check passes it, as it does `--near`. No house is felled, so the building stays.
++- **The count:** `NetTrial.atWall` reads which bodies are against a standing building's side within 1 unit, or on its roof (World's `along` and `sweep`, which write nothing). `tally` counts the body-ticks at a wall, and `Flights.walled` counts the rollbacks that re-ran a tick with a body at one.
++- **It fails** if no body was ever at a wall, or if the sessions rolled back and none re-ran such a tick.
++- `--setup=trial` and `--setup=pileon` print the same count while the walls are on, with no fail.
++
+ ## Pile-On for two (2026-12-11)
+ 
+ Orb plays Pile-On over the network with every trial switch on. Two checks play that match:

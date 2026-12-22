@@ -1,0 +1,30 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -13,10 +13,12 @@
+ ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "intro": false}   # flee_rules, beam_segments, the well and the walls by their setup keys; no intro, so the ticks go to the fight
+-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
++const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
++const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
++                         # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
++                         # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "building_collapse", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+diff --git a/docs/net/trial-setup.md b/docs/net/trial-setup.md
+--- a/docs/net/trial-setup.md
++++ b/docs/net/trial-setup.md
+@@ -5,7 +5,7 @@
+ ## What is on, and how
+ 
+ `net/tools/trial.gd` (`NetTrial`) reads the switch list.
+-- **Per match.** A switch with a setup key goes in the setup, so it's in the match key: `flee` (flee_rules), `beamSeg` (beam_segments, the stream) and `walls` (walls, ADR 0015, 2026-12-19: buildings across the line collide; `SimCore.newMatch` takes the setup's key over `data/combat/depth.json`'s, and `SimReplay.dataHash` folds `depth.json` in whenever the walls are on, so two PCs whose builds differ refuse each other at the hello). The Pile-On trial has them too: `pileOnSetup` merges the setup.
++- **Per match.** A switch with a setup key goes in the setup, so it's in the match key: `flee` (flee_rules), `beamSeg` (beam_segments, the stream), `walls` (walls, ADR 0015, 2026-12-19: buildings across the line collide; `SimCore.newMatch` takes the setup's key over `data/combat/depth.json`'s, and `SimReplay.dataHash` folds `depth.json` in whenever the walls are on, so two PCs whose builds differ refuse each other at the hello) and `meet` (meet, ADR 0015 part 2, 2026-12-21: a body sent into a building glances, crashes through, embeds, bounces or stops; `SimMeet.onFor` takes the setup's key over `data/fight/meet.json`'s, and `SimReplay.dataHash` folds `meet.json` in whenever it is on; the row's second key, `data/biomes/brunt.json` `repeatMarks`, has no setup key, so it is on only where the data has it, as in Orb's state). The Pile-On trial has them too: `pileOnSetup` merges the setup.
+ - **In the process.** The rest are switched on with their owners' tool forces, as a trial build's flipped data would be:
+   - `DirBeamSpace.setForce(1)` (beam_trial);
+   - `DirInterrupt.setGrabChargeForce(1)` (grab_charge);

@@ -1294,6 +1294,11 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Rollback check, fighter AIs to a KO, negative control (a restore with one wrong RNG bit, a missed rollback and an impure AI must be caught)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
+      # Walls across rollbacks (ADR 0015; docs/net/trial-setup.md): the trial on a world where a building crosses the fighters' line, so a re-run tick must meet the same face. The trial's own world has none
+      - name: Rollback check, the walls setup (a body at a wall must happen, and a rollback must re-run it)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=walls --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
+      - name: Rollback check, the walls setup, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=walls --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-b:
     name: Network checks 2 of 6 (takeover, dropped peer, calm turn, the LAN side's control)

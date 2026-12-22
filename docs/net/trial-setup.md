@@ -5,7 +5,7 @@
 ## What is on, and how
 
 `net/tools/trial.gd` (`NetTrial`) reads the switch list.
-- **Per match.** A switch with a setup key goes in the setup, so it's in the match key: `flee` (flee_rules) and `beamSeg` (beam_segments, the stream).
+- **Per match.** A switch with a setup key goes in the setup, so it's in the match key: `flee` (flee_rules), `beamSeg` (beam_segments, the stream), `walls` (walls, ADR 0015, 2026-12-19: buildings across the line collide; `SimCore.newMatch` takes the setup's key over `data/combat/depth.json`'s, and `SimReplay.dataHash` folds `depth.json` in whenever the walls are on, so two PCs whose builds differ refuse each other at the hello) and `meet` (meet, ADR 0015 part 2, 2026-12-21: a body sent into a building glances, crashes through, embeds, bounces or stops; `SimMeet.onFor` takes the setup's key over `data/fight/meet.json`'s, and `SimReplay.dataHash` folds `meet.json` in whenever it is on; the row's second key, `data/biomes/brunt.json` `repeatMarks`, has no setup key, so it is on only where the data has it, as in Orb's state). The Pile-On trial has them too: `pileOnSetup` merges the setup.
 - **In the process.** The rest are switched on with their owners' tool forces, as a trial build's flipped data would be:
   - `DirBeamSpace.setForce(1)` (beam_trial);
   - `DirInterrupt.setGrabChargeForce(1)` (grab_charge);
@@ -28,6 +28,15 @@
 - **A new sim switch fails the check** until `trial.gd` handles it, so a trial switch can't skip the net checks unnoticed.
 - **The input data** (`data/input/timing.json`) loads on first use. The right stick and the rest of main's input switches are on in these matches, as in the game.
 - **No intro**, so the ticks go to the fight. The world is main's default (the field world, planet 7).
+
+## The walls, met (2026-12-19)
+
+`rollback_check --setup=walls` proves the walls (ADR 0015) across rollbacks. The trial's own world has no building across the fighters' line (the nearest edge is 58 units off it, more than a body's 37.5), so `--setup=trial` plays with the walls on but never meets one.
+- **The world:** field planet 7 at touch 1 (`WALLS_WORLD`), whose line crosses 15 buildings, with every trial switch and `"walls": true`.
+- **The start:** before tick 0, on every run of it and in the straight run, the two start either side of the building across the line nearest the first fighter (`_townStart`). It is not an input, so the replay check passes it, as it does `--near`. No house is felled, so the building stays.
+- **The count:** `NetTrial.atWall` reads which bodies are against a standing building's side within 1 unit, or on its roof (World's `along` and `sweep`, which write nothing). `tally` counts the body-ticks at a wall, and `Flights.walled` counts the rollbacks that re-ran a tick with a body at one.
+- **It fails** if no body was ever at a wall, or if the sessions rolled back and none re-ran such a tick.
+- `--setup=trial` and `--setup=pileon` print the same count while the walls are on, with no fail.
 
 ## Pile-On for two (2026-12-11)
 

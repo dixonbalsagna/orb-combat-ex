@@ -13,8 +13,12 @@ extends RefCounted
 ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
 
 const LIST: String = "res://tools/trial-switches.json"
-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "intro": false}   # flee_rules, beam_segments and the well by their setup keys; no intro, so the ticks go to the fight
-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well"}   # switch id -> its setup key (SimCore.newMatch reads it)
+const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                         # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                         # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                         # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                         # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
 const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "building_collapse", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset"]   # an aura look, a Settings row,
                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
@@ -229,6 +233,32 @@ static func heapRecords(on: bool) -> void:
 	WorldCraters.setHeapRecords(on)
 
 
+const WALL_EPS: float = 1.0   # a body within this of a building's face (the walls' contact leaves him 0.01 from it) is at it
+
+
+## The bodies at a wall (ADR 0015, with S.wallsOn), one bit a fighter: against a standing building's side within WALL_EPS along the line, or standing on
+## its roof, as Simulation's contact sweeps him (SimDepth's half extents, at his own depth). It only reads: WorldStructures.along and sweep write nothing.
+static func atWall(S: SimState) -> int:
+	if not S.wallsOn:
+		return 0
+	var m: int = 0
+	for k in range(S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		var list: Array = WorldStructures.along(S, f.x, f.x, SimDepth.rx + WALL_EPS)
+		if list.is_empty():
+			continue
+		for d in [-1.0, 1.0]:
+			var hit: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, SimWrap.wrap(f.x + d * WALL_EPS), f.y, f.z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
+			if hit.hit and String(hit.face) != "top" and String(hit.face) != "bottom":
+				m |= 1 << k
+		var down: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, f.x, f.y - WALL_EPS, f.z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
+		if down.hit and String(down.face) == "top":
+			m |= 1 << k
+	return m
+
+
 ## The heap records in the store (WorldStore.KIND_HEAP: a fallen house's rubble, with heaps as records on; none with it off).
 static func heaps(S: SimState) -> int:
 	var n: int = 0
@@ -282,6 +312,8 @@ class Flights:
 	var eased: int = 0            # the rollbacks whose restored state held a body in its eased entrance (easing): its arrival tick and the rush's end came back from the snapshot
 	var heaped: int = 0           # the rollbacks whose span laid a heap record (heaps as records): restored with fewer than the last tick began with, so the re-run lays it again
 	var _heapsAt: int = 0         # the heap records the latest tick began with
+	var walled: int = 0           # the rollbacks that re-ran a tick at whose start a body was at a wall (the walls, ADR 0015): its contact came back from the snapshot and was met again
+	var _wallAt: Dictionary = {}  # tick -> a body was at a wall at its start, on its latest run
 	var _last: Dictionary = {}    # tick -> the flight slots in use before it, on its latest run
 	var _upTo: int = -1           # the tick the rollback in hand came from; -1 none
 	var _still: int = 0           # the flight slots in use all through it so far
@@ -294,9 +326,15 @@ class Flights:
 		_still = NetTrial.flying(S)
 		for t in range(s, frame):
 			_still &= int(_last.get(t, 0))
+		for t in range(s, frame):
+			if bool(_wallAt.get(t, false)):
+				walled += 1
+				break
 
 	func before(S: SimState, t: int) -> void:
 		_heapsAt = NetTrial.heaps(S)
+		_wallAt[t] = NetTrial.atWall(S) != 0
+		_wallAt.erase(t - 128)
 		var m: int = NetTrial.flying(S)
 		_last[t] = m
 		_last.erase(t - 128)
@@ -332,11 +370,17 @@ static func line(pileOn: bool = false) -> String:
 ## felled bodies that left their places and flew on (the horde_carry cue).
 static func tally(S: SimState, c: Dictionary) -> void:
 	if not c.has("_seen"):
-		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0, "heaps": 0, "_heaps": 0})
+		c.merge({"_seen": {}, "streams": 0, "trialBeams": 0, "grabs": 0, "clinches": 0, "throws": 0, "ballistic": 0, "targets": 0, "why": {}, "roofs": 0, "roofHits": 0, "landed": 0, "carried": 0, "far": 0, "eased": 0, "heaps": 0, "_heaps": 0, "walled": 0, "_walls": false})
 	var hn: int = heaps(S)   # heap records laid (heaps as records): the store's count only grows within a match, so a drop is a new match (or a crater's bowl took one)
 	if hn > int(c._heaps):
 		c.heaps += hn - int(c._heaps)
 	c._heaps = hn
+	if S.wallsOn:   # body-ticks at a wall (the walls, ADR 0015)
+		c._walls = true
+		var wm: int = atWall(S)
+		while wm != 0:
+			c.walled += wm & 1
+			wm >>= 1
 	if S.hordeOn and S.horde != null and SimHorde.data().play.get("farFlatOut", false) == true:
 		var farBh: float = float(SimHorde.data().play.get("farBh", 19.0)) * DirBands.BH
 		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a circling pack body beyond farBh of its mark: one that flies flat out this tick (DirHorde.circlePush)
@@ -380,10 +424,11 @@ static func tally(S: SimState, c: Dictionary) -> void:
 
 
 static func summary(c: Dictionary, pileOn: bool = false) -> String:
-	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s%s" % [
+	return "trial events in the straight runs: %d streams (%d beams in space), %d grabs (%d clinches, %d throws), %d ballistic shots%s%s%s" % [
 		int(c.get("streams", 0)), int(c.get("trialBeams", 0)), int(c.get("grabs", 0)), int(c.get("clinches", 0)), int(c.get("throws", 0)), int(c.get("ballistic", 0)),
 		(", %d kept-target changes %s, %d roof sends (%d into a house), %d landings of felled bodies, %d flew on outside their places, %d ticks of a body circling beyond farBh, %d ticks of an eased entrance" % [int(c.get("targets", 0)), JSON.stringify(c.get("why", {}), "", true), int(c.get("roofs", 0)), int(c.get("roofHits", 0)), int(c.get("landed", 0)), int(c.get("carried", 0)), int(c.get("far", 0)), int(c.get("eased", 0))]) if pileOn else "",
-		(", %d heap records laid" % int(c.get("heaps", 0))) if WorldCraters.globeHeapRecords() else ""]
+		(", %d heap records laid" % int(c.get("heaps", 0))) if WorldCraters.globeHeapRecords() else "",
+		(", %d body-ticks at a wall" % int(c.get("walled", 0))) if bool(c.get("_walls", false)) else ""]
 
 
 ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
