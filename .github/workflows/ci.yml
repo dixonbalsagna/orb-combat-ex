@@ -1554,6 +1554,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan'
       - name: Desync check, the trial setup, negative control (the trial''s own blind digests, on lan; the check picks its seed)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
+      - name: 'Throw rollback (the release of a held throw reaches the other PC 7 ticks late and is run again: the same send, slide and state on both; tiers 1 and 3, and over the sea; Netcode, under 2 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd'
+      - name: Throw rollback, negative control (a release heard and not run again must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --negative-control'
 
   net-8:
     name: Network checks 8 (the trial setup's desync row on p120, the field desync pair)
