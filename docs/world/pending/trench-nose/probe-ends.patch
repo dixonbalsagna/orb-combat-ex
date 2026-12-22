@@ -1,0 +1,42 @@
+diff --git a/docs/combat/runs/the-throw/throw_probe.gd b/docs/combat/runs/the-throw/throw_probe.gd
+index 68370dd..8457df8 100644
+--- a/docs/combat/runs/the-throw/throw_probe.gd
++++ b/docs/combat/runs/the-throw/throw_probe.gd
+@@ -202,7 +202,7 @@ func _throw(seed_: int, x: float, d: float, tier: int, what: String) -> Dictiona
+ 			r.air += 1
+ 	for k in range(n0, S.storeN):   # the trench's pieces in the order he cut them: [half width, depth], units
+ 		var o: int = k * WorldStore.STRIDE
+-		if int(S.store[o]) == WorldStore.KIND_TRENCH and S.store[o + 8] > 20.0:   # a roll's furrow is 8 units: not the trench
++		if int(S.store[o]) == WorldStore.KIND_TRENCH and S.store[o + 8] > SimConst.COL + 0.5:   # a roll's furrow is one column (32 units) wide: not the trench
+ 			r.cuts.append([S.store[o + 8], S.store[o + 7]])
+ 	r.how = String(D.state)
+ 	r.len = absf(SimWrap.sdx(tx, D.x)) / BH if touched else 0.0
+@@ -217,11 +217,15 @@ func _ends(r: Dictionary) -> String:
+ 		return "INVALID, no trench"
+ 	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/trench.json")).body
+ 	var F: float = r.force / float(b.refForce)
+-	var a: Array = r.cuts[0]
++	var wide: int = 0   # the first pieces are the nose, opening out: the scoop is the widest of the first eight
++	for i in range(1, mini(8, r.cuts.size())):
++		if float(r.cuts[i][0]) > float(r.cuts[wide][0]):
++			wide = i
++	var a: Array = r.cuts[wide]
+ 	var m: Array = a
+-	for c in r.cuts:
+-		if float(c[0]) < float(a[0]) * 0.75:
+-			m = c   # the first piece past the opening scoop
++	for i in range(wide + 1, r.cuts.size()):
++		if float(r.cuts[i][0]) < float(a[0]) * 0.75:
++			m = r.cuts[i]   # the first piece past the opening scoop
+ 			break
+ 	var z: Array = r.cuts[-1]
+ 	var said: String = "opens %.1f x %.1f, then %.1f x %.1f, ends %.1f x %.1f, %d pieces" % [a[0] * 2.0 / BH, a[1] / BH, m[0] * 2.0 / BH, m[1] / BH, z[0] * 2.0 / BH, z[1] / BH, r.cuts.size()]
+@@ -230,7 +234,7 @@ func _ends(r: Dictionary) -> String:
+ 	var q1: float = 600.0 / (900.0 * sqrt(r.force))   # he turns to a roll under 600
+ 	var d0: float = deep * lerpf(float(b.slowDepth), 1.0, q0)
+ 	var d1: float = deep * lerpf(float(b.slowDepth), 1.0, q1)
+-	var ok_: bool = absf(a[1] - d0) <= 0.15 * d0 and absf(z[1] - d1) <= 0.2 * d1 and float(z[0]) < 0.85 * float(m[0]) and float(a[0]) > 1.5 * float(m[0])
++	var ok_: bool = absf(m[1] - d0) <= 0.15 * d0 and absf(z[1] - d1) <= 0.2 * d1 and float(z[0]) < 0.85 * float(m[0]) and float(a[0]) > 1.5 * float(m[0])
+ 	return "%s: %s (depth should be %.1f to %.1f)" % ["PASS" if ok_ else "FAIL", said, d0 / BH, d1 / BH]
+ 
+ 

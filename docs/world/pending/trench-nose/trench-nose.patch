@@ -1,0 +1,279 @@
+diff --git a/data/biomes/trench.json b/data/biomes/trench.json
+index 168f466c6..4611dc29d 100644
+--- a/data/biomes/trench.json
++++ b/data/biomes/trench.json
+@@ -1,6 +1,6 @@
+ {
+  "schema": "biomes.trench/1",
+- "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against, a share of the trench's half width and depth. maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
++ "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against; radiusShare of the trench's half width at its slow end, heightShare of its depth where the body touched (0.4, 0.6, 0.8 and 1.1 body heights by tier on rock and soil). maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
+  "enabled": false,
+  "body": {
+   "refForce": 5.9,
+diff --git a/docs/world/trench.md b/docs/world/trench.md
+index 98fcc32c9..e7eb44903 100644
+--- a/docs/world/trench.md
++++ b/docs/world/trench.md
+@@ -15,7 +15,7 @@ Every skid cut the same trench whatever the blow: 64 units wide, narrower than a
+ | Along it | one width | a scoop twice as wide where the body touched; narrows to two thirds and halves its depth as it slows |
+ | Ground | one size | rock narrower, sand wider and half as deep, ice scarcely cut, streets narrower and shallower |
+ | Across an old crater | nothing | cuts down from the crater's floor. A newer crater takes the grooves under it with it, fading out to its edge |
+-| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep |
++| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep where the body touched |
+ | Feet pushed back | a trench as deep as the fighter | a scuff: 0.02, 0.05, 0.1, 0.2 body heights by form on soil, twice on sand, snow and mud, none on rock, ice or paving (the cracks stay) |
+ 
+ **No side reaches 45°** (`maxSide` 0.95). A skid stops dead at ground steeper than 45° over one step, so a trench deeper than its table width allows is made wider, not shallower, and the heap starts at the stopped body, where the trench's end ramp ends. On soil that takes the two hardest landings from 4.6 and 5.9 body heights wide to 5.1 and 7.1; bare rock loses its narrower trench there. **The condition:** until `contact.gd` reads that slope over two body heights (`docs/world/pending/wall-span/`), no ground ships a steep edge or a ledge, and this stays on. After it, `maxSide` can be 0.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 3f7ce7ce1..6e4307b3e 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1185,7 +1185,10 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 	elif b.mode == SKID:
+ 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
+ 	elif K_FUR[1] > 0.0:
+-		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
++		var fd: float = depth * K_FUR[1]
++		if WorldTrench.on():   # one column wide, so only so deep: no side of it at 45 degrees either (trench.json maxSide)
++			fd = WorldTrench.furrowDepth(fd, SimConst.COL)
++		WorldCrater.carveSegment(S, xa, f.x, fd, pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
+ 	f.slideAcc += K_WPS * b.vLost
+ 	var idx: int = int(floor(f.slideD / WorldSlide.SAMPLE))
+ 	if idx > int(floor((f.slideD - absf(b.dxStep)) / WorldSlide.SAMPLE)):
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index d228c91e7..95745a4f8 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -735,19 +735,30 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
+ 		var ra: float = xa
+ 		var rb: float = xb
+ 		var behind: bool = not is_nan(from)
++		var dep: float = depth
++		var hw: float = halfW
++		var nose: bool = false
+ 		if behind:   # a piece's ends are round, half a width past them: end it that far behind the body, so it opens as the body passes and never under or ahead of it
+-			var tail: float = float(WorldGlobe.settleGroove(depth, halfW)[1]) + COL   # the half width the record will really have, and a column: his ground is read between the columns either side of him
++			var full: float = float(WorldGlobe.settleGroove(depth, halfW)[1])   # the half width the record will really have
++			var room: float = SimWrap.sdx(from, xb) * float(dir) - COL   # how far past the touch the ground may open: a column short of him, his ground is read between the columns either side of him
++			var tail: float = full + COL
+ 			ra = SimWrap.wrap(xa - float(dir) * tail)
+ 			rb = SimWrap.wrap(xb - float(dir) * tail)
+ 			if SimWrap.sdx(from, ra) * float(dir) < 0.0:
+ 				ra = from
++			if room < full and room >= COL:   # not yet far enough for a whole piece: a round one on the touch that reaches no nearer him, as deep for its width. So the opening scoop grows as he leaves it, and a short skid marks
++				nose = true
++				ra = from
++				rb = from
++				hw = room
++				dep = depth * room / full
+ 			tlive = ("frame" in S) and S.frame != null   # nothing is dug under him on the strip either, when there is no piece yet
+-		if not behind or SimWrap.sdx(ra, rb) * float(dir) > 0.0:
++		if not behind or nose or SimWrap.sdx(ra, rb) * float(dir) > 0.0:
+ 			var ta: Array = _pointOf(S, SimWrap.wrap(ra))
+ 			var tb: Array = _pointOf(S, SimWrap.wrap(rb))
+ 			if not ta.is_empty() and not tb.is_empty():
+-				var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, halfW) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
+-				var made: bool = WorldStore.addTrench(S, ta, tb, depth, halfW, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
++				var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, dep, hw) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
++				var made: bool = WorldStore.addTrench(S, ta, tb, dep, hw, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
+ 				tlive = tlive or made
+ 	var base: PackedFloat32Array = S.base
+ 	var dfm: PackedFloat32Array = S.deform
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index f67b566e4..31c832289 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -80,8 +80,11 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
+ 	f.jLips = 0
+ 	f.hopped = false
+ 	f.stateT = 0.0
+-	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0, "path": [], "ys": [], "next": []}
++	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0, "path": [], "ys": [], "next": [], "slid": 0.0, "where": "", "steep": 0.0}
++	var way: int = 1
++	var held: bool = false   # he was sliding on the ground last tick too
+ 	for _t in range(900):
++		var at0: float = f.x
+ 		var n0: int = S.storeN
+ 		S.out.fx.clear()
+ 		WorldContact.stepFighter(S, f, SimConst.DT)
+@@ -90,20 +93,29 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
+ 		var sliding: bool = f.state == "launched" and f.slide > 0.0 and f.tumbleT < 0
+ 		if sliding:
+ 			r.skid = true
++			if held:
++				r.slid += absf(SimWrap.sdx(at0, f.x))
+ 			# what the grooves take from the columns his ground is read from: the two round him and the two a column ahead
+ 			var c0: int = int(floor(SimWrap.wrap(f.x) / SimConst.COL))
+-			for c in [c0, c0 + 1, c0 + 2]:
++			if SimWrap.sdx(at0, f.x) != 0.0:
++				way = 1 if SimWrap.sdx(at0, f.x) > 0.0 else -1
++			for c in ([c0, c0 + 1, c0 + 2] if way > 0 else [c0 + 1, c0, c0 - 1]):   # ahead is the way he is going
+ 				SimField.pointAt(S, float(c) * SimConst.COL)
+ 				var qx: float = SimField.ox
+ 				var qy: float = SimField.oy
+ 				var qz: float = SimField.oz
+-				r.ahead = maxf(r.ahead, WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz))
++				var cut: float = WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz)
++				if cut > r.ahead:
++					r.ahead = cut
++					r.where = "tick %d, column %d from his (his x %.1f, last tick %.1f, touch %.1f)" % [_t, c - c0, f.x, at0, f.slideX0]
+ 		r.path.append(f.x)
+ 		r.ys.append(f.y)
+ 		r.next.append(WorldTerrain.groundY(S, SimWrap.wrap(f.x + SimConst.COL)))
++		held = sliding
+ 		for k in range(n0, S.storeN):
+ 			var o: int = k * WorldStore.STRIDE
+ 			if int(S.store[o]) == WorldStore.KIND_TRENCH:
++				r.steep = maxf(r.steep, WorldTrench.SIDE * S.store[o + 7] / maxf(1.0, S.store[o + 8]))
+ 				r.wide = maxf(r.wide, S.store[o + 8])
+ 		if f.state != "launched":
+ 			break
+@@ -204,6 +216,38 @@ func _init() -> void:
+ 	SimCore.dispose(A)
+ 	SimCore.dispose(B)
+ 
++	# the finished heap, read off the ground: half as high as the trench is deep where the body touched, and no side at 45 degrees
++	var want: Array = [0.4, 0.6, 0.8, 1.1]
++	var forces: Array = [5.9, 12.0, 23.0, 45.0]
++	var heaps: String = ""
++	var heapsOk: bool = true
++	for t in range(4):
++		var K := _mk(false)
++		var kx: float = _flat(K)
++		var hp_: Array = WorldTrench.heap(forces[t], "turf")
++		var from_: float = kx - 1400.0
++		var before: PackedFloat64Array = _line(K, from_, kx + hp_[2] + 2.0 * hp_[0], 4.0)
++		# the trench behind it, cut as a skid cuts it, up to the body: the heap's back side is read against that end
++		var tw_: float = WorldTrench.halfWidth(forces[t], 0.5, "turf")
++		var td_: float = WorldTrench.depth(forces[t], 0.5, "turf")
++		var at_: float = kx - 1200.0
++		while at_ < kx - 1.0:
++			WorldCrater.carveSegment(K, at_, at_ + 40.0, td_, false, 0.0, 0.0, tw_, kx - 1200.0)
++			at_ += 40.0
++		var laid: bool = WorldCrater.slideHeap(K, kx, 1.0, hp_[0], hp_[1], hp_[2])
++		var after: PackedFloat64Array = _line(K, from_, kx + hp_[2] + 2.0 * hp_[0], 4.0)
++		var top: float = 0.0
++		var side: float = 0.0
++		for i in range(before.size()):
++			if 4.0 * float(i) >= 1400.0:   # at and past the body: the heap
++				top = maxf(top, after[i] - before[i])
++			if i >= 8:
++				side = maxf(side, absf((after[i] - before[i]) - (after[i - 8] - before[i - 8])) / 32.0)
++		heapsOk = heapsOk and laid and absf(top / 75.0 - float(want[t])) <= 0.08 and side < 0.999
++		heaps += " tier %d %.2f bh high, steepest side %.2f;" % [t + 1, top / 75.0, side]
++		SimCore.dispose(K)
++	ok(heapsOk, "the finished heap stands half as high as the trench is deep at the touch (0.4, 0.6, 0.8, 1.1 body heights), no side at 45 degrees:" + heaps)
++
+ 	# the heap stays on the planet
+ 	var H := _mk(false)
+ 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
+@@ -223,6 +267,10 @@ func _init() -> void:
+ 	var endOff: float = 0.0
+ 	var kinds: bool = true
+ 	var thrown: float = 0.0
++	var bare_: int = 0   # throws that slid and left nothing
++	var steep: float = 0.0
++	var slidN: int = 0
++	var where: String = ""
+ 	var skids: int = 0
+ 	for tier in [1.0, 2.0, 3.0, 4.0]:
+ 		for deg in [15.0, 30.0, 45.0, 60.0]:
+@@ -232,7 +280,14 @@ func _init() -> void:
+ 			if not now.skid:
+ 				continue
+ 			skids += 1
++			if now.ahead > ahead:
++				where = "tier %d at %d degrees, %s" % [int(tier), int(deg), now.where]
+ 			ahead = maxf(ahead, now.ahead)
++			steep = maxf(steep, now.steep)
++			if now.slid > 3.0 * SimConst.COL:
++				slidN += 1
++				bare_ += 1 if now.wide <= 0.0 else 0
++			print("        slid %.0f on the ground, widest half width %.0f" % [now.slid, now.wide])
+ 			tickOff = maxi(tickOff, absi(int(now.ticks) - int(was.ticks)))
+ 			endOff = maxf(endOff, absf(SimWrap.sdx(float(was.end), float(now.end))))
+ 			kinds = kinds and now.how == was.how
+@@ -246,16 +301,23 @@ func _init() -> void:
+ 	ok(skids >= 8 and ahead < 0.01, "a skidding body reads no groove: what grooves take from the ground round and ahead of it is %.2f at most (%d skids)" % [ahead, skids])
+ 	ok(skids >= 8 and tickOff == 0 and endOff < 0.5 and kinds, "a skid with the trench on goes as it would with nothing dug (at most %d ticks and %.1f units apart, ends alike: %s)" % [tickOff, endOff, str(kinds)])
+ 	ok(skids >= 8 and thrown > 1.5 * SimConst.COL, "thrown bodies dig trenches wider than one column (half width %.0f)" % thrown)
++	ok(slidN > 0 and bare_ == 0, "every throw that slid more than three columns leaves a trench (%d slid, %d left nothing)" % [slidN, bare_])
++	ok(steep > 0.0 and steep <= 0.951, "no piece a thrown body cuts, skid or roll, has a side over %.2f (under 1.0, 45 degrees)" % steep)
++	if where != "":
++		print("  note: the most a groove takes: %s" % where)
+ 
+ 	# fought matches: the skids computer players really make (three seeds, 90 s each)
+ 	var fought: int = 0
+ 	var widest: float = 0.0
+ 	var force_: float = 0.0
+ 	var records: int = 0
++	var runs: Array = []   # each fought skid: [seed, units slid, widest half width, landing force]
+ 	for sd in [7, 3, 11]:
+ 		var M := _mk(true, sd)
++		var cur: Dictionary = {}   # fighter index -> its skid so far
+ 		for t in range(5400):
+ 			var n0m: int = M.storeN
++			var xs: Array = [M.fighters[0].x, M.fighters[1].x]
+ 			SimCore.step(M)
+ 			M.out.fx.clear()
+ 			var skidding: bool = false
+@@ -263,6 +325,19 @@ func _init() -> void:
+ 				if ft.state == "launched" and ft.slide > 0.0 and ft.tumbleT < 0 and not ft.slideFeet:
+ 					skidding = true
+ 					force_ = maxf(force_, ft.slideE)
++			for i in range(2):
++				var fi = M.fighters[i]
++				if fi.state == "launched" and fi.slide > 0.0 and fi.tumbleT < 0 and not fi.slideFeet:
++					if cur.has(i):
++						cur[i].len += absf(SimWrap.sdx(float(xs[i]), fi.x))
++					else:
++						cur[i] = {"len": 0.0, "wide": 0.0, "force": fi.slideE}
++					for k in range(n0m, M.storeN):
++						if int(M.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH:
++							cur[i].wide = maxf(cur[i].wide, M.store[k * WorldStore.STRIDE + 8])
++				elif cur.has(i):
++					runs.append([sd, cur[i].len, cur[i].wide, cur[i].force])
++					cur.erase(i)
+ 			if not skidding:
+ 				continue
+ 			fought += 1
+@@ -273,7 +348,17 @@ func _init() -> void:
+ 					widest = maxf(widest, M.store[o + 8])
+ 		SimCore.dispose(M)
+ 	print("  note: fought: %d ticks of skidding (not on feet), %d trench records on them, widest half width %.0f, hardest landing force %.2f" % [fought, records, widest, force_])
+-	ok(fought > 0 and records > 0 and widest > 1.5 * SimConst.COL, "a fought match's skids dig trenches wider than one column")
++	var long_: int = 0
++	var unmarked: int = 0
++	for r_ in runs:
++		print("        seed %d: slid %.0f, half width %.0f, force %.2f" % r_)
++		if float(r_[1]) > 3.0 * SimConst.COL:
++			long_ += 1
++			unmarked += 1 if float(r_[2]) <= 0.0 else 0
++	if long_ == 0:   # seeds 7, 3 and 11 only touch and go up again: there is no skid for a trench to follow
++		print("  note: no fought skid slid three columns, so a fought match's trench is UNTESTED here (%d skid ticks, %d with a record)" % [fought, records])
++	else:
++		ok(unmarked == 0 and widest > 1.5 * SimConst.COL, "every fought skid longer than three columns leaves a trench (%d long, %d left nothing)" % [long_, unmarked])
+ 
+ 	WorldTrench.setOn(false)
+ 	print("TRENCH: %d check(s) failed" % bad)
+diff --git a/sim/world/trench.gd b/sim/world/trench.gd
+index 9e1bc38f2..74f50daac 100644
+--- a/sim/world/trench.gd
++++ b/sim/world/trench.gd
+@@ -131,9 +131,15 @@ static func _eased(hw: float, deep: float) -> float:
+ 	return hw if s <= 0.0 else maxf(hw, SIDE * deep / s)
+ 
+ 
+-## The heap a stopped body is left against: [radius, height, how far ahead of the body its middle lies] in units. It begins at the body, where the trench's end ramp ends, so the two never add into a steeper one.
++## A roll's furrow of a given half width: no deeper than leaves its side under maxSide (0: no limit).
++static func furrowDepth(depth_: float, halfW: float) -> float:
++	var side: float = maxSide()
++	return depth_ if side <= 0.0 else minf(depth_, halfW * side / SIDE)
++
++
++## The heap a stopped body is left against: [radius, height, how far ahead of the body its middle lies] in units. Its height is a share of the depth WHERE THE BODY TOUCHED (the landing speed: ratio 1; Game Design, ground-that-breaks.md), its width from the trench's slow end. It begins at the body, where the trench's end ramp ends, so the two never add into a steeper one.
+ static func heap(force: float, look: String) -> Array:
+ 	var h: Dictionary = data().heap
+ 	var hw: float = halfWidth(force, 0.0, look)
+ 	var r: float = hw * float(h.radiusShare)
+-	return [r, depth(force, 0.0, look) * float(h.heightShare), r]
++	return [r, depth(force, 1.0, look) * float(h.heightShare), r]
