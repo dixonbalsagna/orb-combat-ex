@@ -19333,12 +19333,12 @@ func _guide_column_rules() -> void:
 				hud.queue_free()
 				await process_frame
 	_ok(want_ok and short.is_empty(), "guide column: with Control hints on Always the HUD gives the player's guide the column: every window that lost a control before loses fewer, and at the usual text size every control that matters shows at 720p, 800p and 1080p %s" % str(short.slice(0, 4)))
-	# The globe on Auto is never left out for the guide (docs/ui/planet-map.md), so it takes lines from the end of the list. Which lines it may take is the rule.
+	# The globe on Auto is never left out for the guide (docs/ui/planet-map.md), and it takes no line from a full one: the first lines run beside the disc.
 	var map_was: bool = UiData.feature("planet_map")
 	var costs := PackedStringArray()
 	var said := PackedStringArray()
 	var tried_g := 0
-	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440)]:
+	for sz in [Vector2(960, 540), Vector2(1024, 576), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440)]:
 		for step in [1.0, 1.25, 1.5]:
 			var lost_n: Array = []
 			for on in [true, false]:
@@ -19353,6 +19353,24 @@ func _guide_column_rules() -> void:
 				for i in range(8):
 					hudm.advance(1.0 / 60.0)
 				lost_n.append(_guide_lost(hudm))
+				if on:
+					# Both blocks are on the screen, clear of the disc, the cards and the button row, and every line drawn is inside its own.
+					var L: UiLayout = hudm.layout
+					var mm: UiFighterModel = hudm.hub.model(0)
+					var plan: Dictionary = UiHints.plan(mm, L.hints[0], L.s, hudm._legend_o(mm, 0))
+					var up: Rect2 = plan.get("beside_box", Rect2())
+					var low: Rect2 = plan["box"]
+					for pair in [[up, "beside"], [low, "below"]]:
+						var bx: Rect2 = pair[0]
+						if bx.size.y <= 0.0:
+							continue
+						if not Rect2(Vector2.ZERO, sz).encloses(bx) or bx.intersects(L.map) or bx.intersects(L.cards[0]) or bx.intersects(L.silhouette[0]) or bx.intersects(L.prompts[0]):
+							costs.append("%s x%.2f: the %s block is on something or off the screen %s" % [str(sz), step, pair[1], str(bx)])
+					for r in plan["rows"]:
+						var above: bool = float(r["y"]) < L.hints[0].position.y
+						var end: float = float(r["lx"]) + UiText.width(str(r["label"]), int(plan["fs"]))
+						if (above and (end > up.end.x + 0.5 or float(r["y"]) > up.end.y)) or (not above and step == 1.0 and end > L.hints[0].end.x + 0.5):
+							costs.append("%s x%.2f: %s runs out of its block" % [str(sz), step, str(r["label"])])
 				hudm.queue_free()
 				await process_frame
 			tried_g += 1
@@ -19360,21 +19378,18 @@ func _guide_column_rules() -> void:
 			for nm in lost_n[0]:
 				if not (lost_n[1] as PackedStringArray).has(nm):
 					taken.append(nm)
-			var keep: Array = ["Fly", "Light", "Heavy", "Action"]
-			if step < 1.5:
-				keep.append_array(["Big blow", "Guard"])
 			if step == 1.0:
-				keep.append("Strike")
-				said.append("%dx%d %d (%s)" % [sz.x, sz.y, taken.size(), "; ".join(taken)])
-			for nm in taken:
-				for key in keep:
-					if nm.begins_with(key):
-						costs.append("%s x%.2f: the globe takes %s" % [str(sz), step, nm])
-			if step == 1.0 and taken.size() > (4 if sz.y < 800.0 else 3):
-				costs.append("%s: %d lines at normal text" % [str(sz), taken.size()])
+				said.append("%dx%d %d lost (%d without the globe)" % [sz.x, sz.y, (lost_n[0] as PackedStringArray).size(), (lost_n[1] as PackedStringArray).size()])
+				if not taken.is_empty() or (sz.y >= 720.0 and not (lost_n[0] as PackedStringArray).is_empty()):
+					costs.append("%s: lost %s" % [str(sz), ", ".join(lost_n[0])])
+			if sz == Vector2(1280, 720):
+				for nm in lost_n[0]:
+					for key in ["Fly", "Light", "Heavy", "Action", "Big blow", "Guard", "Strike"]:
+						if nm.begins_with(key):
+							costs.append("%s x%.2f: lost %s" % [str(sz), step, nm])
 	UiData.set_feature("planet_map", map_was)
-	print("guide column: lines the globe takes from a full guide at normal text: ", ", ".join(said))
-	_ok(tried_g == 12 and costs.is_empty(), "guide column: the globe on Auto takes lines from the end of a full guide only: never Fly, Light, Heavy or Action; never Big blow or Guard up to Text size 1.25; never Strike at normal text, and there at most 4 lines at 1280 by 720 and 3 above %s" % str(costs.slice(0, 4)))
+	print("guide column: lines lost from a full guide at normal text: ", ", ".join(said))
+	_ok(tried_g == 18 and costs.is_empty(), "guide column: with the globe on Auto a full guide loses no line at normal text (none at all from 1280 by 720 up), no attack line at 1280 by 720 at any text size, and its two blocks are on nothing %s" % str(costs.slice(0, 5)))
 	root.size = Vector2i(1280, 720)
 	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
 	hud2.hub.model(1).ai = true
@@ -19401,9 +19416,7 @@ func _guide_column_rules() -> void:
 ## The controls of a player's guide that its room does not show (a wrapped line of a long word is not a control).
 func _guide_lost(hud: UiHud) -> PackedStringArray:
 	var m: UiFighterModel = hud.hub.model(0)
-	var o: Dictionary = hud._o()
-	o["legend_compact"] = hud._legend_compact(m)
-	o["legend_columns"] = hud._legend_columns(0)
+	var o: Dictionary = hud._legend_o(m, 0)
 	var rect: Rect2 = hud.layout.hints[0]
 	var got: Dictionary = UiHints.plan(m, rect, hud.layout.s, o)
 	var all: Dictionary = UiHints.plan(m, Rect2(rect.position, Vector2(rect.size.x, 4000.0)), hud.layout.s, o)
