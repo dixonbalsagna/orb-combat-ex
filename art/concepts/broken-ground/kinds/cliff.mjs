@@ -97,10 +97,8 @@ function slope(G, cam, state) {
       const slid = state !== 'healthy' && state !== 'scuffed' && holds(G, state, mx) < 0.97;
       const base = slid ? ((i + j) % 3 ? SOIL : SOIL2) : (G.hash(i, j, 45) < 0.3 ? '#596238' : G.hash(i, j, 45) > 0.8 ? '#737a4a' : TURF);
       const lit = i < 3 ? G.mix(base, G.RULES.litTo, 0.1) : i > 6 ? G.mix(base, G.RULES.shadeTo, 0.2) : base;
-      if (slid) q.forEach((p) => { p[1] *= 0.72; });
+      if (slid) q.forEach((p) => { p[1] *= 0.4; });
       s += G.poly(cam, q, lit);
-      // raking streaks down the slid ground, from the break to the foot
-      if (slid && j === 0 && G.hash(i, 47) < 0.75) { const t = 0.2 + G.hash(i, 48) * 0.5, top = holds(G, state, mx) * 0.72, at = (u, v) => { const p = onSlope(G, a + (b - a) * u, v / 0.72); return [p[0], p[1] * 0.72 + 1, p[2] - 3]; }; s += G.poly(cam, [at(t, top), at(t + 0.09, top), at(t + 0.2, 0.02), at(t + 0.1, 0.02)], G.mix(SOIL, G.RULES.shadeTo, 0.16)); }
       // the clean edge of the scar: turf lip over a band of raw soil
       if (slid && holds(G, state, a) <= (j + 1) / M && holds(G, state, a) > bot) s += G.poly(cam, [q[3], q[2], [q[2][0], q[2][1] + 5, q[2][2]], [q[3][0], q[3][1] + 5, q[3][2]]], G.mix(SOIL2, G.RULES.litTo, 0.16));
     }
@@ -110,6 +108,7 @@ function slope(G, cam, state) {
     const keep = holds(G, state, x);
     if (v > keep - 0.02) continue;
     const p = onSlope(G, x, v), lean = keep < 0.97 && v > keep - 0.3 ? (i % 2 ? 26 : -18) : 0;
+    if (keep < 0.97) p[1] *= 0.4;   // it stands on the ground as it now lies
     s += tree(G, p[0], p[1], p[2] - 4, i % 3 === 2 ? h * 0.55 : h, lean, i % 3 === 2).draw(cam);
   }
   return s;

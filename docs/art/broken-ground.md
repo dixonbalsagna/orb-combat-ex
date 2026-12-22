@@ -15,7 +15,7 @@ Sheets: `art/concepts/broken-ground/<kind>.png` and `.svg`. Rebuild in that fold
 | forest floor (`forest`) | ragged tear in dark loam, litter flung in rays, roots in the wall, trunks down like spokes | ochre clay `#a8842e` | first |
 | wet lowland (`wetland`) | slack flooded holes, sagging lips, the river falling in; mud never cracks | blue-grey clay | first |
 | volcanic (`volcanic`) | six-sided crust plates, basalt columns in the wall, a few thin still orange lines | rust scoria `#8d5540` | |
-| layered cliff (`cliff`) | the face chips, notches, then bites to the foot; **the slope that let go** is here | iron seam, as rock | |
+| layered cliff (`cliff`) | the face chips, notches, then bites to the foot; **the slope that let go** is here | iron seam, as rock | the slide, big (`slope.png`, `node slope.mjs`) |
 | plains soil (`soil`) | round bowl with a torn collar of turf | none: soil has no beds to line up, the rock under it does | trench, beam |
 
 ## One style (every kind)
@@ -107,4 +107,6 @@ Each sheet tests four plain stand-ins in the fighters' colours against every lar
 
 ## Not done
 
-No kind has been drawn by the game's shader, checked for flashing or judged in motion. Paving, forest, wet lowland, volcanic and cliff have no skid trench or beam cut yet. The slope that lets go is small on the cliff sheet.
+No kind has been drawn by the game's shader, checked for flashing or judged in motion. Paving, forest, wet lowland, volcanic and cliff have no skid trench or beam cut yet.
+
+**The slope that lets go:** the slid ground drops to under half its height, so the rock behind shows where it was; a turf lip marks the break; the spoil lies forward in a low tongue with rafts of turf and their trees, blocks in three sizes, one tree flat. Trees above the break are gone; those beside it lean.
