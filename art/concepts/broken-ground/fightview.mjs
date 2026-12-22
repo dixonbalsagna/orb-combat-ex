@@ -121,7 +121,7 @@ function craterWorld({ K, holes, floorBlocks, slabs = [] }) {
         return K.flat ? K.flat(x, z, b.top) : b.top;
       }
       if (g.kind === 'box' && !(face && y < g.sit - 3)) {
-        const T = K.piece, b = g.box.b;
+        const T = g.box.b.T || K.piece, b = g.box.b;
         if (face) { const n = Math.abs(g.box.u) / b.w > Math.abs(g.box.v) / b.d ? [Math.sign(g.box.u) * g.box.c, 0, Math.sign(g.box.u) * g.box.s] : [0, 0, -1]; return G.faceTone(b.seed % 3 ? T.side : T.side2 || T.side, n); }
         return b.seed % 3 ? T.top : T.top2 || T.top;
       }
@@ -435,7 +435,7 @@ function iceEdge() {
 }
 
 // ---------- the eight kinds of rock (docs/research/planet-history.md): the same tier 3 full hit in each ----------
-function kindWorld(kind, C) {   // C: what lies over the rock (soil, plants, snow); none for the bare sheet
+function kindWorld(kind, C, o = {}) {   // C: what lies over the rock (soil, plants, snow); none for the bare sheet
   const R = 7.3 * BH, D = 3 * BH, S = SHAPE[kind.short];
   const tone = (x, y) => { if (C) { const b = C.band(x, -y); if (b) return b; } return pattern(kind, x, y); };
   const bare = (x, z) => { const h = G.hash(Math.floor((x + G.hash(Math.floor(z / 90), 12) * 130) / 130), Math.floor(z / 90), 13); return h < 0.22 ? G.mix(kind.base, kind.light, 0.45) : h > 0.8 ? G.mix(kind.base, kind.dark, 0.35) : G.mix(kind.base, kind.light, 0.15); };
@@ -467,10 +467,11 @@ function kindWorld(kind, C) {   // C: what lies over the rock (soil, plants, sno
     return q.rho < 0.45 ? D : Math.min(D, d);
   });
   const slumps = S.ragged ? [{ a: 0.95, w: 0.16, from: 80 }, { a: 2.2, w: 0.14, from: 50 }] : [];
-  const h = hole({ x: 0, r: R, depth: D, sides: S.sides, rough: S.rough, seed: 5, rim: 0.55 * BH, floorU: 0.45, ledges: S.ledges, jags: [0.6, 0.7], prof: prof || null, slumps });
+  const h = hole({ x: 0, r: R, depth: D, sides: S.sides, rough: S.rough, seed: 5, rim: o.rim ?? 0.55 * BH, floorU: 0.45, ledges: S.ledges, jags: [0.6, 0.7], prof: prof || null, slumps: o.slumps?.length ? [...slumps, ...o.slumps] : slumps });
   const slabs = kind.short === 'folded' ? plates({ R, n: 14, seed: 31, lift: 120, drop: 46, top: G.mix(kind.base, kind.light, 0.55), side: kind.dark, thick: 30 }) : [];
   const shape = kind.short === 'old' ? 'dome' : kind.short === 'lava' ? 'spike' : null;
-  const w = craterWorld({ K, holes: [h], floorBlocks: shape ? [] : pieces(kind.short, R), slabs });
+  const w = craterWorld({ K, holes: o.intact ? [] : [h], floorBlocks: o.intact ? [] : o.blocks ?? (shape ? [] : pieces(kind.short, R)), slabs: o.intact || o.blocks ? [] : slabs });
+  w.hole = h;
   w.floor = -D; w.smooth = true; w.cut = (y, g0, lx) => tone(lx, y);
   if (!shape) return C ? covered(w, C, R) : w;
   const list = pieces(kind.short, R).map((b) => ({ ...b, sit: w.h(b.x, b.z).y }));
@@ -866,3 +867,6 @@ if (!only || only.startsWith('cover')) {
   writeFileSync(join(out, 'fv-cover.html'), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#e2e0da;color:#1d2026;width:1800px;height:${y}px;position:relative"><div style="position:absolute;left:14px;top:14px;font:700 32px Segoe UI">How the rock is mostly met: under soil, plants and snow</div><div style="position:absolute;left:14px;top:58px;font:18px Segoe UI">The same tier 3 full hit, 7.3 body heights in radius and 3 deep, from the fight’s own camera. A colour stand-in, not a fighter.</div>${panels.join('')}`);
   console.log(`fightview cover: 1800x${y}`);
 }
+
+// ---------- a town on the broken ground (towns.mjs) ----------
+if (!only || only.startsWith('town')) (await import('./towns.mjs')).default({ render, kindWorld, out, only });
