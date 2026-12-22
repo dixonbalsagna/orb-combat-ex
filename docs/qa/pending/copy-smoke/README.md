@@ -45,6 +45,10 @@ About 20 minutes, one Godot job at a time, the two-player run first, verdicts in
 
 Two players, `docs/qa/runs/61b768667/copy-smoke/verdict.txt`: **101 building-hit events in 272 s, 14 meetings; 84 times a body met the same face on the next tick** (the longest run 35 ticks). So until GB-034 is fixed the event count says little: read the meetings. No player hit a building. GB-033 passed.
 
+## The built copy of `03c08c13e`
+
+Run: `docs/qa/runs/03c08c13e/copy-smoke/`. Added for it: the page rows (`page.mjs`), the held beam (`beam`), houses brought down (`mound`) and the map on Medium (`mapmed`). Two traps met: a press on the loading screen joins player two unless the probe has given player one the pad first, and a collapsed house's heap is a record at its planet point, so the strip's ground reads no mound.
+
 ## For Netcode's rerun
 
 In a real session the rewinds have only met "through". Every building hit is printed to the verdict file as `Q hit seed=… tick=… kind=… who=… body=… building=…`, and each long run saves its match in its data folder. The pads are real input, so the seed alone does not remake a run: the saved match does.

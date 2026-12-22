@@ -576,20 +576,6 @@ func _case_beam() -> void:
 	_finish(0)
 
 
-## A computer fight with the bot in seat one, for buildings that fall in play.
-func _case_fallen() -> void:
-	if not await _start_mode("solo", false):
-		return _finish(1)
-	_bots = [0]
-	for i in range(9):
-		var how: String = await _play_to_end(30.0, 0)
-		_mounds("duel at %d s" % ((i + 1) * 30))
-		if how == "ended":
-			break
-	_bots_off()
-	_finish(0)
-
-
 ## The same two-player opening for one minute, with the Planet map row set to Medium as the Settings screen sets it: is the map ever off screen?
 func _case_mapmed() -> void:
 	_ui.set_option("planet_map", "medium")

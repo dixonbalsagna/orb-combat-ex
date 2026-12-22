@@ -2,7 +2,11 @@
 # Smoke of Orb's next copy, ready to go (EP, 2026-12-22). From the repository root:
 #   bash docs/qa/pending/copy-smoke/run.sh <commit> <work folder outside the repo> [built zip] [cases]
 #     built zip: the copy's Windows zip; "-" or nothing = rehearse every case on a scratch tree of the commit (no build needed)
-#     cases: default "crash2 crash crashn endcard two"
+#     cases: default "crash2 crash crashn endcard two beam mound"; also "mapmed", "smash"
+# beam    a stick beam held while an exchange ends under it: does it fire as a beam.
+# mound   houses brought down by the probe (it writes the match): does each leave a heap.
+# mapmed  the two-player opening with the Planet map row on Medium: is the map ever off the screen.
+# Then: node docs/qa/pending/copy-smoke/page.mjs <work>/copysmoke-<commit>   (more than one folder is read together)
 # crash2  two players join a Pile-On (Normal), past 4:00: how Orb plays it. Building hits by kind, and how many were a PLAYER's body.
 # crash   Pile-On alone, Medium, Enemy attacks Slower, past 4:00 of the match's clock: building hits by kind (none is a FAIL),
 #         building smashes planned and arrived, player one's health lost.
@@ -16,7 +20,7 @@ here="$repo/docs/qa/pending/copy-smoke"
 sha="${1:?commit}"
 work="${2:?work folder}"
 zip="${3:--}"
-cases="${4:-crash2 crash crashn endcard two beam fallen}"
+cases="${4:-crash2 crash crashn endcard two beam mound}"
 cd "$repo" || exit 2
 sha="$(git rev-parse --short=9 "$sha")" || exit 2
 mkdir -p "$work/copysmoke-$sha" || exit 2
