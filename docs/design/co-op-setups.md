@@ -1,17 +1,17 @@
 # Co-op set-ups and pay-offs, the beam clash, ranged tuning, game speed
 
-Owner: Game Design. 21 December 2026, seventh cut. Paper only. Rewritten after a hostile read of the sixth cut: rules that fought each other are gone, and the new numbers say how sure they are. Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
+Owner: Game Design. 21 December 2026, eighth cut. Paper only, but Research's toy has now run the rally thousands of times by script (`prototype/rally-toy/FINDINGS.md`, on the sixth cut's rules); its findings are ruled on here, and marked *toy*. Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb's later answers are in `docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`.
 
-**How sure a number is:** *measured* (read from the game), *arithmetic* (worked out from the game's data, not played), or *first value* (a guess to tune).
+**How sure a number is:** *measured* (read from the game), *toy* (Research's script, no hands), *arithmetic* (worked out from the game's data, not played), or *first value* (a guess to tune).
 
 ## The short version
 
 - **Setting up already works. What's missing is the partner's answer.** An up strike or a B launch already keeps an enemy in the air for 0.7 to 2.6 s (*arithmetic*). But the partner has three quarters of a second and 18 body heights (bh) to reach it, and a beam passes straight through it.
 - **So four things are new:** you can hit a flying enemy until it lands, a press flies you to it from far away, beams and shots move it, and the grab tackles it out of the air.
 - **One rule moves every flying body** (§2). No team move, no menu, no new button.
-- **A rally speeds up because both players rush into it.** Changing hands is what keeps it alive.
+- **A rally speeds up because both players rush into it.** Each return goes at your partner, and changing hands is what keeps it alive.
 - **Your partner's action never takes over your own screen,** and nothing is drawn on or over a fighter.
 - **Beam clashes:** B2 is built and parked. Computer matches went from 1.68 to 2.67 clashes at Medium (*measured*).
 
@@ -30,12 +30,13 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
 
 | Touch | What happens |
 | :--- | :--- |
-| **A blow** | It leaves along the blow's line at **the blow's own send, plus 0.6 of any speed it had toward the hitter.** At the end of a rush (§4) the blow's own send is multiplied by the rush's speed: 3.2 times at tier 1's flat out (*first value*, Combat's) |
-| **A spike** (B or the down strike on a juggled body) | Down at 2,000, as today, plus the speed it was already falling at |
-| **A shot or a beam** | Its push is **added** along its line. A bolt pushes like a light, a charged shot like a medium, a beam like its break today. One push a beam |
+| **A blow** | It leaves along the blow's line, or at your partner (§4), at **the blow's own send, plus 0.6 of any speed it had toward the hitter.** At the end of a rush (§4) the blow's own send is multiplied by the rush's speed: 3.2 times at tier 1's flat out (*first value*, Combat's) |
+| **A spike** (B or the down strike on a juggled body) | Down at 2,000, as today, plus the speed it was already falling at. **Diving into it from a rush multiplies it like any blow,** so it goes down at the cap |
+| **A shot** | Its push is **added** along its line. A bolt pushes like a light, a charged shot like a medium |
+| **A beam** | **It takes the body with it:** whatever speed the body had along the beam, plus the beam's push, and its sideways speed is gone. The push is a launch at the beam's share of your full launch (`power.json` `beam.levels`): 1,000, 1,414 and 2,000 for stages 1 to 3 at tier 1 (*first value*). One push a beam. **Two beams on it at once** send it between them, with both pushes |
 | **A planned smash in flight** (rulings 12-21 §2) | A partner's blow adds its send along **the smash's own line.** It never turns or replaces it |
 | **A building or the ground** | `SimMeet` and the ground window, as today. A building gives back 0.6, the same as a fist |
-| **The cap,** after any touch | The larger of 2,500 and the toucher's own full launch at their tier and power (`power.json`), so no launch the game already makes is cut |
+| **The cap,** after any touch | The larger of 2,500 and the toucher's own full launch at their tier and power (`power.json`), so no launch the game already makes is cut. It flattens a rally; it doesn't end one |
 
 **What that means in play:**
 - **A lunge is a plain hit.** Its 4,000 a second never counts. Counted at even a quarter, it would send a light about 29 bh, and 12-20 §3 already threw out 17. Only the rush multiplies.
@@ -49,7 +50,7 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
   | Mediums | 1,387 | 1,796 | 2,041 |
   | Lights | 1,154 | 1,422 | 1,583 |
 
-  Heavies from a standing hit level off just under 1,000.
+  B spikes, so a heavy return is a charged right-stick strike. **The everyday rally is mediums and lights,** and they climb two or three times without ever sitting at the cap. Heavies from a standing hit level off just under 1,000.
 
 **Alone, this changes:**
 - a flying body can be hit until it lands;
@@ -59,15 +60,24 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
 
 Every other solo send is today's.
 
-**Pay-offs nobody wrote,** and the test that the rule works: bolts keep a body up from range; a tower returns a pass; a body one player hits flies into the other's beam; two beams push one enemy together (Orb: "YES cross the beams"); knock an attacker off your partner and they catch it.
+**Pay-offs nobody wrote,** and the test that the rule works: bolts keep a body up from range; a tower returns a pass; a body one player hits flies into the other's beam; two beams push one enemy together (Orb: "YES cross the beams"); knock an attacker off your partner and they catch it. The first four came up by themselves in the toy.
+
+**Four more the toy found, to protect:**
+- **The ram:** a tackled pair sticks in a low tower alone, and goes clean through with your partner's beam in its back.
+- **The far side:** a big beam puts a moving body through a low tower, and your partner is waiting beyond.
+- **The drop and lift:** spike it down at your partner, who knocks it back up. So your partner, and only your partner, can hit a spike before it lands. The toy's went 79 bh up, so Camera reads its height first.
+- **The steal:** your partner knocks it out of your tackle.
+
+**A tower returns a slow pass, not a rally.** A low one gives back anything under 1,500 and is broken through from about 2,010. A tall one gives back up to about 2,460 (*arithmetic*). That's worth having: the harder the rally, the more it breaks.
 
 **Simulation's questions** (`docs/architecture/flying-body.md`), answered:
 1. **A shot's direction:** yes, the table's rise turned to the shot's heading.
-2. **The spike:** add the body's fall whole, and nothing for the striker's dive. A dive would reach the tier 1 cap by itself, so passing high would stop mattering.
+2. **The spike: changed on the toy's evidence.** Add the body's fall whole, **and count the dive,** with the same rush multiplier on the 2,000 as any blow. I'd left the dive out so that passing high would matter. The toy shows it hardly does (6 in 100 faster from 8 bh than from 2), and a dive is something you choose to do and can see.
 3. **A planned smash:** its own speed is kept and the send is added along **its** line. "Along the blow's line" would turn it.
 4. **Its own switch:** yes.
-5. **Heft:** 1 for every kind. It stays in the formula and out of the first build.
-6. **Two changes to the note:** `a·max(0, w·n)` becomes a multiplier on the send, `1 + 2.2 × (rush speed along n ÷ 3,500)`, and exactly 1 for a lunge or a standing hit. And `v` is read with the launch's travel factor divided out, as `SimMeet` reads it. Otherwise a B pass comes back 1.5 times too fast.
+5. **Heft:** 1 for every kind. It stays in the formula and out of the first build. The rush multiplies the send after heft divides it, so if a bruiser is ever made heavy, a rally will feel it.
+6. **The beam's row is new** (above): it isn't added like a shot, and it isn't a push every tick. Added, a body crossing at 1,500 slips out of the side.
+7. **Two changes to the note:** `a·max(0, w·n)` becomes a multiplier on the send, `1 + 2.2 × (rush speed along n ÷ 3,500)`, and exactly 1 for a lunge or a standing hit. And `v` is read with the launch's travel factor divided out, as `SimMeet` reads it. Otherwise a B pass comes back 1.5 times too fast.
 
 ## 3. The pass
 
@@ -84,39 +94,48 @@ Every other solo send is today's.
 (*Arithmetic*, at 45° over level ground.)
 
 - **Bruisers are the ones worth passing.** They take 12 light hits to break against a fodder's 6, so a player finds it out by hitting one. `pile-on-waves.md` gives them room.
-- **Nobody has measured how far apart two players are when one breaks an enemy.** QA reads that first. It decides whether the tap is enough.
+- **Nobody has measured how far apart two players are when one breaks an enemy.** QA reads that first. It decides whether the tap is enough. A rally wants about 20 bh between the players; at 12, two in three die (*toy*).
 
 ## 4. The window and the rush
 
 - **A flying body can be hit until it lands,** by either player. The 45 ticks go.
 - **A change of hands starts the juggle fresh:** the 2.5 s and the 0.85 begin again. Six hits in all still end it. Without this, a hard return flies longer than the juggle is allowed to last.
 - **A planned smash can't be juggled until it arrives.** Your partner can drive it on (§2).
+- **A return goes at your partner.** When your partner hit it last, X or Y sends it back at them, on the flatter line that comes down in their reach. If the blow is too weak to get there, it goes as far towards them as it can. If they're down, it's today's send.
+  - **You can always choose otherwise:** a right-stick strike goes where you point it, and B spikes it. Point the strike within 45° of your partner and it's aimed at them too.
+  - Left to the striker's approach, the body climbs to about 35 bh and the rally dies at 1,270 (*toy*). Aimed on the flat line it stays under about 3 bh at 24 bh apart (*arithmetic*).
 - **Point at a flying body and press.** Point as today: the left stick within 45°, or a right-stick strike toward it.
   - In lunge reach, it's today's lunge.
   - Beyond it, **the rush:** you fly flat out to where the body will be. After a third of a second to see it and press, that's about 28 bh for a tap's pass and 75 for a level 3 (*arithmetic*).
   - A press you didn't point never goes to a flying body out of reach (Orb: no surprise targets).
 - **The rush follows the body's real path,** walls included. If you can't reach it any more, the rush stops there, with no penalty. If it lands first, you arrive for the ground hits.
+- **Open, for Orb's hands: when the rush leaves.** At once, or claimed at the press and leaving about 14 ticks before the meeting. In the toy, 64 rallies in 100 climb twice if it leaves at once, and 99 if it leaves late. But late means a short wait after the press. C5 isn't written until Orb has played both.
 - **A rush that set off in time counts,** even if the juggle's clock runs out on the way. It never blocks your partner's hit.
 - **Rings:** on one shared ring all of this works. On two, shots and beams cross already, and the rush waits for C10.
 
-The juggle's 1 bh ceiling stays: above it a send goes level, which is what a return wants. A pass is a launch, so the ceiling never touched it.
+The juggle's 1 bh ceiling stays for every other send. A return at your partner isn't cut level by it, because its line is already the flat one. A pass is a launch, so the ceiling never touched it.
 
 ## 5. Orb's four pay-offs
 
 | Pay-off | You press | What happens |
 | :--- | :--- | :--- |
-| **Send it back** | Any attack, pointed at it | You rush in and hit it back, faster than it came |
-| **Spike it** | B or the down strike | It goes into the ground. One already falling goes deeper: it breaks through a low tower's roof, where a level one sticks in it (*arithmetic*). The crater follows its speed, up to the slammer's tier |
+| **Send it back** | X or Y, pointed at it | You rush in and hit it back at your partner, faster than it came |
+| **Spike it** | B or the down strike | It goes into the ground. **Come down on it from above and it goes in harder,** through a low tower's roof, where a plain spike sticks in it (*arithmetic*). The crater follows its speed, up to the slammer's tier |
 | **Beam it** | RB and the right stick | It's thrown along the beam into whatever is behind it, and your partner can meet it there |
-| **Tackle it** (Orb: "a fighter collides in a spear-tackle with an enemy launched in an arc just sounds exhilerating") | Held A, pointed at it | You fly to it and carry it on at half your speed, it in front, until your stick, 90 ticks or a wall ends it |
+| **Tackle it** (Orb: "a fighter collides in a spear-tackle with an enemy launched in an arc just sounds exhilerating") | **Hold** the grab, pointed at it | You fly to it and carry it on at half your speed, it in front, until you let go, 90 ticks pass or a wall ends it |
 
 **The beam's aim leads.** The 15° assist centres on where the body will be when the beam gets there, then the beam flies straight. If someone moves the body after you fire, you miss. Without the lead, a stage-1 beam at 30 bh arrives when a juggled body has moved about the beam's own width, and a pass has moved further.
 
-**The tackle's rules:**
-- Down on the stick is a spike, and across or up is a send. At a building the enemy meets it by `SimMeet` and you stop at the face. At the ground both of you land in the crater.
-- It counts as one of the six hits, and shares the grab's 90-tick lockout.
+**The tackle's rules** (with Controls' read, `docs/controls/pending/reads-2026-12-21/spear-tackle-on-a.md`):
+- **The press starts the flight at once. The grip closes on contact, never before the 10th tick, and only if you're still holding.** Let go first and it drops, with the grab's usual 90-tick lockout. So mashing never lands one, and holding never feels late. This stays even if Orb picks the late rush: that wait makes room for the next return, and a tackle has none.
+- **Pointed at means the left stick within 45° of it.** With the stick at rest the grab stays refused, and so it does while you're charging a blow. With guard up, in the energy stance or with the right trigger held, the button keeps the job it has.
+- **"The grab" is the action, not a letter.** It's A on the default pad, LB on the Simple pad and I on the keyboard, so prompts name the player's own button. One press is one try.
+- **For players who can't hold a button,** the tap finishes the tackle. That's a setting, and Accessibility weighs it.
+- **Letting go ends the carry, and your stick picks how,** as every carry does: down is a spike, across or up is a send. The stick alone doesn't end it, because it's already pushed when you grab.
+- **The pair flies straight.** You're flying, so it doesn't fall.
+- **At a building the enemy meets it by `SimMeet`.** If they go through, you go through behind them. If not, you stop at the face. At the ground both of you land in the crater.
+- It counts as one of the six hits. Your partner's beam drives the pair on and never hurts you.
 - A fighter who's tackled keeps the grab's ways out (`grapple.md` §3 and §4). Legal's g03 holds: in view every tick, at most 3 bh a tick.
-- In Pile-On, Controls checks what A does there today first.
 
 **Showboating** (Orb: "more flashy rallies"): a rally's trail and hits grow with its speed, and four returns is a moment for the partner inset and a voice line.
 
@@ -154,13 +173,13 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 
 | # | Piece | Owner | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
-| C2a | A beam moves a flying body: one push along its line (shots already do) | Encounter | 1M | Nothing |
+| C2a | A beam takes a flying body with it: one push by its stage (shots already move one) | Encounter | 1M | Nothing |
 | C6 | The beam's lead, and seekers on known paths (§17) | Simulation 1M, Encounter 0.5M | 1.5M | Nothing |
 | C8 | Both get paid, the feed line, QA's counters | Encounter, QA | 0.5M | Nothing |
 | C3 | Hit until it lands; a change of hands starts fresh | Encounter | 0.5M | Nothing |
 | C4 | The pass's arc in the planner | Encounter | 0.5M | Nothing |
 | C1 | The flying-body rule (`flying-body.md`), and the drive on a smash | Simulation 2.5M, Combat 0.5M | 3M | Combat's numbers |
-| C5 | The rush | Encounter 1.5M, Simulation 0.5M | 2M | C1, C3, game speed (Part D) |
+| C5 | The rush, and the return aimed at your partner | Encounter 1.5M, Simulation 0.5M | 2M | C1, C3, game speed (Part D), **Orb's hands on the toy** |
 | C7 | The tells (§7) and the showboating | Audio, Controls, UI, Camera, Voice Lines, VFX | 3M | C5 |
 | C11 | The spear tackle | Encounter 1M, Simulation 1M, Combat 0.5M, Animation 0.5M | 3M | C1, C5 |
 | C9 | 2v2 | Simulation 2.5M, Encounter 1.5M, Combat 0.5M, QA 1M | 5.5M | The cross-fight resolver |
@@ -171,7 +190,7 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 2. **The cheap half of the pass:** C3 and C4, about 1M. Orb and Orb 2 can feel whether passing is fun before the big pieces are paid for.
 3. C1 and C5, then C7, then C11. Pile-On comes to about 15M in all.
 
-**Cut in this read:** the beam's push every tick (C2b), heft by kind, the 8 bh ceiling, the press that chose a pass for you, and the setter's separate bonus.
+**Cut in the seventh:** the beam's push every tick (C2b), heft by kind, the 8 bh ceiling, the press that chose a pass for you, and the setter's separate bonus.
 
 **Switches:** `coop.enabled` in `horde.json`, off on main with a trial row. The rule has its own, in `flying.json`.
 
@@ -190,13 +209,17 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | Rallies: how many, the longest, and the speed of each return | Reported |
 | Rushes that missed a body nobody else touched | 0 |
 | Presses that went to a far body the player didn't point at | 0 |
+| X or Y returns not aimed at the partner, or that rose higher than their line needs | 0 |
+| Rallies 20 bh apart or more that climb at least twice | Reported beside the toy's |
+| Bodies a beam touched that left it sideways | 0 |
+| Tackles landed by a masher of the grab; grabs with the stick at rest that flew | 0; 0 |
 | Beams at flying bodies from 20 to 40 bh, stage 1, that touch | At least 70 in 100, with today's aim beside it |
 | Tells for a body out of reach, on unconfirmed ticks, or more than one per change of hands | 0 |
 | Your own screen moved by your partner's action | 0 |
 | Solo runs, switch on against off: hits per juggle, wave length, body lost | Reported; the body lost stays in 20 to 45% at Medium |
 
 **Rulings it changes:**
-- 12-20 §2: the 45-tick window goes, and the 2.5 s and the 0.85 start again on a change of hands. The slam adds the body's fall.
+- 12-20 §2: the 45-tick window goes, and the 2.5 s and the 0.85 start again on a change of hands. The slam adds the body's fall and the dive, and a partner can catch it before it lands. A return at your partner isn't levelled by the ceiling.
 - 12-20 §5: beams move broken bodies, and both players are paid.
 - 12-21 §1: a slam's crater follows its speed, up to its tier.
 - 12-21 §2: a partner's blow drives a smash.
