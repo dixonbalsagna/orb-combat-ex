@@ -9,12 +9,12 @@ import { inflateSync } from 'node:zlib';
 
 const BH = G.BH, W = 900, H = 506, TALL = 14 * BH, CX = 1 * BH, TAN = 0.2679491924;
 const SHADE = G.RULES.shadeTo, LIT = G.RULES.litTo, INKLINE = '#0a0d14';
-const dim = (c, t) => G.mix(c, SHADE, t), light = (c, t) => G.mix(c, LIT, t);
+export const dim = (c, t) => G.mix(c, SHADE, t), light = (c, t) => G.mix(c, LIT, t);
 const f1 = (v) => v.toFixed(1);
 
 // ---------- the houses: the same town in every panel, in body heights ----------
 // x0..x1 along the fight, z0 the front wall behind the fighters' line, z1 the back; wall to the eaves, top the ridge
-const HOUSES = [
+export const HOUSES = [
   { id: 'hit', x0: 2.6, x1: 8.0, z0: 4.2, z1: 8.4, wall: 3.2, top: 4.9, door: 6.9, seed: 3 },
   { id: 'left', x0: -9.8, x1: -4.8, z0: 6.4, z1: 10.4, wall: 3.0, top: 4.5, door: -8.6, seed: 5 },
   { id: 'mid', x0: -2.9, x1: 1.6, z0: 9.2, z1: 12.8, wall: 2.6, top: 4.0, door: 0.3, seed: 7 },
@@ -62,17 +62,17 @@ const PILE = {
 };
 
 // ---------- the camera of the panel (the same sums as render) ----------
-function lens(feet) {
+export function lens(feet) {
   const D = TALL / 2 / TAN, k = H / 2 / TAN, ey = feet + TALL * (0.5 - 3.5 / 12);
   // x and y in body heights above the old street, z back from the fighters' line
   return (x, y, z = 0) => [W / 2 + (x * BH - CX) * k / (D + z * BH), H / 2 - (y * BH - ey) * k / (D + z * BH)];
 }
-const poly = (P, pts, fill, extra = '') => `<path d="M ${pts.map((p) => { const q = P(...p); return f1(q[0]) + ' ' + f1(q[1]); }).join(' L ')} Z" fill="${fill}"${extra}/>`;
-const seg = (P, a, b, c, w) => { const A = P(...a), B = P(...b); return `<path d="M ${f1(A[0])} ${f1(A[1])} L ${f1(B[0])} ${f1(B[1])}" stroke="${c}" stroke-width="${w}" fill="none"/>`; };
-const edge = ` stroke="${INKLINE}" stroke-width="1.3" stroke-linejoin="round"`;
+export const poly = (P, pts, fill, extra = '') => `<path d="M ${pts.map((p) => { const q = P(...p); return f1(q[0]) + ' ' + f1(q[1]); }).join(' L ')} Z" fill="${fill}"${extra}/>`;
+export const seg = (P, a, b, c, w) => { const A = P(...a), B = P(...b); return `<path d="M ${f1(A[0])} ${f1(A[1])} L ${f1(B[0])} ${f1(B[1])}" stroke="${c}" stroke-width="${w}" fill="none"/>`; };
+export const edge = ` stroke="${INKLINE}" stroke-width="1.3" stroke-linejoin="round"`;
 
 // the courses of a front wall between x0 and x1 (body heights), stopping at the eaves; left(y) is where the wall starts at height y
-function masonry(P, pl, pt, h, left, haze) {
+export function masonry(P, pl, pt, h, left, haze) {
   let s = '', y = 0.3, i = 0;
   const r = G.rng(h.seed * 31);
   while (y < h.wall - 0.02) {
@@ -92,7 +92,7 @@ function masonry(P, pl, pt, h, left, haze) {
   return s;
 }
 
-function windows(P, h, pt, left, haze) {
+export function windows(P, h, pt, left, haze) {
   let s = '';
   const bays = [h.x0 + (h.x1 - h.x0) * 0.2, h.x0 + (h.x1 - h.x0) * 0.5, h.x0 + (h.x1 - h.x0) * 0.8];
   for (const storey of [0.75, 2.05]) for (const x of bays) {
@@ -109,19 +109,20 @@ function windows(P, h, pt, left, haze) {
 }
 
 // one whole house: the side that faces the camera, the front wall, its footing course and its roof
-function house(P, pl, pt, h, haze, left = () => h.x0, roofFrom = h.x0) {
+export function house(P, pl, pt, h, haze, left = () => h.x0, roofFrom = h.x0) {
   let s = '';
-  const zm = (h.z0 + h.z1) / 2, sx = h.x0 * BH > CX ? h.x0 : h.x1 * BH < CX ? h.x1 : null;
+  const zm = (h.z0 + h.z1) / 2, sx = h.x0 * BH > (h.cx ?? CX) ? h.x0 : h.x1 * BH < (h.cx ?? CX) ? h.x1 : null;
   const broken = left(1) > h.x0 + 0.05;
   if (sx !== null && !(broken && sx === h.x0)) {
-    const c = pt.courses[0], side = sx === h.x0 ? light(c, 0.12) : dim(c, 0.3);
+    const c = pt.courses[0], side = (sx === h.x0) !== !!h.flip ? light(c, 0.12) : dim(c, 0.3);
     const pts = [[sx, 0, h.z0], [sx, 0, h.z1], [sx, h.wall, h.z1]];
     if (pl.roof === 'gable') pts.push([sx, h.top, zm]);
     pts.push([sx, h.wall, h.z0]);
     s += poly(P, pts, haze(side), edge);
+    if (pt.seams) for (let z = h.z0 + 0.55; z < h.z1 - 0.2; z += 0.55) s += seg(P, [sx, 0, z], [sx, h.wall, z], haze(pt.joint), 1);
   }
   const lowest = left(0.1);
-  s += masonry(P, pl, pt, h, left, haze);
+  s += (pt.walls ?? masonry)(P, pl, pt, h, left, haze);
   s += windows(P, h, pt, left, haze);
   if (lowest < h.x1 - 0.1) {
     s += poly(P, [[Math.max(lowest, h.x0 - 0.12), 0, h.z0 - 0.12], [h.x1 + 0.12, 0, h.z0 - 0.12], [h.x1 + 0.12, 0.34, h.z0 - 0.12], [Math.max(lowest, h.x0 - 0.12), 0.34, h.z0 - 0.12]], haze(pt.footing), edge);
@@ -144,6 +145,7 @@ function house(P, pl, pt, h, haze, left = () => h.x0, roofFrom = h.x0) {
     if (pl.roof === 'slab' && r1 - rx > 3) s += poly(P, [[rx + 0.9, h.wall + lip, h.z0], [r1 - 0.9, h.wall + lip, h.z0], [r1 - 1.2, h.wall + lip + 0.5, h.z0 + 0.4], [rx + 1.2, h.wall + lip + 0.5, h.z0 + 0.4]], haze(pt.roof), edge);
     else if (pl.roof === 'flat' && h.seed % 3 !== 0) for (const x of [h.x0 + 0.7, h.x1 - 0.7]) if (x > roofFrom + 0.3) s += poly(P, [[x - 0.35, h.wall + lip, h.z0], [x + 0.35, h.wall + lip, h.z0], [x + 0.35, h.wall + lip + 0.45, h.z0], [x - 0.35, h.wall + lip + 0.45, h.z0]], haze(pt.roof), edge);
   }
+  if (pt.crown) s += pt.crown(P, pt, h, haze, roofFrom);
   return s;
 }
 
@@ -188,7 +190,7 @@ function brokenHouse(P, pl, pt, edgeZ) {
 }
 
 // ---------- the fighters: a stand-in figure in its own colours, its aura with the dark outline round it ----------
-function fighter(P, k, x, y, who) {
+export function fighter(P, k, x, y, who) {
   const [sx, sy] = P(x, y, 0), h = P(x, y, 0)[1] - P(x, y + 1, 0)[1];
   const F = who === 'P' ? { main: '#3d8fdc', second: '#c4ece6', aura: '#8fd6ff' } : { main: '#a52a2a', second: '#cbd3e2', aura: '#9a80d8' };
   const u = h / 100, A = (a, b) => `${f1(sx + a * u)} ${f1(sy - b * u)}`;
@@ -211,7 +213,7 @@ function lightness(png) {
   return out;
 }
 // how a pile stands against what is behind it: the same picture with and without it, pixel by pixel
-function pileRead(withIt, without) {
+export function pileRead(withIt, without) {
   const a = lightness(withIt), b = lightness(without), d = [];
   for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > 0.01) d.push(a[i] - b[i]);
   const abs = d.map(Math.abs).sort((x, y) => x - y), pc = (f) => Math.round(f / d.length * 100);

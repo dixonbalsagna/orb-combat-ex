@@ -74,6 +74,31 @@ Darker reads on all three. Pale piles measured worse (middle step 10 to 11 on th
 
 **Why those two.** The rift town has a different outline from any other: upright walls and a crown of stubs. The lava town is black until a fight breaks it open and it's pale inside.
 
-**Fighters** (the main wall tone, every sky): lava, rift and worn range walls pass for bodies and both auras. Old high ground's pink loses the Protagonist's aura for red-green colour blindness (10.1), and so does the coast's teal (10.5); a paler teal is far worse (0.9).
+**Fighters** (the main wall tone, every sky): lava, rift and worn range walls pass for bodies and both auras. Old high ground's pink loses the Protagonist's aura for red-green colour blindness (10.1), and so does the coast's teal (10.5). The tones stay (EP, 22 December): the dark outline round every aura is the cure, and VFX has it written.
 
 **For the game.** The bands, the tide line, the pillow stones and the window strip are paint. The rest are the leaning and pinched boxes `render/core/shapes.gd` already builds: the one-slope roof is a lean, the gables a pinch, the column stubs and the beam ends ornaments that don't collide. The drift wedge and the steps stand outside the wall, so they'd be ornaments too.
+
+## Lava field and rift, drawn
+
+Each town untouched, after one tier 3 hit (radius 7.3, 3 deep), and after one tier 4 hit instead (10.2, 4.3), on the same spot with the same camera. A house falls once half its floor is gone.
+
+![Lava field](../../art/concepts/broken-ground/town-lava-field.png)
+
+![Rift](../../art/concepts/broken-ground/town-rift.png)
+
+`node art/concepts/broken-ground/fightview.mjs <out> tiers` draws them.
+
+| Floor lost | Big house | Left house | Middle house |
+| :--- | :--- | :--- | :--- |
+| Tier 3 | 15 to 22%, breaks | none | none |
+| Tier 4 | 83%, comes down | 11 to 25%, breaks | 26 to 40%, breaks |
+
+(The two planets' holes differ a little at the edge.)
+
+- **The lava town does what it was for.** Black outside; each house a fight opens shows a big pale room. After tier 4 there are three places to look.
+- **Its pile** is pale plaster and timber: easy to see on the black, though the pieces that land in shadow still go (middle step 12 to 20 L*).
+- **The rift town has its own outline.** Its broken houses show ash-red inside walls, or the break was dark on dark.
+- **Its pile** is dark against the mauve beds (middle step 20 to 24; a pale pile measured worse, tier for tier).
+- **Clinker** was left off the lava town's ground: its spikes read as stilts under the houses.
+- **New shapes:** the rift's column stubs are ornaments above the roof. Its upright wall stripes and the lava course are paint.
+

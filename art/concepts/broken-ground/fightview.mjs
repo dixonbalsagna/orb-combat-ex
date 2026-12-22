@@ -436,7 +436,7 @@ function iceEdge() {
 
 // ---------- the eight kinds of rock (docs/research/planet-history.md): the same tier 3 full hit in each ----------
 function kindWorld(kind, C, o = {}) {   // C: what lies over the rock (soil, plants, snow); none for the bare sheet
-  const R = 7.3 * BH, D = 3 * BH, S = SHAPE[kind.short];
+  const R = o.R ?? 7.3 * BH, D = o.D ?? 3 * BH, S = SHAPE[kind.short];
   const tone = (x, y) => { if (C) { const b = C.band(x, -y); if (b) return b; } return pattern(kind, x, y); };
   const bare = (x, z) => { const h = G.hash(Math.floor((x + G.hash(Math.floor(z / 90), 12) * 130) / 130), Math.floor(z / 90), 13); return h < 0.22 ? G.mix(kind.base, kind.light, 0.45) : h > 0.8 ? G.mix(kind.base, kind.dark, 0.35) : G.mix(kind.base, kind.light, 0.15); };
   const top = C ? C.top : bare;
@@ -473,7 +473,7 @@ function kindWorld(kind, C, o = {}) {   // C: what lies over the rock (soil, pla
   const w = craterWorld({ K, holes: o.intact ? [] : [h], floorBlocks: o.intact ? [] : o.blocks ?? (shape ? [] : pieces(kind.short, R)), slabs: o.intact || o.blocks ? [] : slabs });
   w.hole = h;
   w.floor = -D; w.smooth = true; w.cut = (y, g0, lx) => tone(lx, y);
-  if (!shape) return C ? covered(w, C, R) : w;
+  if (!shape || o.lumps === false) return C ? covered(w, C, R) : w;
   const list = pieces(kind.short, R).map((b) => ({ ...b, sit: w.h(b.x, b.z).y }));
   const lumpy = { ...w,
     h(x, z) {
@@ -870,3 +870,4 @@ if (!only || only.startsWith('cover')) {
 
 // ---------- a town on the broken ground (towns.mjs) ----------
 if (!only || only.startsWith('town')) (await import('./towns.mjs')).default({ render, kindWorld, out, only });
+if (!only || only.startsWith('tiers')) (await import('./towns-tiers.mjs')).default({ render, kindWorld, out, only });
