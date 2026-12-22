@@ -354,6 +354,9 @@ const LAN_TERMS = ['UiData.feature("lan_play")', 'not OS.has_feature("web")', 'R
 // RL-508: a second switch, online_play, may open the same link (Play online with no home network). It is held to everything lan_play is; the one "or" allowed is this bracket, in lan_play's place.
 export const NET_SWITCHES = ['lan_play', 'online_play'];
 const LAN_EITHER = '(UiData.feature("lan_play") or UiData.feature("online_play"))';
+// RL-508: online_play alone opens no home-network socket. The link's lanOn starts true, so the only write of it is this one, from lan_play, and behind the bracket it comes straight after the load.
+const LAN_ON_SET = /^\t+[A-Za-z_][A-Za-z0-9_.]*\.lanOn = UiData\.feature\("lan_play"\)$/;
+const LAN_ON_FROM = '.lanOn = UiData.feature("lan_play")';
 const OR_WORD = /(^|[^A-Za-z0-9_])or($|[^A-Za-z0-9_])|\|\|/;
 
 /** Whether a line opens the block the link may be loaded in: an `if` whose condition is a plain "and" chain holding the three terms (other terms only narrow it). */
@@ -373,12 +376,13 @@ export function lanProblems(read, scripts) {
     const text = read(rel);
     if (text === null) continue;
     const lines = text.split(String.fromCharCode(13)).join('').split(String.fromCharCode(10));
-    let guard = -1, fn = '';
+    let guard = -1, fn = '', either = false, owed = null;
     lines.forEach((line, i) => {
       const code = codeOfLine(line).trimEnd();
       if (!code.trim()) return;
       const indent = /^\t*/.exec(code)[0].length;
       if (guard >= 0 && indent <= guard) guard = -1;
+      if (owed) { if (code !== owed.want) problems.push(owed.problem); owed = null; }
       const f = /^(?:static )?func (\w+)/.exec(code);
       if (f) fn = f[1]; else if (indent === 0) fn = '';
       const at = `${rel}:${i + 1}`, said = code.trim().slice(0, 60);
@@ -386,8 +390,18 @@ export function lanProblems(read, scripts) {
       if (/\bLAN_LINK\b/.test(code)) {
         if (rel !== LAN_FILE) problems.push(`${at} uses LAN_LINK (${said}): only ${LAN_FILE} may name the link (RL-374)`);
         else if (code === LAN_CONST && allowed < 0) allowed = i;
-        else if (isLanGuard(code)) guard = indent;
+        else if (isLanGuard(code)) { guard = indent; either = code.includes(LAN_EITHER); }
         else if (guard < 0 || /\bLAN_LINK\b/.test(code.replace(/(?<![A-Za-z0-9_.])load\(LAN_LINK\)/g, ''))) problems.push(`${at} uses LAN_LINK outside its guarded load (${said}): it is loaded only inside \`if ... ${LAN_TERMS.join(' and ')}:\`, where lan_play's term may be ${LAN_EITHER} (RL-374, RL-508)`);
+      }
+      // the home network's switch on the link
+      if (!rel.startsWith('net/')) {
+        if (/\blanOn\b/.test(code) && !(rel === LAN_FILE && LAN_ON_SET.test(code))) problems.push(`${at} names lanOn other than by setting it from feature("lan_play") in ${LAN_FILE} (${said}): online_play alone must open no home-network socket (RL-508)`);
+        if (/\blan_link\s*\.\s*(set|set_deferred|set_indexed)\s*\(/.test(code)) problems.push(`${at} sets a member of the link by name (${said}): it could be lanOn (RL-508)`);
+        if (guard >= 0 && either && code.includes('load(LAN_LINK)')) {
+          const made = /^(\t+)(?:var )?([A-Za-z_][A-Za-z0-9_.]*) *:?= *load\(LAN_LINK\)/.exec(code);
+          const problem = `${at} loads the link behind ${LAN_EITHER} and the next line does not set its lanOn from lan_play (${said}): it starts true, so online_play alone would offer the home network (RL-508)`;
+          if (made) owed = { want: made[1] + made[2] + LAN_ON_FROM, problem }; else problems.push(problem);
+        }
       }
       // lan_play and online_play: read, never set
       for (const sw of NET_SWITCHES) if (code.replace(new RegExp(`\\bfeature\\("${sw}"\\)`, 'g'), '').includes(sw)) problems.push(`${at} names ${sw} other than by reading it with feature() (${said}): no packed script, argument or saved file may turn it on (RL-374, RL-508)`);
@@ -400,6 +414,7 @@ export function lanProblems(read, scripts) {
         if (/^const FEATURES_PATH\b/.test(code) && code !== 'const FEATURES_PATH := "res://ui/data/features.json"') problems.push(`${at} reads the feature flags from another file (${said}): a saved file could turn lan_play or online_play on (RL-374, RL-508)`);
       }
     });
+    if (owed) problems.push(owed.problem);
   }
   return { allowed, problems };
 }

@@ -450,6 +450,18 @@ try {
       ];
       const passedTwo = badTwo.filter(([, g]) => !found(withMain({ guard: g }), /outside its guarded load/)).map(([n]) => n);
       check('online: any other "or", online_play alone, and the bracket without the web or the exists test are found', passedTwo.length === 0, JSON.stringify(passedTwo));
+      // the home network's switch: the link's lanOn starts true
+      const LOAD = 'lan_link = load(LAN_LINK).new(self)', SET = 'lan_link.lanOn = UiData.feature("lan_play")';
+      const noHome = /offer the home network|names lanOn|sets a member of the link/;
+      const home = [
+        ['the line left out', { body: [LOAD] }], ['set true', { body: [LOAD, 'lan_link.lanOn = true'] }], ['set from online_play', { body: [LOAD, SET.replace('lan_play', 'online_play')] }],
+        ['set on another thing', { body: [LOAD, SET.replace('lan_link', 'other')] }], ['a line between', { body: [LOAD, 'ui_hud.lan_link = lan_link', SET] }], ['set only after the block', { body: [LOAD], after: [SET] }],
+        ['set true later on', { body: [LOAD, SET, 'lan_link.lanOn = true'] }], ['set by name', { body: [LOAD, SET, 'lan_link.set("lan" + "On", true)'] }], ['the load handed straight on', { body: ['ui_hud.take(load(LAN_LINK))', SET] }],
+      ];
+      const slipped = home.filter(([, o]) => !found(withMain({ guard: either, ...o }), noHome)).map(([n]) => n);
+      check('online: behind the bracket the link\'s lanOn comes from lan_play on the next line, and no other write of it passes', slipped.length === 0, JSON.stringify(slipped));
+      const otherScript = (line) => withMain({ guard: either, body: [LOAD, SET] }, { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + NL + 'func _e9(o) -> void:' + NL + T + line + NL });
+      check('online: another script writing lanOn is found; a name that only holds those letters is not', found(otherScript('o.lan_link.lanOn = true'), /names lanOn/) && found(otherScript('o.set("lanOn", true)'), /names lanOn/) && found(otherScript('o.lan_link.set_deferred("x", true)'), /sets a member of the link/) && !found(otherScript('o._planOn(1)'), noHome));
       const featsOnline = (v) => { const o = JSON.parse(lockedFeatures); o.features.online_play = v; return withMain({}, { 'ui/data/features.json': JSON.stringify(o, null, 1) }); };
       check('online: online_play off passes, on (or anything that is not false) is found', featsOnline(false).length === 0 && found(featsOnline(true), /online_play is on/) && found(featsOnline('false'), /online_play is on/), JSON.stringify([featsOnline(false), featsOnline(true)]));
       const demoTwo = (line) => withMain({}, { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
