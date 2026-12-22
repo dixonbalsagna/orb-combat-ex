@@ -1,6 +1,6 @@
 # The Light setup: numbers, the first-start rule, the capped-30 budget (Performance and Platform, 2026-12-20)
 
-For the EP, to brief Rendering, UI, Animation, Controls and Netcode. Decided by the EP on 2026-12-20: a Settings row **Performance: Auto / Standard / Light** (default Auto), and a one-time measured offer at first start. Light uses a fixed 1280x800 render size, stretched to the screen. This note is the numbers behind it. It comes from existing benches (`quality-range.md`, `rotation-drops-2026-12-19.md`, `half-second-spike-2026-12-18.md`) and the code as read on 2026-12-20; **nothing new was measured**, and every figure for the target class is an estimate. The target class is an integrated-graphics laptop (a thin-and-light one with Intel integrated graphics, native Linux build, a screen of about 3 megapixels).
+For the EP, to brief Rendering, UI, Animation, Controls and Netcode. Decided by the EP on 2026-12-20: a Settings row **Performance: Auto / Standard / Light** (default Auto), and a one-time measured offer at first start. Light uses a fixed 1280x800 render size, stretched to the screen. This note is the numbers behind it. It comes from existing benches (`quality-range.md`, `rotation-drops-2026-12-19.md`, `half-second-spike-2026-12-18.md`) and the code as read on 2026-12-20; **nothing new was measured**, and every figure for the target class is an estimate. The target class is an integrated-graphics laptop (a thin-and-light one with integrated graphics, native Linux build, a screen of about 3 megapixels).
 
 ## Correction to my earlier estimate
 
@@ -8,12 +8,12 @@ My estimate for that class left out the second sim tick. Below 60 fps a frame ru
 
 ## 1. What each lever buys
 
-Radeon figures are from the web build at 720p on the built-in Radeon (October, `quality-range.md`). The laptop figures are my estimates (graphics about 1 to 2 times the Radeon; processor 2.2 to 2.6 times slower than this PC).
+Built-in figures are from the web build at 720p on the built-in graphics (October, `quality-range.md`). The laptop figures are my estimates (graphics about 1 to 2 times the built-in graphics; processor 2.2 to 2.6 times slower than this PC).
 
 | Lever (in Light) | Side | Measured | Estimate, integrated-graphics laptop |
 |---|---|---|---|
-| Fixed render size 1280x800 (1.0 megapixel) in place of about 3 | graphics | Radeon: 3.3 ms a megapixel, so a screen of about 3 megapixels costs about 6 ms more than 1.0 | 3 to 6 ms off the graphics side; **nothing off the processor side**, which is the limit in a city |
-| Ground column stride x2 (134k triangles to 78k; Rendering to confirm what tile ground changed) | graphics | Radeon: median 8.4 to 6.8, p95 17.4 to 13.6 | 1 to 3 ms |
+| Fixed render size 1280x800 (1.0 megapixel) in place of about 3 | graphics | Built-in: 3.3 ms a megapixel, so a screen of about 3 megapixels costs about 6 ms more than 1.0 | 3 to 6 ms off the graphics side; **nothing off the processor side**, which is the limit in a city |
+| Ground column stride x2 (134k triangles to 78k; Rendering to confirm what tile ground changed) | graphics | Built-in: median 8.4 to 6.8, p95 17.4 to 13.6 | 1 to 3 ms |
 | VFX LOW held, animation `low` held (not `minimal`) | processor | x4 throttle, VFX LOW with animation `minimal`: 3 to 5 ms of 36 (about 10%); at x1 0.5 mean, 0.8 at p95. **Almost all of it is VFX's**: the animation solve is about 0.5 ms a frame here and `low` saves about 0.1 ms (Animation, `docs/animation/quality-setting.md`) | 2 to 3 ms, of which animation is about 0.1 |
 | 30 fps cap | neither | no saving; steadier pacing | costs 2 to 7 ms (section 3) |
 | Fewer drawn civilians (`CROWD_MAX`) | graphics | nothing measurable in October | none claimed |
@@ -107,7 +107,7 @@ The 13 bodies add about 1 to 1.5 ms a frame to the 9-body table; the range is wi
 
 ## Open
 
-- Native graphics time is not measured here (no Godot windows). The graphics side of the table is the web build on the Radeon, scaled.
+- Native graphics time is not measured here (no Godot windows). The graphics side of the table is the web build on the built-in graphics, scaled.
 - Tile ground may have changed what the ground stride saves; Rendering to say before the number is used.
 - The engine's own 3D render scale in the native build is untested. It stays out of Light (EP: use the fixed render size).
 - Encounter's finding (2026-12-20): with the six Pile-On rows on, the sim tick is 26 to 29% slower (13 fighters against 9), and +4 to 17% with 2 flight slots a seat; parked slots cost while parked. On a 1.74 ms dense tick that is about 0.45 ms here, about 1.1 ms a tick on the laptop class, so about 2.2 ms a Light frame (two ticks), and the same share on every re-run tick. Netcode's Light sitting (3b) was taken with whatever state Orb's state has; the rows are inside it if they were on. Worth about 2 to 3 ms in an online city on that class, the size of the VFX lever.

@@ -1,6 +1,6 @@
 # The aura at Medium, main against VFX's aura-medium (L13)
 
-Performance and Platform, 2026-12-02, in the EP's quiet window. Main 63c83c91 against main + `docs/vfx/pending/aura-medium/apply.patch` (0bc9b100: no jitter at Medium). Built-in Radeon, 1280x720 web, Medium, **Reduce flashing on** (the shipped default), the clash scene, one fighter wearing a look. 10 of 10 runs valid. Records: `runs/63c83c91/aura-medium/`.
+Performance and Platform, 2026-12-02, in the EP's quiet window. Main 63c83c91 against main + `docs/vfx/pending/aura-medium/apply.patch` (0bc9b100: no jitter at Medium). Built-in graphics, 1280x720 web, Medium, **Reduce flashing on** (the shipped default), the clash scene, one fighter wearing a look. 10 of 10 runs valid. Records: `runs/63c83c91/aura-medium/`.
 
 ## Answer
 

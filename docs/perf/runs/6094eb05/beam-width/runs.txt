@@ -31,5 +31,5 @@ a-igpu-q2-r2-flight-main | 18.016 | 18 | 32.2 | 33.5 | 34.3 | 331 | 190 | 2/4 | 
 a-igpu-q2-r2-flight-park | 21.783 | 21.8 | 23.6 | 25 | 25.7 | 331 | 190 | 3/4 | 0/0 | 0/0 | true
 a-igpu-q2-r2-struggle-main | 10.346 | 10.3 | 12.8 | 13.3 | 13.9 | 316 | 266 | 4/3 | 0/0 | 0/0 | true
 a-igpu-q2-r2-struggle-park | 11.071 | 11.1 | 12.5 | 14.2 | 14.6 | 316 | 266 | 3/4 | 0/0 | 0/0 | true
-GPU (integrated runs): ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
-GPU (discrete runs): ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)
+GPU (integrated runs): ANGLE (the development machine's built-in graphics, D3D11)
+GPU (discrete runs): ANGLE (the development machine's graphics card, D3D11)

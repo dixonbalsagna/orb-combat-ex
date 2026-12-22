@@ -3,7 +3,7 @@ UNTRUSTED, marked afterwards: a Tools capture ran beside these from about 09:40 
 Look re-read: old aura (prev) against new aura (head) on one commit. Web build, headless Chrome 1280x720, vsync off; clash scene, seed 12345, the Protagonist looked.
 Paused = the same picture (tick 301) drawn 359 times. Added = look minus the mean of the two look-off runs of the same block. ms. Two rounds listed as r1 / r2.
 
-Built-in graphics: ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
+Built-in graphics: ANGLE (the development machine's built-in graphics, D3D11)
 High: look off 13.28 13.29 / 13.26 13.24 mean; old build off 13.33; draws off 226 (old build 226)
 look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
 blue_jump_sparks          +1.0 / +0.9    | +0.6 / +0.6    | -0.4 / -0.3     | +0.8 / +1.3   | +0.4 / +1.1   | 16.8 / 31.1 | 30.4 / 30.7 | 227/227   | 0.074/0.070
@@ -23,7 +23,7 @@ black_plasma_waves        +0.4 / +0.4    | +0.3 / +0.2    | -0.1 / -0.1     | +0
 golden_cloud_atom_rain    +0.1 / +0.2    | +0.1 / +0.1    | -0.0 / -0.1     | +0.1 / -0.2   | +0.1 / -1.5   | 16.5 / 15.8 | 29.8 / 13.6 | 227/227   | 0.050/0.047
 orb_first_find            +0.1 / +0.1    | +0.1 / +0.1    | -0.0 / -0.0     | -0.2 / -1.4   | -0.2 / +0.2   | 16.0 / 14.6 | 16.0 / 16.2 | 227/227   | 0.047/0.050
 
-Graphics card: ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)
+Graphics card: ANGLE (the development machine's graphics card, D3D11)
 High: look off 1.84 1.95 mean; old build off 1.71; draws off 226 (old build 226)
 look                      added mean old | added mean new | new - old, mean | added p95 old | added p95 new | p99 old     | p99 new     | draws o/n | script o/n ms
 blue_jump_sparks          -0.1           | -0.2           | -0.0            | -0.3          | -0.4          | 2.1         | 2.0         | 227/227   | 0.057/0.055

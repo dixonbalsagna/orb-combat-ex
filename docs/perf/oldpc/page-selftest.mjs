@@ -12,7 +12,7 @@ const game = el('game'); game.contentWindow = { __preview: undefined };
 const sent = [];
 class XHR { open(m, u) { this.m = m; this.u = u; } setRequestHeader() {} send(b) { sent.push([this.m, this.u, JSON.parse(b)]); setTimeout(() => { this.status = 200; this.onload && this.onload(); }, 0); } }
 const ctx = {
-  document: { getElementById: el, createElement: () => ({ getContext: () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2 }), getParameter: (k) => (k === 1 ? 'NVIDIA GeForce GTX 1080' : k === 2 ? 'NVIDIA' : 16384), MAX_TEXTURE_SIZE: 3 }) }), addEventListener() {}, hidden: false, createRange: () => ({ selectNodeContents() {} }), execCommand() {} },
+  document: { getElementById: el, createElement: () => ({ getContext: () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2 }), getParameter: (k) => (k === 1 ? 'selftest-card-77' : k === 2 ? 'selftest-vendor' : 16384), MAX_TEXTURE_SIZE: 3 }) }), addEventListener() {}, hidden: false, createRange: () => ({ selectNodeContents() {} }), execCommand() {} },
   navigator: { userAgent: 'selftest', hardwareConcurrency: 4, deviceMemory: 8, getGamepads() {} }, screen: { width: 1920, height: 1080 }, devicePixelRatio: 1, innerWidth: 1920, innerHeight: 1000,
   location: { search: '?m=12', href: 'http://x/oldpc/?m=12', host: 'x', hostname: '10.0.0.135', reload() {} }, isSecureContext: false, crossOriginIsolated: false,
   performance: { now: () => now }, setInterval: (f, ms) => { timers.push({ f, ms, next: ms }); return timers.length; }, setTimeout: (f, ms) => { timers.push({ f, ms, next: now + ms, once: true }); return timers.length; }, clearInterval() {},
@@ -37,5 +37,5 @@ const r = sent[0];
 if (!r) { console.error('FAIL: no report was sent; message: ' + els.msg.textContent); process.exit(1); }
 const rep = r[2];
 console.log(rep.text);
-const ok = r[0] === 'POST' && r[1] === '/oldpc/report' && rep.frames.frames > 500 && rep.frames.fps > 50 && rep.verdict.some((v) => /^WARN: this address is not "local"/.test(v)) && rep.machine.renderer.includes('1080');
+const ok = r[0] === 'POST' && r[1] === '/oldpc/report' && rep.frames.frames > 500 && rep.frames.fps > 50 && rep.verdict.some((v) => /^WARN: this address is not "local"/.test(v)) && rep.machine.renderer.includes('selftest-card-77');
 console.log(ok ? '\nselftest OK' : '\nselftest FAILED'); process.exit(ok ? 0 : 1);

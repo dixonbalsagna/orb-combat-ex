@@ -27,7 +27,7 @@ Both parks apply on main in that order. Headless: the same sim hash in every arm
 
 | Slot | Runs | About | What |
 | :-- | --: | --: | :-- |
-| 1 | 48 | 45 min | the asked cells (Radeon at three levels, flight and struggle, two rounds; RTX High) and the stream |
+| 1 | 48 | 45 min | the asked cells (built-in at three levels, flight and struggle, two rounds; card High) and the stream |
 | 2 | 18 | 20 min | the layers, BeamView hidden, the carry-on |
 | 3 | 1 | 5 min | the press-to-picture probe on the exported program (`docs/perf/latency/`) |
 

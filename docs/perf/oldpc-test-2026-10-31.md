@@ -1,6 +1,6 @@
 # The old-PC test: page, plain steps, and what a LAN address does (Performance and Platform, 2026-10-31 night)
 
-For the EP, to hand Orb (homework/2 Up Next/10). Orb's old PC: i5 6600K, GTX 1080, 16 GB at 2133 MHz, HD 530 built-in graphics if the board has a port. **Nothing has been opened to the network**: the server does nothing without `go`, and everything below was tried on this PC's loopback address only.
+For the EP, to hand Orb (homework/2 Up Next/10). Orb's old PC: 16 GB at 2133 MHz, and built-in graphics if the board has a port. **Nothing has been opened to the network**: the server does nothing without `go`, and everything below was tried on this PC's loopback address only.
 
 ## Findings first
 
@@ -39,7 +39,7 @@ The PC that serves is this one; the old PC runs a small relay and opens a web pa
 2. Double-click `docs\perf\oldpc\start-test.cmd`. It shows the plan and listens on nothing. Read the address it prints: `http://10.0.0.135:8780/oldpc/`.
 3. When ready, run it again as `start-test.cmd go` (in a Command Prompt in that folder). A black window says "Listening on 10.0.0.135:8780". Leave it open.
 
-**On the old PC (monitor plugged into the graphics card, the GTX 1080, first)**
+**On the old PC (monitor plugged into the graphics card first)**
 4. Copy `proxy.ps1` to the old PC (USB stick or a shared folder). Close games and other browser windows; plug the PC in the wall.
 5. Right-click the Start button, open **Windows PowerShell** (no administrator needed), and run: `powershell -ExecutionPolicy Bypass -File proxy.ps1 -Target http://10.0.0.135:8780` (in the folder you copied it to). It prints "Relaying http://127.0.0.1:8780/ ...". Leave it open.
 6. Open Chrome or Edge and go to **`http://127.0.0.1:8780/oldpc/`** (not the 10.0.0.x address).
@@ -47,7 +47,7 @@ The PC that serves is this one; the old PC runs a small relay and opens a web pa
 8. The page first shows notes: **only you watch the screen** (nobody else in the room, no guest), **no photos, screenshots or recordings**, and this is a **speed reading, not a flash reading**. Press Start. The game then shows its **flashing-effects warning**: read it, use **Reduce flashing** if you want, and click **I understand, start** (close any How-to-play card). Then **leave the mouse and keyboard alone for two minutes** and keep the window in front.
 9. The page says **Done**. The result goes to the other PC by itself (its black window prints it). If it says it could not send, press **Copy the result** and paste it into your message.
 
-**Second run, on the built-in graphics (HD 530)** if the board has a video port (HDMI or DisplayPort on the back panel beside the USB ports): turn the old PC off, move the monitor cable from the card to the board's port, turn it on and repeat steps 5 to 9. Some boards switch the built-in graphics off while a card is fitted; if there is no picture, plug back into the card and tell the EP, who will give the BIOS steps. The report names the graphics it ran on (the line "graphics:"), so a run on the wrong one is plain.
+**Second run, on the built-in graphics** if the board has a video port (HDMI or DisplayPort on the back panel beside the USB ports): turn the old PC off, move the monitor cable from the card to the board's port, turn it on and repeat steps 5 to 9. Some boards switch the built-in graphics off while a card is fitted; if there is no picture, plug back into the card and tell the EP, who will give the BIOS steps. The report names the graphics it ran on (the line "graphics:"), so a run on the wrong one is plain.
 
 **After**: close the black windows on both PCs (the server stops itself in 45 minutes anyway).
 

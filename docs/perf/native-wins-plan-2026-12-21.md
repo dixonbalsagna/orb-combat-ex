@@ -2,7 +2,7 @@
 
 Performance and Platform, 2026-12-21, for the EP. **Paper only: no runs, nothing built.** Numbers are from the notes named beside them; every "would" is a plan, not a result. The machine-class figures are scaled estimates (ADR 0013: no target machine).
 
-Baseline that is already true and needs no work: the same match is **3.3 ms p50 / 5.0 p95 native against 6.4 / 13.8 on the web** (RTX, `desktop-boot-2026-10-27.md`; time to playable 5 s warm, 15 s cold, against 22 s on the web).
+Baseline that is already true and needs no work: the same match is **3.3 ms p50 / 5.0 p95 native against 6.4 / 13.8 on the web** (card, `desktop-boot-2026-10-27.md`; time to playable 5 s warm, 15 s cold, against 22 s on the web).
 
 ## The rule every thread item follows (ADR 0016 item 4)
 

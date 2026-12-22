@@ -1,6 +1,6 @@
 # Quiet window on 77c7f294e: latency, beam detail, horde, loading, frames
 
-Performance and Platform, 2026-12-07, for the EP (A-CONTROLS-08, A-PERF-04, A-PERF-06, Beam detail, horde reading 12). Orb's PC (Ryzen 7 9800X3D, RTX 5070 Ti, the processor's built-in Radeon). Every reading below was taken with no capture browser, at most 6 Godot processes and load under 30%. Builds are scratch exports of 77c7f294e. Records: `runs/77c7f294e/`.
+Performance and Platform, 2026-12-07, for the EP (A-CONTROLS-08, A-PERF-04, A-PERF-06, Beam detail, horde reading 12). Orb's PC (the development machine, with its processor's built-in graphics). Every reading below was taken with no capture browser, at most 6 Godot processes and load under 30%. Builds are scratch exports of 77c7f294e. Records: `runs/77c7f294e/`.
 
 ## Press to picture (A-CONTROLS-08): under the line, drawing not included
 
@@ -19,7 +19,7 @@ Controls' line is at most 50 ms from press to the first visible reaction, before
 
 ## Beam detail: Simple saves 1.6 ms on a wide beam in flight
 
-Web build, built-in Radeon, 1280x720, High, one frozen frame drawn 360 times. "Before" is 77c7f294e with the Beam detail change reversed. Mean ms, two runs.
+Web build, built-in graphics, 1280x720, High, one frozen frame drawn 360 times. "Before" is 77c7f294e with the Beam detail change reversed. Mean ms, two runs.
 
 | Scene | Before the setting | Full | Simple (Light) |
 | :--- | ---: | ---: | ---: |
@@ -59,8 +59,8 @@ Plain web build, the game's computer-against-computer match (seed 4), 1280x720, 
 
 | Graphics | Frame time |
 | :--- | :--- |
-| Built-in Radeon | 15.3 / 20.1 / 22.8 / 35.2 |
-| RTX 5070 Ti | 14.6 / 19.6 / 22.3 / 27.8 |
+| Built-in graphics | 15.3 / 20.1 / 22.8 / 35.2 |
+| Graphics card | 14.6 / 19.6 / 22.3 / 27.8 |
 
 No frame over 50 ms. A windowed native record and memory are still not read.
 

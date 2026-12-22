@@ -4,11 +4,11 @@
 // the EP names. Each run waits for a quiet machine (under 8 Godot jobs, load at most 50%, no capture browser) and is repeated (up to twice) if it comes out invalid. One browser at a time.
 //   node docs/perf/tools/beam-width/matrix-cost.mjs --off <site> --wide <site> --cost <site> [--carry <site>] --out <folder> [--only substring] [--list] [--max-wait-h 6]
 // Groups (names: <group>-<igpu|dgpu>-q<level>-r<round>-<flight|struggle>-<arm>):
-//   a      the ask: the built-in Radeon at three levels, RTX High; off, wide, cost; two rounds on the Radeon with the order turned round
-//   lay3, lay5, lay6, lay0   BeamView's prisms left out of the picture (bits: 1 sheath, 2 body, 4 core): 3 = no core, 5 = no body, 6 = no sheath, 0 = none; wide and cost, Radeon High, flight
-//   hid    BeamView hidden altogether (the beam's whole share); wide and cost, Radeon High, flight and struggle
-//   str    the beam as a stream (the trial's second switch); off, wide, cost; Radeon High
-//   car    the carry-on frame (the beam 0.7 s old, its front stopped); cost and carry; Radeon High and RTX High
+//   a      the ask: the built-in graphics at three levels, card High; off, wide, cost; two rounds on the built-in graphics with the order turned round
+//   lay3, lay5, lay6, lay0   BeamView's prisms left out of the picture (bits: 1 sheath, 2 body, 4 core): 3 = no core, 5 = no body, 6 = no sheath, 0 = none; wide and cost, built-in High, flight
+//   hid    BeamView hidden altogether (the beam's whole share); wide and cost, built-in High, flight and struggle
+//   str    the beam as a stream (the trial's second switch); off, wide, cost; built-in High
+//   car    the carry-on frame (the beam 0.7 s old, its front stopped); cost and carry; built-in High and card High
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, appendFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

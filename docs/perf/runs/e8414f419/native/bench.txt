@@ -1,9 +1,9 @@
-Plain game bench (--seed=4 --frames=2400 --bench, --fixed-fps 60), exported release program of e8414f419, through the guarded window launcher (hidden desktop, below-normal). RTX 5070 Ti, OpenGL Compatibility.
+Plain game bench (--seed=4 --frames=2400 --bench, --fixed-fps 60), exported release program of e8414f419, through the guarded window launcher (hidden desktop, below-normal). Graphics card, OpenGL Compatibility.
 
 ## run 1 (default)
 guard verdict: proof holds; program exit 0, 64.1 s, priority BelowNormal
 
-BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH gl_compatibility | the development machine's graphics card | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
 BENCH split on; two full panes in 12% of frames
 BENCH audio 318 played, 0 dropped
 BENCH frame ms (vsync off)     mean 9.932  p50 10.378  p95 14.431  p99 16.924  max 26.401
@@ -20,7 +20,7 @@ gameplay hash at tick 2400: cba568b562a0f2eb
 ## run 2 (default)
 guard verdict: proof holds; program exit 0, 40.4 s, priority BelowNormal
 
-BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH gl_compatibility | the development machine's graphics card | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
 BENCH split on; two full panes in 12% of frames
 BENCH audio 318 played, 0 dropped
 BENCH frame ms (vsync off)     mean 9.574  p50 10.191  p95 13.768  p99 15.929  max 28.410
@@ -37,7 +37,7 @@ gameplay hash at tick 2400: cba568b562a0f2eb
 ## run 3 (--resolution 1280x720 asked; the window stayed 2560x1440)
 guard verdict: proof holds; program exit 0, 38.9 s, priority BelowNormal
 
-BENCH gl_compatibility | NVIDIA GeForce RTX 5070 Ti | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
+BENCH gl_compatibility | the development machine's graphics card | Windows | 2560x1440 | 2340 frames after 60 warm-up | sim ticks 2400, final T 35.8 s
 BENCH split on; two full panes in 12% of frames
 BENCH audio 318 played, 0 dropped
 BENCH frame ms (vsync off)     mean 9.244  p50 9.913  p95 13.241  p99 15.537  max 22.602

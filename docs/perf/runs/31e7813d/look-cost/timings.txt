@@ -1,7 +1,7 @@
 L13: cost of the Look Profile trial (L3), web build of 31e7813d, headless Chrome 1280x720, vsync off; the clash scene, seed 12345, one fighter looked (the Protagonist).
 Paused = the same picture (tick 301) drawn 359 times. Added = look minus the mean of the two look-off runs beside it. ms.
 
-Built-in graphics: ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)
+Built-in graphics: ANGLE (the development machine's built-in graphics, D3D11)
 level   look                      mean   added | p95    added | p99   | draws (paused) | moving p50 | view script p50
 High    off-a                     13.30         |  14.1        |  14.7 |            226 |       26.7 | 14.9
 High    off-b                     13.28         |  13.8        |  16.4 |            226 |       26.4 | 15.0
@@ -22,7 +22,7 @@ Low     black_plasma_waves        13.23   +0.42 |  13.7  -0.25 |  14.2 |        
 Low     golden_cloud_atom_rain    12.99   +0.17 |  13.6  -0.35 |  30.5 |            227 |       22.9 | 14.1
 Low     orb_first_find            13.01   +0.20 |  14.0  +0.05 |  16.2 |            227 |       23.6 | 14.5
 
-Graphics card: ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)
+Graphics card: ANGLE (the development machine's graphics card, D3D11)
 level   look                      mean   added | p95    added | p99   | draws (paused) | moving p50 | view script p50
 High    off-a                      1.82         |   2.2        |   2.6 |            226 |       19.0 | 11.4
 High    off-b                      1.97         |   2.4        |   2.7 |            226 |       19.0 | 11.3
