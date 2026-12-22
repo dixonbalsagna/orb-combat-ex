@@ -5,7 +5,9 @@
 // A job holds its place for as long as its process lives: nothing has to be given back, and a dead process's ticket is removed by whoever looks next (the PID is checked; a file alone holds nothing).
 // The line: gates first; then sessions under their share (limit / sessions with jobs) before sessions over it; then short jobs before normal ones (a normal one waiting 5 minutes counts as short, so
 // short ones cannot keep it out); then who came first. A session over its share still gets a free place when nobody under theirs wants it.
+// Memory: while less committed memory is free than turnstile.json's minFreeCommitGB (Windows), a job waits even though a place is free, unless nothing of ours is running: one always goes.
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, basename } from 'node:path';
@@ -14,11 +16,37 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const CLASSES = ['gate', 'normal', 'short'];
 export const AGE_MS = 5 * 60 * 1000;
+export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
+const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
 const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
 
 export function limitOf(env = process.env) {
   const n = Number(env.ORB_TURNSTILE_LIMIT || JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).limit);
   return Number.isInteger(n) && n > 0 ? n : 10;
+}
+export function floorOf(env = process.env) {
+  const n = Number(env.ORB_TURNSTILE_MIN_FREE_GB || JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).minFreeCommitGB);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+/** Free committed memory in GB (what Windows can still promise, not free RAM), or null where it cannot be read. Read at most every 5 s and shared through the folder: a read costs about half a second. */
+export function freeCommitGB(dir, env = process.env, now = Date.now()) {
+  if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
+  if (process.platform !== 'win32') return null;
+  const file = join(dir, 'memory.json');
+  let last = null;
+  try { last = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  if (last && now - last.at < MEMORY_AGE_MS) return last.gb;
+  // no module is loaded for this query: Get-CimInstance took 5 s under a run's empty LOCALAPPDATA
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "([wmisearcher]'SELECT FreeVirtualMemory FROM Win32_OperatingSystem').Get() | ForEach-Object FreeVirtualMemory"], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+  const kb = Number((r.stdout || '').trim());
+  if (r.status !== 0 || !(kb > 0)) return last && now - last.at < MEMORY_OLD_MS ? last.gb : null;
+  try { writeFileSync(file, JSON.stringify({ at: now, gb: kb / 1048576 })); } catch { /* read again next time */ }
+  return kb / 1048576;
+}
+/** Is memory too short for one more job? `running`: the running tickets. With none running the answer is no, whatever the memory: the line never stops. Pure. */
+export function memoryShort(running, free, floor, now) {
+  if (!floor || free === null || !running.length) return false;
+  return free - JOB_GB * running.filter((t) => now - t.started < YOUNG_MS).length < floor;
 }
 export const dirOf = (given, env = process.env) => given || env.ORB_TURNSTILE_DIR || join(homedir(), '.orb-turnstile');
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -100,12 +128,17 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
         const all = readTickets(d), me = all.find((t) => t.pid === pid);
         if (!me) return { gone: true };
         const first = readFirst(d), p = plan(all, limit, Date.now(), first);
-        if (p.admit.includes(pid)) { writeTicket(d, { ...me, state: 'running', started: Date.now() }); return { in: true }; }
+        if (p.admit.includes(pid)) {
+          const running = all.filter((t) => t.state === 'running'), floor = floorOf(), free = floor && running.length ? freeCommitGB(d) : null;
+          if (memoryShort(running, free, floor, Date.now())) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)` };
+          writeTicket(d, { ...me, state: 'running', started: Date.now() });
+          return { in: true };
+        }
         return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class, held: first?.only && !isFirst(first, me) ? ` Only ${first.session} may start until ${clock(first.until)}.` : '' };
       });
       if (got.in) return true;
       if (got.gone) return true;   // someone cleared the folder: run
-      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(`godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
+      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(got.short ? `godot-run: waiting for memory: ${got.short}. The time limit starts when the run does.` : `godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
       sleep(POLL_MS);
     }
   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
@@ -118,6 +151,13 @@ export function holdPlace(o = {}, env = process.env) {
   const got = takePlaceSync({ label: basename(process.argv[1] || 'a tool'), session: env.ORB_SESSION || env.CLAUDE_CODE_SESSION_ID || 'shell', ...o });
   env.ORB_TURNSTILE_HELD = '1';
   return got;
+}
+
+/** The last crashes the launcher wrote down (tools/godot-run.sh), those of the past day, newest last. */
+export function recentCrashes(dir, now = Date.now(), n = 3) {
+  let lines = [];
+  try { lines = readFileSync(join(dir, 'crashes.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; }
+  return lines.filter((l) => now - Date.parse(l.slice(0, 19).replace(' ', 'T')) < 86400000).slice(-n);
 }
 
 export function statusLines(tickets, limit, now, first = null) {
@@ -133,7 +173,14 @@ export function statusLines(tickets, limit, now, first = null) {
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const dir = opt('--dir');
-  if (argv[0] === 'status') { for (const l of statusLines(readTickets(dirOf(dir)), limitOf(), Date.now(), readFirst(dirOf(dir)))) console.log(l); return 0; }
+  if (argv[0] === 'status') {
+    const d = dirOf(dir), all = readTickets(d), floor = floorOf(), free = floor ? freeCommitGB(d) : null;
+    for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
+    if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it' : ''})`);
+    const crashed = recentCrashes(d);
+    if (crashed.length) console.log(['crashes in the past day (newest last):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
+    return 0;
+  }
   if (argv[0] === 'first') {
     const d = dirOf(dir), name = argv[1];
     if (name === '--clear') { rmSync(firstFile(d), { force: true }); console.log('turnstile: nobody is named to go first'); return 0; }

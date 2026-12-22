@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, plan, readFirst, readTickets, statusLines } from './turnstile.mjs';
+import { AGE_MS, JOB_GB, YOUNG_MS, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -31,6 +31,15 @@ check('a session named first goes ahead of a gate, by the start of its id', plan
 check('...and others still run beside it', plan(queue, 2, now, { session: 'sim' }).admit.join() === '2,1');
 check('...unless it is named --only: then nobody else starts, free places or not', plan(queue, 4, now, { session: 'sim', only: true }).admit.join() === '2' && plan(queue, 4, now, { session: 'sim', only: true }).line.join() === '1');
 
+// ---- memory (pure)
+const R = (started) => ({ ...run(1, 'a'), started });
+check('with memory to spare a job starts', !memoryShort([R(0)], 8, 4, YOUNG_MS + 1));
+check('short of the floor it waits', memoryShort([R(0)], 3.9, 4, YOUNG_MS + 1));
+check('with nothing of ours running one goes, whatever the memory', !memoryShort([], 0.1, 4, now));
+check('a job that has only just started counts as memory already spoken for', memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + 1) && !memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + YOUNG_MS + 1));
+check('a memory that cannot be read, or a floor of 0, holds nothing', !memoryShort([R(0)], null, 4, now) && !memoryShort([R(0)], 1, 0, now));
+check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
+
 const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
 const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
 try {
@@ -54,10 +63,10 @@ try {
   else {
     const launcher = fwd(join(HERE, '..', 'godot-run.sh'));
     const eng = join(dir, 'standin.sh');
-    writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\n');
+    writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; --code=*) c="${a#--code=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\nexit "${c:-0}"\n');
     chmodSync(eng, 0o755);
     const order = join(dir, 'order.txt');
-    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
+    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
     // a Node script starting the launcher straight, as the tools do
     const start = (tag, nap, opts = [], env = {}, script = true) => {
       const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -69,7 +78,7 @@ try {
     const lines = () => (existsSync(order) ? readFileSync(order, 'utf8').trim().split(/\r?\n/) : []);
     const until = async (f, ms = 20000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
 
-    const a = start('a', 5);
+    const a = start('a', 10);
     await until(() => lines().includes('a start'));
     const b = start('b', 1, ['--time-limit', '4']);                    // waits longer than its own limit
     await until(() => /in line/.test(b.err()));
@@ -103,6 +112,52 @@ try {
       check(`no waiting ${why}`, r.code === 0 && !/in line/.test(r.err) && !lines().includes('h end'), `${r.code} ${r.err}`);
     }
     await h.done;
+    // short of memory: a free place is not enough, but with nothing running one always goes
+    rmSync(order, { force: true });
+    const short = { ORB_TURNSTILE_LIMIT: '3', ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_FREE_COMMIT_GB: '2.5' };
+    const m1 = start('m1', 4, [], short);
+    await until(() => lines().includes('m1 start'));
+    const m2 = start('m2', 0, [], short);
+    await until(() => /waiting for memory/.test(m2.err()) || lines().includes('m2 start'));
+    check('short of memory, a job with a free place waits and says why', /waiting for memory: 2\.5 GB of committed memory free, floor 4 GB \(1 running\)/.test(m2.err()) && !lines().includes('m2 start'), m2.err() + lines().join(','));
+    const [r1, r2] = await Promise.all([m1.done, m2.done]);
+    check('...and runs once nothing of ours is running', r1.code === 0 && r2.code === 0 && lines().join(',') === 'm1 start,m1 end,m2 start,m2 end', lines().join(','));
+
+    // a crashed engine is loud and named, on both ways of running it
+    const crashEnv = { ...base, ORB_TURNSTILE: '0', ORB_SESSION: 's-crash', ORB_TURNSTILE_DIR: fwd(join(dir, 'qc')) };
+    const ran1 = (code, script, env = {}) => spawnSync(bash, [launcher, '--path', '.', ...(script ? ['--script', 'res://probe_x.gd'] : []), '--', '--nap=0', '--tag=c', `--code=${code}`], { encoding: 'utf8', env: { ...crashEnv, ...env }, timeout: 60000 });
+    for (const [way, script, what] of [['a --script run', true, 'probe_x.gd'], ['any other run', false, 'a scene run']]) {
+      const r = ran1(139, script);
+      check(`${way}: a segmentation fault is said, with the run's name, and keeps its code`, r.status === 139 && new RegExp(`CRASH: the engine ended with exit 139 after \\d+ s: a segmentation fault.*The run: ${what}, session s-crash`).test(r.stderr), `${r.status} ${r.stderr}`);
+      const ok = ran1(1, script);
+      check(`${way}: an ordinary failure is not called a crash`, ok.status === 1 && !/CRASH/.test(ok.stderr), `${ok.status} ${ok.stderr}`);
+    }
+    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is a crash, not a missing command', r.status === 127 && /CRASH.*0xC06D007F.*not a missing command/.test(r.stderr), r.stderr); }
+    const onCi = ran1(139, false, { CI: 'true' });
+    check('on CI the engine replaces the shell and nothing is added', onCi.status === 139 && !/CRASH/.test(onCi.stderr), `${onCi.status} ${onCi.stderr}`);
+    const log = recentCrashes(join(dir, 'qc'));
+    check('every crash is written down with its time, code, run and arguments', log.length >= 2 && log.every((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  exit (139|127)  after \d+ s  (probe_x\.gd|a scene run)  session s-crash  in .+  args: .*--code=/.test(l)), log.join(' | '));
+    const seen = spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), 'status', '--dir', join(dir, 'qc')], { encoding: 'utf8', env: crashEnv, timeout: 30000 }).stdout;
+    check('--status lists the day\'s crashes', /crashes in the past day/.test(seen) && /exit 139/.test(seen), seen);
+
+    // Windows: a crash puts a box on the screen unless the engine inherits SEM_FAILCRITICALERRORS (1) and SEM_NOGPFAULTERRORBOX (2). Read from a small program in the engine's place; nothing here raises a
+    // real fault, as a box that came up anyway would be in front of the PC's owner.
+    const csc = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe';
+    if (process.platform === 'win32' && existsSync(csc)) {
+      const exe = join(dir, 'errmode.exe');
+      writeFileSync(join(dir, 'errmode.cs'), 'using System; using System.Runtime.InteropServices; class P { [DllImport("kernel32.dll")] static extern uint GetErrorMode(); static void Main() { Console.WriteLine("errmode " + GetErrorMode()); } }');
+      const built = spawnSync(csc, ['/nologo', `/out:${exe}`, join(dir, 'errmode.cs')], { encoding: 'utf8', timeout: 60000 });
+      const mode = (r) => Number(/errmode (\d+)/.exec(r.stdout || '')?.[1] ?? NaN);
+      const ps = (cmd) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8', env: { ...crashEnv, ORB_GODOT_EXE: fwd(exe) }, timeout: 60000 });
+      const q = (s) => "'" + s + "'";
+      const outside = mode(ps(`& ${q(exe)}`));
+      check('the parent of this test has no such protection of its own', built.status === 0 && (outside & 2) === 0, `${built.status} ${outside}`);
+      for (const [way, args] of [['a --script run', ['--path', '.', '--script', 'res://probe_x.gd']], ['any other run', ['--path', '.']]]) {
+        const got = mode(ps(`& ${q(bash)} ${q(launcher)} ${args.map(q).join(' ')}`));
+        check(`${way}: the engine starts with both set, even when the launcher was started without them`, (got & 3) === 3, String(got));
+      }
+      check('a Node tool\'s engine inherits both as well', (mode(spawnSync(exe, [], { encoding: 'utf8' })) & 3) === 3);
+    } else console.log('note: not Windows (or no csc): the inherited error mode was not read');
     const bad = spawnSync(bash, [launcher, '--class', 'urgent', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 });
     check('a class that is none of the three is refused', bad.status === 2 && /gate, normal or short/.test(bad.stderr), bad.stderr);
     check('a turnstile that cannot work lets the run go and says why', (() => { const f = join(dir, 'afile'); writeFileSync(f, ''); const r = spawnSync(bash, [launcher, '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=open'], { encoding: 'utf8', env: { ...base, ORB_TURNSTILE_DIR: fwd(join(f, 'no')) }, timeout: 30000 }); return r.status === 0 && /running without it/.test(r.stderr); })());

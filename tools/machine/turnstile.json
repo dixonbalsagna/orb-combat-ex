@@ -1,4 +1,6 @@
 {
   "_about": "How many Godot jobs may run at once on this PC, across every session (tools/machine/turnstile.mjs). ORB_TURNSTILE_LIMIT overrides it for one shell.",
-  "limit": 10
+  "limit": 10,
+  "_memory": "A job waits while less committed memory than this is free (Windows), unless no Godot job of ours is running. 0 turns it off. ORB_TURNSTILE_MIN_FREE_GB overrides it for one shell.",
+  "minFreeCommitGB": 4
 }

@@ -58,6 +58,25 @@ The guard above covers a `--script` run only when it goes through `tools/godot-r
 
 **The one environment change** (first row) is the cheapest: it needs no edit to any tool. **The one helper** (`launcherCommand`) is the smallest code route for the node tools, and it is a few lines: find bash (the way `tools/godot-export-check.mjs` does), return `[bash, [launcher, ...args]]`. Neither is built.
 
+## A crash is said, named and written down (2026-12-21)
+
+A Windows crash box (0xC06D007F) reached Orb's screen and no log could be matched to a run. Now, on a person's PC, a crashed engine gets this from the launcher, on every kind of run:
+
+    godot-run: CRASH: the engine ended with exit 139 after 81 s: a segmentation fault (Windows 0xC0000005). The run: flash_worst.gd, session 60bff52c-...
+
+and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 from an engine that is there is a crash, not a missing command**: the shell cannot hold a status such as 0xC06D007F. A crash is not retried and the exit code is unchanged. Node tools that start the engine themselves are given the full Windows code, but are not in this log.
+
+**The box.** Windows shows none when the process has `SEM_FAILCRITICALERRORS` and `SEM_NOGPFAULTERRORBOX` set, and a child inherits them. Measured on 2026-12-21:
+
+| Started from | Error mode the program gets | Both set |
+|---|---|---|
+| Git Bash (so every run through the launcher, the window guard's included) | 0x0003 | yes |
+| Node | 0x8003 | yes |
+| PowerShell, with no shell between | 0x0001 or 0x8001 | **no** |
+| A double click | not measured; expected 0 | **no** |
+
+So start the engine through the launcher, never straight from PowerShell. `turnstile-selftest.mjs` reads the mode through the launcher from a PowerShell parent. This does not explain the box of 21:33: a run started as above should have shown none, so either something started the engine another way, or Windows showed it in spite of the mode. That second case was not tested, as testing it risks another box.
+
 ## At most 10 Godot jobs at once (2026-12-21)
 
 The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.

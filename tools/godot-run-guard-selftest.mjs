@@ -40,7 +40,7 @@ else {
     };
     const go = (exe, args, env = {}) => {
       const t0 = Date.now();
-      const r = spawnSync(bash, [launcher, ...args], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: exe, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '', ORB_RUN_LOGWATCH: '', ...env } });
+      const r = spawnSync(bash, [launcher, ...args], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: exe, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '', ORB_RUN_LOGWATCH: '', ORB_TURNSTILE: '0', ...env } });
       return { ...r, secs: (Date.now() - t0) / 1000 };
     };
     // is a stand-in's pid still alive? (its pid is the shell's own, so ask the shell)

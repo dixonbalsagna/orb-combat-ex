@@ -1,0 +1,365 @@
+diff --git a/docs/tools/godot-launcher.md b/docs/tools/godot-launcher.md
+index 354b691c4..699b7beed 100644
+--- a/docs/tools/godot-launcher.md
++++ b/docs/tools/godot-launcher.md
+@@ -58,6 +58,25 @@ The guard above covers a `--script` run only when it goes through `tools/godot-r
+ 
+ **The one environment change** (first row) is the cheapest: it needs no edit to any tool. **The one helper** (`launcherCommand`) is the smallest code route for the node tools, and it is a few lines: find bash (the way `tools/godot-export-check.mjs` does), return `[bash, [launcher, ...args]]`. Neither is built.
+ 
++## A crash is said, named and written down (2026-12-21)
++
++A Windows crash box (0xC06D007F) reached Orb's screen and no log could be matched to a run. Now, on a person's PC, a crashed engine gets this from the launcher, on every kind of run:
++
++    godot-run: CRASH: the engine ended with exit 139 after 81 s: a segmentation fault (Windows 0xC0000005). The run: flash_worst.gd, session 60bff52c-...
++
++and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 from an engine that is there is a crash, not a missing command**: the shell cannot hold a status such as 0xC06D007F. A crash is not retried and the exit code is unchanged. Node tools that start the engine themselves are given the full Windows code, but are not in this log.
++
++**The box.** Windows shows none when the process has `SEM_FAILCRITICALERRORS` and `SEM_NOGPFAULTERRORBOX` set, and a child inherits them. Measured on 2026-12-21:
++
++| Started from | Error mode the program gets | Both set |
++|---|---|---|
++| Git Bash (so every run through the launcher, the window guard's included) | 0x0003 | yes |
++| Node | 0x8003 | yes |
++| PowerShell, with no shell between | 0x0001 or 0x8001 | **no** |
++| A double click | not measured; expected 0 | **no** |
++
++So start the engine through the launcher, never straight from PowerShell. `turnstile-selftest.mjs` reads the mode through the launcher from a PowerShell parent. This does not explain the box of 21:33: a run started as above should have shown none, so either something started the engine another way, or Windows showed it in spite of the mode. That second case was not tested, as testing it risks another box.
++
+ ## At most 10 Godot jobs at once (2026-12-21)
+ 
+ The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.
+diff --git a/docs/tools/turnstile.md b/docs/tools/turnstile.md
+index 22cd019d8..03ded8765 100644
+--- a/docs/tools/turnstile.md
++++ b/docs/tools/turnstile.md
+@@ -24,6 +24,12 @@ A waiting run prints one line with its place (again every 5 minutes). The wait d
+ 
+ A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
+ 
++## Memory: a free place is not enough
++
++While less than **4 GB of committed memory** is free (Windows), a job waits although a place is free, and says so: "waiting for memory: 2.5 GB of committed memory free, floor 4 GB". With no Godot job of ours running, one always goes, so the line never stops. A job under 30 seconds old counts as 1 GB already spoken for. The number is `minFreeCommitGB` in `tools/machine/turnstile.json` (0 turns it off; `ORB_TURNSTILE_MIN_FREE_GB` for one shell). `--status` shows the figure. Window runs are not held.
++
++Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
++
+ ## One session first (for the EP)
+ 
+ ```bash
+@@ -39,6 +45,6 @@ The name is the start of a session id (the column in `--status`) or the `ORB_SES
+ - **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
+ - **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script joins with one line, `holdPlace()` from `tools/machine/turnstile.mjs`, before its first engine run (it keeps the launcher's rules: not on CI, not under a parent that holds a place). `clips/trial-web`, `preview` (so `bisect`, `stack` and `blackbox-verify` too) and `smoke/mode-smoke` do.
+ - **A job that starts more engines** (`batch.gd` starts several) counts as one.
+-- `--window` runs are counted but never held back: the window guard has its own lock and clock.
++- `--window` runs are counted but never held back, for places or memory: the window guard has its own lock and clock.
+ 
+ `ORB_TURNSTILE=0` turns it off for a shell; `ORB_SESSION=name` gives your runs a readable name in `--status`.
+diff --git a/tools/godot-run-guard-selftest.mjs b/tools/godot-run-guard-selftest.mjs
+index 5b552e758..c5929d0d0 100644
+--- a/tools/godot-run-guard-selftest.mjs
++++ b/tools/godot-run-guard-selftest.mjs
+@@ -40,7 +40,7 @@ else {
+     };
+     const go = (exe, args, env = {}) => {
+       const t0 = Date.now();
+-      const r = spawnSync(bash, [launcher, ...args], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: exe, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '', ORB_RUN_LOGWATCH: '', ...env } });
++      const r = spawnSync(bash, [launcher, ...args], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: exe, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '', ORB_RUN_LOGWATCH: '', ORB_TURNSTILE: '0', ...env } });
+       return { ...r, secs: (Date.now() - t0) / 1000 };
+     };
+     // is a stand-in's pid still alive? (its pid is the shell's own, so ask the shell)
+diff --git a/tools/godot-run.sh b/tools/godot-run.sh
+index 9f7877055..5183249a0 100755
+--- a/tools/godot-run.sh
++++ b/tools/godot-run.sh
+@@ -16,8 +16,8 @@
+ # THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
+ # line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
+ #
+-# What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
+-# (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
++# What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine runs: its output and exit
++# code are its own, and a stop of this script stops it (on CI it REPLACES this shell). A crash is said on stderr with the run's name, and written to <home>/.orb-turnstile/crashes.log.
+ # EXCEPT a --script run, which cannot hang silently (2026-12-09: a feet_check sat idle for 7.7 hours after its script failed to compile; Godot then runs the main scene and never exits). The engine is then
+ # a child of this script, its output (each stream on its own descriptor) is passed through line by line, and two things stop it:
+ #   - a line that shows a script did not compile ("Parse Error:", "Compile Error:", "ERROR: Failed to load script", "... Compilation failed"; at the start of a line, as Godot prints them): the engine is stopped
+@@ -260,9 +260,30 @@ tree_of() {
+   ps -A -o pid= -o ppid= 2>/dev/null | awk -v r="$1" '{ par[$1] = $2 } END { n = 1; q[1] = r; for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; print c } }'
+ }
+ 
++# A crashed engine is said loudly, with the run named, and written down (2026-12-21: a Windows crash box on Orb's screen that no log could be matched to a run). These are the exit codes a crash leaves
++# in a shell: 139 segmentation fault, 132/134/136 illegal instruction, abort, arithmetic (133, 135, 138 likewise), and on Windows 127, which is NOT a missing command when the engine is there: the shell
++# cannot hold a status such as 0xC06D007F, 0xC0000409 or 0xC0000374 and says 127. Not on CI, where the job's log has the exit code already.
++crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
++  local rc="$1" secs="$2" how id line
++  shift 2
++  [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || return 0
++  case "$rc" in
++    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; how="a crash whose Windows code this shell cannot hold (such as 0xC06D007F), not a missing command" ;;
++    139) how="a segmentation fault (Windows 0xC0000005)" ;;
++    132|133|134|135|136|138) how="a crash (signal $((rc - 128)))" ;;
++    *) return 0 ;;
++  esac
++  id="${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}"
++  echo "godot-run: CRASH: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
++  shift
++  line="$(date '+%Y-%m-%d %H:%M:%S')  exit $rc  after $secs s  $what  session $id  in $PWD  args: $*"
++  mkdir -p "$tdir" 2> /dev/null && printf '%s\n' "${line:0:600}" >> "$tdir/crashes.log" 2> /dev/null && echo "godot-run: written down in $(native "$tdir/crashes.log")" >&2
++  return 0
++}
++
+ # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
+ guarded_run() {
+-  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog
++  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog t0=$SECONDS
+   shift 2
+   g="$data/.guard-$$-$RANDOM"
+   : > "$g.pid"
+@@ -321,6 +342,8 @@ guarded_run() {
+   elif [ -e "$g.timeout" ]; then
+     echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
+     rc=124
++  else
++    crash_note "$rc" "$((SECONDS - t0))" "$@"
+   fi
+   rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
+   exit "$rc"
+@@ -335,7 +358,7 @@ take_place() {
+   local me=$$
+   [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
+   # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
+-  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
++  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
+   else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
+   export ORB_TURNSTILE_HELD=1
+ }
+@@ -351,4 +374,11 @@ if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
+   [ "$LIM" -gt 0 ] && { take_place; guarded_run "$LIM" 0 "$exe" "$@"; }
+ fi
+ take_place
+-exec "$exe" "$@"
++# On a person's PC the shell stays, to say a crash (crash_note): the engine is its child, and a stop of this script still stops the engine and what it started. On CI the engine replaces the shell.
++[ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || exec "$exe" "$@"
++t0=$SECONDS
++"$exe" "$@" 0<&0 & epid=$!
++trap 'tree="$(tree_of "$epid")"; kill -TERM $tree 2>/dev/null; sleep 1; kill -KILL $tree 2>/dev/null; exit 143' TERM INT HUP
++wait "$epid"; rc=$?
++crash_note "$rc" "$((SECONDS - t0))" "$exe" "$@"
++exit "$rc"
+diff --git a/tools/machine/turnstile-selftest.mjs b/tools/machine/turnstile-selftest.mjs
+index 037cc3514..181458405 100644
+--- a/tools/machine/turnstile-selftest.mjs
++++ b/tools/machine/turnstile-selftest.mjs
+@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
+ import { tmpdir } from 'node:os';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { AGE_MS, plan, readFirst, readTickets, statusLines } from './turnstile.mjs';
++import { AGE_MS, JOB_GB, YOUNG_MS, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ let ran = 0, failed = 0;
+@@ -31,6 +31,15 @@ check('a session named first goes ahead of a gate, by the start of its id', plan
+ check('...and others still run beside it', plan(queue, 2, now, { session: 'sim' }).admit.join() === '2,1');
+ check('...unless it is named --only: then nobody else starts, free places or not', plan(queue, 4, now, { session: 'sim', only: true }).admit.join() === '2' && plan(queue, 4, now, { session: 'sim', only: true }).line.join() === '1');
+ 
++// ---- memory (pure)
++const R = (started) => ({ ...run(1, 'a'), started });
++check('with memory to spare a job starts', !memoryShort([R(0)], 8, 4, YOUNG_MS + 1));
++check('short of the floor it waits', memoryShort([R(0)], 3.9, 4, YOUNG_MS + 1));
++check('with nothing of ours running one goes, whatever the memory', !memoryShort([], 0.1, 4, now));
++check('a job that has only just started counts as memory already spoken for', memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + 1) && !memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + YOUNG_MS + 1));
++check('a memory that cannot be read, or a floor of 0, holds nothing', !memoryShort([R(0)], null, 4, now) && !memoryShort([R(0)], 1, 0, now));
++check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
++
+ const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
+ const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
+ try {
+@@ -54,10 +63,10 @@ try {
+   else {
+     const launcher = fwd(join(HERE, '..', 'godot-run.sh'));
+     const eng = join(dir, 'standin.sh');
+-    writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\n');
++    writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; --code=*) c="${a#--code=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\nexit "${c:-0}"\n');
+     chmodSync(eng, 0o755);
+     const order = join(dir, 'order.txt');
+-    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
++    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
+     // a Node script starting the launcher straight, as the tools do
+     const start = (tag, nap, opts = [], env = {}, script = true) => {
+       const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+@@ -69,7 +78,7 @@ try {
+     const lines = () => (existsSync(order) ? readFileSync(order, 'utf8').trim().split(/\r?\n/) : []);
+     const until = async (f, ms = 20000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
+ 
+-    const a = start('a', 5);
++    const a = start('a', 10);
+     await until(() => lines().includes('a start'));
+     const b = start('b', 1, ['--time-limit', '4']);                    // waits longer than its own limit
+     await until(() => /in line/.test(b.err()));
+@@ -103,6 +112,52 @@ try {
+       check(`no waiting ${why}`, r.code === 0 && !/in line/.test(r.err) && !lines().includes('h end'), `${r.code} ${r.err}`);
+     }
+     await h.done;
++    // short of memory: a free place is not enough, but with nothing running one always goes
++    rmSync(order, { force: true });
++    const short = { ORB_TURNSTILE_LIMIT: '3', ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_FREE_COMMIT_GB: '2.5' };
++    const m1 = start('m1', 4, [], short);
++    await until(() => lines().includes('m1 start'));
++    const m2 = start('m2', 0, [], short);
++    await until(() => /waiting for memory/.test(m2.err()) || lines().includes('m2 start'));
++    check('short of memory, a job with a free place waits and says why', /waiting for memory: 2\.5 GB of committed memory free, floor 4 GB \(1 running\)/.test(m2.err()) && !lines().includes('m2 start'), m2.err() + lines().join(','));
++    const [r1, r2] = await Promise.all([m1.done, m2.done]);
++    check('...and runs once nothing of ours is running', r1.code === 0 && r2.code === 0 && lines().join(',') === 'm1 start,m1 end,m2 start,m2 end', lines().join(','));
++
++    // a crashed engine is loud and named, on both ways of running it
++    const crashEnv = { ...base, ORB_TURNSTILE: '0', ORB_SESSION: 's-crash', ORB_TURNSTILE_DIR: fwd(join(dir, 'qc')) };
++    const ran1 = (code, script, env = {}) => spawnSync(bash, [launcher, '--path', '.', ...(script ? ['--script', 'res://probe_x.gd'] : []), '--', '--nap=0', '--tag=c', `--code=${code}`], { encoding: 'utf8', env: { ...crashEnv, ...env }, timeout: 60000 });
++    for (const [way, script, what] of [['a --script run', true, 'probe_x.gd'], ['any other run', false, 'a scene run']]) {
++      const r = ran1(139, script);
++      check(`${way}: a segmentation fault is said, with the run's name, and keeps its code`, r.status === 139 && new RegExp(`CRASH: the engine ended with exit 139 after \\d+ s: a segmentation fault.*The run: ${what}, session s-crash`).test(r.stderr), `${r.status} ${r.stderr}`);
++      const ok = ran1(1, script);
++      check(`${way}: an ordinary failure is not called a crash`, ok.status === 1 && !/CRASH/.test(ok.stderr), `${ok.status} ${ok.stderr}`);
++    }
++    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is a crash, not a missing command', r.status === 127 && /CRASH.*0xC06D007F.*not a missing command/.test(r.stderr), r.stderr); }
++    const onCi = ran1(139, false, { CI: 'true' });
++    check('on CI the engine replaces the shell and nothing is added', onCi.status === 139 && !/CRASH/.test(onCi.stderr), `${onCi.status} ${onCi.stderr}`);
++    const log = recentCrashes(join(dir, 'qc'));
++    check('every crash is written down with its time, code, run and arguments', log.length >= 2 && log.every((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  exit (139|127)  after \d+ s  (probe_x\.gd|a scene run)  session s-crash  in .+  args: .*--code=/.test(l)), log.join(' | '));
++    const seen = spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), 'status', '--dir', join(dir, 'qc')], { encoding: 'utf8', env: crashEnv, timeout: 30000 }).stdout;
++    check('--status lists the day\'s crashes', /crashes in the past day/.test(seen) && /exit 139/.test(seen), seen);
++
++    // Windows: a crash puts a box on the screen unless the engine inherits SEM_FAILCRITICALERRORS (1) and SEM_NOGPFAULTERRORBOX (2). Read from a small program in the engine's place; nothing here raises a
++    // real fault, as a box that came up anyway would be in front of the PC's owner.
++    const csc = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe';
++    if (process.platform === 'win32' && existsSync(csc)) {
++      const exe = join(dir, 'errmode.exe');
++      writeFileSync(join(dir, 'errmode.cs'), 'using System; using System.Runtime.InteropServices; class P { [DllImport("kernel32.dll")] static extern uint GetErrorMode(); static void Main() { Console.WriteLine("errmode " + GetErrorMode()); } }');
++      const built = spawnSync(csc, ['/nologo', `/out:${exe}`, join(dir, 'errmode.cs')], { encoding: 'utf8', timeout: 60000 });
++      const mode = (r) => Number(/errmode (\d+)/.exec(r.stdout || '')?.[1] ?? NaN);
++      const ps = (cmd) => spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', cmd], { encoding: 'utf8', env: { ...crashEnv, ORB_GODOT_EXE: fwd(exe) }, timeout: 60000 });
++      const q = (s) => "'" + s + "'";
++      const outside = mode(ps(`& ${q(exe)}`));
++      check('the parent of this test has no such protection of its own', built.status === 0 && (outside & 2) === 0, `${built.status} ${outside}`);
++      for (const [way, args] of [['a --script run', ['--path', '.', '--script', 'res://probe_x.gd']], ['any other run', ['--path', '.']]]) {
++        const got = mode(ps(`& ${q(bash)} ${q(launcher)} ${args.map(q).join(' ')}`));
++        check(`${way}: the engine starts with both set, even when the launcher was started without them`, (got & 3) === 3, String(got));
++      }
++      check('a Node tool\'s engine inherits both as well', (mode(spawnSync(exe, [], { encoding: 'utf8' })) & 3) === 3);
++    } else console.log('note: not Windows (or no csc): the inherited error mode was not read');
+     const bad = spawnSync(bash, [launcher, '--class', 'urgent', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 });
+     check('a class that is none of the three is refused', bad.status === 2 && /gate, normal or short/.test(bad.stderr), bad.stderr);
+     check('a turnstile that cannot work lets the run go and says why', (() => { const f = join(dir, 'afile'); writeFileSync(f, ''); const r = spawnSync(bash, [launcher, '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=open'], { encoding: 'utf8', env: { ...base, ORB_TURNSTILE_DIR: fwd(join(f, 'no')) }, timeout: 30000 }); return r.status === 0 && /running without it/.test(r.stderr); })());
+diff --git a/tools/machine/turnstile.json b/tools/machine/turnstile.json
+index 4e4bdd973..47edd0cc7 100644
+--- a/tools/machine/turnstile.json
++++ b/tools/machine/turnstile.json
+@@ -1,4 +1,6 @@
+ {
+   "_about": "How many Godot jobs may run at once on this PC, across every session (tools/machine/turnstile.mjs). ORB_TURNSTILE_LIMIT overrides it for one shell.",
+-  "limit": 10
++  "limit": 10,
++  "_memory": "A job waits while less committed memory than this is free (Windows), unless no Godot job of ours is running. 0 turns it off. ORB_TURNSTILE_MIN_FREE_GB overrides it for one shell.",
++  "minFreeCommitGB": 4
+ }
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+index d1429b8ad..88cf44561 100644
+--- a/tools/machine/turnstile.mjs
++++ b/tools/machine/turnstile.mjs
+@@ -5,7 +5,9 @@
+ // A job holds its place for as long as its process lives: nothing has to be given back, and a dead process's ticket is removed by whoever looks next (the PID is checked; a file alone holds nothing).
+ // The line: gates first; then sessions under their share (limit / sessions with jobs) before sessions over it; then short jobs before normal ones (a normal one waiting 5 minutes counts as short, so
+ // short ones cannot keep it out); then who came first. A session over its share still gets a free place when nobody under theirs wants it.
++// Memory: while less committed memory is free than turnstile.json's minFreeCommitGB (Windows), a job waits even though a place is free, unless nothing of ours is running: one always goes.
+ // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
++import { spawnSync } from 'node:child_process';
+ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+ import { homedir } from 'node:os';
+ import { dirname, join, resolve, basename } from 'node:path';
+@@ -14,12 +16,38 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ export const CLASSES = ['gate', 'normal', 'short'];
+ export const AGE_MS = 5 * 60 * 1000;
++export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
++const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
+ const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
+ 
+ export function limitOf(env = process.env) {
+   const n = Number(env.ORB_TURNSTILE_LIMIT || JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).limit);
+   return Number.isInteger(n) && n > 0 ? n : 10;
+ }
++export function floorOf(env = process.env) {
++  const n = Number(env.ORB_TURNSTILE_MIN_FREE_GB || JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).minFreeCommitGB);
++  return Number.isFinite(n) && n > 0 ? n : 0;
++}
++/** Free committed memory in GB (what Windows can still promise, not free RAM), or null where it cannot be read. Read at most every 5 s and shared through the folder: a read costs about half a second. */
++export function freeCommitGB(dir, env = process.env, now = Date.now()) {
++  if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
++  if (process.platform !== 'win32') return null;
++  const file = join(dir, 'memory.json');
++  let last = null;
++  try { last = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
++  if (last && now - last.at < MEMORY_AGE_MS) return last.gb;
++  // no module is loaded for this query: Get-CimInstance took 5 s under a run's empty LOCALAPPDATA
++  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "([wmisearcher]'SELECT FreeVirtualMemory FROM Win32_OperatingSystem').Get() | ForEach-Object FreeVirtualMemory"], { encoding: 'utf8', timeout: 5000, windowsHide: true });
++  const kb = Number((r.stdout || '').trim());
++  if (r.status !== 0 || !(kb > 0)) return last && now - last.at < MEMORY_OLD_MS ? last.gb : null;
++  try { writeFileSync(file, JSON.stringify({ at: now, gb: kb / 1048576 })); } catch { /* read again next time */ }
++  return kb / 1048576;
++}
++/** Is memory too short for one more job? `running`: the running tickets. With none running the answer is no, whatever the memory: the line never stops. Pure. */
++export function memoryShort(running, free, floor, now) {
++  if (!floor || free === null || !running.length) return false;
++  return free - JOB_GB * running.filter((t) => now - t.started < YOUNG_MS).length < floor;
++}
+ export const dirOf = (given, env = process.env) => given || env.ORB_TURNSTILE_DIR || join(homedir(), '.orb-turnstile');
+ export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+ 
+@@ -100,12 +128,17 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
+         const all = readTickets(d), me = all.find((t) => t.pid === pid);
+         if (!me) return { gone: true };
+         const first = readFirst(d), p = plan(all, limit, Date.now(), first);
+-        if (p.admit.includes(pid)) { writeTicket(d, { ...me, state: 'running', started: Date.now() }); return { in: true }; }
++        if (p.admit.includes(pid)) {
++          const running = all.filter((t) => t.state === 'running'), floor = floorOf(), free = floor && running.length ? freeCommitGB(d) : null;
++          if (memoryShort(running, free, floor, Date.now())) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)` };
++          writeTicket(d, { ...me, state: 'running', started: Date.now() });
++          return { in: true };
++        }
+         return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class, held: first?.only && !isFirst(first, me) ? ` Only ${first.session} may start until ${clock(first.until)}.` : '' };
+       });
+       if (got.in) return true;
+       if (got.gone) return true;   // someone cleared the folder: run
+-      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(`godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
++      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(got.short ? `godot-run: waiting for memory: ${got.short}. The time limit starts when the run does.` : `godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
+       sleep(POLL_MS);
+     }
+   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
+@@ -120,6 +153,13 @@ export function holdPlace(o = {}, env = process.env) {
+   return got;
+ }
+ 
++/** The last crashes the launcher wrote down (tools/godot-run.sh), those of the past day, newest last. */
++export function recentCrashes(dir, now = Date.now(), n = 3) {
++  let lines = [];
++  try { lines = readFileSync(join(dir, 'crashes.log'), 'utf8').split('\n').filter(Boolean); } catch { return []; }
++  return lines.filter((l) => now - Date.parse(l.slice(0, 19).replace(' ', 'T')) < 86400000).slice(-n);
++}
++
+ export function statusLines(tickets, limit, now, first = null) {
+   const age = (t) => `${Math.round((now - t) / 1000)} s`;
+   const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}`;
+@@ -133,7 +173,14 @@ export function statusLines(tickets, limit, now, first = null) {
+ function main(argv) {
+   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+   const dir = opt('--dir');
+-  if (argv[0] === 'status') { for (const l of statusLines(readTickets(dirOf(dir)), limitOf(), Date.now(), readFirst(dirOf(dir)))) console.log(l); return 0; }
++  if (argv[0] === 'status') {
++    const d = dirOf(dir), all = readTickets(d), floor = floorOf(), free = floor ? freeCommitGB(d) : null;
++    for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
++    if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it' : ''})`);
++    const crashed = recentCrashes(d);
++    if (crashed.length) console.log(['crashes in the past day (newest last):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
++    return 0;
++  }
+   if (argv[0] === 'first') {
+     const d = dirOf(dir), name = argv[1];
+     if (name === '--clear') { rmSync(firstFile(d), { force: true }); console.log('turnstile: nobody is named to go first'); return 0; }

@@ -16,8 +16,8 @@
 # THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
 # line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
 #
-# What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
-# (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
+# What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine runs: its output and exit
+# code are its own, and a stop of this script stops it (on CI it REPLACES this shell). A crash is said on stderr with the run's name, and written to <home>/.orb-turnstile/crashes.log.
 # EXCEPT a --script run, which cannot hang silently (2026-12-09: a feet_check sat idle for 7.7 hours after its script failed to compile; Godot then runs the main scene and never exits). The engine is then
 # a child of this script, its output (each stream on its own descriptor) is passed through line by line, and two things stop it:
 #   - a line that shows a script did not compile ("Parse Error:", "Compile Error:", "ERROR: Failed to load script", "... Compilation failed"; at the start of a line, as Godot prints them): the engine is stopped
@@ -260,9 +260,30 @@ tree_of() {
   ps -A -o pid= -o ppid= 2>/dev/null | awk -v r="$1" '{ par[$1] = $2 } END { n = 1; q[1] = r; for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; print c } }'
 }
 
+# A crashed engine is said loudly, with the run named, and written down (2026-12-21: a Windows crash box on Orb's screen that no log could be matched to a run). These are the exit codes a crash leaves
+# in a shell: 139 segmentation fault, 132/134/136 illegal instruction, abort, arithmetic (133, 135, 138 likewise), and on Windows 127, which is NOT a missing command when the engine is there: the shell
+# cannot hold a status such as 0xC06D007F, 0xC0000409 or 0xC0000374 and says 127. Not on CI, where the job's log has the exit code already.
+crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
+  local rc="$1" secs="$2" how id line
+  shift 2
+  [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || return 0
+  case "$rc" in
+    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; how="a crash whose Windows code this shell cannot hold (such as 0xC06D007F), not a missing command" ;;
+    139) how="a segmentation fault (Windows 0xC0000005)" ;;
+    132|133|134|135|136|138) how="a crash (signal $((rc - 128)))" ;;
+    *) return 0 ;;
+  esac
+  id="${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}"
+  echo "godot-run: CRASH: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
+  shift
+  line="$(date '+%Y-%m-%d %H:%M:%S')  exit $rc  after $secs s  $what  session $id  in $PWD  args: $*"
+  mkdir -p "$tdir" 2> /dev/null && printf '%s\n' "${line:0:600}" >> "$tdir/crashes.log" 2> /dev/null && echo "godot-run: written down in $(native "$tdir/crashes.log")" >&2
+  return 0
+}
+
 # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
 guarded_run() {
-  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog
+  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog t0=$SECONDS
   shift 2
   g="$data/.guard-$$-$RANDOM"
   : > "$g.pid"
@@ -321,6 +342,8 @@ guarded_run() {
   elif [ -e "$g.timeout" ]; then
     echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
     rc=124
+  else
+    crash_note "$rc" "$((SECONDS - t0))" "$@"
   fi
   rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
   exit "$rc"
@@ -335,7 +358,7 @@ take_place() {
   local me=$$
   [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
   # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
-  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
+  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
   else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
   export ORB_TURNSTILE_HELD=1
 }
@@ -351,4 +374,11 @@ if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
   [ "$LIM" -gt 0 ] && { take_place; guarded_run "$LIM" 0 "$exe" "$@"; }
 fi
 take_place
-exec "$exe" "$@"
+# On a person's PC the shell stays, to say a crash (crash_note): the engine is its child, and a stop of this script still stops the engine and what it started. On CI the engine replaces the shell.
+[ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || exec "$exe" "$@"
+t0=$SECONDS
+"$exe" "$@" 0<&0 & epid=$!
+trap 'tree="$(tree_of "$epid")"; kill -TERM $tree 2>/dev/null; sleep 1; kill -KILL $tree 2>/dev/null; exit 143' TERM INT HUP
+wait "$epid"; rc=$?
+crash_note "$rc" "$((SECONDS - t0))" "$exe" "$@"
+exit "$rc"

@@ -24,6 +24,12 @@ A waiting run prints one line with its place (again every 5 minutes). The wait d
 
 A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
 
+## Memory: a free place is not enough
+
+While less than **4 GB of committed memory** is free (Windows), a job waits although a place is free, and says so: "waiting for memory: 2.5 GB of committed memory free, floor 4 GB". With no Godot job of ours running, one always goes, so the line never stops. A job under 30 seconds old counts as 1 GB already spoken for. The number is `minFreeCommitGB` in `tools/machine/turnstile.json` (0 turns it off; `ORB_TURNSTILE_MIN_FREE_GB` for one shell). `--status` shows the figure. Window runs are not held.
+
+Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
+
 ## One session first (for the EP)
 
 ```bash
@@ -39,6 +45,6 @@ The name is the start of a session id (the column in `--status`) or the `ORB_SES
 - **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
 - **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script joins with one line, `holdPlace()` from `tools/machine/turnstile.mjs`, before its first engine run (it keeps the launcher's rules: not on CI, not under a parent that holds a place). `clips/trial-web`, `preview` (so `bisect`, `stack` and `blackbox-verify` too) and `smoke/mode-smoke` do.
 - **A job that starts more engines** (`batch.gd` starts several) counts as one.
-- `--window` runs are counted but never held back: the window guard has its own lock and clock.
+- `--window` runs are counted but never held back, for places or memory: the window guard has its own lock and clock.
 
 `ORB_TURNSTILE=0` turns it off for a shell; `ORB_SESSION=name` gives your runs a readable name in `--status`.
