@@ -1,8 +1,8 @@
 # Your friend's note, for Linux
 
-*For Orb only (RL-453). This is the note for a Linux copy, for your second friend. Send it with the Linux package and no one else's note. Take this paragraph and the next out before sending; everything under the line goes to your friend.*
+*For Orb only (RL-453). This is the note for a Linux copy. Send it with the Linux package and no one else's note. Take this paragraph and the next out before sending; everything under the line goes to your friend.*
 
-*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (the first friend's chat is not shared). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. The NixOS step below is Tools' command and no file is shipped (RL-457, RL-459); if Tools changes the command, change it here too.*
+*Before it goes: this friend gets their own private chat with you, their own download and their own "I am an adult" reply (no chat is shared between friends). Orb's four questions are the same as in `friend-note.md`, and your answers carry over. The NixOS step below is Tools' command and no file is shipped (RL-457, RL-459); if Tools changes the command, change it here too.*
 
 ---
 

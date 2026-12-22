@@ -43,7 +43,7 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 
 ## Added for Windows (RL-443)
 
-The friend's Windows copy is not signed with a publisher certificate. As for the Mac, that is **acceptable** for this private test: one named adult friend, told plainly, on their own PC, starting only the file Orb sent. It is not acceptable for a public release, where a certificate is Orb's call. The note is `friend-note.md`; the README and permission page lines are `friend-readme-words.md` part A.
+The Windows copy is not signed with a publisher certificate. As for the Mac, that is **acceptable** for this private test: one named adult friend, told plainly, on their own PC, starting only the file Orb sent. It is not acceptable for a public release, where a certificate is Orb's call. The note is `friend-note.md`; the README and permission page lines are `friend-readme-words.md` part A.
 
 | # | Needed | Owner |
 | :--- | :--- | :--- |
@@ -66,13 +66,13 @@ An unsigned, un-notarized app is **acceptable** for this private test: one named
 | M5 | G4 as row 12; G21 on the Mac program (row 13). If a runner cannot draw it, come back to Legal: someone with a Mac reads it, or the friend plays on Windows. It is not waived | Tools, Camera, VFX |
 | M6 | The friend's first start: open, choose Against the computer, see the flashing warning before any fight, close without starting, tell Orb (as G23). Then play | Orb, the friend |
 
-Row 16's two-connection run is Windows to Windows, which is now the friend's own pairing (W4). The first Windows-to-Mac run, if a Mac copy is sent, is then the friend's, after M6.
+Row 16's two-connection run is Windows to Windows, which covers the first copy sent (W4). The first Windows-to-Mac run, if a Mac copy is sent, is then the one on the Mac copy, after M6.
 
-**Not needed for this copy:** the lookalike listen and track terms (RL-304, RL-305), since no music ships; the Linux start test (G23), unless the friend needs Linux.
+**Not needed for this copy:** the lookalike listen and track terms (RL-304, RL-305), since no music ships; the Linux start test (G23), unless a Linux copy goes.
 
-## A second outside tester, on Linux (RL-452)
+## A second outside tester, and a Linux copy (RL-452)
 
-The second tester's copy is a Linux one (NixOS is a target), and "maximum compatibility" is the aim (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section). The gates in `outside-tester-gates.md` are per candidate commit, so most do not repeat; the rows below are what a second person adds. The note is `friend-note-linux.md`; the README lines are `friend-readme-words-linux.md`; PW-7L is the privacy block.
+A Linux copy is wanted too (NixOS is a target), and "maximum compatibility" is the aim (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section). The gates in `outside-tester-gates.md` are per candidate commit, so most do not repeat; the rows below are what a second person adds. The note is `friend-note-linux.md`; the README lines are `friend-readme-words-linux.md`; PW-7L is the privacy block.
 
 | # | Needed | Owner |
 | :--- | :--- | :--- |

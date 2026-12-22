@@ -1,6 +1,6 @@
 # Your friend's note, for a Mac
 
-*For Orb only: this is the note for a copy built for a Mac (RL-426). Your friend is on Windows 11, so the note to send is `friend-note.md`, with its four questions. Keep the two in step: a change to a shared line goes in both. Take this paragraph out before sending. Everything under the line goes to your friend.*
+*For Orb only: this is the note for a copy built for a Mac (RL-426). For a Windows copy, send `friend-note.md` instead, with its four questions. Keep the two in step: a change to a shared line goes in both. Take this paragraph out before sending. Everything under the line goes to your friend.*
 
 ---
 

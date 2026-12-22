@@ -4,14 +4,14 @@
 
 *This part is for Orb only. Take it out before the note is sent; everything under the line goes to your friend.*
 
-Your friend has a Windows 11 PC, so the note is written for Windows (RL-443). The note for a Mac is `friend-note-mac.md`, for if a Mac copy is sent too. Windows will warn that the program is not signed by a publisher; the note tells your friend so and how to start it. That is all right for one friend you know. Removing the warning needs a paid certificate, which this test does not need.
+This note is written for a Windows copy (RL-443). The note for a Mac is `friend-note-mac.md`, for if a Mac copy is sent too. Windows will warn that the program is not signed by a publisher; the note tells your friend so and how to start it. That is all right for one friend you know. Removing the warning needs a paid certificate, which this test does not need.
 
 1. **Is the note all right to send?** Read it and change anything that does not sound like you, except the lines about flashing, adults and privacy: tell me what bothers you there and I will redo them.
 2. **Deleting:** if your friend asks, will you delete their report files and messages within 14 days? Yes or no. If no, I take that paragraph out.
 3. **Reports:** the note assumes your friend sends reports, and their "I am an adult" reply, in a private Discord chat with you. Is that right? If not, what will you use?
 4. **Sending the game:** I suggest sharing the file with your friend's own account only, never an "anyone with the link" address. An itch.io key also works. Which?
 
-**One check before you send:** ask your friend to open Windows Security, then App & browser control, then Smart App Control settings, and say what it shows (On, Evaluation or Off). If it is **On**, Windows may block this game outright, with no "Run anyway" button, because the program has no publisher certificate. Do not ask your friend to turn it off before we talk: that is their choice, and I would want them to know it is a security setting first. Tell the EP and I will word it.
+**One check before you send a Windows copy:** ask the person getting it to open Windows Security, then App & browser control, then Smart App Control settings, and say what it shows (On, Evaluation or Off). If it is **On**, Windows may block this game outright, with no "Run anyway" button, because the program has no publisher certificate. Do not ask your friend to turn it off before we talk: that is their choice, and I would want them to know it is a security setting first. Tell the EP and I will word it.
 
 ---
 
