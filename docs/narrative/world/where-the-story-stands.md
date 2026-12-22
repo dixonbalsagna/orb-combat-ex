@@ -16,7 +16,8 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 | Grist's past | Had a master, ignored them in an earlier season and pushed the technique far past what's sane, which is why the blood goes past boiling. Who the master is, is open |
 | Empress Orza | Image first. Hates changing shape because of the paperwork, which is heard and never shown. Guard of honour. No three-on-one unless she brings them |
 | Bolus | Eats tech and scrap, hungry for the strongest fighters (eating them is implied off screen), molts into bigger suits. Never civilians. Loud |
-| Bolus, ideas Orb kept (not canon) | He needs contact with the strongest to learn how they touch the surface; he eats to keep what's inside him from getting out; the portal either evicts or invites; nobody, Bolus included, knows whether a machine or a demon is driving |
+| **Bolus's origin (Orb's direction, 21 December)** | "i want bolus' backstory shrouded in mystery, but it's implied some horrific ritual imbued his chassis with vicious hunger, biological mechanical character, I have some storylines cooking in the background, leave these open to questions". **Orb is writing it. No packet or line offers an answer.** The questions to leave open: what does he taste for, and where did it come from? |
+| Bolus, ideas Orb kept (not canon; see the list below) | He needs contact with the strongest to learn how they touch the surface; he eats to keep what's inside him from getting out; the portal either evicts or invites; nobody, Bolus included, knows whether a machine or a demon is driving |
 | Campaign | A filler or post-season arc inside the show: episodes of five planet stages with route maps, one to four episodes an arc, drop-in co-op, damage carried until a new story |
 | Planets | A new one each run, perhaps with the same name (Orb, the arenas page). Each launch fighter gets their own themed patch of it |
 | Rules of the universe | No time manipulation, only very high speed. The collectibles are never orbs. No civilian deaths; people scatter |
@@ -26,7 +27,7 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 - **What happened in seasons one to three,** beyond Grist defying their master, and what set up this one.
 - **Why these four are here fighting now.**
 - How you touch the surface (timing, self or damage), what counts as alive, whether the planet is, whether there's anything behind it. Those questions are on Orb's surface page, unanswered.
-- Each fighter's past: home, the people they love, Grist's master, when Loupe met Grist, what Orza rules and why she came, what Bolus was before.
+- Each fighter's past: home, the people they love, Grist's master, when Loupe met Grist, what Orza rules and why she came. (Where Bolus came from is left open on purpose.)
 - What the scattered pieces are.
 - What the planet is called.
 - What ordinary people think of fighters, and who looks after them.
@@ -34,6 +35,18 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 - Where a custom fighter fits.
 - **Three roster ideas of Orb's that we had not recorded:** an old master; Grist's best friend, a gameshow host who is half nervous everyman and half immovable wall; a training android that fakes auras and blasts with projectors (the later lit-pad rig may be its descendant).
 - **Place names.** Orb dislikes the ones Claude made. No name is confirmed: the home-ground picks on record read as an AI's recommendations, for Orb to confirm.
+
+## What now says more about Bolus than Orb wants said
+
+Kept, not deleted: Orb may use some of it. Treat none of it as his origin.
+
+| What it says | Where |
+| :--- | :--- |
+| A **demon** stomach or appetite bolted or grafted into a robot chassis: it names what the hunger is and how it got in. Orb now says a ritual imbued the chassis, and leaves it there | `voice-bibles.md` section 3, `voices/cyborg.md` (the top note), `identity-briefs-for-voice-lines.md` (Bolus, "What he is"), `lore-core-options.md` |
+| A **military-grade** machine: it says who built him | `voice-bibles.md` section 3 |
+| A **limiter chip that holds the appetite back**: it implies someone who fitted it, to restrain something. The chip as a thing to hit is fine; its purpose is not ours to state | `voice-bibles.md`, the briefs, `voices/cyborg.md`; two approved lines in `data/narrative/live_barks.json` mention it without explaining it |
+| What he molts is a **swelling demon mass**; the portal **evicts or invites**; **machine or demon** | The kept ideas above, and `docs/ep/vision.md`'s brainstorm |
+| **Labs**, one in the far south, and whether one ties to where he came from | `nudge-lines.md` (parked), and Orb's own Bolus question page |
 
 ## Contradictions, and what I'd treat as current
 

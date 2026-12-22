@@ -25,6 +25,7 @@ One sitting holds most of the evidence. In it Orb marked a whole block of Claude
 ## Two rules for every story packet
 
 1. **No mystery standing in for depth.** "Nobody knows why" is not a reason. An open question is fine only when the reason is already plain and both answers would have the character do the same big thing.
+   **The exception, by Orb's direction (21 December): where Bolus came from is a mystery on purpose.** The rule still holds for what he does, since his hunger is a plain reason he acts on. No packet or line answers what he tastes for or where it came from.
 2. **A win feels like a win.** No twist that makes the player's victory the villain's plan, or that takes it back afterwards.
 
 ## Likes
