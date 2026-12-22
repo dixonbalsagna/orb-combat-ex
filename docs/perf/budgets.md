@@ -61,6 +61,21 @@ Sources: **[N]** [native-readings-2026-12-21.md](native-readings-2026-12-21.md) 
 | **Planet slice read** (once, at touch-down) | 150 ms in one call | 400 ms | none natively (web x1: 0.69 to 1.36 s) | **GUESS** | World |
 | **Run-mode state** between stages | 50 KB, save under 20 ms | 150 KB | not built | **GUESS** | World, Simulation |
 
+## Over the hard limit, cheapest first
+
+A paper ranking, not measured. **S** one park by one director, **M** several parks or a timing split first, **L** many parks, new technology or a ruling.
+
+| # | Row | Short by | Size | What would do it | Owner |
+| -: | :-- | :-- | :-- | :-- | :-- |
+| 1 | Frame p99, plain match | 3.5 to 5 ms | S | The fill-pace fix (about 3 ms, Rendering's estimate) and the planet refresh (about 0.5); lands near the line, maybe not under | Rendering |
+| 2 | A second pane | 0.5 to 1.1 ms mean | S | The cheaper inset in place of a full second pane | Camera |
+| 3 | FX and camera p99 | about 1 ms | S to M | Time it by piece first; the split rig is about 1 ms a tick (editor build) | Camera, then VFX |
+| 4 | Build a big planet, cold | 16 s (cached, 28 s, is inside) | M | Split the build's time first; a worker thread alone only keeps the window alive | World |
+| 5 | Sim tick p99 | 0.7 ms plain, over 1 ms Pile-On | M | Slimmer parked and away bodies; the director's Pile-On cost | Simulation, Encounter |
+| 6 | View update p99 | about 7 ms (about 4 after the fill-pace fix) | L | Cheaper fill jobs, the planet refresh, the body loop. The 4 ms line dates from the web | Rendering, Animation, UI, VFX |
+| 7 | Frame, Pile-On | at least 5 to 6 ms (CPU alone) | L | All of rows 1, 5 and 6 together | Rendering, Camera, Animation, Simulation |
+| 8 | Rollback, 8 ticks | about 14 ms | L | A native-code sim core, or a ruling that real rollbacks rarely replay 8 ticks | Netcode, Simulation |
+
 ## The build gate (proposed; QA and Tools own the wiring)
 
 1. **Sim hash** unchanged by a render-side change (`--headless --bench --seed=4` prints it). Exact, and safe on any runner.
