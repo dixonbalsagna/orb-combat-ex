@@ -5,7 +5,7 @@ extends SceneTree
 ##   brawl ends, he's launched and falls; it's CRATER SLAM and digs a crater where he lands, at tier 1 and at tier 2 (the sunday-build
 ##   review: it was DRIVE DOWN into a skid). The negative control: fullSend.craterSlam off, the planner's down family, DRIVE DOWN, no crater
 ## - on: down at the top on a foe on the ground: the down send from where he stands (cue bury)
-## - on: up at the top sends him up (skyward); toward at the top sends him across (the throw, fullSend.groundThrow, held off here whatever the data says: with it on a
+## - on: up at the top sends the rival up (skyward); toward at the top sends them across (the throw, fullSend.groundThrow, held off here whatever the data says: with it on a
 ##   foe on the ground goes along it, and ground_throw_check.gd is its check)
 ## - on: a hold short of the top, and a quick flick, never send; a quick down flick on a foe in the air gives UI's hint cue (slam_hint)
 ## - off: as before, no send

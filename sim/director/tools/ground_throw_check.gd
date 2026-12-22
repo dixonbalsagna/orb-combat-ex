@@ -2,7 +2,7 @@ extends SceneTree
 ## The throw (stick.json fullSend.groundThrow, off; Game Design, docs/design/rulings-2026-12-22.md section 4; QA's rows TH-1 and TH-2 in
 ## docs/qa/throw-acceptance.md): the right stick toward, really held to its top stage and let go, on a rival who does nothing.
 ##   - on, the rival standing: sent along the ground at tiers 1 to 4, ten times each: DRIVE DOWN, on the ground within six ticks,
-##     no bounce there. Open places with 45 bh ahead under 16 degrees, both seats, both ways, the three fighters the data has in turn. (Hops off the trench he cuts are
+##     no bounce there. Open places with 45 bh ahead under 16 degrees, both seats, both ways, the three fighters the data has in turn. (Hops off the trench they cut are
 ##     World's trench's, said and not judged.)
 ##   - on, a tenth of a bh under the height limit (groundThrow.upBh): along the ground. A tenth over it: across, as today (TH-2)
 ##   - on, from 1 bh up to the limit where that is over 1, every tier: along the ground, no bounce at the touch, and with World's trench on the middle slide within 10% of
@@ -14,7 +14,7 @@ extends SceneTree
 ##   - on, a building ahead that the send across would take: within 10 bh: into it, and it gets there wherever the same press
 ##     does with the switch off; from 11: along the ground
 ##   - on, buried: never thrown, and as with the switch off. Popped up in a brawl: across
-##   - on, on slopes, all four tiers: 20 degrees to the ground ahead as it lies when he leaves (the world may be turning), never less than 5 or more than 45
+##   - on, on slopes, all four tiers: 20 degrees to the ground ahead as it lies when they leave (the world may be turning), never less than 5 or more than 45
 ##     below level. The same with the world turning behind them, every tier
 ##   - on, everything else is the same match to the bit as with the switch off: a flick, a short hold, up, down and away at the top, B
 ##     tapped and held, a taunt, computer against computer, Pile-On; a full B wins over the stick; the same throw twice is the same match
@@ -62,7 +62,7 @@ func _init() -> void:
 		var got: int = 0
 		var want: String = "across" if lie == "thrown" or lie == "popped" else "throw"
 		if lie == "down":
-			DirInterrupt.setGrabChargeForce(1)   # a press beside a rival who's down is a hold only with this on; without it he's hit at once, as today
+			DirInterrupt.setGrabChargeForce(1)   # a press beside a rival who's down is a hold only with this on; without it they're hit at once, as today
 		for k in range(each):
 			var r: Dictionary = _throw(k, 1 + k % 4, 0.0, SimStrikeRead.RIGHT, 150 + k, lie)
 			_line(r)
@@ -70,6 +70,7 @@ func _init() -> void:
 		DirInterrupt.setGrabChargeForce(-1)
 		ok(got == each, "%s: %d of %d go %s" % [{"down": "lying down", "stun": "staggered", "thrown": "just thrown and not up and in control since", "popped": "popped up in a brawl, half a body height high at most"}[lie], got, each, "across" if want == "across" else "along the ground"])
 	_buried(each)
+	_missed()
 	_slopes(ci)
 	_loop()
 	_same(ci)
@@ -112,7 +113,7 @@ func _heights(each: int) -> void:
 			_line(r)
 			hit += 1 if r.sent and r.fam == want and absf(r.alt - up) < 0.05 else 0
 		ok(hit == each, "%.1f bh over the ground: %d of %d go %s" % [up, hit, each, "along it" if want == "throw" else "across"])
-	for pair in [[lim - 0.1, lim + 0.2, "throw"], [lim + 0.2, lim - 0.1, "throw"], [lim + 0.2, lim + 0.2, "across"]]:   # on the ground as the stick is let go, or as the blow lands (docs/controls/the-throw-press.md). A small rise: the blow lands a tick after the release, and one that lifts him 2 bh in that tick is out of its reach
+	for pair in [[lim - 0.1, lim + 0.2, "throw"], [lim + 0.2, lim - 0.1, "throw"], [lim + 0.2, lim + 0.2, "across"]]:   # on the ground as the stick is let go, or as the blow lands (docs/controls/the-throw-press.md). A small rise: the blow lands a tick after the release, and one that lifts them 2 bh in that tick is out of its reach
 		var hit: int = 0
 		for k in range(each):
 			var r: Dictionary = _throw(k, 1 + k % 4, pair[0], SimStrikeRead.RIGHT, 120 + k, "", 95.0, pair[1])
@@ -318,7 +319,7 @@ func _loop() -> void:
 	ok(throws >= 5 and bare == 0, "again and again for 60 s: %d throws of %d full holds, %d with no tick in control since the last" % [throws, sends, bare])
 
 
-func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "", gap: float = 95.0, rise: float = NAN, carry: float = 0.0, turn: float = 0.0) -> Dictionary:
+func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "", gap: float = 95.0, rise: float = NAN, carry: float = 0.0, turn: float = 0.0, gone: float = 0.0) -> Dictionary:
 	var S := SimCore.createSim()
 	var seat: int = k % 2
 	var who: String = WHO[k % 3]
@@ -348,6 +349,9 @@ func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "",
 				at0 = SimWrap.wrap(at0 + way * carry)
 				g = WorldTerrain.groundY(S, at0)
 				A.x = SimWrap.wrap(A.x + way * carry)
+			if gone != 0.0 and letGo >= 0 and t == letGo + 1:   # the rival alone, out of reach before the blow lands
+				at0 = SimWrap.wrap(at0 + way * gone)
+				g = WorldTerrain.groundY(S, at0)
 			if turn != 0.0:   # the world turns behind them from the release: the ground they stand on is the line's as it is now, and the line it ends on is another
 				if t == letGo + 1:
 					SimSwing.ask(S, {"deg": turn, "cause": "launch"})
@@ -365,7 +369,7 @@ func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "",
 			A.vy = 0.0
 			A.ki = 100.0
 			if lying == "down" or lying == "buried":
-				if D.state != "locked":   # (until the blow's exchange has him: both are held in it as it lands)
+				if D.state != "locked":   # (until the blow's exchange has them: both are held in it as it lands)
 					D.state = "down"
 					D.stateT = 0.0
 					if lying == "buried":
@@ -408,11 +412,12 @@ func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "",
 						break
 		S.out.fx.clear()
 		S.out.feed.clear()
+		r.wasKept = r.get("wasKept", false) or DirHorde._tg(A, DirHorde.T_US) == 1
 		if r.sent and D.state == "launched":
 			break
 	if r.sent and D.state == "launched":
-		r.ahead = _ahead(S, D.x, way)   # the ground ahead of where he leaves from
-		r.ang = rad_to_deg(atan2(-D.vy, D.vx / maxf(0.001, D.launchT) * way))   # below level, as he leaves
+		r.ahead = _ahead(S, D.x, way)   # the ground ahead of where they leave from
+		r.ang = rad_to_deg(atan2(-D.vy, D.vx / maxf(0.001, D.launchT) * way))   # below level, as they leave
 		var tx: float = NAN
 		for t in range(600):
 			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
@@ -436,6 +441,7 @@ func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "",
 					r.lifted += 1
 		if r.touched:
 			r.slid = absf(SimWrap.sdx(tx, D.x))
+	r.kept = DirHorde._tg(A, DirHorde.T_UX) != 0 or DirHorde._tg(A, DirHorde.T_US) != 0
 	var h = SimHash.stateHash(S)
 	r.hash = str(h.hash) if h is Dictionary and h.has("hash") else str(h)
 	SimCore.dispose(S)
@@ -444,7 +450,7 @@ func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "",
 
 ## From 1 bh up to the limit (rulings-2026-12-22.md section 9; nothing to do where the limit is 1): along the ground, no bounce at the touch, and the slide as long as the same throw's from the ground.
 ## Each tier's middle throw within 10% and no single throw more than 20% off (the Executive Producer, 22 December); every pair over 10% is said. The length is judged only with World's trench on and keeping bodies down
-## (data/biomes/trench.json enabled, body.stayDown), which is what the ruling is for: on the old trench he hops, and the hops decide how far he gets.
+## (data/biomes/trench.json enabled, body.stayDown), which is what the ruling is for: on the old trench they hop, and the hops decide how far they get.
 func _fromUp(each: int) -> void:
 	var lim: float = float(DirStick.cfg().fullSend.groundThrow.upBh)
 	if lim <= 1.1:
@@ -467,7 +473,20 @@ func _fromUp(each: int) -> void:
 			out += 1 if absf(q - 1.0) > 0.1 else 0
 		ratio.sort()
 		var mid: float = (ratio[(ratio.size() - 1) / 2] + ratio[ratio.size() / 2]) * 0.5
-		ok(good == each and (not down or (absf(mid - 1.0) <= 0.1 and ratio[0] >= 0.8 and ratio[-1] <= 1.2)), "from 1 to %.1f bh up, tier %d: %d of %d go along the ground with no bounce; the slide is %.2f of the same throw's from the ground (%.2f to %.2f; %d of %d more than 10%% apart%s)" % [lim, tier, good, each, mid, ratio[0], ratio[-1], out, each, "" if down else "; the length is not judged, there's no trench that keeps him down"])
+		ok(good == each and (not down or (absf(mid - 1.0) <= 0.1 and ratio[0] >= 0.8 and ratio[-1] <= 1.2)), "from 1 to %.1f bh up, tier %d: %d of %d go along the ground with no bounce; the slide is %.2f of the same throw's from the ground (%.2f to %.2f; %d of %d more than 10%% apart%s)" % [lim, tier, good, each, mid, ratio[0], ratio[-1], out, each, "" if down else "; the length is not judged, there's no trench that keeps them down"])
+
+
+## A blow that lands on nobody (the rival is 40 bh further off by then) leaves nothing behind of what the release kept: neither that they were on the ground nor where the thrower
+## stood. Tier 1, and of eight presses only the ones that did miss: a hold of stage 2 or more carries the thrower to the rival however far they are.
+func _missed() -> void:
+	var miss: int = 0
+	var clean: int = 0
+	for k in range(8):
+		var r: Dictionary = _throw(k, 1, 0.0, SimStrikeRead.RIGHT, 400 + k, "", 95.0, NAN, 0.0, 0.0, 40.0 * BH)
+		_line(r)
+		miss += 1 if not r.sent and r.wasKept else 0
+		clean += 1 if not r.sent and r.wasKept and not r.kept else 0
+	ok(miss >= 3 and clean == miss, "a blow that misses: %d of %d forget that the rival was on the ground as the stick was let go" % [clean, miss])
 
 
 ## Buried in a crater: never the throw, and what the press does is what it does with the switch off.

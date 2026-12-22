@@ -765,12 +765,12 @@ static func throwOn(S: SimState) -> bool:
 const THROWN_LEAST: int = 30   # a throw's blow and its send are a few ticks apart: being free before this isn't having landed
 
 ## Just thrown, and not up yet (rulings-2026-12-22.md sections 4 and 7: no second throw until up and in control). Kept each tick with the throw on: the first
-## tick free with no stun ends it, or the first in a brawl on which he can throw a blow (a brawl that took him as he rose is a fight he's in).
+## tick free with no stun ends it, or the first in a brawl on which they can throw a blow (a brawl that took them as they rose is a fight they're in).
 static func _thrownTick(S: SimState, f) -> void:
 	var at: int = DirHorde._tg(f, DirHorde.T_TW)
 	if at == 0 or f.stunTicks > 0 or S.tick - (at - 1) < THROWN_LEAST:
 		return
-	var ex = S.dirS.ex
+	var ex = DirBrawl.exOf(S)
 	var fights: bool = f.state == "locked" and ex != null and DirBrawl.isBrawl(ex) and ex.branch == "" and (DirBrawl._free(S, f) or DirBrawl._g(f, DirBrawl.LINE) != 0)
 	if f.state == "free" or f.state == "charging" or fights:
 		DirHorde._ts(f, DirHorde.T_TW, 0)
@@ -785,8 +785,15 @@ static func _throwLetGo(S: SimState, f, i) -> void:
 		DirHorde._ts(f, DirHorde.T_US, 1 if _grounded(S, DirBrawl.rivalOf(S, f)) else 0)
 
 
+## ... and what it kept goes once that blow is over and nobody was sent by it: it missed, was guarded or stopped, or never went. (One that sends uses it up: _fullSend.)
+static func _throwOver(S: SimState, f) -> void:
+	if DirHorde._tg(f, DirHorde.T_UX) != 0 and _g(f, ST_PEND) == 0 and _g(f, ST_ON) == 0 and DirBrawl._now(S) > DirBrawl._g(f, DirBrawl.CONTACT):
+		DirHorde._ts(f, DirHorde.T_UX, 0)
+		DirHorde._ts(f, DirHorde.T_US, 0)
+
+
 ## A full hold toward, let go beside a rival who's lying there, arrives as its own blow and not as a planned exchange (DirBrawl._wouldBrawl, which has seen
-## that he was down: he may be locked by now): the planned one drops the stick's full blow, and nothing would say why (section 4: lying down counts).
+## that they were down: they may be locked by now): the planned one drops the stick's full blow, and nothing would say why (section 4: lying down counts).
 static func throwsLying(S: SimState, f, o) -> bool:
 	if not throwOn(S) or f.input == null or (f.input.rsHeld and not f.input.rsRelease) or (_g(f, ST_PEND) & 7) != TOWARD:
 		return false
@@ -949,6 +956,7 @@ static func tick(S: SimState, dt: float) -> void:
 		var i = f.input
 		if throwOn(S):
 			_thrownTick(S, f)
+			_throwOver(S, f)
 			if i.rsRelease:
 				_throwLetGo(S, f, i)
 		_carry(S, f)
