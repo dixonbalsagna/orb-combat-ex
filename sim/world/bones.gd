@@ -366,7 +366,7 @@ static func _node(P: WorldPlanet.Planet, F: WorldField.Field, C: Cache, face: in
 	if not sea and ice == 0.0 and temp < float(cold.frostTemp):
 		frost = minf(float(cold.frostMax), (float(cold.frostTemp) - temp) * float(cold.frostPerTemp))
 	var wet: float = 1.0 if sea else clampf(moist * lay[4], 0.0, 1.0)
-	var table: float = 0.0 if sea else maxf(0.0, surf - lerpf(float(wat.tableDeep), float(wat.tableShallow), wet))
+	var table: float = 0.0 if sea else maxf(0.0, surf - SimMathx.jlerp(float(wat.tableDeep), float(wat.tableShallow), wet))
 
 	# the rock: from the plates and the height, never from the climate
 	var st: PackedFloat64Array = WorldLand.strengthAt(P, d[0], d[1], d[2])

@@ -88,7 +88,7 @@ static func _ground(look: String) -> Array:
 
 static func _grown(force: float, ratio: float, at1: float, power: float, slow: float) -> float:
 	var f: float = maxf(force, 0.0) / float(_d.body.refForce)
-	return at1 * SimDetMath.pow(f, power) * lerpf(slow, 1.0, clampf(ratio, 0.0, 1.0))
+	return at1 * SimDetMath.pow(f, power) * SimMathx.jlerp(slow, 1.0, clampf(ratio, 0.0, 1.0))
 
 
 ## The half width of a body's trench, units. force: the landing's ((speed / 900)^2); ratio: the speed now over the speed it landed with.
