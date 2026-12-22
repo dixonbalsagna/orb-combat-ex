@@ -1,43 +1,46 @@
-# Where things stand: your next copy, then the throw
+# Where things stand: your next copy is here, then the throw
 
-22 December, about 05:00. Kept by Production Operations and updated at each check-in. The days below are aims, not promises.
+22 December, about 05:50. Kept by Production Operations and updated at each check-in. The days below are aims, not promises.
 
-## 1. Your next copy: built, being tested
+## 1. Your copy is ready: play it
 
-The copy is built (from 03c08c13e). The testing director is playing it and the automatic checks are running. **It comes to you when both pass, expected a little after 06:00.**
+It went into your homework at 05:48: open **1 Urgent**, "PLAY THIS - enemies crash into buildings" (20 minutes, with Orb 2). Both PCs need that exact copy.
 
-**What you get:** bodies crashing into buildings, houses that open before a fighter gets there, four waves in Pile-On, slower enemy attacks if you want them, the fallen buildings' rubble mounds back, a big planet that builds without freezing, and charged beams that still fire when you let go late.
+**Checked behind it:** the testing director played it with two players, the automatic checks passed but for one out-of-date check (fixed since; the game itself didn't change), and it is no slower than your last copy. In a busy two-player Pile-On neither copy holds 60 frames a second.
 
-The crash when the game closed came from a testing tool, not the game.
+**Also known:** now and then one enemy counts as hitting the same building twice.
 
-**A second copy follows today:** a charged blow aimed at a house goes to that house. Its version number is due about 07:30.
+## 2. A second copy, later today
 
-## 2. The throw (aim: before 26 December)
+| What it adds | Where it is |
+| :--- | :--- |
+| A charged blow aimed at a house goes to that house | joins at about 06:15 |
+| The planet map stops blinking off early in a match | joins at about 06:15 |
+| Buildings cut open instead of fading | being checked automatically |
+| Beams lit up when they meet | being checked automatically |
+
+## 3. The throw (aim: before 26 December)
 
 Pick a ground, start on a folded mountain range, and throw someone along it: the skid tears a trench through bent slabs, with a sound that fits.
 
-**What still stands between today and you playing it:**
-
-| What is left | Who | What it waits on |
+| What is left | Who | State |
 | :--- | :--- | :--- |
-| The throw itself: stick toward, held to the top, on a rival on the ground | Combat (Encounter reads it) | written (24ab41521), not yet run |
-| The trench, in four parts (all off) | World | your copy going out; the last check of the scoop passed 5 of 8 |
-| The hollows behind the body | Combat | the finished trench |
-| Starting on a folded range | World | being proved with fighters on it; all 12 planets have a spot |
-| The menu for picking your ground, and both PCs getting the same pick | UI, Netcode | saved, off; shows nothing until the starting spots are in |
-| Picking a ground on the ground your copy uses | World, Rendering | the fix is settled, three lines; World is putting it in with the starting spots |
+| The throw itself | Combat (Encounter reads it) | **works 12 times of 12**; not in the game's main code yet |
+| Starting on a folded range | World | 7 of the 12 planets give a start that is clean both ways; not in yet |
+| The trench, in four parts | World | not in yet |
+| The hollows behind the body | Combat | waits on the finished trench |
+| Picking your ground: the menu, both PCs, and your copy's ground | UI, Netcode, World, Rendering | saved, not in yet |
 | How the body slides | Animation | saved, off; one Tools approval |
-| Slabs and sound | VFX, Audio | saved, off, never seen; go in together |
-| The torn face of the ground | Rendering, VFX, Art | the houses that open ahead have passed, so its writing can start; drawing comes after your copy |
-| The camera for the throw | Camera | your copy going out |
-| Proof in a real fight | QA | the throw and the trench |
-| A copy with it all switched on, for you to judge the slide | EP, Tools, QA | everything above |
+| Slabs and sound | VFX, Audio | saved, off, never seen |
+| The torn face of the ground | Rendering, VFX, Art | writing can start |
+| The camera for the throw | Camera | built after your copy |
+| Proof in a real fight, then a copy for you to judge the slide | QA, EP, Tools | waits on everything above |
 
 ## The honest read
 
-- **The copy:** on course for this morning, if the two tests pass.
-- **The throw:** four days, and nearly every piece is still outside the game. The trench is the long pole, with the hollows and the proof waiting behind it. I'd call the 26th possible but not likely with every piece in; a first version without the torn face or the ground menu is more likely.
+- **The copy:** done, on the morning we aimed for. Yours to judge now.
+- **The throw:** the throw itself now works, which was the biggest gap this morning. The ground under it is the long pole: the trench isn't in, and 5 of 12 planets don't yet give a clean start. The 26th is possible but still not likely with every piece in.
 
 ## What only you can still be asked
 
-After the toy (the eight rocks are in it now): holes deeper or wider? Which rock first? Do holes stay on a rematch? And the pages in your Urgent folder.
+The three questions on the play page. After the planet toy: holes deeper or wider, which rock first, and do holes stay on a rematch? And the other pages in your Urgent folder.
