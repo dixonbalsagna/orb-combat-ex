@@ -8,7 +8,7 @@ It went into your homework at 05:48: open **1 Urgent**, "PLAY THIS - enemies cra
 
 **Checked behind it:** the testing director played it with two players, the automatic checks passed but for one out-of-date check (fixed since; the game itself didn't change), and it is no slower than your last copy. In a busy two-player Pile-On neither copy holds 60 frames a second.
 
-**Also known:** now and then one enemy counts as hitting the same building twice.
+**Also known:** once in 40 hits, one enemy really hits the same building twice, a split second apart. It's judged a real second hit; the testing director is still replaying it.
 
 ## 2. A second copy, later today
 
@@ -35,6 +35,11 @@ Pick a ground, start on a folded mountain range, and throw someone along it: the
 | The torn face of the ground | Rendering, VFX, Art | writing can start |
 | The camera for the throw | Camera | built after your copy |
 | Proof in a real fight, then a copy for you to judge the slide | QA, EP, Tools | waits on everything above |
+
+**If time runs short** (EP's line):
+
+- **If the trench isn't in the game by the evening of 24 December,** the copy for the 26th goes without it: you get the throw, clean starts and picking your ground. The trench, slabs, tearing sound and torn face follow together in the next copy, because each looks wrong without the others.
+- **In for the 26th either way:** the throw's switch, a clean start on the planet you begin on, and proof in a real fight.
 
 ## The honest read
 
