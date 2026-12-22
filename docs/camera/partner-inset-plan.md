@@ -1,5 +1,7 @@
 # The partner inset: Camera's plan (2026-12-20)
 
+> **SHELVED, 2026-12-21, by Orb's word** (docs/ep/vision.md). Nothing here is to be built or handed out, including "The strip you call up". The swinging ring replaces it (docs/camera/ring-snap.md).
+
 For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns the scoring, holding back, the hold, the shot and the placement, as the strip's `partner` kind, behind the `partnerInset` switch (off on main).
 
 ## Where it lives

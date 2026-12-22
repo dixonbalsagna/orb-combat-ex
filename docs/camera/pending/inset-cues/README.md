@@ -1,5 +1,7 @@
 # inset-cues: what's left before the partner inset is on in Orb's copy (Camera, 2026-12-21)
 
+> **SHELVED, 2026-12-21. Don't land any of this.** Orb: "i'm not sure a picture in picture is necessary, as long as the camera snaps responsively and appropriately" (docs/ep/vision.md). Kept for reference: the partner inset, the strip you call up, and all four patches. Its last changes were never run. The swinging ring replaces it (docs/camera/ring-snap.md).
+
 For the EP. Orb asked for it on 20 December, to show off a partner's big hits. Everything here stays behind `partnerInset`, which is off. All four patches apply on 2d8cf615f, with or without `building-meet`.
 
 ## The answer
