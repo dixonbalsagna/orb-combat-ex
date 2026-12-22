@@ -70,12 +70,15 @@ The lines are on `pile-on-lines.md`, for Orb to mark. **The game already sends a
 | Moment | What it reads | About how often | When a line may play |
 | :--- | :--- | :--- | :--- |
 | A wave is cleared | `horde_rest` | 5 times in a six-wave run | Three times in four. One fighter speaks, and it isn't the same one twice running |
-| You hit the body your partner sent | `horde_juggle` twice running on one body, with a different `attacker` | Not counted yet: needs two players | At most once a wave each |
+| You hit the body your partner sent | The picker remembers each body's last `attacker` from its `horde_break` on. A hit by the other player (`horde_juggle`, `horde_bounce` or `horde_slam`) is a partner's hit. The landing's `horde_bounce` (text "land") has no attacker and is skipped (Encounter, `docs/director/answers-2026-12-21.md`) | Not counted yet: needs two players | At most once a wave each |
 | A slam | `horde_slam` (`attacker`) | About 150 a run | At most once a wave each, and only when it ends a juggle both of you had a hand in |
 | A long juggle | `horde_juggle`, whose `text` is the hit count, with both players' hits in it | Not counted yet | Once a wave at most. **Four returns between the two of you,** which is where `docs/design/co-op-setups.md` §5 asks for a line. Until that rally is in the game, the eighth hit is a stand-in guess: a body takes about four on average (707 sends, 172 bodies broken) |
 | Your partner goes down | `horde_down` | Not counted yet | Always, but no line twice in a run |
+| He gets back up | `horde_up` | Only when a wave is cleared, on the same tick as `horde_rest` | It takes the cleared wave's line, so one line plays and not two. Either man may speak. **Its lines are written and held** until Orb has marked the open sheets |
 
-Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde/pile-reads/`). **No line is said twice in a run**, and the rests in the table above hold here too. With fifteen lines at most, a six-wave run should have about ten of them. That is an estimate; nothing has been played.
+Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde/pile-reads/`). **Knocking an attacker off your partner has no line yet**, because the game sends no signal for it. It would need one small new one, and nothing here waits for it. Online, a line waits until the hit is confirmed.
+
+**No line is said twice in a run**, and the rests in the table above hold here too. With fifteen lines at most, a six-wave run should have about ten of them. That is an estimate; nothing has been played.
 
 **The shouts on a pass** are separate: one to three words, six for each fighter, three for sending an enemy across and three for taking one. They work with any partner.
 
@@ -119,7 +122,7 @@ The caption says who a line is for (UI, 21 December): "Loupe to Grist: ..." on a
 | **Voice Lines (me)** | The final list: every liked line, its moment and its source. The lint learns the two new source names and the five new moments, with a cleared wave treated as a break |
 | **Narrative** | The data edit in `live_barks.json`: the first set in, the eight silent moments out of `beats` (the schema refuses an empty list) with their lines noted in `excluded_lines`, the five new moments in with each line's `to` and partner, and the new rests and chances |
 | **Tools** | The schema: two new `source` names (liked in a warm-up round; Orb's words from one), a "partner" field so a line can be kept for one pair, a `to` field on every partner line (`partner`, `enemy` or `nobody`), once-a-wave and hit-count limits on a moment, and the shouts as their own list with their own rests. And a way to have the lines on in Orb's copy and off on main: the data has one `enabled`, and I found no switch that reaches it |
-| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, the shouts, a downward-only rule for a launch line, the caption's "to" words, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
+| **UI** | In `ui/core/narrative_barks.gd`: the five new moments and the getting-up one, each body's last attacker, the partner rule, the once-a-wave limits, the shouts, a downward-only rule for a launch line, the caption's "to" words, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
 | **Encounter** | A signal for a real pass (your partner sent it and you can reach it), and the count of returns, when the co-op pass is built |
 | **QA** | In the two-player runs it already holds: how often a body goes from one partner to the other, how long shared juggles get, and how often a partner goes down |
 | **EP** | Which copy it goes in |
