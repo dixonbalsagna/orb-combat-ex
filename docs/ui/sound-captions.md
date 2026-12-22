@@ -27,12 +27,15 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
 | a change of target in Pile-On (Audio's change knock, class `horde.target`; with the kept target on) | New target | 28 |
 | Pile-On's held strike spoiled by a pack blow (Audio's class `horde.spoil`, on only with `charge.enabled`; under "fully charged", over the juggle's two) | {name}: charge lost | 68 |
 | Pile-On's juggle (on only with `juggle.enabled`, the sim sending no cue otherwise): a body slammed down; a body broken open (Audio's classes `horde.slam`, `horde.break`, ranked as Audio ranks the sounds; no name, the body is not a fighter) | Slam; Broken open | 64; 56 |
+| a body meeting a building (only with data/fight/meet.json on): it embeds; it goes through, bounces, glances off or stops | Wall smash; Building hit (with its side when off the screen; an embed takes down the hit line) | 47; 34 |
 | every grunt Audio captions | {name}: effort, grunt, cry of pain, indignant cry, sigh, static effort, static cry, fan spinning down | 25 |
 | a whiff | Miss | 22 |
 
 Charging, firing, winding up, bolts, voices and a ready form also say **(off screen, left)** or **right** when that fighter is off the screen. The distant sounds have no fighter, so the side is where they sound against the camera (the strip's own view, the width Audio tests a far sound against): the blast Audio skips because the carry-on ended in sight is not captioned either.
 
 **No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it). The horde's wave, rest, end, a join and the pack's arrivals, wind-ups and falls have no line either: the banner, the result card and the plates show them, or there are too many (`docs/ui/horde-ui.md`).
+
+The two building lines are the only ones read from the sim's events (`building_hit` with its outcome in `text`) rather than from a sound: Audio has no sound of its own for an embed yet.
 
 Which sound gets which word is data: `ui/data/sound_captions.json`, matched on Audio's voice class and sound. A sound Audio adds has no line until it is added there. `hud_check` fails if a rule names a class or sound Audio no longer has, or a grunt caption has no word.
 

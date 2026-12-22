@@ -1,0 +1,286 @@
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index 0fbb7e91..d5eefd25 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -286,2 +286,7 @@
+     "lan_online_why_version": "[ÝÝööüüŕ fŕííééñď'š çööpýý ööf ţĥéé ĝááméé ííš áá ďííffééŕééñţ vééŕšííööñ. ÜÜšéé ţĥéé šááméé çööpýý. ]",
++    "lan_online_why_own": "[Ţĥááţ'š ýýööüüŕ ööŵñ çööďéé. Šééñď ííţ ţöö ýýööüüŕ fŕííééñď, ţĥééñ páášţéé ţĥéé ŕéépĺýý ţĥééýý šééñď bááçķ. ~~~~~]",
++    "lan_online_why_host_code": "[Ţĥááţ çööďéé ííš fŕööm áá ĥööšţ. ÖÖñéé ööf ýýööüü ĝööééš bááçķ ááñď çĥööööšééš Ĵööííñ áá mááţçĥ. ~~]",
++    "lan_online_roles": "[ÖÖñéé ööf ýýööüü çĥööööšééš Ĥööšţ áá mááţçĥ. Ţĥéé ööţĥééŕ çĥööööšééš Ĵööííñ áá mááţçĥ. ~]",
++    "lan_friend_reading": "[ÝÝööüüŕ fŕííééñď ííš ĥééŕéé. Ŵááííţííñĝ fööŕ ţĥéém ţöö pŕééšš šţááŕţ. ~~]",
++    "lan_gone_again": "[Ţöö pĺááýý ţööĝééţĥééŕ ááĝááííñ, bööţĥ ĝöö bááçķ ţöö ţĥéé mééñüü ááñď šţááŕţ áá ñééŵ ĝááméé. ~~~]",
+     "lan_online_why_code_old": "[Ţĥááţ ŕéépĺýý ííš fööŕ ááñ ééááŕĺííééŕ çööďéé. Šééñď ýýööüüŕ fŕííééñď ţĥííš çööďéé ááĝááííñ. ]",
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index c445c2ac..83e2a464 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -98,3 +98,3 @@
+     "aura_tile": "Your aura: {look}", "aura_title": "Your aura", "aura_random": "Random", "aura_undo": "Undo", "aura_done": "Done", "aura_keep": "Save this look", "aura_cancel_keep": "Cancel", "aura_replace": "All 8 are full. Pick one to replace.", "aura_kept": "Saved looks", "aura_pattern": "Pattern", "aura_colour": "Color", "aura_preview_note": "In a fight your aura shows when you charge or attack.", "aura_sketch": "Rough preview. In a fight your aura shows when you charge or attack.", "aura_pattern_own": "Fighter's own", "aura_pattern_blue_jump_sparks": "Sparks", "aura_pattern_black_plasma_waves": "Plasma waves", "aura_pattern_golden_cloud_atom_rain": "Cloud and rain", "aura_pattern_orb_first_find": "Strands", "aura_colour_made": "Original", "aura_colour_azure": "Blue", "aura_colour_gold": "Gold", "aura_colour_viridian": "Green", "aura_colour_violet": "Purple", "aura_colour_anomaly": "Rainbow",
+-    "lan_online_title": "Play online", "lan_online_privacy": "Playing online connects your game straight to your friend's. You will each learn the other's internet address, which shows roughly where you are. To find your own, the game asks a public server run by Cloudflare, which sees your address. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. Send your code only to your friend, in a private message.", "lan_online_making": "Getting your code…", "lan_online_send_code": "Send this code to your friend right away in a private message, then paste their reply.", "lan_online_send_reply": "Send this reply to your friend right away in a private message, then wait.", "lan_online_paste_ask": "Paste the code your friend sent you.", "lan_online_connecting": "Connecting…", "lan_online_copy": "Copy code", "lan_online_copy_reply": "Copy reply", "lan_online_paste": "Paste code", "lan_online_paste_reply": "Paste their reply", "lan_online_copied": "Copied.", "lan_online_why_code_bad": "That isn't a code from this game. Copy it again, whole.", "lan_online_why_code_kind": "That's the wrong code: each of you pastes the other's.", "lan_online_why_version": "Your friend's copy of the game is a different version. Use the same copy.", "lan_online_why_code_old": "That reply is for an earlier code. Send your friend this code again.", "lan_fail_no_webrtc": "Online play isn't working in this copy of the game.", "lan_fail_no_internet": "Couldn't find this computer's internet address. Check it's online.", "lan_fail_no_route": "Couldn't connect straight to your friend's computer. Try again and send the codes right away. If it still fails, one of your networks may be blocking it.", "lan_fail_no_route_lan": "If you're on the same home network, use Play over a network instead.", "lan_fail_version_online": "Couldn't start: the two computers have different versions of the game. Use the same copy on both.", "lan_fail_files_online": "Couldn't start: the two computers have different game files. Use the same copy on both.", "lan_fail_world_online": "Couldn't start: the two computers built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow_online": "Couldn't start: the connection between the computers is too slow for a match.", "lan_fail_lost_online": "Couldn't start: the link to your friend's computer was lost. Both of you go back and try again. If it happens again, choose Save a report.", "lan_out_online": "Out of step: the two computers stopped agreeing, so the match stopped.",
++    "lan_online_title": "Play online", "lan_online_privacy": "Playing online connects your game straight to your friend's. You will each learn the other's internet address, which shows roughly where you are. To find your own, the game asks a public server run by Cloudflare, which sees your address. The two games send each other the match setup, your fighter's look, your button presses and checks that they still agree, encrypted. Send your code only to your friend, in a private message.", "lan_online_making": "Getting your code…", "lan_online_send_code": "Send this code to your friend right away in a private message, then paste their reply.", "lan_online_send_reply": "Send this reply to your friend right away in a private message, then wait.", "lan_online_paste_ask": "Paste the code your friend sent you.", "lan_online_connecting": "Connecting…", "lan_online_copy": "Copy code", "lan_online_copy_reply": "Copy reply", "lan_online_paste": "Paste code", "lan_online_paste_reply": "Paste their reply", "lan_online_copied": "Copied.", "lan_online_why_code_bad": "That isn't a code from this game. Copy it again, whole.", "lan_online_why_code_kind": "That's the wrong code: each of you pastes the other's.", "lan_online_why_version": "Your friend's copy of the game is a different version. Use the same copy.", "lan_online_why_own": "That's your own code. Send it to your friend, then paste the reply they send back.", "lan_online_why_host_code": "That code is from a host. One of you goes back and chooses Join a match.", "lan_online_roles": "One of you chooses Host a match. The other chooses Join a match.", "lan_friend_reading": "Your friend is here. Waiting for them to press start.", "lan_gone_again": "To play together again, both go back to the menu and start a new game.", "lan_online_why_code_old": "That reply is for an earlier code. Send your friend this code again.", "lan_fail_no_webrtc": "Online play isn't working in this copy of the game.", "lan_fail_no_internet": "Couldn't find this computer's internet address. Check it's online.", "lan_fail_no_route": "Couldn't connect straight to your friend's computer. Try again and send the codes right away. If it still fails, one of your networks may be blocking it.", "lan_fail_no_route_lan": "If you're on the same home network, use Play over a network instead.", "lan_fail_version_online": "Couldn't start: the two computers have different versions of the game. Use the same copy on both.", "lan_fail_files_online": "Couldn't start: the two computers have different game files. Use the same copy on both.", "lan_fail_world_online": "Couldn't start: the two computers built different worlds. Close both games and try again. If it happens again, choose Save a report.", "lan_fail_slow_online": "Couldn't start: the connection between the computers is too slow for a match.", "lan_fail_lost_online": "Couldn't start: the link to your friend's computer was lost. Both of you go back and try again. If it happens again, choose Save a report.", "lan_out_online": "Out of step: the two computers stopped agreeing, so the match stopped.",
+     "full_light": "LIGHT", "full_heavy": "HEAVY", "full_signature": "SIGNATURE", "full_context": "ACTION", "full_mode": "ENERGY", "full_transform": "TRANSFORM", "full_dodge": "DODGE",
+diff --git a/docs/ui/online-cards.md b/docs/ui/online-cards.md
+index e6ad5335..6b366847 100644
+--- a/docs/ui/online-cards.md
++++ b/docs/ui/online-cards.md
+@@ -19,6 +19,17 @@ UI & UX, 2026-12-20, on the EP's brief. Netcode's side: `docs/net/plans/online-w
+ 
+ After these come the network screens' own cards (the warning, building, ready, the match). Reduce flashing is held on from the first card, as for a home network.
+ 
++## Where a first-time player can go wrong, and what the cards say (2026-12-21)
++
++| What happens | What they see |
++| :--- | :--- |
++| Nobody knows who hosts, or both do | The first card says "One of you chooses Host a match. The other chooses Join a match." A host who pastes a host's code is told "That code is from a host. One of you goes back and chooses Join a match." |
++| The host presses Paste their reply with their own code still on the clipboard | "That's your own code. Send it to your friend, then paste the reply they send back." Nothing is asked of the link |
++| The friend has built the match and is reading the notice | The host sees "Your friend is here. Waiting for them to press start." (only after a build percent was seen near its end) |
++| The friend drops mid-match | The 6 s line as before; the pause card adds "To play together again, both go back to the menu and start a new game." There is no rejoin |
++
++The new lines are drafts for Legal.
++
+ ## The code
+ 
+ - **Never typed:** Copy and Paste (Ctrl+V, Command+V). There is no text box; what is pasted is read from the clipboard and handed to the link.
+diff --git a/ui/core/ui_lan_flow.gd b/ui/core/ui_lan_flow.gd
+index 53599783..5935de5f 100644
+--- a/ui/core/ui_lan_flow.gd
++++ b/ui/core/ui_lan_flow.gd
+@@ -7,6 +7,7 @@ extends RefCounted
+ 
+ const CODE_LETTERS := "ACDEFHJKMNPRTVWX"   # Netcode's join-code letters (net/discovery.gd LETTERS; hud_check holds the two equal): only these can be typed
+ const CODE_LEN := 4
++const FRIEND_BUILT := 75           # a friend's build seen this far and then no percent: built, and their notice is up
+ const ONLINE_CARDS: Array = ["onpaste", "onmaking", "onhost", "onreply", "onconnect"]   # play over the internet (docs/ui/online-cards.md)
+ const SAVE_REASONS: Array = ["version", "files", "world", "slow", "lost"]   # the "Couldn't start" cards carry Save a report (RL-343)
+ const MAY_START: Array = ["waiting", "ready", "getting", "calling", "starting", "warning", "onmaking", "onhost", "onreply", "onconnect"]   # the cards a match can begin from
+@@ -26,6 +27,7 @@ var report_line: String = ""     # after Save a report: what happened
+ var building: bool = false
+ var progress: int = -1           # this PC's own build of the match so far, a percent (Netcode's "progress"), or -1: the waiting and building cards say it
+ var friend_building: int = -1    # the friend's PC's build so far, a percent (Netcode's "building" on host_ready), or -1: the friend-is-here card says it
++var friend_far: int = -1         # the furthest it has been: past FRIEND_BUILT, a card with no percent means the friend is reading the notice
+ var in_match: bool = false       # a network match is on this screen (until leave)
+ var over: String = ""            # on the match-over card: "", "waiting" (this PC pressed Play again), "wants" (the friend did), "left"
+ var gone: bool = false           # the friend is gone: the computer plays their side
+@@ -49,6 +51,7 @@ func reset() -> void:
+ 	building = false
+ 	progress = -1
+ 	friend_building = -1
++	friend_far = -1
+ 	in_match = false
+ 	over = ""
+ 	gone = false
+@@ -91,11 +94,24 @@ static func grouped(code_text: String) -> String:
+ 	return " ".join(out)
+ 
+ 
+-## The words for a paste that was not taken (Netcode's paste_why()); "" when it was.
+-static func refusal(why: String) -> String:
++## The words for a paste that was not taken (Netcode's paste_why()); "" when it was. On the host's card the wrong kind is a friend who chose Host too.
++static func refusal(why: String, on_host: bool = false) -> String:
++	if why == "code_kind" and on_host:
++		return word("online_why_host_code")
+ 	return "" if why == "" else word("online_why_" + (why if ["code_kind", "version", "code_old"].has(why) else "code_bad"))
+ 
+ 
++## Whether a pasted text is this code (spaces, dashes and line breaks aside): the host's own, still on the clipboard after Copy.
++static func same_code(text: String, mine: String) -> bool:
++	return mine != "" and _squash(text) == _squash(mine)
++
++
++static func _squash(t: String) -> String:
++	for c in [" ", "\n", "\r", "\t", "-"]:
++		t = t.replace(c, "")
++	return t.to_upper()
++
++
+ ## A failure or end line in the words of this way of playing: online says "computer", since the friend may be on a Mac.
+ func said(key: String) -> String:
+ 	if online:
+@@ -132,7 +148,7 @@ func view() -> Dictionary:
+ 			if UiData.feature("aura_pick"):
+ 				rows.append({"id": "aura", "label": UiData.fmt("prompt.aura_tile", {"look": UiAura.label(UiAura.mine())}), "enabled": true})
+ 			rows.append(back)
+-			lines = [{"t": word("online_privacy"), "dim": false}]
++			lines = [{"t": word("online_privacy"), "dim": false}, {"t": word("online_roles"), "dim": false}]
+ 		"onpaste":
+ 			rows = [{"id": "paste", "label": word("online_paste"), "enabled": true}] + cancel
+ 			lines = [{"t": word("online_paste_ask"), "dim": false}]
+@@ -157,7 +173,8 @@ func view() -> Dictionary:
+ 			lines.append({"t": word("pick_hint"), "dim": true, "after": true})
+ 		"ready":
+ 			rows = cancel
+-			lines = [{"t": word("here") if friend_building < 0 else word("friend_building").replace("{p}", str(friend_building)), "dim": false}]
++			var there: String = word("friend_reading") if friend_far >= FRIEND_BUILT else word("here")
++			lines = [{"t": there if friend_building < 0 else word("friend_building").replace("{p}", str(friend_building)), "dim": false}]
+ 		"starting":
+ 			lines = [{"t": word("starting"), "dim": false}]
+ 		"looking":
+@@ -354,6 +371,7 @@ func take(d: Dictionary) -> bool:
+ 			code = ""
+ 			paste_line = ""
+ 		"host_waiting":
++			friend_far = -1   # nobody is on the line: a new friend builds afresh
+ 			if online:
+ 				return true   # the online host's card stays as it is while its match builds
+ 			card = "waiting"
+@@ -363,6 +381,7 @@ func take(d: Dictionary) -> bool:
+ 			card = "ready"
+ 			code = ""
+ 			friend_building = int(d.get("building", -1))
++			friend_far = maxi(friend_far, friend_building)
+ 		"join_looking":
+ 			games = (d.get("games", []) as Array).duplicate(true)
+ 			if card != "code":
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index f0bbea1d..58359e8c 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2850,8 +2850,12 @@ func _clip_write(text: String) -> void:
+ ## Paste code, or Paste their reply: what is on the clipboard goes to the link, which says whether it is the code wanted here. A refusal leaves the card as it is, with a line saying why.
+ func _lan_paste() -> void:
+ 	var text: String = _clip_read().strip_edges().left(1024)   # a code is never near this long: anything longer is not one
++	if lan.card == "onhost" and UiLanFlow.same_code(text, lan.code):
++		lan.paste_line = UiLanFlow.word("online_why_own")   # pressed before the friend's reply was copied
++		_menu_invalidate()
++		return
+ 	var taken: bool = bool(lan_link.reply(text)) if lan.card == "onhost" else bool(lan_link.join(text))
+-	lan.paste_line = "" if taken else UiLanFlow.refusal(str(lan_link.paste_why()))
++	lan.paste_line = "" if taken else UiLanFlow.refusal(str(lan_link.paste_why()), lan.card == "onhost")
+ 	_menu_invalidate()
+ 
+ 
+@@ -2990,6 +2994,8 @@ func _lan_pause_lines() -> Array:
+ 			"left":
+ 				return [UiLanFlow.word("left_menu")]
+ 		return []
++	if lan.gone:
++		return [UiLanFlow.word("gone_again")]
+ 	return [UiLanFlow.word("paused")] if lan.line == "paused" else []
+ 
+ 
+@@ -3121,11 +3127,21 @@ func _loading_input(event: InputEvent) -> void:
+ 	elif event is InputEventMouseButton:
+ 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
+ 	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
+-		loading_back_requested.emit()
++		_loading_back()
+ 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
+ 		get_viewport().set_input_as_handled()
+ 
+ 
++## Back from the loading screen. Over the network the link is told too: the host drops the load, and a link left waiting would take the unbuilt match as its own.
++func _loading_back() -> void:
++	var on_card: bool = lan_link != null and lan.card != "" and not lan.in_match
++	if lan.in_match:
++		_lan_leave()   # a rematch being built
++	loading_back_requested.emit()
++	if on_card:
++		_lan_back()
++
++
+ func hide_loading() -> void:
+ 	if _load_state.is_empty():
+ 		return
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 77e8600a..d06ffe7d 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -3171,7 +3171,7 @@ func _online_rules() -> void:
+ 	var law: String = FileAccess.get_file_as_string("res://docs/legal/online-play-terms.md")
+ 	var privacy: String = UiLanFlow.word("online_privacy")
+ 	var p0: Dictionary = hud.menu_plan()
+-	_ok(hud.lan.card == "on0" and hud._menu_rows() == ["host", "join", "back"] and link.calls.is_empty() and words.call(hud).contains(privacy) and (law == "" or law.contains("> " + privacy)) and str(hud.lan.view()["title"]) == "Play online" and UiData.rf_net_lock and bool(hud.opts["reduce_flashing"]) and bool(p0["fits"]), "online: its first card shows Legal's privacy lines word for word over Host and Join, with Reduce flashing held on and nothing asked of the link")
++	_ok(hud.lan.card == "on0" and hud._menu_rows() == ["host", "join", "back"] and link.calls.is_empty() and words.call(hud).contains(privacy) and words.call(hud).contains("The other chooses Join a match") and (law == "" or law.contains("> " + privacy)) and str(hud.lan.view()["title"]) == "Play online" and UiData.rf_net_lock and bool(hud.opts["reduce_flashing"]) and bool(p0["fits"]), "online: its first card shows Legal's privacy lines word for word over Host and Join, with Reduce flashing held on and nothing asked of the link")
+ 	# Host.
+ 	_lan_row(hud, "host")
+ 	var setup: bool = hud._menu_page == UiMenu.PAGE_SETUP
+@@ -3191,7 +3191,12 @@ func _online_rules() -> void:
+ 	for why in ["code_bad", "code_kind", "version", "code_old"]:
+ 		link.why = why
+ 		_lan_row(hud, "paste")
+-		refused = refused and hud.lan.card == "onhost" and words.call(hud).contains(UiLanFlow.refusal(why)) and UiLanFlow.refusal(why) != ""
++		refused = refused and hud.lan.card == "onhost" and words.call(hud).contains(UiLanFlow.refusal(why, true)) and UiLanFlow.refusal(why) != ""
++	var both_host: bool = UiLanFlow.refusal("code_kind", true).contains("Join a match") and UiLanFlow.refusal("code_kind") != UiLanFlow.refusal("code_kind", true)
++	clip["text"] = " " + groups.replace(" ", "\n") + " "
++	var before_own: int = link.count("reply")
++	_lan_row(hud, "paste")
++	_ok(both_host and link.count("reply") == before_own and hud.lan.card == "onhost" and words.call(hud).contains("your own code") and UiLanFlow.same_code(made, made) and not UiLanFlow.same_code("", "") and not UiLanFlow.same_code("not a code", made), "online: a host who pastes their own code (still on the clipboard from Copy) is told so and nothing is asked of the link; a code from a friend who chose Host too says to Join")
+ 	clip["text"] = "  THE-REPLY \n"
+ 	var ev := InputEventKey.new()
+ 	ev.keycode = KEY_V
+@@ -3203,9 +3208,38 @@ func _online_rules() -> void:
+ 	var connecting: bool = hud.lan.card == "onconnect" and hud.lan.code == ""
+ 	hud.net_state({"state": "failed", "reason": "no_route"})
+ 	var fail: String = words.call(hud)
++	hud.lan.card = "onconnect"
++	hud.net_state({"state": "host_ready"})
++	var fresh: bool = words.call(hud).contains(UiLanFlow.word("here"))
++	hud.net_state({"state": "host_ready", "building": 40})
++	hud.net_state({"state": "host_ready"})
++	var early: bool = words.call(hud).contains(UiLanFlow.word("here"))
++	hud.net_state({"state": "host_ready", "building": 90})
++	var mid: bool = words.call(hud).contains("90%")
++	hud.net_state({"state": "host_ready"})
++	_ok(fresh and early and mid and words.call(hud).contains("Waiting for them to press start"), "online: once a friend's build was nearly done and no percent comes, the host is told it waits for their Start, not before")
++	hud.lan.card = "failed"
+ 	_ok(connecting and fail.contains("friend's computer") and fail.contains("send the codes right away") and fail.contains("may be blocking it") and fail.contains("Play over a network") and not fail.contains("PC"), "online: connecting, then a failure in its own words, naming the home network's way where the copy has it (%s)" % fail)
+ 	_lan_row(hud, "back")
+ 	_ok(hud.lan.card == "on0" and hud.lan.online, "online: Back from a failure is the first online card again")
++	# Back on the loading screen while the host's match builds.
++	_lan_row(hud, "host")
++	_lan_row(hud, "start")
++	hud.net_state({"state": "online_host_code", "code": made})
++	hud.show_loading("ring", 0.3)
++	var cancels: int = link.count("cancel")
++	var backs: Array = []
++	var on_back := func() -> void:
++		backs.append(true)
++		hud.hide_loading()
++		hud.show_start_menu(false)   # what the game does
++	hud.loading_back_requested.connect(on_back)
++	var esc := InputEventKey.new()
++	esc.keycode = KEY_ESCAPE
++	esc.pressed = true
++	hud._unhandled_input(esc)
++	hud.loading_back_requested.disconnect(on_back)
++	_ok(backs.size() == 1 and link.count("cancel") == cancels + 1 and hud.lan.card == "on0" and hud.lan.online and hud.lan.code == "" and UiData.rf_net_lock, "online: Back on the loading screen while the match builds cancels the link too and returns to the first card")
+ 	# Join.
+ 	_lan_row(hud, "join")
+ 	var box: bool = hud.lan.card == "onpaste" and hud._menu_rows() == ["paste", "cancel"] and link.calls.back() == ["find", {"online": true}]
+@@ -3225,6 +3259,25 @@ func _online_rules() -> void:
+ 	var left: int = link.count("leave")
+ 	_lan_row(hud, "back")
+ 	_ok(hud._menu_page != "lan" and link.count("leave") == left + 1 and not UiData.rf_net_lock and hud.lan.code == "", "online: leaving the screens closes it all and gives Reduce flashing back")
++	# The longest online cards still fit, from a small window to a large one.
++	var tight: Array = []
++	for size in [Vector2(854, 480), Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(3840, 2160)]:
++		var h: UiHud = await _lan_hud(size)
++		h.lan_link = _OnlineLink.new()
++		h.show_start_menu(false)
++		h._lan_open(true)
++		if not bool(h.menu_plan()["fits"]):
++			tight.append("%dx%d first" % [int(size.x), int(size.y)])
++		h.lan.card = "onhost"
++		h.lan.code = made
++		h.lan.paste_line = UiLanFlow.word("online_why_own")
++		h._menu_go("lan", 0)
++		if not bool(h.menu_plan()["fits"]):
++			tight.append("%dx%d code" % [int(size.x), int(size.y)])
++		h._lan_leave()
++		h.queue_free()
++		await process_frame
++	_ok(tight.is_empty(), "online: the first card and the host's code card with its longest line fit at every size (%s)" % ", ".join(tight))
+ 	# The end of a match and the other failures say "computer".
+ 	hud.lan.online = true
+ 	var pcs: Array = []
+@@ -3364,6 +3417,10 @@ func _lan_card_rules() -> void:
+ 		hud.advance(1.0 / 60.0)
+ 	var gone_passes: bool = me.teach_left <= 0.0 and hud.hub.model(0).net_tag == UiData.t("state.ai")
+ 	_ok(silent and back and paused_line and paused_card and gone and gone_passes, "lan match: waiting and paused lines stay while the link says so; no New match on the pause card; a friend who left says so for 6 s and their plate turns CPU (%s %s %s %s %s %s)" % [str(silent), str(back), str(paused_line), str(paused_card), str(gone), str(gone_passes)])
++	hud.show_pause_menu()
++	var gone_card: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("start a new game") and hud._pm_ids().has("menu")
++	hud.pause_menu_choose("resume")
++	_ok(gone_card, "lan match: with the friend gone, the pause card says how to play together again")
+ 	# Match over: Play again needs both.
+ 	hud.net_state({"state": "starting"})
+ 	hud.show_pause_menu(true)

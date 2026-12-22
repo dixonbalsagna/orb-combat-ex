@@ -1,0 +1,34 @@
+diff --git a/tools/schemas/ui-sound-captions.schema.json b/tools/schemas/ui-sound-captions.schema.json
+index 0c754a97..50a02dbb 100644
+--- a/tools/schemas/ui-sound-captions.schema.json
++++ b/tools/schemas/ui-sound-captions.schema.json
+@@ -27,2 +27,10 @@
+     },
++    "events": {
++      "type": "object",
++      "additionalProperties": false,
++      "properties": {
++        "body_embed": { "$ref": "#/$defs/event" },
++        "body_hit": { "$ref": "#/$defs/event" }
++      }
++    },
+     "rules": {
+@@ -53,3 +61,17 @@
+   },
+-  "additionalProperties": false
++  "additionalProperties": false,
++  "$defs": {
++    "event": {
++      "type": "object",
++      "required": ["word", "priority", "secs"],
++      "properties": {
++        "word": { "type": "string", "pattern": "^snd_[a-z_]+$" },
++        "priority": { "type": "integer", "minimum": 0 },
++        "secs": { "type": "number", "exclusiveMinimum": 0 },
++        "side": { "type": "boolean" },
++        "replaces": { "type": "string", "pattern": "^[a-z_]+$" }
++      },
++      "additionalProperties": false
++    }
++  }
+ }

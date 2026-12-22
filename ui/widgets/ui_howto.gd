@@ -235,6 +235,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var text: String = str(it.get("text", ""))
 		if icon_name == "plan" and str(page.get("id", "")) == "idea" and not UiData.feature("forms_live"):
 			text = UiData.t("prompt.howto_plan_noforms")   # the first page's first line without its transform sentences while forms are off; a mode's own page uses the same icon for its own words
+		if it.has("action") and str(it["action"]) == "partner_view" and not UiData.feature("partner_swing"):
+			text = UiData.t("prompt.howto_partner_strip")   # the partner inset's line without the swing, which is not built
 		var styles: Dictionary = extra.get("styles", {})
 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
 		if is_toggle and it.has("text_toggle"):

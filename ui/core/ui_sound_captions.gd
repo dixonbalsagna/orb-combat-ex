@@ -48,6 +48,16 @@ static func rule_for(c) -> Dictionary:
 	return {}
 
 
+## A line read from a sim event instead of a sound (data `events`): "body_embed" or "body_hit"; {} when the data has none. Its id is its key.
+static func event_rule(key: String) -> Dictionary:
+	var r: Dictionary = (data().get("events", {}) as Dictionary).get(key, {})
+	if r.is_empty():
+		return {}
+	var out: Dictionary = r.duplicate()
+	out["id"] = key
+	return out
+
+
 static func rule_by_id(id: String) -> Dictionary:
 	for r in data().get("rules", []):
 		if str(r.get("id", "")) == id:

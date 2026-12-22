@@ -19,3 +19,7 @@ All behind `features.json` `partner_inset` (false), UI's mirror of Camera's `par
 ## Not done here
 
 The drawn strip and its border (Camera, Rendering); the setting's pass to the strip and the host's frame hook (a host line, Rendering's); the voice panel (not built, rulings section 8). Not seen on screen: it needs Camera's strip.
+
+## Until the swing is built (2026-12-21)
+
+A tap of Up does not swing toward your partner yet (rulings section 9.7). So, with `features.json` `partner_swing` off: the strip has no Up chip, and How to play says only "Your partner's strip shows when they need you or do something big." Turn `partner_swing` on with the swing.

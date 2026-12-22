@@ -1749,3 +1749,11 @@ Checks: `_own_ending_rules` in `hud_check`.
 - **Where.** On the name row after the YOU or AI tag, in the place the brink's mark takes; where the words do not fit the plate's width, WEARING DOWN is left out (NEARLY BEATEN falls back to the pips' row as before). A cut in and a cut out, never a fade; nothing is drawn on a fighter.
 - **It follows the stage, not the cues.** A rest's refill or a partner getting up takes the word down with the stage (`horde_worn` and `horde_last` fire once on the way down and are not used).
 - **Held by** `_plate_stage_rules` in `hud_check` (the plate's words at each stage with the switch on and off at three windows; the bridge's read at 60, 40, 20 and 0 per cent of the body, a refill, and a plain match).
+
+## The pause card's join line (2026-12-21)
+
+It said "Player two: press any button to join". A press on the card goes to the card's buttons and joins nobody, so it now reads "Player two: resume, then press any button to join" (and the same for its three other forms). The setup page had borrowed the line; it keeps its words, under `prompt.setup_p2_join*`.
+
+## Player two leaving a Pile-On (2026-12-21)
+
+Nobody takes over when player two goes in a Pile-On. The note reads "P2 left" and the pause card's button "Player two leaves". A one-on-one still says the computer takes over.

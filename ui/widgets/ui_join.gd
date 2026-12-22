@@ -19,7 +19,7 @@ static func words(kind: String, level: int = 0, way: String = "any", key: String
 		"joined":
 			return UiData.t("prompt.joined")
 		"left":
-			return UiData.t("prompt.left" if level == 0 else "prompt.left_short")
+			return UiData.t("prompt.left" if level == 0 and UiData.name_mode != "horde" else "prompt.left_short")   # in a Pile-On nobody takes over: player two has left
 	var suffix: String = ["", "_short", "_tiny"][clampi(level, 0, 2)]
 	var id: String = "prompt.join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(way, "")) + suffix
 	return UiData.fmt(id, {"key": key}) if way == "board" else UiData.t(id)

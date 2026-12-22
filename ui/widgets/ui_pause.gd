@@ -442,11 +442,12 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 
 ## Player two's way in, as the join line picks it: the T key when the keyboard is the only device (Controls' joinable rule), else any button.
 ## The pause menu's join line for what works (st.join_way, [way, key]: UiHud._join_way).
-static func _join_term(st: Dictionary) -> String:
+static func _join_term(st: Dictionary, base: String = "prompt.pause_p2_join") -> String:
 	var way: Array = st.get("join_way", ["any", ""])
-	return "prompt.pause_p2_join" + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(str(way[0]), ""))
+	return base + str({"pad": "_pad", "board": "_board", "key": "_key"}.get(str(way[0]), ""))
 
 
-static func _join_words(st: Dictionary) -> String:
+## The pause card's line says to resume first: a press on the card goes to the card's buttons and joins nobody. The setup page asks with its own base, `prompt.setup_p2_join`.
+static func _join_words(st: Dictionary, base: String = "prompt.pause_p2_join") -> String:
 	var way: Array = st.get("join_way", ["any", ""])
-	return UiData.fmt(_join_term(st), {"key": str(way[1])}) if str(way[0]) == "board" else UiData.t(_join_term(st))
+	return UiData.fmt(_join_term(st, base), {"key": str(way[1])}) if str(way[0]) == "board" else UiData.t(_join_term(st, base))

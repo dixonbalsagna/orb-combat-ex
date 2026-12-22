@@ -558,6 +558,27 @@ func refusals(list: Array) -> void:
 
 func consume_all(events: Array) -> void:
 	hub.consume_all(events)
+	_body_captions(events)
+
+
+## Captions for a body meeting a building (SimMeet's `building_hit`, the only one that carries its outcome in `text`; a launch's, a blow's and a shot's carry none). Read from the events, not from a sound: with
+## data/fight/meet.json off there are none. "Wall smash" is an embed only; any other outcome is "Building hit" (Legal RL-462). Says which side when the place is off the screen.
+func _body_captions(events: Array) -> void:
+	hub.sounds.enabled = bool(opts["edge_captions"])
+	if not hub.sounds.enabled or hub.sim_paused or hub.intro_active:
+		return
+	for e in events:
+		if not (e is Dictionary or e is Object) or str(e.get("type")) != "building_hit":
+			continue
+		var outcome: String = str(e.get("text"))
+		if outcome == "" or outcome == "<null>":
+			continue
+		var rule: Dictionary = UiSoundCaptions.event_rule("body_embed" if outcome == "embed" else "body_hit")
+		if rule.is_empty():
+			continue
+		var at = e.get("x")
+		var side: int = _off_side_at(float(at)) if bool(rule.get("side", false)) and at != null else 0
+		hub.sounds.offer(str(rule["id"]) + ".-1", UiSoundCaptions.words(rule, "", side), rule)
 
 
 ## The frame's sound cues from the host (Audio's AudioCues), for the Captions setting: the host hands them over before it clears them. `S` is only read, to say who made a sound.
@@ -1387,7 +1408,7 @@ func _paint_overmap(ci: CanvasItem) -> void:
 func _over_place(spots: Array) -> int:
 	var bodies: Array = []
 	if anchor_fn.is_valid():
-		for i in range(hub.models.size()):
+		for i in range(mini(2, hub.models.size())):   # the players' own: the host takes the number for one of its two panes, so asking for a Pile-On's enemies read past Camera's arrays, an error every frame
 			bodies.append(UiHints.body_box(anchor_fn.call(i), layout.vp))
 	var best: int = UiPlanetMap.over_pick(spots, bodies, _over_spot)
 	if _over_spot == -2:
@@ -2829,8 +2850,12 @@ func _clip_write(text: String) -> void:
 ## Paste code, or Paste their reply: what is on the clipboard goes to the link, which says whether it is the code wanted here. A refusal leaves the card as it is, with a line saying why.
 func _lan_paste() -> void:
 	var text: String = _clip_read().strip_edges().left(1024)   # a code is never near this long: anything longer is not one
+	if lan.card == "onhost" and UiLanFlow.same_code(text, lan.code):
+		lan.paste_line = UiLanFlow.word("online_why_own")   # pressed before the friend's reply was copied
+		_menu_invalidate()
+		return
 	var taken: bool = bool(lan_link.reply(text)) if lan.card == "onhost" else bool(lan_link.join(text))
-	lan.paste_line = "" if taken else UiLanFlow.refusal(str(lan_link.paste_why()))
+	lan.paste_line = "" if taken else UiLanFlow.refusal(str(lan_link.paste_why()), lan.card == "onhost")
 	_menu_invalidate()
 
 
@@ -2969,6 +2994,8 @@ func _lan_pause_lines() -> Array:
 			"left":
 				return [UiLanFlow.word("left_menu")]
 		return []
+	if lan.gone:
+		return [UiLanFlow.word("gone_again")]
 	return [UiLanFlow.word("paused")] if lan.line == "paused" else []
 
 
@@ -3100,9 +3127,19 @@ func _loading_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
 	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
-		loading_back_requested.emit()
+		_loading_back()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
+
+
+## Back from the loading screen. Over the network the link is told too: the host drops the load, and a link left waiting would take the unbuilt match as its own.
+func _loading_back() -> void:
+	var on_card: bool = lan_link != null and lan.card != "" and not lan.in_match
+	if lan.in_match:
+		_lan_leave()   # a rematch being built
+	loading_back_requested.emit()
+	if on_card:
+		_lan_back()
 
 
 func hide_loading() -> void:
@@ -3460,7 +3497,7 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": {"menu": UiLanFlow.word("back_menu")} if lan.in_match else {}, "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": _pm_relabel(), "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
 		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
 
 
@@ -3725,9 +3762,19 @@ func _join_way(device: String = "") -> Array:
 	return ["pad", ""]
 
 
+## The pause card's buttons that read differently just now. In a Pile-On nobody takes over when player two goes, so the button says they leave.
+func _pm_relabel() -> Dictionary:
+	var out := {}
+	if lan.in_match:
+		out["menu"] = UiLanFlow.word("back_menu")
+	if UiData.name_mode == "horde":
+		out["p2_leave"] = UiData.t("prompt.p2_leaves")
+	return out
+
+
 ## How a second player would join a run started with one, for the setup page's card: the pause menu's own words for player one's choice on the page.
 func _menu_join_line() -> String:
-	return UiPause._join_words({"join_way": _join_way("generic" if str(_menu_cfg.get("p1", "kb")) == "pad" else "kbd")})
+	return UiPause._join_words({"join_way": _join_way("generic" if str(_menu_cfg.get("p1", "kb")) == "pad" else "kbd")}, "prompt.setup_p2_join")
 
 
 ## The key to name for a second player joining on the keyboard: their own Light (any key of their layout joins).
@@ -6129,8 +6176,8 @@ func _inset_name(frame: Dictionary) -> String:
 
 
 func _inset_specs(local: int) -> Array:
-	if not bool(opts["show_prompts"]) or local < 0 or local >= hub.models.size():
-		return []   # hints off: no Up chip
+	if not bool(opts["show_prompts"]) or not UiData.feature("partner_swing") or local < 0 or local >= hub.models.size():
+		return []   # hints off, or no swing yet (a tap of Up would do nothing to the strip): no Up chip
 	var m: UiFighterModel = hub.models[local]
 	return UiGlyphs.group_specs(["partner_view"], m.device if m.device != "" else "kbd", m.slot, "neutral", UiHints.preset_id(m, _o()))
 

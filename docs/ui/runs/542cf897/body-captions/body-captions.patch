@@ -1,0 +1,170 @@
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index 22f0c07e..0fbb7e91 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -190,2 +190,4 @@
+     "snd_horde_spoil": "[{name}: çĥááŕĝéé ĺööšţ]",
++    "snd_wall_smash": "[Ŵááĺĺ šmáášĥ]",
++    "snd_building_hit": "[Büüííĺďííñĝ ĥíţ]",
+     "snd_off_left": "[{line} (ööff šçŕééééñ, ĺééfţ) ~]",
+diff --git a/ui/data/sound_captions.json b/ui/data/sound_captions.json
+index 7c52ae59..b991e3db 100644
+--- a/ui/data/sound_captions.json
++++ b/ui/data/sound_captions.json
+@@ -2,3 +2,3 @@
+   "schema": 1,
+-  "note": "Which of Audio's sounds get a caption when the Captions setting is on (docs/ui/sound-captions.md). A rule matches a cue by its voice class `cls` and, where one class carries several sounds, by `sound`. `word` is a key of terms.json `caption`. `priority` decides which line gives way when both are taken; `secs` is how long the line stays; `who` names the fighter nearest the sound; `side` says which side they are off the screen; `off_only` shows it only then (a rule with no `who`, such as the distant impact, reads the sound's own place against the camera instead of a fighter); `near` and `near_secs` keep a repeating beat lit instead of blinking; `replaces` takes down the same fighter's line of that id; `unless_open_line` drops it while the HUD's own open-launch line is up. `voices` maps Audio's grunt captions to words. Light and medium hits, rushes, loops and menu sounds have no caption.",
++  "note": "Which of Audio's sounds get a caption when the Captions setting is on (docs/ui/sound-captions.md). A rule matches a cue by its voice class `cls` and, where one class carries several sounds, by `sound`. `word` is a key of terms.json `caption`. `priority` decides which line gives way when both are taken; `secs` is how long the line stays; `who` names the fighter nearest the sound; `side` says which side they are off the screen; `off_only` shows it only then (a rule with no `who`, such as the distant impact, reads the sound's own place against the camera instead of a fighter); `near` and `near_secs` keep a repeating beat lit instead of blinking; `replaces` takes down the same fighter's line of that id; `unless_open_line` drops it while the HUD's own open-launch line is up. `voices` maps Audio's grunt captions to words. `events` are lines read from the sim's own events rather than a sound's class: a body that meets a building (SimMeet's `building_hit`, sent only with data/fight/meet.json on), `body_embed` when it embeds, `body_hit` for every other outcome. Light and medium hits, rushes, loops and menu sounds have no caption.",
+   "max_lines": 2,
+@@ -17,2 +17,6 @@
+   },
++  "events": {
++    "body_embed": { "word": "snd_wall_smash", "priority": 47, "secs": 0.8, "side": true, "replaces": "body_hit" },
++    "body_hit": { "word": "snd_building_hit", "priority": 34, "secs": 0.8, "side": true }
++  },
+   "rules": [
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 0827a805..c445c2ac 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -87,3 +87,3 @@
+   },
+-  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_inset_stakes": "{name}: needs you", "snd_inset_awesome": "{name}: big moment", "snd_horde_spoil": "{name}: charge lost", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
++  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_inset_stakes": "{name}: needs you", "snd_inset_awesome": "{name}: big moment", "snd_horde_spoil": "{name}: charge lost", "snd_wall_smash": "Wall smash", "snd_building_hit": "Building hit", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
+     "effort.light": "grunt", "effort.heavy": "hard grunt", "pain.head": "yelp", "pain.limb": "wince",
+diff --git a/docs/ui/sound-captions.md b/docs/ui/sound-captions.md
+index 63a19135..86d60922 100644
+--- a/docs/ui/sound-captions.md
++++ b/docs/ui/sound-captions.md
+@@ -27,6 +27,7 @@ Short lines at the bottom edge: the moment's own line lowest, then at most two s
+ | a change of target in Pile-On (Audio's change knock, class `horde.target`; with the kept target on) | New target | 28 |
+ | Pile-On's held strike spoiled by a pack blow (Audio's class `horde.spoil`, on only with `charge.enabled`; under "fully charged", over the juggle's two) | {name}: charge lost | 68 |
+ | Pile-On's juggle (on only with `juggle.enabled`, the sim sending no cue otherwise): a body slammed down; a body broken open (Audio's classes `horde.slam`, `horde.break`, ranked as Audio ranks the sounds; no name, the body is not a fighter) | Slam; Broken open | 64; 56 |
++| a body meeting a building (only with data/fight/meet.json on): it embeds; it goes through, bounces, glances off or stops | Wall smash; Building hit (with its side when off the screen; an embed takes down the hit line) | 47; 34 |
+ | every grunt Audio captions | {name}: effort, grunt, cry of pain, indignant cry, sigh, static effort, static cry, fan spinning down | 25 |
+ | a whiff | Miss | 22 |
+ 
+@@ -34,6 +35,8 @@ Charging, firing, winding up, bolts, voices and a ready form also say **(off scr
+ 
+ **No line:** light and medium hits (too many to read, and seen), rushes (constant in a fight, and seen), loops (their start is enough or the plate says it, as with IN THE BEAM), menu sounds, ambience, footsteps and surfaces, window and wall breaks, and the struggle's own lock sound (the moment's line says it). The horde's wave, rest, end, a join and the pack's arrivals, wind-ups and falls have no line either: the banner, the result card and the plates show them, or there are too many (`docs/ui/horde-ui.md`).
+ 
++The two building lines are the only ones read from the sim's events (`building_hit` with its outcome in `text`) rather than from a sound: Audio has no sound of its own for an embed yet.
++
+ Which sound gets which word is data: `ui/data/sound_captions.json`, matched on Audio's voice class and sound. A sound Audio adds has no line until it is added there. `hud_check` fails if a rule names a class or sound Audio no longer has, or a grunt caption has no word.
+ 
+ ## When lines are short of room
+diff --git a/ui/core/ui_sound_captions.gd b/ui/core/ui_sound_captions.gd
+index a9043ac9..83c2ecf5 100644
+--- a/ui/core/ui_sound_captions.gd
++++ b/ui/core/ui_sound_captions.gd
+@@ -48,6 +48,16 @@ static func rule_for(c) -> Dictionary:
+ 	return {}
+ 
+ 
++## A line read from a sim event instead of a sound (data `events`): "body_embed" or "body_hit"; {} when the data has none. Its id is its key.
++static func event_rule(key: String) -> Dictionary:
++	var r: Dictionary = (data().get("events", {}) as Dictionary).get(key, {})
++	if r.is_empty():
++		return {}
++	var out: Dictionary = r.duplicate()
++	out["id"] = key
++	return out
++
++
+ static func rule_by_id(id: String) -> Dictionary:
+ 	for r in data().get("rules", []):
+ 		if str(r.get("id", "")) == id:
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index ceb7abec..f0bbea1d 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -558,6 +558,27 @@ func refusals(list: Array) -> void:
+ 
+ func consume_all(events: Array) -> void:
+ 	hub.consume_all(events)
++	_body_captions(events)
++
++
++## Captions for a body meeting a building (SimMeet's `building_hit`, the only one that carries its outcome in `text`; a launch's, a blow's and a shot's carry none). Read from the events, not from a sound: with
++## data/fight/meet.json off there are none. "Wall smash" is an embed only; any other outcome is "Building hit" (Legal RL-462). Says which side when the place is off the screen.
++func _body_captions(events: Array) -> void:
++	hub.sounds.enabled = bool(opts["edge_captions"])
++	if not hub.sounds.enabled or hub.sim_paused or hub.intro_active:
++		return
++	for e in events:
++		if not (e is Dictionary or e is Object) or str(e.get("type")) != "building_hit":
++			continue
++		var outcome: String = str(e.get("text"))
++		if outcome == "" or outcome == "<null>":
++			continue
++		var rule: Dictionary = UiSoundCaptions.event_rule("body_embed" if outcome == "embed" else "body_hit")
++		if rule.is_empty():
++			continue
++		var at = e.get("x")
++		var side: int = _off_side_at(float(at)) if bool(rule.get("side", false)) and at != null else 0
++		hub.sounds.offer(str(rule["id"]) + ".-1", UiSoundCaptions.words(rule, "", side), rule)
+ 
+ 
+ ## The frame's sound cues from the host (Audio's AudioCues), for the Captions setting: the host hands them over before it clears them. `S` is only read, to say who made a sound.
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index a8ccfc1c..77e8600a 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -126,6 +126,7 @@ func _run() -> void:
+ 	await _split_line_rules()
+ 	await _beam_detail_rules()
+ 	await _sound_captions_rules()
++	await _body_caption_rules()
+ 	await _save_reason_rules()
+ 	await _boot_load_menu_rules()
+ 	await _plain_words_rules()
+@@ -17855,6 +17856,49 @@ func _sound_captions_rules() -> void:
+ 	UiData.set_feature("minimal_hud", false)   # as the checks around this one have it
+ 
+ 
++## Captions for a body meeting a building: read from SimMeet's `building_hit` (its outcome in `text`), so none with data/fight/meet.json off. "Wall smash" is the embed only (Legal RL-462).
++func _body_caption_rules() -> void:
++	var D: Dictionary = UiSoundCaptions.data()
++	var words_ok: bool = not UiSoundCaptions.event_rule("body_embed").is_empty() and not UiSoundCaptions.event_rule("body_hit").is_empty()
++	for k in (D.get("events", {}) as Dictionary).keys():
++		words_ok = words_ok and UiData.has_term("caption." + str(D["events"][k]["word"]))
++	_ok(words_ok, "building captions: both lines are in the data, with words")
++	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
++	root.add_child(hud)
++	await process_frame
++	var ev := func(text: String, x: float = 0.0) -> SimState.FxEvent:
++		var e := SimState.FxEvent.new()
++		e.type = "building_hit"
++		e.text = text
++		e.x = x
++		return e
++	var said := func(list: Array) -> Array:
++		hud.hub.sounds.clear()
++		hud.consume_all(list)
++		return Array(hud.hub.sounds.texts())
++	hud.set_option("edge_captions", false)
++	var off: Array = said.call([ev.call("embed")])
++	hud.set_option("edge_captions", true)
++	var launch: Array = said.call([ev.call("")])   # a launch's, a blow's or a shot's building_hit carries no outcome in `text`
++	_ok(off.is_empty() and launch.is_empty(), "building captions: none with Captions off, and none for a building hit that is not a meeting (%s, %s)" % [str(off), str(launch)])
++	var got: Array = []
++	for o in ["glance", "through", "bounce", "stop"]:
++		got.append_array(said.call([ev.call(o)]))
++	_ok(got == ["Building hit", "Building hit", "Building hit", "Building hit"], "building captions: a glance, a through, a bounce and a stop each say Building hit (%s)" % str(got))
++	var embed: Array = said.call([ev.call("through"), ev.call("embed")])
++	_ok(embed == ["Wall smash"], "building captions: an embed says Wall smash and takes the hit line down, and only an embed says it (%s)" % str(embed))
++	hud.strip_fn = func() -> Dictionary: return {"cam_x": 0.0, "cam_w": 1000.0}
++	var far: Array = said.call([ev.call("embed", -900.0)])
++	_ok(far == ["Wall smash (off screen, left)"], "building captions: a meeting off the screen says which side (%s)" % str(far))
++	hud.hub.sim_paused = true
++	var held: Array = said.call([ev.call("embed")])
++	hud.hub.sim_paused = false
++	_ok(held.is_empty(), "building captions: nothing new while the game is held")
++	hud.set_option("edge_captions", false)
++	hud.queue_free()
++	await process_frame
++
++
+ class _SndWorld:
+ 	var fighters: Array = []
+ 

@@ -1,0 +1,34 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 404e6fff..9119b145 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -1411,7 +1411,7 @@ func _paint_overmap(ci: CanvasItem) -> void:
+ func _over_place(spots: Array) -> int:
+ 	var bodies: Array = []
+ 	if anchor_fn.is_valid():
+-		for i in range(hub.models.size()):
++		for i in range(mini(2, hub.models.size())):   # the players' own: the host takes the number for one of its two panes, so asking for a Pile-On's enemies read past Camera's arrays, an error every frame
+ 			bodies.append(UiHints.body_box(anchor_fn.call(i), layout.vp))
+ 	var best: int = UiPlanetMap.over_pick(spots, bodies, _over_spot)
+ 	if _over_spot == -2:
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 37f70757..b9980884 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -832,6 +832,16 @@ func _planet_map_over_rules() -> void:
+ 	var redraws: int = hud._l_overmap.redraws
+ 	await run.call(20, 0.0)
+ 	_ok(hud._l_overmap.redraws == redraws, "flight map: once in, it is not redrawn")
++	# A Pile-On's hub holds the pack too; the host's anchor answers for the two players only (GB-033).
++	hud.hub.models.append(hud.hub.models[1])   # a third body (a set-up model again, so the HUD can tick it)
++	var asked := {}
++	hud.anchor_fn = func(slot):
++		asked[slot] = true
++		return {"pos": Vector2(-999.0, -999.0), "h": 80.0, "visible": true}
++	await run.call(80, 0.0)
++	hud.hub.models.pop_back()
++	_ok(up.call() and asked.has(0) and asked.keys().all(func(k): return int(k) < 2), "flight map: the card asks where the players' bodies are and no other body's (asked %s)" % str(asked.keys()))
++	hud.anchor_fn = func(_slot): return {"pos": Vector2(-999.0, -999.0), "h": 80.0, "visible": true}
+ 	hud.set_option("planet_map", "off")
+ 	await run.call(2, 0.0)
+ 	var opt_off: bool = down.call()

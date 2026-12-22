@@ -7,6 +7,7 @@ extends RefCounted
 
 const CODE_LETTERS := "ACDEFHJKMNPRTVWX"   # Netcode's join-code letters (net/discovery.gd LETTERS; hud_check holds the two equal): only these can be typed
 const CODE_LEN := 4
+const FRIEND_BUILT := 75           # a friend's build seen this far and then no percent: built, and their notice is up
 const ONLINE_CARDS: Array = ["onpaste", "onmaking", "onhost", "onreply", "onconnect"]   # play over the internet (docs/ui/online-cards.md)
 const SAVE_REASONS: Array = ["version", "files", "world", "slow", "lost"]   # the "Couldn't start" cards carry Save a report (RL-343)
 const MAY_START: Array = ["waiting", "ready", "getting", "calling", "starting", "warning", "onmaking", "onhost", "onreply", "onconnect"]   # the cards a match can begin from
@@ -26,6 +27,7 @@ var report_line: String = ""     # after Save a report: what happened
 var building: bool = false
 var progress: int = -1           # this PC's own build of the match so far, a percent (Netcode's "progress"), or -1: the waiting and building cards say it
 var friend_building: int = -1    # the friend's PC's build so far, a percent (Netcode's "building" on host_ready), or -1: the friend-is-here card says it
+var friend_far: int = -1         # the furthest it has been: past FRIEND_BUILT, a card with no percent means the friend is reading the notice
 var in_match: bool = false       # a network match is on this screen (until leave)
 var over: String = ""            # on the match-over card: "", "waiting" (this PC pressed Play again), "wants" (the friend did), "left"
 var gone: bool = false           # the friend is gone: the computer plays their side
@@ -49,6 +51,7 @@ func reset() -> void:
 	building = false
 	progress = -1
 	friend_building = -1
+	friend_far = -1
 	in_match = false
 	over = ""
 	gone = false
@@ -91,9 +94,22 @@ static func grouped(code_text: String) -> String:
 	return " ".join(out)
 
 
-## The words for a paste that was not taken (Netcode's paste_why()); "" when it was.
-static func refusal(why: String) -> String:
+## The words for a paste that was not taken (Netcode's paste_why()); "" when it was. On the host's card the wrong kind is a friend who chose Host too.
+static func refusal(why: String, on_host: bool = false) -> String:
+	if why == "code_kind" and on_host:
+		return word("online_why_host_code")
 	return "" if why == "" else word("online_why_" + (why if ["code_kind", "version", "code_old"].has(why) else "code_bad"))
+
+
+## Whether a pasted text is this code (spaces, dashes and line breaks aside): the host's own, still on the clipboard after Copy.
+static func same_code(text: String, mine: String) -> bool:
+	return mine != "" and _squash(text) == _squash(mine)
+
+
+static func _squash(t: String) -> String:
+	for c in [" ", "\n", "\r", "\t", "-"]:
+		t = t.replace(c, "")
+	return t.to_upper()
 
 
 ## A failure or end line in the words of this way of playing: online says "computer", since the friend may be on a Mac.
@@ -132,7 +148,7 @@ func view() -> Dictionary:
 			if UiData.feature("aura_pick"):
 				rows.append({"id": "aura", "label": UiData.fmt("prompt.aura_tile", {"look": UiAura.label(UiAura.mine())}), "enabled": true})
 			rows.append(back)
-			lines = [{"t": word("online_privacy"), "dim": false}]
+			lines = [{"t": word("online_privacy"), "dim": false}, {"t": word("online_roles"), "dim": false}]
 		"onpaste":
 			rows = [{"id": "paste", "label": word("online_paste"), "enabled": true}] + cancel
 			lines = [{"t": word("online_paste_ask"), "dim": false}]
@@ -157,7 +173,8 @@ func view() -> Dictionary:
 			lines.append({"t": word("pick_hint"), "dim": true, "after": true})
 		"ready":
 			rows = cancel
-			lines = [{"t": word("here") if friend_building < 0 else word("friend_building").replace("{p}", str(friend_building)), "dim": false}]
+			var there: String = word("friend_reading") if friend_far >= FRIEND_BUILT else word("here")
+			lines = [{"t": there if friend_building < 0 else word("friend_building").replace("{p}", str(friend_building)), "dim": false}]
 		"starting":
 			lines = [{"t": word("starting"), "dim": false}]
 		"looking":
@@ -354,6 +371,7 @@ func take(d: Dictionary) -> bool:
 			code = ""
 			paste_line = ""
 		"host_waiting":
+			friend_far = -1   # nobody is on the line: a new friend builds afresh
 			if online:
 				return true   # the online host's card stays as it is while its match builds
 			card = "waiting"
@@ -363,6 +381,7 @@ func take(d: Dictionary) -> bool:
 			card = "ready"
 			code = ""
 			friend_building = int(d.get("building", -1))
+			friend_far = maxi(friend_far, friend_building)
 		"join_looking":
 			games = (d.get("games", []) as Array).duplicate(true)
 			if card != "code":

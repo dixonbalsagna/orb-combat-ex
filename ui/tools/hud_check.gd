@@ -126,6 +126,7 @@ func _run() -> void:
 	await _split_line_rules()
 	await _beam_detail_rules()
 	await _sound_captions_rules()
+	await _body_caption_rules()
 	await _save_reason_rules()
 	await _boot_load_menu_rules()
 	await _plain_words_rules()
@@ -831,6 +832,16 @@ func _planet_map_over_rules() -> void:
 	var redraws: int = hud._l_overmap.redraws
 	await run.call(20, 0.0)
 	_ok(hud._l_overmap.redraws == redraws, "flight map: once in, it is not redrawn")
+	# A Pile-On's hub holds the pack too; the host's anchor answers for the two players only (GB-033).
+	hud.hub.models.append(hud.hub.models[1])   # a third body (a set-up model again, so the HUD can tick it)
+	var asked := {}
+	hud.anchor_fn = func(slot):
+		asked[slot] = true
+		return {"pos": Vector2(-999.0, -999.0), "h": 80.0, "visible": true}
+	await run.call(80, 0.0)
+	hud.hub.models.pop_back()
+	_ok(up.call() and asked.has(0) and asked.keys().all(func(k): return int(k) < 2), "flight map: the card asks where the players' bodies are and no other body's (asked %s)" % str(asked.keys()))
+	hud.anchor_fn = func(_slot): return {"pos": Vector2(-999.0, -999.0), "h": 80.0, "visible": true}
 	hud.set_option("planet_map", "off")
 	await run.call(2, 0.0)
 	var opt_off: bool = down.call()
@@ -2287,7 +2298,7 @@ func _horde_ui_rules() -> void:
 	hud._menu_press({"row": "players", "kind": "radio", "value": "1"})
 	var one_card: Dictionary = hud.menu_plan()
 	var note: String = " ".join(one_card.get("note_lines", PackedStringArray()) as PackedStringArray) if one_card.has("note_lines") else str(one_card.get("note_text", ""))
-	_ok((one_card["rows"] as Array).has("f2") and note == UiData.t("prompt.pause_p2_join_pad") and not note.contains(UiData.t("prompt.no_mirror")) and not str((one_card["kv"] as Array).back()[1]).contains(UiData.t("prompt.rail_the_computer")), "horde: with one player the card says how a second joins, and nothing about two of the same fighter ('%s')" % note)
+	_ok((one_card["rows"] as Array).has("f2") and note == UiData.t("prompt.setup_p2_join_pad") and not note.contains(UiData.t("prompt.no_mirror")) and not str((one_card["kv"] as Array).back()[1]).contains(UiData.t("prompt.rail_the_computer")), "horde: with one player the card says how a second joins, and nothing about two of the same fighter ('%s')" % note)
 	hud._menu_press({"row": "players", "kind": "radio", "value": "2"})
 	_ok(clicked_one and clicked_two and lefts.has(UiMenu.word("p2")) and lefts.has(UiData.t("prompt.rail_against")) and not str(kv2.back()[1]).contains(UiMenu.word("p2")), "horde: a click sets it too, and the card lists player two as a player and the level under Against (%s)" % str(kv2))
 	hud._menu_focus = hud._menu_rows().find("ai")
@@ -2974,7 +2985,7 @@ func _partner_inset_rules() -> void:
 	var sw: Dictionary = SimInputData.timing.get("switches", {})
 	var view_before = sw.get("partnerView", false)
 	var restore := func() -> void:
-		for k in ["partner_inset", "forms_live"]:
+		for k in ["partner_inset", "partner_swing", "forms_live"]:
 			UiData.set_feature(k, held.get(k))
 		UiData.set_name_mode(name_before)
 		UiSettings.partner_here = here_before
@@ -3099,9 +3110,14 @@ func _partner_inset_rules() -> void:
 	SimInputData.timing["switches"] = sw
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()
+	UiData.set_feature("partner_swing", false)
+	hud.set_option("show_prompts", true)
+	var no_swing: bool = hud._inset_specs(0).is_empty()
+	UiData.set_feature("partner_swing", true)
 	hud.set_option("show_prompts", false)
 	var off_hints: bool = hud._inset_specs(0).is_empty()
 	hud.set_option("show_prompts", true)
+	_ok(no_swing, "partner inset: until the swing is built there is no Up chip")
 	var m0: UiFighterModel = hud.hub.models[0]
 	var want: Array = UiGlyphs.group_specs(["partner_view"], m0.device if m0.device != "" else "kbd", 0, "neutral", UiHints.preset_id(m0, hud._o()))
 	_ok(off_hints and hud._inset_specs(0) == want, "partner inset: the Up chip shows the player's own binding, and not with hints off")
@@ -3121,6 +3137,17 @@ func _partner_inset_rules() -> void:
 	UiSettings.partner_here = true
 	var l_on: bool = line_in.call()
 	_ok(not l_off and not l_alone and l_on, "partner inset: How to play has the Up line only with Camera's switch on and a partner (%s %s %s)" % [str(l_off), str(l_alone), str(l_on)])
+	var said := func() -> String:
+		var pl: Dictionary = UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "arena")
+		var out := ""
+		for rec in pl["items"]:
+			if str((rec["item"] as Dictionary).get("action", "")) == "partner_view":
+				out += " ".join(rec.get("lines", PackedStringArray()))
+		return out
+	var with_swing: String = said.call()
+	UiData.set_feature("partner_swing", false)
+	var without: String = said.call()
+	_ok(with_swing.contains("swing toward them") and without.contains("do something big") and not without.contains("swing"), "partner inset: How to play promises the swing only when it is built")
 	hud.queue_free()
 	await process_frame
 	restore.call()
@@ -3170,7 +3197,7 @@ func _online_rules() -> void:
 	var law: String = FileAccess.get_file_as_string("res://docs/legal/online-play-terms.md")
 	var privacy: String = UiLanFlow.word("online_privacy")
 	var p0: Dictionary = hud.menu_plan()
-	_ok(hud.lan.card == "on0" and hud._menu_rows() == ["host", "join", "back"] and link.calls.is_empty() and words.call(hud).contains(privacy) and (law == "" or law.contains("> " + privacy)) and str(hud.lan.view()["title"]) == "Play online" and UiData.rf_net_lock and bool(hud.opts["reduce_flashing"]) and bool(p0["fits"]), "online: its first card shows Legal's privacy lines word for word over Host and Join, with Reduce flashing held on and nothing asked of the link")
+	_ok(hud.lan.card == "on0" and hud._menu_rows() == ["host", "join", "back"] and link.calls.is_empty() and words.call(hud).contains(privacy) and words.call(hud).contains("The other chooses Join a match") and (law == "" or law.contains("> " + privacy)) and str(hud.lan.view()["title"]) == "Play online" and UiData.rf_net_lock and bool(hud.opts["reduce_flashing"]) and bool(p0["fits"]), "online: its first card shows Legal's privacy lines word for word over Host and Join, with Reduce flashing held on and nothing asked of the link")
 	# Host.
 	_lan_row(hud, "host")
 	var setup: bool = hud._menu_page == UiMenu.PAGE_SETUP
@@ -3190,7 +3217,12 @@ func _online_rules() -> void:
 	for why in ["code_bad", "code_kind", "version", "code_old"]:
 		link.why = why
 		_lan_row(hud, "paste")
-		refused = refused and hud.lan.card == "onhost" and words.call(hud).contains(UiLanFlow.refusal(why)) and UiLanFlow.refusal(why) != ""
+		refused = refused and hud.lan.card == "onhost" and words.call(hud).contains(UiLanFlow.refusal(why, true)) and UiLanFlow.refusal(why) != ""
+	var both_host: bool = UiLanFlow.refusal("code_kind", true).contains("Join a match") and UiLanFlow.refusal("code_kind") != UiLanFlow.refusal("code_kind", true)
+	clip["text"] = " " + groups.replace(" ", "\n") + " "
+	var before_own: int = link.count("reply")
+	_lan_row(hud, "paste")
+	_ok(both_host and link.count("reply") == before_own and hud.lan.card == "onhost" and words.call(hud).contains("your own code") and UiLanFlow.same_code(made, made) and not UiLanFlow.same_code("", "") and not UiLanFlow.same_code("not a code", made), "online: a host who pastes their own code (still on the clipboard from Copy) is told so and nothing is asked of the link; a code from a friend who chose Host too says to Join")
 	clip["text"] = "  THE-REPLY \n"
 	var ev := InputEventKey.new()
 	ev.keycode = KEY_V
@@ -3202,9 +3234,38 @@ func _online_rules() -> void:
 	var connecting: bool = hud.lan.card == "onconnect" and hud.lan.code == ""
 	hud.net_state({"state": "failed", "reason": "no_route"})
 	var fail: String = words.call(hud)
+	hud.lan.card = "onconnect"
+	hud.net_state({"state": "host_ready"})
+	var fresh: bool = words.call(hud).contains(UiLanFlow.word("here"))
+	hud.net_state({"state": "host_ready", "building": 40})
+	hud.net_state({"state": "host_ready"})
+	var early: bool = words.call(hud).contains(UiLanFlow.word("here"))
+	hud.net_state({"state": "host_ready", "building": 90})
+	var mid: bool = words.call(hud).contains("90%")
+	hud.net_state({"state": "host_ready"})
+	_ok(fresh and early and mid and words.call(hud).contains("Waiting for them to press start"), "online: once a friend's build was nearly done and no percent comes, the host is told it waits for their Start, not before")
+	hud.lan.card = "failed"
 	_ok(connecting and fail.contains("friend's computer") and fail.contains("send the codes right away") and fail.contains("may be blocking it") and fail.contains("Play over a network") and not fail.contains("PC"), "online: connecting, then a failure in its own words, naming the home network's way where the copy has it (%s)" % fail)
 	_lan_row(hud, "back")
 	_ok(hud.lan.card == "on0" and hud.lan.online, "online: Back from a failure is the first online card again")
+	# Back on the loading screen while the host's match builds.
+	_lan_row(hud, "host")
+	_lan_row(hud, "start")
+	hud.net_state({"state": "online_host_code", "code": made})
+	hud.show_loading("ring", 0.3)
+	var cancels: int = link.count("cancel")
+	var backs: Array = []
+	var on_back := func() -> void:
+		backs.append(true)
+		hud.hide_loading()
+		hud.show_start_menu(false)   # what the game does
+	hud.loading_back_requested.connect(on_back)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	hud._unhandled_input(esc)
+	hud.loading_back_requested.disconnect(on_back)
+	_ok(backs.size() == 1 and link.count("cancel") == cancels + 1 and hud.lan.card == "on0" and hud.lan.online and hud.lan.code == "" and UiData.rf_net_lock, "online: Back on the loading screen while the match builds cancels the link too and returns to the first card")
 	# Join.
 	_lan_row(hud, "join")
 	var box: bool = hud.lan.card == "onpaste" and hud._menu_rows() == ["paste", "cancel"] and link.calls.back() == ["find", {"online": true}]
@@ -3224,6 +3285,25 @@ func _online_rules() -> void:
 	var left: int = link.count("leave")
 	_lan_row(hud, "back")
 	_ok(hud._menu_page != "lan" and link.count("leave") == left + 1 and not UiData.rf_net_lock and hud.lan.code == "", "online: leaving the screens closes it all and gives Reduce flashing back")
+	# The longest online cards still fit, from a small window to a large one.
+	var tight: Array = []
+	for size in [Vector2(854, 480), Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080), Vector2(3840, 2160)]:
+		var h: UiHud = await _lan_hud(size)
+		h.lan_link = _OnlineLink.new()
+		h.show_start_menu(false)
+		h._lan_open(true)
+		if not bool(h.menu_plan()["fits"]):
+			tight.append("%dx%d first" % [int(size.x), int(size.y)])
+		h.lan.card = "onhost"
+		h.lan.code = made
+		h.lan.paste_line = UiLanFlow.word("online_why_own")
+		h._menu_go("lan", 0)
+		if not bool(h.menu_plan()["fits"]):
+			tight.append("%dx%d code" % [int(size.x), int(size.y)])
+		h._lan_leave()
+		h.queue_free()
+		await process_frame
+	_ok(tight.is_empty(), "online: the first card and the host's code card with its longest line fit at every size (%s)" % ", ".join(tight))
 	# The end of a match and the other failures say "computer".
 	hud.lan.online = true
 	var pcs: Array = []
@@ -3363,6 +3443,10 @@ func _lan_card_rules() -> void:
 		hud.advance(1.0 / 60.0)
 	var gone_passes: bool = me.teach_left <= 0.0 and hud.hub.model(0).net_tag == UiData.t("state.ai")
 	_ok(silent and back and paused_line and paused_card and gone and gone_passes, "lan match: waiting and paused lines stay while the link says so; no New match on the pause card; a friend who left says so for 6 s and their plate turns CPU (%s %s %s %s %s %s)" % [str(silent), str(back), str(paused_line), str(paused_card), str(gone), str(gone_passes)])
+	hud.show_pause_menu()
+	var gone_card: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("start a new game") and hud._pm_ids().has("menu")
+	hud.pause_menu_choose("resume")
+	_ok(gone_card, "lan match: with the friend gone, the pause card says how to play together again")
 	# Match over: Play again needs both.
 	hud.net_state({"state": "starting"})
 	hud.show_pause_menu(true)
@@ -4435,8 +4519,8 @@ func _keyboard_words_rules() -> void:
 	var od: Dictionary = UiData.options()
 	_ok(str(od["struggle_push_p2"]["help"]) == str(od["struggle_push"]["help"]).replace("How you push", "How player two pushes").replace("Player one's; player two's is the next row.", "Player one's is the row above.") and str(od["struggle_push_p2"]["help"]).begins_with("How player two pushes in a beam struggle") and str(od["brace_style_p2"]["help"]) == str(od["brace_style"]["help"]) + " Player one's is the row above.", "keyboard words: on a controller player two's rows say what player one's say, naming player two and ending 'the row above'")
 	# The controller's words are the ones they were.
-	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: press any button to join", "keyboard words: the controller's teaching lines are unchanged")
-	_ok(UiPause._join_term({"join_way": ["key", ""]}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T where T works (_join_way_rules: which way is which)")
+	_ok(UiData.t("prompt.teach_fire_back") == "RB + right stick: fire back" and UiData.t("prompt.teach_beam") == "Hold right stick: beam. Let go to fire." and UiData.t("prompt.cap_open") == "Open: press B" and UiData.t("prompt.pause_p2_join") == "Player two: resume, then press any button to join", "keyboard words: the controller's teaching lines are unchanged")
+	_ok(UiPause._join_term({"join_way": ["key", ""]}) == "prompt.pause_p2_join_key" and UiData.t("prompt.pause_p2_join_key") == "Player two: resume, then press T to join" and UiPause._join_term({}) == "prompt.pause_p2_join", "keyboard words: the pause menu's join line names T where T works (_join_way_rules: which way is which)")
 	var kbd_how: String = _kw_howto_text("kbd", "kb-solo")
 	var pad_how: String = _kw_howto_text("xbox", "arena")
 	_ok(kbd_how.contains("Hold Shift, Q, Space or E to change stance.") and not kbd_how.contains("shoulder button"), "keyboard words: How to play names the keys that change stance for a keyboard")
@@ -15048,6 +15132,17 @@ func _two_player_rules() -> void:
 	_ok(hud.join_note() == "left" and hud.hub.model(0).you_label == "YOU" and hud._l_hints[1].sig == null, "two players: handed back, a \"P2 handed back to the AI\" note shows, the badges go back to YOU and player two's legend goes")
 	hud.show_join_note("joined")
 	_ok(hud.join_note() == "joined", "two players: the host can raise the note itself (Controls' input_note)")
+	# In a Pile-On nobody takes over when player two goes: the note and the pause card's button say they left.
+	var mode_before: String = UiData.name_mode
+	UiData.set_name_mode("")
+	var one_left: String = UiJoin.words("left", 0, "pad", "")
+	UiData.set_name_mode("horde")
+	var pile_left: String = UiJoin.words("left", 0, "pad", "")
+	var pile_btn: String = str(hud._pm_relabel().get("p2_leave", ""))
+	UiData.set_name_mode("")
+	var one_btn: bool = hud._pm_relabel().has("p2_leave")
+	UiData.set_name_mode(mode_before)
+	_ok(one_left == "P2 handed back to the computer" and pile_left == "P2 left" and pile_btn == "Player two leaves" and not one_btn, "two players: in a Pile-On the note says P2 left and the pause card's button Player two leaves, with no computer (%s / %s)" % [pile_left, pile_btn])
 	# Each player's own legend: one on the keyboard, one on a pad.
 	hud.hub.model(1).ai = false
 	hud.hub.model(0).device = "kbd"
@@ -17855,6 +17950,49 @@ func _sound_captions_rules() -> void:
 	UiData.set_feature("minimal_hud", false)   # as the checks around this one have it
 
 
+## Captions for a body meeting a building: read from SimMeet's `building_hit` (its outcome in `text`), so none with data/fight/meet.json off. "Wall smash" is the embed only (Legal RL-462).
+func _body_caption_rules() -> void:
+	var D: Dictionary = UiSoundCaptions.data()
+	var words_ok: bool = not UiSoundCaptions.event_rule("body_embed").is_empty() and not UiSoundCaptions.event_rule("body_hit").is_empty()
+	for k in (D.get("events", {}) as Dictionary).keys():
+		words_ok = words_ok and UiData.has_term("caption." + str(D["events"][k]["word"]))
+	_ok(words_ok, "building captions: both lines are in the data, with words")
+	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
+	root.add_child(hud)
+	await process_frame
+	var ev := func(text: String, x: float = 0.0) -> SimState.FxEvent:
+		var e := SimState.FxEvent.new()
+		e.type = "building_hit"
+		e.text = text
+		e.x = x
+		return e
+	var said := func(list: Array) -> Array:
+		hud.hub.sounds.clear()
+		hud.consume_all(list)
+		return Array(hud.hub.sounds.texts())
+	hud.set_option("edge_captions", false)
+	var off: Array = said.call([ev.call("embed")])
+	hud.set_option("edge_captions", true)
+	var launch: Array = said.call([ev.call("")])   # a launch's, a blow's or a shot's building_hit carries no outcome in `text`
+	_ok(off.is_empty() and launch.is_empty(), "building captions: none with Captions off, and none for a building hit that is not a meeting (%s, %s)" % [str(off), str(launch)])
+	var got: Array = []
+	for o in ["glance", "through", "bounce", "stop"]:
+		got.append_array(said.call([ev.call(o)]))
+	_ok(got == ["Building hit", "Building hit", "Building hit", "Building hit"], "building captions: a glance, a through, a bounce and a stop each say Building hit (%s)" % str(got))
+	var embed: Array = said.call([ev.call("through"), ev.call("embed")])
+	_ok(embed == ["Wall smash"], "building captions: an embed says Wall smash and takes the hit line down, and only an embed says it (%s)" % str(embed))
+	hud.strip_fn = func() -> Dictionary: return {"cam_x": 0.0, "cam_w": 1000.0}
+	var far: Array = said.call([ev.call("embed", -900.0)])
+	_ok(far == ["Wall smash (off screen, left)"], "building captions: a meeting off the screen says which side (%s)" % str(far))
+	hud.hub.sim_paused = true
+	var held: Array = said.call([ev.call("embed")])
+	hud.hub.sim_paused = false
+	_ok(held.is_empty(), "building captions: nothing new while the game is held")
+	hud.set_option("edge_captions", false)
+	hud.queue_free()
+	await process_frame
+
+
 class _SndWorld:
 	var fighters: Array = []
 
@@ -19052,10 +19190,10 @@ func _join_way_rules() -> void:
 	var t_words := ["P2: press T to join", "P2: T to join", "P2: press T"]
 	var cases := [
 		# player one's device, controllers plugged in, the prompt's words, the pause menu's line
-		["kbd", 0, pad_words, "Player two: press any button on a controller to join"],
-		["kbd", 1, pad_words, "Player two: press any button on a controller to join"],
-		["xbox", 1, board_words, "Player two: press J on the keyboard to join"],
-		["xbox", 2, any_words, "Player two: press any button to join"],
+		["kbd", 0, pad_words, "Player two: resume, then press any button on a controller to join"],
+		["kbd", 1, pad_words, "Player two: resume, then press any button on a controller to join"],
+		["xbox", 1, board_words, "Player two: resume, then press J on the keyboard to join"],
+		["xbox", 2, any_words, "Player two: resume, then press any button to join"],
 	]
 	for dev_keys in [false, true]:
 		hud.join_dev_keys = dev_keys
@@ -19066,7 +19204,7 @@ func _join_way_rules() -> void:
 			hud.advance(1.0 / 60.0)
 			var t_works: bool = dev_keys and str(c[0]) == "kbd" and int(c[1]) == 0
 			var want: Array = t_words if t_works else c[2]
-			var want_p: String = "Player two: press T to join" if t_works else str(c[3])
+			var want_p: String = "Player two: resume, then press T to join" if t_works else str(c[3])
 			var on_screen: String = str(hud._join_plan()["text"])
 			hud.show_pause_menu()
 			var line: String = " ".join(hud.pause_menu_plan()["join_lines"] as PackedStringArray)

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "note": "Which of Audio's sounds get a caption when the Captions setting is on (docs/ui/sound-captions.md). A rule matches a cue by its voice class `cls` and, where one class carries several sounds, by `sound`. `word` is a key of terms.json `caption`. `priority` decides which line gives way when both are taken; `secs` is how long the line stays; `who` names the fighter nearest the sound; `side` says which side they are off the screen; `off_only` shows it only then (a rule with no `who`, such as the distant impact, reads the sound's own place against the camera instead of a fighter); `near` and `near_secs` keep a repeating beat lit instead of blinking; `replaces` takes down the same fighter's line of that id; `unless_open_line` drops it while the HUD's own open-launch line is up. `voices` maps Audio's grunt captions to words. Light and medium hits, rushes, loops and menu sounds have no caption.",
+  "note": "Which of Audio's sounds get a caption when the Captions setting is on (docs/ui/sound-captions.md). A rule matches a cue by its voice class `cls` and, where one class carries several sounds, by `sound`. `word` is a key of terms.json `caption`. `priority` decides which line gives way when both are taken; `secs` is how long the line stays; `who` names the fighter nearest the sound; `side` says which side they are off the screen; `off_only` shows it only then (a rule with no `who`, such as the distant impact, reads the sound's own place against the camera instead of a fighter); `near` and `near_secs` keep a repeating beat lit instead of blinking; `replaces` takes down the same fighter's line of that id; `unless_open_line` drops it while the HUD's own open-launch line is up. `voices` maps Audio's grunt captions to words. `events` are lines read from the sim's own events rather than a sound's class: a body that meets a building (SimMeet's `building_hit`, sent only with data/fight/meet.json on), `body_embed` when it embeds, `body_hit` for every other outcome. Light and medium hits, rushes, loops and menu sounds have no caption.",
   "max_lines": 2,
   "rest_secs": 0.5,
   "urgent": 88,
@@ -14,6 +14,10 @@
     "[static effort]": "snd_static_effort",
     "[static cry]": "snd_static_cry",
     "[fan spinning down]": "snd_fan"
+  },
+  "events": {
+    "body_embed": { "word": "snd_wall_smash", "priority": 47, "secs": 0.8, "side": true, "replaces": "body_hit" },
+    "body_hit": { "word": "snd_building_hit", "priority": 34, "secs": 0.8, "side": true }
   },
   "rules": [
     { "id": "ko", "cls": "moment.ko", "word": "snd_ko", "priority": 100, "secs": 2.5 },
