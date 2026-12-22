@@ -29,7 +29,9 @@
   "tumble": {
     "brakeMul": 0.6,
     "maxSeconds": 1.2,
-    "cappedTail": 0.3
+    "cappedTail": 0.3,
+    "endBelow": 0,
+    "holdSeconds": 3.0
   },
   "settle": {"enabled": true, "perTier": [0, 0, 1, 1], "maxContacts": 3, "_note": "Orb, first play: a launched body that hits the ground digs or stops at the power it has. Over the journey's bounces and contacts above when on: perTier, the ground bounces a send may take; maxContacts, then it skids or tumbles out, and water's skims are still their own."},
   "journey": {

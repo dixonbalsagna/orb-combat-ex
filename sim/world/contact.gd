@@ -36,6 +36,8 @@ static var K_MAXC_POWER: int = 3   # contact.json power.maxContacts: the ground 
 static var K_MAXT: int = 240
 static var K_TUMT: int = 72
 static var K_TAILT: int = 18
+static var K_ENDBELOW: float = INF     # tumble.endBelow: a time limit ends a body only under this speed (nothing goes down fast without hitting something); 0 in data: off, it ends at any speed
+static var K_HOLDT: int = 180          # tumble.holdSeconds past journey.maxSeconds: after that the limits end it at any speed (the bound on a long downhill)
 static var K_TUMBRAKE: float = 2.0
 static var K_WALL: float = 0.8
 static var K_STOP: float = 60.0
@@ -210,6 +212,28 @@ static func _load() -> void:
 		_cache()
 
 
+static var _slideWas: float = -1.0   # tumble.endBelow as the data had it before setSlideOut turned it on; -1: not turned on by it
+
+
+## The slide-out switch (tumble.endBelow) on at `under` u/s in this process, as in a build whose file says so, or back to what the data had (the network checks'
+## trial setup calls it): the data, which dataHash folds in, and the number the step reads.
+static func setSlideOut(on: bool, under: float = 900.0) -> void:
+	if not _loaded:
+		_load()
+	if not _errors.is_empty():
+		return
+	var now: float = float(_d.tumble.endBelow)
+	var v: float = under
+	if on:
+		if _slideWas < 0.0:
+			_slideWas = now
+	else:
+		v = _slideWas if _slideWas >= 0.0 else now
+		_slideWas = -1.0
+	_d.tumble.endBelow = v
+	K_ENDBELOW = v if v > 0.0 else INF
+
+
 ## The numbers of the data file as typed statics, read each tick (a dictionary lookup per number is too slow in a hot step).
 static func _cache() -> void:
 	var D: Dictionary = _d
@@ -226,6 +250,8 @@ static func _cache() -> void:
 	K_MAXT = _ticks(float(D.journey.maxSeconds))
 	K_TUMT = _ticks(float(D.tumble.maxSeconds))
 	K_TAILT = _ticks(float(D.tumble.cappedTail))
+	K_ENDBELOW = float(D.tumble.endBelow) if float(D.tumble.endBelow) > 0.0 else INF
+	K_HOLDT = _ticks(float(D.tumble.holdSeconds))
 	K_TUMBRAKE = float(D.tumble.brakeMul)
 	K_WALL = float(D.leave.wall)
 	K_STOP = float(D.leave.stop)
@@ -812,13 +838,14 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 			b.done = true
 			b.end = "slam"
 		return
-	var tumbleOnly: bool = bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or forceTumble
+	var tailNow: bool = forceTumble and (absf(vt) / q < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT)   # past the caps a fast body slides on (no bounce); its tail starts once it is slow (stepContact)
+	var tumbleOnly: bool = bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or tailNow
 	var dir: float = 1.0 if vt >= 0.0 else -1.0
 	if absf(vt) < 1.0e-6:
 		dir = 1.0 if b.vx >= 0.0 else -1.0
 	if not tumbleOnly:
 		var cap: int = _bounceCap(S, b)
-		if sin2 >= K_SKID2 and int(b.bounces) < cap:
+		if sin2 >= K_SKID2 and int(b.bounces) < cap and not forceTumble:
 			# a bounce: the normal part is reflected with the bounce's keep, the tangent part keeps its share
 			var e: float = float(K_VKEEP[mini(int(b.bounces), K_VKEEP.size() - 1)]) * _gv(S, 2, b.x)
 			var vn2: float = -e * vn
@@ -840,7 +867,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 	else:
 		b.mode = TUMBLE
 		b.tumbleT = 0
-		if forceTumble:
+		if tailNow:
 			b.tumbleT = maxi(0, K_TUMT - K_TAILT)
 			b.capped = true
 	b.dir = dir
@@ -954,15 +981,16 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		b.mode = TUMBLE
 		b.tumbleT = 0
 		b.spin = _spinFor(b, dir * vN2)
+	var mayEnd: bool = vN2 < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT
 	if b.mode == TUMBLE:
 		b.tumbleT += 1
-		if b.tumbleT >= K_TUMT:
+		if b.tumbleT >= K_TUMT and mayEnd:
 			b.done = true
 			b.end = "tumble"
 	if vN2 <= K_STOP and not b.done:
 		b.done = true
 		b.end = "stop"
-	if not b.done and capNow and not b.capped:
+	if not b.done and capNow and not b.capped and mayEnd:
 		b.capped = true
 		b.mode = TUMBLE
 		b.tumbleT = maxi(maxi(b.tumbleT, 0), K_TUMT - K_TAILT)

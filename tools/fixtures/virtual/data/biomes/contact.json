@@ -38,7 +38,9 @@
   "tumble": {
     "brakeMul": 2,
     "maxSeconds": 1.2,
-    "cappedTail": 0.3
+    "cappedTail": 0.3,
+    "endBelow": 0,
+    "holdSeconds": 3
   },
   "journey": {
     "maxContacts": 8,
