@@ -10,7 +10,7 @@
 | A charged beam survives the end of an exchange | on main (5d84c9c4c) | two last checks | Encounter |
 | The button card | being worked on | the build itself | UI |
 | Rubble mounds back on; big planet without freezing; B keeps a built match | on main | a check on two PCs for the mounds | Netcode, Orb and Orb 2 |
-| A crash when the game closes, looked at | seen in Performance's drawn test programs (docs/perf/meet-reading-2026-12-22.md) | **no owner named** | EP to name |
+| A crash when the game closes, looked at | seen in Performance's drawn test programs (docs/perf/meet-reading-2026-12-22.md) | being looked at tonight | Performance |
 | The build itself | waits on the rows above | every CI job green (last fully green: 86540e33b); QA's played smoke test (rehearsed, 36b032569) | EP, Tools, QA |
 
 **Not in it:** solid walls, stick-click targeting, the taunts, D-pad Up's ring (after this copy, Orb 21 December), the partner picture (shelved by Orb), ground breaking and the throw, co-op attacks, the beam struggle's re-cut, a richer picture, the roster's new shape language (after alpha).

@@ -15,7 +15,7 @@
 | Houses that open as a fighter comes, ahead of them | Rendering |
 | The button card | UI |
 | A fix so both PCs stay in step when bodies hit buildings | Netcode |
-| A look at a crash when the game closes | **nobody is named**; Performance saw it in its own test builds only |
+| A look at a crash when the game closes (seen only in test builds so far) | Performance, tonight |
 | Every automatic check passing on the build | EP, Tools |
 
 Then the build, the testing director's play-through, and your page saying what to try.
@@ -33,16 +33,16 @@ Pick a ground, start on a folded mountain range, and throw someone along it: the
 | What | Who | How it looks |
 | :--- | :--- | :--- |
 | The switch that makes the throw go along the ground | Encounter | ruled, not built |
-| Short skids in a real fight leave no trench | World | known fault; the mend is not done |
-| Drawing the torn face of the ground | Rendering, VFX, Art | starts after your copy, so a late copy makes this late |
-| The camera for the throw | Camera | a proposal only, and **it isn't on the plan's list of throw jobs** |
-| Picking your ground | UI has designed it | **nobody is named to build it** |
+| Short skids | World, Combat | settled: a skid ends in a tumble that leaves its own trench; the six real throws Combat tried all slid |
+| Drawing the torn face of the ground | Rendering, VFX, Art | the one to worry about: its writing starts once the houses that open ahead have passed, and drawing waits for your copy |
+| The camera for the throw | Camera | a proposal; built after your copy |
+| Picking your ground | World and UI (the menu) | both started |
 | Proof in a real fight | QA | checks written, waiting on the trench |
 
 ## The honest read
 
 - **The copy:** the 22nd is today and I see none of the seven jobs above marked done. The 23rd looks the more likely day.
-- **The throw:** the tightest aim. It has two pieces with no one clearly on them and one known fault, and its drawing waits behind the copy.
+- **The throw:** the tightest aim. Every piece now has an owner, but the camera and the torn face both wait behind the copy.
 
 ## What only you can still be asked
 
