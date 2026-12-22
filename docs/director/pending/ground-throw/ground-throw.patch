@@ -1,0 +1,531 @@
+diff --git a/data/director/stick.json b/data/director/stick.json
+index 0a3fb4e81..0ec6f5c06 100644
+--- a/data/director/stick.json
++++ b/data/director/stick.json
+@@ -74,6 +74,8 @@
+     "downOnGround": "bury",
+     "airBh": 1.0,
+     "craterSlam": true,
++    "groundThrow": {"enabled": false, "deg": 20.0, "slopeBh": 2.0, "buildingBh": 15.0},
++    "_groundThrow": "The throw (Game Design, rulings-2026-12-22.md section 4; Combat, docs/combat/the-throw.md). On: toward at the top on a foe on the ground (within airBh of it and not flying, as the stick is let go or as the blow lands; not over the sea, not buried, and not one just thrown until up and in control again: sections 4 and 7) throws that foe along the ground, deg below the ground ahead (its slope over slopeBh body heights), at every tier; nothing else competes. buildingBh: but a building ahead that World's plan arrives at still takes that foe, as without the throw, when its near wall is within this many body heights of the thrower as the stick is let go (section 8, item 3; 0 never). Further along, the slide meets it. A foe in the air still goes across. Off: across, as before. Simulation's dig-in comes before it's on anywhere but the milestone's fight.",
+     "_craterSlam": "true: down at the top on a foe in the air is always CRATER SLAM, the straight-down send that digs a crater, at every tier: the planner's crater gates (launch.json craterSlam below and setPiece) are skipped for it and nothing else in the down family competes (the sunday-build review: at tier 1 and 2 it was DRIVE DOWN, down and forward into a skid). false: the planner's down family, as before.",
+     "_note": "Game Design, slam-and-pace.md section 1: a stick strike held to his top stage sends when it lands, in the family of its direction, at share of a full B: down on a foe in the air the slam (more than airBh body heights over the ground), down on the ground the down send from where he stands (World's embed), up skyward, toward across, away across (behind him once the turning send exists). A quick flick or a hold short of the top never sends. bendDeg is the planner's own bend (not read here yet). Off: as before."
+   },
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 296293916..1d5c55159 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1578,6 +1578,9 @@ const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so
+ const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
+ const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
+ const T_YN: int = 62
++const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tick a throw sent this fighter, plus 1, until the first tick up and in control again; 0 none. Sized only with the throw on
++const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 not let go since the last press
++const T_US: int = 82     # ... 1 when the rival was on the ground at that moment (DirStick._grounded)
+ const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
+ const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
+ 
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index 8319c0b5c..223a3da86 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -151,6 +151,23 @@ static func driveDir(alt: float) -> Array:
+ 	return [SimDetMath.cos(a), -SimDetMath.sin(a)]
+ 
+ 
++## The throw's direction: deg below the ground ahead of D toward f (1 or -1), its slope over stick.json fullSend.groundThrow.slopeBh. [along f, up]. No draw.
++static func throwDir(S: SimState, D, f: float, deg: float) -> Array:
++	var run: float = float(DirStick.cfg().fullSend.groundThrow.slopeBh) * BH
++	var m: float = clampf((WorldTerrain.groundY(S, D.x + f * run, D.z) - WorldTerrain.groundY(S, D.x, D.z)) / run, -1.0, 1.0)   # 45 degrees at most
++	var q: float = sqrt(1.0 + m * m)
++	var a: float = deg * SimMathx.PI / 180.0
++	var co: float = SimDetMath.cos(a)
++	var si: float = SimDetMath.sin(a)
++	return [(co + si * m) / q, (co * m - si) / q]
++
++
++## How far ahead of x, the way of `way`, the near wall of the building a brunt plan names stands.
++static func wallAhead(S: SimState, plan: Dictionary, x: float, way: float) -> float:
++	var b = S.buildings[int(plan.brunt.b)]
++	return SimWrap.sdx(x, WorldBrunt.nearEdge(b, way, WorldBrunt.faceZ(b))) * way
++
++
+ ## S.dirS.craterT holds the match time of each slot's last CRATER SLAM; it is sized here on first use. With the town
+ ## rules one more number follows them: the match time the planner last paid its new-biome bonus (0 never).
+ static func _sizeCraterT(S: SimState) -> void:
+@@ -190,10 +207,12 @@ static func craterOffered(S: SimState, A, D) -> bool:
+ ## MOUNTAINSIDE), SMASH ACROSS always offered, and no "no launch".
+ ## crater (the stick's slam, stick.json fullSend.craterSlam): CRATER SLAM is offered whatever its gates say, and it is the only
+ ## candidate: the slam digs a crater at every tier.
++## throwDeg (the stick's throw, stick.json fullSend.groundThrow): over 0, a building ahead that the send would arrive at and whose near wall is within groundThrow.buildingBh of throwX (where the thrower stood as the stick
++## was let go), else DRIVE DOWN that many degrees below the ground ahead, and nothing else.
+ ## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's
+ ## stream; -1, the stream, as ever.
+ ## roof, roofBonus, roofMul (DirHorde._send only): ROOF SMASH is offered, scored with the bonus, aimed at roofMul of the force (the horde flies it so).
+-static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0) -> Dictionary:
++static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0, throwDeg: float = 0.0, throwX: float = 0.0) -> Dictionary:
+ 	_gBegin(S)
+ 	chooseN += 1
+ 	var g: float = WorldTerrain.groundY(S, D.x)
+@@ -302,6 +321,13 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 				for k in c:
+ 					if k.has("brunt"):
+ 						k.s += float(town.get("stickWins", 0.0))   # the player's stick is a vote that wins: a building on the side he leans to is taken when a plan to it exists
++	if throwDeg > 0.0 and not longOnly:
++		var way: float = 1.0 if tilt == 3 else (-1.0 if tilt == 7 else f)   # toward the rival, whichever way the sender faces
++		var wall: float = float(DirStick.cfg().fullSend.groundThrow.buildingBh) * BH
++		c = c.filter(func(k): return k.has("brunt") and float(k.ux) * way > 0.0 and wallAhead(S, k, throwX, way) <= wall)   # a building close ahead that World's plan arrives at: into it, as without the throw
++		if c.is_empty():
++			var tv: Array = throwDir(S, D, way, throwDeg)
++			c = [{"name": "DRIVE DOWN", "ux": tv[0] * way, "uy": tv[1], "s": 0.0, "throw": true}]
+ 	var preferW: float = float(DirBrawl.la().get("fresh", {}).get("preferW", 0.0)) if DirBrawl.anywhere() else 0.0   # launch anywhere: a fresh kind is preferred
+ 	var ci: int = 0
+ 	var plain := DirPlainFight.on()   # the plain fight: no care or lived-in term, and no town gate (rulings-2026-12-18.md section 1)
+diff --git a/sim/director/melee.gd b/sim/director/melee.gd
+index a7aa31531..bfe248ef0 100644
+--- a/sim/director/melee.gd
++++ b/sim/director/melee.gd
+@@ -478,7 +478,7 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
+ 			tgt.launchPower = lpow * (DirBrawl.freshMul(S, tgt, 4) if DirBrawl.freshHurts() else 1.0)   # for World's building aim (when granted)
+ 	DirRally.openNoDown(S, att, tgt, lpow, longOnly, tilt)   # 10-26 item 22(b): a rally's opening send is never down on a neutral stick
+ 	DirSwing.atLaunch(S, att, tgt, force, tilt)   # the swing is decided first, on one line; the plan runs on the line it ends on (brief 3: the stick held down keeps it here)
+-	var r: Dictionary = DirLaunch.chooseLaunch(S, att, tgt, force, longOnly, String(args.get("sends", "")) if args != null else "", tilt, forced or (gate.get("enabled", false) and not DirData.contact().is_empty()), lpow >= 0.0, args != null and bool(args.get("crater", false)))
++	var r: Dictionary = DirLaunch.chooseLaunch(S, att, tgt, force, longOnly, String(args.get("sends", "")) if args != null else "", tilt, forced or (gate.get("enabled", false) and not DirData.contact().is_empty()), lpow >= 0.0, args != null and bool(args.get("crater", false)), -1, false, 0.0, 1.0, float(args.get("throwDeg", 0.0)) if args != null else 0.0, float(args.get("throwX", 0.0)) if args != null else 0.0)
+ 	DirRally.clearNoDown()
+ 	DirSwing.atPlanned(S, r.best)
+ 	var parts: PackedStringArray = []
+diff --git a/sim/director/stick.gd b/sim/director/stick.gd
+index c0a966e46..1e8e2c312 100644
+--- a/sim/director/stick.gd
++++ b/sim/director/stick.gd
+@@ -753,6 +753,30 @@ static func _atTop(f, l: int) -> bool:
+ 	return l >= 3
+ 
+ 
++static var throwForce: int = -1   # tools: 1 the throw on, 0 off, -1 the data's
++
++
++## The throw (stick.json fullSend.groundThrow, off; Game Design, rulings-2026-12-22.md section 4): toward at the top sends a foe on the ground along it.
++static func throwOn() -> bool:
++	return throwForce == 1 if throwForce >= 0 else bool(cfg().get("fullSend", {}).get("groundThrow", {}).get("enabled", false))
++
++
++const THROWN_LEAST: int = 30   # a throw's blow and its send are a few ticks apart: being free before this isn't having landed
++
++## Just thrown, and not up yet (rulings-2026-12-22.md sections 4 and 7: no second throw until up and in control). Kept each tick with the throw on: the first
++## tick free with no stun ends it.
++static func _thrownTick(S: SimState, f) -> void:
++	var at: int = DirHorde._tg(f, DirHorde.T_TW)
++	if at != 0 and f.state == "free" and f.stunTicks <= 0 and S.tick - (at - 1) >= THROWN_LEAST:
++		DirHorde._ts(f, DirHorde.T_TW, 0)
++
++
++## On the ground, as the throw means it (section 4's table): within fullSend.airBh of it and not flying. Up, staggered, lying down and getting up all are; sent
++## (bouncing and sliding too), dropped, juggled and buried aren't.
++static func _grounded(S: SimState, o) -> bool:
++	return not (o.state == "launched" or o.state == "dropped" or o.state == "juggled") and not DirBury.buried(o) and not _airborne(S, o)
++
++
+ ## In the air: more than fullSend.airBh body heights over the ground under him.
+ static func _airborne(S: SimState, o) -> bool:
+ 	return o.y - WorldTerrain.groundY(S, o.x, o.z) > float(cfg().get("fullSend", {}).get("airBh", 1.0)) * DirInterrupt.BH
+@@ -775,10 +799,18 @@ static func _fullSend(S: SimState, ex, f, o, dir: int) -> void:
+ 	var fam: String = String(c.get("families", {}).get(NAMES[dir], ""))
+ 	if dir == DOWN and not _airborne(S, o):
+ 		fam = String(c.get("downOnGround", "bury"))
++	var along: bool = dir == TOWARD and throwOn() and DirHorde._tg(o, DirHorde.T_TW) == 0 and not DirBury.buried(o) and not WorldTerrain.seaAt(S, o.x) and (_grounded(S, o) or (DirHorde._tg(f, DirHorde.T_US) == 1 and o == DirBrawl.rivalOf(S, f)))   # (on the ground as the stick was let go, or as the blow lands)
++	if along:
++		fam = "throw"
++		DirHorde._ts(o, DirHorde.T_TW, S.tick + 1)
+ 	SimFx.cue(S, f, "stick_full_send", NAMES[dir], fam)
+ 	var extra: Dictionary = {"sends": sends, "share": "fullB"}
+ 	if dir == DOWN and fam != String(c.get("downOnGround", "bury")) and bool(c.get("craterSlam", false)):
+ 		extra["crater"] = true   # the slam: CRATER SLAM at every tier, past the planner's crater gates (DirLaunch.chooseLaunch)
++	if along:
++		extra["throwDeg"] = float(c.groundThrow.deg)
++		var ux: int = DirHorde._tg(f, DirHorde.T_UX)
++		extra["throwX"] = float(ux - 1) if ux > 0 else f.x
+ 	DirBrawl._send(S, ex, f, o, aim, "the stick's full hold", float(c.get("share", 1.0)), extra)
+ 
+ 
+@@ -890,6 +922,11 @@ static func tick(S: SimState, dt: float) -> void:
+ 	DirBeamMove.stamp(S)
+ 	for f in S.fighters:
+ 		var i = f.input
++		if throwOn():
++			_thrownTick(S, f)
++			if i.rsStart or i.rsRelease:
++				DirHorde._ts(f, DirHorde.T_UX, int(round(f.x)) + 1 if i.rsRelease else 0)   # (a building counts by where the thrower stood then: a held strike closes in after it)
++				DirHorde._ts(f, DirHorde.T_US, 1 if i.rsRelease and _grounded(S, DirBrawl.rivalOf(S, f)) else 0)
+ 		_carry(S, f)
+ 		if i.rsCancel:
+ 			_cancel(S, f)
+diff --git a/sim/director/tools/ground_throw_check.gd b/sim/director/tools/ground_throw_check.gd
+new file mode 100644
+index 000000000..5b6a5a68d
+--- /dev/null
++++ b/sim/director/tools/ground_throw_check.gd
+@@ -0,0 +1,363 @@
++extends SceneTree
++## The throw (stick.json fullSend.groundThrow, off; Game Design, docs/design/rulings-2026-12-22.md section 4; QA's rows TH-1 and TH-2 in
++## docs/qa/throw-acceptance.md): the right stick toward, really held to its top stage and let go, on a rival who does nothing.
++##   - on, the rival standing: sent along the ground at tiers 1 to 4, ten times each: DRIVE DOWN, on the ground from the first touch to
++##     the stop, no bounce. Ten spots with 45 bh of ground within 10 degrees ahead, both seats, both ways, the three fighters the data has in turn, one throw across the seam
++##   - on, 0.9 bh over the ground: along it. 1.1 bh over it: across, as today
++##   - on, a rival lying down or staggered: along the ground too (section 4's table)
++##   - on, a rival just thrown who hasn't been up and in control since: across, never thrown again (section 7)
++##   - on, one side flies after the other and throws again and again for 60 s, the other pressing nothing: a tick in control between every two throws
++##   - on, a building ahead that the send across would take: into the building the plan names, and it gets there; with that exception off, along the ground
++##   - control, the switch off: the same presses never go along the ground by the throw (their cue says across)
++##   - on, up and down at the top are as they were: the same launch with the switch on and off
++##   godot --headless --path . --script res://sim/director/tools/ground_throw_check.gd [-- --ci]
++## --ci: three throws a tier. Every throw prints its line. Ends on the verdict line.
++
++const BH: float = 75.0
++const WHO: Array = ["PROTAGONIST", "RIVAL", "REFERENCE"]   # every fighter the data has
++var fails: int = 0
++var spots: Array = []   # [x, the way]
++
++
++func ok(c: bool, what: String) -> void:
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++func _init() -> void:
++	var ci: bool = "--ci" in OS.get_cmdline_user_args()
++	var each: int = 3 if ci else 10
++	var n: int = 0
++	DirStick.throwForce = 1
++	for tier in range(1, 5):
++		var good: int = 0
++		var got: int = 0
++		var far: Array = []
++		for k in range(each):
++			var r: Dictionary = _throw(k, tier, 0.0, SimStrikeRead.RIGHT, n)
++			n += 1
++			_line(r)
++			got += 1 if r.sent else 0
++			good += 1 if r.sent and r.fam == "throw" and r.plan == "DRIVE DOWN" and r.touched and r.bounces == 0 and r.lifted == 0 and r.slid > 0.0 else 0
++			far.append(r.slid / BH)
++		far.sort()
++		ok(got == each and good == each, "tier %d: %d of %d full holds toward a standing rival go along the ground (%d landed; the slide %.1f to %.1f bh, median %.1f)" % [tier, good, each, got, far[0], far[-1], far[far.size() / 2]])
++	for up in [0.9, 1.1]:
++		var want: String = "throw" if up < 1.0 else "across"
++		var hit: int = 0
++		for k in range(each):
++			var r: Dictionary = _throw(k, 1 + k % 4, up, SimStrikeRead.RIGHT, 100 + k)
++			_line(r)
++			hit += 1 if r.sent and r.fam == want and absf(r.alt - up) < 0.05 else 0
++		ok(hit == each, "%.1f bh over the ground: %d of %d go %s" % [up, hit, each, "along it" if want == "throw" else "across"])
++	for pair in [[0.0, 1.5, "throw"], [1.5, 0.5, "throw"], [1.5, 1.5, "across"]]:   # standing as the stick is let go, or as the blow lands (docs/controls/the-throw-press.md)
++		var hit: int = 0
++		for k in range(each):
++			var r: Dictionary = _throw(k, 1 + k % 4, pair[0], SimStrikeRead.RIGHT, 120 + k, "", 95.0, pair[1])
++			_line(r)
++			hit += 1 if r.sent and r.fam == pair[2] and absf(r.altLet - pair[0]) < 0.05 and absf(r.alt - pair[1]) < 0.05 else 0
++		ok(hit == each, "%.1f bh over the ground as the stick is let go, %.1f as the blow lands: %d of %d go %s" % [pair[0], pair[1], hit, each, "along it" if pair[2] == "throw" else "across"])
++	_town(ci)
++	for lie in ["down", "stun", "thrown"]:
++		var got: int = 0
++		var want: String = "across" if lie == "thrown" else "throw"
++		for k in range(each):
++			var r: Dictionary = _throw(k, 1 + k % 4, 0.0, SimStrikeRead.RIGHT, 150 + k, lie)
++			_line(r)
++			got += 1 if r.sent and r.fam == want else 0
++		ok(got == each, "%s: %d of %d go %s" % [{"down": "lying down", "stun": "staggered", "thrown": "just thrown and not up and in control since"}[lie], got, each, "across" if want == "across" else "along the ground"])
++	_loop()
++	DirStick.throwForce = 0
++	var off: int = 0
++	var landed: int = 0
++	for tier in range(1, 5):
++		for k in range(2 if ci else 5):
++			var r: Dictionary = _throw(k, tier, 0.0, SimStrikeRead.RIGHT, 200 + k)
++			_line(r)
++			landed += 1 if r.sent else 0
++			off += 1 if r.fam == "across" else 0
++	ok(landed > 0 and off == landed, "control, the switch off: %d of %d go by the send across" % [off, landed])
++	for d in [SimStrikeRead.UP, SimStrikeRead.DOWN]:
++		var a: Array = []
++		for on in [0, 1]:
++			DirStick.throwForce = on
++			var r: Dictionary = _throw(1, 3, 0.0, d, 300)
++			a.append(r)
++		ok(a[0].sent and a[0].hash == a[1].hash, "held %s: the same match with the switch on and off (%s)" % ["up" if d == SimStrikeRead.UP else "down", a[0].plan])
++	DirStick.throwForce = -1
++	print("GROUND THROW: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _line(r: Dictionary) -> void:
++	print("      seed %d seat %d %s tier %d %s x %.0f slope %+.1f, %.2f bh up: held %d, %s, %s | first touch %s, bounces %d, off the ground after it %d ticks, slid %.1f bh, ended %s" % [r.seed, r.seat, r.who, r.tier, "right" if r.way > 0.0 else "left", r.x, r.slope, r.alt, r.held, r.fam if r.sent else "NOT SENT", r.plan, str(r.touch), r.bounces, r.lifted, r.slid / BH, r.end])
++	if r.wall != 0.0:
++		print("      near wall %.1f bh from the thrower as the stick is let go, %.1f as the blow lands" % [r.wall, r.wallAt])
++
++
++## The body heights from A to the near wall of the building a town place names; 0 elsewhere.
++func _wall(S: SimState, A, sp: Array) -> float:
++	if sp.size() < 3:
++		return 0.0
++	var b = S.buildings[int(sp[2])]
++	return SimWrap.sdx(A.x, WorldBrunt.nearEdge(b, float(sp[1]), WorldBrunt.faceZ(b))) * float(sp[1]) / BH
++
++
++## Places with a building's near wall `wall` body heights ahead of the thrower and the rival `gap` units ahead: dry, and nothing else on the way.
++func _places(wall: float, gap: float) -> Array:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true]})
++	var at: Array = []
++	for b in S.buildings:
++		if not b.alive or absf(b.z) > 300.0:
++			continue
++		for way in [1.0, -1.0]:
++			var edge: float = WorldBrunt.nearEdge(b, way, WorldBrunt.faceZ(b))
++			var x: float = SimWrap.wrap(edge - way * (wall * BH - gap))
++			var clear: Callable = func(q): return not q.alive or q == b or absf(SimWrap.sdx(SimWrap.wrap(edge - way * wall * 0.5 * BH), q.x)) > wall * 0.5 * BH + q.w * 0.5 + 100.0
++			if not WorldTerrain.seaAt(S, x) and S.buildings.all(clear):
++				at.append([x, way, int(b.idx)])
++	SimCore.dispose(S)
++	return at
++
++
++## TH-3 as ruled (rulings-2026-12-22.md section 8, item 3): the near wall within buildingBh of the thrower as the stick is let go, and only then, takes the foe.
++## The same rival on the same spot before the same building, at places where the throw off takes that building from both distances; the thrower lets go at 14
++## bh from the wall, then at 16 and closes in, so the wall is under 15 as the blow lands. Controls: the limit at 0 and at 20.
++func _town(ci: bool) -> void:
++	var want: int = 4 if ci else 10
++	var at: Array = _places(16.0, 245.0)
++	var own: Array = spots
++	var c: Dictionary = DirStick.cfg().fullSend.groundThrow
++	var keep: float = float(c.buildingBh)
++	var n: int = 0
++	var near: Array = [0, 0, 0, 0.0]    # into it, reaching it, into it with the limit at 0, the wall as the stick is let go
++	var far: Array = [0, 0, 0, 99.0, 0.0]   # along the ground, the slide meeting it, into it with the limit at 20, the least wall as the stick is let go, the most as the blow lands
++	for i in range(0, at.size(), maxi(1, at.size() / (want * 4))):
++		if n >= want:
++			break
++		spots = [at[i]]
++		var b: int = int(at[i][2])
++		var tier: int = 1 + n % 4
++		DirStick.throwForce = 0
++		var both: bool = true
++		for gap in [95.0, 245.0]:
++			var was: Dictionary = _throw(n, tier, 0.0, SimStrikeRead.RIGHT, 400 + n, "", gap)
++			both = both and was.sent and was.plan == "BUILDING SMASH" and was.b == b
++		DirStick.throwForce = 1
++		if not both:
++			continue
++		var r: Dictionary = _throw(n, tier, 0.0, SimStrikeRead.RIGHT, 400 + n, "", 95.0)
++		var q: Dictionary = _throw(n, tier, 0.0, SimStrikeRead.RIGHT, 400 + n, "", 245.0)
++		_line(r)
++		_line(q)
++		c.buildingBh = 0.0
++		var none: Dictionary = _throw(n, tier, 0.0, SimStrikeRead.RIGHT, 400 + n, "", 95.0)
++		c.buildingBh = 20.0
++		var wide: Dictionary = _throw(n, tier, 0.0, SimStrikeRead.RIGHT, 400 + n, "", 245.0)
++		c.buildingBh = keep
++		n += 1
++		near[0] += 1 if r.sent and r.plan == "BUILDING SMASH" and r.b == b else 0
++		near[1] += 1 if r.hit == b else 0
++		near[2] += 1 if none.plan == "BUILDING SMASH" else 0
++		near[3] = maxf(near[3], r.wall)
++		far[0] += 1 if q.sent and q.fam == "throw" and q.plan == "DRIVE DOWN" else 0
++		far[1] += 1 if q.plan == "DRIVE DOWN" and q.hit == b else 0
++		far[2] += 1 if wide.plan == "BUILDING SMASH" and wide.b == b else 0
++		far[3] = minf(far[3], q.wall)
++		far[4] = maxf(far[4], q.wallAt)
++	spots = own
++	ok(n == want and near[0] == n and near[1] == n, "let go with the near wall at %.1f bh: %d of %d go into the building, %d reach it (%d places looked at)" % [near[3], near[0], n, near[1], at.size()])
++	ok(n > 0 and far[0] == n and far[3] > 15.0 and far[4] < 15.0, "the same places, let go at %.1f bh and closing in to %.1f: %d of %d go along the ground (%d slide into the building)" % [far[3], far[4], far[0], n, far[1]])
++	ok(n > 0 and near[2] == 0 and far[2] == n, "controls: with the limit at 0, %d of %d go into it from 14 bh (0); with it at 20, %d of %d from 16" % [near[2], n, far[2], n])
++
++
++## Ten places on dry, uncut ground: 45 bh ahead within 10 degrees and no step steeper than 20. The first crosses the seam if any place does.
++func _spots(S: SimState) -> void:
++	for way in [1.0, -1.0]:
++		var found: Array = []
++		var x: float = 0.0
++		while x < SimConst.W:
++			if _open(S, x, way):
++				found.append(x)
++			x += 400.0
++		var pick: Array = []
++		for x2 in found:
++			if (way > 0.0 and x2 > SimConst.W - 30.0 * BH) or (way < 0.0 and x2 < 30.0 * BH):
++				pick.append(x2)
++				break
++		for i in range(5 - pick.size()):
++			pick.append(found[int(float(i) * float(found.size()) / 5.0)])
++		for x2 in pick:
++			spots.append([x2, way])
++	print("      the places: %s" % ", ".join(spots.map(func(s): return "%.0f %s" % [s[0], "right" if s[1] > 0.0 else "left"])))
++
++
++func _open(S: SimState, x: float, way: float) -> bool:
++	var g0: float = WorldTerrain.groundY(S, x)
++	var last: float = g0
++	var d: float = -4.0 * BH
++	last = WorldTerrain.groundY(S, x + way * d)
++	while d <= 45.0 * BH:
++		var at: float = x + way * d
++		var g: float = WorldTerrain.groundY(S, at)
++		if WorldTerrain.seaAt(S, at) or g < WorldWater.seaTop(S, SimWrap.wrap(at)) or absf(g - last) > 50.0 * 0.364:
++			return false
++		if d >= 5.0 * BH and absf(g - g0) > d * 0.1763:
++			return false
++		last = g
++		d += 50.0
++	for b in S.buildings:
++		if b.alive and absf(SimWrap.sdx(SimWrap.wrap(x + way * 22.0 * BH), b.x)) < 30.0 * BH:
++			return false
++	return true
++
++
++## Seat 0 flies to seat 1 and holds toward it to the top, over and over for 60 s; seat 1 presses nothing.
++func _loop() -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 61, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "slots": ["PROTAGONIST", "RIVAL"]})
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	var held: int = -1
++	var throws: int = 0
++	var sends: int = 0
++	var bare: int = 0
++	var up: bool = true
++	for t in range(3600):
++		for f in S.fighters:
++			f.ai = null
++			f.hp = 100000.0
++			f.tier = 3.0
++		A.ki = 100.0
++		var i := SimIntent.new()
++		var dx: float = SimWrap.sdx(A.x, D.x)
++		var top: bool = DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT) and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 if DirBeamMove.strikeOn() else held >= 60
++		if held < 0 and absf(dx) < 130.0 and absf(D.y - A.y) < 60.0 and D.state != "launched":
++			held = 0
++			i.rsStart = true
++		if held >= 0:
++			i.rsDir = SimStrikeRead.RIGHT if dx >= 0.0 else SimStrikeRead.LEFT
++			i.rsLevel = 3 if held >= 60 else 0
++			i.rsRelease = held > 2 and top or held > 240
++			i.rsHeld = not i.rsRelease
++			held = held + 1 if not i.rsRelease else -1
++		else:
++			i.mx = signf(dx) if absf(dx) > 90.0 else 0.0
++			i.my = clampf((D.y - A.y) / 200.0, -1.0, 1.0)
++			i.dash = absf(dx) > 1500.0
++		SimCore.step(S, [i, SimIntent.new()])
++		up = up or (D.state == "free" and D.stunTicks <= 0)
++		for e in S.out.fx:
++			if String(e.type) == "cue" and String(e.kind) == "stick_full_send" and int(e.actor) == 0:
++				sends += 1
++				if String(e.source) == "throw":
++					throws += 1
++					bare += 0 if up else 1
++				up = false
++		S.out.fx.clear()
++		S.out.feed.clear()
++	SimCore.dispose(S)
++	ok(throws >= 5 and bare == 0, "again and again for 60 s: %d throws of %d full holds, %d with no tick in control since the last" % [throws, sends, bare])
++
++
++func _throw(k: int, tier: int, up: float, dir: int, sd: int, lying: String = "", gap: float = 95.0, rise: float = NAN) -> Dictionary:
++	var S := SimCore.createSim()
++	var seat: int = k % 2
++	var who: String = WHO[k % 3]
++	var slots: Array = [who, WHO[(k + 1) % 3]] if seat == 0 else [WHO[(k + 1) % 3], who]
++	SimCore.newMatch(S, 11 + sd, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "slots": slots})
++	if spots.is_empty():
++		_spots(S)
++	var sp: Array = spots[(k * 3) % spots.size()]
++	var way: float = float(sp[1])
++	var A = S.fighters[seat]
++	var D = S.fighters[1 - seat]
++	for f in S.fighters:
++		f.ai = null
++		f.hp = 100000.0
++		f.ki = 100.0
++	A.tier = float(tier)
++	D.x = float(sp[0])
++	A.x = SimWrap.wrap(D.x - way * gap)
++	var r: Dictionary = {"seed": 11 + sd, "seat": seat, "who": who, "tier": tier, "way": way, "x": D.x, "slope": 0.0, "alt": 0.0, "held": 0, "sent": false, "fam": "", "plan": "", "b": -1, "hit": -1, "touched": false, "touch": -1, "bounces": 0, "lifted": 0, "slid": 0.0, "end": "", "hash": "", "altLet": 0.0, "wall": 0.0, "wallAt": 0.0}
++	var g: float = WorldTerrain.groundY(S, D.x)
++	r.slope = rad_to_deg(atan((WorldTerrain.groundY(S, D.x + way * 20.0 * BH) - g) / (20.0 * BH)))
++	var letGo: int = -1
++	for t in range(400):
++		if D.state != "launched":   # both kept where they stand until the blow lands (the ground is what's read)
++			D.x = float(sp[0])
++			D.y = g + (up if letGo < 0 or is_nan(rise) else rise) * BH
++			D.vx = 0.0
++			D.vy = 0.0
++			A.vx = 0.0
++			A.vy = 0.0
++			A.ki = 100.0
++			if lying == "down":
++				D.state = "down"
++				D.stateT = 0.0
++			elif lying != "":
++				D.stunTicks = maxi(D.stunTicks, 2)   # no tick in control
++				if lying == "thrown":
++					DirHorde._ts(D, DirHorde.T_TW, S.tick + 1)
++		if t == 0:
++			A.y = D.y
++		if letGo < 0 and t > 2 and (DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT) and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 if DirBeamMove.strikeOn() else t >= 60):
++			letGo = t
++			r.held = t
++			r.altLet = (D.y - g) / BH
++			r.wall = _wall(S, A, sp)
++		var i := SimIntent.new()
++		if letGo < 0 or t == letGo:
++			i.rsDir = dir if dir != SimStrikeRead.RIGHT else (SimStrikeRead.RIGHT if way > 0.0 else SimStrikeRead.LEFT)
++			i.rsLevel = 3 if t >= 60 or letGo >= 0 else 0
++			i.rsStart = t == 0
++			i.rsHeld = letGo < 0
++			i.rsRelease = t == letGo
++		var ins: Array = [null, null]
++		ins[seat] = i
++		ins[1 - seat] = SimIntent.new()
++		r.alt = (D.y - g) / BH if not r.sent else r.alt
++		r.wallAt = _wall(S, A, sp) if not r.sent else r.wallAt
++		SimCore.step(S, ins)
++		for e in S.out.fx:
++			if String(e.type) == "cue" and String(e.kind) == "stick_full_send" and int(e.actor) == seat:
++				r.sent = true
++				r.fam = String(e.source)
++			if String(e.type) == "launch_plan" and int(e.target) == 1 - seat and r.sent and r.plan == "":
++				r.plan = String(e.chosen)
++				for part in String(e.text).split("|"):
++					if part.begins_with(r.plan + "#"):
++						r.b = int(part.substr(r.plan.length() + 1).split(" ")[0])
++						break
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.sent and D.state == "launched":
++			break
++	if r.sent and D.state == "launched":
++		var tx: float = NAN
++		for t in range(600):
++			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++			for e in S.out.fx:
++				if String(e.type) == "building_hit" and int(e.actor) == 1 - seat and r.hit < 0:
++					r.hit = int(e.b)
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if D.state != "launched":
++				r.end = String(D.state)
++				break
++			r.bounces = maxi(r.bounces, int(D.bounces))
++			if D.jContacts > 0 or D.slide != 0.0:
++				if not r.touched:
++					r.touched = true
++					r.touch = t
++					tx = D.x
++				elif D.y - WorldTerrain.groundY(S, D.x, D.z) > 6.0:
++					r.lifted += 1
++		if r.touched:
++			r.slid = absf(SimWrap.sdx(tx, D.x))
++	var h = SimHash.stateHash(S)
++	r.hash = str(h.hash) if h is Dictionary and h.has("hash") else str(h)
++	SimCore.dispose(S)
++	return r
