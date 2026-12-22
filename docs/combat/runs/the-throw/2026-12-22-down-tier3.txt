@@ -1,0 +1,15 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+World's trench by force: off or not in this tree, ends not read
+spots looked at: 1920, turned down for { "building": 975, "sea": 225, "water": 0, "slope": 65 }
+spots 6 of 6: [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]
+  down T3 #0 x 23200 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 34 deg to the ground (slope +9) | air 2, skid lands 24.2 at 33 deg, bounces 1, 25 bh in 67 ticks, off the ground 33, lips 1, ends down
+  down T3 #1 x 26400 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 24 deg to the ground (slope -1) | air 2, skid lands 24.2 at 23 deg, bounces 0, 23 bh in 40 ticks, off the ground 14, lips 2, ends down
+  down T3 #2 x 87120 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 28 deg to the ground (slope +3) | air 2, skid lands 24.2 at 28 deg, bounces 0, 32 bh in 70 ticks, off the ground 4, lips 2, ends down
+  down T3 #3 x 90320 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 39 deg to the ground (slope +14) | air 2, skid lands 24.2 at 38 deg, bounces 0, 25 bh in 65 ticks, off the ground 4, lips 2, ends down
+  down T3 #4 x 98560 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 30 deg to the ground (slope +5) | air 2, skid lands 24.2 at 30 deg, bounces 0, 27 bh in 56 ticks, off the ground 4, lips 2, ends down
+  down T3 #5 x 101600 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 20 deg to the ground (slope -5) | air 2, skid lands 24.2 at 19 deg, bounces 0, 26 bh in 47 ticks, off the ground 6, lips 2, ends down
+SUM down tier 3: { "DRIVE DOWN": 6 }; skid median 26 bh (23 to 32)
+THROW PROBE: done, 6 spots
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

@@ -21,7 +21,17 @@ def slide(vN, tv, brake, slope):
 def trench(F, ground):
     b = {"w": 3.1, "wp": 0.31, "d": 0.8, "dp": 0.5}; gw, gd = {"soil": (1.0, 1.0), "rock": (0.8, 1.0)}[ground]
     w = b["w"] * (F / 5.9) ** b["wp"] * gw; d = b["d"] * (F / 5.9) ** b["dp"] * gd
-    return max(w, 2 * 1.5 * d / 0.95), d   # World's side guard (maxSide 0.95): no side reaches 45 degrees, so a deep trench is made wider
+    return max(w, 2 * SIDE * d / 0.95), d   # World's side guard (maxSide 0.95): no side reaches 45 degrees, so a deep trench is made wider
+SIDE = 1.5396   # the groove's steepest side is this times depth over half width (WorldTrench.SIDE)
+WORLD, ART = ((1.0, 1.0), (0.667, 0.5)), ((1.333, 1.5), (0.706, 0.6875))   # (width, depth) as shares of the force's size, at full speed and at none: World's parked trench.json; Art's drawing, 6.8 x 2.4 to 3.6 x 1.1 on 5.1 x 1.6
+def size(F, ground, ratio, rule=WORLD):
+    """(width, depth, the width drawn before the side guard) where the body goes at `ratio` of its landing speed."""
+    gw = {"soil": 1.0, "rock": 0.8}[ground]; (w1, d1), (w0, d0) = rule
+    w = 3.1 * (F / 5.9) ** 0.31 * gw * (w0 + (w1 - w0) * ratio); d = 0.8 * (F / 5.9) ** 0.5 * (d0 + (d1 - d0) * ratio)
+    return max(w, 2 * SIDE * d / 0.95), d, w
+def ends(F, ground, deg, rule=WORLD):
+    """The two ends of the trench: where he touched, and where the skid turns into a roll (under skidToTumble it's only a thin furrow)."""
+    v = g.U * math.sqrt(F); return size(F, ground, math.cos(math.radians(deg)), rule), size(F, ground, min(1.0, C["bands"]["skidToTumble"] / v), rule)
 def C2(tier, power):
     st = json.load(open(os.path.join(R, "data/director/stick.json"), encoding="utf-8"))["strikeStages"]["stageTicks"]
     lv = g.P["level"]["tierShare"] * (tier - 1) / 3 + g.P["level"]["powerShare"] * power / 100
@@ -40,6 +50,15 @@ if __name__ == "__main__":
                 E = g.energy(t) * share; v = g.U * math.sqrt(E); a = math.radians(25)
                 n = v * math.cos(a); w, d = trench(E, ground); L, s = slide(n, g.trav(math.cos(a), -math.sin(a)), br, 0.0)
                 print("  T%d force %.1f lands %.0f, along %.0f: %.1f wide x %.1f deep, %.0f bh long, %.1f s" % (t, E, v, n, w, d, L, s))
+    print("the two ends, FULL, thrown at 20 to level ground (width x depth, bh; the opening scoop is twice as wide for one width)")
+    for nm, rule in (("World's parked trench", WORLD), ("Art's drawing", ART)):
+        for ground, br in (("rock", ROCK), ("soil", SOIL)):
+            row = []
+            for t in (1, 2, 3, 4):
+                E = g.energy(t); a = math.radians(20); vn = g.U * math.sqrt(E) * math.cos(a); tv = g.trav(math.cos(a), -math.sin(a)); (tw, td, t0), (sw, sd, s0) = ends(E, ground, 20, rule)
+                L = slide(vn, tv, br, 0.0)[0]; roll = slide(C["bands"]["skidToTumble"] - 0.01, tv, br, 0.0)[0]
+                row.append("T%d %.1f x %.1f%s to %.1f x %.1f, %.0f long, the last %.1f a roll" % (t, tw, td, " (drawn %.1f)" % t0 if tw > t0 + 0.05 else "", sw, sd, L, roll))
+            print("  %s, %s: %s" % (nm, ground, " | ".join(row)))
     print("MOUNTAINSIDE (3 degrees above level) and SMASH ACROSS from the ground, FULL, over level ground")
     for nm, ux, uy, fm in (("mountainside", 1.0, 0.05, 1.0), ("across", 1.0, 0.32, 1.0)):
         row = []

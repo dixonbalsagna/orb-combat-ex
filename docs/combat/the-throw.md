@@ -1,13 +1,13 @@
 # The throw: getting a body along the ground, on purpose
 
-Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-22.md`. Beside `blows-on-ground.md`. **Nothing here was run.** It comes from reading the code on main and from arithmetic (`runs/blows-on-ground/throw_table.py`). 1 bh is a body height. The poses are Animation's.
+Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-22.md`. Beside `blows-on-ground.md`. It comes from reading the code on main and from arithmetic (`runs/blows-on-ground/throw_table.py`). **Only the six throws in §6 were run.** 1 bh is a body height. The poses are Animation's.
 
 ## 1. In short
 
 1. **One press gives this throw today, and only at tiers 1 and 2:** hold the right stick **down** to its top stage beside a rival who's standing. From tier 3 the same press often slams him straight down instead.
 2. **The press you'd expect, right stick *toward*, sends him through the air.** At tier 3 he lands with about an eighth of the force he left with, and at tier 4 a tenth.
 3. **Smallest fix: one rule.** Held to the top toward a rival who's *standing*, the right stick throws him along the ground, at every tier (§5).
-4. **Best throw: 20° to the ground, at full power,** onto ground no steeper than 10° for 45 bh. At tier 3 that's a trench about 5 bh wide, 1.6 deep and 40 long on rock, and the slide lasts 1.7 seconds.
+4. **Best throw: 20° to the ground, at full power,** onto ground no steeper than 10° for 45 bh. At tier 3 that's a trench about 40 long on rock, 5 bh wide and 1.6 deep where he touches, narrowing to 3 by 0.9 (§3), and the slide lasts 1.7 seconds.
 5. **The thrown fighter can do nothing** from the release until he gets up. Fine for the milestone, not for later (§4).
 
 ## 2. What each press does today
@@ -36,7 +36,7 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 
 **20° to the ground, and anything from 10° to 35° works.** Flatter runs longer, but almost none of its force goes into the bowl. At 40° and up, tiers 3 and 4 **bounce,** which breaks the trench in two. From 70° it's a slam.
 
-**Full power, thrown at 25° (today's angle) on level ground.** At 20° it runs about 6% longer. Width and depth are Game Design's, with World's rule that no side reaches 45°.
+**Full power, thrown at 25° (today's angle) on level ground.** At 20° it runs about 6% longer. Width and depth are Game Design's, with World's rule that no side reaches 45°. **They are the size where he touches,** the biggest the trench gets, not an average.
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | ---: | ---: | ---: | ---: |
@@ -47,6 +47,20 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 | Lasts, s | 1.3 | 1.5 | **1.7** | 1.9 |
 | **On soil:** width x depth, bh | 3.2 x 0.8 | 3.9 x 1.2 | 5.1 x 1.6 | 7.1 x 2.3 |
 | Length, bh | 13 | 21 | 33 | 52 |
+
+**The trench narrows the way he went.** World's parked trench does it already, by his speed. Full power at 20° on level ground, width x depth in bh:
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| **Rock:** where he touched | 2.6 x 0.8 | 3.6 x 1.1 | **5.1 x 1.6** | 7.1 x 2.2 |
+| where the trench ends | 1.9 x 0.5 | 2.3 x 0.7 | **3.0 x 0.9** | 4.0 x 1.2 |
+| **Soil:** where he touched | 3.1 x 0.8 | 3.8 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
+| where the trench ends | 2.4 x 0.5 | 2.8 x 0.7 | 3.4 x 0.9 | 4.1 x 1.2 |
+
+- **It opens with a scoop twice as wide,** for the first trench's width of the way, and no deeper.
+- **The last 4 bh on rock, 3 on soil, are only a thin furrow,** because he's rolling by then. The heap lies past that.
+- **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone.
+- **Art's picture** ([rock-kinds.md](../art/rock-kinds.md)) has the same shape, half again deeper: 6.8 x 2.4 to 3.6 x 1.1. It took this table's size as the average. At 2.4 deep, World's 45° rule needs 7.8 wide, not 6.8. Going that deep is Game Design's call, and four numbers in World's `trench.json`.
 
 **Half power** gives nearly the length and depth of the tier below at full power.
 
@@ -98,6 +112,19 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 - **The skid itself needs World's trench fix first.** Until then a body can still ride its own trench and stop somewhere else.
 
 ## 6. To check when the PC is free
+
+`runs/the-throw/throw_probe.gd` does rows 1 to 3 with a real hold of the stick. With World's trench on, it also reads both ends of the trench.
+
+**First six throws** (22 December, main, World's trench off): right stick down held to the top, tier 3, six open spots, both facings, rival standing.
+
+| | Measured | On paper |
+| :--- | ---: | ---: |
+| Sent along the ground | 6 of 6 | All, until the slam is due: these were each match's first send |
+| Force where he touched | 24.2 | 24.1 |
+| Bounced at the touch | 0 of 6, at 20° to 39° to the ground | 0 under 40° |
+| Length, bh | **23 to 32, middle 26** | 33 on level soil |
+
+**The skids run about a fifth short of the table.** The table's ground is level and smooth. Here it sloped up to 14°, and every skid left the ground once or twice on a bump. Which of the two costs more isn't measured, nor is what today's old trench does to it. QA's row TH-1 asks for 80% of my length, and four of these six fall short of that. Run it on World's mended trench before moving either number.
 
 1. Tiers 1 to 4, rival standing, each full hold ten times: which send comes out. My table is from reading, not from play.
 2. With rule 1 on: ten out of ten give the drive, at every tier.
