@@ -499,7 +499,7 @@
         "id": "B01",
         "name": "even length",
         "rule": "In a block of 10 or more lines, a standard deviation of word counts under 2.0, or more than 60% of the lines inside one three-word band, is printed as CHECK.",
-        "why": "The master's 242 rewrites: 81% sit at 11 to 14 words. Orb's own twelve run 3 to 8. A fight has short lines and long ones."
+        "why": "The master's 242 rewrites: 81% sit at 11 to 14 words. Orb's own eleven run 3 to 8. A fight has short lines and long ones."
       },
       {
         "id": "B02",
