@@ -6,6 +6,27 @@ Game Design, 21 December 2026. Stream 10 of [planet-and-ground.md](../ep/proposa
 
 **How to read the numbers.** 1 bh is a body height (75 units). *Worked out* means it follows from the energy model already in the game (`data/fight/power.json`, [power-scale.md](power-scale.md)) at half power. *First value* means mine, to be judged in the toy.
 
+**One number for ground and buildings: force.** Force is landing speed over 900, squared, the scale Combat uses for every send. The same body, at the same force, meets everything on one ladder:
+
+| Force | What gives |
+| ---: | :--- |
+| 0.7 | The skin (turf, or a street's paving) is through |
+| 1 | A house |
+| 5 | A low tower. **Bare rock opens** (*first value*); below this it only cracks |
+| 12 | A street's road base is through |
+| 15 | A tall tower |
+| 18 | The soil is through: the first rock under it |
+| 36 | The second bed of that rock |
+
+| A straight-down send at | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| Quarter share (a grab's slam) | 1.6 | 3.1 | 6.0 | 12 |
+| Half share (a launch) | 3.1 | 6.2 | 12 | 24 |
+| Full share (a full-power hit) | 6.3 | 12 | 24 | 47 |
+| Signature or finisher (nine times) | 57 | 112 | 217 | 424 |
+
+Combat is writing `docs/combat/blows-on-ground.md` on this scale, with angle and contact shape. Where a share there differs from §1.1, Combat's share wins and the sizes follow from it.
+
 ## 1. The ladder
 
 ### 1.1 On plain soil, by blow and tier
@@ -25,7 +46,7 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 | **Signature or finisher** | 16 x 3.5 | 23 x 5 | 31 x 7 | 44 x 10 | Worked out, nine times the energy |
 | **Powering up on the ground** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | In the game today |
 
-- **The four marks differ in kind** (the plan's rule). A stomp cracks outward from the feet. A slam makes a round bowl. A thrown body makes a bowl with a tail, or a trench. A beam makes a long, shallow, burnt groove.
+- **The marks differ in kind** (the plan's rule). A stomp cracks outward from the feet. A slam makes a round bowl. A thrown body makes a trench. A beam makes a long, shallow, burnt cut. §1.5 shows all four on rock, §1.6 on a street.
 - **Light and heavy blows never dig.** They are most of a fight's blows, and Orb asked for craters tuned "way down for most impacts", with the largest saved for special attacks and big, telegraphed sends.
 
 ### 1.2 Does tier 1 leave room to grow?
@@ -60,7 +81,7 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 | Ground | Tier 1 | Tier 4 | What the player sees |
 | :--- | :--- | :--- | :--- |
 | Soil, turf, forest floor | 5.4 x 1.2 | 14.6 x 3.2 | Clods and torn turf; trees near the rim lean out |
-| Paving | 5.4 x 1.2 | 14.6 x 3.2 | Tilted slabs. Lane lines break with their slab |
+| Paving (a street, §1.6) | 5.4 x 1.2 | 14.6 x 3.2 | Tilted slabs. Lane lines break with their slab |
 | Rock | 4.8 x 0.9 | 13.2 x 2.6 | A star of cracks, blocks, clear layers in the wall |
 | Sand | 7.0 x 0.6 | 19 x 1.6 | Wide, soft and shallow; the walls slump at once |
 | Snow | 4.8 x 1.3 | 13.2 x 3.6 | Narrow, deep and clean-edged; powder |
@@ -79,6 +100,61 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 
 **Rims (the plan's rule, and good for play).** A fresh crater has a raised rim, taller for a harder hit: about **0.5, 0.7, 0.9 and 1.3 bh** for a full hit at tiers 1 to 4 on soil, as the game works it out today. It gives a skidding body a lip to fly off. Inside an old crater a new blow raises no rim, and the low side of a slope is never filled.
 
+### 1.5 Layered rock: the first picture
+
+Bare rock with no soil on it, in beds of about 0.8 bh (60 units). Radius x depth for holes, width x depth for grooves, in bh.
+
+| Blow | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Its own mark |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Stomp** (a heavy blow into the ground) | Cracks, 1 out | 1.4 | 2 | 2.7 | A star of cracks from the feet, chips of rock. Never a hole |
+| **Slam** | Cracks and tipped slabs, 2.4 out | the same, 3.4 out | **4.7 x 0.9** | 6.6 x 1.3 | A round, many-cornered bowl, even on all sides |
+| **Full-power hit,** straight down | **4.8 x 0.9** | 6.8 x 1.3 | 9.4 x 1.8 | 13.2 x 2.6 | The same bowl with a ledge on each hard bed |
+| Beds you can count in its wall | 2 | 2 | 3 | 4 | |
+| **Thrown body,** full power, landing shallow | 3.1 x 1.0 | 3.7 x 1.3 | 4.6 x 1.6 | 5.9 x 1.6 | A trench along its way, blocks shoved to both sides, a small bowl where it stops. At most about 20, 33, 54 and 85 long |
+| **Beam,** full | 9 x 0.45 | 13 x 0.6 | 18 x 0.9 | 25 x 1.2 | A long, wide, shallow cut with straight, burnt edges. No blocks thrown |
+| **Signature** | 14 x 2.8 | 20 x 4 | 28 x 5.5 | 40 x 7.7 | The bowl, with every bed down to its floor |
+
+| With a full-power hit | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | :--- | :--- | :--- | :--- |
+| Rim height (worked out) | 0.3 | 0.4 | 0.55 | 0.8 |
+| Cracks run past the edge by (first values, in radii) | 0.5 | 0.75 | 1 | 1.5, and join nearby craters |
+| Largest block (first values, up to Art's 1.2) | 0.4 | 0.6 | 0.9 | 1.2 |
+| New | One bed breaks | Slabs tip along the edge | Slabs stand up; blocks sit on the ledges | The ledges show from high above |
+
+**Tier 1 leaves room** because rock only cracks under a force of 5. At tier 1 a slam or an ordinary launch leaves cracks, and only a full-power hit or a signature opens a hole. A beam burns its shallow cut at any tier.
+
+**The two craters in the picture:** the older is a tier-2 full hit (6.8 x 1.3), the newer a tier-4 one (13.2 x 2.6), with centres about 17 bh apart so the new one cuts the old one's edge. The coloured bed has to lie **0.8 to 1.3 bh down** to show in both walls.
+
+**The thing to judge first.** Art's sheet draws a narrow, deep hole. The game's sizes make a wide, shallow one, and four beds spread over 13 bh may look flat. Show both: the size above, and the same amount of rock taken out **narrower and deeper: 10.2 x 4.2 at tier 4, 3.8 x 1.5 at tier 1.** I expect the narrower one to win on rock. A 4 bh pit hides a fighter from the side, so check that the feet can still be seen from the fight's camera.
+
+### 1.6 A street is its own ground
+
+World lays paving 0.4 bh thick on 1.2 bh of road base, over whatever was there.
+
+| Blow | Mark |
+| :--- | :--- |
+| Stomp | A ring of cracked slabs. Each stays in its place |
+| Slam, full hit | A hole with slabs tipped in all round it. Tier 1 stops in the road base, tier 2 just gets through it, tiers 3 and 4 show the soil. Only a signature shows rock |
+| Thrown body | A strip with the paving gone, slabs lying tilted along both sides |
+| Beam | A straight, burnt cut. The paving beside it stays flat |
+
+- **Markings belong to their slab.** A lane dash tips, breaks and lies with it. It never bends, stretches or zig-zags, and is never drawn across a hole.
+- **Damage always wins over the road.** Nothing about the street, the camera or the flight's line redraws a road over a mark. Orb, 19 December: "the road parallel to my fighter seems to wipe them out".
+- **In a fight** paving is hard ground: long skids, a full bounce. Broken paving is rubble: a body tumbles on it.
+
+### 1.7 Slopes that let go
+
+**When.** A full-power hit from tier 3, or any signature, that leaves a slope steeper than its ground can hold (World's `letGo`). It cuts the top and leaves pieces below. New ground is never laid. The part that goes is about 1.5 times the crater's width at tier 3 and twice at tier 4. Sand and scree may run a little at any tier, as a look only.
+
+**What happens to a fighter on it (ruled; the same for both sides, whoever caused it):**
+1. **You see it coming.** Cracks open along the top and it rumbles for half a second first (30 ticks, *first value*).
+2. **A fighter in control stays where they are.** The ground drops away and they're in the air at the same height, every move still theirs. No stumble, no damage, no lost press.
+3. **A fighter at the foot** is pushed along with the slide at 0.8 of its speed while they stay in it, with every move still working. Any move out of it ends the push.
+4. **A body not in control** (thrown, skidding or down) rides it to where it stops and gets up no later than it would have. If the slope went first, its send just goes on over the new ground.
+5. **It never breaks up an exchange, hurts, buries or scores.** Two fighters trading blows on it carry on in the air.
+
+**One at a time** near any player, over within 2 seconds. This replaces the landslide wear and burial in [living-destruction-numbers.md](living-destruction-numbers.md) §4 for this work.
+
 ## 2. What the ground gives back
 
 Physics only, the same for every fighter. No meter, no bonus, no win from it (ADR 0014).
@@ -92,7 +168,7 @@ Physics only, the same for every fighter. No meter, no bonus, no win from it (AD
 | **Cover** | A bowl at least 1.5 bh deep, or a heap, is in the way of a flat beam or shot, which digs into it first. It hides nobody: the target lock and the picture never lose a fighter in a hole | The 1.5 is ruled; Combat to confirm what beams and shots do today |
 | **Loose pieces** | They fly, land and lie there. A passing body kicks them. They never hurt, trip or block | First cut |
 | **Water** | A hole that reaches the sea, a lake, a river or wet ground fills from that side, over seconds. A full hole is water like any other: wade under 1 bh, skim when fast. It never traps, slows or hurts | World's design (`low-impact-water.md`), off |
-| **Slopes that let go** | A full hit from tier 3, or any signature, can bring down a slope steeper than its ground can hold (World's `letGo`). The slide pushes along any body in its way and buries nobody. It cuts its top and leaves pieces below, never new ground | First cut, for the toy |
+| **Slopes that let go** | A fighter in control ends up in the air where they stood. The full ruling is §1.7 | First cut, for the toy |
 
 **A trench across a river** (the plan's first water test): the river turns into the trench, the far bed runs shallow, and both stay that way. The fight only gets a new wet place.
 
@@ -204,12 +280,16 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 14 | Presses lost or delayed by the ground | 0, except mud's 6 ticks |
 | 15 | A rematch and a return in the campaign | The same scars in the same places. A new story: none |
 | 16 | 200 rolled planets | The three promises in §5 hold on all |
-| 17 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
+| 17 | Layered rock, §1.5's four blows at four tiers | Sizes within 10%. Below a force of 5, cracks and no hole. A viewer names the blow from a still of its mark |
+| 18 | Two craters in one rock | The coloured bed at the same height in both walls, within a tenth of a body |
+| 19 | A street hit, then the camera turned and the fight's line swung | No marking bent or drawn over a hole; no mark gone |
+| 20 | A slope let go under each side, mirrored, 100 times | Same height, moves and health for both. 0 presses lost, 0 damage, 0 exchanges broken |
+| 21 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
 
 ## 7. What I need, and what I left out
 
 - **World:** the soil depth and beds in §1.3; rims only on fresh ground; `brokenGives`, `placeFloor`, the radius share by tier and `refill` 0 as data, each off; the tilted floor may go ahead.
-- **Combat:** agree the slam's and spike's shares, the bounce by ground, and what a flat beam or shot does to a lip.
-- **The joined toy and Research's lab:** §1.2's two sizes of tier 1 side by side, and §3's rules on and off after 30 hits, with a climb through the tiers.
+- **Combat:** `blows-on-ground.md` on §1's force scale; agree the slam's and spike's shares, rock opening at 5, the bounce by ground, and what a flat beam or shot does to a lip.
+- **The joined toy and Research's lab:** §1.5 first, with rock at both shapes; then §1.2's two sizes of tier 1 side by side, and §3's rules on and off after 30 hits, with a climb through the tiers.
 - **Orb, one question, when there is a toy to press:** should a versus rematch keep the last fight's scars? My answer is yes.
 - **Left out:** ground that hurts by itself, beyond the hazards already ruled; hiding in holes (held for the stealth fighter); any score for damage; the meteor, which keeps its own numbers.
