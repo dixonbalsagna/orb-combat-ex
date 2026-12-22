@@ -1,0 +1,891 @@
+diff --git a/data/biomes/trench.json b/data/biomes/trench.json
+new file mode 100644
+index 000000000..24724ee1a
+--- /dev/null
++++ b/data/biomes/trench.json
+@@ -0,0 +1,47 @@
++{
++  "schema": "biomes.trench/1",
++  "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against, a share of the trench's half width and depth. cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
++  "enabled": false,
++  "body": {
++    "refForce": 5.9,
++    "widthBH": 3.1,
++    "widthPow": 0.31,
++    "depthBH": 0.8,
++    "depthPow": 0.5,
++    "maxDepthBH": 4.5,
++    "minHalfWidth": 32.0,
++    "slowWidth": 0.667,
++    "slowDepth": 0.5,
++    "scoopWide": 2.0,
++    "scoopLengths": 1.0
++  },
++  "ground": {
++    "paving": [0.85, 0.7, 1.7],
++    "rock": [0.8, 1.0, 4.5],
++    "soil": [1.0, 1.0, 4.5],
++    "sand": [1.3, 0.5, 4.5],
++    "rubble": [1.0, 0.8, 4.5],
++    "ice": [1.0, 0.25, 0.3],
++    "snow": [1.2, 1.0, 4.5],
++    "frost": [0.9, 0.7, 4.5],
++    "mud": [1.2, 1.0, 4.5],
++    "turf": [1.0, 1.0, 4.5],
++    "litter": [1.0, 1.0, 4.5],
++    "ash": [1.2, 0.8, 4.5],
++    "crust": [0.9, 0.8, 4.5],
++    "shingle": [1.1, 0.7, 4.5]
++  },
++  "feet": {
++    "depthBH": [0.02, 0.05, 0.1, 0.2],
++    "halfWidthBH": 0.25,
++    "hard": ["rock", "ice", "paving"],
++    "soft": ["sand", "snow", "mud"],
++    "softMul": 2.0
++  },
++  "heap": {
++    "heightShare": 0.5,
++    "radiusShare": 1.5
++  },
++  "cutFromFloor": true,
++  "eraseFrom": 0.6
++}
+diff --git a/docs/world/trench.md b/docs/world/trench.md
+new file mode 100644
+index 000000000..17b7a4d49
+--- /dev/null
++++ b/docs/world/trench.md
+@@ -0,0 +1,28 @@
++# The trench a skidding body leaves
++
++World and Environment, 21 December 2026. `sim/world/trench.gd`, `data/biomes/trench.json` (**off**), check `trench_check`. Numbers from Game Design (`docs/design/ground-that-breaks.md` section 1.9). It moves hashes when on, so it is for after Orb's copy.
++
++## Why slides never looked right
++
++Every skid cut the same trench whatever the blow: 64 units wide, narrower than a body (75), and narrower than the ground's mesh. A skid across an older crater cut nothing at all (QA's TR-7 and TR-8).
++
++## What the switch does
++
++| | Off (today) | On |
++| :--- | :--- | :--- |
++| Width | 64 units | by the force the body landed with: 3.1, 3.7, 4.6, 5.9 body heights at forces 5.9, 12, 23, 45 on soil |
++| Depth | by speed, at its limit of 2 body heights from the second form | 0.8, 1.2, 1.6, 2.2 at the same forces; at most 4.5 |
++| Along it | one width | a scoop twice as wide where the body touched; narrows to two thirds and halves its depth as it slows |
++| Ground | one size | rock narrower, sand wider and half as deep, ice scarcely cut, streets narrower and shallower |
++| Across an old crater | nothing | cuts down from the crater's floor. A newer crater takes the grooves under it with it, fading out to its edge |
++| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep |
++| Feet pushed back | a trench as deep as the fighter | a scuff: 0.02, 0.05, 0.1, 0.2 body heights by form on soil, twice on sand, snow and mud, none on rock, ice or paving (the cracks stay) |
++
++Force is (landing speed ÷ 900)², as Combat reads it. It needs no new number in any record: each piece of trench already stores its width and depth.
++
++## What it does not do
++
++- **One record for the whole trench** (two ends, forces, kind of touch) is Simulation's record design; this still lays the short pieces.
++- **The pictures:** slabs thrown forward, the fan past the heap, two separate lines under feet (one narrow scuff here), and drawing a trench the same at every distance (Rendering, TR-7).
++- **Rubble:** the groove still cuts into a fallen house's heap (TR-9).
++- **The strip-only slide** (`sim/world/slide.gd`, used with ground contact off) is unchanged.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f17bceda4..2e6e51e0e 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -160,6 +160,9 @@ static func dataHash() -> String:
+ 	if skateOn():
+ 		h.text("biomes.skate")
+ 		FighterData._canon(h, _skateParsed)   # the parsed data without the "_" notes, like contact.json: a changed note keeps old replays
++	if WorldTrench.on():
++		h.text("biomes.trench")
++		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
+ 	if WorldCraters.on():
+ 		h.text("biomes.craters")
+ 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+@@ -1167,7 +1170,19 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 	var pav: bool = WorldSlide._paved(f.x)
+ 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
+ 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
+-	if b.mode == SKID:
++	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
++		var look: String = lookAt(S, f.x)
++		var tw: float = WorldTrench.feetHalfWidth()
++		var td: float = WorldTrench.feetDepth(by.tier, look)
++		if not b.feet:
++			var ratio: float = b.vN / maxf(1.0, sqrt(E) * WorldTrench.SPEED_REF)
++			tw = WorldTrench.halfWidth(E, ratio, look)
++			td = WorldTrench.depth(E, ratio, look)
++			if f.slideD < float(WorldTrench.data().body.scoopLengths) * 2.0 * tw:   # the open scoop where the body touched
++				tw *= float(WorldTrench.data().body.scoopWide)
++		if td > 0.0 or pav:
++			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw)
++	elif b.mode == SKID:
+ 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
+ 	elif K_FUR[1] > 0.0:
+ 		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z)
+@@ -1354,6 +1369,10 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+ 	var E: float = f.slideE
+ 	if how == "wall":
+ 		pass
++	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
++		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
++			var hp: Array = WorldTrench.heap(E, lookAt(S, f.x))
++			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1])
+ 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0:
+ 		var hw: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(E)
+ 		WorldCrater.berm(S, f.x, f.vx if f.vx != 0.0 else 1.0, hw, minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * f.jV0 * 0.25) * (1.0 + K_FUR[3] * (by.tier - 1.0))) * WorldSlide.BERM * K_FUR[4] * _gv(S, 4, f.x), f.z)
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 275bfe9fd..abbf1c01c 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -699,22 +699,22 @@ static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDi
+ ## depth: never deeper than the target, so a trench does not dig shafts however often it is crossed. The ground ahead of
+ ## the fighter is untouched, so he rides the undug surface and the trench opens behind and under his feet. paved raises
+ ## S.crack over the same columns by the given intensity. Used by the knockback slide.
+-static func carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0) -> void:
++static func carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0, halfW: float = SimConst.COL) -> void:
+ 	SimField.far()
+-	_carveSegmentRead(S, xa, xb, depth, paved, crack, z)
++	_carveSegmentRead(S, xa, xb, depth, paved, crack, z, halfW)
+ 	SimField.near()
+ 
+ 
+-static func _carveSegmentRead(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0) -> void:
++static func _carveSegmentRead(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0, halfW: float = SimConst.COL) -> void:
+ 	if not S.depthOn:
+-		_carveSegment(S, xa, xb, depth, paved, crack)
++		_carveSegment(S, xa, xb, depth, paved, crack, halfW)
+ 		return
+ 	var k: int = WorldTerrain.enterRow(S, WorldTerrain.rowOfZ(z))
+-	_carveSegment(S, xa, xb, depth, paved, crack)
++	_carveSegment(S, xa, xb, depth, paved, crack, halfW)
+ 	WorldTerrain.leaveRow(S, k)
+ 
+ 
+-static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float) -> void:
++static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, halfW: float = SimConst.COL) -> void:
+ 	var NC: int = SimConst.NC
+ 	var COL: float = SimConst.COL
+ 	var dx: float = SimWrap.sdx(xa, xb)
+@@ -735,8 +735,8 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
+ 		var ta: Array = _pointOf(S, SimWrap.wrap(xa))
+ 		var tb: Array = _pointOf(S, SimWrap.wrap(xb))
+ 		if not ta.is_empty() and not tb.is_empty():
+-			var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, SimConst.COL) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
+-			tlive = WorldStore.addTrench(S, ta, tb, depth, SimConst.COL, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
++			var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, halfW) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
++			tlive = WorldStore.addTrench(S, ta, tb, depth, halfW, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
+ 	var base: PackedFloat32Array = S.base
+ 	var dfm: PackedFloat32Array = S.deform
+ 	var crk: PackedFloat32Array = S.crack
+@@ -762,6 +762,16 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
+ 	WorldWater.touched(S, mid, half, minG)
+ 
+ 
++## The heap a stopped body is left against (WorldTrench on): a heap record ahead of the stop, so it stays where it was made when the line turns. False where there is no store to keep it.
++static func slideHeap(S: SimState, x: float, vx: float, radius: float, height: float) -> bool:
++	if S.planetGen < 3 or not ("store" in S) or height <= 0.0 or radius <= 0.0:
++		return false
++	var p: Array = _pointOf(S, SimWrap.wrap(x + (0.75 if vx >= 0.0 else -0.75) * radius))
++	if p.is_empty():
++		return false
++	return WorldStore.addHeap(S, p, radius, height, S.T, -1) >= 0
++
++
+ ## A small raised lip where a slide ends: two columns ahead in the direction of travel.
+ static func berm(S: SimState, x: float, vx: float, hw: float, h: float, z: float = 0.0) -> void:
+ 	if not S.depthOn:
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index 7d1fbce2e..397f24a43 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -315,7 +315,7 @@ static func bowlsAtBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
+ ## lift: the level floor's part of sum. The limits hold the marks, never the lift (the floor's move of the field's own ground, which can be further than a mark may be: cut by a limit, the hills showed through; PR-049's last two
+ ## craters). So a limit is moved out by the lift on its side: wherever neither limit cut before, the height is bit for bit what it was.
+ static func combine(sum: float, groove: float, lip: float, lift: float = 0.0) -> float:
+-	var h: float = ((minf(sum, groove) if sum <= 0.0 else sum + groove) if groove < 0.0 else sum) + lip
++	var h: float = ((minf(sum, groove) if sum <= 0.0 and not WorldTrench.cutsFromFloor() else sum + groove) if groove < 0.0 else sum) + lip
+ 	if flatClipped:
+ 		lift = 0.0
+ 	return clampf(h, WorldCraters.globeFloor() + minf(lift, 0.0), WorldCraters.globeCeil() + maxf(lift, 0.0))
+@@ -570,6 +570,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
+ 	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
+ 	var noSup: bool = sup.is_empty()
++	var floorCut: bool = WorldTrench.cutsFromFloor()
+ 	for k in lst:
+ 		if k == skip or (not noSup and sup.has(k)):
+ 			continue
+@@ -593,6 +594,8 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 			if recs and u < HEAP_DUG:
+ 				bowlsHere.append(k)
+ 				bowlsHere.append(u)
++			if floorCut and u < 1.0 and kd == KIND_CRATER:   # a newer bowl takes the grooves under it with it (records are read oldest first)
++				groove *= WorldTrench.grooveKept(u)
+ 			if u < 2.0:
+ 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
+ 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+new file mode 100644
+index 000000000..ebcceef7e
+--- /dev/null
++++ b/sim/world/tools/trench_check.gd
+@@ -0,0 +1,134 @@
++extends "res://sim/world/tools/check_base.gd"
++## The skid's trench by force (WorldTrench, data/biomes/trench.json; docs/world/trench.md). Ends on "TRENCH: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/trench_check.gd [-- --negative-control]
++## Off: nothing differs (hash, the groove rule). On: the sizes are Game Design's table, by ground; a groove inside an older crater cuts down from its floor (QA's TR-8); a newer crater takes the groove under it with
++## it, with no step; the heap stays where it was on the planet when the course turns; a fought match digs trenches wider than one column. The negative control leaves the switch off in the "on" rows: they must fail.
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _mk(ai: bool) -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": ai, "p2": ai}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	return S
++
++
++## The ground along the line from a to b, every `step` units.
++func _line(S: SimState, a: float, b: float, step: float) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	var x: float = a
++	while x <= b + 0.001:
++		out.append(WorldTerrain.groundY(S, SimWrap.wrap(x)))
++		x += step
++	return out
++
++
++func _near(got: float, want: float, share: float) -> bool:
++	return absf(got - want) <= want * share
++
++
++## A crater on dry ground, then a trench across its floor: how far the floor's middle drops.
++func _across() -> float:
++	var S := _mk(false)
++	var x: float = SimWrap.wrap(S.fighters[0].x + 3000.0)
++	WorldCrater.dig(S, x, 6.0, S.fighters[0], "impact")
++	var was: float = WorldTerrain.groundY(S, x)
++	WorldCrater.carveSegment(S, SimWrap.wrap(x - 400.0), SimWrap.wrap(x + 400.0), 60.0, false, 0.0, 0.0, 96.0)
++	var drop: float = was - WorldTerrain.groundY(S, x)
++	SimCore.dispose(S)
++	return drop
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldTrench.dataErrors().is_empty(), "trench.json loads (%s)" % ", ".join(WorldTrench.dataErrors()))
++
++	print("off: as before")
++	WorldTrench.setOn(false)
++	var h0: String = WorldContact.dataHash()
++	ok(WorldStore.combine(-100.0, -30.0, 0.0) == -100.0 and WorldStore.combine(20.0, -30.0, 0.0) == -10.0, "a groove inside dug ground takes the lower of the two, as before")
++	var offDrop: float = _across()
++	ok(offDrop < 30.0, "a 60-deep trench across a crater's floor drops it %.1f (QA's TR-8, as it is today)" % offDrop)
++
++	print("on%s" % (": the negative control leaves it off" if control else ""))
++	WorldTrench.setOn(not control)
++	ok(WorldContact.dataHash() != h0, "the switch on is in a replay's data hash")
++	ok(WorldStore.combine(-100.0, -30.0, 0.0) == -130.0 and WorldStore.combine(20.0, -30.0, 0.0) == -10.0, "a groove inside dug ground cuts down from its floor")
++	var onDrop: float = _across()
++	ok(onDrop > 54.0, "a 60-deep trench across a crater's floor drops it %.1f" % onDrop)
++
++	# the table, on soil, full speed (section 1.9)
++	var wide: Array = [3.1, 3.7, 4.6, 5.9]
++	var deep: Array = [0.8, 1.2, 1.6, 2.2]
++	var force: Array = [5.9, 12.0, 23.0, 45.0]
++	var off: PackedStringArray = []
++	for i in range(4):
++		var w: float = 2.0 * WorldTrench.halfWidth(force[i], 1.0, "soil") / WorldTrench.BH
++		var d: float = WorldTrench.depth(force[i], 1.0, "soil") / WorldTrench.BH
++		off.append("%.2f x %.2f" % [w, d])
++		if not (_near(w, wide[i], 0.08) and _near(d, deep[i], 0.08)):
++			ok(false, "force %.1f: %.2f x %.2f body heights, the table says %.1f x %.1f" % [force[i], w, d, wide[i], deep[i]])
++	ok(true, "soil, forces 5.9, 12, 23, 45: %s" % ", ".join(off))
++	ok(_near(WorldTrench.halfWidth(23.0, 0.0, "soil"), 0.667 * WorldTrench.halfWidth(23.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(23.0, 0.0, "soil"), 0.5 * WorldTrench.depth(23.0, 1.0, "soil"), 0.01), "it narrows to two thirds and halves its depth as the body stops")
++	ok(_near(WorldTrench.halfWidth(23.0, 1.0, "rock"), 0.8 * WorldTrench.halfWidth(23.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(23.0, 1.0, "sand"), 0.5 * WorldTrench.depth(23.0, 1.0, "soil"), 0.01) and WorldTrench.depth(200.0, 1.0, "ice") <= 0.3 * WorldTrench.BH + 0.001 and WorldTrench.depth(2000.0, 1.0, "soil") <= 4.5 * WorldTrench.BH + 0.001, "rock is narrower, sand shallower, ice scarcely cut, and nothing passes 4.5 body heights")
++	ok(WorldTrench.feetDepth(4.0, "rock") == 0.0 and WorldTrench.feetDepth(4.0, "paving") == 0.0 and WorldTrench.feetDepth(4.0, "soil") == 0.2 * WorldTrench.BH and WorldTrench.feetDepth(4.0, "sand") == 2.0 * WorldTrench.feetDepth(4.0, "soil") and WorldTrench.feetDepth(1.0, "soil") < 2.0, "feet pushed back: a scuff by form, none on rock or paving, twice on sand")
++
++	# a newer crater over an older trench takes it, with no step
++	var A := _mk(false)
++	var B := _mk(false)
++	var x: float = SimWrap.wrap(A.fighters[0].x - 3000.0)
++	WorldCrater.carveSegment(A, SimWrap.wrap(x - 1500.0), SimWrap.wrap(x + 1500.0), 100.0, false, 0.0, 0.0, 150.0)
++	WorldCrater.dig(A, x, 40.0, A.fighters[0], "impact")
++	WorldCrater.dig(B, x, 40.0, B.fighters[0], "impact")
++	var la: PackedFloat64Array = _line(A, x - 1400.0, x + 1400.0, 4.0)
++	var lb: PackedFloat64Array = _line(B, x - 1400.0, x + 1400.0, 4.0)
++	var mid: int = la.size() / 2
++	var step: float = 0.0
++	for i in range(1, la.size()):
++		step = maxf(step, absf((la[i] - lb[i]) - (la[i - 1] - lb[i - 1])))
++	ok(absf(la[mid] - lb[mid]) < 0.5 and absf(la[2] - lb[2]) > 20.0 and step < 8.0, "a newer crater over a trench: its middle is the crater's alone (off by %.2f), the trench stays outside it (%.0f), and the two meet with no step (%.2f a 4 units)" % [absf(la[mid] - lb[mid]), absf(la[2] - lb[2]), step])
++	SimCore.dispose(A)
++	SimCore.dispose(B)
++
++	# the heap stays on the planet
++	var H := _mk(false)
++	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
++	var n0: int = H.storeN
++	var made: bool = WorldCrater.slideHeap(H, hx, 1.0, 150.0, 60.0)
++	var at: float = SimWrap.wrap(hx + 0.75 * 150.0)
++	SimField.pointAt(H, at)
++	var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++	var tall: float = WorldStore.heightDelta(H, q[0], q[1], q[2])
++	SimSwing._applyTurn(H.frame, H.fighters[0].x, 30.0)
++	ok(made and H.storeN == n0 + 1 and int(H.store[n0 * WorldStore.STRIDE]) == WorldStore.KIND_HEAP and tall > 40.0 and absf(WorldStore.heightDelta(H, q[0], q[1], q[2]) - tall) < 0.01, "the heap is a record, %.0f high, and is where it was after a 30 degree turn" % tall)
++	SimCore.dispose(H)
++
++	# a fought match
++	var M := _mk(true)
++	var widest: float = 0.0
++	var narrow: float = 1.0e9
++	var trenches: int = 0
++	var at0: int = M.storeN
++	for t in range(5400):
++		SimCore.step(M)
++		M.out.fx.clear()
++	for k in range(at0, M.storeN):
++		var o: int = k * WorldStore.STRIDE
++		if int(M.store[o]) == WorldStore.KIND_TRENCH:
++			trenches += 1
++			widest = maxf(widest, M.store[o + 8])
++			narrow = minf(narrow, M.store[o + 8])
++	print("  note: 90 s of computer against computer: %d trench records, half widths %.0f to %.0f" % [trenches, narrow if trenches > 0 else 0.0, widest])
++	ok(trenches > 0 and widest > 1.5 * SimConst.COL, "a fought match digs trenches wider than one column")
++	SimCore.dispose(M)
++
++	WorldTrench.setOn(false)
++	print("TRENCH: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/sim/world/trench.gd b/sim/world/trench.gd
+new file mode 100644
+index 000000000..286bbb695
+--- /dev/null
++++ b/sim/world/trench.gd
+@@ -0,0 +1,123 @@
++class_name WorldTrench
++extends RefCounted
++## The mark a skidding body leaves (World; data/biomes/trench.json; Game Design, docs/design/ground-that-breaks.md section 1.9; docs/world/trench.md), off by default. With it on: a trench's width and depth go by the
++## force the body landed with and narrow as it slows, by the ground it is cut in; it opens with a wider scoop and ends against a heap that stays on the planet; feet pushed back only scuff; and a groove inside an older
++## crater cuts down from that floor (a newer crater takes the grooves under it with it). Off, nothing here is read.
++
++const PATH := "res://data/biomes/trench.json"
++const SCHEMA := "biomes.trench/1"
++const BH: float = 75.0            # a fighter's height in units
++const SPEED_REF: float = 900.0    # the landing speed of force 1 (WorldCrater.IMPACT_SPEED_REF)
++
++static var _d: Dictionary = {}
++static var _loaded: bool = false
++static var _errors: Array = []
++static var _on: bool = false
++static var _floorCut: bool = false
++static var _eraseFrom: float = 0.6
++
++
++static func data() -> Dictionary:
++	if not _loaded:
++		_load()
++	return _d
++
++
++static func dataErrors() -> Array:
++	if not _loaded:
++		_load()
++	return _errors
++
++
++static func on() -> bool:
++	if not _loaded:
++		_load()
++	return _on
++
++
++## Whether a groove inside dug ground cuts down from its floor (WorldStore.combine).
++static func cutsFromFloor() -> bool:
++	if not _loaded:
++		_load()
++	return _floorCut
++
++
++## How much of an older groove is left under a newer bowl at u of its radius: none inside eraseFrom, all of it at the edge.
++static func grooveKept(u: float) -> float:
++	var x: float = clampf((u - _eraseFrom) / (1.0 - _eraseFrom), 0.0, 1.0)
++	return x * x * (3.0 - 2.0 * x)
++
++
++## A tool's switch (a check turns it on and puts it back).
++static func setOn(on_: bool) -> void:
++	if not _loaded:
++		_load()
++	_on = on_ and not _d.is_empty()
++	_floorCut = _on and _d.get("cutFromFloor", false) == true
++
++
++static func _load() -> void:
++	_loaded = true
++	_errors = []
++	_d = {}
++	_on = false
++	_floorCut = false
++	var f := FileAccess.open(PATH, FileAccess.READ)
++	if f == null:
++		_errors.append("trench.json: cannot open " + PATH)
++		return
++	var j = JSON.parse_string(f.get_as_text())
++	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
++		_errors.append("trench.json: not a %s object" % SCHEMA)
++		return
++	for look in WorldGround.LOOKS:
++		if not j.ground.has(look):
++			_errors.append("trench.json: no ground row for the look " + String(look))
++			return
++	_d = j
++	_eraseFrom = clampf(float(j.eraseFrom), 0.0, 0.95)
++	setOn(j.get("enabled", false) == true)
++
++
++## [width multiplier, depth multiplier, deepest in body heights] of a look class (a look not listed reads as soil).
++static func _ground(look: String) -> Array:
++	var g: Dictionary = _d.ground
++	return g[look] if g.has(look) else g.soil
++
++
++static func _grown(force: float, ratio: float, at1: float, power: float, slow: float) -> float:
++	var f: float = maxf(force, 0.0) / float(_d.body.refForce)
++	return at1 * SimDetMath.pow(f, power) * lerpf(slow, 1.0, clampf(ratio, 0.0, 1.0))
++
++
++## The half width of a body's trench, units. force: the landing's ((speed / 900)^2); ratio: the speed now over the speed it landed with.
++static func halfWidth(force: float, ratio: float, look: String) -> float:
++	var b: Dictionary = data().body
++	return maxf(float(b.minHalfWidth), 0.5 * BH * _grown(force, ratio, float(b.widthBH), float(b.widthPow), float(b.slowWidth)) * float(_ground(look)[0]))
++
++
++## The depth of a body's trench, units.
++static func depth(force: float, ratio: float, look: String) -> float:
++	var b: Dictionary = data().body
++	var g: Array = _ground(look)
++	return BH * minf(minf(float(b.maxDepthBH), float(g[2])), _grown(force, ratio, float(b.depthBH), float(b.depthPow), float(b.slowDepth)) * float(g[1]))
++
++
++## The depth of the scuff feet leave when a blow of this form tier pushes a fighter back, units: nothing on hard ground, more on soft.
++static func feetDepth(tier: float, look: String) -> float:
++	var ft: Dictionary = data().feet
++	if ft.hard.has(look):
++		return 0.0
++	var rows: Array = ft.depthBH
++	var d: float = float(rows[clampi(int(round(tier)) - 1, 0, rows.size() - 1)]) * BH
++	return d * (float(ft.softMul) if ft.soft.has(look) else 1.0)
++
++
++static func feetHalfWidth() -> float:
++	return float(data().feet.halfWidthBH) * BH
++
++
++## The heap a stopped body is left against: [radius, height] in units.
++static func heap(force: float, look: String) -> Array:
++	var h: Dictionary = data().heap
++	return [halfWidth(force, 0.0, look) * float(h.radiusShare), depth(force, 0.0, look) * float(h.heightShare)]
+diff --git a/tools/schemas/biomes-trench.schema.json b/tools/schemas/biomes-trench.schema.json
+new file mode 100644
+index 000000000..e3fb928bf
+--- /dev/null
++++ b/tools/schemas/biomes-trench.schema.json
+@@ -0,0 +1,356 @@
++{
++ "$schema": "https://json-schema.org/draft/2020-12/schema",
++ "$id": "meridian/biomes-trench",
++ "title": "biomes.trench/1",
++ "description": "data/biomes/trench.json: the trench a skidding body leaves (WorldTrench; docs/world/trench.md). Policy: additionalProperties false.",
++ "type": "object",
++ "additionalProperties": false,
++ "required": [
++  "schema",
++  "_about",
++  "enabled",
++  "body",
++  "ground",
++  "feet",
++  "heap",
++  "cutFromFloor",
++  "eraseFrom"
++ ],
++ "properties": {
++  "schema": {
++   "const": "biomes.trench/1"
++  },
++  "_about": {
++   "type": "string"
++  },
++  "enabled": {
++   "type": "boolean",
++   "description": "false: trenches are as they were."
++  },
++  "body": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "refForce",
++    "widthBH",
++    "widthPow",
++    "depthBH",
++    "depthPow",
++    "maxDepthBH",
++    "minHalfWidth",
++    "slowWidth",
++    "slowDepth",
++    "scoopWide",
++    "scoopLengths"
++   ],
++   "properties": {
++    "refForce": {
++     "type": "number",
++     "exclusiveMinimum": 0
++    },
++    "widthBH": {
++     "type": "number",
++     "minimum": 0
++    },
++    "widthPow": {
++     "type": "number",
++     "minimum": 0
++    },
++    "depthBH": {
++     "type": "number",
++     "minimum": 0
++    },
++    "depthPow": {
++     "type": "number",
++     "minimum": 0
++    },
++    "maxDepthBH": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 6
++    },
++    "minHalfWidth": {
++     "type": "number",
++     "minimum": 0
++    },
++    "slowWidth": {
++     "type": "number",
++     "minimum": 0
++    },
++    "slowDepth": {
++     "type": "number",
++     "minimum": 0
++    },
++    "scoopWide": {
++     "type": "number",
++     "minimum": 1
++    },
++    "scoopLengths": {
++     "type": "number",
++     "minimum": 0
++    }
++   }
++  },
++  "ground": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "paving",
++    "rock",
++    "soil",
++    "sand",
++    "rubble",
++    "ice",
++    "snow",
++    "frost",
++    "mud",
++    "turf",
++    "litter",
++    "ash",
++    "crust",
++    "shingle"
++   ],
++   "properties": {
++    "paving": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "rock": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "soil": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "sand": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "rubble": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "ice": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "snow": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "frost": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "mud": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "turf": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "litter": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "ash": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "crust": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    },
++    "shingle": {
++     "type": "array",
++     "minItems": 3,
++     "maxItems": 3,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 8
++     }
++    }
++   }
++  },
++  "feet": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "depthBH",
++    "halfWidthBH",
++    "hard",
++    "soft",
++    "softMul"
++   ],
++   "properties": {
++    "depthBH": {
++     "type": "array",
++     "minItems": 4,
++     "maxItems": 4,
++     "items": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 1
++     }
++    },
++    "halfWidthBH": {
++     "type": "number",
++     "minimum": 0
++    },
++    "hard": {
++     "type": "array",
++     "items": {
++      "enum": [
++       "paving",
++       "rock",
++       "soil",
++       "sand",
++       "rubble",
++       "ice",
++       "snow",
++       "frost",
++       "mud",
++       "turf",
++       "litter",
++       "ash",
++       "crust",
++       "shingle"
++      ]
++     }
++    },
++    "soft": {
++     "type": "array",
++     "items": {
++      "enum": [
++       "paving",
++       "rock",
++       "soil",
++       "sand",
++       "rubble",
++       "ice",
++       "snow",
++       "frost",
++       "mud",
++       "turf",
++       "litter",
++       "ash",
++       "crust",
++       "shingle"
++      ]
++     }
++    },
++    "softMul": {
++     "type": "number",
++     "minimum": 0
++    }
++   }
++  },
++  "heap": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "heightShare",
++    "radiusShare"
++   ],
++   "properties": {
++    "heightShare": {
++     "type": "number",
++     "minimum": 0
++    },
++    "radiusShare": {
++     "type": "number",
++     "minimum": 0
++    }
++   }
++  },
++  "cutFromFloor": {
++   "type": "boolean"
++  },
++  "eraseFrom": {
++   "type": "number",
++   "minimum": 0,
++   "maximum": 0.95
++  }
++ }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 42280b597..258619256 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -579,6 +579,10 @@
+       "match": "data/biomes/after.json",
+       "schema": "biomes-after.schema.json"
+     },
++    {
++      "match": "data/biomes/trench.json",
++      "schema": "biomes-trench.schema.json"
++    },
+     {
+       "match": "data/biomes/craters.json",
+       "schema": "biomes-craters.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..966acb3df 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "trench_check", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+     "power_world_check",
+     "memory_model_check",
+@@ -88,6 +88,7 @@
+     "memory_model_check": 3,
+     "control_check": 4,
+     "craters_check": 20,
++    "trench_check": 40,
+     "deepencheck": 3,
+     "demostart_check": 8,
+     "density_check": 21,

@@ -1,0 +1,117 @@
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index a7e975e31..f36d33e3b 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -145,9 +145,9 @@ static func bakeStride() -> int:
+ 	return int(data().get("bakeStride", 4))
+ 
+ 
+-## The field of planet P (a gen 3 planet): memoised by the seed. Only a few are kept, the oldest made first out.
++## The field of planet P (a gen 3 planet): memoised by the seed, the size and the planet dials P was made with. Only a few are kept, the oldest made first out.
+ static func of(P: WorldPlanet.Planet) -> Field:
+-	var key: int = _fkey(P.seed)
++	var key: int = _fkey(P.seed, P.dials)
+ 	if _fields.has(key):
+ 		return _fields[key]
+ 	var F := Field.new()
+@@ -178,18 +178,20 @@ static func of(P: WorldPlanet.Planet) -> Field:
+ 	return F
+ 
+ 
+-## The memo's key: the seed and the planet's size, as WorldPlanet._key (a planet's field at one size is not its field at another: its lattice has cells() nodes to an edge).
+-static func _fkey(seed: int) -> int:
+-	return seed ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40)
++## The memo's key: the seed, the planet's size and its dials, as WorldPlanet._key (a planet's field at one size is not its field at another: its lattice has cells() nodes to an edge; nor under
++## another water, climate or city step: the field reads the planet it was made for).
++static func _fkey(seed: int, dials: int) -> int:
++	return seed ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40) ^ (dials << 52)
+ 
+ 
+ static func forget() -> void:
+ 	_fields.clear()
+ 
+ 
+-## Whether a planet's bake is done (a load's step finished it, or a tool ran it): the field exists and holds every bake node.
++## Whether a planet's bake is done (a load's step finished it, or a tool ran it): the field exists and holds every bake node. The dials asked about are the ones in force (the caller puts a setup's in force).
+ static func bakeReady(seed: int) -> bool:
+-	return _fields.has(_fkey(seed)) and (_fields[_fkey(seed)] as Field).bakeDone
++	var key: int = _fkey(seed, WorldDials.keyInt())
++	return _fields.has(key) and (_fields[key] as Field).bakeDone
+ 
+ 
+ ## ===================================================================== the lattice
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 876de50ea..0874d8ece 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -449,6 +449,7 @@ static func _ss(a: float) -> float:
+ ## ===================================================================== a planet
+ class Planet extends RefCounted:
+ 	var seed: int = 0
++	var dials: int = 0                       # WorldDials.keyInt() when it was made: what is memoised from this planet is filed under it
+ 	var R: float = 0.0
+ 	var L: float = 0.0
+ 	var peak: float = 0.0                    # the tallest capped peak (WorldPlanetSize.tallestCapped), kept once computed
+@@ -505,6 +506,7 @@ static func _newPlanet(seed: int, gn: int) -> Planet:
+ 	var P := Planet.new()
+ 	P.seed = seed
+ 	P.gen = gn
++	P.dials = WorldDials.keyInt()
+ 	P.c = cfg()
+ 	if gn >= 2:   # gen 2's own numbers over the stored ones (the polar caps are smaller: there is room for cold biomes)
+ 		P.c = cfg().duplicate()
+diff --git a/sim/world/tools/dials_check.gd b/sim/world/tools/dials_check.gd
+index b2a82a1f5..7b02e3a7e 100644
+--- a/sim/world/tools/dials_check.gd
++++ b/sim/world/tools/dials_check.gd
+@@ -49,6 +49,25 @@ func _made(seed: int, c: int, t: int, w: int) -> WorldPlanet.Planet:
+ 	return WorldPlanet.make(seed)
+ 
+ 
++func _heights(P: WorldPlanet.Planet) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	var golden: float = SimMathx.PI * (3.0 - sqrt(5.0))
++	for i in range(300):
++		var y: float = 1.0 - (float(i) + 0.5) * 2.0 / 300.0
++		var r: float = sqrt(maxf(0.0, 1.0 - y * y))
++		var th: float = golden * float(i)
++		out.append(WorldField.height(P, cos(th) * r, y, sin(th) * r))
++	return out
++
++
++func _differ(a: PackedFloat64Array, b: PackedFloat64Array) -> int:
++	var n: int = 0
++	for i in range(a.size()):
++		if a[i] != b[i]:
++			n += 1
++	return n
++
++
+ func _init() -> void:
+ 	var shipped: bool = WorldDials.enabled()
+ 	var clearWas: float = float(WorldPlanet.cfg().get("touchClear", 0.0))
+@@ -132,6 +151,24 @@ func _init() -> void:
+ 	ok(hot >= 4.0 / 3.0, "Hot: the desert share is x%.2f of Normal's (at least a third more)" % hot)
+ 	ok(dry >= (1.0 - float(meanN.land)) / 3.0, "Dry: the land share grows by %.3f (at least a third of today's sea share %.3f)" % [dry, 1.0 - float(meanN.land)])
+ 	ok(ocean <= 2.0 / 3.0, "Ocean: the land share is x%.2f of Normal's (down by at least a third)" % ocean)
++	# ---- one seed, two settings, one process: each planet's ground is its own (the field's memo is filed by the dials too)
++	for cfg in [[0, 0, 2], [0, 2, 0], [2, 0, 0]]:
++		var tag: String = "%d,%d,%d" % [cfg[0], cfg[1], cfg[2]]
++		WorldField.forget()
++		var Pa := _made(CORNER_SEED, 0, 0, 0)
++		var Fa: WorldField.Field = WorldField.of(Pa)
++		var ha: PackedFloat64Array = _heights(Pa)
++		Fa.bakeDone = true
++		var Pb := _made(CORNER_SEED, cfg[0], cfg[1], cfg[2])
++		var early: bool = WorldField.bakeReady(CORNER_SEED)
++		var Fb: WorldField.Field = WorldField.of(Pb)
++		var after: PackedFloat64Array = _heights(Pb)
++		WorldField.forget()
++		var fresh: PackedFloat64Array = _heights(Pb)
++		ok(Fb != Fa and Fb.P == Pb and Fa.P == Pa, "%s after 0,0,0 on one seed: a field of its own" % tag)
++		ok(after == fresh, "%s after 0,0,0: the ground read is the ground a fresh process reads (%d points; 0,0,0 differs at %d of them)" % [tag, fresh.size(), _differ(ha, fresh)])
++		ok(not early, "%s: another setting's bake does not count as this one's" % tag)
++	WorldField.forget()
+ 	# ---- a match on each corner plays the planet, with places on its ring
+ 	for cfg in corners:
+ 		WorldDials.use(_setup(cfg[0], cfg[1], cfg[2]))

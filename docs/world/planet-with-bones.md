@@ -12,14 +12,18 @@ World and Environment, 21 December 2026. The shared contract for [the planet-and
 
 | Call | Answers |
 | :--- | :--- |
-| `WorldBones.read(P, qx, qy, qz, out: Column, nm = null)` | the column at a planet point, as generated (no damage) |
+| `WorldBones.read(P, qx, qy, qz, out: Column)` | the column at a planet point, as generated (no damage) |
 | `WorldBones.matAt(col, y)` | the material at elevation `y` under that point |
-| `WorldBones.bedAt(P, qx, qy, qz, y)` | the bed there: `{bed, mat, top, bottom}`; what a crater wall shows |
-| `WorldBones.over(S, x, z, out: Over)` | built ground laid on top: street, square, foundation |
+| `WorldBones.bedAt(col, y, out: Bed)` | the bed there: material, top, bottom, hard or soft, rust or not |
+| `WorldBones.beds(col, yHigh, yLow, out)` | every bed between two elevations, top down: what a crater breaks into ledges |
+| `WorldBones.over(S, qx, qy, qz, out: Over)` | built ground laid on top: street, square, foundation. A planet point, as damage records are: the line turns |
 | `WorldBones.letGo(col, slope)` | does a slope of this rise over run let go: `0` no, `1` the loose layer, `2` rock too |
 
 - **The point** is a unit vector (`y` north), the planet's own, not a strip `x`. So a crater reads the same bones after the course turns. From the strip: `SimField.pointAt`.
 - **Heights** are elevations in game units, sea level 0, as the ground is today. A fighter is 75 units tall.
+- **One answer everywhere (the rule):** columns are worked out at the nodes of the ground's 128-unit lattice, and a column at any point is made from the four nodes round it. Depths, `warp`, `wet` and `repose` are **blended** between them, so nothing steps at a cell's edge; materials and the bed sequence come from the **nearest** node. `matAt`, `bedAt`, the sim, the picture and sound all read that column.
+- **What is finer than the nodes is for the eye and the drawn feet only:** the jagged edges of broken blocks, at most about a quarter of a body from what the match reads. Ledges a body can stand on belong to the blow's record, so the match reads them.
+- **A cached column belongs to its node,** never to whoever asked. It is worked out at full detail, under the generation and dials the planet was made with; a read under other dials answers false.
 
 ### 1.2 The column
 
@@ -63,13 +67,29 @@ Each row carries:
 | Key | Who reads it |
 | :--- | :--- |
 | `look` | one of the 14 look classes there are today (`ground.gd` `LOOKS`), so craters, VFX and Audio work before they learn materials |
-| `breaks` | `slabs`, `blocks`, `plates`, `shards`, `slump`, `ooze`, `tear` or `powder`: cracks, pieces and sound |
+| `breaks` | how it comes apart: cracks, pieces and sound |
 | `repose` | slopes |
-| `colour`, `sound` | keys Art and Audio fill |
+| `sound`, `pitch` | Audio's family and pitch, as `docs/audio/pending/ground-breaks/recipes.json` gives them |
+| `colour` | points to Art's row (`art/concepts/broken-ground/materials.json`, by id); nothing in the sim reads it |
 
-### 1.4 Layers that line up
+| `breaks` | What it does | Materials |
+| :--- | :--- | :--- |
+| `slabs` | lifts in flat pieces that tilt | paving, concrete |
+| `blocks` | parts along beds and joints into chunks | sandstone, limestone, granite, basalt |
+| `plates` | cracks into wide thin sheets | frozen ground, crust |
+| `shards` | splits into thin sharp pieces | ice, shale, schist |
+| `slump` | runs and settles | fill, rubble, soil, sand, gravel, tuff |
+| `ooze` | flows and closes | water, mud |
+| `tear` | holds together and rips | turf, litter |
+| `powder` | bursts to dust | air, ash, snow |
 
-A bed is chosen by **elevation plus warp**: `c = y + warp(point)`. Each sequence is a short repeating list of beds (thickness and material, such as sandstone, sandstone, shale, sandstone, limestone). `warp` is smooth noise of the planet point, so two craters in one province show the same beds at matching heights, with a gentle dip between them. The picture evaluates `bedAt` per vertex of a wall; nothing about beds is stored.
+### 1.4 Layers that line up, and break into ledges
+
+A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is smooth noise of the planet point, so two craters in one province show the same beds at matching heights, with a gentle dip between them. Nothing about beds is stored.
+
+- **Each province has a sequence of uneven beds**: one thick and a couple of thin, about 60 units on average (one number, `beds.thickness`, while Research tries 38), at least 600 units before it repeats, which is deeper than any crater short of the largest.
+- **Each bed is hard or soft.** A crater breaks rock along its beds: the hard ones stand as ledges at their own elevations, the same in every crater. `beds()` gives their heights.
+- **One rare, strongly coloured bed** (a rust seam, thin) sits once in each sequence, so a player who sees it can find it again in the next hole at the same height. Two holes near each other both show it when both cut down to it. A hole that stops short of it does not, and no hole is promised one.
 
 **Where each rock comes from** (provinces, from plates and height, **never from climate**, so bedrock is the same on a cold and a warm planet):
 
@@ -79,6 +99,8 @@ A bed is chosen by **elevation plus warp**: `c = y + warp(point)`. Each sequence
 | rifts, volcanic ground, ocean floor | basalt, with tuff |
 | high plate interiors | granite |
 | low interiors | sandstone, limestone or shale, by a broad province noise |
+
+**Ordinary ground** (Game Design): skin and loose layer together about 150 units, beds about 60. So a tier 1 hit opens the soil, tier 3 reaches rock and tier 4 cuts about one body height into it. It varies by place: a ridge shows rock at once, deep desert sand hides it.
 
 ### 1.5 Climate reaches the bones
 
@@ -96,16 +118,23 @@ A bed is chosen by **elevation plus warp**: `c = y + warp(point)`. Each sequence
 
 A crater on a street digs paving, then fill, then the natural column.
 
-### 1.7 Slopes
+### 1.7 Slopes, rims and what a blow leaves
 
-`letGo` compares the slope **as it now is** (measured from the ground after damage, over 128 units) with `repose`, already lowered for wet ground and raised for frozen. A slide cuts its top and throws pieces; it lays no new ground (Orb's rule: ground is never lifted).
+`letGo` compares the slope **as it now is** (measured from the ground after damage, over 128 units) with `repose`, already lowered for wet ground and raised for frozen.
+
+- **It is never swept in one tick:** a set number of columns a tick, from a queue kept in the sim's state. The biggest crater is about 13,000 columns, 0.2 s of work.
+
+- **A slide is one record holding both what it cut and what it laid:** its top comes down to its foot, never more than was cut. Pieces and an event go with it.
+- **A fresh crater keeps its raised rim**, taller for a harder hit. Inside an older bowl nothing is raised (the cut-only rule).
 
 ### 1.8 Cost, cache, determinism
 
-- **Cost (estimate, to be measured in the first park):** 8 to 15 µs a fresh column: one climate read, one nearest-plate read and three noise reads. `bedAt` alone about 2 µs.
-- **Cache:** a column per 128-unit lattice cell, held with the planet object (a few thousand, oldest out), keyed by the planet's data hash and the bones'. A worker thread has its own. **Never in sim state:** a damage record keeps its point and depth, and everyone recomputes.
-- **A lighter version:** the sim reads bones only when damage is written (a crater, a trench, a heap), never every tick. The picture can take one column a tile and skip the per-vertex beds at distance.
-- **The same on every PC:** float64, `SimDetMath` trig, the planet's integer lattice noise and keyed draws; no `Vector3`, no shared scratch. The bones data joins the replay and match hash only when switched on.
+- **The sim never walks a crater's footprint.** For a blow it reads the centre and a ring of fixed points: angles and radius set by the blow's own point and size, so every PC reads the same ones. About 30 columns in one tick at any crater size. Slopes that need more are spread over ticks by a fixed rule.
+- **Cache:** about 4,000 node columns for the sim, packed, under 1 MB, held with the planet object, keyed by the planet's data hash and the bones'. A worker thread has its own. The field, climate and noise reads underneath use shared scratch today: fine on one thread, and a worker needs its own before it reads bones. **Never in sim state:** a record keeps its point and depth, and everyone recomputes.
+- **The picture does not share it.** It keeps what it needs with its tiles and reads bones only for dug or broken ground.
+- **No planet-wide bake.**
+- **The same on every PC:** float64, `SimDetMath` trig, the planet's integer lattice noise and keyed draws; no `Vector3`. The bones data joins the replay and match hash only when switched on.
+- **Cost:** to be replaced by the measured figure from park 1's check.
 
 ## 2. Where it collides today
 
@@ -139,9 +168,25 @@ Read in the code, not run. **Nothing records what the ground is made of on any d
 | 4 | `rivers.json` | fixes C to F; a gen 3 river check |
 | 5 | `dials.json`, with a menu | fix G; a UI path (`render/core/main.gd` passes no dial today) |
 
+### 2.4 Today's faults in broken ground
+
+Read from the code on 21 December; nothing run. All four of QA's claims checked here hold.
+
+| Fault | Cause | Smallest fix | Who, and size |
+| :--- | :--- | :--- | :--- |
+| Water stays put when the line turns (CR-5) | digs still write `S.water` on a planet (`water.gd:311-356`, `lakes.gd:248-259`) | on a planet, write none; readers use `depthOf`; a `water.json` switch | World, 25k |
+| Trees are felled by strip place (CR-17, SV-17) | a tree is only `x` and `h` (`state.gd:779-784`) | a World helper gives each tree its planet point from the opening line; all readers use it | World, plus Rendering (`planet_view.gd:3628-3631` takes World's depth) and Encounter (`launch.gd:586-591`), 55k |
+| A slide's lip and end lump stay on the line (TR-10) | `berm` writes the strip (`crater.gd:765-782`) | the trench park's heap record; with that off, skip the berm on a planet | World, 10k |
+| Deepening looks for a crater at its old strip place (SV-10) | `crater.gd:509-513` | find it with `WorldStore.recentImpact` | World, 8k (camera and VFX read the old place too) |
+| Any hole below sea level is sea (A-WORLD-04) | `sim/core/field.gd:601-627` | the parked flood patch still applies; **Simulation's part must be recut** at `field.gd:617-627`, `terrain.gd:498-503` needs its own fix, and Rendering must not draw sheet over dry holes. Not safe alone | World, Simulation, Rendering, 120k |
+| Water does not slow a thrown body | `fill.gd:301-305` reads only `S.water` | read `WorldWater.depthOf` there and in the wave (`fill.gd:488`) | World, 20k (Encounter's `director/water.gd:51` changes behaviour) |
+| The level floor cuts walls into hills and coasts | the cut to the centre's height has no limit (`store.gd:637-643`) | cap each crater's cut at k times its depth (`globe.flattenCut`, 0 = today); needs the look gate | World, 20k |
+
+**To hand to Simulation:** the recut flood line in `sim/core/field.gd`, and the trees' helper if their reads in `sim/core/cover.gd` move with it.
+
 ## 3. Detail near a fight
 
-What the sim reads: a lattice of 128 units, read at 32 where a cell's corners step by more than 75 units or meet the shore (`field.json` `refine`); planners read the 512 bake. A fighter is 75 units tall. The generator's finest term has a 1,500-unit wave, so 128 loses little on open ground. **How much peaks and shores are rounded has not been measured.**
+What the sim reads: a lattice of 128 units, read at 32 where a cell's corners step by more than 75 units or meet the shore (`field.json` `refine`); planners read the 512 bake. A fighter is 75 units tall. The generator's finest term is a wave of about 375 units a few tens of units high, so 128 loses little on open ground. **How much peaks and shores are rounded has not been measured.**
 
 | Option | What it does | Cost | |
 | :--- | :--- | :--- | :--- |
@@ -171,22 +216,33 @@ The toy has 25 settings and a landmark switch (`prototype/planet-toy/index.html:
 
 Each new per-match setting needs a setup key and a wider dial key (`dials.gd:103-114` holds three), so replays and the other PC build the same planet.
 
+### 4.1 The planet screen's two questions (UI, `docs/ui/make-a-planet.md`)
+
+**(a) A true coarse globe early? Yes.** Land, sea, height and biome are pure functions of a point, so a coarse lattice of the planet (about 64 points to a cube face's edge, 25,000 in all) gives exactly the finished planet's ground at those points. What can differ is only what falls between them: an island or a strait narrower than about 600 units. So draw the screen's globe **always** from that lattice, during the build and after; the full build then only adds cities and counts, and nothing that was shown changes.
+
+**(b) Several seconds a roll on the main thread, and does a coarse globe need the worker? Right for the whole planet; the coarse globe needs less.** Estimates, none timed: the whole planet is 1.1 to 1.7 s of native work, so 4 to 6 s at 5 ms a frame. A coarse globe with biomes needs the climate grid (about 0.4 s) and the samples (about 1 s at 64 to a face, 0.3 s at 32), so 2 to 4 s stepped on the main thread and about 1.5 s on the worker. Land and sea alone, with no biome colours, is under a second stepped. For "true coasts within a second": on the worker (step 2b), or stepped at 32 to a face. The first park should time it.
+
 ## 5. Parks
 
 Each is off by its own switch, lands alone, and passes the look gate if it changes what is seen. Size is this session's tokens, a rough guess.
 
 | # | Park | Switch | Check | Tokens |
 | --: | :--- | :--- | :--- | --: |
-| 0 | fix A (the field's dial key) | none | two dial settings on one seed in one process | 40k |
-| 1 | `bones.gd`, `bones.json`, schema: the column, beds, materials. Nothing reads it | `bones.enabled` | `bones_check`: same answer twice and on a worker; beds line up between near points; bedrock unchanged by climate; cost per read measured | 200k |
-| 2 | craters read the bones: look class from the skin, material in the record (`O_MAT`), the material on the crater event | `bones.enabled` | `craters_check` rows by material; hashes with it off unchanged | 150k |
+| 0 | fix A (the field's dial key), alone and first | none | two dial settings on one seed in one process | 40k |
+| T | **the skid's trench by force** (`docs/world/trench.md`): width and depth by the landing, a groove cuts from an old crater's floor, a heap where it stops, feet only scuff. After Orb's copy | `trench.enabled` | `trench_check`; QA's TR-8 | 120k |
+| 1 | `bones.gd`, `bones.json`, schema: the column, beds, materials (`colour` left empty for Art). Nothing reads it | `bones.enabled` | `bones_check`: same columns in any read order, cold, warm and on a worker; beds line up; climate changes only what lies above rock; cost per column measured | 200k |
+| F | today's faults (section 2.4) | each its own | a turn row, a water row, a floor row | 250k |
+| 2 | craters read the bones: look class from the skin, material in the record (`O_MAT`), the material on the crater event (Audio), ledges from `beds()`. Game Design's numbers as data, each off (`brokenGives` 0.25, `placeFloor` 2, radius share by tier, refill 0). Later numbers, also off: rock's radius x0.7 and depth x1.3, walls stepped 0.8 body heights at most, ordinary holes to 4.5 and none past 6, burial depth raised to match | `bones.enabled` | `craters_check` rows by material; hashes with it off unchanged | 150k |
 | 3 | the picture's read: beds for a wall, in the form Rendering asks (a small table per province and the warp on the tile) | Rendering's row | a probe: two walls, one bed at one height | 80k |
-| 4 | built ground: `over()` for streets, squares, foundations | `bones.enabled` | a crater on a street digs paving, fill, soil | 120k |
-| 5 | slopes let go: cut and throw pieces, a slide event (needs Simulation's line) | `bones.slides` | a slope past repose lets go; none raises ground | 200k |
-| 6 | water: a hole below the water table fills; a trench across a river | `bones.water` | low-bank and dry-bank rows | 150k |
+| 4 | built ground: `over()` for streets, squares, foundations | `bones.enabled` | a crater on a street digs paving, fill, soil; a barred landmark does not crack or move | 120k |
+| 4b | **a town the fight starts beside**, a street running through the line, so co-op and duels both open with houses to go through (spots from Game Design's page, to come) | its own, off | at each start: houses across the line within 2,000 units for both fighters and for two seats; none inside one; no barred landmark on the line | 200k |
+| 6 | water: a hole below the water table fills; a trench across a river | `bones.water` | low-bank and dry-bank rows; no barred landmark flooded; bystanders get clear | 150k |
+| 5 | slopes let go: cut at the top, lay it at the foot as a record, a slope-lets-go event (needs Simulation's line). After it, the tilted crater floor on slopes (Game Design: yes) | `bones.slides` | past repose lets go; no more laid than cut; a barred landmark is untouched; bystanders get clear | 200k |
 | 7 | detail: the measurement, then `refine` numbers | data | the measure tool before and after | 80k |
 | 8 | plates b on: fix B, re-measure thresholds | `land.json` `b` | `b_check`, `rivers_check`, lake rows | 150k |
 | 9 | rivers on: fixes C to F | `rivers.json` | a gen 3 river check (depth, towns, buildings) | 250k |
 | 10 | settings, in section 4's order | each its own | `dials_check` per setting | 60k to 200k each |
 
 **Needs from others:** Simulation (the contract for `O_MAT` and a slide event, hash and rollback size); Rendering (walls from beds, shader roughness); Game Design (crater numbers by material; dial numbers with plates b); Art and Audio (the `colour` and `sound` keys); UI (a menu for settings).
+
+**Across every park (Legal, `docs/legal/planet-and-ground.md`):** nothing from outside without a licence row first; no real elevation data or copied coastlines; generated names for mountains, rivers and seas are screened like the towns.

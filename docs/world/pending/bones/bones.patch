@@ -1,0 +1,2530 @@
+diff --git a/data/biomes/bones.json b/data/biomes/bones.json
+new file mode 100644
+index 000000000..adb50a73c
+--- /dev/null
++++ b/data/biomes/bones.json
+@@ -0,0 +1,782 @@
++{
++ "schema": "biomes.bones/1",
++ "_about": "The bones of the planet: what lies under any point (WorldBones, sim/world/bones.gd; docs/world/planet-with-bones.md section 1). Units are game units (a fighter is 75), elevations have sea level 0. Nothing reads them while enabled is false. colour points to Art's row (nothing in the sim reads it); sound and pitch are Audio's (docs/audio/pending/ground-breaks/recipes.json); rust marks the one strongly coloured bed of a sequence. beds.thickness is the ordinary bed: every sequence is written at 60 and scaled by it.",
++ "enabled": false,
++ "materials": [
++  {
++   "id": 0,
++   "name": "air",
++   "look": "ash",
++   "breaks": "powder",
++   "repose": 8,
++   "colour": "art/concepts/broken-ground/materials.json#0",
++   "sound": "none",
++   "pitch": 1
++  },
++  {
++   "id": 1,
++   "name": "water",
++   "look": "mud",
++   "breaks": "ooze",
++   "repose": 0.3,
++   "colour": "art/concepts/broken-ground/materials.json#1",
++   "sound": "water",
++   "pitch": 1
++  },
++  {
++   "id": 2,
++   "name": "paving",
++   "look": "paving",
++   "breaks": "slabs",
++   "repose": 6,
++   "colour": "art/concepts/broken-ground/materials.json#2",
++   "sound": "stone",
++   "pitch": 1.08
++  },
++  {
++   "id": 3,
++   "name": "fill",
++   "look": "shingle",
++   "breaks": "slump",
++   "repose": 0.9,
++   "colour": "art/concepts/broken-ground/materials.json#3",
++   "sound": "stone",
++   "pitch": 1.1
++  },
++  {
++   "id": 4,
++   "name": "concrete",
++   "look": "paving",
++   "breaks": "slabs",
++   "repose": 8,
++   "colour": "art/concepts/broken-ground/materials.json#4",
++   "sound": "stone",
++   "pitch": 1
++  },
++  {
++   "id": 5,
++   "name": "rubble",
++   "look": "rubble",
++   "breaks": "slump",
++   "repose": 0.9,
++   "colour": "art/concepts/broken-ground/materials.json#5",
++   "sound": "stone",
++   "pitch": 1.15
++  },
++  {
++   "id": 6,
++   "name": "turf",
++   "look": "turf",
++   "breaks": "tear",
++   "repose": 1.0,
++   "colour": "art/concepts/broken-ground/materials.json#6",
++   "sound": "earth",
++   "pitch": 1.05
++  },
++  {
++   "id": 7,
++   "name": "litter",
++   "look": "litter",
++   "breaks": "tear",
++   "repose": 0.9,
++   "colour": "art/concepts/broken-ground/materials.json#7",
++   "sound": "earth",
++   "pitch": 1.12
++  },
++  {
++   "id": 8,
++   "name": "soil",
++   "look": "soil",
++   "breaks": "slump",
++   "repose": 0.8,
++   "colour": "art/concepts/broken-ground/materials.json#8",
++   "sound": "earth",
++   "pitch": 1
++  },
++  {
++   "id": 9,
++   "name": "sand",
++   "look": "sand",
++   "breaks": "slump",
++   "repose": 0.65,
++   "colour": "art/concepts/broken-ground/materials.json#9",
++   "sound": "sand",
++   "pitch": 1
++  },
++  {
++   "id": 10,
++   "name": "gravel",
++   "look": "shingle",
++   "breaks": "slump",
++   "repose": 0.8,
++   "colour": "art/concepts/broken-ground/materials.json#10",
++   "sound": "sand",
++   "pitch": 1.15
++  },
++  {
++   "id": 11,
++   "name": "mud",
++   "look": "mud",
++   "breaks": "ooze",
++   "repose": 0.35,
++   "colour": "art/concepts/broken-ground/materials.json#11",
++   "sound": "mud",
++   "pitch": 1
++  },
++  {
++   "id": 12,
++   "name": "ash",
++   "look": "ash",
++   "breaks": "powder",
++   "repose": 0.65,
++   "colour": "art/concepts/broken-ground/materials.json#12",
++   "sound": "powder",
++   "pitch": 0.88
++  },
++  {
++   "id": 13,
++   "name": "snow",
++   "look": "snow",
++   "breaks": "powder",
++   "repose": 0.7,
++   "colour": "art/concepts/broken-ground/materials.json#13",
++   "sound": "powder",
++   "pitch": 1
++  },
++  {
++   "id": 14,
++   "name": "ice",
++   "look": "ice",
++   "breaks": "shards",
++   "repose": 4,
++   "colour": "art/concepts/broken-ground/materials.json#14",
++   "sound": "ice",
++   "pitch": 1
++  },
++  {
++   "id": 15,
++   "name": "frozen",
++   "look": "frost",
++   "breaks": "plates",
++   "repose": 2,
++   "colour": "art/concepts/broken-ground/materials.json#15",
++   "sound": "stone",
++   "pitch": 1.12
++  },
++  {
++   "id": 16,
++   "name": "crust",
++   "look": "crust",
++   "breaks": "plates",
++   "repose": 2,
++   "colour": "art/concepts/broken-ground/materials.json#16",
++   "sound": "stone",
++   "pitch": 0.94
++  },
++  {
++   "id": 17,
++   "name": "sandstone",
++   "look": "rock",
++   "breaks": "blocks",
++   "repose": 3,
++   "colour": "art/concepts/broken-ground/materials.json#17",
++   "sound": "stone",
++   "pitch": 1.08
++  },
++  {
++   "id": 18,
++   "name": "limestone",
++   "look": "rock",
++   "breaks": "blocks",
++   "repose": 3.5,
++   "colour": "art/concepts/broken-ground/materials.json#18",
++   "sound": "stone",
++   "pitch": 1.05
++  },
++  {
++   "id": 19,
++   "name": "shale",
++   "look": "rock",
++   "breaks": "shards",
++   "repose": 1.8,
++   "colour": "art/concepts/broken-ground/materials.json#19",
++   "sound": "stone",
++   "pitch": 1.12
++  },
++  {
++   "id": 20,
++   "name": "granite",
++   "look": "rock",
++   "breaks": "blocks",
++   "repose": 6,
++   "colour": "art/concepts/broken-ground/materials.json#20",
++   "sound": "stone",
++   "pitch": 1
++  },
++  {
++   "id": 21,
++   "name": "basalt",
++   "look": "rock",
++   "breaks": "blocks",
++   "repose": 5,
++   "colour": "art/concepts/broken-ground/materials.json#21",
++   "sound": "stone",
++   "pitch": 0.92
++  },
++  {
++   "id": 22,
++   "name": "schist",
++   "look": "rock",
++   "breaks": "shards",
++   "repose": 2.5,
++   "colour": "art/concepts/broken-ground/materials.json#22",
++   "sound": "stone",
++   "pitch": 1.02
++  },
++  {
++   "id": 23,
++   "name": "tuff",
++   "look": "rock",
++   "breaks": "slump",
++   "repose": 1.6,
++   "colour": "art/concepts/broken-ground/materials.json#23",
++   "sound": "stone",
++   "pitch": 1.06
++  }
++ ],
++ "layers": {
++  "ocean": {
++   "skin": "sand",
++   "skinDepth": 10,
++   "loose": "mud",
++   "looseDepth": 60,
++   "wet": 1.0
++  },
++  "plains": {
++   "skin": "turf",
++   "skinDepth": 12,
++   "loose": "soil",
++   "looseDepth": 140,
++   "wet": 1.0
++  },
++  "forest": {
++   "skin": "litter",
++   "skinDepth": 12,
++   "loose": "soil",
++   "looseDepth": 160,
++   "wet": 1.1
++  },
++  "desert": {
++   "skin": "sand",
++   "skinDepth": 10,
++   "loose": "sand",
++   "looseDepth": 260,
++   "wet": 0.15
++  },
++  "mountains": {
++   "skin": "gravel",
++   "skinDepth": 0,
++   "loose": "gravel",
++   "looseDepth": 40,
++   "wet": 0.8
++  },
++  "ice_sheet": {
++   "skin": "snow",
++   "skinDepth": 0,
++   "loose": "gravel",
++   "looseDepth": 30,
++   "wet": 0.6
++  },
++  "sea_ice": {
++   "skin": "snow",
++   "skinDepth": 0,
++   "loose": "mud",
++   "looseDepth": 0,
++   "wet": 1.0
++  },
++  "jungle": {
++   "skin": "litter",
++   "skinDepth": 20,
++   "loose": "soil",
++   "looseDepth": 220,
++   "wet": 1.3
++  },
++  "savanna": {
++   "skin": "turf",
++   "skinDepth": 8,
++   "loose": "soil",
++   "looseDepth": 130,
++   "wet": 0.6
++  },
++  "tundra": {
++   "skin": "turf",
++   "skinDepth": 6,
++   "loose": "soil",
++   "looseDepth": 100,
++   "wet": 0.9
++  },
++  "taiga": {
++   "skin": "litter",
++   "skinDepth": 14,
++   "loose": "soil",
++   "looseDepth": 130,
++   "wet": 1.0
++  },
++  "wetland": {
++   "skin": "mud",
++   "skinDepth": 20,
++   "loose": "mud",
++   "looseDepth": 240,
++   "wet": 1.5
++  },
++  "beach": {
++   "skin": "sand",
++   "skinDepth": 20,
++   "loose": "sand",
++   "looseDepth": 200,
++   "wet": 0.9
++  },
++  "highland": {
++   "skin": "turf",
++   "skinDepth": 8,
++   "loose": "soil",
++   "looseDepth": 90,
++   "wet": 0.9
++  },
++  "volcanic": {
++   "skin": "crust",
++   "skinDepth": 20,
++   "loose": "ash",
++   "looseDepth": 90,
++   "wet": 0.5
++  }
++ },
++ "_layers": "Per fine biome (climate.json fine): the skin and loose layer on ordinary ground; wet multiplies the climate's moisture.",
++ "vary": {
++  "looseNoise": 0.45,
++  "looseScale": 5000.0,
++  "thinFrom": 1800.0,
++  "thinSpan": 1400.0
++ },
++ "cold": {
++  "snowTemp": 0.22,
++  "snowPerTemp": 900.0,
++  "snowMax": 150.0,
++  "frostTemp": 0.3,
++  "frostPerTemp": 1200.0,
++  "frostMax": 300.0
++ },
++ "water": {
++  "tableDeep": 900.0,
++  "tableShallow": 20.0,
++  "floeFloor": -400.0,
++  "wetRepose": 0.35,
++  "frozenRepose": 1.6,
++  "iceMax": 3000.0
++ },
++ "provinces": {
++  "edgeWidth": 0.05,
++  "collide": 0.12,
++  "part": -0.12,
++  "rangeAbove": 900.0,
++  "highAbove": 2200.0,
++  "seaFloorBelow": -200.0,
++  "sedScale": 9000.0,
++  "sedLow": 0.45,
++  "sedHigh": 0.55
++ },
++ "beds": {
++  "warpScale": 40000.0,
++  "warpAmp": 220.0,
++  "sequences": [
++   {
++    "name": "granite",
++    "beds": [
++     [
++      "granite",
++      220,
++      1,
++      0
++     ],
++     [
++      "granite",
++      40,
++      0,
++      0
++     ],
++     [
++      "granite",
++      60,
++      1,
++      0
++     ],
++     [
++      "granite",
++      170,
++      1,
++      0
++     ],
++     [
++      "schist",
++      25,
++      0,
++      1
++     ],
++     [
++      "granite",
++      55,
++      0,
++      0
++     ],
++     [
++      "granite",
++      120,
++      1,
++      0
++     ],
++     [
++      "granite",
++      30,
++      0,
++      0
++     ]
++    ]
++   },
++   {
++    "name": "schist",
++    "beds": [
++     [
++      "schist",
++      140,
++      1,
++      0
++     ],
++     [
++      "schist",
++      30,
++      0,
++      0
++     ],
++     [
++      "schist",
++      35,
++      1,
++      0
++     ],
++     [
++      "granite",
++      90,
++      1,
++      0
++     ],
++     [
++      "schist",
++      45,
++      0,
++      0
++     ],
++     [
++      "schist",
++      22,
++      0,
++      1
++     ],
++     [
++      "schist",
++      120,
++      1,
++      0
++     ],
++     [
++      "schist",
++      30,
++      0,
++      0
++     ],
++     [
++      "schist",
++      40,
++      1,
++      0
++     ],
++     [
++      "schist",
++      110,
++      0,
++      0
++     ]
++    ]
++   },
++   {
++    "name": "basalt",
++    "beds": [
++     [
++      "basalt",
++      150,
++      1,
++      0
++     ],
++     [
++      "tuff",
++      35,
++      0,
++      0
++     ],
++     [
++      "basalt",
++      45,
++      1,
++      0
++     ],
++     [
++      "basalt",
++      110,
++      1,
++      0
++     ],
++     [
++      "tuff",
++      60,
++      0,
++      0
++     ],
++     [
++      "basalt",
++      30,
++      1,
++      0
++     ],
++     [
++      "tuff",
++      22,
++      0,
++      1
++     ],
++     [
++      "basalt",
++      130,
++      1,
++      0
++     ],
++     [
++      "tuff",
++      25,
++      0,
++      0
++     ],
++     [
++      "basalt",
++      55,
++      1,
++      0
++     ]
++    ]
++   },
++   {
++    "name": "sandstone",
++    "beds": [
++     [
++      "sandstone",
++      130,
++      1,
++      0
++     ],
++     [
++      "shale",
++      30,
++      0,
++      0
++     ],
++     [
++      "sandstone",
++      40,
++      1,
++      0
++     ],
++     [
++      "shale",
++      85,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      35,
++      1,
++      0
++     ],
++     [
++      "sandstone",
++      22,
++      1,
++      1
++     ],
++     [
++      "shale",
++      35,
++      0,
++      0
++     ],
++     [
++      "sandstone",
++      150,
++      1,
++      0
++     ],
++     [
++      "shale",
++      25,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      60,
++      1,
++      0
++     ],
++     [
++      "sandstone",
++      48,
++      0,
++      0
++     ]
++    ]
++   },
++   {
++    "name": "limestone",
++    "beds": [
++     [
++      "limestone",
++      160,
++      1,
++      0
++     ],
++     [
++      "shale",
++      25,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      35,
++      1,
++      0
++     ],
++     [
++      "limestone",
++      80,
++      1,
++      0
++     ],
++     [
++      "shale",
++      45,
++      0,
++      0
++     ],
++     [
++      "sandstone",
++      22,
++      1,
++      1
++     ],
++     [
++      "limestone",
++      120,
++      1,
++      0
++     ],
++     [
++      "shale",
++      30,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      45,
++      1,
++      0
++     ],
++     [
++      "shale",
++      70,
++      0,
++      0
++     ]
++    ]
++   },
++   {
++    "name": "shale",
++    "beds": [
++     [
++      "shale",
++      120,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      30,
++      1,
++      0
++     ],
++     [
++      "shale",
++      40,
++      0,
++      0
++     ],
++     [
++      "sandstone",
++      100,
++      1,
++      0
++     ],
++     [
++      "shale",
++      35,
++      0,
++      0
++     ],
++     [
++      "shale",
++      22,
++      0,
++      1
++     ],
++     [
++      "shale",
++      140,
++      0,
++      0
++     ],
++     [
++      "limestone",
++      25,
++      1,
++      0
++     ],
++     [
++      "shale",
++      45,
++      0,
++      0
++     ],
++     [
++      "sandstone",
++      80,
++      1,
++      0
++     ]
++    ]
++   }
++  ],
++  "thickness": 60.0
++ },
++ "ring": {
++  "columns": 29
++ }
++}
+diff --git a/sim/world/bones.gd b/sim/world/bones.gd
+new file mode 100644
+index 000000000..6a275cc56
+--- /dev/null
++++ b/sim/world/bones.gd
+@@ -0,0 +1,539 @@
++class_name WorldBones
++extends RefCounted
++## The bones of the planet (World; docs/world/planet-with-bones.md section 1; data/biomes/bones.json): one pure, seeded function of a planet point that says what lies there, from the top: snow, ice, the
++## skin, the loose layer, bedrock in beds, with the water table and how steep each holds. Nothing reads it while the data's `enabled` is false.
++##
++## The rules that make it the same on every PC and at every read (docs/architecture/broken-ground-contract.md section 6):
++##  * a column is worked out at a NODE of the ground's lattice (WorldField's, 128 units), never at the asking point, so who asks first changes nothing;
++##  * the column at any point is made from the four nodes round it: depths, warp, wet and the slopes that hold are blended, materials and the bed sequence come from the nearest node;
++##  * it is a gen 3 planet's, read with the planet's own generation and dials in force;
++##  * the cache is the planet object's, outside the sim state. Dropping it changes nothing but time.
++## A read under other dials than the planet was made with, or at less than full detail, answers false rather than a wrong column.
++## One thread at a time for a process: the field, the climate read and the noise underneath use shared scratch. A worker may read bones only while nothing else reads a planet.
++## float64 throughout, the planet's own lattice noise and SimDetMath; no Vector3 and no draw from a match's RNG.
++
++const PATH := "res://data/biomes/bones.json"
++const SCHEMA := "biomes.bones/1"
++
++const AIR := 0
++const WATER := 1
++const SNOW := 13
++const ICE := 14
++const FROZEN := 15
++const GRANITE := 20
++const BASALT := 21
++const SCHIST := 22
++const SANDSTONE := 17
++const LIMESTONE := 18
++const SHALE := 19
++
++const CACHE_COLUMNS: int = 4096
++const S_SURF := 0
++const S_SNOW := 1
++const S_ICE := 2
++const S_SKIN_D := 3
++const S_LOOSE_D := 4
++const S_WARP := 5
++const S_WET := 6
++const S_TABLE := 7
++const S_FROST := 8
++const S_TEMP := 9
++const S_MOIST := 10
++const S_REPOSE := 11
++const S_REPOSE_ROCK := 12
++const BLENDED := 13   # the numbers before this one are blended between nodes; the ones from it on are the nearest node's
++const S_SKIN := 13
++const S_LOOSE := 14
++const S_ROCK := 15
++const S_SEQ := 16
++const S_FINE := 17
++const STRIDE := 18
++
++## Keys added to the planet's seed for the bones' own noises.
++const K_LOOSE := 0x5B0E1
++const K_SED := 0x5B0E2
++const K_WARP := 0x5B0E3
++const K_WOB := 0x5B0E4
++
++static var _d: Dictionary = {}
++static var _loaded: bool = false
++static var _errors: Array = []
++static var _hash: String = ""
++static var _layers: Array = []    # by fine biome (WorldClimate.F_*): [skin, skinDepth, loose, looseDepth, wet]
++static var _repose := PackedFloat64Array()   # by material id
++static var _seqs: Array = []      # by sequence: {rock: id, mean, total, mat: PackedInt32Array, top: PackedFloat64Array (running), hard, rust: PackedByteArray}
++
++
++class Column extends RefCounted:
++	var surf: float = 0.0        # the ground as generated
++	var snow: float = 0.0
++	var ice: float = 0.0
++	var skin: int = 0
++	var skinDepth: float = 0.0
++	var loose: int = 0
++	var looseDepth: float = 0.0
++	var rock: int = 0
++	var rockTop: float = 0.0     # the elevation where bedrock starts
++	var seq: int = 0
++	var bed: float = 0.0         # mean bed thickness
++	var warp: float = 0.0
++	var wet: float = 0.0
++	var tableY: float = 0.0
++	var frost: float = 0.0
++	var temp: float = 0.0
++	var moist: float = 0.0
++	var repose: float = 0.0
++	var reposeRock: float = 0.0
++	var fine: int = 0            # the fine biome of the nearest node (WorldClimate.F_*)
++
++
++class Bed extends RefCounted:
++	var mat: int = 0
++	var top: float = 0.0
++	var bottom: float = 0.0
++	var hard: bool = false
++	var rust: bool = false       # the one strongly coloured bed of its sequence
++
++
++## The planet's cached node columns (Planet.bones): a ring of CACHE_COLUMNS, the oldest written over first.
++class Cache extends RefCounted:
++	var slot: Dictionary = {}    # node index -> slot
++	var key := PackedInt32Array()
++	var v := PackedFloat64Array()
++	var next: int = 0
++	var fresh: int = 0           # node columns worked out (a counter for the check)
++
++	func _init() -> void:
++		key.resize(CACHE_COLUMNS)
++		key.fill(-1)
++		v.resize(CACHE_COLUMNS * STRIDE)
++
++
++# ===================================================================== data
++static func data() -> Dictionary:
++	if not _loaded:
++		_load()
++	return _d
++
++
++static func dataErrors() -> Array:
++	if not _loaded:
++		_load()
++	return _errors
++
++
++static func enabled() -> bool:
++	return data().get("enabled", false) == true
++
++
++## "" while the switch is off: the bones join no hash until something reads them.
++static func dataHash() -> String:
++	return _hash if enabled() else ""
++
++
++static func _load() -> void:
++	_loaded = true
++	_errors = []
++	_d = {}
++	var f := FileAccess.open(PATH, FileAccess.READ)
++	if f == null:
++		_errors.append("bones.json: cannot open " + PATH)
++		return
++	var text: String = f.get_as_text()
++	var j = JSON.parse_string(text)
++	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
++		_errors.append("bones.json: not a %s object" % SCHEMA)
++		return
++	var ids: Dictionary = {}
++	_repose = PackedFloat64Array()
++	for m in j.materials:
++		if int(m.id) != _repose.size():
++			_errors.append("bones.json: materials are listed by id, from 0")
++			return
++		ids[m.name] = int(m.id)
++		_repose.append(float(m.repose))
++		if not WorldGround.LOOKS.has(m.look):
++			_errors.append("bones.json: %s has a look WorldGround does not know (%s)" % [m.name, m.look])
++	_layers = []
++	for f2 in WorldClimate.data().fine:   # by id
++		var name: String = f2.name
++		if not j.layers.has(name):
++			_errors.append("bones.json: no layers for the fine biome " + String(name))
++			return
++		var l: Dictionary = j.layers[name]
++		if not (ids.has(l.skin) and ids.has(l.loose)):
++			_errors.append("bones.json: %s names a material that is not listed" % name)
++			return
++		_layers.append([ids[l.skin], float(l.skinDepth), ids[l.loose], float(l.looseDepth), float(l.wet)])
++	_seqs = []
++	var scale: float = float(j.beds.thickness) / 60.0   # one number sets how thick a bed ordinarily is
++	for q in j.beds.sequences:
++		var mat := PackedInt32Array()
++		var top := PackedFloat64Array()
++		var hard := PackedByteArray()
++		var rust := PackedByteArray()
++		var at: float = 0.0
++		var rusts: int = 0
++		for b in q.beds:
++			if not ids.has(b[0]):
++				_errors.append("bones.json: the %s sequence names a material that is not listed" % q.name)
++				return
++			at += float(b[1]) * scale
++			mat.append(ids[b[0]])
++			top.append(at)
++			hard.append(1 if int(b[2]) != 0 else 0)
++			rust.append(1 if int(b[3]) != 0 else 0)
++			rusts += int(b[3])
++		if at < 600.0 * scale or rusts != 1 or not ids.has(q.name):
++			_errors.append("bones.json: the %s sequence needs a material's name, 600 units or more and exactly one rust bed" % q.name)
++			return
++		_seqs.append({"rock": ids[q.name], "mean": at / float(mat.size()), "total": at, "mat": mat, "top": top, "hard": hard, "rust": rust})
++	for need in [GRANITE, SCHIST, BASALT, SANDSTONE, LIMESTONE, SHALE]:
++		if _seqOf(need) < 0:
++			_errors.append("bones.json: no bed sequence for material %d" % need)
++			return
++	_d = j
++	_hash = str(text.hash())
++
++
++static func _seqOf(rock: int) -> int:
++	for i in range(_seqs.size()):
++		if int(_seqs[i].rock) == rock:
++			return i
++	return -1
++
++
++# ===================================================================== the column
++static func cacheOf(P: WorldPlanet.Planet) -> Cache:
++	if P.bones == null:
++		P.bones = Cache.new()
++	return P.bones
++
++
++## Whether a column read now would be the planet's own: gen 3, the data loaded, the dials it was made with in force, and the noise at full detail.
++static func canRead(P: WorldPlanet.Planet) -> bool:
++	return P.gen >= 3 and not data().is_empty() and P.dials == WorldDials.keyInt() and (P.nm.off if P.nm != null else WorldPlanet._octOff) == 0
++
++
++## The column at a planet point (a unit vector, y north), as generated: no damage, nothing built. False where there is none (a planet older than gen 3, or data that did not load).
++static func read(P: WorldPlanet.Planet, qx: float, qy: float, qz: float, out: Column) -> bool:
++	if not canRead(P):
++		return false
++	var F: WorldField.Field = WorldField.of(P)
++	var C: Cache = cacheOf(P)
++	var at: PackedFloat64Array = _locate(qx, qy, qz, F.N)
++	var face: int = int(at[0])
++	var i0: int = clampi(int(floor(at[1])), 0, F.N - 1)
++	var j0: int = clampi(int(floor(at[2])), 0, F.N - 1)
++	var u: float = clampf(at[1] - float(i0), 0.0, 1.0)
++	var v: float = clampf(at[2] - float(j0), 0.0, 1.0)
++	var near: int = (1 if u >= 0.5 else 0) + (2 if v >= 0.5 else 0)
++	var sum := PackedFloat64Array()
++	sum.resize(BLENDED)
++	sum.fill(0.0)
++	var hold := PackedFloat64Array()
++	for c in range(4):
++		var s: int = _node(P, F, C, face, i0 + (c & 1), j0 + (c >> 1)) * STRIDE
++		var w: float = (u if (c & 1) == 1 else 1.0 - u) * (v if (c >> 1) == 1 else 1.0 - v)
++		for k in range(BLENDED):
++			sum[k] += w * C.v[s + k]
++		if c == near:
++			hold = C.v.slice(s + BLENDED, s + STRIDE)   # copied at once: a later node may be written over this slot
++	_fill(out, sum, hold)
++	return true
++
++
++## The column of one lattice node, with no blend: what `read` gives at that node.
++static func readNode(P: WorldPlanet.Planet, face: int, i: int, j: int, out: Column) -> bool:
++	if not canRead(P):
++		return false
++	var F: WorldField.Field = WorldField.of(P)
++	var C: Cache = cacheOf(P)
++	var s: int = _node(P, F, C, face, i, j) * STRIDE
++	_fill(out, C.v.slice(s, s + BLENDED), C.v.slice(s + BLENDED, s + STRIDE))
++	return true
++
++
++static func _fill(out: Column, sum: PackedFloat64Array, hold: PackedFloat64Array) -> void:
++	out.surf = sum[S_SURF]
++	out.snow = sum[S_SNOW]
++	out.ice = sum[S_ICE]
++	out.skinDepth = sum[S_SKIN_D]
++	out.looseDepth = sum[S_LOOSE_D]
++	out.warp = sum[S_WARP]
++	out.wet = sum[S_WET]
++	out.tableY = sum[S_TABLE]
++	out.frost = sum[S_FROST]
++	out.temp = sum[S_TEMP]
++	out.moist = sum[S_MOIST]
++	out.repose = sum[S_REPOSE]
++	out.reposeRock = sum[S_REPOSE_ROCK]
++	out.skin = int(hold[S_SKIN - BLENDED])
++	out.loose = int(hold[S_LOOSE - BLENDED])
++	out.rock = int(hold[S_ROCK - BLENDED])
++	out.seq = int(hold[S_SEQ - BLENDED])
++	out.fine = int(hold[S_FINE - BLENDED])
++	out.bed = float(_seqs[out.seq].mean)
++	out.rockTop = out.surf - out.snow - out.ice - out.skinDepth - out.looseDepth
++
++
++## The face and the place on it (in cells, 0 to n) of a unit direction: WorldField's lattice, without its shared scratch.
++static func _locate(qx: float, qy: float, qz: float, n: int) -> PackedFloat64Array:
++	var ax: float = absf(qx)
++	var ay: float = absf(qy)
++	var az: float = absf(qz)
++	var face: int
++	if ax >= ay and ax >= az:
++		face = 0 if qx > 0.0 else 1
++	elif ay >= az:
++		face = 2 if qy > 0.0 else 3
++	else:
++		face = 4 if qz > 0.0 else 5
++	var fc: Array = WorldField.FACES[face]
++	var nn: Array = fc[0]
++	var e1: Array = fc[1]
++	var e2: Array = fc[2]
++	var w: float = nn[0] * qx + nn[1] * qy + nn[2] * qz
++	var q: float = SimMathx.PI / 4.0
++	var s: float = WorldPlanet.atanf((e1[0] * qx + e1[1] * qy + e1[2] * qz) / w) / q
++	var t: float = WorldPlanet.atanf((e2[0] * qx + e2[1] * qy + e2[2] * qz) / w) / q
++	return PackedFloat64Array([float(face), (s + 1.0) * 0.5 * float(n), (t + 1.0) * 0.5 * float(n)])
++
++
++static func _ss(a: float) -> float:
++	var x: float = clampf(a, 0.0, 1.0)
++	return x * x * (3.0 - 2.0 * x)
++
++
++static func _noise(P: WorldPlanet.Planet, d: Array, scale: float, oct: int, key: int) -> float:
++	return WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], scale, oct, P.seed + key)
++
++
++## The cache slot of node (face, i, j), worked out if it is not there.
++static func _node(P: WorldPlanet.Planet, F: WorldField.Field, C: Cache, face: int, i: int, j: int) -> int:
++	var idx: int = face * F.side * F.side + j * F.side + i
++	var have = C.slot.get(idx)
++	if have != null:
++		return have
++	var k: int = WorldField.ensure(F, face, i, j)
++	var surf: float = F.h[k]
++	var fine: int = F.f[k]
++	var d: Array = WorldField.dirOf(face, i, j, F.N)
++	var cl: Array = WorldClimate.climateAt(P, d[0], d[1], d[2], surf)
++	var temp: float = cl[0]
++	var moist: float = cl[1]
++	var lay: Array = _layers[fine]
++	var vary: Dictionary = _d.vary
++	var cold: Dictionary = _d.cold
++	var wat: Dictionary = _d.water
++	var sea: bool = surf < 0.0
++	var floe: bool = fine == WorldClimate.F_SEA_ICE
++	var sheet: bool = fine == WorldClimate.F_ICE_SHEET
++
++	# the soft layers: thinner the higher the ground, uneven everywhere
++	var thin: float = 1.0 - _ss((surf - float(vary.thinFrom)) / float(vary.thinSpan))
++	var looseD: float = lay[3] * thin * (1.0 + (_noise(P, d, float(vary.looseScale), 2, K_LOOSE) - 0.5) * 2.0 * float(vary.looseNoise))
++	var skinD: float = lay[1] * thin
++	var ice: float = 0.0
++	if floe:
++		ice = clampf(surf * 2.0, 40.0, float(wat.iceMax))
++	elif sheet:
++		ice = clampf(surf, 40.0, float(wat.iceMax))
++		skinD = 0.0
++		looseD = lay[3]
++	var snow: float = 0.0
++	if not sea and temp < float(cold.snowTemp):
++		snow = minf(float(cold.snowMax), (float(cold.snowTemp) - temp) * float(cold.snowPerTemp) * (0.4 + 0.6 * moist))
++	var frost: float = 0.0
++	if not sea and ice == 0.0 and temp < float(cold.frostTemp):
++		frost = minf(float(cold.frostMax), (float(cold.frostTemp) - temp) * float(cold.frostPerTemp))
++	var wet: float = 1.0 if sea else clampf(moist * lay[4], 0.0, 1.0)
++	var table: float = 0.0 if sea else maxf(0.0, surf - lerpf(float(wat.tableDeep), float(wat.tableShallow), wet))
++
++	# the rock: from the plates and the height, never from the climate
++	var rock: int = _rockAt(P, d, surf, fine)
++	var seq: int = _seqOf(rock)
++
++	var rep: float = _repose[lay[2]] * (1.0 - float(wat.wetRepose) * wet * wet)
++	if frost > 0.0:
++		rep *= float(wat.frozenRepose)
++
++	var s: int = C.next
++	C.next = (s + 1) % CACHE_COLUMNS
++	if C.key[s] >= 0:
++		C.slot.erase(C.key[s])
++	C.key[s] = idx
++	C.slot[idx] = s
++	C.fresh += 1
++	var b: int = s * STRIDE
++	C.v[b + S_SURF] = surf
++	C.v[b + S_SNOW] = snow
++	C.v[b + S_ICE] = ice
++	C.v[b + S_SKIN_D] = skinD
++	C.v[b + S_LOOSE_D] = looseD
++	C.v[b + S_WARP] = (_noise(P, d, float(_d.beds.warpScale), 2, K_WARP) - 0.5) * 2.0 * float(_d.beds.warpAmp)
++	C.v[b + S_WET] = wet
++	C.v[b + S_TABLE] = table
++	C.v[b + S_FROST] = frost
++	C.v[b + S_TEMP] = temp
++	C.v[b + S_MOIST] = moist
++	C.v[b + S_REPOSE] = clampf(rep, 0.3, 2.5)
++	C.v[b + S_REPOSE_ROCK] = clampf(_repose[rock], 1.5, 8.0)
++	C.v[b + S_SKIN] = float(lay[0])
++	C.v[b + S_LOOSE] = float(lay[2])
++	C.v[b + S_ROCK] = float(rock)
++	C.v[b + S_SEQ] = float(seq)
++	C.v[b + S_FINE] = float(fine)
++	return s
++
++
++## The bedrock of a node. Climate never reaches it: height, the plate edges and the planet's own noise.
++static func _rockAt(P: WorldPlanet.Planet, d: Array, surf: float, fine: int) -> int:
++	var pv: Dictionary = _d.provinces
++	if surf < float(pv.seaFloorBelow):
++		return BASALT
++	if WorldLand.plateB():
++		if WorldPlateB.volcAt(P, d[0], d[1], d[2]) > WorldPlateB.K.volcanic:
++			return BASALT
++	elif fine == WorldClimate.F_VOLCANIC:
++		return BASALT
++	var pl: WorldLand.Plates = WorldLand.platesOf(P)
++	var b1: float = -2.0
++	var b2: float = -2.0
++	var i1: int = 0
++	var i2: int = 0
++	for i in range(pl.n):
++		var dot: float = d[0] * pl.cx[i] + d[1] * pl.cy[i] + d[2] * pl.cz[i]
++		if dot > b1:
++			b2 = b1
++			i2 = i1
++			b1 = dot
++			i1 = i
++		elif dot > b2:
++			b2 = dot
++			i2 = i
++	var width: float = float(pv.edgeWidth)
++	var edge: float = b1 - b2 + (_noise(P, d, float(pv.sedScale), 2, K_WOB) - 0.5) * width
++	if edge < width:
++		var tx: float = pl.cx[i2] - pl.cx[i1]
++		var ty: float = pl.cy[i2] - pl.cy[i1]
++		var tz: float = pl.cz[i2] - pl.cz[i1]
++		var along: float = tx * d[0] + ty * d[1] + tz * d[2]
++		tx -= along * d[0]
++		ty -= along * d[1]
++		tz -= along * d[2]
++		var tl: float = sqrt(tx * tx + ty * ty + tz * tz)
++		var conv: float = 0.0
++		if tl > 1.0e-9:
++			conv = ((pl.vx[i1] - pl.vx[i2]) * tx + (pl.vy[i1] - pl.vy[i2]) * ty + (pl.vz[i1] - pl.vz[i2]) * tz) / tl * 0.5
++		if conv < float(pv.part):
++			return BASALT
++		if conv > float(pv.collide) and surf > float(pv.rangeAbove):
++			return GRANITE if edge < width * 0.5 else SCHIST
++	if surf > float(pv.highAbove):
++		return GRANITE
++	var sed: float = _noise(P, d, float(pv.sedScale), 1, K_SED)
++	if sed < float(pv.sedLow):
++		return SANDSTONE
++	return LIMESTONE if sed < float(pv.sedHigh) else SHALE
++
++
++# ===================================================================== what a column answers
++## The material at elevation y under that point.
++static func matAt(col: Column, y: float) -> int:
++	if y > col.surf:
++		return WATER if (col.surf < 0.0 and y <= 0.0) else AIR
++	var d: float = col.surf - y
++	if d < col.snow:
++		return SNOW
++	d -= col.snow
++	if d < col.ice:
++		return ICE
++	d -= col.ice
++	if col.fine == WorldClimate.F_SEA_ICE and y > float(data().water.floeFloor):
++		return WATER
++	if d < col.skinDepth:
++		return col.skin
++	d -= col.skinDepth
++	if d < col.looseDepth:
++		return FROZEN if col.surf - y < col.frost else col.loose
++	return int(_seqs[col.seq].mat[_bedIndex(col, y)])
++
++
++static func _bedIndex(col: Column, y: float) -> int:
++	var q: Dictionary = _seqs[col.seq]
++	var m: float = fposmod(y + col.warp, float(q.total))
++	var top: PackedFloat64Array = q.top
++	for i in range(top.size()):
++		if m < top[i]:
++			return i
++	return top.size() - 1
++
++
++## The bed at elevation y (whether or not anything soft lies over it): its material, its top and bottom there, hard or soft, rust or not.
++static func bedAt(col: Column, y: float, out: Bed) -> void:
++	var q: Dictionary = _seqs[col.seq]
++	var i: int = _bedIndex(col, y)
++	var total: float = q.total
++	var turn: float = floor((y + col.warp) / total) * total - col.warp
++	out.mat = q.mat[i]
++	out.top = turn + q.top[i]
++	out.bottom = turn + (q.top[i - 1] if i > 0 else 0.0)
++	out.hard = q.hard[i] != 0
++	out.rust = q.rust[i] != 0
++
++
++## Every bed of rock between two elevations, top down, clipped to them and to the rock's top: what a crater breaks into ledges. Each row is [material, top, bottom, hard, rust].
++static func beds(col: Column, yHigh: float, yLow: float, out: Array) -> void:
++	out.clear()
++	var y: float = minf(yHigh, col.rockTop)
++	var b := Bed.new()
++	while y > yLow and out.size() < 256:
++		bedAt(col, y - 0.001, b)
++		out.append([b.mat, y, maxf(b.bottom, yLow), b.hard, b.rust])
++		y = b.bottom
++
++
++## Does a slope of this rise over run let go: 0 no, 1 the soft layers, 2 the rock too.
++static func letGo(col: Column, slope: float) -> int:
++	var s: float = absf(slope)
++	if s > col.reposeRock:
++		return 2
++	if col.skinDepth + col.looseDepth > 0.0 and s > col.repose:
++		return 1
++	return 0
++
++
++## The points the simulation reads for a blow: the centre, then the rest round a circle of `radius` units, three numbers each. They are fixed by the point and the radius, so every PC reads the same ones,
++## and there are always as many (data ring.columns): the cost of a blow does not grow with its crater.
++static func ring(P: WorldPlanet.Planet, qx: float, qy: float, qz: float, radius: float) -> PackedFloat64Array:
++	var n: int = int(data().ring.columns)
++	var out := PackedFloat64Array([qx, qy, qz])
++	var ax: float = 1.0 if absf(qy) > 0.9 else 0.0
++	var ay: float = 1.0 - ax
++	# e1 = a x q, made a unit; e2 = q x e1
++	var e1x: float = ay * qz
++	var e1y: float = -ax * qz
++	var e1z: float = ax * qy - ay * qx
++	var l: float = 1.0 / sqrt(e1x * e1x + e1y * e1y + e1z * e1z)
++	e1x *= l
++	e1y *= l
++	e1z *= l
++	var e2x: float = qy * e1z - qz * e1y
++	var e2y: float = qz * e1x - qx * e1z
++	var e2z: float = qx * e1y - qy * e1x
++	var ang: float = radius / P.R
++	var ca: float = SimDetMath.cos(ang)
++	var sa: float = SimDetMath.sin(ang)
++	for k in range(n - 1):
++		var a: float = 2.0 * SimMathx.PI * float(k) / float(n - 1)
++		var c: float = SimDetMath.cos(a) * sa
++		var s: float = SimDetMath.sin(a) * sa
++		var x: float = qx * ca + e1x * c + e2x * s
++		var y: float = qy * ca + e1y * c + e2y * s
++		var z: float = qz * ca + e1z * c + e2z * s
++		var m: float = 1.0 / sqrt(x * x + y * y + z * z)
++		out.append(x * m)
++		out.append(y * m)
++		out.append(z * m)
++	return out
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 0874d8ece..15bc90338 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -476,6 +476,7 @@ class Planet extends RefCounted:
+ 	var plates = null                        # gen 2: the plates (WorldLand.Plates), made when first asked
+ 	var platesB = null                       # gen 2 with land.json's b on: the B plates (WorldPlateB.State), made when first asked
+ 	var platesBJob = null                    # their make in steps (WorldPlateB.step): the state it has reached
++	var bones = null                         # WorldBones.Cache: node columns read so far (derived, outside the sim state)
+ 
+ 
+ ## The memo's key: the seed and the generation, and the planet's size when it is not medium (a planet is a pure function of its seed, the data and its size: docs/world/planet-sizes.md). Medium's key is today's.
+diff --git a/sim/world/tools/bones_check.gd b/sim/world/tools/bones_check.gd
+new file mode 100644
+index 000000000..883d829bf
+--- /dev/null
++++ b/sim/world/tools/bones_check.gd
+@@ -0,0 +1,262 @@
++extends "res://sim/world/tools/check_base.gd"
++# The bones (World, sim/world/bones.gd; data/biomes/bones.json; docs/world/planet-with-bones.md section 1): the same column whatever order the points are read in, on a cold and a warm cache and from a
++# worker; no step between lattice cells; beds that line up between two craters; climate changing only what lies above the rock; the ring of a blow fixed by the blow; the cache bounded; the switch off.
++# The COST lines are what a column costs on the machine that ran it (printed, never a failure).
++#   godot --headless --path . --script res://sim/world/tools/bones_check.gd
++var fails: int = 0
++const SEED: int = 7
++const NP: int = 200
++const APART: float = 1275.0   # two craters 17 body heights apart (Game Design's picture)
++
++
++func ok(cond: bool, what: String) -> void:
++	if cond:
++		print("  ok   ", what)
++	else:
++		fails += 1
++		print("  FAIL ", what)
++
++
++func _points(n: int) -> Array:
++	var out: Array = []
++	var golden: float = SimMathx.PI * (3.0 - sqrt(5.0))
++	for i in range(n):
++		var y: float = 1.0 - (float(i) + 0.5) * 2.0 / float(n)
++		var r: float = sqrt(maxf(0.0, 1.0 - y * y))
++		var th: float = golden * float(i)
++		out.append([cos(th) * r, y, sin(th) * r])
++	return out
++
++
++func _row(c: WorldBones.Column) -> PackedFloat64Array:
++	return PackedFloat64Array([c.surf, c.snow, c.ice, float(c.skin), c.skinDepth, float(c.loose), c.looseDepth, float(c.rock), c.rockTop, float(c.seq), c.bed, c.warp, c.wet, c.tableY, c.frost, c.temp, c.moist, c.repose, c.reposeRock, float(c.fine)])
++
++
++## The columns at `pts` read in the order `order`, handed back in the points' own order.
++func _readAll(P: WorldPlanet.Planet, pts: Array, order: PackedInt32Array) -> PackedByteArray:
++	var rows: Array = []
++	rows.resize(pts.size())
++	var col := WorldBones.Column.new()
++	for i in order:
++		WorldBones.read(P, pts[i][0], pts[i][1], pts[i][2], col)
++		rows[i] = _row(col)
++	var all := PackedFloat64Array()
++	for r in rows:
++		all.append_array(r)
++	return all.to_byte_array()
++
++
++func _cold(P: WorldPlanet.Planet) -> void:
++	P.bones = null
++	WorldField.forget()
++
++
++## The point `units` from q along a fixed heading.
++func _off(P: WorldPlanet.Planet, q: Array, units: float) -> Array:
++	var u: Array = WorldPlanet._unit(WorldPlanet._cross([0.0, 1.0, 0.0] if absf(q[1]) < 0.9 else [1.0, 0.0, 0.0], q))
++	var a: float = units / P.R
++	return WorldPlanet._unit([q[0] * cos(a) + u[0] * sin(a), q[1] * cos(a) + u[1] * sin(a), q[2] * cos(a) + u[2] * sin(a)])
++
++
++## The elevation of the top of the first rust bed under y, or INF.
++func _rustUnder(col: WorldBones.Column, y: float) -> float:
++	var b := WorldBones.Bed.new()
++	var at: float = y
++	for i in range(64):
++		WorldBones.bedAt(col, at - 0.001, b)
++		if b.rust:
++			return b.top
++		at = b.bottom
++	return INF
++
++
++func _init() -> void:
++	WorldClimate.useGen(3)
++	WorldFieldCache.enabledOverride = 0
++	var dialsWere: bool = WorldDials.enabled()
++	ok(WorldBones.dataErrors().is_empty(), "bones.json loads (%s)" % ", ".join(WorldBones.dataErrors()))
++	ok(not WorldBones.enabled() and WorldBones.dataHash() == "", "the switch is off: the bones join no hash")
++	var P: WorldPlanet.Planet = WorldPlanet.make(SEED)
++	var pts: Array = _points(NP)
++	var fwd := PackedInt32Array()
++	var back := PackedInt32Array()
++	var mixed := PackedInt32Array()
++	for i in range(NP):
++		fwd.append(i)
++		back.append(NP - 1 - i)
++		mixed.append((i * 73) % NP)
++
++	# ---- the same column in any order, cold or warm, and from a worker
++	_cold(P)
++	var A: PackedByteArray = _readAll(P, pts, fwd)
++	ok(_readAll(P, pts, fwd) == A, "%d points read again on a warm cache: the same bytes" % NP)
++	_cold(P)
++	ok(_readAll(P, pts, back) == A, "read backwards on a cold cache and a cold field: the same bytes")
++	_cold(P)
++	ok(_readAll(P, pts, mixed) == A, "read in a mixed order: the same bytes")
++	P.bones = null
++	ok(_readAll(P, pts, mixed) == A, "cold cache over a warm field: the same bytes")
++	_cold(P)
++	var t := Thread.new()
++	t.start(_readAll.bind(P, pts, back))
++	var W: PackedByteArray = t.wait_to_finish()
++	ok(W == A, "read on a worker while the main thread waits: the same bytes")
++
++	# ---- bounded
++	var col := WorldBones.Column.new()
++	_cold(P)
++	for i in range(100):
++		for j in range(60):
++			WorldBones.readNode(P, 0, i, j, col)
++	var C: WorldBones.Cache = WorldBones.cacheOf(P)
++	ok(C.slot.size() == WorldBones.CACHE_COLUMNS and C.fresh == 6000 and C.v.size() * 8 < 1048576, "6,000 node columns through a cache of %d: it holds %d, %d bytes of numbers" % [WorldBones.CACHE_COLUMNS, C.slot.size(), C.v.size() * 8])
++	ok(_readAll(P, pts, fwd) == A, "after the oldest were written over: the same bytes")
++
++	# ---- no step between lattice cells: half a unit of walk, on a line that crosses many
++	var worst: Dictionary = {"surf": 0.0, "looseDepth": 0.0, "warp": 0.0, "snow": 0.0, "wet": 0.0}
++	var last: Dictionary = {}
++	for start in [pts[37], pts[101], pts[160]]:
++		last = {}
++		for k in range(1600):
++			var q: Array = _off(P, start, 0.5 * k)
++			WorldBones.read(P, q[0], q[1], q[2], col)
++			var now: Dictionary = {"surf": col.surf, "looseDepth": col.looseDepth, "warp": col.warp, "snow": col.snow, "wet": col.wet}
++			if not last.is_empty():
++				for key in worst:
++					worst[key] = maxf(worst[key], absf(float(now[key]) - float(last[key])))
++			last = now
++	ok(worst.surf < 12.0 and worst.looseDepth < 4.0 and worst.warp < 1.0 and worst.snow < 3.0 and worst.wet < 0.02, "walking 2,400 units in half units, the largest step is surf %.2f, loose %.2f, warp %.3f, snow %.2f, wet %.4f" % [worst.surf, worst.looseDepth, worst.warp, worst.snow, worst.wet])
++
++	# ---- the material, the beds and the ledges agree
++	var bad: int = 0
++	var rows: Array = []
++	for p in pts:
++		WorldBones.read(P, p[0], p[1], p[2], col)
++		var above: int = WorldBones.matAt(col, col.surf + 10.0)
++		if above != (WorldBones.WATER if col.surf + 10.0 <= 0.0 else WorldBones.AIR):
++			bad += 1
++		WorldBones.beds(col, col.rockTop, col.rockTop - 600.0, rows)
++		var at: float = col.rockTop
++		for r in rows:
++			if absf(float(r[1]) - at) > 1.0e-6 or float(r[2]) >= float(r[1]):
++				bad += 1
++			var mid: float = (float(r[1]) + float(r[2])) * 0.5
++			if col.fine != WorldClimate.F_SEA_ICE and WorldBones.matAt(col, mid) != int(r[0]):
++				bad += 1
++			at = float(r[2])
++		if absf(at - (col.rockTop - 600.0)) > 1.0e-6:
++			bad += 1
++	ok(bad == 0, "600 units of rock at %d points: the beds run unbroken and matAt agrees with them (%d wrong)" % [NP, bad])
++
++	# ---- two craters' beds
++	var pairs: int = 0
++	var cross: int = 0
++	var off: float = 0.0
++	var seen: int = 0
++	var b := WorldBones.Column.new()
++	for p in pts:
++		WorldBones.read(P, p[0], p[1], p[2], col)
++		var q: Array = _off(P, p, APART)
++		WorldBones.read(P, q[0], q[1], q[2], b)
++		if col.seq != b.seq:
++			cross += 1
++			continue
++		pairs += 1
++		var ya: float = _rustUnder(col, col.rockTop)
++		var yb: float = _rustUnder(b, ya + 100.0)
++		off = maxf(off, absf(ya - yb))
++		if col.rockTop - ya < 240.0:
++			seen += 1
++	ok(pairs > NP / 2 and off < 40.0, "%d pairs of points %.0f apart in one province: the rust bed is at most %.1f units higher in one than the other (%d pairs cross a province's edge)" % [pairs, APART, off, cross])
++	print("  note: at %d of %d pairs a cut one crater of tier 4 deep into the rock (240 units) reaches the rust bed" % [seen, pairs])
++
++	# ---- climate changes only what lies above the rock
++	WorldDials.data()["enabled"] = true
++	var names: Array = ["cold", "hot"]
++	var sets: Array = []
++	for step in [-2, 2]:
++		WorldDials.use({"dialClimate": step})
++		var Pc: WorldPlanet.Planet = WorldPlanet.make(SEED)
++		var got: Array = []
++		for p in pts:
++			var c := WorldBones.Column.new()
++			WorldBones.read(Pc, p[0], p[1], p[2], c)
++			got.append(c)
++		sets.append(got)
++	var other := WorldBones.Column.new()
++	var refused: bool = not WorldBones.read(P, pts[0][0], pts[0][1], pts[0][2], other)   # the last dials are still in force; P was made with none
++	WorldDials.use({})
++	ok(refused, "a read under other dials than the planet was made with answers false")
++	WorldDials.data()["enabled"] = dialsWere
++	var rockDiff: int = 0
++	var surfDiff: int = 0
++	var aboveDiff: int = 0
++	var ba := WorldBones.Bed.new()
++	var bb := WorldBones.Bed.new()
++	for i in range(NP):
++		var c: WorldBones.Column = sets[0][i]
++		var h: WorldBones.Column = sets[1][i]
++		if absf(c.surf - h.surf) > 1.0e-9:
++			surfDiff += 1
++			continue
++		var y: float = c.surf - 500.0
++		WorldBones.bedAt(c, y, ba)
++		WorldBones.bedAt(h, y, bb)
++		if c.rock != h.rock or c.seq != h.seq or c.warp != h.warp or ba.mat != bb.mat or ba.top != bb.top:
++			rockDiff += 1
++		if c.snow != h.snow or c.frost != h.frost or c.wet != h.wet or c.skin != h.skin or c.looseDepth != h.looseDepth:
++			aboveDiff += 1
++	ok(rockDiff == 0 and aboveDiff > NP / 2, "%s and %s: the rock and its beds differ at %d points, the layers above them at %d of %d (the ground's height differs at %d)" % [names[0], names[1], rockDiff, aboveDiff, NP, surfDiff])
++
++	# ---- the ring of a blow
++	var r1: PackedFloat64Array = WorldBones.ring(P, pts[11][0], pts[11][1], pts[11][2], 600.0)
++	var r2: PackedFloat64Array = WorldBones.ring(P, pts[11][0], pts[11][1], pts[11][2], 600.0)
++	var n: int = int(WorldBones.data().ring.columns)
++	var far: float = 0.0
++	for k in range(1, n):
++		var dot: float = r1[0] * r1[k * 3] + r1[1] * r1[k * 3 + 1] + r1[2] * r1[k * 3 + 2]
++		far = maxf(far, absf(acos(clampf(dot, -1.0, 1.0)) * P.R - 600.0))
++	ok(r1 == r2 and r1.size() == n * 3 and far < 0.01, "a blow's ring: %d points, the same twice, each on the circle (off by %.4f units at most)" % [n, far])
++
++	# ---- what it costs here
++	_cold(P)
++	var nodes: int = 500
++	var t0: int = Time.get_ticks_usec()
++	for i in range(nodes):
++		WorldBones.readNode(P, 1, i % 100, i / 100 * 3, col)
++	var cold: float = float(Time.get_ticks_usec() - t0) / nodes
++	P.bones = null
++	t0 = Time.get_ticks_usec()
++	for i in range(nodes):
++		WorldBones.readNode(P, 1, i % 100, i / 100 * 3, col)
++	var warmField: float = float(Time.get_ticks_usec() - t0) / nodes
++	_readAll(P, pts, fwd)
++	t0 = Time.get_ticks_usec()
++	for k in range(10):
++		for p in pts:
++			WorldBones.read(P, p[0], p[1], p[2], col)
++	var cached: float = float(Time.get_ticks_usec() - t0) / (10.0 * NP)
++	var bed := WorldBones.Bed.new()
++	t0 = Time.get_ticks_usec()
++	for k in range(20000):
++		WorldBones.bedAt(col, col.rockTop - float(k % 600), bed)
++	var bedUs: float = float(Time.get_ticks_usec() - t0) / 20000.0
++	var ringCold: float = 0.0
++	var ringWarm: float = 0.0
++	for i in range(10):
++		var q: Array = pts[13 * i + 5]
++		var rg: PackedFloat64Array = WorldBones.ring(P, q[0], q[1], q[2], 3000.0)
++		_cold(P)
++		t0 = Time.get_ticks_usec()
++		for k in range(n):
++			WorldBones.read(P, rg[k * 3], rg[k * 3 + 1], rg[k * 3 + 2], col)
++		ringCold += float(Time.get_ticks_usec() - t0) / 10000.0
++		t0 = Time.get_ticks_usec()
++		for k in range(n):
++			WorldBones.read(P, rg[k * 3], rg[k * 3 + 1], rg[k * 3 + 2], col)
++		ringWarm += float(Time.get_ticks_usec() - t0) / 10000.0
++	print("COST a node column, the field's node not yet read: %.1f us; the field warm: %.1f us; a column read from the cache (four nodes blended): %.1f us; a bed read: %.2f us" % [cold, warmField, cached, bedUs])
++	print("COST a blow's ring of %d columns: %.2f ms with nothing read, %.2f ms warm" % [n, ringCold, ringWarm])
++	WorldFieldCache.enabledOverride = -1
++	print("BONES: %d check(s) failed" % fails)
++	end_check(0 if fails == 0 else 1)
+diff --git a/tools/schemas/biomes-bones.schema.json b/tools/schemas/biomes-bones.schema.json
+new file mode 100644
+index 000000000..5d544af78
+--- /dev/null
++++ b/tools/schemas/biomes-bones.schema.json
+@@ -0,0 +1,875 @@
++{
++ "$schema": "https://json-schema.org/draft/2020-12/schema",
++ "$id": "meridian/biomes-bones",
++ "title": "biomes.bones/1",
++ "description": "data/biomes/bones.json: what lies under any point of a planet (WorldBones; docs/world/planet-with-bones.md section 1). Units are game units. Policy: additionalProperties false except keys starting with an underscore at the top. WorldBones' own load checks that names are listed materials, that each sequence is 600 units or more and has exactly one rust bed.",
++ "type": "object",
++ "additionalProperties": false,
++ "patternProperties": {
++  "^_": {}
++ },
++ "required": [
++  "schema",
++  "_about",
++  "enabled",
++  "materials",
++  "layers",
++  "vary",
++  "cold",
++  "water",
++  "provinces",
++  "beds",
++  "ring"
++ ],
++ "properties": {
++  "schema": {
++   "const": "biomes.bones/1"
++  },
++  "_about": {
++   "type": "string"
++  },
++  "enabled": {
++   "type": "boolean",
++   "description": "false: nothing reads the bones."
++  },
++  "materials": {
++   "type": "array",
++   "minItems": 24,
++   "maxItems": 24,
++   "items": {
++    "type": "object",
++    "additionalProperties": false,
++    "required": [
++     "id",
++     "name",
++     "look",
++     "breaks",
++     "repose",
++     "colour",
++     "sound",
++     "pitch"
++    ],
++    "properties": {
++     "id": {
++      "type": "integer",
++      "minimum": 0,
++      "maximum": 23
++     },
++     "name": {
++      "type": "string"
++     },
++     "look": {
++      "enum": [
++       "paving",
++       "rock",
++       "soil",
++       "sand",
++       "rubble",
++       "ice",
++       "snow",
++       "frost",
++       "mud",
++       "turf",
++       "litter",
++       "ash",
++       "crust",
++       "shingle"
++      ]
++     },
++     "breaks": {
++      "enum": [
++       "slabs",
++       "blocks",
++       "plates",
++       "shards",
++       "slump",
++       "ooze",
++       "tear",
++       "powder"
++      ]
++     },
++     "repose": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "maximum": 8
++     },
++     "colour": {
++      "type": "string"
++     },
++     "sound": {
++      "enum": [
++       "none",
++       "stone",
++       "earth",
++       "sand",
++       "mud",
++       "powder",
++       "ice",
++       "water"
++      ]
++     },
++     "pitch": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "maximum": 2
++     }
++    }
++   }
++  },
++  "layers": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "ocean",
++    "plains",
++    "forest",
++    "desert",
++    "mountains",
++    "ice_sheet",
++    "sea_ice",
++    "jungle",
++    "savanna",
++    "tundra",
++    "taiga",
++    "wetland",
++    "beach",
++    "highland",
++    "volcanic"
++   ],
++   "properties": {
++    "ocean": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "plains": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "forest": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "desert": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "mountains": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "ice_sheet": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "sea_ice": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "jungle": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "savanna": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "tundra": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "taiga": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "wetland": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "beach": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "highland": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    },
++    "volcanic": {
++     "type": "object",
++     "additionalProperties": false,
++     "required": [
++      "skin",
++      "skinDepth",
++      "loose",
++      "looseDepth",
++      "wet"
++     ],
++     "properties": {
++      "skin": {
++       "type": "string"
++      },
++      "skinDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 40
++      },
++      "loose": {
++       "type": "string"
++      },
++      "looseDepth": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 600
++      },
++      "wet": {
++       "type": "number",
++       "minimum": 0,
++       "maximum": 3
++      }
++     }
++    }
++   }
++  },
++  "vary": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "looseNoise",
++    "looseScale",
++    "thinFrom",
++    "thinSpan"
++   ],
++   "properties": {
++    "looseNoise": {
++     "type": "number"
++    },
++    "looseScale": {
++     "type": "number"
++    },
++    "thinFrom": {
++     "type": "number"
++    },
++    "thinSpan": {
++     "type": "number"
++    }
++   }
++  },
++  "cold": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "snowTemp",
++    "snowPerTemp",
++    "snowMax",
++    "frostTemp",
++    "frostPerTemp",
++    "frostMax"
++   ],
++   "properties": {
++    "snowTemp": {
++     "type": "number"
++    },
++    "snowPerTemp": {
++     "type": "number"
++    },
++    "snowMax": {
++     "type": "number"
++    },
++    "frostTemp": {
++     "type": "number"
++    },
++    "frostPerTemp": {
++     "type": "number"
++    },
++    "frostMax": {
++     "type": "number"
++    }
++   }
++  },
++  "water": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "tableDeep",
++    "tableShallow",
++    "floeFloor",
++    "wetRepose",
++    "frozenRepose",
++    "iceMax"
++   ],
++   "properties": {
++    "tableDeep": {
++     "type": "number"
++    },
++    "tableShallow": {
++     "type": "number"
++    },
++    "floeFloor": {
++     "type": "number"
++    },
++    "wetRepose": {
++     "type": "number"
++    },
++    "frozenRepose": {
++     "type": "number"
++    },
++    "iceMax": {
++     "type": "number"
++    }
++   }
++  },
++  "provinces": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "edgeWidth",
++    "collide",
++    "part",
++    "rangeAbove",
++    "highAbove",
++    "seaFloorBelow",
++    "sedScale",
++    "sedLow",
++    "sedHigh"
++   ],
++   "properties": {
++    "edgeWidth": {
++     "type": "number"
++    },
++    "collide": {
++     "type": "number"
++    },
++    "part": {
++     "type": "number"
++    },
++    "rangeAbove": {
++     "type": "number"
++    },
++    "highAbove": {
++     "type": "number"
++    },
++    "seaFloorBelow": {
++     "type": "number"
++    },
++    "sedScale": {
++     "type": "number"
++    },
++    "sedLow": {
++     "type": "number"
++    },
++    "sedHigh": {
++     "type": "number"
++    }
++   }
++  },
++  "beds": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "warpScale",
++    "warpAmp",
++    "sequences",
++    "thickness"
++   ],
++   "properties": {
++    "warpScale": {
++     "type": "number",
++     "minimum": 0
++    },
++    "warpAmp": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 600
++    },
++    "sequences": {
++     "type": "array",
++     "minItems": 1,
++     "maxItems": 8,
++     "items": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++       "name",
++       "beds"
++      ],
++      "properties": {
++       "name": {
++        "type": "string"
++       },
++       "beds": {
++        "type": "array",
++        "minItems": 3,
++        "maxItems": 32,
++        "items": {
++         "type": "array",
++         "minItems": 4,
++         "maxItems": 4,
++         "prefixItems": [
++          {
++           "type": "string"
++          },
++          {
++           "type": "number",
++           "minimum": 10,
++           "maximum": 600
++          },
++          {
++           "enum": [
++            0,
++            1
++           ]
++          },
++          {
++           "enum": [
++            0,
++            1
++           ]
++          }
++         ]
++        }
++       }
++      }
++     }
++    },
++    "thickness": {
++     "type": "number",
++     "minimum": 20,
++     "maximum": 200
++    }
++   }
++  },
++  "ring": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "columns"
++   ],
++   "properties": {
++    "columns": {
++     "type": "integer",
++     "minimum": 5,
++     "maximum": 64
++    }
++   }
++  }
++ }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 42280b597..8dd174924 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -579,6 +579,10 @@
+       "match": "data/biomes/after.json",
+       "schema": "biomes-after.schema.json"
+     },
++    {
++      "match": "data/biomes/bones.json",
++      "schema": "biomes-bones.schema.json"
++    },
+     {
+       "match": "data/biomes/craters.json",
+       "schema": "biomes-craters.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..b1dd943db 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+     "power_world_check",
+     "memory_model_check",
+@@ -87,6 +87,7 @@
+     "power_world_check": 7,
+     "memory_model_check": 3,
+     "control_check": 4,
++    "bones_check": 40,
+     "craters_check": 20,
+     "deepencheck": 3,
+     "demostart_check": 8,
