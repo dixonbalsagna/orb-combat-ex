@@ -1,0 +1,159 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -24,7 +24,16 @@
+ ## The scenarios, their lengths and the AI-match set (seeds and pairings) are tools/flash/sources.json's, so the headless runs, check-log.js and run-pixels.mjs read one list.
+ const SOURCES: String = "res://tools/flash/sources.json"
+ ## Which slots are AI (true) in each scenario.
+-const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true]}
++const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
++## VFX's posed sends into buildings (_sent; Legal RL-473), with the meeting on and the walls off as the next copy has them. Not in sources.json, so the standing gate does not play them: each runs only when --only names it.
++const POSED: Array = ["hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
++const POSED_TICKS: int = 300
++const SENT_AT: int = 60          # the send leaves on this tick: the frames before it are the still picture it is measured from
++## Where each send leaves from (steps of 773 units east of the pair's start) and how hard (times the sender's own launch speed). Found by trying them on 21 December: the run file's events say what one met, and a
++## scene that meets no building is no reading.
++const SENDS: Dictionary = {"hithouse": [19, 1.0], "hittower": [43, 0.6], "sentchain": [45, 1.8], "sentembed": [46, 1.0], "sentbounce": [47, 1.0], "sentglance": [51, 0.6]}
++## The straight sends (no aim, as a knock or a throw flies): the speed. They play on touch-down 1 of the game's planet, where houses stand across the fighting line; on its default touch-down none does.
++const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfast": 9000.0}
+ 
+ var main: Node
+ var out_dir: String = "build/flash"
+@@ -33,6 +42,11 @@
+ var defs: Dictionary = {}
+ var slots_override: Array = []
+ var seed_override: Array = []
++var posed_meet: bool = true      # --meet=off: the posed sends with the meeting and its look off (the "before" of a side-by-side)
++var posed_walls: bool = false    # --walls=on: the posed sends with the buildings solid to every body as well
++var posed_look: bool = true      # --look=off: the meeting on, VFX's pieces for it off (the control that says what is theirs)
++var _sent_gone: bool = false     # this run's posed send has left
++var _sent_from: float = 0.0      # where the pair started, for SENDS
+ var held: Dictionary = {}        # key code -> true: what this tool has pressed, so a key is only sent when it changes
+ var events: Dictionary = {}      # event type (and beam_outcome:kind) -> count, for the run being played
+ var marks: Dictionary = {}       # the ticks of the events a nightly window is there to hold (tools/flash/window-check.mjs): "beam_outcome:<kind>", "building_fall", "shot_hit", "sig"
+@@ -69,6 +83,12 @@
+ 			hold = true
+ 		elif a == "--merge-zoom":
+ 			merge_zoom = true
++		elif a.begins_with("--meet="):
++			posed_meet = a.substr(7) != "off"
++		elif a.begins_with("--walls="):
++			posed_walls = a.substr(8) == "on"
++		elif a.begins_with("--look="):
++			posed_look = a.substr(7) != "off"
+ 		elif a == "--trace":
+ 			trace = true
+ 		elif a.begins_with("--ticks="):
+@@ -130,7 +150,11 @@
+ 		DirAccess.make_dir_recursive_absolute(_abs(out_dir))
+ 	var written: int = 0
+ 	var roster: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/fighters/roster.json"))
+-	for sd in defs["scenarios"]:
++	var list: Array = (defs["scenarios"] as Array).duplicate()
++	for posed in POSED:
++		if only.has(posed):
++			list.append({"id": posed, "ticks": POSED_TICKS})
++	for sd in list:
+ 		var sc: String = str(sd["id"])
+ 		if not only.is_empty() and not only.has(sc):
+ 			continue
+@@ -189,7 +213,14 @@
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+ 	_stage_opening(sc)
+-	main.start_match(seed, ai_set, null if slots.is_empty() else {"slots": slots})
++	var setup = null if slots.is_empty() else {"slots": slots}
++	if POSED.has(sc):
++		setup = {"startTier": 4, "intro": false, "horde": false, "meet": posed_meet, "walls": posed_walls}
++	if STRAIGHT.has(sc):
++		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
++	_sent_gone = false
++	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
++	main.start_match(seed, ai_set, setup)
+ 	var host: SimHost = main.host
+ 	host.vfx.force_reduced = reduced
+ 	# the clip's mode is UI's Reduce flashing as well: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without this a "normal" clip was the calm look too
+@@ -397,6 +428,8 @@
+ 
+ func _drive(sc: String, t: int, S: SimState) -> void:
+ 	match sc:
++		"hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast":
++			_sent(sc, t, S)
+ 		"mash":
+ 			_mash(t, S)
+ 		"mashcity":
+@@ -565,6 +598,74 @@
+ 	_btn(1, "north", t % 41 < 2)
+ 
+ 
++## A body sent into buildings, posed for the flash reading, not reached by play (VFX; Legal RL-473): the pair is held beside a street at tier 4, and one is launched with the aim the director gives a building smash
++## (WorldBrunt.aim, as sim/core/tools/power_check.gd poses it). "hithouse": through a row of houses. "hittower": into one tall tower, and held. "sentchain": through five towers. "sentembed": through two, held in the
++## third. "sentbounce": through two, knocked back off the third. "sentglance": off a face, and off another later. "sentrow", "sentknock" and "sentrowfast" are straight sends through houses that stand on the line: hard, soft, and hardest (13 houses in half a second).
++## The sky is the game's own word on the command line (--sky=noon, --sky=night).
++func _sent(sc: String, t: int, S: SimState) -> void:
++	main.host.vfx.meet.on = posed_meet and posed_look
++	if _sent_gone:
++		return
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	if STRAIGHT.has(sc):
++		_sent_straight(sc, t, S, A, D)
++		return
++	if t == 0:
++		_sent_from = A.x
++	# held until it leaves
++	D.x = SimWrap.wrap(_sent_from + float(SENDS[sc][0]) * 773.0)
++	D.y = WorldTerrain.groundY(S, D.x) + 200.0
++	D.z = 0.0
++	D.vx = 0.0
++	D.vy = 0.0
++	A.x = SimWrap.wrap(D.x - 150.0)
++	A.y = D.y
++	A.z = 0.0
++	A.vx = 0.0
++	A.vy = 0.0
++	A.face = 1.0
++	if t < SENT_AT:
++		return
++	_sent_gone = true
++	var V: float = SimPower.speed(A, 1.0) * float(SENDS[sc][1])
++	for bi in WorldBrunt.candidates(S, D):
++		var plan = WorldBrunt.aim(S, A, D, S.buildings[bi], V, 1.0)
++		if plan != null:
++			DirLaunch.doLaunch(S, A, D, plan, V)
++			return
++	push_error("no building to aim at for %s" % sc)
++	failed = true
++
++
++## A straight send at the first house across the fighting line: from just west of it, at half its height.
++func _sent_straight(sc: String, t: int, S: SimState, A, D) -> void:
++	var b = null
++	for o in S.buildings:
++		if o.alive and o.h >= 100.0 and SimBox.span(o, 0.0, SimDepth.rx, SimDepth.rz):
++			b = o
++			break
++	if t == 0:
++		if b == null:
++			push_error("no building stands across the line for %s" % sc)
++			failed = true
++			return
++		SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz)
++		_sent_from = SimWrap.wrap(b.x + SimBox.lo - 400.0)
++	D.x = _sent_from
++	D.y = WorldStructures.baseY(S, b) + b.h * 0.5 if b != null else D.y
++	A.x = SimWrap.wrap(_sent_from - 120.0)
++	A.y = WorldTerrain.groundY(S, A.x) + 10.0
++	for f in [A, D]:
++		f.z = 0.0
++		f.vx = 0.0
++		f.vy = 0.0
++	if t < SENT_AT or b == null:
++		return
++	_sent_gone = true
++	DirLaunch.doLaunch(S, A, D, {"ux": 1.0, "uy": 0.04, "name": "SMASH ACROSS"}, float(STRAIGHT[sc]), false)
++
++
+ ## The transform scene keeps the opening it was written on (planet.json touchClear off, as WorldPin.oldOpening does; the web export leaves that class out). With window 9b's opening band the two lock in
+ ## one brawl from tick 420 and take no further form, so the scene played 2 transforms of its 4. Memory only, before the match is made; every other scene has the data's own opening. The same in
+ ## tools/flash/flash_worst.gd and render/tools/flash_capture.gd (the drift check).

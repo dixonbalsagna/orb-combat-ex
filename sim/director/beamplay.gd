@@ -172,6 +172,7 @@ static func _shove(S: SimState, A, D) -> float:
 	r.py = D.y
 	r.pz = D.z
 	r.end = S.T + float(frontCfg().shoveSec)
+	r.send = true   # a shove is a send: it meets buildings like any (Rush.send)
 	D.rush = r
 	D.vx = 0.0
 	D.vy = 0.0

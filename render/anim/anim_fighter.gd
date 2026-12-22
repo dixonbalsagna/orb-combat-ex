@@ -288,6 +288,12 @@ var _rd_rot: float = 0.0                # the body's last turn (the sim's rot): 
 var _rd_have: bool = false
 var _rd_vw := Vector2.ZERO              # last tick's world velocity (for the acceleration)
 var _rd_prev_state: String = ""
+var _wb: Dictionary = {}       # the meeting with a building being drawn (on_wall_hit), {} for none
+var _wb_tk: int = 0
+var _wb_lean: Dictionary = {}  # the root lean each of these layers is blending towards, followed tick to tick (_wb_lay)
+var _wb_brace: float = 0.0     # the curl before a face, eased
+var _wb_roof: bool = false     # sliding on a roof last solve
+var _wb_off_t: float = -1.0    # ticks since going off a roof's edge, or -1
 var _rd_prev_slide: bool = false
 var _rd_prev_speed: float = 0.0
 var _skim_t0: float = -1.0
@@ -2580,6 +2586,257 @@ func on_lodge(hold: float, T: float) -> void:
 	_seq_next = {}
 
 
+## A sent body meets a building (docs/animation/wall-body.md; data/anim/wall_body.json). The sim's building_hit from the projectile meeting (sim/core/meet.gd; only it carries `side`) says what happened; the
+## body's side of it is drawn here over the flight, after every other layer: the slap or the fold at contact, being held in the wall and working loose, coming off it, and the curl just before.
+func on_wall_hit(S: SimState, f, e: Dictionary) -> void:
+	var W: Dictionary = AnimData.wall_body
+	var kind: String = String(e.get("text", ""))
+	var side: String = String(e.get("side", ""))
+	var bi: int = int(e.get("b", -1))
+	if W.is_empty() or not RenderAnim.wall_body or side == "" or not (W.get("turn", {}) as Dictionary).has(kind) or bi < 0 or bi >= S.buildings.size():
+		return
+	var b = S.buildings[bi]
+	var x: float = float(e.get("x", f.x))
+	var toward: float = SimWrap.sdx(x, b.x)   # the wall is on the side of him the building is on
+	var yaw: float = 0.0
+	if side == "front" or side == "back":   # a face met in depth: his back to it, turned to or from the camera
+		yaw = -PI * 0.5 if side == "front" else PI * 0.5
+	var k: float = float(e.get("k", 0.0))
+	var wk: float = clampf(k / maxf(float(W.get("ref_speed", 2400.0)), 1.0), float(W.get("min_weight", 0.65)), 1.0)
+	_wb = {"kind": kind, "t": 0.0, "tk": S.tick, "hold": ceilf(float(e.get("dur", 0.0)) * 60.0), "x": x, "toward": 1.0 if toward >= 0.0 else -1.0, "face": f.face, "yaw": yaw, "wk": wk,
+		"rot": float(f.rot), "spun": wrapf(float(f.rot), -PI, PI), "rel": -1.0, "rel_turn": 0.0, "rel_w": 1.0, "w": 0.0}
+	_wb_brace = 0.0
+	_wb_lean.erase("wall")
+	debug["wall_hits"] = int(debug.get("wall_hits", 0)) + 1
+	debug["wall_kind"] = kind
+	# the body's own give: the middle crumples and the limbs carry on where they were going
+	var amp: float = _rd_amp()
+	_rd.crumple(clampf(k / 4000.0, 0.2, 0.8), amp, 1.0 if toward * vface >= 0.0 else -1.0)
+	if kind == "through" or kind == "bounce" or kind == "glance":
+		_rd.kick(1, clampf(k / 1000.0, 1.0, 3.0) * (1.0 if toward * vface >= 0.0 else -1.0) * amp)
+
+
+## The pose id for a moment of the meeting, from the wall's side of him.
+func _wb_pose(name: String, behind: bool) -> String:
+	var P: Dictionary = AnimData.wall_body.get("poses", {})
+	return String((P.get("back" if behind else "face", {}) as Dictionary).get(name, ""))
+
+
+## Lay a pose over the body at weight w. The root's lean is blended as an angle that is followed from tick to tick (`key`): a skid or a lie carries the root past a half turn from upright, and a
+## shortest-way blend would flip to the other way round there, turning the body in one tick.
+func _wb_lay(src: Array[Quaternion], src_hips: Vector3, src_curl: Vector2, w: float, key: String) -> void:
+	var under: Quaternion = q[0]
+	AnimPose.mix(q, src, w)
+	var d: Quaternion = under.inverse() * src[0]
+	var a: float = wrapf(2.0 * atan2(d.z, d.w), -PI, PI)
+	if _wb_lean.has(key):
+		a = float(_wb_lean[key]) + wrapf(a - float(_wb_lean[key]), -PI, PI)
+	_wb_lean[key] = a
+	q[0] = under * Quaternion(Vector3(0, 0, 1), a * w)
+	hips = hips.lerp(src_hips, w)
+	curl = curl.lerp(src_curl, w)
+
+
+## Lay two poses of the meeting, mixed at u (0 to 1), over the body at weight w.
+func _wb_mix(a: String, b: String, u: float, w: float) -> void:
+	if w <= 0.001 or not AnimData.pose_exists(a):
+		return
+	var pa: AnimPose = AnimData.pose(a)
+	if u <= 0.0 or b == a or not AnimData.pose_exists(b):
+		_wb_lay(pa.q, pa.hips, pa.curl, w, "wall")
+		return
+	var k: float = clampf(u, 0.0, 1.0)
+	var pb: AnimPose = AnimData.pose(b)
+	var tmp: Array[Quaternion] = AnimPose.identity_q()
+	for i in range(AnimRig.N):
+		tmp[i] = pa.q[i].slerp(pb.q[i], k)
+	_wb_lay(tmp, pa.hips.lerp(pb.hips, k), pa.curl.lerp(pb.curl, k), w, "wall")
+
+
+## Turn the whole body about the view's turning point by `turn` of the sim's own spin taken back out (the view turns a launched body by -rot about PIVOT_Y).
+func _wb_turn(turn: float) -> void:
+	var phi: float = turn * (-1.0 if vface < 0.0 else 1.0)
+	if absf(phi) <= 0.001:
+		return
+	var back := Quaternion(Vector3(0, 0, 1), phi)
+	var arm: Vector3 = Vector3(0.0, FighterView.PIVOT_Y, 0.0) - (AnimRig.rest_local[1] + hips)
+	q[1] = back * q[1]
+	root_off = back * root_off + arm - back * arm
+
+
+func _wall_layer(S: SimState, f) -> void:
+	var W: Dictionary = AnimData.wall_body
+	if W.is_empty() or not RenderAnim.wall_body:
+		_wb = {}
+		return
+	var frozen: bool = SimClock.left(S) > 0.0
+	var adv: float = 0.0 if frozen else clampf(float(S.tick - _wb_tk), 0.0, 8.0)
+	_wb_tk = S.tick
+	_wb_brace_layer(S, f, W, adv)
+	_wb_roof_layer(S, f, W, adv)
+	if _wb.is_empty():
+		return
+	var kind: String = _wb.kind
+	var t: float = float(_wb.t)
+	if not frozen:
+		t += clampf(float(S.tick - int(_wb.tk)), 0.0, 8.0)
+	_wb.t = t
+	_wb.tk = S.tick
+	var spun: float = float(_wb.spun) + wrapf(float(f.rot) - float(_wb.rot), -PI, PI)   # his turn since, summed, so a part share never jumps at the half turn
+	_wb.spun = spun
+	_wb.rot = float(f.rot)
+	var red: bool = RenderAnim.reduced_motion
+	var share: float = float(W.get("turn", {}).get(kind, 0.0))
+	var toward: float = _wb.toward
+	if kind != "through" and float(_wb.rel) < 0.0 and float(_wb.yaw) == 0.0:
+		vface = _wb.face   # against the wall he keeps the way he met it, so the wall stays on the same side of him
+	var behind: bool = float(_wb.yaw) != 0.0 or toward * vface < 0.0
+	debug["wall_behind"] = behind
+	var turn: float = share * spun
+	var w: float = 0.0
+	var sag: float = 0.0
+	var moved: bool = absf(SimWrap.sdx(float(_wb.x), f.x)) > 70.0
+	var floored: bool = f.state == "down"
+	match kind:
+		"embed", "stop":
+			var E: Dictionary = W.get(kind, {})
+			var hit_n: float = float(E.get("hit_ticks", 3))
+			var set_n: float = float(E.get("settle_ticks", 8))
+			var pry_n: float = float(E.get("pry_ticks", 0))
+			var peel_n: float = maxf(float(E.get("peel_ticks", 12)), 4.0)
+			var full: float = float(_wb.hold) if kind == "embed" else float(E.get("slide_ticks", 22))
+			pry_n = minf(pry_n, maxf(full - hit_n - set_n, 0.0))
+			if float(_wb.rel) < 0.0 and (t >= full or moved or floored):
+				_wb.rel = t
+				_wb.rel_turn = wrapf(turn, -PI, PI)
+				_wb.rel_from = "pry" if pry_n > 0.0 and t >= full - pry_n else "stuck"
+			if float(_wb.rel) < 0.0:
+				w = 1.0
+				if t < hit_n:
+					_wb_mix(_wb_pose("hit", behind), "", 0.0, w)
+				elif pry_n <= 0.0 or t < full - pry_n:
+					_wb_mix(_wb_pose("hit", behind), _wb_pose("stuck", behind), smoothstep(0.0, set_n, t - hit_n), w)
+				else:
+					_wb_mix(_wb_pose("stuck", behind), _wb_pose("pry", behind), smoothstep(0.0, maxf(pry_n * 0.6, 1.0), t - (full - pry_n)), w)
+				sag = float(E.get("sag", 2.0)) * smoothstep(hit_n, hit_n + full * 0.6, t)
+				if pry_n > 0.0 and t > full - pry_n and not red:
+					var j: float = float(W.get("jitter", 0.0)) * sin(t * 2.1) * smoothstep(full - pry_n, full, t)
+					sag += j   # straining against it
+			else:
+				var u: float = t - float(_wb.rel)
+				if floored:
+					peel_n = 4.0
+				w = 1.0 - smoothstep(3.0, peel_n, u)
+				_wb_mix(_wb_pose(String(_wb.get("rel_from", "stuck")), behind), _wb_pose("peel", behind), smoothstep(0.0, 4.0, u), w)
+				turn = float(_wb.rel_turn) * w
+				sag = float(E.get("sag", 2.0)) * w
+				if u >= peel_n:
+					_wb = {}
+		"bounce", "glance":
+			var B: Dictionary = W.get(kind, {})
+			var hit_n2: float = float(B.get("hit_ticks", 4))
+			var off_n: float = float(B.get("off_ticks", 0))
+			var fade: float = maxf(float(B.get("fade_ticks", 12)), 1.0)
+			var top: float = float(_wb.wk) * float(B.get("weight", 1.0)) * (0.6 if red else 1.0)
+			var from: float = hit_n2 + off_n
+			if float(_wb.rel) < 0.0 and (t >= from or floored):
+				_wb.rel = t
+				_wb.rel_turn = wrapf(turn, -PI, PI)
+			var u2: float = 0.0 if float(_wb.rel) < 0.0 else t - float(_wb.rel)
+			var left: float = 1.0 - smoothstep(0.0, fade, u2)
+			w = top * left
+			_wb_mix(_wb_pose("hit", behind), _wb_pose("off", behind) if off_n > 0.0 else "", smoothstep(0.0, maxf(off_n, 1.0), t - hit_n2), w)
+			turn = turn if float(_wb.rel) < 0.0 else float(_wb.rel_turn) * left
+			if float(_wb.rel) >= 0.0 and u2 >= fade:
+				_wb = {}
+		"through":
+			var T: Dictionary = W.get("through", {})
+			var hold_n: float = float(T.get("hold_ticks", 6))
+			var fade2: float = maxf(float(T.get("fade_ticks", 12)), 1.0)
+			w = float(T.get("weight", 0.9)) * float(_wb.wk) * (0.6 if red else 1.0) * (1.0 - smoothstep(hold_n, hold_n + fade2, t))
+			_wb_mix(_wb_pose("burst", behind), "", 0.0, w)
+			turn = 0.0
+			if t >= hold_n + fade2 or floored:
+				_wb = {}
+	# once the ground has him (a skid, down), whatever is left of it goes in a few ticks: the landing has its own poses. Read off the skid and the lie, not off "launched": a juggled body, and a body
+	# knocked there by a blow that was never a launch, meet buildings too and are held the same
+	if not _wb.is_empty() and (f.slide > 0.0 or f.state == "down") and t > 2.0:
+		_wb.gnd = float(_wb.get("gnd", 0.0)) + adv
+		var keep: float = 1.0 - smoothstep(0.0, 4.0, float(_wb.gnd))
+		w *= keep
+		turn *= keep
+		sag *= keep
+		if keep <= 0.0:
+			_wb = {}
+	root_off *= 1.0 - w
+	root_off.y -= sag
+	if not _wb.is_empty():
+		_wb.w = w
+		if float(_wb.yaw) != 0.0:
+			q[1] = Quaternion(Vector3(0, 1, 0), float(_wb.yaw) * w) * q[1]
+		debug["wall_w"] = w
+	else:
+		debug["wall_w"] = 0.0
+	_wb_turn(turn)
+
+
+## The last ticks before a face his flight will meet (the sim's own sweep, along this tick's speed): he curls to take it. Read only; with the meeting on.
+func _wb_brace_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
+	var B: Dictionary = W.get("brace", {})
+	var want: float = 0.0
+	var free: bool = _wb.is_empty() or (String(_wb.kind) == "through" and float(_wb.t) >= float(W.get("through", {}).get("hold_ticks", 6)))
+	if free and S.meetOn and (f.state == "launched" or f.state == "juggled") and f.slide <= 0.0:
+		var n: float = float(B.get("ticks", 12))
+		var secs: float = n * SimConst.DT
+		var x1: float = f.x + f.vx * secs
+		var y1: float = f.y + f.vy * secs - 500.0 * secs * secs
+		if absf(f.vx) * secs > 1.0:
+			var body: Array = WorldLanes.body()
+			var list: Array = WorldStructures.along(S, f.x, x1, float(body[0]) + 64.0)
+			if not list.is_empty():
+				var passed: PackedInt32Array = f.jug.passed if f.state == "juggled" and f.jug != null else PackedInt32Array()   # a building this flight is already through isn't met again
+				list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not f.splashed.has(WorldBrunt.MARK_PASS - i) and not passed.has(i))
+				var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, x1, y1, f.z, float(body[0]), float(body[1]), float(body[2]), true)
+				if hr.hit and String(hr.face) != "top" and String(hr.face) != "bottom":
+					want = clampf((1.0 - float(hr.t)) * 1.6, 0.0, 1.0)
+	_wb_brace = move_toward(_wb_brace, want, adv / 3.0) if free else 0.0   # a fresh meeting takes over from the curl at once; after one he went through, it eases like any other
+	if _wb_brace > 0.001:
+		var w: float = _wb_brace * float(B.get("weight", 0.85)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+		var id: String = String(W.get("poses", {}).get("brace", ""))
+		if AnimData.pose_exists(id):
+			var p: AnimPose = AnimData.pose(id)
+			_wb_lay(p.q, p.hips, p.curl, w, "brace")
+			root_off *= 1.0 - w
+		debug["wall_brace"] = w
+	else:
+		_wb_lean.erase("brace")
+		debug["wall_brace"] = 0.0
+
+
+## Off a roof's edge out of a slide: the hips drop past it and the hands catch at nothing.
+func _wb_roof_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
+	if f.slide > 0.0 and S.meetOn:
+		_wb_roof = String(WorldStructures.standingAt(S, f.x, f.y + 1.0, f.z).kind) == "roof"
+	elif _wb_roof:
+		_wb_roof = false
+		if f.state == "launched" or f.state == "dropped":
+			_wb_off_t = 0.0
+	if _wb_off_t < 0.0:
+		return
+	_wb_off_t += adv
+	var n: float = maxf(float(W.get("roof_off_ticks", 22)), 4.0)
+	var w: float = (1.0 - smoothstep(n * 0.55, n, _wb_off_t)) * smoothstep(0.0, 8.0, _wb_off_t + 1.0) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	debug["wall_roof"] = w
+	var id: String = String(W.get("poses", {}).get("roof_off", ""))
+	if AnimData.pose_exists(id) and f.state != "down":
+		var p: AnimPose = AnimData.pose(id)
+		_wb_lay(p.q, p.hips, p.curl, w, "roof")
+		root_off *= 1.0 - w
+	if _wb_off_t >= n or f.state == "down":
+		_wb_off_t = -1.0
+		_wb_lean.erase("roof")
+
+
 func on_ground_event(kind: String, e: Dictionary, T: float) -> void:
 	var amp: float = _rd_amp()
 	debug["ground_events"] += 1
@@ -3465,6 +3722,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			root_off = back * root_off + arm - back * arm
 	else:
 		_hd_flat = 0.0
+	_wall_layer(S, f)
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)

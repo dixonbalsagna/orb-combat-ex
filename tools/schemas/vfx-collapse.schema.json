@@ -234,6 +234,141 @@
           "maximum": 1
         }
       }
+    },
+    "meet": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": [
+        "enabled",
+        "count_base",
+        "count_max",
+        "chain_k",
+        "chain_floor",
+        "embed_k",
+        "ratio_min",
+        "ratio_max",
+        "tier_step",
+        "size_step",
+        "plates_min",
+        "plates_max",
+        "house_k",
+        "low_k",
+        "tall_k",
+        "plate_len_min",
+        "plate_len_max",
+        "plate_thin",
+        "slab_thin",
+        "heap_r_w",
+        "z_clear",
+        "chain_s",
+        "crown_every",
+        "glance_k"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "count_max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "chain_k": {
+          "type": "number",
+          "minimum": 0
+        },
+        "chain_floor": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "embed_k": {
+          "type": "number",
+          "minimum": 0
+        },
+        "count_base": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ratio_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ratio_max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tier_step": {
+          "type": "number",
+          "minimum": 0
+        },
+        "size_step": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plates_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plates_max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "house_k": {
+          "type": "number",
+          "minimum": 0
+        },
+        "low_k": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tall_k": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plate_len_min": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plate_len_max": {
+          "type": "number",
+          "minimum": 0
+        },
+        "plate_thin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "slab_thin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "heap_r_w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "z_clear": {
+          "type": "number",
+          "minimum": 0
+        },
+        "chain_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gap_s": {"type": "number", "minimum": 0, "description": "Seconds after a bright burst in which another burst throws no glass, steel or ring."},
+        "gap_reduced_s": {"type": "number", "minimum": 0, "description": "The same with reduced motion."},
+        "let_go_s": {"type": "number", "minimum": 0, "description": "Seconds a body must be off a building before its hits on it burst again."},
+        "slide_dust_s": {"type": "number", "minimum": 0, "description": "While it is held against one, seconds between its puffs of dust."},
+        "crown_every": {
+          "type": "number",
+          "minimum": 0
+        },
+        "glance_k": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
     }
   }
 }

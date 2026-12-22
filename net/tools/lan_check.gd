@@ -887,6 +887,22 @@ func _takenBackRows() -> void:
 var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
 
 
+## The build in the hello: two commits are refused on both PCs on the version card; the same commit, or a PC with no stamp, plays.
+func _buildRows() -> void:
+	for row in [["1a2b3c4", "9f8e7d6"], ["1a2b3c4", "1a2b3c4"], ["1a2b3c4", ""], ["", "9f8e7d6"]]:
+		_w0 = null   # each pair its own world: a pair that agrees steps it
+		var p: Array = _worldPair("", row)
+		var a: NetHandshake = p[0].hs
+		var b: NetHandshake = p[1].hs
+		if row[0] != row[1] and row[0] != "" and row[1] != "":
+			ok(a.failReason == "version" and b.failReason == "version" and p[0].session == null and p[1].session == null,
+				"builds: %s and %s are refused on both PCs, on the version card ('%s' and '%s')" % [row[0], row[1], a.failed.left(60), b.failed.left(60)])
+		else:
+			ok(a.failed == "" and b.failed == "" and a.done() and b.done(), "builds: '%s' and '%s' play ('%s', '%s')" % [row[0], row[1], a.failed.left(60), b.failed.left(60)])
+	_w0 = null
+	print("  builds: another commit refused; the same commit, or a PC with no stamp, plays")
+
+
 ## The worlds in the hello (NetWorld): each change to the second PC's world, made after its build and before the hello, is refused on
 ## both PCs with the testers' sentence and the part named; then a clean pair agrees.
 func _worldRows() -> void:
@@ -913,7 +929,7 @@ func _worldRows() -> void:
 ## Two PCs' hosts over the lan link, with only the hello run (a few simulated seconds): the first PC's world built once and kept for
 ## every row; the second PC's built fresh and changed after its build by `change` ("": none; "ground": one column a unit higher;
 ## "moved": a far building a unit over; "fewer": the last building gone; "match": the second fighter a unit over).
-func _worldPair(change: String) -> Array:
+func _worldPair(change: String, commits: Array = []) -> Array:
 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
@@ -940,6 +956,8 @@ func _worldPair(change: String) -> Array:
 					S.fighters[1].x = SimWrap.wrap(S.fighters[1].x + 1.0)
 		var key: String = NetHandshake.keyOf(NetLan.SEED, NetLan.AI, setup)
 		hosts.append(NetHost.new(NetLinkTransport.new(ab if k == 0 else ba, ba if k == 0 else ab, true), S, k, key, NetDelay.device(1.0), NetBot.new(NetLan.SEED, k)))
+	for k in range(commits.size()):
+		hosts[k].hs.commit = commits[k]
 	var now: float = 0.0
 	for f in range(600):   # ten simulated seconds at most: the handshake's pings take up to 3
 		now += 1000.0 / 60.0
@@ -1108,6 +1126,13 @@ func _init() -> void:
 		print("control, the net_state events off: the PCs raised %d and %d states" % [so.lans[0].stateLog.size(), so.lans[1].stateLog.size()])
 		ok(so.lans[0].stateLog.is_empty() and so.lans[1].stateLog.is_empty(), "with the events off, no state may reach UI, and the state rows would fail")
 		_close(so)
+		NetHandshake.commitBlind = true
+		_w0 = null
+		var cb: Array = _worldPair("", ["1a2b3c4", "9f8e7d6"])
+		NetHandshake.commitBlind = false
+		_w0 = null
+		print("control, the builds not compared: failed '%s' and '%s'" % [cb[0].hs.failed.left(60), cb[1].hs.failed.left(60)])
+		ok(cb[0].hs.failed == "" and cb[1].hs.failed == "", "with the builds not compared, two commits must play, and the builds row would fail")
 		NetHandshake.holdIgnored = true
 		var hi: Dictionary = _warnRun()
 		NetHandshake.holdIgnored = false
@@ -1359,6 +1384,7 @@ func _init() -> void:
 	print("  wait: 2 by the chooser, 3 when one PC asks")
 	_close(asked)
 	_worldRows()
+	_buildRows()
 	var os: Array = _outOfStep()
 	print("  out of step: found on both PCs %s and %s; reports saved by themselves '%s' and '%s'; marked desync %s" % [os[0], os[1], os[2], os[3], os[4]])
 	ok(os[0] and os[1] and os[2] != "" and os[3] != "" and os[4], "out of step: both PCs save a report by themselves, marked desync")

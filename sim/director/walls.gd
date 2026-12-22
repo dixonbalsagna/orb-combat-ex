@@ -18,7 +18,7 @@ class_name DirWalls
 ##           walls.lookBh, below that roof plus walls.clearBh, climbs: it rises over the roof by clearBh (1 bh) and comes on. A retreat
 ##           is the same, so the computer slides up a face and over it, and never keeps pressing into a wall.
 ##   open    a pack body's circling place inside a standing building takes the nearest open place on its circle (openAt; DirHorde).
-## Numbers: data/director/interrupts.json walls. With the walls off nothing here runs or reads.
+## Numbers: data/director/interrupts.json walls. With the walls off nothing here runs or reads, except the meeting: with it on, a send (Rush.send) still meets buildings (tick).
 
 
 static func cfg() -> Dictionary:
@@ -27,20 +27,22 @@ static func cfg() -> Dictionary:
 
 ## After the fighters' step and the director's placements (DirExchange.dirUpdate, last): the rushes arc over, and a body left inside is put out.
 static func tick(S: SimState) -> void:
-	if not S.wallsOn or S.depthOn:
-		return
+	if not (S.wallsOn or S.meetOn) or S.depthOn:
+		return   # (the meeting on and the walls off: only a send meets; nothing else here runs)
 	var easing: bool = S.hordeOn and S.swing != null and S.swing.active
 	for f in S.fighters:
 		if S.hordeOn and f.out:
 			continue
 		if f.rush != null:
-			if S.meetOn and _meetSend(S, f):
+			if S.meetOn and (f.rush.send or (S.wallsOn and not closing(S, f))) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before; a closing rush, the meeting after a dare, is never a send: it arcs)
 				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
-			if closing(S, f):
+			if S.wallsOn and closing(S, f):
 				_over(S, f)
 			continue
 		if f.state == "launched" or f.state == "down" or f.state == "juggled":
 			continue   # World's brunt: a body in flight, or lying where a knock brought it down; a juggled body is the juggle's (its own contact, SimJuggle)
+		if not S.wallsOn:
+			continue
 		if easing and f.hd != null and f.hd.kind != 0:
 			continue   # the swing eases a carried pack body out over its turn (SimSwing._packOut), never in one tick
 		if inside(S, f.x, f.y, f.z) == null:
@@ -64,6 +66,7 @@ static func tick(S: SimState) -> void:
 ## rush with a target (it arcs) or a loop: ticks as given, r untouched. A send at walls.sendLine or faster that World's brunt takes
 ## (DirLaunch._wallsSend) never comes here.
 static func stopShort(S: SimState, f, r, ticks: float) -> float:
+	r.send = true   # every send calls this: the meeting reads it with the walls off (Rush.send)
 	if not S.wallsOn or S.depthOn or r.tgt != null or r.loop != 0 or S.meetOn:
 		return ticks   # (the meeting on: the send keeps its whole way, and meets the face when it gets there, _meetSend)
 	var sx: float = f.x
@@ -189,6 +192,7 @@ static func _goOn(S: SimState, f, vx: float, vy: float, rem: float) -> void:
 		f.vy = 0.0
 		return
 	var r2 := SimState.Rush.new()
+	r2.send = true   # a send's way on after it met a face
 	r2.px = SimWrap.wrap(f.x + vx * rem)
 	r2.py = f.y + vy * rem
 	r2.pz = f.z

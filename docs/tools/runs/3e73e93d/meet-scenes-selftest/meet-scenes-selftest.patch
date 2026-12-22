@@ -1,0 +1,16 @@
+diff --git a/tools/flash/selftest.js b/tools/flash/selftest.js
+index fcfce8311..bb8207b90 100644
+--- a/tools/flash/selftest.js
++++ b/tools/flash/selftest.js
+@@ -273,7 +273,10 @@ const row = (now, source, granted, why, inw) => [now, now, source, granted, why,
+   try { theirs = read('render/tools/flash_capture.gd'); } catch { /* an export without it */ }
+   if (theirs) {
+     check('Rendering capture hook has the same scenarios as sources.json', JSON.stringify(list(theirs)) === JSON.stringify(ids), JSON.stringify(list(theirs)));
+-    check('Rendering\'s capture hook has the same human and AI slots as flash_worst.gd', JSON.stringify(slots(theirs)) === JSON.stringify(slots(mine)), JSON.stringify([slots(theirs), slots(mine)]));
++    // VFX's posed scenes (flash_worst.gd POSED) run only when --only names them and are not in sources.json, so Rendering's capture hook has no slot for them
++    const posed = [...((mine.match(/const POSED: Array = \[([^\]]*)\]/) || [])[1] || '').matchAll(/"(\w+)"/g)].map((x) => x[1]).filter((k) => !ids.includes(k));
++    const played = slots(mine) && Object.fromEntries(Object.entries(slots(mine)).filter(([k]) => !posed.includes(k)));
++    check('Rendering\'s capture hook has the same human and AI slots as flash_worst.gd', JSON.stringify(slots(theirs)) === JSON.stringify(played), JSON.stringify([slots(theirs), played]));
+     // the scripted presses: the same buttons on the same ticks in both (a layout change that moves a button is made in both; 2026-10-11 the signature became RT + B and the web clips played no signature)
+     const presses = (txt) => {
+       const m = txt.match(/func _?drive\(sc: String[\s\S]*?\n(?=func |## )/);

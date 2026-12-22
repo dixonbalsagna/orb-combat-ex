@@ -13,7 +13,12 @@ extends SceneTree
 ##   crash through a house at 1,200, carrying on at the speed the rest carries, and a stop at 600; with the meet off, no
 ##   building_hit at all; at a tall tower (depth off, the body at its depth), past the run's maxInRow a bounce sends it no way back
 ##   (it slides down the face), and coming down onto the roof it lies there with no meeting (juggle_check runs these with the meet off)
-## --negative-control makes every building unbreakable (SimMeet.blind: no through, no embed), and the checks have to see it.
+## - with the walls off and the meet on (planet 7, the line unturned): the index holds the buildings across the fighters' line, and a
+##   juggled body, a launched one and a knocked player all meet them; a fighter's own rush (no send) passes as before
+## - the index under the meet: a crossing building is in it before and after a swing; a state reused for a match with the meet the other
+##   way round (off after on, on after off) builds the same index and plays to the same hashes as a fresh one
+## --negative-control makes every building unbreakable (SimMeet.blind: no through, no embed), and the checks have to see it; and it takes
+## the buildings across the line back out of the index and clears the knock's send mark, and the walls-off rows have to see that.
 ## Ends on the verdict line "MEET CHECK: N failed".
 
 var fails: int = 0
@@ -240,6 +245,223 @@ func _jugTower() -> void:
 	SimCore.dispose(S)
 
 
+## ===================================================================== the meeting with the walls off (ADR 0015: the meet before the walls)
+const OFF: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": false, "depth": false, "meet": true}
+
+
+## The buildings the fighters' line crosses, as index numbers.
+func _crossing(S: SimState) -> Array:
+	var out: Array = []
+	for i in range(S.buildings.size()):
+		if S.buildings[i].alive and SimBox.span(S.buildings[i], 0.0, SimDepth.rx, SimDepth.rz):
+			out.append(i)
+	return out
+
+
+func _indexed(S: SimState, i: int) -> bool:
+	for k in S.bIdx:
+		if k.has(i):
+			return true
+	return false
+
+
+## A match with the walls off and the meet on; blind (the negative control): the buildings across the line taken back out of the index.
+func _newOff(blind: bool, horde: bool = false) -> SimState:
+	var su: Dictionary = OFF.duplicate()
+	su["horde"] = horde
+	if horde:
+		su["juggle"] = true
+	var S := _new(su)
+	if blind:
+		var gone: Array = _crossing(S)
+		for k in range(S.bIdx.size()):
+			var keep := PackedInt32Array()
+			for i in S.bIdx[k]:
+				if not gone.has(i):
+					keep.append(i)
+			S.bIdx[k] = keep
+	S.out.fx.clear()
+	return S
+
+
+## The first standing building across the line a fighter can be sent through, and its west face's strip x.
+func _site(S: SimState) -> Array:
+	for i in _crossing(S):
+		var b = S.buildings[i]
+		if WorldStructures.curH(b) >= 300.0 and not WorldSettle.noTarget(b.landmark):
+			SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz)
+			return [b, SimWrap.wrap(b.x + SimBox.lo)]
+	return []
+
+
+func _place(f, x: float, y: float) -> void:
+	f.state = "free"
+	f.x = SimWrap.wrap(x)
+	f.y = y
+	f.z = 0.0
+	f.vx = 0.0
+	f.vy = 0.0
+
+
+func _collect(S: SimState, into: Array) -> void:
+	for e in S.out.fx:
+		if e.type == "building_hit":
+			into.append(String(e.text))
+	S.out.fx.clear()
+
+
+func _wallsOff(blind: bool) -> void:
+	var S := _newOff(blind)
+	var cross: Array = _crossing(S)
+	var inIdx: int = 0
+	for i in cross:
+		if _indexed(S, i):
+			inIdx += 1
+	ok(cross.size() > 0 and inIdx == cross.size(), "walls off, meet on: the index holds the %d buildings across the line (%d)" % [cross.size(), inIdx])
+	var q: Array = _site(S)
+	SimCore.dispose(S)
+	if q.is_empty():
+		ok(false, "walls off: a building across the line to send through")
+		return
+	# a juggled body (a player as the body, the juggle on for it), as the walls-on rows send it
+	var J := _newOff(blind)
+	J.jugOn = true
+	var s: Array = _site(J)
+	if s.is_empty():   # (blind: it isn't in the index, but the geometry is the same)
+		s = [J.buildings[cross[0]], SimWrap.wrap(J.buildings[cross[0]].x - J.buildings[cross[0]].w * 0.5)]
+	var f = J.fighters[0]
+	_place(f, float(s[1]) - 150.0, WorldStructures.baseY(J, s[0]) + 60.0)
+	SimJuggle.send(J, f, 1200.0, 0.0)
+	var hits: Array = []
+	for t in range(60):
+		SimJuggle.step(J, f, SimConst.DT)
+		_collect(J, hits)
+		if not hits.is_empty():
+			break
+	ok(not hits.is_empty(), "walls off: a juggled body at 1,200 meets a building across the line (%s)" % str(hits))
+	SimCore.dispose(J)
+	# a launched flight along the line
+	var L := _newOff(blind)
+	var b = L.buildings[cross[0]] if q.is_empty() else L.buildings[q[0].idx]
+	var g = L.fighters[0]
+	_place(g, float(q[1]) - 250.0, WorldStructures.baseY(L, b) + 0.4 * WorldStructures.curH(b))
+	g.state = "launched"
+	g.hp = 1.0e9
+	g.launchT = 1.0
+	g.launchPower = 1.0
+	g.launchBy = L.fighters[1]
+	g.aimB = -1
+	g.stunTicks = 0
+	g.wallZ = 0
+	g.splashed = PackedInt32Array()
+	g.flightHits = 0
+	g.vx = 3000.0
+	var lh: Array = []
+	var t2: int = 0
+	while g.state == "launched" and t2 < 90 and lh.is_empty():
+		L.dirS.stop = 0.0
+		SimFighter.stepLaunched(L, g, SimConst.DT)
+		_collect(L, lh)
+		t2 += 1
+	ok(not lh.is_empty(), "walls off: a launched body along the line meets it (%s)" % str(lh))
+	SimCore.dispose(L)
+	# a knocked player: a point rush the send calls mark
+	var K := _newOff(blind)
+	var kb = K.buildings[q[0].idx]
+	var T = K.fighters[0]
+	var A = K.fighters[1]
+	var y: float = WorldStructures.baseY(K, kb) + 40.0
+	_place(T, float(q[1]) - 60.0, y)
+	_place(A, float(q[1]) - 140.0, y)
+	A.face = 1.0
+	DirLaunch.knock(K, A, T, 2.0)
+	if blind and T.rush != null:
+		T.rush.send = false
+	var kh: Array = []
+	for t in range(60):
+		SimCore.step(K)
+		_collect(K, kh)
+	ok(not kh.is_empty(), "walls off: a knocked player meets it (%s)" % str(kh))
+	SimCore.dispose(K)
+	if blind:
+		return
+	# a fighter's own rush (no send) passes as it does today
+	var M := _newOff(false)
+	var mb = M.buildings[q[0].idx]
+	var o = M.fighters[0]
+	_place(o, float(q[1]) - 200.0, WorldStructures.baseY(M, mb) + 40.0)
+	var r := SimState.Rush.new()
+	r.px = SimWrap.wrap(float(q[1]) + 300.0)
+	r.py = o.y
+	r.pz = o.z
+	r.end = M.T + 0.25
+	o.rush = r
+	var mh: Array = []
+	var hp0: float = o.hp
+	for t in range(30):
+		SimCore.step(M)
+		_collect(M, mh)
+	ok(mh.is_empty() and o.hp >= hp0 and absf(SimWrap.sdx(r.px, o.x)) < 40.0, "walls off: a fighter's own rush passes as today (hits %s, %.0f short of its end)" % [str(mh), absf(SimWrap.sdx(r.px, o.x))])
+	SimCore.dispose(M)
+
+
+## Every building across the line is in the index, before and after a swing turns the line.
+func _swingIndex() -> void:
+	var S := _newOff(false)
+	var n0: int = 0
+	var miss0: int = 0
+	for i in _crossing(S):
+		n0 += 1
+		miss0 += 0 if _indexed(S, i) else 1
+	var asked: bool = SimSwing.ask(S, {"deg": 30.0, "cause": "launch"})
+	for t in range(600):
+		SimCore.step(S)
+		S.out.fx.clear()
+		if t > 30 and not S.swing.active:
+			break
+	for t in range(120):   # the far buildings take their new places a share a tick
+		SimCore.step(S)
+		S.out.fx.clear()
+	var n1: int = 0
+	var miss1: int = 0
+	for i in _crossing(S):
+		n1 += 1
+		miss1 += 0 if _indexed(S, i) else 1
+	ok(asked and n0 > 0 and n1 > 0 and miss0 == 0 and miss1 == 0, "walls off, meet on: a crossing building is in the index before a swing (%d, %d missing) and after it (%d, %d missing)" % [n0, miss0, n1, miss1])
+	SimCore.dispose(S)
+
+
+## A state reused for a match with the meet the other way round builds the same index and plays to the same hashes as a fresh one.
+func _reused() -> void:
+	for first in [true, false]:
+		var sa: Dictionary = OFF.duplicate()
+		sa["meet"] = first
+		var sb: Dictionary = OFF.duplicate()
+		sb["meet"] = not first
+		var ai: Dictionary = {"p1": true, "p2": true}
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 4, ai, sa)
+		for t in range(240):
+			SimCore.step(S)
+			S.out.fx.clear()
+		SimCore.newMatch(S, 4, ai, sb)
+		var F := SimCore.createSim()
+		SimCore.newMatch(F, 4, ai, sb)
+		var sameIdx: bool = str(S.bIdx) == str(F.bIdx)
+		var apart: int = -1
+		for t in range(600):
+			SimCore.step(S)
+			SimCore.step(F)
+			S.out.fx.clear()
+			F.out.fx.clear()
+			if SimHash.stateHash(S).gameplay != SimHash.stateHash(F).gameplay:
+				apart = t
+				break
+		ok(sameIdx and apart < 0, "a state reused, meet %s after %s: the same index as a fresh one (%s) and the same hashes (first apart at %d)" % ["on" if not first else "off", "on" if first else "off", str(sameIdx), apart])
+		SimCore.dispose(S)
+		SimCore.dispose(F)
+
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
@@ -251,8 +473,11 @@ func _init() -> void:
 	_applied(S)
 	SimCore.dispose(S)
 	if neg:
-		print("meet_check negative control %s: unbreakable buildings made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
-		quit(0 if fails > 0 else 1)
+		var unbreakable: int = fails
+		_wallsOff(true)
+		var walls: int = fails - unbreakable
+		print("meet_check negative control %s: unbreakable buildings made %d checks fail, the blinded walls-off rows %d" % ["PASS" if unbreakable > 0 and walls >= 4 else "FAIL", unbreakable, walls])
+		quit(0 if unbreakable > 0 and walls >= 4 else 1)
 		return
 	var P := _new({"intro": false, "horde": true, "meet": true})
 	for t in range(600):
@@ -273,5 +498,8 @@ func _init() -> void:
 	var off: Dictionary = _juggle(false, 1200.0)
 	ok(bool(off.get("ready", false)) and off.hits.is_empty(), "with the meet off, no building_hit at all (%s)" % str(off.get("hits", [])))
 	_jugTower()
+	_wallsOff(false)
+	_swingIndex()
+	_reused()
 	print("MEET CHECK: %d failed" % fails)
 	quit(1 if fails > 0 else 0)

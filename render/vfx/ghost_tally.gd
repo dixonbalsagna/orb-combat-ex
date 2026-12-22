@@ -125,6 +125,8 @@ func step(S: SimState, events: Array, press: VfxPress, zip: VfxZip, frozen: bool
 		for e in events:
 			if e.type == "after" and slot_of(S, e) >= 0:
 				after.append([slot_of(S, e), life, float(e.x), float(e.y), S.tick])
+	if not ParticleView.after_on:
+		after.clear()      # Rendering draws no after-images at Low effects (ParticleView.after_on), so none of the five is spent on them
 	ticks += 1
 	if record:
 		detail = [[], []]

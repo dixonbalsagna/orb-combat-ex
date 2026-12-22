@@ -1,0 +1,27 @@
+godot-run: waiting for a place: 1st in line (9 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    off: it isn't the Driver's
+      held 6: level 0, 90.4 damage, free after 30 ticks, 600 away at most, ["driver_charge:", "driver_fire:0"]
+ok    level 0 lands
+ok    level 0 moves him (600)
+      held 36: level 1, 113.0 damage, free after 30 ticks, 750 away at most, ["driver_charge:", "charge_stage:1", "driver_fire:1"]
+ok    level 1 lands
+ok    level 1 moves him (750)
+      held 60: level 2, 143.0 damage, free after 30 ticks, 900 away at most, ["driver_charge:", "charge_stage:1", "charge_stage:2", "driver_fire:2"]
+ok    level 2 lands
+ok    level 2 moves him (900)
+      held 90: level 3, 255.8 damage, launched after 30 ticks, 2815 away at most, ["driver_charge:", "charge_stage:1", "charge_stage:2", "charge_full:3", "driver_fire:3"]
+ok    level 3 lands
+ok    level 3 moves him (2815)
+ok    each level hits harder ([90.4108752000029, 113.013594000004, 143.037400319998, 255.783120890148])
+ok    level 3 is a full send (launched)
+ok    and goes far further than a tap (2815 against 600)
+      guarded: tap 25.2, free; level 3 255.8, launched
+ok    level 3 breaks a guard, a tap doesn't
+ok    a dodge drops it for nothing
+ok    no ki: refused, and it says so
+DRIVER: 0 check(s) failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash res://sim/director/tools/driver_check.gd --: no SCRIPT ERROR lines

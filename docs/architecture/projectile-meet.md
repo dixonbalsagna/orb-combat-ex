@@ -112,3 +112,12 @@ It's an event for the readers: the sim reads nothing back from it. A body coming
 ## Order
 
 Simulation's park (SimMeet, the data, the juggle, the cue) lands first. It's written against World's four calls, and its check stubs them until World's grant lands with it or right after. World's B2 and Encounter's walls-sends re-cut route their sends through `SimMeet.meet`.
+
+## The meeting without the walls (2026-12-21)
+
+So bodies can crash through, bounce off and stick in buildings before solid walls (ADR 0015), the meet works with the walls off.
+- **The index** holds the buildings across the fighters' line when the walls or the meet are on (`WorldStructures.inBand`; the swing's rebuild the same). So `meetOn` is set before the world is made.
+- **Sent bodies meet:** the juggle (`SimJuggle`), launched flights (`WorldBrunt`) and point-rush sends (`DirWalls.tick`). A send is marked on its rush (`Rush.send`): `DirWalls.stopShort` marks it, and so do the pack's knock and a shove. A fighter's own rush (a dodge, an approach, a zip) isn't a send and passes as before.
+- **The walls' own parts stay off:** the contact, the climb, putting a body out, the stop-short. A fighter still moves through buildings as today.
+- **Those buildings take beams, blasts and area damage too,** since they're in the world now. More houses fall.
+- **With both on** (walls later): today's walls and meet, unchanged. There every point rush meets, sends or not (`Rush.send` is neither read nor hashed), so a fighter's own dodge into a wall meets it. If that isn't wanted, the same mark restricts it.

@@ -371,6 +371,7 @@ func _initialize() -> void:
 		await _missedRow(true, mode)
 	await _cancelRow()
 	await _dropRows()
+	await _buildRow()
 	await _progressRow()
 	await _lostRow()
 	await _auraRow()
@@ -531,6 +532,32 @@ func _join(opts: Dictionary = {}) -> Array:
 	var code: String = NetDiscovery.codeOf(HOST_AT)
 	_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
 	return [h, j, code]
+
+
+## The build in the hello, through NetLan's own start (lan_check's rows stop at the handshake): each PC reads its own stamp. One commit, or
+## a host with no stamp, plays; two commits show the version card. The stamp is changed between the host's start and the joiner's.
+func _buildRow() -> void:
+	for row in [["6a30b4c", "6a30b4c"], ["unknown", "6a30b4c"], ["6a30b4c", "9f8e7d6"]]:
+		NetLan.stampFor = {"commit": row[0]}
+		var p: Array = await _join()
+		var h: PC = p[0]
+		var j: PC = p[1]
+		NetLan.stampFor = {"commit": row[1]}   # the joiner reads its own as its match starts
+		_row(j.hud, "game:" + String(p[2]))
+		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP or j.hud.lan.card == "failed")
+		if row[0] != row[1] and row[0] != "unknown":
+			_frames([h, j], 60)
+			var hw: String = h.link.lan.net.hs.failReason if h.link.lan.net != null else "(no link)"
+			ok(j.hud.lan.card == "failed" and j.hud.lan.reason == "version" and hw == "version" and not j.hud.lan.in_match and not h.hud.lan.in_match,
+				"builds: host %s, joiner %s: refused on both, on the version card (joiner %s %s, host %s)" % [row[0], row[1], j.hud.lan.card, j.hud.lan.reason, hw])
+		else:
+			_row(j.hud, "start")
+			_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+			var got: Array = [h.link.lan.net.hs.commit if h.link.lan.net != null else "?", j.link.lan.net.hs.commit if j.link.lan.net != null else "?"]
+			ok(h.hud.lan.in_match and j.hud.lan.in_match and got == ["" if row[0] == "unknown" else row[0], row[1]],
+				"builds: host %s, joiner %s: they play, each hello with its own stamp's commit (%s)" % [row[0], row[1], str(got)])
+		await _done([h, j])
+	NetLan.stampFor = {}
 
 
 func _joinRows() -> void:

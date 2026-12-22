@@ -154,6 +154,11 @@ func partner_inset(S: SimState, kind: String, partner_slot: int) -> Array:
 	return horde.partner_inset(S, kind, partner_slot)
 
 
+## A big slab or plate lands, as the picture shows it (VFX's rubble_land; presentation only). The sound comes with the next consume.
+func rubble_land(size: int, material: String, weight: float, x: float, y: float) -> void:
+	scene.rubble_land(size, material, weight, x, y)
+
+
 ## The other fights' events (2v2): lists[j] is the j-th fight that is not the one in S, in fight order (SimHost.other_events()). Only the
 ## brink's call is read there today. Returns the cues; nothing when the set is off or the match has one fight.
 func consume_others(S: SimState, lists: Array) -> Array:

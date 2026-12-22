@@ -1112,6 +1112,7 @@ static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
 	r.py = maxf(M.y + vy * d, SimFighter.floorFor(S, M, r.px, M.z))
 	r.pz = M.z
 	r.end = S.T + float(c.ticks[WEIGHT[w]]) * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
+	r.send = true
 	M.rush = r
 	M.vx = 0.0
 	M.vy = 0.0

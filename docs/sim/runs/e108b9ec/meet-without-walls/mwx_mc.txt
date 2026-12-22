@@ -1,0 +1,37 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the meet on by the setup
+  strengths: a house 1.00, a low tower 5.00, a tall tower 15.00
+ok    a shallow hit glances, along at 0.7, not back off the face under the floor (glance, away 0.0)
+ok    ... and back at 0.4 above it (glance, away 400.0)
+ok    head-on with 1.44 times the strength, through at the speed the rest carries (through, x0.5528)
+ok    a house at 1,500 is gone through: houses never embed (through, energy 2.78)
+ok    a tall tower at 0.75 of its strength, 3019 into the face, embeds and holds 0.50 s (embed)
+ok    a low tower: both conditions decide its embed (0.6 at 1559: embed; 0.55 at 1492: bounce)
+ok    under half the strength it bounces, back at 0.4 (bounce, away 600.0)
+ok    under a fighter's floor of 900 it stops (stop)
+ok    an embed hurts 2 x the speed into the face x 0.012 (72.45, want 72.45)
+ok    ... and the building keeps what it took (taken 0.00 to 11.25)
+ok    one building_hit event with its fields (outcome, k, class, hold, side, building, ratio)
+ok    a repeat embed goes through: what the first took weakens it (embed, then through)
+ok    a crash through hurts 2 HP a unit of strength (2.50 against 2.50), and starts a run (1)
+ok    a broken pack body bounces at 0.6 (bounce, away 120.0)
+ok    ... and stops under its floor of 60 (stop)
+ok    a pack body takes no hurt from a building (1600.0 to 1600.0)
+ok    a juggled body at 1,200 crashes through a house on the same rule, flies on slower at about the speed the rest carries (its fall adds a little to the energy) and passes it (["through"], vx 795.7 against 793.7)
+ok    ... and at 600, under a fighter's floor, stops at the face (["stop"], vx 0.00)
+ok    with the meet off, no building_hit at all ([])
+ok    a juggled body past maxInRow: a bounce sends it no way back, it slides down the face (["bounce"] at 1909, energy 4.50 of 15.00; vx 0.00)
+ok    ... and coming down onto its roof it lies there, no meeting (2097.5, the roof 2097.5, 0 building_hit)
+FAIL  walls off, meet on: the index holds the 15 buildings across the line (0)
+FAIL  walls off: a juggled body at 1,200 meets a building across the line ([])
+FAIL  walls off: a launched body along the line meets it ([])
+FAIL  walls off: a knocked player meets it ([])
+ok    walls off: a fighter's own rush passes as today (hits [], 0 short of its end)
+FAIL  walls off, meet on: a crossing building is in the index before a swing (15, 15 missing) and after it (20, 0 missing)
+FAIL  a state reused, meet off after on: the same index as a fresh one (false) and the same hashes (first apart at -1)
+ok    a state reused, meet on after off: the same index as a fresh one (true) and the same hashes (first apart at -1)
+MEET CHECK: 6 failed
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash res://sim/core/tools/meet_check.gd --: no SCRIPT ERROR lines

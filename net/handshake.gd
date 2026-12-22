@@ -25,6 +25,9 @@ extends RefCounted
 ## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
 ## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
 ## that doesn't know the key ignores it.
+## The hello also carries `c`, the commit this PC's build was made from (NetLan, from the build's stamp). Two different ones fail the
+## handshake on the version card, before a joiner builds the host's match: the data hash can't see code, or a data file it doesn't fold.
+## A PC with no stamp (a development tree, or an older build) is never refused for it, so it needs no new PROTO.
 ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
 ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
 ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
@@ -36,12 +39,14 @@ static var capDelay: bool = true    # tests only: off for lan_check's negative c
 static var roundBlind: bool = false   # tests only: hellos of another round are not told apart (lan_check's control: a rematch must then fail)
 static var holdIgnored: bool = false   # tests only: the hello goes even while held (lan_check's control: a missing warning gate must be caught)
 static var worldBlind: bool = false # tests only: the hello's worlds are not compared (lan_check's negative control: a different ground must start)
+static var commitBlind: bool = false # tests only: the hello's builds are not compared (lan_check's negative control: two builds must play)
 const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
 const OFFER_REFUSED: String = "the two PCs have different game files. Use the same copy on both."   # Legal's RL-337 line for different game files: a host's match this copy can't build is one
 const MAX_DELAY: int = 8            # the most a peer may propose: NetDelay.DEFAULTS.maxDelay, 133 ms
 const BUILD_EVERY_MS: float = 1000.0   # a building joiner says how far it has got this often
 
 var matchKey: String = ""
+var commit: String = ""       # this PC's build's commit, hex; "": no stamp
 var device: Dictionary = {}
 var opts: Dictionary = {}       # NetDelay.choose options
 var samples: int = 16           # round trips to measure
@@ -158,6 +163,12 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
 				failReason = "version"
 				return
+			var c = pk.get("c", "")
+			if not commitBlind and commit != "" and c is String and c.length() <= 40 and c.is_valid_hex_number() and c != commit:
+				failed = "the other PC's build is of commit %s, this one's of %s" % [c, commit]
+				failReason = "version"
+				tr.send(now, _hello())   # once: so the other PC refuses too
+				return
 			if pk.has("aura"):
 				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
@@ -216,6 +227,8 @@ func _agree(now: float) -> void:
 
 func _hello() -> Dictionary:
 	var h := {"hs": "hello", "v": PROTO, "r": round, "match": matchKey, "delay": int(mine.get("delay", 0)), "got": theirs >= 0}   # no proposal yet only when a refusal answers: a world that differs is refused before the delay is read
+	if commit != "":
+		h["c"] = commit
 	if not world.is_empty():
 		h["world"] = world
 	if not offer.is_empty():

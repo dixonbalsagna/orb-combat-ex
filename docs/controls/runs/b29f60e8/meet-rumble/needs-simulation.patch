@@ -1,0 +1,12 @@
+diff --git a/sim/core/meet.gd b/sim/core/meet.gd
+index 7c1d9740..1e27b837 100644
+--- a/sim/core/meet.gd
++++ b/sim/core/meet.gd
+@@ -163,6 +163,7 @@ static func meet(S: SimState, f, b, y: float, vi: float, vp: float, by, side: St
+ 	var e := SimFx._ev(S, "building_hit")
+ 	e.actor = float(S.fighters.find(f))
+ 	e.b = float(b.idx)
++	e.owner = -1.0 if by == null else float(S.fighters.find(by))   # who sent the body (Controls' rumble), -1 nobody known: a pack body knocked into a face by a send that keeps no sender
+ 	e.text = String(d.outcome)
+ 	e.k = float(d.k)
+ 	e.spd = float(d.speedIn)

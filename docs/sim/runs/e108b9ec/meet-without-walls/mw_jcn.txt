@@ -1,0 +1,13 @@
+godot-run: waiting for a place: 1st in line (10 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  short send: real 20.0 ticks, flew 19 (forecast 0), pace 1.000
+FAIL  a short send hangs hangTicks (19 against 40, up to 2 early by LAND_EPS)
+  a graze over a falling slope (0.92 down a unit along), the backstop: its hang still on (left 20): lies after 1 ticks
+  a graze over a falling slope (0.92 down a unit along), Encounter's case: its forecast passed (left 0): lies after 1 ticks
+  a spent hang: forecast 22 ticks at pace 0.25, a fall of 81 real ticks; lies after 81
+  match: 3 bodies juggled, 6 sends by the check
+juggle_check negative control PASS: no hang made 1 checks fail
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

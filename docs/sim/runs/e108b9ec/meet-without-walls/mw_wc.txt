@@ -1,0 +1,25 @@
+godot-run: waiting for a place: 1st in line (10 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  the site: building 2628, 511 tall, the line meets it from -123 to 123 of its x
+ok    a step into a face stops a skin short of it, its speed into the face gone (0.000 off, vx 0.0)
+ok    a step up a wall slides up it past the roof (0.000 off the face, 60.00 over the roof)
+ok    a step down onto a roof stands on it (0.000 off the roof, vy 0.0)
+ok    a body inside a building leaves by the nearest clear way (moved true, now -123 along, 0 up)
+ok    a building beside the line (461 off it) isn't met (moved false)
+ok    a swing toward a building 461 off the line is cut from 40 to 1.4 degrees (asked: 1.4), and refused with a minimum above that (true)
+ok    a swing the backstop stops (at tick 11) leaves no kept body inside, and the standing cache off (false)
+ok    a juggled body sent at a face is moved only by its arc and the juggle's own contact, never inside by its flight body (0 ticks off its arc, 0 inside; it met the building or the ground: true)
+ok    a juggled body a swing carried into a building leaves with its arc, and the arc's next tick keeps it out (inside true, out true, out a tick on true)
+  the sweep's random row: 126 s
+ok    the swing's sweep gives the whole walk's angle to the bit (0 of 124 cases differ; 49 of them cut short)
+  widest, a duel: 27 building tests, longest call 43.2 ms
+  widest, Pile-On: 27 building tests, longest call 55.6 ms
+  widest, the LAN's 2v2 (this fight's pair): 720 building tests, longest call 80.1 ms
+  widest, a duel, big planet: 720 building tests, longest call 106.2 ms
+  the work bound's row: 36 s
+ok    at the widest the line allows one clearAngle asks for at most 720 building tests (a duel (2 bodies, 2985 buildings) 27; Pile-On (2 bodies, 2985 buildings) 27; the LAN's 2v2 (this fight's pair) (2 bodies, 3055 buildings) 720; a duel, big planet (2 bodies, 6856 buildings) 720; the bound 40000)
+WALLS CHECK: 0 failed
+WARNING: 13 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash res://sim/core/tools/walls_check.gd --: no SCRIPT ERROR lines

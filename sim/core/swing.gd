@@ -882,7 +882,7 @@ static func _poseThese(S: SimState, list) -> void:
 	var whole: bool = S.bFirst == 0
 	var front: float = 0.0 if whole else WorldPlan.indexFront()
 	var back: float = 0.0 if whole else -WorldPlan.indexBack(float(data().indexBand))
-	var walls: bool = S.wallsOn   # the walls (ADR 0015): a building that reaches the fighters' line is indexed too (WorldStructures.inBand's rule, to the bit)
+	var walls: bool = S.wallsOn or S.meetOn   # the walls or the meeting (ADR 0015): a building that reaches the fighters' line is indexed too (WorldStructures.inBand's rule, to the bit)
 	var rzW: float = SimDepth.rz
 	var q: PackedFloat64Array = S.bDir
 	var blds: Array = S.buildings

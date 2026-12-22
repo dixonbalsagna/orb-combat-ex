@@ -13,6 +13,7 @@ const DEFAULTS: Dictionary = {
 	"cap": {"falls": 8, "chunks": 360, "dust": 150},
 	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
 	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
+	"meet": {"enabled": true, "count_base": 0.4, "count_max": 1.2, "chain_k": 0.65, "chain_floor": 0.3, "embed_k": 2.0, "ratio_min": 0.7, "ratio_max": 2.4, "tier_step": 1.4, "size_step": 1.1, "plates_min": 3.0, "plates_max": 8.0, "house_k": 0.4, "low_k": 0.7, "tall_k": 1.0, "plate_len_min": 60.0, "plate_len_max": 105.0, "plate_thin": 0.14, "slab_thin": 0.4, "heap_r_w": 0.75, "z_clear": 60.0, "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15, "crown_every": 0.2, "glance_k": 0.06},
 }
 
 class Fall:

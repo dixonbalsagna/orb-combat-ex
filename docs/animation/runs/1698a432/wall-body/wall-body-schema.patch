@@ -1,0 +1,465 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 86a2218..a65424d 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -1658,6 +1658,54 @@
+         "pointer": "/beamClash/order/0"
+       }
+     },
++    {
++      "id": "wall-body-share",
++      "schema": "anim-wall-body.schema.json",
++      "mutate": [
++        {
++          "file": "data/anim/wall_body.json",
++          "set": {
++            "/turn/embed": 1.5
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/turn/embed"
++      }
++    },
++    {
++      "id": "wall-body-ramp",
++      "schema": "anim-wall-body.schema.json",
++      "mutate": [
++        {
++          "file": "data/anim/wall_body.json",
++          "set": {
++            "/embed/peel_ticks": 2
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/embed/peel_ticks"
++      }
++    },
++    {
++      "id": "wall-body-pose",
++      "schema": "anim-wall-body.schema.json",
++      "mutate": [
++        {
++          "file": "data/anim/wall_body.json",
++          "set": {
++            "/poses/brace": "br.tuck"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "pattern",
++        "pointer": "/poses/brace"
++      }
++    },
+     {
+       "id": "styles-tempo-name",
+       "schema": "combat-styles.schema.json",
+diff --git b/tools/schemas/anim-wall-body.schema.json b/tools/schemas/anim-wall-body.schema.json
+new file mode 100644
+index 0000000..5f56d03
+--- /dev/null
++++ b/tools/schemas/anim-wall-body.schema.json
+@@ -0,0 +1,385 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/anim-wall-body",
++  "title": "anim-wall-body (schema \"anim.wall_body/1\")",
++  "description": "data/anim/wall_body.json: how a sent body is drawn when it meets a building (docs/animation/wall-body.md). Ticks are sixtieths of a second; weights and shares are 0 to 1; pose ids are the wall1 wave's. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": [
++    "schema",
++    "brace",
++    "turn",
++    "embed",
++    "stop",
++    "bounce",
++    "glance",
++    "through",
++    "ref_speed",
++    "min_weight",
++    "roof_off_ticks",
++    "jitter",
++    "poses"
++  ],
++  "properties": {
++    "schema": {
++      "const": "anim.wall_body/1"
++    },
++    "brace": {
++      "type": "object",
++      "required": [
++        "ticks",
++        "weight"
++      ],
++      "properties": {
++        "ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 60,
++          "description": "How far ahead the flight is swept for a face."
++        },
++        "weight": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "turn": {
++      "type": "object",
++      "required": [
++        "embed",
++        "stop",
++        "bounce",
++        "glance",
++        "through"
++      ],
++      "properties": {
++        "embed": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "stop": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "bounce": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "glance": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        },
++        "through": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "description": "The share of the sim's own spin taken back out while the meeting is drawn."
++    },
++    "embed": {
++      "type": "object",
++      "required": [
++        "hit_ticks",
++        "settle_ticks",
++        "pry_ticks",
++        "peel_ticks",
++        "sag"
++      ],
++      "properties": {
++        "hit_ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 30
++        },
++        "settle_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "pry_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "peel_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "sag": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 10
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "stop": {
++      "type": "object",
++      "required": [
++        "hit_ticks",
++        "settle_ticks",
++        "slide_ticks",
++        "peel_ticks"
++      ],
++      "properties": {
++        "hit_ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 30
++        },
++        "settle_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "slide_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 120
++        },
++        "peel_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "bounce": {
++      "type": "object",
++      "required": [
++        "hit_ticks",
++        "off_ticks",
++        "fade_ticks"
++      ],
++      "properties": {
++        "hit_ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 30
++        },
++        "off_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "fade_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "glance": {
++      "type": "object",
++      "required": [
++        "hit_ticks",
++        "fade_ticks",
++        "weight"
++      ],
++      "properties": {
++        "hit_ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 30
++        },
++        "fade_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "weight": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "through": {
++      "type": "object",
++      "required": [
++        "hold_ticks",
++        "fade_ticks",
++        "weight"
++      ],
++      "properties": {
++        "hold_ticks": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 30
++        },
++        "fade_ticks": {
++          "type": "number",
++          "minimum": 6,
++          "maximum": 60
++        },
++        "weight": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    },
++    "ref_speed": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "description": "Speed into the face (units a second) that gives full weight."
++    },
++    "min_weight": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 1
++    },
++    "roof_off_ticks": {
++      "type": "number",
++      "minimum": 8,
++      "maximum": 90
++    },
++    "jitter": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 5
++    },
++    "poses": {
++      "type": "object",
++      "required": [
++        "brace",
++        "roof_off",
++        "back",
++        "face"
++      ],
++      "properties": {
++        "brace": {
++          "type": "string",
++          "pattern": "^wh\\.[a-z_]+\\.k$"
++        },
++        "roof_off": {
++          "type": "string",
++          "pattern": "^wh\\.[a-z_]+\\.k$"
++        },
++        "back": {
++          "type": "object",
++          "required": [
++            "hit",
++            "stuck",
++            "pry",
++            "peel",
++            "burst",
++            "off"
++          ],
++          "properties": {
++            "hit": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "stuck": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "pry": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "peel": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "burst": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "off": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            }
++          },
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true
++          }
++        },
++        "face": {
++          "type": "object",
++          "required": [
++            "hit",
++            "stuck",
++            "pry",
++            "peel",
++            "burst",
++            "off"
++          ],
++          "properties": {
++            "hit": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "stuck": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "pry": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "peel": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "burst": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            },
++            "off": {
++              "type": "string",
++              "pattern": "^wh\\.[a-z_]+\\.k$"
++            }
++          },
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true
++          }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      }
++    }
++  },
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 42280b5..d57dc55 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -803,6 +803,10 @@
+       "match": "data/anim/chain.json",
+       "schema": "anim-chain.schema.json"
+     },
++    {
++      "match": "data/anim/wall_body.json",
++      "schema": "anim-wall-body.schema.json"
++    },
+     {
+       "match": "data/anim/guard_pass.json",
+       "schema": "anim-guard-pass.schema.json"

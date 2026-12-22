@@ -149,6 +149,7 @@ var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten ge
 var debris := VfxDebris.new()
 var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
 var collapse := VfxCollapse.new()
+var meet := VfxMeet.new()                         # a sent body meeting a building (meet_hit.gd); off until data/vfx/collapse.json `meet.enabled`
 var _lane_table := PackedFloat32Array()           # the lane table of this match, for a building's wall tones (read once)
 var water := VfxWater.new()
 var holes: Array = []               # Hole
@@ -208,6 +209,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	zip.reset()
 	dash.reset()
 	collapse.reset(seed)
+	meet.reset(seed)
 	var collapse_w: String = VfxCollapse.word()
 	if collapse_w != "":
 		collapse_on = collapse_w != "0"
@@ -538,7 +540,7 @@ func _consume(S: SimState, events: Array) -> void:
 		press.regrant()
 		ghosts.fx_src = fx_view
 		ghosts.step(S, events, press, zip, frozen, reduced_motion, dash)
-	if destruction_enabled or cracks_enabled or embers_enabled or water_enabled or react_enabled or earth_enabled or rocks_enabled or blast_enabled or shots_enabled or beamplay_enabled or stages_enabled:
+	if destruction_enabled or cracks_enabled or embers_enabled or water_enabled or react_enabled or earth_enabled or rocks_enabled or blast_enabled or shots_enabled or beamplay_enabled or stages_enabled or meet.on:
 		debris.quality = quality
 		debris.reduced = reduced_motion
 		water.begin_tick()
@@ -571,13 +573,26 @@ func _consume(S: SimState, events: Array) -> void:
 		for e in events:
 			if e.type == "floor_hit":
 				floored[int(_g(e, "b", -1))] = true
+		var met: Dictionary = {}              # buildings a sent body met this tick (sim/core/meet.gd): meet_hit.gd draws those, in place of the floor path and the meeting's loose chips
+		var met_x: Array = []
+		var met_fall: Dictionary = {}         # and their falls, so the big pieces land on the heap
+		if meet.on:
+			for e in events:
+				if VfxMeet.outcome_of(e) != "":
+					met[int(e.b)] = e
+					met_x.append(float(e.x))
+				elif e.type == "building_fall":
+					met_fall[int(_g(e, "b", -1))] = e
 		for e in events:
 			match e.type:
 				"building_hit":
-					if destruction_enabled:
+					if VfxMeet.outcome_of(e) != "":      # a meeting is never the brunt's whole-building burst (a bounce would be drawn as a crash through)
+						if meet.on:
+							meet.hit(self, S, e, met_fall.get(int(e.b)))
+					elif destruction_enabled:
 						_on_building_hit(S, e, floored)
 				"floor_hit":
-					if destruction_enabled:
+					if destruction_enabled and not met.has(int(_g(e, "b", -1))):
 						_on_floor_hit(S, e)
 				"floors_fall":
 					if destruction_enabled:
@@ -590,6 +605,9 @@ func _consume(S: SimState, events: Array) -> void:
 						_on_collapse(S, e)
 					elif destruction_enabled:
 						_on_building_fall(S, e)
+					elif meet.on:
+						var gone: int = int(_g(e, "b", -1))
+						holes = holes.filter(func(h): return h.b != gone)      # a house a body went through has since fallen
 				"scorch":
 					var own: bool = variant_debris_enabled and VfxBiome.has_variant(String(e.variant))   # a gen 2 row's own debris, in place of the scorch embers
 					if embers_enabled and not own:
@@ -618,10 +636,10 @@ func _consume(S: SimState, events: Array) -> void:
 						water.skim(S, float(e.x), float(e.y), float(e.spd), int(e.n))
 						debris.z_shift = 0.0
 				"debris":
-					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)):
+					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)) and not _near_any(float(e.x), met_x):
 						earth.on_debris(e)
 				"dust":
-					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)):
+					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)) and not _near_any(float(e.x), met_x):
 						earth.on_dust(e, 0.2 if (beamplay_enabled and beamplay.calm_at(float(e.x))) else 1.0)
 				"fire":
 					if earth_enabled:
@@ -668,6 +686,8 @@ func _consume(S: SimState, events: Array) -> void:
 			water.step_fills(S)
 		# Bits fly on sim time: a tenth of a step in hit-stop, like the reference consumer's particles.
 		debris.step(S, dt * 0.1 if frozen else dt)
+	if meet.on and not frozen:
+		meet.step(S, dt, debris)
 	if collapse_on and not frozen:
 		collapse.step(S, dt, VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
 	if frozen:
@@ -722,6 +742,14 @@ func front_z(b) -> float:
 	if b != null and b.d > 0.0:
 		return b.z + b.d * 0.5
 	return RenderLook.Z_BUILDING_FRONT
+
+
+## Is x within a body's length or two of one of these places? (The loose chips a meeting's own tick throws at the body would come out on the camera side of it.)
+static func _near_any(x: float, xs: Array) -> bool:
+	for m in xs:
+		if absf(SimWrap.sdx(x, float(m))) < 300.0:
+			return true
+	return false
 
 
 ## A field of an event that may not carry it (the sim's FxEvent, or the mock's): the value, or dflt when absent.

@@ -31,6 +31,56 @@
     "floors": {"sound": "build.floors", "gain_db": -2.0, "priority": 64, "cls": "build.floors", "cap": 2, "cooldown_ticks": 20, "caption": "[floors falling]"},
     "fall": {"sound": "build.fall", "gain_db": 0.0, "priority": 72, "cls": "build.fall", "cap": 3, "cooldown_ticks": 12, "caption": "[building collapses]"}
   },
+  "body": {
+    "_": "A sent body meets a building (SimMeet's building_hit: text the outcome, spd and k the speed whole and into the face, cls the building's class, n the place in a run of throughs, dur an embed's hold). Without the meet (data/fight/meet.json) the sim sends none and nothing here is read. `classes` sets a building's size (db, pitch) and what it is made of (the sim has no material, so it is the class's); the level is that plus `db_per_doubling` for each doubling of the speed over `ref_speed` (held between the two limits) plus the outcome's own; each layer of an outcome is one of `sounds`, with its own db and pitch. `first_of_run`: only at the first building of a run; `after_dur`: after the embed's hold; `material_db` puts the class's material under an outcome. A harder hit is also a little lower (`pitch_per_doubling`). At most `max_per_tick` bodies sound a meeting in one tick, the hardest first; a pack body is `pack_db` quieter. The same body on the same building is heard once until it has let go for `again_ticks` (a wall scrape sends an event a tick); a crash through or an embed is still heard after lighter ones. `roof`: a sent body coming down on a roof (no event says so: audio_scene.gd reads it from the bodies).",
+    "enabled": true,
+    "ref_speed": 1500.0, "db_per_doubling": 3.0, "speed_db_min": -9.0, "speed_db_max": 3.0,
+    "pitch_per_doubling": -0.04, "pitch_min": 0.9, "pitch_max": 1.1, "max_per_tick": 3, "again_ticks": 15, "pack_db": -6.0,
+    "classes": [
+      {"db": -6.0, "pitch": 1.12, "material": "timber"},
+      {"db": -4.0, "pitch": 0.95, "material": "concrete"},
+      {"db": -3.0, "pitch": 0.8, "material": "steel"}
+    ],
+    "materials": {
+      "timber": {"sound": "build.timber", "priority": 45, "cls": "build.material", "cap": 2},
+      "concrete": {"sound": "build.slab", "priority": 45, "cls": "build.material", "cap": 2},
+      "steel": {"sound": "build.steel", "priority": 45, "cls": "build.material", "cap": 2}
+    },
+    "roof": {"enabled": true, "min_speed": 900.0, "ref_speed": 2000.0, "stopped_below": 60.0, "above": 12.0, "cooldown_ticks": 30, "db": -5.0, "material_db": -4.0, "thud": "thud", "thud_pitch": 0.85, "priority": 52, "cls": "build.roof", "cap": 2, "caption": "[roof hit]"},
+    "sounds": {
+      "crash": {"sound": "build.hit", "priority": 57, "cls": "build.hit", "cap": 2, "caption": "[building hit]"},
+      "tear": {"sound": "build.through", "priority": 56, "cls": "build.through", "cap": 2},
+      "rush": {"sound": "rush.whoosh", "pitch": 0.6, "priority": 44, "cls": "build.rush", "cap": 1},
+      "thump": {"sound": "build.embed", "priority": 64, "cls": "build.embed", "cap": 1, "caption": "[wall smash]"},
+      "crack": {"sound": "build.crack", "priority": 48, "cls": "build.crack", "cap": 2},
+      "creak": {"sound": "build.floors", "pitch": 0.7, "priority": 40, "cls": "build.creak", "cap": 1},
+      "thud": {"sound": "impact.heavy", "pitch": 0.8, "priority": 50, "cls": "build.bounce", "cap": 2},
+      "scrape": {"sound": "build.scrape", "priority": 40, "cls": "build.scrape", "cap": 1}
+    },
+    "outcomes": {
+      "through": {"db": -1.0, "material_db": -5.0, "layers": [{"id": "crash"}, {"id": "tear", "db": -2.0}, {"id": "rush", "db": -8.0, "first_of_run": true}]},
+      "embed": {"db": -3.0, "material_db": -7.0, "layers": [{"id": "thump", "db": -1.0}, {"id": "crack", "db": -7.0}, {"id": "creak", "db": -14.0, "after_dur": 1.0}]},
+      "bounce": {"db": 0.0, "material_db": -7.0, "layers": [{"id": "thud", "db": -4.0}, {"id": "crash", "db": -9.0, "pitch": 1.1}]},
+      "glance": {"db": -2.0, "layers": [{"id": "scrape", "db": 0.0}, {"id": "crash", "db": -12.0, "pitch": 1.25}]},
+      "stop": {"db": 0.0, "material_db": -6.0, "layers": [{"id": "thud", "db": -3.0, "pitch": 0.9}]}
+    }
+  },
+  "rubble": {
+    "_": "Big slabs and plates landing in a wreck (VFX's rubble_land, docs/vfx/ballistic-building-plan.md; told by the host through AudioCues.rubble_land, nothing in the sim). At most `max_per_tick` in one tick, the biggest and heaviest first; `sizes` by size class 0 to 2; `weight_db` either way of the middle weight. Quieter and ranked under the building's own fall.",
+    "enabled": true,
+    "max_per_tick": 2, "db": -10.0, "weight_db": 3.0, "priority": 38, "cls": "build.rubble", "cap": 3, "caption": "",
+    "sizes": [
+      {"db": -4.0, "pitch": 1.15},
+      {"db": 0.0, "pitch": 1.0},
+      {"db": 2.0, "pitch": 0.82}
+    ],
+    "materials": {
+      "concrete": {"sound": "build.slab"},
+      "steel": {"sound": "build.steel", "db": -1.0},
+      "timber": {"sound": "build.timber"},
+      "glass": {"sound": "build.glass", "db": -2.0, "pitch": 0.85}
+    }
+  },
   "menu": {
     "enabled": true,
     "bus": "Alert",
@@ -84,6 +134,26 @@
       {"type": "grains", "rate0": 170, "tau": 0.7, "len": 1.7, "f": [120, 520], "t60": 0.05, "gain": 0.45, "at": 0.08, "click": 0.1},
       {"type": "tone", "f": 74, "f_to": 36, "tau": 0.06, "attack": 0.003, "t60": 0.55, "gain": 0.7, "at": 0.55, "drive": 0.4, "h2": 0.2}
     ]},
+    "build.through": {"rate": 32000, "variants": 3, "drive": 0.9, "peak_db": -4, "jitter": {"f": 0.07, "t60": 0.12, "gain": 0.12}, "layers": [
+      {"type": "tone", "f": 96, "f_to": 40, "tau": 0.07, "attack": 0.003, "t60": 0.5, "gain": 1.0, "drive": 1.2, "h2": 0.35, "h3": 0.12},
+      {"type": "noise", "filter": "bp", "f": 520, "f_to": 190, "tau": 0.06, "q": 1.0, "attack": 0.004, "t60": 0.3, "gain": 0.6},
+      {"type": "grains", "rate0": 170, "tau": 0.18, "len": 0.5, "f": [150, 640], "t60": 0.02, "gain": 0.5, "at": 0.03, "click": 0.03},
+      {"type": "rumble", "lp": 150, "attack": 0.02, "t60": 0.6, "gain": 0.6, "wobble": 0.4, "wobble_hz": 14}
+    ]},
+    "build.embed": {"rate": 32000, "variants": 2, "drive": 1.3, "peak_db": -3, "jitter": {"f": 0.05, "t60": 0.1, "gain": 0.1}, "layers": [
+      {"type": "tone", "f": 74, "f_to": 36, "tau": 0.09, "attack": 0.003, "t60": 0.8, "gain": 1.0, "drive": 1.5, "h2": 0.35, "h3": 0.1},
+      {"type": "tone", "f": 150, "f_to": 70, "tau": 0.05, "attack": 0.002, "t60": 0.25, "gain": 0.7, "drive": 0.9, "h2": 0.3},
+      {"type": "noise", "filter": "lp", "f": 380, "f_to": 140, "tau": 0.08, "q": 0.7, "attack": 0.003, "t60": 0.4, "gain": 0.5},
+      {"type": "grains", "rate0": 90, "tau": 0.2, "len": 0.5, "f": [130, 420], "t60": 0.025, "gain": 0.35, "at": 0.05}
+    ]},
+    "build.scrape": {"rate": 24000, "variants": 3, "drive": 0.2, "peak_db": -9, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [
+      {"type": "noise", "filter": "lp", "f": 800, "f_to": 260, "tau": 0.1, "q": 0.8, "attack": 0.012, "t60": 0.2, "gain": 0.8},
+      {"type": "grains", "rate0": 110, "tau": 0.1, "len": 0.22, "f": [200, 520], "t60": 0.012, "gain": 0.4, "click": 0.02},
+      {"type": "tone", "f": 130, "f_to": 85, "tau": 0.04, "attack": 0.004, "t60": 0.1, "gain": 0.4}
+    ]},
+    "build.timber": {"rate": 24000, "variants": 3, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [{"type": "tone", "f": 170, "f_to": 90, "tau": 0.03, "attack": 0.002, "t60": 0.14, "gain": 0.8, "drive": 0.6, "h2": 0.3}, {"type": "noise", "filter": "bp", "f": 420, "f_to": 230, "tau": 0.05, "q": 1.2, "attack": 0.002, "t60": 0.16, "gain": 0.8}, {"type": "grains", "rate0": 120, "tau": 0.12, "len": 0.3, "f": [180, 560], "t60": 0.018, "gain": 0.55, "click": 0.03, "at": 0.02}]},
+    "build.slab": {"rate": 24000, "variants": 3, "drive": 0.6, "peak_db": -5, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [{"type": "tone", "f": 92, "f_to": 46, "tau": 0.05, "attack": 0.002, "t60": 0.28, "gain": 1, "drive": 0.8, "h2": 0.3}, {"type": "noise", "filter": "lp", "f": 600, "f_to": 200, "tau": 0.07, "q": 0.8, "attack": 0.002, "t60": 0.22, "gain": 0.7}, {"type": "grains", "rate0": 100, "tau": 0.14, "len": 0.34, "f": [160, 520], "t60": 0.02, "gain": 0.45, "at": 0.03}]},
+    "build.steel": {"rate": 24000, "variants": 2, "drive": 0.8, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.1, "gain": 0.1}, "layers": [{"type": "tone", "f": 112, "f_to": 74, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 0.8, "drive": 0.9, "h2": 0.4, "h3": 0.2}, {"type": "tone", "f": 171, "f_to": 116, "tau": 0.22, "attack": 0.02, "t60": 0.5, "gain": 0.35, "h2": 0.2}, {"type": "noise", "filter": "bp", "f": 300, "f_to": 170, "tau": 0.15, "q": 2.5, "attack": 0.03, "t60": 0.45, "gain": 0.45}]},
     "ui.move": {"rate": 24000, "variants": 1, "drive": 0, "peak_db": -16, "layers": [
       {"type": "tone", "f": 300, "f_to": 260, "tau": 0.02, "attack": 0.002, "t60": 0.06, "gain": 1.0, "h2": 0.3},
       {"type": "noise", "filter": "lp", "f": 800, "q": 0.7, "attack": 0.001, "t60": 0.02, "gain": 0.2}

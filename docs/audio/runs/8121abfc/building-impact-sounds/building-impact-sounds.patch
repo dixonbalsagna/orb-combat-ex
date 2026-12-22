@@ -1,0 +1,748 @@
+diff --git a/audio/audio_cues.gd b/audio/audio_cues.gd
+index 8c7286b..edb51eb 100644
+--- a/audio/audio_cues.gd
++++ b/audio/audio_cues.gd
+@@ -154,6 +154,11 @@ func partner_inset(S: SimState, kind: String, partner_slot: int) -> Array:
+ 	return horde.partner_inset(S, kind, partner_slot)
+ 
+ 
++## A big slab or plate lands, as the picture shows it (VFX's rubble_land; presentation only). The sound comes with the next consume.
++func rubble_land(size: int, material: String, weight: float, x: float, y: float) -> void:
++	scene.rubble_land(size, material, weight, x, y)
++
++
+ ## The other fights' events (2v2): lists[j] is the j-th fight that is not the one in S, in fight order (SimHost.other_events()). Only the
+ ## brink's call is read there today. Returns the cues; nothing when the set is off or the match has one fight.
+ func consume_others(S: SimState, lists: Array) -> Array:
+diff --git a/audio/audio_scene.gd b/audio/audio_scene.gd
+index b4a018b..25d0e2c 100644
+--- a/audio/audio_scene.gd
++++ b/audio/audio_scene.gd
+@@ -18,6 +18,7 @@ extends RefCounted
+ const PATH := "res://audio/data/scene_cues.json"
+ const GROUP := "wind"
+ const KINDS: Array = ["hit", "glass", "crack", "floors", "fall"]
++const SENT_TICKS := 4        # a send is over the tick it stops on a roof: it still counts for this long
+ 
+ var cfg: Dictionary = {}
+ var cues                                    # AudioCues
+@@ -28,6 +29,9 @@ var _duck_tick: int = 0
+ var _next_upd: int = 0
+ var _next_ok: Dictionary = {}               # kind -> the tick it may sound again
+ var _due: Array = []                        # {tick, cue}: a collapse that comes after its blast's ripple
++var _roof: Dictionary = {}                  # fighter slot -> {y, tick, v: the downward speeds of the last ticks, sent (the tick up to which it still counts as sent), next}: a sent body coming down on a roof
++var _met: Dictionary = {}                   # "actor.building" -> {tick, big}: the last building_hit of that body on that building (again_ticks); big: a crash through or an embed was among them
++var _rubble_wait: Array = []                # big slab landings the host has told since the last tick (rubble_land)
+ 
+ 
+ func _init(p_cues) -> void:
+@@ -42,6 +46,9 @@ func reset() -> void:
+ 	_next_upd = 0
+ 	_next_ok.clear()
+ 	_due.clear()
++	_roof.clear()
++	_rubble_wait.clear()
++	_met.clear()
+ 
+ 
+ func wind_enabled() -> bool:
+@@ -56,6 +63,8 @@ func buildings_enabled() -> bool:
+ func consume(S: SimState, events: Array, out: Array) -> void:
+ 	if buildings_enabled():
+ 		_buildings(S, events, out)
++		_roofs(S, out)
++	_rubble(S, out)
+ 	if wind_enabled():
+ 		_wind(S, events, out)
+ 
+@@ -128,6 +137,150 @@ func _pair(S: SimState) -> Vector2:
+ 	return Vector2(SimWrap.wrap(from_x + dx / k), y / k)
+ 
+ 
++# ---- a sent body meets a building (Game Design rulings-2026-12-19 section 2; Simulation's SimMeet, behind data/fight/meet.json; docs/audio/building-impact-plan.md)
++# One building_hit for each meeting, its `cls` the building's strength class (0 a house .. 2 a tall tower; -1 is the older hit, which is the loop's below). The old
++# sounds for what the building does (glass, cracks, floors, the fall) come from its own events as before; these are the body's: how big the blow was on how big a building.
++
++## The meetings of this tick: at most one of each outcome a body (the strongest), so a run through a street is a crash a building and never a chatter.
++func _meetings(S: SimState, events: Array, out: Array) -> void:
++	var M: Dictionary = cfg.get("body", {})
++	if M.is_empty() or not bool(M.get("enabled", false)):
++		return
++	var best: Dictionary = {}
++	for e in events:
++		if String(e.type) != "building_hit" or int(e.cls) < 0 or not M.outcomes.has(String(e.text)):
++			continue
++		if not _fresh(S, e, int(M.again_ticks)):
++			continue
++		var key: String = "%d.%s" % [int(e.actor), String(e.text)]
++		if not best.has(key) or float(e.spd) > float(best[key].spd):
++			best[key] = e
++	var keys: Array = best.keys()
++	keys.sort_custom(func(a, b): return float(best[a].spd) > float(best[b].spd) if float(best[a].spd) != float(best[b].spd) else String(a) < String(b))
++	for key in keys.slice(0, int(M.max_per_tick)):
++		_meeting(S, best[key], M, out)
++
++
++## One sound a contact: a body scraping down a wall sends building_hit on nearly every tick, so the same body on the same building is heard once, until it
++## has let go for `again` ticks. A crash through or an embed is still heard after lighter ones only (the wall gave way).
++func _fresh(S: SimState, e, again: int) -> bool:
++	var key: String = "%d.%d" % [int(e.actor), int(e.b)]
++	var big: bool = String(e.text) in ["through", "embed"]
++	var last = _met.get(key)
++	var held: bool = last != null and S.tick >= int(last.tick) and S.tick - int(last.tick) <= again      # (a replay that steps back starts over)
++	_met[key] = {"tick": S.tick, "big": big or (held and bool(last.big))}
++	return not held or (big and not bool(last.big))
++
++
++func _meeting(S: SimState, e, M: Dictionary, out: Array) -> void:
++	var how: String = String(e.text)
++	var O: Dictionary = M.outcomes[how]
++	var cls: int = clampi(int(e.cls), 0, 2)
++	var C: Dictionary = M.classes[cls]
++	var speed: float = float(e.spd) if how == "through" else float(e.k)      # a crash by the whole speed it came with; the rest by what went into the face
++	var by_speed: float = clampf(float(M.db_per_doubling) * log(maxf(speed, 1.0) / float(M.ref_speed)) / log(2.0), float(M.speed_db_min), float(M.speed_db_max))
++	var base: float = float(C.db) + by_speed + float(O.get("db", 0.0)) + (float(M.pack_db) if _pack(S, int(e.actor)) else 0.0)
++	var pitch: float = float(C.pitch) * clampf(1.0 + float(M.pitch_per_doubling) * log(maxf(speed, 1.0) / float(M.ref_speed)) / log(2.0), float(M.pitch_min), float(M.pitch_max))
++	var B: Dictionary = cfg.buildings
++	for L in O.layers:
++		if bool(L.get("first_of_run", false)) and int(e.n) > 1:
++			continue      # one rush under a whole run, at its first building
++		var R: Dictionary = M.sounds[String(L.id)]
++		var c = cues.make_cue(String(R.sound), float(e.x), float(e.y), base + float(L.get("db", 0.0)), pitch * float(L.get("pitch", 1.0)) * float(R.get("pitch", 1.0)), int(R.priority), "Sfx", String(R.cls), int(R.cap), String(R.get("caption", "")), S)
++		if float(L.get("after_dur", 0.0)) > 0.0:
++			if float(e.dur) <= 0.0:
++				continue
++			_due.append({"tick": S.tick + int(round(float(e.dur) * 60.0)), "cue": c})
++		else:
++			out.append(c)
++	if O.has("material_db"):
++		out.append(_material(S, M, String(C.material), float(e.x), float(e.y), base + float(O.material_db), pitch))
++
++
++## What the building is made of, under the blow: the sim has no material, so it is the class's (a house timber and tile, a low tower concrete, a tall one steel).
++func _material(S: SimState, M: Dictionary, material: String, x: float, y: float, gain_db: float, pitch: float):
++	var R: Dictionary = M.materials[material]
++	return cues.make_cue(String(R.sound), x, y, gain_db + float(R.get("db", 0.0)), pitch * float(R.get("pitch", 1.0)), int(R.priority), "Sfx", String(R.cls), int(R.cap), "", S)
++
++
++func _pack(S: SimState, actor: int) -> bool:
++	return actor >= 0 and actor < S.fighters.size() and SimMeet.isPack(S.fighters[actor])
++
++
++# ---- a sent body comes down on a roof
++
++## No event says so (a send that reaches a roof just stops on it; a juggled or a flying body lands), so it is read from the bodies: one that was
++## sent (launched, juggled, knocked down, or on a send's rush), coming down at min_speed or more in the last three ticks, now stopped with a roof
++## under its feet. Pack bodies are left to the horde's own landing sounds. Reads only.
++func _roofs(S: SimState, out: Array) -> void:
++	var M: Dictionary = cfg.get("body", {})
++	if M.is_empty() or not bool(M.get("enabled", false)) or not bool(M.roof.enabled):
++		return
++	var R: Dictionary = M.roof
++	for i in range(S.fighters.size()):
++		var f = S.fighters[i]
++		if SimMeet.isPack(f):
++			continue
++		var sent: bool = f.state == "launched" or f.state == "juggled" or f.state == "down" or (f.rush != null and f.rush.tgt == null and f.rush.loop == 0)
++		if not _roof.has(i) or S.tick < int(_roof[i].tick):
++			_roof[i] = {"y": f.y, "tick": S.tick, "v": [0.0, 0.0, 0.0], "sent": S.tick + SENT_TICKS if sent else -1, "next": 0}
++			continue
++		var t: Dictionary = _roof[i]
++		var dt: int = S.tick - int(t.tick)
++		if dt == 0:
++			continue      # a frozen tick (a hit-stop): nothing moved
++		var down: float = (float(t.y) - f.y) * 60.0 / float(dt)
++		var v: Array = t.v
++		var fast: float = maxf(v[0], maxf(v[1], v[2]))
++		if sent:
++			t.sent = S.tick + SENT_TICKS
++		if down < float(R.stopped_below) and fast >= float(R.min_speed) and S.tick <= int(t.sent) and S.tick >= int(t.next):
++			var st: Dictionary = WorldStructures.standingAt(S, f.x, f.y, f.z, 0.0, float(R.above))
++			if String(st.kind) == "roof" and absf(f.y - float(st.y)) <= float(R.above):
++				t.next = S.tick + int(R.cooldown_ticks)
++				_roof_hit(S, M, R, S.buildings[int(st.b)], f.x, f.y, fast, out)
++			v[0] = 0.0
++			v[1] = 0.0
++			v[2] = 0.0
++		v.pop_front()
++		v.append(maxf(down, 0.0))
++		t.y = f.y
++		t.tick = S.tick
++
++
++func _roof_hit(S: SimState, M: Dictionary, R: Dictionary, b, x: float, y: float, speed: float, out: Array) -> void:
++	var C: Dictionary = M.classes[clampi(WorldBrunt.strengthClass(b), 0, 2)]
++	var octaves: float = log(maxf(speed, 1.0) / float(R.ref_speed)) / log(2.0)
++	var gain: float = float(R.db) + clampf(float(M.db_per_doubling) * octaves, float(M.speed_db_min), float(M.speed_db_max))
++	var pitch: float = float(C.pitch) * clampf(1.0 + float(M.pitch_per_doubling) * octaves, float(M.pitch_min), float(M.pitch_max))
++	var T: Dictionary = M.sounds[String(R.thud)]
++	out.append(cues.make_cue(String(T.sound), x, y, gain, pitch * float(R.thud_pitch), int(R.priority), "Sfx", String(R.cls), int(R.cap), String(R.caption), S))
++	out.append(_material(S, M, String(C.material), x, y, gain + float(R.material_db), pitch))
++
++
++# ---- big slabs landing (VFX's rubble_land; docs/audio/building-impact-plan.md)
++
++## The host tells a landing the picture shows (presentation only: nothing of it is in the sim). size 0 to 2, material "concrete", "steel",
++## "timber" or "glass", weight 0 to 1. It sounds on the next tick, at most max_per_tick of them, the heaviest first; the rest are dropped.
++func rubble_land(size: int, material: String, weight: float, x: float, y: float) -> void:
++	if not bool(cfg.get("rubble", {}).get("enabled", false)) or _rubble_wait.size() >= 64:
++		return
++	_rubble_wait.append({"size": clampi(size, 0, 2), "material": material, "weight": clampf(weight, 0.0, 1.0), "x": x, "y": y, "n": _rubble_wait.size()})
++
++
++func _rubble(S: SimState, out: Array) -> void:
++	if _rubble_wait.is_empty():
++		return
++	var R: Dictionary = cfg.rubble
++	_rubble_wait.sort_custom(func(a, b): return int(a.size) > int(b.size) or (int(a.size) == int(b.size) and (float(a.weight) > float(b.weight) or (float(a.weight) == float(b.weight) and int(a.n) < int(b.n)))))
++	for s in _rubble_wait.slice(0, int(R.max_per_tick)):
++		var Z: Dictionary = R.sizes[int(s.size)]
++		var m: Dictionary = R.materials.get(String(s.material), R.materials.concrete)
++		var gain: float = float(R.db) + float(Z.db) + float(m.get("db", 0.0)) + float(R.weight_db) * (float(s.weight) - 0.5) * 2.0
++		out.append(cues.make_cue(String(m.sound), float(s.x), float(s.y), gain, float(Z.pitch) * float(m.get("pitch", 1.0)), int(R.priority), "Sfx", String(R.cls), int(R.cap), String(R.get("caption", "")), S))
++	_rubble_wait.clear()
++
++
+ # ---- the buildings
+ 
+ func _buildings(S: SimState, events: Array, out: Array) -> void:
+@@ -142,11 +295,14 @@ func _buildings(S: SimState, events: Array, out: Array) -> void:
+ 	var seen: Dictionary = {}               # kind -> {n, x, y, h, db, delay, far}
+ 	var roofed: Dictionary = {}             # building index -> holed: the houses a roof send entered this tick (their stage events come first in the list)
+ 	for e in events:
+-		if String(e.type) == "building_hit" and cues.horde.roof_entry(S, e):
++		if String(e.type) == "building_hit" and int(e.cls) < 0 and cues.horde.roof_entry(S, e):
+ 			roofed[int(e.b)] = cues.horde.roof_crash(S, e, out)
++	_meetings(S, events, out)
+ 	for e in events:
+ 		match String(e.type):
+ 			"building_hit":
++				if int(e.cls) >= 0:
++					continue      # a sent body's meeting (SimMeet): _meetings sounds it
+ 				if roofed.is_empty() or not roofed.has(int(e.b)):
+ 					_note(S, seen, "hit", float(e.x), float(e.y), float(e.h), _outcome_db(String(e.outcome)), 0.0, 1.0)
+ 			"floor_hit":
+diff --git a/audio/data/scene_cues.json b/audio/data/scene_cues.json
+index 42f5d91..ace89e0 100644
+--- a/audio/data/scene_cues.json
++++ b/audio/data/scene_cues.json
+@@ -31,6 +31,56 @@
+     "floors": {"sound": "build.floors", "gain_db": -2.0, "priority": 64, "cls": "build.floors", "cap": 2, "cooldown_ticks": 20, "caption": "[floors falling]"},
+     "fall": {"sound": "build.fall", "gain_db": 0.0, "priority": 72, "cls": "build.fall", "cap": 3, "cooldown_ticks": 12, "caption": "[building collapses]"}
+   },
++  "body": {
++    "_": "A sent body meets a building (SimMeet's building_hit: text the outcome, spd and k the speed whole and into the face, cls the building's class, n the place in a run of throughs, dur an embed's hold). Without the meet (data/fight/meet.json) the sim sends none and nothing here is read. `classes` sets a building's size (db, pitch) and what it is made of (the sim has no material, so it is the class's); the level is that plus `db_per_doubling` for each doubling of the speed over `ref_speed` (held between the two limits) plus the outcome's own; each layer of an outcome is one of `sounds`, with its own db and pitch. `first_of_run`: only at the first building of a run; `after_dur`: after the embed's hold; `material_db` puts the class's material under an outcome. A harder hit is also a little lower (`pitch_per_doubling`). At most `max_per_tick` bodies sound a meeting in one tick, the hardest first; a pack body is `pack_db` quieter. The same body on the same building is heard once until it has let go for `again_ticks` (a wall scrape sends an event a tick); a crash through or an embed is still heard after lighter ones. `roof`: a sent body coming down on a roof (no event says so: audio_scene.gd reads it from the bodies).",
++    "enabled": true,
++    "ref_speed": 1500.0, "db_per_doubling": 3.0, "speed_db_min": -9.0, "speed_db_max": 3.0,
++    "pitch_per_doubling": -0.04, "pitch_min": 0.9, "pitch_max": 1.1, "max_per_tick": 3, "again_ticks": 15, "pack_db": -6.0,
++    "classes": [
++      {"db": -6.0, "pitch": 1.12, "material": "timber"},
++      {"db": -4.0, "pitch": 0.95, "material": "concrete"},
++      {"db": -3.0, "pitch": 0.8, "material": "steel"}
++    ],
++    "materials": {
++      "timber": {"sound": "build.timber", "priority": 45, "cls": "build.material", "cap": 2},
++      "concrete": {"sound": "build.slab", "priority": 45, "cls": "build.material", "cap": 2},
++      "steel": {"sound": "build.steel", "priority": 45, "cls": "build.material", "cap": 2}
++    },
++    "roof": {"enabled": true, "min_speed": 900.0, "ref_speed": 2000.0, "stopped_below": 60.0, "above": 12.0, "cooldown_ticks": 30, "db": -5.0, "material_db": -4.0, "thud": "thud", "thud_pitch": 0.85, "priority": 52, "cls": "build.roof", "cap": 2, "caption": "[roof hit]"},
++    "sounds": {
++      "crash": {"sound": "build.hit", "priority": 57, "cls": "build.hit", "cap": 2, "caption": "[building hit]"},
++      "tear": {"sound": "build.through", "priority": 56, "cls": "build.through", "cap": 2},
++      "rush": {"sound": "rush.whoosh", "pitch": 0.6, "priority": 44, "cls": "build.rush", "cap": 1},
++      "thump": {"sound": "build.embed", "priority": 64, "cls": "build.embed", "cap": 1, "caption": "[wall smash]"},
++      "crack": {"sound": "build.crack", "priority": 48, "cls": "build.crack", "cap": 2},
++      "creak": {"sound": "build.floors", "pitch": 0.7, "priority": 40, "cls": "build.creak", "cap": 1},
++      "thud": {"sound": "impact.heavy", "pitch": 0.8, "priority": 50, "cls": "build.bounce", "cap": 2},
++      "scrape": {"sound": "build.scrape", "priority": 40, "cls": "build.scrape", "cap": 1}
++    },
++    "outcomes": {
++      "through": {"db": -1.0, "material_db": -5.0, "layers": [{"id": "crash"}, {"id": "tear", "db": -2.0}, {"id": "rush", "db": -8.0, "first_of_run": true}]},
++      "embed": {"db": -3.0, "material_db": -7.0, "layers": [{"id": "thump", "db": -1.0}, {"id": "crack", "db": -7.0}, {"id": "creak", "db": -14.0, "after_dur": 1.0}]},
++      "bounce": {"db": 0.0, "material_db": -7.0, "layers": [{"id": "thud", "db": -4.0}, {"id": "crash", "db": -9.0, "pitch": 1.1}]},
++      "glance": {"db": -2.0, "layers": [{"id": "scrape", "db": 0.0}, {"id": "crash", "db": -12.0, "pitch": 1.25}]},
++      "stop": {"db": 0.0, "material_db": -6.0, "layers": [{"id": "thud", "db": -3.0, "pitch": 0.9}]}
++    }
++  },
++  "rubble": {
++    "_": "Big slabs and plates landing in a wreck (VFX's rubble_land, docs/vfx/ballistic-building-plan.md; told by the host through AudioCues.rubble_land, nothing in the sim). At most `max_per_tick` in one tick, the biggest and heaviest first; `sizes` by size class 0 to 2; `weight_db` either way of the middle weight. Quieter and ranked under the building's own fall.",
++    "enabled": true,
++    "max_per_tick": 2, "db": -10.0, "weight_db": 3.0, "priority": 38, "cls": "build.rubble", "cap": 3, "caption": "",
++    "sizes": [
++      {"db": -4.0, "pitch": 1.15},
++      {"db": 0.0, "pitch": 1.0},
++      {"db": 2.0, "pitch": 0.82}
++    ],
++    "materials": {
++      "concrete": {"sound": "build.slab"},
++      "steel": {"sound": "build.steel", "db": -1.0},
++      "timber": {"sound": "build.timber"},
++      "glass": {"sound": "build.glass", "db": -2.0, "pitch": 0.85}
++    }
++  },
+   "menu": {
+     "enabled": true,
+     "bus": "Alert",
+@@ -84,6 +134,26 @@
+       {"type": "grains", "rate0": 170, "tau": 0.7, "len": 1.7, "f": [120, 520], "t60": 0.05, "gain": 0.45, "at": 0.08, "click": 0.1},
+       {"type": "tone", "f": 74, "f_to": 36, "tau": 0.06, "attack": 0.003, "t60": 0.55, "gain": 0.7, "at": 0.55, "drive": 0.4, "h2": 0.2}
+     ]},
++    "build.through": {"rate": 32000, "variants": 3, "drive": 0.9, "peak_db": -4, "jitter": {"f": 0.07, "t60": 0.12, "gain": 0.12}, "layers": [
++      {"type": "tone", "f": 96, "f_to": 40, "tau": 0.07, "attack": 0.003, "t60": 0.5, "gain": 1.0, "drive": 1.2, "h2": 0.35, "h3": 0.12},
++      {"type": "noise", "filter": "bp", "f": 520, "f_to": 190, "tau": 0.06, "q": 1.0, "attack": 0.004, "t60": 0.3, "gain": 0.6},
++      {"type": "grains", "rate0": 170, "tau": 0.18, "len": 0.5, "f": [150, 640], "t60": 0.02, "gain": 0.5, "at": 0.03, "click": 0.03},
++      {"type": "rumble", "lp": 150, "attack": 0.02, "t60": 0.6, "gain": 0.6, "wobble": 0.4, "wobble_hz": 14}
++    ]},
++    "build.embed": {"rate": 32000, "variants": 2, "drive": 1.3, "peak_db": -3, "jitter": {"f": 0.05, "t60": 0.1, "gain": 0.1}, "layers": [
++      {"type": "tone", "f": 74, "f_to": 36, "tau": 0.09, "attack": 0.003, "t60": 0.8, "gain": 1.0, "drive": 1.5, "h2": 0.35, "h3": 0.1},
++      {"type": "tone", "f": 150, "f_to": 70, "tau": 0.05, "attack": 0.002, "t60": 0.25, "gain": 0.7, "drive": 0.9, "h2": 0.3},
++      {"type": "noise", "filter": "lp", "f": 380, "f_to": 140, "tau": 0.08, "q": 0.7, "attack": 0.003, "t60": 0.4, "gain": 0.5},
++      {"type": "grains", "rate0": 90, "tau": 0.2, "len": 0.5, "f": [130, 420], "t60": 0.025, "gain": 0.35, "at": 0.05}
++    ]},
++    "build.scrape": {"rate": 24000, "variants": 3, "drive": 0.2, "peak_db": -9, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [
++      {"type": "noise", "filter": "lp", "f": 800, "f_to": 260, "tau": 0.1, "q": 0.8, "attack": 0.012, "t60": 0.2, "gain": 0.8},
++      {"type": "grains", "rate0": 110, "tau": 0.1, "len": 0.22, "f": [200, 520], "t60": 0.012, "gain": 0.4, "click": 0.02},
++      {"type": "tone", "f": 130, "f_to": 85, "tau": 0.04, "attack": 0.004, "t60": 0.1, "gain": 0.4}
++    ]},
++    "build.timber": {"rate": 24000, "variants": 3, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [{"type": "tone", "f": 170, "f_to": 90, "tau": 0.03, "attack": 0.002, "t60": 0.14, "gain": 0.8, "drive": 0.6, "h2": 0.3}, {"type": "noise", "filter": "bp", "f": 420, "f_to": 230, "tau": 0.05, "q": 1.2, "attack": 0.002, "t60": 0.16, "gain": 0.8}, {"type": "grains", "rate0": 120, "tau": 0.12, "len": 0.3, "f": [180, 560], "t60": 0.018, "gain": 0.55, "click": 0.03, "at": 0.02}]},
++    "build.slab": {"rate": 24000, "variants": 3, "drive": 0.6, "peak_db": -5, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.12}, "layers": [{"type": "tone", "f": 92, "f_to": 46, "tau": 0.05, "attack": 0.002, "t60": 0.28, "gain": 1, "drive": 0.8, "h2": 0.3}, {"type": "noise", "filter": "lp", "f": 600, "f_to": 200, "tau": 0.07, "q": 0.8, "attack": 0.002, "t60": 0.22, "gain": 0.7}, {"type": "grains", "rate0": 100, "tau": 0.14, "len": 0.34, "f": [160, 520], "t60": 0.02, "gain": 0.45, "at": 0.03}]},
++    "build.steel": {"rate": 24000, "variants": 2, "drive": 0.8, "peak_db": -6, "jitter": {"f": 0.05, "t60": 0.1, "gain": 0.1}, "layers": [{"type": "tone", "f": 112, "f_to": 74, "tau": 0.2, "attack": 0.012, "t60": 0.7, "gain": 0.8, "drive": 0.9, "h2": 0.4, "h3": 0.2}, {"type": "tone", "f": 171, "f_to": 116, "tau": 0.22, "attack": 0.02, "t60": 0.5, "gain": 0.35, "h2": 0.2}, {"type": "noise", "filter": "bp", "f": 300, "f_to": 170, "tau": 0.15, "q": 2.5, "attack": 0.03, "t60": 0.45, "gain": 0.45}]},
+     "ui.move": {"rate": 24000, "variants": 1, "drive": 0, "peak_db": -16, "layers": [
+       {"type": "tone", "f": 300, "f_to": 260, "tau": 0.02, "attack": 0.002, "t60": 0.06, "gain": 1.0, "h2": 0.3},
+       {"type": "noise", "filter": "lp", "f": 800, "q": 0.7, "attack": 0.001, "t60": 0.02, "gain": 0.2}
+diff --git a/audio/tools/scene_check.gd b/audio/tools/scene_check.gd
+index b556a08..814f2f9 100644
+--- a/audio/tools/scene_check.gd
++++ b/audio/tools/scene_check.gd
+@@ -21,6 +21,14 @@ class Ev:
+ 	var to: float = 0.0
+ 	var outcome: String = ""
+ 	var amount: float = 0.0
++	var text: String = ""          # building_hit of SimMeet: the outcome (glance, through, embed, bounce, stop)
++	var k: float = 0.0             # ... the speed into the face
++	var spd: float = 0.0           # ... the body's whole speed
++	var spdOut: float = 0.0
++	var cls: int = -1              # ... the building's class; -1 is an older building_hit
++	var actor: float = -1.0
++	var b: float = 0.0
++	var dur: float = 0.0           # ... an embed's hold
+ 
+ 
+ func _initialize() -> void:
+@@ -193,5 +201,416 @@ func _run() -> void:
+ 		SimCore.dispose(A)
+ 	ok(changed == "", "switched off, no wind and no building cue is made %s" % changed)
+ 	ok(per_s_max <= 8, "at most %d building cues in any one second; over 3 minutes of matches: %s" % [per_s_max, str(counts) if total > 0 else "none (no building was touched)"])
++	_bodies()
+ 	print("\nscene check %s" % ("FAILED (%d)" % fails if fails > 0 else "passed"))
+ 	quit(1 if fails > 0 else 0)
++
++
++# ---- a sent body meets a building (SimMeet's building_hit; docs/audio/building-impact-plan.md)
++
++func _meet(how: String, cls: int, spd: float, k: float = -1.0, n: int = 0, dur: float = 0.0, actor: int = 0) -> Ev:
++	return ev("building_hit", 0.0, {"text": how, "cls": cls, "spd": spd, "k": spd if k < 0.0 else k, "n": n, "dur": dur, "actor": float(actor), "y": 0.0})
++
++
++func _sounds(cs: Array) -> String:
++	var n: PackedStringArray = []
++	for c in cs:
++		if c.group != "wind":
++			n.append(String(c.sound))
++	n.sort()
++	return " ".join(n)
++
++
++func _bodies() -> void:
++	print("6. a body meets a building")
++	var M := SimCore.createSim()
++	SimCore.newMatch(M, 7, {}, {"horde": false})
++	var B: Dictionary = bank.scene.body
++	for id in ["build.through", "build.embed", "build.scrape", "build.timber", "build.slab", "build.steel"]:
++		var peak: float = 0.0
++		var secs: float = 0.0
++		for v in range(bank.variants(id)):
++			var buf: PackedFloat32Array = bank.buffer(id, v)
++			peak = maxf(peak, linear_to_db(maxf(AudioDsp.peak(buf), 1e-6)))
++			secs = float(buf.size()) / bank.rate_of(id)
++		ok(peak > -12.0 and peak <= 0.0 and secs >= 0.2 and secs <= 1.2 and bank.ids().has(id), "%-14s renders: %.2f s, loudest %.1f dB, warmed" % [id, secs, peak])
++	var want: Dictionary = {"through": "build.hit build.slab build.through rush.whoosh", "embed": "build.crack build.embed build.slab", "bounce": "build.hit build.slab impact.heavy", "glance": "build.hit build.scrape", "stop": "build.slab impact.heavy"}
++	var cm := AudioCues.new(bank)
++	cm.reset(7)
++	var shape: PackedStringArray = []
++	var t: int = 100
++	for how in want:
++		M.tick = t
++		t += 100
++		var got: String = _sounds(scene_cues(M, cm, [_meet(how, 1, 1800.0, -1.0, 1)]))
++		if got != String(want[how]):
++			shape.append("%s: %s" % [how, got])
++	ok(shape.is_empty(), "each outcome is its own mix: through a crash, a tearing crash and a rush; embed a deep thump and a crack; bounce a thud and a dull crash; glance a scrape and a light crash; stop one low thud %s" % ", ".join(shape))
++	M.tick = 1000
++	var house: Array = scene_cues(M, cm, [_meet("through", 0, 1800.0, -1.0, 1)])
++	M.tick = 1100
++	var tall: Array = scene_cues(M, cm, [_meet("through", 2, 1800.0, -1.0, 1)])
++	var crash0: Array = house.filter(func(c): return c.sound == "build.hit")
++	var crash2: Array = tall.filter(func(c): return c.sound == "build.hit")
++	ok(crash0.size() == 1 and crash2.size() == 1 and crash2[0].gain_db > crash0[0].gain_db + 2.0 and crash2[0].pitch < crash0[0].pitch * 0.85, "a tall tower's crash is bigger and lower than a house's (%.1f dB at x%.2f against %.1f dB at x%.2f)" % [crash2[0].gain_db, crash2[0].pitch, crash0[0].gain_db, crash0[0].pitch] if crash0.size() == 1 and crash2.size() == 1 else "one crash each")
++	var lv: Array = []
++	for sp in [750.0, 1500.0, 3000.0, 12000.0, 100.0]:
++		M.tick += 100
++		var c: Array = scene_cues(M, cm, [_meet("through", 1, sp, -1.0, 1)]).filter(func(c): return c.sound == "build.hit")
++		lv.append(c[0].gain_db if c.size() == 1 else -99.0)
++	var spread: float = 2.0      # (every cue carries a small random spread in level)
++	ok(absf(lv[1] - lv[0] - float(B.db_per_doubling)) < spread and absf(lv[2] - lv[1] - float(B.db_per_doubling)) < spread and absf(lv[3] - lv[1] - float(B.speed_db_max)) < spread and absf(lv[4] - lv[1] - float(B.speed_db_min)) < spread, "a crash rises %.0f dB for each doubling of the speed, held between %.0f and +%.0f dB (%.1f, %.1f, %.1f, %.1f, %.1f)" % [float(B.db_per_doubling), float(B.speed_db_min), float(B.speed_db_max), lv[0], lv[1], lv[2], lv[3], lv[4]])
++	M.tick += 100
++	var run1: Array = scene_cues(M, cm, [_meet("through", 1, 3000.0, -1.0, 1)])
++	M.tick += 10
++	var second = _meet("through", 1, 1800.0, -1.0, 2)
++	second.b = 2.0      # (a run goes through different buildings: each is its own contact)
++	var run2: Array = scene_cues(M, cm, [second])
++	M.tick += 10
++	var third = _meet("through", 1, 900.0, -1.0, 3)
++	third.b = 3.0
++	var run3: Array = scene_cues(M, cm, [third])
++	var r1: float = run1.filter(func(c): return c.sound == "build.hit")[0].gain_db
++	var r2: float = run2.filter(func(c): return c.sound == "build.hit")[0].gain_db
++	var r3: float = run3.filter(func(c): return c.sound == "build.hit")[0].gain_db
++	ok(run1.any(func(c): return c.sound == "rush.whoosh") and not run2.any(func(c): return c.sound == "rush.whoosh") and not run3.any(func(c): return c.sound == "rush.whoosh") and r1 > r2 - 1.0 and r2 > r3 - 1.0 and r1 > r3, "a run of three buildings has one rush, at the first, and each crash is quieter as the body slows (%.1f, %.1f, %.1f dB)" % [r1, r2, r3])
++	M.tick += 100
++	var held: Array = scene_cues(M, cm, [_meet("embed", 2, 2400.0, 2400.0, 0, 1.5)])
++	var late: Array = []
++	for i in range(1, 140):
++		M.tick += 1
++		late.append_array(scene_cues(M, cm, []).filter(func(c): return c.group != "wind"))
++	ok(not held.any(func(c): return c.sound == "build.floors") and late.size() == 1 and late[0].sound == "build.floors" and late[0].cls == "build.creak", "an embed's creak comes after its hold (1.5 s), once, and not at the hit")
++	M.tick += 100
++	var old: Array = scene_cues(M, cm, [ev("building_hit", 0.0, {"outcome": "punch", "h": 300.0, "amount": 1.0})])
++	ok(_sounds(old) == "build.hit", "an older building_hit (no class) is the one crash it was")
++	cm.scene.cfg.body["enabled"] = false
++	M.tick += 100
++	var off: Array = scene_cues(M, cm, [_meet("through", 1, 1800.0, -1.0, 1)]).filter(func(c): return c.group != "wind")
++	cm.scene.cfg.body["enabled"] = true
++	ok(off.is_empty(), "with the body sounds off a meeting is silent (and not the old crash on top)")
++	var worst: int = 0
++	for how in want:
++		for L in B.outcomes[how].layers:
++			worst = maxi(worst, int(B.sounds[String(L.id)].priority))
++	ok(worst < int(bank.horde.rear.priority), "no body sound ranks over the rear warning (the highest is %d, it is %d)" % [worst, int(bank.horde.rear.priority)])
++	# how loud, before the limiter: the biggest meeting is no louder than a heavy launch and a building falling, the bounce is under a heavy hit
++	var heavy: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.heavy
++	var launch: Dictionary = bank.horde.cues.horde_fall.launched.layers[0]
++	var fall: Dictionary = bank.scene.buildings.fall
++	var cap_mix: Dictionary = _loud250([_flat(String(heavy.sound), float(heavy.gain_db), 1.0), _flat(String(launch.sound), float(launch.gain_db), float(launch.pitch)), _flat("build.fall", float(fall.gain_db), 1.0)])
++	var heavy_only: Dictionary = _loud250([_flat(String(heavy.sound), float(heavy.gain_db), 1.0)])
++	var rows: Dictionary = {}
++	for how in ["through", "embed", "bounce"]:
++		M.tick += 100
++		var cs: Array = scene_cues(M, cm, [_meet(how, 2, 6000.0, -1.0, 1, 0.0)]).filter(func(c): return c.group != "wind")
++		var flatted: Array = []
++		for c in cs:
++			flatted.append(_flat(String(c.sound), float(c.gain_db) + 0.0, float(c.pitch)))
++		rows[how] = _loud250(flatted)
++		print("     %-8s tall tower at 6,000 u/s: peak %.1f dB, loudest 250 ms %.1f dB" % [how, rows[how].peak, rows[how].rms])
++	print("     a heavy hit alone: %.1f and %.1f dB; a heavy launch and a building falling: %.1f and %.1f dB" % [heavy_only.peak, heavy_only.rms, cap_mix.peak, cap_mix.rms])
++	ok(rows.through.rms <= cap_mix.rms and rows.through.peak <= cap_mix.peak and rows.embed.rms <= cap_mix.rms and rows.embed.peak <= cap_mix.peak, "the biggest meetings are no louder than a heavy launch and a building falling: the crash %.1f dB and the embed %.1f dB in the loudest 250 ms against %.1f" % [rows.through.rms, rows.embed.rms, cap_mix.rms])
++	ok(rows.bounce.rms <= heavy_only.rms + 1.0, "a bounce is about a heavy hit or under it (%.1f dB against %.1f)" % [rows.bounce.rms, heavy_only.rms])
++	# on real voices: a run of five buildings in five ticks keeps within the caps
++	var vo := AudioVoices.new(bank)
++	root.add_child(vo)
++	var cm2 := AudioCues.new(bank)
++	cm2.reset(7)
++	var played: Dictionary = {}
++	for i in range(5):
++		M.tick = 5000 + i
++		for c in scene_cues(M, cm2, [_meet("through", 2, 2600.0 - 300.0 * float(i), -1.0, i + 1)]):
++			if vo.play(c, 0.0, 1.0):
++				played[String(c.cls)] = true
++	var live: Dictionary = {}
++	for i in range(vo._pool.size()):
++		if vo._pool[i].playing:
++			live[vo._meta[i].cls] = int(live.get(vo._meta[i].cls, 0)) + 1
++	var within: bool = true
++	for cl in live:
++		var cap: int = 3
++		for sid in B.sounds:
++			if String(B.sounds[sid].cls) == String(cl):
++				cap = int(B.sounds[sid].cap)
++		for mid in B.materials:
++			if String(B.materials[mid].cls) == String(cl):
++				cap = int(B.materials[mid].cap)
++		if cl == "build.hit":
++			cap = int(bank.scene.buildings.hit.cap)
++		within = within and int(live[cl]) <= cap
++	ok(within and live.has("build.through"), "five buildings in five ticks, on real voices, hold to the voice caps (%s)" % str(live))
++	for p in vo._pool:
++		p.stop()
++	vo.queue_free()
++	_bodies_stuff(M, B)
++	SimCore.dispose(M)
++	_bodies_real()
++	_roof_real()
++	_send_real()
++
++
++## The real events: SimMeet applied to real buildings of each class on the default world, the sim's own building_hit through the mapper. A fresh
++## match for each meeting, since a building keeps what it takes.
++func _bodies_real() -> void:
++	var seen: Dictionary = {}
++	var cues_made: int = 0
++	var silent: int = 0
++	var outcomes: Dictionary = {}
++	for c in range(3):
++		for row in [["through", 2.0, 0.0], ["embed", 0.7, 0.0], ["bounce", 0.2, 0.0], ["glance", 0.2, 5000.0], ["stop", 0.0004, 0.0]]:
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "horde": false, "meet": true})
++			if not S.get("meetOn"):
++				print("skip  this build has no meet; the staged rows stand on their own")
++				SimCore.dispose(S)
++				return
++			var f = S.fighters[0]
++			var b = null
++			for h in S.buildings:
++				if h.alive and not WorldSettle.noTarget(h.landmark) and WorldBrunt.strengthClass(h) == c and WorldBrunt.strength(S, h, WorldStructures.baseY(S, h) + 40.0) > 0.0:
++					b = h
++					break
++			if b == null:
++				SimCore.dispose(S)
++				break
++			var y: float = WorldStructures.baseY(S, b) + 40.0
++			var sp: float = SimPower.speedUnit * sqrt(float(row[1]) * WorldBrunt.strength(S, b, y))
++			if row[0] == "embed":
++				sp = maxf(sp, 1600.0)
++			S.out.fx.clear()
++			var d: Dictionary = SimMeet.meet(S, f, b, y, sp, float(row[2]), null, "end", b.x, 0.0)
++			var cm := AudioCues.new(bank)
++			cm.reset(4)
++			var made: Array = cm.consume(S, S.out.fx).filter(func(q): return String(q.sound).begins_with("build.") or q.sound == "impact.heavy" or q.sound == "rush.whoosh")
++			var key: String = "class %d %s" % [c, String(d.outcome)]
++			seen[key] = made.size()
++			outcomes[String(d.outcome)] = true
++			if made.is_empty():
++				silent += 1
++			cues_made += made.size()
++			SimCore.dispose(S)
++	print("     real meetings and the cues each made: %s" % str(seen))
++	ok(outcomes.size() >= 4 and silent == 0 and cues_made > 0, "every real meeting SimMeet sends (%d, reaching %s) makes a sound (%d cues)" % [seen.size(), ", ".join(outcomes.keys()), cues_made])
++
++
++## Material by class, a harder hit lower, the cap a tick, a pack body quieter, and the host's big slabs.
++func _bodies_stuff(M: SimState, B: Dictionary) -> void:
++	var cm := AudioCues.new(bank)
++	cm.reset(7)
++	var by: Array = []
++	for cls in range(3):
++		M.tick += 100
++		var cs: Array = scene_cues(M, cm, [_meet("through", cls, 1800.0, -1.0, 1)])
++		by.append(" ".join(cs.filter(func(c): return String(c.cls) == "build.material").map(func(c): return c.sound)))
++	ok(by[0] == "build.timber" and by[1] == "build.slab" and by[2] == "build.steel", "the material under a crash is the building's class: house %s, low tower %s, tall tower %s" % by)
++	var pt: Array = []
++	for sp in [1500.0, 6000.0]:
++		var sum: float = 0.0
++		for i in range(20):
++			M.tick += 100
++			sum += scene_cues(M, cm, [_meet("through", 1, sp, -1.0, 1)]).filter(func(c): return c.sound == "build.hit")[0].pitch
++		pt.append(sum / 20.0)
++	ok(pt[1] < pt[0] * 0.95, "a harder hit is lower as well as louder (mean pitch %.3f at 1,500, %.3f at 6,000)" % pt)
++	M.tick += 100
++	var many: Array = []
++	for i in range(6):
++		var e = _meet("bounce", 1, 1000.0 + 100.0 * float(i), -1.0, 0)
++		e.actor = float(i)
++		many.append(e)
++	var thuds: int = scene_cues(M, cm, many).filter(func(c): return c.sound == "impact.heavy").size()
++	ok(thuds == int(B.max_per_tick), "six bodies meeting buildings in one tick sound %d meetings (the cap is %d)" % [thuds, int(B.max_per_tick)])
++	# one contact, one sound: a body scraping down a wall says building_hit on nearly every tick
++	var cn := AudioCues.new(bank)
++	cn.reset(9)
++	var hits := func(events: Array) -> int: return scene_cues(M, cn, events).filter(func(c): return c.sound == "impact.heavy" or c.sound == "build.scrape" or c.sound == "build.hit").size()
++	var on := func(how: String, actor: float, b: float):
++		var e = _meet(how, 1, 1200.0, -1.0, 1)
++		e.actor = actor
++		e.b = b
++		return e
++	M.tick += 100
++	var first: int = hits.call([on.call("glance", 0.0, 4.0)])
++	var rest: int = 0
++	for i in range(29):
++		M.tick += 1
++		rest += hits.call([on.call("glance" if i % 3 else "bounce", 0.0, 4.0)])
++	ok(first > 0 and rest == 0, "a scrape of 30 building_hits on one building (glances and bounces) is heard once (%d cues, then %d)" % [first, rest])
++	M.tick += 1
++	var through: int = hits.call([on.call("through", 0.0, 4.0)])
++	M.tick += 1
++	var again: int = hits.call([on.call("through", 0.0, 4.0)]) + hits.call([on.call("glance", 0.0, 4.0)])
++	ok(through > 0 and again == 0, "the wall giving way under the scrape is still heard (%d cues), and only once (then %d)" % [through, again])
++	M.tick += 1
++	var other: int = hits.call([on.call("glance", 1.0, 4.0)])
++	var next: int = hits.call([on.call("glance", 0.0, 5.0)])
++	ok(other > 0 and next > 0, "another body on that building, and that body on another building, are each heard (%d and %d cues)" % [other, next])
++	M.tick += int(B.again_ticks)
++	var near: int = hits.call([on.call("glance", 1.0, 4.0)])
++	M.tick += int(B.again_ticks) + 1
++	var apart: int = hits.call([on.call("glance", 1.0, 4.0)])
++	ok(near == 0 and apart > 0, "a touch %d ticks after the last is the same contact (%d cues); after a longer gap it is a new one (%d)" % [int(B.again_ticks), near, apart])
++	# the host's slabs
++	var R: Dictionary = bank.scene.rubble
++	M.tick += 100
++	cm.rubble_land(0, "glass", 0.2, 0.0, 0.0)
++	cm.rubble_land(2, "steel", 0.9, 0.0, 0.0)
++	cm.rubble_land(1, "concrete", 0.5, 0.0, 0.0)
++	cm.rubble_land(2, "concrete", 0.4, 0.0, 0.0)
++	cm.rubble_land(0, "timber", 1.0, 0.0, 0.0)
++	var got: Array = scene_cues(M, cm, []).filter(func(c): return String(c.cls) == "build.rubble")
++	M.tick += 1
++	var after: Array = scene_cues(M, cm, []).filter(func(c): return String(c.cls) == "build.rubble")
++	ok(got.size() == int(R.max_per_tick) and got[0].sound == "build.steel" and got[1].sound == "build.slab" and after.is_empty(), "five slabs landing at once sound %d, the biggest and heaviest first, and the rest are dropped (%s)" % [got.size(), _sounds(got)])
++	var lv: Array = []
++	for sz in range(3):
++		M.tick += 100
++		cm.rubble_land(sz, "concrete", 0.5, 0.0, 0.0)
++		lv.append(scene_cues(M, cm, []).filter(func(c): return String(c.cls) == "build.rubble")[0])
++	ok(lv[2].gain_db > lv[1].gain_db + 0.5 and lv[1].gain_db > lv[0].gain_db + 2.0 and lv[2].pitch < lv[0].pitch, "a bigger slab is louder and lower (%.1f, %.1f, %.1f dB)" % [lv[0].gain_db, lv[1].gain_db, lv[2].gain_db])
++	var fall: Dictionary = bank.scene.buildings.fall
++	ok(float(R.db) + float(R.sizes[2].db) + float(R.weight_db) < float(fall.gain_db) and int(R.priority) < int(fall.priority), "the biggest slab stays under the building's own fall (%.1f dB against %.1f, rank %d against %d)" % [float(R.db) + float(R.sizes[2].db) + float(R.weight_db), float(fall.gain_db), int(R.priority), int(fall.priority)])
++
++
++## Real bodies on real roofs, on the walls' test planet (buildings across the line), the walls and the meet on. A send (a point rush: a knock-back,
++## a pop, a spike) stops on a roof and no event says so. A launched flight passes through a roof today, so it is silent there, and so is a
++## body flying down under its own control and a send that ends on open ground.
++func _roof_real() -> void:
++	var rows: Array = [["a send down onto a roof", "rush", true, true], ["a send that ends on open ground", "rush", false, false], ["a launched flight down through a roof", "launched", true, false], ["a fighter flying down onto a roof", "free", true, false]]
++	for row in rows:
++		var how: String = row[1]
++		var onto_roof: bool = row[2]
++		var want: bool = row[3]
++		var said: Array = []
++		var rested: String = ""
++		var hashes: Array = []
++		for read in [true, false]:
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "depth": false, "meet": true})
++			var b = null
++			for h in S.buildings:
++				if h.alive and not WorldSettle.noTarget(h.landmark) and SimBox.span(h, 0.0, SimDepth.rx, SimDepth.rz) and WorldStructures.curH(h) > 300.0:
++					b = h
++					break
++			if b == null:
++				print("skip  no building across the line on this planet; the staged rows stand on their own")
++				SimCore.dispose(S)
++				return
++			var f = S.fighters[0]
++			var x: float = b.x
++			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
++			if not onto_roof:
++				x = SimWrap.wrap(b.x + 5000.0)
++				top = WorldTerrain.groundY(S, x)
++			f.x = x
++			f.y = top + 500.0
++			f.z = 0.0
++			f.zT = 0.0
++			f.vx = 0.0
++			f.vy = -2400.0 if how == "launched" else 0.0
++			f.state = "launched" if how == "launched" else "free"
++			f.stateT = 0.0
++			f.rush = null
++			if how == "rush":
++				var r := SimState.Rush.new()
++				r.px = x
++				r.py = top - (600.0 if onto_roof else 0.0)
++				r.pz = 0.0
++				r.end = S.T + 0.3
++				f.rush = r
++			var cm := AudioCues.new(bank)
++			cm.reset(4)
++			for i in range(50):
++				if how == "free" and f.y > top + 1.0:
++					f.y = maxf(top, f.y - 40.0)
++				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++				if read:
++					for c in cm.consume(S, S.out.fx):
++						if String(c.cls) == "build.roof":
++							said.append(c)
++				S.out.fx.clear()
++				S.out.feed.clear()
++			if read:
++				rested = "%.0f above where it was aimed" % (f.y - top)
++			hashes.append(SimHash.stateHash(S).gameplay)
++			SimCore.dispose(S)
++		ok((said.size() == 1) if want else said.is_empty(), "%s: %s (%d roof thud(s), ends %s)" % [row[0], "one roof thud" if want else "no roof thud", said.size(), rested])
++		ok(hashes[0] == hashes[1], "%s: the sim is the same with the sound read or not" % row[0])
++
++
++## A real send into a real building, through the sim: the walls meet it, the sim says building_hit, and the mapper sounds it.
++func _send_real() -> void:
++	var met: Array = []
++	var heard: PackedStringArray = []
++	for sp in [9000.0, 1800.0]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "depth": false, "meet": true})
++		var b = null
++		for h in S.buildings:
++			if h.alive and not WorldSettle.noTarget(h.landmark) and SimBox.span(h, 0.0, SimDepth.rx, SimDepth.rz) and WorldStructures.curH(h) > 300.0:
++				b = h
++				break
++		if b == null:
++			print("skip  no building across the line on this planet; the staged rows stand on their own")
++			SimCore.dispose(S)
++			return
++		var f = S.fighters[0]
++		f.x = SimWrap.wrap(b.x - b.w * 0.5 - 600.0)
++		f.y = WorldStructures.baseY(S, b) + 120.0
++		f.z = 0.0
++		f.zT = 0.0
++		f.state = "free"
++		var r := SimState.Rush.new()
++		r.px = SimWrap.wrap(b.x + b.w * 0.5 + 600.0)
++		r.py = f.y
++		r.pz = 0.0
++		r.end = S.T + (b.w + 1200.0) / sp
++		f.rush = r
++		var cm := AudioCues.new(bank)
++		cm.reset(4)
++		for i in range(60):
++			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++			for e in S.out.fx:
++				if String(e.type) == "building_hit" and int(e.actor) == 0 and int(e.cls) >= 0:
++					met.append(String(e.text))
++			for c in cm.consume(S, S.out.fx):
++				if String(c.cls).begins_with("build."):
++					heard.append(c.sound)
++			S.out.fx.clear()
++			S.out.feed.clear()
++		SimCore.dispose(S)
++	ok(met.size() >= 2 and heard.size() >= met.size(), "a fast and a slow send into a real building are met by the walls (%s) and sounded (%d cues: %s)" % [", ".join(met), heard.size(), " ".join(heard)])
++
++
++func _flat(id: String, db: float, pitch: float):
++	var c := AudioCues.Cue.new()
++	c.sound = id
++	c.gain_db = db
++	c.pitch = pitch
++	return c
++
++
++## Peak and the loudest 250 ms of what these cues add up to, all started together, over 3.5 s.
++func _loud250(cs: Array) -> Dictionary:
++	var rate: int = 32000
++	var mix := PackedFloat32Array()
++	mix.resize(int(rate * 3.5))
++	for c in cs:
++		var src: PackedFloat32Array = bank.buffer(c.sound, 0)
++		var step: float = float(bank.rate_of(c.sound)) * c.pitch / float(rate)
++		var g: float = AudioDsp.db_to_lin(c.gain_db)
++		var i: int = 0
++		var q: float = 0.0
++		while i < mix.size() and q < float(src.size() - 1):
++			mix[i] += lerpf(src[int(q)], src[int(q) + 1], q - floorf(q)) * g
++			q += step
++			i += 1
++	var win: int = rate / 4
++	var best: float = 0.0
++	var ss: float = 0.0
++	for i in range(mix.size()):
++		ss += mix[i] * mix[i]
++		if i >= win:
++			ss -= mix[i - win] * mix[i - win]
++		best = maxf(best, ss / float(win))
++	return {"peak": linear_to_db(maxf(AudioDsp.peak(mix), 1e-9)), "rms": 10.0 * log(maxf(best, 1e-18)) / log(10.0)}

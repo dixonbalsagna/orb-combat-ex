@@ -1,0 +1,16 @@
+Gate (e), park meet-without-walls: Pile-On for two, walls off, meet on, 3,600 ticks a seed.
+TIMINGS INVALID AND LEFT OUT: the PC was 88 to 100% busy before and after every run. Only the counts are kept (they don't depend on load).
+b = today's game, p = the park, x = the park with the building index as today.
+
+e_b1  seed 1: 375 entries at the start, 180 at the end; wave 1, buildings down 11 | 13 bodies, 3 building hits
+e_p1  seed 1: 375 entries at the start, 222 at the end; wave 1, buildings down 11 | 13 bodies, 3 building hits
+e_x1  seed 1: 375 entries at the start, 180 at the end; wave 1, buildings down 11 | 13 bodies, 3 building hits
+e_b2  seed 2: 375 entries at the start, 159 at the end; wave 1, buildings down 10 | 13 bodies, 2 building hits
+e_p2  seed 2: 375 entries at the start, 214 at the end; wave 1, buildings down 10 | 13 bodies, 2 building hits
+e_x2  seed 2: 375 entries at the start, 159 at the end; wave 1, buildings down 10 | 13 bodies, 2 building hits
+e_b3  seed 3: 375 entries at the start, 145 at the end; wave 1, buildings down 7 | 13 bodies, 1 building hits
+e_p3  seed 3: 375 entries at the start, 186 at the end; wave 1, buildings down 7 | 13 bodies, 1 building hits
+e_x3  seed 3: 375 entries at the start, 145 at the end; wave 1, buildings down 7 | 13 bodies, 1 building hits
+e_b4  seed 4: 375 entries at the start, 184 at the end; wave 1, buildings down 16 | 13 bodies, 2 building hits
+e_p4  seed 4: 375 entries at the start, 220 at the end; wave 1, buildings down 16 | 13 bodies, 2 building hits
+e_x4  seed 4: 375 entries at the start, 184 at the end; wave 1, buildings down 16 | 13 bodies, 2 building hits

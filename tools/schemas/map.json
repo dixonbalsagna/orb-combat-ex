@@ -804,6 +804,10 @@
       "schema": "anim-chain.schema.json"
     },
     {
+      "match": "data/anim/wall_body.json",
+      "schema": "anim-wall-body.schema.json"
+    },
+    {
       "match": "data/anim/guard_pass.json",
       "schema": "anim-guard-pass.schema.json"
     },

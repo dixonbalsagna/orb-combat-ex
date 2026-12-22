@@ -1,0 +1,23 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 0991c7f98..adc39a661 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -49,6 +49,18 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "meet",
++      "what": "A body sent into a building now meets it instead of simply stopping: a shallow hit glances off, a hard one crashes through (and hurts what it breaks), a very hard one sticks in the wall, a slower one bounces back, and a broken Pile-On body bounces off. The building remembers: each earlier send that struck it makes the next one hit a tier harder, up to two.",
++      "owner": "Simulation (docs/architecture/projectile-meet.md); Game Design (rulings 2026-12-19 section 2); Combat's values; World (data/biomes/brunt.json repeatMarks)",
++      "file": "data/fight/meet.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true,
++      "more": [
++        { "file": "data/biomes/brunt.json", "path": ["repeatMarks"], "from": 0, "to": 2 }
++      ]
++    },
+     {
+       "id": "look_profiles",
+       "what": "the one-aura trial: the Protagonist wears a look from the energy toy as his aura (Orb's first find)",

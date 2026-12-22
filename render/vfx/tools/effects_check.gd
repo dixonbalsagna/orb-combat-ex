@@ -249,6 +249,7 @@ func _run() -> void:
 	_dash()
 	_dash_full()
 	_collapse()
+	_meet_hits()
 	_meteor()
 	_flight_lines()
 	_perf_level()
@@ -11107,3 +11108,268 @@ func _collapse_tick(h: VfxHub, S: SimState) -> void:
 	t.frozen = false
 	h.consume(S, [t])
 
+# ---------------------------------------------------------------- a sent body meets a building (meet_hit.gd)
+
+## One posed send into the front row of towers (the row is found in the world, so it holds under either opening), with the meet and the walls on and the sender at tier 4, as the capture hook's scenes pose it
+## (render/tools/flash_capture.gd `_sent`). kind: "chain" the hardest (through four or more), "embed" through and then held in a wall, "bounce", "glance".
+func _meet_match(kind: String, west: bool = false, meet: bool = true) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 12345, {"p1": false, "p2": false}, {"meet": meet, "walls": false, "startTier": 4, "intro": false, "horde": false})
+	var row: Array = []
+	for bl in S.buildings:
+		if bl.alive and bl.h >= 1500.0 and bl.z <= 0.0 and bl.z >= -700.0:
+			row.append(bl)
+	row.sort_custom(func(p, q): return p.x < q.x)
+	var first = row[0]
+	for k in range(row.size() - 3):
+		if absf(SimWrap.sdx(row[k].x, row[k + 3].x)) < 5000.0:
+			first = row[k]
+			break
+	var far = first              # westward: the same run of towers, taken from its far end
+	for k in range(row.size() - 3):
+		if row[k] == first:
+			far = row[k + 3]
+	var way: float = -1.0 if west else 1.0
+	var x0: float = SimWrap.wrap((far if west else first).x - 900.0 * way)
+	var dir := Vector2(1.0, 0.04)
+	dir.x *= way
+	var spd: float = {"chain": 12000.0, "embed": 5000.0, "bounce": 4200.0, "glance": 6000.0}[kind]
+	var high: float = 1250.0
+	if kind == "glance":
+		x0 = SimWrap.wrap(first.x - first.w * 0.5 - 250.0)
+		dir = Vector2(0.45, 0.9)     # glances are posed eastward only
+		high = 200.0
+	for i in range(2):
+		var f = S.fighters[i]
+		f.x = SimWrap.wrap(x0 - 120.0 * float(1 - i) * way)
+		f.z = first.z
+		f.y = WorldTerrain.groundY(S, f.x) + 10.0
+	var tg = S.fighters[1]
+	tg.y = WorldTerrain.groundY(S, tg.x) + high
+	DirLaunch.doLaunch(S, S.fighters[0], tg, {"ux": dir.x, "uy": dir.y, "name": "SMASH ACROSS"}, spd, false)
+	return S
+
+
+## Runs a posed send through a hub: what the hub made, the gameplay hash, and whether any bit ever came nearer the camera than the fighters allow.
+func _meet_run(kind: String, look: bool, ticks: int, low: bool = false, live: bool = false, west: bool = false) -> Dictionary:
+	var S := _meet_match(kind, west)
+	var hub := VfxHub.new()
+	hub.reset(S, 12345)
+	hub.meet.on = look
+	hub.destruction_enabled = not live      # live: as the game draws, with the fall Rendering's
+	if low:
+		hub.auto_quality = false
+		hub.quality = VfxLook.Q_LOW
+	var met: Array = []
+	var alone := VfxHub.new()   # draws each meeting by itself, so a fall's own dust (at the building's face) is not counted as the meeting's
+	alone.reset(S, 12345)
+	alone.meet.on = true
+	var front: int = 0          # the meeting's own bits and plates nearer the camera than every fighter's depth
+	var made_alone: int = 0
+	var lay: Array = []
+	var ways: Array = []        # for each meeting drawn alone: [outcome, how its pieces lean along its own way of travel, big pieces thrown the other way]
+	var burst: Array = []       # for each tower gone through: the new bits about it that tick
+	for t in range(ticks):
+		SimCore.step(S, [null, null])
+		var evs: Array = S.out.fx.duplicate()
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for e in evs:
+			var o: String = VfxMeet.outcome_of(e)
+			if o == "":
+				continue
+			met.append([o, int(e.b), int(e.n), int(e.cls), float(e.tier)])
+			if not look:
+				continue
+			alone.debris.bits.clear()
+			alone.debris.step(S, SimConst.DT)      # a new tick for its per-tick budget: it draws nothing else, so nothing else opens one
+			alone.meet.plates.clear()
+			alone.meet._bright_t = -1.0e9          # drawn alone: the spacing between bursts (its own rows) is not what this reads
+			alone.meet._held.clear()
+			alone.meet.hit(alone, S, e, null)
+			var lean: float = 0.0
+			var astern: int = 0
+			var travel: float = -1.0 if west else 1.0
+			for bit in alone.debris.bits:
+				if bit.kind != VfxDebris.PUFF and bit.kind != VfxDebris.RING and bit.kind != VfxDebris.EMBER:
+					lean += bit.vx * travel
+			for p in alone.meet.plates:
+				if SimWrap.sdx(p.x0, p.tx) * travel <= 0.0:
+					astern += 1
+			ways.append([o, lean, astern])
+			var lim: float = VfxMeet.z_cap(S) + 1.0
+			made_alone += alone.debris.bits.size()
+			for bit in alone.debris.bits:
+				if bit.z > lim:
+					front += 1
+			for p in alone.meet.plates:
+				if p.z > lim:
+					front += 1
+		if look:
+			alone.meet.step(S, SimConst.DT, alone.debris)      # so it too knows how the body was going the tick before
+		hub.consume(S, evs)
+		for e in evs:
+			if VfxMeet.outcome_of(e) != "through":
+				continue
+			var at = S.buildings[int(e.b)]
+			var n: int = 0
+			for bit in hub.debris.bits:
+				if bit.age <= SimConst.DT * 1.5 and absf(SimWrap.sdx(at.x, bit.x)) < at.w * 0.5 + 600.0:
+					n += 1
+			burst.append(n)
+	for p in hub.meet.plates:
+		lay.append([p.lying, p.x, p.y, p.tx, p.ty, p.sx])
+	return {"made": hub.meet.made.duplicate(), "met": met, "hash": str(SimHash.stateHash(S).gameplay), "front": front, "alone": made_alone, "ways": ways, "burst": burst, "lay": lay, "hub": hub, "S": S}
+
+
+func _meet_hits() -> void:
+	print("a sent body meets a building: through, embed, bounce, glance")
+	var ev := func(type: String, text: String, outcome):
+		var e := SimState.FxEvent.new()
+		e.type = type
+		e.text = text
+		if outcome != null:
+			e.outcome = outcome
+		return e
+	_check(VfxMeet.outcome_of(ev.call("building_hit", "bounce", null)) == "bounce" and VfxMeet.outcome_of(ev.call("building_hit", "through", "collapse")) == "" and VfxMeet.outcome_of(ev.call("cue", "through", null)) == "", "a meeting's event is told from the brunt's own building_hit (which has `outcome`)")
+	_check(VfxCollapse.p("meet", "enabled") > 0.5, "the look ships on: it follows the sim's own switch, since only a meeting sends it anything (data/vfx/collapse.json meet.enabled)")
+	var quiet := VfxHub.new()
+	var Q := _meet_match("chain", false, false)
+	quiet.reset(Q, 12345)
+	for t in range(120):
+		SimCore.step(Q, [null, null])
+		quiet.consume(Q, Q.out.fx.duplicate())
+		Q.out.fx.clear()
+		Q.out.feed.clear()
+	_check(quiet.meet.on and quiet.meet.made.is_empty() and quiet.meet.plates.is_empty(), "with the sim's meet off the look, though on, draws nothing of its own (%s)" % str(quiet.meet.made))
+	_check(VfxMeet.plate_count(2, 4.0) == 8 and VfxMeet.plate_count(2, 1.0) == 3 and VfxMeet.plate_count(0, 4.0) == 3, "big pieces: a tall tower 3 at tier 1 and 8 at tier 4, a house 3 at tier 4 (%d %d %d)" % [VfxMeet.plate_count(2, 1.0), VfxMeet.plate_count(2, 4.0), VfxMeet.plate_count(0, 4.0)])
+	_check(VfxMeet.count_mult(1.5, 4.0) / VfxMeet.count_mult(1.5, 1.0) >= 2.0 and VfxMeet.count_mult(100.0, 4.0) <= VfxCollapse.p("meet", "count_max") + 0.001, "a top tier throws over twice what a base tier does at the same ratio, and no burst goes over its ceiling (%.2f, %.2f)" % [VfxMeet.count_mult(1.5, 4.0) / VfxMeet.count_mult(1.5, 1.0), VfxMeet.count_mult(100.0, 4.0)])
+
+	var on: Dictionary = _meet_run("chain", true, 400, false, true)
+	var off: Dictionary = _meet_run("chain", false, 400)
+	var through: int = int(on.made.get("through", 0))
+	_check(through >= 4, "the posed send goes through four towers or more (%d, %s)" % [through, str(on.met)])
+	var least: int = 100000
+	for n in on.burst:
+		least = mini(least, int(n))
+	_check((on.burst as Array).size() == through and int((on.burst as Array)[0]) >= 30 and least >= 1, "the first tower of a run gets the bright burst and each one after still gets its dust or chips, none nothing (new bits at each %s)" % str(on.burst))
+	_check(int(on.made.get("rings", 0)) == 2, "a chain draws two rings only, the first building's (%d)" % int(on.made.get("rings", 0)))
+	var want: int = 0
+	for m in on.met:
+		if m[0] == "through":
+			want += VfxMeet.plate_count(int(m[3]), float(m[4]))
+	_check(int(on.made.get("plates", 0)) == want and want >= 6 * through, "every tower throws its big pieces by its class, 8 a tall one at tier 4 (%d of %d for %d towers)" % [int(on.made.get("plates", 0)), want, through])
+	_check(int(on.front) == 0 and int(on.alone) > 100, "none of the meeting's own %d bits and pieces is made on the camera side of a fighter (%d)" % [int(on.alone), int(on.front)])
+	_check(on.hash == off.hash, "the look writes nothing the sim hashes: the same send ends on the same hash with it on and off")
+	var flying: int = 0
+	var off_slot: int = 0
+	for l in on.lay:
+		if not l[0]:
+			flying += 1
+		elif absf(SimWrap.sdx(float(l[1]), float(l[3]))) > 0.5 or absf(float(l[2]) - float(l[4])) > 0.5:
+			off_slot += 1
+	_check(flying == 0 and off_slot == 0 and on.lay.size() > 0, "every big piece has come to rest at its own slot and lies there (%d lie, %d flying, %d off)" % [on.lay.size(), flying, off_slot])
+	_check((off.lay as Array).is_empty() and off.made.is_empty(), "switched off, a meeting draws no big piece and counts nothing")
+	_check(off.hub.debris.bits.filter(func(b): return b.kind == VfxDebris.RING).is_empty(), "and the old whole-building burst does not take a meeting for its own (no ring left)")
+	var again: Dictionary = _meet_run("chain", true, 400)
+	_check(str(again.lay) == str(on.lay), "the same send lays the same pieces in the same places")
+	var low: Dictionary = _meet_run("chain", true, 400, true)
+	_check(int(low.made.get("plates", 0)) == int(on.made.get("plates", 0)), "the big pieces are the same at Low effects (%d)" % int(low.made.get("plates", 0)))
+
+	var row: Dictionary = _meet_run("embed", true, 120)
+	_check(int(row.made.get("embed", 0)) == 1 and int(row.made.get("crown", 0)) >= 2, "an embed: the breach keeps shedding dust while he is held (%s, %d puffs of it)" % [str(row.met), int(row.made.get("crown", 0))])
+	_check(int(row.front) == 0 and int(row.alone) > 0, "no piece of an embed comes toward the camera (%d of %d)" % [int(row.front), int(row.alone)])
+	var bo: Dictionary = _meet_run("bounce", true, 120)
+	_check(int(bo.made.get("bounce", 0)) == 1 and int(bo.front) == 0, "a bounce: chips and dust thrown back, none toward the camera (%s)" % str(bo.met))
+	var west: Dictionary = _meet_run("chain", true, 120, false, true, true)
+	var west_in: Dictionary = _meet_run("embed", true, 120, false, true, true)
+	var wrong: Array = []
+	var seen: Dictionary = {}
+	for r in [on, row, bo, west, west_in]:
+		for w in r.ways:
+			seen[w[0]] = true
+			if (w[0] == "through" and (float(w[1]) <= 0.0 or int(w[2]) > 0)) or ((w[0] == "bounce" or w[0] == "embed") and float(w[1]) >= 0.0):
+				wrong.append(w)
+	_check(wrong.is_empty() and seen.has("through") and seen.has("bounce") and seen.has("embed") and (west.ways as Array).size() > 0, "each meeting's pieces go by its own body's way, eastward and westward: a crash through on ahead, a bounce or an embed back (wrong %s; west %s, %s)" % [str(wrong), str(west.met), str(west_in.met)])
+	# a front or back face (a body moving in depth): no end to read, so the motion of the tick before says which way the chips come back, and a body that was not moving along the line throws neither way
+	var back: Array = []
+	for was in [3000.0, -3000.0, 0.0]:
+		var fm := _meet_match("bounce")
+		var hf := VfxHub.new()
+		hf.reset(fm, 12345)
+		hf.meet.on = true
+		var fe := SimState.FxEvent.new()
+		fe.type = "building_hit"
+		fe.text = "bounce"
+		fe.side = "front"
+		fe.actor = 0
+		for i in range(fm.buildings.size()):
+			if fm.buildings[i].alive and fm.buildings[i].h >= 1500.0:
+				fe.b = i
+				break
+		fe.x = fm.buildings[int(fe.b)].x
+		fe.y = 600.0
+		fe.k = 3000.0
+		fe.tier = 4
+		fe.cls = 2
+		fm.fighters[0].vx = 0.0
+		fm.fighters[0].vy = 0.0
+		hf.meet._vel = [Vector2(was, 0.0), Vector2.ZERO]
+		hf.meet.hit(hf, fm, fe, null)
+		var sum: float = 0.0
+		for bit in hf.debris.bits:
+			if bit.kind != VfxDebris.PUFF:
+				sum += bit.vx
+		back.append(sum)
+	_check(float(back[0]) < 0.0 and float(back[1]) > 0.0 and absf(float(back[2])) < 0.4 * absf(float(back[0])), "off a front face the chips come back against the body's own way, and neither way for one that had none (%.0f %.0f %.0f)" % [back[0], back[1], back[2]])
+	var gl: Dictionary = _meet_run("glance", true, 40)
+	_check(int(gl.made.get("glance", 0)) >= 1 and int(gl.made.get("plates", 0)) == 0 and int(gl.made.get("rings", 0)) == 0, "a glance: a scrape, no big piece and no ring (%s)" % str(gl.met))
+	# A body sliding down a face: 27 glances on one building in half a second, then one more after it has let go.
+	var HS := _meet_match("bounce")
+	var hs := VfxHub.new()
+	hs.reset(HS, 12345)
+	var ge = ev.call("building_hit", "glance", null)
+	ge.actor = 0
+	for i in range(HS.buildings.size()):
+		if HS.buildings[i].alive and HS.buildings[i].h >= 1500.0:
+			ge.b = i
+			break
+	ge.side = "front"
+	ge.x = HS.buildings[int(ge.b)].x
+	ge.y = 600.0
+	ge.spd = 3000.0
+	ge.spdOut = 2500.0
+	ge.amount = 1.0
+	ge.tier = 4
+	ge.cls = 2
+	hs.meet.hit(hs, HS, ge, null)
+	var one: int = hs.debris.spawned
+	for i in range(26):
+		hs.debris.step(HS, SimConst.DT)
+		hs.meet.step(HS, SimConst.DT, hs.debris)
+		ge.y -= 8.0
+		hs.meet.hit(hs, HS, ge, null)
+	_check(int(hs.meet.made.get("glance", 0)) == 1 and int(hs.meet.made.get("held", 0)) == 26 and hs.debris.spawned - one <= 6, "27 glances of one body on one building are one burst and a little dust (%d bits first, %d more over 26 ticks)" % [one, hs.debris.spawned - one])
+	for i in range(20):
+		hs.meet.step(HS, SimConst.DT, hs.debris)
+	hs.meet.hit(hs, HS, ge, null)
+	_check(int(hs.meet.made.get("glance", 0)) == 2, "once it has been off the face for a quarter of a second, the next hit bursts again (%s)" % str(hs.meet.made))
+
+	var after_was: bool = ParticleView.after_on
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6, {}, {"horde": false})
+	var tally := VfxGhostTally.new()
+	var a := SimState.FxEvent.new()
+	a.type = "after"
+	a.x = S.fighters[0].x
+	a.y = S.fighters[0].y
+	a.col = S.fighters[0].aura
+	var press := VfxPress.new()
+	var zip := VfxZip.new()
+	ParticleView.after_on = true
+	tally.step(S, [a], press, zip, false, false)
+	var with_on: int = tally.after.size()
+	ParticleView.after_on = false
+	tally.step(S, [a], press, zip, false, false)
+	_check(with_on == 1 and tally.after.is_empty(), "no after-image is counted where Rendering draws none (%d, %d)" % [with_on, tally.after.size()])
+	ParticleView.after_on = after_was

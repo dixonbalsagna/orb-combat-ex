@@ -1,6 +1,6 @@
 {
  "version": 1,
- "_note": "A fallen building's collapse as effects (render/vfx/collapse.gd; docs/vfx/collapse.md). plan: the fall's schedule, shared with Rendering's fall (seconds; heights in world units, a fighter is 75). cap: the most falls, chunks and dust puffs alive; the oldest gives way. chunk: facade pieces breaking off each tier. dust: solid cel discs rolling out at the base as tiers land (grow, hold, shrink; never faded). front_z/front_r_max: a building in front of the fighters' line keeps small dust.",
+ "_note": "A fallen building's collapse as effects (render/vfx/collapse.gd; docs/vfx/collapse.md). plan: the fall's schedule, shared with Rendering's fall (seconds; heights in world units, a fighter is 75). cap: the most falls, chunks and dust puffs alive; the oldest gives way. chunk: facade pieces breaking off each tier. dust: solid cel discs rolling out at the base as tiers land (grow, hold, shrink; never faded). front_z/front_r_max: a building in front of the fighters' line keeps small dust. meet: a sent body meeting a building (render/vfx/meet_hit.gd; docs/vfx/ballistic-building-plan.md), off until enabled; counts are a multiple of a whole burst (count_base x sqrt(ratio) x tier_step a tier, never over count_max so that one burst fits the pool; chain_k for the second tower of a run and on; embed_k for an embed, which has no far side), plates are the big pieces (lengths in world units, a fighter is 75), z_clear how far behind every fighter a piece stays.",
  "plan": {
   "dur_min": 1.5,
   "dur_max": 2.0,
@@ -40,5 +40,31 @@
   "drag": 0.93,
   "front_r_max": 46,
   "front_z": -20
+ },
+ "meet": {
+  "enabled": true,
+  "count_base": 0.4,
+  "count_max": 1.2,
+  "chain_k": 0.65,
+  "chain_floor": 0.3,
+  "embed_k": 2.0,
+  "ratio_min": 0.7,
+  "ratio_max": 2.4,
+  "tier_step": 1.4,
+  "size_step": 1.1,
+  "plates_min": 3,
+  "plates_max": 8,
+  "house_k": 0.4,
+  "low_k": 0.7,
+  "tall_k": 1.0,
+  "plate_len_min": 60,
+  "plate_len_max": 105,
+  "plate_thin": 0.14,
+  "slab_thin": 0.4,
+  "heap_r_w": 0.75,
+  "z_clear": 60,
+  "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15,
+  "crown_every": 0.2,
+  "glance_k": 0.06
  }
 }

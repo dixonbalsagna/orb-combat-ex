@@ -187,6 +187,8 @@ static func _mHead(J: MatchJob) -> void:
 	S.epoch = null   # World's calm-moment turn (world/epoch.gd): a planet match with it on sets it
 	S.bFirst = 0
 	S.ringsOn = false   # two rings: set with the stage (SimRings.setup)
+	S.meetOn = SimMeet.onFor(setup)   # the projectile meeting: data/fight/meet.json, or the setup's "meet" (sim/core/meet.gd); before the world is
+	# made, since with it on the buildings' index takes those across the fighters' line (WorldStructures.inBand)
 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
@@ -302,7 +304,6 @@ static func _mSetupsA(J: MatchJob) -> void:
 	SimKick.setup(S, setup)
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
-	S.meetOn = SimMeet.onFor(setup)   # the projectile meeting: data/fight/meet.json, or the setup's "meet" (sim/core/meet.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
 	J.phase = 4
 

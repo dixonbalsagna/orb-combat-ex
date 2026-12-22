@@ -1,0 +1,107 @@
+Gate (d) and (e), park meet-without-walls. Written 00:11.
+(d): 97 of 97 done, 4 red (d_dir, d_i29, mbd_dwc, d_dwc). (e): 12 of 12 done. ALL FINISHED.
+Trees: mw/mwd park, mb/mbd today (d = Orb's state with the meet row on, walls off). today_X = red job X again on today's tree.
+
+Notes (Simulation):
+- d_i29: an engine crash from low memory (127, no output), not a failed check. Its re-run d_i29r passed (55 checks, 0 failed).
+- d_dir: arrive_check and driver_check did NOT fail a row. The director runner killed them at its backstop (360 s from launch, which counts the wait in line). Run again on their own: d_arrive_check, d_driver_check.
+- d_dir's walls_check and d_dwc: 11 red against today's 9 (mbd_dwc). The 2 extra are W11's "walls off" controls, which leave meet on; Encounter's walls-check-meet.patch fixes them and lands with the park.
+- A whole batch isn't repeated on today's tree; its reds are compared one by one.
+
+d_imp          ok   mwd import | exit 0, 48 s, FAIL 0, script errors 0
+d_ha           ok   mwd horde_check.gd --trial --only=t1,t2,t3,t5,t6,t7,t8,t9,t10,t11,t12,t13 | exit 0, 568 s, FAIL 0, script errors 0
+d_hb           ok   mwd horde_check.gd --trial --only=t14,t15,t16,t17,t18,t19,t20,t21,t22 | exit 0, 651 s, FAIL 0, script errors 0
+d_hc           ok   mwd horde_check.gd --trial --only=t23,t24,t25,t26,t27,t28,t29,t30,t31,t32,t33,t34,t35,t36,t37,t38,t39,t40,t41,t42,t43,t44,t45,t46,t47,t48,t49 | exit 0, 1636 s, FAIL 0, script errors 0
+d_dir          RED  mwd dirchecks --plan=keep,beam,2v2 --jobs=1 | exit 1, 4188 s, FAIL 0, script errors 0
+d_b1           ok   mwd fall_flight_check.gd | exit 0, 1782 s, FAIL 0, script errors 0
+d_b2           ok   mwd fall_flight_check.gd --negative-control | exit 0, 245 s, FAIL 0, script errors 0
+d_b3           ok   mwd horde_build_check.gd | exit 0, 64 s, FAIL 0, script errors 0
+d_b4           ok   mwd horde_build_check.gd --negative-control | exit 0, 57 s, FAIL 0, script errors 0
+d_b5           ok   mwd horde_body_check.gd | exit 0, 74 s, FAIL 0, script errors 0
+d_b6           ok   mwd roof_send_check.gd | exit 0, 399 s, FAIL 0, script errors 0
+d_b7           ok   mwd pack_land_check.gd | exit 0, 180 s, FAIL 0, script errors 0
+d_b8           ok   mwd host_check.gd | exit 0, 145 s, FAIL 0, script errors 0
+d_b9           ok   mwd beam_sound_check.gd | exit 0, 59 s, FAIL 0, script errors 0
+d_b10          ok   mwd brawl_check.gd | exit 0, 26 s, FAIL 0, script errors 0
+d_b11          ok   mwd carry_check.gd | exit 0, 32 s, FAIL 0, script errors 0
+d_b12          ok   mwd moments_check.gd | exit 0, 81 s, FAIL 0, script errors 0
+d_b13          ok   mwd tug_check.gd | exit 0, 34 s, FAIL 0, script errors 0
+d_b14          ok   mwd snap_check.gd | exit 0, 190 s, FAIL 0, script errors 0
+d_c1           ok   mwd coop_check.gd | exit 0, 63 s, FAIL 0, script errors 0
+d_c2           ok   mwd target_frame_check.gd | exit 0, 130 s, FAIL 0, script errors 0
+d_c3           ok   mwd difficulty_check.gd | exit 0, 132 s, FAIL 0, script errors 0
+d_c4           ok   mwd frame_cost_check.gd | exit 0, 109 s, FAIL 0, script errors 0
+d_c5           ok   mwd juggle_check.gd | exit 0, 216 s, FAIL 0, script errors 0
+d_an1          ok   mwd anim_check.gd --parts-selftest | exit 0, 61 s, FAIL 0, script errors 0
+d_an2          ok   mwd anim_check.gd --set=push | exit 0, 1088 s, FAIL 0, script errors 0
+d_d1           ok   mwd grab_charge_check.gd --ci --trial | exit 0, 1770 s, FAIL 0, script errors 0
+d_e1           ok   mwd lan_cards_check.gd | exit 0, 160 s, FAIL 0, script errors 0
+d_e2           ok   mwd lan_cards_check.gd --negative-control | exit 0, 83 s, FAIL 16, script errors 0
+d_e3           ok   mwd effects_check.gd | exit 0, 1357 s, FAIL 0, script errors 0
+d_e4           ok   mwd hud_check.gd | exit 0, 1016 s, FAIL 0, script errors 0
+d_f1           ok   mwd pile_calm_check.gd | exit 0, 1039 s, FAIL 0, script errors 0
+d_f2           ok   mwd determinism.gd | exit 0, 761 s, FAIL 0, script errors 0
+d_i1           ok   mwd agency_input_test.gd | exit 0, 54 s, FAIL 0, script errors 0
+d_i2           ok   mwd aim_test.gd | exit 0, 132 s, FAIL 0, script errors 0
+d_i3           ok   mwd auto_target_manual_test.gd | exit 0, 97 s, FAIL 0, script errors 0
+d_i4           ok   mwd b_no_beam_layouts_test.gd | exit 0, 338 s, FAIL 0, script errors 0
+d_i5           ok   mwd b_no_beam_test.gd | exit 0, 161 s, FAIL 0, script errors 0
+d_i6           ok   mwd beam_aim_test.gd | exit 0, 98 s, FAIL 0, script errors 0
+d_i7           ok   mwd beam_trial_rumble_test.gd | exit 0, 138 s, FAIL 0, script errors 0
+d_i8           ok   mwd brake_grapple_test.gd | exit 0, 60 s, FAIL 0, script errors 0
+d_i9           ok   mwd brake_ready_test.gd | exit 0, 89 s, FAIL 0, script errors 0
+d_i10          ok   mwd charge_lost_test.gd | exit 0, 85 s, FAIL 0, script errors 0
+d_i11          ok   mwd charge_test.gd | exit 0, 41 s, FAIL 0, script errors 0
+d_i12          ok   mwd chord_pick_test.gd | exit 0, 57 s, FAIL 0, script errors 0
+d_i13          ok   mwd dash_handover_test.gd | exit 0, 106 s, FAIL 0, script errors 0
+d_i14          ok   mwd dodge_held_test.gd | exit 0, 23 s, FAIL 0, script errors 0
+d_i15          ok   mwd dpad_test.gd | exit 0, 27 s, FAIL 0, script errors 0
+d_i16          ok   mwd fast_settle_test.gd | exit 0, 37 s, FAIL 0, script errors 0
+d_i17          ok   mwd flight_strike_b_test.gd | exit 0, 25 s, FAIL 0, script errors 0
+d_i18          ok   mwd full_send_haptic_test.gd | exit 0, 47 s, FAIL 0, script errors 0
+d_i19          ok   mwd grab_charge_rumble_test.gd | exit 0, 75 s, FAIL 0, script errors 0
+d_i20          ok   mwd haptics_test.gd | exit 0, 59 s, FAIL 0, script errors 0
+d_i21          ok   mwd hold_toggle_test.gd | exit 0, 142 s, FAIL 0, script errors 0
+d_i22          ok   mwd horde_refusals_test.gd | exit 0, 43 s, FAIL 0, script errors 0
+d_i23          ok   mwd hub_test.gd | exit 0, 94 s, FAIL 0, script errors 0
+d_i24          ok   mwd impact_haptics_test.gd | exit 0, 62 s, FAIL 0, script errors 0
+d_i25          ok   mwd inert_knock_test.gd | exit 0, 68 s, FAIL 0, script errors 0
+d_i26          ok   mwd join_test.gd | exit 0, 59 s, FAIL 0, script errors 0
+d_i27          ok   mwd layout_test.gd | exit 0, 126 s, FAIL 0, script errors 0
+d_i28          ok   mwd left_hand_test.gd | exit 0, 213 s, FAIL 0, script errors 0
+d_i29          RED  mwd mode_test.gd | exit 127, 33 s, FAIL 0, script errors 0
+d_i30          ok   mwd pad_first_press_test.gd | exit 0, 48 s, FAIL 0, script errors 0
+d_i31          ok   mwd pad_return_test.gd | exit 0, 157 s, FAIL 0, script errors 0
+d_i32          ok   mwd params_cache_test.gd | exit 0, 17 s, FAIL 0, script errors 0
+d_i33          ok   mwd press_read_test.gd | exit 0, 220 s, FAIL 0, script errors 0
+d_i34          ok   mwd push_stick_test.gd | exit 0, 219 s, FAIL 0, script errors 0
+d_i35          ok   mwd quick_read_test.gd | exit 0, 57 s, FAIL 0, script errors 0
+d_i36          ok   mwd refusal_cue_test.gd | exit 0, 56 s, FAIL 0, script errors 0
+d_i37          ok   mwd refusals_test.gd | exit 0, 79 s, FAIL 0, script errors 0
+d_i38          ok   mwd remap_test.gd | exit 0, 61 s, FAIL 0, script errors 0
+d_i39          ok   mwd ring_up_test.gd | exit 0, 45 s, FAIL 0, script errors 0
+d_i40          ok   mwd stage_cue_test.gd | exit 0, 49 s, FAIL 0, script errors 0
+d_i41          ok   mwd stage_haptics_test.gd | exit 0, 20 s, FAIL 0, script errors 0
+d_i42          ok   mwd stall_keep_test.gd | exit 0, 26 s, FAIL 0, script errors 0
+d_i43          ok   mwd stance_test.gd | exit 0, 28 s, FAIL 0, script errors 0
+d_i44          ok   mwd stick_feel_test.gd | exit 0, 16 s, FAIL 0, script errors 0
+d_i45          ok   mwd stray_beams_input_test.gd | exit 0, 144 s, FAIL 0, script errors 0
+d_i46          ok   mwd strike_gate_test.gd | exit 0, 22 s, FAIL 0, script errors 0
+d_i47          ok   mwd strike_hub_test.gd | exit 0, 68 s, FAIL 0, script errors 0
+d_i48          ok   mwd strike_read_test.gd | exit 0, 36 s, FAIL 0, script errors 0
+d_i49          ok   mwd struggle_test.gd | exit 0, 131 s, FAIL 0, script errors 0
+d_i50          ok   mwd t1_latency_test.gd | exit 0, 73 s, FAIL 0, script errors 0
+d_i51          ok   mwd take_back_claw_test.gd | exit 0, 53 s, FAIL 0, script errors 0
+d_i52          ok   mwd target_actions_test.gd | exit 0, 38 s, FAIL 0, script errors 0
+d_i53          ok   mwd target_clicks_test.gd | exit 0, 32 s, FAIL 0, script errors 0
+d_i54          ok   mwd target_tap_test.gd | exit 0, 207 s, FAIL 0, script errors 0
+d_i55          ok   mwd touch_full_test.gd | exit 0, 38 s, FAIL 0, script errors 0
+d_i56          ok   mwd touch_glue_test.gd | exit 0, 117 s, FAIL 0, script errors 0
+d_i57          ok   mwd touch_test.gd | exit 0, 53 s, FAIL 0, script errors 0
+d_i58          ok   mwd warn_behind_test.gd | exit 0, 109 s, FAIL 0, script errors 0
+mbd_dwc        RED  mbd walls_check.gd | exit 1, 164 s, FAIL 9, script errors 0
+d_dwc          RED  mwd walls_check.gd | exit 1, 162 s, FAIL 11, script errors 0
+d_i29r         ok   mwd mode_test.gd | exit 0, 285 s, FAIL 0, script errors 0
+mbd_i29        ok   mbd mode_test.gd | exit 0, 46 s, FAIL 0, script errors 0
+d_arrive_check ok   mwd arrive_check.gd | exit 0, 150 s, FAIL 0, script errors 0
+d_driver_check ok   mwd driver_check.gd | exit 0, 117 s, FAIL 0, script errors 0

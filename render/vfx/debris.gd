@@ -53,6 +53,7 @@ var _ember_tick: int = 0        # embers spawned this tick (budget VfxLook.EMBER
 var _ember_alive: int = 0       # embers in the pool (cap VfxLook.EMBER_CAP)
 var _ember_area: float = 0.0    # their drawn area, world units squared (a needle is its length times its width), recounted each step
 var _puff_area: float = 0.0     # the drawn area the puffs in the pool will have at their widest, world units squared, recounted each step
+var z_cap: float = INF          # no bit is made nearer the camera than this (meet_hit.gd: never the camera side of a fighter). INF: no cap
 var z_shift: float = 0.0        # added to every bit's z as it is made: the caller sets it to an event's depth round a handler that places bits with plane constants (water, scorch). 0: nothing changes
 var clear_query: Callable = Callable()   # Rendering's read of what the patch and the opened floors leave visible, (x, y, z) -> 0..1 (docs/vfx/depth.md); invalid: everything is
 var pane: Dictionary = {}       # the facade's pane grid (VfxPanes.grid) while a caller throws glass from one building: window glass starts at a pane, not at a spot on the wall
@@ -80,6 +81,7 @@ var _rs: SimRng               # vfx.shard
 var _rd: SimRng               # vfx.dust
 var quality: int = VfxLook.Q_HIGH
 var reduced: bool = false
+var dull: bool = false          # dust, chunks and big pieces only, no glass, steel or ring (meet_hit.gd: a burst that follows close on a bright one)
 # The Performance level (perf.gd, data/vfx/perf.json): off unless the hub sets `perf`; nothing below is read or changed while it is off.
 var perf: bool = false:
 	set(v):
@@ -268,12 +270,12 @@ static func stays_in(outcome: String) -> bool:
 
 ## The burst-through: in one side, out the other. b: the building {x, w, h, front_z}; the fighter enters at (xi, yi) and
 ## leaves at (xo, yo) travelling along (dx, dy) at speed sp. size: a scale for the bits from the building's size.
-func burst_through(S: SimState, bx: float, w: float, h: float, front_z: float, xi: float, yi: float, xo: float, yo: float, dx: float, dy: float, sp: float, outcome: String, link: int) -> void:
+func burst_through(S: SimState, bx: float, w: float, h: float, front_z: float, xi: float, yi: float, xo: float, yo: float, dx: float, dy: float, sp: float, outcome: String, link: int, mult: float = 1.0, ring_in: bool = true, ring_out: bool = true, size: float = 1.0) -> void:
 	_biome = VfxPalette.biome_key(bx)
 	_tone = 0
 	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
-	var kscale: float = clampf(sqrt(maxf(h, 100.0)) / 40.0, 0.7, 2.4)
-	var heavy: float = 1.0 if outcome == "collapse" else (0.8 if outcome == "heavy" or outcome == "punch" else (0.55 if outcome == "wreck" else 0.3))
+	var kscale: float = clampf(sqrt(maxf(h, 100.0)) / 40.0, 0.7, 2.4) * size
+	var heavy: float = (1.0 if outcome == "collapse" else (0.8 if outcome == "heavy" or outcome == "punch" else (0.55 if outcome == "wreck" else 0.3))) * mult
 	var ux := Vector2(dx, dy).normalized()
 	# In: glass thrown back toward the camera side of the wall, a cone opposite the flight, and a dust puff.
 	var n_in: int = int(round(lerpf(VfxLook.GLASS_IN_MIN, VfxLook.GLASS_IN_MAX, clampf(sp / 12000.0, 0.0, 1.0)) * heavy))
@@ -293,9 +295,45 @@ func burst_through(S: SimState, bx: float, w: float, h: float, front_z: float, x
 			_shard(CHUNK, xo, yo, front_z, ux, sp * 0.3, 0.6, kscale, q, 0.3)
 		_puffs(xo, yo, front_z, 8 + int(10 * heavy), 110.0 * kscale, 320.0 * kscale, q, 1.2)
 	# A ring where the wall gave way.
-	_ring(xi, yi, front_z + 6.0, 30.0 * kscale, 520.0 * kscale, 0.24)
-	if not stays_in(outcome):
+	if ring_in:
+		_ring(xi, yi, front_z + 6.0, 30.0 * kscale, 520.0 * kscale, 0.24)
+	if ring_out and not stays_in(outcome):
 		_ring(xo, yo, front_z + 6.0, 30.0 * kscale, 700.0 * kscale, 0.28)
+
+
+## A sent body through a building (meet_hit.gd): the burst-through with its counts scaled, and its rings only where the caller says.
+func meet_burst(S: SimState, bx: float, w: float, h: float, front_z: float, xi: float, yi: float, xo: float, yo: float, dx: float, dy: float, sp: float, outcome: String, mult: float, ring_in: bool, ring_out: bool, size: float) -> void:
+	burst_through(S, bx, w, h, front_z, xi, yi, xo, yo, dx, dy, sp, outcome, 1, mult, ring_in, ring_out, size)
+
+
+## A knock on a face (a bounce or a stop): chips thrown back along `back` and a little dust at the point.
+func meet_face(S: SimState, x: float, y: float, z: float, back: Vector2, speed: float, chips: int, puffs: int, size: float) -> void:
+	_biome = VfxPalette.biome_key(x)
+	_tone = 0
+	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
+	for k in range(chips):
+		_shard(CHUNK if k % 2 == 0 else TRI, x, y, z, back.normalized(), maxf(speed, 300.0), 0.7, 0.8 * size, q, 0.3)
+	_puffs(x, y, z, puffs, 60.0 * size, 170.0 * size, q, 1.0)
+
+
+## A scrape along a face (a glance): a thin streak of dust and a few chips in the way of travel.
+func meet_scrape(S: SimState, x: float, y: float, z: float, along: Vector2, length: float, speed: float, size: float) -> void:
+	_biome = VfxPalette.biome_key(x)
+	_tone = 0
+	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
+	var u := along.normalized()
+	for k in range(6):
+		var t: float = float(k) / 5.0
+		_puffs(x + u.x * length * t, y + u.y * length * t, z, 1, 30.0 * size, 90.0 * size, q, 0.8)
+	for k in range(5):
+		_shard(CHUNK if k % 2 == 0 else TRI, x, y, z, u, maxf(speed * 0.3, 300.0), 0.25, 0.6 * size, q, 0.3)
+
+
+## n dust puffs at a point, in the ground's own colour there (a plate landing, a breach still shedding).
+func meet_puffs(S: SimState, x: float, y: float, z: float, n: int, s0: float, s1: float) -> void:
+	_biome = VfxPalette.biome_key(x)
+	_tone = 0
+	_puffs(x, y, z, n, s0, s1, VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0), 1.0)
 
 
 ## The tunnel between two hits of a chain: dust and small chips streamed along the segment the fighter flies.
@@ -485,6 +523,8 @@ func _chips(S: SimState, a: Dictionary) -> void:
 
 ## One shard flying out from (x, y) around direction dir with spread `spread` (radians, half angle) at about `speed`.
 func _shard(kind: int, x: float, y: float, z: float, dir: Vector2, speed: float, spread: float, kscale: float, q: float, life_jitter: float) -> void:
+	if dull and (kind == GLASS or kind == TRI or kind == STEEL):
+		return
 	if perf and _far(x):
 		_burn(_rs, 13)       # the same draws a made shard takes (7 for its flight, 5 for the bit, 1 to keep it), so the stream is the one it would have been
 		skipped_far += 1
@@ -503,7 +543,7 @@ func _bit(kind: int, x: float, y: float, z: float, vx: float, vy: float, kscale:
 	b.kind = kind
 	b.x = SimWrap.wrap(x)
 	b.y = y
-	b.z = z
+	b.z = minf(z, z_cap)
 	b.vx = vx
 	b.vy = vy
 	b.rot = _rs.range_(0.0, TAU)
@@ -554,7 +594,7 @@ func _puff_at(x: float, y: float, z: float, vx: float, vy: float, s0: float, s1:
 	b.kind = PUFF
 	b.x = SimWrap.wrap(x)
 	b.y = y
-	b.z = z
+	b.z = minf(z, z_cap)
 	b.vx = vx
 	b.vy = vy
 	b.sx = s0
@@ -573,11 +613,13 @@ func _puff_at(x: float, y: float, z: float, vx: float, vy: float, s0: float, s1:
 
 
 func _ring(x: float, y: float, z: float, r0: float, growth: float, life: float, flat: bool = false) -> void:
+	if dull:
+		return
 	var b := Bit.new()
 	b.kind = RING
 	b.x = SimWrap.wrap(x)
 	b.y = y
-	b.z = z
+	b.z = minf(z, z_cap)
 	b.sx = r0 * 2.0
 	b.sy = r0 * 2.0
 	b.grow = growth * 2.0

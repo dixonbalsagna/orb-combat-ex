@@ -182,6 +182,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			out.append(r.arc); out.append(r.x0); out.append(r.y0); out.append(r.dur)
 			if S.frame != null:
 				out.append(r.ly)
+			if S.meetOn and not S.wallsOn:   # read only there (sim/director/walls.gd): a send meets buildings, a fighter's own move doesn't
+				out.append(1.0 if r.send else 0.0)
 		out.append(_idx(fs, f.launchBy))
 		_obj(out, f.ai, ["t", "atk", "sT", "sOff", "st"])
 		_obj(out, f.lastSeen, ["x", "y"])

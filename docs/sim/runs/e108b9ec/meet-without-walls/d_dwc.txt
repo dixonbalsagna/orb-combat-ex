@@ -1,0 +1,13 @@
+FAIL  W7: the meeting: neither inside the building at a tick's end (0), each over its roof while over it (the lowest 46 and 417, the roof 405)
+FAIL  W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends -450.00 from it) and is never inside (0 ticks)
+FAIL  W10 straight: ends -448.939 short of the face, its way clear, in 30 of its 30 ticks (the same speed: 9.2)
+FAIL  W10 bowed: stops short in 30 ticks, its shorter way clear and its end outside (bow 75 of 75)
+FAIL  W10 spike: stops on the roof (-369.399 over it) in 12 of 12 ticks
+FAIL  W11 walls on, a tier-1 knock's slide: never inside (0 ticks), it reached the face (11.91 short at the nearest)
+FAIL  W11 walls off (the control), the knock's slide: into the building (0 ticks), or World's bump stopped it (false)
+FAIL  W11 walls off (the control), the medium send: into the building (0 ticks)
+FAIL  W12: the drift's cue says 487.50 (the true way 487.50, cut from 488) ending tick 20 (the rush's 20)
+FAIL  W13: the recoil (true) cut to 112.50 of 1.5 bh over 8 of 8 ticks; knocked's distance 112, the reel 8, never inside (0)
+FAIL  W14: the flip (true) lands -45.000 short of the face, in the air for 12 of 12 ticks (RC_AIR 12), never inside (7)
+WALLS: 11 check(s) failed
+gate: bash res://sim/director/tools/walls_check.gd --: no SCRIPT ERROR lines

@@ -1,0 +1,394 @@
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 7f34f2201..a74673127 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -13,17 +13,23 @@ extends SceneTree
+ ## W5: AI duels and a Pile-On run in a town, the walls on: no body inside a standing building at any tick's end (a launched or down body is
+ ##     World's brunt; a pack body while a swing eases it out is the swing's), and no computer body stuck pressing a face for 3 s.
+ ## W6: a body sent by a blow (a point rush) never arcs, and once its rush has ended it is never inside a building at a tick's end.
+-## W7: the meeting after a dare arcs over a building between the two, and neither is ever inside it.
++## The projectile meeting (S.meetOn, data/fight/meet.json, 21 December) changes what a send does at a face: with it off the send is cut short when
++## it's planned (DirWalls.stopShort); with it on it keeps its whole way and meets the face when it gets there (DirWalls._meetSend). So every row
++## about a send (W9 to W14) sets the meeting itself, both ways, and holds each to its own rule; what follows the data's switch is W1 to W6 and W8.
++## W7: the meeting after a dare arcs over a building between the two, and neither is ever inside it (with the projectile meeting off and on:
++##     a dare's meeting is a closing rush, never a send).
+ ## W8: the burst's shove (1,800 a second) into a building is a shove (Combat): it stops at the face, no brunt, no slam, no stagger, no damage. Off
+ ##     (the control): it goes into the building.
+ ## W9: a knock-back's drift at walls.sendLine or faster into a building: World's brunt takes him at it; when no flight reaches it, the
+ ##     drift stops short of its face; under the line (tier 3) it stops short too (W11); with the walls off it is the rush it was.
+ ## W10: a send stops a skin short of the first face (DirWalls.stopShort): a straight one through a building, a bowed one, and a spike down onto a
+-##      roof; the shorter way is clear, at the same speed; the walls off leave it as it was.
++##      roof; the shorter way is clear, at the same speed; the walls off leave it as it was, and so does the projectile meeting on.
+ ## W11: the sends end to end, the walls on and off: a tier-1 knock's slide at a face (DirLaunch.knock), and Pile-On's medium send (DirHorde._fell).
+ ## W12-W14 (Combat's read): a send cut when it is planned shows its true end everywhere. W12 a knock's drift in the air (kind 3): the knockback
+ ##      cue's distance and end tick, knocked's distance. W13 the heavy recoil's slide off the ground: knocked's distance, the reel (RC_BSL), the
+ ##      cue's end. W14 the knock-back's flip in the air: its end, its air time (RC_AIR). (recoilFlip on for W13 and W14: off on main.)
++##      With the projectile meeting on nothing is cut: the cue, the distance and the reel say the way as sent, the body meets the face on it, and
++##      the building_hit cue at the face says where it was really stopped, thrown back or let through.
+ 
+ const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15"]
+ var fails: int = 0
+@@ -56,12 +62,46 @@ func _initialize() -> void:
+ 
+ ## A duel on field planet 7, the walls as asked, both seats players (ai: both the computer's). Pile-On off by name: in Orb's state it is the
+ ## default match, and a computer seat there is an empty one.
+-func _duel(seed: int, walls: bool, ai: bool = false) -> SimState:
++## meet: the projectile meeting, -1 as the data has it, 0 off, 1 on.
++func _duel(seed: int, walls: bool, ai: bool = false, meet: int = -1) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, {"planet": 7, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false})
++	var o := {"planet": 7, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false}
++	if meet >= 0:
++		o["meet"] = meet == 1
++	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, o)
+ 	return S
+ 
+ 
++## A send followed to its end with the projectile meeting on: steps S for n ticks and reads body f's first building_hit ("" none), what tick
++## it came, how far past the face w[1] f ends, and the ticks it ends inside a building after its rush is over and one more tick has passed
++## (the contact, half a body's margin wider than the meeting's body, puts it out on the tick after).
++func _meets(S: SimState, f, w: Array, n: int, pads: int = 2) -> Dictionary:
++	var r := {"hit": "", "b": -1, "tick": -1, "past": 0.0, "inside": 0, "end": -1}
++	var me: int = S.fighters.find(f)
++	var still: int = 0
++	var pad: Array = [SimIntent.new(), SimIntent.new()]
++	while pad.size() < pads:
++		pad.append(null)
++	for t in range(n):
++		SimCore.step(S, pad)
++		for e in S.out.fx:
++			if e.type == "building_hit" and int(e.actor) == me and String(r.hit) == "":
++				r.hit = String(e.text)
++				r.b = int(e.b)
++				r.tick = S.tick
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if f.out:
++			break
++		still = still + 1 if f.rush == null else 0
++		if still == 1:
++			r.end = S.tick
++		if still > 1 and DirWalls.inside(S, f.x, f.y, f.z) != null:
++			r.inside += 1
++		r.past = SimWrap.sdx(float(w[1]), f.x)
++	return r
++
++
+ ## The standing buildings the line meets at depth 0, as [index, near face x, far face x (the body's half width in), roof], the faces in +x
+ ## order, lowest first. The geometry, the walls on or off (the same list both ways: with the walls on World's index takes every one of them).
+ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
+@@ -444,7 +484,12 @@ func _w6() -> void:
+ ## inside it at a tick's end.
+ func _w7() -> void:
+ 	print("-- W7: the meeting after a dare arcs over a building between the two")
+-	var S: SimState = _duel(5, true)
++	for meet in [0, 1]:
++		_w7run(meet)
++
++
++func _w7run(meet: int) -> void:
++	var S: SimState = _duel(5, true, false, meet)
+ 	var list: Array = _across(S, 120.0, 900.0, 380.0)
+ 	if list.is_empty():
+ 		ok(false, "W7: no building across the line")
+@@ -470,7 +515,7 @@ func _w7() -> void:
+ 			if f.rush != null and SimWrap.sdx(float(w[1]), f.x) >= 0.0 and SimWrap.sdx(f.x, float(w[2])) >= 0.0:
+ 				over[k] = minf(float(over[k]), f.y)
+ 	ok(inside == 0 and float(over[0]) >= float(w[3]) and float(over[1]) >= float(w[3]),
+-		"W7: the meeting: neither inside the building at a tick's end (%d), each over its roof while over it (the lowest %.0f and %.0f, the roof %.0f)" % [inside, float(over[0]), float(over[1]), float(w[3])])
++		"W7, the projectile meeting %s: neither inside the building at a tick's end (%d), each over its roof while over it (the lowest %.0f and %.0f, the roof %.0f)" % ["on" if meet == 1 else "off", inside, float(over[0]), float(over[1]), float(w[3])])
+ 	SimCore.dispose(S)
+ 
+ 
+@@ -534,18 +579,41 @@ func _w9() -> void:
+ 	print("-- W9: a knock-back's drift at or over walls.sendLine into a building takes World's brunt there; under the line, or the walls off, it's the rush it was")
+ 	var a: Dictionary = _w9run(4.0, true)
+ 	var b: Dictionary = _w9run(4.0, false)
+-	var c: Dictionary = _w9run(3.0, true)
++	var c: Dictionary = _w9run(3.0, true, false, 0)
+ 	ok(bool(a.found) and int(a.aim) == int(a.b) and String(a.state) == "launched" and not bool(a.rush),
+ 		"W9 tier 4 (%.0f a second, the line %.0f), walls on: the brunt takes him at the building in his way (aimed at %d, the building %d; %s)" % [float(a.sp), float(DirWalls.cfg().sendLine), int(a.aim), int(a.b), String(a.state)])
+ 	ok(bool(b.found) and int(b.aim) < 0 and bool(b.rush), "W9 tier 4, walls off (the control): the rush it was (aimed at %d, a rush %s)" % [int(b.aim), str(b.rush)])
+-	ok(bool(c.found) and int(c.aim) < 0 and bool(c.rush) and int(c.inside) == 0, "W9 tier 3 (%.0f a second, under the line), walls on: no brunt (aimed at %d), a rush (%s) that stops short of the face (it ends %.2f from it), never inside (%d)" % [float(c.sp), int(c.aim), str(c.rush), float(c.gap), int(c.inside)])
+-	var d: Dictionary = _w9run(4.0, true, true)
++	ok(bool(c.found) and int(c.aim) < 0 and bool(c.rush) and float(c.gap) >= 0.0 and float(c.gap) < 1.0 and int(c.inside) == 0, "W9 tier 3 (%.0f a second, under the line), walls on: no brunt (aimed at %d), a rush (%s) that stops short of the face (it ends %.2f from it), never inside (%d)" % [float(c.sp), int(c.aim), str(c.rush), float(c.gap), int(c.inside)])
++	var d: Dictionary = _w9run(4.0, true, true, 0)
+ 	ok(bool(d.found) and int(d.aim) < 0 and bool(d.rush) and float(d.gap) >= 0.0 and float(d.gap) < 1.0 and int(d.inside) == 0,
+ 		"W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends %.2f from it) and is never inside (%d ticks)" % [float(d.gap), int(d.inside)])
++	for row in [[3.0, false, "tier 3"], [4.0, true, "tier 4, no flight reaching"]]:   # the meeting on: the drift keeps its whole way and meets that building
++		var m: Dictionary = _w9run(float(row[0]), true, bool(row[1]), 1)
++		ok(bool(m.found) and int(m.aim) < 0 and bool(m.rush) and float(m.gap) < 0.0 and _met(m.meets, int(m.b)),
++			"W9 %s, walls on, the projectile meeting on: no brunt (aimed at %d), its whole way kept (it was sent %.0f past the face), and %s" % [String(row[2]), int(m.aim), -float(m.gap), _metSaid(m.meets)])
+ 
+ 
+-func _w9run(tier: float, walls: bool, noPlan: bool = false) -> Dictionary:
+-	var S: SimState = _duel(5, walls)
++## A send met building b's face (_meets) and went where the meeting's word says: past the face only through it, else on this side (a body's half
++## width in at most: the meeting's own face is a little inside the contact's), and never left inside a building.
++func _met(m: Dictionary, b: int) -> bool:
++	if int(m.b) != b or int(m.inside) != 0:
++		return false
++	match String(m.hit):
++		"through":
++			return float(m.past) > 0.0
++		"bounce", "embed", "stop", "glance":
++			return float(m.past) < SimDepth.rx
++	return false
++
++
++func _metSaid(m: Dictionary) -> String:
++	if String(m.hit) == "":
++		return "it met nothing; it ended %.0f past the face, inside a building %d ticks" % [float(m.past), int(m.inside)]
++	return "it met building %d (%s) at tick %d and ended %.0f %s the face, inside a building %d ticks" % [int(m.b), String(m.hit), int(m.tick), absf(float(m.past)), "past" if float(m.past) > 0.0 else "before", int(m.inside)]
++
++
++func _w9run(tier: float, walls: bool, noPlan: bool = false, meet: int = -1) -> Dictionary:
++	var S: SimState = _duel(5, walls, false, meet)
+ 	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0}
+ 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-150.0, 200.0], [-260.0, 200.0]])
+ 	if w.is_empty():
+@@ -575,6 +643,10 @@ func _w9run(tier: float, walls: bool, noPlan: bool = false) -> Dictionary:
+ 	if D.rush != null:
+ 		r.gap = SimWrap.sdx(D.rush.px, float(w[1]))   # the rush's end short of the face (the face counts the body's half width)
+ 	var b = S.buildings[int(w[0])]
++	if meet == 1:
++		r["meets"] = _meets(S, D, w, 40)
++		SimCore.dispose(S)
++		return r
+ 	for t in range(40):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+ 		S.out.fx.clear()
+@@ -588,7 +660,7 @@ func _w9run(tier: float, walls: bool, noPlan: bool = false) -> Dictionary:
+ ## W10: DirWalls.stopShort on rushes made here, against the lowest building across the line.
+ func _w10() -> void:
+ 	print("-- W10: a send stops a skin short of the first face: straight, bowed, and a spike onto a roof")
+-	var S: SimState = _duel(5, true)
++	var S: SimState = _duel(5, true, false, 0)
+ 	var list: Array = _across(S, 150.0, 900.0, 900.0)
+ 	if list.is_empty():
+ 		ok(false, "W10: no building across the line")
+@@ -639,6 +711,39 @@ func _w10() -> void:
+ 	var px0: float = r2.px
+ 	ok(DirWalls.stopShort(S2, f2, r2, 30.0) == 30.0 and r2.px == px0, "W10 walls off: the rush as it was")
+ 	SimCore.dispose(S2)
++	# (e) the walls on and the projectile meeting on: all three as they were, and a bowed one flown meets the face (W15 flies the straight one and the spike)
++	var S3: SimState = _duel(5, true, false, 1)
++	var f3 = S3.fighters[0]
++	_ground(S3, S3.fighters[1], float(w[2]) + 3000.0)
++	_ground(S3, f3, float(w[1]) - 200.0)
++	f3.y = gy + (float(w[3]) - gy) / 3.0
++	var kept: bool = true
++	for bow in [0.0, DirInterrupt.BH]:
++		var r3 := SimState.Rush.new()
++		r3.px = SimWrap.wrap(float(w[2]) + 200.0)
++		r3.py = f3.y
++		r3.arc = bow
++		var px3: float = r3.px
++		kept = kept and DirWalls.stopShort(S3, f3, r3, 30.0) == 30.0 and r3.px == px3 and r3.arc == bow
++		if bow != 0.0:
++			r3.end = S3.T + 30.0 * SimConst.DT
++			f3.rush = r3
++			f3.state = "hit"
++	var rs3 := SimState.Rush.new()
++	rs3.px = mid
++	rs3.py = WorldTerrain.groundY(S3, mid, 0.0)
++	var spiked: float = rs3.py
++	var fx3: float = f3.x
++	var fy3: float = f3.y
++	f3.x = mid
++	f3.y = float(w[3]) + 300.0
++	kept = kept and DirWalls.stopShort(S3, f3, rs3, 12.0) == 12.0 and rs3.py == spiked
++	f3.x = fx3
++	f3.y = fy3
++	ok(kept, "W10 the projectile meeting on: a straight send, a bowed one and a spike keep their whole way")
++	var m3: Dictionary = _meets(S3, f3, w, 50)
++	ok(_met(m3, int(w[0])), "W10 the projectile meeting on: the bowed one flown: %s" % _metSaid(m3))
++	SimCore.dispose(S3)
+ 	SimCore.dispose(S)
+ 
+ 
+@@ -647,21 +752,25 @@ func _w10() -> void:
+ func _w11() -> void:
+ 	print("-- W11: the sends end to end: a knock's slide and Pile-On's medium send stop at a face")
+ 	for walls in [true, false]:
+-		var k: Dictionary = _w11knock(walls)
+-		var h: Dictionary = _w11send(walls)
++		var k: Dictionary = _w11knock(walls, 0)
++		var h: Dictionary = _w11send(walls, 0)
+ 		if walls:
+ 			ok(bool(k.found) and int(k.inside) == 0 and float(k.near) < 2.0,
+ 				"W11 walls on, a tier-1 knock's slide: never inside (%d ticks), it reached the face (%.2f short at the nearest)" % [int(k.inside), float(k.near)])
+-			ok(bool(h.found) and int(h.inside) == 0 and bool(h.sent),
++			ok(bool(h.found) and int(h.inside) == 0 and bool(h.sent) and float(h.gap) >= 0.0 and float(h.gap) < 1.0,
+ 				"W11 walls on, Pile-On's medium send: never inside before it went away (%d ticks; sent %s, %.2f short of the face at its end)" % [int(h.inside), str(h.sent), float(h.gap)])
+ 		else:
+ 			ok(bool(k.found) and (int(k.inside) > 0 or bool(k.bump)), "W11 walls off (the control), the knock's slide: into the building (%d ticks), or World's bump stopped it (%s)" % [int(k.inside), str(k.bump)])
+ 			ok(bool(h.found) and int(h.inside) > 0, "W11 walls off (the control), the medium send: into the building (%d ticks)" % int(h.inside))
++	var km: Dictionary = _w11knock(true, 1)
++	ok(bool(km.found) and _met(km.meets, int(km.b)), "W11 walls on, the projectile meeting on, a tier-1 knock's slide: %s" % _metSaid(km.meets))
++	var hm: Dictionary = _w11send(true, 1)
++	ok(bool(hm.found) and bool(hm.sent) and _met(hm.meets, int(hm.b)), "W11 walls on, the projectile meeting on, Pile-On's medium send: %s" % _metSaid(hm.meets))
+ 
+ 
+-func _w11knock(walls: bool) -> Dictionary:
+-	var S: SimState = _duel(5, walls)
+-	var r := {"found": false, "inside": 0, "near": INF, "bump": false}
++func _w11knock(walls: bool, meet: int) -> Dictionary:
++	var S: SimState = _duel(5, walls, false, meet)
++	var r := {"found": false, "inside": 0, "near": INF, "bump": false, "b": -1, "meets": {"hit": "", "past": 0.0, "inside": 0}}
+ 	var w: Array = _pick(S, _across(S, 150.0, 900.0, 900.0), [[-120.0, 0.0], [-230.0, 0.0]])
+ 	if w.is_empty():
+ 		SimCore.dispose(S)
+@@ -679,6 +788,11 @@ func _w11knock(walls: bool) -> Dictionary:
+ 	DirLaunch.knock(S, A, D)
+ 	DirLaunch.setWallForce(-1)
+ 	r.bump = DirInterrupt.gi(D, DirInterrupt.BUMP_AT) > 0
++	r.b = int(w[0])
++	if meet == 1:
++		r.meets = _meets(S, D, w, 40)
++		SimCore.dispose(S)
++		return r
+ 	for t in range(40):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+ 		S.out.fx.clear()
+@@ -690,10 +804,10 @@ func _w11knock(walls: bool) -> Dictionary:
+ 	return r
+ 
+ 
+-func _w11send(walls: bool) -> Dictionary:
++func _w11send(walls: bool, meet: int) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": walls, "hordeFlight": false})
+-	var r := {"found": false, "inside": 0, "sent": false, "gap": -1.0}
++	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": walls, "meet": meet == 1, "hordeFlight": false})
++	var r := {"found": false, "inside": 0, "sent": false, "gap": -1.0, "b": -1, "meets": {"hit": "", "past": 0.0, "inside": 0}}
+ 	var M = null
+ 	for t in range(1200):   # the first wave's bodies in the crowd (felling one before then clears an empty wave)
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+@@ -720,6 +834,11 @@ func _w11send(walls: bool) -> Dictionary:
+ 	r.sent = M.rush != null
+ 	if M.rush != null:
+ 		r.gap = SimWrap.sdx(M.rush.px, float(w[1]))
++	r.b = int(w[0])
++	if meet == 1:
++		r.meets = _meets(S, M, w, 12, 5)
++		SimCore.dispose(S)
++		return r
+ 	for t in range(12):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+ 		S.out.fx.clear()
+@@ -735,7 +854,12 @@ func _w11send(walls: bool) -> Dictionary:
+ ## W12: seat 1 in the air 60 short of a building's face, knocked back toward it at tier 3 (a drift, under the line).
+ func _w12() -> void:
+ 	print("-- W12: a knock's drift in the air cut short: its cue, its windows and its distance see the true end")
+-	var S: SimState = _duel(5, true)
++	for meet in [0, 1]:
++		_w12run(meet)
++
++
++func _w12run(meet: int) -> void:
++	var S: SimState = _duel(5, true, false, meet)
+ 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-60.0, 200.0], [-170.0, 200.0]])
+ 	if w.is_empty():
+ 		ok(false, "W12: no staging")
+@@ -758,17 +882,25 @@ func _w12() -> void:
+ 			cue = e
+ 	var trueD: float = absf(SimWrap.sdx(D.x, D.rush.px)) if D.rush != null else -1.0
+ 	var endT: int = int(round((D.rush.end - S.T) / SimConst.DT)) + S.tick if D.rush != null else -1
++	if meet == 1:
++		var full: float = float(DirLaunch.data().knockBack.distBh[2]) * DirLaunch.BH
++		var said: bool = cue != null and String(cue.kind) == "drift" and absf(float(cue.amount) - full) < 0.01 and int(cue.n) == endT
++		var m: Dictionary = _meets(S, D, w, 40)
++		ok(said and _met(m, int(w[0])) and int(m.tick) <= endT and int(m.end) <= endT,
++			"W12, the projectile meeting on: the cue says the drift as sent (%.0f of %.0f, ending tick %d); %s, its rush over by tick %d" % [float(cue.amount) if cue != null else -1.0, full, endT, _metSaid(m), int(m.end)])
++		SimCore.dispose(S)
++		return
+ 	ok(D.rush != null and cue != null and String(cue.kind) == "drift" and absf(float(cue.amount) - trueD) < 0.01 and int(cue.n) == endT and trueD < 61.0,
+ 		"W12: the drift's cue says %.2f (the true way %.2f, cut from %.0f) ending tick %d (the rush's %d)" % [float(cue.amount) if cue != null else -1.0, trueD, float(DirLaunch.data().knockBack.distBh[2]) * DirLaunch.BH, int(cue.n) if cue != null else -1, endT])
+ 	SimCore.dispose(S)
+ 
+ 
+ ## A duel with the recoil flips on (off on main and in Orb's state: the rows turn them on as their own setup, before the match sizes them).
+-func _recoilDuel(seed: int) -> SimState:
++func _recoilDuel(seed: int, meet: int) -> SimState:
+ 	var c: Dictionary = DirRecoil.cfg()
+ 	var was: bool = bool(c.get("enabled", false))
+ 	c["enabled"] = true
+-	var S: SimState = _duel(seed, true)
++	var S: SimState = _duel(seed, true, false, meet)
+ 	c["enabled"] = was
+ 	return S
+ 
+@@ -776,9 +908,14 @@ func _recoilDuel(seed: int) -> SimState:
+ ## W13: the heavy recoil's slide (DirRecoil.heavyRecoil) of seat 1 in the air, 40 short of a face, 1.5 bh due.
+ func _w13() -> void:
+ 	print("-- W13: the heavy recoil's slide off the ground cut short: knocked's distance, the reel and the cue see the true end")
++	for meet in [0, 1]:
++		_w13run(meet)
++
++
++func _w13run(meet: int) -> void:
+ 	var c: Dictionary = DirRecoil.cfg()
+ 	var was: bool = bool(c.get("enabled", false))
+-	var S: SimState = _recoilDuel(5)
++	var S: SimState = _recoilDuel(5, meet)
+ 	c["enabled"] = true
+ 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-40.0, 200.0], [-150.0, 200.0]])
+ 	if w.is_empty():
+@@ -803,6 +940,13 @@ func _w13() -> void:
+ 	var dist: int = DirRecoil._g(o, DirRecoil.RC_DIST)
+ 	var bsl: int = DirRecoil._g(o, DirRecoil.RC_BSL)
+ 	var inside: int = 0
++	if meet == 1:
++		var m: Dictionary = _meets(S, o, w, 30)
++		c["enabled"] = was
++		ok(took and absf(trueD - 1.5 * DirInterrupt.BH) < 0.01 and dist == int(trueD) and bsl == ticks and _met(m, int(w[0])) and int(m.end) >= 0,
++			"W13, the projectile meeting on: the recoil (%s) keeps its 1.5 bh (%.1f, knocked's distance %d) and its %d ticks (the reel %d); %s" % [str(took), trueD, dist, ticks, bsl, _metSaid(m)])
++		SimCore.dispose(S)
++		return
+ 	for t in range(30):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+ 		S.out.fx.clear()
+@@ -818,9 +962,14 @@ func _w13() -> void:
+ ## W14: the knock-back's flip (DirRecoil._flip) in the air, out of a drift cut at a face: it lands a skin short of it.
+ func _w14() -> void:
+ 	print("-- W14: the knock-back's flip in the air cut short: its end and its air time see the true end")
++	for meet in [0, 1]:
++		_w14run(meet)
++
++
++func _w14run(meet: int) -> void:
+ 	var c: Dictionary = DirRecoil.cfg()
+ 	var was: bool = bool(c.get("enabled", false))
+-	var S: SimState = _recoilDuel(5)
++	var S: SimState = _recoilDuel(5, meet)
+ 	c["enabled"] = true
+ 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-30.0, 200.0], [-140.0, 200.0]])
+ 	if w.is_empty():
+@@ -845,6 +994,13 @@ func _w14() -> void:
+ 	var air: int = DirRecoil._g(D, DirRecoil.RC_AIR)
+ 	var ticks: int = int(round((D.rush.end - S.T) / SimConst.DT)) if D.rush != null else -1
+ 	var inside: int = 0
++	if meet == 1:
++		var m: Dictionary = _meets(S, D, w, 30)
++		c["enabled"] = was
++		ok(flipped and gap < 0.0 and air == ticks and ticks == int(c.flipTicks) and _met(m, int(w[0])),
++			"W14, the projectile meeting on: the flip (%s) keeps its whole way (sent %.0f past the face) and its %d ticks in the air (RC_AIR %d); %s" % [str(flipped), -gap, ticks, air, _metSaid(m)])
++		SimCore.dispose(S)
++		return
+ 	for t in range(30):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+ 		S.out.fx.clear()
+diff --git a/sim/director/walls.gd b/sim/director/walls.gd
+index 58a8da834..3698dd600 100644
+--- a/sim/director/walls.gd
++++ b/sim/director/walls.gd
+@@ -34,7 +34,7 @@ static func tick(S: SimState) -> void:
+ 		if S.hordeOn and f.out:
+ 			continue
+ 		if f.rush != null:
+-			if S.meetOn and (S.wallsOn or f.rush.send) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before)
++			if S.meetOn and (f.rush.send or (S.wallsOn and not closing(S, f))) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before; a closing rush, the meeting after a dare, is never a send: it arcs)
+ 				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
+ 			if S.wallsOn and closing(S, f):
+ 				_over(S, f)

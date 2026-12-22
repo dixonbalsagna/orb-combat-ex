@@ -1659,6 +1659,54 @@
       }
     },
     {
+      "id": "wall-body-share",
+      "schema": "anim-wall-body.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/wall_body.json",
+          "set": {
+            "/turn/embed": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/turn/embed"
+      }
+    },
+    {
+      "id": "wall-body-ramp",
+      "schema": "anim-wall-body.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/wall_body.json",
+          "set": {
+            "/embed/peel_ticks": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/embed/peel_ticks"
+      }
+    },
+    {
+      "id": "wall-body-pose",
+      "schema": "anim-wall-body.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/wall_body.json",
+          "set": {
+            "/poses/brace": "br.tuck"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/poses/brace"
+      }
+    },
+    {
       "id": "styles-tempo-name",
       "schema": "combat-styles.schema.json",
       "mutate": [

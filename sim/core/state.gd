@@ -1416,6 +1416,8 @@ class Rush:
 	var lm: float = 0.0      # ... its centre's height over the target's feet, where it ends
 	var lu: float = 0.0      # ... the share of the path that comes straight to the circle
 	var ls: float = 0.0      # ... the target's side he started on: 1 on his +x, -1 on his -x
+	var send: bool = false   # a blow's send (a knock-back, a pop, a spike, a throw apart, a recoil, a shove, the pack's fall and knock): with the
+	                         # walls off only a send meets buildings (the meeting, sim/director/walls.gd). Hashed only with the meet on and the walls off
 
 
 class AiState:

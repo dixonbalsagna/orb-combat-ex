@@ -1,0 +1,26 @@
+godot-run: waiting for a place: 1st in line (10 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+ok    the meet on by the setup
+  strengths: a house 1.00, a low tower 5.00, a tall tower 15.00
+ok    a shallow hit glances, along at 0.7, not back off the face under the floor (glance, away 0.0)
+ok    ... and back at 0.4 above it (glance, away 400.0)
+FAIL  head-on with 1.44 times the strength, through at the speed the rest carries (bounce, x0.0000)
+FAIL  a house at 1,500 is gone through: houses never embed (bounce, energy 0.00)
+FAIL  a tall tower at 0.75 of its strength, 3019 into the face, embeds and holds 0.00 s (bounce)
+FAIL  a low tower: both conditions decide its embed (0.6 at 1559: bounce; 0.55 at 1492: bounce)
+ok    under half the strength it bounces, back at 0.4 (bounce, away 600.0)
+ok    under a fighter's floor of 900 it stops (stop)
+FAIL  an embed hurts 2 x the speed into the face x 0.012 (36.22, want 72.45)
+ok    ... and the building keeps what it took (taken 0.00 to 9.45)
+FAIL  one building_hit event with its fields (outcome, k, class, hold, side, building, ratio)
+FAIL  a repeat embed goes through: what the first took weakens it (bounce, then bounce)
+FAIL  a crash through hurts 2 HP a unit of strength (20.91 against 3.70), and starts a run (0)
+FAIL  walls off, meet on: the index holds the 15 buildings across the line (0)
+FAIL  walls off: a juggled body at 1,200 meets a building across the line ([])
+FAIL  walls off: a launched body along the line meets it ([])
+FAIL  walls off: a knocked player meets it ([])
+meet_check negative control PASS: unbreakable buildings made 8 checks fail, the blinded walls-off rows 4
+WARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

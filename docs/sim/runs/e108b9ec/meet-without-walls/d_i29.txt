@@ -1,0 +1,4 @@
+godot-run: waiting for a place: 1st in line (10 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+gate: bash res://sim/input/test/mode_test.gd --: no SCRIPT ERROR lines

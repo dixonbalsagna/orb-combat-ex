@@ -1,0 +1,20 @@
+godot-run: waiting for a place: 1st in line (10 of 10 running; class gate). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+  the site: building 2628, 511 tall, the line meets it from -123 to 123 of its x
+FAIL  a step into a face stops a skin short of it, its speed into the face gone (30.010 off, vx 600.0)
+FAIL  a step up a wall slides up it past the roof (40.000 off the face, 60.00 over the roof)
+FAIL  a step down onto a roof stands on it (-40.000 off the roof, vy -300.0)
+FAIL  a body inside a building leaves by the nearest clear way (moved false, now 0 along, 0 up)
+ok    a building beside the line (461 off it) isn't met (moved false)
+  differs: planet 7 case 0 px 45235.8 deg 167.60 way -1: 167.5962 against the whole walk's 44.6923
+  differs: planet 7 case 2 px 69784.0 deg 78.81 way -1: 78.8064 against the whole walk's 12.8290
+  differs: planet 7 case 6 px 100445.3 deg 151.41 way -1: 151.4130 against the whole walk's 13.9459
+  differs: planet 12 case 0 px 18801.7 deg 74.86 way -1: 74.8554 against the whole walk's 1.0397
+  differs: planet 12 case 1 px 90420.7 deg 115.91 way -1: 115.9119 against the whole walk's 12.8791
+  differs: planet 12 case 2 px 23824.0 deg 117.57 way 1: 117.5667 against the whole walk's 29.8815
+FAIL  the swing's sweep with its reach taken away must differ from the whole walk (49 of 120 differ)
+walls_check negative control PASS: the blind contact made 4 checks fail, the blind sweep 1
+WARNING: 10 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)
+gate: bash -- --negative-control: no SCRIPT ERROR lines

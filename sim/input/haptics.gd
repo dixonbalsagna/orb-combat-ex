@@ -92,6 +92,53 @@ const DEFAULTS: Dictionary = {
 		"handheld": [{"at": 0, "ms": 45}, {"at": 90, "ms": 40}],
 		"gapMs": 600,
 	},
+	# A sent body meets a building's face (sim/core/meet.gd's building_hit; docs/controls/meet-rumble.md). Four for the one who IS the body, four for the one who sent it: the same rhythm,
+	# the sender's at about half the weight and on the low motor only. Through: a crash, then the roll of going on. Embed: the heaviest, one long slam that stops dead. Bounce: a knock and its
+	# echo. Stop: one dull thud. The body's kinds `override` the slot gap (the body's own impact beats the building_break of the same tick); the sender's never do (a hit they take comes first).
+	"meet_through": {
+		"pad": [{"at": 0, "weak": 0.2, "strong": 0.85, "ms": 40}, {"at": 55, "weak": 0.0, "strong": 0.5, "ms": 50}],
+		"handheld": [{"at": 0, "ms": 34}, {"at": 55, "ms": 22}],
+		"gapMs": 220,
+		"overrides": true,
+	},
+	"meet_embed": {
+		"pad": [{"at": 0, "weak": 0.25, "strong": 1.0, "ms": 110}],
+		"handheld": [{"at": 0, "ms": 75}],
+		"gapMs": 300,
+		"overrides": true,
+	},
+	"meet_bounce": {
+		"pad": [{"at": 0, "weak": 0.15, "strong": 0.75, "ms": 35}, {"at": 90, "weak": 0.0, "strong": 0.4, "ms": 30}],
+		"handheld": [{"at": 0, "ms": 30}, {"at": 90, "ms": 16}],
+		"gapMs": 220,
+		"overrides": true,
+	},
+	"meet_stop": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.55, "ms": 55}],
+		"handheld": [{"at": 0, "ms": 37}],
+		"gapMs": 220,
+		"overrides": true,
+	},
+	"sent_through": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.45, "ms": 30}, {"at": 55, "weak": 0.0, "strong": 0.25, "ms": 35}],
+		"handheld": [{"at": 0, "ms": 16}, {"at": 55, "ms": 11}],
+		"gapMs": 220,
+	},
+	"sent_embed": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.55, "ms": 80}],
+		"handheld": [{"at": 0, "ms": 43}],
+		"gapMs": 300,
+	},
+	"sent_bounce": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.38, "ms": 25}, {"at": 90, "weak": 0.0, "strong": 0.2, "ms": 25}],
+		"handheld": [{"at": 0, "ms": 15}, {"at": 90, "ms": 9}],
+		"gapMs": 220,
+	},
+	"sent_stop": {
+		"pad": [{"at": 0, "weak": 0.0, "strong": 0.28, "ms": 45}],
+		"handheld": [{"at": 0, "ms": 25}],
+		"gapMs": 220,
+	},
 	# A rival's stick strike has started (pitch 3), on the defender's pad: two light taps for a blow from above or toward, one low knock for below or away.
 	"incoming_high": {
 		"pad": [{"at": 0, "weak": 0.55, "strong": 0.12, "ms": 20}, {"at": 45, "weak": 0.3, "strong": 0.1, "ms": 20}],
@@ -427,6 +474,31 @@ const BLOW_STRENGTH: Dictionary = {"light": 0.3, "medium": 0.6, "heavy": 1.0, "b
 const LAND_SPEED_REF: float = 1400.0
 const LAUNCH_SPEED_REF: float = 1500.0
 const BUILDING_H_REF: float = 300.0
+const MEET_SPEED_REF: float = 2500.0   # building_hit (the meet): a body coming in this fast or faster is felt whole
+const MEET_KINDS: Dictionary = {"through": ["meet_through", "sent_through", 1.0], "embed": ["meet_embed", "sent_embed", 1.0], "bounce": ["meet_bounce", "sent_bounce", 1.0],
+	"stop": ["meet_stop", "sent_stop", 1.0], "glance": ["meet_bounce", "sent_bounce", 0.5]}   # outcome -> the body's kind, the sender's, a weight (a glance is a lighter bounce)
+
+
+const MEET_LET_GO_TICKS: int = 15   # a quarter second: a body on a building's face can send building_hit tick after tick (a slide); it is felt once, and again only after it has let go this long
+static var _meet_last: Dictionary = {}   # "body:building" -> the tick of its last meeting. Presentation only, never read by the sim
+static var _meet_newest: int = 0         # the latest tick seen: an earlier one means the ticks started again (a new match)
+
+
+static func reset_meet_state() -> void:
+	_meet_last.clear()
+	_meet_newest = 0
+
+
+## True when this building_hit starts a contact of its body and building, not one going on. Every hit is remembered, so a long slide stays one.
+static func _new_meet(e) -> bool:
+	var t: int = int(e.tick)
+	if t < _meet_newest:
+		_meet_last.clear()
+	_meet_newest = t
+	var key: String = "%d:%d" % [int(e.actor), int(e.b)]
+	var since: int = t - int(_meet_last.get(key, t - MEET_LET_GO_TICKS))
+	_meet_last[key] = t
+	return since >= MEET_LET_GO_TICKS
 
 
 ## The rumble for one sim event, read from the event itself (an SimState.FxEvent; docs/controls/impact-haptics.md). Orb's 2026-10-05 picks that were missing:
@@ -436,6 +508,9 @@ const BUILDING_H_REF: float = 300.0
 ##   launch      actor = the one sent, target = the launcher (the launcher's own cue is UI's launcher_open)  -> launch_felt on the sent one, scaled by speed
 ##   land        actor = the one touching down, spd      -> landing_thud, scaled by the speed
 ##   building_fall  (no fighter)                         -> building_break on both pads, scaled by the height
+##   building_hit   actor = the body, owner = its sender, text = through, embed, bounce, stop or glance (only the meet sends a text: with it off, nothing)
+##                  -> meet_* on the body's pad and sent_* on the sender's, scaled by the speed it came in at (at least half); a slot over 1 has no pad, an owner of -1 is nobody's.
+##                  One shake per body and building until it has let go for MEET_LET_GO_TICKS (_new_meet: the last tick of each contact is remembered)
 ## [] for any other event, and for all of them with switches.hapticImpact off (the one exception is the cue stick_stage, below, behind its own switch). Reads only the event (stage_event_requests keeps the last stage each pad was told).
 static func event_requests(e) -> Array:
 	if String(e.type) == "cue" and String(e.kind) == "stick_stage":
@@ -479,6 +554,19 @@ static func event_requests(e) -> Array:
 			if l < 0 or l > 1:
 				return []
 			return [{"slot": l, "kind": "landing_thud", "scale": clampf(float(e.spd) / LAND_SPEED_REF, 0.25, 1.0)}]
+		"building_hit":
+			var mk: Array = MEET_KINDS.get(String(e.text), [])
+			if mk.is_empty() or not _new_meet(e):
+				return []
+			var ms: float = clampf(float(e.spd) / MEET_SPEED_REF, 0.5, 1.0) * float(mk[2])
+			var body: int = int(e.actor)
+			var sender: int = int(e.owner)
+			var felt: Array = []
+			if body >= 0 and body <= 1:
+				felt.append({"slot": body, "kind": mk[0], "scale": ms})
+			if sender >= 0 and sender <= 1 and sender != body:
+				felt.append({"slot": sender, "kind": mk[1], "scale": ms})
+			return felt
 		"building_fall":
 			var sc: float = clampf(float(e.depth) / BUILDING_H_REF, 0.3, 1.0)
 			return [{"slot": 0, "kind": "building_break", "scale": sc}, {"slot": 1, "kind": "building_break", "scale": sc}]

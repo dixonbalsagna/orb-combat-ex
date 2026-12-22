@@ -6176,6 +6176,294 @@ func _test_air_recover() -> void:
 	print("air recovery: %s" % " | ".join(seen))
 
 
+## A body meets a building (docs/animation/wall-body.md), on the real sim with the projectile meeting on: one body sent at a building for each outcome, drawn with the layer and without.
+func _wb_run(o: Dictionary) -> Dictionary:
+	var pile: bool = bool(o.get("pile", false))   # a Pile-On: the pack is in the match
+	_sm(7 if pile else 1, {"p1": false, "p2": false}, {"horde": true, "juggle": true} if pile else null)
+	for i in range(200 if pile else 10):
+		main.frame(DT)
+	var S: SimState = main.host.S
+	RenderAnim._fighters.clear()
+	S.meetOn = bool(o.get("meet", true))
+	S.wallsOn = false   # the next copy's pairing: the meeting on, solid walls off
+	RenderAnim.wall_body = bool(o.get("on", true))
+	var lim: float = float(WorldBrunt.cfg().powerLowTowerMaxH)
+	var b = null
+	for x in S.buildings:
+		var house: bool = WorldBrunt.isHouse(x)
+		var kind: String = String(o.b)
+		if x.alive and int(x.row) == 1 and ((kind == "house" and house) or (kind == "low" and not house and x.h < lim and x.floors >= WorldBrunt.FLOORS_MIN) or (kind == "tall" and not house and x.h >= lim)):
+			b = x
+			break
+	var res := {"ok": b != null, "hit": -1, "kind": "", "behind": false, "w": [], "brace": [], "ang": [], "pose": [], "viol": 0, "nan": 0, "hits": 0, "fh": [], "roofs": 0}
+	if b == null:
+		RenderAnim.wall_body = true
+		return res
+	var f = S.fighters[0]
+	var how: String = String(o.get("how", "launch"))
+	if how == "juggle":   # a broken pack body, sent by the juggle
+		f = null
+		for k in range(2, S.fighters.size()):
+			var g = S.fighters[k]
+			if not g.out and g.hd != null and g.hd.kind != 0 and (g.hd.phase == 1 or g.hd.phase == 2):
+				f = g
+				break
+		if f == null:
+			res.ok = false
+			RenderAnim.wall_body = true
+			return res
+	f.hp = 1.0e9
+	f.state = "launched"
+	f.stateT = 0.0
+	f.launchT = 1.0
+	f.launchPower = 1.0
+	f.launchBy = S.fighters[1]
+	f.aimB = -1
+	f.stunTicks = 0
+	f.wallZ = 0
+	f.slide = 0.0
+	f.splashed = PackedInt32Array()
+	f.flightHits = 0
+	f.x = SimWrap.wrap(b.x - 0.5 * b.w - float(o.get("from", 80.0)))
+	f.y = WorldStructures.baseY(S, b) + float(o.k) * float(b.h)
+	f.z = b.z
+	f.vx = float(o.vx)
+	f.vy = float(o.vy)
+	f.spin = 7.0
+	f.rot = 0.0
+	f.face = float(o.get("face", -1.0))
+	S.fighters[1].x = SimWrap.wrap(f.x - 900.0)
+	if how == "juggle" and not SimJuggle.send(S, f, float(o.vx), float(o.vy), 0.0, {"by": S.fighters[0]}):
+		res.ok = false
+		RenderAnim.wall_body = true
+		return res
+	if how == "dash" or how == "send":   # a rush through where the building stands: his own dash meets nothing; the same rush marked as a blow's send does
+		f.state = "free"
+		f.vx = 0.0
+		f.vy = 0.0
+		var r := SimState.Rush.new()
+		r.px = SimWrap.wrap(b.x + 200.0)
+		r.py = f.y
+		r.pz = f.z
+		r.end = S.T + 0.3
+		if how == "send":
+			r.set("send", true)
+		f.rush = r
+	var met: int = int(RenderAnim.fighter(S, f).debug.get("wall_hits", 0))
+	for t in range(110):
+		if int(res.hit) < 0 and f.state == "launched":
+			f.z = b.z   # his flight's drift back to the fight line would take him past the row before he got there
+		main.frame(DT)
+		var a: AnimFighter = RenderAnim.fighter(S, f)
+		if int(res.hit) < 0 and int(a.debug.get("wall_hits", 0)) > met:
+			res.hit = t
+			if bool(o.get("knocked", false)):   # held there by a blow that was no launch: the sim's state is not "launched"
+				f.state = "free"
+		var hd: Vector3 = a.socket("head")
+		var pel: Vector3 = a.socket("pelvis")
+		var v := Vector2((hd.x - pel.x) * (-1.0 if a.vface < 0.0 else 1.0), hd.y - pel.y).rotated(-float(f.rot))
+		res.ang.append(rad_to_deg(v.angle()))
+		res.w.append(float(a.debug.get("wall_w", 0.0)))
+		if float(a.debug.get("wall_roof", 0.0)) > 0.0:
+			res.roofs += 1
+		res.brace.append(float(a.debug.get("wall_brace", 0.0)))
+		res.pose.append(a.q.duplicate())
+		res.fh.append(int(f.flightHits))
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		for i in range(AnimRig.N):
+			if is_nan(a.q[i].x) or is_nan(a.q[i].w):
+				res.nan += 1
+		if String(res.kind) == "":   # the first meeting is the one staged (a body can come to a second building after it)
+			res.kind = String(a.debug.get("wall_kind", ""))
+			res.behind = bool(a.debug.get("wall_behind", false))
+		res.hits = int(a.debug.get("wall_hits", 0))
+	RenderAnim.wall_body = true
+	S.meetOn = false
+	return res
+
+
+func _wb_apart(a: Dictionary, b: Dictionary, t: int) -> float:
+	var sum: float = 0.0
+	for i in range(AnimRig.N):
+		sum += rad_to_deg((a.pose[t][i] as Quaternion).angle_to(b.pose[t][i]))
+	return sum
+
+
+func _test_wall_body() -> void:
+	AnimData.load_every_wave()
+	var was: bool = RenderAnim.wall_body
+	var bad: Array = []
+	var seen: Array = []
+	var cases := {
+		"embed": {"b": "low", "vx": 1800.0, "vy": 200.0, "k": 0.35},
+		"bounce": {"b": "tall", "vx": 1400.0, "vy": 200.0, "k": 0.3},
+		"through": {"b": "house", "vx": 3000.0, "vy": 100.0, "k": 0.5},
+		"stop": {"b": "tall", "vx": 700.0, "vy": 100.0, "k": 0.3},
+	}
+	for kind in cases:
+		var on: Dictionary = _wb_run(cases[kind])
+		var off_o: Dictionary = (cases[kind] as Dictionary).duplicate()
+		off_o["on"] = false
+		var off: Dictionary = _wb_run(off_o)
+		if not bool(on.ok) or int(on.hit) < 0 or String(on.kind) != String(kind):
+			bad.append("%s: not staged (hit %d, got '%s')" % [kind, int(on.hit), on.kind])
+			continue
+		if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+			bad.append("%s: nan %d, joint violations %d against %d without" % [kind, int(on.nan), int(on.viol), int(off.viol)])
+		var h: int = on.hit
+		var peak: float = 0.0
+		var diff: float = 0.0
+		for t in range(h, h + 6):
+			peak = maxf(peak, float(on.w[t]))
+			diff = maxf(diff, _wb_apart(on, off, t))
+		if peak < 0.55 or diff < 60.0:
+			bad.append("%s: the body barely takes it (weight %.2f, %.0f deg of joints apart)" % [kind, peak, diff])
+		var gone: int = -1
+		for t in range(h + 1, on.w.size()):
+			if float(on.w[t]) <= 0.001:
+				gone = t - h
+				break
+		if gone < 0 or gone > 60:
+			bad.append("%s: the layer has not let go (%d ticks on)" % [kind, gone])
+		if float(off.w.max()) > 0.0 or int(off.hits) > 0:
+			bad.append("%s: with the switch off it still ran" % kind)
+		# no pop coming off it: after the contact itself, no tick turns the torso more than 45 degrees, or 30 more than the same tick without the layer (his landing turns it by itself)
+		var step: float = 0.0
+		for t in range(h + 3, mini(h + 70, on.ang.size())):
+			if int(on.fh[t]) != int(on.fh[t - 3]):
+				continue   # a later contact (a second house) snaps like the first
+			var own: float = absf(rad_to_deg(angle_difference(deg_to_rad(off.ang[t - 1]), deg_to_rad(off.ang[t]))))
+			var mine: float = absf(rad_to_deg(angle_difference(deg_to_rad(on.ang[t - 1]), deg_to_rad(on.ang[t]))))
+			step = maxf(step, mine - maxf(own - 15.0, 0.0))
+		if step > 45.0:
+			bad.append("%s: the torso jumps %.0f deg in a tick coming off it" % [kind, step])
+		seen.append("%s at %d: weight %.2f, %.0f deg apart, gone %d, step %.0f, off a roof %d ticks" % [kind, h, peak, diff, gone, step, int(on.roofs)])
+		if kind == "embed":
+			# held: upright in the hole for the whole hold, where without the layer he goes on spinning in place
+			var lean_on: float = 0.0
+			var lean_off: float = 0.0
+			for t in range(h + 1, h + 25):
+				lean_on = maxf(lean_on, absf(rad_to_deg(angle_difference(deg_to_rad(90.0), deg_to_rad(on.ang[t])))))
+				lean_off = maxf(lean_off, absf(rad_to_deg(angle_difference(deg_to_rad(90.0), deg_to_rad(off.ang[t])))))
+			seen.append("held: torso %.0f deg off upright (%.0f without)" % [lean_on, lean_off])
+			if lean_on > 40.0:
+				bad.append("embed: held %.0f deg off upright" % lean_on)
+			if lean_off < 60.0:
+				bad.append("embed: the check is hollow (without the layer he is only %.0f deg off upright)" % lean_off)
+			if not bool(on.behind):
+				bad.append("embed: thrown in back first, but drawn facing the wall")
+			var fo: Dictionary = (cases[kind] as Dictionary).duplicate()
+			fo["face"] = 1.0
+			var front: Dictionary = _wb_run(fo)
+			if int(front.hit) < 0 or bool(front.behind):
+				bad.append("embed: thrown in chest first, but drawn back to the wall")
+	# the curl just before: there in the last ticks, not from far off
+	var bo: Dictionary = (cases["embed"] as Dictionary).duplicate()
+	bo["from"] = 600.0
+	var br: Dictionary = _wb_run(bo)
+	if int(br.hit) < 16:
+		bad.append("brace: not staged (hit at %d)" % int(br.hit))
+	else:
+		var near: float = 0.0
+		var far: float = 0.0
+		for t in range(int(br.hit) - 8, int(br.hit)):
+			near = maxf(near, float(br.brace[t]))
+		for t in range(0, int(br.hit) - 14):
+			far = maxf(far, float(br.brace[t]))
+		seen.append("brace %.2f in the last 8 ticks, %.2f before" % [near, far])
+		if near < 0.5 or far > 0.0:
+			bad.append("brace: %.2f in the last ticks, %.2f from further off" % [near, far])
+	# the next copy's pairing (meet on, solid walls off), in a Pile-On: a juggled pack body and a launched fighter into a house, a juggled body held in a low tower, a body held that is not "launched", and a fighter's own dash
+	var pairs := {
+		"pile juggled into a house": {"pile": true, "how": "juggle", "b": "house", "vx": 3000.0, "vy": 100.0, "k": 0.5},
+		"pile launched into a house": {"pile": true, "b": "house", "vx": 3000.0, "vy": 100.0, "k": 0.5},
+		"pile juggled into a low tower": {"pile": true, "how": "juggle", "b": "low", "vx": 1800.0, "vy": 200.0, "k": 0.35},
+		"held, not launched": {"b": "low", "vx": 1800.0, "vy": 200.0, "k": 0.35, "knocked": true},
+	}
+	for name in pairs:
+		var r: Dictionary = _wb_run(pairs[name])
+		if not bool(r.ok) or int(r.hit) < 0 or bool(main.host.S.wallsOn):
+			bad.append("%s: not staged (ok %s, hit %d, walls %s)" % [name, str(r.ok), int(r.hit), str(main.host.S.wallsOn)])
+			continue
+		var h: int = r.hit
+		var top: float = 0.0
+		for t in range(h, h + 8):
+			top = maxf(top, float(r.w[t]))
+		seen.append("%s: %s, weight %.2f, 20 ticks on %.2f" % [name, r.kind, top, float(r.w[h + 20])])
+		if top < 0.55 or int(r.nan) > 0:
+			bad.append("%s: the body barely takes it (%.2f, nan %d)" % [name, top, int(r.nan)])
+		if String(r.kind) == "embed" and float(r.w[h + 20]) < 0.99:
+			bad.append("%s: not held (%.2f at 20 ticks)" % [name, float(r.w[h + 20])])
+	var dash: Dictionary = _wb_run({"b": "low", "vx": 0.0, "vy": 0.0, "k": 0.35, "how": "dash"})
+	if not bool(dash.ok) or int(dash.hit) >= 0 or float(dash.w.max()) > 0.0 or float(dash.brace.max()) > 0.0:
+		bad.append("his own dash drew it (weight %.2f, brace %.2f)" % [float(dash.w.max()), float(dash.brace.max())])
+	if SimState.Rush.new().get("send") != null:   # the sim marks a blow's send (Simulation's meet-without-walls): the same rush, marked, is drawn
+		var sent: Dictionary = _wb_run({"b": "house", "vx": 0.0, "vy": 0.0, "k": 0.5, "how": "send"})
+		seen.append("knocked in by a send: %s, weight %.2f" % [sent.kind, float(sent.w.max()) if not sent.w.is_empty() else 0.0])
+		if not bool(sent.ok) or int(sent.hit) < 0 or float(sent.w.max()) < 0.55:
+			bad.append("a send into a house: not drawn (hit %d)" % int(sent.hit))
+		var own: Dictionary = _wb_run({"b": "house", "vx": 0.0, "vy": 0.0, "k": 0.5, "how": "dash"})
+		if int(own.hit) >= 0 or float(own.w.max()) > 0.0:
+			bad.append("his own dash through a house drew it (%.2f)" % float(own.w.max()))
+	else:
+		seen.append("sends not marked in this sim: the knock not staged")
+	# inert without the meeting, and the brunt's older building_hit (no side) starts nothing
+	var mo: Dictionary = bo.duplicate()
+	mo["meet"] = false
+	var off_m: Dictionary = _wb_run(mo)
+	if float(off_m.w.max()) > 0.0 or float(off_m.brace.max()) > 0.0 or int(off_m.hits) > 0:
+		bad.append("meet off: the layer ran (weight %.2f, brace %.2f)" % [float(off_m.w.max()), float(off_m.brace.max())])
+	var S: SimState = main.host.S
+	var old := SimState.FxEvent.new()
+	old.type = "building_hit"
+	old.actor = 0
+	var was_hits: int = int(RenderAnim.fighter(S, S.fighters[0]).debug.get("wall_hits", 0))
+	RenderAnim.consume(S, [old])
+	if int(RenderAnim.fighter(S, S.fighters[0]).debug.get("wall_hits", 0)) != was_hits:
+		bad.append("the older building_hit with no side started the layer")
+	# off a roof's edge out of a skid: no launched body gets this from the sim yet (it falls through the roof), so the state is set by hand, a skid on a tall roof and then past its edge
+	var R: SimState = main.host.S
+	R.meetOn = true
+	RenderAnim._fighters.clear()
+	var roof = null
+	for x in R.buildings:
+		if x.alive and int(x.row) == 1 and not WorldBrunt.isHouse(x):
+			roof = x
+			break
+	var g = R.fighters[0]
+	var top: float = WorldStructures.baseY(R, roof) + float(roof.h)
+	var on_max: float = 0.0
+	var step_max: float = 0.0
+	var last: float = -999.0
+	for k in range(50):
+		R.tick = 5000 + k
+		g.state = "launched"
+		g.z = roof.z
+		g.y = top if k < 12 else top - 2.0 * float(k - 12)
+		g.x = SimWrap.wrap(roof.x + (0.0 if k < 12 else 0.5 * roof.w + 30.0 + 6.0 * float(k - 12)))
+		g.slide = 300.0 if k < 12 else 0.0
+		g.rot = 0.0
+		var te := SimState.FxEvent.new()
+		te.type = "tick"
+		te.dt = DT
+		RenderAnim.consume(R, [te])
+		var a: AnimFighter = RenderAnim.solve(R, g)
+		var hd: Vector3 = a.socket("head")
+		var pel: Vector3 = a.socket("pelvis")
+		var ang: float = rad_to_deg(atan2(hd.y - pel.y, hd.x - pel.x))
+		if k > 12 and last > -900.0:
+			step_max = maxf(step_max, absf(rad_to_deg(angle_difference(deg_to_rad(last), deg_to_rad(ang)))))
+		last = ang
+		on_max = maxf(on_max, float(a.debug.get("wall_roof", 0.0)))
+	R.meetOn = false
+	seen.append("off a roof %.2f, step %.0f" % [on_max, step_max])
+	if on_max < 0.6 or step_max > 30.0:
+		bad.append("off a roof: weight %.2f, %.0f deg in a tick" % [on_max, step_max])
+	RenderAnim.wall_body = was
+	_expect(bad.is_empty(), "a body at a building: %s" % str(bad))
+	print("wall body: %s" % " | ".join(seen))
+
+
 ## Follow-through (docs/animation/secondary-motion.md). A run, a stop, a hop and a landing, and a blow, with the head, upper back and forearms free against fixed; nothing pops, nothing stays moving, nothing moves standing still.
 func _sec_run(who: String, off: bool) -> Dictionary:
 	_sm(4, {"p1": false, "p2": false})
@@ -11159,6 +11447,7 @@ const SECTIONS := [
 	"_test_grunt_shrug",
 	"_test_horde_juggle",
 	"_test_pile_charge",
+	"_test_wall_body",
 	"_test_lead_in",
 	"_test_follow_through",
 	"_test_solve_carry",
@@ -11211,6 +11500,7 @@ const SETS := {
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
+		"_test_wall_body",       # a sent body at a building, on the sim's own meeting: Simulation's, World's and Encounter's events
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
 		# the rest take under 3 s each, about a minute together: most read data or cues that others edit, and leaving one out saves nothing
@@ -11243,7 +11533,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_wall_body": 30.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

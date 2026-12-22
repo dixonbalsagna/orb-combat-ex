@@ -4,7 +4,7 @@ extends MultiMeshInstance3D
 ## draw call, the way render/core/particle_view.gd draws particles. Puffs go first (behind), shards after, rings last.
 ## Each bit's own depth is its z, so it sits in front of the facade it came out of and behind the fighters. Reads only.
 
-const CAP := VfxLook.DEBRIS_CAP + 8
+const CAP := VfxLook.DEBRIS_CAP + 8 + VfxMeet.PLATE_CAP
 const STRIDE := 20
 const RING_FADE_REF := 500.0     # a flat ring wider than this (world units across) is fainter in proportion, so a crater's shock ring never becomes a broad band
 
@@ -55,6 +55,8 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 	var use_cq: bool = cq.is_valid()      # Rendering's read of what the patch and an opened floor leave visible (docs/vfx/depth.md); invalid with depth off
 	# Three passes so the order is puffs, then shards, then rings, without sorting.
 	for pass_i in range(3):
+		if pass_i == 2:
+			n = _plates(hub, cam_x, lim, n)      # the big pieces of a crash through, over the dust and under the rings
 		for b in d.bits:
 			var is_puff: bool = b.kind == VfxDebris.PUFF
 			var is_ring: bool = b.kind == VfxDebris.RING
@@ -137,6 +139,22 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 	multimesh.visible_instance_count = n
 	if n > 0:
 		multimesh.buffer = _buf
+
+
+## The big pieces (meet_hit.gd), flying and lying: blocks in the building's own wall tones, lit and shaded sides.
+func _plates(hub: VfxHub, cam_x: float, lim: float, n: int) -> int:
+	if not hub.meet.on:
+		return n
+	for p: VfxMeet.Plate in hub.meet.plates:
+		if n >= CAP:
+			break
+		var vx: float = SimWrap.sdx(cam_x, p.x)
+		if absf(vx) > lim + p.sx:
+			continue
+		_put(n, Vector2(vx, p.y), p.rot, p.sx, p.sy, p.z, p.col, float(VfxDebris.CHUNK), 0.5, 2.0)
+		shards += 1
+		n += 1
+	return n
 
 
 func _put(i: int, c: Vector2, rot: float, sx: float, sy: float, z: float, col: Color, shape: float, sd: float, mode: float = 0.0) -> void:

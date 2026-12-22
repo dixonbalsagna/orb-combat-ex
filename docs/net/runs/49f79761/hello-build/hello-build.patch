@@ -1,0 +1,172 @@
+diff --git a/net/handshake.gd b/net/handshake.gd
+--- a/net/handshake.gd
++++ b/net/handshake.gd
+@@ -25,6 +25,9 @@
+ ## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
+ ## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
+ ## that doesn't know the key ignores it.
++## The hello also carries `c`, the commit this PC's build was made from (NetLan, from the build's stamp). Two different ones fail the
++## handshake on the version card, before a joiner builds the host's match: the data hash can't see code, or a data file it doesn't fold.
++## A PC with no stamp (a development tree, or an older build) is never refused for it, so it needs no new PROTO.
+ ## A version or match mismatch fails the handshake (`failed` says why) on both sides, and so does a proposal past MAX_DELAY:
+ ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
+ ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
+@@ -36,12 +39,14 @@
+ static var roundBlind: bool = false   # tests only: hellos of another round are not told apart (lan_check's control: a rematch must then fail)
+ static var holdIgnored: bool = false   # tests only: the hello goes even while held (lan_check's control: a missing warning gate must be caught)
+ static var worldBlind: bool = false # tests only: the hello's worlds are not compared (lan_check's negative control: a different ground must start)
++static var commitBlind: bool = false # tests only: the hello's builds are not compared (lan_check's negative control: two builds must play)
+ const DIFFERENT_WORLDS: String = "the two PCs built different worlds. Close both games and try again."   # Legal RL-343: "If it happens again, choose Save a report." comes back with UI's button, and not before
+ const OFFER_REFUSED: String = "the two PCs have different game files. Use the same copy on both."   # Legal's RL-337 line for different game files: a host's match this copy can't build is one
+ const MAX_DELAY: int = 8            # the most a peer may propose: NetDelay.DEFAULTS.maxDelay, 133 ms
+ const BUILD_EVERY_MS: float = 1000.0   # a building joiner says how far it has got this often
+ 
+ var matchKey: String = ""
++var commit: String = ""       # this PC's build's commit, hex; "": no stamp
+ var device: Dictionary = {}
+ var opts: Dictionary = {}       # NetDelay.choose options
+ var samples: int = 16           # round trips to measure
+@@ -158,6 +163,12 @@
+ 				failed = "protocol %s, this peer speaks %d" % [str(pk.get("v")), PROTO]
+ 				failReason = "version"
+ 				return
++			var c = pk.get("c", "")
++			if not commitBlind and commit != "" and c is String and c.length() <= 40 and c.is_valid_hex_number() and c != commit:
++				failed = "the other PC's build is of commit %s, this one's of %s" % [c, commit]
++				failReason = "version"
++				tr.send(now, _hello())   # once: so the other PC refuses too
++				return
+ 			if pk.has("aura"):
+ 				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
+ 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
+@@ -216,6 +227,8 @@
+ 
+ func _hello() -> Dictionary:
+ 	var h := {"hs": "hello", "v": PROTO, "r": round, "match": matchKey, "delay": int(mine.get("delay", 0)), "got": theirs >= 0}   # no proposal yet only when a refusal answers: a world that differs is refused before the delay is read
++	if commit != "":
++		h["c"] = commit
+ 	if not world.is_empty():
+ 		h["world"] = world
+ 	if not offer.is_empty():
+diff --git a/net/lan.gd b/net/lan.gd
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -465,6 +465,8 @@
+ 				t.allowPrefix = prefixOf(addr)
+ 			tr = t
+ 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
++	var stamp: String = String(_buildInfo().get("commit", ""))
++	net.hs.commit = stamp if stamp.length() >= 7 and stamp.is_valid_hex_number() else ""   # ("unknown" or none: not compared)
+ 	shareMatch(not args.has("lan-join"))
+ 	holdForWarning()
+ 	net.hs.opts = helloOpts(args)   # --lan-delay's floor, and a Light copy's rule
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -887,6 +887,22 @@
+ var _w0: SimState = null   # the first PC's world for the world rows, built once (_worldPair)
+ 
+ 
++## The build in the hello: two commits are refused on both PCs on the version card; the same commit, or a PC with no stamp, plays.
++func _buildRows() -> void:
++	for row in [["1a2b3c4", "9f8e7d6"], ["1a2b3c4", "1a2b3c4"], ["1a2b3c4", ""], ["", "9f8e7d6"]]:
++		_w0 = null   # each pair its own world: a pair that agrees steps it
++		var p: Array = _worldPair("", row)
++		var a: NetHandshake = p[0].hs
++		var b: NetHandshake = p[1].hs
++		if row[0] != row[1] and row[0] != "" and row[1] != "":
++			ok(a.failReason == "version" and b.failReason == "version" and p[0].session == null and p[1].session == null,
++				"builds: %s and %s are refused on both PCs, on the version card ('%s' and '%s')" % [row[0], row[1], a.failed.left(60), b.failed.left(60)])
++		else:
++			ok(a.failed == "" and b.failed == "" and a.done() and b.done(), "builds: '%s' and '%s' play ('%s', '%s')" % [row[0], row[1], a.failed.left(60), b.failed.left(60)])
++	_w0 = null
++	print("  builds: another commit refused; the same commit, or a PC with no stamp, plays")
++
++
+ ## The worlds in the hello (NetWorld): each change to the second PC's world, made after its build and before the hello, is refused on
+ ## both PCs with the testers' sentence and the part named; then a clean pair agrees.
+ func _worldRows() -> void:
+@@ -913,7 +929,7 @@
+ ## Two PCs' hosts over the lan link, with only the hello run (a few simulated seconds): the first PC's world built once and kept for
+ ## every row; the second PC's built fresh and changed after its build by `change` ("": none; "ground": one column a unit higher;
+ ## "moved": a far building a unit over; "fewer": the last building gone; "match": the second fighter a unit over).
+-func _worldPair(change: String) -> Array:
++func _worldPair(change: String, commits: Array = []) -> Array:
+ 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
+ 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+ 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+@@ -940,6 +956,8 @@
+ 					S.fighters[1].x = SimWrap.wrap(S.fighters[1].x + 1.0)
+ 		var key: String = NetHandshake.keyOf(NetLan.SEED, NetLan.AI, setup)
+ 		hosts.append(NetHost.new(NetLinkTransport.new(ab if k == 0 else ba, ba if k == 0 else ab, true), S, k, key, NetDelay.device(1.0), NetBot.new(NetLan.SEED, k)))
++	for k in range(commits.size()):
++		hosts[k].hs.commit = commits[k]
+ 	var now: float = 0.0
+ 	for f in range(600):   # ten simulated seconds at most: the handshake's pings take up to 3
+ 		now += 1000.0 / 60.0
+@@ -1108,6 +1126,13 @@
+ 		print("control, the net_state events off: the PCs raised %d and %d states" % [so.lans[0].stateLog.size(), so.lans[1].stateLog.size()])
+ 		ok(so.lans[0].stateLog.is_empty() and so.lans[1].stateLog.is_empty(), "with the events off, no state may reach UI, and the state rows would fail")
+ 		_close(so)
++		NetHandshake.commitBlind = true
++		_w0 = null
++		var cb: Array = _worldPair("", ["1a2b3c4", "9f8e7d6"])
++		NetHandshake.commitBlind = false
++		_w0 = null
++		print("control, the builds not compared: failed '%s' and '%s'" % [cb[0].hs.failed.left(60), cb[1].hs.failed.left(60)])
++		ok(cb[0].hs.failed == "" and cb[1].hs.failed == "", "with the builds not compared, two commits must play, and the builds row would fail")
+ 		NetHandshake.holdIgnored = true
+ 		var hi: Dictionary = _warnRun()
+ 		NetHandshake.holdIgnored = false
+@@ -1359,6 +1384,7 @@
+ 	print("  wait: 2 by the chooser, 3 when one PC asks")
+ 	_close(asked)
+ 	_worldRows()
++	_buildRows()
+ 	var os: Array = _outOfStep()
+ 	print("  out of step: found on both PCs %s and %s; reports saved by themselves '%s' and '%s'; marked desync %s" % [os[0], os[1], os[2], os[3], os[4]])
+ 	ok(os[0] and os[1] and os[2] != "" and os[3] != "" and os[4], "out of step: both PCs save a report by themselves, marked desync")
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -365,6 +365,7 @@
+ 		await _missedRow(true, mode)
+ 	await _cancelRow()
+ 	await _dropRows()
++	await _buildRow()
+ 	await _progressRow()
+ 	await _lostRow()
+ 	await _auraRow()
+@@ -526,6 +527,32 @@
+ 	return [h, j, code]
+ 
+ 
++## The build in the hello, through NetLan's own start (lan_check's rows stop at the handshake): each PC reads its own stamp. One commit, or
++## a host with no stamp, plays; two commits show the version card. The stamp is changed between the host's start and the joiner's.
++func _buildRow() -> void:
++	for row in [["6a30b4c", "6a30b4c"], ["unknown", "6a30b4c"], ["6a30b4c", "9f8e7d6"]]:
++		NetLan.stampFor = {"commit": row[0]}
++		var p: Array = await _join()
++		var h: PC = p[0]
++		var j: PC = p[1]
++		NetLan.stampFor = {"commit": row[1]}   # the joiner reads its own as its match starts
++		_row(j.hud, "game:" + String(p[2]))
++		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP or j.hud.lan.card == "failed")
++		if row[0] != row[1] and row[0] != "unknown":
++			_frames([h, j], 60)
++			var hw: String = h.link.lan.net.hs.failReason if h.link.lan.net != null else "(no link)"
++			ok(j.hud.lan.card == "failed" and j.hud.lan.reason == "version" and hw == "version" and not j.hud.lan.in_match and not h.hud.lan.in_match,
++				"builds: host %s, joiner %s: refused on both, on the version card (joiner %s %s, host %s)" % [row[0], row[1], j.hud.lan.card, j.hud.lan.reason, hw])
++		else:
++			_row(j.hud, "start")
++			_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++			var got: Array = [h.link.lan.net.hs.commit if h.link.lan.net != null else "?", j.link.lan.net.hs.commit if j.link.lan.net != null else "?"]
++			ok(h.hud.lan.in_match and j.hud.lan.in_match and got == ["" if row[0] == "unknown" else row[0], row[1]],
++				"builds: host %s, joiner %s: they play, each hello with its own stamp's commit (%s)" % [row[0], row[1], str(got)])
++		await _done([h, j])
++	NetLan.stampFor = {}
++
++
+ func _joinRows() -> void:
+ 	var p: Array = await _join()
+ 	var h: PC = p[0]

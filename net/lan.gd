@@ -465,6 +465,8 @@ func _open() -> void:
 				t.allowPrefix = prefixOf(addr)
 			tr = t
 	net = NetHost.new(tr, S, local, key, NetDelay.device(1.0), pad)
+	var stamp: String = String(_buildInfo().get("commit", ""))
+	net.hs.commit = stamp if stamp.length() >= 7 and stamp.is_valid_hex_number() else ""   # ("unknown" or none: not compared)
 	shareMatch(not args.has("lan-join"))
 	holdForWarning()
 	net.hs.opts = helloOpts(args)   # --lan-delay's floor, and a Light copy's rule
