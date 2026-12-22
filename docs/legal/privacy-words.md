@@ -58,11 +58,11 @@ For the "friend online" package only, and its note (`friend-note.md`). That copy
 
 ## Words for a copy with Play online beside the home network (RL-510)
 
-PW-10a to PW-10d are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-horde-build/`). They are written to be true in a two-PC build with or without Play online, so one file does for both. Everything else in the note stays. **PW-11** and **PW-12** are for the in-game About page and are true in every build.
+PW-10a to PW-10e are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-horde-build/`). They are written to be true in a two-PC build with or without Play online, so one file does for both. Everything else in the note stays. **PW-11** and **PW-12** are for the in-game About page and are true in every build.
 
 **PW-10a. The note, "What this is"** (replaces that paragraph)
 
-> What this is: Pile-On, the two of you together against waves of weaker fighters, one of you on each PC. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
+> What this is: Orb Combat EX for two, one of you on each PC: a Pile-On (the two of you together against waves of weaker fighters) or, where the host's screen offers it, a match against each other. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
 
 **PW-10b. The note, "WHO PLAYS"** (replaces its last sentence, the one that begins "Don't copy, record, share or post")
 
@@ -75,6 +75,10 @@ PW-10a to PW-10d are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-hor
 **PW-10d. The note, a new line after step 5**
 
 > If your game has a Play online row, you can play over the internet instead: choose it on both PCs and follow the screen. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours.
+
+**PW-10e. The note, its first line** (RL-511)
+
+> Orb Combat EX: for two, one of you on each PC
 
 **PW-11. The About page, privacy** (replaces the first two sentences of each of the three "License and privacy" privacy lines: "This game collects ... its own server logs.")
 
