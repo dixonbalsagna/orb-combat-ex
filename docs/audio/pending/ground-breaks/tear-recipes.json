@@ -1,0 +1,347 @@
+{
+ "note": "The long tear (docs/audio/ground-breaks.md §5). Proposed, not in the game. Beds are loops.",
+ "seed": 20261222,
+ "beds": {
+  "ground.tear.rock": {
+   "rate": 24000,
+   "variants": 1,
+   "drive": 1.6,
+   "peak_db": -6,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 360,
+     "attack": 0.02,
+     "t60": 40,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 700,
+     "attack": 0.02,
+     "t60": 40,
+     "gain": 0.3,
+     "at": 0,
+     "wobble": 0.7,
+     "wobble_hz": 11
+    },
+    {
+     "type": "grains",
+     "rate0": 34,
+     "tau": 99,
+     "len": 1.6,
+     "f": [
+      110,
+      300
+     ],
+     "t60": 0.05,
+     "gain": 0.5,
+     "at": 0,
+     "click": 0
+    }
+   ]
+  },
+  "ground.tear.wet": {
+   "rate": 24000,
+   "variants": 1,
+   "drive": 1.2,
+   "peak_db": -8,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 260,
+     "attack": 0.03,
+     "t60": 40,
+     "gain": 1,
+     "at": 0,
+     "wobble": 0.45,
+     "wobble_hz": 5
+    },
+    {
+     "type": "rumble",
+     "lp": 520,
+     "attack": 0.03,
+     "t60": 40,
+     "gain": 0.28,
+     "at": 0,
+     "wobble": 0.9,
+     "wobble_hz": 8
+    },
+    {
+     "type": "grains",
+     "rate0": 14,
+     "tau": 99,
+     "len": 1.6,
+     "f": [
+      120,
+      240
+     ],
+     "t60": 0.09,
+     "gain": 0.35,
+     "at": 0,
+     "click": 0
+    }
+   ]
+  }
+ },
+ "pieces": {
+  "ground.tear.slab": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.8,
+   "peak_db": -4,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 900,
+     "attack": 0.002,
+     "t60": 0.05,
+     "gain": 0.55,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 120,
+     "f_to": 82,
+     "tau": 0.03,
+     "attack": 0.004,
+     "t60": 0.16,
+     "gain": 0.8,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 74,
+     "f_to": 50,
+     "tau": 0.04,
+     "attack": 0.004,
+     "t60": 0.26,
+     "gain": 1,
+     "at": 0.085
+    },
+    {
+     "type": "rumble",
+     "lp": 300,
+     "attack": 0.004,
+     "t60": 0.2,
+     "gain": 0.7,
+     "at": 0.085
+    }
+   ]
+  },
+  "ground.tear.clod": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.2,
+   "peak_db": -7,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 330,
+     "attack": 0.004,
+     "t60": 0.11,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 105,
+     "f_to": 230,
+     "tau": 0.07,
+     "attack": 0.004,
+     "t60": 0.13,
+     "gain": 0.35,
+     "at": 0.03
+    },
+    {
+     "type": "rumble",
+     "lp": 560,
+     "attack": 0.006,
+     "t60": 0.07,
+     "gain": 0.3,
+     "at": 0.05
+    }
+   ]
+  },
+  "ground.tear.heap.rock": {
+   "rate": 24000,
+   "variants": 2,
+   "drive": 1.8,
+   "peak_db": -3,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "f": 82,
+     "f_to": 42,
+     "tau": 0.07,
+     "attack": 0.004,
+     "t60": 0.6,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 240,
+     "attack": 0.006,
+     "t60": 0.7,
+     "gain": 0.8,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 800,
+     "attack": 0.002,
+     "t60": 0.09,
+     "gain": 0.35,
+     "at": 0
+    },
+    {
+     "type": "grains",
+     "rate0": 30,
+     "tau": 0.25,
+     "len": 0.5,
+     "f": [
+      100,
+      280
+     ],
+     "t60": 0.07,
+     "gain": 0.4,
+     "at": 0.08,
+     "click": 0
+    }
+   ]
+  },
+  "ground.tear.heap.wet": {
+   "rate": 24000,
+   "variants": 2,
+   "drive": 1.3,
+   "peak_db": -5,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "f": 78,
+     "f_to": 44,
+     "tau": 0.08,
+     "attack": 0.004,
+     "t60": 0.45,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 280,
+     "attack": 0.01,
+     "t60": 0.55,
+     "gain": 0.9,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 620,
+     "attack": 0.003,
+     "t60": 0.12,
+     "gain": 0.35,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 95,
+     "f_to": 210,
+     "tau": 0.09,
+     "attack": 0.004,
+     "t60": 0.16,
+     "gain": 0.25,
+     "at": 0.22
+    }
+   ]
+  }
+ },
+ "kinds": {
+  "folded": {
+   "touch": [
+    [
+     "surf.rock.hit",
+     -4
+    ],
+    [
+     "ground.break.strata",
+     0
+    ]
+   ],
+   "bed": "ground.tear.rock",
+   "bedDb": -7,
+   "piece": "ground.tear.slab",
+   "pieceDb": -6,
+   "every": 4,
+   "pitches": [
+    1,
+    0.9,
+    1.07,
+    0.95
+   ],
+   "heap": "ground.tear.heap.rock",
+   "heapDb": -2,
+   "after": "ground.after.strata",
+   "afterDb": -5
+  },
+  "wet": {
+   "touch": [
+    [
+     "surf.mud.hit",
+     -1
+    ],
+    [
+     "ground.break.mud",
+     3
+    ]
+   ],
+   "bed": "ground.tear.wet",
+   "bedDb": -4,
+   "piece": "ground.tear.clod",
+   "pieceDb": -4,
+   "every": 4,
+   "pitches": [
+    1,
+    1.12,
+    0.9,
+    1.05,
+    0.94
+   ],
+   "heap": "ground.tear.heap.wet",
+   "heapDb": 1,
+   "after": "ground.after.mud",
+   "afterDb": -2
+  }
+ }
+}

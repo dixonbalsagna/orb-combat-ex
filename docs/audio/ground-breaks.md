@@ -46,23 +46,27 @@ Each family is a **break** (`ground.break.*`) and an **after** (`ground.after.*`
 
 ## 4. One blow, through the layers: never three sounds
 
-A crater plays **one break and one after**, however many layers it cuts:
+A crater plays **one break and one after**, however many layers it cuts (rules as Game Design's [ground that breaks](../design/ground-that-breaks.md) §1.8 has them):
 
-- **The break is the deepest family the blow reaches**, if that layer is at least a quarter of the crater's depth: the news is that you hit rock.
-- **The after is the family that makes up most of what is thrown up**, usually the top layers.
+- **Which ground speaks** (the hit and the break): the **hardest** layer that makes up at least **a tenth** of the depth. Hardest first: stone, ice, earth, sand, mud, powder (that order is mine). So a street cracks although soft soil lies under it, and a hit that only nicks the rock sounds like rock.
+- **The after** is the family that makes up most of what is thrown up, usually the top layers.
 
-So turf over soil over sandstone, hit hard, is one stone boom and then earth clods raining, at two different moments. Sea ice over water is the ice break and the water after. The slide is its own event.
+So turf over soil over sandstone, hit hard, is one stone boom and then earth clods raining, at two different moments. Sea ice over water is the ice break and the water after. A slope letting go is its own event.
 
 ### By size of blow
 
-| Blow (crater energy, first values) | Plays | Voices |
-| :--- | :--- | --: |
-| under 0.45 (as today) | nothing | 0 |
-| 0.45 to 1.3: a stomp, a scuff | the top family's **hit** | 1 |
-| 1.3 to 4: a slam, a body thrown in | **break** + **after** | 2 |
-| over 4 | break + after + **deep** | 3 |
+The force is the crater event's energy.
 
-Inside a band, louder and lower with energy, as the crater sound scales now. **By kind of blow:** a stomp is the hit; a slam and a thrown body are the break (the body's own thud stays the fight's); a **beam's trench** is the beam's sound with the ground's hit every few columns and a slide where it pours. A trench across a river adds the fill. The trench is the least thought-through part.
+| What happens | Plays | Voices |
+| :--- | :--- | --: |
+| A light blow near the ground | nothing of its own | 0 |
+| A stomp or heavy blow, a blow on bare rock under force 5, a slam under force 1.3 | the ground's **hit** | 1 |
+| Force 1.3 to 18: slams, launches, full-power hits at tiers 1 and 2 | **break** + **after** | 2 |
+| Force 18 and over: full-power hits from tier 3, launches at tier 4, every signature, powering up from tier 3 | break + after + **deep** | 3 |
+| A trench | **the long tear**, [§9](#9-the-long-tear) | 2, briefly 3 |
+| A blow on ground that cannot get deeper | the same as on fresh ground, by the blow's own force | as above |
+
+Inside a band, louder and lower with force, as the crater sound scales now. A trench across a river adds the fill.
 
 ## 5. Voice cost against the cap
 
@@ -106,8 +110,91 @@ In [pending/ground-breaks/clips/](pending/ground-breaks/clips/), each A, a short
 | World | the material under a crater (`WorldBones.matAt`); until then the 14 look classes on the crater event cover most. An event when a slope lets go. |
 | VFX | how long the pieces fly by size and tier, so "after" lands with them (0.12 s assumed, a guess). |
 | Simulation | nothing new for the break: the crater event carries the place and energy. |
-| Game Design | the energy bands above, against their damage by blow and tier. |
+| Game Design | answered: the sizes above are theirs. |
 
 ## 8. To build it (after Orb's yes)
 
 One park, off behind its own switch: the recipes into `audio/data/`, a `ground` mapper beside `AudioWorld` (material to family by its `sound` key, the layer rule, the size bands, the classes), its check, and a clip from a real match. It is small: data and one mapper.
+
+## 9. The long tear
+
+A body thrown into the ground and skidding, its trench opening as it passes ([Game Design](../design/ground-that-breaks.md) §1.9). Audio, 22 December. Proposed; nothing is in the game.
+
+### What plays
+
+| Part | When | What |
+| :--- | :--- | :--- |
+| **The touch** | where the body lands | the ground's hit, and its break (from force 18 by the table above; a tear worth hearing is that big). The loudest moment of the tear |
+| **The bed** | from 40 ms after the touch, while it slides | **one loop** for the ground under the body, a low grinding drag. It fades in over 80 ms, so it never starts ahead of the touch |
+| **The pieces** | one for every 4 body heights covered | what that ground does (below) |
+| **The stop** | where the body stops | **the heap**: one low thud, on the same tick as the body's last impact |
+| **The settle** | the next 0.8 s | the ground's **after**, then three last pieces, further apart and quieter |
+
+### Following the speed
+
+The speed `u` is the body's, against 3,600 units a second.
+
+- **Bed level:** 12 dB x log10(u), held between u = 0.08 and 1.4 (about 3.6 dB a halving), and gone within 0.1 s of the stop.
+- **Bed pitch:** 0.8 + 0.2 x u, never above 1.04. Slowing down, it sinks.
+- **Pieces come by distance, not by time,** so their rate *is* the speed: a rattle at the start, then single pieces near the end. Never closer than 90 ms. The spacing closes to a little over half as it slows, as the loose pieces do in the trench.
+- **Pieces fade less than the bed** (6 dB x log10 u), so the last ones are heard on their own.
+- A skid lasts 0.5 to 2 s, longer on ice. The sound has no fixed length; it lasts as long as the body slides.
+
+Loops with live level and pitch already exist (the wind, the holds), so the game needs no new machinery for this.
+
+### From one ground to the next
+
+The bed **cross-fades over the first 2 body heights** of the new ground (at least 0.1 s); the pieces change **at once**, so the first new piece marks the border. No second touch and no break at a border. Which ground speaks is the rule of §4. A trench that reaches rock under soil keeps the soil bed and **adds the rock's pieces** from there. Where water runs in, the existing fill plays; thin ice that opens adds the water's break.
+
+| Ground family | Bed | Piece |
+| :--- | :--- | :--- |
+| stone | grind, with grit | the rock's own (below) |
+| earth | soft drag, few knocks | clods dropping |
+| sand, powder | a long hush, almost no knocks | none under 0.8 of the speed; then soft slumps |
+| mud (wet soil) | a sucking drag that wobbles | wet flops with a rising gloop |
+| ice | thin scrape, hollow underneath | a tick of a crack, then silence; at the stop, cracks running ahead and no heap |
+| paving | scrape and gravel | slabs slapping down flat |
+
+### What each of Art's eight rocks adds
+
+The same stone bed; the **piece and its spacing** make the rock ([Art's sheet](../../art/concepts/broken-ground/rock-kinds.png)).
+
+| Rock | Piece | Spacing (body heights) | Eyes shut |
+| :--- | :--- | --: | :--- |
+| Sea floor | a dull round pop through a skin of mud (the wet bed under it) | 3 | soft separate bumps |
+| Lava field | no single snap: the bed is dense crunching clinker | - | walking on coke |
+| Rift | **columns snapping one after another**: a hard short knock, each one pitched a step from the last, in a run of five | 2 | a quick, almost tuned run |
+| Folded range | **a slab**: a crack as it lifts, then the heavier thud as it falls, 85 ms on | 4 | crack-thud, crack-thud |
+| Worn range | thin sheets: three light flaps | 3 | a low clatter, like a stack sliding |
+| Old high ground | one huge block with a long tail; the bed smoother and quieter | 10 | few and very big |
+| Old sea bed | **stairs**: one even chunk, each lower than the last, back to the top after four | 4 | chunk, chunk, chunk, down |
+| River and desert beds | a hard crack, then a soft pour, in turn | 3 | hard, soft, hard |
+
+The planet has to say which rock it is; until it does, all eight play the folded range's slab. Only that one and wet soil are rendered.
+
+### Not burying the voices or the next hit
+
+- **Low.** Heard centre 421 Hz (folded range) and 471 Hz (wet soil), under 1% above 2 kHz. A voice and a light hit's edge sit above it.
+- **Under the hits.** In the clips the loudest quarter second of the slide is 2 dB (folded) and 5 dB (wet) under its own touch; the bed alone is 6 to 8 dB under. Today's one crater sound is 4 dB louder than the folded touch.
+- **It gets out of the way:** a further 6 dB down for 150 ms under any hit, parry or spoken line, as the wind does.
+- **It loses the voice first:** bed priority 30, pieces 32, under every fight sound. A hit that needs a voice takes it from the tear.
+
+### Voices
+
+One bed and one piece while it slides; at the stop the heap and the after, so **3 for a moment**. **At most 2 tears at once** (the two hardest); a third body gets only the ground's short slide sound. The pieces' cap is 2 for the whole match. The tear **replaces** today's skid sounds for that body, not on top of them. Feet pushed back (two lines, never a trench) get the bed alone, 6 dB down, with pieces only from tier 3.
+
+### Two clips
+
+In [pending/ground-breaks/clips/](pending/ground-breaks/clips/), both a 45 body height skid lasting 1.6 s. Made by code written with AI; **I have not heard them**.
+
+1. **Folded range** (tear-1-folded-range.wav). Can you hear it slow down? Do the slabs read as slabs?
+2. **Wet soil** (tear-2-wet-soil.wav). Is it wet, and is it loud enough? On a small speaker it is the weaker of the two.
+
+Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes both clips and prints the numbers above.
+
+### Needed to build it
+
+- A small addition to the synth: a recipe marked as a **loop** (rendered flat and folded onto itself).
+- The body's speed and ground while it slides: read from the fighter, read only. Nothing asked of Simulation.
+- From World: which rock the planet is, and the material at the trench's depth.
+- From VFX: throw the slabs on the same 4 body height step, or tell me theirs, so each one is heard as it lands.
