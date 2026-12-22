@@ -55,7 +55,10 @@ The readability rule (body 15 or more from the ground; aura 20, or 14 under a co
 - **No preset colour fixes all of it.** I searched each aura's own hue family against every ground, key and mood: the best under snow at dawn or night is 4.7 to 11.
 - **At noon, three presets can be bettered:** Protagonist protan `#29b5c2` (15.0 from the worst ground) and deutan `#29c2b5` (16.5), Anti-hero deutan `#e085c2` (16.3, a pink). Not changed: they're under the floor again at dawn and night.
 - **Nothing near the folded range's blue** clears the Anti-hero's protan aura and keeps the rocks apart.
-- **What carries it is the dark keyline** round every aura, as it already does against a bright sky. Keep it at every zoom.
+
+**Rule: every aura has a dark outline (`#0a0d14`), at every zoom, on every quality setting and in every accessibility mode. Nobody removes, fades or thins it away.** On the grounds above, and under a bright sky, it is what separates an aura from what's behind it, because no colour can. It is rule 4 in [colour-vision.md](colour-vision.md).
+
+**The build doesn't draw it yet** (read from the shader, 2026-12-22, not from a picture). The standing aura in `render/vfx/shaders/transform.gdshader` has a fill and a rim in the aura's own colour at 0.4 strength; only the fighter's body has the dark line. At 0.4, a flat estimate puts 76 of the 88 rows under the floor at the worst sky, and 48 at noon. So until the outline is drawn, the table above flatters what a player sees. The chosen glows (`render/vfx/look/`) weren't measured.
 
 **Bodies.** 21 of 88 rows are under 15, most of them the Anti-hero's red (river beds 4.8 with typical sight). That is what the large pale piece on the torso is for.
 

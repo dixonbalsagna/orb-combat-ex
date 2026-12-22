@@ -34,7 +34,7 @@ The wound marks and the guard are pale and cool, so a lane colour that is also c
 1. Give every fighter a lane colour and an aura colour in a hue family agreed with Legal.
 2. Any two fighters that can meet stay at CIEDE2000 **25 or more apart by default and 20 or more under each simulation**; a lightness gap of 25 L* or more is the surest way.
 3. Each lane colour stays at **20 or more (default) and 14 or more (simulated)** from the wound and guard marks and from the sky near the fighters (the horizon and lower bands).
-4. **Never colour alone:** the aura keeps its dark keyline, and each fighter has a non-colour mark (a ring pattern or a chip shape) so a fighter is told apart with colour turned off.
+4. **Never colour alone:** the aura keeps its dark keyline, and each fighter has a non-colour mark (a ring pattern or a chip shape) so a fighter is told apart with colour turned off. The keyline is never removed, faded or thinned away. The build's standing aura doesn't draw it yet (2026-12-22; [rock-kinds.md](rock-kinds.md), "Fighters on this ground").
 5. Every new fighter ships a **protan, deutan and tritan triple**, found with `search.mjs` in the fighter's hue family and checked with `check.mjs`, approved by Art before it enters `data/art/colour-vision.json`.
 
 ## What UI and Rendering need
