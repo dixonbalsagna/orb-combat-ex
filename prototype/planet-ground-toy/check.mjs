@@ -334,6 +334,36 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(html.includes('<legend>Kind of rock</legend>') && html.includes("'Plain gray'") && /Kind of rock/.test(readme) && /brightest thing/.test(readme), 'the page or the README does not have the kind of rock choice, or does not say the fighter is the brightest thing');
 }
 
+// The planet chooses the rock: every place on land has one of the five kinds this generator can give a reason for; mountains are always folded range;
+// rift, lava field and sea floor are never chosen for you; and a place has the same rock in an ice age and a warm age
+{
+  let bad = 0, notFolded = 0, moved = 0, both = 0, foot = 0; const seen = {};
+  for (const seed of [11, 23]) {
+    const P = PT.make(seed, {}), M = PG.rockMap(P, PT.RULES.highlandShare), cold = PT.make(seed, { temp: 0, ice: 4 }), warm = PT.make(seed, { temp: 4, ice: 0 }), Mc = PG.rockMap(cold, PT.RULES.highlandShare), Mw = PG.rockMap(warm, PT.RULES.highlandShare);
+    let land = 0; const cnt = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < M.length; i++) {
+      if (!P.land[i]) { if (M[i] !== 255) bad++; continue; }
+      land++; if (M[i] < 3 || M[i] > 7) bad++; else cnt[M[i]]++;
+      if ((P.kind[i] === PT.KIND.mountains || P.kind[i] === PT.KIND.snow) && M[i] !== 3) notFolded++;
+      if (cold.land[i] && warm.land[i]) { both++; if (Mc[i] !== Mw[i] || Mc[i] !== M[i]) moved++; }
+      if (M[i] === 3 && P.score[i] < P.tM && P.kind[i] !== PT.KIND.mountains && P.kind[i] !== PT.KIND.snow && P.kind[i] !== PT.KIND.highland && P.kind[i] !== PT.KIND.ice) foot++;      // folded range under ground that is not bare mountain
+    }
+    seen[seed] = cnt.map((v) => Math.round(100 * v / land));
+  }
+  ok(bad === 0, 'the planet gave a place no rock, or a rock it has no reason for (' + bad + ' places)');
+  ok(notFolded === 0, 'mountains raised where plates meet are not folded range (' + notFolded + ' places)');
+  ok(foot > 200, 'the folded range does not run on under the ground at the feet of the mountains, so soil never lies over bent beds (' + foot + ' places)');
+  ok(html.includes('function firstLook()') && html.includes('U.rockOf[i] !== 3') && html.includes('opening = false; U.at = firstLook(); if (U.at >= 0) drop();') && html.includes('rock: -2,'), 'the page does not open on a place where the planet itself puts folded range under soil, with the rock left to the planet');
+  ok(both > 10000 && moved === 0, 'a place has a different rock in another age: rock must follow the plates, never the climate (' + moved + ' of ' + both + ' places)');
+  // sameness shows before geology does: no planet goes without old high ground, and neither rock of the flat country takes much more than four parts in ten of the land
+  { const P5 = PT.make(505, {}), M5 = PG.rockMap(P5, PT.RULES.highlandShare); let l5 = 0; const c5 = [0, 0, 0, 0, 0, 0, 0, 0]; for (let i = 0; i < M5.length; i++) if (P5.land[i]) { l5++; c5[M5[i]]++; } seen[505] = c5.map((v) => Math.round(1000 * v / l5) / 10); }
+  ok([11, 23, 505].every((sd) => seen[sd][5] >= 2.9), 'a planet has almost no old high ground (' + [11, 23, 505].map((sd) => seen[sd][5]).join(', ') + ' parts in a hundred on seeds 11, 23 and 505)');
+  ok([11, 23, 505].every((sd) => seen[sd][6] <= 42 && seen[sd][7] <= 42 && Math.abs(seen[sd][6] - seen[sd][7]) <= 2), 'old sea bed or river and desert beds takes much more than four parts in ten of a planet, or the two are not about even');
+  ok(seen[11].filter((v) => v >= 1).length >= 4, 'the planet of seed 11 does not show at least four kinds of rock (' + seen[11].slice(3).join(', ') + ' parts in a hundred of folded, worn, old high ground, old sea bed, river and desert beds)');
+  console.log('rock from the planet, parts in a hundred of the land (folded, worn, old high ground, old sea bed, river and desert beds): seed 11: ' + seen[11].slice(3).join(', ') + '; seed 23: ' + seen[23].slice(3).join(', '));
+  ok(html.includes("'From the planet'") && /From the planet/.test(readme), 'the page or the README does not have the choice of rock from the planet');
+}
+
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
 {
   let moved = 0, marks = 0, ridges = 0, notched = 0;

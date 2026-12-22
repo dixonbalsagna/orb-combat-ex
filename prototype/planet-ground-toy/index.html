@@ -66,7 +66,7 @@
     <fieldset>
       <legend>Kind of rock</legend>
       <div class="row" id="rocks"></div>
-      <p class="hint">Art's eight kinds of rock. Pressing one takes you to bare rock, with no soil over it, and keeps your blows there. The same rock then lies under the soil, sand and streets you go to. The planet does not choose the rock yet, so you do.</p>
+      <p class="hint">From the planet: each place has the rock its plates and its shape give it, the same in every age. Or pick one of the eight by hand: that takes you to bare rock, with no soil over it, keeps your blows there, and lies under the soil, sand and streets you go to next.</p>
     </fieldset>
     <fieldset>
       <legend>The crater's shape</legend>
@@ -846,6 +846,9 @@ var PG = (function () {
     // the far wall: the back half of every hole, drawn behind the cut as rows going away from you. tilt: how much higher on the picture a row lies for each unit it is further back
     // (the eye is a little above the feet); land: how far back the land is drawn where nothing is broken; most: the furthest row; wall: a rise steeper than this between rows is a wall face, not a floor
     far: { tilt: 0.18, land: 420, most: 1900, wall: 0.9, shade: [0.22, 0.55], tint: [0, 0.1, 0.2] },
+    // how the planet's own spread of heights and distances from the shore picks the rock: the highest fifth of the ground outside the ranges that is also in the further half from the shore is old high ground,
+    // and never less than 3 parts in a hundred of the land; of the flat country left, the lower half is old sea bed and the higher half river and desert beds
+    rockPlan: { highLand: 0.8, farShore: 0.5, foothill: 2, oldLeast: 0.03, seaShare: 0.5, why: ['', '', '', 'mountains pushed up where two plates meet, or the ground at their feet', 'the worn flank of a range', 'quiet ground far from the shore and away from the ranges', 'low, flat ground that a shallow sea once covered', 'the higher flat country between the ranges and the shore'] },
     leaf: { step: 10, wander: 140 },
     // Art's eight kinds of rock (base, light and dark tones, and one accent where it has one), each with the one thing that tells it apart, said in the toy's own terms:
     // how thick its beds are, how many are hard, how its beds lean and bend (lean, then two waves: height and length), how long its blocks are, and a painted pattern.
@@ -897,6 +900,38 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     Q.bedMix = R.beds.map(function (b) { return { share: b[0], thick: [b[1], b[2]] }; }); Q.hardShare = R.hard; Q.blockMul = R.block;
     Q.farTop = R.light; Q.farFace = R.flat ? [R.base, mixHex(R.base, R.dark, 0.18)] : [R.base, mid]; Q.accent = R.accent || null;
     rockKinds[key] = Q; return Q;
+  }
+  // Which kind of rock lies at each place on a planet, from why the ground is there (Research's order of reasons, as far as this generator gives them) and never from the climate,
+  // so a spot has the same rock in an ice age and a warm age. Mountains raised where plates meet are the folded range; the flanks beside them the worn range;
+  // low ground near the shore was once a shallow sea (old sea bed); the highest quiet ground far from the shore is old high ground; the rest is river and desert beds.
+  // The generator does not say where plates pull apart or where volcanoes stood, so rift, lava field and sea floor are only ever chosen by hand.
+  // G: { land, score, tM, elev, dcoast } as the planet gives them; flankShare: how much flank there is beside the mountains, as a share of the mountains. Returns one number a place, 255 for the sea.
+  function rockMap(G, flankShare) {
+    var n = G.land.length, out = new Uint8Array(n), sc = [], el = [], dc = [], i, top = 0;
+    for (i = 0; i < n; i++) if (G.land[i]) { sc.push(G.score[i]); if (G.score[i] >= G.tM) top++; else { el.push(G.elev[i]); dc.push(G.dcoast[i]); } }
+    function at(a, f) { return a.length ? a[Math.max(0, Math.min(a.length - 1, Math.floor(f * (a.length - 1))))] : 0; }
+    sc.sort(function (a, b) { return a - b; }); el.sort(function (a, b) { return a - b; }); dc.sort(function (a, b) { return a - b; });
+    var RP = RULES.rockPlan, share = sc.length ? Math.min(0.9, top / sc.length * (1 + flankShare)) : 0, tH = at(sc, 1 - share), highE = at(el, RP.highLand), farC = at(dc, RP.farShore), landN = sc.length;
+    // 1. the ranges: mountains are folded range, their flanks worn range; 0 is land not yet given a rock
+    for (i = 0; i < n; i++) out[i] = !G.land[i] ? 255 : G.score[i] >= G.tM ? 3 : G.score[i] >= tH ? 4 : 0;
+    // foothills: the folded rock does not stop where the bare peaks stop. It runs on under the lower ground within a few places of them, so soil can lie over bent beds
+    var W = G.W, H = G.H, near = new Uint8Array(n), x, y, dx, dy, j, r = RP.foothill;
+    for (i = 0; i < n; i++) if (out[i] === 3) { y = (i / W) | 0; x = i - y * W; for (dy = -r; dy <= r; dy++) { if (y + dy < 0 || y + dy >= H) continue; for (dx = -r; dx <= r; dx++) { j = (y + dy) * W + (x + dx + W) % W; near[j] = 1; } } }
+    for (i = 0; i < n; i++) if (near[i] && out[i] === 0) out[i] = 3;
+    // 2. old high ground: the highest quiet ground far from the shore. No planet goes without: where that leaves too little, the quietest ground furthest from the shore and the ranges makes it up
+    var got = 0, rest = [], need;
+    for (i = 0; i < n; i++) if (out[i] === 0) { if (G.elev[i] >= highE && G.dcoast[i] >= farC) { out[i] = 5; got++; } else rest.push(i); }
+    need = Math.ceil(RP.oldLeast * landN) - got;
+    if (need > 0) {
+      var key = new Float64Array(n); for (j = 0; j < rest.length; j++) { i = rest[j]; key[i] = G.dcoast[i] * (1 - 0.5 * (tH > 0 ? Math.max(0, G.score[i]) / tH : 0)); }
+      rest.sort(function (a, b) { return key[b] - key[a] || a - b; });
+      for (j = 0; j < need && j < rest.length; j++) out[rest[j]] = 5;
+    }
+    // 3. what is left is flat country: the lower half was once under a shallow sea (old sea bed), the higher half is river and desert beds
+    var low = []; for (i = 0; i < n; i++) if (out[i] === 0) low.push(G.elev[i]);
+    low.sort(function (a, b) { return a - b; }); var mid = at(low, RP.seaShare);
+    for (i = 0; i < n; i++) if (out[i] === 0) out[i] = G.elev[i] <= mid ? 6 : 7;
+    return out;
   }
   // A place: what the planet says about one spot (def), turned into ground. def: { seed, kind, slope, rugged }
   function place(def) {
@@ -1389,7 +1424,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1400,7 +1435,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   var gimg = ctx.createImageData(GS, GS), simg = ctx.createImageData(W, H);
   var PICKS = ['temp', 'ice', 'mshare', 'rain'];
   var ZOOMS = [0.12, 0.28, 0.5, 1, 2];
-  var U = { seed: 11, picks: {}, P: null, big: null, yaw: 0.5, pitch: 0.35, at: -1, mode: 'globe', spots: {}, blow: 2, shape: 0, rock: -1, zoom: 2, cx: 0, zc: 0, mx: W / 2, light: false, dirty: 1, redraw: 1 };
+  var U = { seed: 11, picks: {}, P: null, big: null, yaw: 0.5, pitch: 0.35, at: -1, mode: 'globe', spots: {}, blow: 2, shape: 0, rock: -2, rockOf: null, zoom: 2, cx: 0, zc: 0, mx: W / 2, light: false, dirty: 1, redraw: 1 };
   var S = null, here = null, said = '', drag = null, drawn = '', opening = true;
   function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
 
@@ -1423,7 +1458,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     if (!BUILT[kind]) { why = 'This kind of ground is not built yet, so this spot is shown as bare rock.'; }
     var y = Math.floor(i / P.W), x = i - y * P.W, e = P.elev, xe = y * P.W + (x + 1) % P.W, xw = y * P.W + (x + P.W - 1) % P.W;
     var lat = (0.5 - (y + 0.5) / P.H) * 180, lon = ((x + 0.5) / P.W - 0.5) * 360;
-    return { ok: true, why: why, asked: kind, def: { seed: PG.hash3(P.seed, i, 4099) | 0, kind: BUILT[kind] ? kind : 'rock', rock: U.rock, sea: kind === 'ice' && !land, shelf: kind === 'ice' && !land && k === KI.ice, cold: Math.max(0, Math.min(1, 1 - P.temp[i] / 0.6)), wet: riverHere ? 1 : P.moist[i], river: riverHere, slope: Math.max(-0.1, Math.min(0.1, (e[xe] - e[xw]) * 1.2)) * (kind === 'street' ? 0.3 : 1), rugged: kind === 'street' ? 1 : k === KI.mountains || k === KI.snow ? 1.6 : k === KI.highland ? 1 : 0.5 },
+    return { ok: true, why: why, asked: kind, def: { seed: PG.hash3(P.seed, i, 4099) | 0, kind: BUILT[kind] ? kind : 'rock', rock: U.rock === -2 ? (U.rockOf && U.rockOf[i] < 8 ? U.rockOf[i] : -1) : U.rock, sea: kind === 'ice' && !land, shelf: kind === 'ice' && !land && k === KI.ice, cold: Math.max(0, Math.min(1, 1 - P.temp[i] / 0.6)), wet: riverHere ? 1 : P.moist[i], river: riverHere, slope: Math.max(-0.1, Math.min(0.1, (e[xe] - e[xw]) * 1.2)) * (kind === 'street' ? 0.3 : 1), rugged: kind === 'street' ? 1 : k === KI.mountains || k === KI.snow ? 1.6 : k === KI.highland ? 1 : 0.5 },
              name: PT.KNAMES[k] + ', ' + Math.abs(lat).toFixed(0) + (lat >= 0 ? ' north' : ' south') + ', ' + Math.abs(lon).toFixed(0) + (lon >= 0 ? ' east' : ' west') };
   }
   function spotKey() { return U.seed + ':' + PT.code(U.seed, U.picks) + ':' + U.at; }
@@ -1560,6 +1595,12 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     var got = S.log[S.log.length - 1].len;
     say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. In the game, a full-power throw at this tier should slide up to about ' + PG.throwOf(S.P, tier).len + ' fighters on this ground.');
   }
+  // the first look: a place where the planet itself puts folded range under thawed soil, with no river and no street. The spot is chosen, never the rock
+  function firstLook() {
+    var P = U.P, N = P.kind.length, j, i, g;
+    for (j = 0; j < N; j++) { i = (j * 7919 + 4099) % N; if (!U.rockOf || U.rockOf[i] !== 3 || !P.land[i]) continue; g = groundOf(P, i); if (g.ok && g.asked === 'soil' && g.def.kind === 'soil' && !g.def.river && g.def.cold < 0.5) return i; }
+    return -1;
+  }
   function strike(px) {
     var x = U.cx + (px - W / 2) / ZOOMS[U.zoom]; if (x < 30 || x > S.P.W - 30) return;
     var b = PG.RULES.blows[U.blow], h0 = PG.hash(S); PG.hit(S, x, U.blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
@@ -1571,6 +1612,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   function showAges() { buttons('ages', AGES.map(function (a) { return a.name; }), setAge, ageNow); }
   function remake() {
     U.dirty = 0; U.P = PT.make(U.seed, U.picks); var tex = PT.paint(U.P), g1 = PT.grow(tex, U.P.W, U.P.H); U.big = PT.grow(g1.data, g1.W, g1.H);
+    U.rockOf = PG.rockMap(U.P, PT.RULES.highlandShare);      // the planet's own rock at every place: from its plates and its shape, never its climate
     U.at = -1; U.mode = 'globe'; S = null; here = null; U.redraw = 1; showWhere();
   }
   function setAge(a) {
@@ -1623,13 +1665,18 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     buttons('shapes', PG.RULES.shapes.map(function (x) { return x.name; }), setShape, function () { return U.shape; }); }
   setShape(0);
   // a kind of rock: go to bare rock if you are not on it, and make the spot again from its list of blows in that rock
+  var ROCKNAMES = ['From the planet', 'Plain gray'].concat(PG.RULES.rocks.map(function (r) { return r.name; }));
   function setRock(i) {
-    U.rock = i - 1;
-    if (U.mode !== 'ground' || S.P.kind !== 'rock') goTo(0);
-    if (U.mode === 'ground' && S.P.kind === 'rock') { var sp = U.spots[spotKey()]; sp.def.rock = U.rock; var cx0 = U.cx; here.def = sp.def; S = PG.build(PG.place(sp.def), sp.log, U.shape); U.cx = cx0; U.zc = zcFor(U.cx); U.redraw = 1; say(U.rock < 0 ? 'Plain gray rock, as before.' : PG.RULES.rocks[U.rock].name + ': ' + PG.RULES.rocks[U.rock].says + '. Hit it, or drag along it to throw a body. The same blow breaks each kind of rock its own way.'); }
-    buttons('rocks', ['Plain gray'].concat(PG.RULES.rocks.map(function (r) { return r.name; })), setRock, function () { return U.rock + 1; });
+    U.rock = i - 2;
+    if (U.rock > -2 && (U.mode !== 'ground' || S.P.kind !== 'rock')) goTo(0);      // a rock picked by hand takes you to bare rock; the planet's own rock leaves you where you are
+    if (U.mode === 'ground') {
+      var sp = U.spots[spotKey()], g = groundOf(U.P, U.at), cx0 = U.cx; sp.def = g.def; here = g; S = PG.build(PG.place(sp.def), sp.log, U.shape); U.cx = cx0; U.zc = zcFor(U.cx); U.redraw = 1; showWhere();
+      var rk = S.P.K.rock;
+      say(U.rock === -1 ? 'Plain gray rock, as before.' : U.rock === -2 ? (rk ? 'From the planet: here it is ' + rk.name.toLowerCase() + ', ' + PG.RULES.rockPlan.why[PG.RULES.rocks.indexOf(rk)] + '. It is the same rock in an ice age and a warm age.' : 'From the planet: floating ice has no rock under it.') : rk.name + ': ' + rk.says + '. Hit it, or drag along it to throw a body. The same blow breaks each kind of rock its own way.');
+    } else if (U.rock === -2) say('From the planet: each place has the rock its plates and its shape give it.');
+    buttons('rocks', ROCKNAMES, setRock, function () { return U.rock + 2; });
   }
-  buttons('rocks', ['Plain gray'].concat(PG.RULES.rocks.map(function (r) { return r.name; })), setRock, function () { return U.rock + 1; });
+  buttons('rocks', ROCKNAMES, setRock, function () { return U.rock + 2; });
   showAges();
   (function () { var box = document.getElementById('goto'); GOTO.forEach(function (G, n) { var b = document.createElement('button'); b.textContent = G.name; b.addEventListener('click', function () { goTo(n); }); box.appendChild(b); }); })();
   document.getElementById('kLight').addEventListener('change', function (e) { U.light = e.target.checked; U.redraw = 1; });
@@ -1683,7 +1730,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'On the far wall a floor is lit and a face is a little darker; thrown-up ground at a rim keeps its own colour so the beds under it run straight; small rubble lies at the foot of some rock and ice faces.',
     'What you stand on is the cut: the ground sliced along the line of the fight, drawn below your feet as before. Behind you is the far wall: the back half of every hole, worked out by the same rule row by row going away from you, with the eye a little above the feet. So ledges step back, the far wall shows the same beds as the cut, water lies level to the far side, and the far rim stands against the land behind. Nothing is drawn in front of the fighter.',
     'A thrown body that lands shallow leaves a trench, at the game\'s planned sizes for a full-power throw: on rock ' + G.throws.rock.map(function (t) { return t[0] + ' by ' + t[1] + ' narrowing to ' + t[2] + ' by ' + t[3]; }).join(', ') + '; on soil ' + G.throws.soil.map(function (t) { return t[0] + ' by ' + t[1] + ' narrowing to ' + t[2] + ' by ' + t[3]; }).join(', ') + ' (width by depth in fighter heights, tiers 1 to 4). It has an open scoop twice as wide where it touched, the last ' + G.furrow.rock + ' fighters on rock and ' + G.furrow.soil + ' on soil are only a thin furrow, raised edges along both sides, and a heap half as high as the trench is deep where it touched. It is one record, made of the round cuts the toy already has laid in a row, so every rule above still holds. Torn plates stand along its far edge about every four fighters, all rising the way the body went, big near the touch and small near the stop; they are loose pieces, worked out from the record. The heap is wider than a crater\'s rim, comes in three folds, and has its own look so it does not match the rock: soil with turf on its crest where there is soil, and loose, darker and without stripes on bare rock. Loose pieces pushed along and scrape lines are not built.',
-    'Kind of rock: Art\'s eight kinds, in Art\'s colours, each with the one thing that tells it apart said in this toy\'s terms: ' + G.rocks.map(function (r) { return r.name.toLowerCase() + ', ' + r.says; }).join('; ') + '. Only the rock changes: how thick its beds are, how many are hard, how they lean and bend, how long its blocks are, and a painted pattern. The rule that breaks it is the same one. The planet does not choose the rock yet. Round a hole in the folded range, slabs stand on edge along the rim and lean outward, because its beds were already bent upright; they are loose pieces, behind the fighter, and another blow over one clears it. Not built: old sea bed\'s beds that swell and pinch out, big boulders on old high ground, clinker on lava.',
+    'Kind of rock: Art\'s eight kinds, in Art\'s colours, each with the one thing that tells it apart said in this toy\'s terms: ' + G.rocks.map(function (r) { return r.name.toLowerCase() + ', ' + r.says; }).join('; ') + '. Only the rock changes: how thick its beds are, how many are hard, how they lean and bend, how long its blocks are, and a painted pattern. The rule that breaks it is the same one. From the planet, the rock follows from why the ground is there and never from the climate: mountains pushed up where plates meet, and the ground at their feet, are folded range; their flanks are worn range; quiet ground far from the shore and away from the ranges is old high ground; of the flat country left, the lower half was once under a shallow sea and is old sea bed, and the higher half is river and desert beds. This planet does not say where plates pull apart or where volcanoes stood, so rift, lava field and sea floor are chosen by hand only. Round a hole in the folded range, slabs stand on edge along the rim and lean outward, because its beds were already bent upright; they are loose pieces, behind the fighter, and another blow over one clears it. Not built: old sea bed\'s beds that swell and pinch out, big boulders on old high ground, clinker on lava.',
     'Nothing is kept for a spot but its list of blows. Dropping to it again makes the ground from that list, so the damage is as you left it.',
     'The numbers for the beds, slabs and cracks are first guesses.'
   ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
@@ -1692,7 +1739,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     if (U.dirty) {
       remake(); say('A new planet. Drag to turn it, click a spot, then drop to it.');
       if (opening) {      // the page opens on the ground, in a fresh crater on soil, so the first thing to do is hit it again or change the age
-        opening = false; goTo(2);
+        opening = false; U.at = firstLook(); if (U.at >= 0) drop(); else goTo(2);
         if (S) { PG.hit(S, S.P.W / 2, 3); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.cx = S.P.W / 2; U.zc = zcFor(U.cx); U.redraw = 1;
           say('You are standing in a fresh crater on soil. Click the ground to hit it, drag along it to throw a body, or press Ice age to see the same spot and the same blow on a frozen planet.'); }
       }
@@ -1710,7 +1757,8 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     skid: function (x, tier, len) { PG.hitSkid(S, x, tier, len); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); },
     hit: function (x, blow) { U.blow = blow; PG.hit(S, x, blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); },
     shape: function (i) { setShape(i); },
-    rock: function (i) { setRock(i + 1); draw(); },
+    rock: function (i) { setRock(i + 2); draw(); },
+    rockAt: function (i) { return U.rockOf ? U.rockOf[i] : -1; },
     age: function (a) { setAge(a); draw(); },
     go: function (n) { goTo(n); draw(); return U.at; },
     at: function (i) { U.at = i; showWhere(); },
