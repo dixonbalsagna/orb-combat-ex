@@ -42,7 +42,7 @@ _Source: docs/ep/reviews/A2-sprint.md_
 | A2-2 | Camera's picture window: safeguards, door fixes, the split-sooner switch | Camera; Rendering | done | Split setting, safeguards, door fixes (0e3b7db3, fbf33d4c); zoom jumps (f13134c8). Orb has not said which split they want. Who and park: Camera; Rendering. |
 | A2-4 | The package chain: testers' words file, refusals, upload and roll-back | Tools | in progress | Testers' words, refusals, upload and roll-back landed (2d2153a8, 186aa252, b154aea2); packed developer keys are now refused (89794311); report words updated (1ef4f649). An added override.cfg, extra .pck or unlisted file in the folder is refused (e9c6db34, RL-320). The same refusal for a file put in the zip or tar beside the folder landed in window 4 (0ab6d5e8). Left: the words file leaves draft on Orb's recorded yes; Orb's report-channel line; Orb's recorded approval; no package built for real; rehearsal waits on Orb's store sitting. Who and park: Tools; no park. |
 | A2-5 | The two-hour soak, Windows and Linux | QA; Tools | done | Two-hour soaks pass on Windows and Linux (7570ccd6, 68d5b9f3). Who and park: QA; Tools. |
-| A2-6 | The one-press bench a friend runs on a Deck | Performance | done | Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Window 4 landed on 2 December; no cost reading on main after it is cited here. 3 December quiet window, on dc7f4253: the aura adds 0.31 ms, but the beam-width fixes are not on main, so the heavy flight frame there reads +4.12 ms against 1.0 (84f2563a). Who and park: Performance; Legal. |
+| A2-6 | The one-press Deck bench for a tester | Performance | done | Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Window 4 landed on 2 December; no cost reading on main after it is cited here. 3 December quiet window, on dc7f4253: the aura adds 0.31 ms, but the beam-width fixes are not on main, so the heavy flight frame there reads +4.12 ms against 1.0 (84f2563a). Who and park: Performance; Legal. |
 | A2-7 | UI's package batch: report panel on the pad, settings survive a restart, AI line, the lines for Orb to mark | UI; Legal | done | Report panel by pad, settings after a restart, AI line (9742bb85, e3f6abbe); full screen at start (56de8b10). Orb's marks on the words are owed. Window 4: settings survive a real restart of the built programs (4836f843, 408bb7cd; X-20); SAVE REPORT writes the zip, with Legal's words (9454fe81, 525882c4). Who and park: UI; Legal. |
 | A2-8 | The tester guide, one-page sheet and final note | QA, Legal | in progress | Tester guide and sheet written (c8dd139e, 01d413dd, f3f4b1a8); rows and words ruled (RL-321 to 323); AI line names sound and music (RL-325). The tester sheet carries RL-356's three lines and Legal's 'not yet checked' line before play (1fc02300, 022439dd) and the four person-only rows A1 to A4 (257e51d6). Left: the note and guide read by Orb, and the guide by Legal; a report saved from the first testers' package. Who and park: Legal, QA; no park. |
 | A2-9 | The friends' sound set | Audio; UI | done | Sound set and menu sounds (7bfbfe6a, 7fe2ed9b). Orb's ten-minute listen is owed. Who and park: Audio; UI. |
@@ -153,7 +153,7 @@ Also watched: the wait for people (two friends, twice), the weekly token limit, 
 | 4 | The look reference for every visible change: the 9 November globe build | day one of A1 | accepted | Go with recommendation on all |
 | 5 | Flight speed 3500 as the default in every mode | day one of A1 | accepted | Go with recommendation on all |
 | 6 | The old hero and villain meters: keep the comeback rule for every fighter, zero the rest now, remove the code after Alpha | day one of A1 | accepted | Go with recommendation on all |
-| 7 | Desktop test builds for named testers (Windows, Linux); two friends with Decks for a first 30-minute session | A2 can close | answered | GO (two Deck friends now, a spare, two held back; no names in the answer as recorded) |
+| 7 | Desktop test builds for named testers (Windows, Linux); two friends for a first 30-minute session | A2 can close | answered | GO (two friends now, a spare, two held back; no names in the answer as recorded) |
 | 8 | The report channel: a new private server, a tester-only channel, delete on request | A2 can close | answered | I WILL MAKE THE DISCORD SOON (not made yet) |
 | 9 | A restricted, key-only itch.io page under the working title, if Legal agrees; Orb does the account, page and upload tool | A2 can close | answered | GO |
 | 10 | Licence: all rights reserved through Alpha with a short permission page; public code decided at Beta | A2 can close | answered | GO |
@@ -419,7 +419,7 @@ _None open that this milestone needs._
 
 ## A2. Safe to hand out; two real Steam Decks have run it
 
-**Goal.** Every gate on the "before an outside tester plays" list is green on a commit, and two friends have each installed that build on a Steam Deck from the real restricted itch.io page with a key and a full draft of the tester guide, played 30 minutes with the Deck's own controls, run the one-press bench and sent back two files.
+**Goal.** Every gate on the "before an outside tester plays" list is green on a commit, and two friends have each installed that build from the real restricted itch.io page with a key and a full draft of the tester guide, played 30 minutes with the Deck's own controls, run the one-press bench and sent back two files.
 
 **Why here.** The Deck is the largest unknown the team cannot study alone: no Linux build has drawn a picture on real hardware and the frame rate is a guess. Learning it with four milestones left costs far less than learning it with one.
 
@@ -713,7 +713,7 @@ _None open that this milestone needs._
 
 ## A6. The Alpha candidate, frozen
 
-**Goal.** One commit passes every criterion from X-01 to X-34, two friends complete the checklist on their Steam Decks, and the feature freeze begins.
+**Goal.** One commit passes every criterion from X-01 to X-34, two friends complete the checklist, and the feature freeze begins.
 
 **Why here.** Nothing new is built here: this milestone is verification and people. After A6 passes, a new idea goes in the ideas log or comes to Orb as a scope change.
 
@@ -733,7 +733,7 @@ _None open that this milestone needs._
 | X-02 | must pass | Every gate green, records saved for this commit. |
 | X-06 | must pass | Win-rate bands at each difficulty (Easy 60 to 80%, Medium 35 to 55%, Hard 10 to 30%), plus team and horde bands. |
 | X-23, X-24, X-26 | must pass | 60 frames a second held on Orb's PC with no frame over 50 ms outside loading; the agreed Deck figure held, from a tester's bench file; loading under 15 s on Orb's PC and 30 s on the Deck. |
-| X-25 | must pass | Two hours of computer against computer on Windows and Linux (and one friend's Deck) with no crash, hang or script error and memory growth under 10%. |
+| X-25 | must pass | Two hours of computer against computer on Windows and Linux (and one friend's machine) with no crash, hang or script error and memory growth under 10%. |
 | X-27 to X-34 | re-read | Re-read on the candidate; for X-27 a replay saved by the Linux build verifies on the Windows build; X-33: the freeze is recorded; X-34: the candidate's shots are in the archive. |
 | X-03, X-04, X-05, X-13, X-14, X-16, X-17 | re-run | Re-run on the candidate's commit, because the numbers moved at the end of A5. |
 

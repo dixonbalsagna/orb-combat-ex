@@ -38,7 +38,7 @@ Legal's full ten steps are in `docs/legal/report-server-settings.md` if anything
 
 Closes: each friend is told, is an adult, and says so. (it finishes once they reply later)
 
-1. Message the two friends with a Steam Deck and one more as a spare. Say: it is a private test of a rough fighting game, it is made with AI assistance, a first session takes 60 to 90 minutes, they must be 18 or older, and they need a free itch.io account (a name with nothing personal in it is fine).
+1. Message three friends. Say: it is a private test of a rough fighting game, it is made with AI assistance, a first session takes 60 to 90 minutes, they must be 18 or older, and they need a free itch.io account (a name with nothing personal in it is fine).
 2. Don't send any invite yet. The invites go out with the keys.
 3. Keep your own list of who said yes wherever you like, outside the project folder. Separately, put only their Discord and itch.io names in `names.txt` (in `.private\testers`, made the same way as above), one per line: the project's check uses it to warn you if a name slips into a file.
 4. Tell the EP **only how many said yes**. Their names never go in a message to the team.
@@ -90,7 +90,7 @@ Closes: the two-pad run is done and signed.
 ## What this sitting does not cover
 
 - **A Steam Deck first look:** it needs a Deck in your hands. There is a separate homework page.
-- **Linux first start** (a friend's job, later): one friend with a Linux machine starts the program once, after the package exists.
+- **Linux first start** (a friend's job, later): one friend starts the Linux program once, after the package exists.
 - **A friend's sheet coming back:** needs the package and a friend.
 - **The real upload and roll-back:** needs the package; Tools gives you the exact command and watches with you.
 - **A licence choice**: not part of this sitting.

@@ -215,7 +215,7 @@ const fullPage = [
 const whereOf = new Map();
 for (const m of Object.keys(placed)) for (const id of placed[m]) whereOf.set(id, m);
 const whereLabel = r => whereOf.get(r.id) || (r.alpha === 'after' ? 'after Alpha' : 'pool');
-const statusOf = r => whereOf.has(r.id) ? rowInfo(r.id, whereOf.get(r.id)).status : 'not placed';
+const statusOf = r => whereOf.has(r.id) ? rowInfo(r.id, whereOf.get(r.id)).status : status.closedUnplaced?.[r.id] ?? 'not placed';
 const WORDER ={ A1: 1, A2: 2, A3: 3, A4: 4, A5: 5, A6: 6, pool: 7, 'after Alpha': 8 };
 const cdIds = r => ((r.source_cd || '').toString().match(/CD-?\d+/g) || []).map(x => 'CD-' + x.replace(/\D/g, '').padStart(2, '0'));
 const cdText = fs.readFileSync(path.resolve(prod, '../ep/corrective-plan-2026-11-07.md'), 'utf8');

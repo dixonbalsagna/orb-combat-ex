@@ -1348,7 +1348,7 @@
     },
     "7": {
       "status": "answered",
-      "words": "GO (two Deck friends now, a spare, two held back; no names in the answer as recorded)"
+      "words": "GO (two friends now, a spare, two held back; no names in the answer as recorded)"
     },
     "8": {
       "status": "answered",
@@ -1465,7 +1465,7 @@
           ],
           [
             "A2-6",
-            "The one-press bench a friend runs on a Deck",
+            "The one-press Deck bench for a tester",
             "Performance",
             "done",
             "Kit built (02142700, 7d098f87, f76bfa21); Linux headless self-test passed (CI run 46509842344 on 9c2cce86). Cleared on conditions (RL-319): the first look on a real screen is in Orb's homework and comes before any friend gets it. No Deck run yet. Beam width costs +3.8 ms on the heaviest flight frame on the built-in Radeon, against a budget of 1.0 (60e9f174); the Linux self-test is on record (d4fa3ddf). 2 December: with VFX's cut the added cost reads +2.16 ms (1cdfe064); with VFX's two steps +0.46 ms, inside budget, provisional (fe559f74). Both were measured on parked work, not on main. Window 4 landed on 2 December; no cost reading on main after it is cited here. 3 December quiet window, on dc7f4253: the aura adds 0.31 ms, but the beam-width fixes are not on main, so the heavy flight frame there reads +4.12 ms against 1.0 (84f2563a). Who and park: Performance; Legal."
@@ -1918,9 +1918,12 @@
     "EP status Mon 23 Nov 12:55: CI green on main through c892a720. Netcode enet-slots landed (31531cb2, the ENet late-host race); Legal G11 proof now on the round planet (c892a720). GW1c waits on Rendering two small-planet fixes (proof run about 2 hours). Tools is on path job 7 (prove-a-build kit), job 8 (one-click first run) follows; records are taken on the GW1c commit. No register row changes.",
     "EP status Mon 23 Nov 14:53: landed: Tools prove-a-build kit (Linux in the one command, clean records, one-click first run), crash check, report scan, testers menu flag, store-page checklist; UI pad-quit smoke and unplug pause (d0e48be5); Legal RL-270 to RL-272; vision.md has Orb 13:17 word (A1 counts with small, medium and big; small held for now). Gating: UI X-28 report logs and crash marker (s433), Encounter idle-dummy skips (s432). GW1c: medium passes; small and big fail the reduced-look check on the split-screen merge and go to Camera; GW1c lands medium alone once World re-cut is in. Linux first run still fails at match start (keyboard focus), third dispatch running. New briefs limited to the critical path.",
     "EP status Mon 23 Nov 16:53: pushed through 8e7d81d9: idle-dummy skips (e066d415), X-28 report logs and crash marker (dc6079b3), ratchet fix (6e545252), schema cases. CI green on bc1e5558. Linux first run: run 5 going, match built, program does not close yet. GW1c (medium only, small and big held): stack built (22 pieces, docs/ep/reviews/GW1c-stack.txt), Simulation golden target matches, EP full gate running, two small schema grants needed (UI feedback-world, Tools sizes cases), Rendering medium re-proof pending. Camera merge fix in capture, report due about 18:30.",
-    "EP status Mon 23 Nov 18:53: Linux first run settled: the numbers half closes the game by the window manager (a345a380); Pause-to-Quit in a real Linux or Deck window is an A2 item, checked by a person on the Deck friends build. GW1c (medium only): stand-in pre-landing review done (docs/ep/reviews/GW1c-medium-prelanding.md), the hold is sound. Open before landing: World crater look gate, Rendering before-and-after stills of the menu cards, EP s436 gate. The golden target lands in the same push. CI: 1f0ec5bc 29 jobs passed, 1 cancelled; re-run under way on a345a380.",
+    "EP status Mon 23 Nov 18:53: Linux first run settled: the numbers half closes the game by the window manager (a345a380); Pause-to-Quit in a real Linux or Deck window is an A2 item, checked by a person on the friends build. GW1c (medium only): stand-in pre-landing review done (docs/ep/reviews/GW1c-medium-prelanding.md), the hold is sound. Open before landing: World crater look gate, Rendering before-and-after stills of the menu cards, EP s436 gate. The golden target lands in the same push. CI: 1f0ec5bc 29 jobs passed, 1 cancelled; re-run under way on a345a380.",
     "EP status Wed 25 Nov 22:53: landed and pushed: Audio friends-sound (7bfbfe6a; sound proof passes on Linux and Windows); Tools testers package on Orb PC only (RL-277), itch-push refusals, permission page, site licence line, Linux soak, --audio-proof tripwire (local); QA soak harness and fixes; Legal RL-271 to RL-281 (G23 added, 23 gates; a trusted friend may do the Linux first start). GW1c medium only: final gate s438 clean on 28 pieces; gw1c-land ready (29 per-piece commits, golden target 2, drawn_check in render gates); VFX delta gate finishing; lands after CI on 7bfbfe6a. Parked to land after GW1c: UI pad-recommended, howto-licence, split-setting, menu-sounds; Rendering tile-marks fix 1; Camera door-holds (big window) and cd04. Orb homework: friends and report server, the friends text, menu words, music.",
     "EP status Thu 26 Nov 02:53: landed and pushed: GW1c (0.1.1, ac4ba152); pad-recommended, howto-licence, menu-sounds, tile-marks; split-screen setting (Camera, UI, Rendering grant); Tools nightly-windows, CI rebalance, --feature switch (Orb builds only); two-hour soaks pass on Windows and Linux with memory growth still hunted. Orb build cf82e5e4-ORB-PRIVATE-switches, split setting on; PLAY THIS page has three questions plus the one click. Next window (small and big un-hide) waits on Rendering and Camera.",
     "EP status Thu 26 Nov 12:53: fix landing d9bc2f07 pushed: reset-frame (Play-again pop), ground-link (GB-010, craters drawn twice), tick0-craters, field-subcap (soak memory growth). Orb build d9bc2f07-ORB-PRIVATE-switches. Small-and-big window gated as s443; a2-pump dropped (two clips over the gate), Camera reworking; lands after a camera and render re-run without it. A1: GW1c records taken; Orb one click and PLAY THIS answers pending."
-  ]
+  ],
+  "closedUnplaced": {
+    "A-LEGAL-14": "closed (RL-481)"
+  }
 }

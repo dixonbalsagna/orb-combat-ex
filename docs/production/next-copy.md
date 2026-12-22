@@ -17,7 +17,7 @@
 | Partner's big moments in a small picture | built, off (a37b0e39f, a800b0ca1) | not switched on; a look check | UI, Camera |
 | D-pad Up and the rings | being worked on | the build itself | Controls, Camera |
 | Planet preview's choices | not started | Orb looks at the preview first | Orb, then World and UI |
-| Mac and Linux copies | contents on main (78a50b228) | no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
+| Mac and Linux copies | contents on main (78a50b228) | **Orb types the names file, then one local screen run** (RL-483: the name check has never run), before any friend copy goes out; no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
 | Planet made while you pick | first steps on main (7735c8457, 8f7bffde2) | the rest of the work | World, Simulation |
 | Fewer frame drops on city camera turns | cause read (b69a27484) | the fix | Rendering, Performance |
 
