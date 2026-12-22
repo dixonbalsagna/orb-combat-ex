@@ -43,6 +43,16 @@ Eight are drawn. Four are **proposals** for the open roster slots (`docs/design/
 
 His weight is the furnace itself: a square block wider than it is tall, a box head sunk on top, one fat stack with a flat cap, short legs, and the winch cable and hook trailing. From across the map he is a walking boiler. It follows his turnaround (heavy and blocky, box head, back unit, cables). **The furnace never opens and never reads as a mouth** (`docs/design/beam-answers-2.md`; `beam-answers.md`: the hook is a hook and winch, never jaws). The round 1b page drew a mouth cut into a round belly, which breaks that, and its outline is close to a well-known game character. It is withdrawn.
 
+## Flight, forms and the lead's cloth (round 1c, waiting on Orb)
+
+From the stand-in's note, drawn for the hybrid:
+
+- **The line is read in flight.** It runs longer than at rest and stands clear of the body, so it says which way the fighter is going and how fast. The weight says where the blow is.
+- **A second form grows the same two things** (heavier, longer or split) and never adds a third.
+- **The lead's line is open:** a short sash from the belt knot (recommended: it isn't a cape, and it follows the approved belt), or the long split robe in the table above.
+- **Grist and Loupe** are the pair players see most. Posed, they score 0.65 squared up, 0.78 mid-hit and 0.64 flying. In one stance they score 0.56 to 0.61, so their stances carry part of the difference.
+- **This changes the approved rival** (`launch-pair-look.md`, 2026-10-04): the armoured shoulder is new, and the three flat coat plates would be a second long thing, so they go. Orb has to approve that.
+
 ## Cloth
 
 A back pack bone and two 2-bone spring chains from the upper back are built (`render/anim/anim_rig.gd`, `anim_fighter.gd`). A line on them is one flat panel of about 60 to 100 triangles (estimate) and needs no new bone. Lines from the head, waist, elbow or back unit need the unbuilt bones in `docs/animation/hair-and-tail.md`, or stay rigid. At most 4 cosmetic chain bones a fighter (`cosmetics-plan.md`), so a split panel uses them all.
