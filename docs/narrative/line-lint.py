@@ -10,7 +10,7 @@ A line is any markdown line of the form  > "the line"  (the homework format).
 A speaker block starts at a "## " heading. Standard library only.
 Exit code 1 if any line fails a hard rule.
 
-Hard rules: R1 length (4 to 15 words, Orb 2026-10-30), R3 banned words, a word said three times,
+Hard rules: R1 length (4 to 15 words, 2026-10-30; up to 25 for a taunt, an intro or a last stand, EP 2026-12-21), R3 banned words, a word said three times,
             R8 the ellipsis rate (more than one line in ten per fighter in a batch, or two in one line),
             R10 (--live only) a rotation keyword (ribs, shoulder, rhythm, calories) said by one fighter in two neighbouring beats.
 Tells (Orb, 2026-12-21; line-lint.json tells_machine): CHECK lines for an em dash, a past-tense report, "Not X. Y.", a one-word button, a
@@ -144,7 +144,7 @@ def telegram(line):
             continue
         if len(w) > 1 and w[0] in TG["dropped_subject"]:
             return f"'{part.strip()}' opens on a verb with no subject"
-        if len(w) > 1 and w[0] not in TG["openers_ok"] and not any(x in TG["small_words"] for x in w):
+        if len(w) > 1 and w[0] not in TG["openers_ok"] and not any(x in TG["small_words"] or re.search(r"\w'(s|re|ve|ll|d|m|t)$", x) for x in w):
             return f"'{part.strip()}' has no small word"
     return None
 
@@ -160,7 +160,13 @@ def too_long(line, beat="", moment=""):
     return n if n > LONG["check_over_words"] else 0
 
 
-def check(line, heading="", exempt=False):
+def max_words(beat="", moment=""):
+    """R1's hard stop: 25 where somebody has stopped to talk (a taunt, an intro, a last stand), else 15."""
+    talk = beat in LONG["talk_beats"] or any(re.search(r"\b" + w, moment, re.I) for w in LONG["talk_moment_words"])
+    return LONG["talk_max_words"] if talk else HI
+
+
+def check(line, heading="", exempt=False, beat="", moment=""):
     """exempt: the line's source is Orb's own words (line-lint.json orb_own_exemption): R1 and R8 do not apply to it."""
     hard, soft = [], []
     who = speaker_of(heading)
@@ -183,7 +189,7 @@ def check(line, heading="", exempt=False):
     for w in rev:
         soft.append(f"c10 REVIEW '{w}' (a human reads this line)")
     n = len(line.split())
-    if not (LO <= n <= HI):
+    if not (LO <= n <= max_words(beat, moment)):
         hard.append(f"R1 length {n}")
     for w in BANNED:
         if re.search(r"\b" + re.escape(w) + r"\b", line, re.I):
@@ -220,7 +226,7 @@ def main(paths):
                 continue
             total += 1
             line = m.group(1)
-            hard, soft = check(line, current)
+            hard, soft = check(line, current, moment=moment)
             b = blocks.setdefault(current, {"n": 0, "ell": [], "all": []})
             b["n"] += 1
             b["all"].append((i, line))
@@ -275,7 +281,7 @@ def live(path):
                 exempt += 1 if own else 0
                 nlong += 1 if too_long(l["text"], beat=bk) else 0
                 head = HEAD_OF.get(fid, "")
-                hard, soft = check(l["text"], head, own)
+                hard, soft = check(l["text"], head, own, beat=bk)
                 if l["id"] in seen_ids:
                     hard.append(f"duplicate line id {l['id']}")
                 seen_ids.add(l["id"])

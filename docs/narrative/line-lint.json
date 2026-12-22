@@ -11,7 +11,11 @@
       "check_over_words": 10,
       "why": "EP, 2026-12-21, from Orb's Round 2 marks: a line said while blows are landing is ten words or fewer (voice-lab/warm-up.md section 2 has the table). CHECK only; R1_length's 15 stays the hard stop. The moments below are exempt, because the fight has paused or the player chose to talk. In a markdown sheet the moment is the last line that is all bold; with no such line, the ten applies.",
       "exempt_beats": ["taunt_start", "last_stand_ready", "absorb_signature", "finisher_landed", "finisher_survived", "exchange_break"],
-      "exempt_moment_words": ["taunt", "intro", "last stand", "finisher", "signature", "wins", "pull apart"]
+      "exempt_moment_words": ["taunt", "intro", "last stand", "finisher", "signature", "wins", "pull apart"],
+      "talk_max_words": 25,
+      "talk_why": "EP, 2026-12-21: when the player chose to talk, or at a last stand, a line may run a full sentence or two, so its hard stop is 25 words, not 15.",
+      "talk_beats": ["taunt_start", "last_stand_ready"],
+      "talk_moment_words": ["taunt", "intro", "last stand"]
     },
     "R1_telegram": {
       "why": "EP, 2026-12-21, replacing the under-six-words check. Orb's own eleven lines are as short as our failed drafts and none is missing a word (voice-lab/what-orb-likes.md section 9.1). CHECK only. Two patterns: a sentence that opens on a past-tense verb with its subject dropped ('Swung at nothing'), and a sentence of two or more words with no small word in it that isn't an order, a call or a laugh ('Clean contact!'). It can't see every missing word ('when your legs work!'), so read the line aloud too.",
