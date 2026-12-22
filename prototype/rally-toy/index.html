@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rally Toy</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; }
+  #say { font-size: 16px; color: #e6e8ec; margin: 8px 2px 0; min-height: 24px; }
+  #score { font-size: 14px; color: #aeb4bd; margin: 2px 2px 0; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; min-width: 0; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+  button { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 5px 9px; cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  #bStart { font-size: 17px; padding: 8px 16px; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  label.sl { display: grid; grid-template-columns: 178px 1fr 62px; align-items: center; gap: 8px; font-size: 15px; padding: 2px 0; }
+  input[type=range] { width: 100%; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 4px 0 0; }
+  kbd { font: inherit; font-size: 14px; border: 1px solid #5a616c; border-radius: 4px; padding: 0 6px; background: #262a31; }
+  table.keys { border-collapse: collapse; font-size: 14px; width: 100%; }
+  table.keys td, table.keys th { text-align: left; padding: 3px 6px 3px 0; vertical-align: top; font-weight: 400; }
+  table.keys th { color: #aeb4bd; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1320px) { #app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<noscript>The Rally Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>Rally Toy</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+  <p>This page has bright moving beams, fast movement and a small burst at each hit. If flashing or moving light bothers you, do not use it.</p>
+</div>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="c" width="1120" height="590" tabindex="-1" aria-label="Two fighters knock a flying body between them, near a tower. A strip along the bottom shows the speed of each hit."></canvas>
+    <p id="say" aria-live="polite"></p>
+    <p id="score"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>Play</legend>
+      <div class="row"><button id="bStart">Start</button></div>
+      <table class="keys">
+        <tr><th></th><th>You, on the left</th><th>Player 2</th></tr>
+        <tr><td>Fly, and aim</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>the arrows</td></tr>
+        <tr><td>Hit</td><td><kbd>F</kbd></td><td><kbd>I</kbd></td></tr>
+        <tr><td>Beam (tap for a shot)</td><td><kbd>G</kbd></td><td><kbd>O</kbd></td></tr>
+        <tr><td>Tackle</td><td><kbd>H</kbd></td><td><kbd>P</kbd></td></tr>
+      </table>
+      <p class="hint">When the body is still, hold Hit to wind up and let go to launch it to your partner. In the air, press Hit once: you fly to it and send it back. Hold down as you press to spike it, up to lift it. In a tackle, Hit throws it. <kbd>R</kbd> starts over.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Who plays</legend>
+      <div class="row" id="who"></div>
+      <div id="compBox">
+        <p class="hint">The computer's favourite move</p>
+        <div class="row" id="styles"></div>
+        <p class="hint">How quick it is</p>
+        <div class="row" id="quick"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Two choices to feel</legend>
+      <p class="hint">A hit with no direction held sends it</p>
+      <div class="row" id="lines"></div>
+      <label class="ck"><input type="checkbox" id="kLate"> A press claims it, and you fly in when it is close (off: you fly the moment you press)</label>
+    </fieldset>
+    <fieldset>
+      <legend>The numbers of the one rule</legend>
+      <div id="sliders"></div>
+      <p class="hint">How strong the tower is</p>
+      <div class="row" id="towers"></div>
+      <div class="row"><button id="bReset">Back to the first numbers</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Speed of the world</legend>
+      <div class="row" id="speeds"></div>
+      <label class="ck"><input type="checkbox" id="kSound" checked> Play the hits</label>
+    </fieldset>
+    <details>
+      <summary>The rules this toy uses</summary>
+      <ul id="rules"></ul>
+    </details>
+  </div>
+</div>
+
+<script id="engine">
+// The rally's sums. No drawing, no page, no clock: one call to step() is one tick (a sixtieth of a second).
+// Lengths are the game's units: 75 units is one body height. x runs round a small planet, y is up from the ground.
+// ONE LAW: every change to the flying body's speed goes through touch(), whoever or whatever made it. There is no rule for any
+// pay-off, chain or team move anywhere in this block. The check script holds it to that.
+var RL = (function () {
+  'use strict';
+  var BH = 75, DT = 1 / 60;
+  var RULES = {
+    // the law's numbers: the sliders (Game Design's first values, docs/design/co-op-setups.md)
+    keep: 0.6,          // the share of its speed a body coming at the hitter keeps, sent back
+    share: 0.25,        // the share of the striker's own speed, along the line, that goes into the send
+    cap: 2500,          // no body is faster than this after any touch
+    heft: 1,            // the body's weight: a grunt is 1
+    catches: 6,         // hits after the first before the juggle is spent (0: no limit)
+    window: 2.5,        // seconds from the first catch before the juggle is spent (0: no limit)
+    // choices this toy makes, or readings of the page it is testing
+    heftOnShare: false, // true: the striker's share is divided by the body's weight as well (not in Game Design's page)
+    toPartner: true,    // with no way held, or one toward the partner, a hit in the air goes at the partner; false: on along the line the striker came in on (page, section 4)
+    late: 0,            // 0: a rush leaves at the press; n: the press claims it, and the rush leaves when the meeting is n ticks away (not in the page)
+    addFall: true,      // a spike adds the fall the body already has (page, section 5); false: it replaces it (section 2)
+    grip: 0,            // the share of its sideways speed a beam takes off a body each tick (0: Game Design's law as written)
+    // the blows' own pushes, for a body of weight 1 at rest
+    push: { heavy: 395, level2: 820, level3: 1060, spike: 2000, bolt: 228 },
+    charge: [0, 20, 45],   // ticks held for a heavy, level 2, level 3
+    // the world
+    g: 600, round: 18000, floorY: 37, bounceBh: 1.5,
+    tower: { x: 0, w: 300, h: 900, strength: 5 },
+    speedUnit: 900, rebound: 0.6, along: 0.7, glance: 0.8391, floor: 60, embedFrom: 0.5, embedLine: 1500, inRow: 2,
+    // the players
+    fly: 1400, flat: 3500, ramp: 8, contact: 75, stop: 6, recover: 12, carryTicks: 90, grabWait: 90, own: 1,
+    // shots and beams
+    bolt: { speed: 3600, life: 90, r: 55, gap: 10 },
+    beam: { charge: [12, 36, 60], front: [8400, 10800, 13200], lasts: [20, 36, 54], half: [110, 130, 150], push: [60, 80, 100], reach: 5400, wind: 6 },
+    next: 70            // ticks after a body is down before the next one
+  };
+
+  function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function rnd(S) {
+    var t = (S.rng = (S.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function wrap(R, x) { x = x % R.round; return x < 0 ? x + R.round : x; }
+  function sdx(R, a, b) { var d = (b - a) % R.round, h = R.round / 2; return d > h ? d - R.round : d < -h ? d + R.round : d; }   // from a to b, the short way
+  function len(x, y) { return Math.sqrt(x * x + y * y); }
+
+  // ---------------------------------------------------------------------------------------------- the one law
+  // v: the body's velocity. t: the touch. Returns the velocity after it, never faster than the cap.
+  //   a blow  { n: [x, y] its line, push, vs: [x, y] the striker's velocity, fall: true for a spike }
+  //   a shove { add: [x, y] a change of speed for weight 1 }        (a bolt; a beam, once a tick)
+  //   a face  { face: [x, y] outward, away, along }                 (a building gives back what it gives back)
+  //   a pair  { with: [x, y], m }                                   (two bodies go on together)
+  function law(R, v, t) {
+    var x, y, sp, into, back, s, k;
+    if (t.n) {
+      into = v[0] * t.vs[0] + v[1] * t.vs[1] > 0 ? 0 : Math.max(0, -(v[0] * t.n[0] + v[1] * t.n[1]));   // how fast it was coming at the hitter; chased down from behind, nothing
+      back = t.fall && R.addFall ? Math.max(0, v[0] * t.n[0] + v[1] * t.n[1]) : 0;   // a spike on a falling body
+      s = t.push / R.heft + (R.heftOnShare ? R.share / R.heft : R.share) * Math.max(0, t.vs[0] * t.n[0] + t.vs[1] * t.n[1]) + R.keep * into + back;
+      x = t.n[0] * s; y = t.n[1] * s;
+    } else if (t.add) { x = v[0] + t.add[0] / R.heft; y = v[1] + t.add[1] / R.heft; }
+    else if (t.face) {
+      k = v[0] * t.face[0] + v[1] * t.face[1];   // below 0: into the face
+      x = (v[0] - k * t.face[0]) * t.along + t.face[0] * t.away; y = (v[1] - k * t.face[1]) * t.along + t.face[1] * t.away;
+    } else { x = (v[0] * R.heft + t.with[0] * t.m) / (R.heft + t.m); y = (v[1] * R.heft + t.with[1] * t.m) / (R.heft + t.m); }
+    sp = len(x, y);
+    if (sp > R.cap) { x *= R.cap / sp; y *= R.cap / sp; }
+    return [x, y];
+  }
+  // The only place a body's velocity changes, but for gravity. src: what touched it. log: false for the ticks of a beam after its first.
+  function touch(S, src, who, t, log) {
+    var B = S.B, was = len(B.vx, B.vy), v = law(S.R, [B.vx, B.vy], t), sv = t.vs ? len(t.vs[0], t.vs[1]) : 0,
+      on = t.n && was > 1 ? (sv > 1 ? -(B.vx * t.vs[0] + B.vy * t.vs[1]) / was / sv : -(B.vx * t.n[0] + B.vy * t.n[1]) / was) : 0;   // on: 1 met head-on, 0 across, -1 from behind
+    B.vx = v[0]; B.vy = v[1]; B.still = false;
+    if (log === false) return;
+    S.chain.push({ t: S.t, src: src, who: who, was: was, is: len(v[0], v[1]), x: B.x, y: B.y, on: on, sv: sv, apart: len(sdx(S.R, S.P[0].x, S.P[1].x), S.P[0].y - S.P[1].y) });
+    B.lastT = S.t;
+    S.ev.push({ k: 'touch', src: src, who: who, was: was, is: len(v[0], v[1]), x: B.x, y: B.y, on: on });
+  }
+
+  // ---------------------------------------------------------------------------------------------- the start
+  function seat(x) {
+    return { x: x, y: 260, vx: 0, vy: 0, face: 1, state: 'free', t: 0, rush: null, buf: '', bufT: -99, held: 0, lit: 0, grabT: -999, boltT: -99, hitPrev: false, beamPrev: false, grabPrev: false, ai: { seen: -1, act: '', at: 0, up: 0, level: 0 } };
+  }
+  function start(over, seed, setup) {
+    var R = copy(RULES), k; for (k in over || {}) if (over[k] !== undefined) R[k] = over[k];
+    setup = setup || {};
+    var gap = (setup.gap || 24) * BH, mid = setup.mid === undefined ? -20 * BH : setup.mid * BH;
+    var S = { R: R, t: 0, rng: seed | 0, P: [seat(wrap(R, mid - gap / 2)), seat(wrap(R, mid + gap / 2))], home: [wrap(R, mid - gap / 2), wrap(R, mid + gap / 2)],
+              B: null, beams: [], shots: [], tower: { taken: 0, down: false, marks: 0 }, holes: [], chain: [], ev: [], served: 0, done: null, log: [] };
+    S.P[1].face = -1;
+    serve(S);
+    return S;
+  }
+  function serve(S) {
+    var R = S.R, who = S.served % 2, P = S.P[who], O = S.P[1 - who], side = sdx(R, P.x, O.x) >= 0 ? 1 : -1;
+    var x = wrap(R, P.x + side * 130);
+    S.B = { x: x, y: Math.max(200, P.y), vx: 0, vy: 0, still: true, stop: 0, by: -1, lands: 0, hits: 0, firstT: -1, spent: false, spiked: false, row: 0, over: -1, lastT: S.t, state: 'ready', spin: 0, crossed: false, held: -1 };
+    S.server = who; S.served++; S.chain = []; S.done = null;
+    S.ev.push({ k: 'serve', who: who });
+  }
+
+  // ---------------------------------------------------------------------------------------------- the flying body
+  // One tick of flight, on S's own body or a copy of it (the forecast). real: also marks the tower, logs and ends the flight.
+  function towerUp(S) { return !S.tower.down && S.R.tower.strength > 0; }
+  function meet(S, B, face, real) {   // the game's rule for a sent body and a building (sim/core/meet.gd): angle first, then energy against strength
+    if (B.held >= 0) { if (real) free(S.P[B.held], 12); B.held = -1; }   // a carried body meets it alone; the tackler stops at the face
+    var R = S.R, vi = -(B.vx * face[0] + B.vy * face[1]), vp = Math.abs(B.vx * face[1]) + Math.abs(B.vy * face[0]), sp = len(vi, vp), u = R.speedUnit;
+    var E = (sp / u) * (sp / u), s = Math.max(1e-9, R.tower.strength - S.tower.taken), out, away = 0, lost;
+    if (vi < vp * R.glance) { out = 'glance'; away = vi >= R.floor ? vi * R.rebound : 0; }
+    else if (E >= s) out = 'through';
+    else if (E >= s * R.embedFrom && vi >= R.embedLine) out = 'embed';
+    else if (vi >= R.floor && B.row < R.inRow) { out = 'bounce'; away = vi * R.rebound; }
+    else out = 'stop';
+    if (out === 'through') { var m = Math.sqrt(1 - s / E); lost = s; B.over = 1; if (real) touch(S, 'through', -1, { add: [B.vx * (m - 1) * R.heft, B.vy * (m - 1) * R.heft] }); else { B.vx *= m; B.vy *= m; } }
+    else if (out === 'embed') { lost = E; if (real) { touch(S, 'embed', -1, { face: face, away: 0, along: 0 }); } B.vx = B.vy = 0; B.state = 'down'; }
+    else { if (real) touch(S, out, -1, { face: face, away: away, along: R.along }); else { var v = law(R, [B.vx, B.vy], { face: face, away: away, along: R.along }); B.vx = v[0]; B.vy = v[1]; } lost = Math.max(0, E - (len(B.vx, B.vy) / u) * (len(B.vx, B.vy) / u)); B.row++; }
+    if (real) { S.tower.taken += lost; S.tower.marks++; S.ev.push({ k: 'tower', out: out, x: B.x, y: B.y, E: E }); if (S.tower.taken >= R.tower.strength - 1e-9) { S.tower.down = true; S.ev.push({ k: 'fell' }); } }
+    return out;
+  }
+  function flyTick(S, B, real) {
+    var R = S.R, T = R.tower, ox, nx, half = T.w / 2 + 28, top = T.h + R.floorY, dir;
+    if (B.stop > 0) { B.stop--; return; }
+    if (B.still || B.state !== 'air') return;
+    ox = sdx(R, T.x, B.x); var oy = B.y;
+    if (B.held < 0) B.vy -= R.g * DT;
+    B.x = wrap(R, B.x + B.vx * DT); B.y += B.vy * DT; B.spin += (B.vx >= 0 ? 1 : -1) * Math.min(0.5, len(B.vx, B.vy) / 6000);
+    nx = ox + B.vx * DT;
+    if (towerUp(S) && B.over !== 1) {
+      if (Math.abs(ox) >= half && Math.abs(nx) < half || (ox < -half && nx > half) || (ox > half && nx < -half)) {
+        dir = ox < 0 ? -1 : 1;
+        if (B.y < top) { B.x = wrap(R, T.x + dir * half); if (meet(S, B, [dir, 0], real) === 'embed' && real) down(S, 'embed'); return; }
+      } else if (Math.abs(nx) < half && oy >= top && B.y < top) {
+        if (B.spiked) { B.y = top; if (meet(S, B, [0, 1], real) === 'embed' && real) down(S, 'embed'); return; }
+        B.y = top; land(S, B, real, 'roof'); return;
+      }
+    }
+    if (B.over === 1 && Math.abs(nx) >= half) B.over = -1;
+    if (B.y <= R.floorY) { B.y = R.floorY; land(S, B, real, 'ground'); }
+  }
+  function land(S, B, real, on) {
+    var R = S.R, v = Math.sqrt(R.bounceBh * BH * R.g * 0.5), sp = len(B.vx, B.vy);
+    if ((B.spiked || B.held >= 0) && on === 'ground') { B.state = 'down'; if (real) { S.holes.push({ x: B.x, sp: sp }); if (S.holes.length > 14) S.holes.shift(); S.ev.push({ k: 'crater', sp: sp, x: B.x }); down(S, 'crater', sp); } return; }
+    B.lands++;
+    if (B.lands > 1) { B.state = 'down'; if (real) down(S, 'landed'); return; }
+    B.vx = (B.vx >= 0 ? 1 : -1) * v; B.vy = v; B.y += 0.01;   // its first landing hops, as the game's juggle does today
+    if (real) { S.chain.push({ t: S.t, src: 'hop', who: -1, was: sp, is: len(v, v), y: B.y }); S.ev.push({ k: 'hop', x: B.x, y: B.y }); }
+  }
+  function down(S, how, sp) {
+    var B = S.B, i; B.state = 'down'; B.vx = B.vy = 0;
+    for (i = 0; i < 2; i++) if (S.P[i].state === 'rush' || S.P[i].state === 'carry') free(S.P[i], 8);
+    S.done = { how: how, t: S.t, sp: sp || 0, chain: S.chain.slice(), hits: B.hits, spent: B.spent };
+    S.log.push(S.done); S.ev.push({ k: 'down', how: how });
+  }
+  function clone(B) { var c = {}, k; for (k in B) c[k] = B[k]; return c; }
+
+  // Where a rush from P can meet the body: the first tick its known path is within what flat-out flight can cover. Null: it lands first.
+  function reachBy(R, sp, n) { var a = R.flat / R.ramp, up = Math.max(0, Math.ceil((R.flat - sp) / a)), m = Math.min(n, up); return DT * (m * sp + a * m * (m + 1) / 2 + (n - m) * R.flat); }
+  function solve(S, P, most) {
+    var R = S.R, B = clone(S.B), n, d, sp = P.state === 'rush' ? len(P.vx, P.vy) : 0, lands = B.lands;
+    if (B.state !== 'air' && B.state !== 'ready' || B.spent && B.spiked) return null;
+    for (n = 1; n <= (most || 360); n++) {
+      flyTick(S, B, false);
+      if (B.state === 'down') return null;
+      d = len(sdx(R, P.x, B.x), B.y - P.y);
+      if (d <= R.contact + reachBy(R, sp, n)) return { n: n, x: B.x, y: B.y, hop: B.lands > lands };
+    }
+    return null;
+  }
+  // Where a beam meets it: the first tick the front gets to where the body is. (Game Design's lead. It is worked out once, at the fire.)
+  function lead(S, P, stage) {
+    var R = S.R, B = clone(S.B), n, d;
+    for (n = 1; n <= 200; n++) {
+      flyTick(S, B, false); if (B.state === 'down') return null;
+      d = len(sdx(R, P.x, B.x), B.y - P.y);
+      if (n > R.beam.wind && d <= R.beam.front[stage] * DT * (n - R.beam.wind) && d <= R.beam.reach) return { n: n, x: B.x, y: B.y };
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the players
+  function free(P, t) { P.state = t ? 'wait' : 'free'; P.t = t || 0; P.rush = null; P.vx *= 0.2; P.vy *= 0.2; }
+  function unit(x, y) { var l = len(x, y) || 1; return [x / l, y / l]; }
+  // The blow's line. A held way decides it; with none, the way the striker came at the body does (bearing, not a menu).
+  function lineOf(S, i, way, from, at) {
+    var R = S.R, P = S.P[i], O = S.P[1 - i], B = S.B, side = sdx(R, P.x, B.x) >= 0 ? 1 : -1, up = way[1] > 0, dn = way[1] < 0, h = way[0], a;
+    if (at !== undefined && at !== null) return atPartner(S, i, at);
+    if (dn) { a = sdx(R, from[0], B.x); a = Math.max(-0.342, Math.min(0.342, a / 400)); return [a, -Math.sqrt(1 - a * a)]; }   // down, tilted at most 20 degrees away from the striker's side
+    if (up && h) return [h * 0.7071, 0.7071];
+    if (up) return [side * 0.2588, 0.9659];
+    if (h && !B.still && R.toPartner && h === (sdx(R, B.x, O.x) >= 0 ? 1 : -1)) return atPartner(S, i, 0);
+    if (h) return [h * 0.8660, 0.5];
+    if (B.still) { h = sdx(R, P.x, O.x) >= 0 ? 1 : -1; return [h * 0.7071, 0.7071]; }   // a launch with no way held goes up toward your partner
+    if (R.toPartner) return atPartner(S, i, 0);
+    return unit(sdx(R, from[0], B.x), B.y - from[1]);
+  }
+  function atPartner(S, i, off) {   // the way to the partner, lifted by what the fall will take off on the way; off: the thumb's error, radians
+    var R = S.R, O = S.P[1 - i], B = S.B, dx = sdx(R, B.x, O.x), dy = O.y - B.y, t = len(dx, dy) / Math.min(R.cap, 1500), u = unit(dx, dy + 0.5 * R.g * t * t), c = Math.cos(off), z = Math.sin(off);
+    return [u[0] * c - u[1] * z, u[0] * z + u[1] * c];
+  }
+  function strike(S, i, push, way, from, at) {   // a blow lands: the one law, and the juggle's count
+    var P = S.P[i], B = S.B, R = S.R, n = lineOf(S, i, way, from, at), spike = n[1] < -0.9, over = B.spent, first = B.still;
+    if (over && !spike) { n = lineOf(S, i, [0, -1], from); spike = true; }   // a spent juggle: the next catch slams it (the game's rule today)
+    if (B.held >= 0) free(S.P[B.held], 12);   // knocked out of the tackler's arms
+    count(S);
+    B.spiked = spike; B.row = 0; B.over = -1; B.held = -1; B.state = 'air';
+    touch(S, first ? 'launch' : spike ? 'spike' : 'return', i, { n: n, push: spike ? Math.max(push, R.push.spike) : push, vs: [P.vx, P.vy], fall: spike });
+    B.by = i; B.stop = R.stop;
+    P.face = n[0] >= 0 ? 1 : -1; free(P, R.stop + R.recover);
+  }
+  function count(S) {   // a catch, by anyone, with anything
+    var B = S.B, R = S.R;
+    if (B.still) return;
+    B.hits++; if (B.firstT < 0) B.firstT = S.t;
+    if (R.catches && B.hits >= R.catches) B.spent = true;
+  }
+  function begin(S, i, kind, way, at, push) {   // a press at the body: fly at where it is going to be
+    var P = S.P[i], m = solve(S, P);
+    if (!m) { S.ev.push({ k: 'noreach', who: i }); return false; }
+    P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || S.R.push.heavy, from: [P.x, P.y] };
+    S.ev.push({ k: 'press', who: i, kind: kind, n: m.n });
+    return true;
+  }
+  function stepRush(S, i) {
+    var P = S.P[i], R = S.R, B = S.B, m = solve(S, P), d, sp, u, dist;
+        if (!m) { free(P, 8); S.ev.push({ k: 'short', who: i }); return; }
+    d = [sdx(R, P.x, m.x), m.y - P.y]; dist = len(d[0], d[1]);
+    if (P.t > 0 && dist > 2 * R.contact && P.vx * d[0] + P.vy * d[1] < 0) { free(P, 8); S.ev.push({ k: 'short', who: i }); return; }   // it is behind the striker now: a rush never turns to follow
+    if (R.late && P.t === 0 && !B.still && !m.hop && m.n > R.late && sdx(R, P.x, B.x) * B.vx + (B.y - P.y) * B.vy < 0) { drift(S, P, [0, 0]); return; }   // claimed, and still coming: let it come
+    u = unit(d[0], d[1]); sp = Math.min(R.flat, len(P.vx, P.vy) + R.flat / R.ramp);
+    P.vx = u[0] * sp; P.vy = u[1] * sp; P.t++; P.face = u[0] >= 0 ? 1 : -1;
+    P.x = wrap(R, P.x + P.vx * DT * Math.min(1, dist / (sp * DT + 1e-9))); P.y = Math.max(R.floorY, P.y + P.vy * DT * Math.min(1, dist / (sp * DT + 1e-9)));
+    if (m.n <= 1 || len(sdx(R, P.x, B.x), B.y - P.y) <= R.contact) {
+      if (P.rush.kind === 'hit') strike(S, i, P.rush.push, P.rush.way, P.rush.from, P.rush.at);
+      else tackle(S, i);
+    }
+  }
+  function tackle(S, i) {   // two bodies go on together: their momentum, shared by weight
+    var P = S.P[i], B = S.B;
+    if (B.held >= 0) free(S.P[B.held], 12);
+    count(S); B.spiked = false; B.row = 0; B.over = -1; B.state = 'air';
+    touch(S, 'tackle', i, { with: [P.vx, P.vy], m: S.R.own });
+    B.held = i; B.by = i; P.state = 'carry'; P.t = 0; P.rush = null; P.grabT = S.t;
+  }
+  function stepCarry(S, i, hit, letGo, way) {
+    var P = S.P[i], B = S.B, R = S.R, sp;
+    P.t++; P.vx = B.vx; P.vy = B.vy;
+    if (hit) { B.held = -1; strike(S, i, R.push.heavy, way[0] || way[1] ? way : [B.vx >= 0 ? 1 : -1, 0], [P.x, P.y], S.P[i].throwAt); return; }
+    if (letGo || P.t >= R.carryTicks) { B.held = -1; free(P, 12); return; }
+    sp = len(B.vx, B.vy) || 1; P.x = wrap(R, B.x - B.vx / sp * 60); P.y = Math.max(R.floorY, B.y - B.vy / sp * 60);
+  }
+  function fire(S, i, stage) {
+    var P = S.P[i], m = S.B.state === 'air' || S.B.state === 'ready' ? lead(S, P, stage) : null, u;
+    u = m ? unit(sdx(S.R, P.x, m.x), m.y - P.y) : [P.face, 0];
+    P.face = u[0] >= 0 ? 1 : -1;
+    S.beams.push({ who: i, x: P.x, y: P.y, u: u, stage: stage, t: -S.R.beam.wind, touched: false });
+    P.state = 'wait'; P.t = S.R.beam.wind + S.R.beam.lasts[stage]; P.vx = P.vy = 0;
+    S.ev.push({ k: 'fire', who: i, stage: stage, aimed: !!m });
+  }
+  function bolt(S, i) {
+    var P = S.P[i], R = S.R, B = clone(S.B), n, d, u = [P.face, 0];
+    if (S.t - P.boltT < R.bolt.gap) return;
+    P.boltT = S.t;
+    if (B.state === 'air' || B.state === 'ready') for (n = 1; n <= R.bolt.life; n++) { flyTick(S, B, false); d = len(sdx(R, P.x, B.x), B.y - P.y); if (d <= R.bolt.speed * DT * n) { u = unit(sdx(R, P.x, B.x), B.y - P.y); break; } }
+    P.face = u[0] >= 0 ? 1 : -1;
+    S.shots.push({ who: i, x: P.x + u[0] * 40, y: P.y + u[1] * 40, u: u, t: 0 });
+    S.ev.push({ k: 'bolt', who: i });
+  }
+
+  // inp: { x, y: -1, 0 or 1; hit, beam, grab: held or not }
+  function stepSeat(S, i, inp) {
+    var P = S.P[i], R = S.R, B = S.B, way = [inp.x || 0, inp.y || 0], hit = inp.hit && !P.hitPrev, up = !inp.hit && P.hitPrev, grab = inp.grab && !P.grabPrev, bUp = !inp.beam && P.beamPrev, k, u;
+    P.hitPrev = !!inp.hit; P.beamPrev = !!inp.beam; P.grabPrev = !!inp.grab;
+    if (P.state === 'rush') { stepRush(S, i); return; }
+    if (P.state === 'carry') { P.throwAt = inp.at; stepCarry(S, i, hit, grab, way); return; }
+    if (hit || grab) { P.buf = hit ? 'hit' : 'grab'; P.bufT = S.t; }   // a press a little early still counts
+    if (P.state === 'wait') { if (--P.t <= 0) P.state = 'free'; P.held = 0; P.lit = inp.beam ? P.lit : 0; drift(S, P, [0, 0]); return; }
+    if (P.buf && S.t - P.bufT <= 12) { if (P.buf === 'hit') hit = true; else grab = true; } P.buf = '';
+    if (inp.beam) { P.lit++; drift(S, P, way); return; }
+    if (bUp && P.lit) { k = P.lit; P.lit = 0; if (k < R.beam.charge[0]) bolt(S, i); else fire(S, i, k >= R.beam.charge[2] ? 2 : k >= R.beam.charge[1] ? 1 : 0); return; }
+    if (B.state === 'ready') {   // a body at rest: hold to wind up, let go to launch
+      if (inp.hit) { P.held++; drift(S, P, [way[0] * 0.3, way[1] * 0.3]); return; }
+      if (up && P.held) {
+        k = P.held >= R.charge[2] ? R.push.level3 : P.held >= R.charge[1] ? R.push.level2 : R.push.heavy; P.held = 0;
+        if (len(sdx(R, P.x, B.x), B.y - P.y) < 400) { P.vx = P.vy = 0; strike(S, i, k, way, [P.x, P.y]); } else begin(S, i, 'hit', way, null, k);
+        return;
+      }
+    } else if (hit && B.state === 'air') { if (begin(S, i, 'hit', way, inp.at)) return; }
+    if (grab && S.t - P.grabT >= R.grabWait && (B.state === 'air' || B.state === 'ready')) { if (begin(S, i, 'grab', way)) return; }
+    P.held = 0; drift(S, P, way);
+  }
+  function drift(S, P, way) {   // plain flight
+    var R = S.R, u = way[0] || way[1] ? unit(way[0], way[1]) : [0, 0], f = R.fly * Math.min(1, len(way[0], way[1]));
+    P.vx += (u[0] * f - P.vx) * 0.15; P.vy += (u[1] * f - P.vy) * 0.15;
+    P.x = wrap(R, P.x + P.vx * DT); P.y = Math.max(R.floorY, Math.min(3000, P.y + P.vy * DT));
+    if (way[0]) P.face = way[0] > 0 ? 1 : -1; else if (Math.abs(P.vx) < 60) P.face = sdx(R, P.x, S.B.x) >= 0 ? 1 : -1;
+  }
+
+  // ---------------------------------------------------------------------------------------------- shots and beams
+  function stepShots(S) {
+    var R = S.R, k, s, B = S.B, T = R.tower, dx;
+    for (k = S.shots.length - 1; k >= 0; k--) {
+      s = S.shots[k]; s.t++; s.x = wrap(R, s.x + s.u[0] * R.bolt.speed * DT); s.y += s.u[1] * R.bolt.speed * DT; dx = sdx(R, T.x, s.x);
+      if ((B.state === 'air' || B.state === 'ready') && len(sdx(R, s.x, B.x), B.y - s.y) <= R.bolt.r + 30) {
+        count(S); B.state = 'air'; B.row = 0; B.over = -1;
+        touch(S, 'bolt', s.who, { add: [s.u[0] * R.push.bolt, s.u[1] * R.push.bolt] }); B.by = s.who; S.shots.splice(k, 1); continue;
+      }
+      if (s.t > R.bolt.life || s.y < 0 || (towerUp(S) && Math.abs(dx) < T.w / 2 && s.y < T.h)) S.shots.splice(k, 1);
+    }
+  }
+  function inBeam(S, b, px, py) {   // is a place inside the stream now? The stream runs from its tail to its front.
+    var R = S.R, G = R.beam, f, tail, dx, dy, a, c;
+    if (b.t <= 0) return null;
+    f = Math.min(G.reach, G.front[b.stage] * DT * b.t); tail = G.front[b.stage] * DT * Math.max(0, b.t - G.lasts[b.stage]);
+    dx = sdx(R, b.x, px); dy = py - b.y; a = dx * b.u[0] + dy * b.u[1]; c = dx * b.u[1] - dy * b.u[0];
+    return a >= tail && a <= f + 60 && Math.abs(c) <= G.half[b.stage] ? { a: a, c: c } : null;
+  }
+  function stepBeams(S) {
+    var R = S.R, G = R.beam, k, b, B = S.B, m, c, now = 0;
+    for (k = S.beams.length - 1; k >= 0; k--) {
+      b = S.beams[k]; b.t++;
+      if (G.front[b.stage] * DT * (b.t - G.lasts[b.stage]) > G.reach) { S.beams.splice(k, 1); continue; }
+      if (B.state !== 'air' && B.state !== 'ready') continue;
+      m = inBeam(S, b, B.x, B.y); if (!m) continue;
+      now++;
+      if (!b.touched) { count(S); B.state = 'air'; B.row = 0; B.over = -1; B.spiked = false; }
+      c = B.held >= 0 ? R.heft / (R.heft + R.own) : 1;   // a carried body weighs what the pair weighs
+      touch(S, 'beam', b.who, { add: [b.u[0] * G.push[b.stage] * c, b.u[1] * G.push[b.stage] * c] }, !b.touched);
+      if (!b.touched) b.line = S.chain[S.chain.length - 1];
+      b.touched = true; B.by = b.who; B.stop = 0; b.ticks = (b.ticks || 0) + 1;
+      if (R.grip) { c = B.vx * b.u[1] - B.vy * b.u[0]; touch(S, 'beam', b.who, { add: [-b.u[1] * c * R.grip * R.heft, b.u[0] * c * R.grip * R.heft] }, false); }
+      if (S.chain[S.chain.length - 1] === b.line) b.line.is = len(B.vx, B.vy);   // the record's speed, until something else touches it
+    }
+    if (now > 1 && !B.crossed) { B.crossed = true; S.ev.push({ k: 'crossed' }); S.chain.push({ t: S.t, src: 'crossed', who: -1, was: 0, is: len(B.vx, B.vy), y: B.y }); }
+  }
+
+  // ---------------------------------------------------------------------------------------------- one tick
+  function step(S, inp) {
+    var B, R = S.R, i, first;
+    S.ev = []; S.t++; B = S.B;
+    first = S.t % 2;   // neither seat always goes first
+    for (i = 0; i < 2; i++) stepSeat(S, (i + first) % 2, inp[(i + first) % 2]);
+    stepShots(S); stepBeams(S);
+    if (B.state === 'air') flyTick(S, B, true);
+    if (R.window && B.firstT >= 0 && S.t - B.firstT >= R.window * 60) B.spent = true;
+    if (S.done && S.t - S.done.t >= R.next) { if (S.tower.down) S.tower = { taken: 0, down: false, marks: 0 }; serve(S); }
+    return S;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the computer
+  // It sees a touch, takes its time (ticks), then does one thing. style: rally, spike, beam, tackle, bolt, mix. One seed, one replay.
+  // patience: 0, it presses as soon as it has reacted; n, it lets the body come and presses when the meeting is n ticks away or less.
+  function ai(S, i, style, react, patience) {
+    var P = S.P[i], O = S.P[1 - i], B = S.B, R = S.R, A = P.ai, inp = { x: 0, y: 0, hit: false, beam: false, grab: false }, last = B.lastT, r, m;
+    react = react || 20;
+    if (B.state === 'ready') {
+      if (S.server !== i) { A.seen = -1; return goHome(S, i, inp); }
+      if (A.seen !== -2 - S.served) { A.seen = -2 - S.served; A.at = S.t + 24 + Math.floor(rnd(S) * 20); A.level = rnd(S) < 0.5 ? 1 : 2; A.act = 'serve'; }
+      if (S.t >= A.at && S.t < A.at + R.charge[A.level] + 4) inp.hit = true;
+      return inp;
+    }
+    if (B.state !== 'air') return goHome(S, i, inp);
+    if (P.state === 'carry') { if (P.t > A.up) { inp.hit = !P.hitPrev; inp.y = A.level ? -1 : 1; if (!A.level) inp.at = A.off; } return inp; }
+    if (A.seen !== last) {   // something touched it: decide again
+      A.seen = last; r = rnd(S);
+      A.act = style === 'mix' ? (B.hits >= 1 && r < 0.3 ? 'spike' : r < 0.55 ? 'rally' : r < 0.75 ? 'beam' : 'tackle') : style;
+      A.at = S.t + Math.max(4, Math.round(react + (rnd(S) + rnd(S) - 1) * 6)); A.up = 8 + Math.floor(rnd(S) * 20); A.level = rnd(S) < 0.6 ? 1 : 0;
+      A.stage = rnd(S) < 0.5 ? 0 : 1; A.off = (rnd(S) + rnd(S) - 1) * 0.35;   // up to 20 degrees off, most often under 10
+      if (B.by === i && style !== 'solo') A.act = 'watch';   // its own send: the partner's turn
+    }
+    if (P.state !== 'free' || A.act === 'watch') { if (P.lit && A.act === 'beam') inp.beam = P.lit < R.beam.charge[A.stage] + 1; return A.act === 'watch' ? goHome(S, i, inp) : inp; }
+    if (S.t < A.at) return goHome(S, i, inp);
+    if (patience && (A.act === 'rally' || A.act === 'spike' || A.act === 'tackle') && B.lands === 0) {
+      m = solve(S, P);
+      if (m && !m.hop && m.n > patience && sdx(R, P.x, B.x) * B.vx + (B.y - P.y) * B.vy < 0) return goHome(S, i, inp);   // still coming: let it come
+    }
+    if (A.act === 'beam') { inp.beam = P.lit < R.beam.charge[A.stage] + 1; return inp; }
+    if (A.act === 'bolt') { inp.beam = !P.beamPrev && S.t - P.boltT >= R.bolt.gap; return inp; }
+    if (A.act === 'tackle') { if (S.t - P.grabT < R.grabWait) A.act = 'rally'; else { inp.grab = !P.grabPrev; return inp; } }
+    if (A.act === 'spike') inp.y = -1; else if (P.ai.aim === 'rise') inp.x = sdx(R, B.x, O.x) >= 0 ? 1 : -1; else if (P.ai.aim !== 'line') inp.at = A.off;
+    inp.hit = !P.hitPrev;
+    return inp;
+  }
+  function goHome(S, i, inp) {
+    var P = S.P[i], d = sdx(S.R, P.x, S.home[i]), e = 260 - P.y;
+    if (Math.abs(d) > 60) inp.x = d > 0 ? 1 : -1; if (Math.abs(e) > 60) inp.y = e > 0 ? 1 : -1;
+    return inp;
+  }
+
+  return { RULES: RULES, BH: BH, law: law, start: start, step: step, ai: ai, solve: solve, lead: lead, sdx: sdx, wrap: wrap, rnd: rnd, inBeam: inBeam, towerUp: towerUp };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var R0 = RL.RULES, BH = RL.BH, cv = document.getElementById('c'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, VIEW = 480, GY = 440;
+  var COL = [{ dark: '#1b6f78', mid: '#39c2c9', lite: '#c8f4f2', body: '#2d8f96' }, { dark: '#8a4a14', mid: '#f0913a', lite: '#ffe2bd', body: '#b96a22' }];
+  var FOE = { body: '#9a86d8', dark: '#554a86', lite: '#d9d0f5', spent: '#77718c' };
+  var WHO = ['You and the computer', 'Two players', 'The computer plays both'];
+  var STYLES = [['mix', 'Mixes it up'], ['rally', 'Sends it back'], ['spike', 'Spikes'], ['beam', 'Beams'], ['tackle', 'Tackles'], ['bolt', 'Shoots']];
+  var QUICK = [['Slow', 30], ['Middling', 20], ['Quick', 12]], LINES = ['At your partner', 'On along the way you flew in'];
+  var TOWERS = [['Weak', 1], ['Middling', 5], ['Strong', 15]], SPEEDS = [['Full', 1], ['Three quarters', 0.75], ['Half', 0.5]];
+  var two = function (v) { return v.toFixed(2); };
+  var SLIDERS = [
+    { k: 'keep', name: 'Speed kept, met head-on', min: 0, max: 1, step: 0.05, show: two },
+    { k: 'share', name: 'Your own speed that goes in', min: 0, max: 1, step: 0.05, show: two },
+    { k: 'cap', name: 'Top speed after a hit', min: 1000, max: 4000, step: 100, show: num },
+    { k: 'heft', name: 'The body\'s weight', min: 0.5, max: 3, step: 0.25, show: two },
+    { k: 'catches', name: 'Hits before it is spent', min: 1, max: 13, step: 1, none: 13, show: function (v) { return v === 13 ? 'no limit' : String(v); } },
+    { k: 'window', name: 'Time before it is spent', min: 0.5, max: 6.5, step: 0.5, none: 6.5, show: function (v) { return v === 6.5 ? 'no limit' : v.toFixed(1) + ' s'; } }];
+  var U = { who: 0, style: 0, quick: 1, line: 0, late: false, tower: 1, speed: 0, sound: true, v: {}, best: 0, fast: 0, round: 0 };
+  SLIDERS.forEach(function (d) { U.v[d.k] = R0[d.k]; });
+  var S = null, keys = {}, cam = { x: 0, k: 0.3 }, stars = [], bits = [], frozen = false, said = '', posed = null;
+
+  function num(v) { v = Math.round(v); return v >= 1000 ? Math.floor(v / 1000) + ',' + String(v % 1000).padStart(3, '0') : String(v); }
+
+  // ----- sound: low and short, heavier the faster the hit. Made on the first key or click.
+  var ac = null;
+  function audio() { if (!ac && U.sound) { var A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } return U.sound ? ac : null; }
+  function tone(freq, len, vol, type) {
+    var a = frozen ? null : audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.linearRampToValueAtTime(freq * 0.55, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+
+  // ----- a sitting
+  function numbers() {
+    var o = {};
+    SLIDERS.forEach(function (d) { o[d.k] = d.none !== undefined && U.v[d.k] === d.none ? 0 : U.v[d.k]; });
+    o.toPartner = U.line === 0; o.late = U.late ? 14 : 0;
+    return o;
+  }
+  function apply() {   // a slider moves the numbers under a running sitting
+    if (!S) return;
+    var o = numbers(), k; for (k in o) S.R[k] = o[k];
+    S.R.tower.strength = TOWERS[U.tower][1];
+  }
+  function begin(seed) {
+    U.round++; S = RL.start(numbers(), seed || 7919 * U.round + 5); apply(); stars = []; bits = []; U.best = 0; U.fast = 0;
+    cam.x = RL.wrap(S.R, S.P[0].x + RL.sdx(S.R, S.P[0].x, S.P[1].x) / 2); cam.k = 0.3;
+    serveSay(); document.getElementById('score').textContent = '';
+  }
+  function names(i) { return (U.who === 0 ? ['You', 'Computer'] : U.who === 1 ? ['Player 1', 'Player 2'] : ['Left', 'Right'])[i]; }
+  function human(i) { return i === 0 ? U.who < 2 : U.who === 1; }
+  function serveSay() {
+    var i = S.server;
+    say(U.who === 0 && i === 0 ? 'Your turn to launch: hold F, then let go.' : human(i) ? names(i) + ' launches: hold Hit, then let go.' : (U.who === 0 ? 'The computer' : names(i)) + ' launches.');
+  }
+  function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
+  function read(i) {
+    var K = keys;
+    if (i === 0) return { x: (K.d ? 1 : 0) - (K.a ? 1 : 0), y: (K.w ? 1 : 0) - (K.s ? 1 : 0), hit: !!K.f, beam: !!K.g, grab: !!K.h };
+    return { x: (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0), y: (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0), hit: !!K.i, beam: !!K.o, grab: !!K.p };
+  }
+  function tick() {
+    if (!S) return;
+    var i, e, inp = [0, 1].map(function (j) { return posed ? RL.ai(S, j, posed[j], 20, 14) : human(j) ? read(j) : RL.ai(S, j, STYLES[U.style][0], QUICK[U.quick][1], 14); });
+    RL.step(S, inp);
+    for (i = 0; i < S.ev.length; i++) happened(S.ev[i]);
+    for (i = stars.length - 1; i >= 0; i--) if (++stars[i].t > 7) stars.splice(i, 1);
+    for (i = bits.length - 1; i >= 0; i--) { e = bits[i]; e.t++; e.vy -= 10; e.x += e.vx / 60; e.y += e.vy / 60; if (e.y < 0 || e.t > 90) bits.splice(i, 1); }
+    look();
+  }
+  function happened(e) {
+    var n, d, f = Math.min(1, (e.is || 0) / 2500);
+    if (e.k === 'touch' && e.src !== 'beam') {
+      stars.push({ x: e.x, y: e.y, t: 0, who: e.who, r: 12 + 22 * f }); if (stars.length > 6) stars.shift();
+      tone(170 - 90 * f, 0.09 + 0.1 * f, 0.25 + 0.35 * f, e.who < 0 ? 'triangle' : 'sine');
+      U.fast = Math.max(U.fast, e.is);
+    }
+    if (e.k === 'fire') tone(90, 0.3, 0.3, 'triangle');
+    if (e.k === 'bolt') tone(220, 0.05, 0.12, 'triangle');
+    if (e.k === 'tower' || e.k === 'fell' || e.k === 'crater') for (n = 0; n < 7; n++) bits.push({ x: e.x === undefined ? S.R.tower.x : e.x, y: e.y || (e.k === 'fell' ? 60 * n + 60 : 10), vx: (n - 3) * 70, vy: 180 + (n * 53 % 160), t: 0 });
+    if (e.k === 'crater') tone(48, 0.45, 0.6);
+    if (e.k === 'serve') serveSay();
+    if (e.k === 'down') {
+      d = S.done; n = d.hits; U.best = Math.max(U.best, n);
+      say((n === 0 ? 'Nobody met it.' : n === 1 ? '1 hit after the launch.' : n + ' hits after the launch.') + ' Fastest ' + num(d.chain.reduce(function (m, c) { return Math.max(m, c.is); }, 0)) + '. '
+        + (d.how === 'crater' ? 'It hit the ground at ' + num(d.sp) + ' and left a crater.' : d.how === 'embed' ? 'It stuck in the tower.' : 'It landed.'));
+      document.getElementById('score').textContent = 'This sitting: most hits ' + U.best + ', fastest ' + num(U.fast) + '.';
+    }
+  }
+  function look() {   // one eased picture that always holds both players and the body
+    var R = S.R, a = S.P[0], b = S.P[1], B = S.B, x1 = RL.sdx(R, cam.x, a.x), x2 = RL.sdx(R, cam.x, b.x), x3 = RL.sdx(R, cam.x, B.x);
+    var lo = Math.min(x1, x2, x3), hi = Math.max(x1, x2, x3), top = Math.max(a.y, b.y, B.y) + 220;
+    var k = Math.min(W / Math.max(38 * BH, hi - lo + 14 * BH), (GY - 20) / Math.max(12 * BH, top));
+    cam.x = RL.wrap(R, cam.x + (lo + hi) / 2 * 0.1);
+    cam.k += (k - cam.k) * (k < cam.k ? 0.16 : 0.04);
+  }
+
+  // ----- drawing: flat colours, hard edges
+  function X(x) { return W / 2 + RL.sdx(S ? S.R : R0, cam.x, x) * cam.k; }
+  function Y(y) { return GY - y * cam.k; }
+  function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+  function disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+  function poly(p, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.fill(); }
+  function trail(x, y, vx, vy, w, c) {   // a hard wedge behind something fast: longer is faster
+    var sp = Math.sqrt(vx * vx + vy * vy), l; if (sp < 500) return;
+    l = sp * 0.11 * cam.k; vx /= sp; vy /= -sp;
+    poly([x - vy * w, y + vx * w, x + vy * w, y - vx * w, x - vx * l, y - vy * l], c);
+  }
+  function fighter(P, col) {
+    var h = Math.max(30, 75 * cam.k), x = X(P.x), y = Y(P.y), d = P.face, u = h / 30, low = P.state === 'rush' || P.state === 'carry', C = R0.beam.charge, r;
+    if (low) trail(x, y, P.vx, P.vy, 5 * u, col.dark);
+    poly([x - d * 9 * u, y + 15 * u, x - d * 3 * u, y + 2 * u, x + d * u, y + 2 * u, x - d * 5 * u, y + 15 * u], col.body);   // back leg
+    poly([x + d * (low ? -2 : 4) * u, y + 15 * u, x - d * u, y + 2 * u, x + d * 3 * u, y + 2 * u, x + d * (low ? 2 : 8) * u, y + 15 * u], col.body);   // front leg
+    poly([x - d * 5 * u, y - 8 * u, x + d * 5 * u, y - 8 * u, x + d * 4 * u, y + 4 * u, x - d * 3 * u, y + 4 * u], col.body);   // torso
+    r = P.held ? -7 : P.state === 'wait' || low || P.lit ? 13 : 7;   // the arm: back to wind up, out to hit
+    poly([x, y - 7 * u, x + d * r * u, y - 5 * u, x + d * r * u, y - u, x, y - 2 * u], col.mid);
+    disc(x + d * u, y - 12 * u, 4.2 * u, col.body);
+    rect(x + (d > 0 ? 1.5 * u : -4.5 * u), y - 13.5 * u, 3 * u, 1.8 * u, col.lite);   // a visor, so the face has a side
+    if (P.held) disc(x - d * 8 * u, y - 3 * u, (P.held >= R0.charge[2] ? 5 : P.held >= R0.charge[1] ? 3.6 : 2.4) * u, col.mid);
+    if (P.lit) disc(x + d * 14 * u, y - 3 * u, (P.lit >= C[2] ? 5.4 : P.lit >= C[1] ? 4 : P.lit >= C[0] ? 2.8 : 1.6) * u, col.mid);
+  }
+  function foe(B) {
+    var r = Math.max(9, (20 + 14 * Math.sqrt(S.R.heft)) * cam.k), x = X(B.x), y = Y(B.y), p = [], i, a;
+    if (B.state === 'air' && B.stop <= 0) trail(x, y, B.vx, B.vy, r * 0.8, FOE.dark);
+    for (i = 0; i < 6; i++) { a = B.spin + i * 1.0472; p.push(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+    poly(p, B.spent ? FOE.spent : FOE.body);
+    disc(x + Math.cos(B.spin) * r * 0.45, y + Math.sin(B.spin) * r * 0.45, r * 0.24, FOE.lite);
+  }
+  function beam(b) {
+    var G = S.R.beam, c = COL[b.who], w = (G.half[b.stage] - 40) * cam.k, x = X(b.x), y = Y(b.y), ux = b.u[0], uy = -b.u[1], f, t;
+    if (b.t <= 0) return;
+    f = Math.min(G.reach, G.front[b.stage] / 60 * b.t) * cam.k;
+    t = Math.max(30, G.front[b.stage] / 60 * Math.max(0, b.t - G.lasts[b.stage])) * cam.k;
+    if (f <= t) return;
+    [[1, c.dark], [0.62, c.mid], [0.24, c.lite]].forEach(function (q) {
+      var h = w * q[0];
+      poly([x + ux * t - uy * h, y + uy * t + ux * h, x + ux * f - uy * h, y + uy * f + ux * h, x + ux * f + uy * h, y + uy * f - ux * h, x + ux * t + uy * h, y + uy * t - ux * h], q[1]);
+    });
+  }
+  function tower() {
+    var T = S.R.tower, x = X(T.x), w = T.w * cam.k, h = T.h * cam.k, i, s, b;
+    if (S.tower.down) { for (i = 0; i < 7; i++) { b = (0.05 + (i * 37 % 10) / 90) * h; rect(x - w * 0.62 + i * w * 0.18, GY - b, w * 0.2, b, i % 2 ? '#3f4a60' : '#4a566e'); } return; }
+    rect(x - w / 2, GY - h, w, h, '#4a566e'); rect(x - w / 2, GY - h, w, 5 * cam.k + 2, '#5d6b87');
+    for (i = 1; i < 10; i++) rect(x - w * 0.38, GY - h * i / 10, w * 0.76, Math.max(1, 14 * cam.k), '#38435a');
+    s = S.tower.taken / T.strength; ctx.strokeStyle = '#151a24'; ctx.lineWidth = Math.max(1.5, 5 * cam.k);   // cracks, by the share of its strength it has lost
+    for (i = 0; i < Math.min(9, Math.ceil(s * 9)); i++) {
+      ctx.beginPath(); ctx.moveTo(x + (i % 2 ? 0.5 : -0.5) * w, GY - h * (0.2 + i * 0.08)); ctx.lineTo(x + (i % 3 - 1) * 0.2 * w, GY - h * (0.26 + i * 0.07));
+      ctx.lineTo(x + (i % 2 ? -0.1 : 0.2) * w, GY - h * (0.16 + i * 0.08)); ctx.stroke();
+    }
+  }
+  var DID = { launch: 'launched it', 'return': 'sent it back', spike: 'spiked it', tackle: 'tackled it', beam: 'beamed it', bolt: 'shot it', bounce: 'Off the tower', glance: 'Off the tower', through: 'Through the tower',
+    embed: 'Stuck in the tower', stop: 'Stopped at the tower', hop: 'It bounced', crossed: 'Both beams on it' };
+  function strip() {   // the readout, under the picture: one box a hit, with a bar for the speed it left at
+    var y0 = VIEW + 4, C = S ? (S.done ? S.done.chain : S.chain) : [], from = Math.max(0, C.length - 7), cap = Math.max(2500, S ? S.R.cap : 0), F = 'px system-ui, "Segoe UI", sans-serif', i, c, x, h, p, how;
+    rect(0, VIEW, W, H - VIEW, '#17191d'); rect(0, VIEW, W, 2, '#343941');
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    if (!C.length) { ctx.font = 15 + F; ctx.fillStyle = '#aeb4bd'; ctx.fillText('Each hit shows here, with the speed the body left at.', 16, y0 + 50); return; }
+    for (i = from; i < C.length; i++) {
+      c = C[i]; p = C[i - 1]; x = 10 + (i - from) * 158; h = 84 * Math.min(1, c.is / cap);
+      rect(x, y0 + 10, 12, 84, '#262a31'); rect(x, y0 + 94 - h, 12, h, c.who < 0 ? '#8a909a' : COL[c.who].mid);
+      ctx.font = 15 + F;
+      if (c.who >= 0) { ctx.fillStyle = COL[c.who].lite; ctx.fillText(names(c.who), x + 20, y0 + 16); }
+      ctx.fillStyle = '#e6e8ec'; ctx.fillText(DID[c.src] || c.src, x + 20, y0 + 36);
+      ctx.font = 20 + F; ctx.fillText(num(c.is), x + 20, y0 + 61);
+      how = c.src !== 'return' ? '' : c.on > 0.5 ? 'head-on' : c.on < -0.5 ? 'from behind' : 'across';
+      ctx.font = 14 + F; ctx.fillStyle = '#aeb4bd'; ctx.fillText(how + (how && p ? ', ' : '') + (p ? ((c.t - p.t) / 60).toFixed(1) + ' s' : ''), x + 20, y0 + 85);
+    }
+  }
+  function draw() {
+    var i, k, x, s, a, p, r;
+    rect(0, 0, W, VIEW, '#111a2a'); rect(0, GY, W, VIEW - GY, '#232831');
+    if (!S) { rect(0, GY, W, 3, '#3a4250'); strip(); return; }
+    k = Math.round(S.R.round / (10 * BH));
+    for (i = 0; i < k; i++) {   // a far skyline, and a post every ten body heights
+      x = X(i * 10 * BH); if (x < -400 || x > W + 120) continue;
+      s = (120 + i * 97 % 160) * cam.k; rect(x + 220 * cam.k, GY - s, 240 * cam.k, s, '#16203a'); rect(x, GY, 2, 10, '#5a616c');
+    }
+    rect(0, GY, W, 3, '#3a4250');
+    for (i = 0; i < S.holes.length; i++) { s = S.holes[i]; r = (50 + 190 * Math.pow(s.sp / 2500, 2)) * cam.k; ctx.fillStyle = '#10131a'; ctx.beginPath(); ctx.ellipse(X(s.x), GY + 1, r, Math.min(34, r * 0.4), 0, 0, 3.1416); ctx.fill(); }
+    tower();
+    for (i = 0; i < S.beams.length; i++) beam(S.beams[i]);
+    for (i = 0; i < S.shots.length; i++) disc(X(S.shots[i].x), Y(S.shots[i].y), Math.max(4, 14 * cam.k), COL[S.shots[i].who].mid);
+    for (i = 0; i < stars.length; i++) {   // the burst at a hit, behind everybody
+      s = stars[i]; p = []; r = s.r * (0.6 + 0.4 * s.t / 7);
+      for (k = 0; k < 12; k++) { a = k * 0.5236; p.push(X(s.x) + Math.cos(a) * r * (k % 2 ? 0.45 : 1), Y(s.y) + Math.sin(a) * r * (k % 2 ? 0.45 : 1)); }
+      poly(p, s.who < 0 ? '#aeb4bd' : COL[s.who].lite);
+    }
+    fighter(S.P[0], COL[0]); fighter(S.P[1], COL[1]);
+    foe(S.B);
+    for (i = 0; i < bits.length; i++) { s = bits[i]; r = Math.max(3, 9 * cam.k); rect(X(s.x) - r / 2, Y(s.y) - r / 2, r, r, '#5d6b87'); }
+    strip();
+  }
+
+  // ----- the page
+  function buttons(id, list, pick, cur) {
+    var box = document.getElementById(id); box.textContent = '';
+    list.forEach(function (name, i) {
+      var b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', i === cur() ? 'true' : 'false');
+      b.addEventListener('click', function () { pick(i); Array.prototype.forEach.call(box.children, function (c, j) { c.setAttribute('aria-pressed', j === cur() ? 'true' : 'false'); }); });
+      box.appendChild(b);
+    });
+  }
+  function refresh() {   // the page's buttons and sliders, from what is set
+    var first = function (a) { return a[0]; }, box = document.getElementById('sliders');
+    buttons('who', WHO, function (i) { U.who = i; document.getElementById('compBox').hidden = i === 1; if (S) begin(); }, function () { return U.who; });
+    buttons('styles', STYLES.map(function (a) { return a[1]; }), function (i) { U.style = i; }, function () { return U.style; });
+    buttons('quick', QUICK.map(first), function (i) { U.quick = i; }, function () { return U.quick; });
+    buttons('lines', LINES, function (i) { U.line = i; apply(); }, function () { return U.line; });
+    buttons('towers', TOWERS.map(first), function (i) { U.tower = i; if (S) S.tower = { taken: 0, down: false, marks: 0 }; apply(); }, function () { return U.tower; });
+    buttons('speeds', SPEEDS.map(first), function (i) { U.speed = i; }, function () { return U.speed; });
+    document.getElementById('compBox').hidden = U.who === 1; document.getElementById('kLate').checked = U.late;
+    box.textContent = '';
+    SLIDERS.forEach(function (d) {
+      var l = document.createElement('label'), a = document.createElement('span'), r = document.createElement('input'), o = document.createElement('span');
+      l.className = 'sl'; a.textContent = d.name; r.type = 'range'; r.min = d.min; r.max = d.max; r.step = d.step; r.value = U.v[d.k]; o.textContent = d.show(U.v[d.k]);
+      r.addEventListener('input', function () { U.v[d.k] = Number(r.value); o.textContent = d.show(U.v[d.k]); apply(); });
+      l.appendChild(a); l.appendChild(r); l.appendChild(o); box.appendChild(l);
+    });
+  }
+  function go() { audio(); frozen = false; posed = null; begin(); document.getElementById('bStart').textContent = 'Start over'; }
+  refresh();
+  document.getElementById('kLate').addEventListener('change', function (e) { U.late = e.target.checked; apply(); });
+  document.getElementById('kSound').addEventListener('change', function (e) { U.sound = e.target.checked; });
+  document.getElementById('bReset').addEventListener('click', function () { SLIDERS.forEach(function (d) { U.v[d.k] = R0[d.k]; }); U.tower = 1; refresh(); apply(); });
+  document.getElementById('bStart').addEventListener('click', function () { go(); cv.focus(); });
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key, arrow = k.indexOf('Arrow') === 0;
+    if (e.ctrlKey || e.metaKey || e.altKey || (arrow && e.target && e.target.tagName === 'INPUT')) return;
+    if (arrow) e.preventDefault();
+    if (e.repeat) return;
+    if (k === 'r') { go(); return; }
+    keys[k] = true;
+  });
+  window.addEventListener('keyup', function (e) { keys[e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+  window.addEventListener('blur', function () { keys = {}; });
+
+  var Q = R0.push, pct = function (v) { return Math.round(v * 100) + ' parts in a hundred'; };
+  [ 'One rule for every hit, whoever makes it. The body leaves with the hit\'s own push divided by its weight, plus ' + pct(R0.share) + ' of the speed you flew in at, plus ' + pct(R0.keep) + ' of its own speed if it was coming at you.',
+    'If you chase it down from behind, or catch it from the side, it keeps nothing.',
+    'Speeds are in the game\'s units a second. A body height is 75, so 1,500 is 20 body heights a second.',
+    'A hit in the air pushes ' + num(Q.heavy) + '. A launch pushes ' + num(Q.heavy) + ', ' + num(Q.level2) + ' or ' + num(Q.level3) + ', by how long you wind it up: the second step comes at ' + (R0.charge[1] / 60).toFixed(1) + ' seconds and the third at ' + (R0.charge[2] / 60).toFixed(1) + '.',
+    'A spike pushes ' + num(Q.spike) + ' down. The faster it lands, the bigger the crater.',
+    'A shot shoves by ' + Q.bolt + '. A beam shoves for as long as the body is inside it. Hold it longer for a stronger one. Two beams both shove.',
+    'A tackle: you and the body go on together at your shared speed, and nothing pulls you down. Hit throws it.',
+    'You fly in at up to ' + num(R0.flat) + ', to where the body is going to be. If your partner hits it somewhere else first, you stop short.',
+    'The tower: a slow body bounces off it with ' + pct(R0.rebound) + ' of its speed. A fast one sticks in it or goes through, by the game\'s own rule. It remembers what it has taken. Once it has fallen it is back for the next body.',
+    'After ' + R0.catches + ' hits, or ' + R0.window + ' seconds from the first one, the body is spent and turns grey. The next hit on it is always a spike.',
+    'The first time it lands it bounces once. The second time it is down.',
+    'The posts on the ground are ten body heights apart. Fly far enough and you come round the other side.',
+    'A person needs about a third of a second to see a hit and press. The middling computer takes that long.',
+    'The numbers are Game Design\'s first values where the design has one, and guesses where it has none: the beam\'s shove, plain flight and the tower\'s size.'
+  ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
+
+  var last = -1, acc = 0;
+  function frame(ms) {
+    if (last < 0) last = ms;
+    acc += Math.min(100, ms - last); last = ms;
+    var one = 1000 / 60 / SPEEDS[U.speed][1];
+    if (frozen) acc = 0;
+    while (acc >= one) { tick(); acc -= one; }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  say('Press Start, or R.');
+  requestAnimationFrame(frame);
+
+  // for the team's pictures: two computer partners play until so many touches, and some ticks more; then the picture is held.
+  window.__rally = {
+    play: function (styles, touches, more, seed, over) {
+      var k, t = 0; frozen = true; U.who = 2; STYLES.forEach(function (a, n) { if (a[0] === styles[0]) U.style = n; }); refresh(); begin(seed || 5); for (k in over || {}) S.R[k] = over[k];
+      posed = styles;
+      while (t++ < 3000 && S.chain.length < touches && !S.done) tick();
+      for (t = 0; t < (more || 0); t++) tick();
+      draw(); return { t: S.t, chain: S.chain.map(function (c) { return [c.who, c.src, Math.round(c.is)]; }), done: S.done && S.done.how };
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+
+keep, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+keep 0                |  100    0 |   1    5    0 |   820  1233  1249  1246  1246  1251     - |  100   20
+keep 0.2              |   49   51 |   2    5    0 |   820  1334  1482  1525  1531  1537     - |  100   20
+keep 0.4              |   12   88 |   2    5    0 |   820  1437  1770  1899  1939  1945     - |  100   20
+keep 0.5              |    4   96 |   3    5    0 |   820  1495  1937  2136  2207  2201     - |   88   20
+keep 0.6 *            |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+keep 0.7              |    0  100 |   2    5    3 |   820  1627  2310  2500  2500  2500     - |   42   17
+keep 0.8              |    0  100 |   2    5    4 |   820  1690  2500  2500  2500  2500     - |   45   17
+keep 0.9              |    0  100 |   2    5    4 |   820  1752  2500  2500  2500  2500     - |   50   20
+keep 1                |    0  100 |   2    5    4 |   820  1822  2500  2500  2500  2500     - |   48   19
+
+share, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+share 0               |  100    0 |   0    4    0 |   820   792   869   923   959     -     - |   77   20
+share 0.1             |   49   51 |   2    5    0 |   820  1091  1385  1539  1644  1697     - |   98   20
+share 0.15            |   21   79 |   3    5    0 |   820  1251  1631  1843  1972  2020     - |   98   20
+share 0.2             |    5   95 |   3    5    0 |   820  1404  1881  2123  2271  2304     - |   72   20
+share 0.25 *          |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+share 0.3             |    2   98 |   2    5    3 |   820  1715  2347  2500  2500  2500     - |   50   20
+share 0.4             |    4   96 |   2    5    4 |   820  2042  2500  2500  2500  2500     - |   45   19
+share 0.6             |   68   32 |   1    5    5 |   820  2500  2500  2500  2500  2500     - |   45   18
+share 1               |  100    0 |   1    5    5 |   820  2500  2500  2500  2500  2500     - |   47   19
+
+cap, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+cap 1500              |   77   23 |   1    5    5 |   820  1500  1500  1500  1500  1500     - |  100   20
+cap 2000              |    1   99 |   2    5    4 |   820  1561  2000  2000  2000  2000     - |   92   20
+cap 2500 *            |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+cap 3000              |    1   99 |   3    5    0 |   820  1561  2118  2396  2519  2532     - |   43   18
+cap 3500              |    1   99 |   3    5    0 |   820  1561  2118  2396  2519  2532     - |   45   18
+cap 5000              |    1   99 |   3    5    0 |   820  1561  2118  2396  2519  2532     - |   45   18
+
+heft, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+heft 0.5              |  100    0 |   0    3    1 |  1640   790  2110  2500     -     -     - |   73   20
+heft 0.75             |   49   51 |   2    3    0 |  1093  1280  1966  1994     -     -     - |   40   16
+heft 1 *              |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+heft 1.5              |    2   98 |   4    5    0 |   547  1036  1606  1990  2175  2315     - |   60   20
+heft 2                |    2   98 |   3    6    0 |   410   958  1457  1752  1840  2057  1928 |   38    6
+heft 3                |   12   88 |   2    4    0 |   273   821  1127  1324  1304     -     - |   10    4
+
+catches, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+catches 2             |    1   99 |   2    2    0 |   820  1561  2118     -     -     -     - |   53   20
+catches 3             |    1   99 |   3    3    0 |   820  1561  2118  2396     -     -     - |   53   20
+catches 4             |    1   99 |   3    4    1 |   820  1561  2118  2396  2500     -     - |   53   20
+catches 6 *           |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+catches 8             |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+catches 12            |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+
+window, both players aim at each other and let it come
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+window 1              |    1   99 |   2    2    0 |   820  1561  2118     -     -     -     - |   53   20
+window 1.5            |    1   99 |   3    3    0 |   820  1561  2118  2396     -     -     - |   53   20
+window 2              |    1   99 |   3    4    1 |   820  1561  2118  2396  2500     -     - |   53   20
+window 2.5 *          |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+window 3              |    1   99 |   3    6    2 |   820  1561  2118  2396  2500  2500  2500 |   53   20
+window 4              |    1   99 |   3    6    2 |   820  1561  2118  2396  2500  2500  2500 |   53   20
+window 6              |    1   99 |   3    6    2 |   820  1561  2118  2396  2500  2500  2500 |   53   20
+
+keep, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+keep 0                |  100    0 |   1    6    0 |   820  1098  1045  1033  1110  1190   993 |   72   20
+keep 0.2              |   77   23 |   1    6    0 |   820  1241  1207  1182  1269  1331  1230 |   78   20
+keep 0.4              |   57   43 |   1    6    0 |   820  1378  1442  1360  1429  1512  1462 |   80   20
+keep 0.5              |   46   54 |   2    6    0 |   820  1443  1574  1463  1490  1618  1608 |   80   20
+keep 0.6 *            |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+keep 0.7              |   23   77 |   2    6    0 |   820  1584  1864  1555  1531  1856  2056 |   67   20
+keep 0.8              |   13   87 |   2    6    0 |   820  1650  2041   433  1484  1975  2442 |   57   20
+keep 0.9              |   13   87 |   2    6    1 |   820  1725  2209   395  1498  2241  2500 |   57   20
+keep 1                |   20   80 |   2    6    1 |   820  1790  2407   395  1477  2429  2500 |   60   20
+
+share, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+share 0               |  100    0 |   0    6    0 |   820   767   906   903   957   949   966 |  100   20
+share 0.1             |   25   75 |   2    6    0 |   820  1082  1352  1348  1492  1514  1547 |   98   20
+share 0.15            |    9   91 |   2    6    0 |   820  1232  1513  1483  1629  1623  1703 |   95   20
+share 0.2             |   16   84 |   2    6    0 |   820  1373  1641  1552  1609  1717  1797 |   82   20
+share 0.25 *          |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+share 0.3             |   49   51 |   2    6    0 |   820  1652  1760  1545  1624  1706  1851 |   55   20
+share 0.4             |   75   25 |   1    6    0 |   820  1938  1733  1471  1678  1492  1974 |   35   14
+share 0.6             |   98    2 |   1    4    1 |   820  2500   395   395   774     -     - |   10    5
+share 1               |  100    0 |   1    4    2 |   820  2500   395   453   395     -     - |    8    5
+
+cap, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+cap 1500              |   97    3 |   1    6    5 |   820  1500  1500  1500  1500  1500  1500 |   90   20
+cap 2000              |   36   64 |   2    6    1 |   820  1510  1723  1552  1535  1761  1859 |   83   20
+cap 2500 *            |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+cap 3000              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   72   20
+cap 3500              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   72   20
+cap 5000              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   72   20
+
+heft, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+heft 0.5              |   51   49 |   1    5    2 |  1640  2079  2500  2264  2228  2317     - |   63   20
+heft 0.75             |   13   87 |   2    5    0 |  1093  1707  2139   642  1712  1918     - |   63   20
+heft 1 *              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+heft 1.5              |   88   12 |   1    6    0 |   547  1324  1204  1560   263  1245   871 |   33   13
+heft 2                |  100    0 |   1    6    0 |   410  1234   992  1473   198   301   198 |   30   13
+heft 3                |  100    0 |   1    6    0 |   273  1131   132   823   132   139   167 |   32   12
+
+catches, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+catches 2             |   36   64 |   2    2    0 |   820  1510  1723     -     -     -     - |   68   20
+catches 3             |   36   64 |   2    3    0 |   820  1510  1723  1554     -     -     - |   68   20
+catches 4             |   36   64 |   2    4    0 |   820  1510  1723  1554  1536     -     - |   68   20
+catches 6 *           |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+catches 8             |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+catches 12            |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+
+window, both players aim at each other and press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+window 1              |   36   64 |   2    3    0 |   820  1510  1723  1582     -     -     - |   68   20
+window 1.5            |   36   64 |   2    4    0 |   820  1510  1723  1554  1648     -     - |   68   20
+window 2              |   36   64 |   2    5    0 |   820  1510  1723  1554  1536  1775     - |   68   20
+window 2.5 *          |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+window 3              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1767 |   68   20
+window 4              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1767 |   68   20
+window 6              |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1767 |   68   20
+
+one limit at a time, and neither (both players aim at each other and let it come)
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+both, as designed     |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+hits only             |    1   99 |   3    6    2 |   820  1561  2118  2396  2500  2500  2500 |   53   20
+time only             |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+neither               |    1   99 |   3   23    9 |   820  1561  2118  2396  2500  2500  2500 |   53   20
+
+what ends a rally with neither limit, 60 serves stopped after 20 returns: {"still going":32,"landed":21,"crater":7}
+
+keep (down) by share (across): median climbs, then median returns at the cap, let it come
+keep         0    0.1   0.15    0.2   0.25    0.3    0.4    0.6
+0          0/0    0/0    1/0    1/0    1/0    1/0    1/0    1/1
+0.2        0/0    0/0    1/0    1/0    2/0    2/0    2/0    1/3
+0.4        0/0    2/0    2/0    2/0    2/0    2/0    2/2    1/4
+0.5        0/0    2/0    3/0    3/0    3/0    3/1    2/3    1/4
+0.6        0/0    3/0    3/0    3/0    3/2    2/3    2/4    1/5
+0.7        0/0    3/0    4/0    3/2    2/3    2/4    2/4    1/5
+0.8        0/0    4/1    3/2    3/3    2/4    2/4    2/4    1/5
+0.9        0/0    3/2    3/3    2/4    2/4    2/4    2/4    1/5
+
+keep (down) by share (across): median climbs, then median returns at the cap, press at once
+keep         0    0.1   0.15    0.2   0.25    0.3    0.4    0.6
+0          0/0    0/0    0/0    1/0    1/0    1/0    1/0    1/0
+0.2        0/0    0/0    1/0    1/0    1/0    1/0    1/0    1/0
+0.4        0/0    1/0    1/0    2/0    1/0    1/0    1/0    1/1
+0.5        0/0    1/0    2/0    2/0    2/0    1/0    1/0    1/1
+0.6        0/0    2/0    2/0    2/0    2/0    2/0    1/0    1/1
+0.7        0/0    2/0    2/0    2/0    2/0    2/0    1/0    1/1
+0.8        0/0    2/0    2/0    2/0    2/0    2/1    1/0    1/1
+0.9        4/0    3/0    2/0    2/1    2/1    2/1    1/0    1/1
+
+which way the hit goes, and when it is pressed (the sliders as designed)
+line: on along the way the striker came in. rise: 30 degrees up toward the partner. aim: at the partner, up to 20 degrees off
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+line now  12 bh       |  100    0 |   1    3    0 |   820  1522  1269  1270     -     -     - |   57   20
+line now  24 bh       |  100    0 |   1    4    0 |   820  1593  1269  1270  1270     -     - |   75   20
+line now  36 bh       |  100    0 |   1    4    0 |   820  1614  1319  1270  1270     -     - |   98   20
+line now  48 bh       |   72   28 |   1    4    0 |   820  1623  1664  1270  1270     -     - |   52   20
+line wait 12 bh       |  100    0 |   1    3    0 |   820  1522  1269  1270     -     -     - |   55   20
+line wait 24 bh       |   49   51 |   2    4    0 |   820  1655  2175  1671  1270     -     - |   75   20
+line wait 36 bh       |  100    0 |   1    1    0 |   820  1398     -     -     -     -     - |    0    1
+line wait 48 bh       |  100    0 |   1    1    0 |   820  1391     -     -     -     -     - |    0    1
+rise now  12 bh       |  100    0 |   1    4    0 |   820  1489   573  1532   395     -     - |  100   20
+rise now  24 bh       |  100    0 |   1    4    0 |   820  1487   767  1569   455     -     - |  100   20
+rise now  36 bh       |  100    0 |   1    4    0 |   820  1503   897  1593   562     -     - |  100   20
+rise now  48 bh       |   99    1 |   1    4    0 |   820  1527   998  1616   706     -     - |  100   20
+rise wait 12 bh       |  100    0 |   1    4    0 |   820  1489   573  1622   550     -     - |  100   20
+rise wait 24 bh       |   51   49 |   1    3    0 |   820  1643  1762   597     -     -     - |  100   20
+rise wait 36 bh       |    0  100 |   3    4    0 |   820  1107  1598  1814  1817     -     - |  100   20
+rise wait 48 bh       |   49   51 |   3    4    0 |   820  1145  1611  1830  1846     -     - |  100   20
+aim now  12 bh        |   67   33 |   1    6    0 |   820  1394  1395  1416  1434   527  1228 |   17   15
+aim now  24 bh        |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+aim now  36 bh        |   10   90 |   2    6    0 |   820  1550  1962  1770  1860  1990  2119 |   85   20
+aim now  48 bh        |    5   95 |   2    6    0 |   820  1579  2101  1978  2209  2157  2289 |   85   20
+aim wait 12 bh        |   67   33 |   1    6    0 |   820  1394  1395  1416  1429   733  1390 |   12   10
+aim wait 24 bh        |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+aim wait 36 bh        |    3   97 |   3    4    1 |   820  1327  1948  2334  2500     -     - |   62   20
+aim wait 48 bh        |   17   83 |   3    5    2 |   820  1236  1872  2314  2500  2500     - |   88   20
+
+the press claims it and the rush leaves late (14 ticks before the meeting); the players press at once
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+aim now 12 bh, late   |   67   33 |   1    6    0 |   820  1394  1395  1416  1434   751  1307 |    8   10
+aim now 16 bh, late   |   11   89 |   2    6    0 |   820  1391  1781  1709  1739  1794  1991 |   40   18
+aim now 20 bh, late   |    7   93 |   2    5    1 |   820  1413  2038  2158  2324  2304     - |   63   20
+aim now 24 bh, late   |    1   99 |   3    5    2 |   820  1557  2116  2394  2500  2500     - |   78   20
+aim now 36 bh, late   |    2   98 |   3    4    2 |   820  1642  2155  2472  2500     -     - |   58   20
+aim now 48 bh, late   |    2   98 |   3    4    1 |   820  1667  2139  2469  2500     -     - |   52   20
+late, react 10        |    1   99 |   3    6    1 |   820  1557  2123  2439  2405  2086  1808 |   90   20
+late, react 20        |    1   99 |   3    5    2 |   820  1557  2116  2394  2500  2500     - |   78   20
+late, react 25        |    2   98 |   3    5    1 |   820  1557  2102  2373  2469  2469     - |   47   19
+late, react 30        |    4   96 |   3    4    0 |   820  1557  2038  2305  2308     -     - |   33   16
+late, react 36        |   26   74 |   2    4    0 |   820  1557  1901  2184  1977     -     - |   12   12
+
+how high the body goes in a rally, in body heights (the middle serve, and the highest 1 in 20)
+line now      34   42
+line wait     37   44
+rise now      19   21
+rise wait     18   19
+aim now        8   11
+aim wait      10   12
+
+how quick the players are (ticks from the hit to the press; 24 bh apart)
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+now  react 10         |    2   98 |   2    6    0 |   820  1546  2002  1743  1537  1273  1319 |   85   20
+now  react 15         |   13   87 |   2    6    0 |   820  1529  1875  1467  1550  1443  1550 |   73   20
+now  react 20         |   36   64 |   2    6    0 |   820  1510  1723  1554  1536  1756  1854 |   68   20
+now  react 25         |   62   38 |   1    5    0 |   820  1498  1532  1688  1515  1835     - |   37   15
+now  react 30         |   81   19 |   1    4    0 |   820  1495   525  1535   395     -     - |    8   10
+now  react 36         |   94    6 |   1    3    0 |   820  1488   395  1271     -     -     - |    5    7
+wait react 10         |    1   99 |   3    6    1 |   820  1561  2123  2441  2418  2078  1790 |   85   20
+wait react 15         |    1   99 |   3    6    2 |   820  1561  2123  2418  2500  2447  2436 |   57   20
+wait react 20         |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+wait react 25         |    2   98 |   3    5    1 |   820  1561  2102  2371  2461  2472     - |   57   20
+wait react 30         |    4   96 |   3    4    0 |   820  1561  2046  2310  2310     -     - |   28   14
+wait react 36         |   25   75 |   2    4    0 |   820  1561  1912  2188  1993     -     - |    5   11
+
+ticks between one hit and the next (median), and how far apart the players are at the hit (body heights)
+press at once      46t 8bh   25t 8bh  28t 10bh   28t 8bh   29t 9bh
+let it come      109t 16bh  34t 12bh  30t 14bh  30t 15bh  31t 16bh
+
+mashing: one player, or both, tap Hit every 18 ticks and look at nothing (24 bh apart, aimed at the partner)
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+now  no masher        |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+now  one masher       |   58   42 |   1    6    0 |   820  1193  1270  2024  1932   395   511 |   48   19
+now  two mashers      |   36   64 |   2    6    0 |   820  1174  1902   395   395   395   395 |   42   15
+late no masher        |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   50   20
+late one masher       |   58   42 |   1    6    0 |   820  1193  1270  2025  2029   395   395 |   43   17
+late two mashers      |   58   42 |   1    6    0 |   820  1193  1270  2032  1950   395   395 |   45   19
+now  two, every 6     |   12   88 |   2    6    0 |   820  1184  1832   395   395   395   395 |   42   14
+now  two, every 12    |   21   79 |   2    6    0 |   820  1182  1826   395   395   395   395 |   52   20
+now  two, every 30    |   46   54 |   2    6    0 |   820  1148  1720   395  1464  1390   395 |   77   20
+
+who hits it after a player's own hit: the partner, or the same player again (chasing their own send)
+now  no masher       0 in 100 are their own again
+now  one masher     47 in 100 are their own again
+now  two mashers    14 in 100 are their own again
+late no masher       0 in 100 are their own again
+late one masher     47 in 100 are their own again
+late two mashers    30 in 100 are their own again
+
+weight, the striker's share as designed
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+weight 0.5            |  100    0 |   0    3    1 |  1640   790  2110  2500     -     -     - |   73   20
+weight 1              |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+weight 2              |    2   98 |   3    6    0 |   410   958  1457  1752  1840  2057  1928 |   38    6
+weight 3              |   12   88 |   2    4    0 |   273   821  1127  1324  1304     -     - |   10    4
+
+weight, the striker's share divided by the weight too
+(in 100 serves)       | dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns
+weight 0.5            |  100    0 |   0    3    2 |  1640   790  2500  2500     -     -     - |   72   20
+weight 1              |    1   99 |   3    5    2 |   820  1561  2118  2396  2500  2500     - |   53   20
+weight 2              |   18   82 |   3    5    0 |   410   604   844  1048  1159  1269     - |   57   20
+weight 3              |   31   69 |   3    5    0 |   273   384   479   604   657   738     - |   43   10
+
+what a tower does with a body that flies straight at it (the game's rule), by the body's speed
+strength                    400      820     1060     1500     1800     2050     2200     2500     3500
+house 1                  bounce   bounce  through  through  through  through  through  through  through
+low tower 5              bounce   bounce   bounce    embed    embed  through  through  through  through
+tall tower 15            bounce   bounce   bounce   bounce   bounce   bounce   bounce    embed  through
+
+a body pushed straight down at the top of its flight, or while it falls: speed when it reaches the ground (the crater follows it)
+spiked from       | at rest     | falling 400 | falling 800    (falling: the fall added, section 5 / replaced, section 2)
+2 bh              | 2045        | 2437 / 2045 | 2536 / 2045
+4 bh              | 2088        | 2474 / 2088 | 2571 / 2088
+8 bh              | 2173        | 2546 / 2173 | 2640 / 2173
+12 bh             | 2254        | 2615 / 2254 | 2707 / 2254
+20 bh             | 2408        | 2750 / 2408 | 2837 / 2408
+the push at the hit, by how the striker comes in: standing 2000, level, flat out 2000, diving at 45 2500, straight down 2500 (cap 2500)
+a spike caught from under it and sent back up: standing 1685, 32 bh up, 5.6 s in the air; rushing up 2500, 69 bh up, 8.3 s in the air. A level 3 pass straight up: 1060, 12 bh up, 3.5 s in the air
+
+a body crossing a beam at right angles: ticks inside it, and the speed it leaves with along the beam (stage 1 and 2)
+grip 0     at rest: 22t 1320 34t 2475 | 400: 22t 1320 42t 2500 | 820: 20t 1200 24t 1920 | 1500:   9t 540  12t 960 | 2500:   6t 360   6t 480
+grip 0.05  at rest: 22t 1320 42t 2496 | 400: 22t 1320 42t 2498 | 820: 22t 1320 42t 2500 | 1500:  13t 780 19t 1520 | 2500:   6t 360   8t 640
+grip 0.1   at rest: 22t 1320 42t 2499 | 400: 22t 1320 42t 2499 | 820: 22t 1320 42t 2499 | 1500: 21t 1260 42t 2500 | 2500:   8t 480  11t 880
+grip 0.2   at rest: 22t 1320 42t 2500 | 400: 22t 1320 42t 2500 | 820: 22t 1320 42t 2500 | 1500: 21t 1260 42t 2500 | 2500: 21t 1260 41t 2500
+
+the ram: B tackles it at the tower (strength 5). A, behind B, does nothing, or beams the pair in the back
+  no beam       B tackle 1750 > embed 0  [embed]
+  stage 1 beam  B tackle 1750 > A beam 2500 > through 1483 > hop 260  [landed]
+  stage 2 beam  B tackle 1750 > A beam 2500 > through 1483 > hop 260  [landed]
+through the tower to a partner on the far side: A beams it, B waits 15 body heights beyond
+  stage 1 beam  A beam 1316 > bounce 849 > hop 260  [landed]
+  stage 2 beam  A beam 2500 > through 1495 > B return 2140 > hop 260
+the drop and lift: B spikes it down at A, who is under it and sends it back up
+  B spike 2014 > A return 2500 > hop 260  [landed], up to 79 body heights
+
+random presses, 1000 serves, both players touched it in 892. Different chains of three or more touches by both players: 664
+ends: {"crater":668,"landed":322,"embed":10}
+things with no line of their own in the sums, and how many serves showed them:
+     5  a tower gives the pass back, and a player hits it on
+    75  one player hits it into the other's beam, fired before the hit
+   189  both beams push it at once
+    14  a spike is caught under it and sent back up
+     4  three bolts or more in a row keep it up
+   188  a partner knocks it out of the tackler's arms
+   130  a beam drives the tackler and the body on
+    12  it goes through the tower and a player meets it on the far side
+     2  a spike goes through the tower's roof
+some of the chains:
+    14  A tackle > B beam > A spike  [crater]
+     7  A tackle > B tackle > B spike  [crater]
+     6  A launch > B beam > A spike  [crater]
+     6  A tackle > B beam > A beam  [landed]
+     5  A tackle > B tackle > A spike  [crater]
+     5  A tackle > B beam > A beam > crossed  [landed]
+     5  A tackle > A return > B spike  [crater]
+     5  A beam > B tackle > B spike  [crater]
+     5  A beam > B beam > crossed  [landed]
+     5  A tackle > A return > B tackle > B spike  [crater]
+     4  A tackle > A return > B tackle > B return > A bolt > ...  [crater]
+     4  A tackle > A spike > B beam  [landed]
+     4  A beam > B beam > crossed > B tackle  [crater]
+     3  A tackle > B tackle > B return > B bolt > A beam > ...  [landed]
