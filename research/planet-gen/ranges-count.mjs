@@ -1,10 +1,10 @@
 // Ranges as chains of peaks (RANGES in gen/game.mjs), counted on seeds 1 to 12: today's planet, the plates as they are, the plates with the new ranges. Then how much sea is on the side a fight starts on, by three starting rules.
 //   node research/planet-gen/ranges-count.mjs            the three planets, 300 fights' lengths (15,000 units) a seed
-//   node research/planet-gen/ranges-count.mjs try '{"a":{"jag":0.4}}'   the jagged ranges with other numbers, a column each (params: numbers over plates-b.json)
+//   node research/planet-gen/ranges-count.mjs try '{"a":{"jag":0.4}}'   the jagged ranges with other numbers, a column each (base: "3b" starts from 3b; params: numbers over plates-b.json)
 //   node research/planet-gen/ranges-count.mjs parts      the new ranges with one part of the change taken out at a time
 //   node research/planet-gen/ranges-count.mjs start '{"landShare":0.8}'   the starting side (numbers over plates-b.json are optional)
 //   node research/planet-gen/ranges-count.mjs breaks     steep steps and true breaks in the ground, before and after
-import { planet, FINE, RANGES, JAGGED } from './gen/game.mjs'; import { rockAt } from './gen/rocks.mjs'; import { R, NC, COL, randUnit, unit3 } from './lib/det.mjs'; import { makeRing, ringPoint } from './lib/render.mjs';
+import { planet, FINE, RANGES, JAGGED, JAGGED_B } from './gen/game.mjs'; import { rockAt } from './gen/rocks.mjs'; import { R, NC, COL, randUnit, unit3 } from './lib/det.mjs'; import { makeRing, ringPoint } from './lib/render.mjs';
 const F = 15000, seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], med = (a) => a.sort((x, y) => x - y)[a.length >> 1];
 function count(on, rg, params = {}, N = 300) {
   const o = { lines: 0, flat: 0, wall: 0, lone: 0, off: 0, kinds: 0, wet: 0, rel: [], over: [], easy: 0, ranges: 0, top: 0, pk: [], land: 0, high: 0, dry: 0, all: 0, planetKinds: 0, width: [], fold: 0, rock: 0 };
@@ -38,5 +38,5 @@ const mode = process.argv[2]; if (mode === 'start') {
   for (let seed = 1; seed <= 12; seed++) { const P = planet(seed, true, rg); for (let i = 0; i < 30000; i++) { const p = randUnit(91, 5, i), q = unit3(p[0] + 4 / R, p[1] + 1 / R, p[2]); n++; let h0 = P.ground(...p), h1 = P.ground(...q); const d = Math.abs(h1 - h0); if (d > 4) { let a = p, c = q, ha = h0, hc = h1; for (let k = 0; k < 40; k++) { const m = unit3((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2), hm = P.ground(...m); if (Math.abs(hm - ha) > Math.abs(hc - hm)) { c = m; hc = hm; } else { a = m; ha = hm; } } const gap = Math.abs(hc - ha); P.ground(...p); if (gap > 0.1) real++; big.push([d.toFixed(0), gap.toFixed(2), seed, h0.toFixed(0), ['fold', 'arc', 'old', 'hot', 'rift'].map((w) => w + ' ' + P.S.why[w].toFixed(2)).join(' ')]); } } }
   big.sort((x, y) => y[1] - x[1] || y[0] - x[0]); console.log(name, big.length, 'steep steps of', n, '; true breaks (over a tenth of a unit with nothing between):', real); for (const x of big.slice(0, 6)) console.log('   ', x.join(' | ')); }
 } else if (mode === 'parts') table([['all of it', true, RANGES], ['not wider', true, { ...RANGES, wide: 1, short: 1 }], ['no chain', true, { ...RANGES, pass: 1, low: 1, stray: 0 }], ['old height', true, { ...RANGES, rangeH: 8000, knee: 4500, upCap: 9000 }], ['old cut', true, { ...RANGES, crestLo: 0.25, peakScale: 1300 }], ['old lines', true, { ...RANGES, mountainAbove: 4200, highlandH: 3000 }]]);
-else if (mode === 'try') table(Object.entries(JSON.parse(process.argv[3])).map(([n, v]) => [n, true, { ...JAGGED, ...v }, v.params]));
-else table([['today', false, null], ['plates now', true, null], ['rounded peaks', true, RANGES], ['jagged peaks', true, JAGGED]]);
+else if (mode === 'try') table(Object.entries(JSON.parse(process.argv[3])).map(([n, v]) => [n, true, { ...(v.base === '3b' ? JAGGED_B : JAGGED), ...v }, v.params]));
+else table([['today', false, null], ['plates now', true, null], ['rounded peaks', true, RANGES], ['jagged peaks', true, JAGGED], ['separate (3b)', true, JAGGED_B]]);

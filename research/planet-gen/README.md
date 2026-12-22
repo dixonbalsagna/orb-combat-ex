@@ -78,6 +78,41 @@ These pool all twelve seeds. The table further up averages the seeds, which is w
 
 **Corrected after the first version (43071f41b).** I said the ground had no breaks. It had steps of up to 11 units wherever one peak's stretch handed over to the next, and a few at a range's outer limit. My check only looked at steep places and missed them. Both causes are mended (steps 1 and 3 below), and `check-seams.mjs` now measures every such place: no step over a hundredth of a unit at 117,000 to 129,000 of them for each version. Mending it moved the rounded version's heights by up to 133 units at 15% of places, so its counts shifted by a hair and its pictures are redrawn. The first version also left one peak in 3,600 off the top, not none.
 
+### 3b: separate peaks
+
+![Option 3 on the left, 3b on the right, seeds 1 to 4](img/ranges-3b.png)
+
+**A trial beside option 3, which is unchanged:** `planet(seed, true, JAGGED_B)`. Option 3's tops can read as a fringe of small spikes on a flat block (seeds 1 and 3). Two things cause it: nearly the whole crest is pushed up against the height limit, and the noise then nicks that flat top. 3b has fewer, larger summits standing apart on a lower ridge, and the noise stays on their sides.
+
+| Square on to each planet's strongest range, seeds 1 to 12 | 1: plates now | 2: rounded | 3: jagged | 3b: separate |
+| :--- | ---: | ---: | ---: | ---: |
+| Peaks (500 units or more above the gaps beside them) | 71 | 36 | 51 | 54 |
+| Small teeth (40 to 500 units) | 163 | 72 | 182 | 72 |
+| Middle drop beside a peak | 1,261 | 1,368 | 1,090 | 1,668 |
+| Middle spacing between peaks | 1,806 | 3,698 | 2,630 | 2,907 |
+
+| The same counts as above | 3: jagged | 3b: separate |
+| :--- | ---: | ---: |
+| Over 4,000 units of relief | 10.0% | 12.6% |
+| Of those, lone spikes | 5.3% | 5.5% |
+| Off the top of the fight's picture, of 3,600 | 1 | 1 |
+| A range's middle peak | 4,566 | 4,441 |
+| Its middle width at half height | 5,700 | 5,400 |
+| Ranges with a way over that never passes 45° | 58% | 55% |
+| Folded range rock, of the land | 5.3% | 7.4% |
+
+- **Better on seeds 1 and 3.** Seed 2 reads as a longer chain. On seed 4 the range is lower than option 3's, and option 3 may be the stronger picture there.
+- **The spacing is wider than option 1's on seed 2** (about 3,070 units there, against 1,930). Peaks set closer than this were steeper, with fewer easy ways over and more lone spikes.
+- **It is smoother.** The peaks have broad faces with few ribs. A deeper cut gave more ribs, but it ate the peaks' shoulders and left needles.
+- **The ground costs about as much to read as option 3's**, some 12% more than the plates do now, in JavaScript.
+
+The numbers are in `JAGGED_B`. What the code does that option 3 doesn't, at each `rg.peakW` in `plates.mjs`:
+
+1. A summit is one cone with an oval foot (`cone`), as long as its stretch of the range and `peakW` of the range's width across, on a ridge `pass` high.
+2. `even` raises the weaker ranges, in place of pushing everything against the limit.
+3. The noise cuts a summit's sides and fades out towards its top (`tip`).
+4. The height limit is worked out from the tallest the mountain could stand there (`crestEnv`) and scales the whole mountain, so it never presses a top flat. **`crestEnv` must fade to nothing at the range's outer edge** (`bump(xs / 1.2)`). Without that the ground stepped by up to 794 units, which `check-seams.mjs` caught.
+
 ### What to change in `plateb.gd`
 
 **Rounded peaks.** New numbers, for ranges between two continents only: `wide 2.6, short 0.75, seg 0.17, pass 0.35, low 0.6, stray 0.4`, and a new draw stream, 4010. Changed numbers: `rangeH` 8000 to 6400, `apron` 0.3 to 0.25, `crestLo` 0.25 to 0.7, `peakScale` 1300 to 1800, `knee` 4500 to 4000, `upCap` 9000 to 6200. `coreW` is no longer read. In `climate.json`, block `b`: `mountainAbove` 4200 to 3200 and `highlandH` 3000 to 2300, which are today's own lines.
@@ -130,8 +165,8 @@ About 0.8 matches today's planet. More land also makes it drier, so the climate 
 | `gen/floes.mjs` | Today's floes, leads and bergs on the climate's sea ice (round 2) |
 | `gen/rocks.mjs` | What rock lies at a place, from why the ground is there (`S.why`, which `plates.mjs` now keeps; its heights are unchanged) |
 | `gen/game.mjs` | The game's planet as it is now (today's ground, poles and climate), and the same with the plates on: `planet(seed, plates).sample(x, y, z)` |
-| `ranges-count.mjs` | Both new ranges against the plates as they are and today, on twelve seeds |
-| `check-seams.mjs` | Whether the ground steps where one landform hands over to the next |
+| `ranges-count.mjs` | The new ranges (2, 3 and 3b) against the plates as they are and today, on twelve seeds |
+| `check-seams.mjs` | Whether the ground steps where one landform hands over to the next, for the plates as they are and all three new ranges |
 | `plates-side.mjs`, `check-game.mjs` | Today beside the plates, drawn and counted; the port against World's maps |
 | `gen/index.mjs` | The approaches as `init(seed)` and `sample(x, y, z)` |
 | `lib/render.mjs`, `lib/img.mjs`, `lib/biomes.mjs` | Maps, globes, the ring strip, the picker, the stats, the PNG writer and 5x7 font, the biome palette |
