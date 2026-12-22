@@ -88,7 +88,7 @@ Huge (memory, launch, frame); native video and texture memory; the terrain uploa
 
 | Piece | Steady | At the crater | Load and memory | Lighter setup |
 | :-- | :-- | :-- | :-- | :-- |
-| **The bones** (what lies under a point, [World's page](../world/planet-with-bones.md)) | 0: a column is worked out when something asks, and remembered | **0.2 ms** for a crater's reads (World estimates 8 to 15 µs a fresh column, so a few hundred columns at most in one tick) | No load step; under 1 MB | The same: the sim reads them |
+| **The bones** (what lies under a point, [World's page](../world/planet-with-bones.md)) | 0: a column is worked out when something asks, and remembered | **0.4 ms**: about 30 columns, the centre and a ring ([the bones](#the-bones-what-worlds-estimates-mean)) | No load step; under 1 MB | The same: the sim reads them |
 | **Grooves you can see into** (G1c): pixel work and a small table | Processor 0. Card 0.5 ms (the sketch read 0.39 to 0.50 at 720p); at most the nearest 8 runs | Table write 0.1 ms | 1 MB | Off; the painted crack stays |
 | **Slabs thrown up** (G1d): placed once, drawn in one batch a kind | 0.05 ms, 1 to 6 draw calls, card 0.2 ms | **1 ms** to build, spread past that. At most 90 a crater, 400 alive, about 40 triangles each | 2 MB | Half as many, biggest blows only |
 | **Layers in crater walls** | Processor 0. Card 0.2 ms | 0 | One byte a tile node, under 1 MB; reading the beds may add 2.5 ms to a tile job (26 today; World's 2 µs a bed read over 784 nodes is about 1.6) | The two crater bands already built |
@@ -112,6 +112,42 @@ Huge (memory, launch, frame); native video and texture memory; the terrain uploa
 6. Rivers on a big planet, if load cannot be met (only as a planet setting both players share).
 
 **Never:** the crater's shape, the records, what is the same on every PC, and nothing drawn over a fighter.
+
+## The bones: what World's estimates mean
+
+World's [section 1.8](../world/planet-with-bones.md) gives **estimates**: 8 to 15 µs a fresh column, about 2 µs a bed read, a cache of a few thousand columns, one per 128-unit cell. The arithmetic below takes 12 µs. Nothing is built, so nothing is timed.
+
+**At a big crater.** The cost is set by who reads, not by the crater:
+
+| Radius | Cells inside the bowl | All of them, fresh | A ring round the rim only |
+| --: | --: | --: | --: |
+| 600 | 69 | 0.8 ms | 29 cells, 0.3 ms |
+| 1,700 | 554 | 7 ms | 83 cells, 1 ms |
+| 3,000 | 1,726 | 21 ms | 147 cells, 1.8 ms |
+| 6,100 (meteor) | 7,137 | 86 ms | 299 cells, 3.6 ms |
+| 8,320 | 13,275 | 159 ms | 408 cells, 4.9 ms |
+
+**So the sim must never walk the footprint in one tick.** A centre and a fixed number of rim points (about 30 columns) is 0.4 ms at any size. If slopes need more (`letGo`), spread them over ticks by a fixed rule. A damaged crater does not make the bones stale (they are the ground as generated), and a rollback re-run hits the cache.
+
+**Flying fast over fresh ground.**
+
+| Reader | 3,500 a second (flat out, base level) | 18,600 a second (two levels up) |
+| :-- | --: | --: |
+| The sim, under one body | 0.005 ms a frame | 0.03 ms |
+| The sim, under 13 bodies | 0.07 ms | 0.4 ms |
+| A picture that coloured healthy ground from the bones, a band 6,400 wide | **0.3 ms a frame** | **1.5 ms a frame** |
+
+For the tile fill, a tile at the two coarser fine levels holds 600 to 2,500 cells and 784 nodes, so reading bones for every node is up to **9 ms on a 26 ms tile job**: the tiles arrive about a third later.
+
+**At load.** Nothing, if it stays on demand. Two things would change that: a planet-wide bake (about 540,000 cells at medium, **6.5 s**; big four times that: never), and a first picture that reads bones for its ground (54 whole-planet tiles and about 190 near ones: **0.5 to 2 s**, against a cached-load allowance of 0.2 s).
+
+**Is the cache the right size?** **Yes for the sim, no for the picture.** The sim's reads are points under bodies and a ring at each crater: a few hundred live cells, so a few thousand is plenty. A picture walking footprints is another matter: the biggest craters hold 7,000 to 13,000 cells, and a tile set tens of thousands, and an oldest-out cache smaller than what is walked in turn misses every time. So:
+
+1. Keep the cache at about 4,000 columns for the sim.
+2. The picture keeps what it needs with its own tiles (one byte a node, above) and reads bones only for dug or broken ground. Healthy ground keeps the generator's look.
+3. Store columns packed (about 200 bytes), so 4,000 are under 1 MB; an object a column would be several.
+
+**The bench measures this first** (`bones_bench.gd`): a fresh column, a cached one, a bed read, each crater's footprint, and the flight lines. It waits for `sim/world/bones.gd`.
 
 ## 3. The long frame at a big crater
 
@@ -142,6 +178,7 @@ Read from code at f6c3a7d42 and the kept records. **Nobody has timed a big crate
 
 | Scene | What it does | What is read |
 | :-- | :-- | :-- |
+| **bones** (first) | World's reads on their own, once the code is in | Fresh and cached column, bed read, crater footprints, flight lines |
 | **crater** | In open ground and in the densest city, a crater of 600, 1,700, 3,000, 6,100 (meteor) and 8,320 in turn every 4 s, with the landing's damage and effects, the fill pinned | The worst frame in the half second after each dig, the time over the median, and each part: dig, damage, ground memory, **the re-bake asking**, ground field, building visits, sight line, effects, sim, view |
 | **fly** | Flat out round the planet, medium and big, fill pinned | Frame, view, tiles and sim: p50, p95, p99 |
 | **load** | Small, medium, big, cold then cached | Launch to a built match and process memory |

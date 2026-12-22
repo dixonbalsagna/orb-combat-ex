@@ -3,12 +3,12 @@
 // state: the processor's side only (nothing is drawn).
 //   node ground-bench.mjs prepare --dir <NEW scratch folder> [--rev HEAD] [--on data/file.json:key.path=<json>]... [--on-patch <file>]...   any time
 //        without --on or --on-patch there is one arm, "off" (today), which is the crater baseline
-//   node ground-bench.mjs run --dir <that> --out <NEW folder> [--only crater,fly,load] [--reps 2] [--wait-min 15]     the quiet window
+//   node ground-bench.mjs run --dir <that> --out <NEW folder> [--only bones,crater,fly,load] [--reps 2] [--wait-min 15]     the quiet window
 //   node ground-bench.mjs read <out folder>
-// crater: in open ground and in the densest city, a crater of 600, 1,700, 3,000, 6,100 (the meteor) and 8,320 in turn every 4 s. fly: flat out round the planet, medium and
+// bones (first): World's column and bed reads on their own (bones_bench.gd), if the tree has them. crater: in open ground and in the densest city, a crater of 600, 1,700, 3,000, 6,100 (the meteor) and 8,320 in turn every 4 s. fly: flat out round the planet, medium and
 // big. load: launch to a built match and process memory, small, medium, big, twice each (cold, then cached). All-arms runs take about 30 minutes of quiet (an estimate).
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { constants, setPriority } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +31,7 @@ else if (cmd === 'prepare') {
     if (r.status) process.exit(r.status ?? 1);
   }
 } else if (cmd === 'run') {
-  const DIR = opt('--dir'), OUT = opt('--out'), REPS = Number(opt('--reps', 2)), ONLY = opt('--only', 'crater,fly,load').split(',');
+  const DIR = opt('--dir'), OUT = opt('--out'), REPS = Number(opt('--reps', 2)), ONLY = opt('--only', 'bones,crater,fly,load').split(',');
   if (!DIR || !OUT || existsSync(OUT)) usage();
   mkdirSync(OUT, { recursive: true });
   setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL);
@@ -55,6 +55,17 @@ else if (cmd === 'prepare') {
     log(`${name}: exit ${r.status} | load ${before.load}%/${after.load}%, Godot ${before.jobs}/${after.jobs} | ${valid ? 'VALID' : 'INVALID'}`);
   };
   log(`started ${new Date().toISOString()}`);
+  if (ONLY.includes('bones')) for (const arm of arms) {   // first: the question every other piece waits on (run from the arm's scratch tree)
+    const tree = join(DIR, arm, 'tree');
+    copyFileSync(join(here, 'bones_bench.gd'), join(tree, 'bones_bench.gd'));
+    waitQuiet();
+    const before = state();
+    const r = spawnSync('bash', [fwd(join(repo, 'tools', 'godot-run.sh')), '--path', fwd(tree), '--script', 'res://bones_bench.gd'], { env: { ...process.env, ORB_RUN_DATA: fwd(join(DIR, arm, 'data')) }, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 600000 });
+    const after = state();
+    writeFileSync(join(OUT, `bones-${arm}.log`), (r.stdout || '') + (r.stderr || ''));
+    for (const line of (r.stdout || '').split(/\r?\n/).filter((l) => l.startsWith('BONES'))) log(`${arm}: ${line}`);
+    log(`bones-${arm}: exit ${r.status} | load ${before.load}%/${after.load}% | ${before.load <= 60 && after.load <= 60 ? 'VALID' : 'INVALID'}`);
+  }
   // load first: the other scenes leave each arm's planet cache filled, and a cold start must find it empty
   if (ONLY.includes('load')) for (const size of ['small', 'medium', 'big']) for (const arm of arms) for (const pass of ['cold', 'cached']) {
     waitQuiet();
