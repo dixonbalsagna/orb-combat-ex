@@ -98,7 +98,7 @@ function report(dir) {
     return lines.map((l) => { const v = l.split(','); return Object.fromEntries(keys.map((k, i) => [k, Number(v[i])])); }).slice(120);   // the first two seconds are the warm-up's tail
   };
   const files = readdirSync(dir).filter((f) => f.endsWith('.csv') && !bad.includes(f.replace('.csv', '')));
-  const PARTS = ['k_dig', 'k_dmg', 'k_clear', 'k_marks', 'k_gfield', 'k_visitb', 'k_profile', 'k_vfx', 't_sim', 'f_view'];
+  const PARTS = ['k_dig', 'k_dmg', 'k_clear', 'k_marks', 'k_waits', 'k_gfield', 'k_visitb', 'k_profile', 'k_vfx', 't_sim', 'f_view'];
   const craters = {};   // "stage arm radius" -> the worst frame of each crater and its 30 after
   for (const f of files.filter((x) => x.startsWith('crater-'))) {
     const [, stage, arm] = f.split('-');

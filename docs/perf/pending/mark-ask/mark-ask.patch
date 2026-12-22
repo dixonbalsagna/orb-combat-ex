@@ -1,0 +1,86 @@
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -89,6 +89,7 @@
+ const MARK_PAD: float = 1.0         # units past a mark's reach a re-bake still reads: the directions here are float32, the store's float64
+ static var rebake_whole: bool = false   # tests only: a re-bake reads every node of its box, as it did
+ static var reach_scale: float = 1.0     # tests only: a mark's reach taken this much of its own (rebake_reach_check's control)
++static var by_tiles: int = -1           # tests only: how a mark asks (_mark_ask): -1 whichever is less work, 0 always by points, 1 always by tiles
+ static var steady_slice: int = RenderLook.TILE_FILL_STEADY_US   # its slice on the work clock; a tool sets play's least (TILE_FILL_US) to stand for a slow machine
+ static var steady_room: bool = true   # ... and whether it has the frame room for the urgent budget (a slow machine hasn't)
+ var frame_room: bool = true          # the frame is under its target: the fill may take its urgent budget
+@@ -1218,6 +1219,9 @@
+ 	var m: Array = [p, along, along.length_squared() if pts.size() > 1 else 0.0, (reach * reach_scale + MARK_PAD) * (reach * reach_scale + MARK_PAD)]   # its reach, for _reached
+ 	_off_late.append([_frame] + _off_span([a0, b0], reach))
+ 	var held_k: int = -1 if _held.is_empty() else int(_held["k"])
++	if by_tiles == 1 or (by_tiles < 0 and _walk_size(run, reach) > _layer.size()):
++		_ask_by_tiles(p, along, float(m[2]), reach, run, ring, m, held_k)
++		return
+ 	var got: Dictionary = {}
+ 	for L in range(1, LEVELS):
+ 		var tile: float = edge() / float(level_n(L))
+@@ -1245,6 +1249,54 @@
+ 					elif k == _job_key or k == held_k:
+ 						got[k] = true
+ 						_dirty(k, _reach_rect(k, ring), m)
++
++## About how many points the walk in _mark_ask would read: its own loops' counts, before its circle test. It grows with the square of the
++## reach (at medium: about 300 for a 600-unit bowl, 16,000 for the meteor's).
++func _walk_size(run: float, reach: float) -> int:
++	var total: int = 0
++	for L in range(1, LEVELS):
++		var tile: float = edge() / float(level_n(L))
++		var step: float = 0.25 * tile
++		var nr: int = int(ceil((reach + 1.5 * tile / float(CELLS)) / step))
++		total += (int(ceil(run / step)) + 1) * (2 * nr + 1) * (2 * nr + 1)
++	return total
++
++
++## A wide mark asks by the tiles there are (POOL at most) instead of by points over its footprint: every tile that holds a node the mark
++## reaches, and a few just past its reach, whose nodes _reached then skips. A tile is taken if its middle is within the reach, the rim's cell and a
++## half, the chord's sag and one tile's width of the mark's point or segment. Asked by level as the walk asks, and within a level the
++## nearest the mark's middle first (its own bowl), so of two re-bakes due together the middle one goes first.
++func _ask_by_tiles(p: Vector3, along: Vector3, len2: float, reach: float, run: float, ring: Array, m: Array, held_k: int) -> void:
++	var sag: float = R * (1.0 - cos(0.5 * run))
++	var mid: Vector3 = p + along * 0.5
++	var keys: Array = _layer.keys()
++	if _job_key >= 0 and not _layer.has(_job_key):
++		keys.append(_job_key)
++	if held_k >= 0 and held_k != _job_key and not _layer.has(held_k):
++		keys.append(held_k)
++	var hits: Array = []
++	for k in keys:
++		var L: int = (int(k) >> 3) & 7
++		if L < 1:
++			continue
++		var n: int = level_n(L)
++		var tile: float = edge() / float(n)
++		var c: Vector3 = node_dir(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, CELLS / 2, CELLS / 2) * R
++		var v: Vector3 = c - p
++		if len2 > 0.0:
++			v -= along * clampf(v.dot(along) / len2, 0.0, 1.0)
++		var far: float = reach + 1.5 * tile / float(CELLS) + sag + tile
++		if v.length_squared() <= far * far:
++			hits.append([L, (c - mid).length_squared(), int(k)])
++	hits.sort()
++	for h in hits:
++		var k: int = h[2]
++		if _layer.has(k):
++			var rc: PackedInt32Array = _reach_rect(k, ring)
++			_ask_rebake(k, rc, -1, [[rc, m]])
++		else:
++			_dirty(k, _reach_rect(k, ring), m)
++
+ 
+ ## The mark's reach on the sphere, for its rect on a tile: eight points round each end of its arc (a disc's: round its middle) at its reach
+ ## over the cosine of a sixteenth turn, so each octagon holds its disc, and the hull of the two the band along the arc.
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -30,6 +30,8 @@
+ func _initialize() -> void:
+ 	if "--negative-control" in OS.get_cmdline_user_args():
+ 		RenderTileField.reach_scale = 0.6
++	if "--by-tiles" in OS.get_cmdline_user_args():
++		RenderTileField.by_tiles = 1   # every mark asks by the tiles there are (RenderTileField._ask_by_tiles): the same rows must hold
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)

@@ -1,0 +1,188 @@
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -761,6 +761,11 @@
+ ## In view, the buildings whose only change is the ground under them (a blast's dirty columns; nothing hit them, their people as shown) are
+ ## set at most this many a frame; the rest wait with the ones off the screen (PlanetView._visit_budgeted). 0: all at once, as before.
+ const VIEW_MOVED_N: int = 24
++## In view, the buildings a blow changed (down, floors or hit points) are set at most this many a frame, or a quarter of those waiting if that is more,
++## nearest the camera along the line first. Never held back: one a body is within VIEW_CHANGED_NEAR of, one whose floors opened, a roof send's fall, one
++## still coming down, and one not yet stood (PlanetView._can_wait). 0: all at once, as before.
++const VIEW_CHANGED_N: int = 12
++const VIEW_CHANGED_NEAR: float = 300.0
+ ## A frame whose in-view share above ran out (a blast's frame) leaves its visits off the screen for the next frame, never two frames running
+ ## (PlanetView._visit_budgeted). Off the screen, so the picture is the same; off: as before.
+ const OFFSCREEN_YIELD: bool = true
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -91,6 +91,9 @@
+ var _touched: Dictionary = {}          # buildings this frame's events named or threw debris at (consume)
+ var _owed: Dictionary = {}             # buildings still owed figures at their last visit (people on their way to it)
+ var _yielded: bool = false              # the last frame's off-screen visits were put off (RenderLook.OFFSCREEN_YIELD)
++static var changed_n: int = RenderLook.VIEW_CHANGED_N   # a check that wants every building in view set at once puts 0 here
++var _held_back: Dictionary = {}        # in view, changed by a blow and waiting its turn (changed_n): building -> the frame it began waiting
++var _at_x: float = 0.0                 # the camera's x at this update: the buildings nearest it are set first
+ var _moved_left: int = 0               # this frame's in-view visits left for buildings whose ground alone changed (RenderLook.VIEW_MOVED_N)
+ var _later: Dictionary = {}            # buildings whose visit was put off (off the screen: the frame's VISIT_SPARE_US ran out; in view: VIEW_MOVED_N), oldest first
+ var _moved_owed: Dictionary = {}       # ... of them, the ones whose ground changed meanwhile
+@@ -504,6 +507,7 @@
+ 		_all_at = _frame
+ 		swept = int(rb[3])
+ 		_later.clear()
++		_held_back.clear()
+ 		_moved_owed.clear()
+ 	var t0: int = Time.get_ticks_usec()
+ 	var n: int = S.buildings.size()
+@@ -667,6 +671,7 @@
+ ## pane's planet only; a second pane's draws what that one made). heat is the render-side glow of fresh grooves
+ ## (ImpactFx).
+ func update(S: SimState, cam_x: float, heat: PackedFloat32Array = PackedFloat32Array(), heat_changed: bool = false) -> void:
++	_at_x = cam_x
+ 	if RenderTileField.steady_fill:   # a capture: the figures run by the sim's clock, so a reel is the same every run (the shader's TIME is the wall's)
+ 		for cm in _crowd_mats:
+ 			cm.set_shader_parameter("crowd_time", S.T)
+@@ -1119,6 +1124,7 @@
+ 		_all_at = _frame
+ 		swept = n
+ 		_later.clear()
++		_held_back.clear()
+ 		_moved_owed.clear()
+ 		for bi in range(n):
+ 			_visit(S, bi, dirty, dchg, force)
+@@ -1188,10 +1194,14 @@
+ 				done = true
+ 			if done and S.buildings[bi].alive and not _falls.has(bi):
+ 				_write_windows(S, bi, S.buildings[bi])
+-	for bi in _hit_at:
++	for bi in _hit_at.keys():
+ 		var hp: Vector2 = _hit_place(S, bi, S.buildings[bi])
+ 		_hit_last[bi] = [hp.x, hp.y, float(S.tick)]
+-	_hit_at.clear()
++		if _held_back.has(bi):   # set later: it keeps where it was hit, with the height it has now (this frame's craters are forgotten below)
++			if is_nan(float(_hit_at[bi][1])):
++				_hit_at[bi][1] = hp.y + WorldStructures.baseY(S, S.buildings[bi])
++		else:
++			_hit_at.erase(bi)
+ 	_blasts.clear()
+ 	_upload_cuts()
+ 	if dchg:
+@@ -1205,6 +1215,7 @@
+ 	_visit_at[bi] = _frame
+ 	_owed.erase(bi)
+ 	_later.erase(bi)
++	_held_back.erase(bi)
+ 	var b: SimState.Building = S.buildings[bi]
+ 	var seen: Array = _bld_seen[bi]
+ 	var moved: bool = (dchg and (force or _foot_dirty(dirty, b))) or _moved_owed.has(bi)
+@@ -1256,8 +1267,14 @@
+ func _visit_budgeted(S: SimState, list: PackedInt32Array, dirty: PackedByteArray, dchg: bool) -> void:
+ 	var rest := PackedInt32Array()
+ 	var put_off: bool = false   # this frame's in-view share for ground-only buildings ran out (a blast's frame)
++	var changed: Array = []   # [the frame it began waiting, distance from the camera along the line, building]: in view, changed by a blow and able to wait
+ 	for bi in list:
+ 		if _view_at[bi] == _frame:
++			var b: SimState.Building = S.buildings[bi]
++			var seen: Array = _bld_seen[bi]
++			if changed_n > 0 and (b.alive != seen[1] or (b.alive and b.hp != seen[3])) and _can_wait(S, bi):   # (the test first: most buildings, most frames)
++				changed.append([int(_held_back.get(bi, _frame)), absf(SimWrap.sdx(_at_x, b.x)), bi])   # longest waiting first, then nearest
++				continue
+ 			if RenderLook.VIEW_MOVED_N > 0 and _moved_only(S, bi, dirty, dchg):
+ 				if _moved_left <= 0:
+ 					_defer(S, bi, dirty, dchg)
+@@ -1267,6 +1284,17 @@
+ 			_visit(S, bi, dirty, dchg, false)
+ 		else:
+ 			rest.append(bi)
++	if not changed.is_empty():
++		changed.sort()
++		var share: int = maxi(changed_n, (changed.size() + 3) / 4)
++		for q in range(changed.size()):
++			var ci: int = changed[q][2]
++			if q < share:
++				_visit(S, ci, dirty, dchg, false)
++			else:
++				_defer(S, ci, dirty, dchg)
++				_held_back[ci] = changed[q][0]
++				put_off = true
+ 	# A frame that put in-view buildings off has no time for the ones off the screen either: they wait one frame (never two
+ 	# running, so a long change of the ground can't starve them). Off the screen, so the picture is the same.
+ 	if RenderLook.OFFSCREEN_YIELD and put_off and not _yielded:
+@@ -1280,7 +1308,7 @@
+ 		for bi in _later.keys():   # oldest first; a visit takes it out
+ 			if RenderTileField.clock_us() - t0 > RenderLook.VISIT_SPARE_US:
+ 				break
+-			if _visit_at[bi] != _frame:
++			if _visit_at[bi] != _frame and not (_held_back.has(bi) and _view_at[bi] == _frame):   # (one held back in view waits for its turn above)
+ 				_visit(S, int(bi), dirty, dchg, false)
+ 				RenderTileField.spend(RenderLook.VISIT_STEADY_US)
+ 	for k in range(rest.size()):
+@@ -1290,6 +1318,21 @@
+ 			return
+ 		_visit(S, rest[k], dirty, dchg, false)
+ 		RenderTileField.spend(RenderLook.VISIT_STEADY_US)
++
++
++## Whether an in-view building a blow has changed (the caller's test) may be set a few frames late (changed_n): it was stood before, nothing of it is
++## moving, no floor of it has opened, and no body is near it.
++func _can_wait(S: SimState, bi: int) -> bool:
++	var b: SimState.Building = S.buildings[bi]
++	var seen: Array = _bld_seen[bi]
++	if float(seen[0]) < 0.0 or b.fmask != seen[2] or _drops.has(bi):
++		return false
++	if _falls.has(bi) and (_falls[bi] as Array).size() > 2:
++		return false
++	for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
++		if absf(SimWrap.sdx(float(f.x), b.x)) < 0.5 * b.w + RenderLook.VIEW_CHANGED_NEAR:
++			return false
++	return true
+ 
+ 
+ ## Whether building bi's visit would only stand it on ground that changed (RenderLook.VIEW_MOVED_N): its ground is dirty, and it is as
+@@ -1358,6 +1401,7 @@
+ 	_slice_at = 0
+ 	_owed.clear()
+ 	_later.clear()
++	_held_back.clear()
+ 	_moved_owed.clear()
+ 	_touched.clear()
+ 	_zone_last = []
+@@ -1654,6 +1698,10 @@
+ 	_grow.clear()
+ 	var runs: int = flight.started
+ 	for bi in list:
++		if _held_back.has(bi):   # the first pane holds it back for its turn: this one does not jump it
++			_visit_at[bi] = -1
++			_later[bi] = true
++			continue
+ 		if RenderLook.VIEW_MOVED_N > 0 and _moved_only(S, bi, ground.dirty, false):
+ 			if _moved_left <= 0:
+ 				_visit_at[bi] = -1   # its ground alone changed and the frame's share is spent: it waits with the others (_moved_owed keeps why)
+--- a/render/tools/sweep_check.gd
++++ b/render/tools/sweep_check.gd
+@@ -29,6 +29,7 @@
+ 
+ 
+ func _initialize() -> void:
++	PlanetView.changed_n = 0   # this check asks for every building in view on its own frame
+ 	# The old opening (window 8): planet 7 touch 3's rows stand on the ring as it was before planet.json touchClear (World's clear opening puts
+ 	# the touch-down on a forest shore with no building in view, so check 2 and control B would see nothing). touchClear 0 in memory, and the
+ 	# made planets forgotten (they are memoised by seed and keep the data they were made with). Each check is its own process: nothing to put back.
+--- a/render/tools/stage_check.gd
++++ b/render/tools/stage_check.gd
+@@ -28,6 +28,7 @@
+ 
+ 
+ func _initialize() -> void:
++	PlanetView.changed_n = 0   # this check asks for every building in view on its own frame
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--s="):
+ 			seed = int(a.substr(4))
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -28,6 +28,7 @@
+ 
+ 
+ func _initialize() -> void:
++	PlanetView.changed_n = 0   # this check asks for every building in view on its own frame
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--seed="):
+ 			seed_n = int(a.substr(7))

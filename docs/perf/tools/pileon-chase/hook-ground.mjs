@@ -44,6 +44,7 @@ wrap('sim/world/structures.gd', 'damageArea', 'k_dmg');
 wrap('sim/core/field.gd', '_clearColumns', 'k_clear');
 wrap('render/core/tile_field.gd', '_marks_ask', 'k_marks');
 wrap('render/core/tile_field.gd', '_mark_ask', 'k_markone');
+wrap('render/core/tile_field.gd', '_rebake_waits', 'k_waits');
 wrap('render/core/ground_field.gd', 'update', 'k_gfield');
 wrap('render/core/planet_view.gd', '_visit_budgeted', 'k_visitb');
 wrap('render/core/planet_view.gd', '_visit', 'k_visit');
