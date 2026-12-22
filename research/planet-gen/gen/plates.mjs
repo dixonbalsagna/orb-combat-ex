@@ -314,7 +314,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
     const o = (a * n + b) * 9;
     pa[k] = a; pb[k] = b; sg[k] = -(qx * S.pe[o] + qy * S.pe[o + 1] + qz * S.pe[o + 2]);
   }
-  let up = 0.0, apr = 0.0, crest = 0.0, down = 0.0, volc = 0.0, gsum = 0.0, isles = 0.0;
+  let up = 0.0, apr = 0.0, crest = 0.0, crestHi = 0.0, down = 0.0, volc = 0.0, gsum = 0.0, isles = 0.0;
   let arcW = 0.0, riftW = 0.0, ridgeW = 0.0;               // why the ground is here, for what rock lies there (S.why); they change no height
   const wig = (rel - 0.5) * 2.0 * P.edgeWiggle + (coastN - 0.5) * 2.0 * P.edgeWiggle2, wr = P.bw * widthMul;
   const sea = 1.0 - land;                                  // trenches only where the crust is ocean floor
@@ -327,8 +327,8 @@ export function plateGround(S, px, py, pz, coarse = false) {
     let W = 1.0;                                           // rg: a range between two continents reaches W times as far from the edge
     if (rg) W = 1.0 + (rg.wide - 1.0) * ss(0.5 + (noise + S.bias[a]) / P.typeW) * ss(0.5 + (noise + S.bias[b]) / P.typeW);
     const xw = x / W;
-    if (xw > 1.2 || xw < -1.2) continue;                    // every landform lies within 1.2 of its edge (a rift shoulder
-                                                           // reaches 0.8 past its offset valley)
+    if (xw > (rg ? 1.28 : 1.2) || xw < (rg ? -1.28 : -1.2)) continue;   // every landform lies within 1.2 of its edge (a rift shoulder reaches
+                                                           // 0.8 past its offset valley; rg: a peak off the line reaches 1.0771 + half of rg.stray)
     let g;
     if (coarse || S.plate[c] === S.plate[a] || S.plate[c] === S.plate[b]) {
       // the rival is a cell of one of the two plates: the outline bends at that cell's corner and runs on, and the two
@@ -376,10 +376,11 @@ export function plateGround(S, px, py, pz, coarse = false) {
           // a chain: one peak to each rg.seg radians along the edge, of its own height and a little off the line, with a pass between each two.
           // The full width is on the inland side (the plate that is more land), where the foothills lie; the other side is rg.short as wide
           const t = sAlong(S, a, b, qx, qy, qz) / rg.seg, j = Math.floor(t), r = draw(seed, rg.stream, (a * n + b) * 64 + (j & 63));
-          const u0 = t - j, u = u0 + (r - 0.5) * 1.2 * u0 * (1.0 - u0), hump = flank(2.0 * u - 1.0);   // 0 and level at each pass, 1 at the peak
+          const u0 = t - j, u = u0 + (r - 0.5) * 1.2 * u0 * (1.0 - u0), hump = flank(1.0771 * (2.0 * u - 1.0));   // 0 and level at each pass, 1 at the peak (flank reaches 0 at 1.0771, not at 1)
           const xs = (x > 0.0) === (S.bias[a] >= S.bias[b]) ? xw : xw / rg.short, top = rg.low + (1.0 - rg.low) * frac(r * 64.0);
           apr += rg.rangeH * kk * cc * rg.apron * bump(xs);
-          crest += rg.rangeH * kk * cc * (1.0 - rg.apron) * (rg.pass + (top - rg.pass) * hump) * flank(xs - (frac(r * 4096.0) - 0.5) * rg.stray * hump);
+          const along1 = rg.pass + (top - rg.pass) * hump, over = flank(xs - (frac(r * 4096.0) - 0.5) * rg.stray * hump), add = rg.rangeH * kk * cc * (1.0 - rg.apron) * along1 * over;
+          crest += add; crestHi += add * along1 * over;   // crestHi / crest: how high up its range this is, 0 to 1; where two ranges overlap each counts by what it adds, so neither drops out at once
         }
       }
       // ocean under continent (ab: b goes under a; ba: a under b) and ocean-ocean (b under a): the trench on the side
@@ -426,7 +427,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
   const ge = gsum - 1.0, E = P.junctionEase;
   const norm = 1.0 / (ge <= 0.0 ? 1.0 : (ge < E ? 1.0 + ge * ge / (2.0 * E) : gsum - E * 0.5));
   up *= norm * polar; apr *= norm * polar; volc *= norm * polar; isles *= norm * polar;
-  crest *= norm * polarD; down *= norm * polarD;           // the ice sheet keeps a little swell, but no crests or troughs
+  crest *= norm * polarD; crestHi *= norm * polarD; down *= norm * polarD;           // the ice sheet keeps a little swell, but no crests or troughs
   // hotspot chains: islands of seeded sizes with ragged outlines, built up from the sea floor, so the young ones break
   // the surface and the old ones sink back to seamounts; only the youngest are volcanic
   const depth = h < -200.0 ? -h - 100.0 : (h < 0.0 ? h * h / 400.0 : 0.0);   // a smooth max(0, -h)
@@ -448,7 +449,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
       }
     }
   }
-  let lift = up + apr + crest, rough = 0.5;
+  let lift = up + apr + crest, rough = 0.5, cut = 1.0;
   if (!coarse) {
     if (lift > 0.0 || volc > 0.0 || hot > 0.0) {
       rough = fbm(px, py, pz, P.reliefScale, P.reliefOct, seed + P.sRelief);
@@ -456,14 +457,22 @@ export function plateGround(S, px, py, pz, coarse = false) {
     }
     if (lift > 0.0 || oldv > 0.0) {
       const peaks = ridged((px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0,
-        rg ? rg.peakScale : P.peakScale, P.peakOct, seed + P.sRelief + 7);   // ridged too, so turned the same way
+        rg ? rg.peakScale : P.peakScale, (rg && rg.peakOct) || P.peakOct, seed + P.sRelief + 7);   // ridged too, so turned the same way
       const pk = ss((peaks - P.peakLo) / P.peakW);       // its crest lines, stretched to 0..1
+      // rg.jag: the cut bites only toward the top, whole from this share of the range's own height, so the foot and the passes stay smooth under jagged peaks
+      const pj = rg && rg.jag ? Math.min(1.0, Math.max(0.0, (peaks - rg.jagLo) / rg.jagW)) : pk;   // not eased, so a crest line comes to an edge
+      const lo = !rg ? P.crestLo : (rg.jag ? 1.0 - (1.0 - rg.crestLo) * ss(crestHi / (crest * rg.jag + 1e-9)) : rg.crestLo);
       lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough)
-        + crest * ((rg ? rg.crestLo : P.crestLo) + (1.0 - (rg ? rg.crestLo : P.crestLo)) * pk) * (0.6 + 0.8 * rough) + oldv * (P.oldLo + (1.0 - P.oldLo) * pk);
+        + crest * (lo + (1.0 - lo) * pj) * (0.6 + 0.8 * rough) + oldv * (P.oldLo + (1.0 - P.oldLo) * pk);
+      if (rg && rg.jag) {                                // the height limit goes on the uncut mountain, then the cut: summits keep their points
+        const full = lift + crest * (1.0 - lo) * (1.0 - pj) * (0.6 + 0.8 * rough);
+        cut = lift / full; lift = full;
+      }
     }
   }
   const knee = rg ? rg.knee : P.knee, cap = rg ? rg.upCap : P.upCap;
   if (lift > knee) { const e = lift - knee; lift = knee + e / (1.0 + e / (cap - knee)); }   // eased toward upCap
+  lift *= cut;
   h += lift + hot * (0.75 + 0.5 * rough) - down;
   if (isles > 0.0) {                                       // arc islands, built up from the floor as it ends up (the arc's
     const dd = h < -200.0 ? -h - 100.0 : (h < 0.0 ? h * h / 400.0 : 0.0);   // shallow ridge and the trench included)

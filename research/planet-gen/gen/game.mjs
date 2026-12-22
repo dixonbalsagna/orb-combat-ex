@@ -1,7 +1,7 @@
 // The game's planet as it is now (sim/world: planet.gd ground and surfAt, land.gd, climate.gd), and the same planet with the plates on (plateb.gd, off in the game). Ported to plain JavaScript for pictures.
 // Medium size, no dials, no towns, lakes or rivers. The numbers are read from the game's own data files. planet(seed, plates) gives sample(x, y, z): [height, fine biome id].
-import { readFileSync } from 'node:fs'; import { fbm, ss, sin, cos, pow, createRng, next, PI } from '../lib/det.mjs'; import { CFG, ground as stored, surf } from './base.mjs'; import { makePlates, plateGround, PB } from './plates.mjs';
-const data = (n) => JSON.parse(readFileSync(new URL('../../../data/biomes/' + n + '.json', import.meta.url), 'utf8')), L = data('land'), C = data('climate'), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+import { readFileSync } from 'node:fs'; import { fbm, ss, sin, cos, pow, createRng, next, PI } from '../lib/det.mjs'; import { CFG, ground as stored, surf } from './base.mjs'; import { makePlates, plateGround } from './plates.mjs';
+const data = (n) => JSON.parse(readFileSync(new URL('../../../data/biomes/' + n + '.json', import.meta.url), 'utf8')), L = data('land'), C = data('climate'), PLATES = data('plates-b').params, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const FINE = C.fine.map((f) => f.name);
 // ---- land.gd: the plates of today, the ranges and rifts on their edges, the shoreline, plateaus and canyons
 const unit = (r) => { const z = -1 + 2 * next(r), a = 2 * PI * next(r), q = Math.sqrt(1 - z * z); return [q * cos(a), z, q * sin(a)]; };
@@ -46,14 +46,17 @@ function carry(ground) {
 }
 // Ranges as chains of peaks (off in the game; the trial for World's plateb.gd). planet(seed, true, RANGES).
 export const RANGES = { wide: 2.6, short: 0.75, rangeH: 6400, apron: 0.25, crestLo: 0.7, peakScale: 1800, knee: 4000, upCap: 6200, seg: 0.17, pass: 0.35, low: 0.6, stray: 0.4, stream: 4010, mountainAbove: 3200, highlandH: 2300 };
-export function planet(seed, plates, ranges = null) {
-  const pl = platesOf(seed), S = plates ? makePlates(seed) : null; if (S) { S.plainY = true; S.ranges = ranges; }
+// The same width, passes and foothills with jagged peaks, taller. planet(seed, true, JAGGED).
+export const JAGGED = { ...RANGES, rangeH: 11000, crestLo: 0.15, peakScale: 1700, peakOct: 3, knee: 4600, upCap: 5400, seg: 0.16, pass: 0.18, low: 0.45, jag: 0.45, jagLo: 0.15, jagW: 0.75 };
+// params: numbers laid over World's plates-b.json, for a trial ({ landShare: 0.8 })
+export function planet(seed, plates, ranges = null, params = {}) {
+  const pl = platesOf(seed), S = plates ? makePlates(seed, { ...PLATES, ...params }) : null; if (S) { S.plainY = true; S.ranges = ranges; }
   const cfg = { ...C.planet, mountainAbove: plates ? (ranges && ranges.mountainAbove) || C.b.mountainAbove : CFG.mountainAbove }, highland = plates ? (ranges && ranges.highlandH) || C.b.highlandH : C.highland.h, T = C.temp, M = C.moist, F = (n) => FINE.indexOf(n);
   const ground = plates ? (x, y, z) => plateGround(S, x, y, z) : (x, y, z) => { const e = (fbm(x, y, z, CFG.contScale, CFG.contOct, seed) - 0.5) * 2; let h = (e + CFG.seaShift) * CFG.hMul; if (e > CFG.rangeFrom) h += (e - CFG.rangeFrom) * CFG.rangeMul * (CFG.reliefBase + fbm(x, y, z, CFG.reliefScale, CFG.reliefOct, seed + CFG.sRelief)) * L.keep; return shape(pl, seed, x, y, z, h); };
   const wind = carry(ground), P = { seed, plates, ground, S, why: null, volc: 0 };
   const climate = (x, y, z, h) => { const yj = clamp(y + (fbm(x, y, z, T.jitScale, 2, seed + T.jitSeed) - 0.5) * 2 * T.jit, -1, 1), t = T.eq * pow(Math.sqrt(Math.max(0, 1 - yj * yj)), T.pow) - T.lapse * Math.max(h, 0) / T.hScale + (fbm(x, y, z, T.noiseScale, T.noiseOct, seed + T.seed) - 0.5) * 2 * T.noiseAmp; return [t, clamp(M.wBand * wetBand(yj) + M.wAdv * wind(x, y, z) + M.bias + (fbm(x, y, z, M.noiseScale, M.noiseOct, seed + M.seed) - 0.5) * 2 * M.wNoise, 0, 1)]; };
   const plain = (s, x, y, z, h) => {   // climate.gd plain
-    if (h < 0) return F('ocean'); const bv = plates && P.volc > PB.volcanic, V = C.volcanic; if (h > cfg.mountainAbove && !bv) return F('mountains'); const [t, m] = climate(x, y, z, h);
+    if (h < 0) return F('ocean'); const bv = plates && P.volc > PLATES.volcanic, V = C.volcanic; if (h > cfg.mountainAbove && !bv) return F('mountains'); const [t, m] = climate(x, y, z, h);
     if (bv && t >= C.tempEdges[0] && h >= C.coast.beachH) return F('volcanic'); if (h > cfg.mountainAbove) return F('mountains'); if (!plates && h >= V.hMin && fbm(x, y, z, V.scale, V.oct, seed + V.seed) > V.above) return F('volcanic');
     if (h >= highland) return F('highland'); if (h < C.coast.beachH) return F('beach'); if (m >= C.wetland.moistMin && h < C.wetland.hMax && t >= C.wetland.tempMin) return F('wetland');
     return C.table[C.tempEdges.filter((e) => t >= e).length][C.moistEdges.filter((e) => m >= e).length];
