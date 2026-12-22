@@ -1,0 +1,68 @@
+Meet rollback rows (Netcode), commit 4c4b5faa3 (Encounter's smash), a fresh copy with Orb's switches on (60 keys, 0 wrong).
+Both rows are in the copy's world, walls off, meet on. Scratch additions in the copy: the parked meet-off rows, the blow counter and two COUNT prints. No sim or game file changed.
+Started 2026-12-22 03:39. A row PASSES only if the check passed AND blows landed AND bodies met buildings AND a rollback re-ran a meeting.
+
+== 1. the LAN duel (the copy's world)
+   rollback_check -- --setup=lan --no-walls --ticks=16200 --seeds=1 --profiles=p120 --hash-every=60
+   started 03:40
+   COUNT match seed 1: planet 7 gen 3 touch 3, walls false, meet true, attack speed ''
+   COUNT blows seed 1 delay 2: 366
+   seed 1  meetings in the straight run: 2 tick(s) with one, the first at 146 s, over 270 s
+     ok   p120    delay 2  hashes   540  outs 32400  rollbacks 10575  resim  22930  max depth  5  stalls    0  lost  966/32406  
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 0 building(s) across the line at the start (all straight runs); 2 meeting(s) with 1 building(s) {"bounce":1,"glance":1}; 5 of 10575 rollbacks re-ran one
+   PASS  1 sessions, 540 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 366    BUILDINGS MET: 2    ROLLBACKS THAT RE-RAN A MEETING: 5
+   VERDICT: PASS
+   took 330 s
+
+== 2. Pile-On, attack speed slower (the copy's world)
+   rollback_check -- --setup=pileon --no-walls --ticks=14400 --pace=slower --seeds=1 --profiles=p120 --hash-every=60
+   started 03:46
+   COUNT match seed 1: planet 7 gen 3 touch 3, walls false, meet true, attack speed 'slower'
+   COUNT blows seed 1 delay 2: 1163
+   seed 1  meetings in the straight run: 3 tick(s) with one, the first at 145 s, over 240 s
+     ok   p120    delay 2  hashes   480  outs 28800  rollbacks 10680  resim  23257  max depth  5  stalls    0  lost  845/28804  a flying body crossed 3693 and 3689 rollbacks, 553 and 566 restored an eased entrance  a heap record was laid inside 18 and 17 rollback
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 0 building(s) across the line at the start (all straight runs); 3 meeting(s) with 3 building(s) {"through":3}; 6 of 10680 rollbacks re-ran one
+   PASS  1 sessions, 480 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 1163    BUILDINGS MET: 3    ROLLBACKS THAT RE-RAN A MEETING: 6
+   VERDICT: PASS
+   took 751 s
+
+== 3. walls world, buildings across the line from the start (the shortest row that crosses one)
+   rollback_check -- --setup=walls --no-walls --ticks=3600 --seeds=1 --profiles=p120 --hash-every=60
+   started 03:58
+   COUNT match seed 1: planet 7 gen 3 touch 1, walls false, meet true, attack speed ''
+   COUNT blows seed 1 delay 2: 88
+   seed 1  meetings in the straight run: 2 tick(s) with one, the first at 4 s, over 60 s
+     ok   p120    delay 2  hashes   120  outs  7200  rollbacks  2392  resim   5200  max depth  4  stalls    0  lost  218/7204  a heap record was laid inside 4 and 1 rollbacks  
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 15 building(s) across the line at the start (all straight runs); 2 meeting(s) with 2 building(s) {"through":2}; 5 of 2392 rollbacks re-ran one
+   PASS  1 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 88    BUILDINGS MET: 2    ROLLBACKS THAT RE-RAN A MEETING: 5
+   VERDICT: PASS
+   took 312 s
+
+== 4. a rewind over each of the five outcomes (a staged throw; snapshot and restore called directly)
+   started 04:04
+   world planet 7 touch 3: buildings across the line by class {  }; S.meet true walls false
+   world planet 7 touch 1: buildings across the line by class { 0: 15 }; S.meet true walls false
+   PASS  stop: met at tick 25 (stop b2628 r0.5921 s692.560>303.333; planet 7 touch 1, building class 0, thrown at 700, 0). 6 rewinds of 1, 4 and 8 ticks, 230 ticks compared
+   PASS  through: met at tick 14 (through b2628 r1.3956 s1063.218>566.068; planet 7 touch 1, building class 0, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 296 ticks compared
+   world planet 1 touch 1: buildings across the line by class { 0: 14 }; S.meet true walls false
+   world planet 2 touch 1: buildings across the line by class {  }; S.meet true walls false
+   world planet 3 touch 1: buildings across the line by class { 0: 13, 2: 3 }; S.meet true walls false
+   PASS  glance: met at tick 25 (glance b1518 r0.1703 s1438.624>933.333; planet 3 touch 1, building class 2, thrown at 700, -900). 6 rewinds of 1, 4 and 8 ticks, 230 ticks compared
+   PASS  bounce: met at tick 14 (bounce b1518 r0.0930 s1063.218>448.881; planet 3 touch 1, building class 2, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 296 ticks compared
+   PASS  embed: met at tick 18 (embed b1518 r0.7733 s3065.320>0.000; planet 3 touch 1, building class 2, thrown at 2600, 2500). 6 rewinds of 1, 4 and 8 ticks, 272 ticks compared
+   SUMMARY: outcomes rewound ["stop", "through", "glance", "bounce", "embed"]; not staged []; 0 failed
+   exit 0
+
+FIRST FOUR DONE 04:06.
+
+== 5. Pile-On again, seed 2 (looking for a bounce in a session)
+   rollback_check -- --setup=pileon --no-walls --ticks=14400 --pace=slower --seeds=2 --profiles=p120 --hash-every=60
+   started 04:06
+
+Stopped by Netcode at 04:07: the extra seeds 2 and 5 were not run. Rows on the one-contact change (2477e4bf0) are in ../../<sha>/meet-rows.
