@@ -1,0 +1,647 @@
+diff --git a/data/vfx/skid.json b/data/vfx/skid.json
+new file mode 100644
+--- /dev/null
++++ b/data/vfx/skid.json
+@@ -0,0 +1,10 @@
++{
++  "version": 1,
++  "_note": "A skid that tears a trench (docs/vfx/ground-breaks.md): the one step list shared with Audio (render/vfx/skid_steps.gd) and the slabs it raises. Presentation only. base_bh: body heights of slide between steps at full speed, by ground family; the step closes to close_k of it as the body slows. Off until it has been seen and passed both flash readings.",
++  "enabled": false,
++  "full_speed": 3600,
++  "close_k": 0.55,
++  "min_gap_ticks": 6,
++  "max_steps": 24,
++  "base_bh": { "rock": 4, "soil": 4, "sand": 4, "mud": 4, "ice": 4, "paving": 4 }
++}
+diff --git a/render/vfx/skid.gd b/render/vfx/skid.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid.gd
+@@ -0,0 +1,126 @@
++class_name VfxSkid
++extends RefCounted
++## The thrown edges of a skid's trench, and its bow of dust (docs/vfx/ground-breaks.md, "A skid that tears a trench"): what has come up, from
++## VfxSkidSteps. It follows the body (the touch point fighter.slideX0, the distance fighter.slideD), not the dug ground, so nothing waits for
++## World's cut. Held by the hub, drawn by skid_view.gd. Presentation only: reads the sim and never writes it. Its own seeded draws.
++
++const CAP := 192
++## Width of a full send's trench by tier, in body heights (Game Design, ground-that-breaks.md section 1.9).
++const WIDTH_BH: Array = [3.1, 3.7, 4.6, 5.9]
++
++class Piece:
++	var kind: int = 0        # 0 far slab, 1 near plate, 2 flying lump
++	var x: float = 0.0
++	var z: float = 0.0
++	var y: float = 0.0
++	var vx: float = 0.0
++	var vy: float = 0.0
++	var vz: float = 0.0
++	var born: int = 0
++	var dir: float = 1.0
++	var w: float = 90.0      # along the line
++	var t: float = 16.0      # thickness
++	var d: float = 70.0      # depth (a slab's length from hinge to tip)
++	var col := Color.WHITE
++
++var pieces: Array = []           # Piece, oldest first
++var tracks: Array = [null, null, null, null]   # per fighter slot: VfxSkidSteps while it slides
++var dirs: Array = [1.0, 1.0, 1.0, 1.0]
++var tick: int = 0
++var seed_: int = 1
++var made: int = 0                # steps taken so far (the tests)
++var puffs: Array = []            # this tick's bow of dust, for the hub: [x, y, z, size, way]
++
++
++func reset(seed: int) -> void:
++	seed_ = seed
++	pieces = []
++	tracks = [null, null, null, null]
++	puffs = []
++	made = 0
++	tick = 0
++
++
++## One unfrozen tick: follow each sliding body and add what it has passed.
++func step(S: SimState) -> void:
++	tick += 1
++	puffs = []
++	for i in range(mini(tracks.size(), S.fighters.size())):
++		var f = S.fighters[i]
++		if f.slide <= 0.0 or f.slideFeet:      # a skid on the feet leaves two lines, never a trench
++			tracks[i] = null
++			continue
++		var cls: String = String(WorldContact.lookAt(S, f.x))
++		var fam: String = VfxSkidSteps.family(cls)
++		var tr: VfxSkidSteps = tracks[i]
++		if tr == null or absf(SimWrap.sdx(tr.x0, f.slideX0)) > 1.0:
++			tr = VfxSkidSteps.new()
++			tr.begin(f.slideX0, fam)
++			tracks[i] = tr
++			var way: float = SimWrap.sdx(f.slideX0, f.x)
++			dirs[i] = signf(way) if absf(way) > 1.0 else (signf(f.vx) if absf(f.vx) > 1.0 else 1.0)
++		# the bow: low, just ahead of the body and behind it in depth, gone when it is slow
++		var u: float = absf(f.vx) / maxf(float(VfxSkidSteps.cfg()["full_speed"]), 1.0)
++		if u >= 0.15 and tick % 3 == 0 and fam != "mud" and fam != "ice":
++			var nose: float = SimWrap.wrap(f.x + dirs[i] * VfxSkidSteps.BH)
++			puffs.append([nose, WorldTerrain.groundY(S, nose) + 8.0, f.z - 60.0, 10.0 + 14.0 * clampf(u, 0.0, 1.0), dirs[i]])
++		for st: VfxSkidSteps.Step in tr.advance(f.slideD, dirs[i], absf(f.vx), tick, fam):
++			_raise(S, st, f, dirs[i], cls, i)
++
++
++## What one step brings up.
++func _raise(S: SimState, st: VfxSkidSteps.Step, f, dir: float, cls: String, slot: int) -> void:
++	var rng := SimRng.new(SimRng.deriveSeed(seed_ + st.k * 977 + slot * 131071 + int(st.x), "vfx.skid"))
++	var bh: float = VfxSkidSteps.BH
++	var tier: int = clampi(int(floor(float(f.launchTier) + 0.001)), 1, 4)
++	var half: float = float(WIDTH_BH[tier - 1]) * bh * 0.5
++	var biome: String = VfxPalette.biome_key(st.x)
++	var col: Color = VfxPalette.dust(biome, "mid" if rng.next() < 0.6 else "shadow")
++	var gy: float = WorldTerrain.groundY(S, st.x)
++	var far := Piece.new()
++	far.kind = 0
++	far.x = st.x
++	far.z = f.z - half
++	far.y = gy
++	far.born = tick
++	far.dir = dir
++	far.w = bh * rng.range_(1.2, 1.8)
++	far.d = bh * rng.range_(0.8, 1.3)
++	far.t = bh * rng.range_(0.18, 0.3)
++	far.col = col
++	_add(far)
++	var near := Piece.new()
++	near.kind = 1
++	near.x = st.x
++	near.z = f.z + bh * rng.range_(0.7, 1.0)
++	near.y = gy
++	near.born = tick
++	near.dir = dir
++	near.w = bh * rng.range_(0.7, 1.1)
++	near.d = bh * rng.range_(0.4, 0.7)
++	near.t = minf(bh * 0.06, near.d * 0.03 + 2.0)
++	near.col = col
++	_add(near)
++	if st.k % 3 == 2:
++		var l := Piece.new()
++		l.kind = 2
++		l.x = st.x
++		l.z = f.z - half * 0.6
++		l.y = gy + 10.0
++		l.vx = dir * rng.range_(120.0, 260.0)
++		l.vy = rng.range_(220.0, 380.0)
++		l.vz = -rng.range_(40.0, 120.0)
++		l.born = tick
++		l.dir = dir
++		l.w = bh * rng.range_(0.25, 0.45)
++		l.d = l.w * 0.8
++		l.t = l.w * 0.6
++		l.col = col
++		_add(l)
++	made += 1
++
++
++func _add(p: Piece) -> void:
++	pieces.append(p)
++	while pieces.size() > CAP:
++		pieces.pop_front()
+diff --git a/render/vfx/skid.gd.uid b/render/vfx/skid.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid.gd.uid
+@@ -0,0 +1 @@
++uid://d4a6reoxew47k
+diff --git a/render/vfx/skid_steps.gd b/render/vfx/skid_steps.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid_steps.gd
+@@ -0,0 +1,98 @@
++class_name VfxSkidSteps
++extends RefCounted
++## The one step list of a skid that tears a trench, for eye and ear (docs/vfx/ground-breaks.md, "A skid that tears a trench";
++## Audio's spacing, docs/audio/ground-breaks.md section 9). It follows the journey itself, the touch point (fighter.slideX0) and where the
++## body is now, so nothing waits for World's cut. Pure: the same calls give the same steps. Presentation only: reads, never writes.
++## Audio can use it as it is: one object per sliding body, `begin` at the touch, `advance` once a tick, a Step per thing that comes up.
++
++const BH := 75.0                     # the game's body height (the numbers in data are in these)
++const PATH := "res://data/vfx/skid.json"
++const DEFAULTS: Dictionary = {
++	"enabled": false, "full_speed": 3600.0, "close_k": 0.55, "min_gap_ticks": 6, "max_steps": 24,
++	"base_bh": {"rock": 4.0, "soil": 4.0, "sand": 4.0, "mud": 4.0, "ice": 4.0, "paving": 4.0},
++}
++
++class Step:
++	var k: int = 0          # 0, 1, 2 ... along the slide (a step skipped for the minimum gap keeps its number)
++	var x: float = 0.0      # where along the line
++	var s: float = 0.0      # distance from the touch point, units
++	var u: float = 0.0      # speed as a share of full_speed
++	var tick: int = 0
++	var ground: String = ""
++
++static var _cfg: Dictionary = {}
++static var _loaded: bool = false
++
++var x0: float = 0.0
++var next_s: float = 0.0
++var k: int = 0
++var last_tick: int = -1000000
++var made: int = 0
++
++
++static func cfg() -> Dictionary:
++	if not _loaded:
++		_loaded = true
++		_cfg = DEFAULTS.duplicate(true)
++		var v = JSON.parse_string(FileAccess.get_file_as_string(PATH)) if FileAccess.file_exists(PATH) else null
++		if v is Dictionary:
++			for key in v:
++				_cfg[key] = v[key]
++	return _cfg
++
++
++static func on() -> bool:
++	return bool(cfg().get("enabled", false))
++
++
++## The family a ground class's spacing is read from.
++static func family(cls: String) -> String:
++	if cls == "rock" or cls == "rubble" or cls == "crust" or cls == "shingle":
++		return "rock"
++	if cls == "sand" or cls == "ash" or cls == "snow":
++		return "sand"
++	if cls == "mud":
++		return "mud"
++	if cls == "ice":
++		return "ice"
++	if cls == "paving":
++		return "paving"
++	return "soil"
++
++
++## Distance to the next step, in units: the ground's base spacing, closing to a little over half as the body slows.
++static func step_len(ground: String, u: float) -> float:
++	var c: Dictionary = cfg()
++	var base: float = float((c["base_bh"] as Dictionary).get(ground, 4.0))
++	var close: float = float(c["close_k"])
++	return base * BH * (close + (1.0 - close) * clampf(u, 0.0, 1.0))
++
++
++func begin(touch_x: float, ground: String) -> void:
++	x0 = touch_x
++	k = 0
++	made = 0
++	last_tick = -1000000
++	next_s = step_len(ground, 1.0)
++
++
++## The steps the body has passed by this tick. d: distance slid so far (fighter.slideD), dir: +1 or -1 along the line.
++func advance(d: float, dir: float, speed: float, tick: int, ground: String) -> Array:
++	var out: Array = []
++	var c: Dictionary = cfg()
++	var u: float = speed / maxf(float(c["full_speed"]), 1.0)
++	while d >= next_s and made < int(c["max_steps"]):
++		if tick - last_tick >= int(c["min_gap_ticks"]):
++			var st := Step.new()
++			st.k = k
++			st.s = next_s
++			st.x = SimWrap.wrap(x0 + dir * next_s)
++			st.u = clampf(u, 0.0, 1.5)
++			st.tick = tick
++			st.ground = ground
++			out.append(st)
++			last_tick = tick
++			made += 1
++		k += 1
++		next_s += maxf(step_len(ground, u), BH)
++	return out
+diff --git a/render/vfx/skid_steps.gd.uid b/render/vfx/skid_steps.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid_steps.gd.uid
+@@ -0,0 +1 @@
++uid://b6xnpnqfjsfr0
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid_view.gd
+@@ -0,0 +1,99 @@
++class_name VfxSkidView
++extends MultiMeshInstance3D
++## Draws the slabs a skid throws up (skid.gd holds them) (docs/vfx/ground-breaks.md, "A skid that tears a trench"), from VfxSkidSteps: on each step a slab hinges
++## up from the far edge, leaning the way of the slide, drops to rest 5 ticks on (Audio's thud) and stays; a flat plate slides out on the
++## near side, never a second wall (Camera's rule: nothing stands in front of the fighters' line); every third step a lump flies. One
++## MultiMesh, one draw call. Reads only.
++
++const HINGE_TICKS := 5.0
++const REST := 0.52                  # the slab's resting angle from the ground, radians (about 30 degrees)
++const LUMP_GRAVITY := 1000.0
++
++
++func _ready() -> void:
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.mesh = _box()
++	mm.instance_count = VfxSkid.CAP
++	mm.visible_instance_count = 0
++	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -1200.0), Vector3(80000.0, 60000.0, 2400.0))
++	multimesh = mm
++	var m := StandardMaterial3D.new()
++	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
++	m.vertex_color_use_as_albedo = true
++	material_override = m
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++
++
++## A unit box whose faces carry their own shade: lit top, mid front, dark sides.
++static func _box() -> ArrayMesh:
++	var faces: Array = [
++		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1), 1.0], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), 0.45],
++		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), 0.78], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0), 0.6],
++		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0), 0.62], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0), 0.62]]
++	var verts := PackedVector3Array()
++	var cols := PackedColorArray()
++	for f: Array in faces:
++		var n: Vector3 = f[0]
++		var a: Vector3 = f[1]
++		var b: Vector3 = f[2]
++		var c := n * 0.5
++		var p0: Vector3 = c - a * 0.5 - b * 0.5
++		var p1: Vector3 = c + a * 0.5 - b * 0.5
++		var p2: Vector3 = c + a * 0.5 + b * 0.5
++		var p3: Vector3 = c - a * 0.5 + b * 0.5
++		for v: Vector3 in [p0, p2, p1, p0, p3, p2]:
++			verts.append(v)
++			cols.append(Color(f[3], f[3], f[3]))
++	var arr: Array = []
++	arr.resize(Mesh.ARRAY_MAX)
++	arr[Mesh.ARRAY_VERTEX] = verts
++	arr[Mesh.ARRAY_COLOR] = cols
++	var mesh := ArrayMesh.new()
++	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
++	return mesh
++
++
++func clear() -> void:
++	if multimesh != null:
++		multimesh.visible_instance_count = 0
++
++
++func update(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
++	var n: int = 0
++	var mm: MultiMesh = multimesh
++	for p: VfxSkid.Piece in sk.pieces:
++		var rel: float = SimWrap.sdx(cam_x, p.x)
++		if absf(rel) > half_w + 400.0:
++			continue
++		var age: float = float(sk.tick - p.born)
++		var xf: Transform3D
++		if p.kind == 2:
++			var t: float = age / 60.0
++			var land: float = 2.0 * p.vy / LUMP_GRAVITY
++			var tt: float = minf(t, land)
++			var lx: float = rel + p.vx * tt
++			var ly: float = p.y + p.vy * tt - 0.5 * LUMP_GRAVITY * tt * tt
++			if t >= land:
++				ly = WorldTerrain.groundY(S, SimWrap.wrap(p.x + p.vx * land)) + p.t * 0.4
++			var spin := Basis(Vector3(0, 0, 1), -p.dir * 7.0 * tt)
++			xf = Transform3D(spin * Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(lx, ly, p.z + p.vz * tt))
++		else:
++			var gy: float = WorldTerrain.groundY(S, p.x)          # the cut may arrive after it did: it sits on the ground as it is now
++			if p.kind == 0:
++				var up: float = clampf(age / HINGE_TICKS, 0.0, 1.0)
++				# up past its rest, then down to it on Audio's thud, and there it stops
++				var a: float = 0.95 * sin(up * PI * 0.5) if age < 3.0 else lerpf(0.82, REST, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
++				var yaw := Basis(Vector3(0, 1, 0), p.dir * 0.35)        # leaning forward, away from the start
++				var hinge := Basis(Vector3(1, 0, 0), a)                 # the far edge stays low, the near edge comes up
++				var b: Basis = yaw * hinge
++				var centre: Vector3 = Vector3(rel, gy, p.z) + b * Vector3(0.0, p.t * 0.5, p.d * 0.5)
++				xf = Transform3D(b * Basis.from_scale(Vector3(p.w, p.t, p.d)), centre)
++			else:
++				var out: float = clampf(age / 8.0, 0.0, 1.0)
++				xf = Transform3D(Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(rel + p.dir * 20.0 * out, gy + p.t * 0.5, p.z - (1.0 - out) * p.d * 0.5))
++		mm.set_instance_transform(n, xf)
++		mm.set_instance_color(n, p.col)
++		n += 1
++	mm.visible_instance_count = n
+diff --git a/render/vfx/skid_view.gd.uid b/render/vfx/skid_view.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/skid_view.gd.uid
+@@ -0,0 +1 @@
++uid://dtt8u2qqyloeh
+diff --git a/render/vfx/tools/skid_check.gd b/render/vfx/tools/skid_check.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/tools/skid_check.gd
+@@ -0,0 +1,80 @@
++extends "res://render/vfx/tools/effects_check.gd"
++## The skid steps and slabs (rows of their own). Headless: godot --path . --script res://render/vfx/tools/skid_check.gd
++
++
++func _run() -> void:
++	WorldPin.oldOpening()
++	SimHorde.enabled()
++	SimHorde.on_ = false
++	_skid_rows()
++	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
++	quit(0 if fails == 0 else 1)
++
++
++func _skid_rows() -> void:
++	print("a skid's steps and slabs")
++	_check(not VfxSkidSteps.on() and VfxHub.new().skid == null, "ships off: the hub holds none")
++	var run := func(speed0: float, ground: String) -> Array:
++		var tr := VfxSkidSteps.new()
++		tr.begin(1000.0, ground)
++		var d: float = 0.0
++		var v: float = speed0
++		var got: Array = []
++		for t in range(200):
++			d += v / 60.0
++			v = maxf(v - 30.0, 0.0)
++			for st in tr.advance(d, 1.0, v, t, ground):
++				got.append([st.k, st.s, st.tick])
++		return got
++	var one: Array = run.call(3000.0, "rock")
++	var two: Array = run.call(3000.0, "rock")
++	var gaps_ok: bool = true
++	for i in range(1, one.size()):
++		gaps_ok = gaps_ok and int(one[i][2]) - int(one[i - 1][2]) >= 6 and float(one[i][1]) > float(one[i - 1][1])
++	_check(one.size() >= 5 and str(one) == str(two) and gaps_ok, "a 3,000 slide steps %d times, the same twice, never closer than 6 ticks" % one.size())
++	_check(VfxSkidSteps.step_len("rock", 1.0) == 300.0 and absf(VfxSkidSteps.step_len("rock", 0.0) - 165.0) < 0.1, "4 body heights at full speed, a little over half when slow")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var sk := VfxSkid.new()
++	sk.reset(3)
++	var f = S.fighters[0]
++	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	f.slideX0 = x0
++	f.launchTier = 3.0
++	var d: float = 0.0
++	var v: float = 3000.0
++	var puffs: int = 0
++	var wrote: int = 0
++	var first_ticks: Array = []
++	for t in range(90):
++		d += v / 60.0
++		v = maxf(v - 35.0, 100.0)
++		f.slide = 1.0
++		f.slideD = d
++		f.x = SimWrap.wrap(x0 + d)
++		f.vx = v
++		var ha: String = str(SimHash.stateHash(S).gameplay)
++		sk.step(S)
++		if str(SimHash.stateHash(S).gameplay) != ha:
++			wrote += 1
++		puffs += sk.puffs.size()
++	f.slide = 0.0
++	sk.step(S)
++	var far: Array = sk.pieces.filter(func(p): return p.kind == 0)
++	var near: Array = sk.pieces.filter(func(p): return p.kind == 1)
++	var behind: bool = far.all(func(p): return p.z < f.z - 100.0)
++	var low: bool = near.all(func(p): return p.t <= p.d * 0.1 and p.z > f.z)
++	var never_ahead: bool = sk.pieces.all(func(p): return SimWrap.sdx(x0, p.x) <= d + 1.0)
++	_check(far.size() == sk.made and near.size() == sk.made and sk.made >= 5 and behind and low and never_ahead, "%d steps: a standing slab behind and a flat plate in front for each, none ahead of the body" % sk.made)
++	_check(puffs > 0 and wrote == 0, "a bow of dust while it is fast (%d puffs), and nothing the sim hashes is written" % puffs)
++	var view := VfxSkidView.new()
++	get_root().add_child(view)
++	view.update(sk, S, f.x, 4000.0)
++	_check(view.multimesh.visible_instance_count == sk.pieces.size(), "the view draws them all (%d)" % view.multimesh.visible_instance_count)
++	var near_cam: int = 0
++	for i in range(view.multimesh.visible_instance_count):
++		var xf: Transform3D = view.multimesh.get_instance_transform(i)
++		if xf.origin.z > f.z and xf.basis.y.length() > 10.0:
++			near_cam += 1
++	_check(near_cam == 0, "nothing tall is drawn in front of the line (%d)" % near_cam)
++	view.queue_free()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -73,6 +73,7 @@
+ var speed := VfxSpeed.new()
+ var rocks_enabled: bool = VfxLook.ROCKS_DEFAULT   # prototype: rocks hang about a tier 3 or 4 fighter (rocks.gd)
+ var rocks := VfxRocks.new()
++var skid: VfxSkid = VfxSkid.new() if VfxSkidSteps.on() else null   # the slabs and dust of a trench-tearing slide (data/vfx/skid.json)
+ var blast_enabled: bool = VfxLook.BLAST_DEFAULT   # craters are bigger to look at by the causer's tier: shock ring, rim chunks, dust dome, a second fall, settling dust (blast.gd)
+ var blast_powerup_enabled: bool = VfxLook.BLAST_POWERUP_DEFAULT   # ... also for ground-level power-up craters, at the transformation's break only (Legal, RL-059)
+ var blast := VfxBlast.new()
+@@ -199,6 +200,8 @@
+ 	react.reset()
+ 	speed.reset(seed)
+ 	rocks.reset(seed)
++	if skid != null:
++		skid.reset(seed)
+ 	blast.reset()
+ 	pressure.reset()
+ 	shots.reset()
+@@ -549,6 +552,11 @@
+ 			for pf: Array in rocks.puffs:        # a little dust where a rock comes out of the ground and where it leaves it
+ 				var s0: float = float(pf[3]) * (0.7 if reduced_motion else 1.0)
+ 				debris.dust_puff(VfxPalette.biome_key(float(pf[0])), float(pf[0]), float(pf[1]) + 4.0, float(pf[2]), 0.0, 22.0, s0, s0 * 2.2, 0.5, 1)
++		if skid != null and not frozen:
++			skid.step(S)
++			for pf: Array in skid.puffs:
++				var s0: float = float(pf[3]) * (0.5 if reduced_motion else 1.0)
++				debris.dust_puff(VfxPalette.biome_key(float(pf[0])), float(pf[0]), float(pf[1]), float(pf[2]), 70.0 * float(pf[4]), 26.0, s0, s0 * 2.0, 0.45, 0)
+ 		if earth_enabled and not frozen:
+ 			earth.step_skid(S)
+ 		if forest_fire_enabled and not frozen:
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -14,6 +14,7 @@
+ var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
+ var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
+ var rocks_view := VfxRocksView.new()
++var skid_view = VfxSkidView.new() if VfxSkidSteps.on() else null
+ var crack_view := VfxCrackView.new()
+ var hole_view := VfxHoleView.new()
+ var shard_view := VfxShardView.new()
+@@ -42,6 +43,8 @@
+ 	collapse_view.name = "Collapse"
+ 	add_child(collapse_view)
+ 	add_child(rocks_view)
++	if skid_view != null:
++		add_child(skid_view)
+ 
+ 
+ ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
+@@ -51,6 +54,8 @@
+ 	crack_view.clear()
+ 	dash_view.clear()
+ 	collapse_view.clear()
++	if skid_view != null:
++		skid_view.clear()
+ 	trail_view.visible = true
+ 	var pw = get_parent()
+ 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
+@@ -102,6 +107,8 @@
+ 		collapse_view.update(hub, cam_x, half_w)
+ 	dash_view.visible = true
+ 	dash_view.update(hub, host, a, cam_x, zoom, half_w, pw as PaneWorld)
++	if skid_view != null and hub.skid != null:
++		skid_view.update(hub.skid, host.S, cam_x, half_w)
+ 	rocks_view.visible = hub.rocks_enabled
+ 	if hub.rocks_enabled:
+ 		rocks_view.update(hub, host, a, cam_x, half_w)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320450,7 +320450,10 @@
+         "rule": "type",
+         "pointer": "/modes/horde/refused_actions"
+       }
+-    }
++    },
++    {"id": "vfx-skid-close-over-one", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/close_k": 1.5}}], "expect": {"rule": "maximum", "pointer": "/close_k"}},
++    {"id": "vfx-skid-no-full-speed", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/full_speed": 0}}], "expect": {"rule": "exclusiveMinimum", "pointer": "/full_speed"}},
++    {"id": "vfx-skid-enabled-not-bool", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}}
+   ],
+   "text": [
+     {
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -684,6 +684,10 @@
+       "schema": "vfx-biome.schema.json"
+     },
+     {
++      "match": "data/vfx/skid.json",
++      "schema": "vfx-skid.schema.json"
++    },
++    {
+       "match": "data/vfx/power.json",
+       "schema": "vfx-power.schema.json"
+     },
+diff --git a/tools/schemas/vfx-skid.schema.json b/tools/schemas/vfx-skid.schema.json
+new file mode 100644
+--- /dev/null
++++ b/tools/schemas/vfx-skid.schema.json
+@@ -0,0 +1,87 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-skid",
++  "title": "vfx skid steps (version 1)",
++  "description": "data/vfx/skid.json: the one step list of a trench-tearing skid, for picture and sound. Presentation only. Version field: version. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": [
++    "version",
++    "enabled",
++    "full_speed",
++    "close_k",
++    "min_gap_ticks",
++    "max_steps",
++    "base_bh"
++  ],
++  "properties": {
++    "version": {
++      "const": 1
++    },
++    "enabled": {
++      "type": "boolean"
++    },
++    "full_speed": {
++      "type": "number",
++      "exclusiveMinimum": 0
++    },
++    "close_k": {
++      "type": "number",
++      "exclusiveMinimum": 0,
++      "maximum": 1
++    },
++    "min_gap_ticks": {
++      "type": "integer",
++      "minimum": 0
++    },
++    "max_steps": {
++      "type": "integer",
++      "minimum": 1,
++      "maximum": 96
++    },
++    "base_bh": {
++      "type": "object",
++      "required": [
++        "rock",
++        "soil",
++        "sand",
++        "mud",
++        "ice",
++        "paving"
++      ],
++      "properties": {
++        "rock": {
++          "type": "number",
++          "minimum": 1
++        },
++        "soil": {
++          "type": "number",
++          "minimum": 1
++        },
++        "sand": {
++          "type": "number",
++          "minimum": 1
++        },
++        "mud": {
++          "type": "number",
++          "minimum": 1
++        },
++        "ice": {
++          "type": "number",
++          "minimum": 1
++        },
++        "paving": {
++          "type": "number",
++          "minimum": 1
++        }
++      },
++      "patternProperties": {
++        "^_": true
++      },
++      "additionalProperties": false
++    }
++  },
++  "patternProperties": {
++    "^_": true
++  },
++  "additionalProperties": false
++}

@@ -1,8 +1,8 @@
-# rocks-from-ground: the orbiting rocks come up out of the earth (off; written, never run)
+# rocks-from-ground: the orbiting rocks come up out of the earth (off; compiled, rows pass, never seen)
 
 Orb, 21 December: powerful forms made rocks orbit the fighter, but they seemed to spawn from the feet. Wanted: they come up out of the ground around the fighter at different spots, with dust and a mark left behind, rise and join orbit. Today's code does grow them from the feet (`rocks_view.gd` scales each orbit offset by the rise, so at zero it is at the feet).
 
-**Status: code only. Not compiled, not run, not seen on screen.** `git apply --check` passes on the tree of 22 December 00:20 and the data validator passes with its data and schema. Off by `data/vfx/power.json` `ground.enabled` 0: with it off the rocks behave as before.
+**Status:** compiles, and its rows pass headless with the old rocks rows (22 December 01:45). Not seen on screen, no flash reading, the full effects_check not run with it. The data validator passes with its data and schema. Off by `data/vfx/power.json` `ground.enabled` 0: with it off the rocks behave as before.
 
 ## What one rock does
 
@@ -22,11 +22,11 @@ The whole rise is 1.8 s (`rise_s`), the pieces starting one after another. The s
 
 ## Apply
 
-`git apply docs/vfx/pending/rocks-from-ground/rocks-from-ground.patch` (rocks.gd, rocks_view.gd, vfx_hub.gd, power.json and its schema; the schema line needs Tools' grant).
+`git apply docs/vfx/pending/rocks-from-ground/rocks-from-ground.patch` (rocks.gd, rocks_view.gd, vfx_hub.gd, power.json and its schema; the schema line needs Tools' grant), then `git apply docs/vfx/pending/rocks-from-ground/rocks-check.patch` (its rows, `render/vfx/tools/rocks_ground_check.gd`; the rows passed, the file as cut out on its own has not been run).
 
 ## Before it can be turned on
 
-1. Compile and run effects_check: its rocks rows cover the old path only. Rows wanted: each rock starts on the ground one to two bodies out, never at the feet; dry spot; drops and lies when the power goes; same seed, same spots; off draws as today.
+1. Run the whole effects_check with it in. Held by its rows now: ten spots, dry, 1.02 to 1.88 bodies out and behind the line; a hole and two puffs each; a piece starts in the dirt and ends in its orbit place; a dash drops all ten, they lie unfaded and are gone after lie and sink; same seed, same spots; nothing the sim hashes is written.
 2. Look at it: a side-by-side against today (the look gate) and the flash reading in both modes.
 3. Judge by eye: the rise time (it can't be hurried much or the three steps blur), the hole's size, and whether rocks lying after a dash read as litter.
 4. Not handled: a hole stays drawn at its old height if a later blow digs the ground under it.

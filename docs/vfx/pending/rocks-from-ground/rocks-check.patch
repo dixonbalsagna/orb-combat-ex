@@ -1,0 +1,98 @@
+diff --git a/render/vfx/tools/rocks_ground_check.gd b/render/vfx/tools/rocks_ground_check.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/tools/rocks_ground_check.gd
+@@ -0,0 +1,93 @@
++extends "res://render/vfx/tools/effects_check.gd"
++## Rocks from the ground (rows of their own). Headless: godot --path . --script res://render/vfx/tools/rocks_ground_check.gd
++
++
++func _run() -> void:
++	WorldPin.oldOpening()
++	SimHorde.enabled()
++	SimHorde.on_ = false
++	_rocks()
++	_rocks_ground()
++	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
++	quit(0 if fails == 0 else 1)
++
++
++func _rocks_ground() -> void:
++	print("rocks from the ground")
++	VfxRocks.warm()
++	_check(not VfxRocks.from_ground(), "ships off")
++	VfxRocks._data["ground"]["enabled"] = 1
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var plains: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var f = S.fighters[0]
++	S.fighters[1].x = SimWrap.wrap(plains + 6000.0)
++	S.fighters[1].y = WorldTerrain.groundY(S, S.fighters[1].x)
++	var place := func():
++		f.x = plains
++		f.y = WorldTerrain.groundY(S, plains)
++		f.vx = 0.0
++		f.vy = 0.0
++		f.state = "free"
++		f.hidden = false
++		f.beamCharge = null
++		f.tier = 4.0
++	var bh: float = VfxLook.BH
++	var make := func() -> VfxHub:
++		var h := VfxHub.new()
++		h.rocks_enabled = true
++		h.reset(S, 6)
++		place.call()
++		return h
++	var h: VfxHub = make.call()
++	var hash0: String = str(SimHash.stateHash(S).gameplay)
++	var lifted: int = 0
++	for k in range(200):
++		h.rocks.step(S, [], [0.0, 0.0], 1.0)
++		lifted += h.rocks.puffs.size()
++	var near: float = 1.0e9
++	var far: float = 0.0
++	var dry: bool = true
++	var set_n: int = 0
++	for sp in h.rocks.spots[0]:
++		if not sp.set_:
++			continue
++		set_n += 1
++		var dx: float = absf(SimWrap.sdx(plains, sp.x)) / bh
++		near = minf(near, dx)
++		far = maxf(far, dx)
++		dry = dry and WorldWater.surfaceAt(S, sp.x) == WorldWater.DRY and sp.z < f.z
++	_check(set_n == 10 and near >= 1.0 - 0.01 and far <= 2.0 + 0.01 and dry, "ten spots, each on dry ground 1 to 2 body heights out and behind the line (%d, %.2f to %.2f)" % [set_n, near, far])
++	_check(h.rocks.marks.size() == 10 and lifted == 20 and h.rocks.level[0] > 0.99, "a hole each, a puff as each breaks out and one as it lifts (%d holes, %d puffs)" % [h.rocks.marks.size(), lifted])
++	var start: Array = VfxRocks.ground_path(0.001, Vector3(100, 80, 0), 20.0, bh, 0.0, 0.3)
++	var end: Array = VfxRocks.ground_path(1.0, Vector3(100, 80, 0), 20.0, bh, 0.0, 0.3)
++	_check((start[0] as Vector3).y < 0.0 and (end[0] as Vector3).distance_to(Vector3(100, 80, 0)) < 0.01, "a piece starts in the dirt and ends in its orbit place (%s, %s)" % [str(start[0]), str(end[0])])
++	h.rocks.step(S, [], [30.0, 0.0], 1.0)
++	var stay: int = h.rocks.loose.filter(func(l): return l.stay).size()
++	_check(stay == 10 and h.rocks.level[0] == 0.0, "moving fast drops all ten where they are (%d)" % stay)
++	for k in range(300):
++		h.rocks.step(S, [], [30.0, 0.0], 1.0)
++	var on_ground: int = 0
++	for l in h.rocks.loose:
++		if absf(l.y - (WorldTerrain.groundY(S, l.x) + l.size * 0.3)) < 1.0 and VfxRocks.loose_alpha(l) >= 0.99:
++			on_ground += 1
++	_check(on_ground == 10, "five seconds on they lie on the ground, not faded (%d of %d)" % [on_ground, h.rocks.loose.size()])
++	for k in range(120):
++		h.rocks.step(S, [], [30.0, 0.0], 1.0)
++	_check(h.rocks.loose.is_empty(), "and they are gone after lie and sink (%d)" % h.rocks.loose.size())
++	var a: VfxHub = make.call()
++	var b: VfxHub = make.call()
++	for k in range(120):
++		a.rocks.step(S, [], [0.0, 0.0], 1.0)
++		b.rocks.step(S, [], [0.0, 0.0], 1.0)
++	_check(str(a.rocks.marks) == str(b.rocks.marks), "the same seed takes the same spots")
++	var hb: String = str(SimHash.stateHash(S).gameplay)
++	for k in range(60):
++		b.rocks.step(S, [], [0.0, 0.0], 1.0)
++	b.rocks.step(S, [], [30.0, 0.0], 1.0)
++	_check(str(SimHash.stateHash(S).gameplay) == hb, "the rocks write nothing the sim hashes")
++	var view := VfxRocksView.new()
++	get_root().add_child(view)
++	_check(view.multimesh != null and VfxRocksView.CAP >= 2 * 12 + 40 + 48, "the view builds with room for the holes")
++	view.queue_free()
++	VfxRocks._data["ground"]["enabled"] = 0
