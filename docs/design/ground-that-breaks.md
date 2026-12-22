@@ -41,7 +41,7 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 | **Slam** (a grab's throw or slam, the brawl's spike, a slam charged to level 1) | 1.7 x 0.6 | 2.4 x 0.8 | 3.4 x 1.2 | 4.8 x 1.6 | Worked out, a quarter share |
 | **Launch landing** (a lit launcher, a clean heavy's send, a slam charged to level 2) | 2.5 x 0.8 | 3.4 x 1.2 | 4.8 x 1.6 | 6.7 x 2.3 | Worked out, half share |
 | **Full-power hit** (a full B, a charge at level 3, a break) | 3.5 x 1.2 | 4.9 x 1.7 | 6.8 x 2.3 | 9.5 x 3.2 | Worked out, full share |
-| **Trench** of a full send that lands shallow: width x depth | 3.1 x 0.8 | 3.7 x 1.2 | 4.6 x 1.6 | 5.9 x 2.2 | Widths worked out; depths are first values. See §1.9 |
+| **Trench** of a full send that lands shallow | §1.9 | §1.9 | §1.9 | §1.9 | One list, [Combat's table](../combat/the-throw.md#3-the-best-landing-and-skid) |
 | **Beam,** full: cut width x depth | 2.1 x 0.5 | 2.8 x 0.9 | 4.3 x 1.4 | 5 x 2 | To try: a tenth wider than the beam itself, which is 1.9, 2.5, 3.9 and 4.5 wide by tier (Combat's); deeper by tier (mine) |
 | **Beam,** quick: the same | 1.3 x 0.25 | 1.3 x 0.45 | 1.3 x 0.7 | 1.3 x 1 | The same rule. A quick beam is 1.2 wide at every tier |
 | **Beam's burn,** full: width on the surface | 9 | 13 | 18 | 25 | Worked out. The scorch stays much wider than the cut |
@@ -163,7 +163,7 @@ The stand-in built both shapes at the same volume ([wide](../../prototype/planet
 | **Launch landing** | Cracks and tipped slabs, 3.4 out | **3.7 x 1.5** | 5.2 x 2.2 | 7.2 x 3.0 | The same |
 | **Full-power hit,** straight down | **3.8 x 1.6** | 5.3 x 2.2 | 7.3 x 3.0 | 10.2 x 4.3 | The same, with a ledge on each hard bed |
 | Beds you can count in its wall | 2 | 3 | 4 | 6 | |
-| **Thrown body,** full power, landing shallow | 2.4 x 0.8 | 2.9 x 1.2 | 3.6 x 1.6 | 4.6 x 2.2 | A trench along its way (§1.9) |
+| **Thrown body,** full power, landing shallow | §1.9 | §1.9 | §1.9 | §1.9 | A trench along its way, sizes in [Combat's table](../combat/the-throw.md#3-the-best-landing-and-skid) |
 | **Beam,** full | 2.1 x 0.5 | 2.8 x 0.9 | 4.3 x 1.4 | 5 x 2 | A long, straight cut with burnt edges. No blocks thrown |
 | **Signature** | 11 x 4.7 | 17 x 6 | 27 x 6 | 40 x 6 | The hole, with every bed down to its floor. It stops at 6 deep (§3.3) and grows wide from there |
 | **Powering up** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | A wide dish, as today, so the fighter standing in it stays on show |
@@ -233,15 +233,17 @@ Audio's first bands ([ground-breaks.md](../audio/ground-breaks.md) §4) against 
 
 Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I liked in game yet." This is that mark, and it comes before slopes. All first values, to be judged in the toy.
 
+> **Sizes live in one place: [Combat's table](../combat/the-throw.md#3-the-best-landing-and-skid),** rock and soil, both ends of the trench (22 December). This section had its own list and it was out of date: World has since widened the deep ones so no side reaches 45°. Build from Combat's. **What stays here:** the look, the heap, the longest lengths and the kinds of ground.
+
 **One look tells you the way.** A crater is the same from every side. A trench must never be. Its two ends look different, and everything between leans one way:
 
 | Part | What it looks like |
 | :--- | :--- |
 | **Where the body touched** | A clean, open scoop, about twice as wide as the trench and no deeper, hardly any loose stuff |
 | **Along the sides** | Raised edges. Splits, slabs and thrown wedges lean **forward and outward, away from the start,** like spray thrown off a skid, a pair about every 4 bh. Never backward |
-| **Along the floor** | Deepest just past the scoop. It narrows to about two thirds of its width and gets shallower as the body slows. Straight scrape lines run with it |
+| **Along the floor** | Deepest just past the scoop. It narrows and gets shallower as the body slows, from Combat's touch size to its end size. **The last 4 bh on rock, 3 on soil, are only a thin furrow,** where the body rolls. Straight scrape lines run with it |
 | **Loose pieces** | Pushed along, so they are few at the start and get bigger and closer together toward the end |
-| **Where it stopped** | A blunt end: a heap shoved up against it, taller than the raised edges and about half as high as the trench is deep, and a fan thrown past it. The body lies against the heap, not on it |
+| **Where it stopped** | A heap shoved up past the furrow, taller than the raised edges, and a fan thrown past it. The body lies against the heap, not on it. **Its height is half the depth where the body touched: 0.4, 0.6, 0.8 and 1.1 bh by tier** on rock and soil, with no side at 45° |
 
 **The two ends carry the message, and the side marks only back them up.** Marks that lean forward make a row of V shapes whose points face **back** the way the body came, so a quick eye could read them as arrows pointing the wrong way. If the test below fails, drop the side marks before touching the ends.
 
@@ -249,14 +251,15 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 
 **The test:** cover either half of the trench and you can still say which way the body went, close up and from high above.
 
-**What grows by tier** (full power, landing shallow; the trench at its deepest, on soil):
+**What grows by tier** (full power, landing shallow, on soil):
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | :--- | :--- | :--- | :--- |
-| Width x depth | 3.1 x 0.8 | 3.7 x 1.2 | 4.6 x 1.6 | 5.9 x 2.2 |
-| Usual length: driven down from 2 bh up (Combat's) | 11 | 18 | 30 | 48 |
-| Longest (worked out: landing almost flat, nothing in the way) | 18 | 28 | 44 | 67 |
+| Width, depth, usual length | Combat's | Combat's | Combat's | Combat's |
+| **Longest,** bh (landing almost flat, nothing in the way) | 18 | 28 | 44 | 67 |
 | New | The surface torn open | Raised edges stand clear | Big slabs or clods along the sides | The layer under it shows along the floor |
+
+**No deeper than Combat's list,** though Art's picture is half again deeper. At tier 3 the trench ends 0.9 deep, just under a fighter's height. Art's ends 1.1 deep, over their head, and it would have to start half again as wide.
 
 **Bowl or trench: a landing makes both, by its angle (Combat's rule, yes, to try).** The part of the force going into the ground digs the scoop, and the part going along it cuts the trench. A steep landing is nearly all bowl, a flat one nearly all trench. Today it switches at 70°, so 69° leaves a scrape and 71° a full bowl.
 
@@ -291,12 +294,13 @@ Rock, ice and streets take scratches and no depth; from tier 3 a street's paving
 
 | Ground | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Size and length against soil |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Rock** | A row of chips and scratches with short broken stretches | A continuous split groove, slabs tipped outward | Stepped sides, blocks shoved up along both edges | Two or three beds showing, long cracks ahead of the stop | Narrower (0.8), as deep. Longest 22, 34, 51, 77 |
+| **Rock** | A row of chips and scratches with short broken stretches | A continuous split groove, slabs tipped outward | Stepped sides, blocks shoved up along both edges | Two or three beds showing, long cracks ahead of the stop | As deep. Narrower at tiers 1 and 2, as wide from tier 3. Longest 22, 34, 51, 77 |
 | **Soil** | Turf rolled back from a shallow furrow | Clods thrown in wedges, bare earth between | Banks a body can lie against, small trees pushed over forward | Down to the first rock in the scoop at the start | As above |
 | **Sand** | A smooth dent | A soft groove with slumped sides | Wide, with long pointed wedges of thrown sand | A broad valley and one big bank at the end | Wider (1.3), half as deep. No cracks, no blocks. As long as soil |
 | **Ice** | White scratches | Scratches and a line of cracks | A shallow gouge, plates tipped forward at the end | The sheet splits along the line. Thin ice opens to water | Hardly any depth (0.3 at most). The longest: 31, 44, 64, 91 |
-| **Street** | Paving torn up in a strip, the road base bare | Slabs tilted along both sides, like dropped cards | The road base dug out, kerbs broken outward | Through to the soil, slabs stacked at the end | Narrower (0.85): 0.4, 0.8, 1.2 and 1.7 deep. As long as rock |
+| **Street** | Paving torn up in a strip, the road base bare | Slabs tilted along both sides, like dropped cards | The road base dug out, kerbs broken outward | Through to the soil, slabs stacked at the end | Narrower (0.85) and 0.7 as deep. As long as rock |
 
+- **For every other ground,** World's `trench.json` holds the shares of soil's width and depth (parked with its trench patch). The two or three given here are the same ones.
 - **A street's markings show the way too:** the dashes ride on their tilted slabs, pushed forward out of line.
 - **Ice has no heap to show the stop,** so the cracks do it: one line behind the body, and a burst of them fanning ahead of where it stopped.
 
