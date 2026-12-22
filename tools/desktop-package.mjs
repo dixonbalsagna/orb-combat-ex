@@ -351,12 +351,17 @@ export function codeOfLine(line) {
 export const LAN_FILE = 'render/core/main.gd';
 export const LAN_CONST = 'const LAN_LINK := "res://net/lan_link.gd"';
 const LAN_TERMS = ['UiData.feature("lan_play")', 'not OS.has_feature("web")', 'ResourceLoader.exists(LAN_LINK)'];
+// RL-508: a second switch, online_play, may open the same link (Play online with no home network). It is held to everything lan_play is; the one "or" allowed is this bracket, in lan_play's place.
+export const NET_SWITCHES = ['lan_play', 'online_play'];
+const LAN_EITHER = '(UiData.feature("lan_play") or UiData.feature("online_play"))';
+const OR_WORD = /(^|[^A-Za-z0-9_])or($|[^A-Za-z0-9_])|\|\|/;
 
 /** Whether a line opens the block the link may be loaded in: an `if` whose condition is a plain "and" chain holding the three terms (other terms only narrow it). */
 function isLanGuard(code) {
   const m = /^\t+if (.+):$/.exec(code);
-  if (!m || /(^|[^A-Za-z0-9_])or($|[^A-Za-z0-9_])|\|\|/.test(m[1])) return false;
-  const terms = m[1].split(' and ').map((t) => t.trim());
+  if (!m) return false;
+  const terms = m[1].split(' and ').map((t) => t.trim()).map((t) => (t === LAN_EITHER ? LAN_TERMS[0] : t));
+  if (terms.some((t) => OR_WORD.test(t))) return false;
   return LAN_TERMS.every((t) => terms.includes(t)) && terms.every((t) => t.split('(').length === t.split(')').length);
 }
 
@@ -382,17 +387,17 @@ export function lanProblems(read, scripts) {
         if (rel !== LAN_FILE) problems.push(`${at} uses LAN_LINK (${said}): only ${LAN_FILE} may name the link (RL-374)`);
         else if (code === LAN_CONST && allowed < 0) allowed = i;
         else if (isLanGuard(code)) guard = indent;
-        else if (guard < 0 || /\bLAN_LINK\b/.test(code.replace(/(?<![A-Za-z0-9_.])load\(LAN_LINK\)/g, ''))) problems.push(`${at} uses LAN_LINK outside its guarded load (${said}): it is loaded only inside \`if ... ${LAN_TERMS.join(' and ')}:\` (RL-374)`);
+        else if (guard < 0 || /\bLAN_LINK\b/.test(code.replace(/(?<![A-Za-z0-9_.])load\(LAN_LINK\)/g, ''))) problems.push(`${at} uses LAN_LINK outside its guarded load (${said}): it is loaded only inside \`if ... ${LAN_TERMS.join(' and ')}:\`, where lan_play's term may be ${LAN_EITHER} (RL-374, RL-508)`);
       }
-      // lan_play: read, never set
-      if (code.replace(/\bfeature\("lan_play"\)/g, '').includes('lan_play')) problems.push(`${at} names lan_play other than by reading it with feature() (${said}): no packed script, argument or saved file may turn it on (RL-374)`);
-      if (/\bset_feature\b/.test(code) && !/^static func set_feature\(/.test(code) && code.replace(/\bset_feature\(\s*"[A-Za-z0-9_]+"\s*,/g, '').match(/\bset_feature\b/)) problems.push(`${at} sets a feature whose name is not written out (${said}): it could be lan_play (RL-374)`);
+      // lan_play and online_play: read, never set
+      for (const sw of NET_SWITCHES) if (code.replace(new RegExp(`\\bfeature\\("${sw}"\\)`, 'g'), '').includes(sw)) problems.push(`${at} names ${sw} other than by reading it with feature() (${said}): no packed script, argument or saved file may turn it on (RL-374, RL-508)`);
+      if (/\bset_feature\b/.test(code) && !/^static func set_feature\(/.test(code) && code.replace(/\bset_feature\(\s*"[A-Za-z0-9_]+"\s*,/g, '').match(/\bset_feature\b/)) problems.push(`${at} sets a feature whose name is not written out (${said}): it could be lan_play or online_play (RL-374, RL-508)`);
       if (rel !== 'ui/core/ui_data.gd') {
-        if (/\b_feature_override\b|\._features\b/.test(code)) problems.push(`${at} reaches into the feature flags' store (${said}): it could turn lan_play on (RL-374)`);
+        if (/\b_feature_override\b|\._features\b/.test(code)) problems.push(`${at} reaches into the feature flags' store (${said}): it could turn lan_play or online_play on (RL-374, RL-508)`);
       } else {
         if (/\b_features\s*(\[[^\]]*\]\s*)?=(?!=)|\b_features\.(merge|assign|set|get_or_add)\(/.test(code) && code.trim() !== '_features = _read(FEATURES_PATH).get("features", {})') problems.push(`${at} fills the feature flags from somewhere else (${said}): they are read from features.json only (RL-374)`);
         if (/\b_feature_override\s*(\[[^\]]*\]\s*)?=(?!=)|\b_feature_override\.(merge|assign|set|get_or_add)\(/.test(code) && fn !== 'set_feature' && !/^static var /.test(code)) problems.push(`${at} overrides a feature outside set_feature() (${said}) (RL-374)`);
-        if (/^const FEATURES_PATH\b/.test(code) && code !== 'const FEATURES_PATH := "res://ui/data/features.json"') problems.push(`${at} reads the feature flags from another file (${said}): a saved file could turn lan_play on (RL-374)`);
+        if (/^const FEATURES_PATH\b/.test(code) && code !== 'const FEATURES_PATH := "res://ui/data/features.json"') problems.push(`${at} reads the feature flags from another file (${said}): a saved file could turn lan_play or online_play on (RL-374, RL-508)`);
       }
     });
   }
@@ -537,7 +542,7 @@ export function routeProblems(root, o = {}) {
   if (o.flashOnly) return out;
   // 5. no network, no online play in what is packed (RL-204 condition 1): no network class in any packed script, nothing from res://net, net/ excluded from every desktop preset
   //    and play over a network is off or absent in a build that packs no network code (RL-374 (2))
-  if (feat && feat.lan_play !== undefined && feat.lan_play !== false) out.push('ui/data/features.json lan_play is on: play over a network is off or absent in every build without net/ (RL-374)');
+  for (const sw of NET_SWITCHES) if (feat && feat[sw] !== undefined && feat[sw] !== false) out.push(`ui/data/features.json ${sw} is on: play over a network is off or absent in every build without net/ (RL-374, RL-508)`);
   const lan = lanProblems(read, files);
   out.push(...lan.problems);
   const own = netClassNames(root);
@@ -811,7 +816,7 @@ export function verifyDir(platform, dir, o = {}) {
     if (b.includes('res://net/') && !said.includes(`${LOG_FILES}\n${NETWORK}\n`)) out.push("the package packs the network, and README.txt does not carry Legal's network paragraph after the log-files paragraph (RL-342)");
     if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
     if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
-    if (!b.includes('res://net/') && /"lan_play"\s*:\s*true/.test(b)) out.push('the package carries features.lan_play true and no network code: play over a network is off in every package without net/ (RL-374)');
+    for (const sw of NET_SWITCHES) if (!b.includes('res://net/') && new RegExp(`"${sw}"\\s*:\\s*true`).test(b)) out.push(`the package carries features.${sw} true and no network code: play over a network is off in every package without net/ (RL-374, RL-508)`);
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
   }
