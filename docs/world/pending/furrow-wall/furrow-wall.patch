@@ -1,0 +1,46 @@
+diff --git a/data/biomes/contact.json b/data/biomes/contact.json
+index 0062420f0..de63b7a29 100644
+--- a/data/biomes/contact.json
++++ b/data/biomes/contact.json
+@@ -13,7 +13,7 @@
+     "clear": 1.5,
+     "lipLift": 1.0,
+     "rimLift": 3.0,
+-    "wall": 1.0,
++    "wall": 1,
+     "wallHaltBelow": 900,
+     "stop": 60
+   },
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f17bceda4..9b3fd27a2 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -185,6 +185,28 @@ static func skateOn() -> bool:
+ 	return K_SKATE
+ 
+ 
++static var _wallWas: float = -1.0   # leave.wall as the data had it before setWall raised it; -1: not raised by it
++
++
++## The wall line (leave.wall: a rise steeper than this stops a slide) at `rise` in this process, as in a build whose file says so, or back to what the data had (the
++## network checks' trial setup calls it): the data, which dataHash folds in, and the number the step reads.
++static func setWall(on: bool, rise: float = 1.25) -> void:
++	if not _loaded:
++		_load()
++	if not _errors.is_empty():
++		return
++	var now: float = float(_d.leave.wall)
++	var v: float = rise
++	if on:
++		if _wallWas < 0.0:
++			_wallWas = now
++	else:
++		v = _wallWas if _wallWas >= 0.0 else now
++		_wallWas = -1.0
++	_d.leave.wall = v
++	K_WALL = v
++
++
+ static func _load() -> void:
+ 	_loaded = true
+ 	_errors = []
