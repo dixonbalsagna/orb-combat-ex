@@ -265,7 +265,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
   // the poles' own warped y (poles.mjs): landforms fade toward the north before it sinks and toward the south before
   // the ice sheet in the same coordinate, so nothing pokes through or notches the polar edge (the march: plain y). The
   // warp moves y by at most PP.warpAmp, so between the fades it cannot matter and is not read
-  const yy = coarse || (py + PP.warpAmp <= P.northFade && -py + PP.warpAmp <= P.southFade) ? py
+  const yy = coarse || S.plainY || (py + PP.warpAmp <= P.northFade && -py + PP.warpAmp <= P.southFade) ? py
     : py + (fbm(px, py, pz, PP.warpScale, 2, seed + PP.s) - 0.5) * 2.0 * PP.warpAmp;
   const nF = 1.0 - ss((yy - P.northFade) / P.northFadeW), sF = ss((-yy - P.southFade) / P.southFadeW);
   const polar = nF * (1.0 - P.southCut * sF), polarD = nF * (1.0 - sF);
