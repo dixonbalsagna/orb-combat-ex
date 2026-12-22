@@ -54,7 +54,7 @@ func _init() -> void:
 		var y: float = (rng.next() - 0.5) * span
 		var z: float = (rng.next() - 0.5) * span
 		n += 1
-		if WorldPlanet._vn(x, y, z, s) != ref(x, y, z, s):
+		if WorldPlanet._vn(null, x, y, z, s) != ref(x, y, z, s):
 			bad += 1
 	ok(bad == 0, "random points, seeds and scales (%d points): _vn is the reference's number" % n)
 	# a walk, as a ring read goes: small steps along a line, then the same walk again, then backwards
@@ -68,14 +68,14 @@ func _init() -> void:
 			var z: float = float(j) * 0.0093
 			for s in [5, 106, 207]:
 				n += 1
-				if WorldPlanet._vn(x, y, z, s) != ref(x, y, z, s):
+				if WorldPlanet._vn(null, x, y, z, s) != ref(x, y, z, s):
 					bad += 1
 	ok(bad == 0, "a walk along a line, again, and back (%d reads, three seeds interleaved): the same" % n)
 	# more seeds than the memo holds: it starts over and stays exact
 	bad = 0
 	for s in range(5000):
 		var x: float = float(s) * 0.37
-		if WorldPlanet._vn(x, 1.5, 2.5, s) != ref(x, 1.5, 2.5, s) or WorldPlanet._vn(x + 0.01, 1.5, 2.5, s) != ref(x + 0.01, 1.5, 2.5, s):
+		if WorldPlanet._vn(null, x, 1.5, 2.5, s) != ref(x, 1.5, 2.5, s) or WorldPlanet._vn(null, x + 0.01, 1.5, 2.5, s) != ref(x + 0.01, 1.5, 2.5, s):
 			bad += 1
 	ok(bad == 0, "5,000 seeds (more than the memo's slots): exact across the restart")
 	# the fbm built on it, against a reference fbm
@@ -93,8 +93,43 @@ func _init() -> void:
 			tot += amp
 			amp *= 0.5
 			k *= 2.0
-		if WorldPlanet._fbm(6371.0, x, y, z, 1500.0, 3, 77) != sum / tot:
+		if WorldPlanet._fbm(null, 6371.0, x, y, z, 1500.0, 3, 77) != sum / tot:
 			bad += 1
 	ok(bad == 0, "3 octaves of it (_fbm, 4000 points): the same")
+	# a build on a worker thread reads through a memo object of its own (Planet.nm): the same bits as the statics' (docs/world/thread-step-grants.md; step 2)
+	var M := WorldPlanet.NoiseMemo.new()
+	var odd: int = 0
+	var wseeds: Array = [77, 5, 191, 77, 4001]
+	for i in range(6000):   # a walk, as the ring read walks, over several seeds, and with octaves left out as farField leaves them
+		var wx: float = 0.2 + 0.0007 * float(i)
+		var wy: float = 0.4 - 0.0005 * float(i)
+		var wz: float = 0.1 + 0.001 * float(i % 700)
+		var sd: int = wseeds[i % wseeds.size()]
+		if WorldPlanet._fbm(M, 6371.0, wx, wy, wz, 900.0, 4, sd) != WorldPlanet._fbm(null, 6371.0, wx, wy, wz, 900.0, 4, sd):
+			odd += 1
+		if WorldPlanet._vn(M, wx * 90.0, wy * 90.0, wz * 90.0, sd) != WorldPlanet._vn(null, wx * 90.0, wy * 90.0, wz * 90.0, sd):
+			odd += 1
+		if i % 3 == 0:
+			M.off = 1
+			WorldPlanet._octOff = 1
+			if WorldPlanet._fbm(M, 6371.0, wx, wy, wz, 900.0, 4, sd) != WorldPlanet._fbm(null, 6371.0, wx, wy, wz, 900.0, 4, sd):
+				odd += 1
+			M.off = 0
+			WorldPlanet._octOff = 0
+	ok(odd == 0, "a memo object of its own gives the statics' bits (_fbm, _vn, octaves left out; %d differ)" % odd)
+	var before_n: int = WorldPlanet._vcSlot.size()
+	for i in range(500):
+		WorldPlanet._fbm(M, 6371.0, 0.1 * float(i), 0.2, 0.3, 700.0, 3, 9000 + i)
+	ok(WorldPlanet._vcSlot.size() == before_n, "reads through a memo object leave the statics' slots alone (%d before, %d after)" % [before_n, WorldPlanet._vcSlot.size()])
+	var ctrl: int = 0
+	var M2 := WorldPlanet.NoiseMemo.new()
+	for i in range(300):   # control: a memo whose held corners are wrong (a write that raced, or a stale cell) gives a different noise on the next read in the same cell
+		var cx: float = 0.3 + 0.01 * float(i)
+		WorldPlanet._fbm(M2, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77)
+		for kk in range(M2.val.size()):
+			M2.val[kk] = M2.val[kk] + 0.25
+		if WorldPlanet._fbm(M2, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77) != WorldPlanet._fbm(null, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77):
+			ctrl += 1
+	ok(ctrl > 250, "control: a memo with a wrong corner is seen (%d of 300 differ)" % ctrl)
 	print("NOISE: %d check(s) failed" % fails)
 	end_check()

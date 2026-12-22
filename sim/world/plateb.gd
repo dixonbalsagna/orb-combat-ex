@@ -257,19 +257,19 @@ static func stateOf(P: WorldPlanet.Planet) -> State:
 		return P.platesB
 	if not _loaded:
 		_load()
-	var S: State = _make(P.seed, P.R)
+	var S: State = _make(P.seed, P.R, P.nm)
 	P.platesB = S
 	return S
 
 
-static func _make(seed: int, R: float) -> State:
-	var ctx: Dictionary = _makeBegin(seed, R)
+static func _make(seed: int, R: float, nm: WorldPlanet.NoiseMemo) -> State:
+	var ctx: Dictionary = _makeBegin(seed, R, nm)
 	_makeArea(ctx, 1 << 40)
 	return _makeEnd(ctx)
 
 
 ## The plates' cells and drifts (under a millisecond): the state the area sample and the end go on from.
-static func _makeBegin(seed: int, R: float) -> Dictionary:
+static func _makeBegin(seed: int, R: float, nm: WorldPlanet.NoiseMemo) -> Dictionary:
 	var Pm: Prm = K
 	var nc: int = Pm.cells
 	var c: Array = []
@@ -298,7 +298,7 @@ static func _makeBegin(seed: int, R: float) -> Dictionary:
 		area.append(0.0)
 	var under: Array = []
 	var cn: Array = []
-	return {"seed": seed, "R": R, "c": c, "plate": plate, "pw": pw, "area": area, "under": under, "cn": cn, "k": 0}
+	return {"seed": seed, "R": R, "nm": nm, "c": c, "plate": plate, "pw": pw, "area": area, "under": under, "cn": cn, "k": 0}
 
 
 ## Up to n more of the area sample's points (a point is about 20 us: 39 of the make's 46 ms are its 2,000); true when all are read.
@@ -318,7 +318,7 @@ static func _makeArea(ctx: Dictionary, n: int) -> bool:
 		var pi: int = plate[_nearest(c, 0, nc, p)]
 		area[pi] += 1.0 / float(Pm.areaPts)
 		under.append(pi)
-		cn.append((WorldPlanet._fbm(R, p[0], p[1], p[2], Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0)
+		cn.append((WorldPlanet._fbm(ctx.nm, R, p[0], p[1], p[2], Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0)
 	ctx.k = last
 	return last >= Pm.areaPts
 
@@ -464,7 +464,7 @@ static func step(P: WorldPlanet.Planet, units: int) -> bool:
 	var left: int = units
 	var ctx = P.platesBJob
 	if ctx == null:
-		ctx = _makeBegin(P.seed, P.R)
+		ctx = _makeBegin(P.seed, P.R, P.nm)
 		P.platesBJob = ctx
 		left -= 30
 	if not _makeArea(ctx, maxi(1, left)):
@@ -484,13 +484,13 @@ static func _frac(v: float) -> float:
 
 
 ## Ridged noise built octave by octave (Research's `ridged`).
-static func _ridged(R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
+static func _ridged(M: WorldPlanet.NoiseMemo, R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
 	var sum: float = 0.0
 	var amp: float = 0.5
 	var tot: float = 0.0
 	var sc: float = scale
 	for o in range(oct):
-		var r: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, sc, 1, s + o * 101) - 1.0)
+		var r: float = 1.0 - absf(2.0 * WorldPlanet._fbm(M, R, px, py, pz, sc, 1, s + o * 101) - 1.0)
 		sum += amp * r * r
 		tot += amp
 		amp *= 0.5
@@ -559,9 +559,9 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 	var R: float = P.R
 	var seed: int = S.seed
 	var n: int = S.cells
-	var qx0: float = px + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp) - 0.5) * 2.0
-	var qy0: float = py + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 17) - 0.5) * 2.0
-	var qz0: float = pz + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 31) - 0.5) * 2.0
+	var qx0: float = px + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp) - 0.5) * 2.0
+	var qy0: float = py + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 17) - 0.5) * 2.0
+	var qz0: float = pz + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 31) - 0.5) * 2.0
 	var ql: float = sqrt(qx0 * qx0 + qy0 * qy0 + qz0 * qz0)
 	var qx: float = qx0 / ql
 	var qy: float = qy0 / ql
@@ -618,7 +618,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 	var sF: float = WorldPlanet._ss((-yy - Pm.southFade) / Pm.southFadeW)
 	var polar: float = nF * (1.0 - Pm.southCut * sF)
 	var polarD: float = nF * (1.0 - sF)
-	var rel: float = WorldPlanet._fbm(R, px, py, pz, Pm.interiorScale, Pm.interiorOct, seed + Pm.sInterior)
+	var rel: float = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.interiorScale, Pm.interiorOct, seed + Pm.sInterior)
 	# crust: one noise, the plates' biases blended near their shared edges over a width that swells and narrows with the relief
 	var bl: float = Pm.blendW * (1.0 + (rel - 0.5) * 2.0 * Pm.blendWig)
 	var bw: float = 0.0
@@ -629,8 +629,8 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 			var g: float = WorldPlanet._ss(1.0 - e / bl)
 			bw += g
 			bs += S.bf[i] * g
-	var noise: float = (WorldPlanet._fbm(R, qx, qy, qz, Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0 + S.lift
-	var coastN: float = WorldPlanet._fbm(R, px, py, pz, Pm.coastScale, 2, seed + Pm.sCrust + 9)
+	var noise: float = (WorldPlanet._fbm(P.nm, R, qx, qy, qz, Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0 + S.lift
+	var coastN: float = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.coastScale, 2, seed + Pm.sCrust + 9)
 	noise += (coastN - 0.5) * Pm.coastAmp
 	var crust: float = noise + bs / bw
 	var sw: float = Pm.shelfW * (1.0 + Pm.southShelf * sF)
@@ -639,7 +639,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 	var oldv: float = 0.0
 	h += land * (rel - 0.38) * Pm.interiorH + (1.0 - land) * (rel - 0.5) * 2.0 * Pm.abyssH
 	if land > 0.0 and rel > Pm.oldRel:
-		var t: float = (2.0 * WorldPlanet._fbm(R, (qx - 4.0 * qy + 8.0 * qz) / 9.0, (8.0 * qx + 4.0 * qy + qz) / 9.0, (-4.0 * qx + 7.0 * qy + 4.0 * qz) / 9.0, Pm.oldScale, Pm.oldOct, seed + Pm.sOld) - 1.0) / Pm.oldW
+		var t: float = (2.0 * WorldPlanet._fbm(P.nm, R, (qx - 4.0 * qy + 8.0 * qz) / 9.0, (8.0 * qx + 4.0 * qy + qz) / 9.0, (-4.0 * qx + 7.0 * qy + 4.0 * qz) / 9.0, Pm.oldScale, Pm.oldOct, seed + Pm.sOld) - 1.0) / Pm.oldW
 		var u: float = t * t
 		var old: float = 1.0 - u if u < 1.0 else 0.0
 		oldv = land * old * old * Pm.oldH * WorldPlanet._ss((rel - Pm.oldRel) / Pm.oldRelW) * polar
@@ -732,7 +732,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 			var o2: float = _strength(S, (k + 2) % 3)
 			var weak: float = WorldPlanet._ss(0.5 + ((o1 if o1 < o2 else o2) - _strength(S, k)) / Pm.domW)
 			if along < 0.0:
-				along = WorldPlanet._fbm(R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
+				along = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
 			var reach: float = Pm.capThrough + (Pm.capShort - Pm.capThrough) * weak + (along - 0.5) * 2.0 * Pm.capJit - Pm.capRound * wr * x * x
 			g = WorldPlanet._ss((s + reach) / Pm.capW)
 		var gate: float = (1.0 - hold[kc] * (1.0 - g)) * hold[ka] * hold[kb]
@@ -742,7 +742,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 		var tA: float = WorldPlanet._ss(0.5 + (noise + S.bias[a]) / Pm.typeW)
 		var tB: float = WorldPlanet._ss(0.5 + (noise + S.bias[b]) / Pm.typeW)
 		if along < 0.0:
-			along = WorldPlanet._fbm(R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
+			along = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
 		if ready[k] == 0:
 			cv[k] = _closing(S, a, b, qx, qy, qz)
 			ready[k] = 1
@@ -775,7 +775,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 						sa = _sAlong(S, a, b, qx, qy, qz)
 						sDone = true
 					if dn < 0.0:
-						dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+						dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
 					var isl: float = WorldPlanet._ss(2.0 * kk) * w * sea * _beads(S, a, b, sa, x, xa, wr, dn)
 					isles += isl
 					volc += isl
@@ -830,17 +830,17 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 			if dd2 < rr * rr:
 				var d: float = sqrt(dd2 if dd2 > 0.0 else 0.0)
 				if dn < 0.0:
-					dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+					dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
 				var v: float = HT[o + 3] * WorldPlanet._ss(1.0 - d / (HT[o + 4] * (1.0 + Pm.hotShape * (dn - 0.5) * 2.0))) * (1.0 - land * 0.85) * polar
 				hot += v * (Pm.hotH + depth)
 				volc += v * HT[o + 5]
 	var lift: float = up + apr + crest
 	var rough: float = 0.5
 	if lift > 0.0 or volc > 0.0 or hot > 0.0:
-		rough = WorldPlanet._fbm(R, px, py, pz, Pm.reliefScale, Pm.reliefOct, seed + Pm.sRelief)
+		rough = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.reliefScale, Pm.reliefOct, seed + Pm.sRelief)
 		volc *= Pm.volcGain * WorldPlanet._ss((rough - Pm.volcPatch) / Pm.volcPatchW)
 	if lift > 0.0 or oldv > 0.0:
-		var peaks: float = _ridged(R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale, Pm.peakOct, seed + Pm.sRelief + 7)
+		var peaks: float = _ridged(P.nm, R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale, Pm.peakOct, seed + Pm.sRelief + 7)
 		var pk: float = WorldPlanet._ss((peaks - Pm.peakLo) / Pm.peakW)
 		lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough) + crest * (Pm.crestLo + (1.0 - Pm.crestLo) * pk) * (0.6 + 0.8 * rough) + oldv * (Pm.oldLo + (1.0 - Pm.oldLo) * pk)
 	if lift > Pm.knee:
@@ -852,7 +852,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 		h += isles * (Pm.islTop + dd)
 	if h > 0.0:
 		if dn < 0.0:
-			dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+			dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
 		h += (dn - 0.5) * 2.0 * Pm.detailAmp * WorldPlanet._ss(h / Pm.detailRamp)
 	S.volc = 1.0 if volc > 1.0 else volc
 	S.lx = px

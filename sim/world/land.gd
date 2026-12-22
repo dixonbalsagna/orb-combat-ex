@@ -203,7 +203,7 @@ static func _load() -> void:
 static func polarWob(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
 	if not _loaded:
 		_load()
-	return (WorldPlanet._fbm(P.R, px, py, pz, K_PO_SCALE, K_PO_OCT, P.seed + K_PO_SEED) - 0.5) * 2.0 * K_PO_AMP
+	return (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_PO_SCALE, K_PO_OCT, P.seed + K_PO_SEED) - 0.5) * 2.0 * K_PO_AMP
 
 
 ## The plates of a planet: made once, kept on the planet. Best-candidate centres (each the farthest from the ones before out of `tries` draws), a drift of at least speedMin along the ground.
@@ -306,7 +306,7 @@ static func _edge(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> voi
 		elif d > b2:
 			b2 = d
 			i2 = i
-	var wob: float = (WorldPlanet._fbm(P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
+	var wob: float = (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
 	_eEdge = (b1 - b2) + wob
 	var tx: float = pl.cx[i2] - pl.cx[i1]
 	var ty: float = pl.cy[i2] - pl.cy[i1]
@@ -406,7 +406,7 @@ static func _terms(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> vo
 			if di - dk > cut + K_WOB_AMP:
 				continue
 			if wob > 1.0e8:
-				wob = (WorldPlanet._fbm(P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
+				wob = (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
 			var e: float = (di - dk) + wob
 			if absf(e) > cut:
 				continue
@@ -439,7 +439,7 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
 	var R: float = P.R
 	var s0: int = P.seed
 	if _rA > 0.0:
-		var ridged: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, K_R_SCALE, K_R_OCT, s0 + K_R_SEED) - 1.0)
+		var ridged: float = 1.0 - absf(2.0 * WorldPlanet._fbm(P.nm, R, px, py, pz, K_R_SCALE, K_R_OCT, s0 + K_R_SEED) - 1.0)
 		var wl: float = K_R_SEA + (1.0 - K_R_SEA) * _ss((h + 600.0) / 900.0)   # on land and shallows a whole range, over the deep sea only the share `sea` of it (island arcs, not new continents)
 		h += K_R_AMP * _rA * (K_R_LO + (1.0 - K_R_LO) * ridged) * wl
 	if _rB > 0.0:
@@ -448,11 +448,11 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
 	# the shoreline
 	var w: float = _bump(h, K_C_BAND)
 	if w > 0.0:
-		h += w * ((WorldPlanet._fbm(R, px, py, pz, K_C_SA, K_C_OA, s0 + K_C_SEED) - 0.5) * 2.0 * K_C_AA + (WorldPlanet._fbm(R, px, py, pz, K_C_SB, K_C_OB, s0 + K_C_SEED + 17) - 0.5) * 2.0 * K_C_AB)
+		h += w * ((WorldPlanet._fbm(P.nm, R, px, py, pz, K_C_SA, K_C_OA, s0 + K_C_SEED) - 0.5) * 2.0 * K_C_AA + (WorldPlanet._fbm(P.nm, R, px, py, pz, K_C_SB, K_C_OB, s0 + K_C_SEED + 17) - 0.5) * 2.0 * K_C_AB)
 	# plateaus and canyons on high dry ground
 	var fadeIn: float = _ss((h - K_P_ABOVE) / K_P_FADE)
 	if fadeIn > 0.0:
-		var m: float = WorldPlanet._fbm(R, px, py, pz, K_P_MSCALE, K_P_MOCT, s0 + K_P_MSEED)
+		var m: float = WorldPlanet._fbm(P.nm, R, px, py, pz, K_P_MSCALE, K_P_MOCT, s0 + K_P_MSEED)
 		var s: float = _ss((m - K_P_MLO) / (K_P_MHI - K_P_MLO)) * fadeIn
 		if s > 0.0:
 			var t: float = h / K_P_STEP
@@ -461,6 +461,6 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
 			h += ((f + u) * K_P_STEP - h) * K_P_MIX * s
 			var cfade: float = _ss((h - K_K_ABOVE) / K_P_FADE)
 			if cfade > 0.0:
-				var c: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, K_K_SCALE, K_K_OCT, s0 + K_K_SEED) - 1.0)
+				var c: float = 1.0 - absf(2.0 * WorldPlanet._fbm(P.nm, R, px, py, pz, K_K_SCALE, K_K_OCT, s0 + K_K_SEED) - 1.0)
 				h -= K_K_DEPTH * _ss((c - K_K_EDGE) / (1.0 - K_K_EDGE)) * s * cfade
 	return h

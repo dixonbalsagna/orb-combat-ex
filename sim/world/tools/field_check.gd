@@ -73,9 +73,9 @@ func _init() -> void:
 		var b: int = P2.outB
 		var c: Dictionary = P2.c
 		if b >= WorldPlanet.BIO_PLAINS and b <= WorldPlanet.BIO_MOUNTAINS:
-			h += (WorldPlanet._fbm(P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+			h += (WorldPlanet._fbm(P2.nm, P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp
 		elif b == WorldPlanet.BIO_ICE_SHEET and h > 100.0:
-			h += (WorldPlanet._fbm(P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+			h += (WorldPlanet._fbm(P2.nm, P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
 		WorldClimate.useGen(3)
 		var idx: int = WorldField.ensure(F, face, i, j)
 		WorldClimate.useGen(2)

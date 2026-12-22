@@ -1,0 +1,714 @@
+diff --git a/sim/world/climate.gd b/sim/world/climate.gd
+index 3690e0034..4b46450ef 100644
+--- a/sim/world/climate.gd
++++ b/sim/world/climate.gd
+@@ -442,14 +442,14 @@ static func _climTM(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: f
+ 	if not _loaded:
+ 		_load()
+ 	# the latitude wobbles by up to jit (a slow noise), so the belts of climate are wavy and not ruled lines
+-	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
++	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
+ 	var cl: float = sqrt(maxf(0.0, 1.0 - yj * yj))
+ 	var T: float = _kEq * WorldPure.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
+-	T += (WorldPlanet._fbm(P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
++	T += (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
+ 	var G: Grid = gridOf(P)
+ 	var M: float = _kWBand * bandWet(yj) + _kWAdv * advAt(G, px, py, pz)
+ 	M += _kBias
+-	M += (WorldPlanet._fbm(P.R, px, py, pz, _kMScale, _kMOct, P.seed + _kMSeed) - 0.5) * 2.0 * _kWNoise
++	M += (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kMScale, _kMOct, P.seed + _kMSeed) - 0.5) * 2.0 * _kWNoise
+ 	_cT = T
+ 	_cM = SimMathx.jclamp(M, 0.0, 1.0)
+ 
+@@ -476,7 +476,7 @@ static func plain(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 		fine = F_VOLCANIC
+ 	elif h > above:
+ 		fine = F_MOUNTAINS
+-	elif not onB and h >= _kVHMin * ls and WorldPlanet._fbm(P.R, px, py, pz, _kVScale, _kVOct, P.seed + _kVSeed) > _kVAbove:
++	elif not onB and h >= _kVHMin * ls and WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kVScale, _kVOct, P.seed + _kVSeed) > _kVAbove:
+ 		fine = F_VOLCANIC
+ 	elif h >= (_kHighB if onB else _kHighH) * ls:
+ 		fine = F_HIGHLAND
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index 83ad35995..a7e975e31 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -254,9 +254,9 @@ static func _read(F: Field, d: Array) -> void:
+ 	var bb: int = P.outB
+ 	var c: Dictionary = P.c
+ 	if bb >= WorldPlanet.BIO_PLAINS and bb <= WorldPlanet.BIO_MOUNTAINS:
+-		hh += (WorldPlanet._fbm(P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
++		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+ 	elif bb == WorldPlanet.BIO_ICE_SHEET and hh > 100.0:
+-		hh += (WorldPlanet._fbm(P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
++		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+ 	_vh = WorldPlanetSize.reliefClamp(hh)   # the detail above is added after the relief cap: never over it
+ 	_vb = bb
+ 	_vf = P.outF if P.outF >= 0 else bb
+diff --git a/sim/world/land.gd b/sim/world/land.gd
+index 2e14c919d..ac759aa8e 100644
+--- a/sim/world/land.gd
++++ b/sim/world/land.gd
+@@ -203,7 +203,7 @@ static func _load() -> void:
+ static func polarWob(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
+ 	if not _loaded:
+ 		_load()
+-	return (WorldPlanet._fbm(P.R, px, py, pz, K_PO_SCALE, K_PO_OCT, P.seed + K_PO_SEED) - 0.5) * 2.0 * K_PO_AMP
++	return (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_PO_SCALE, K_PO_OCT, P.seed + K_PO_SEED) - 0.5) * 2.0 * K_PO_AMP
+ 
+ 
+ ## The plates of a planet: made once, kept on the planet. Best-candidate centres (each the farthest from the ones before out of `tries` draws), a drift of at least speedMin along the ground.
+@@ -306,7 +306,7 @@ static func _edge(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> voi
+ 		elif d > b2:
+ 			b2 = d
+ 			i2 = i
+-	var wob: float = (WorldPlanet._fbm(P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
++	var wob: float = (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
+ 	_eEdge = (b1 - b2) + wob
+ 	var tx: float = pl.cx[i2] - pl.cx[i1]
+ 	var ty: float = pl.cy[i2] - pl.cy[i1]
+@@ -406,7 +406,7 @@ static func _terms(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> vo
+ 			if di - dk > cut + K_WOB_AMP:
+ 				continue
+ 			if wob > 1.0e8:
+-				wob = (WorldPlanet._fbm(P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
++				wob = (WorldPlanet._fbm(P.nm, P.R, px, py, pz, K_WOB_SCALE, K_WOB_OCT, P.seed + K_WOB_SEED) - 0.5) * 2.0 * K_WOB_AMP
+ 			var e: float = (di - dk) + wob
+ 			if absf(e) > cut:
+ 				continue
+@@ -439,7 +439,7 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 	var R: float = P.R
+ 	var s0: int = P.seed
+ 	if _rA > 0.0:
+-		var ridged: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, K_R_SCALE, K_R_OCT, s0 + K_R_SEED) - 1.0)
++		var ridged: float = 1.0 - absf(2.0 * WorldPlanet._fbm(P.nm, R, px, py, pz, K_R_SCALE, K_R_OCT, s0 + K_R_SEED) - 1.0)
+ 		var wl: float = K_R_SEA + (1.0 - K_R_SEA) * _ss((h + 600.0) / 900.0)   # on land and shallows a whole range, over the deep sea only the share `sea` of it (island arcs, not new continents)
+ 		h += K_R_AMP * _rA * (K_R_LO + (1.0 - K_R_LO) * ridged) * wl
+ 	if _rB > 0.0:
+@@ -448,11 +448,11 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 	# the shoreline
+ 	var w: float = _bump(h, K_C_BAND)
+ 	if w > 0.0:
+-		h += w * ((WorldPlanet._fbm(R, px, py, pz, K_C_SA, K_C_OA, s0 + K_C_SEED) - 0.5) * 2.0 * K_C_AA + (WorldPlanet._fbm(R, px, py, pz, K_C_SB, K_C_OB, s0 + K_C_SEED + 17) - 0.5) * 2.0 * K_C_AB)
++		h += w * ((WorldPlanet._fbm(P.nm, R, px, py, pz, K_C_SA, K_C_OA, s0 + K_C_SEED) - 0.5) * 2.0 * K_C_AA + (WorldPlanet._fbm(P.nm, R, px, py, pz, K_C_SB, K_C_OB, s0 + K_C_SEED + 17) - 0.5) * 2.0 * K_C_AB)
+ 	# plateaus and canyons on high dry ground
+ 	var fadeIn: float = _ss((h - K_P_ABOVE) / K_P_FADE)
+ 	if fadeIn > 0.0:
+-		var m: float = WorldPlanet._fbm(R, px, py, pz, K_P_MSCALE, K_P_MOCT, s0 + K_P_MSEED)
++		var m: float = WorldPlanet._fbm(P.nm, R, px, py, pz, K_P_MSCALE, K_P_MOCT, s0 + K_P_MSEED)
+ 		var s: float = _ss((m - K_P_MLO) / (K_P_MHI - K_P_MLO)) * fadeIn
+ 		if s > 0.0:
+ 			var t: float = h / K_P_STEP
+@@ -461,6 +461,6 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 			h += ((f + u) * K_P_STEP - h) * K_P_MIX * s
+ 			var cfade: float = _ss((h - K_K_ABOVE) / K_P_FADE)
+ 			if cfade > 0.0:
+-				var c: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, K_K_SCALE, K_K_OCT, s0 + K_K_SEED) - 1.0)
++				var c: float = 1.0 - absf(2.0 * WorldPlanet._fbm(P.nm, R, px, py, pz, K_K_SCALE, K_K_OCT, s0 + K_K_SEED) - 1.0)
+ 				h -= K_K_DEPTH * _ss((c - K_K_EDGE) / (1.0 - K_K_EDGE)) * s * cfade
+ 	return h
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 666623d39..876de50ea 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -197,7 +197,9 @@ static func _vcFill(slot: int, ix: int, iy: int, iz: int, s: int) -> void:
+ 	_vcKey[kb + 2] = iz
+ 
+ 
+-static func _vn(x: float, y: float, z: float, s: int) -> float:
++static func _vn(M: NoiseMemo, x: float, y: float, z: float, s: int) -> float:
++	if M != null:
++		return _vnM(M, x, y, z, s)
+ 	var fx: float = floor(x)
+ 	var fy: float = floor(y)
+ 	var fz: float = floor(z)
+@@ -238,9 +240,19 @@ static func _vn(x: float, y: float, z: float, s: int) -> float:
+ static var _octOff: int = 0
+ 
+ 
++## farField's coarse read leaves octaves out through the planet's own memo when it has one, else through _octOff.
++static func _setOff(P, v: int) -> void:
++	if P.nm != null:
++		P.nm.off = v
++	else:
++		_octOff = v
++
++
+ ## Octaves of _vn at the planet's scale, normalised to [0, 1). _vn is written out inside the octave loop (the same arithmetic in the same order, so the same bits): a call an octave and a dictionary read a call were
+ ## a third of the cost of a column of the ring (window 20).
+-static func _fbm(R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
++static func _fbm(M: NoiseMemo, R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
++	if M != null:
++		return _fbmM(M, R, px, py, pz, scale, oct, s)
+ 	var sum: float = 0.0
+ 	var amp: float = 0.5
+ 	var tot: float = 0.0
+@@ -287,6 +299,144 @@ static func _fbm(R: float, px: float, py: float, pz: float, scale: float, oct: i
+ 	return sum / tot
+ 
+ 
++class NoiseMemo extends RefCounted:
++	var slot: Dictionary = {}
++	var key := PackedInt64Array()    # ix, iy, iz of each slot's cell
++	var val := PackedFloat64Array()  # its 8 corners: c000 c100 c010 c110 c001 c101 c011 c111
++	var off: int = 0                 # octaves left out of every _fbm read through it: farField's coarse read only (set and reset inside it); 0 everywhere else
++
++
++## The memo object is for a build on a worker thread (Planet.nm set): the same reads through arrays of its own, so no static is written. A planet with no memo (nm null, the main thread's) reads through the statics above, as always.
++static func _vcNewM(M: NoiseMemo, s: int) -> int:
++	if M.slot.size() >= 4096:
++		M.slot.clear()
++		M.key.resize(0)
++		M.val.resize(0)
++	var slot: int = M.slot.size()
++	M.slot[s] = slot
++	M.key.resize((slot + 1) * 3)
++	M.val.resize((slot + 1) * 8)
++	M.key[slot * 3] = -4611686018427387904   # no cell yet
++	return slot
++
++
++## The 8 corner values of the cell (ix, iy, iz): _lat of each corner, the hash of the shared prefixes done once (14 hashes, not 24).
++static func _vcFillM(M: NoiseMemo, slot: int, ix: int, iy: int, iz: int, s: int) -> void:
++	var mx0: int = ix & MASK
++	var mx1: int = (ix + 1) & MASK
++	var my0: int = iy & MASK
++	var my1: int = (iy + 1) & MASK
++	var mz0: int = iz & MASK
++	var mz1: int = (iz + 1) & MASK
++	var a0: int = _fm(s ^ mx0)
++	var a1: int = _fm(s ^ mx1)
++	var b00: int = _fm(a0 ^ my0)
++	var b10: int = _fm(a1 ^ my0)
++	var b01: int = _fm(a0 ^ my1)
++	var b11: int = _fm(a1 ^ my1)
++	var vb: int = slot * 8
++	M.val[vb] = float(_fm(b00 ^ mz0)) / 4294967296.0
++	M.val[vb + 1] = float(_fm(b10 ^ mz0)) / 4294967296.0
++	M.val[vb + 2] = float(_fm(b01 ^ mz0)) / 4294967296.0
++	M.val[vb + 3] = float(_fm(b11 ^ mz0)) / 4294967296.0
++	M.val[vb + 4] = float(_fm(b00 ^ mz1)) / 4294967296.0
++	M.val[vb + 5] = float(_fm(b10 ^ mz1)) / 4294967296.0
++	M.val[vb + 6] = float(_fm(b01 ^ mz1)) / 4294967296.0
++	M.val[vb + 7] = float(_fm(b11 ^ mz1)) / 4294967296.0
++	var kb: int = slot * 3
++	M.key[kb] = ix
++	M.key[kb + 1] = iy
++	M.key[kb + 2] = iz
++
++
++static func _vnM(M: NoiseMemo, x: float, y: float, z: float, s: int) -> float:
++	var fx: float = floor(x)
++	var fy: float = floor(y)
++	var fz: float = floor(z)
++	var ix: int = int(fx)
++	var iy: int = int(fy)
++	var iz: int = int(fz)
++	var tx: float = x - fx
++	var ty: float = y - fy
++	var tz: float = z - fz
++	tx = tx * tx * (3.0 - 2.0 * tx)
++	ty = ty * ty * (3.0 - 2.0 * ty)
++	tz = tz * tz * (3.0 - 2.0 * tz)
++	var slot: int = M.slot.get(s, -1)
++	if slot < 0:
++		slot = _vcNewM(M, s)
++	var kb: int = slot * 3
++	if M.key[kb] != ix or M.key[kb + 1] != iy or M.key[kb + 2] != iz:
++		_vcFillM(M, slot, ix, iy, iz, s)
++	var vb: int = slot * 8
++	var c000: float = M.val[vb]
++	var c100: float = M.val[vb + 1]
++	var c010: float = M.val[vb + 2]
++	var c110: float = M.val[vb + 3]
++	var c001: float = M.val[vb + 4]
++	var c101: float = M.val[vb + 5]
++	var c011: float = M.val[vb + 6]
++	var c111: float = M.val[vb + 7]
++	var a: float = c000 + (c100 - c000) * tx
++	var b: float = c010 + (c110 - c010) * tx
++	var c: float = c001 + (c101 - c001) * tx
++	var d: float = c011 + (c111 - c011) * tx
++	var e: float = a + (b - a) * ty
++	var f: float = c + (d - c) * ty
++	return e + (f - e) * tz
++
++
++
++
++## Octaves of _vn at the planet's scale, normalised to [0, 1). _vn is written out inside the octave loop (the same arithmetic in the same order, so the same bits): a call an octave and a dictionary read a call were
++## a third of the cost of a column of the ring (window 20).
++static func _fbmM(M: NoiseMemo, R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
++	var sum: float = 0.0
++	var amp: float = 0.5
++	var tot: float = 0.0
++	var k: float = R / scale
++	var slots: Dictionary = M.slot
++	for o in range(maxi(1, oct - M.off)):
++		var x: float = px * k
++		var y: float = py * k
++		var z: float = pz * k
++		var fx: float = floor(x)
++		var fy: float = floor(y)
++		var fz: float = floor(z)
++		var ix: int = int(fx)
++		var iy: int = int(fy)
++		var iz: int = int(fz)
++		var tx: float = x - fx
++		var ty: float = y - fy
++		var tz: float = z - fz
++		tx = tx * tx * (3.0 - 2.0 * tx)
++		ty = ty * ty * (3.0 - 2.0 * ty)
++		tz = tz * tz * (3.0 - 2.0 * tz)
++		var sd: int = s + o * 101
++		var slot: int = slots.get(sd, -1)
++		if slot < 0:
++			slot = _vcNewM(M, sd)
++		var kb: int = slot * 3
++		if M.key[kb] != ix or M.key[kb + 1] != iy or M.key[kb + 2] != iz:
++			_vcFillM(M, slot, ix, iy, iz, sd)
++		var vb: int = slot * 8
++		var c000: float = M.val[vb]
++		var a: float = c000 + (M.val[vb + 1] - c000) * tx
++		var c010: float = M.val[vb + 2]
++		var b: float = c010 + (M.val[vb + 3] - c010) * tx
++		var c001: float = M.val[vb + 4]
++		var c: float = c001 + (M.val[vb + 5] - c001) * tx
++		var c011: float = M.val[vb + 6]
++		var d: float = c011 + (M.val[vb + 7] - c011) * tx
++		var e: float = a + (b - a) * ty
++		var f: float = c + (d - c) * ty
++		sum += amp * (e + (f - e) * tz)
++		tot += amp
++		amp *= 0.5
++		k *= 2.0
++	return sum / tot
++
++
+ static func _ss(a: float) -> float:
+ 	var t: float = a
+ 	if t < 0.0:
+@@ -318,6 +468,7 @@ class Planet extends RefCounted:
+ 	var outH: float = 0.0
+ 	var outB: int = 0
+ 	var outF: int = -1                       # gen 2: the fine biome of the last surfAt (WorldClimate.F_*); -1 where the stored biome is the fine one (sea, ice, a dome)
++	var nm: NoiseMemo = null   # null: reads go through the statics (the main thread's); a build on a worker sets a memo of its own
+ 	var gen: int = 1                         # the generation this planet is made by (WorldClimate.genNow)
+ 	var grid = null                          # gen 2: the climate grid (WorldClimate.Grid), made when first asked
+ 	var flow = null                          # gen 2 with rivers.json on: the drainage of that grid (WorldRivers.Flow), made when first asked
+@@ -510,10 +661,10 @@ static func ground(P: Planet, px: float, py: float, pz: float) -> float:
+ 		return WorldPlateB.ground(P, px, py, pz)   # Research's B plates in place of everything below (window 12)
+ 	var c: Dictionary = P.c
+ 	var s: int = P.seed
+-	var e: float = (_fbm(P.R, px, py, pz, c.contScale, int(c.contOct), s) - 0.5) * 2.0
++	var e: float = (_fbm(P.nm, P.R, px, py, pz, c.contScale, int(c.contOct), s) - 0.5) * 2.0
+ 	var h: float = (e + c.seaShift) * c.hMul
+ 	if e > c.rangeFrom:
+-		var m: float = _fbm(P.R, px, py, pz, c.reliefScale, int(c.reliefOct), s + int(c.sRelief))
++		var m: float = _fbm(P.nm, P.R, px, py, pz, c.reliefScale, int(c.reliefOct), s + int(c.sRelief))
+ 		if P.gen >= 2:
+ 			h += (e - c.rangeFrom) * c.rangeMul * (c.reliefBase + m) * WorldLand.keep()   # gen 2: the plates build the ranges, the stored blobs are weaker
+ 		else:
+@@ -532,8 +683,8 @@ static func _plainBiome(P: Planet, px: float, py: float, pz: float, h: float) ->
+ 	if h > c.mountainAbove * WorldPlanetSize.linesScaleFor(P):
+ 		return BIO_MOUNTAINS
+ 	var s: int = P.seed
+-	var w: float = _fbm(P.R, px, py, pz, c.wetScale, int(c.wetOct), s + int(c.sWet))
+-	var t: float = 1.0 - absf(py) * c.tempLat + (_fbm(P.R, px, py, pz, c.tempScale, int(c.tempOct), s + int(c.sTemp)) - 0.5) * c.tempNoise
++	var w: float = _fbm(P.nm, P.R, px, py, pz, c.wetScale, int(c.wetOct), s + int(c.sWet))
++	var t: float = 1.0 - absf(py) * c.tempLat + (_fbm(P.nm, P.R, px, py, pz, c.tempScale, int(c.tempOct), s + int(c.sTemp)) - 0.5) * c.tempNoise
+ 	if w < c.desertWet and t > c.desertTemp:
+ 		return BIO_DESERT
+ 	if w > c.forestWet:
+@@ -558,8 +709,8 @@ static func surfAt(P: Planet, px: float, py: float, pz: float) -> void:
+ 		return
+ 	if y > 0.0:
+ 		var wN: float = _ss((y - polarY) / c.blend)
+-		var sea: float = c.seaNorth + (_fbm(P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
+-		var conc: float = (y - c.packEdgeY) / c.packWidth + (_fbm(P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), s + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++		var sea: float = c.seaNorth + (_fbm(P.nm, P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
++		var conc: float = (y - c.packEdgeY) / c.packWidth + (_fbm(P.nm, P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), s + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
+ 		if conc > c.packMin:
+ 			_worley(P, 0, px, py, pz, c.floeCell, s + int(c.sFloe))
+ 			var cc: float = conc
+@@ -586,21 +737,21 @@ static func surfAt(P: Planet, px: float, py: float, pz: float) -> void:
+ 		return
+ 	var ys: float = -y
+ 	var wS: float = _ss((ys - polarY) / c.blend)
+-	var seaS: float = c.seaSouth + (_fbm(P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
+-	var m: float = (ys - c.southMaskY) / c.southWidth + (_fbm(P.R, px, py, pz, c.southMaskScale, int(c.southMaskOct), s + int(c.sSouthMask)) - 0.5) * c.southMaskAmp
++	var seaS: float = c.seaSouth + (_fbm(P.nm, P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
++	var m: float = (ys - c.southMaskY) / c.southWidth + (_fbm(P.nm, P.R, px, py, pz, c.southMaskScale, int(c.southMaskOct), s + int(c.sSouthMask)) - 0.5) * c.southMaskAmp
+ 	if m > 0.0:
+ 		var mm: float = m if m < c.domeMax else c.domeMax
+-		var h: float = c.domeBase + mm * c.domeMul + (_fbm(P.R, px, py, pz, c.domeReliefScale, int(c.domeReliefOct), s + int(c.sSouthRelief)) - 0.5) * c.domeReliefAmp
++		var h: float = c.domeBase + mm * c.domeMul + (_fbm(P.nm, P.R, px, py, pz, c.domeReliefScale, int(c.domeReliefOct), s + int(c.sSouthRelief)) - 0.5) * c.domeReliefAmp
+ 		if h < c.shelfH:
+ 			h = c.shelfH   # the continent never dips below the shelf it stands on
+ 		h = WorldPlanetSize.reliefCap(h)
+ 		P.outH = h
+ 		P.outB = BIO_ICE_SHEET
+-		if h > c.rockHeight * WorldPlanetSize.linesScaleFor(P) and _fbm(P.R, px, py, pz, c.rockScale, int(c.rockOct), s + int(c.sRock)) > c.rockNoise:
++		if h > c.rockHeight * WorldPlanetSize.linesScaleFor(P) and _fbm(P.nm, P.R, px, py, pz, c.rockScale, int(c.rockOct), s + int(c.sRock)) > c.rockNoise:
+ 			P.outB = BIO_MOUNTAINS
+ 		return
+ 	if m > c.shelfFrom:
+-		P.outH = c.shelfH + (_fbm(P.R, px, py, pz, c.shelfNoiseScale, int(c.shelfNoiseOct), s + int(c.sShelf)) - 0.5) * c.shelfNoiseAmp
++		P.outH = c.shelfH + (_fbm(P.nm, P.R, px, py, pz, c.shelfNoiseScale, int(c.shelfNoiseOct), s + int(c.sShelf)) - 0.5) * c.shelfNoiseAmp
+ 		P.outB = BIO_ICE_SHEET
+ 		return
+ 	if m > c.southBergFrom:
+@@ -1178,10 +1329,10 @@ static func readColumns(P: Planet, S: Slice, i0: int, i1: int) -> void:
+ 			continue
+ 		var done: bool = false
+ 		if fast:
+-			var e: float = (_fbm(R, qx, qy, qz, contScale, contOct, sd0) - 0.5) * 2.0
++			var e: float = (_fbm(P.nm, R, qx, qy, qz, contScale, contOct, sd0) - 0.5) * 2.0
+ 			var g: float = (e + seaShift) * hMul
+ 			if e > rangeFrom:
+-				var m: float = _fbm(R, qx, qy, qz, reliefScale, reliefOct, sd0 + sRelief)
++				var m: float = _fbm(P.nm, R, qx, qy, qz, reliefScale, reliefOct, sd0 + sRelief)
+ 				g += (e - rangeFrom) * rangeMul * (reliefBase + m) * keepV
+ 			g = WorldLand.shape(P, qx, qy, qz, g)
+ 			if absf(qy) < polarY0 + WorldLand.polarWob(P, qx, qy, qz):
+@@ -1195,9 +1346,9 @@ static func readColumns(P: Planet, S: Slice, i0: int, i1: int) -> void:
+ 		var h: float = P.outH
+ 		var b: int = P.outB
+ 		if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-			h += (_fbm(R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp
++			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp
+ 		elif b == BIO_ICE_SHEET and h > 100.0:
+-			h += (_fbm(R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp * detailSheet
++			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp * detailSheet
+ 		S.heights[i] = WorldPlanetSize.reliefClamp(h)   # the detail above is added after the cap: never over it
+ 		S.biomes[i] = b
+ 		if fine2:
+@@ -1419,9 +1570,9 @@ static func farColumn(P: Planet, ring: Dictionary, i: int, z: float) -> Array:
+ 	var h: float = P.outH
+ 	var b: int = P.outB
+ 	if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-		h += (_fbm(P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
++		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+ 	elif b == BIO_ICE_SHEET and h > 100.0:
+-		h += (_fbm(P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
++		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+ 	return [h, b]
+ 
+ 
+@@ -1472,7 +1623,7 @@ static func farField(P: Planet, ring: Dictionary, c0: int, ncols: int, stride: i
+ 			co = SimDetMath.cos(a)
+ 			si = SimDetMath.sin(a)
+ 		var detail: bool = absf(z) <= coarseFrom
+-		_octOff = 0 if detail else 1
++		_setOff(P, 0 if detail else 1)
+ 		for ci in range(ncols):
+ 			var qx: float = px[ci]
+ 			var qy: float = py[ci]
+@@ -1491,12 +1642,12 @@ static func farField(P: Planet, ring: Dictionary, c0: int, ncols: int, stride: i
+ 			var b: int = P.outB
+ 			if detail:
+ 				if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-					h += (_fbm(P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp
++					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp
+ 				elif b == BIO_ICE_SHEET and h > 100.0:
+-					h += (_fbm(P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp * c.detailSheet
++					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp * c.detailSheet
+ 			hs[di * ncols + ci] = h
+ 			bs[di * ncols + ci] = b
+-	_octOff = 0
++	_setOff(P, 0)
+ 	return {"h": hs, "b": bs}
+ 
+ 
+diff --git a/sim/world/plateb.gd b/sim/world/plateb.gd
+index c40bf0bf2..370f33bda 100644
+--- a/sim/world/plateb.gd
++++ b/sim/world/plateb.gd
+@@ -257,19 +257,19 @@ static func stateOf(P: WorldPlanet.Planet) -> State:
+ 		return P.platesB
+ 	if not _loaded:
+ 		_load()
+-	var S: State = _make(P.seed, P.R)
++	var S: State = _make(P.seed, P.R, P.nm)
+ 	P.platesB = S
+ 	return S
+ 
+ 
+-static func _make(seed: int, R: float) -> State:
+-	var ctx: Dictionary = _makeBegin(seed, R)
++static func _make(seed: int, R: float, nm: WorldPlanet.NoiseMemo) -> State:
++	var ctx: Dictionary = _makeBegin(seed, R, nm)
+ 	_makeArea(ctx, 1 << 40)
+ 	return _makeEnd(ctx)
+ 
+ 
+ ## The plates' cells and drifts (under a millisecond): the state the area sample and the end go on from.
+-static func _makeBegin(seed: int, R: float) -> Dictionary:
++static func _makeBegin(seed: int, R: float, nm: WorldPlanet.NoiseMemo) -> Dictionary:
+ 	var Pm: Prm = K
+ 	var nc: int = Pm.cells
+ 	var c: Array = []
+@@ -298,7 +298,7 @@ static func _makeBegin(seed: int, R: float) -> Dictionary:
+ 		area.append(0.0)
+ 	var under: Array = []
+ 	var cn: Array = []
+-	return {"seed": seed, "R": R, "c": c, "plate": plate, "pw": pw, "area": area, "under": under, "cn": cn, "k": 0}
++	return {"seed": seed, "R": R, "nm": nm, "c": c, "plate": plate, "pw": pw, "area": area, "under": under, "cn": cn, "k": 0}
+ 
+ 
+ ## Up to n more of the area sample's points (a point is about 20 us: 39 of the make's 46 ms are its 2,000); true when all are read.
+@@ -318,7 +318,7 @@ static func _makeArea(ctx: Dictionary, n: int) -> bool:
+ 		var pi: int = plate[_nearest(c, 0, nc, p)]
+ 		area[pi] += 1.0 / float(Pm.areaPts)
+ 		under.append(pi)
+-		cn.append((WorldPlanet._fbm(R, p[0], p[1], p[2], Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0)
++		cn.append((WorldPlanet._fbm(ctx.nm, R, p[0], p[1], p[2], Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0)
+ 	ctx.k = last
+ 	return last >= Pm.areaPts
+ 
+@@ -464,7 +464,7 @@ static func step(P: WorldPlanet.Planet, units: int) -> bool:
+ 	var left: int = units
+ 	var ctx = P.platesBJob
+ 	if ctx == null:
+-		ctx = _makeBegin(P.seed, P.R)
++		ctx = _makeBegin(P.seed, P.R, P.nm)
+ 		P.platesBJob = ctx
+ 		left -= 30
+ 	if not _makeArea(ctx, maxi(1, left)):
+@@ -484,13 +484,13 @@ static func _frac(v: float) -> float:
+ 
+ 
+ ## Ridged noise built octave by octave (Research's `ridged`).
+-static func _ridged(R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
++static func _ridged(M: WorldPlanet.NoiseMemo, R: float, px: float, py: float, pz: float, scale: float, oct: int, s: int) -> float:
+ 	var sum: float = 0.0
+ 	var amp: float = 0.5
+ 	var tot: float = 0.0
+ 	var sc: float = scale
+ 	for o in range(oct):
+-		var r: float = 1.0 - absf(2.0 * WorldPlanet._fbm(R, px, py, pz, sc, 1, s + o * 101) - 1.0)
++		var r: float = 1.0 - absf(2.0 * WorldPlanet._fbm(M, R, px, py, pz, sc, 1, s + o * 101) - 1.0)
+ 		sum += amp * r * r
+ 		tot += amp
+ 		amp *= 0.5
+@@ -559,9 +559,9 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var R: float = P.R
+ 	var seed: int = S.seed
+ 	var n: int = S.cells
+-	var qx0: float = px + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp) - 0.5) * 2.0
+-	var qy0: float = py + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 17) - 0.5) * 2.0
+-	var qz0: float = pz + Pm.warpAmp * (WorldPlanet._fbm(R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 31) - 0.5) * 2.0
++	var qx0: float = px + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp) - 0.5) * 2.0
++	var qy0: float = py + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 17) - 0.5) * 2.0
++	var qz0: float = pz + Pm.warpAmp * (WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.warpScale, Pm.warpOct, seed + Pm.sWarp + 31) - 0.5) * 2.0
+ 	var ql: float = sqrt(qx0 * qx0 + qy0 * qy0 + qz0 * qz0)
+ 	var qx: float = qx0 / ql
+ 	var qy: float = qy0 / ql
+@@ -618,7 +618,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var sF: float = WorldPlanet._ss((-yy - Pm.southFade) / Pm.southFadeW)
+ 	var polar: float = nF * (1.0 - Pm.southCut * sF)
+ 	var polarD: float = nF * (1.0 - sF)
+-	var rel: float = WorldPlanet._fbm(R, px, py, pz, Pm.interiorScale, Pm.interiorOct, seed + Pm.sInterior)
++	var rel: float = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.interiorScale, Pm.interiorOct, seed + Pm.sInterior)
+ 	# crust: one noise, the plates' biases blended near their shared edges over a width that swells and narrows with the relief
+ 	var bl: float = Pm.blendW * (1.0 + (rel - 0.5) * 2.0 * Pm.blendWig)
+ 	var bw: float = 0.0
+@@ -629,8 +629,8 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			var g: float = WorldPlanet._ss(1.0 - e / bl)
+ 			bw += g
+ 			bs += S.bf[i] * g
+-	var noise: float = (WorldPlanet._fbm(R, qx, qy, qz, Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0 + S.lift
+-	var coastN: float = WorldPlanet._fbm(R, px, py, pz, Pm.coastScale, 2, seed + Pm.sCrust + 9)
++	var noise: float = (WorldPlanet._fbm(P.nm, R, qx, qy, qz, Pm.crustScale, Pm.crustOct, seed + Pm.sCrust) - 0.5) * 2.0 + S.lift
++	var coastN: float = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.coastScale, 2, seed + Pm.sCrust + 9)
+ 	noise += (coastN - 0.5) * Pm.coastAmp
+ 	var crust: float = noise + bs / bw
+ 	var sw: float = Pm.shelfW * (1.0 + Pm.southShelf * sF)
+@@ -639,7 +639,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var oldv: float = 0.0
+ 	h += land * (rel - 0.38) * Pm.interiorH + (1.0 - land) * (rel - 0.5) * 2.0 * Pm.abyssH
+ 	if land > 0.0 and rel > Pm.oldRel:
+-		var t: float = (2.0 * WorldPlanet._fbm(R, (qx - 4.0 * qy + 8.0 * qz) / 9.0, (8.0 * qx + 4.0 * qy + qz) / 9.0, (-4.0 * qx + 7.0 * qy + 4.0 * qz) / 9.0, Pm.oldScale, Pm.oldOct, seed + Pm.sOld) - 1.0) / Pm.oldW
++		var t: float = (2.0 * WorldPlanet._fbm(P.nm, R, (qx - 4.0 * qy + 8.0 * qz) / 9.0, (8.0 * qx + 4.0 * qy + qz) / 9.0, (-4.0 * qx + 7.0 * qy + 4.0 * qz) / 9.0, Pm.oldScale, Pm.oldOct, seed + Pm.sOld) - 1.0) / Pm.oldW
+ 		var u: float = t * t
+ 		var old: float = 1.0 - u if u < 1.0 else 0.0
+ 		oldv = land * old * old * Pm.oldH * WorldPlanet._ss((rel - Pm.oldRel) / Pm.oldRelW) * polar
+@@ -732,7 +732,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			var o2: float = _strength(S, (k + 2) % 3)
+ 			var weak: float = WorldPlanet._ss(0.5 + ((o1 if o1 < o2 else o2) - _strength(S, k)) / Pm.domW)
+ 			if along < 0.0:
+-				along = WorldPlanet._fbm(R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
++				along = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
+ 			var reach: float = Pm.capThrough + (Pm.capShort - Pm.capThrough) * weak + (along - 0.5) * 2.0 * Pm.capJit - Pm.capRound * wr * x * x
+ 			g = WorldPlanet._ss((s + reach) / Pm.capW)
+ 		var gate: float = (1.0 - hold[kc] * (1.0 - g)) * hold[ka] * hold[kb]
+@@ -742,7 +742,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 		var tA: float = WorldPlanet._ss(0.5 + (noise + S.bias[a]) / Pm.typeW)
+ 		var tB: float = WorldPlanet._ss(0.5 + (noise + S.bias[b]) / Pm.typeW)
+ 		if along < 0.0:
+-			along = WorldPlanet._fbm(R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
++			along = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
+ 		if ready[k] == 0:
+ 			cv[k] = _closing(S, a, b, qx, qy, qz)
+ 			ready[k] = 1
+@@ -775,7 +775,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 						sa = _sAlong(S, a, b, qx, qy, qz)
+ 						sDone = true
+ 					if dn < 0.0:
+-						dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
++						dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+ 					var isl: float = WorldPlanet._ss(2.0 * kk) * w * sea * _beads(S, a, b, sa, x, xa, wr, dn)
+ 					isles += isl
+ 					volc += isl
+@@ -830,17 +830,17 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			if dd2 < rr * rr:
+ 				var d: float = sqrt(dd2 if dd2 > 0.0 else 0.0)
+ 				if dn < 0.0:
+-					dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
++					dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+ 				var v: float = HT[o + 3] * WorldPlanet._ss(1.0 - d / (HT[o + 4] * (1.0 + Pm.hotShape * (dn - 0.5) * 2.0))) * (1.0 - land * 0.85) * polar
+ 				hot += v * (Pm.hotH + depth)
+ 				volc += v * HT[o + 5]
+ 	var lift: float = up + apr + crest
+ 	var rough: float = 0.5
+ 	if lift > 0.0 or volc > 0.0 or hot > 0.0:
+-		rough = WorldPlanet._fbm(R, px, py, pz, Pm.reliefScale, Pm.reliefOct, seed + Pm.sRelief)
++		rough = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.reliefScale, Pm.reliefOct, seed + Pm.sRelief)
+ 		volc *= Pm.volcGain * WorldPlanet._ss((rough - Pm.volcPatch) / Pm.volcPatchW)
+ 	if lift > 0.0 or oldv > 0.0:
+-		var peaks: float = _ridged(R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale, Pm.peakOct, seed + Pm.sRelief + 7)
++		var peaks: float = _ridged(P.nm, R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale, Pm.peakOct, seed + Pm.sRelief + 7)
+ 		var pk: float = WorldPlanet._ss((peaks - Pm.peakLo) / Pm.peakW)
+ 		lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough) + crest * (Pm.crestLo + (1.0 - Pm.crestLo) * pk) * (0.6 + 0.8 * rough) + oldv * (Pm.oldLo + (1.0 - Pm.oldLo) * pk)
+ 	if lift > Pm.knee:
+@@ -852,7 +852,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 		h += isles * (Pm.islTop + dd)
+ 	if h > 0.0:
+ 		if dn < 0.0:
+-			dn = WorldPlanet._fbm(R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
++			dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+ 		h += (dn - 0.5) * 2.0 * Pm.detailAmp * WorldPlanet._ss(h / Pm.detailRamp)
+ 	S.volc = 1.0 if volc > 1.0 else volc
+ 	S.lx = px
+diff --git a/sim/world/tools/field_check.gd b/sim/world/tools/field_check.gd
+index b9cef73e2..0f9c612f2 100644
+--- a/sim/world/tools/field_check.gd
++++ b/sim/world/tools/field_check.gd
+@@ -73,9 +73,9 @@ func _init() -> void:
+ 		var b: int = P2.outB
+ 		var c: Dictionary = P2.c
+ 		if b >= WorldPlanet.BIO_PLAINS and b <= WorldPlanet.BIO_MOUNTAINS:
+-			h += (WorldPlanet._fbm(P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp
++			h += (WorldPlanet._fbm(P2.nm, P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+ 		elif b == WorldPlanet.BIO_ICE_SHEET and h > 100.0:
+-			h += (WorldPlanet._fbm(P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
++			h += (WorldPlanet._fbm(P2.nm, P2.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P2.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+ 		WorldClimate.useGen(3)
+ 		var idx: int = WorldField.ensure(F, face, i, j)
+ 		WorldClimate.useGen(2)
+diff --git a/sim/world/tools/noise_check.gd b/sim/world/tools/noise_check.gd
+index c87830d86..b8a17925a 100644
+--- a/sim/world/tools/noise_check.gd
++++ b/sim/world/tools/noise_check.gd
+@@ -54,7 +54,7 @@ func _init() -> void:
+ 		var y: float = (rng.next() - 0.5) * span
+ 		var z: float = (rng.next() - 0.5) * span
+ 		n += 1
+-		if WorldPlanet._vn(x, y, z, s) != ref(x, y, z, s):
++		if WorldPlanet._vn(null, x, y, z, s) != ref(x, y, z, s):
+ 			bad += 1
+ 	ok(bad == 0, "random points, seeds and scales (%d points): _vn is the reference's number" % n)
+ 	# a walk, as a ring read goes: small steps along a line, then the same walk again, then backwards
+@@ -68,14 +68,14 @@ func _init() -> void:
+ 			var z: float = float(j) * 0.0093
+ 			for s in [5, 106, 207]:
+ 				n += 1
+-				if WorldPlanet._vn(x, y, z, s) != ref(x, y, z, s):
++				if WorldPlanet._vn(null, x, y, z, s) != ref(x, y, z, s):
+ 					bad += 1
+ 	ok(bad == 0, "a walk along a line, again, and back (%d reads, three seeds interleaved): the same" % n)
+ 	# more seeds than the memo holds: it starts over and stays exact
+ 	bad = 0
+ 	for s in range(5000):
+ 		var x: float = float(s) * 0.37
+-		if WorldPlanet._vn(x, 1.5, 2.5, s) != ref(x, 1.5, 2.5, s) or WorldPlanet._vn(x + 0.01, 1.5, 2.5, s) != ref(x + 0.01, 1.5, 2.5, s):
++		if WorldPlanet._vn(null, x, 1.5, 2.5, s) != ref(x, 1.5, 2.5, s) or WorldPlanet._vn(null, x + 0.01, 1.5, 2.5, s) != ref(x + 0.01, 1.5, 2.5, s):
+ 			bad += 1
+ 	ok(bad == 0, "5,000 seeds (more than the memo's slots): exact across the restart")
+ 	# the fbm built on it, against a reference fbm
+@@ -93,8 +93,43 @@ func _init() -> void:
+ 			tot += amp
+ 			amp *= 0.5
+ 			k *= 2.0
+-		if WorldPlanet._fbm(6371.0, x, y, z, 1500.0, 3, 77) != sum / tot:
++		if WorldPlanet._fbm(null, 6371.0, x, y, z, 1500.0, 3, 77) != sum / tot:
+ 			bad += 1
+ 	ok(bad == 0, "3 octaves of it (_fbm, 4000 points): the same")
++	# a build on a worker thread reads through a memo object of its own (Planet.nm): the same bits as the statics' (docs/world/thread-step-grants.md; step 2)
++	var M := WorldPlanet.NoiseMemo.new()
++	var odd: int = 0
++	var wseeds: Array = [77, 5, 191, 77, 4001]
++	for i in range(6000):   # a walk, as the ring read walks, over several seeds, and with octaves left out as farField leaves them
++		var wx: float = 0.2 + 0.0007 * float(i)
++		var wy: float = 0.4 - 0.0005 * float(i)
++		var wz: float = 0.1 + 0.001 * float(i % 700)
++		var sd: int = wseeds[i % wseeds.size()]
++		if WorldPlanet._fbm(M, 6371.0, wx, wy, wz, 900.0, 4, sd) != WorldPlanet._fbm(null, 6371.0, wx, wy, wz, 900.0, 4, sd):
++			odd += 1
++		if WorldPlanet._vn(M, wx * 90.0, wy * 90.0, wz * 90.0, sd) != WorldPlanet._vn(null, wx * 90.0, wy * 90.0, wz * 90.0, sd):
++			odd += 1
++		if i % 3 == 0:
++			M.off = 1
++			WorldPlanet._octOff = 1
++			if WorldPlanet._fbm(M, 6371.0, wx, wy, wz, 900.0, 4, sd) != WorldPlanet._fbm(null, 6371.0, wx, wy, wz, 900.0, 4, sd):
++				odd += 1
++			M.off = 0
++			WorldPlanet._octOff = 0
++	ok(odd == 0, "a memo object of its own gives the statics' bits (_fbm, _vn, octaves left out; %d differ)" % odd)
++	var before_n: int = WorldPlanet._vcSlot.size()
++	for i in range(500):
++		WorldPlanet._fbm(M, 6371.0, 0.1 * float(i), 0.2, 0.3, 700.0, 3, 9000 + i)
++	ok(WorldPlanet._vcSlot.size() == before_n, "reads through a memo object leave the statics' slots alone (%d before, %d after)" % [before_n, WorldPlanet._vcSlot.size()])
++	var ctrl: int = 0
++	var M2 := WorldPlanet.NoiseMemo.new()
++	for i in range(300):   # control: a memo whose held corners are wrong (a write that raced, or a stale cell) gives a different noise on the next read in the same cell
++		var cx: float = 0.3 + 0.01 * float(i)
++		WorldPlanet._fbm(M2, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77)
++		for kk in range(M2.val.size()):
++			M2.val[kk] = M2.val[kk] + 0.25
++		if WorldPlanet._fbm(M2, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77) != WorldPlanet._fbm(null, 6371.0, cx, 0.5, 0.5, 900.0, 3, 77):
++			ctrl += 1
++	ok(ctrl > 250, "control: a memo with a wrong corner is seen (%d of 300 differ)" % ctrl)
+ 	print("NOISE: %d check(s) failed" % fails)
+ 	end_check()
+diff --git a/sim/world/tools/ring_prof.gd b/sim/world/tools/ring_prof.gd
+index f42edc0ad..f0885cbdd 100644
+--- a/sim/world/tools/ring_prof.gd
++++ b/sim/world/tools/ring_prof.gd
+@@ -58,7 +58,7 @@ func _init() -> void:
+ 	print("  %-34s %7.1f us/col" % ["trig and the point (one pass)", float(Time.get_ticks_usec() - t0) / float(n)])
+ 	var fb := func() -> void:
+ 		for i in range(n):
+-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 6000.0, 2, 77)
++			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 6000.0, 2, 77)
+ 	timed("one fbm, 2 octaves (reference)", fb, n)
+ 	var sw: float = timed("surfAt (ground + biome)", func() -> void:
+ 		for i in range(n):
+@@ -69,7 +69,7 @@ func _init() -> void:
+ 	var cgen: Dictionary = P.c
+ 	timed("continent fbm only", func() -> void:
+ 		for i in range(n):
+-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.contScale, int(cgen.contOct), P.seed), n)
++			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.contScale, int(cgen.contOct), P.seed), n)
+ 	if gen >= 2:
+ 		timed("WorldLand.shape (landforms)", func() -> void:
+ 			for i in range(n):
+@@ -88,7 +88,7 @@ func _init() -> void:
+ 				WorldClimate.plain(P, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 400.0), n)
+ 	timed("detail fbm", func() -> void:
+ 		for i in range(n):
+-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.detailScale, int(cgen.detailOct), P.seed + int(cgen.sDetail)), n)
++			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.detailScale, int(cgen.detailOct), P.seed + int(cgen.sDetail)), n)
+ 	var S: WorldPlanet.Slice = WorldPlanet.readBegin(P, ring, ring.u)
+ 	timed("readColumns (the whole step)", func() -> void:
+ 		WorldPlanet.readColumns(P, S, 0, n), n)

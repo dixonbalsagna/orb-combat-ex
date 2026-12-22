@@ -58,7 +58,7 @@ func _init() -> void:
 	print("  %-34s %7.1f us/col" % ["trig and the point (one pass)", float(Time.get_ticks_usec() - t0) / float(n)])
 	var fb := func() -> void:
 		for i in range(n):
-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 6000.0, 2, 77)
+			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 6000.0, 2, 77)
 	timed("one fbm, 2 octaves (reference)", fb, n)
 	var sw: float = timed("surfAt (ground + biome)", func() -> void:
 		for i in range(n):
@@ -69,7 +69,7 @@ func _init() -> void:
 	var cgen: Dictionary = P.c
 	timed("continent fbm only", func() -> void:
 		for i in range(n):
-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.contScale, int(cgen.contOct), P.seed), n)
+			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.contScale, int(cgen.contOct), P.seed), n)
 	if gen >= 2:
 		timed("WorldLand.shape (landforms)", func() -> void:
 			for i in range(n):
@@ -88,7 +88,7 @@ func _init() -> void:
 				WorldClimate.plain(P, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], 400.0), n)
 	timed("detail fbm", func() -> void:
 		for i in range(n):
-			WorldPlanet._fbm(P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.detailScale, int(cgen.detailOct), P.seed + int(cgen.sDetail)), n)
+			WorldPlanet._fbm(P.nm, P.R, qs[3 * i], qs[3 * i + 1], qs[3 * i + 2], cgen.detailScale, int(cgen.detailOct), P.seed + int(cgen.sDetail)), n)
 	var S: WorldPlanet.Slice = WorldPlanet.readBegin(P, ring, ring.u)
 	timed("readColumns (the whole step)", func() -> void:
 		WorldPlanet.readColumns(P, S, 0, n), n)

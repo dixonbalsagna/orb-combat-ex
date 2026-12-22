@@ -442,14 +442,14 @@ static func _climTM(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: f
 	if not _loaded:
 		_load()
 	# the latitude wobbles by up to jit (a slow noise), so the belts of climate are wavy and not ruled lines
-	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
+	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
 	var cl: float = sqrt(maxf(0.0, 1.0 - yj * yj))
 	var T: float = _kEq * WorldPure.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
-	T += (WorldPlanet._fbm(P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
+	T += (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
 	var G: Grid = gridOf(P)
 	var M: float = _kWBand * bandWet(yj) + _kWAdv * advAt(G, px, py, pz)
 	M += _kBias
-	M += (WorldPlanet._fbm(P.R, px, py, pz, _kMScale, _kMOct, P.seed + _kMSeed) - 0.5) * 2.0 * _kWNoise
+	M += (WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kMScale, _kMOct, P.seed + _kMSeed) - 0.5) * 2.0 * _kWNoise
 	_cT = T
 	_cM = SimMathx.jclamp(M, 0.0, 1.0)
 
@@ -476,7 +476,7 @@ static func plain(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
 		fine = F_VOLCANIC
 	elif h > above:
 		fine = F_MOUNTAINS
-	elif not onB and h >= _kVHMin * ls and WorldPlanet._fbm(P.R, px, py, pz, _kVScale, _kVOct, P.seed + _kVSeed) > _kVAbove:
+	elif not onB and h >= _kVHMin * ls and WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kVScale, _kVOct, P.seed + _kVSeed) > _kVAbove:
 		fine = F_VOLCANIC
 	elif h >= (_kHighB if onB else _kHighH) * ls:
 		fine = F_HIGHLAND
