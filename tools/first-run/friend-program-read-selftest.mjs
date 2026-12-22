@@ -101,7 +101,7 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
     for (const e of tl.events) { if (e.tick < last) ordered = false; last = e.tick; if (e.down) { if (open.has(e.code)) balanced = false; open.set(e.code, true); } else { if (!open.has(e.code)) balanced = false; open.delete(e.code); } }
     check('the pattern\'s timeline (what the probe plays) is in order, every key down has its up, every key has a code, and it covers a span of 18,000 ticks in its rounds', ordered && balanced && open.size === 0 && [...keysUsed(doc.body)].every((k) => CODES[k]) && tl.ticks >= 18000, JSON.stringify({ ordered, balanced, open: open.size, ticks: tl.ticks }));
   }
-  check('the pattern reaches the Pile-On moments: lights, a heavy and the down strike, a held arrow (the charge), Q with the arrow (the beam)', ['J', 'K', 'DOWN', 'RIGHT', 'Q'].every((k) => used.has(k)));
+  check('the pattern reaches the Pile-On moments: lights, a heavy and the down strike, a held arrow (the charge), Q with the arrow (the beam)', ['J', 'K', 'DOWN', 'LEFT', 'A', 'Q'].every((k) => used.has(k)) && !used.has('RIGHT') && !used.has('D'));   // to the left, where the town is: flying right met no building for 11,000 ticks (probe 2026-12-21)
   check('a long run says how much disk it has before it starts (a span of 20,000 pictures is about 5 GB)', /disk: \{0:N1\} GB free/.test(psCode));
   check('the pattern is read from its own folder and played op by op (intro once, body each call)', /Join-Path \$PSScriptRoot 'key-pattern\.json'/.test(psCode) && /function Play-Ops/.test(psCode) && /introDone/.test(psCode));
 }
