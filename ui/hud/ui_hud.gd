@@ -270,6 +270,7 @@ var _turn_anyway := false             # "Play upright anyway" was pressed this s
 var _l_turn: UiLayer
 var _menu_kind := false               # the notice slot is showing the start menu (UiMenu), not the gate's text
 var _menu_focus := 0
+var _menu_from := 0               # the first row shown of a start page that scrolls (a small window); 0 on a new page
 var _menu_page := ""                 # the A1 start menu's page (UiMenu.PAGE_MODES, PAGE_SETUP, PAGE_QUIT); "" is the single card of before (features.json menu_modes, and only where the Rail is usable)
 var _menu_version := ""              # the version line on the list of modes (from the host's report context), read when the menu opens
 var _ut := 0.0                       # the menus' own clock (the Rail's slides): it runs while the game is held, unlike _t (A-UI-01: the game advances the HUD by 0 while the sim is paused)
@@ -2134,6 +2135,7 @@ func _menu_fix_pair() -> void:
 func show_start_menu(mid_match: bool = false) -> void:
 	if _notice_open:
 		return
+	_menu_from = 0
 	AudioVoices.music_screen("menu")   # the menu's loop, mid-match too (docs/audio/music-system.md); silent while the music is off
 	if not lan.in_match:
 		_lan_lock(false)
@@ -2229,13 +2231,15 @@ func menu_plan() -> Dictionary:
 	if _menu_page == "lan":
 		var ids: Array = lan.row_ids()
 		return UiLan.plan(layout.vp, layout.s, dp, {"view": lan.view(), "focus_id": str(ids[clampi(_menu_focus, 0, ids.size() - 1)]) if not ids.is_empty() else "", "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "reduced": bool(opts["reduced_motion"]), "version": _menu_version, "own": hub.models[0].aura if not hub.models.is_empty() else Color(0.56, 0.84, 1.0), "real_preview": aura_preview_real()})
-	return UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version, "join_line": _menu_join_line() if str(_menu_cfg.get("mode", "")) == "horde" else ""})
+	var p: Dictionary = UiMenu.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"from": _menu_from, "tip": UiData.t("prompt.pad_tip") if (_menu_tip and _menu_page == UiMenu.PAGE_MODES and _pads_connected() == 0) else "", "ai_line": UiData.t("prompt.ai_line"), "focus": _menu_focus, "cfg": _menu_cfg, "mid_match": _menu_mid, "safe": layout.safe, "pad_missing": missing, "not_now": _menu_not_now_allowed(), "device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _menu_t0, "prev": _menu_prev, "bar_since": _ut - _menu_bar_t0, "reduced": bool(opts["reduced_motion"]), "page": _menu_form(), "version": _menu_version, "join_line": _menu_join_line() if str(_menu_cfg.get("mode", "")) == "horde" else ""})
+	_menu_from = int(p.get("from", _menu_from))   # where a scrolled list stands (UI state only)
+	return p
 
 
 ## The page as the screen shows it now. A screen can stop being the Rail's while the menu is open (a touch, a narrower window); the list of modes and the setup have no card form, so the single card is drawn,
 ## and its rows are the ones the keys and the pad walk. The page itself is kept: a screen that is the Rail's again shows it again.
 func _menu_form() -> String:
-	if (_menu_page == UiMenu.PAGE_MODES or _menu_page == UiMenu.PAGE_SETUP) and not UiRail.usable(layout.vp, bool(opts["touch_ui"])):
+	if (_menu_page == UiMenu.PAGE_MODES or _menu_page == UiMenu.PAGE_SETUP) and not UiRail.start_usable(layout.vp, bool(opts["touch_ui"])):
 		return ""
 	return _menu_page
 
@@ -2276,7 +2280,7 @@ func request_quit() -> void:
 
 ## Whether the start menu is the A1 one (a list of modes, then the setup): the switch is on and the screen is one the Rail lays out.
 func _menu_modes_on() -> bool:
-	if not (UiData.feature("menu_modes") and UiRail.usable(layout.vp, bool(opts["touch_ui"]))):
+	if not (UiData.feature("menu_modes") and UiRail.start_usable(layout.vp, bool(opts["touch_ui"]))):
 		return false
 	# Both pages must fit this screen (they have no card to fall back to): else the single card stays.
 	var st := {"cfg": _menu_cfg, "mid_match": _menu_mid, "not_now": _menu_not_now_allowed(), "focus": 0, "safe": Rect2(), "version": _version_line(false)}
@@ -2300,6 +2304,7 @@ func _menu_go(page: String, focus: int) -> void:
 	_menu_page = page
 	_menu_page_t0 = _ut
 	_menu_focus = focus
+	_menu_from = 0
 	_menu_seen = focus
 	_menu_prev = -1
 	_menu_bar_t0 = -99.0
@@ -2518,8 +2523,21 @@ func menu_action(act: String) -> void:
 	_menu_invalidate()
 
 
+## The mouse wheel over a start page that scrolls: the lit row moves one, and the list with it. It stops at the ends.
+func _menu_wheel(d: int) -> void:
+	if _menu_form() == "" or not bool(menu_plan().get("scroll", false)):
+		return
+	_menu_focus = clampi(_menu_focus + d, 0, maxi(_menu_rows().size() - 1, 0))
+	_menu_invalidate()
+
+
 func _menu_press(h: Dictionary) -> void:
 	var row: String = str(h.get("row", ""))
+	if str(h.get("kind", "")) == "more":   # a scrolled page's mark: the row just past that edge is lit, and comes into view
+		AudioVoices.ui("move")
+		_menu_focus = clampi(int(h["value"]), 0, maxi(_menu_rows().size() - 1, 0))
+		_menu_invalidate()
+		return
 	AudioVoices.ui("back" if row == "back" else "confirm")
 	if _menu_form() != "":
 		var prs: Array = _menu_rows()
@@ -2683,6 +2701,8 @@ func _menu_input(event: InputEvent) -> void:
 			var h: Dictionary = UiMenu.hit(menu_plan(), event.position)
 			if not h.is_empty():
 				_menu_press(h)
+		elif event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			_menu_wheel(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	get_viewport().set_input_as_handled()
 
 

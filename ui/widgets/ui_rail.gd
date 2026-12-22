@@ -36,6 +36,50 @@ static func usable(vp: Vector2, touch: bool) -> bool:
 	return UiData.feature("menus_rail") and not touch and vp.x >= MIN_W and vp.y >= MIN_H and vp.x >= vp.y * 1.3
 
 
+## The start menu's two long pages (the list of modes, and the setup page every mode goes through) have no card to fall back to that holds every entry, so they show from this window up, whatever its shape: they
+## close their rows up first, and a list that still does not fit scrolls with the lit row in view (docs/ui/menus-rail.md). No entry is ever left off.
+const START_W := 960.0
+const START_H := 540.0
+
+
+static func start_usable(vp: Vector2, touch: bool) -> bool:
+	return UiData.feature("menus_rail") and not touch and vp.x >= START_W and vp.y >= START_H
+
+
+## Which rows of a list too long for its place are on screen: {from, to (the one past the last)}. `hs` are the rows' heights, `gap` the space between two, `room` the height they have, `focus` the lit row (-1, or
+## past the end: none of these is lit), `was` the first row shown last time. The list moves no further than it must to keep the lit row in view, and it never leaves room empty under its last row.
+static func window(hs: Array, gap: float, focus: int, room: float, was: int) -> Dictionary:
+	var n: int = hs.size()
+	if n == 0:
+		return {"from": 0, "to": 0}
+	var from: int = clampi(was, 0, n - 1)
+	if focus >= 0 and focus < n:
+		from = mini(from, focus)
+		while from < focus and _span(hs, gap, from, focus + 1) > room:
+			from += 1
+	while from > 0 and _span(hs, gap, from - 1, n) <= room:
+		from -= 1
+	var to: int = from + 1
+	while to < n and _span(hs, gap, from, to + 1) <= room:
+		to += 1
+	return {"from": from, "to": to}
+
+
+static func _span(hs: Array, gap: float, a: int, b: int) -> float:
+	var h: float = 0.0
+	for i in range(a, b):
+		h += float(hs[i]) + (gap if i > a else 0.0)
+	return h
+
+
+## The "more above" and "more below" marks of a scrolled list: a small open chevron in the middle of its strip, pointing the way the rows go on.
+static func draw_more(ci: CanvasItem, r: Rect2, up: bool, col: Color, cs: float) -> void:
+	var c: Vector2 = r.get_center()
+	var w: float = maxf(12.0 * cs, 9.0)
+	var h: float = maxf(5.0 * cs, 4.0) * (1.0 if up else -1.0)
+	ci.draw_polyline(PackedVector2Array([c + Vector2(-w, h * 0.5), c + Vector2(0.0, -h * 0.5), c + Vector2(w, h * 0.5)]), col, maxf(2.5 * cs, 2.0), true)
+
+
 static func ease_out(k: float) -> float:
 	var c: float = clampf(k, 0.0, 1.0)
 	return 1.0 - pow(1.0 - c, 3.0)

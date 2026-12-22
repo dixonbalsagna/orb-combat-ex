@@ -23,4 +23,4 @@ hud.menu_pick("quit")                   # the question; its rows come from menu_
 
 Nothing here is drawn or saved, and nothing reaches the sim.
 
-The ids are the ones on the screen that is up. With LAN and Online both ready, the mode list needs about 670 px of height; under that the start menu is the single card, which has no `online` or `lan` item, and `menu_pick` returns false for them. A tool that wants those drives a window of 1280x720 or larger.
+The ids are the ones on the screen that is up. The list of modes shows from 960x540. Under that the start menu is the single card, which has no `online` or `lan` item, and `menu_pick` returns false for them.
