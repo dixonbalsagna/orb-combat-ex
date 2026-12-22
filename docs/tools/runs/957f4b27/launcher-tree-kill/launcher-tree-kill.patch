@@ -1,0 +1,121 @@
+diff --git a/tools/godot-run-guard-selftest.mjs b/tools/godot-run-guard-selftest.mjs
+index f832ff948..d43807314 100644
+--- a/tools/godot-run-guard-selftest.mjs
++++ b/tools/godot-run-guard-selftest.mjs
+@@ -101,9 +101,10 @@ else {
+     check('--time-limit 0 on a scene run is no limit', go(engines.slowGood, ['--time-limit', '0', ...SC], { ORB_RUN_TIMEOUT: '1' }).status === 0);
+     check('a limit that is not a number is refused on a scene run too, before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...SC]); return r.status === 2 && /whole seconds/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
+ 
+-    // 4c. the whole tree of a native engine (the console build is a wrapper that starts the real one): a stand-in of three native processes below the launcher, as the pids it writes show
++    // 4c. the whole tree of the engine (the console build is a wrapper that starts the real one; a tool's OS.create_process starts more). The stand-in's child is `detached`, as Godot's own are: a
++    // session of its own on Linux, and on Windows outside Node's kill-with-parent job, which until 2026-12-21 killed the child by itself and hid that the launcher left it alive on Linux
+     const treeJs = join(dir, 'tree-stub.mjs');
+-    writeFileSync(treeJs, "import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });\nwriteFileSync(process.env.TREE_OUT, JSON.stringify({ parent: process.pid, child: c.pid }));\nsetInterval(() => {}, 1000);\n");
++    writeFileSync(treeJs, "import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore', detached: true });\nwriteFileSync(process.env.TREE_OUT, JSON.stringify({ parent: process.pid, child: c.pid }));\nsetInterval(() => {}, 1000);\n");
+     const treeEng = engine('treeHang', `exec "${fwd(process.execPath)}" "${fwd(treeJs)}"`);
+     const pids = () => { try { return JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8')); } catch { return null; } };
+     const up = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+@@ -115,12 +116,34 @@ else {
+       check(`the time limit of ${label} stops the engine AND the process it started`, !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), JSON.stringify(pp));
+       if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
+     }
+-    {   // the exec path (nothing asked for): a TERM to the launcher is the stop that a TaskStop or a timeout around it sends
++    // a TERM to the launcher: the stop that a TaskStop or a timeout around it sends
++    const termed = (args) => {
+       rmSync(join(dir, 'tree.json'), { force: true });
+-      const r = spawnSync(bash, ['-c', `bash "${launcher}" ${SC.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_GODOT_EXE: treeEng, ORB_RUN_DATA: fwd(join(dir, 'data')), TREE_OUT: fwd(join(dir, 'tree.json')) } });
++      const r = spawnSync(bash, ['-c', `bash "${launcher}" ${args.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_GODOT_EXE: treeEng, ORB_RUN_DATA: fwd(join(dir, 'data')), TREE_OUT: fwd(join(dir, 'tree.json')) } });
++      return { out: r.stdout, pp: pids() };
++    };
++    const reap = (pp) => { if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} } };
++    {
++      const { out, pp } = termed(S);
++      check('a TERM to the launcher on a --script run reaches the engine AND the process it started', !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${out} ${JSON.stringify(pp)}`);
++      reap(pp);
++    }
++    {   // the exec path (no --script, nothing asked for): the launcher IS the engine. Under Git Bash the kill takes the tree; on Linux and macOS a TERM reaches what a direct start would get, the engine.
++        // No run on this path starts a process of its own: the tools that do (OS.create_process, OS.execute) are all --script runs.
++      const { out, pp } = termed(SC);
++      const both = process.platform === 'win32';
++      check(`a TERM to the launcher on the exec path (a scene run, no limit) reaches the engine${both ? ' AND the process it started' : ''}`, !!pp && goneBy(pp.parent, 8000) && (!both || goneBy(pp.child, 8000)), `${out} ${JSON.stringify(pp)}`);
++      reap(pp);
++    }
++    {   // a script that does not compile, in an engine that has already started something: the log watch's stop takes it too
++      const failJs = join(dir, 'tree-fail.mjs');
++      writeFileSync(failJs, readFileSync(treeJs, 'utf8') + "console.error('ERROR: Failed to load script \"res://x.gd\" with error \"Parse error\".');\n");
++      const failEng = engine('treeFail', `exec "${fwd(process.execPath)}" "${fwd(failJs)}"`);
++      rmSync(join(dir, 'tree.json'), { force: true });
++      const r = go(failEng, S, { TREE_OUT: fwd(join(dir, 'tree.json')) });
+       const pp = pids();
+-      check('a TERM to the launcher on the exec path (a scene run, no limit) reaches the engine AND the process it started', !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${r.stdout} ${JSON.stringify(pp)}`);
+-      if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
++      check('the log watch\'s stop reaches the engine AND the process it started', r.status === 3 && !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${r.status} ${JSON.stringify(pp)}`);
++      reap(pp);
+     }
+ 
+     // 5. a stop of the launcher stops the engine
+diff --git a/tools/godot-run.sh b/tools/godot-run.sh
+index 72be69727..4078bc731 100755
+--- a/tools/godot-run.sh
++++ b/tools/godot-run.sh
+@@ -206,6 +206,14 @@ else
+   [ "$headless" = 1 ] || set -- --headless "$@"
+ fi
+ 
++# A stop reaches the engine AND every process it started. On Linux and macOS a kill reaches one process only, and Godot starts its children in sessions of their own (OS.create_process), so a process group
++# would miss them: they are found by their parent, BEFORE the parent dies (an orphan is re-parented and can't be found). Under Git Bash `ps` takes no -o, the list is the engine alone, and Git Bash's own
++# kill already takes a native program's tree.
++tree_of() {
++  echo "$1"
++  ps -A -o pid= -o ppid= 2>/dev/null | awk -v r="$1" '{ par[$1] = $2 } END { n = 1; q[1] = r; for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; print c } }'
++}
++
+ # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
+ guarded_run() {
+   local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog
+@@ -214,10 +222,16 @@ guarded_run() {
+   : > "$g.pid"
+   # one filter per stream, each on its own descriptor; on the first compile-failure line it writes that line down and stops the engine (its pid is in the pid file by then)
+   awkprog='
+-    function stop(   p, i) {
++    function stop(   p, i, l, f, par, q, n, c, list, cmd) {
+       for (i = 0; i < 100 && (getline p < PF) <= 0; i++) { close(PF); system("sleep 0.1") }
+       close(PF)
+-      if (p != "") system("kill -TERM " p " 2>/dev/null")
++      if (p == "") return
++      cmd = "ps -A -o pid= -o ppid= 2>/dev/null"   # the engine and what it started, as tree_of does
++      while ((cmd | getline l) > 0) { split(l, f, " "); par[f[1]] = f[2] }
++      close(cmd)
++      list = p; n = 1; q[1] = p
++      for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; list = list " " c }
++      system("kill -TERM " list " 2>/dev/null")
+     }
+     { print; fflush() }
+     W != "0" && !seen && ($0 ~ /^[ 	]*(SCRIPT ERROR: )?(Parse|Compile) Error:/ || $0 ~ /^[ 	]*ERROR: Failed to load script/ || $0 ~ /^[ 	]*ERROR:.*Compilation failed/) {
+@@ -241,14 +255,15 @@ guarded_run() {
+       sleep 1
+       if [ -e "$g.hit" ]; then hs=$((hs + 1)); [ "$hs" -ge 5 ] && kill -KILL "$epid" 2>/dev/null; fi
+       if [ "$lim" -gt 0 ] && [ $((SECONDS - start)) -ge "$lim" ]; then
+-        : > "$g.timeout"; kill -TERM "$epid" 2>/dev/null; sleep 8; kill -KILL "$epid" 2>/dev/null; break
++        : > "$g.timeout"; tree_of "$epid" > "$g.tree"; kill -TERM $(cat "$g.tree") 2>/dev/null; sleep 8; kill -KILL $(cat "$g.tree") 2>/dev/null; break
+       fi
+     done
+   ) &
+   wpid=$!
+-  trap 'kill -TERM "$epid" 2>/dev/null; kill "$wpid" 2>/dev/null; sleep 1; kill -KILL "$epid" 2>/dev/null; exit 143' TERM INT HUP
++  trap 'tree="$(tree_of "$epid")"; kill -TERM $tree 2>/dev/null; kill "$wpid" 2>/dev/null; sleep 1; kill -KILL $tree 2>/dev/null; exit 143' TERM INT HUP
+   wait "$epid"; rc=$?
+   kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
++  if [ -s "$g.tree" ]; then sleep 1; kill -KILL $(cat "$g.tree") 2>/dev/null; fi   # the time limit: the engine is gone, and anything of its tree that ignored the TERM goes now
+   if [ -n "$fo" ]; then   # the filters finish the log's last lines (at most 5 s: a child of the engine can hold a pipe open)
+     for i in $(seq 1 50); do { kill -0 "$fo" 2>/dev/null || kill -0 "$fe" 2>/dev/null; } || break; sleep 0.1; done
+     kill "$fo" "$fe" 2>/dev/null; wait "$fo" "$fe" 2>/dev/null
+@@ -261,7 +276,7 @@ guarded_run() {
+     echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
+     rc=124
+   fi
+-  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.o" "${g:?}.e"
++  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
+   exit "$rc"
+ }
+ # the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)

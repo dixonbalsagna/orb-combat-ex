@@ -206,6 +206,14 @@ else
   [ "$headless" = 1 ] || set -- --headless "$@"
 fi
 
+# A stop reaches the engine AND every process it started. On Linux and macOS a kill reaches one process only, and Godot starts its children in sessions of their own (OS.create_process), so a process group
+# would miss them: they are found by their parent, BEFORE the parent dies (an orphan is re-parented and can't be found). Under Git Bash `ps` takes no -o, the list is the engine alone, and Git Bash's own
+# kill already takes a native program's tree.
+tree_of() {
+  echo "$1"
+  ps -A -o pid= -o ppid= 2>/dev/null | awk -v r="$1" '{ par[$1] = $2 } END { n = 1; q[1] = r; for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; print c } }'
+}
+
 # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
 guarded_run() {
   local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog
@@ -214,10 +222,16 @@ guarded_run() {
   : > "$g.pid"
   # one filter per stream, each on its own descriptor; on the first compile-failure line it writes that line down and stops the engine (its pid is in the pid file by then)
   awkprog='
-    function stop(   p, i) {
+    function stop(   p, i, l, f, par, q, n, c, list, cmd) {
       for (i = 0; i < 100 && (getline p < PF) <= 0; i++) { close(PF); system("sleep 0.1") }
       close(PF)
-      if (p != "") system("kill -TERM " p " 2>/dev/null")
+      if (p == "") return
+      cmd = "ps -A -o pid= -o ppid= 2>/dev/null"   # the engine and what it started, as tree_of does
+      while ((cmd | getline l) > 0) { split(l, f, " "); par[f[1]] = f[2] }
+      close(cmd)
+      list = p; n = 1; q[1] = p
+      for (i = 1; i <= n; i++) for (c in par) if (par[c] == q[i]) { q[++n] = c; list = list " " c }
+      system("kill -TERM " list " 2>/dev/null")
     }
     { print; fflush() }
     W != "0" && !seen && ($0 ~ /^[ 	]*(SCRIPT ERROR: )?(Parse|Compile) Error:/ || $0 ~ /^[ 	]*ERROR: Failed to load script/ || $0 ~ /^[ 	]*ERROR:.*Compilation failed/) {
@@ -241,14 +255,15 @@ guarded_run() {
       sleep 1
       if [ -e "$g.hit" ]; then hs=$((hs + 1)); [ "$hs" -ge 5 ] && kill -KILL "$epid" 2>/dev/null; fi
       if [ "$lim" -gt 0 ] && [ $((SECONDS - start)) -ge "$lim" ]; then
-        : > "$g.timeout"; kill -TERM "$epid" 2>/dev/null; sleep 8; kill -KILL "$epid" 2>/dev/null; break
+        : > "$g.timeout"; tree_of "$epid" > "$g.tree"; kill -TERM $(cat "$g.tree") 2>/dev/null; sleep 8; kill -KILL $(cat "$g.tree") 2>/dev/null; break
       fi
     done
   ) &
   wpid=$!
-  trap 'kill -TERM "$epid" 2>/dev/null; kill "$wpid" 2>/dev/null; sleep 1; kill -KILL "$epid" 2>/dev/null; exit 143' TERM INT HUP
+  trap 'tree="$(tree_of "$epid")"; kill -TERM $tree 2>/dev/null; kill "$wpid" 2>/dev/null; sleep 1; kill -KILL $tree 2>/dev/null; exit 143' TERM INT HUP
   wait "$epid"; rc=$?
   kill "$wpid" 2>/dev/null; wait "$wpid" 2>/dev/null
+  if [ -s "$g.tree" ]; then sleep 1; kill -KILL $(cat "$g.tree") 2>/dev/null; fi   # the time limit: the engine is gone, and anything of its tree that ignored the TERM goes now
   if [ -n "$fo" ]; then   # the filters finish the log's last lines (at most 5 s: a child of the engine can hold a pipe open)
     for i in $(seq 1 50); do { kill -0 "$fo" 2>/dev/null || kill -0 "$fe" 2>/dev/null; } || break; sleep 0.1; done
     kill "$fo" "$fe" 2>/dev/null; wait "$fo" "$fe" 2>/dev/null
@@ -261,7 +276,7 @@ guarded_run() {
     echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
     rc=124
   fi
-  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.o" "${g:?}.e"
+  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
   exit "$rc"
 }
 # the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)

@@ -101,9 +101,10 @@ else {
     check('--time-limit 0 on a scene run is no limit', go(engines.slowGood, ['--time-limit', '0', ...SC], { ORB_RUN_TIMEOUT: '1' }).status === 0);
     check('a limit that is not a number is refused on a scene run too, before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...SC]); return r.status === 2 && /whole seconds/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
 
-    // 4c. the whole tree of a native engine (the console build is a wrapper that starts the real one): a stand-in of three native processes below the launcher, as the pids it writes show
+    // 4c. the whole tree of the engine (the console build is a wrapper that starts the real one; a tool's OS.create_process starts more). The stand-in's child is `detached`, as Godot's own are: a
+    // session of its own on Linux, and on Windows outside Node's kill-with-parent job, which until 2026-12-21 killed the child by itself and hid that the launcher left it alive on Linux
     const treeJs = join(dir, 'tree-stub.mjs');
-    writeFileSync(treeJs, "import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });\nwriteFileSync(process.env.TREE_OUT, JSON.stringify({ parent: process.pid, child: c.pid }));\nsetInterval(() => {}, 1000);\n");
+    writeFileSync(treeJs, "import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore', detached: true });\nwriteFileSync(process.env.TREE_OUT, JSON.stringify({ parent: process.pid, child: c.pid }));\nsetInterval(() => {}, 1000);\n");
     const treeEng = engine('treeHang', `exec "${fwd(process.execPath)}" "${fwd(treeJs)}"`);
     const pids = () => { try { return JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8')); } catch { return null; } };
     const up = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -115,12 +116,34 @@ else {
       check(`the time limit of ${label} stops the engine AND the process it started`, !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), JSON.stringify(pp));
       if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
     }
-    {   // the exec path (nothing asked for): a TERM to the launcher is the stop that a TaskStop or a timeout around it sends
+    // a TERM to the launcher: the stop that a TaskStop or a timeout around it sends
+    const termed = (args) => {
       rmSync(join(dir, 'tree.json'), { force: true });
-      const r = spawnSync(bash, ['-c', `bash "${launcher}" ${SC.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_GODOT_EXE: treeEng, ORB_RUN_DATA: fwd(join(dir, 'data')), TREE_OUT: fwd(join(dir, 'tree.json')) } });
+      const r = spawnSync(bash, ['-c', `bash "${launcher}" ${args.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_GODOT_EXE: treeEng, ORB_RUN_DATA: fwd(join(dir, 'data')), TREE_OUT: fwd(join(dir, 'tree.json')) } });
+      return { out: r.stdout, pp: pids() };
+    };
+    const reap = (pp) => { if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} } };
+    {
+      const { out, pp } = termed(S);
+      check('a TERM to the launcher on a --script run reaches the engine AND the process it started', !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${out} ${JSON.stringify(pp)}`);
+      reap(pp);
+    }
+    {   // the exec path (no --script, nothing asked for): the launcher IS the engine. Under Git Bash the kill takes the tree; on Linux and macOS a TERM reaches what a direct start would get, the engine.
+        // No run on this path starts a process of its own: the tools that do (OS.create_process, OS.execute) are all --script runs.
+      const { out, pp } = termed(SC);
+      const both = process.platform === 'win32';
+      check(`a TERM to the launcher on the exec path (a scene run, no limit) reaches the engine${both ? ' AND the process it started' : ''}`, !!pp && goneBy(pp.parent, 8000) && (!both || goneBy(pp.child, 8000)), `${out} ${JSON.stringify(pp)}`);
+      reap(pp);
+    }
+    {   // a script that does not compile, in an engine that has already started something: the log watch's stop takes it too
+      const failJs = join(dir, 'tree-fail.mjs');
+      writeFileSync(failJs, readFileSync(treeJs, 'utf8') + "console.error('ERROR: Failed to load script \"res://x.gd\" with error \"Parse error\".');\n");
+      const failEng = engine('treeFail', `exec "${fwd(process.execPath)}" "${fwd(failJs)}"`);
+      rmSync(join(dir, 'tree.json'), { force: true });
+      const r = go(failEng, S, { TREE_OUT: fwd(join(dir, 'tree.json')) });
       const pp = pids();
-      check('a TERM to the launcher on the exec path (a scene run, no limit) reaches the engine AND the process it started', !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${r.stdout} ${JSON.stringify(pp)}`);
-      if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
+      check('the log watch\'s stop reaches the engine AND the process it started', r.status === 3 && !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${r.status} ${JSON.stringify(pp)}`);
+      reap(pp);
     }
 
     // 5. a stop of the launcher stops the engine
