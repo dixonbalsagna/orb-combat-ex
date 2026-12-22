@@ -13,6 +13,10 @@ Exit code 1 if any line fails a hard rule.
 Hard rules: R1 length (4 to 15 words, Orb 2026-10-30), R3 banned words, a word said three times,
             R8 the ellipsis rate (more than one line in ten per fighter in a batch, or two in one line),
             R10 (--live only) a rotation keyword (ribs, shoulder, rhythm, calories) said by one fighter in two neighbouring beats.
+Tells (Orb, 2026-12-21; line-lint.json tells_machine): CHECK lines for an em dash, a past-tense report, "Not X. Y.", a one-word button, a
+            thought setup, an intensifier, an abstract noun, a system word, a stock idiom, two thoughts in one line, a filler opener and more;
+            per speaker block also an even length, filler openers, Rival shouts, the Empress's laugh share and palette tics. Markdown batches
+            print them always; a --live data file prints them only with --tells (the approved master carries many). Never a hard fail.
 Reported for a human to check (not failing): every ellipsis (is it hesitation, regret or
             performative exhaustion?), R2 no contraction, R6 not said to the opponent (Orb's 1v1 aim rule),
             a line under 6 words (a complete clause is preferred to a telegram).
@@ -79,6 +83,54 @@ def cyborg_people(line):
     return hard, soft
 
 
+TELLS = LINT.get("tells_machine", {}).get("rules", [])
+TELL_RE = [(t["id"], t["name"], re.compile(t["pattern"], re.I if t["id"] not in ("T04", "T05", "T11") else 0)) for t in TELLS]
+FILLER = next((r for i, n, r in TELL_RE if i == "T11"), None)
+SHOW_TELLS = "--tells" in sys.argv
+if SHOW_TELLS:
+    sys.argv.remove("--tells")
+
+
+def tells(line):
+    """line-lint.json tells_machine: the patterns a machine can find (Orb, 2026-12-21). CHECK only, never a hard fail."""
+    return [f"TELL {i} {n}" for i, n, r in TELL_RE if r.search(line)]
+
+
+def batch_tells(name, lines):
+    """tells_machine.batch, for one speaker block of a markdown batch: even length, filler openers, Rival shouts, Empress laugh share,
+    palette tics. Returns CHECK strings."""
+    out = []
+    n = len(lines)
+    if n >= 10:
+        w = [len(x.split()) for x in lines]
+        mean = sum(w) / n
+        sd = math.sqrt(sum((x - mean) ** 2 for x in w) / n)
+        band = max(sum(1 for x in w if lo <= x <= lo + 2) for lo in range(min(w), max(w) + 1))
+        if sd < 2.0 or band / n > 0.6:
+            out.append(f"B01 even length in '{name}': sd {sd:.1f}, {band} of {n} lines inside one three-word band")
+    if n >= 6 and FILLER is not None:
+        f = sum(1 for x in lines if FILLER.search(x))
+        if f * 6 > n:
+            out.append(f"B02 filler openers in '{name}': {f} of {n} (budget one in six)")
+    who = speaker_of(name)
+    if who == "rival" and n >= 5:
+        s = sum(1 for x in lines if "!" in x)
+        if s * 5 > n:
+            out.append(f"B03 Rival shouts in '{name}': {s} of {n} lines have '!' (budget one in five)")
+    if who == "empress" and n >= 6:
+        s = sum(1 for x in lines if re.match(r"(Hahaha|Gahaha)", x))
+        if s * 3 > n:
+            out.append(f"B04 Empress laugh share in '{name}': {s} of {n} (budget one in three)")
+    pal = {"rival": ["third-rate", "amateur", "warm-up", "rubble", "clown"], "empress": ["rat", "clown", "insect", "limb"],
+           "cyborg": ["snack", "lunch", "protein", "calories", "chassis", "sensors"]}.get(who or "", [])
+    if n >= 6:
+        for p in pal:
+            c = sum(1 for x in lines if re.search(r"\b" + re.escape(p) + r"\b", x, re.I))
+            if c * 6 > n:
+                out.append(f"B05 palette tic in '{name}': '{p}' in {c} of {n} lines (budget one in six)")
+    return out
+
+
 def check(line, heading="", exempt=False):
     """exempt: the line's source is Orb's own words (line-lint.json orb_own_exemption): R1 and R8 do not apply to it."""
     hard, soft = [], []
@@ -119,6 +171,7 @@ def check(line, heading="", exempt=False):
         soft.append("R2 no contraction")
     if not re.search(r"\b(you|your|you're|you've|you'll|yours)\b", line, re.I):
         soft.append("R6 not said to the opponent")
+    soft += tells(line)
     return hard, soft
 
 
@@ -143,12 +196,14 @@ def main(paths):
                 b["ell"].append((i, line))
                 print(f"{p}:{i}: CHECK ellipsis (hesitation, regret or performative exhaustion?)  {line}")
             for s in soft:
-                if s.startswith(("c10 REVIEW", "ln05 REVIEW")):
+                if s.startswith(("c10 REVIEW", "ln05 REVIEW", "TELL ")):
                     print(f"{p}:{i}: CHECK {s}  {line}")
             if hard:
                 failed += 1
                 print(f"{p}:{i}: FAIL {hard}  {line}")
         for name, b in blocks.items():
+            for s in batch_tells(name, [ln for _, ln in b["all"]]):
+                print(f"{p}: CHECK {s}")
             who = speaker_of(name)
             for title, tcap in GEM["title_caps_per_block"].get(who or "", {}).items():
                 used = sum(len(re.findall(r"\b" + title + r"\b", ln, re.I)) for _, ln in b["all"])
@@ -202,7 +257,7 @@ def live(path):
                 if ELL.search(l["text"]):
                     print(f"{path}: CHECK ellipsis{' (Orb own words, exempt)' if own else ''} [{bk}/{fid}] {l['text']}")
                 for s in soft:
-                    if s.startswith(("c10 REVIEW", "ln05 REVIEW")):
+                    if s.startswith(("c10 REVIEW", "ln05 REVIEW")) or (SHOW_TELLS and s.startswith("TELL ")):
                         print(f"{path}: CHECK {s} [{bk}/{fid}] {l['text']}")
                 if hard:
                     failed += 1

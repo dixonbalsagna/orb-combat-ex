@@ -392,5 +392,161 @@
     ],
     "not_exempt": "Orb's marks on lines others wrote (hw11: claude_kept_by_orb_hw11, ai01_gemini_rewrite_at_orb_direction_hw11) are not Orb's own words, so they stay strict. A line Orb writes carries source `orb`.",
     "applies_to": "python docs/narrative/line-lint.py --live FILE.json (a data file whose beats hold lines with a source, such as data/narrative/live_barks.json). Markdown batches carry no source and are always strict."
+  },
+  "tells_machine": {
+    "_about": "Orb, 2026-12-21: 'people can sniff out ai-writing wickedly fast'. The tells that a machine can find, from docs/narrative/voice-lab/what-orb-likes.md section 5. Every one prints a CHECK line (never a hard fail), so the approved master and Orb's own words stay loadable; a new batch or warm-up round is held until each CHECK is answered or the line is rewritten. `python docs/narrative/line-lint.py FILE.md` prints them; for a data file add --tells. 'rate_m' is the share of the master's 242 rewritten lines, 'rate_c' of Claude's 242 cut drafts, measured 2026-12-21 (the rule's most telling group is the one named).",
+    "rules": [
+      {
+        "id": "T01",
+        "name": "dash",
+        "pattern": "—|–| - ",
+        "why": "An em dash joins two thoughts the speaker would have said as two breaths. It is the single loudest tell: 41% of the master's rewritten lines have one, none of Orb's own words, none of Claude's cut drafts. Use a full stop, a comma or 'and'.",
+        "rate_m": 0.41
+      },
+      {
+        "id": "T02",
+        "name": "past tense report",
+        "pattern": "\\bI (allowed|watched|saw|noticed|aimed|read|knew|felt|had|expected)\\b",
+        "why": "Orb rewrote 'I allowed that one' and 'I watched the whole wind-up' (marks 7 and 10): the line reports what the speaker noticed instead of reacting now. Speak in the present, to them.",
+        "rate_c": 0.01
+      },
+      {
+        "id": "T03",
+        "name": "not X, Y",
+        "pattern": "(^|[.!?] )Not (a|an|the|yet|for|like|this|even|just|that)\\b|\\bnot (just|only)\\b|\\bisn't [^.!?]{1,30}[.!?] (It's|That's)",
+        "why": "Antithesis as a rhythm (known-tells.md 4).",
+        "rate_c": 0.01
+      },
+      {
+        "id": "T04",
+        "name": "one-word button",
+        "pattern": "[.!?] [A-Za-z']+[.!?]$",
+        "why": "A last sentence of one word ('Cute.', 'Tragic!', 'Boring.') is the neat button (known-tells.md 5). 7% of Claude's cut drafts, 1% of the master.",
+        "rate_c": 0.07
+      },
+      {
+        "id": "T05",
+        "name": "thought setup",
+        "pattern": "^(Thought|You (really )?thought|Did you (really |honestly )?think|Think)\\b",
+        "why": "'Thought the string was over? Here's the heavy chaser!' A setup question answered by the next sentence is a writer's rhythm, not a fighter's.",
+        "rate_m": 0.01
+      },
+      {
+        "id": "T06",
+        "name": "intensifier",
+        "pattern": "\\b(absolutely|honestly|seriously|literally|truly|utterly|purely|strictly|simply|officially|completely|entirely|genuinely)\\b",
+        "why": "Adverbs that add weight to a line with none of their own ('purely because we feel like it', 'strictly amateur'). One per fighter per batch is fine.",
+        "rate_m": 0.04
+      },
+      {
+        "id": "T07",
+        "name": "abstract noun",
+        "pattern": "\\b(technique|precision|momentum|discipline|pattern|routine|performance|challenge|effort|experience|tempo|clarity|strategy|reflexes|potential|capabilities|dynamic)\\b",
+        "why": "A fighter names the elbow, not the technique (Orb's rewrites of marks 5 and 8). The Rival's grade gag is the exception, and the word 'grade' is not on this list.",
+        "rate_m": 0.03
+      },
+      {
+        "id": "T08",
+        "name": "names the game's own system",
+        "pattern": "\\b(combo|combination|string|chain|exclamation|setup|tally|exchange)\\b",
+        "why": "'Combo complete!', 'eat the exclamation point', 'That exchange is over': the line describes the system, not the fight (known-tells.md 21 family).",
+        "rate_m": 0.05
+      },
+      {
+        "id": "T09",
+        "name": "stock idiom",
+        "pattern": "bag of tricks|leagues (sharper|ahead|better)|on points|ten ?times|tenfold|with interest|for the road|a mile off|dessert|main course|like wet paper|like a jackpot|piece of cake|walk in the park|you'll regret|just getting started|put you in your place",
+        "why": "A ready-made phrase stands in for a thought. Add to this list whenever one shows up twice.",
+        "rate_m": 0.05
+      },
+      {
+        "id": "T10",
+        "name": "two thoughts in one line",
+        "pattern": ", (and|but|so|because) (I|you|we|my|your|our|the)\\b",
+        "why": "The master's rewrites average 12.5 words and 41% have a dash: two clauses joined into one (the pattern here finds the comma form, 7% of them). Orb's own lines carry one thought, 3 to 8 words.",
+        "rate_m": 0.07
+      },
+      {
+        "id": "T11",
+        "name": "filler opener",
+        "pattern": "^(Man|Whoa|Ooh|Whew|Alright|Okay|Oh|Gah|Ugh|Ha|Hah)\\b[,!]",
+        "why": "A free warm-up word. 14% of the master's rewrites open with one; a batch budget of one in six applies (printed as a batch check).",
+        "rate_m": 0.14
+      },
+      {
+        "id": "T12",
+        "name": "stock taunt question",
+        "pattern": "\\bIs that (all|what|the best)\\b|\\bthat's all you\\b|\\bIs that (it|the best you)",
+        "why": "known-tells.md 14. Orb's own questions probe (\"You're not holding back, are you?\"); they do not mock with a stock phrase."
+      },
+      {
+        "id": "T13",
+        "name": "tell me / don't tell me",
+        "pattern": "\\b(Tell me|Don't tell me)\\b",
+        "why": "Three in the master (MC-026, MC-028, MC-196 family). It asks the opponent to confirm a feeling. Once a batch at most.",
+        "rate_m": 0.01
+      },
+      {
+        "id": "T14",
+        "name": "list of three",
+        "pattern": "\\b\\w+, \\w+( \\w+)?,? (and|or) \\w+",
+        "why": "A triplet in a line this short is a writer's habit. Check it reads as speech.",
+        "rate_m": 0.01
+      }
+    ],
+    "batch": [
+      {
+        "id": "B01",
+        "name": "even length",
+        "rule": "In a block of 10 or more lines, a standard deviation of word counts under 2.0, or more than 60% of the lines inside one three-word band, is printed as CHECK.",
+        "why": "The master's 242 rewrites: 81% sit at 11 to 14 words. Orb's own twelve run 3 to 8. A fight has short lines and long ones."
+      },
+      {
+        "id": "B02",
+        "name": "filler openers",
+        "rule": "More than one line in six opening with a T11 word in a block of 6 or more.",
+        "why": "14% of the master's rewrites, 4% of Claude's drafts."
+      },
+      {
+        "id": "B03",
+        "name": "Rival shouts",
+        "rule": "More than one line in five of the Rival's block containing '!'.",
+        "why": "Claude's kept Rival lines: 3% have one; the master's Rewritten Rival lines: 15%. The Rival's ego snaps rarely, and the pitch rule in the bible reads the '!' as the snap."
+      },
+      {
+        "id": "B04",
+        "name": "Empress laugh share",
+        "rule": "More than one line in three of the Empress's block opening with Hahaha or Gahaha.",
+        "why": "The bible asks for about one in three; the master is 48%."
+      },
+      {
+        "id": "B05",
+        "name": "palette tic",
+        "rule": "A fighter's bible word (third-rate, amateur, clown, rat, insect, snack, lunch, protein, calories, chassis) in more than one line in six of that fighter's block.",
+        "why": "Each bible word becomes a verbal tic. The master's Rival says 'amateur' in 7 of 108 lines and 'guard' in 6."
+      },
+      {
+        "id": "B06",
+        "name": "contrast pairs",
+        "rule": "More than one Rival line in five of the shape 'A. B.' where B turns A over (Your hands are quick. Your head isn't.).",
+        "why": "Orb kept several, so the shape is allowed. Used in every line it is the tidy symmetry tell (known-tells.md 9 and 15). Needs a human: the lint prints only the candidates, lines with two sentences of 3 to 6 words each and a negation in the second."
+      }
+    ]
+  },
+  "tells_human": {
+    "_about": "The tells no pattern can find. The stand-in's pre-screen and Orb's flags carry these (docs/narrative/voice-lab/warm-up.md).",
+    "rules": [
+      "The line reports a clever observation instead of reacting to what just happened ('I allowed that one', 'You blinked before it landed').",
+      "The line explains the joke or the dynamic the way a narrator would.",
+      "The line could be said in any fight; nothing in it belongs to this blow, this launch or this block.",
+      "A callback or mirror: one line answered by its own echo, across two fighters or two beats.",
+      "Sincerity delivered as a summary of the feeling ('I'm so sorry', 'that was fun, let's go again').",
+      "The same device on every line of one fighter (the past tense, the rank gag, 'petitioner', the hunger).",
+      "A neat button of two or more words ('Filed under Cute.').",
+      "Compliment, then threat, in the same shape each time.",
+      "The line reads well on the page and badly in one breath: say it aloud while throwing a punch.",
+      "A line that matches its situation but not its fighter: swap the speakers and nothing breaks.",
+      "Anything Orb flagged in a warm-up round as 'reads AI-written': the flag is the rule, whatever the reason."
+    ]
   }
 }
