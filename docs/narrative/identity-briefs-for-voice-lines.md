@@ -3,7 +3,7 @@
 Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One page for each of the four confirmed fighters: values, ego, fears, how they talk. Narrative owns who a fighter is; the Voice Lines Director owns what they say in a fight. The sources are `voice-bibles.md` (which wins over `voices/*.md`), Orb's own marks on the first ten lines, the Gemini review Orb approved, and the standing rulings below. Everything is original. AI-written (Claude).
 
 **Standing rulings that bind every fighter in a fight**
-- **Pillar 5 (Orb, 18 December):** inside a fight no fighter's behaviour depends on cities, civilians or destruction. No fight line is about a crowd, a toll or a casualty. "Knocked out" and "down", never the words for dying.
+- **Pillar 5 (Orb, 18 December):** inside a fight no fighter's behaviour depends on cities, civilians or destruction. No fight line is about a toll or a casualty. Whether Grist may still shout at people to get clear is **open** (my reading is no; Orb has not said). "Knocked out" and "down", never the words for dying.
 - **Every line is said to the opponent, now** (Orb, 30 October). Never to an object, a building or an off-screen helper. (In a 3v1 the Empress commands her guards.)
 - **4 to 15 words, a complete clause, contractions** (Orb, 30 October).
 - **The names are locked** (Orb, 30 October; Legal RL-211): **Grist** (the Protagonist), **Loupe** (the Rival, the Anti-hero), **Empress Orza**, **Bolus** (the Cyborg). Proper nouns only: no line puns on what a name means. The headings below use the roles.
@@ -17,7 +17,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Fears.** The fight ending before he has seen the other person's best. Hurting someone who cannot take it. (In the campaign, what he breaks afterwards. That is held out of fight lines.)
 - **How he talks.** Short, warm, plain; present tense in a fight (the promises, "I'll fix it", belong to after the bell). He asks questions. He names one concrete thing from the blow (the elbow, the chin, the wind-up) and says it to them. He grins through pain and grades the hit. Loud when excited; when angry he goes quiet and plain.
 - **Never.** An apology during a fight (Orb ruled). Confusion ("Wait, how'd you..."). Speeches, righteousness, anger rants. Insults (he grades, he doesn't insult). A line to a shop.
-- **Orb's own lines.** "Hey, you're fast!" "You're really strong!" "Try not to rotate your shoulder like that..." "Mind the roofs!"
+- **Orb's own lines** (typed under the drafts on the 15 October sheet). "Hey, you're fast!" "You're really strong!" "Try not to rotate your shoulder like that..." "I want to see your new technique..." "Everyone, get to safety!" (The last is about a crowd and predates pillar 5; keep it out of fight lines until Orb says.)
 
 ## Loupe, the Rival (he)
 
@@ -38,7 +38,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Ego.** Total. She laughs through pain and hits back harder; the royal "we" slips to "I" when she is really hurt (Orb approved it). A blow is a punchline to her, not a wound.
 - **Fears.** Losing face in front of an audience. Being made ordinary. And, heard rather than shown (Orb: paperwork is diegetic only), the filing that follows every change of form.
 - **How she talks.** Loud, mock-regal, "we" and "our". She threatens what happens **next** (a limb, a block, a floor) and mocks the damage a hit did. A laugh opens about one line in three (Hahaha, Gahaha), not half of them. Contempt words: rat, insect, clown, scrap. "Petitioner" once or twice a match.
-- **Never.** Calling a guard in a 1v1. Whining about her silk or her outfit (Orb: "a frustrated shopper"). A dry bureaucratic joke mid-fight. A line about the wall that hit her.
+- **Never.** Calling a guard in a 1v1. Whining about her silk or her outfit (a brawl note Orb accepted: it sounds like "a frustrated shopper"). A dry bureaucratic joke mid-fight. A line about the wall that hit her.
 - **Orb's picks.** "Oh, you dirtied the silk? That'll cost you a limb." "Gahaha! Good hit! Now watch how an Empress breaks things!" "Petition denied! Crawl back if your legs still work!"
 
 ## Bolus, the Cyborg (he)
@@ -61,7 +61,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 | Protagonist and Empress | A would-be world-ender against a man who has no banter for her. Plain, not funny. |
 | Protagonist and Cyborg | Plain and angry against loud and hungry. |
 | Rival and Empress | He is contemptuous of a loud clown and ranks her below the goons. |
-| Rival and Cyborg | He hates being on the menu: "scrap with a stomach". |
+| Rival and Cyborg | He hates being on the menu. |
 | Empress and Cyborg | Two appetites, each sure the other belongs to it. |
 
 ## What these briefs do not cover
