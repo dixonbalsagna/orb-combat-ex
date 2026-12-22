@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { problems as staticsProblems } from './world-statics.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 
@@ -59,7 +60,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
     todo = part;
   }
   if (a === '--list') { console.log(todo.join('\n')); process.exit(0); }
-  const bad = verifyProblems(list);
+  const bad = [...verifyProblems(list), ...staticsProblems()];   // and the planet build's statics, each with a kind (tools/world-statics.mjs)
   for (const m of bad) console.error(`world-checks: ${m}`);
   if (a === '--verify' || bad.length) { if (!bad.length) console.log(`world-checks: ok, ${list.run.length} checks run in CI, ${Object.keys(list.leaveOut).length} scripts left out with a reason`); process.exit(bad.length ? 1 : 0); }
   if (a === '--run') {

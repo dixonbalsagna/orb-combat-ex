@@ -567,7 +567,7 @@ static func surfAt(P: Planet, px: float, py: float, pz: float) -> void:
 				cc = 0.0
 			if cc > 1.0:
 				cc = 1.0
-			if P.wr < SimDetMath.pow(cc, c.floePow) * c.floeCap and P.wd < c.floeR0 + c.floeR1 * cc:
+			if P.wr < WorldPure.pow(cc, c.floePow) * c.floeCap and P.wd < c.floeR0 + c.floeR1 * cc:
 				P.outH = (c.floeH0 + c.floeH1 * P.wr) * (c.floeThin0 + c.floeThin1 * cc)
 				P.outB = BIO_SEA_ICE
 				return

@@ -285,7 +285,7 @@ static func assignPeople(out: Array, popShare: float) -> void:
 	var wts: Array = []
 	var wsum: float = 0.0
 	for b in out:
-		var wt: float = (b.w / BH) * (b.d / BH) * b.dens * SimDetMath.pow(b.h / BH, float(data().pop_height_exp)) * b.pop_mult
+		var wt: float = (b.w / BH) * (b.d / BH) * b.dens * WorldPure.pow(b.h / BH, float(data().pop_height_exp)) * b.pop_mult
 		wts.append(wt)
 		wsum += wt
 	var shares: Array = []

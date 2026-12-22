@@ -444,7 +444,7 @@ static func _climTM(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: f
 	# the latitude wobbles by up to jit (a slow noise), so the belts of climate are wavy and not ruled lines
 	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
 	var cl: float = sqrt(maxf(0.0, 1.0 - yj * yj))
-	var T: float = _kEq * SimDetMath.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
+	var T: float = _kEq * WorldPure.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
 	T += (WorldPlanet._fbm(P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
 	var G: Grid = gridOf(P)
 	var M: float = _kWBand * bandWet(yj) + _kWAdv * advAt(G, px, py, pz)

@@ -1,0 +1,869 @@
+diff --git a/sim/world/climate.gd b/sim/world/climate.gd
+index 62cf7427e..3690e0034 100644
+--- a/sim/world/climate.gd
++++ b/sim/world/climate.gd
+@@ -444,7 +444,7 @@ static func _climTM(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: f
+ 	# the latitude wobbles by up to jit (a slow noise), so the belts of climate are wavy and not ruled lines
+ 	var yj: float = SimMathx.jclamp(py + (WorldPlanet._fbm(P.R, px, py, pz, _kJitScale, 2, P.seed + _kJitSeed) - 0.5) * 2.0 * _kJit, -1.0, 1.0)
+ 	var cl: float = sqrt(maxf(0.0, 1.0 - yj * yj))
+-	var T: float = _kEq * SimDetMath.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
++	var T: float = _kEq * WorldPure.pow(cl, _kPow) - _kLapse * maxf(h, 0.0) / (_kHScale * WorldPlanetSize.linesScaleFor(P))   # the lapse of a capped size follows its lines (WorldPlanetSize.linesScale: 1.0 where there is no cap)
+ 	T += (WorldPlanet._fbm(P.R, px, py, pz, _kNScale, _kNOct, P.seed + _kTSeed) - 0.5) * 2.0 * _kNAmp
+ 	var G: Grid = gridOf(P)
+ 	var M: float = _kWBand * bandWet(yj) + _kWAdv * advAt(G, px, py, pz)
+diff --git a/sim/world/landmarks.gd b/sim/world/landmarks.gd
+index 1071edc19..3cd4c7f93 100644
+--- a/sim/world/landmarks.gd
++++ b/sim/world/landmarks.gd
+@@ -198,7 +198,7 @@ static func _flat(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
+ static func _mark(S: SimState, i: int) -> float:
+ 	var b = S.buildings[i]
+ 	var mark: float = -1.0e9
+-	for c in range(int(floor((b.x - SimBox.halfX(b)) / SimConst.COL)), int(floor((b.x + SimBox.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
++	for c in range(int(floor((b.x - WorldPure.halfX(b)) / SimConst.COL)), int(floor((b.x + WorldPure.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
+ 		mark = maxf(mark, S.deform[posmod(c, SimConst.NC)])
+ 	return mark
+ 
+diff --git a/sim/world/lanes.gd b/sim/world/lanes.gd
+index 8ca9648d9..889ef0c2e 100644
+--- a/sim/world/lanes.gd
++++ b/sim/world/lanes.gd
+@@ -59,7 +59,7 @@ static func clearLane(S: SimState, x: float, z: float) -> float:
+ 			var b = S.buildings[bi]
+ 			if not b.alive:
+ 				continue
+-			if (SimBox.meets(b, x, zc, rx, rz) if not SimBox.square(b) else (absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz)):   # turned (SimBox): the footprint as drawn
++			if (WorldPure.meets(b, x, zc, rx, rz) if not WorldPure.square(b) else (absf(SimWrap.sdx(x, b.x)) < b.w * 0.5 + rx and zc > b.z - b.d * 0.5 - rz and zc < b.z + b.d * 0.5 + rz)):   # turned (SimBox): the footprint as drawn
+ 				blockedHere = true
+ 				break
+ 		if blockedHere:
+@@ -193,7 +193,7 @@ static func depthRoom(S: SimState, x: float, y: float, z: float, rx: float, rz:
+ 	var roof: float = 0.0
+ 	for bi in WorldStructures.near(S, x, rx):
+ 		var b = S.buildings[bi]
+-		if b.alive and absf(SimWrap.sdx(x, b.x)) < SimBox.halfX(b) + rx:   # (SimBox: its bounding box)
++		if b.alive and absf(SimWrap.sdx(x, b.x)) < WorldPure.halfX(b) + rx:   # (SimBox: its bounding box)
+ 			roof = maxf(roof, WorldStructures.baseY(S, b) + WorldStructures.curH(b))
+ 	if y > roof + rz:
+ 		return band
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 5fb62c6a6..666623d39 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -567,7 +567,7 @@ static func surfAt(P: Planet, px: float, py: float, pz: float) -> void:
+ 				cc = 0.0
+ 			if cc > 1.0:
+ 				cc = 1.0
+-			if P.wr < SimDetMath.pow(cc, c.floePow) * c.floeCap and P.wd < c.floeR0 + c.floeR1 * cc:
++			if P.wr < WorldPure.pow(cc, c.floePow) * c.floeCap and P.wd < c.floeR0 + c.floeR1 * cc:
+ 				P.outH = (c.floeH0 + c.floeH1 * P.wr) * (c.floeThin0 + c.floeThin1 * cc)
+ 				P.outB = BIO_SEA_ICE
+ 				return
+diff --git a/sim/world/pure.gd b/sim/world/pure.gd
+new file mode 100644
+index 000000000..3a60d2f2c
+--- /dev/null
++++ b/sim/world/pure.gd
+@@ -0,0 +1,73 @@
++class_name WorldPure
++extends RefCounted
++## State-free copies of the few Simulation reads the planet build calls, for a worker thread (docs/world/thread-step-grants.md, routes G1 and G2).
++##
++## SimDetMath.pow memoises in three statics and SimBox's reads pass their result through a dozen: a worker that called them would race the live
++## match's tick. These return the same bits and write nothing. sim/world/tools/pure_check.gd pins each against the original on random inputs
++## and fails (negative control) when a copy is made to differ, so a change to Simulation's version is caught here.
++
++
++## SimDetMath.pow without its memo: the memo only ever holds a computed answer, so the answer is the same.
++static func pow(x: float, y: float) -> float:
++	if y == 2.0:
++		return x * x
++	if y == 0.0 or x == 1.0:
++		return 1.0
++	if x == 0.0:
++		return 0.0 if y > 0.0 else INF
++	if x < 0.0:
++		return NAN
++	return SimDetMath.exp(y * SimDetMath.log(x))
++
++
++## SimBox.square(b): the footprint is a w by d box on strip x and z.
++static func square(b) -> bool:
++	return b.fax == 1.0 and b.faz == 0.0 and b.fbx == 0.0 and b.fbz == 1.0
++
++
++## SimBox.halfX(b): half the footprint's extent along strip x (its bounding box).
++static func halfX(b) -> float:
++	var w2: float = b.w * 0.5
++	if b.fax == 1.0 and b.faz == 0.0 and b.fbx == 0.0 and b.fbz == 1.0:
++		return w2
++	return w2 * absf(b.fax) + b.d * 0.5 * absf(b.fbx)
++
++
++## SimBox.halfZ(b): half the footprint's extent along strip z.
++static func halfZ(b) -> float:
++	var d2: float = b.d * 0.5
++	if b.fax == 1.0 and b.faz == 0.0 and b.fbx == 0.0 and b.fbz == 1.0:
++		return d2
++	return b.w * 0.5 * absf(b.faz) + d2 * absf(b.fbz)
++
++
++## SimBox.meets(b, px, pz, rx, rz): whether a body of half extents rx, rz at strip point (px, pz) overlaps the footprint.
++static func meets(b, px: float, pz: float, rx: float, rz: float) -> bool:
++	var dx: float = SimWrap.sdx(b.x, px)
++	var dz: float = pz - b.z
++	var ax: float = b.fax
++	var az: float = b.faz
++	var bx: float = b.fbx
++	var bz: float = b.fbz
++	var w2: float = b.w * 0.5
++	var d2: float = b.d * 0.5
++	if ax == 1.0 and az == 0.0 and bx == 0.0 and bz == 1.0:
++		return absf(dx) <= b.w * 0.5 + rx and absf(dz) <= b.d * 0.5 + rz
++	var det: float = ax * bz - bx * az
++	var sgn: float = 1.0 if det >= 0.0 else -1.0
++	var adet: float = absf(det)
++	var lb: float = sqrt(bx * bx + bz * bz)
++	var la: float = sqrt(ax * ax + az * az)
++	var e0x: float = sgn * bz / lb
++	var e0z: float = -sgn * bx / lb
++	var h0: float = w2 * adet / lb
++	var e1x: float = -sgn * az / la
++	var e1z: float = sgn * ax / la
++	var h1: float = d2 * adet / la
++	var hx: float = w2 * absf(ax) + d2 * absf(bx)
++	var hz: float = w2 * absf(az) + d2 * absf(bz)
++	if absf(dx) > hx + rx or absf(dz) > hz + rz:
++		return false
++	if absf(dx * e0x + dz * e0z) > h0 + rx * absf(e0x) + rz * absf(e0z):
++		return false
++	return absf(dx * e1x + dz * e1z) <= h1 + rx * absf(e1x) + rz * absf(e1z)
+diff --git a/sim/world/pure.gd.uid b/sim/world/pure.gd.uid
+new file mode 100644
+index 000000000..65347f221
+--- /dev/null
++++ b/sim/world/pure.gd.uid
+@@ -0,0 +1 @@
++uid://bagnhgyhvhh0s
+diff --git a/sim/world/rivers.gd b/sim/world/rivers.gd
+index aa2d9cb98..a88560e7b 100644
+--- a/sim/world/rivers.gd
++++ b/sim/world/rivers.gd
+@@ -203,7 +203,7 @@ class Flow extends RefCounted:
+ 					var y: float = -1.0 + (float(r) + 0.5) * 2.0 / float(h)
+ 					var c: float = sqrt(maxf(0.0, 1.0 - y * y))
+ 					var band: float = float(mp.wBand) * WorldClimate.bandWet(y) + float(mp.bias)
+-					var tEq: float = WorldClimate.eqNow() * SimDetMath.pow(c, float(tp.pow))
++					var tEq: float = WorldClimate.eqNow() * WorldPure.pow(c, float(tp.pow))
+ 					for k in range(w):
+ 						var i: int = r * w + k
+ 						px[i] = c * _cs[k]
+diff --git a/sim/world/settlements.gd b/sim/world/settlements.gd
+index f157084cc..94ff2394a 100644
+--- a/sim/world/settlements.gd
++++ b/sim/world/settlements.gd
+@@ -285,7 +285,7 @@ static func assignPeople(out: Array, popShare: float) -> void:
+ 	var wts: Array = []
+ 	var wsum: float = 0.0
+ 	for b in out:
+-		var wt: float = (b.w / BH) * (b.d / BH) * b.dens * SimDetMath.pow(b.h / BH, float(data().pop_height_exp)) * b.pop_mult
++		var wt: float = (b.w / BH) * (b.d / BH) * b.dens * WorldPure.pow(b.h / BH, float(data().pop_height_exp)) * b.pop_mult
+ 		wts.append(wt)
+ 		wsum += wt
+ 	var shares: Array = []
+diff --git a/sim/world/tools/pure_check.gd b/sim/world/tools/pure_check.gd
+new file mode 100644
+index 000000000..b596c6fe3
+--- /dev/null
++++ b/sim/world/tools/pure_check.gd
+@@ -0,0 +1,170 @@
++extends "res://sim/world/tools/check_base.gd"
++## WorldPure against the Simulation reads it copies (docs/world/thread-step-grants.md, routes G1 and G2; sim/world/pure.gd). Ends on "PURE: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/pure_check.gd
++## 1. pow: bit for bit on random pairs, the special cases, and pairs that share a memo slot (the memo is hit, missed and overwritten).
++## 2. halfX, halfZ, square, meets: bit for bit on random square and turned footprints and random points.
++## 3. Controls: a copy one step off is seen as different by the same comparison (the check can fail), for pow and for meets.
++## 4. A worker thread runs WorldPure.pow while the main thread hammers SimDetMath.pow on colliding slots: the worker's answers are the reference's.
++## 5. WorldPure writes no static: SimBox's slots and pow's memo are the same before and after a run of it.
++
++const N: int = 20000
++
++var fails: int = 0
++var _ref: PackedFloat64Array = PackedFloat64Array()
++var _xs: PackedFloat64Array = PackedFloat64Array()
++var _ys: PackedFloat64Array = PackedFloat64Array()
++var _wk: PackedFloat64Array = PackedFloat64Array()
++
++
++class Box extends RefCounted:
++	var x: float = 0.0
++	var z: float = 0.0
++	var w: float = 1.0
++	var d: float = 1.0
++	var fax: float = 1.0
++	var faz: float = 0.0
++	var fbx: float = 0.0
++	var fbz: float = 1.0
++
++
++func ok(c: bool, w: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", w])
++	if not c:
++		fails += 1
++
++
++func _same(a: float, b: float) -> bool:
++	return (is_nan(a) and is_nan(b)) or a == b
++
++
++func _init() -> void:
++	var r := SimRng.new(12345)
++	# 1. pow
++	var xs := PackedFloat64Array([0.0, 1.0, 2.0, 0.5, -1.0, 4096.0, 0.55, 0.001])
++	var ys := PackedFloat64Array([0.0, 1.0, 2.0, 0.5, -2.0, 1.0 / 3.0, 977.0, 4.5])
++	for k in range(N):
++		xs.append(r.range_(0.0, 3.0) if k % 7 != 0 else r.range_(-1.0, 0.0))
++		ys.append(r.range_(-3.0, 6.0) if k % 5 != 0 else float(int(r.range_(-3.0, 4.0))))
++	_xs = xs
++	_ys = ys
++	var bad: int = 0
++	var first: String = ""
++	for k in range(xs.size()):
++		var a: float = SimDetMath.pow(xs[k], ys[k])
++		_ref.append(a)
++		var b: float = WorldPure.pow(xs[k], ys[k])
++		if not _same(a, b):
++			bad += 1
++			first = "%s^%s: %s vs %s" % [xs[k], ys[k], a, b]
++	ok(bad == 0, "pow: %d pairs, bit for bit (%d differ %s)" % [xs.size(), bad, first])
++	# again in the other order, so the memo sees hits of the first pass's slots
++	bad = 0
++	for k in range(xs.size() - 1, -1, -1):
++		if not _same(SimDetMath.pow(xs[k], ys[k]), WorldPure.pow(xs[k], ys[k])):
++			bad += 1
++	ok(bad == 0, "pow: the same pairs backwards, with the memo hot (%d differ)" % bad)
++	# 2. the footprint reads
++	var tot: int = 0
++	var diffs: int = 0
++	var turned: int = 0
++	var meetsT: int = 0
++	var meetsF: int = 0
++	for k in range(N):
++		var b := Box.new()
++		b.x = r.range_(0.0, 9600.0)
++		b.z = r.range_(-200.0, 400.0)
++		b.w = r.range_(20.0, 400.0)
++		b.d = r.range_(20.0, 400.0)
++		if k % 3 != 0:   # a footprint turned and sheared as a swing leaves it
++			var a: float = r.range_(-1.2, 1.2)
++			var s: float = r.range_(0.4, 1.0)
++			b.fax = cos(a) / s
++			b.faz = sin(a)
++			b.fbx = -sin(a) / s
++			b.fbz = cos(a)
++			turned += 1
++		var px: float = b.x + r.range_(-300.0, 300.0)
++		var pz: float = b.z + r.range_(-300.0, 300.0)
++		var rx: float = r.range_(0.0, 40.0)
++		var rz: float = r.range_(0.0, 40.0)
++		var m0: bool = SimBox.meets(b, px, pz, rx, rz)
++		var m1: bool = WorldPure.meets(b, px, pz, rx, rz)
++		var h0: float = SimBox.halfX(b)
++		var v0: float = SimBox.halfZ(b)
++		tot += 1
++		if m0 != m1 or not _same(h0, WorldPure.halfX(b)) or not _same(v0, WorldPure.halfZ(b)) or SimBox.square(b) != WorldPure.square(b):
++			diffs += 1
++		meetsT += 1 if m0 else 0
++		meetsF += 0 if m0 else 1
++	ok(diffs == 0, "footprints: %d random (%d turned), halfX, halfZ, square and meets agree (%d differ)" % [tot, turned, diffs])
++	ok(meetsT > 1000 and meetsF > 1000, "the points are on both sides of the walls (%d meet, %d miss)" % [meetsT, meetsF])
++	# 3. controls: the same comparison sees a copy that is one step off
++	var cdiff: int = 0
++	for k in range(xs.size()):
++		if not _same(_ref[k], WorldPure.pow(xs[k], ys[k]) * (1.0 + 2.0e-16) if _ref[k] != 0.0 and _ref[k] == _ref[k] and absf(_ref[k]) < INF else _ref[k] + 1.0):
++			cdiff += 1
++	ok(cdiff > 1000, "control: a pow copy one step off is seen by the comparison (%d of %d differ)" % [cdiff, xs.size()])
++	var mdiff: int = 0
++	for k in range(2000):
++		var b2 := Box.new()
++		b2.x = r.range_(0.0, 100.0)
++		b2.w = r.range_(20.0, 100.0)
++		b2.d = r.range_(20.0, 100.0)
++		b2.fax = 0.8
++		b2.faz = 0.6
++		b2.fbx = -0.6
++		b2.fbz = 0.8
++		var qx: float = b2.x + r.range_(-80.0, 80.0)
++		var qz: float = r.range_(-80.0, 80.0)
++		if SimBox.meets(b2, qx, qz, 5.0, 5.0) != WorldPure.meets(b2, qx, qz + 3.0, 5.0, 5.0):   # a point moved 3 units
++			mdiff += 1
++	ok(mdiff > 20, "control: meets at a point moved 3 units is seen (%d of 2000 differ)" % mdiff)
++	# 4. a worker beside the main thread's memo
++	_wk.resize(xs.size())
++	var th := Thread.new()
++	th.start(_work)
++	var spin: int = 0
++	var junk: float = 0.0
++	while th.is_alive() or spin < 3:
++		for k in range(xs.size()):   # slots that collide with the worker's, written and read as the tick does
++			junk += SimDetMath.pow(0.55 + 0.001 * float(k % 13), 0.016 + 0.001 * float(k % 7))
++		spin += 1
++		if spin > 400:
++			break
++	th.wait_to_finish()
++	var wbad: int = 0
++	for k in range(xs.size()):
++		if not _same(_wk[k], _ref[k]):
++			wbad += 1
++	ok(wbad == 0 and junk != 0.0, "a worker's WorldPure.pow beside the main thread's SimDetMath.pow hammering the memo: %d differ of %d (main passes %d)" % [wbad, xs.size(), spin])
++	# 5. no static written
++	var before: Array = _statics()
++	for k in range(2000):
++		WorldPure.pow(r.range_(0.1, 2.0), r.range_(0.1, 3.0))
++		var b3 := Box.new()
++		b3.fax = 0.8
++		b3.faz = 0.6
++		b3.fbx = -0.6
++		b3.fbz = 0.8
++		WorldPure.meets(b3, 3.0, 4.0, 1.0, 1.0)
++		WorldPure.halfX(b3)
++		WorldPure.halfZ(b3)
++	ok(str(before) == str(_statics()), "WorldPure leaves SimBox's slots and pow's memo as they were")
++	print("PURE: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
++
++
++func _work() -> void:
++	for k in range(_xs.size()):
++		_wk[k] = WorldPure.pow(_xs[k], _ys[k])
++
++
++func _statics() -> Array:
++	var out: Array = []
++	var bx = load("res://sim/core/box.gd")
++	for n in ["u", "v", "x", "z", "lo", "hi", "gu", "gv", "nx", "nz", "hw", "t0", "t1", "k", "sg", "_n0x", "_kk", "_sq", "_hx", "_hz", "_e0x", "_h0"]:
++		out.append(bx.get(n))
++	var dm = load("res://sim/core/detmath.gd")
++	for n in ["_px", "_py", "_pr"]:
++		out.append(Array(dm.get(n)))
++	return out
+diff --git a/sim/world/tools/pure_check.gd.uid b/sim/world/tools/pure_check.gd.uid
+new file mode 100644
+index 000000000..ecf9684a9
+--- /dev/null
++++ b/sim/world/tools/pure_check.gd.uid
+@@ -0,0 +1 @@
++uid://cmmyjkfnypg1i
+diff --git a/tools/world-checks-selftest.mjs b/tools/world-checks-selftest.mjs
+index e954e9f94..5fa5dff6d 100644
+--- a/tools/world-checks-selftest.mjs
++++ b/tools/world-checks-selftest.mjs
+@@ -44,5 +44,19 @@ const job = ci.slice(ci.indexOf('\n  world:\n'), ci.indexOf('\n  site:\n'));
+ const matrix = (/shard: \[([\d, ]+)\]/.exec(job) || [])[1], of = (/--shard \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(job) || [])[1];
+ check('the workflow\'s matrix runs every shard it splits into, as many as "shards" in the list', Boolean(matrix && of) && Number(of) === JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8')).shards && matrix.split(',').map(Number).join() === Array.from({ length: Number(of) }, (_, i) => i + 1).join(), `matrix [${matrix}], --shard K/${of}`);
+ 
++// the planet build's statics registry (tools/world-statics.mjs; docs/world/thread-step-grants.md 2.8): a new static must be registered, a gone one dropped, and the kind must be one we know
++{
++  const st = await import('./world-statics.mjs');
++  const reg = st.read();
++  const src = (extra = '') => (m) => readFileSync(join(here, '..', 'sim', 'world', `${m}.gd`), 'utf8') + (m === 'plan' ? extra : '');
++  check('the registry holds today\'s statics', st.problems(reg).length === 0, st.problems(reg).slice(0, 2).join('; '));
++  check('control: a new static in a build module with no kind is named', st.problems(reg, src('\nstatic var _newThing: int = 0\n')).some((p) => /plan\.gd: static _newThing has no kind/.test(p)));
++  const gone = JSON.parse(JSON.stringify(reg)); gone.modules.plan._ghost = 'memo';
++  check('control: an entry whose static is gone is named', st.problems(gone).some((p) => /plan\._ghost/.test(p)));
++  const odd = JSON.parse(JSON.stringify(reg)); odd.modules.plan._memo = 'maybe';
++  check('control: an unknown kind is named', st.problems(odd).some((p) => /kind "maybe"/.test(p)));
++  check('a static var on a line of its own is read, an indented or commented one is not', JSON.stringify(st.staticsOf('static var a := 1\n\tstatic var b\n# static var c\nstatic var _d: int = 2')) === JSON.stringify(['a', '_d']));
++}
++
+ console.log(bad ? `world-checks self-test FAILED: ${bad} of ${n}` : `world-checks self-test ok: ${n} checks`);
+ process.exit(bad ? 1 : 0);
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 463fdb526..602d987f0 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -53,7 +53,8 @@
+     "lake_first_build_check",
+     "roof_send_check",
+     "pack_land_check",
+-    "world_step_check"
++    "world_step_check",
++    "pure_check"
+   ],
+   "_seconds": "what each check takes on a runner, the median of the three seven-shard CI runs 49974360817, 49990815470 and 50006471084 (from their logs' group times; the five runs 49005532793 to 49039741222 before). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. shardExtra: seconds a shard of the CI split (shards) spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps, 80 s on those runs)",
+   "shards": 7,
+@@ -189,7 +190,8 @@
+     "lake_first_build_check": 61,
+     "roof_send_check": 219,
+     "pack_land_check": 70,
+-    "world_step_check": 40
++    "world_step_check": 40,
++    "pure_check": 12
+   },
+   "leaveOut": {
+     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
+diff --git a/tools/world-checks.mjs b/tools/world-checks.mjs
+index 3bad9dd22..32c1f8adc 100644
+--- a/tools/world-checks.mjs
++++ b/tools/world-checks.mjs
+@@ -7,6 +7,7 @@
+ import { spawnSync } from 'node:child_process';
+ import { existsSync, readdirSync, readFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
++import { problems as staticsProblems } from './world-statics.mjs';
+ 
+ const root = resolve(import.meta.dirname, '..');
+ 
+@@ -59,7 +60,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename
+     todo = part;
+   }
+   if (a === '--list') { console.log(todo.join('\n')); process.exit(0); }
+-  const bad = verifyProblems(list);
++  const bad = [...verifyProblems(list), ...staticsProblems()];   // and the planet build's statics, each with a kind (tools/world-statics.mjs)
+   for (const m of bad) console.error(`world-checks: ${m}`);
+   if (a === '--verify' || bad.length) { if (!bad.length) console.log(`world-checks: ok, ${list.run.length} checks run in CI, ${Object.keys(list.leaveOut).length} scripts left out with a reason`); process.exit(bad.length ? 1 : 0); }
+   if (a === '--run') {
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+new file mode 100644
+index 000000000..960636cc4
+--- /dev/null
++++ b/tools/world-statics.json
+@@ -0,0 +1,343 @@
++{
++  "_why": "The kind of every static in the modules a planet build runs (docs/world/thread-step-grants.md 2.8; tools/world-statics.mjs): a new static fails the world job until it has one. data = read-only once loaded (primed on the main thread before a worker starts); bind = set around a call or a match and put back (a worker must not write it while the main thread can read it); memo = a cache filled by calls (private to a job on a worker, merged at install); slot = a result channel or last-point scratch (never shared); override = a test switch (pinned to its default in a threaded row); counter = a statistic; unreviewed = nobody has said yet.",
++  "modules": {
++    "planet": {
++      "_TAN_PI_8": "data",
++      "_c": "data",
++      "_cLoaded": "data",
++      "_cErrors": "data",
++      "_cHash": "data",
++      "_planets": "memo",
++      "_slices": "memo",
++      "_vcSlot": "memo",
++      "_vcKey": "memo",
++      "_vcVal": "memo",
++      "_octOff": "bind"
++    },
++    "climate": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_alias": "memo",
++      "curGen": "bind",
++      "_kJitScale": "data",
++      "_kJitSeed": "data",
++      "_kJit": "data",
++      "_kEq": "data",
++      "_kPow": "data",
++      "_kLapse": "data",
++      "_kHScale": "data",
++      "_kNScale": "data",
++      "_kNOct": "data",
++      "_kNAmp": "data",
++      "_kTSeed": "data",
++      "_kWBand": "data",
++      "_kWAdv": "data",
++      "_kBias": "data",
++      "_kMScale": "data",
++      "_kMOct": "data",
++      "_kMSeed": "data",
++      "_kWNoise": "data",
++      "_kVHMin": "data",
++      "_kVScale": "data",
++      "_kVOct": "data",
++      "_kVSeed": "data",
++      "_kVAbove": "data",
++      "_kBeachH": "data",
++      "_kHighB": "data",
++      "_kHighH": "data",
++      "_kWetMoist": "data",
++      "_kWetH": "data",
++      "_kWetTemp": "data",
++      "_kTE": "data",
++      "_kME": "data",
++      "_kTab": "data",
++      "_kNM": "data",
++      "_cT": "slot",
++      "_cM": "slot",
++      "_HALF_PI": "data"
++    },
++    "land": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "K_KEEP": "data",
++      "K_B_ON": "data",
++      "K_WOB_SCALE": "data",
++      "K_WOB_OCT": "data",
++      "K_WOB_AMP": "data",
++      "K_WOB_SEED": "data",
++      "K_R_AMP": "data",
++      "K_R_WIDTH": "data",
++      "K_R_SCALE": "data",
++      "K_R_OCT": "data",
++      "K_R_LO": "data",
++      "K_R_SEED": "data",
++      "K_R_MINCONV": "data",
++      "K_R_SEA": "data",
++      "K_F_AMP": "data",
++      "K_F_WIDTH": "data",
++      "K_F_SEA": "data",
++      "K_C_BAND": "data",
++      "K_C_SA": "data",
++      "K_C_OA": "data",
++      "K_C_AA": "data",
++      "K_C_SB": "data",
++      "K_C_OB": "data",
++      "K_C_AB": "data",
++      "K_C_SEED": "data",
++      "K_P_ABOVE": "data",
++      "K_P_MSCALE": "data",
++      "K_P_MOCT": "data",
++      "K_P_MLO": "data",
++      "K_P_MHI": "data",
++      "K_P_MSEED": "data",
++      "K_P_STEP": "data",
++      "K_P_RISER": "data",
++      "K_P_MIX": "data",
++      "K_P_FADE": "data",
++      "K_K_SCALE": "data",
++      "K_K_OCT": "data",
++      "K_K_SEED": "data",
++      "K_K_EDGE": "data",
++      "K_K_DEPTH": "data",
++      "K_K_ABOVE": "data",
++      "K_PO_SCALE": "data",
++      "K_PO_OCT": "data",
++      "K_PO_AMP": "data",
++      "K_PO_SEED": "data",
++      "_eEdge": "slot",
++      "_eConv": "slot",
++      "_rA": "slot",
++      "_rB": "slot",
++      "_dk": "slot",
++      "_cand": "slot",
++      "_zP": "slot",
++      "_zx": "slot",
++      "_zy": "slot",
++      "_zz": "slot",
++      "_zR2": "slot"
++    },
++    "sites": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_w": "data",
++      "_inset": "data",
++      "K_REJECT": "data",
++      "K_SCALE": "data",
++      "_maxB": "data",
++      "K_DIRS": "data",
++      "K_REACH": "data",
++      "K_LOW": "data",
++      "K_HIGH": "data",
++      "K_BONUS": "data",
++      "K_PEN": "data",
++      "K_E_W": "data",
++      "K_E_MAX": "data",
++      "K_E_CELL": "data",
++      "K_E_SEED": "data",
++      "_cs": "data",
++      "_sn": "data"
++    },
++    "rivers": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "K_ON": "data",
++      "K_DRY": "data",
++      "K_GAIN": "data",
++      "K_FROZEN": "data",
++      "K_RIVER": "data",
++      "K_REF": "data",
++      "K_MIN_COLS": "data",
++      "K_MAX_COLS": "data",
++      "K_W0": "data",
++      "K_W1": "data",
++      "K_D0": "data",
++      "K_D1": "data",
++      "K_DMAX": "data",
++      "K_FREE": "data",
++      "K_REACH": "data",
++      "K_BANK": "data",
++      "K_MARGIN": "data",
++      "K_FLOOR": "data",
++      "K_GAP": "data",
++      "K_MAXN": "data",
++      "_refuse": "data"
++    },
++    "field": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_fields": "memo",
++      "_lf": "bind",
++      "_la": "bind",
++      "_lb": "bind",
++      "_PI4": "data",
++      "refineOverride": "override",
++      "_vh": "bind",
++      "_vb": "bind",
++      "_vf": "bind",
++      "subGenOverride": "override",
++      "lotTrimOff": "override"
++    },
++    "field_cache": {
++      "dirOverride": "override",
++      "enabledOverride": "override",
++      "saltOverride": "override",
++      "hits": "counter",
++      "misses": "counter",
++      "stores": "counter"
++    },
++    "size": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_names": "data",
++      "heldOverride": "override",
++      "heldHits": "counter",
++      "_rcNC": "memo",
++      "_rcCap": "memo",
++      "_rcKnee": "memo",
++      "_rcScale": "memo",
++      "_rcTop": "memo",
++      "_rcVer": "memo",
++      "reliefOff": "override",
++      "linesOff": "override",
++      "linesByCap": "memo"
++    },
++    "dials": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_on": "bind"
++    },
++    "biomes": {
++      "planetCols": "bind",
++      "fineCols": "bind",
++      "worldId": "bind",
++      "_ids": "bind"
++    },
++    "lakes": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_refuse": "data",
++      "K_DEPTH": "data",
++      "K_WIDTH": "data",
++      "K_FLOOR": "data",
++      "K_MAXLEVEL": "data",
++      "K_MARGIN": "data",
++      "K_SPAN": "data"
++    },
++    "plan": {
++      "_memo": "memo",
++      "overrideOn": "override",
++      "alignOverride": "override",
++      "everywhereOverride": "override",
++      "footSlopeOverride": "override",
++      "lakeMaxOverride": "override",
++      "digCornersOff": "override",
++      "shiftBucketOverride": "override",
++      "lastGround": "memo",
++      "freeTurnOff": "override",
++      "keptAnyGround": "override",
++      "landmarksEveryBand": "override",
++      "onIceAsBefore": "override",
++      "wetAsBefore": "override",
++      "noMapWidth": "override",
++      "rawSpans": "override",
++      "overlapAllowed": "override"
++    },
++    "waterrec": {
++      "scanBig": "override",
++      "_ix": "memo",
++      "spillOverride": "override",
++      "oldKeyOffset": "override",
++      "digOverride": "override",
++      "digLog": "override",
++      "digCfgOverride": "override",
++      "digNoTwins": "override",
++      "digEdgeAliases": "override",
++      "twinsUnfilled": "override",
++      "_twinMemo": "memo",
++      "drainOverride": "override"
++    },
++    "settlements": {
++      "_lanes": "bind",
++      "_dmin": "bind",
++      "_data": "data",
++      "_errors": "data",
++      "_loaded": "data",
++      "_widest": "bind",
++      "_widestDiag": "bind"
++    },
++    "plateb": {
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "K": "data"
++    },
++    "lanes": {
++      "_d": "data",
++      "_loaded": "data"
++    },
++    "terrain": {
++      "rowZ": "bind",
++      "_swapK": "bind"
++    },
++    "water": {
++      "_seaFar": "bind"
++    },
++    "landmarks": {
++      "horizonOverride": "override",
++      "_d": "data",
++      "_pkF": "slot",
++      "_pk": "slot",
++      "_recs": "memo",
++      "_bkey": "memo",
++      "_byPlace": "memo",
++      "_pad": "memo",
++      "noCache": "override",
++      "walked": "override",
++      "frozen": "override",
++      "_cGround": "memo",
++      "_cStand": "memo",
++      "_cMark": "memo",
++      "_cMarked": "memo",
++      "_cTop": "memo",
++      "_cCount": "memo",
++      "_cDirty": "memo",
++      "_cKey": "memo",
++      "_cNz": "memo",
++      "_cW": "memo",
++      "_cD": "memo",
++      "_cAlive": "memo",
++      "_cFmask": "memo",
++      "_cHp": "memo",
++      "_cGen": "memo",
++      "_cDeform": "memo",
++      "_cX": "memo",
++      "_cJ": "memo",
++      "_cStore": "memo",
++      "_cHash": "data",
++      "_cWorld": "memo",
++      "_csF": "memo",
++      "_cs": "memo"
++    },
++    "density": {
++      "_d": "data",
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data"
++    }
++  }
++}
+diff --git a/tools/world-statics.mjs b/tools/world-statics.mjs
+new file mode 100644
+index 000000000..6e0bc2729
+--- /dev/null
++++ b/tools/world-statics.mjs
+@@ -0,0 +1,89 @@
++// The registry of the planet build's statics (docs/world/thread-step-grants.md, section 2.8): every `static var` in the modules a build runs, with its kind, so a build on a worker thread knows what it may touch.
++//   node tools/world-statics.mjs --verify    every static in those modules is in tools/world-statics.json and every entry is still in its file; exit 1 otherwise (world-checks.mjs --verify runs it, so the CI world job does)
++//   node tools/world-statics.mjs --write     adds an entry for each new static, by the rules below (kind "unreviewed" when none fits), and drops the ones that are gone; keeps the kinds already set
++// Kinds: data (a module's JSON and the knobs derived from it: read-only once loaded, primed on the main thread before a worker starts), bind (set around a call or a match and put back: a worker must not
++// write it while the main thread can read it), memo (a cache filled by calls: private to a job on a worker, merged on install), slot (a function's result channel or last-point scratch: never shared),
++// override (a test switch, pinned to its default in a threaded row), counter (a statistic nothing reads for the world), unreviewed (nobody has said yet: counts in the report, never blocks).
++import { existsSync, readFileSync, writeFileSync } from 'node:fs';
++import { join, resolve } from 'node:path';
++
++const root = resolve(import.meta.dirname, '..');
++export const FILE = join(root, 'tools', 'world-statics.json');
++/** The modules of sim/world a build runs (stage A, the planet and its ring, and stage B, the match's world), by the census of docs/world/planet-build-audit.md. */
++export const MODULES = ['planet', 'climate', 'land', 'sites', 'rivers', 'field', 'field_cache', 'size', 'dials', 'biomes', 'lakes', 'plan', 'waterrec', 'settlements', 'plateb', 'lanes', 'terrain', 'water', 'landmarks', 'density'];
++export const KINDS = ['data', 'bind', 'memo', 'slot', 'override', 'counter', 'unreviewed'];
++
++/** The static var names of a GDScript source, in order. Pure. */
++export function staticsOf(src) {
++  const out = [];
++  for (const line of src.split('\n')) {
++    const m = /^static var ([A-Za-z_][A-Za-z_0-9]*)/.exec(line);
++    if (m) out.push(m[1]);
++  }
++  return out;
++}
++
++const NAMED = {
++  bind: ['curGen', '_octOff', 'planetCols', 'fineCols', 'worldId', '_ids', '_on', '_lf', '_la', '_lb', '_vh', '_vb', '_vf', 'rowZ', '_swapK', '_seaFar', '_lanes', '_dmin', '_widest', '_widestDiag'],
++  memo: ['_planets', '_slices', '_vcSlot', '_vcKey', '_vcVal', '_fields', '_memo', '_twinMemo', '_ix', '_alias', '_rcNC', '_rcCap', '_rcKnee', '_rcScale', '_rcTop', '_rcVer', 'lastGround', '_recs', '_bkey', '_byPlace', '_pad', '_cs', '_sn', '_cn', 'linesByCap', '_maxB', '_inset', '_w'],
++  slot: ['_zP', '_zx', '_zy', '_zz', '_zR2', '_cand', '_dk', '_rA', '_rB', '_eEdge', '_eConv', '_cT', '_cM', '_pk', '_pkF'],
++  counter: ['hits', 'misses', 'stores', 'heldHits', 'walked', 'digLog', 'scanBig', 'frozen'],
++};
++/** The kind a new static gets by its name and file. Pure. */
++export function kindOf(name) {
++  for (const [k, l] of Object.entries(NAMED)) if (l.includes(name)) return k;
++  if (/Override$|Off$/.test(name) || ['overrideOn', 'landmarksEveryBand', 'onIceAsBefore', 'wetAsBefore', 'noMapWidth', 'rawSpans', 'overlapAllowed', 'horizonOverride', 'noCache', 'digNoTwins', 'digEdgeAliases', 'twinsUnfilled', 'oldKeyOffset', 'digCfgOverride'].includes(name)) return 'override';
++  if (/^_?(d|loaded|errors|hash|data|names|cLoaded|cErrors|cHash|c)$/.test(name) || /^K_/.test(name) || /^_k[A-Z]/.test(name) || /^_(TAN_PI_8|HALF_PI|PI4)$/.test(name) || name === 'K' || name === '_refuse' || name === '_kTab' || name === '_kTE' || name === '_kME' || name === '_kNM') return 'data';
++  if (/^_c[A-Z]/.test(name)) return 'memo';   // landmarks' cache columns
++  return 'unreviewed';
++}
++
++export function read() { return existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { modules: {} }; }
++
++/** What the registry should hold now: each module's statics, a kind each (kept when set, else by rule). `src` overrides reading the files (a test). Pure given src. */
++export function build(reg = read(), src = (m) => readFileSync(join(root, 'sim', 'world', `${m}.gd`), 'utf8')) {
++  const out = {};
++  for (const m of MODULES) {
++    out[m] = {};
++    for (const n of staticsOf(src(m))) out[m][n] = reg.modules?.[m]?.[n] ?? kindOf(n);
++  }
++  return out;
++}
++
++/** Problems with the registry against the files (an array of strings). Pure given its arguments. */
++export function problems(reg = read(), src) {
++  const out = [];
++  const now = build({ modules: {} }, src);
++  for (const m of MODULES) {
++    const have = reg.modules?.[m];
++    if (!have) { out.push(`tools/world-statics.json has no entry for sim/world/${m}.gd (node tools/world-statics.mjs --write)`); continue; }
++    for (const n of Object.keys(now[m])) if (!(n in have)) out.push(`sim/world/${m}.gd: static ${n} has no kind in tools/world-statics.json (a build's statics are registered: node tools/world-statics.mjs --write, then read the kind it gave)`);
++    for (const [n, k] of Object.entries(have)) {
++      if (!(n in now[m])) out.push(`tools/world-statics.json lists ${m}.${n}, which is no longer a static of sim/world/${m}.gd`);
++      if (!KINDS.includes(k)) out.push(`tools/world-statics.json: ${m}.${n} has kind "${k}", not one of ${KINDS.join(', ')}`);
++    }
++  }
++  return out;
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === resolve(import.meta.filename)) {
++  const a = process.argv[2];
++  if (a === '--write') {
++    const reg = read();
++    const mods = build(reg);
++    const tally = {};
++    for (const m of Object.values(mods)) for (const k of Object.values(m)) tally[k] = (tally[k] || 0) + 1;
++    const keep = Object.fromEntries(Object.entries(reg).filter(([k]) => k !== 'modules'));
++    writeFileSync(FILE, JSON.stringify({ ...keep, modules: mods }, null, 2).replace(/\n/g, '\n') + '\n');
++    console.log('world-statics: written', JSON.stringify(tally));
++    process.exit(0);
++  }
++  if (a === '--verify') {
++    const bad = problems();
++    for (const m of bad) console.error(`world-statics: ${m}`);
++    if (!bad.length) { const t = {}; for (const m of Object.values(read().modules)) for (const k of Object.values(m)) t[k] = (t[k] || 0) + 1; console.log(`world-statics: ok ${JSON.stringify(t)}`); }
++    process.exit(bad.length ? 1 : 0);
++  }
++  console.error('usage: node tools/world-statics.mjs --verify | --write');
++  process.exit(2);
++}

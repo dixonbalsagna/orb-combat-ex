@@ -198,7 +198,7 @@ static func _flat(S: SimState, P: WorldPlanet.Planet, i: int) -> float:
 static func _mark(S: SimState, i: int) -> float:
 	var b = S.buildings[i]
 	var mark: float = -1.0e9
-	for c in range(int(floor((b.x - SimBox.halfX(b)) / SimConst.COL)), int(floor((b.x + SimBox.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
+	for c in range(int(floor((b.x - WorldPure.halfX(b)) / SimConst.COL)), int(floor((b.x + WorldPure.halfX(b)) / SimConst.COL)) + 2):   # (SimBox: its columns as drawn)
 		mark = maxf(mark, S.deform[posmod(c, SimConst.NC)])
 	return mark
 

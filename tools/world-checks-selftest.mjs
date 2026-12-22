@@ -44,5 +44,19 @@ const job = ci.slice(ci.indexOf('\n  world:\n'), ci.indexOf('\n  site:\n'));
 const matrix = (/shard: \[([\d, ]+)\]/.exec(job) || [])[1], of = (/--shard \$\{\{ matrix\.shard \}\}\/(\d+)/.exec(job) || [])[1];
 check('the workflow\'s matrix runs every shard it splits into, as many as "shards" in the list', Boolean(matrix && of) && Number(of) === JSON.parse(readFileSync(new URL('./world-checks.json', import.meta.url), 'utf8')).shards && matrix.split(',').map(Number).join() === Array.from({ length: Number(of) }, (_, i) => i + 1).join(), `matrix [${matrix}], --shard K/${of}`);
 
+// the planet build's statics registry (tools/world-statics.mjs; docs/world/thread-step-grants.md 2.8): a new static must be registered, a gone one dropped, and the kind must be one we know
+{
+  const st = await import('./world-statics.mjs');
+  const reg = st.read();
+  const src = (extra = '') => (m) => readFileSync(join(here, '..', 'sim', 'world', `${m}.gd`), 'utf8') + (m === 'plan' ? extra : '');
+  check('the registry holds today\'s statics', st.problems(reg).length === 0, st.problems(reg).slice(0, 2).join('; '));
+  check('control: a new static in a build module with no kind is named', st.problems(reg, src('\nstatic var _newThing: int = 0\n')).some((p) => /plan\.gd: static _newThing has no kind/.test(p)));
+  const gone = JSON.parse(JSON.stringify(reg)); gone.modules.plan._ghost = 'memo';
+  check('control: an entry whose static is gone is named', st.problems(gone).some((p) => /plan\._ghost/.test(p)));
+  const odd = JSON.parse(JSON.stringify(reg)); odd.modules.plan._memo = 'maybe';
+  check('control: an unknown kind is named', st.problems(odd).some((p) => /kind "maybe"/.test(p)));
+  check('a static var on a line of its own is read, an indented or commented one is not', JSON.stringify(st.staticsOf('static var a := 1\n\tstatic var b\n# static var c\nstatic var _d: int = 2')) === JSON.stringify(['a', '_d']));
+}
+
 console.log(bad ? `world-checks self-test FAILED: ${bad} of ${n}` : `world-checks self-test ok: ${n} checks`);
 process.exit(bad ? 1 : 0);

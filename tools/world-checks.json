@@ -53,7 +53,8 @@
     "lake_first_build_check",
     "roof_send_check",
     "pack_land_check",
-    "world_step_check"
+    "world_step_check",
+    "pure_check"
   ],
   "_seconds": "what each check takes on a runner, the median of the three seven-shard CI runs 49974360817, 49990815470 and 50006471084 (from their logs' group times; the five runs 49005532793 to 49039741222 before). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. shardExtra: seconds a shard of the CI split (shards) spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps, 80 s on those runs)",
   "shards": 7,
@@ -189,7 +190,8 @@
     "lake_first_build_check": 61,
     "roof_send_check": 219,
     "pack_land_check": 70,
-    "world_step_check": 40
+    "world_step_check": 40,
+    "pure_check": 12
   },
   "leaveOut": {
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
