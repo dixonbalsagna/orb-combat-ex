@@ -1,0 +1,17 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 05:01, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== mapmed exit=0 script_errors=0 05:09
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q hit seed=10902409 tick=1522 match_s=25.4 kind=punch who=pack body=9 building=416 side= spd=1188 out=0
+Q hit seed=10902409 tick=1658 match_s=27.6 kind=punch who=pack body=9 building=414 side= spd=1171 out=0
+Q hit seed=10902409 tick=2849 match_s=47.5 kind=punch who=pack body=5 building=408 side= spd=1219 out=0
+Q hit seed=10902409 tick=4167 match_s=69.5 kind=collapse who=pack body=5 building=408 side= spd=1093 out=0
+Q page mapmed setting=medium match_s=72 map_play=4168 map_off=42
+(crash2 was not run)
+(crash was not run)
+# ended 05:09
+Q map off frames=42 match_s=0.0 T=0.0 feature=true feed_empty=true map_h=144 lb=0.00 no_models=false
+Q page mapmed setting=medium match_s=72 map_play=4168 map_off=42

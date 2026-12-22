@@ -65,7 +65,7 @@ one() {   # $1 = case
   if [ -n "$game" ] && [ "$c" != endcard ]; then
     bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --program "$game" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   else
-    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --path "$tree" ${QFIXED:+--fixed-fps 60} --max-fps 60 -- ${QSEED:+--q-seed=$QSEED} --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
+    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --path "$tree" ${QFIXED:+--fixed-fps 60} --max-fps 60 -- ${QSEED:+--q-seed=$QSEED} ${QELIG:+--q-elig=$QELIG} ${QCAP:+--q-cap=$QCAP} --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   fi
   local code=$? errs
   errs=$(grep -cE "SCRIPT ERROR|Parse Error" "$log")

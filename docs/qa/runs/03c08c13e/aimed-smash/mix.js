@@ -5,8 +5,10 @@ const str = (l, k) => { const m = l.match(new RegExp('\\b' + k + '=(\\S+)')); re
 const count = (a) => a.reduce((o, k) => (o[k] = (o[k] || 0) + 1, o), {});
 const show = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || 'none';
 const table = [];
+const stops = {};
 for (const file of process.argv.slice(2)) {
   const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n');
+  for (const l of lines) if (l.startsWith('Q stop ')) stops[file + ':' + num(l, 'n')] = { mk: str(l, 'mk') === 'true', a0: num(l, 'a0'), dyc: num(l, 'dyc'), off: str(l, 'off') };
   const rel = [], cues = [], sends = [], hits = [], whyb = [];
   for (const l of lines) {
     if (l.startsWith('Q release ')) rel.push({ file: file.split(/[\\/]/).pop(), mode: str(l, 'mode'), tick: num(l, 'tick'), house: num(l, 'house'), houses: str(l, 'houses') === '-' ? [] : str(l, 'houses').split(',').map((h) => Number(h.split('@')[0])), passed: str(l, 'passed') === 'true', gap: num(l, 'gap_bh'), wall: num(l, 'wall_bh'), behind: str(l, 'behind') === 'true', beyond: str(l, 'beyond') === 'true', tier: num(l, 'tier'), stage: num(l, 'stage'), full: str(l, 'full') === 'true' });
@@ -35,6 +37,7 @@ for (const file of process.argv.slice(2)) {
     const l = lines.find((x) => x.startsWith('Q release ') && num(x, 'tick') === r.tick);
     r.marked = str(l, 'marked') === 'true'; r.up = num(l, 'tgt_up'); r.tst = str(l, 'tgt_state'); r.beyond = str(l, 'beyond') === 'true'; r.wall = num(l, 'wall_bh'); r.ahead = str(l, 'ahead') === '' ? r.houses : (str(l, 'ahead') === '-' ? [] : str(l, 'ahead').split(',').map((h) => Number(h.split('@')[0])));
     r.grounded = r.up <= 1 && r.tst !== 'juggled' && r.tst !== 'launched';
+    r.stop = stops[file + ':' + num(l, 'n')] || null;
     table.push(r);
   });
 }
@@ -58,4 +61,13 @@ console.log('\n==== MARKED ENEMY AND MISSES (stick held at the house)');
   const q = held.filter((r) => r.send && r.ahead.length);
   console.log(`blow landed with a qualifying house ahead ${q.length}; smash offered at a house ahead ${q.filter((r) => r.offeredAhead).length}; planned ${q.filter((r) => r.planned).length}; arrived ${q.filter((r) => r.arrived).length}`);
   for (const r of q.filter((r) => !r.offeredAhead)) console.log(`  miss tick=${r.tick} houses=${r.ahead.join(',')} picked=${r.send.chosen} why=${r.why || 'not-listed'}`);
+}
+
+{
+  const held = table.filter((r) => r.mode === 'held' && r.thrown && r.full && r.stop);
+  if (held.length) {
+    const cls = (s) => (!s.mk || s.off !== '-') ? (!s.mk ? 'not marked' : s.off) : (s.a0 <= 45 && (s.dyc > 98 || Math.abs(s.dyc) <= 0.85)) ? 'should stop' : 'by design (too far above or below)';
+    console.log('\n==== STOP SPLIT (stick held at the house; should stop: marked, not sent flying, within 45 degrees at the start and level enough to reach)');
+    for (const k of [...new Set(held.map((r) => cls(r.stop)))].sort()) console.log(`${k}: releases ${held.filter((r) => cls(r.stop) === k).length}, flown past ${held.filter((r) => cls(r.stop) === k && r.passed).length}`);
+  }
 }
