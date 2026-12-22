@@ -17,7 +17,7 @@ diff --git a/render/vfx/skid.gd b/render/vfx/skid.gd
 new file mode 100644
 --- /dev/null
 +++ b/render/vfx/skid.gd
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,205 @@
 +class_name VfxSkid
 +extends RefCounted
 +## The thrown edges of a skid's trench, and its bow of dust (docs/vfx/ground-breaks.md, "A skid that tears a trench"): what has come up, from
@@ -25,12 +25,16 @@ new file mode 100644
 +## World's cut. Held by the hub, drawn by skid_view.gd. Presentation only: reads the sim and never writes it. Its own seeded draws.
 +
 +const CAP := 192
-+## Width of a full send's trench by tier, in body heights (Game Design, ground-that-breaks.md section 1.9).
-+const WIDTH_BH: Array = [3.1, 3.7, 4.6, 5.9]
++const TRENCH := "res://sim/world/trench.gd"      # World's trench by force (parked); read when it is there, never a second list here
++## A slab at the touch, in body heights: its length along the line and the height of its high end. It shrinks with the body's speed.
++const LONG_BH := 3.6
++const TALL_BH := 1.9
++const BURST_CHIPS := 14
++const SMALLEST := 0.2                            # the share of that left when he starts to roll (the last few heights are a thin furrow)
 +
 +class Piece:
 +	var kind: int = 0        # 0 far slab, 1 near plate, 2 flying lump
-+	var x: float = 0.0
++	var x: float = 0.0       # a slab: its low end (the touch side)
 +	var z: float = 0.0
 +	var y: float = 0.0
 +	var vx: float = 0.0
@@ -39,17 +43,24 @@ new file mode 100644
 +	var born: int = 0
 +	var dir: float = 1.0
 +	var w: float = 90.0      # along the line
-+	var t: float = 16.0      # thickness
-+	var d: float = 70.0      # depth (a slab's length from hinge to tip)
-+	var col := Color.WHITE
++	var t: float = 16.0      # a slab's height at its high end; a plate's or a lump's thickness
++	var d: float = 70.0      # depth
++	var col := Color.WHITE    # a slab's rock; a plate's or a lump's own colour
++	var cover := Color.WHITE  # the surface on a slab's top
++	var earth := Color.WHITE  # and the earth under it
 +
 +var pieces: Array = []           # Piece, oldest first
-+var tracks: Array = [null, null, null, null]   # per fighter slot: VfxSkidSteps while it slides
++var tracks: Array = [null, null, null, null]   # per fighter slot: VfxSkidSteps for the journey it is on
 +var dirs: Array = [1.0, 1.0, 1.0, 1.0]
++var lasts: Array = [0.0, 0.0, 0.0, 0.0]        # the distance slid at the last look
++var first_v: Array = [1.0, 1.0, 1.0, 1.0]      # the normalised speed it touched with (fighter.slide)
 +var tick: int = 0
 +var seed_: int = 1
 +var made: int = 0                # steps taken so far (the tests)
 +var puffs: Array = []            # this tick's bow of dust, for the hub: [x, y, z, size, way]
++static var _trench = null
++static var _pals: Dictionary = {}
++static var _looked: bool = false
 +
 +
 +func reset(seed: int) -> void:
@@ -61,62 +72,113 @@ new file mode 100644
 +	tick = 0
 +
 +
-+## One unfrozen tick: follow each sliding body and add what it has passed.
++## Half the width of the trench under a skidding body now, units: the ground's own number, so the slabs stand on its edge and come in as
++## it slows. World's trench by force when it is on, else the groove the game digs today.
++static func half_width(f, cls: String) -> float:
++	if not _looked:
++		_looked = true
++		if ResourceLoader.exists(TRENCH):
++			_trench = load(TRENCH)
++	var e: float = maxf(f.slideE, 0.0)
++	if _trench != null and _trench.on():
++		return _trench.halfWidth(e, f.slide / maxf(1.0, sqrt(e) * _trench.SPEED_REF), cls)
++	return WorldSlide.HW0 + WorldSlide.HW_E * sqrt(e)
++
++
++## One unfrozen tick: follow each skidding body and add what it has passed. A journey keeps its count through a hop off a bump.
 +func step(S: SimState) -> void:
 +	tick += 1
 +	puffs = []
++	var bh: float = VfxSkidSteps.BH
 +	for i in range(mini(tracks.size(), S.fighters.size())):
 +		var f = S.fighters[i]
-+		if f.slide <= 0.0 or f.slideFeet:      # a skid on the feet leaves two lines, never a trench
-+			tracks[i] = null
++		# on the ground and skidding: not in the air, not on its feet (two lines, never a trench), not yet rolling (a thin furrow)
++		if f.slide <= 0.0 or f.slideFeet or f.tumbleT >= 0:
 +			continue
 +		var cls: String = String(WorldContact.lookAt(S, f.x))
 +		var fam: String = VfxSkidSteps.family(cls)
++		var u: float = absf(f.vx) / maxf(float(VfxSkidSteps.cfg()["full_speed"]), 1.0)
 +		var tr: VfxSkidSteps = tracks[i]
-+		if tr == null or absf(SimWrap.sdx(tr.x0, f.slideX0)) > 1.0:
++		if tr == null or absf(SimWrap.sdx(tr.x0, f.slideX0)) > 1.0 or f.slideD < lasts[i] - 1.0:
 +			tr = VfxSkidSteps.new()
 +			tr.begin(f.slideX0, fam)
 +			tracks[i] = tr
++			first_v[i] = f.slide
 +			var way: float = SimWrap.sdx(f.slideX0, f.x)
-+			dirs[i] = signf(way) if absf(way) > 1.0 else (signf(f.vx) if absf(f.vx) > 1.0 else 1.0)
++			dirs[i] = signf(f.vx) if absf(f.vx) > 1.0 else (signf(way) if absf(way) > 1.0 else 1.0)
++			if fam != "mud" and fam != "ice":
++				_burst(S, f, dirs[i], cls, i)
++		lasts[i] = f.slideD
 +		# the bow: low, just ahead of the body and behind it in depth, gone when it is slow
-+		var u: float = absf(f.vx) / maxf(float(VfxSkidSteps.cfg()["full_speed"]), 1.0)
 +		if u >= 0.15 and tick % 3 == 0 and fam != "mud" and fam != "ice":
-+			var nose: float = SimWrap.wrap(f.x + dirs[i] * VfxSkidSteps.BH)
-+			puffs.append([nose, WorldTerrain.groundY(S, nose) + 8.0, f.z - 60.0, 10.0 + 14.0 * clampf(u, 0.0, 1.0), dirs[i]])
++			var nose: float = SimWrap.wrap(f.x + dirs[i] * bh)
++			puffs.append([nose, WorldTerrain.groundY(S, nose, f.z - 60.0) + 8.0, f.z - 60.0, 10.0 + 14.0 * clampf(u, 0.0, 1.0), dirs[i]])
 +		for st: VfxSkidSteps.Step in tr.advance(f.slideD, dirs[i], absf(f.vx), tick, fam):
-+			_raise(S, st, f, dirs[i], cls, i)
++			# biggest near the touch, dying away to the speed he starts to roll at (World's own number)
++			var left: float = (f.slide - WorldContact.K_SK2TU) / maxf(1.0, first_v[i] - WorldContact.K_SK2TU)
++			_raise(S, st, f, dirs[i], cls, i, lerpf(SMALLEST, 1.0, clampf(left, 0.0, 1.0)))
 +
 +
-+## What one step brings up.
-+func _raise(S: SimState, st: VfxSkidSteps.Step, f, dir: float, cls: String, slot: int) -> void:
++## Where he touches: the biggest burst of the whole tear, so a player who can't hear still sees where the slide began. Size and shape,
++## never brightness, so it is the same with Reduce flashing on: long solid chips in a fan the way he went, and a wide bank of dust.
++func _burst(S: SimState, f, dir: float, cls: String, slot: int) -> void:
++	var rng := SimRng.new(SimRng.deriveSeed(seed_ + slot * 131071 + int(f.slideX0), "vfx.skid.touch"))
++	var bh: float = VfxSkidSteps.BH
++	var half: float = maxf(half_width(f, cls), bh)
++	var c: Dictionary = pal(VfxPalette.biome_key(f.x))
++	for k in range(BURST_CHIPS):
++		var l := Piece.new()
++		l.kind = 2
++		l.x = SimWrap.wrap(f.slideX0 + dir * rng.range_(-0.5, 0.8) * bh)
++		l.z = f.z - rng.range_(0.3, 1.0) * half
++		l.y = WorldTerrain.groundY(S, l.x, l.z) + 10.0
++		l.vx = dir * rng.range_(-80.0, 420.0)
++		l.vy = rng.range_(380.0, 760.0)
++		l.vz = -rng.range_(30.0, 200.0)
++		l.born = tick
++		l.dir = dir
++		l.w = bh * rng.range_(0.45, 0.85)
++		l.t = l.w * rng.range_(0.6, 0.85)          # a block, not a plank
++		l.d = l.w * 0.7
++		l.col = (c["rock"] as Color).lightened(0.12) if k % 3 != 0 else (c["under"] as Color)
++		_add(l)
++	for k in range(5):
++		var x: float = SimWrap.wrap(f.slideX0 + dir * (float(k) - 2.0) * bh * 0.9)
++		puffs.append([x, WorldTerrain.groundY(S, x, f.z - 60.0) + 14.0, f.z - 60.0, 52.0 - 8.0 * absf(float(k) - 2.0), dir])
++
++
++## What one step brings up. share: how much of the skid's speed is left above a roll, 1 at the touch.
++func _raise(S: SimState, st: VfxSkidSteps.Step, f, dir: float, cls: String, slot: int, share: float) -> void:
 +	var rng := SimRng.new(SimRng.deriveSeed(seed_ + st.k * 977 + slot * 131071 + int(st.x), "vfx.skid"))
 +	var bh: float = VfxSkidSteps.BH
-+	var tier: int = clampi(int(floor(float(f.launchTier) + 0.001)), 1, 4)
-+	var half: float = float(WIDTH_BH[tier - 1]) * bh * 0.5
-+	var biome: String = VfxPalette.biome_key(st.x)
-+	var col: Color = VfxPalette.dust(biome, "mid" if rng.next() < 0.6 else "shadow")
-+	var gy: float = WorldTerrain.groundY(S, st.x)
++	var half: float = maxf(half_width(f, cls), bh)          # never on the fighters' own line
++	var biome: String = VfxPalette.biome_key(f.x)
++	var c: Dictionary = pal(biome)
++	var up: float = 0.0 if rng.next() < 0.6 else 0.1
++	var col: Color = (c["rock"] as Color).lightened(0.12 + up)
++	# high ground is bare rock (Rendering's own heights): no turf to tear off there
++	var bare: bool = WorldTerrain.groundY(S, f.x) > float(RenderBiomeLook.ROCK_ABOVE.get(biome, 1.0e9))
++	var cover: Color = (c["lit"] as Color).lightened(0.2 + up) if bare else (c["top"] as Color).lightened(up)
 +	var far := Piece.new()
 +	far.kind = 0
-+	far.x = st.x
-+	far.z = f.z - half
-+	far.y = gy
++	far.w = bh * LONG_BH * share * rng.range_(0.85, 1.15)
++	far.t = bh * TALL_BH * share * rng.range_(0.85, 1.15)
++	far.d = bh * rng.range_(0.5, 0.8)
++	far.x = SimWrap.wrap(f.x - dir * (far.w + bh * 0.2))    # it rises the way he went, its high end still behind him
++	far.z = f.z - half - far.d * 0.5
 +	far.born = tick
 +	far.dir = dir
-+	far.w = bh * rng.range_(1.2, 1.8)
-+	far.d = bh * rng.range_(0.8, 1.3)
-+	far.t = bh * rng.range_(0.18, 0.3)
 +	far.col = col
++	far.cover = cover
++	far.earth = (c["under"] as Color)
 +	_add(far)
 +	var near := Piece.new()
 +	near.kind = 1
-+	near.x = st.x
-+	near.z = f.z + bh * rng.range_(0.7, 1.0)
-+	near.y = gy
++	near.x = SimWrap.wrap(f.x - dir * bh * 1.5)
++	near.z = f.z + half
 +	near.born = tick
 +	near.dir = dir
-+	near.w = bh * rng.range_(0.7, 1.1)
++	near.w = bh * rng.range_(0.9, 1.3) * share
 +	near.d = bh * rng.range_(0.4, 0.7)
 +	near.t = minf(bh * 0.06, near.d * 0.03 + 2.0)
 +	near.col = col
@@ -124,20 +186,37 @@ new file mode 100644
 +	if st.k % 3 == 2:
 +		var l := Piece.new()
 +		l.kind = 2
-+		l.x = st.x
-+		l.z = f.z - half * 0.6
-+		l.y = gy + 10.0
++		l.x = f.x
++		l.z = f.z - half * 0.7
++		l.y = WorldTerrain.groundY(S, f.x, l.z) + 10.0
 +		l.vx = dir * rng.range_(120.0, 260.0)
 +		l.vy = rng.range_(220.0, 380.0)
 +		l.vz = -rng.range_(40.0, 120.0)
 +		l.born = tick
 +		l.dir = dir
-+		l.w = bh * rng.range_(0.25, 0.45)
++		l.w = bh * rng.range_(0.25, 0.45) * share
 +		l.d = l.w * 0.8
 +		l.t = l.w * 0.6
 +		l.col = col
 +		_add(l)
 +	made += 1
++
++
++## Art's colours for a biome (data/art/biomes.json), so a slab reads as the ground it was torn from: its surface, its lit and mid
++## rock, and what lies under. Snow is drawn dimmer than the data's white, so the fighter stays the brightest thing (Art).
++static func pal(biome: String) -> Dictionary:
++	if _pals.is_empty():
++		var v = JSON.parse_string(FileAccess.get_file_as_string("res://data/art/biomes.json"))
++		if v is Dictionary:
++			for k in v.get("biomes", {}):
++				var p: Dictionary = v["biomes"][k]["palette"]
++				var top := Color.html(String(p["ground"][1]))
++				if top.get_luminance() > 0.72:
++					top = top.lerp(Color(0.54, 0.59, 0.67), 0.4)
++				_pals[k] = {"top": top, "lit": Color.html(String(p["rock"][0])), "rock": Color.html(String(p["rock"][1])),
++						"under": Color.html(String(p["subsoil"]))}
++		_pals[""] = _pals.get("plains", {"top": Color(0.33, 0.49, 0.28), "lit": Color(0.57, 0.55, 0.47), "rock": Color(0.49, 0.48, 0.43), "under": Color(0.42, 0.33, 0.22)})
++	return _pals.get(biome, _pals[""])
 +
 +
 +func _add(p: Piece) -> void:
@@ -263,55 +342,63 @@ diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
 new file mode 100644
 --- /dev/null
 +++ b/render/vfx/skid_view.gd
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,179 @@
 +class_name VfxSkidView
 +extends MultiMeshInstance3D
 +## Draws the slabs a skid throws up (skid.gd holds them) (docs/vfx/ground-breaks.md, "A skid that tears a trench"), from VfxSkidSteps: on each step a slab hinges
-+## up from the far edge, leaning the way of the slide, drops to rest 5 ticks on (Audio's thud) and stays; a flat plate slides out on the
-+## near side, never a second wall (Camera's rule: nothing stands in front of the fighters' line); every third step a lump flies. One
-+## MultiMesh, one draw call. Reads only.
++## up from the far edge, rising the way he went, drops to rest 5 ticks on (Audio's thud) and stays; a flat plate slides out on the
++## near side, never a second wall (Camera's rule: nothing stands in front of the fighters' line); every third step a lump flies.
++## A slab is Art's torn plate (docs/art/rock-kinds.md, "The throw"): three straight pieces with a gap between, teeth along the top, the
++## surface it came from on top, rock under it, earth under that. Four MultiMeshes, four draw calls. Reads only.
 +
-+const HINGE_TICKS := 5.0
-+const REST := 0.52                  # the slab's resting angle from the ground, radians (about 30 degrees)
++const HINGE_TICKS := 5.0              # up and settled: Audio's thud
 +const LUMP_GRAVITY := 1000.0
++const ROCK_THICK := 0.34              # of a slab's height: the rock under its top, its surface layer included
++const COVER_THICK := 0.11             # and the surface layer itself (turf, sand, snow, or the lit rock of a bare top)
++## The three torn pieces, low end (the touch side) to high: each a top line, straight, with a tooth at its high end; a gap between them.
++const PIECES: Array = [
++	[Vector2(0.0, 0.05), Vector2(0.21, 0.32), Vector2(0.245, 0.41), Vector2(0.27, 0.29)],
++	[Vector2(0.32, 0.36), Vector2(0.55, 0.66), Vector2(0.585, 0.75), Vector2(0.62, 0.62)],
++	[Vector2(0.68, 0.64), Vector2(0.84, 0.92), Vector2(0.875, 0.84), Vector2(0.93, 1.02), Vector2(0.955, 0.86), Vector2(1.0, 0.96)],
++]
++
++var slabs := MultiMeshInstance3D.new()      # the rock
++var covers := MultiMeshInstance3D.new()     # the surface on top
++var earths := MultiMeshInstance3D.new()     # the earth it was torn from
 +
 +
-+func _ready() -> void:
++static func _multi(mesh: ArrayMesh, inst: MultiMeshInstance3D) -> void:
 +	var mm := MultiMesh.new()
 +	mm.transform_format = MultiMesh.TRANSFORM_3D
 +	mm.use_colors = true
-+	mm.mesh = _box()
++	mm.mesh = mesh
 +	mm.instance_count = VfxSkid.CAP
 +	mm.visible_instance_count = 0
 +	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -1200.0), Vector3(80000.0, 60000.0, 2400.0))
-+	multimesh = mm
++	inst.multimesh = mm
 +	var m := StandardMaterial3D.new()
 +	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 +	m.vertex_color_use_as_albedo = true
-+	material_override = m
-+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	m.cull_mode = BaseMaterial3D.CULL_DISABLED        # a slab that went the other way is the same mesh mirrored
++	inst.material_override = m
++	inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 +
 +
-+## A unit box whose faces carry their own shade: lit top, mid front, dark sides.
-+static func _box() -> ArrayMesh:
-+	var faces: Array = [
-+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1), 1.0], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1), 0.45],
-+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0), 0.78], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0), 0.6],
-+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0), 0.62], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0), 0.62]]
++func _ready() -> void:
++	_multi(_box(), self)
++	for part: Array in [[earths, _earth()], [slabs, _rock()], [covers, _cover()]]:
++		_multi(part[1], part[0])
++		add_child(part[0])
++
++
++## Quads as [p0, p1, p2, p3, shade].
++static func _mesh_of(quads: Array) -> ArrayMesh:
 +	var verts := PackedVector3Array()
 +	var cols := PackedColorArray()
-+	for f: Array in faces:
-+		var n: Vector3 = f[0]
-+		var a: Vector3 = f[1]
-+		var b: Vector3 = f[2]
-+		var c := n * 0.5
-+		var p0: Vector3 = c - a * 0.5 - b * 0.5
-+		var p1: Vector3 = c + a * 0.5 - b * 0.5
-+		var p2: Vector3 = c + a * 0.5 + b * 0.5
-+		var p3: Vector3 = c - a * 0.5 + b * 0.5
-+		for v: Vector3 in [p0, p2, p1, p0, p3, p2]:
-+			verts.append(v)
-+			cols.append(Color(f[3], f[3], f[3]))
++	for q: Array in quads:
++		for i in [0, 1, 2, 0, 2, 3]:
++			verts.append(q[i])
++			cols.append(Color(q[4], q[4], q[4]))
 +	var arr: Array = []
 +	arr.resize(Mesh.ARRAY_MAX)
 +	arr[Mesh.ARRAY_VERTEX] = verts
@@ -321,48 +408,120 @@ new file mode 100644
 +	return mesh
 +
 +
++static func _at(p: Vector2, under: float, z: float) -> Vector3:
++	return Vector3(p.x, maxf(p.y - under, -0.08), z)
++
++
++## The surface layer: the top of each piece, its front edge.
++static func _cover() -> ArrayMesh:
++	var f: float = 0.5
++	var quads: Array = []
++	for line: Array in PIECES:
++		for i in range(line.size() - 1):
++			var a: Vector2 = line[i]
++			var b: Vector2 = line[i + 1]
++			var up: bool = b.y >= a.y
++			quads.append([Vector3(a.x, a.y, -f), Vector3(b.x, b.y, -f), Vector3(b.x, b.y, f), Vector3(a.x, a.y, f), 1.0 if up else 0.55])   # the top, and the face of a tooth
++			quads.append([_at(a, 0.0, f), _at(b, 0.0, f), _at(b, COVER_THICK, f), _at(a, COVER_THICK, f), 0.86])
++	return _mesh_of(quads)
++
++
++## The rock under it: its front face with one lit bed line, and the two broken ends of each piece.
++static func _rock() -> ArrayMesh:
++	var f: float = 0.5
++	var quads: Array = []
++	for line: Array in PIECES:
++		for i in range(line.size() - 1):
++			var a: Vector2 = line[i]
++			var b: Vector2 = line[i + 1]
++			quads.append([_at(a, COVER_THICK, f), _at(b, COVER_THICK, f), _at(b, ROCK_THICK, f), _at(a, ROCK_THICK, f), 0.74])
++			quads.append([_at(a, COVER_THICK + 0.08, f + 0.01), _at(b, COVER_THICK + 0.08, f + 0.01), _at(b, COVER_THICK + 0.12, f + 0.01), _at(a, COVER_THICK + 0.12, f + 0.01), 0.88])
++		for end: Array in [[line[0], 0.55], [line[line.size() - 1], 0.45]]:
++			var p: Vector2 = end[0]
++			quads.append([_at(p, 0.0, f), _at(p, 0.0, -f), _at(p, ROCK_THICK, -f), _at(p, ROCK_THICK, f), end[1]])
++	return _mesh_of(quads)
++
++
++## The earth under the slab: one bank from end to end, set back so the plate overhangs it (piece by piece it read as posts).
++static func _earth() -> ArrayMesh:
++	var f: float = 0.42
++	var line: Array = []
++	for piece: Array in PIECES:
++		line.append(piece[0] - Vector2(0.0, ROCK_THICK))
++		line.append(piece[piece.size() - 1] - Vector2(0.0, ROCK_THICK))
++	line[0].x += 0.05
++	line[line.size() - 1].x -= 0.03
++	var quads: Array = []
++	for i in range(line.size() - 1):
++		var a: Vector2 = line[i]
++		var b: Vector2 = line[i + 1]
++		quads.append([_at(a, 0.0, f), _at(b, 0.0, f), Vector3(b.x, -0.08, f), Vector3(a.x, -0.08, f), 0.8])
++	var last: Vector2 = line[line.size() - 1]
++	quads.append([_at(last, 0.0, f), _at(last, 0.0, -f), Vector3(last.x, -0.08, -f), Vector3(last.x, -0.08, f), 0.55])
++	return _mesh_of(quads)
++
++
++## A unit chip of rock, long along x, no two corners alike, its faces carrying their own shade: lit top, mid front, dark sides.
++static func _box() -> ArrayMesh:
++	var a := Vector3(-0.5, -0.18, 0.34)
++	var b := Vector3(0.5, -0.4, 0.5)
++	var c := Vector3(0.3, 0.46, 0.42)
++	var d := Vector3(-0.3, 0.5, 0.28)
++	var e := Vector3(-0.44, -0.36, -0.34)
++	var f := Vector3(0.4, -0.5, -0.42)
++	var g := Vector3(0.5, 0.26, -0.5)
++	var h := Vector3(-0.42, 0.34, -0.28)
++	return _mesh_of([[d, c, g, h, 1.0], [a, e, f, b, 0.45], [a, b, c, d, 0.78], [f, e, h, g, 0.6], [b, f, g, c, 0.62], [e, a, d, h, 0.66]])
++
++
 +func clear() -> void:
 +	if multimesh != null:
 +		multimesh.visible_instance_count = 0
++		for part: MultiMeshInstance3D in [slabs, covers, earths]:
++			part.multimesh.visible_instance_count = 0
 +
 +
 +func update(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 +	var n: int = 0
-+	var mm: MultiMesh = multimesh
++	var ns: int = 0
 +	for p: VfxSkid.Piece in sk.pieces:
 +		var rel: float = SimWrap.sdx(cam_x, p.x)
 +		if absf(rel) > half_w + 400.0:
 +			continue
 +		var age: float = float(sk.tick - p.born)
++		if p.kind == 0:
++			# up past its rest and back to it on the thud; it sits on the ground as it is now, at its own depth (the cut may come after it did)
++			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
++			var lo: float = WorldTerrain.groundY(S, p.x, p.z)
++			var hi: float = WorldTerrain.groundY(S, SimWrap.wrap(p.x + p.dir * p.w), p.z)
++			var basis := Basis(Vector3(p.dir * p.w, hi - lo, 0.0), Vector3(0.0, p.t * up, 0.0), Vector3(0.0, 0.0, p.d))
++			var at := Transform3D(basis, Vector3(rel, lo, p.z))
++			for part: Array in [[slabs, p.col], [covers, p.cover], [earths, p.earth]]:
++				(part[0] as MultiMeshInstance3D).multimesh.set_instance_transform(ns, at)
++				(part[0] as MultiMeshInstance3D).multimesh.set_instance_color(ns, part[1])
++			ns += 1
++			continue
 +		var xf: Transform3D
 +		if p.kind == 2:
 +			var t: float = age / 60.0
 +			var land: float = 2.0 * p.vy / LUMP_GRAVITY
 +			var tt: float = minf(t, land)
-+			var lx: float = rel + p.vx * tt
 +			var ly: float = p.y + p.vy * tt - 0.5 * LUMP_GRAVITY * tt * tt
 +			if t >= land:
-+				ly = WorldTerrain.groundY(S, SimWrap.wrap(p.x + p.vx * land)) + p.t * 0.4
-+			var spin := Basis(Vector3(0, 0, 1), -p.dir * 7.0 * tt)
-+			xf = Transform3D(spin * Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(lx, ly, p.z + p.vz * tt))
++				ly = WorldTerrain.groundY(S, SimWrap.wrap(p.x + p.vx * land), p.z + p.vz * land) + p.t * 0.4
++			# leans the way it flies, each at its own angle; flat where it lands
++			var turn: float = 0.0 if t >= land else atan2(p.vy - LUMP_GRAVITY * tt, p.vx) + fposmod(p.vz * 0.37, 1.8) - 0.9
++			xf = Transform3D(Basis(Vector3(0, 0, 1), turn) * Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(rel + p.vx * tt, ly, p.z + p.vz * tt))
 +		else:
-+			var gy: float = WorldTerrain.groundY(S, p.x)          # the cut may arrive after it did: it sits on the ground as it is now
-+			if p.kind == 0:
-+				var up: float = clampf(age / HINGE_TICKS, 0.0, 1.0)
-+				# up past its rest, then down to it on Audio's thud, and there it stops
-+				var a: float = 0.95 * sin(up * PI * 0.5) if age < 3.0 else lerpf(0.82, REST, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
-+				var yaw := Basis(Vector3(0, 1, 0), p.dir * 0.35)        # leaning forward, away from the start
-+				var hinge := Basis(Vector3(1, 0, 0), a)                 # the far edge stays low, the near edge comes up
-+				var b: Basis = yaw * hinge
-+				var centre: Vector3 = Vector3(rel, gy, p.z) + b * Vector3(0.0, p.t * 0.5, p.d * 0.5)
-+				xf = Transform3D(b * Basis.from_scale(Vector3(p.w, p.t, p.d)), centre)
-+			else:
-+				var out: float = clampf(age / 8.0, 0.0, 1.0)
-+				xf = Transform3D(Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(rel + p.dir * 20.0 * out, gy + p.t * 0.5, p.z - (1.0 - out) * p.d * 0.5))
-+		mm.set_instance_transform(n, xf)
-+		mm.set_instance_color(n, p.col)
++			var out: float = clampf(age / 8.0, 0.0, 1.0)
++			var gy: float = WorldTerrain.groundY(S, p.x, p.z)
++			xf = Transform3D(Basis.from_scale(Vector3(p.w, p.t, p.d)), Vector3(rel + p.dir * 20.0 * out, gy + p.t * 0.5, p.z - (1.0 - out) * p.d * 0.5))
++		multimesh.set_instance_transform(n, xf)
++		multimesh.set_instance_color(n, p.col)
 +		n += 1
-+	mm.visible_instance_count = n
++	multimesh.visible_instance_count = n
++	for part: MultiMeshInstance3D in [slabs, covers, earths]:
++		part.multimesh.visible_instance_count = ns
 diff --git a/render/vfx/skid_view.gd.uid b/render/vfx/skid_view.gd.uid
 new file mode 100644
 --- /dev/null
@@ -373,7 +532,7 @@ diff --git a/render/vfx/tools/skid_check.gd b/render/vfx/tools/skid_check.gd
 new file mode 100644
 --- /dev/null
 +++ b/render/vfx/tools/skid_check.gd
-@@ -0,0 +1,80 @@
+@@ -0,0 +1,107 @@
 +extends "res://render/vfx/tools/effects_check.gd"
 +## The skid steps and slabs (rows of their own). Headless: godot --path . --script res://render/vfx/tools/skid_check.gd
 +
@@ -421,11 +580,12 @@ new file mode 100644
 +	var v: float = 3000.0
 +	var puffs: int = 0
 +	var wrote: int = 0
-+	var first_ticks: Array = []
++	var touch_puff: float = 0.0
++	var later_puff: float = 0.0
 +	for t in range(90):
 +		d += v / 60.0
 +		v = maxf(v - 35.0, 100.0)
-+		f.slide = 1.0
++		f.slide = v
 +		f.slideD = d
 +		f.x = SimWrap.wrap(x0 + d)
 +		f.vx = v
@@ -434,25 +594,51 @@ new file mode 100644
 +		if str(SimHash.stateHash(S).gameplay) != ha:
 +			wrote += 1
 +		puffs += sk.puffs.size()
++		for pf: Array in sk.puffs:
++			if t == 0:
++				touch_puff = maxf(touch_puff, float(pf[3]))
++			else:
++				later_puff = maxf(later_puff, float(pf[3]))
 +	f.slide = 0.0
 +	sk.step(S)
 +	var far: Array = sk.pieces.filter(func(p): return p.kind == 0)
 +	var near: Array = sk.pieces.filter(func(p): return p.kind == 1)
-+	var behind: bool = far.all(func(p): return p.z < f.z - 100.0)
++	var behind: bool = far.all(func(p): return p.z + p.d * 0.5 <= f.z - VfxSkidSteps.BH + 0.1)
 +	var low: bool = near.all(func(p): return p.t <= p.d * 0.1 and p.z > f.z)
-+	var never_ahead: bool = sk.pieces.all(func(p): return SimWrap.sdx(x0, p.x) <= d + 1.0)
++	var never_ahead: bool = far.all(func(p): return SimWrap.sdx(x0, p.x) + p.w <= d + 1.0)
 +	_check(far.size() == sk.made and near.size() == sk.made and sk.made >= 5 and behind and low and never_ahead, "%d steps: a standing slab behind and a flat plate in front for each, none ahead of the body" % sk.made)
 +	_check(puffs > 0 and wrote == 0, "a bow of dust while it is fast (%d puffs), and nothing the sim hashes is written" % puffs)
 +	var view := VfxSkidView.new()
 +	get_root().add_child(view)
 +	view.update(sk, S, f.x, 4000.0)
-+	_check(view.multimesh.visible_instance_count == sk.pieces.size(), "the view draws them all (%d)" % view.multimesh.visible_instance_count)
++	_check(view.multimesh.visible_instance_count + view.slabs.multimesh.visible_instance_count == sk.pieces.size(), "the view draws them all (%d)" % sk.pieces.size())
++	_check(far.size() >= 4 and far[0].t > far[far.size() - 1].t * 1.5 and far.all(func(p): return p.dir > 0.0), "biggest near the touch, smallest at the stop, all rising the way he went (%.0f to %.0f)" % [far[0].t, far[far.size() - 1].t])
++	# off the ground over a bump, then down again: the journey keeps its count
++	var before: int = sk.made
++	for t in range(30):
++		f.slide = 0.0 if t < 20 else 1.0
++		sk.step(S)
++	_check(sk.made <= before + 1, "a hop off a bump does not start the steps again (%d more)" % (sk.made - before))
++	f.slide = 0.0
 +	var near_cam: int = 0
 +	for i in range(view.multimesh.visible_instance_count):
 +		var xf: Transform3D = view.multimesh.get_instance_transform(i)
 +		if xf.origin.z > f.z and xf.basis.y.length() > 10.0:
 +			near_cam += 1
 +	_check(near_cam == 0, "nothing tall is drawn in front of the line (%d)" % near_cam)
++	_check(view.covers.multimesh.visible_instance_count == view.slabs.multimesh.visible_instance_count and view.earths.multimesh.visible_instance_count == view.slabs.multimesh.visible_instance_count, "each slab has its surface on top and its earth under (%d)" % view.slabs.multimesh.visible_instance_count)
++	var chips: Array = sk.pieces.filter(func(p): return p.kind == 2 and p.born == 1)
++	var after: Array = sk.pieces.filter(func(p): return p.kind == 2 and p.born > 1)
++	var big: float = 0.0
++	for p in after:
++		big = maxf(big, p.w)
++	var thick: float = 0.0
++	for p in after:
++		thick = maxf(thick, p.t)
++	var least: float = INF
++	for p in chips:
++		least = minf(least, minf(p.w / maxf(big, 1.0), p.t / maxf(thick, 1.0)))
++	_check(chips.size() >= VfxSkid.BURST_CHIPS and least > 1.0 and touch_puff > later_puff * 1.5, "the touch throws the biggest burst: %d blocks, the smallest %.1f times any later chip each way; wider dust (%.0f against %.0f)" % [chips.size(), least, touch_puff, later_puff])
 +	view.queue_free()
 diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
 --- a/render/vfx/vfx_hub.gd

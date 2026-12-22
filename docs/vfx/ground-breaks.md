@@ -100,7 +100,7 @@ Orb, 19 December: "I have not seen a slide that I liked". The plan's answer here
 
 ## A skid that tears a trench (the first milestone)
 
-What flies, the picture half of the throw. Design only: nothing here is built. The trench itself (scoop, narrowing floor, raised edges, the heap at the stop) is Game Design's, [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9; the sound is Audio's, [ground-breaks.md](../audio/ground-breaks.md) section 9. **In this section a body height is the game's 75 units.**
+What flies, the picture half of the throw. A first version is built and parked, off: [pending/skid-slabs](pending/skid-slabs/README.md) (one plate shape for every ground, one spacing; the per-rock table below is still design). The trench itself (scoop, narrowing floor, raised edges, the heap at the stop) is Game Design's, [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9; the sound is Audio's, [ground-breaks.md](../audio/ground-breaks.md) section 9. **In this section a body height is the game's 75 units.**
 
 ### The step, one list for eye and ear
 

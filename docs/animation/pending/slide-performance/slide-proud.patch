@@ -34,7 +34,7 @@ index 0000000..5ba0e24
 +}
 diff --git b/data/anim/waves/slide1.poses.json b/data/anim/waves/slide1.poses.json
 new file mode 100644
-index 0000000..966747d
+index 0000000..bdff29e
 --- /dev/null
 +++ b/data/anim/waves/slide1.poses.json
 @@ -0,0 +1,11 @@
@@ -43,7 +43,7 @@ index 0000000..966747d
 +  "sp.flat.k": {"family":"airborne_extended","lean":-86,"hips":[0,-29,0],"spine":{"lean":-4,"twist":8},"head":{"pitch":-6,"roll":8},"hand_r":[-25,19,21],"hand_l":[-24,8,-22],"foot_r":[31,14,10],"foot_l":[28,4,-10],"hands":{"r":"open","l":"open"},"_orig":"flat on the back, one long low bar from boots to flung hands: the one ugly moment"},
 +  "sp.turn.k": {"family":"airborne_neutral","lean":10,"hips":[0,-4,0],"spine":{"lean":6,"twist":-34},"head":{"pitch":4,"yaw":24},"hand_r":[30,52,14],"hand_l":[-19,51,-11],"foot_r":[16,22,10],"foot_l":[-24,5,-9],"hands":{"r":"open","l":"open"},"_orig":"righting himself off the bounce: upright in the air, arms flung wide fore and aft, one knee up"},
 +  "sp.stand.k": {"family":"slide_brake","lean":-12,"hips":[-2,-7,0],"spine":{"lean":-4,"twist":12},"head":{"pitch":-4},"hand_r":[25,65.5,12],"hand_l":[-22,48.5,-21],"foot_r":[21,2.5,10],"foot_l":[-13,2.5,-9],"hands":{"r":"open","l":"open"},"_orig":"up into the slide: reared back on two stiff legs, one palm thrust out ahead as if to stop by will"},
-+  "sp.pitch.k": {"family":"airborne_extended","lean":-56,"hips":[-2,-16,0],"spine":{"lean":-14,"twist":-14},"head":{"pitch":18},"hand_r":[-7,54,15],"hand_l":[-30,50,-22],"foot_r":[28,36,10],"foot_l":[-6,4,-9],"hands":{"r":"open","l":"open"},"_orig":"a heel caught: tipping over backwards, one leg kicked high and one arm thrown straight up"},
++  "sp.pitch.k": {"family":"airborne_extended","lean":-56,"hips":[-2,-16,0],"spine":{"lean":-14,"twist":-14},"head":{"pitch":18},"hand_r":[-7,54,15],"hand_l":[-53,38.5,-16],"foot_r":[18,46,9],"foot_l":[28,2.5,-9],"hands":{"r":"open","l":"open"},"_orig":"a heel caught: tipping over backwards, arms flung wide, one leg kicked high, the other heel still on the ground"},
 +  "sp.sprawl.k": {"family":"airborne_extended","lean":-50,"hips":[0,-29,0],"spine":{"lean":-6,"twist":14},"head":{"pitch":26},"hand_r":[-31,9,18],"hand_l":[-33,6,-15],"foot_r":[18,35,10],"foot_l":[30,23,-9],"hands":{"r":"open","l":"open"},"_orig":"down on hip and elbow, the legs thrown past: one clean vee, the chest up one side and both legs straight up the other, propped behind"},
 +  "sp.claw.k": {"family":"slide_brake","lean":56,"hips":[-10,-24,0],"spine":{"lean":14,"twist":18},"head":{"pitch":-38,"yaw":8},"hand_r":[24,6,12],"hand_l":[-11,40,-19],"foot_r":[4,1,10],"foot_l":[-38,3,-9],"hands":{"r":"open","l":"open"},"_orig":"braced low: one long diagonal from the leg propped straight out behind to the near hand down on the ground in front, the face up"},
 +  "sp.ride.k": {"family":"slide_brake","lean":-4,"hips":[-2,-3,0],"spine":{"lean":-6,"twist":14},"head":{"pitch":-10},"hand_r":[12,34,18],"hand_l":[-12,34,-20],"foot_r":[17,2.5,10],"foot_l":[-21,2.5,-9],"hands":{"r":"open","l":"open"},"_orig":"up again: tall, legs wide and straight, chest out, chin up, not looking down"},
@@ -494,7 +494,7 @@ index 128e95d..fc5dee0 100644
  const mod = await import(pathToFileURL(resolve(project, 'render/anim/tools/waves/' + wave + '.mjs')).href);
 diff --git b/render/anim/tools/waves/slide1.mjs b/render/anim/tools/waves/slide1.mjs
 new file mode 100644
-index 0000000..f7f2bec
+index 0000000..5ddaacd
 --- /dev/null
 +++ b/render/anim/tools/waves/slide1.mjs
 @@ -0,0 +1,31 @@
@@ -514,8 +514,8 @@ index 0000000..f7f2bec
 +    hand_r: [25, 65.5, 12], hand_l: [-22, 48.5, -21], foot_r: [21, 2.5, 10], foot_l: [-13, 2.5, -9] },
 +    'up into the slide: reared back on two stiff legs, one palm thrust out ahead as if to stop by will'),
 +  pitch: one('airborne_extended', { lean: -56, hips: [-2, -16, 0], spine: { lean: -14, twist: -14 }, head: { pitch: 18 },
-+    hand_r: [-7, 54, 15], hand_l: [-30, 50, -22], foot_r: [28, 36, 10], foot_l: [-6, 4, -9] },
-+    'a heel caught: tipping over backwards, one leg kicked high and one arm thrown straight up'),
++    hand_r: [-7, 54, 15], hand_l: [-53, 38.5, -16], foot_r: [18, 46, 9], foot_l: [28, 2.5, -9] },
++    'a heel caught: tipping over backwards, arms flung wide, one leg kicked high, the other heel still on the ground'),
 +  sprawl: one('airborne_extended', { lean: -50, hips: [0, -29, 0], spine: { lean: -6, twist: 14 }, head: { pitch: 26 },
 +    hand_r: [-31, 9, 18], hand_l: [-33, 6, -15], foot_r: [18, 35, 10], foot_l: [30, 23, -9] },
 +    'down on hip and elbow, the legs thrown past: one clean vee, the chest up one side and both legs straight up the other, propped behind'),
