@@ -35,10 +35,12 @@ A duel makes about four big sends in two minutes. On paper, half of fights never
 | :--- | ---: | ---: |
 | Three kinds of rock or more | 74% | 90% |
 | A change of rock within 50 bh, on one side or the other | 67% | 90% |
-| Sea on no more than a third of it | 73% | 100% |
+| Sea on no more than a third of it, **and on no more than a third of the ground within 150 bh all round** | 64% (both) | 100% |
 | One of the three spots (canyon, frozen lake, cliff city) within 100 bh, once built | not counted | 80% |
 
-After the line turns, nothing is promised and nothing is steered. No marker, pull or bent send, as already ruled.
+**The sea rule goes all round because the line turns.** It isn't a rule for the whole side of the planet: only 17% of spots would pass, and none at all on 2 of 12 planets. Instead, **find three spots that fit and take the one with the least sea on its side.** That brings the side from 42% sea to 35%, and coasts stay in the game ([sea.mjs](runs/where-a-fight-starts/sea.mjs)).
+
+Apart from that, nothing is promised after the line turns, and nothing is steered. No marker, pull or bent send, as already ruled.
 
 ## 3. When a town is wanted
 
