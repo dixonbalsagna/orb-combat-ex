@@ -31,7 +31,7 @@ One place and one blow, close up: **a big crater in layered rock beside an older
 6. **It is the same on every PC,** in replays and through rollback, whatever the camera does.
 7. **It runs well.** The time is budgeted before anything is built, on the development machine, and a lighter version exists.
 8. **A street is ground too.** The worst crater Orb has seen was on a road, where the lane dashes zig-zagged. City paving breaks as paving, and its markings break with it.
-9. **Each kind of ground behaves differently,** not only in colour: slabs, slump, plates. A slope can let go, and the slide must look good (Orb, 19 December: "I have not seen a slide that I liked"). Trees fall or burn with the floor they stand on.
+9. **Each kind of ground behaves differently,** not only in colour: slabs, slump, plates. **The trench a skidding body leaves must look good on every ground:** that is what Orb meant on 19 December by "the slides need a lot of work, I have not seen a slide that I liked in game yet" (`world-gen-overhaul-plan.md` row 2.4: a raised edge, a heap at the far end, splits, a fan where the body stopped). It comes before hillsides. A slope that lets go is our own idea, a later extra. (Corrected the same night: this page first read "slide" as a landslide.) Trees fall or burn with the floor they stand on.
 10. **The settings show in the break.** The same blow on the same spot of the same seed breaks differently on an ice age planet and on a warm one.
 
 **Blows differ in kind, not only in size:** a stomp, a slam, a body thrown into the ground and a beam's trench leave four different marks. The water test to try first is a trench cut across a river.
