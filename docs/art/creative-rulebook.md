@@ -10,7 +10,7 @@ Owners: Art and Animation. Orb's creative direction, kept here. It never blocks 
 2. **The fighter keeps their beam's shape, width and struggle** (LP11). A look changes texture, colour and movement only: a "twist" slider turns the texture on the beam, it never turns the beam into a helix.
 3. **Everything is unlocked for the alpha.** Tiers are only shown.
 
-*Still open:* Legal's one-line confirmation that the older shape rows (no ring above the head, no twisting beam, no ball in the hand) moved to this page with the other look rules (spec section 8, item 8).
+*Closed 2026-11-28 (Legal, RL-288):* the older shape and look rows (no ring above the head, no twisting beam, no ball in the hand, and the rest) are Art's creative direction under Orb, not a Legal gate; no shape row stays Legal's (spec section 8, item 8). **The flash, red-share, repetition and brightness limits are different: they are player safety, so Art alone cannot relax them.**
 
 ### Rules that stay for every look
 
@@ -18,7 +18,7 @@ Owners: Art and Animation. Orb's creative direction, kept here. It never blocks 
 - **No dissolves, fades, slow wipes or full-screen blur** (ADR 0010).
 - **The game's signals are never the player's** (LP3): form and tier, energy level, charge steps, ownership of shots and mines, the beam's front, the clash point and pulses, the losing flare and bulge, the six combat tells, hit and information flashes.
 - **Originality:** no look copies a known character's or franchise's energy (a named transformation's colour-and-shape set, a signature move's shape). Legal screens whole-character likeness and names.
-- **The limits** of section 5 (brightness cap, red share, repetition, reach, cost), applied after the profile. These are game limits, not taste.
+- **The limits** of section 5 (brightness cap, red share, repetition, reach, cost), applied after the profile. These are game limits, not taste. Flash, red share, repetition and brightness are player safety (RL-288): changing them needs Legal, not only Art.
 
 ### The white core (Art's rule under Orb; spec section 5)
 
