@@ -645,7 +645,7 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
 				S.world.fallFold = 0.0
 		if mode != "implode" or S.world.fallN < float(IMPLODE_EVENT_CAP):
 			S.world.fallN += 1.0
-			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0)
+			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0, _heapR)
 		else:
 			S.world.fallFold += 1.0
 	else:
@@ -660,6 +660,10 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
 	damageBuilding(S, b, 0.001, cause, mode, cx, evt, true)
 
 
+## The radius (on the ground) of the record the last _heap laid, 0 when it laid none: read at once, for the building_fall cue (rubbleR). Not sim state: nothing reads it later.
+static var _heapR: float = 0.0
+
+
 ## The heap a fallen building leaves: a smooth mound over its footprint, added to the ground (S.deform) and recorded in
 ## S.rubble. Only buildings in the fighter plane's rows (RUBBLE_ROW_MAX) add to the ground: the planet has one heightfield,
 ## and a heap from a building 38 fighter heights behind the plane used to stack with the front rows' on the plane itself
@@ -667,6 +671,7 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
 ## and is relaxed to the angle of repose. Inside a fresh bowl it is capped so it never quietly rebuilds the crater. Returns the
 ## crest height (the cosmetic heap for a deeper row).
 static func _heap(S: SimState, b) -> float:
+	_heapR = 0.0
 	if WorldCraters.globeHeapRecords() and WorldCrater._globeLive(S) and not S.depthOn:
 		return _heapRecord(S, b)
 	if not S.depthOn or S.deformZ.is_empty():
@@ -710,7 +715,8 @@ static func _heapRecord(S: SimState, b) -> float:
 		H = minf(H, RUBBLE_BOWL_CAP * (-here))
 	if radius < 0.5 * BH or H <= 0.0:
 		return maxf(H, 0.0)
-	WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1)
+	if WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1) >= 0:
+		_heapR = radius
 	return H
 
 

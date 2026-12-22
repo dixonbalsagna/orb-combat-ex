@@ -1,0 +1,28 @@
+diff --git a/sim/core/fx.gd b/sim/core/fx.gd
+index d176e8d88..766412327 100644
+--- a/sim/core/fx.gd
++++ b/sim/core/fx.gd
+@@ -747,9 +747,9 @@ static func evacuate(S: SimState, b: int, x: float, n: float, cx: float, reason:
+ 
+ ## A building fell (any source). mode "implode" is area damage (straight down into its footprint, staggered by delay),
+ ## "burst" a launch through it; rubble is the heap left; n folds in further implodes of the same blast past the event cap.
+-static func buildingFall(S: SimState, b: int, x: float, z: float, w: float, h: float, mode: String, delay: float, cx: float, rubble: float, n: float, landmark: bool = false) -> void:
++static func buildingFall(S: SimState, b: int, x: float, z: float, w: float, h: float, mode: String, delay: float, cx: float, rubble: float, n: float, landmark: bool = false, rubbleR: float = 0.0) -> void:
+ 	var e := _ev(S, "building_fall")
+-	e.b = float(b); e.x = x; e.y = z; e.w = w; e.depth = h; e.mode = mode; e.delay = delay; e.cx = cx; e.rubble = rubble; e.n = n; e.landmark = landmark
++	e.b = float(b); e.x = x; e.y = z; e.w = w; e.depth = h; e.mode = mode; e.delay = delay; e.cx = cx; e.rubble = rubble; e.n = n; e.landmark = landmark; e.rubbleR = rubbleR   # rubbleR is not in hash.gd's FX_FIELDS: a picture's aid only
+ 
+ 
+ ## The collateral window once a second: the room left, the budget, the ceiling left, and whether the window is over.
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 3e5f5dc8a..817af0927 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -951,6 +951,7 @@ class FxEvent:
+ 	var weight: String = ""      # damage: the blow's weight (light, medium, heavy), kept on a guarded blow; "" for a hit that is not a blow of an exchange
+ 	var delay: float = 0.0       # building_fall: the ripple delay in seconds (cosmetic)
+ 	var rubble: float = 0.0      # building_fall: the heap height left
++	var rubbleR: float = 0.0     # building_fall: the radius on the ground of the heap record just laid (World, docs/world/heaps-as-records.md); 0 when it laid none. Unhashed
+ 	var landmark: bool = false   # building_fall: the fallen building is a landmark (Game Design's mood reads it: landmarkFall)
+ 	var room: float = 0.0        # collateral_state
+ 	var budget: float = 0.0

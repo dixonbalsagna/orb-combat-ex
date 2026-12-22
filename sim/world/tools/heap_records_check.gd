@@ -51,6 +51,10 @@ func _fell(S: SimState, i: int) -> void:
 	WorldStructures.collapse(S, S.buildings[i], S.fighters[0], "topple", S.buildings[i].x, 0.0)
 
 
+func _falls(S: SimState) -> Array:
+	return S.out.fx.filter(func(e): return e.type == "building_fall")
+
+
 func _sum(a: PackedFloat32Array) -> float:
 	var s: float = 0.0
 	for v in a:
@@ -73,6 +77,8 @@ func _init() -> void:
 		if _sum(A.rubble) > 0.0 or fell >= 60:
 			break
 	ok(A.storeN == n0 and _sum(A.rubble) > 0.0 and _sum(A.deform) > 0.0, "felled houses lay their heaps on the strip, no record (strip rubble %.0f after %d falls)" % [_sum(A.rubble), fell])
+	var offCues: Array = _falls(A)
+	ok(offCues.size() > 0 and offCues.all(func(e): return e.rubbleR == 0.0), "off: the building_fall cue names no record radius (%d cues, rubbleR 0 on each)" % offCues.size())
 	var h0: String = WorldContact.dataHash()
 
 	print("on%s" % (": the negative control leaves it off" if control else ""))
@@ -85,11 +91,14 @@ func _init() -> void:
 		if j != i and o.alive and o.fmask != 0 and absf(SimWrap.sdx(o.x, S.buildings[i].x)) < 900.0:
 			near_.append([j, WorldStore.heightDelta(S, S.bDir[3 * j], S.bDir[3 * j + 1], S.bDir[3 * j + 2])])
 	n0 = S.storeN
+	var cues0: int = _falls(S).size()
 	_fell(S, i)
 	var rec: bool = S.storeN == n0 + 1 and int(S.store[n0 * WorldStore.STRIDE]) == WorldStore.KIND_HEAP
 	ok(rec and _sum(S.rubble) == 0.0 and _sum(S.deform) == 0.0, "a felled house lays one heap record and nothing on the strip")
 	var crest: float = _made(S, q)
 	var radius: float = S.store[n0 * WorldStore.STRIDE + 4] if rec else 0.0
+	var cue: Array = _falls(S).slice(cues0)
+	ok(cue.size() == 1 and int(cue[0].b) == i and radius > 0.0 and cue[0].rubbleR == radius and cue[0].rubble > 0.0, "the building_fall cue names the record's radius and the crest (rubbleR %.3f, the record %.3f, crest %.0f)" % [cue[0].rubbleR if cue.size() == 1 else -1.0, radius, cue[0].rubble if cue.size() == 1 else -1.0])
 	ok(crest > 30.0, "the heap stands where the house stood (%.0f high, %.0f radius, the house %.0f wide)" % [crest, radius, S.buildings[i].w])
 	var lifted: int = 0
 	for p in near_:

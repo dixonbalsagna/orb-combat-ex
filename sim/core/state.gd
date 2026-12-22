@@ -951,6 +951,7 @@ class FxEvent:
 	var weight: String = ""      # damage: the blow's weight (light, medium, heavy), kept on a guarded blow; "" for a hit that is not a blow of an exchange
 	var delay: float = 0.0       # building_fall: the ripple delay in seconds (cosmetic)
 	var rubble: float = 0.0      # building_fall: the heap height left
+	var rubbleR: float = 0.0     # building_fall: the radius on the ground of the heap record just laid (World, docs/world/heaps-as-records.md); 0 when it laid none. Unhashed
 	var landmark: bool = false   # building_fall: the fallen building is a landmark (Game Design's mood reads it: landmarkFall)
 	var room: float = 0.0        # collateral_state
 	var budget: float = 0.0

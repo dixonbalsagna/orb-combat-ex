@@ -1,0 +1,91 @@
+diff --git a/docs/world/heaps-as-records.md b/docs/world/heaps-as-records.md
+index 85a7c9e95..649b22770 100644
+--- a/docs/world/heaps-as-records.md
++++ b/docs/world/heaps-as-records.md
+@@ -47,4 +47,4 @@ In a default match on main's data, heaps are the only thing still written to the
+ - **Its size is fixed at that tick, not before.** Radius = `RUBBLE_SPILL x w x mapCos`, then cut back to the gap to the nearest standing building (so a neighbour is never lifted); crest = `clamp(0.06 x h, 0.5 BH, 4 BH)`, held to the slope cap `0.6 x radius / 1.54`, and low inside a fresh bowl; no heap at all if the radius is under 0.5 BH. The neighbours and the bowl are the state at the fall tick.
+ - **So at a body's first meeting with a building the size is not known** (the building may take several hits; its neighbours may fall first). It is known **at the meeting that brings it down**, the same tick.
+ - **What the cue carries today:** `building_fall` has `rubble` (the crest) and the building's `w`, `x`, `z`; not the radius. A picture can compute an upper bound before the fall as a pure function of the building (`w x mapCos` and the capped crest), and the exact crest from the cue at the fall.
+-- **What would make it exact for every thrown piece:** one more unhashed field on the cue, `rubbleR` (the record's radius), set by `_heapRecord`'s caller. It is a line in Simulation's `sim/core/fx.gd` (`buildingFall`) and one in `structures.gd`: a grant, no hash change. Until then, the piece count follows the envelope, not the record.
++- **The cue names the radius (`rubbleR`, 2026-12-21).** `building_fall` carries `rubbleR`, the radius of the record just laid, in units **on the ground** (a strip-map width is this divided by the cosine of the building's angle from the first line). With `rubble` (the crest) it is the whole cone, `rubble x (1 - u^2)^2` for u = distance / rubbleR, so thrown pieces can take their slots from the cue alone. It is 0 when no record was laid: the switch off or fighters in depth (the strip path), a radius under 0.5 BH, or a full store; a picture then falls back to its envelope. It is not hashed and no golden moves.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 64e114e33..2f4b645fc 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -645,7 +645,7 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
+ 				S.world.fallFold = 0.0
+ 		if mode != "implode" or S.world.fallN < float(IMPLODE_EVENT_CAP):
+ 			S.world.fallN += 1.0
+-			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0)
++			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0, _heapR)
+ 		else:
+ 			S.world.fallFold += 1.0
+ 	else:
+@@ -660,6 +660,10 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
+ 	damageBuilding(S, b, 0.001, cause, mode, cx, evt, true)
+ 
+ 
++## The radius (on the ground) of the record the last _heap laid, 0 when it laid none: read at once, for the building_fall cue (rubbleR). Not sim state: nothing reads it later.
++static var _heapR: float = 0.0
++
++
+ ## The heap a fallen building leaves: a smooth mound over its footprint, added to the ground (S.deform) and recorded in
+ ## S.rubble. Only buildings in the fighter plane's rows (RUBBLE_ROW_MAX) add to the ground: the planet has one heightfield,
+ ## and a heap from a building 38 fighter heights behind the plane used to stack with the front rows' on the plane itself
+@@ -667,6 +671,7 @@ static func collapse(S: SimState, b, cause, mode: String, cx: float, evt: float)
+ ## and is relaxed to the angle of repose. Inside a fresh bowl it is capped so it never quietly rebuilds the crater. Returns the
+ ## crest height (the cosmetic heap for a deeper row).
+ static func _heap(S: SimState, b) -> float:
++	_heapR = 0.0
+ 	if WorldCraters.globeHeapRecords() and WorldCrater._globeLive(S) and not S.depthOn:
+ 		return _heapRecord(S, b)
+ 	if not S.depthOn or S.deformZ.is_empty():
+@@ -710,7 +715,8 @@ static func _heapRecord(S: SimState, b) -> float:
+ 		H = minf(H, RUBBLE_BOWL_CAP * (-here))
+ 	if radius < 0.5 * BH or H <= 0.0:
+ 		return maxf(H, 0.0)
+-	WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1)
++	if WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1) >= 0:
++		_heapR = radius
+ 	return H
+ 
+ 
+diff --git a/sim/world/tools/heap_records_check.gd b/sim/world/tools/heap_records_check.gd
+index 056555592..15da814e3 100644
+--- a/sim/world/tools/heap_records_check.gd
++++ b/sim/world/tools/heap_records_check.gd
+@@ -51,6 +51,10 @@ func _fell(S: SimState, i: int) -> void:
+ 	WorldStructures.collapse(S, S.buildings[i], S.fighters[0], "topple", S.buildings[i].x, 0.0)
+ 
+ 
++func _falls(S: SimState) -> Array:
++	return S.out.fx.filter(func(e): return e.type == "building_fall")
++
++
+ func _sum(a: PackedFloat32Array) -> float:
+ 	var s: float = 0.0
+ 	for v in a:
+@@ -73,6 +77,8 @@ func _init() -> void:
+ 		if _sum(A.rubble) > 0.0 or fell >= 60:
+ 			break
+ 	ok(A.storeN == n0 and _sum(A.rubble) > 0.0 and _sum(A.deform) > 0.0, "felled houses lay their heaps on the strip, no record (strip rubble %.0f after %d falls)" % [_sum(A.rubble), fell])
++	var offCues: Array = _falls(A)
++	ok(offCues.size() > 0 and offCues.all(func(e): return e.rubbleR == 0.0), "off: the building_fall cue names no record radius (%d cues, rubbleR 0 on each)" % offCues.size())
+ 	var h0: String = WorldContact.dataHash()
+ 
+ 	print("on%s" % (": the negative control leaves it off" if control else ""))
+@@ -85,11 +91,14 @@ func _init() -> void:
+ 		if j != i and o.alive and o.fmask != 0 and absf(SimWrap.sdx(o.x, S.buildings[i].x)) < 900.0:
+ 			near_.append([j, WorldStore.heightDelta(S, S.bDir[3 * j], S.bDir[3 * j + 1], S.bDir[3 * j + 2])])
+ 	n0 = S.storeN
++	var cues0: int = _falls(S).size()
+ 	_fell(S, i)
+ 	var rec: bool = S.storeN == n0 + 1 and int(S.store[n0 * WorldStore.STRIDE]) == WorldStore.KIND_HEAP
+ 	ok(rec and _sum(S.rubble) == 0.0 and _sum(S.deform) == 0.0, "a felled house lays one heap record and nothing on the strip")
+ 	var crest: float = _made(S, q)
+ 	var radius: float = S.store[n0 * WorldStore.STRIDE + 4] if rec else 0.0
++	var cue: Array = _falls(S).slice(cues0)
++	ok(cue.size() == 1 and int(cue[0].b) == i and radius > 0.0 and cue[0].rubbleR == radius and cue[0].rubble > 0.0, "the building_fall cue names the record's radius and the crest (rubbleR %.3f, the record %.3f, crest %.0f)" % [cue[0].rubbleR if cue.size() == 1 else -1.0, radius, cue[0].rubble if cue.size() == 1 else -1.0])
+ 	ok(crest > 30.0, "the heap stands where the house stood (%.0f high, %.0f radius, the house %.0f wide)" % [crest, radius, S.buildings[i].w])
+ 	var lifted: int = 0
+ 	for p in near_:
