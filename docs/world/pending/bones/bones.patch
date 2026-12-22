@@ -1,12 +1,12 @@
 diff --git a/data/biomes/bones.json b/data/biomes/bones.json
 new file mode 100644
-index 000000000..adb50a73c
+index 000000000..400d1ca66
 --- /dev/null
 +++ b/data/biomes/bones.json
-@@ -0,0 +1,782 @@
+@@ -0,0 +1,841 @@
 +{
 + "schema": "biomes.bones/1",
-+ "_about": "The bones of the planet: what lies under any point (WorldBones, sim/world/bones.gd; docs/world/planet-with-bones.md section 1). Units are game units (a fighter is 75), elevations have sea level 0. Nothing reads them while enabled is false. colour points to Art's row (nothing in the sim reads it); sound and pitch are Audio's (docs/audio/pending/ground-breaks/recipes.json); rust marks the one strongly coloured bed of a sequence. beds.thickness is the ordinary bed: every sequence is written at 60 and scaled by it.",
++ "_about": "The bones of the planet: what lies under any point (WorldBones, sim/world/bones.gd; docs/world/planet-with-bones.md section 1). Units are game units (a fighter is 75), elevations have sea level 0. Nothing reads them while enabled is false. colour points to Art's row (nothing in the sim reads it); sound and pitch are Audio's (docs/audio/pending/ground-breaks/recipes.json); a bed is [material, thickness, hard, rust, tone]: about four in five are hard and no two soft ones meet; rust marks the one strongly coloured bed of a sequence; tone is for the picture, -1 shade, 0 base, 1 lit, and neighbours never share it. beds.thickness is the ordinary bed: every sequence is written at 60 and scaled by it.",
 + "enabled": false,
 + "materials": [
 +  {
@@ -402,47 +402,55 @@ index 000000000..adb50a73c
 +      "granite",
 +      220,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "granite",
 +      40,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "granite",
 +      60,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "granite",
 +      170,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "schist",
 +      25,
-+      0,
++      1,
++      1,
 +      1
 +     ],
 +     [
 +      "granite",
 +      55,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "granite",
 +      120,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "granite",
 +      30,
++      1,
 +      0,
 +      0
 +     ]
@@ -455,59 +463,69 @@ index 000000000..adb50a73c
 +      "schist",
 +      140,
 +      1,
-+      0
-+     ],
-+     [
-+      "schist",
-+      30,
-+      0,
-+      0
-+     ],
-+     [
-+      "schist",
-+      35,
-+      1,
-+      0
-+     ],
-+     [
-+      "granite",
-+      90,
-+      1,
-+      0
-+     ],
-+     [
-+      "schist",
-+      45,
-+      0,
-+      0
-+     ],
-+     [
-+      "schist",
-+      22,
 +      0,
 +      1
 +     ],
 +     [
 +      "schist",
-+      120,
-+      1,
-+      0
++      30,
++      0,
++      0,
++      -1
 +     ],
 +     [
 +      "schist",
-+      30,
++      35,
++      1,
++      0,
++      1
++     ],
++     [
++      "granite",
++      90,
++      1,
 +      0,
 +      0
 +     ],
 +     [
 +      "schist",
-+      40,
++      45,
++      1,
++      0,
++      1
++     ],
++     [
++      "schist",
++      22,
++      1,
 +      1,
 +      0
 +     ],
 +     [
 +      "schist",
++      120,
++      1,
++      0,
++      1
++     ],
++     [
++      "schist",
++      30,
++      0,
++      0,
++      -1
++     ],
++     [
++      "schist",
++      40,
++      1,
++      0,
++      1
++     ],
++     [
++      "schist",
 +      110,
++      1,
 +      0,
 +      0
 +     ]
@@ -520,53 +538,62 @@ index 000000000..adb50a73c
 +      "basalt",
 +      150,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "tuff",
 +      35,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "basalt",
 +      45,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "basalt",
 +      110,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "tuff",
 +      60,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "basalt",
 +      30,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "tuff",
 +      22,
-+      0,
-+      1
++      1,
++      1,
++      0
 +     ],
 +     [
 +      "basalt",
 +      130,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "tuff",
 +      25,
++      1,
 +      0,
 +      0
 +     ],
@@ -574,7 +601,8 @@ index 000000000..adb50a73c
 +      "basalt",
 +      55,
 +      1,
-+      0
++      0,
++      1
 +     ]
 +    ]
 +   },
@@ -585,11 +613,13 @@ index 000000000..adb50a73c
 +      "sandstone",
 +      130,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "shale",
 +      30,
++      1,
 +      0,
 +      0
 +     ],
@@ -597,53 +627,62 @@ index 000000000..adb50a73c
 +      "sandstone",
 +      40,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "shale",
 +      85,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "limestone",
 +      35,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "sandstone",
 +      22,
 +      1,
-+      1
++      1,
++      0
 +     ],
 +     [
 +      "shale",
 +      35,
++      1,
 +      0,
-+      0
++      1
 +     ],
 +     [
 +      "sandstone",
 +      150,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "shale",
 +      25,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "limestone",
 +      60,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "sandstone",
 +      48,
++      1,
 +      0,
 +      0
 +     ]
@@ -656,11 +695,13 @@ index 000000000..adb50a73c
 +      "limestone",
 +      160,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "shale",
 +      25,
++      1,
 +      0,
 +      0
 +     ],
@@ -668,23 +709,27 @@ index 000000000..adb50a73c
 +      "limestone",
 +      35,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "limestone",
 +      80,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "shale",
 +      45,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "sandstone",
 +      22,
++      1,
 +      1,
 +      1
 +     ],
@@ -692,25 +737,29 @@ index 000000000..adb50a73c
 +      "limestone",
 +      120,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "shale",
 +      30,
++      1,
 +      0,
-+      0
++      1
 +     ],
 +     [
 +      "limestone",
 +      45,
 +      1,
++      0,
 +      0
 +     ],
 +     [
 +      "shale",
 +      70,
 +      0,
-+      0
++      0,
++      -1
 +     ]
 +    ]
 +   },
@@ -720,6 +769,7 @@ index 000000000..adb50a73c
 +     [
 +      "shale",
 +      120,
++      1,
 +      0,
 +      0
 +     ],
@@ -727,11 +777,13 @@ index 000000000..adb50a73c
 +      "limestone",
 +      30,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "shale",
 +      40,
++      1,
 +      0,
 +      0
 +     ],
@@ -739,23 +791,27 @@ index 000000000..adb50a73c
 +      "sandstone",
 +      100,
 +      1,
-+      0
-+     ],
-+     [
-+      "shale",
-+      35,
-+      0,
-+      0
-+     ],
-+     [
-+      "shale",
-+      22,
 +      0,
 +      1
 +     ],
 +     [
 +      "shale",
++      35,
++      0,
++      0,
++      -1
++     ],
++     [
++      "shale",
++      22,
++      1,
++      1,
++      1
++     ],
++     [
++      "shale",
 +      140,
++      1,
 +      0,
 +      0
 +     ],
@@ -763,19 +819,22 @@ index 000000000..adb50a73c
 +      "limestone",
 +      25,
 +      1,
-+      0
++      0,
++      1
 +     ],
 +     [
 +      "shale",
 +      45,
 +      0,
-+      0
++      0,
++      -1
 +     ],
 +     [
 +      "sandstone",
 +      80,
 +      1,
-+      0
++      0,
++      1
 +     ]
 +    ]
 +   }
@@ -788,10 +847,10 @@ index 000000000..adb50a73c
 +}
 diff --git a/sim/world/bones.gd b/sim/world/bones.gd
 new file mode 100644
-index 000000000..6623a5afa
+index 000000000..5f3243433
 --- /dev/null
 +++ b/sim/world/bones.gd
-@@ -0,0 +1,561 @@
+@@ -0,0 +1,575 @@
 +class_name WorldBones
 +extends RefCounted
 +## The bones of the planet (World; docs/world/planet-with-bones.md section 1; data/biomes/bones.json): one pure, seeded function of a planet point that says what lies there, from the top: snow, ice, the
@@ -890,6 +949,7 @@ index 000000000..6623a5afa
 +	var bottom: float = 0.0
 +	var hard: bool = false
 +	var rust: bool = false       # the one strongly coloured bed of its sequence
++	var tone: int = 0            # for the picture: -1 shade, 0 base, 1 lit; never the same as a neighbour
 +
 +
 +## The planet's cached node columns (Planet.bones): a ring of CACHE_COLUMNS, the oldest written over first.
@@ -969,6 +1029,7 @@ index 000000000..6623a5afa
 +		var top := PackedFloat64Array()
 +		var hard := PackedByteArray()
 +		var rust := PackedByteArray()
++		var tone := PackedInt32Array()
 +		var at: float = 0.0
 +		var rusts: int = 0
 +		for b in q.beds:
@@ -980,11 +1041,22 @@ index 000000000..6623a5afa
 +			top.append(at)
 +			hard.append(1 if int(b[2]) != 0 else 0)
 +			rust.append(1 if int(b[3]) != 0 else 0)
++			tone.append(int(b[4]))
 +			rusts += int(b[3])
 +		if at < 600.0 * scale or rusts != 1 or not ids.has(q.name):
 +			_errors.append("bones.json: the %s sequence needs a material's name, 600 units or more and exactly one rust bed" % q.name)
 +			return
-+		_seqs.append({"rock": ids[q.name], "mean": at / float(mat.size()), "total": at, "mat": mat, "top": top, "hard": hard, "rust": rust})
++		var n: int = mat.size()
++		var hards: int = 0
++		for i in range(n):   # the sequence repeats, so its last bed meets its first
++			hards += hard[i]
++			if (hard[i] == 0 and hard[(i + 1) % n] == 0) or tone[i] == tone[(i + 1) % n]:
++				_errors.append("bones.json: the %s sequence has two soft beds together, or two neighbours of one tone, at bed %d" % [q.name, i])
++				return
++		if hards * 10 < n * 7 or hards * 10 > n * 9:
++			_errors.append("bones.json: about four in five beds of the %s sequence are hard, not %d of %d" % [q.name, hards, n])
++			return
++		_seqs.append({"rock": ids[q.name], "mean": at / float(mat.size()), "total": at, "mat": mat, "top": top, "hard": hard, "rust": rust, "tone": tone})
 +	for need in [GRANITE, SCHIST, BASALT, SANDSTONE, LIMESTONE, SHALE]:
 +		if _seqOf(need) < 0:
 +			_errors.append("bones.json: no bed sequence for material %d" % need)
@@ -1297,16 +1369,17 @@ index 000000000..6623a5afa
 +	out.bottom = turn + (q.top[i - 1] if i > 0 else 0.0)
 +	out.hard = q.hard[i] != 0
 +	out.rust = q.rust[i] != 0
++	out.tone = q.tone[i]
 +
 +
-+## Every bed of rock between two elevations, top down, clipped to them and to the rock's top: what a crater breaks into ledges. Each row is [material, top, bottom, hard, rust].
++## Every bed of rock between two elevations, top down, clipped to them and to the rock's top: what a crater breaks into ledges. Each row is [material, top, bottom, hard, rust, tone].
 +static func beds(col: Column, yHigh: float, yLow: float, out: Array) -> void:
 +	out.clear()
 +	var y: float = minf(yHigh, col.rockTop)
 +	var b := Bed.new()
 +	while y > yLow and out.size() < 256:
 +		bedAt(col, y - 0.001, b)
-+		out.append([b.mat, y, maxf(b.bottom, yLow), b.hard, b.rust])
++		out.append([b.mat, y, maxf(b.bottom, yLow), b.hard, b.rust, b.tone])
 +		y = b.bottom
 +
 +
@@ -1640,10 +1713,10 @@ index 000000000..c3a0617b4
 +	end_check(0 if fails == 0 else 1)
 diff --git a/tools/schemas/biomes-bones.schema.json b/tools/schemas/biomes-bones.schema.json
 new file mode 100644
-index 000000000..5d544af78
+index 000000000..1291564ea
 --- /dev/null
 +++ b/tools/schemas/biomes-bones.schema.json
-@@ -0,0 +1,875 @@
+@@ -0,0 +1,882 @@
 +{
 + "$schema": "https://json-schema.org/draft/2020-12/schema",
 + "$id": "meridian/biomes-bones",
@@ -2467,8 +2540,8 @@ index 000000000..5d544af78
 +        "maxItems": 32,
 +        "items": {
 +         "type": "array",
-+         "minItems": 4,
-+         "maxItems": 4,
++         "minItems": 5,
++         "maxItems": 5,
 +         "prefixItems": [
 +          {
 +           "type": "string"
@@ -2486,6 +2559,13 @@ index 000000000..5d544af78
 +          },
 +          {
 +           "enum": [
++            0,
++            1
++           ]
++          },
++          {
++           "enum": [
++            -1,
 +            0,
 +            1
 +           ]

@@ -14,7 +14,7 @@ World and Environment, 21 December 2026. The shared contract for [the planet-and
 | :--- | :--- |
 | `WorldBones.read(P, qx, qy, qz, out: Column)` | the column at a planet point, as generated (no damage) |
 | `WorldBones.matAt(col, y)` | the material at elevation `y` under that point |
-| `WorldBones.bedAt(col, y, out: Bed)` | the bed there: material, top, bottom, hard or soft, rust or not |
+| `WorldBones.bedAt(col, y, out: Bed)` | the bed there: material, top, bottom, hard or soft, rust or not, tone |
 | `WorldBones.beds(col, yHigh, yLow, out)` | every bed between two elevations, top down: what a crater breaks into ledges |
 | `WorldBones.over(S, qx, qy, qz, out: Over)` | built ground laid on top: street, square, foundation. A planet point, as damage records are: the line turns |
 | `WorldBones.letGo(col, slope)` | does a slope of this rise over run let go: `0` no, `1` the loose layer, `2` rock too |
@@ -22,7 +22,7 @@ World and Environment, 21 December 2026. The shared contract for [the planet-and
 - **The point** is a unit vector (`y` north), the planet's own, not a strip `x`. So a crater reads the same bones after the course turns. From the strip: `SimField.pointAt`.
 - **Heights** are elevations in game units, sea level 0, as the ground is today. A fighter is 75 units tall.
 - **One answer everywhere (the rule):** columns are worked out at the nodes of the ground's 128-unit lattice, and a column at any point is made from the four nodes round it. Depths, `warp`, `wet` and `repose` are **blended** between them, so nothing steps at a cell's edge; materials and the bed sequence come from the **nearest** node. `matAt`, `bedAt`, the sim, the picture and sound all read that column.
-- **What is finer than the nodes is for the eye and the drawn feet only:** the jagged edges of broken blocks, at most about a quarter of a body from what the match reads. Ledges a body can stand on belong to the blow's record, so the match reads them.
+- **Broken rock is finer than the nodes, and the match reads it** (EP's ruling on Research's measure: plain ledges would be wrong by a whole bed over a third of the hole). The block rule is worked out **once, from the blow's record, when it lands,** into one small grid. The match reads that grid and the picture reads the same one. The grid is made from the record and the bones, so it is not sim state.
 - **A cached column belongs to its node,** never to whoever asked. It is worked out at full detail, under the generation and dials the planet was made with; a read under other dials answers false.
 
 ### 1.2 The column
@@ -92,7 +92,7 @@ Each row carries:
 A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is smooth noise of the planet point, so two craters in one province show the same beds at matching heights, with a gentle dip between them. Nothing about beds is stored.
 
 - **Each province has a sequence of uneven beds**: one thick and a couple of thin, about 60 units on average (one number, `beds.thickness`, while Research tries 38), at least 600 units before it repeats, which is deeper than any crater short of the largest.
-- **Each bed is hard or soft.** A crater breaks rock along its beds: the hard ones stand as ledges at their own elevations, the same in every crater. `beds()` gives their heights.
+- **Each bed is hard or soft.** A crater breaks rock along its beds: the hard ones stand as ledges at their own elevations, the same in every crater. `beds()` gives their heights. About four in five are hard, two soft beds never meet (the sequence's end meeting its start included), and neighbours never share a `tone` (−1 shade, 0 base, 1 lit), so each bed reads apart.
 - **No ledge or steep edge ships until a skid reads its slope over two body heights** (`docs/world/pending/wall-span/`): today anything over 45° across one step stops it dead.
 - **A crater wall in layered rock** (Research's numbers, for the craters park): ledges 1.2 to 2.2 beds wide, narrowest for a slam and widest for a full hit, with the wall as a whole at 35 to 37 degrees. Beds stay 60.
 - **One rare, strongly coloured bed** (a rust seam, thin) sits once in each sequence, so a player who sees it can find it again in the next hole at the same height. Two holes near each other both show it when both cut down to it. A hole that stops short of it does not, and no hole is promised one.
