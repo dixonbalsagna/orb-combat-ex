@@ -57,6 +57,16 @@ Logged late by Production Operations from the same page of vision.md (the path n
 | --- | --- | --- | --- | --- |
 | ID-23 | 2026-11-13 | Orb | "I don't like this" (The Grudge) | Out. Recorded in docs/ep/vision.md; no line to price. |
 
+## E. Campaign ideas from Orb's brainstorm of 30 October (after Alpha)
+
+Logged 21 December by Narrative on the EP's word. **These are paraphrases, not Orb's words:** the source is private, so nothing is quoted.
+
+| # | Date | Who | Their words | EP's line | Size | Moves the fingerprint? | Orb's answer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ID-25 | 2026-10-30 | Orb | (paraphrase) A mode where any number of players join one of two to four teams and claim ground on one shared planet by fighting each other's recorded fighters (team ground war, played against ghosts) | After Alpha | To price | Likely yes | Not asked yet |
+| ID-26 | 2026-10-30 | Orb | (paraphrase) A rare campaign event where a rival's home ground spreads across the planet (biome takeover) | After Alpha | To price | Likely yes | Not asked yet |
+| ID-27 | 2026-10-30 | Orb | (paraphrase) A campaign arc whose name is earned by finishing it, or sets the arc's modifiers, or comes from the fighters the arc drew (arc names) | After Alpha | To price | Likely yes | Not asked yet |
+
 ## How to add a line
 
 1. Copy the last row of section A or B; give it the next number and the date it was said.

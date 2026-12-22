@@ -10,8 +10,8 @@ Orb marked the first ten lines. **Every one was rewritten**, and Orb wrote the r
 
 | # | Rule | Traced to |
 |---|---|---|
-| R1 | **Four to twelve words.** One breath, said mid-punch. If it cannot be shouted in one breath, cut it in half. | Directive "Mid-Punch Brevity"; marks 3 ("minimal chattiness") and 10 ("short, simple") |
-| R2 | **Talk like a person:** contractions, fragments, interruptions, a question with a tag ("right?", "are you?"). | Directive; Orb's own rewrites ("You're really strong!", "I'll give you that", "aren't you") |
+| R1 | **A whole sentence with its small words left in, usually short.** 4 to 15 words is the outer limit, and twelve should not be reached often; a taunt may run a little longer. (Corrected 2026-12-21: this row said four to twelve and "cut it in half"; `voice-lab/what-orb-likes.md` section 9.) | Orb's own rewrites are short and every one is a complete sentence; the 4 to 15 range is from the sheet Orb approved on 30 October |
+| R2 | **Talk like a person:** contractions, interruptions, a question with a tag ("right?", "are you?"). Never drop the small words to save length. | Orb's own rewrites ("You're really strong!", "I'll give you that", "aren't you") |
 | R3 | **Plain words only.** No theatrical, archaic or literary word (the banned list below). | Directive "Ban LLM Thesaurus Words"; the general note ("strange, lame, wording") |
 | R4 | **React to what just happened:** the speed of a kick, a smile after a hit, heavy breathing, a suspicion that the opponent is holding back. Physical, blue-collar words (*dirt, teeth, ribs, breath, hit, drop, bleed, grin, pace, choke*). | Directive "Physical, Blue-Collar"; marks 3 ("you're fast"), 5 ("rotate your shoulder"), 7 |
 | R5 | **Never explain the dynamic aloud.** A line that says what the relationship is has failed. | Directive "Write for the English Dub" |
@@ -31,7 +31,7 @@ Orb marked the first ten lines. **Every one was rewritten**, and Orb wrote the r
 | **When a crowd is near** | **Concerned** when a launch heads at people (mark 4: "Everyone, get to safety!") | Indifferent |
 | **What Orb's rewrites retire** | The promise gag ("I'll fix it after") as a default; the passive description of a blow | The no-contractions rule, the past-tense obituaries, and the rank gag as a default: his own rewrites use contractions and plain questions ("You're not holding back, are you?", "I'll give you that") |
 
-The Empress and the Cyborg **keep their established voices** (her royal "we" and "petitioner", his service script and sandwiches) but meet the same rules: four to twelve words, contractions, plain words, a reaction to what just happened.
+The Empress and the Cyborg **keep their established voices** (her royal "we" and "petitioner", his service script and sandwiches) but meet the same rules: whole sentences, usually short (R1), contractions, plain words, a reaction to what just happened.
 
 ### The Gemini review (added 2026-10-16, night)
 

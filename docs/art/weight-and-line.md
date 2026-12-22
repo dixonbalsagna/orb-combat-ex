@@ -36,8 +36,19 @@ Eight are drawn. Four are **proposals** for the open roster slots (`docs/design/
 
 **What follows.**
 - Fighters five and six (speedster, heavy) are safe to build. The first of the weak four in Game Design's build order is the zoner, seventh.
-- Give every fighter a **signature ready stance** as a third marker beside the weight and the line, and judge the gate posed. Animation would own the stance.
+- Every fighter gets a **signature ready stance** as a third marker beside the weight and the line (the EP accepted it, 2026-12-21). The gate has two numbers: **posed, which must pass**, and shape alone, reported beside it. Animation would own the stance.
 - Before the zoner is designed, find an outline-breaking place for each of the last four, or accept that weight places repeat where line and stance differ.
+
+## Ready stances: the first four
+
+| Fighter | What the stance says | What the body does |
+|---|---|---|
+| Grist | "Come on, show me your best one." | Up on the back toe, chest open, chin up, lead fist low and forward, rear fist by the chin, grinning |
+| Loupe | "I've already ranked you, and you're second." | Bolt upright and side-on, far hand behind the hip, near hand picking a spot with one finger |
+| Empress Orza | "We are being looked at. You may approach." | Tall and still on straight legs, no guard, one hand offered, the train spread behind |
+| Bolus | "How much fuel are you?" | Sunk and leaning in, boiler out past the toes, arms forward and open, the hook hanging |
+
+In these stances the closest pair of the four is Loupe and Bolus at 0.648 (0.644 far off). Shape alone, all four in Grist's stance, the closest is Grist and Loupe at 0.588, a hair under 0.59. Rough flat drawings, not the game rig.
 
 ## Bolus
 

@@ -22,6 +22,11 @@ One sitting holds most of the evidence. In it Orb marked a whole block of Claude
 
 **Where I'd add to the EP's first read.** Open questions and double natures are fine, as long as both answers make him do the same big thing. What failed was cleverness aimed at the reader, and anything that took the win, or the joke, back from the player.
 
+## Two rules for every story packet
+
+1. **No mystery standing in for depth.** "Nobody knows why" is not a reason. An open question is fine only when the reason is already plain and both answers would have the character do the same big thing.
+2. **A win feels like a win.** No twist that makes the player's victory the villain's plan, or that takes it back afterwards.
+
 ## Likes
 
 - **A huge idea told with a kitchen-table object.** Orb's first version of the power source was a loaf of bread the size of the universe.
@@ -52,4 +57,10 @@ One sitting holds most of the evidence. In it Orb marked a whole block of Claude
 
 ## Packet 1 against this
 
-All three takes give something to see and leave the win alone. C leans on the least concrete cause ("something in the surface snagged"), which is the one I'd sharpen if Orb picks it.
+| Take | No mystery for depth | A win feels like a win |
+| :--- | :--- | :--- |
+| A, broken planet | Passes: he hit too hard | Passes, narrowly. The big bad stays beaten and nobody planned it, but the winner is teased for it. Keep the teasing warm |
+| B, Loupe won | Passes: Loupe did it alone | Passes. The win is real; it is just Loupe's |
+| C, stuck together | **Fails as written.** "Something in the surface snagged" is a mystery where the cause should be | Passes |
+
+**If Orb picks C,** the cause to use: both of them had hold of the surface when their fists met, and the two channels fused.
