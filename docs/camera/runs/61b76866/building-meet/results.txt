@@ -1,0 +1,548 @@
+building-meet: readings and checks (Camera, 2026-12-21). Headless, native, one Godot at a time, Orb's state, Reduce flashing on.
+Tool: render/camera/tests/building_meet_read.gd (in the patch). Tree for section 1 to 4: 8f7bffde2 with building-meet.
+jolt = the hardest change in one tick of the picture's step, in screen widths. An open send reads about 0.006.
+
+1. Duel, every outcome. First line of a pair: walls and meeting on. Second: off. (Its 'embed' row, sent at 1,800, bounced; see 2.)
+building meet read: Reduce flashing on
+duel: the send, who watches: with the meeting | without it
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  nobody           jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the sender       jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body         jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0 cuts  hits
+through a house  the sender's PC  jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body's PC    jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  nobody           jolt 0.024 at 4 zoom 0.0078 pace 3.38 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.025 at 21 zoom 0.0074 pace 4.43 body off 0 you off 0 cuts  hits
+through, faster  the sender       jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 cuts  hits
+through, faster  the body         jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 cuts  hits
+through, faster  the sender's PC  jolt 0.074 at 4 zoom 0.0102 pace 4.77 body off 249 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.074 at 4 zoom 0.0039 pace 4.77 body off 249 you off 0 cuts  hits
+through, faster  the body's PC    jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 cuts  hits
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+embed            nobody           jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+embed            the sender       jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+embed            the body         jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 59 zoom 0.0022 pace 1.11 body off 0 you off 0 cuts  hits
+embed            the sender's PC  jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+embed            the body's PC    jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce           nobody           jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the sender       jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body         jolt 0.006 at 74 zoom 0.0072 pace 1.07 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.07 body off 0 you off 0 cuts  hits
+bounce           the sender's PC  jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body's PC    jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce, fast     nobody           jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 108 zoom 0.0105 pace 1.75 body off 0 you off 0 cuts  hits
+bounce, fast     the sender       jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 cuts  hits
+bounce, fast     the body         jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 cuts  hits
+bounce, fast     the sender's PC  jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.014 at 60 zoom 0.0105 pace 2.67 body off 205 you off 0 cuts  hits
+bounce, fast     the body's PC    jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 cuts  hits
+stop             nobody           jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the sender       jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body         jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+stop             the sender's PC  jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body's PC    jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+  site tall0/0.10: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+glance           nobody           jolt 0.007 at 29 zoom 0.0051 pace 1.59 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.64 body off 0 you off 0 cuts  hits
+glance           the sender       jolt 0.007 at 29 zoom 0.0051 pace 1.50 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.38 body off 0 you off 0 cuts  hits
+glance           the body         jolt 0.006 at 199 zoom 0.0051 pace 1.96 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.006 at 82 zoom 0.0039 pace 2.09 body off 0 you off 0 cuts  hits
+glance           the sender's PC  jolt 0.007 at 29 zoom 0.0051 pace 1.55 body off 104 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.63 body off 181 you off 0 cuts  hits
+glance           the body's PC    jolt 0.007 at 29 zoom 0.0051 pace 2.17 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.012 at 221 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             nobody           jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+                                  | jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+roof             the sender       jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+roof             the body         jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+                                  | jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+roof             the sender's PC  jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 cuts  hits
+roof             the body's PC    jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+                                  | jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+
+2. Duel, stuck in the building: re-staged faster ('embed' at 2,300 is the real one)
+building meet read: Reduce flashing on
+duel: the send, who watches: with the meeting | without it
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+embed            nobody           jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 1.45 body off 0 you off 0 cuts  hits
+embed            the sender's PC  jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.014 at 107 zoom 0.0038 pace 2.16 body off 149 you off 0 cuts  hits
+embed            the body's PC    jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.012 at 109 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+embed, faster    nobody           jolt 0.005 at 14 zoom 0.0072 pace 1.34 body off 0 you off 0 cuts  hits through@18
+                                  | jolt 0.006 at 103 zoom 0.0109 pace 1.69 body off 0 you off 0 cuts  hits
+embed, faster    the sender's PC  jolt 0.005 at 14 zoom 0.0072 pace 1.34 body off 0 you off 0 cuts  hits through@18
+                                  | jolt 0.010 at 59 zoom 0.0077 pace 2.51 body off 205 you off 0 cuts  hits
+embed, faster    the body's PC    jolt 0.005 at 14 zoom 0.0072 pace 1.34 body off 0 you off 0 cuts  hits through@18
+                                  | jolt 0.009 at 105 zoom 0.0109 pace 3.11 body off 0 you off 0 cuts  hits
+embed, fastest   nobody           jolt 0.006 at 80 zoom 0.0040 pace 1.57 body off 0 you off 0 cuts  hits through@15
+                                  | jolt 0.006 at 71 zoom 0.0044 pace 1.91 body off 0 you off 0 cuts  hits
+embed, fastest   the sender's PC  jolt 0.012 at 80 zoom 0.0040 pace 2.84 body off 172 you off 0 cuts  hits through@15
+                                  | jolt 0.080 at 82 zoom 0.0042 pace 2.79 body off 185 you off 0 cuts  hits
+embed, fastest   the body's PC    jolt 0.013 at 94 zoom 0.0025 pace 3.04 body off 0 you off 0 cuts  hits through@15
+                                  | jolt 0.010 at 120 zoom 0.0044 pace 2.72 body off 0 you off 0 cuts  hits
+
+3. Pile-On, staged
+building meet read: Reduce flashing on
+pile-on, staged on seat 0 (their own PC | the partner's PC | one screen): hardest change of the picture, pace, off the picture
+  site tall0/0.30: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+  sent into a tall face    0.006 at 16, pace 1.92, off 0 | 0.000 at -1, pace 0.00, off 0 | 0.004 at 16, pace 0.80, off 0   bounce@15
+  site low0/0.30: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+  sent into a low face     0.005 at 5, pace 1.92, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.004 at 14, pace 0.89, off 0   embed@13
+  site house0/0.30: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+  sent through a house     0.008 at 35, pace 2.80, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.009 at 27, pace 1.31, off 0   through@9, through@15, through@22, through@27
+  sent, the open           0.006 at 35, pace 1.68, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.003 at 2, pace 0.75, off 0
+  put out sideways         0.009 at 85, pace 0.99, off 0 | 0.006 at 48, pace 0.70, off 0 | 0.012 at 11, pace 1.08, off 0   moved 110@0
+  put out onto the roof    0.001 at 0, pace 0.07, off 0 | 0.002 at 96, pace 0.42, off 0 | 0.000 at 0, pace 0.02, off 0   moved 90@0
+
+4. Pile-On, played by scripts, walls and meeting on and off
+building meet read: Reduce flashing on
+  site house0/0.30: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+  site tall0/0.30: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+  site low0/0.30: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+   jump seed 3 tick 848 seat 1: 91 units (0, -91), free
+   jump seed 3 tick 1458 seat 1: 141 units (44, -134), free
+pile-on, walls and meeting ON: 2.0 minutes, meetings { "seat jump": 2, "pack bounce": 8, "pack glance": 2 }
+  player one's PC  violent changes 17.0 a minute, hardest 9.898 (seed 1 tick 1011), a player off the picture 2 ticks
+      partner jump          2, hardest change within 30 ticks: mean 0.0186 most 0.0370 (seed 3 tick 1458)
+      pack bounce           8, hardest change within 30 ticks: mean 0.0022 most 0.0055 (seed 3 tick 1343)
+      pack glance           2, hardest change within 30 ticks: mean 0.0050 most 0.0077 (seed 3 tick 1289)
+  player two's PC  violent changes 20.5 a minute, hardest 0.240 (seed 3 tick 1455), a player off the picture 0 ticks
+      you jump              2, hardest change within 30 ticks: mean 0.0363 most 0.0597 (seed 3 tick 848)
+      pack bounce           8, hardest change within 30 ticks: mean 0.0049 most 0.0086 (seed 3 tick 1331)
+      pack glance           2, hardest change within 30 ticks: mean 0.0023 most 0.0041 (seed 3 tick 1373)
+  one screen       violent changes 12.5 a minute, hardest 1.591 (seed 1 tick 583), a player off the picture 1 ticks
+      seat jump             2, hardest change within 30 ticks: mean 0.0210 most 0.0329 (seed 3 tick 1458)
+      pack bounce           8, hardest change within 30 ticks: mean 0.0034 most 0.0052 (seed 3 tick 1343)
+      pack glance           2, hardest change within 30 ticks: mean 0.0137 most 0.0222 (seed 3 tick 1289)
+pile-on, walls and meeting OFF: 2.0 minutes, meetings {  }
+  player one's PC  violent changes 2.5 a minute, hardest 0.064 (seed 2 tick 918), a player off the picture 0 ticks
+  player two's PC  violent changes 3.0 a minute, hardest 0.022 (seed 2 tick 1853), a player off the picture 0 ticks
+  one screen       violent changes 0.5 a minute, hardest 0.029 (seed 2 tick 613), a player off the picture 0 ticks
+
+5. The lift (--over): Encounter's, not the camera's
+building meet read: Reduce flashing on
+  site house0/0.30: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+  site tall0/0.30: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+  site low0/0.30: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+pile, walls and meeting on: 4.0 minutes; one-tick lifts in a closing rush, over 200, 500, 1000, 5000 units: { 200: 10, 500: 4, 1000: 2, 5000: 1 }
+   seed 1 tick 1008 seat 0: up 15558 to 19057, rush of 8 ticks over 93 units, 48 along it
+   seed 1 tick 583 seat 0: up 2424 to 3197, rush of 27 ticks over 92 units, 45 along it
+   seed 1 tick 1007 seat 0: up 612 to 3499, rush of 8 ticks over 104 units, 50 along it
+   seed 4 tick 1546 seat 1: up 512 to 1602, rush of 27 ticks over 76 units, 38 along it
+   seed 3 tick 1453 seat 0: up 431 to 2677, rush of 16 ticks over 47 units, 48 along it
+   seed 3 tick 1453 seat 1: up 424 to 2357, rush of 17 ticks over 44 units, 34 along it
+   seed 6 tick 1935 seat 0: up 415 to 1680, rush of 27 ticks over 115 units, 66 along it
+   seed 3 tick 1452 seat 0: up 338 to 2246, rush of 16 ticks over 42 units, 31 along it
+duel, walls and meeting on: 4.0 minutes; one-tick lifts in a closing rush, over 200, 500, 1000, 5000 units: {  }
+
+==== 21 and 22 December: the walls off ====
+The first tree: 2d8cf615f in Orb's state, Simulation's three meet-without-walls patches, building-meet; the meeting on, the solid walls off.
+The new main: 9c82b0495 in Orb's state (its trial list turns the meeting on, the walls stay off), building-meet and net-launch.
+
+6. Staged, the walls off, the first tree (each pair: with the meeting, without it)
+STAGED: the meeting on, the walls off, buildings across the line from the start
+duel: the send, who watches: with the meeting | without it
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  nobody           jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the sender       jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body         jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0 cuts  hits
+through a house  the sender's PC  jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body's PC    jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  nobody           jolt 0.024 at 4 zoom 0.0078 pace 3.38 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.025 at 21 zoom 0.0074 pace 4.43 body off 0 you off 0 cuts  hits
+through, faster  the sender       jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 cuts  hits
+through, faster  the body         jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 cuts  hits
+through, faster  the sender's PC  jolt 0.074 at 4 zoom 0.0102 pace 4.77 body off 249 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.074 at 4 zoom 0.0039 pace 4.77 body off 249 you off 0 cuts  hits
+through, faster  the body's PC    jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 cuts  hits
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+bounce, low      nobody           jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the sender       jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body         jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 59 zoom 0.0022 pace 1.11 body off 0 you off 0 cuts  hits
+bounce, low      the sender's PC  jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body's PC    jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+embed            nobody           jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 1.45 body off 0 you off 0 cuts  hits
+embed            the sender       jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0 cuts  hits
+embed            the body         jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0 cuts  hits
+embed            the sender's PC  jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.014 at 107 zoom 0.0038 pace 2.16 body off 149 you off 0 cuts  hits
+embed            the body's PC    jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.012 at 109 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce           nobody           jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the sender       jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body         jolt 0.006 at 74 zoom 0.0072 pace 1.07 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.07 body off 0 you off 0 cuts  hits
+bounce           the sender's PC  jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body's PC    jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce, fast     nobody           jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 108 zoom 0.0105 pace 1.75 body off 0 you off 0 cuts  hits
+bounce, fast     the sender       jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 cuts  hits
+bounce, fast     the body         jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 cuts  hits
+bounce, fast     the sender's PC  jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.014 at 60 zoom 0.0105 pace 2.67 body off 205 you off 0 cuts  hits
+bounce, fast     the body's PC    jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 cuts  hits
+stop             nobody           jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the sender       jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body         jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+stop             the sender's PC  jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body's PC    jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+  site tall0/0.10: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+glance           nobody           jolt 0.007 at 29 zoom 0.0051 pace 1.59 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.64 body off 0 you off 0 cuts  hits
+glance           the sender       jolt 0.007 at 29 zoom 0.0051 pace 1.50 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.38 body off 0 you off 0 cuts  hits
+glance           the body         jolt 0.006 at 199 zoom 0.0051 pace 1.96 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.006 at 82 zoom 0.0039 pace 2.09 body off 0 you off 0 cuts  hits
+glance           the sender's PC  jolt 0.007 at 29 zoom 0.0051 pace 1.55 body off 104 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.63 body off 181 you off 0 cuts  hits
+glance           the body's PC    jolt 0.007 at 29 zoom 0.0051 pace 2.17 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.012 at 221 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             nobody           jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+                                  | jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+roof             the sender       jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+roof             the body         jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+                                  | jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+roof             the sender's PC  jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 cuts  hits
+roof             the body's PC    jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+                                  | jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+pile-on, staged on seat 0 (their own PC | the partner's PC | one screen): hardest change of the picture, pace, off the picture
+  site tall0/0.30: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+  sent into a tall face    0.006 at 16, pace 1.96, off 0 | 0.000 at -1, pace 0.00, off 0 | 0.004 at 16, pace 0.80, off 0   bounce@15
+  site low0/0.30: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+  sent into a low face     0.005 at 5, pace 1.92, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.003 at 2, pace 0.89, off 0   embed@13
+  site house0/0.30: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+  sent through a house     0.009 at 35, pace 2.73, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.009 at 27, pace 1.31, off 0   through@9, through@15, through@22, through@27
+  sent, the open           0.006 at 35, pace 1.68, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.003 at 2, pace 0.75, off 0
+
+7. Played Pile-On, two seats, touch 3, seed 1, 5 minutes, player one's own PC, the first tree
+the picture, every tick: median 0.0001, 99 in 100 under 0.0031, 999 in 1000 under 0.0127, hardest 0.0674; the player off the picture 0 of 18000 ticks
+two-player Pile-On planet 7 touch 3 seed 1, meet on, walls off: 5.0 minutes, 3 turns; first building across the line at 61 s, of those the index gives 9087 of 9087 (counted once a second); bodies sent { "send": 569, "juggle": 181, "launch": 2 }; meetings { "launch ": 1, "juggle bounce": 12, "launch glance": 2, "juggle glance": 37, "send bounce": 27, " bounce": 5, "launch bounce": 1, "send through": 1 } at (s) 15,98,109,120,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,148,149,149,149,149,149,149,156,157,159,204,204,204,204,204,204,205,205,205,208,208,209,209,212,213,214,215,217,217,218,218,218,218,218,219,219,219,220,220,221,221,221,221,221,222,222,223,223,223,224,243,243,243,248,250,251,280,280,281,282,283; FLEW THROUGH { "juggle": 1 }
+the picture, every tick: median 0.0001, 99 in 100 under 0.0061, 999 in 1000 under 0.0265, hardest 0.0485; the player off the picture 3 of 7200 ticks
+the picture, every tick: median 0.0001, 99 in 100 under 0.0060, 999 in 1000 under 0.0604, hardest 0.2695; the player off the picture 167 of 18000 ticks
+the picture, every tick: median 0.0000, 99 in 100 under 0.0031, 999 in 1000 under 0.0081, hardest 0.0416; the player off the picture 0 of 18000 ticks
+
+8. Camera's 21 checks, the first tree, and how many times a body met a building in each
+cross_ko_check           ok   building meetings 0; cross_ko_check: 21 checks passed
+chase_rush_check         ok   building meetings 2 (1 glance, 1 through); chase_rush_check: 246 checks passed
+split_vision_check       ok   building meetings 0; split_vision_check: 1303 checks passed
+pile_calm_check          ok   building meetings 0; pile_calm_check: 84 checks passed
+cut_register_check       ok   building meetings 0; cut_register_check: 73 checks passed
+launch_shots_check       ok   building meetings 0; launch_shots_check: 1070 checks passed
+flight_shots_check       ok   building meetings 0; flight_shots_check: 677 checks passed
+target_frame_check       ok   building meetings 0; target_frame_check: 36 checks passed
+own_pane_check           ok   building meetings 0; own_pane_check: 12 checks passed
+reduced_pan_cap_check    ok   building meetings 8 (4 glance, 4 through); reduced_pan_cap_check: 141 checks passed
+struggle_view_check      ok   building meetings 0; struggle_view_check: 17 checks passed
+struggle_far_check       ok   building meetings 0; struggle_far_check: 11 checks passed
+peak_retry_check         ok   building meetings 0; peak_retry_check: 1 check passed
+peak_shot_check          ok   building meetings 0; peak_shot_check: 24 checks passed
+reset_frame_check        ok   building meetings 0; reset_frame_check: 8 checks passed
+split_share_check        ok   building meetings 0; split_share_check: 26 checks passed
+swing_places_check       ok   building meetings 0; swing_places_check: 33 checks passed
+swing_real_check         ok   building meetings 0; swing_real_check: 48 checks passed
+swing_shot_check         ok   building meetings 0; swing_shot_check: 164 checks passed
+swing_read_check         ok   building meetings 0; swing_read_check: 14420 checks passed
+swing_fight_check        ok   building meetings 4 (2 stop, 2 through); swing_fight_check: 10 checks passed
+meet_check               ok   building meetings 12 (2 bounce, 2 embed, 1 stop, 6 through); MEET CHECK: 0 failed
+
+9. The new main: the staged rows again
+building meet read: Reduce flashing on, the walls off in every row
+duel: the send, who watches: with the meeting | without it
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  nobody           jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the sender       jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body         jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0 cuts  hits
+through a house  the sender's PC  jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body's PC    jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 cuts  hits
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  nobody           jolt 0.024 at 4 zoom 0.0078 pace 3.38 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.025 at 21 zoom 0.0074 pace 4.43 body off 0 you off 0 cuts  hits
+through, faster  the sender       jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 cuts  hits
+through, faster  the body         jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 cuts  hits
+through, faster  the sender's PC  jolt 0.035 at 13 zoom 0.0041 pace 1.81 body off 248 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.039 at 12 zoom 0.0054 pace 1.81 body off 248 you off 0 cuts  hits
+through, faster  the body's PC    jolt 0.022 at 5 zoom 0.0010 pace 5.35 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0003 pace 5.38 body off 0 you off 0 cuts  hits
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+bounce, low      nobody           jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the sender       jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body         jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 59 zoom 0.0022 pace 1.11 body off 0 you off 0 cuts  hits
+bounce, low      the sender's PC  jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body's PC    jolt 0.006 at 69 zoom 0.0094 pace 1.36 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0030 pace 1.06 body off 0 you off 0 cuts  hits
+embed            nobody           jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 1.45 body off 0 you off 0 cuts  hits
+embed            the sender       jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0 cuts  hits
+embed            the body         jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0 cuts  hits
+embed            the sender's PC  jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 108 zoom 0.0038 pace 1.85 body off 148 you off 0 cuts  hits
+embed            the body's PC    jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0038 pace 2.42 body off 0 you off 0 cuts  hits
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce           nobody           jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the sender       jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body         jolt 0.006 at 74 zoom 0.0072 pace 1.07 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.07 body off 0 you off 0 cuts  hits
+bounce           the sender's PC  jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body's PC    jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce, fast     nobody           jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 108 zoom 0.0105 pace 1.75 body off 0 you off 0 cuts  hits
+bounce, fast     the sender       jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 cuts  hits
+bounce, fast     the body         jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 cuts  hits
+bounce, fast     the sender's PC  jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.008 at 62 zoom 0.0105 pace 2.37 body off 205 you off 0 cuts  hits
+bounce, fast     the body's PC    jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 cuts  hits
+stop             nobody           jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the sender       jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body         jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+stop             the sender's PC  jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body's PC    jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+  site tall0/0.10: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+glance           nobody           jolt 0.007 at 29 zoom 0.0051 pace 1.59 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.64 body off 0 you off 0 cuts  hits
+glance           the sender       jolt 0.007 at 29 zoom 0.0051 pace 1.50 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.38 body off 0 you off 0 cuts  hits
+glance           the body         jolt 0.006 at 199 zoom 0.0051 pace 1.96 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.006 at 82 zoom 0.0039 pace 2.09 body off 0 you off 0 cuts  hits
+glance           the sender's PC  jolt 0.007 at 29 zoom 0.0051 pace 1.28 body off 105 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.33 body off 180 you off 0 cuts  hits
+glance           the body's PC    jolt 0.007 at 29 zoom 0.0051 pace 2.17 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.012 at 221 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             nobody           jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+                                  | jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+roof             the sender       jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+roof             the body         jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+                                  | jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+roof             the sender's PC  jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0 cuts  hits
+                                  | jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0 cuts  hits
+roof             the body's PC    jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+                                  | jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+pile-on, staged on seat 0 (their own PC | the partner's PC | one screen): hardest change of the picture, pace, off the picture
+  site tall0/0.30: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+  sent into a tall face    0.006 at 16, pace 1.96, off 0 | 0.000 at -1, pace 0.00, off 0 | 0.004 at 16, pace 0.80, off 0   bounce@15
+  site low0/0.30: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+  sent into a low face     0.005 at 5, pace 1.92, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.003 at 2, pace 0.89, off 0   embed@13
+  site house0/0.30: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+  sent through a house     0.009 at 35, pace 2.73, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.009 at 27, pace 1.31, off 0   through@9, through@15, through@22, through@27
+  sent, the open           0.006 at 35, pace 1.68, off 0 | 0.000 at 0, pace 0.00, off 0 | 0.003 at 2, pace 0.75, off 0
+
+10. The new main: the checks in which a body met a building
+chase_rush_check         ok   building meetings 2 (1 glance, 1 through); chase_rush_check: 246 checks passed
+reduced_pan_cap_check    ok   building meetings 8 (4 glance, 4 through); reduced_pan_cap_check: 141 checks passed
+swing_fight_check        ok   building meetings 4 (2 stop, 2 through); swing_fight_check: 10 checks passed
+
+11. The new main without this patch (net-launch in): the staged duel, to set beside 9
+building meet read: Reduce flashing on, the walls off in every row
+duel: the send, who watches: with the meeting | without it
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  nobody           jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0059 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the sender       jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0059 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body         jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.006 at 62 zoom 0.0059 pace 1.57 body off 0 you off 0 cuts  hits
+through a house  the sender's PC  jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0059 pace 1.51 body off 0 you off 0 cuts  hits
+through a house  the body's PC    jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 cuts  hits through@16,through@23,through@33
+                                  | jolt 0.008 at 35 zoom 0.0059 pace 1.51 body off 0 you off 0 cuts  hits
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  nobody           jolt 0.024 at 4 zoom 0.0074 pace 3.36 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.025 at 21 zoom 0.0074 pace 4.43 body off 0 you off 0 cuts  hits
+through, faster  the sender       jolt 0.025 at 12 zoom 0.0074 pace 2.91 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 cuts  hits
+through, faster  the body         jolt 0.022 at 5 zoom 0.0020 pace 5.34 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 cuts  hits
+through, faster  the sender's PC  jolt 0.035 at 13 zoom 0.0041 pace 1.81 body off 248 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.039 at 12 zoom 0.0054 pace 1.81 body off 248 you off 0 cuts  hits
+through, faster  the body's PC    jolt 0.022 at 5 zoom 0.0003 pace 5.34 body off 0 you off 0 cuts  hits through@11,through@17
+                                  | jolt 0.022 at 5 zoom 0.0003 pace 5.38 body off 0 you off 0 cuts  hits
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+bounce, low      nobody           jolt 0.050 at 66 zoom 0.0093 pace 3.01 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0029 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the sender       jolt 0.050 at 66 zoom 0.0093 pace 3.01 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0029 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body         jolt 0.050 at 66 zoom 0.0093 pace 3.01 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 60 zoom 0.0022 pace 1.11 body off 0 you off 0 cuts  hits
+bounce, low      the sender's PC  jolt 0.050 at 66 zoom 0.0093 pace 3.01 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0029 pace 1.06 body off 0 you off 0 cuts  hits
+bounce, low      the body's PC    jolt 0.050 at 66 zoom 0.0093 pace 3.01 body off 0 you off 0 cuts  hits bounce@29
+                                  | jolt 0.006 at 58 zoom 0.0029 pace 1.06 body off 0 you off 0 cuts  hits
+embed            nobody           jolt 0.006 at 156 zoom 0.0046 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 114 zoom 0.0044 pace 1.59 body off 0 you off 0 cuts  hits
+embed            the sender       jolt 0.006 at 156 zoom 0.0046 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 113 zoom 0.0044 pace 1.50 body off 0 you off 0 cuts  hits
+embed            the body         jolt 0.006 at 156 zoom 0.0046 pace 1.20 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 114 zoom 0.0048 pace 1.80 body off 0 you off 0 cuts  hits
+embed            the sender's PC  jolt 0.006 at 156 zoom 0.0046 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.006 at 108 zoom 0.0044 pace 1.85 body off 148 you off 0 cuts  hits
+embed            the body's PC    jolt 0.006 at 156 zoom 0.0046 pace 1.17 body off 0 you off 0 cuts  hits embed@22
+                                  | jolt 0.009 at 113 zoom 0.0044 pace 2.42 body off 0 you off 0 cuts  hits
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce           nobody           jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the sender       jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body         jolt 0.006 at 74 zoom 0.0072 pace 1.07 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.07 body off 0 you off 0 cuts  hits
+bounce           the sender's PC  jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce           the body's PC    jolt 0.006 at 74 zoom 0.0072 pace 1.00 body off 0 you off 0 cuts  hits bounce@36
+                                  | jolt 0.006 at 74 zoom 0.0030 pace 1.00 body off 0 you off 0 cuts  hits
+bounce, fast     nobody           jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 108 zoom 0.0105 pace 1.75 body off 0 you off 0 cuts  hits
+bounce, fast     the sender       jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 cuts  hits
+bounce, fast     the body         jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 cuts  hits
+bounce, fast     the sender's PC  jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.008 at 62 zoom 0.0105 pace 2.37 body off 205 you off 0 cuts  hits
+bounce, fast     the body's PC    jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 cuts  hits bounce@19
+                                  | jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 cuts  hits
+stop             nobody           jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the sender       jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body         jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0002 pace 0.43 body off 0 you off 0 cuts  hits
+stop             the sender's PC  jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+stop             the body's PC    jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+                                  | jolt 0.006 at 90 zoom 0.0006 pace 0.49 body off 0 you off 0 cuts  hits
+  site tall0/0.10: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+glance           nobody           jolt 0.007 at 29 zoom 0.0051 pace 1.59 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.64 body off 0 you off 0 cuts  hits
+glance           the sender       jolt 0.007 at 29 zoom 0.0051 pace 1.50 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.38 body off 0 you off 0 cuts  hits
+glance           the body         jolt 0.006 at 199 zoom 0.0051 pace 1.96 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.006 at 82 zoom 0.0039 pace 2.09 body off 0 you off 0 cuts  hits
+glance           the sender's PC  jolt 0.007 at 29 zoom 0.0051 pace 1.28 body off 105 you off 0 cuts  hits stop@71
+                                  | jolt 0.007 at 29 zoom 0.0039 pace 1.33 body off 180 you off 0 cuts  hits
+glance           the body's PC    jolt 0.007 at 29 zoom 0.0051 pace 2.17 body off 0 you off 0 cuts  hits stop@71
+                                  | jolt 0.012 at 221 zoom 0.0038 pace 2.37 body off 0 you off 0 cuts  hits
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             nobody           jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+                                  | jolt 0.029 at 64 zoom 0.0058 pace 3.53 body off 0 you off 0 cuts  hits
+roof             the sender       jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+                                  | jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 cuts  hits
+roof             the body         jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+                                  | jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 cuts  hits
+roof             the sender's PC  jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0 cuts  hits
+                                  | jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0 cuts  hits
+roof             the body's PC    jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+                                  | jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 cuts  hits
+
+12. The look gate, the new main: a duel bounce off a low tower and a Pile-On crash through a house, 200 frames each, before (without this patch) and after
+01:45 export before: exit 0 tmpproject:0 script errors:0
+01:48 export after: exit 0 tmpproject:0 script errors:0
+01:50 duel reduced before 960x540 exit 0: s1 (reduced) 200 960x540 0.5 0 1.5 0 0/1 0 PASS | s2 (reduced) 200 480x270 1 0 1 0 0/2 0 PASS
+01:52 duel reduced after 960x540 exit 0: s1 (reduced) 200 960x540 0.5 0 1.5 0 0/1 0 PASS | s2 (reduced) 200 480x270 1 0 1 0 1/2 0 PASS
+01:52 side-by-side duel reduced 960 exit 0
+01:55 pile reduced before 960x540 exit 0: s1 (reduced) 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 (reduced) 200 480x270 0.5 0 0.5 0 0/1 0 PASS
+01:58 pile reduced after 960x540 exit 0: s1 (reduced) 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 (reduced) 200 480x270 0.5 0 0.5 0 0/1 0 PASS
+01:58 side-by-side pile reduced 960 exit 0
+02:00 duel normal before 960x540 exit 0: s1 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 200 480x270 0.5 0 0.5 0 0/1 0 PASS
+02:02 duel normal after 960x540 exit 0: s1 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 200 480x270 0.5 0 0.5 0 1/1 0 PASS
+02:42 duel reduced before 1280x720 exit 0: s1 (reduced) 200 1280x720 1.5 0 1.5 0 1/3 0 PASS | s2 (reduced) 200 640x360 1 0 1.5 0 0/2 0 PASS
+02:44 duel reduced after 1280x720 exit 0: s1 (reduced) 200 1280x720 1.5 0 1.5 0 1/3 0 PASS | s2 (reduced) 200 640x360 1 0 1.5 0 0/2 0 PASS
+02:44 side-by-side duel reduced 1280 exit 0
+02:44 side-by-side duel normal 960 exit 0
+02:47 duel normal before 1280x720 exit 0: s1 200 1280x720 0.5 0 0.5 0 0/1 0 PASS | s2 200 640x360 0.5 0 0.5 0 0/1 0 PASS
+02:49 duel normal after 1280x720 exit 0: s1 200 1280x720 0.5 0 0.5 0 0/1 0 PASS | s2 200 640x360 0.5 0 0.5 0 0/1 0 PASS
+02:49 side-by-side duel normal 1280 exit 0
+02:51 pile normal before 960x540 exit 0: s1 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 200 480x270 0.5 0 0.5 0 0/1 0 PASS
+02:53 pile normal after 960x540 exit 0: s1 200 960x540 0.5 0 0.5 0 0/1 0 PASS | s2 200 480x270 0.5 0 0.5 0 0/1 0 PASS
+02:54 side-by-side pile normal 960 exit 0

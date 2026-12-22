@@ -2208,6 +2208,8 @@ func _read_events(S: SimState, events: Array) -> void:
 			"building_hit":
 				# B2: an impact push, inside the sim's hold (0.35 s on the first hit, 0.12 s on each further one).
 				var hv: int = int(_ef(ev, "victim", -1))
+				if hv < 0:
+					_meet_hit(ev)   # (the projectile meeting's own event: the body is its actor, how it went its text)
 				if hv >= 0 and hv < 2:
 					_impact_evt[hv] = true
 					_bld_evt_t[hv] = time
@@ -2558,6 +2560,26 @@ func _update_solo(S: SimState) -> void:
 				_end_solo(S)
 		"ko", "wreck":
 			pass
+
+
+## A body that met a building with the projectile meeting on (SimMeet.meet's building_hit: actor the body, text how it went,
+## spd its speed, n its run of throughs). A fighter who goes through it, is held in its face or bounces off it has had the
+## impact a launch's shots wait for, and the lead toward the building he was aimed at is over; a glance or a stop is no impact. The push is the
+## brunt's, by how hard; never in a Pile-On (there a partner's hit would move your picture) nor with Reduce motion, and no cut of its own.
+func _meet_hit(ev) -> void:
+	var b: int = int(_ef(ev, "actor", -1))
+	var how: String = String(_ef(ev, "text", ""))
+	if b < 0 or b > 1 or (how != "through" and how != "embed" and how != "bounce"):
+		return
+	_impact_evt[b] = true
+	_bld_evt_t[b] = time
+	_aim[b] = null
+	if reduced_motion or _horde:
+		return
+	var first: bool = how != "through" or int(_ef(ev, "n", 1)) <= 1
+	_hit_t[b] = 0.0
+	_hit_amp[b] = (CamParams.HIT_PUSH if first else CamParams.HIT_PUSH_LATER) * clampf(float(_ef(ev, "spd", 0.0)) / CamParams.MEET_PUSH_SPD, 0.3, 1.0)
+	_hit_hold[b] = clampf(float(_ef(ev, "dur", 0.0)), CamParams.HIT_HOLD_LATER, CamParams.HIT_HOLD_FIRST)   # (dur: how long he is held in the face)
 
 
 ## The KO'd body's pane slot, from the list (0 for the first body, 1 otherwise: the same answer as before, without naming two fighters).
@@ -3902,8 +3924,11 @@ func _merged_target(S: SimState) -> Vector3:
 		z = exp(lerpf(log(z), log(z_rd), smoothstep(0.0, 1.0, _rd_rel)))
 	if _scape_t >= 0.0 and _scape_w > 0.0:
 		# the landscape shot leans toward the new ground or the landmark, both fighters kept inside 0.42 of the width
-		var sh_l: float = CamParams.SCAPE_LEAN * vw / maxf(z, 0.001) * smoothstep(0.0, 1.0, _scape_w) * _scape_side
-		var hf_l: float = 0.42 * vw / maxf(z, 0.001)
+		# (by the zoom the picture has, while it is coming in to z: z may rise a third in a tick as the readable floor comes back, and the lean,
+		# cut back at once for the tighter picture, swung it a tenth of the width in three ticks; now it goes back as the zoom comes in)
+		var z_l: float = maxf(minf(z, _mz), 0.001)
+		var sh_l: float = CamParams.SCAPE_LEAN * vw / z_l * smoothstep(0.0, 1.0, _scape_w) * _scape_side
+		var hf_l: float = 0.42 * vw / z_l
 		var da_l: float = SimWrap.sdx(mx, A.x)
 		var db_l: float = SimWrap.sdx(mx, B.x)
 		var lo_l: float = maxf(da_l, db_l) - hf_l

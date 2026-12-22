@@ -509,6 +509,7 @@ const ANGLE_KINDS: Array = ["knockback", "guard_break", "interrupt", "barrage", 
 const ANGLE_BIOME: Dictionary = {"city": "low", "village": "low", "mountains": "low", "ocean": "high", "forest": "high"}   # the rest alternate
 const HIT_PUSH: float = 0.06           # zoom push on the first building hit; later links push less
 const HIT_PUSH_LATER: float = 0.03
+const MEET_PUSH_SPD: float = 3000.0    # ... with the projectile meeting on, the push is whole for a body this fast, units a second, and less for a slower one
 const LOW_AIR_DEAD: float = 112.0       # a launched body this near the ground (1.5 body heights) is not followed up; 0 turns it off
 const LAST_STAND_DUR: float = 0.7        # the last stand's cut-in on the fighter at the brink (one view), in seconds
 const BOUNCE_PUSH: float = 0.03        # a ground bounce: a small impact push on the pane that has him ...
