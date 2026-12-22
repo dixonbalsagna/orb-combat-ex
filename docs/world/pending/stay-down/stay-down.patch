@@ -1,0 +1,248 @@
+diff --git a/data/biomes/trench.json b/data/biomes/trench.json
+index 4611dc29d..e62aaf7b0 100644
+--- a/data/biomes/trench.json
++++ b/data/biomes/trench.json
+@@ -1,6 +1,6 @@
+ {
+  "schema": "biomes.trench/1",
+- "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against; radiusShare of the trench's half width at its slow end, heightShare of its depth where the body touched (0.4, 0.6, 0.8 and 1.1 body heights by tier on rock and soil). maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
++ "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against; radiusShare of the trench's half width at its slow end, heightShare of its depth where the body touched (0.4, 0.6, 0.8 and 1.1 body heights by tier on rock and soil). maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file. stayDown: a skid whose hop would never rise higher above the ground than its trench is deep there stays down and cuts through.",
+  "enabled": false,
+  "body": {
+   "refForce": 5.9,
+@@ -113,5 +113,6 @@
+  },
+  "cutFromFloor": true,
+  "eraseFrom": 0.6,
+- "maxSide": 0.95
++ "maxSide": 0.95,
++ "stayDown": true
+ }
+diff --git a/docs/world/trench.md b/docs/world/trench.md
+index e7eb44903..d4b91a136 100644
+--- a/docs/world/trench.md
++++ b/docs/world/trench.md
+@@ -13,6 +13,7 @@ Every skid cut the same trench whatever the blow: 64 units wide, narrower than a
+ | Width | 64 units | by the force the body landed with: 3.1, 3.7, 4.6, 5.9 body heights at forces 5.9, 12, 23, 45 on soil |
+ | Depth | by speed, at its limit of 2 body heights from the second form | 0.8, 1.2, 1.6, 2.2 at the same forces; at most 4.5 |
+ | Along it | one width | a scoop twice as wide where the body touched; narrows to two thirds and halves its depth as it slows |
++| A low hop | `stayDown`: a skid whose hop would never rise higher above the ground than the trench is deep there stays down, and the trench runs through; a higher one still leaves the ground |
+ | Ground | one size | rock narrower, sand wider and half as deep, ice scarcely cut, streets narrower and shallower |
+ | Across an old crater | nothing | cuts down from the crater's floor. A newer crater takes the grooves under it with it, fading out to its edge |
+ | Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep where the body touched |
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 6e4307b3e..b913a7ade 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -103,6 +103,7 @@ class Body:
+ 	var end: String = ""
+ 	var capped: bool = false
+ 	var slideD: float = 0.0
++	var E: float = 0.0            # the landing force of this journey (Fighter.slideE): the trench's depth is by it (trench.json stayDown)
+ 	var vLost: float = 0.0        # speed removed this tick (the wear)
+ 	var dxStep: float = 0.0       # signed x moved this tick in contact
+ 	var lips: int = 0
+@@ -761,6 +762,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 	if first:
+ 		b.v0 = sp
+ 		b.t = 0
++		b.E = WorldCrater.impactEnergy(sp, b.tier, S)   # as _contact keeps it (Fighter.slideE)
+ 	var info := {"x": b.x, "y": g, "speed": sp, "vn": vn, "vt": vt, "sin2": sin2, "slope": s, "surface": surface, "first": first, "tier": b.tier}
+ 	if sp <= K_NOTHING:
+ 		info["k"] = "stop"
+@@ -850,6 +852,39 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 	ev.append(info)
+ 
+ 
++## trench.json stayDown: a skid whose hop would never carry it higher above the ground than its trench is deep there keeps to the ground, and the trench runs
++## through (Game Design, rulings-2026-12-22.md section 8). The hop is walked as moveAir would fly it, reading only the ground, for up to STAY_TICKS.
++const STAY_TICKS: int = 90
++
++
++static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) -> bool:
++	if b.mode != SKID or b.E <= 0.0 or not WorldTrench.on() or not bool(WorldTrench.data().get("stayDown", false)):
++		return false
++	var deep: float = WorldTrench.depth(b.E, b.vN / maxf(1.0, sqrt(b.E) * WorldTrench.SPEED_REF), lookAt(S, b.x))
++	var x: float = b.x
++	var y: float = b.y
++	var vx: float = b.dir * vN2 * b.launchT
++	var vy: float = vyT
++	var drag: float = SimDetMath.pow(K_AIRDRAG, dt)
++	for i in STAY_TICKS:
++		vy -= 1000.0 * dt * K_GMUL
++		vx *= drag
++		if K_GAINCAP > 0.0:
++			var spc: float = SimDetMath.hypot(vx / b.launchT, vy)
++			var capv: float = K_GAINCAP * b.v0
++			if spc > capv and spc > 0.0:
++				vx *= capv / spc
++				vy *= capv / spc
++		x = SimWrap.wrap(x + vx * dt)
++		y += vy * dt
++		var gap: float = y - WorldTerrain.groundY(S, x, b.z)
++		if gap <= 0.0:
++			return true
++		if gap > deep:
++			return false
++	return false
++
++
+ ## One tick of a skid or a tumble: braking by surface (doubled in a tumble), the wall rule, the leave test, the end.
+ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	b.age += dt
+@@ -890,7 +925,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
+ 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
+ 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
+-	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR:
++	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
+ 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
+ 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
+ 			cause = "heap"
+@@ -1090,6 +1125,7 @@ static func toBody(S: SimState, f) -> Body:
+ 	b.tier = by.tier
+ 	b.capTier = f.launchTier
+ 	b.slideD = f.slideD
++	b.E = f.slideE
+ 	b.lips = f.jLips
+ 	b.rics = SimRicochet.inRow(f)
+ 	b.swallow = String(_hk.get("kind", "")) == "MARSH SWALLOW"
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 31c832289..a456b4768 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -49,6 +49,8 @@ func _across() -> float:
+ ## One body thrown at flat dry ground, deg below level, followed to its stop. {skid, ticks, end, how, ahead: the most the ground under or ahead of it was lower than before the throw, wide: the widest trench record}.
+ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary:   # dry: nothing is dug by the slide, the body's way with no trench at all
+ 	WorldTrench.setOn(on_)
++	var stay: bool = bool(WorldTrench.data().stayDown)
++	WorldTrench.data()["stayDown"] = false   # these rows ask what the grooves do to the body; stayDown has its own, below
+ 	var body: Dictionary = WorldTrench.data().body
+ 	var deep: float = float(body.depthBH)
+ 	if dry:
+@@ -120,6 +122,7 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
+ 		if f.state != "launched":
+ 			break
+ 	body["depthBH"] = deep
++	WorldTrench.data()["stayDown"] = stay
+ 	r.end = f.x
+ 	r.how = f.state
+ 	SimCore.dispose(S)
+@@ -150,6 +153,77 @@ func _flat(S: SimState) -> float:
+ 	return best
+ 
+ 
++## stayDown's stage: a tier 3 skid at 3,800 (the speed a thrown body touches at) along flat ground into a made shape at d = 0: "slope" (6 degrees down), "crest" (40 units up and down, 8 degrees, under the
++## trench's depth) or "ramp" (12 degrees up and down again). {hops: times he left the ground, cut: how far the ground at the shape's middle was lowered}.
++func _stay(kind: String, on_: bool) -> Dictionary:
++	WorldTrench.setOn(true)
++	var was: bool = bool(WorldTrench.data().stayDown)
++	WorldTrench.data()["stayDown"] = on_
++	var S := _mk(false)
++	var by = S.fighters[0]
++	var f = S.fighters[1]
++	by.tier = 3.0
++	var x: float = _flat(S)
++	var h0: float = WorldTerrain.groundY(S, x)
++	var shape := func(d: float) -> float:
++		if d <= 0.0:
++			return 0.0
++		if kind == "slope":
++			return -minf(d, 2400.0) * tan(deg_to_rad(6.0))
++		if kind == "crest":
++			return maxf(0.0, 40.0 * (1.0 - absf(d - 300.0) / 300.0))
++		return maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(12.0)))
++	for k in range(-48, 120):
++		var xk: float = SimWrap.wrap(x + SimConst.COL * float(k))
++		var i: int = int(floor(xk / SimConst.COL))
++		var d: float = SimWrap.sdx(x, float(i) * SimConst.COL)
++		S.deform[i] += h0 + float(shape.call(d)) - WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var mid: float = SimWrap.wrap(x + (600.0 if kind == "ramp" else 300.0))
++	var top: float = WorldTerrain.groundY(S, mid)
++	f.launchBy = by
++	f.launchT = 1.35
++	f.launchTier = 3.0
++	f.launchSpecial = false
++	f.slideFeet = false
++	f.state = "launched"
++	f.x = SimWrap.wrap(x - 200.0)
++	f.y = WorldTerrain.groundY(S, f.x)
++	f.vx = 3800.0 * f.launchT
++	f.vy = 0.0
++	f.slide = 3800.0
++	f.slideE = 24.2
++	f.slideX0 = f.x
++	f.slideD = 0.0
++	f.slideAcc = 0.0
++	f.slideEvt = 0.0
++	f.slideDmg = 0.0
++	f.tumbleT = -1
++	f.bounces = 0.0
++	f.jContacts = 1
++	f.jT = 1
++	f.jV0 = 3800.0
++	f.jLips = 0
++	f.hopped = false
++	f.stateT = 0.0
++	var r := {"hops": 0, "cut": 0.0, "far": 0.0}
++	var down: bool = true
++	for _t in range(120):
++		S.out.fx.clear()
++		WorldContact.stepFighter(S, f, SimConst.DT)
++		S.tick += 1
++		var air: bool = f.state == "launched" and f.slide <= 0.0
++		if air and down:
++			r.hops += 1
++		down = not air
++		r.far = SimWrap.sdx(x, f.x)
++		if f.state != "launched" or f.tumbleT >= 0 or r.far > 1800.0:
++			break
++	r.cut = top - WorldTerrain.groundY(S, mid)
++	WorldTrench.data()["stayDown"] = was
++	SimCore.dispose(S)
++	return r
++
++
+ func _init() -> void:
+ 	control = OS.get_cmdline_user_args().has("--negative-control")
+ 	ok(WorldTrench.dataErrors().is_empty(), "trench.json loads (%s)" % ", ".join(WorldTrench.dataErrors()))
+@@ -248,6 +322,14 @@ func _init() -> void:
+ 		SimCore.dispose(K)
+ 	ok(heapsOk, "the finished heap stands half as high as the trench is deep at the touch (0.4, 0.6, 0.8, 1.1 body heights), no side at 45 degrees:" + heaps)
+ 
++	# stayDown: a low hop keeps to the ground and the trench runs through; a ramp still launches
++	var st: Dictionary = {}
++	for kind in ["slope", "crest", "ramp"]:
++		st[kind] = [_stay(kind, false), _stay(kind, true)]
++		print("  note: %s: without stayDown %d hop(s), %.0f cut at its middle; with it %d hop(s), %.0f cut (he got %.0f past)" % [kind, st[kind][0].hops, st[kind][0].cut, st[kind][1].hops, st[kind][1].cut, st[kind][1].far])
++	ok(st.slope[0].hops > 0 and st.slope[1].hops == 0 and st.slope[1].far > 1200.0, "a plain slope down of 6 degrees at tier 3 holds him, where without stayDown it lifts him")
++	ok(st.crest[0].hops > 0 and st.crest[1].hops == 0 and st.crest[1].cut > 40.0, "a crest lower than the trench is deep is cut through (%.0f units off its top)" % st.crest[1].cut)
++	ok(st.ramp[1].hops > 0, "a real ramp, 12 degrees up and down, still launches him")
+ 	# the heap stays on the planet
+ 	var H := _mk(false)
+ 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
+diff --git a/tools/schemas/biomes-trench.schema.json b/tools/schemas/biomes-trench.schema.json
+index 8648eddd7..a3059c968 100644
+--- a/tools/schemas/biomes-trench.schema.json
++++ b/tools/schemas/biomes-trench.schema.json
+@@ -15,7 +15,8 @@
+   "heap",
+   "cutFromFloor",
+   "eraseFrom",
+-  "maxSide"
++  "maxSide",
++  "stayDown"
+  ],
+  "properties": {
+   "schema": {
+@@ -357,6 +358,10 @@
+    "type": "number",
+    "minimum": 0,
+    "maximum": 3
++  },
++  "stayDown": {
++   "type": "boolean",
++   "description": "A skid whose hop would never rise higher above the ground than its trench is deep there stays down and the trench runs through."
+   }
+  }
+ }
