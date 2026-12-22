@@ -50,6 +50,5 @@
   "joined": 0.4,
   "slant": 0.35,
   "wander": 14,
-  "wanderScale": 200,
-  "rimRoot": 4
+  "wanderScale": 200
 }

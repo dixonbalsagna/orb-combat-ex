@@ -41,14 +41,13 @@ export function waterOf(H, river, b, cutAt) {
 }
 // Lays the river into a world, and what the blows did to it.
 export function withRiver(W, river, records) {
-  const H = W.H0, at = W.at, rise = W.rise; let wat = [];
+  const raw = W.raw, at = W.at, rise = W.rise, H = (u, v) => raw(u, v) + W.rise(u, v).L; let wat = [];   // raw: the healthy ground without the river
   const own = (h, u, v) => { const r = toLine(river, u, v); return h - (r.d < P.half * 1.6 ? bed(r.d + P.wander * noise2(u, v, 90, 71), P.half, P.deep) + Math.max(0, h - P.below - r.z) * clamp(1.6 - r.d / P.half, 0, 1) : 0); };
-  W.H0 = (u, v) => own(H(u, v), u, v);
-  wat = records.map((b) => waterOf((u, v) => own(W.raw(u, v), u, v), river, b, W.cut)).filter(Boolean); W.water = wat;
+  wat = records.map((b) => waterOf((u, v) => own(raw(u, v), u, v), river, b, W.cut)).filter(Boolean); W.water = wat;
   const dry = Math.min(1e9, ...wat.map((w) => w.taken));
   const carve = (u, v) => { let c = 0, z = null; for (const w of wat) if (w.spill) { if (W.inBlow(w.b, u, v).q < 0.96) continue; const r = toLine(w.spill, u, v), k = r.d + P.wander * noise2(u, v, 70, 73); if (k < P.newHalf * 1.5) { c = Math.max(c, bed(k, P.newHalf, P.newDeep)); if (k < P.newHalf) z = r.z; } } return { c, z }; };
   W.rise = (u, v, m) => (toLine(river, u, v).d < P.half * 1.7 || carve(u, v).c > 0 ? NONE : rise(u, v, m));               // running water carries off what is thrown into it: no raised edge in a river bed
-  const H1 = W.H0; W.H0 = (u, v) => H1(u, v) - carve(u, v).c;                                                            // the new way down cuts its own small channel: ground only goes down
+  const bank = (u, v) => own(raw(u, v), u, v), H1 = (u, v) => bank(u, v) + W.rise(u, v).L; W.raw = (u, v) => bank(u, v) - carve(u, v).c; W.H0 = (u, v) => W.raw(u, v) + W.rise(u, v).L;                                                            // the new way down cuts its own small channel: ground only goes down
   W.old = H1;
   W.at = (u, v) => {
     const r = at(u, v), q = toLine(river, u, v), left = q.t > dry + 0.4 ? P.leftOver : 0; let w = r.wet === undefined || r.wet === null ? -1e9 : r.wet;

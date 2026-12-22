@@ -259,9 +259,9 @@ function layers(W, u, v, z, d) {
 export function matAt(W, u, v, z) {
   let c = W._wm; if (!c || c.u !== u || c.v !== v) {   // only to draw faster: the pictures ask for many heights at one place, so keep the last place. The rule needs no memory
     let top = null; const H = W.raw(u, v), R = W.rise(u, v); for (const p of plans(W)) if (reachable(p, u, v, p.reach)) { const o = hole(W, p, u, v, H); if (o.d > 0 && (!top || o.d > top.d)) { top = o; top.p = p; } }
-    const o = top ? null : raised(W, u, v, R); c = W._wm = { u, v, H, top, L: o && !o.heap ? R.L : 0 };
+    const o = top ? null : raised(W, u, v, R); c = W._wm = { u, v, H, top, L: 0 };
   }
-  const t = c.top, d = c.H + c.L - z;                                                                                       // the layers bend up with the raised edge
+  const t = c.top, d = c.H + c.L - z;                                                                                       // what was thrown up lies on the old ground; the layers under it have not moved
   if (d < 0) return noise2(u, z * 2.2, 26, W.seed + 27) > 0.25 ? COL.peat : noise2(u, z * 2, 40, W.seed + 28) > 0.3 ? COL.turf : COL.mud;   // rolled and shoved mud: all mixed up
   if (t && t.p.kind === 'beam') { const up = c.H - t.d - z, q = t.f.r / t.p.b.R; if (up < 26) return q < P.slot * 0.5 && up < 12 ? COL.char : COL.brick; }
   if (t && t.part === 2) { const up = z - (c.H - t.d), th = t.p.w * 0.5 * (1 - 0.6 * clamp(t.lead, 0, 1)); if (up > -th) return layers(W, u, v, z, -up); if (up > -th - Math.max(3, t.p.w * 0.04)) return COL.slip; }

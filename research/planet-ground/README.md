@@ -15,10 +15,11 @@ Research, 21 December 2026, for `docs/ep/proposals/planet-and-ground.md` (stream
 | `node research/planet-ground/order.mjs` | thirteen ways of adding up blows, in every order: which ones depend on who came first |
 | `node research/planet-ground/measure.mjs` | bedded rock: ledge width against bed and force, wall, outline, how far edge slabs lean |
 | `node research/planet-ground/fight.mjs [kind ...]` | rock and soil from the fight's own level camera, or any kind named |
-| `node research/planet-ground/reads.mjs` | bedded rock: how far the picture is from what the match could read |
+| `node research/planet-ground/reads.mjs` | bedded rock: how far the picture is from what the match could read, and that no slab stands too tall on the fighters' line |
 | `node research/planet-ground/sizes.mjs [kind]` | the hole each kind really leaves, against the size asked and Game Design's |
 | `node research/planet-ground/cost.mjs [kind]` | how many steps one point of ground costs |
-| `node research/planet-ground/budget.mjs [work] [grid] [pieces] [whole] [edge] [match] [pic]` | what broken ground costs in a fight, and the savings: `BUDGET.md` |
+| `node research/planet-ground/budget.mjs [work] [grid] [pieces] [whole] [edge] [match] [shared] [pile] [pic]` | what broken ground costs in a fight, and the savings: `BUDGET.md` |
+| `node research/planet-ground/godot/compare.mjs` | the bedded-rock rule in GDScript (`godot/block.gd`, which nothing loads) against the lab at 8,000 places, and its speed |
 | `node research/planet-ground/precision.mjs [kind]` | how long a big slam's patch takes to work out, and whether rounding changes it |
 | `node research/planet-ground/sites.mjs 7 [name]` | cuts the patches again from planet seed 7 (needed only for a new place) |
 

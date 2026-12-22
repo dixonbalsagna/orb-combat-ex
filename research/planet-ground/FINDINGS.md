@@ -43,21 +43,21 @@ The best rules are one small fact about the real material. For bedded rock it is
 
 | Blow | Radius x depth | Ledge width against bed thickness | Whole wall | Raised edge | Edge slabs lean out |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Big slam | 336 x 140 | 1.6 | 38° | 34 | 12°, steepest tenth 23° |
-| Full power | 872 x 364 | 2.1 | 36° | 89 | 17°, steepest tenth 31° |
+| Big slam | 336 x 140 | 1.6 | 41° | 35 | 12°, steepest tenth 23° |
+| Full power | 872 x 364 | 2.0 | 36° | 89 | 17°, steepest tenth 31° |
 
 **How many ledges you cross** on a straight line up the wall, at Game Design's sizes for a full hit:
 
 | Beds | Tier 1 (1.6 deep) | Tier 2 (2.2) | Tier 3 (3.0) | Tier 4 (4.3) |
 | :--- | :--- | :--- | :--- | :--- |
-| 60 units | 1.1 | 1.8 | 2.5 | 3.5 |
-| 38 units | 2.2 | 2.7 | 4.4 | 6.1 |
+| 60 units | 1.3 | 2.0 | 2.7 | 3.7 |
+| 38 units | 2.3 | 2.8 | 4.5 | 6.1 |
 
 You can count more beds than that by their colour: about 2, 3, 4 and 5 at 60 units.
 
 - **What matters more than thickness is that two soft beds never lie together.** Before, about half the beds were hard, and a tier 1 hit could land wholly in soft ones and leave a smooth bowl. Now four in five are hard, and a soft one always has hard ones above and below. 60 units stands.
 
-- **Force widens the ledges:** 1.6 beds for a big slam, 2.1 at full power.
+- **Force widens the ledges:** 1.6 beds for a big slam, 2.0 at full power.
 - **Outline:** the hole reaches about 10% farther toward the corners of the rock's cracks than toward its sides, and it steps along the cracks. It is never a round bowl.
 - **Cracks** sit 1.7 and 2.3 beds apart in their two directions, and reach 2.1 radii. So it doesn't look like brickwork, they wander, each row is cut at its own slant, two blocks in five are joined to a neighbour, nearly half never open, and the open ones are 1 to 2 units wide.
 - **The hole is narrower and deeper than soil's** (0.7 and 1.33 times), as Game Design asks. In the old wide, shallow hole 60-unit beds looked thin.
@@ -129,7 +129,8 @@ The rock below is the rule above. It only feels what is left of the blow once it
 - **Raised edges on ground that had slid, or in a river's bed.** They lifted dug ground by up to 41 units until both were ruled out.
 - **Half the beds soft.** A small hit left a smooth bowl in rock. Four in five hard, never two soft together, fixed it.
 - **Neighbouring beds in nearly the same colour.** From the fight's camera they ran together into one block. Neighbours now never share a tone.
-- **Beds bent all the way down under a raised edge.** The cut face showed a hump at every depth. They now lie flat again a little below the break.
+- **Beds bent all the way down under a raised edge.** The cut face showed a hump at every depth, and flattening them lower down still left one. The raised edge is thrown stone lying on the old ground, so the beds under it now never move. Soil, forest, mud and the street follow the same rule.
+- **Thrown stone drawn in rows.** It read as a brick wall. Uneven slabs leaning outward, with no lines between, read as rubble.
 - **Soil as a bowl with turfed steps.** Fine from above, only stripes from the level camera. The torn edge replaced it.
 - **Thin beds in a shallow hole.** 25-unit beds looked like contour lines on a map.
 - **Water with one level per hole.** It stood above its own lip on a slope and ended in a straight wall where two holes met.
@@ -142,7 +143,7 @@ The rock below is the rule above. It only feels what is left of the blow once it
 2. In bedded rock a block goes when the blow passes its middle; then ask the bed below.
 3. Beds belong to the place: height plus a gentle warp, about 60 units on average, never two soft ones together, one thin strongly coloured seam.
 4. A skid is one record with two different ends.
-5. A fresh crater raises its edge in broken pieces; dug ground is never raised.
+5. A fresh crater throws its edge up in broken pieces, lying on the old ground. The layers under it run straight through, and dug ground is never raised.
 6. No crack or pit goes below the bottom of its own piece.
 7. Rock feels only what is left of the blow once it is through the soil.
 8. Warm soil gets one torn edge and then a slope; frozen soil goes in whole plates.
@@ -157,13 +158,13 @@ The rock below is the rule above. It only feels what is left of the blow once it
 
 | The match reads | Full hit, tier 1 | Full hit, tier 4 |
 | :--- | :--- | :--- |
-| plain ledges: same beds and cut, no blocks | 34% of the hole, usually by one whole bed (60 to 70 units) | 30%, the same |
-| the block rule itself, without cracks, sag or tipping | 4% | 6% |
+| plain ledges: same beds and cut, no blocks | 30% of the hole, usually by one whole bed (60 to 70 units) | 28%, the same |
+| the block rule itself, without cracks, sag or tipping | 3% | 5% |
 
-  - So plain ledges can't meet the limit, because a block stands or goes whole. A block's edge sits up to about 45 units sideways from where the plain ledge has it, in nine places out of ten.
-  - The match should read the block rule itself, at the few points it needs. What stays different there is cracks (9 units deep, under the limit) and, at a few edges, a neighbour block.
-  - The raised edge's tipped slabs differ from its smooth height by more than the limit over 8 to 12% of it, by up to about 115 units at the worst point.
-  - Loose slabs over 19 units tall (one in five at tier 1, two in three at tier 4) have to be things the match knows about, or lie where nobody fights.
+  - So plain ledges can't meet the limit, because a block stands or goes whole. A block's edge sits up to about 42 units sideways from where the plain ledge has it, in nine places out of ten.
+  - **Ruled by the EP:** the match reads the block rule through one small grid, made from the blow's record, and the picture reads the same grid. Sizes and costs are in [BUDGET.md](BUDGET.md); the rule is `read` in `kinds/layered.mjs`. What stays different is cracks (9 units deep, under the limit) and, at a few edges, sagging blocks.
+  - **Loose and tipped slabs, a picture rule** (`W.stand` in `lib/world.mjs`). On the fighters' line and in front of it, nothing stands more than a quarter of a body above what the match reads. Behind it, the limit grows by 0.6 units for each unit back. Each slab gets one answer, from its nearest corner, so it sinks as a whole when the line turns toward it. `reads.mjs` checks this in bedded rock: 259,200 places, none over. Soil asks the same limit. Other kinds are only trimmed point by point, which is not yet checked.
+  - Without a line set there is no limit: tipped slabs in the raised edge then stand up to 56 units above the match's height at tier 4, and two loose slabs in three are over 19 units tall.
 - **Fields the contract lacks** are listed at the top of `rules/materials.json`.
 - **Real sizes against ours** (`node research/planet-ground/sizes.mjs`) for a full hit at tier 4:
 

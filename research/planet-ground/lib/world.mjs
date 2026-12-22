@@ -82,6 +82,7 @@ export function splitOf(b, f, seed, width) {
 }
 // Hard ground takes a round blow narrower and deeper, with the same amount of ground gone (docs/design/ground-that-breaks.md 1.5). A kind says so with hole = { r, d }.
 const fit = (b, k, climate) => { const h = typeof k.hole === 'function' ? k.hole(climate) : k.hole; return h && b.shape === 'round' && !b.fitted ? { ...b, R: b.R * h.r, D: b.D * h.d, fitted: true } : b; };
+export const STAND = { least: 18.75, slope: 0.6 };
 export function makeWorld({ site, seed = 7, kind, records = [], climate = {}, jointDir = 0.35, detail = true }) {
   records = records.map((b) => fit(b, kind, climate));
   const W = { site, seed, kind, records, climate, jointDir, jc: Math.cos(jointDir), js: Math.sin(jointDir) };
@@ -111,7 +112,11 @@ export function makeWorld({ site, seed = 7, kind, records = [], climate = {}, jo
     const l = Math.hypot(x, y) || 1; return { L, x: x / l, y: y / l, b, q: f.q, heap: b.shape === 'skid' && f.past > 0.3 && f.past < 1.95 && Math.abs(f.across) < 1.2 };
   };
   if (rimOf) W.H0 = (u, v) => W.raw(u, v) + W.rise(u, v).L;
-  W.at = (u, v) => kind.breakAt(W, u, v);          // { h, mat, crack 0..1, piece: height of a loose piece on top, pmat, wet: water level or null }
+  // How far above what the match reads anything loose may be drawn (the EP, 21 December 2026). On the fighters' line and in front of it: a quarter of a body. Behind it, more with every step back, so when the line turns toward a slab the slab lies lower and lower.
+  // W.line = { u, v, a } is the line, set by whoever draws; with no line there is no limit. reach: the slab's own half size, so its nearest corner counts, and the whole slab gets one answer.
+  W.stand = (u, v, reach = 0) => { const l = W.line; return l ? STAND.least + STAND.slope * Math.max(0, (v - l.v) * Math.cos(l.a) - (u - l.u) * Math.sin(l.a) - reach) : 1e9; };
+  W.at = (u, v) => { const r = kind.breakAt(W, u, v); if (W.line && r.piece) r.piece = Math.min(r.piece, W.stand(u, v, 60)); return r; };   // the backstop, for kinds that do not ask W.stand themselves: it trims a piece point by point
+           // { h, mat, crack 0..1, piece: height of a loose piece on top, pmat, wet: water level or null }
   W.mat = (u, v, z) => kind.matAt(W, u, v, z);     // what is under the ground there
   return W;
 }

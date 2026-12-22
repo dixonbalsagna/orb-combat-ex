@@ -1,5 +1,5 @@
 // What it takes to work out broken ground fast enough for a fight. Runs the real rules on a copy of the lab with counters in it, switches the savings on one at a time, and checks each against the full answer.
-// node research/planet-ground/budget.mjs [work] [grid] [pieces] [whole] [edge] [match] [pic]   (no name: all of them; pic draws img/budget.png)
+// node research/planet-ground/budget.mjs [work] [grid] [pieces] [whole] [edge] [match] [shared] [pile] [pic]   (no name: all of them; pic draws img/budget.png)
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ground-budget-')), lab = path.join(tmp, 'research', 'planet-ground');
 process.on('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -18,7 +18,7 @@ export const noise2 = (u, v, scale, s) => { C.noise++; const x = u / scale, y = 
 fs.writeFileSync(f, s);
 // Which piece a point stands on (W.tag), for the count of pieces: a block of rock, a plate of road, a paving stone.
 const tag = (kind, pairs) => { const g = path.join(lab, 'kinds', kind + '.mjs'); let t = fs.readFileSync(g, 'utf8'); for (const [a, b] of pairs) { if (t.split(a).length !== 2) throw Error('budget.mjs is out of step with ' + kind + ': ' + a); t = t.replace(a, () => b); } fs.writeFileSync(g, t); };
-tag('layered', [['        h = Math.min(H, hi + o);\n', '        h = Math.min(H, hi + o); W.tag = c.id;\n'], ['; tipped = t', '; W.tag = c.id; tipped = t'], ['export function breakAt(W, u, v) {', 'export function breakAt(W, u, v) { W.tag = 0;']]);
+tag('layered', [['        h = Math.min(top, hi + o);\n', '        h = Math.min(top, hi + o); W.tag = c.id;\n'], ['tipped = true;', 'W.tag = c.id; tipped = true;'], ['export function breakAt(W, u, v) {', 'export function breakAt(W, u, v) { W.tag = 0;']]);
 tag('column', [[', S1 = flat > 6 ? S / 2 : S, y =', ', S1 = flat > 6 ? S / 2 : S, _ = (W.edge = [x, flat > 6 ? flat : 0, S, S1]), y ='], ['if (x <= 0) continue;', 'if (x <= 0) { W.edge = [x, 0, 1, 1]; continue; }'], ['  if (top.gone) { r = rock', '  W.gone = !!top.gone; if (top.gone) { r = rock'], ['r = rock.breakAt(under(W), u, v);', 'r = rock.breakAt(under(W), u, v); W.tag = under(W).tag;'], ['export function breakAt(W, u, v) {', 'export function breakAt(W, u, v) { W.tag = 0;']]);
 tag('city', [['  drop = Math.min(drop, PL.cap); if (hot > T * 0.8) gone = true;', '  drop = Math.min(drop, PL.cap); if (hot > T * 0.8) gone = true; W.tag = gone ? 0 : st ? st.id : plates.length ? plates.reduce((q, p) => q * 31 + p.p.id, 1) : 0;'], ['export function breakAt(W, u, v) {', 'export function breakAt(W, u, v) { W.tag = 0;']]);
 const { makeWorld, blow, C, h1, h2, noise2 } = await import(pathToFileURL(f)), K = {}, BH = 75; for (const k of ['layered', 'column', 'city']) K[k] = await import(pathToFileURL(path.join(lab, 'kinds', k + '.mjs')));
@@ -95,10 +95,41 @@ if (on('edge')) { // what the spokes cost, and how far they are from the full an
 }
 if (on('match')) {
   // One read by the match in bedded rock: which block stands here and how high is its top. No cracks, no loose slabs, no tipping.
-  const L = K.layered, P = L.P, lie = (W, u, v) => P.dip * (u * Math.cos(P.dipDir) + v * Math.sin(P.dipDir)) + P.warp * noise2(u, v, P.warpScale, W.seed + 31), rows = [['blow', 'hash rounds', 'noise reads', 'blow distances', 'steps', 'most']];
-  const read = (W, u, v) => { const q = W.inBlow(W.records[0], u, v).q, H = W.raw(u, v) + W.rise(u, v).L, d = q < 1 ? W.cut(u, v) : 0; if (d <= 0) return H; const o = lie(W, u, v) + H - W.raw(u, v), g = H - d - o; let [i, lo, hi] = L.bed(W, H - o); for (let k = 0; k < 40; k++) { if (L.hard(W, i)) { const c = L.block(W, i, hi - lo, u, v), dc = W.cut(c.u, c.v), m = dc > 0.5 ? W.raw(c.u, c.v) - dc - lie(W, c.u, c.v) : 1e9; if (m >= (lo + hi) / 2) return Math.min(H, hi + o); } else if (g >= lo) return Math.min(H, g + o); hi = lo; i--; lo = P.T * (i + P.jitter * (h1(W.seed + 41, i) - 0.5)); } return g + o; };
+  const read = K.layered.read, rows = [['blow', 'hash rounds', 'noise reads', 'blow distances', 'steps', 'most']];
   C.table = true; for (const [bn, b] of BLOWS) { const W = mk(KINDS[0], b, 1), R = W.records[0].R * 1.1; let S = 0, M = 0, n = 0; const T = [0, 0, 0]; for (let k = 0; k < 6000; k++) { const u = (h2(3, k, 1) - 0.5) * 2 * R, v = (h2(3, k, 2) - 0.5) * 2 * R; clear(); read(W, u, v); const x = steps(); n++; S += x; M = Math.max(M, x); T[0] += C.hash; T[1] += C.noise; T[2] += C.blow; } rows.push([bn, ...T.map((x) => (x / n).toFixed(1)), Math.round(S / n), M]); }
   show(rows);
+}
+if (on('pile')) {
+  // A Pile-On: up to eight blows on one spot, each at a random place within one radius of the first. What does the NEXT blow cost, the plain way and with old answers kept?
+  // Plain: every piece in the new blow's reach is settled again, asking every blow so far how deep it dug there.
+  // Kept: the depths are added into one shared grid (32-unit corners, whole sixteenths of a unit, so the sum is the same in any order), the new blow asks only itself, and a piece whose depth did not change keeps its old answer.
+  const G = 32, L = K.layered, NS = [29, 36], ms = (n) => NS.map((x) => (n * x / 1e6).toFixed(0)).join(' to '), OUT = 12;
+  const full = (r, d) => ({ type: 'full', R: r / 0.9 * BH, D: d / 1.2 * BH }), PILE = [BLOWS[0], ['full hit, tier 1', full(4.8, 1.4)], ['full hit, tier 2', full(6.8, 2)], ['full hit, tier 3', full(9.4, 2.8)], BLOWS[1]];   // Game Design's sizes
+  for (const [bn, b] of PILE) {
+    const rows = [['Layered rock, ' + bn, 'pieces standing in reach', 'plain: ms', 'depth grid: ms', 'pieces that changed', 'of them inside the hole', 'kept: ms', 'all pieces, whole pile', 'grid against the full sum: places a unit or more apart', 'a bed or more']], sum = new Map(), recs = []; C.table = true; const site0 = site('highland');
+    const world = (r) => makeWorld({ kind: L, site: site0, seed: 7, climate: { cold: 0.2, wet: 0.3 }, records: r }); let before = new Map();
+    for (let n = 1; n <= 8; n++) {
+      const a = h1(17, n) * 6.28, r = n === 1 ? 0 : b.R * Math.sqrt(h1(18, n)); recs.push(blow(b.type, Math.cos(a) * r, Math.sin(a) * r, { n, R: b.R, D: b.D })); const W = world(recs), one = world([recs[n - 1]]), nb = W.records[n - 1], R = nb.R * 1.45;
+      clear(); for (let i = Math.floor((nb.u - R) / G); i <= (nb.u + R) / G; i++) for (let j = Math.floor((nb.v - R) / G); j <= (nb.v + R) / G; j++) { const d = Math.round(one.cut(i * G, j * G) * 16); if (d) sum.set(i * 65536 + j, (sum.get(i * 65536 + j) || 0) + d); } const gs = steps();
+      const kept = (u, v) => { C.noise++; const i = Math.floor(u / G), j = Math.floor(v / G), x = u / G - i, y = v / G - j, at = (p, q) => (sum.get(p * 65536 + q) || 0) / 16; return (at(i, j) * (1 - x) + at(i + 1, j) * x) * (1 - y) + (at(i, j + 1) * (1 - x) + at(i + 1, j + 1) * x) * y; };
+      // the pieces standing now, by name: found by reading the ground, each settled once at its own middle
+      const reach = 2.62, g = b.R / 60, now = new Map(), here = []; for (let u = -b.R * 4; u < b.R * 4; u += g) for (let v = -b.R * 4; v < b.R * 4; v += g) { const x = W.at(u, v); if (!W.tag || x.crack || Math.abs(x.h - W.raw(u, v)) < 1 || now.has(W.tag)) continue; now.set(W.tag, [u, v, Math.round(x.h)]); if (Math.hypot(u - nb.u, v - nb.v) < reach * nb.R) here.push(W.tag); }
+      clear(); for (const id of here) { const p = now.get(id); W.at(p[0], p[1]); } C.noise += here.length * OUT * 4; C.blow += here.length * OUT; const plain = steps();
+      const own = one.cut, changed = here.filter((id) => { const [u, v] = now.get(id); return !before.has(id) || own(u, v) > 0.5 || one.rise(u, v).L > 1; }); one.cut = kept; clear(); for (const id of changed) { const p = now.get(id); one.at(p[0], p[1]); } C.noise += changed.length * OUT * 4; C.blow += changed.length * OUT; const cheap = steps() + gs;
+      let off = 0, bed = 0, m = 0; const V = world(recs); V.cut = kept; for (let k = 0; k < 6000; k++) { const u = nb.u + (h2(21, k, 1) - 0.5) * 2 * nb.R, v = nb.v + (h2(21, k, 2) - 0.5) * 2 * nb.R, e = Math.abs(L.read(W, u, v) - L.read(V, u, v)); m++; if (e >= 1) off++; if (e > 30) bed++; }
+      rows.push([n, here.length, ms(plain), ms(gs), changed.length, changed.filter((id) => own(now.get(id)[0], now.get(id)[1]) > 0.5).length, ms(cheap), now.size, (off / m * 100).toFixed(1) + '%', (bed / m * 100).toFixed(1) + '%']);
+      before = now;
+    } show(rows);
+  }
+}
+if (on('shared')) {
+  // The one small grid of heights that the match and the picture both read, made once when the blow lands: the block rule at the middle of every cell in the hole, each block asked once.
+  const rows = [['bedded rock', 'cells', 'how many', 'steps a cell', 'ms', 'kilobytes', 'over a quarter body off, nearest cell', 'still off after looking one cell round']]; C.table = true;
+  for (const [bn, b] of BLOWS) for (const g of [8, 16, 32]) {
+    const W = mk(KINDS[0], b, 1), R = W.records[0].R * 1.1, H = new Map(); clear(); let n = 0; for (let i = Math.floor(-R / g); i * g < R; i++) for (let j = Math.floor(-R / g); j * g < R; j++) { const u = (i + 0.5) * g, v = (j + 0.5) * g; if (u * u + v * v > R * R) continue; H.set(i * 65536 + j, K.layered.read(W, u, v)); n++; } const st = steps();
+    const X = mk(KINDS[0], b, 1); let off = 0, far = 0, m = 0; for (let k = 0; k < 20000; k++) { const a = h2(31, k, 1) * 6.2832, r = Math.sqrt(h2(31, k, 2)) * R * 0.95, u = Math.cos(a) * r, v = Math.sin(a) * r, h = K.layered.read(X, u, v), i = Math.floor(u / g), j = Math.floor(v / g), e = (p, q) => { const x = H.get((i + p) * 65536 + j + q); return x === undefined ? 1e9 : Math.abs(x - h); }; m++; if (e(0, 0) > 18.75) { off++; let w = 1e9; for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) w = Math.min(w, e(p, q)); if (w > 18.75) far++; } }
+    rows.push([bn, g, n, Math.round(st / n), [29, 36].map((x) => (st * x / 1e6).toFixed(0)).join(' to '), Math.round(n * 4 / 1024), (off / m * 100).toFixed(1) + '%', (far / m * 100).toFixed(1) + '%']);
+  } show(rows);
 }
 if (on('pic')) {
   // Before: the rule at every point. After: each block, plate and stone drawn as one flat piece with its own edges, over the smooth bowl, which takes no working out. Soil's torn edge is a strip of spokes. (Cracks are drawn from the full answer in both.)

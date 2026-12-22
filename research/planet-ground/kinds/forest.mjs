@@ -59,7 +59,7 @@ function hold(W, u, v) {
 }
 // ---- what lies under the ground: layers that follow the surface, so they line up from hole to hole by depth. The roots are thick under a trunk and thin between trees.
 export function matAt(W, u, v, z) {
-  const D = W.H0(u, v) - z + Y.wobble * noise2(u, v, Y.wobbleScale, W.seed + 107);
+  const D0 = W.H0(u, v) - z, lift = W.raw(u, v) - z, D = (D0 < Y.litter ? D0 : Math.max(lift, Y.roots + Y.rootsNear)) + Y.wobble * noise2(u, v, Y.wobbleScale, W.seed + 107);   // thrown soil lies on the old ground: litter on top of it, and the layers below have not moved
   if (D < Y.litter + Y.wobble * noise2(u, v, Y.wobbleScale, W.seed + 107)) return floorMat(W, u, v, hold(W, u, v).k);
   if (D < Y.roots + Y.rootsNear && D < Y.roots + Y.rootsNear * hold(W, u, v).k) return C.roots;
   if (D < Y.topsoil) return C.humus;

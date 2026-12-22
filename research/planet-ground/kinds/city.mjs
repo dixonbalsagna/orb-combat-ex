@@ -157,7 +157,7 @@ export function matAt(W, u, v, z) {
   else if (r < K1) { if (d < 20) return KERB; if (d < 30) return MAT.concrete; }
   else if (s) { if (d < T) return MAT.paving; if (d < T + Y.sand) return BEDDING; }
   else if (d < 7) return MAT.turf;
-  const e = d + 10 * noise2(u, v, 210, W.seed + 171);
+  const e = raw - z + 10 * noise2(u, v, 210, W.seed + 171);   // from the old ground: the layers under a raised edge have not moved
   return e < Y.fill ? FILL : e < Y.clay ? MAT.subsoil : MAT.rockDeep;
 }
 // Paint: where it was laid, in the street's frame.

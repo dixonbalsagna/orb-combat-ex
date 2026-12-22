@@ -6,6 +6,7 @@ import * as X from './lib/draw.mjs';
 const BH = 75, TAN = 0.2679491924, SKY = [92, 150, 208], LOW = [196, 218, 234], mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // One frame. The line runs through (u0, v0) along angle a; the camera looks across it. tall: how much of the world the picture's height shows, at the line. feet: where the feet stand, up from the bottom.
 export function frame(W, { u0, v0, a, w = 660, h = 371, tall = 12 * BH, feet = 3.5 / 12, stand = 0, body = true }) {
+  const was = W.line; W.line = { u: u0, v: v0, a };                                                                      // loose slabs keep low on and near the fighters' line (W.stand)
   const im = new X.Img(w, h, SKY), D = tall / 2 / TAN, f = h / 2 / TAN, c = Math.cos(a), s = Math.sin(a), at = (x, d) => [u0 + c * x - s * d, v0 + s * x + c * d], g0 = W.at(...at(stand, 0)), eye = g0.h + tall * (0.5 - feet), hor = h / 2;
   for (let y = Math.floor(h * 0.22); y < h; y++) for (let x = 0; x < w; x++) im.set(x, y, LOW);
   const prev = [];                                                                                                      // the column before, for which way a face turns
@@ -29,7 +30,7 @@ export function frame(W, { u0, v0, a, w = 660, h = 371, tall = 12 * BH, feet = 3
     const px = f / D, cx = w / 2 + stand * px, gy = hor - (g0.h - eye) * px, T = BH * px, box = (x0, x1, y0, y1, q) => { for (let y = Math.round(gy - y1 * T); y < gy - y0 * T; y++) for (let x = Math.round(cx + x0 * T); x < cx + x1 * T; x++) im.set(x, y, q); };
     box(-0.2, 0.2, 0, 0.48, [24, 60, 60]); box(-0.03, 0.03, 0, 0.36, [20, 24, 30]); box(-0.24, 0.24, 0.44, 0.8, [40, 128, 128]); box(-0.12, 0.12, 0.8, 1, [232, 222, 204]);
   }
-  return im;
+  W.line = was; return im;
 }
 const SITES = { layered: ['highland', 0.2, 0.3], column: ['highland', 0.1, 0.2], rock: ['highland', 0.2, 0.3], sand: ['desert', 0, 0.05], ice: ['seaice', 1, 0.4], permafrost: ['tundra', 0.9, 0.5], wet: ['wetland', 0.1, 0.95], forest: ['forest', 0.2, 0.6], volcanic: ['volcanic', 0, 0.3], city: ['plain', 0.1, 0.4] }, NAMES = { layered: 'layered rock', column: 'soil' };
 async function row(kind) {

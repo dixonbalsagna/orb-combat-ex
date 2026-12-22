@@ -50,11 +50,11 @@ export function tongue(S, u, v) {
 // Puts the slides under a world: the kind then works on ground that has already slid, so craters and blocks still behave by the kind's own rule.
 export function withSlides(W, slides) {
   if (!slides.length) return W;
-  const H = W.H0, at = W.at, mat = W.mat;
+  const raw = W.raw, at = W.at, mat = W.mat, H = (u, v) => raw(u, v) + W.rise(u, v).L;   // raw: the old ground, before it slid
   const all = (u, v) => { let d = 0, gap = false, hit = null; for (const S of slides) { const r = slideAt(S, u, v); if (r) { if (r.drop > d) { d = r.drop; gap = !r.block; hit = r; } } } return hit ? { d, gap, hit } : null; };   // where slides overlap, the deepest one wins: never higher than before, and the order does not matter
   const rise = W.rise; W.rise = (u, v, m) => (all(u, v) ? NONE : rise(u, v, m));                                         // ground that has slid has been dug: no blow raises an edge on it
-  W.slid = all; W.old = H; W.H0 = (u, v) => { const r = all(u, v); return H(u, v) - (r ? r.d : 0); };
-  W.mat = (u, v, z) => { const r = all(u, v); return mat(u, v, r && !r.gap ? z + r.d : z); };                            // a block carries its own layers down with it
+  W.slid = all; W.old = H; const now = W.raw = (u, v) => { const r = all(u, v); return raw(u, v) - (r ? r.d : 0); }; W.H0 = (u, v) => now(u, v) + W.rise(u, v).L;   // the old ground itself has gone down, so what a blow reads and what lies on top both start from there
+  W.mat = (u, v, z) => { const r = all(u, v); if (!r || r.gap) return mat(u, v, z); W.raw = raw; const m = mat(u, v, z + r.d); W.raw = now; return m; };                            // a block carries its own layers down with it
   W.at = (u, v) => {
     const r = at(u, v), s = all(u, v), c = W.cut(u, v); if (s && s.gap && c < 0.5) r.mat = null;
     for (const S of slides) { const p = tongue(S, u, v); if (p && p.h > (r.piece || 0)) { r.piece = p.h; r.pmat = p.deep ? mat(u - S.fx * S.L * 0.7, v - S.fy * S.L * 0.7, H(u - S.fx * S.L * 0.7, v - S.fy * S.L * 0.7) - S.D * 0.6) : [124, 128, 84]; } }
