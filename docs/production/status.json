@@ -1,6 +1,6 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-21",
+  "asOf": "2026-12-22",
   "audit": "docs/ep/alpha/audit-2026-11-13",
   "current": "NP",
   "defaultStatus": {
@@ -1190,7 +1190,7 @@
       "owner": "UI, Camera",
       "what": "The partner's big moments in a small picture-in-picture.",
       "status": "landed",
-      "ref": "a37b0e39f, a800b0ca1 (switched off, not in Orb's copy)",
+      "ref": "a37b0e39f, a800b0ca1 (switched off, not in Orb's copy); shelved by Orb, 21 December",
       "source": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md"
     },
     {
@@ -1199,7 +1199,7 @@
       "owner": "Simulation, World, Encounter",
       "what": "A hard-hit fighter goes through buildings or bounces off them.",
       "status": "landed",
-      "ref": "bb8f21a64, 446c403a7 (switched off on main)",
+      "ref": "9c82b0495 (bodies meet buildings with walls off, a trial row); bb8f21a64, 446c403a7",
       "source": "docs/ep/vision.md, 20 December"
     },
     {
@@ -1208,7 +1208,7 @@
       "owner": "Controls, Camera",
       "what": "D-pad Up swings the ring to the partner or locks it.",
       "status": "briefed",
-      "ref": "being worked on (EP, 21 December)",
+      "ref": "after the next copy (Orb, 21 December; docs/ep/week-plan-2026-12-22.md)",
       "source": "docs/ep/vision.md, 19 December"
     },
     {
@@ -1245,6 +1245,15 @@
       "what": "Co-op attacks (the beam at a flying enemy first; the rest after alpha, by the stand-in's guess).",
       "status": "reported",
       "ref": "027601121 (design; nothing built)",
+      "source": "docs/ep/vision.md, 21 December"
+    },
+    {
+      "id": "ADD-A3-06",
+      "milestone": "A3",
+      "owner": "World, Encounter, Rendering",
+      "what": "A planet with a history and ground that breaks like it; the throw first.",
+      "status": "briefed",
+      "ref": "docs/ep/week-plan-2026-12-22.md (parts parked, off)",
       "source": "docs/ep/vision.md, 21 December"
     }
   ],

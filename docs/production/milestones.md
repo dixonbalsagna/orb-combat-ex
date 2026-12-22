@@ -1,6 +1,6 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-21**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-22**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
@@ -549,9 +549,9 @@ _None open that this milestone needs._
 | ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | landed | a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19 | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-15 | vfx; ui | The aura card (with NP-02). | landed | a37b0e39f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-16 | tools; netcode, legal | A copy for a second platform and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy) | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
-| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | bb8f21a64, 446c403a7 (switched off on main) | docs/ep/vision.md, 20 December |
-| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | being worked on (EP, 21 December) | docs/ep/vision.md, 19 December |
+| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy); shelved by Orb, 21 December | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
+| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | 9c82b0495 (bodies meet buildings with walls off, a trial row); bb8f21a64, 446c403a7 | docs/ep/vision.md, 20 December |
+| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | after the next copy (Orb, 21 December; docs/ep/week-plan-2026-12-22.md) | docs/ep/vision.md, 19 December |
 | ADD-NP-20 | World, UI | The planet preview's choices go into the game. | not started | waits on Orb looking at the preview | docs/ep/vision.md, 20 December |
 
 ## A3. The fight's new rules, and LAN inside the game
@@ -600,7 +600,7 @@ _None open that this milestone needs._
 - **vfx** (1): A-RENDER-13
 - **world-environment** (5): A-WORLD-03, A-WORLD-04, A-WORLD-06 [reported], A-WORLD-07, A-WORLD-10 [reported]
 
-**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (6 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
@@ -609,6 +609,7 @@ _None open that this milestone needs._
 | ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
 | ADD-A3-04 | Game Design, Combat | Beam struggles re-cut: straight, head-on and dramatic. | reported | 418dc2825 (design; nothing built). Waits on Orb's pick on the clash toy | docs/ep/vision.md, 21 December |
 | ADD-A3-05 | Game Design | A pass over game speed. | not started |  | docs/ep/vision.md, 21 December |
+| ADD-A3-06 | World, Encounter, Rendering | A planet with a history and ground that breaks like it; the throw first. | briefed | docs/ep/week-plan-2026-12-22.md (parts parked, off) | docs/ep/vision.md, 21 December |
 
 ## A4. Horde, teams, your own planet, the whole fighter
 

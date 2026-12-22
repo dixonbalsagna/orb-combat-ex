@@ -1,6 +1,6 @@
 # Milestone rows: the full table
 
-_Built from status.json for 2026-12-21 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
+_Built from status.json for 2026-12-22 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
 
 ## The path to the alpha now: three lanes
 
@@ -434,9 +434,9 @@ _No register row closes here._
 | ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | landed | a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19 | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-15 | vfx; ui | The aura card (with NP-02). | landed | a37b0e39f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-16 | tools; netcode, legal | A copy for a second platform and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy) | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
-| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | bb8f21a64, 446c403a7 (switched off on main) | docs/ep/vision.md, 20 December |
-| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | being worked on (EP, 21 December) | docs/ep/vision.md, 19 December |
+| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy); shelved by Orb, 21 December | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
+| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | 9c82b0495 (bodies meet buildings with walls off, a trial row); bb8f21a64, 446c403a7 | docs/ep/vision.md, 20 December |
+| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | after the next copy (Orb, 21 December; docs/ep/week-plan-2026-12-22.md) | docs/ep/vision.md, 19 December |
 | ADD-NP-20 | World, UI | The planet preview's choices go into the game. | not started | waits on Orb looking at the preview | docs/ep/vision.md, 20 December |
 
 ## A3. The fight's new rules, and LAN inside the game — 27 rows
@@ -518,7 +518,7 @@ _No register row closes here._
 | A-WORLD-07 | L | major | GW2 | A-WORLD-03 | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at every power, so the mark a slide leaves does not grow with tier. |
 | A-WORLD-10 | L | major | GW2 |  | reported | 5263c1a6 (World: wall-hold, committed locally) — Changed 21 Dec: replaced by the hard-hit rule (through, bounce or land by force; ADR 0015); built, off on main (bb8f21a64, 544b89802, 446c403a7). Earlier: An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it. | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on three dates; the settings that would hold it are one switch row… |
 
-**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (6 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
@@ -527,6 +527,7 @@ _No register row closes here._
 | ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
 | ADD-A3-04 | Game Design, Combat | Beam struggles re-cut: straight, head-on and dramatic. | reported | 418dc2825 (design; nothing built). Waits on Orb's pick on the clash toy | docs/ep/vision.md, 21 December |
 | ADD-A3-05 | Game Design | A pass over game speed. | not started |  | docs/ep/vision.md, 21 December |
+| ADD-A3-06 | World, Encounter, Rendering | A planet with a history and ground that breaks like it; the throw first. | briefed | docs/ep/week-plan-2026-12-22.md (parts parked, off) | docs/ep/vision.md, 21 December |
 
 ## A4. Horde, teams, your own planet, the whole fighter — 19 rows
 

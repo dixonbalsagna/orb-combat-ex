@@ -1,55 +1,49 @@
-# The next pre-alpha copy: where it stands
+# Where things stand: your next copy, then the throw
 
-21 December, main 8f7bffde2. Kept by Production Operations and updated at each check-in. No date: quality over speed (Orb). What the next copy carries and what holds it up is on [next-copy.md](next-copy.md).
+22 December, about 02:45, main 13545e99c. Kept by Production Operations and updated at each check-in. The days below are aims, not promises.
 
-**In short:** you have a new copy for your home network (790c2477, the one ending in "-safe"). Most of your list of 20 December is in it. Fighters crashing through buildings is built but switched off.
+## 1. The next copy (aim: 22 or 23 December)
 
-## In your copy now
+**What you'd get:** bodies crashing into buildings, four waves in Pile-On, slower enemy attacks if you want them, the fallen buildings' rubble mounds back, a big planet that builds without freezing, and charged beams that still fire when you let go late.
 
-- Pile-On for two over your home network, each on your own screen.
-- An aura you pick and save, and your partner sees it.
-- The host picks the number of waves. Tougher enemies.
-- Hits send enemies flying; juggles, slams, charge-ups, and beams through a crowd.
-- Big planets no longer hang on "getting ready".
-- Buildings in the right places, see-through when they hide you, falling in sections.
-- Fallen fighters lie where they land.
-- Right stick for attacks only; the Escape button is gone.
+**Still to do before it's built:**
 
-One thing is off in this copy: the rubble mounds left by fallen buildings, because they could put your two PCs out of step. The fault has been fixed since; it still needs a check on two PCs.
+| What | Who |
+| :--- | :--- |
+| Two last checks on the fighting | Encounter |
+| Pictures of a body hitting a building, to judge the camera | Camera |
+| Houses that open as a fighter comes, ahead of them | Rendering |
+| The button card | UI |
+| A fix so both PCs stay in step when bodies hit buildings | Netcode |
+| A look at a crash when the game closes | **nobody is named**; Performance saw it in its own test builds only |
+| Every automatic check passing on the build | EP, Tools |
 
-## Done since that copy
+Then the build, the testing director's play-through, and your page saying what to try.
 
-- A Big planet's several-second freeze while it builds is gone.
-- Pressing B just as a match finishes loading no longer drops it.
+**Not in it:** solid walls, stick-click targeting and taunts, D-pad Up's ring. The partner's small picture is put aside, as you said.
 
-## Built, but switched off
+## 2. The throw (aim: before 26 December)
 
-- Buildings are solid to a flying fighter.
-- A fighter hit hard enough goes through a building, bounces off, or lands on the roof.
-- A blow can send a fighter into a building on purpose, and your partner can drive it on.
-- Your partner's big moments in a small picture at the screen's edge.
+Pick a ground, start on a folded mountain range, and throw someone along it: the skid tears a trench through bent slabs, with a sound that fits.
 
-## Being worked on
+**Done so far, all switched off and none of it seen in the game:** the trench, the slabs and rocks, the slide poses and the ground's sound.
 
-- Playing online between two homes is in the game, but nobody has played it between two homes yet.
-- Mac and Linux copies.
-- D-pad Up: swing your ring to your partner, or lock it.
-- The planet being made while you pick your fighter.
-- Frame drops when the camera turns in a city (the cause is found, the fix is not in).
+**Still to come:**
 
-## Also new
+| What | Who | How it looks |
+| :--- | :--- | :--- |
+| The switch that makes the throw go along the ground | Encounter | ruled, not built |
+| Short skids in a real fight leave no trench | World | known fault; the mend is not done |
+| Drawing the torn face of the ground | Rendering, VFX, Art | starts after your copy, so a late copy makes this late |
+| The camera for the throw | Camera | a proposal only, and **it isn't on the plan's list of throw jobs** |
+| Picking your ground | UI has designed it | **nobody is named to build it** |
+| Proof in a real fight | QA | checks written, waiting on the trench |
 
-- There is no browser version any more: the game is a download for Windows, Mac and Linux.
-- A Voice Lines Director has started, to work on how the fighters talk.
-- What "alpha" means has been re-written from your words, on [alpha-bar.md](alpha-bar.md).
+## The honest read
 
-## The bar the next copy has to pass
-
-1. A quick play-through by the testing director finds nothing that stops play.
-2. Everything you can see has been compared side by side with the copy you liked.
-3. You and Orb 2 play a full run over your home network, and one online, and say it is good.
-4. Before your friends get it: every row of the friend's-copy checklist.
+- **The copy:** the 22nd is today and I see none of the seven jobs above marked done. The 23rd looks the more likely day.
+- **The throw:** the tightest aim. It has two pieces with no one clearly on them and one known fault, and its drawing waits behind the copy.
 
 ## What only you can still be asked
 
-The pages in your Urgent folder: the LAN copy, the three questions on "are we on track", the clash toy and the planet preview.
+After the toy: holes deeper or wider? Which of the eight rocks first? Do holes stay on a rematch? And the pages in your Urgent folder.

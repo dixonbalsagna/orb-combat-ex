@@ -93,7 +93,7 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 | N-2 | A saved aura is on the fighter and the other player sees it | unproven | built (a37b0e39f); no two-PC check on record | UI, Netcode |
 | N-3 | A standing building stops a fighter; no invisible wall | unproven | built, off (b7049e901, 544b89802) | World, Encounter |
 | N-4 | A hard-hit body goes through, bounces or lands by force | unproven | built, off (bb8f21a64, 446c403a7) | Simulation, World |
-| N-5 | Each screen shows only its own player; the partner's big moments in the inset | unproven | own screen in Orb's copy; inset built, off (a37b0e39f) | UI, Camera |
+| N-5 | Each screen shows only its own player (the partner picture is shelved, Orb 21 December) | unproven | own screen in Orb's copy | UI, Camera |
 | N-6 | The player is never surprised by who their fighter attacks | unproven | target clicks on main (a37b0e39f) | Controls |
 | N-7 | No untenable camera move in a crowd fight | unproven | no record | Camera |
 | N-8 | Craters, slides and rubble last the match; no quivering ground | unproven | crater check passes (5e86c6b36); rubble after a world swing is a known fault | Rendering |
