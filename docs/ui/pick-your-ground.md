@@ -19,6 +19,8 @@ The sea floor is not offered: a fight starts on dry land.
 
 **A kind this planet hasn't got** has no tile. The grid closes up, and one line names them all: "This planet has no lava field or rift." Nothing is greyed, locked or marked.
 
+**Missing means only one thing:** the planet has no fair starting spot of that kind (Game Design's ruling, 2026-12-22). A town plays no part. **In Pile-On a picked kind beats the town:** the fight starts on it, at the spot nearest a town, however far. A pick never asks for another planet.
+
 - **The planet changes** (a new size, a new match): if the picked kind is still there it stays picked. If not, the choice goes back to Surprise me and the line says so: "This planet has no folded range, so it's a surprise."
 - **The planet isn't made yet:** Surprise me and Anywhere are there at once and work; the kinds appear together in one cut, with "Looking at the planet…" in the line until then.
 - **What you pick is what you fight on:** the setup page holds the planet's seed from the moment the sheet shows its kinds until Start.
@@ -37,6 +39,8 @@ The sea floor is not offered: a fight starts on dry land.
 **On the "This match" card**, "Planet size: Medium" becomes "Planet: Medium, Folded range". The same number of lines, so the card doesn't shrink its type further.
 
 ## 4. Every word, for Legal
+
+**Legal cleared every word here** (RL-505).
 
 | Where | Words |
 | :--- | :--- |
@@ -62,8 +66,6 @@ The sea floor is not offered: a fight starts on dry land.
 
 | Question | Whose |
 | :--- | :--- |
-| Pile-On wants a town near the start. If the picked kind has none near one, which wins? Proposed: a kind with no town in reach counts as missing there, so the pick is never quietly ignored | Game Design |
 | The sheet needs to know, before Start, which kinds the planet has a fair starting spot of. How long does that take on each size? | World |
-| Should a picked kind be able to ask for a planet that has it, instead of being missing? Not proposed: it could mean making several planets | Game Design, World |
 | The plain names of the kinds: "Rift" and "Old high ground" mean little to some. Art's pictures carry them | Narrative |
 | The order. After rock follows the plates; lava waits on the new plates (Game Design) | EP |
