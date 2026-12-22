@@ -129,6 +129,274 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
 	return r
 
 
+## A match begun as the game begins one: World's baked start on `planet`, the entrance skipped, so both stand in the hole they landed in. intro false: the same
+## ground with no holes.
+func _entry(planet: int, intro = "skip") -> SimState:
+	WorldStarts.data()["enabled"] = true
+	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "medium"}
+	su["intro"] = intro
+	var st: Dictionary = WorldStarts.baked(su)
+	if not st.is_empty():
+		su["arena"] = st.arena
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	for _k in range(1200):
+		if S.intro == null or S.intro.left <= 0:
+			break
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+	return S
+
+
+## The fighter thrown along the ground from x, the way `way`, at `tier` (the throw's own vector: DirLaunch.throwDir), followed to its stop. {up: the highest he got over the
+## ground after touching it, apex: the highest over where he began, len: the distance from the touch, trench: the length the slide's trench covers, how, v: the speed it ended at}.
+func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0) -> Dictionary:
+	var by = S.fighters[0]
+	var f = S.fighters[1]
+	by.tier = tier
+	by.power = 50.0
+	S.powerOn = true
+	f.x = x
+	f.y = (WorldContact.aroundY(S, x) + lift) if lift > 0.0 else WorldTerrain.groundY(S, x)   # lift: let go in the air, that far above the ground around
+	if v.is_empty():
+		v = DirLaunch.throwDir(S, f, way, 20.0, by)
+	var speed: float = SimPower.speed(by, 1.0)
+	f.launchBy = by
+	f.launchT = WorldSlide.launchTravel(float(v[0]) * way, float(v[1]))
+	f.launchTier = tier
+	f.launchSpecial = false
+	f.slideFeet = false
+	f.state = "launched"
+	f.vx = speed * float(v[0]) * way * f.launchT
+	f.vy = speed * float(v[1])
+	f.slide = 0.0
+	f.tumbleT = -1
+	f.bounces = 0.0
+	f.jContacts = 0
+	f.jT = 0
+	f.jLips = 0
+	f.hopped = false
+	f.stateT = 0.0
+	f.aimB = -1
+	f.splashed = PackedInt32Array([WorldBrunt.MARK_THROWN] if mark else [])
+	var y0: float = f.y
+	var n0: int = S.storeN
+	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "path": [], "rise": 0.0}
+	var touch: float = NAN
+	var leftY: float = NAN   # where he last left the ground
+	for _t in range(900):
+		var was: float = f.slide
+		S.out.fx.clear()
+		WorldContact.stepFighter(S, f, SimConst.DT)
+		S.tick += 1
+		for e in S.out.fx:
+			if String(e.type) == "journey_end":
+				r.how = String(e.kind)
+				r.v = was
+		if f.slide > 0.0 and is_nan(touch):
+			touch = f.x
+		if not is_nan(touch):
+			r.up = maxf(r.up, (f.y - WorldTerrain.groundY(S, f.x)) / 75.0)
+		r.apex = maxf(r.apex, (f.y - y0) / 75.0)
+		var deep_: float = (WorldTerrain.groundY(S, f.x) - f.y) / 75.0   # how far under the ground as it is drawn
+		if deep_ > 0.08:
+			r.under = maxf(r.under, deep_)
+			r.underT += 1
+		r.path.append(Vector2(f.x, f.y))
+		for e4 in S.out.fx:
+			if String(e4.type) == "left_ground":
+				leftY = f.y
+			elif String(e4.type) == "land":
+				leftY = NAN
+		if not is_nan(leftY):
+			r.rise = maxf(r.rise, (f.y - leftY) / 75.0)
+		if not is_nan(touch):
+			r.over = maxf(r.over, (f.y - WorldContact.aroundY(S, f.x)) / 75.0)
+		for e2 in S.out.fx:
+			if String(e2.type) == "left_ground":
+				r.hopped += 1
+		if f.state != "launched":
+			break
+	r.len = 0.0 if is_nan(touch) else absf(SimWrap.sdx(touch, f.x)) / 75.0
+	r.end = Vector2(f.x, f.y)
+	for k in range(n0, S.storeN):
+		var o: int = k * WorldStore.STRIDE
+		if int(S.store[o]) == WorldStore.KIND_TRENCH and S.store[o + 8] > SimConst.COL + 0.5:
+			var d := Vector3(S.store[o + 1] - S.store[o + 4], S.store[o + 2] - S.store[o + 5], S.store[o + 3] - S.store[o + 6])
+			r.trench += 2.0 * asin(minf(1.0, d.length() * 0.5)) * SimField.R / 75.0
+	return r
+
+
+func _good(r: Dictionary) -> bool:
+	return r.len > 1.0 and r.up <= 5.0 and r.trench >= r.len / 3.0 and not (r.how == "wall" and r.v > 900.0)
+
+
+## The highest ground of the hole at `at` as it was dug (its lip), and how far over that a run's path went while near it, bh.
+func _lip(S: SimState, at: float) -> float:
+	var top: float = -1.0e9
+	for k in range(-150, 151):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(at + 10.0 * float(k))))
+	return top
+
+
+func _overLip(r: Dictionary, at: float, lip: float) -> float:
+	var over: float = 0.0
+	for p in r.path:
+		if absf(SimWrap.sdx(at, p.x)) < 1500.0:
+			over = maxf(over, (p.y - lip) / 75.0)
+	return over
+
+
+## trench.json plow (Game Design, rulings-2026-12-22.md, "Holes in the way of a throw").
+func _plow() -> void:
+	WorldTrench.setOn(true)
+	var P: Dictionary = WorldTrench.data().plow
+	var was: bool = bool(P.enabled)
+	P["enabled"] = not control
+	var row: Array = []
+	for on_ in [true, false]:
+		P["enabled"] = on_ and not control
+		var good: int = 0
+		var high: int = 0
+		var all: String = ""
+		for way in [1.0, -1.0]:
+			for t in [1.0, 2.0, 3.0, 4.0]:
+				var S := _entry(7)
+				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+				good += 1 if _good(r) else 0
+				high += 1 if r.up > 5.0 else 0
+				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
+				SimCore.dispose(S)
+		row.append([good, high])
+		print("  note: from the entrance's hole on planet 7, plow %s (slid/trench/up bh, under the drawn ground bh:ticks):%s" % ["on" if on_ else "off", all])
+	ok(row[0][0] == 8, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d of 8)" % row[0][0])
+	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
+	P["enabled"] = not control
+
+	# a full hit's hole in soil, and one twice as deep as the throw goes through
+	for t in [1.0, 2.0, 3.0, 4.0]:
+		var K := _entry(7, false)
+		K.fighters[0].tier = t
+		var x: float = K.fighters[1].x   # the baked start's own ground: level, with the way ahead clear
+		var way: float = 1.0 if SimWrap.sdx(K.fighters[0].x, x) >= 0.0 else -1.0
+		var E: float = WorldCrater.impactEnergy(SimPower.speed(K.fighters[0], 1.0), t, K)
+		var at: float = SimWrap.wrap(x + way * 375.0)
+		var flat_: Dictionary = _send(K, x, way, t, true)
+		SimCore.dispose(K)
+		var res: Array = []
+		for from in [at, x]:   # from inside the hole, and from 5 bh before its middle
+			var H := _entry(7, false)
+			H.fighters[0].tier = t
+			var g0: float = WorldTerrain.groundY(H, at)
+			WorldCrater.dig(H, at, E, H.fighters[0], "impact")
+			var deep: float = (g0 - WorldTerrain.groundY(H, at)) / 75.0
+			res.append([_send(H, from, way, t, true), deep])
+			SimCore.dispose(H)
+		var td: float = WorldTrench.depth(WorldCrater.impactEnergy(SimPower.speed(_byTier(t), 1.0), t, null), 1.0, "soil") / 75.0
+		ok(_good(res[0][0]) and _good(res[1][0]) and res[0][0].trench >= 0.66 * flat_.trench and res[1][0].trench >= 0.66 * flat_.trench,
+			"tier %.0f: a full hit's hole (%.1f bh, the throw goes through %.1f) is gone through from inside and from 5 bh before: slid %.0f and %.0f bh, trench %.0f and %.0f (flat %.0f), up %.1f and %.1f" % [t, res[0][1], float(P.holeShare) * td, res[0][0].len, res[1][0].len, res[0][0].trench, res[1][0].trench, flat_.trench, res[0][0].up, res[1][0].up])
+
+	# a hole twice as deep as the throw goes through, with a side it can ride
+	for t in [2.0, 3.0]:
+		var H := _entry(7, false)
+		H.fighters[0].tier = t
+		var x: float = H.fighters[1].x
+		var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+		var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
+		var at: float = SimWrap.wrap(x + way * 600.0)
+		var g0: float = WorldTerrain.groundY(H, at)
+		var through: float = float(P.holeShare) * WorldTrench.depth(E, 1.0, "soil") / 75.0
+		WorldCrater.dig(H, at, E * 8.0, H.fighters[0], "impact")
+		var deep: float = (g0 - WorldTerrain.groundY(H, at)) / 75.0
+		var lip: float = _lip(H, at)
+		var r: Dictionary = _send(H, x, way, t, true)
+		SimCore.dispose(H)
+		var over: float = _overLip(r, at, lip)
+		ok(deep > 1.3 * through and over <= 3.0 and r.len > 10.0 and r.trench >= r.len / 3.0 and not (r.how == "wall" and r.v > 900.0),
+			"tier %.0f: out of a hole too deep to go through (%.1f bh against %.1f) he flies on, not up: %.1f bh over the lip at the most, slid %.0f bh, trench %.0f, left the ground %d time(s)" % [t, deep, through, over, r.len, r.trench, r.hopped])
+
+	# the throw's angle at the release asks the same table
+	for t in [1.0, 3.0]:
+		var H := _entry(7, false)
+		H.fighters[0].tier = t
+		var x: float = H.fighters[1].x
+		var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+		var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
+		var flat_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+		WorldCrater.dig(H, x, E, H.fighters[0], "impact")
+		var in_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+		WorldCrater.dig(H, x, E * 8.0, H.fighters[0], "impact")
+		var deep_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+		P["enabled"] = false
+		var today: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+		P["enabled"] = not control
+		ok(absf(in_[0] - flat_[0]) < 0.01 and absf(in_[1] - flat_[1]) < 0.01 and deep_ == today and not is_equal_approx(deep_[1], flat_[1]),
+			"tier %.0f: a hole the throw goes through doesn't tip its angle (up %.3f, flat %.3f); a deeper one does, as today (up %.3f, today %.3f)" % [t, in_[1], flat_[1], deep_[1], today[1]])
+		var lip: float = _lip(H, x)
+		var r: Dictionary = _send(H, x, way, t, true)
+		var over: float = _overLip(r, x, lip)
+		ok(r.len > 10.0 and r.trench >= r.len / 3.0 and over <= 3.0 and not (r.how == "wall" and r.v > 900.0),
+			"tier %.0f: thrown from the bottom of that deeper hole: slid %.0f bh, trench %.0f, %.1f bh over the lip at the most (%s)" % [t, r.len, r.trench, over, r.how])
+		SimCore.dispose(H)
+
+	# the same throw with the hole on the strip's seam, after the ring has turned about it, and let go in the air over it
+	for t in [2.0, 4.0]:
+		var res: Array = []
+		for arm in ["as laid", "seam", "turned", "air", "air, no hole"]:
+			var H := _entry(7, false)
+			H.fighters[0].tier = t
+			var x: float = H.fighters[1].x
+			var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+			var at: float = SimWrap.wrap(x + way * 375.0)
+			var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
+			if arm != "air, no hole":
+				WorldCrater.dig(H, at, E, H.fighters[0], "impact")
+			if arm == "turned":   # a second crater along the old line, which the turn carries off it: the strip's list still has it on
+				WorldCrater.dig(H, SimWrap.wrap(at + way * 1500.0), E, H.fighters[0], "impact")
+			var fr = H.frame
+			if arm == "seam":   # the same planet points, strip x counted from the hole
+				SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - at))
+				x = SimWrap.wrap(x - at)
+				at = 0.0
+			elif arm == "turned":   # the line turned 20 degrees about the hole
+				var a: float = SimWrap.sdx(fr.x0, at) / SimField.R
+				var q := Vector3(fr.px, fr.py, fr.pz) * cos(a) + Vector3(fr.tx, fr.ty, fr.tz) * sin(a)
+				var h := Vector3(fr.tx, fr.ty, fr.tz) * cos(a) - Vector3(fr.px, fr.py, fr.pz) * sin(a)
+				q = q.normalized()
+				h = h.rotated(q, deg_to_rad(20.0)).normalized()
+				SimField.begin(H, fr.seed, [q.x, q.y, q.z], [h.x, h.y, h.z], at)
+			res.append(_send(H, at if arm.begins_with("air") else x, way, t, true, [], 150.0 if arm.begins_with("air") else 0.0))
+			SimCore.dispose(H)
+		ok(_good(res[1]) and absf(res[1].len - res[0].len) <= 1.0 and absf(res[1].trench - res[0].trench) <= 1.0,
+			"tier %.0f: across the strip's seam the throw is the same: slid %.1f against %.1f bh, trench %.1f against %.1f" % [t, res[1].len, res[0].len, res[1].trench, res[0].trench])
+		ok(res[2].len > 10.0 and res[2].trench >= res[2].len / 3.0 and res[2].rise <= 1.0 and not (res[2].how == "wall" and res[2].v > 900.0),
+			"tier %.0f: with the ring turned since the hole was dug it still goes through and isn't thrown up: slid %.0f bh, trench %.0f, rose %.1f bh after leaving the ground" % [t, res[2].len, res[2].trench, res[2].rise])
+		ok(res[3].len > 10.0 and res[3].trench >= 0.8 * res[4].trench and res[3].rise <= maxf(1.0, res[4].rise + 0.5) and not (res[3].how == "wall" and res[3].v > 900.0),
+			"tier %.0f: let go in the air over the hole it does as over flat ground: slid %.0f and %.0f bh, trench %.0f and %.0f, rose %.1f and %.1f bh" % [t, res[3].len, res[4].len, res[3].trench, res[4].trench, res[3].rise, res[4].rise])
+		for k in [0, 2, 3]:
+			print("  note: tier %.0f, %s: under the drawn ground %.2f bh at the most, for %d ticks" % [t, ["as laid", "seam", "turned", "air"][k], res[k].under, res[k].underT])
+
+	# a skid that is no throw meets a hole as it always did
+	var same: Array = []
+	var vec: Array = []
+	for on_ in [true, false]:
+		P["enabled"] = on_
+		var S2 := _entry(7)
+		if vec.is_empty():
+			vec = DirLaunch.throwDir(S2, S2.fighters[1], 1.0, 20.0, S2.fighters[0])
+		var r2: Dictionary = _send(S2, S2.fighters[1].x, 1.0, 3.0, false, vec)
+		same.append([r2.end, r2.len, r2.up])
+		SimCore.dispose(S2)
+	ok(same[0] == same[1], "a skid that is no throw goes the same with plow on and off (%s)" % str(same[0]))
+	P["enabled"] = was
+	WorldTrench.setOn(false)
+
+
+func _byTier(t: float):
+	var f := SimState.Fighter.new()
+	f.tier = t
+	return f
+
+
 ## Flat dry ground with nothing standing on it, 12,000 units of it where there is such a place (else the flattest found).
 func _flat(S: SimState) -> float:
 	var best: float = S.fighters[0].x
@@ -452,6 +720,7 @@ func _init() -> void:
 	else:
 		ok(unmarked == 0 and widest > 1.5 * SimConst.COL, "every fought skid longer than three columns leaves a trench (%d long, %d left nothing)" % [long_, unmarked])
 
+	_plow()
 	WorldTrench.setOn(false)
 	print("TRENCH: %d check(s) failed" % bad)
 	end_check(0 if bad == 0 else 1)

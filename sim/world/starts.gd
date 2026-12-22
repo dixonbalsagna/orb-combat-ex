@@ -108,11 +108,16 @@ static func baked(setup: Dictionary) -> Dictionary:
 
 ## One planet's entry as the file holds it, from a finished job: {"planet"} alone when it has no first-fight start. The bake tool writes these and starts_baked_check reads them again.
 static func bakeEntry(J: Job) -> Dictionary:
+	var pick: Dictionary = data().get("throwPick", {})
+	var key: String = str(int(J.setup.planet))
+	var n: int = int(pick.get(key, 0))   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
 	var two: bool = true
-	var st: Dictionary = J.start(FOLDED, 0, {"first": true, "two": true})
+	var st: Dictionary = J.start(FOLDED, n, {"first": true, "two": true})
 	if st.is_empty():
 		two = false
-		st = J.start(FOLDED, 0, {"first": true})
+		st = J.start(FOLDED, n, {"first": true})
+	if st.is_empty() and pick.has(key):   # no line passes the first fight's test whole, and this one was found good by throwing along it
+		st = J.start(FOLDED, n, {})
 	var out: Dictionary = {"planet": int(J.setup.planet)}
 	if not st.is_empty():
 		out["two"] = two

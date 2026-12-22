@@ -8,13 +8,13 @@
  "starts": [
   {"planet": 1, "two": true, "arena": {"c":["bfed5eed7396bf18","3fb0263df75ce550","bfd9151194d317a8"],"cols":4800,"t":["bfb81f00ce0f8de0","bfefcc5f84c00000","3faf1641bc48f310"]}},
   {"planet": 2, "two": true, "arena": {"c":["bfe21b501bca5231","bfe8dd9ee5427062","bfd1a55971bbf5e2"],"cols":4800,"t":["bfc70aa5919c1b02","3fdc561591000000","bfec1bbfb87433c2"]}},
-  {"planet": 3},
+  {"planet": 3, "two": false, "arena": {"c":["bfdf333e4c0a98d3","bfebbd9dcc9a6c2c","bfbaa4a5eb1d72e9"],"cols":4800,"t":["bfb019ac196e0321","bfb582996c000000","3fefd2c185c4de57"]}},
   {"planet": 4, "two": true, "arena": {"c":["3feceb34b36e0066","3fcb3e3604b18f36","bfd7c685102aea0d"],"cols":4800,"t":["3fc9cee46489b430","bfef43ab55000000","bfb1bb46318a4bdf"]}},
   {"planet": 5, "two": true, "arena": {"c":["3fcc5973cfcdd7f2","bfed8ad376caa44d","3fd41a1c40d3d71e"],"cols":4800,"t":["bfebaf54d1b81dc2","bfa326bb28000000","3fe000ea01b32f26"]}},
   {"planet": 6, "two": false, "arena": {"c":["3fd2575408737984","bfec00f2f565393c","3fd8f495eb656b5d"],"cols":4800,"t":["bfe3f35acfd60db1","3fc1c0619b000000","3fe89f6b05016288"]}},
   {"planet": 7, "two": false, "arena": {"c":["3fef9eb9f6e2f4e0","bfbf8b62b50c01b2","bfb77f170c71d165"],"cols":4800,"t":["bfb5d6afe1da7464","3fad1ba0e0000000","bfefd4d700bd254b"]}},
   {"planet": 8, "two": true, "arena": {"c":["bfc28c0ea9ba9c45","3fca002e1bccc543","bfeefce4fdf67544"],"cols":4800,"t":["bfc15c6ccc5c54cf","bfef273a4fc00000","bfc78aac231fbdec"]}},
-  {"planet": 9, "two": false, "arena": {"c":["bfe024656a35217c","3fd056851737a2eb","3fea6521212be25d"],"cols":4800,"t":["bfd968222279c281","3fe8f3e4b2000000","bfdefba4ec2830fe"]}},
+  {"planet": 9, "two": false, "arena": {"c":["3fdc1db991d6e74b","3fe004da69ca248a","bfe7dea6abc0419d"],"cols":4800,"t":["3fd2fd285d2f0c00","bfebaad94e400000","bfd9f39d41ae1933"]}},
   {"planet": 10, "two": true, "arena": {"c":["bfeef014e7e39cda","3fcd74d807ec0e17","bfbc6bd2bdf5965a"],"cols":4800,"t":["bfcb66276f4abf75","bfeeefaab3c00000","bfc1e72d4700b524"]}},
   {"planet": 11, "two": false, "arena": {"c":["bfe39ec9a4e88396","3f75bc4f902a79c1","bfe9475db3ef1dad"],"cols":4800,"t":["bfe8b0a232514695","3fcaf677e8000000","3fe3356339936c45"]}},
   {"planet": 12, "two": true, "arena": {"c":["bfea9504feba18a0","bfd3a59641066eb2","bfddb991cf8eb7cc"],"cols":4800,"t":["3fd2dff7145692ab","bfee68280dc00000","3fb9bf25c2a73e25"]}}

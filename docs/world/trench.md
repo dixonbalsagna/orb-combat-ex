@@ -35,6 +35,31 @@ Combat's first check found two faults, and the first `trench_check` two failing 
 
 The last row may still fail: then real play skids on its feet or too lightly, and the sizes are the question.
 
+## A throw and the holes in its way (`plow`, 22 December)
+
+The entrance leaves both fighters standing in the holes they landed in, and a thrown body rode up the side of one and flew: 16 of 96 first throws left their trench (Combat, [the-throw.md](../combat/the-throw.md) section 8). With `plow.enabled` and the trench on, a **player's throw along the ground** meets a crater by Game Design's rule (rulings-2026-12-22.md, "Holes in the way of a throw"). Every other skid is as it was.
+
+| The hole | What the body does |
+| :--- | :--- |
+| **No deeper than 1.5 times its trench there** (`holeShare`) | Goes through. Its line runs between the ground around and the trench's floor under it: the hole's side is notched and the loose rim goes. It climbs no more than `rise` (0.18) over what the ground around climbs, and doesn't leave the ground |
+| **Deeper** | Rides up the side as any skid does, and flies no higher than `liftBH` (3 body heights) |
+| **A side over 45°** | The wall rule, as ever |
+
+- **The ground around** is the ground with what the craters moved taken off (bowls, rims, a level floor's cut): `WorldContact.aroundY`.
+- **The throw's angle** asks the same table (`WorldContact.throwGround`, called from `DirLaunch.throwDir`): a hole this throw would go through doesn't tip it, a deeper one does.
+- **No lip push for a plowing throw.** `leave.rimLift` reads `S.craters` by strip x.
+- **Which launch is a throw** is marked on the fighter (`WorldBrunt.MARK_THROWN` in `splashed`, so it is hashed and survives a rollback).
+- **The craters are read from the planet's store**, at planet points, so a ring that turns mid-slide changes nothing.
+- **A tool's switch:** `WorldContact.PLOW` (static) turns it off without touching the data.
+- **Under the drawn ground:** the trench opens behind him, so while he crosses a hole's side he is below the ground as drawn. Over the 96 first throws: 22 of 24 at each of tiers 2 to 4 do it; at the median 0.6, 0.8 and 0.9 body heights for 9, 9 and 8 ticks, at the most 0.7, 0.9 and 1.0 for 16, 13 and 12. Not looked at on screen.
+- **Opening the notch a tick ahead of him was tried and left out.** A full-width piece's round end reached past him and he rode down into it (two throws lost their trench); a one-column piece left a wall one step wide that threw him up to 80 body heights at tier 4.
+
+On the 96 first throws from the baked starts with the entrance's holes: 92 as they should (82 on flat ground, 16 before), none over 5 body heights up, none without a trench. `trench_check` holds the rows: the throw from the entrance's holes, full-hit holes from inside and before, holes too deep, the angle, the strip's seam, a turned ring, and a release in the air.
+
+## A fault found, not mended: the lip rule reads old craters
+
+`leave.rimLift` (3 times the slope's lift at a crater's lip) reads `S.craters` by strip x, and nothing moves that list when the ring turns. After two minutes of a fight, craters it counts as on the line were up to 17 of their own radii to the side (Combat, [the-throw.md](../combat/the-throw.md) section 9). It also triples ordinary uphill ground beside any crater, however shallow. A plowing throw no longer uses it. Every other skid and tumble still does, and so does the `lip` cause on `left_ground`. The cure is to read the planet's store; it changes every match, so it is for after the 26th.
+
 ## What it does not do
 
 - **One record for the whole trench** (two ends, forces, kind of touch) is Simulation's record design; this still lays the short pieces.

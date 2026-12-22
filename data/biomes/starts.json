@@ -32,6 +32,11 @@
   "nearBH": 32,
   "farBH": 100
  },
+ "throwPick": {
+  "3": 2,
+  "9": 1
+ },
+ "_throwPick": "The first fight's start of a planet whose own first choice throws badly: the number of the folded range's start to bake instead (WorldStarts.bakeEntry), each found by throwing along it at all four tiers, both ways, from the entrance's craters (22 December 2026). Planet 3 has no line that passes the whole first-fight test, so its pick is one of the kind's ordinary starts.",
  "repeat": {
   "bh": 300,
   "n": 5

@@ -16,13 +16,46 @@
   "cutFromFloor",
   "eraseFrom",
   "maxSide",
-  "stayDown"
+  "stayDown",
+  "plow",
+  "_plow"
  ],
  "properties": {
   "schema": {
    "const": "biomes.trench/1"
   },
   "_about": {
+   "type": "string"
+  },
+  "plow": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "holeShare",
+    "rise",
+    "liftBH"
+   ],
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "holeShare": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "rise": {
+     "type": "number",
+     "exclusiveMinimum": 0,
+     "maximum": 1
+    },
+    "liftBH": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    }
+   }
+  },
+  "_plow": {
    "type": "string"
   },
   "enabled": {

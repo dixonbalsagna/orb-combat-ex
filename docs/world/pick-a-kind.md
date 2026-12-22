@@ -14,6 +14,8 @@ It gives `{}`, and the match starts as today, when: the switch is off; the setup
 
 The search below is for the "pick your ground" sheet later, with its wait line.
 
+**Two planets take a later start** (`starts.json` `throwPick`, 22 December): planet 3 had none, and planet 9's first choice threw badly toward. Each pick is the folded range's start of that number, found by throwing from it at all four tiers, both ways, from the entrance's holes: 8 of 8 on both.
+
 ## The call (`sim/world/starts.gd`, `WorldStarts`)
 
 ```gdscript

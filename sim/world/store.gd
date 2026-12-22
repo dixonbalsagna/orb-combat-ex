@@ -873,6 +873,39 @@ static func at(S, qx: float, qy: float, qz: float) -> PackedInt32Array:
 
 
 ## The trench groove at a unit direction (<= 0): -depth x the smoothed fall-off over the half width, the deepest of the trenches reaching it.
+## The deepest crater hole that reaches the unit direction: the deepest, by its own depth, of the craters whose bowl or lip is here (within 1.3 radii), or the
+## bowls' cut at the point where craters dug into each other go deeper. 0 outside every hole. Read only (WorldContact: how a throw along the ground meets a hole).
+static func holeAt(S, qx: float, qy: float, qz: float) -> float:
+	if int(S.storeN) == 0:
+		return 0.0
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+	if not ent.grid.has(key):
+		return 0.0
+	var best: float = 0.0
+	for k in ent.grid[key]:
+		var o: int = k * STRIDE
+		var kd: int = int(S.store[o])
+		if (kd != KIND_CRATER and kd != KIND_MERGE) or ent.sup.has(k):
+			continue
+		var dx: float = (qx - S.store[o + 1]) * R
+		var dy: float = (qy - S.store[o + 2]) * R
+		var dz: float = (qz - S.store[o + 3]) * R
+		if sqrt(dx * dx + dy * dy + dz * dz) < 1.3 * S.store[o + 4]:
+			best = maxf(best, S.store[o + 5])
+	if best > 0.0:
+		best = maxf(best, -cratersAt(S, qx, qy, qz))
+	return best
+
+
+## What the craters alone have moved the ground at a unit direction: their bowls and rims, and a level floor's cut where one holds (heightDelta less heaps,
+## scorch and grooves). Read only.
+static func cratersAt(S, qx: float, qy: float, qz: float) -> float:
+	_scan(S, qx, qy, qz, -1)
+	return _pb + _pf
+
+
 static func trenchAt(S, qx: float, qy: float, qz: float) -> float:
 	if int(S.storeN) == 0:
 		return 0.0

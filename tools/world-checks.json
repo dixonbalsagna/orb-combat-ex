@@ -90,7 +90,7 @@
     "control_check": 4,
     "bones_check": 40,
     "craters_check": 20,
-    "trench_check": 180,
+    "trench_check": 360,
     "deepencheck": 3,
     "demostart_check": 8,
     "density_check": 21,

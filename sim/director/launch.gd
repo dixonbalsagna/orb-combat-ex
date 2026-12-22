@@ -153,13 +153,13 @@ static func driveDir(alt: float) -> Array:
 
 ## The throw's direction: deg below the ground ahead of D toward f (1 or -1), its slope over stick.json fullSend.groundThrow.slopeBh. [along f, up]. No draw.
 ## Held between fromLevel's two angles below level: a throw up a steep bank still goes down into it, never up off its top, and one off a drop never points
-## at the ground like a slam.
-static func throwDir(S: SimState, D, f: float, deg: float) -> Array:
+## at the ground like a slam. `by` is the thrower: how deep a hole the throw goes through is by their strength (WorldContact.throwGround).
+static func throwDir(S: SimState, D, f: float, deg: float, by) -> Array:
 	var gt: Dictionary = DirStick.cfg().fullSend.groundThrow
 	var run: float = float(gt.slopeBh) * BH
 	var lo: float = (deg - float(gt.fromLevel[0])) * SimMathx.PI / 180.0   # the rise that leaves it at the first
 	var hi: float = (float(gt.fromLevel[1]) - deg) * SimMathx.PI / 180.0   # ... and the fall that leaves it at the second
-	var m: float = clampf((WorldTerrain.groundY(S, SimWrap.wrap(D.x + f * run), D.z) - WorldTerrain.groundY(S, D.x, D.z)) / run, -SimDetMath.sin(hi) / SimDetMath.cos(hi), SimDetMath.sin(lo) / SimDetMath.cos(lo))
+	var m: float = clampf((WorldContact.throwGround(S, D, SimWrap.wrap(D.x + f * run), by) - WorldContact.throwGround(S, D, D.x, by)) / run, -SimDetMath.sin(hi) / SimDetMath.cos(hi), SimDetMath.sin(lo) / SimDetMath.cos(lo))
 	var q: float = sqrt(1.0 + m * m)
 	var a: float = deg * SimMathx.PI / 180.0
 	var co: float = SimDetMath.cos(a)
@@ -174,7 +174,7 @@ static func throwLine(S: SimState, A, D, tilt: int, args) -> Array:
 	if deg <= 0.0:
 		return []
 	var way: float = 1.0 if tilt == 3 else (-1.0 if tilt == 7 else (1.0 if SimWrap.sdx(A.x, D.x) >= 0.0 else -1.0))   # toward the rival, whichever way the sender faces
-	var tv: Array = throwDir(S, D, way, deg)
+	var tv: Array = throwDir(S, D, way, deg, A)
 	return [way, tv[0], tv[1], float(args.get("throwX", A.x))]
 
 

@@ -110,6 +110,7 @@ class Body:
 	var dxStep: float = 0.0       # signed x moved this tick in contact
 	var lips: int = 0
 	var special: bool = false     # the launch is a special blow (a signature, a finisher, a break launch)
+	var thrown: bool = false      # a player's throw along the ground with trench.json plow on (WorldBrunt.MARK_THROWN): it plows through a crater's side
 	var embedOK: bool = true      # the launched fighter is out of the embed cool-down
 	var feet: bool = false        # the launch is a knock-back skid (a slide on the feet): a wall ends it with the bump, never the silent halt
 	var z: float = 0.0            # depth (T: the row the ground is read on when depth is on)
@@ -776,12 +777,21 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 	var vyn: float = b.vy
 	var sp: float = SimDetMath.hypot(vxn, vyn)
 	var s: float = _gslope(S, b.x, b.z)
+	var holed: bool = false
+	if b.thrown and plowOn():
+		if b.contacts == 0:   # the landing force, set below as ever, is needed here for the trench's depth
+			b.E = WorldCrater.impactEnergy(sp, b.tier, S)
+		holed = _holeKind(S, b, sp, b.x, b.x) == 1
+		if holed:   # trench.json plow: the hole's side is not steep ground to it
+			var e_: float = 4.0 * SimConst.COL
+			s = (aroundY(S, SimWrap.wrap(b.x + e_), b.z) - aroundY(S, SimWrap.wrap(b.x - e_), b.z)) / (2.0 * e_)
 	var q: float = sqrt(1.0 + s * s)
 	var vn: float = (vyn - s * vxn) / q
 	var vt: float = (vxn + s * vyn) / q
 	var sin2: float = vn * vn / maxf(sp * sp, 1.0e-9)
 	var surface: String = surfaceAt(S, b.x)
 	var sea: bool = WorldTerrain.seaAt(S, b.x)
+	var y0: float = b.y
 	b.y = g
 	b.contacts += 1
 	var first: bool = b.contacts == 1
@@ -877,6 +887,9 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 	b.spin = 0.0 if b.mode == SKID else _spinFor(b, vt)
 	info["k"] = "skid" if b.mode == SKID else "tumble"
 	ev.append(info)
+	if holed and b.mode == SKID:   # ... and it does not snap up onto the side: it keeps by the trench's floor
+		var floor_: float = aroundY(S, b.x, b.z) - _trenchDeep(S, b, sp, b.x)
+		b.y = clampf(y0, minf(g, floor_), maxf(g, floor_))
 
 
 ## trench.json stayDown: a skid whose hop would never carry it higher above the ground than its trench is deep there keeps to the ground, and the trench runs
@@ -912,6 +925,83 @@ static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) 
 	return false
 
 
+# ===================================================================== a throw and the holes in its way (trench.json plow)
+## Game Design, rulings-2026-12-22.md, "Holes in the way of a throw". A player's throw along the ground goes through a crater no deeper than plow.holeShare times
+## its own trench there: it keeps by the trench's floor under the ground around the hole, and a notch is cut in the side. A deeper one it rides up and out of,
+## and flies on, not up. Every other skid meets a crater as it always did.
+const UNDER: float = 6.0   # units under the ground at which a thrown body counts as in its own notch, still climbing out
+
+
+static var PLOW: bool = true   # tools turn it off to judge the same throws with and without (Combat's late_throw.gd --try)
+
+
+static func plowOn() -> bool:
+	return PLOW and WorldTrench.on() and bool(WorldTrench.data().get("plow", {}).get("enabled", false))
+
+
+## The ground at x with no hole in it: what the craters have moved, taken off.
+static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
+	var g: float = WorldTerrain.groundY(S, x, z)
+	if S.planetGen < 3 or int(S.storeN) == 0:
+		return g
+	SimField.pointAt(S, x)
+	return g - WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)
+
+
+static func _holeAt(S: SimState, x: float) -> float:
+	if S.planetGen < 3 or int(S.storeN) == 0:
+		return 0.0
+	SimField.pointAt(S, x)
+	return WorldStore.holeAt(S, SimField.ox, SimField.oy, SimField.oz)
+
+
+## The ground a throw's angle reads at x (DirLaunch.throwDir): where this throw would go through the hole there (by plow's table, at its full speed, as it
+## touches down), the ground around the hole; in every other place, and for a hole too deep for it, the ground as it lies. D is the one thrown, `by` the thrower
+## (DirLaunch.throwLine has them). Pure: nothing drawn, nothing kept.
+static func throwGround(S: SimState, D, x: float, by) -> float:
+	var g: float = WorldTerrain.groundY(S, x, D.z)
+	if not plowOn():
+		return g
+	var h: float = _holeAt(S, x)
+	if h <= 0.0:
+		return g
+	var td: float = WorldTrench.depth(WorldCrater.impactEnergy(SimPower.fullSpeed(by), by.tier, S), 1.0, lookAt(S, x))
+	return aroundY(S, x, D.z) if h <= float(WorldTrench.data().plow.holeShare) * td else g
+
+
+## The groove already cut at x, as a depth. With cutFromFloor the deepest groove at a spot wins and they don't add, so a cut meant to reach his line counts it.
+static func _grooveAt(S: SimState, x: float) -> float:
+	if int(S.storeN) == 0 or not WorldTrench.cutsFromFloor():
+		return 0.0
+	SimField.pointAt(S, x)
+	return -WorldStore.parts(S, SimField.ox, SimField.oy, SimField.oz)[1]
+
+
+static func _trenchDeep(S: SimState, b: Body, speed: float, x: float) -> float:
+	return WorldTrench.depth(b.E, speed / maxf(1.0, sqrt(b.E) * WorldTrench.SPEED_REF), lookAt(S, x))
+
+
+## For a thrown body at x or x1: 1 a hole it goes through, 2 one too deep for that, 0 no hole (or not a throw).
+static func _holeKind(S: SimState, b: Body, speed: float, x: float, x1: float) -> int:
+	if not b.thrown or b.feet or b.E <= 0.0 or not plowOn() or WorldTerrain.seaAt(S, b.x):
+		return 0
+	var h: float = maxf(_holeAt(S, x), _holeAt(S, x1))
+	if h <= 0.0:
+		return 0
+	return 1 if h <= float(WorldTrench.data().plow.holeShare) * _trenchDeep(S, b, speed, b.x) else 2
+
+
+## The height a thrown body's line takes at x, `run` on from where it is. Through a hole it makes for the ground, but no deeper than the trench's floor under the
+## ground around; out of its own notch, past the hole, for the ground. Either way it climbs no more than plow.rise over what the ground around climbs, so a hill
+## is still ridden and only a hole's own side is cut; and it drops no faster than half a run.
+static func _lineY(S: SimState, b: Body, x: float, run: float, kind: int, speed: float) -> float:
+	var g: float = WorldTerrain.groundY(S, x, b.z)
+	var here: float = aroundY(S, x, b.z)
+	if kind == 1:
+		g = clampf(g, here - _trenchDeep(S, b, speed, x), here)   # ... and the loose rim on top goes
+	return clampf(g, b.y - 0.5 * run, b.y + float(WorldTrench.data().plow.rise) * run + maxf(0.0, here - aroundY(S, b.x, b.z)))
+
+
 ## One tick of a skid or a tumble: braking by surface (doubled in a tumble), the wall rule, the leave test, the end.
 static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.age += dt
@@ -922,7 +1012,14 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var tv: float = b.launchT
 	var dir: float = b.dir
 	var vN: float = b.vN
+	var kind: int = 0   # trench.json plow: a thrown body and the hole in its way
+	var plowing: bool = false
+	if b.thrown and plowOn():
+		kind = _holeKind(S, b, vN, b.x, SimWrap.wrap(b.x + dir * maxf(SimConst.COL, vN * tv * dt)))
+		plowing = kind == 1 or b.y < WorldTerrain.groundY(S, b.x, b.z) - UNDER
 	var sl: float = (WorldTerrain.groundY(S, b.x + dir * SimConst.COL, b.z) - b.y) / SimConst.COL
+	if plowing:
+		sl = (_lineY(S, b, SimWrap.wrap(b.x + dir * SimConst.COL), SimConst.COL, kind, vN) - b.y) / SimConst.COL
 	var a: float = WorldSlide.MU * _brake(S, b.x) + WorldSlide.KV * vN + WorldSlide.GRAV * sl
 	if b.mode == TUMBLE:
 		a *= K_TUMBRAKE
@@ -931,7 +1028,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		vN2 = minf(vN2, K_GAINCAP * b.v0)
 	var dx: float = dir * (vN + vN2) * 0.5 * tv * dt
 	var x2: float = SimWrap.wrap(b.x + dx)
-	var y2: float = WorldTerrain.groundY(S, x2, b.z)
+	var y2: float = _lineY(S, b, x2, absf(dx), kind, vN) if plowing else WorldTerrain.groundY(S, x2, b.z)
 	var run: float = maxf(absf(dx), 1.0e-6)
 	var rise: float = (y2 - b.y) / run
 	# ground that rises like a wall stops him with a stop-impact
@@ -946,13 +1043,15 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	# the leave test: would the next ballistic step end above the ground? he keeps his velocity along the ramp
 	var sprev: float = sl   # the slope ahead only: the central difference read the trench the body had just cut behind him as an upslope (it launched itself off its own furrow)
 	var vyT: float = sprev * vN2 * K_LIFT
-	if sprev > 0.0 and K_RIMLIFT != 1.0 and _nearRim(S, b.x):
+	if sprev > 0.0 and K_RIMLIFT != 1.0 and not (b.thrown and plowOn()) and _nearRim(S, b.x):   # (a plowing throw takes no extra from a lip: the list it reads is by strip x)
 		vyT *= K_RIMLIFT   # a crater's lip throws him further than the same slope on natural ground (Orb's ramp)
+	if kind == 2:   # trench.json plow: out of a hole too deep for him he flies on, not up
+		vyT = minf(vyT, sqrt(2.0 * 1000.0 * K_GMUL * float(WorldTrench.data().plow.liftBH) * WorldTrench.BH))
 	var xa: float = SimWrap.wrap(b.x + dir * vN2 * tv * SimDetMath.pow(0.55, dt) * dt)
 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
-	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
+	if not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
 			cause = "heap"
@@ -1135,6 +1234,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.launchT = f.launchT
 	b.vN = f.slide
 	b.dir = 1.0 if f.vx >= 0.0 else -1.0
+	b.thrown = f.splashed.has(WorldBrunt.MARK_THROWN)
 	b.bounces = f.bounces
 	b.contacts = f.jContacts
 	b.t = f.jT
@@ -1244,6 +1344,13 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 			td = WorldTrench.depth(E, ratio, look)
 			if f.slideD < float(WorldTrench.data().body.scoopLengths) * 2.0 * tw:   # the open scoop where the body touched
 				tw *= float(WorldTrench.data().body.scoopWide)
+		if td > 0.0 and b.thrown and plowOn():   # trench.json plow: through a hole the trench keeps its depth under the ground around it, and the side is notched
+			var px: float = SimWrap.wrap(f.x - b.dir * (tw + SimConst.COL))
+			var bury: float = WorldTerrain.groundY(S, f.x, f.z) - f.y   # how far under the ground at him his line runs: the floor behind is never left over him
+			if _holeKind(S, b, b.vN, px, px) == 1:
+				td = maxf(0.15 * td, td + WorldTerrain.groundY(S, px, f.z) - aroundY(S, px, f.z))
+			if bury > UNDER:
+				td = maxf(td, bury + _grooveAt(S, f.x))
 		if td > 0.0 or pav:
 			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, f.slideX0)
 	elif b.mode == SKID:
@@ -1427,6 +1534,15 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 
 ## The end of a journey: the berm and the record, the fighter down, the events.
 static func _finish(S: SimState, f, by, b: Body) -> void:
+	if b.thrown and plowOn() and S.planetGen >= 3:   # trench.json plow: a throw that comes to rest in its own notch is in a cut, not inside the ground
+		var left: float = WorldTerrain.groundY(S, f.x, f.z) - f.y
+		if left > UNDER:
+			SimField.pointAt(S, f.x)
+			var at: Array = [SimField.ox, SimField.oy, SimField.oz]
+			left += _grooveAt(S, f.x)
+			SimField.pointAt(S, f.x)
+			WorldStore.addTrench(S, at, at, left, maxf(75.0, left * 1.6), S.T, -1)
+			f.y = WorldTerrain.groundY(S, f.x, f.z)
 	if b.end == "control":   # ruling 12: control returns here, the body skates on (the journey ends as a stop)
 		f.skateV = b.vN
 		f.skateDir = b.dir
