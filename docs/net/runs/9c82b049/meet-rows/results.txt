@@ -1,0 +1,74 @@
+Meet rollback rows (Netcode), commit 9c82b0495, a fresh clone with Orb's switches on (60 keys, 0 wrong).
+Meeting: walls off, meet on. Scratch additions in the clone: the parked meet-off rows, the blow counter and two COUNT prints. No sim or game file changed.
+Started 2026-12-22 00:22. A row PASSES only if the check passed AND blows landed AND bodies met buildings AND a rollback re-ran a meeting.
+
+== 1. walls world (touch 1: buildings across the line from the start)
+   rollback_check -- --setup=walls --no-walls --ticks=3600 --seeds=1 --profiles=p120 --hash-every=60
+   started 00:22
+   COUNT match seed 1: planet 7 gen 3 touch 1, walls false, meet true, attack speed ''
+   COUNT blows seed 1 delay 2: 107
+   seed 1  meetings in the straight run: 1 tick(s) with one, the first at 4 s, over 60 s
+     ok   p120    delay 2  hashes   120  outs  7200  rollbacks  2392  resim   5200  max depth  4  stalls    0  lost  218/7204  a heap record was laid inside 0 and 1 rollbacks  
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 15 building(s) across the line at the start (all straight runs); 1 meeting(s) with 1 building(s) {"through":1}; 3 of 2392 rollbacks re-ran one
+   PASS  1 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 107    BUILDINGS MET: 1    ROLLBACKS THAT RE-RAN A MEETING: 3
+   VERDICT: PASS
+   took 95 s
+
+== 2. Pile-On, attack speed slower (the copy's touch 3)
+   rollback_check -- --setup=pileon --no-walls --ticks=14400 --pace=slower --seeds=1 --profiles=p120 --hash-every=60
+   started 00:24
+   COUNT match seed 1: planet 7 gen 3 touch 3, walls false, meet true, attack speed 'slower'
+   COUNT blows seed 1 delay 2: 1137
+   seed 1  meetings in the straight run: 5 tick(s) with one, the first at 20 s, over 240 s
+     ok   p120    delay 2  hashes   480  outs 28800  rollbacks 10680  resim  23257  max depth  5  stalls    0  lost  845/28804  a flying body crossed 3735 and 3704 rollbacks, 540 and 548 restored an eased entrance  a heap record was laid inside 21 and 18 rollback
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 0 building(s) across the line at the start (all straight runs); 5 meeting(s) with 4 building(s) {"":2,"through":3}; 7 of 10680 rollbacks re-ran one
+   PASS  1 sessions, 480 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 1137    BUILDINGS MET: 5    ROLLBACKS THAT RE-RAN A MEETING: 7
+   VERDICT: PASS
+   took 673 s
+
+== 3. duel trial (touch 3; may never reach the town)
+   rollback_check -- --setup=trial --no-walls --ticks=16200 --seeds=1 --profiles=p120 --hash-every=60
+   started 00:35
+   COUNT match seed 1: planet default gen default touch default, walls false, meet true, attack speed ''
+   COUNT blows seed 1 delay 2: 490
+   seed 1  meetings in the straight run: 1 tick(s) with one, the first at 121 s, over 270 s
+     ok   p120    delay 2  hashes   540  outs 32400  rollbacks 11009  resim  23891  max depth  5  stalls    0  lost  966/32406  a heap record was laid inside 10 and 1 rollbacks  
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 0 building(s) across the line at the start (all straight runs); 1 meeting(s) with 1 building(s) {"glance":1}; 1 of 11009 rollbacks re-ran one
+   PASS  1 sessions, 540 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 490    BUILDINGS MET: 1    ROLLBACKS THAT RE-RAN A MEETING: 1
+   VERDICT: PASS
+   took 338 s
+
+SUMMARY
+== 1. walls world (touch 1: buildings across the line from the start)
+   BLOWS LANDED: 107    BUILDINGS MET: 1    ROLLBACKS THAT RE-RAN A MEETING: 3
+   VERDICT: PASS
+== 2. Pile-On, attack speed slower (the copy's touch 3)
+   BLOWS LANDED: 1137    BUILDINGS MET: 5    ROLLBACKS THAT RE-RAN A MEETING: 7
+   VERDICT: PASS
+== 3. duel trial (touch 3; may never reach the town)
+   BLOWS LANDED: 490    BUILDINGS MET: 1    ROLLBACKS THAT RE-RAN A MEETING: 1
+   VERDICT: PASS
+
+ALL ROWS DONE 2026-12-22 00:41.
+
+== 2 again. Pile-On, counting only the meeting code's own events, attack speed slower (the copy's touch 3)
+   rollback_check -- --setup=pileon --no-walls --ticks=14400 --pace=slower --seeds=1 --profiles=p120 --hash-every=60
+   started 00:42
+   COUNT match seed 1: planet 7 gen 3 touch 3, walls false, meet true, attack speed 'slower'
+   COUNT blows seed 1 delay 2: 1137
+   seed 1  meetings in the straight run: 3 tick(s) with one, the first at 71 s, over 240 s
+     ok   p120    delay 2  hashes   480  outs 28800  rollbacks 10680  resim  23257  max depth  5  stalls    0  lost  845/28804  a flying body crossed 3735 and 3704 rollbacks, 540 and 548 restored an eased entrance  a heap record was laid inside 21 and 18 rollback
+     ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+   meeting, walls off: 0 building(s) across the line at the start (all straight runs); 3 meeting(s) with 3 building(s) {"through":3}; 5 of 10680 rollbacks re-ran one
+   PASS  1 sessions, 480 confirmed-tick hash comparisons, 0 failure(s)
+   BLOWS LANDED: 1137    BUILDINGS MET: 3    ROLLBACKS THAT RE-RAN A MEETING: 5
+   VERDICT: PASS
+   took 568 s
+
+RE-RUN DONE 2026-12-22 00:51.

@@ -1,0 +1,29 @@
+Rewinds over each meeting outcome (Netcode), commit 9c82b0495 with Orb's switches on; a staged check, one machine, snapshot and restore as the session does it.
+Started 2026-12-22 00:51.
+world planet 7 touch 3: buildings across the line by class {  }; S.meet true walls false
+world planet 7 touch 1: buildings across the line by class { 0: 15 }; S.meet true walls false
+PASS  stop: met at tick 25 (stop b2628 r0.5921 s692.560>303.333; planet 7 touch 1, building class 0, thrown at 700, 0). 6 rewinds of 1, 4 and 8 ticks, 110 ticks compared
+PASS  through: met at tick 14 (through b2628 r1.3956 s1063.218>566.068; planet 7 touch 1, building class 0, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 176 ticks compared
+PASS  glance: met at tick 1 (glance b2628 r8.0930 s2560.332>1726.667; planet 7 touch 1, building class 0, thrown at 700, 2500). 6 rewinds of 1, 4 and 8 ticks, 238 ticks compared
+world planet 1 touch 1: buildings across the line by class { 0: 14 }; S.meet true walls false
+world planet 2 touch 1: buildings across the line by class {  }; S.meet true walls false
+world planet 3 touch 1: buildings across the line by class { 0: 13, 2: 3 }; S.meet true walls false
+PASS  bounce: met at tick 14 (bounce b1518 r0.0930 s1063.218>448.881; planet 3 touch 1, building class 2, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 176 ticks compared
+PASS  embed: met at tick 6 (embed b1518 r0.9514 s3400.016>0.000; planet 3 touch 1, building class 2, thrown at 2600, 2500). 6 rewinds of 1, 4 and 8 ticks, 222 ticks compared
+SUMMARY: outcomes rewound ["stop", "through", "glance", "bounce", "embed"]; not staged []; 0 failed
+exit 0
+ALL DONE 00:52.
+
+Second pass 00:54: every meeting at tick 8 or later, so each rewind is its full 1, 4 or 8 ticks (in the first pass glance could only go back 2, and embed's 8 was 7).
+world planet 7 touch 3: buildings across the line by class {  }; S.meet true walls false
+world planet 7 touch 1: buildings across the line by class { 0: 15 }; S.meet true walls false
+PASS  stop: met at tick 25 (stop b2628 r0.5921 s692.560>303.333; planet 7 touch 1, building class 0, thrown at 700, 0). 6 rewinds of 1, 4 and 8 ticks, 230 ticks compared
+PASS  through: met at tick 14 (through b2628 r1.3956 s1063.218>566.068; planet 7 touch 1, building class 0, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 296 ticks compared
+world planet 1 touch 1: buildings across the line by class { 0: 14 }; S.meet true walls false
+world planet 2 touch 1: buildings across the line by class {  }; S.meet true walls false
+world planet 3 touch 1: buildings across the line by class { 0: 13, 2: 3 }; S.meet true walls false
+PASS  glance: met at tick 25 (glance b1518 r0.1703 s1438.624>933.333; planet 3 touch 1, building class 2, thrown at 700, -900). 6 rewinds of 1, 4 and 8 ticks, 230 ticks compared
+PASS  bounce: met at tick 14 (bounce b1518 r0.0930 s1063.218>448.881; planet 3 touch 1, building class 2, thrown at 1200, 0). 6 rewinds of 1, 4 and 8 ticks, 296 ticks compared
+PASS  embed: met at tick 18 (embed b1518 r0.7733 s3065.320>0.000; planet 3 touch 1, building class 2, thrown at 2600, 2500). 6 rewinds of 1, 4 and 8 ticks, 272 ticks compared
+SUMMARY: outcomes rewound ["stop", "through", "glance", "bounce", "embed"]; not staged []; 0 failed
+exit 0

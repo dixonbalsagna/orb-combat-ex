@@ -1,0 +1,163 @@
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -19,6 +19,13 @@
+ ## --setup=walls (ADR 0015) is the trial on a world whose line crosses buildings: field planet 7 at touch 1 (15 across the line; the trial's own
+ ## world has none, so it never meets a wall). The two start either side of the one nearest the first fighter (_townStart), no house is felled,
+ ## and it fails if no body was ever at a wall, or if the sessions rolled back and none re-ran a tick with a body at one (NetTrial.Flights.walled).
++## --no-walls forces the solid walls off and the meet on, whatever the setup and the data say: buildings that break with nothing solid between
++## the fighters (only a blow's send meets one). It prints the buildings across the line at the start and every meeting in the straight runs
++## (building_hit), and fails if none was met (a duel on an unmoved start says NOT TESTED instead: it may never meet one), or if the sessions
++## rolled back and none re-ran a tick with a meeting. --touch=N sets the match's
++## world touch: at 3, the setups' own, no building stands across the line at the start; at 1 there are. With --setup=walls --no-walls the two
++## start either side of one, as with the walls. --pace=NAME plays a Pile-On at that attack speed (data/fight/horde.json pace.sets). No house is felled by the check. At touch 3 bodies first meet a building when the town
++## comes round, two minutes and more in: run at least 12000 ticks.
+ ## --setup=pileon plays a Pile-On for two as Orb's build plays it over the network (NetTrial.pileOnSetup: the LAN folder's setup, the trial's
+ ## keys and "horde": true), with every trial switch on, the Pile-On only ones too (the kept target, the roof send, the pack landing, the
+ ## fall flight), and the bots brawl near the start (NetBot.brawler). It counts the kept-target changes, ballistic shots, roof sends, the houses they
+@@ -130,6 +137,11 @@
+ const WALLS_WORLD: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3}   # --setup=walls: the world whose line crosses buildings (15 across it)
+ var townStart: bool = false   # --setup=walls: the two start either side of the nearest building across the line (_townStart), before tick 0 on every run of it
+ var wallsOn: bool = false     # the match's walls: the setup's "walls", or depth.json's
++var noWalls: bool = false     # --no-walls
++var pace: String = ""       # --pace=NAME: the Pile-On's attack speed (the setup's "pace"); "": today's
++var touch: int = -1           # --touch=N; -1: the setup's own
++var meetSeen: Dictionary = {"across": 0, "meets": 0, "which": {}, "why": {}}   # --no-walls, the straight runs: buildings across the line at the start, meetings, the buildings met, the outcomes
++var meetRolled: Array = [0, 0]   # --no-walls: the sessions' rollbacks, and the ones that re-ran a tick with a meeting
+ var heapsRolled: Array = [0, 0]   # --setup=trial or pileon, with heaps as records on: the sessions' rollbacks, and the ones whose span laid a heap record (NetTrial.Flights.heaped)
+ var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
+ var aiSim: bool = false     # --ai=sim: P2 is the sim's own AI (inside the tick, re-run by rollbacks); P1 the driver's
+@@ -222,6 +234,12 @@
+ 				aiFlags = {"p1": false, "p2": true}
+ 		elif a.begins_with("--tail="):
+ 			tail = maxi(1, int(a.substr(7)))
++		elif a == "--no-walls":
++			noWalls = true
++		elif a.begins_with("--pace="):
++			pace = a.substr(7)
++		elif a.begins_with("--touch="):
++			touch = int(a.substr(8))
+ 		elif a == "--outside":
+ 			DirOutside.setForce(1)   # Encounter's blows from outside, as the LAN kit turns them on for 2v2 together (they need hits across fights on)
+ 		elif a.begins_with("--near="):
+@@ -259,6 +277,15 @@
+ 	var setup: Dictionary = NetTrial.pileOnSetup() if pileOn else (WALLS_WORLD.merged(NetTrial.SETUP) if setupName == "walls" else SETUPS[setupName])
+ 	if setupName == "walls":
+ 		setup["walls"] = true   # whatever SETUP says: this setup is for them
++	if noWalls or touch >= 0 or pace != "":
++		setup = setup.duplicate(true)
++		if noWalls:
++			setup["walls"] = false
++			setup["meet"] = true
++		if pace != "":
++			setup["pace"] = pace
++		if touch >= 0:
++			setup["touch"] = touch
+ 	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
+ 		setup = setup.duplicate(true)
+ 		setup["horde"] = false
+@@ -272,10 +299,10 @@
+ 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+ 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
+ 		wallsOn = setup.get("walls", SimDepth.walls()) == true
+-		if setupName == "walls" and wallsOn and not aiMode and turnAt < 0:
++		if setupName == "walls" and (wallsOn or noWalls) and not aiMode and turnAt < 0:
+ 			townStart = true   # the walls: on the default world the fights never reach a town (Simulation's read), so the two start either side of a building across the line
+ 			print("walls: the two start either side of the building across the line nearest the first fighter, before tick 0 on every run of it")
+-		if WorldCraters.globeHeapRecords() and not aiMode and turnAt < 0 and ticks > FELL_AT and not townStart:   # (not with --setup=walls: its building stays)
++		if WorldCraters.globeHeapRecords() and not aiMode and turnAt < 0 and ticks > FELL_AT and not townStart and not noWalls:   # (not with --setup=walls or --no-walls: the buildings stay)
+ 			fellAt = FELL_AT   # heaps as records: the bots fell no house in these ticks (none in the trial's 900, nor in a Pile-On's 1,300), so houses are felled here
+ 			fellEnd = ticks - FELL_EVERY
+ 			print("heaps as records: the house nearest the first fighter falls before tick %d and every %d ticks after it to %d, on every run of those ticks" % [fellAt, FELL_EVERY, fellEnd])
+@@ -342,6 +369,7 @@
+ 		"ok  " if snapFound.is_empty() else "FAIL", SNAP_AT, SNAP_OFF, SNAP_ON, "" if snapFound.is_empty() else ": " + "; ".join(snapFound.slice(0, 6))])
+ 	if not snapFound.is_empty():
+ 		failures += 1
++	failures += _meetVerdict()
+ 	_worldCaches()
+ 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+ 	print("objects alive before %d, after %d" % [objects0, objects1])
+@@ -356,6 +384,24 @@
+ 	quit(0 if failures == 0 else 1)
+ 
+ 
++## --no-walls: the straight runs' meetings, and a failure if there was none, or none inside any rollback (the run proved nothing of the meeting).
++func _meetVerdict() -> int:
++	if not noWalls:
++		return 0
++	print("meeting, walls off: %d building(s) across the line at the start (all straight runs); %d meeting(s) with %d building(s) %s; %d of %d rollbacks re-ran one" % [
++		meetSeen.across, meetSeen.meets, meetSeen.which.size(), JSON.stringify(meetSeen.why, "", true), meetRolled[1], meetRolled[0]])
++	if meetSeen.meets == 0:
++		if not pileOn and not townStart:   # a duel sends rarely (World's read: 170 s at the earliest, or never): the Pile-On row carries the proof
++			print("NOT TESTED  --no-walls: no building was met in this duel, so it proves nothing of the meeting")
++			return 0
++		print("FAIL  --no-walls: no building was met in the straight runs")
++		return 1
++	if meetRolled[0] > 0 and meetRolled[1] == 0:
++		print("FAIL  --no-walls: none of %d rollbacks re-ran a tick with a meeting" % meetRolled[0])
++		return 1
++	return 0
++
++
+ ## --setup=trial or pileon: the straight runs' trial events, and a failure if a kind never happened (it tested nothing of it).
+ func _trialVerdict() -> int:
+ 	if not trialOn:
+@@ -482,6 +528,19 @@
+ 	var rec := SimReplay.recorder(S, seed, NetLan.AI2 if inFights else {"p1": false, "p2": false}, setup)
+ 	if inFights:
+ 		_placeNear(S)
++	if pace != "":
++		print("seed %d  the match's attack speed: %s" % [seed, str(S.get("pace"))])
++		if str(S.get("pace")) != pace:
++			failures += 1
++			print("FAIL  --pace=%s: this match doesn't play it (no such set, or a build with no attack speeds)" % pace)
++	var metTicks: Dictionary = {}   # --no-walls: the ticks a building was met in
++	if noWalls:
++		if S.wallsOn or not S.meetOn:
++			failures += 1
++			print("FAIL  --no-walls: this match has walls %s and the meet %s" % [S.wallsOn, S.meetOn])
++		for b in S.buildings:
++			if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++				meetSeen.across += 1
+ 	outsideCues = {}
+ 	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+ 	var hashes: Dictionary = {}
+@@ -523,6 +582,13 @@
+ 		if d != "":
+ 			outTicks += 1
+ 		outs.append(d)
++		if noWalls:
++			for e in S.out.fx:
++				if e.type == "building_hit" and e.text != "":   # the meeting's own (sim/core/meet.gd); the older flight hit sends the same type with no text
++					metTicks[t] = true
++					meetSeen.meets += 1
++					meetSeen.which[int(e.b)] = true
++					meetSeen.why[e.text] = int(meetSeen.why.get(e.text, 0)) + 1
+ 		S.out.feed.clear()
+ 		S.out.fx.clear()
+ 		if (t + 1) % hashEvery == 0 or t + 1 == ticks:
+@@ -532,8 +598,10 @@
+ 	aliases += NetSnapshot.aliasAudit(S)
+ 	aliases = aliases.filter(func(a): return not READ_ONLY_SHARED.has(a))
+ 	var play: Dictionary = SimReplay.play(rec.finish())
++	if noWalls:
++		print("seed %d  meetings in the straight run: %d tick(s) with one%s, over %.0f s" % [seed, metTicks.size(), "" if metTicks.is_empty() else ", the first at %.0f s" % (float(metTicks.keys()[0]) * SimConst.DT), float(ticks) * SimConst.DT])
+ 	var ref := {"hash": hashes, "out": outs, "final": hashes[ticks], "log": log, "exN": S.dirS.exN, "outTicks": outTicks,
+-		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0 or fellAt >= 0 or townStart, "aliases": aliases, "ko": SimCore.ended(S)}   # a forced turn or trade, a start moved, or a house felled (heaps as records), is not an input: no replay holds it
++		"replayOk": (play.ok and play.final == hashes[ticks]) or turnAt >= 0 or tradedAt >= 0 or near >= 0.0 or fellAt >= 0 or townStart, "aliases": aliases, "ko": SimCore.ended(S), "metTicks": metTicks}   # a forced turn or trade, a start moved, or a house felled (heaps as records), is not an input: no replay holds it
+ 	SimCore.dispose(S)
+ 	return ref
+ 
+@@ -632,6 +700,12 @@
+ 			r.rb.append([s, f, 0])
+ 			if fly != null:
+ 				fly.rolledBack(SS, s, f)
++			if noWalls:
++				meetRolled[0] += 1
++				for t in range(s, f):
++					if ref.metTicks.has(t):
++						meetRolled[1] += 1
++						break
+ 		sess.onConfirmed = func(b: int, st, out: String) -> void:
+ 			if st != null and st.epoch != null:
+ 				_turnTrack(r, b, st.epoch)

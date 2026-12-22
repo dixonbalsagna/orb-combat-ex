@@ -1,0 +1,149 @@
+extends SceneTree
+## Netcode scratch check (never committed): a rewind over each outcome of a body meeting a building (glance, through, embed, bounce, stop).
+## Staged as sim/core/tools/meet_check.gd does: a launched fighter thrown along the line at a building. For each outcome found: snapshots every
+## tick; restore 1, 4 and 8 ticks before the meeting and replay (a) the same inputs, (b) after a wrong guess of other inputs. Every tick's
+## gameplay hash and every meeting event must match the first run's.
+
+const WANT: Array = ["bounce", "through", "glance", "stop", "embed"]
+const LEN: int = 60
+var fails: int = 0
+var done: Dictionary = {}
+
+
+func _idle() -> Array:
+	return [NetSession.intentOf(NetSession.NEUTRAL, 0), NetSession.intentOf(NetSession.NEUTRAL, 0)]
+
+
+func _events(S: SimState) -> Array:
+	var out: Array = []
+	for e in S.out.fx:
+		if e.type == "building_hit" and e.text != "":
+			out.append("%s b%d r%.4f s%.3f>%.3f" % [e.text, int(e.b), e.amount, e.spd, e.spdOut])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return out
+
+
+func _throw(S: SimState, bi: int, vx: float, vy: float, h: float, back: float) -> void:
+	var b = S.buildings[bi]
+	SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz)
+	var g = S.fighters[0]
+	g.state = "launched"
+	g.x = SimWrap.wrap(SimWrap.wrap(b.x + SimBox.lo) - back)
+	g.y = WorldStructures.baseY(S, b) + h * WorldStructures.curH(b)
+	g.z = 0.0
+	g.vx = vx
+	g.vy = vy
+	g.hp = 1.0e9
+	g.launchT = 1.0
+	g.launchPower = 1.0
+	g.launchBy = S.fighters[1]
+	g.aimB = -1
+	g.stunTicks = 0
+	g.wallZ = 0
+	g.splashed = PackedInt32Array()
+	g.flightHits = 0
+
+
+## Steps ticks from..LEN-1, writing hash and events per tick into h and ev.
+func _run(S: SimState, from: int, h: Array, ev: Array, snaps = null) -> void:
+	for t in range(from, LEN):
+		if snaps != null:
+			snaps.append(NetSnapshot.take(S))
+		SimCore.step(S, _idle())
+		ev.append(_events(S))
+		h.append(SimHash.stateHash(S).gameplay)
+
+
+func _rewinds(S: SimState, base: NetSnapshot, outcome: String, what: String) -> void:
+	NetSnapshot.restore(S, base)
+	S.out.fx.clear()
+	var h0: Array = []
+	var ev0: Array = []
+	var snaps: Array = []
+	_run(S, 0, h0, ev0, snaps)
+	var tm: int = -1
+	for t in range(ev0.size()):
+		if tm < 0 and not ev0[t].is_empty() and String(ev0[t][0]).begins_with(outcome + " "):
+			tm = t
+	if tm < 0:
+		return
+	var bad: Array = []
+	var n: int = 0
+	var compared: int = 0
+	for d in [1, 4, 8]:
+		var from: int = maxi(0, tm + 1 - d)   # the state before tick `from`: d ticks back from just after the meeting
+		for guess in [false, true]:
+			NetSnapshot.restore(S, snaps[tm])   # play on past the meeting first, as a session is ahead when it rewinds
+			for k in range(6):
+				SimCore.step(S, _idle())
+			_events(S)
+			NetSnapshot.restore(S, snaps[from])
+			if guess:
+				var bots: Array = [NetBot.new(99 + d, 0), NetBot.new(99 + d, 1)]
+				for k in range(d + 6):
+					SimCore.step(S, [NetSession.intentOf(bots[0].next(), bots[0].word), NetSession.intentOf(bots[1].next(), bots[1].word)])
+				_events(S)
+				NetSnapshot.restore(S, snaps[from])
+			var h: Array = []
+			var ev: Array = []
+			_run(S, from, h, ev)
+			n += 1
+			for t in range(from, LEN):
+				compared += 1
+				if h[t - from] != h0[t] or ev[t - from] != ev0[t]:
+					bad.append("rewind %d%s differs at tick %d" % [d, " after a wrong guess" if guess else "", t])
+					break
+	if not bad.is_empty():
+		fails += 1
+	done[outcome] = true
+	print("ZZ %s  %s: met at tick %d (%s; %s). %d rewinds of 1, 4 and 8 ticks, %d ticks compared%s" % ["PASS" if bad.is_empty() else "FAIL", outcome, tm, ev0[tm][0], what, n, compared, "" if bad.is_empty() else "; " + str(bad)])
+
+
+func _init() -> void:
+	for world in [[7, 3], [7, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]]:
+		if done.size() == WANT.size():
+			break
+		var S := SimCore.createSim()
+		var su: Dictionary = NetTrial.SETUP.duplicate()   # the net trial's switches, with the walls off as in the copy
+		su.merge({"horde": false, "planet": world[0], "touch": world[1], "planetGen": 3, "walls": false, "meet": true}, true)
+		SimCore.newMatch(S, 4, {"p1": false, "p2": false}, su)
+		for t in range(2):
+			SimCore.step(S, _idle())
+		_events(S)
+		var base := NetSnapshot.take(S)
+		var sites: Array = []
+		var seen: Dictionary = {}
+		for i in range(S.buildings.size()):
+			var b = S.buildings[i]
+			if b.alive and not WorldSettle.noTarget(b.landmark) and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+				var c: int = WorldBrunt.strengthClass(b)
+				seen[c] = int(seen.get(c, 0)) + 1
+				if int(seen[c]) <= 2:
+					sites.append([i, c])
+		print("ZZ world planet %d touch %d: buildings across the line by class %s; S.meet %s walls %s" % [world[0], world[1], str(seen), S.meetOn, S.wallsOn])
+		for site in sites:
+			for vx in [700.0, 1200.0, 1800.0, 2600.0, 4000.0, 7000.0]:
+				for vy in [0.0, 2500.0, -900.0]:
+					for hh in [[0.4, 250.0], [0.4, 700.0], [0.4, 1400.0], [0.9, 700.0], [0.15, 1400.0]]:
+						if done.size() == WANT.size():
+							break
+						NetSnapshot.restore(S, base)
+						S.out.fx.clear()
+						_throw(S, site[0], vx, vy, hh[0], hh[1])
+						var after := NetSnapshot.take(S)
+						var got: String = ""
+						var met: int = -1
+						for t in range(LEN - 10):
+							SimCore.step(S, _idle())
+							var e: Array = _events(S)
+							if not e.is_empty():
+								got = String(e[0]).get_slice(" ", 0)
+								met = t
+								break
+						if got != "" and not done.has(got) and met >= 8:
+							_rewinds(S, after, got, "planet %d touch %d, building class %d, thrown at %.0f, %.0f" % [world[0], world[1], site[1], vx, vy])
+		SimCore.dispose(S)
+	var missing: Array = WANT.filter(func(o): return not done.has(o))
+	print("ZZ SUMMARY: outcomes rewound %s; not staged %s; %d failed" % [str(done.keys()), str(missing), fails])
+	quit(1 if fails > 0 else 0)
