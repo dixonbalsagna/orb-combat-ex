@@ -397,6 +397,20 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **What:** two players together in Pile-On on main's data (`play.farFlatOut` off): the calm camera lets the pair run ahead of the picture into a side third of the screen for a moment. It happens 6.9% of the time, against 1.4% for the ordinary camera. Centred in Orb's state (far-flat-out on): 0.8%.
 **Severity:** S4 (a moment of framing, not a lost fight). **Owner:** **Camera** (a lead-room fix is owed). **Horizon:** main's data, two players; Orb's state reads fine. **Closing step:** with the fix, the pair runs ahead into a side third no more often than the ordinary camera does (about 1.4%) on main's data, and Orb's state stays at 0.8% or lower.
 
+### GB-032: two-player Pile-On: with one player down, losing the other pad and pressing Resume leaves a run nobody is in
+
+**Found by:** Game Design (read in the code), confirmed by QA 2026-12-21 (`docs/qa/runs/8f7bffde/lost-pad/`).
+**What:** player one is down and player two's pad drops: the game pauses with the reconnect notice; Resume is allowed without the pad, player two is taken off, and the run carries on with no one in it, with no card or notice, until the 18:00 time limit ends it.
+**Where:** Orb's state at `8f7bffde2`. "Hand player two back" and the mirror case take the same path (from the code, not run).
+**Severity:** S3 (a dead run; Menu, New and Quit still work). **Owner:** Encounter and UI (Game Design's rows: `docs/design/rulings-2026-12-21.md` section 3). **Horizon:** private. **Closing step:** those rows, run on the fix.
+
+### GB-033: the Pile-On end card errors every frame (a HUD anchor asked for an enemy as if it were a pane)
+
+**Found by:** QA 2026-12-21, on the way to GB-032.
+**What:** with the end card up, `SplitFrame.screen_pos` and `shows` throw index-out-of-bounds every frame: `ui_hud.gd` `_over_place` asks for every body in `hub.models`, and `main.gd` `_hud_anchor` passes the body number on as the pane number. One player or two; all down or out of time.
+**Where:** Orb's state at `8f7bffde2`, headless editor build. A released program prints nothing; what it does to the card's place has not been looked at.
+**Severity:** S4 (not seen by a player so far as known). **Owner:** UI, with Rendering. **Horizon:** private. **Closing step:** the run in `lost-pad/` ends with no script error.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.

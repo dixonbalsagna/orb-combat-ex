@@ -52,6 +52,24 @@ for (const two of [false, true]) {
   for (const p of set) for (const [w, per] of p.houses || []) { (h[w] = h[w] || []).push(Math.max(...per)); }
   console.log('\nHouses in roof reach of a player as the wave starts:\n| Wave | Starts | With a house in reach | Median houses |\n| ---: | ---: | ---: | ---: |');
   for (const w of Object.keys(h).map(Number).sort((a, b) => a - b)) console.log(`| ${w} | ${h[w].length} | ${h[w].filter((x) => x > 0).length} (${pct(h[w].filter((x) => x > 0).length, h[w].length)}) | ${med(h[w])} |`);
+  const r = set.filter((p) => (p.w1reach || []).length);
+  if (r.length) {
+    const gone = r.map((p) => { const i = p.w1reach.indexOf(0); return i < 0 ? p.w1reach.length : i; });
+    const last = r.map((p) => p.w1reach.lastIndexOf(1) + 1);
+    console.log(`\nWave 1, a house in reach (sampled once a second): first out of reach after median ${med(gone)} s (${Math.min(...gone)} to ${Math.max(...gone)}); in reach ${pct(r.reduce((a, p) => a + p.w1reach.filter((x) => x).length, 0), r.reduce((a, p) => a + p.w1reach.length, 0))} of the wave; last in reach at median ${med(last)} s of a wave of median ${med(r.map((p) => p.w1reach.length))} s`);
+  }
+  const ends = ["still going at the script cap", "cleared", "all down", "time limit"];
+  console.log(`\nHow the runs ended: ${set.map((p) => `seed ${p.seed}: ${ends[p.over] || p.over} in wave ${p.wave} at ${Math.floor(p.t / 3600)}:${String(Math.floor(p.t / 60) % 60).padStart(2, "0")}`).join("; ")}`);
+  if (two && set.some((p) => p.juggles)) {
+    const J = set.flatMap((p) => p.juggles || []), D = set.flatMap((p) => p.seatDowns || []);
+    const waves = [...new Set(J.map((j) => j[0]))].sort((a, b) => a - b);
+    const starts = (w) => set.filter((p) => p.wave >= w).length;
+    console.log("\nPartners, per wave (mean over the runs that reached it):\n| Wave | Runs | Bodies broken | Bodies both partners hit | Hand-overs | Partner downs |\n| ---: | ---: | ---: | ---: | ---: | ---: |");
+    for (const w of waves) { const n = starts(w), jw = J.filter((j) => j[0] === w); console.log(`| ${w} | ${n} | ${(jw.length / n).toFixed(1)} | ${(jw.filter((j) => j[2] > 1).length / n).toFixed(1)} | ${(jw.reduce((a, j) => a + j[3], 0) / n).toFixed(1)} | ${(D.filter((d) => d[0] === w).length / n).toFixed(2)} |`); }
+    const both = J.filter((j) => j[2] > 1), len = both.map((j) => j[1]);
+    console.log(`\nJuggles both partners had a hand in: ${both.length} of ${J.length}. Hits (the breaking blow and every blow after it): median ${med(len)}, longest ${len.length ? Math.max(...len) : "-"}; ` + [3, 4, 5, 6, 8, 10].map((k) => `${k} or more ${pct(len.filter((x) => x >= k).length, len.length)} (${(len.filter((x) => x >= k).length / set.length).toFixed(1)} a run)`).join(", "));
+    console.log(`Downs a run: ${(D.length / set.length).toFixed(1)}; runs with one or more: ${set.filter((p) => (p.seatDowns || []).length).length} of ${set.length}`);
+  }
   if (two) {
     const all = set.flatMap((p) => p.breaks).filter((b) => !b[4]);
     const d = all.map((b) => b[1]);

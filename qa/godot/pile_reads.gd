@@ -15,14 +15,51 @@ extends SceneTree
 var args: Dictionary = {}
 var _xc: Dictionary = {}     # event name -> count, this run
 var _xh: Array = []          # at each wave start: [wave, houses in roof reach of each seated player (WorldBrunt.roofCandidates, the director own test for a roof send)]
+var _xj: Dictionary = {}     # body slot -> the juggle open on it: wave, hits (the breaking blow and every later blow a seat lands on it), the seats with a hand in it, hand-overs
+var _xd: Array = []          # each juggle once ended: [wave, hits, seats with a hand in it, hand-overs]
+var _xp: Array = []          # each horde_down: [wave, seat]
+var _xr: Array = []          # wave 1, once a second while it is fought: 1 when any seated player has a house in roof reach, else 0
 var _xs: Array = []          # at each horde_break with two players: [wave, distance apart in body heights, breaker slot, cause]
 
 
+func _xend(slot: int) -> void:
+	if _xj.has(slot):
+		var j: Dictionary = _xj[slot]
+		_xd.append([j.wave, j.hits, j.hands.size(), j.passes])
+		_xj.erase(slot)
+
+
+# A juggle runs from horde_break until the slot breaks again (or the run ends). Blows after the break: horde_juggle (a catch), horde_bounce (a ground hop, not its "land" form), horde_slam.
+func _xjug(S: SimState, e, name: String) -> void:
+	if name == "cue:horde_down":
+		_xp.append([int(S.horde.wave), int(e.actor)])
+		return
+	var slot: int = int(e.actor)
+	if name == "cue:horde_break":
+		_xend(slot)
+		_xj[slot] = {"wave": int(S.horde.wave), "hits": 1, "hands": {int(e.attacker): true}, "last": int(e.attacker), "passes": 0}
+	elif _xj.has(slot) and (name == "cue:horde_juggle" or name == "cue:horde_slam" or (name == "cue:horde_bounce" and str(e.text) != "land")):
+		var j: Dictionary = _xj[slot]
+		var by: int = int(e.attacker)
+		j.hits += 1
+		j.hands[by] = true
+		if by != int(j.last):
+			j.passes += 1
+			j.last = by
+
+
 func _x(S: SimState, two: bool) -> void:
+	if S.horde.wave == 1 and S.horde.rest == 0 and S.tick % 60 == 0:
+		var any: int = 0
+		for s in range(2 if two else 1):
+			if WorldBrunt.roofCandidates(S, S.fighters[s]).size() > 0:
+				any = 1
+		_xr.append(any)
 	for e in S.out.fx:
 		var ty: String = str(e.type)
 		var name: String = ("cue:" + str(e.kind)) if ty == "cue" else ty
 		_xc[name] = int(_xc.get(name, 0)) + 1
+		_xjug(S, e, name)
 		if two and name == "cue:horde_break":
 			var a = S.fighters[0]
 			var b = S.fighters[1]
@@ -449,7 +486,7 @@ func _run(seed: int, level: String, kind: String, two: bool) -> Dictionary:
 			var inReach: Array = []
 			for s in range(n):
 				inReach.append(WorldBrunt.roofCandidates(S, S.fighters[s]).size())
-			_xh.append([int(curWave), inReach])
+			_xh.append([int(curWave), inReach, int(S.horde.t)])
 			r.town.atWave.append(townAll.filter(func(i): return S.buildings[i].alive).size())
 			r.reach.atWave.append(reachSet.filter(func(i): return S.buildings[i].alive).size())
 			r.reach.n10atWave.append(near10.filter(func(i): return S.buildings[i].alive).size())
@@ -642,8 +679,14 @@ func _init() -> void:
 	for k in range(int(args.get("seeds", "10"))):
 		_xc = {}
 		_xs = []
+		_xr = []
+		_xj = {}
+		_xd = []
+		_xp = []
 		_xh = []
 		var r: Dictionary = _run(base + k, level, kind, args.has("two"))
-		print("PILEX " + JSON.stringify({"seed": base + k, "two": args.has("two"), "level": level, "pad": kind, "wave": r.wave, "felled": r.felled, "over": r.over, "t": r.runT, "waveTicks": r.waveTicks, "downs": r.downs, "downAt": r.downAt, "breaks": _xs, "houses": _xh, "counts": _xc}))
+		for slot in _xj.keys():
+			_xend(slot)
+		print("PILEX " + JSON.stringify({"seed": base + k, "two": args.has("two"), "level": level, "pad": kind, "wave": r.wave, "felled": r.felled, "over": r.over, "t": r.runT, "waveTicks": r.waveTicks, "downs": r.downs, "downAt": r.downAt, "breaks": _xs, "w1reach": _xr, "juggles": _xd, "seatDowns": _xp, "houses": _xh, "counts": _xc}))
 	print("PILE_DONE")
 	quit(0)

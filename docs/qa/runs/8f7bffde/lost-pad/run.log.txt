@@ -1,0 +1,20 @@
+Q switches rows=54 keys=57 wrong=0 (read from the program's own pack)
+Q r setup cfg={"ai_level":"medium","captions":true,"edge_captions":false,"guide":true,"intros":true,"mode":"horde","p1":"pad","p1_fighter":"PROTAGONIST","p2":"kb","p2_fighter":"RIVAL","planet_size":"medium","players":1,"reduce_flashing":true,"shake":true,"waves":6}
+Q r match size= load_ms=5011 hordeOn=true columns=4800 buildings=3055
+Q r player_two_in=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q lost both_in paused=false card=false list=[] notice="" p1[phase=2 out=false human=true hp=1577] p2[phase=2 out=false human=true] over=0 wave=1 felled=0 clock_s=8.3 cap_s=1080 ticks=495
+Q lost p1_down paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=false human=true] over=0 wave=1 felled=0 clock_s=10.8 cap_s=1080 ticks=648
+Q lost p2_pad_gone paused=true card=true list=["resume", "howto", "settings", "feedback", "about", "menu", "new", "quit"] notice="Player 2's controller disconnected, reconnect to carry on" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=false human=false] over=0 wave=1 felled=0 clock_s=10.8 cap_s=1080 ticks=648
+Q lost resume_chosen=true
+Q lost after_resume paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=0 wave=1 felled=0 clock_s=11.7 cap_s=1080 ticks=700
+Q lost waiting_5s paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=0 wave=1 felled=0 clock_s=17.3 cap_s=1080 ticks=1036
+Q lost waiting_10s paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=0 wave=1 felled=0 clock_s=22.5 cap_s=1080 ticks=1352
+Q lost waiting_15s paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=0 wave=1 felled=0 clock_s=27.6 cap_s=1080 ticks=1657
+Q lost waiting_20s paused=false card=false list=[] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=0 wave=1 felled=0 clock_s=32.6 cap_s=1080 ticks=1958
+SCRIPT ERROR: Out of bounds get index '2' (on base: 'PackedFloat64Array')
+   at: SplitFrame.screen_pos (res://render/camera/split_frame.gd:130)
+SCRIPT ERROR: Out of bounds get index '2' (on base: 'Array')
+   at: SplitFrame.shows (res://render/camera/split_frame.gd:179)
+SCRIPT ERROR: Out of bounds get index '2' (on base: 'PackedFloat64Array')
+   at: SplitFrame.screen_pos (res://render/camera/split_frame.gd:130)
+Q lost at_the_limit paused=true card=true list=["again", "save", "menu", "feedback", "quit"] notice="" p1[phase=7 out=false human=true hp=1577] p2[phase=2 out=true human=false] over=3 wave=1 felled=0 clock_s=1080.0 cap_s=1080 ticks=2438

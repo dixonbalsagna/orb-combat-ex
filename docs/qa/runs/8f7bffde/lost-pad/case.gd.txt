@@ -1,0 +1,42 @@
+# the probe case (GDScript, appended to my rehearsal probe)
+# EP 12-21 (Game Design's read): two-player Pile-On, player one down, then player two's pad drops out. What a person sees, and whether the run carries on with nobody in it.
+func _lost_line(tag: String) -> void:
+	var h = _main.host
+	var S = h.S
+	var a = S.fighters[0]
+	var b = S.fighters[1]
+	print("Q lost %s paused=%s card=%s list=%s notice=\"%s\" p1[phase=%d out=%s human=%s hp=%d] p2[phase=%d out=%s human=%s] over=%d wave=%d felled=%d clock_s=%.1f cap_s=%.0f ticks=%d" % [tag, str(h.paused), str(_ui.is_pause_menu_open()), str(_pause_ids()) if _ui.is_pause_menu_open() else "[]", str(_ui.unplug_notice()), a.hd.phase, str(a.out), str(a.ai == null), int(a.hp), b.hd.phase, str(b.out), str(b.ai == null), S.horde.over, S.horde.wave, S.horde.felled, S.horde.t / 60.0, DirHorde.capTicksOf(S) / 60.0, int(h.ticks)])
+
+
+func _case_rlost() -> void:
+	if not await _start_horde(""):
+		return _finish(1)
+	await _r_join()
+	await _frames(240)
+	_lost_line("both_in")
+	if _main.host.S.fighters[1].ai != null or _main.host.S.fighters[1].out:
+		return _finish(1)
+	var S = _main.host.S
+	DirHorde._down(S, S.fighters[0])   # the sim's own way down (a blow's)
+	await _frames(90)
+	_lost_line("p1_down")
+	_main._on_joy_connection(1, false)   # the same call the engine's signal makes when pad two goes
+	await _frames(30)
+	_lost_line("p2_pad_gone")
+	if _ui.is_pause_menu_open():
+		var went: bool = await _choose_pause("resume")
+		await _frames(30)
+		print("Q lost resume_chosen=%s" % str(went))
+		_lost_line("after_resume")
+		if _ui.is_pause_menu_open():
+			await _tap(JOY_BUTTON_START)
+			await _frames(30)
+			_lost_line("after_start_button")
+	for i in range(4):
+		await _frames(300)
+		_lost_line("waiting_%ds" % ((i + 1) * 5))
+	# the 18-minute limit, brought near instead of waited out
+	S.horde.t = DirHorde.capTicksOf(S) - 300
+	await _frames(600)
+	_lost_line("at_the_limit")
+	_finish(0)
