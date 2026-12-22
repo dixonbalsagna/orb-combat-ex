@@ -168,7 +168,21 @@ Bumps cost the most, and they come from single crests, not from rough ground. Wo
 
 **A fault found on the way, in today's game and not from the throw.** On the copy's settings, a full hold started out of reach and let go about 2.75 to 3.4 bh from the rival loses its full blow and lands as an ordinary planned hit. It works from closer and from further. It's Encounter's to fix.
 
-**Still to check:** the same press later in a match, at tiers 3 and 4, once the straight slam is due (§2). It only matters for the *down* press now.
+**100 seconds into a match, tiers 3 and 4** (six places, World's full stack):
+- **Toward is the same throw:** 34 to 40 bh at tier 3 and 55 to 61 at tier 4. 11 of the 12 end by friction.
+- **Down is the straight slam, 12 of 12,** with no slide at all. So once the slam is due (§2), toward is the only sure way to a long trench at those tiers.
+
+**On steep ground they bounce off instead of sliding.** Over 40° to the ground is a bounce, and a throw never points less than 5° below level, so a slope of about 35° or more ahead is too steep. In eight real matches:
+
+| Slope over the 2 bh ahead | Throws | Didn't slide within a second |
+| :--- | ---: | ---: |
+| Under 35° | 55 | 4 |
+| 35 to 45° | 3 | 1 |
+| Over 45° | 10 | **8** |
+
+- **Most bounce 5 to 16 bh up.** 11 of the 13 were on the same stretch of steep rock.
+- **Over the 16 counted matches (§7), 14 of the 141 throws never slid at all.**
+- **Combat would leave it.** Being thrown into a cliff and bouncing off is what should happen there.
 
 ## 7. How often it lands
 

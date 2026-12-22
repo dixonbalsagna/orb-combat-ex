@@ -36,17 +36,25 @@ Encounter's draft of 22 December 2026, taken over by Combat the same day; Encoun
 | Patch | Files | Whose |
 | :--- | :--- | :--- |
 | `ground-throw.patch` | `sim/director/` `stick.gd`, `launch.gd`, `melee.gd`, `brawl.gd` (one line), `swing.gd` (two places), `horde.gd` (three slots' numbers); `data/director/stick.json`; `sim/director/tools/ground_throw_check.gd` and its `.uid` (new); `sim/director/tools/full_send_check.gd` (holds the throw off for its own rows) | Encounter's |
-| `grant-tools-schema-ci.patch` | `tools/schemas/director-stick.schema.json`; `.github/workflows/ci.yml` | **Tools' (a grant)** |
+| **`ground-throw-2.patch`, on top of it** | `stick.gd`, `brawl.gd`, `melee.gd` (comments only in the last two); the two checks | Encounter's |
+| `docs/tools/pending/ground-throw-ci/ground-throw-ci.patch`. It replaces `grant-tools-schema-ci.patch` here | `tools/schemas/director-stick.schema.json`; `.github/workflows/ci.yml` | **Tools'** |
 | `grant-trial-row.patch` | `tools/trial-switches.json` (the row that turns it on in Orb's copy); `net/tools/trial.gd` (one arm, so the network checks know the row) | **The Executive Producer's and Netcode's (a grant)** |
 
-The first two land together. The third goes in when Orb's copy should have the throw, and needs the first. The cue `stick_full_send` says family `throw` for it, building or not. Haptics has no row for that word and plays the one it plays for `across`.
+The first three land together, in this order. The trial row goes in when Orb's copy should have the throw.
+
+**What `ground-throw-2.patch` does:**
+- **The two-fighter count is back to its baseline, 364.** The line it counted read the running exchange straight from `S.dirS.ex`. It now asks `DirBrawl.exOf`, the director's one place for it.
+- **A blow that sends nobody leaves nothing behind.** Once it's over, "the rival was on the ground" and where the thrower stood are cleared. The check has a new row for it.
+- New comments say "they".
+
+The cue `stick_full_send` says family `throw` for it, building or not. Haptics has no row for that word and plays the one it plays for `across`.
 
 ## What Combat changed in Encounter's draft
 
 | Change | Why |
 | :--- | :--- |
 | `buildingBh` 10, and the check's rows at 9 and 11 bh | Game Design's new number |
-| **`brawl.gd`, one line, a grant from Encounter:** a full hold let go beside a rival **lying down** arrives as its own blow | An exchange that starts on a downed rival is a planned one, so the stick's full blow never lands and "lying down counts" couldn't happen. Only this press, only with the switch on. **It needs Encounter's yes** |
+| **`brawl.gd`, one line, a grant from Encounter:** a full hold let go beside a rival **lying down** arrives as its own blow | An exchange that starts on a downed rival is a planned one, so the stick's full blow never lands and "lying down counts" couldn't happen. Only this press, only with the switch on. Encounter said yes on 22 December |
 | `swing.gd`: the world doesn't turn for this throw | The turn is for sends through the air. A body going along the ground stays on the line it was thrown on |
 | `melee.gd` and `launch.gd`: the slope is read before the turn is planned (`DirLaunch.throwLine`) | The planner reads the ground on the line a turn will **end** on. He meets the ground two ticks later, so the draft sent 7 of 24 throws 6 to 9 degrees off. Buildings are still planned with the turn, as today |
 | `upBh`, the throw's own number | Game Design's section 9: it was played at 2, counted, and set to 1 for the first copy. `airBh` also decides what right stick down does, so it isn't shared |
@@ -75,6 +83,7 @@ The first two land together. The third goes in when Orb's copy should have the t
 | Saved, played on, put back and played again at six moments of a real throw, every tier | 24 of 24 the same. Losing the "just thrown" mark is caught |
 | Netcode's rollback check with right-stick bots, throw on | Passes. It isn't known whether its bots ever threw |
 | Tools' trial row check, with the third patch | 54 rows fit |
+| **With `ground-throw-2.patch`:** the throw's check, CI's size, main's settings; the two-fighter count | 39 of 39 (the new row fails with the rule taken out); 364 against 364 |
 
 **World's full stack** is trench-by-force, trench-paths, trench-nose, stay-down and slide-out (b7087dad388c, `endBelow` at 900), with their grants.
 
