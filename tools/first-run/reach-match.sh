@@ -98,7 +98,8 @@ while [ "$n" -lt 2 ] && [ "$esc" -lt 3 ]; do
   press Escape; wait_frames 120
   n=$(moving); step "after Escape: $n different pictures among the last 12"
 done
-tick_of() { grep -o '"ticks\{0,1\}": *[0-9]*' "$1" | head -n 1 | grep -o '[0-9]*$'; }
+# The tick the file was saved at is the LARGEST in it: the first is the mark of the match's first report, the same in every later file (run 51067488536 read 150 twice).
+tick_of() { grep -o '"ticks\{0,1\}": *[0-9]*' "$1" | grep -o '[0-9]*$' | sort -n | tail -n 1; }
 report; first=$found; t1=$(tick_of "$first"); pic1=$(newest)
 play_from=$(count)                          # not "from": wait_frames has its own
 move d 90; move w 60; move a 90

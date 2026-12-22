@@ -1,0 +1,403 @@
+diff --git a/docs/tools/turnstile.md b/docs/tools/turnstile.md
+index eae1438d6..996cbf181 100644
+--- a/docs/tools/turnstile.md
++++ b/docs/tools/turnstile.md
+@@ -10,7 +10,8 @@ Nothing, unless your run is not `normal`:
+ bash tools/godot-run.sh --class gate  ...   # critical path: goes first
+ bash tools/godot-run.sh --class short ...   # under 3 minutes: goes before normal ones
+ ORB_RUN_CLASS=gate node tools/gate.mjs -- bash tools/godot-run.sh ...   # the same, for a script's runs
+-bash tools/godot-run.sh --status            # who is running and who is waiting
++bash tools/godot-run.sh --memory 5 ...      # the run will hold about 5 GB (say so over 3)
++bash tools/godot-run.sh --status            # who is running, what each holds, and who is waiting
+ ```
+ 
+ A waiting run prints one line with its place (again every 5 minutes). The wait does not count against `--time-limit`.
+@@ -36,6 +37,12 @@ While less than **4 GB of committed memory** is free (Windows), a job waits alth
+ 
+ Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
+ 
++## Big jobs
++
++A run that will hold **more than 3 GB** of committed memory says so: `--memory 5` (or `ORB_RUN_MEMORY=5`). It then **does not start while another session is named to go first**; it says so and waits. The named session's own big run starts as usual.
++
++`--status` shows what each running job holds (the job and everything it started). When the floor is what holds the line, it names the job that holds the most, and what all running jobs hold together (a small total means the memory is elsewhere on the PC). A job past 3 GB that did not say so is marked there and written once to `~/.orb-turnstile/big-jobs.log`, by `--status` or by the first in line (which looks every 30 s); with nobody waiting and nobody asking, nothing looks. **Nothing is ever stopped by the tool: only its owner stops a job.**
++
+ ## One session first (for the EP)
+ 
+ ```bash
+diff --git a/tools/godot-run.sh b/tools/godot-run.sh
+index a004ca846..dd3942724 100755
+--- a/tools/godot-run.sh
++++ b/tools/godot-run.sh
+@@ -11,7 +11,8 @@
+ #
+ #   bash tools/godot-run.sh --time-limit 600 <a --script run>                          this run's time limit in seconds (0 or none: no limit); or ORB_RUN_TIMEOUT=600 for every run of the shell
+ #   bash tools/godot-run.sh --class gate <a run>                                       the run's class in the waiting line: gate (critical path, goes first), normal (the default), short (under 3 minutes); or ORB_RUN_CLASS
+-#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC and who is waiting
++#   bash tools/godot-run.sh --memory 5 <a run>                                        the run will hold about 5 GB: say so over 3 GB, and it starts only when nobody is named to go first; or ORB_RUN_MEMORY
++#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC, what each holds, and who is waiting
+ #
+ # THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
+ # line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
+@@ -43,6 +44,7 @@ native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+ lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
+ 
+ fresh="${ORB_FRESH:-}"; limit=""; window=0; class="${ORB_RUN_CLASS:-normal}"
++memory="${ORB_RUN_MEMORY:-}"
+ while :; do   # the launcher's own options, first, in any order
+   case "${1:-}" in
+     --window) window=1; shift ;;   # ONLY for tools/machine/window-guard.mjs (Orb's decision of 2026-12-21): see below
+@@ -51,6 +53,8 @@ while :; do   # the launcher's own options, first, in any order
+     --time-limit=*) limit="${1#*=}"; shift ;;
+     --class) [ -n "${2:-}" ] || refuse "--class takes gate, normal or short"; class="$2"; shift 2 ;;
+     --class=*) class="${1#*=}"; shift ;;
++    --memory) [ -n "${2:-}" ] || refuse "--memory takes the GB the run will hold, such as 5"; memory="$2"; shift 2 ;;
++    --memory=*) memory="${1#*=}"; shift ;;
+     *) break ;;
+   esac
+ done
+@@ -76,6 +80,7 @@ if [ "$window" = 1 ]; then
+   [ -n "${ORB_RUN_DATA:-}" ] || refuse "--window needs ORB_RUN_DATA (a scratch data folder; never Orb's game data)"
+ fi
+ case "$class" in gate|normal|short) ;; *) refuse "--class (or ORB_RUN_CLASS) is gate, normal or short: $class" ;; esac
++case "$memory" in *[!0-9.]*|*.*.*|.) refuse "--memory (or ORB_RUN_MEMORY) is a number of GB, such as 5: $memory" ;; esac
+ turnstile="$(dirname "$self")/machine/turnstile.mjs"
+ # the turnstile's folder is the person's own, found before the run's folders are moved
+ real_home="${USERPROFILE:-${HOME:-}}"; [ -n "$real_home" ] && real_home="$(posix "$real_home")"
+@@ -365,7 +370,7 @@ take_place() {
+   [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
+   # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
+   if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
+-  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
++  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" ${memory:+--memory "$memory"} || true; fi
+   export ORB_TURNSTILE_HELD=1
+ }
+ 
+diff --git a/tools/machine/turnstile-selftest.mjs b/tools/machine/turnstile-selftest.mjs
+index 8ae9f836d..6b724234e 100644
+--- a/tools/machine/turnstile-selftest.mjs
++++ b/tools/machine/turnstile-selftest.mjs
+@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
+ import { tmpdir } from 'node:os';
+ import { dirname, join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { AGE_MS, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
++import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ let ran = 0, failed = 0;
+@@ -56,6 +56,29 @@ const Q = [{ pid: 1, seen: now - UNSEEN_MS - 1 }, { pid: 2, seen: now }, { pid:
+ check('one that has stopped looking keeps no room; one written by the older turnstile does', aheadOf(Q, [1, 2, 3, 4], 4, now) === 2 && aheadOf(Q, [1, 2, 3, 4], 1, now) === 0);
+ check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
+ 
++// ---- big jobs (pure)
++const P = (pid, ppid, gb, born = '') => ({ pid, ppid, gb, born });
++const tree = [P(10, 1, 0.01, '5'), P(11, 10, 0.02, '6'), P(12, 11, 4.5, '7'), P(13, 10, 0.5, '8'), P(20, 1, 0.4, '5'), P(99, 10, 9, '1')];
++check('a job holds what its process and everything it started hold', Math.abs(jobGB(tree, 10) - 5.03) < 1e-9 && jobGB(tree, 20) === 0.4, String(jobGB(tree, 10)));
++check('...not a process older than its "parent" (a reused number), and a job that is not there is unknown', jobGB(tree, 10) < 9 && jobGB(tree, 77) === null && jobGB(null, 10) === null);
++{
++  const B = (pid, session, memory, cls = 'gate', arrived = 1) => ({ ...T(pid, session, cls, arrived), memory });
++  const list = [run(90, 'z'), B(1, 'a', 5), T(2, 'b', 'normal', 2)];
++  check(`a job that says more than ${BIG_GB} GB does not start while another session is named`, plan(list, 4, now, { session: 'sim' }).admit.join() === '2' && plan(list, 4, now, { session: 'sim' }).line.join() === '1');
++  check('...it starts as usual when nobody is named', plan(list, 4, now).admit.join() === '1,2');
++  check('...and the named session\'s own big job starts', plan([run(90, 'z'), B(1, 'sim-1', 5)], 4, now, { session: 'sim' }).admit.join() === '1');
++  check(`...one that says ${BIG_GB} GB or less is like any other`, plan([run(90, 'z'), B(1, 'a', BIG_GB)], 4, now, { session: 'sim' }).admit.join() === '1');
++  const live = [{ ...run(10, 'a'), label: 'big.gd' }, { ...run(20, 'b'), label: 'small.gd' }, { ...T(3, 'c', 'gate', 1), label: 'w.gd' }, { ...B(4, 'd', 5), label: 'asks.gd' }];
++  const st = statusLines(live, 10, now, { session: 'sim', until: 0 }, tree).join('\n');
++  check('status shows what each running job holds', /memory, what\):/.test(st) && /5\.03 GB  big\.gd/.test(st) && /0\.40 GB  small\.gd/.test(st), st);
++  check('...marks one past the line that did not say so, and only that one', /big\.gd  \(over 3 GB and did not say so: --memory\)/.test(st) && !/small\.gd  \(over/.test(st), st);
++  check('...and says why a big one waits', /asks\.gd  \(wants 5 GB: waits while somebody is named\)/.test(st), st);
++  check('with no process list the status is as it was', /for, what\):/.test(statusLines(live, 10, now).join('\n')));
++  const m = memoryLines(live, 3, 4, 10, now + YOUNG_MS, null, tree).join('\n');
++  check('when the floor holds the line, status names the job that holds the most', /floor is holding 2 waiting; the most is held by pid 10, big\.gd, session a: 5\.03 GB \(all running jobs together 5\.43 GB\)/.test(m), m);
++  check('...and says nothing of it when memory is plenty or nobody waits', !/most is held/.test(memoryLines(live, 30, 4, 10, now + YOUNG_MS, null, tree).join()) && !/most is held/.test(memoryLines(live.slice(0, 2), 3, 4, 10, now + YOUNG_MS, null, tree).join()));
++}
++
+ const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
+ const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
+ try {
+@@ -66,6 +89,15 @@ try {
+   writeFileSync(join(q, `${gone}.json`), JSON.stringify(T(gone, 'a', 'gate', 1, 'running')));
+   check('a dead process\'s ticket holds no place, and is removed', readTickets(q).length === 0 && readdirSync(q).length === 0);
+ 
++  // ---- the line in the log
++  {
++    const d = join(dir, 'qb');
++    spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(d))})`]);
++    const live = [{ ...run(10, 'a'), label: 'big.gd' }, { ...run(12, 'b'), label: 'said.gd', memory: 5 }, { ...run(20, 'c'), label: 'small.gd' }];
++    const first = noteBig(d, live, tree), again = noteBig(d, live, tree), log = () => readFileSync(join(d, 'big-jobs.log'), 'utf8').trim().split('\n');
++    check('a job past the line that did not say so gets one line in the log, once', first.length === 1 && again.length === 0 && log().length === 1 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  5\.0 GB without --memory  pid 10  session a  big\.gd$/.test(log()[0]), JSON.stringify(log()));
++  }
++
+   // ---- naming one to go first, from the command line
+   const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), ...a, '--dir', q], { encoding: 'utf8' });
+   const set = cli('first', 'sim', '--only', '--minutes', '30');
+@@ -79,13 +111,13 @@ try {
+   {
+     const holders = [], waiters = [];
+     const until = async (f, ms = 30000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
+-    const scene = (name) => {
++    const scene = (name, more = {}) => {
+       const d = join(dir, name); spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(d))})`]);
+       const mem = join(dir, `${name}.gb`), free = (gb) => { writeFileSync(`${mem}.tmp`, String(gb)); renameSync(`${mem}.tmp`, mem); };
+       const hold = () => { const h = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'ignore' }); holders.push(h); return h; };
+-      const env = { ...process.env, ORB_FREE_COMMIT_GB: '', ORB_FREE_COMMIT_FILE: mem, ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_TURNSTILE_LIMIT: '10' };
+-      const queue = async (session, cls) => {
+-        const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--class', cls, '--session', session, '--label', session, '--dir', d], { env, stdio: 'ignore' });
++      const env = { ...process.env, ORB_FREE_COMMIT_GB: '', ORB_FREE_COMMIT_FILE: mem, ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_TURNSTILE_LIMIT: '10', ...more };
++      const queue = async (session, cls, ...extra) => {
++        const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--class', cls, '--session', session, '--label', session, '--dir', d, ...extra], { env, stdio: 'ignore' });
+         const me = { h, w, in: false }; waiters.push(w);
+         w.on('exit', (code) => { me.in = code === 0; });
+         await until(() => readTickets(d).some((x) => x.pid === h.pid && x.seen));
+@@ -120,6 +152,23 @@ try {
+       w.free(4.5); await until(() => long.in); await wait(2500);
+       check('a real waiting job written 21 minutes ago gets the next memory before a gate', long.in && !fresh.in && ticket.rule === RULE, `long ${long.in} gate ${fresh.in} rule ${ticket.rule}`);
+ 
++      const g = scene('m-big'), naming = join(g.d, 'first.json');
++      writeFileSync(naming, JSON.stringify({ session: 's-other', only: false, until: Date.now() + 600000 }));
++      g.free(30);
++      const asks = await g.queue('s-asks', 'gate', '--memory', '5'), plain = await g.queue('s-plain', 'normal');
++      await until(() => plain.in); await wait(2500);
++      check('a waiting job that said 5 GB stays out while somebody is named, and others pass it', plain.in && !asks.in && readTickets(g.d).find((x) => x.pid === asks.h.pid)?.seen === 1, `plain ${plain.in} asks ${asks.in}`);
++      rmSync(naming, { force: true }); await until(() => asks.in);
++      check('...and goes in when the naming ends', asks.in);
++
++      const pf = join(dir, 'procs.json'), n = scene('m-note', { ORB_PROCS_FILE: pf });
++      const running = readTickets(n.d)[0];
++      writeFileSync(pf, JSON.stringify([P(running.pid, 1, 4.6)]));
++      n.free(1);
++      await n.queue('s-first', 'gate');
++      await until(() => existsSync(join(n.d, 'big-jobs.log')));
++      check('the first in line writes down a running job that passed 3 GB unsaid, and stops nothing', /4\.6 GB without --memory  pid \d+  session r /.test(readFileSync(join(n.d, 'big-jobs.log'), 'utf8')) && readTickets(n.d).some((x) => x.pid === running.pid && x.state === 'running'));
++
+       const b = scene('m-dies');
+       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
+       head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));
+@@ -141,7 +190,7 @@ try {
+     writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; --code=*) c="${a#--code=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\nexit "${c:-0}"\n');
+     chmodSync(eng, 0o755);
+     const order = join(dir, 'order.txt');
+-    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
++    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_RUN_MEMORY: '', ORB_PROCS_FILE: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
+     // a Node script starting the launcher straight, as the tools do
+     const start = (tag, nap, opts = [], env = {}, script = true) => {
+       const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+@@ -166,6 +215,18 @@ try {
+     check('every run ends well, and waiting does not count against the time limit', ra.code === 0 && rb.code === 0 && rg.code === 0 && /DONE/.test(rb.out), `${ra.code} ${rb.code} ${rg.code} ${rb.err}`);
+     check('one at a time, the gate before the normal run that came first', lines().join(',') === 'a start,a end,g start,g end,b start,b end', lines().join(','));
+ 
++    // a big run says so to the launcher
++    rmSync(order, { force: true });
++    const named = join(dir, 'q', 'first.json');
++    writeFileSync(named, JSON.stringify({ session: 's-other', only: false, until: Date.now() + 600000 }));
++    const big = start('big', 0, ['--memory', '5']);
++    await until(() => /nobody is named/.test(big.err()) || lines().includes('big start'));
++    check('--memory 5 waits while another session is named, and says why', /it said it wants 5 GB, so it starts when nobody is named to go first \(s-other/.test(big.err()) && !lines().includes('big start'), big.err() + lines().join(','));
++    rmSync(named, { force: true });
++    const rbig = await big.done;
++    check('...and runs when the naming ends', rbig.code === 0 && lines().includes('big end'), `${rbig.code} ${rbig.err}`);
++    check('--memory that is no number is refused', (() => { const r = spawnSync(bash, [launcher, '--memory', 'lots', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 }); return r.status === 2 && /number of GB/.test(r.stderr); })());
++
+     // a killed job never holds a place
+     rmSync(order, { force: true });
+     const k = start('k', 60, [], {}, false);                             // a scene run: the exec path
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+index ce7b8e268..e7a9f54a0 100644
+--- a/tools/machine/turnstile.mjs
++++ b/tools/machine/turnstile.mjs
+@@ -1,5 +1,5 @@
+ // The turnstile: a machine-wide limit on Godot jobs at once, with a waiting line (Tools, 2026-12-21; the EP's brief: seventeen ran at once and the critical gate starved). docs/tools/turnstile.md.
+-//   node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> [--dir <folder>]    waits for a place for the job of process <pid> (tools/godot-run.sh does this)
++//   node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> [--memory <GB>] [--dir <folder>]    waits for a place for the job of process <pid> (tools/godot-run.sh does this)
+ //   node tools/machine/turnstile.mjs status [--dir <folder>]                                                                     who is running and who is waiting
+ //   node tools/machine/turnstile.mjs first <session> [--only] [--minutes N] [--dir <folder>] | first --clear                     one session goes ahead of everyone (--only: nobody else starts); ends by itself
+ // A job holds its place for as long as its process lives: nothing has to be given back, and a dead process's ticket is removed by whoever looks next (the PID is checked; a file alone holds nothing).
+@@ -12,9 +12,12 @@
+ // floor there, and they wait behind it (holdOlder; 2026-12-22). This file keeps its own reading in memory-real.json.
+ // Nobody waits for ever behind gates: after the session named first, a job that has waited 20 minutes goes in order of arrival, whatever its class or its session's share (2026-12-22: with memory for only
+ // a few jobs, normal and short ones sat 40 minutes). Only for tickets written by this rule (`rule`): an older copy orders the line without it, and two jobs must never each wait for the other.
++// Big jobs (2026-12-22: one 4.6 GB job held fifteen back for eleven minutes and nobody could see why): a job that will hold more than 3 GB says so (--memory), and it does not start while another session
++// is named to go first. --status shows what each running job holds, and names the biggest when the floor holds the line. One that passes 3 GB unsaid is written to big-jobs.log, by --status or by the first
++// in line. Nothing is ever stopped by this file: only a job's owner stops it.
+ // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
+ import { spawnSync } from 'node:child_process';
+-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
++import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+ import { homedir } from 'node:os';
+ import { dirname, join, resolve, basename } from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+@@ -24,6 +27,7 @@ export const CLASSES = ['gate', 'normal', 'short'];
+ export const AGE_MS = 5 * 60 * 1000;
+ export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
+ export const HELD_UNDER_GB = 0.5;   // how far under the floor the figure shown to older copies is
++export const BIG_GB = 3, BIG_LOOK_MS = 30000;   // over BIG_GB a job says so; the first in line looks at the running jobs this often
+ export const STARVE_MS = 20 * 60 * 1000, RULE = 2;   // waited this long: by arrival; RULE is written into a ticket by this version
+ export const UNSEEN_MS = 30000, SEEN_EVERY_MS = 5000;   // a waiting job writes down that it is still looking; one that has stopped reserves nothing
+ const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
+@@ -91,6 +95,44 @@ export function readFirst(dir, now = Date.now()) {
+ }
+ const clock = (ms) => new Date(ms).toTimeString().slice(0, 5);
+ 
++/** Every process as { pid, ppid, gb, born }, gb its committed memory; null where it cannot be read. */
++export function readProcs(env = process.env) {
++  if (env.ORB_PROCS_FILE) { try { return JSON.parse(readFileSync(env.ORB_PROCS_FILE, 'utf8')); } catch { return null; } }   // the self-test
++  if (process.platform !== 'win32') return null;
++  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', "([wmisearcher]'SELECT ProcessId,ParentProcessId,PageFileUsage,CreationDate FROM Win32_Process').Get() | ForEach-Object { '{0} {1} {2} {3}' -f $_.ProcessId,$_.ParentProcessId,$_.PageFileUsage,$_.CreationDate }"], { encoding: 'utf8', timeout: 10000, windowsHide: true });
++  if (r.status !== 0) return null;
++  const out = (r.stdout || '').split('\n').map((l) => l.trim().split(/\s+/)).filter((f) => f.length >= 3).map(([pid, ppid, kb, born]) => ({ pid: Number(pid), ppid: Number(ppid), gb: Number(kb) / 1048576, born: born || '' }));
++  return out.length ? out : null;
++}
++/** What the job of process `root` holds: that process and everything it started. null when it is not in the list. A "child" born before its parent only carries a reused number. Pure. */
++export function jobGB(procs, root) {
++  const top = procs?.find((p) => p.pid === root);
++  if (!top) return null;
++  const seen = new Set([root]), todo = [top];
++  let sum = 0;
++  while (todo.length) {
++    const p = todo.pop();
++    sum += p.gb;
++    for (const c of procs) if (c.ppid === p.pid && !seen.has(c.pid) && !(c.born && p.born && c.born < p.born)) { seen.add(c.pid); todo.push(c); }
++  }
++  return sum;
++}
++/** A job that said it wants more than BIG_GB stands aside while another session is named to go first. */
++export const standsAside = (first, t) => !!first && !isFirst(first, t) && t.memory > BIG_GB;
++const stamp = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ');
++/** Running jobs that have passed BIG_GB without saying so: one line each in big-jobs.log, once (the ticket remembers). Nothing is stopped. Returns the new lines. Call under the lock. */
++export function noteBig(dir, tickets, procs, now = Date.now()) {
++  const out = [];
++  for (const t of tickets) {
++    if (t.state !== 'running' || t.memory > BIG_GB || t.big) continue;
++    const gb = jobGB(procs, t.pid);
++    if (!(gb > BIG_GB)) continue;
++    const line = `${stamp(now)}  ${gb.toFixed(1)} GB without --memory  pid ${t.pid}  session ${t.session}  ${t.label}`;
++    try { writeTicket(dir, { ...t, big: true }); appendFileSync(join(dir, 'big-jobs.log'), line + '\n'); t.big = true; out.push(line); } catch { /* said at the next look */ }
++  }
++  return out;
++}
++
+ /** Who may run now, and the line behind them. `tickets`: live ones only. Returns { admit: [pid], line: [pid] } (line = those still waiting, first first). Pure. */
+ export function plan(tickets, limit, now, first = null) {
+   const running = tickets.filter((t) => t.state === 'running');
+@@ -106,7 +148,7 @@ export function plan(tickets, limit, now, first = null) {
+   while (waiting.length) {
+     waiting.sort(before);
+     const t = waiting.shift();
+-    if (free > 0 && !(first?.only && !isFirst(first, t))) { free--; admit.push(t.pid); } else line.push(t.pid);
++    if (free > 0 && !(first?.only && !isFirst(first, t)) && !standsAside(first, t)) { free--; admit.push(t.pid); } else line.push(t.pid);
+     held.set(t.session, (held.get(t.session) || 0) + 1);
+   }
+   return { admit, line };
+@@ -145,32 +187,39 @@ function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0
+ const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+ 
+ /** Wait for a place for process `pid`. Returns true when it has one, false when that process died while waiting. */
+-export function takePlaceSync({ pid = process.pid, cls = 'normal', session = process.env.CLAUDE_CODE_SESSION_ID || 'shell', label = '', dir, say = (s) => process.stderr.write(s + '\n') } = {}) {
++export function takePlaceSync({ pid = process.pid, cls = 'normal', session = process.env.CLAUDE_CODE_SESSION_ID || 'shell', label = '', memory, dir, say = (s) => process.stderr.write(s + '\n') } = {}) {
+   const d = dirOf(dir), limit = limitOf();
+-  let said = 0;
++  let said = 0, looked = 0;
+   try {
+     mkdirSync(d, { recursive: true });
+-    locked(d, () => writeTicket(d, { pid, class: CLASSES.includes(cls) ? cls : 'normal', session, label, arrived: Date.now(), state: 'waiting', rule: RULE }));
++    locked(d, () => writeTicket(d, { pid, class: CLASSES.includes(cls) ? cls : 'normal', session, label, arrived: Date.now(), state: 'waiting', rule: RULE, ...(Number(memory) > 0 ? { memory: Number(memory) } : {}) }));
+     for (;;) {
+       if (!alive(pid)) { rmSync(ticketPath(d, pid), { force: true }); return false; }
+       const got = locked(d, () => {
+         const all = readTickets(d), me = all.find((t) => t.pid === pid);
+         if (!me) return { gone: true };
+-        if (!me.seen || Date.now() - me.seen >= SEEN_EVERY_MS) { me.seen = Date.now(); try { writeTicket(d, me); } catch { /* written next time: not worth running unqueued for */ } }
+-        const first = readFirst(d), p = plan(all, limit, Date.now(), first);
++        const first = readFirst(d), aside = standsAside(first, me);
++        // one that stands aside writes an old time: a copy older than this rule then keeps no memory for it
++        if (!me.seen || aside !== (me.seen === 1) || (!aside && Date.now() - me.seen >= SEEN_EVERY_MS)) { me.seen = aside ? 1 : Date.now(); try { writeTicket(d, me); } catch { /* written next time: not worth running unqueued for */ } }
++        const p = plan(all, limit, Date.now(), first), head = [...p.admit, ...p.line][0] === pid;
+         if (p.admit.includes(pid)) {
+           const running = all.filter((t) => t.state === 'running'), floor = floorOf(), ahead = aheadOf(all, p.admit, pid, Date.now()), free = floor && (running.length || ahead) ? freeCommitGB(d) : null;
+           const tight = memoryShort(running, free, floor, Date.now(), ahead);
+           if (tight && !ahead) holdOlder(d, free, floor);
+-          if (tight) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
++          if (tight) return { head, short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
+           writeTicket(d, { ...me, state: 'running', started: Date.now() });
+           return { in: true };
+         }
+-        return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class, held: first?.only && !isFirst(first, me) ? ` Only ${first.session} may start until ${clock(first.until)}.` : '' };
++        return { head, aside: aside ? `it said it wants ${me.memory} GB, so it starts when nobody is named to go first (${first.session}, until ${clock(first.until)}).` : '', place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class, held: first?.only && !isFirst(first, me) ? ` Only ${first.session} may start until ${clock(first.until)}.` : '' };
+       });
+       if (got.in) return true;
+       if (got.gone) return true;   // someone cleared the folder: run
+-      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(got.short ? `godot-run: waiting for memory: ${got.short}. The time limit starts when the run does.` : `godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
++      if (got.head && Date.now() - looked >= BIG_LOOK_MS) {
++        looked = Date.now();
++        const procs = readProcs();
++        if (procs) for (const l of locked(d, () => noteBig(d, readTickets(d), procs))) say(`godot-run: note: a running job holds more than ${BIG_GB} GB and did not say so: ${l.slice(21)}`);
++      }
++      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(got.aside ? `godot-run: waiting: ${got.aside} The time limit starts when the run does.` : got.short ? `godot-run: waiting for memory: ${got.short}. The time limit starts when the run does.` : `godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
+       sleep(POLL_MS);
+     }
+   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
+@@ -192,14 +241,35 @@ export function recentCrashes(dir, now = Date.now(), n = 3) {
+   return lines.filter((l) => now - Date.parse(l.slice(0, 19).replace(' ', 'T')) < 86400000).slice(-n);
+ }
+ 
+-export function statusLines(tickets, limit, now, first = null) {
++export function statusLines(tickets, limit, now, first = null, procs = null) {
+   const age = (t) => `${Math.round((now - t) / 1000)} s`;
+-  const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}`;
++  const holds = (t) => {
++    if (!procs || t.state !== 'running') return '';
++    const gb = jobGB(procs, t.pid);
++    return `${(gb === null ? '?' : `${gb.toFixed(2)} GB`).padStart(8)}  `;
++  };
++  const about = (t) => {
++    if (t.memory > BIG_GB) return t.state === 'running' ? `  (said ${t.memory} GB)` : `  (wants ${t.memory} GB${standsAside(first, t) ? ': waits while somebody is named' : ''})`;
++    return t.state === 'running' && procs && jobGB(procs, t.pid) > BIG_GB ? `  (over ${BIG_GB} GB and did not say so: --memory)` : '';
++  };
++  const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${holds(t)}${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}${about(t)}`;
+   const running = tickets.filter((t) => t.state === 'running').sort((a, b) => a.started - b.started);
+   const { admit, line } = plan(tickets, limit, now, first);
+   const order = [...admit, ...line].map((p) => tickets.find((t) => t.pid === p));
+   const named = first ? [`goes first: ${first.session}${first.only ? ', and nobody else starts' : ''}, until ${clock(first.until)}`] : [];
+-  return [`Godot jobs: ${running.length} of ${limit} running, ${order.length} waiting`, ...named, ...(running.length ? ['running (pid, class, session, for, what):', ...running.map((t) => row(t, t.started))] : []), ...(order.length ? ['waiting, in order:', ...order.map((t) => row(t, t.arrived))] : [])];
++  return [`Godot jobs: ${running.length} of ${limit} running, ${order.length} waiting`, ...named, ...(running.length ? [`running (pid, class, session, for, ${procs ? 'memory, ' : ''}what):`, ...running.map((t) => row(t, t.started))] : []), ...(order.length ? ['waiting, in order:', ...order.map((t) => row(t, t.arrived))] : [])];
++}
++
++/** The memory part of --status. When the floor is what holds the line, it names the running job that holds the most. Pure. */
++export function memoryLines(tickets, free, floor, limit, now, first = null, procs = null) {
++  if (free === null || !floor) return [];
++  const running = tickets.filter((t) => t.state === 'running');
++  const could = tickets.filter((t) => t.state !== 'running' && !standsAside(first, t) && !(first?.only && !isFirst(first, t)));   // held by nothing but places and memory
++  const holding = could.length > 0 && running.length < limit && memoryShort(running, free, floor, now, could.length - 1);
++  const out = [`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(running, free, floor, now) ? ': new jobs are waiting for it, and the first in line gets it' : holding ? ': there is not room for all who wait' : ''})`];
++  const sized = holding && procs ? running.map((t) => ({ t, gb: jobGB(procs, t.pid) })).filter((x) => x.gb !== null).sort((a, b) => b.gb - a.gb) : [];
++  if (sized.length) out.push(`  the floor is holding ${could.length} waiting; the most is held by pid ${sized[0].t.pid}, ${sized[0].t.label}, session ${String(sized[0].t.session).slice(0, 8)}: ${sized[0].gb.toFixed(2)} GB (all running jobs together ${sized.reduce((n, x) => n + x.gb, 0).toFixed(2)} GB)`);
++  return out;
+ }
+ 
+ function main(argv) {
+@@ -207,8 +277,10 @@ function main(argv) {
+   const dir = opt('--dir');
+   if (argv[0] === 'status') {
+     const d = dirOf(dir), all = readTickets(d), floor = floorOf(), free = floor ? freeCommitGB(d) : null;
+-    for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
+-    if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it, and the first in line gets it' : ''})`);
++    const first = readFirst(d), procs = all.some((t) => t.state === 'running') ? readProcs() : null;
++    if (procs) try { locked(d, () => noteBig(d, readTickets(d), procs)); } catch { /* the next look writes it */ }
++    for (const l of statusLines(all, limitOf(), Date.now(), first, procs)) console.log(l);
++    for (const l of memoryLines(all, free, floor, limitOf(), Date.now(), first, procs)) console.log(l);
+     const crashed = recentCrashes(d);
+     if (crashed.length) console.log(['crashes in the past day (newest last; exit 127 may only be a stop from outside):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
+     return 0;
+@@ -227,9 +299,9 @@ function main(argv) {
+   if (argv[0] === 'wait') {
+     const pid = Number(opt('--pid'));
+     if (!Number.isInteger(pid) || pid <= 0) { console.error('turnstile: --pid <process id> of the job'); return 2; }
+-    return takePlaceSync({ pid, cls: opt('--class') || 'normal', session: opt('--session') || undefined, label: opt('--label') || '', dir }) ? 0 : 1;
++    return takePlaceSync({ pid, cls: opt('--class') || 'normal', session: opt('--session') || undefined, label: opt('--label') || '', memory: opt('--memory'), dir }) ? 0 : 1;
+   }
+-  console.error('usage: node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> | status | first <session> [--only] [--minutes N] | first --clear');
++  console.error('usage: node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> [--memory <GB>] | status | first <session> [--only] [--minutes N] | first --clear');
+   return 2;
+ }
+ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));
