@@ -141,6 +141,16 @@ Game Design ruled on it the same day (`docs/design/rulings-2026-12-22.md` sectio
 - **From 1 to 2 bh up,** if the limit ever goes to 2 (10 throws a tier): along the ground 10 of 10 at every tier, with no bounce. The middle slide is 0.94, 0.95, 0.96 and 0.98 of the same throw's from the ground, and the worst single one 0.83.
 - **For the start on the range:** no crest in the first 45 bh matters more than how steep it is.
 
+**If the trench misses the first copy:** today's ground, with only World's slide-out at 900. The same 24 throws:
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| Slide, bh | 12 (9 to 12) | 22 (18 to 24) | 34 (23 to 37) | 57 (43 to 63) |
+
+- **The hops don't matter.** Every body leaves the ground, but in 19 of the 24 it's for 4 to 6 ticks in all. 46 of the 47 take-offs rise 0.4 bh or less.
+- **Nobody stops over 900 u/s, but some catch on their own furrow.** That's 4 of the 12 at tiers 3 and 4, at 658, 718, 878 and 883 u/s, and it leaves some of the shortest slides. A fifth met a wall of ground at 233.
+- **The smallest cure is one number of World's:** `leave.wall` in `data/biomes/contact.json`, 1.0 to 1.25, in the copy only. The furrow's lip rises 1.03 to 1.13 a unit, just over what counts as a wall. With 1.25, one of the five is left, at 658 u/s. It also lets a slide ride real slopes of 45 to 51°, which stop it today.
+
 **Right stick down, on the mended trench:** 14, 22, 33 and 53, along the ground 24 of 24. It leaves at 25° from level, so it runs a little shorter than the throw's 20°.
 
 **The first measurements, before the rule was written** (main's settings, today's trench): down went along the ground 24 of 24, average 8, 17, 26 and 45 bh. **Toward went along the ground only 6 of 24,** always as a flat send the game offers near trees. BUILDING SMASH came up in 5 of those 24 with no building inside 45 bh, because the game looks further than that. With the 10 bh limit (§5) that can't happen.

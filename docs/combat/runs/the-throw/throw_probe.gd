@@ -64,6 +64,9 @@ func _leave(S: SimState, D, way: float) -> Dictionary:
 	var y0: float = _lay(D.x)
 	var s1: float = (_lay(D.x + way * C) - y0) / C
 	var o := {"x": D.x, "v": v, "ahead": s1, "behind": (y0 - _lay(D.x - way * C)) / C, "past": (_lay(D.x + way * 3.0 * C) - _lay(D.x + way * C)) / (2.0 * C)}
+	var run: float = maxf(absf(SimWrap.sdx(D.x, xa)), 1.0e-6)   # the wall rule's own read (leave.wall): the step ahead on the ground as it is, and as it lay before he slid
+	o.rise = (WorldTerrain.groundY(S, xa, D.z) - D.y) / run
+	o.riseLay = (_lay(xa) - y0) / run
 	o.now = D.y + sl * v2 * (lip if sl > 0.0 else WorldContact.K_LIFT) * SimConst.DT - fall - WorldTerrain.groundY(S, xa, D.z)
 	o.lain = y0 + s1 * v2 * (lip if s1 > 0.0 else WorldContact.K_LIFT) * SimConst.DT - fall - _lay(xa)
 	o.mend = y0 + s1 * v2 * (lip if s1 > 0.0 else tv) * SimConst.DT - fall - _lay(xa)
@@ -173,7 +176,7 @@ func _throw(seed_: int, x: float, d: float, tier: int, what: String) -> Dictiona
 		_slope(S, x, d, stage)
 		A.y = WorldTerrain.groundY(S, A.x, A.z) + up * BH
 		D.y = WorldTerrain.groundY(S, D.x, D.z) + up * BH
-	var r := {"stop": {}, "roll": {}, "landed": [], "offs": [], "tv": 0.0, "sent": false, "plan": "none", "cue": "", "up": 0.0, "hold": 0, "stage": 0, "of": 0, "ang": 0.0, "force": 0.0, "bounces": 0, "len": 0.0, "slideT": 0, "air": 0, "how": "", "offT": 0, "lips": 0, "first": "-", "slope": 0.0, "cuts": [], "v0": 0.0, "level": 0.0, "shape": 0.0, "hops": [], "grip": 0.0}
+	var r := {"stop": {}, "step": {}, "roll": {}, "landed": [], "offs": [], "tv": 0.0, "sent": false, "plan": "none", "cue": "", "up": 0.0, "hold": 0, "stage": 0, "of": 0, "ang": 0.0, "force": 0.0, "bounces": 0, "len": 0.0, "slideT": 0, "air": 0, "how": "", "offT": 0, "lips": 0, "first": "-", "slope": 0.0, "cuts": [], "v0": 0.0, "level": 0.0, "shape": 0.0, "hops": [], "grip": 0.0}
 	for _k in range(10):
 		SimCore.step(S, [none, none]); S.out.fx.clear(); S.out.feed.clear()
 	var dir: int = {"toward": SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT, "down": SimStrikeRead.DOWN, "up": SimStrikeRead.UP}[what]
@@ -243,6 +246,8 @@ func _throw(seed_: int, x: float, d: float, tier: int, what: String) -> Dictiona
 		pvy = D.vy
 		var b0: float = D.bounces
 		var pre: Dictionary = _leave(S, D, way) if D.slide > 0.0 else {}
+		if not pre.is_empty():
+			r.step = pre
 		var capped: bool = D.jContacts >= WorldContact._maxC(S) or D.jT >= WorldContact.K_MAXT
 		var v0: float = D.slide
 		var roll0: int = D.tumbleT if D.slide > 0.0 else -1
@@ -329,17 +334,26 @@ func _throw(seed_: int, x: float, d: float, tier: int, what: String) -> Dictiona
 const DEAD: float = 900.0
 
 
+## Whose wall it was: his own furrow's when the same step was no wall on the ground as it lay before he slid.
+func _whose(r: Dictionary) -> String:
+	if r.step.is_empty() or float(r.step.rise) <= WorldContact.K_WALL:
+		return "not seen by the probe"
+	return ("HIS OWN FURROW" if float(r.step.riseLay) <= WorldContact.K_WALL else "there before him") + " (rises %.2f a unit, %.2f before; over %.2f is a wall)" % [r.step.rise, r.step.riseLay, WorldContact.K_WALL]
+
+
 func _fin(r: Dictionary) -> String:
 	if r.stop.is_empty():
 		return "no journey_end"
 	var k: String = str(r.stop.kind)
 	var by: String = k
 	if k == "stop":
-		by = "friction" if float(r.stop.v) < WorldContact.K_STOP + 40.0 else "ground rising like a wall ahead of him, met under 900 u/s (leave.wallHaltBelow)"   # a last tick of friction takes about 15 u/s
+		by = "friction" if float(r.stop.v) < WorldContact.K_STOP + 40.0 else "a wall of ground met under 900 u/s (leave.wallHaltBelow), " + _whose(r)   # a last tick of friction takes about 15 u/s
+	elif k == "wall":
+		by = "a wall of ground, " + _whose(r)
 	elif k == "tumble" or k == "capped":
 		by = "no roll seen" if r.roll.is_empty() else (("the capped roll's 0.3 s (%s)" % ("839, as he landed" if r.roll.air else "930, as he slid")) if r.roll.tail else "the roll's 1.2 s (921)")
 	r.by = by
-	r.dead = float(r.stop.v) > DEAD and k != "wall" and not by.begins_with("ground")
+	r.dead = float(r.stop.v) > DEAD and k != "wall" and not by.begins_with("a wall")
 	return "%s, last speed %.0f u/s%s | landed %s%s" % [by, r.stop.v, " DEAD STOP" if r.dead else "", ", then ".join(r.landed), "" if r.roll.is_empty() else "; rolling from %.0f u/s (%s)" % [r.roll.v, r.roll.why]]
 
 
