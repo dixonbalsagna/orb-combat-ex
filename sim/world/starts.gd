@@ -301,7 +301,7 @@ class Job extends RefCounted:
 			var yb: float = h0 + (vy - 1000.0 * dt) * dt
 			var xa: float = v * tv * SimDetMath.pow(0.55, dt) * dt
 			var ca: int = i + int(xa / 32.0)
-			var ga: float = lerpf(col.call(ca), col.call(ca + 1), fposmod(xa, 32.0) / 32.0)
+			var ga: float = SimMathx.jlerp(col.call(ca), col.call(ca + 1), fposmod(xa, 32.0) / 32.0)
 			if yb - ga <= WorldContact.K_CLEAR:
 				continue
 			var x: float = 32.0 * float(i)
@@ -314,7 +314,7 @@ class Job extends RefCounted:
 				x += vx * dt
 				y += vy * dt
 				var c: int = int(x / 32.0)
-				var gap: float = y - lerpf(col.call(c), col.call(c + 1), x / 32.0 - float(c))
+				var gap: float = y - SimMathx.jlerp(col.call(c), col.call(c + 1), x / 32.0 - float(c))
 				if gap <= 0.0:
 					break
 				if gap > deep:
@@ -356,7 +356,7 @@ class Job extends RefCounted:
 		for k in range(int(ceil(2.0 * end_ / 2000.0)) + 1):
 			at.append(_on(ring, minf(-end_ + 2000.0 * float(k), end_)))
 		for i in range(P.n):
-			var close: float = cos(minf((float(P.rad[i]) + BUILT_NEAR) / P.R, PI))
+			var close: float = SimDetMath.cos(minf((float(P.rad[i]) + BUILT_NEAR) / P.R, SimMathx.PI))
 			if not at.any(func(q): return q[0] * P.px[i] + q[1] * P.py[i] + q[2] * P.pz[i] > close):
 				continue
 			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0)
