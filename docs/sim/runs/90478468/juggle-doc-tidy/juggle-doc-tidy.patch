@@ -1,0 +1,38 @@
+diff --git a/docs/architecture/intent-v5.md b/docs/architecture/intent-v5.md
+index f76019f0..c2df92d5 100644
+--- a/docs/architecture/intent-v5.md
++++ b/docs/architecture/intent-v5.md
+@@ -39,7 +39,6 @@ That is about 16 bits, behind `switches.rightStick` (off). With 10 bits free, th
+ - An entry is written when only word 2 changes.
+ - The hash is unchanged with the switch off, and moves with it on.
+ - The golden is untouched: it has no packed intents, and the switch is off.
+-- `web_parity` covers the new paths once a golden key uses them.
+ 
+ ## The cost
+ 
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+index cde743c7..ed80ad95 100644
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -224,10 +224,6 @@ static func _surface(S: SimState, x: float, y: float, z: float) -> float:
+ 	return maxf(WorldStructures.standingAt(S, x, y, z).y, WorldWater.surfaceAt(S, x))
+ 
+ 
+-## The projectile meeting at a face the arc met (S.meetOn): SimMeet decides and applies it, and the arc goes on from the face by
+-## what it returns. Through: on its way at the speed left, past this building. Embedded: held at the face, then down. Otherwise
+-## the part in the face's plane at alongMul and away from the face at its speed back; the juggle's own run of rebounds still ends
+-## at ricochet.json maxInRow (Combat: a broken pack body's), as a stop. The sender's tier: who sent it (send's o.by, kept as byKeys), else 1.
+ ## Who sent the body (send's o.by, the meeting on; a slam's slammer after it), or null.
+ static func _sender(S: SimState, j):
+ 	if j.byKeys == "":
+@@ -238,6 +234,10 @@ static func _sender(S: SimState, j):
+ 	return null
+ 
+ 
++## The projectile meeting at a face the arc met (S.meetOn): SimMeet decides and applies it, and the arc goes on from the face by
++## what it returns. Through: on its way at the speed left, past this building. Embedded: held at the face, then down. Otherwise
++## the part in the face's plane at alongMul and away from the face at its speed back; the juggle's own run of rebounds still ends
++## at ricochet.json maxInRow (Combat: a broken pack body's), as a stop. The sender's tier: who sent it (send's o.by, kept as byKeys), else 1.
+ static func _meet(S: SimState, f, j, hr: Dictionary, vx: float, vy: float, vz: float) -> void:
+ 	var nx: float = float(hr.get("nx", 0.0))
+ 	var nz: float = float(hr.get("nz", 0.0))

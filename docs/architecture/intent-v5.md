@@ -39,7 +39,6 @@ That is about 16 bits, behind `switches.rightStick` (off). With 10 bits free, th
 - An entry is written when only word 2 changes.
 - The hash is unchanged with the switch off, and moves with it on.
 - The golden is untouched: it has no packed intents, and the switch is off.
-- `web_parity` covers the new paths once a golden key uses them.
 
 ## The cost
 
