@@ -477,8 +477,9 @@ static func launchBeat(S: SimState, ex, att, tgt, force: float, longOnly: bool =
 		if "launchPower" in tgt:
 			tgt.launchPower = lpow * (DirBrawl.freshMul(S, tgt, 4) if DirBrawl.freshHurts() else 1.0)   # for World's building aim (when granted)
 	DirRally.openNoDown(S, att, tgt, lpow, longOnly, tilt)   # 10-26 item 22(b): a rally's opening send is never down on a neutral stick
+	var thrown: Array = DirLaunch.throwLine(S, att, tgt, tilt, args)   # (the stick's throw: read before the swing's plan turns the line. He meets the ground two ticks on, so it's the ground as it lies now)
 	DirSwing.atLaunch(S, att, tgt, force, tilt)   # the swing is decided first, on one line; the plan runs on the line it ends on (brief 3: the stick held down keeps it here)
-	var r: Dictionary = DirLaunch.chooseLaunch(S, att, tgt, force, longOnly, String(args.get("sends", "")) if args != null else "", tilt, forced or (gate.get("enabled", false) and not DirData.contact().is_empty()), lpow >= 0.0, args != null and bool(args.get("crater", false)))
+	var r: Dictionary = DirLaunch.chooseLaunch(S, att, tgt, force, longOnly, String(args.get("sends", "")) if args != null else "", tilt, forced or (gate.get("enabled", false) and not DirData.contact().is_empty()), lpow >= 0.0, args != null and bool(args.get("crater", false)), -1, false, 0.0, 1.0, thrown)
 	DirRally.clearNoDown()
 	DirSwing.atPlanned(S, r.best)
 	var parts: PackedStringArray = []

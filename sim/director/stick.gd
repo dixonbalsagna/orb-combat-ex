@@ -753,6 +753,53 @@ static func _atTop(f, l: int) -> bool:
 	return l >= 3
 
 
+static var throwForce: int = -1   # tools: 1 the throw on, 0 off, -1 the data's
+
+
+## The throw (stick.json fullSend.groundThrow, off; Game Design, rulings-2026-12-22.md section 4): toward at the top sends a foe on the ground along it.
+## One-on-one's and two pairs' own: Pile-On's blows never come here, and nothing is written there.
+static func throwOn(S: SimState) -> bool:
+	return not S.hordeOn and (throwForce == 1 if throwForce >= 0 else bool(cfg().get("fullSend", {}).get("groundThrow", {}).get("enabled", false)))
+
+
+const THROWN_LEAST: int = 30   # a throw's blow and its send are a few ticks apart: being free before this isn't having landed
+
+## Just thrown, and not up yet (rulings-2026-12-22.md sections 4 and 7: no second throw until up and in control). Kept each tick with the throw on: the first
+## tick free with no stun ends it, or the first in a brawl on which he can throw a blow (a brawl that took him as he rose is a fight he's in).
+static func _thrownTick(S: SimState, f) -> void:
+	var at: int = DirHorde._tg(f, DirHorde.T_TW)
+	if at == 0 or f.stunTicks > 0 or S.tick - (at - 1) < THROWN_LEAST:
+		return
+	var ex = S.dirS.ex
+	var fights: bool = f.state == "locked" and ex != null and DirBrawl.isBrawl(ex) and ex.branch == "" and (DirBrawl._free(S, f) or DirBrawl._g(f, DirBrawl.LINE) != 0)
+	if f.state == "free" or f.state == "charging" or fights:
+		DirHorde._ts(f, DirHorde.T_TW, 0)
+
+
+## The tick the stick is let go, for the throw: a hold toward at its top stage keeps where the thrower stood (a building counts by that: a held strike closes in
+## after it) and whether the rival was on the ground. Any other release keeps nothing.
+static func _throwLetGo(S: SimState, f, i) -> void:
+	var dir: int = (_g(f, ST_PEND) & 7) if _g(f, ST_PEND) != 0 else (_g(f, ST_DIR) if (_g(f, ST_ON) == 1 or _g(f, ST_ON) == 2) else 0)
+	if dir == TOWARD and _atTop(f, _strikeLvl(S, f, i)):
+		DirHorde._ts(f, DirHorde.T_UX, int(round(f.x)) + 1)
+		DirHorde._ts(f, DirHorde.T_US, 1 if _grounded(S, DirBrawl.rivalOf(S, f)) else 0)
+
+
+## A full hold toward, let go beside a rival who's lying there, arrives as its own blow and not as a planned exchange (DirBrawl._wouldBrawl, which has seen
+## that he was down: he may be locked by now): the planned one drops the stick's full blow, and nothing would say why (section 4: lying down counts).
+static func throwsLying(S: SimState, f, o) -> bool:
+	if not throwOn(S) or f.input == null or (f.input.rsHeld and not f.input.rsRelease) or (_g(f, ST_PEND) & 7) != TOWARD:
+		return false
+	var kept: int = _g(f, ST_RL) & 15
+	return _atTop(f, kept - 1 if kept > 0 else _strikeLvl(S, f, f.input)) and DirHorde._tg(o, DirHorde.T_TW) == 0 and _grounded(S, o)
+
+
+## On the ground, as the throw means it (section 4's table): within groundThrow.upBh of it (its own number: airBh is right stick down's) and not flying. Up, staggered, lying down and getting up all are; sent
+## (bouncing and sliding too), dropped, juggled, popped up in a brawl and buried aren't.
+static func _grounded(S: SimState, o) -> bool:
+	return not (o.state == "launched" or o.state == "dropped" or o.state == "juggled") and DirBrawl._lg(o, DirBrawl.LA_POP_UNTIL) <= S.tick and not DirBury.buried(o) and o.y - WorldTerrain.groundY(S, o.x, o.z) <= float(cfg().fullSend.groundThrow.upBh) * DirInterrupt.BH
+
+
 ## In the air: more than fullSend.airBh body heights over the ground under him.
 static func _airborne(S: SimState, o) -> bool:
 	return o.y - WorldTerrain.groundY(S, o.x, o.z) > float(cfg().get("fullSend", {}).get("airBh", 1.0)) * DirInterrupt.BH
@@ -775,10 +822,20 @@ static func _fullSend(S: SimState, ex, f, o, dir: int) -> void:
 	var fam: String = String(c.get("families", {}).get(NAMES[dir], ""))
 	if dir == DOWN and not _airborne(S, o):
 		fam = String(c.get("downOnGround", "bury"))
+	var along: bool = dir == TOWARD and throwOn(S) and DirHorde._tg(o, DirHorde.T_TW) == 0 and not DirBury.buried(o) and not WorldTerrain.seaAt(S, o.x) and (_grounded(S, o) or (DirHorde._tg(f, DirHorde.T_US) == 1 and o == DirBrawl.rivalOf(S, f)))   # (on the ground as the stick was let go, or as the blow lands)
+	if along:
+		fam = "throw"
+		DirHorde._ts(o, DirHorde.T_TW, S.tick + 1)
 	SimFx.cue(S, f, "stick_full_send", NAMES[dir], fam)
 	var extra: Dictionary = {"sends": sends, "share": "fullB"}
 	if dir == DOWN and fam != String(c.get("downOnGround", "bury")) and bool(c.get("craterSlam", false)):
 		extra["crater"] = true   # the slam: CRATER SLAM at every tier, past the planner's crater gates (DirLaunch.chooseLaunch)
+	if along:
+		extra["throwDeg"] = float(c.groundThrow.deg)
+		var ux: int = DirHorde._tg(f, DirHorde.T_UX)
+		extra["throwX"] = float(ux - 1) if ux > 0 else f.x
+		DirHorde._ts(f, DirHorde.T_UX, 0)   # (used: the next one is its own)
+		DirHorde._ts(f, DirHorde.T_US, 0)
 	DirBrawl._send(S, ex, f, o, aim, "the stick's full hold", float(c.get("share", 1.0)), extra)
 
 
@@ -890,6 +947,10 @@ static func tick(S: SimState, dt: float) -> void:
 	DirBeamMove.stamp(S)
 	for f in S.fighters:
 		var i = f.input
+		if throwOn(S):
+			_thrownTick(S, f)
+			if i.rsRelease:
+				_throwLetGo(S, f, i)
 		_carry(S, f)
 		if i.rsCancel:
 			_cancel(S, f)

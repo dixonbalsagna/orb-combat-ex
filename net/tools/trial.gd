@@ -97,6 +97,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirExchange.setOwnForce(v)
 			"landmark_swing":
 				DirSwing.setLmForce(v)
+			"ground_throw":
+				DirStick.throwForce = v   # the throw (data/director/stick.json fullSend.groundThrow; Encounter's DirStick): duels alone, Pile-On is left out of it (DirStick.throwOn)
 			"plain_fight":
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
 			"crater_cut_only":

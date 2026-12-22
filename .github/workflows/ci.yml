@@ -935,6 +935,8 @@ jobs:
       # Moved from godot-roll-render (3 of 3) on 2026-11-30: that job was cancelled at its 45-minute limit on run 46476721076 (23f4848b), inside Grab and charges; hold answer alone took 16.5 min on a slow runner.
       - name: 'Beam trial (behind its switch: the beam plays in the space between the fighters, struggles, fire-back, the computer fires its own; CI size, about 3 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci'
+      - name: 'The throw (right stick toward, held to the top, on a standing rival: along the ground at every tier; into a building only when its near wall is within 10 body heights as the stick is let go; its switch off, across as before; Encounter, CI size)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/ground_throw_check.gd -- --ci'
 
 
   # The audio and VFX checks (A-CODE-04: the owners' answers, 2026-11-14): each is a headless script that ends with a non-zero exit when a check fails; tools/gate.mjs adds the SCRIPT ERROR count.
