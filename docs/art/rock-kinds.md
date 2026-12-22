@@ -37,13 +37,37 @@ The colours and tells are data in [rock-kinds.json](../../art/concepts/broken-gr
 - **Sea floor** is drawn dry. In the game it's under water, which will tint it toward the other blues.
 - The pink and the plum are brighter than real rock, on purpose: grey rock passes for concrete.
 
+## Under soil, plants and snow
+
+How players will mostly meet the rock: the same tier 3 hit on three of the eight, with cover over it.
+
+![Three rocks under cover](../../art/concepts/broken-ground/rock-covered.png)
+
+- **The rock still reads at once,** because the cover is thin beside a hole 3 body heights deep.
+- **The cover is bands by depth below the old surface,** a little uneven, painted over the rock's own pattern. Loose pieces and shrubs keep a cap of snow.
+- **Weak:** the river beds' hole looks built from blocks, its two big steps being too straight. Scrub hardly shows from here.
+
 ## The throw, on a folded range
 
-The still for the first milestone ([week-plan-2026-12-22.md](../ep/week-plan-2026-12-22.md)): the end of a tier 3 skid, 5.1 wide and 1.6 deep ([the-throw.md](../combat/the-throw.md)), thin soil and plants on top. **A drawing, not the game.**
+The target for the first milestone ([week-plan-2026-12-22.md](../ep/week-plan-2026-12-22.md)): a tier 3 skid 39 long ([the-throw.md](../combat/the-throw.md)). **A drawing, not the game.** He came from the left.
 
-![The end of the skid on a folded range](../../art/concepts/broken-ground/throw-folded-range.png)
+![The end of the skid](../../art/concepts/broken-ground/throw-folded-range.png)
 
-- **The fighter is the brightest thing** because the sky is dim, the ground muted and the body warm against cool rock. The orange is a stand-in, not a fighter's colour.
-- **The waves in the cut are what says folded range.** Soil and plants hide the rock everywhere else.
-- **Torn plates** lie tipped along the far edge, their beds showing.
-- **Weak:** the ground in front is a flat green field, the heap where the body stopped reads as odd steps, and the plates are small beside the trench. Nothing yet shows which way the body came.
+![The whole skid, zoomed out](../../art/concepts/broken-ground/throw-folded-range-whole.png)
+
+**What tells the direction,** in order of what carries it:
+
+1. **The trench:** 6.8 wide and 2.4 deep where he touched, 3.6 and 1.1 where he stopped. Combat's sheet has one size, 5.1 by 1.6, which is the average here. Combat's and World's to agree.
+2. **The heap** ahead of the stop: ground rucked up in three folds, turf on the crests, rock dragged into it.
+3. **Torn plates** along the far edge, all rising the way he went, big near the touch and small near the stop.
+4. **Grit** still falling behind him: solid chips, long in the way they fly.
+5. **Cracks, clods and fallen plates** painted on the near ground, duller than the fighter.
+
+**For Rendering:**
+
+- **The waves in the cut are what says folded range.** Soil and plants hide the rock almost everywhere else.
+- **A heap on the fighters' line is solid down to the old ground level,** and the near ground is laid out from that level. Laid out from the top of the heap, it breaks into steps.
+- **The near ground the eye sees lies well out toward the camera** and is magnified about two and a half times, so things painted there must be small and dull.
+- **The fighter stays the brightest thing:** dim sky, muted ground, warm body on cool rock. The orange is a stand-in, not a fighter's colour.
+
+**Still weak:** at the usual size the touch point is off the picture, so direction rests on the plates, grit and heap. The near ground on the left is thin of detail when zoomed out. The plates are smooth curves and want torn ends.
