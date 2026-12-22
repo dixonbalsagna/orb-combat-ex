@@ -112,7 +112,7 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 - **No step is over 0.8.** A taller edge breaks into two, with a block of turf slipped halfway down and about 1 bh of flat between. So getting out stays one move.
 - **How it differs from rock:** soil is 1.3 times as wide and not as deep. It has one ragged edge near the top, then a long soft slope with clods and turf lying on it. Rock steps all the way down.
 - **Where it reaches the rock** (tiers 3 and 4), the floor shows flat beds, and the fallen soil runs out over them.
-- **Up to tier 3 both sides of the hole fit the usual picture,** just. At tier 4 they don't, so the far wall has to do the work: that's what the edge is for.
+- **Up to tier 3 the edge on the rival's side fits the picture,** just (the edge test, below). At tier 4 it doesn't, so the far wall has to do the work: that's what the edge is for.
 - **The price:** the fuller shape takes out about twice as much soil as today's smooth bowl (*arithmetic*), and a long duel leaves rougher ground (§3.1).
 
 **The other soft grounds:**
@@ -126,18 +126,20 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 - **Mud:** the same radius as sand, as shallow as before, no edge. It reads by the shoreline of the water standing in it, so that has to be on screen.
 - **Snow:** keep its size, which is already narrow and deep. It takes a clean edge as tall as soil's, with smooth snow below it and no clods.
 
-**The edge test, for every ground.** A fighter stands in the middle of their own full-power hole at the fight's usual distance, a picture about 21 bh wide (Art's). **Is the hole's edge in the picture?** It is up to a radius of **9.5.**
+**The edge test, for every ground.** A fighter stands in the middle of their own full-power hole with the rival close by, 3 bh away, in one shared picture. **Is the hole's edge in the picture on the rival's side?** One edge is enough.
+
+How far the picture reaches that way, at tier 3 (Camera, by sums from its code; real widths come later): **about 10 bh in a close duel,** and about 7 the other way, because the picture is centred between the two fighters. It's 15 bh wide in a close duel at tier 1, 17 at tier 3, and 17 to 23 in Pile-On.
 
 | | Tiers 1 to 3 | Tier 4 |
 | :--- | :--- | :--- |
-| Rock, street, frozen soil, cooled lava | Pass | **May fail** (radius 10 to 12). A stepped wall 4 bh tall stands behind the fighter |
-| Soil, snow | Pass, just, at tier 3 (9.4) | **May fail** (13). A wall 3.6 to 3.9 tall with a clean or torn edge along its top |
-| Sand, ash, shingle, rubble, ice, mud | Pass | **Must pass** (9.5) |
-| Any signature | May fail | May fail. It's rare, and 3 to 6 deep |
+| Sand, ash, shingle, rubble, ice, mud | Pass (up to 6.8) | Pass, just (9.5) |
+| Soil, snow | Pass, just, at tier 3 (9.4) | **Don't pass yet** (13.2) |
+| Rock, street, frozen soil, cooled lava | Pass (up to 8.9) | **May fail** (10 to 12). A stepped wall 4 bh tall stands behind the fighter |
 
-- **The rule behind it:** a hole may lose its edges off the sides only if its far wall is at least **3 bh tall and has a hard line along it,** a ledge or a torn edge. A soft or shallow hole has neither, so it has to fit.
-- **In the closest picture,** about 15 wide, only tiers 1 and 2 pass on most grounds. That's fine: the test is for the usual distance.
-- **If soil at tier 4 still doesn't read** in Art's next picture, it comes down to 9.5 as well.
+- **Only hard ground at tier 4 may fail,** because its stepped wall shows the hole by itself. A signature may too, on any ground: it's rare, and 3 to 6 deep.
+- **Soil and snow at tier 4 are the open case.** No size changes until Camera's recorded widths and Art's next picture of soil are in. If they still don't pass, they come down to what fits.
+- **On your own PC in Pile-On** the picture can be a little too narrow for soil and snow at tier 3. The recorded widths settle that too.
+- **A split screen is left out of the test.** Each half is only 10 to 12 wide, so no tier-3 hole would pass.
 
 **Orb's ramp has to survive the edge.** By World's record of Orb's brief, a fighter who skids up the side of a crater like a ramp leaves the lip and flies on ([ground-contact.md](../world/ground-contact.md)). Today the game stops a skidding body at anything steeper than 45°, measured over one step of its slide, so soil's edge would turn every ramp into a wall. Measured **over two body heights** instead, every edge in the table stays under 45° and the body tears through it and flies on. Rock's ledges need the same. **Until that is in, the edge belongs in the toy and in pictures, not in the game.**
 
@@ -475,7 +477,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 33 | A full-power smash at a low tower 40 bh away, at each tier | Stands at tiers 1 and 2, breaks at 3 and 4 |
 | 34 | A full hit on soil at each tier, a still from the fight's own camera, shown for a second | At least 9 of 10 say "a hole", and tell it from rock |
 | 35 | Bodies skidding up a crater's side, soil and rock, before and after the edge | As many fly off the lip as today, within a tenth |
-| 36 | The edge test: a full hit on every ground at every tier, fighter in the middle, usual distance | An edge in the picture everywhere except where §1.4 lets it fail |
+| 36 | The edge test: a full hit on every ground at every tier, fighter in the middle, rival 3 bh away, no split | The edge on the rival's side in the picture, everywhere except where §1.4 lets it fail |
 | 37 | Sand's walls one second after the hit | At 30° or less, and still from then on until something hits them |
 | 38 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
 
