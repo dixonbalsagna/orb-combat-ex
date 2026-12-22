@@ -72,3 +72,19 @@ One place and one blow, close up: **a big crater in layered rock beside an older
 2. World's parks go in one at a time, off, each with its checks: bones, plates, rivers, detail near the fight, then the settings.
 3. Rendering's pieces follow each one, with pictures before and after.
 4. Orb plays it as rows in a copy, and only then does it become the default.
+
+## Today's faults, before new detail
+
+QA read the code against the plan ([audit](../../qa/planet-ground-audit.md), 21 December: 79 findings, from reading only, nothing run yet). New rock, sand or ice on top of these would inherit them, so they're fixed in this order, each with QA's check:
+
+| Order | Fault | Owner |
+| --: | :-- | :-- |
+| 1 | Only the 16 nearest craters are drawn as holes; the rest come and go with the camera. Likely part of Orb's "craters and slides need to have more permanence" | Rendering |
+| 2 | A skid's trench is narrower than the ground's mesh, and one inside an older crater doesn't cut at all. Likely part of why Orb has never liked a slide | World (the cut), Rendering (drawing it at every distance) |
+| 3 | What is still kept by strip place stays behind when the line turns: trees, water, slide lips | World, with Simulation |
+| 4 | Any hole below sea level is sea water at once, and not drawn; and deep water doesn't slow a thrown body | World, Rendering |
+| 5 | A standing building ignores the crater under it | Rendering, World |
+| 6 | The game doesn't know it's in a town, so streets never crack. Bigger crack tables come first | World, Rendering, then Encounter |
+| 7 | A level crater floor cuts hills and coasts into walls | World |
+
+"Every ground digs the same hole" is the bones' own job (World's parks 1 and 2).
