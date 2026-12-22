@@ -1,0 +1,47 @@
+# Does the game end cleanly when it is closed after hosting a co-op match? By hand only, on a GitHub-hosted Windows runner, on the project itself: no build is made and nothing is uploaded
+# (a runner never packs the network code: Legal RL-204, RL-262, RL-374). docs/tools/host-quit.md.
+name: Quit after hosting (exit code only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quit:
+    name: Host, back out, close, read the exit code
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prove the runner is GitHub-hosted
+        run: test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: Install Godot 4.7.2 for Windows (checksum checked)
+        working-directory: ${{ runner.temp }}
+        env:
+          GODOT_VERSION: 4.7.2-stable
+          GODOT_ZIP_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
+        run: |
+          set -euo pipefail
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          echo "${GODOT_ZIP_SHA512}  godot.zip" | sha512sum -c -
+          7z x -y godot.zip -o"${RUNNER_TEMP}/godot-win" > /dev/null
+          rm godot.zip
+          echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV"
+          echo "GODOT_GUI=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64.exe" >> "$GITHUB_ENV"
+      - name: Network play on in this checkout
+        run: node tools/first-run/host-quit/host-quit.mjs prepare --root "${GITHUB_WORKSPACE}"
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Quit after hosting
+        run: node tools/first-run/host-quit/host-quit.mjs run --godot "${GODOT_GUI}" --root "${GITHUB_WORKSPACE}"
