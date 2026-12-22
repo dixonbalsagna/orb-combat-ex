@@ -588,6 +588,10 @@
       "schema": "biomes-bones.schema.json"
     },
     {
+      "match": "data/biomes/starts.json",
+      "schema": "biomes-starts.schema.json"
+    },
+    {
       "match": "data/biomes/craters.json",
       "schema": "biomes-craters.schema.json"
     },

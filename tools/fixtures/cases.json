@@ -320607,6 +320607,83 @@
         "rule": "enum",
         "pointer": "/beds/sequences/0/beds/0/4"
       }
+    },
+    {
+      "id": "starts-points-ok",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/points": 900
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "starts-enabled-type",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "starts-bearings-low",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/bearings": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/bearings"
+      }
+    },
+    {
+      "id": "starts-ground-unknown",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/first/ground": "mud"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/first/ground"
+      }
+    },
+    {
+      "id": "starts-first-unknown-key",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/first/downDeg": 20
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/first/downDeg"
+      }
     }
   ],
   "text": [

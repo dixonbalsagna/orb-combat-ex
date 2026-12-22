@@ -1,0 +1,238 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "meridian/biomes-starts",
+ "title": "biomes.starts/1",
+ "description": "data/biomes/starts.json: where a fight could start, by kind of ground (WorldStarts; docs/world/pick-a-kind.md). Policy: every key required, additionalProperties false (a key the call does not read is an error).",
+ "type": "object",
+ "required": [
+  "schema",
+  "_about",
+  "enabled",
+  "points",
+  "bearings",
+  "keep",
+  "enough",
+  "stepBH",
+  "levelBH",
+  "standDeg",
+  "patchBH",
+  "first",
+  "any",
+  "sea",
+  "town",
+  "repeat"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {
+   "const": "biomes.starts/1"
+  },
+  "_about": {
+   "type": "string"
+  },
+  "enabled": {
+   "type": "boolean"
+  },
+  "points": {
+   "type": "integer",
+   "minimum": 50,
+   "maximum": 20000,
+   "description": "Points of the planet the read looks at."
+  },
+  "bearings": {
+   "type": "integer",
+   "minimum": 1,
+   "maximum": 64,
+   "description": "Ways a line is tried through a point."
+  },
+  "keep": {
+   "type": "integer",
+   "minimum": 3,
+   "maximum": 200,
+   "description": "Spots the first pass keeps for each kind."
+  },
+  "enough": {
+   "type": "integer",
+   "minimum": 3,
+   "maximum": 50,
+   "description": "Spots of a kind that pass the second pass before it stops checking that kind."
+  },
+  "stepBH": {
+   "type": "number",
+   "minimum": 0.5,
+   "maximum": 20,
+   "description": "How far apart the ground is read along a line."
+  },
+  "levelBH": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 20,
+   "description": "The most their heights differ."
+  },
+  "standDeg": {
+   "type": "number",
+   "minimum": 5,
+   "maximum": 60,
+   "description": "The steepest ground they stand on."
+  },
+  "patchBH": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 60,
+   "description": "The same kind of ground this far each side of the spot."
+  },
+  "first": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "aheadBH",
+    "upDeg",
+    "fallDeg",
+    "throwSpeed",
+    "boost",
+    "halfFromBH",
+    "throwForce",
+    "ground"
+   ],
+   "properties": {
+    "aheadBH": {
+     "type": "number",
+     "minimum": 5,
+     "maximum": 200
+    },
+    "upDeg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 60
+    },
+    "fallDeg": {
+     "type": "number",
+     "minimum": 5,
+     "maximum": 60,
+     "description": "The throw leaves this far below level: ground that falls faster from the rival, on average over any stretch from 10 body heights to aheadBH, is never met, and the body flies the line."
+    },
+    "throwSpeed": {
+     "type": "number",
+     "minimum": 500,
+     "maximum": 10000,
+     "description": "A tier 3 throw along the ground at its touch, units a second."
+    },
+    "boost": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 3,
+     "description": "The sideways boost a launched body moves by."
+    },
+    "halfFromBH": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 200,
+     "description": "From here on the body has half its speed."
+    },
+    "throwForce": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 100,
+     "description": "The landing force the trench's depth is by."
+    },
+    "ground": {
+     "type": "string",
+     "enum": [
+      "rock",
+      "soil",
+      "sand",
+      "snow",
+      "ice",
+      "paving"
+     ],
+     "description": "The ground row the trench's depth is read with."
+    }
+   },
+   "description": "The first fight's ground beyond the rival."
+  },
+  "any": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "aheadBH",
+    "upDeg"
+   ],
+   "properties": {
+    "aheadBH": {
+     "type": "number",
+     "minimum": 5,
+     "maximum": 200
+    },
+    "upDeg": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 60
+    }
+   },
+   "description": "Every other start's ground beyond each fighter."
+  },
+  "sea": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "lineBH",
+    "share"
+   ],
+   "properties": {
+    "lineBH": {
+     "type": "number",
+     "minimum": 10,
+     "maximum": 2000
+    },
+    "share": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "description": "The most of the line each way that may be sea."
+  },
+  "town": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "nearBH",
+    "farBH"
+   ],
+   "properties": {
+    "nearBH": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 2000
+    },
+    "farBH": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 4000
+    }
+   },
+   "description": "A town's edge: how near at the nearest, how far at the farthest."
+  },
+  "repeat": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "bh",
+    "n"
+   ],
+   "properties": {
+    "bh": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 4000
+    },
+    "n": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 50
+    }
+   },
+   "description": "A new start keeps this far from the last n."
+  }
+ }
+}
