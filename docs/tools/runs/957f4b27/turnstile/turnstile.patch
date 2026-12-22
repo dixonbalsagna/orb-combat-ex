@@ -1,0 +1,390 @@
+diff --git a/docs/tools/godot-launcher.md b/docs/tools/godot-launcher.md
+index 9f4e641ab..1c1946ab3 100644
+--- a/docs/tools/godot-launcher.md
++++ b/docs/tools/godot-launcher.md
+@@ -58,6 +58,10 @@ The guard above covers a `--script` run only when it goes through `tools/godot-r
+ 
+ **The one environment change** (first row) is the cheapest: it needs no edit to any tool. **The one helper** (`launcherCommand`) is the smallest code route for the node tools, and it is a few lines: find bash (the way `tools/godot-export-check.mjs` does), return `[bash, [launcher, ...args]]`. Neither is built.
+ 
++## At most 10 Godot jobs at once (2026-12-21)
++
++The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.
++
+ ## The template link limit, and freeing links
+ 
+ NTFS allows 1,023 hard links to a file. Every run data folder links every template, so the installed files filled up (2026-12-03, found by Simulation: `--print-env` then gave a tool an empty templates folder).
+diff --git a/docs/tools/turnstile.md b/docs/tools/turnstile.md
+new file mode 100644
+index 000000000..5706ec05d
+--- /dev/null
++++ b/docs/tools/turnstile.md
+@@ -0,0 +1,34 @@
++# The turnstile: a limit on Godot jobs for the whole PC (Tools, 2026-12-21)
++
++The per-session cap did not see the total: seventeen Godot jobs ran at once and the critical gate starved. `tools/godot-run.sh` now lets at most **10** run at once on this PC, across every session, and the rest wait in line. The number is in `tools/machine/turnstile.json`.
++
++## What you do
++
++Nothing, unless your run is not `normal`:
++
++```bash
++bash tools/godot-run.sh --class gate  ...   # critical path: goes first
++bash tools/godot-run.sh --class short ...   # under 3 minutes: goes before normal ones
++ORB_RUN_CLASS=gate node tools/gate.mjs -- bash tools/godot-run.sh ...   # the same, for a script's runs
++bash tools/godot-run.sh --status            # who is running and who is waiting
++```
++
++A waiting run prints one line with its place (again every 5 minutes). The wait does not count against `--time-limit`.
++
++## The line
++
++1. Gates.
++2. Then sessions under their share (10 divided by the sessions with jobs) before sessions over it. A session over its share still gets a free place when nobody under theirs wants it. Nothing running is ever stopped.
++3. Then short before normal. A normal job that has waited 5 minutes counts as short.
++4. Then who came first.
++
++A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
++
++## What it does not see
++
++- **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
++- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script can join with one line: `takePlaceSync({ cls: 'normal', label: 'what' })` from `tools/machine/turnstile.mjs`, then set `ORB_TURNSTILE_HELD=1` for its children.
++- **A job that starts more engines** (`batch.gd` starts several) counts as one.
++- `--window` runs are counted but never held back: the window guard has its own lock and clock.
++
++`ORB_TURNSTILE=0` turns it off for a shell; `ORB_SESSION=name` gives your runs a readable name in `--status`.
+diff --git a/tools/godot-run.sh b/tools/godot-run.sh
+index 4078bc731..60de44e4f 100755
+--- a/tools/godot-run.sh
++++ b/tools/godot-run.sh
+@@ -10,6 +10,11 @@
+ #   bash tools/godot-run.sh --drop [folder ...]                                       removes the template files from this session's run data folders (or the folders named), below
+ #
+ #   bash tools/godot-run.sh --time-limit 600 <a --script run>                          this run's time limit in seconds (0 or none: no limit); or ORB_RUN_TIMEOUT=600 for every run of the shell
++#   bash tools/godot-run.sh --class gate <a run>                                       the run's class in the waiting line: gate (critical path, goes first), normal (the default), short (under 3 minutes); or ORB_RUN_CLASS
++#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC and who is waiting
++#
++# THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
++# line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
+ #
+ # What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
+ # (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
+@@ -37,13 +42,15 @@ posix() { if [ "$win" = 1 ]; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
+ native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+ lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
+ 
+-fresh="${ORB_FRESH:-}"; limit=""; window=0
++fresh="${ORB_FRESH:-}"; limit=""; window=0; class="${ORB_RUN_CLASS:-normal}"
+ while :; do   # the launcher's own options, first, in any order
+   case "${1:-}" in
+     --window) window=1; shift ;;   # ONLY for tools/machine/window-guard.mjs (Orb's decision of 2026-12-21): see below
+     --fresh) fresh=1; shift ;;
+     --time-limit) [ -n "${2:-}" ] || refuse "--time-limit takes seconds (0 or none: no limit)"; limit="$2"; shift 2 ;;
+     --time-limit=*) limit="${1#*=}"; shift ;;
++    --class) [ -n "${2:-}" ] || refuse "--class takes gate, normal or short"; class="$2"; shift 2 ;;
++    --class=*) class="${1#*=}"; shift ;;
+     *) break ;;
+   esac
+ done
+@@ -68,6 +75,12 @@ if [ "$window" = 1 ]; then
+     || refuse "--window is only for tools/machine/window-guard.mjs (the machine-wide lock and its nonce are missing): runs are headless, pictures go through the guard (docs/tools/window-launcher.md)"
+   [ -n "${ORB_RUN_DATA:-}" ] || refuse "--window needs ORB_RUN_DATA (a scratch data folder; never Orb's game data)"
+ fi
++case "$class" in gate|normal|short) ;; *) refuse "--class (or ORB_RUN_CLASS) is gate, normal or short: $class" ;; esac
++turnstile="$(dirname "$self")/machine/turnstile.mjs"
++# the turnstile's folder is the person's own, found before the run's folders are moved
++real_home="${USERPROFILE:-${HOME:-}}"; [ -n "$real_home" ] && real_home="$(posix "$real_home")"
++tdir="${ORB_TURNSTILE_DIR:-${real_home:-${TMPDIR:-/tmp}}/.orb-turnstile}"; tdir="$(posix "$tdir")"
++if [ "${1:-}" = "--status" ]; then exec node "$(native "$turnstile")" status --dir "$(native "$tdir")"; fi
+ if [ "${1:-}" = "--where" ]; then native "$data"; echo; exit 0; fi
+ if [ "${1:-}" = "--drop" ]; then dropping=1; shift; else dropping=0; fi
+ if [ "$dropping" = 0 ]; then
+@@ -191,6 +204,16 @@ done
+ if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"
+ elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a kept folder: links only; a fresh one-run folder gets none
+ 
++# Does this run wait its turn? A Godot run (the engine or a built program) on a person's PC; not CI, not a run started by a run that already holds a place (it would wait for itself), not a stand-in engine.
++queue=0
++if [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ "${ORB_TURNSTILE:-}" != 0 ] && [ -z "${ORB_TURNSTILE_HELD:-}" ] && [ -f "$turnstile" ]; then
++  case "$(lower "${exe##*[/\\]}")" in *godot*) queue=1 ;; esac
++  { [ -n "$program" ] || [ "${ORB_TURNSTILE:-}" = 1 ]; } && queue=1
++fi
++what=""; prev=""   # the line --status shows: the script, or what else the run does
++for a in "$@"; do case "$prev" in --script|-s) what="${a##*/}" ;; esac; case "$a" in --import) what="import" ;; --export-*) what="export" ;; esac; prev="$a"; done
++[ -n "$what" ] || what="${program:+a built program}"; [ -n "$what" ] || what="a scene run"
++
+ export APPDATA="$(native "$data/appdata")" LOCALAPPDATA="$(native "$data/localappdata")" HOME="$(native "$data/home")" USERPROFILE="$(native "$data/home")"
+ export XDG_DATA_HOME="$(native "$data/xdg")" XDG_CONFIG_HOME="$(native "$data/xdgconfig")" XDG_CACHE_HOME="$(native "$data/xdgcache")"
+ # An export writes its settings through <temp>/tmpproject.binary. Two exports at once share that file, and the one that cannot open it still EXITS 0 with a pack that never starts (2026-12-07), so each
+@@ -282,13 +305,27 @@ guarded_run() {
+ # the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)
+ LIM=0
+ limit_secs() { local l="$1"; case "$l" in none|off) l=0 ;; ''|*[!0-9]*) refuse "the time limit is whole seconds, or 0 or none for no limit: $l" ;; esac; LIM="$((10#$l))"; }
++# the place in line comes last, so a run that would be refused never waits, and the time limit's clock starts after it
++take_place() {
++  [ "$queue" = 1 ] || return 0
++  command -v node > /dev/null 2>&1 || { echo "godot-run: no node here: running without the turnstile" >&2; return 0; }
++  local me=$$
++  [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
++  # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
++  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
++  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
++  export ORB_TURNSTILE_HELD=1
++}
++
+ if [ "$scripted" = 1 ] && [ "$exporting" = 0 ] && [ -z "$program" ]; then
+   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-7200}}"
++  take_place
+   guarded_run "$LIM" "${ORB_RUN_LOGWATCH:-1}" "$exe" "$@"
+ fi
+ # any other run (a scene run, an import, an export, --program) keeps a limit that was asked for: the clock only, no log watch (2026-12-21)
+ if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
+   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-}}"
+-  [ "$LIM" -gt 0 ] && guarded_run "$LIM" 0 "$exe" "$@"
++  [ "$LIM" -gt 0 ] && { take_place; guarded_run "$LIM" 0 "$exe" "$@"; }
+ fi
++take_place
+ exec "$exe" "$@"
+diff --git a/tools/machine/turnstile-selftest.mjs b/tools/machine/turnstile-selftest.mjs
+new file mode 100644
+index 000000000..5b584e9ad
+--- /dev/null
++++ b/tools/machine/turnstile-selftest.mjs
+@@ -0,0 +1,99 @@
++// Self-test of the turnstile (tools/machine/turnstile.mjs and its place in tools/godot-run.sh): the order of the line, the share, a dead job's place, and real launcher runs with a stand-in engine, so no
++// Godot is needed. It uses its own folder and limit; the PC's real line is never touched.   node tools/machine/turnstile-selftest.mjs
++import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
++import { spawn, spawnSync } from 'node:child_process';
++import { tmpdir } from 'node:os';
++import { dirname, join } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { AGE_MS, plan, readTickets, statusLines } from './turnstile.mjs';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++let ran = 0, failed = 0;
++const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`FAIL ${name}${extra ? ': ' + extra : ''}`); } };
++const fwd = (p) => p.split('\\').join('/');
++const wait = (ms) => new Promise((r) => setTimeout(r, ms));
++
++// ---- the line (pure)
++const T = (pid, session, cls, arrived, state = 'waiting') => ({ pid, session, class: cls, arrived, state, label: 'x', started: arrived });
++const run = (pid, s) => T(pid, s, 'normal', 0, 'running');
++const now = 1000;
++check('no more run than the limit', plan([T(1, 'a', 'normal', 1), T(2, 'b', 'normal', 2), T(3, 'c', 'normal', 3)], 2, now).admit.join() === '1,2');
++check('a gate goes first, whoever came before', plan([run(9, 'z'), T(1, 'a', 'normal', 1), T(2, 'b', 'short', 2), T(3, 'c', 'gate', 3)], 2, now).admit.join() === '3');
++check('then short before normal', plan([run(9, 'z'), T(1, 'a', 'normal', 1), T(2, 'b', 'short', 2)], 2, now).admit.join() === '2');
++check('a normal job that has waited its turn is not kept out by short ones', plan([run(9, 'z'), T(1, 'a', 'normal', 1), T(2, 'b', 'short', 2)], 2, AGE_MS + 5).admit.join() === '1');
++check('a session over its share waits behind one under it, though it came first', plan([run(1, 'a'), run(2, 'a'), run(3, 'b'), T(4, 'a', 'normal', 1), T(5, 'b', 'normal', 2)], 4, now).admit.join() === '5');
++check('...and still gets a free place when nobody under their share wants it', plan([run(1, 'a'), run(2, 'a'), run(3, 'a'), T(4, 'a', 'normal', 1)], 4, now).admit.join() === '4');
++check('one session asking for many shares the places handed out with a second session', plan([1, 2, 3, 4].map((i) => T(i, 'a', 'normal', i)).concat([T(5, 'b', 'normal', 9), T(6, 'b', 'normal', 10)]), 4, now).admit.sort().join() === '1,2,5,6');
++check('the line behind them is in order', plan([run(9, 'z'), T(1, 'a', 'normal', 1), T(2, 'a', 'normal', 2)], 1, now).line.join() === '1,2');
++
++const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
++const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
++try {
++  // ---- a dead job holds nothing
++  const gone = spawnSync(process.execPath, ['-e', '']).pid;
++  const q = join(dir, 'q0');
++  spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(q))})`]);
++  writeFileSync(join(q, `${gone}.json`), JSON.stringify(T(gone, 'a', 'gate', 1, 'running')));
++  check('a dead process\'s ticket holds no place, and is removed', readTickets(q).length === 0 && readdirSync(q).length === 0);
++
++  if (!bash) console.log('note: no bash found: the launcher was not run');
++  else {
++    const launcher = fwd(join(HERE, '..', 'godot-run.sh'));
++    const eng = join(dir, 'standin.sh');
++    writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\n');
++    chmodSync(eng, 0o755);
++    const order = join(dir, 'order.txt');
++    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
++    // a Node script starting the launcher straight, as the tools do
++    const start = (tag, nap, opts = [], env = {}, script = true) => {
++      const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
++      let out = '', err = '';
++      p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { err += d; });
++      const done = new Promise((res) => p.on('close', (code) => res({ code, out, err })));
++      return { p, done, err: () => err };
++    };
++    const lines = () => (existsSync(order) ? readFileSync(order, 'utf8').trim().split(/\r?\n/) : []);
++    const until = async (f, ms = 20000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
++
++    const a = start('a', 5);
++    await until(() => lines().includes('a start'));
++    const b = start('b', 1, ['--time-limit', '4']);                    // waits longer than its own limit
++    await until(() => /in line/.test(b.err()));
++    const g = start('g', 1, ['--class', 'gate']);
++    await until(() => /in line/.test(g.err()));
++    const st = spawnSync(bash, [launcher, '--status'], { encoding: 'utf8', env: base, timeout: 30000 }).stdout;
++    check('--status shows who runs and who waits, the gate first', /1 of 1 running, 2 waiting/.test(st) && /s-a/.test(st) && st.indexOf('s-g') > 0 && st.indexOf('s-g') < st.indexOf('s-b'), st);
++    const [ra, rb, rg] = await Promise.all([a.done, b.done, g.done]);
++    check('a waiting run says its place in one line', (rb.err.match(/waiting for a place: 1st in line \(1 of 1 running; class normal\)/g) || []).length === 1, rb.err);
++    check('every run ends well, and waiting does not count against the time limit', ra.code === 0 && rb.code === 0 && rg.code === 0 && /DONE/.test(rb.out), `${ra.code} ${rb.code} ${rg.code} ${rb.err}`);
++    check('one at a time, the gate before the normal run that came first', lines().join(',') === 'a start,a end,g start,g end,b start,b end', lines().join(','));
++
++    // a killed job never holds a place
++    rmSync(order, { force: true });
++    const k = start('k', 60, [], {}, false);                             // a scene run: the exec path
++    await until(() => lines().includes('k start'));
++    const n = start('n', 1);
++    await until(() => /in line/.test(n.err()));
++    spawnSync(bash, ['-c', 'kill -KILL "$0" 2>/dev/null', String(readTickets(join(dir, 'q')).find((t) => t.session === 's-k')?.pid)]);
++    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(readTickets(join(dir, 'q')).find((t) => t.session === 's-k')?.pid), '/T', '/F']); else k.p.kill('SIGKILL');
++    const rn = await Promise.race([n.done, wait(30000).then(() => null)]);
++    check('a killed job\'s place is taken by the next in line', !!rn && rn.code === 0 && lines().includes('n start'), rn ? rn.err : 'still waiting after 30 s');
++    k.p.kill('SIGKILL');
++
++    // what does not queue
++    rmSync(order, { force: true });
++    const h = start('h', 25);
++    await until(() => lines().includes('h start'));
++    for (const [tag, why, env] of [['ci', 'on CI', { CI: 'true' }], ['held', 'inside a run that holds a place', { ORB_TURNSTILE_HELD: '1' }], ['off', 'with ORB_TURNSTILE=0', { ORB_TURNSTILE: '0' }], ['standin', 'a stand-in engine (no "godot" in its name), unasked', { ORB_TURNSTILE: '' }]]) {
++      const r = await start(tag, 0, [], env).done;
++      check(`no waiting ${why}`, r.code === 0 && !/in line/.test(r.err) && !lines().includes('h end'), `${r.code} ${r.err}`);
++    }
++    await h.done;
++    const bad = spawnSync(bash, [launcher, '--class', 'urgent', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 });
++    check('a class that is none of the three is refused', bad.status === 2 && /gate, normal or short/.test(bad.stderr), bad.stderr);
++    check('a turnstile that cannot work lets the run go and says why', (() => { const f = join(dir, 'afile'); writeFileSync(f, ''); const r = spawnSync(bash, [launcher, '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=open'], { encoding: 'utf8', env: { ...base, ORB_TURNSTILE_DIR: fwd(join(f, 'no')) }, timeout: 30000 }); return r.status === 0 && /running without it/.test(r.stderr); })());
++  }
++  check('the status of an empty line reads plainly', statusLines([], 10, 0).join() === 'Godot jobs: 0 of 10 running, 0 waiting');
++} finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
++console.log(failed ? `turnstile self-test FAILED: ${failed} of ${ran}` : `turnstile self-test ok: ${ran} checks`);
++process.exit(failed ? 1 : 0);
+diff --git a/tools/machine/turnstile.json b/tools/machine/turnstile.json
+new file mode 100644
+index 000000000..4e4bdd973
+--- /dev/null
++++ b/tools/machine/turnstile.json
+@@ -0,0 +1,4 @@
++{
++  "_about": "How many Godot jobs may run at once on this PC, across every session (tools/machine/turnstile.mjs). ORB_TURNSTILE_LIMIT overrides it for one shell.",
++  "limit": 10
++}
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+new file mode 100644
+index 000000000..bcb88193a
+--- /dev/null
++++ b/tools/machine/turnstile.mjs
+@@ -0,0 +1,122 @@
++// The turnstile: a machine-wide limit on Godot jobs at once, with a waiting line (Tools, 2026-12-21; the EP's brief: seventeen ran at once and the critical gate starved). docs/tools/turnstile.md.
++//   node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> [--dir <folder>]    waits for a place for the job of process <pid> (tools/godot-run.sh does this)
++//   node tools/machine/turnstile.mjs status [--dir <folder>]                                                                     who is running and who is waiting
++// A job holds its place for as long as its process lives: nothing has to be given back, and a dead process's ticket is removed by whoever looks next (the PID is checked; a file alone holds nothing).
++// The line: gates first; then sessions under their share (limit / sessions with jobs) before sessions over it; then short jobs before normal ones (a normal one waiting 5 minutes counts as short, so
++// short ones cannot keep it out); then who came first. A session over its share still gets a free place when nobody under theirs wants it.
++// It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
++import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
++import { homedir } from 'node:os';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath, pathToFileURL } from 'node:url';
++
++const HERE = dirname(fileURLToPath(import.meta.url));
++export const CLASSES = ['gate', 'normal', 'short'];
++export const AGE_MS = 5 * 60 * 1000;
++const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
++
++export function limitOf(env = process.env) {
++  const n = Number(env.ORB_TURNSTILE_LIMIT || JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).limit);
++  return Number.isInteger(n) && n > 0 ? n : 10;
++}
++export const dirOf = (given, env = process.env) => given || env.ORB_TURNSTILE_DIR || join(homedir(), '.orb-turnstile');
++export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
++
++/** Who may run now, and the line behind them. `tickets`: live ones only. Returns { admit: [pid], line: [pid] } (line = those still waiting, first first). Pure. */
++export function plan(tickets, limit, now) {
++  const running = tickets.filter((t) => t.state === 'running');
++  let free = Math.max(0, limit - running.length);
++  const held = new Map();
++  for (const t of running) held.set(t.session, (held.get(t.session) || 0) + 1);
++  const share = Math.max(1, Math.ceil(limit / Math.max(1, new Set(tickets.map((t) => t.session)).size)));
++  const rank = (t) => (t.class === 'gate' ? 0 : t.class === 'short' || now - t.arrived >= AGE_MS ? 1 : 2);
++  const key = (t) => [t.class === 'gate' ? 0 : 1, (held.get(t.session) || 0) >= share ? 1 : 0, rank(t), t.arrived, t.pid];
++  const before = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
++  const waiting = tickets.filter((t) => t.state !== 'running'), admit = [], line = [];
++  while (waiting.length) {
++    waiting.sort(before);
++    const t = waiting.shift();
++    if (free > 0) { free--; admit.push(t.pid); } else line.push(t.pid);
++    held.set(t.session, (held.get(t.session) || 0) + 1);
++  }
++  return { admit, line };
++}
++
++const ticketPath = (dir, pid) => join(dir, `${pid}.json`);
++function writeTicket(dir, t) { const tmp = join(dir, `.${t.pid}.tmp`); writeFileSync(tmp, JSON.stringify(t)); renameSync(tmp, ticketPath(dir, t.pid)); }
++/** The live tickets; a dead process's ticket is removed. */
++export function readTickets(dir) {
++  const out = [];
++  let names = [];
++  try { names = readdirSync(dir); } catch { return out; }
++  for (const f of names) {
++    if (!/^\d+\.json$/.test(f)) continue;
++    let t = null;
++    try { t = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
++    if (t && Number.isInteger(t.pid) && alive(t.pid)) out.push(t);
++    else rmSync(join(dir, f), { force: true });
++  }
++  return out;
++}
++/** Run fn alone among the turnstile's users (a folder is the lock; one left by a dead user is cleared after 10 s). */
++function locked(dir, fn) {
++  const lock = join(dir, 'lock');
++  for (let i = 0; i < 400; i++) {
++    try { mkdirSync(lock); } catch {
++      try { if (Date.now() - statSync(lock).mtimeMs > STALE_LOCK_MS) rmSync(lock, { recursive: true, force: true }); } catch { /* gone already */ }
++      sleep(25);
++      continue;
++    }
++    try { return fn(); } finally { rmSync(lock, { recursive: true, force: true }); }
++  }
++  throw new Error('the turnstile lock stayed taken');
++}
++function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
++const ordinal = (n) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
++
++/** Wait for a place for process `pid`. Returns true when it has one, false when that process died while waiting. */
++export function takePlaceSync({ pid = process.pid, cls = 'normal', session = process.env.CLAUDE_CODE_SESSION_ID || 'shell', label = '', dir, say = (s) => process.stderr.write(s + '\n') } = {}) {
++  const d = dirOf(dir), limit = limitOf();
++  let said = 0;
++  try {
++    mkdirSync(d, { recursive: true });
++    locked(d, () => writeTicket(d, { pid, class: CLASSES.includes(cls) ? cls : 'normal', session, label, arrived: Date.now(), state: 'waiting' }));
++    for (;;) {
++      if (!alive(pid)) { rmSync(ticketPath(d, pid), { force: true }); return false; }
++      const got = locked(d, () => {
++        const all = readTickets(d), me = all.find((t) => t.pid === pid);
++        if (!me) return { gone: true };
++        const p = plan(all, limit, Date.now());
++        if (p.admit.includes(pid)) { writeTicket(d, { ...me, state: 'running', started: Date.now() }); return { in: true }; }
++        return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class };
++      });
++      if (got.in) return true;
++      if (got.gone) return true;   // someone cleared the folder: run
++      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(`godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}). The time limit starts when the run does.`); }
++      sleep(POLL_MS);
++    }
++  } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
++}
++
++export function statusLines(tickets, limit, now) {
++  const age = (t) => `${Math.round((now - t) / 1000)} s`;
++  const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}`;
++  const running = tickets.filter((t) => t.state === 'running').sort((a, b) => a.started - b.started);
++  const { admit, line } = plan(tickets, limit, now);
++  const order = [...admit, ...line].map((p) => tickets.find((t) => t.pid === p));
++  return [`Godot jobs: ${running.length} of ${limit} running, ${order.length} waiting`, ...(running.length ? ['running (pid, class, session, for, what):', ...running.map((t) => row(t, t.started))] : []), ...(order.length ? ['waiting, in order:', ...order.map((t) => row(t, t.arrived))] : [])];
++}
++
++function main(argv) {
++  const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
++  const dir = opt('--dir');
++  if (argv[0] === 'status') { for (const l of statusLines(readTickets(dirOf(dir)), limitOf(), Date.now())) console.log(l); return 0; }
++  if (argv[0] === 'wait') {
++    const pid = Number(opt('--pid'));
++    if (!Number.isInteger(pid) || pid <= 0) { console.error('turnstile: --pid <process id> of the job'); return 2; }
++    return takePlaceSync({ pid, cls: opt('--class') || 'normal', session: opt('--session') || undefined, label: opt('--label') || '', dir }) ? 0 : 1;
++  }
++  console.error('usage: node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> | status [--dir <folder>]');
++  return 2;
++}
++if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));

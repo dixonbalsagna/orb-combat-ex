@@ -10,6 +10,11 @@
 #   bash tools/godot-run.sh --drop [folder ...]                                       removes the template files from this session's run data folders (or the folders named), below
 #
 #   bash tools/godot-run.sh --time-limit 600 <a --script run>                          this run's time limit in seconds (0 or none: no limit); or ORB_RUN_TIMEOUT=600 for every run of the shell
+#   bash tools/godot-run.sh --class gate <a run>                                       the run's class in the waiting line: gate (critical path, goes first), normal (the default), short (under 3 minutes); or ORB_RUN_CLASS
+#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC and who is waiting
+#
+# THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
+# line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
 #
 # What it does: every folder the game writes to (APPDATA, LOCALAPPDATA, HOME, USERPROFILE and the XDG folders) is moved inside a scratch folder of this session, then the engine REPLACES this shell
 # (exec: a `timeout` or a stop reaches the engine itself, and its output and exit code are its own).
@@ -37,13 +42,15 @@ posix() { if [ "$win" = 1 ]; then cygpath -u "$1"; else printf '%s' "$1"; fi; }
 native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
 
-fresh="${ORB_FRESH:-}"; limit=""; window=0
+fresh="${ORB_FRESH:-}"; limit=""; window=0; class="${ORB_RUN_CLASS:-normal}"
 while :; do   # the launcher's own options, first, in any order
   case "${1:-}" in
     --window) window=1; shift ;;   # ONLY for tools/machine/window-guard.mjs (Orb's decision of 2026-12-21): see below
     --fresh) fresh=1; shift ;;
     --time-limit) [ -n "${2:-}" ] || refuse "--time-limit takes seconds (0 or none: no limit)"; limit="$2"; shift 2 ;;
     --time-limit=*) limit="${1#*=}"; shift ;;
+    --class) [ -n "${2:-}" ] || refuse "--class takes gate, normal or short"; class="$2"; shift 2 ;;
+    --class=*) class="${1#*=}"; shift ;;
     *) break ;;
   esac
 done
@@ -68,6 +75,12 @@ if [ "$window" = 1 ]; then
     || refuse "--window is only for tools/machine/window-guard.mjs (the machine-wide lock and its nonce are missing): runs are headless, pictures go through the guard (docs/tools/window-launcher.md)"
   [ -n "${ORB_RUN_DATA:-}" ] || refuse "--window needs ORB_RUN_DATA (a scratch data folder; never Orb's game data)"
 fi
+case "$class" in gate|normal|short) ;; *) refuse "--class (or ORB_RUN_CLASS) is gate, normal or short: $class" ;; esac
+turnstile="$(dirname "$self")/machine/turnstile.mjs"
+# the turnstile's folder is the person's own, found before the run's folders are moved
+real_home="${USERPROFILE:-${HOME:-}}"; [ -n "$real_home" ] && real_home="$(posix "$real_home")"
+tdir="${ORB_TURNSTILE_DIR:-${real_home:-${TMPDIR:-/tmp}}/.orb-turnstile}"; tdir="$(posix "$tdir")"
+if [ "${1:-}" = "--status" ]; then exec node "$(native "$turnstile")" status --dir "$(native "$tdir")"; fi
 if [ "${1:-}" = "--where" ]; then native "$data"; echo; exit 0; fi
 if [ "${1:-}" = "--drop" ]; then dropping=1; shift; else dropping=0; fi
 if [ "$dropping" = 0 ]; then
@@ -191,6 +204,16 @@ done
 if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"
 elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a kept folder: links only; a fresh one-run folder gets none
 
+# Does this run wait its turn? A Godot run (the engine or a built program) on a person's PC; not CI, not a run started by a run that already holds a place (it would wait for itself), not a stand-in engine.
+queue=0
+if [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ "${ORB_TURNSTILE:-}" != 0 ] && [ -z "${ORB_TURNSTILE_HELD:-}" ] && [ -f "$turnstile" ]; then
+  case "$(lower "${exe##*[/\\]}")" in *godot*) queue=1 ;; esac
+  { [ -n "$program" ] || [ "${ORB_TURNSTILE:-}" = 1 ]; } && queue=1
+fi
+what=""; prev=""   # the line --status shows: the script, or what else the run does
+for a in "$@"; do case "$prev" in --script|-s) what="${a##*/}" ;; esac; case "$a" in --import) what="import" ;; --export-*) what="export" ;; esac; prev="$a"; done
+[ -n "$what" ] || what="${program:+a built program}"; [ -n "$what" ] || what="a scene run"
+
 export APPDATA="$(native "$data/appdata")" LOCALAPPDATA="$(native "$data/localappdata")" HOME="$(native "$data/home")" USERPROFILE="$(native "$data/home")"
 export XDG_DATA_HOME="$(native "$data/xdg")" XDG_CONFIG_HOME="$(native "$data/xdgconfig")" XDG_CACHE_HOME="$(native "$data/xdgcache")"
 # An export writes its settings through <temp>/tmpproject.binary. Two exports at once share that file, and the one that cannot open it still EXITS 0 with a pack that never starts (2026-12-07), so each
@@ -282,13 +305,27 @@ guarded_run() {
 # the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)
 LIM=0
 limit_secs() { local l="$1"; case "$l" in none|off) l=0 ;; ''|*[!0-9]*) refuse "the time limit is whole seconds, or 0 or none for no limit: $l" ;; esac; LIM="$((10#$l))"; }
+# the place in line comes last, so a run that would be refused never waits, and the time limit's clock starts after it
+take_place() {
+  [ "$queue" = 1 ] || return 0
+  command -v node > /dev/null 2>&1 || { echo "godot-run: no node here: running without the turnstile" >&2; return 0; }
+  local me=$$
+  [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
+  # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
+  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
+  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
+  export ORB_TURNSTILE_HELD=1
+}
+
 if [ "$scripted" = 1 ] && [ "$exporting" = 0 ] && [ -z "$program" ]; then
   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-7200}}"
+  take_place
   guarded_run "$LIM" "${ORB_RUN_LOGWATCH:-1}" "$exe" "$@"
 fi
 # any other run (a scene run, an import, an export, --program) keeps a limit that was asked for: the clock only, no log watch (2026-12-21)
 if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-}}"
-  [ "$LIM" -gt 0 ] && guarded_run "$LIM" 0 "$exe" "$@"
+  [ "$LIM" -gt 0 ] && { take_place; guarded_run "$LIM" 0 "$exe" "$@"; }
 fi
+take_place
 exec "$exe" "$@"

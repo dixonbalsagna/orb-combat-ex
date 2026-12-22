@@ -1,0 +1,34 @@
+# The turnstile: a limit on Godot jobs for the whole PC (Tools, 2026-12-21)
+
+The per-session cap did not see the total: seventeen Godot jobs ran at once and the critical gate starved. `tools/godot-run.sh` now lets at most **10** run at once on this PC, across every session, and the rest wait in line. The number is in `tools/machine/turnstile.json`.
+
+## What you do
+
+Nothing, unless your run is not `normal`:
+
+```bash
+bash tools/godot-run.sh --class gate  ...   # critical path: goes first
+bash tools/godot-run.sh --class short ...   # under 3 minutes: goes before normal ones
+ORB_RUN_CLASS=gate node tools/gate.mjs -- bash tools/godot-run.sh ...   # the same, for a script's runs
+bash tools/godot-run.sh --status            # who is running and who is waiting
+```
+
+A waiting run prints one line with its place (again every 5 minutes). The wait does not count against `--time-limit`.
+
+## The line
+
+1. Gates.
+2. Then sessions under their share (10 divided by the sessions with jobs) before sessions over it. A session over its share still gets a free place when nobody under theirs wants it. Nothing running is ever stopped.
+3. Then short before normal. A normal job that has waited 5 minutes counts as short.
+4. Then who came first.
+
+A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
+
+## What it does not see
+
+- **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
+- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script can join with one line: `takePlaceSync({ cls: 'normal', label: 'what' })` from `tools/machine/turnstile.mjs`, then set `ORB_TURNSTILE_HELD=1` for its children.
+- **A job that starts more engines** (`batch.gd` starts several) counts as one.
+- `--window` runs are counted but never held back: the window guard has its own lock and clock.
+
+`ORB_TURNSTILE=0` turns it off for a shell; `ORB_SESSION=name` gives your runs a readable name in `--status`.

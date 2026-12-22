@@ -58,6 +58,10 @@ The guard above covers a `--script` run only when it goes through `tools/godot-r
 
 **The one environment change** (first row) is the cheapest: it needs no edit to any tool. **The one helper** (`launcherCommand`) is the smallest code route for the node tools, and it is a few lines: find bash (the way `tools/godot-export-check.mjs` does), return `[bash, [launcher, ...args]]`. Neither is built.
 
+## At most 10 Godot jobs at once (2026-12-21)
+
+The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.
+
 ## The template link limit, and freeing links
 
 NTFS allows 1,023 hard links to a file. Every run data folder links every template, so the installed files filled up (2026-12-03, found by Simulation: `--print-env` then gave a tool an empty templates folder).

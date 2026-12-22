@@ -1,0 +1,4 @@
+{
+  "_about": "How many Godot jobs may run at once on this PC, across every session (tools/machine/turnstile.mjs). ORB_TURNSTILE_LIMIT overrides it for one shell.",
+  "limit": 10
+}
