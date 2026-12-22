@@ -14,6 +14,8 @@ node research/planet-gen/run.mjs base           # then A, B, C, Cb: pictures and
 node research/planet-gen/sheets.mjs             # comparison sheets, approach sheets, ring stacks, the legend
 node research/planet-gen/tables.mjs > docs/research/planet-gen-tables.md
 node research/planet-gen/costs.mjs 7            # approach C's grid cost against its size
+node research/planet-gen/history.mjs            # what rock follows from the plates, counted on six planets (docs/research/planet-history.md)
+node research/planet-gen/history-picture.mjs    # one planet from orbit, from the air and in six craters: img/history.png
 ```
 
 ## Files
@@ -27,6 +29,7 @@ node research/planet-gen/costs.mjs 7            # approach C's grid cost against
 | `gen/erosion.mjs` | **C.** Erosion-lite on a cube-sphere grid: priority flood, routing, flow, implicit stream power, talus |
 | `gen/poles.mjs` | The polar design as a noisy bias on the ground, in place of today's straight-edged blend; the far north always ends in sea |
 | `gen/floes.mjs` | Today's floes, leads and bergs on the climate's sea ice (round 2) |
+| `gen/rocks.mjs` | What rock lies at a place, from why the ground is there (`S.why`, which `plates.mjs` now keeps; its heights are unchanged) |
 | `gen/index.mjs` | The approaches as `init(seed)` and `sample(x, y, z)` |
 | `lib/render.mjs`, `lib/img.mjs`, `lib/biomes.mjs` | Maps, globes, the ring strip, the picker, the stats, the PNG writer and 5x7 font, the biome palette |
 | `run.mjs`, `sheets.mjs`, `tables.mjs`, `costs.mjs` | The runs |

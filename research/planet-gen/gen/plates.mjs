@@ -313,6 +313,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
     pa[k] = a; pb[k] = b; sg[k] = -(qx * S.pe[o] + qy * S.pe[o + 1] + qz * S.pe[o + 2]);
   }
   let up = 0.0, apr = 0.0, crest = 0.0, down = 0.0, volc = 0.0, gsum = 0.0, isles = 0.0;
+  let arcW = 0.0, riftW = 0.0, ridgeW = 0.0;               // why the ground is here, for what rock lies there (S.why); they change no height
   const wig = (rel - 0.5) * 2.0 * P.edgeWiggle + (coastN - 0.5) * 2.0 * P.edgeWiggle2, wr = P.bw * widthMul;
   const sea = 1.0 - land;                                  // trenches only where the crust is ocean floor
   let along = -1.0;                                        // the along-edge noise, read once where a landform is live
@@ -376,7 +377,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
         const belt = bump((x - xa) / 0.45);
         if (belt <= 0.0) continue;
         up += P.arcH * kk * w * (belt * land + P.platH * belt * sea);
-        volc += kk * w * belt * land;
+        volc += kk * w * belt * land; arcW += kk * w * belt;
         if (!coarse && sea > 0.0) {
           if (!sDone) { s = sAlong(S, a, b, qx, qy, qz); sDone = true; }
           if (dn < 0.0) dn = fbm(px, py, pz, P.detailScale, P.detailOct, seed + P.sDetail);
@@ -387,7 +388,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
     } else if (conv < 0.0) {
       const kk = ss(-conv) * gate;
       const oo = (1.0 - tA) * (1.0 - tB);
-      up += P.ridgeH * kk * oo * bump(x / 0.8);
+      up += P.ridgeH * kk * oo * bump(x / 0.8); ridgeW += kk * oo * bump(x / 0.8);
       const kr = kk * (1.0 - oo) * ss((along - P.riftOpen) / P.riftOpenW);   // rifts open in stretches
       if (kr > 0.0 && !coarse) {                            // (the march skips rifts)
         // segments in two staggered rows whose weights sum to 1, each mostly alone with a short overlap: each valley offset
@@ -397,7 +398,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
           const t = s / P.riftSeg + 0.5 * f, j = Math.floor(t), r = draw(seed, P.sRift, ((a * P.cells + b) * 2 + f) * 64 + (j & 63));
           const u = t - j - 0.5, dep = kr * ss((0.25 + P.riftLap - (u < 0.0 ? -u : u)) / (2.0 * P.riftLap)) * (0.55 + 0.45 * frac(r * 4096.0));
           const xr = x - (r - 0.5) * 2.0 * P.riftOff, side = frac(r * 64.0) < 0.5 ? -1.0 : 1.0;
-          down += P.riftH * dep * bump(xr / P.riftW);
+          down += P.riftH * dep * bump(xr / P.riftW); riftW += dep * bump(xr / (1.6 * P.riftW));
           const tb = side * xr;                            // the shoulder: steep toward the valley, a long gentle back slope
           up += P.shoulderH * dep * (0.6 + 0.8 * along) * ss((tb - 0.15) / 0.25) * (1.0 - ss((tb - 0.4) / 0.4));
           volc += 0.7 * dep * bump(xr / 0.22);
@@ -457,5 +458,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
     h += (dn - 0.5) * 2.0 * P.detailAmp * ss(h / P.detailRamp);
   }
   S.volc = volc > 1.0 ? 1.0 : volc;
+  // Why the ground is here: facts this read has already worked out, kept so the rock can follow from them (history.mjs). Each 0 to about 1; crust: 0 at the old shoreline
+  if (!coarse) { const w = S.why || (S.why = {}); w.land = land; w.crust = crust; w.rel = rel; w.fold = (apr + crest) / P.rangeH; w.old = oldv / P.oldH; w.arc = arcW * norm * polar; w.rift = riftW * norm * polarD; w.ridge = ridgeW * norm * polar; w.hot = hot / P.hotH; }
   return h;
 }

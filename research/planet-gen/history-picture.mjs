@@ -1,0 +1,50 @@
+// One picture: the same planet from orbit, from the air and in six craters, with the ground following from the plates.   node research/planet-gen/history-picture.mjs [seed] [flight]    writes img/history.png
+import fs from 'node:fs'; import { inflateSync } from 'node:zlib'; import { fileURLToPath } from 'node:url';
+import { APPROACHES } from './gen/index.mjs'; import { makePlates, plateGround } from './gen/plates.mjs'; import { withPoles } from './gen/poles.mjs'; import { ROCKS, rockAt, bent } from './gen/rocks.mjs'; import { Img } from './lib/img.mjs'; import { makeRing, ringPoint } from './lib/render.mjs'; import { B, COLOR, IS_WATER, NAME } from './lib/biomes.mjs'; import { NC, R, unit3 } from './lib/det.mjs';
+import { makeWorld, blow } from '../planet-ground/lib/world.mjs'; import { frame } from '../planet-ground/fight.mjs'; import { MAT } from '../planet-ground/lib/names.mjs';
+const here = (p) => fileURLToPath(new URL(p, import.meta.url)), seed = Number(process.argv[2] || 42), flight = Number(process.argv[3] || 18), BG = [18, 20, 28], INK = [236, 236, 236], DIM = [170, 176, 188];
+const RC = [[58, 74, 104], [196, 74, 48], [126, 84, 150], [214, 132, 62], [150, 112, 104], [142, 148, 160], [232, 220, 176], [186, 146, 88]];
+const A = APPROACHES.C, st = A.init(seed), S = makePlates(seed), g = withPoles((s, x, y, z) => plateGround(S, x, y, z)), at = (p) => { const h = g(seed, ...p); return { h0: h, rock: rockAt(S.why, S.volc), bent: bent(S.why), why: { ...S.why }, volc: S.volc }; };
+const ring = makeRing(seed, flight), W = 1986;
+function readPng(file) {   // 8 bits a channel, not interlaced
+  const d = fs.readFileSync(file); let o = 8, w = 0, h = 0, n = 3; const parts = []; while (o < d.length) { const len = d.readUInt32BE(o), t = d.toString('ascii', o + 4, o + 8); if (t === 'IHDR') { w = d.readUInt32BE(o + 8); h = d.readUInt32BE(o + 12); n = d[o + 17] === 6 ? 4 : 3; } if (t === 'IDAT') parts.push(d.subarray(o + 8, o + 8 + len)); o += 12 + len; }
+  const raw = inflateSync(Buffer.concat(parts)), im = new Img(w, h, null), row = w * n; let prev = new Uint8Array(row);
+  for (let y = 0; y < h; y++) { const f = raw[y * (row + 1)], cur = new Uint8Array(row); for (let x = 0; x < row; x++) { const v = raw[y * (row + 1) + 1 + x], a = x >= n ? cur[x - n] : 0, b = prev[x], c = x >= n ? prev[x - n] : 0, p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); cur[x] = v + (f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c); } for (let x = 0; x < w; x++) im.set(x, y, [cur[x * n], cur[x * n + 1], cur[x * n + 2]]); prev = cur; }
+  return im;
+}
+const fit = (src, x0, y0, w0, h0, w, h) => { const o = new Img(w, h, null); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.set(x, y, src.get(Math.floor(x0 + x * w0 / w), Math.floor(y0 + y * h0 / h))); return o; };
+const out = new Img(W, 24 + 330 + 34 + 24 + 340 + 26 + 2 * (371 + 26), BG), MW = 656, MH = 328; let Y = 0;
+// ---- from orbit: two maps from the game's own generator (World's still), and the rock under the second
+const row = { 7: 0, 11: 1, 42: 2 }[seed], still = readPng(here('../../docs/world/stills/gen2-b-vs-w3-maps.png')), pan = (k) => fit(still, 4 + k * 724, 27 + row * 386, 718, 357, MW, MH), map = new Img(MW, MH, null);
+for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const la = Math.PI / 2 - (y + 0.5) / MH * Math.PI, lo = (x + 0.5) / MW * 2 * Math.PI, p = [Math.cos(la) * Math.cos(lo), Math.sin(la), Math.cos(la) * Math.sin(lo)], q = at(p), c = q.h0 > 0 ? RC[q.rock] : [30, 54, 96]; map.set(x, y, c); }
+for (let i = 0; i < NC; i += 2) { const p = ringPoint(ring, i), x = (Math.atan2(p[2], p[0]) / (2 * Math.PI) + 1) % 1 * MW, y = (0.5 - Math.asin(p[1]) / Math.PI) * MH; map.set(x, y, [255, 255, 255]); map.set(x, y + 1, [255, 255, 255]); }   // the game's own map tool counts longitude this way (sim/world/tools/planet_map.gd)
+[['FROM ORBIT: THE GAME TODAY, HEIGHTS', pan(0)], ['THE PLATES, WRITTEN BUT SWITCHED OFF', pan(1)], ['THE ROCK THOSE PLATES IMPLY (NEW)', map]].forEach(([t, im], i) => { out.text(4 + i * (MW + 9), 5, t, 2, INK); out.blit(im, i * (MW + 9), 24); });
+Y = 24 + MH + 8; let lx = 4; ROCKS.slice(1).concat(['white line: the flight below']).forEach((n, i) => { if (i < 7) { out.fill(lx, Y + 2, 18, 14, RC[i + 1]); lx += 24; } lx = out.text(lx, Y + 2, n, 2, i < 7 ? INK : DIM) + 18; });
+// ---- from the air: once round the planet
+Y += 28; out.text(4, Y, 'FROM THE AIR: ONCE ROUND THE PLANET, CUT OPEN. BEDS AND HEIGHTS NOT TO SCALE', 2, INK); Y += 20; const SH = 340, f = (v) => (v < 0 ? -Math.sqrt(-v) : Math.sqrt(v)), top = Y + 22, base = Y + SH, yOf = (h) => top + (f(8000) - f(h)) / (f(8000) - f(-5200)) * (base - top), cols = [];
+for (let i = 0; i < NC; i++) { const p = ringPoint(ring, i), q = at(p), s = A.sample(st, ...p); cols.push({ i, p, ...q, h: s[0], b: s[1], riv: s[2] }); }
+for (let y = Y; y < base; y++) for (let x = 0; x < W; x++) out.set(x, y, [120 + (y - Y) * 0.2, 164 + (y - Y) * 0.14, 212 + (y - Y) * 0.06]);
+for (let x = 0; x < W; x++) {
+  const cs = cols.slice(Math.floor(x * NC / W), Math.max(Math.floor(x * NC / W) + 1, Math.floor((x + 1) * NC / W))), c = cs.reduce((a, b) => (b.h > a.h ? b : a)), sea = yOf(0), yg = yOf(c.h), ice = c.b === B.ICE_SHEET || c.b === B.SEA_ICE, water = c.h < 0 && !ice; if (c.h < 0 || c.b === B.SEA_ICE) for (let y = Math.floor(sea); y < yOf(c.h0); y++) out.set(x, y, [40, 92, 150]);
+  const from = Math.floor(water || c.b === B.SEA_ICE ? yOf(Math.min(c.h0, c.h)) : yg), rc = RC[c.rock]; for (let y = from; y < base; y++) {
+    const fold = c.rock === 3 ? 34 * Math.sin(x / 7) * Math.min(1, c.bent * 1.6) : c.rock === 2 ? x * 0.9 : 4 * Math.sin(x / 90), z = y + fold + 1000, k = Math.floor(z / 13), beds = c.rock === 3 || c.rock === 2 || c.rock >= 6, t = beds ? ((k % 2) ? 0.98 : 0.8) * (z - k * 13 < 2 ? 0.75 : 1) : (((x * 7 + y * 13) % 29) < 3 ? 0.76 : 0.92); out.set(x, y, rc.map((v) => v * t)); }
+  const skin = ice ? 13 : c.b === B.DESERT ? 9 : 6; if (!water) for (let y = Math.floor(yg); y < yg + skin; y++) out.set(x, y, COLOR[c.b]); if (cs.some((q) => q.riv)) out.fill(x - 1, Math.floor(yg) - 1, 3, 9, [70, 150, 240]);
+}
+// ---- six craters: the places are looked for along this flight, and the ground there is the generator's own
+const tangent = (i) => { const p = ringPoint(ring, i), q = ringPoint(ring, (i + 1) % NC), l = Math.hypot(p[2], p[0]), e = [p[2] / l, 0, -p[0] / l], n = [p[1] * e[2] - p[2] * e[1], p[2] * e[0] - p[0] * e[2], p[0] * e[1] - p[1] * e[0]], d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]]; return { p, e, n, a: Math.atan2(d[0] * n[0] + d[1] * n[1] + d[2] * n[2], d[0] * e[0] + d[1] * e[1] + d[2] * e[2]) }; };
+const site = (i) => { const t = tangent(i), N = 65, step = 128, half = 32 * step, h = []; for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) { const u = a * step - half, v = b * step - half; h.push(A.sample(st, ...unit3(t.p[0] + (t.e[0] * u + t.n[0] * v) / R, t.p[1] + (t.e[1] * u + t.n[1] * v) / R, t.p[2] + (t.e[2] * u + t.n[2] * v) / R))[0]); } return { t, site: { n: N, step, h } }; };
+const cold = (c) => c.b === B.ICE_SHEET || c.b === B.SNOW || c.b === B.TUNDRA;
+const rough = (c) => { const t = tangent(c.i); let m = 0; for (let k = 0; k < 12; k++) { const r = k & 1 ? 1300 : 650, u = r * Math.cos(k * 0.5236), v = r * Math.sin(k * 0.5236); m = Math.max(m, Math.abs(A.sample(st, ...unit3(t.p[0] + (t.e[0] * u + t.n[0] * v) / R, t.p[1] + (t.e[1] * u + t.n[1] * v) / R, t.p[2] + (t.e[2] * u + t.n[2] * v) / R))[0] - c.h)); } return m; };   // the most the ground differs within a crater's reach
+const PALE = { hardA: [214, 204, 172], hardB: [226, 218, 192], hardC: [204, 196, 170], softA: [168, 158, 132], softB: [180, 170, 144], softC: [160, 156, 134] };
+const SPOTS = [['range: tilted beds', 'layered', (c) => c.rock === 3 && c.why.fold > 0.25 && !cold(c), 0, {}, { dip: 0.7, warp: 90, warpScale: 700 }], ['worn range: bare hard rock', 'rock', (c) => (c.rock === 4 || c.rock === 5) && !IS_WATER[c.b] && !cold(c), 0, {}], ['old sea bed: flat pale beds', 'layered', (c) => c.rock === 6 && c.h > 40 && !cold(c), 0, {}, null, PALE],
+  ['desert: sand over the beds', 'sand', (c) => c.b === B.DESERT, 0, { cold: 0, wet: 0.05 }], ['lava field', 'volcanic', (c) => c.rock === 1 && c.h > 0, 0, { cold: 0, wet: 0.3 }], ['wet lowland', 'wet', (c) => c.b === B.WETLAND, 0, { cold: 0.1, wet: 0.95 }]];
+Y = base + 6; out.text(4, Y, 'IN A CRATER: THE SAME FULL HIT AT SIX PLACES ON THAT FLIGHT', 2, INK); let k = 0;
+for (const [name, kind, ok, , climate, tweak, tint] of SPOTS) {
+  const c = cols.filter((q) => q.i % 6 === 0 && ok(q)).map((q) => [rough(q), q]).sort((a, b) => a[0] - b[0]).map((q) => q[1])[0], n = ++k; if (!c) { console.log(n, name, 'none on this flight'); continue; }
+  const K = await import(`../planet-ground/kinds/${kind}.mjs`), was = {}, wasC = {}; if (tweak) for (const q in tweak) { was[q] = K.P[q]; K.P[q] = tweak[q]; } if (tint) for (const q in tint) { wasC[q] = MAT[q].slice(); MAT[q].splice(0, 3, ...tint[q]); }
+  const { t, site: s } = site(c.i); if (tweak) { was.dipDir = K.P.dipDir; K.P.dipDir = t.a + 0.3; } const w = makeWorld({ kind: K, site: s, seed, climate, records: [blow('full', 0, 0, { n: 1, R: 14.6 * 75, D: 3.2 * 75 })] }), im = frame(w, { u0: 0, v0: 0, a: t.a, tall: 17 * 75 });
+  for (const q in was) K.P[q] = was[q]; for (const q in wasC) MAT[q].splice(0, 3, ...wasC[q]);
+  const x = ((n - 1) % 3) * 663, y = Y + 24 + Math.floor((n - 1) / 3) * (371 + 26); out.text(x + 4, y, `${n}. ${name}`, 2, INK); out.blit(im, x, y + 19); const mx = Math.round(c.i * W / NC); out.fill(mx - 1, top - 14, 3, Math.max(4, yOf(Math.max(0, c.h)) - top + 12), [255, 255, 255]); out.fill(mx - 9, top - 21, 18, 19, [20, 22, 30]); out.text(mx - 5, top - 18, String(n), 2, [255, 255, 255]);
+  console.log(n, name, '| column', c.i, NAME[c.b], '| rock', ROCKS[c.rock], '| height', Math.round(c.h), 'rough', Math.round(rough(c)), 'fold', c.why.fold.toFixed(2));
+}
+out.save(here('./img/history.png')); console.log('img/history.png', out.w, out.h);
