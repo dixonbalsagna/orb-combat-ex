@@ -66,3 +66,5 @@ The file-by-file log above stopped at 2026-09-29 while the project kept shipping
 - **Orb's first find** (`recipes/orb-first-find-2026-11-27.json`): Orb's own choice among the toy's pieces.
 - **Third-party code inside:** none left; the two copied pieces were replaced (LR-026 and LR-027 in `licence-register.md`, closed, RL-397).
 - **Names:** screened in `look-profile-screen.md`.
+
+**Blender generators and bodies (RL-475, 2026-12-21; planned, no row is live until a file exists).** Template for rows when the pipeline starts. BLD-GEN-nnn: one per generator (script files in tools/blender/, seed rules, Blender version, "no AI model, no AI mesh tool, no bundled Blender asset, no connector"), Origin procedural, code written with AI assistance, licence GPL-3.0-or-later for the scripts. BLD-BODY-nnn: one per fighter body (the generator and inputs, the concept sheets followed, the likeness screen date), Origin AI-assisted, procedural: concept art and generator code written with AI, no person modelled it. A body, its .blend and its preview renders stay out of the repository and off public pages until Orb locks that fighter.
