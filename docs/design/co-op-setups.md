@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, the beam clash, ranged tuning, game speed
 
-Owner: Game Design. 21 December 2026, eleventh cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changes one rule: when a body you've sent to your partner is yours to hit again (§2). Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
+Owner: Game Design. 21 December 2026, twelfth cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changed when a body you've sent to your partner is yours to hit again (§2). The twelfth answers Camera (`docs/camera/co-op-passes.md`): what happens to a return nobody meets (§4), and why the cap stays while the tell comes sooner (§7, C7a). Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb's later answers are in `docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`.
 
@@ -144,6 +144,10 @@ Every other solo send is today's.
   - A press you didn't point never goes to a flying body out of reach (Orb: no surprise targets).
 - **The rush follows the body's real path,** walls included. If you can't reach it any more, the rush stops there, with no penalty. If it lands first, you arrive for the ground hits.
 - **The rush is only for reach, and it leaves at once.** It gets you to a body you couldn't touch otherwise, and it earns nothing by itself. Leaving late climbs no better, and the first return then waits 88 ticks instead of 47 (*toy*). So there's nothing to ask Orb.
+- **A return nobody meets needs no chasing.** A flying body in Pile-On is a broken enemy: already beaten. It lands, lies through its ground window, and it's down, wherever that is. It never gets up and never comes back.
+  - The pack stopped counting it when it broke, so the fight is where you are. The next wave waits only for it to lie down.
+  - An enemy that isn't broken flies 1 to 3 bh from a hit and comes back by itself, as today. In 2v2 (C9), a launched fighter gets up and comes back like any fighter.
+  - So the picture never goes after it. You hear it land, from its side.
 - **A rush that set off in time counts,** even if the juggle's clock runs out on the way. It never blocks your partner's hit.
 - **Rings:** on one shared ring all of this works. On two, shots and beams cross already, and the rush waits for C10.
 
@@ -186,6 +190,12 @@ The juggle's 1 bh ceiling stays for every other send. A return at your partner i
 
 **One test for every tell:** your partner sent the body (§2), and you can still get to it. It fires once per change of hands. Nothing tells you about a body you can't reach.
 
+**It starts on your partner's hit, not when the body comes into view.** At 16 bh a return at the cap is on your screen for only 0.25 s (Camera), and a person needs about 0.33. **The cap stays at 2,500 all the same:**
+- **You don't have to hit it on its way in.** You can hit it as it goes past, or turn round and catch it. The last press that works comes about 41 ticks after your partner's hit, at every distance (*toy*).
+- **Seeing it late still works.** Two scripted players who react 34 ticks after the hit, which is about when somebody with no tell would press, finish every rally from 8 to 24 bh apart. At 46 ticks it's still 97 in 100 or better. A cap of 1,800 kept no more rallies going (*toy*: my run on a copy of Research's page, 200 serves a row).
+- **But a script has nothing else to do,** and a player has a pack round them. So the plain tell (the whoosh, the pad tick and the pointer's pulse) lands with C1, when returns first go over 1,800, instead of last. On the first copy they leave at 963, on screen for 0.7 s at 16 bh, and need no tell.
+- **If people still miss them,** slow only the returns aimed at a partner, to 1,800. The cap itself stays, because spikes, throws and beams use it too.
+
 | Who | The piece |
 | :--- | :--- |
 | **Audio** | A whoosh from the body's side, louder as it comes. The rally's hits climb |
@@ -215,7 +225,8 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | C4 | The pass's arc in the planner | Encounter | 0.5M | Nothing |
 | C1 | The flying-body rule (`flying-body.md`): the speed a return keeps, which makes a rally climb; and the drive on a smash | Simulation 2.5M, Combat 0.5M | 3M | Nothing |
 | C5 | The rush, for reach only | Encounter 1M, Simulation 0.5M | 1.5M | C1, C3, game speed (Part D) |
-| C7 | The tells (§7) and the showboating | Audio, Controls, UI, Camera, Voice Lines, VFX | 3M | C5 |
+| C7a | The plain tell (§7): the whoosh, the pad tick, the pointer's pulse | Audio, Controls, UI | 1M | C3; lands with C1 |
+| C7b | The rest of the tells, the button's picture and the showboating | Audio, UI, Camera, Voice Lines, VFX | 2M | C5 |
 | C11 | The spear tackle | Encounter 1M, Simulation 1M, Combat 0.5M, Animation 0.5M | 3M | C1, C5 |
 | C9 | 2v2 | Simulation 2.5M, Encounter 1.5M, Combat 0.5M, QA 1M | 5.5M | The cross-fight resolver |
 | C10 | The rush across two rings | Simulation | 1.5M | The rings' first cut |
@@ -226,7 +237,7 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
    - **Level is fine as a first step.** Every medium return leaves at 963 (*toy*), three times a plain hit and faster than a tap's pass.
    - **One line keeps a hard pass from coming back soft:** until C1 lands, a return never leaves slower than the body came, up to the cap. Without it a level 3 pass at 1,577 comes back at 963. C1's own rule then replaces it.
    - **So the question for Orb on that copy** is whether passing back and forth is fun, not whether it gets faster. They're told the speed comes next.
-3. C1 and C5, then C7, then C11. Pile-On comes to about 15M in all.
+3. C1 with C7a, then C5, C7b and C11. Pile-On comes to about 15M in all.
 
 **Cut in the seventh:** the beam's push every tick (C2b), heft by kind, the 8 bh ceiling, the press that chose a pass for you, and the setter's separate bonus.
 
@@ -258,6 +269,8 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | Bodies a beam touched that left it sideways | 0 |
 | Tackles landed by a masher of the grab; grabs with the stick at rest that flew | 0; 0 |
 | Beams at flying bodies from 20 to 40 bh, stage 1, that touch | At least 70 in 100, with today's aim beside it |
+| The plain tell, before the last press that still hits the body | At least 20 ticks |
+| Bodies nobody met that got up again, or that the picture followed | 0 |
 | Tells for a body out of reach, on unconfirmed ticks, or more than one per change of hands | 0 |
 | Your own screen moved by your partner's action | 0 |
 | Solo runs, switch on against off: hits per juggle, wave length, body lost | Reported; the body lost stays in 20 to 45% at Medium |
