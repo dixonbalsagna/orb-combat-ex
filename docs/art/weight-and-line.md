@@ -1,0 +1,50 @@
+# One weight, one line: the shape rule and the twelve
+
+Owner: Art Director. 2026-12-21. The working note behind round 1b of the art direction lock: Orb picked a hybrid of heavy ends and long cloth. Draft. The mix (weight leads, even, line leads, or each fighter's own) is Orb's to pick. Not screened by Legal. The pictures and measuring scripts are unfinished character art and are kept out of the repository.
+
+## The rule
+
+- Every fighter has **one weight** (one heavy mass, or one matched pair) and **one line** (one long trailing shape).
+- No two fighters put their weight in the same place.
+- The bigger the weight, the shorter the line.
+- The weight should **break the outline**: it sticks out past the body when seen from the side. This is what the table below taught.
+
+## The twelve
+
+Eight are drawn. Four are **proposals** for the open roster slots (`docs/design/roster-twelve.md`, set A), as rough shapes only; which templates fill them is Orb's choice. The score is the silhouette distance to the nearest of the other eleven, at the even mix: higher is easier to tell apart. "One pose" puts everyone in the same stance, so only shape counts. "Posed" gives each their own stance, which is how the gate was first defined (`fighter-picks-round1.md`).
+
+| # | Fighter | Weight | Line | Anchor | Cloth bones | Direction | Nearest, one pose | Nearest, posed |
+|---|---|---|---|---|---|---|---|---|
+| 1 | Grist | Both fists | Split robe | Upper back | Built | Back and down, short | Zoner 0.47 | Heavy 0.58 |
+| 2 | Loupe | One shoulder | Hair tail | Head | Not built | Back in an arc | Zoner 0.51 | Puppeteer 0.58 |
+| 3 | Empress Orza | Blade hem at the end of the train | The train | Upper back | Built | Down to the ground behind | Heavy 0.61 | Loupe 0.63 |
+| 4 | Bolus | The furnace: a shut, wide, square boiler with one flat-capped stack | Winch cable and hook | Back unit | Not built; can be rigid | Back and low | Zoner 0.56 | Grappler 0.59 |
+| 5 | Speedster | Both shins and feet | Scarf | Neck | Built, moved up | Level behind | Puppeteer 0.50 | Grappler 0.65 |
+| 6 | Stalker | One forearm blade | Knotted cord | Back of waist | Not built | Curls up | Puppeteer 0.48 | Bolus 0.69 |
+| 7 | Heavy | Upper back | Belt tails | Back of waist | Not built | Down | Showman 0.54 | Grist 0.58 |
+| 8 | Shaper | Gathered trousers | Square banner | Upper back | Built, plus a rigid pole | Up | Showman 0.51 | Heavy 0.62 |
+| 9 | Grappler (proposed) | Both knees | Heavy stole | Neck | Built, moved up | Straight down | Zoner 0.40 | Zoner 0.58 |
+| 10 | Zoner (proposed) | Both elbows | Stiff coat tail | Back of waist | Not built; can be rigid | Level, low | Grappler 0.40 | Grappler 0.58 |
+| 11 | Puppeteer (proposed) | Inherited breastplate | Two thin ribbons | Upper back | Built | Fanning level and down | Zoner 0.45 | Loupe 0.58 |
+| 12 | Showman (proposed) | A great round mane | One looping ribbon | Far elbow | Not built | Loops down and back | Shaper 0.51 | Heavy 0.61 |
+
+## Do twelve fit?
+
+**Posed, nearly: 4 of the 66 pairs are under 0.59, and the lowest is 0.578.** The bar is the launch pair, 0.620 as built (0.59 to 0.63 with both in one stance). The poses for the four proposals were chosen to be unlike, so this is the friendly number.
+
+**By shape alone, not yet: 26 of 66 are under 0.59, and the lowest is 0.40.** The first eight carry the rule. The last four don't: knees, elbows, a breastplate and a mane sit on or inside the body's outline, and the places that stick out are used up. Changing height and thickness alone lifts the lowest to 0.51, and only by making the grappler small and thin, which is the wrong grappler.
+
+**What follows.**
+- Fighters five and six (speedster, heavy) are safe to build. The first of the weak four in Game Design's build order is the zoner, seventh.
+- Give every fighter a **signature ready stance** as a third marker beside the weight and the line, and judge the gate posed. Animation would own the stance.
+- Before the zoner is designed, find an outline-breaking place for each of the last four, or accept that weight places repeat where line and stance differ.
+
+## Bolus
+
+His weight is the furnace itself: a square block wider than it is tall, a box head sunk on top, one fat stack with a flat cap, short legs, and the winch cable and hook trailing. From across the map he is a walking boiler. It follows his turnaround (heavy and blocky, box head, back unit, cables). **The furnace never opens and never reads as a mouth** (`docs/design/beam-answers-2.md`; `beam-answers.md`: the hook is a hook and winch, never jaws). The round 1b page drew a mouth cut into a round belly, which breaks that, and its outline is close to a well-known game character. It is withdrawn.
+
+## Cloth
+
+A back pack bone and two 2-bone spring chains from the upper back are built (`render/anim/anim_rig.gd`, `anim_fighter.gd`). A line on them is one flat panel of about 60 to 100 triangles (estimate) and needs no new bone. Lines from the head, waist, elbow or back unit need the unbuilt bones in `docs/animation/hair-and-tail.md`, or stay rigid. At most 4 cosmetic chain bones a fighter (`cosmetics-plan.md`), so a split panel uses them all.
+
+Cloth never goes: in front of the legs or hung from the front hip; on a striking arm or leg; across the face or the head's outline; below the knee at rest unless it hangs wholly behind the heel. Back and turning kicks pass a leg through the trail, so the panel must lift above the hip there (Animation to check).
