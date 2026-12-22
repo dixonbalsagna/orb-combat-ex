@@ -46,7 +46,7 @@ ok(R.shapes.length === 2 && R.shapes[0].R === 1 && R.shapes[0].D === 1 && Math.a
 ok(R.joint.spacing === 1.7 && R.joint.min === 34 && R.joint.reach === 2.1 && R.slab.reach === 2.6 && R.slab.share === 0.62 && JSON.stringify(R.slab.grid) === '[170,66]', "the joint and slab numbers are not Research's");
 {
   const lab = path.join(here, '..', '..', 'research', 'planet-ground', 'rules', 'layered.json');
-  if (fs.existsSync(lab)) { const L = JSON.parse(fs.readFileSync(lab, 'utf8')); ok(L.spacing === R.joint.spacing && L.minSpacing === R.joint.min && L.crackReach === R.joint.reach && L.pieceReach === R.slab.reach && L.pieceShare === R.slab.share && L.steep === R.kinds.rock.steep, "Research's rule file has moved on from the numbers in the toy: read it again"); }
+  if (fs.existsSync(lab)) { const L = JSON.parse(fs.readFileSync(lab, 'utf8')); ok(L.spacing === R.joint.spacing && L.minSpacing === R.joint.min && L.crackReach === R.joint.reach && L.pieceReach === R.slab.reach && L.pieceShare === R.slab.share && L.steep === R.kinds.rock.steep && L.hardShare === R.kinds.rock.hardShare, "Research's rule file has moved on from the numbers in the toy: read it again"); }
   else console.log("note: Research's rule file is not in the repository, so its numbers were compared with this check's own copy only");
 }
 
@@ -204,6 +204,54 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(joined === warm, "a hole cut through to the river did not fill to the river's level (" + joined + ' of ' + warm + ')');
   ok(wall === 0, 'river water stands against air: a wall of water (' + wall + ' places)');
   ok(cold > 0 && frozenOut === 0, 'a frozen river ran out of its channel (' + frozenOut + ' of ' + cold + ')');
+}
+
+// The far wall: drawing it changes no ground and leaves the sums on the cut; it never paints below the cut's own ground line; behind a hole it draws something, and every dot is a colour
+{
+  let changed = 0, below = 0, drew = 0, bad = 0, tried = 0, slow = 0; const Wp = 560, Hp = 320; const where = {};
+  [places[0], sands[0], ices[0], ices[2], soils[0], soils[1], streets[0], rivers[0]].forEach((P, pi) => {
+    const S = PG.build(P, [{ x: 4300, b: 3 }, { x: 5000, b: 2 }, { x: 4700, b: 0 }], pi % 2), h0 = PG.hash(S), zc = PG.surface(S, 4600) - 40;
+    const a = new Uint8ClampedArray(Wp * Hp * 4), b = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S, 4600, zc, 0.28, a, Wp, Hp); b.set(a);
+    const xs = []; for (let x = 3600; x < 5600; x += 37) xs.push(x); const g0 = xs.map((x) => PG.groundAt(S, x));
+    const t0 = performance.now(); PG.paintFar(S, 4600, zc, 0.28, b, Wp, Hp); if (performance.now() - t0 > 1500) slow++;
+    tried++; if (PG.hash(S) !== h0 || xs.some((x, i) => PG.groundAt(S, x) !== g0[i])) changed++;
+    let d = 0;
+    for (let px = 0; px < Wp; px++) { const x = 4600 + (px + 0.5 - Wp / 2) / 0.28, col = Math.floor(x / R.cell); let top = PG.face(S, x); if (S.wet && S.wet[col]) top = Math.max(top, P.L); if (S.pond && S.pond[col] > top) top = S.pond[col]; const line = Math.ceil(Hp / 2 - (top - zc) * 0.28 - 0.5);      // the first dot that the cut itself paints as ground or water
+      for (let py = 0; py < Hp; py++) { const o = (py * Wp + px) * 4, diff = a[o] !== b[o] || a[o + 1] !== b[o + 1] || a[o + 2] !== b[o + 2]; if (diff) { d++; if (py >= line) { below++; where[P.kind + (P.sea ? ' on the sea' : '') + (P.riv ? ' with a river' : '')] = 1; } } if (b[o + 3] !== 255) bad++; } }
+    if (d > 500) drew++;
+  });
+  ok(changed === 0, 'drawing the far wall changed the ground, or left the sums off the cut (' + changed + ' of ' + tried + ')');
+  ok(below === 0, "the far wall painted over the cut, at or below the cut's own ground line (" + below + ' dots; ' + Object.keys(where).join(', ') + ')');
+  ok(drew === tried && bad === 0, 'the far wall drew nothing behind a hole, or drew something that is not a colour (' + drew + ' of ' + tried + ')');
+  ok(slow === 0, 'the far wall took more than a second and a half to draw (' + slow + ' of ' + tried + ')');
+}
+
+// The trench a thrown body leaves (Game Design, section 1.9): its two ends differ, it is deepest just past the scoop and shallower at the end, it narrows, a heap stands past the end,
+// it is one record, the order of it and other blows does not matter, a spot made again from its list matches, and the dug ground never rises
+{
+  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; const SKD = R.skids;
+  ok(SKD.map((g) => g.R * 2 + 'x' + g.D).join() === '3.1x0.8,3.7x1.2,4.6x1.6,5.9x2.2' && SKD.map((g) => g.len + '/' + g.most).join() === '11/18,18/28,30/44,48/67', "the trench sizes are not Game Design's");
+  for (const P of [places[0], places[2], soils[0], soils[1], streets[0]]) for (let tier = 1; tier <= 4; tier++) for (const dir of [1, -1]) {
+    const len = dir * SKD[tier - 1].len * BH, x0 = dir > 0 ? 2400 : 6600, S = PG.fresh(P, 0), before = Float64Array.from(P.h0); PG.hitSkid(S, x0, tier, len); PG.surface(S, 0); tried++;
+    if (S.log.length === 1 && S.log[0].len === len) one++;
+    for (let i = 0; i < S.h.length; i++) if (S.h[i] > before[i] + 1e-9) rose++;
+    const at = (a) => Math.round((x0 + len * a) / R.cell - 0.5), cut = (a) => { let m = 0; for (let i = at(a) - 6; i <= at(a) + 6; i++) m = Math.max(m, P.h0[i] - S.h[i]); return m; }, want = SKD[tier - 1].D * BH;
+    if (cut(0.15) > want * 0.55 && cut(0.15) < want * 1.9) depth++;
+    if (cut(0.9) < cut(0.15) - 1) shallower++;
+    const reachBack = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && P.h0[i] - S.h[i] > 0.5; i -= dir) n++; return n; }, reachOn = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && P.h0[i] - S.h[i] > 0.5; i += dir) n++; return n; };
+    if (reachBack(x0) > reachOn(x0 + len) + 3) scoopWide++;
+    let hp = 0; for (let i = at(1); i !== at(1) + dir * 90 && i >= 0 && i < S.rim.length; i += dir) hp = Math.max(hp, S.rim[i]); if (hp > 0.3 * want) heap++;
+    const L1 = [{ x: x0, b: tier, len }, { x: x0 + len * 0.4, b: 2 }, { x: x0 + len * 1.3, b: 3 }], L2 = [L1[2], L1[0], L1[1]];
+    if (PG.hash(PG.build(P, L1, 0)) === PG.hash(PG.build(P, L2, 0))) order++;
+    const live = PG.fresh(P, 0); PG.hit(live, L1[1].x, 2); PG.hitSkid(live, x0, tier, len); PG.hit(live, L1[2].x, 3); if (PG.hash(live) === PG.hash(PG.build(P, live.log, 0))) again++;
+  }
+  ok(one === tried, 'a thrown body is not kept as one record (' + one + ' of ' + tried + ')');
+  ok(rose === 0, 'a trench raised the dug ground (' + rose + ' columns)');
+  ok(depth >= tried - 2, "a trench just past its scoop is not near Game Design's depth (" + depth + ' of ' + tried + '; a hard bed may hold one or two shallow ones up)');
+  ok(shallower === tried, 'a trench is not shallower near its end than near its start (' + shallower + ' of ' + tried + ')');
+  ok(scoopWide === tried, 'the scoop does not reach further back than the blunt end reaches on (' + scoopWide + ' of ' + tried + ')');
+  ok(heap === tried, 'no heap stands past the end of a trench (' + heap + ' of ' + tried + ')');
+  ok(order === tried && again === tried, 'a trench with other blows depends on their order, or a spot made again from its list differs (' + order + ' and ' + again + ' of ' + tried + ')');
 }
 
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
