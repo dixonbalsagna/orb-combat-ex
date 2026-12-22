@@ -35,7 +35,7 @@ export const PLANETS = [
   { kind: 'bed', pile: true, title: 'A town on an old sea bed', roof: 'slab', beds: ['b', 'l', 'm', 'b', 'b'], course: [0.34, 0.66], block: [1.1, 2.0], stoneNote: 'Big pale blocks, beds of uneven thickness, as the ground is. Flat stone-slab roofs.',
     today: { name: 'today’s harbour village', wall: '#eee6d6', wall2: '#ddd4c0', shade: '#a89f8a', roof: '#4c6f8e', trim: '#4c6f8e' },
     cover: { top: ['#8a8a5a', '#9a9a68', '#a89c72'], rim: '#a89c72' }, lane: ['#a89c72', '#b9ad84'] },
-  { kind: 'river', title: 'A town in desert beds', roof: 'flat', beds: ['p', 'p', 'p', 'p', 'p'], course: [0.42, 0.56], block: [0.7, 1.2], stoneNote: 'Square blocks from the cliffs’ pale bed, with one red and one dark course at the same height on every house.',
+  { kind: 'river', pile: true, title: 'A town in desert beds', roof: 'flat', beds: ['p', 'p', 'p', 'p', 'p'], course: [0.42, 0.56], block: [0.7, 1.2], stoneNote: 'Square blocks from the cliffs’ pale bed, with one red and one dark course at the same height on every house.',
     today: { name: 'today’s workshop village', wall: '#b86a55', wall2: '#a5533f', shade: '#7a3d2f', roof: '#4a4a4f', trim: '#2f2a2a' },
     cover: { top: ['#d2aa66', '#dfbd7a', '#b98d56'], rim: '#b98d56' }, lane: ['#b98d56', '#c29659'] },
 ];
@@ -56,6 +56,7 @@ export function paints(planet, kind, local) {
 
 // the fallen house, where its stone would be lost: two clear steps from the beds behind it (darker, on these two)
 const PILE = {
+  river: (kind, pt) => ({ roof: dim(kind.dark, 0.55), timber: '#2e2118', inner: dim(kind.dark, 0.35) }),
   folded: (kind, pt) => ({ roof: dim(pt.local ? kind.dark : pt.roof, pt.local ? 0.3 : 0.55), timber: '#2e2118', inner: dim(kind.dark, 0.55) }),
   bed: (kind, pt) => ({ roof: pt.local ? G.mix(kind.dark, SHADE, 0.25) : dim(pt.roof, 0.1), timber: '#4a3728', inner: dim(kind.dark, 0.55) }),
 };

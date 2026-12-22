@@ -20,9 +20,9 @@ Art, 22 December 2026, for World, Rendering and VFX. **Drawings only; nothing in
 | :--- | :--- | :--- |
 | Folded range: middle step in lightness (L*), and the share of the pile at 20 or more | 14, 33% | 27, 69% |
 | Old sea bed | 24, 56% | 36, 71% |
-| Desert, not redrawn | 12, 35% | unchanged: still weak |
+| Desert | 12, 35% | 29, 64% |
 
-Darker reads on both redrawn planets; a pale pile on the folded range measured 10, 23%. The desert pile could take the same rule.
+Darker reads on all three. Pale piles measured worse (middle step 10 to 11 on the folded range and in the desert).
 
 **Fighters,** worst over every sky (floors: body 15; aura 20, or 14 in a colour-vision preset):
 
@@ -56,3 +56,24 @@ Darker reads on both redrawn planets; a pale pile on the folded range measured 1
 - **World.** Per house: how much of its footprint the hole took, and where the edge runs under it. The height it was built at, kept. Its rock kind.
 - **Rendering.** Stone courses as flat bands by hash (cheap, `building.gdshader`); village palettes by rock kind; a break in steps with the room behind it, which I guess can grow from the cut tower's rooms. The drawings give houses a thin dark edge; the build draws none, and own stone on own ground needs it or a clear step in tone.
 - **VFX.** Falling blocks in the house's colours, hard-edged, landing as the pile above. No soft dust cloud.
+
+## The other grounds: what a town is built of
+
+**Words only, no drawings yet.** Walls and footings take the ground's own stone. The pile follows the rule above: roof, timber and inner wall, two clear steps off the bed. ★ marks the two I think would surprise Orb most.
+
+| Ground | Walls, and the bed they come from | Roof | On every house, at the same height | Rubble |
+| :--- | :--- | :--- | :--- | :--- |
+| Worn range | Thin flat stones from the pale sheets (`#cfaa6c`) | One slope, tipped the way the rock leans | A band of stones set on the same slant, at sill height | Dark roof wedges and timber |
+| Old high ground | A few huge blocks of the pink (`#d0a39d`) | One thick flat slab of the dark rock | One long pale beam stone over the doors, past both corners | The slab in big dark blocks, the beam snapped |
+| ★ Lava field | Black blocks from the flows (`#5a4c45`), pale plaster inside | Steep plates of the darkest flow | One ember-orange course (`#e2662b`) at the knee | The pale insides showing against the black, and timber |
+| ★ Rift | The columns stood on end side by side, plum (`#5e3552`): upright stripes, no courses | Flat, ash red (`#a95f4a`) | The column ends run on above the roof as a row of equal stubs | Columns lying like logs, ash roof, pale timber |
+| Coast, on sea floor rock | Round pillow stones in pale mortar, teal (`#47858c`) | Low gable of the dark teal | A tide line: dark below it, plain stone above | Dark roof and timber |
+| Sand over any rock | The stone under the sand; a wedge of drift against the same side | Flat, with a low parapet | Every window in one high narrow strip | Dark parapet blocks and timber |
+| Ice over any rock | The stone under the ice | Steep, dark | A fringe of short pale ice teeth under the eaves | Dark roof, timber, a few pale ice blocks |
+| Deep snow over any rock | The stone under the snow | Very steep, dark, a band of snow on it | The door half way up the wall, with block steps to it | Dark roof and timber on white |
+
+**Why those two.** The rift town has a different outline from any other: upright walls and a crown of stubs. The lava town is black until a fight breaks it open and it's pale inside.
+
+**Fighters** (the main wall tone, every sky): lava, rift and worn range walls pass for bodies and both auras. Old high ground's pink loses the Protagonist's aura for red-green colour blindness (10.1), and so does the coast's teal (10.5); a paler teal is far worse (0.9).
+
+**For the game.** The bands, the tide line, the pillow stones and the window strip are paint. The rest are the leaning and pinched boxes `render/core/shapes.gd` already builds: the one-slope roof is a lean, the gables a pinch, the column stubs and the beam ends ornaments that don't collide. The drift wedge and the steps stand outside the wall, so they'd be ornaments too.
