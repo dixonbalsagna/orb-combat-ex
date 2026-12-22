@@ -45,7 +45,7 @@ After the line turns, nothing is promised and nothing is steered. No marker, pul
 | | Town |
 | :--- | :--- |
 | **Duel** | Its edge 32 to 100 bh away, **in any direction.** It needn't be on the line, because a big launch can turn the line toward it. Today's limit is 41 bh, which probably rules out much of the high ground (World counts) |
-| **Pile-On** | 32 to 41 bh away, as today, because wave 1 is the town wave. No later wave needs one. If the card and the town can't both be had, **the town wins** and the card waits. If no card fits, start as today |
+| **Pile-On** | 32 to 41 bh away, as today, because wave 1 is the town wave. No later wave needs one. If the card and the town can't both be had, **the town wins** and the card waits. If no card fits, start as today. **A kind the host picked is different: the ground wins** (§5) |
 | **Campaign** | Only when the episode asks for one |
 
 ## 4. The three modes
@@ -59,7 +59,7 @@ After the line turns, nothing is promised and nothing is steered. No marker, pul
 | Choice | What it does |
 | :--- | :--- |
 | **Surprise me** (the default) | The deal |
-| **A kind of ground** | Any that this planet has. It doesn't use up a card |
+| **A kind of ground** | Any that this planet has. It doesn't use up a card. **In Pile-On the pick beats the town:** of the spots that fit, take the one nearest a town (still 32 bh clear of it), however far that is. With no house in reach, wave 1 comes from in front, as already ruled. A kind is missing only when the planet has no fair spot of it |
 | **Anywhere** | Truly random dry land, nothing favoured: the far end of the dial Orb asked for |
 
 **Rematch** stays where you are. Whether the scars stay too is Orb's call (I say yes). **New match** deals the next card. Online, the host picks and the friend sees the choice before readying up.
@@ -73,7 +73,7 @@ After the line turns, nothing is promised and nothing is steered. No marker, pul
 | 3 | Cards that had to wait because the planet had no spot | 10% or fewer, by planet size |
 | 4 | §2's four targets | As listed |
 | 5 | Duels: the town rows ruled on 7 December, read over whole deals | As they stand |
-| 6 | Pile-On: a house in reach when wave 1 starts | Every run |
+| 6 | Pile-On: a house in reach when wave 1 starts | Every run on Surprise me. Reported for a picked kind |
 | 7 | Win rate by side, on each card | 45 to 55% |
 | 8 | Any pairing's win rate on one card, against its own average | Within 5 points |
 | 9 | The same planet and spot on two computers | The same start |
