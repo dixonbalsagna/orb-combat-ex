@@ -484,6 +484,18 @@ func _run() -> void:
 	var bsrc: String = FileAccess.get_file_as_string("res://render/shaders/bend.gdshaderinc")
 	var brule: bool = bsrc.find("if (st_on > 0) {") >= 0 and bsrc.find("return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;") >= 0
 	_expect(lv.y < eye3.z - 400.0 and o1.has(li) and not o2.has(li) and brule, "see-through over the tile ground's band: in a view turned %.0f degrees the low building on the line from the lens to a point behind it is in the way, and beside it not; with the switch on the band stands every building and clears only within %.0f of the lens" % [rad_to_deg(tn.a), RenderSeeThrough.lens_clear()])
+	# a building on the fighters' line (a wall, ADR 0015): in the way only of a body it covers; its far half stays
+	tn.a = 0.0
+	var wp: Vector2 = tn.bent_place(SimWrap.sdx(vcx, lgp.x), lgp.y)
+	var wy: float = P._top[li] - 0.5 * WorldStructures.curH(low)
+	var lean := Vector3(wp.x - 0.5 * low.w - SimDepth.rx, wy, wp.y)
+	var got: Array = []
+	for q in [[lean, Vector3(lean.x - 150.0, wy, wp.y + 1166.0), false], [lean, Vector3(wp.x + 0.5 * low.w + 600.0, wy, wp.y + 1166.0), false], [Vector3(wp.x, wy, wp.y), Vector3(wp.x, wy, wp.y + 1166.0), false], [Vector3(wp.x, wy, wp.y), Vector3(wp.x, wy, wp.y + 1166.0), true]]:
+		var ow: Dictionary = {}
+		P.occluders_bent(S, tn, q[1], vcx, [q[0]], RenderLook.STUB_MARGIN, [], ow, q[2])
+		got.append(ow.has(li))
+	var csrc: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
+	_expect(got == [false, true, true, false] and csrc.find("(gh_z > ghost_cut || globe_r <= 0.0)") >= 0 and float(P._bld_mat.get_shader_parameter("ghost_cut")) == RenderLook.GHOST_CUT, "a building on the fighters' line: a body leaning on it in the open leaves it whole, one its near half covers and one inside it open it, the gap between two fighters doesn't (%s); and only its half in front of the line goes see-through" % str(got))
 	# opened ahead of time (PaneWorld._thrown, _struggle): what a body thrown fast is about to pass behind, and the whole stretch of two beams meeting
 	tn.a = 0.0
 	var f0 = S.fighters[0]
