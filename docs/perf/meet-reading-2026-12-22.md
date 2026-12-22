@@ -41,7 +41,7 @@ The built program in an off-screen window at 1280x720 (`window-guard.mjs`, `--be
 
 The one 96 ms frame is three slow frames in a row in seed 1 with the meet on; no building was hit in or beside them. The same seed with it off had a 72 ms one. Read the table as a comparison only: the guard runs the program at below-normal priority, so the sizes are not a budget reading, and I don't trust the card's measured time from a hidden window.
 
-**Every drawn run ended in a segmentation fault at quit (exit 139), meet on and off alike,** after its figures were written. The headless runs ended cleanly. These programs carry my timing hooks, so it does not show that Orb's copy does the same.
+**Every drawn run ended in a segmentation fault at quit (exit 139), meet on and off alike,** after its figures were written. My own timing hook caused it, not the game: [the crash at quit](crash-at-quit-2026-12-22.md). The figures stand.
 
 ## What this does not cover
 

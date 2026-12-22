@@ -156,4 +156,5 @@ func _process(_delta: float) -> void:
 				if not b.alive:
 					down += 1
 			print("chase_frame: %d frames, match tick %d, wave %d, felled %d, houses down %d, bodies %d, swings %d, unpaused %d times" % [_rows.size(), S.tick, S.horde.wave, S.horde.felled, down, S.fighters.size(), S.swing.n if S.swing != null else 0, _held])
+			Engine.remove_meta("chase_pad")   # an object with a script left in Engine meta is freed after the scripts are gone: a segmentation fault at quit (2026-12-22)
 			get_tree().quit()

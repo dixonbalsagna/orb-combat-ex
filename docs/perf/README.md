@@ -12,6 +12,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [pending/all-craters/README.md](pending/all-craters/README.md) | Drawing every crater, not the 16 nearest the camera (QA's CR-4): the ways compared, the one picked and its unrun patch, for Rendering to judge |
 | [pending/turn-ground/README.md](pending/turn-ground/README.md) | The camera turning in a city: an unrun patch for keep-off and the sight line, what little it saves and what would take more |
 | [pending/piece-bench/README.md](pending/piece-bench/README.md) | The broken-ground plan's deciding test (pieces handed over in rings): run 2026-12-22, alive on a second thread, dead on 1 ms slices |
+| [crash-at-quit-2026-12-22.md](crash-at-quit-2026-12-22.md) | No unchanged build crashes on quit (exit codes, five ways); the 139 was my hook; the engine's 0xc06d007f boxes are something else. Driver: `tools/quit_driver.gd` |
 | [meet-reading-2026-12-22.md](meet-reading-2026-12-22.md) | Bodies hitting buildings without solid walls (row "meet"), on against off in Orb's state: no cost on the sim's tick or the drawn frame |
 | [partner-strip-scene.md](partner-strip-scene.md) | The smallest honest scene for the partner strip's cost in a network Pile-On (written, not yet run): arms, commands, what it waits for |
 | [audit-2026-10-16.md](audit-2026-10-16.md) | A measured audit of main: frame time in the web build against the tiers, the cost of the parked work, the hot spots, budgets for the planet slice and the run mode |
