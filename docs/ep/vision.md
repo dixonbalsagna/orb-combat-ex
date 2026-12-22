@@ -2068,3 +2068,5 @@ What follows: the partner picture is shelved. D-pad Up's swing and lock (`docs/d
 "the thing I'm excited about is getting the terrain destruction and planet generation to coexist with a high level of detail, quality, and refinement."
 
 What follows: `docs/ep/proposals/planet-and-ground.md`, the team's main work after the next copy.
+
+**Orb on the floating rocks, the same night (low priority, Orb's words):** "I remember powerful forms did make rocks orbit around the player, but maybe they seemed to come out of and spawn from their feet, instead of being lifted up off the ground, just a little thing I remember, keep an eye out for that, its totally low priority though".
