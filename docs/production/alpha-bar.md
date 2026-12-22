@@ -6,7 +6,7 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 
 **States:** **met** only with a commit or run that shows the whole line as it now reads. **unproven** = (with the cheapest proof, on the kept lines) no record found, or the record is older than the line, covers part of it, or is for a part that is switched off. Nobody but the owning director has confirmed any row yet.
 
-**The 18 kept lines, re-counted at HEAD (21 December, evening):** 1 met (X-27), 9 not met (X-02, 03, 04, 07, 15, 23, 32, 33, 34), 6 unproven (X-06, 14, 20, 28, 29, 35), 2 left open for QA's run tonight (X-25, X-30). Of the other lines, none is met.
+**The 18 kept lines, re-counted at HEAD (21 December, evening):** 1 met (X-27), 10 not met (X-02, 03, 04, 07, 15, 23, 30, 32, 33, 34), 6 unproven (X-06, 14, 20, 28, 29, 35), 1 left open for QA's run tonight (X-25). Of the other lines, none is met.
 
 **not met** = the latest evidence shows the line failing or a part of it missing. CI evidence is from the last fully green run, on 544b89802; later runs on main failed or had not finished.
 
@@ -76,7 +76,7 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 | X-27 | kept | A replay from another build is refused | met | another build's replay, or one with no build id, is refused with a plain message (CI run 50926679853 on 544b89802, parity and HUD checks; sim/core/replay.gd). Not tried between two real copies | Netcode |
 | X-28 | kept | A forced crash leaves a file | unproven | passed on 6 December (desktop builds run 47639186719) and earlier (dc6079b3). Cheapest: run 1 for Linux, run 3 for Windows | Tools |
 | X-29 | kept, grown | One command and CI make the builds, macOS included | unproven | Windows and Linux built in run 47639186719 (6 December), a macOS export in the Mac check of 20 December (f87c38216); none on HEAD. Cheapest: dispatch both on the next copy's commit | Tools |
-| X-30 | kept | Upload, key, update and roll-back rehearsed | open: QA tonight | waits on QA's rehearsal. Roll-back files written (b154aea2), no rehearsal on record | QA, Tools |
+| X-30 | kept | Upload, key, update and roll-back rehearsed | not met | roll-back files written (b154aea2), no rehearsal on record. Tools has it | Tools |
 | X-31 | open | The build reaches the friends and can be updated and rolled back | unproven | how it is sent is unanswered | Tools |
 | X-32 | kept | Legal's sign-off row for each paper a tester meets | not met | testers' words still draft and waiting on Orb (9fcaf9156). Legal and Orb have it | Legal, Orb |
 | X-33 | kept | Change rule, one backlog, clean tree | not met | the rule is in; the backlog is still a draft and the working tree holds hundreds of uncommitted entries. The EP has it | EP |
@@ -111,15 +111,15 @@ All on one commit: the one after the crash-through lands, **once CI on it is ful
 | 5 | World | Headless scripts: crater and trench by form; the planet's fingerprint from the same seed and choices on Windows and Linux | X-14, X-11 (the rest) | none |
 | 6 | Performance | One quiet reading on Orb's PC: camera turns in a city, the largest Pile-On wave, loading a Big planet | X-23 (now not met), X-26, X-10 (frame half) | the PC left quiet |
 | 7 | Netcode, with Orb and Orb 2 | One sitting: two controllers on one PC, then five LAN matches and a full Pile-On run on two PCs; save a replay and open it in the other copy | X-07 (now not met), X-08, X-10 (run length), X-27 (real copies), N-2, N-5, N-6, N-7, N-8, the rubble check | one sitting |
-| tonight | QA | The soak and the rehearsal | X-25, X-30 | none |
+| tonight | QA | The soak (and a rehearsal of the next copy) | X-25 | none |
 
 **No run settles these yet:**
 - N-3 and N-4 wait for the crash-through to be switched on, then a QA pass.
 - N-1 and the two-home half of X-08 need a friend with a copy and the online build.
 - X-01, X-18, X-19, X-21, X-22, X-24 and X-31 wait on a sent copy or on Orb's answers. N-9 waits for a richer setting; N-10 on answer 3.
-- X-02, 03, 04, 15, 32, 33 and 34 are not met for want of work, not of a run.
+- X-02, 03, 04, 15, 30, 32, 33 and 34 are not met for want of work, not of a run.
 
-Runs 1 to 5 need nothing from Orb and can be called together. Run 6 needs a quiet PC, so it goes on its own.
+**Run 1 goes first**, as soon as CI is green. Runs 1 to 5 need nothing from Orb and can be called together. Run 6 needs a quiet PC, so it goes on its own.
 
 ## What changed on the register
 
