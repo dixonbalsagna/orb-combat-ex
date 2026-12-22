@@ -14,7 +14,7 @@ index 168f466c..f7a7e0bb 100644
 + }
  }
 diff --git a/sim/world/contact.gd b/sim/world/contact.gd
-index 4a5c4d76..fb91b917 100644
+index 4a5c4d76..636b3a5a 100644
 --- a/sim/world/contact.gd
 +++ b/sim/world/contact.gd
 @@ -829,6 +829,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
@@ -33,16 +33,15 @@ index 4a5c4d76..fb91b917 100644
  	var ev: Array = _ev
  	ev.clear()
  	f.contactT = mini(f.contactT + 1, CONTACT_MAX)   # saturating ticks since the last contact (the early-recovery window)
-@@ -1158,6 +1160,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+@@ -1158,6 +1160,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
  			_skateCheck(S, f, b)
  	for e in ev:
  		_apply(S, f, by, b, e)
-+	if not b.done:
-+		_scoopPassed(S, f, by, x0, false)   # trench.json split: his first landing's bowl, just behind him
++	_scoopPassed(S, f, by, x0, false)   # trench.json split: his first landing's bowl, just behind him (also on the tick he ends: _finish sees only one that is still to come)
  	if b.done:
  		_finish(S, f, by, b)
  	_hk = _NO_HOOK
-@@ -1198,6 +1202,83 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+@@ -1198,6 +1201,83 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
  			f.slideAcc = 0.0
  
  
@@ -126,7 +125,7 @@ index 4a5c4d76..fb91b917 100644
  ## Wear is paid through here: a journey takes at most K_WCAP of its single-impact budget (the first contact's speed times 0.018) in all.
  static func _pay(S: SimState, f, by, amount: float) -> void:
  	if amount <= 0.0:
-@@ -1283,6 +1364,11 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+@@ -1283,6 +1363,11 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
  	var cArea: float = 0.22 + 0.12 * tier
  	var area: float = 0.0
  	var reached: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(f.slideE)   # what this contact's mark reaches: the trench's half width, or the bowl's radius below
@@ -138,7 +137,7 @@ index 4a5c4d76..fb91b917 100644
  	if first:
  		area = sp * cArea * (K_AREA_SLAM if k == "slam" else K_AREA_TOUCH)
  	elif not f.hopped:   # after a hard slam's hop the slam has paid the whole budget; otherwise a later contact pays by the speed it removes
-@@ -1366,6 +1452,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+@@ -1366,6 +1451,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
  		f.skateTv = b.launchT
  		b.end = "stop"
  	var how: String = b.end
@@ -147,7 +146,7 @@ index 4a5c4d76..fb91b917 100644
  	var E: float = f.slideE
  	if how == "wall":
  		pass
-@@ -1418,6 +1506,7 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+@@ -1418,6 +1505,7 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
  ## is, as a recovery. journey_end says so (kind "brake"), the flight's aim and chain are released, and he is free, with
  ## the speed he has (SimBrake has divided the traversal factor out of it).
  static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
@@ -155,7 +154,7 @@ index 4a5c4d76..fb91b917 100644
  	var je := SimFx.contactEvent(S, "journey_end", f, f.x, f.y, SimDetMath.hypot(f.vx, f.vy))
  	je.contacts = f.jContacts
  	je.lips = f.jLips
-@@ -1444,6 +1533,7 @@ static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
+@@ -1444,6 +1532,7 @@ static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
  ## the slide so far is paid and recorded as a skid's end would be, and the journey ends where he is, as the brake's
  ## does (journey_end kind "recoil"). He is free, at rest: the director carries him through his flip.
  static func recoilEnd(S: SimState, f) -> void:
@@ -165,16 +164,16 @@ index 4a5c4d76..fb91b917 100644
  		if f.slideAcc > 0.0:
 diff --git a/sim/world/tools/split_landing_check.gd b/sim/world/tools/split_landing_check.gd
 new file mode 100644
-index 00000000..d8cc88d2
+index 00000000..67dd6c14
 --- /dev/null
 +++ b/sim/world/tools/split_landing_check.gd
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,204 @@
 +extends "res://sim/world/tools/check_base.gd"
 +## A slanted landing is part bowl, part trench by its angle (WorldTrench split, data/biomes/trench.json; docs/combat/blows-on-ground.md section 4). Ends on "SPLIT: N check(s) failed".
 +##   godot --headless --path . --script res://sim/world/tools/split_landing_check.gd [-- --negative-control]
 +## A body is thrown at flat dry ground at a set angle and tier and followed to its stop, with the split off and on. Off in the data. On: the first touch leaves a bowl by the force into the ground and a trench by the force
 +## along it, shares of one whole at every angle; there is one bowl, as deep as the same blow digs in untouched ground; it opens behind him, never under him, so he goes the same way to the same place, to half a body; nowhere along
-+## the line does the ground rise 45 degrees over a step; a second body skids across the marks and isn't stopped as by a wall; a skid cut short by the brake, a recoil flip or a new launch still leaves its bowl; a slam leaves what
++## the line does the ground rise 45 degrees over a step; a second body skids across the marks and isn't stopped as by a wall; a skid cut short by the brake, a recoil flip or a new launch, or ending on the very tick it passes the bowl, still leaves it; a slam leaves what
 +## it did; a bounce leaves the bowl of what the ground took; two runs give one ground. The negative control leaves the split off in the "on"
 +## rows: they must fail.
 +
@@ -227,7 +226,7 @@ index 00000000..d8cc88d2
 +	return out
 +
 +
-+## cut: "brake", "recoil" or "hit": his third tick on the ground is ended by that.
++## cut: "brake", "recoil" or "hit": his third tick on the ground is ended by that. "end": the tick that takes him past his bowl is the last of his tumble.
 +func _go(S: SimState, f, by, x: float, deg: float, speed: float, cut: String = "") -> Dictionary:
 +	var a: float = deg_to_rad(deg)
 +	f.launchBy = by
@@ -253,10 +252,20 @@ index 00000000..d8cc88d2
 +	for _t in range(900):
 +		var n: int = S.craters.size()
 +		S.out.fx.clear()
++		var far: float = 0.0
++		if cut == "end" and f.slide != 0.0:
++			var left: float = WorldContact._scoopLeft(S, f, by)
++			var reach: float = WorldContact._scoopFar(WorldContact._scoopRadius(S, f, left, f.slideX0)) if left > 0.0 else 0.0
++			var d0: float = absf(SimWrap.sdx(f.slideX0, f.x))
++			if d0 < reach and d0 + 0.95 * absf(f.vx) * SimConst.DT >= reach:
++				far = reach
++				f.tumbleT = WorldContact.K_TUMT - 1
 +		WorldContact.stepFighter(S, f, SimConst.DT)
++		if far > 0.0:
++			r["both"] = f.state != "launched" and absf(SimWrap.sdx(f.slideX0, f.x)) >= far
 +		S.tick += 1
 +		slid += 1 if f.slide != 0.0 else 0
-+		var now: bool = cut != "" and slid == 3
++		var now: bool = cut != "" and cut != "end" and slid == 3
 +		if now:
 +			r.slideD = f.slideD
 +			if cut == "brake":
@@ -348,6 +357,13 @@ index 00000000..d8cc88d2
 +		var c: Dictionary = _throw(not control, 30.0, 3.0, false, cut)
 +		var went: float = (c.speed / WorldCrater.IMPACT_SPEED_REF) * (c.speed / WorldCrater.IMPACT_SPEED_REF) * c.sin2
 +		ok(c.bowls.size() == 1 and absf(c.bowls[0][2] - went) <= 0.05 * went and c.slideD < WorldContact.SCOOP_PAST * c.bowls[0][1] and c.bowls[0][3] >= 0.97 * c.bowls[0][1], "a skid cut short by the %s after %.0f still leaves its bowl, behind him (%d dug)" % [cut, c.slideD, c.bowls.size()])
++	var last: Dictionary = {"bowls": []}
++	for q in [[30.0, 3.0], [15.0, 3.0], [15.0, 4.0], [30.0, 4.0], [15.0, 2.0], [30.0, 2.0], [45.0, 2.0], [15.0, 1.0], [30.0, 1.0]]:   # the first throw still on the ground there (some are off a lip in the air)
++		last = _throw(not control, q[0], q[1], false, "end")
++		if last.get("both", false):
++			print("  note: ended on the tick it passes its bowl: tier %d, %d degrees" % [int(q[1]), int(q[0])])
++			break
++	ok(last.get("both", false) and last.bowls.size() == 1 and last.bowls[0][3] >= 0.97 * last.bowls[0][1], "a skid that ends on the very tick it passes its bowl leaves it (ended and past on one tick: %s; %d dug)" % [str(last.get("both", false)), last.bowls.size()])
 +	var s0: Dictionary = _throw(false, 80.0, 3.0)
 +	var s1: Dictionary = _throw(not control, 80.0, 3.0)
 +	ok(s0.kind == "slam" and s0.bowls == s1.bowls and s0.ends == s1.ends, "a slam at 80 degrees leaves what it did, split or not (%s)" % s0.kind)

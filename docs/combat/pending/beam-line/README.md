@@ -33,7 +33,7 @@ Cut from bf73a7b67 with `slam-crater` applied first. **All three land together.*
 
 Its first run failed one row of 132, which asked too much: it fired a whole second beam over the first and expected no new marks. The skip looks back only a few marks, as the burn's does today. That covers a slow beam marking one spot twice, which is what the row now tests. A second beam along the same line adds its marks again. They cut no deeper.
 
-The negative control fails 25 lines, as it should. Queued: the signature, carry-on, burn and crater checks. Data check: 372 files, 0 errors.
+The negative control fails 25 lines, as it should. The signature, carry-on, burn and crater checks pass with both parks on. Data check: 372 files, 0 errors.
 
 Still owed after those: the golden run (off must be the same match to the bit) and Rendering's 15 checks.
 
