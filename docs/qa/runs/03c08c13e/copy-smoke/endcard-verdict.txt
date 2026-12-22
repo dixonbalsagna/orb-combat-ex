@@ -1,0 +1,12 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:51, REHEARSAL on a tree, not the built copy
+== endcard exit=0 script_errors=0 04:54
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q SMOKE endcard card=true over=3 frames_on_card=600
+meetings crashn: 0 (the most events in one meeting: 0)
+(crash2 was not run)
+(crash was not run)
+VERDICT one contact one meeting (crashn): INVALID (no result line)
+VERDICT GB-033: PASS (end card up 600 frames, no script errors)
+# ended 04:54

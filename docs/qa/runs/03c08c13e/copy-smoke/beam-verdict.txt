@@ -1,0 +1,37 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:46, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== beam exit=0 script_errors=0 04:51
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q beam trial 1 opened=Y beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_miss":1,"cue:beam_stage":1,"cue:carry_on":2}
+Q beam trial 2 opened=X beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:brawl_end":1,"cue:carry_on":2,"exchange_end":1}
+Q beam trial 3 opened=Y beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:carry_on":2,"cue:chase_ready":1}
+Q beam trial 4 opened=X beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:carry_on":1}
+Q beam trial 5 opened=Y beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"cue:beam_coming":1,"cue:beam_fire":1,"cue:beam_meet":1,"cue:beam_pulse":4,"cue:beam_stage":1,"cue:beam_struggle":1,"cue:beam_touch":1,"cue:brawl_end":1,"cue:carry_on":1,"cue:push_mode":1,"exchange_end":1,"style_label":1}
+Q beam trial 6 opened=X beam_hold=false exchange_ended=true still_held_after=false charge_at_release=false beam_fired=false after={}
+Q beam trial 6 hold was gone before release: fired_during_hold=false during={"cue:beam_pulse":3,"cue:beam_surge":1,"cue:struggle_hold":3,"exchange_end":1}
+Q beam trial 7 opened=Y beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"cue:beam_coming":1,"cue:beam_fire":1,"cue:beam_meet":1,"cue:beam_pulse":4,"cue:beam_stage":1,"cue:beam_struggle":1,"cue:beam_touch":1,"cue:brawl_end":1,"cue:carry_on":2,"cue:push_mode":1,"exchange_end":1}
+Q beam trial 8 opened=X beam_hold=false exchange_ended=true still_held_after=false charge_at_release=false beam_fired=false after={"cue:stagger":2}
+Q beam trial 8 hold was gone before release: fired_during_hold=false during={"cue:beam_pulse":3,"cue:beam_stray":1,"cue:struggle_hold":3,"exchange_end":1}
+Q beam trial 9 opened=Y beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:carry_on":2,"cue:stagger":1}
+Q beam trial 10 opened=X beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"cue:beam_coming":1,"cue:beam_fire":1,"cue:beam_meet":1,"cue:beam_pulse":4,"cue:beam_stage":1,"cue:beam_struggle":1,"cue:beam_touch":1,"cue:brawl_end":1,"cue:carry_on":2,"cue:push_mode":1,"exchange_end":1}
+Q beam trial 11 opened=Y beam_hold=false exchange_ended=true still_held_after=false charge_at_release=false beam_fired=false after={}
+Q beam trial 11 hold was gone before release: fired_during_hold=false during={"cue:beam_pulse":3,"cue:beam_surge":1,"cue:struggle_hold":3,"exchange_end":1}
+Q beam trial 12 opened=X beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1}
+Q beam trial 13 opened=Y beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:brawl_end":1,"cue:carry_on":2,"cue:slide_brace":1,"exchange_end":1}
+Q beam trial 14 opened=X beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_miss":1,"cue:beam_stage":1,"cue:carry_on":2}
+Q beam trial 15 opened=Y beam_hold=true exchange_ended=false still_held_after=false charge_at_release=false beam_fired=false after={"cue:beam_coming":1,"cue:beam_inside":35,"cue:beam_touch":1,"cue:brawl_end":1,"exchange_end":1,"journey_end":1,"land":1,"launch":1}
+Q beam trial 15 hold was gone before release: fired_during_hold=false during={"cue:beam_aim":1,"cue:miss":1,"cue:stagger":1,"cue:stick_refused":1,"cue:stick_stage":1,"cue:stick_start":1,"cue:windup":1,"region_stage":1}
+Q beam trial 16 opened=X beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:brawl_end":1,"cue:carry_on":2,"exchange_end":1}
+Q beam trial 17 opened=Y beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:brawl_end":1,"cue:carry_on":2,"exchange_end":1}
+Q beam trial 18 opened=X beam_hold=true exchange_ended=false still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_coming":1,"cue:beam_fire":1,"cue:beam_inside":34,"cue:beam_stage":1,"cue:beam_touch":1,"cue:brawl_end":1,"cue:carry_on":2,"exchange_end":1}
+Q beam trial 19 opened=Y beam_hold=true exchange_ended=true still_held_after=false charge_at_release=false beam_fired=false after={}
+Q beam trial 19 hold was gone before release: fired_during_hold=false during={"cue:beam_aim":1,"cue:brawl_end":1,"cue:miss":1,"cue:stick_refused":1,"cue:stick_stage":1,"cue:stick_start":1,"cue:windup":1,"exchange_end":1}
+Q beam trial 20 opened=X beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"cue:beam_coming":1,"cue:beam_fire":1,"cue:beam_meet":1,"cue:beam_pulse":4,"cue:beam_stage":1,"cue:beam_struggle":1,"cue:beam_touch":1,"cue:carry_on":2,"cue:push_mode":1}
+Q beam trial 21 opened=Y beam_hold=false exchange_ended=true still_held_after=false charge_at_release=false beam_fired=false after={}
+Q beam trial 21 hold was gone before release: fired_during_hold=false during={"cue:beam_pulse":3,"cue:beam_surge":1,"cue:struggle_hold":3,"exchange_end":1}
+Q beam trial 22 opened=X beam_hold=true exchange_ended=true still_held_after=true charge_at_release=true beam_fired=true after={"beam_outcome":1,"cue:beam_fire":1,"cue:beam_stage":1,"cue:carry_on":2,"region_stage":1}
+Q page beam trials=22 counted=8 fired=8
+Q page mounds beam fallen=0 front_rows=0 with_mound=0 []
+(crash2 was not run)
+(crash was not run)
+# ended 04:51

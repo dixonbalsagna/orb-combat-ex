@@ -1,0 +1,25 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:41, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== crash exit=0 script_errors=0 04:48
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q setup pace now 'slower'
+Q crash slower sim_pace='slower' want='slower' ai_level=medium
+Q hit seed=10609931 tick=842 match_s=14.1 kind=punch who=pack body=5 building=408 side= spd=1162 out=0
+Q hit seed=10609931 tick=8188 match_s=136.5 kind=punch who=pack body=5 building=94 side= spd=1032 out=0
+Q hit seed=10609931 tick=10033 match_s=167.2 kind=punch who=pack body=5 building=442 side= spd=1126 out=0
+Q hit seed=10609931 tick=15704 match_s=261.8 kind=punch who=pack body=5 building=450 side= spd=978 out=0
+Q page mounds slower fallen=0 front_rows=0 with_mound=0 []
+Q result slower how=cap T=270.1 ticks=16203 wave=3 felled=109 horde_t=270.1 over=0 hp=[1348.0, 1600.0] downs=[0, 0] head='' line=''
+Q page run slower pace='slower' windups_a_minute=40.4 waves_set=4 end_s=270 how=cap map_play=15965 map_off=284
+Q SMOKE slower match_s=270 how=cap wave=3 building_hits=4 player_hits=0 same_face_twice=0 by_kind={"punch/pack":4} other={} first_hit_s=14 smash={"arrived":0,"missed":0,"other_building":0,"planned":0} health_lost=252 hp_left=1348 a_minute=56 downs=0
+Q saved 'Report saved: solo-03c08c1-main-20261222-044805-save.json'
+meetings crash: 4 (the most events in one meeting: 1)
+(crash2 was not run)
+VERDICT crashes: PASS (4 building hits in 270s; kinds on the SMOKE line)
+VERDICT health (Medium, Slower, alone): health_lost=252 hp_left=1348 a_minute=56 downs=0 (a reading, no pass line; compare the normal line)
+VERDICT smash: NOT SEEN (none planned in this run: run crash again)
+VERDICT one contact one meeting (crash): PASS
+# ended 04:48

@@ -1,0 +1,50 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:41, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== crash2 exit=0 script_errors=0 04:48
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q setup pace now ''
+Q crash two sim_pace='' want='' ai_level=medium
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q hit seed=9446387 tick=378 match_s=6.3 kind=punch who=pack body=9 building=419 side= spd=827 out=0
+Q hit seed=9446387 tick=855 match_s=14.3 kind=punch who=pack body=6 building=410 side= spd=1314 out=0
+Q hit seed=9446387 tick=1287 match_s=21.5 kind=punch who=pack body=5 building=414 side= spd=1098 out=0
+Q hit seed=9446387 tick=1694 match_s=28.3 kind=collapse who=pack body=5 building=410 side= spd=991 out=0
+Q hit seed=9446387 tick=3252 match_s=54.2 kind=glance who=pack body=5 building=404 side=front spd=120 out=80
+Q hit seed=9446387 tick=5821 match_s=97.0 kind=glance who=pack body=5 building=444 side=front spd=143 out=96
+Q hit seed=9446387 tick=8236 match_s=137.3 kind=punch who=pack body=5 building=404 side= spd=1380 out=0
+Q hit seed=9446387 tick=11594 match_s=193.3 kind=punch who=pack body=10 building=406 side= spd=1123 out=0
+Q hit seed=9446387 tick=12179 match_s=203.0 kind=bounce who=pack body=9 building=414 side=end spd=645 out=400
+Q hit seed=9446387 tick=13817 match_s=230.3 kind=through who=pack body=9 building=414 side=end spd=831 out=369
+Q hit seed=9446387 tick=14137 match_s=235.6 kind=bounce who=pack body=5 building=416 side=end spd=806 out=508
+Q hit seed=9446387 tick=15699 match_s=261.7 kind=bounce who=pack body=2 building=416 side=end spd=643 out=387
+Q hit seed=9446387 tick=15883 match_s=264.7 kind=glance who=pack body=9 building=416 side=end spd=393 out=274
+Q hit seed=9446387 tick=16156 match_s=269.3 kind=punch who=pack body=9 building=450 side= spd=989 out=0
+Q hit seed=9446387 tick=17448 match_s=290.8 kind=punch who=pack body=5 building=452 side= spd=1034 out=0
+Q hit seed=9446387 tick=17915 match_s=298.6 kind=glance who=pack body=5 building=450 side=end spd=137 out=89
+Q hit seed=9446387 tick=17933 match_s=298.9 kind=glance who=pack body=5 building=450 side=end spd=210 out=143
+Q hit seed=9446387 tick=17957 match_s=299.3 kind=glance who=pack body=5 building=450 side=end spd=256 out=176
+Q hit seed=9446387 tick=18223 match_s=303.7 kind=glance who=pack body=5 building=416 side=end spd=223 out=153
+Q hit seed=9446387 tick=18242 match_s=304.1 kind=glance who=pack body=5 building=416 side=end spd=194 out=132
+Q hit seed=9446387 tick=18248 match_s=304.1 kind=glance who=pack body=5 building=416 side=end spd=179 out=122
+Q hit seed=9446387 tick=18279 match_s=304.7 kind=through who=pack body=2 building=416 side=end spd=270 out=246
+Q hit seed=9446387 tick=18791 match_s=313.2 kind=collapse who=pack body=5 building=452 side= spd=1228 out=0
+Q hit seed=9446387 tick=19242 match_s=320.7 kind=collapse who=pack body=5 building=450 side= spd=1250 out=0
+Q hit seed=9446387 tick=19449 match_s=324.2 kind=punch who=pack body=10 building=449 side= spd=930 out=0
+Q hit seed=9446387 tick=19535 match_s=325.6 kind=bounce who=pack body=4 building=447 side=end spd=270 out=163
+Q hit seed=9446387 tick=19550 match_s=325.9 kind=bounce who=pack body=4 building=447 side=end spd=270 out=163
+Q hit seed=9446387 tick=23083 match_s=384.7 kind=bounce who=pack body=5 building=447 side=corner spd=508 out=306
+Q hit seed=9446387 tick=24081 match_s=401.4 kind=punch who=pack body=5 building=447 side= spd=1222 out=0
+Q page mounds two fallen=5 front_rows=3 with_mound=0 [410 row=1 rise=-0.57; 414 row=1 rise=-2.18; 416 row=1 rise=-4.01; 450 row=2 rise=-3.08; 452 row=2 rise=-5.76]
+Q result two how=ended T=402.3 ticks=24141 wave=4 felled=256 horde_t=402.4 over=1 hp=[1338.0, 1328.0] downs=[0, 0] head='Wave 4 cleared' line='You cleared all four together.'
+Q page run two pace='' windups_a_minute=113.2 waves_set=4 end_s=402 how=ended map_play=22748 map_off=434
+Q SMOKE two match_s=402 how=ended wave=4 building_hits=29 player_hits=0 same_face_twice=0 by_kind={"bounce/pack":6,"collapse/pack":3,"glance/pack":9,"punch/pack":9,"through/pack":2} other={} first_hit_s=6 smash={"arrived":3,"missed":0,"other_building":0,"planned":3} health_lost=262 hp_left=1338 a_minute=39 downs=0
+Q saved 'Report saved: solo-03c08c1-main-20261222-044847-save.json'
+Q page quit_after_match over_list=["again", "save", "menu", "feedback", "quit"]
+meetings crash2: 24 (the most events in one meeting: 3)
+VERDICT two players: PASS (29 building hits in 402s, 0 of them a player's body)
+(crash was not run)
+VERDICT one contact one meeting (crash2): PASS
+# ended 04:48

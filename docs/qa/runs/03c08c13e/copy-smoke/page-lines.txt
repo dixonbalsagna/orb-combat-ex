@@ -1,0 +1,8 @@
+(1) Pile-On offers Enemy attacks Normal and Slower, and it takes effect: True. Row "Enemy attacks" (Normal / Slower); wind-ups a minute 69.3 Normal, 40.4 Slower (one run each).
+(2) Four waves by default, about five minutes, and the host can change it: True. Row reads 4, one press gives 5; a two-player scripted match ended at 6:42 with 4 waves set.
+(3) A held beam fires as a beam after an exchange ends: True. 8 of 8 holds that outlived an exchange fired as a beam (22 tries).
+(4) One loading bar, and B late in it keeps the match: True. 1 loading screen(s), bar went back 0 times; B pressed at 96%; match started.
+(5) The map stays on screen: NOT TRUE. Off the screen on 1071 of 54176 frames of play (intros and letterboxes not counted).
+(6) A fallen building leaves a mound: True. 8 of 8 houses brought down on whole ground left a heap of 0.2 body heights or more; 9 fell in play in these runs (their ground is cratered, so no heap is read from them).
+(7) Quitting from the pause menu after a match: True. The program closed; exit code 0.
+runs: endcard, crash2, crash, crashn, beam, mound; all exit 0, no script errors seen (the built program prints none, so only tree runs can show them)

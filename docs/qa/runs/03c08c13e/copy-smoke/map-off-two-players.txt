@@ -1,0 +1,7 @@
+frames=132 match_s=0.0 T=0.0 feature=true feed_empty=true map_h=0 lb=0.00 no_models=false
+frames=12 match_s=1.7 T=1.7 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false
+frames=105 match_s=3.5 T=3.5 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false
+frames=9 match_s=9.6 T=9.6 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false
+frames=7 match_s=11.6 T=11.6 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false
+frames=20 match_s=13.5 T=13.5 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false
+frames=1 match_s=0.0 T=0.0 feature=true feed_empty=false map_h=0 lb=0.00 no_models=false

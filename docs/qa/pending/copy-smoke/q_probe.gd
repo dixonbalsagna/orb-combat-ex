@@ -36,12 +36,32 @@ var _bother: Dictionary = {}      # floor_hit, lodge
 var _smash: Dictionary = {}       # body -> building index of a planned BUILDING SMASH still in the air
 var _sm: Dictionary = {"planned": 0, "arrived": 0, "other_building": 0, "missed": 0}
 var _first_hit: float = -1.0
+var _aim: bool = false           # the house-sending player (cases "smash" and "smashrs")
+var _aim_rs: bool = false        # it holds the right stick, not B
+var _staged: bool = false        # the staged player: body between it and the house, held to the last flash (cases "staged1", "staged2")
+var _tier: float = 1.0           # the form tier the staged player is set to
+## The mixed staged run: four ways to aim in one match, the one with the fewest releases next. still: B, left stick at rest; late: B, at rest until the
+## last flash, then toward the house for 6 ticks; rs: the right stick held toward the house; held: B with the left stick toward it all along.
+const MODES: Array = ["held", "still", "late", "rs"]
+var _mix: bool = false
+var _mode: String = "held"
+var _thrown: Dictionary = {"still": 0, "late": 0, "rs": 0, "held": 0}
+var _am: Dictionary = {"holds": 0, "released": 0, "by_level": {}, "sends": {}, "smash_sends": 0}
+var _last_release: int = -999
 var _face: Dictionary = {}        # "body:building:side" -> the tick of its last meeting
 var _twice: int = 0              # meetings of one body with one face on ticks next to each other (one contact is one meeting)
 var _hp_last: float = -1.0
 var _hp_lost: float = 0.0
 var _hp_tick: int = -1
 var _pace_want: String = ""
+## Orb's page (22 December): the map on screen, fallen buildings' mounds, the loading screen
+var _map_play: int = 0
+var _map_off: int = 0
+var _map_run: int = 0
+var _map_why: String = ""
+var _g0: Dictionary = {}           # building index -> ground at its place when the match began
+var _g0_S = null
+var _down: Dictionary = {}         # building index -> true once fallen
 var _jw: Dictionary = {}        # frame times in the 10 s after player two presses in
 
 
@@ -123,6 +143,8 @@ func _process(_d: float) -> void:
 		for s in _bots:
 			_bot(int(s))
 	_watch_hud()
+	_map_step(cat)
+	_mound_base()
 	_hp_step()
 	_obs_step()
 	_mode_step()
@@ -146,6 +168,15 @@ func _where() -> String:
 ## Pack blows: the host hands each tick's events to `drained`; a "horde_pack" cue with text "hit" is one landed blow (Encounter's count).
 func _on_drained(events: Array, lines: Array) -> void:
 	_count_buildings(events)
+	if _case == "beam":
+		for e in events:
+			if str(e.type) == "exchange_end" and int(e.actor) == 0:
+				_beam_ends += 1
+			if int(e.actor) == 0:
+				var k: String = str(e.type) if str(e.type) != "cue" else "cue:" + str(e.kind)
+				_beam_after[k] = int(_beam_after.get(k, 0)) + 1
+				if str(e.type) == "beam_outcome" or k == "cue:beam_fire":
+					_beam_fired = true
 	for l in lines:
 		var ts: String = str(l)
 		for key in ["LETS GO FULL", "SLIPPED", "HOLD", "GRAB", "SNAP"]:
@@ -177,8 +208,25 @@ func _count_buildings(events: Array) -> void:
 		return
 	for e in events:
 		var ty: String = String(e.type)
+		if _aim and ty == "cue" and str(e.kind) == "horde_charge" and str(e.text) == "release" and int(e.actor) == 0:
+			_am.released += 1
+			_thrown[_mode] = int(_thrown[_mode]) + 1
+			_am.by_level[str(e.source)] = int(_am.by_level.get(str(e.source), 0)) + 1
+			_last_release = int(_main.host.ticks)
+			print("Q cue tick=%d stick=%d release level=%s" % [int(_main.host.ticks), int(S.tick), str(e.source)])
+		if _aim and ty == "cue" and str(e.kind) == "horde_pack" and int(e.actor) == 0:
+			print("Q blow tick=%d stick=%d %s" % [int(_main.host.ticks), int(S.tick), str(e.text)])
+		if _aim and ty == "launch_plan" and int(e.actor) == 0 and int(_main.host.ticks) - _last_release <= 90:
+			_am.sends[str(e.chosen)] = int(_am.sends.get(str(e.chosen), 0)) + 1
+			if str(e.chosen) == "BUILDING SMASH":
+				_am.smash_sends += 1
+			print("Q send tick=%d stick=%d body=%d chosen=%s all=%s" % [int(_main.host.ticks), int(S.tick), int(e.target), str(e.chosen), str(e.text)])
+			_last_release = -999
 		if ty == "launch_plan":
 			var tg: int = int(e.target)
+			for k in _face.keys():
+				if str(k).begins_with("%d:" % tg):
+					_face.erase(k)
 			if _smash.has(tg):
 				_sm.missed += 1
 				_smash.erase(tg)
@@ -199,7 +247,7 @@ func _count_buildings(events: Array) -> void:
 			if _face.has(fk) and int(_main.host.ticks) - int(_face[fk]) <= 1:
 				_twice += 1
 			_face[fk] = int(_main.host.ticks)
-			print("Q hit seed=%s tick=%d match_s=%.1f kind=%s who=%s body=%d building=%d side=%s" % [str(_main.host.seed), int(_main.host.ticks), float(S.horde.t) / 60.0 if S.hordeOn else float(S.T), k, who, a, int(e.b), str(e.side)])
+			print("Q hit seed=%s tick=%d match_s=%.1f kind=%s who=%s body=%d building=%d side=%s spd=%.0f out=%.0f" % [str(_main.host.seed), int(_main.host.ticks), float(S.horde.t) / 60.0 if S.hordeOn else float(S.T), k, who, a, int(e.b), str(e.side), float(e.spd), float(e.spdOut)])
 			if _first_hit < 0.0:
 				_first_hit = float(S.horde.t) / 60.0 if S.hordeOn else float(S.T)
 			if _smash.has(a):
@@ -246,6 +294,110 @@ func _set_pace(want: String) -> bool:
 	return str(_ui._menu_cfg.get("pace", "")) == want
 
 
+## The words on the Pile-On page, and the host changing the Waves row and putting it back.
+func _page_rows() -> void:
+	var rows: Array = _menu_rows()
+	print("Q page words waves='%s' pace='%s' normal='%s' slower='%s' waves_row=%d pace_row=%d" % [UiData.t("prompt.menu_waves"), UiData.t("prompt.menu_pace"), UiData.t("prompt.menu_pace_normal"), UiData.t("prompt.menu_pace_slower"), rows.find("waves"), rows.find("pace")])
+	var at: int = rows.find("waves")
+	if at < 0:
+		return
+	for j in range(30):
+		if int(_ui._menu_focus) == at:
+			break
+		await _tap(JOY_BUTTON_DPAD_DOWN)
+	var before: int = int(_ui._menu_cfg.get("waves", -1))
+	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	var more: int = int(_ui._menu_cfg.get("waves", -1))
+	await _tap(JOY_BUTTON_DPAD_LEFT)
+	print("Q page waves default=%d after_right=%d back=%d" % [before, more, int(_ui._menu_cfg.get("waves", -1))])
+
+
+## The loading screen from Start: the bar never goes back, there is one of it, and B pressed once when it is 90% full does not lose the match.
+func _watch_loading() -> void:
+	var t: int = Time.get_ticks_msec()
+	var screens: int = 0
+	var was: bool = false
+	var last: float = 0.0
+	var fell: int = 0
+	var pressed: float = -1.0
+	var back_on: String = "-"
+	var seen: Array = []
+	while Time.get_ticks_msec() - t < 90000:
+		await get_tree().process_frame
+		var st: Dictionary = _ui._load_state
+		if st.is_empty():
+			if was:
+				if _ready_match():
+					break
+				was = false
+			if _ready_match() and Time.get_ticks_msec() - t > 4000 and screens == 0:
+				break
+			continue
+		if not was:
+			screens += 1
+			was = true
+		var at: float = float(st.get("progress", 0.0))
+		if at < last - 0.001:
+			fell += 1
+		last = at
+		if seen.is_empty() or at - float(seen[-1]) >= 0.1:
+			seen.append(snappedf(at, 0.01))
+		if pressed < 0.0 and at >= 0.9:
+			pressed = at
+			back_on = str(st.get("back_on"))
+			await _tap(JOY_BUTTON_B)
+	print("Q page loading screens=%d went_back=%d steps=%s b_pressed_at=%.2f back_offered=%s menu_open_after=%s" % [screens, fell, str(seen), pressed, back_on, str(_ui.is_start_menu_open())])
+
+
+## Frames of play with the planet map off the screen (intros and letterboxes hide it by design and are not counted).
+func _map_step(cat: String) -> void:
+	if cat != "play" or _ui == null or _main.host.S == null or _ui.intro_skip_text() != "" or float(_ui._lb) >= 0.5 or str(_ui._map_size()) == "":
+		return
+	_map_play += 1
+	if not _ui._globe_land.visible:
+		_map_off += 1
+		_map_run += 1
+		if _map_run == 1:   # why, at the first frame of each stretch (the conditions UiHud._update_globe reads)
+			_map_why = "match_s=%.1f T=%.1f feature=%s feed_empty=%s map_h=%.0f lb=%.2f no_models=%s" % [float(_main.host.S.horde.t) / 60.0, float(_main.host.S.T), str(UiData.feature("planet_map")), str(_ui._pm_sim.is_empty() and not _ui.planet_map_fn.is_valid()), float(_ui.layout.map.size.y), float(_ui._lb), str(_ui.hub.models.is_empty())]
+	elif _map_run > 0:
+		print("Q map off frames=%d %s" % [_map_run, _map_why])
+		_map_run = 0
+
+
+## The ground at every building as each match begins.
+func _mound_base() -> void:
+	if _main == null or _main.host.S == null or not _ready_match() or _main.host.S == _g0_S:
+		return
+	_g0_S = _main.host.S
+	_g0.clear()
+	_down.clear()
+	for b in _g0_S.buildings:
+		if b.alive:
+			_g0[int(b.idx)] = WorldTerrain.groundY(_g0_S, b.x)
+
+
+## Fallen buildings and how far the ground at each stands over where it was (75 units a body height).
+func _mounds(tag: String) -> void:
+	var S = _main.host.S
+	if S == null or S != _g0_S:
+		return
+	var fallen: int = 0
+	var front: int = 0
+	var mound: int = 0
+	var lines: Array = []
+	for b in S.buildings:
+		if b.alive or not _g0.has(int(b.idx)):
+			continue
+		fallen += 1
+		var rise: float = (WorldTerrain.groundY(S, b.x) - float(_g0[int(b.idx)])) / 75.0
+		if float(b.row) <= 1.0:
+			front += 1
+			if rise >= 0.2:
+				mound += 1
+		lines.append("%d row=%.0f rise=%.2f" % [int(b.idx), float(b.row), rise])
+	print("Q page mounds %s fallen=%d front_rows=%d with_mound=%d [%s]" % [tag, fallen, front, mound, "; ".join(lines.slice(0, 12))])
+
+
 ## Building hits on players' own bodies (the seats), of every kind.
 func _player_hits() -> int:
 	var n: int = 0
@@ -266,6 +418,12 @@ func _crash(want: String, tag: String, two: bool = false) -> void:
 	if str(S.pace) != want:
 		print("Q FAIL the match did not take the pace")
 		return _finish(1)
+	if _tier > 1.0:   # staged: the tier set the game's own way (the ladder's two lines), not earned
+		var p = _main.host.S.fighters[0]
+		while p.tier < _tier:
+			p.tier += 1.0
+			SimFighter.tierUp(_main.host.S, p)
+		print("Q staged tier=%.0f" % float(p.tier))
 	_bots = [0]
 	if two:
 		await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
@@ -281,12 +439,23 @@ func _crash(want: String, tag: String, two: bool = false) -> void:
 	var t0: int = Time.get_ticks_msec()
 	var how: String = ""
 	while true:
-		how = await _play_to_end(30.0, 0)
+		how = await _play_to_end(10.0 if _staged else 30.0, 0)
+		if _staged and int(_am.holds) == 0 and (Time.get_ticks_msec() - t0) / 1000.0 > 45.0:
+			print("Q FAIL staged: no hold recorded in the first minute; stopping")
+			return _finish(1)
 		var ht: float = float(_main.host.S.horde.t) / 60.0
 		print("Q crash %s at match_s=%.0f hp=%.0f lost=%.0f hits=%s smash=%s" % [tag, ht, float(_main.host.S.fighters[0].hp), _hp_lost, JSON.stringify(_bk), JSON.stringify(_sm)])
 		if how == "ended":
 			break
-		if ht >= 265.0 or (Time.get_ticks_msec() - t0) / 1000.0 > 600.0:
+		var over: bool = ht >= (900.0 if two else 265.0) or (Time.get_ticks_msec() - t0) / 1000.0 > (750.0 if two else 600.0)
+		if _aim:
+			over = int(_am.holds) >= AIM_HOLDS or (Time.get_ticks_msec() - t0) / 1000.0 > 1200.0
+			if _staged:
+				over = int(_am.released) >= 24 or (Time.get_ticks_msec() - t0) / 1000.0 > 420.0
+				if _mix:
+					over = int(_thrown.values().min()) >= 22 or (Time.get_ticks_msec() - t0) / 1000.0 > 540.0
+					print("Q thrown %s at %.0f s" % [JSON.stringify(_thrown), (Time.get_ticks_msec() - t0) / 1000.0])
+		if over:
 			how = "cap"
 			break
 	var S2 = _main.host.S
@@ -294,10 +463,153 @@ func _crash(want: String, tag: String, two: bool = false) -> void:
 	var total: int = 0
 	for k in _bk:
 		total += int(_bk[k])
+	_mounds(tag)
 	_result(tag, how)
+	if not _aim:
+		print("Q page run %s pace='%s' windups_a_minute=%.1f waves_set=%d end_s=%.0f how=%s map_play=%d map_off=%d" % [tag, str(S2.pace), (int(_pk.wind[0]) + int(_pk.wind[1])) / maxf(secs / 60.0, 0.01), int(S2.horde.count), secs, how, _map_play, _map_off])
+	if _aim:
+		print("Q SMOKE aim %s smash=%s" % [JSON.stringify(_am), JSON.stringify(_sm)])
 	print("Q SMOKE %s match_s=%.0f how=%s wave=%d building_hits=%d player_hits=%d same_face_twice=%d by_kind=%s other=%s first_hit_s=%.0f smash=%s health_lost=%.0f hp_left=%.0f a_minute=%.0f downs=%d" % [tag, secs, how, int(S2.horde.wave), total, _player_hits(), _twice, JSON.stringify(_bk), JSON.stringify(_bother), _first_hit, JSON.stringify(_sm), _hp_lost, float(S2.fighters[0].hp), _hp_lost / maxf(secs / 60.0, 0.01), int(S2.fighters[0].hd.downs)])
 	print("Q saved '%s'" % str(_ui.save_match()))   # the match as played, for a replay of its building hits (the file is in this run's data folder)
+	if two and how == "ended":   # quit from the pause menu after the match
+		_bots_off()
+		if await _until(func(): return _ui.is_pause_menu_open() and bool(_ui._pm_over), 40.0):
+			await _frames(60)
+			print("Q page quit_after_match over_list=%s" % str(_pause_ids()))
+			_report()
+			if _pause_ids().has("quit"):
+				if await _choose_pause("quit") and await _choose_pause("quit_yes"):
+					await _frames(600)
+					print("Q FAIL did not close within 10 s of Close the game")
+			elif await _choose_pause("menu"):
+				await _frames(30)
+				await _quit_from_list()
+				return
+		else:
+			print("Q FAIL no match-over list 40 s after the end")
 	await _frames(60)
+	_finish(0)
+
+
+## A held stick beam and an exchange ending under it: in a fight, the player opens an exchange, holds RB and the right stick through it and lets
+## go after it has ended. A trial counts when the hold registered as a beam and an exchange ended under it; it passes when a beam then fires.
+var _beam_fired: bool = false
+var _beam_after: Dictionary = {}
+var _beam_ends: int = 0
+
+func _case_beam() -> void:
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	var t0: int = Time.get_ticks_msec()
+	var st: String = "idle"
+	var f: int = 0
+	var good: int = 0
+	var fired: int = 0
+	var tried: int = 0
+	var cur: Dictionary = {}
+	var mx: float = 0.0
+	while Time.get_ticks_msec() - t0 < 240000 and good < 8:
+		await get_tree().process_frame
+		if _ended() or not _ready_match():
+			break
+		var S = _main.host.S
+		var me = S.fighters[0]
+		var dx: float = SimWrap.sdx(me.x, S.fighters[1].x)
+		var way: float = 1.0 if dx > 0.0 else -1.0
+		var ex = S.dirS.ex
+		f += 1
+		if st == "idle":
+			var want: float = way if absf(dx) > 140.0 else 0.0
+			if want != mx:
+				mx = want
+				_axis(0, JOY_AXIS_LEFT_X, mx)
+			var open: int = JOY_BUTTON_Y if tried % 2 == 0 else JOY_BUTTON_X
+			if ex == null and f % 30 == 0:
+				_press(0, open, true)
+			if f % 30 == 4:
+				_press(0, open, false)
+			if ex != null and ex.A == me and f > 20:
+				_press(0, open, false)
+				_beam_ends = 0
+				_beam_fired = false
+				_beam_after = {}
+				mx = 0.0
+				_axis(0, JOY_AXIS_LEFT_X, 0.0)
+				_press(0, JOY_BUTTON_RIGHT_SHOULDER, true)
+				_axis(0, JOY_AXIS_RIGHT_X, way)
+				cur = {"frames": 0, "reg": false, "end": -1}
+				st = "hold"
+		elif st == "hold":
+			cur.frames += 1
+			var on: bool = DirStick._g(me, DirStick.ST_ON) == 3
+			if on:
+				cur.reg = true
+			if _beam_ends > 0 and int(cur.end) < 0:
+				cur.end = cur.frames
+			if (int(cur.end) >= 0 and int(cur.frames) - int(cur.end) >= 40) or int(cur.frames) >= 360:
+				cur.on_at_release = on
+				cur.charge = me.beamCharge != null
+				cur.early = _beam_fired
+				cur.during = _beam_after.duplicate()
+				_beam_fired = false
+				_beam_after = {}
+				_axis(0, JOY_AXIS_RIGHT_X, 0.0)
+				cur.frames = 0
+				st = "after"
+		else:
+			cur.frames += 1
+			if int(cur.frames) == 5:
+				_press(0, JOY_BUTTON_RIGHT_SHOULDER, false)
+			if int(cur.frames) >= 180:
+				tried += 1
+				var counts: bool = cur.reg and int(cur.end) >= 0 and bool(cur.on_at_release)
+				if counts:
+					good += 1
+					fired += 1 if _beam_fired else 0
+				print("Q beam trial %d opened=%s beam_hold=%s exchange_ended=%s still_held_after=%s charge_at_release=%s beam_fired=%s after=%s" % [tried, "Y" if tried % 2 == 1 else "X", str(cur.reg), str(int(cur.end) >= 0), str(cur.get("on_at_release")), str(cur.get("charge")), str(_beam_fired), JSON.stringify(_beam_after)])
+				if not bool(cur.get("on_at_release")):
+					print("Q beam trial %d hold was gone before release: fired_during_hold=%s during=%s" % [tried, str(cur.get("early")), JSON.stringify(cur.get("during"))])
+				st = "idle"
+				f = 0
+	print("Q page beam trials=%d counted=%d fired=%d" % [tried, good, fired])
+	_mounds("beam")
+	_finish(0)
+
+
+## A computer fight with the bot in seat one, for buildings that fall in play.
+func _case_fallen() -> void:
+	if not await _start_mode("solo", false):
+		return _finish(1)
+	_bots = [0]
+	for i in range(9):
+		var how: String = await _play_to_end(30.0, 0)
+		_mounds("duel at %d s" % ((i + 1) * 30))
+		if how == "ended":
+			break
+	_bots_off()
+	_finish(0)
+
+
+## The same two-player opening for one minute, with the Planet map row set to Medium as the Settings screen sets it: is the map ever off screen?
+func _case_mapmed() -> void:
+	_ui.set_option("planet_map", "medium")
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q join joined=%s %s" % [str(joined), _seats()])
+	if not joined:
+		return _finish(1)
+	_bots = [0, 1]
+	while float(_main.host.S.horde.t) / 60.0 < 70.0 and not _ended():
+		await _play_to_end(5.0, 0)
+	if _map_run > 0:
+		print("Q map off frames=%d %s" % [_map_run, _map_why])
+	print("Q page mapmed setting=%s match_s=%.0f map_play=%d map_off=%d" % [str(_ui.opts.get("planet_map")), float(_main.host.S.horde.t) / 60.0, _map_play, _map_off])
+	_bots_off()
 	_finish(0)
 
 
@@ -307,6 +619,46 @@ func _case_crash2() -> void:
 
 func _case_crash() -> void:
 	await _crash("slower", "slower")
+
+
+## The house-sending run: one player, Normal, holding B to the flash toward the nearest house. Counts what arrives.
+func _case_smash() -> void:
+	_aim = true
+	await _crash("", "smash")
+
+
+func _case_smashrs() -> void:
+	_aim = true
+	_aim_rs = true
+	await _crash("", "smash")
+
+
+func _case_staged1() -> void:
+	_aim = true
+	_staged = true
+	await _crash("", "smash")
+
+
+func _case_staged2() -> void:
+	_aim = true
+	_staged = true
+	_tier = 2.0
+	await _crash("", "smash")
+
+
+func _case_mix1() -> void:
+	_aim = true
+	_staged = true
+	_mix = true
+	await _crash("", "smash")
+
+
+func _case_mix2() -> void:
+	_aim = true
+	_staged = true
+	_mix = true
+	_tier = 2.0
+	await _crash("", "smash")
 
 
 func _case_crashn() -> void:
@@ -442,6 +794,9 @@ func _bot(s: int) -> void:
 			mx = 1.0 if dx > 0.0 else -1.0
 		if absf(dy) > 80.0:
 			my = -1.0 if dy > 0.0 else 1.0   # the pad's up is negative
+	if _aim and S.hordeOn:
+		_bot_aim(s, st, me, T)
+		return
 	if mx != float(st.mx):
 		st.mx = mx
 		_axis(s, JOY_AXIS_LEFT_X, mx)
@@ -466,6 +821,164 @@ func _bot(s: int) -> void:
 	if _hold_bot and st.has("rs_until") and _frame >= int(st.rs_until):
 		st.erase("rs_until")
 		_axis(s, JOY_AXIS_RIGHT_X, 0.0)
+
+
+## The house-sending player (EP, 22 December). It gets behind its target (the body between it and the house), holds for _aim_hold ticks and lets
+## go: the case "smash" holds B with the left stick toward the house; "smashrs" holds the right stick toward it. It pushes toward the nearest
+## standing house whose near wall is within 15 bh of it, else toward the nearest one past the target. It never guards.
+const AIM_HOLDS: int = 184
+const AIM_WALL: float = 15.0 * 75.0
+
+## The house ahead of x going `way`: {"b": index, "wall": units to its near wall}, the nearest within 15 bh; {} when there is none.
+func _house_ahead(x: float, way: float) -> Dictionary:
+	var S = _main.host.S
+	var best: Dictionary = {}
+	for b in S.buildings:
+		if not b.alive:
+			continue
+		var d: float = SimWrap.sdx(x, b.x) * way
+		var wall: float = d - float(b.w) * 0.5
+		if d > 0.0 and wall <= AIM_WALL and (best.is_empty() or wall < float(best.wall)):
+			best = {"b": int(b.idx), "wall": wall}
+	return best
+
+
+func _bot_aim(s: int, st: Dictionary, me, T) -> void:
+	var S = _main.host.S
+	var now: int = int(_main.host.ticks)
+	var mx: float = 0.0
+	var my: float = 0.0
+	if T != null:
+		var dx: float = SimWrap.sdx(me.x, T.x)
+		var dy: float = T.y - me.y
+		if _staged and not st.has("until"):
+			st.way = 1.0 if dx > 0.0 else -1.0
+		if not _staged and not st.has("until"):
+			var way: float = 0.0
+			var near: float = INF
+			for b in S.buildings:
+				if not b.alive:
+					continue
+				var dm: float = SimWrap.sdx(me.x, b.x)
+				var wm: float = absf(dm) - float(b.w) * 0.5
+				if wm >= 75.0 and wm <= AIM_WALL and wm < near:
+					near = wm
+					way = 1.0 if dm > 0.0 else -1.0
+			if way == 0.0:
+				for b in S.buildings:
+					if not b.alive:
+						continue
+					var dt: float = SimWrap.sdx(T.x, b.x)
+					var wt: float = absf(dt) - float(b.w) * 0.5
+					if wt >= 75.0 and wt < near:
+						near = wt
+						way = 1.0 if dt > 0.0 else -1.0
+			st.way = way
+		var way2: float = float(st.get("way", 1.0))
+		var behind: bool = dx * way2 > 0.0
+		if st.has("until"):
+			mx = way2 if not _aim_rs else 0.0
+			var go: bool = now >= int(st.until)
+			if _staged:
+				go = DirBeamMove.fullNow(me) or now - int(st.from) >= 150
+			if _mix:
+				if _mode == "late":
+					if go and not st.has("push_at"):
+						st.push_at = now
+					mx = way2 if st.has("push_at") else 0.0
+					go = st.has("push_at") and now - int(st.push_at) >= 6
+				elif _mode != "held":
+					mx = 0.0
+			if go:
+				st.erase("push_at")
+				var ha: Dictionary = _house_ahead(me.x, way2)
+				print(_release_line(st, now, me, way2, ha, behind, dx))
+				_aim_off(s, st)
+				st.next = _frame + 45
+		else:
+			var px: float = SimWrap.sdx(me.x, T.x - way2 * 100.0)
+			if _staged:
+				var close: bool = absf(dx) < 220.0 and absf(dy) < 120.0
+				if close and _houses(me.x, way2, dx).is_empty():   # no house that way: cross to the other side of the body
+					if _frame >= int(st.get("cross_until", 0)):
+						st.cross_until = _frame + 60
+						st.cross_to = way2
+				if _frame < int(st.get("cross_until", 0)):
+					px = SimWrap.sdx(me.x, T.x + float(st.cross_to) * 160.0)
+			if absf(px) > 60.0:
+				mx = 1.0 if px > 0.0 else -1.0
+			if absf(dy) > 80.0:
+				my = -1.0 if dy > 0.0 else 1.0
+			var late: bool = not _staged and _frame >= int(st.next) + 180   # it can't get behind: hold from where it is
+			if int(_am.holds) < AIM_HOLDS and _frame >= int(st.next) and absf(dx) < 220.0 and absf(dy) < 120.0 and (behind or late) and (not _staged or not _houses(me.x, way2, dx).is_empty()):
+				st.from = now
+				st.until = now + 70
+				_am.holds += 1
+				if _staged:
+					st.houses = _houses(me.x, way2, dx)
+					print("Q hold n=%d tick=%d houses=%s" % [int(_am.holds), now, ",".join(st.houses.map(func(v): return str(v)))])
+					st.tgt = S.fighters.find(T)
+				if _mix:
+					var low: String = MODES[0]
+					for m in MODES:
+						if int(_thrown[m]) < int(_thrown[low]):
+							low = m
+					_mode = low
+					_aim_rs = _mode == "rs"
+				if _aim_rs:
+					_axis(s, JOY_AXIS_RIGHT_X, way2)
+				else:
+					_press(s, JOY_BUTTON_B, true)
+				mx = way2 if not _aim_rs else 0.0
+				if _mix and _mode != "held":
+					mx = 0.0
+				my = 0.0
+	elif st.has("until"):
+		_aim_off(s, st)
+	if mx != float(st.mx):
+		st.mx = mx
+		_axis(s, JOY_AXIS_LEFT_X, mx)
+	if my != float(st.my):
+		st.my = my
+		_axis(s, JOY_AXIS_LEFT_Y, my)
+
+
+## A house within 15 bh the way it pushes, with its near wall farther off than the body.
+func _beyond(x: float, way: float, dx: float) -> bool:
+	var ha: Dictionary = _house_ahead(x, way)
+	return not ha.is_empty() and float(ha.wall) > dx * way
+
+
+func _release_line(st: Dictionary, now: int, me, way: float, ha: Dictionary, behind: bool, dx: float) -> String:
+	var S = _main.host.S
+	var beyond: bool = not ha.is_empty() and float(ha.wall) > dx * way
+	var hs: Array = st.get("houses", [])
+	var tg: int = int(st.get("tgt", -1))
+	var gap: float = SimWrap.sdx(me.x, S.fighters[tg].x) if tg >= 0 else 0.0
+	return "Q release gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
+
+
+## Staged: every standing house whose near wall is within 15 bh ahead the way the body is, and farther off than the body.
+func _houses(x: float, way: float, dx: float) -> Array:
+	var S = _main.host.S
+	var out: Array = []
+	for b in S.buildings:
+		if not b.alive:
+			continue
+		var d: float = SimWrap.sdx(x, b.x) * way
+		var wall: float = d - float(b.w) * 0.5
+		if d > 0.0 and wall <= AIM_WALL and wall > dx * way:
+			out.append("%d@%.1f" % [int(b.idx), wall / 75.0])
+	return out
+
+
+func _aim_off(s: int, st: Dictionary) -> void:
+	st.erase("push_at")
+	if _aim_rs:
+		_axis(s, JOY_AXIS_RIGHT_X, 0.0)
+	else:
+		_press(s, JOY_BUTTON_B, false)
+	st.erase("until")
 
 
 func _bots_off() -> void:
@@ -665,6 +1178,8 @@ func _start_mode(mode: String, easy: bool) -> bool:
 		await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_DPAD_RIGHT)
 	print("Q setup p1 now %s" % str(_ui._menu_cfg.get("p1")))
+	if mode == "horde":
+		await _page_rows()
 	if mode == "horde" and _case.begins_with("crash"):
 		if not await _set_pace(_pace_want):
 			return false
@@ -672,6 +1187,9 @@ func _start_mode(mode: String, easy: bool) -> bool:
 	var t_press: int = Time.get_ticks_msec()
 	if not await _choose("start"):
 		return false
+	if _case == "crashn":
+		_give_pad_one()   # as the game does with a controller plugged in; without it a press while loading would join player two
+		await _watch_loading()
 	var ok: bool = await _until(func(): return not _ui.is_start_menu_open() and _ready_match() and _is_new(old), 90.0)
 	if not ok:
 		print("Q FAIL %s: no new match 90 s after Start" % mode)
@@ -2124,12 +2642,27 @@ func _case_mound() -> void:
 	for v in S.rubble:
 		sum0 += v
 	var n_fell: int = 0
+	var q: PackedFloat64Array = S.bDir
+	var base: Array = []   # the ground at each place before it falls: the strip, and the records (with heapRecords on a heap is a record)
 	for i in range(mini(8, order.size())):
 		var b = order[i][1]
+		var bi: int = int(b.idx)
+		base.append([b, WorldTerrain.groundY(S, b.x), WorldStore.heightDelta(S, q[3 * bi], q[3 * bi + 1], q[3 * bi + 2]) if 3 * bi + 2 < q.size() else 0.0])
 		WorldStructures.collapse(S, b, "qa", "burst", b.x, 0.0)
 		n_fell += 1
 		print("Q mound collapsed #%d dist=%.0f w=%.0f h=%.0f alive_after=%s" % [i, float(order[i][0]), float(b.w), float(b.h), str(b.alive)])
 	await _frames(600)
+	var heaps: int = 0
+	for e in base:
+		var b = e[0]
+		var bi: int = int(b.idx)
+		var d1: float = WorldStore.heightDelta(S, q[3 * bi], q[3 * bi + 1], q[3 * bi + 2]) if 3 * bi + 2 < q.size() else 0.0
+		var strip: float = (WorldTerrain.groundY(S, b.x) - float(e[1])) / 75.0
+		var rec: float = (d1 - float(e[2])) / 75.0
+		if maxf(strip, rec) >= 0.2:
+			heaps += 1
+		print("Q mound b=%d row=%.0f record_rise=%.2f strip_rise=%.2f" % [bi, float(b.row), rec, strip])
+	print("Q page heaps fallen=%d with_mound=%d" % [base.size(), heaps])
 	var sum1: float = 0.0
 	var cols: int = 0
 	for v in S.rubble:

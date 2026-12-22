@@ -1,0 +1,39 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:52, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== two exit=0 script_errors=0 05:07
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q join pressed_at_T=1.85 joined=true now_T=2.12
+Q hit seed=5890217 tick=677 match_s=11.3 kind=punch who=pack body=6 building=414 side= spd=1242 out=0
+Q hit seed=5890217 tick=2560 match_s=42.7 kind=bounce who=pack body=5 building=88 side=end spd=741 out=481
+Q hit seed=5890217 tick=2576 match_s=43.0 kind=glance who=pack body=5 building=90 side=end spd=683 out=468
+Q hit seed=5890217 tick=4273 match_s=71.2 kind=bounce who=pack body=4 building=405 side=end spd=818 out=493
+Q hit seed=5890217 tick=4930 match_s=82.2 kind=punch who=pack body=5 building=405 side= spd=873 out=0
+Q hit seed=5890217 tick=7402 match_s=123.4 kind=through who=pack body=4 building=405 side=front spd=818 out=535
+Q hit seed=5890217 tick=9059 match_s=151.0 kind=punch who=pack body=9 building=403 side= spd=1057 out=0
+Q hit seed=5890217 tick=9576 match_s=159.6 kind=bounce who=pack body=9 building=403 side=end spd=184 out=116
+Q hit seed=5890217 tick=9590 match_s=159.8 kind=bounce who=pack body=9 building=403 side=end spd=168 out=105
+Q hit seed=5890217 tick=9610 match_s=160.2 kind=bounce who=pack body=9 building=403 side=end spd=92 out=60
+Q hit seed=5890217 tick=9765 match_s=162.8 kind=glance who=pack body=5 building=402 side=end spd=199 out=134
+Q hit seed=5890217 tick=9794 match_s=163.3 kind=glance who=pack body=5 building=403 side=end spd=138 out=94
+Q hit seed=5890217 tick=9865 match_s=164.4 kind=bounce who=pack body=4 building=402 side=end spd=270 out=163
+Q hit seed=5890217 tick=9869 match_s=164.5 kind=bounce who=pack body=4 building=403 side=end spd=195 out=118
+Q hit seed=5890217 tick=10132 match_s=168.9 kind=punch who=pack body=10 building=402 side= spd=1192 out=0
+Q hit seed=5890217 tick=10803 match_s=180.1 kind=punch who=pack body=9 building=94 side= spd=1335 out=0
+Q hit seed=5890217 tick=11820 match_s=197.0 kind=collapse who=pack body=5 building=403 side= spd=1166 out=0
+Q hit seed=5890217 tick=12239 match_s=204.0 kind=bounce who=pack body=9 building=402 side=end spd=451 out=288
+Q hit seed=5890217 tick=12457 match_s=207.6 kind=collapse who=pack body=5 building=402 side= spd=1170 out=0
+Q hit seed=5890217 tick=16658 match_s=277.6 kind=bounce who=pack body=9 building=441 side=back spd=890 out=541
+Q hit seed=5890217 tick=18923 match_s=315.4 kind=collapse who=pack body=9 building=94 side= spd=1334 out=0
+Q hit seed=5890217 tick=19755 match_s=329.3 kind=glance who=pack body=9 building=441 side=end spd=103 out=70
+Q hit seed=5890217 tick=22577 match_s=376.3 kind=bounce who=pack body=4 building=478 side=back spd=270 out=163
+Q hit seed=5890217 tick=22593 match_s=376.6 kind=bounce who=pack body=4 building=478 side=back spd=270 out=163
+Q hit seed=5890217 tick=22620 match_s=377.0 kind=bounce who=pack body=4 building=478 side=back spd=643 out=387
+Q hit seed=5890217 tick=22644 match_s=377.4 kind=bounce who=pack body=4 building=478 side=back spd=270 out=163
+Q hit seed=5890217 tick=22652 match_s=377.6 kind=through who=pack body=4 building=478 side=back spd=643 out=78
+Q result two how=ended T=413.5 ticks=24811 wave=4 felled=256 horde_t=413.5 over=1 hp=[1223.0, 1200.0] downs=[0, 0] head='Wave 4 cleared' line='You cleared all four together.'
+Q hit seed=13585283 tick=2826 match_s=47.1 kind=punch who=pack body=5 building=408 side= spd=1026 out=0
+(crash2 was not run)
+(crash was not run)
+# ended 05:07

@@ -1,0 +1,4 @@
+Q hit seed=7433503 tick=13677 match_s=228.0 kind=bounce who=pack body=5 building=407 side=end spd=287 out=184
+Q hit seed=7433503 tick=13703 match_s=228.4 kind=bounce who=pack body=5 building=407 side=end spd=144 out=92
+Q hit seed=7433503 tick=13704 match_s=228.4 kind=glance who=pack body=5 building=407 side=end spd=210 out=142
+Q hit seed=7433503 tick=13728 match_s=228.8 kind=bounce who=pack body=5 building=407 side=end spd=124 out=79

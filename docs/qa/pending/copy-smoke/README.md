@@ -12,6 +12,7 @@ About 20 minutes, one Godot job at a time, the two-player run first, verdicts in
 | Crashes | Pile-On alone, Medium, Enemy attacks Slower, past 4:00 of the match's clock, with at least one body hitting a building. Counted **by kind** (glance, bounce, through, embed, stop). A run that ends before 4:00 is invalid |
 | Health | A reading: health lost alone on Medium with Slower, beside the same with Normal |
 | One contact, one meeting | In each long run, no body meets the same face of a building on two ticks in a row (GB-034; Simulation has the fix for this copy) |
+| Sending bodies into houses (`smash`) | The scripted player holds B until it flashes (short and full holds in turn), stick toward the nearest standing house a body height or more past the target. Printed: holds, releases, sends, planned smashes, arrivals. Pass: at least one planned smash arrives, from 10 releases or more |
 | Building smash | At least one planned building smash reaches the building it was aimed at. None planned is "not seen": run again |
 | GB-033 | The Pile-On end card stays up 600 frames with no script error. Always run on the tree: the released program swallows script errors |
 

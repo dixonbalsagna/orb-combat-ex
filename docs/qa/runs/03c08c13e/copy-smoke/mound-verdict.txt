@@ -1,0 +1,8 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:52, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== mound exit=0 script_errors=0 04:57
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page heaps fallen=8 with_mound=8
+(crash2 was not run)
+(crash was not run)
+# ended 04:57

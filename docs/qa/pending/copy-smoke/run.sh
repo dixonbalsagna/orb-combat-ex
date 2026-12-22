@@ -16,7 +16,7 @@ here="$repo/docs/qa/pending/copy-smoke"
 sha="${1:?commit}"
 work="${2:?work folder}"
 zip="${3:--}"
-cases="${4:-crash2 crash crashn endcard two}"
+cases="${4:-crash2 crash crashn endcard two beam fallen}"
 cd "$repo" || exit 2
 sha="$(git rev-parse --short=9 "$sha")" || exit 2
 mkdir -p "$work/copysmoke-$sha" || exit 2
@@ -59,14 +59,14 @@ one() {   # $1 = case
   local c="$1" log="$S/logs/$1.log"
   export ORB_RUN_DATA="$S/data/$c"
   if [ -n "$game" ] && [ "$c" != endcard ]; then
-    bash tools/godot-run.sh --class short --time-limit 900 --program "$game" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
+    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --program "$game" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   else
-    bash tools/godot-run.sh --class short --time-limit 900 --path "$tree" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
+    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --path "$tree" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   fi
   local code=$? errs
   errs=$(grep -cE "SCRIPT ERROR|Parse Error" "$log")
   say "== $c exit=$code script_errors=$errs $(date +%H:%M)"
-  grep -E "^Q (hit|saved|join |SMOKE|FAIL|switch|setup pace|crash [a-z]+ sim_pace|refused|result|partner)" "$log" | tee -a "$V"
+  grep -E "^Q (page|beam|send|release|hit|saved|join |SMOKE|FAIL|switch|setup pace|crash [a-z]+ sim_pace|refused|result|partner)" "$log" | tee -a "$V"
 }
 
 for c in $cases; do
@@ -80,13 +80,14 @@ L="$S/logs"
 meetings() {   # $1 = log: prints "<meetings> <most events in one meeting>"
   grep '^Q hit ' "$1" | awk '{for(i=1;i<=NF;i++){split($i,kv,"=");v[kv[1]]=kv[2]} k=v["body"] ":" v["building"]; if(!(k in last) || v["tick"]-last[k]>30){n++; run[k]=0} run[k]++; if(run[k]>m) m=run[k]; last[k]=v["tick"]} END{print n+0, m+0}'
 }
-for c in crash2 crash crashn; do
+for c in crash2 smash crash crashn; do
   [ -f "$L/$c.log" ] || continue
   set -- $(meetings "$L/$c.log")
   say "meetings $c: $1 (the most events in one meeting: $2)$([ "$2" -ge 10 ] && echo '  <- a body stuck on a face: look at it')"
 done
 two="$(grep -E '^Q SMOKE two ' "$L/crash2.log" 2>/dev/null | tail -1)"
-if [ -z "$two" ]; then say "VERDICT two players: INVALID (no result line)"
+if [ ! -f "$L/crash2.log" ]; then say "(crash2 was not run)"
+elif [ -z "$two" ]; then say "VERDICT two players: INVALID (no result line)"
 else
   secs=$(echo "$two" | sed -E 's/.* match_s=([0-9]+).*/\1/'); hits=$(echo "$two" | sed -E 's/.* building_hits=([0-9]+).*/\1/'); ph=$(echo "$two" | sed -E 's/.* player_hits=([0-9]+).*/\1/')
   if [ "$secs" -lt 240 ]; then say "VERDICT two players: INVALID (the run ended at ${secs}s of match, short of 4:00)"
@@ -107,8 +108,22 @@ else
   elif [ "${pl:-0}" -eq 0 ]; then say "VERDICT smash: NOT SEEN (none planned in this run: run crash again)"
   else say "VERDICT smash: FAIL ($pl planned, none arrived)"; fi
 fi
+# the house-sending player: how many of the planned smashes reached their building (a reading beside the pass line of one)
+aim="$(grep -E '^Q SMOKE aim ' "$L/smash.log" 2>/dev/null | tail -1)"
+if [ -f "$L/smash.log" ]; then
+  if [ -z "$aim" ]; then say "VERDICT house-sending: INVALID (no result line)"
+  else
+    n() { echo "$aim" | grep -oE "\"$1\":[0-9]+" | tail -1 | cut -d: -f2; }
+    rel=$(n released); ss=$(n smash_sends); pl=$(n planned); arr=$(n arrived)
+    said="$(n holds) holds, ${rel:-0} released, ${ss:-0} of those sends planned a building smash; ${arr:-0} of ${pl:-0} planned smashes arrived"
+    if [ "${rel:-0}" -lt 10 ]; then say "VERDICT house-sending: INVALID (under 10 releases: $said)"
+    elif [ "${pl:-0}" -eq 0 ]; then say "VERDICT house-sending: NOT SEEN (none planned: $said)"
+    elif [ "${arr:-0}" -eq 0 ]; then say "VERDICT house-sending: FAIL ($said)"
+    else say "VERDICT house-sending: PASS ($said)"; fi
+  fi
+fi
 # one contact is one meeting (EP, 22 December; GB-034): no body meets the same face of a building on two ticks in a row
-for c in crash2 crash crashn; do
+for c in crash2 smash crash crashn; do
   [ -f "$L/$c.log" ] || continue
   t=$(grep -E '^Q SMOKE ' "$L/$c.log" | tail -1 | grep -oE 'same_face_twice=[0-9]+' | cut -d= -f2)
   if [ -z "$t" ]; then say "VERDICT one contact one meeting ($c): INVALID (no result line)"

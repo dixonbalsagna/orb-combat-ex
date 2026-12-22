@@ -1,0 +1,60 @@
+# copy smoke, commit 03c08c13e, 2026-12-22 04:47, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-03c08c13-lan-horde.zip
+zip sha256 matches
+== crashn exit=0 script_errors=0 04:53
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q setup pace now ''
+Q page loading screens=1 went_back=0 steps=[0.18, 0.28, 0.38, 0.54, 0.75, 0.96] b_pressed_at=0.96 back_offered=false menu_open_after=false
+Q crash normal sim_pace='' want='' ai_level=medium
+Q hit seed=7433503 tick=337 match_s=5.6 kind=punch who=pack body=5 building=414 side= spd=1183 out=0
+Q hit seed=7433503 tick=3826 match_s=63.8 kind=bounce who=pack body=5 building=93 side=front spd=613 out=396
+Q hit seed=7433503 tick=6046 match_s=100.8 kind=bounce who=pack body=5 building=93 side=front spd=123 out=79
+Q hit seed=7433503 tick=6054 match_s=100.9 kind=bounce who=pack body=5 building=93 side=front spd=226 out=146
+Q hit seed=7433503 tick=6089 match_s=101.5 kind=bounce who=pack body=5 building=93 side=front spd=189 out=120
+Q hit seed=7433503 tick=6197 match_s=103.3 kind=bounce who=pack body=2 building=94 side=back spd=643 out=387
+Q hit seed=7433503 tick=6393 match_s=106.6 kind=bounce who=pack body=5 building=93 side=front spd=118 out=75
+Q hit seed=7433503 tick=6626 match_s=110.5 kind=bounce who=pack body=3 building=93 side=front spd=850 out=519
+Q hit seed=7433503 tick=6661 match_s=111.0 kind=bounce who=pack body=5 building=93 side=front spd=227 out=139
+Q hit seed=7433503 tick=6686 match_s=111.5 kind=bounce who=pack body=2 building=93 side=front spd=270 out=163
+Q hit seed=7433503 tick=6692 match_s=111.6 kind=bounce who=pack body=2 building=93 side=front spd=270 out=163
+Q hit seed=7433503 tick=6842 match_s=114.1 kind=glance who=pack body=5 building=93 side=front spd=297 out=204
+Q hit seed=7433503 tick=6972 match_s=116.2 kind=through who=pack body=5 building=94 side=back spd=747 out=109
+Q hit seed=7433503 tick=9811 match_s=163.5 kind=punch who=pack body=5 building=405 side= spd=1038 out=0
+Q hit seed=7433503 tick=10356 match_s=172.6 kind=punch who=pack body=6 building=403 side= spd=1003 out=0
+Q hit seed=7433503 tick=10525 match_s=175.4 kind=bounce who=pack body=3 building=403 side=end spd=643 out=387
+Q hit seed=7433503 tick=11265 match_s=187.8 kind=punch who=pack body=5 building=402 side= spd=1221 out=0
+Q hit seed=7433503 tick=11766 match_s=196.1 kind=bounce who=pack body=5 building=403 side=end spd=260 out=163
+Q hit seed=7433503 tick=12549 match_s=209.2 kind=bounce who=pack body=5 building=93 side=end spd=616 out=370
+Q hit seed=7433503 tick=12741 match_s=212.4 kind=bounce who=pack body=3 building=403 side=end spd=643 out=387
+Q hit seed=7433503 tick=12748 match_s=212.5 kind=bounce who=pack body=3 building=403 side=end spd=270 out=163
+Q hit seed=7433503 tick=12853 match_s=214.2 kind=collapse who=pack body=5 building=402 side= spd=1159 out=0
+Q hit seed=7433503 tick=13202 match_s=220.1 kind=collapse who=pack body=5 building=403 side= spd=1090 out=0
+Q hit seed=7433503 tick=13677 match_s=228.0 kind=bounce who=pack body=5 building=407 side=end spd=287 out=184
+Q hit seed=7433503 tick=13703 match_s=228.4 kind=bounce who=pack body=5 building=407 side=end spd=144 out=92
+Q hit seed=7433503 tick=13704 match_s=228.4 kind=glance who=pack body=5 building=407 side=end spd=210 out=142
+Q hit seed=7433503 tick=13728 match_s=228.8 kind=bounce who=pack body=5 building=407 side=end spd=124 out=79
+Q hit seed=7433503 tick=14158 match_s=236.0 kind=bounce who=pack body=4 building=415 side=end spd=643 out=387
+Q hit seed=7433503 tick=14219 match_s=237.0 kind=bounce who=pack body=5 building=418 side=end spd=803 out=504
+Q hit seed=7433503 tick=14222 match_s=237.1 kind=bounce who=pack body=5 building=415 side=end spd=521 out=335
+Q hit seed=7433503 tick=14226 match_s=237.1 kind=glance who=pack body=5 building=418 side=end spd=378 out=251
+Q hit seed=7433503 tick=14233 match_s=237.2 kind=glance who=pack body=5 building=415 side=end spd=351 out=241
+Q hit seed=7433503 tick=14242 match_s=237.4 kind=glance who=pack body=5 building=418 side=end spd=187 out=126
+Q hit seed=7433503 tick=14263 match_s=237.7 kind=glance who=pack body=5 building=415 side=end spd=115 out=77
+Q hit seed=7433503 tick=14286 match_s=238.1 kind=glance who=pack body=5 building=418 side=end spd=144 out=96
+Q hit seed=7433503 tick=14311 match_s=238.5 kind=glance who=pack body=5 building=415 side=end spd=170 out=113
+Q hit seed=7433503 tick=14459 match_s=241.0 kind=through who=pack body=2 building=415 side=end spd=818 out=609
+Q hit seed=7433503 tick=14515 match_s=241.9 kind=bounce who=pack body=5 building=412 side=end spd=250 out=158
+Q hit seed=7433503 tick=14631 match_s=243.9 kind=punch who=pack body=5 building=418 side= spd=1393 out=0
+Q hit seed=7433503 tick=15290 match_s=254.8 kind=glance who=pack body=5 building=412 side=end spd=851 out=594
+Q page mounds normal fallen=4 front_rows=1 with_mound=0 [94 row=1 rise=-4.25; 402 row=2 rise=-3.42; 403 row=2 rise=1.86; 415 row=2 rise=-4.88]
+Q result normal how=cap T=270.3 ticks=16218 wave=3 felled=118 horde_t=270.3 over=0 hp=[1356.0, 1600.0] downs=[0, 0] head='' line=''
+Q page run normal pace='' windups_a_minute=69.3 waves_set=4 end_s=270 how=cap map_play=15463 map_off=353
+Q SMOKE normal match_s=270 how=cap wave=3 building_hits=40 player_hits=0 same_face_twice=1 by_kind={"bounce/pack":22,"collapse/pack":2,"glance/pack":9,"punch/pack":5,"through/pack":2} other={"floor_hit":11} first_hit_s=6 smash={"arrived":1,"missed":0,"other_building":0,"planned":1} health_lost=244 hp_left=1356 a_minute=54 downs=0
+Q saved 'Report saved: solo-03c08c1-main-20261222-045320-save.json'
+meetings crashn: 30 (the most events in one meeting: 4)
+(crash2 was not run)
+(crash was not run)
+VERDICT one contact one meeting (crashn): FAIL (1 times a body met the same face on the next tick)
+# ended 04:53
