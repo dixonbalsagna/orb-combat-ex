@@ -10,7 +10,10 @@ extends SceneTree
 
 const MIN_TICKS: int = 18000
 const BACKSTOP: int = 43200
-const NEEDED: Array = ["juggle", "charge to full", "beam", "slam", "building hit", "crater"]
+const NEEDED: Array = ["juggle", "charge to full", "beam", "slam", "building damaged in stages", "building felled", "crater"]
+## Its own item (Legal RL-471): a body sent into a building (building_hit). It is read and printed, and its absence is named, but it never makes the span incomplete: with the Pile-On sends the planned smash is air-braked and
+## the body does not reach the building (Tools' finding of 2026-12-21, for Encounter), so waiting for it would run every span to the backstop. A building damaged in stages and felled by a beam, a blow or a slam is the building moment.
+const OWN_ITEM: String = "building hit"
 const KINDS: Array = ["fodder", "bruiser", "speedster"]
 
 
@@ -45,6 +48,10 @@ static func note(events: Array, tick: int, seen: Dictionary) -> void:
 			m.append("beam")
 		elif type == "building_hit":
 			m.append("building hit")
+		elif type == "building_stage":
+			m.append("building damaged in stages")
+		elif type == "building_fall":
+			m.append("building felled")
 		elif type == "crater":
 			m.append("crater")
 		for k in m:
@@ -124,6 +131,7 @@ static func lines(r: Dictionary, sp: Dictionary) -> Array:
 	var out: Array = ["span: from the first frame; ticks 0 to %d of the match's %d (at least %d after the card closed, then until every moment below was seen, at the latest the backstop at %d)" % [int(sp.end), int(r.ticks), MIN_TICKS, BACKSTOP]]
 	for n in NEEDED:
 		out.append("  %s: %s" % [n, ("first at tick %d" % int(r.seen[n])) if r.seen.has(n) else "NOT SEEN"])
+	out.append("  a body sent into a building (its own item, RL-471): %s" % (("first at tick %d" % int(r.seen[OWN_ITEM])) if r.seen.has(OWN_ITEM) else "NOT SEEN (a named finding, not a missing moment: the planned smash is air-braked in the Pile-On sends)"))
 	for k in KINDS:
 		var a: String = ("arrived at tick %d" % int(r.seen["arrived:" + k])) if r.seen.has("arrived:" + k) else "never arrived"
 		var b: String = (", first broke at tick %d" % int(r.seen["broken:" + k])) if r.seen.has("broken:" + k) else (", never broke" if r.seen.has("arrived:" + k) else "")
@@ -176,9 +184,9 @@ func _self_test() -> int:
 	note([{"type": "cue", "kind": "horde_arrive", "text": "fodder", "source": ""}, {"type": "cue", "kind": "horde_arrive", "text": "bruiser", "source": ""},
 		{"type": "cue", "kind": "horde_break", "text": "heavy", "source": "fodder"}, {"type": "cue", "kind": "juggle_send", "text": "1"}, {"type": "cue", "kind": "juggle_send", "text": "2"},
 		{"type": "cue", "kind": "horde_slam", "text": "", "source": "B"}, {"type": "cue", "kind": "horde_charge", "text": "start", "source": "B"}, {"type": "cue", "kind": "horde_charge", "text": "release", "source": "2"},
-		{"type": "cue", "kind": "horde_charge", "text": "release", "source": "3"}, {"type": "cue", "kind": "beam_fire"}, {"type": "building_hit"}, {"type": "crater"}, {"type": "shake"}], 100, seen)
+		{"type": "cue", "kind": "horde_charge", "text": "release", "source": "3"}, {"type": "cue", "kind": "beam_fire"}, {"type": "building_hit"}, {"type": "building_stage"}, {"type": "building_fall"}, {"type": "crater"}, {"type": "shake"}], 100, seen)
 	checks += 1
-	var want: Array = ["juggle", "broken:fodder", "caught", "slam", "charge to full", "beam", "building hit", "crater", "arrived:fodder", "arrived:bruiser"]
+	var want: Array = ["juggle", "broken:fodder", "caught", "slam", "charge to full", "beam", "building hit", "building damaged in stages", "building felled", "crater", "arrived:fodder", "arrived:bruiser"]
 	if seen.size() != want.size() or not want.all(func(w): return seen.has(w) and int(seen[w]) == 100):
 		fails += 1
 		print("FAIL the events name the moments and the kinds (%s)" % str(seen.keys()))
@@ -194,9 +202,9 @@ func _self_test() -> int:
 		fails += 1
 		print("FAIL the break's own send, a charge's start and a charge below full name no moment (%s)" % str(none.keys()))
 	# the span
-	var full: Dictionary = {"juggle": 900, "charge to full": 2000, "beam": 700, "slam": 30000, "building hit": 5000, "crater": 400, "arrived:fodder": 10, "broken:fodder": 900, "arrived:bruiser": 3000, "broken:bruiser": 31000}
+	var full: Dictionary = {"juggle": 900, "charge to full": 2000, "beam": 700, "slam": 30000, "building hit": 5000, "building damaged in stages": 600, "building felled": 700, "crater": 400, "arrived:fodder": 10, "broken:fodder": 900, "arrived:bruiser": 3000, "broken:bruiser": 31000}
 	var a: Dictionary = span(full, 43200)
-	var b: Dictionary = span({"juggle": 900, "charge to full": 2000, "beam": 700, "slam": 1000, "building hit": 5000, "crater": 400}, 43200)
+	var b: Dictionary = span({"juggle": 900, "charge to full": 2000, "beam": 700, "slam": 1000, "building damaged in stages": 600, "building felled": 700, "crater": 400}, 43200)
 	var c: Dictionary = span({"juggle": 900, "beam": 700, "arrived:fodder": 10, "broken:fodder": 900, "arrived:speedster": 40000}, 43200)
 	var d: Dictionary = span(full, 12000)
 	checks += 4
@@ -206,7 +214,7 @@ func _self_test() -> int:
 	if not (int(b.end) == 18000 and bool(b.complete)):
 		fails += 1
 		print("FAIL the span runs at least five minutes of play (%s)" % str(b))
-	if bool(c.complete) or not ("charge to full" in c.missing and "slam" in c.missing and c.missing.size() == 5):
+	if bool(c.complete) or not ("charge to full" in c.missing and "slam" in c.missing and c.missing.size() == 6):
 		fails += 1
 		print("FAIL a moment never seen, and a kind that arrived and never broke, are findings (%s)" % str(c))
 	if bool(d.complete):
