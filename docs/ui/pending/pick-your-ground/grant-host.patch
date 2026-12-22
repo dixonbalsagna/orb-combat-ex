@@ -1,0 +1,65 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index 9eeef30e..e310e759 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -794,6 +794,9 @@ func _matchInfo() -> Dictionary:
+ 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
+ 	if gameHost.setup_used.has("pace"):
+ 		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
++	var kind = gameHost.get("start_kind")
++	if kind is String and kind != "":
++		info["start"] = kind   # ... and the kind of ground the host picked (docs/ui/pick-your-ground.md section 3)
+ 	return info
+ 
+ 
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 304eafa7..06855814 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -227,6 +227,7 @@ func _ready() -> void:
+ 	ui_hud.loading_back_requested.connect(_on_loading_back)
+ 	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
+ 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
++	ui_hud.planet_fn = _planet_played   # which planet the menu's choices make, for "Where the fight starts" (docs/ui/pick-your-ground.md)
+ 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
+ 	ui_hud.option_changed.connect(_on_option_changed)
+ 	# The hub's defaults go into the HUD first (its legend and prompts show the layouts in use) ...
+@@ -647,6 +648,18 @@ func planet_part(cfg: Dictionary) -> Dictionary:
+ 	return out
+ 
+ 
++## A picked ring does not play on the tile ground yet: it drops setup.arena (RenderTileGround.setup_of), and with the arena kept the match gets no field line (sim/world/planet_world.gd _begin). True once it does.
++const PICKED_RING_ON_TILES := false
++
++
++## The planet as a match of these choices plays it (the tile ground sets its own generator), so what World reads is what is played. {} where a pick would not reach the match: the menu offers none.
++func _planet_played(cfg: Dictionary) -> Dictionary:
++	var out: Dictionary = planet_part(cfg)
++	if out.is_empty() or not RenderTileGround.on:
++		return out
++	return RenderTileGround.setup_of(out) if PICKED_RING_ON_TILES else {}
++
++
+ ## The choices changed (or the menu opened): the planet they name is made ahead, from now, while the player decides.
+ func _on_menu_changed(cfg: Dictionary) -> void:
+ 	host.prefetch(planet_part(cfg))
+@@ -1667,6 +1680,7 @@ func lan_match(cfg: Dictionary) -> Dictionary:
+ 	if cfg.has("waves"):
+ 		_waves = int(cfg["waves"])
+ 	_pace = str(cfg.get("pace", ""))
++	host.start_kind = str(cfg.get("start_kind", ""))   # what the host picked, for the joining PC's card ("" with no pick)
+ 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
+ 	su["intro"] = false
+ 	su["aiLevel"] = _ai_level
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index f947cab5..bcd5e053 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -51,6 +51,7 @@ var _prev := PackedFloat64Array()
+ var _cur := PackedFloat64Array()
+ var _skip_intro: int = 0        # skip_intro(): 0 not asked, 1 for the next pre-clock tick, 2 until the intro ends
+ var recorder := MatchRecorder.new()   # the match as a replay, for the report and "Save this match" on a desktop build (render/core/match_recorder.gd): reads only
++var start_kind: String = ""   # the kind of ground the hosting player picked (the menu's word, not a match input: the match reads setup.arena)
+ var setup_used: Dictionary = {} # the whole setup the last match started from (the hub's keys, then the caller's): a match input like the seed, so a reference sim or a replay starts from the same one
+ var _intro_mem: Dictionary = {} # the session's intro memory: a pair of roster ids -> {seed, n, avoid} (intro_record). Never saved, and never in the sim
+ const INTRO_AVOID: int = 5      # Narrative's rule: the last five scenarios a pair opened with
