@@ -1,0 +1,108 @@
+net-launch: readings (Camera, 22 December 2026). Reduce flashing on.
+jolt = the hardest change in one tick of the picture's step, in screen widths. An ordinary send in the open reads about 0.006.
+
+1. Staged sends in a duel, 2d8cf615f in Orb's state with building-meet, the switch off (before) and on (after); 'meet' beside a building, 'open' with the meeting off
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  the body's PC    meet: before jolt 0.249 at 1 zoom 0.0010 pace 10.77 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0010 pace 5.35 body off 0 you off 0
+through, faster  the body's PC    open: before jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0003 pace 5.38 body off 0 you off 0
+through, faster  the sender's PC  meet: before jolt 0.074 at 4 zoom 0.0102 pace 4.77 body off 249 you off 0 | after jolt 0.035 at 13 zoom 0.0041 pace 1.81 body off 248 you off 0
+through, faster  the sender's PC  open: before jolt 0.074 at 4 zoom 0.0039 pace 4.77 body off 249 you off 0 | after jolt 0.039 at 12 zoom 0.0054 pace 1.81 body off 248 you off 0
+through, faster  the body         meet: before jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0
+through, faster  the body         open: before jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0
+through, faster  the sender       meet: before jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0 | after jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0
+through, faster  the sender       open: before jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 | after jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  the body's PC    meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the body's PC    open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+through a house  the sender's PC  meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the sender's PC  open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+through a house  the body         meet: before jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 | after jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0
+through a house  the body         open: before jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0 | after jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0
+through a house  the sender       meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the sender       open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce, fast     the body's PC    meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the body's PC    open: before jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 | after jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0
+bounce, fast     the sender's PC  meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the sender's PC  open: before jolt 0.014 at 60 zoom 0.0105 pace 2.67 body off 205 you off 0 | after jolt 0.008 at 62 zoom 0.0105 pace 2.37 body off 205 you off 0
+bounce, fast     the body         meet: before jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 | after jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0
+bounce, fast     the body         open: before jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 | after jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0
+bounce, fast     the sender       meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the sender       open: before jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 | after jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+embed            the body's PC    meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the body's PC    open: before jolt 0.012 at 109 zoom 0.0038 pace 2.37 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0038 pace 2.42 body off 0 you off 0
+embed            the sender's PC  meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the sender's PC  open: before jolt 0.014 at 107 zoom 0.0038 pace 2.16 body off 149 you off 0 | after jolt 0.006 at 108 zoom 0.0038 pace 1.85 body off 148 you off 0
+embed            the body         meet: before jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0 | after jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0
+embed            the body         open: before jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0
+embed            the sender       meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the sender       open: before jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             the body's PC    meet: before jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 | after jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0
+roof             the body's PC    open: before jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 | after jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0
+roof             the sender's PC  meet: before jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 | after jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0
+roof             the sender's PC  open: before jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 | after jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0
+roof             the body         meet: before jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 | after jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0
+roof             the body         open: before jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 | after jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0
+roof             the sender       meet: before jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 | after jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0
+roof             the sender       open: before jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 | after jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0
+
+2. The same and a minute of Pile-On, the new main 9c82b0495 in Orb's state, with building-meet
+  site house1/0.45: planet 11 touch 2 building 3190, 274 high, 234 wide on the line
+through, faster  the body's PC    meet: before jolt 0.249 at 1 zoom 0.0010 pace 10.77 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0010 pace 5.35 body off 0 you off 0
+through, faster  the body's PC    open: before jolt 0.249 at 1 zoom 0.0003 pace 10.77 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0003 pace 5.38 body off 0 you off 0
+through, faster  the sender's PC  meet: before jolt 0.074 at 4 zoom 0.0102 pace 4.77 body off 249 you off 0 | after jolt 0.035 at 13 zoom 0.0041 pace 1.81 body off 248 you off 0
+through, faster  the sender's PC  open: before jolt 0.074 at 4 zoom 0.0039 pace 4.77 body off 249 you off 0 | after jolt 0.039 at 12 zoom 0.0054 pace 1.81 body off 248 you off 0
+through, faster  the body         meet: before jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0020 pace 5.35 body off 0 you off 0
+through, faster  the body         open: before jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0 | after jolt 0.022 at 5 zoom 0.0020 pace 5.38 body off 0 you off 0
+through, faster  the sender       meet: before jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0 | after jolt 0.025 at 12 zoom 0.0078 pace 2.94 body off 0 you off 0
+through, faster  the sender       open: before jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0 | after jolt 0.036 at 25 zoom 0.0074 pace 4.89 body off 0 you off 0
+  site house0/0.45: planet 7 touch 1 building 2628, 511 high, 246 wide on the line
+through a house  the body's PC    meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the body's PC    open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+through a house  the sender's PC  meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the sender's PC  open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+through a house  the body         meet: before jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0 | after jolt 0.006 at 26 zoom 0.0055 pace 1.57 body off 0 you off 0
+through a house  the body         open: before jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0 | after jolt 0.006 at 62 zoom 0.0058 pace 1.57 body off 0 you off 0
+through a house  the sender       meet: before jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0 | after jolt 0.007 at 38 zoom 0.0055 pace 1.52 body off 0 you off 0
+through a house  the sender       open: before jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0 | after jolt 0.008 at 35 zoom 0.0058 pace 1.51 body off 0 you off 0
+  site tall0/0.20: planet 3 touch 1 building 1518, 1622 high, 438 wide on the line
+bounce, fast     the body's PC    meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the body's PC    open: before jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0 | after jolt 0.009 at 113 zoom 0.0081 pace 2.88 body off 0 you off 0
+bounce, fast     the sender's PC  meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the sender's PC  open: before jolt 0.014 at 60 zoom 0.0105 pace 2.67 body off 205 you off 0 | after jolt 0.008 at 62 zoom 0.0105 pace 2.37 body off 205 you off 0
+bounce, fast     the body         meet: before jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0 | after jolt 0.007 at 25 zoom 0.0109 pace 1.23 body off 0 you off 0
+bounce, fast     the body         open: before jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0 | after jolt 0.006 at 64 zoom 0.0105 pace 2.21 body off 0 you off 0
+bounce, fast     the sender       meet: before jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0 | after jolt 0.007 at 23 zoom 0.0097 pace 1.19 body off 0 you off 0
+bounce, fast     the sender       open: before jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0 | after jolt 0.006 at 107 zoom 0.0105 pace 1.52 body off 0 you off 0
+  site low0/0.40: planet 13 touch 1 building 1027, 740 high, 521 wide on the line
+embed            the body's PC    meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the body's PC    open: before jolt 0.012 at 109 zoom 0.0038 pace 2.37 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0038 pace 2.42 body off 0 you off 0
+embed            the sender's PC  meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the sender's PC  open: before jolt 0.014 at 107 zoom 0.0038 pace 2.16 body off 149 you off 0 | after jolt 0.006 at 108 zoom 0.0038 pace 1.85 body off 148 you off 0
+embed            the body         meet: before jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0 | after jolt 0.006 at 156 zoom 0.0044 pace 1.20 body off 0 you off 0
+embed            the body         open: before jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0039 pace 1.70 body off 0 you off 0
+embed            the sender       meet: before jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0 | after jolt 0.007 at 46 zoom 0.0040 pace 1.17 body off 0 you off 0
+embed            the sender       open: before jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0 | after jolt 0.006 at 113 zoom 0.0038 pace 1.47 body off 0 you off 0
+  site low0/0.95: planet 3 touch 2 building 2829, 1191 high, 384 wide on the line
+roof             the body's PC    meet: before jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 | after jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0
+roof             the body's PC    open: before jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0 | after jolt 0.010 at 131 zoom 0.0058 pace 2.59 body off 0 you off 0
+roof             the sender's PC  meet: before jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 | after jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0
+roof             the sender's PC  open: before jolt 0.035 at 64 zoom 0.0058 pace 3.68 body off 201 you off 0 | after jolt 0.032 at 64 zoom 0.0058 pace 3.72 body off 200 you off 0
+roof             the body         meet: before jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 | after jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0
+roof             the body         open: before jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0 | after jolt 0.030 at 64 zoom 0.0058 pace 3.57 body off 0 you off 0
+roof             the sender       meet: before jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 | after jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0
+roof             the sender       open: before jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0 | after jolt 0.035 at 64 zoom 0.0058 pace 3.92 body off 0 you off 0
+pile-on, seat 0's own PC: 3600 ticks, the picture differs on 0; hardest change before 0.0492, after 0.0492
+pile-on, seat 1's own PC: 3600 ticks, the picture differs on 0; hardest change before 0.0656, after 0.0656
+
+3. The capture pair: player two sent at 4,200, on player two's PC, frame 31 on (the send is at tick 150)
+00:32 export bmN: exit 0 tmpproject:0
+00:34 capture before 960x540 exit 0: s1 nm_before_960 (reduced) 240 960x540 1.5 0 1.5 0.5 1/3 0 PASS | s2 nm_before_960 (reduced) 240 480x270 1.5 0 1.5 0.5 1/3 0 PASS
+00:36 capture after 960x540 exit 0: s1 nm_after_960 (reduced) 240 960x540 1.5 0 1.5 0.5 0/3 0 PASS | s2 nm_after_960 (reduced) 240 480x270 1.5 0 1.5 0.5 0/3 0 PASS
+00:36 side-by-side 960x540 exit 0
+00:39 capture before 1024x768 exit 0: s1 nm_before_1024 (reduced) 240 1024x768 1.5 0 1.5 0.5 1/3 0 PASS | s2 nm_before_1024 (reduced) 240 512x384 1.5 0 1.5 0.5 1/3 0 PASS
+00:41 capture after 1024x768 exit 0: s1 nm_after_1024 (reduced) 240 1024x768 1.5 0 1.5 0.5 1/3 0 PASS | s2 nm_after_1024 (reduced) 240 512x384 1.5 0 1.5 0.5 1/3 0 PASS
+00:41 side-by-side 1024x768 exit 0
+PAIR DONE 00:41

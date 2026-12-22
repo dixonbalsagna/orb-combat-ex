@@ -10,6 +10,7 @@ extends RefCounted
 const DT: float = 1.0 / 60.0
 
 # --- settings (the player's) ---
+var net_launch_ease: bool = true     # a network match: a launch's shot and the picture's hand-over to this PC's player move by the ordinary eases (docs/camera/pending/net-launch); false: as before
 var net_seat: int = -1               # a network match (LAN or online): this PC's seat, set by the host (main.lan_start); -1 none. The picture is
                                       # this PC's player's alone, never a split: in a Pile-On the other seat is framed as away, in a duel the far
                                       # player is followed alone (Orb's LAN notes, 2026-12-20: the partner pointers and the map guide)
@@ -5251,6 +5252,8 @@ func _anchor(S: SimState, i: int) -> Vector2:
 		_anchor_hold[i] = solo_pt
 	elif solo_kind == "" and solo_slot == i and solo_w > 0.0 and Vector2(_anchor_hold[i]) != Vector2.ZERO:
 		solo_pt = _anchor_hold[i]
+		if net_launch_ease and net_seat >= 0 and split_wanted:
+			solo_pt = Vector2(vw * 0.5, vh * 0.62).lerp(solo_pt, smoothstep(0.0, 1.0, solo_w))   # (a network match: the pane keeps the screen after the shot, so nothing faded the held anchor out, and it let go in one tick: 0.15 of the width)
 	if e_slot >= 0:
 		if i == e_slot:
 			q = maxf(e, solo_w if solo_slot == i else 0.0)
@@ -8320,6 +8323,9 @@ func _mass_stage(was_cut: bool) -> void:
 	var on_else: bool = mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and _slam_slot < 0 and _ov_kind == "" and (e < 0.001 or (solo_kind == "launch" and solo_w >= 0.999 and e >= 0.999)) and not fold_active
 	var morph: bool = sep > 0.001 and sep < 0.999
 	var on: bool = on_else and not morph
+	# (a network match: this PC's player has the screen from the first tick a split would open (_apply_solo_follow), and the momentum was dropped in
+	# that tick: 0.074 of the width. What the picture is off its aim eases out, as it does in a split on one PC)
+	var on_ease: bool = on_else or (net_launch_ease and net_seat >= 0 and solo_kind == "" and e_slot == net_seat and e >= 0.999 and mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and _slam_slot < 0 and _ov_kind == "" and not fold_active)
 	var easing: Array = _mse.duplicate()
 	_mse = [false, false]
 	for i in range(2):
@@ -8336,7 +8342,7 @@ func _mass_stage(was_cut: bool) -> void:
 		_mav[i] = aim_v
 		var want_v: Vector2 = Vector2(SimWrap.sdx(pp.x, aim.x), aim.y - pp.y)
 		var soft: bool = launch_director and not was_cut and ((_pk_mix <= 0.0 and _pk_phase == "") or _pk_phase == "back") and not reduced_motion and not intro_active and _ov_kind == "" and _slam_slot < 0 and not fold_active and (_speed_body(i) or _soft_settling(i, pp, aim, z))
-		if not soft and not on and on_else and morph and not _own_step(i) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i])):
+		if not soft and not on and on_ease and morph and not _own_step(i) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i])):
 			continue   # (the split started to open or close with the picture off its aim: what it is off eases out)
 		if not soft and (not on or _own_step(i)):
 			# (a building send, its stage's relay and hand-over move by their own eased step)
@@ -8450,7 +8456,10 @@ func _soft_settling(i: int, pp: Vector2, aim: Vector2, z: float) -> bool:
 
 ## Whether pane i's move is a launched body's, fast enough that the follow can't simply stay with him.
 func _speed_body(i: int) -> bool:
-	var f = _sim_f[i]
+	# (one view draws pane 0. On player two's own PC the shot is on fighter 1, so the soft catch worked on the pane nobody sees and the one drawn took
+	# the shot's aim in one tick: 0.17 of the width)
+	var one: bool = net_launch_ease and net_seat >= 0 and sep <= 0.001 and solo_kind == "launch" and solo_slot >= 0 and solo_w >= 0.999
+	var f = _sim_f[solo_slot if one else i]
 	return f != null and (f.state == "launched" or (readable and f.rush != null))
 
 
