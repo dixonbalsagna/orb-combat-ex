@@ -2,7 +2,7 @@
 
 Research, 21 December 2026, for `docs/ep/proposals/planet-and-ground.md` (stream 2). It cuts a patch from our own generated planet, gives it layers, and breaks it, so each kind of ground breaks its own way. Plain JavaScript, run with node, no browser. Nothing here is in the game.
 
-**Start with the pictures:** `img/skid.png` (the trench a skidding body leaves, on eleven grounds), `img/all-kinds.png`, then `img/all-kinds-grey.png` (the same with the colour taken out: if two looked alike there, their shapes would not differ enough). What was learned is in `FINDINGS.md`. When blow order matters and when it doesn't is in `ORDER.md`. Numbers for each of World's 24 materials are in `rules/materials.json`.
+**Start with the pictures:** `img/skid.png` (the trench a skidding body leaves, on eleven grounds), `img/fight.png` (rock and soil from the fight's own camera), `img/all-kinds.png`, then `img/all-kinds-grey.png` (the same with the colour taken out: if two looked alike there, their shapes would not differ enough). What was learned is in `FINDINGS.md`. When blow order matters and when it doesn't is in `ORDER.md`. Numbers for each of World's 24 materials are in `rules/materials.json`.
 
 | Run (from the project folder) | What it does |
 | :--- | :--- |
@@ -14,6 +14,8 @@ Research, 21 December 2026, for `docs/ep/proposals/planet-and-ground.md` (stream
 | `node research/planet-ground/check-scenes.mjs` | the same for slides and rivers |
 | `node research/planet-ground/order.mjs` | thirteen ways of adding up blows, in every order: which ones depend on who came first |
 | `node research/planet-ground/measure.mjs` | bedded rock: ledge width against bed and force, wall, outline, how far edge slabs lean |
+| `node research/planet-ground/fight.mjs [kind ...]` | rock and soil from the fight's own level camera, or any kind named |
+| `node research/planet-ground/reads.mjs` | bedded rock: how far the picture is from what the match could read |
 | `node research/planet-ground/sizes.mjs [kind]` | the hole each kind really leaves, against the size asked and Game Design's |
 | `node research/planet-ground/cost.mjs [kind]` | how many steps one point of ground costs |
 | `node research/planet-ground/precision.mjs [kind]` | how long a big slam's patch takes to work out, and whether rounding changes it |

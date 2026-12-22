@@ -2,7 +2,7 @@
 import { makeWorld, blow } from './lib/world.mjs';
 const BH = 75, med = (a) => { a = a.filter(Number.isFinite).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : NaN; };
 // Game Design 1.4 and 1.5: a full-power hit at tier 4, radius x depth in body heights
-const WANT = { layered: [10.2, 4.3], rock: [10.2, 4.3], 'column warm': [14.6, 3.2], 'column cold': [11, 4.5], sand: [19, 1.6], ice: [14.6, 1.9], 'permafrost cold': [11, 4.5], 'permafrost mild': [14.6, 3.2], 'wet marsh': [11.7, 1.5], 'wet firm': [14.6, 3.2], forest: [14.6, 3.2], volcanic: [11, 4.2], city: [12.4, 4.4] };
+const WANT = { layered: [10.2, 4.3], rock: [10.2, 4.3], 'column warm': [13.2, 3.9], 'column cold': [11, 4.5], sand: [16.8, 2.4], ice: [14.6, 1.9], 'permafrost cold': [11, 4.5], 'permafrost mild': [13.2, 3.9], 'wet marsh': [11.7, 1.5], 'wet firm': [13.2, 3.9], forest: [13.2, 3.9], volcanic: [11, 4.2], city: [12.4, 4.4] };
 const LIST = [['layered', .2, .3], ['rock', .2, .3], ['column warm', .1, .2], ['column cold', .9, .2], ['sand', 0, .05], ['ice', 1, .4], ['permafrost cold', .9, .5], ['permafrost mild', .3, .5], ['wet marsh', .1, .95], ['wet firm', .1, .3], ['forest', .2, .6], ['volcanic', 0, .3], ['city', .1, .4]], only = process.argv.slice(2);
 const rows = [['kind', 'blow', 'asked R x D', 'left R x D', 'against soil', 'wall', 'raised edge', 'Game Design wants (tier 4 full)']];
 for (const [name, cold, wet] of LIST) { if (only.length && !only.includes(name.split(' ')[0])) continue; const K = await import(`./kinds/${name.split(' ')[0]}.mjs`);

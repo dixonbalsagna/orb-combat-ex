@@ -5,7 +5,7 @@ import { h1, h2, h3, clamp, smooth, mix, noise2, bowl, inBlow, looseOf, scrapeOf
 import { MAT } from '../lib/names.mjs';
 import * as rock from './layered.mjs';
 export const P = JSON.parse(fs.readFileSync(new URL('../rules/column.json', import.meta.url), 'utf8'));
-export const steep = 1.15, rim = P.rim;
+export const steep = 1.15, rim = P.rim, hole = (climate) => ((climate.cold ?? 0) >= P.coldFrom ? null : P.hole);   // thawed soil's hole is a little narrower and deeper than the blow asks; frozen soil's is not
 // Thawed soil slumps wider than the blow, so its raised edge stands at the slump's own lip.
 const wide = (W, b, f, u, v) => f.q / P.widen * (1 + P.ragged * noise2(u - b.n * 311, v, b.R * P.raggedScale, W.seed + 407));
 export const rimQ = (W, b, f, u, v) => (frozen(W) ? f.q : wide(W, b, f, u, v));
@@ -56,17 +56,23 @@ function own(W, b) {
   let lip = 1e9; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; lip = Math.min(lip, W.H0(b.u + Math.cos(a) * b.R * P.widen, b.v + Math.sin(a) * b.R * P.widen)); }
   return Math.min(W.H0(b.u, b.v) - P.table, lip - 22);
 }
-// Warm: the soil's own cut is wider, and comes down in steps. A step is a floor of the cut, so more cut can only mean lower ground.
+// Warm: a short steep edge under the turf, then fallen soil running down to the floor (Art's finding: from the fight's level camera a smooth soil slope reads as stripes, not as a hole).
+// Every blow asks for its own edge and the deepest wins; the floor is the sum of the cuts. Both only grow with more blows, whatever their order.
+// An edge taller than a fighter can step up (stepMost) breaks in two, with a strip of turf slipped half way down between. Sizes: docs/design/ground-that-breaks.md 1.4.
 function warmSoil(W, H, T, u, v) {
-  let c = 0; for (const b of W.records) { const f = W.inBlow(b, u, v), q = wide(W, b, f, u, v); if (q < 1) c += b.D * 1.25 * f.k * bowl(q, 0.9); }
+  let c = 0, own = 0, turfed = 0; for (const b of W.records) {
+    const f = W.inBlow(b, u, v), q = wide(W, b, f, u, v); if (q >= 1) continue; const D = b.D * 1.25 * f.k; c += D * bowl(q, 0.9);
+    const S = Math.min(D * P.scarp, P.scarpMost, T * 0.92), x = (0.97 - Math.max(0, P.bite * noise2(u - b.n * 97, v + b.n * 61, b.R * 0.16 + 20, W.seed + 425)) - q) * b.R * P.widen; if (x <= 0) continue;   // x: how far inside the torn lip, in units
+    const flat = S > P.stepMost ? P.flat * clamp(0.75 + 1.1 * noise2(u + b.n * 53, v, b.R * 0.42, W.seed + 427), 0, 1.5) : 0, S1 = flat > 6 ? S / 2 : S, y = x - (flat > 6 ? flat : 0), run = Math.max(0, y - S / P.lean), G = Math.max(1, D - S);
+    const d = (y <= 0 || flat > 6 ? Math.min(S1, x * P.lean) : Math.min(S, x * P.lean)) + (y > 0 ? (flat > 6 ? Math.min(S - S1, y * P.lean) : 0) + G * (1 - Math.exp(-run * P.fan / G)) + S * 0.16 * (0.5 + 0.5 * noise2(u, v, 24 + S * 0.35, W.seed + 429)) * clamp(run / 40, 0, 1) : 0);
+    if (d > own) { own = d; turfed = y <= 0 && d >= S1 * 0.98 ? 1 : 0; }
+  }
   if (c <= 0) return clods(W, H, u, v);
-  if (c < 2) return { h: H, mat: MAT.turf, crack: 0 };
-  const S = T * P.step, x = c / S + 0.35 * noise2(u, v, 130, W.seed + 409), i = Math.floor(x), f = x - i, down = Math.max(0, i + smooth(clamp((f - (1 - P.riser)) / P.riser, 0, 1))) * S;   // flat tread, then a steep riser
-  const h = H - Math.min(down, c * 1.6 + 4);
-  if (h <= H - T) return { gone: true };
-  const tread = f < 1 - P.riser, k = Math.max(0, i), near = W.near(u, v);
-  if (scrapeOf(near.b, near, W.seed)) return { h, mat: [172, 128, 84], crack: 0 };
-  return { h, mat: tread && k < 3 && noise2(u, v, 95, W.seed + 411 + k) > 0.45 * k - 1 ? (k ? [84, 108, 58] : MAT.turf) : null, crack: 0 };
+  const down = Math.max(own, own > 0 ? c : 0); if (down <= 0) return { h: H, mat: MAT.turf, crack: 0 };
+  const h = H - down; if (h <= H - T) return { gone: true };
+  const near = W.near(u, v); if (scrapeOf(near.b, near, W.seed)) return { h, mat: [172, 128, 84], crack: 0 };
+  if (turfed && own >= c) return { h, mat: MAT.turf, crack: 0 };
+  const g = noise2(u, v, 52, W.seed + 411); return { h, mat: g > 0.66 ? [84, 108, 58] : g > 0.3 ? MAT.soil : MAT.subsoil, crack: 0 };                          // fallen soil: brown, with torn sods in it
 }
 // The raised edge of thawed soil: turf torn into clods and rolled back, brown side up on some of them, with gaps between. On a skid's heap it is mostly bare earth.
 function clods(W, H, u, v) {

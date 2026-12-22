@@ -2,7 +2,7 @@
 
 Research, 21 December 2026. Stream 2 of `docs/ep/proposals/planet-and-ground.md`. Everything here runs on patches cut from our own generated planet (seed 7). Nothing is in the game.
 
-**See first:** `img/skid.png` (one skid, eleven grounds), `img/all-kinds.png`, then `img/climate.png`.
+**See first:** `img/skid.png` (one skid, eleven grounds), `img/all-kinds.png`, `img/climate.png`, then `img/fight.png` (rock and soil from the fight's own level camera).
 
 ## In short
 
@@ -27,7 +27,7 @@ The best rules are one small fact about the real material. For bedded rock it is
 | :--- | :--- | :--- | :--- |
 | **Bedded rock** (`layered`) | a block goes when the blow passes its middle | ledges, a squared outline, tipped slabs round the edge | stepped walls, slabs at both sides, a heap of blocks |
 | **Bare rock** (`rock`) | the blow makes its own star of a few long cracks; shells peel off between them | a many-cornered hole with curved sheets, a small crushed pit | a split groove, big slabs tipped out, long cracks ahead of the stop |
-| **Soil** (`column`, warm) | it slumps wider than the blow, in steps | turfed steps, clods at the edge, rock below if the blow gets that far | a furrow with clods; the weakest of the eleven |
+| **Soil** (`column`, warm) | one torn edge under the turf, then fallen soil at 25° | a steep brown bank, a strip of slipped turf half way down the tall ones, clods at the edge, rock below if the blow gets that far | a furrow with torn banks and clods |
 | **Frozen soil** (`column`, cold) | whole plates stand, tip or go | paving-like plates with ice in their sides | a groove through broken plates |
 | **Permafrost** (`permafrost`) | ice-edged plates 150 units wide belong to the place; a plate goes at 0.42 of its thickness | upright walls with pale ice; in a mild climate a wide mud slump instead | plates lapped like tiles into a pile |
 | **Forest floor** (`forest`) | each tree holds its patch of root mat; it tears halfway between trees | a torn mat, trees leaning, root plates on edge | trees pushed over forward, the mat rolled up at the end |
@@ -43,13 +43,24 @@ The best rules are one small fact about the real material. For bedded rock it is
 
 | Blow | Radius x depth | Ledge width against bed thickness | Whole wall | Raised edge | Edge slabs lean out |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Big slam | 336 x 140 | 1.6 | 37° | 35 | 14°, steepest tenth 25° |
-| Full power | 872 x 364 | 2.1 | 37° | 88 | 20°, steepest tenth 32° |
+| Big slam | 336 x 140 | 1.6 | 38° | 34 | 12°, steepest tenth 23° |
+| Full power | 872 x 364 | 2.1 | 36° | 89 | 17°, steepest tenth 31° |
 
-- **Force widens the ledges.** With 38-unit beds they are 1.2 beds wide for a slam, 2.0 for a big slam and 2.2 at full power.
+**How many ledges you cross** on a straight line up the wall, at Game Design's sizes for a full hit:
+
+| Beds | Tier 1 (1.6 deep) | Tier 2 (2.2) | Tier 3 (3.0) | Tier 4 (4.3) |
+| :--- | :--- | :--- | :--- | :--- |
+| 60 units | 1.1 | 1.8 | 2.5 | 3.5 |
+| 38 units | 2.2 | 2.7 | 4.4 | 6.1 |
+
+You can count more beds than that by their colour: about 2, 3, 4 and 5 at 60 units.
+
+- **What matters more than thickness is that two soft beds never lie together.** Before, about half the beds were hard, and a tier 1 hit could land wholly in soft ones and leave a smooth bowl. Now four in five are hard, and a soft one always has hard ones above and below. 60 units stands.
+
+- **Force widens the ledges:** 1.6 beds for a big slam, 2.1 at full power.
 - **Outline:** the hole reaches about 10% farther toward the corners of the rock's cracks than toward its sides, and it steps along the cracks. It is never a round bowl.
-- **Cracks** sit 1.7 and 2.3 beds apart in their two directions, and reach 2.1 radii.
-- **The hole is narrower and deeper than soil's** (0.7 and 1.33 times), as Game Design asks. That is what made 60-unit beds work: in a wide, shallow hole they gave a big slam one ledge, and I had asked for 38. I take that back.
+- **Cracks** sit 1.7 and 2.3 beds apart in their two directions, and reach 2.1 radii. So it doesn't look like brickwork, they wander, each row is cut at its own slant, two blocks in five are joined to a neighbour, nearly half never open, and the open ones are 1 to 2 units wide.
+- **The hole is narrower and deeper than soil's** (0.7 and 1.33 times), as Game Design asks. In the old wide, shallow hole 60-unit beds looked thin.
 
 ### The skid's trench
 
@@ -68,7 +79,7 @@ On ice there is no heap, so cracks show the stop: a burst of them fans out ahead
 ### Ordinary ground: soil over bedded rock
 
 The rock below is the rule above. It only feels what is left of the blow once it is through the soil. So a small hit shows soil, a second in the same place shows slabs and a third opens the beds (`img/ridge.png`, bottom row).
-- **Warm:** the soil's hole is 1.32 times as wide as the blow and comes down in turfed steps.
+- **Warm:** one steep torn edge, three eighths of the hole's depth and at most 112 units (1.5 body heights), standing at about 70°. Over 60 units it breaks in two, with a strip of slipped turf about 75 wide between. Below it, fallen soil at 25° easing to the floor. Sizes are Game Design's (1.4), the idea is Art's: from the level camera a smooth soil slope reads as stripes, not as a hole.
 - **Cold:** many-sided plates 1.25 times as wide as the soil is deep. They stand, tip or go.
 
 ### Water
@@ -87,7 +98,7 @@ The rock below is the rule above. It only feels what is left of the blow once it
 
 | Ground | Average | Worst point |
 | :--- | ---: | ---: |
-| Bedded rock | 1,700 | 8,500 |
+| Bedded rock | 1,800 | 9,300 |
 | Sea ice | 1,800 | 2,800 |
 | Sand | 2,000 | 2,900 |
 | Permafrost | 2,300 | 4,600 |
@@ -95,8 +106,8 @@ The rock below is the rule above. It only feels what is left of the blow once it
 | Bare rock | 2,500 | 6,600 |
 | Forest floor | 2,600 | 5,900 |
 | Street | 3,500 | 20,100 |
+| Soil over bedded rock | 3,900 | 24,000 |
 | Lava | 4,300 | 20,700 |
-| Soil over bedded rock | 4,400 | 21,700 |
 
 - **Raised edges and skids roughly doubled the cost** of the street and the soil, and added half again to bedded rock. The worst points are where many edges overlap. Nearly all of it is smooth noise, at about 90 steps a read, so cheaper noise is the first saving.
 
@@ -114,6 +125,10 @@ The rock below is the rule above. It only feels what is left of the blow once it
 - **A smooth raised ring.** It read as a doughnut. Blocks that tip one by one read as broken ground.
 - **Soil's raised edge as flat tiles.** It looked like crazy paving. Small domed clods in tongues, with whole turf farther out, fixed it.
 - **Raised edges on ground that had slid, or in a river's bed.** They lifted dug ground by up to 41 units until both were ruled out.
+- **Half the beds soft.** A small hit left a smooth bowl in rock. Four in five hard, never two soft together, fixed it.
+- **Neighbouring beds in nearly the same colour.** From the fight's camera they ran together into one block. Neighbours now never share a tone.
+- **Beds bent all the way down under a raised edge.** The cut face showed a hump at every depth. They now lie flat again a little below the break.
+- **Soil as a bowl with turfed steps.** Fine from above, only stripes from the level camera. The torn edge replaced it.
 - **Thin beds in a shallow hole.** 25-unit beds looked like contour lines on a map.
 - **Water with one level per hole.** It stood above its own lip on a slope and ended in a straight wall where two holes met.
 - **Turf left in square patches,** because it was drawn cell by cell. Smooth noise fixed it.
@@ -123,36 +138,47 @@ The rock below is the rule above. It only feels what is left of the blow once it
 
 1. A blow is a depth, blows add up, and the ground is worked out from the total.
 2. In bedded rock a block goes when the blow passes its middle; then ask the bed below.
-3. Beds belong to the place: height plus a gentle warp, about 60 units on average, one thin strongly coloured seam.
+3. Beds belong to the place: height plus a gentle warp, about 60 units on average, never two soft ones together, one thin strongly coloured seam.
 4. A skid is one record with two different ends.
 5. A fresh crater raises its edge in broken pieces; dug ground is never raised.
 6. No crack or pit goes below the bottom of its own piece.
 7. Rock feels only what is left of the blow once it is through the soil.
-8. Warm soil slumps wider than the blow, in turfed steps; frozen soil goes in whole plates.
+8. Warm soil gets one torn edge and then a slope; frozen soil goes in whole plates.
 9. A hole holds water up to its lowest lip; joined holes share a level.
 10. Paint belongs to the slab it is on, and sand is never steeper than it can stand.
 
 ## Where this meets other pages
 
 - **Numbers for World's 24 materials** are in `rules/materials.json`.
-- **Between World's lattice points:** its contract says nothing reads the noise between the 128-unit nodes. A block is about 100 units wide, so the shape of the break has to. It can stay in the picture and under the feet, and the fight can keep reading the nodes.
+- **Between World's lattice points:** its contract says nothing reads the noise between the 128-unit nodes. A block is about 100 units wide, so the shape of the break has to. What that means for what the match reads is below.
+- **What you see against what the match reads** (`node research/planet-ground/reads.mjs`; the EP's limit is a quarter of a body, 19 units). Shares of the hole in bedded rock that differ by more than that:
+
+| The match reads | Full hit, tier 1 | Full hit, tier 4 |
+| :--- | :--- | :--- |
+| plain ledges: same beds and cut, no blocks | 34% of the hole, usually by one whole bed (60 to 70 units) | 30%, the same |
+| the block rule itself, without cracks, sag or tipping | 4% | 6% |
+
+  - So plain ledges can't meet the limit, because a block stands or goes whole. A block's edge sits up to about 45 units sideways from where the plain ledge has it, in nine places out of ten.
+  - The match should read the block rule itself, at the few points it needs. What stays different there is cracks (9 units deep, under the limit) and, at a few edges, a neighbour block.
+  - The raised edge's tipped slabs differ from its smooth height by more than the limit over 8 to 12% of it, by up to about 115 units at the worst point.
+  - Loose slabs over 19 units tall (one in five at tier 1, two in three at tier 4) have to be things the match knows about, or lie where nobody fights.
 - **Fields the contract lacks** are listed at the top of `rules/materials.json`.
 - **Real sizes against ours** (`node research/planet-ground/sizes.mjs`) for a full hit at tier 4:
 
 | Ground | The lab digs, radius x depth | Game Design wants | To get there, multiply by |
 | :--- | :--- | :--- | :--- |
-| Bedded rock | 643 x 319 | 765 x 323 | 1.2 x 1.0 |
+| Bedded rock | 636 x 316 | 765 x 323 | 1.2 x 1.0 |
 | Bare rock | 753 x 308 | 765 x 323 | as it is |
-| Soil | 1,109 x 237 | 1,095 x 240 | as it is |
-| Forest floor | 972 x 255 | 1,095 x 240 | 1.1 x 0.95 |
-| Sand | 951 x 135 | 1,425 x 120 | 1.5 x 0.9 |
+| Soil | 979 x 284 | 990 x 293 | as it is |
+| Forest floor | 972 x 255 | 990 x 293 | 1.0 x 1.15 |
+| Sand | 951 x 135 | 1,260 x 180 | 1.3 x 1.35 |
 | Mud (marsh) | 1,458 x 135 | 878 x 113 | 0.6 x 0.85 |
 | Permafrost, cold | 1,054 x 267 | 825 x 338 | 0.8 x 1.25 |
 | Lava | 1,006 x 265 | 825 x 315 | 0.8 x 1.2 |
 | Street | 965 x 240 | 930 x 330 | 0.95 x 1.4 |
 | Sea ice | 842, opens to water | 1,095 x 143 | 1.3 wide |
 
-The radius is measured where the wall reaches an eighth of the depth, so it reads a little short of the outermost lip. The factors are one line per kind (`hole`, read by `lib/world.mjs`). Only bedded rock's is switched on, because Game Design's sizes are a proposal until Orb has seen the toy.
+The radius is measured where the wall reaches an eighth of the depth, so it reads a little short of the outermost lip. The factors are one line per kind (`hole`, read by `lib/world.mjs`). Only bedded rock's and soil's are switched on, because Game Design's sizes are a proposal until Orb has seen the toy.
 
 ## Papers
 

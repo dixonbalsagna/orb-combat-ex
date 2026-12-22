@@ -81,9 +81,9 @@ export function splitOf(b, f, seed, width) {
   const s = f.across < 0 ? 1 : 2, x = f.a - Math.abs(f.across) * b.R * 0.9, w = cell1(x, RIM.wedge * b.R / 139, 0.6, seed + 223 + s * 31 + b.n * 57); return Math.min(x - w[1], w[2] - x) < width * (2 - f.q) ? 1 : 0;
 }
 // Hard ground takes a round blow narrower and deeper, with the same amount of ground gone (docs/design/ground-that-breaks.md 1.5). A kind says so with hole = { r, d }.
-const fit = (b, k) => (k.hole && b.shape === 'round' && !b.fitted ? { ...b, R: b.R * k.hole.r, D: b.D * k.hole.d, fitted: true } : b);
+const fit = (b, k, climate) => { const h = typeof k.hole === 'function' ? k.hole(climate) : k.hole; return h && b.shape === 'round' && !b.fitted ? { ...b, R: b.R * h.r, D: b.D * h.d, fitted: true } : b; };
 export function makeWorld({ site, seed = 7, kind, records = [], climate = {}, jointDir = 0.35, detail = true }) {
-  records = records.map((b) => fit(b, kind));
+  records = records.map((b) => fit(b, kind, climate));
   const W = { site, seed, kind, records, climate, jointDir, jc: Math.cos(jointDir), js: Math.sin(jointDir) };
   const g = site && site.h, n = g ? site.n : 0, st = g ? site.step : 1, half = (n - 1) * st / 2;
   W.base = (u, v) => {   // the generator's heights, bilinear with a smooth fade

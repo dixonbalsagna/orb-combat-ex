@@ -4,7 +4,8 @@ import { makeWorld, blow } from './lib/world.mjs';
 import * as K from './kinds/layered.mjs';
 const med = (a) => { if (!a.length) return NaN; a = [...a].sort((x, y) => x - y); return a[a.length >> 1]; }, pct = (a, p) => { a = [...a].sort((x, y) => x - y); return a[Math.floor((a.length - 1) * p)]; };
 const T0 = K.P.T, out = [];
-for (const [name, type, o] of [['slam', 'slam', {}], ['big slam', 'bigslam', {}], ['full power', 'full', {}], ['three times that', 'full', { R: 3735 }], ['trench', 'trench', {}], ['skid, tier 2', 'skid2', {}], ['beam', 'beam', {}]]) for (const T of name === 'big slam' || name === 'full power' ? [25, 38, 60] : [38]) {
+const BH = 75, form = (r, d) => ({ R: r * BH / K.P.hole.r, D: d * BH / K.P.hole.d });   // Game Design's full hits on rock, tier by tier (docs/design/ground-that-breaks.md 1.5)
+for (const [name, type, o] of [['full hit, tier 1', 'full', form(3.8, 1.6)], ['full hit, tier 2', 'full', form(5.3, 2.2)], ['full hit, tier 3', 'full', form(7.3, 3)], ['full hit, tier 4', 'full', form(10.2, 4.3)], ['slam', 'slam', {}], ['big slam', 'bigslam', {}], ['full power', 'full', {}], ['three times that', 'full', { R: 3735 }], ['trench', 'trench', {}], ['skid, tier 2', 'skid2', {}], ['beam', 'beam', {}]]) for (const T of name.startsWith('full hit') ? [38, 60] : [60]) {
   K.P.T = T; const wid = [], steps = [], wall = [], ang = [], rim = [], tilt = [], lipA = [], lipB = [];
   for (let s = 1; s <= 10; s++) {
     const W = makeWorld({ kind: K, seed: s, records: [blow(type, 0, 0, { n: 1, dir: 0.4, ...o })], jointDir: 0.35 }), b = W.records[0], long = b.shape !== 'round', st = Math.max(1.5, b.R / 400);

@@ -20,18 +20,22 @@ const off = (W, u, v) => lie(W, u, v) + (W.rise ? W.rise(u, v).L : 0);          
 const edge = (W, i) => P.T * (i + P.jitter * (h1(W.seed + 41, i) - 0.5));
 export const hard = (W, i) => (i & 1 ? h1(W.seed + 43, i) < P.hardShare * 1.5 : h1(W.seed + 43, i) < P.hardShare * 0.5);
 export function bed(W, s) { return cell1(s, P.T, P.jitter, W.seed + 41); }                       // [index, bottom, top] in the beds' own height
-const colour = (W, i) => (hard(W, i) ? HARD : SOFT)[Math.floor(h1(W.seed + 47, i) * 3)];
-export function matAt(W, u, v, z) {   // one thin seam of strong colour in every eleven beds: find it in one crater and you can find it in the next, at the same height
-  const s = z - off(W, u, v), [i, lo] = bed(W, s), n = Math.floor(h1(W.seed + 49, 0) * P.seamEvery);
+const BROWN = [[138, 116, 92], [122, 108, 98], [150, 128, 104]];   // the hard beds between: darker, so two neighbours never look like one thick bed
+const colour = (W, i) => (!hard(W, i) ? SOFT : i & 1 ? HARD : BROWN)[Math.floor(h1(W.seed + 47, i) * 3)];
+export function matAt(W, u, v, z) {   // beds bent up by a raised edge lie flat again rimRoot times that height below the broken ground; one thin seam of strong colour in every eleven beds: find it in one crater and you can find it in the next, at the same height
+  const L = W.rise ? W.rise(u, v).L : 0, s = z - lie(W, u, v) - (L ? L * clamp(1 - (W.raw(u, v) - W.cut(u, v) - P.T - z) / (P.rimRoot * L), 0, 1) : 0), [i, lo] = bed(W, s), n = Math.floor(h1(W.seed + 49, 0) * P.seamEvery);
   return ((i - n) % P.seamEvery === 0) && s - lo < P.seamThick ? MAT.seam : colour(W, i);
 }
 
 // ---- the joints of bed i: two sets of cracks, spaced by how thick the bed is. Returns the block's own middle, its size, how near its edge we are, and its name.
-function block(W, i, t, u, v) {
-  const a = u * W.jc + v * W.js, b = -u * W.js + v * W.jc, S = Math.max(P.minSpacing, P.spacing * t), S2 = Math.max(P.minSpacing, P.spacing2 * t);
-  const A = cell1(a, S, P.jointJitter, W.seed + 53 + i * 7), B = cell1(b + h2(W.seed + 59, i, A[0]) * S2, S2, P.jointJitter, W.seed + 61 + i * 13), sh = h2(W.seed + 59, i, A[0]) * S2;
-  const ca = (A[1] + A[2]) / 2, cb = (B[1] + B[2]) / 2 - sh;
-  return { a: ca, b: cb, u: ca * W.jc - cb * W.js, v: ca * W.js + cb * W.jc, la: A[2] - A[1], lb: B[2] - B[1], e: Math.min(a - A[1], A[2] - a, b + sh - B[1], B[2] - b - sh), pa: a - ca, pb: b - cb, id: fm3(A[0], B[0], i) };
+// Not brickwork: the cracks wander a little, each row is cut at its own slant, and some neighbours were never split from each other. A block's middle depends only on its name, so every point of a block agrees on it.
+function pair(S, j, seed, c, share, salt) { const p = Math.floor(c[0] / 2); if (h2(salt, p, 5) >= share) return c; const b = (k) => S * (k + j * (h1(seed, k) - 0.5)); return [2 * p, b(2 * p), b(2 * p + 2)]; }
+export function block(W, i, t, u, v) {
+  const wob = P.wander, a = u * W.jc + v * W.js + wob * noise2(u, v, P.wanderScale, W.seed + 91), b = -u * W.js + v * W.jc + wob * noise2(v, u, P.wanderScale, W.seed + 93), S = Math.max(P.minSpacing, P.spacing * t), S2 = Math.max(P.minSpacing, P.spacing2 * t);
+  const sa = W.seed + 53 + i * 7, sb = W.seed + 61 + i * 13, A = pair(S, P.jointJitter, sa, cell1(a, S, P.jointJitter, sa), P.joined * 0.6, sa + 3), ca = (A[1] + A[2]) / 2;
+  const sh = h2(W.seed + 59, i, A[0]) * S2, slant = P.slant * (h2(W.seed + 95, i, A[0]) - 0.5) * 2, bb = b + sh + slant * (a - ca), B = pair(S2, P.jointJitter, sb + A[0] * 17, cell1(bb, S2, P.jointJitter, sb + A[0] * 17), P.joined, sb + A[0] * 31);
+  const cb = (B[1] + B[2]) / 2 - sh;
+  return { a: ca, b: cb, u: ca * W.jc - cb * W.js, v: ca * W.js + cb * W.jc, la: A[2] - A[1], lb: B[2] - B[1], e: Math.min(a - A[1], A[2] - a, bb - B[1], B[2] - bb), pa: a - ca, pb: b - cb, id: fm3(A[0], B[0], i) };
 }
 const fm3 = (a, b, c) => Math.floor(h3(977, a, b, c) * 1e9);
 
@@ -76,7 +80,7 @@ export function breakAt(W, u, v) {
   } else if (near && near.q < P.crackReach) { const [i, lo, hi] = bed(W, H - o); if (hard(W, i)) { crack = joint(W, near, block(W, i, hi - lo, u, v), hi - lo); floor = Math.min(h, lo + o); } }
   // the raised edge is broken slabs, not a smooth ring: each block tips as one, its side toward the hole up, and those nearest the hole tip most
   let tipped = false;
-  if (!W.buried && d <= 0 && near && near.q < P.tipReach) { const [i, lo, hi] = bed(W, H - o), c = block(W, i, hard(W, i) ? hi - lo : P.T, u, v), r = W.cut(c.u, c.v) > 0.5 ? null : W.rise(c.u, c.v, (c.la + c.lb) / 2); if (r && r.L > 1.5 && W.rise(u, v).L > 0) { const f = clamp(((u - c.u) * r.x + (v - c.v) * r.y) / ((c.la + c.lb) / 4), -1, 1); const w = clamp((P.tipReach - near.q) / (P.tipReach - 1), 0, 1); tipped = true; h += Math.min(r.L * P.tip * w, P.tipMost * (c.la + c.lb) / 4) * (0.35 + 0.65 * h1(W.seed + 75, c.id)) * (-f - 0.15); if (c.e < 1 + P.crackWidth * P.T * 0.5) { crack = 1; floor = Math.max(floor, h - P.crackDepth * 1.5); } } }
+  if (!W.buried && d <= 0 && near && near.q < P.tipReach) { const [i, lo, hi] = bed(W, H - o), c = block(W, i, hard(W, i) ? hi - lo : P.T, u, v), r = W.cut(c.u, c.v) > 0.5 ? null : W.rise(c.u, c.v, (c.la + c.lb) / 2); if (r && r.L > 1.5 && W.rise(u, v).L > 0) { const f = clamp(((u - c.u) * r.x + (v - c.v) * r.y) / ((c.la + c.lb) / 4), -1, 1); const w = clamp((P.tipReach - near.q) / (P.tipReach - 1), 0, 1); tipped = true; h += Math.min(r.L * P.tip * w, P.tipMost * (c.la + c.lb) / 4) * (0.35 + 0.65 * h1(W.seed + 75, c.id)) * (-f - 0.15); if (c.e < P.crackLeast + P.crackWidth * P.T * 0.5) { crack = 1; floor = Math.max(floor, h - P.crackDepth * 1.5); } } }
   if (!W.buried && d <= 0 && near && near.b.shape === 'skid' && splitOf(near.b, near, W.seed, 3)) crack = 1;
   if (crack) h -= P.crackDepth;
   if (h < floor) h = floor;
@@ -86,8 +90,8 @@ export function breakAt(W, u, v) {
 // A joint opens where the blow shook it hard enough: always at the lip, never past crackReach. Its width is a share of the bed's thickness.
 function joint(W, near, c, t) {
   const f = 1 - (near.q - 0.9) / (P.crackReach - 0.9); if (f <= 0) return 0;
-  if (h1(W.seed + 71, c.id) > f * f * 1.15) return 0;
-  return c.e < Math.max(1.5, P.crackWidth * t * f + 1) ? 1 : 0;
+  if (h1(W.seed + 71, c.id) > Math.min(P.open, f * f * 1.15)) return 0;   // some joints never open
+  return c.e < Math.max(P.crackLeast, P.crackWidth * t * f) * (0.5 + h1(W.seed + 78, c.id)) ? 1 : 0;
 }
 // Slabs thrown out: at most one in each cell of a coarse and a fine grid, fewer and smaller further out. Near the lip they come from deep beds, further out from the top one: the crater's layers, upside down.
 function piece(W, near, u, v) {

@@ -1,8 +1,8 @@
 {
   "_why": "Ordinary ground: a skin and loose soil over bedded rock (World's column). cover: mean soil depth in units; vary: how much that changes; coldFrom: the climate's cold at which the soil is frozen hard",
   "cover": 120, "vary": 0.35, "varyScale": 900, "skin": 9, "coldFrom": 0.5,
-  "_warm": "Thawed soil: it slumps wider than the blow (widen), in steps (step, as a share of the depth of soil), each keeping its turf; the turf mat holds on to the lip and droops (flap); the hole fills to table below the old ground if the climate is wet",
-  "rim": 1, "gouge": 0.85, "widen": 1.32, "step": 0.36, "riser": 0.3, "ragged": 0.16, "raggedScale": 0.42, "flap": 0.2, "table": 128, "wetFrom": 0.35,
+  "_warm": "Thawed soil: it slumps wider than the blow (widen), with a short steep edge under the turf (scarp, as a share of the depth dug, at most scarpMost units: 1.5 body heights) standing at about 70 degrees (lean), then fallen soil at 25 degrees easing to the floor (fan). An edge over stepMost units breaks in two, with a strip of turf about flat units wide slipped half way down between; the edge is bitten, not round (bite); the hole fills to table below the old ground if the climate is wet",
+  "rim": 1, "gouge": 0.85, "widen": 1.32, "hole": { "r": 0.76, "d": 1.25 }, "scarp": 0.375, "scarpMost": 112, "lean": 2.75, "stepMost": 60, "flat": 75, "fan": 0.466, "bite": 0.09, "ragged": 0.16, "raggedScale": 0.42, "flap": 0.2, "table": 128, "wetFrom": 0.35,
   "_cold": "Frozen soil: many-sided plates as wide as the soil is deep times plate; a plate goes when the cut at its middle is past goes x its thickness, clean down to the rock; before that it tips; cracks reach crackReach radii",
   "plate": 1.25, "plateJitter": 0.75, "goes": 0.42, "tip": 0.55, "crackReach": 1.75, "crackWidth": 5, "crackDepth": 26, "snow": 12, "snowOff": 1.12,
   "_pieces": "clod: soft lumps thrown out when warm; slab: frozen plates thrown out when cold. Grid in units for a 480 blow",
