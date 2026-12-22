@@ -1,0 +1,13 @@
+diff --git a/sim/world/tools/box_turn_world_check.gd b/sim/world/tools/box_turn_world_check.gd
+index ca94b0cf..a3261341 100644
+--- a/sim/world/tools/box_turn_world_check.gd
++++ b/sim/world/tools/box_turn_world_check.gd
+@@ -124,7 +124,7 @@ func _band(S: SimState, want: int) -> Array:
+ 	var cand: Array = []
+ 	for i in range(S.buildings.size()):
+ 		var b = S.buildings[i]
+-		if b.alive and absf(b.z) <= BAND and WorldStructures.inBand(S, b.z, b.d) and b.w >= 60.0 and b.d >= 60.0 and WorldStructures.curH(b) >= 150.0 and (not SimBox.square(b) or (neg and _cache.has(b.idx))):
++		if b.alive and absf(b.z) <= BAND and WorldStructures.inBand(S, b.z, b.d, b.w) and b.w >= 60.0 and b.d >= 60.0 and WorldStructures.curH(b) >= 150.0 and (not SimBox.square(b) or (neg and _cache.has(b.idx))):
+ 			cand.append(i)
+ 	stride = maxi(1, cand.size() / want)
+ 	var k: int = 0

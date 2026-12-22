@@ -1,0 +1,6 @@
+brunt-meet-flight, 2026-12-22, copy of fb9713990 + batch 2 (heap-records re-cut) + walls (+2 grants) + box-turn-inband + projectiles (+tools grant) + this patch
+meet_flight_check: 0 failed; negative control: 10 failed
+meet_check, walls_check, strength_take_check, brunt, wall, through, interior, memory_model, upper_floor, repeat, collateral, wall_hold: 0 failed
+parity: golden regenerated from the base (stash), then parity with this patch: golden check passed (meet off is the base's)
+data job 47 of 47 ok, two-fighter ratchet 364 of 364, content screen ok
+low tower, embeds of 0.75 of what is left: down after 2 hits; tall tower through the base: down; through the upper floors: stands, taken 2.25 of 15
