@@ -448,6 +448,61 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(/Ice\b[^\n]*pairs/.test(readme) && /floe/.test(readme) && /open water/.test(readme) && html.includes('floes'), 'the page or the README does not say how ice breaks: pairs of steps, floes, open water after a throw');
 }
 
+// R. Bare rock in thin or tilted beds (lava field, folded range, worn range) breaks in a few big level steps of its own, and its beds show only as lines. Game Design's rule: no riser over 0.8 of a fighter,
+// a tread at least as wide as its riser is tall, the lowest ledge within 4.5 of the middle; the four tiers 0.9, 1.3, 1.8 and 2.6 deep. A ledge runs four fighters before it steps sideways, and its end is broken once.
+{
+  const RL = R.rockLedge, c = R.cell, stepped = [], ids = [1, 3, 4];
+  for (const rock of ids) for (let s = 0; s < 6; s++) stepped.push(PG.place({ seed: 2468013 + s * 104729, slope: 0.01 * (s % 3 - 1), rugged: 0.8, kind: 'rock', rock }));
+  const dep = (S, i) => S.P.h0[i] - S.h[i], want = [0.9, 1.3, 1.8, 2.6];
+  ok(RL.steps.join() === '0.45,0.45,0.4,0.5,0.8' && RL.more === 0.8 && RL.pairs === 2 && RL.flat === 2 * BH && RL.lip[0] >= 0.45 * BH && RL.end.wide[0] >= 0.5 && RL.local === true, "the steps of thin-bedded rock are not 0.45, 0.45, 0.4, 0.5 and then 0.8, with a lip as wide as its riser, 2 fighters of flat and an end at least half a fighter wide");
+  ok(R.rocks.map((r, i) => (r.ledge ? i : '')).join('') === '134' && R.rocks.every((r, i) => !!PG.place({ seed: 99, kind: 'rock', rock: i }).sub === ids.includes(i)) && !PG.place({ seed: 99, kind: 'rock' }).sub && !PG.place({ seed: 99, kind: 'soil', rock: 4 }).sub && !PG.place({ seed: 99, kind: 'ice' }).sub,
+    'the rocks that break in steps of their own are not lava field, folded range and worn range and only those, bare');
+  // the beds are still there for the eye: thin, leaning or bent as before; the steps follow the surface and run four fighters
+  { let thin = 0, flat = 0, short = 0; stepped.forEach((P) => { for (let k = 2; k < 12; k++) if (P.beds[k].thick > 0.6 * BH) thin++; if (P.follow || !P.sub.follow) flat++;
+      for (let k = 1; k <= 6; k++) for (let x = 600; x < 8400; x += 211) { const q = PG.blockOf(P.sub, k, x); if (q.x1 - q.x0 < 4 * BH - 1) short++; const up = PG.bedTop(P.sub, 1, x) - PG.surface0(P, x); if (up < 0 || up > 1) flat++; } });
+    ok(thin === 0 && flat === 0, 'a stepped rock lost its thin beds, or its steps do not follow its surface (' + thin + ', ' + flat + ')');
+    ok(short === 0, 'a ledge of stepped rock runs less than four fighters before it steps sideways (' + short + ')'); }
+  // one full hit: Game Design's depths, no riser over 0.8, treads as wide as their risers, a lip not a flat inside a pair, 2 fighters of flat between faces, a clean tread under the fighter
+  { let deepBad = 0, tall = 0, tread = 0, saw = 0, lipWide = 0, lips = 0, flatBad = 0, flats = 0, least = 1e9, holes = 0, teeth = 0;
+    stepped.forEach((P, pi) => { for (let b = 1; b <= 4; b++) for (const x0 of [3000, 4503, 6000]) { const S = PG.fresh(P, 0); PG.hit(S, x0, b); PG.surface(S, 0); const mid = Math.round(x0 / c - 0.5); holes++;
+      if (Math.abs(dep(S, mid) / BH - want[b - 1]) > 0.02) deepBad++;
+      { let turns = 0, last = 0; for (let i = mid - 12; i < mid + 12; i++) { const dd = dep(S, i + 1) - dep(S, i); if (Math.abs(dd) > 0.5) { if (last && Math.sign(dd) !== last) turns++; last = Math.sign(dd); } } if (turns > 1 || Math.abs(dep(S, mid + 1) - dep(S, mid)) > 1 || Math.abs(dep(S, mid - 1) - dep(S, mid)) > 1) saw++; }      // a saw edge goes up and down; a stepped hole goes down to its floor and up again, once
+      let lastAt = -1e9, lastH = 0; for (let i = 1; i < S.h.length; i++) { const j = Math.abs(S.h[i] - S.h[i - 1]); if (j > 0.8 * BH + 1) tall++; if (j > 0.3 * BH) { if ((i - lastAt) * c < Math.min(j, lastH) - c) tread++; lastAt = i; lastH = j; } }
+      for (const dir of [-1, 1]) { const runs = []; let i = mid; while (i > 0 && i < S.h.length - 1 && dep(S, i) > 1) { const d0 = Math.round(dep(S, i) / BH * 20) / 20; if (runs.length && runs[runs.length - 1].d === d0) runs[runs.length - 1].n++; else runs.push({ d: d0, n: 1 }); i += dir; }
+        runs.forEach((r, q) => { const inner = q > 0 ? runs[q - 1].d : 0, outer = q + 1 < runs.length ? runs[q + 1].d : 0;
+          if (r.d === 0.45 && q > 0 && inner >= 0.9 && !S.sorted[0].fl) { lips++; if (r.n * c > 1.6 * BH) lipWide++; }
+          if (r.d === 0.9 && q > 0 && inner >= 1.3) { flats++; least = Math.min(least, r.n * c); if (r.n * c < RL.flat - 2 * c) flatBad++; }
+          if (q > 0 && q + 1 < runs.length && r.n * c < 0.3 * BH && Math.abs(inner - r.d) >= 0.3 && Math.abs(outer - r.d) >= 0.3) teeth++; }); } } });
+    ok(holes > 200 && deepBad === 0, "a full hit on stepped rock is not Game Design's 0.9, 1.3, 1.8 or 2.6 fighters deep (" + deepBad + ' of ' + holes + ')');
+    ok(tall === 0, 'a hole in stepped rock has a riser taller than 0.8 of a fighter (' + tall + ')');
+    ok(tread === 0, 'a tread in stepped rock is narrower than its riser is tall (' + tread + ')');
+    ok(saw === 0, 'the fighter does not stand on one clean tread in the middle of a hole in stepped rock: the ground there is a saw edge (' + saw + ' of ' + holes + ')');
+    ok(lips > 40 && lipWide < 0.2 * lips, 'the two steps of the top pair are not one face with a lip: the lip is missing or as wide as a flat (' + lipWide + ' wide of ' + lips + ')');
+    ok(flats > 60 && flatBad === 0, 'there is less than 2 fighters of flat between two faces in stepped rock (' + flatBad + ' of ' + flats + ', least ' + least + ')');
+    ok(teeth === 0, "there is a notch or a tooth narrower than a third of a fighter on the fight's line (" + teeth + ')'); }
+  // behind the cut too: no notch a third of a fighter wide along a ledge (a jump in the lip's width at a block's end made them)
+  { let teeth = 0, rowsTried = 0; stepped.slice(0, 9).forEach((P) => { const S = PG.build(P, [{ x: 4503, b: 2 }], 0); for (let y = 60; y <= 420; y += 60) { rowsTried++; let prev = null, run = 0, before = 0; for (let x = 4503 - 600; x < 4503 + 600; x += c) { const d = Math.round((PG.surface0(P, x) - PG.groundBack(S, x, y)) / BH * 20) / 20; if (prev === null) { prev = d; run = 1; before = d; continue; } if (d === prev) run++; else { if (run * c < 0.3 * BH && Math.abs(before - prev) >= 0.3 && Math.abs(d - prev) >= 0.3) teeth++; before = prev; prev = d; run = 1; } } } });
+    ok(rowsTried > 50 && teeth === 0, 'behind the cut a ledge of stepped rock has a notch or a tooth narrower than a third of a fighter (' + teeth + ')'); }
+  // a lower floor is never a sliver: on the fight's line no floor that is lower than the ground on both sides of it is narrower than half a fighter, for one blow of either shape or three piled up
+  { let pits = 0, scanned = 0; const scan = (S, P) => { const runs = []; PG.surface(S, 0); for (let i = 400; i < 1100; i++) { const d0 = Math.round((P.h0[i] - S.h[i]) / BH * 20) / 20; if (runs.length && runs[runs.length - 1][0] === d0) runs[runs.length - 1][1] += c; else runs.push([d0, c]); } scanned++;
+      runs.forEach((r, q) => { if (q > 0 && q + 1 < runs.length && r[1] < 0.5 * BH - c && runs[q - 1][0] <= r[0] - 0.3 && runs[q + 1][0] <= r[0] - 0.3) pits++; }); };
+    stepped.forEach((P) => { for (const shape of [0, 1]) for (const b of [2, 3, 4]) for (const x0 of [3600, 4503, 5400]) { const S = PG.fresh(P, shape); PG.hit(S, x0, b); scan(S, P); } scan(PG.build(P, [{ x: 4300, b: 3 }, { x: 4700, b: 2 }, { x: 4700, b: 2 }], 0), P); });
+    ok(scanned > 300 && pits === 0, "a lower floor in stepped rock is a sliver narrower than half a fighter (" + pits + ' in ' + scanned + ' holes)'); }
+  // the lip goes round a lower floor, behind the fight's line as well as along it: straight back from the middle of a tier 3 hole the lower face has its lip
+  { let tried = 0, noLip = 0; stepped.forEach((P) => { for (const x0 of [3000, 4503, 6000]) { const S = PG.build(P, [{ x: x0, b: 3 }], 0), runs = []; for (let y = 0; y < 760; y += c) { const d0 = Math.round((PG.surface0(P, x0) - PG.groundBack(S, x0, y)) / BH * 20) / 20; if (runs.length && runs[runs.length - 1][0] === d0) runs[runs.length - 1][1] += c; else runs.push([d0, c]); }
+      if (runs[0][0] !== 1.8 || S.sorted[0].fl) continue; tried++; const q = runs.findIndex((r) => r[0] < 1.75); if (!(q > 0 && runs[q][0] === 1.3 && runs[q][1] >= 0.4 * BH && runs[q][1] <= 2 * BH + c)) noLip++; } });      // where the floor has a step of its own the upper step lies bare beyond it by design
+    ok(tried > 15 && noLip === 0, 'behind the fight a lower floor in stepped rock has no lip at its far face, or one narrower than its riser or wider than a flat (' + noLip + ' of ' + tried + ')'); }
+  // the ends of the ledges: every one broken once, by a lower half-step or a slant, at least half a fighter wide, and not all the same
+  { let ends = 0, straight = 0, half = 0, slant = 0, narrow = 0; const widths = new Set();
+    stepped.forEach((P) => { for (const b of [2, 3, 4]) { const S = PG.build(P, [{ x: 4503, b: b }], 0); PG.ledgeEnds(S).forEach((e) => { ends++; widths.add(Math.round(e.w / 6)); if (e.drop < 0.3 * e.thick) straight++; if (e.w < 0.5 * BH) narrow++; if (Math.abs(e.drop - e.dropMid) < 1) half++; else slant++; }); } });      // a half-step is as low half way along as at its end; a slant is not
+    ok(ends > 80 && straight === 0 && narrow === 0, 'a ledge of stepped rock ends in a straight upright cut, or its broken end is narrower than half a fighter (' + straight + ' straight, ' + narrow + ' narrow, of ' + ends + ')');
+    ok(half > 0.25 * ends && slant > 0.25 * ends && widths.size >= 5, 'the ends of the ledges are all broken the same way (' + half + ' half-steps, ' + slant + ' slants, ' + widths.size + ' widths)'); }
+  // the bed you can follow: plain on lava, where a pale one read as a window on a ledge; coloured on the other two
+  { const av = (q) => (q[0] + q[1] + q[2]) / 3, Tl = PG.tonesOf(stepped[0].K), Tw = PG.tonesOf(stepped[12].K);
+    ok(Math.abs(av(Tl.mark[0]) - av(Tl.farTop)) < 14 && av(Tw.mark[0]) - av(Tw.farTop) > 10, 'on a ledge of lava the bed you can follow is a pale window, or on the worn range it can no longer be told (' + (av(Tl.mark[0]) - av(Tl.farTop)).toFixed(0) + ', ' + (av(Tw.mark[0]) - av(Tw.farTop)).toFixed(0) + ')'); }
+  ok(html.includes('    if (P.sub) return stepGround(S, x, H - cov, c);') && /level steps/.test(readme) && /lava field, folded range and worn range/.test(readme) && html.includes('breaks in a few big level steps'), 'the page or the README does not say that thin-bedded rock breaks in level steps of its own');
+}
+
 // E. How a throw and a hit move. A thrown body has the game's speed, length and time all at once; a shorter throw is the end of a full one; softer ground stops it sooner;
 // the ground gives in steps, one list for picture and sound, never two within 6 ticks; a torn plate stands at each step; a hit is over inside a second
 {
