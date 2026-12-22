@@ -20,6 +20,17 @@
 | Mac and Linux copies | contents on main (78a50b228) | no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
 | Planet made while you pick | first steps on main (7735c8457, 8f7bffde2) | the rest of the work | World, Simulation |
 | Fewer frame drops on city camera turns | cause read (b69a27484) | the fix | Rendering, Performance |
-| The switches Orb's copy has on, made the game's default (proposed by the stand-in) | not decided | the count of them (Tools), then the EP's ruling | Tools, EP |
 
 **Not in the next copy unless the EP says otherwise:** co-op attacks, the new beam struggle's re-cut, a richer picture, and the roster's new shape language (a hybrid of heavy ends and long cloth: tagged after alpha).
+
+## Switches on in Orb's copy and off in main
+
+**The rule (EP, 21 December):** when a copy built from Orb's state has been played by Orb and Orb is happy with it, all its rows go on in main in one landing and the rows are deleted. The usual gates still hold for each row.
+
+Counted by Tools (docs/tools/orb-state-to-main.md). Read at each check-in; it should fall, not grow.
+
+| Date | Main read | Rows | With a written condition | Waiting only on another switch | No condition written |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 21 December | 43ec37e73 | 51 | 25 | 7 | 19 |
+
+Not in the 51: three more switches the network copy turns on (the Pile-On mode itself, the planet choices, play over a network), and the walls and crash-through rows, which are still parked.

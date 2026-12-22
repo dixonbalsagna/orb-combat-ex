@@ -10,6 +10,8 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 
 **not met** = the latest evidence shows the line failing or a part of it missing. CI evidence is from the last fully green run, on 544b89802; later runs on main failed or had not finished.
 
+**Switches:** 51 rows are on in Orb's copy and off in main (21 December, docs/tools/orb-state-to-main.md: 25 with a written condition, 7 waiting only on another switch, 19 with none). So no line shown only in Orb's copy is shown on main. **The rule (EP, 21 December):** when a copy built from Orb's state has been played by Orb and Orb is happy with it, all its rows go on in main in one landing and the rows are deleted. The usual gates still hold for each row. The count is tracked on next-copy.md.
+
 ## 1. The definition
 
 | Line | Mark | What shows it today |
