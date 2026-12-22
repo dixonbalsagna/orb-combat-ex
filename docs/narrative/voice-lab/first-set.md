@@ -61,22 +61,38 @@ The game doesn't remember what was said in the last match, so the same line can 
 - **The first blow is the exception to the rest, not to the lateness.** Today, if another line played in the three seconds before, it is skipped and marked as used (QA: 6 of 30 matches). Let it speak through the rest, at the moment of the blow or not at all. A retry later would have Grist claim the first hit after the third.
 - **The other moments** come round again by themselves.
 
-## What it takes to switch on
+## Pile-On's five moments
 
-The picker (`ui/core/narrative_barks.gd`) needs **no new code** for the set itself. A fighter with no lines at a moment is simply quiet. It doesn't read `excluded_lines`; a line stops playing because it has left its moment's list. But four things around it do need a hand:
+The lines are on `pile-on-lines.md`, for Orb to mark. **The game already sends a signal for every one of these**, so the fight itself doesn't change. Only the line picker does.
 
-| What | Whose | Why |
-| :--- | :--- | :--- |
-| Take the eight silent moments out of `beats`, with their lines noted in `excluded_lines` | Narrative | The schema refuses a moment, or a fighter in one, with an empty list |
-| Two new `source` names: lines liked in a warm-up round, and Orb's words from one | Tools (schema), UI (`bark_check.gd`), me (lint) | Both lists are closed, so the seven new lines would fail |
-| `bark_check.gd` expects at least three lines in one minute | UI | At a line every half minute, it will fail by design |
-| A way to have it on in Orb's copy and off on main | Tools | The data has one `enabled`, and I found no switch that reaches it |
+| Moment | What it reads | About how often | When a line may play |
+| :--- | :--- | :--- | :--- |
+| A wave is cleared | `horde_rest` | 5 times in a six-wave run | Three times in four. One fighter speaks, and it isn't the same one twice running |
+| You hit the body your partner sent | `horde_juggle` twice running on one body, with a different `attacker` | Not counted yet: needs two players | At most once a wave each |
+| A slam | `horde_slam` (`attacker`) | About 150 a run | At most once a wave each, and only when it ends a juggle both of you had a hand in |
+| A long juggle | `horde_juggle`, whose `text` is the hit count, with both players' hits in it | Not counted yet | Once a wave at most. **First guess: from the eighth hit.** A body takes about four on average (707 sends, 172 bodies broken) |
+| Your partner goes down | `horde_down` | Not counted yet | Always, but no line twice in a run |
 
-And the first-blow fix above, which is UI's.
+Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde/pile-reads/`). **No line is said twice in a run**, and the rests in the table above hold here too. With sixteen lines at most, a six-wave run should have about ten of them. That is an estimate; nothing has been played.
 
-## The one thing to know before switching it on
+**These lines are for Grist and Loupe together.** "You were supposed to lose to me." means nothing to Orza. Any other pair stays silent in these moments until it has lines of its own.
 
-**In Pile-On the game speaks one line a match, the opening blow's.** Blows on the pack don't count as heavy, and a felled enemy isn't a launch, so no other moment fires. If Orb and Orb 2 play co-op Pile-On, they will hear almost nothing of this set, and Loupe's one line ("This is the fight you wanted, right?") is wrong to a crowd. The set is for one-on-one matches until Pile-On has moments of its own.
+## What it takes to switch on: one change, after Orb has marked the Pile-On lines
+
+| Owner | What they do |
+| :--- | :--- |
+| **Voice Lines (me)** | The final list: every liked line, its moment and its source. The lint learns the two new source names and the five new moments, with a cleared wave treated as a break |
+| **Narrative** | The data edit in `live_barks.json`: the first set in, the eight silent moments out of `beats` (the schema refuses an empty list) with their lines noted in `excluded_lines`, the five new moments in, and the new rests and chances |
+| **Tools** | The schema: two new `source` names (liked in a warm-up round; Orb's words from one), a "partner" field so a line can be kept for one pair, and once-a-wave and hit-count limits on a moment. And a way to have the lines on in Orb's copy and off on main: the data has one `enabled`, and I found no switch that reaches it |
+| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
+| **QA** | In the two-player runs it already holds: how often a body goes from one partner to the other, how long shared juggles get, and how often a partner goes down |
+| **EP** | Which copy it goes in |
+
+The one-on-one set alone would need no new picker code beyond the first-blow fix. The five Pile-On moments do.
+
+## Why the two come on together
+
+**In Pile-On the game speaks one line a match, the opening blow's.** Blows on the pack don't count as heavy, and a felled enemy isn't a launch, so no other moment fires. If Orb and Orb 2 play co-op Pile-On, they will hear almost nothing of this set, and Loupe's one line ("This is the fight you wanted, right?") is wrong to a crowd. So the set waits, and comes on together with the Pile-On moments above (EP, 21 December).
 
 ## After this: what to write next
 
