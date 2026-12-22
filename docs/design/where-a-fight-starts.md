@@ -64,7 +64,7 @@ Apart from that, nothing is promised after the line turns, and nothing is steere
 | **A kind of ground** | Any that this planet has. It doesn't use up a card. **In Pile-On the pick beats the town:** of the spots that fit, take the one nearest a town (still 32 bh clear of it), however far that is. With no house in reach, wave 1 comes from in front, as already ruled. A kind is missing only when the planet has no fair spot of it |
 | **Anywhere** | Truly random dry land, nothing favoured: the far end of the dial Orb asked for |
 
-**Rematch** stays where you are. Whether the scars stay too is Orb's call (I say yes). **New match** deals the next card. Online, the host picks and the friend sees the choice before readying up.
+**Rematch** stays in the same place. Whether the holes stay too is Orb's call (I say yes: [the-rematch.md](the-rematch.md)). **New match** deals the next card. Online, the host picks and the friend sees the choice before readying up.
 
 ## 6. What QA counts
 

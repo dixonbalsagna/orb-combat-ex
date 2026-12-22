@@ -400,8 +400,8 @@ Rules 1 and 2 are settled at the moment of the blow and stored as the crater's o
 
 | | During | Afterwards |
 | :--- | :--- | :--- |
-| **Versus** | Everything stays, for the whole match | **A rematch on the same planet keeps the damage** and starts at a fresh spot, at least an eighth of the way round. A new planet, or leaving to the menu, starts whole. Setup gets one switch: *Start on a whole planet* |
-| **Pile-On** | Everything stays, through every wave. Between waves fires go out, dust clears and water settles. The shape doesn't change | A new run starts whole |
+| **Versus** | Everything stays, for the whole match | **A rematch keeps the damage** and starts at its edge. New match starts whole, somewhere else ([the-rematch.md](the-rematch.md), 22 December, which replaces the fresh spot an eighth of the way round and the setup switch) |
+| **Pile-On** | Everything stays, through every wave. Between waves fires go out, dust clears and water settles. The shape doesn't change | As versus |
 | **Campaign** | Everything stays, through an episode, an arc and every return to that planet | A new story starts everything anew |
 
 - **The campaign is Orb's own answer:** a city you flatten "stays flattened the next time that planet comes up", and "starting a new story should begin everything anew".
