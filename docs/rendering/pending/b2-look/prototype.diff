@@ -1,0 +1,100 @@
+--- a/sim/director/beam_space.gd
++++ b/sim/director/beam_space.gd
+@@ -699,13 +699,18 @@
+ 		if b.sv <= 0.0 or not b.segOn or b.clashing or b.catchT < 0:
+ 			continue
+ 		var D = DirBrawl.rivalOf(S, b.A)
++		var n0: int = SimBeamSeg.count(b)
++		var pours: bool = n0 > 0 and SimDetMath.hypot(b.seg[(n0 - 1) * SimBeamSeg.STRIDE], b.seg[(n0 - 1) * SimBeamSeg.STRIDE + 1]) < 1.0   # PROTOTYPE: its newest piece is at the muzzle
+ 		if b.catchS < 0.0:
+-			if _answering(S, D, b):
++			if pours and _answering(S, D, b):
+ 				b.catchS = SimDetMath.hypot(SimWrap.sdx(b.ox, D.x), (D.y + CHEST) - b.oy) + float(cfg().bodyR) * 0.5   # just inside the body, past its chest: the front reaches it and every tick inside counts, as it would passing
+ 				SimFx.cue(S, D, "beam_caught", "hold", str(b.stage))
+ 			continue
+ 		if not _answering(S, D, b):
+ 			_release(S, b, D, "letgo")
++		elif pours and b.segT < b.holdT + 40:
++			b.emitLeft = maxi(b.emitLeft, 1)   # PROTOTYPE: caught while it pours, it pours on until the answer fires
++			b.life = maxf(b.life, b.t + 0.5)
+ 		elif b.catchT == 0:
+ 			if b.emitLeft <= 0 and _tailAt(b):
+ 				b.catchT = now + 1
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -332,7 +332,7 @@
+         "price": [12, 20, 32, 38, 44, 50],
+         "dmgMul": [1.0, 1.6, 2.4, 2.8, 3.2, 3.6],
+         "dmgUnit": 96,
+-        "lastsSec": [0.33, 0.6, 0.9, 1.1, 1.3, 1.5],
++        "lastsSec": [0.55, 0.6, 0.9, 1.1, 1.3, 1.5],
+         "topDrainPerSec": 4.0,
+         "ai": true,
+         "aiStage": {"easy": 0.5, "medium": 0.75, "hard": 1.0},
+--- a/render/core/beam_view.gd
++++ b/render/core/beam_view.gd
+@@ -64,6 +64,11 @@
+ 	add_child(_front)
+ 
+ 
++var _lit: Dictionary = {}
++var _in_c = null
++var _in_k: Array = [0.0, 0.0]
++
++
+ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
+ 	var n: int = 0
+ 	# The scale a bright beam's tail is paced at: the flash register's (the closest pane's, so every pane draws one
+@@ -100,6 +105,9 @@
+ 		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
+ 		if bright and _carry.has(b):
+ 			k = maxf(k, float(_carry[b]) * fall(b.t, b.life))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
++		if b.get("catchS") != null and float(b.catchS) >= 0.0:
++			k = maxf(k, smoothstep(0.0, RenderLook.BEAM_RISE_S, b.t))   # PROTOTYPE: a caught beam stays whole while it waits for its answer
++		_lit[b.A] = [S.T, k]
+ 		if VfxBeamStream.on(b):
+ 			n = VfxBeamStream.draw(self, n, b, cam_x, z, k, bright, float(bt[1]), host)   # the beam as a stream (VFX): the same three prisms, laid along the sim's chain of segments
+ 			continue
+@@ -121,6 +129,16 @@
+ 	if c != null:
+ 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
+ 		var ck: float = clash_strength(S.T - c.t0, c.dur)
++		if _in_c != c:   # PROTOTYPE: a struggle takes its two beams over as lit as they were (they went dark and came up again)
++			_in_c = c
++			_in_k = [0.0, 0.0]
++			for si in range(2):
++				var who = c.A if si == 0 else c.D
++				if _lit.has(who) and S.T - float(_lit[who][0]) <= 1.5 * SimConst.DT:
++					_in_k[si] = float(_lit[who][1])
++		var rising: bool = S.T - c.t0 < RenderLook.CLASH_RISE_S
++		var cka: float = maxf(ck, float(_in_k[0])) if rising else ck
++		var ckd: float = maxf(ck, float(_in_k[1])) if rising else ck
+ 		_ck_last = ck
+ 		_ck_who = [c.A, c.D]
+ 		_ck_T = S.T
+@@ -142,8 +160,8 @@
+ 		var hd: float = VfxBeamWidth.clash_half(S, c, 1, S.T)
+ 		var ea: float = ha * wa if ha > 0.0 else -1.0
+ 		var ed: float = hd * wd if hd > 0.0 else -1.0
+-		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), ck, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk, ea)
+-		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), ck, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk, ed)
++		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), cka, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk, ea)
++		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), ckd, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk, ed)
+ 		if air:
+ 			_clash.update(S, c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, mid, ck, not clash_ok, z, host)
+ 		else:
+--- a/render/vfx/beam_stream.gd
++++ b/render/vfx/beam_stream.gd
+@@ -22,10 +22,11 @@
+ 	var seg: PackedFloat64Array = b.seg
+ 	var n: int = seg.size() / STRIDE
+ 	var out: Array = []
++	var cs: float = float(b.catchS) if b.get("catchS") != null else -1.0   # PROTOTYPE: where an answerer has caught it
+ 	var cur := PackedVector2Array()
+ 	for j in range(n - 1, -1, -1):           # newest (at the hand while it pours) first
+ 		var o: int = j * STRIDE
+-		if j < n - 1 and seg[o + STRIDE + 4] != seg[o + 4] + 1.0:
++		if j < n - 1 and (seg[o + STRIDE + 4] != seg[o + 4] + 1.0 or (cs >= 0.0 and Vector2(seg[o + STRIDE], seg[o + STRIDE + 1]).length() <= cs + 1.0 and Vector2(seg[o], seg[o + 1]).length() > cs + 1.0)):
+ 			if cur.size() > 1:
+ 				out.append(cur)
+ 			cur = PackedVector2Array()
