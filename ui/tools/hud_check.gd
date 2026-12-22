@@ -19339,12 +19339,15 @@ func _guide_column_rules() -> void:
 	var said := PackedStringArray()
 	var tried_g := 0
 	for sz in [Vector2(960, 540), Vector2(1024, 576), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440)]:
-		for step in [1.0, 1.25, 1.5]:
+		for step_dev in [[1.0, "kbd"], [1.25, "kbd"], [1.5, "kbd"], [1.0, "pad0"], [1.25, "pad0"], [1.5, "pad0"]]:
+			var step: float = step_dev[0]
+			var dev: String = step_dev[1]
 			var lost_n: Array = []
 			for on in [true, false]:
 				UiData.set_feature("planet_map", on)
 				root.size = Vector2i(sz)
 				var hudm: UiHud = await _lan_hud(sz)
+				hudm.hub.model(0).device = dev
 				hudm.hub.model(1).ai = true
 				if on:
 					hudm.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
@@ -19379,17 +19382,19 @@ func _guide_column_rules() -> void:
 				if not (lost_n[1] as PackedStringArray).has(nm):
 					taken.append(nm)
 			if step == 1.0:
-				said.append("%dx%d %d lost (%d without the globe)" % [sz.x, sz.y, (lost_n[0] as PackedStringArray).size(), (lost_n[1] as PackedStringArray).size()])
+				said.append("%dx%d %s %d (%d)" % [sz.x, sz.y, dev, (lost_n[0] as PackedStringArray).size(), (lost_n[1] as PackedStringArray).size()])
 				if not taken.is_empty() or (sz.y >= 720.0 and not (lost_n[0] as PackedStringArray).is_empty()):
-					costs.append("%s: lost %s" % [str(sz), ", ".join(lost_n[0])])
+					costs.append("%s %s: lost %s" % [str(sz), dev, ", ".join(lost_n[0])])
 			if sz == Vector2(1280, 720):
 				for nm in lost_n[0]:
 					for key in ["Fly", "Light", "Heavy", "Action", "Big blow", "Guard", "Strike"]:
 						if nm.begins_with(key):
-							costs.append("%s x%.2f: lost %s" % [str(sz), step, nm])
+							costs.append("%s x%.2f %s: lost %s" % [str(sz), step, dev, nm])
 	UiData.set_feature("planet_map", map_was)
-	print("guide column: lines lost from a full guide at normal text: ", ", ".join(said))
-	_ok(tried_g == 18 and costs.is_empty(), "guide column: with the globe on Auto a full guide loses no line at normal text (none at all from 1280 by 720 up), no attack line at 1280 by 720 at any text size, and its two blocks are on nothing %s" % str(costs.slice(0, 5)))
+	for c in costs:
+		print("C ", c)
+	print("guide column: lines lost from a full guide at normal text, with the globe (without): ", ", ".join(said))
+	_ok(tried_g == 36 and costs.is_empty(), "guide column: with the globe on Auto a full guide loses no line at normal text (none at all from 1280 by 720 up), no attack line at 1280 by 720 at any text size, on the keyboard and on a pad, and its two blocks are on nothing %s" % str(costs.slice(0, 5)))
 	root.size = Vector2i(1280, 720)
 	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
 	hud2.hub.model(1).ai = true
@@ -19420,12 +19425,12 @@ func _guide_lost(hud: UiHud) -> PackedStringArray:
 	var rect: Rect2 = hud.layout.hints[0]
 	var got: Dictionary = UiHints.plan(m, rect, hud.layout.s, o)
 	var all: Dictionary = UiHints.plan(m, Rect2(rect.position, Vector2(rect.size.x, 4000.0)), hud.layout.s, o)
-	var got_labels: Array = []
+	var got_specs: Array = []   # a line is known by its buttons: a cut list may shorten a greyed line's words
 	for r in (got["rows"] as Array):
-		got_labels.append(str(r["label"]))
+		got_specs.append(str(r["specs"]))
 	var lost: PackedStringArray = []
 	for r in (all["rows"] as Array):
-		if not (r["specs"] as Array).is_empty() and not got_labels.has(str(r["label"])):
+		if not (r["specs"] as Array).is_empty() and not got_specs.has(str(r["specs"])):
 			lost.append(str(r["label"]))
 	return lost
 
