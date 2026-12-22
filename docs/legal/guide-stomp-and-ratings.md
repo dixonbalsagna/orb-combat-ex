@@ -2,6 +2,8 @@
 
 Owner: Legal and IP Compliance. 2026-10-16. Written for Orb, who asked for more context before any ruling: a brutal curb stomp and an over-the-top crash from the sky "should be judged differently". They are. This is general information, not legal advice; board rules change and are applied by people, so the only real answer comes from filling in the questionnaires on the real build (free, see the selling guide). Board criteria below are from the boards' public descriptions as I know them, not re-read today.
 
+**Status 2026-12-21 (RL-481).** The rating target is Mature. The choice under "What to do now", (a) or (b), has not been made, so (a) holds: no stomp on a downed head, face, neck or groin.
+
 ## What rating boards actually look at
 Boards do not count blows; they ask what a player sees and what the game does with it. The same move can land in different places on these questions:
 

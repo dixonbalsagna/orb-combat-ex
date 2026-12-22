@@ -2,6 +2,8 @@
 
 Owner: Legal and IP Compliance. 2026-10-16. Screens `homework/done/11-lines-the-brawl.md` (Orb's marks and Google Gemini's rewrites, approved by Orb as direction; `docs/ep/vision.md`, "Orb's homework 11"). Paper only; nothing is applied. A screen, not legal advice. RL-153 to RL-155; new rows ai01 (provenance) and the notes below.
 
+**Update 2026-12-21 (RL-481).** The eating question below is settled. The rating target is Mature (`docs/ep/vision.md`), and Orb's decision of 2026-10-31 (RL-220, `bolus-predator-screen.md`) clears a brief bite or clamp by a machine jaw on a fighter. Chewing, swallowing, gore, eaten limbs and any shown or sounded consumption stay restricted, as standing limits and not "until the rating decision". Row `ln02` in `movegen-banned.json` is the current rule and wins over this page.
+
 ## 1. Provenance and terms: **Pass; record it**
 - **Who owns it.** Google's Gemini API terms (read today, ai.google.dev/gemini-api/terms) say Google does not claim ownership of what you generate, that it may produce the same or similar output for others, and that you are responsible for how you use it and for reviewing it. I could not confirm the consumer Gemini app's own terms (policies.google.com/terms was not read; the older generative AI addendum says it no longer applies to most users). **Assume the same position for the app, unverified.**
 - **US copyright.** Same as every AI tool here (`licence-recommendation.md` §8): AI-only text is likely unprotected, so anyone could copy it, whatever our licence says. Protection rests on what Orb and the team wrote and edited, the selection and arrangement of the lines, the characters as a whole and the name. **ADR 0007 already accepts this** and says no content class needs a human author.

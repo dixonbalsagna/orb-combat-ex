@@ -14,12 +14,12 @@ Owner: Legal and IP Compliance. 2026-10-12. Screens `docs/combat/pending/roster/
 
 **The correction:** sheet row 48 (the Protagonist's "falling palm to the chest (both arms)") contradicts D5, L3 and h05: the fall is **one arm**, and `pu.su_drive` was redrawn as one arm. Either the label is stale or the key set still reads as two hands. Fix the label or the data; if the contact really uses both hands they stay apart, below shoulder height until the last 6 ticks, never clasped.
 **The re-aimed rows 65 and 66** (the rival's stepping edge of the foot to the legs; falling forearm plate to the arm): pass; ordinary places.
-**Labels:** Press, Courier, Hopper are working names: generic words, no issue. Keep "Demon Cyborg" off public text until the design is settled (the consumption is a rating question, below).
+**Labels:** Press, Courier, Hopper are working names: generic words, no issue. Keep "Demon Cyborg" off public text until the design is settled (the consumption question is settled, RL-220).
 
 ## 2. The stomp (rows s09, RL-134)
 - **On a standing opponent: clear.** A sole or heel from above on the chest, gut, legs or shoulder is the cleared stomp and axe kick, and the head by the heel is an ordinary axe kick.
 - **On a downed opponent, torso and limbs: clear** under the Mature target.
-- **On a downed opponent's head, face, neck or groin: out of the base moveset until the rating decision.** This is a ratings point, not an originality one: it is the image most likely to attract a violence-towards-defenceless-people descriptor (PEGI 18's own term) and to move a listing toward Adults Only or a refused classification in stricter markets (general knowledge, not checked today). If Orb wants it, make it a **finisher only**: a rare, non-repeatable state, never in a public trailer or screenshot, and run through the IARC and Steam questionnaires on the real build first.
+- **On a downed opponent's head, face, neck or groin: out of the base moveset until Orb picks (RL-481, guide-stomp-and-ratings.md).** This is a ratings point, not an originality one: it is the image most likely to attract a violence-towards-defenceless-people descriptor (PEGI 18's own term) and to move a listing toward Adults Only or a refused classification in stricter markets (general knowledge, not checked today). If Orb wants it, make it a **finisher only**: a rare, non-repeatable state, never in a public trailer or screenshot, and run through the IARC and Steam questionnaires on the real build first.
 - The Hopper's card can say "never a blow on a downed opponent's head" until then.
 
 ## 3. The barrage as the Anti-hero's signature (sg01, RL-135)

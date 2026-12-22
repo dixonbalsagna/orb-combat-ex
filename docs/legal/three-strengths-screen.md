@@ -61,7 +61,7 @@ All pass as shapes (each was screened as a heavy of the old kind). Played on a 2
 - **The rival, a show-off:** pass with **h07**: the open tell keeps the limb drawn back, **never arms spread as an invitation and never a beckon**; "chin up" is fine as a posture; the limb he **leaves out after the blow lasts 12 ticks or fewer** (a beat, not a held pose); no taunt pose is built into a blow.
 
 ## Not in scope (as the EP said)
-Vicious blows inside a clinch, and the rating question, wait on Orb's confirmation.
+Vicious blows inside a clinch, and the rating question, wait on Orb's confirmation. (Settled since: Orb confirmed the blows on 2026-10-06, RL-111, and the Cyborg's bite in RL-220.)
 
 ## What I must see drawn
 1. A heave heavy and a fall heavy (the sink and the rise).

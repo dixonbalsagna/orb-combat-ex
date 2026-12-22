@@ -25,7 +25,7 @@ Owner: Legal and IP Compliance. 2026-10-06. Screens the EP's draft (`site-previe
 | :-- | :-- |
 | `er-blast-land.jpg` (a point-blank blast: hollow ring, crossed lines, spill) | **Pass.** No title, no placeholder name (a "P1" bubble and the red markers are UI). Alt text: describe it |
 | `br-double.jpg` (the double hit) | **Pass** (the contact marks cleared under k04) |
-| `bstage-towers.png` (downtown, a cracked and a collapsed tower, civilians) | **Pass.** No text, no names; the civilians are small stylised figures (the rating question stays with Orb) |
+| `bstage-towers.png` (downtown, a cracked and a collapsed tower, civilians) | **Pass.** No text, no names; the civilians are small stylised figures (settled since: no civilian deaths, RL-257) |
 | The sky strip (`sky.png`, from `sky-stills.svg`) | **Pass after a crop.** The image still carries the sheet's header ("The dynamic sky: the two fighters over each key ... Working labels", "the aura ring is an assumption") and a scroll bar: crop to the three panels only. The caption already says concept art, which is right: these are concept designs, not the game's current bodies |
 | `bmash.gif` (heavy flurry, two figures on a flat dark stage, no effects) | **Pass on content** (no title, no names, no effects). **Not as an inline GIF:** see 4 |
 | `zip.jpg` (in `img/`, not used by the page) | **Not reviewed.** Send it if you want to use it |
