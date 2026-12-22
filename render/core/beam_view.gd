@@ -28,6 +28,9 @@ var _seen: Dictionary = {}    # the beams at the last tick
 var _ck_last: float = 0.0     # the clash's strength at the last tick it was on, its two fighters, and that tick's sim time
 var _ck_who: Array = []
 var _ck_T: float = -INF
+var _lit: Dictionary = {}     # fighter -> the strength of the beam still leaving their hands, as this view's last picture drew it (_beam notes it)
+var _in_c = null              # the clash whose two beams were taken over as lit as they were, and the strength each side brought (0: no such beam, and it comes up as before)
+var _in_k: Array = [0.0, 0.0]
 var _tick_T: float = -INF     # the sim time of the last tick looked at (update runs every frame, more often than the sim ticks)
 
 
@@ -70,6 +73,8 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	# beam's tail at the same place in the world); a tool's posed state has only this view's own.
 	var ppu: float = host.vfx.px_per_unit if host != null else z
 	_front.begin()
+	var was: Dictionary = _lit
+	_lit = {}
 	# 2v2 (SimHost.draw_others): the other fights' beams too, each on its own fight's clock, and calm: they don't ask the
 	# flash register, which is the fight in S's.
 	var all: Array = []
@@ -121,6 +126,14 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	if c != null:
 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
 		var ck: float = clash_strength(S.T - c.t0, c.dur)
+		# Two beams that meet are lit already: each goes on at the strength it was last drawn at while the clash's own comes up (they went dark for the rise and came back).
+		# Only a beam that still left its fighter's hands: one that had gone out from them comes up as before, never whole at once.
+		if _in_c != c:
+			_in_c = c
+			_in_k = [float(was.get(c.A, 0.0)), float(was.get(c.D, 0.0))]
+		var up: bool = S.T - c.t0 < RenderLook.CLASH_RISE_S
+		var ka: float = maxf(ck, float(_in_k[0])) if up else ck
+		var kd: float = maxf(ck, float(_in_k[1])) if up else ck
 		_ck_last = ck
 		_ck_who = [c.A, c.D]
 		_ck_T = S.T
@@ -142,8 +155,8 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		var hd: float = VfxBeamWidth.clash_half(S, c, 1, S.T)
 		var ea: float = ha * wa if ha > 0.0 else -1.0
 		var ed: float = hd * wd if hd > 0.0 else -1.0
-		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), ck, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk, ea)
-		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), ck, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk, ed)
+		_beam(n, Vector2(ax, c.A.y + 38.0), m, (26.0 + c.A.tier * 8.0) * wa, RenderLook.col(c.A.aura), ka, z, clash_ok, c.A.z, mz, c.A, String(c.A.aura), S.T, true, false, 0, sk, ea)
+		_beam(n + 1, Vector2(ax + dx, c.D.y + 38.0), m, (26.0 + c.D.tier * 8.0) * wd, RenderLook.col(c.D.aura), kd, z, clash_ok, c.D.z, mz, c.D, String(c.D.aura), S.T, true, false, 1, sk, ed)
 		if air:
 			_clash.update(S, c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, mid, ck, not clash_ok, z, host)
 		else:
@@ -240,6 +253,8 @@ func _grow_pool(i: int) -> void:
 ## One beam from a to e (this view's x and the world's y). za, ze: the depth at each end (the sim's Beam.oz and zs; 0 on
 ## the fighter plane). A beam with no depth is placed exactly as it always was.
 func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: float, bright: bool = true, za: float = 0.0, ze: float = 0.0, who = null, hex: String = "", t: float = 0.0, at_heel: bool = true, short: bool = false, sw_side: int = -1, sk = null, half: float = -1.0) -> void:
+	if sw_side < 0 and at_heel and who != null:
+		_lit[who] = maxf(k, float(_lit.get(who, 0.0)))
 	_grow_pool(i)
 	var d: Vector2 = e - a
 	var l: float = d.length()
