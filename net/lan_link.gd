@@ -41,6 +41,8 @@ var leavingLans: Array = []     # NetLans saying bye after leave(), framed until
 var _role: String = ""          # "host" or "join"
 var _startReq: Array = []       # [seed, ai, setup]: a match for the game to start on the next poll (never inside the game's own tick)
 var _building: bool = false     # the game is building the match this link asked for
+var _drops: int = 0             # the game's count of dropped builds (SimHost.load_drops) when this one was asked for
+static var dropBlind: bool = false   # a check's negative control: a dropped build reads as built
 var _discLink = null            # the discovery link of this Host or Join, closed with it
 var _dressed: String = ""       # the looks last put on a network match's fighters: this PC's slot and the friend's pick
 
@@ -178,11 +180,15 @@ func poll() -> void:
 			leavingLans.erase(l)
 	if lan == null:
 		return
+	if _building and _hostDrops() != _drops and not dropBlind:
+		_dropped()
+		return
 	if not _startReq.is_empty():
 		var r: Array = _startReq
 		_startReq = []
 		_building = true
 		game.lan_start(r[0], r[1], r[2], lan.hubSlot)
+		_drops = _hostDrops()
 	if _building and not bool(game.lan_building()):
 		_building = false
 	if game.host.lan == lan:
@@ -198,6 +204,22 @@ func poll() -> void:
 		lan.pump(now)   # the call, the host's offer, this PC's build of it and the warning
 		if lan.adoptBuilt() and not _building:
 			game.host.lan = lan
+
+
+## The game dropped the build this link asked for (Back on the loading screen): the match loaded there is not it, so nothing of it is handed to the link. The friend, if there is a link to
+## them, is told (the pause menu's bye), and this Host or Join is over.
+func _dropped() -> void:
+	_startReq = []
+	_building = false
+	if lan.net != null:
+		leave()
+	else:
+		cancel()
+
+
+func _hostDrops() -> int:
+	var n = game.host.get("load_drops")
+	return 0 if n == null else int(n)
 
 
 ## The fighters wear the two players' aura picks (Legal RL-431). The game dresses them as a match is built (main._wear_auras), but a network match is built before this link is the game's

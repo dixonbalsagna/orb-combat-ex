@@ -75,6 +75,7 @@ class Host:
 	var S: SimState
 	var setup_used: Dictionary = {}
 	var lan = null
+	var load_drops: int = 0   # SimHost's
 
 
 ## main.gd's part for the link (lan_match, lan_start, lan_building, lan_end, lan_reduced), building the match over frames.
@@ -118,6 +119,13 @@ class Game:
 
 	func lan_building() -> bool:
 		return left > 0
+
+	## Back on the loading screen (main._on_loading_back, SimHost.cancel_load): the build is dropped part-way; the match loaded is the one before it.
+	func drop_load() -> void:
+		if left > 0:
+			host.load_drops += 1
+		left = 0
+		job = []
 
 	func lan_aura() -> Dictionary:
 		return aura
@@ -323,11 +331,17 @@ func _initialize() -> void:
 		before = fails
 		_webBuildRow(true)
 		var webMissed: int = fails - before
+		NetLanLink.dropBlind = true   # a dropped build handed over as if built
+		before = fails
+		await _dropRows()
+		var dropMissed: int = fails - before
+		NetLanLink.dropBlind = false
+		print("  with a dropped build read as built, %d dropped-build rows failed" % dropMissed)
 		print("  with home candidates carried into the online codes, %d of the online rows failed" % homeCarried)
 		print("  with a native build read as the web build, %d web build row failed" % webMissed)
 		print("  with Play again kept on an end that is undone, %d of the corrected end's rows failed" % loose)
 		fails = 0
-		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0
+		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0 and dropMissed > 0
 		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
 			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
 		quit(0 if all else 1)
@@ -350,6 +364,7 @@ func _initialize() -> void:
 		await _missedRow(false, mode)
 		await _missedRow(true, mode)
 	await _cancelRow()
+	await _dropRows()
 	await _progressRow()
 	await _lostRow()
 	await _auraRow()
@@ -883,6 +898,36 @@ static func _sorted(a: Array) -> Array:
 	var b: Array = a.duplicate()
 	b.sort()
 	return b
+
+
+## Back pressed in the middle of a load, without the menu's own cancel (the link's guard alone). The host's build dropped: no tick goes through the link and its Host is over. The joiner's,
+## with the two connected: the same there, and the host is told at once instead of waiting on "getting ready".
+func _dropRows() -> void:
+	_fresh()
+	var h: PC = await _pc(HOST_AT, true, {})
+	_hostUp(h)
+	_frames([h], BUILD_FRAMES / 2)
+	var mid: bool = h.game.left > 0 and h.game.starts == 1
+	h.game.drop_load()
+	_frames([h], BUILD_FRAMES + 30)
+	var off: bool = h.link.lan == null and h.game.host.lan == null and h.game.linkTicks == 0 and not h.hud.lan.in_match and not _names(h).is_empty() and String(_names(h).back()) == "off"
+	ok(mid and off, "dropped build, host: Back in the middle of the load hands nothing to the link, which ends its Host (%s %s; ticks %d; %s)" % [mid, off, h.game.linkTicks, str(_names(h).slice(-3))])
+	await _done([h])
+	var p: Array = await _join()
+	h = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.game.left > 0)
+	_frames([h, j], BUILD_FRAMES / 2)
+	mid = j.game.left > 0 and j.link.lan != null and j.link.lan.net != null and h.game.host.lan != null
+	j.game.drop_load()
+	_frames([h, j], 240, func() -> bool: return h.hud.lan.card == "failed")
+	_frames([h, j], BUILD_FRAMES)
+	off = j.link.lan == null and j.game.host.lan == null and j.game.linkTicks == 0 and not j.hud.lan.in_match
+	var told: bool = h.hud.lan.card == "failed" and h.hud.lan.reason == "lost" and not h.hud.lan.in_match and h.link.lan != null and h.link.lan.net.session == null
+	ok(mid and off and told, "dropped build, joiner: Back in the middle of its build starts no match, and the host's card fails \"lost\" instead of waiting (%s %s %s; host card %s %s; host %s; joiner %s)" % [
+		mid, off, told, h.hud.lan.card, h.hud.lan.reason, str(_names(h).slice(-3)), str(_names(j).slice(-3))])
+	await _done([h, j])
 
 
 ## The link lost before the match (Orb's LAN test of d0e047ef: ENet dropped the joiner during a big planet's last frame, and both cards said

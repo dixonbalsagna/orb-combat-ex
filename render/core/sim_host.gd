@@ -197,8 +197,13 @@ func prefetch_step() -> void:
 		pre_job = null   # made: the match will find it
 
 
+var load_drops: int = 0   # builds cancel_load has dropped part-way: NetLanLink reads it, so a network match is never handed one
+
+
 ## Back from the loading screen: nothing kept. The load, the call it waited for and the planet made ahead are dropped (what World has already memoised stays: it is the planet's, not the match's).
 func cancel_load() -> void:
+	if loading():
+		load_drops += 1
 	load_job = null
 	_load_call = []
 	match_job = null   # a match half started is dropped too: the next new_match starts one whole

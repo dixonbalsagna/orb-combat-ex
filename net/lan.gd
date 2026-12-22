@@ -742,11 +742,11 @@ func netState(now: float) -> Dictionary:
 	return {"state": "off"}
 
 
-## The link to the friend closed before the match began, after the friend was heard: ENet dropped a PC that went quiet too long (before the
+## The link to the friend closed before the match began, or they said bye (their game dropped its build), after the friend was heard: ENet dropped a PC that went quiet too long (before the
 ## longer limits, a big planet's last frame on the old PC), or the friend's game closed. Before this, both cards said "getting ready" for ever,
 ## and the joiner's calls again were turned away by a host still holding the dead link. Now it is a card on each PC, said once in the log.
 func _checkLost() -> void:
-	if lost or net == null or net.session != null or net.hs.heardAt < 0.0 or net.tr.isOpen() or _cancelled:
+	if lost or net == null or net.session != null or net.hs.heardAt < 0.0 or (net.tr.isOpen() and not net.hs.bye) or _cancelled:
 		return
 	lost = true
 	net.hs.failed = LOST   # the handshake stops here too: no hello and no match, even if a packet still came through
