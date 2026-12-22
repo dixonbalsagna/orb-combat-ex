@@ -555,7 +555,16 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_horde_part())
 	su.merge(_waves_part())
 	su.merge(_pace_part())
+	if not strip_ground:   # (a tool pinned to the old strip ground plays no planet)
+		su.merge(_start_part(WorldDefault.apply(su, seed, true)))   # a New match names no planet: asked of the planet it will play
 	return su
+
+
+## The planet's baked start (World's data/biomes/starts-baked.json, read at once): {"arena"} for this setup's planet, {} when the starts are off, the setup already names an arena or the file
+## has none for it (docs/world/pick-a-kind.md). The one place the game reads it, so the planet made ahead, Start, New match and a network host agree.
+func _start_part(setup: Dictionary) -> Dictionary:
+	var st: Dictionary = WorldStarts.baked(setup)
+	return {"arena": st.arena} if not st.is_empty() else {}
 
 
 ## The computer's level, from the start menu's choice (UI: the menu config's ai_level). It is part of every match's setup after the menu has run ("aiLevel", read by SimCore), so New match
@@ -644,6 +653,7 @@ func planet_part(cfg: Dictionary) -> Dictionary:
 		out = WorldDefault.part(_menu_seed, not ui_hud.first_match_played())   # the first match ever (kept across sessions by the HUD, in the settings store) plays the fixed planet, the later ones draw
 	if not out.is_empty() and cfg.has("planet_size"):
 		out["planetSize"] = str(cfg["planet_size"])   # the setup's size row (World's sizes.json; GW1c): medium is today's planet
+	out.merge(_start_part(out))
 	return out
 
 
