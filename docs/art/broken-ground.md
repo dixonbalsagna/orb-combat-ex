@@ -111,7 +111,7 @@ The sheets above look down at the ground. The fight looks almost level along it,
 | Rock trench | Which way he went can be guessed from the steep end and the heap; the near ground drowns it | The long cut, the scoop and the heap are clear. The leaning slabs stay weak |
 
 **The fix, for Rendering:**
-1. Where the ground on the fighters' line is below its old level, paint everything under the line there as a **cut face**: each bed level at its true height, in three darkening steps going down, with a lit edge 2 to 3 px wide along the line. Ground that isn't broken keeps its own surface.
+1. Where the ground on the fighters' line is below its old level, paint a **cut face** under the line there: each bed level at its true height (never following the surface, or the beds hump up under the rim), darker going down, with a lit edge 2 to 3 px wide along the line. **Make it only as tall as the hole is deep at that spot (times 0.75)**, so it tapers to nothing at the lips. Painting the whole column (as on the rock and soil sheet) reads too, but its straight sides look like a box set in the ground. Ground that isn't broken keeps its own surface.
 2. Shade the far wall **by the way each facet turns** (lit, plain, shade), with facets alternating in and out, and a few upright joints. Without it the level view is a stack of straight stripes.
 3. **Soil:** a short steep scarp under the turf lip (1.5 body heights), then a fan of fallen soil, in place of one smooth slope. A shape change, so Game Design's and World's to agree.
 4. Nothing stands in front of the line. Blocks sit on the far ledges and floor.
@@ -119,6 +119,22 @@ The sheets above look down at the ground. The fight looks almost level along it,
 It changes what the player sees, so it needs the side-by-side look gate and both flash modes. Not tested in motion: the cut face's edges move as holes are dug and as the camera zooms.
 
 **Still wrong, whatever we paint:** at the usual size a full rock crater is as wide as the picture and soil's is wider, so neither has two visible lips. It reads as "we are down in a hole", not "there is a hole". Only the zoom-outs and the high view show the whole shape.
+
+### The street, sand and ice
+
+[The street](../../art/concepts/broken-ground/fightview-street.png) and [sand and ice](../../art/concepts/broken-ground/fightview-sand-ice.png), same camera and script.
+
+| Picture | Does it read? |
+| :--- | :--- |
+| Street, a full hit at tier 2 | **Yes, the best of all.** It fits the picture, so both lips show; tipped slabs with their paint, then paving, road base, gravel line and soil |
+| Street, tier 4 | Yes, as a deep bowl. The lips are off the picture |
+| Street, the skid strip | **Weakly.** Dark road inside dark road; which way he went is a guess. It needs the bared gravel and soil showing all along the floor |
+| Sand, tier 4, usual size | **No.** 38 body heights of hole in a 21 wide picture, 1.6 deep: it is stripes of sand |
+| Sand, zoomed far out | A shallow dish, just. Sand is better told by the slide, the colour change and the dust than by shape |
+| Glacier ice | Reads as broken plates and ledges, not clearly as a hole (wider than the picture) |
+| Lake ice over water | **Yes, at once:** floes, the broken edge, black water under the line |
+
+In this script even today's near-ground rule reads on the tier 2 street, because the hole is steep and ringed with slabs. My guess, not checked in the game: the street's trouble is more the shape and the road drawing over damage than the camera.
 
 ## For Rendering and VFX
 
