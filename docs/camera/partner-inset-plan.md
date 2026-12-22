@@ -32,14 +32,15 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
 
 ## Audio and Netcode
 
-- When the strip opens a partner inset of kind stakes or awesome, the host calls `AudioCues.partner_inset(S, kind, partner_slot)`, with kind `"stakes"` or `"awesome"` (Audio's names, docs/audio/partner-inset-plan.md).
-  - It calls once an inset, on the tick the frame's `open` rises from 0, never on a hold extension or an Up hold.
-  - Show-offs and the voice panel make no call.
-  - The rig reports `moment` (`"stakes"`, `"awesome"`, `"show-off"`) and `partner_slot` in the strip's frame.
+- **The audio call and the caption (§8; UI's park docs/ui/pending/partner-inset/).** Each tick the rig lists `inset_cues`: [kind, partner_slot] pairs, and the host calls `AudioCues.partner_inset(S, kind, partner_slot)` for each, with kind `"stakes"` or `"awesome"` (Audio's names). UI shows the caption from the same list.
+  - `"stakes"`: for every new stakes moment of the partner's, whether or not it gets an inset (refused, or dropped while you're busy), unless the moment is in your own picture.
+  - `"awesome"`: only when an awesome inset opens.
+  - Show-offs and the voice panel: none.
+- **The strip's frame** for a partner inset adds `moment` (`"stakes"`, `"awesome"`, `"show-off"`), `partner_slot`, `end` (-1 or 1: the strip's end nearer the partner, the shortest way round) and `up_hold`.
 - **Online and on LAN** (both run the rollback session; LAN's final tick is about 0 to 3 behind): the rig scores only from Netcode's confirmed records, `host.net_moments()` (docs/net/confirmed-moments.md).
   - One record per newly final tick, holding the cues of the kinds above, each seat's [stage, worn, hp, maxhp], the clash [A, D, mid], and the slams with their juggle sends.
-  - `NetMoments.cues`/`types` take the show-off cues when Encounter adds them.
-  - Off the network the list is empty, and the rig reads its own tick's events. Local split play never opens an inset anyway.
+  - `NetMoments.cues`/`types` take the show-off cues (`horde_blow`, `building_hit`) and each cue's `attacker`, `cause`, `stage` and `weight`: inset-cues' `grant-netcode.patch`.
+  - Off the network the host hands in null, not an empty list, and the rig reads its own tick's events. In a network match an empty list means nothing new is agreed yet, so nothing is scored. Local split play never opens an inset anyway.
   - `net_moments()` drains its queue on each call, so only the inset scorer calls it, once a frame. Anything else that wants the moments (a debug feed) gets them from the scorer.
 
 ## The order of parks
@@ -55,7 +56,7 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
    - the shot (the strip's own camera on the moment's point, its slow push);
    - the setting read ("all / big moments / stakes only / off": big moments leaves out the show-offs; UI's, passed in as the strip's mode is). Show-offs have no cue or caption; stakes and awesome get UI's caption and Audio's cue.
    - Uses only the cues that exist; the rows that need new cues wait.
-3. **inset-cues**: the scoring rows for the new cues, when Encounter or Simulation land them.
+3. **inset-cues** (parked 2026-12-21, docs/camera/pending/inset-cues): the scoring rows for the new cues, the network's records read properly, and the host's wiring. Its README lists what's left before Orb's copy.
 4. **inset-up**: a tap of Up while it's open holds it until the swing ends. Waits on §9.7's swing (Simulation's step 1).
 5. **The rings by distance online** (§8 reading §9.7): with the ring work.
 
