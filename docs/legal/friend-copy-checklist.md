@@ -40,6 +40,7 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 20 | The recorded yes to a test build for a named outside tester, asked only when the rows above are green (G8) | EP asks Orb |
 | 21 | **The friend's reply**, after reading the note and README, in the report channel: "I have read the note and the README, I am an adult." The note tells them not to play if they or anyone in their family has photosensitive epilepsy (G16). Kept on Orb's private list, never in the repository | Orb, the friend |
 | 22 | **Private download:** sent to that one person's account, never a public or "anyone with the link" address. Simplest is a file share to their account; an itch.io key also works but brings the page steps (RL-261, RL-272) | Orb |
+| 23 | Blocker: Orb types the names file (.private/testers/names.txt), then one local screen run, before any friend copy goes out (RL-483; the name check has never run). | Orb |
 
 ## Added for Windows (RL-443)
 
