@@ -744,7 +744,7 @@ A crater dug on the seam (x = 0) is exactly symmetric across it at every depth. 
 
 **Determinism.** For each seed the tool compares gameplay hashes every 60 ticks and at the end, across the sim alone and the full scene at 1/60 s frames, 1/144 s frames and irregular 2 to 50 ms frames (twice). All are identical. `--negative-control` nudges a fighter by 0.001 once, as a renderer write would, and the check then fails at the next checkpoint. `--live` without `--headless` also renders every frame on the GPU; it passed for seed 4. The web build reproduces the desktop gameplay hash (seed 4, tick 2400: `60432212cae42156`).
 
-**Performance** (seed 4, one tick per frame, vsync off; frame time is wall clock per frame; Ryzen 7 9800X3D and RTX 5070 Ti, a high-end machine):
+**Performance** (seed 4, one tick per frame, vsync off; frame time is wall clock per frame; the development machine, high end):
 
 | Build | Frame mean / p95 / p99 | Sim tick mean | View update mean | Draw calls |
 | :--- | :--- | :--- | :--- | :--- |

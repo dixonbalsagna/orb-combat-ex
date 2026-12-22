@@ -1,7 +1,7 @@
 # The first clash, timed in the EP's quiet slot (Rendering, 2026-12-02 06:37-06:42): A-RENDER-08's clash half with both of Rendering's parks.
 # iw = main 63c83c91 + warm-clash-meteor (c1d60cd7); ifw = iw + inset-first-sweep (f1777004). Both with Performance's scratch hook-perf and hook-evlog.
 # Web exports; Performance's docs/perf/tools/frame-bench.mjs --scene clash --reduced --ticks 300 --mark beam_outcome (the frames from 2 before the
-# clash's outcome to 10 after); RTX 5070 Ti through ANGLE; a fresh profile each run, below-normal priority, one browser at a time.
+# clash's outcome to 10 after); the development machine's card through ANGLE; a fresh profile each run, below-normal priority, one browser at a time.
 # Load checked first: CPU 3-8%, 0 Godot, 0 capture browsers. All 4 runs valid by the load rule (before 5-19%). Order: iw, ifw, then ifw, iw.
 
 #            median  clash frame (view)  frame before  the pair  2 medians + 4  over   | frame after  median of the 10 after

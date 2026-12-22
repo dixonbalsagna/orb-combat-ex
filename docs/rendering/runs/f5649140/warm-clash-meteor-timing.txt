@@ -1,5 +1,5 @@
 # warm-clash-meteor timing (Rendering, 2026-12-02 03:50-04:05, the EP's quiet slot "QUIET: Rendering start"). Park docs/rendering/pending/warm-clash-meteor/
-# (patch sha1 c1d60cd7). Builds: wcb = main f5649140, wca = wcb + the patch; web exports, the real GPU (ANGLE, RTX 5070 Ti, D3D11), headless Chrome through
+# (patch sha1 c1d60cd7). Builds: wcb = main f5649140, wca = wcb + the patch; web exports, the real GPU (ANGLE, the development machine's card, D3D11), headless Chrome through
 # Performance's tools (Tools' guarded launcher), a fresh profile per run, below-normal priority, one browser at a time. Load checked first: 0 Godot, 0 capture
 # browsers, CPU 2-10%. Nothing else of Rendering's ran.
 

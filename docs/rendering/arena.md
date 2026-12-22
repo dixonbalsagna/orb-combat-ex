@@ -51,16 +51,16 @@ At a calm moment World turns the ring about the pair (`docs/world/calm-turn-worl
 
   | | k 0 | k 32 | k 64 |
   | :--- | :--- | :--- | :--- |
-  | RTX 5070 Ti, p50 / p95 ms | 4.9 / 9.4 | 8.1-8.2 / 10.8-11.2 | 12.0-12.3 / 16.3-16.6 |
-  | RTX, frames over 16.7 ms | 2-7 | 2 | 24-28 |
-  | Radeon iGPU (`--igpu`), p50 / p95 ms | 8.7-8.8 / 19.1-32.5 | 9.0-9.3 / 19.2-20.3 | 12.4-12.9 / 19.6-30.9 |
+  | Graphics card, p50 / p95 ms | 4.9 / 9.4 | 8.1-8.2 / 10.8-11.2 | 12.0-12.3 / 16.3-16.6 |
+  | Card, frames over 16.7 ms | 2-7 | 2 | 24-28 |
+  | Integrated graphics (`--igpu`), p50 / p95 ms | 8.7-8.8 / 19.1-32.5 | 9.0-9.3 / 19.2-20.3 | 12.4-12.9 / 19.6-30.9 |
   | iGPU, frames over 16.7 ms | 62-88 | 65-73 | 72-88 |
 
   - The read is CPU work in the page: about 0.11 to 0.12 ms a column here (k 32 about 3.7 ms a tick, k 64 about 7.6).
-  - On the RTX the frame is CPU-bound, so it all shows.
+  - On the card the frame is CPU-bound, so it all shows.
   - On the iGPU the frame is GPU-bound, so k 32's read overlaps the GPU's work: plus 0.3 to 0.5 ms at the median, its long frames within the baseline's spread.
   - **So k 32 holds the iGPU's frame time, and warms a ring of 4,800 in 150 ticks, inside a full form pause (180).**
-  - The CPU here is fast (a 9800X3D). The old-laptop bound is the iGPU with Chrome's CPU throttle at 4 (two rounds, all valid):
+  - The CPU here is fast (the development machine's). The old-laptop bound is the iGPU with Chrome's CPU throttle at 4 (two rounds, all valid):
 
     | | k 0 | k 16 | k 32 |
     | :--- | :--- | :--- | :--- |

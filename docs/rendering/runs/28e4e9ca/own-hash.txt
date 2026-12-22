@@ -8,7 +8,7 @@ render gates (the EP's runs through the launcher, three groups at once): exit 0 
 seam_sweep exit 0 ground_check exit 0 feet_check exit 0 flight_check exit 0 feet_check_small exit 0 flash_check exit 0 determinism exit 0 pane_check exit 0 determinism_intro exit 0 lane_check exit 0 drawn_check exit 0 ground_link_check exit 0 feet_check_big exit 0 cue_check exit 0 patch_check exit 0 shape_check exit 0 sky_check exit 0 flash_reg_check exit 0 depth_check exit 0 open_check exit 0 after_check exit 0 hud_words_check exit 0 stage_check exit 0 validate exit 0 DONE 
 shader errors in the gate logs: 0
 # (captures run after near-floor's, the EP's order)
-oh1 page console (card): shader errors 0, never ready 0; renderer: ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11) 
+oh1 page console (card): shader errors 0, never ready 0; renderer: ANGLE (the development machine's card, D3D11) 
 oh1 page console (sw): shader errors 0, never ready 0; renderer: ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver) 
 # collapse, worst of 4 readings (960x540 and 1024x768, scale 1 and 2), both modes, medium
 ## oh0 (medium0)

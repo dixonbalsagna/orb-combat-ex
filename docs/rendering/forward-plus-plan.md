@@ -95,7 +95,7 @@ The stand-in's eleven points on this plan, then its three cross-plan points. Eac
 
 ## 3. Cost (estimates, before any measure)
 
-| | Orb's PC (Ryzen 7 9800X3D, RTX 5070 Ti) | The old PC (i5-6600K, GTX 1080) | Integrated (M1, Intel 11th-gen) |
+| | The development machine (high end) | The old PC (mid range, about ten years old) | Integrated (M1, Intel 11th-gen) |
 |---|---|---|---|
 | Tier suggested at first start | High | High, lighter: richness only (section 2b) | Low suggested; **the player may choose High** |
 | Forward+ itself, same picture | Roughly even on the GPU; its draw path is cheaper on the CPU than Compatibility's GL | Roughly even | n/a |
