@@ -49,3 +49,69 @@ The match key is seed, computer players, **the setup**, and a hash of the data.
 | Rollbacks of 1 to 8 ticks | up to **20**, the session's limit (the lossy profile has reached 14) |
 | Cases | a rollback with a slide half through its queue; a refused barred record; the store full; the box budget; the line turning between blows; a second match; the intro swap |
 | Mac against Windows | not testable on one PC: the canonical columns, and the desync check in play, which only reports |
+
+## 5. The block grid: trying to break it
+
+A read of the contract at `52b7aaa78` (its sections 4a and 7) against the store, the stage, the session and the snapshot. **Paper only: nothing run.**
+
+| Case | Verdict |
+| :--- | :--- |
+| A rollback across the tick a blow lands | **Holds, with one line** (5.1) |
+| A rollback across the 15 ticks of opening | **Breaks** (5.2) |
+| A rollback longer than 20 ticks | **Holds in play; breaks in checks and any later restore** (5.3) |
+| A late joiner building in another order | **Holds by replaying inputs; needs one line from records** (5.4) |
+| Two blows on one tick | **Holds, with one line** (5.5) |
+| Records dropped or merged at the cap | **Breaks** (5.6) |
+| The grid in the state hash | **Yes, one number** (5.7) |
+
+### 5.1 Across the blow
+
+The records are cut, and superseding undoes itself: it's worked out from the newer record's pointer, and no older record is edited. The journal undoes every rewrite stamped later than the restored tick. The gap is the kept cells: "filed under a hash of the records" would hand one group's cells to another that the same records reach.
+
+**Line:** *Kept cells are filed under the planet, the group and the records due there, and emptied at a new match.*
+
+### 5.2 Across the opening
+
+1. **There's no tick to count from.** A record holds the fight's clock, `S.T`. It's one per fight (swapped in 2v2), moves by the match's time scale and stops in hit-stop. After a restore, nothing says when a group is due, and a queue kept beside the grid is restored by nothing.
+2. **The ground changes while the count and hash don't.** §7 keys every ground cache on count and hash. A column remembered at the 3rd tick of the opening is still "good" at the 10th, and the PC that rolled back re-reads it where the other doesn't.
+
+**Lines:** *Each record also holds the `S.tick` it was written on (a seventh number), and what's due is worked out from that and the tick, with no queue.* *A rewrite, and its undo, drops the remembered reads of its group, in the simulation and the picture, as a new record does.*
+
+`S.tick` runs through hit-stop. If the ground should hold still then, it needs a counter of its own in the snapshot.
+
+### 5.3 Longer than the journal
+
+In play the depth is bounded: a LAN match runs at most 8 ticks ahead and saves every second tick (about 9), and the session's own limit is 20. But the rollback check restores 30 ticks back, and into a new state; a journal can do neither.
+
+**Line:** *The journal is only a shortcut: after any restore, a grid that doesn't show the state's count, hash and tick is thrown away and rebuilt from the list.*
+
+For whoever builds it: the snapshot copies every field of the state by reflection, so the grid and its journal go in `SimState.SNAPSHOT` as `skip`, and `S.afterRestore()` (which every restore already calls) puts them right.
+
+### 5.4 Joining late
+
+Replayed inputs write the same list, so the same grid. Records sent instead must keep their places: superseding points at a place in the list, and the running hash depends on the order. Without 5.2's tick a joiner would also open a half-open crater all at once.
+
+**Line:** *The list travels as it is, in order, and the joiner checks its count and running hash before building.*
+
+### 5.5 Two blows, one tick
+
+The order is fixed: fight 0, then fight 1, and a set order of bodies and shots inside each. The grid comes out the same either way, being built from the whole list. But a group rewritten twice in a tick has two journal entries.
+
+**Line:** *The journal is undone newest first* (or each group is rewritten once, at the end of the step).
+
+### 5.6 At the cap
+
+The contract says a crater is never refused and the strip fallback goes. The store's append refuses at 16,384 whatever the kind, so as written that crater is lost. And anything that takes records out of the array to make room breaks the cut back to a length, the supersede pointers and the running hash.
+
+**Line:** *Nothing is ever taken out or moved: "dropped" and "absorbed" mean skipped by reads, decided from the newer records, and scorch and cracks stop short of the cap so the last places are craters'.*
+
+### 5.7 The hash
+
+**Yes.** "Derived" is only true while the undo, the kept cells and the rebuild are all right, and those are exactly what can be wrong on one PC alone. Unhashed, a wrong cell shows when a body first touches it, which may be minutes later.
+
+**Line:** *The state hash takes one number, with the switch on: the XOR of a hash of every cell group (its place and its cells), updated at each rewrite and undo, an undo computing it again from the cells it put back.* Its cost should be small beside working the cells out (not measured).
+
+### For `ground_order_check`
+
+Add: a restore part way through an opening with the ground's caches warm; a restore further back than the journal; a restore into a new state; two groups under the same records; and the store at its cap.
+
