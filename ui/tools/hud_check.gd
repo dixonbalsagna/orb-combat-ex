@@ -185,6 +185,7 @@ func _run() -> void:
 	await _waves_rules()
 	await _pace_rules()
 	await _online_rules()
+	await _making_rules()
 	_setup_hint_rules()
 	await _partner_inset_rules()
 	await _light_rules()
@@ -3658,6 +3659,94 @@ func _setup_hint_rules() -> void:
 	for k in ["menu_modes", "menus_rail", "move_guide", "planet_sizes"]:
 		UiData.set_feature(k, held.get(k))
 	_ok(seen >= 16 and over.is_empty(), "menu: on the setup page no row reaches into the key hints, at six window sizes (%d pages; %s)" % [seen, ", ".join(over)])
+
+
+## "Getting your code" can stay up for ten seconds with no internet: a slow mark goes round, and after three seconds the line says it is still looking. Driven through the menus' public hook.
+func _making_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiPrefs.path = "user://ui_prefs_test_making.json"
+	UiPrefs.forget()
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("aura_pick", false)
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var link := _OnlineLink.new()
+	hud.lan_link = link
+	hud.set_process(false)
+	var play := func(seconds: float) -> void:
+		for i in range(int(round(seconds * 60.0))):
+			hud.advance_ui(1.0 / 60.0)
+			hud.advance(0.0)
+	var shut: Dictionary = hud.menu_where()
+	var none: bool = not bool(shut["open"]) and (shut["rows"] as Array).is_empty() and not hud.menu_pick("online") and not hud.menu_back()
+	hud.show_start_menu(false)
+	var first: Dictionary = hud.menu_where()
+	var same: bool = hud.menu_where() == first
+	_ok(none and same and bool(first["open"]) and str(first["page"]) == UiMenu.PAGE_MODES and str(first["card"]) == "" and (first["rows"] as Array).has("online") and str(first["focus"]) != "" and not hud.menu_pick("no_such_item") and hud.menu_where() == first, "menu hook: closed it says so and presses nothing; open it names the page and its items, and reading changes nothing (%s)" % str(first))
+	var went: bool = hud.menu_pick("online")
+	var card: Dictionary = hud.menu_where()
+	went = went and str(card["page"]) == "lan" and str(card["card"]) == "on0" and hud.menu_pick("host") and str(hud.menu_where()["page"]) == UiMenu.PAGE_SETUP and hud.menu_pick("start")
+	var making: Dictionary = hud.menu_where()
+	_ok(went and str(making["card"]) == "onmaking" and link.calls.size() == 1 and str(link.calls[0][0]) == "host", "menu hook: a press by id walks to Host and starts it, as the player's presses do (%s)" % str(making))
+	var line := func() -> String: return str(hud.lan.view()["lines"][0]["t"])
+	var turn := func() -> float: return float((hud.menu_plan().get("mark", {}) as Dictionary).get("turn", -1.0))
+	play.call(0.05)
+	var t0: float = turn.call()
+	var said0: String = line.call()
+	var always := true
+	var fits := true
+	var sigs: Array = []
+	for i in range(30):
+		play.call(1.0 / 30.0)
+		var p: Dictionary = hud.menu_plan()
+		var mk: Dictionary = p.get("mark", {})
+		always = always and not mk.is_empty() and (p["card_rect"] as Rect2).has_point(mk["pos"])
+		fits = fits and bool(p["fits"])
+		sigs.append(str(UiLan.sig(p)))
+	var t1: float = turn.call()
+	var moved: int = 0
+	for i in range(1, sigs.size()):
+		moved += 1 if sigs[i] != sigs[i - 1] else 0
+	_ok(always and fits and t0 >= 0.0 and absf(fposmod(t1 - t0, 1.0) - 1.0 / UiLan.MARK_TURN_S) < 0.03 and moved >= 25, "code wait: a mark is on the card in every frame and goes round once in %.1f s, redrawn as it goes (%.3f to %.3f, %d changes)" % [UiLan.MARK_TURN_S, t0, t1, moved])
+	play.call(1.5)
+	var before3: String = line.call()
+	play.call(0.7)
+	_ok(said0 == UiLanFlow.word("online_making") and before3 == said0 and line.call() == UiLanFlow.word("online_still") and UiLanFlow.word("online_still") != said0 and bool(hud.menu_plan()["fits"]), "code wait: after three seconds the line says it is still looking, not before (%s)" % line.call())
+	_ok(hud.menu_back() and str(hud.menu_where()["card"]) == "on0", "menu hook: Back goes one card out")
+	hud.menu_pick("host")
+	hud.menu_pick("start")
+	play.call(0.05)
+	_ok(str(hud.menu_where()["card"]) == "onmaking" and line.call() == said0 and hud.lan.waited < 0.2, "code wait: hosting again counts from the start")
+	hud.set_option("reduced_motion", true)
+	play.call(0.5)
+	var still: bool = (hud.menu_plan().get("mark", {}) as Dictionary).is_empty() and line.call() == said0
+	play.call(3.0)
+	_ok(still and (hud.menu_plan().get("mark", {}) as Dictionary).is_empty() and line.call() == UiLanFlow.word("online_still"), "code wait: under Reduce motion there is no mark, and only the line changes")
+	hud.set_option("reduced_motion", false)
+	# Sizes where the Online card can be reached: with LAN and Online both ready the mode list needs about 670 px of height, and under that the start menu is the single card, which has no Online item.
+	for sz in [Vector2(1000, 660), Vector2(1280, 720), Vector2(1920, 1080)]:
+		var h2: UiHud = await _lan_hud(sz)
+		h2.lan_link = _OnlineLink.new()
+		h2.show_start_menu(false)
+		h2.menu_pick("online")
+		h2.menu_pick("host")
+		h2.menu_pick("start")
+		h2.lan.waited = 4.0
+		var p2: Dictionary = h2.menu_plan()
+		_ok(h2.lan.card == "onmaking" and bool(p2["fits"]) and not (p2.get("mark", {}) as Dictionary).is_empty() and (p2["card_rect"] as Rect2).grow(0.5).encloses(Rect2((p2["mark"] as Dictionary)["pos"], Vector2.ZERO).grow(float((p2["mark"] as Dictionary)["r"]))), "code wait: the mark sits inside the card and the card fits at %dx%d (%s, fits %s, card %s, mark %s)" % [int(sz.x), int(sz.y), str(h2.menu_where()), str(p2.get("fits")), str(p2.get("card_rect")), str(p2.get("mark"))])
+		h2.queue_free()
+	hud.queue_free()
+	await process_frame
+	for k in ["menu_modes", "menus_rail", "aura_pick"]:
+		UiData.set_feature(k, held.get(k))
+	UiModes.lan_ready = false
+	UiModes.online_ready = false
+	UiData.rf_net_lock = false
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = prefs_before
 
 
 func _lan_card_rules() -> void:

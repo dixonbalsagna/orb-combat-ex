@@ -2163,6 +2163,42 @@ func is_start_menu_open() -> bool:
 	return _notice_open and _menu_kind
 
 
+## --- The menus, for a tool (docs/ui/menu-hook.md): where the player is, a press of one item and a press of Back, so a check needs none of the private names. Reading changes nothing. A press does
+## what the player's press on that item does, its sound included. Nothing here draws, saves or reaches the sim.
+
+## {open, page, card, rows, focus}. page is the page up ("" for the single card), card the network card when page is "lan". Closed (no menu, or settings or a loading screen over it): all empty.
+func menu_where() -> Dictionary:
+	var up: bool = _menu_drivable()
+	var page: String = _menu_form() if up else ""
+	var rows: Array = _menu_rows().duplicate() if up else []
+	return {"open": up, "page": page, "card": str(lan.card) if page == "lan" else "", "rows": rows,
+		"focus": str(rows[clampi(_menu_focus, 0, rows.size() - 1)]) if not rows.is_empty() else ""}
+
+
+## Press the item with this id (one of menu_where().rows). False, and nothing happens, if the menu is not up or has no such item.
+func menu_pick(id: String) -> bool:
+	if not _menu_drivable():
+		return false
+	var at: int = _menu_rows().find(id)
+	if at < 0:
+		return false
+	_menu_focus = at
+	menu_action("accept")
+	return true
+
+
+## Press Back: one page or card out, as the player's Back does from there. False if the menu is not up.
+func menu_back() -> bool:
+	if not _menu_drivable():
+		return false
+	menu_action("back")
+	return true
+
+
+func _menu_drivable() -> bool:
+	return is_start_menu_open() and not _set_open and not is_loading()
+
+
 func menu_config() -> Dictionary:
 	return _menu_cfg.duplicate()
 
@@ -2978,6 +3014,10 @@ func _lan_slot() -> int:
 
 ## Every frame of a network match: the two plates' tags.
 func _lan_step() -> void:
+	if lan.card == "onmaking":   # no percent to show: how long it has been up, for its mark and its second line
+		if lan.since < 0.0:
+			lan.since = _ut
+		lan.waited = _ut - lan.since
 	var me: int = _lan_slot()
 	for i in range(mini(2, hub.models.size())):
 		var m: UiFighterModel = hub.models[i]

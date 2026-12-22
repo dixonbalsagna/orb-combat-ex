@@ -13,7 +13,12 @@ const SAVE_REASONS: Array = ["version", "files", "world", "slow", "lost"]   # th
 const MAY_START: Array = ["waiting", "ready", "getting", "calling", "starting", "warning", "onmaking", "onhost", "onreply", "onconnect"]   # the cards a match can begin from
 
 ## The card up: "" (none), "n0" (Host or Join), "waiting", "ready", "starting", "looking", "code", "calling", "getting", "failed", "out". The host's picks and the joining PC's warning are the setup page, not a card.
-var card: String = ""
+var card: String = "":
+	set(v):
+		if v != card:
+			since = -1.0
+			waited = 0.0
+		card = v
 var online: bool = false          # this attempt is over the internet
 var paste_line: String = ""       # under the code or the paste button: why a paste was not taken, or that the code was copied
 var code: String = ""            # the code to draw: the host's own, or the one this PC is calling
@@ -23,6 +28,9 @@ var slot: int = 0                # the lit slot of the code being typed
 var match_info: Dictionary = {}  # J3: {planet_size, you, friend}
 var reason: String = ""          # failed
 var saved: bool = false          # out of step: whether the report saved by itself
+const STILL_AFTER := 3.0         # seconds on "Getting your code" before the line says it is still looking
+var waited: float = 0.0          # seconds on that card, on the HUD's clock (UiHud._lan_step); 0 on every other card
+var since: float = -1.0          # the HUD clock when it came up (-1: not counted yet). Any change of card starts it again (see card)
 var report_line: String = ""     # after Save a report: what happened
 var building: bool = false
 var progress: int = -1           # this PC's own build of the match so far, a percent (Netcode's "progress"), or -1: the waiting and building cards say it
@@ -154,7 +162,7 @@ func view() -> Dictionary:
 			lines = [{"t": word("online_paste_ask"), "dim": false}]
 		"onmaking":
 			rows = cancel
-			lines = [{"t": word("online_making"), "dim": false}]
+			lines = [{"t": word("online_still" if waited >= STILL_AFTER else "online_making"), "dim": false}]
 		"onhost":
 			rows = [{"id": "copy", "label": word("online_copy"), "enabled": true}, {"id": "paste", "label": word("online_paste_reply"), "enabled": true}] + cancel
 			lines = [{"t": word("online_send_code"), "dim": false}, {"t": grouped(code), "dim": true}]
@@ -214,6 +222,8 @@ func view() -> Dictionary:
 	var out := {"rows": rows, "lines": lines, "code": big, "slots": slots}
 	if online:
 		out["title"] = word("online_title")
+	if card == "onmaking":
+		out["wait"] = waited
 	if card == "n0" and UiData.feature("aura_pick"):
 		out["aura"] = UiAura.mine()   # the look that will be worn, shown beside Host and Join
 	if card == "aura":
