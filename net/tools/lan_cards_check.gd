@@ -1178,6 +1178,8 @@ func _onlineFailRows() -> void:
 	var h: PC = p[0]
 	h.link.host({"online": true})
 	_frames([h, p[1]], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("failed"))
+	ok(not _names(h).has("failed"), "online: gathering reads complete with no address to carry: it is waited on, not failed at once (%s)" % str(_names(h)))
+	_frames([h, p[1]], int(NetOnline.MAKE_MS * 60.0 / 1000.0), func() -> bool: return _names(h).has("failed"))
 	ok(String(_last(h, "failed").get("reason", "")) == "no_internet" and h.hud.lan.card == "failed" and not _names(h).has("online_host_code"),
 		"online, no_internet: no internet address came (only the home one), so no code is made: the failure card (%s)" % str(_names(h)))
 	await _done(p)

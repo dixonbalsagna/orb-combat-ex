@@ -11,7 +11,7 @@ extends RefCounted
 ## A paste that isn't taken leaves the state as it was and says why in pasteWhy: code_bad, code_kind, version, code_old (a reply made for
 ## an earlier code of this host). Codes are addresses (Legal B3): nothing here prints or logs one.
 
-const MAKE_MS: float = 10000.0         # the most the address server is waited on
+const MAKE_MS: float = 10000.0         # the most this side's addresses are waited on: the server's answer, and their hand-over
 const CONNECT_MS: float = 30000.0      # the host: the most a direct connection is waited on once the reply is in
 const REPLY_WAIT_MS: float = 300000.0  # the joiner: the most its reply waits for the host's paste and the connection
 
@@ -88,6 +88,8 @@ func poll(now: float) -> void:
 			_fail("no_webrtc")
 		elif bool(l.done) or now - _at >= MAKE_MS:
 			var m: Dictionary = NetOnlineCode.fromSdp(role, String(l.sdp), l.cands, _tag if role == NetOnlineCode.REPLY else 0)
+			if m.why == "no_internet" and now - _at < MAKE_MS:
+				return   # "complete" with no address a code can carry: one may still be on its way (net/webrtc.gd), so wait on
 			if m.why != "":
 				_fail("no_internet" if m.why == "no_internet" else "no_webrtc")
 			else:

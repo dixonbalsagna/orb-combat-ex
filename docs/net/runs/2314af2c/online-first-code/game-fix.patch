@@ -1,0 +1,91 @@
+diff --git a/net/webrtc.gd b/net/webrtc.gd
+--- a/net/webrtc.gd
++++ b/net/webrtc.gd
+@@ -16,6 +16,10 @@
+ 
+ const STUN: String = "stun:stun.cloudflare.com:3478"
+ const CHANNEL: Dictionary = {"negotiated": true, "id": 1, "ordered": false, "maxRetransmits": 0}
++## How long gathering must have read complete before this side's addresses are taken as all there. The add-on's library says "complete"
++## while addresses it has just found are still on their way to us (a queue on its own threads, slowest at a process's first connect:
++## CI met it twice, 2026-12-22). This covers a list part arrived; with no address at all, NetOnline waits on instead (MAKE_MS).
++const SETTLE_MS: int = 250
+ 
+ ## The address servers asked. A CI check's only, which runs two peers on the runner's own address and asks no one ([]); the game never sets it.
+ static var servers: Array = [STUN]
+@@ -27,6 +31,9 @@
+ var _sdp: String = ""
+ var _cands: Array = []
+ var _failed: bool = false
++var atComplete: int = -1     # the addresses that had arrived when gathering first read complete (-1: it never did); webrtc_check reads it
++var lateMs: int = 0          # and the longest one took to arrive after that; webrtc_check reads it
++var _completeAt: int = -1    # when gathering first read complete (ms), -1 not yet
+ var _tr: WeakRef = null   # the transport, once made: weak, as the transport holds this link (a strong pair is never freed)
+ 
+ 
+@@ -47,6 +54,9 @@
+ 
+ 
+ func begin(offer: bool, remote: String) -> void:
++	atComplete = -1
++	lateMs = 0
++	_completeAt = -1
+ 	pc = WebRTCPeerConnection.new()
+ 	var ice: Array = []
+ 	for s in servers:
+@@ -67,6 +77,8 @@
+ 
+ func _candidate(_media: String, _index: int, name: String) -> void:
+ 	_cands.append(name)
++	if _completeAt >= 0:
++		lateMs = maxi(lateMs, Time.get_ticks_msec() - _completeAt)
+ 
+ 
+ func _described(type: String, sdp: String) -> void:
+@@ -86,7 +98,13 @@
+ 
+ 
+ func local() -> Dictionary:
+-	var done: bool = pc != null and _sdp != "" and pc.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE
++	var done: bool = false
++	if pc != null and _sdp != "" and pc.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE:
++		var t: int = Time.get_ticks_msec()
++		if _completeAt < 0:
++			_completeAt = t
++			atComplete = _cands.size()
++		done = t - _completeAt >= SETTLE_MS   # NetOnline polls between these readings, which hands over what was still on its way
+ 	return {"sdp": _sdp, "cands": _cands.duplicate(), "done": done}
+ 
+ 
+diff --git a/net/online.gd b/net/online.gd
+--- a/net/online.gd
++++ b/net/online.gd
+@@ -11,7 +11,7 @@
+ ## A paste that isn't taken leaves the state as it was and says why in pasteWhy: code_bad, code_kind, version, code_old (a reply made for
+ ## an earlier code of this host). Codes are addresses (Legal B3): nothing here prints or logs one.
+ 
+-const MAKE_MS: float = 10000.0         # the most the address server is waited on
++const MAKE_MS: float = 10000.0         # the most this side's addresses are waited on: the server's answer, and their hand-over
+ const CONNECT_MS: float = 30000.0      # the host: the most a direct connection is waited on once the reply is in
+ const REPLY_WAIT_MS: float = 300000.0  # the joiner: the most its reply waits for the host's paste and the connection
+ 
+@@ -88,6 +88,8 @@
+ 			_fail("no_webrtc")
+ 		elif bool(l.done) or now - _at >= MAKE_MS:
+ 			var m: Dictionary = NetOnlineCode.fromSdp(role, String(l.sdp), l.cands, _tag if role == NetOnlineCode.REPLY else 0)
++			if m.why == "no_internet" and now - _at < MAKE_MS:
++				return   # "complete" with no address a code can carry: one may still be on its way (net/webrtc.gd), so wait on
+ 			if m.why != "":
+ 				_fail("no_internet" if m.why == "no_internet" else "no_webrtc")
+ 			else:
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -1178,6 +1178,8 @@
+ 	var h: PC = p[0]
+ 	h.link.host({"online": true})
+ 	_frames([h, p[1]], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("failed"))
++	ok(not _names(h).has("failed"), "online: gathering reads complete with no address to carry: it is waited on, not failed at once (%s)" % str(_names(h)))
++	_frames([h, p[1]], int(NetOnline.MAKE_MS * 60.0 / 1000.0), func() -> bool: return _names(h).has("failed"))
+ 	ok(String(_last(h, "failed").get("reason", "")) == "no_internet" and h.hud.lan.card == "failed" and not _names(h).has("online_host_code"),
+ 		"online, no_internet: no internet address came (only the home one), so no code is made: the failure card (%s)" % str(_names(h)))
+ 	await _done(p)

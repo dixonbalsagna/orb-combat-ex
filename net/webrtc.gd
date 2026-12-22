@@ -16,6 +16,10 @@ extends RefCounted
 
 const STUN: String = "stun:stun.cloudflare.com:3478"
 const CHANNEL: Dictionary = {"negotiated": true, "id": 1, "ordered": false, "maxRetransmits": 0}
+## How long gathering must have read complete before this side's addresses are taken as all there. The add-on's library says "complete"
+## while addresses it has just found are still on their way to us (a queue on its own threads, slowest at a process's first connect:
+## CI met it twice, 2026-12-22). This covers a list part arrived; with no address at all, NetOnline waits on instead (MAKE_MS).
+const SETTLE_MS: int = 250
 
 ## The address servers asked. A CI check's only, which runs two peers on the runner's own address and asks no one ([]); the game never sets it.
 static var servers: Array = [STUN]
@@ -27,6 +31,9 @@ var ch: WebRTCDataChannel = null
 var _sdp: String = ""
 var _cands: Array = []
 var _failed: bool = false
+var atComplete: int = -1     # the addresses that had arrived when gathering first read complete (-1: it never did); webrtc_check reads it
+var lateMs: int = 0          # and the longest one took to arrive after that; webrtc_check reads it
+var _completeAt: int = -1    # when gathering first read complete (ms), -1 not yet
 var _tr: WeakRef = null   # the transport, once made: weak, as the transport holds this link (a strong pair is never freed)
 
 
@@ -47,6 +54,9 @@ static func isWeb() -> bool:
 
 
 func begin(offer: bool, remote: String) -> void:
+	atComplete = -1
+	lateMs = 0
+	_completeAt = -1
 	pc = WebRTCPeerConnection.new()
 	var ice: Array = []
 	for s in servers:
@@ -67,6 +77,8 @@ func begin(offer: bool, remote: String) -> void:
 
 func _candidate(_media: String, _index: int, name: String) -> void:
 	_cands.append(name)
+	if _completeAt >= 0:
+		lateMs = maxi(lateMs, Time.get_ticks_msec() - _completeAt)
 
 
 func _described(type: String, sdp: String) -> void:
@@ -86,7 +98,13 @@ func poll() -> void:
 
 
 func local() -> Dictionary:
-	var done: bool = pc != null and _sdp != "" and pc.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE
+	var done: bool = false
+	if pc != null and _sdp != "" and pc.get_gathering_state() == WebRTCPeerConnection.GATHERING_STATE_COMPLETE:
+		var t: int = Time.get_ticks_msec()
+		if _completeAt < 0:
+			_completeAt = t
+			atComplete = _cands.size()
+		done = t - _completeAt >= SETTLE_MS   # NetOnline polls between these readings, which hands over what was still on its way
 	return {"sdp": _sdp, "cands": _cands.duplicate(), "done": done}
 
 

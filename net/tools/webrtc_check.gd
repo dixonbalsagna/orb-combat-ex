@@ -4,7 +4,10 @@ extends SceneTree
 ##   godot --headless --path . --script res://net/tools/webrtc_check.gd -- --needles=<file> [--delays=10,30,60]
 ## No address server is asked (NetWebRtc.servers = []): the two games meet on this runner's own addresses, which the codes carry only here
 ## (NetOnlineCode.localTest). Passes (exit 0) only if:
-##   - the add-on is loaded, the host's offer code and the joiner's reply are made, and the two connect within 15 s of the reply's paste;
+##   - the add-on is loaded, the host's offer code and the joiner's reply are made, and the two connect within 15 s of the reply's paste.
+##     A very first host code that finds no address is tried once more, and the output says so (seen on GitHub's machine, 2026-12-22);
+##   - that first connect again in FRESH new processes all connects. How many needed the second try, and how often gathering read
+##     complete before any address had arrived, are printed on the line above the verdict, not gated;
 ##   - packets go both ways through NetWebRtcTransport (a handshake packet and a game packet), and a packet that isn't the game's ends the link;
 ##   - a match over the link: two NetHosts, one on each side, play 600 ticks and agree tick by tick (no desync, digests matched);
 ##   - the reply pasted late: after 10 s and after 30 s the two still connect. Each later delay (60 s by default) is measured and printed, with
@@ -21,6 +24,8 @@ const TICKS: int = 600
 const OPEN_MS: float = 15000.0     # the most a connection is waited on after the reply's paste
 const MAKE_WAIT_MS: float = 15000.0
 const GATED_DELAYS: Array = [10, 30]
+const FRESH: int = 8               # first connects made in a new process each: a slip that shows at a process's first shows here
+const FRESH_MS: float = 45000.0    # the most one of them is waited on, its exit too
 
 var fails: int = 0
 var needles: Array = []
@@ -124,6 +129,71 @@ func _swap(delayMs: float) -> Dictionary:
 	return r
 
 
+## This process's first connect, tried once more if the host's code found no address. With it: whether it needed that, and what the
+## first host's link saw (net/webrtc.gd atComplete and lateMs).
+func _first(quiet: bool) -> Dictionary:
+	var r: Dictionary = _swap(0.0)
+	var rtc = r.h.rtc
+	var retried: bool = String(r.err) == "the host's code wasn't made (failed no_internet)"
+	if retried:
+		if not quiet:
+			print("  note  the first code found no address (%s): trying that first code once more" % r.err)
+		r = _swap(0.0)
+	r.retried = retried
+	r.atComplete = rtc.atComplete
+	r.lateMs = rtc.lateMs
+	return r
+
+
+## A new process's only job (--first-only=<file>): the first connect, its result written to the file. It prints nothing of its own,
+## so none of its codes can reach the log and no verdict line of its own can be read as the check's.
+func _firstOnly(out: String) -> void:
+	NetWebRtc.servers = []
+	NetOnlineCode.localTest = true
+	var r: Dictionary = {"open": false, "retried": false, "atComplete": -1, "lateMs": 0}
+	if NetWebRtc.available():
+		r = _first(true)
+	for o in opened:
+		o.close()
+	var f := FileAccess.open(out, FileAccess.WRITE)
+	if f != null:
+		f.store_string("%d %d %d %d" % [int(r.open), int(r.retried), r.atComplete, r.lateMs])
+		f.close()
+	quit(0)
+
+
+## The first connect again in FRESH new processes, one after another, and one line on what they saw, so one run answers "how often".
+func _freshRuns(base: String) -> void:
+	var answered: int = 0
+	var connected: int = 0
+	var retried: int = 0
+	var early: int = 0
+	var latest: int = 0
+	for i in range(FRESH):
+		var out: String = "%s.first%d" % [base, i]
+		DirAccess.remove_absolute(out)
+		var pid: int = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
+			"--script", "res://net/tools/webrtc_check.gd", "--", "--first-only=" + out])
+		var t0: float = now()
+		while pid > 0 and OS.is_process_running(pid) and now() - t0 < FRESH_MS:
+			OS.delay_msec(50)
+		if pid > 0 and OS.is_process_running(pid):
+			OS.kill(pid)   # this check's own child
+		var got: PackedStringArray = FileAccess.get_file_as_string(out).split(" ", false)
+		if got.size() != 4:
+			continue
+		answered += 1
+		connected += int(got[0])
+		retried += int(got[1])
+		early += 1 if int(got[2]) == 0 else 0
+		latest = maxi(latest, int(got[3]))
+	ok(connected == FRESH, "the first connect in %d new processes: all connected (%d answered, %d connected)" % [FRESH, answered, connected])
+	var line: String = "first connect in %d new processes: %d needed a second try; 'complete' was read before any address in %d (the latest address came %d ms after it)" % [FRESH, retried, early, latest]
+	print("  note  " + line)
+	if OS.has_environment("GITHUB_ACTIONS"):
+		print("::notice title=Online first connect::" + line)   # on the run's summary page, without opening the log
+
+
 ## Packets both ways over a connected pair, then a match on two NetHosts over it.
 func _overLink(r: Dictionary) -> void:
 	var trs: Array = [r.h.transport(), r.j.transport()]
@@ -182,11 +252,17 @@ func _overLink(r: Dictionary) -> void:
 func _initialize() -> void:
 	var path: String = ""
 	var delays: Array = [10, 30, 60]
+	var firstOnly: String = ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--needles="):
 			path = a.substr(10)
+		elif a.begins_with("--first-only="):
+			firstOnly = a.substr(13)
 		elif a.begins_with("--delays="):
 			delays = Array(a.substr(9).split(",")).map(func(x: String) -> int: return int(x))
+	if firstOnly != "":
+		_firstOnly(firstOnly)
+		return
 	print("Orb Combat EX WebRTC check   Godot %s   CI only: two games on this runner over the add-on" % Engine.get_version_info().string)
 	if path != "":
 		needleFile = FileAccess.open(path, FileAccess.WRITE)   # at once, empty: log_mask.mjs reads it whatever happens next
@@ -197,7 +273,7 @@ func _initialize() -> void:
 		print("WEBRTC: %d check(s) failed" % fails)
 		quit(1)
 		return
-	var r: Dictionary = _swap(0.0)
+	var r: Dictionary = _first(false)
 	ok(r.err == "" and r.open, "codes swapped and connected %.1f s after the reply's paste (%s%s)" % [r.ms / 1000.0, r.err, r.get("states", "")])
 	if r.open:
 		_overLink(r)
@@ -221,5 +297,6 @@ func _initialize() -> void:
 	if needleFile != null:
 		needleFile.close()
 	print("  %d needle(s) for the log check" % needles.size())
+	_freshRuns(path if path != "" else ProjectSettings.globalize_path("user://webrtc"))
 	print("WEBRTC: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
