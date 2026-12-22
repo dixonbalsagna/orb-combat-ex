@@ -39,7 +39,7 @@ Owner: Game Design. Date: 2026-10-06. **Nothing here is decided.** It is four op
 - **It is a real third choice.** It loses a damage race to X and Y on purpose. A player presses it to set something up, and not to win a trade.
 - **It fits all four fighters without bending one.** The same rule reads as cruelty on the Cyborg and the rival, as cutting on the Empress, and as a guardian's disabling strike on the Protagonist.
 - **It takes option 3's best idea:** on the beat, it steals the rival's beat.
-- **What it costs outside the build:** the Cyborg's bite, and any clawing or gouging, go to Legal and to the rating question, which Orb hasn't answered yet. The option works with none of them drawn graphically: a bite can be a clamp.
+- **What it costs outside the build:** nothing for the Cyborg's bite: a brief bite or clamp by the machine jaw is cleared, and chewing, swallowing and gore stay out (Legal RL-481, 21 December 2026). Any clawing or gouging would still go to Legal first. The option works without either.
 
 **If Orb picks it, these follow:** the limb-break band moves (0.3 to 0.5 a match today); the crippling moment's trigger moves from a heavy that lands on a battered limb to the wrench; and QA gets a row for how often a region a player worked is the one that breaks.
 

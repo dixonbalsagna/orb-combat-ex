@@ -708,7 +708,7 @@ Still to be seen drawn: the tackle, the charged heavy's hold and its flash, the 
 | The three flurries | "the flurries looked good to me, nothing stood out in particular, you have the call." | §2 |
 | What Orb will test next | Four questions | §13 |
 
-**Still open, for Orb:** how graphic vicious is, which decides the Cyborg's bite and any clawing or gouging. It waits for the rating question, and nothing before C4b needs it.
+**Settled (Legal RL-481, 21 December 2026):** how graphic vicious is. The rating target is Mature, and a brief bite or clamp by the Cyborg's machine jaw on a fighter is cleared. Chewing, swallowing, gore and eaten limbs stay out. No clawing or gouging is planned, and Legal hasn't cleared any, so a design that wants it asks first.
 
 ## 13. Orb's four tests
 

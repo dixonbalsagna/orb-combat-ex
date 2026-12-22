@@ -949,7 +949,7 @@ Landing the lane table re-lays the cities: 186 buildings, 89 of them towers of u
 - **The hero's avoidance and the villain's seeking should feel the same for each share of the planet's people, and not for each building.** A full tower weighs more than a house, up to the cap, because more people are in it. A place reads as populated by how much of the planet lives there. That is how the meters, the mood and the collateral budget already count, so a casualty means the same thing everywhere in the game.
 - With a count, 4.6 times the people made every place read as populated, and the hero's care and the lure had nothing left to choose between. That is the fault this fixes.
 - **These should become shares in data** when they are next touched: 35 of 390 is 9% of the planet within the radius, and 8 of 390 is 2%. Numbers live in data.
-- How the count is shown to the player (99 or 488, a share, or both) is Orb's, with the age-rating question. It isn't ruled here.
+- **The count isn't shown to the player at all** (settled since: no civilian deaths and no toll on screen, Orb 2026-11-07, RL-257). Nothing here waits on the rating (RL-481).
 
 ### 2. Cut floors
 
