@@ -58,7 +58,7 @@ For the "friend online" package only, and its note (`friend-note.md`). That copy
 
 ## Words for a copy with Play online beside the home network (RL-510)
 
-PW-10a to PW-10e are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-horde-build/`). They are written to be true in a two-PC build with or without Play online, so one file does for both. Everything else in the note stays. **PW-11** and **PW-12** are for the in-game About page and are true in every build.
+PW-10a to PW-10f are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-horde-build/`). They are written to be true in a two-PC build with or without Play online, so one file does for both. Everything else in the note stays. **PW-11** and **PW-12** are for the in-game About page and are true in every build.
 
 **PW-10a. The note, "What this is"** (replaces that paragraph)
 
@@ -79,6 +79,10 @@ PW-10a to PW-10e are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-hor
 **PW-10e. The note, its first line** (RL-511)
 
 > Orb Combat EX: for two, one of you on each PC
+
+**PW-10f. The note, "If something goes wrong"** (RL-512; replaces the sentence "If one PC closes or drops, the other carries on alone.")
+
+> If one PC closes or drops, the computer takes over that player's fighter and the match goes on.
 
 **PW-11. The About page, privacy** (replaces the first two sentences of each of the three "License and privacy" privacy lines: "This game collects ... its own server logs.")
 
