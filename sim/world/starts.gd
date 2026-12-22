@@ -6,6 +6,8 @@ extends RefCounted
 
 const PATH := "res://data/biomes/starts.json"
 const SCHEMA := "biomes.starts/1"
+const BAKED := "res://data/biomes/starts-baked.json"
+const BAKED_SCHEMA := "biomes.starts-baked/1"
 const BH := 75.0
 const LAVA := "lava field"
 const RIFT := "rift"
@@ -25,6 +27,8 @@ const CARDS: Array = [[FOLDED], [LAVA, RIFT], [WORN, OLD_HIGH], [SEA_BED], [BEDS
 static var _d: Dictionary = {}
 static var _loaded: bool = false
 static var _errors: Array = []
+static var _baked: Dictionary = {}
+static var _bakedLoaded: bool = false
 
 
 static func data() -> Dictionary:
@@ -60,6 +64,60 @@ static func _load() -> void:
 			_errors.append("starts.json: no " + k)
 			return
 	_d = j
+
+
+## The baked answers (data/biomes/starts-baked.json, written by sim/world/tools/starts_bake.gd): {} when the file is missing or not one.
+static func bakedData() -> Dictionary:
+	if not _bakedLoaded:
+		_bakedLoaded = true
+		_baked = {}
+		var f := FileAccess.open(BAKED, FileAccess.READ)
+		var j = JSON.parse_string(f.get_as_text()) if f != null else null
+		if j is Dictionary and j.get("schema", "") == BAKED_SCHEMA and j.get("starts") is Array:
+			_baked = j
+	return _baked
+
+
+## What the baked answers were read on: the data that shapes a gen 3 planet's ground, its far places and its lakes. Another value: the file is stale.
+static func groundKey() -> String:
+	var was: Array = WorldDials.use({})
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update("|".join(PackedStringArray([WorldPlanet.dataHash(3), WorldSettle.dataHash(), WorldLakes.dataHash()])).to_utf8_buffer())
+	WorldDials.restore(was)
+	return h.finish().hex_encode()
+
+
+## The first fight's start of this setup's planet, read from the baked answers (no search, no ground read): {"kind", "arena", "two"}. {} when the switch is off, the setup already names an arena,
+## it is not a generation 3 planet of medium size with no dials, the ground's data has changed since the bake, or the file has no start for it: the match then starts as today.
+static func baked(setup: Dictionary) -> Dictionary:
+	if not enabled() or not setup.has("planet") or setup.has("arena"):
+		return {}
+	var B: Dictionary = bakedData()
+	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or WorldPlanetSize.colsOf(setup) != SimConst.PLANET_NC_MEDIUM or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
+		return {}
+	for e in B.starts:
+		if int(e.planet) != int(setup.planet):
+			continue
+		if not e.has("arena") or str(B.ground) != groundKey():
+			return {}
+		var a: Dictionary = e.arena   # as WorldRingPick.arenaOf makes one (JSON reads the columns back as a float)
+		return {"kind": FOLDED, "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}, "two": e.two == true}
+	return {}
+
+
+## One planet's entry as the file holds it, from a finished job: {"planet"} alone when it has no first-fight start. The bake tool writes these and starts_baked_check reads them again.
+static func bakeEntry(J: Job) -> Dictionary:
+	var two: bool = true
+	var st: Dictionary = J.start(FOLDED, 0, {"first": true, "two": true})
+	if st.is_empty():
+		two = false
+		st = J.start(FOLDED, 0, {"first": true})
+	var out: Dictionary = {"planet": int(J.setup.planet)}
+	if not st.is_empty():
+		out["two"] = two
+		out["arena"] = st.arena
+	return out
 
 
 ## A job over a match setup so far (planet, planetGen, planetSize, the dials). Null when it has no planet or the data did not load.

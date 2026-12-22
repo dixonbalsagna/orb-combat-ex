@@ -1,0 +1,40 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "meridian/biomes-starts-baked",
+ "title": "biomes.starts-baked/1",
+ "description": "data/biomes/starts-baked.json: the first fight's start of each planet, worked out ahead (written by sim/world/tools/starts_bake.gd; read by WorldStarts.baked). Policy: every top key required, an entry requires planet only (no arena: the planet has no start), additionalProperties false.",
+ "type": "object",
+ "required": ["schema", "_about", "size", "gen", "trench", "ground", "starts"],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {"const": "biomes.starts-baked/1"},
+  "_about": {"type": "string"},
+  "size": {"const": "medium"},
+  "gen": {"type": "integer", "minimum": 3, "maximum": 3},
+  "trench": {"type": "boolean"},
+  "ground": {"type": "string", "minLength": 64, "maxLength": 64},
+  "starts": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["planet"],
+    "additionalProperties": false,
+    "properties": {
+     "planet": {"type": "integer", "minimum": 1},
+     "two": {"type": "boolean"},
+     "arena": {
+      "type": "object",
+      "required": ["cols", "c", "t"],
+      "additionalProperties": false,
+      "properties": {
+       "cols": {"type": "integer", "minimum": 600, "maximum": 4800},
+       "c": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}},
+       "t": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}
+      }
+     }
+    }
+   }
+  }
+ }
+}

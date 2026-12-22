@@ -320684,6 +320684,84 @@
         "rule": "additionalProperties",
         "pointer": "/first/downDeg"
       }
+    },
+    {
+      "id": "starts-baked-planet-without-a-start-ok",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/starts/0": {
+              "planet": 3
+            }
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "starts-baked-unknown-size",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/size": "small"
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/size"
+      }
+    },
+    {
+      "id": "starts-baked-ground-not-a-hash",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ground": "abc"
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "minLength",
+        "pointer": "/ground"
+      }
+    },
+    {
+      "id": "starts-baked-axis-short",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/starts/0": {
+              "planet": 1,
+              "two": true,
+              "arena": {
+                "cols": 4800,
+                "c": [
+                  "a",
+                  "b"
+                ],
+                "t": [
+                  "a",
+                  "b",
+                  "c"
+                ]
+              }
+            }
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/starts/0/arena/c"
+      }
     }
   ],
   "text": [

@@ -2,6 +2,18 @@
 
 World, 22 December 2026, on the Executive Producer's ask. For UI (the menu) and World (the call), from [where-a-fight-starts.md](../design/where-a-fight-starts.md) and [rulings-2026-12-22.md](../design/rulings-2026-12-22.md) §5. **Built, and off** (`data/biomes/starts.json`, `enabled false`); off, every match starts as today.
 
+## Read at once: the first fight's start, worked out ahead
+
+The match does not search. `data/biomes/starts-baked.json` holds the answer for planets 1 to 12 at medium size, and `WorldStarts.baked(setup)` reads it in a few milliseconds, no ground read. The game asks it in one place (`render/core/main.gd`, `_start_part`), for the planet a match will play, so Start, New match, Play again and a network host all get the same arena, and it travels in the setup.
+
+It gives `{}`, and the match starts as today, when: the switch is off; the setup already names an arena; the planet is not in the file, or has no start there (planet 3); it is another size or generation, or a dial is set; or the ground's data has changed since the bake (the file keeps a hash of it).
+
+- **After a change** to the planet generator, the far places, the lakes or the search in `starts.json`: run `sim/world/tools/starts_bake.gd` (a few minutes). All twelve are worked out again.
+- **`starts_baked_check`** fails on a file read on other data, and runs the search again for planet 7 and one other planet that moves with the day (`-- --all` for all twelve).
+- The file was read with the trench on. If the copy goes without the trench, bake again with `-- --trench=off`.
+
+The search below is for the "pick your ground" sheet later, with its wait line.
+
 ## The call (`sim/world/starts.gd`, `WorldStarts`)
 
 ```gdscript
