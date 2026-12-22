@@ -18,7 +18,7 @@
 // lifts the south). A pure function of the seed and the point (no grid); the set-up counts plate areas and the crust's
 // level on 2,000 seeded points and tabulates each pair of cells' edge. The climate's upwind march (coarse) reads a
 // cheaper ground: fewer octaves, no rifts, no junction ends.
-import { fbm, ss, unit3, draw, randUnit } from '../lib/det.mjs';
+import { R, fbm, ss, unit3, draw, randUnit } from '../lib/det.mjs';
 import { PP } from './poles.mjs';
 
 export const PB = {
@@ -196,6 +196,17 @@ function flank(t) { const r = Math.sqrt(t * t + 0.0064) - 0.08; return r >= 1.0 
 // More draws from one: a draw has 32 bits, and these read its lower 26 and 20 (multiplying by a power of 2 is exact).
 // A summit: 1 at a sharp top, straight sides down to the share c of its reach, then easing out to 0 and level at 1. d2: the distance from the top, squared.
 function cone(d2, c) { const r = (Math.sqrt(d2 + 0.0004) - 0.02) / 0.98, k = 2.0 / (1.0 + c); return r >= 1.0 ? 0.0 : (r < c ? 1.0 - k * r : k * (1.0 - r) * (1.0 - r) / (2.0 * (1.0 - c))); }
+// A summit with crags. su, sv: the place on it, 0 at the top and 1 at the foot, along the range and across it. r: the peak's own draw.
+// Shoulder: on about half the peaks, a smaller cone part way down one side, so the slope makes a step there.
+// Gullies: the crests of a ridged noise read by direction from the top, so they run down the faces, with broad ribs left between them. They only ever cut, and never at
+// the top or on the ridge line, so nothing on a face can stand above the outline; and they go out with the summit at the foot.
+function crag(rg, summit, su, sv, r, id) {
+  const sh = rg.shoulder * Math.max(0.0, frac(r * 1024.0) * 2.0 - 1.0), side = frac(r * 512.0) < 0.5 ? -0.5 : 0.5, a = (su - side) / 0.5, b = (sv - (frac(r * 2048.0) - 0.5) * 0.5) / 0.6;
+  const d = Math.sqrt(su * su + sv * sv), top = summit + sh * cone(a * a + b * b, rg.body), on = ss((d - rg.ribFrom) / 0.4) * ss(Math.abs(sv) / rg.ribOff);
+  if (on <= 0.0) return top;
+  const k = rg.ribs / d, w = ridged(su * k + 17.0 * frac(r * 8.0), sv * k + 13.0 * frac(r * 32.0), d * rg.ribRun, R, 1, id);
+  return top * (1.0 - rg.ribDeep * on * Math.max(0.0, (w - rg.ribLo) / (1.0 - rg.ribLo)));
+}
 function frac(v) { return v - Math.floor(v); }
 // Ridged noise built octave by octave: each octave's value noise (fbm of one octave) folded to its own sharp crest
 // lines and squared, so the finer octaves add spurs and gullies off the coarser crests instead of blobs.
@@ -316,7 +327,7 @@ export function plateGround(S, px, py, pz, coarse = false) {
     const o = (a * n + b) * 9;
     pa[k] = a; pb[k] = b; sg[k] = -(qx * S.pe[o] + qy * S.pe[o + 1] + qz * S.pe[o + 2]);
   }
-  let up = 0.0, apr = 0.0, crest = 0.0, crestHi = 0.0, crestTip = 0.0, crestEnv = 0.0, down = 0.0, volc = 0.0, gsum = 0.0, isles = 0.0;
+  let up = 0.0, apr = 0.0, crest = 0.0, crestHi = 0.0, crestTip = 0.0, crestEnv = 0.0, bestEnv = 0.0, best4 = 0.0, best4Tip = 0.0, down = 0.0, volc = 0.0, gsum = 0.0, isles = 0.0;
   let arcW = 0.0, riftW = 0.0, ridgeW = 0.0;               // why the ground is here, for what rock lies there (S.why); they change no height
   const wig = (rel - 0.5) * 2.0 * P.edgeWiggle + (coastN - 0.5) * 2.0 * P.edgeWiggle2, wr = P.bw * widthMul;
   const sea = 1.0 - land;                                  // trenches only where the crust is ocean floor
@@ -383,8 +394,13 @@ export function plateGround(S, px, py, pz, coarse = false) {
           apr += rg.rangeH * kk * cc * rg.apron * bump(xs);
           const off = (frac(r * 4096.0) - 0.5) * rg.stray;
           if (rg.peakW) {                                   // rg.peakW: a low wide ridge with separate summits on it, each this share of the range's width. rg.even raises the weaker ranges without a limit to flatten them
-            const ke = kk * (1.0 + rg.even) / (1.0 + rg.even * kk), env = rg.rangeH * ke * cc * (1.0 - rg.apron), su = 2.0 * u - 1.0, sv = (xs - off) / rg.peakW, summit = cone(su * su + sv * sv, rg.body), add = env * (rg.pass * flank(xs) + (top - rg.pass) * summit);
+            const ke = kk * (1.0 + rg.even) / (1.0 + rg.even * kk), env = rg.rangeH * ke * cc * (1.0 - rg.apron), tall = rg.turn ? frac(r * 64.0) * (1.0 - rg.turn) + ((j & 1) === 0 ? rg.turn : 0.0) : 0.0, high = rg.turn ? rg.low + (1.0 - rg.low) * tall : top;
+            const reach = rg.turn ? 1.0 - rg.shrink * (1.0 - tall) : 1.0, su = (2.0 * u - 1.0) / reach, sv = (xs - off) / (rg.peakW * reach);   // rg.turn: tall and short tend to take turns, and a shorter peak is smaller all round, no gentler
+            let summit = cone(su * su + sv * sv, rg.body);
+            if (rg.ribs && su * su < 1.0 && sv * sv < 1.0) summit = crag(rg, summit, su, sv, r, seed + (a * n + b) * 64 + (j & 63));
+            const add = env * (rg.pass * flank(xs) + (high - rg.pass) * summit);
             crest += add; crestTip += add * summit; crestEnv += env * bump(xs / 1.2);
+            if (rg.best) { const a4 = add * add * add * add; best4 += a4; best4Tip += a4 * summit; bestEnv = Math.max(bestEnv, env * bump(xs / 1.2)); }
           } else {
           const along1 = rg.pass + (top - rg.pass) * hump, over = flank(xs - off * hump), add = rg.rangeH * kk * cc * (1.0 - rg.apron) * along1 * over;
           crest += add; crestHi += add * along1 * over;   // crestHi / crest: how high up its range this is, 0 to 1; where two ranges overlap each counts by what it adds, so neither drops out at once
@@ -435,6 +451,9 @@ export function plateGround(S, px, py, pz, coarse = false) {
   const ge = gsum - 1.0, E = P.junctionEase;
   const norm = 1.0 / (ge <= 0.0 ? 1.0 : (ge < E ? 1.0 + ge * ge / (2.0 * E) : gsum - E * 0.5));
   up *= norm * polar; apr *= norm * polar; volc *= norm * polar; isles *= norm * polar;
+  // Where two ranges overlap, the higher of the two mountains stands, not the average of the two: the average let one range's low pass pull down the other's summit.
+  // The fourth-power sum is a maximum with no crease in it.
+  if (rg && rg.best && bestEnv > 0.0) { crest = crestEnv * Math.min(1.0, Math.sqrt(Math.sqrt(best4)) / bestEnv); crestTip = crest * best4Tip / (best4 + 1e-9); }
   crest *= norm * polarD; crestHi *= norm * polarD; crestTip *= norm * polarD; crestEnv *= norm * polarD; down *= norm * polarD;           // the ice sheet keeps a little swell, but no crests or troughs
   // hotspot chains: islands of seeded sizes with ragged outlines, built up from the sea floor, so the young ones break
   // the surface and the old ones sink back to seamounts; only the youngest are volcanic

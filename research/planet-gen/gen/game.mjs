@@ -50,6 +50,10 @@ export const RANGES = { wide: 2.6, short: 0.75, rangeH: 6400, apron: 0.25, crest
 export const JAGGED = { ...RANGES, rangeH: 11000, crestLo: 0.15, peakScale: 1700, peakOct: 3, knee: 4600, upCap: 5400, seg: 0.16, pass: 0.18, low: 0.45, jag: 0.45, jagLo: 0.15, jagW: 0.75 };
 // 3b, a trial beside it: fewer, larger summits standing apart on a lower ridge, with the noise kept off their tops. planet(seed, true, JAGGED_B).
 export const JAGGED_B = { ...RANGES, rangeH: 11000, apron: 0.29, crestLo: 0.72, peakScale: 1700, peakOct: 3, knee: 4700, upCap: 5900, seg: 0.1, sway: 1.3, pass: 0.26, low: 0.66, stray: 0.35, peakW: 1, even: 1.5, body: 0.7, jag: 0.3, jagLo: 0.15, jagW: 0.75, tip: 0.7 };
+// Option 4: 3b with crags. turn: how far tall and short peaks take turns along a range. shrink: how much smaller all round the shortest peak is. best: where two ranges overlap the higher
+// mountain stands. shoulder: a second, lower step on about half the peaks. ribs: how many gullies round a peak, higher is more. ribDeep: how much of the height a gully takes. ribRun: how much
+// they wander on the way down. ribFrom, ribOff: how far from the top and from the ridge line they start. ribLo: how broad the ribs between them are.
+export const RIBBED = { ...JAGGED_B, best: 1, low: 0.5, pass: 0.32, turn: 0.5, shrink: 0.15, even: 2.5, shoulder: 0.45, ribs: 1.6, ribDeep: 0.8, ribRun: 0.4, ribFrom: 0.15, ribOff: 0.35, ribLo: 0.45 };
 // params: numbers laid over World's plates-b.json, for a trial ({ landShare: 0.8 })
 export function planet(seed, plates, ranges = null, params = {}) {
   const pl = platesOf(seed), S = plates ? makePlates(seed, { ...PLATES, ...params }) : null; if (S) { S.plainY = true; S.ranges = ranges; }

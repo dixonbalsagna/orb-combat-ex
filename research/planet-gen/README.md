@@ -113,6 +113,47 @@ The numbers are in `JAGGED_B`. What the code does that option 3 doesn't, at each
 3. The noise cuts a summit's sides and fades out towards its top (`tip`).
 4. The height limit is worked out from the tallest the mountain could stand there (`crestEnv`) and scales the whole mountain, so it never presses a top flat. **`crestEnv` must fade to nothing at the range's outer edge** (`bump(xs / 1.2)`). Without that the ground stepped by up to 794 units, which `check-seams.mjs` caught.
 
+### 4: separate peaks with ribs
+
+![Options 1, 2, 3 and 4, seeds 1 to 4](img/ranges-four.png)
+
+**3b with crags:** `planet(seed, true, RIBBED)`. 3b's summits read as smooth cones, a bit like hats in a row. Option 4 has gullies running down the faces, tall and short peaks beside each other, and a shoulder on about half of them. Options 1, 2, 3 and 3b keep their heights at all 480,000 places checked.
+
+| Square on to each planet's strongest range, seeds 1 to 12 | 1: plates now | 2: rounded | 3: jagged | 3b: separate | 4: ribbed |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Peaks | 62 | 33 | 47 | 54 | 53 |
+| Small teeth | 99 | 62 | 160 | 70 | 82 |
+| Middle drop beside a peak | 1,219 | 1,197 | 1,090 | 1,668 | 1,603 |
+| Middle spacing between peaks | 2,523 | 4,008 | 2,918 | 2,907 | 2,865 |
+
+| 3,000 fights' lengths a seed | Today | 1: plates now | 2: rounded | 3: jagged | 3b: separate | 4: ribbed |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Over 4,000 units of relief | 6.0% | 9.5% | 4.5% | 8.7% | 11.7% | 11.3% |
+| Of those, lone spikes | 3.6% | 23.3% | 6.6% | 5.9% | 4.5% | 5.0% |
+| Off the top of the fight's picture | 0.7% | 1.6% | 0.0% | 0.0% | 0.0% | 0.0% |
+| A range's middle peak | 3,605 | 4,907 | 3,996 | 4,589 | 4,363 | 4,301 |
+| Its middle width at half height | 5,850 | 3,000 | 5,250 | 5,100 | 5,100 | 5,250 |
+| Ranges with a way over that never passes 45° | 84% | 51% | 67% | 56% | 58% | 57% |
+| Folded range rock, of the land | | 4.3% | 6.2% | 5.3% | 7.4% | 7.7% |
+
+**Both tables replace the ones further up for comparing versions.** Two things in my earlier counts were too coarse:
+
+- **The outline** was drawn in steps of about 30 units, which cut small false notches into steep edges. It is now stepped five times finer there. That changes options 1, 2 and 3 most (option 3's teeth go from 182 to 160) and 3b hardly (72 to 70).
+- **Lone spikes** are rare, so 300 lengths a seed gave only about 25 of them, and a change of one or two points in a hundred was chance. `ranges-count.mjs more` counts ten times as many.
+
+What the counts say, and what they don't:
+
+- **The ribs don't make lone spikes.** Without them the same trial had 6.1%, with them 6.3%. Making the short peaks smaller all round did it, so they shrink by 15% at most.
+- **Seed 4 is lifted.** Its range tops out about 2,890 units up in the picture, against 2,350 in 3b and 3,140 in option 3. Three plates meet there, and 3b averaged the ranges where they overlap, so one range's low pass pulled down the other's summit. Now the higher mountain stands.
+- **On sunlit faces the ribs show less than on shaded ones.** The picture has only three tones of light. How they look in the game depends on Rendering's light.
+- **The ground costs about as much to read as in options 3 and 3b:** 5 to 12% more than the plates do now, in JavaScript, and it varies that much between runs.
+
+The numbers are in `RIBBED`. What the code does that 3b doesn't, in `plates.mjs`:
+
+1. **Tall and short take turns** (`turn`, in the `rg.peakW` part): every other stretch of a range gets a head start in height, and the draw does the rest. A shorter peak is also a little smaller all round (`shrink`).
+2. **The higher mountain stands** (`best`): where ranges overlap, the crest is a smooth maximum (fourth powers), not an average.
+3. **Shoulders and gullies** (`crag`): a smaller cone part way down one side, and a noise read by direction from the top. **The gullies only cut, and never at the top or on the ridge line.** When ribs could also add height, those beside the ridge rose above it and put 106 teeth on the outline.
+
 ### What to change in `plateb.gd`
 
 **Rounded peaks.** New numbers, for ranges between two continents only: `wide 2.6, short 0.75, seg 0.17, pass 0.35, low 0.6, stray 0.4`, and a new draw stream, 4010. Changed numbers: `rangeH` 8000 to 6400, `apron` 0.3 to 0.25, `crestLo` 0.25 to 0.7, `peakScale` 1300 to 1800, `knee` 4500 to 4000, `upCap` 9000 to 6200. `coreW` is no longer read. In `climate.json`, block `b`: `mountainAbove` 4200 to 3200 and `highlandH` 3000 to 2300, which are today's own lines.
@@ -165,8 +206,8 @@ About 0.8 matches today's planet. More land also makes it drier, so the climate 
 | `gen/floes.mjs` | Today's floes, leads and bergs on the climate's sea ice (round 2) |
 | `gen/rocks.mjs` | What rock lies at a place, from why the ground is there (`S.why`, which `plates.mjs` now keeps; its heights are unchanged) |
 | `gen/game.mjs` | The game's planet as it is now (today's ground, poles and climate), and the same with the plates on: `planet(seed, plates).sample(x, y, z)` |
-| `ranges-count.mjs` | The new ranges (2, 3 and 3b) against the plates as they are and today, on twelve seeds |
-| `check-seams.mjs` | Whether the ground steps where one landform hands over to the next, for the plates as they are and all three new ranges |
+| `ranges-count.mjs` | The new ranges (2, 3, 3b and 4) against the plates as they are and today, on twelve seeds |
+| `check-seams.mjs` | Whether the ground steps where one landform hands over to the next, for the plates as they are and all four new ranges |
 | `plates-side.mjs`, `check-game.mjs` | Today beside the plates, drawn and counted; the port against World's maps |
 | `gen/index.mjs` | The approaches as `init(seed)` and `sample(x, y, z)` |
 | `lib/render.mjs`, `lib/img.mjs`, `lib/biomes.mjs` | Maps, globes, the ring strip, the picker, the stats, the PNG writer and 5x7 font, the biome palette |

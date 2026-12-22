@@ -30,6 +30,19 @@ Counted on six planets with those plates on: one flight round the planet crosses
 
 **Leave out: rivers carving the whole planet,** my own idea from October. It would add an estimated 1 to 5 seconds to loading, and only 12% of the land ends up cut deeper than one bed.
 
+## Which rock goes where: rules for the rock map
+
+The stand-in built this page's rules into the planet toy and counted ten seeds. These four rules came out of it. The toy's README will hold the numbers.
+
+1. **Rank each planet's own ground.** Fixed cut-offs don't work, because planets differ too much: the same height or strength is common on one planet and missing on the next. "The highest so many in a hundred" works on all of them. `rocks.mjs` still uses fixed cut-offs, so take its order of questions, not its numbers.
+2. **Give old high ground a floor.** A planet with many mountains has almost no high, quiet ground left, and this rock vanishes. The toy keeps at least 3 in a hundred, filled from the quietest ground furthest from the shore and the ranges.
+3. **Run the folded rock on under the foothills.** If it stops with the bare peaks, nobody ever finds it under soil.
+4. **Split the flat country that is left in half by height.** The lower half is old sea bed, the upper half river and desert beds. That keeps either from passing about 40 in a hundred.
+
+**Counted on the game's own plates, twelve planets, with the old fixed cut-offs:** a kind's share of the land swings up to four times from planet to planet. Folded range runs from 2 to 7 in a hundred, old sea bed from 8 to 20, worn range from 16 to 38, river and desert beds from 23 to 45. So rule 1 holds here too, and rule 4 is needed. Old high ground never fell below 15, so on these plates rule 2's floor is only a safeguard.
+
+**What the game can do better than the toy:** rift, lava field and sea floor should come from the game's own plates. They know where the land pulls apart and where volcanoes stood; the toy has to guess.
+
 ## Change in `bones` before it lands (from reading, not run)
 
 - **The rock band is narrower than the range.** It stops about 1,360 units from the plate edge, where the range still has about nine tenths of its strength; the range reaches about 6,100. Beyond the band, high ground turns back to granite and lower flanks get flat beds. Use the range's own strength instead (`_rA` in `land.gd`, `_rB` for rifts).
