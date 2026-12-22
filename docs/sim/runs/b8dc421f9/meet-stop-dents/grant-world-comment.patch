@@ -1,0 +1,13 @@
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -1860,8 +1860,8 @@
+ ## A sent body meets building b at height y and the building takes `lost` (docs/architecture/projectile-meet.md; SimMeet.meet calls it, the decision already made). lost is in the energy unit of strength(). outcome:
+ ##   "through"      the building takes its strength: a house collapses, a tower is punched through at the floors covered, and its floors fall by the pancake rule or the core wearing out;
+ ##   "embed"        the held hit: a crack or a dent by lost against the whole mass (heldMul as the held hit has it), the covered floors' occupants spared past heldDeathShare;
+-##   "bounce", "glance"   a dent by lost against the whole mass (nothing is cleared);
+-##   "stop"         nothing: lost is 0.
++##   "bounce", "glance", "stop"   a dent by lost against the whole mass (nothing is cleared). A stop is a bounce that doesn't come back, so it dents too
++##                  (meet_check holds it).
+ ## It runs the floors, the core, the occupants, the marks (one for an impact that takes energy, at most repeatMarks, as a hit marks), the once-a-launch splash on the neighbours and the debris, as the brunt's own hit does. It moves no
+ ## body, hurts none and sends no building_hit or lodge (SimMeet sends its own; the brunt's legacy building_hit is the meet-off path's). A building gone through is added to the flight's list (f.splashed), as hit does.
+ static func take(S: SimState, f, b, y: float, outcome: String, lost: float) -> void:

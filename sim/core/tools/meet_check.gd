@@ -146,6 +146,17 @@ func _applied(S: SimState) -> void:
 	var second: Dictionary = SimMeet.meet(S, f, low, yl, e1, 0.0, null, "end", low.x, 0.0)
 	ok(first.outcome == "embed" and second.outcome == "through", "a repeat embed goes through: what the first took weakens it (%s, then %s)" % [first.outcome, second.outcome])
 	ok(absf((hp1 - f.hp) - 2.0 * maxf(s1, 0.0)) < 0.01 and f.meetRun == 1, "a crash through hurts 2 HP a unit of strength (%.2f against %.2f), and starts a run (%d)" % [hp1 - f.hp, 2.0 * s1, f.meetRun])
+	# a stop dents too (a bounce that doesn't come back): the building takes what the body lost, and the body no hurt
+	var house = _of(S, 0)
+	if house == null:
+		ok(false, "a stop dents: a house to meet")
+		return
+	var yh: float = WorldStructures.baseY(S, house) + 10.0
+	var hp2: float = house.hp
+	var t1: float = house.taken
+	var fh: float = f.hp
+	var soft: Dictionary = SimMeet.meet(S, f, house, yh, 600.0, 0.0, null, "end", house.x, 0.0)
+	ok(soft.outcome == "stop" and float(soft.lost) > 0.0 and absf(house.taken - t1 - float(soft.lost)) < 1e-9 and house.hp < hp2 and f.hp == fh, "a stop dents: the building takes what the body lost, the body no hurt (%s, taken %.2f, hp %.1f to %.1f)" % [soft.outcome, house.taken - t1, hp2, house.hp])
 
 
 ## A juggled body sent at a building's face: the walls check's planet 7 duel with the walls on (houses stand across its line, and the

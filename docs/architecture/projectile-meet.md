@@ -34,6 +34,7 @@ The 1,500 line no longer decides a building meeting. Free bodies (walking, flyin
 - It asks World to take the energy off the building (`WorldBrunt.take`, below), and adds what it took to the building's `taken`.
 - It hurts the body by the outcome (Combat): an embed `hurt.embed` (2) × `k` × 0.012; a bounce or glance `hurt.bounce` or `hurt.glance` (1) × `k` × 0.012; a crash through `hurt.throughPerStrength` (2) HP for each unit of strength the building took; a stop 0. 0.012 is the brunt's `FIGHTER_DMG`. A broken pack body takes no hurt from a building.
 - It counts the body's run of throughs this flight, sends the `building_hit` event, and returns the decision. A building gone through is on the flight's list (`Fighter.splashed`, the brunt's own), so the next steps of the same flight pass it.
+- **A stop dents,** like a bounce that doesn't come back: the building takes all the speed into the face and `along`'s share of the rest, and the body takes no hurt. A knock at 800 head on takes 0.79 of a house's 1, so a house falls to its second knock.
 - It touches no body. The caller moves it: a flight goes on with the velocity out (through, glance, bounce) or dead along the face (stop). On an embed the caller holds it for `hold`: World's launched flight by `WorldBrunt.holdBody(S, f, hold)` (body-only: stun and the face's depth), the juggle by its own state.
 
 **Callers:**
