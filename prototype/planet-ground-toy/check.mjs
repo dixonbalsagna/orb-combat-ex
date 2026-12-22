@@ -51,7 +51,9 @@ ok(R.joint.spacing === 1.7 && R.joint.min === 34 && R.joint.reach === 2.1 && R.s
 // places to test on: made straight from a seed, and from spots on a real planet
 const places = []; for (let s = 1; s <= 24; s++) places.push(PG.place({ seed: s * 7919, kind: 'rock', slope: (rnd(s, 1, 1) - 0.5) * 0.16, rugged: 0.4 + rnd(s, 1, 2) * 1.4 }));
 const sands = []; for (let s = 1; s <= 10; s++) sands.push(PG.place({ seed: s * 104729, kind: 'sand', slope: (rnd(s, 2, 1) - 0.5) * 0.08, rugged: 0.5 + rnd(s, 2, 2) * 0.6 }));
-const all = places.concat(sands);
+const ices = []; for (let s = 1; s <= 12; s++) ices.push(PG.place({ seed: s * 15485863, kind: 'ice', sea: s % 3 !== 0, shelf: s % 3 === 1, slope: 0, rugged: 0.5 }));
+const soils = []; for (let s = 1; s <= 12; s++) soils.push(PG.place({ seed: s * 32452843, kind: 'soil', cold: s % 2 ? 0.9 : 0.1, wet: s % 4 < 2 ? 0.8 : 0.1, slope: (rnd(s, 3, 1) - 0.5) * 0.06, rugged: 0.5 + rnd(s, 3, 2) * 0.5 }));
+const all = places.concat(sands, ices, soils);
 const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ x: 900 + rnd(s, i, 3) * 7200, b: Math.floor(rnd(s, i, 4) * R.blows.length) }); return L; };
 
 // Orb's rule (18 December): a blow never lifts ground, and an old crater is the new base level
@@ -65,7 +67,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
       if (r.b === 0) for (let i = 0; i < S.h.length; i++) if (S.h[i] !== before[i]) stompMoved++;
     }
     // the same blow twice on one spot: the second starts from the first's floor
-    const T = PG.fresh(P, shape); PG.hit(T, 4500, 2); const once = PG.surface(T, 4500); PG.hit(T, 4500, 2); const twice = PG.surface(T, 4500); tried++; if (!(twice < once - 1)) shallow++;
+    const T = PG.fresh(P, shape); PG.hit(T, 4500, 2); const once = PG.surface(T, 4500); PG.hit(T, 4500, 2); const twice = PG.surface(T, 4500), seaBed = P.sea && once <= P.zb - P.K.seaDeep + 1; tried++; if (!seaBed && !(twice < once - 1)) shallow++;      // through sea ice there is nothing left to dig
   });
   ok(lifted === 0, 'ground stood higher than the planet made it (' + lifted + ' columns)');
   ok(rose === 0, 'a blow raised ground (' + rose + ' columns)');
@@ -127,6 +129,25 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(below === 0, 'sand slumped below the rock under it (' + below + ' columns)');
 }
 
+// Test 1, soil: the same rock under it cold or warm; thawed, a wider hole in steps; frozen, whole plates; water never above the old ground, and one level in holes that join
+{
+  let sameBeds = 0, wider = 0, split = 0, plates = 0, wall = 0, ponds = 0, tried = 0;
+  for (let s = 1; s <= 8; s++) {
+    const d = { seed: s * 49979687, kind: 'soil', wet: 0.8, slope: 0.01, rugged: 0.6 }, cold = PG.place({ ...d, cold: 0.9 }), warm = PG.place({ ...d, cold: 0.1 });
+    if (cold.top0.join() === warm.top0.join() && cold.h0.join() === warm.h0.join() && cold.frozen && !warm.frozen) sameBeds++;
+    const L = [{ x: 3600, b: 3 }, { x: 5200, b: 4 }, { x: 5900, b: 2 }], C = PG.build(cold, L, 0), Wm = PG.build(warm, L, 0), rockOnly = PG.build(PG.place({ ...d, kind: 'rock' }), [{ x: 3600, b: 3 }], 0); void rockOnly;
+    const width = (S) => { let n = 0; for (let i = 0; i < S.h.length; i++) if (S.h[i] < S.P.h0[i] - 1) n++; return n; };
+    const one = PG.build(warm, [{ x: 3600, b: 3 }], 0); tried++; if (width(one) * R.cell > 2 * PG.radius(warm, 3, 0) * 1.15) wider++;
+    for (let x = 60; x < cold.W - 60;) { const pl = PG.plateOf(cold, x); let up = 0, down = 0; for (let i = Math.ceil(pl.x0 / R.cell + 0.5); (i + 0.5) * R.cell < pl.x1 - R.cell; i++) { if (i < 0 || i >= C.h.length) continue; const rt = cold.h0[i] - cold.cov[i]; if (C.h[i] > rt + 1) up++; else if (C.h[i] < rt - 1) down++; } plates++; if (up && down) split++; x = pl.x1 + 1; }
+    for (const S of [C, Wm]) for (let i = 0; i < S.h.length; i++) if (S.pond && S.pond[i] > S.h[i]) { ponds++; if (S.h[i] >= S.P.h0[i] - 0.5) wall++; }
+  }
+  ok(sameBeds === 8, 'the same spot cold and warm does not have the same ground line and beds of rock (' + sameBeds + ' of 8)');
+  ok(wider === tried, 'a hole in thawed soil is not wider than the blow (' + wider + ' of ' + tried + ')');
+  ok(split === 0, 'a frozen plate is part standing and part gone (' + split + ' of ' + plates + ' plates)');
+  ok(ponds > 100 && wall === 0, 'water stands on ground no blow has cut (' + wall + ' columns of ' + ponds + ')');
+  console.log('soil: ' + plates + ' frozen plates read, none split; ' + ponds + ' columns hold water, none above uncut ground');
+}
+
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
 {
   let moved = 0, marks = 0, ridges = 0, notched = 0;
@@ -150,7 +171,17 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 }
 
 // Test 3. Water joins in: not built yet
-console.log('note: test 3 (water) is not built in this toy yet');
+{
+  let level = 0, holes = 0, dry = 0;
+  ices.filter((P) => P.sea).forEach((P, pi) => {
+    const S = PG.build(P, blowsFor(pi + 500, 6), 1);
+    for (let i = 0; i < S.h.length; i++) { const through = S.h[i] < P.zb - 1; if (through) { holes++; if (S.h[i] !== P.zb - P.K.seaDeep) level++; } else if (S.h[i] < P.L && S.h[i] < P.h0[i] - 1) dry++; }
+    ok(P.L < P.hi + 8 && P.L > P.zb, 'the sea stands above the ice, or below its bottom');
+  });
+  ok(holes > 200 && level === 0, 'a hole through sea ice does not open on the sea all the way down (' + holes + ' columns through, ' + level + ' wrong)');
+  console.log('sea ice: ' + holes + ' columns broken through to open water; ' + dry + ' columns are pits below the water line that are not through, and stay dry');
+  console.log('note: test 3 (water) is built only under sea ice; rivers, lakes and coasts are not');
+}
 
 // Test 4. It holds at every scale and tier: a stronger blow never leaves less of a hole, and nearness is only a way of looking
 {
@@ -196,7 +227,7 @@ console.log('note: test 3 (water) is not built in this toy yet');
 }
 
 // the page says what the sums do, and the README says what is and is not built
-ok(readme.includes('Only bare rock and sand are built') && html.includes('Only bare rock and sand are built so far'), 'the page or the README does not say what is built');
+ok(readme.includes('Built so far: bare rock, sand, ice and ordinary soil') && html.includes('Built so far: bare rock, sand, ice and ordinary soil'), 'the page or the README does not say what is built');
 ok(html.includes("Research\\'s rule") && readme.includes('Research') && readme.includes('Game Design'), 'the page or README does not say whose rule and whose sizes these are');
 
 console.log((fails ? 'FAILED ' + fails + ' of ' : 'pass: ') + rows + ' rows');
