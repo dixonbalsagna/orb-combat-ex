@@ -115,3 +115,38 @@ The contract says a crater is never refused and the strip fallback goes. The sto
 
 Add: a restore part way through an opening with the ground's caches warm; a restore further back than the journal; a restore into a new state; two groups under the same records; and the store at its cap.
 
+## 6. Made when read: trying to break it again
+
+A read of the revision at `14910e190` (4a) against the store and the snapshot. **Paper only: nothing run.** It holds against every rewind case below. Dropping the journal and the grid hash is right: section 5's three breaks are gone, and a cell no longer depends on how a PC got here.
+
+| Case | Verdict |
+| :--- | :--- |
+| Two blows in one tick, arriving in a different order on each PC | **Holds.** Arrival only changes the guess. The simulation writes both from one step in its own order, and a cell built on a guess fails its stamp |
+| A cell read during a re-run, then never again | **Holds.** Nothing walks or hashes the kept cells, and dropping one can't change a value |
+| A record removed and an identical one added | **Holds.** Same bytes, same chain of hashes, so reusing the cell is correct. The written tick is in the hash, so the same blow a tick later opens again |
+| The cap reached on one PC a tick early | **Holds.** A refusal is decided from the list's length; the cut puts the length back and the re-run decides again. The per-box budget must be recounted or saved, as §7 has it |
+| Joining or rejoining mid-match | **Holds for the grid**, which needs only the list and `S.tick`. §7's other state is still owed |
+
+### Sentences still missing
+
+1. **The stamp has nothing to compare with.** The store keeps one running hash, not one per record. The two shortcuts are both wrong: the count alone misses a different record, and the newest hash re-folds every cell at every record. *The store keeps the running hash after each record, cut back with the records.*
+2. **The snapshot would copy the caches.** It copies every field of the state, so a few MB every second tick on a LAN. *The caches are `skip` in `SimState.SNAPSHOT`; a state restored into starts with none.*
+3. **A new record can shape a cell without changing a depth** (a crack). Checking only that the old shaping records are still there misses it. *The shaping records are worked out again from the square's list, and compared in order.*
+4. **4a says two things about the picture:** no picture cache remembers a block height, and the picture keeps its own cache. *The picture's cache is checked the same way* (stamp and tick, never count).
+5. **For the joiner:** *it takes the list in its own order, folds the hashes itself, and the last must equal the host's.*
+
+### The worst rewind
+
+A LAN rewind is at most about 9 ticks (20 is the session's own limit). Arithmetic, not measured.
+
+| | Cells | At 25 µs |
+| :--- | :--- | :--- |
+| Ceiling: the tick's peak of 250, fresh on all 9 ticks (not really reachable: a body adds 3 or 4 cells a tick, a shot lands once) | 2,250 | 56 ms |
+| A bad real one: a blow in the window changed, under every body's path | about 800 | 20 ms |
+
+**In a heavily cratered square it costs more than "a few µs".** A stale corner re-folds the square's whole list, about a height read (10 to 35 µs with 37 to 363 records), and a cell re-reads two or three of them: 60 to 100 µs a cell, so **about 50 to 80 ms** for the 800.
+
+On top come the 9 re-run steps (about 18 ms), and two costs a rewind across a record pays once: the store's index is rebuilt from every record today (ask: a `cutTo(n)` that removes only what was cut), and a very big crater's columns are read again (about 30 ms, Performance's estimate).
+
+**So: tens of ms, up to about 100 in the worst spot, as a hitch on the PC that rewinds.** The other PC runs 8 ticks (133 ms) past what's confirmed before it waits, so it shouldn't stall. Time it at 2,000 and 16,000 records when built; the lever is the per-box budget, which caps what a corner folds.
+
