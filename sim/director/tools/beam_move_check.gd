@@ -9,6 +9,8 @@ extends SceneTree
 ## - a beam's hold armoured from its first tick; the beam's length by stage
 ## - stickOnly (Orb, 11-01): a face signature press fires no beam in a duel, and the computer's signature is its stick hold to the top
 ## - with the switch off, the stick's beam is the signature's request, as it was
+## - a held stick beam keeps its charge when an exchange its fighter is the attacker of ends, and its let-go fires the beam, not the
+##   quick blast (the bug of 2026-12-21: DirExchange.endEx dropped it); with the charge dropped by hand, the let-go is the quick
 ## Ends on the verdict line.
 
 var failed: int = 0
@@ -33,6 +35,7 @@ func _init() -> void:
 	_armour()
 	_stickOnly()
 	_lastStand()
+	_exchangeEnd()
 	DirBeamMove.setForce(0)
 	_off()
 	DirBeamMove.setForce(-1)
@@ -615,3 +618,38 @@ func _switchSet(what: int, v: int, on: bool, sw: Dictionary) -> void:
 		10: bp.front.aim["enabled"] = on
 		11: sw["rightStick"] = on
 		12: DirData.templatesProfile = "" if on else "parity"
+
+
+## The bug of 2026-12-21 (found by B2's trace, docs/director/pending/b2-answers): an exchange's end (DirExchange.endEx) dropped its attacker's
+## beamCharge while the attacker's stick still held a beam, so the let-go was the quick blast, not the beam. A light exchange with the holder as
+## its attacker is installed and ended mid-hold, past stage 1; then the holder lets go. Its negative control drops the charge by hand: the quick.
+func _exchangeEnd() -> void:
+	for control in [false, true]:
+		var S := _fresh(800.0)
+		var A = S.fighters[0]
+		var D = S.fighters[1]
+		_cues.clear()
+		_hold(S, int(DirBeamMove.cfg().stageTicks[0]) + 4)
+		var ex = DirExchange.newEx(A, D, "light")
+		DirExchange.install(S, ex)
+		DirExchange.endEx(S, ex)
+		var kept: bool = A.beamCharge != null
+		if control:
+			A.beamCharge = null
+		for _k in range(2):
+			_step(S, _rb(false, false, true))
+		_release(S)
+		for _k in range(60):
+			_step(S)
+		var quick: int = 0
+		var beam: int = 0
+		for c in _cues:
+			if c[4] == 0 and c[1] == "stick_release" and c[3] == "0":
+				quick += 1
+			elif c[4] == 0 and c[1] == "beam_stage":
+				beam += 1
+		if control:
+			_expect(quick == 1 and beam == 0, "negative control: a held beam whose charge is dropped by hand lets go as the quick blast (%d quick, %d beam)" % [quick, beam])
+		else:
+			_expect(kept and beam == 1 and quick == 0, "a held stick beam keeps its charge when its fighter's exchange ends (%s), and its let-go fires the beam (%d beam, %d quick)" % [str(kept), beam, quick])
+		SimCore.dispose(S)

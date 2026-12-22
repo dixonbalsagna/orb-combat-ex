@@ -675,7 +675,10 @@ const PLANET_TICK0: Array = [["7/3", {"planet": 7, "touch": 3}], ["11/2", {"plan
 ## conditions (the intro's end state, the default arm); the golden keeps both and parity asks for both. It was seed 29 (slide
 ## 583, crater 818) until World's no-overlap took the buildings that stood in one another: on that world seed 29 plays its 60 s
 ## with no launch, so neither. Seeds 1, 5, 6, 7 and 8 have both too, later (the window's probe).
-const PLANET_MATCH: Dictionary = {"seed": 4, "cap": 3600, "setup": {"planet": 7, "touch": 3, "planetGen": 3}}
+## Seed 11 since 2026-12-21 (Encounter's endEx fix: a held stick beam whose fighter's exchange ends keeps its charge and lets go as the
+## beam, not the quick blast): with it seed 4 plays its 60 s with no crater (before it, its first was at step 2651). Seed 11 has its first
+## slide at 1005 and its first crater at 1647; 1, 5 to 10 and 12 have both too (seeds 2, 3 and 4 have no crater).
+const PLANET_MATCH: Dictionary = {"seed": 11, "cap": 3600, "setup": {"planet": 7, "touch": 3, "planetGen": 3}}
 const PLANET_FIRSTS: Dictionary = {"crater": -1, "slide": -1}
 
 

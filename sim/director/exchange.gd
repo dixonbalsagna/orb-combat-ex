@@ -703,7 +703,8 @@ static func endEx(S: SimState, ex) -> void:
 	if ex.D.state == "locked":
 		ex.D.state = "free"
 	ex.A.rush = null
-	ex.A.beamCharge = null
+	if DirStick._g(ex.A, DirStick.ST_ON) != 3:
+		ex.A.beamCharge = null   # (a stick beam's hold that is still on, charging or let go and waiting to fire, keeps its charge: dropped, its let-go was the quick blast, not the beam)
 	ex.A.ambush = false
 	if ex.D.dPrev != null and ex.D.dPrev != "":
 		ex.D.dPrev = null

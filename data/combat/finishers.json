@@ -26,7 +26,7 @@
       "person": { "scored": false, "chance": 0.35 },
       "_person": "Game Design, docs/design/rulings-2026-12-13.md section 2. A person on the brink (a fighter the sim's own computer isn't playing). scored false: their presses neither add nor cost, and they hold on at chance, before the same tilts as ever (the time, the Rallies, the winner's flow, the flee rules, the time cap); 0.35 is what the computer's 0.60 a beat averages. scored true: the three beats count for them as for the computer, the rule until 2026-12-13, when nothing on the screen said so. The computer's side reads neither key",
       "byState": { "base": 0.23, "stanceRead": { "match": 0.15, "other": 0.05, "matches": { "launch": "DEFENSIVE", "melee": "EVASIVE", "beam": "AGGRESSIVE_40KI" } }, "kiBonus": { "atLeast": 50, "add": 0.05 }, "rallyPenalty": 0.10, "tiltPerMinute": 0.10, "tiltAfter": 480, "floor": 0.0, "fighterState": "hooks keyed by roster data: Protagonist Simmering or Boiling +0.10, Anti-hero Pride 50+ +0.10, Empress any guard standing +0.05, Cyborg hatch closed +0.10", "pulses": "at beatTicks (18, 36, 54): struggle_pulse holding or slipping, revealing the drawn result with no further draw", "_note": "spec-wounds.md section 1: the struggle is resolved by state and drawn once at contestOpen. The stance names are the sim's; under ADR 0008 they are the held states Guard, Dodge and Press. The press fields above (halfWidthTicks, assistHalfWidthTicks, debounceTicks, inputs, aiHitChance) and the press scoring retire when Encounter switches the struggle to this block" },
-      "_note": "Used by the authored profile. Ticks are counted from contestOpen, which sits 66 ticks before contest in every authored finisher; the cue just before contestOpen (final_windup, ascend_charge, lift_and_display) is the count-in. Widths and rhythm: Controls (rulings section 8). Scoring: Game Design (spec-wounds.md section 1). aiHitChance: Encounter maps difficulty to it (0.44 to 0.78 fits QA's 20 to 35% survival band). The contest still draws once, so the RNG sequence does not depend on the number of presses. Parity ignores this block (base 0.30, no input)."
+      "_note": "Used by the authored profile. Ticks are counted from contestOpen, which sits 66 ticks before contest in every authored finisher; the cue just before contestOpen (final_windup, ascend_charge, stand_back) is the count-in. Widths and rhythm: Controls (rulings section 8). Scoring: Game Design (spec-wounds.md section 1). aiHitChance: Encounter maps difficulty to it (0.44 to 0.78 fits QA's 20 to 35% survival band). The contest still draws once, so the RNG sequence does not depend on the number of presses. Parity ignores this block (base 0.30, no input)."
     }
   },
 
@@ -34,9 +34,9 @@
     "_about": "render-only cue vocabulary used by the 'cue' op here and in templates.json. The simulation only emits the event (no state change, no RNG). Looks are for VFX, Camera, Audio and UI.",
     "finisher_open": "freeze-frame and zoom on the winner; the FINISHER banner; the start of a short set-piece pause (Orb: short pauses at set pieces)",
     "catch": "the winner halts or seizes the flying loser",
-    "grab_throat": "a brutal one-handed seize",
+    "seize_arm": "a hard one-handed seize of the upper arm: arms, torso or body, never the throat, face or hair",
     "ascend_charge": "the winner rises above the loser, charging; wide upward framing",
-    "lift_and_display": "the winner hoists the loser and turns toward the nearest settlement; a bark",
+    "stand_back": "the winner lets go and steps back; the loser rises, staggered and free; the winner squares up to him and waits (Pride's pause); a bark. Nothing turns toward a town or a crowd",
     "final_windup": "the final blow's anticipation pose",
     "_bark": "a cue's bark arg is a line-system trigger id (finisher_landed, finisher_survived), or true for a bark pause with no trigger assigned yet",
     "struggle": "the contest window: the loser's last-ditch struggle, with the survival chance on the HUD",
@@ -160,18 +160,18 @@
       "name": { "text": "The Display", "placeholder": true, "source": "docs/narrative/finishers.md" },
       "barks": { "bark_landed": "finisher_landed", "bark_survived": "finisher_survived", "_note": "line-system trigger ids (docs/narrative/line-system.md section 13): bark_landed fires at the last_look cue, bark_survived at the holds_on cue" },
       "timeUnit": "tick",
-      "character": "Villain (care -0.8, feeds on collateral). Brutal: seizes by the throat, headbutts, slams the foe into the ground, stomps, then hoists them toward the nearest settlement. The last blow hurls them along the planner's long-haul candidates, where the villain's personality term seeks population.",
+      "character": "Villain. Brutal and proud: seizes an arm, a hard blow to the body, slams the foe into the ground and drives a heavy blow into his body as he lies there. Then he lets go, steps back and lets him rise, staggered and free, and squares up to him: Pride's pause. The last blow sends him the long way, picked by the launch planner from terrain and standing buildings only; nothing in it reads people or turns toward a town (RL-213 to RL-217, RL-231).",
       "beats": [
         { "tick": 0, "op": "finisher", "args": { "w": "W" } },
         { "tick": 0, "op": "cue", "args": { "cue": "finisher_open", "who": "W", "cam": "freeze_low" } },
         { "tick": 0, "op": "finRush", "args": { "w": "W", "off": 48, "dur": 0.40, "side": "own" } },
-        { "tick": 24, "op": "cue", "args": { "cue": "grab_throat", "who": "W", "cam": "tight" } },
+        { "tick": 24, "op": "cue", "args": { "cue": "seize_arm", "who": "W", "cam": "tight" } },
         { "tick": 39, "op": "finRush", "args": { "w": "W", "off": 48, "dur": 0.1, "side": "own" } },
         { "tick": 45, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 35, "o": { "noParry": true, "ignoreStance": true, "big": true, "stop": 0.12 } } },
         { "tick": 66, "op": "fixedLaunch", "args": { "w": "W", "ux": 0.2, "uy": -1.25, "force": 1400, "faceRelative": true } },
         { "tick": 96, "op": "finRush", "args": { "w": "W", "off": 48, "dur": 0.35, "side": "own" } },
         { "tick": 117, "op": "strike", "args": { "a": "W", "d": "L", "dmg": 40, "o": { "noParry": true, "ignoreStance": true, "big": true, "stop": 0.16, "shake": 16 } } },
-        { "tick": 138, "op": "cue", "args": { "cue": "lift_and_display", "who": "W", "cam": "wide_settlement", "bark": true } },
+        { "tick": 138, "op": "cue", "args": { "cue": "stand_back", "who": "W", "cam": "wide_pair", "bark": true } },
         { "tick": 159, "op": "contestOpen", "args": { "w": "W", "cue": "struggle", "struggle": "contest.struggle" } },
         { "tick": 225, "op": "contest", "args": { "w": "W", "mode": "branch" } }
       ],
@@ -190,7 +190,6 @@
       },
       "bends": {
         "_status": "documented, not active in S3b",
-        "noSettlementInReach": "'lift_and_display' turns toward the largest structure instead",
         "submerged": "the slam becomes a drive into the seabed with a geyser cue",
         "_submerged": "Its key (Game Design, rulings-2026-10-30 row 8: a blow can still send a body in, and nobody fights under). With the floor on (data/biomes/water.json floor.enabled), read on L at the final blow: he is a sent body, in a launch or the surfacing and under the surface; or the water under him is deep, WorldWater.burialOK false at his column (row 11's line, so no new number; in shallower water the slam buries him on the bed as it does on ground). It never reads him simply being under. With the floor off, the switch keeps the old key: L in styles.json's submerged band"
       }
