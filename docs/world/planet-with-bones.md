@@ -46,6 +46,10 @@ Top down: snow, ice, skin, loose layer, bedrock in beds.
 | `frost` | units, 0 to 300 | how deep the ground is frozen |
 | `temp`, `moist` | 0 to 1 | the climate it was derived from |
 | `repose`, `reposeRock` | rise over run, 0.3 to 2.5; 1.5 to 8 | the steepest slope that holds |
+| `jointDir` | radians from north, 0 to π | which way the rock's main cracks run: one for each plate and rock, from the seed, so craters side by side break along the same lines |
+| `iceUnder` | units | the depth of water under floating ice; 0 where nothing floats, so a hole knows whether it opens to water |
+
+**Later, if wanted** (Research): `flowDir`, which way lava ran, one per volcanic province; `sheet`, 0 to 150, the thickness of the outer shells of massive rock. **Not there yet:** ice on a lake.
 
 ### 1.3 Materials
 
@@ -136,6 +140,30 @@ A crater on a street digs paving, then fill, then the natural column.
 - **No planet-wide bake.**
 - **The same on every PC:** float64, `SimDetMath` trig, the planet's integer lattice noise and keyed draws; no `Vector3`. The bones data joins the replay and match hash only when switched on.
 - **Cost:** to be replaced by the measured figure from park 1's check.
+
+### 1.9 Level ground for lava fields and towns
+
+Research's craters read on a lava field or a street only where the ground is flat enough: slopes of 0.4 and 0.12.
+
+| | What the generator does today | To meet it |
+| :--- | :--- | :--- |
+| Towns | each street block's lots are one tilted flat, leaning at most 0.12 along and across (`field.json` `lots`), with ramps up to 180 units between blocks. **Under buildings, met.** Open ground between streets is as the land is | nothing under buildings; streets and squares when built ground is laid (park 4) |
+| Lava fields | **nothing.** "Volcanic" is a climate name given to high ground (500 up, or plates b's volcanic score); the height is not touched, so a lava field lies on whatever slope the mountain has | a generator change: ease volcanic ground toward 0.4. It moves every planet's hash, so it waits for the next generator window |
+
+Neither slope has been measured on generated planets.
+
+### 1.10 Does the order of blows matter
+
+Research asked World to check its reading (`research/planet-ground/ORDER.md`). In the copy's settings:
+
+- **Adding up is mostly free of order:** bowls sum, trenches take the deepest, heaps take the tallest, and the level floor reads the generator's height, not other blows.
+- **Two rules in the read do depend on order, by design** (Orb: old craters are the new base). With `cutOnly` on, a newer crater's rim is not laid inside an older bowl; with `heapRecords` on, a later bowl removes a heap. The trench park adds one more: a newer crater takes the grooves under it.
+- **At landing, the size is read from the ground:** the shaft limit and the settling of steep walls can shrink, widen or refuse a crater (`crater.gd`, `WorldGlobe.relief` and `settle`). **Repeat blows are off** (`globe.repeats` 0, `repeatCraters` 0), so that part of Research's reading is not live.
+- **It parts no two PCs:** every PC holds the same records in the same order.
+
+**Nothing more needs storing.** The record already keeps the finished radius, depth, rim and water level, so whatever order did is frozen into it. Only rebuilding the ground from blows in any order would need the raw blow (energy, vertical share, material) with every limit moved to the total, and a different rim rule. Don't, unless something needs it.
+
+**For the 6 body height limit:** put it on the total (`craters.json` `globe.floor`, −2080 today, would be −450), so blows cannot add past it. A level floor's cut on a slope sits outside that floor, so it needs its own cap (section 2.4, last row).
 
 ## 2. Where it collides today
 

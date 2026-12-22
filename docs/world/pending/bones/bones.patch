@@ -788,10 +788,10 @@ index 000000000..adb50a73c
 +}
 diff --git a/sim/world/bones.gd b/sim/world/bones.gd
 new file mode 100644
-index 000000000..6a275cc56
+index 000000000..6623a5afa
 --- /dev/null
 +++ b/sim/world/bones.gd
-@@ -0,0 +1,539 @@
+@@ -0,0 +1,561 @@
 +class_name WorldBones
 +extends RefCounted
 +## The bones of the planet (World; docs/world/planet-with-bones.md section 1; data/biomes/bones.json): one pure, seeded function of a planet point that says what lies there, from the top: snow, ice, the
@@ -841,7 +841,8 @@ index 000000000..6a275cc56
 +const S_ROCK := 15
 +const S_SEQ := 16
 +const S_FINE := 17
-+const STRIDE := 18
++const S_JOINT := 18
++const STRIDE := 19
 +
 +## Keys added to the planet's seed for the bones' own noises.
 +const K_LOOSE := 0x5B0E1
@@ -879,6 +880,8 @@ index 000000000..6a275cc56
 +	var repose: float = 0.0
 +	var reposeRock: float = 0.0
 +	var fine: int = 0            # the fine biome of the nearest node (WorldClimate.F_*)
++	var jointDir: float = 0.0    # which way the rock's main cracks run: a bearing from north, 0 up to pi, one for each plate and rock
++	var iceUnder: float = 0.0    # the depth of water under floating ice; 0 where nothing floats
 +
 +
 +class Bed extends RefCounted:
@@ -1067,6 +1070,8 @@ index 000000000..6a275cc56
 +	out.rock = int(hold[S_ROCK - BLENDED])
 +	out.seq = int(hold[S_SEQ - BLENDED])
 +	out.fine = int(hold[S_FINE - BLENDED])
++	out.jointDir = hold[S_JOINT - BLENDED]
++	out.iceUnder = maxf(0.0, out.surf - out.snow - out.ice - float(data().water.floeFloor)) if out.fine == WorldClimate.F_SEA_ICE else 0.0
 +	out.bed = float(_seqs[out.seq].mean)
 +	out.rockTop = out.surf - out.snow - out.ice - out.skinDepth - out.looseDepth
 +
@@ -1178,10 +1183,27 @@ index 000000000..6a275cc56
 +	C.v[b + S_ROCK] = float(rock)
 +	C.v[b + S_SEQ] = float(seq)
 +	C.v[b + S_FINE] = float(fine)
++	C.v[b + S_JOINT] = _jointAt(P, d, rock)
 +	return s
 +
 +
 +## The bedrock of a node. Climate never reaches it: height, the plate edges and the planet's own noise.
++## Which way the rock's main cracks run: from the seed, the nearest plate and the rock alone, so blows side by side break along the same lines.
++static func _jointAt(P: WorldPlanet.Planet, d: Array, rock: int) -> float:
++	var pl: WorldLand.Plates = WorldLand.platesOf(P)
++	var best: float = -2.0
++	var at: int = 0
++	for i in range(pl.n):
++		var dot: float = d[0] * pl.cx[i] + d[1] * pl.cy[i] + d[2] * pl.cz[i]
++		if dot > best:
++			best = dot
++			at = i
++	var h: int = (P.seed * 73856093) ^ ((at + 1) * 19349663) ^ ((rock + 1) * 83492791)
++	h = (h ^ (h >> 13)) & 0x7FFFFFFF
++	h = (h * 1274126177) & 0x7FFFFFFF
++	return float(h % 10000) * (SimMathx.PI / 10000.0)
++
++
 +static func _rockAt(P: WorldPlanet.Planet, d: Array, surf: float, fine: int) -> int:
 +	var pv: Dictionary = _d.provinces
 +	if surf < float(pv.seaFloorBelow):
@@ -1345,10 +1367,10 @@ index 0874d8ece..15bc90338 100644
  ## The memo's key: the seed and the generation, and the planet's size when it is not medium (a planet is a pure function of its seed, the data and its size: docs/world/planet-sizes.md). Medium's key is today's.
 diff --git a/sim/world/tools/bones_check.gd b/sim/world/tools/bones_check.gd
 new file mode 100644
-index 000000000..883d829bf
+index 000000000..c3a0617b4
 --- /dev/null
 +++ b/sim/world/tools/bones_check.gd
-@@ -0,0 +1,262 @@
+@@ -0,0 +1,267 @@
 +extends "res://sim/world/tools/check_base.gd"
 +# The bones (World, sim/world/bones.gd; data/biomes/bones.json; docs/world/planet-with-bones.md section 1): the same column whatever order the points are read in, on a cold and a warm cache and from a
 +# worker; no step between lattice cells; beds that line up between two craters; climate changing only what lies above the rock; the ring of a blow fixed by the blow; the cache bounded; the switch off.
@@ -1380,7 +1402,7 @@ index 000000000..883d829bf
 +
 +
 +func _row(c: WorldBones.Column) -> PackedFloat64Array:
-+	return PackedFloat64Array([c.surf, c.snow, c.ice, float(c.skin), c.skinDepth, float(c.loose), c.looseDepth, float(c.rock), c.rockTop, float(c.seq), c.bed, c.warp, c.wet, c.tableY, c.frost, c.temp, c.moist, c.repose, c.reposeRock, float(c.fine)])
++	return PackedFloat64Array([c.surf, c.snow, c.ice, float(c.skin), c.skinDepth, float(c.loose), c.looseDepth, float(c.rock), c.rockTop, float(c.seq), c.bed, c.warp, c.wet, c.tableY, c.frost, c.temp, c.moist, c.repose, c.reposeRock, float(c.fine), c.jointDir, c.iceUnder])
 +
 +
 +## The columns at `pts` read in the order `order`, handed back in the points' own order.
@@ -1505,6 +1527,8 @@ index 000000000..883d829bf
 +	var off: float = 0.0
 +	var seen: int = 0
 +	var b := WorldBones.Column.new()
++	var joined: int = 0
++	var wide: int = 0
 +	for p in pts:
 +		WorldBones.read(P, p[0], p[1], p[2], col)
 +		var q: Array = _off(P, p, APART)
@@ -1513,12 +1537,15 @@ index 000000000..883d829bf
 +			cross += 1
 +			continue
 +		pairs += 1
++		joined += 1 if col.jointDir == b.jointDir else 0
++		wide += 1 if col.jointDir < 0.0 or col.jointDir >= SimMathx.PI or col.iceUnder < 0.0 or (col.iceUnder > 0.0 and col.fine != WorldClimate.F_SEA_ICE) else 0
 +		var ya: float = _rustUnder(col, col.rockTop)
 +		var yb: float = _rustUnder(b, ya + 100.0)
 +		off = maxf(off, absf(ya - yb))
 +		if col.rockTop - ya < 240.0:
 +			seen += 1
 +	ok(pairs > NP / 2 and off < 40.0, "%d pairs of points %.0f apart in one province: the rust bed is at most %.1f units higher in one than the other (%d pairs cross a province's edge)" % [pairs, APART, off, cross])
++	ok(wide == 0 and joined * 10 >= pairs * 9, "cracks run one way across a province: %d of %d pairs share it; %d columns have a bearing or an ice depth out of range" % [joined, pairs, wide])
 +	print("  note: at %d of %d pairs a cut one crater of tier 4 deep into the rock (240 units) reaches the rust bed" % [seen, pairs])
 +
 +	# ---- climate changes only what lies above the rock
