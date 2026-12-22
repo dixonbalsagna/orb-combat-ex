@@ -1,0 +1,19 @@
+DRY: no trench is dug
+World's trench by force: off or not in this tree, ends not read
+spots looked at: 1920, turned down for { "building": 1418, "sea": 347, "water": 84, "slope": 65 }
+spots 6 of 10: [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]
+  down T3 #0 x 23200 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 34 deg to the ground (slope +9) | air 2, skid lands 24.2 at 33 deg, bounces 0, 29 bh in 80 ticks, off the ground 0, lips 0, ends down
+      length: level 29.8, along this ground 29.6, real 29.2 | the slope takes 0.2, the rest 0.4 | grip 1.23 | off the ground: never
+  down T3 #1 x 26400 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 24 deg to the ground (slope -1) | air 2, skid lands 24.2 at 23 deg, bounces 0, 22 bh in 33 ticks, off the ground 16, lips 2, ends down
+      length: level 34.2, along this ground 35.0, real 22.5 | the slope takes -0.8, the rest 12.5 | grip 1.30 | off the ground: 10.7 bh, 3994 to 2385; 2.4 bh, 2314 to 1928
+  down T3 #2 x 87120 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 28 deg to the ground (slope +3) | air 2, skid lands 24.2 at 28 deg, bounces 0, 33 bh in 92 ticks, off the ground 6, lips 1, ends down
+      length: level 34.7, along this ground 35.4, real 33.2 | the slope takes -0.7, the rest 2.2 | grip 1.64 | off the ground: 3.5 bh, 2295 to 1776
+  down T3 #3 x 90320 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 39 deg to the ground (slope +14) | air 2, skid lands 24.2 at 38 deg, bounces 0, 27 bh in 82 ticks, off the ground 0, lips 0, ends down
+      length: level 28.5, along this ground 27.5, real 27.0 | the slope takes 1.0, the rest 0.5 | grip 1.02 | off the ground: never
+  down T3 #4 x 98560 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 30 deg to the ground (slope +5) | air 2, skid lands 24.2 at 30 deg, bounces 0, 30 bh in 80 ticks, off the ground 0, lips 0, ends down
+      length: level 31.0, along this ground 30.5, real 29.9 | the slope takes 0.5, the rest 0.6 | grip 1.64 | off the ground: never
+  down T3 #5 x 101600 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury DRIVE DOWN | first touch skids, force 24.2 at 20 deg to the ground (slope -5) | air 2, skid lands 24.2 at 19 deg, bounces 0, 28 bh in 50 ticks, off the ground 9, lips 2, ends down
+      length: level 34.1, along this ground 34.5, real 27.9 | the slope takes -0.4, the rest 6.6 | grip 1.30 | off the ground: 5.3 bh, 4104 to 3266; 2.0 bh, 1891 to 1593
+SUM down tier 3: { "DRIVE DOWN": 6 }; skid median 29 bh (22 to 33)
+    of the 6 that skidded, middles: level 34.1, along this ground 34.5
+THROW PROBE: done, 6 spots
