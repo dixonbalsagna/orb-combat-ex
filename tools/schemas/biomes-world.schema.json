@@ -9,6 +9,7 @@
   "properties": {
     "schema": { "const": "biomes.world/1" },
     "_about": { "type": "string" },
+    "_fixed": { "type": "string" },
     "mode": { "enum": ["arena", "planet"], "description": "arena: no planet key plays the hand-made arena (as before GW1b); planet: it plays the round planet." },
     "fixed": {
       "type": "object",

@@ -137,9 +137,9 @@ static func furrowDepth(depth_: float, halfW: float) -> float:
 	return depth_ if side <= 0.0 else minf(depth_, halfW * side / SIDE)
 
 
-## The heap a stopped body is left against: [radius, height, how far ahead of the body its middle lies] in units. Its height is a share of the depth WHERE THE BODY TOUCHED (the landing speed: ratio 1; Game Design, ground-that-breaks.md), its width from the trench's slow end. It begins at the body, where the trench's end ramp ends, so the two never add into a steeper one.
+## The heap a stopped body is left against: [radius, height, how far ahead of the body its middle lies] in units. Its height is a share of the depth WHERE THE BODY TOUCHED (soil's depth on the asSoil grounds; the landing speed: ratio 1; Game Design, ground-that-breaks.md), its width from the trench's slow end. It begins at the body, where the trench's end ramp ends, so the two never add into a steeper one.
 static func heap(force: float, look: String) -> Array:
 	var h: Dictionary = data().heap
 	var hw: float = halfWidth(force, 0.0, look)
 	var r: float = hw * float(h.radiusShare)
-	return [r, depth(force, 1.0, look) * float(h.heightShare), r]
+	return [r, depth(force, 1.0, "soil" if h.asSoil.has(look) else look) * float(h.heightShare), r]

@@ -16,7 +16,7 @@ Every skid cut the same trench whatever the blow: 64 units wide, narrower than a
 | A low hop | `stayDown`: a skid whose hop would never rise higher above the ground than the trench is deep there stays down, and the trench runs through; a higher one still leaves the ground |
 | Ground | one size | rock narrower, sand wider and half as deep, ice scarcely cut, streets narrower and shallower |
 | Across an old crater | nothing | cuts down from the crater's floor. A newer crater takes the grooves under it with it, fading out to its edge |
-| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep where the body touched |
+| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep where the body touched (on sand, ash, shingle, rubble and snow, as high as on soil) |
 | Feet pushed back | a trench as deep as the fighter | a scuff: 0.02, 0.05, 0.1, 0.2 body heights by form on soil, twice on sand, snow and mud, none on rock, ice or paving (the cracks stay) |
 
 **No side reaches 45°** (`maxSide` 0.95). A skid stops dead at ground steeper than 45° over one step, so a trench deeper than its table width allows is made wider, not shallower, and the heap starts at the stopped body, where the trench's end ramp ends. On soil that takes the two hardest landings from 4.6 and 5.9 body heights wide to 5.1 and 7.1; bare rock loses its narrower trench there. **The condition:** until `contact.gd` reads that slope over two body heights (`docs/world/pending/wall-span/`), no ground ships a steep edge or a ledge, and this stays on. After it, `maxSide` can be 0.

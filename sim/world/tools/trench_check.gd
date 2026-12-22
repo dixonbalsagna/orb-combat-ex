@@ -322,6 +322,16 @@ func _init() -> void:
 		SimCore.dispose(K)
 	ok(heapsOk, "the finished heap stands half as high as the trench is deep at the touch (0.4, 0.6, 0.8, 1.1 body heights), no side at 45 degrees:" + heaps)
 
+	# the loose grounds: their own trench is shallow, but the heap stands as high as soil's (GD ground-that-breaks: it would be lower than their banks)
+	var loose: String = ""
+	var looseOk: bool = true
+	for look in ["sand", "ash", "shingle", "rubble", "snow"]:
+		for t in range(4):
+			var got: float = WorldTrench.heap(forces[t], look)[1]
+			looseOk = looseOk and absf(got - WorldTrench.heap(forces[t], "soil")[1]) < 0.01 and absf(got / 75.0 - float(want[t])) <= 0.08
+		loose += " %s %.2f bh at tier 4, its trench %.2f deep;" % [look, WorldTrench.heap(forces[3], look)[1] / 75.0, WorldTrench.depth(forces[3], 1.0, look) / 75.0]
+	ok(looseOk and WorldTrench.heap(forces[3], "paving")[1] < WorldTrench.heap(forces[3], "soil")[1], "on sand, ash, shingle, rubble and snow the heap takes soil's height, and paving keeps its own:" + loose)
+
 	# stayDown: a low hop keeps to the ground and the trench runs through; a ramp still launches
 	var st: Dictionary = {}
 	for kind in ["slope", "crest", "ramp"]:

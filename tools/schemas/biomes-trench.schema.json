@@ -333,7 +333,8 @@
    "additionalProperties": false,
    "required": [
     "heightShare",
-    "radiusShare"
+    "radiusShare",
+    "asSoil"
    ],
    "properties": {
     "heightShare": {
@@ -343,6 +344,12 @@
     "radiusShare": {
      "type": "number",
      "minimum": 0
+    },
+    "asSoil": {
+     "type": "array",
+     "items": {
+      "enum": ["paving", "rock", "soil", "sand", "rubble", "ice", "snow", "frost", "mud", "turf", "litter", "ash", "crust", "shingle"]
+     }
     }
    }
   },
