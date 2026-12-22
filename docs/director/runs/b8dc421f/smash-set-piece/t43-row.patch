@@ -1,0 +1,204 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index d258843b7..6d35d2dd8 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -32,7 +32,9 @@ extends SceneTree
+ ## is still up when its wave ends, no juggle passes its cap, none lasts past 12 s; breaks, catches, slams and downs reported.
+ ## T43 (Animation's ask, 20 December: the pose and the sound never lie): two seeded two-seat runs with the juggle on. Each press that says "slam"
+ ## ends in that seat's slam or a spoiling pack blow (or the run's end), no seat's slam comes from a press that said otherwise, and the piece read
+-## at each press at a broken body (pressPiece) is the one the picker recorded for that seat and body.
++## at each press at a broken body (pressPiece) is the one the picker recorded for that seat and body. A press on the very tick its body goes
++## down is said apart: the body's record goes with it, so it must be empty, and that blow must land on nobody. Both that press and two seats at
++## one body in one tick (one blow breaks it as the other is pressed: no juggle move yet) are staged first.
+ ## T44 (section 5, charge.enabled): off, B is thrown at its press; on, B and the stick's strike are held and thrown at their release, their
+ ## level by the ladder (12, 28 and 46 live ticks), the fight's price paid then, the worth by level (6, 9, 12; a tap 6, a quick strike 2.5); a pack
+ ## blow that lands spoils a hold at no cost; a heavy break launches at plannerShare by level.
+@@ -7102,9 +7104,133 @@ func _t42() -> void:
+ 
+ 
+ 
++## In this tick's events, after number z: does the body in slot k go down?
++func _t43fell(fx: Array, z: int, k: int) -> bool:
++	for q in range(z + 1, fx.size()):
++		if fx[q].type == "cue" and str(fx[q].kind) == "horde_fall" and str(fx[q].text) == "down" and int(fx[q].actor) == k:
++			return true
++	return false
++
++
++## Is every seat's record of pieces on body B empty?
++func _t43empty(B) -> bool:
++	return range(DirHorde.T_JP, DirHorde.T_JP + 4).all(func(q): return DirHorde._tg(B, q) == 0)
++
++
++## A body popped by a light and left to lie in its ground window; `at` live ticks after the window opens (0 the first), seat 0 presses X, or never
++## with at below 0. {"last": the ticks the window lasted (at below 0), "piece", "down" (on the press's own tick), "record" (empty, piece or other), "land",
++## "whiff"}.
++func _t43lie(at: int) -> Dictionary:
++	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, false, {"juggle": true})
++	var f = S.fighters[SimHorde.seats]
++	f.y = SimFighter.floorFor(S, f, f.x, 0.0)
++	S.fighters[0].y = f.y + 1.0 * BHU
++	_t40press(S, SimHorde.seats, 1)
++	var r: Dictionary = {"last": -1, "piece": "", "down": false, "record": "", "land": 0, "whiff": 0}
++	var open: int = -1
++	var pressed: bool = false
++	for t in range(400):
++		var k: int = _t40body(S)
++		if k < 0 and not pressed:
++			break
++		if open < 0 and k >= 0 and DirHorde._onGround(S.fighters[k]) and DirHorde._tg(S.fighters[k], DirHorde.T_JG) != 0:
++			open = t
++		if open >= 0 and at >= 0 and t == open + at and k >= 0:
++			var B = S.fighters[k]
++			_aim(S, k)
++			var i := SimIntent.new()
++			i.mode = 0
++			i.light = true
++			S.fighters[0].hp = S.fighters[0].maxhp
++			SimCore.step(S, [i, null, null, null, null])
++			pressed = true
++			r.piece = DirHorde.pressPiece(S, S.fighters[0])
++			for z in range(S.out.fx.size()):
++				if S.out.fx[z].type == "cue" and str(S.out.fx[z].kind) == "horde_blow" and str(S.out.fx[z].text) == "start":
++					r.down = _t43fell(S.out.fx, z, k)
++			r.record = "empty" if _t43empty(B) else ("piece" if DirHorde._tg(B, DirHorde.T_JP) == (String(r.piece).hash() & 0x7fffffff) + 1 else "other")
++		else:
++			S.fighters[0].hp = S.fighters[0].maxhp
++			SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		if pressed:
++			r.land += _t40cue(S.out.fx, "horde_blow").filter(func(x): return x[0] == "land").size()
++			r.whiff += _t40cue(S.out.fx, "horde_blow").filter(func(x): return x[0] == "whiff").size()
++			if S.fighters[0].hd.at == 0:
++				break
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if open >= 0 and at < 0 and _t40body(S) < 0:
++			r.last = t - open   # it went down on this tick
++			break
++	SimCore.dispose(S)
++	return r
++
++
++func _t43last() -> void:
++	var n: int = int(_t43lie(-1).last)
++	var a: Dictionary = _t43lie(n)
++	var b: Dictionary = _t43lie(0)
++	ok(n > 0 and a.piece != "" and a.down and a.record == "empty" and a.land == 0 and a.whiff == 1,
++		"T43 staged, pressed on the tick its body goes down (%d ticks after the window opens): the press named %s, the body went down on that tick (%s) and its record is %s, and the blow landed %d times (0) and missed %d (1)" % [n, a.piece, str(a.down), a.record, a.land, a.whiff])
++	ok(b.piece != "" and not b.down and b.record == "piece" and b.land == 1 and b.whiff == 0,
++		"T43 control, pressed as the window opens: the press named %s, the record holds it (%s), and the blow landed %d times (1)" % [b.piece, b.record, b.land])
++
++
++## Two seats, one standing body: `first` throws a light that breaks it; the other presses on the tick `at` of that blow (or never, at below 0).
++## {"broke": the tick it broke, "piece": the other's at its press, "start": its press was taken, "off": a piece named that the body doesn't hold}.
++func _t43two(first: int, at: int) -> Dictionary:
++	var S: SimState = _stage([[2.0, 0.0, 1]], 1.0, true, {"juggle": true})
++	var k: int = SimHorde.seats
++	var r: Dictionary = {"broke": -1, "piece": "", "start": false, "off": 0}
++	S.fighters[1].x = SimWrap.wrap(S.fighters[k].x + 2.0 * BHU)
++	S.fighters[1].y = S.fighters[0].y
++	S.fighters[1].face = -1.0
++	for q in range(2):
++		S.horde.mark[q] = k
++		DirHorde._ts(S.fighters[q], DirHorde.T_ON, 1)
++	for t in range(60):
++		var ins: Array = [SimIntent.new(), SimIntent.new(), null, null, null]
++		for q in range(2):
++			ins[q].mode = 0
++			ins[q].light = (q == first and t == 0) or (q != first and t == at)
++			S.fighters[q].hp = S.fighters[q].maxhp
++		SimCore.step(S, ins)
++		for e in S.out.fx:
++			if e.type == "cue" and str(e.kind) == "horde_break" and r.broke < 0:
++				r.broke = t
++			if t == at and e.type == "cue" and str(e.kind) == "horde_blow" and str(e.text) == "start" and int(e.actor) == 1 - first:
++				r.start = true
++				var o = S.fighters[1 - first]
++				r.piece = DirHorde.pressPiece(S, o)
++				var B = DirHorde._blowBody(S, o)
++				if r.piece != "" and DirHorde._tg(B, DirHorde.T_JP + 2 * (1 - first)) != (String(r.piece).hash() & 0x7fffffff) + 1:
++					r.off += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if t > at and r.broke >= 0:
++			break
++	SimCore.dispose(S)
++	return r
++
++
++func _t43pair() -> void:
++	for first in range(2):
++		var m: int = int(_t43two(first, -1).broke)
++		var a: Dictionary = _t43two(first, m)
++		var b: Dictionary = _t43two(first, m + 1)
++		ok(m > 0 and int(a.broke) == m and a.start and a.piece == "" and a.off == 0,
++			"T43 staged, seat %d's blow breaks the body on tick %d and seat %d presses at it on that tick: the press is taken (%s) and names no juggle move ('%s')" % [first, m, 1 - first, str(a.start), a.piece])
++		ok(b.start and b.piece != "" and b.off == 0, "T43 control, the same press one tick later names %s, and the record holds it" % b.piece)
++
++
++var t43Seeds: Array = [5, 9]
++
++
+ func _t43() -> void:
+ 	print("-- T43: a press that says slam is kept, and its piece is the record's")
+-	for sd in [5, 9]:
++	_t43last()
++	_t43pair()
++	for sd in t43Seeds:
+ 		var su: Dictionary = PLAYS.duplicate(true)
+ 		su.merge({"horde": true, "intro": false, "aiLevel": "medium", "juggle": true}, true)
+ 		var S := SimCore.createSim()
+@@ -7112,7 +7238,8 @@ func _t43() -> void:
+ 		var mem: Dictionary = {}
+ 		var open: Dictionary = {}
+ 		var said: Dictionary = {}
+-		var n: Dictionary = {"said": 0, "kept": 0, "spoiled": 0, "other": 0, "unsaid": 0, "pieces": 0, "pieceOff": 0}
++		var n: Dictionary = {"said": 0, "kept": 0, "spoiled": 0, "other": 0, "unsaid": 0, "pieces": 0, "pieceOff": 0, "late": 0, "lateHit": 0}
++		var late: Dictionary = {}   # the seats whose blow in hand was pressed on the tick its body went down
+ 		for t in range(3600):
+ 			if S.horde.over != 0:
+ 				break
+@@ -7120,7 +7247,8 @@ func _t43() -> void:
+ 				S.fighters[q].hp = S.fighters[q].maxhp
+ 				S.fighters[q].ki = 100.0
+ 			SimCore.step(S, [_t41pad(S, 0, t, mem), _t41pad(S, 1, t, mem), null, null, null])
+-			for e in S.out.fx:
++			for z in range(S.out.fx.size()):
++				var e = S.out.fx[z]
+ 				if e.type != "cue":
+ 					continue
+ 				var kd: String = str(e.kind)
+@@ -7137,6 +7265,9 @@ func _t43() -> void:
+ 					continue
+ 				if a < 0 or a > 1:
+ 					continue
++				if late.has(a) and (kd == "horde_blow" or (kd == "horde_pack" and str(e.text) == "hit")):
++					n.lateHit += 1 if str(e.text) == "land" else 0
++					late.erase(a)
+ 				if kd == "horde_blow" and str(e.text) == "start":
+ 					if open.has(a):
+ 						n.other += 1
+@@ -7149,7 +7280,11 @@ func _t43() -> void:
+ 					var pc: String = DirHorde.pressPiece(S, S.fighters[a])
+ 					if pc != "":
+ 						n.pieces += 1
+-						if B == null or DirHorde._tg(B, DirHorde.T_JP + 2 * a) != (pc.hash() & 0x7fffffff) + 1:
++						if B != null and _t43fell(S.out.fx, z, S.fighters.find(B)):
++							n.late += 1   # it went down later on this tick: nothing of it is left to name a move
++							n.pieceOff += 0 if _t43empty(B) else 1
++							late[a] = true
++						elif B == null or DirHorde._tg(B, DirHorde.T_JP + 2 * a) != (pc.hash() & 0x7fffffff) + 1:
+ 							n.pieceOff += 1
+ 				elif kd == "horde_pack" and str(e.text) == "hit" and open.has(a):
+ 					n.spoiled += 1
+@@ -7159,8 +7294,8 @@ func _t43() -> void:
+ 					open.erase(a)
+ 			S.out.fx.clear()
+ 			S.out.feed.clear()
+-		ok(n.said > 20 and n.other == 0 and n.unsaid == 0 and n.kept + n.spoiled + open.size() == n.said and n.pieces > 20 and n.pieceOff == 0,
+-			"T43 seed %d: %d presses said slam: %d slammed, %d spoiled by a pack blow, %d open at the run's end, %d otherwise (0); slams no press said, %d (0); %d pieces read at the press, %d not the record's (0)" % [sd, n.said, n.kept, n.spoiled, open.size(), n.other, n.unsaid, n.pieces, n.pieceOff])
++		ok(n.said > 20 and n.other == 0 and n.unsaid == 0 and n.kept + n.spoiled + open.size() == n.said and n.pieces > 20 and n.pieceOff == 0 and n.lateHit == 0,
++			"T43 seed %d: %d presses said slam: %d slammed, %d spoiled by a pack blow, %d open at the run's end, %d otherwise (0); slams no press said, %d (0); %d pieces read at the press, %d not the record's (0); %d of them on the tick their body went down, %d of those blows landed (0)" % [sd, n.said, n.kept, n.spoiled, open.size(), n.other, n.unsaid, n.pieces, n.pieceOff, n.late, n.lateHit])
+ 		SimCore.dispose(S)
+ 
+ 

@@ -1,0 +1,26 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 7ed32f37ebac6b3cb713c4ee92d8e9326c296d3a..d34c79fa7311793bfa6c5ba770592b2c91fda4fb 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -731,6 +731,8 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
++      - name: 'Set pieces (Pile-On, juggle on: a planned building or roof smash reaches its building before it can be caught, with two seats mashing, in three set-ups, and its negative control inside; Encounter, CI size, about 2 min)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/set_piece_check.gd -- --ci'
+ 
+   # Split from godot-parity-b and godot-sim on 2026-12-12.
+   godot-states:
+diff --git a/tools/schemas/director-launch.schema.json b/tools/schemas/director-launch.schema.json
+index f7d0ee1efe3fb99cb304a432ba281253b34ea236..c964b8657c8d1ef5706eacc98ea565f19293fd73 100644
+--- a/tools/schemas/director-launch.schema.json
++++ b/tools/schemas/director-launch.schema.json
+@@ -403,6 +403,8 @@
+         }
+       }
+     },
++    "setPieces": {"type": "array", "description": "The planner's kinds a broken Pile-On body can't be caught out of until it arrives (rulings-2026-12-21.md section 2, point 1).", "items": {"type": "string", "enum": ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"]}, "uniqueItems": true},
++    "meetPlan": {"type": "object", "description": "A building smash planned by what its arrival does with the meet on (rulings-2026-12-21.md section 2): the score added for each outcome.", "properties": {"through": {"type": "number", "minimum": 0}, "embed": {"type": "number", "minimum": 0}, "bounce": {"type": "number", "minimum": 0}}, "required": ["through", "embed", "bounce"], "additionalProperties": false},
+     "roofRow": {
+       "type": "object",
+       "description": "the nearest row's allowance for a roof send (Game Design's rulings 2026-12-11 section 6): a house whose centre is within depthMax of the blow's line in depth may be bent up to coneDeg in plan; every other send keeps knockBack.wall.wallCone (sim/director/launch.gd _roofRow)",

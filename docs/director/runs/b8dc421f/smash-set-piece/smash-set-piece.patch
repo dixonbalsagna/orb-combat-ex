@@ -1,0 +1,804 @@
+diff --git a/data/director/launch.json b/data/director/launch.json
+index 49581b5b6cdf14f8889d8fed3f0dfb752a990221..a88a8eedd1f91d333375268e468d808eff59842f 100644
+--- a/data/director/launch.json
++++ b/data/director/launch.json
+@@ -80,6 +80,10 @@
+     "_note": "The launch cuts (docs/design/buildings.md section 8; docs/director/pending/launch-cuts). One switch for one QA read of the city rows, off then on with the same seeds. On: at most aimMax buildings aimed (the best by World's cheap score, at least one a side when each side has one); with oneFlight, one flight an arc a side for all of them (World's aimShared). The cheap-score bound was dropped (Game Design, 2026-11-07)."
+   },
+   "roofRow": {"enabled": true, "depthMax": 600.0, "coneDeg": 45.0},
++  "setPieces": ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"],
++  "_setPieces": "Game Design's rulings-2026-12-21.md section 2, point 1: in Pile-On, a break the planner sends as one of these can't be caught until it arrives (DirHorde._setPieceFlies). UPPERCUT and DRIVE DOWN (the ruling's SLAM DOWN) keep the first catch. CLIFFSIDE, PROP SMASH and TREE LINE join them (rulings-2026-12-22.md section 2) once the planner sends them only where they'll really arrive",
++  "meetPlan": {"through": 8.0, "embed": 5.0, "bounce": 2.0},
++  "_meetPlan": "Game Design's rulings-2026-12-21.md section 2, point 2 (Encounter's weights): with the meet on (S.meetOn, data/fight/meet.json, off on main), a building smash is planned only when SimMeet.decide, at the speed it will really arrive at (the share it flies at), says through, embed or a bounce above the floor, at the first face its path meets; its score gets this much for that outcome (through above embed above a bounce). A plain stop or a glance is never planned. With the walls on and the meet off, a smash with another face in its way is skipped (point 3). DirLaunch._byMeet.",
+   "_roofRow": "the nearest row's allowance for a roof send (Game Design's rulings 2026-12-11 section 6; only a felled pack body's ROOF SMASH, behind World's roof switch): a house whose centre is within depthMax of the blow's line in depth (row 1 stands about 440 to 490 off, row 2 about 1,450) may be bent up to coneDeg in plan, where every other send and row keeps knockBack.wall.wallCone. The look gate decides: if it reads as a fling, enabled goes false and the cone is wallCone again",
+   "knockBack": {
+     "score": 25.0,
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 6f257d33d61d3c4ba9ee5f158cd457c8255b1db9..2962939162972056d7ad8529d143eb5721b5024c 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -807,6 +807,10 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
+ 		M.hd.phase = 6   # (as a heavy fall: the planner's launch)
+ 		M.rush = null
+ 		var sent: Dictionary = _send(S, A, M, _launchShare(lvl))   # Combat's plannerShare: a heavy's half, by level up to the whole
++		if S.jugOn:
++			var piece: bool = setPieces().has(String(sent.get("name", ""))) and not setPieceBlind   # rulings-2026-12-21 section 2: a set piece until it arrives
++			_ts(M, T_JSP, (M.flightHits + 1) if piece else 0)
++			_ts(M, T_JSR, (int(sent.brunt.b) + 1) if piece and bool(sent.get("roof", false)) and sent.has("brunt") else 0)
+ 		if A.hd != null and A.hd.kind == 0:
+ 			DirSwing.atFell(S, A, M, sent)   # the tips, as a heavy fall's
+ 		rising = rising or String(sent.get("name", "")) == "UPPERCUT"
+@@ -841,7 +845,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
+ 			_carryRefs(S, k, j)
+ 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # its place refills now; it flies on in its seat's flight slot
+ 	B.hd.phase = 8
+-	_ts(B, T_JOK, 1)
++	_ts(B, T_JOK, 0 if _setPieceFlies(S, B) else 1)
+ 	SimFx.cue(S, B, "horde_break", WEIGHT[w], SimHorde.KINDS[B.hd.kind])
+ 	var be = S.out.fx[S.out.fx.size() - 1]
+ 	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
+@@ -920,6 +924,14 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
+ static func _jugTick(S: SimState, k: int) -> void:
+ 	var f = S.fighters[k]
+ 	var c: Dictionary = _jc()
++	if _tg(f, T_JSP) != 0:
++		if _setPieceFlies(S, f):
++			_ts(f, T_JOK, 0)
++			return   # a planned smash in flight: no catch window until it arrives (rulings-2026-12-21 section 2, point 1)
++		_ts(f, T_JSP, 0)
++		_ts(f, T_JS, S.tick + 1)   # the window opens where it ends: through and out, embedded, bounced, stopped or landed
++		_ts(f, T_J0, S.tick + 1)   # ... and the juggle's catches and its clock start there
++		_ts(f, T_JH, 0)
+ 	if f.jug != null and int(f.jug.lands) != _tg(f, T_JL):
+ 		_ts(f, T_JL, int(f.jug.lands))
+ 		_ts(f, T_JY, int(round(f.y)))   # it touched the ground (a landing, a bounce, a hop's start): the ceiling's base moves there
+@@ -1563,7 +1575,9 @@ const T_CL: int = 57     # ... the blow in hand's level plus 1: set at the relea
+ const T_CN: int = 58
+ const T_JY: int = 58     # on a broken body (section 2's ceiling): where it broke or last touched the ground, its height in whole units
+ const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so a new one moves the ceiling's base
+-const T_YN: int = 60
++const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
++const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
++const T_YN: int = 62
+ const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
+ const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
+ 
+@@ -1832,15 +1846,81 @@ static func _gone(M) -> bool:
+ static func _downward(B) -> bool:
+ 	if not _gone(B):
+ 		return false
+-	if not broken(B):
+-		return true
++	if not broken(B) or _tg(B, T_JSP) != 0:
++		return true   # (a set piece in flight: the kept press steps on from it, as from a body that's down)
+ 	return B.jug != null and (int(B.jug.phase) == SimJuggle.SLAM or int(B.jug.phase) == SimJuggle.SLAMMED)
+ 
+ 
+ ## The seat's target is a broken body between its hit windows (_gone, not yet down): kept, by _hold and by a press's order (_choose), until
+ ## it's down; a press in reach goes at it.
+ static func _keptBroken(S: SimState, A) -> bool:
+-	return hasTarget(A) and broken(S.fighters[S.horde.mark[S.fighters.find(A)]])
++	var M = S.fighters[S.horde.mark[S.fighters.find(A)]] if hasTarget(A) else null
++	return M != null and _kept(M)
++
++
++## Broken, and not a set piece in flight (rulings-2026-12-21 section 2, point 1): a body a press or a hold may stay with. While its smash flies,
++## a press goes where it would with no body there.
++static func _kept(M) -> bool:
++	return broken(M) and _tg(M, T_JSP) == 0
++
++
++## The planner's set pieces (rulings-2026-12-21 section 2, point 1; launch.json setPieces): sent by a break, no catch window until they arrive.
++## UPPERCUT and DRIVE DOWN (the ruling's SLAM DOWN) keep the first catch.
++static func setPieces() -> Array:
++	return DirLaunch.data().get("setPieces", [])
++
++
++static var setPieceBlind: bool = false   # tests only: a smash is caught as any launch, as before the ruling (set_piece_check's negative control)
++
++
++## Body M's set piece is still flying: its launch hasn't ended, and it has met no building and no ground yet, or it's still going into or through
++## a building it broke into (a crash through opens the window out the far side, not at the near wall or the roof line). Held at a face or
++## lodged (an embed), bounced off a face or the ground, skidding, stopped or landed, it has arrived.
++static func _setPieceFlies(S: SimState, M) -> bool:
++	var sp: int = _tg(M, T_JSP)
++	if sp == 0 or M.out or M.state != "launched":
++		return false
++	if M.interior != null or (M.wallZ <= 0 and M.stunTicks <= 0 and (_insideBuilding(S, M) or _roofFalls(S, M))):
++		return true
++	return M.flightHits <= sp - 1 and M.jContacts == 0 and M.slide == 0.0
++
++
++## A roof smash that has broken the roof is still on its way down into that house: over its footprint and falling (the punch lowers the
++## house under it, so for some ticks it's above what still stands).
++static func _roofFalls(S: SimState, M) -> bool:
++	var k: int = _tg(M, T_JSR) - 1
++	if k < 0 or not S.buildings[k].alive or M.vy >= 0.0:
++		return false
++	var b = S.buildings[k]
++	var body: Array = WorldLanes.body()
++	SimBox.local(b, M.x, M.z)
++	return absf(SimBox.u) < b.w * 0.5 + float(body[0]) and absf(SimBox.v) < b.d * 0.5 + float(body[2]) and M.y >= WorldStructures.baseY(S, b) - 1.0
++
++
++## f's body is in a standing building (its footprint as drawn, SimBox, widened by the body World's sweep flies), between its foot and its
++## top, or on its way in: at the roof line and below it next tick, or at a face (where the meeting puts a body that goes through) and flying
++## towards the middle. A body at a face and flying away, a bounce's, is out of it.
++static func _insideBuilding(S: SimState, f) -> bool:
++	var body: Array = WorldLanes.body()
++	for bi in WorldStructures.along(S, f.x, f.x, float(body[0]) + 64.0):
++		var b = S.buildings[bi]
++		if not b.alive or not SimBox.span(b, f.z, float(body[0]), float(body[2]) + 1.0):
++			continue
++		var at: float = SimWrap.sdx(b.x, f.x)
++		var lo: float = SimBox.lo
++		var hi: float = SimBox.hi
++		if at < lo - 1.0 or at > hi + 1.0:
++			continue
++		var foot: float = WorldStructures.baseY(S, b)
++		var top: float = foot + WorldStructures.curH(b)
++		if f.y < foot - 1.0:
++			continue
++		if at > lo + 1.0 and at < hi - 1.0:
++			if f.y < top or f.y + f.vy * SimConst.DT < top:
++				return true
++		elif f.y < top and f.vx * ((lo + hi) * 0.5 - at) > 0.0:
++			return true
++	return false
+ 
+ 
+ ## The seat has a target and it is in the fight.
+@@ -2132,9 +2212,9 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
+ 	var took: bool = false
+ 	if k < 0:
+ 		var m: int = S.horde.mark[S.fighters.find(A)]   # whom the press turned him to face (or, that body gone, whom he faces now)
+-		if m < SimHorde.seats or (_gone(S.fighters[m]) and not broken(S.fighters[m])) or (broken(S.fighters[m]) and DirBands.dist(A, S.fighters[m]) > float(_tc().leashBh) * DirBands.BH):   # (a juggled body past the leash would be let go at once: the nearest in the fight instead)
++		if m < SimHorde.seats or (_gone(S.fighters[m]) and not _kept(S.fighters[m])) or (broken(S.fighters[m]) and DirBands.dist(A, S.fighters[m]) > float(_tc().leashBh) * DirBands.BH):   # (a juggled body past the leash would be let go at once: the nearest in the fight instead)
+ 			m = _nearestPack(S, A)   # ... gone with nobody on his facing side: the nearest body anywhere, as the press's own turn would take
+-		if _gone(S.fighters[m]) and not broken(S.fighters[m]):
++		if _gone(S.fighters[m]) and not _kept(S.fighters[m]):
+ 			_holdEnd(S, A, "nobody", "nobody in the fight to take", false)
+ 			return
+ 		_setTarget(S, A, m, "hold")
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index 8af4ba582fdd80b71488a40ce6a13b731021e6bb..8319c0b5c35c441d408f308b1971866a433e1c67 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -248,16 +248,19 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
+ 		var plan = shared[bi] if shared.has(bi) else WorldBrunt.aim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly)   # fresh: the launcher's send into a building, x its freshness
+ 		if plan != null and fwdOnly and float(plan.ux) * f < 0.0:
+ 			plan = null
++		var plan0 = plan   # (the inside aim reads the plan as aimed)
++		plan = _byMeet(S, A, D, plan)   # rulings-2026-12-21 section 2: by what its arrival does (the meet on), or past another face (the walls on)
+ 		if plan != null:
+ 			hadBrunt = true
+-			plan.s = bruntScore(S, A, plan)
++			plan.s = bruntScore(S, A, plan) + float(plan.get("meetW", 0.0))
+ 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
+ 				plan.s += float(town.get("bruntPrefer", 0.0))   # a building on the line, no stick held: preferred from this tier
+ 			c.append(plan)
+-		var ip = _insideAim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly, plan)
++		var ip = _insideAim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly, plan0)
++		ip = _byMeet(S, A, D, ip)
+ 		if ip != null and not (fwdOnly and float(ip.ux) * f < 0.0):
+ 			hadBrunt = true
+-			ip.s = bruntScore(S, A, ip) + _insideScore(A)
++			ip.s = bruntScore(S, A, ip) + _insideScore(A) + float(ip.get("meetW", 0.0))
+ 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
+ 				ip.s += float(town.get("bruntPrefer", 0.0))
+ 			c.append(ip)
+@@ -982,6 +985,78 @@ static func _landTerms(S: SimState, k: Dictionary, lx: float, p: Dictionary) ->
+ 	return s
+ 
+ 
++## Game Design's rulings-2026-12-21.md section 2, points 2 and 3: a building smash planned by what its arrival does. The flight is walked
++## along its own arc (_smashFace) to the first building's face it meets, against the footprints as drawn. With the meet on (S.meetOn), it's
++## planned only when SimMeet.decide, at that face and the speed it will really have there (the share it flies at), says through, embed or a
++## bounce above the floor, whichever building that is; its score gets launch.json meetPlan's weight for that outcome (plan.meetW). A plain
++## stop, a glance, or a flight that comes down on a roof or meets nothing is never planned. With the walls on and the meet off, a smash with
++## another building in its way is skipped. Neither on, or a plan that isn't a brunt: as it was.
++static func _byMeet(S: SimState, A, D, plan):
++	if plan == null or not (S.meetOn or S.wallsOn) or not (plan is Dictionary) or not plan.has("brunt"):
++		return plan
++	var m: Dictionary = _smashFace(S, D, plan)
++	if not S.meetOn:
++		return null if not m.is_empty() and int(m.b) != int(plan.brunt.b) and bool(m.before) else plan
++	if m.is_empty() or bool(m.roof):
++		return null
++	var d: Dictionary = SimMeet.decide(S, D, S.buildings[int(m.b)], float(m.y), float(m.vi), float(m.vp), A)
++	var w: Dictionary = data().get("meetPlan", {})
++	if not w.has(String(d.outcome)):
++		return null
++	plan.meetW = float(w[String(d.outcome)])
++	plan.meet = String(d.outcome)
++	return plan
++
++
++const SMASH_STEPS: int = 8   # the arc to the plan's hit, in this many straight pieces (and two more past it: the hit is on the plan's own line, the footprint may be turned)
++
++
++## The first building D's flight meets on this plan, by the launch's own law (1,000 of gravity, 0.55 of drag a second: SimFighter.stepLaunched)
++## through the plan's hit: {"b", "y", "vi" (its speed into the face), "vp" (in the face's plane), "roof" (it comes down on a roof), "before"
++## (short of the plan's hit)}, split as the flight splits it (WorldBrunt._checkMeet); {} when it meets none. A barred landmark is passed.
++static func _smashFace(S: SimState, D, plan: Dictionary) -> Dictionary:
++	var hit: Dictionary = plan.brunt.hit
++	var T: float = maxf(float(hit.t), SimConst.DT)
++	var trav: float = maxf(WorldSlide.launchTravel(float(plan.ux), float(plan.uy)), 1.0e-9)
++	var span: float = SimWrap.sdx(D.x, float(hit.x))
++	var vy0: float = float(hit.vy) + 1000.0 * T
++	var off: float = float(hit.y) - (D.y + vy0 * T - 500.0 * T * T)   # (pinned to the hit: the step's own sums differ by a hair)
++	var whole: float = maxf(1.0 - SimDetMath.pow(0.55, T), 1.0e-9)
++	var body: Array = WorldLanes.body()
++	var z0: float = D.z if S.depthOn else 0.0
++	var z1: float = float(plan.brunt.z1)
++	var aimD: float = maxf(float(plan.brunt.aimD), 1.0)
++	var x: float = D.x
++	var y: float = D.y
++	var z: float = z0
++	for q in range(1, SMASH_STEPS + 3):
++		var t: float = T * float(q) / float(SMASH_STEPS)
++		var nx: float = SimWrap.wrap(D.x + span * (1.0 - SimDetMath.pow(0.55, t)) / whole)
++		var ny: float = D.y + vy0 * t - 500.0 * t * t + off * t / T
++		var nz: float = WorldBrunt.zAt(D.x, z0, z1, aimD, nx)   # (an aimed flight drifts in depth to its building's near face)
++		var list: Array = WorldStructures.along(S, x, nx, float(body[0]) + 64.0)
++		list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))
++		if not list.is_empty():
++			var hr: Dictionary = WorldStructures.sweep(S, list, x, y, z, nx, ny, nz, float(body[0]), float(body[1]), float(body[2]), true)
++			if hr.hit and String(hr.face) != "bottom":
++				var at: float = T * (float(q - 1) + float(hr.t)) / float(SMASH_STEPS)
++				var vx: float = absf(float(hit.vx)) / trav * SimDetMath.pow(0.55, at - T) * SimMathx.jsign(span)
++				var vy: float = float(hit.vy) + 1000.0 * (T - at)
++				var ax: float = float(hr.get("nx", 0.0))
++				var az: float = float(hr.get("nz", 0.0))
++				var al: float = sqrt(ax * ax + az * az)
++				ax = ax / al if al > 0.0 else (-1.0 if vx > 0.0 else 1.0)
++				az = az / al if al > 0.0 else 0.0
++				var dn: float = vx * ax
++				var px: float = vx - dn * ax
++				var pz: float = -dn * az
++				return {"b": int(hr.b), "y": float(hr.y), "vi": maxf(0.0, -dn), "vp": sqrt(px * px + vy * vy + pz * pz), "roof": String(hr.face) == "top", "before": q <= SMASH_STEPS}
++		x = nx
++		y = ny
++		z = nz
++	return {}
++
++
+ ## The score of a BUILDING SMASH candidate (docs/world/b2-plan.md section 4): a base, the launcher's tier, personality (who
+ ## is in the building and, for a fighter who feeds on collateral, how tall it is), drama on top (capped: personality decides
+ ## which building, drama decides among near equals), the pity counter, a repeat penalty, and a penalty for a chain that would
+diff --git a/sim/director/tools/set_piece_check.gd b/sim/director/tools/set_piece_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..81df02f2f74710df90976c6c566e3d3d5ee53d5a
+--- /dev/null
++++ b/sim/director/tools/set_piece_check.gd
+@@ -0,0 +1,296 @@
++extends SceneTree
++## A planned smash is a set piece until it arrives (Game Design, docs/design/rulings-2026-12-21.md section 2, points 1 to 3), on S.jugOn.
++## Staged beside towers and blocks round planet 7 at tiers 1 to 3, and the start town's houses at tier 1 (where the roof smashes are): seat 0 breaks a body by B (a tap, or held where charges are on), and both seats
++## mash X at that body from the break on. The planner chooses the launch, so each kind's count is what it chose. Rows:
++##   - of the BUILDING SMASHes, and of the ROOF SMASHes, at least 95 in 100 reach the building they were planned at, in three set-ups:
++##     the data's own, the walls and the meet on, the walls on with the meet off
++##   - no catch lands while a set piece flies, and no first catch finds the body still flying inside a standing
++##     building (through is out the far side; one lodged or landed in it has arrived)
++##   - a smash the meeting sends through a building that still stands is first caught past its far side, never at the wall it went in by
++##   - the meet on: no planned building smash arrives as a stop or a glance; the walls on, the meet off: none meets another building first
++##   - UPPERCUT and DRIVE DOWN (the planner's name for the ruling's SLAM DOWN): their first catches come on the same ticks as with the rule off
++##   - control, the rule off (DirHorde.setPieceBlind): the same smashes are caught before they arrive
++##   godot --headless --path . --script res://sim/director/tools/set_piece_check.gd [-- --ci] [-- --more]
++## --ci: a third of the places. --more: twice as many, and each row's misses listed. --places=19,23: only those of --more's (for reading one;
++## its count row then fails). Ends on the verdict line.
++
++const BHU: float = 75.0
++var fails: int = 0
++var ci: bool = false
++var more: bool = false
++var only := PackedStringArray()   # --places=
++var list: Array = []   # the buildings staged at, by index
++
++
++func ok(c: bool, what: String) -> void:
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++func _init() -> void:
++	ci = "--ci" in OS.get_cmdline_user_args()
++	more = "--more" in OS.get_cmdline_user_args()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--places="):
++			only = PackedStringArray(a.substr(9).split(","))
++			more = true
++	var on: Dictionary = {}
++	for su in ["own", "meet", "walls"]:
++		on[su] = _run(su, false)
++	var off: Dictionary = _run("own", true)
++	for su in ["own", "meet", "walls"]:
++		var r: Dictionary = on[su]
++		var name: String = {"own": "the data's own", "meet": "the walls and the meet on", "walls": "the walls on, the meet off"}[su]
++		for k in ["BUILDING SMASH", "ROOF SMASH"]:
++			var c: Dictionary = r[k]
++			var line: String = "%s, %s: %d of %d reach the building they were planned at (outcomes %s; another building first %d, caught %d, flight ended %d)" % [name, k, c.reached, c.n, JSON.stringify(c.out), c.other, c.caught, c.ended]
++			if int(c.n) == 0:
++				print("      %s, %s: none planned here" % [name, k])
++			else:
++				ok(int(c.reached) * 100 >= int(c.n) * 95, line)
++		ok(int(r.early) == 0 and int(r.inside) == 0, "%s: catches while a set piece flies %d, first catches still flying inside a standing building %d (of %d after an arrival; where it had stopped inside one %s)" % [name, r.early, r.inside, r.after, JSON.stringify(r.lodged)])
++	ok(int(on.own["BUILDING SMASH"].n) + int(on.own["ROOF SMASH"].n) >= (6 if ci else 40), "enough set pieces planned to say so (%d and %d in the data's own)" % [on.own["BUILDING SMASH"].n, on.own["ROOF SMASH"].n])
++	ok(int(on.meet.near) == 0 and (int(on.meet.thru) > 0 or ci or not only.is_empty()), "the meet on: first catches of a smash gone through a standing building, before its far side: %d of %d" % [on.meet.near, on.meet.thru])
++	var bad: int = int(on.meet["BUILDING SMASH"].out.get("stop", 0)) + int(on.meet["BUILDING SMASH"].out.get("glance", 0))
++	var said: int = 0
++	for w in ["through", "embed", "bounce"]:
++		said += int(on.meet["BUILDING SMASH"].out.get(w, 0))
++	ok(bad == 0 and said == int(on.meet["BUILDING SMASH"].n) and said > 0, "the meet on: planned building smashes that arrive as a stop or a glance: %d of %d (through, embedded or bounced %d)" % [bad, on.meet["BUILDING SMASH"].n, said])
++	ok(int(on.walls["BUILDING SMASH"].other) == 0, "the walls on, the meet off: building smashes that meet another building first: %d of %d" % [on.walls["BUILDING SMASH"].other, on.walls["BUILDING SMASH"].n])
++	ok(JSON.stringify(on.own.first) == JSON.stringify(off.first) and (on.own.first as Array).size() > 0, "UPPERCUT and DRIVE DOWN (the ruling's SLAM DOWN): %d first catches, on the same ticks as with the rule off" % (on.own.first as Array).size())
++	var ob: int = int(off["BUILDING SMASH"].caught) + int(off["ROOF SMASH"].caught)
++	var on_: int = int(off["BUILDING SMASH"].n) + int(off["ROOF SMASH"].n)
++	ok(on_ > 0 and ob * 2 > on_, "control, the rule off: %d of %d set pieces are caught before they arrive" % [ob, on_])
++	print("      ticks from the break to the first catch, both seats mashing: set pieces with the rule off %s; UPPERCUT and DRIVE DOWN %s" % [_spread(off.soon), _spread((on.own.first as Array).map(func(e): return e[1]))])
++	print("SET PIECE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _spread(a: Array) -> String:
++	if a.is_empty():
++		return "none"
++	var b: Array = a.duplicate()
++	b.sort()
++	return "least %d, median %d, most %d (of %d)" % [b[0], b[b.size() / 2], b[-1], b.size()]
++
++
++func _blank() -> Dictionary:
++	return {"n": 0, "reached": 0, "other": 0, "caught": 0, "ended": 0, "out": {}}
++
++
++func _run(su: String, blind: bool) -> Dictionary:
++	DirHorde.setPieceBlind = blind
++	var r: Dictionary = {"BUILDING SMASH": _blank(), "ROOF SMASH": _blank(), "early": 0, "inside": 0, "near": 0, "thru": 0, "soon": [], "lodged": {}, "after": 0, "first": [], "kinds": {}}
++	var places: int = 12 if ci else (72 if more else 36)
++	var n: int = 0
++	for p in range(places):
++		if not only.is_empty() and not only.has(str(p)):
++			continue
++		for dir in [1.0, -1.0]:
++			n += _one(su, p, dir, 21 + 2 * p + (0 if dir > 0.0 else 1), r)
++	DirHorde.setPieceBlind = false
++	print("      %s%s: %d breaks, planned %s" % [su, " (the rule off)" if blind else "", n, JSON.stringify(r.kinds)])
++	return r
++
++
++## One place, one match: breaks beside building p of the list, from a stand further on each time (TRIES of them), until the planner sends one
++## as a set piece; that one is watched to its end. Returns the breaks made.
++const TRIES: int = 10
++
++
++func _one(su: String, p: int, dir: float, sd: int, r: Dictionary) -> int:
++	var S := SimCore.createSim()
++	var setup: Dictionary = {"horde": true, "juggle": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true]}
++	if su != "own":
++		setup["walls"] = true
++		setup["meet"] = su == "meet"
++	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, setup)
++	for _t in range(40):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++	if list.is_empty():
++		_places(S)
++	var b = S.buildings[int(list[p % list.size()])]
++	var tries: int = 0
++	while tries < TRIES:
++		var q: int = sd + tries * 7
++		var house: bool = WorldBrunt.massOf(b) == 1.0
++		_stand(S, b, dir, [1.0, 5.0, 3.0][q % 3] if house else [2.0, 5.0, 3.0][q % 3], 250.0 + 190.0 * float(q % 6), 1.0 if house else float(1 + q % 3))
++		tries += 1
++		if _break(S, su, [0, 24, 45, 70][q % 4], sd * 100 + tries, r):
++			break
++	SimCore.dispose(S)
++	return tries
++
++
++## The body `up` body heights over building b's foot and `gap` units short of it, the seats on its other side at tier `tier`, nobody else near.
++func _stand(S: SimState, b, dir: float, up: float, gap: float, tier: float) -> void:
++	var mx: float = SimWrap.wrap(b.x - dir * (SimBox.halfX(b) + gap))
++	var my: float = maxf(WorldTerrain.groundY(S, mx), WorldStructures.baseY(S, b)) + up * BHU
++	var R = S.horde
++	R.rest = 0
++	R.wave = maxi(R.wave, 1)
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = 99
++	for k in range(SimHorde.seats + 1, S.fighters.size()):
++		if not S.fighters[k].out:
++			DirHorde._away(S, k, "check")
++	var k0: int = SimHorde.seats
++	SimHorde.fresh(S, k0, String(SimHorde.packCfg(1).fighter), mx, my)
++	var f = S.fighters[k0]
++	f.out = false
++	SimHorde.clearBody(f.hd)
++	f.hd.kind = 1
++	f.hd.worth = 1.0
++	f.hd.phase = 5
++	f.hd.t = S.tick + 100000
++	R.mark[k0] = 0
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 100000
++	for s in range(2):
++		var A = S.fighters[s]
++		A.x = SimWrap.wrap(mx - dir * (95.0 + 160.0 * float(s)))
++		A.y = my
++		A.vx = 0.0
++		A.vy = 0.0
++		A.face = dir
++		A.ki = 100.0
++		A.tier = tier
++		A.rush = null
++		A.state = "free"
++		A.stunTicks = 0
++		A.hd.at = 0
++		A.hd.t = 0
++		A.hd.buf = 0
++		R.mark[s] = k0
++		DirHorde._ts(A, DirHorde.T_ON, 1)
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++## Seat 0's B (held `hold` ticks) breaks the body, then both seats mash X at it. True when it was sent as a set piece, watched until its
++## first catch after it arrived, or its end.
++func _break(S: SimState, su: String, hold: int, sd: int, r: Dictionary) -> bool:
++	var M = S.fighters[SimHorde.seats]
++	var kind: String = ""
++	var pb: int = -1
++	var arrived: int = -1
++	var broke: int = -1
++	var hb: int = -1   # the building it went through (the meeting's "through")
++	var xb: float = 0.0   # where it broke
++	for t in range(600):
++		var i0 := SimIntent.new()
++		var i1 := SimIntent.new()
++		if broke < 0:
++			i0.sig = t == 0
++			i0.sigHeld = t < hold
++		else:   # both mash X at it, three presses in ten ticks, the seats out of step
++			i0.light = (t - broke) % 3 == 0
++			i1.light = (t - broke) % 3 == 1
++		var how_: String = "lodged" if M.wallZ > 0 or M.stunTicks > 0 else String(M.state)   # how it stood when the blow found it
++		var px: float = M.x
++		var py: float = M.y
++		var pz: float = M.z
++		SimCore.step(S, [i0, i1, null, null, null])
++		var stop: bool = false
++		for e in S.out.fx:
++			var ty: String = String(e.type)
++			var a: int = int(e.actor) if "actor" in e else -1
++			if ty == "launch_plan" and kind == "" and int(e.target) >= 0 and S.fighters[int(e.target)] == M:
++				kind = String(e.chosen)
++				broke = t
++				xb = px
++				r.kinds[kind] = int(r.kinds.get(kind, 0)) + 1
++				for part in String(e.text).split("|"):
++					if part.begins_with(kind + "#"):
++						pb = int(part.substr(kind.length() + 1).split(" ")[0])
++						break
++				if r.has(kind):
++					r[kind].n += 1
++			elif ty == "building_hit" and r.has(kind) and arrived < 0 and a >= 0 and S.fighters[a] == M:
++				arrived = t
++				var how: String = String(e.outcome) if String(e.outcome) != "" else String(e.text)   # (the meet says its word in text: SimMeet.meet)
++				r[kind].out[how] = int(r[kind].out.get(how, 0)) + 1
++				hb = int(e.b) if how == "through" else -1
++				if more and su == "meet" and kind == "BUILDING SMASH" and (how == "glance" or how == "stop"):
++					print("      %s: %s at building %d, %d ticks after the break, side %s, into the face %.0f, speed %.0f (seed %d)" % [how, kind, int(e.b), t - broke, str(e.side), float(e.k), float(e.spd), sd])
++				if pb >= 0 and int(e.b) != pb:
++					r[kind].other += 1
++					if more:
++						print("      miss: %s %s at building %d met %d first (seed %d)" % [su, kind, pb, int(e.b), sd])
++				else:
++					r[kind].reached += 1
++			elif ty == "cue" and String(e.kind) == "horde_juggle" and kind != "" and a >= 0 and S.fighters[a] == M:
++				if r.has(kind):
++					if arrived < 0:
++						r[kind].caught += 1
++						r.soon.append(t - broke)
++						r.early += 1
++					else:
++						r.after += 1
++						if hb >= 0 and how_ == "launched" and S.buildings[hb].alive:
++							r.thru += 1
++							if _before(S, S.buildings[hb], px, py, pz, SimMathx.jsign(SimWrap.sdx(xb, px))):
++								r.near += 1
++								if more:
++									print("      near: %s %s caught before the far side of building %d (seed %d)" % [su, kind, hb, sd])
++						if _inside(S, M):
++							if how_ == "launched":
++								r.inside += 1
++							r.lodged[how_] = int(r.lodged.get(how_, 0)) + 1
++				elif kind == "UPPERCUT" or kind == "DRIVE DOWN":
++					r.first.append([sd, t - broke])
++				stop = true
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if kind != "" and not r.has(kind) and not (kind == "UPPERCUT" or kind == "DRIVE DOWN"):
++			break
++		if broke < 0 and t > hold + 90:
++			break   # the blow never broke it
++		if stop:
++			break
++		if r.has(kind) and arrived < 0 and t > broke + 1 and M.state != "launched":
++			r[kind].ended += 1
++			if more:
++				print("      miss: %s %s at building %d: its flight ended with no building met (seed %d, %s)" % [su, kind, pb, sd, M.state])
++			break
++	return r.has(kind)
++
++
++## Towers and blocks in the two near rows, spread evenly round the planet, and the start town's houses, taken in turn.
++func _places(S: SimState) -> void:
++	var by: Array = [[], [], []]
++	for bi in range(S.buildings.size()):
++		var b = S.buildings[bi]
++		var m: int = int(WorldBrunt.massOf(b))
++		if not b.alive or not (b.row == 1.0 or b.row == 2.0) or WorldSettle.noTarget(b.landmark):
++			continue
++		if m >= 5:
++			by[0 if m >= 15 else 1].append(bi)
++		elif absf(SimWrap.sdx(S.fighters[0].x, b.x)) <= 9000.0:
++			by[2].append(bi)
++	var each: int = 24
++	for q in range(each):
++		for c in by:
++			if not c.is_empty():
++				list.append(c[int(float((q * 7) % each) * float(c.size()) / float(each))])
++	print("      %d towers and %d blocks on the planet, %d houses near the start; %d places staged at" % [by[0].size(), by[1].size(), by[2].size(), list.size()])
++
++
++func _inside(S: SimState, f) -> bool:
++	for b in S.buildings:
++		if not b.alive or absf(SimWrap.sdx(b.x, f.x)) > b.w + b.d:
++			continue
++		SimBox.local(b, f.x, f.z)
++		var foot: float = WorldStructures.baseY(S, b)
++		if absf(SimBox.u) < b.w * 0.5 and absf(SimBox.v) < b.d * 0.5 and f.y >= foot and f.y < foot + WorldStructures.curH(b):
++			return true
++	return false
++
++
++## A body at (x, y, z) flying the way of way (its sign) isn't yet past building b's far side: its middle short of the footprint's far edge at
++## that depth, under its roof.
++func _before(S: SimState, b, x: float, y: float, z: float, way: float) -> bool:
++	if not SimBox.span(b, z, 0.0, 30.0) or y >= WorldStructures.baseY(S, b) + WorldStructures.curH(b):
++		return false
++	return SimWrap.sdx(b.x, x) * way < (SimBox.hi if way > 0.0 else -SimBox.lo)
+diff --git a/sim/director/tools/set_piece_check.gd.uid b/sim/director/tools/set_piece_check.gd.uid
+new file mode 100644
+index 0000000000000000000000000000000000000000..aff30312d01e69c1f03d436706bb0e4219958e94
+--- /dev/null
++++ b/sim/director/tools/set_piece_check.gd.uid
+@@ -0,0 +1 @@
++uid://drmrm1vssc5ee
+diff --git a/sim/director/tools/smash_probe.gd b/sim/director/tools/smash_probe.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..64a9de0e90d18c477d9deacaf9b99c95eea5c028
+--- /dev/null
++++ b/sim/director/tools/smash_probe.gd
+@@ -0,0 +1,214 @@
++extends SceneTree
++## A probe for Game Design's rulings-2026-12-21.md section 2 (a planned smash reaches its building). It changes nothing. Pile-On by a town,
++## both seats flying at the nearest standing body and mashing, in whatever data the tree holds (Orb's state for the rows). Each run has its
++## own mash: a press every 6, 8, 11 or 15 ticks (the seats out of step), B every 2nd, 3rd or 5th press, and in every other run each B held
++## for a charge of 20 to 70 ticks, so no row rests on one rhythm.
++## Every launch the planner makes for a pack body (launch_plan) is counted by kind, and its body followed (the object: a carried body
++## changes slot) until it meets a building, is caught, or its flight ends:
++##   - reached: it met the building it was planned at, before any catch; "other": a building it wasn't planned at came first;
++##   - caught: a blow took it into the juggle first; ended: its flight ended with neither;
++##   - the outcomes, in the game's own words (the meet on: through, embed, bounce, glance, stop; off: the old rule's);
++##   - once it has arrived: the ticks to its first catch, how many of those catches found it inside a standing building, and how many
++##     went down with no catch.
++## Set-ups: "orb" the data's own; "meet" the walls and the meet on; "walls" the walls on, the meet off.
++##   godot --headless --path . --script res://sim/director/tools/smash_probe.gd -- [--from=1] [--seeds=8] [--ticks=7200]
++##     [--setups=orb,meet,walls] [--planet=7] [--power=0]
++## --power: both seats' power held there (0 to 100), for a read at a charge's or a tier's full speed; -1 leaves it alone.
++
++const PIECES: Array = ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"]
++const OPENERS: Array = ["UPPERCUT", "DRIVE DOWN", "PROP SMASH", "TREE LINE", "CLIFFSIDE"]   # not set pieces: caught as any launch (DRIVE DOWN is the planner's name for the ruling's SLAM DOWN)
++var from: int = 1
++var seeds: int = 8
++var ticks: int = 7200
++var planet: int = 7
++var power: float = -1.0
++
++
++func _init() -> void:
++	var setups: Array = ["orb", "meet", "walls"]
++	for x in OS.get_cmdline_user_args():
++		var s: String = String(x)
++		if s.begins_with("--from="):
++			from = int(s.substr(7))
++		elif s.begins_with("--seeds="):
++			seeds = int(s.substr(8))
++		elif s.begins_with("--ticks="):
++			ticks = int(s.substr(8))
++		elif s.begins_with("--planet="):
++			planet = int(s.substr(9))
++		elif s.begins_with("--power="):
++			power = float(s.substr(8))
++		elif s.begins_with("--setups="):
++			setups = Array(s.substr(9).split(","))
++	print("smash probe: the juggle is %s in this data; planet %d, seeds %d to %d, %d ticks each, power %s" % ["on" if bool(DirHorde._jc().get("enabled", false)) else "OFF", planet, from, from + seeds - 1, ticks, "as it comes" if power < 0.0 else str(power)])
++	for su in setups:
++		_setup(String(su))
++	print("smash probe done")
++	quit(0)
++
++
++func _near(S: SimState, s: int):
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var M = S.fighters[k]
++		if M.out or M.hd == null or M.hd.kind == 0 or M.hd.phase == 6 or M.hd.phase == 8:
++			continue
++		var d: float = DirBands.dist(S.fighters[s], M)
++		if d < bd:
++			bd = d
++			best = M
++	return best
++
++
++## Seat s's hands at tick t: m the run's mash {every, b, charge, hold}, st the seat's own {n, till}.
++func _hands(S: SimState, s: int, t: int, m: Dictionary, st: Dictionary) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[s]
++	var M = _near(S, s)
++	if M == null:
++		return i
++	var dx: float = SimWrap.sdx(a.x, M.x)
++	var d: float = DirBands.dist(a, M)
++	if d > DirHorde.lungeReach(S) * 0.6:
++		i.mx = 1.0 if dx > 0.0 else -1.0
++		i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
++		i.dash = absf(dx) > 1500.0
++	if t < int(st.till):
++		i.sigHeld = true   # B held on: the charge
++		return i
++	if d <= DirHorde.lungeReach(S) and (t + s * 3) % int(m.every) == 0:
++		st.n = int(st.n) + 1
++		if int(st.n) % int(m.b) == 0:
++			i.sig = true
++			if bool(m.charge):
++				i.sigHeld = true
++				st.till = t + int(m.hold)
++		else:
++			i.light = true
++	return i
++
++
++## Is f's point inside a standing building's footprint? (The probe's own reading: the box as drawn, turned or not.)
++func _inside(S: SimState, f) -> bool:
++	for b in S.buildings:
++		if not b.alive or absf(SimWrap.sdx(b.x, f.x)) > b.w + b.d:
++			continue
++		SimBox.local(b, f.x, f.z)
++		var foot: float = WorldStructures.baseY(S, b)
++		if absf(SimBox.u) < b.w * 0.5 and absf(SimBox.v) < b.d * 0.5 and f.y >= foot and f.y < foot + WorldStructures.curH(b):
++			return true
++	return false
++
++
++func _setup(su: String) -> void:
++	var kinds: Dictionary = {}
++	var by: Dictionary = {}   # a set piece's kind -> its counts
++	for k in PIECES:
++		by[k] = {"n": 0, "reached": 0, "other": 0, "caught": 0, "ended": 0, "open": 0, "out": {}, "after": [], "inside": 0, "down": 0}
++	var first: Dictionary = {}
++	for k in OPENERS:
++		first[k] = []
++	var town: Array = [0, 0]   # the start town's buildings (within 9,000 units), standing at the start and at the end, over the matches
++	var lost: int = 0          # ... and buildings lost anywhere
++	for sd in range(from, from + seeds):
++		var S := SimCore.createSim()
++		var setup: Dictionary = {"horde": true, "intro": false, "planet": planet, "touch": 2, "planetGen": 3, "v2": [true, true]}
++		if su != "orb":
++			setup["walls"] = true
++			setup["meet"] = su == "meet"
++		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, setup)
++		var m := {"every": [6, 8, 11, 15][sd % 4], "b": [2, 3, 5][sd % 3], "charge": sd % 2 == 1, "hold": 20 + (sd * 17) % 51}
++		var st: Array = [{"n": 0, "till": 0}, {"n": 0, "till": 0}]
++		var watch: Array = []   # {f, kind, at, b, done, arrived, caught}
++		var x0: float = S.fighters[0].x
++		var near: Array = range(S.buildings.size()).filter(func(q): return S.buildings[q].alive and absf(SimWrap.sdx(x0, S.buildings[q].x)) <= 9000.0)
++		var all0: int = S.buildings.reduce(func(n, q): return n + (1 if q.alive else 0), 0)
++		for t in range(ticks):
++			if power >= 0.0:
++				for s in range(2):
++					S.fighters[s].power = power
++			SimCore.step(S, [_hands(S, 0, t, m, st[0]), _hands(S, 1, t, m, st[1]), null, null, null])
++			for e in S.out.fx:
++				var ty: String = String(e.type)
++				if ty == "launch_plan":
++					var tg: int = int(e.target)
++					if tg < SimHorde.seats or tg >= S.fighters.size() or S.fighters[tg].hd == null or S.fighters[tg].hd.kind == 0:
++						continue
++					var ch: String = String(e.chosen)
++					kinds[ch] = int(kinds.get(ch, 0)) + 1
++					if not (PIECES.has(ch) or OPENERS.has(ch)):
++						continue
++					var pb: int = -1
++					for part in String(e.text).split("|"):
++						if part.begins_with(ch + "#"):
++							pb = int(part.substr(ch.length() + 1).split(" ")[0])
++							break
++					for w in watch:
++						if w.f == S.fighters[tg]:
++							w.done = true   # (the body's a new one now)
++					watch.append({"f": S.fighters[tg], "kind": ch, "at": S.tick, "b": pb, "done": false, "arrived": -1})
++					if PIECES.has(ch):
++						by[ch].n += 1
++				elif ty == "building_hit":
++					var a: int = int(e.actor)
++					for w in watch:
++						if bool(w.done) or int(w.arrived) >= 0 or not PIECES.has(String(w.kind)) or a < 0 or a >= S.fighters.size() or S.fighters[a] != w.f:
++							continue
++						w.arrived = S.tick
++						var r: Dictionary = by[w.kind]
++						if int(w.b) >= 0 and int(e.b) != int(w.b):
++							r.other += 1
++						else:
++							r.reached += 1
++						var how: String = String(e.outcome) if String(e.outcome) != "" else String(e.text)   # (the meet says its word in text)
++						r.out[how] = int(r.out.get(how, 0)) + 1
++				elif ty == "cue" and String(e.kind) == "horde_juggle":
++					var c: int = int(e.actor)
++					for w in watch:
++						if bool(w.done) or c < 0 or c >= S.fighters.size() or S.fighters[c] != w.f:
++							continue
++						w.done = true
++						if OPENERS.has(String(w.kind)):
++							first[w.kind].append(S.tick - int(w.at))
++						elif int(w.arrived) >= 0:
++							by[w.kind].after.append(S.tick - int(w.arrived))
++							if _inside(S, w.f):
++								by[w.kind].inside += 1
++						else:
++							by[w.kind].caught += 1
++			S.out.fx.clear()
++			S.out.feed.clear()
++			for w in watch:
++				if not bool(w.done) and int(w.arrived) < 0 and PIECES.has(String(w.kind)) and w.f.state != "launched" and S.tick - int(w.at) > 1:
++					w.done = true
++					by[w.kind].ended += 1
++				if not bool(w.done) and not DirHorde.broken(w.f):
++					w.done = true   # down, or away: its object comes back as another body
++					if int(w.arrived) >= 0:
++						by[w.kind].down += 1
++					elif PIECES.has(String(w.kind)):
++						by[w.kind].ended += 1
++			watch = watch.filter(func(w): return not bool(w.done))
++		town[0] += near.size()
++		town[1] += near.filter(func(q): return S.buildings[q].alive).size()
++		lost += all0 - int(S.buildings.reduce(func(n, q): return n + (1 if q.alive else 0), 0))
++		for w in watch:
++			if int(w.arrived) < 0 and PIECES.has(String(w.kind)):
++				by[w.kind].open += 1
++		SimCore.dispose(S)
++	var tot: int = 0
++	for k in kinds:
++		tot += int(kinds[k])
++	var ks: Array = kinds.keys()
++	ks.sort_custom(func(x, y): return int(kinds[x]) > int(kinds[y]) or (int(kinds[x]) == int(kinds[y]) and x < y))
++	print("== %s: %d launches planned for pack bodies: %s" % [su, tot, ", ".join(ks.map(func(k): return "%s %d (%.1f%%)" % [k, int(kinds[k]), 100.0 * float(kinds[k]) / maxf(1.0, float(tot))]))])
++	print("   the start town: %d of %d buildings still standing at the end; %d lost anywhere, %d matches of %d ticks" % [town[1], town[0], lost, seeds, ticks])
++	for k in PIECES:
++		var r: Dictionary = by[k]
++		r.after.sort()
++		print("   %-15s planned %3d: reached %d, another building first %d, caught first %d, flight ended first %d, still flying at the end %d | outcomes %s | once arrived: caught %d (median %s ticks after, %d of them inside a building), down uncaught %d" % [k, r.n, r.reached, r.other, r.caught, r.ended, r.open, JSON.stringify(r.out), r.after.size(), str(r.after[r.after.size() / 2]) if r.after.size() > 0 else "-", r.inside, r.down])
++	for k in OPENERS:
++		var f: Array = first[k]
++		f.sort()
++		print("   %-15s first catches %d of %d: ticks after the plan, least %s, median %s, most %s" % [k, f.size(), int(kinds.get(k, 0)), str(f[0]) if f.size() > 0 else "-", str(f[f.size() / 2]) if f.size() > 0 else "-", str(f.back()) if f.size() > 0 else "-"])
+diff --git a/sim/director/tools/smash_probe.gd.uid b/sim/director/tools/smash_probe.gd.uid
+new file mode 100644
+index 0000000000000000000000000000000000000000..fd24c2b65d3c3cdf07eeaae291cedab661d77ecd
+--- /dev/null
++++ b/sim/director/tools/smash_probe.gd.uid
+@@ -0,0 +1 @@
++uid://pfmqpagny34r

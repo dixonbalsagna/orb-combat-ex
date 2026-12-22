@@ -248,16 +248,19 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 		var plan = shared[bi] if shared.has(bi) else WorldBrunt.aim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly)   # fresh: the launcher's send into a building, x its freshness
 		if plan != null and fwdOnly and float(plan.ux) * f < 0.0:
 			plan = null
+		var plan0 = plan   # (the inside aim reads the plan as aimed)
+		plan = _byMeet(S, A, D, plan)   # rulings-2026-12-21 section 2: by what its arrival does (the meet on), or past another face (the walls on)
 		if plan != null:
 			hadBrunt = true
-			plan.s = bruntScore(S, A, plan)
+			plan.s = bruntScore(S, A, plan) + float(plan.get("meetW", 0.0))
 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
 				plan.s += float(town.get("bruntPrefer", 0.0))   # a building on the line, no stick held: preferred from this tier
 			c.append(plan)
-		var ip = _insideAim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly, plan)
+		var ip = _insideAim(S, A, D, S.buildings[bi], force * (DirBrawl.freshMul(S, D, 4) if fresh or S.powerOn else 1.0), tierF, longOnly, plan0)
+		ip = _byMeet(S, A, D, ip)
 		if ip != null and not (fwdOnly and float(ip.ux) * f < 0.0):
 			hadBrunt = true
-			ip.s = bruntScore(S, A, ip) + _insideScore(A)
+			ip.s = bruntScore(S, A, ip) + _insideScore(A) + float(ip.get("meetW", 0.0))
 			if tilt == 0 and not town.is_empty() and A.tier >= float(town.get("bruntFromTier", 99.0)):
 				ip.s += float(town.get("bruntPrefer", 0.0))
 			c.append(ip)
@@ -980,6 +983,78 @@ static func _landTerms(S: SimState, k: Dictionary, lx: float, p: Dictionary) -> 
 					s += float(eb.get("berg", 0.0))
 					break
 	return s
+
+
+## Game Design's rulings-2026-12-21.md section 2, points 2 and 3: a building smash planned by what its arrival does. The flight is walked
+## along its own arc (_smashFace) to the first building's face it meets, against the footprints as drawn. With the meet on (S.meetOn), it's
+## planned only when SimMeet.decide, at that face and the speed it will really have there (the share it flies at), says through, embed or a
+## bounce above the floor, whichever building that is; its score gets launch.json meetPlan's weight for that outcome (plan.meetW). A plain
+## stop, a glance, or a flight that comes down on a roof or meets nothing is never planned. With the walls on and the meet off, a smash with
+## another building in its way is skipped. Neither on, or a plan that isn't a brunt: as it was.
+static func _byMeet(S: SimState, A, D, plan):
+	if plan == null or not (S.meetOn or S.wallsOn) or not (plan is Dictionary) or not plan.has("brunt"):
+		return plan
+	var m: Dictionary = _smashFace(S, D, plan)
+	if not S.meetOn:
+		return null if not m.is_empty() and int(m.b) != int(plan.brunt.b) and bool(m.before) else plan
+	if m.is_empty() or bool(m.roof):
+		return null
+	var d: Dictionary = SimMeet.decide(S, D, S.buildings[int(m.b)], float(m.y), float(m.vi), float(m.vp), A)
+	var w: Dictionary = data().get("meetPlan", {})
+	if not w.has(String(d.outcome)):
+		return null
+	plan.meetW = float(w[String(d.outcome)])
+	plan.meet = String(d.outcome)
+	return plan
+
+
+const SMASH_STEPS: int = 8   # the arc to the plan's hit, in this many straight pieces (and two more past it: the hit is on the plan's own line, the footprint may be turned)
+
+
+## The first building D's flight meets on this plan, by the launch's own law (1,000 of gravity, 0.55 of drag a second: SimFighter.stepLaunched)
+## through the plan's hit: {"b", "y", "vi" (its speed into the face), "vp" (in the face's plane), "roof" (it comes down on a roof), "before"
+## (short of the plan's hit)}, split as the flight splits it (WorldBrunt._checkMeet); {} when it meets none. A barred landmark is passed.
+static func _smashFace(S: SimState, D, plan: Dictionary) -> Dictionary:
+	var hit: Dictionary = plan.brunt.hit
+	var T: float = maxf(float(hit.t), SimConst.DT)
+	var trav: float = maxf(WorldSlide.launchTravel(float(plan.ux), float(plan.uy)), 1.0e-9)
+	var span: float = SimWrap.sdx(D.x, float(hit.x))
+	var vy0: float = float(hit.vy) + 1000.0 * T
+	var off: float = float(hit.y) - (D.y + vy0 * T - 500.0 * T * T)   # (pinned to the hit: the step's own sums differ by a hair)
+	var whole: float = maxf(1.0 - SimDetMath.pow(0.55, T), 1.0e-9)
+	var body: Array = WorldLanes.body()
+	var z0: float = D.z if S.depthOn else 0.0
+	var z1: float = float(plan.brunt.z1)
+	var aimD: float = maxf(float(plan.brunt.aimD), 1.0)
+	var x: float = D.x
+	var y: float = D.y
+	var z: float = z0
+	for q in range(1, SMASH_STEPS + 3):
+		var t: float = T * float(q) / float(SMASH_STEPS)
+		var nx: float = SimWrap.wrap(D.x + span * (1.0 - SimDetMath.pow(0.55, t)) / whole)
+		var ny: float = D.y + vy0 * t - 500.0 * t * t + off * t / T
+		var nz: float = WorldBrunt.zAt(D.x, z0, z1, aimD, nx)   # (an aimed flight drifts in depth to its building's near face)
+		var list: Array = WorldStructures.along(S, x, nx, float(body[0]) + 64.0)
+		list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))
+		if not list.is_empty():
+			var hr: Dictionary = WorldStructures.sweep(S, list, x, y, z, nx, ny, nz, float(body[0]), float(body[1]), float(body[2]), true)
+			if hr.hit and String(hr.face) != "bottom":
+				var at: float = T * (float(q - 1) + float(hr.t)) / float(SMASH_STEPS)
+				var vx: float = absf(float(hit.vx)) / trav * SimDetMath.pow(0.55, at - T) * SimMathx.jsign(span)
+				var vy: float = float(hit.vy) + 1000.0 * (T - at)
+				var ax: float = float(hr.get("nx", 0.0))
+				var az: float = float(hr.get("nz", 0.0))
+				var al: float = sqrt(ax * ax + az * az)
+				ax = ax / al if al > 0.0 else (-1.0 if vx > 0.0 else 1.0)
+				az = az / al if al > 0.0 else 0.0
+				var dn: float = vx * ax
+				var px: float = vx - dn * ax
+				var pz: float = -dn * az
+				return {"b": int(hr.b), "y": float(hr.y), "vi": maxf(0.0, -dn), "vp": sqrt(px * px + vy * vy + pz * pz), "roof": String(hr.face) == "top", "before": q <= SMASH_STEPS}
+		x = nx
+		y = ny
+		z = nz
+	return {}
 
 
 ## The score of a BUILDING SMASH candidate (docs/world/b2-plan.md section 4): a base, the launcher's tier, personality (who

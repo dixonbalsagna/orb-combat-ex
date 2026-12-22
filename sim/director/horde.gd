@@ -807,6 +807,10 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 		M.hd.phase = 6   # (as a heavy fall: the planner's launch)
 		M.rush = null
 		var sent: Dictionary = _send(S, A, M, _launchShare(lvl))   # Combat's plannerShare: a heavy's half, by level up to the whole
+		if S.jugOn:
+			var piece: bool = setPieces().has(String(sent.get("name", ""))) and not setPieceBlind   # rulings-2026-12-21 section 2: a set piece until it arrives
+			_ts(M, T_JSP, (M.flightHits + 1) if piece else 0)
+			_ts(M, T_JSR, (int(sent.brunt.b) + 1) if piece and bool(sent.get("roof", false)) and sent.has("brunt") else 0)
 		if A.hd != null and A.hd.kind == 0:
 			DirSwing.atFell(S, A, M, sent)   # the tips, as a heavy fall's
 		rising = rising or String(sent.get("name", "")) == "UPPERCUT"
@@ -841,7 +845,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 			_carryRefs(S, k, j)
 			S.fighters[k].hd.t = S.tick + int(_c().respawn.ticks)   # its place refills now; it flies on in its seat's flight slot
 	B.hd.phase = 8
-	_ts(B, T_JOK, 1)
+	_ts(B, T_JOK, 0 if _setPieceFlies(S, B) else 1)
 	SimFx.cue(S, B, "horde_break", WEIGHT[w], SimHorde.KINDS[B.hd.kind])
 	var be = S.out.fx[S.out.fx.size() - 1]
 	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
@@ -920,6 +924,14 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 static func _jugTick(S: SimState, k: int) -> void:
 	var f = S.fighters[k]
 	var c: Dictionary = _jc()
+	if _tg(f, T_JSP) != 0:
+		if _setPieceFlies(S, f):
+			_ts(f, T_JOK, 0)
+			return   # a planned smash in flight: no catch window until it arrives (rulings-2026-12-21 section 2, point 1)
+		_ts(f, T_JSP, 0)
+		_ts(f, T_JS, S.tick + 1)   # the window opens where it ends: through and out, embedded, bounced, stopped or landed
+		_ts(f, T_J0, S.tick + 1)   # ... and the juggle's catches and its clock start there
+		_ts(f, T_JH, 0)
 	if f.jug != null and int(f.jug.lands) != _tg(f, T_JL):
 		_ts(f, T_JL, int(f.jug.lands))
 		_ts(f, T_JY, int(round(f.y)))   # it touched the ground (a landing, a bounce, a hop's start): the ceiling's base moves there
@@ -1563,7 +1575,9 @@ const T_CL: int = 57     # ... the blow in hand's level plus 1: set at the relea
 const T_CN: int = 58
 const T_JY: int = 58     # on a broken body (section 2's ceiling): where it broke or last touched the ground, its height in whole units
 const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so a new one moves the ceiling's base
-const T_YN: int = 60
+const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
+const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
+const T_YN: int = 62
 const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 
@@ -1832,15 +1846,81 @@ static func _gone(M) -> bool:
 static func _downward(B) -> bool:
 	if not _gone(B):
 		return false
-	if not broken(B):
-		return true
+	if not broken(B) or _tg(B, T_JSP) != 0:
+		return true   # (a set piece in flight: the kept press steps on from it, as from a body that's down)
 	return B.jug != null and (int(B.jug.phase) == SimJuggle.SLAM or int(B.jug.phase) == SimJuggle.SLAMMED)
 
 
 ## The seat's target is a broken body between its hit windows (_gone, not yet down): kept, by _hold and by a press's order (_choose), until
 ## it's down; a press in reach goes at it.
 static func _keptBroken(S: SimState, A) -> bool:
-	return hasTarget(A) and broken(S.fighters[S.horde.mark[S.fighters.find(A)]])
+	var M = S.fighters[S.horde.mark[S.fighters.find(A)]] if hasTarget(A) else null
+	return M != null and _kept(M)
+
+
+## Broken, and not a set piece in flight (rulings-2026-12-21 section 2, point 1): a body a press or a hold may stay with. While its smash flies,
+## a press goes where it would with no body there.
+static func _kept(M) -> bool:
+	return broken(M) and _tg(M, T_JSP) == 0
+
+
+## The planner's set pieces (rulings-2026-12-21 section 2, point 1; launch.json setPieces): sent by a break, no catch window until they arrive.
+## UPPERCUT and DRIVE DOWN (the ruling's SLAM DOWN) keep the first catch.
+static func setPieces() -> Array:
+	return DirLaunch.data().get("setPieces", [])
+
+
+static var setPieceBlind: bool = false   # tests only: a smash is caught as any launch, as before the ruling (set_piece_check's negative control)
+
+
+## Body M's set piece is still flying: its launch hasn't ended, and it has met no building and no ground yet, or it's still going into or through
+## a building it broke into (a crash through opens the window out the far side, not at the near wall or the roof line). Held at a face or
+## lodged (an embed), bounced off a face or the ground, skidding, stopped or landed, it has arrived.
+static func _setPieceFlies(S: SimState, M) -> bool:
+	var sp: int = _tg(M, T_JSP)
+	if sp == 0 or M.out or M.state != "launched":
+		return false
+	if M.interior != null or (M.wallZ <= 0 and M.stunTicks <= 0 and (_insideBuilding(S, M) or _roofFalls(S, M))):
+		return true
+	return M.flightHits <= sp - 1 and M.jContacts == 0 and M.slide == 0.0
+
+
+## A roof smash that has broken the roof is still on its way down into that house: over its footprint and falling (the punch lowers the
+## house under it, so for some ticks it's above what still stands).
+static func _roofFalls(S: SimState, M) -> bool:
+	var k: int = _tg(M, T_JSR) - 1
+	if k < 0 or not S.buildings[k].alive or M.vy >= 0.0:
+		return false
+	var b = S.buildings[k]
+	var body: Array = WorldLanes.body()
+	SimBox.local(b, M.x, M.z)
+	return absf(SimBox.u) < b.w * 0.5 + float(body[0]) and absf(SimBox.v) < b.d * 0.5 + float(body[2]) and M.y >= WorldStructures.baseY(S, b) - 1.0
+
+
+## f's body is in a standing building (its footprint as drawn, SimBox, widened by the body World's sweep flies), between its foot and its
+## top, or on its way in: at the roof line and below it next tick, or at a face (where the meeting puts a body that goes through) and flying
+## towards the middle. A body at a face and flying away, a bounce's, is out of it.
+static func _insideBuilding(S: SimState, f) -> bool:
+	var body: Array = WorldLanes.body()
+	for bi in WorldStructures.along(S, f.x, f.x, float(body[0]) + 64.0):
+		var b = S.buildings[bi]
+		if not b.alive or not SimBox.span(b, f.z, float(body[0]), float(body[2]) + 1.0):
+			continue
+		var at: float = SimWrap.sdx(b.x, f.x)
+		var lo: float = SimBox.lo
+		var hi: float = SimBox.hi
+		if at < lo - 1.0 or at > hi + 1.0:
+			continue
+		var foot: float = WorldStructures.baseY(S, b)
+		var top: float = foot + WorldStructures.curH(b)
+		if f.y < foot - 1.0:
+			continue
+		if at > lo + 1.0 and at < hi - 1.0:
+			if f.y < top or f.y + f.vy * SimConst.DT < top:
+				return true
+		elif f.y < top and f.vx * ((lo + hi) * 0.5 - at) > 0.0:
+			return true
+	return false
 
 
 ## The seat has a target and it is in the fight.
@@ -2132,9 +2212,9 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 	var took: bool = false
 	if k < 0:
 		var m: int = S.horde.mark[S.fighters.find(A)]   # whom the press turned him to face (or, that body gone, whom he faces now)
-		if m < SimHorde.seats or (_gone(S.fighters[m]) and not broken(S.fighters[m])) or (broken(S.fighters[m]) and DirBands.dist(A, S.fighters[m]) > float(_tc().leashBh) * DirBands.BH):   # (a juggled body past the leash would be let go at once: the nearest in the fight instead)
+		if m < SimHorde.seats or (_gone(S.fighters[m]) and not _kept(S.fighters[m])) or (broken(S.fighters[m]) and DirBands.dist(A, S.fighters[m]) > float(_tc().leashBh) * DirBands.BH):   # (a juggled body past the leash would be let go at once: the nearest in the fight instead)
 			m = _nearestPack(S, A)   # ... gone with nobody on his facing side: the nearest body anywhere, as the press's own turn would take
-		if _gone(S.fighters[m]) and not broken(S.fighters[m]):
+		if _gone(S.fighters[m]) and not _kept(S.fighters[m]):
 			_holdEnd(S, A, "nobody", "nobody in the fight to take", false)
 			return
 		_setTarget(S, A, m, "hold")
