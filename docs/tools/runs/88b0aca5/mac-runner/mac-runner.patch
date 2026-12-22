@@ -1,0 +1,28 @@
+diff --git a/.github/workflows/mac-check.yml b/.github/workflows/mac-check.yml
+index 481d5c80c..a142e1b48 100644
+--- a/.github/workflows/mac-check.yml
++++ b/.github/workflows/mac-check.yml
+@@ -17,6 +17,14 @@ on:
+         description: 'Commit, branch or tag to check (empty: the commit this workflow was started on); it must be on main'
+         required: false
+         default: ''
++      runner:
++        description: 'The Apple silicon machine to ask GitHub for (when one label has none free, try the other)'
++        type: choice
++        required: false
++        default: 'macos-26'
++        options:
++          - macos-26
++          - macos-15
+ 
+ permissions:
+   contents: read
+@@ -92,7 +100,7 @@ jobs:
+   mac:
+     name: Mac build, started and read on Apple silicon
+     needs: x86
+-    runs-on: macos-15
++    runs-on: ${{ inputs.runner || 'macos-26' }}
+     timeout-minutes: 45
+     steps:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
