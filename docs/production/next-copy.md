@@ -1,17 +1,21 @@
 # The next copy: what it carries, what holds it up, who has it
 
-22 December, main 13545e99c. Production Operations. Aim: 22 or 23 December (docs/ep/week-plan-2026-12-22.md). "Next copy" means the one after 790c2477. The Executive Producer decides what it carries; this is the list as it stands.
+22 December, about 04:45. Production Operations. Aim: 22 or 23 December (docs/ep/week-plan-2026-12-22.md). "Next copy" means the one after 790c2477. The Executive Producer decides what it carries; this is the list as it stands.
 
-| What it would carry | Where it is | What holds it up | Who |
+**Built from 03c08c13e.** QA is smoking it and CI run 51057090701 is running; it goes to Orb when both pass, expected a little after 06:00.
+
+| What it carries | On main at | Still waiting on | Who |
 | :--- | :--- | :--- | :--- |
-| Bodies hitting buildings (bounce, glance, stick, crash through), solid walls off | trial row on main (9c82b0495); rewind agrees on all five ways (b8dc421f9) | the online fix; camera pictures; the look check | Netcode, Camera, Rendering |
-| Houses that open ahead of a fighter | being built | the whole check list and picture gates | Rendering |
-| Four waves; slower enemy attacks as a choice | page on main (86540e33b) | two last checks | Encounter |
-| A charged beam survives the end of an exchange | on main (5d84c9c4c) | two last checks | Encounter |
-| The button card | being worked on | the build itself | UI |
+| Bodies hitting buildings, solid walls off (a trial row) | 9c82b0495; online 2ecd5e8e8; one wall meeting counted once 2477e4bf0 | the smoke and CI | QA, EP |
+| Houses that open ahead of a fighter | 3cb4c1c54 | the same | QA, EP |
+| Four waves; slower enemy attacks as a choice | 86540e33b | the same | QA, EP |
+| A charged beam survives the end of an exchange | 5d84c9c4c | the same | QA, EP |
+| The button card no longer blinks | 2f1e5b326 | the same | QA, EP |
 | Rubble mounds back on; big planet without freezing; B keeps a built match | on main | a check on two PCs for the mounds | Netcode, Orb and Orb 2 |
-| A crash when the game closes, looked at | seen in Performance's drawn test programs (docs/perf/meet-reading-2026-12-22.md) | being looked at tonight | Performance |
-| The build itself | waits on the rows above | every CI job green (last fully green: 86540e33b); QA's played smoke test (rehearsed, 36b032569) | EP, Tools, QA |
+
+The crash at quit came from the timing tool; the game closes cleanly (8428d7534).
+
+**A second copy today** adds the aimed smash (docs/design/rulings-2026-12-22.md section 10); its commit is due about 07:30.
 
 **Not in it:** solid walls, stick-click targeting, the taunts, D-pad Up's ring (after this copy, Orb 21 December), the partner picture (shelved by Orb), ground breaking and the throw, co-op attacks, the beam struggle's re-cut, a richer picture, the roster's new shape language (after alpha).
 
