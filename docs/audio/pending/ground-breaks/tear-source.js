@@ -1,4 +1,5 @@
-// The long tear: the recipes, the rule that drives them by the body's speed, two clips and their measurements.
+// The long tear on VFX's step list: the recipes, the rule, one clip of a tier 3 throw on the folded range, and its measurements.
+// (The two 45 body-height clips, tear-1 and tear-2, were made by this file as first committed, before the shared list.)
 'use strict';
 const S = require('./synth.js');
 const path = require('path');
@@ -23,7 +24,8 @@ const beds = {
 };
 // Pieces: what the ground does, one for each stretch the body covers.
 const pieces = {
-  'ground.tear.slab': rec(-4, 1.8, [R(900, 0.002, 0.05, 0.55), T(120, 82, 0.03, 0.16, 0.8), T(74, 50, 0.04, 0.26, 1.0, 0.085), R(300, 0.004, 0.2, 0.7, 0.085)]),
+  // one step, one voice: the crack on the step's tick, the slab's thud 5 ticks (83 ms) later, as the picture drops it
+  'ground.tear.slab': rec(-4, 1.8, [R(820, 0.002, 0.06, 0.6), T(112, 78, 0.03, 0.14, 0.7), T(70, 44, 0.05, 0.32, 1.0, 0.0833), R(260, 0.004, 0.26, 0.85, 0.0833)]),
   'ground.tear.clod': rec(-7, 1.2, [R(330, 0.004, 0.11, 1.0), T(105, 230, 0.07, 0.13, 0.35, 0.03), R(560, 0.006, 0.07, 0.3, 0.05)]),
   'ground.tear.heap.rock': rec(-3, 1.8, [T(82, 42, 0.07, 0.6, 1.0), R(240, 0.006, 0.7, 0.8), R(800, 0.002, 0.09, 0.35), G(30, 0.25, 0.5, [100, 280], 0.07, 0.4, 0.08)], 2),
   'ground.tear.heap.wet': rec(-5, 1.3, [T(78, 44, 0.08, 0.45, 1.0), R(280, 0.01, 0.55, 0.9), R(620, 0.003, 0.12, 0.35), T(95, 210, 0.09, 0.16, 0.25, 0.22)], 2),
@@ -39,12 +41,27 @@ function loopOf(id) {
   return o;
 }
 
-// The body: the game's own skid friction (sim/world/slide.gd: a = 1200 + 1.2 v, stopping under 60).
-function skid(v0) { const t = [], dt = 1 / RATE; let v = v0, x = 0; while (v > 60) { t.push([v, x]); x += v * dt; v -= (1200 + 1.2 * v) * dt; } return { t, secs: t.length / RATE, bh: x / 75 }; }
+// The body: the game's own skid friction (sim/world/slide.gd: a = 1200 + 1.2 v, stopping under 60), a tick at a time.
+function skid(v0) { const t = []; let v = v0, x = 0; while (v > 60) { x += v / 60; v -= (1200 + 1.2 * v) / 60; t.push([Math.max(v, 0), x]); } return { t, secs: t.length / 60, bh: x / 75 }; }
 
-const VREF = 3600, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// VFX's one step list, ported as it stands from render/vfx/skid_steps.gd (docs/vfx/pending/skid-slabs) and data/vfx/skid.json.
+const BH = 75, LIST = { full_speed: 3600, close_k: 0.55, min_gap_ticks: 6, max_steps: 24, base_bh: 4 };
+const stepLen = u => LIST.base_bh * BH * (LIST.close_k + (1 - LIST.close_k) * Math.min(Math.max(u, 0), 1));
+function steps(k) {
+  const out = []; let next = stepLen(1), n = 0, last = -1e9, made = 0;
+  k.t.forEach(([v, d], tick) => {
+    const u = v / LIST.full_speed;
+    while (d >= next && made < LIST.max_steps) {
+      if (tick - last >= LIST.min_gap_ticks) { out.push({ k: n, s: next, u: Math.min(u, 1.5), tick }); last = tick; made++; }
+      n++; next += Math.max(stepLen(u), BH);
+    }
+  });
+  return out;
+}
+
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function tear(cfg, v0) {
-  const k = skid(v0), at = 0.25, i0 = Math.trunc((at + 0.04) * RATE);
+  const k = skid(v0), at = 0.25, list = steps(k);
   let out = new Float32Array(Math.trunc((at + k.secs + 1.8) * RATE));
   const add = (b, rate, db, t, pitch = 1) => {
     const n = Math.trunc(b.length * RATE / rate / pitch), o = new Float32Array(n);
@@ -53,48 +70,39 @@ function tear(cfg, v0) {
   };
   // the touch: the ground's own hit and break (already in the set)
   for (const [id, db] of cfg.touch) { const s = buf(id); add(s.b, s.rate, db, at); }
-  // the bed: one loop, level and pitch following the speed
-  const loop = loopOf(cfg.bed), bed = new Float32Array(out.length); let ph = 0;
-  for (let i = 0; i < k.t.length; i++) {
-    const u = k.t[i][0] / VREF, ts = i / RATE;
-    const gain = S.dbToLin(cfg.bedDb + 12 * Math.log10(clamp(u, 0.08, 1.4))) * Math.min(1, ts / 0.08) * Math.min(1, (k.secs - ts) / 0.1);
+  // the long tear under the steps: one loop, level and pitch following the speed, from 40 ms after the touch
+  const loop = loopOf(cfg.bed), bed = new Float32Array(out.length), i0 = Math.trunc((at + 0.04) * RATE), end = at + k.secs, len = Math.trunc(end * RATE) - i0; let ph = 0;
+  for (let i = 0; i < len; i++) {
+    const ts = i / RATE, q = (ts + 0.04) * 60, a = Math.min(Math.trunc(q), k.t.length - 1), b = Math.min(a + 1, k.t.length - 1);
+    const u = (k.t[a][0] + (k.t[b][0] - k.t[a][0]) * clamp(q - a, 0, 1)) / LIST.full_speed;
+    const gain = S.dbToLin(cfg.bedDb + 12 * Math.log10(clamp(u, 0.2, 1.4))) * Math.min(1, ts / 0.08) * Math.min(1, (len / RATE - ts) / 0.1);
     ph += 0.8 + 0.2 * Math.min(u, 1.2);
     const j = Math.trunc(ph) % loop.length, f = ph - Math.trunc(ph);
     bed[i0 + i] = (loop[j] * (1 - f) + loop[(j + 1) % loop.length] * f) * gain;
   }
   out = S.mixInto(out, bed, 0, 1);
-  // the pieces: one for each stretch covered, so their rate is the speed; never closer than 90 ms
-  let next = 0.6 * cfg.every * 75, lastT = -1, n = 0;
-  for (let i = 0; i < k.t.length; i++) {
-    const [v, x] = k.t[i], u = v / VREF, ts = i / RATE;
-    if (x >= next && ts - lastT >= 0.09) {
-      add(one(pieces, cfg.piece, n % 3), 24000, cfg.pieceDb + 6 * Math.log10(clamp(u, 0.15, 1.3)), at + 0.04 + ts, cfg.pitches[n % cfg.pitches.length] * (0.92 + 0.08 * Math.min(u, 1)));
-      n++; lastT = ts; next += cfg.every * 75 * (0.55 + 0.45 * Math.min(u, 1));
-    }
-  }
-  // the stop: the heap, then the last pieces, further and further apart
-  const end = at + 0.04 + k.secs;
-  add(one(pieces, cfg.heap, 0), 24000, cfg.heapDb, end - 0.03);
-  const a = buf(cfg.after); add(a.b, a.rate, cfg.afterDb, end + 0.12);
-  [[0.22, -9, 0.95], [0.43, -13, 1.06], [0.74, -17, 0.9]].forEach(([d, db, p], q) => add(one(pieces, cfg.piece, q), 24000, cfg.pieceDb + db, end + d, p));
-  return { out, k, n, bed };
+  // the steps: each one the picture's slab, crack then thud; big and low near the touch, smaller near the stop
+  for (const st of list) add(one(pieces, cfg.piece, st.k % 3), 24000, cfg.pieceDb + 6 * Math.log10(clamp(st.u, 0.15, 1.3)), at + (st.tick + 1) / 60, cfg.pitches[st.k % cfg.pitches.length] * (0.9 + 0.16 * (1 - Math.min(st.u, 1))));
+  // the stop: the heap's last thud on the tick the body stops, the ground's settle, then the last pieces further apart
+  add(one(pieces, cfg.heap, 0), 24000, cfg.heapDb, end);
+  const a = buf(cfg.after); add(a.b, a.rate, cfg.afterDb, end + 0.15);
+  [[0.25, -11, 1.0], [0.48, -15, 1.1], [0.8, -19, 0.95]].forEach(([d, db, p], q) => add(one(pieces, cfg.piece, q), 24000, cfg.pieceDb + db, end + d, p));
+  return { out, k, list, bed, end };
 }
 
 const KINDS = {
-  folded: { touch: [['surf.rock.hit', -4], ['ground.break.strata', 0]], bed: 'ground.tear.rock', bedDb: -7, piece: 'ground.tear.slab', pieceDb: -6, every: 4, pitches: [1, 0.9, 1.07, 0.95], heap: 'ground.tear.heap.rock', heapDb: -2, after: 'ground.after.strata', afterDb: -5 },
-  wet: { touch: [['surf.mud.hit', -1], ['ground.break.mud', 3]], bed: 'ground.tear.wet', bedDb: -4, piece: 'ground.tear.clod', pieceDb: -4, every: 4, pitches: [1, 1.12, 0.9, 1.05, 0.94], heap: 'ground.tear.heap.wet', heapDb: 1, after: 'ground.after.mud', afterDb: -2 },
+  folded: { touch: [['surf.rock.hit', -2], ['ground.break.strata', 2]], bed: 'ground.tear.rock', bedDb: -7, piece: 'ground.tear.slab', pieceDb: -6, pitches: [1, 0.93, 1.05, 0.96], heap: 'ground.tear.heap.rock', heapDb: -1, after: 'ground.after.strata', afterDb: -5 },
 };
 const share = (b, fc) => { const h = Float32Array.from(b); const n = 4; let e = 0, t = 0; const a = Math.exp(-2 * Math.PI * fc / RATE); let l1 = 0, l2 = 0, l3 = 0, l4 = 0; for (let i = 0; i < h.length; i++) { l1 = (1 - a) * h[i] + a * l1; l2 = (1 - a) * l1 + a * l2; l3 = (1 - a) * l2 + a * l3; l4 = (1 - a) * l3 + a * l4; const hi = h[i] - l4; e += hi * hi; t += h[i] * h[i]; } return e / t; };
 
-for (const [name, cfg] of Object.entries(KINDS)) {
-  const r = tear(cfg, 6000);
+{
+  const r = tear(KINDS.folded, 4600), name = 'throw-tier3-folded-range';
   const p = S.peak(r.out); if (p > 0.98) for (let i = 0; i < r.out.length; i++) r.out[i] *= 0.98 / p;
-  S.writeWav(OUT + 'clips/tear-' + (name === 'folded' ? '1-folded-range' : '2-wet-soil') + '.wav', r.out, RATE);
-  const [hz, over2k] = S.specAll(r.out, RATE);
-  const touch = r.out.slice(Math.trunc(0.25 * RATE), Math.trunc(0.55 * RATE));
-  const mid = r.out.slice(Math.trunc(0.6 * RATE), Math.trunc((0.25 + r.k.secs) * RATE));
-  console.log(name, 'skid', r.k.secs.toFixed(2) + ' s', Math.round(r.k.bh) + ' bh', 'pieces', r.n, '| heard centre', Math.round(hz), 'Hz', (over2k * 100).toFixed(1) + '% over 2 kHz',
-    '| loudest 250 ms: touch', S.loudest(touch, RATE, 250).toFixed(1), 'body of the tear', S.loudest(mid, RATE, 250).toFixed(1), 'bed alone', S.loudest(r.bed, RATE, 250).toFixed(1), 'dB | peak', S.peak(r.out).toFixed(2), '| small speaker', S.loudest(S.smallSpeaker(mid, RATE), RATE, 250).toFixed(1));
+  S.writeWav(OUT + 'clips/' + name + '.wav', r.out, RATE);
+  const [hz, over2k] = S.specAll(r.out, RATE), part = (a, b) => r.out.slice(Math.trunc(a * RATE), Math.trunc(b * RATE));
+  console.log('skid', r.k.secs.toFixed(2), 's', r.k.bh.toFixed(1), 'body heights |', r.list.length, 'steps at ticks', r.list.map(s => s.tick).join(' '), '| numbers', r.list.map(s => s.k).join(' '), '| stop at tick', r.k.t.length);
+  console.log('heard centre', Math.round(hz), 'Hz', (over2k * 100).toFixed(1) + '% over 2 kHz | loudest 250 ms: touch', S.loudest(part(0.25, 0.5), RATE, 250).toFixed(1),
+    'the slide', S.loudest(part(0.55, r.end), RATE, 250).toFixed(1), 'the stop', S.loudest(part(r.end, r.end + 0.4), RATE, 250).toFixed(1), 'bed alone', S.loudest(r.bed, RATE, 250).toFixed(1), 'dB | small speaker', S.loudest(S.smallSpeaker(part(0.55, r.end), RATE), RATE, 250).toFixed(1), '| length', (r.out.length / RATE).toFixed(2), 's');
 }
 const today = buf('impact.crater'); console.log('today one crater: loudest', S.loudest(today.b, today.rate, 250).toFixed(1), 'centre', Math.round(S.specAll(today.b, today.rate)[0]));
-require('fs').writeFileSync(OUT + 'tear-recipes.json', JSON.stringify({ note: 'The long tear (docs/audio/ground-breaks.md §5). Proposed, not in the game. Beds are loops.', seed: SEED, beds, pieces, kinds: KINDS }, null, 1) + '\n');
+require('fs').writeFileSync(OUT + 'tear-recipes.json', JSON.stringify({ note: 'The long tear on VFX\'s step list (docs/audio/ground-breaks.md §9). Proposed, not in the game. Beds are loops.', seed: SEED, beds, pieces, kinds: KINDS }, null, 1) + '\n');

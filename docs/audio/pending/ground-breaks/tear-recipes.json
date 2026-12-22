@@ -1,5 +1,5 @@
 {
- "note": "The long tear (docs/audio/ground-breaks.md §5). Proposed, not in the game. Beds are loops.",
+ "note": "The long tear on VFX's step list (docs/audio/ground-breaks.md §9). Proposed, not in the game. Beds are loops.",
  "seed": 20261222,
  "beds": {
   "ground.tear.rock": {
@@ -109,39 +109,39 @@
    "layers": [
     {
      "type": "rumble",
-     "lp": 900,
+     "lp": 820,
      "attack": 0.002,
-     "t60": 0.05,
-     "gain": 0.55,
+     "t60": 0.06,
+     "gain": 0.6,
      "at": 0
     },
     {
      "type": "tone",
-     "f": 120,
-     "f_to": 82,
+     "f": 112,
+     "f_to": 78,
      "tau": 0.03,
      "attack": 0.004,
-     "t60": 0.16,
-     "gain": 0.8,
+     "t60": 0.14,
+     "gain": 0.7,
      "at": 0
     },
     {
      "type": "tone",
-     "f": 74,
-     "f_to": 50,
-     "tau": 0.04,
+     "f": 70,
+     "f_to": 44,
+     "tau": 0.05,
      "attack": 0.004,
-     "t60": 0.26,
+     "t60": 0.32,
      "gain": 1,
-     "at": 0.085
+     "at": 0.0833
     },
     {
      "type": "rumble",
-     "lp": 300,
+     "lp": 260,
      "attack": 0.004,
-     "t60": 0.2,
-     "gain": 0.7,
-     "at": 0.085
+     "t60": 0.26,
+     "gain": 0.85,
+     "at": 0.0833
     }
    ]
   },
@@ -292,56 +292,27 @@
    "touch": [
     [
      "surf.rock.hit",
-     -4
+     -2
     ],
     [
      "ground.break.strata",
-     0
+     2
     ]
    ],
    "bed": "ground.tear.rock",
    "bedDb": -7,
    "piece": "ground.tear.slab",
    "pieceDb": -6,
-   "every": 4,
    "pitches": [
     1,
-    0.9,
-    1.07,
-    0.95
+    0.93,
+    1.05,
+    0.96
    ],
    "heap": "ground.tear.heap.rock",
-   "heapDb": -2,
+   "heapDb": -1,
    "after": "ground.after.strata",
    "afterDb": -5
-  },
-  "wet": {
-   "touch": [
-    [
-     "surf.mud.hit",
-     -1
-    ],
-    [
-     "ground.break.mud",
-     3
-    ]
-   ],
-   "bed": "ground.tear.wet",
-   "bedDb": -4,
-   "piece": "ground.tear.clod",
-   "pieceDb": -4,
-   "every": 4,
-   "pitches": [
-    1,
-    1.12,
-    0.9,
-    1.05,
-    0.94
-   ],
-   "heap": "ground.tear.heap.wet",
-   "heapDb": 1,
-   "after": "ground.after.mud",
-   "afterDb": -2
   }
  }
 }

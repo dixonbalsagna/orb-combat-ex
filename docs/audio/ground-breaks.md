@@ -63,7 +63,7 @@ The force is the crater event's energy.
 | A stomp or heavy blow, a blow on bare rock under force 5, a slam under force 1.3 | the ground's **hit** | 1 |
 | Force 1.3 to 18: slams, launches, full-power hits at tiers 1 and 2 | **break** + **after** | 2 |
 | Force 18 and over: full-power hits from tier 3, launches at tier 4, every signature, powering up from tier 3 | break + after + **deep** | 3 |
-| A trench | **the long tear**, [§9](#9-the-long-tear) | 2, briefly 3 |
+| A trench | **the long tear**, [§9](#9-the-long-tear) | 2 to 3, briefly 5 |
 | A blow on ground that cannot get deeper | the same as on fresh ground, by the blow's own force | as above |
 
 Inside a band, louder and lower with force, as the crater sound scales now. A trench across a river adds the fill.
@@ -126,7 +126,7 @@ A body thrown into the ground and skidding, its trench opening as it passes ([Ga
 | :--- | :--- | :--- |
 | **The touch** | where the body lands | the ground's hit, and its break (from force 18 by the table above; a tear worth hearing is that big). The loudest moment of the tear |
 | **The bed** | from 40 ms after the touch, while it slides | **one loop** for the ground under the body, a low grinding drag. It fades in over 80 ms, so it never starts ahead of the touch |
-| **The pieces** | one for every 4 body heights covered | what that ground does (below) |
+| **The pieces** | one on each step of the shared list (below) | what that ground does (below), heard as the picture raises it |
 | **The stop** | where the body stops | **the heap**: one low thud, on the same tick as the body's last impact |
 | **The settle** | the next 0.8 s | the ground's **after**, then three last pieces, further apart and quieter |
 
@@ -134,10 +134,12 @@ A body thrown into the ground and skidding, its trench opening as it passes ([Ga
 
 The speed `u` is the body's, against 3,600 units a second.
 
-- **Bed level:** 12 dB x log10(u), held between u = 0.08 and 1.4 (about 3.6 dB a halving), and gone within 0.1 s of the stop.
+- **Bed level:** 12 dB x log10(u), held between u = 0.2 and 1.4 (about 3.6 dB a halving), so the drag stays under the last steps, and gone within 0.1 s of the stop.
 - **Bed pitch:** 0.8 + 0.2 x u, never above 1.04. Slowing down, it sinks.
-- **Pieces come by distance, not by time,** so their rate *is* the speed: a rattle at the start, then single pieces near the end. Never closer than 90 ms. The spacing closes to a little over half as it slows, as the loose pieces do in the trench.
-- **Pieces fade less than the bed** (6 dB x log10 u), so the last ones are heard on their own.
+- **The steps are VFX's one list,** `VfxSkidSteps` ([ground-breaks](../vfx/ground-breaks.md), "The step"; parked in [skid-slabs](../vfx/pending/skid-slabs/README.md)). Audio calls `begin` at the touch and `advance` once a tick with the same numbers the picture does, so one entry is one slab and one sound. It counts distance, not time: 4 body heights apart at full speed, closing to 0.55 of that, never under 6 ticks, at most 24, the first a full spacing after the touch. I agree the formula and the skip.
+- **On a step:** the crack on its tick and the thud 5 ticks (83 ms) later. Both are **one sound** with the gap built in, so a step costs one voice.
+- **Big near the touch, small near the stop:** the pitch rises from 0.9 to 1.06 as the body slows, and the level falls 6 dB x log10(u), less than the bed, so the last ones are heard on their own.
+- **A skid on the feet raises nothing,** so it plays no tear: today's skid sound stays.
 - A skid lasts 0.5 to 2 s, longer on ice. The sound has no fixed length; it lasts as long as the body slides.
 
 Loops with live level and pitch already exist (the wind, the holds), so the game needs no new machinery for this.
@@ -175,26 +177,30 @@ The planet has to say which rock it is; until it does, all eight play the folded
 ### Not burying the voices or the next hit
 
 - **Low.** Heard centre 421 Hz (folded range) and 471 Hz (wet soil), under 1% above 2 kHz. A voice and a light hit's edge sit above it.
-- **Under the hits.** In the clips the loudest quarter second of the slide is 2 dB (folded) and 5 dB (wet) under its own touch; the bed alone is 6 to 8 dB under. Today's one crater sound is 4 dB louder than the folded touch.
+- **Under the hits.** In the clips the loudest quarter second of the slide is 1 dB (the tier 3 throw) and 5 dB (wet) under its own touch; the bed alone is 6 to 8 dB under. Today's one crater sound is 5 dB louder than the throw's touch.
 - **It gets out of the way:** a further 6 dB down for 150 ms under any hit, parry or spoken line, as the wind does.
 - **It loses the voice first:** bed priority 30, pieces 32, under every fight sound. A hit that needs a voice takes it from the tear.
 
 ### Voices
 
-One bed and one piece while it slides; at the stop the heap and the after, so **3 for a moment**. **At most 2 tears at once** (the two hardest); a third body gets only the ground's short slide sound. The pieces' cap is 2 for the whole match. The tear **replaces** today's skid sounds for that body, not on top of them. Feet pushed back (two lines, never a trench) get the bed alone, 6 dB down, with pieces only from tier 3.
+One bed, and up to two pieces overlapping, while it slides; at the stop the heap and the after on top, so **up to 5 for a moment**. **At most 2 tears at once** (the two hardest); a third body gets only the ground's short slide sound. The pieces' cap is 2 for the whole match. The tear **replaces** today's skid sounds for that body, not on top of them.
 
-### Two clips
+### The clips
 
-In [pending/ground-breaks/clips/](pending/ground-breaks/clips/), both a 45 body height skid lasting 1.6 s. Made by code written with AI; **I have not heard them**.
+In [pending/ground-breaks/clips/](pending/ground-breaks/clips/). Made by code written with AI; **I have not heard them**.
+
+**A tier 3 throw on the folded range** (throw-tier3-folded-range.wav), the one to put beside [Art's picture](../../art/concepts/broken-ground/throw-folded-range-whole.png): 32 body heights in 1.4 s, the top of Combat's measured 23 to 32 ([the throw](../combat/the-throw.md)); Art drew 39. It is the touch, then **8 slabs** at ticks 4, 13, 19, 25, 32, 40, 51 and 69 (one step was skipped for the 6-tick rule), then the heap at tick 83 and the settle. Heard centre 408 Hz. The touch and the stop are the loudest, the slide 1 dB under the touch. It is a mock: the body's speed is the game's skid friction on level ground, with no bumps.
+
+The two made before the shared list, both 45 body heights in 1.6 s:
 
 1. **Folded range** (tear-1-folded-range.wav). Can you hear it slow down? Do the slabs read as slabs?
 2. **Wet soil** (tear-2-wet-soil.wav). Is it wet, and is it loud enough? On a small speaker it is the weaker of the two.
 
-Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes both clips and prints the numbers above.
+Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes the throw clip and prints its numbers. The two older clips were made by that file as first committed.
 
 ### Needed to build it
 
 - A small addition to the synth: a recipe marked as a **loop** (rendered flat and folded onto itself).
 - The body's speed and ground while it slides: read from the fighter, read only. Nothing asked of Simulation.
 - From World: which rock the planet is, and the material at the trench's depth.
-- From VFX: throw the slabs on the same 4 body height step, or tell me theirs, so each one is heard as it lands.
+- From VFX: nothing new; the list is theirs and it serves. It goes in with `skid-slabs`, and the sound reads it whether or not the slabs are switched on.
