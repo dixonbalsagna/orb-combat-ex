@@ -66,6 +66,8 @@ else {
     check('the flag beats the variable (0: no limit)', (() => { const r = go(engines.slowGood, ['--time-limit', '0', ...S], { ORB_RUN_TIMEOUT: '1' }); return r.status === 0 && /FINISHED/.test(r.stdout); })());
     check('the variable alone stops a slow run too (negative of the line above)', go(engines.slowGood, S, { ORB_RUN_TIMEOUT: '1' }).status === 124);
     check('the default limit is 7200 seconds, long enough for the longest step measured (31 minutes)', /\$\{ORB_RUN_TIMEOUT:-7200\}/.test(require_text()));
+    { const r = go(engines.good, ['--', '--headless', '--path', '.', '--editor', '--quit']); check('engine arguments after a leading -- are refused before anything runs', r.status === 2 && /after a leading --/.test(r.stderr), `${r.status} ${r.stderr}`); }
+    { const r = go(engines.good, ['--headless', ...S, '--', '--path', 'x']); check('...and the game\'s own arguments after a later -- still pass', r.status === 0, `${r.status} ${r.stderr}`); }
     check('a limit that is not a number is refused before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...S]); return r.status === 2 && /REFUSED/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
 
     // 3. the negative controls: a good run passes, with its output and its exit code

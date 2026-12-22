@@ -1,0 +1,90 @@
+diff --git a/docs/tools/godot-launcher.md b/docs/tools/godot-launcher.md
+index 699b7beed..bb891e09f 100644
+--- a/docs/tools/godot-launcher.md
++++ b/docs/tools/godot-launcher.md
+@@ -64,7 +64,7 @@ A Windows crash box (0xC06D007F) reached Orb's screen and no log could be matche
+ 
+     godot-run: CRASH: the engine ended with exit 139 after 81 s: a segmentation fault (Windows 0xC0000005). The run: flash_worst.gd, session 60bff52c-...
+ 
+-and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 from an engine that is there is a crash, not a missing command**: the shell cannot hold a status such as 0xC06D007F. A crash is not retried and the exit code is unchanged. Node tools that start the engine themselves are given the full Windows code, but are not in this log.
++and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 is not proof of a crash** (2026-12-22). Windows gives a process stopped by PowerShell's `Stop-Process` the code -1, and Git Bash reads that as 127, the same as a crash code it cannot hold. All 13 first entries in the log were runs a session had stopped itself. The launcher says `STOPPED OR CRASHED` for 127. To stop a run so that it does not look like this, use `taskkill /PID <pid> /F` (shows 1) or stop the task that started it.
+ 
+ **The box.** Windows shows none when the process has `SEM_FAILCRITICALERRORS` and `SEM_NOGPFAULTERRORBOX` set, and a child inherits them. Measured on 2026-12-21:
+ 
+diff --git a/tools/godot-run-guard-selftest.mjs b/tools/godot-run-guard-selftest.mjs
+index c5929d0d0..71d88d9bb 100644
+--- a/tools/godot-run-guard-selftest.mjs
++++ b/tools/godot-run-guard-selftest.mjs
+@@ -66,6 +66,8 @@ else {
+     check('the flag beats the variable (0: no limit)', (() => { const r = go(engines.slowGood, ['--time-limit', '0', ...S], { ORB_RUN_TIMEOUT: '1' }); return r.status === 0 && /FINISHED/.test(r.stdout); })());
+     check('the variable alone stops a slow run too (negative of the line above)', go(engines.slowGood, S, { ORB_RUN_TIMEOUT: '1' }).status === 124);
+     check('the default limit is 7200 seconds, long enough for the longest step measured (31 minutes)', /\$\{ORB_RUN_TIMEOUT:-7200\}/.test(require_text()));
++    { const r = go(engines.good, ['--', '--headless', '--path', '.', '--editor', '--quit']); check('engine arguments after a leading -- are refused before anything runs', r.status === 2 && /after a leading --/.test(r.stderr), `${r.status} ${r.stderr}`); }
++    { const r = go(engines.good, ['--headless', ...S, '--', '--path', 'x']); check('...and the game\'s own arguments after a later -- still pass', r.status === 0, `${r.status} ${r.stderr}`); }
+     check('a limit that is not a number is refused before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...S]); return r.status === 2 && /REFUSED/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
+ 
+     // 3. the negative controls: a good run passes, with its output and its exit code
+diff --git a/tools/godot-run.sh b/tools/godot-run.sh
+index 5183249a0..a004ca846 100755
+--- a/tools/godot-run.sh
++++ b/tools/godot-run.sh
+@@ -204,6 +204,11 @@ for a in "$@"; do
+   esac
+ done
+ 
++# Engine arguments after a LEADING "--" go to the game, and the engine never sees them (2026-12-22: an import written "-- --headless --path . --editor --quit" ran the game instead, and did not end).
++if [ -z "$program" ] && [ "${1:-}" = "--" ]; then
++  for a in "$@"; do case "$a" in --path|--editor|--import|--script|--quit|--export-release|--export-debug) refuse "$a is after a leading --, so it goes to the game and not to the engine: drop that --" ;; esac; done
++fi
++
+ # A --script that is not a SceneTree or MainLoop makes the engine put up a MESSAGE BOX, even headless (main.cpp), and the run sits behind it until its time limit (2026-12-21: Orb saw one). It is refused here,
+ # before the engine starts. Only what the file itself shows is refused: no "extends" line, or a built-in class that is not a main loop. A class name of the project's own, a file that is not there (the
+ # engine says so without a box) and a --check-only run (it only compiles) go to the engine.
+@@ -264,17 +269,18 @@ tree_of() {
+ # in a shell: 139 segmentation fault, 132/134/136 illegal instruction, abort, arithmetic (133, 135, 138 likewise), and on Windows 127, which is NOT a missing command when the engine is there: the shell
+ # cannot hold a status such as 0xC06D007F, 0xC0000409 or 0xC0000374 and says 127. Not on CI, where the job's log has the exit code already.
+ crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
+-  local rc="$1" secs="$2" how id line
++  local rc="$1" secs="$2" how id line head=CRASH
+   shift 2
+   [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || return 0
+   case "$rc" in
+-    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; how="a crash whose Windows code this shell cannot hold (such as 0xC06D007F), not a missing command" ;;
++    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; head="STOPPED OR CRASHED"   # Stop-Process ends a process with -1, which reads 127 too (2026-12-22: 13 "crashes" were stops)
++      how="NOT a proven crash, and not a missing command. PowerShell's Stop-Process ends a process with -1, which this shell reads as 127, and so does a Windows crash code such as 0xC06D007F: if a script just stopped this run, that is all it is (taskkill /F shows 1 instead)" ;;
+     139) how="a segmentation fault (Windows 0xC0000005)" ;;
+     132|133|134|135|136|138) how="a crash (signal $((rc - 128)))" ;;
+     *) return 0 ;;
+   esac
+   id="${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}"
+-  echo "godot-run: CRASH: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
++  echo "godot-run: $head: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
+   shift
+   line="$(date '+%Y-%m-%d %H:%M:%S')  exit $rc  after $secs s  $what  session $id  in $PWD  args: $*"
+   mkdir -p "$tdir" 2> /dev/null && printf '%s\n' "${line:0:600}" >> "$tdir/crashes.log" 2> /dev/null && echo "godot-run: written down in $(native "$tdir/crashes.log")" >&2
+diff --git a/tools/machine/turnstile-selftest.mjs b/tools/machine/turnstile-selftest.mjs
+index 181458405..abe08b6b3 100644
+--- a/tools/machine/turnstile-selftest.mjs
++++ b/tools/machine/turnstile-selftest.mjs
+@@ -132,7 +132,7 @@ try {
+       const ok = ran1(1, script);
+       check(`${way}: an ordinary failure is not called a crash`, ok.status === 1 && !/CRASH/.test(ok.stderr), `${ok.status} ${ok.stderr}`);
+     }
+-    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is a crash, not a missing command', r.status === 127 && /CRASH.*0xC06D007F.*not a missing command/.test(r.stderr), r.stderr); }
++    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is said as a stop from outside or a crash, never as a proven crash', r.status === 127 && /STOPPED OR CRASHED.*NOT a proven crash.*Stop-Process.*0xC06D007F/.test(r.stderr), r.stderr); }
+     const onCi = ran1(139, false, { CI: 'true' });
+     check('on CI the engine replaces the shell and nothing is added', onCi.status === 139 && !/CRASH/.test(onCi.stderr), `${onCi.status} ${onCi.stderr}`);
+     const log = recentCrashes(join(dir, 'qc'));
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+index 88cf44561..8dc40d4d4 100644
+--- a/tools/machine/turnstile.mjs
++++ b/tools/machine/turnstile.mjs
+@@ -178,7 +178,7 @@ function main(argv) {
+     for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
+     if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it' : ''})`);
+     const crashed = recentCrashes(d);
+-    if (crashed.length) console.log(['crashes in the past day (newest last):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
++    if (crashed.length) console.log(['crashes in the past day (newest last; exit 127 may only be a stop from outside):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
+     return 0;
+   }
+   if (argv[0] === 'first') {

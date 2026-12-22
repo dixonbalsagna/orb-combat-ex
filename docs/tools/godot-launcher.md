@@ -64,7 +64,7 @@ A Windows crash box (0xC06D007F) reached Orb's screen and no log could be matche
 
     godot-run: CRASH: the engine ended with exit 139 after 81 s: a segmentation fault (Windows 0xC0000005). The run: flash_worst.gd, session 60bff52c-...
 
-and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 from an engine that is there is a crash, not a missing command**: the shell cannot hold a status such as 0xC06D007F. A crash is not retried and the exit code is unchanged. Node tools that start the engine themselves are given the full Windows code, but are not in this log.
+and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, session, folder, arguments). `--status` shows the past day's. **Exit 127 is not proof of a crash** (2026-12-22). Windows gives a process stopped by PowerShell's `Stop-Process` the code -1, and Git Bash reads that as 127, the same as a crash code it cannot hold. All 13 first entries in the log were runs a session had stopped itself. The launcher says `STOPPED OR CRASHED` for 127. To stop a run so that it does not look like this, use `taskkill /PID <pid> /F` (shows 1) or stop the task that started it.
 
 **The box.** Windows shows none when the process has `SEM_FAILCRITICALERRORS` and `SEM_NOGPFAULTERRORBOX` set, and a child inherits them. Measured on 2026-12-21:
 

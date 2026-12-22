@@ -204,6 +204,11 @@ for a in "$@"; do
   esac
 done
 
+# Engine arguments after a LEADING "--" go to the game, and the engine never sees them (2026-12-22: an import written "-- --headless --path . --editor --quit" ran the game instead, and did not end).
+if [ -z "$program" ] && [ "${1:-}" = "--" ]; then
+  for a in "$@"; do case "$a" in --path|--editor|--import|--script|--quit|--export-release|--export-debug) refuse "$a is after a leading --, so it goes to the game and not to the engine: drop that --" ;; esac; done
+fi
+
 # A --script that is not a SceneTree or MainLoop makes the engine put up a MESSAGE BOX, even headless (main.cpp), and the run sits behind it until its time limit (2026-12-21: Orb saw one). It is refused here,
 # before the engine starts. Only what the file itself shows is refused: no "extends" line, or a built-in class that is not a main loop. A class name of the project's own, a file that is not there (the
 # engine says so without a box) and a --check-only run (it only compiles) go to the engine.
@@ -264,17 +269,18 @@ tree_of() {
 # in a shell: 139 segmentation fault, 132/134/136 illegal instruction, abort, arithmetic (133, 135, 138 likewise), and on Windows 127, which is NOT a missing command when the engine is there: the shell
 # cannot hold a status such as 0xC06D007F, 0xC0000409 or 0xC0000374 and says 127. Not on CI, where the job's log has the exit code already.
 crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
-  local rc="$1" secs="$2" how id line
+  local rc="$1" secs="$2" how id line head=CRASH
   shift 2
   [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || return 0
   case "$rc" in
-    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; how="a crash whose Windows code this shell cannot hold (such as 0xC06D007F), not a missing command" ;;
+    127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; head="STOPPED OR CRASHED"   # Stop-Process ends a process with -1, which reads 127 too (2026-12-22: 13 "crashes" were stops)
+      how="NOT a proven crash, and not a missing command. PowerShell's Stop-Process ends a process with -1, which this shell reads as 127, and so does a Windows crash code such as 0xC06D007F: if a script just stopped this run, that is all it is (taskkill /F shows 1 instead)" ;;
     139) how="a segmentation fault (Windows 0xC0000005)" ;;
     132|133|134|135|136|138) how="a crash (signal $((rc - 128)))" ;;
     *) return 0 ;;
   esac
   id="${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}"
-  echo "godot-run: CRASH: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
+  echo "godot-run: $head: the engine ended with exit $rc after $secs s: $how. The run: $what, session $id" >&2
   shift
   line="$(date '+%Y-%m-%d %H:%M:%S')  exit $rc  after $secs s  $what  session $id  in $PWD  args: $*"
   mkdir -p "$tdir" 2> /dev/null && printf '%s\n' "${line:0:600}" >> "$tdir/crashes.log" 2> /dev/null && echo "godot-run: written down in $(native "$tdir/crashes.log")" >&2

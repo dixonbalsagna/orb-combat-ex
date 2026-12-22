@@ -178,7 +178,7 @@ function main(argv) {
     for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
     if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it' : ''})`);
     const crashed = recentCrashes(d);
-    if (crashed.length) console.log(['crashes in the past day (newest last):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
+    if (crashed.length) console.log(['crashes in the past day (newest last; exit 127 may only be a stop from outside):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
     return 0;
   }
   if (argv[0] === 'first') {

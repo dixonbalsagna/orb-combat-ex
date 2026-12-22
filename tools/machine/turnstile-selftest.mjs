@@ -132,7 +132,7 @@ try {
       const ok = ran1(1, script);
       check(`${way}: an ordinary failure is not called a crash`, ok.status === 1 && !/CRASH/.test(ok.stderr), `${ok.status} ${ok.stderr}`);
     }
-    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is a crash, not a missing command', r.status === 127 && /CRASH.*0xC06D007F.*not a missing command/.test(r.stderr), r.stderr); }
+    if (process.platform === 'win32') { const r = ran1(127, true); check('on Windows, exit 127 from an engine that is there is said as a stop from outside or a crash, never as a proven crash', r.status === 127 && /STOPPED OR CRASHED.*NOT a proven crash.*Stop-Process.*0xC06D007F/.test(r.stderr), r.stderr); }
     const onCi = ran1(139, false, { CI: 'true' });
     check('on CI the engine replaces the shell and nothing is added', onCi.status === 139 && !/CRASH/.test(onCi.stderr), `${onCi.status} ${onCi.stderr}`);
     const log = recentCrashes(join(dir, 'qc'));
