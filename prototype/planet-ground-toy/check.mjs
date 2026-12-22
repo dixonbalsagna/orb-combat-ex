@@ -291,9 +291,14 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 {
   const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
   const S2 = PG.fresh(P, 0); PG.hitSkid(S2, 6600, 3, -30 * BH); const pl2 = PG.skidPlates(S2);
-  ok(pl.every((p) => p.steps === 2 || p.steps === 3), 'a torn plate has a clean top edge: it should be torn in two or three steps');
+  ok(pl.every((p) => p.steps >= 1 && p.steps <= 3 && p.tear > 0.2 && p.tear < 0.8), 'a torn plate has a clean rising edge: it should step down where it tore, in one to three steps');
+  { const sm = R.skid.plateSmall, off = new Set(pl.map((p) => Math.round(12 * p.L / (1 - (1 - sm) * p.a)))); ok(off.size >= 3, 'the torn plates of a throw shrink in an even row: their sizes should vary too (' + off.size + ' sizes)'); }
+  { const rises = new Set(pl.map((p) => Math.round(20 * p.H / p.L))), odd = pl.filter((p) => p.kind !== 'whole').length, tears = new Set(pl.map((p) => Math.round(10 * p.tear)));
+    ok(rises.size >= 3 && tears.size >= 3 && new Set(pl.map((p) => p.steps)).size >= 2, 'the torn plates of a throw are all one shape: they should differ in steepness, in where they tore and in how many steps (' + rises.size + ' steepnesses, ' + tears.size + ' tears)');
+    ok(odd >= 1 && odd <= 2 && pl[0].kind === 'whole', 'a throw should have one or two plates broken in half or leaning on the next, and the first whole (' + odd + ')'); }
   ok(pl.length >= 4 && pl.length === pl2.length && pl.every((p) => p.dir === 1 && p.H > 0) && pl2.every((p) => p.dir === -1), 'the torn plates of a throw do not all rise the way the body went (' + pl.length + ' and ' + pl2.length + ' plates)');
-  ok(pl.every((p, i) => i === 0 || (p.L < pl[i - 1].L && p.x > pl[i - 1].x)) && pl2.every((p, i) => i === 0 || (p.L < pl2[i - 1].L && p.x < pl2[i - 1].x)), 'the torn plates are not big near the touch and small near the stop');
+  { const mean = (a) => a.reduce((s, p) => s + p.L, 0) / a.length, h = Math.floor(pl.length / 2);
+    ok(pl.every((p, i) => i === 0 || p.x > pl[i - 1].x) && pl2.every((p, i) => i === 0 || p.x < pl2[i - 1].x) && mean(pl.slice(0, h)) > 1.25 * mean(pl.slice(-h)) && mean(pl2.slice(0, h)) > 1.25 * mean(pl2.slice(-h)) && pl[0].L > pl[pl.length - 1].L, 'the torn plates are not big near the touch and small near the stop'); }
   ok(PG.hash(S) === h0, 'working out the torn plates changed the ground');
   let wide = 0, ahead = 0; for (let i = 0; i < S.rim.length; i++) if (S.rimHeap[i] && S.rim[i] > 2) { wide++; if ((i + 0.5) * R.cell > 2400 + 30 * BH) ahead++; }
   ok(wide * R.cell > 2 * BH && ahead * R.cell > 1.2 * BH, 'the heap where a throw stops is not marked as a heap, or is no wider than a rim (' + (wide * R.cell / BH).toFixed(1) + ' fighters, ' + (ahead * R.cell / BH).toFixed(1) + ' ahead of the stop)');
@@ -362,6 +367,10 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(seen[11].filter((v) => v >= 1).length >= 4, 'the planet of seed 11 does not show at least four kinds of rock (' + seen[11].slice(3).join(', ') + ' parts in a hundred of folded, worn, old high ground, old sea bed, river and desert beds)');
   console.log('rock from the planet, parts in a hundred of the land (folded, worn, old high ground, old sea bed, river and desert beds): seed 11: ' + seen[11].slice(3).join(', ') + '; seed 23: ' + seen[23].slice(3).join(', '));
   ok(html.includes("'From the planet'") && /From the planet/.test(readme), 'the page or the README does not have the choice of rock from the planet');
+  ok(html.includes('function rockLine(P)') && html.includes("kept for this spot.' + rockLine(S.P)") && html.includes("on a frozen planet.' + rockLine(S.P)"), 'the page does not say the rock and why at each landing');
+  ok(html.includes('onIce ? S.pond[fcol] : PG.surface(S, fx)'), 'the fighter does not stand on the ice of a frozen pool');
+  ok(R.far.trenchDark === true && R.far.trenchLight === 4 && html.includes('if (FR.trenchDark && tr[j] && j % FR.trenchLight) return wallTone(hy - 1, false);') && html.includes('if (L[i].part && away(sx, L[i]) < L[i].R) { tr[j] = 1; break; }'), 'the floor of a throw\'s trench is not drawn darker behind the fighter');
+  ok(html.includes('(!thawedOnly || g.def.cold < 0.5)') && html.includes('pass < (G.river ? 2 : 1) && found < 0'), 'the river button does not look first for a river that runs');
 }
 
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
