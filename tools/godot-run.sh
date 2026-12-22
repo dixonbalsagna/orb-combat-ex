@@ -18,7 +18,8 @@
 #   - a line that shows a script did not compile ("Parse Error:", "Compile Error:", "ERROR: Failed to load script", "... Compilation failed"; at the start of a line, as Godot prints them): the engine is stopped
 #     at once and this script exits 3 after the log's last lines. ORB_RUN_LOGWATCH=0 turns this off.
 #   - the time limit: --time-limit <seconds> (first arguments, with --fresh), else ORB_RUN_TIMEOUT, else 7200 (the longest step measured is 31 minutes). 0 or none: no limit. Exit 124, as `timeout` does.
-# A stop of this script (TERM, INT or HUP: a `timeout` around it, a TaskStop) stops the engine too. Imports, exports, --program and runs with no --script keep the exec path and are not watched.
+# A stop of this script (TERM, INT or HUP: a `timeout` around it, a TaskStop) stops the engine too. Imports, exports, --program and runs with no --script (a scene run) are not watched for compile errors and, with no limit asked for, keep the exec path.
+#   A time limit that is ASKED FOR (--time-limit N, or ORB_RUN_TIMEOUT in the environment) is kept on those runs too, the clock only: until 2026-12-21 it was accepted and silently ignored, and a scene run asked to stop at 360 s ran 1 h 42 min (Rendering). No limit asked for: no clock, as before (the 7200 default is for --script runs only).
 #   ORB_RUN_DATA    the scratch data folder (default: <temp>/orb-run-data/<session id>); kept between runs of a session, so a planet baked once is not baked again. Delete it to start clean.
 #   ORB_GODOT_EXE   the engine (default: GODOT when it is not this script, then the usual 4.7.2 console build on this PC, then `godot` on the PATH)
 # A reused data folder keeps the game's caches, and those are keyed by DATA, NOT CODE: a gate or a shard that must see what the code does now takes a fresh folder (--fresh), or a moved golden can pass.
@@ -207,8 +208,8 @@ fi
 
 # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
 guarded_run() {
-  local lim="$1" g epid wpid fo fe rc hit i awkprog
-  shift
+  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog
+  shift 2
   g="$data/.guard-$$-$RANDOM"
   : > "$g.pid"
   # one filter per stream, each on its own descriptor; on the first compile-failure line it writes that line down and stops the engine (its pid is in the pid file by then)
@@ -224,8 +225,8 @@ guarded_run() {
     }'
   # the engine writes into two pipes this script owns, so that a child the engine leaves behind cannot keep this script waiting
   if mkfifo "$g.o" "$g.e" 2>/dev/null; then
-    awk -v PF="$g.pid" -v HF="$g.hit" -v W="${ORB_RUN_LOGWATCH:-1}" "$awkprog" < "$g.o" & fo=$!
-    awk -v PF="$g.pid" -v HF="$g.hit" -v W="${ORB_RUN_LOGWATCH:-1}" "$awkprog" < "$g.e" >&2 & fe=$!
+    awk -v PF="$g.pid" -v HF="$g.hit" -v W="$watch" "$awkprog" < "$g.o" & fo=$!
+    awk -v PF="$g.pid" -v HF="$g.hit" -v W="$watch" "$awkprog" < "$g.e" >&2 & fe=$!
     "$@" > "$g.o" 2> "$g.e" 0<&0 &
   else
     echo "godot-run: no named pipes here: the run keeps its time limit, but its log is not watched" >&2
@@ -263,9 +264,16 @@ guarded_run() {
   rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.o" "${g:?}.e"
   exit "$rc"
 }
+# the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)
+LIM=0
+limit_secs() { local l="$1"; case "$l" in none|off) l=0 ;; ''|*[!0-9]*) refuse "the time limit is whole seconds, or 0 or none for no limit: $l" ;; esac; LIM="$((10#$l))"; }
 if [ "$scripted" = 1 ] && [ "$exporting" = 0 ] && [ -z "$program" ]; then
-  lim="${limit:-${ORB_RUN_TIMEOUT:-7200}}"
-  case "$lim" in none|off) lim=0 ;; ''|*[!0-9]*) refuse "the time limit is whole seconds, or 0 or none for no limit: $lim" ;; esac
-  guarded_run "$((10#$lim))" "$exe" "$@"
+  limit_secs "${limit:-${ORB_RUN_TIMEOUT:-7200}}"
+  guarded_run "$LIM" "${ORB_RUN_LOGWATCH:-1}" "$exe" "$@"
+fi
+# any other run (a scene run, an import, an export, --program) keeps a limit that was asked for: the clock only, no log watch (2026-12-21)
+if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
+  limit_secs "${limit:-${ORB_RUN_TIMEOUT:-}}"
+  [ "$LIM" -gt 0 ] && guarded_run "$LIM" 0 "$exe" "$@"
 fi
 exec "$exe" "$@"

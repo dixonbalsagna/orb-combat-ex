@@ -86,6 +86,43 @@ else {
     const imp = go(engines.compileShort, ['--path', '.', '--import']);
     check('an import (no --script) is not watched: its own exit code, no stop message', imp.status === 0 && /SHORT DONE/.test(imp.stdout) && !/STOPPED/.test(imp.stderr), `${imp.status} ${imp.stdout}${imp.stderr}`);
 
+    // 4b. a time limit that is asked for is kept on every kind of run (2026-12-21: a scene run asked to stop at 360 s ran 1 h 42 min, because only --script runs were guarded)
+    const SC = ['--path', '.'];
+    const sc = go(engines.silentHang, ['--time-limit', '2', ...SC]);
+    check('a SCENE run (no --script) with --time-limit is stopped at the limit: 124, the reason named, the engine gone', sc.status === 124 && sc.secs < 30 && /STOPPED: the time limit of 2 s/.test(sc.stderr) && !alive('silentHang'), `${sc.status} in ${sc.secs}s ${sc.stderr}`);
+    check('ORB_RUN_TIMEOUT is kept on a scene run too', go(engines.silentHang, SC, { ORB_RUN_TIMEOUT: '2' }).status === 124);
+    check('an import with a limit asked for is stopped by it', go(engines.silentHang, ['--time-limit', '2', '--path', '.', '--import']).status === 124);
+    check('a --program run with a limit asked for is stopped by it', go(engines.good, ['--time-limit', '2', '--program', engines.silentHang]).status === 124);
+    const scw = go(engines.compileShort, ['--time-limit', '60', ...SC]);
+    check('a scene run under a limit is the clock only: the compile lines in its log do not stop it, its own exit comes back', scw.status === 0 && /SHORT DONE/.test(scw.stdout) && !/STOPPED/.test(scw.stderr), `${scw.status} ${scw.stdout}${scw.stderr}`);
+    const scg = go(engines.good, ['--time-limit', '30', ...SC]);
+    check('a scene run that ends inside its limit passes untouched: exit 0, output intact, no stop message', scg.status === 0 && /GOOD RAN/.test(scg.stdout) && !/STOPPED/.test(scg.stderr), `${scg.status} ${scg.stdout}${scg.stderr}`);
+    check('a scene run with no limit asked for has no clock (the 7200 default is for --script runs): a slow run ends as it ends', go(engines.slowGood, SC, { ORB_RUN_TIMEOUT: '' }).status === 0);
+    check('--time-limit 0 on a scene run is no limit', go(engines.slowGood, ['--time-limit', '0', ...SC], { ORB_RUN_TIMEOUT: '1' }).status === 0);
+    check('a limit that is not a number is refused on a scene run too, before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...SC]); return r.status === 2 && /whole seconds/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
+
+    // 4c. the whole tree of a native engine (the console build is a wrapper that starts the real one): a stand-in of three native processes below the launcher, as the pids it writes show
+    const treeJs = join(dir, 'tree-stub.mjs');
+    writeFileSync(treeJs, "import { spawn } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\nconst c = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });\nwriteFileSync(process.env.TREE_OUT, JSON.stringify({ parent: process.pid, child: c.pid }));\nsetInterval(() => {}, 1000);\n");
+    const treeEng = engine('treeHang', `exec "${fwd(process.execPath)}" "${fwd(treeJs)}"`);
+    const pids = () => { try { return JSON.parse(readFileSync(join(dir, 'tree.json'), 'utf8')); } catch { return null; } };
+    const up = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+    const goneBy = (pid, ms) => { const t0 = Date.now(); while (up(pid) && Date.now() - t0 < ms) spawnSync(bash, ['-c', 'sleep 0.3']); return !up(pid); };
+    for (const [label, args] of [['a --script run (the limit)', ['--time-limit', '3', ...S]], ['a scene run (the limit)', ['--time-limit', '3', ...SC]]]) {
+      rmSync(join(dir, 'tree.json'), { force: true });
+      go(treeEng, args, { TREE_OUT: fwd(join(dir, 'tree.json')) });
+      const pp = pids();
+      check(`the time limit of ${label} stops the engine AND the process it started`, !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), JSON.stringify(pp));
+      if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
+    }
+    {   // the exec path (nothing asked for): a TERM to the launcher is the stop that a TaskStop or a timeout around it sends
+      rmSync(join(dir, 'tree.json'), { force: true });
+      const r = spawnSync(bash, ['-c', `bash "${launcher}" ${SC.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_GODOT_EXE: treeEng, ORB_RUN_DATA: fwd(join(dir, 'data')), TREE_OUT: fwd(join(dir, 'tree.json')) } });
+      const pp = pids();
+      check('a TERM to the launcher on the exec path (a scene run, no limit) reaches the engine AND the process it started', !!pp && goneBy(pp.parent, 8000) && goneBy(pp.child, 8000), `${r.stdout} ${JSON.stringify(pp)}`);
+      if (pp) for (const k of [pp.parent, pp.child]) { try { process.kill(k, 'SIGKILL'); } catch {} }
+    }
+
     // 5. a stop of the launcher stops the engine
     const stopped = spawnSync(bash, ['-c', `bash "${launcher}" ${S.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: engines.silentHang, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '' } });
     check('a TERM sent to the launcher (a timeout around it, a TaskStop) stops the engine too', /launcher exit 143/.test(stopped.stdout) && !alive('silentHang'), stopped.stdout + stopped.stderr);
