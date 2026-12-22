@@ -1,8 +1,9 @@
 // The side-by-side for switching the plates on: today's planet (left) and the same seed with the plates on (right), from orbit, front and back, and the skyline over one fight's length. Seeds 1 to 4: the first four, not chosen by look.
 //   node research/planet-gen/plates-side.mjs            writes img/plates-side-<seed>.png and img/plates-side.png (all four)
+//   node research/planet-gen/plates-side.mjs all ranges     the same with ranges as chains of peaks (RANGES in gen/game.mjs), to img/plates-ranges*.png
 //   node research/planet-gen/plates-side.mjs numbers    counts the same four seeds (and 5 to 12) instead of drawing
 // Colours are the game's own (data/art/biomes.json: ground, and rock where the game shows rock). On the right, that rock takes Art's colours for its kind (art/concepts/broken-ground/rock-kinds.json). No towns, rivers or clouds on either side.
-import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { planet, FINE } from './gen/game.mjs'; import { rockAt } from './gen/rocks.mjs'; import { Img } from './lib/img.mjs'; import { pickRing, ringPoint } from './lib/render.mjs'; import { B } from './lib/biomes.mjs'; import { R, NC, COL, randUnit, unit3 } from './lib/det.mjs';
+import fs from 'node:fs'; import { fileURLToPath } from 'node:url'; import { planet, FINE, RANGES } from './gen/game.mjs'; import { rockAt } from './gen/rocks.mjs'; import { Img } from './lib/img.mjs'; import { pickRing, ringPoint } from './lib/render.mjs'; import { B } from './lib/biomes.mjs'; import { R, NC, COL, randUnit, unit3 } from './lib/det.mjs';
 const rd = (p) => JSON.parse(fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8')), hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), ART = rd('data/art/biomes.json').biomes, KINDS = rd('art/concepts/broken-ground/rock-kinds.json').kinds.map((k) => [k.light, k.base, k.dark].map(hex));
 const PAL = FINE.map((n) => ({ ground: ART[n].palette.ground.map(hex), rock: ART[n].palette.rock.map(hex) })), F = (n) => FINE.indexOf(n), SEA = F('ocean'), MT = F('mountains'), HI = F('highland'), VO = F('volcanic'), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), SNOW = hex('#dfe3ec'), FIGHT = 15000;
 // lit: -1 in shade to 1 facing the sun. slope: rise over run. Every rule is the game's: the sea's steps by depth (look.gd LAKE_BANDS, LAKE_TONE, WATER), rock by steepness in five hard bands, sooner on high
@@ -24,8 +25,8 @@ const TO_B = FINE.map((n) => ({ ocean: B.SEA, plains: B.GRASSLAND, forest: B.TEM
 // The start: the first of 16 seeded flights that is at least half land with three kinds of country, set down on the land nearest its middle. The same rule both sides (the shape of the game's own).
 const start = (P) => pickRing(P.seed, (x, y, z) => { const r = P.sample(x, y, z); return [r[0], TO_B[r[1]], 0]; }).ring;
 // From the side, a third of the way up the sky, the fight's line across the middle: nothing nearer than the line is drawn, as the game cuts away what stands in front of the fighters. The line is laid out straight, as the match plays it; only the distance curves away.
-function skyline(P, ring, w, h) {
-  const out = new Img(w, h, null), p0 = ringPoint(ring, NC / 2), p1 = ringPoint(ring, NC / 2 + 1), l = unit3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), d = [p0[1] * l[2] - p0[2] * l[1], p0[2] * l[0] - p0[0] * l[2], p0[0] * l[1] - p0[1] * l[0]], f = h / 2 / 0.2679, D = FIGHT * f / w, sun = unit3(-0.6, 0.62, -0.5);
+function skyline(P, ring, w, h, look = null) {
+  const out = new Img(w, h, null), p0 = look ? look[0] : ringPoint(ring, NC / 2), c0 = look ? look[1] : null, p1 = look ? [p0[0] - (p0[1] * c0[2] - p0[2] * c0[1]) * 0.001, p0[1] - (p0[2] * c0[0] - p0[0] * c0[2]) * 0.001, p0[2] - (p0[0] * c0[1] - p0[1] * c0[0]) * 0.001] : ringPoint(ring, NC / 2 + 1), l = unit3(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), d = [p0[1] * l[2] - p0[2] * l[1], p0[2] * l[0] - p0[0] * l[2], p0[0] * l[1] - p0[1] * l[0]], f = h / 2 / 0.2679, D = FIGHT * f / w, sun = unit3(-0.6, 0.62, -0.5);
   const at = (x, z) => { const u = x / R, v = z / R, q = unit3(p0[0] + l[0] * u + d[0] * v, p0[1] + l[1] * u + d[1] * v, p0[2] + l[2] * u + d[2] * v); return [q, P.sample(...q)]; }, line = []; for (let i = -10; i <= 10; i++) line.push(Math.max(0, at(i / 20 * FIGHT, 0)[1][0])); line.sort((a, b) => a - b); const eye = line[10] + 1100, hor = h * 0.7;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) out.set(x, y, mix([84, 146, 208], [204, 224, 236], Math.min(1, y / hor)));
   for (let x = 0; x < w; x++) { let top = h; const X = (x + 0.5 - w / 2) / f; for (let dd = 0; dd < 60000 && top > 0; dd += 14 + dd * 0.0035) {
@@ -34,7 +35,14 @@ function skyline(P, ring, w, h) {
     const face = dd === 0 ? Math.abs(h0(wx + 400, 0) - h0(wx - 400, 0)) / 800 : 0; P.why = why; P.volc = volc; const c = mix(colour(P, r[0], r[1], dd === 0 ? 0 : (lit - 0.55) * 2.4, dd === 0 ? face : Math.hypot(gx, gz)), [186, 208, 224], Math.min(0.72, Math.max(0, (Z - D) / 60000))); for (let y = y1; y < top; y++) out.set(x, y, c); top = y1; } }
   return out;
 }
-const mode = process.argv[2]; if (mode === 'numbers') {
+// Square on to a planet's strongest range: the fight's line runs along the plates' edge, 5,000 units out from the crest on its wider side. The same line for both, found on the planet before the change.
+function facing(P) {
+  let best = 0, p = null; for (let i = 0; i < 12000; i++) { const q = randUnit(81, 9, i), r = P.sample(...q); if (r[0] > 0 && P.why.fold * P.why.land > best) { best = P.why.fold * P.why.land; p = q; } }
+  const e = unit3(-p[2], 0, p[0]), n = [p[1] * e[2] - p[2] * e[1], p[2] * e[0] - p[0] * e[2], p[0] * e[1] - p[1] * e[0]], go = (a, u) => unit3(...p.map((v, i) => v + (e[i] * Math.cos(a) + n[i] * Math.sin(a)) * u / R)), fold = (q) => { P.sample(...q); return P.why.fold; };
+  let dir = 0, most = -1; for (let k = 0; k < 36; k++) { const a = k * Math.PI / 36; let t = 0; for (let u = -7500; u <= 7500; u += 500) t += fold(go(a, u)); if (t > most) { most = t; dir = a; } }
+  let side = [0, 0]; for (let u = 500; u < 6000; u += 500) { side[0] += fold(go(dir + Math.PI / 2, u)); side[1] += fold(go(dir - Math.PI / 2, u)); } const a = side[0] > side[1] ? dir + Math.PI / 2 : dir - Math.PI / 2; return [go(a, 5000), go(a, 0)];
+}
+const mode = process.argv[2], rg = process.argv[3] === 'ranges' ? { ...RANGES, ...JSON.parse(process.argv[4] || '{}') } : null, NAME = rg ? 'plates-ranges' : 'plates-side'; if (mode === 'numbers') {
   // land: share of the planet. dry: desert and savanna, of the land. high: mountains, highland and volcanic, of the land. kinds: kinds of country over 3% of the land. start: sea on the side a fight starts on. empty: sea on the emptiest side (200 tried).
   // then 300 fights' lengths from land: middle relief; flat (under 300 units); wall (over 4,000); lone: of the walls, those where the ground over half the peak's rise is under 2,000 units wide in all; wet: over a third sea; kinds of country.
   const mean = { false: [], true: [] }; console.log('seed          land   dry  high kinds start empty |  relief  flat  wall  lone   wet kinds');
@@ -48,7 +56,9 @@ const mode = process.argv[2]; if (mode === 'numbers') {
   }
   for (const on of [false, true]) show('all', on, mean[on][0].map((_, k) => mean[on].reduce((t, r) => t + r[k], 0) / 12));
   function show(name, on, r) { console.log(name, on ? 'plates' : 'today ', ...r.slice(0, 6).map((v) => v.toFixed(0).padStart(5)), '| ', r[6].toFixed(0).padStart(6), ...r.slice(7, 11).map((v) => v.toFixed(0).padStart(5)), r[11].toFixed(1).padStart(5)); }
+} else if (mode === 'front') {   // before on the left, after on the right, seeds 1 to 4
+  const w = 1000, h = 420, sheet = new Img(2 * w + 24, 4 * (h + 12), [9, 11, 18]); [1, 2, 3, 4].forEach((seed, i) => { const P = planet(seed, true), look = facing(P); sheet.blit(skyline(P, null, w, h, look), 0, i * (h + 12)); sheet.blit(skyline(planet(seed, true, { ...RANGES, ...JSON.parse(process.argv[4] || '{}') }), null, w, h, look), w + 24, i * (h + 12)); }); sheet.save(fileURLToPath(new URL('./img/plates-ranges-front.png', import.meta.url)));
 } else {
-  const G = 500, gap = 24, SH = 420, W = 4 * G + gap, Hh = G + 6 + SH, all = []; for (const seed of (mode || '1,2,3,4').split(',').map(Number)) { const out = new Img(W, Hh, [9, 11, 18]); [false, true].forEach((on, i) => { const P = planet(seed, on), x = i * (2 * G + gap), ring = start(P), t = ringPoint(ring, NC / 2), lon = Math.atan2(t[2], t[0]); out.blit(globe(P, G, lon), x, 0); out.blit(globe(P, G, lon + Math.PI), x + G, 0); out.blit(skyline(P, ring, 2 * G, SH), x, G + 6); }); out.save(fileURLToPath(new URL(`./img/plates-side-${seed}.png`, import.meta.url))); all.push(out.shrink(2)); console.log('seed', seed, 'drawn'); }
-  if (all.length > 1) { const sheet = new Img(W / 2, all.length * (Hh / 2 + 16), [9, 11, 18]); all.forEach((im, i) => sheet.blit(im, 0, i * (Hh / 2 + 16))); sheet.save(fileURLToPath(new URL('./img/plates-side.png', import.meta.url))); }
+  const G = 500, gap = 24, SH = 420, W = 4 * G + gap, Hh = G + 6 + SH, all = []; for (const seed of (mode === 'all' || !mode ? '1,2,3,4' : mode).split(',').map(Number)) { const out = new Img(W, Hh, [9, 11, 18]); [false, true].forEach((on, i) => { const P = planet(seed, on, rg), x = i * (2 * G + gap), ring = start(rg && on ? planet(seed, true) : P), t = ringPoint(ring, NC / 2), lon = Math.atan2(t[2], t[0]); out.blit(globe(P, G, lon), x, 0); out.blit(globe(P, G, lon + Math.PI), x + G, 0); out.blit(skyline(P, ring, 2 * G, SH), x, G + 6); }); out.save(fileURLToPath(new URL(`./img/${NAME}-${seed}.png`, import.meta.url))); all.push(out.shrink(2)); console.log('seed', seed, 'drawn'); }
+  if (all.length > 1) { const sheet = new Img(W / 2, all.length * (Hh / 2 + 16), [9, 11, 18]); all.forEach((im, i) => sheet.blit(im, 0, i * (Hh / 2 + 16))); sheet.save(fileURLToPath(new URL(`./img/${NAME}.png`, import.meta.url))); }
 }

@@ -44,16 +44,18 @@ function carry(ground) {
   for (let r = 0; r < h; r++) for (let k = 0; k < w; k++) adv[r * w + k] = vb[r * w + k] * (1 - 2 * d.blurLon) + vb[r * w + (k - 1 + w) % w] * d.blurLon + vb[r * w + (k + 1) % w] * d.blurLon;
   return (x, y, z) => { const fr = (y + 1) * 0.5 * h - 0.5, r0 = Math.floor(fr), tr = fr - r0, ra = clamp(r0, 0, h - 1), rb = clamp(r0 + 1, 0, h - 1), fk = ((Math.atan2(z, x) / (2 * PI) + 1) % 1) * w - 0.5, k0 = Math.floor(fk), tk = fk - k0, ka = (k0 + w) % w, kb = (k0 + 1) % w; return (adv[ra * w + ka] * (1 - tk) + adv[ra * w + kb] * tk) * (1 - tr) + (adv[rb * w + ka] * (1 - tk) + adv[rb * w + kb] * tk) * tr; };
 }
-export function planet(seed, plates) {
-  const pl = platesOf(seed), S = plates ? makePlates(seed) : null; if (S) S.plainY = true;
-  const cfg = { ...C.planet, mountainAbove: plates ? C.b.mountainAbove : CFG.mountainAbove }, T = C.temp, M = C.moist, F = (n) => FINE.indexOf(n);
+// Ranges as chains of peaks (off in the game; the trial for World's plateb.gd). planet(seed, true, RANGES).
+export const RANGES = { wide: 2.6, short: 0.75, rangeH: 6400, apron: 0.25, crestLo: 0.7, peakScale: 1800, knee: 4000, upCap: 6200, seg: 0.17, pass: 0.35, low: 0.6, stray: 0.4, stream: 4010, mountainAbove: 3200, highlandH: 2300 };
+export function planet(seed, plates, ranges = null) {
+  const pl = platesOf(seed), S = plates ? makePlates(seed) : null; if (S) { S.plainY = true; S.ranges = ranges; }
+  const cfg = { ...C.planet, mountainAbove: plates ? (ranges && ranges.mountainAbove) || C.b.mountainAbove : CFG.mountainAbove }, highland = plates ? (ranges && ranges.highlandH) || C.b.highlandH : C.highland.h, T = C.temp, M = C.moist, F = (n) => FINE.indexOf(n);
   const ground = plates ? (x, y, z) => plateGround(S, x, y, z) : (x, y, z) => { const e = (fbm(x, y, z, CFG.contScale, CFG.contOct, seed) - 0.5) * 2; let h = (e + CFG.seaShift) * CFG.hMul; if (e > CFG.rangeFrom) h += (e - CFG.rangeFrom) * CFG.rangeMul * (CFG.reliefBase + fbm(x, y, z, CFG.reliefScale, CFG.reliefOct, seed + CFG.sRelief)) * L.keep; return shape(pl, seed, x, y, z, h); };
   const wind = carry(ground), P = { seed, plates, ground, S, why: null, volc: 0 };
   const climate = (x, y, z, h) => { const yj = clamp(y + (fbm(x, y, z, T.jitScale, 2, seed + T.jitSeed) - 0.5) * 2 * T.jit, -1, 1), t = T.eq * pow(Math.sqrt(Math.max(0, 1 - yj * yj)), T.pow) - T.lapse * Math.max(h, 0) / T.hScale + (fbm(x, y, z, T.noiseScale, T.noiseOct, seed + T.seed) - 0.5) * 2 * T.noiseAmp; return [t, clamp(M.wBand * wetBand(yj) + M.wAdv * wind(x, y, z) + M.bias + (fbm(x, y, z, M.noiseScale, M.noiseOct, seed + M.seed) - 0.5) * 2 * M.wNoise, 0, 1)]; };
   const plain = (s, x, y, z, h) => {   // climate.gd plain
     if (h < 0) return F('ocean'); const bv = plates && P.volc > PB.volcanic, V = C.volcanic; if (h > cfg.mountainAbove && !bv) return F('mountains'); const [t, m] = climate(x, y, z, h);
     if (bv && t >= C.tempEdges[0] && h >= C.coast.beachH) return F('volcanic'); if (h > cfg.mountainAbove) return F('mountains'); if (!plates && h >= V.hMin && fbm(x, y, z, V.scale, V.oct, seed + V.seed) > V.above) return F('volcanic');
-    if (h >= (plates ? C.b.highlandH : C.highland.h)) return F('highland'); if (h < C.coast.beachH) return F('beach'); if (m >= C.wetland.moistMin && h < C.wetland.hMax && t >= C.wetland.tempMin) return F('wetland');
+    if (h >= highland) return F('highland'); if (h < C.coast.beachH) return F('beach'); if (m >= C.wetland.moistMin && h < C.wetland.hMax && t >= C.wetland.tempMin) return F('wetland');
     return C.table[C.tempEdges.filter((e) => t >= e).length][C.moistEdges.filter((e) => m >= e).length];
   };
   P.sample = (x, y, z) => {   // planet.gd surfAt: base.mjs has it; the climate's own polar lines go in for this one read, and the wobble of the polar edge

@@ -191,6 +191,8 @@ export function makePlates(seed, P = PB) {
 }
 
 function bump(t) { const a = t < 0 ? -t : t; return a >= 1.0 ? 0.0 : ss(1.0 - a); }
+// A mountain's side (rg): pointed at the top, easing out into its foot; level at the very top and at the foot. 1 at t = 0, 0 from |t| = 1.
+function flank(t) { const r = Math.sqrt(t * t + 0.0064) - 0.08; return r >= 1.0 ? 0.0 : (1.0 - r) * (1.0 - r) * (1.0 + 0.5 * r); }
 // More draws from one: a draw has 32 bits, and these read its lower 26 and 20 (multiplying by a power of 2 is exact).
 function frac(v) { return v - Math.floor(v); }
 // Ridged noise built octave by octave: each octave's value noise (fbm of one octave) folded to its own sharp crest
@@ -242,7 +244,7 @@ function strength(pa, cv, hold, j) {
 
 // The ground at p. coarse: fewer octaves (the climate's upwind march). Sets S.volc (0..1) as a side output.
 export function plateGround(S, px, py, pz, coarse = false) {
-  const P = S.P, seed = S.seed, n = P.cells;
+  const P = S.P, seed = S.seed, n = P.cells, rg = S.ranges || null;   // rg: wider, lower ranges (RANGES in game.mjs); null, the default, is World's plateb.gd to the bit
   const wo = coarse ? 1 : P.warpOct;
   const qx0 = px + P.warpAmp * (fbm(px, py, pz, P.warpScale, wo, seed + P.sWarp) - 0.5) * 2.0;
   const qy0 = py + P.warpAmp * (fbm(px, py, pz, P.warpScale, wo, seed + P.sWarp + 17) - 0.5) * 2.0;
@@ -322,7 +324,10 @@ export function plateGround(S, px, py, pz, coarse = false) {
     if (pa[k] < 0) continue;
     const ka = PAIRS[k][0], kb = PAIRS[k][1], kc = PAIRS[k][2], a = pa[k], b = pb[k], c = ids[kc];
     const x = (sg[k] + wig) / wr;
-    if (x > 1.2 || x < -1.2) continue;                    // every landform lies within 1.2 of its edge (a rift shoulder
+    let W = 1.0;                                           // rg: a range between two continents reaches W times as far from the edge
+    if (rg) W = 1.0 + (rg.wide - 1.0) * ss(0.5 + (noise + S.bias[a]) / P.typeW) * ss(0.5 + (noise + S.bias[b]) / P.typeW);
+    const xw = x / W;
+    if (xw > 1.2 || xw < -1.2) continue;                    // every landform lies within 1.2 of its edge (a rift shoulder
                                                            // reaches 0.8 past its offset valley)
     let g;
     if (coarse || S.plate[c] === S.plate[a] || S.plate[c] === S.plate[b]) {
@@ -347,12 +352,12 @@ export function plateGround(S, px, py, pz, coarse = false) {
       const o1 = strength(pa, cv, hold, (k + 1) % 3), o2 = strength(pa, cv, hold, (k + 2) % 3);
       const weak = ss(0.5 + ((o1 < o2 ? o1 : o2) - strength(pa, cv, hold, k)) / P.domW);
       if (along < 0.0) along = coarse ? 0.5 : fbm(px, py, pz, P.alongScale, P.alongOct, seed + P.sWidth + 5);
-      const reach = P.capThrough + (P.capShort - P.capThrough) * weak + (along - 0.5) * 2.0 * P.capJit - P.capRound * wr * x * x;
+      const reach = P.capThrough + (P.capShort - P.capThrough) * weak + (along - 0.5) * 2.0 * P.capJit - P.capRound * wr * W * xw * xw;
       g = ss((s + reach) / P.capW);
     }
     const gate = (1.0 - hold[kc] * (1.0 - g)) * hold[ka] * hold[kb];   // as the rival ties with the fourth, either form is 1
     if (gate <= 0.0) continue;
-    gsum += gate * bump(x / 1.1);
+    gsum += gate * bump(xw / 1.1);
     // each side's type as a weight (1: continental), so a landform blends into the next where the crust changes
     const tA = ss(0.5 + (noise + S.bias[a]) / P.typeW), tB = ss(0.5 + (noise + S.bias[b]) / P.typeW);
     if (along < 0.0) along = coarse ? 0.5 : fbm(px, py, pz, P.alongScale, P.alongOct, seed + P.sWidth + 5);
@@ -364,8 +369,18 @@ export function plateGround(S, px, py, pz, coarse = false) {
       if (cc > 0.0) {
         // two continents: a foothill apron the full width and a crest belt inside it (the peaks noise, below, cuts the
         // belt into crests and saddles with spurs off them)
-        apr += P.rangeH * kk * cc * P.apron * bump(x);
-        crest += P.rangeH * kk * cc * (1.0 - P.apron) * bump(x / P.coreW);
+        if (!rg) {
+          apr += P.rangeH * kk * cc * P.apron * bump(x);
+          crest += P.rangeH * kk * cc * (1.0 - P.apron) * bump(x / P.coreW);
+        } else {
+          // a chain: one peak to each rg.seg radians along the edge, of its own height and a little off the line, with a pass between each two.
+          // The full width is on the inland side (the plate that is more land), where the foothills lie; the other side is rg.short as wide
+          const t = sAlong(S, a, b, qx, qy, qz) / rg.seg, j = Math.floor(t), r = draw(seed, rg.stream, (a * n + b) * 64 + (j & 63));
+          const u0 = t - j, u = u0 + (r - 0.5) * 1.2 * u0 * (1.0 - u0), hump = flank(2.0 * u - 1.0);   // 0 and level at each pass, 1 at the peak
+          const xs = (x > 0.0) === (S.bias[a] >= S.bias[b]) ? xw : xw / rg.short, top = rg.low + (1.0 - rg.low) * frac(r * 64.0);
+          apr += rg.rangeH * kk * cc * rg.apron * bump(xs);
+          crest += rg.rangeH * kk * cc * (1.0 - rg.apron) * (rg.pass + (top - rg.pass) * hump) * flank(xs - (frac(r * 4096.0) - 0.5) * rg.stray * hump);
+        }
       }
       // ocean under continent (ab: b goes under a; ba: a under b) and ocean-ocean (b under a): the trench on the side
       // that sinks, the arc on the other: a volcanic belt where the crust is land, a submarine ridge with islands at sea
@@ -441,13 +456,14 @@ export function plateGround(S, px, py, pz, coarse = false) {
     }
     if (lift > 0.0 || oldv > 0.0) {
       const peaks = ridged((px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0,
-        P.peakScale, P.peakOct, seed + P.sRelief + 7);   // ridged too, so turned the same way
+        rg ? rg.peakScale : P.peakScale, P.peakOct, seed + P.sRelief + 7);   // ridged too, so turned the same way
       const pk = ss((peaks - P.peakLo) / P.peakW);       // its crest lines, stretched to 0..1
       lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough)
-        + crest * (P.crestLo + (1.0 - P.crestLo) * pk) * (0.6 + 0.8 * rough) + oldv * (P.oldLo + (1.0 - P.oldLo) * pk);
+        + crest * ((rg ? rg.crestLo : P.crestLo) + (1.0 - (rg ? rg.crestLo : P.crestLo)) * pk) * (0.6 + 0.8 * rough) + oldv * (P.oldLo + (1.0 - P.oldLo) * pk);
     }
   }
-  if (lift > P.knee) { const e = lift - P.knee; lift = P.knee + e / (1.0 + e / (P.upCap - P.knee)); }   // eased toward upCap
+  const knee = rg ? rg.knee : P.knee, cap = rg ? rg.upCap : P.upCap;
+  if (lift > knee) { const e = lift - knee; lift = knee + e / (1.0 + e / (cap - knee)); }   // eased toward upCap
   h += lift + hot * (0.75 + 0.5 * rough) - down;
   if (isles > 0.0) {                                       // arc islands, built up from the floor as it ends up (the arc's
     const dd = h < -200.0 ? -h - 100.0 : (h < 0.0 ? h * h / 400.0 : 0.0);   // shallow ridge and the trench included)
@@ -459,6 +475,6 @@ export function plateGround(S, px, py, pz, coarse = false) {
   }
   S.volc = volc > 1.0 ? 1.0 : volc;
   // Why the ground is here: facts this read has already worked out, kept so the rock can follow from them (history.mjs). Each 0 to about 1; crust: 0 at the old shoreline
-  if (!coarse) { const w = S.why || (S.why = {}); w.land = land; w.crust = crust; w.rel = rel; w.fold = (apr + crest) / P.rangeH; w.old = oldv / P.oldH; w.arc = arcW * norm * polar; w.rift = riftW * norm * polarD; w.ridge = ridgeW * norm * polar; w.hot = hot / P.hotH; }
+  if (!coarse) { const w = S.why || (S.why = {}); w.land = land; w.crust = crust; w.rel = rel; w.fold = (apr + crest) / (rg ? rg.rangeH : P.rangeH); w.old = oldv / P.oldH; w.arc = arcW * norm * polar; w.rift = riftW * norm * polarD; w.ridge = ridgeW * norm * polar; w.hot = hot / P.hotH; }
   return h;
 }
