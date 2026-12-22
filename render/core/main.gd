@@ -302,6 +302,8 @@ func _ready() -> void:
 	RenderTileGround.street_dry = RenderLook.TILE_STREET_DRY and not args.has("nostreetdry")   # no street paint under the sea; --nostreetdry, ?nostreetdry=1 as before
 	RenderTileField.wet_deep = RenderLook.WET_DEEP and not args.has("nowetdeep")   # deep water at its own level; --nowetdeep, ?nowetdeep=1 as before
 	RenderTileGround.steady_lens = (RenderLook.STEADY_LENS or args.has("steadylens")) and not args.has("nosteadylens")   # F1 (docs/rendering/crater-quiver.md)
+	if args.has("steadyfill"):   # a bench only: the ground's tile fill does the same work every frame, whatever the frame time (docs/perf/speed-rows-1-2.md)
+		RenderTileField.steady_fill = true
 	RenderTileGround.planet_line = (RenderLook.PLANET_LINE or args.has("planetline")) and not args.has("noplanetline")   # F2
 	RenderTileGround.crack_planet = (RenderLook.CRACK_PLANET or args.has("crackplanet")) and not args.has("nocrackplanet")   # F5
 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
