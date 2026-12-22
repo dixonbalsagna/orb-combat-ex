@@ -433,7 +433,8 @@
       "required": ["enabled", "worth"],
       "properties": {
         "enabled": { "type": "boolean" },
-        "worth": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 3, "maxItems": 3 }
+        "worth": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 3, "maxItems": 3 },
+        "landsOnRelease": { "type": "boolean" }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

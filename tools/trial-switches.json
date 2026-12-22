@@ -458,6 +458,16 @@
       "to": true
     },
     {
+      "id": "pile_charge_lands",
+      "what": "In Pile-On a charged blow lands as you let go, as in a duel, instead of winding up again after the hold.",
+      "owner": "Game Design (rulings 2026-12-22 section 12 (4)); Encounter (docs/director/pending/charge-lands)",
+      "file": "data/fight/horde.json",
+      "path": ["charge", "landsOnRelease"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_charge"]
+    },
+    {
       "id": "pile_beams",
       "what": "In Pile-On RB and the right stick fire your beam: it hits every enemy on its line and never your partner.",
       "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",

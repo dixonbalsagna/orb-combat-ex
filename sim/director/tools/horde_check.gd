@@ -37,7 +37,8 @@ extends SceneTree
 ## one body in one tick (one blow breaks it as the other is pressed: no juggle move yet) are staged first.
 ## T44 (section 5, charge.enabled): off, B is thrown at its press; on, B and the stick's strike are held and thrown at their release, their
 ## level by the ladder (12, 28 and 46 live ticks), the fight's price paid then, the worth by level (6, 9, 12; a tap 6, a quick strike 2.5); a pack
-## blow that lands spoils a hold at no cost; a heavy break launches at plannerShare by level.
+## blow that lands spoils a hold at no cost, and one in a charged blow's wind-up leaves its level with no other blow; with charge.landsOnRelease a
+## charged blow lands a fight's landTicks after the release; a heavy break launches at plannerShare by level.
 ## T45 (section 2's ceiling): a broken body's sends rise only under juggle.ceilingBh above where it broke or last touched the ground; at or over it
 ## a send keeps its speed and goes level, an up strike's too. Staged, and QA's read on two seeded two-seat runs: sends that rise from over it, 0.
 ## T46 (section 5, beams.enabled, with the beam in space): off, the stick's beam is refused in Pile-On; on, its column touches each pack body on
@@ -7397,6 +7398,41 @@ func _t44spoiled(S: SimState, k: int, pack: bool) -> Dictionary:
 	return r
 
 
+## A staged hold as _t44hold's: [ticks from the release to the landing (-1 none), its lunge's flight in ticks (0 a step in), the level it landed at].
+func _t44lands(S: SimState, k: int, how: String, ticks: int) -> Array:
+	_aim(S, k)
+	S.horde.mark[0] = k
+	var A = S.fighters[0]
+	var M = S.fighters[k]
+	A.power = 100.0
+	var let: int = -1
+	var fly: int = 0
+	for t in range(ticks + 80):
+		A.hp = A.maxhp
+		A.ki = 100.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 1000
+		var i := SimIntent.new()
+		if how == "B":
+			i.sig = t == 0
+			i.sigHeld = t < ticks
+		else:
+			i.rsStart = t == 0
+			i.rsHeld = t < ticks
+			i.rsRelease = t == ticks
+			i.rsDir = SimStrikeRead.RIGHT
+		SimCore.step(S, [i, null, null, null, null])
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_charge" and String(e.text) == "release":
+				let = S.tick
+				fly = A.hd.at - A.hd.t if A.hd.t > let else 0
+			elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land":
+				return [S.tick - let, fly, int(e.stage)]
+		S.out.fx.clear()
+		S.out.feed.clear()
+	return [-1, fly, -1]
+
+
 func _t44() -> void:
 	print("-- T44: charged strikes in Pile-On (rulings-2026-12-20 section 5)")
 	var lv: Array = DirStick.cfg().levels
@@ -7455,6 +7491,28 @@ func _t44() -> void:
 		ok(bool(tap.released) and bool(tap.stopped) and not bool(tap.landed) and int(tap.level) == 0 and absf(float(tap.spent) - float(tap.want)) < 0.01,
 			"T44 %s in a charged blow's wind-up (let go %s, stopped %s, nothing landed %s), then a tap of X: it spends %.1f (a light's %.1f) and lands as no charge (level %d, 0)" % [how, str(tap.released), str(tap.stopped), str(not tap.landed), float(tap.spent), float(tap.want), int(tap.level)])
 		SimCore.dispose(S)
+	# the hold is the wind-up (landsOnRelease): from the release to the landing, in reach and lunging, each level, against the switch off
+	var land: int = int(DirBrawl.cfg().heavy.charge.landTicks)
+	var cdat: Dictionary = SimHorde.data().charge
+	var keep: bool = bool(cdat.get("landsOnRelease", false))
+	var lines: Array = []
+	var good3: bool = true
+	for row in [["B", 1, 0, 1.0], ["B", 14, 1, 1.0], ["B", 30, 2, 1.0], ["B", 50, 3, 1.0], ["stick", 30, 2, 1.0], ["B", 1, 0, 8.0], ["B", 30, 2, 8.0], ["stick", 30, 2, 8.0]]:
+		var got2: Array = []
+		for v in [false, true]:
+			cdat["landsOnRelease"] = v
+			S = _stage([[float(row[3]), 0.0, 2]], 1.0, false, {})
+			S.fighters[k].hd.worth = 500.0
+			got2.append(_t44lands(S, k, String(row[0]), int(row[1])))
+			SimCore.dispose(S)
+		var was2: int = got2[0][0]
+		var now2: int = got2[1][0]
+		var fly: int = got2[1][1]   # the lunge's flight, 0 for a step in
+		var fine: bool = was2 > 0 and got2[0][2] == row[2] and got2[1][2] == row[2] and (now2 == was2 if int(row[2]) == 0 else (now2 == land + fly and now2 < was2 and (fly > 0) == (float(row[3]) > 2.0)))
+		good3 = good3 and fine
+		lines.append("%s level %d at %.0f bh: %d ticks, %d with it%s" % [row[0], int(row[2]), float(row[3]), was2, now2, "" if fine else " <- off"])
+	cdat["landsOnRelease"] = keep
+	ok(good3, "T44 landsOnRelease: a charged blow from level 1 lands %d ticks after the release, a lunge's flight on top, and a tap as ever: %s" % [land, "; ".join(lines)])
 	# a heavy break launches at plannerShare by level (juggle on)
 	var ps: Dictionary = SimHorde.data().juggle.plannerShare
 	var shares: Array = []

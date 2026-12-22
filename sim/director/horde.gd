@@ -639,6 +639,14 @@ static func _chargeTick(S: SimState, A, dt: float) -> void:
 	_chargeRelease(S, A)
 
 
+## Section 12 (4) of rulings-2026-12-22.md: the hold is the wind-up. With charge.landsOnRelease on, the ticks from the release to a charged blow of level 1 or more, as
+## in a fight (interrupts.json brawl.heavy.charge.landTicks), a lunge's flight on top; -1 for any other blow, which keeps its weight's own wind-up.
+static func _chargeLands(A) -> int:
+	if not chargeOn() or not bool(_c().charge.get("landsOnRelease", false)) or _tg(A, T_CL) < 2:
+		return -1
+	return int(DirBrawl.cfg().heavy.charge.landTicks)
+
+
 static var _releasing: bool = false   # _chargeRelease, for one call: the blow being thrown is the charge's, and keeps its level
 
 
@@ -1435,13 +1443,15 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 		_ts(A, T_MID, 0)
 	var M = S.fighters[k]
 	var d: float = DirBands.dist(A, M)
-	var lead: int = _lead(w)
+	var wind: int = _chargeLands(A)
+	var lead: int = _lead(w) if wind < 0 else wind
 	A.hd.t = S.tick   # in reach: the step in at once, following the body, timed to land on the weight's own tick (a circling body moves 560 units in a medium's 12)
 	var gap: int = -1   # a lunge's gap in whole body heights (horde_lunge, below); -1, a step in
 	if d > _offset() * 1.5:
 		var fl: int = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
-		A.hd.t = S.tick + _lungeWind(w)   # the lunge's wind-up, then the flight (_fly)
-		lead = _lungeWind(w) + fl
+		wind = _lungeWind(w) if wind < 0 else wind
+		A.hd.t = S.tick + wind   # the lunge's wind-up, then the flight (_fly)
+		lead = wind + fl
 		gap = int(d / DirBands.BH)
 	A.hd.at = S.tick + lead
 	A.hd.w = w
