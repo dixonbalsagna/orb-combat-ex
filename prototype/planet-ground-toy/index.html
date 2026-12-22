@@ -854,7 +854,7 @@ var PG = (function () {
       { id: 'sea', name: 'Sea floor', base: '#47858c', light: '#74aaa8', dark: '#2c5860', says: 'round pillows packed together', beds: [[1, 90, 130]], hard: 1, lean: 0.02, waves: [8, 900, 3, 260], block: 1.2, pattern: 'pillow', flat: true },
       { id: 'lava', name: 'Lava field', base: '#38312e', light: '#5a4c45', dark: '#1f1a19', accent: '#e2662b', says: 'thin wavy flows with a few glowing cracks', beds: [[1, 12, 22]], hard: 0.8, lean: 0.03, waves: [10, 30, 4, 11], block: 1, pattern: 'glow', plainMark: true },
       { id: 'rift', name: 'Rift', base: '#5e3552', light: '#7c4d6c', dark: '#3c2036', accent: '#a95f4a', says: 'upright columns, and one red band of ash', beds: [[0.85, 90, 140], [0.15, 14, 20]], hard: 0.9, lean: 0.02, waves: [6, 700, 2, 200], block: 0.3, pattern: 'column' },
-      { id: 'folded', name: 'Folded range', base: '#546199', light: '#97a3cc', dark: '#343c68', says: 'beds bent into waves', beds: [[1, 24, 38]], hard: 0.8, lean: 0.04, waves: [70, 95, 22, 37], block: 1.4, pattern: 'stripe' },
+      { id: 'folded', name: 'Folded range', base: '#546199', light: '#97a3cc', dark: '#343c68', says: 'beds bent into waves', beds: [[1, 24, 38]], hard: 0.8, lean: 0.04, waves: [70, 95, 22, 37], block: 1.4, pattern: 'stripe', stand: true },
       { id: 'worn', name: 'Worn range', base: '#a8834c', light: '#cfaa6c', dark: '#6e5330', says: 'thin sheets all leaning the same way', beds: [[1, 12, 20]], hard: 0.7, lean: 0.45, leanSame: true, waves: [4, 500, 1, 150], block: 1.6, pattern: 'stripe' },
       { id: 'old', name: 'Old high ground', base: '#d0a39d', light: '#f1d9d2', dark: '#7d5a5a', says: 'no beds at all, only huge blocks', beds: [[1, 260, 400]], hard: 1, lean: 0, waves: [0, 900, 0, 200], block: 0.6, pattern: 'speck', flat: true },
       { id: 'bed', name: 'Old sea bed', base: '#e9e4bd', light: '#f6f2d6', dark: '#a49d77', says: 'flat beds stepping down like stairs', beds: [[0.6, 14, 22], [0.4, 30, 46]], hard: 1, lean: 0.01, waves: [3, 1200, 1, 300], block: 6, pattern: 'stripe' },
@@ -1159,6 +1159,25 @@ var PG = (function () {
     }
     return out;
   }
+  // Slabs standing round the rim of a hole, where the kind of rock stands them (the folded range: its beds were already on edge). One for about every 20 degrees round the lip,
+  // leaning outward, none where another blow has cut, none in front of the cut. Loose pieces worked out from the blows each time; they change no ground.
+  function rimSlabs(S) {
+    var P = S.P, K = P.K, out = [], L = S.sorted, c = RULES.cell, i, j, t;
+    if (!K.rock || !K.rock.stand || P.kind !== 'rock') return out;      // on bare rock only: under soil, sand or a street the hole's rim is not rock
+    settle(S);
+    for (i = 0; i < L.length; i++) {
+      var b = L[i]; if (!b.D || b.part) continue;
+      var ci = clamp(Math.round(b.x / c - 0.5), 0, S.h.length - 1); if (P.h0[ci] - S.h[ci] < 0.25 * b.D) continue;      // a blow the rock shrugged off stands nothing up
+      for (t = 0; t <= 6; t++) {
+        var id = hash3(P.seed, Math.round(b.x * 8), b.b * 31 + t), th = (t + 0.15 + 0.7 * (id % 1000) / 1000) * 0.4488, q = 1.04 + 0.16 * ((id >>> 10) % 1000) / 1000;
+        var px = b.x + Math.cos(th) * b.R * q, py = Math.max(0, Math.sin(th)) * b.R * q, gone = px < 0 || px >= P.W;
+        for (j = 0; j < L.length && !gone; j++) if (j !== i && L[j].D && Math.sqrt((px - L[j].x) * (px - L[j].x) + py * py) < 0.97 * L[j].R) gone = true;
+        if (!gone) out.push({ x: px, back: py, L: RULES.bh * (0.6 + 1.3 * ((id >>> 20) % 1000) / 1000) * clamp(b.R / 600, 0.6, 1.5), lean: Math.cos(th) * (0.25 + 0.3 * ((id >>> 5) % 100) / 100), face: Math.abs(Math.sin(th)), steps: 2 + (id >>> 3) % 2, id: id });      // face: 0 seen on edge, 1 seen flat on; steps: how many breaks its top edge has
+      }
+    }
+    out.sort(function (a, b2) { return b2.back - a.back; });
+    return out;
+  }
   function build(P, log, shape) { var S = fresh(P, shape), i; for (i = 0; i < log.length; i++) { if (log[i].len) hitSkid(S, log[i].x, log[i].b, log[i].len); else hit(S, log[i].x, log[i].b); } settle(S); return S; }
   // Joints that a blow has opened, between xa and xb: the edges of hard blocks still standing near a crater. Each is a line from the bed's top down through the bed.
   function joints(S, xa, xb) {
@@ -1355,7 +1374,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, skidPlates: skidPlates, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1436,6 +1455,22 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       ctx.fillStyle = under; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt); ctx.lineTo(x1, yb); ctx.closePath(); ctx.fill();
       [[0, skin], [0.34, tones[1]], [0.67, tones[2]]].forEach(function (bd, bi) { ctx.fillStyle = bd[1]; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt + th * bd[0]); ctx.lineTo(x1, yt + th); ctx.closePath(); ctx.fill(); void bi; });
       ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt); ctx.lineTo(x1, yb); ctx.closePath(); ctx.stroke();
+    });
+    if (!U.light) PG.rimSlabs(S).forEach(function (sl) {      // slabs standing round the rim, the furthest drawn first; all are behind the cut, so none is in front of the fighter
+      var K = P.K, tilt = PG.RULES.far.tilt, gx = wx(sl.x), gy = wy(PG.surface0(P, sl.x) + sl.back * tilt), Ls = sl.L * ppu, tw = Math.max(4, Ls * (0.26 + 0.55 * sl.face)), tn = [K.rock.light, K.rock.base, K.rock.dark], bi;
+      if (gx < -Ls || gx > W + Ls) return;
+      ctx.save(); ctx.translate(gx, gy); ctx.rotate(sl.lean);
+      // a broken top edge, in two or three steps: the slab was torn off, not sawn
+      var st = sl.steps, k, ux, drop = 0, pts = [[-tw / 2, 0], [-tw / 2, -Ls * (0.8 + 0.2 * ((sl.id >>> 7) % 100) / 100)]];
+      for (k = 1; k <= st; k++) { ux = -tw / 2 + tw * k / (st + 1) + tw * 0.12 * (((sl.id >>> (k * 4)) % 100) / 100 - 0.5); drop = Ls * (0.8 + 0.2 * ((sl.id >>> (k * 5 + 2)) % 100) / 100); if (k === 1 + (sl.id & 1)) drop = Ls; pts.push([ux, pts[pts.length - 1][1]]); pts.push([ux, -drop]); }
+      pts.push([tw / 2, pts[pts.length - 1][1]]); pts.push([tw / 2, 0]);
+      ctx.beginPath(); pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+      ctx.save(); ctx.clip();
+      if (sl.face > 0.55) { ctx.fillStyle = tn[1]; ctx.fillRect(-tw / 2, -Ls, tw, Ls); ctx.fillStyle = tn[2]; ctx.fillRect(sl.lean > 0 ? -tw / 2 : tw / 2 - tw * 0.22, -Ls, tw * 0.22, Ls); ctx.fillStyle = tn[0]; ctx.fillRect(-tw / 2, -Ls, tw * 0.3, Ls); }
+      else for (bi = 0; bi < 3; bi++) { ctx.fillStyle = tn[(bi + (sl.id & 1)) % 3]; ctx.fillRect(-tw / 2 + bi * tw / 3, -Ls, tw / 3 + 0.5, Ls); }
+      ctx.restore();
+      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
+      ctx.restore();
     });
     S.pieces.forEach(function (p) {      // loose slabs lie on the ground as it stands; they are pieces, not ground
       if (U.light && p.id % 2) return;
@@ -1617,7 +1652,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'On the far wall a floor is lit and a face is a little darker; thrown-up ground at a rim keeps its own colour so the beds under it run straight; small rubble lies at the foot of some rock and ice faces.',
     'What you stand on is the cut: the ground sliced along the line of the fight, drawn below your feet as before. Behind you is the far wall: the back half of every hole, worked out by the same rule row by row going away from you, with the eye a little above the feet. So ledges step back, the far wall shows the same beds as the cut, water lies level to the far side, and the far rim stands against the land behind. Nothing is drawn in front of the fighter.',
     'A thrown body that lands shallow leaves a trench (Game Design\'s sizes): an open scoop twice as wide where it touched, a trench that narrows to two thirds and shallows as the body slows, raised edges along both sides, and a heap half as high as the trench is deep where it stopped. It is one record, made of the round cuts the toy already has laid in a row, so every rule above still holds. Torn plates stand along its far edge about every four fighters, all rising the way the body went, big near the touch and small near the stop; they are loose pieces, worked out from the record. The heap is wider than a crater\'s rim, comes in three folds, and has its own look so it does not match the rock: soil with turf on its crest where there is soil, and loose, darker and without stripes on bare rock. Loose pieces pushed along and scrape lines are not built.',
-    'Kind of rock: Art\'s eight kinds, in Art\'s colours, each with the one thing that tells it apart said in this toy\'s terms: ' + G.rocks.map(function (r) { return r.name.toLowerCase() + ', ' + r.says; }).join('; ') + '. Only the rock changes: how thick its beds are, how many are hard, how they lean and bend, how long its blocks are, and a painted pattern. The rule that breaks it is the same one. The planet does not choose the rock yet. Not built: old sea bed\'s beds that swell and pinch out, big boulders on old high ground, clinker on lava.',
+    'Kind of rock: Art\'s eight kinds, in Art\'s colours, each with the one thing that tells it apart said in this toy\'s terms: ' + G.rocks.map(function (r) { return r.name.toLowerCase() + ', ' + r.says; }).join('; ') + '. Only the rock changes: how thick its beds are, how many are hard, how they lean and bend, how long its blocks are, and a painted pattern. The rule that breaks it is the same one. The planet does not choose the rock yet. Round a hole in the folded range, slabs stand on edge along the rim and lean outward, because its beds were already bent upright; they are loose pieces, behind the fighter, and another blow over one clears it. Not built: old sea bed\'s beds that swell and pinch out, big boulders on old high ground, clinker on lava.',
     'Nothing is kept for a spot but its list of blows. Dropping to it again makes the ground from that list, so the damage is as you left it.',
     'The numbers for the beds, slabs and cracks are first guesses.'
   ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });

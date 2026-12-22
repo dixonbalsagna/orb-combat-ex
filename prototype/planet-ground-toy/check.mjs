@@ -286,6 +286,18 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(/all rising the way the body went/.test(readme) && html.includes('all rising the way the body went'), 'the page or the README does not describe the torn plates');
 }
 
+// Slabs standing round the rim of a hole in the folded range: there, and on no other rock; leaning outward; none in front of the cut, none inside another hole; they change no ground
+{
+  const P = rockies[3], S = PG.build(P, [{ x: 4500, b: 3 }], 1), h0 = PG.hash(S), sl = PG.rimSlabs(S), rr = PG.radius(P, 3, 1);
+  ok(sl.every((s) => s.steps === 2 || s.steps === 3), 'a standing slab has a clean top edge: it should be broken in two or three steps');
+  ok(sl.length >= 6 && sl.every((s) => s.back >= 0 && s.L > 0), 'no slabs stand round a hole in the folded range, or one stands in front of the cut (' + sl.length + ')');
+  ok(sl.every((s) => Math.abs(s.x - 4500) < 8 || Math.sign(s.lean) === Math.sign(s.x - 4500) || Math.abs(s.lean) < 0.02) && sl.every((s) => Math.hypot(s.x - 4500, s.back) > rr), 'a standing slab leans into its hole, or stands inside it');
+  ok(PG.hash(S) === h0 && [0, 1, 2, 4, 5, 6, 7].every((i) => PG.rimSlabs(PG.build(rockies[i], [{ x: 4500, b: 3 }], 1)).length === 0) && PG.rimSlabs(PG.build(places[0], [{ x: 4500, b: 3 }], 1)).length === 0 && PG.rimSlabs(PG.build(PG.place({ seed: 99991, kind: 'soil', cold: 0.1, wet: 0.5, rock: 3 }), [{ x: 4500, b: 4 }], 0)).length === 0, 'standing slabs changed the ground, or stand on a rock that has none, or round a hole in soil');
+  const S2 = PG.build(P, [{ x: 4500, b: 3 }, { x: 4500 + rr * 1.1, b: 3 }], 1), in2 = PG.rimSlabs(S2).filter((s) => Math.hypot(s.x - 4500, s.back) < rr * 0.97 || Math.hypot(s.x - 4500 - rr * 1.1, s.back) < rr * 0.97);
+  ok(in2.length === 0 && PG.rimSlabs(S2).length > 0, 'a standing slab is left inside another hole (' + in2.length + ')');
+  ok(/stand on edge along the rim/.test(readme) && html.includes('slabs stand on edge along the rim'), 'the page or the README does not describe the standing slabs');
+}
+
 // Art's eight kinds of rock: Art's names and colours; eight different grounds from one blow; beds that never cross; only the rock changes under soil; none under floating ice
 {
   const RK = R.rocks, art = path.join(here, '..', '..', 'art', 'concepts', 'broken-ground', 'rock-kinds.json');
