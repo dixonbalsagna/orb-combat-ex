@@ -44,6 +44,7 @@ var _tier: float = 1.0           # the form tier the staged player is set to
 ## last flash, then toward the house for 6 ticks; rs: the right stick held toward the house; held: B with the left stick toward it all along.
 const MODES: Array = ["held", "still", "late", "rs"]
 var _mix: bool = false
+var _qseed: int = -1            # --q-seed=N: the match seed, so a before and an after start on the same planet
 var _mode: String = "held"
 var _thrown: Dictionary = {"still": 0, "late": 0, "rs": 0, "held": 0}
 var _am: Dictionary = {"holds": 0, "released": 0, "by_level": {}, "sends": {}, "smash_sends": 0}
@@ -72,6 +73,8 @@ func _ready() -> void:
 			_case = a.substr(9)
 		elif a.begins_with("--q-token="):
 			_token = a.substr(10)
+		elif a.begins_with("--q-seed="):
+			_qseed = int(a.substr(9))
 		elif a.begins_with("--q-keys="):
 			_keys_file = a.substr(9)
 	var udir: String = OS.get_user_data_dir()
@@ -222,6 +225,11 @@ func _count_buildings(events: Array) -> void:
 				_am.smash_sends += 1
 			print("Q send tick=%d stick=%d body=%d chosen=%s all=%s" % [int(_main.host.ticks), int(S.tick), int(e.target), str(e.chosen), str(e.text)])
 			_last_release = -999
+		if ty == "cue" and str(e.kind) == "juggle_send":   # a catch in a juggle sends the body again with no launch_plan: its next contact is a new meeting
+			print("Q juggle_send tick=%d body=%d send=%s" % [int(_main.host.ticks), int(e.actor), str(e.text)])
+			for k in _face.keys():
+				if str(k).begins_with("%d:" % int(e.actor)):
+					_face.erase(k)
 		if ty == "launch_plan":
 			var tg: int = int(e.target)
 			for k in _face.keys():
@@ -358,7 +366,7 @@ func _map_step(cat: String) -> void:
 		_map_off += 1
 		_map_run += 1
 		if _map_run == 1:   # why, at the first frame of each stretch (the conditions UiHud._update_globe reads)
-			_map_why = "match_s=%.1f T=%.1f feature=%s feed_empty=%s map_h=%.0f lb=%.2f no_models=%s" % [float(_main.host.S.horde.t) / 60.0, float(_main.host.S.T), str(UiData.feature("planet_map")), str(_ui._pm_sim.is_empty() and not _ui.planet_map_fn.is_valid()), float(_ui.layout.map.size.y), float(_ui._lb), str(_ui.hub.models.is_empty())]
+			_map_why = "match_s=%.1f T=%.1f feature=%s feed_empty=%s map_h=%.0f lb=%.2f no_models=%s" % [(float(_main.host.S.horde.t) / 60.0) if _main.host.S.horde != null else 0.0, float(_main.host.S.T), str(UiData.feature("planet_map")), str(_ui._pm_sim.is_empty() and not _ui.planet_map_fn.is_valid()), float(_ui.layout.map.size.y), float(_ui._lb), str(_ui.hub.models.is_empty())]
 	elif _map_run > 0:
 		print("Q map off frames=%d %s" % [_map_run, _map_why])
 		_map_run = 0
@@ -941,7 +949,15 @@ func _release_line(st: Dictionary, now: int, me, way: float, ha: Dictionary, beh
 	var hs: Array = st.get("houses", [])
 	var tg: int = int(st.get("tgt", -1))
 	var gap: float = SimWrap.sdx(me.x, S.fighters[tg].x) if tg >= 0 else 0.0
-	return "Q release gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
+	var k: int = int(S.horde.mark[0]) if S.hordeOn else -1
+	var up: float = 0.0
+	var tst: String = "-"
+	if tg >= 0:
+		var o = S.fighters[tg]
+		up = (o.y - WorldTerrain.groundY(S, o.x, o.z)) / 75.0
+		tst = String(o.state)
+	var ah: Array = _houses(me.x, way, dx)
+	return "Q release ahead=%s marked=%s tgt_up=%.1f tgt_state=%s gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [",".join(ah.map(func(v): return str(v))) if not ah.is_empty() else "-", str(k >= 0 and k == tg), up, tst, absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
 
 
 ## Staged: every standing house whose near wall is within 15 bh ahead the way the body is, and farther off than the body.
@@ -1170,6 +1186,8 @@ func _start_mode(mode: String, easy: bool) -> bool:
 		if not await _set_pace(_pace_want):
 			return false
 	var old: Array = _mark()
+	if _qseed >= 0:
+		_main.set("_menu_seed", _qseed)
 	var t_press: int = Time.get_ticks_msec()
 	if not await _choose("start"):
 		return false
