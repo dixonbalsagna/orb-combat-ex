@@ -239,7 +239,7 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 
 | Part | What it looks like |
 | :--- | :--- |
-| **Where the body touched** | A clean, open scoop, about twice as wide as the trench and no deeper, hardly any loose stuff |
+| **Where the body touched** | A clean, open scoop, about one and a half times as wide as the trench and no deeper, hardly any loose stuff |
 | **Along the sides** | Raised edges. Splits, slabs and thrown wedges lean **forward and outward, away from the start,** like spray thrown off a skid, a pair about every 4 bh. Never backward |
 | **Along the floor** | Deepest just past the scoop. It narrows and gets shallower as the body slows, from Combat's touch size to its end size. **The last 4 bh on rock, 3 on soil, are only a thin furrow,** where the body rolls. Straight scrape lines run with it |
 | **Loose pieces** | Pushed along, so they are few at the start and get bigger and closer together toward the end |

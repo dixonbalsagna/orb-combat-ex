@@ -86,16 +86,18 @@ The target for the first milestone ([week-plan-2026-12-22.md](../ep/week-plan-20
 
 | Where | Width x depth, body heights |
 | :--- | :--- |
-| Where he touched | 5.1 x 1.6, inside a scoop twice as wide for the first 5 |
+| The biggest you see, just past a scoop about one and a half times as wide | 4.8 x 1.5 |
 | Where the trench ends | 3.0 x 0.9 |
 | The last 4 | a thin furrow, then the heap past it |
+
+**The pictures above and below are a little bigger than that** (5.1 x 1.6, the scoop twice as wide). Take these sizes at the next redraw.
 
 The walls slope, so that no side reaches 45 degrees.
 
 **What tells the direction,** in order of what carries it:
 
 1. **The trench** narrowing and shallowing, then the step up into the furrow where he was only rolling.
-2. **The heap** past the stop, 0.8 high (half the depth at the touch): ground rucked up, rock dragged into it.
+2. **The heap** past the stop, 0.8 high (about half the trench's depth): ground rucked up, rock dragged into it.
 3. **Torn plates** along the far edge, all rising the way he went, biggest round the scoop.
 4. **Grit** still falling behind him: solid chips, long in the way they fly.
 5. **Cracks, clods and fallen plates** painted on the near ground, duller than the fighter.
