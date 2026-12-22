@@ -981,8 +981,14 @@ func _worldDone() -> void:
 		_w0 = null
 
 
+## A row's two matches let go. Each PC's session is closed first: its saved copies of the match point at each other, so nothing else frees
+## them, and without this every session of the run stayed in memory (4.6 GB by the Pile-On rows, 2026-12-22). Then the link lets its host
+## go, since the host's callbacks point back at the link.
 func _close(r: Dictionary) -> void:
 	for l in r.lans:
+		if l.net != null:
+			l.net.close()
+			l.net = null
 		SimCore.dispose(l.gameHost.S)
 
 
