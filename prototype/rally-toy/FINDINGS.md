@@ -87,13 +87,14 @@ Guesses of ours, where the page has no number: the beam's shove (60, 80 and 100 
 
 ## The law since: the seventh and ninth cuts
 
-Added the same night. The toy's page still plays the first law; `lab.mjs --law 7` and `--law 9` play these two on a copy of its sums (tables in `lab-7.txt` and `lab-9.txt`). The eighth cut kept the seventh's rule for what a return earns, so it has no table here.
+Added the same night. `lab.mjs --law 7` plays the seventh cut (cc84adb70) and `--law 9` the ninth (a923f7c7d), on a copy of the toy's sums. The tables are in `lab-7.txt` and `lab-9.txt`. The eighth cut kept the seventh's rule for what a return earns, so it has no table.
 
 **The short answer**
 
 - **The seventh cut, as written, doesn't climb.** One return is hard, then the rally slows down. A late rush doesn't save it.
-- **The ninth cut fixes that.** Every rally climbs and ends at the sixth hit, from 12 to 48 bh apart.
-- **On the ninth cut the late rush no longer matters. Let it leave at once.** Section 4 says Orb needn't be asked in that case, so the timing-or-lag question can come off their homework.
+- **The ninth cut does,** at every distance from 5 to 30 bh, whether the players stand or rush, and the sixth hit ends it.
+- **Let the rush leave at once.** It ends up as fast as leaving late, and the first return comes sooner. There's no question left for Orb here.
+- **3.2 is right.** So is anything from 2.8 to 3.6.
 
 Mediums, players 24 bh apart who press as soon as they see it, any pass from a tap to level 3 (200 serves a row):
 
@@ -106,25 +107,46 @@ Mediums, players 24 bh apart who press as soon as they see it, any pass from a t
 
 **Why the seventh died.** Only a rush was multiplied, and a rush only starts beyond lunge reach, about 18 bh. The first rush leaves the two close together. At the next press the body is only about 7 bh away, so that return is a plain lunge. Combat found the same on paper. Flying faster between hits doesn't cure it, and neither does a shorter lunge. It took three changes at once: always rush at a partner's send, leave late, and send it off low.
 
-**Why late stops mattering.** The bonus now comes from whose send it was, so where the two players meet costs nothing. Leaving late only makes the first return wait: 88 ticks after the pass, against 47. The one thing it buys is slightly evener steps.
+### The ninth cut, near and far
 
-**What else the ninth cut does**
+On open ground, 100 serves a row. "Climbs twice" is strict: the 2nd and 3rd returns are **each** at least 8 in 100 faster than the one before.
 
-- **Slow hands are fine.** At 36 ticks to see and press, all of them still climb at 24 bh, and 80 in 100 do at 12.
-- **Closeness mostly doesn't end a rally; the sixth hit does.** After the first return, hits come 37 to 47 ticks apart. Only slow hands at 8 bh lose it early, after two returns. The 2.5 seconds never end one, because every change of hands restarts them.
+| Body heights apart | 5 | 8 | 12 | 16 | 24 | 30 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Mediums, climbs twice:** they stand and let it come | 37 | 40 | 64 | 77 | 100 | 76 |
+| they rush, leaving at once | 49 | 67 | 75 | 80 | 83 | 85 |
+| they rush, leaving late | 49 | 67 | 75 | 80 | 92 | 100 |
+| **Lights, climbs twice:** they stand | 21 | 35 | 53 | 68 | 90 | 74 |
+| they rush, leaving at once | 33 | 44 | 48 | 63 | 67 | 71 |
+| they rush, leaving late | 33 | 44 | 48 | 63 | 81 | 99 |
+| **Returns a quarter slower than the last,** in 100 | 0 | 0 to 1 | 0 | 0 | 0 | 0 |
+| **Ticks until it's on your partner,** after the 1st, 2nd and 3rd return (mediums, at once) | 22, 16, 24 | 23, 21, 23 | 25, 26, 27 | 28, 28, 31 | 30, 28, 34 | 32, 29, 34 |
+
+- **The duds are gone.** The 395s after a 2,500 came from giving a body hit from behind none of its speed. Reading the kept speed against the line of the send cures it.
+- **A low score up close isn't a dead rally.** All of them still reach four returns, and mediums still go 1,379, 1,834, 2,029, 2,210 at 8 bh. The first step is so big that the next one is often under 8 in 100. Lights climb clearly once and then creep.
+- **Nothing arrives too fast to answer, but close up you hit it on its way past.** Seeing it and pressing takes about 20 ticks and the swing 13 more. At 16 bh or less the body has reached you by then. It can still be hit: the last press that works is typically 41 ticks after the send or later, at every distance. It just means turning it round rather than meeting it.
+- **Slow hands are fine.** At 36 ticks to see and press, 81 in 100 climb twice at 8 bh and 95 at 12, better than quick hands.
+- **Standing 30 bh apart, one rally in four never starts,** because a tap doesn't carry that far.
+
+**Why late stops mattering.** The bonus comes from whose send it was, so where the two players meet costs nothing. Up to 16 bh there's no rush at all. Beyond that, late splits the same climb into evener steps, which is all the 92 and the 100 above say: by the fourth return both are within 3 in 100 of each other. And it makes the first return wait, 88 ticks after the pass against 47.
+
+**The number.** Mediums, climbs twice at 8, 12 and 24 bh: 52, 54 and 66 at 2 times; 67, 75 and 83 at 3.2; 70, 84 and 93 at 3.6. At 4 the fourth return sits at the cap, and at 5 the second does.
+
+**What else it does**
+
+- **The sixth hit ends a rally.** The 2.5 seconds never do, because every change of hands restarts them.
 - **It climbs without sitting at the cap.** Mediums reach about 2,330 at the sixth return, lights 1,765. Heavies sit at 2,500 from the third.
-- **3.2 is a good number.** From 2.5 to 4 it climbs well. At 2 it tops out near 1,460, and at 5 it's at the cap by the second return.
-- **No duds.** At most 3 timed rallies in 100 have a return a quarter slower than the one before, unless slow hands stand close (21 in 100 at 12 bh, 36 at 8).
 - **C3 without C1 is a level rally:** every medium return leaves at 963. The keep is what makes it climb, as the page says.
 
-**For Game Design to look at**
+### For Game Design to look at
 
-1. **Mashing now works.** Two players tapping three times a second and looking at nothing get 1,433, 1,798, 2,004 and 2,143, and about three rallies in four still climb. On the first law a masher fell back to 395. That may be welcome in co-op, but it's no longer true that timing is what pays. One masher with a good partner is ragged: 92 in 100 stumble.
+1. **Mashing now works.** Two players tapping three times a second and looking at nothing get 1,433, 1,798, 2,004 and 2,143, and about 7 rallies in 10 still climb. On the first law a masher fell back to 395. That may be welcome in co-op, but it's no longer true that timing is what pays. One masher with a good partner is ragged: 92 in 100 have a return a quarter slower than the last.
 2. **A heavy return can't happen in the game today.** A charged right-stick strike is thrown as a heavy (`horde.gd:661`), and any heavy on a body in the air is a slam (`horde.gd:724`). So the Heavies row needs a rule change, or should go.
-3. **The drop and lift is nearly gone.** An up strike is today's again, so it lifts a spiked body 10 bh, not 79. Camera can stop worrying about it.
-4. **A hit out of a tackle stops the pair dead.** Carried at 1,750, thrown at 278. The page doesn't say what a throw keeps.
-5. **The far side needs a body already on its way.** From rest, even a stage 3 beam leaves it stuck in a low tower. Already flying that way at 800, stage 2 puts it through and the partner hits it back at 1,630. The ram works with a stage 1 or a stage 2 beam.
+3. **The ram survives. The far side needs a body already on its way.** A partner's stage 1 or stage 2 beam drives a tackled pair through a low tower. But a body at rest sticks in it even with a stage 3 beam. Already flying that way at 800, stage 2 puts it through, and the partner hits it back at 1,630.
+4. **The drop and lift is nearly gone.** An up strike is today's again, so it lifts a spiked body 10 bh, not 79. Camera can stop worrying about it.
+5. **A hit out of a tackle stops the pair dead.** Carried at 1,750, thrown at 278. The page doesn't say what a throw keeps.
+6. **A building close behind a player spoils some rallies.** Fast returns stick in it or come off it. With a low tower 8 bh behind one of them, players 5 bh apart get a quarter-slower return 10 times in 100, against none in the open. Slow hands (36 ticks) at 8 bh lose half their rallies after two returns.
 
 **From the first law, no longer true:** the slider table, the aim problem, the weight, the beam that lets fast bodies slip out, and "mashing loses". The pay-offs that came up by themselves still do, and the tower behaves the same.
 
-**How far to trust it.** Computer players only, as above. They fly home between hits, always answer, and never turn away. The send table fixes the line, so rallies differ only by the pass, the distance and the reaction, and most rows come out near 0 or 100. Read them as "it does" or "it doesn't". The game's speeds are due to change (Part D), and then these need running again: `node prototype/rally-toy/lab.mjs --law 9` takes about a minute.
+**How far to trust it.** Computer players only, as above. They always answer and never turn away. The send table fixes the line, so rallies differ only by the pass, the distance and the reaction, and many rows come out near 0 or 100. The game's speeds are due to change (Part D), and then these need running again: `node prototype/rally-toy/lab.mjs --law 9` takes about two minutes.

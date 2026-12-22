@@ -225,8 +225,8 @@ const jobs = {
     for (const [n, v] of U(PAGE, ALL)) for (const mash of [0, 1, 2]) run(`${n}, ${['nobody', 'one', 'both'][mash]}`, 24, v, { mash });
     if (NEXT) {
       for (const every of [8, 12, 30]) run(`at once, both, every ${every} ticks`, 24, {}, { mash: 2, every });
-      top('9th cut: slow hands, close together (36 ticks from the hit to the press). Mediums, any pass');
-      for (const gap of [8, 12, 16]) run(`at once, ${gap} bh, react 36`, gap, {}, { react: 36 });
+      top('9th cut: slow hands, close together (36 ticks from the hit to the press), on open ground. Mediums, any pass');
+      for (const gap of [8, 12, 16]) run(`at once, ${gap} bh, react 36`, gap, { tower: { ...E.RULES.tower, strength: 0 } }, { react: 36 });
       top('9th cut, before the body keeps any speed (the page\'s piece C3 without C1). Mediums, any pass');
       for (const gap of [12, 18, 24]) run(`at once, ${gap} bh`, gap, { keep: 0 });
     }
@@ -305,19 +305,21 @@ const jobs = {
     }
   },
   close() {   // the ninth cut, near and far, standing and rushing
-    const WHO = [['stand', { stand: true }, {}], ['rush, at once', { patience: 0 }, {}], ['rush, late', { patience: 0 }, { late: 14 }]], m0 = (a) => { const b = a.filter((x) => x > 0); return b.length ? String(med(b)).padStart(4) : '   -'; };
-    console.log('\n9th cut, near and far. stand: they hold their ground, let it come and swing as it reaches them, and never rush. rush: they press as soon as they have seen it and fly home between hits.');
+    const WHO = [['stand', { stand: true }, {}], ['rush, at once', { patience: 0 }, {}], ['rush, late', { patience: 0 }, { late: 14 }]], m0 = (a) => { const b = a.filter((x) => x > 0); return b.length ? String(med(b)).padStart(4) : '   -'; }, OPEN = { tower: { ...E.RULES.tower, strength: 0 } };
+    console.log('\n9th cut, near and far, on open ground (no tower). stand: they hold their ground, let it come and swing as it reaches them, and never rush. rush: they press as soon as they have seen it and fly home between hits.');
     console.log('climbs twice: the 2nd and 3rd returns are each at least 8 in 100 faster than the one before. slower: returns at least a quarter slower than the one before, in 100 returns. gets to them: ticks from the hit until the body is within 3 body heights of a partner who stays put; never: in 100 hits, it does not come that near. last press: the latest one that still hits it.');
     for (const blow of ['medium', 'light']) {
       console.log(`\n${blow}s, any pass\n${'(in 100 serves)'.padEnd(26)}| climbs twice | 4 returns or more | slower | how fast it leaves: launch, then each return     | gets to them, after hits 0 to 3 | never | last press, after hits 0 to 3 | ticks since the last hit, 1 to 4 | top bh`);
       for (const [w, o, v] of WHO) for (const gap of [5, 8, 12, 16, 24, 30]) {
-        const A = batch(at7(gap, { serve: 'any', time: true, ...o, over: { blow, ...v } }), 100), n = A.length, sp = []; for (let k = 0; k <= 6; k++) { const a = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(a.length >= n / 2 ? String(Math.round(med(a))).padStart(5) : '    -'); }
+        const A = batch(at7(gap, { serve: 'any', time: true, ...o, over: { ...OPEN, blow, ...v } }), 100), n = A.length, sp = []; for (let k = 0; k <= 6; k++) { const a = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(a.length >= n / 2 ? String(Math.round(med(a))).padStart(5) : '    -'); }
         const pairs = A.flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)), arr = A.flatMap((x) => x.arrive.slice(0, 4)).filter((x) => x !== undefined), col = (f) => [0, 1, 2, 3].map((k) => m0(A.map((x) => f(x)[k]).filter((x) => x !== undefined))).join('');
         console.log(`${(w + ', ' + gap + ' bh').padEnd(26)}|     ${pc(A.filter((x) => x.builds[1]).length, n)}     |       ${pc(A.filter((x) => x.returns >= 4).length, n)}        |  ${pc(pairs.filter(Boolean).length, pairs.length || 1)}  | ${sp.join(' ')} |        ${col((x) => x.arrive)}         | ${pc(arr.filter((x) => !x).length, arr.length)}  |       ${col((x) => x.last)}        |        ${col((x) => x.gaps)}          | ${med(A.map((x) => x.top)).toFixed(0).padStart(4)}`);
       }
     }
+    console.log('\nthe same with a low tower 8 body heights behind one of them. Mediums, any pass, rushing at once: returns a quarter slower, in 100');
+    for (const gap of [5, 8, 12]) { const p = batch(at7(gap, { serve: 'any', patience: 0 }), 100).flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)); console.log(`  ${gap} bh: ${pc(p.filter(Boolean).length, p.length).trim()}`); }
     console.log(`\nthe number itself: climbs twice / slower / the 4th return's speed, by what a blow counts on a partner's send. Rushing at once, any pass\n${''.padEnd(18)}| ${[2, 2.5, 2.8, 3.2, 3.6, 4, 5].map((m) => ('x' + m).padEnd(16)).join('| ')}`);
-    for (const blow of ['medium', 'light']) for (const gap of [8, 12, 24]) console.log(`${(blow + 's, ' + gap + ' bh').padEnd(18)}| ` + [2, 2.5, 2.8, 3.2, 3.6, 4, 5].map((m) => { const A = batch(at7(gap, { serve: 'any', patience: 0, over: { blow, sent: m } }), 100), p = A.flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)), v = A.map((x) => x.sp[4]).filter(Boolean); return `${pc(A.filter((x) => x.builds[1]).length, 100).trim()} / ${pc(p.filter(Boolean).length, p.length || 1).trim()} / ${v.length ? Math.round(med(v)) : '-'}`.padEnd(16); }).join('| '));
+    for (const blow of ['medium', 'light']) for (const gap of [8, 12, 24]) console.log(`${(blow + 's, ' + gap + ' bh').padEnd(18)}| ` + [2, 2.5, 2.8, 3.2, 3.6, 4, 5].map((m) => { const A = batch(at7(gap, { serve: 'any', patience: 0, over: { ...OPEN, blow, sent: m } }), 100), p = A.flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)), v = A.map((x) => x.sp[4]).filter(Boolean); return `${pc(A.filter((x) => x.builds[1]).length, 100).trim()} / ${pc(p.filter(Boolean).length, p.length || 1).trim()} / ${v.length ? Math.round(med(v)) : '-'}`.padEnd(16); }).join('| '));
   },
   team() {   // three plays nobody wrote, staged on purpose. Each line is what the one law does with them.
     const idle = { x: 0, y: 0 }, tell = (S) => S.chain.map((c) => `${c.who < 0 ? '' : c.who ? 'B ' : 'A '}${c.src} ${Math.round(c.is)}`).join(' > ') + (S.done ? `  [${S.done.how}${S.done.sp ? ' at ' + Math.round(S.done.sp) : ''}]` : '');
@@ -382,6 +384,7 @@ const jobs = {
   }
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (LAW > 1) console.log(`Game Design's ${LAW === 9 ? 'NINTH cut (docs/design/co-op-setups.md at a923f7c7d)' : 'SEVENTH cut (docs/design/co-op-setups.md at cc84adb70), replaced since: the ninth is in lab-9.txt'}.\n`);
   const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs).filter((j) => LAW === 1 && !['climb', 'close'].includes(j) || LAW > 1 && j === 'climb' || LAW === 9 && j === 'close' || (LAW > 1 && ['team', 'chains'].includes(j))) : want;
   for (const j of list) { if (!jobs[j]) { console.log('no such job: ' + j + ' (' + Object.keys(jobs).join(', ') + ')'); process.exit(2); } jobs[j](); }
 }

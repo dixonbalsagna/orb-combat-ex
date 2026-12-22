@@ -37,7 +37,7 @@ ok(colours.length > 20 && colours.every((c) => c.length === 7), 'a colour in the
 ok(!/\bwhite\b|rgba?\(|hsla?\(/i.test(html) && colours.every((c) => lum(c) <= 243), 'the page draws pure white, or a colour this check cannot read');
 ok((html.match(/rect\(0, 0, W, VIEW, /g) || []).length === 1 && html.includes("rect(0, 0, W, VIEW, '#111a2a')"), 'the whole picture is filled more than once, or not in its one fixed colour');
 ok(!/ctx\.(translate|scale|rotate|setTransform|transform|filter)\b|globalCompositeOperation|style\.(background|filter|color)|document\.body\.style|classList/.test(html), 'something shakes, tints or filters the whole picture');
-ok(html.includes('r: 12 + 22 * f }') && /\+\+stars\[i\]\.t > 7/.test(html), 'the burst at a hit is not the small, short one (34 px across its longest arm, 8 ticks)');
+ok(html.includes('r: 12 + 22 * f }') && /\+\+stars\[i\]\.t > 7/.test(html), 'the burst at a hit is not the small, short one (at most 34 px from its middle to its longest tip, 8 ticks)');
 { const d = page.indexOf('function draw()'), a = page.indexOf('the burst at a hit, behind everybody', d), b = page.indexOf('fighter(S.P[0]', d); ok(a > d && b > a, 'the burst is drawn over the fighters, not behind them'); }
 
 // 2. one law: nothing but touch() and gravity moves the body, and nothing in the sums looks at who hit it before or how
@@ -143,6 +143,7 @@ for (const gap of [24, 36]) { const A = rally(7, {}, gap); ok(speed(A, 3) < 0.9 
 { const one = rally(7, { claims: true }), best = rally(7, { claims: true, late: 14, rushRise: 15 });
   ok(speed(one, 3) > 1.2 * speed(one, 1) && share(best, (x) => x.builds[1]) > 0.85 && med(best.map((x) => x.returns)) === 6, 'on the seventh cut, our changes no longer make it climb'); }
 for (const gap of [12, 24, 36]) for (const late of [0, 14]) { const A = rally(9, { late }, gap); ok(share(A, (x) => x.quarter) > 0.95 && share(A, (x) => x.drop) < 0.05 && med(A.map((x) => x.returns)) === 6, 'on the ninth cut a rally ' + gap + ' body heights apart no longer climbs and ends at six, the rush leaving ' + (late ? 'late' : 'at once')); }
+for (const gap of [5, 8, 16]) for (const o of [{ stand: true }, {}]) { const A = rally(9, { tower: { ...R0.tower, strength: 0 } }, gap, o); ok(share(A, (x) => x.returns >= 4) > 0.95 && share(A, (x) => x.drop) < 0.05, 'on the ninth cut, ' + gap + ' body heights apart, players who ' + (o.stand ? 'stand' : 'rush') + ' lose the rally or send a dud'); }
 ok(share(rally(9, {}, 24, { react: 36 }), (x) => x.quarter) > 0.95, 'on the ninth cut slow hands lose the climb');
 ok(share(rally(9, {}, 24, { mash: 2 }), (x) => x.quarter) > 0.5, 'on the ninth cut two mashers no longer get a climbing rally');
 {   // the ninth cut's own touches, in play

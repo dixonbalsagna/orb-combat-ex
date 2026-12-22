@@ -4,25 +4,27 @@ Voice Lines Director, 2026-12-21, on the EP's brief. For Orb's copy, **after** O
 
 **A line is in only if** Orb wrote it, Orb ticked it one by one (the October brawl sheet), or Orb liked it in a warm-up round. A line is held back, even so, if it would say something untrue at its moment, or repeats an idea the same fighter already has.
 
-## The set: 36 lines
+## The set: 39 lines
 
-*O: Orb's own words. B: ticked on the brawl sheet (B* was Claude's draft, the rest Gemini's). W: liked in a warm-up round.*
+*O: Orb's own words. B: ticked on the brawl sheet (B* was Claude's draft, the rest Gemini's). W: liked in a warm-up round. R: picked on the rewrite sheet (Claude's drafts).*
 
-| Moment (its name in the data) | Grist (13) | Loupe (11) | Orza (6) | Bolus (6) |
+| Moment (its name in the data) | Grist (13) | Loupe (11) | Orza (8) | Bolus (7) |
 | :--- | :--- | :--- | :--- | :--- |
 | First blow (`first_blow`) | First hit's mine! Show me what you've got! *B\** | This is the fight you wanted, right? *O* | - | - |
 | Lands a heavy blow (`heavy_landed`) | I didn't mean to hit you that hard... *O* | Still grinning? Get up and try again. *B\** | Hahaha! Look at you bleed—what a gorgeous mess! *B* | Gotcha! My sensors say you're packed with protein! *B* |
 | Takes a heavy blow (`heavy_taken`) | You're really strong! *O* / Ooh, felt that in my back teeth! Nice shot! *B* | You're not holding back, are you? *O* / That's your heavy hitter? Strictly third-rate. *B* / Where was that a minute ago? *W* | Oh, you dirtied the silk? That'll cost you a limb. *B* / We're going to break that hand. *W* | Hey, that's the steel arm! Bite the meaty one! *B* |
-| Perfect block (`guard_caught`) | Try not to rotate your shoulder like that... *O* / Whoa, that one had real weight behind it! *B\** / There it is! I've got your timing dialed in now! *W, Gemini* | I'm not impressed. *O* | All that grunting just to wrinkle our cape? Tragic! *B* | Titanium plating, snack! Though your knuckles look real crunchy... *B* |
+| Perfect block (`guard_caught`) | Try not to rotate your shoulder like that... *O* / Whoa, that one had real weight behind it! *B\** / There it is! I've got your timing dialed in now! *W, Gemini* | I'm not impressed. *O* | All that grunting just to wrinkle our cape? Tragic! *B* / Did you want something? *R* | Titanium plating, snack! Though your knuckles look real crunchy... *B* |
 | Misses (`missed`) | Hey, you're fast! *O* / Clean slip! You read my shoulder, didn't you? *B* | You're agile, I'll give you that. *O* / Quit hopping around like a flea and trade with me! *B* | - | sensor timing needs recalibrating... *O* / Quit dodging! I'm burning more calories than you're worth! *B* |
-| Launches the other man (`launch_given`) | I want to see your new technique... *O* / Don't tell me that's enough to keep you down! *B* / I've been wanting to try that one on you! *W* | Are we here to play games? *O* / I barely touched you. *W* / Don't smile at me like that. *W* | Petition denied! Crawl back if your legs still work! *B* / Get up, we want to do that again! *W* | Gotta tenderize the tough ones! Don't crawl too far, lunch! *B* |
+| Launches the other man (`launch_given`) | I want to see your new technique... *O* / Don't tell me that's enough to keep you down! *B* / I've been wanting to try that one on you! *W* | Are we here to play games? *O* / I barely touched you. *W* / Don't smile at me like that. *W* | Petition denied! Crawl back if your legs still work! *B* / Get up, we want to do that again! *W* / Do that little squeal again! *R* | Gotta tenderize the tough ones! Don't crawl too far, lunch! *B* / Roll over, you missed a side. *R, slams only* |
 | Caught in a long flurry (`flurry_taken`) | Faster! I'm just starting to see your timing! *B* | - | - | - |
 
 **Held back, though ticked:**
 - Loupe, "Stay buried in the rubble where you belong!" It was written for a launch into a skyscraper. The game says it on any launch, over open sea too.
 - Loupe, "You're holding back, aren't you? Hit harder!" It is nearly his "You're not holding back, are you?", and one match could play both.
 
-**Orza and Bolus are thin**, and Bolus's five brawl lines are older than Orb's direction for him tonight. What Orb ticks on the rewrite sheet joins here. If Orb likes the new Bolus, I'd retire "snack" and "lunch" from this set first.
+**"Roll over, you missed a side." waits for a slam.** The launch signal gives the speed and the angle but the picker reads neither, so today it would play on an uppercut too. UI adds a "downward only" rule, or the line stays out. In Pile-On it can use the slam's own signal.
+
+**Orza and Bolus are thin**, and Bolus's five brawl lines are older than Orb's direction for him. On the rewrite sheet, Orb turned down all six lines where he reports on his own machinery and picked the one where he handles food. So "My sensors say you're packed with protein!" and "Titanium plating, snack!" are the first two I'd retire once new lines are picked. Orb ticked them, so they stay until Orb says. What Orb ticks on the second rewrite sheet joins here.
 
 ## What stays silent
 
@@ -91,7 +93,7 @@ Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde
 | **Voice Lines (me)** | The final list: every liked line, its moment and its source. The lint learns the two new source names and the five new moments, with a cleared wave treated as a break |
 | **Narrative** | The data edit in `live_barks.json`: the first set in, the eight silent moments out of `beats` (the schema refuses an empty list) with their lines noted in `excluded_lines`, the five new moments in, and the new rests and chances |
 | **Tools** | The schema: two new `source` names (liked in a warm-up round; Orb's words from one), a "partner" field so a line can be kept for one pair, once-a-wave and hit-count limits on a moment, and the shouts as their own list with their own rests. And a way to have the lines on in Orb's copy and off on main: the data has one `enabled`, and I found no switch that reaches it |
-| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, the shouts, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
+| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, the shouts, a downward-only rule for a launch line, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
 | **Encounter** | A signal for a real pass (your partner sent it and you can reach it), and the count of returns, when the co-op pass is built |
 | **QA** | In the two-player runs it already holds: how often a body goes from one partner to the other, how long shared juggles get, and how often a partner goes down |
 | **EP** | Which copy it goes in |

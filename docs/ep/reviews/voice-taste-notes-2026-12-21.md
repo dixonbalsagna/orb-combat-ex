@@ -17,6 +17,20 @@ Orb marked round 3 the same night (`docs/narrative/voice-lab/warm-up-round-3-key
 
 My reading of what made Orb's two "cool" lines cool ("Get up, we want to do that again!" and "We're going to break that hand."): each says what she is about to do to you, in her own voice, with nothing to decode. I had called the first one too sporting for her. Orb didn't.
 
+### 0b. A second correction: Orb's picks on the round 3 rewrites
+
+Orb then marked the rewrite sheet (`docs/narrative/voice-lab/round-3-rewrites.md`, at its end). I predicted picks in five of the eight pairs and named six likely lines. Orb picked in three pairs, and none of the three was on my list: "Do that little squeal again!", "Did you want something?" and "Roll over, you missed a side." In each pair I had backed the other line. What that teaches, in my own words:
+
+7. **Plain, quick, and it stings.** That is what the three have in common. Each is four to six words, one clause, said straight at the opponent as an order or a question, and each has a small cruelty in it. None needs working out.
+8. **I was judging the wrong thing.** I marked two of those lines down because another fighter could have said them. Orb didn't care. Whether a line could only belong to this fighter is my test, not Orb's. The voice, the face and the moment make it hers. I'll keep it only to split a tie.
+9. **I keep backing the more built line.** My picks were the two-part ones: "We'll stop when you run out of noises.", "We'll tell you when you've hit us.". Orb turned both down and tried the shape themselves ("we'll stop when the squeals stop") before saying "I don't like that one either". A line made of "we'll do this when that" is a construction. When I'm torn between two, the shorter and more spoken one is the better guess.
+10. **The flavour is in one word, not in the sentence.** Section 0 says Orb wants more flavour. Still true, but look at where Orb put it: "little squeal", "a little cage", "drifting to your throat", "more regal, more caustic". One picture word, or one belittling one, inside a plain line. Not a clever sentence.
+11. **Orb hears the lines.** "The meat goes sweet where it bruises." went back for one reason: "I don't like the rhyme". Read every line aloud for rhyme and chime before it goes anywhere.
+12. **For Orza, belittle.** Orb's own suggestion was "if you're lucky, we'll keep you in a little cage". The sting is condescension with a concrete picture, not a flat statement of what she'll do.
+13. **For Bolus, the puzzled or breaking machine is dead.** Four lines in that voice got "nope". The meat-and-fear lines got "close", and Orb kept one phrase, "drifting to your throat", while wanting the rest changed. Nothing of his is there yet.
+
+So the order of tests is now: is it plain, is it quick, does it sting. Then: is there one word in it worth keeping.
+
 ## 1. What I think Orb's taste is
 
 1. **The bar is "passable", not brilliant.** Orb's words: "quips should be pithy, punchy, passable". A line passes when nobody notices it was written. A perfect block is heard about seven times a match. A plain line survives the tenth hearing; a clever one dies on the second. Test every line by imagining it the tenth time.

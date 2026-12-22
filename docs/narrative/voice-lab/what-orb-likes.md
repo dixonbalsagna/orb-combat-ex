@@ -194,3 +194,15 @@ So there are two opposite faults. **A telegram has a word missing. A wordy line 
 **Why did "There you are, I thought I lost you in there!" fail when "I've been wanting to try that one on you!" worked?** Length isn't it: ten words and nine. The good one says something that was true before the hit, that he has been saving this for *you*, so the blow means something. The failed one only reports what the camera is doing, he flew in and found him, and its feeling is relief. Relief wants nothing from the other man. It would suit someone who had lost a friend in a shop. **For the next pile: a line said after a blow should carry something from before it.**
 
 **"How are you still awake?" was "close". One more pass?** No. Let the wording go and keep the idea, his disbelief that the other man is still up, in the next pile. Fixing a line towards a mark is how lines start to sound fixed, and Orb would see the same line twice.
+
+### 9.8 The rewrite sheet, line by line
+
+Orb's marks are at the end of `round-3-rewrites.md`. Three of the twenty versions were "better", three "close". Small numbers, for Orza and Bolus only.
+
+- **The three picks:** "Do that little squeal again!", "Did you want something?", "Roll over, you missed a side." Four to six words, nothing to work out, and each says something to the other fighter as if he were a pet, a servant or a roast.
+- **Making 1A bigger made it worse.** I had replaced "Do that little squeal again!" with "We're going to make you squeal like that again!" so that it said what she was about to do. Orb picked the plain one. "Say what she's about to do" is not a rule for her: she tells you what to do, and assumes you will.
+- **Orza condescends; she doesn't threaten.** Orb: "more regal, more caustic", and "if you're lucky, we'll keep you in a little cage", given as a direction. The opponent is a pet.
+- **Bolus is funny with food in his hands, and not when he reports on himself.** Every line about his alarms, parts, healing or tracking was turned down (none of six). Orb's own sensor line stays, because it is Orb's.
+- **A rhyme inside a line spoils it.**
+- **An idea can be right for another moment.** "We'd forgotten what that feels like!" may suit reaching her final form (Orb). It isn't used on a heavy blow.
+

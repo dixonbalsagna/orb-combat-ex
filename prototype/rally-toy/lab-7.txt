@@ -1,3 +1,5 @@
+Game Design's SEVENTH cut (docs/design/co-op-setups.md at cc84adb70), replaced since: the ninth is in lab-9.txt.
+
 builds: the 2nd and 3rd returns are each at least 4, 8 or 12 in 100 faster than the one before. 4th: the 4th return is at least a quarter faster than the 1st, however it got there. stumbles: some return is a quarter slower than the last.
 the page: in lunge reach (17.8 bh at the press) a press is a lunge, and never multiplies. Ours: 1, a press at a body the partner sent is always the rush. 2, it leaves 14 ticks before the meeting. 3, under the ceiling a rush sends it at 15 degrees, not the table's 42.
 The players press as soon as they have seen it, unless it says so. Any pass: a tap, level 2 or level 3, one third each, the meter anywhere.
