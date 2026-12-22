@@ -6,9 +6,9 @@ The throw's slabs. The picture follows the journey itself: the touch point (`fig
 
 **Status:** off by `data/vfx/skid.json` `enabled` false (off: the hub holds none, nothing is drawn).
 
-Its rows pass. It has been seen in Combat's own throw at tier 3 on grey ground, on World's parked trench (trench-by-force, trench-paths, trench-nose and stay-down): one slide of about 35 body heights with no hop. Flash pass in both modes, and the slabs add nothing to the reading (worst primary 0.5 with and without in Normal, 0 in Reduced). Both patches were run from the patch files in a fresh clone of the current head.
+Its rows pass. It has been seen in Combat's own throw at tier 3, on World's parked trench (trench-by-force, trench-paths, trench-nose and stay-down): on grey volcanic rock as shipped, and on grass with the two-axis place mask that Orb's copy turns on. Flash pass in both modes on both.
 
-Before and after stills at game size, not committed: `.private/vfx/throw/` (`the-touch.png`, `the-burst.png`, `the-slide.png`).
+Before and after stills at game size, not committed: `.private/vfx/throw/` (`the-touch.png`, `the-burst.png`, `the-slide-grey.png`, `the-slide-grass.png`).
 
 ## The one step list, for eye and ear (`render/vfx/skid_steps.gd`, `VfxSkidSteps`)
 
@@ -27,13 +27,15 @@ Pure, no drawing. `var tr := VfxSkidSteps.new()`, `tr.begin(touch_x, family)`, t
 ## What comes up
 
 - **The touch is the biggest burst of the tear** (Accessibility: a player who can't hear sees where the slide began): 14 solid blocks in a fan the way he went, and a wide bank of dust. Size and shape, not brightness. Not on mud or ice.
-- **Each step, behind the line:** one torn plate, three straight pieces with a gap between and teeth along the top, rising the way he went. The surface it came from on top (turf, sand, dim snow; the lit rock of bare high ground), rock with one bed line under it, earth under that in one bank from end to end. Colours from `data/art/biomes.json`.
+- **Each step, behind the line:** one thick block of the ground he slid through, broken up at the trench's far edge: the ground's own top colour turned up toward the camera (the lit rock on bare high ground) over a tall broken face of its darker inside. Two tones, no stripes. The torn top rises the way he went in two steps, and there is a gap between blocks so each reads alone. The broken face goes half a block's height into the ground, because the drawn ground can sit low near a moving body.
+- **Its colours are the drawn ground's.** Near buildings the game draws city or village paving, so the blocks do too. The rule follows Rendering's switch (`data/render/places.json`, `mask2d`): by column as shipped, or along and across the line in Orb's copy. The buildings are bucketed once a match. As shipped, the ground near the fighting line draws as grey paving almost everywhere on the planet the throw scene uses.
 - **Sizes:** 3.6 body heights long and 1.9 tall at the touch, shrinking with the body's speed to a fifth of that where he starts to roll, so nothing is taller than the heap near the stop.
-- **Where it stands:** on the ground as it is at its own depth, just past the trench's half width (read from `sim/world/trench.gd` when it is on, else the groove the game digs today). A later crater under it takes it down.
-- **In front of the line:** a flat plate only, no taller than a tenth of its depth (Camera's rule).
+- **Where it stands:** at its own depth, just past the trench's half width (read from `sim/world/trench.gd` when it is on, else the groove the game digs today). A later crater under it takes it down.
+- **It stands on the ground as drawn.** In Orb's copy the ground beside the line is drawn about a body height over the game's own numbers, and blocks placed by the numbers were buried. The view reads the drawing pane's tile ground (`vfx_layer.gd` hands it the pane; `skid_view.gd` reads `_tiles.field`, read only). If Rendering would rather not have a private field read, a small function on the pane would replace it.
+- **In front of the line:** a flat piece of the top only, no taller than a tenth of its depth (Camera's rule).
 - Every third step a loose lump. While it is fast (`u` 0.15 or more, not on mud or ice), a low bow of dust. Reduced motion halves the dust's size, the touch's included.
 - A skid on the feet raises nothing, and neither does a roll. A hop off a bump does not start the count again. Nothing is placed ahead of the body.
-- Four MultiMeshes, four draw calls, at most 192 pieces.
+- Three MultiMeshes, three draw calls, at most 192 pieces.
 
 ## Apply
 

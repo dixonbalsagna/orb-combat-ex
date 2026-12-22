@@ -2771,3 +2771,297 @@ func _case_mound() -> void:
 			cols += 1
 	print("Q mound result fell=%d alive_now=%d rubble_sum_before=%.1f after=%.1f columns_with_rubble=%d T=%.1f ticks=%d" % [n_fell, S.buildings.filter(func(b): return b.alive).size(), sum0, sum1, cols, float(S.T), int(_main.host.ticks)])
 	await _quit_mid_match()
+
+
+# ------------------------------------------------------------------ second copy rows (walls cut open, lit beams, the map on Auto, the guide beside it)
+
+## Two people in a Versus: player two's row on the setup page is turned to the pad before Start.
+func _versus2() -> bool:
+	if not await _start_mode("versus", false):
+		return false
+	_main.host.hub.slot_device[1] = "pad"   # (the headless tree has no second controller: player two is given pad two, as _give_pad_one does for one)
+	_main.host.hub.slot_pad[1] = 1
+	_main.host.hub.claimed[1] = true
+	var S = _main.host.S
+	print("Q versus seats %s p1_ai=%s p2_ai=%s" % [_seats(), str(S.fighters[0].ai != null), str(S.fighters[1].ai != null)])
+	if S.fighters[0].ai != null or S.fighters[1].ai != null:
+		await _tap(JOY_BUTTON_A, 1)
+		await _frames(120)
+		S = _main.host.S
+		print("Q versus after A on pad two: p1_ai=%s p2_ai=%s" % [str(S.fighters[0].ai != null), str(S.fighters[1].ai != null)])
+	return S.fighters[0].ai == null and S.fighters[1].ai == null
+
+
+## Stands both players at x (staged: written into the match, each frame) for n frames.
+func _pin(x: float, gap: float, n: int) -> void:
+	for i in range(n):
+		var S = _main.host.S
+		for k in range(2):
+			var f = S.fighters[k]
+			f.x = SimWrap.wrap(x + (gap if k == 1 else 0.0))
+			f.y = WorldTerrain.groundY(S, f.x)
+			f.vx = 0.0
+			f.vy = 0.0
+		await get_tree().process_frame
+
+
+func _ghost(bi: int) -> float:
+	return float(_main.pane.planet._stub[bi])
+
+
+## A house stays solid until it hides a body. For houses in front of the fighters' line, on it and behind it: both players stood well aside,
+## then behind the middle of the house, then aside again; the game's own see-through amount for that house is read at the end of each.
+func _case_walls() -> void:
+	if not await _versus2():
+		return _finish(1)
+	await _frames(120)
+	var S = _main.host.S
+	var x0: float = S.fighters[0].x
+	var picks: Dictionary = {"front": [], "line": [], "behind": []}
+	var by_near: Array = S.buildings.filter(func(b): return b.alive and WorldBrunt.isHouse(b))
+	by_near.sort_custom(func(a, b): return absf(SimWrap.sdx(x0, a.x)) < absf(SimWrap.sdx(x0, b.x)))
+	for b in by_near:
+		var zf: float = b.z + b.d * 0.5
+		var zb: float = b.z - b.d * 0.5
+		var k: String = "front" if zb > 40.0 and b.z < 750.0 else ("line" if zb <= 0.0 and zf >= 0.0 else ("behind" if zf < -60.0 else ""))
+		if k != "" and picks[k].size() < 6:
+			picks[k].append(int(b.idx))
+	var tally: Dictionary = {}
+	for k in picks:
+		tally[k] = {"n": 0, "aside_solid": 0, "behind_open": 0, "behind_solid": 0, "after_solid": 0}
+		for bi in picks[k]:
+			var b = S.buildings[bi]
+			var aside: float = b.x + b.w * 0.5 + 900.0
+			await _pin(aside, 60.0, 150)
+			var a: float = _ghost(bi)
+			await _pin(b.x - 20.0, 40.0, 150)
+			var m: float = _ghost(bi)
+			var roof: float = (WorldStructures.baseY(S, b) + WorldStructures.curH(b) - S.fighters[0].y) / 70.0
+			await _pin(aside, 60.0, 150)
+			var z: float = _ghost(bi)
+			var alive: bool = S.buildings[bi].alive
+			print("Q walls %s b=%d z=%.0f depth=%.0f roof_over_feet_units=%.0f standing=%s see_through aside=%.2f behind=%.2f aside_again=%.2f" % [k, bi, b.z, b.d, roof * 70.0, str(alive), a, m, z])
+			if not alive:
+				continue
+			tally[k].n += 1
+			tally[k].aside_solid += 1 if a < 0.05 else 0
+			tally[k].behind_open += 1 if m > 0.9 else 0
+			tally[k].behind_solid += 1 if m < 0.05 else 0
+			tally[k].after_solid += 1 if z < 0.05 else 0
+	print("Q page walls %s" % JSON.stringify(tally))
+	_finish(0)
+
+
+## Two beams that meet stay lit: two players fire at each other. The strength each beam is drawn at is read off the beam view each frame.
+func _case_meet() -> void:
+	if not await _versus2():
+		return _finish(1)
+	await _frames(120)
+	var trials: int = 0
+	var met: int = 0
+	var lit_before: int = 0
+	var dips: int = 0
+	var least: float = 9.0
+	var t0: int = Time.get_ticks_msec()
+	while trials < 14 and met < 6 and Time.get_ticks_msec() - t0 < 240000:
+		if _ended() or not _ready_match():
+			break
+		trials += 1
+		var S = _main.host.S
+		for f in S.fighters:
+			f.ki = f.maxKi if "maxKi" in f else 100.0
+			f.hp = maxf(f.hp, 100.0)
+		var x: float = S.fighters[0].x
+		await _pin(x, 4500.0 if trials % 2 == 1 else 2500.0, 40)
+		var way: float = 1.0 if SimWrap.sdx(S.fighters[0].x, S.fighters[1].x) > 0.0 else -1.0
+		for d in [0, 1]:
+			_press(d, JOY_BUTTON_RIGHT_SHOULDER, true)
+			_axis(d, JOY_AXIS_RIGHT_X, way if d == 0 else -way)
+		var last: Array = [0.0, 0.0]
+		var seen: bool = false
+		var lows: Array = []
+		var before: Array = [0.0, 0.0]
+		var frames: int = 0
+		var held: Array = [0, 0]
+		var pool: Array = [0.0, 0.0]
+		var since: int = 0
+		var at_meet: String = ""
+		var fired: int = 0
+		var charging: Array = [0, 0]
+		# Both held level in the air until the beams are out (staged: beams fired from different heights never cross).
+		var xa: float = S.fighters[0].x
+		var xb: float = S.fighters[1].x
+		var ya: float = maxf(WorldTerrain.groundY(S, xa), WorldTerrain.groundY(S, xb)) + 400.0
+		for i in range(420):
+			if i < 190 and S.game.clash == null:
+				for k in range(2):
+					var g = S.fighters[k]
+					g.x = xa if k == 0 else xb
+					g.y = ya
+					g.vx = 0.0
+					g.vy = 0.0
+			await get_tree().process_frame
+			S = _main.host.S
+			var lit: Dictionary = _main.pane.beams._lit
+			var c = S.game.clash
+			if S.beams.size() > fired and trials <= 4:
+				for bm in S.beams:
+					print("Q meet beam trial=%d seat=%d sv=%s ux=%.2f uy=%.2f oy=%.0f ox=%.0f p=%.2f len=%.0f t=%.2f life=%.2f seg=%s hit=%s" % [trials, S.fighters.find(bm.A) + 1, str(bm.sv), bm.ux, bm.uy, bm.oy, bm.ox, bm.p, bm.len, bm.t, bm.life, str(bm.segOn), str(bm.hitAny)])
+			fired = maxi(fired, S.beams.size())
+			for d2 in [0, 1]:
+				held[d2] += 1 if DirStick._g(S.fighters[d2], DirStick.ST_ON) == 3 else 0
+				charging[d2] += 1 if S.fighters[d2].beamCharge != null else 0
+			if c != null:
+				var now: Array = _struggle_lit()   # the two beams of the struggle as drawn: the first two of the view's pool
+				if not seen:
+					seen = true
+					before = [float(last[S.fighters.find(c.A)]), float(last[S.fighters.find(c.D)])]
+				if frames == 0:
+					at_meet = "drawn_before=%.2f,%.2f pool_before=%s ticks_after_fire=%d" % [before[0], before[1], str(pool), since]
+				frames += 1
+				lows.append(minf(now[0], now[1]))
+			else:
+				last = [float(lit.get(S.fighters[0], 0.0)), float(lit.get(S.fighters[1], 0.0))]
+				pool = _struggle_lit()
+				if S.beams.size() > 0:
+					since += 1
+				if seen:
+					break
+			if i == 150:
+				for d in [0, 1]:
+					_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+					_press(d, JOY_BUTTON_RIGHT_SHOULDER, false)
+		for d in [0, 1]:
+			_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+			_press(d, JOY_BUTTON_RIGHT_SHOULDER, false)
+		if seen:
+			met += 1
+			var first: float = 9.0
+			for v in lows.slice(0, 20):
+				first = minf(first, v)
+			var had: float = minf(pool[0], pool[1])   # (what was on the screen: the view's own noted strength reads higher than what it draws)
+			if had > 0.0:
+				lit_before += 1
+				least = minf(least, first / had)
+				dips += 1 if first < had * 0.99 else 0
+			print("Q meet trial=%d gap=%s frames=%d %s least_in_first_20=%.2f first=%s" % [trials, "far" if trials % 2 == 1 else "near", frames, at_meet, first, str(lows.slice(0, 12))])
+		else:
+			print("Q meet trial=%d no meet: held_ticks=%s charging_ticks=%s most_beams=%d ki=%.0f,%.0f gap_now=%.0f" % [trials, str(held), str(charging), fired, S.fighters[0].ki, S.fighters[1].ki, SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)])
+		await _frames(150)
+	print("Q page meet trials=%d met=%d both_lit_before=%d went_darker=%d least_share=%.2f" % [trials, met, lit_before, dips, least if least < 9.0 else -1.0])
+	_finish(0)
+
+
+## The strength the view's first two beams are drawn at (0: not drawn).
+func _struggle_lit() -> Array:
+	var out: Array = []
+	for i in range(2):
+		var bv = _main.pane.beams
+		if i >= bv._pool.size() or not bv._pool[i][1].visible:
+			out.append(0.0)
+		else:
+			out.append(snappedf(float(bv._pool[i][1].material_override.get_shader_parameter("strength")), 0.01))
+	return out
+
+
+## The two-player opening on the default settings (Planet map Auto): frames with the map off the screen, in the first 15 s of play and in 30.
+func _case_mapauto() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	await _tap(JOY_BUTTON_A, 1)
+	var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+	print("Q join joined=%s %s" % [str(joined), _seats()])
+	if not joined:
+		return _finish(1)
+	_bots = [0, 1]
+	var at15: Array = [-1, -1]
+	while float(_main.host.S.horde.t) / 60.0 < 35.0 and not _ended():
+		await get_tree().process_frame
+		if at15[0] < 0 and float(_main.host.S.horde.t) / 60.0 >= 15.0:
+			at15 = [_map_play, _map_off]
+	if _map_run > 0:
+		print("Q map off frames=%d %s" % [_map_run, _map_why])
+	print("Q page mapauto setting=%s hints=%s first15_play=%d first15_off=%d all_play=%d all_off=%d size=%s" % [str(_ui.opts.get("planet_map")), str(_ui.opts.get("control_hints")), at15[0], at15[1], _map_play, _map_off, str(_ui.layout.map.size)])
+	_bots_off()
+	_finish(0)
+
+
+## Control hints on Always, a pad, 1280x720: the lines each seat's legend plans to draw, against all the lines it has.
+var _guide: Dictionary = {}
+
+func _guide_step() -> void:
+	for slot in _bots:
+		var s: int = int(slot)
+		if s >= _ui.hub.models.size():
+			continue
+		var m = _ui.hub.models[s]
+		var hr: Rect2 = _ui.layout.hints[s]
+		var lo: Dictionary = _ui._legend_o(m, s)
+		if m.form_shown and _ui.layout.form[s].size.y > 0.0 and s != _ui.layout.lift_slot:
+			var top: float = _ui.layout.form[s].end.y + 12.0 * _ui.layout.s
+			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
+		hr = Rect2(hr.position + Vector2(float(_ui._lc_dx[s]), 0.0), hr.size)
+		if lo.has("beside"):
+			lo["beside"] = Rect2((lo["beside"] as Rect2).position + Vector2(float(_ui._lc_dx[s]), 0.0), (lo["beside"] as Rect2).size)
+		var p: Dictionary = UiHints.plan(m, hr, _ui.layout.s, lo)
+		var all: Array = UiHints.rows(m, UiHints.preset_id(m, lo), UiHints.energy_style(m, lo), UiHints.styles(m, lo))
+		if bool(lo.get("legend_compact", false)):
+			all = UiHints.compact_rows(m, all)
+		var shown: PackedStringArray = PackedStringArray()
+		for r in p.rows:
+			if str(r.get("label", "")) != "":
+				shown.append(str(r.label))
+		var missing: PackedStringArray = PackedStringArray()
+		for r in all:
+			var lab: String = str(r.get("label", ""))
+			if lab != "" and not shown.has(lab) and not bool(r.get("teach", false)):
+				missing.append(lab)
+		var up: bool = float((_ui._legend_g[s] as Dictionary).get("a", 0.0)) > 0.0
+		var bb: Rect2 = p.get("beside_box", Rect2())
+		var out_of: bool = (p.box as Rect2).end.y > _ui.layout.vp.y or (bb.size.y > 0.0 and bb.end.y > _ui.layout.vp.y)
+		var over_map: bool = bb.size.y > 0.0 and bb.intersects(_ui.layout.map)
+		var key: String = "seat%d compact=%s missing=[%s] off_screen=%s over_map=%s" % [s + 1, str(bool(lo.get("legend_compact", false))), ", ".join(missing), str(out_of), str(over_map)]
+		if not _guide.has(key):
+			_guide[key] = [0, 0, ", ".join(shown)]
+			print("Q guide first %s shown=%d beside_h=%.0f map=%s lines: %s" % [key, shown.size(), bb.size.y, str(_ui.layout.map), ", ".join(shown)])
+		_guide[key][0] += 1
+		_guide[key][1] += 1 if up else 0
+
+
+func _guide_case(two: bool) -> void:
+	_ui.set_option("control_hints", "always")
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = [0]
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	if two:
+		await _tap(JOY_BUTTON_A, 1)
+		var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+		print("Q join joined=%s %s" % [str(joined), _seats()])
+		if not joined:
+			return _finish(1)
+		_bots = [0, 1]
+	var t0: float = float(_main.host.S.horde.t) / 60.0
+	var n: int = 0
+	while float(_main.host.S.horde.t) / 60.0 < t0 + 45.0 and not _ended():
+		await get_tree().process_frame
+		n += 1
+		if n % 6 == 0 and _cat() == "play":
+			_guide_step()
+	for k in _guide:
+		print("Q page guide%d %s samples=%d legend_up=%d" % [2 if two else 1, k, _guide[k][0], _guide[k][1]])
+	print("Q page guide%d hints=%s map=%s viewport=%s map_play=%d map_off=%d" % [2 if two else 1, str(_ui.opts.get("control_hints")), str(_ui.opts.get("planet_map")), str(_ui.layout.vp), _map_play, _map_off])
+	_bots_off()
+	_finish(0)
+
+
+func _case_guide1() -> void:
+	await _guide_case(false)
+
+
+func _case_guide2() -> void:
+	await _guide_case(true)

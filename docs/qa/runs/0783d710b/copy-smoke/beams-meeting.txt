@@ -1,0 +1,14 @@
+Q versus seats p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true] p1_ai=false p2_ai=false
+Q meet trial=1 no meet: held_ticks=[0, 0] charging_ticks=[0, 0] most_beams=0 ki=100,100 gap_now=4500
+Q meet trial=2 gap=near frames=243 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82, 0.82]
+Q meet trial=3 no meet: held_ticks=[156, 156] charging_ticks=[156, 156] most_beams=2 ki=95,95 gap_now=4500
+Q meet trial=4 gap=near frames=245 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82]
+Q meet trial=5 no meet: held_ticks=[157, 157] charging_ticks=[157, 157] most_beams=2 ki=95,95 gap_now=4500
+Q meet trial=6 gap=near frames=245 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82]
+Q meet trial=7 no meet: held_ticks=[157, 157] charging_ticks=[157, 157] most_beams=2 ki=95,95 gap_now=4500
+Q meet trial=8 gap=near frames=245 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82]
+Q meet trial=9 no meet: held_ticks=[157, 157] charging_ticks=[157, 157] most_beams=2 ki=94,94 gap_now=4500
+Q meet trial=10 gap=near frames=246 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82]
+Q meet trial=11 no meet: held_ticks=[157, 157] charging_ticks=[157, 157] most_beams=2 ki=95,95 gap_now=4500
+Q meet trial=12 gap=near frames=244 drawn_before=0.50,0.50 pool_before=[0.41, 0.41] ticks_after_fire=9 least_in_first_20=0.41 first=[0.41, 0.41, 0.41, 0.41, 0.41, 0.48, 0.61, 0.71, 0.79, 0.82, 0.82, 0.82]
+Q page meet trials=12 met=6 both_lit_before=6 went_darker=6 least_share=0.82

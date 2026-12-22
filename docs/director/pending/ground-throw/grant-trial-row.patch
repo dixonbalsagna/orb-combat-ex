@@ -1,0 +1,33 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 2860ed2..3047f4f 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -97,6 +97,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirExchange.setOwnForce(v)
+ 			"landmark_swing":
+ 				DirSwing.setLmForce(v)
++			"ground_throw":
++				DirStick.throwForce = v   # the throw (data/director/stick.json fullSend.groundThrow; Encounter's DirStick): duels alone, Pile-On is left out of it (DirStick.throwOn)
+ 			"plain_fight":
+ 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+ 			"crater_cut_only":
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 1cee302..8085fe9 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -493,6 +493,15 @@
+       "path": ["pace", "offered"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "ground_throw",
++      "what": "Hold the right stick toward your rival until it's fully charged and let go while they're on the ground: they're thrown along the ground and dig a trench as they slide. A building close ahead takes them instead. If they're in the air they fly across, as before.",
++      "owner": "Encounter (docs/director/pending/ground-throw; Game Design's rulings-2026-12-22.md sections 4, 7, 8 and 9; Combat's the-throw.md)",
++      "file": "data/director/stick.json",
++      "path": ["fullSend", "groundThrow", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

@@ -1,33 +1,35 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
-index d34c79fa7..faa76f1d4 100644
+index d34c79f..131c362 100644
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
 @@ -600,6 +600,8 @@ jobs:
          run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/stray_beam_check.gd'
        - name: "Aim throw check (a stick throw whose release fired no beam does not aim the next beam; the old read is the negative control; A1 stray beams)"
          run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aim_throw_check.gd'
-+      - name: 'The throw (right stick toward, held to the top, on a standing rival: along the ground at every tier; into a building only when its near wall is within 15 body heights as the stick is let go; its switch off, across as before; Encounter, CI size)'
++      - name: 'The throw (right stick toward, held to the top, on a standing rival: along the ground at every tier; into a building only when its near wall is within 10 body heights as the stick is let go; its switch off, across as before; Encounter, CI size)'
 +        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/ground_throw_check.gd -- --ci'
        - name: "Launch cone check (computer against computer on planet 7: no launch aimed at a building more than 20 degrees off the blow's line; Game Design's QA row, B-17)"
          run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/launch_cone_check.gd'
        - name: "Launch tier (settle's bounce cap reads the launch's tier: a sender who tiers up in flight doesn't make the journey bounce; Game Design, rulings-2026-12-06; under 1 min)"
 diff --git a/tools/schemas/director-stick.schema.json b/tools/schemas/director-stick.schema.json
-index 3113bc05d..f7ec70e13 100644
+index 3113bc0..45651e6 100644
 --- a/tools/schemas/director-stick.schema.json
 +++ b/tools/schemas/director-stick.schema.json
-@@ -321,6 +321,18 @@
+@@ -321,6 +321,20 @@
            "type": "boolean",
            "description": "Down at the top on a foe in the air is always CRATER SLAM, past the planner's crater gates (DirLaunch.chooseLaunch crater)."
          },
 +        "groundThrow": {
 +          "type": "object",
-+          "required": ["enabled", "deg", "slopeBh", "buildingBh"],
++          "required": ["enabled", "upBh", "deg", "slopeBh", "fromLevel", "buildingBh"],
 +          "additionalProperties": false,
 +          "description": "Toward at the top throws a foe on the ground along it (DirStick.throwOn; rulings-2026-12-22.md section 4).",
 +          "properties": {
 +            "enabled": {"type": "boolean"},
++            "upBh": {"type": "number", "minimum": 0, "maximum": 5, "description": "How high over the ground a foe still counts as on it for the throw, in body heights (rulings-2026-12-22.md section 9). Right stick down keeps fullSend.airBh."},
 +            "deg": {"type": "number", "minimum": 0, "maximum": 90, "description": "Degrees below the ground ahead."},
 +            "slopeBh": {"type": "number", "exclusiveMinimum": 0, "description": "How much of the ground ahead gives the slope, in body heights."},
++            "fromLevel": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 60}, "description": "The least and the most degrees below level it may leave at, whatever the slope."},
 +            "buildingBh": {"type": "number", "minimum": 0, "description": "A building ahead that the send would arrive at still takes the foe when its near wall is within this many body heights of the thrower as the stick is let go; 0, never."}
 +          }
 +        },

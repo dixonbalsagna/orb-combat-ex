@@ -1,0 +1,46 @@
+# copy smoke, commit 0783d710b, 2026-12-22 08:50, built copy orb-combat-ex-ORB-PRIVATE-windows-x86_64-0783d710-lan-horde.zip
+zip sha256 matches
+== two exit=0 script_errors=0 09:01
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q switch aimedSmash=absent meetOn=true
+Q join pressed_at_T=1.83 joined=true now_T=2.13
+== beam exit=0 script_errors=0 09:03
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switch aimedSmash=absent meetOn=true
+Q page beam trials=14 counted=8 fired=8
+Q page mounds beam fallen=14 front_rows=2 with_mound=1 [392 row=2 rise=6.08; 394 row=2 rise=3.75; 395 row=3 rise=7.41; 396 row=1 rise=2.18; 397 row=2 rise=1.68; 398 row=3 rise=5.64; 399 row=1 rise=0.05; 409 row=2 rise=0.98; 411 row=3 rise=-1.75; 412 row=2 rise=-1.77; 413 row=3 rise=-4.47; 415 row=2 rise=-4.74]
+== mound exit=0 script_errors=0 09:05
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switch aimedSmash=absent meetOn=true
+Q page heaps fallen=8 with_mound=8
+== mapmed exit=0 script_errors=0 09:07
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q switch aimedSmash=absent meetOn=true
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q page mapmed setting=medium match_s=73 map_play=3665 map_off=49
+== endcard exit=0 script_errors=0 09:09
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q switch aimedSmash=absent meetOn=true
+Q SMOKE endcard card=true over=3 frames_on_card=600
+== crash2 exit=0 script_errors=0 09:16
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q page words waves='Waves' pace='Enemy attacks' normal='Normal' slower='Slower' waves_row=6 pace_row=7
+Q page waves default=4 after_right=5 back=4
+Q switch aimedSmash=absent meetOn=true
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q page mounds two fallen=2 front_rows=0 with_mound=0 [403 row=2 rise=-0.46; 405 row=2 rise=-2.02]
+Q page run two pace='' windups_a_minute=119.2 waves_set=4 end_s=417 how=ended map_play=21786 map_off=49
+Q SMOKE two match_s=417 how=ended wave=4 building_hits=33 player_hits=0 same_face_twice=0 by_kind={"bounce/pack":13,"glance/pack":12,"punch/pack":5,"stop/pack":1,"through/pack":2} other={} first_hit_s=14 smash={"arrived":2,"missed":0,"other_building":0,"planned":2} health_lost=435 hp_left=1165 a_minute=63 downs=0
+Q page quit_after_match over_list=["again", "save", "menu", "feedback", "quit"]
+meetings crash2: 22 (the most events in one meeting: 4)
+VERDICT two players: PASS (33 building hits in 417s, 0 of them a player's body)
+VERDICT one contact one meeting (crash2): PASS
+VERDICT GB-033: PASS (end card up 600 frames, no script errors)
+# ended 09:17

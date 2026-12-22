@@ -1,0 +1,14 @@
+Q versus seats p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "kb"] claimed=[true, true] p1_ai=false p2_ai=false
+Q walls front b=1295 z=721 depth=368 roof_over_feet_units=434 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls front b=1293 z=651 depth=496 roof_over_feet_units=528 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls front b=1308 z=417 depth=479 roof_over_feet_units=365 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls front b=1305 z=406 depth=398 roof_over_feet_units=277 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls front b=1302 z=398 depth=447 roof_over_feet_units=282 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls front b=1301 z=388 depth=386 roof_over_feet_units=295 standing=true see_through aside=0.00 behind=1.00 aside_again=0.00
+Q walls behind b=785 z=-7573 depth=462 roof_over_feet_units=-2229 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q walls behind b=735 z=-10992 depth=505 roof_over_feet_units=-2682 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q walls behind b=736 z=-12571 depth=425 roof_over_feet_units=-2675 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q walls behind b=734 z=-9918 depth=363 roof_over_feet_units=-2599 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q walls behind b=786 z=-8569 depth=421 roof_over_feet_units=-2533 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q walls behind b=783 z=-8551 depth=438 roof_over_feet_units=-2144 standing=true see_through aside=0.00 behind=0.00 aside_again=0.00
+Q page walls {"behind":{"after_solid":6,"aside_solid":6,"behind_open":0,"behind_solid":6,"n":6},"front":{"after_solid":6,"aside_solid":6,"behind_open":6,"behind_solid":0,"n":6},"line":{"after_solid":0,"aside_solid":0,"behind_open":0,"behind_solid":0,"n":0}}

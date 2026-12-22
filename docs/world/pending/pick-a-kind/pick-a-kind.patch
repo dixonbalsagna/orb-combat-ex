@@ -1,0 +1,1229 @@
+diff --git a/data/biomes/starts.json b/data/biomes/starts.json
+new file mode 100644
+index 000000000..322f3866a
+--- /dev/null
++++ b/data/biomes/starts.json
+@@ -0,0 +1,39 @@
++{
++ "schema": "biomes.starts/1",
++ "_about": "Where a fight could start, by kind of ground (WorldStarts, sim/world/starts.gd; docs/world/pick-a-kind.md; Game Design, where-a-fight-starts.md and rulings-2026-12-22.md section 5). Read only: the match reads the arena the call gives, never this file. Distances in body heights (75 units), slopes in degrees. enabled false: no menu asks. first: the first fight's line (Game Design, rulings-2026-12-22.md sections 5 and 8): over aheadBH nothing lifts a tier 3 throw off the ground (with trench.json stayDown on: no hop higher than the trench is deep there), nowhere steeper uphill than upDeg; throwSpeed until halfFromBH, half after; if no spot passes the whole way there is none, start() gives {} and the match starts as today. Only the folded range has spots for a first fight. The call reads the planet's surface first, then checks what it kept (keep spots a kind, until enough pass) on the ground the match reads, away from places and lakes.",
++ "enabled": false,
++ "points": 1500,
++ "bearings": 8,
++ "keep": 30,
++ "enough": 6,
++ "stepBH": 2.5,
++ "levelBH": 2,
++ "standDeg": 45,
++ "patchBH": 10,
++ "first": {
++  "aheadBH": 60,
++  "upDeg": 10,
++  "fallDeg": 19,
++  "throwSpeed": 3700,
++  "boost": 1.35,
++  "halfFromBH": 20,
++  "throwForce": 24.2,
++  "ground": "rock"
++ },
++ "any": {
++  "aheadBH": 20,
++  "upDeg": 15
++ },
++ "sea": {
++  "lineBH": 150,
++  "share": 0.34
++ },
++ "town": {
++  "nearBH": 32,
++  "farBH": 100
++ },
++ "repeat": {
++  "bh": 300,
++  "n": 5
++ }
++}
+diff --git a/docs/world/pick-a-kind.md b/docs/world/pick-a-kind.md
+index 174f5f7d7..47ba8e49a 100644
+--- a/docs/world/pick-a-kind.md
++++ b/docs/world/pick-a-kind.md
+@@ -1,11 +1,11 @@
+ # Pick a kind of ground: the call
+ 
+-World, 22 December 2026, on the Executive Producer's ask. For UI (the menu) and World (the call), from [where-a-fight-starts.md](../design/where-a-fight-starts.md) and [rulings-2026-12-22.md](../design/rulings-2026-12-22.md) §5. **A contract: not built yet.** It will ship off (`data/biomes/starts.json`, `enabled false`); off, every match starts as today.
++World, 22 December 2026, on the Executive Producer's ask. For UI (the menu) and World (the call), from [where-a-fight-starts.md](../design/where-a-fight-starts.md) and [rulings-2026-12-22.md](../design/rulings-2026-12-22.md) §5. **Built, and off** (`data/biomes/starts.json`, `enabled false`); off, every match starts as today.
+ 
+ ## The call (`sim/world/starts.gd`, `WorldStarts`)
+ 
+ ```gdscript
+-var job := WorldStarts.job(setup)        # setup: the match setup so far (planet, planetGen, planetSize, the dials)
++var job := WorldStarts.job(setup)        # setup: the match setup so far (planet, planetGen 3, planetSize, the dials)
+ job.step(units) -> bool                  # call each frame until true; a unit is about 20 us, as in SimPlanetLoad
+ job.kinds() -> PackedStringArray         # the kinds this planet has a fair start of, in the menu's order
+ job.start(kind, n, opts) -> Dictionary   # {"kind": String, "arena": Dictionary}, or {} when the planet has none
+@@ -17,7 +17,7 @@ job.start(kind, n, opts) -> Dictionary   # {"kind": String, "arena": Dictionary}
+ | `n` | which match on this planet, from 0. New match adds 1; Rematch keeps it. It moves the spot and deals the card |
+ | `opts` | `first` (the first fight of the copy), `two` (two people playing), `mode` (`"duel"`, `"pile-on"`, `"campaign"`) |
+ 
+-**Out:** put `arena` into `setup.arena` as it is. It names the ring and the spot to the last bit (`WorldRingPick.arenaOf`), and the match reads nothing else. **Facing needs no field:** the ring is laid so the good ground is ahead of player one, beyond the rival. The menu shows `start(...).kind`, which for `"surprise"` is the card that was dealt.
++**Out:** put `arena` into `setup.arena` as it is. It names a whole ring of the planet and the spot on it to the last bit (`WorldRingPick.arenaOf`), and the match reads nothing else. The match gives that ring a field line, as it does its own, so the swinging ring works. Run the call with the `planetGen` the match will use (3 with the tile ground). Start the first fight at tier 3 (`startTier`). **Facing needs no field:** the ring is laid so the good ground is ahead of player one, beyond the rival. The menu shows `start(...).kind`, which for `"surprise"` is the card that was dealt.
+ 
+ **The same on every PC.** It reads the planet only (seed, settings, data), never a match, a clock or the screen; it draws from a seeded stream and uses the sim's own maths.
+ 
+@@ -25,17 +25,22 @@ job.start(kind, n, opts) -> Dictionary   # {"kind": String, "arena": Dictionary}
+ 
+ | | Rule |
+ | :--- | :--- |
+-| Stand | Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45° |
+-| Ahead, `first` | **45 body heights** beyond the rival: at most 10° up and 20° down, no sharp crest (the slope not turning down by more than 15° in 2.5 body heights). With `two`, beyond both |
++| Stand | Where the match stands them, 12 body heights apart. Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45° |
++| Ahead, `first` | **60 body heights** beyond the rival (a tier 3 throw passes 45): nothing on them throws a tier 3 skid into the air (with the trench's `stayDown`, no hop higher than the trench is deep; without it, Game Design's height test), and at most 10° up. Downhill counts, but the ground never falls away from the rival faster than the throw descends (19°, `first.fallDeg`): a body thrown over such ground never meets it and flies the whole line. With `two`, beyond both. **If no spot is clean, `start` gives `{}` and the match starts as today.** Only the folded range is read this far: ask `first` of `"folded range"` |
+ | Ahead, otherwise | 20 body heights beyond **each** fighter, at most 15° up |
+ | Sea | At most a third of the 150 body heights each way along the line. Of three spots that fit, the one with least sea round it |
+-| Town | Duel: its edge 32 to 100 body heights away. Pile-On: on `"surprise"` a town wins; on a picked kind, the nearest town, however far |
++| Town and lake | No town or lake on the lines: the match levels the ground for the one and cuts the other, which the call would not have read. Nor a far place's building: its lot levels the ground well past the town's edge, so the call reads where the plan puts each one |
++| Town | Duel: a spot whose nearest town is 32 to 100 body heights off, when one fits. Pile-On: of the kind chosen or dealt, the spot nearest a town |
+ 
+-45 body heights is asked of the first fight only, as ruled: asked of every range it would throw most ranges away.
++The long line is asked of the first fight only, as ruled: asked of every range it would throw most ranges away.
++
++## The ground the call reads
++
++It reads the planet's own surface for the first pass, then checks what it kept on the field grid, which is what the match stands on. The two differ by several body heights in places, so a start is only given after the second pass.
+ 
+ ## When a planet has none of a kind
+ 
+-The kind is left out of `kinds()`, and `start` gives `{}`. The menu's own line says so ("This planet has no folded range…"). `"surprise"` and `"anywhere"` always give a start.
++The kind is left out of `kinds()`, and `start` gives `{}`. The menu's own line says so ("This planet has no folded range…"). `"surprise"` and `"anywhere"` give a start without `first`. Whenever `start` gives `{}`, the caller starts the match as it does today; nothing loops or fails.
+ 
+ ## What this planet can fill
+ 
+@@ -48,4 +53,4 @@ Folded range is where the range's own strength bends the beds (the bones' `range
+ 
+ ## How long it takes
+ 
+-**Not measured yet; I'll put the figures here tonight.** Treat it as longer than a frame: show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.
++Tens of seconds: 20 to 37 s in runs made while the development machine was busy, so **not a valid measurement**, and too long for a menu as it stands. It is spread over frames, but a single step has taken up to 0.18 s, a visible hitch. Show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 020d8bb6b..436a75881 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -536,7 +536,7 @@ class GenJob extends RefCounted:
+ 			6:
+ 				return P.gen >= 3 and "fieldRecs" in S and WorldWaterRec.drainOn()
+ 			9:
+-				return P.gen >= 3 and not sl.circ.has("st") and WorldField.warmRadius() > 0.0
++				return P.gen >= 3 and float(sl.circ.get("st", 1.0)) >= 1.0 and WorldField.warmRadius() > 0.0
+ 		return true
+ 
+ 	## How far the stage under way is, 0 to 1.
+@@ -795,7 +795,7 @@ class GenJob extends RefCounted:
+ 	## The field's begin: from here on the sim reads the ground through this great circle.
+ 	func _begin() -> void:
+ 		stage = 10
+-		if P.gen >= 3 and not sl.circ.has("st"):   # a field world on a whole ring: from here on the sim reads the ground through this great circle (sim/core/field.gd); S.base stays for the builders above and the old renderer at rest
++		if P.gen >= 3 and float(sl.circ.get("st", 1.0)) >= 1.0:   # a field world on a whole ring, the touch's or one the arena names: from here on the sim reads the ground through this great circle (sim/core/field.gd); S.base stays for the builders above and the old renderer at rest
+ 			S.planetRing = {"seed": seed}   # World's records read the planet by it from the first read; the whole of it is set below
+ 			SimField.begin(S, seed, sl.circ.u, sl.circ.v, float(WorldPlanet.touchCol()) * SimConst.COL)
+ 			if WorldField.warmRadius() > 0.0 and S.frame != null:   # the nodes round the touch-down are read now, not by the first frame that needs them (field.json warm.radius; docs/world/node-warm.md)
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+new file mode 100644
+index 000000000..adfdd9284
+--- /dev/null
++++ b/sim/world/starts.gd
+@@ -0,0 +1,619 @@
++class_name WorldStarts
++extends RefCounted
++## Where a fight could start, by kind of ground (docs/world/pick-a-kind.md). A pure function of the planet and the data: it reads no match, clock or screen, draws from a seeded stream and uses the sim's maths,
++## so it is the same on every PC. It answers with a `setup.arena` (WorldRingPick.arenaOf): the match reads only that. Off (data/biomes/starts.json) no menu asks.
++## The good ground lies ahead of player one: beyond the rival, the way the arena's columns run.
++
++const PATH := "res://data/biomes/starts.json"
++const SCHEMA := "biomes.starts/1"
++const BH := 75.0
++const LAVA := "lava field"
++const RIFT := "rift"
++const FOLDED := "folded range"
++const WORN := "worn range"
++const OLD_HIGH := "old high ground"
++const SEA_BED := "old sea bed"
++const BEDS := "beds"
++## Every word `start` can give as its kind (Netcode's offer check reads this list). "surprise" and "anywhere" are only asked for: both give one of these.
++const KINDS: Array = [LAVA, RIFT, FOLDED, WORN, OLD_HIGH, SEA_BED, BEDS]
++const LAKE_PAD := 200     # columns past each end of a line that the lake rule is read over
++const LAKE_SHORE := 96    # columns a line keeps off a lake: the match floods it in two dimensions and digs a bowl well past the water the line crosses
++const LOT_REACH := 400.0   # units past a building's own half diagonal that its lot can move the ground (its blends, its sidewalk, the gap to its neighbour)
++const BUILT_NEAR := 6000.0 # a place whose centre is this far past its radius from every 2000 units of a line cannot put a building on it
++const CARDS: Array = [[FOLDED], [LAVA, RIFT], [WORN, OLD_HIGH], [SEA_BED], [BEDS]]   # Game Design's five, one for each family of ground
++
++static var _d: Dictionary = {}
++static var _loaded: bool = false
++static var _errors: Array = []
++
++
++static func data() -> Dictionary:
++	if not _loaded:
++		_load()
++	return _d
++
++
++static func dataErrors() -> Array:
++	if not _loaded:
++		_load()
++	return _errors
++
++
++static func enabled() -> bool:
++	return data().get("enabled", false) == true
++
++
++static func _load() -> void:
++	_loaded = true
++	_errors = []
++	_d = {}
++	var f := FileAccess.open(PATH, FileAccess.READ)
++	if f == null:
++		_errors.append("starts.json: cannot open " + PATH)
++		return
++	var j = JSON.parse_string(f.get_as_text())
++	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
++		_errors.append("starts.json: not a %s object" % SCHEMA)
++		return
++	for k in ["points", "bearings", "keep", "enough", "stepBH", "levelBH", "standDeg", "patchBH", "first", "any", "sea", "town", "repeat"]:
++		if not j.has(k):
++			_errors.append("starts.json: no " + k)
++			return
++	_d = j
++
++
++## A job over a match setup so far (planet, planetGen, planetSize, the dials). Null when it has no planet or the data did not load.
++static func job(setup: Dictionary) -> Job:
++	if not setup.has("planet") or data().is_empty():
++		return null
++	return Job.new(setup)
++
++
++static func _tanDeg(deg: float) -> float:
++	var a: float = deg * SimMathx.PI / 180.0
++	return SimDetMath.sin(a) / SimDetMath.cos(a)
++
++
++class Job extends RefCounted:
++	var setup: Dictionary = {}
++	var done: bool = false
++	var reads: int = 0             # ground reads so far
++	var refused: int = 0           # lines that would have been taken, turned down for a place or a lake (for the tools)
++	var _load = null               # the planet's own load (SimPlanetLoad), until it is made
++	var _nc: int = 4800
++	var _cols: int = 0
++	var _gen: int = 1
++	var P: WorldPlanet.Planet = null
++	var _rng: SimRng = null
++	var _deep: Array = [0.0, 0.0]   # the trench's depth at the throw's speed and at half of it (0: no stayDown, the plain height test)
++	var _i: int = 0
++	var _pt: Dictionary = {}       # the point being tried, one bearing a piece: {q, turn, k, list, b, best}; {} between points
++	var found: Dictionary = {}     # kind -> Array of spots {t, phi, sea, one, two, town}
++	var _exact: bool = false       # the second pass reads the ground as the match will
++	var _todo: Array = []          # [kind, spot]: the first pass's spots, in the order the second tries them
++	var _v: int = 0
++	var _queued: bool = false
++	var _got: Dictionary = {}      # kind -> the spots that passed
++
++	func _init(s: Dictionary) -> void:
++		setup = s.duplicate(true)
++		setup.erase("arena")
++		_gen = SimPlanetLoad.genOf(setup)
++		_nc = WorldPlanetSize.colsOf(setup)
++		_rng = SimRng.new(int(setup.planet) * 7919 + 101)
++		_load = SimPlanetLoad.beginFor(setup)
++
++	## One piece of the read, about `units` of 20 us; true when done. The planet first (its own load), then points, read cheaply from the planet itself, then the best of them again as the match will read them.
++	func step(units: int) -> bool:
++		if done:
++			return true
++		if _load != null:
++			if not _load.step(units):
++				return false
++			_load = null
++			return false
++		var was: Array = _bind()
++		if P == null:
++			P = WorldPlanet.make(int(setup.planet))
++			_cols = SimCore._arenaCols(setup)
++			WorldContact.errors()   # loads the leave test's numbers
++			if WorldTrench.on() and bool(WorldTrench.data().get("stayDown", false)):
++				var f: Dictionary = WorldStarts.data().first
++				var full: float = float(f.throwSpeed) / (sqrt(float(f.throwForce)) * WorldTrench.SPEED_REF)
++				_deep = [WorldTrench.depth(float(f.throwForce), full, String(f.ground)), WorldTrench.depth(float(f.throwForce), 0.5 * full, String(f.ground))]
++		var start: int = reads
++		var points: int = int(WorldStarts.data().points)
++		while _i < points and reads - start < units:
++			if _pt.is_empty():
++				_point()
++			else:
++				_bearing()
++			if _pt.is_empty():
++				_i += 1
++		if _i >= points:
++			if not _queued:
++				_queue()
++			while _v < _todo.size() and reads - start < units:
++				_check()
++			if _v >= _todo.size():
++				found = _got
++				done = true
++		_unbind(was)
++		return done
++
++	## Every global the planet's ground reads by, set to this setup's; returns what was.
++	func _bind() -> Array:
++		var was: Array = [SimConst.PLANET_NC, WorldDials.use(setup), WorldClimate.curGen]
++		SimConst.setPlanet(_nc)
++		WorldClimate.useGen(_gen)
++		return was
++
++	func _unbind(was: Array) -> void:
++		WorldClimate.useGen(was[2])
++		WorldDials.restore(was[1])
++		SimConst.setPlanet(was[0])
++
++	## The ground at a point: the planet's own surface; in the second pass, on a field world, what the match reads (the field's grid: sim/core/field.gd), which differs from it by several body heights in places.
++	func _h(q: Array) -> float:
++		reads += 1
++		if _exact and P.gen >= 3:
++			var F: WorldField.Field = WorldField.of(P)
++			WorldField.sample(F, q[0], q[1], q[2])
++			return F.oh
++		WorldPlanet.surfAt(P, q[0], q[1], q[2])
++		return P.outH
++
++	func _kind(q: Array) -> String:
++		var col := WorldBones.Column.new()
++		reads += 3
++		if not WorldBones.read(P, q[0], q[1], q[2], col) or col.surf < 0.0:
++			return ""
++		var pv: Dictionary = WorldBones.data().provinces
++		var st: PackedFloat64Array = WorldLand.strengthAt(P, q[0], q[1], q[2])
++		if WorldLand.plateB() and WorldPlateB.volcAt(P, q[0], q[1], q[2]) > WorldPlateB.K.volcanic:
++			return LAVA
++		if st[1] > float(pv.riftFrom):
++			return RIFT
++		if st[0] > float(pv.rangeFrom):
++			return FOLDED
++		if col.rock == WorldBones.LIMESTONE:
++			return SEA_BED
++		if col.surf > float(pv.highAbove):
++			return OLD_HIGH
++		return BEDS
++
++	## The point `units` along the ring from its touch-down: the arena's own columns, so the ground read here is the ground the match stands on.
++	func _on(ring: Dictionary, units: float) -> Array:
++		return WorldRingPick.ringPoint(ring, units / (float(ring.st) * P.R))
++
++	## The ground from `from` onward, `len_` units the way `way` (+1 the columns' way, -1 back): dry, climbing no step more than `up` (a rise over run), falling none more than `down`, the slope never
++	## turning down by more than `crest` from one step to the next. 0 for down or crest: no limit.
++	func _run(ring: Dictionary, from: float, way: float, len_: float, up: float, down: float, crest: float) -> bool:
++		var step_: float = float(WorldStarts.data().stepBH) * BH
++		var h0: float = _h(_on(ring, from))
++		var last: float = 0.0
++		var has: bool = false
++		var d: float = 0.0
++		while d < len_ - 1.0:
++			d += step_
++			var h1: float = _h(_on(ring, from + way * d))
++			if h1 < 0.0:
++				return false
++			var m: float = (h1 - h0) / step_
++			if m > up or (down > 0.0 and m < -down):
++				return false
++			if crest > 0.0 and has and last > m and (last - m) > crest * (1.0 + last * m):   # the angle between the two slopes, without an arctangent
++				return false
++			last = m
++			has = true
++			h0 = h1
++		return true
++
++	## The first fight's line (rulings section 8), one column (32 units) at a time from `from` the way `way`: how many units it runs before a tier 3 throw would leave the
++	## ground (with stayDown: before a hop would get higher than the trench is deep there), before water, or before ground steeper uphill than upDeg; aheadBH's worth when
++	## nothing stops it.
++	func _line(ring: Dictionary, from: float, way: float) -> float:
++		var f: Dictionary = WorldStarts.data().first
++		var n: int = int(ceil(float(f.aheadBH) * BH / 32.0))
++		var halfAt: int = int(float(f.halfFromBH) * BH / 32.0)
++		var up: float = WorldStarts._tanDeg(float(f.upDeg))
++		var v0: float = float(f.throwSpeed)
++		var tv: float = float(f.boost)
++		var dt: float = SimConst.DT
++		var H := PackedFloat64Array()
++		var col := func(i: int) -> float:
++			while H.size() <= i:
++				H.append(_h(_on(ring, from + way * 32.0 * float(H.size()))))
++			return H[i]
++		for i in range(n):
++			var h0: float = col.call(i)
++			var h1: float = col.call(i + 1)
++			if h1 < 0.0 or (i % 6 == 0 and (col.call(i + 6) - h0) / 192.0 > up):
++				return 32.0 * float(i)
++			var v: float = v0 if i < halfAt else 0.5 * v0
++			var deep: float = _deep[0] if i < halfAt else _deep[1]
++			if deep <= 0.0:   # Game Design's height test as written
++				if i < halfAt:
++					if col.call(i + 3) < h0 + 2.1 * (h1 - h0) - 1.8:
++						return 32.0 * float(i)
++				elif col.call(i + 2) < h0 + 1.4 * (h1 - h0) - 1.8:
++					return 32.0 * float(i)
++				continue
++			var vy: float = (h1 - h0) / 32.0 * v   # WorldContact's own leave test, then the hop walked as it walks it
++			var yb: float = h0 + (vy - 1000.0 * dt) * dt
++			var xa: float = v * tv * SimDetMath.pow(0.55, dt) * dt
++			var ca: int = i + int(xa / 32.0)
++			var ga: float = lerpf(col.call(ca), col.call(ca + 1), fposmod(xa, 32.0) / 32.0)
++			if yb - ga <= WorldContact.K_CLEAR:
++				continue
++			var x: float = 32.0 * float(i)
++			var y: float = h0
++			var vx: float = v * tv
++			var drag: float = SimDetMath.pow(WorldContact.K_AIRDRAG, dt)
++			for _t in range(WorldContact.STAY_TICKS):
++				vy -= 1000.0 * dt * WorldContact.K_GMUL
++				vx *= drag
++				x += vx * dt
++				y += vy * dt
++				var c: int = int(x / 32.0)
++				var gap: float = y - lerpf(col.call(c), col.call(c + 1), x / 32.0 - float(c))
++				if gap <= 0.0:
++					break
++				if gap > deep:
++					return 32.0 * float(i)
++		return float(f.aheadBH) * BH
++
++	## A line's clear run each way from the fighters, [ahead of the rival, behind player one] in units, never over `len_`, is cut short at anything the match puts on the ground that is not read here: a place (the
++	## match levels the ground for it, and its buildings stop a skid) or a lake (the match cuts its bowl). [] when one lies where the two stand. On a line cut to these the match reads what the call read.
++	func _note(out: Array, half: float, u: float) -> bool:   # true: it lies where the two stand
++		if absf(u) <= half + 64.0:
++			return true
++		var side: int = 0 if u > 0.0 else 1
++		out[side] = minf(out[side], absf(u) - half - 64.0)
++		return false
++
++	## Places (and rivers): no ground is read.
++	func _places(ring: Dictionary, half: float, len_: float) -> Array:
++		var n: int = int(ceil((half + len_) / 32.0)) + 8
++		var out: Array = [len_, len_]
++		var margin: float = float(WorldTerrain.PLATFORM_BLEND) * 32.0 + 400.0   # the platform's blend, and the lots' own
++		for k in range(-n, n + 1, 4):
++			if _town(_on(ring, 32.0 * float(k))) < margin and _note(out, half, 32.0 * float(k)):
++				return []
++		if WorldRivers.enabled():
++			for r in WorldWaterRec.riversNear(P, ring):
++				for k in range(-n, n + 1, 4):
++					var q: Array = _on(ring, 32.0 * float(k))
++					var dot: float = q[0] * r.c[0] + q[1] * r.c[1] + q[2] * r.c[2]
++					if WorldPlanet.acosf(clampf(dot, -1.0, 1.0)) * P.R < float(r.r) and _note(out, half, 32.0 * float(k)):
++						return []
++		return out
++
++	## Far places' buildings: a lot flattens the ground round it, far past its place's edge, and the match lays it where the plan puts the building. The plan is read here (no ground), each building
++	## counted whether or not the ground will take it, so a line is refused or cut short of one. Same return as _places.
++	func _built(ring: Dictionary, half: float, len_: float) -> Array:
++		var out: Array = [len_, len_]
++		var end_: float = half + len_
++		var at: Array = []
++		for k in range(int(ceil(2.0 * end_ / 2000.0)) + 1):
++			at.append(_on(ring, minf(-end_ + 2000.0 * float(k), end_)))
++		for i in range(P.n):
++			var close: float = cos(minf((float(P.rad[i]) + BUILT_NEAR) / P.R, PI))
++			if not at.any(func(q): return q[0] * P.px[i] + q[1] * P.py[i] + q[2] * P.pz[i] > close):
++				continue
++			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0)
++			var yaw: float = WorldPlan.freeYaw(P, i, ring)
++			reads += geo.b.size() / 4
++			for e in geo.b:
++				var q: Array = WorldPlan.pointOf(P, i, yaw, float(e.x) - float(geo.xc), float(e.z))
++				var u: float = WorldPlanet.atan2f(q[0] * ring.v[0] + q[1] * ring.v[1] + q[2] * ring.v[2], q[0] * ring.u[0] + q[1] * ring.u[1] + q[2] * ring.u[2]) * float(ring.st) * P.R
++				var m: float = 0.5 * sqrt(float(e.w) * float(e.w) + float(e.d) * float(e.d)) + LOT_REACH
++				if absf(u) - m > end_:
++					continue
++				var r: Array = _on(ring, u)
++				var off: float = WorldPlanet.acosf(clampf(q[0] * r[0] + q[1] * r[1] + q[2] * r[2], -1.0, 1.0)) * P.R
++				if off < m and _note(out, half, signf(u) * maxf(absf(u) - m, 0.0)):
++					return []
++		return out
++
++	## Lakes: the ring plan's own rule (a valley walled both sides), over the line and a wide margin of it.
++	func _lakes(ring: Dictionary, half: float, len_: float) -> Array:
++		var n: int = int(ceil((half + len_) / 32.0)) + 8
++		var out: Array = [len_, len_]
++		var m: int = n + LAKE_PAD
++		var base := PackedFloat32Array()
++		base.resize(2 * m + 1)
++		for k in range(-m, m + 1):
++			base[k + m] = _h(_on(ring, 32.0 * float(k)))
++		var fine := PackedByteArray()
++		fine.resize(base.size())
++		fine.fill(255)   # no biome refuses one here: a lake the match would not make only shortens a line
++		var none := PackedByteArray()
++		none.resize(base.size())
++		for lk in WorldLakes.plan(base, [], fine, none):
++			var wide: int = int(lk[3])
++			for j in range(-LAKE_SHORE, wide + LAKE_SHORE):
++				var i: int = posmod(int(lk[0]) + j, base.size())
++				if absi(i - m) <= n and (j < 0 or j >= wide or base[i] < float(lk[2])) and _note(out, half, 32.0 * float(i - m)):
++					return []
++		return out
++
++	## The first pass's spots in the order the second tries them: each kind's, those clean both ways first, then one way, then the rest.
++	func _queue() -> void:
++		_queued = true
++		_exact = true
++		for k in WorldStarts.KINDS:
++			var list: Array = found.get(k, [])
++			for s in list:
++				if s.two:
++					_todo.append([k, s])
++			for s in list:
++				if s.one and not s.two:
++					_todo.append([k, s])
++			for s in list:
++				if not s.one:
++					_todo.append([k, s])
++
++	## One spot again, on the ground the match will read: kept if the two still stand, the line still runs, and no lake is on it. A kind stops at `enough`.
++	func _check() -> void:
++		var D: Dictionary = WorldStarts.data()
++		var k: String = _todo[_v][0]
++		var spot: Dictionary = _todo[_v][1]
++		_v += 1
++		var got: Array = _got.get(k, [])
++		if got.size() >= int(D.enough):
++			return
++		var half: float = 0.5 * SimConst.START_GAP
++		var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
++		var ring: Dictionary = WorldRingPick.ringFrom(spec.c, _cols, spec.t)
++		if not _stands(ring, _h(spot.t), half):
++			refused += 1
++			return
++		var clean: float = float(D.first.aheadBH) * BH
++		var least: float = float(D["any"].aheadBH) * BH
++		var rA: float = minf(_line(ring, half, 1.0), spot.pa) if k == FOLDED else least
++		if rA >= clean and not _meets(ring, half, 1.0):
++			rA = least
++		var rB: float = minf(_line(ring, -half, -1.0), spot.pb) if rA >= clean else 0.0
++		if rB >= clean and not _meets(ring, -half, -1.0):
++			rB = least
++		var cl: Array = _lakes(ring, half, clean if rA >= clean else least)
++		var cb: Array = _built(ring, half, clean if rA >= clean else least)
++		if cl.is_empty() or cb.is_empty():
++			refused += 1
++			return
++		cl = [minf(cl[0], cb[0]), minf(cl[1], cb[1])]
++		if cl[0] < least or cl[1] < least:
++			refused += 1
++			return
++		spot.reach = minf(rA, cl[0]) if rA >= clean else rA
++		spot.one = spot.reach >= clean
++		spot.two = spot.one and minf(rB, cl[1]) >= clean
++		got.append(spot)
++		_got[k] = got
++
++	## Do the two stand: dry, within levelBH of each other, neither slope over standDeg, and the short run each way (any) walkable.
++	func _stands(ring: Dictionary, h0: float, half: float) -> bool:
++		var D: Dictionary = WorldStarts.data()
++		var hm: float = _h(_on(ring, -half))
++		var hp: float = _h(_on(ring, half))
++		var stand: float = WorldStarts._tanDeg(float(D.standDeg))
++		if hm < 0.0 or hp < 0.0 or absf(hp - hm) > float(D.levelBH) * BH or absf(hp - h0) > stand * half or absf(hm - h0) > stand * half:
++			return false
++		var a: Dictionary = D["any"]
++		var upA: float = WorldStarts._tanDeg(float(a.upDeg))
++		return _run(ring, half, 1.0, float(a.aheadBH) * BH, upA, 0.0, 0.0) and _run(ring, -half, -1.0, float(a.aheadBH) * BH, upA, 0.0, 0.0)
++
++	## Ground falling faster than the throw descends is never met: the body flies the line and comes down in whatever is past it.
++	func _meets(ring: Dictionary, from: float, way: float) -> bool:
++		var D: Dictionary = WorldStarts.data()
++		var lim: float = WorldStarts._tanDeg(float(D.first.fallDeg))
++		var step_: float = float(D.stepBH) * BH
++		var h0: float = _h(_on(ring, from))
++		var d: float = 10.0 * BH
++		while d <= float(D.first.aheadBH) * BH:
++			if h0 - _h(_on(ring, from + way * d)) > lim * d:
++				return false
++			d += step_
++		return true
++
++	## A point of the planet, drawn: its kind, and whether that kind still wants spots. The bearings through it follow, one a piece.
++	func _point() -> void:
++		var D: Dictionary = WorldStarts.data()
++		var q: Array = WorldPlanet.unitFromDraws(_rng.next(), _rng.next())
++		var turn: float = _rng.next()
++		if _h(q) < 0.0:
++			return
++		var k: String = _kind(q)
++		if k == "":
++			return
++		var list: Array = found.get(k, [])
++		var wantOne: bool = k == FOLDED and not list.any(func(s): return s.one)
++		if list.size() >= int(D.keep) and not wantOne:
++			return
++		_pt = {"q": q, "turn": turn, "k": k, "list": list, "b": 0, "best": {}}
++
++	## One way through the point. Places first (no ground is read), then whether the two stand, then, on the folded range, the first fight's line.
++	func _bearing() -> void:
++		var D: Dictionary = WorldStarts.data()
++		var a: Dictionary = D["any"]
++		var q: Array = _pt.q
++		var k: String = _pt.k
++		var best: Dictionary = _pt.best
++		var b: int = _pt.b
++		_pt.b = b + 1
++		var done_: bool = _pt.b >= int(D.bearings)
++		var half: float = 0.5 * SimConst.START_GAP   # where the match stands the two: astride the touch-down (SimCore.newMatch)
++		var clean: float = float(D.first.aheadBH) * BH
++		var least: float = float(a.aheadBH) * BH
++		var first_: bool = k == FOLDED   # the first fight is on the folded range: only its spots are read the long way
++		var phi: float = SimMathx.TAU * (float(b) + float(_pt.turn)) / float(int(D.bearings))
++		var spec: Dictionary = WorldRingPick.throughSpec(q, _cols, phi)
++		var ring: Dictionary = WorldRingPick.ringFrom(spec.c, _cols, spec.t)
++		var cl: Array = _places(ring, half, clean if first_ else least)
++		if not cl.is_empty() and cl[0] >= least and cl[1] >= least:
++			var patch: float = float(D.patchBH) * BH
++			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and _stands(ring, _h(q), half):
++				var rA: float = minf(_line(ring, half, 1.0), cl[0]) if first_ and cl[0] >= clean else least
++				var one: bool = rA >= clean
++				var two: bool = one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean
++				if best.is_empty() or (two and not best.two) or (one and not best.one) or (not best.one and rA > best.reach):
++					best = {"t": q, "phi": phi, "one": one, "two": two, "reach": rA, "pa": cl[0], "pb": cl[1]}
++					_pt.best = best
++				done_ = done_ or two or not first_
++		else:
++			refused += 1
++		if done_:
++			_keep(k, _pt.list, _pt.best)
++			_pt = {}
++
++	## The point's best way, kept if the sea allows: with how much sea lies all round, and how far the nearest town is.
++	func _keep(k: String, list: Array, best: Dictionary) -> void:
++		if best.is_empty():
++			return
++		var D: Dictionary = WorldStarts.data()
++		var q: Array = best.t
++		# the sea: at most its share of the line each way, then how much of it lies all round
++		var spec2: Dictionary = WorldRingPick.throughSpec(q, _cols, best.phi)
++		var ring2: Dictionary = WorldRingPick.ringFrom(spec2.c, _cols, spec2.t)
++		var reach: float = float(D.sea.lineBH) * BH
++		var wet: int = 0
++		for n in range(1, 13):
++			wet += 1 if _h(_on(ring2, reach * float(n) / 12.0)) < 0.0 else 0
++			wet += 1 if _h(_on(ring2, -reach * float(n) / 12.0)) < 0.0 else 0
++		if float(wet) / 24.0 > float(D.sea.share):
++			return
++		var round_: int = 0
++		for dir in range(8):
++			var sp: Dictionary = WorldRingPick.throughSpec(q, _cols, SimMathx.TAU * float(dir) / 8.0)
++			var rg: Dictionary = WorldRingPick.ringFrom(sp.c, _cols, sp.t)
++			for n in range(1, 4):
++				round_ += 1 if _h(_on(rg, reach * float(n) / 3.0)) < 0.0 else 0
++		best["sea"] = float(round_) / 24.0
++		best["town"] = _town(q)
++		if list.size() >= int(D.keep):   # full: a spot that runs further ahead takes the place of the one that runs least
++			var least: int = 0
++			for i in range(1, list.size()):
++				if list[i].reach < list[least].reach:
++					least = i
++			if best.reach <= list[least].reach:
++				return
++			list.remove_at(least)
++		list.append(best)
++		found[k] = list
++
++	## The nearest built place's edge, units.
++	func _town(q: Array) -> float:
++		var near: float = 1.0e12
++		for i in range(P.n):
++			var d: float = q[0] * P.px[i] + q[1] * P.py[i] + q[2] * P.pz[i]
++			near = minf(near, WorldPlanet.acosf(clampf(d, -1.0, 1.0)) * P.R - P.rad[i])
++		return near
++
++	## The kinds this planet has a fair start of, in the menu's order.
++	func kinds() -> PackedStringArray:
++		var out := PackedStringArray()
++		for k in WorldStarts.KINDS:
++			if found.has(k):
++				out.append(k)
++		return out
++
++	## The start of match `n` (0 the first) on a kind of ground, or "surprise" (the deal) or "anywhere": {"kind", "arena"}, {} when the planet has none. opts: first, two, mode.
++	func start(kind: String, n: int = 0, opts: Dictionary = {}) -> Dictionary:
++		if not done or found.is_empty():
++			return {}
++		var used: Array = []   # the starts of the matches before this one: a new start keeps away from the last few
++		var out: Dictionary = {}
++		for m in range(n + 1):
++			var k: String = kind
++			if kind == "surprise":
++				k = _card(m)
++			elif kind == "anywhere":
++				var all: PackedStringArray = kinds()
++				k = all[int(SimRng.new(int(setup.planet) * 31 + 977 * m + 5).next() * float(all.size())) % all.size()]
++			if not found.has(k):
++				return {}
++			var spot: Dictionary = _spot(k, m, used, opts)
++			if spot.is_empty():
++				return {}
++			used.append(spot.t)
++			var was: Array = _bind()
++			var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
++			var arena: Dictionary = WorldRingPick.arenaOf(spec)
++			_unbind(was)
++			out = {"kind": k, "arena": arena}
++		return out
++
++	## Which kind the deal gives match `m`: five cards a deal, shuffled by the planet's seed; a card with nothing on this planet passes its turn to the next.
++	func _card(m: int) -> String:
++		var hand: Array = []
++		var last: String = ""
++		var d: int = 0
++		while hand.size() <= m:
++			var order: Array = [0, 1, 2, 3, 4]
++			var r := SimRng.new(int(setup.planet) * 131 + d * 17 + 3)
++			for i in range(4, 0, -1):
++				var j: int = int(r.next() * float(i + 1)) % (i + 1)
++				var t: int = order[i]
++				order[i] = order[j]
++				order[j] = t
++			var cards: Array = []
++			for c in order:
++				var names: Array = WorldStarts.CARDS[c]
++				for at in range(names.size()):
++					var name_: String = names[(d + at) % names.size()]
++					if found.has(name_):
++						cards.append(name_)
++						break
++			if cards.size() > 1 and cards[0] == last:
++				var t2: String = cards[0]
++				cards[0] = cards[1]
++				cards[1] = t2
++			hand.append_array(cards)
++			last = cards[-1]
++			d += 1
++		return hand[m]
++
++	## The spot of kind `k` for match `m`: of the next three that fit the options and are far enough from the last starts, the one with the least sea round it.
++	func _spot(k: String, m: int, used: Array, opts: Dictionary) -> Dictionary:
++		var D: Dictionary = WorldStarts.data()
++		var fit: Array = []
++		for s in found[k]:
++			if bool(opts.get("first", false)) and not (s.two if bool(opts.get("two", false)) else s.one):
++				continue
++			fit.append(s)
++		if fit.is_empty():
++			return {}
++		if String(opts.get("mode", "duel")) == "pile-on":   # a town in reach: the nearest one still clear of it
++			var clear: Array = fit.filter(func(s): return s.town >= float(D.town.nearBH) * BH)
++			if not clear.is_empty():
++				var near: Dictionary = clear[0]
++				for s in clear:
++					if s.town < near.town:
++						near = s
++				return near
++		elif String(opts.get("mode", "duel")) == "duel":   # a town is wanted, if a spot that fits has one at the right distance
++			var there: Array = fit.filter(func(s): return s.town >= float(D.town.nearBH) * BH and s.town <= float(D.town.farBH) * BH)
++			if not there.is_empty():
++				fit = there
++		var apart: float = float(D.repeat.bh) * BH
++		var from: int = maxi(0, used.size() - int(D.repeat.n))
++		var cand: Array = []
++		for i in range(fit.size()):
++			var s: Dictionary = fit[(m + i) % fit.size()]
++			var far: bool = true
++			for u in range(from, used.size()):
++				var dt: float = s.t[0] * used[u][0] + s.t[1] * used[u][1] + s.t[2] * used[u][2]
++				if WorldPlanet.acosf(clampf(dt, -1.0, 1.0)) * P.R < apart:
++					far = false
++			if far:
++				cand.append(s)
++				if cand.size() == 3:
++					break
++		if cand.is_empty():
++			cand = [fit[m % fit.size()]]
++		var best: Dictionary = cand[0]
++		for s in cand:
++			if s.sea < best.sea:
++				best = s
++		return best
+diff --git a/sim/world/starts.gd.uid b/sim/world/starts.gd.uid
+new file mode 100644
+index 000000000..19525ff63
+--- /dev/null
++++ b/sim/world/starts.gd.uid
+@@ -0,0 +1 @@
++uid://bcmhwcypdga2u
+diff --git a/sim/world/tools/starts_check.gd b/sim/world/tools/starts_check.gd
+new file mode 100644
+index 000000000..21c0bcecb
+--- /dev/null
++++ b/sim/world/tools/starts_check.gd
+@@ -0,0 +1,184 @@
++extends "res://sim/world/tools/check_base.gd"
++## WorldStarts (docs/world/pick-a-kind.md): the same answer twice; every kind it offers gives an arena whose match has the field line and stands both fighters on dry, level ground with the promised ground ahead of player one;
++## and on the first fight's start a tier 3 skid, run by WorldContact over the match's own ground, is not thrown into the air (the trench's stayDown on, as the call reads it).
++##   godot --headless --path . --script res://sim/world/tools/starts_check.gd
++
++var fails: int = 0
++const BH := 75.0
++
++
++func ok(c: bool, w: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", w])
++	if not c:
++		fails += 1
++
++
++func _setup(seed_: int) -> Dictionary:
++	return {"planet": seed_, "planetGen": 3, "planetSize": "medium", "horde": false, "intro": false}
++
++
++## How often a tier 3 skid from x the way `way` leaves the ground, on the match's ground as it stands.
++func _lifts(S: SimState, x: float, way: float) -> int:
++	var b = WorldContact.launchBody(x, WorldTerrain.groundY(S, x), way * 3700.0 * 1.35, 0.0, 1.35, 3.0)
++	b.mode = WorldContact.SKID
++	b.vN = 3700.0
++	b.dir = way
++	b.contacts = 1
++	b.v0 = 3700.0
++	b.E = 24.2
++	var n: int = 0
++	for c in WorldContact.journey(S, b).contacts:
++		if String(c.kind) == "left_ground":
++			n += 1
++	return n
++
++
++## The largest difference, units, between the ground the call read and the ground the match has, every column of the first fight's line: from `behind` bh behind player one to the line's length beyond the rival.
++func _same(seed_: int, J: WorldStarts.Job, arena: Dictionary, behind: float) -> float:
++	var su: Dictionary = _setup(seed_)
++	su["arena"] = arena
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var was: Array = J._bind()
++	var ring: Dictionary = WorldRingPick.ringOfArena(arena)
++	var half: float = 0.5 * SimConst.START_GAP
++	var mid: float = float(WorldPlanet.touchCol()) * SimConst.COL
++	var worst: float = 0.0
++	for k in range(-int((half + behind * BH) / SimConst.COL), int((half + float(WorldStarts.data().first.aheadBH) * BH) / SimConst.COL) + 1):
++		var u: float = SimConst.COL * float(k)
++		worst = maxf(worst, absf(WorldTerrain.groundY(S, SimWrap.wrap(mid + u)) - J._h(J._on(ring, u))))
++	J._unbind(was)
++	SimCore.dispose(S)
++	return worst
++
++
++## Whether a match on this arena has a field line.
++func _line_(seed_: int, arena: Dictionary) -> bool:
++	var su: Dictionary = _setup(seed_)
++	su["arena"] = arena
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var has_: bool = S.frame != null
++	SimCore.dispose(S)
++	return has_
++
++
++func _read(seed_: int) -> WorldStarts.Job:
++	var J := WorldStarts.job(_setup(seed_))
++	var n: int = 0
++	while not J.step(2000) and n < 100000:
++		n += 1
++	return J
++
++
++## [dry, level and on the field line, the steepest climb in degrees beyond the rival over `bh` body heights, the steepest fall, player one behind, the height difference in bh, how often a tier 3 skid from the rival (and from
++## player one the other way) leaves the ground, the steepest average fall in degrees from the rival over any stretch of 10 bh or more, the same from player one the other way]
++func _stand(seed_: int, arena: Dictionary, bh: float) -> Array:
++	var su: Dictionary = _setup(seed_)
++	su["arena"] = arena
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var a = S.fighters[0]
++	var b = S.fighters[1]
++	var way: float = 1.0 if SimWrap.sdx(a.x, b.x) >= 0.0 else -1.0
++	var dry: bool = true
++	for f in [a, b]:
++		var g: float = WorldTerrain.groundY(S, f.x)
++		if WorldTerrain.seaAt(S, f.x) or WorldWater.surfaceAt(S, f.x) > g + 1.0:
++			dry = false
++	var level: float = absf(WorldTerrain.groundY(S, a.x) - WorldTerrain.groundY(S, b.x)) / BH
++	var lifts: Array = [_lifts(S, b.x, way), _lifts(S, a.x, -way)]
++	var up: float = 0.0
++	var down: float = 0.0
++	var step_: float = 2.5 * BH
++	var h0: float = WorldTerrain.groundY(S, b.x)
++	var d: float = 0.0
++	while d < bh * BH - 1.0:
++		d += step_
++		var h1: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x + way * d))
++		var ang: float = rad_to_deg(atan((h1 - h0) / step_))
++		up = maxf(up, ang)
++		down = maxf(down, -ang)
++		h0 = h1
++	var falls: Array = []
++	for q in [[b.x, way], [a.x, -way]]:
++		var from: float = WorldTerrain.groundY(S, q[0])
++		var most: float = 0.0
++		d = 10.0 * BH
++		while d <= bh * BH:
++			most = maxf(most, rad_to_deg(atan((from - WorldTerrain.groundY(S, SimWrap.wrap(q[0] + q[1] * d))) / d)))
++			d += step_
++		falls.append(most)
++	var S_frame: bool = S.frame != null
++	SimCore.dispose(S)
++	return [dry and level <= 2.5 and S_frame, up, down, way > 0.0, level, lifts, falls[0], falls[1]]
++
++
++func _init() -> void:
++	ok(WorldStarts.dataErrors().is_empty(), "starts.json is clean (%s)" % str(WorldStarts.dataErrors()))
++	print("  note: the switch is %s" % ("on" if WorldStarts.enabled() else "off"))
++	WorldContact.errors()
++	WorldTrench.setOn(true)
++	var folded: int = 0
++	for seed_ in [3, 7, 11, 25]:
++		var t0: int = Time.get_ticks_msec()
++		var J := _read(seed_)
++		var ms: int = Time.get_ticks_msec() - t0
++		var kinds: PackedStringArray = J.kinds()
++		var one: Dictionary = J.start("folded range", 0, {"first": true})
++		folded += 0 if one.is_empty() else 1
++		print("  note: seed %d: %d ms, %d ground reads; kinds %s; folded range for the first fight: %s" % [seed_, ms, J.reads, ", ".join(kinds), "yes" if not one.is_empty() else "no"])
++		ok(J.done and not kinds.is_empty(), "seed %d: the read ends with at least one kind" % seed_)
++		var again: Array = [J.start("surprise", 2), J.start("anywhere", 1)]
++		var words: Array = []
++		for k in kinds:
++			words.append(String(J.start(k).get("kind", "")))
++		for m in range(8):
++			words.append(String(J.start("surprise", m).get("kind", "")))
++			words.append(String(J.start("anywhere", m).get("kind", "")))
++		var unknown: Array = words.filter(func(w): return not (w in WorldStarts.KINDS))
++		unknown.append_array(Array(kinds).filter(func(w): return not (w in WorldStarts.KINDS)))
++		ok(unknown.is_empty(), "seed %d: every kind the call returns, and every kind it offers, is in KINDS (%s)" % [seed_, str(unknown)])
++		WorldPlanet.forget()
++		var J2 := _read(seed_)
++		ok(J2.kinds() == kinds and str([J2.start("surprise", 2), J2.start("anywhere", 1)]) == str(again), "seed %d: a second read of a fresh planet gives the same kinds and the same starts" % seed_)
++		var bad: String = ""
++		for k in kinds:
++			var st: Dictionary = J.start(k)
++			if st.is_empty():
++				bad += " %s: no start;" % k
++				continue
++			var r: Array = _stand(seed_, st.arena, 20.0)
++			if not (r[0] and r[3] and r[1] <= 17.0):
++				bad += " %s: dry and level %s (%.1f bh apart), %.0f deg up, player one behind %s;" % [k, str(r[0]), r[4], r[1], str(r[3])]
++		ok(bad == "", "seed %d: every kind's arena stands both on dry, level ground, player one behind, 20 bh ahead of the rival climbing 17 degrees at most on the match's ground%s" % [seed_, bad])
++		if not one.is_empty():
++			var r1: Array = _stand(seed_, one.arena, float(WorldStarts.data().first.aheadBH))
++			ok(r1[0] and r1[3] and r1[1] <= 12.0 and r1[5][0] == 0, "seed %d: the first fight's folded range: a tier 3 skid from the rival never leaves the ground (%d times), %.0f deg up at most in the line's length, %.0f down" % [seed_, r1[5][0], r1[1], r1[2]])
++			var fall: float = float(WorldStarts.data().first.fallDeg)
++			ok(r1[6] <= fall + 0.5, "seed %d: the ground never falls away from the rival faster than the throw descends (%.1f deg at most, over any stretch from 10 bh)" % [seed_, r1[6]])
++			var d1: float = _same(seed_, J, one.arena, float(WorldStarts.data()["any"].aheadBH))
++			ok(d1 < 1.0, "seed %d: the match reads the call's own ground at every column of the first fight's line (largest difference %.1f units)" % [seed_, d1])
++			var two: Dictionary = J.start("folded range", 0, {"first": true, "two": true})
++			if not two.is_empty():
++				var r2: Array = _stand(seed_, two.arena, float(WorldStarts.data().first.aheadBH))
++				var d2: float = _same(seed_, J, two.arena, float(WorldStarts.data().first.aheadBH))
++				ok(d2 < 1.0, "seed %d: the two-player start reads the same both ways (largest difference %.1f units)" % [seed_, d2])
++				ok(r2[6] <= fall + 0.5 and r2[7] <= fall + 0.5, "seed %d: the two-player start: nor either way (%.1f and %.1f deg)" % [seed_, r2[6], r2[7]])
++				ok(r2[0] and r2[5][0] == 0 and r2[5][1] == 0, "seed %d: the two-player start: neither skid leaves the ground (%d and %d times)" % [seed_, r2[5][0], r2[5][1]])
++		for k in WorldStarts.KINDS:
++			if not (k in kinds):
++				ok(J.start(k).is_empty(), "seed %d: a kind the planet has none of (%s) gives nothing" % [seed_, k])
++				break
++	print("  note: %d of 4 planets have a folded range for the first fight" % folded)
++	# a named ring gets the field line only when it is the whole planet
++	var was: int = SimConst.PLANET_NC
++	var P: WorldPlanet.Planet = WorldPlanet.make(7)
++	var home: Array = WorldRingPick.placePoint(P, 0)
++	var first_: Dictionary = WorldRingPick.arenaOf(WorldRingPick.roundSpec(home, SimCampaign.ringCols, 0.7))
++	ok(SimCampaign.ringCols < was and not _line_(7, first_), "Campaign's first ring (%d columns round a home) is unchanged: no field line" % SimCampaign.ringCols)
++	ok(not _line_(7, WorldRingPick.arenaOf(WorldRingPick.throughSpec(home, 1200, 0.7))), "a part ring (1200 of %d columns) gets no field line" % was)
++	ok(_line_(7, WorldRingPick.arenaOf(WorldRingPick.throughSpec(home, was, 0.7))), "a whole ring the arena names has one")
++	WorldTrench.setOn(false)
++	print("STARTS: %d check(s) failed" % fails)
++	end_check(0 if fails == 0 else 1)
+diff --git a/sim/world/tools/starts_check.gd.uid b/sim/world/tools/starts_check.gd.uid
+new file mode 100644
+index 000000000..705426bd1
+--- /dev/null
++++ b/sim/world/tools/starts_check.gd.uid
+@@ -0,0 +1 @@
++uid://kycjged31tmp
+diff --git a/tools/schemas/biomes-starts.schema.json b/tools/schemas/biomes-starts.schema.json
+new file mode 100644
+index 000000000..9ab7814fb
+--- /dev/null
++++ b/tools/schemas/biomes-starts.schema.json
+@@ -0,0 +1,238 @@
++{
++ "$schema": "https://json-schema.org/draft/2020-12/schema",
++ "$id": "meridian/biomes-starts",
++ "title": "biomes.starts/1",
++ "description": "data/biomes/starts.json: where a fight could start, by kind of ground (WorldStarts; docs/world/pick-a-kind.md). Policy: every key required, additionalProperties false (a key the call does not read is an error).",
++ "type": "object",
++ "required": [
++  "schema",
++  "_about",
++  "enabled",
++  "points",
++  "bearings",
++  "keep",
++  "enough",
++  "stepBH",
++  "levelBH",
++  "standDeg",
++  "patchBH",
++  "first",
++  "any",
++  "sea",
++  "town",
++  "repeat"
++ ],
++ "additionalProperties": false,
++ "properties": {
++  "schema": {
++   "const": "biomes.starts/1"
++  },
++  "_about": {
++   "type": "string"
++  },
++  "enabled": {
++   "type": "boolean"
++  },
++  "points": {
++   "type": "integer",
++   "minimum": 50,
++   "maximum": 20000,
++   "description": "Points of the planet the read looks at."
++  },
++  "bearings": {
++   "type": "integer",
++   "minimum": 1,
++   "maximum": 64,
++   "description": "Ways a line is tried through a point."
++  },
++  "keep": {
++   "type": "integer",
++   "minimum": 3,
++   "maximum": 200,
++   "description": "Spots the first pass keeps for each kind."
++  },
++  "enough": {
++   "type": "integer",
++   "minimum": 3,
++   "maximum": 50,
++   "description": "Spots of a kind that pass the second pass before it stops checking that kind."
++  },
++  "stepBH": {
++   "type": "number",
++   "minimum": 0.5,
++   "maximum": 20,
++   "description": "How far apart the ground is read along a line."
++  },
++  "levelBH": {
++   "type": "number",
++   "minimum": 0,
++   "maximum": 20,
++   "description": "The most their heights differ."
++  },
++  "standDeg": {
++   "type": "number",
++   "minimum": 5,
++   "maximum": 60,
++   "description": "The steepest ground they stand on."
++  },
++  "patchBH": {
++   "type": "number",
++   "minimum": 0,
++   "maximum": 60,
++   "description": "The same kind of ground this far each side of the spot."
++  },
++  "first": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "aheadBH",
++    "upDeg",
++    "fallDeg",
++    "throwSpeed",
++    "boost",
++    "halfFromBH",
++    "throwForce",
++    "ground"
++   ],
++   "properties": {
++    "aheadBH": {
++     "type": "number",
++     "minimum": 5,
++     "maximum": 200
++    },
++    "upDeg": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 60
++    },
++    "fallDeg": {
++     "type": "number",
++     "minimum": 5,
++     "maximum": 60,
++     "description": "The throw leaves this far below level: ground that falls faster from the rival, on average over any stretch from 10 body heights to aheadBH, is never met, and the body flies the line."
++    },
++    "throwSpeed": {
++     "type": "number",
++     "minimum": 500,
++     "maximum": 10000,
++     "description": "A tier 3 throw along the ground at its touch, units a second."
++    },
++    "boost": {
++     "type": "number",
++     "minimum": 1,
++     "maximum": 3,
++     "description": "The sideways boost a launched body moves by."
++    },
++    "halfFromBH": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 200,
++     "description": "From here on the body has half its speed."
++    },
++    "throwForce": {
++     "type": "number",
++     "minimum": 1,
++     "maximum": 100,
++     "description": "The landing force the trench's depth is by."
++    },
++    "ground": {
++     "type": "string",
++     "enum": [
++      "rock",
++      "soil",
++      "sand",
++      "snow",
++      "ice",
++      "paving"
++     ],
++     "description": "The ground row the trench's depth is read with."
++    }
++   },
++   "description": "The first fight's ground beyond the rival."
++  },
++  "any": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "aheadBH",
++    "upDeg"
++   ],
++   "properties": {
++    "aheadBH": {
++     "type": "number",
++     "minimum": 5,
++     "maximum": 200
++    },
++    "upDeg": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 60
++    }
++   },
++   "description": "Every other start's ground beyond each fighter."
++  },
++  "sea": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "lineBH",
++    "share"
++   ],
++   "properties": {
++    "lineBH": {
++     "type": "number",
++     "minimum": 10,
++     "maximum": 2000
++    },
++    "share": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 1
++    }
++   },
++   "description": "The most of the line each way that may be sea."
++  },
++  "town": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "nearBH",
++    "farBH"
++   ],
++   "properties": {
++    "nearBH": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 2000
++    },
++    "farBH": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 4000
++    }
++   },
++   "description": "A town's edge: how near at the nearest, how far at the farthest."
++  },
++  "repeat": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "bh",
++    "n"
++   ],
++   "properties": {
++    "bh": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 4000
++    },
++    "n": {
++     "type": "integer",
++     "minimum": 0,
++     "maximum": 50
++    }
++   },
++   "description": "A new start keeps this far from the last n."
++  }
++ }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index df43a016f..33d44c256 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -587,6 +587,10 @@
+       "match": "data/biomes/bones.json",
+       "schema": "biomes-bones.schema.json"
+     },
++    {
++      "match": "data/biomes/starts.json",
++      "schema": "biomes-starts.schema.json"
++    },
+     {
+       "match": "data/biomes/craters.json",
+       "schema": "biomes-craters.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 122dc6433..8f06ba948 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "trench_check", "bones_check", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "trench_check", "bones_check", "brunt_check", "starts_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+     "power_world_check",
+     "memory_model_check",
