@@ -1,0 +1,91 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 86a221880..35cbc769f 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320402,6 +320402,86 @@
+         "rule": "type",
+         "pointer": "/modes/horde/refused_actions"
+       }
++    },
++    {
++      "id": "trench-no-side-guard-ok",
++      "schema": "biomes-trench.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/trench.json",
++          "set": {
++            "/maxSide": 0
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "trench-enabled-not-boolean",
++      "schema": "biomes-trench.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/trench.json",
++          "set": {
++            "/enabled": "on"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
++    {
++      "id": "trench-side-guard-negative",
++      "schema": "biomes-trench.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/trench.json",
++          "set": {
++            "/maxSide": -1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/maxSide"
++      }
++    },
++    {
++      "id": "trench-erase-from-the-edge",
++      "schema": "biomes-trench.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/trench.json",
++          "set": {
++            "/eraseFrom": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/eraseFrom"
++      }
++    },
++    {
++      "id": "trench-ground-row-short",
++      "schema": "biomes-trench.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/trench.json",
++          "set": {
++            "/ground/ice": [
++              1.0,
++              0.25
++            ]
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minItems",
++        "pointer": "/ground/ice"
++      }
+     }
+   ],
+   "text": [

@@ -1,6 +1,6 @@
 # Park 1: the bones, off
 
-World, 21 December 2026. **Status: written, not yet run.** Apply after `../dial-field-memo/` (it reads `Planet.dials`). Contract: `docs/world/planet-with-bones.md` section 1 and `docs/architecture/broken-ground-contract.md`.
+World, 21 December 2026. **Status: `bones_check` run, 0 failed** (0.46 ms a blow warm, 15.6 ms with nothing read). `grant-tools-cases.patch` is Tools' file (the schema's cases; without it the data check fails; beside the trench's, keep both sets). Contract: `docs/world/planet-with-bones.md` section 1 and `docs/architecture/broken-ground-contract.md`.
 
 `sim/world/bones.gd` (`WorldBones`), `data/biomes/bones.json` (`"enabled": false`), its schema, `sim/world/tools/bones_check.gd` (listed in `tools/world-checks.json`), and one field on `Planet` for the column cache. Nothing reads it, so no match or hash changes.
 
@@ -8,6 +8,6 @@ World, 21 December 2026. **Status: written, not yet run.** Apply after `../dial-
 
 **Not built:** built ground (`over`), and anything that reads the bones.
 
-**Owed before landing:** `bones_check` (order, warm and cold, worker, continuity, beds, climate, ring, bound, and the measured cost per column, which replaces the estimate).
+**Owed before landing:** the world job.
 
 **Condition (21 December).** A skid stops dead at ground steeper than 45° measured over one step (`WorldContact.stepContact`), so stepped walls and steep edges would make every crater ramp a wall. **No ledge and no steep edge ships until the slope is read over two body heights** (`../wall-span/`). Nothing here shapes the ground; it binds the parks that will (craters' ledges, park 2).

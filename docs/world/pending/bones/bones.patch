@@ -1426,6 +1426,13 @@ index 000000000..5f3243433
 +		out.append(y * m)
 +		out.append(z * m)
 +	return out
+diff --git a/sim/world/bones.gd.uid b/sim/world/bones.gd.uid
+new file mode 100644
+index 000000000..e864b171e
+--- /dev/null
++++ b/sim/world/bones.gd.uid
+@@ -0,0 +1 @@
++uid://c76d6quraohpn
 diff --git a/sim/world/planet.gd b/sim/world/planet.gd
 index 0874d8ece..15bc90338 100644
 --- a/sim/world/planet.gd
@@ -1711,6 +1718,13 @@ index 000000000..c3a0617b4
 +	WorldFieldCache.enabledOverride = -1
 +	print("BONES: %d check(s) failed" % fails)
 +	end_check(0 if fails == 0 else 1)
+diff --git a/sim/world/tools/bones_check.gd.uid b/sim/world/tools/bones_check.gd.uid
+new file mode 100644
+index 000000000..909ca22dd
+--- /dev/null
++++ b/sim/world/tools/bones_check.gd.uid
+@@ -0,0 +1 @@
++uid://cc2mqqj4gw4qg
 diff --git a/tools/schemas/biomes-bones.schema.json b/tools/schemas/biomes-bones.schema.json
 new file mode 100644
 index 000000000..1291564ea

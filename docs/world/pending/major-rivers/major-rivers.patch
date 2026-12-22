@@ -1,0 +1,794 @@
+diff --git a/data/biomes/rivers.json b/data/biomes/rivers.json
+index 856bd32a9..74afef1e6 100644
+--- a/data/biomes/rivers.json
++++ b/data/biomes/rivers.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.rivers/1",
+-  "_about": "Planet generation 2's rivers (docs/world/rivers.md; read by sim/world/rivers.gd). enabled: off, nothing here runs and a planet is as it was. rain: runoff a land cell sheds is its carried moisture over `dry` (times gain), none where the temperature is under `frozenT` (a frozen river is not a channel). flow: a cell whose runoff, added up downstream, passes `river` is a river cell; `ref` is the flow a river of the base width carries. span: where a ring crosses a river it is a channel `width0 + width1 x sqrt(flow / ref)` columns wide (at least minCols, at most maxCols), `depth0 + depth1 x sqrt(flow / ref)` units deep at most maxDepth (under the depth that hides a fighter, so a river is always waded), its flat surface `freeboard` under the lower of the two banks (read `bank` columns outside the channel), snapped to the lowest ground within `reach` columns of the geometric crossing, never on ground under `floor` (the sea's edge) or within `margin` columns of a settlement or on a settlement's ground. spacing: of the crossings at most one is kept in any gapUnits (Game Design 23b row 13: the strongest; crossings under 640 units apart are one span), and at most maxPerRing a ring. refuse: fine biomes a river does not cross.",
++  "_about": "Planet generation 2's rivers (docs/world/rivers.md; read by sim/world/rivers.gd). enabled: off, nothing here runs and a planet is as it was. rain: runoff a land cell sheds is its carried moisture over `dry` (times gain), none where the temperature is under `frozenT` (a frozen river is not a channel). flow: a cell whose runoff, added up downstream, passes `river` is a river cell; `ref` is the flow a river of the base width carries. span: where a ring crosses a river it is a channel `width0 + width1 x sqrt(flow / ref)` columns wide (at least minCols, at most maxCols), `depth0 + depth1 x sqrt(flow / ref)` units deep at most maxDepth (under the depth that hides a fighter, so a river is always waded), its flat surface `freeboard` under the lower of the two banks (read `bank` columns outside the channel), snapped to the lowest ground within `reach` columns of the geometric crossing, never on ground under `floor` (the sea's edge) or within `margin` columns of a settlement or on a settlement's ground. spacing: of the crossings at most one is kept in any gapUnits (Game Design 23b row 13: the strongest; crossings under 640 units apart are one span), and at most maxPerRing a ring. refuse: fine biomes a river does not cross. major (gen 3 only, and only with enabled): a planet's big rivers are chosen by count, not by flow.river: the count largest mouths, mouths at least apart units from each other, each followed upstream by its largest inflow while the flow stays over share of the mouth's; a river stops short of any place (its radius and margin) or refused biome, and one under minCells cells is left out. minCols to maxCols wide with flow, depth as span's (waded). maxCut: the most a channel cuts into a hillside. craters: a hole that opens into a river fills to its level (with water.json flood off too). count 0: the threshold rivers of gen 2.",
+   "enabled": false,
+   "rain": {
+     "dry": 0.2,
+@@ -29,6 +29,16 @@
+     "gapUnits": 3000.0,
+     "maxPerRing": 12
+   },
++  "major": {
++    "count": 4,
++    "share": 0.12,
++    "minCells": 4,
++    "apart": 12000.0,
++    "margin": 320.0,
++    "maxCols": 48,
++    "maxCut": 150.0,
++    "craters": true
++  },
+   "refuse": [
+     "ice_sheet",
+     "sea_ice",
+diff --git a/docs/world/rivers.md b/docs/world/rivers.md
+index abc496642..f0a56d1ad 100644
+--- a/docs/world/rivers.md
++++ b/docs/world/rivers.md
+@@ -62,3 +62,27 @@ Erosion carving, deltas and floodplains, tides, a river that changes course in a
+ 4. A "Rivers" setting, if wanted, is the count: none 0, few 2, some 4, many 8.
+ 
+ All of it is in World's `rivers.gd` and `waterrec.gd`, pure and drawn from nothing, so the same on every PC. **Before any river is switched on for gen 3** the faults in `planet-with-bones.md` section 2 (row C: rivers through towns, trees cleared in the wrong place, buildings with their feet in the bed) have to be fixed.
++
++## Big rivers on gen 3, chosen by count (21 December; parked off, not run)
++
++`rivers.json` `major`, read only with `enabled` on and only on gen 3. Gen 2 keeps the threshold rivers.
++
++**The rule.** The 4 largest mouths, at least 12,000 units apart, each followed upstream by its largest inflow while the flow stays over 0.12 of the mouth's. A river stops short of any place or refused ground, and one under 4 climate cells (about 3,200 units) is left out for the next mouth. Widths run from 5 to 48 columns (160 to 1,536 units) by flow. Depth stays as before, at most 70, so a river is always waded.
++
++**The faults it mends** (`planet-with-bones.md` section 2.4):
++
++| Fault | Now |
++| --- | --- |
++| C: rivers through towns, trees cleared in the wrong place | The towns and refused ground are tested once, for the whole planet. The fight's line reads the same records the ground does, so its trees, ground and water agree |
++| D: cliffs uphill, deep water downhill | Banks are read at the channel's edge. A channel cuts at most 150 into a hillside, eases to nothing at its edge, and fills a dip in its middle |
++| E: rivers only near the opening line | Every river is a record, all the way round (a few hundred at most). The far map's line is Rendering's, below |
++| F: phantom water near a crater | The line's columns aren't refilled for a river on the field |
++
++**A crater that opens into a river** fills to the river's own level, at once, with `water.json`'s flood off too (`major.craters`). "Opens into" means its middle, or a point at half or all of its radius, is in the channel; a filled hole beside it passes the level on. The hole can then be deeper than a fighter: the river is waded, a pool the fight dug in it isn't. The water appearing over a moment, as in the toy, is a look for Rendering.
++
++**Not done.** Water doesn't flow down a dug trench from far off. Segments still run straight between climate cells 800 units apart. A planet whose big rivers all meet a town may get fewer than 4; the check counts it.
++
++**Lines for others.** Rendering: `render/.../farmap.gd` draws every cell over `flow.river`; with `major` on it should draw `WorldRivers.majorsOf(P)`. Simulation: none; the river records go into `S.fieldRecs` as before.
++
++**Check:** `sim/world/tools/major_rivers_check.gd` (twelve seeds; counts the rivers, the lines that cross one, the depth, a crater, and that the switch off moves nothing).
++
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index f36d33e3b..dc4c42362 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -754,8 +754,11 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet =
+ 			if P == null:
+ 				P = WorldPlanet.make(int(S.planetRing.seed))
+ 			var bl: Array = WorldWaterRec.riverBed(P, rec, qx, qy, qz)
+-			if not bl.is_empty() and float(bl[0]) < out:
+-				out = float(bl[0])
++			if not bl.is_empty():
++				if rec.has("maj"):
++					out = WorldWaterRec.majorGround(out, rec, float(bl[0]), float(bl[1]))
++				elif float(bl[0]) < out:
++					out = float(bl[0])
+ 		elif kind == "lake" and (rec.has("dug") or bool(rec.get("tight", false))):   # GW2: the lake's bowl (plans.lakeDig) is cut, and a spill lake's creased shore cells filled (GB-011), before the pads and the water read the ground
+ 			if P == null:
+ 				P = WorldPlanet.make(int(S.planetRing.seed))
+@@ -797,7 +800,8 @@ static func recordWater(S, qx: float, qy: float, qz: float, h: float, planet = n
+ 				P = WorldPlanet.make(int(S.planetRing.seed))
+ 			var bl: Array = WorldWaterRec.riverBed(P, rec, qx, qy, qz)
+ 			if not bl.is_empty():
+-				best = maxf(best, float(bl[1]) - h)
++				# a big river's own water is never deeper than a river's deepest: deeper is a hole the fight dug, and that water is the flood's (above)
++				best = maxf(best, minf(float(bl[1]) - h, WorldRivers.K_DMAX) if rec.has("maj") else float(bl[1]) - h)
+ 	return maxf(maxf(best, lakeBest), flood)
+ 
+ 
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index 070de1157..a6ee069d7 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -224,6 +224,31 @@ static func setFlood(on_: bool) -> void:
+ 	K_FLOOD_ON = on_
+ 
+ 
++## Do holes fill from the big rivers (rivers.json on, major.craters, gen 3)? Read even with water.json flood off; then the rivers are the only source.
++static func riverFill(S) -> bool:
++	return S.planetGen >= 3 and WorldRivers.enabled() and WorldRivers.K_MAJ_N > 0 and WorldRivers.K_MAJ_CRATERS
++
++
++## The level of the big river a hole of radius R at unit direction q opens into (its middle, or eight points at half and at all of its radius, inside a channel), or of a filled hole it overlaps; DRY for neither.
++static func _riverLevel(S, q: Array, R: float) -> float:
++	var lv: float = WorldStore.overlappingWater(S, q, R)
++	if S.fieldRecs.is_empty() or S.planetRing == null or not S.planetRing.has("seed"):
++		return lv
++	var P: WorldPlanet.Planet = WorldPlanet.make(int(S.planetRing.seed))
++	var b: Array = WorldGlobe.basis(q)
++	var pts: Array = [q]
++	for bi in range(WorldGlobe.bearings().size()):
++		pts.append(WorldGlobe.pointAt(q, b, bi, 0.5 * R))
++		pts.append(WorldGlobe.pointAt(q, b, bi, R))
++	for p in pts:
++		for rec in WorldWaterRec.near(S, p[0], p[1], p[2]):
++			if rec.k == "river" and rec.has("maj"):
++				var bl: Array = WorldWaterRec.riverBed(P, rec, p[0], p[1], p[2])
++				if not bl.is_empty():
++					lv = _lower(lv, float(bl[1]))
++	return lv
++
++
+ ## The level a source of water at unit direction p stands at (the field's own ground there, never the store's holes), or DRY: the sea at its level, a lake at its surface, a wet biome's table below the ground.
+ static func floodSource(S, p: Array, tableToo: bool) -> float:
+ 	if S.planetRing == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty() or not S.planetRing.has("seed"):
+@@ -258,7 +283,9 @@ static func _lower(a: float, b: float) -> float:
+ 
+ ## The level a hole of radius R and depth d dug at unit direction q holds water at, or DRY. Off, or too shallow, or with no source: DRY.
+ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+-	if not floodOn() or d < K_FLOOD_MINDUG:
++	if not floodOn():
++		return _riverLevel(S, q, R) if riverFill(S) and d >= K_FLOOD_MINDUG else WorldStore.DRY
++	if d < K_FLOOD_MINDUG:
+ 		return WorldStore.DRY
+ 	var lv: float = WorldStore.overlappingWater(S, q, R)
+ 	lv = _lower(lv, floodSource(S, q, true))
+@@ -272,7 +299,7 @@ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+ 
+ ## The same for a groove from planet point a to b, half width hw, cut depth deep: the search is round its middle, out to its half length and its width.
+ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float) -> float:
+-	if not floodOn() or depth < K_FLOOD_MINDUG:
++	if depth < K_FLOOD_MINDUG or not (floodOn() or riverFill(S)):
+ 		return WorldStore.DRY
+ 	var mx: float = a[0] + b[0]
+ 	var my: float = a[1] + b[1]
+@@ -285,13 +312,15 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
+ 	var ey: float = b[1] - a[1]
+ 	var ez: float = b[2] - a[2]
+ 	var half: float = 0.5 * sqrt(ex * ex + ey * ey + ez * ez) * SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
++	if not floodOn():
++		return _lower(_riverLevel(S, m, hw), _lower(_riverLevel(S, a, hw), _riverLevel(S, b, hw)))
+ 	var lv: float = _lower(floodLevelFor(S, m, half + hw, depth), floodSource(S, a, true))
+ 	return _lower(lv, floodSource(S, b, true))
+ 
+ 
+ ## The depth of the flood at unit direction q whose ground (the field's and the store's) is h: the level of the water held in the holes there, less h, where positive; 0 for none. Read by WorldField.recordWater.
+ static func floodDepth(S, qx: float, qy: float, qz: float, h: float) -> float:
+-	if not floodOn() or int(S.storeN) == 0:
++	if int(S.storeN) == 0 or not (floodOn() or riverFill(S)):
+ 		return 0.0
+ 	var lv: float = WorldStore.waterLevelAt(S, qx, qy, qz)
+ 	return maxf(0.0, lv - h) if lv > WorldStore.DRY * 0.5 else 0.0
+diff --git a/sim/world/lakes.gd b/sim/world/lakes.gd
+index 75938c6ea..652d90dd4 100644
+--- a/sim/world/lakes.gd
++++ b/sim/world/lakes.gd
+@@ -251,7 +251,10 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
+ 		return
+ 	var n: int = SimConst.NC
+ 	var dfm: PackedFloat32Array = WorldTerrain.lowD(S)
++	var fieldRivers: bool = WorldRivers.enabled() and WorldRivers.K_MAJ_N > 0 and S.planetGen >= 3 and S.frame != null   # a big river is a planet record: refilling its columns of the line it was planned on leaves phantom water when the line swings
+ 	for lk in lakes:
++		if fieldRivers and lk.size() > 4:
++			continue
+ 		for k in range(-cols, cols + 1):
+ 			var c: int = (c0 + k + n) % n
+ 			var off: int = (c - int(lk[0]) + n) % n
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 0874d8ece..96d47ad29 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -473,6 +473,7 @@ class Planet extends RefCounted:
+ 	var gen: int = 1                         # the generation this planet is made by (WorldClimate.genNow)
+ 	var grid = null                          # gen 2: the climate grid (WorldClimate.Grid), made when first asked
+ 	var flow = null                          # gen 2 with rivers.json on: the drainage of that grid (WorldRivers.Flow), made when first asked
++	var majors = null                        # gen 3 with rivers.json on: the big rivers (WorldRivers.majorsOf), made when first asked
+ 	var plates = null                        # gen 2: the plates (WorldLand.Plates), made when first asked
+ 	var platesB = null                       # gen 2 with land.json's b on: the B plates (WorldPlateB.State), made when first asked
+ 	var platesBJob = null                    # their make in steps (WorldPlateB.step): the state it has reached
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 020d8bb6b..2daa2d902 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -647,7 +647,9 @@ class GenJob extends RefCounted:
+ 			WorldBiomes.fineCols = fine
+ 			S.trees = WorldGround.layTrees(sl.fine, cols, S.base, WorldPlanet.treeSeed(P, sh), PackedFloat32Array(), WorldPlanet.treeKeys(sl))
+ 			lakes = WorldLakes.plan(S.base, chords, sl.fine, cols)   # window 5: the valleys of the ring that hold water; trees do not grow in them
+-			if WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
++			if WorldRivers.majorOn(P):   # rivers.json major (gen 3): the strip reads the same records the field does, so its trees, its ground and its water agree with them
++				lakes = lakes + WorldWaterRec.majorStrip(P, sl.circ, S.base, lakes)
++			elif WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
+ 				var rsp: Dictionary = WorldPlanetWorld.specOf(sl.circ)
+ 				if not rsp.is_empty():
+ 					var rv: Array = WorldRivers.plan(P, rsp, S.base, chords, sl.fine, cols, lakes)
+diff --git a/sim/world/rivers.gd b/sim/world/rivers.gd
+index a88560e7b..74a967420 100644
+--- a/sim/world/rivers.gd
++++ b/sim/world/rivers.gd
+@@ -39,6 +39,14 @@ static var K_MARGIN: int = 10
+ static var K_FLOOR: float = 5.0
+ static var K_GAP: float = 3000.0
+ static var K_MAXN: int = 12
++static var K_MAJ_N: int = 4
++static var K_MAJ_SHARE: float = 0.12
++static var K_MAJ_CELLS: int = 4
++static var K_MAJ_APART: float = 12000.0
++static var K_MAJ_MARGIN: float = 320.0
++static var K_MAJ_COLS: int = 48
++static var K_MAJ_CUT: float = 150.0
++static var K_MAJ_CRATERS: bool = true
+ static var _refuse := PackedByteArray()
+ 
+ 
+@@ -88,7 +96,7 @@ static func _load() -> void:
+ 	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
+ 		_errors.append("rivers.json: not a %s object" % SCHEMA)
+ 		return
+-	for k in ["enabled", "rain", "flow", "span", "spacing", "refuse"]:
++	for k in ["enabled", "rain", "flow", "span", "spacing", "major", "refuse"]:
+ 		if not j.has(k):
+ 			_errors.append("rivers.json: %s is missing" % k)
+ 	if not _errors.is_empty():
+@@ -132,6 +140,15 @@ static func _load() -> void:
+ 	K_FLOOR = float(sp.floor)
+ 	K_GAP = float(j.spacing.gapUnits)
+ 	K_MAXN = int(j.spacing.maxPerRing)
++	var mj: Dictionary = j.major
++	K_MAJ_N = int(mj.count)
++	K_MAJ_SHARE = float(mj.share)
++	K_MAJ_CELLS = int(mj.minCells)
++	K_MAJ_APART = float(mj.apart)
++	K_MAJ_MARGIN = float(mj.margin)
++	K_MAJ_COLS = int(mj.maxCols)
++	K_MAJ_CUT = float(mj.maxCut)
++	K_MAJ_CRATERS = bool(mj.craters)
+ 
+ 
+ # ===================================================================== the flow field
+@@ -387,6 +404,103 @@ static func flowOf(P: WorldPlanet.Planet) -> Flow:
+ 	return P.flow
+ 
+ 
++# ===================================================================== the big rivers (gen 3; chosen by count)
++
++## Whether this planet's rivers are the big ones chosen by count: rivers.json on, gen 3, major.count above 0.
++static func majorOn(P: WorldPlanet.Planet) -> bool:
++	return enabled() and P.gen >= 3 and K_MAJ_N > 0
++
++
++## The planet's big rivers, [{"cells": PackedInt32Array, source first and the sea cell last; "flow": its mouth's}], the largest first. Made once a planet. The mouths (a land cell draining into the sea) are
++## taken in order of flow, at least major.apart from those already taken; each is followed upstream by its largest inflow while the flow stays over major.share of the mouth's, and no further than the first
++## step that would run through a place or a refused biome. A stem under major.minCells cells is left out, and the next mouth is tried.
++static func majorsOf(P: WorldPlanet.Planet) -> Array:
++	if not _loaded:
++		_load()
++	if P.majors != null:
++		return P.majors
++	var F: Flow = flowOf(P)
++	if F == null or P.grid == null:
++		return []
++	var G: WorldClimate.Grid = P.grid
++	var n: int = F.w * F.h
++	var up := PackedInt32Array()
++	up.resize(n)
++	up.fill(-1)
++	var mouths: Array = []
++	for i in range(n):
++		var rc: int = F.recv[i]
++		if rc < 0 or G.ht[i] < 0.0:
++			continue
++		if G.ht[rc] < 0.0:
++			if F.flow[i] >= K_RIVER:
++				mouths.append(i)
++		elif up[rc] < 0 or F.flow[i] > F.flow[up[rc]]:
++			up[rc] = i
++	mouths.sort_custom(func(a, b): return F.flow[a] > F.flow[b] or (F.flow[a] == F.flow[b] and a < b))
++	var out: Array = []
++	for m in mouths:
++		if out.size() >= K_MAJ_N:
++			break
++		var close: bool = false
++		for r in out:
++			var o: int = r.cells[r.cells.size() - 2]
++			var dx: float = F.px[m] - F.px[o]
++			var dy: float = F.py[m] - F.py[o]
++			var dz: float = F.pz[m] - F.pz[o]
++			if sqrt(dx * dx + dy * dy + dz * dz) * P.R < K_MAJ_APART:
++				close = true
++				break
++		if close:
++			continue
++		var cells := PackedInt32Array()
++		cells.append(F.recv[m])
++		var prev: int = F.recv[m]
++		var c: int = m
++		while c >= 0:
++			if F.flow[c] < maxf(K_RIVER, K_MAJ_SHARE * F.flow[m]) or _refusedStep(P, F, c, prev):
++				break
++			cells.append(c)
++			prev = c
++			c = up[c]
++		if cells.size() < K_MAJ_CELLS + 1:
++			continue
++		cells.reverse()
++		out.append({"cells": cells, "flow": float(F.flow[m])})
++	P.majors = out
++	return out
++
++
++## Would the step from cell a to cell b run through a place or a refused biome?
++static func _refusedStep(P: WorldPlanet.Planet, F: Flow, a: int, b: int) -> bool:
++	var ax: float = F.px[a]
++	var ay: float = F.py[a]
++	var az: float = F.pz[a]
++	var ex: float = F.px[b] - ax
++	var ey: float = F.py[b] - ay
++	var ez: float = F.pz[b] - az
++	var e2: float = maxf(ex * ex + ey * ey + ez * ez, 1.0e-18)
++	var half: float = 0.5 * float(K_MAJ_COLS) * SimConst.COL
++	for i in range(P.n):
++		var t: float = clampf(((P.px[i] - ax) * ex + (P.py[i] - ay) * ey + (P.pz[i] - az) * ez) / e2, 0.0, 1.0)
++		var dx: float = P.px[i] - (ax + ex * t)
++		var dy: float = P.py[i] - (ay + ey * t)
++		var dz: float = P.pz[i] - (az + ez * t)
++		var reach: float = (P.rad[i] + K_MAJ_MARGIN + half) / P.R
++		if dx * dx + dy * dy + dz * dz < reach * reach:
++			return true
++	var mx: float = ax + 0.5 * ex
++	var my: float = ay + 0.5 * ey
++	var mz: float = az + 0.5 * ez
++	var ml: float = sqrt(mx * mx + my * my + mz * mz)
++	if ml < 1.0e-9:
++		return false
++	var W = WorldField.of(P)
++	WorldField.sample(W, mx / ml, my / ml, mz / ml, 1)
++	var fine: int = W.ofine
++	return fine >= 0 and fine < _refuse.size() and _refuse[fine] == 1
++
++
+ # ===================================================================== the ring's crossings
+ 
+ ## The places a ring crosses a river's line: [[column (a float, the ring's own columns), flow]], by geometry (the segment from a river cell's centre to its receiver's against the ring's circle).
+diff --git a/sim/world/tools/major_rivers_check.gd b/sim/world/tools/major_rivers_check.gd
+new file mode 100644
+index 000000000..843b10fd0
+--- /dev/null
++++ b/sim/world/tools/major_rivers_check.gd
+@@ -0,0 +1,161 @@
++extends "res://sim/world/tools/check_base.gd"
++## Gen 3's big rivers, chosen by count (WorldRivers.majorsOf, data/biomes/rivers.json major; docs/world/rivers.md). Ends on "MAJORS: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/major_rivers_check.gd [-- --negative-control]
++## On twelve seeds: how many separate rivers each planet gets and how long; that each is one chain from its source to the sea, clear of places and refused biomes, its mouth apart from the others; how many of
++## the fight's lines (three touch-downs a seed) cross one; that the strip and the field agree; that a river's own water is never deeper than a river's deepest; that a hole opened into one fills to its level;
++## and that with the switch off nothing moves. The negative control leaves the switch off in the "on" rows: they must fail.
++
++const SEEDS: Array = [7, 3, 11, 25, 42, 23, 5, 9, 13, 17, 31, 99]
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _mk(sd: int, touch: int) -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": sd, "touch": touch, "planetGen": 3, "planetSize": "medium"})
++	S.out.fx.clear()
++	return S
++
++
++## A short match's hash: the first seed's, nobody playing.
++func _short() -> int:
++	var S: SimState = _mk(SEEDS[0], 1)
++	for _t in range(120):
++		SimCore.step(S)
++		S.out.fx.clear()
++	var h: int = hash(str(SimHash.stateHash(S)))
++	SimCore.dispose(S)
++	return h
++
++
++func _spans(S: SimState) -> Array:
++	var out: Array = []
++	for lk in S.planetRing.get("lakes", []):
++		if lk.size() > 4:
++			out.append(lk)
++	return out
++
++
++## [ground, water] at column x of the line.
++func _at(S: SimState, x: float) -> Array:
++	var h: float = WorldTerrain.groundY(S, x)
++	var p: Array = WorldCrater._pointOf(S, x)
++	return [h, WorldField.recordWater(S, p[0], p[1], p[2], h)]
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldRivers.dataErrors().is_empty(), "rivers.json is clean (%s)" % str(WorldRivers.dataErrors()))
++	ok(not WorldRivers.enabled(), "the rivers ship off")
++
++	# off, on, off: the same match before and after
++	var before: int = _short()
++	WorldRivers.setOn(true)
++	var withRivers: SimState = _mk(SEEDS[0], 1)
++	SimCore.dispose(withRivers)
++	WorldRivers.setOn(false)
++	var after: int = _short()
++	var O: SimState = _mk(SEEDS[0], 1)
++	var recs: int = 0
++	for r in O.fieldRecs:
++		if r.k == "river":
++			recs += 1
++	ok(before == after and recs == 0 and _spans(O).is_empty(), "off: no river record, no river on the line, and a match is the same before and after they were on (%d records)" % recs)
++	SimCore.dispose(O)
++
++	WorldRivers.setOn(not control)
++	WorldClimate.useGen(3)
++	var most: int = WorldRivers.K_MAJ_N
++	var none: int = 0
++	var short_: int = 0
++	var chained: bool = true
++	var clear: bool = true
++	var apart: bool = true
++	for sd in SEEDS:
++		WorldClimate.useGen(3)
++		var P: WorldPlanet.Planet = WorldPlanet.make(sd)
++		var list: Array = WorldRivers.majorsOf(P) if WorldRivers.majorOn(P) else []
++		var say: Array = []
++		if list.size() == 0:
++			none += 1
++		if list.size() < mini(3, most):
++			short_ += 1
++		if list.size() > 0:
++			var F: WorldRivers.Flow = WorldRivers.flowOf(P)
++			var mouths: Array = []
++			for r in list:
++				var cells: PackedInt32Array = r.cells
++				var units: float = 0.0
++				for k in range(cells.size() - 1):
++					var i: int = cells[k]
++					var j: int = cells[k + 1]
++					chained = chained and F.recv[i] == j
++					clear = clear and not WorldRivers._refusedStep(P, F, i, j)
++					units += sqrt(pow(F.px[i] - F.px[j], 2.0) + pow(F.py[i] - F.py[j], 2.0) + pow(F.pz[i] - F.pz[j], 2.0)) * P.R
++				chained = chained and P.grid.ht[cells[cells.size() - 1]] < 0.0
++				var m: int = cells[cells.size() - 2]
++				for o in mouths:
++					apart = apart and sqrt(pow(F.px[m] - F.px[o], 2.0) + pow(F.py[m] - F.py[o], 2.0) + pow(F.pz[m] - F.pz[o], 2.0)) * P.R >= WorldRivers.K_MAJ_APART
++				mouths.append(m)
++				say.append("%d" % int(units))
++		print("  note: seed %d: %d river(s), units long %s" % [sd, list.size(), str(say)])
++	ok(none == 0, "every one of the %d planets has a river (%d have none)" % [SEEDS.size(), none])
++	ok(short_ == 0, "every planet has at least %d (%d have fewer)" % [mini(3, most), short_])
++	ok(none < SEEDS.size() and chained and clear and apart, "each is one chain to the sea, clear of places and refused biomes, mouths apart (chain %s, clear %s, apart %s)" % [str(chained), str(clear), str(apart)])
++
++	# the fight's lines
++	var lines: int = 0
++	var crossed: int = 0
++	var agree: bool = true
++	var deepest: float = 0.0
++	var found: Array = []   # [seed, touch, column] of one river on a line
++	for sd in SEEDS:
++		for touch in [1, 2, 3]:
++			var S: SimState = _mk(sd, touch)
++			lines += 1
++			var sp: Array = _spans(S)
++			if not sp.is_empty():
++				crossed += 1
++				for e in sp:
++					var mid: int = int(e[0]) + int(e[3]) / 2
++					var at: Array = _at(S, SimConst.COL * float(mid))
++					agree = agree and float(at[1]) > 0.0 and absf(float(S.water[mid]) - float(at[1])) < 25.0
++					for c in range(int(e[0]), int(e[1]) + 1):
++						deepest = maxf(deepest, float(_at(S, SimConst.COL * float(c))[1]))
++					if found.is_empty() and int(e[3]) >= 5:
++						found = [sd, touch, mid]
++			SimCore.dispose(S)
++	print("  note: %d of %d lines cross a river; the deepest water in a crossing is %.0f" % [crossed, lines, deepest])
++	ok(crossed > 0, "some line crosses a river")
++	ok(crossed > 0 and agree, "where the strip says river the field has water, at the strip's depth")
++	ok(crossed > 0 and deepest > 0.0 and deepest <= WorldRivers.K_DMAX + 0.5 and WorldRivers.K_DMAX < WorldWater.HIDE_MIN_DEPTH, "a river is waded: its water is at most %.0f deep (%.0f)" % [WorldRivers.K_DMAX, deepest])
++
++	# a hole opened into a river
++	if found.is_empty():
++		ok(false, "a hole opened into a river fills to its level (no river on any line)")
++	else:
++		var S: SimState = _mk(found[0], found[1])
++		S.powerOn = true
++		var x: float = SimConst.COL * float(found[2])
++		var far: float = SimWrap.wrap(x + 40000.0)
++		var a0: Array = _at(S, x)
++		var f0: Array = _at(S, far)
++		var level: float = float(a0[0]) + float(a0[1])
++		WorldCrater.dig(S, x, 6.0, S.fighters[0], "impact")
++		WorldCrater.dig(S, far, 6.0, S.fighters[0], "impact")
++		var a1: Array = _at(S, x)
++		var f1: Array = _at(S, far)
++		ok(float(a1[0]) < float(a0[0]) - 20.0 and absf(float(a1[0]) + float(a1[1]) - level) < 2.0, "a hole in the bed fills to the river's level: ground %.0f to %.0f, surface %.0f against %.0f" % [float(a0[0]), float(a1[0]), float(a1[0]) + float(a1[1]), level])
++		ok(float(f0[1]) > 0.0 or float(f1[1]) <= 0.0, "a hole far from any water stays dry (%.0f)" % float(f1[1]))
++		SimCore.dispose(S)
++
++	WorldRivers.setOn(false)
++	print("MAJORS: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 34d188d5b..e1c37655d 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -377,6 +377,8 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
+ 	var out: Array = []
+ 	if not WorldRivers.enabled():
+ 		return out
++	if WorldRivers.majorOn(P):   # the big rivers, whole: they are few, and the line turns
++		return majorRecords(P)
+ 	var F: WorldRivers.Flow = WorldRivers.flowOf(P)
+ 	if F == null or P.grid == null:
+ 		return out
+@@ -406,6 +408,103 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
+ 	return out
+ 
+ 
++## The big rivers as records, one a step of a stem (cell centre to its receiver), planet-wide. "maj" marks them: their banks are read at the channel's edge, their ground is cut and filled (majorGround) and
++## their own depth never passes a river's deepest.
++static func majorRecords(P: WorldPlanet.Planet) -> Array:
++	var out: Array = []
++	var list: Array = WorldRivers.majorsOf(P)
++	if list.is_empty():
++		return out
++	var F: WorldRivers.Flow = WorldRivers.flowOf(P)
++	var R: float = _R()
++	var top: float = maxf(float(list[0].flow), 1.0e-9)
++	for r in list:
++		var cells: PackedInt32Array = r.cells
++		for k in range(cells.size() - 1):
++			var i: int = cells[k]
++			var rc: int = cells[k + 1]
++			var mx: float = F.px[i] + F.px[rc]
++			var my: float = F.py[i] + F.py[rc]
++			var mz: float = F.pz[i] + F.pz[rc]
++			var ml: float = sqrt(mx * mx + my * my + mz * mz)
++			if ml < 1.0e-9:
++				continue
++			var dx: float = (F.px[i] - F.px[rc]) * R
++			var dy: float = (F.py[i] - F.py[rc]) * R
++			var dz: float = (F.pz[i] - F.pz[rc]) * R
++			var half: float = 0.5 * sqrt(dx * dx + dy * dy + dz * dz)
++			var wcols: int = clampi(int(round(float(WorldRivers.K_MIN_COLS) + float(WorldRivers.K_MAJ_COLS - WorldRivers.K_MIN_COLS) * sqrt(float(F.flow[i]) / top))), WorldRivers.K_MIN_COLS, maxi(WorldRivers.K_MAJ_COLS, WorldRivers.K_MIN_COLS))
++			var w: float = float(wcols) * SimConst.COL
++			out.append({"k": "river", "maj": true, "c": [mx / ml, my / ml, mz / ml], "r": half + 0.5 * w, "a": [F.px[i], F.py[i], F.pz[i]], "b": [F.px[rc], F.py[rc], F.pz[rc]], "flow": float(F.flow[i]), "w": w})
++	return out
++
++
++## The ground in a big river's channel, from the ground `h` there: toward the bed by the channel's own profile (all of the way in the middle, none at the edge, so there is never a step), cutting no more than
++## major.maxCut into a hillside (nor a third of the half width) and filling a dip in the middle up to the bed, so the river's own water is never deeper than its bed.
++static func majorGround(h: float, rec: Dictionary, bed: float, level: float) -> float:
++	var p: float = clampf((level - bed) / maxf(WorldRivers.depthOf(float(rec.flow)), 1.0e-9), 0.0, 1.0)
++	if h > bed:
++		return h - minf(h - bed, minf(WorldRivers.K_MAJ_CUT, 0.5 * float(rec.w) / 3.2) * p)
++	return h + (bed - h) * p
++
++
++## The strip's side of the big rivers, read from the same records as the field: the ground of the columns inside a channel is shaped as the field shapes it, and the wet runs are returned as lake entries
++## [first column, last column, level, count, flow]. A run is split where the level moves more than 20.
++static func majorStrip(P: WorldPlanet.Planet, circ: Dictionary, base: PackedFloat32Array, lakes: Array) -> Array:
++	var n: int = base.size()
++	var R: float = _R()
++	var stf: float = circ.get("st", 1.0)
++	var u: Array = circ.u
++	var v: Array = circ.v
++	var wet: Dictionary = {}   # column -> [level, flow]
++	for rec in majorRecords(P):
++		var c: Array = rec.c
++		if absf(WorldPlanet.lateral(P, circ, c[0], c[1], c[2])) > float(rec.r):
++			continue
++		var along: float = WorldPlanet.atan2f(c[0] * v[0] + c[1] * v[1] + c[2] * v[2], c[0] * u[0] + c[1] * u[1] + c[2] * u[2])
++		var mid: int = WorldPlanet.touchCol() + int(round(along * R * stf / SimConst.COL))
++		var span: int = int(ceil(float(rec.r) / SimConst.COL)) + 2
++		for k in range(-span, span + 1):
++			var i: int = posmod(mid + k, n)
++			var q: Array = WorldPlanet.columnPoint(P, circ, i)
++			var bl: Array = riverBed(P, rec, q[0], q[1], q[2])
++			if bl.is_empty():
++				continue
++			var shaped: float = majorGround(base[i], rec, float(bl[0]), float(bl[1]))
++			base[i] = shaped
++			if float(bl[1]) > shaped and (not wet.has(i) or float(bl[1]) < float(wet[i][0])):
++				wet[i] = [float(bl[1]), float(rec.flow)]
++	var cols: Array = wet.keys()
++	cols.sort()
++	var out: Array = []
++	var first: int = -1
++	var last: int = -1
++	var level: float = 0.0
++	var flow: float = 0.0
++	for i in cols:
++		var inLake: bool = false
++		for lk in lakes:
++			if posmod(i - int(lk[0]), n) < int(lk[3]):
++				inLake = true
++				break
++		if inLake:
++			continue
++		if first >= 0 and i == last + 1 and absf(float(wet[i][0]) - level) <= 20.0:
++			last = i
++			level = minf(level, float(wet[i][0]))
++			flow = maxf(flow, float(wet[i][1]))
++			continue
++		if first >= 0:
++			out.append([first, last, level, last - first + 1, flow])
++		first = i
++		last = i
++		level = float(wet[i][0])
++		flow = float(wet[i][1])
++	if first >= 0:
++		out.append([first, last, level, last - first + 1, flow])
++	return out
++
++
+ ## A river record's channel at a unit direction: [distance from the river's axis in units, the closest point's unit direction, the along-river unit tangent], or [] when the point is outside the record's reach.
+ static func _axis(rec: Dictionary, qx: float, qy: float, qz: float) -> Array:
+ 	var a: Array = rec.a
+@@ -432,7 +531,7 @@ static func _axis(rec: Dictionary, qx: float, qy: float, qz: float) -> Array:
+ 
+ 
+ ## The river's level at its axis point p with along-tangent t: the lower bank, a few columns each side across the river, less the freeboard. NAN where the banks are below WorldRivers.K_FLOOR (no river there).
+-static func _level(P: WorldPlanet.Planet, p: Array, t: Array) -> float:
++static func _level(P: WorldPlanet.Planet, p: Array, t: Array, edge: float = -1.0) -> float:   # edge: a big river's banks, this far from its axis (and the axis itself is read too)
+ 	var nx: float = p[1] * t[2] - p[2] * t[1]
+ 	var ny: float = p[2] * t[0] - p[0] * t[2]
+ 	var nz: float = p[0] * t[1] - p[1] * t[0]
+@@ -442,7 +541,7 @@ static func _level(P: WorldPlanet.Planet, p: Array, t: Array) -> float:
+ 	nx /= nl
+ 	ny /= nl
+ 	nz /= nl
+-	var s: float = float(WorldRivers.K_BANK) * SimConst.COL / _R()
++	var s: float = (float(WorldRivers.K_BANK) * SimConst.COL if edge < 0.0 else edge) / _R()
+ 	var ax: float = p[0] + nx * s
+ 	var ay: float = p[1] + ny * s
+ 	var az: float = p[2] + nz * s
+@@ -452,6 +551,8 @@ static func _level(P: WorldPlanet.Planet, p: Array, t: Array) -> float:
+ 	var bz: float = p[2] - nz * s
+ 	var bl: float = sqrt(bx * bx + by * by + bz * bz)
+ 	var lv: float = minf(WorldField.height(P, ax / al, ay / al, az / al), WorldField.height(P, bx / bl, by / bl, bz / bl)) - WorldRivers.K_FREE
++	if edge >= 0.0:
++		lv = minf(lv, WorldField.height(P, p[0], p[1], p[2]) - WorldRivers.K_FREE)
+ 	return lv if lv >= WorldRivers.K_FLOOR else NAN
+ 
+ 
+@@ -464,7 +565,7 @@ static func riverBed(P: WorldPlanet.Planet, rec: Dictionary, qx: float, qy: floa
+ 	var d: float = float(ax[0])
+ 	if d >= half:
+ 		return []
+-	var level: float = _level(P, ax[1], ax[2])
++	var level: float = _level(P, ax[1], ax[2], half + SimConst.COL if rec.has("maj") else -1.0)
+ 	if is_nan(level):
+ 		return []
+ 	var u: float = d / half
+diff --git a/tools/schemas/biomes-rivers.schema.json b/tools/schemas/biomes-rivers.schema.json
+index ac6170317..922f95142 100644
+--- a/tools/schemas/biomes-rivers.schema.json
++++ b/tools/schemas/biomes-rivers.schema.json
+@@ -12,6 +12,7 @@
+     "flow",
+     "span",
+     "spacing",
++    "major",
+     "refuse"
+   ],
+   "additionalProperties": false,
+@@ -195,6 +196,69 @@
+         }
+       }
+     },
++    "major": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "count",
++        "share",
++        "minCells",
++        "apart",
++        "margin",
++        "maxCols",
++        "maxCut",
++        "craters"
++      ],
++      "description": "Gen 3's big rivers, chosen by count.",
++      "properties": {
++        "count": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 12,
++          "description": "How many a planet gets at most; 0: the threshold rivers instead."
++        },
++        "share": {
++          "type": "number",
++          "minimum": 0.0,
++          "maximum": 1.0,
++          "description": "A main stem is followed upstream while its flow is over this share of its mouth's."
++        },
++        "minCells": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 100,
++          "description": "A shorter stem is left out, in climate cells."
++        },
++        "apart": {
++          "type": "number",
++          "minimum": 0.0,
++          "maximum": 200000.0,
++          "description": "Mouths at least this far apart, units."
++        },
++        "margin": {
++          "type": "number",
++          "minimum": 0.0,
++          "maximum": 100000.0,
++          "description": "A river keeps this far off a place's radius, units."
++        },
++        "maxCols": {
++          "type": "integer",
++          "minimum": 5,
++          "maximum": 96,
++          "description": "The widest, in columns."
++        },
++        "maxCut": {
++          "type": "number",
++          "minimum": 0.0,
++          "maximum": 1000.0,
++          "description": "The most a channel cuts into a hillside, units."
++        },
++        "craters": {
++          "type": "boolean",
++          "description": "A hole that opens into a river fills to its level."
++        }
++      }
++    },
+     "refuse": {
+       "type": "array",
+       "items": {
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..769bd0069 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -4,7 +4,7 @@
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+     "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+-    "lake_places_check", "lake_shore_check",
++    "lake_places_check", "lake_shore_check", "major_rivers_check",
+     "power_world_check",
+     "memory_model_check",
+     "control_check", "craters_check", "deepencheck", "demostart_check", "density_check", "depthreads_check", "directcheck", "epoch_check", "far_check", "farmap_check",
+@@ -132,6 +132,7 @@
+     "props_check": 1,
+     "repeat_check": 4,
+     "ringpick_check": 95,
++    "major_rivers_check": 240,
+     "rivers_check": 17,
+     "sea_rules_check": 3,
+     "beam_grid_check": 58,
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 960636cc4..b2463f4a1 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -168,6 +168,14 @@
+       "K_FLOOR": "data",
+       "K_GAP": "data",
+       "K_MAXN": "data",
++      "K_MAJ_N": "data",
++      "K_MAJ_SHARE": "data",
++      "K_MAJ_CELLS": "data",
++      "K_MAJ_APART": "data",
++      "K_MAJ_MARGIN": "data",
++      "K_MAJ_COLS": "data",
++      "K_MAJ_CUT": "data",
++      "K_MAJ_CRATERS": "data",
+       "_refuse": "data"
+     },
+     "field": {
