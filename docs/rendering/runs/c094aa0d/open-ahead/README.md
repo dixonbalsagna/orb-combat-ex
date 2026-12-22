@@ -87,3 +87,9 @@ The frames were deleted by the reader; the numbers and the guard's proof are wha
 ## Cost
 
 One more test of the nearby houses on ticks when a body flies faster than 2,000 a second, and up to 11 more points in the usual one while two beams meet. In the shader, one value a building worked out in the vertex stage. No timing taken yet (the quiet-window rule).
+
+## After it was parked (2026-12-22)
+
+Main's setting (696cf29c7 with this patch): open, pane, back, stage, patch, flash and flash_reg pass.
+
+On the copy's candidate (03c08c13e in Orb's state): the fast row reads 1.5 / 2.5 in normal and 0.5 / 1 in reduced; the beams at 40 read 1 / 1.5 in both modes; red 0; every proof holds. The fast row in normal is higher than on the older tree (0.5 / 0.5), around ticks 34 to 39, as the body passes trees close to the lens. What raised it hasn't been traced.
