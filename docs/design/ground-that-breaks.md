@@ -14,9 +14,9 @@ Game Design, 21 December 2026. Stream 10 of [planet-and-ground.md](../ep/proposa
 | 1 | A house |
 | 5 | A low tower. **Bare rock opens** (*first value*); below this it only cracks |
 | 12 | A street's road base is through |
-| 13 | The soil is through: the first rock under it |
 | 15 | A tall tower |
-| 25 | The second bed of that rock |
+| 18 | The soil is through: the first rock under it |
+| 36 | The second bed of that rock |
 
 | A straight-down send at | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | ---: | ---: | ---: | ---: |
@@ -37,20 +37,20 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Light blow,** thrown within 1 bh of the ground | Scuff, 0.5 wide | 0.7 | 1 | 1.4 | First value. Paint and dust, never a hole |
 | **Heavy blow,** same | Cracks underfoot, 1 | 1.4 | 2 | 2.7 | First value. Paint and a few loose pieces, never a hole |
-| **Plain slam** (Pile-On's, and the down strike) | 1.9 x 0.4 | 2.7 x 0.6 | 3.7 x 0.8 | 5.2 x 1.2 | Worked out, an eighth share |
-| **Slam** (a grab's throw or slam, the brawl's spike, a slam charged to level 1) | 2.4 x 0.7 | 3.4 x 1.0 | 4.7 x 1.4 | 6.6 x 1.9 | Worked out, a quarter share |
-| **Launch landing** (a lit launcher, a clean heavy's send, a slam charged to level 2) | 3.4 x 1.0 | 4.8 x 1.4 | 6.7 x 2.0 | 9.3 x 2.7 | Worked out, half share |
-| **Full-power hit** (a full B, a charge at level 3, a break) | 4.8 x 1.4 | 6.8 x 2.0 | 9.4 x 2.8 | 13.2 x 3.9 | Worked out, full share |
+| **Plain slam** (Pile-On's, and the down strike) | 1.2 x 0.4 | 1.7 x 0.6 | 2.4 x 0.8 | 3.4 x 1.1 | Worked out, an eighth share |
+| **Slam** (a grab's throw or slam, the brawl's spike, a slam charged to level 1) | 1.7 x 0.6 | 2.4 x 0.8 | 3.4 x 1.2 | 4.8 x 1.6 | Worked out, a quarter share |
+| **Launch landing** (a lit launcher, a clean heavy's send, a slam charged to level 2) | 2.5 x 0.8 | 3.4 x 1.2 | 4.8 x 1.6 | 6.7 x 2.3 | Worked out, half share |
+| **Full-power hit** (a full B, a charge at level 3, a break) | 3.5 x 1.2 | 4.9 x 1.7 | 6.8 x 2.3 | 9.5 x 3.2 | Worked out, full share |
 | **Trench** of a full send that lands shallow: width x depth | 3.1 x 0.8 | 3.7 x 1.2 | 4.6 x 1.6 | 5.9 x 2.2 | Widths worked out; depths are first values. See §1.9 |
 | **Beam,** full: cut width x depth | 2.1 x 0.5 | 2.8 x 0.9 | 4.3 x 1.4 | 5 x 2 | To try: a tenth wider than the beam itself, which is 1.9, 2.5, 3.9 and 4.5 wide by tier (Combat's); deeper by tier (mine) |
 | **Beam,** quick: the same | 1.3 x 0.25 | 1.3 x 0.45 | 1.3 x 0.7 | 1.3 x 1 | The same rule. A quick beam is 1.2 wide at every tier |
 | **Beam's burn,** full: width on the surface | 9 | 13 | 18 | 25 | Worked out. The scorch stays much wider than the cut |
-| **Heavy clash** near the ground | 2.8 x 0.6 | 3.4 x 0.8 | 4 x 0.9 | 4.5 x 1 | Combat's force. A dish that fades with height |
-| **Two beams bursting** near the ground | 8 x 2.4 | 13 x 3.7 | 17 x 4.9 | 21 x 6 | Combat's force. Rare, so it counts as a signature in §3.3 |
-| **Signature or finisher** | 14 x 4.3 | 20 x 5.9 | 31 x 6 | 44 x 6 | Worked out, nine times the energy; stopped at 6 deep (§3.3) |
+| **Heavy clash** near the ground | 1.8 x 0.6 | 2.2 x 0.8 | 2.6 x 0.9 | 2.9 x 1 | Combat's force. A dish that fades with height |
+| **Two beams bursting** near the ground | 6 x 2 | 9 x 3.1 | 12 x 4.1 | 15 x 5 | Combat's force. Rare, so it counts as a signature in §3.3 |
+| **Signature or finisher** | 10 x 3.5 | 15 x 5 | 22 x 6 | 36 x 6 | Worked out, nine times the energy; stopped at 6 deep (§3.3) |
 | **Powering up on the ground** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | In the game today |
 
-- **From a grab's slam up, soil takes its new shape** (§1.4): a little narrower and deeper, with a torn edge. Plain slams and clashes keep the soft, smooth dish. *A proposal until Orb has seen the toy.*
+- **From a grab's slam up, soil takes its new shape** (§1.4): narrower, with a torn edge. Plain slams and clashes keep the soft, smooth dish. *A proposal until Orb has seen the toy.*
 - **The marks differ in kind** (the plan's rule). A stomp cracks outward from the feet. A slam makes a round bowl. A thrown body makes a trench. A beam makes a long, straight, burnt cut and no bowl. Feet pushed back along the ground leave two scuffed lines (§1.9). The kind of touch decides, not only the force: a tier-4 stomp is over 5 and still only cracks rock. §1.5 shows all four on rock, §1.6 on a street.
 - **Light and heavy blows never dig.** They are most of a fight's blows, and Orb asked for craters tuned "way down for most impacts", with the largest saved for special attacks and big, telegraphed sends.
 
@@ -58,12 +58,12 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 
 Orb: fighters should "unleash more environment destruction as they power up through transformations".
 
-By size, only partly. A tier-4 crater is 2.7 times as wide as a tier-1 one, but the tier-1 full hit is already almost 10 bh across, most of a close picture. Two answers:
+By size, only partly. A tier-4 crater is 2.7 times as wide as a tier-1 one, but the tier-1 full hit is already 7 bh across, almost half of a close picture. Two answers:
 
 1. **Growth in kind (ruled).** Each tier unlocks a new thing the ground does (§1.3). This carries the escalation even where sizes look alike.
-2. **A smaller tier 1 (to try).** The crater's radius takes a share by tier: **0.7, 0.8, 0.9, 1**. A full hit then goes 3.4, 5.4, 8.5, 13.2 bh: nearly four times from first tier to last. Only the hole changes; speed, distance and damage don't. Show Orb both, side by side, in the joined toy. **I recommend it.**
+2. **A smaller tier 1 (to try).** The crater's radius takes a share by tier: **0.7, 0.8, 0.9, 1**. A full hit then goes 2.5, 3.9, 6.1, 9.5 bh: nearly four times from first tier to last. Only the hole changes; speed, distance and damage don't. Show Orb both, side by side, in the joined toy. Soil's narrower holes already leave tier 1 more room, so this matters less than it did.
 
-**A fault to fix with it.** Pile-On's slam always drives a body down at 2,000 whatever the tier, and the energy model no longer adds the tier afterwards. So its crater is **4.7 x 1.0 bh at tier 1 and at tier 4** (`sim/core/juggle.gd`, `_slam`). The brawl's spike has the same shape (`sim/director/brawl.gd`, at 1,800). **Ruling:** both take their crater from the energy model like every other blow. A plain slam takes an eighth (**1.9, 2.7, 3.7, 5.2 bh**) and each charge level doubles it: a quarter, a half, the full hit. The brawl's spike takes a quarter, because it ends a brawl and comes once in a while (Combat's). The slam's speed stays. This also makes Pile-On's ground last (§3).
+**A fault to fix with it.** Pile-On's slam always drives a body down at 2,000 whatever the tier, and the energy model no longer adds the tier afterwards. So its crater is **4.7 x 1.0 bh at tier 1 and at tier 4** (`sim/core/juggle.gd`, `_slam`). The brawl's spike has the same shape (`sim/director/brawl.gd`, at 1,800). **Ruling:** both take their crater from the energy model like every other blow. A plain slam takes an eighth (**1.2, 1.7, 2.4, 3.4 bh**) and each charge level doubles it: a quarter, a half, the full hit. The brawl's spike takes a quarter, because it ends a brawl and comes once in a while (Combat's). The slam's speed stays. This also makes Pile-On's ground last (§3).
 
 ### 1.3 What each tier reaches
 
@@ -71,11 +71,11 @@ World's column, from the top: a skin (turf, crust), a loose layer (soil, sand), 
 
 | Tier | A full hit goes down | It reaches | New at this tier |
 | ---: | ---: | :--- | :--- |
-| 1 | 1.4 bh | Through the skin, into the soil | The surface breaks: turf peels, paving tilts, sand sprays |
-| 2 | 2 bh | To the foot of the soil | Cracks run out past the hole. Trees near the edge fall |
-| 3 | 2.8 bh | **The first rock** | Slabs stand up. A steep slope can let go |
-| 4 | 3.9 bh | **About 2 bh into the rock** | A second bed shows. Long cracks join nearby craters. A ridge is notched, a cliff comes down |
-| Signature | 4.3 to 6 bh | Rock at any tier | The place's own version of the signature |
+| 1 | 1.2 bh | Through the skin, into the soil | The surface breaks: turf peels, paving tilts, sand sprays |
+| 2 | 1.7 bh | Deep in the soil | Cracks run out past the hole. Trees near the edge fall |
+| 3 | 2.3 bh | **The first rock** | Slabs stand up. A steep slope can let go |
+| 4 | 3.2 bh | **About 1 bh into the rock** | A second bed shows. Long cracks join nearby craters. A ridge is notched, a cliff comes down |
+| Signature | 3.5 to 6 bh | Rock at any tier | The place's own version of the signature |
 
 **The ask of World's data:** on ordinary ground, skin and loose layer together about **2 bh deep (150 units)**, and beds in the rock about **60 units** thick, which is also Art's band. The table then comes true by itself, with no rule about tiers. Thin soil on a ridge shows rock at tier 1 and deep desert sand hides it from all but a signature. Both are right.
 
@@ -85,11 +85,11 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 
 | Ground | Tier 1 | Tier 4 | What the player sees |
 | :--- | :--- | :--- | :--- |
-| Soil, turf, forest floor | 4.8 x 1.4 | 13.2 x 3.9 | One torn edge under the turf, then fallen soil; trees near the rim lean out |
+| Soil, turf, forest floor | 3.5 x 1.2 | 9.5 x 3.2 | One torn edge under the turf, then fallen soil; trees near the rim lean out |
 | Paving (a street, §1.6) | 4.6 x 1.6 | 12.4 x 4.4 | Tilted slabs. Lane lines break with their slab |
 | Rock | 3.8 x 1.6 | 10.2 x 4.3 | A star of cracks, blocks, clear layers in stepped walls |
 | Sand | 3.5 x 1.1 | 9.5 x 2.9 | A soft cone, no edge; the walls slide at once, and slid sand lies far past it |
-| Snow | 4.8 x 1.3 | 13.2 x 3.6 | Narrow, deep and clean-edged; powder |
+| Snow | 3.5 x 1.3 | 9.5 x 3.6 | Narrow, deep and clean-edged; powder |
 | Ice | 3.5 x 0.9 | 9.5 x 2.6 | A broken edge, tipped plates, long cracks far past it. Sea ice breaks through to water |
 | Frozen soil | 4.0 x 1.7 | 11 x 4.5 | Big flat plates |
 | Mud | 3.5 x 0.6 | 9.5 x 1.5 | Closes in on itself and stands in water |
@@ -98,33 +98,35 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 | Shingle | 3.5 x 1.1 | 9.5 x 2.9 | Like sand, but it rattles; fills near the sea |
 | Rubble | 3.5 x 1.1 | 9.5 x 2.9 | Like sand, in lumps; the ground under it shows |
 
-**Soil gets one torn edge, then a slope.** *A proposal until Orb has seen the toy.* From the fight's low view the smooth bowl doesn't read as a hole ([Art's pictures](../art/broken-ground.md)). So soil goes a little narrower and deeper, less than rock does, and gets the short steep edge Art suggests. Full hits:
+**Soil gets one torn edge, then a slope.** *A proposal until Orb has seen the toy.* From the fight's low view a wide, smooth bowl doesn't read as a hole. Art drew it at three sizes ([broken-ground.md](../art/broken-ground.md)): 14.6 and 13.2 bh in radius don't read at tier 4, and **9.5 does,** because turf shows round it on three sides. Full hits:
 
 | | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
 | :--- | :--- | :--- | :--- | :--- |
-| Radius x depth | 4.8 x 1.4 | 6.8 x 2.0 | 9.4 x 2.8 | 13.2 x 3.9 |
-| **Steep edge,** just under the turf | 0.5 | 0.75 | 1, in two steps | 1.5, in two steps |
-| **Fallen soil** below it | 25° at the top, easing to the floor | the same | the same | the same |
-| Flat middle, at least, across | 3 | 5 | 5 | 8 |
+| Radius x depth | 3.5 x 1.2 | 4.9 x 1.7 | 6.8 x 2.3 | 9.5 x 3.2 |
+| **Steep edge,** just under the turf | 0.45 | 0.6 | 0.85, in two steps | 1.2, in two steps |
+| **Fallen soil** below it | 25°, easing at the floor | the same | the same | the same |
+| Flat middle, about, across | 3 | 4 | 4 | 7 |
 
-- **In the data:** soil's radius factor 1 to **0.9**, its depth factor 1 to **1.2**. The limit that buries a body goes up by the same 1.2.
-- **Any other blow with this shape:** the edge is three eighths of the hole's depth, never more than 1.5. It stands at about 70°.
+- **In the data, one number changes:** soil's radius factor, 1 to **0.65**, the same as sand's. Its depth stays as it is in the game's data, and so does the limit that buries a body.
+- **All four tiers come down together.** With only tier 4 at 9.5, it would be no wider than tier 3, and a hole has to grow with every tier.
+- **3.2 deep, not 3.9:** the fallen soil keeps its 25° slope, soil stays softer than rock (4.3), and a skid rides out.
+- **Any other blow with this shape:** the edge is three eighths of the hole's depth. It stands at about 70°.
 - **No step is over 0.8.** A taller edge breaks into two, with a block of turf slipped halfway down and about 1 bh of flat between. So getting out stays one move.
-- **How it differs from rock:** soil is 1.3 times as wide and not as deep. It has one ragged edge near the top, then a long soft slope with clods and turf lying on it. Rock steps all the way down.
+- **How it differs from rock:** about as wide, but only three quarters as deep. It has one ragged edge near the top, then a long soft slope with clods and turf lying on it. Rock steps all the way down.
+- **Torn turf and thrown clods lie out to the old width,** about 1.4 times the radius. That's a look only, and nothing is dug there.
 - **Where it reaches the rock** (tiers 3 and 4), the floor shows flat beds, and the fallen soil runs out over them.
-- **Up to tier 3 the edge on the rival's side fits the picture,** just (the edge test, below). At tier 4 it doesn't, so the far wall has to do the work: that's what the edge is for.
-- **The price:** the fuller shape takes out about twice as much soil as today's smooth bowl (*arithmetic*), and a long duel leaves rougher ground (§3.1).
+- **The price:** a long duel leaves rougher ground (§3.1).
 
 **The other soft grounds:**
 - **Sand: narrower, with walls that slide** (this replaces the wide bowl). At 19 bh in radius the tier-4 hole never had an edge on screen, and Art's picture of it is flat stripes. By tier: **3.5 x 1.1, 4.9 x 1.5, 6.8 x 2.1, 9.5 x 2.9.**
   - **The walls slide to 30°** in the first second and stop there. That's sand's own resting slope and under the 45° limit below, so a skid still rides up and out. No hard edge.
   - **The width goes into the slide.** Loosened sand with its ripples shaken flat lies out to about 1.8 times the radius (17 bh at tier 4). It's a look only, nothing is dug there, and it keeps sand the widest mark of all.
-  - **Less sand is gone** than soil would lose, because most of it runs back in.
+  - **Shallower than soil,** because some of the sand runs back in.
   - **Still softer than rock:** two thirds as deep at tier 4, one smooth slope, no steps, no blocks.
 - **Ash, shingle and rubble:** the same sizes and slopes as sand. They had the same trouble.
 - **Glacier ice: yes, it changes too,** to **3.5 x 0.9, 4.9 x 1.3, 6.8 x 1.8, 9.5 x 2.6.** Its edge is broken and upright, in steps of 0.8 at most, with plates tipped along it. Its long cracks still run out to the old 14.6 bh and past. A hole in lake ice takes the same radius, and it already reads.
 - **Mud:** the same radius as sand, as shallow as before, no edge. It reads by the shoreline of the water standing in it, so that has to be on screen.
-- **Snow:** keep its size, which is already narrow and deep. It takes a clean edge as tall as soil's, with smooth snow below it and no clods.
+- **Snow:** comes down with soil, to **3.5 x 1.3, 4.9 x 1.8, 6.8 x 2.6, 9.5 x 3.6.** It takes a clean edge as tall as soil's, with smooth snow below it and no clods.
 
 **The edge test, for every ground.** A fighter stands in the middle of their own full-power hole with the rival close by, 3 bh away, in one shared picture. **Is the hole's edge in the picture on the rival's side?** One edge is enough.
 
@@ -132,13 +134,11 @@ How far the picture reaches that way, at tier 3 (Camera, by sums from its code; 
 
 | | Tiers 1 to 3 | Tier 4 |
 | :--- | :--- | :--- |
-| Sand, ash, shingle, rubble, ice, mud | Pass (up to 6.8) | Pass, just (9.5) |
-| Soil, snow | Pass, just, at tier 3 (9.4) | **Don't pass yet** (13.2) |
+| Soil, snow, sand, ash, shingle, rubble, ice, mud | Pass (up to 6.8) | Pass, just (9.5) |
 | Rock, street, frozen soil, cooled lava | Pass (up to 8.9) | **May fail** (10 to 12). A stepped wall 4 bh tall stands behind the fighter |
 
 - **Only hard ground at tier 4 may fail,** because its stepped wall shows the hole by itself. A signature may too, on any ground: it's rare, and 3 to 6 deep.
-- **Soil and snow at tier 4 are the open case.** No size changes until Camera's recorded widths and Art's next picture of soil are in. If they still don't pass, they come down to what fits.
-- **On your own PC in Pile-On** the picture can be a little too narrow for soil and snow at tier 3. The recorded widths settle that too.
+- **Camera's recorded widths come next.** If the picture turns out to reach clearly further than 10 at tier 4, soil and snow may go back up a little.
 - **A split screen is left out of the test.** Each half is only 10 to 12 wide, so no tier-3 hole would pass.
 
 **Orb's ramp has to survive the edge.** By World's record of Orb's brief, a fighter who skids up the side of a crater like a ramp leaves the lip and flies on ([ground-contact.md](../world/ground-contact.md)). Today the game stops a skidding body at anything steeper than 45°, measured over one step of its slide, so soil's edge would turn every ramp into a wall. Measured **over two body heights** instead, every edge in the table stays under 45° and the body tears through it and flies on. Rock's ledges need the same. **Until that is in, the edge belongs in the toy and in pictures, not in the game.**
@@ -181,7 +181,7 @@ The stand-in built both shapes at the same volume ([wide](../../prototype/planet
 
 **The two craters in the picture:** the older is a tier-2 full hit (5.3 x 2.2), the newer a tier-4 one (10.2 x 4.3), with centres about 13 bh apart so the new one cuts the old one's edge. The coloured bed has to lie **0.8 to 2 bh down** to show in both walls.
 
-**Other hard ground,** same idea (radius and depth factors): frozen soil 0.75 and 1.4, cooled lava 0.75 and 1.3, a street 0.85 and 1.4. Ice is narrower too but stays shallower, and shows mostly as cracks and plates. Sand and the other loose grounds are the narrowest, with sliding walls. Soil and snow stay the widest (all in §1.4).
+**Other hard ground,** same idea (radius and depth factors): frozen soil 0.75 and 1.4, cooled lava 0.75 and 1.3, a street 0.85 and 1.4. Ice is narrower too but stays shallower, and shows mostly as cracks and plates. Every soft ground is now about as wide as rock and shallower, with its own kind of wall (§1.4).
 
 **Being buried stays as rare as today.** A body is held in a crater at least 1.75 bh deep. That limit has to go up by the same factor as the depth, as already ruled for every ground, or deeper rock would bury fighters from tier 2.
 
@@ -226,7 +226,7 @@ Audio's first bands ([ground-breaks.md](../audio/ground-breaks.md) §4) against 
 | A trench | The hit where the body touches, the slide for as long as it runs, one after where it stops. Break as well from force 18 |
 | A blow on ground that can't get deeper (§3.2) | The same as on fresh ground, by the blow's own force |
 
-- **Why 18 and not 4:** at 4, a tier-1 full hit already plays "deep" and nothing is left for later tiers. At 18 it means "you're well into the rock": soil gives way to rock at 13, and no full hit lands between the two.
+- **Why 18 and not 4:** at 4, a tier-1 full hit already plays "deep" and nothing is left for later tiers. At 18 it means "you've reached the rock".
 - **Which ground speaks:** the **hardest** layer that makes up at least **a tenth** of the depth, not the deepest one at a quarter. Even a tier-3 hit is mostly soil, and it should sound like rock. On a street the deepest layer is soft soil, and a street should still crack.
 
 ### 1.9 The trench a skidding body leaves
@@ -348,14 +348,14 @@ I ran a [rough model](runs/ground-that-breaks/probe.mjs): landings scattered alo
 
 | Case | Rough share, as proposed today | Deepest | Rough share, with the two rules below | Deepest |
 | :--- | ---: | ---: | ---: | ---: |
-| A duel at tier 1, 30 landings | 65% | 4.8 bh | **43%** | 2.1 bh |
-| A duel at tier 4, 30 landings | 73% | 13.8 bh | **47%** | 5.9 bh |
-| A duel climbing from tier 1 to 4, 35 landings | 72% | 11.4 bh | **57%** | 5.8 bh |
+| A duel at tier 1, 30 landings | 63% | 3.6 bh | **46%** | 1.6 bh |
+| A duel at tier 4, 30 landings | 73% | 10.4 bh | **53%** | 4.7 bh |
+| A duel climbing from tier 1 to 4, 35 landings | 75% | 8.8 bh | **61%** | 4.6 bh |
 | Pile-On, 300 slams at today's size | 73% | 15 bh | **12%** | 2.4 bh |
-| Pile-On, 300 slams at the new size, tier 1 | 39% | 3.2 bh | **4%** | 0.9 bh |
-| Pile-On, 300 slams at the new size, tier 4 | 76% | 17 bh | **13%** | 2.7 bh |
+| Pile-On, 300 slams at the new size, tier 1 | 38% | 2.4 bh | **5%** | 0.8 bh |
+| Pile-On, 300 slams at the new size, tier 4 | 74% | 13 bh | **21%** | 2.6 bh |
 
-**Soil's new shape costs something here.** With the old smooth bowl the three duels read 29, 36 and 48% with the rules. The model draws smooth walls, so the torn edge adds a little more. Pile-On's rows don't change, because plain slams keep the soft dish; with the new shape they'd go from 4 and 13% to 11 and 22%.
+**Soil's narrower holes cost something here.** With the old wide bowl the three duels read 29, 36 and 48% with the rules, and Pile-On at tier 4 read 13%. The holes are less deep overall, but steeper. The model draws smooth walls, so the torn edge adds a little more.
 
 **The climbing duel improves least, on purpose:** each new tier digs in full, because that is the growth Orb asked for. If it reads badly, that is the first case to look at.
 
@@ -367,7 +367,7 @@ Craters a match are about 35 in a duel today. Pile-On can reach a slam a second.
 
 1. **Broken ground gives less.** A blow landing on ground already broken digs less deep, by how much of its footprint is old: all old ground gives **a quarter** of the depth (`brokenGives` 0.25).
    - A blow **bigger** than what broke it (radius at least 1.25 times) digs in full. So a fighter who has powered up always cuts deeper than the fight so far.
-   - Orb's escalating repeats stay for the ones a player **means**: a body hit again while it still lies in the crater it made deepens and widens it, up to twice. Two landings that only happen to fall near each other are not a repeat. **This is narrower than the rule in the code** (`repeatCraters`, off today), which counts any landing near the middle of any old crater. In the model that version raises the rough share by half (43% to 64% in the tier-1 duel). Orb's words were that "each time you launch an opponent against something, the more destroyed it will be". That still holds: every landing digs a little more, breaks more and shows more, until the place reaches its floor.
+   - Orb's escalating repeats stay for the ones a player **means**: a body hit again while it still lies in the crater it made deepens and widens it, up to twice. Two landings that only happen to fall near each other are not a repeat. **This is narrower than the rule in the code** (`repeatCraters`, off today), which counts any landing near the middle of any old crater. In the model that version raises the rough share by about two fifths (46% to 65% in the tier-1 duel). Orb's words were that "each time you launch an opponent against something, the more destroyed it will be". That still holds: every landing digs a little more, breaks more and shows more, until the place reaches its floor.
 2. **A place has a floor.** No spot goes deeper below the untouched ground than **twice the depth of the biggest single blow to land there** (`placeFloor` 2), and never past §3.3's limits. A bigger blow brings its own, lower floor.
 3. **A blow that digs nothing still answers.** Full dust, thrown pieces, a shake and fresh cracks over the old ones, sized by the blow. Never a hit that seems to do nothing.
 4. **Nothing heals in front of the player.** No refilling, no smoothing, no mark removed inside any player's picture. If the record is full, the game merges small, old marks far from everyone, and only where the shape barely changes.
@@ -449,7 +449,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 5 | Layers, where the soil has its usual depth | A tier-1 full hit shows soil under the skin. No ordinary blow shows rock before tier 3. A tier-4 full hit shows two beds |
 | 6 | Ground raised by a blow, any slope | 0 points inside the crater, inside an older crater, or on a slope's low side. Only a fresh crater's rim rises |
 | 7 | Floor of a finished crater, watched for 30 s | Doesn't rise after the first second. Water may |
-| 8 | Rough share near the fighters, on soft ground | A duel at most **three fifths** at the end; Pile-On at most **a fifth** at any wave's end. First limits, from the model's worst case; Orb's eye on the toy sets the real ones |
+| 8 | Rough share near the fighters, on soft ground | A duel at most about **three fifths** at the end; Pile-On at most about **a fifth** at any wave's end. First limits, from the model's worst case; Orb's eye on the toy sets the real ones |
 | 9 | Deepest point | Never past twice the biggest blow there, a meant repeat counting as the blow it grew to |
 | 10 | A blow that digs nothing | Always has dust, pieces and fresh cracks |
 | 11 | A mark inside any player's picture | Never removed or changed, except by a blow, water or a slope letting go |
@@ -483,7 +483,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 
 ## 7. What I need, and what I left out
 
-- **World:** soil's factors and torn edge (§1.4); radius 0.65 for sand, ash, shingle, rubble, ice and mud, with depth 0.9 for the loose ones and 0.8 for ice, both as settled, so `refill` stays 0; rock, paving, frozen soil and lava at §1.5's factors, with stepped walls; the trench's depths by tier (§1.9); the depth limits (§3.3); the soil depth and beds in §1.3; rims only on fresh ground; `brokenGives`, `placeFloor`, the radius share by tier and `refill` 0 as data, each off; the tilted floor may go ahead.
+- **World:** soil's torn edge (§1.4); radius 0.65 for soil, turf, forest floor, snow, sand, ash, shingle, rubble, ice and mud, with depth 1 for soil, 1.12 for snow, 0.9 for the loose ones, 0.8 for ice and 0.48 for mud, all as settled, so `refill` stays 0; rock, paving, frozen soil and lava at §1.5's factors, with stepped walls; the trench's depths by tier (§1.9); the depth limits (§3.3); the soil depth and beds in §1.3; rims only on fresh ground; `brokenGives`, `placeFloor`, the radius share by tier and `refill` 0 as data, each off; the tilted floor may go ahead.
 - **Simulation:** one record for a whole trench, and the kind of touch on every record (§1.9); does a fighter pushing sideways step up 0.8 bh without stopping, and can a skid read its slope over two body heights (§1.4)? Both after Orb's next copy.
 - **Encounter and World:** no bowl from a beam, the beam's cut by tier, and nothing past where it stops (§1.1, §2); scuffs, not a trench, from pushed-back feet; the slanted landing's split (§1.9).
 - **Encounter:** a computer fighter goes up or in when its rival is down a hole (§3.3).
