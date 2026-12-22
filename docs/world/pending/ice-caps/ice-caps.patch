@@ -1,0 +1,355 @@
+diff --git a/data/biomes/ice.json b/data/biomes/ice.json
+new file mode 100644
+index 000000000..c879e8e68
+--- /dev/null
++++ b/data/biomes/ice.json
+@@ -0,0 +1,7 @@
++{
++  "schema": "biomes.ice/1",
++  "_about": "Ice caps by temperature (WorldIce; docs/world/ice-caps.md). Off: the caps are set by latitude alone, as they were. landBelow: ordinary land colder than this (climate.json's temperature) is ice sheet, at the planet's own warmth. reach: how strongly the climate setting moves the ice; 0 not at all, 2 a cold planet's line 1.85 times higher.",
++  "enabled": false,
++  "landBelow": 0.22,
++  "reach": 2.0
++}
+diff --git a/docs/world/ice-caps.md b/docs/world/ice-caps.md
+new file mode 100644
+index 000000000..b8a3dee66
+--- /dev/null
++++ b/docs/world/ice-caps.md
+@@ -0,0 +1,20 @@
++# Ice caps by temperature (parked, off, not run)
++
++World, 22 December 2026. Step 4 of Research's order (`docs/research/planet-history.md`). Code: `sim/world/ice.gd`; data: `data/biomes/ice.json`.
++
++**Today** the caps are set by latitude and noise. The climate setting never moves them.
++
++**With the switch on:**
++
++- **The climate setting moves the ice.** Ordinary land colder than a line is ice sheet: ice where there was soil. The line rises on a colder planet and falls on a warmer one.
++- **The two polar caps grow and shrink with it,** the northern pack and the southern sheet. Their edges never go past the line where ordinary ground ends (`polarY`), so no land is drowned by a cold setting.
++- **At the planet's own warmth** the polar caps and every height at the planet's points are as they were. The one change is ice on cold high land.
++- **Heights:** the new land ice is a name on the ground. It does change the fine surface relief there (an ice sheet has a quarter of it), and in a cold or hot setting the ground inside the polar zones follows the caps' new edges. With the switch off nothing moves.
++
++**Not done:** ordinary sea doesn't freeze outside the polar zone. High mountain peaks stay rock, standing out of the ice.
++
++**Numbers** (`ice.json`), both first guesses: `landBelow` 0.22 on climate.json's temperature; `reach` 2, which on the coldest setting raises the line 1.85 times.
++
++**To check** (`sim/world/tools/ice_caps_check.gd`, with `--negative-control`): off by default and unchanged; at the planet's own warmth only cold high land changes; colder more ice, warmer less; ordinary ground keeps its height. **Not run yet.**
++
++**What Orb would see:** nothing until the switch is on. It changes the look, so it needs the side-by-side.
+diff --git a/sim/world/climate.gd b/sim/world/climate.gd
+index 4b46450ef..c5b25d919 100644
+--- a/sim/world/climate.gd
++++ b/sim/world/climate.gd
+@@ -86,7 +86,7 @@ static func dataErrors() -> Array:
+ static func dataHash() -> String:
+ 	if not _loaded:
+ 		_load()
+-	return _hash
++	return _hash + ("/i" + WorldIce.dataHash() if WorldIce.on() else "")   # ice.json counts only while its switch is on
+ 
+ 
+ static func _load() -> void:
+@@ -472,7 +472,9 @@ static func plain(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 	var T: float = _cT
+ 	var M: float = _cM
+ 	var fine: int
+-	if bv and T >= _kTE[0] and h >= _kBeachH:   # not too cold for it, and not a beach (Research's notCold)
++	if not bv and T < WorldIce.landBelow(_kEq):   # ice.json (off: never): cold enough land is ice sheet, a name on the ground
++		fine = F_ICE_SHEET
++	elif bv and T >= _kTE[0] and h >= _kBeachH:   # not too cold for it, and not a beach (Research's notCold)
+ 		fine = F_VOLCANIC
+ 	elif h > above:
+ 		fine = F_MOUNTAINS
+diff --git a/sim/world/ice.gd b/sim/world/ice.gd
+new file mode 100644
+index 000000000..ee572cc97
+--- /dev/null
++++ b/sim/world/ice.gd
+@@ -0,0 +1,90 @@
++class_name WorldIce
++## Ice caps by temperature (data/biomes/ice.json; docs/world/ice-caps.md; Research's planet-history step 4). Today the caps are set by latitude and noise and never move. On, the climate setting moves them: ordinary land
++## colder than a line is ice sheet wherever it is (a name on the ground, with no height of its own), and the two polar caps' edges follow the equator's warmth. Both are read off that warmth: a colder planet's line rises
++## and its caps reach further, a warmer one's the other way. Off (the file's enabled false): nothing changes.
++
++const PATH := "res://data/biomes/ice.json"
++const SCHEMA := "biomes.ice/1"
++
++static var _loaded: bool = false
++static var _errors: Array = []
++static var _hash: String = ""
++static var _on: bool = false
++static var _line: float = 0.22
++static var _reach: float = 2.0
++
++
++static func on() -> bool:
++	if not _loaded:
++		_load()
++	return _on
++
++
++static func dataErrors() -> Array:
++	if not _loaded:
++		_load()
++	return _errors
++
++
++static func dataHash() -> String:
++	if not _loaded:
++		_load()
++	return _hash
++
++
++## For tools and checks: the switch for this process (the file is not touched). The made planets are forgotten, so the next one is made under it.
++static func setOn(on_: bool) -> void:
++	if not _loaded:
++		_load()
++	_on = on_ and _errors.is_empty()
++	WorldPlanet.forget()
++
++
++## How much further the ice reaches at this warmth than at the planet's own (1 at the data's own; above 1 colder).
++static func _scale(eq: float) -> float:
++	var eq0: float = float(WorldClimate.data().temp.eq)
++	if eq == eq0:
++		return 1.0   # exactly: at the data's own warmth nothing moves by a rounding
++	return WorldPure.pow(eq0 / maxf(0.1, eq), _reach)
++
++
++## Land colder than this is ice sheet (climate.json's temperature, 0 to about 1); far below any temperature with the switch off.
++static func landBelow(eq: float) -> float:
++	if not _loaded:
++		_load()
++	if not _on:
++		return -1.0e9
++	return _line * _scale(eq)
++
++
++## A polar cap's edge (the sine of its latitude) at this warmth: the data's own at the data's warmth, moved so that the temperature at it at sea level is the same number of times the line's. Never past `floor`, where the
++## ordinary ground ends: further in, the ground would be drowned or buried.
++static func edge(y0: float, floor: float, eq: float) -> float:
++	var s: float = _scale(eq)
++	if s == 1.0:
++		return y0
++	return clampf(sqrt(maxf(0.0, 1.0 - (1.0 - y0 * y0) * s)), floor, maxf(y0, 0.995))
++
++
++static func _load() -> void:
++	_loaded = true
++	_errors = []
++	_on = false
++	var f := FileAccess.open(PATH, FileAccess.READ)
++	if f == null:
++		_errors.append("ice.json: cannot open " + PATH)
++		return
++	var text: String = f.get_as_text()
++	var j = JSON.parse_string(text)
++	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
++		_errors.append("ice.json: not a %s object" % SCHEMA)
++		return
++	for k in ["enabled", "landBelow", "reach"]:
++		if not j.has(k):
++			_errors.append("ice.json: %s is missing" % k)
++	if not _errors.is_empty():
++		return
++	_line = float(j.landBelow)
++	_reach = float(j.reach)
++	_hash = str(text.hash())
++	_on = j.enabled == true
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 0874d8ece..ce1850380 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -521,6 +521,10 @@ static func _newPlanet(seed: int, gn: int) -> Planet:
+ 			for k in pl:
+ 				P.c[k] = pl[k]
+ 	P.c = WorldDials.over(P.c)   # the planet dials: city and town counts, sea level (the same dictionary with no dial on)
++	if gn >= 2 and WorldIce.on():   # ice.json: the polar caps' edges follow the equator's warmth
++		P.c = P.c.duplicate()
++		for k in ["packEdgeY", "southMaskY"]:
++			P.c[k] = WorldIce.edge(float(P.c[k]), float(P.c.polarY), WorldClimate.eqNow())
+ 	P.L = float(SimConst.PLANET_NC) * SimConst.COL
+ 	P.R = P.L / (2.0 * SimMathx.PI)
+ 	return P
+diff --git a/sim/world/tools/ice_caps_check.gd b/sim/world/tools/ice_caps_check.gd
+new file mode 100644
+index 000000000..aa17eedec
+--- /dev/null
++++ b/sim/world/tools/ice_caps_check.gd
+@@ -0,0 +1,96 @@
++extends "res://sim/world/tools/check_base.gd"
++# Ice caps by temperature (World, sim/world/ice.gd; data/biomes/ice.json; docs/world/ice-caps.md): shipped off, and off nothing moves; on at the planet's own warmth the caps' edges and every height are as they were and only
++# cold high land turns to ice; a colder setting moves the ice further and a warmer one draws it back; ordinary ground keeps its height at every warmth.
++#   godot --headless --path . --script res://sim/world/tools/ice_caps_check.gd [-- --negative-control]
++var fails: int = 0
++const SEED: int = 7
++const NP: int = 4000
++const PLAIN_Y: float = 0.75   # under this sine of latitude no point is in a polar zone, ragged edge or not
++
++
++func ok(cond: bool, what: String) -> void:
++	if cond:
++		print("  ok   ", what)
++	else:
++		fails += 1
++		print("  FAIL ", what)
++
++
++## The planet at this climate step, read at points spread evenly over the sphere.
++func _read(step: int) -> Dictionary:
++	WorldPlanet.forget()
++	WorldDials.use({"dialClimate": step})
++	WorldClimate.useGen(3)
++	var P: WorldPlanet.Planet = WorldPlanet.make(SEED)
++	var h := PackedFloat64Array()
++	var fine := PackedInt32Array()
++	var lat := PackedFloat64Array()
++	var ice: int = 0
++	var golden: float = SimMathx.PI * (3.0 - sqrt(5.0))
++	for i in range(NP):
++		var y: float = 1.0 - (float(i) + 0.5) * 2.0 / float(NP)
++		var r: float = sqrt(maxf(0.0, 1.0 - y * y))
++		var th: float = golden * float(i)
++		WorldPlanet.surfAt(P, cos(th) * r, y, sin(th) * r)
++		var f: int = P.outF if P.outF >= 0 else P.outB
++		h.append(P.outH)
++		fine.append(f)
++		lat.append(y)
++		if f == WorldClimate.F_ICE_SHEET or f == WorldClimate.F_SEA_ICE:
++			ice += 1
++	return {"h": h, "fine": fine, "lat": lat, "ice": float(ice) / NP, "pack": float(P.c.packEdgeY), "south": float(P.c.southMaskY), "polar": float(P.c.polarY)}
++
++
++func _bytes(r: Dictionary) -> String:
++	return "%d %d" % [hash(r.h), hash(r.fine)]
++
++
++func _init() -> void:
++	var control: bool = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldIce.dataErrors().is_empty() and not WorldIce.on(), "ice.json is clean and ships off")
++	WorldDials.data()["enabled"] = true
++	WorldIce.setOn(false)
++	var off: Dictionary = _read(0)
++	var cp: Dictionary = WorldClimate.data().planet
++	var stray: int = 0
++	for i in range(NP):
++		if absf(off.lat[i]) < PLAIN_Y and off.fine[i] == WorldClimate.F_ICE_SHEET:
++			stray += 1
++	ok(not WorldClimate.dataHash().contains("/i") and off.pack == float(cp.packEdgeY) and off.south == float(cp.southMaskY) and stray == 0, "off: ice.json is not in the data hash, the caps' edges are climate.json's, no ice away from the poles (%d)" % stray)
++	var offCold: Dictionary = _read(-2)
++
++	WorldIce.setOn(not control)
++	var on: Dictionary = _read(0)
++	var moved: int = 0
++	var other: int = 0
++	var fresh: int = 0
++	for i in range(NP):
++		if on.h[i] != off.h[i]:
++			moved += 1
++		if on.fine[i] != off.fine[i]:
++			if on.fine[i] == WorldClimate.F_ICE_SHEET:
++				fresh += 1
++			else:
++				other += 1
++	ok(WorldClimate.dataHash().contains("/i"), "on: ice.json is in the data hash")
++	ok(on.pack == off.pack and on.south == off.south and moved == 0 and other == 0, "on at the planet's own warmth: the edges as they were, %d heights moved, %d places changed to anything but ice sheet" % [moved, other])
++	ok(fresh > 0 and fresh * 100 < NP * 8, "on at the planet's own warmth: some cold high land turns to ice, %d of %d points" % [fresh, NP])
++
++	var cold: Dictionary = _read(-2)
++	var hot: Dictionary = _read(2)
++	print("  note: ice over %.1f%% of the planet cold, %.1f%% as it is, %.1f%% hot (off and cold: %.1f%%)" % [cold.ice * 100.0, on.ice * 100.0, hot.ice * 100.0, offCold.ice * 100.0])
++	ok(cold.ice > on.ice + 0.02 and on.ice > hot.ice and cold.ice > offCold.ice + 0.02, "the climate setting moves the ice: more when colder, less when warmer")
++	ok(cold.pack < on.pack and on.pack < hot.pack and cold.south < on.south and on.south < hot.south and cold.pack >= cold.polar and cold.south >= cold.polar, "the caps' edges: pack %.3f %.3f %.3f, south %.3f %.3f %.3f, none past the ordinary ground's end %.2f" % [cold.pack, on.pack, hot.pack, cold.south, on.south, hot.south, cold.polar])
++	var coldMoved: int = 0
++	for i in range(NP):
++		if absf(cold.lat[i]) < PLAIN_Y and cold.h[i] != offCold.h[i]:
++			coldMoved += 1
++	ok(coldMoved == 0, "cold: away from the poles every height is as with the switch off (%d moved)" % coldMoved)
++
++	WorldIce.setOn(false)
++	ok(_bytes(_read(0)) == _bytes(off) and _bytes(_read(-2)) == _bytes(offCold), "off again: the same planets as at first")
++
++	WorldDials.use({})
++	WorldPlanet.forget()
++	print("ICECAPS: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/tools/schemas/biomes-ice.schema.json b/tools/schemas/biomes-ice.schema.json
+new file mode 100644
+index 000000000..8e2237f7c
+--- /dev/null
++++ b/tools/schemas/biomes-ice.schema.json
+@@ -0,0 +1,18 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-ice",
++  "title": "biomes.ice/1",
++  "description": "data/biomes/ice.json: ice caps by temperature (WorldIce, docs/world/ice-caps.md). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore.",
++  "type": "object",
++  "required": ["schema", "_about", "enabled", "landBelow", "reach"],
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  },
++  "properties": {
++    "schema": {"const": "biomes.ice/1"},
++    "enabled": {"type": "boolean", "description": "false: the ice is as it was."},
++    "landBelow": {"type": "number", "minimum": 0, "maximum": 0.6, "description": "Ordinary land colder than this is ice sheet."},
++    "reach": {"type": "number", "minimum": 0, "maximum": 4, "description": "How strongly the climate setting moves the ice."}
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index d57dc5512..15875a273 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -611,6 +611,10 @@
+       "match": "data/biomes/wrecks.json",
+       "schema": "biomes-wrecks.schema.json"
+     },
++    {
++      "match": "data/biomes/ice.json",
++      "schema": "biomes-ice.schema.json"
++    },
+     {
+       "match": "data/biomes/plates-b.json",
+       "schema": "biomes-plates-b.schema.json"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..6e60466cc 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "ice_caps_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+     "power_world_check",
+     "memory_model_check",
+@@ -81,6 +81,7 @@
+     "calm_read_check": 7,
+     "campaign_check": 44,
+     "climate_check": 18,
++    "ice_caps_check": 90,
+     "collateral_check": 11,
+     "lake_places_check": 16,
+     "lake_shore_check": 37,
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 960636cc4..a46b83250 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -280,6 +280,14 @@
+       "_widest": "bind",
+       "_widestDiag": "bind"
+     },
++    "ice": {
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_on": "override",
++      "_line": "data",
++      "_reach": "data"
++    },
+     "plateb": {
+       "_loaded": "data",
+       "_errors": "data",

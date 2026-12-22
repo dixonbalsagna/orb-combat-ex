@@ -1,0 +1,72 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a65424d21..f61a1bf85 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320450,6 +320450,67 @@
+         "rule": "type",
+         "pointer": "/modes/horde/refused_actions"
+       }
++    },
++    {
++      "id": "ice-reach-ok",
++      "schema": "biomes-ice.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ice.json",
++          "set": {
++            "/reach": 1
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "ice-enabled-not-boolean",
++      "schema": "biomes-ice.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ice.json",
++          "set": {
++            "/enabled": "on"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/enabled"
++      }
++    },
++    {
++      "id": "ice-line-too-high",
++      "schema": "biomes-ice.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ice.json",
++          "set": {
++            "/landBelow": 2
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/landBelow"
++      }
++    },
++    {
++      "id": "ice-reach-negative",
++      "schema": "biomes-ice.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ice.json",
++          "set": {
++            "/reach": -1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/reach"
++      }
+     }
+   ],
+   "text": [
