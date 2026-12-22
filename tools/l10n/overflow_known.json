@@ -1,16 +1,12 @@
 {
   "note": "The layouts that overflow today (tools/l10n/overflow_check.gd). Only take lines out: add one only when an overflow is accepted on purpose.",
   "overflows": [
-    "how to play, keyboard | 2532x1170 dp 3.0 | longer",
     "how to play, keyboard | 360x640 dp 1.0 | longer",
     "how to play, keyboard, first run | 360x640 dp 1.0 | longer",
-    "how to play, keyboard, two players | 2532x1170 dp 3.0 | longer",
     "how to play, keyboard, two players | 360x640 dp 1.0 | longer",
     "how to play, keyboard, two players, first run | 360x640 dp 1.0 | longer",
-    "how to play, pad | 2532x1170 dp 3.0 | longer",
     "how to play, pad | 360x640 dp 1.0 | longer",
     "how to play, pad, first run | 360x640 dp 1.0 | longer",
-    "how to play, touch | 2532x1170 dp 3.0 touch | longer",
     "how to play, touch | 360x640 dp 1.0 touch | longer",
     "how to play, touch, first run | 360x640 dp 1.0 touch | longer",
     "match-over card, nobody won, rail | 2400x1080 dp 2.6 | english",

@@ -1757,3 +1757,12 @@ It said "Player two: press any button to join". A press on the card goes to the 
 ## Player two leaving a Pile-On (2026-12-21)
 
 Nobody takes over when player two goes in a Pile-On. The note reads "P2 left" and the pause card's button "Player two leaves". A one-on-one still says the computer takes over.
+
+## Privacy has its own About page (2026-12-22; Legal's RL-510)
+
+With Play online in a copy, the game can no longer say it sends no personal data. Legal's two changes (PW-11 and PW-12, [privacy-words.md](../legal/privacy-words.md)) make the privacy line about three times as long, and it no longer fitted beside the licence lines: not on the narrowest card or a dense wide one even at normal text, and the type size is shared by every page of How to play.
+
+- **The About entry now leads to four pages:** About, **Privacy**, **License and credits** (was "License and privacy"), Third-party licenses. Privacy sits before the licence pages, so "are on the next page" stays true. How to play has eight pages in all.
+- **Privacy is one paragraph across the whole card** (`"cols": 1` on the page in `ui/data/howto.json`). The Open Sans line moved to the right-hand column of the licence page to balance it.
+- **Large text:** the three pages fit at 1.25 and 1.5 from 960x540 up (their own row in the check). Some gameplay pages (Controls among them) still do not at large text, as before this change.
+- Phone-sized screens gain: four recorded overflows are gone from `tools/l10n/overflow_known.json`.

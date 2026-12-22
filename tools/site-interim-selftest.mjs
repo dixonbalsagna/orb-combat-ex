@@ -77,7 +77,8 @@ writeRecord();
 const build = (out, c, extra = ['--local']) => { writeCfg(c); return node('build-site.mjs', ['--web', web, '--out', out, '--config', cfgFile, ...extra]); };
 
 // a repo root of the shipped prefs and feedback target the checker reads
-const OLD_PRIVACY = 'This game collects and sends no personal data. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game.';
+// the game's own About line as Legal's RL-510 gives it (docs/legal/privacy-words.md), written out here on purpose like the notices below
+const GAME_ABOUT = "This game has no accounts and collects no personal data for its makers. Where it offers Play online and you choose it, your game connects straight to the other player's: you each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; the game does not send it.";
 // the game's own notice strings as Legal's RL-192 addendum gives them (docs/legal/page-fixed-lines.md), written out here on purpose: a drift in the checker's copy must show
 const GAME_PROMPT = {
   photo_title: 'This game contains flashing effects.',
@@ -91,7 +92,7 @@ const GAME_SETTINGS_HELP = 'The notice shown when the game starts: it contains f
 const GOOD_UI_DATA = ['class_name UiData', '', 'static func feature(key: String) -> bool:', '\treturn false', '', '', 'static func rf_locked() -> bool:', '\treturn feature("lock_reduce_flashing")', '', '', 'static func set_feature(key: String, value) -> void:', '\tpass', ''].join('\n');
 const GOOD_HUD_FUNCS = ['', '', 'func settings_set(key: String, value) -> void:', '\tif key == "reduce_flashing" and UiData.rf_locked():', '\t\tvalue = true', '\tset_option(key, value)', '', '', 'func load_saved_options() -> void:', '\tfor k in saved:', '\t\tvar sv = saved[k]', '\t\tif k == "reduce_flashing" and UiData.rf_locked():', '\t\t\tsv = true', '\t\tset_option(k, sv)', ''].join('\n');
 const GOOD_MAIN = ['const LOCAL_ONLY_ARGS: Array = ["study", "flashcap", "nointro", "staticsky", "sky", "skymood"]', 'const URL_ARGS: Array = ["nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp"]', '', 'var flash_legacy: bool = false', '', '', 'func _ready() -> void:', '\tif args.has("flashcap") and (UiData.feature("capture_hook") or not UiData.rf_locked()):', '\t\tflashcap = FlashCapture.new(self)', '', '', 'func _unhandled_input(e: InputEvent) -> void:', '\tif code == "F8" and not UiData.rf_locked():', '\t\tflash_legacy = not flash_legacy', ''].join('\n');
-function prefsRoot(name, { options = true, feature = true, hud = true, target = 'none', lock = true, howto = OLD_PRIVACY, build = null } = {}) {
+function prefsRoot(name, { options = true, feature = true, hud = true, target = 'none', lock = true, howto = GAME_ABOUT, build = null } = {}) {
   const r = join(tmp, name);
   mkdirSync(r, { recursive: true });
   if (build) writeFileSync(join(r, 'build_info.json'), JSON.stringify({ commit: build.split(' ')[0], date: build.split(' ')[1] }));
@@ -126,7 +127,7 @@ try {
   const good = join(tmp, 'site-good');
   const r0 = verify(good, cfg());
   check('the checker passes the built interim site', r0.status === 0, (r0.stderr || r0.stdout).slice(0, 500));
-  // the game's own About line says what the page says
+  // the game's own About line is Legal's, word for word
   { const r1 = verify(good, cfg(), prefsRoot('root-other-howto', { howto: 'This game sends nothing.' })); check("the game's own About line differs from the page's: the checker fails", r1.status === 1 && /must stay exactly as Legal wrote it/.test(r1.stderr), r1.stderr.slice(0, 200)); }
   // the retired freeze breadcrumbs, and no cookie anywhere on the site
   { const d = join(tmp, 'old-crumbs'); cpSync(good, d, { recursive: true }); edit(d, 'play/index.html', (x) => x.replace('</body>', "<script>var KEY = 'ocx.crumbs.v1';</script></body>")); const r1 = verify(d, cfg()); check('a /play/ that carries the retired breadcrumbs: the checker fails', r1.status === 1 && /retired freeze breadcrumbs/.test(r1.stderr), r1.stderr.slice(0, 200)); }
