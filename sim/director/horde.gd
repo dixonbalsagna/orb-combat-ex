@@ -617,6 +617,8 @@ static func setChargeForce(v: int) -> void:
 static func _chargeStart(S: SimState, A, big: bool) -> void:
 	_ts(A, T_CH, DirBrawl._now(S) + 1)
 	_ts(A, T_CK, 2 if big else 1)
+	if _tg(A, T_CS) != 0:
+		_ts(A, T_CS, 0)   # a new charge: none of its light hits shrugged off yet
 	_ts(A, T_CD, (int(A.input.rsDir) if A.input != null else 0) + 1)
 	if big:
 		DirBeamMove.strikeBegan(S, A)   # (the stick's own request took its count: DirStick._go)
@@ -645,6 +647,21 @@ static func _chargeLands(A) -> int:
 	if not chargeOn() or not bool(_c().charge.get("landsOnRelease", false)) or _tg(A, T_CL) < 2:
 		return -1
 	return int(DirBrawl.cfg().heavy.charge.landTicks)
+
+
+## Section 12 (4) of rulings-2026-12-22.md, its second part (charge.shrugsLight, off on main): from a charge's first flash until its blow lands, the first hit from a fodder or a
+## speedster doesn't spoil it. The hit hurts in full and the charge goes on. True when pack body f's blow on seat P is such a hit, and it is counted (T_CS). A hit before the first
+## flash, one more hit than shrug.hits, and any body not in shrug.from (a bruiser) spoil it as ever.
+static func _chargeShrugs(P, f) -> bool:
+	if not chargeOn() or not bool(_c().charge.get("shrugsLight", false)):
+		return false
+	var c: Dictionary = _c().charge.shrug
+	if not (SimHorde.KINDS[f.hd.kind] in c.from) or _tg(P, T_CS) >= int(c.hits):
+		return false
+	var flashed: bool = DirBeamMove.strikeOn() and DirBeamMove.strikeLevel(P) >= 1 if _tg(P, T_CH) != 0 else (P.hd.at != 0 and _tg(P, T_CL) >= 2)
+	if flashed:
+		_ts(P, T_CS, _tg(P, T_CS) + 1)
+	return flashed
 
 
 static var _releasing: bool = false   # _chargeRelease, for one call: the blow being thrown is the charge's, and keeps its level
@@ -678,7 +695,7 @@ static func _chargeRelease(S: SimState, A) -> void:
 
 
 ## A pack blow that lands on the seat (its flinch), or the seat going down, spoils a hold: nothing is thrown and no ki is spent. Cue
-## horde_charge "spoiled".
+## horde_charge "spoiled" (and "shrug", source the body's kind, for a hit the charge outlasts: _chargeShrugs).
 static func _chargeSpoil(S: SimState, P) -> void:
 	if not chargeOn() or _tg(P, T_CH) == 0:
 		return
@@ -1589,6 +1606,7 @@ const T_CH: int = 54     # on a seat (section 5, charge.enabled): its hold's sta
 const T_CK: int = 55     # ... 1 the right stick's strike, 2 B
 const T_CD: int = 56     # ... the stick's direction at the press, plus 1
 const T_CL: int = 57     # ... the blow in hand's level plus 1: set at the release, read and cleared at its contact
+const T_CS: int = 62     # ... the light hits its charge has shrugged off since the hold began (charge.shrugsLight); past the broken bodies' slots, so it is sized only once written
 const T_CN: int = 58
 const T_JY: int = 58     # on a broken body (section 2's ceiling): where it broke or last touched the ground, its height in whole units
 const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so a new one moves the ceiling's base
@@ -2686,9 +2704,15 @@ static func _strike(S: SimState, f) -> void:
 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
 		return
 	P.hd.taken += 1
-	_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
+	var shrugged: bool = not (last and bool(_c().down.onLastBlow) and not _inGrace(S, P)) and _chargeShrugs(P, f)   # (the blow that puts the player down is never shrugged off)
+	if not shrugged:
+		_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
 	if beamsOn():
 		DirStick.holdHit(S, P)   # ... and a beam's charge, before it fires: its ki isn't spent
+	if shrugged:
+		SimFx.cue(S, P, "horde_pack", "hit", String(f.keys))   # the hit is a hit: its hurt, its count and its cue
+		SimFx.cue(S, P, "horde_charge", "shrug", SimHorde.KINDS[f.hd.kind])   # ... and the charge, or its blow on the way, goes on
+		return
 	var B = _blowBody(S, P) if P.hd.at != 0 else null   # (the body the spoiled blow was at)
 	P.hd.at = 0   # the flinch: the blow the player was throwing is spoiled. No stun, no gate
 	P.hd.t = 0
