@@ -2046,3 +2046,11 @@ Orb said a great deal over these two days. The full words are on these pages; th
 - **Beam struggles:** "satisfying, dramatic, direct beam confrontations should be what we're aiming to provide players with" (same page).
 - **Writing, character models, music, the roster of twelve after alpha:** docs/ep/reviews/orb-lan-playtest-2026-12-20.md. A Voice Lines Director followed (ADR 0017).
 - **The roster's shape language:** a hybrid of heavy ends and long cloth (same page).
+
+## Orb on the character designs and cel shading (2026-12-21, evening, in chat)
+
+"now that I'm thinking about it, I want the art direction to give me a dozen or so more unique interpretations of all four of our heroes, I really like where the designs are going, I don't like the blocky furnace bolus, I don't want to set our character designs going forward on the first attempt, I want to see some various interpretations, aim for cohesive style direction, I want to get a brief on how the graphics, art direction, stylized work could be approached with a cel shading design, design principles around 3d characters inheriting pseudo 2d textures and colors"
+
+What follows: no character model is built from the first page. Art draws about a dozen interpretations of each of the four, Bolus first, in one shared style. Art and Research write the cel-shading brief, and Rendering checks it.
+
+**On Bolus's past, the same message:** "well the secrecy for bolus is just because I haven't decided, don't take it too literally." It is undecided, not forbidden: ideas may be offered to Orb as options, and nothing is written into the game as fact until Orb decides.
