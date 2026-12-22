@@ -18,9 +18,9 @@ Asked by the EP after Performance's first native windowed bench (docs/perf/nativ
 | ... keep-off, sight line, feet, rest | 0.56, 0.29, 0.14, about 0.4 | 0.61, 0.21, 0.16, about 0.4 | |
 | planet strip (`v_planet`) | 2.33 (2.19) | 1.89 (1.68) | 0.20 |
 | ... refresh: list, visits | 0.58, 1.43 | 0.39, 1.32 | |
-| the players' fighters (`v_fighters`) | 3.23 (3.25) | 2.29 (2.24) | 0.75 (both) |
-| ... rig, animation | 1.13, 0.69 | 1.00, 0.64 | |
-| the other bodies (`v_cues`, the horde) | 1.28 | 1.28 | none |
+| every body's view (`v_fighters`: the pane's loop over all 13 bodies, players and pack, with the horde's carry and falls; summed over panes) | 3.23 (3.25) | 2.29 (2.24) | 0.75 (two fighters) |
+| the other fights' bodies and cues (`v_cues`) | 1.28 | 1.28 | none |
+| *not view update: on the tick side (`f_advance`), per drained tick:* Camera's split rig (`d_rig`, `split_rig.step`), Animation's `RenderAnim.consume` (`d_anim`) | 1.13, 0.69 | 1.00, 0.64 | |
 | VFX layer, particles, beams | 0.63 | 0.46 | 0.18 |
 | HUD and audio (`f_hud_audio`) | 0.90 | 0.53 | 0.32 |
 
@@ -39,10 +39,11 @@ On swing frames the tile ground rises to about 6 ms (keep-off 2.7 to 2.9, sight 
    - Gen 3's places everywhere give 3,055 buildings on medium (6,954 on Big), against about 47 in October.
    - Each frame builds a visit list of 430 to 470 buildings (0.4 to 0.6 ms) and visits them (1.3 to 1.4 ms, about 3 µs each).
    - Performance read 0.8 to 1.0 ms in the plain match.
-3. **The players' fighters cost three to four times October's.**
-   - Each player fighter costs about 1.1 to 1.6 ms, against about 0.37 each in October.
-   - The rig takes 1.0 to 1.1 ms and the animation 0.6 to 0.7 (Animation's richer rig since 10-01). The rest, 0.6 ms with one player and 1.4 with two seats, is not split yet. The second seat's pane drawing them again is one guess, unverified.
-4. **New content.** The horde's bodies (1.3 ms) and the larger HUD and audio (0.5 to 0.9 ms) are new since October. They're the game's growth, not a regression.
+3. **The bodies grew in number, not in cost each.** (Corrected the same evening: the first version put the rig and animation under the players' fighters.)
+   - `v_fighters` is the pane's loop over every body in `S.fighters`: 13 in these runs, two players and the pack. With two seats it is summed over both panes.
+   - That's about 0.18 ms a body with one player and 0.25 with two seats, against about 0.37 per fighter in October. Performance's "fighters 2.1 to 2.3" (native-readings §3) is the same Pile-On loop.
+   - `d_rig` (Camera's split rig, `split_rig.step`, 1.0 to 1.1 ms) and `d_anim` (Animation's `RenderAnim.consume`, 0.6 to 0.7) run per drained tick on the tick side. They are not part of the view update.
+4. **New content.** The pack, the other fights' bodies (1.3 ms) and the larger HUD and audio (0.5 to 0.9 ms) are new since October. They're the game's growth, not a regression.
 
 ## What can come back (mine unless named)
 
@@ -51,7 +52,7 @@ On swing frames the tile ground rises to about 6 ms (keep-off 2.7 to 2.9, sight 
 | A. Count the fill's room against the display's real refresh (or the frame's own work, not the interval) | tile_ground.gd `_fill_budget` | about −3 ms on an uncapped or fast-display frame (bench 10 → about 7); nothing changes at 60 Hz | tiles arrive more slowly on fast displays; keep the urgent ×6 near-tile rule |
 | B. Cheaper fill jobs: time a node read's pieces, then batch the store reads per job (World's store batch, as keep-off did) | tile_field.gd `_fill_job` / `_field_node` | let the fill go idle between jobs: up to −0.75 to −1 ms a frame at 60 Hz too | must give the same bytes (tile checks, crater_still) |
 | C. The planet refresh: keep the visit list while the view moves less than a step; visit only buildings whose band or state changed | planet_view.gd refresh | −1 to −1.5 ms in a city; about −0.5 in the plain match | the stale-scene class of bug; back_check and pane_check rows |
-| D. The fighters' unsplit part and the second pane | Animation's rig (render/anim) and main's fighter draw | unknown until split; one timer pass | not mine past the split |
+| D. The body loop's split: players against pack, `FighterView.update`, shadows, the horde's carry and falls, the second pane; plus Camera's split rig on the tick side | pane_world.gd loop (mine), FighterView (Animation's), split_rig (Camera's) | unknown until split; one timer pass | route each piece to its owner |
 | E. The swing frames' keep-off and sight line | the swing park | A/B running | |
 
-Order I'd suggest: A, which is small and explains the bench; then B, measured first; then C. D only with Animation, and threading only after these.
+Order (EP, 2026-12-21): A, then B measured first, then C, each its own park; D is one timer pass, routed by its numbers. Threading only after these.
