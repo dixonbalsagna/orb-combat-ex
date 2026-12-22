@@ -123,9 +123,9 @@ The simulation reads about 30 columns at a blow, the centre and a fixed ring (0.
 **Does the 20-tick journal go? Yes, on four conditions.**
 
 1. **A cell depends only on the planet and on what its read adds up:** never on another cell, on which cells exist, or on what it held before.
-2. **Nothing kept is trusted unchecked.** A corner folds the whole list and is stamped with how many records reach its square and the store's running hash at the last. A cell is kept with its opening tick and with everything it was made from: the depths, and the hash of any record whose own numbers shape it (the blow whose raised edge it's on, so a re-run with that blow turned another way remakes it). While the lists of **every square its read touches** are unchanged (a block's middle can be in the next square), a read is a lookup and one comparison with `S.tick`. When one has changed, the depths and the opening tick are worked out again (a few µs), and the block rule runs again only if a depth or a shaping record differs.
-3. **Nothing above the cell remembers a block height:** no column memo, director cache or picture cache.
-4. **The caches belong to the match state** and are emptied at a new match.
+2. **Nothing kept is trusted unchecked.** A cell is kept with its opening tick and the stamps of every square its read touches (a block's middle can be in the next square). While those lists are unchanged, a read is a lookup and one comparison with `S.tick`; when one has changed, it's checked as under "A rewind" below. A stamp is the running hash after the square's last record, so **the store keeps the hash after each record, cut back with the records** (today it keeps only the newest).
+3. **Nothing above the cell remembers a block height:** no column memo or director cache. The picture keeps its own, checked the same way (stamp and tick, never count).
+4. **The caches belong to the match state,** are emptied at a new match, and are `skip` in `SimState.SNAPSHOT` (a state restored into starts with none), or every LAN save copies a few MB.
 
 Then **a restore has nothing to undo.** `cutTo(n)` shortens the store's lists, whatever is stale fails its check when next read, and a restore that only goes back in time is handled by the comparison with `S.tick`. Dropping the cells under the removed records is only tidying. **Netcode's stale-cache fault goes too:** smooth reads depend on the list alone, so memos keyed on count and hash stay right, and the one thing that changes with the tick is compared at every block read.
 
@@ -143,8 +143,17 @@ Then **a restore has nothing to undo.** `cutTo(n)` shortens the store's lists, w
 - **With the table above: about 250,** about 6 ms at 25 µs a cell with its corners. That's 13 bodies (a Pile-On's first wave) at 10 cells each, though a very fast one crosses only 3 or 4 a tick, and 32 shots (the cap) at 3. Ordinarily it's a handful, since a made cell is kept.
 - **Planners still make corners,** from the store's short list for that 128-unit square: about what today's reads cost (10 to 35 µs a point; not measured).
 - **What bounds it** is the number of bodies and shots and how far each goes in a tick. A budget on cells built would depend on what each PC had cached, and part the two.
-- **A rollback** reuses every cell whose numbers come out the same. If a blow in the window changed, at worst the cells under the bodies' paths over those ticks: about 800, so 20 ms in that frame.
 - **The price:** a planner can be out by one block about where a body lands. Judge it in the toy; if it shows, let a predictor ask at its contact point only.
+
+**A rewind: only the blow that moved is paid for.** By Netcode's arithmetic, adding each changed square's whole list up again would cost 50 to 80 ms over a heavily cratered one. Build this instead:
+
+1. **Keep the rock, redo only the depth.** A cell's beds, blocks, block middles and healthy heights come from the planet alone (for bedded rock, the `read` rule in Research's `kinds/layered.mjs` takes from the blows only the depth of cut, and whether one is near). Made once, never stale.
+2. **A corner keeps the blows at least 20 ticks old** (the session's longest rewind), stamped after the last of them, and adds the few younger ones at each read. A rewind never re-adds a square's history.
+3. **A cell's answer is reused if the recent records reaching the points it read are the same:** those written since 20 ticks before it was made, found again from the squares' lists and compared in order by each record's own numbers (a change elsewhere moves the running hash). No rewind can touch an older one; the running hash after the last older one vouches for them, and so catches a check's longer restore. Only cells the moved blow reaches, where it was or where it is now, are worked out again.
+
+- **Worst case about 20 ms** for a 9-tick rewind: Netcode's 800 cells, all under a blow that moved, at up to 25 µs. A small blow that moved costs a millisecond or two, and a cell it doesn't reach about 2 µs. (Netcode's ceiling of 2,250 cells, which they call not reachable, would be about 56 ms.) At 20 ticks, about twice. Estimates; nothing measured. On top, with or without blocks: the re-run steps and a very big crater's columns. `cutTo(n)` is needed, or the store's index is rebuilt from every record.
+- **64-unit cells instead** would quarter the count, about 5 ms worst. They give up the fit: a block's edge up to 32 units from where it's drawn (the limit is 19), and perhaps 16 places in 100 more than a quarter body off, against Research's 4 at 16 units (if it grows with the width; not measured).
+- **Cells from the depth grid alone** (no blocks in the match) would cost a rewind almost nothing. They give up the blocks: even with the beds kept, Research measured about 30% of the hole more than a quarter body from what's drawn, usually by a whole bed.
 
 **Time and size.** Research timed the rule in Godot at 9 to 19 µs a call for bedded rock, and 0.35 µs to look up a made cell (`research/planet-ground/BUDGET.md`; rough, on a busy PC). My earlier 10 µs a cell was low. A tier-4 hit is some 2,000 to 5,000 cells at 32 units, 50 to 120 ms if made together, which is why they never are. Memory is a few MB at worst, and dropping old cells is safe: it can't change a value.
 
@@ -200,7 +209,7 @@ Then **a restore has nothing to undo.** `cutTo(n)` shortens the store's lists, w
 - **Every cache of the ground keys on count and hash,** never count alone: after a rollback the count comes back with other records. Block ground is never remembered above its cell (4a).
 - **State outside the records** (the slide queue, a per-box budget) is in the snapshot and the state hash.
 - **A gap today:** `data/biomes/craters.json` isn't in the match hash. It goes into `SimReplay.dataHash` (a small park of mine, after the copy).
-- **A joining player** (not built today): the records are **not enough** to rebuild the ground. Some damage is written to the strip only (the slide's berm, heaps and rubble with heap records off), and water, buildings and trees are their own state. Either those become records, or a joiner is sent them too.
+- **A joining player** (not built today) takes the list in order and folds the hashes itself; the last must equal the host's. The records are **not enough** to rebuild the ground: some damage is written to the strip only (the slide's berm, heaps and rubble with heap records off), and water, buildings and trees are their own state. Either those become records, or a joiner is sent them too.
 
 ## Open
 
