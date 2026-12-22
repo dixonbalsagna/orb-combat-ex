@@ -37,16 +37,26 @@ The 21 ran on main 2d8cf615f with Simulation's three patches, before they landed
 
 ## The pictures (the look gate)
 
-**These pictures don't prove the landscape lean change.** Nothing recorded whether the landscape shot was running when they were taken, so they can only be counted for the other half, the camera noticing building hits. The lean has its own look gate, with the camera's state printed in each capture.
+The patch has two halves: the landscape lean, and the camera noticing building hits. **The lean has passed its look gate. The building-hit half has not been seen in any picture.**
 
-Captured in the game on 9c82b0495 with net-launch, before and after this patch, at the same ticks, 200 frames each.
+**The lean.** A duel staged so the landscape shot runs: the camera starts where the fight is staged, and the body is sent into a low tower. Captured in the game on 9c82b0495 with net-launch, 960 x 540, 200 frames, before and after at the same ticks, Reduce flashing on and off. The camera's state was printed on every tick:
 
-| Scene | What you see | Flash readings |
-| :--- | :--- | :--- |
-| **Duel, bounced off a low tower** (960 x 540 and 1280 x 720, Reduce flashing on and off) | Before, the picture runs about 8 pixels of 1280 too far and comes back over three ticks. After, it settles in one move | All 8 captures pass at both scales |
-| **Pile-On, sent through a house** (960 x 540, on and off) | The same picture in every frame compared, as intended | All 4 pass at both scales |
+| | Before | After |
+| :--- | ---: | ---: |
+| The body bounces (ticks after the send) | 29 | 29 |
+| The landscape shot is on | 30 to 160 | 30 to 160 |
+| Ticks where the changed line gives a different answer | 32 | 28 |
+| Hardest change in one tick, in screen widths | **0.0498** at tick 66 | **0.0062** at tick 69 |
+| Where the sender goes, across 960 pixels | 71 to 210 in 4 ticks, then back | 71 to 132 over 8 ticks |
 
-**The pictures show a much smaller fault than the reading does.** Read from the camera's code, that same bounce swings the picture by 0.05 of its width a tick for three ticks. In the captured game it overshoots by under 0.01 in all. The two agree up to the hit and part soon after it, and I don't know why yet. So take 0.050 as the worst the camera's code can do there, not as something seen on screen. The patch is no worse in any pair.
+All 4 captures pass the flash reading at both scales, and nothing looks worse in the stills. Before is without either half, after is with both.
+
+**The earlier pictures.** The same bounce was captured first with the camera starting elsewhere (960 x 540 and 1280 x 720), and a Pile-On body going through a house (960 x 540). All 12 captures pass the flash reading. In the duel the landscape shot had started 45 ticks before the send and was easing out, at 0.42 strength, when the picture swung, so it overshot by only 8 pixels of 1280. The Pile-On pair is identical in all 200 frames.
+
+**The building-hit half.** In every pair above, nothing on screen changes at the hit. From the code, it acts only when a body has a view of its own, in a one-on-one: a split pane, or a shot that follows one fighter.
+
+- **It never acts in a Pile-On over a network.** An enemy you send is ignored, because only the two players' bodies are read. When you're the body, the zoom push is off in a Pile-On, and the three things left have nothing to act on.
+- It has a patch that takes it out alone: `docs/camera/pending/hit-out`.
 
 ## What the patch changes
 
@@ -59,7 +69,7 @@ No new cut, fade or blur. With the meeting off, only the landscape lean changes.
 
 ## Still owed
 
-1. **Why the game's picture swings less than the reading.** Camera's to find, after the copy. It doesn't hold this patch up.
+1. **The look gate for the building-hit half:** a one-on-one where the thrown player has their own view, before and after, both flash modes, with the camera's state printed.
 2. **If the solid walls ever come on:** a short rush beside a tower could lift a player onto its roof in one tick, up to 15,558 units (`building_meet_read.gd -- --over`). With the walls off it can't happen, as a fighter's own rush passes buildings. Encounter's to fix, Camera's to read again.
 
 ## Left as it is
