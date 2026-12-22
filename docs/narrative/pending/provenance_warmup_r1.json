@@ -1,0 +1,23 @@
+{
+  "schema": "narrative.provenance/1",
+  "_about": "Per-line provenance for warm-up round 1 (docs/narrative/voice-lab/warm-up-round-1.md and its key), 2026-12-21. Legal condition ai01: AI-made text is recorded as such. Not in the game.",
+  "round": 1,
+  "drafted_by": "Claude (Anthropic): the eight lines marked ours, 2026-12-21",
+  "control_by": "Google Gemini: the four control lines (homework 11, 2026-10-16), chosen by Orb",
+  "human_part": "Orb's marks on the sheet (reads AI-written, like it, rewrite) once it is returned",
+  "disclosure": "Orb's AI rule: disclose AI-made content wherever the game is shown or sold. Public statement names categories (text and dialogue), not vendors.",
+  "lines": [
+    {"n": 1, "fighter": "PROTAGONIST", "beat": "guard_caught", "source": "claude_warmup_r1", "text": "Your elbow's flaring before every swing! Fix it!"},
+    {"n": 2, "fighter": "PROTAGONIST", "beat": "heavy_taken", "source": "claude_warmup_r1", "text": "That one hurt! Show me how you threw it!"},
+    {"n": 3, "fighter": "PROTAGONIST", "beat": "heavy_taken", "source": "ai01_gemini_rewrite_at_orb_direction_hw11", "text": "Ooh, felt that in my back teeth! Nice shot!"},
+    {"n": 4, "fighter": "PROTAGONIST", "beat": "launch_given", "source": "ai01_gemini_rewrite_at_orb_direction_hw11", "text": "Don't tell me that's enough to keep you down!"},
+    {"n": 5, "fighter": "PROTAGONIST", "beat": "launch_given", "source": "claude_warmup_r1", "text": "Go on, enjoy the flight! Just keep your guard up when you land!"},
+    {"n": 6, "fighter": "PROTAGONIST", "beat": "flurry_taken", "source": "claude_warmup_r1", "text": "You don't stop, do you? Keep them coming!"},
+    {"n": 7, "fighter": "RIVAL", "beat": "heavy_taken", "source": "ai01_gemini_rewrite_at_orb_direction_hw11", "text": "That's your heavy hitter? Strictly third-rate."},
+    {"n": 8, "fighter": "RIVAL", "beat": "heavy_taken", "source": "claude_warmup_r1", "text": "Lucky. Try that again and see what happens."},
+    {"n": 9, "fighter": "RIVAL", "beat": "launch_given", "source": "claude_warmup_r1", "text": "Flying already? Come back when you can take a hit."},
+    {"n": 10, "fighter": "RIVAL", "beat": "launch_given", "source": "ai01_gemini_rewrite_at_orb_direction_hw11", "text": "Stay buried in the rubble where you belong!"},
+    {"n": 11, "fighter": "RIVAL", "beat": "guard_caught", "source": "claude_warmup_r1", "text": "That's three from the left. Wake up."},
+    {"n": 12, "fighter": "RIVAL", "beat": "flurry_taken", "source": "claude_warmup_r1", "text": "Finish it, then. You can't, can you?"}
+  ]
+}
