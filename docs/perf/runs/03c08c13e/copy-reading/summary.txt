@@ -1,0 +1,28 @@
+old1.csv: 5765 frames, last tick 7200, wave 2, falls 29, over 20 ms wall 2471, over 33 ms wall 266
+   wall ms                  mean  20.82  p50  18.95  p95  33.06  p99  41.86  max  102.17
+   gpu ms                   mean   0.31  p50   0.24  p95   0.77  p99   1.04  max   25.00
+   sim tick ms              mean   1.73  p50   1.52  p95   2.96  p99   4.97  max   72.92
+   view ms                  mean  10.80  p50  10.40  p95  15.04  p99  18.10  max   23.97
+   fast-body frames 69: wall p50 18.41, view p50 10.28 p95 13.19
+   frame rate 48.0; over 33.4 ms 4.6%; house falls 18 frames, worst of the 3 frames from each: p50 34.4 max 45.1
+new1.csv: 5974 frames, last tick 7200, wave 2, falls 22, over 20 ms wall 2190, over 33 ms wall 199
+   wall ms                  mean  20.09  p50  18.20  p95  31.39  p99  40.40  max  109.35
+   gpu ms                   mean   0.25  p50   0.18  p95   0.63  p99   0.89  max   72.61
+   sim tick ms              mean   1.69  p50   1.47  p95   3.00  p99   4.79  max   82.97
+   view ms                  mean  10.82  p50  10.47  p95  15.09  p99  18.07  max   28.40
+   fast-body frames 12: wall p50 22.25, view p50 11.94 p95 19.23
+   frame rate 49.8; over 33.4 ms 3.3%; house falls 17 frames, worst of the 3 frames from each: p50 30.8 max 46.6
+new2.csv: 6039 frames, last tick 7200, wave 2, falls 27, over 20 ms wall 2064, over 33 ms wall 219
+   wall ms                  mean  19.88  p50  18.01  p95  31.72  p99  39.82  max  119.44
+   gpu ms                   mean   0.24  p50   0.18  p95   0.62  p99   1.03  max   27.69
+   sim tick ms              mean   1.67  p50   1.44  p95   3.04  p99   4.79  max   85.02
+   view ms                  mean  10.85  p50  10.45  p95  15.08  p99  18.14  max   29.35
+   fast-body frames 8: wall p50 35.46, view p50 17.70 p95 19.65
+   frame rate 50.3; over 33.4 ms 3.6%; house falls 21 frames, worst of the 3 frames from each: p50 34.8 max 48.6
+old2.csv: 5532 frames, last tick 7200, wave 2, falls 35, over 20 ms wall 2663, over 33 ms wall 359
+   wall ms                  mean  21.69  p50  19.68  p95  35.03  p99  46.75  max   96.55
+   gpu ms                   mean   0.25  p50   0.18  p95   0.69  p99   1.01  max   14.08
+   sim tick ms              mean   1.75  p50   1.51  p95   3.25  p99   4.91  max   72.67
+   view ms                  mean  11.43  p50  11.06  p95  16.39  p99  20.44  max   35.47
+   fast-body frames 150: wall p50 22.22, view p50 11.69 p95 18.52
+   frame rate 46.1; over 33.4 ms 6.5%; house falls 22 frames, worst of the 3 frames from each: p50 45.5 max 82.3

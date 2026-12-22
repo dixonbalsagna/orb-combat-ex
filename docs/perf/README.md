@@ -13,6 +13,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [pending/turn-ground/README.md](pending/turn-ground/README.md) | The camera turning in a city: an unrun patch for keep-off and the sight line, what little it saves and what would take more |
 | [pending/piece-bench/README.md](pending/piece-bench/README.md) | The broken-ground plan's deciding test (pieces handed over in rings): run 2026-12-22, alive on a second thread, dead on 1 ms slices |
 | [crash-at-quit-2026-12-22.md](crash-at-quit-2026-12-22.md) | No unchanged build crashes on quit (exit codes, five ways); the 139 was my hook; the engine's 0xc06d007f boxes are something else. Driver: `tools/quit_driver.gd` |
+| [copy-reading-2026-12-22.md](copy-reading-2026-12-22.md) | The copy of 03c08c13e against 790c2477: no slower; the pause-menu quit is clean; neither holds 60 in a two-player town Pile-On |
 | [pending/host-quit-ci/README.md](pending/host-quit-ci/README.md) | Park for Tools, never run: quit after hosting a co-op match, on a GitHub Windows runner. Quitting after hosting is untested |
 | [meet-reading-2026-12-22.md](meet-reading-2026-12-22.md) | Bodies hitting buildings without solid walls (row "meet"), on against off in Orb's state: no cost on the sim's tick or the drawn frame |
 | [partner-strip-scene.md](partner-strip-scene.md) | The smallest honest scene for the partner strip's cost in a network Pile-On (written, not yet run): arms, commands, what it waits for |
