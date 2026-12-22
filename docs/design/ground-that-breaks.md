@@ -88,15 +88,15 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 | Soil, turf, forest floor | 4.8 x 1.4 | 13.2 x 3.9 | One torn edge under the turf, then fallen soil; trees near the rim lean out |
 | Paving (a street, §1.6) | 4.6 x 1.6 | 12.4 x 4.4 | Tilted slabs. Lane lines break with their slab |
 | Rock | 3.8 x 1.6 | 10.2 x 4.3 | A star of cracks, blocks, clear layers in stepped walls |
-| Sand | 6.2 x 0.9 | 16.8 x 2.4 | Wide and soft, no edge; the walls slump at once |
+| Sand | 3.5 x 1.1 | 9.5 x 2.9 | A soft cone, no edge; the walls slide at once, and slid sand lies far past it |
 | Snow | 4.8 x 1.3 | 13.2 x 3.6 | Narrow, deep and clean-edged; powder |
-| Ice | 5.4 x 0.7 | 14.6 x 1.9 | Shallow, with long cracks and plates. Sea ice breaks through to water |
+| Ice | 3.5 x 0.9 | 9.5 x 2.6 | A broken edge, tipped plates, long cracks far past it. Sea ice breaks through to water |
 | Frozen soil | 4.0 x 1.7 | 11 x 4.5 | Big flat plates |
-| Mud | 4.3 x 0.6 | 11.7 x 1.5 | Closes in on itself and stands in water |
-| Ash | 6.4 x 0.8 | 17.6 x 2.1 | A soft dish and a cloud |
+| Mud | 3.5 x 0.6 | 9.5 x 1.5 | Closes in on itself and stands in water |
+| Ash | 3.5 x 1.1 | 9.5 x 2.9 | A soft cone, like sand, and a cloud |
 | Cooled lava | 4.0 x 1.5 | 11 x 4.2 | Crust plates, glowing seams for 8 s |
-| Shingle | 5.9 x 0.7 | 16.1 x 1.8 | Rolls back in; fills near the sea |
-| Rubble | 5.4 x 1.2 | 14.6 x 3.2 | Scatters; the ground under it shows |
+| Shingle | 3.5 x 1.1 | 9.5 x 2.9 | Like sand, but it rattles; fills near the sea |
+| Rubble | 3.5 x 1.1 | 9.5 x 2.9 | Like sand, in lumps; the ground under it shows |
 
 **Soil gets one torn edge, then a slope.** *A proposal until Orb has seen the toy.* From the fight's low view the smooth bowl doesn't read as a hole ([Art's pictures](../art/broken-ground.md)). So soil goes a little narrower and deeper, less than rock does, and gets the short steep edge Art suggests. Full hits:
 
@@ -112,13 +112,32 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 - **No step is over 0.8.** A taller edge breaks into two, with a block of turf slipped halfway down and about 1 bh of flat between. So getting out stays one move.
 - **How it differs from rock:** soil is 1.3 times as wide and not as deep. It has one ragged edge near the top, then a long soft slope with clods and turf lying on it. Rock steps all the way down.
 - **Where it reaches the rock** (tiers 3 and 4), the floor shows flat beds, and the fallen soil runs out over them.
-- **At tiers 1 and 2 both sides of the hole fit the usual picture.** At 3 and 4 they don't, so the far wall has to do the work: that's what the edge is for.
+- **Up to tier 3 both sides of the hole fit the usual picture,** just. At tier 4 they don't, so the far wall has to do the work: that's what the edge is for.
 - **The price:** the fuller shape takes out about twice as much soil as today's smooth bowl (*arithmetic*), and a long duel leaves rougher ground (§3.1).
 
 **The other soft grounds:**
-- **Sand:** keep the wide bowl, no edge, because dry sand can't hold one. It's a little tighter and deeper than today's, so it shows at all (factors 1.15 and 0.75, already settled).
-- **Mud:** keep the wide, shallow bowl, no edge. It reads by the water standing in it, not by its depth.
+- **Sand: narrower, with walls that slide** (this replaces the wide bowl). At 19 bh in radius the tier-4 hole never had an edge on screen, and Art's picture of it is flat stripes. By tier: **3.5 x 1.1, 4.9 x 1.5, 6.8 x 2.1, 9.5 x 2.9.**
+  - **The walls slide to 30°** in the first second and stop there. That's sand's own resting slope and under the 45° limit below, so a skid still rides up and out. No hard edge.
+  - **The width goes into the slide.** Loosened sand with its ripples shaken flat lies out to about 1.8 times the radius (17 bh at tier 4). It's a look only, nothing is dug there, and it keeps sand the widest mark of all.
+  - **Less sand is gone** than soil would lose, because most of it runs back in.
+  - **Still softer than rock:** two thirds as deep at tier 4, one smooth slope, no steps, no blocks.
+- **Ash, shingle and rubble:** the same sizes and slopes as sand. They had the same trouble.
+- **Glacier ice: yes, it changes too,** to **3.5 x 0.9, 4.9 x 1.3, 6.8 x 1.8, 9.5 x 2.6.** Its edge is broken and upright, in steps of 0.8 at most, with plates tipped along it. Its long cracks still run out to the old 14.6 bh and past. A hole in lake ice takes the same radius, and it already reads.
+- **Mud:** the same radius as sand, as shallow as before, no edge. It reads by the shoreline of the water standing in it, so that has to be on screen.
 - **Snow:** keep its size, which is already narrow and deep. It takes a clean edge as tall as soil's, with smooth snow below it and no clods.
+
+**The edge test, for every ground.** A fighter stands in the middle of their own full-power hole at the fight's usual distance, a picture about 21 bh wide (Art's). **Is the hole's edge in the picture?** It is up to a radius of **9.5.**
+
+| | Tiers 1 to 3 | Tier 4 |
+| :--- | :--- | :--- |
+| Rock, street, frozen soil, cooled lava | Pass | **May fail** (radius 10 to 12). A stepped wall 4 bh tall stands behind the fighter |
+| Soil, snow | Pass, just, at tier 3 (9.4) | **May fail** (13). A wall 3.6 to 3.9 tall with a clean or torn edge along its top |
+| Sand, ash, shingle, rubble, ice, mud | Pass | **Must pass** (9.5) |
+| Any signature | May fail | May fail. It's rare, and 3 to 6 deep |
+
+- **The rule behind it:** a hole may lose its edges off the sides only if its far wall is at least **3 bh tall and has a hard line along it,** a ledge or a torn edge. A soft or shallow hole has neither, so it has to fit.
+- **In the closest picture,** about 15 wide, only tiers 1 and 2 pass on most grounds. That's fine: the test is for the usual distance.
+- **If soil at tier 4 still doesn't read** in Art's next picture, it comes down to 9.5 as well.
 
 **Orb's ramp has to survive the edge.** By World's record of Orb's brief, a fighter who skids up the side of a crater like a ramp leaves the lip and flies on ([ground-contact.md](../world/ground-contact.md)). Today the game stops a skidding body at anything steeper than 45°, measured over one step of its slide, so soil's edge would turn every ramp into a wall. Measured **over two body heights** instead, every edge in the table stays under 45° and the body tears through it and flies on. Rock's ledges need the same. **Until that is in, the edge belongs in the toy and in pictures, not in the game.**
 
@@ -160,7 +179,7 @@ The stand-in built both shapes at the same volume ([wide](../../prototype/planet
 
 **The two craters in the picture:** the older is a tier-2 full hit (5.3 x 2.2), the newer a tier-4 one (10.2 x 4.3), with centres about 13 bh apart so the new one cuts the old one's edge. The coloured bed has to lie **0.8 to 2 bh down** to show in both walls.
 
-**Other hard ground,** same idea (radius and depth factors): frozen soil 0.75 and 1.4, cooled lava 0.75 and 1.3, a street 0.85 and 1.4. **Ice stays shallow:** it shows as cracks and plates, not as a bowl. Soft ground stays wide.
+**Other hard ground,** same idea (radius and depth factors): frozen soil 0.75 and 1.4, cooled lava 0.75 and 1.3, a street 0.85 and 1.4. Ice is narrower too but stays shallower, and shows mostly as cracks and plates. Sand and the other loose grounds are the narrowest, with sliding walls. Soil and snow stay the widest (all in §1.4).
 
 **Being buried stays as rare as today.** A body is held in a crater at least 1.75 bh deep. That limit has to go up by the same factor as the depth, as already ruled for every ground, or deeper rock would bury fighters from tier 2.
 
@@ -456,11 +475,13 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 33 | A full-power smash at a low tower 40 bh away, at each tier | Stands at tiers 1 and 2, breaks at 3 and 4 |
 | 34 | A full hit on soil at each tier, a still from the fight's own camera, shown for a second | At least 9 of 10 say "a hole", and tell it from rock |
 | 35 | Bodies skidding up a crater's side, soil and rock, before and after the edge | As many fly off the lip as today, within a tenth |
-| 36 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
+| 36 | The edge test: a full hit on every ground at every tier, fighter in the middle, usual distance | An edge in the picture everywhere except where §1.4 lets it fail |
+| 37 | Sand's walls one second after the hit | At 30° or less, and still from then on until something hits them |
+| 38 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
 
 ## 7. What I need, and what I left out
 
-- **World:** soil's new factors and torn edge, sand's factors (§1.4); rock, paving, frozen soil and lava at §1.5's factors, with stepped walls; the trench's depths by tier (§1.9); the depth limits (§3.3); the soil depth and beds in §1.3; rims only on fresh ground; `brokenGives`, `placeFloor`, the radius share by tier and `refill` 0 as data, each off; the tilted floor may go ahead.
+- **World:** soil's factors and torn edge (§1.4); radius 0.65 for sand, ash, shingle, rubble, ice and mud, with depth 0.9 for the loose ones and 0.8 for ice, both as settled, so `refill` stays 0; rock, paving, frozen soil and lava at §1.5's factors, with stepped walls; the trench's depths by tier (§1.9); the depth limits (§3.3); the soil depth and beds in §1.3; rims only on fresh ground; `brokenGives`, `placeFloor`, the radius share by tier and `refill` 0 as data, each off; the tilted floor may go ahead.
 - **Simulation:** one record for a whole trench, and the kind of touch on every record (§1.9); does a fighter pushing sideways step up 0.8 bh without stopping, and can a skid read its slope over two body heights (§1.4)? Both after Orb's next copy.
 - **Encounter and World:** no bowl from a beam, the beam's cut by tier, and nothing past where it stops (§1.1, §2); scuffs, not a trench, from pushed-back feet; the slanted landing's split (§1.9).
 - **Encounter:** a computer fighter goes up or in when its rival is down a hole (§3.3).
