@@ -17,15 +17,24 @@ The Executive Producer, 21 December 2026, night. Orb, going to sleep: "the thing
 | Ground detail | The sim reads a lattice of 128 units, the first bake 512, so peaks and shores are rounded |
 | **The two together** | **Nobody has designed it.** Damage was built on the smooth planet, and the richer planet was built before damage became records |
 
-## What "coexist" means: seven tests
+## The picture everyone aims at first
+
+One place and one blow, close up: **a big crater in layered rock beside an older crater, with the layers lining up between them. Then the same spot from high above.** Every stream makes its part of that picture first. (Orb's stand-in, the same night.)
+
+## What "coexist" means: ten tests
 
 1. **It breaks like the place.** Rock splits into slabs and shows its layers, sand slumps, ice breaks into plates, mud and wet shores ooze, a forest floor tears. Nothing looks pasted on.
 2. **The planet explains the damage.** A crater wall shows what lies under that spot, and the layers line up from one crater to the next. A hit on a ridge notches the ridge.
 3. **Water joins in.** A crater on a river, a lake shore or a coast does something believable.
 4. **It holds at every scale and tier.** From a stomp to a full-power crater, close up and from far away, with no visible change of shape in between.
-5. **The planet remembers.** The damage is there when you fly round and come back.
+5. **The planet remembers.** The scars show from the horizon and on the globe, and are there when you fly round and come back.
 6. **It is the same on every PC,** in replays and through rollback, whatever the camera does.
 7. **It runs well.** The time is budgeted before anything is built, on the development machine, and a lighter version exists.
+8. **A street is ground too.** The worst crater Orb has seen was on a road, where the lane dashes zig-zagged. City paving breaks as paving, and its markings break with it.
+9. **Each kind of ground behaves differently,** not only in colour: slabs, slump, plates. A slope can let go, and the slide must look good (Orb, 19 December: "I have not seen a slide that I liked"). Trees fall or burn with the floor they stand on.
+10. **The settings show in the break.** The same blow on the same spot of the same seed breaks differently on an ice age planet and on a warm one.
+
+**Blows differ in kind, not only in size:** a stomp, a slam, a body thrown into the ground and a beam's trench leave four different marks. The water test to try first is a trench cut across a river.
 
 ## Rules that already stand
 
@@ -35,6 +44,8 @@ The Executive Producer, 21 December 2026, night. Orb, going to sleep: "the thing
 - Fights stay about the fighters: nobody's behaviour or win depends on destruction (ADR 0014).
 - One seed and the same settings make the same planet everywhere. The simulation stays fixed-step and seeded.
 - Numbers live in data. Every new piece has its own switch, off, and lands alone behind the look gate. No town on a landmark Legal bars.
+- Turning the camera in a city already drops frames. Nothing here adds cost there until that is fixed.
+- Each stream hands Orb one picture or one thing to press. The pages are for the team.
 - **Orb's next copy comes first on the PC.** Nothing here changes what it carries.
 
 ## Who does what
