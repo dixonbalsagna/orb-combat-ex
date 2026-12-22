@@ -1,0 +1,111 @@
+# The saved matches replayed (qa/godot/trace_replay.gd's loading, a probe beside it; 5a6c4fc43, Orb's state; the two saves' sim and data are the same)
+
+## The case itself: two-players-save-5a6c4fc43, the old behaviour up to tick 13590 and the fix from there, so the match up to the case is the saved one
+GB seed=112313 ticks=16416 meetOn=true depthOn=false
+GB rewound to t=13598
+GB rewind SAME: 4117c278cd41f29b then 4117c278cd41f29b (0 events in the run again)
+GB total events=20 meetings=16 {"":3,"bounce":9,"glance":6,"through":2} ticks_run=13701 hash=4117c278cd41f29b
+GB loss t=13597 body=9 b=402 cls=0 out=glance ratio=0.0546 lost=0.02892 mass=1.0000 hp0=48.90 hp1=47.49 max=97.81 taken=0.02892 alive=1
+GB hit t=13597 body=9 building=402 glance side=end k=82.5 spd=210.2 out=144.1 x=68928.527 y=891.221 z=0.000
+
+## The same, old code (ticks 13590 to 13625)
+GB hit t=13597 body=9 building=402 glance side=end k=82.5 spd=210.2 out=144.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13598 body=9 building=402 glance side=end k=12.9 spd=118.7 out=82.6 x=68928.527 y=891.221 z=0.000
+GB hit t=13599 body=9 building=402 glance side=end k=5.2 spd=82.3 out=57.5 x=68928.527 y=891.221 z=0.000
+GB hit t=13600 body=9 building=402 glance side=end k=2.1 spd=57.4 out=40.2 x=68928.527 y=891.221 z=0.000
+GB hit t=13601 body=9 building=402 glance side=end k=0.9 spd=40.2 out=28.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13602 body=9 building=402 glance side=end k=0.4 spd=28.1 out=19.7 x=68928.527 y=891.221 z=0.000
+GB hit t=13603 body=9 building=402 glance side=end k=0.1 spd=19.7 out=13.8 x=68928.527 y=891.221 z=0.000
+GB hit t=13604 body=9 building=402 glance side=end k=0.1 spd=13.8 out=9.6 x=68928.527 y=891.221 z=0.000
+GB hit t=13605 body=9 building=402 glance side=end k=0.0 spd=9.6 out=6.7 x=68928.527 y=891.221 z=0.000
+GB hit t=13606 body=9 building=402 glance side=end k=0.0 spd=6.7 out=4.7 x=68928.527 y=891.221 z=0.000
+GB hit t=13607 body=9 building=402 glance side=end k=0.0 spd=4.7 out=3.3 x=68928.527 y=891.221 z=0.000
+GB hit t=13608 body=9 building=402 glance side=end k=0.0 spd=3.3 out=2.3 x=68928.527 y=891.221 z=0.000
+GB hit t=13609 body=9 building=402 glance side=end k=0.0 spd=2.3 out=1.6 x=68928.527 y=891.221 z=0.000
+GB hit t=13610 body=9 building=402 glance side=end k=0.0 spd=1.6 out=1.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13611 body=9 building=402 glance side=end k=0.0 spd=1.1 out=0.8 x=68928.527 y=891.221 z=0.000
+GB hit t=13612 body=9 building=402 glance side=end k=0.0 spd=0.8 out=0.6 x=68928.527 y=891.221 z=0.000
+GB hit t=13613 body=9 building=402 glance side=end k=0.0 spd=0.6 out=0.4 x=68928.527 y=891.221 z=0.000
+GB hit t=13614 body=9 building=402 glance side=end k=0.0 spd=0.4 out=0.3 x=68928.527 y=891.221 z=0.000
+GB hit t=13615 body=9 building=402 glance side=end k=0.0 spd=0.3 out=0.2 x=68928.527 y=891.221 z=0.000
+GB hit t=13616 body=9 building=402 glance side=end k=0.0 spd=0.2 out=0.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13617 body=9 building=402 glance side=end k=0.0 spd=0.1 out=0.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13618 body=9 building=402 glance side=end k=0.0 spd=0.1 out=0.1 x=68928.527 y=891.221 z=0.000
+GB hit t=13619 body=9 building=402 glance side=end k=0.0 spd=0.1 out=0.1 x=68928.527 y=891.221 z=0.000
+GB total events=42 meetings=16 {"":3,"bounce":9,"glance":28,"through":2} ticks_run=13626 hash=ed03bd448cb54021
+
+## Whole matches, old then new (the new runs have the fix from tick 0, so they drift from the save after the first changed contact)
+-- old1
+GB seed=112313 ticks=16416 meetOn=true depthOn=false
+GB total events=44 meetings=18 {"":3,"bounce":10,"glance":29,"through":2} ticks_run=16416 hash=40c1cd234e3ecbcf
+-- new1
+GB seed=112313 ticks=16416 meetOn=true depthOn=false
+GB total events=16 meetings=12 {"":2,"bounce":4,"glance":9,"through":1} ticks_run=16416 hash=6df02b4d2e23f8f5
+-- old2
+GB seed=7332477 ticks=16319 meetOn=true depthOn=false
+GB total events=101 meetings=14 {"bounce":9,"glance":89,"stop":1,"through":2} ticks_run=16319 hash=080b88283703b832
+-- new2
+GB seed=7332477 ticks=16319 meetOn=true depthOn=false
+GB total events=42 meetings=28 {"bounce":18,"glance":22,"through":2} ticks_run=16319 hash=93887aff8d9e544d
+old1.log: 41 events, 18 meetings, longest 23 ticks
+  house: 18 meetings on 5 buildings, 3 fell; repeats took 0.075 of a mass in all
+    of its mass: median 0.147, mean 0.273; health lost: median 8%, mean 15%
+    not through (16): mass median 0.090 mean 0.281; health median 5% mean 10%
+  kinds: {'glance': 7, 'bounce': 9, 'through': 2}
+new1.log: 14 events, 14 meetings, longest 1 ticks
+  house: 14 meetings on 4 buildings, 1 fell; repeats took 0.000 of a mass in all
+    of its mass: median 0.117, mean 0.190; health lost: median 6%, mean 13%
+    not through (13): mass median 0.066 mean 0.185; health median 3% mean 9%
+  kinds: {'glance': 9, 'bounce': 4, 'through': 1}
+old2.log: 101 events, 17 meetings, longest 35 ticks
+  house: 7 meetings on 2 buildings, 2 fell; repeats took 0.131 of a mass in all
+    of its mass: median 0.256, mean 0.286; health lost: median 26%, mean 29%
+    not through (5): mass median 0.101 mean 0.253; health median 5% mean 13%
+  tall tower: 10 meetings on 1 buildings, 0 fell; repeats took 0.000 of a mass in all
+    of its mass: median 0.004, mean 0.009; health lost: median 0%, mean 0%
+    not through (10): mass median 0.004 mean 0.009; health median 0% mean 0%
+  kinds: {'bounce': 9, 'glance': 6, 'through': 2}
+new2.log: 42 events, 42 meetings, longest 1 ticks
+  house: 11 meetings on 2 buildings, 2 fell; repeats took 0.000 of a mass in all
+    of its mass: median 0.035, mean 0.182; health lost: median 2%, mean 16%
+    not through (9): mass median 0.034 mean 0.140; health median 2% mean 7%
+  low tower: 3 meetings on 1 buildings, 0 fell; repeats took 0.000 of a mass in all
+    of its mass: median 0.065, mean 0.060; health lost: median 1%, mean 1%
+    not through (3): mass median 0.065 mean 0.060; health median 1% mean 1%
+  tall tower: 28 meetings on 3 buildings, 0 fell; repeats took 0.000 of a mass in all
+    of its mass: median 0.004, mean 0.009; health lost: median 0%, mean 0%
+    not through (28): mass median 0.004 mean 0.009; health median 0% mean 0%
+  kinds: {'bounce': 18, 'glance': 22, 'through': 2}
+
+## House meetings with the fix in (new1 and new2)
+house meetings: 25; of its strength median 0.062 mean 0.186; health bar median 3% mean 14%
+  light (<10% of strength): 14, mean 0.037
+  medium (10-45%): 7, mean 0.308
+  heavy (45% up): 4, mean 0.494
+  new1.log b=403: 3 meetings, taken 1.00, FELL
+  new1.log b=405: 3 meetings, taken 0.19, stands
+  new1.log b=441: 4 meetings, taken 0.91, stands
+  new1.log b=94: 4 meetings, taken 0.56, stands
+  new2.log b=389: 8 meetings, taken 1.00, FELL
+  new2.log b=393: 3 meetings, taken 1.00, FELL
+by speed into the face (into, outcome, share of strength, count):
+   (72, 'glance', 0.029) 1
+   (74, 'glance', 0.024) 1
+   (74, 'glance', 0.034) 1
+   (78, 'glance', 0.016) 1
+   (78, 'glance', 0.034) 2
+   (80, 'glance', 0.016) 1
+   (80, 'glance', 0.026) 1
+   (130, 'glance', 0.044) 1
+   (133, 'glance', 0.467) 1
+   (136, 'glance', 0.279) 1
+   (153, 'bounce', 0.035) 1
+   (171, 'bounce', 0.047) 1
+   (183, 'glance', 0.066) 1
+   (212, 'glance', 0.169) 1
+   (267, 'bounce', 0.057) 1
+   (267, 'bounce', 0.062) 1
+   (393, 'glance', 0.424) 1
+   (497, 'glance', 0.424) 1
+   (637, 'bounce', 0.325) 1
+   (810, 'bounce', 0.527) 2

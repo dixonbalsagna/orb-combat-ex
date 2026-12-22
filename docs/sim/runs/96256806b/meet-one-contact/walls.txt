@@ -1,0 +1,67 @@
+godot-run: waiting for memory: 3.8 GB of committed memory free, floor 4 GB (3 running). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+-- W1: a lunge at a rival behind a building arcs over it and lands its blow
+ok    W1 walls on: the lunge never inside the building (0 ticks), over its roof by 75 at the least (clearBh 75; the roof 405), and it closed: in reach of the rival, out of the building, at tick 32 (its blow landed)
+ok    W1 walls off (the control): the same lunge goes through the building (4 ticks inside)
+-- W2: the climb: a body steered at a building rises over it by 1 bh and comes on; without it, it presses the face
+ok    W2 toward +x (an approach): steered at a building, it climbs and crosses in 148 ticks, never inside (0), over the roof by 121 at the least (clearBh 75)
+ok    W2 toward +x, the control (no climb): it presses the face for 589 ticks and never crosses
+ok    W2 toward -x (a retreat): steered at a building, it climbs and crosses in 145 ticks, never inside (0), over the roof by 83 at the least (clearBh 75)
+ok    W2 toward -x, the control (no climb): it presses the face for 550 ticks and never crosses
+-- W3: a pack body's circling place inside a building takes the nearest open place on its circle
+ok    W3: place at 0 deg inside; open place true, 12 step(s) round, 195 units along
+-- W4: each swing's own minimum (rest 45, the landmark's 20, a tip's), and the stop-short that respects it
+ok    W4: the minimums: a rest's 45, the landmark swing's 20 (with it on), a tip's 3, a launch's 2 now
+ok    W4: a 60-degree turn the stop-short cuts to 4.0: as a rest (min 45) it isn't taken (false); as a launch (min 2) it is, at 4.0
+-- W5: fights in a town, the walls on: nobody inside a building at a tick's end; no computer body stuck at a face
+ok    W5 duel seed 3: 135 body-ticks within 2 bh of a face (32 at one), 0 inside a building at a tick's end , 0 stuck computer bodies (3 s at a face)
+ok    W5 duel seed 11: 133 body-ticks within 2 bh of a face (32 at one), 0 inside a building at a tick's end , 0 stuck computer bodies (3 s at a face)
+ok    W5 Pile-On: 2534 body-ticks within 2 bh of a face (0 at one), 0 inside a building at a tick's end , 0 stuck computer bodies
+-- W6: a body sent by a blow never arcs, and is out of a building by the tick its rush ends
+ok    W6: a sent body's rush through a building (to tick 6) never arcs (its highest 1245, the roof 1662), and is never inside once it has ended (0 ticks; 2 ticks inside while it flew, the next cut's)
+-- W7: the meeting after a dare arcs over a building between the two
+ok    W7, the projectile meeting off: neither inside the building at a tick's end (0), each over its roof while over it (the lowest 465 and 465, the roof 405)
+ok    W7, the projectile meeting on: neither inside the building at a tick's end (0), each over its roof while over it (the lowest 465 and 465, the roof 405)
+-- W8: the burst's shove into a building stops at the face: no brunt, no slam, no stagger, no damage
+ok    W8 walls on: the burst shoved him (true) to the face (0.0 short of it at the nearest) and never inside (0 ticks); no brunt, slam, stagger or damage (none)
+ok    W8 walls off (the control): the same shove goes into the building (86 ticks)
+-- W9: a knock-back's drift at or over walls.sendLine into a building takes World's brunt there; under the line, or the walls off, it's the rush it was
+ok    W9 tier 4 (1800 a second, the line 1500), walls on: the brunt takes him at the building in his way (aimed at 1482, the building 1482; launched)
+ok    W9 tier 4, walls off (the control): the rush it was (aimed at -1, a rush true)
+ok    W9 tier 3 (1463 a second, under the line), walls on: no brunt (aimed at -1), a rush (true) that stops short of the face (it ends 0.01 from it), never inside (0)
+ok    W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends 0.01 from it) and is never inside (0 ticks)
+ok    W9 tier 3, walls on, the projectile meeting on: no brunt (aimed at -1), its whole way kept (it was sent 338 past the face), and it met building 1482 (through) at tick 6 and ended 306 past the face, inside a building 0 ticks
+ok    W9 tier 4, no flight reaching, walls on, the projectile meeting on: no brunt (aimed at -1), its whole way kept (it was sent 450 past the face), and it met building 1482 (through) at tick 5 and ended 432 past the face, inside a building 0 ticks
+-- W10: a send stops a skin short of the first face: straight, bowed, and a spike onto a roof
+ok    W10 straight: ends 0.010 short of the face, its way clear, in 9 of its 30 ticks (the same speed: 9.2)
+ok    W10 bowed: stops short in 9 ticks, its shorter way clear and its end outside (bow 24 of 75)
+ok    W10 spike: stops on the roof (0.010 over it) in 5 of 12 ticks
+ok    W10 walls off: the rush as it was
+ok    W10 the projectile meeting on: a straight send, a bowed one and a spike keep their whole way
+ok    W10 the projectile meeting on: the bowed one flown: it met building 1477 (through) at tick 9 and ended 367 past the face, inside a building 0 ticks
+-- W11: the sends end to end: a knock's slide and Pile-On's medium send stop at a face
+ok    W11 walls on, a tier-1 knock's slide: never inside (0 ticks), it reached the face (0.01 short at the nearest)
+ok    W11 walls on, Pile-On's medium send: never inside before it went away (0 ticks; sent true, 0.01 short of the face at its end)
+ok    W11 walls off (the control), the knock's slide: into the building (32 ticks), or World's bump stopped it (false)
+ok    W11 walls off (the control), the medium send: into the building (2 ticks)
+ok    W11 walls on, the projectile meeting on, a tier-1 knock's slide: it met building 1477 (stop) at tick 9 and ended 0 before the face, inside a building 0 ticks
+ok    W11 walls on, the projectile meeting on, Pile-On's medium send: it met building 1477 (bounce) at tick 48 and ended 15 past the face, inside a building 0 ticks
+-- W12: a knock's drift in the air cut short: its cue, its windows and its distance see the true end
+ok    W12: the drift's cue says 59.99 (the true way 59.99, cut from 488) ending tick 2 (the rush's 2)
+ok    W12, the projectile meeting on: the cue says the drift as sent (488 of 488, ending tick 20); it met building 1482 (through) at tick 2 and ended 390 past the face, inside a building 0 ticks, its rush over by tick 19
+-- W13: the heavy recoil's slide off the ground cut short: knocked's distance, the reel and the cue see the true end
+ok    W13: the recoil (true) cut to 39.99 of 1.5 bh over 3 of 8 ticks; knocked's distance 39, the reel 3, never inside (0)
+ok    W13, the projectile meeting on: the recoil (true) keeps its 1.5 bh (112.5, knocked's distance 112) and its 8 ticks (the reel 8); it met building 1482 (through) at tick 3 and ended 44 past the face, inside a building 0 ticks
+-- W14: the knock-back's flip in the air cut short: its end and its air time see the true end
+ok    W14: the flip (true) lands 0.005 short of the face, in the air for 5 of 12 ticks (RC_AIR 5), never inside (0)
+ok    W14, the projectile meeting on: the flip (true) keeps its whole way (sent 45 past the face) and its 12 ticks in the air (RC_AIR 12); it met building 1482 (stop) at tick 6 and ended 0 before the face, inside a building 0 ticks
+-- W15: a send meets a face as a projectile (the meet on): bounce, embed, through, glance, stop, a roof
+ok    W15 bounce: into the face at 1909 a second (E 4.50 against the building's 15.00): the meeting says bounce; it ends 252 before it
+ok    W15 embed: into the face at 3019 a second (E 11.25 against the building's 15.00): the meeting says embed; it ends 0 before it, held 30 ticks
+ok    W15 through: into the face at 1138 a second (E 1.60 against the building's 1.00): the meeting says through; it ends 402 past the face
+ok    W15 glance: into the face at 1909 a second (E 4.50 against the building's 15.00): the meeting says glance; it ends 417 before it
+ok    W15 stop: into the face at 600 a second (E 0.44 against the building's 15.00): the meeting says stop; it ends 0 before it
+ok    W15 a spike onto a roof: it ends 0.0 over the roof, 0 meeting(s)
+ok    W15 the meet off (the control): no meeting (0), the send stopped short of the face (0.0 before it, in 3 of its 36 ticks)
+walls_check: 48 row(s) run
+WALLS: 0 check(s) failed

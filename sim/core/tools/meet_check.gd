@@ -13,6 +13,10 @@ extends SceneTree
 ##   crash through a house at 1,200, carrying on at the speed the rest carries, and a stop at 600; with the meet off, no
 ##   building_hit at all; at a tall tower (depth off, the body at its depth), past the run's maxInRow a bounce sends it no way back
 ##   (it slides down the face), and coming down onto the roof it lies there with no meeting (juggle_check runs these with the meet off)
+## - one contact is one meeting (GB-034), planet 7 with depth off and one house turned 60 degrees, so what's left of a body's speed after
+##   the meeting still points into the face: a juggled body and a launched one each send ONE building_hit and slide down to the foot, the
+##   wall taking one loss; a body that comes away and hits again sends a second; a new send at the same wall is a new meeting; and a
+##   snapshot taken on the face plays on to the same hash after a restore
 ## - with the walls off and the meet on (planet 7, the line unturned): the index holds the buildings across the fighters' line, and a
 ##   juggled body, a launched one and a knocked player all meet them; a fighter's own rush (no send) passes as before
 ## - the index under the meet: a crossing building is in it before and after a swing; a state reused for a match with the meet the other
@@ -416,6 +420,140 @@ func _wallsOff(blind: bool) -> void:
 	SimCore.dispose(M)
 
 
+## ===================================================================== one contact is one meeting (GB-034)
+## The walls-off planet 7 duel (depth off) with the site's house turned 60 degrees where it stands (tests only: its footprint's axes,
+## S.bJ), and the body 200 short of it and 200 over its foot. [S, house].
+func _turned() -> Array:
+	var S := _newOff(false)
+	var s: Array = _site(S)
+	if s.is_empty():
+		SimCore.dispose(S)
+		return []
+	var b = s[0]
+	var j: int = b.idx * 4
+	var c: float = 0.5
+	var sn: float = sqrt(0.75)
+	S.bJ[j] = c
+	S.bJ[j + 1] = sn
+	S.bJ[j + 2] = -sn
+	S.bJ[j + 3] = c
+	S.hold.bJ = S.bJ
+	return [S, b]
+
+
+## A juggled body (a fighter, hurt beyond harm) 200 short of the turned house, sent at sp.
+func _atTurned(S: SimState, b, sp: float):
+	S.jugOn = true
+	var f = S.fighters[0]
+	_place(f, b.x - SimBox.halfX(b) - SimDepth.rx - 200.0, WorldStructures.baseY(S, b) + 200.0)
+	f.hp = 1.0e9
+	SimJuggle.send(S, f, sp, 0.0)
+	return f
+
+
+## Steps the juggle until it lies or ticks run out; every building_hit's text goes into `into`.
+func _flyJug(S: SimState, f, ticks: int, into: Array) -> void:
+	for t in range(ticks):
+		SimJuggle.step(S, f, SimConst.DT)
+		_collect(S, into)
+		if f.jug.phase == SimJuggle.GROUND:
+			break
+
+
+func _oneContact() -> void:
+	var q: Array = _turned()
+	if q.is_empty():
+		ok(false, "one contact: a house across the line to turn")
+		return
+	var S: SimState = q[0]
+	var b = q[1]
+	ok(not SimBox.square(b), "one contact: the house stands turned")
+	var f = _atTurned(S, b, 600.0)
+	var y0: float = f.y
+	var hits: Array = []
+	var t0: float = b.taken
+	_flyJug(S, f, 1, hits)
+	var t: int = 0
+	while hits.is_empty() and t < 90:
+		_flyJug(S, f, 1, hits)
+		t += 1
+	var tookOnce: float = b.taken - t0
+	var x1: float = f.x
+	var y1: float = f.y
+	var snap = NetSnapshot.take(S)
+	_flyJug(S, f, 300, hits)
+	var h1: String = str(SimHash.stateHash(S).gameplay)
+	var end: Array = [f.x, f.y, f.jug.phase]
+	ok(hits.size() == 1 and absf((b.taken - t0) - tookOnce) < 1.0e-9, "a juggled body on a turned face sends one building_hit and the wall takes one loss (%d events %s; took %.3f, at the first %.3f)" % [hits.size(), str(hits.slice(0, 4)), b.taken - t0, tookOnce])
+	ok(y1 < y0 and f.jug.phase == SimJuggle.GROUND and f.y < y1 - 100.0 and SimWrap.sdx(f.x, x1) >= -1.0e-6, "... and slides down the face to lie at its foot, never into it (met at height %.0f, lies %.0f lower; %.3f past where it met)" % [y1, y1 - f.y, SimWrap.sdx(x1, f.x)])
+	NetSnapshot.restore(S, snap)
+	var again: Array = []
+	_flyJug(S, f, 300, again)
+	ok(str(SimHash.stateHash(S).gameplay) == h1 and again.is_empty() and f.x == end[0] and f.y == end[1], "... and a snapshot taken on the face plays on to the same state after a restore (%s, %d events)" % [str(str(SimHash.stateHash(S).gameplay) == h1), again.size()])
+	# the same wall, a new send: a new meeting
+	var second: Array = []
+	var f2 = _atTurned(S, b, 600.0)
+	_flyJug(S, f2, 300, second)
+	ok(second.size() == 1, "... and a new send at the same wall is a new meeting, again one (%d)" % second.size())
+	SimCore.dispose(S)
+	# comes away and hits again, in one flight
+	var R := _newOff(false)
+	R.jugOn = true
+	var s: Array = _site(R)
+	var g = R.fighters[0]
+	_place(g, float(s[1]) - SimDepth.rx - 200.0, WorldStructures.baseY(R, s[0]) + 260.0)
+	g.hp = 1.0e9
+	SimJuggle.send(R, g, 1200.0, 200.0)
+	var two: Array = []
+	var clear: bool = false
+	for k in range(200):
+		SimJuggle.step(R, g, SimConst.DT)
+		_collect(R, two)
+		if two.size() == 1 and not clear and SimWrap.sdx(g.x, float(s[1])) > 60.0:
+			clear = true   # it has come well away: send it back, the same flight
+			SimJuggle._arc(R, g, g.jug, 1200.0, 100.0, 0.0, false)
+		if two.size() >= 2 or g.jug.phase == SimJuggle.GROUND:
+			break
+	ok(clear and two.size() == 2, "a body that comes away and hits the same wall again is two meetings (%s, came away %s)" % [str(two), str(clear)])
+	SimCore.dispose(R)
+	# a launched flight
+	var q2: Array = _turned()
+	var L: SimState = q2[0]
+	var lb = q2[1]
+	var a = L.fighters[0]
+	_place(a, lb.x - SimBox.halfX(lb) - SimDepth.rx - 120.0, WorldStructures.baseY(L, lb) + 220.0)
+	a.state = "launched"
+	a.hp = 1.0e9
+	a.launchT = 1.0
+	a.launchPower = 1.0
+	a.launchBy = L.fighters[1]
+	a.aimB = -1
+	a.stunTicks = 0
+	a.wallZ = 0
+	a.splashed = PackedInt32Array()
+	a.flightHits = 0
+	a.vx = 900.0
+	var lh: Array = []
+	var lt0: float = lb.taken
+	var t2: int = 0
+	var met: float = 0.0
+	var far: float = -1.0e9
+	while a.state == "launched" and t2 < 200:
+		L.dirS.stop = 0.0
+		SimFighter.stepLaunched(L, a, SimConst.DT)
+		var n0: int = lh.size()
+		_collect(L, lh)
+		if n0 == 0 and lh.size() > 0:
+			met = a.x
+		if not lh.is_empty():
+			far = maxf(far, SimWrap.sdx(met, a.x))
+		t2 += 1
+		if not lh.is_empty() and a.y < WorldStructures.baseY(L, lb) + 30.0:
+			break
+	ok(lh.size() == 1 and far <= 1.0e-6, "a launched body on a turned face sends one building_hit and never goes into the face (%d events %s, %.3f past where it met; the wall took %.3f)" % [lh.size(), str(lh.slice(0, 4)), far, lb.taken - lt0])
+	SimCore.dispose(L)
+
+
 ## Every building across the line is in the index, before and after a swing turns the line.
 func _swingIndex() -> void:
 	var S := _newOff(false)
@@ -509,6 +647,7 @@ func _init() -> void:
 	var off: Dictionary = _juggle(false, 1200.0)
 	ok(bool(off.get("ready", false)) and off.hits.is_empty(), "with the meet off, no building_hit at all (%s)" % str(off.get("hits", [])))
 	_jugTower()
+	_oneContact()
 	_wallsOff(false)
 	_swingIndex()
 	_reused()

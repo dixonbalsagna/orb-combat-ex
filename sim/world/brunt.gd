@@ -1424,6 +1424,8 @@ static func arm(S: SimState, f, att, plan: Dictionary) -> void:
 	f.chainEvt = 0.0
 	f.flightHits = 0
 	f.splashed = PackedInt32Array()
+	f.meetB = -1   # the projectile meeting: no face held (a new launch's contact with the same wall is a new meeting)
+	f.meetFace = 0
 	# a new launch starts a new journey (world/contact.gd) and takes the next launch number, which its events carry
 	f.jContacts = 0
 	f.jT = 0
@@ -1529,17 +1531,26 @@ static func _passed(f, i: int) -> bool:
 ## on the building, the body's hurt, the building_hit event), and the body flies on by what it returns: through at the speed left, held at the face (an embed, `holdBody`), or back off the face and along it. A roof or a floor
 ## is not a face meeting (he lands, as today). A building he has gone through is not met again; the launch's aim and chain are the planner's alone.
 static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
+	# one contact is one meeting (SimMeet): on the face it met, he slides along it. A flight has no speed in depth, so a move into the
+	# face loses its part along the street and he goes straight up or down it. True then too: his place and speed changed.
+	var slid: bool = false
+	if f.meetB >= 0 and SimMeet.onFace(S, f, ox, oy, f.z):
+		SimMeet.faceNormal(S, f)
+		if SimWrap.sdx(ox, f.x) * SimBox.nx < -SimMeet.INTO:
+			f.x = ox
+			f.vx = 0.0
+			slid = true
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, ox, f.x, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not _passed(f, i))
+	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not _passed(f, i) and i != f.meetB)
 	if list.is_empty():
-		return false
+		return slid
 	var hr: Dictionary = WorldStructures.sweep(S, list, ox, oy, f.z, f.x, f.y, f.z, body[0], body[1], body[2], true)
 	if not hr.hit:
-		return false
+		return slid
 	var face: String = String(hr.face)
 	if face == "top" or face == "bottom":
-		return false
+		return slid
 	var b = S.buildings[int(hr.b)]
 	var trav: float = f.launchT if f.launchT > 0.0 else 1.0
 	var vx: float = f.vx / trav
@@ -1563,6 +1574,7 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 	f.y = y
 	var by = _sender(S, f)
 	var d: Dictionary = SimMeet.meet(S, f, b, y, vi, vp, by, face, f.x, f.z)
+	SimMeet.hold(f, int(hr.b), hr, String(d.outcome))
 	f.flightHits += 1
 	match String(d.outcome):
 		"through":

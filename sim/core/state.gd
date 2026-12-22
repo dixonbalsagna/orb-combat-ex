@@ -1363,6 +1363,8 @@ class Fighter:
 	var vzX: float = 0.0             # D1: his velocity in depth that the cap does not hold (depth.json capExempt: a shove, a sidestep; a drop). Hashed only with depth on
 	var zWay: bool = false           # L0: a depth waypoint is armed for this flight whether or not it is aimed (aimX0, aimZ0, aimZ1, aimD)
 	var meetRun: int = 0             # the projectile meeting (sim/core/meet.gd): this flight's run of buildings gone through (building_hit's n)
+	var meetB: int = -1              # ... the building whose face this body met and has not left (-1: none): while it's on it, one contact is one meeting
+	var meetFace: int = 0            # ... and which face (SimMeet.faceOf). Both hashed only with the meet on and a face held
 	var splashed := PackedInt32Array()   # buildings already splashed by this launch (at most WorldBrunt.SPLASH_CAP)
 	var launchSpecial: bool = false  # the current launch is a signature, finisher or break launch (its ground mark may be big)
 	var boon: String = ""           # the run's rare boon (sim/core/boons.gd): born_ready, second_skin or borrowed; "" for none

@@ -222,6 +222,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 					out.append(-1.0)
 		if S.meetOn:   # the projectile meeting: only when on, so a match with it off hashes as before
 			out.append(float(f.meetRun))
+			if f.meetB >= 0:   # a face held (one contact is one meeting)
+				out.append(float(f.meetB))
+				out.append(float(f.meetFace))
 			if f.jug != null:
 				out.append(float(f.jug.hold))
 				for v in f.jug.passed:

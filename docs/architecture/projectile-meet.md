@@ -35,6 +35,7 @@ The 1,500 line no longer decides a building meeting. Free bodies (walking, flyin
 - It hurts the body by the outcome (Combat): an embed `hurt.embed` (2) × `k` × 0.012; a bounce or glance `hurt.bounce` or `hurt.glance` (1) × `k` × 0.012; a crash through `hurt.throughPerStrength` (2) HP for each unit of strength the building took; a stop 0. 0.012 is the brunt's `FIGHTER_DMG`. A broken pack body takes no hurt from a building.
 - It counts the body's run of throughs this flight, sends the `building_hit` event, and returns the decision. A building gone through is on the flight's list (`Fighter.splashed`, the brunt's own), so the next steps of the same flight pass it.
 - **A stop dents,** like a bounce that doesn't come back: the building takes all the speed into the face and `along`'s share of the rest, and the body takes no hurt. A knock at 800 head on takes 0.79 of a house's 1, so a house falls to its second knock.
+- **One contact is one meeting** (the EP's rule of 22 December, GB-034). A body that met a face and hasn't left it (clear of it by more than 2 units, or past its edges, its top or its foot) slides along it: no new loss, hurt, event, sound or rumble. If it comes away and hits again, is sent or launched again, or meets another face or building, that's a new meeting. Bounces, and the count that ends a run of them, are as before. Where the speed left after a meeting still points into the face and depth can't carry the part in z (depth off on a turned building, or at the depth's limit), the part along the street goes too, and the body goes straight up or down the face. The juggle (`SimJuggle._alongFace`) and the launched flight (`WorldBrunt._checkMeet`) both do it, by `SimMeet.hold` and `onFace`.
 - It touches no body. The caller moves it: a flight goes on with the velocity out (through, glance, bounce) or dead along the face (stop). On an embed the caller holds it for `hold`: World's launched flight by `WorldBrunt.holdBody(S, f, hold)` (body-only: stun and the face's depth), the juggle by its own state.
 
 **Callers:**
@@ -100,7 +101,7 @@ It's an event for the readers: the sim reads nothing back from it. A body coming
   - Embed: held at the face (`JugState.hold`, ticks), then down.
   - Otherwise: back off the face at its speed and along it at `along`. The juggle's run of rebounds still ends at `ricochet.json` `maxInRow`.
   - A juggled body's sender isn't kept, so its tier reads as 1.
-- **The state, hashed only with the meet on:** `Fighter.meetRun`, `JugState.hold` and `JugState.passed`. A building's `taken` is hashed when it isn't 0. Off, a match is the same to the bit.
+- **The state, hashed only with the meet on:** `Fighter.meetRun`, `JugState.hold` and `JugState.passed`, and, while a face is held, `Fighter.meetB` and `meetFace`. A building's `taken` is hashed when it isn't 0. Off, a match is the same to the bit.
 - **`sim/core/tools/meet_check.gd`:**
   - the decision for a fighter and a broken pack body;
   - applied: the hurt, `taken`, a repeat embed going through, the event's fields, the run;

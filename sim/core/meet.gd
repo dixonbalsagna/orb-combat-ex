@@ -15,6 +15,8 @@ extends RefCounted
 ## Float64, the sim's own trig, no draw from S.rng.
 
 const FILE: String = "res://data/fight/meet.json"
+const TOUCH: float = 2.0   # units: a body this near the face it met is still on it
+const INTO: float = 1.0e-9   # units a tick (or a second): motion into a face below this is rounding
 
 static var _d = null
 static var _hash: String = ""
@@ -140,6 +142,52 @@ static func decide(S: SimState, f, b, y: float, vi: float, vp: float, by) -> Dic
 	out.speedOut = vo
 	out.lost = maxf(0.0, E - (vo / u) * (vo / u))
 	return out
+
+
+# ---------------------------------------------------------------------------------- one contact is one meeting
+## A body that met a face and has not left it (clear of it, or past its edges, its top or its foot) slides along it: no new loss, hurt,
+## event, sound or rumble. Each flight's sweep leaves the held building out and takes the motion into the face away. A new send or
+## launch, a through, and leaving the face all let go; another face of the same building or another building is a new meeting.
+
+## The face of a sweep's hit as one number: its axis (0 its ends, 1 its front and back, 2 and 3 a corner: SimBox.axis) and which side.
+static func faceOf(hr: Dictionary) -> int:
+	return int(hr.get("k", 0)) * 2 + (1 if float(hr.get("sg", 1.0)) > 0.0 else 0)
+
+
+## After a meeting at hr on building i: the face is held, unless the body went through it.
+static func hold(f, i: int, hr: Dictionary, outcome: String) -> void:
+	f.meetB = -1 if outcome == "through" else i
+	f.meetFace = 0 if outcome == "through" else faceOf(hr)
+
+
+## The held face's outward normal in the strip: sets SimBox.nx and SimBox.nz.
+static func faceNormal(S: SimState, f) -> void:
+	SimBox.normal(S.buildings[f.meetB], f.meetFace >> 1, 1.0 if f.meetFace & 1 else -1.0)
+
+
+## Is f, at (x, y, z), still on the face it holds? Lets go when it isn't. False when it holds none.
+static func onFace(S: SimState, f, x: float, y: float, z: float) -> bool:
+	if f.meetB < 0:
+		return false
+	var b = S.buildings[f.meetB]
+	var body: Array = WorldLanes.body()
+	var gy: float = WorldStructures.baseY(S, b)
+	var on: bool = b.alive and y >= gy - 2.0 * float(body[1]) - TOUCH and y <= gy + WorldStructures.curH(b) + TOUCH
+	if on:
+		var k: int = f.meetFace >> 1
+		var sg: float = 1.0 if f.meetFace & 1 else -1.0
+		var dx: float = SimWrap.sdx(b.x, x)
+		var dz: float = z - b.z
+		for a in range(SimBox.axes(b)):
+			SimBox.axis(b, a, float(body[0]), float(body[2]))
+			var p: float = dx * SimBox.nx + dz * SimBox.nz
+			if (absf(p * sg - SimBox.hw) > TOUCH) if a == k else (absf(p) > SimBox.hw + TOUCH):
+				on = false
+				break
+	if not on:
+		f.meetB = -1
+		f.meetFace = 0
+	return on
 
 
 ## The meeting applied: the building takes what it lost (World), the body is hurt by the outcome (Combat's: a broken pack body takes

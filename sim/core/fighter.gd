@@ -844,6 +844,9 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	var rushed: bool = f.rush != null
 	if f.state != "launched":
 		f.flightHits = 0
+		if f.meetB >= 0 and f.state != "juggled":
+			f.meetB = -1   # the projectile meeting: out of flight, no face held
+			f.meetFace = 0
 	var i: SimIntent = f.input
 	if S.brakeOn:
 		SimBrake.tick(S, f, dt)   # the air brake: a sent fighter who holds it slows, and has control back under a third of the send's speed

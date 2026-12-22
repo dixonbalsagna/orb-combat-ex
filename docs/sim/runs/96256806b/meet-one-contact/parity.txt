@@ -1,0 +1,38 @@
+ok    the catastrophe's blast cloud and ash
+ok    the launch's curve
+ok    hit-stop by weight
+ok    the old meters change nothing; the comeback for both (decision 6)
+ok    the ricochet's glance
+ok    the replay header covers a planet's data
+ok    the intent's second word in the hash and the replay
+ok    a struggle, as the host reads it
+ok    a match starts on the floor of a lake or the sea
+ok    the run's ground
+ok    the run's state and carry
+parity note (for World, the campaign): a cross-back place asked but not offered at column 4: 0bac000000017335 asked place 9, and column 4 was led by { "id": 0, "kind": "open", "place": -1, "arc": -674, "entry": 674, "dir": -1, "preferred": 0 }
+ok    the campaign's arc and episode
+ok    the planet's load
+ok    the calm turn on gen 2
+ok    the match's start in pieces
+ok    the aftermaths
+ok    the curve's shared functions, the brake's control back, the camera feed
+ok    the air brake
+ok    forms: five steps and the slingshot
+ok    forms: Witness and Trial
+ok    menace at the cap decays after its delay, whatever the dead (CD-05)
+ok    Animation's view fields: a launch's tier, a hit's stop and tier
+ok    the intro phase (golden)
+ok    composed intros (golden)
+ok    replay module
+ok    a replay of a sized planet plays in a host bound to another size
+ok    a replay of the default world names its planet
+ok    World's landmarks are in the header of a match that reads them, and of no other
+      9 matches, 161938 ticks: every per-tick digest and full-state checkpoint identical
+ok    matches
+ok    human-input replays
+      3 slices, 3 tick-0 states, a planet match of 3600 ticks: identical
+ok    planet worlds (golden)
+      (matches and replays: 247.3 s)
+time  766.7 s
+
+golden check passed

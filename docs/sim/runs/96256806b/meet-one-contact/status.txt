@@ -1,0 +1,12 @@
+meet_old exit 1 106s 03:12
+meet exit 0 186s 03:15
+meet_neg exit 0 74s 03:16
+juggle exit 0 313s 03:22
+parity exit 0 862s 03:25
+juggle_neg exit 0 202s 03:25
+meet_flight exit 0 58s 03:26
+trace_old exit 0 88s 03:26
+trace exit 0 69s 03:27
+walls exit 0 122s 03:28
+set_piece exit 0 420s 03:35
+rumble exit 0 143s 03:37

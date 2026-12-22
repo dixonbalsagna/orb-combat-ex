@@ -1,0 +1,24 @@
+godot-run: waiting for memory: 4.0 GB of committed memory free, floor 4 GB (4 running). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+      381 towers and 225 blocks on the planet, 295 houses near the start; 72 places staged at
+      own: 186 breaks, planned {"BUILDING SMASH":8,"CLIFFSIDE":9,"DRIVE DOWN":82,"MARSH SWALLOW":1,"PROP SMASH":33,"SMASH ACROSS":2,"TREE LINE":20,"UPPERCUT":31}
+      meet: 192 breaks, planned {"BUILDING SMASH":7,"CLIFFSIDE":9,"DRIVE DOWN":87,"MARSH SWALLOW":1,"PROP SMASH":33,"SMASH ACROSS":2,"TREE LINE":20,"UPPERCUT":33}
+      walls: 191 breaks, planned {"BUILDING SMASH":7,"CLIFFSIDE":9,"DRIVE DOWN":86,"MARSH SWALLOW":1,"PROP SMASH":33,"SMASH ACROSS":2,"TREE LINE":20,"UPPERCUT":33}
+      own (the rule off): 186 breaks, planned {"BUILDING SMASH":8,"CLIFFSIDE":9,"DRIVE DOWN":82,"MARSH SWALLOW":1,"PROP SMASH":33,"SMASH ACROSS":2,"TREE LINE":20,"UPPERCUT":31}
+ok    the data's own, BUILDING SMASH: 8 of 8 reach the building they were planned at (outcomes {"collapse":2,"wall":6}; another building first 0, caught 0, flight ended 0)
+      the data's own, ROOF SMASH: none planned here
+ok    the data's own: catches while a set piece flies 0, first catches still flying inside a standing building 0 (of 8 after an arrival; where it had stopped inside one {})
+ok    the walls and the meet on, BUILDING SMASH: 7 of 7 reach the building they were planned at (outcomes {"bounce":6,"through":1}; another building first 0, caught 0, flight ended 0)
+      the walls and the meet on, ROOF SMASH: none planned here
+ok    the walls and the meet on: catches while a set piece flies 0, first catches still flying inside a standing building 0 (of 7 after an arrival; where it had stopped inside one {})
+ok    the walls on, the meet off, BUILDING SMASH: 7 of 7 reach the building they were planned at (outcomes {"collapse":1,"wall":6}; another building first 0, caught 0, flight ended 0)
+      the walls on, the meet off, ROOF SMASH: none planned here
+ok    the walls on, the meet off: catches while a set piece flies 0, first catches still flying inside a standing building 0 (of 7 after an arrival; where it had stopped inside one {})
+ok    enough set pieces planned to say so (8 and 0 in the data's own)
+ok    the meet on: first catches of a smash gone through a standing building, before its far side: 0 of 0
+ok    the meet on: planned building smashes that arrive as a stop or a glance: 0 of 7 (through, embedded or bounced 7)
+ok    the walls on, the meet off: building smashes that meet another building first: 0 of 7
+ok    UPPERCUT and DRIVE DOWN (the ruling's SLAM DOWN): 150 first catches, on the same ticks as with the rule off
+ok    control, the rule off: 8 of 8 set pieces are caught before they arrive
+      ticks from the break to the first catch, both seats mashing: set pieces with the rule off least 12, median 14, most 14 (of 8); UPPERCUT and DRIVE DOWN least 5, median 12, most 14 (of 150)
+SET PIECE: 0 check(s) failed

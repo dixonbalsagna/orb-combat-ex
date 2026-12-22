@@ -1,0 +1,22 @@
+godot-run: waiting for memory: 3.0 GB of committed memory free, floor 4 GB (4 running). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+  ok    the match has the projectile meeting on, and a house to fly at
+  ok    an unaimed flight meets a house and goes through it (B2): ["through", "through", "through"]
+  ok    he flies on at the speed the rest carries (2830.67 of 2970.30 in, want 2830.67; the house takes 1 of 10.9)
+  ok    a building gone through is met once
+  ok    the next building on the path is met after it, and the run of throughs counts ([[1, 1], [2, 2], [4, 3]])
+  ok    a low tower (strength 5.0) takes a body of energy 4.00 and its speed 1,800 into the face as an embed: it takes what the body lost (taken 3.92)
+  ok    he is held at the face: no speed, stunned (30 ticks), his depth held (30)
+  ok    and he stays there for the hold (moved 0.00 across, 2.78 down in ten ticks)
+  ok    then he falls and lands (after 72 more ticks)
+  ok    a tall tower bounces a fast body back at the rebound (-515 out, 1300 in x 0.4 = 520)
+  ok    the tower is dented, not felled (taken 1.72 of 15)
+  ok    under the floor he stops at the face (["stop"], 0.0)
+  ok    a shallow hit glances off (["glance"])
+      a low tower met by embeds of 0.75 of what it has left: down after 2 hits (taken 5.00 of 5)
+  ok    two to four hits fell a low tower (2), by the mass it has taken (5.00)
+  ok    a body through the base of a tall tower brings it down (strength 15.0, taken 15.00 of 15)
+  ok    a body through its upper floors leaves it standing holed (strength there 1.5, taken 2.25 of 15)
+  ok    with the meeting on the marks do not weaken a tower (5.00); off they do (1.31)
+  ok    meet off: a flight at nothing aimed meets nothing, as before
+MEET FLIGHT: 0 check(s) failed

@@ -1,0 +1,7 @@
+godot-run: waiting for memory: 4.4 GB of committed memory free, floor 4 GB (4 running). The time limit starts when the run does.
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+-- the data's state: Orb's trial switches
+ok    --trial: every key of the trial list is on in the data (57 keys, 0 not: ), and Pile-On too (true)
+-- T49: a juggled body keeps its sender (the projectile meeting)
+ok    T49 the meeting on, a break's send keeps its seat as the sender (p1, the seat p1); off, nobody ("")
+HORDE: 2 check(s), 0 failed

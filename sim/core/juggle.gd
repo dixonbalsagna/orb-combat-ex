@@ -90,6 +90,8 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 		j.hold = 0
 		j.passed = PackedInt32Array()
 		f.meetRun = 0
+		f.meetB = -1   # ... and no face held: a new flight's contact with the same wall is a new meeting
+		f.meetFace = 0
 	if vx != 0.0:
 		j.way = 1.0 if vx > 0.0 else -1.0
 	elif j.sends == 1:
@@ -255,6 +257,7 @@ static func _meet(S: SimState, f, j, hr: Dictionary, vx: float, vy: float, vz: f
 	var vp: float = sqrt(px * px + vy * vy + pz * pz)
 	var b = S.buildings[int(hr.b)]
 	var d: Dictionary = SimMeet.meet(S, f, b, f.y, vi, vp, _sender(S, j), String(hr.face), f.x, f.z)
+	SimMeet.hold(f, int(hr.b), hr, String(d.outcome))
 	match String(d.outcome):
 		"through":
 			j.passed.append(int(hr.b))
@@ -291,6 +294,11 @@ static func _air(S: SimState, f, j, dt: float) -> void:
 	var nx: float = SimWrap.wrap(j.x0 + j.vx * t1)
 	var ny: float = j.y0 + j.vy * t1 - 0.5 * j.g * t1 * t1
 	var nz: float = clampf(j.z0 + j.vz * t1, SimDepth.zBack, SimDepth.zFront) if S.depthOn else f.z
+	if f.meetB >= 0 and SimMeet.onFace(S, f, f.x, f.y, f.z) and _alongFace(S, f, j, dt, nx, nz):   # on the face it met: it slides along it
+		t1 = dt * j.k
+		nx = SimWrap.wrap(j.x0 + j.vx * t1)
+		ny = j.y0 + j.vy * t1 - 0.5 * j.g * t1 * t1
+		nz = clampf(j.z0 + j.vz * t1, SimDepth.zBack, SimDepth.zFront) if S.depthOn else f.z
 	if j.left > 0:
 		j.left -= 1
 	if ny > SimConst.CEILING:   # the ceiling: it comes down from there
@@ -319,11 +327,37 @@ static func _air(S: SimState, f, j, dt: float) -> void:
 	SimFighter.spin(S, f, dt, SimFighter.SPIN_AIR)
 
 
+## A body on the face it met whose arc would take it into it: a new arc from here without the speed into the face, so it goes on along
+## it at what is left, with no loss. Where depth can't carry the part in z (depth off, or at the depth's limit) the part in x goes too,
+## and it goes straight up or down the face. True when it made a new arc.
+static func _alongFace(S: SimState, f, j, dt: float, nx: float, nz: float) -> bool:
+	SimMeet.faceNormal(S, f)
+	var ax: float = SimBox.nx
+	var az: float = SimBox.nz
+	if SimWrap.sdx(f.x, nx) * ax + (nz - f.z) * az >= -SimMeet.INTO:
+		return false
+	var vx: float = j.vx
+	var vz: float = j.vz
+	var vn: float = vx * ax + vz * az
+	if vn < 0.0:
+		vx -= vn * ax
+		vz -= vn * az
+	if not S.depthOn:
+		vz = 0.0
+	var h: float = dt * j.k
+	var dz: float = clampf(f.z + vz * h, SimDepth.zBack, SimDepth.zFront) - f.z if S.depthOn else 0.0
+	if vx * h * ax + dz * az < -SimMeet.INTO:
+		vx = 0.0
+		vz = 0.0
+	_arc(S, f, j, vx, j.vy - j.g * j.tau, vz, false)
+	return true
+
+
 ## A standing building's face or roof on this tick's path: a rebound, a plain stop or a landing on the roof. True when it met one.
 static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float) -> bool:
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, f.x, nx, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not (S.meetOn and j.passed.has(i)))   # RL-243: a barred landmark is passed (and, meeting on, one this send went through)
+	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not (S.meetOn and (j.passed.has(i) or i == f.meetB)))   # RL-243: a barred landmark is passed (and, meeting on, one this send went through, or whose face it's on)
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, nx, ny, nz, body[0], body[1], body[2], true)
