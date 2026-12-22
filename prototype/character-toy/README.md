@@ -48,7 +48,7 @@ The ninth sitting, for a friend opening the file for the first time. It adds no 
 
 ## What a designer of screens asked for (sitting 10)
 
-A friend of Orb's who designs screens for a living tried the toy on 16 December 2026 (his words are in `docs/ep/reviews/ux-friend-toys-2026-12-16.md`; the sorting of his fifteen points is in `docs/ep/reviews/ux-friend-toys-triage-2026-12-16.md`). This sitting built the ones that needed no decision from Orb. Nothing in the engine or the data changed: the same seed and the same clicks deal what they dealt before.
+Somebody outside the team tried the toy on 16 December 2026 (the points are in `docs/ep/reviews/ux-friend-toys-2026-12-16.md`; the sorting of the fifteen points is in `docs/ep/reviews/ux-friend-toys-triage-2026-12-16.md`). This sitting built the ones that needed no decision from Orb. Nothing in the engine or the data changed: the same seed and the same clicks deal what they dealt before.
 
 - **Tabs that are tabs.** Campaign, Fighter and Moves are drawn as tabs over one panel and behave as tabs: Left and Right move along them, Home and End go to the ends.
 - **Choices in sight.** Every hair slider is now a row of numbered steps. Every short list (a style, a parting, eyes, a top, a stance) is a row of buttons with the chosen one lit. Every colour is a round swatch, and the chosen colour's name is written under the label, so colour is never the only sign. Only the title, a list of ten, is still a drop-down. A locked choice shows a padlock and can still be pressed: the toy then says how it is earned.

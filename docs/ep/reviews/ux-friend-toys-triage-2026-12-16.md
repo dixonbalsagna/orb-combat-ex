@@ -1,12 +1,12 @@
-# The designer friend's fifteen points, sorted, and what was built (16 December 2026)
+# Fifteen outside points, sorted, and what was built (16 December 2026)
 
-From Orb's stand-in, for the Executive Producer and for Orb. The friend's own words are in `ux-friend-toys-2026-12-16.md`, beside this file. This page sorts his fifteen points into three piles, says what was built the same evening, and lists what waits for Orb.
+From Orb's stand-in, for the Executive Producer and for Orb. The points are summarized in `ux-friend-toys-2026-12-16.md`, beside this file. This page sorts the fifteen points into three piles, says what was built the same evening, and lists what waits for Orb.
 
 One finding first: all fifteen points are about the character toy. The map with the "F" above "Fight" is that toy's own Campaign tab. The campaign toy (the globe with episode cards) already shows pictures of places on its cards and has no letters, so his last two points back the direction Orb picked there.
 
 ## The sorting
 
-| # | His point | Pile | What happened |
+| # | The point | Pile | What happened |
 | :--- | :--- | :--- | :--- |
 | 1 | Is this the whole game, or only the editor? | Orb's taste | Goes with the name (13). The first-screen card already says it is a prototype of the fighter maker; the name on top of it does not |
 | 2 | Drag to turn the fighter round | Later, in the game | The toy's fighter is a flat drawing, so there is nothing to turn. This belongs in the game's own editor, where the fighter is the game's own model |
@@ -39,9 +39,9 @@ Pictures of each of these are in the toy's `img/` folder, numbered 100 to 110. T
 
 ## Three things for Orb's eye
 
-1. **The name.** Keep "Character Toy", or take the friend's "Character Preview", or something else that says what it is? I think Orb would want a name that says it is a look at the fighter maker and not the game. Whatever Orb picks then goes to Legal, because the first-screen card carries the name.
+1. **The name.** Keep "Character Toy", or take the suggested "Character Preview", or something else that says what it is? I think Orb would want a name that says it is a look at the fighter maker and not the game. Whatever Orb picks then goes to Legal, because the first-screen card carries the name.
 2. **The figures on Moves.** The fighter in its own look, as now, or plain figures? Both are in the toy to compare. I'd keep the look as the default: the figure wearing what you made is the point of the tab.
-3. **The fighter in the middle.** The friend's bigger idea is a screen with the fighter in the centre and each control beside the part it changes. That is a design for the game's own editor more than for this toy. I'd draw one sketch for Orb to react to before anyone builds it.
+3. **The fighter in the middle.** The bigger idea is a screen with the fighter in the centre and each control beside the part it changes. That is a design for the game's own editor more than for this toy. I'd draw one sketch for Orb to react to before anyone builds it.
 
 ## For the builders
 
