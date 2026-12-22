@@ -4,10 +4,11 @@
 bash docs/qa/pending/copy-smoke/run.sh <commit> <empty folder outside the repo> <the copy's Windows zip>
 ```
 
-About 15 minutes, one Godot job at a time, verdicts in `<folder>/copysmoke-<commit>/verdict.txt`. With no zip it rehearses on a scratch tree of the commit.
+About 20 minutes, one Godot job at a time, the two-player run first, verdicts in `<folder>/copysmoke-<commit>/verdict.txt`. With no zip it rehearses on a scratch tree of the commit.
 
 | Verdict | Passes when |
 | :--- | :--- |
+| Two players | Run first, because that is how Orb will play it: a second player joins a Pile-On (Normal), past 4:00, at least one body hits a building. It reports how many of the hits were a **player's** body |
 | Crashes | Pile-On alone, Medium, Enemy attacks Slower, past 4:00 of the match's clock, with at least one body hitting a building. Counted **by kind** (glance, bounce, through, embed, stop). A run that ends before 4:00 is invalid |
 | Health | A reading: health lost alone on Medium with Slower, beside the same with Normal |
 | Building smash | At least one planned building smash reaches the building it was aimed at. None planned is "not seen": run again |
@@ -25,3 +26,22 @@ About 15 minutes, one Godot job at a time, verdicts in `<folder>/copysmoke-<comm
 | GB-033 | No script errors |
 
 **Netcode has proven rewinds for crash-through and glance only.** Bounces happen in ordinary play (3 of 12 here).
+
+## Rehearsal on `5a6c4fc43`, two players (`crash2`)
+
+`docs/qa/runs/5a6c4fc43/copy-smoke/`: the verdict file with every hit. No script errors.
+
+| | Read |
+| :--- | :--- |
+| Building hits in 274 s | **44 events, 18 meetings**: glance, bounce, 3 punch, 2 through. All pack bodies. **No player hit a building** |
+| Building smashes | None planned |
+| Player one's health lost (Normal) | 250 (55 a minute), no downs, wave 3 |
+
+**Read the meetings, not the events:** one body glanced off one building on 23 ticks in a row (GB-034 in `qa/known-bugs.md`). The runner now prints both.
+
+## For Netcode's rerun
+
+In a real session the rewinds have only met "through". Every building hit is printed to the verdict file as `Q hit seed=… tick=… kind=… who=… body=… building=…`, and each long run saves its match in its data folder. The pads are real input, so the seed alone does not remake a run: the saved match does.
+
+- **First rehearsal** (`8f674071d`, one player, Slower): seed 11259781, 3 bounces in 270 s. **Their ticks were not recorded** and the match was not saved.
+- **Second rehearsal** (`5a6c4fc43`, two players, Normal): **seed 112313.** Bounce ticks: 5235 (body 3, building 403), 9378 and 9381 (2, 405), 11234 and 11243 (4, 405), 12070 and 12111 (3, 405), 12714 and 12715 (2, 405), 14505 (10, 402). Through: 5320 (2, 403), 12731 (2, 405). The saved match is not in the repo (a saved match never is, by the content screen's rule): QA holds it and hands it over on request. Not replayed yet.

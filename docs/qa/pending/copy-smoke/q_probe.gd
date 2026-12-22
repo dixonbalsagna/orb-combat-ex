@@ -193,6 +193,7 @@ func _count_buildings(events: Array) -> void:
 			var k: String = str(e.text) if str(e.text) != "" else str(e.outcome)
 			var who: String = "pack" if S.hordeOn and a >= SimHorde.seats else "player"
 			_bk[k + "/" + who] = int(_bk.get(k + "/" + who, 0)) + 1
+			print("Q hit seed=%s tick=%d match_s=%.1f kind=%s who=%s body=%d building=%d" % [str(_main.host.seed), int(_main.host.ticks), float(S.horde.t) / 60.0 if S.hordeOn else float(S.T), k, who, a, int(e.b)])
 			if _first_hit < 0.0:
 				_first_hit = float(S.horde.t) / 60.0 if S.hordeOn else float(S.T)
 			if _smash.has(a):
@@ -239,8 +240,17 @@ func _set_pace(want: String) -> bool:
 	return str(_ui._menu_cfg.get("pace", "")) == want
 
 
-## Pile-On, one player, Medium, past four minutes of the match's own clock. want: "slower" or "" (Normal).
-func _crash(want: String, tag: String) -> void:
+## Building hits on players' own bodies (the seats), of every kind.
+func _player_hits() -> int:
+	var n: int = 0
+	for k in _bk:
+		if String(k).ends_with("/player"):
+			n += int(_bk[k])
+	return n
+
+
+## Pile-On, Medium, past four minutes of the match's own clock. want: "slower" or "" (Normal). two: a second player joins in wave 1.
+func _crash(want: String, tag: String, two: bool = false) -> void:
 	_check_switches()
 	_pace_want = want
 	if not await _start_mode("horde", false):
@@ -251,6 +261,16 @@ func _crash(want: String, tag: String) -> void:
 		print("Q FAIL the match did not take the pace")
 		return _finish(1)
 	_bots = [0]
+	if two:
+		await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+		await _frames(90)
+		await _tap(JOY_BUTTON_A, 1)
+		var joined: bool = await _until(func(): return _ready_match() and not _main.host.S.fighters[1].out and _main.host.S.fighters[1].ai == null, 10.0)
+		print("Q join joined=%s %s" % [str(joined), _seats()])
+		if not joined:
+			print("Q FAIL player two did not join")
+			return _finish(1)
+		_bots = [0, 1]
 	_pk_start()
 	var t0: int = Time.get_ticks_msec()
 	var how: String = ""
@@ -269,8 +289,14 @@ func _crash(want: String, tag: String) -> void:
 	for k in _bk:
 		total += int(_bk[k])
 	_result(tag, how)
-	print("Q SMOKE %s match_s=%.0f how=%s wave=%d building_hits=%d by_kind=%s other=%s first_hit_s=%.0f smash=%s health_lost=%.0f hp_left=%.0f a_minute=%.0f downs=%d" % [tag, secs, how, int(S2.horde.wave), total, JSON.stringify(_bk), JSON.stringify(_bother), _first_hit, JSON.stringify(_sm), _hp_lost, float(S2.fighters[0].hp), _hp_lost / maxf(secs / 60.0, 0.01), int(S2.fighters[0].hd.downs)])
+	print("Q SMOKE %s match_s=%.0f how=%s wave=%d building_hits=%d player_hits=%d by_kind=%s other=%s first_hit_s=%.0f smash=%s health_lost=%.0f hp_left=%.0f a_minute=%.0f downs=%d" % [tag, secs, how, int(S2.horde.wave), total, _player_hits(), JSON.stringify(_bk), JSON.stringify(_bother), _first_hit, JSON.stringify(_sm), _hp_lost, float(S2.fighters[0].hp), _hp_lost / maxf(secs / 60.0, 0.01), int(S2.fighters[0].hd.downs)])
+	print("Q saved '%s'" % str(_ui.save_match()))   # the match as played, for a replay of its building hits (the file is in this run's data folder)
+	await _frames(60)
 	_finish(0)
+
+
+func _case_crash2() -> void:
+	await _crash("", "two", true)
 
 
 func _case_crash() -> void:
@@ -633,7 +659,7 @@ func _start_mode(mode: String, easy: bool) -> bool:
 		await _tap(JOY_BUTTON_DPAD_DOWN)
 	await _tap(JOY_BUTTON_DPAD_RIGHT)
 	print("Q setup p1 now %s" % str(_ui._menu_cfg.get("p1")))
-	if mode == "horde" and (_case == "crash" or _case == "crashn"):
+	if mode == "horde" and _case.begins_with("crash"):
 		if not await _set_pace(_pace_want):
 			return false
 	var old: Array = _mark()

@@ -411,6 +411,14 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Where:** Orb's state at `8f7bffde2`, headless editor build. A released program prints nothing; what it does to the card's place has not been looked at.
 **Severity:** S4 (not seen by a player so far as known). **Owner:** UI, with Rendering. **Horizon:** private. **Closing step:** the run in `lost-pad/` ends with no script error.
 
+### GB-034: a knocked body glances off the same face tick after tick
+
+**Found by:** QA 2026-12-22, rehearsing the copy smoke.
+**What:** in a two-player Pile-On one pack body met one building on **23 ticks in a row**, each a `building_hit` "glance" (match 226.7 to 227.0 s). So the building takes its loss, and the sound, rumble and dust are asked for, every tick for 0.4 s. 44 hit events in that run were 18 meetings.
+**Where:** `5a6c4fc43`, headless tree in Orb's state, seed 112313, ticks 13597 to 13619, body 9, building 402. Lines: `docs/qa/runs/5a6c4fc43/copy-smoke/`; QA holds the saved match (not in the repo). Not seen on a screen or heard.
+**Cause (by reading, not proved):** `SimJuggle._meet` sends a glance slower than the floor on along the face with nothing away from it, so the next tick meets the face again; the run of rebounds that would stop it counts only bounces with a speed away.
+**Severity:** S3. **Owner:** Simulation, with Combat for the rule. **Horizon:** private. **Closing step:** the same saved match shows one event for that meeting.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.

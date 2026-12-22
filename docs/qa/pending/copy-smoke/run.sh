@@ -2,7 +2,8 @@
 # Smoke of Orb's next copy, ready to go (EP, 2026-12-22). From the repository root:
 #   bash docs/qa/pending/copy-smoke/run.sh <commit> <work folder outside the repo> [built zip] [cases]
 #     built zip: the copy's Windows zip; "-" or nothing = rehearse every case on a scratch tree of the commit (no build needed)
-#     cases: default "crash crashn endcard two"
+#     cases: default "crash2 crash crashn endcard two"
+# crash2  two players join a Pile-On (Normal), past 4:00: how Orb plays it. Building hits by kind, and how many were a PLAYER's body.
 # crash   Pile-On alone, Medium, Enemy attacks Slower, past 4:00 of the match's clock: building hits by kind (none is a FAIL),
 #         building smashes planned and arrived, player one's health lost.
 # crashn  the same with Normal, the comparison for health lost.
@@ -15,7 +16,7 @@ here="$repo/docs/qa/pending/copy-smoke"
 sha="${1:?commit}"
 work="${2:?work folder}"
 zip="${3:--}"
-cases="${4:-crash crashn endcard two}"
+cases="${4:-crash2 crash crashn endcard two}"
 cd "$repo" || exit 2
 sha="$(git rev-parse --short=9 "$sha")" || exit 2
 mkdir -p "$work/copysmoke-$sha" || exit 2
@@ -65,7 +66,7 @@ one() {   # $1 = case
   local code=$? errs
   errs=$(grep -cE "SCRIPT ERROR|Parse Error" "$log")
   say "== $c exit=$code script_errors=$errs $(date +%H:%M)"
-  grep -E "^Q (SMOKE|FAIL|switch|setup pace|crash [a-z]+ sim_pace|refused|result|partner)" "$log" | tee -a "$V"
+  grep -E "^Q (hit|saved|join |SMOKE|FAIL|switch|setup pace|crash [a-z]+ sim_pace|refused|result|partner)" "$log" | tee -a "$V"
 }
 
 for c in $cases; do
@@ -73,10 +74,28 @@ for c in $cases; do
   one "$c"
 done
 
-# the four verdicts
+# the verdicts
 L="$S/logs"
+# One body can be counted tick after tick against one face, so the events are also grouped: the same body on the same building within half a second is one meeting.
+meetings() {   # $1 = log: prints "<meetings> <most events in one meeting>"
+  grep '^Q hit ' "$1" | awk '{for(i=1;i<=NF;i++){split($i,kv,"=");v[kv[1]]=kv[2]} k=v["body"] ":" v["building"]; if(!(k in last) || v["tick"]-last[k]>30){n++; run[k]=0} run[k]++; if(run[k]>m) m=run[k]; last[k]=v["tick"]} END{print n+0, m+0}'
+}
+for c in crash2 crash crashn; do
+  [ -f "$L/$c.log" ] || continue
+  set -- $(meetings "$L/$c.log")
+  say "meetings $c: $1 (the most events in one meeting: $2)$([ "$2" -ge 10 ] && echo '  <- a body stuck on a face: look at it')"
+done
+two="$(grep -E '^Q SMOKE two ' "$L/crash2.log" 2>/dev/null | tail -1)"
+if [ -z "$two" ]; then say "VERDICT two players: INVALID (no result line)"
+else
+  secs=$(echo "$two" | sed -E 's/.* match_s=([0-9]+).*/\1/'); hits=$(echo "$two" | sed -E 's/.* building_hits=([0-9]+).*/\1/'); ph=$(echo "$two" | sed -E 's/.* player_hits=([0-9]+).*/\1/')
+  if [ "$secs" -lt 240 ]; then say "VERDICT two players: INVALID (the run ended at ${secs}s of match, short of 4:00)"
+  elif [ "$hits" -eq 0 ]; then say "VERDICT two players: FAIL (no body hit a building in ${secs}s)"
+  else say "VERDICT two players: PASS ($hits building hits in ${secs}s, $ph of them a player's body)"; fi
+fi
 line="$(grep -E '^Q SMOKE slower ' "$L/crash.log" 2>/dev/null | tail -1)"
-if [ -z "$line" ]; then say "VERDICT crashes: INVALID (no result line)"; say "VERDICT health: INVALID"; say "VERDICT smash: INVALID"
+if [ ! -f "$L/crash.log" ]; then say "(crash was not run)"
+elif [ -z "$line" ]; then say "VERDICT crashes: INVALID (no result line)"; say "VERDICT health: INVALID"; say "VERDICT smash: INVALID"
 else
   secs=$(echo "$line" | sed -E 's/.* match_s=([0-9]+).*/\1/'); hits=$(echo "$line" | sed -E 's/.* building_hits=([0-9]+).*/\1/')
   if [ "$secs" -lt 240 ]; then say "VERDICT crashes: INVALID (the run ended at ${secs}s of match, short of 4:00)"

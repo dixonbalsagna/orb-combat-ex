@@ -1,0 +1,60 @@
+# copy smoke, commit 5a6c4fc43, 2026-12-22 02:40, REHEARSAL on a tree, not the built copy
+== crash2 exit=0 script_errors=0 02:48
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q setup pace now ''
+Q crash two sim_pace='' want='' ai_level=medium
+Q hit seed=112313 tick=98 match_s=1.6 kind=punch who=pack body=5 building=419
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q hit seed=112313 tick=1615 match_s=26.9 kind=punch who=pack body=9 building=416
+Q hit seed=112313 tick=3954 match_s=65.9 kind=glance who=pack body=9 building=403
+Q hit seed=112313 tick=5235 match_s=87.3 kind=bounce who=pack body=3 building=403
+Q hit seed=112313 tick=5320 match_s=88.7 kind=through who=pack body=2 building=403
+Q hit seed=112313 tick=9378 match_s=156.3 kind=bounce who=pack body=2 building=405
+Q hit seed=112313 tick=9381 match_s=156.4 kind=bounce who=pack body=2 building=405
+Q hit seed=112313 tick=9917 match_s=165.3 kind=glance who=pack body=9 building=441
+Q hit seed=112313 tick=10188 match_s=169.8 kind=glance who=pack body=9 building=405
+Q hit seed=112313 tick=10691 match_s=178.2 kind=glance who=pack body=10 building=94
+Q hit seed=112313 tick=11234 match_s=187.3 kind=bounce who=pack body=4 building=405
+Q hit seed=112313 tick=11243 match_s=187.4 kind=bounce who=pack body=4 building=405
+Q hit seed=112313 tick=12070 match_s=201.2 kind=bounce who=pack body=3 building=405
+Q hit seed=112313 tick=12111 match_s=201.9 kind=bounce who=pack body=3 building=405
+Q hit seed=112313 tick=12192 match_s=203.2 kind=glance who=pack body=9 building=405
+Q hit seed=112313 tick=12714 match_s=211.9 kind=bounce who=pack body=2 building=405
+Q hit seed=112313 tick=12715 match_s=211.9 kind=bounce who=pack body=2 building=405
+Q hit seed=112313 tick=12731 match_s=212.2 kind=through who=pack body=2 building=405
+Q hit seed=112313 tick=13137 match_s=219.0 kind=punch who=pack body=9 building=402
+Q hit seed=112313 tick=13597 match_s=226.6 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13598 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13599 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13600 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13601 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13602 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13603 match_s=226.7 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13604 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13605 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13606 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13607 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13608 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13609 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13610 match_s=226.8 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13611 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13612 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13613 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13614 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13615 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13616 match_s=226.9 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13617 match_s=227.0 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13618 match_s=227.0 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=13619 match_s=227.0 kind=glance who=pack body=9 building=402
+Q hit seed=112313 tick=14505 match_s=241.8 kind=bounce who=pack body=10 building=402
+Q hit seed=112313 tick=14764 match_s=246.1 kind=glance who=pack body=5 building=402
+Q result two how=cap T=273.6 ticks=16416 wave=3 felled=161 horde_t=273.6 over=0 hp=[1350.0, 1390.0] downs=[0, 0] head='' line=''
+Q SMOKE two match_s=274 how=cap wave=3 building_hits=44 player_hits=0 by_kind={"bounce/pack":10,"glance/pack":29,"punch/pack":3,"through/pack":2} other={} first_hit_s=2 smash={"arrived":0,"missed":0,"other_building":0,"planned":0} health_lost=250 hp_left=1350 a_minute=55 downs=0
+Q saved 'Report saved: solo-unknown-main-20261222-024855-save.json'
+VERDICT two players: PASS (44 building hits in 274s, 0 of them a player's body)
+VERDICT crashes: INVALID (no result line)
+VERDICT health: INVALID
+VERDICT smash: INVALID
+# ended 02:48
+meetings crash2: 18 (the most events in one meeting: 23), counted from the hit lines above after the run
