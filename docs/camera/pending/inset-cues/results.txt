@@ -1,0 +1,43 @@
+inset-cues: readings and checks (Camera, 2026-12-21). Headless, native, one Godot at a time.
+Trees: HEAD 8f7bffde2 or 109827f65 with inset-cues, its three grants and building-meet applied.
+TAKEN BEFORE the called strip and the two section 8 fixes went into the patch: nothing below has been run on the patch as it is now.
+
+1. How often it opens (render/camera/tests/partner_inset_read.gd, Orb's state)
+
+-- as the records arrive over a network
+partner inset read: two seats on the T41 pad, juggle on, seeds 1 to 3, 2400 ticks each, mode all, confirmed records 3 ticks late, Reduce flashing on
+  rows opened: { "heavy": 3, "slam": 2 }
+player one (net_seat 0): 2.0 minutes; insets a minute 2.50 (stakes 0.00, awesome 0.00, show-off 2.50); seconds of inset a minute 1.0; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+  rows opened: { "slam": 5, "heavy": 1 }
+player two (net_seat 1): 2.0 minutes; insets a minute 3.00 (stakes 0.00, awesome 0.00, show-off 3.00); seconds of inset a minute 1.9; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+  rows opened: {  }
+local split play (net_seat -1): 2.0 minutes; insets a minute 0.00 (stakes 0.00, awesome 0.00, show-off 0.00); seconds of inset a minute 0.0; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+
+-- the same, player two not topped up, so the danger rows happen
+partner inset read: two seats on the T41 pad, juggle on, seeds 1 to 3, 2400 ticks each, mode all, confirmed records 3 ticks late, Reduce flashing on, player two not topped up
+  rows opened: { "heavy": 3, "low": 2, "slam": 2 }
+player one (net_seat 0): 2.0 minutes; insets a minute 3.50 (stakes 1.00, awesome 0.00, show-off 2.50); seconds of inset a minute 1.2; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 1
+  rows opened: { "slam": 5, "heavy": 1 }
+player two (net_seat 1): 2.0 minutes; insets a minute 3.00 (stakes 0.00, awesome 0.00, show-off 3.00); seconds of inset a minute 1.9; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+  rows opened: {  }
+local split play (net_seat -1): 2.0 minutes; insets a minute 0.00 (stakes 0.00, awesome 0.00, show-off 0.00); seconds of inset a minute 0.0; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+
+-- each tick's own events
+partner inset read: two seats on the T41 pad, juggle on, seeds 1 to 3, 2400 ticks each, mode all, each tick's own events, Reduce flashing on
+  rows opened: { "slam_juggle": 1, "heavy": 1 }
+player one (net_seat 0): 2.0 minutes; insets a minute 1.00 (stakes 0.00, awesome 0.50, show-off 0.50); seconds of inset a minute 0.3; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+  rows opened: { "slam": 5, "heavy": 1 }
+player two (net_seat 1): 2.0 minutes; insets a minute 3.00 (stakes 0.00, awesome 0.00, show-off 3.00); seconds of inset a minute 1.9; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+  rows opened: {  }
+local split play (net_seat -1): 2.0 minutes; insets a minute 0.00 (stakes 0.00, awesome 0.00, show-off 0.00); seconds of inset a minute 0.0; inside their waits 0; strip over a fighter of their fight 0 ticks; opened on a moment in their picture 0; opened while busy 0; partner's knock-outs off screen 0, with no inset 0; taken off at once (the last resort) 0
+
+The level-3, level-2, beam and wall rows never fired: the scripted players don't charge or fire a beam.
+
+2. Checks, both parks applied
+
+Orb's state: chase_rush_check 246 passed, cross_ko_check exit 0, net/tools/moments_check PASS.
+main's state: net/tools/moments_check exit 0.
+Data job (all 46 steps, 109827f65 with every patch): 0 failed. tools/validate.js: 372 files, 0 errors.
+NOT RUN with inset-cues: Camera's other 19 checks in Orb's state and all 21 in main's. They're owed before it lands.
+
+3. Not read: the look gate, the flash reading, frame time with the strip open (docs/camera/second-pane-cost.md says why it isn't cheap).

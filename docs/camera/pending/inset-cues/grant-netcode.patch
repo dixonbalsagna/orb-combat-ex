@@ -1,0 +1,36 @@
+diff --git a/net/moments.gd b/net/moments.gd
+index 2cf018c..b66ee63 100644
+--- a/net/moments.gd
++++ b/net/moments.gd
+@@ -10,8 +10,11 @@ extends RefCounted
+ ## The cue kinds kept (SimFx.cue's name: the event's kind), and the other event types kept whole. Camera's first list (2026-12-20): a seat
+ ## down, a wind-up and whom it's at, a body broken (and how hard), a slam, a body felled, a transformation, and the beam struggle's end (its
+ ## start is the record's clash). The render side may set its own lists before a match (static, not the sim's): the next match keeps those.
+-static var cues: Array = ["horde_down", "horde_wind", "horde_break", "horde_slam", "horde_fall", "beam_clash_end"]
+-static var types: Array = ["tier_up"]
++static var cues: Array = ["horde_down", "horde_wind", "horde_break", "horde_blow", "horde_slam", "horde_fall", "beam_clash_end"]
++static var types: Array = ["tier_up", "building_hit"]
++## A cue's own fields, beside the digest's: whose blow it was, how charged, what broke the body (Encounter's np-inset-cues). A tick's last run made
++## them, as it made the rest of the record. A building_hit takes "by" too: whose send the body was on (keys; the projectile meeting's text says the outcome).
++const CUE_OWN: Array = ["attacker", "cause", "stage", "weight"]
+ 
+ 
+ ## Tick t's record, read after the step: {"t": S.tick (the stamp its events carry; the state after that many ticks), "fights": one per fight,
+@@ -45,6 +48,17 @@ static func _fight(S: SimState, i: int, fighters: Array, game, out) -> Dictionar
+ 		var d: Dictionary = {"type": e.type, "tick": e.tick}
+ 		for f in SimHash.FX_FIELDS.get(e.type, []):
+ 			d[f] = e.get(f)
++		if isCue:
++			for f in CUE_OWN:
++				d[f] = e.get(f)
++		elif e.type == "building_hit":
++			var B = fighters[int(e.actor)] if int(e.actor) >= 0 and int(e.actor) < fighters.size() else null
++			d["text"] = e.text
++			d["by"] = ""
++			if B != null and B.jug != null and B.jug.byKeys != "":
++				d["by"] = B.jug.byKeys
++			elif B != null and B.launchBy != null:
++				d["by"] = B.launchBy.keys
+ 		kept.append(d)
+ 		if isCue and e.kind == "horde_slam":
+ 			var a: int = int(e.actor)

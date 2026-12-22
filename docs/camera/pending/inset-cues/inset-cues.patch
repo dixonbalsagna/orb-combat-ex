@@ -1,0 +1,591 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 1adc791..0424725 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -770,6 +770,13 @@ const DOUBLE_PANEL_PUSH: float = 0.03    # the close-up pushes 3% inside its own
+ const PINSET_SCORE_TRANSFORM: int = 5    # awesome: a transformation
+ const PINSET_SCORE_SLAM_JUGGLE: int = 3  # awesome: a slam that ends a juggle of PINSET_JUGGLE_SENDS or more catches
+ const PINSET_SCORE_SLAM: int = 2         # show-off: any other slam
++const PINSET_SCORE_BEAM: int = 4         # awesome: a stage-6 beam or the signature that breaks PINSET_BEAM_BREAKS bodies ...
++const PINSET_BEAM_BREAKS: int = 5
++const PINSET_BEAM_SPAN: float = 2.0      # ... inside this (s): one beam's life
++const PINSET_SCORE_LAUNCH: int = 3       # awesome: a big launch (a level-3 blow that breaks a body; a body sent through a building or into its face)
++const PINSET_SCORE_CHARGED3: int = 2     # show-off: a level-3 blow that lands
++const PINSET_SCORE_CHARGED2: int = 1     # ... a level-2 blow that lands
++const PINSET_SCORE_HEAVY: int = 1        # ... a heavy that breaks a body (the planner's launch)
+ const PINSET_JUGGLE_SENDS: int = 5
+ const PINSET_LOW: float = 0.2            # stakes: under this share of the body, with a blow winding up at them
+ const PINSET_PICK: float = 0.5           # two moments within this (s): the higher one plays
+@@ -782,6 +789,12 @@ const PINSET_AWESOME: float = 2.0        # ... an awesome moment
+ const PINSET_KO: float = 1.4             # ... a knock-out (the strip's own)
+ const PINSET_STAKES_MIN: float = 1.5     # ... a stakes moment as long as it lasts, from this ...
+ const PINSET_STAKES_MAX: float = 5.0     # ... to this
++const PINSET_CALL: float = 3.0           # a strip the player called up (Up, tapped; Orb): held this long, and a tap while any strip is open holds it this much longer
++const PINSET_CALL_WAIT: float = 1.0      # ... a call waits up to this for room or for your own big moment to end, then says why it can't
++const PINSET_CALL_BODY: float = 150.0    # ... its shot is wider: this stretch of the world fills its height (PANEL_BODY is 60), so the whole partner and who is on them
++const PINSET_CALL_FOCUS: float = 45.0    # ... the point of the partner at its centre, above their feet
++const PINSET_STILL_HOLD: float = 3.0     # with Reduced motion or Panel cut-ins Still, every inset is a still and holds at least this (rulings-2026-12-20 section 8)
++const PINSET_STILL_GAP: float = 1.0      # ... and none opens within this of the last one's close
+ const PINSET_STAKES_WAIT: float = 1.0    # a stakes moment waits up to this for your own big moment to end, then drops
+ const PINSET_CLEAR: float = 0.06         # the strip keeps this far (of the height) from a fighter of your fight, judged where each is now and as a wipe shut would end
+ const PINSET_SEEN_EDGE: float = 0.05     # the moment counts as in your picture within this much (of the width) outside your screen's edge: coming onto it
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 84e4e14..c443f76 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -210,15 +210,20 @@ var panel_log: Array = []                # [match time, kind, slot] of each pane
+ var _pn: Dictionary = {}                 # the running panel: kind, slot, prio, dur, t, band
+ var partner_inset: bool = CamPlaces.piece("partnerInset")   # the partner inset (rulings-2026-12-20 §8; data/camera/swing.json pieces, off on main)
+ var inset_mode: String = "all"           # the player's setting: "all", "big" (no show-offs), "stakes" or "off" (UI's)
+-var net_moments: Array = []              # online and on LAN: this frame's confirmed records (host.net_moments(), handed in by the host; §8's confirmed tick)
++var net_moments = null                   # in a network match: the confirmed records of the ticks that became final since the last step (host.net_moments(), handed in by the host before each step; an Array, often empty), and nothing else opens an inset (§8's confirmed tick); null off the network, where this tick's events are read
+ var inset_cues: Array = []              # this tick's [kind, partner_slot] for the host's AudioCues.partner_inset(S, kind, partner_slot) (and UI's caption)
+ var inset_cuts: int = 0                 # partner insets taken off at once as the last resort (a fighter of your fight about to be under one)
+ var inset_log: Array = []                # [match time, moment, kind of the table's row, score] of each inset opened (the tests and QA)
+ var _pi_last: Dictionary = {}            # the last inset's time by moment, and "any" for the last non-stakes one
+ var _pi_pend: Dictionary = {}            # an inset that passed this tick, to open next tick if the frame drawn since agrees
+ var _pi_wait: Dictionary = {}            # a stakes moment waiting for your own big moment to end: {row, score, point, body, until}
++var inset_call: String = ""              # what came of the player's call this tick, for UI's words: "open", "seen" (the partner is in your picture), "busy" (your own big moment), "no_room", "down" (the partner is out), "off" (Panel cut-ins Off), or "" (nothing to say yet)
++var _pi_call: float = -1.0               # when the player called the strip up (call_partner), until it opens or is answered
++var _pi_up_t: float = -1.0e9             # when a partner inset was last up
+ var _pi_cond: String = ""                # the running stakes inset's row, held while it lasts
+ var _pi_stage: Array = [0, 0]            # each seat's last stage (its last stand: DirHorde.stage 3)
++var _pi_seats: Array = []                # each seat's [stage, worn, hp, maxhp] on the last tick read (a confirmed one, in a network match)
++var _pi_beam: Array = []                 # when the partner's stage-6 beam or signature broke each body (the last PINSET_BEAM_SPAN)
+ var _pi_clash: bool = false              # the partner was in a beam struggle last tick
+ var _pn_earned_t: float = -1.0e9
+ var _derived_beams_t: float = -1.0e9      # when a swat or split cue last came: the new beams of that tick are not signatures
+@@ -797,6 +802,18 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	wind_moves = 0
+ 	_cf.clear()   # (carry-frame: no body carried yet)
+ 	_poc_roof.clear()   # (the roof look: none)
++	_pi_last.clear()   # (the partner inset: a new match's clock starts at 0, so no wait of the last match's holds one back)
++	_pi_pend = {}
++	_pi_wait = {}
++	_pi_call = -1.0
++	_pi_up_t = -1.0e9
++	inset_call = ""
++	_pi_cond = ""
++	_pi_stage = [0, 0]
++	_pi_seats = []
++	_pi_beam.clear()
++	_pi_clash = false
++	inset_cues.clear()
+ 	_poc_crater.clear()
+ 	_poc_slam_at.clear()
+ 	_poc_jug_seen = -100.0
+@@ -2661,28 +2678,38 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
+ ## confirmed records (net_moments); off the network the inset never opens (local split play shows the partner's half). Reads the sim, never writes it.
+ func _pi_tick(S: SimState, events: Array) -> void:
+ 	inset_cues.clear()
+-	if not partner_inset or net_seat < 0 or net_seat > 1 or not _horde or inset_mode == "off":
++	inset_call = ""
++	if not partner_inset or net_seat < 0 or net_seat > 1 or not _horde:
++		_pi_call = -1.0
++		return
++	if panel_mode == "off":   # (Panel cut-ins Off means no inset, called or not: section 8, the calmer setting wins)
++		_pi_answer("off")
+ 		return
+ 	var me = S.fighters[net_seat]
+ 	var p: int = 1 - net_seat
+ 	if p >= S.fighters.size() or S.fighters[p].out:
++		_pi_answer("down")
+ 		return
+ 	var P = S.fighters[p]
+ 	# the running inset: held, or ended early
+ 	if not _pn.is_empty() and String(_pn["kind"]) == "partner":
++		_pi_up_t = time
+ 		var t: float = float(_pn["t"])
+ 		var close: float = CamParams.PANEL_CLOSE_REDUCED if flash_reduced else CamParams.PANEL_CLOSE
+ 		var why: String = "busy" if _pi_busy(S, me) else ("seen" if _pi_seen(S, P, _pn["point"]) else ("band" if _pi_band_taken(S, me, int(_pn["band"]), int(_pn["side"])) else ""))
+ 		var stop: bool = why != ""
+ 		if stop and not _pn.has("why"):
+ 			_pn["why"] = why
+-		if _pi_cond != "" and t >= CamParams.PINSET_STAKES_MIN and not _pi_holds(S, P, _pi_cond):
++		if _pi_cond != "" and t >= CamParams.PINSET_STAKES_MIN and not _pi_holds(S, p, _pi_cond):
+ 			stop = true
+ 		if stop and not bool(_pn.get("closing", false)):
+ 			_pn["closing"] = true   # (ended: it shuts by the wipe from here, and nothing holds it open again)
+ 			_pn["dur"] = minf(float(_pn["dur"]), t + close)
+-		elif _pi_cond != "" and not bool(_pn.get("closing", false)) and _pi_holds(S, P, _pi_cond) and t + close < CamParams.PINSET_STAKES_MAX:
++		elif _pi_cond != "" and not bool(_pn.get("closing", false)) and _pi_holds(S, p, _pi_cond) and t + close < CamParams.PINSET_STAKES_MAX:
+ 			_pn["dur"] = maxf(float(_pn["dur"]), minf(t + close + DT, CamParams.PINSET_STAKES_MAX))   # (stakes: as long as it lasts)
++		if _pi_call >= 0.0 and not bool(_pn.get("closing", false)):
++			_pn["dur"] = maxf(float(_pn["dur"]), t + CamParams.PINSET_CALL)   # (Up while one is open: it stays)
++			_pi_answer("open")
+ 		if _pi_band_taken(S, me, int(_pn["band"]), int(_pn["side"]), false, 2.0 * DT, 0.0):
+ 			_pn = {}   # (the last resort: a fighter of your fight would be under it within two ticks, its wipe or not: it goes at once, hard-edged, as the strip's replace does; never over a fighter, §8)
+ 			inset_cuts += 1
+@@ -2697,6 +2724,10 @@ func _pi_tick(S: SimState, events: Array) -> void:
+ 			_pi_open(pb, String(pd["kind"]), int(pd["band"]), int(pd["side"]), bool(pd["running"]), p)
+ 		elif String(pd["kind"]) == "stakes":
+ 			_pi_wait_for(pb)
++	if _pi_call >= 0.0:
++		_pi_call_tick(S, me, P)
++	if inset_mode == "off":
++		return   # (Partner inset Off: none opens by itself; one you call does)
+ 	# this tick's moments of the partner's: [row, kind, score, point, body]
+ 	var got: Array = _pi_read(S, P, p, events)
+ 	for g in got:   # (every stakes moment's cue and caption, inset or not, unless it's in your own picture: §8, UI's and Audio's)
+@@ -2719,7 +2750,8 @@ func _pi_tick(S: SimState, events: Array) -> void:
+ 	# a higher row within half a second replaces the running one (the same inset: its open is not replayed)
+ 	var running: bool = not _pn.is_empty() and String(_pn["kind"]) == "partner"
+ 	if running:
+-		if int(best[2]) <= int(_pn["score"]) or float(_pn["t"]) > CamParams.PINSET_PICK or bool(_pn.get("closing", false)):
++		var taken: bool = String(_pn["row"]) == "called" and kind == "stakes"   # (a stakes moment takes over a strip you called, whenever it comes: it then lasts as long as the moment does)
++		if int(best[2]) <= int(_pn["score"]) or (float(_pn["t"]) > CamParams.PINSET_PICK and not taken) or bool(_pn.get("closing", false)):
+ 			return
+ 	elif not _pn.is_empty():
+ 		if kind == "stakes":
+@@ -2727,20 +2759,18 @@ func _pi_tick(S: SimState, events: Array) -> void:
+ 		return   # (your own strip is open: your moment)
+ 	if not running and not _pi_waits_ok(kind):
+ 		return
++	if not running and _pi_still() and time - _pi_up_t < CamParams.PINSET_STILL_GAP:
++		if kind == "stakes":
++			_pi_wait_for(best)
++		return
+ 	if _pi_busy(S, me):
+ 		if kind == "stakes":
+ 			_pi_wait_for(best)
+ 		return
+ 	if _pi_seen(S, P, best[3]):
+ 		return
+-	var side: int = 1 if SimWrap.sdx(float(me.x), float(P.x)) >= 0.0 else -1
+-	var band: int = -1
+-	for b in [0, 1]:
+-		if b == 0 and not _top_band_fits():
+-			continue
+-		if not _pi_band_taken(S, me, b, side, true):
+-			band = b
+-			break
++	var side: int = int(_pn["side"]) if running else _pi_side(me, P)
++	var band: int = int(_pn["band"]) if running else _pi_band(S, me, side)   # (a running strip keeps its place)
+ 	if band < 0:
+ 		if kind == "stakes":
+ 			_pi_wait_for(best)
+@@ -2750,13 +2780,75 @@ func _pi_tick(S: SimState, events: Array) -> void:
+ 	_pi_pend = {"best": best, "kind": kind, "band": band, "side": side, "running": running}   # (it opens next tick, once the frame drawn now agrees)
+ 
+ 
++## The player calls the strip up (Up, tapped, in a network match: SplitView.partner_tap). It opens on the partner with a wider shot, ignores the
++## moments' waits and starts none, and obeys the rest: never over a fighter of your fight, nor during your own big moment. inset_call says what came of it.
++func call_partner() -> void:
++	_pi_call = time
++
++
++func _pi_answer(why: String) -> void:
++	if _pi_call >= 0.0:
++		inset_call = why
++		_pi_call = -1.0
++
++
++func _pi_call_tick(S: SimState, me, P) -> void:
++	var why: String = "busy" if _pi_busy(S, me) else ""
++	if why == "" and _pi_seen(S, P, null):
++		_pi_answer("seen")
++		return
++	if why == "" and _pn.is_empty():
++		var side: int = _pi_side(me, P)
++		var band: int = _pi_band(S, me, side)
++		if band < 0 or (_pi_still() and time - _pi_up_t < CamParams.PINSET_STILL_GAP):
++			why = "no_room"
++		else:
++			_pi_pend = {"best": ["called", "called", 0, null, P], "kind": "called", "band": band, "side": side, "running": false}
++			return
++	if time - _pi_call > CamParams.PINSET_CALL_WAIT:
++		_pi_answer(why if why != "" else "busy")
++
++
++## The insets are stills with Reduced motion or Panel cut-ins Still, and live under Reduce flashing (rulings-2026-12-20 section 8, as amended).
++func _pi_still() -> bool:
++	return reduced_motion or panel_mode == "still"
++
++
++## The end nearer the partner, the shortest way round, and the first band there that's clear of your fight (-1: none).
++func _pi_side(me, P) -> int:
++	return 1 if SimWrap.sdx(float(me.x), float(P.x)) >= 0.0 else -1
++
++
++func _pi_band(S: SimState, me, side: int) -> int:
++	for b in [0, 1]:
++		if b == 0 and not _top_band_fits():
++			continue
++		if not _pi_band_taken(S, me, b, side, true):
++			return b
++	return -1
++
++
+ func _pi_open(best: Array, kind: String, band: int, side: int, running: bool, p: int) -> void:
+ 	var dur: float = CamParams.PINSET_SHOWOFF if kind == "show-off" else (CamParams.PINSET_AWESOME if kind == "awesome" else (CamParams.PINSET_KO if String(best[0]) == "ko" else CamParams.PINSET_STAKES_MIN))
++	if kind == "called":
++		dur = CamParams.PINSET_CALL
++	if _pi_still():
++		dur = maxf(dur, CamParams.PINSET_STILL_HOLD)
++	var was_called: bool = running and String(_pn["row"]) == "called"
++	var wide: bool = bool(_pn["wide"]) if running else kind == "called"
++	var fx: float = float(_pn["fx"]) if running else (0.5 if wide else (0.40 if best[4].face >= 0.0 else 0.60))   # (kept from the opening: a live strip that followed the facing would jump at each turn)
++	var push: float = float(_pn["push"]) if running else dur
++	if running:
++		dur = maxf(dur, float(_pn["dur"]))
+ 	_pn = {"kind": "partner", "slot": p, "prio": 0, "dur": dur, "t": float(_pn["t"]) if running else 0.0, "band": band, "side": side, "body": best[4],
+-		"point": best[3], "moment": kind, "partner": p, "score": int(best[2]), "row": String(best[0])}
++		"point": best[3], "moment": kind, "partner": p, "score": int(best[2]), "row": String(best[0]), "wide": wide, "fx": fx, "push": push}
+ 	_pi_cond = String(best[0]) if kind == "stakes" and String(best[0]) != "ko" else ""
+ 	_pi_wait = {}
+-	if not running:
++	if kind == "called":
++		_pi_answer("open")
++		inset_log.append([time, kind, "called", 0])
++		return   # (it starts no wait: the moments still come when they're due)
++	if not running or was_called:   # (a moment that takes over a called strip is that moment's inset: its wait, cue and log)
+ 		_pi_last[kind] = time
+ 		if kind != "stakes":
+ 			_pi_last["any"] = time
+@@ -2765,59 +2857,134 @@ func _pi_open(best: Array, kind: String, band: int, side: int, running: bool, p:
+ 		inset_log.append([time, kind, String(best[0]), int(best[2])])
+ 
+ 
+-## The partner's moments this tick, from the confirmed records online and on LAN (net_moments), else this tick's events and state.
++## The partner's moments this tick: from the confirmed records in a network match (net_moments: none, one or several ticks of them), else this
++## tick's events and state.
+ func _pi_read(S: SimState, P, p: int, events: Array) -> Array:
+ 	var out: Array = []
+-	var cues: Array = []
+-	if not net_moments.is_empty():
++	for tk in _pi_ticks(S, events):
++		_pi_read_tick(S, P, p, tk, out)
++	return out
++
++
++## The ticks to read, each as Netcode's record of a fight (docs/net/confirmed-moments.md): cues, seats, clash and slams.
++func _pi_ticks(S: SimState, events: Array) -> Array:
++	if net_moments is Array:
++		var out: Array = []
+ 		for rec in net_moments:
+-			for c in rec.get("cues", []):
+-				cues.append(c)
+-	else:
+-		cues = events
++			var fights: Array = rec.get("fights", [])
++			if not fights.is_empty():
++				out.append(fights[0])   # (a Pile-On's one fight)
++		return out
++	var seats: Array = []
++	for k in range(mini(2, S.fighters.size())):
++		var f = S.fighters[k]
++		seats.append([DirHorde.stage(f), int(f.hd.worn) if f.hd != null else -1, f.hp, f.maxhp])
++	var cl = S.game.clash
++	return [{"cues": events, "seats": seats, "clash": [] if cl == null else [S.fighters.find(cl.A), S.fighters.find(cl.D), cl.mid], "slams": {}}]
++
++
++func _pi_read_tick(S: SimState, P, p: int, tk: Dictionary, out: Array) -> void:
++	var seats: Array = tk.get("seats", [])
++	if p < seats.size():
++		_pi_seats = seats
++	var low: bool = _pi_low(p)
+ 	var at = null   # (a row about the partner themself: its point is where they are, read when it's asked; a struggle has its own point)
+-	for ev in cues:
++	for ev in tk.get("cues", []):
+ 		var ty: String = String(_ef(ev, "type", ""))
+ 		var kd: String = String(_ef(ev, "kind", ""))
+ 		var actor: int = int(_ef(ev, "actor", -1))
+-		if ty == "cue" and kd == "horde_down" and actor == p:
+-			out.append(["ko", "stakes", 9, at, P])
+-		elif ty == "tier_up" and actor == p:
++		if ty == "tier_up" and actor == p:
+ 			out.append(["transform", "awesome", CamParams.PINSET_SCORE_TRANSFORM, at, P])
+-		elif ty == "cue" and kd == "horde_wind" and String(_ef(ev, "text", "")) == String(P.keys) and float(P.hp) < CamParams.PINSET_LOW * float(P.maxhp):
+-			out.append(["low", "stakes", 9, at, P])
+-		elif ty == "cue" and kd == "horde_slam" and int(_ef(ev, "attacker", -1)) == p and actor >= 0 and actor < S.fighters.size():
+-			var B = S.fighters[actor]
+-			var sends: int = int(B.jug.sends) if B.jug != null else 0
+-			if sends >= CamParams.PINSET_JUGGLE_SENDS:
+-				out.append(["slam_juggle", "awesome", CamParams.PINSET_SCORE_SLAM_JUGGLE, at, P])
+-			else:
+-				out.append(["slam", "show-off", CamParams.PINSET_SCORE_SLAM, at, P])
++		elif ty == "building_hit" and actor >= SimHorde.seats and actor < S.fighters.size() and _pi_wall(S, P, p, ev, actor):
++			out.append(["wall", "awesome", CamParams.PINSET_SCORE_LAUNCH, at, P])   # (a body the partner sent, through a building or into its face)
++		if ty != "cue":
++			continue
++		var theirs: bool = int(_ef(ev, "attacker", -1)) == p
++		match kd:
++			"horde_down":
++				if actor == p:
++					out.append(["ko", "stakes", 9, at, P])
++			"horde_wind":
++				if low and String(_ef(ev, "text", "")) == String(P.keys):
++					out.append(["low", "stakes", 9, at, P])
++			"horde_slam":
++				if theirs and actor >= 0 and actor < S.fighters.size():
++					var B = S.fighters[actor]
++					var sends: int = int(tk["slams"].get(actor, int(B.jug.sends) if B.jug != null else 0))
++					if sends >= CamParams.PINSET_JUGGLE_SENDS:
++						out.append(["slam_juggle", "awesome", CamParams.PINSET_SCORE_SLAM_JUGGLE, at, P])
++					else:
++						out.append(["slam", "show-off", CamParams.PINSET_SCORE_SLAM, at, P])
++			"horde_break":
++				if theirs:
++					_pi_break(String(_ef(ev, "cause", "")), int(_ef(ev, "stage", 0)), String(_ef(ev, "text", "")), at, P, out)
++			"horde_blow":   # (a charged blow that lands: one a guard took is no show-off)
++				var lvl: int = int(_ef(ev, "stage", 0))
++				if theirs and lvl >= 2 and String(_ef(ev, "text", "")) == "land" and String(_ef(ev, "cause", "")) != "guard":
++					out.append(["charged3", "show-off", CamParams.PINSET_SCORE_CHARGED3, at, P] if lvl >= 3 else ["charged2", "show-off", CamParams.PINSET_SCORE_CHARGED2, at, P])
+ 	# state: the partner's last stand begins, and a beam struggle of theirs begins
+-	var st: int = DirHorde.stage(P)
++	var st: int = int(_pi_seats[p][0]) if p < _pi_seats.size() else 0
+ 	if st >= 3 and int(_pi_stage[p]) < 3:
+ 		out.append(["last_stand", "stakes", 9, at, P])
+ 	_pi_stage[p] = st
+-	var cl = S.game.clash
+-	var in_clash: bool = cl != null and (cl.A == P or cl.D == P)
++	var cl: Array = tk.get("clash", [])
++	var in_clash: bool = cl.size() >= 3 and (int(cl[0]) == p or int(cl[1]) == p)
+ 	if in_clash and not _pi_clash:
+ 		var mx: float = float(P.x)
+-		if cl.A != null and cl.D != null and float(cl.mid) >= 0.0:
+-			mx = SimWrap.wrap(float(cl.A.x) + SimWrap.sdx(float(cl.A.x), float(cl.D.x)) * float(cl.mid))
++		if mini(int(cl[0]), int(cl[1])) >= 0 and maxi(int(cl[0]), int(cl[1])) < S.fighters.size() and float(cl[2]) >= 0.0:
++			var A = S.fighters[int(cl[0])]
++			mx = SimWrap.wrap(float(A.x) + SimWrap.sdx(float(A.x), float(S.fighters[int(cl[1])].x)) * float(cl[2]))
+ 		out.append(["clash", "stakes", 9, Vector2(mx, float(P.y)), P])
+ 	_pi_clash = in_clash
+-	return out
+ 
+ 
+-## Whether a stakes row still holds: the struggle, the last stand, the partner low with a blow winding up at them.
+-func _pi_holds(S: SimState, P, row: String) -> bool:
++## A body the partner broke: by a level-3 blow (a big launch), a heavy (the planner's launch), or their stage-6 beam or signature, whose breaks
++## are counted: PINSET_BEAM_BREAKS of them inside PINSET_BEAM_SPAN is one awesome moment.
++func _pi_break(cause: String, stage: int, weight: String, at, P, out: Array) -> void:
++	if cause == "signature" or (cause == "beam" and stage >= 6):
++		_pi_beam = _pi_beam.filter(func(t0): return time - float(t0) <= CamParams.PINSET_BEAM_SPAN)
++		_pi_beam.append(time)
++		if _pi_beam.size() == CamParams.PINSET_BEAM_BREAKS:
++			out.append(["beam", "awesome", CamParams.PINSET_SCORE_BEAM, at, P])
++	elif cause == "blow" and stage >= 3:
++		out.append(["launch3", "awesome", CamParams.PINSET_SCORE_LAUNCH, at, P])
++	elif cause == "blow" and weight == "heavy":
++		out.append(["heavy", "show-off", CamParams.PINSET_SCORE_HEAVY, at, P])
++
++
++## A body the partner sent, into a building hard: with the projectile meeting on its cue says how it went (through, or held in the face); with it off
++## World's own hit names the sender.
++func _pi_wall(S: SimState, P, p: int, ev, actor: int) -> bool:
++	var how: String = String(_ef(ev, "text", ""))
++	if how == "":
++		return int(_ef(ev, "owner", -1)) == p
++	return (how == "through" or how == "embed") and _pi_sender(S, ev, actor) == String(P.keys)
++
++
++## Whose send a pack body was on when it met a building: the record's "by" in a network match, else the body's own (a juggled send's, or a launch's).
++func _pi_sender(S: SimState, ev, actor: int) -> String:
++	var by = _ef(ev, "by", null)
++	if by != null:
++		return String(by)
++	var f = S.fighters[actor]
++	if f.jug != null and String(f.jug.byKeys) != "":
++		return String(f.jug.byKeys)
++	return String(f.launchBy.keys) if f.launchBy != null else ""
++
++
++func _pi_low(p: int) -> bool:
++	return p < _pi_seats.size() and float(_pi_seats[p][2]) < CamParams.PINSET_LOW * float(_pi_seats[p][3])
++
++
++## Whether a stakes row still holds, on the last tick read: the struggle, the last stand, the partner low with a blow winding up at them.
++func _pi_holds(S: SimState, p: int, row: String) -> bool:
+ 	match row:
+ 		"clash":
+-			return S.game.clash != null and (S.game.clash.A == P or S.game.clash.D == P)
++			return _pi_clash
+ 		"last_stand":
+-			return DirHorde.stage(P) >= 3 and not P.out
++			return p < _pi_seats.size() and int(_pi_seats[p][0]) >= 3 and not S.fighters[p].out
+ 		"low":
+-			return float(P.hp) < CamParams.PINSET_LOW * float(P.maxhp) and not P.out
++			return _pi_low(p) and not S.fighters[p].out
+ 	return false
+ 
+ 
+@@ -2981,15 +3148,17 @@ func _panel_frame(S: SimState) -> Dictionary:
+ 		rect = _pi_rect(int(_pn["band"]), int(_pn["side"]))
+ 	var ph: float = rect.size.y
+ 	var f = _pn["body"] if _pn.has("body") else _F[slot]
+-	var z: float = CamParams.PANEL_FILL * ph / CamParams.PANEL_BODY
++	var wide: bool = bool(_pn.get("wide", false))
++	var focus: float = CamParams.PINSET_CALL_FOCUS if wide else CamParams.PANEL_FOCUS
++	var z: float = CamParams.PANEL_FILL * ph / (CamParams.PINSET_CALL_BODY if wide else CamParams.PANEL_BODY)
+ 	if not still:
+-		z *= 1.0 + CamParams.PANEL_PUSH * clampf(t / dur, 0.0, 1.0)
++		z *= 1.0 + CamParams.PANEL_PUSH * clampf(t / float(_pn.get("push", dur)), 0.0, 1.0)   # (over the length it opened with: a hold made longer doesn't pull it back)
+ 	var w: float = -float(f.z)
+ 	if absf(w) > 1.0:
+ 		var den: float = 1.0 / z - w / (CamParams.K_FACTOR * ph)
+ 		if den > 1e-6:
+ 			z = 1.0 / den
+-	var fx: float = 0.40 if f.face >= 0.0 else 0.60   # room in front of him
++	var fx: float = float(_pn["fx"]) if _pn.has("fx") else (0.40 if f.face >= 0.0 else 0.60)   # room in front of him
+ 	if String(_pn["kind"]) == "double" and _pn.has("cx"):
+ 		# the pair at the contact: both bodies across the strip, at the point where the blows land, a small push of its own
+ 		var zp: float = minf(CamParams.PANEL_FILL * ph / CamParams.PANEL_BODY, 0.92 * rect.size.x / maxf(float(_pn["pw"]), 1.0))
+@@ -3003,15 +3172,13 @@ func _panel_frame(S: SimState) -> Dictionary:
+ 			"cam_y": clampf((float(_pn["cy"]) + CamParams.PANEL_FOCUS) - (ph * CamParams.PLANE_Y - ph * 0.5) / zp, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP),
+ 			"cam_z": zp,
+ 		}
+-	if String(_pn["kind"]) == "partner":
+-		still = still or flash_reduced   # (the partner inset under Reduce flashing: a still, §8)
+ 	return {
+ 		"kind": _pn["kind"], "slot": slot, "open": open, "still": still, "band": int(_pn["band"]),
+ 		"moment": String(_pn.get("moment", "")), "partner_slot": int(_pn.get("partner", -1)), "end": int(_pn.get("side", 0)), "up_hold": false,
+ 		"rect": rect, "slant": (1.0 if slot == 0 else -1.0) * ph * CamParams.PANEL_SLANT,
+ 		"size": Vector2i(int(ceil(rect.size.x)), int(ceil(ph))),
+ 		"cam_x": SimWrap.wrap(f.x - (fx - 0.5) * rect.size.x / z),
+-		"cam_y": clampf((f.y + CamParams.PANEL_FOCUS) - (ph * CamParams.PLANE_Y - ph * 0.5) / z, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP),
++		"cam_y": clampf((f.y + focus) - (ph * CamParams.PLANE_Y - ph * 0.5) / z, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP),
+ 		"cam_z": z,
+ 	}
+ 
+diff --git a/render/camera/split_view.gd b/render/camera/split_view.gd
+index e8698c6..20abded 100644
+--- a/render/camera/split_view.gd
++++ b/render/camera/split_view.gd
+@@ -335,8 +335,11 @@ func set_launch_follow(v: String) -> void:
+ 
+ 
+ ## Orb's D-pad Up (GD rulings-2026-12-19 9.7), for Controls: a tap shows both players the other's picture for a few seconds. It does nothing with the switch off (data/camera/swing.json pieces.partnerView)
+-## or while the split is merged. It never reaches the sim.
++## or while the split is merged. It never reaches the sim. In a network match there is no split: the tap calls up the partner inset instead (SplitRig.call_partner).
+ func partner_tap() -> void:
++	if main != null and main.split_rig.net_seat >= 0:
++		main.split_rig.call_partner()
++		return
+ 	if partner != null:
+ 		partner.tap()
+ 
+diff --git a/render/camera/tests/partner_inset_read.gd b/render/camera/tests/partner_inset_read.gd
+index 3f6da0a..9507429 100644
+--- a/render/camera/tests/partner_inset_read.gd
++++ b/render/camera/tests/partner_inset_read.gd
+@@ -4,6 +4,9 @@ extends SceneTree
+ ## (so a partner can run low and come back), Reduce flashing on, 1280 by 720, Orb's state; two rigs on the one sim as two PCs (net_seat 0 and 1)
+ ## and a third as local split play (net_seat -1), all with partnerInset on.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/partner_inset_read.gd -- [--from=1 --to=9 --ticks=3600 --mode=all]
++## --net=N: the two seats' rigs read Netcode's confirmed records (NetMoments.keep), N ticks late, as in a network match; without it, each tick's own events.
++## --row=launch: the projectile meeting and the walls on (the setup's), so a body through a building is read too.
++## --call=N: both players call the strip up every N ticks (Up). --still: Panel cut-ins Still.
+ ## Reads, for each player: insets a minute by kind and seconds of inset a minute; insets inside their waits; ticks the strip covered a fighter of
+ ## their fight; insets opened on a moment already in their picture; insets opened while they were busy; the partner's knock-outs off their
+ ## screen, while not busy, with no inset; and the local rig's insets (0).
+@@ -113,18 +116,34 @@ func _initialize() -> void:
+ 		for k in o:
+ 			if a.begins_with("--%s=" % k):
+ 				o[k] = int(a.split("=")[1])
++	var net: int = -1
++	var call_n: int = 0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--call="):
++			call_n = int(a.substr(7))
++	var still: bool = OS.get_cmdline_user_args().has("--still")
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--net="):
++			net = int(a.substr(6))
+ 	var R: Array = []
+ 	for i in range(3):
+-		R.append({"min": 0.0, "n": {}, "secs": 0.0, "gap_bad": 0, "cover": 0, "seen_open": 0, "busy_open": 0, "ko_missed": 0, "ko_off": 0, "cuts": 0})
++		R.append({"min": 0.0, "n": {}, "secs": 0.0, "gap_bad": 0, "cover": 0, "seen_open": 0, "busy_open": 0, "ko_missed": 0, "ko_off": 0, "cuts": 0, "rows": {}, "calls": {}, "stills": 0, "up": 0, "jump": 0.0, "prev": null})
+ 	for sd in range(o.from, o.to):
+ 		var su: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "juggle": true}
++		if OS.get_cmdline_user_args().has("--row=launch"):
++			su["walls"] = true
++			su["meet"] = true
+ 		var S := SimCore.createSim()
+ 		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, su)
+ 		var rigs: Array = [_rig(S, 0, mode), _rig(S, 1, mode), _rig(S, -1, mode)]
++		if still:
++			for q in rigs:
++				q.panel_mode = "still"
+ 		var mem: Dictionary = {}
+ 		var nlog: Array = [0, 0, 0]
+ 		var ko_t: Array = []   # [tick, seat knocked out, was off the other's screen and the other not busy]
+ 		var ticks: int = 0
++		var late: Array = []   # --net: records not yet handed over
+ 		for t in range(o.ticks):
+ 			for q in range(2):
+ 				if hurt and q == 1:
+@@ -137,18 +156,28 @@ func _initialize() -> void:
+ 				S.fighters[q].ki = 100.0
+ 			SimCore.step(S, [_pad(S, 0, t, mem), _pad(S, 1, t, mem), null, null, null])
+ 			var ev: Array = S.out.fx.duplicate()
++			var recs = null
++			if net >= 0:
++				late.append(NetMoments.keep(S, t))
++				recs = [late.pop_front()] if late.size() > net else []
+ 			S.out.fx.clear()
+ 			S.out.feed.clear()
+ 			ticks += 1
+ 			for i in range(3):
+ 				var rig: SplitRig = rigs[i]
+ 				var busy_before: bool = i < 2 and rig._pi_busy(S, S.fighters[i])
++				rig.net_moments = recs if i < 2 else null
++				if call_n > 0 and i < 2 and t % call_n == call_n - 1:
++					rig.call_partner()
+ 				rig.step(S, VW, VH, ev.duplicate())
+ 				var fr: SplitFrame = rig.current()
+ 				var r: Dictionary = R[i]
++				if rig.inset_call != "":
++					r.calls[rig.inset_call] = int(r.calls.get(rig.inset_call, 0)) + 1
+ 				if rig.inset_log.size() > nlog[i]:
+ 					for e in rig.inset_log.slice(nlog[i]):
+ 						r.n[e[1]] = int(r.n.get(e[1], 0)) + 1
++						r.rows[e[2]] = int(r.rows.get(e[2], 0)) + 1
+ 						if busy_before:
+ 							r.busy_open += 1
+ 						var P = S.fighters[1 - i] if i < 2 else null
+@@ -159,9 +188,18 @@ func _initialize() -> void:
+ 				var pn: Dictionary = fr.panel if fr.panel is Dictionary else {}
+ 				if i < 2 and not pn.is_empty() and String(pn.get("kind", "")) == "partner" and float(pn.get("open", 0.0)) > 0.01:
+ 					r.secs += 1.0 / 60.0
++					r.up += 1
++					r.stills += 1 if bool(pn["still"]) else 0
++					# the live strip's own shot: how far the partner moves in it in a tick (0: they're held where they opened), in strip widths
++					var sx: float = SimWrap.sdx(float(pn["cam_x"]), float(S.fighters[1 - i].x)) * float(pn["cam_z"]) / Rect2(pn["rect"]).size.x
++					if r.prev != null:
++						r.jump = maxf(r.jump, absf(sx - float(r.prev)))
++					r.prev = sx
+ 					if _covers(S, fr, i, Rect2(pn["rect"])):
+ 						r.cover += 1
+ 						print("  COVER seat %d seed %d tick %d row %s t %.2f dur %.2f why %s open %.2f band %d end %d solo %s sep %.2f" % [i, sd, S.tick, str(rig._pn.get("row", "")), float(rig._pn.get("t", 0.0)), float(rig._pn.get("dur", 0.0)), str(rig._pn.get("why", "")), float(pn.get("open", 0.0)), int(pn.get("band", -1)), int(pn.get("end", 0)), rig.solo_kind, fr.sep])
++				else:
++					r.prev = null
+ 				if i < 2:
+ 					for e in ev:
+ 						if String(e.type) == "cue" and String(e.kind) == "horde_down" and int(e.actor) == 1 - i:
+@@ -189,6 +227,8 @@ func _initialize() -> void:
+ 			for e in lg:
+ 				var tt: float = float(e[0])
+ 				var kd: String = String(e[1])
++				if kd == "called":
++					continue   # (a call has no waits and starts none)
+ 				var bad: bool = false
+ 				if kd == "stakes":
+ 					bad = tt - float(last.get("stakes", -1e9)) < CamParams.PINSET_GAP_STAKES - 1e-6
+@@ -201,15 +241,16 @@ func _initialize() -> void:
+ 					last["any"] = tt
+ 				last[kd] = tt
+ 				R[i].gap_bad += 1 if bad else 0
+-	print("partner inset read: two seats on the T41 pad, juggle on, seeds %d to %d, %d ticks each, mode %s, Reduce flashing on%s" % [o.from, o.to - 1, o.ticks, mode, ", player two not topped up" if hurt else ""])
++	print("partner inset read: two seats on the T41 pad, juggle on, seeds %d to %d, %d ticks each, mode %s, %s, Reduce flashing on%s" % [o.from, o.to - 1, o.ticks, mode, "each tick's own events" if net < 0 else "confirmed records %d ticks late" % net, ", player two not topped up" if hurt else ""])
+ 	var names: Array = ["player one (net_seat 0)", "player two (net_seat 1)", "local split play (net_seat -1)"]
+ 	for i in range(3):
+ 		var r: Dictionary = R[i]
+ 		var m: float = maxf(r.min, 1e-6)
+ 		var parts: PackedStringArray = []
+ 		var tot: int = 0
+-		for k in ["stakes", "awesome", "show-off"]:
++		for k in ["stakes", "awesome", "show-off", "called"]:
+ 			parts.append("%s %.2f" % [k, float(r.n.get(k, 0)) / m])
+ 			tot += int(r.n.get(k, 0))
++		print("  rows opened: %s; calls: %s; ticks up %d, of them a still %d; the partner's hardest move in the strip in a tick %.4f of its width" % [str(r.rows), str(r.calls), r.up, r.stills, r.jump])
+ 		print("%s: %.1f minutes; insets a minute %.2f (%s); seconds of inset a minute %.1f; inside their waits %d; strip over a fighter of their fight %d ticks; opened on a moment in their picture %d; opened while busy %d; partner's knock-outs off screen %d, with no inset %d; taken off at once (the last resort) %d" % [names[i], m, float(tot) / m, ", ".join(parts), r.secs / m, r.gap_bad, r.cover, r.seen_open, r.busy_open, r.ko_off, r.ko_missed, r.cuts])
+ 	quit(0)

@@ -1,0 +1,20 @@
+diff --git a/render/tools/flash_capture.gd b/render/tools/flash_capture.gd
+index 44660df..7830366 100644
+--- a/render/tools/flash_capture.gd
++++ b/render/tools/flash_capture.gd
+@@ -215,6 +215,15 @@ func _finish_begin() -> void:
+ 		if _page_flag("mlookoff"):
+ 			main.split_view.set_merge_lookahead(false)
+ 			applied["mlookoff"] = true
++		# Camera's partner inset (docs/camera/partner-inset-plan.md): `seat=0|1` with a two-player Pile-On clip shows that player's own picture, as their PC in a network match does (one view, the partner in the strip). The picture only: no network, and the match is the same.
++		if _page_kv("seat") != "":
++			if not String(sc).begins_with("pileon2"):
++				err = "seat= plays only with a two-player Pile-On clip"
++			else:
++				var ns: int = clampi(int(_page_kv("seat")), 0, 1)
++				main.split_rig.net_seat = ns
++				main.split_rig.test_human_slot = ns
++				applied["seat"] = ns
+ 		if _page_flag("nocam") and main.split_view.is_attached():
+ 			main.split_view.detach()
+ 			applied["nocam"] = true

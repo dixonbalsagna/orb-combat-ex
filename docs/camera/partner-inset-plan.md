@@ -57,10 +57,29 @@ For Game Design's rulings-2026-12-20 §8 (Orb's picture-in-picture). Camera owns
    - the setting read ("all / big moments / stakes only / off": big moments leaves out the show-offs; UI's, passed in as the strip's mode is). Show-offs have no cue or caption; stakes and awesome get UI's caption and Audio's cue.
    - Uses only the cues that exist; the rows that need new cues wait.
 3. **inset-cues** (parked 2026-12-21, docs/camera/pending/inset-cues): the scoring rows for the new cues, the network's records read properly, and the host's wiring. Its README lists what's left before Orb's copy.
-4. **inset-up**: a tap of Up while it's open holds it until the swing ends. Waits on §9.7's swing (Simulation's step 1).
+   - It also carries the strip you call up yourself (below), and two fixes to Game Design's §8: the strip is **live under Reduce flashing** (I had built a still), and a still, with Reduced motion or Panel cut-ins Still, holds at least 3 s.
+4. **inset-up**: a tap of Up while it's open holds it until the swing ends. Waits on §9.7's swing (Simulation's step 1). Until then the tap holds it 3 s longer.
 5. **The rings by distance online** (§8 reading §9.7): with the ring work.
 
 Each park: the look gate, both flash modes, Camera's checks in both states.
+
+## The strip you call up: who does what (for the EP to hand out, 2026-12-21)
+
+Orb asked to see their partner by pressing Up. **It isn't in the next copy: no strip on a call, no hint.** In a network match a tap opens the strip on your partner for 3 seconds, live, with a wider shot: the whole partner and who's on them.
+
+| # | What | Who | State |
+| ---: | :--- | :--- | :--- |
+| 1 | The call itself (`SplitRig.call_partner`), its wider shot, the two §8 fixes, and what came of the press (`inset_call`) | Camera | Written in `inset-cues`. **No Godot has run it** |
+| 2 | The rest of `inset-cues`: records, wiring, the capture page's `seat=` | Netcode, Rendering, Tools | Parked, a read each |
+| 3 | Up on a network: `partnerView` in `data/input/timing.json` on, and a tap in a LAN and an online match reaching the game once, from this PC's player only | Controls | To do. No new wiring: the tap already reaches `SplitView.partner_tap`, which now sends it to the strip |
+| 4 | **The flash register's zoom.** It sizes every effect by the main picture. The strip is closer in, so an effect near the partner has to be sized by the strip's `cam_z` too while it's open, without making your own effects calmer | Rendering, with VFX's read | To do. **Before any flash reading** |
+| 5 | Words for a press that can't open it: your partner is already in your picture, there's no room off the fighters, they're down, or Panel cut-ins is Off. Nothing during your own big moment. Then the hint and How to play's line | UI, then Legal for the words | To do |
+| 6 | Does a call open with "Partner inset" set to Off? I built yes: that setting is about strips that open by themselves. Panel cut-ins Off still means no | Game Design | One answer |
+| 7 | Camera's checks in both states, and the reading with `--call=600`, with and without `--still` | Camera | After the copy |
+| 8 | The look gate, then the flash reading in both modes, with a partner's beam in the strip | Camera, with Tools | After 1 to 5 |
+| 9 | Frame time with it open and live in a Pile-On ([the scene](../perf/partner-strip-scene.md)). If it's too dear, Rendering's second-pane cuts come first ([second-pane-cost.md](second-pane-cost.md)) | Performance | After 1 to 4 |
+
+2 to 6 can go out together.
 
 ## What I can test headless
 
@@ -72,7 +91,7 @@ A reading, `render/camera/tests/partner_inset_read.gd`. Two rigs on one sim, one
 - insets of a moment already in your picture: 0;
 - insets opened during your own beam struggle, cinematic, last stand or strip: 0;
 - local split play (`net_seat` -1): 0 insets;
-- Reduce flashing: a still, at most one change a second;
+- Reduce flashing: live, never a still. With `--still` (Panel cut-ins Still): always a still, held 3 s or more;
 - the sim's hash with and without the inset: the same.
 
 Not headless:
