@@ -4,7 +4,7 @@ Combat, 21 December 2026. The why and the numbers are in `docs/combat/game-speed
 
 ## The patch
 
-`game-speed.patch` (sha1 33fa2a713df9, 13 files, no carriage returns), cut from a42d9e175; it still applies on de76ebe78. Apply with `git -c core.autocrlf=false apply --whitespace=nowarn`. It's one patch because the data and its schema have to land together.
+`game-speed.patch` (sha1 33fa2a713df9, 13 files, no carriage returns), cut from a42d9e175; it still applies on f1e40be96. Apply with `git -c core.autocrlf=false apply --whitespace=nowarn`. It's one patch because the data and its schema have to land together.
 
 | Owner | File | What |
 | :--- | :--- | :--- |
@@ -47,7 +47,7 @@ On main a42d9e175 with the whole patch, headless, one lane:
 | `lan_cards_check` | 0 failed, the two new speed rows included |
 | `juggle_check`, `load_split` | 0 failed |
 | `horde_check` | 458 checks, 0 failed |
-| `validate.mjs` and its self-test | 372 files, 0 errors, 2 warnings that main already has; 10,819 passed |
+| `validate.js` and its self-test | 372 files, 0 errors, 2 warnings that main already has; 10,819 passed |
 | The data job, step by step | 46 steps, all pass |
 | `parity.gd`, the golden check | Passed: 9 matches, 3 slices and a planet match, all identical. An ordinary match is unchanged |
 

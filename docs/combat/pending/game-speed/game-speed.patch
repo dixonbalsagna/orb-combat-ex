@@ -1,0 +1,535 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6a690dd..7ed32f3 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -481,6 +481,10 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
+       - name: Juggle core, negative control (no hang must be seen)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd -- --negative-control'
++      - name: "Attack speed (Pile-On's enemy attacks at one of horde.json's pace sets, a choice a match: only the set's numbers change, no choice is the same match to the bit, two speeds in one process, a snapshot put back; Combat, game-speed; about 1 min)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pace_check.gd'
++      - name: Attack speed, negative control (a speed taken off every step must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/pace_check.gd -- --negative-control'
+       - name: Pose index check (the swing's pose list from its index is the walk's, bit for bit, on three planets and through swinging city matches; Simulation, swing-index; about 1 min)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd'
+       - name: Pose index check, negative control (cells with no radius must miss buildings)
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 60a8442..f20c6aa 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -110,6 +110,13 @@
+   "_knock": "Game Design, rulings-2026-12-20.md section 3 (Orb's LAN Pile-On): a blow that doesn't fell knocks its body along the blow's line, bh body heights by weight over ticks (a point rush: the walls' stop at a face applies), and it reels where that takes it; in the air it keeps its height. It goes away from the attacker along the line (its bearing the line's, so inside buildings.md's 20-degree cone in the ground plane) at a rise of its own: a face button riseDeg, a right-stick up strike stickDeg.up, a down strike stickDeg.down downward (on a standing body, within standBh of its floor, the ground takes the down and it slides level the whole way), toward level (Combat's numbers, taking Encounter's first values). A shot knocks along its shooter's line, a bolt as a light and a charged shot as a medium. GD's first values (bh); Combat sets every number. Off on main",
+   "toughByWave": {"enabled": false, "worth": {"fodder": 6, "speedster": 8, "bruiser": 12}, "perWave": 0.1, "maxMul": 2.0, "twoMul": 1.25, "guard": {"fromWave": 3, "share": 0.5, "frontDeg": 60}},
+   "_toughByWave": "Game Design, rulings-2026-12-20.md section 1: tougher means more to break. A body arrives with worth by kind (twice pack.<kind>.worth) x (1 + perWave a wave after the first), at most maxMul; with two players the count grows (two.countMul) and the toughness by twoMul (Combat's 1.25, the rule's twoPlayers.toughMul: kept here so the switch off leaves pack.twoPlayers.toughMul and today's game as they were). guard: from fromWave a bruiser that isn't winding up takes a blow from in front (the attacker within frontDeg of its facing, either side) at share, a hit of kind guard; a heavy, a charged shot, and a blow from the side or behind go through whole (with section 5: a charged strike, a beam, a slam). GD's first values; Combat sets every number. Off on main: pack.<kind>.worth as it was",
++  "pace": {"offered": false, "sets": {"slower": {
++    "gapTicks": {"easy": 300, "medium": 220, "hard": 140},
++    "windup": {"fodder": 26, "bruiser": 32, "speedster": 24},
++    "damage": {"fodder": 4, "bruiser": 8, "speedster": 4},
++    "behindWindupMin": 30
++  }}},
++  "_pace": "Combat's game-speed pass for Orb, docs/combat/game-speed.md: the pack's attack speed, one choice a match. A setup's \"pace\" names a set here, and its numbers stand in for play.gapTicks, play.behindWindupMin and each kind's blow.windup and blow.damage in that match alone (SimHorde.data); a match with no \"pace\" plays the file's own. slower: about a third fewer wind-ups at a player, each shown for 0.4 s rather than 0.23, and each worth twice as much, so a player who answers none loses about as much of their body as before. offered: whether the host's set-up page shows the row (UI). Off on main",
+   "result": {"felled": false},
+   "_result": "felled (Orb's question 7): the knock-out count's line on the result screen. The run always keeps the count, for QA; the line ships false until Orb answers and Legal has read the words",
+   "cap": {"seconds": 720},
+diff --git a/net/lan.gd b/net/lan.gd
+index cd9503d..411a9d1 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -780,7 +780,7 @@ func _emitState(now: float) -> void:
+ 
+ 
+ ## What the warning card shows on the joining PC: the host's planet size, who plays whom (fighter ids; UI names them) and, when the host set
+-## one, its wave count ("waves").
++## one, its wave count ("waves") and attack speed ("pace").
+ func _matchInfo() -> Dictionary:
+ 	var S: SimState = gameHost.S
+ 	var me: int = int(SLOTS2[local]) if two else local
+@@ -790,6 +790,8 @@ func _matchInfo() -> Dictionary:
+ 	var info: Dictionary = {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
+ 	if gameHost.setup_used.has("waves"):
+ 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
++	if gameHost.setup_used.has("pace"):
++		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
+ 	return info
+ 
+ 
+diff --git a/net/offer.gd b/net/offer.gd
+index 598e9f2..3c4bce7 100644
+--- a/net/offer.gd
++++ b/net/offer.gd
+@@ -43,6 +43,8 @@ static func check(o) -> String:
+ 		var w = su.waves
+ 		if not ((w is int or (w is float and is_finite(w) and w == floorf(w))) and int(w) >= 1 and int(w) <= WAVES_MAX):
+ 			return "the waves"
++	if su.has("pace") and SimHorde.paceOf(su) == "":   # the host's attack speed: a set this game has (horde.json pace.sets), or none sent
++		return "the attack speed"
+ 	if su.has("fights"):
+ 		var f = su.fights
+ 		if not ((f is int or f is float) and [1, 2].has(int(f))):
+@@ -53,7 +55,7 @@ static func check(o) -> String:
+ ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
+ ## rule for the LAN log, game numbers only).
+ static func _name(k) -> String:
+-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves"].has(k)):
++	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
+ 		return String(k)
+ 	return "keys"
+ 
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 37967a2..4303950 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -18,6 +18,7 @@ extends SceneTree
+ ##         the match key or a hash; the match starts and agrees as ever;
+ ##   waves (rulings-2026-12-20 section 4): the joiner builds the host's wave count, its warning card says it, the match keys hold it, and an
+ ##         offer of more than 12 is refused;
++##   pace (docs/combat/game-speed.md): the same for the host's attack speed, and an offer of a speed this game has no set for is refused;
+ ##   online (docs/net/plans/online-webrtc.md, part b): the code swap with the WebRTC side a stand-in (FakeRtc: descriptions like the add-on's,
+ ##         an in-memory link once each side holds the other's): the host's offer code and the joiner's reply carry only the internet address,
+ ##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
+@@ -257,6 +258,11 @@ class Tamper extends NetLinkTransport:
+ 					if o.has("setup"):
+ 						o.setup["waves"] = 99   # past the most a host can set
+ 						pk["offer"] = o
++				"pace":
++					var op: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
++					if op.has("setup"):
++						op.setup["pace"] = "no such set"
++						pk["offer"] = op
+ 				"aura_colour":
+ 					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
+ 		super.send(now, pk)
+@@ -369,6 +375,7 @@ func _initialize() -> void:
+ 	await _lostRow()
+ 	await _auraRow()
+ 	await _wavesRow()
++	await _paceRow()
+ 	await _onlineRow()
+ 	await _onlineFailRows()
+ 	_webBuildRow()
+@@ -1011,6 +1018,32 @@ func _wavesRow() -> void:
+ 	await _done([h2, j2])
+ 
+ 
++## The host's attack speed (docs/combat/game-speed.md, the setup's "pace"): the joiner builds the host's, its warning card says it and the two
++## match keys hold it; an offer that names a speed this game has no set for is refused ("files", "the attack speed").
++func _paceRow() -> void:
++	var p: Array = await _join({"mode": {"pace": "slower"}})
++	var h: PC = p[0]
++	var j: PC = p[1]
++	_row(j.hud, "game:" + String(p[2]))
++	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++	var shown: bool = str(j.link.lan._matchInfo().get("pace", "")) == "slower" and str(j.hud.lan.match_info.get("pace", "")) == "slower"
++	_row(j.hud, "start")
++	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++	var built: bool = String(j.game.host.S.pace) == "slower" and String(h.game.host.S.pace) == "slower"
++	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains("\"pace\":\"slower\"")
++	ok(shown and built and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
++		"pace: the joiner builds the host's attack speed, its warning card says so, and both match keys hold it (%s %s %s; in match %s %s)" % [shown, built, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
++	await _done([h, j])
++	var q: Array = await _join({"mode": {"pace": "slower"}, "tamper": "pace"})
++	var h2: PC = q[0]
++	var j2: PC = q[1]
++	_row(j2.hud, "game:" + String(q[2]))
++	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
++	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the attack speed" and not j2.hud.lan.in_match
++	ok(refused, "pace: an offer of a speed this game doesn't have is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
++	await _done([h2, j2])
++
++
+ func _fakeRtc(pair: Dictionary, w: Array, home: String, public: String, mode: String) -> FakeRtc:
+ 	rtcs += 1
+ 	return FakeRtc.new(pair, w, "Fk%02d" % rtcs, home, public, mode)
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index a61185e..2860ed2 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -41,7 +41,7 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
+                          # Its crater bands (data/render/crater-bands.json enabled): dug ground drawn as its layers, read by render/core/crater_bands.gd and the shader alone
+                          # UI's Pile-On teaching (ui/data/features.json pile_on_teaching): a How to play page, the legend and Controls page less the refused presses, and a teaching line for a swing
+                          # from behind, read by ui/ alone from the sim's own state and cues
+-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_beams", "pile_energy", "pile_host_waves"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -55,7 +55,7 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json, read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"]}
++const PILE_KEYS: Dictionary = {"pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 87691ea..d8f474b 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -553,6 +553,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
+ 	su.merge(_slots_part())
+ 	su.merge(_horde_part())
+ 	su.merge(_waves_part())
++	su.merge(_pace_part())
+ 	return su
+ 
+ 
+@@ -577,6 +578,15 @@ func _waves_part() -> Dictionary:
+ 	return {"waves": clampi(_waves, 1, 12)} if _waves > 0 and _horde else {}
+ 
+ 
++## The host's attack-speed row (UI; docs/combat/game-speed.md): a set of horde.json pace.sets, part of every Pile-On's setup while one is picked.
++## "" is today's speed: the setup then names none.
++var _pace: String = ""
++
++
++func _pace_part() -> Dictionary:
++	return {"pace": _pace} if _pace != "" and _horde else {}
++
++
+ func _horde_part() -> Dictionary:
+ 	return {"horde": _horde}   # always named: with Simulation's switch on, a setup that names no "horde" plays one (SimCore.newMatch), so Versus says false (Netcode's horde-lan-pick)
+ 
+@@ -1613,6 +1623,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
+ 	_ai_level = str(cfg.get("ai_level", ""))
+ 	_horde = str(cfg.get("mode", "")) == "horde"
+ 	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
++	_pace = str(cfg.get("pace", ""))
+ 	_size_picked = str(cfg.get("planet_size", ""))
+ 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+ 	if bool(cfg.get("intros", true)):
+@@ -1622,6 +1633,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
+ 		su.merge(_ai_part())
+ 		su.merge(_slots_part())
+ 		su.merge(_waves_part())
++		su.merge(_pace_part())
+ 		su.merge(_horde_part())
+ 		start_match(sd, ai, su)
+ 	_planet_next = {}
+@@ -1653,10 +1665,16 @@ func lan_match(cfg: Dictionary) -> Dictionary:
+ 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+ 	if cfg.has("waves"):
+ 		_waves = int(cfg["waves"])
++	_pace = str(cfg.get("pace", ""))
+ 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
+ 	su["intro"] = false
+ 	su["aiLevel"] = _ai_level
+ 	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
++	if su["horde"]:   # ... with the host's waves and attack speed, whatever mode the menu's last solo match was (_horde is a solo Start's)
++		if _waves > 0:
++			su["waves"] = clampi(_waves, 1, 12)
++		if _pace != "":
++			su["pace"] = _pace
+ 	_planet_next = {}
+ 	_menu_seed = -1
+ 	return {"seed": sd, "setup": su}
+diff --git a/sim/core/horde.gd b/sim/core/horde.gd
+index 457e740..409d803 100644
+--- a/sim/core/horde.gd
++++ b/sim/core/horde.gd
+@@ -34,6 +34,8 @@ static var staggerTicks: int = 20
+ static var flightOn_: bool = false
+ static var perSeat: int = 2
+ static var perSeatJuggle: int = 2   # ... a seat's flight slots with the juggle on (flight.perSeatJuggle; perSeat without it)
++static var paceNow: String = ""     # the attack speed in force, the sim's that is being stepped (bindPace), as the planet's size is; "" the file's own numbers
++static var _paced: Dictionary = {}  # a set's name -> the file with that set in it, made once
+ static var jugOn_: bool = false     # the data's juggle switch (juggle.enabled), for a setup's slot count
+ 
+ 
+@@ -41,6 +43,7 @@ static func _ensure() -> void:
+ 	if _d != null:
+ 		return
+ 	_errors = []
++	_paced = {}
+ 	var h := SimHash.Hasher.new()
+ 	var j = FighterData._load(FILE, "fight/horde.json") if FileAccess.file_exists(FILE) else null
+ 	if not (j is Dictionary):
+@@ -85,7 +88,34 @@ static func errors() -> Array:
+ 
+ static func data() -> Dictionary:
+ 	_ensure()
+-	return _d
++	return _d if paceNow == "" else _pacedData(paceNow)
++
++
++## The pack's attack speed, one choice a match (Combat, docs/combat/game-speed.md): a setup's "pace" names a set of horde.json pace.sets, and
++## while that match is stepped data() is the file with the set's numbers in place of its own: the gap between wind-ups, each kind's wind-up and
++## blow, and the shortest wind-up from behind. No "pace", or a name the file has no set for: "", the file's own, the same to the bit. The host
++## sets it, so it goes to the other PC and into the replay with the rest of the setup, and the numbers are in dataHash() either way.
++static func paceOf(setup: Dictionary) -> String:
++	_ensure()
++	var n: String = str(setup.get("pace", ""))
++	return n if _d.get("pace", {}).get("sets", {}).get(n) is Dictionary else ""
++
++
++static func bindPace(S: SimState) -> void:
++	paceNow = S.pace
++
++
++static func _pacedData(n: String) -> Dictionary:
++	if not _paced.has(n):
++		var set: Dictionary = _d.pace.sets[n]
++		var out: Dictionary = _d.duplicate(true)
++		out.play.gapTicks = set.gapTicks
++		out.play.behindWindupMin = set.behindWindupMin
++		for k in KINDS.slice(1):
++			out.pack[k].blow.windup = set.windup[k]
++			out.pack[k].blow.damage = set.damage[k]
++		_paced[n] = out
++	return _paced[n]
+ 
+ 
+ ## The host sets the run's waves (horde.json play.hostWaves; off on main): read by the setup, the hash and the director.
+@@ -129,7 +159,7 @@ static func isFlight(k: int) -> bool:
+ ## A pack kind's block (1 fodder, 2 bruiser, 3 speedster).
+ static func packCfg(kind: int) -> Dictionary:
+ 	_ensure()
+-	return _d.pack[KINDS[kind]]
++	return data().pack[KINDS[kind]]
+ 
+ 
+ ## A horde match's five slots from the setup's one or two fighters: the seats, then the places (SimCore._mFighters).
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 5edc478..d6e7997 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -113,6 +113,8 @@ class MatchJob extends RefCounted:
+ 		if done:
+ 			return true
+ 		pieces += 1
++		S.pace = SimHorde.paceOf(setup)
++		SimHorde.bindPace(S)
+ 		if phase > 0:   # the match's statics, as the head set them (another sim may have stepped since)
+ 			SimConst.setPlanet(S.planetNC)
+ 			SimConst.setArena(S.arenaCols)
+@@ -387,6 +389,7 @@ static func _step(S: SimState, inputs) -> bool:
+ 		WorldBiomes.worldId = S.worldId
+ 	SimField.bindStep(S)   # a field world's read: this match is the one reading, and no far scope is open
+ 	SimPower.bindStep(S)
++	SimHorde.bindPace(S)
+ 	if S.stage != null:
+ 		return _stepFights(S, inputs)
+ 	var dtReal: float = SimConst.DT
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 817af09..04474e5 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -93,6 +93,7 @@ var powerFlat: float = 5000.0         # ... flat-out flight's base for this matc
+ var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
+ var dashOn: bool = false              # ... LT held is fast at any range: power.json's dash, or the setup's "dash" (only with the model on)
+ var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
++var pace: String = ""                # the pack's attack speed this match plays (SimHorde.paceOf): the setup's "pace", a set of horde.json pace.sets; "" the file's own numbers
+ var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
+ var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
+ var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
+diff --git a/sim/core/tools/pace_check.gd b/sim/core/tools/pace_check.gd
+new file mode 100644
+index 0000000..59c7536
+--- /dev/null
++++ b/sim/core/tools/pace_check.gd
+@@ -0,0 +1,123 @@
++extends SceneTree
++## The pack's attack speed, one choice a match (SimHorde.paceOf; docs/combat/game-speed.md): godot --headless --path . --script res://sim/core/tools/pace_check.gd
++## - each set of horde.json pace.sets stands in for the file's gaps, wind-ups, blows and shortest wind-up from behind, and nothing else; the file's own data is untouched
++## - a match with no "pace", with "today" or with a name the file has no set for is the same match to the bit, and plays the file's wind-ups
++## - a match with a set plays that set's wind-ups, and differs
++## - two matches at the two speeds, stepped in turn in one process, are each the match they are alone
++## - a snapshot taken mid-match and put back plays the same ticks again, at its own speed
++## --negative-control takes the speed off every step, and the rows have to see it.
++
++const TICKS: int = 1500
++var fails: int = 0
++var checks: int = 0
++var neg: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++		print(("seen  " if neg else "FAIL  ") + what)
++
++
++func _new(pace) -> SimState:
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium"}
++	if pace != null:
++		su["pace"] = pace
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 9, {"p1": false, "p2": true}, su)
++	return S
++
++
++## One step; out: each wind-up as it starts, [kind, steps to its blow].
++func _step(S: SimState, out: Array) -> void:
++	var was: Array = []
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		was.append(S.fighters[k].hd.phase)
++	if neg:
++		S.pace = ""
++	SimCore.step(S)
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var h = S.fighters[k].hd
++		if h.phase == 3 and was[k - SimHorde.seats] != 3:
++			out.append([h.kind, h.at - S.tick])
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++func _play(pace) -> Array:
++	var S := _new(pace)
++	var ups: Array = []
++	for t in range(TICKS):
++		_step(S, ups)
++	var h: String = SimHash.stateHash(S).gameplay
++	SimCore.dispose(S)
++	return [h, ups]
++
++
++## Every wind-up lasts its kind's own at least (longer from behind), within the step it is read in.
++func _least(ups: Array, want: Dictionary) -> bool:
++	for u in ups:
++		if u[1] < int(want[SimHorde.KINDS[u[0]]]) - 1:
++			return false
++	return not ups.is_empty()
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	neg = OS.get_cmdline_user_args().has("--negative-control")
++	var base: Dictionary = SimHorde.data()
++	var text: String = JSON.stringify(base)
++	var sets: Dictionary = base.pace.sets
++	ok(not sets.is_empty(), "the file has a set")
++	var own: Dictionary = {}
++	for k in SimHorde.KINDS.slice(1):
++		own[k] = base.pack[k].blow.windup
++	for n in sets:
++		SimHorde.paceNow = n
++		var d: Dictionary = SimHorde.data()
++		var same: bool = d.play.gapTicks == sets[n].gapTicks and d.play.behindWindupMin == sets[n].behindWindupMin
++		for k in own:
++			same = same and d.pack[k].blow.windup == sets[n].windup[k] and d.pack[k].blow.damage == sets[n].damage[k] and SimHorde.packCfg(SimHorde.KINDS.find(k)).blow.windup == sets[n].windup[k]
++		ok(same, "%s: its numbers stand in for the file's" % n)
++		var back: Dictionary = d.duplicate(true)
++		back.play.gapTicks = base.play.gapTicks
++		back.play.behindWindupMin = base.play.behindWindupMin
++		for k in own:
++			back.pack[k].blow.windup = base.pack[k].blow.windup
++			back.pack[k].blow.damage = base.pack[k].blow.damage
++		ok(JSON.stringify(back) == text, "%s: nothing else changes" % n)
++	SimHorde.paceNow = ""
++	ok(JSON.stringify(SimHorde.data()) == text, "the file's own data is untouched")
++	var a: Array = _play(null)
++	ok(_least(a[1], own), "no pace: the file's wind-ups (%d of them)" % a[1].size())
++	ok(_play("today")[0] == a[0] and _play("no such set")[0] == a[0], "\"today\" and a name with no set: the same match to the bit")
++	for n in sets:
++		var b: Array = _play(n)
++		ok(b[0] != a[0] and _least(b[1], sets[n].windup), "%s: its own wind-ups (%d of them)" % [n, b[1].size()])
++		print("  %s: %d wind-ups at a player who stands still for %d steps; the file's own speed: %d" % [n, b[1].size(), TICKS, a[1].size()])
++		var P := _new(null)
++		var Q := _new(n)
++		var none: Array = []
++		for t in range(TICKS):
++			_step(P, none)
++			_step(Q, none)
++		ok(SimHash.stateHash(P).gameplay == a[0] and SimHash.stateHash(Q).gameplay == b[0], "%s: two matches at two speeds, stepped in turn, are each the match they are alone" % n)
++		var snap = NetSnapshot.take(Q)
++		var first: Array = []
++		for r in range(2):
++			for t in range(300):
++				_step(Q, none)
++				if r == 0:
++					_step(P, none)
++			first.append(SimHash.stateHash(Q).gameplay)
++			NetSnapshot.restore(Q, snap)
++		ok(first[0] == first[1] and Q.pace == n, "%s: a snapshot put back plays the same 300 steps again" % n)
++		SimCore.dispose(P)
++		SimCore.dispose(Q)
++	if neg:
++		print("negative control: %d of %d rows saw the unbound speed: %s" % [fails, checks, "ok" if fails > 0 else "NOT SEEN"])
++		quit(0 if fails > 0 else 1)
++		return
++	print("PACE CHECK: %d failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 3fe111e..e9427da 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -177,6 +177,57 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "pace": {
++      "type": "object",
++      "required": ["offered", "sets"],
++      "properties": {
++        "offered": { "type": "boolean" },
++        "sets": {
++          "type": "object",
++          "additionalProperties": {
++            "type": "object",
++            "required": ["gapTicks", "windup", "damage", "behindWindupMin"],
++            "properties": {
++              "gapTicks": {
++                "type": "object",
++                "required": ["easy", "medium", "hard"],
++                "properties": {
++                  "easy": { "type": "integer", "minimum": 0, "maximum": 3600 },
++                  "medium": { "type": "integer", "minimum": 0, "maximum": 3600 },
++                  "hard": { "type": "integer", "minimum": 0, "maximum": 3600 }
++                },
++                "additionalProperties": false
++              },
++              "windup": {
++                "type": "object",
++                "required": ["fodder", "bruiser", "speedster"],
++                "properties": {
++                  "fodder": { "type": "integer", "minimum": 1, "maximum": 600 },
++                  "bruiser": { "type": "integer", "minimum": 1, "maximum": 600 },
++                  "speedster": { "type": "integer", "minimum": 1, "maximum": 600 }
++                },
++                "additionalProperties": false
++              },
++              "damage": {
++                "type": "object",
++                "required": ["fodder", "bruiser", "speedster"],
++                "properties": {
++                  "fodder": { "type": "number", "minimum": 0, "maximum": 1000 },
++                  "bruiser": { "type": "number", "minimum": 0, "maximum": 1000 },
++                  "speedster": { "type": "number", "minimum": 0, "maximum": 1000 }
++                },
++                "additionalProperties": false
++              },
++              "behindWindupMin": { "type": "integer", "minimum": 0, "maximum": 600 }
++            },
++            "additionalProperties": false,
++            "patternProperties": { "^_": true }
++          }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "respawn": {
+       "type": "object",
+       "required": ["ticks", "spawnBh", "speedMul", "staggerTicks", "parkBh"],
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index e0871c4..71118b3 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -472,6 +472,15 @@
+       "path": ["play", "hostWaves"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "pile_attack_speed",
++      "what": "In Pile-On the host picks how fast the enemies attack: today's speed, or a slower one with fewer attacks and a longer warning before each.",
++      "owner": "Combat (docs/combat/game-speed.md)",
++      "file": "data/fight/horde.json",
++      "path": ["pace", "offered"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
