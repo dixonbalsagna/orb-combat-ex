@@ -127,6 +127,21 @@ Bare rock with no soil on it, in beds of about 0.8 bh (60 units). Radius x depth
 
 **The thing to judge first.** Art's sheet draws a narrow, deep hole. The game's sizes make a wide, shallow one, and four beds spread over 13 bh may look flat. Show both: the size above, and the same amount of rock taken out **narrower and deeper: 10.2 x 4.2 at tier 4, 3.8 x 1.5 at tier 1.** I expect the narrower one to win on rock. A 4 bh pit hides a fighter from the side, so check that the feet can still be seen from the fight's camera.
 
+**The trench comes first.** Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I liked in game yet." They meant this mark. What it should show, on every ground:
+- **You can read the hit from it.** It's deepest just after the touch, where the body was fastest, and shallows out to where it stopped. A harder hit makes it longer first, then wider.
+- **Raised edges, a heap of loose stuff pushed up at the far end, and a fan of it thrown past the stop.**
+- **It stays,** whatever the camera or a road does.
+
+| Ground | The trench |
+| :--- | :--- |
+| Soil, turf | Turf rolled up along both sides, bare earth between |
+| Rock | Splits and blocks along the edges, ledges in its sides |
+| Sand, ash | A smooth groove with slumped sides. Tier 1 leaves a dent more than a trench |
+| Snow | A clean, deep channel |
+| Ice | No trench: long white scratches and a line of cracks. The body glides on |
+| Mud | A groove that half closes and holds water |
+| Street | A strip of paving gone (§1.6) |
+
 ### 1.6 A street is its own ground
 
 World lays paving 0.4 bh thick on 1.2 bh of road base, over whatever was there.
@@ -154,6 +169,22 @@ World lays paving 0.4 bh thick on 1.2 bh of road base, over whatever was there.
 5. **It never breaks up an exchange, hurts, buries or scores.** Two fighters trading blows on it carry on in the air.
 
 **One at a time** near any player, over within 2 seconds. This replaces the landslide wear and burial in [living-destruction-numbers.md](living-destruction-numbers.md) §4 for this work.
+
+### 1.8 The same sizes, for sound
+
+Audio's first bands ([ground-breaks.md](../audio/ground-breaks.md) §4) against this ladder. What changes:
+
+| What happens | Plays |
+| :--- | :--- |
+| A light blow near the ground | Nothing of its own. The fight's sound covers it |
+| A stomp or heavy blow, a blow on bare rock under force 5, a slam under force 1.3 | The ground's **hit** |
+| Force 1.3 to 18: slams, launches, full-power hits at tiers 1 and 2 | **Break and after** |
+| **Force 18 and over:** full-power hits from tier 3, launches at tier 4, every signature, powering up from tier 3 | **Break, after and deep** |
+| A trench | The hit where the body touches, the slide for as long as it runs, one after where it stops. Break as well from force 18 |
+| A blow on ground that can't get deeper (§3.2) | The same as on fresh ground, by the blow's own force |
+
+- **Why 18 and not 4:** at 4, a tier-1 full hit already plays "deep" and nothing is left for later tiers. At 18 it means "you've reached the rock".
+- **Which ground speaks:** the **hardest** layer that makes up at least **a tenth** of the depth, not the deepest one at a quarter. A tier-3 hit is only 13% into the rock, and it should sound like rock. On a street the deepest layer is soft soil, and a street should still crack.
 
 ## 2. What the ground gives back
 
@@ -205,6 +236,8 @@ Craters a match are about 35 in a duel today. Pile-On can reach a slam a second.
 
 ### 3.2 The rules
 
+**Rules 1 and 2 are to try, not settled** (Executive Producer, 21 December): they bend Orb's words quoted below. The joined toy gets a button for them and Orb's eye decides. The same goes for the smaller tier 1 (§1.2).
+
 1. **Broken ground gives less.** A blow landing on ground already broken digs less deep, by how much of its footprint is old: all old ground gives **a quarter** of the depth (`brokenGives` 0.25).
    - A blow **bigger** than what broke it (radius at least 1.25 times) digs in full. So a fighter who has powered up always cuts deeper than the fight so far.
    - Orb's escalating repeats stay for the ones a player **means**: a body hit again while it still lies in the crater it made deepens and widens it, up to twice. Two landings that only happen to fall near each other are not a repeat. **This is narrower than the rule in the code** (`repeatCraters`, off today), which counts any landing near the middle of any old crater. In the model that version nearly doubled the rough share (29% to 53% in the tier-1 duel). Orb's words were that "each time you launch an opponent against something, the more destroyed it will be". That still holds: every landing digs a little more, breaks more and shows more, until the place reaches its floor.
@@ -214,7 +247,7 @@ Craters a match are about 35 in a duel today. Pile-On can reach a slam a second.
 
 Rules 1 and 2 are settled at the moment of the blow and stored as the crater's own depth, so there is nothing new to keep in step online.
 
-**If it still reads badly in the real game,** in this order: lower `brokenGives`; lower the slam's share; then let Pile-On's next arrivals land on the less broken side, inside the distance they already use. Never by moving a player or by mending the ground.
+**If it still reads badly in the real game,** in this order: lower `brokenGives`; lower the slam's share; then let Pile-On's next arrivals land on the less broken side, inside the distance they already use. Its rests can already turn the course toward ground nobody has fought over (the `rest_swing` trial row). Never by moving a player or by mending the ground.
 
 **Cut-only craters on a slope: yes.** World asked whether the floor may tilt with the hill. It may. A flat floor needs ground built up on the low side, which the plan rules out.
 
