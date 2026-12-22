@@ -3,7 +3,7 @@
   "run": [
     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
     "floor_rise_check",
-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "trench_check", "brunt_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
     "lake_places_check", "lake_shore_check",
     "power_world_check",
     "memory_model_check",
@@ -88,7 +88,9 @@
     "power_world_check": 7,
     "memory_model_check": 3,
     "control_check": 4,
+    "bones_check": 40,
     "craters_check": 20,
+    "trench_check": 180,
     "deepencheck": 3,
     "demostart_check": 8,
     "density_check": 21,
@@ -132,6 +134,8 @@
     "planet_world_check": 12,
     "props_check": 1,
     "repeat_check": 4,
+    "starts_check": 110,
+    "starts_baked_check": 70,
     "ringpick_check": 95,
     "rivers_check": 17,
     "sea_rules_check": 3,
@@ -198,6 +202,7 @@
     "pure_check": 12
   },
   "leaveOut": {
+    "starts_bake": "writer: works out data/biomes/starts-baked.json (the first fight's start of planets 1 to 12), run by hand after a change to the generator; starts_baked_check checks its file",
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",

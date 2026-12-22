@@ -105,6 +105,7 @@ class Body:
 	var end: String = ""
 	var capped: bool = false
 	var slideD: float = 0.0
+	var E: float = 0.0            # the landing force of this journey (Fighter.slideE): the trench's depth is by it (trench.json stayDown)
 	var vLost: float = 0.0        # speed removed this tick (the wear)
 	var dxStep: float = 0.0       # signed x moved this tick in contact
 	var lips: int = 0
@@ -162,6 +163,9 @@ static func dataHash() -> String:
 	if skateOn():
 		h.text("biomes.skate")
 		FighterData._canon(h, _skateParsed)   # the parsed data without the "_" notes, like contact.json: a changed note keeps old replays
+	if WorldTrench.on():
+		h.text("biomes.trench")
+		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
 	if WorldCraters.on():
 		h.text("biomes.craters")
 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
@@ -784,6 +788,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 	if first:
 		b.v0 = sp
 		b.t = 0
+		b.E = WorldCrater.impactEnergy(sp, b.tier, S)   # as _contact keeps it (Fighter.slideE)
 	var info := {"x": b.x, "y": g, "speed": sp, "vn": vn, "vt": vt, "sin2": sin2, "slope": s, "surface": surface, "first": first, "tier": b.tier}
 	if sp <= K_NOTHING:
 		info["k"] = "stop"
@@ -874,6 +879,39 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 	ev.append(info)
 
 
+## trench.json stayDown: a skid whose hop would never carry it higher above the ground than its trench is deep there keeps to the ground, and the trench runs
+## through (Game Design, rulings-2026-12-22.md section 8). The hop is walked as moveAir would fly it, reading only the ground, for up to STAY_TICKS.
+const STAY_TICKS: int = 90
+
+
+static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) -> bool:
+	if b.mode != SKID or b.E <= 0.0 or not WorldTrench.on() or not bool(WorldTrench.data().get("stayDown", false)):
+		return false
+	var deep: float = WorldTrench.depth(b.E, b.vN / maxf(1.0, sqrt(b.E) * WorldTrench.SPEED_REF), lookAt(S, b.x))
+	var x: float = b.x
+	var y: float = b.y
+	var vx: float = b.dir * vN2 * b.launchT
+	var vy: float = vyT
+	var drag: float = SimDetMath.pow(K_AIRDRAG, dt)
+	for i in STAY_TICKS:
+		vy -= 1000.0 * dt * K_GMUL
+		vx *= drag
+		if K_GAINCAP > 0.0:
+			var spc: float = SimDetMath.hypot(vx / b.launchT, vy)
+			var capv: float = K_GAINCAP * b.v0
+			if spc > capv and spc > 0.0:
+				vx *= capv / spc
+				vy *= capv / spc
+		x = SimWrap.wrap(x + vx * dt)
+		y += vy * dt
+		var gap: float = y - WorldTerrain.groundY(S, x, b.z)
+		if gap <= 0.0:
+			return true
+		if gap > deep:
+			return false
+	return false
+
+
 ## One tick of a skid or a tumble: braking by surface (doubled in a tumble), the wall rule, the leave test, the end.
 static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.age += dt
@@ -914,7 +952,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
-	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR:
+	if not capNow and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
 			cause = "heap"
@@ -1115,6 +1153,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.tier = by.tier
 	b.capTier = f.launchTier
 	b.slideD = f.slideD
+	b.E = f.slideE
 	b.lips = f.jLips
 	b.rics = SimRicochet.inRow(f)
 	b.swallow = String(_hk.get("kind", "")) == "MARSH SWALLOW"
@@ -1195,10 +1234,25 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	var pav: bool = WorldSlide._paved(f.x)
 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
-	if b.mode == SKID:
+	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
+		var look: String = lookAt(S, f.x)
+		var tw: float = WorldTrench.feetHalfWidth(by.tier, look)
+		var td: float = WorldTrench.feetDepth(by.tier, look)
+		if not b.feet:
+			var ratio: float = b.vN / maxf(1.0, sqrt(E) * WorldTrench.SPEED_REF)
+			tw = WorldTrench.halfWidth(E, ratio, look)
+			td = WorldTrench.depth(E, ratio, look)
+			if f.slideD < float(WorldTrench.data().body.scoopLengths) * 2.0 * tw:   # the open scoop where the body touched
+				tw *= float(WorldTrench.data().body.scoopWide)
+		if td > 0.0 or pav:
+			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, f.slideX0)
+	elif b.mode == SKID:
 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
 	elif K_FUR[1] > 0.0:
-		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z)
+		var fd: float = depth * K_FUR[1]
+		if WorldTrench.on():   # one column wide, so only so deep: no side of it at 45 degrees either (trench.json maxSide)
+			fd = WorldTrench.furrowDepth(fd, SimConst.COL)
+		WorldCrater.carveSegment(S, xa, f.x, fd, pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
 	f.slideAcc += K_WPS * b.vLost
 	var idx: int = int(floor(f.slideD / WorldSlide.SAMPLE))
 	if idx > int(floor((f.slideD - absf(b.dxStep)) / WorldSlide.SAMPLE)):
@@ -1382,6 +1436,10 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 	var E: float = f.slideE
 	if how == "wall":
 		pass
+	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
+		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
+			var hp: Array = WorldTrench.heap(E, lookAt(S, f.x))
+			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1], hp[2])
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0:
 		var hw: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(E)
 		WorldCrater.berm(S, f.x, f.vx if f.vx != 0.0 else 1.0, hw, minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * f.jV0 * 0.25) * (1.0 + K_FUR[3] * (by.tier - 1.0))) * WorldSlide.BERM * K_FUR[4] * _gv(S, 4, f.x), f.z)

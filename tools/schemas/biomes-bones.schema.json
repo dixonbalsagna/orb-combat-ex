@@ -1,0 +1,897 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "meridian/biomes-bones",
+ "title": "biomes.bones/1",
+ "description": "data/biomes/bones.json: what lies under any point of a planet (WorldBones; docs/world/planet-with-bones.md section 1). Units are game units. Policy: additionalProperties false except keys starting with an underscore at the top. WorldBones' own load checks that names are listed materials, that each sequence is 600 units or more and has exactly one rust bed.",
+ "type": "object",
+ "additionalProperties": false,
+ "patternProperties": {
+  "^_": {}
+ },
+ "required": [
+  "schema",
+  "_about",
+  "enabled",
+  "materials",
+  "layers",
+  "vary",
+  "cold",
+  "water",
+  "provinces",
+  "beds",
+  "ring"
+ ],
+ "properties": {
+  "schema": {
+   "const": "biomes.bones/1"
+  },
+  "_about": {
+   "type": "string"
+  },
+  "enabled": {
+   "type": "boolean",
+   "description": "false: nothing reads the bones."
+  },
+  "materials": {
+   "type": "array",
+   "minItems": 24,
+   "maxItems": 24,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "name",
+     "look",
+     "breaks",
+     "repose",
+     "colour",
+     "sound",
+     "pitch"
+    ],
+    "properties": {
+     "id": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23
+     },
+     "name": {
+      "type": "string"
+     },
+     "look": {
+      "enum": [
+       "paving",
+       "rock",
+       "soil",
+       "sand",
+       "rubble",
+       "ice",
+       "snow",
+       "frost",
+       "mud",
+       "turf",
+       "litter",
+       "ash",
+       "crust",
+       "shingle"
+      ]
+     },
+     "breaks": {
+      "enum": [
+       "slabs",
+       "blocks",
+       "plates",
+       "shards",
+       "slump",
+       "ooze",
+       "tear",
+       "powder"
+      ]
+     },
+     "repose": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 8
+     },
+     "colour": {
+      "type": "string"
+     },
+     "sound": {
+      "enum": [
+       "none",
+       "stone",
+       "earth",
+       "sand",
+       "mud",
+       "powder",
+       "ice",
+       "water"
+      ]
+     },
+     "pitch": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2
+     }
+    }
+   }
+  },
+  "layers": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ocean",
+    "plains",
+    "forest",
+    "desert",
+    "mountains",
+    "ice_sheet",
+    "sea_ice",
+    "jungle",
+    "savanna",
+    "tundra",
+    "taiga",
+    "wetland",
+    "beach",
+    "highland",
+    "volcanic"
+   ],
+   "properties": {
+    "ocean": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "plains": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "forest": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "desert": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "mountains": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "ice_sheet": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "sea_ice": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "jungle": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "savanna": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "tundra": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "taiga": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "wetland": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "beach": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "highland": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    },
+    "volcanic": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "skin",
+      "skinDepth",
+      "loose",
+      "looseDepth",
+      "wet"
+     ],
+     "properties": {
+      "skin": {
+       "type": "string"
+      },
+      "skinDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 40
+      },
+      "loose": {
+       "type": "string"
+      },
+      "looseDepth": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 600
+      },
+      "wet": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 3
+      }
+     }
+    }
+   }
+  },
+  "vary": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "looseNoise",
+    "looseScale",
+    "thinFrom",
+    "thinSpan"
+   ],
+   "properties": {
+    "looseNoise": {
+     "type": "number"
+    },
+    "looseScale": {
+     "type": "number"
+    },
+    "thinFrom": {
+     "type": "number"
+    },
+    "thinSpan": {
+     "type": "number"
+    }
+   }
+  },
+  "cold": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "snowTemp",
+    "snowPerTemp",
+    "snowMax",
+    "frostTemp",
+    "frostPerTemp",
+    "frostMax"
+   ],
+   "properties": {
+    "snowTemp": {
+     "type": "number"
+    },
+    "snowPerTemp": {
+     "type": "number"
+    },
+    "snowMax": {
+     "type": "number"
+    },
+    "frostTemp": {
+     "type": "number"
+    },
+    "frostPerTemp": {
+     "type": "number"
+    },
+    "frostMax": {
+     "type": "number"
+    }
+   }
+  },
+  "water": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "tableDeep",
+    "tableShallow",
+    "floeFloor",
+    "wetRepose",
+    "frozenRepose",
+    "iceMax"
+   ],
+   "properties": {
+    "tableDeep": {
+     "type": "number"
+    },
+    "tableShallow": {
+     "type": "number"
+    },
+    "floeFloor": {
+     "type": "number"
+    },
+    "wetRepose": {
+     "type": "number"
+    },
+    "frozenRepose": {
+     "type": "number"
+    },
+    "iceMax": {
+     "type": "number"
+    }
+   }
+  },
+  "provinces": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seaFloorBelow",
+    "riftFrom",
+    "coreFrom",
+    "rangeFrom",
+    "shoreLow",
+    "shoreHigh",
+    "highAbove",
+    "sedScale",
+    "sedLow"
+   ],
+   "properties": {
+    "seaFloorBelow": {
+     "type": "number"
+    },
+    "riftFrom": {
+     "type": "number"
+    },
+    "coreFrom": {
+     "type": "number"
+    },
+    "rangeFrom": {
+     "type": "number"
+    },
+    "shoreLow": {
+     "type": "number"
+    },
+    "shoreHigh": {
+     "type": "number"
+    },
+    "highAbove": {
+     "type": "number"
+    },
+    "sedScale": {
+     "type": "number"
+    },
+    "sedLow": {
+     "type": "number"
+    }
+   },
+   "description": "Which rock a place has: by height, the plates' range and rift strength there (0 to 1) and the old shoreline."
+  },
+  "beds": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "warpScale",
+    "warpAmp",
+    "sequences",
+    "thickness",
+    "foldAmp",
+    "foldLen"
+   ],
+   "properties": {
+    "warpScale": {
+     "type": "number",
+     "minimum": 0
+    },
+    "warpAmp": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 600
+    },
+    "sequences": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 8,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "beds"
+      ],
+      "properties": {
+       "name": {
+        "type": "string"
+       },
+       "beds": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 32,
+        "items": {
+         "type": "array",
+         "minItems": 5,
+         "maxItems": 5,
+         "prefixItems": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "number",
+           "minimum": 10,
+           "maximum": 600
+          },
+          {
+           "enum": [
+            0,
+            1
+           ]
+          },
+          {
+           "enum": [
+            0,
+            1
+           ]
+          },
+          {
+           "enum": [
+            -1,
+            0,
+            1
+           ]
+          }
+         ]
+        }
+       }
+      }
+     }
+    },
+    "thickness": {
+     "type": "number",
+     "minimum": 20,
+     "maximum": 200
+    },
+    "foldAmp": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 600,
+     "description": "How far the beds fold up and down where a range is strong, units."
+    },
+    "foldLen": {
+     "type": "number",
+     "minimum": 1000,
+     "maximum": 100000,
+     "description": "Fold to fold, units."
+    }
+   }
+  },
+  "ring": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "columns"
+   ],
+   "properties": {
+    "columns": {
+     "type": "integer",
+     "minimum": 5,
+     "maximum": 64
+    }
+   }
+  }
+ }
+}

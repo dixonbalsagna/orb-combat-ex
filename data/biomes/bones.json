@@ -1,0 +1,833 @@
+{
+ "schema": "biomes.bones/1",
+ "_about": "The bones of the planet: what lies under any point (WorldBones, sim/world/bones.gd; docs/world/planet-with-bones.md section 1). Units are game units (a fighter is 75), elevations have sea level 0. Nothing reads them while enabled is false. colour points to Art's row (nothing in the sim reads it); sound and pitch are Audio's (docs/audio/pending/ground-breaks/recipes.json); a bed is [material, thickness, hard, rust, tone]: about four in five are hard and no two soft ones meet; rust marks the one strongly coloured bed of a sequence; tone is for the picture, -1 shade, 0 base, 1 lit, and neighbours never share it. beds.thickness is the ordinary bed: every sequence is written at 60 and scaled by it.",
+ "enabled": false,
+ "materials": [
+  {
+   "id": 0,
+   "name": "air",
+   "look": "ash",
+   "breaks": "powder",
+   "repose": 8,
+   "colour": "art/concepts/broken-ground/materials.json#0",
+   "sound": "none",
+   "pitch": 1
+  },
+  {
+   "id": 1,
+   "name": "water",
+   "look": "mud",
+   "breaks": "ooze",
+   "repose": 0.3,
+   "colour": "art/concepts/broken-ground/materials.json#1",
+   "sound": "water",
+   "pitch": 1
+  },
+  {
+   "id": 2,
+   "name": "paving",
+   "look": "paving",
+   "breaks": "slabs",
+   "repose": 6,
+   "colour": "art/concepts/broken-ground/materials.json#2",
+   "sound": "stone",
+   "pitch": 1.08
+  },
+  {
+   "id": 3,
+   "name": "fill",
+   "look": "shingle",
+   "breaks": "slump",
+   "repose": 0.9,
+   "colour": "art/concepts/broken-ground/materials.json#3",
+   "sound": "stone",
+   "pitch": 1.1
+  },
+  {
+   "id": 4,
+   "name": "concrete",
+   "look": "paving",
+   "breaks": "slabs",
+   "repose": 8,
+   "colour": "art/concepts/broken-ground/materials.json#4",
+   "sound": "stone",
+   "pitch": 1
+  },
+  {
+   "id": 5,
+   "name": "rubble",
+   "look": "rubble",
+   "breaks": "slump",
+   "repose": 0.9,
+   "colour": "art/concepts/broken-ground/materials.json#5",
+   "sound": "stone",
+   "pitch": 1.15
+  },
+  {
+   "id": 6,
+   "name": "turf",
+   "look": "turf",
+   "breaks": "tear",
+   "repose": 1.0,
+   "colour": "art/concepts/broken-ground/materials.json#6",
+   "sound": "earth",
+   "pitch": 1.05
+  },
+  {
+   "id": 7,
+   "name": "litter",
+   "look": "litter",
+   "breaks": "tear",
+   "repose": 0.9,
+   "colour": "art/concepts/broken-ground/materials.json#7",
+   "sound": "earth",
+   "pitch": 1.12
+  },
+  {
+   "id": 8,
+   "name": "soil",
+   "look": "soil",
+   "breaks": "slump",
+   "repose": 0.8,
+   "colour": "art/concepts/broken-ground/materials.json#8",
+   "sound": "earth",
+   "pitch": 1
+  },
+  {
+   "id": 9,
+   "name": "sand",
+   "look": "sand",
+   "breaks": "slump",
+   "repose": 0.65,
+   "colour": "art/concepts/broken-ground/materials.json#9",
+   "sound": "sand",
+   "pitch": 1
+  },
+  {
+   "id": 10,
+   "name": "gravel",
+   "look": "shingle",
+   "breaks": "slump",
+   "repose": 0.8,
+   "colour": "art/concepts/broken-ground/materials.json#10",
+   "sound": "sand",
+   "pitch": 1.15
+  },
+  {
+   "id": 11,
+   "name": "mud",
+   "look": "mud",
+   "breaks": "ooze",
+   "repose": 0.35,
+   "colour": "art/concepts/broken-ground/materials.json#11",
+   "sound": "mud",
+   "pitch": 1
+  },
+  {
+   "id": 12,
+   "name": "ash",
+   "look": "ash",
+   "breaks": "powder",
+   "repose": 0.65,
+   "colour": "art/concepts/broken-ground/materials.json#12",
+   "sound": "powder",
+   "pitch": 0.88
+  },
+  {
+   "id": 13,
+   "name": "snow",
+   "look": "snow",
+   "breaks": "powder",
+   "repose": 0.7,
+   "colour": "art/concepts/broken-ground/materials.json#13",
+   "sound": "powder",
+   "pitch": 1
+  },
+  {
+   "id": 14,
+   "name": "ice",
+   "look": "ice",
+   "breaks": "shards",
+   "repose": 4,
+   "colour": "art/concepts/broken-ground/materials.json#14",
+   "sound": "ice",
+   "pitch": 1
+  },
+  {
+   "id": 15,
+   "name": "frozen",
+   "look": "frost",
+   "breaks": "plates",
+   "repose": 2,
+   "colour": "art/concepts/broken-ground/materials.json#15",
+   "sound": "stone",
+   "pitch": 1.12
+  },
+  {
+   "id": 16,
+   "name": "crust",
+   "look": "crust",
+   "breaks": "plates",
+   "repose": 2,
+   "colour": "art/concepts/broken-ground/materials.json#16",
+   "sound": "stone",
+   "pitch": 0.94
+  },
+  {
+   "id": 17,
+   "name": "sandstone",
+   "look": "rock",
+   "breaks": "blocks",
+   "repose": 3,
+   "colour": "art/concepts/broken-ground/materials.json#17",
+   "sound": "stone",
+   "pitch": 1.08
+  },
+  {
+   "id": 18,
+   "name": "limestone",
+   "look": "rock",
+   "breaks": "blocks",
+   "repose": 3.5,
+   "colour": "art/concepts/broken-ground/materials.json#18",
+   "sound": "stone",
+   "pitch": 1.05
+  },
+  {
+   "id": 19,
+   "name": "shale",
+   "look": "rock",
+   "breaks": "shards",
+   "repose": 1.8,
+   "colour": "art/concepts/broken-ground/materials.json#19",
+   "sound": "stone",
+   "pitch": 1.12
+  },
+  {
+   "id": 20,
+   "name": "granite",
+   "look": "rock",
+   "breaks": "blocks",
+   "repose": 6,
+   "colour": "art/concepts/broken-ground/materials.json#20",
+   "sound": "stone",
+   "pitch": 1
+  },
+  {
+   "id": 21,
+   "name": "basalt",
+   "look": "rock",
+   "breaks": "blocks",
+   "repose": 5,
+   "colour": "art/concepts/broken-ground/materials.json#21",
+   "sound": "stone",
+   "pitch": 0.92
+  },
+  {
+   "id": 22,
+   "name": "schist",
+   "look": "rock",
+   "breaks": "shards",
+   "repose": 2.5,
+   "colour": "art/concepts/broken-ground/materials.json#22",
+   "sound": "stone",
+   "pitch": 1.02
+  },
+  {
+   "id": 23,
+   "name": "tuff",
+   "look": "rock",
+   "breaks": "slump",
+   "repose": 1.6,
+   "colour": "art/concepts/broken-ground/materials.json#23",
+   "sound": "stone",
+   "pitch": 1.06
+  }
+ ],
+ "layers": {
+  "ocean": {
+   "skin": "sand",
+   "skinDepth": 10,
+   "loose": "mud",
+   "looseDepth": 60,
+   "wet": 1.0
+  },
+  "plains": {
+   "skin": "turf",
+   "skinDepth": 12,
+   "loose": "soil",
+   "looseDepth": 140,
+   "wet": 1.0
+  },
+  "forest": {
+   "skin": "litter",
+   "skinDepth": 12,
+   "loose": "soil",
+   "looseDepth": 160,
+   "wet": 1.1
+  },
+  "desert": {
+   "skin": "sand",
+   "skinDepth": 10,
+   "loose": "sand",
+   "looseDepth": 260,
+   "wet": 0.15
+  },
+  "mountains": {
+   "skin": "gravel",
+   "skinDepth": 0,
+   "loose": "gravel",
+   "looseDepth": 40,
+   "wet": 0.8
+  },
+  "ice_sheet": {
+   "skin": "snow",
+   "skinDepth": 0,
+   "loose": "gravel",
+   "looseDepth": 30,
+   "wet": 0.6
+  },
+  "sea_ice": {
+   "skin": "snow",
+   "skinDepth": 0,
+   "loose": "mud",
+   "looseDepth": 0,
+   "wet": 1.0
+  },
+  "jungle": {
+   "skin": "litter",
+   "skinDepth": 20,
+   "loose": "soil",
+   "looseDepth": 220,
+   "wet": 1.3
+  },
+  "savanna": {
+   "skin": "turf",
+   "skinDepth": 8,
+   "loose": "soil",
+   "looseDepth": 130,
+   "wet": 0.6
+  },
+  "tundra": {
+   "skin": "turf",
+   "skinDepth": 6,
+   "loose": "soil",
+   "looseDepth": 100,
+   "wet": 0.9
+  },
+  "taiga": {
+   "skin": "litter",
+   "skinDepth": 14,
+   "loose": "soil",
+   "looseDepth": 130,
+   "wet": 1.0
+  },
+  "wetland": {
+   "skin": "mud",
+   "skinDepth": 20,
+   "loose": "mud",
+   "looseDepth": 240,
+   "wet": 1.5
+  },
+  "beach": {
+   "skin": "sand",
+   "skinDepth": 20,
+   "loose": "sand",
+   "looseDepth": 200,
+   "wet": 0.9
+  },
+  "highland": {
+   "skin": "turf",
+   "skinDepth": 8,
+   "loose": "soil",
+   "looseDepth": 90,
+   "wet": 0.9
+  },
+  "volcanic": {
+   "skin": "crust",
+   "skinDepth": 20,
+   "loose": "ash",
+   "looseDepth": 90,
+   "wet": 0.5
+  }
+ },
+ "_layers": "Per fine biome (climate.json fine): the skin and loose layer on ordinary ground; wet multiplies the climate's moisture.",
+ "vary": {
+  "looseNoise": 0.45,
+  "looseScale": 5000.0,
+  "thinFrom": 1800.0,
+  "thinSpan": 1400.0
+ },
+ "cold": {
+  "snowTemp": 0.22,
+  "snowPerTemp": 900.0,
+  "snowMax": 150.0,
+  "frostTemp": 0.3,
+  "frostPerTemp": 1200.0,
+  "frostMax": 300.0
+ },
+ "water": {
+  "tableDeep": 900.0,
+  "tableShallow": 20.0,
+  "floeFloor": -400.0,
+  "wetRepose": 0.35,
+  "frozenRepose": 1.6,
+  "iceMax": 3000.0
+ },
+ "provinces": {"seaFloorBelow": -200.0, "riftFrom": 0.3, "coreFrom": 0.5, "rangeFrom": 0.12, "shoreLow": -250.0, "shoreHigh": 350.0, "highAbove": 2200.0, "sedScale": 9000.0, "sedLow": 0.5},
+ "beds": {
+  "warpScale": 40000.0,
+  "foldAmp": 600.0,
+  "foldLen": 5000.0,
+  "warpAmp": 220.0,
+  "sequences": [
+   {
+    "name": "granite",
+    "beds": [
+     [
+      "granite",
+      220,
+      1,
+      0,
+      1
+     ],
+     [
+      "granite",
+      40,
+      0,
+      0,
+      -1
+     ],
+     [
+      "granite",
+      60,
+      1,
+      0,
+      1
+     ],
+     [
+      "granite",
+      170,
+      1,
+      0,
+      0
+     ],
+     [
+      "schist",
+      25,
+      1,
+      1,
+      1
+     ],
+     [
+      "granite",
+      55,
+      0,
+      0,
+      -1
+     ],
+     [
+      "granite",
+      120,
+      1,
+      0,
+      1
+     ],
+     [
+      "granite",
+      30,
+      1,
+      0,
+      0
+     ]
+    ]
+   },
+   {
+    "name": "schist",
+    "beds": [
+     [
+      "schist",
+      140,
+      1,
+      0,
+      1
+     ],
+     [
+      "schist",
+      30,
+      0,
+      0,
+      -1
+     ],
+     [
+      "schist",
+      35,
+      1,
+      0,
+      1
+     ],
+     [
+      "granite",
+      90,
+      1,
+      0,
+      0
+     ],
+     [
+      "schist",
+      45,
+      1,
+      0,
+      1
+     ],
+     [
+      "schist",
+      22,
+      1,
+      1,
+      0
+     ],
+     [
+      "schist",
+      120,
+      1,
+      0,
+      1
+     ],
+     [
+      "schist",
+      30,
+      0,
+      0,
+      -1
+     ],
+     [
+      "schist",
+      40,
+      1,
+      0,
+      1
+     ],
+     [
+      "schist",
+      110,
+      1,
+      0,
+      0
+     ]
+    ]
+   },
+   {
+    "name": "basalt",
+    "beds": [
+     [
+      "basalt",
+      150,
+      1,
+      0,
+      0
+     ],
+     [
+      "tuff",
+      35,
+      0,
+      0,
+      -1
+     ],
+     [
+      "basalt",
+      45,
+      1,
+      0,
+      1
+     ],
+     [
+      "basalt",
+      110,
+      1,
+      0,
+      0
+     ],
+     [
+      "tuff",
+      60,
+      0,
+      0,
+      -1
+     ],
+     [
+      "basalt",
+      30,
+      1,
+      0,
+      1
+     ],
+     [
+      "tuff",
+      22,
+      1,
+      1,
+      0
+     ],
+     [
+      "basalt",
+      130,
+      1,
+      0,
+      1
+     ],
+     [
+      "tuff",
+      25,
+      1,
+      0,
+      0
+     ],
+     [
+      "basalt",
+      55,
+      1,
+      0,
+      1
+     ]
+    ]
+   },
+   {
+    "name": "sandstone",
+    "beds": [
+     [
+      "sandstone",
+      130,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      30,
+      1,
+      0,
+      0
+     ],
+     [
+      "sandstone",
+      40,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      85,
+      0,
+      0,
+      -1
+     ],
+     [
+      "limestone",
+      35,
+      1,
+      0,
+      1
+     ],
+     [
+      "sandstone",
+      22,
+      1,
+      1,
+      0
+     ],
+     [
+      "shale",
+      35,
+      1,
+      0,
+      1
+     ],
+     [
+      "sandstone",
+      150,
+      1,
+      0,
+      0
+     ],
+     [
+      "shale",
+      25,
+      0,
+      0,
+      -1
+     ],
+     [
+      "limestone",
+      60,
+      1,
+      0,
+      1
+     ],
+     [
+      "sandstone",
+      48,
+      1,
+      0,
+      0
+     ]
+    ]
+   },
+   {
+    "name": "limestone",
+    "beds": [
+     [
+      "limestone",
+      160,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      25,
+      1,
+      0,
+      0
+     ],
+     [
+      "limestone",
+      35,
+      1,
+      0,
+      1
+     ],
+     [
+      "limestone",
+      80,
+      1,
+      0,
+      0
+     ],
+     [
+      "shale",
+      45,
+      0,
+      0,
+      -1
+     ],
+     [
+      "sandstone",
+      22,
+      1,
+      1,
+      1
+     ],
+     [
+      "limestone",
+      120,
+      1,
+      0,
+      0
+     ],
+     [
+      "shale",
+      30,
+      1,
+      0,
+      1
+     ],
+     [
+      "limestone",
+      45,
+      1,
+      0,
+      0
+     ],
+     [
+      "shale",
+      70,
+      0,
+      0,
+      -1
+     ]
+    ]
+   },
+   {
+    "name": "shale",
+    "beds": [
+     [
+      "shale",
+      120,
+      1,
+      0,
+      0
+     ],
+     [
+      "limestone",
+      30,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      40,
+      1,
+      0,
+      0
+     ],
+     [
+      "sandstone",
+      100,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      35,
+      0,
+      0,
+      -1
+     ],
+     [
+      "shale",
+      22,
+      1,
+      1,
+      1
+     ],
+     [
+      "shale",
+      140,
+      1,
+      0,
+      0
+     ],
+     [
+      "limestone",
+      25,
+      1,
+      0,
+      1
+     ],
+     [
+      "shale",
+      45,
+      0,
+      0,
+      -1
+     ],
+     [
+      "sandstone",
+      80,
+      1,
+      0,
+      1
+     ]
+    ]
+   }
+  ],
+  "thickness": 60.0
+ },
+ "ring": {
+  "columns": 29
+ }
+}

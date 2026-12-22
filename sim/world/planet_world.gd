@@ -536,7 +536,7 @@ class GenJob extends RefCounted:
 			6:
 				return P.gen >= 3 and "fieldRecs" in S and WorldWaterRec.drainOn()
 			9:
-				return P.gen >= 3 and not sl.circ.has("st") and WorldField.warmRadius() > 0.0
+				return P.gen >= 3 and float(sl.circ.get("st", 1.0)) >= 1.0 and WorldField.warmRadius() > 0.0
 		return true
 
 	## How far the stage under way is, 0 to 1.
@@ -795,7 +795,7 @@ class GenJob extends RefCounted:
 	## The field's begin: from here on the sim reads the ground through this great circle.
 	func _begin() -> void:
 		stage = 10
-		if P.gen >= 3 and not sl.circ.has("st"):   # a field world on a whole ring: from here on the sim reads the ground through this great circle (sim/core/field.gd); S.base stays for the builders above and the old renderer at rest
+		if P.gen >= 3 and float(sl.circ.get("st", 1.0)) >= 1.0:   # a field world on a whole ring, the touch's or one the arena names: from here on the sim reads the ground through this great circle (sim/core/field.gd); S.base stays for the builders above and the old renderer at rest
 			S.planetRing = {"seed": seed}   # World's records read the planet by it from the first read; the whole of it is set below
 			SimField.begin(S, seed, sl.circ.u, sl.circ.v, float(WorldPlanet.touchCol()) * SimConst.COL)
 			if WorldField.warmRadius() > 0.0 and S.frame != null:   # the nodes round the touch-down are read now, not by the first frame that needs them (field.json warm.radius; docs/world/node-warm.md)

@@ -431,6 +431,16 @@ static func _terms(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> vo
 				_rB += (-conv - mc) / (1.0 - mc) * _bump(e, wf) * gate
 
 
+## [the mountain range's strength, the rift's] at a point of the unit sphere, about 0 to 1, from whichever plates raise the ground there (the bones' rock and folds follow it). Reads only.
+static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> PackedFloat64Array:
+	if not _loaded:
+		_load()
+	if K_B_ON:
+		return WorldPlateB.strengthAt(P, px, py, pz)
+	_terms(P, px, py, pz)
+	return PackedFloat64Array([minf(_rA, 1.0), minf(_rB, 1.0)])
+
+
 ## The gen 2 ground at a point: `h` is the stored planet's ground there (its continents and its range blobs, the blobs scaled by keep). Returns the new height.
 static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: float) -> float:
 	if not _loaded:
