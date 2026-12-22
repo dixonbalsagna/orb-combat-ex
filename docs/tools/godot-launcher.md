@@ -95,3 +95,9 @@ An export writes its settings through `<temp>/tmpproject.binary`. Two exports at
 - `tools/godot-run.sh` gives every export its own `TEMP`, `TMP` and `TMPDIR`. Our other export tools do the same through `tools/lib/export-guard.mjs`. A script of your own that starts the engine directly does not get this: export through the launcher.
 - Check what an export wrote before you use it: `node tools/lib/export-guard.mjs <exported index.html> --log <its log>` (exit 1 and BROKEN EXPORT when it cannot start).
 - `capture-web.mjs`, `run-pixels.mjs` and `tools/machine/capture.mjs` read the pack themselves and refuse a broken one before any browser starts.
+
+## A script that would put up a box is refused (2026-12-21)
+
+The engine answers a `--script` that is not a `SceneTree` or `MainLoop` with a **message box, even headless**, and the run sits behind it. The launcher reads the file first and refuses it (exit 2) when it has no `extends` line or extends a built-in that is not a main loop (`Node`, `RefCounted` and the like), following `extends "res://..."`. It does not refuse what it cannot tell (a class name of the project's own, a missing file) or a `--check-only` run. Only runs through the launcher are covered.
+
+Other boxes the engine can put up, from its `main.cpp` at 4.7: a project with no main scene and no `--script`; a main scene written as a `uid://` in a copy that was never imported; a `main_loop_type` setting that is not a main loop; and a **built** program whose pack file is missing. Ours names its main scene by path and sets no `main_loop_type`.

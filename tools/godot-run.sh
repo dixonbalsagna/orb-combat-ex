@@ -189,10 +189,13 @@ if [ -z "$exe" ]; then
 fi
 [ "$(lower "$(posix "$exe")")" = "$(lower "$self")" ] && refuse "the engine named is this script"
 
-headless=0 exporting=0 userargs=0 scripted=0
+headless=0 exporting=0 userargs=0 scripted=0 checkonly=0 script_arg="" proj_arg="" prev=""
 for a in "$@"; do
   [ "$a" = "--" ] && userargs=1
   [ "$userargs" = 1 ] && continue
+  case "$prev" in --script|-s) script_arg="$a" ;; --path) proj_arg="$a" ;; esac
+  case "$a" in --script=*) script_arg="${a#--script=}" ;; --check-only) checkonly=1 ;; esac
+  prev="$a"
   case "$a" in
     --headless) headless=1 ;;
     --script|--script=*|-s) scripted=1 ;;
@@ -200,6 +203,26 @@ for a in "$@"; do
     --export-release|--export-debug|--export-pack|--export-patch) exporting=1 ;;
   esac
 done
+
+# A --script that is not a SceneTree or MainLoop makes the engine put up a MESSAGE BOX, even headless (main.cpp), and the run sits behind it until its time limit (2026-12-21: Orb saw one). It is refused here,
+# before the engine starts. Only what the file itself shows is refused: no "extends" line, or a built-in class that is not a main loop. A class name of the project's own, a file that is not there (the
+# engine says so without a box) and a --check-only run (it only compiles) go to the engine.
+loopless() {   # loopless <script file> <project dir> [depth]: says why it is not a main loop, or nothing
+  local f="$1" proj="$2" d="${3:-0}" base bom=$'\xef\xbb\xbf'
+  [ -f "$f" ] && [ "$d" -lt 5 ] || return 0
+  base="$(tr -d '\r' < "$f" | sed -n "1s/^$bom//; s/^\(@[a-z_]*[[:space:]]*\)*\(class_name[[:space:]]\{1,\}[A-Za-z0-9_]*[[:space:]]\{1,\}\)\{0,1\}extends[[:space:]]\{1,\}\([^[:space:]#]*\).*/\3/p" | head -n 1)"
+  case "$base" in
+    '') echo "it has no 'extends' line" ;;
+    \"res://*\" | \'res://*\') base="${base:1:${#base}-2}"; loopless "$proj/${base#res://}" "$proj" "$((d + 1))" ;;
+    Node | Node2D | Node3D | RefCounted | Resource | Object | Control | CanvasItem | CanvasLayer | Window | Viewport | SubViewport | EditorScript) echo "it extends $base" ;;
+  esac
+}
+if [ -n "$script_arg" ] && [ "$checkonly" = 0 ]; then
+  proj="$(posix "${proj_arg:-.}")"
+  case "$script_arg" in res://*) f="$proj/${script_arg#res://}" ;; /* | [A-Za-z]:*) f="$(posix "$script_arg")" ;; *) f="$proj/$script_arg" ;; esac
+  why="$(loopless "$f" "$proj")"
+  [ -z "$why" ] || refuse "--script $script_arg: $why, so it is not a main loop, and the engine would put up a message box and wait. Make it extend SceneTree (--check-only only compiles it)"
+fi
 
 if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"
 elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a kept folder: links only; a fresh one-run folder gets none

@@ -150,6 +150,35 @@ else {
     const stopped = spawnSync(bash, ['-c', `bash "${launcher}" ${S.join(' ')} > /dev/null 2>&1 &\np=$!\nsleep 3\nkill -TERM $p\nwait $p\necho "launcher exit $?"`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_GODOT_EXE: engines.silentHang, ORB_RUN_DATA: fwd(join(dir, 'data')), ORB_RUN_TIMEOUT: '' } });
     check('a TERM sent to the launcher (a timeout around it, a TaskStop) stops the engine too', /launcher exit 143/.test(stopped.stdout) && !alive('silentHang'), stopped.stdout + stopped.stderr);
 
+    // 5b. a --script that is not a main loop is refused before the engine starts (the engine would put up a message box, even headless)
+    {
+      const p = join(dir, 'loops');
+      mkdirSync(p);
+      const put = (n, body) => writeFileSync(join(p, n), body);
+      put('tree.gd', 'extends SceneTree\n');
+      put('named.gd', '@tool\nclass_name SimThing extends MainLoop # the loop\n');
+      put('node.gd', 'extends Node\nfunc _ready() -> void:\n\tpass\n');
+      put('bare.gd', 'func f() -> void:\n\tpass\n');
+      put('bom.gd', '\uFEFFextends SceneTree\r\n');
+      put('child.gd', 'extends "res://node.gd"\n');
+      put('childok.gd', "extends 'res://tree.gd'\n");
+      put('own.gd', 'extends SimToolBase\n\nclass Inner extends Node:\n\tpass\n');
+      const at = ['--path', fwd(p), '--script'];
+      const refused = (r) => r.status === 2 && /message box/.test(r.stderr) && !/ARGS/.test(r.stdout);
+      const ran5 = (r) => r.status === 5 && /ARGS/.test(r.stdout);
+      for (const [n, why] of [['node.gd', 'extends Node'], ['bare.gd', "no 'extends' line"], ['child.gd', 'extends Node']]) {
+        const r = go(engines.exit5, [...at, 'res://' + n]);
+        check(`${n} is refused before the engine starts, and says ${why}`, refused(r) && r.stderr.includes(why), `${r.status} ${r.stdout}${r.stderr}`);
+      }
+      check('the short form -s is refused too', refused(go(engines.exit5, ['--path', fwd(p), '-s', 'res://node.gd'])));
+      for (const n of ['tree.gd', 'named.gd', 'bom.gd', 'childok.gd', 'own.gd', 'not-there.gd']) {
+        const r = go(engines.exit5, [...at, 'res://' + n]);
+        check(`${n} goes to the engine`, ran5(r), `${r.status} ${r.stdout}${r.stderr}`);
+      }
+      check('--check-only compiles a script that is not a main loop (no box on that path)', ran5(go(engines.exit5, ['--check-only', ...at, 'res://node.gd'])));
+      check('the same words after -- are the game\'s own arguments, not the engine\'s', ran5(go(engines.exit5, ['--path', fwd(p), '--', '--script', 'res://node.gd'])));
+    }
+
     // 6. the real engine, when one is named
     const real = process.env.ORB_GUARD_REAL_ENGINE;
     if (real && existsSync(real)) {
@@ -161,7 +190,8 @@ else {
       writeFileSync(join(proj, 'bad.gd'), 'extends SceneTree\nfunc _init() -> void:\n\tvar x: int = "not an int" +\n\tprint(x)\n\tquit(0)\n');
       writeFileSync(join(proj, 'dep_bad.gd'), 'extends RefCounted\nfunc f() -> int:\n\treturn undefined_thing + 1\n');
       writeFileSync(join(proj, 'pre.gd'), 'extends SceneTree\nconst D = preload("res://dep_bad.gd")\nfunc _init() -> void:\n\tprint("PRE RAN")\n\tquit(0)\n');
-      writeFileSync(join(proj, 'notloop.gd'), 'extends Node\nfunc _ready() -> void:\n\tprint("NODE SCRIPT")\n');
+      // a run that never quits. NEVER a script that is not a SceneTree here: the engine answers that with a message box on the PC (2026-12-21); the launcher refuses it, tested above with stand-ins
+      writeFileSync(join(proj, 'hang.gd'), 'extends SceneTree\nfunc _init() -> void:\n\tprint("HANG STARTED")\n');
       const rgo = (script, args = []) => go(fwd(real), ['--path', fwd(proj), '--script', 'res://' + script, ...args]);
       const rg = rgo('good.gd');
       check('REAL ENGINE, negative control: a good script passes with its output', rg.status === 0 && /GOOD RAN/.test(rg.stdout), `${rg.status} ${rg.stdout}${rg.stderr}`);
@@ -169,8 +199,8 @@ else {
       check('REAL ENGINE: a script with a parse error exits 3 and the error is in the log', rb.status === 3 && /Parse Error/.test(rb.stderr), `${rb.status} ${rb.stderr}`);
       const rp = rgo('pre.gd');
       check('REAL ENGINE: a script whose dependency does not compile exits 3 (before, it ran on and exited 0; a fast one may print before the stop lands)', rp.status === 3 && /Compilation failed/.test(rp.stderr), `${rp.status} ${rp.stdout}${rp.stderr}`);
-      const rh = go(fwd(real), ['--time-limit', '6', '--path', fwd(proj), '--script', 'res://notloop.gd']);
-      check('REAL ENGINE: a script that is not a main loop (the main scene idles, no log line) is stopped by the time limit, 124', rh.status === 124 && rh.secs < 40, `${rh.status} in ${rh.secs}s`);
+      const rh = go(fwd(real), ['--time-limit', '6', '--path', fwd(proj), '--script', 'res://hang.gd']);
+      check('REAL ENGINE: a script that never quits (no log line) is stopped by the time limit, 124', rh.status === 124 && rh.secs < 40, `${rh.status} in ${rh.secs}s`);
     } else console.log('note: ORB_GUARD_REAL_ENGINE not set: the real engine was not run');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
