@@ -5,9 +5,16 @@ extends SceneTree
 ## - the same matches with the kept ground and without it: the same hash on every tick
 ## - re-reads after a dig find the kept ground; rough: what a re-read costs, kept against whole
 ## - every building's ground the memo holds (buildingGround: its kept part, and what a dig forgets by box of the planet) is its ground read whole, bit for bit
+## - every kind of store record (a crater, a merged mark, a scorch, a heap, a trench and a beam scar, each with its bank or rim) forgets what it reaches:
+##   one state alone, the columns round it and the building grounds the memo holds, read just after it is laid, are the ground read whole
+## - with the walls on (field planet 7, touch 1: buildings across the line), heaps laid by the fighters every 0.75 s: a state stepped alone gives the hash
+##   of the same state with its memos laid whole before every tick, on every tick (Netcode's find, 2026-12-21: a heap, a merged mark and a scar forgot
+##   only the columns at their point and a trench stopped short of its bank, so a lone state kept the old ground round them; two states in turn or a
+##   rollback lay the memos whole, so two PCs could read a new heap differently)
 ## - over levelled floors (craters.json globe.flatten), where the planet's table bounds a stretch (planetCeilAt speaks) the far reads (groundCeilAt) are never above it, and it still speaks off them
 ## --negative-control-ceil bounds a levelled floor as before (SimField.ceilFlatOff), and the ceiling row must see a read above the table.
-## --negative-control reads a kept ground without the store's delta, and the comparison must see it; --negative-control-buildings has a dig forget no building's ground, and the building rows must see it.
+## --negative-control reads a kept ground without the store's delta, and the comparison must see it; then, with every record reaching nothing past
+## its point (SimField.reachBlind), the kinds rows and the lone row must see it too; --negative-control-buildings has a dig forget no building's ground, and the building rows must see it.
 
 var fails: int = 0
 const WORLDS: Array = [{"intro": false, "planet": 7, "touch": 3, "planetGen": 3}, {"intro": false, "planet": 12, "touch": 3, "planetGen": 3}]
@@ -239,6 +246,113 @@ func _time(world: Dictionary) -> Array:
 	return [float(kept) / float(cols), float(whole) / float(cols)]
 
 
+## ===================================================================== every kind of record, and a lone state
+const KINDS: Array = ["crater", "merge", "scorch", "heap", "trench", "scar"]
+const TWIN_WORLD: Dictionary = {"intro": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true}
+const TWIN_TICKS: int = 600
+
+
+## Lays one record of a kind on the line at strip x (a segment's other end 240 along it), as the store's own adds make them.
+func _lay(S: SimState, kind: String, x: float) -> void:
+	SimField.pointAt(S, x)
+	var p: Array = [SimField.ox, SimField.oy, SimField.oz]
+	SimField.pointAt(S, x + 240.0)
+	var q: Array = [SimField.ox, SimField.oy, SimField.oz]
+	match kind:
+		"crater":
+			WorldStore.add(S, p[0], p[1], p[2], 120.0, 40.0, 12.0, 1.0, 0, 0, S.T, 0)
+		"merge":
+			WorldStore.addMerge(S, p, 120.0, 40.0, 12.0, S.T)
+		"scorch":
+			WorldStore.addScorch(S, p, 60.0, 12.0, 1.0, S.T, 0)
+		"heap":
+			WorldStore.addHeap(S, p, 260.0, 120.0, S.T, 0)
+		"trench":
+			WorldStore.addTrench(S, p, q, 30.0, 70.0, S.T, 0, 25.0)
+		"scar":
+			WorldStore.addScar(S, p, q, 30.0, 70.0, S.T, 0, 25.0)
+
+
+## Each kind laid on the line in one state stepped alone, away from the fighters (their own records are the match's), the columns round it read through the memos
+## just before and again just after, against the ground read whole, and the building grounds the memo holds. {kind: [reads, differ, building reads, differ]}
+func _kinds(world: Dictionary) -> Dictionary:
+	var S := _new(world)
+	for t in range(60):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var out: Dictionary = {}
+	var k: int = 0
+	for kind in KINDS:
+		var x: float = SimWrap.wrap(S.fighters[0].x + 300.0 * SimConst.COL * float(k + 1))   # 300 columns apart, and from the fighters: each kind's 200 columns are its own
+		k += 1
+		var c0: int = int(floor(x / SimConst.COL))
+		for d in range(-80, 120):
+			SimField.col(S, posmod(c0 + d, SimConst.NC))
+		for b in range(S.buildings.size()):
+			if S.bDir.size() == S.buildings.size() * 3 and absf(SimWrap.sdx(x, S.buildings[b].x)) < 1100.0:
+				SimField.buildingGround(S, b)
+		_lay(S, String(kind), x)
+		var n: int = 0
+		var bad: int = 0
+		for d in range(-80, 120):
+			var i: int = posmod(c0 + d, SimConst.NC)
+			n += 1
+			if SimField.col(S, i) != _whole(S, i, false):
+				bad += 1
+		var rb: Array = _compareB(S)
+		out[kind] = [n, bad, rb[0], rb[1]]
+	SimCore.dispose(S)
+	return out
+
+
+## The walls on, heaps laid beside each fighter in turn every 45 ticks, one state stepped alone: as it plays, or with every memo laid whole before each tick
+## (what two states in turn, or a rollback, do to it). Its gameplay hash every tick, then whether the walls were on.
+func _lone(whole: bool) -> Array:
+	var A := _new(TWIN_WORLD)
+	var hs: Array = []
+	for t in range(TWIN_TICKS):
+		if t % 45 == 20:
+			var f = A.fighters[(t / 45) % 2]
+			SimField.pointAt(A, f.x + 90.0)
+			WorldStore.addHeap(A, [SimField.ox, SimField.oy, SimField.oz], 220.0, 90.0, A.T, 0)
+		if whole:
+			SimField._recN = -1   # the next bind lays the ground and the store again (SimField._bind)
+			SimField._bind(A)
+		SimCore.step(A)
+		A.out.fx.clear()
+		A.out.feed.clear()
+		hs.append(str(SimHash.stateHash(A).gameplay))
+	hs.append(A.wallsOn)
+	SimCore.dispose(A)
+	return hs
+
+
+## The kinds rows and the lone row. With want false (the negative control) they must fail.
+func _reachRows(want: bool) -> void:
+	var anyBad: bool = false
+	for w in [WORLDS[1], WORLDS[0]]:   # planet 12's columns are 32 units, planet 7's 8: a short reach's pad of two columns hides more on the first
+		var r: Dictionary = _oldOpening(func(): return _kinds(w)) if int(w.planet) == 7 else _kinds(w)
+		for kind in KINDS:
+			var v: Array = r[kind]
+			print("  planet %d, %s: %d column reads, %d differ from the ground read whole; %d building grounds held, %d differ" % [w.planet, kind, v[0], v[1], v[2], v[3]])
+			if want:
+				ok(int(v[1]) == 0 and int(v[3]) == 0, "planet %d: a %s forgets what it reaches: every memo read round it is the ground read whole (%d and %d differ)" % [w.planet, kind, v[1], v[3]])
+			anyBad = anyBad or int(v[1]) > 0 or int(v[3]) > 0
+	var a: Array = _lone(false)
+	var b: Array = _lone(true)
+	var first: int = -1
+	for t in range(TWIN_TICKS):
+		if a[t] != b[t]:
+			first = t
+			break
+	print("  the walls on (%s), heaps laid by the fighters: a lone state against itself with its memos laid whole every tick, first tick apart %d" % [str(a[TWIN_TICKS]), first])
+	if want:
+		ok(bool(a[TWIN_TICKS]) and first < 0, "the walls on, heaps by the fighters: a state stepped alone gives the hash of its memos laid whole every tick, on every tick (first apart at %d)" % first)
+	else:
+		ok(anyBad, "the kinds rows see a record that reaches nothing past its point")
+		ok(first >= 0, "the lone row sees it (first apart at %d)" % first)
+
 func _init() -> void:
 	WorldClimate.useGen(3)
 	if OS.get_cmdline_user_args().has("--negative-control-ceil"):
@@ -265,6 +379,9 @@ func _init() -> void:
 		SimField.blindStore = false
 		print("negative: a kept ground read without the store's delta: %d of %d reads differ" % [r.bad, r.n])
 		ok(r.bad > 0, "the comparison sees the store's delta left out")
+		SimField.reachBlind = 1
+		_reachRows(false)
+		SimField.reachBlind = 0
 		print("FIELDSTATIC negative control: %d check(s) failed" % fails)
 		quit(1 if fails > 0 else 0)
 		return
@@ -273,6 +390,7 @@ func _init() -> void:
 			_oldOpening(func(): _world(w))
 		else:
 			_world(w)
+	_reachRows(true)
 	var cf: Array = _oldOpening(_ceilFlat)
 	print("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])
 	ok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])

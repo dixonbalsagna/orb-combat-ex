@@ -1,0 +1,28 @@
+#!/bin/sh
+# mkgates_f.sh <D>: the field-store-reach gate record (Simulation, 2026-12-21).
+D="$1"; O="$D/out"; cd "$D" || exit 1
+echo "field-store-reach (docs/sim/pending/field-store-reach), 2026-12-21: SimField's memo forgets every kind of store record by the store's own reach."
+echo "Trees: x = 418dc282 + Netcode's walls-trial + wall-contact parks + its twin probe (zz_rb.gd, docs/net/runs/af27d5cf/walls/walls-twin-probe.mjs.txt) + a scratch trace (scripts/trace_edit.py.txt);"
+echo "f = 5e86c6b3 + the fix (scripts/fix_edit.py.txt) + the first draft of the rows; fo = f in Orb's full state; m2, mo2 = 5e86c6b3 and it in Orb's state; fn = f + Netcode's two parks;"
+echo "g = e6978a402 + the fix + the rows as parked (scripts/chk_edit.py.txt); go = g in Orb's state; g0 = e6978a402 + the rows only (no fix: the rows must fail)."
+echo "Every Godot run through tools/godot-run.sh --headless (gate.mjs), a fresh run-data folder, below-normal priority, one at a time per lane."
+echo
+echo "== The diagnosis (Netcode's repro, --setup=walls --seeds=2 --ticks=330 --profiles=lan)"
+echo "alone: $(grep -h '^ZZ peer' "$D/tw0.txt" | cut -c1-120)"
+echo "RIVAL at tick 269 (y as float64 hex): alone $(grep '^ZT 269' "$D/tw0.txt" | cut -d' ' -f4), with a twin $(grep '^ZT 269' "$D/tw1.txt" | cut -d' ' -f4) (344.308352225637 and 345.315402052129); no wall contact from tick 263 to 270: he comes down from a flight onto the ground"
+for k in 1 2 3; do echo "alone, the memos laid whole before every tick (ZZ_FRESH=$k: 1 the ground and the store, 2 the store, 3 only the building grounds): RIVAL y at 269 $(grep '^ZT 269' "$D/fr$k.txt" | cut -d' ' -f4)"; done
+echo "alone with the fix: RIVAL y at 269 $(grep '^ZT 269' "$D/fix0.txt" | cut -d' ' -f4); $(grep -h '^  ok   lan' "$D/fix0.txt" | cut -c1-60); the one FAIL left is the trace's own leak (it holds the state)"
+echo
+echo "== field_static_check as parked (g: the fix; go: Orb's state; g0: no fix; the negative control)"
+for t in g_fs go_fs g0_fs g_fs_neg g_fs_negc; do echo "-- $t"; grep "^  planet\|the walls on\|FIELDSTATIC\|^negative\|^ok\|^FAIL" "$O/$t.txt"; done
+echo
+echo "== The rest: with the fix every gameplay hash is main's"
+for pr in "m2_tr f_tr" "mo2_tr fo_tr"; do set -- $pr; grep "^TRACE " "$O/$1.txt" > a.cmp; grep "^TRACE " "$O/$2.txt" > b.cmp; echo "hash trace $1 vs $2: $(wc -l < a.cmp) and $(wc -l < b.cmp) lines, $(diff a.cmp b.cmp | grep -c '^<') differ"; done
+echo "parity (f, 5e86c6b3): $(grep -c '^ok ' "$O/f_p2.txt") ok; $(grep -h 'golden check passed' "$O/f_p2.txt")"
+echo "parity (g, e6978a402): $(grep -c '^ok ' "$O/g_par.txt") ok; $(grep -h 'golden check passed' "$O/g_par.txt")"
+for t in fn_rbw fn_rbw_neg fn_rbt f_rbt f_rbp f_rba fo_rbp fo_rbp_neg; do echo "rollback $t: $(grep -h 'hash comparisons\|negative control\|^PASS' "$O/$t.txt" | tail -1 | cut -c1-140)"; done
+echo
+echo "== Every run (exit, FAIL lines, script errors). A --negative-control row passes (exit 0) by catching its planted fault. f_g10, f_g11 are meet_check, which CI's list has and f (5e86c6b3, before projectiles landed) hasn't: g_mc runs it on g. f's own field_static_check rows (f_fs, f0_fs, f_fs_neg, fo_fs) are the first draft's (its lone-against-twin row missed the fault, so f_fs_neg failed), superseded. g_fs, g0_fs, go_fs and g_fs_neg ran three times as the rows were reworked (lanes lH, then lH2, then lH3 and lH3r with planet 7 added); the parked rows are lH3's, shown in full above."
+for l in lF lF2 lG1 lG1b lG2 lG2b lHc lHb lG3 lH lHr lH3 lH3r; do [ -f "$l.log" ] || continue; echo "-- $l"; grep "exit" "$l.log" | while read -r r; do n=${r%%:*}; echo "$r | $(grep -h " $n " lF.txt lG1.txt lG2.txt lG3.txt lH.txt lH2.txt 2>/dev/null | head -1 | cut -d' ' -f3- | cut -c1-110)"; done; done
+echo
+echo "-- the CI data and sim jobs on f6c64938 with the patch: $(grep 'ci-local:' hdj.log)"

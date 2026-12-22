@@ -91,6 +91,7 @@ static var blindStore: bool = false         # tests only: a kept ground read wit
 static var kept: int = 0                    # tests only: reads that found a kept ground
 static var ceilFlatOff: bool = false        # tests only: planetCeilAt bounds a levelled floor as it did before (field_static_check --negative-control-ceil)
 static var clearSkip: bool = false          # tests only: a record joining the store forgets no building's ground (the building rows' negative control)
+static var reachBlind: int = 0              # tests only: 1, a record joining the store reaches nothing past its own point (field_static_check's negative control)
 
 
 static func data() -> Dictionary:
@@ -384,20 +385,27 @@ static func storeGrew(S: SimState, h0: int, o: int) -> void:
 			_clearBuildings(S, o, kind)
 
 
-## How far from its point (or its segment) a record's height reaches, in chord units, as heightDelta tests it.
+## How far from its point (or its segment) a record's height reaches, in chord units, as heightDelta tests it: the store's own reach by kind
+## (WorldStore's near lists: a crater or a merged mark REACH_R radii, a scorch or a heap its radius, a trench or a beam scar its lip's outer
+## edge). Until 2026-12-21 a heap, a merged mark and a scar read a trench's field and a trench stopped at its half width, so with one state
+## stepped alone a heap's cone kept the columns under it as they were (Netcode's walls trial: the walls only brought a fighter down on one).
 static func _reachOf(S: SimState, o: int, kind: int) -> float:
-	if kind == WorldStore.KIND_CRATER:
+	if reachBlind == 1:
+		return 0.0
+	if kind == WorldStore.KIND_CRATER or kind == WorldStore.KIND_MERGE:
 		return S.store[o + 4] * WorldStore.REACH_R
-	if kind == WorldStore.KIND_SCORCH:
+	if kind == WorldStore.KIND_SCORCH or kind == WorldStore.KIND_HEAP:
 		return S.store[o + 4]
-	return S.store[o + 8]   # a trench's half width
+	if kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:
+		return 1.6 * S.store[o + 8]   # the lip's outer edge (WorldStore._lip)
+	return 0.0   # a crack adds no height
 
 
 ## Forget the columns a record can reach. A point at chord distance d from another has both its arc along the line and its depth at most 2R asin(d / 2R), under 1.05 d while d is
 ## under R; past that, or for a segment too long to read as straight on the strip, everything goes.
 static func _clearColumns(S: SimState, o: int, kind: int) -> void:
 	var reach: float = _reachOf(S, o, kind)
-	var seg: bool = kind == WorldStore.KIND_TRENCH
+	var seg: bool = kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR
 	var len: float = 0.0
 	if seg:
 		var ex: float = S.store[o + 4] - S.store[o + 1]
@@ -449,7 +457,7 @@ static func _clearBuildings(S: SimState, o: int, kind: int) -> void:
 	var ey: float = 0.0
 	var ez: float = 0.0
 	var e2: float = 0.0
-	if kind == WorldStore.KIND_TRENCH:
+	if kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:
 		ex = S.store[o + 4] - ax
 		ey = S.store[o + 5] - ay
 		ez = S.store[o + 6] - az

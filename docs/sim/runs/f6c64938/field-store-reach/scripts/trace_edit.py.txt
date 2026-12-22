@@ -1,0 +1,29 @@
+"""trace_edit.py <tree>: scratch tracing for the walls' lone-vs-twin bug (never for the repo)."""
+import sys
+t = sys.argv[1]
+p = t + "/zz_rb.gd"
+s = open(p, encoding="utf-8", newline="").read()
+rec = "\tvar rec := SimReplay.recorder(S, seed, NetLan.AI2 if inFights else {\"p1\": false, \"p2\": false}, setup)\n"
+assert s.count(rec) == 1
+s = s.replace(rec, rec + "\tSimFighter.traceS = S\n")
+step = "\t\trec.step(ins)\n"
+assert s.count(step) == 1
+s = s.replace(step, step + "\t\tif S.fighters.size() > 1:\n\t\t\tvar g = S.fighters[1]\n\t\t\tprint(\"ZT %d %s %s %s %s %s\" % [t, SimFighter._hx(g.x), SimFighter._hx(g.y), SimFighter._hx(g.vx), SimFighter._hx(g.vy), g.state])\n")
+open(p, "w", encoding="utf-8", newline="").write(s)
+p = t + "/sim/core/fighter.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = "static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:\n"
+assert s.count(a) == 1
+s = s.replace(a, "static var traceS = null\nstatic func _hx(v: float) -> String:\n\treturn PackedFloat64Array([v]).to_byte_array().hex_encode()\n\n\n"
+    "static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:\n"
+    "\tvar _tr: bool = traceS != null and is_same(S, traceS)\n"
+    "\tif _tr:\n\t\tprint(\"ZC in t%d f%d x0 %s y0 %s x %s y %s vx %s vy %s z %s\" % [S.tick, S.fighters.find(f), _hx(x0), _hx(y0), _hx(f.x), _hx(f.y), _hx(f.vx), _hx(f.vy), _hx(f.z)])\n"
+    "\tvar _r: bool = _contactLine(S, f, x0, y0, _tr)\n"
+    "\tif _tr:\n\t\tprint(\"ZC out t%d f%d x %s y %s vx %s vy %s moved %s\" % [S.tick, S.fighters.find(f), _hx(f.x), _hx(f.y), _hx(f.vx), _hx(f.vy), _r])\n"
+    "\treturn _r\n\n\n"
+    "static func _contactLine(S: SimState, f, x0: float, y0: float, _tr: bool) -> bool:\n")
+b = "\t\tvar h: Dictionary = WorldStructures.sweep(S, list, px, py, z, tx, ty, z, rx, ry, rz, skip)   # the sweep's point is his feet, as f.y is\n"
+assert s.count(b) == 1
+s = s.replace(b, b + "\t\tif _tr:\n\t\t\tprint(\"ZC   pass %d list %s hit %s\" % [pass_, str(list), str(h)])\n\t\t\tfor bi in list:\n\t\t\t\tvar bb = S.buildings[bi]\n\t\t\t\tprint(\"ZC     b%d alive %s x %s z %s w %s d %s base %s curH %s fa %s %s fb %s %s\" % [bi, bb.alive, _hx(bb.x), _hx(bb.z), _hx(bb.w), _hx(bb.d), _hx(WorldStructures.baseY(S, bb)), _hx(WorldStructures.curH(bb)), _hx(bb.fax), _hx(bb.faz), _hx(bb.fbx), _hx(bb.fbz)])\n")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("traced")

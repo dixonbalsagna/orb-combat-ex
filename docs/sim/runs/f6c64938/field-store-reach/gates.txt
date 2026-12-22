@@ -1,0 +1,219 @@
+field-store-reach (docs/sim/pending/field-store-reach), 2026-12-21: SimField's memo forgets every kind of store record by the store's own reach.
+Trees: x = 418dc282 + Netcode's walls-trial + wall-contact parks + its twin probe (zz_rb.gd, docs/net/runs/af27d5cf/walls/walls-twin-probe.mjs.txt) + a scratch trace (scripts/trace_edit.py.txt);
+f = 5e86c6b3 + the fix (scripts/fix_edit.py.txt) + the first draft of the rows; fo = f in Orb's full state; m2, mo2 = 5e86c6b3 and it in Orb's state; fn = f + Netcode's two parks;
+g = e6978a402 + the fix + the rows as parked (scripts/chk_edit.py.txt); go = g in Orb's state; g0 = e6978a402 + the rows only (no fix: the rows must fail).
+Every Godot run through tools/godot-run.sh --headless (gate.mjs), a fresh run-data folder, below-normal priority, one at a time per lane.
+
+== The diagnosis (Netcode's repro, --setup=walls --seeds=2 --ticks=330 --profiles=lan)
+alone: ZZ peer 0 vs the straight run at tick 270: 1 value(s) differ, of 12696: [1707] 344.308352225637 -> 345.315402052129
+RIVAL at tick 269 (y as float64 hex): alone 284cbe02ef847540, with a twin c9af05e30b957540 (344.308352225637 and 345.315402052129); no wall contact from tick 263 to 270: he comes down from a flight onto the ground
+alone, the memos laid whole before every tick (ZZ_FRESH=1: 1 the ground and the store, 2 the store, 3 only the building grounds): RIVAL y at 269 c9af05e30b957540
+alone, the memos laid whole before every tick (ZZ_FRESH=2: 1 the ground and the store, 2 the store, 3 only the building grounds): RIVAL y at 269 c9af05e30b957540
+alone, the memos laid whole before every tick (ZZ_FRESH=3: 1 the ground and the store, 2 the store, 3 only the building grounds): RIVAL y at 269 284cbe02ef847540
+alone with the fix: RIVAL y at 269 c9af05e30b957540;   ok   lan     delay 2  hashes    22  outs   660  rollbacks ; the one FAIL left is the trace's own leak (it holds the state)
+
+== field_static_check as parked (g: the fix; go: Orb's state; g0: no fix; the negative control)
+-- g_fs
+  planet 12, crater: 200 column reads, 0 differ from the ground read whole; 45 building grounds held, 0 differ
+  planet 12, merge: 200 column reads, 0 differ from the ground read whole; 77 building grounds held, 0 differ
+  planet 12, scorch: 200 column reads, 0 differ from the ground read whole; 98 building grounds held, 0 differ
+  planet 12, heap: 200 column reads, 0 differ from the ground read whole; 178 building grounds held, 0 differ
+  planet 12, trench: 200 column reads, 0 differ from the ground read whole; 214 building grounds held, 0 differ
+  planet 12, scar: 200 column reads, 0 differ from the ground read whole; 226 building grounds held, 0 differ
+  planet 7, crater: 200 column reads, 0 differ from the ground read whole; 31 building grounds held, 0 differ
+  planet 7, merge: 200 column reads, 0 differ from the ground read whole; 67 building grounds held, 0 differ
+  planet 7, scorch: 200 column reads, 0 differ from the ground read whole; 115 building grounds held, 0 differ
+  planet 7, heap: 200 column reads, 0 differ from the ground read whole; 137 building grounds held, 0 differ
+  planet 7, trench: 200 column reads, 0 differ from the ground read whole; 188 building grounds held, 0 differ
+  planet 7, scar: 200 column reads, 0 differ from the ground read whole; 283 building grounds held, 0 differ
+  the walls on (true), heaps laid by the fighters: a lone state against itself with its memos laid whole every tick, first tick apart -1
+FIELDSTATIC: 0 check(s) failed
+-- go_fs
+  planet 12, crater: 200 column reads, 0 differ from the ground read whole; 45 building grounds held, 0 differ
+  planet 12, merge: 200 column reads, 0 differ from the ground read whole; 77 building grounds held, 0 differ
+  planet 12, scorch: 200 column reads, 0 differ from the ground read whole; 98 building grounds held, 0 differ
+  planet 12, heap: 200 column reads, 0 differ from the ground read whole; 178 building grounds held, 0 differ
+  planet 12, trench: 200 column reads, 0 differ from the ground read whole; 214 building grounds held, 0 differ
+  planet 12, scar: 200 column reads, 0 differ from the ground read whole; 226 building grounds held, 0 differ
+  planet 7, crater: 200 column reads, 0 differ from the ground read whole; 35 building grounds held, 0 differ
+  planet 7, merge: 200 column reads, 0 differ from the ground read whole; 68 building grounds held, 0 differ
+  planet 7, scorch: 200 column reads, 0 differ from the ground read whole; 117 building grounds held, 0 differ
+  planet 7, heap: 200 column reads, 0 differ from the ground read whole; 138 building grounds held, 0 differ
+  planet 7, trench: 200 column reads, 0 differ from the ground read whole; 188 building grounds held, 0 differ
+  planet 7, scar: 200 column reads, 0 differ from the ground read whole; 284 building grounds held, 0 differ
+  the walls on (true), heaps laid by the fighters: a lone state against itself with its memos laid whole every tick, first tick apart -1
+FIELDSTATIC: 0 check(s) failed
+-- g0_fs
+  planet 12, crater: 200 column reads, 0 differ from the ground read whole; 45 building grounds held, 0 differ
+  planet 12, merge: 200 column reads, 9 differ from the ground read whole; 77 building grounds held, 0 differ
+FAIL  planet 12: a merge forgets what it reaches: every memo read round it is the ground read whole (9 and 0 differ)
+  planet 12, scorch: 200 column reads, 0 differ from the ground read whole; 98 building grounds held, 0 differ
+  planet 12, heap: 200 column reads, 10 differ from the ground read whole; 178 building grounds held, 0 differ
+FAIL  planet 12: a heap forgets what it reaches: every memo read round it is the ground read whole (10 and 0 differ)
+  planet 12, trench: 200 column reads, 0 differ from the ground read whole; 214 building grounds held, 0 differ
+  planet 12, scar: 200 column reads, 6 differ from the ground read whole; 226 building grounds held, 0 differ
+FAIL  planet 12: a scar forgets what it reaches: every memo read round it is the ground read whole (6 and 0 differ)
+  planet 7, crater: 200 column reads, 0 differ from the ground read whole; 31 building grounds held, 0 differ
+  planet 7, merge: 200 column reads, 9 differ from the ground read whole; 67 building grounds held, 0 differ
+FAIL  planet 7: a merge forgets what it reaches: every memo read round it is the ground read whole (9 and 0 differ)
+  planet 7, scorch: 200 column reads, 0 differ from the ground read whole; 115 building grounds held, 0 differ
+  planet 7, heap: 200 column reads, 10 differ from the ground read whole; 137 building grounds held, 0 differ
+FAIL  planet 7: a heap forgets what it reaches: every memo read round it is the ground read whole (10 and 0 differ)
+  planet 7, trench: 200 column reads, 0 differ from the ground read whole; 188 building grounds held, 0 differ
+  planet 7, scar: 200 column reads, 6 differ from the ground read whole; 283 building grounds held, 0 differ
+FAIL  planet 7: a scar forgets what it reaches: every memo read round it is the ground read whole (6 and 0 differ)
+  the walls on (true), heaps laid by the fighters: a lone state against itself with its memos laid whole every tick, first tick apart 65
+FAIL  the walls on, heaps by the fighters: a state stepped alone gives the hash of its memos laid whole every tick, on every tick (first apart at 65)
+FIELDSTATIC: 7 check(s) failed
+-- g_fs_neg
+negative: a kept ground read without the store's delta: 2183 of 21150 reads differ
+  planet 12, crater: 200 column reads, 15 differ from the ground read whole; 45 building grounds held, 0 differ
+  planet 12, merge: 200 column reads, 15 differ from the ground read whole; 77 building grounds held, 0 differ
+  planet 12, scorch: 200 column reads, 4 differ from the ground read whole; 98 building grounds held, 0 differ
+  planet 12, heap: 200 column reads, 16 differ from the ground read whole; 178 building grounds held, 0 differ
+  planet 12, trench: 200 column reads, 2 differ from the ground read whole; 214 building grounds held, 0 differ
+  planet 12, scar: 200 column reads, 2 differ from the ground read whole; 226 building grounds held, 0 differ
+  planet 7, crater: 200 column reads, 15 differ from the ground read whole; 31 building grounds held, 0 differ
+  planet 7, merge: 200 column reads, 15 differ from the ground read whole; 67 building grounds held, 0 differ
+  planet 7, scorch: 200 column reads, 4 differ from the ground read whole; 115 building grounds held, 0 differ
+  planet 7, heap: 200 column reads, 16 differ from the ground read whole; 137 building grounds held, 0 differ
+  planet 7, trench: 200 column reads, 0 differ from the ground read whole; 188 building grounds held, 0 differ
+  planet 7, scar: 200 column reads, 0 differ from the ground read whole; 283 building grounds held, 0 differ
+  the walls on (true), heaps laid by the fighters: a lone state against itself with its memos laid whole every tick, first tick apart 65
+FIELDSTATIC negative control: 0 check(s) failed
+-- g_fs_negc
+negative: a levelled floor bounded as before: 1 of 114 stretches read above the table, by up to 77.5
+FIELDSTATIC negative control (ceiling): 0 check(s) failed
+
+== The rest: with the fix every gameplay hash is main's
+hash trace m2_tr vs f_tr: 300 and 300 lines, 0 differ
+hash trace mo2_tr vs fo_tr: 300 and 300 lines, 0 differ
+parity (f, 5e86c6b3): 90 ok; golden check passed
+parity (g, e6978a402): 90 ok; golden check passed
+rollback fn_rbw: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback fn_rbw_neg: PASS  negative control: 8 break(s) caught, 0 missed
+rollback fn_rbt: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback f_rbt: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback f_rbp: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback f_rba: PASS  3 AI sessions, 0 reached a KO, 1 also matched the AI's own straight run, 3600 confirmed-tick digest and 60 SimHash comparisons (every 
+rollback fo_rbp: PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
+rollback fo_rbp_neg: PASS  negative control: 8 break(s) caught, 0 missed
+
+== Every run (exit, FAIL lines, script errors). A --negative-control row passes (exit 0) by catching its planted fault. f_g10, f_g11 are meet_check, which CI's list has and f (5e86c6b3, before projectiles landed) hasn't: g_mc runs it on g. f's own field_static_check rows (f_fs, f0_fs, f_fs_neg, fo_fs) are the first draft's (its lone-against-twin row missed the fault, so f_fs_neg failed), superseded. g_fs, g0_fs, go_fs and g_fs_neg ran three times as the rows were reworked (lanes lH, then lH2, then lH3 and lH3r with planet 7 added); the parked rows are lH3's, shown in full above.
+-- lF
+f_imp: exit 0 in 24 s | 
+f_fs: exit 0 in 299 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+f0_imp: exit 0 in 23 s | 
+f0_fs: exit 1 in 309 s; FAIL 5; script errors 0 | sim/core/tools/field_static_check.gd
+-- lF2
+f_fs: exit 0 in 301 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+f0_fs: exit 1 in 305 s; FAIL 5; script errors 0 | sim/core/tools/field_static_check.gd
+f_fs_neg: exit 1 in 123 s; FAIL 1; script errors 0 | sim/core/tools/field_static_check.gd --negative-control
+-- lG1
+m2_imp: exit 0 in 16 s | import
+-- lG1b
+m2_tr: exit 0 in 58 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+f_tr: exit 0 in 56 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+f_p1: exit 0 in 2 s; FAIL 0; script errors 0 | tools/userdata/userdata_check.gd 
+f_p2: exit 0 in 941 s; FAIL 0; script errors 0 | sim/core/tools/parity.gd 
+f_p3: exit 0 in 10 s; FAIL 0; script errors 0 | sim/core/tools/load_split.gd 
+f_p4: exit 0 in 8 s; FAIL 3; script errors 0 | sim/core/tools/load_split.gd --negative-control
+f_p5: exit 0 in 40 s; FAIL 0; script errors 0 | sim/core/tools/places_check.gd 
+f_p6: exit 0 in 81 s; FAIL 0; script errors 0 | sim/core/tools/rings_check.gd 
+f_p7: exit 0 in 46 s; FAIL 4; script errors 0 | sim/core/tools/rings_check.gd --negative-control
+f_s1: exit 0 in 272 s; FAIL 0; script errors 0 | sim/core/tools/two_states_check.gd 
+f_s2: exit 0 in 438 s; FAIL 0; script errors 0 | sim/core/tools/two_states_check.gd --negative-control
+f_s3: exit 0 in 3 s; FAIL 0; script errors 0 | sim/core/tools/lerp_check.gd 
+f_s4: exit 0 in 4 s; FAIL 0; script errors 0 | sim/core/tools/lerp_check.gd --negative-control
+f_s5: exit 0 in 199 s; FAIL 0; script errors 0 | sim/core/tools/cross_check.gd 
+f_s6: exit 0 in 10 s; FAIL 8; script errors 0 | sim/core/tools/cross_check.gd --negative-control
+f_s9: exit 0 in 28 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control-ceil
+f_xp: exit 0 in 116 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+f_xp_neg: exit 0 in 151 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd --negative-control
+f_hr: exit 0 in 21 s; FAIL 0; script errors 0 | sim/world/tools/heap_records_check.gd
+f_jc: exit 0 in 142 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd
+-- lG2
+mo2_imp: exit 0 in 17 s | import
+fo_imp: exit 0 in 19 s | import
+-- lG2b
+mo2_tr: exit 0 in 63 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+fo_tr: exit 0 in 63 s; FAIL 0; script errors 0 | sim/core/tools/hash_trace.gd
+fo_fs: exit 0 in 309 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+fo_rbp: exit 0 in 81 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+fo_rbp_neg: exit 0 in 116 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negativ
+fo_xp: exit 0 in 121 s; FAIL 0; script errors 0 | sim/core/tools/replay_xproc_check.gd
+fo_b1: exit 0 in 630 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd 
+fo_b2: exit 0 in 153 s; FAIL 0; script errors 0 | sim/core/tools/fall_flight_check.gd --negative-control
+fo_b3: exit 0 in 42 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd 
+fo_b4: exit 0 in 18 s; FAIL 0; script errors 0 | sim/core/tools/horde_build_check.gd --negative-control
+fo_b5: exit 0 in 33 s; FAIL 0; script errors 0 | sim/core/tools/horde_body_check.gd 
+fo_b6: exit 0 in 256 s; FAIL 0; script errors 0 | sim/world/tools/roof_send_check.gd 
+fo_b7: exit 0 in 101 s; FAIL 0; script errors 0 | sim/world/tools/pack_land_check.gd 
+fo_b8: exit 0 in 101 s; FAIL 0; script errors 0 | audio/tools/host_check.gd 
+fo_b9: exit 0 in 27 s; FAIL 0; script errors 0 | audio/tools/beam_sound_check.gd 
+fo_b10: exit 0 in 19 s; FAIL 0; script errors 0 | audio/tools/brawl_check.gd 
+fo_b11: exit 0 in 19 s; FAIL 0; script errors 0 | audio/tools/carry_check.gd 
+fo_b12: exit 0 in 34 s; FAIL 0; script errors 0 | audio/tools/moments_check.gd 
+fo_b13: exit 0 in 17 s; FAIL 0; script errors 0 | audio/tools/tug_check.gd 
+fo_b14: exit 0 in 105 s; FAIL 0; script errors 0 | audio/tools/snap_check.gd 
+fo_c1: exit 0 in 42 s; FAIL 0; script errors 0 | audio/tools/coop_check.gd 
+fo_c2: exit 0 in 96 s; FAIL 0; script errors 0 | render/camera/tests/target_frame_check.gd 
+fo_c3: exit 0 in 103 s; FAIL 0; script errors 0 | ui/tools/difficulty_check.gd 
+fo_c4: exit 0 in 77 s; FAIL 0; script errors 0 | ui/tools/frame_cost_check.gd 
+fo_c5: exit 0 in 144 s; FAIL 0; script errors 0 | sim/core/tools/juggle_check.gd 
+fo_d1: exit 0 in 1122 s; FAIL 0; script errors 0 | sim/director/tools/grab_charge_check.gd --ci --trial
+fo_f1: exit 0 in 801 s; FAIL 0; script errors 0 | render/camera/tests/pile_calm_check.gd 
+fo_f2: exit 0 in 484 s; FAIL 0; script errors 0 | render/tools/determinism.gd 
+fo_ha: exit 0 in 387 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t1,t2,t3,t5,t6,t7,t8,t9,t10,t11,t12,t13
+-- lHc
+fo_hc: exit 0 in 965 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t23,t24,t25,t26,t27,t28,t29,t30,t31,t32,t33,t34,t35,t36,t37,t
+-- lHb
+fo_hb: exit 0 in 540 s; FAIL 0; script errors 0 | sim/director/tools/horde_check.gd --trial --only=t14,t15,t16,t17,t18,t19,t20,t21,t22
+-- lG3
+fn_imp: exit 0 in 24 s | import
+fn_rbw: exit 0 in 56 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=walls --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+fn_rbw_neg: exit 0 in 75 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=walls --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative
+fn_rbt: exit 0 in 53 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+f_rbt: exit 0 in 53 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+f_rbp: exit 0 in 80 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120
+f_rba: exit 0 in 81 s; FAIL 0; script errors 0 | net/tools/rollback_check.gd --ai --seeds=1 --ticks=600 --profiles=lan,p120,far
+f_ds: exit 0 in 120 s; FAIL 0; script errors 0 | net/tools/desync_check.gd --setup=trial --seeds=auto --ticks=720 --profiles=lan
+f_g1: exit 0 in 283 s; FAIL 0; script errors 0 | sim/core/tools/power_check.gd 
+f_g2: exit 0 in 128 s; FAIL 25; script errors 0 | sim/core/tools/power_check.gd --negative-control
+f_g3: exit 0 in 34 s; FAIL 0; script errors 0 | sim/director/tools/press_decides_check.gd 
+f_g4: exit 0 in 81 s; FAIL 0; script errors 0 | sim/core/tools/rec_check.gd 
+f_g5: exit 0 in 15 s; FAIL 0; script errors 0 | sim/core/tools/rec_check.gd --negative-control
+f_g6: exit 0 in 49 s; FAIL 0; script errors 0 | sim/core/tools/fights_check.gd --ci
+f_g7: exit 0 in 11 s; FAIL 0; script errors 0 | sim/core/tools/fights_check.gd --negative-control
+f_g8: exit 0 in 17 s; FAIL 0; script errors 0 | sim/core/tools/walls_check.gd 
+f_g9: exit 0 in 16 s; FAIL 4; script errors 0 | sim/core/tools/walls_check.gd --negative-control
+f_g10: exit 1 in 2 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd 
+f_g11: exit 1 in 3 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd --negative-control
+f_g12: exit 0 in 35 s; FAIL 0; script errors 0 | render/tools/match_recorder_check.gd 
+f_g13: exit 0 in 74 s; FAIL 0; script errors 0 | sim/director/tools/match_end_check.gd 
+f_g14: exit 0 in 25 s; FAIL 0; script errors 0 | sim/director/tools/stray_beam_check.gd 
+f_g15: exit 0 in 17 s; FAIL 0; script errors 0 | sim/director/tools/aim_throw_check.gd 
+f_g16: exit 0 in 122 s; FAIL 0; script errors 0 | sim/director/tools/launch_cone_check.gd 
+f_g17: exit 0 in 32 s; FAIL 0; script errors 0 | sim/core/tools/launch_tier_check.gd 
+f_g18: exit 0 in 24 s; FAIL 0; script errors 0 | sim/core/tools/launch_tier_check.gd --negative-control
+-- lH
+g_imp: exit 0 in 15 s | import
+g0_imp: exit 0 in 25 s | import
+go_imp: exit 0 in 15 s | import
+g_fs: exit 0 in 294 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+g0_fs: exit 1 in 295 s; FAIL 6; script errors 0 | sim/core/tools/field_static_check.gd
+g_fs_neg: exit 0 in 118 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control
+g_fs_negc: exit 0 in 28 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control-ceil
+go_fs: exit 0 in 301 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+-- lHr
+g_par: exit 0 in 933 s; FAIL 0; script errors 0 | sim/core/tools/parity.gd
+g_wc: exit 0 in 18 s; FAIL 0; script errors 0 | sim/core/tools/walls_check.gd
+g_mc: exit 0 in 22 s; FAIL 0; script errors 0 | sim/core/tools/meet_check.gd
+-- lH3
+g_fs: exit 0 in 304 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+g0_fs: exit 1 in 301 s; FAIL 7; script errors 0 | sim/core/tools/field_static_check.gd
+-- lH3r
+g_fs_neg: exit 0 in 124 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd --negative-control
+go_fs: exit 0 in 315 s; FAIL 0; script errors 0 | sim/core/tools/field_static_check.gd
+
+-- the CI data and sim jobs on f6c64938 with the patch: ci-local: 46/46 steps ok in 82 s (0 skipped: they need Godot, a browser, the network or a variable)

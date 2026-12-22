@@ -1,0 +1,34 @@
+"""fix_edit.py <tree>: SimField's store memo forgets what a new record reaches by the store's own reach for every kind (WorldStore._near's),
+and a beam scar is a segment as a trench is. Simulation, 2026-12-21."""
+import sys
+p = sys.argv[1] + "/sim/core/field.gd"
+s = open(p, encoding="utf-8", newline="").read()
+a = ('## How far from its point (or its segment) a record\'s height reaches, in chord units, as heightDelta tests it.\n'
+     'static func _reachOf(S: SimState, o: int, kind: int) -> float:\n'
+     '\tif kind == WorldStore.KIND_CRATER:\n'
+     '\t\treturn S.store[o + 4] * WorldStore.REACH_R\n'
+     '\tif kind == WorldStore.KIND_SCORCH:\n'
+     '\t\treturn S.store[o + 4]\n'
+     '\treturn S.store[o + 8]   # a trench\'s half width\n')
+b = ('## How far from its point (or its segment) a record\'s height reaches, in chord units, as heightDelta tests it: the store\'s own reach by kind\n'
+     '## (WorldStore\'s near lists: a crater or a merged mark REACH_R radii, a scorch or a heap its radius, a trench or a beam scar its lip\'s outer\n'
+     '## edge). Until 2026-12-21 a heap, a merged mark and a scar read a trench\'s field and a trench stopped at its half width, so with one state\n'
+     '## stepped alone a heap\'s cone kept the columns under it as they were (Netcode\'s walls trial: the walls only brought a fighter down on one).\n'
+     'static func _reachOf(S: SimState, o: int, kind: int) -> float:\n'
+     '\tif kind == WorldStore.KIND_CRATER or kind == WorldStore.KIND_MERGE:\n'
+     '\t\treturn S.store[o + 4] * WorldStore.REACH_R\n'
+     '\tif kind == WorldStore.KIND_SCORCH or kind == WorldStore.KIND_HEAP:\n'
+     '\t\treturn S.store[o + 4]\n'
+     '\tif kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:\n'
+     '\t\treturn 1.6 * S.store[o + 8]   # the lip\'s outer edge (WorldStore._lip)\n'
+     '\treturn 0.0   # a crack adds no height\n')
+assert s.count(a) == 1, "reachOf"
+s = s.replace(a, b)
+a2 = "\tvar seg: bool = kind == WorldStore.KIND_TRENCH\n"
+assert s.count(a2) == 1, "seg"
+s = s.replace(a2, "\tvar seg: bool = kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR\n")
+a3 = "\tif kind == WorldStore.KIND_TRENCH:\n\t\tex = S.store[o + 4] - ax\n"
+assert s.count(a3) == 1, "bseg"
+s = s.replace(a3, "\tif kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:\n\t\tex = S.store[o + 4] - ax\n")
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("fixed", p)
