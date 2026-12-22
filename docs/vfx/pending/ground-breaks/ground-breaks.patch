@@ -1,0 +1,936 @@
+diff --git a/render/vfx/ground_pieces.gd b/render/vfx/ground_pieces.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/ground_pieces.gd
+@@ -0,0 +1,167 @@
++class_name VfxGroundPieces
++extends RefCounted
++## The one seeded list (docs/vfx/ground-breaks.md): what a crater throws, and what then lies there. Pure: a list is a function of a seed, the ground class, the tier, the crater's radius and the quality level, and a
++## pose is a function of a piece and its age. Nothing here reads the sim, the camera or a clock, so the list is the same on every PC, after a rollback and when the fight comes back to the place, and the piece that
++## flies is the piece that lies there. A piece's place is in the crater's own frame: `along` across the view, `back` away from the camera (never negative: nothing is thrown toward it). Numbers: data/vfx/ground-breaks.json.
++
++const PATH := "res://data/vfx/ground-breaks.json"
++const BIG := 0
++const MID := 1
++const CHIP := 2
++const BOX := 0        # a slab or block: flat faces
++const CLOD := 1       # a rounded lump
++
++class Piece:
++	var rank: int = BIG
++	var shape: int = BOX
++	var from_along: float = 0.0
++	var from_back: float = 0.0
++	var along: float = 0.0       # where it comes to lie
++	var back: float = 0.0
++	var size := Vector3(100.0, 30.0, 80.0)
++	var rest := Basis.IDENTITY   # the pose it lies in
++	var axis := Vector3.FORWARD  # what it tumbles about
++	var turns: float = 0.0       # radians it turns through on the way
++	var delay: float = 0.0
++	var flight: float = 1.0
++	var apex: float = 200.0
++	var half_up: float = 15.0    # half its height as it lies (from `rest` and `size`), for seating it
++	var shade: float = 0.0       # -1 to 1: a small step in its tone
++
++static var _cfg: Dictionary = {}
++static var _loaded: bool = false
++
++
++static func cfg() -> Dictionary:
++	if not _loaded:
++		_loaded = true
++		if FileAccess.file_exists(PATH):
++			var v = JSON.parse_string(FileAccess.get_file_as_string(PATH))
++			if v is Dictionary:
++				_cfg = v
++	return _cfg
++
++
++static func on() -> bool:
++	return bool(cfg().get("enabled", false))
++
++
++static func class_of(cls: String) -> Dictionary:
++	var all: Dictionary = cfg().get("classes", {})
++	return all.get(cls, all.get("soil", {}))
++
++
++## The tier a crater of bowl radius r is drawn at (1 to 4): what is on screen is set by the hole's size.
++static func tier_of(r: float) -> int:
++	var t: int = 1
++	for edge in cfg().get("tier_r", []):
++		if r >= float(edge):
++			t += 1
++	return clampi(t, 1, 4)
++
++
++## How many pieces of each rank: [big, middle, chips]. share: the blow's share of a crater's; level: 0 full, 1 lighter, 2 lightest. Big pieces are the same at every level.
++static func counts(cls: String, tier: int, share: float, level: int) -> PackedInt32Array:
++	var t: Dictionary = cfg().tiers[clampi(tier, 1, 4) - 1]
++	var c: Dictionary = class_of(cls)
++	var q: Dictionary = cfg().levels[clampi(level, 0, 2)]
++	var has_big: bool = c.has("size") and float(c.size[1]) > 0.0
++	var big: int = int(round(float(t.big) * share)) if has_big else 0
++	var mid: int = int(round(float(t.mid) * share * float(q.mid))) if has_big else 0
++	var chip: int = int(round(float(t.chip) * share * float(q.chip)))
++	return PackedInt32Array([big, mid, chip])
++
++
++## The list. Each piece has its own stream from (seed, rank, index), so dropping chips or middle pieces on a lighter level changes no other piece.
++static func list(seed: int, cls: String, tier: int, r: float, share: float = 1.0, level: int = 0) -> Array:
++	var out: Array = []
++	if r <= 0.0 or cfg().is_empty():
++		return out
++	var n: PackedInt32Array = counts(cls, tier, share, level)
++	var c: Dictionary = class_of(cls)
++	var t: Dictionary = cfg().tiers[clampi(tier, 1, 4) - 1]
++	var bh: float = float(cfg().body)
++	var band: float = float(cfg().band)
++	var shape: int = CLOD if String(c.get("shape", "box")) == "clod" else BOX
++	var thick: float = float(c.get("thick", 0.5))
++	var size: Array = c.get("size", [0.0, 0.0])
++	var spin: Array = c.get("spin", [1.0, 2.0])
++	var tilt: float = float(c.get("tilt", 0.25))
++	var root: int = SimRng.deriveSeed(seed, "vfx.ground")
++	for rank in [BIG, MID, CHIP]:
++		for i in range(n[rank]):
++			var rd := SimRng.new((root ^ SimRng.imul(rank * 4099 + i + 1, 0x9E3779B1)) & SimRng.MASK)
++			var p := Piece.new()
++			p.rank = rank
++			p.shape = shape
++			var length: float
++			match rank:
++				BIG:
++					length = rd.range_(float(size[0]), float(size[1])) * bh * float(t.size)
++				MID:
++					length = rd.range_(float(size[0]), float(size[1])) * bh * float(t.size) * 0.34
++				_:
++					length = rd.range_(0.08, 0.16) * bh * float(t.size)
++			var wide: float = length * rd.range_(0.6, 0.9)
++			var up: float = maxf(length * thick * rd.range_(0.8, 1.2), 4.0)
++			p.size = Vector3(length, up, wide)
++			# Where from and where to: the same bearing, from inside the bowl to the ring at and past the rim. |sin| keeps it on the far side.
++			var a: float = rd.range_(0.0, TAU)
++			var far: float = r * (rd.range_(1.0, 1.7) if rank == BIG else rd.range_(1.05, 2.3))
++			var near: float = r * rd.range_(0.3, 0.8)
++			p.along = cos(a) * far
++			p.back = maxf(absf(sin(a)) * far, band + wide * 0.5)
++			p.from_along = cos(a) * near
++			p.from_back = maxf(absf(sin(a)) * near, band)
++			var yaw: float = rd.range_(0.0, TAU)
++			var lean: float = rd.range_(-tilt, tilt)
++			if rank == BIG and rd.next() < float(c.get("prop", 0.0)):
++				lean = rd.range_(0.5, 0.95) * (1.0 if cos(a) >= 0.0 else -1.0)   # propped, its high side toward the bowl
++			p.rest = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, rd.range_(-tilt, tilt) * 0.5) * Basis(Vector3.FORWARD, lean)
++			p.half_up = 0.5 * (absf(p.rest.x.y) * p.size.x + absf(p.rest.y.y) * p.size.y + absf(p.rest.z.y) * p.size.z)
++			var turn_axis := Vector3(rd.range_(-1.0, 1.0), rd.range_(-0.4, 0.4), rd.range_(-1.0, 1.0))
++			p.axis = turn_axis.normalized() if turn_axis.length() > 0.01 else Vector3.FORWARD
++			p.turns = rd.range_(float(spin[0]), float(spin[1])) * (1.0 if rd.next() < 0.5 else -1.0) * (1.0 if rank == BIG else 2.0)
++			p.delay = rd.range_(0.0, 0.08) if rank == BIG else rd.range_(0.0, 0.16)
++			p.flight = rd.range_(0.75, 1.4) if rank == BIG else rd.range_(0.5, 1.2)
++			# the arc's top from the flight's time, so a longer flight goes higher and every piece falls at the same weight
++			p.apex = float(cfg().gravity) * p.flight * p.flight * 0.125
++			p.shade = rd.range_(-1.0, 1.0)
++			out.append(p)
++	return out
++
++
++## Where a piece is `age` seconds after the blow, in the crater's frame: x = along, y = up, z = -back (the camera looks down -z). y0: the ground it left (in the bowl); y1: the ground where it lies.
++## Returns [Transform3D (with its size as the scale), shown]. Past its landing this is its resting pose for good; a chip then sinks into the ground and is done.
++static func pose(p: Piece, age: float, y0: float, y1: float) -> Array:
++	var t: float = age - p.delay
++	if t < 0.0:
++		return [Transform3D.IDENTITY, false]
++	var u: float = clampf(t / p.flight, 0.0, 1.0)
++	var sink: float = minf(p.half_up * 0.3, float(cfg().get("sink", 16.0)))
++	var land_y: float = y1 + p.half_up - sink
++	var y: float = lerpf(y0 - p.half_up, land_y, u) + p.apex * 4.0 * u * (1.0 - u)
++	var pos := Vector3(lerpf(p.from_along, p.along, u), y, -lerpf(p.from_back, p.back, u))
++	var left: float = (1.0 - u) * (1.0 - u)      # the tumble eases into the resting pose, so the landing is exact
++	var b: Basis = p.rest if left <= 0.0 else Basis(p.axis, p.turns * left) * p.rest
++	var s: Vector3 = p.size
++	if p.shape == CLOD and u >= 1.0:
++		var sq: float = 1.0 - 0.3 * clampf((t - p.flight) / 0.12, 0.0, 1.0)
++		s.y *= sq
++		pos.y -= p.half_up * (1.0 - sq)
++	if p.rank == CHIP and u >= 1.0:
++		var gone: float = (t - p.flight - float(cfg().get("chip_lie", 0.6))) / 0.5
++		if gone >= 1.0:
++			return [Transform3D.IDENTITY, false]
++		if gone > 0.0:
++			pos.y -= p.size.x * gone      # into the ground, at its own size
++	return [Transform3D(b.scaled_local(s), pos), true]
++
++
++## Seconds after which every piece of a list is at rest (the view stops moving them then).
++static func settled_after(pieces: Array) -> float:
++	var last: float = 0.0
++	for p in pieces:
++		var end: float = p.delay + p.flight + (float(cfg().get("chip_lie", 0.6)) + 0.5 if p.rank == CHIP else 0.12)
++		last = maxf(last, end)
++	return last
+diff --git a/render/vfx/ground_break_view.gd b/render/vfx/ground_break_view.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/ground_break_view.gd
+@@ -0,0 +1,290 @@
++class_name VfxGroundBreakView
++extends Node3D
++## One pane's drawing of the thrown and lying ground (ground_pieces.gd; docs/vfx/ground-breaks.md): one object from the blow to the rest, so nothing is swapped, popped or faded. Built from the sim's crater
++## records (the planet store on a field world, S.craters otherwise), never from an event or the camera. Two MultiMeshes (slabs and lumps), two draw calls. Reads only.
++
++const STRIDE := 20
++
++class Set:
++	var t: float = 0.0              # the blow's sim time
++	var r: float = 0.0
++	var dir := Vector3.ZERO         # the crater's planet direction (a field world)
++	var x: float = 0.0              # its strip place on the line the set was built on
++	var z: float = 0.0
++	var ex := Vector3.RIGHT         # that line's tangents at the crater, so the set stays put on the planet when the line turns
++	var ez := Vector3.BACK
++	var frame = null
++	var cls: String = "soil"
++	var pieces: Array = []
++	var y0: float = 0.0             # the ground it left
++	var y1 := PackedFloat32Array()  # the ground each piece lies on
++	var taken := PackedFloat32Array()   # the sim time a later blow took the piece (INF: still there)
++	var top := Color.GRAY
++	var side := Color.DIM_GRAY
++	var xf: Array = []              # the settled transforms, once every piece is at rest
++	var settled: float = 0.0
++
++var level: int = 0                  # 0 full, 1 lighter
++var match_seed: int = 1              # the hub's (VfxHub.reset), set by the layer
++var sets: Array = []
++var count: int = 0                  # pieces drawn last frame
++var _seen: int = 0
++var _mm: Array = []                 # [boxes, clods]
++var _buf: Array = []
++var _n := PackedInt32Array([0, 0])
++var _mats = null
++var _ground: GroundField = null
++
++
++func _init() -> void:
++	name = "GroundBreak"
++	var cap: int = int(VfxGroundPieces.cfg().get("cap", {}).get("pieces", 640))
++	var m := ShaderMaterial.new()
++	m.shader = preload("res://render/vfx/shaders/ground_piece.gdshader")
++	for mesh in [_box_mesh(), _clod_mesh()]:
++		var mm := MultiMesh.new()
++		mm.transform_format = MultiMesh.TRANSFORM_3D
++		mm.use_colors = true
++		mm.use_custom_data = true
++		mm.mesh = mesh
++		mm.instance_count = cap
++		mm.visible_instance_count = 0
++		mm.custom_aabb = AABB(Vector3(-60000.0, -20000.0, -20000.0), Vector3(120000.0, 60000.0, 40000.0))
++		var mi := MultiMeshInstance3D.new()
++		mi.multimesh = mm
++		mi.material_override = m
++		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++		add_child(mi)
++		_mm.append(mm)
++		var b := PackedFloat32Array()
++		b.resize(cap * STRIDE)
++		_buf.append(b)
++
++
++func attach(p_mats, p_ground: GroundField) -> void:
++	_ground = p_ground
++	if p_mats != _mats:
++		_mats = p_mats
++		if _mats != null:
++			_mats.track((get_child(0) as MultiMeshInstance3D).material_override)
++
++
++func clear() -> void:
++	sets.clear()
++	_seen = 0
++	count = 0
++	for mm in _mm:
++		mm.visible_instance_count = 0
++
++
++## The list's seed for a crater: the match, and only what the record holds, so a rollback that makes the record again throws the same pieces.
++static func seed_for(match_seed: int, x: float, r: float, depth: float, t: float) -> int:
++	return (match_seed ^ int(round(x * 16.0)) * 73856093 ^ int(round(r * 16.0)) * 19349663 ^ int(round(depth * 16.0)) * 83492791 ^ int(round(t * 120.0)) * 2654435761) & SimRng.MASK
++
++
++## Read the records not yet seen. A rewound store (rollback) drops the sets made after it.
++func _read(S: SimState) -> void:
++	var field: bool = S.frame != null and _ground != null and _ground.tile_field != null
++	var have: int = int(S.storeN) if field else S.craters.size()
++	if have < _seen:
++		_seen = 0
++		sets.clear()
++	while _seen < have:
++		var k: int = _seen
++		_seen += 1
++		if field:
++			var o: int = k * WorldStore.STRIDE
++			var kind: int = int(S.store[o])
++			if kind != WorldStore.KIND_CRATER and kind != WorldStore.KIND_MERGE:
++				continue
++			var d := Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
++			var tf = _ground.tile_field
++			var at: Vector2 = VfxCrackMesh.strip_of(tf, S.frame, d)
++			_add(S, at.x, at.y, float(S.store[o + 4]), float(S.store[o + 5]), float(S.store[o + 8]), d, tf)
++		else:
++			var c = S.craters[k]
++			_add(S, float(c.x), 0.0, float(c.r), float(c.depth), float(c.t), Vector3.ZERO, null)
++
++
++func _add(S: SimState, x: float, z: float, r: float, depth: float, t: float, d: Vector3, tf) -> void:
++	var s := Set.new()
++	s.t = t
++	s.r = r
++	s.x = x
++	s.z = z
++	s.dir = d
++	if tf != null:
++		var f: Array = tf.frame_at(x, S.frame)
++		var zr: float = z / tf.R
++		s.ex = f[1]
++		s.ez = (-(f[0] as Vector3) * sin(zr) + (f[2] as Vector3) * cos(zr)).normalized()
++		s.frame = S.frame
++	s.cls = String(WorldContact.lookAt(S, SimWrap.wrap(x + r * 1.6)))   # read past the rim: the bowl itself is dug
++	var seed: int = seed_for(match_seed, x, r, depth, t)
++	s.pieces = VfxGroundPieces.list(seed, s.cls, VfxGroundPieces.tier_of(r), r, 1.0, level)
++	var c: Dictionary = VfxGroundPieces.class_of(s.cls)
++	s.top = Color(String(c.get("top", "#8a6a48")))
++	s.side = Color(String(c.get("side", "#5e452f")))
++	s.y0 = WorldTerrain.groundY(S, x, z)
++	var band: float = float(VfxGroundPieces.cfg().band)
++	s.y1.resize(s.pieces.size())
++	s.taken.resize(s.pieces.size())
++	for i in range(s.pieces.size()):
++		var p: VfxGroundPieces.Piece = s.pieces[i]
++		var clear_back: float = z + band + p.size.z * 0.5     # behind the fighters' band wherever the crater sits in depth
++		p.back = maxf(p.back, clear_back)
++		p.from_back = maxf(p.from_back, z + band)
++		s.y1[i] = WorldTerrain.groundY(S, SimWrap.wrap(x + p.along), z - p.back)
++		s.taken[i] = INF
++	s.settled = VfxGroundPieces.settled_after(s.pieces)
++	_take_under(s)
++	sets.append(s)
++	var keep: int = int(VfxGroundPieces.cfg().get("cap", {}).get("records", 24))
++	if sets.size() > keep:
++		sets = sets.slice(sets.size() - keep)
++
++
++## A new blow takes the older pieces lying where it digs.
++func _take_under(n: Set) -> void:
++	for s in sets:
++		for i in range(s.pieces.size()):
++			if s.taken[i] < INF:
++				continue
++			var p: VfxGroundPieces.Piece = s.pieces[i]
++			var dx: float = SimWrap.sdx(n.x, SimWrap.wrap(s.x + p.along))
++			var dz: float = (s.z - p.back) - n.z
++			if dx * dx + dz * dz < n.r * n.r:
++				s.taken[i] = n.t
++				s.xf.clear()
++
++
++## cam_x: this pane's wrapped camera x; half_w: half the visible width at the fighter plane.
++func update(S: SimState, cam_x: float, half_w: float) -> void:
++	_read(S)
++	_n[0] = 0
++	_n[1] = 0
++	var cap: int = _mm[0].instance_count
++	var now: float = float(S.T)
++	# Big pieces of every set first, newest first, then the middle ones, then chips: what a full screen leaves out is the smallest and oldest.
++	var shown: Array = []
++	for i in range(sets.size() - 1, -1, -1):
++		var s: Set = sets[i]
++		var at := Vector2(s.x, s.z)
++		var turn := Basis.IDENTITY
++		if s.frame != null and S.frame != null and s.frame != S.frame and not VfxCrackMesh.same_frame(s.frame, S.frame):
++			var tf = _ground.tile_field
++			at = VfxCrackMesh.strip_of(tf, S.frame, s.dir)
++			var f: Array = tf.frame_at(at.x, S.frame)
++			var zr: float = at.y / tf.R
++			var exn: Vector3 = f[1]
++			var ezn: Vector3 = (-(f[0] as Vector3) * sin(zr) + (f[2] as Vector3) * cos(zr)).normalized()
++			turn = Basis(Vector3(s.ex.dot(exn), 0.0, s.ex.dot(ezn)), Vector3.UP, Vector3(s.ez.dot(exn), 0.0, s.ez.dot(ezn)))
++		var vx: float = SimWrap.sdx(cam_x, at.x)
++		if absf(vx) > half_w * 1.6 + s.r * 2.5:
++			continue
++		shown.append([s, vx, at.y, turn, _transforms(s, now)])
++	var band: float = float(VfxGroundPieces.cfg().get("band", 90.0))
++	for rank in [VfxGroundPieces.BIG, VfxGroundPieces.MID, VfxGroundPieces.CHIP]:
++		for row in shown:
++			var s: Set = row[0]
++			var xf: Array = row[4]
++			var turn: Basis = row[3]
++			var origin := Vector3(row[1], 0.0, row[2])
++			for i in range(s.pieces.size()):
++				var p: VfxGroundPieces.Piece = s.pieces[i]
++				if p.rank != rank or xf[i] == null or now >= s.taken[i]:
++					continue
++				var m: int = p.shape
++				if _n[m] >= cap:
++					continue
++				var t: Transform3D = xf[i]
++				var pos: Vector3 = origin + turn * t.origin
++				if turn != Basis.IDENTITY and pos.z > -band:
++					continue          # the line has turned onto it: the fighters' band stays clear
++				_put(m, _n[m], Transform3D(turn * t.basis, pos), s.top.lightened(maxf(p.shade, 0.0) * 0.08).darkened(maxf(-p.shade, 0.0) * 0.08), s.side)
++				_n[m] += 1
++	count = _n[0] + _n[1]
++	for m in range(2):
++		_mm[m].visible_instance_count = _n[m]
++		if _n[m] > 0:
++			_mm[m].buffer = _buf[m]
++
++
++## A set's transforms in the crater's frame at `now` (null: not shown); kept once every piece is at rest.
++func _transforms(s: Set, now: float) -> Array:
++	if not s.xf.is_empty() and now - s.t >= s.settled:
++		return s.xf
++	var out: Array = []
++	out.resize(s.pieces.size())
++	for i in range(s.pieces.size()):
++		var got: Array = VfxGroundPieces.pose(s.pieces[i], now - s.t, s.y0, s.y1[i])
++		out[i] = got[0] if got[1] else null
++	if now - s.t >= s.settled:
++		s.xf = out
++	else:
++		s.xf.clear()
++	return out
++
++
++func _put(m: int, i: int, t: Transform3D, top: Color, side: Color) -> void:
++	var b: PackedFloat32Array = _buf[m]
++	var o: int = i * STRIDE
++	b[o] = t.basis.x.x
++	b[o + 1] = t.basis.y.x
++	b[o + 2] = t.basis.z.x
++	b[o + 3] = t.origin.x
++	b[o + 4] = t.basis.x.y
++	b[o + 5] = t.basis.y.y
++	b[o + 6] = t.basis.z.y
++	b[o + 7] = t.origin.y
++	b[o + 8] = t.basis.x.z
++	b[o + 9] = t.basis.y.z
++	b[o + 10] = t.basis.z.z
++	b[o + 11] = t.origin.z
++	b[o + 12] = top.r
++	b[o + 13] = top.g
++	b[o + 14] = top.b
++	b[o + 15] = 1.0
++	b[o + 16] = side.r
++	b[o + 17] = side.g
++	b[o + 18] = side.b
++	b[o + 19] = 1.0
++	_buf[m] = b
++
++
++static func _face(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
++	var n: Vector3 = (b - a).cross(c - a).normalized()
++	if n.dot(a + b + c) < 0.0:
++		n = -n
++	for v in [a, b, c]:
++		st.set_normal(n)
++		st.add_vertex(v)
++
++
++## A broken slab: a unit block whose corners are knocked about, its top left flat.
++static func _box_mesh() -> ArrayMesh:
++	var k: Array = [Vector3(-0.5, 0.5, -0.38), Vector3(0.34, 0.5, -0.5), Vector3(0.5, 0.5, 0.3), Vector3(-0.3, 0.5, 0.5),
++		Vector3(-0.4, -0.5, -0.5), Vector3(0.5, -0.42, -0.34), Vector3(0.36, -0.5, 0.5), Vector3(-0.5, -0.38, 0.36)]
++	var st := SurfaceTool.new()
++	st.begin(Mesh.PRIMITIVE_TRIANGLES)
++	for q in [[0, 1, 2, 3], [7, 6, 5, 4], [0, 4, 5, 1], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 4, 0]]:
++		_face(st, k[q[0]], k[q[1]], k[q[2]])
++		_face(st, k[q[0]], k[q[2]], k[q[3]])
++	return st.commit()
++
++
++## A lump: an icosahedron with its corners pushed in and out.
++static func _clod_mesh() -> ArrayMesh:
++	var g: float = (1.0 + sqrt(5.0)) / 2.0
++	var raw: Array = [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g),
++		Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]
++	var push: Array = [0.5, 0.44, 0.47, 0.4, 0.5, 0.42, 0.46, 0.5, 0.41, 0.48, 0.45, 0.43]
++	var k: Array = []
++	for i in range(12):
++		k.append((raw[i] as Vector3).normalized() * float(push[i]))
++	var st := SurfaceTool.new()
++	st.begin(Mesh.PRIMITIVE_TRIANGLES)
++	for f in [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
++			[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]:
++		_face(st, k[f[0]], k[f[1]], k[f[2]])
++	return st.commit()
+diff --git a/render/vfx/shaders/ground_piece.gdshader b/render/vfx/shaders/ground_piece.gdshader
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/shaders/ground_piece.gdshader
+@@ -0,0 +1,24 @@
++// A thrown or lying piece of ground (render/vfx/ground_break_view.gd): solid, two cel steps, no blend and no fade.
++// COLOR.r says which face this is (1 the top, the ground it was; 0 a broken side). INSTANCE COLOR is the top's tone and
++// INSTANCE_CUSTOM the broken sides'. Bent with the globe like every other thing on the ground.
++shader_type spatial;
++render_mode unshaded, cull_disabled;
++
++#include "res://render/shaders/bend.gdshaderinc"
++
++uniform vec3 light_dir = vec3(-0.35, 0.82, 0.45);
++
++varying flat vec3 v_tone;
++
++void vertex() {
++	float top = VERTEX.y > 0.0 && NORMAL.y > 0.7 ? 1.0 : 0.0;
++	vec3 base = mix(INSTANCE_CUSTOM.rgb, COLOR.rgb, top);
++	vec3 n = normalize(mat3(MODEL_MATRIX) * NORMAL);
++	float lit = dot(n, normalize(light_dir));
++	v_tone = base * (lit > 0.45 ? 1.0 : (lit > -0.1 ? 0.78 : 0.6));
++	POSITION = globe_r > 0.0 ? PROJECTION_MATRIX * (VIEW_MATRIX * bent_world(MODEL_MATRIX, VERTEX)) : PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
++}
++
++void fragment() {
++	ALBEDO = v_tone;
++}
+diff --git a/data/vfx/ground-breaks.json b/data/vfx/ground-breaks.json
+new file mode 100644
+--- /dev/null
++++ b/data/vfx/ground-breaks.json
+@@ -0,0 +1,39 @@
++{
++  "version": 1,
++  "_note": "What a blow throws out of the ground, and what then lies there, by kind of ground (render/vfx/ground_pieces.gd, docs/vfx/ground-breaks.md). Presentation only. Sizes are in fighter heights (body), tilt and spin in radians. First values, to be judged by eye.",
++  "enabled": false,
++  "body": 125,
++  "band": 90,
++  "gravity": 1000,
++  "sink": 16,
++  "chip_lie": 0.6,
++  "tier_r": [130, 260, 520],
++  "tiers": [
++    { "big": 0, "mid": 4, "chip": 12, "size": 0.6 },
++    { "big": 3, "mid": 8, "chip": 20, "size": 0.8 },
++    { "big": 6, "mid": 16, "chip": 32, "size": 1.0 },
++    { "big": 10, "mid": 26, "chip": 48, "size": 1.3 }
++  ],
++  "levels": [
++    { "mid": 1.0, "chip": 1.0 },
++    { "mid": 0.5, "chip": 0.0 },
++    { "mid": 0.5, "chip": 0.0 }
++  ],
++  "cap": { "pieces": 640, "records": 24 },
++  "classes": {
++    "rock": { "shape": "box", "size": [0.7, 1.8], "thick": 0.6, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.3, "top": "#8d8a86", "side": "#5c5956" },
++    "paving": { "shape": "box", "size": [0.8, 1.6], "thick": 0.14, "spin": [3.0, 4.0], "tilt": 0.15, "prop": 0.35, "top": "#8f8b84", "side": "#55504a" },
++    "rubble": { "shape": "box", "size": [0.3, 0.8], "thick": 0.6, "spin": [2.0, 4.0], "tilt": 0.4, "prop": 0.0, "top": "#7d746a", "side": "#57504a" },
++    "soil": { "shape": "clod", "size": [0.4, 0.9], "thick": 0.7, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.0, "top": "#8a6a48", "side": "#5e452f" },
++    "turf": { "shape": "box", "size": [0.8, 1.5], "thick": 0.12, "spin": [2.5, 3.6], "tilt": 0.15, "prop": 0.15, "top": "#6f9a4a", "side": "#5e452f" },
++    "litter": { "shape": "clod", "size": [0.4, 1.0], "thick": 0.4, "spin": [2.0, 3.0], "tilt": 0.3, "prop": 0.0, "top": "#6b5a36", "side": "#4a3824" },
++    "sand": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#d8bd85", "side": "#b79a66" },
++    "shingle": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.7, "spin": [2.0, 4.0], "tilt": 0.3, "prop": 0.0, "top": "#9a958c", "side": "#6d6962" },
++    "snow": { "shape": "clod", "size": [0.5, 0.9], "thick": 0.6, "spin": [0.5, 1.2], "tilt": 0.2, "prop": 0.0, "top": "#eef2f7", "side": "#c3cfde" },
++    "frost": { "shape": "box", "size": [0.5, 1.2], "thick": 0.3, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.45, "top": "#c9d2d8", "side": "#7b6a58" },
++    "ice": { "shape": "box", "size": [0.8, 2.0], "thick": 0.15, "spin": [3.0, 5.0], "tilt": 0.1, "prop": 0.2, "top": "#dcecf5", "side": "#8fb6cf" },
++    "mud": { "shape": "clod", "size": [0.3, 0.9], "thick": 0.35, "spin": [0.5, 1.5], "tilt": 0.05, "prop": 0.0, "top": "#5d4c38", "side": "#3f3325" },
++    "crust": { "shape": "box", "size": [0.8, 1.8], "thick": 0.2, "spin": [0.8, 1.6], "tilt": 0.2, "prop": 0.25, "top": "#3a3230", "side": "#8a4a2a" },
++    "ash": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#8b8782", "side": "#635f5b" }
++  }
++}
+diff --git a/tools/schemas/vfx-ground-breaks.schema.json b/tools/schemas/vfx-ground-breaks.schema.json
+new file mode 100644
+--- /dev/null
++++ b/tools/schemas/vfx-ground-breaks.schema.json
+@@ -0,0 +1,82 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-ground-breaks",
++  "title": "vfx ground breaking: the pieces by kind of ground (version 1)",
++  "description": "data/vfx/ground-breaks.json: what a blow throws out of the ground and what then lies there, by ground class and tier (docs/vfx/ground-breaks.md). Presentation only: read by render/vfx/ground_pieces.gd, never by the sim. Version field: version. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": ["version", "enabled", "body", "band", "gravity", "sink", "chip_lie", "tier_r", "tiers", "levels", "cap", "classes"],
++  "properties": {
++    "version": { "const": 1 },
++    "enabled": { "type": "boolean" },
++    "body": { "type": "number", "exclusiveMinimum": 0 },
++    "band": { "type": "number", "minimum": 0 },
++    "gravity": { "type": "number", "exclusiveMinimum": 0 },
++    "sink": { "type": "number", "minimum": 0 },
++    "chip_lie": { "type": "number", "minimum": 0 },
++    "tier_r": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 3, "maxItems": 3 },
++    "tiers": {
++      "type": "array", "minItems": 4, "maxItems": 4,
++      "items": {
++        "type": "object",
++        "required": ["big", "mid", "chip", "size"],
++        "properties": {
++          "big": { "type": "integer", "minimum": 0, "maximum": 32 },
++          "mid": { "type": "integer", "minimum": 0, "maximum": 64 },
++          "chip": { "type": "integer", "minimum": 0, "maximum": 128 },
++          "size": { "type": "number", "exclusiveMinimum": 0 }
++        },
++        "patternProperties": { "^_": true },
++        "additionalProperties": false
++      }
++    },
++    "levels": {
++      "type": "array", "minItems": 3, "maxItems": 3,
++      "items": {
++        "type": "object",
++        "required": ["mid", "chip"],
++        "properties": {
++          "mid": { "type": "number", "minimum": 0, "maximum": 1 },
++          "chip": { "type": "number", "minimum": 0, "maximum": 1 }
++        },
++        "patternProperties": { "^_": true },
++        "additionalProperties": false
++      }
++    },
++    "cap": {
++      "type": "object",
++      "required": ["pieces", "records"],
++      "properties": {
++        "pieces": { "type": "integer", "minimum": 1, "maximum": 2048 },
++        "records": { "type": "integer", "minimum": 1, "maximum": 256 }
++      },
++      "patternProperties": { "^_": true },
++      "additionalProperties": false
++    },
++    "classes": {
++      "type": "object",
++      "required": ["paving", "rock", "soil", "sand", "rubble", "ice", "snow", "frost", "mud", "turf", "litter", "ash", "crust", "shingle"],
++      "patternProperties": {
++        "^_": true,
++        "^[a-z]+$": {
++          "type": "object",
++          "required": ["shape", "size", "thick", "spin", "tilt", "prop", "top", "side"],
++          "properties": {
++            "shape": { "enum": ["box", "clod"] },
++            "size": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
++            "thick": { "type": "number", "exclusiveMinimum": 0 },
++            "spin": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
++            "tilt": { "type": "number", "minimum": 0 },
++            "prop": { "type": "number", "minimum": 0, "maximum": 1 },
++            "top": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
++            "side": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
++          },
++          "patternProperties": { "^_": true },
++          "additionalProperties": false
++        }
++      },
++      "additionalProperties": false
++    }
++  },
++  "patternProperties": { "^_": true },
++  "additionalProperties": false
++}
+diff --git a/render/vfx/tools/ground_check.gd b/render/vfx/tools/ground_check.gd
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/tools/ground_check.gd
+@@ -0,0 +1,99 @@
++extends SceneTree
++## Checks of the thrown and lying ground (render/vfx/ground_pieces.gd, ground_break_view.gd; docs/vfx/ground-breaks.md): the list is pure and the same twice, big pieces are the same on every level, nothing lands in the
++## fighters' band or toward the camera, the flight ends exactly where the piece lies, and the view builds from a real crater without writing the sim. Headless is fine.
++##   godot --headless --path . --script res://render/vfx/tools/ground_check.gd
++
++var fails: int = 0
++
++
++func _check(ok: bool, what: String) -> void:
++	print("  %s %s" % ["ok  " if ok else "FAIL", what])
++	if not ok:
++		fails += 1
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _same(a: Array, b: Array) -> bool:
++	if a.size() != b.size():
++		return false
++	for i in range(a.size()):
++		var p = a[i]
++		var q = b[i]
++		if p.rank != q.rank or p.along != q.along or p.back != q.back or p.size != q.size or p.rest != q.rest or p.flight != q.flight:
++			return false
++	return true
++
++
++func _run() -> void:
++	print("the list")
++	var c: Dictionary = VfxGroundPieces.cfg()
++	_check(not c.is_empty() and c.classes.size() >= 14, "the data loads with a row for every ground class")
++	_check(not VfxGroundPieces.on(), "it ships off")
++	for k in WorldGround.LOOKS:
++		_check(c.classes.has(k), "a row for %s" % k)
++	var r: float = 420.0
++	var a: Array = VfxGroundPieces.list(7, "rock", 3, r)
++	_check(_same(a, VfxGroundPieces.list(7, "rock", 3, r)), "the same seed and record give the same pieces (%d)" % a.size())
++	_check(not _same(a, VfxGroundPieces.list(8, "rock", 3, r)), "another seed gives others")
++	var lite: Array = VfxGroundPieces.list(7, "rock", 3, r, 1.0, 1)
++	var big_a: Array = a.filter(func(p): return p.rank == VfxGroundPieces.BIG)
++	var big_l: Array = lite.filter(func(p): return p.rank == VfxGroundPieces.BIG)
++	_check(_same(big_a, big_l) and lite.size() < a.size(), "a lighter level keeps the big pieces exactly (%d of %d pieces)" % [lite.size(), a.size()])
++	var band: float = float(c.band)
++	var worst_back: float = INF
++	var off_land: float = 0.0
++	var jump: float = 0.0
++	var most: int = 0
++	for cls in WorldGround.LOOKS:
++		for tier in range(1, 5):
++			var l: Array = VfxGroundPieces.list(3, cls, tier, 130.0 * tier)
++			most = maxi(most, l.size())
++			for p in l:
++				worst_back = minf(worst_back, minf(p.back - p.size.z * 0.5, p.from_back))
++				if p.rank == VfxGroundPieces.CHIP:
++					continue
++				var end: float = p.delay + p.flight
++				var rest: Transform3D = VfxGroundPieces.pose(p, end + 30.0, -40.0, 0.0)[0]
++				var later: Transform3D = VfxGroundPieces.pose(p, end + 4000.0, -40.0, 0.0)[0]
++				var before: Transform3D = VfxGroundPieces.pose(p, end - 1.0 / 120.0, -40.0, 0.0)[0]
++				off_land = maxf(off_land, rest.origin.distance_to(later.origin))
++				jump = maxf(jump, before.origin.distance_to(VfxGroundPieces.pose(p, end, -40.0, 0.0)[0].origin))
++	_check(worst_back >= band - 0.01, "nothing lands in the band or toward the camera (nearest edge %.0f behind, band %.0f)" % [worst_back, band])
++	_check(off_land == 0.0, "a piece at rest stays put")
++	_check(jump < 40.0, "no jump at the landing (largest last step %.1f units)" % jump)
++	print("  note largest list: %d pieces" % most)
++	print("the view")
++	WorldPin.oldOpening()
++	SimHorde.enabled()
++	SimHorde.on_ = false
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 4)
++	var v := VfxGroundBreakView.new()
++	root.add_child(v)
++	var x: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var made0: int = S.craters.size()
++	WorldCrater.dig(S, x, 14.0, S.fighters[1], "impact", 0.3, 1.0)
++	S.out.fx.clear()
++	var before: String = var_to_str([S.deform, S.craters.size(), S.storeN, S.T])
++	v.update(S, x, 4000.0)
++	_check(S.craters.size() == made0 + 1 and not v.sets.is_empty(), "a crater makes a set (%d sets)" % v.sets.size())
++	var st = v.sets.back()
++	print("  note crater r %.0f on %s: tier %d, %d pieces" % [st.r, st.cls, VfxGroundPieces.tier_of(st.r), st.pieces.size()])
++	S.T += 0.4
++	v.update(S, x, 4000.0)
++	var flying: int = v.count
++	S.T += 30.0
++	v.update(S, x, 4000.0)
++	var lying: int = v.count
++	var us0: int = Time.get_ticks_usec()
++	for i in range(100):
++		v.update(S, x, 4000.0)
++	var us: float = float(Time.get_ticks_usec() - us0) / 100.0
++	print("  note flying %d, lying %d; a settled frame %.0f microseconds on this machine" % [flying, lying, us])
++	_check(flying > 0 and lying > 0 and lying <= flying, "pieces fly, and the big and middle ones lie there afterwards")
++	S.T -= 30.4
++	_check(before == var_to_str([S.deform, S.craters.size(), S.storeN, S.T]), "the view writes nothing to the sim")
++	quit(0 if fails == 0 else 1)
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -17,6 +17,7 @@
+ var crack_view := VfxCrackView.new()
+ var hole_view := VfxHoleView.new()
+ var shard_view := VfxShardView.new()
++var ground_view := VfxGroundBreakView.new() if VfxGroundPieces.on() else null   # the thrown and lying ground (ground_break_view.gd); data/vfx/ground-breaks.json `enabled`
+ var stat_update_usec: int = 0      # time spent in update(), for the bench and the budget table
+ var stat_update_n: int = 0
+ var stat_update_max: int = 0
+@@ -42,6 +43,8 @@
+ 	collapse_view.name = "Collapse"
+ 	add_child(collapse_view)
+ 	add_child(rocks_view)
++	if ground_view != null:
++		add_child(ground_view)
+ 
+ 
+ ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
+@@ -51,10 +54,14 @@
+ 	crack_view.clear()
+ 	dash_view.clear()
+ 	collapse_view.clear()
++	if ground_view != null:
++		ground_view.clear()
+ 	trail_view.visible = true
+ 	var pw = get_parent()
+ 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
+ 		crack_view.attach(pw.mats, pw.planet.ground)
++		if ground_view != null:
++			ground_view.attach(pw.mats, pw.planet.ground)
+ 
+ 
+ ## Draw this pane's frame. cam_x: this pane's wrapped camera x; zoom: its pixels per unit at the fighter plane;
+@@ -79,6 +86,8 @@
+ 		crack_view.visible = false
+ 		hole_view.visible = false
+ 		shard_view.visible = false
++		if ground_view != null:
++			ground_view.visible = false
+ 		return
+ 	trail_view.visible = true
+ 	energy_view.visible = true
+@@ -89,6 +98,11 @@
+ 	var half_w: float = vw * 0.5 / maxf(zoom, 1e-6)
+ 	if hub.cracks_enabled:
+ 		crack_view.update(hub, host.S, cam_x, half_w, zoom)
++	if ground_view != null:
++		ground_view.visible = true
++		ground_view.level = clampi(2 - int(hub.debris.quality), 0, 2)
++		ground_view.match_seed = hub.seed
++		ground_view.update(host.S, cam_x, half_w)
+ 	if hub.destruction_enabled:
+ 		hole_view.update(hub, cam_x, half_w)
+ 	if hub.destruction_enabled or hub.cracks_enabled or hub.embers_enabled or hub.water_enabled or hub.react_enabled or hub.blast_enabled:
+diff --git a/render/vfx/earth.gd b/render/vfx/earth.gd
+--- a/render/vfx/earth.gd
++++ b/render/vfx/earth.gd
+@@ -344,6 +344,8 @@
+ 	var sws: float = sqrt(SimConst.WS)             # the sim's world-scale factor for speeds of things thrown by world-scale events
+ 	var sp: float = (260.0 + 90.0 * sqrt(maxf(E, 0.0))) * sws * speed_k
+ 	var nch: int = clampi(int(round((3.0 + E * 1.0) * count_k)), min_chunks, 16)      # was up to 30: a hundred chunks in the air for two seconds is a churn the analyser counts (ai seed 38, tick 3500)
++	if VfxGroundPieces.on() and count_k >= 1.0:
++		nch = 0        # ground_break_view.gd throws them: one object from the blow to the rest
+ 	for k in range(nch):
+ 		var off: float = debris._rd.range_(-0.6, 0.6) * r
+ 		var vx: float = (1.0 if off >= 0.0 else -1.0) * debris._rd.range_(0.3, 1.0) * sp
+diff --git a/render/vfx/blast.gd b/render/vfx/blast.gd
+--- a/render/vfx/blast.gd
++++ b/render/vfx/blast.gd
+@@ -136,6 +136,8 @@
+ 	# 2. Chunks thrown from the rim, bigger and more by tier; some lobbed so high that they come down about a second later.
+ 	var nch: int = clampi(int(round(p("blast", "chunks") * k)), 0, 12)
+ 	var csz: float = 0.8 + 0.2 * m
++	if VfxGroundPieces.on():
++		nch = 0        # ground_break_view.gd throws them
+ 	for i in range(nch):
+ 		var side: float = 1.0 if rd.next() < 0.5 else -1.0
+ 		var off: float = side * r * rd.range_(0.7, 1.1)
+diff --git a/render/vfx/ground_break_view.gd.uid b/render/vfx/ground_break_view.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/ground_break_view.gd.uid
+@@ -0,0 +1 @@
++uid://bylqnv1tlonjw
+diff --git a/render/vfx/ground_pieces.gd.uid b/render/vfx/ground_pieces.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/ground_pieces.gd.uid
+@@ -0,0 +1 @@
++uid://e2fe0ug2wh6m
+diff --git a/render/vfx/shaders/ground_piece.gdshader.uid b/render/vfx/shaders/ground_piece.gdshader.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/shaders/ground_piece.gdshader.uid
+@@ -0,0 +1 @@
++uid://cimy1wd4l4e1d
+diff --git a/render/vfx/tools/ground_check.gd.uid b/render/vfx/tools/ground_check.gd.uid
+new file mode 100644
+--- /dev/null
++++ b/render/vfx/tools/ground_check.gd.uid
+@@ -0,0 +1 @@
++uid://dxlyhq3361aaq
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -680,6 +680,10 @@
+       "schema": "vfx-earth.schema.json"
+     },
+     {
++      "match": "data/vfx/ground-breaks.json",
++      "schema": "vfx-ground-breaks.schema.json"
++    },
++    {
+       "match": "data/vfx/biome.json",
+       "schema": "vfx-biome.schema.json"
+     },
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320402,6 +320402,83 @@
+         "rule": "type",
+         "pointer": "/modes/horde/refused_actions"
+       }
++    },
++    {
++      "id": "vfx-ground-breaks-live-valid",
++      "schema": "vfx-ground-breaks.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/ground-breaks.json",
++          "set": {
++            "/version": 1
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-ground-breaks-enabled-required",
++      "schema": "vfx-ground-breaks.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/ground-breaks.json",
++          "del": [
++            "/enabled"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-ground-breaks-version-value",
++      "schema": "vfx-ground-breaks.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/ground-breaks.json",
++          "set": {
++            "/version": 2
++          }
++        }
++      ],
++      "expect": {
++        "rule": "const",
++        "pointer": "/version"
++      }
++    },
++    {
++      "id": "vfx-ground-breaks-unknown-class",
++      "schema": "vfx-ground-breaks.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/ground-breaks.json",
++          "set": {
++            "/classes/Lava9": {}
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/classes/Lava9"
++      }
++    },
++    {
++      "id": "vfx-ground-breaks-body-zero",
++      "schema": "vfx-ground-breaks.schema.json",
++      "mutate": [
++        {
++          "file": "data/vfx/ground-breaks.json",
++          "set": {
++            "/body": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/body"
++      }
+     }
+   ],
+   "text": [
