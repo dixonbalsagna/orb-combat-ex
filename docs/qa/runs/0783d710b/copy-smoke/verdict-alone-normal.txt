@@ -1,0 +1,4 @@
+== crashn exit=0 script_errors=0 09:17
+Q SMOKE normal match_s=270 how=cap wave=3 building_hits=19 player_hits=0 same_face_twice=0 by_kind={"bounce/pack":14,"collapse/pack":1,"glance/pack":1,"punch/pack":3} other={"floor_hit":14} first_hit_s=25 smash={"arrived":2,"missed":0,"other_building":0,"planned":2} health_lost=277 hp_left=1323 a_minute=62 downs=0
+meetings crashn: 15 (the most events in one meeting: 2)
+VERDICT one contact one meeting (crashn): PASS

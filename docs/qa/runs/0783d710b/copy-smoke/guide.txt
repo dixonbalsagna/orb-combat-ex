@@ -1,0 +1,23 @@
+## one player
+Q guide first seat1 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=3 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Hit it again while it's in the, air., Guard (hold)
+Q guide first seat1 compact=false missing=[Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=8 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Behind you. Dodge or, guard., Fly, Light, Heavy, Big blow, Guard (hold), Strike (hold to charge)
+Q guide first seat1 compact=false missing=[] off_screen=false over_map=false shown=9 beside_h=72 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Fly, Light, Heavy, Big blow, Guard (hold), Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint
+Q page guide1 seat1 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=157 legend_up=157
+Q page guide1 seat1 compact=false missing=[Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=18 legend_up=18
+Q page guide1 seat1 compact=false missing=[] off_screen=false over_map=false samples=270 legend_up=270
+Q page guide1 hints=always map=auto viewport=(1280.0, 720.0) map_play=2830 map_off=42
+## two players
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q guide first seat1 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=3 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Behind you. Dodge or, guard., Guard (hold)
+Q guide first seat2 compact=false missing=[] off_screen=false over_map=false shown=9 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Fly, Light, Heavy, Big blow, Guard (hold), Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint
+Q guide first seat1 compact=false missing=[] off_screen=false over_map=false shown=9 beside_h=72 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Fly, Light, Heavy, Big blow, Guard (hold), Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint
+Q guide first seat1 compact=false missing=[Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=8 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Press View + RB to report a, problem, Fly, Light, Heavy, Big blow, Guard (hold), Strike (hold to charge)
+Q guide first seat2 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=2 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Behind you. Dodge or guard., Guard (hold)
+Q guide first seat2 compact=false missing=[Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false shown=6 beside_h=0 map=[P: (51.2, 127.4), S: (102.0, 102.0)] lines: Tap an attack to chase. It lands as you catch them., Fly, Light, Heavy, Big blow, Guard (hold)
+Q page guide2 seat1 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=122 legend_up=122
+Q page guide2 seat2 compact=false missing=[] off_screen=false over_map=false samples=336 legend_up=336
+Q page guide2 seat1 compact=false missing=[] off_screen=false over_map=false samples=289 legend_up=289
+Q page guide2 seat1 compact=false missing=[Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=7 legend_up=7
+Q page guide2 seat2 compact=false missing=[Fly, Light, Heavy, Big blow, Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=78 legend_up=78
+Q page guide2 seat2 compact=false missing=[Strike (hold to charge), Energy (hold), Power (hold), Dodge, sprint] off_screen=false over_map=false samples=4 legend_up=4
+Q page guide2 hints=always map=auto viewport=(1280.0, 720.0) map_play=2682 map_off=42
