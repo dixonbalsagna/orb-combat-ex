@@ -20,7 +20,30 @@ Read with care:
 - One proposal would settle them together: the stand-in's alpha page (`docs/ep/proposals/alpha-as-orb-means-it-now-2026-12-21.md`, line 116) says the commit of the next copy, once it passes, turns every row it carries on in main in one landing and deletes the rows. It is proposed, not decided.
 - `plain_fight` has a technical blocker as well: the golden tool `sim/core/tools/parity.gd` must know the switch before main turns it on.
 
-## The rows
+## By copy (second version, for the EP's ruling: a passed copy's rows all go on in main in one landing)
+
+**Orb's current copy is `790c2477`** (21 December, the newest build in Orb's folder; read from its build record). It **carries 50 of the 51 rows** (53 keys): the table below, under "Carried". The friend list takes walls and meet when Orb's copy does.
+
+### Newer, or not carried
+
+| Row | Why it is not in the copy |
+| :--- | :--- |
+| `heap_records` | built **off** in `790c2477` (the record reads it back as false). A ground-memo desync with heaps was fixed after that commit (`f25f84dee`). It goes to main only after a copy carries it |
+| `walls`, `meet` | not rows yet: parked (`docs/tools/pending/walls-row`, `meet-row`), waiting for Simulation's gate |
+
+### Carried, but cannot go to main as they stand
+
+| Row | What has to happen first, or in the same landing |
+| :--- | :--- |
+| `plain_fight` | the golden tool (`sim/core/tools/parity.gd`) must know the switch |
+| `crater_cut_only` | it moves 6 of 90 golden rows, and its tilted floor still wants a yes |
+| `music` | the AI disclosure must be on wherever music plays; Legal or Tools to confirm the program's words cover it |
+| every `pile_*` row | does nothing in main unless the horde is on (`fight/horde.json` enabled), which is not a row: `--lan` turns it on. The landing must say whether it goes too |
+| rows that change play | one golden window in the same landing |
+
+**What CI says with all 50 on:** the data job passes (46 of 46, run on a scratch branch). The Godot jobs need a runner; that result is added here.
+
+## Carried: the rows
 
 | Row | Switch (under `data/`, except `ui/`) | Added by | Condition for turning it on in main | Owner |
 | :--- | :--- | :--- | :--- | :--- |
@@ -71,7 +94,6 @@ Read with care:
 | `down_grace` | `fight/horde.json` down.lastGrace | `d40787bd8` 12-18 | **none written** | Game Design |
 | `see_through` | `render/see-through.json` enabled | `9b7183f7f` 12-20 | **none written** | Rendering |
 | `crater_bands` | `render/crater-bands.json` enabled | `9b7183f7f` 12-20 | **none written** | Rendering |
-| `heap_records` | `biomes/craters.json` globe.heapRecords | `9b7183f7f` 12-20 | **none written** | World |
 | `pile_tough` | `fight/horde.json` toughByWave.enabled | `ff7ef3276` 12-20 | **none written** | Game Design |
 | `pile_knock` | `fight/horde.json` knock.enabled | `ff7ef3276` 12-20 | **none written** | Game Design |
 | `building_collapse` | `render/collapse.json` enabled | `a37b0e39f` 12-21 | **none written** | Rendering |
