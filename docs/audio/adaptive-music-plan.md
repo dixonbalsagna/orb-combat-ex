@@ -7,7 +7,7 @@ Paper plan, no code, no downloads. The brief is the EP's, carrying Orb's words o
 - **Engine side is solved enough.** Godot 4.7.2 has what we need (checked in the engine itself, section 1): clips that switch on a beat or a bar, and layers that stay in sample-exact step. Everything else is plain code in `audio/audio_score.gd` and `audio/audio_music.gd`, driven by cues the sim already sends. **The hard part is the music files, not the code.**
 - **One grid for everything:** 160 BPM, 4/4, E minor, sections of 8 or 16 bars (12 s and 24 s exactly). Every stem from any source is cut or conformed to that grid, so any layer meets any other and any two fighters' motifs sound together.
 - **Motifs are owned by a lane:** each fighter gets a (register, rhythm cell) pair nobody else has, so any two motifs differ in at least one and cannot trample each other. 3 registers x 4 cells = 12 fighters, which is the roster target.
-- **Source, ranked:** (1) Suno on our grid, with a guide track we make so the key, tempo and motif are ours and Suno supplies the band; (2) a human composer or band, the highest ceiling and the only one that costs somebody's time; (3) composed in code and rendered with sample libraries, the most controllable and the lowest ceiling for metal guitar; (4) other AI tools, to be surveyed by Research before anyone leans on them. Section 4.
+- **Source, ranked:** (1) Suno on our grid, with a guide track we make so the key, tempo and motif are ours and Suno supplies the band; (2) a human composer or band, the highest ceiling and the only one that costs somebody's time; (3) composed in code and rendered with sample libraries, the most controllable and the lowest ceiling for metal guitar; (4) ACE-Step 1.5, an open model that runs on Orb's PC and takes the tempo and key as settings (Research's survey, `docs/research/ai-music-tools.md`). Legal's rights order for the AI tools (RL-476) is **Suno (paid plan), then ACE-Step, then Stable Audio 3, then Eleven (never in the repository)**; Lyria is out. Section 4.
 - **Orb's part is small:** choose the route, press Generate on a few prompt packs we write, download the stems, and say which takes they like. Section 5.
 - **First proof:** one 4-layer loop, one motif, switching to a clash section on a beam struggle. Section 7. About 150 to 200k tokens.
 
@@ -97,7 +97,7 @@ Honest scale. "Floor Orb" is the goal; none of these is free of a catch, and the
 **(1) Suno on our grid, with our guide tracks.** *Best chance at Orb's wish for the money we have (none).*
 
 - Generate to a fixed tempo and key by saying so in the prompt **and by giving Suno our own guide audio** (a rendered 8-bar loop of our riff and motif made by our own tool, at 160 BPM in E minor; Legal already cleared uploading our own procedural clips, `docs/legal/suno-music.md` item 6) so the band plays *our* notes. How closely Suno's audio input follows a guide is **not something I have tested**: the proof's first experiment.
-- **Stems:** Suno's Studio exports a multitrack (the help centre says so; the list of tracks and their quality I could not see). Separated stems from a mixed song have bleed: a muted drum stem can leave guitar ghosts. The cleaner way is to ask Suno for **partial arrangements** ("drums and bass only", "rhythm guitar, no drums") at the same tempo and key, then keep the takes that fit the grid. An open-source separator (Demucs, MIT code; its model licences to be read by Legal) is the fallback for a take we love whose stems we do not have; it is a download and a Python setup, so not without the EP's yes.
+- **Stems:** Suno's Studio exports a multitrack (the help centre says so; the list of tracks and their quality I could not see). Separated stems from a mixed song have bleed: a muted drum stem can leave guitar ghosts. The cleaner way is to ask Suno for **partial arrangements** ("drums and bass only", "rhythm guitar, no drums") at the same tempo and key, then keep the takes that fit the grid. The fallback order for a take we love whose stems we do not have is in route 4 below (Demucs is out: its weights are not cleared).
 - **Conform:** a conform tool (ours, in `audio/tools/`, extending `music_check.mjs`) measures each take's tempo drift, its beat grid and its key, and says: cut at these samples to make an exact 8 or 16 bars; stretch by this much (a small stretch of a percent or two is inaudible; more is not worth it); transpose by this much (one or two semitones at most) or reject. Cutting loop points on a bar is easy; **making an AI take loop without a seam is not guaranteed**: the end of a bar must flow into the start, so we cut where the take is already steady and keep the 4-bar ring-out/entry for the stings.
 - **Quality:** the real band sound Orb wants, with the usual AI faults (soft transients, drifting tempo, a stray vocal ghost). **The hit rate (takes that fit the grid out of takes generated) is unknown**; it decides the effort. My guess to be tested: one usable take in three to five.
 - **Effort:** low for Orb, medium for us. **Cost in rights:** section 6.
@@ -106,7 +106,13 @@ Honest scale. "Floor Orb" is the goal; none of these is free of a catch, and the
 
 **(3) Composed in code, rendered with sample libraries.** *The most controllable; the lowest ceiling for metal.* Claude writes the arrangement as MIDI (drums, bass, rhythm riffs, lead, the twelve motifs) and a sampler renders it. Drums and bass can sound decent; **distorted rhythm guitar from free sample libraries is the weak spot** and is where a "beyond chiptune" ear will notice. Licensing is the work: every library and soundfont must permit **commercial use and use of rendered audio in a game that is public and open source**, many free ones forbid commercial use or require a credit, and "CC BY-NC" is out. A renderer (a sampler, or a software synth) is a download. Best role for this route: the **guide tracks of route 1** and the **placeholders for the proof**, where it is already wanted.
 
-**(4) Other AI music tools.** Not ranked because I have not read their terms: some give stems, some limit downloads or commercial use, and the field moves (my own knowledge stops in mid-2026). Open-weight models that run on our own PC (a stable-audio-style or a music-generation model) avoid per-song licences but come with their own weight licences (several are non-commercial), make short clips (tens of seconds), and are weaker on a full metal band. **Research should survey, with the terms read, before any is used.** Until then they are not in the plan.
+**(4) Other AI music tools (updated 2026-12-21 from Research's survey, `docs/research/ai-music-tools.md`, and Legal RL-476).**
+
+- **Rights order: Suno (paid plan), then ACE-Step, then Stable Audio 3, then Eleven (never in the repository).** Lyria is out (Lyria RealTime, the one that followed a live tempo and key, shuts on 15 December 2026).
+- **ACE-Step 1.5** is the one that matters. It is open, MIT code and weights (Legal to confirm the weights as published, LR-032), runs locally on Orb's GPU at the 16 GB boundary, and takes **`bpm`, `keyscale` and `timesignature` as settings** (the tempo is an anchor and may land a few BPM off). Its tasks fit this plan directly: **`lego`** adds one named track (drums, bass, guitar, keyboard, synth, strings and more) to audio we give it, which is the clean way to get layers on our own grid (our guide drums in, bass and guitar out); **`extract`** isolates one instrument from a finished take; repaint reworks a time range, which could repair a loop seam. The cost: a download of several GB and a Python setup (the EP's yes first); runs that use the GPU (below-normal priority, one at a time, never while Orb plays, through a wrapper Tools writes); and a training-data claim that is the vendor's own, which Legal notes as such.
+- **Stable Audio 3** (gated weights, community licence) and **Eleven Music** give no stems of their own, or only through a separate endpoint; both stay behind the first two.
+- **Demucs** pretrained weights are out (their licence is unclear and probably non-commercial); its code being MIT does not help.
+- **Stem fallback order, when Suno's own stems are not enough:** a partial-arrangement take (ask for the layer alone), then ACE-Step's `extract`, then Eleven's stem endpoint (never in the repository).
 
 **Not an option:** other people's music, sampled or "inspired"; real artists' names in a prompt (rule of the project).
 
@@ -129,7 +135,7 @@ Honest scale. "Floor Orb" is the goal; none of these is free of a catch, and the
 3. **Audio input:** our guide loops are our own, made by code written with AI; Suno holds a licence to uploads. Anything to add to what item 6 of `suno-music.md` already says?
 4. **Exclusivity and the litigation risk** (two labels sued in September 2026): a second source for the final music, so a ruling does not leave a hole. Does the plan need a line for "if Suno's terms or access change"?
 5. **Sample and soundfont licences** (route 3): list the exact libraries, their licence text, whether a rendered audio file can be redistributed in a public repository, and the credit lines needed.
-6. **Open-source separators and open-weight models:** the code licences and the weight licences separately; whether stems made with them from Suno audio carry any limit.
+6. **Open-weight models:** answered in part by RL-476 (Demucs weights out; ACE-Step second in the rights order, weights to be confirmed as published, LR-032). Still open: whether ACE-Step stems made from a **Suno** take (`extract`) carry any limit of Suno's terms.
 7. **A human composer:** a licence or work-for-hire note Orb could use, how credit would work, and what that does to the project's licence (still undecided).
 8. **AI disclosure:** Steam and itch.io listing text; the in-game credits line; `NOTICE.txt` for the music folder; the rule "made by code written with AI" for the guide tracks and placeholders, "made with Suno" for Suno files. Does a game with a hybrid of human-written motifs and AI-played stems say it differently?
 9. **A music-recognition check on every take** before it ships (a metal riff can land near an existing one by accident): who runs it and which tool is allowed (a download, or a web service that would get our audio).
@@ -156,9 +162,14 @@ These will sound like our existing sketches, **not like the final music**. They 
 
 **Step 4, a clip for Orb:** a 60-second recording of a scripted match off the real player, with the beam struggle starting at 20 s and the motif at 40 s, the events marked on the clip, sent with a caption (made by code written with AI).
 
-**Step 5, the Suno experiment (only if Orb says yes, after the engine proof):** one guide loop uploaded, three takes generated, the stems and a plain take downloaded, and a report: tempo drift, key, loop-cut cleanliness, how closely the band followed the guide. That gives us the hit rate that decides how much of route 1 to build.
+**Step 5, the source experiment (only if Orb says yes, after the engine proof).** Two shapes; Orb picks:
 
-**Needs from the EP for the proof:** (a) approval to download a Vorbis encoder (the Xiph `oggenc`, BSD; or a build of `ffmpeg`), vetted by Tools and Legal, as a one-time download for the music pipeline; (b) Orb's yes to the grid (160 BPM, E minor) before any file is made to it, since every later stem is cut to it; (c) a go for the Godot runs (one process at a time, short).
+- **5a, Suno alone:** one guide loop uploaded, three takes generated, the stems and a plain take downloaded, and a report: tempo drift, key, loop-cut cleanliness, how closely the band followed the guide.
+- **5b, the blind proof (Research's suggestion and Legal's rights order; the one I recommend).** One brief for both tools: 8 bars, 160 BPM, E minor, a palm-muted riff over double-kick drums, instrumental. **Five takes from Suno and five from ACE-Step, plus one ACE-Step run that uses `lego` to layer bass and guitar onto our own guide drums.** Our conform tool scores every take (tempo drift, key, loop seam) and writes the numbers down **before** anyone listens. Then Orb listens **blind**: the takes are cut to the same length and loudness and named by a letter, and Audio keeps the key to the letters until Orb has chosen. "Good for metal" is only settled by ear, so that listening decides the route; the numbers only decide which takes are worth Orb's ears. It also gives both hit rates (takes that fit the grid, out of takes made) and tells us whether `lego` layers beat partial-arrangement takes.
+
+Either way the report gives the hit rate that decides how much of route 1 or 4 to build.
+
+**Needs from the EP for the proof:** (a) approval to download a Vorbis encoder (the Xiph `oggenc`, BSD; or a build of `ffmpeg`), vetted by Tools and Legal, as a one-time download for the music pipeline; and, for 5b only, ACE-Step 1.5 (several GB, a Python setup, Legal's LR-032 read first) with a Tools wrapper for GPU runs; (b) Orb's yes to the grid (160 BPM, E minor) before any file is made to it, since every later stem is cut to it; (c) a go for the Godot runs (one process at a time, short).
 
 **Rough token cost** (my own work; Orb's tokens are only for reading and a few messages):
 
@@ -169,10 +180,11 @@ These will sound like our existing sketches, **not like the final music**. They 
 | Steps 1 to 3, placeholders, driver, checks | 120 to 160k |
 | Step 4, the clip | 20 to 30k |
 | **The proof in all** | **about 150 to 220k** |
-| Step 5, the Suno experiment: guide tool, conform tool, report | 60 to 100k |
+| Step 5a, the Suno experiment: guide tool, conform tool, report | 60 to 100k |
+| Step 5b, the blind proof: the above plus the ACE-Step runs, the blind pack and its key | 100 to 160k |
 | The full system after a route is chosen: all sections and layers, the heat meter's tuning, twelve motif slots, the lane lint, packs for each take, records | 400 to 700k, spread over weeks, most of it waiting on takes |
 
-The first sound Orb can hear is Step 4. The first sound Orb would call music is Step 5, and it depends on a take that fits.
+The first sound Orb can hear is Step 4. The first sound Orb would call music is Step 5, and it depends on a take that fits. The GPU runs of 5b are long runs: below-normal priority, one at a time, never while Orb is playing.
 
 ## 8. Open points
 
