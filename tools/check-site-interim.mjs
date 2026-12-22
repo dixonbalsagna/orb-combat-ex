@@ -12,7 +12,6 @@
 //   - the gate's words lack what Legal ruled (flashing effects, the finding against three a second, "no independent analyzer has been run", the advice for photosensitive epilepsy,
 //     "I understand, start", "Not now", the Reduce flashing line, the AI line) or the About page lacks the AI line, the privacy line of the feedback target in use (ui/data/send.json),
 //     the Godot (MIT) line or the Open Sans (OFL) line; or any page uses "safe", "seizure-safe", "tested for photosensitivity", "WCAG compliant", "certified" or "no flashing";
-//   - the freeze breadcrumbs are on /play/ without tools/site.json "crumbs": true (or absent with it), or their script has a network call or a URL;
 //   - the game's own strings (ui/data/*.json, Legal's RL-192 condition 2): the in-game notice (ui/data/terms.json prompt.menu_notice, photo_title, photo_body_a, photo_body_b, menu_rf_locked), the help of the settings row 'Flashing effects notice' and the label 'Color-blind mode' are not Legal's lines word for word (owner mode), a string promises a fix (owner mode), or any string a player reads has a British spelling (every mode; the still-pending ones are listed in tools/site-ui-spelling.json); on the one pin whose strings predate the swap (tools/site-ui-excuse.json, only in that commit's exported tree, only the listed rule kinds) those failures are printed as notes instead;
 //   - the placeholder-name scan finds KAI, VORR, Meridian or Calamity in a page, or in a file of the game's pack that is not on the allowlist (tools/site-name-scan.json).
 //   node tools/check-site-interim.mjs --site <site dir> [--config <site.json>] [--root <repo root>] [--record <release-pass.json>] [--ui-allow <site-ui-spelling.json>] [--ui-excuse <site-ui-excuse.json>] [--today YYYY-MM-DD] [--no-pack-scan]
@@ -21,7 +20,6 @@ import { join, resolve, relative, sep } from 'node:path';
 import { siteNotice } from './site-notice.mjs';
 import { scanHtml, scanPack, unallowed } from './site-name-scan.mjs';
 import { INTERIM_WAIVES } from './flash/release-pass.mjs';
-import { CRUMBS_PRIVACY, BUILD_LINE } from './site-crumbs.mjs';
 import { scanRoutes } from './site-routes.mjs';
 import { gateProblems, DEFAULT_FILE as SIGNATURE_GATE } from './flash/signature-gate.mjs';
 
@@ -128,7 +126,7 @@ if (play) {
   const canvasAt = play.indexOf('<canvas');
   if (gateAt < 0 || !(gateAt > bodyAt && gateAt < canvasAt)) bad('/play/: the gate is missing or is not before the game canvas in the body');
   if (!/id="gate-start"/.test(play)) bad('/play/: the gate has no button');
-  const clickAt = play.indexOf("addEventListener('click'", Math.max(0, gateAt));   // the gate's own script, after its overlay: a head script that listens for clicks (the breadcrumbs) comes before it
+  const clickAt = play.indexOf("addEventListener('click'", Math.max(0, gateAt));   // the gate's own script, after its overlay: a head script that listens for clicks comes before it
   if (clickAt < 0 || !/__startGame\s*\(\)/.test(play.slice(clickAt, clickAt + 400))) bad("/play/: the gate's button does not call window.__startGame");
   if (/<(audio|video)\b[^>]*\bautoplay\b/i.test(play)) bad('/play/: an audio or video element autoplays');
   if (!play.includes('<meta name="robots" content="noindex">')) bad('/play/ is not noindex');
@@ -197,51 +195,8 @@ if (play) {
   }
 }
 
-// The freeze breadcrumbs (tools/site-crumbs.mjs; docs/perf/phone-freeze-2026-10-26.md): local-only, and only while tools/site.json says "crumbs": true. The page must carry them exactly when the switch is on,
-// and their script must make no network call (nothing may be sent off the device).
-{
-  const marker = 'ocx.crumbs.v1';
-  const carries = !!play && play.includes(marker);
-  if (config.crumbs === true && play && !carries) bad('tools/site.json says "crumbs": true, but /play/ does not carry the freeze breadcrumbs (they are folded into the Web preset by tools/site-crumbs.mjs --apply before the export)');
-  if (config.crumbs !== true && carries) bad('/play/ carries the freeze breadcrumbs but tools/site.json does not say "crumbs": true: the breadcrumbs are a switched park, and the preset in the repository must not hold them');
-  if (carries) {
-    const script = (play.match(/<script>[\s\S]*?<\/script>/g) || []).find((s) => s.includes(marker)) || '';
-    for (const [re, what] of [[/\bfetch\s*\(/, 'fetch'], [/XMLHttpRequest/, 'XMLHttpRequest'], [/sendBeacon/, 'sendBeacon'], [/WebSocket/, 'WebSocket'], [/EventSource/, 'EventSource'], [/importScripts|import\s*\(/, 'an import'], [/new\s+Image\b|new\s+Worker\b|\.src\s*=/, 'an image, worker or src'], [/https?:\/\//, 'a URL'], [/document\.cookie/, 'a cookie'], [/navigator\.serviceWorker/, 'a service worker']])
-      if (re.test(script)) bad(`the freeze breadcrumbs' script uses ${what}: nothing may be sent off the device`);
-    if (!script) bad('the freeze breadcrumbs marker is on /play/ but not inside one of its inline scripts');
-    // the report's build line: the pin's short hash and its commit date (never "unknown", never the unfilled token), and the same as the tree's own build_info.json
-    const bm = /BUILD = '([^']*)'/.exec(script);
-    if (!bm) bad('the freeze breadcrumbs script has no build line (var BUILD)');
-    else if (!BUILD_LINE.test(bm[1])) bad(`the freeze breadcrumbs' build line reads "${bm[1]}": it must be "<short hash> <YYYY-MM-DD>" (tools/site-crumbs.mjs --apply and the pinned export pass it), so a report never reads "build: unknown"`);
-    else { try { const bi = JSON.parse(readFileSync(join(root, 'build_info.json'), 'utf8')); if (`${bi.commit} ${bi.date}` !== bm[1]) bad(`the freeze breadcrumbs' build line "${bm[1]}" is not the exported tree's own (${bi.commit} ${bi.date})`); } catch { /* no build_info.json in this root */ } }
-    // the note goes inside the click-through, in the slot the gate provides, so it never moves or covers the gate's buttons; over the game only when there is no gate
-    if (!/id="ocx-note-slot"/.test(play.slice(play.indexOf('id="gate"')))) bad('the freeze breadcrumbs are on, but the gate has no note slot (id ocx-note-slot, below its words and buttons)');
-    if (!script.includes('ocx-note-slot')) bad("the freeze breadcrumbs' script does not use the gate's note slot (id ocx-note-slot): its note would sit over the gate's buttons on a small phone");
-    // Legal's four conditions for the note inside the click-through (RL-190, 1f6b42dc)
-    // (1) it sits OUTSIDE the notice's own words: one empty slot, a child of the gate's own box after the About paragraph, so the word-for-word checks above still compare the notice untouched, and the script puts nothing into any other part of the gate
-    const gateTail = play.slice(play.indexOf('id="gate"'));
-    if ((gateTail.match(/id="ocx-note-slot"/g) || []).length !== 1) bad('the gate must have exactly one note slot (id ocx-note-slot)');
-    if (!/href="[^"]*about[^"]*"[^>]*>[^<]*<\/a><\/p>\n<div id="ocx-note-slot"><\/div>\n<\/div>/.test(gateTail)) bad("the gate's note slot must be an empty div of the gate's own box, straight after the About paragraph (outside every paragraph, heading, button and link of the notice)");
-    if (/slot\.(style|parentNode|parentElement|innerHTML|outerHTML|textContent|className|classList|setAttribute|remove)\b/.test(script)) bad("the freeze breadcrumbs' script does more to the gate's slot than append its note to it");
-    // (2) never above the warning or the buttons, and never pushing them off a small screen: the slot comes after the heading, both controls and the About link; the gate stays a fixed, scrolling, topmost box; and the note's own style in the slot is plain flow (no position, layer, offset, order, transform, float or negative margin)
-    const at = (s) => gateTail.indexOf(s);
-    const order = [at('id="gate-title"'), at('id="gate-start"'), at('id="gate-notnow"'), gateTail.search(/href="[^"]*about[^"]*"/), at('id="ocx-note-slot"')];
-    if (order.some((v, i) => v < 0 || (i > 0 && v <= order[i - 1]))) bad('the note slot is not after the gate\'s heading, its "I understand, start" button, "Not now" and the About link: the note would sit above the warning or the buttons');
-    const gateStyle = (/^id="gate"[^>]*style="([^"]*)"/.exec(gateTail) || [])[1] || '';
-    const gateZ = Number((/z-index:\s*(\d+)/.exec(gateStyle) || [])[1] || 0);
-    if (!/position:fixed/.test(gateStyle) || !/overflow:auto/.test(gateStyle) || gateZ < 1000) bad('the gate is no longer a fixed, scrolling, topmost box (position:fixed, overflow:auto, a high z-index): a note under its buttons could push them off a small screen or sit above them');
-    const slotStyle = (/slot\s*\?\s*'([^']*)'/.exec(script) || [])[1];
-    if (slotStyle === undefined) bad("the freeze breadcrumbs' script has no note style for when the slot is used");
-    else if (/(^|;)\s*(position|z-index|top|bottom|left|right|inset|order|transform|float|translate)\s*:|margin[a-z-]*\s*:[^;]*-\s*\d|display\s*:\s*none/.test(slotStyle)) bad("the note's style inside the gate is not plain flow (a position, layer, offset, order, transform, float, negative margin or display:none would let it cover or move the gate's buttons)");
-    // (3) Dismiss and Copy never change the gate's state or let anything skip it: the script never names the gate or the start function, never clicks or dispatches an event, looks up only its own elements (and the engine's status ones to read), and the gate's start is bound to its own button
-    if (/__startGame|\bgate\b|dispatchEvent|\.click\s*\(|\.submit\s*\(|location\s*=[^=]|location\.(href|assign|replace)\b/.test(script)) bad("the freeze breadcrumbs' script names the gate or its start function, clicks, dispatches an event or navigates: Dismiss and Copy must never change the gate's state");
-    for (const m of script.matchAll(/getElementById\('([^']*)'\)/g)) if (!/^(ocx-[a-z-]+|status|status-progress)$/.test(m[1])) bad(`the freeze breadcrumbs' script looks up #${m[1]}: it may touch only its own ocx- elements (and read the engine's status ones)`);
-    if (/querySelector|getElementsBy|\.closest\s*\(|\b(document|window|d|w)\.addEventListener\('(click|pointerdown|pointerup|mousedown|mouseup|touchstart|touchend)'/.test(script)) bad("the freeze breadcrumbs' script reaches elements by a query or listens for clicks on the whole page, where it could catch the gate's controls");
-    if (!/var (\w+) = document\.getElementById\('gate-start'\);[\s\S]{0,120}?\1\.addEventListener\('click'/.test(gateTail)) bad("the gate's start is not bound to its own button (a click listener on the gate or the page could be reached by the note's buttons)");
-    for (const claim of ['prepared once', 'it is still working']) if (script.includes(claim)) bad(`the freeze breadcrumbs' start line still says "${claim}": Legal (docs/legal/crumbs-screen.md section 2) took that claim out (a real hang looks the same; nothing promises once)`);
-    if (script.includes('PLACEHOLDER')) bad('the freeze breadcrumbs still carry PLACEHOLDER words (the start line, the note, the buttons): the visitor must never read them; the words come from Community and Marketing and pass Legal first (docs/legal/crumbs-screen.md section 2)');
-  }
-}
+// The freeze breadcrumbs were retired (2026-12-21; ADR 0016: the public page is a notice and holds no game): a page that still carries them is refused.
+if (play && play.includes('ocx.crumbs.v1')) bad('/play/ carries the retired freeze breadcrumbs: the preset in the repository must not hold them');
 
 // every other page: static, no game, only links to the gate, About or the holding page; the words; the scan
 for (const p of ALLOWED.filter((x) => x !== 'play/index.html')) {
@@ -291,36 +246,28 @@ for (const p of ALLOWED.filter((x) => x !== 'play/index.html')) {
       const pt = words && words.privacy_target;
       if (pt !== target) bad(`the privacy line was written for the feedback target "${pt}", but ui/data/send.json _target is "${target}": Legal's matching variant (ui/data/howto.json) must be used`);
       else if (PRIVACY[target]) {
-        // keyed to the freeze-breadcrumbs switch (Legal, docs/legal/crumbs-screen.md Q1): ON, Legal's new paragraph and not today's line; OFF, today's line exactly and not the new one
-        if (config.crumbs === true) {
-          if (target !== 'none') bad('the freeze breadcrumbs are on, but Legal wrote the switch-on privacy paragraph for the feedback target none only');
-          if (!t.includes(CRUMBS_PRIVACY)) bad("the freeze breadcrumbs are on, but /about/ does not carry Legal's switch-on privacy paragraph word for word (docs/legal/crumbs-screen.md, Q1)");
-          if (t.includes('This game collects and sends no personal data')) bad('the freeze breadcrumbs are on, but /about/ still says "collects and sends no personal data": Legal replaced that line while they are on');
-        } else {
-          if (!t.includes(PRIVACY[target])) bad("/about/ does not carry Legal's privacy line for the feedback target in use");
-          if (t.includes('does not use trackers') || t.includes(CRUMBS_PRIVACY.slice(0, 60))) bad('the freeze breadcrumbs are off, but /about/ carries the switch-on privacy paragraph');
-        }
+        if (!t.includes(PRIVACY[target])) bad("/about/ does not carry Legal's privacy line for the feedback target in use");
       }
       else bad(`there is no Legal privacy line recorded for the feedback target "${target}" in tools/check-site-interim.mjs`);
     }
   }
 }
 
-// The game's own About line (ui/data/howto.json, the "none" variant) says what the page says: Legal's switch-on paragraph while the breadcrumbs are on, today's line while they are off.
+// The game's own About line (ui/data/howto.json, the "none" variant) says what the page says.
 {
   const hf = join(root, 'ui/data/howto.json');
   if (existsSync(hf)) {
     let found = null;
     const walkJ = (n) => { if (found !== null || !n || typeof n !== 'object') return; if (n.icon === 'about_privacy_none' && typeof n.text === 'string') { found = n.text; return; } for (const v of Object.values(n)) walkJ(v); };
     try { walkJ(JSON.parse(readFileSync(hf, 'utf8'))); } catch (e) { bad(`ui/data/howto.json could not be read: ${e.message}`); }
-    const want = config.crumbs === true ? CRUMBS_PRIVACY : PRIVACY.none;
+    const want = PRIVACY.none;
     if (found === null) bad('ui/data/howto.json has no about_privacy_none line');
-    else if (found !== want) bad(config.crumbs === true ? "the freeze breadcrumbs are on, but the game's own About line (ui/data/howto.json about_privacy_none) is not Legal's switch-on paragraph (tools/site-crumbs.mjs --apply sets it in the tree that is exported)" : "the game's own About line (ui/data/howto.json about_privacy_none) is not today's privacy line, which must stay exactly as it is while the freeze breadcrumbs are off");
+    else if (found !== want) bad("the game's own About line (ui/data/howto.json about_privacy_none) must stay exactly as Legal wrote it for the page");
   }
 }
 
-// No cookie: Legal's switch-on words say the page "does not use trackers", so nothing on the site may set a cookie: no assignment to document.cookie, no Cookie Store write, no Set-Cookie text in any script or page of
-// the site (the engine's own glue and the audio worklets included). A request header cannot be checked here: GitHub Pages sets none, and the breadcrumbs make no request.
+// No cookie: the page sends nothing and keeps nothing, so nothing on the site may set one: no assignment to document.cookie, no Cookie Store write, no Set-Cookie text in any script or page of the site
+// (the engine's own glue and the audio worklets included). A request header cannot be checked here: GitHub Pages sets none.
 for (const p of files.filter((f) => /\.(js|mjs|html?)$/i.test(f))) {
   const body = read(p);
   for (const [re, what] of [[/document\s*\.\s*cookie\s*=(?!=)/, 'an assignment to document.cookie'], [/cookieStore\s*\.\s*(set|delete)\s*\(/, 'a Cookie Store write'], [/Set-Cookie/i, 'Set-Cookie']])

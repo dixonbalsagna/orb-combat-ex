@@ -38,8 +38,11 @@ Read with care:
 | `plain_fight` | the golden tool (`sim/core/tools/parity.gd`) must know the switch |
 | `crater_cut_only` | it moves 6 of 90 golden rows, and its tilted floor still wants a yes |
 | `music` | the AI disclosure must be on wherever music plays; Legal or Tools to confirm the program's words cover it |
-| every `pile_*` row | does nothing in main unless the horde is on (`fight/horde.json` enabled), which is not a row: `--lan` turns it on. The landing must say whether it goes too |
 | rows that change play | one golden window in the same landing |
+
+### Carried, with no effect until Pile-On is chosen
+
+Every `pile_*` row (and the others that only write `fight/horde.json`). Not blocked: they do nothing in a one-on-one. **But Pile-On cannot be chosen at all unless `fight/horde.json` `enabled` is on**, which is not a row (`--lan` turns it on). Turning it on in main leaves the menu's one-on-one as it is (the menu names the mode: `render/core/main.gd`), and changes two defaults: **network play becomes Pile-On** (no network screen picks a mode yet), and any match started without naming the mode (tools, checks, replays) is a Pile-On.
 
 **What CI says with all 50 on:** the data job passes (46 of 46, run on a scratch branch). The Godot jobs need a runner; that result is added here.
 

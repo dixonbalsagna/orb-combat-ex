@@ -24,7 +24,6 @@ import { join, resolve } from 'node:path';
 import { siteNotice } from './site-notice.mjs';
 import { verify as verifyReleasePass, interimOf } from './flash/release-pass.mjs';
 import { aboutPage, gateOverlay, GATE_SCRIPT } from './site-interim.mjs';
-import { CRUMBS_PRIVACY } from './site-crumbs.mjs';
 import { shellSnippet, injectShell } from './lib/audio-shell.mjs';
 import { inProgram, loadSnippets, noticeSection } from './third-party.mjs';
 
@@ -134,7 +133,7 @@ if (config.interim) {
   play = replaceOnce(play, '<title>Orb Combat EX</title>', '<title>Orb Combat EX</title>\n\t\t<meta name="robots" content="noindex">');
   play = replaceOnce(play, "\t\tsetStatusMode('progress');\n\t\tengine.startGame({", "\t\twindow.__startGame = function () {\n\t\tsetStatusMode('progress');\n\t\tengine.startGame({");
   play = replaceOnce(play, '\t\t}, displayFailureNotice);\n\t}\n}());', '\t\t}, displayFailureNotice);\n\t\t};\n\t}\n}());');
-  play = replaceOnce(play, '\t<body>\n', `\t<body>\n${gateOverlay(text, { holding: '../', about: '../about/' }, { noteSlot: config.crumbs === true })}\n`);
+  play = replaceOnce(play, '\t<body>\n', `\t<body>\n${gateOverlay(text, { holding: '../', about: '../about/' })}\n`);
   play = replaceOnce(play, '\t</body>', `\t\t${GATE_SCRIPT}\n\t</body>`);
   play = injectShell(play, SHELL);   // Audio's snippet: a pad press wakes the engine's audio (the EP, 2026-11-07)
   writeFileSync(join(outDir, 'play', 'index.html'), play);
@@ -146,7 +145,7 @@ if (config.interim) {
   const pck = join(webDir, 'index.pck');
   const held = existsSync(pck) ? inProgram(readFileSync(pck), loadSnippets()) : [];
   for (const r of held.filter((x) => !x.license)) console.log(`WARNING: the web build holds code with no known terms (${r.title}, tools/third-party.json row ${r.id}): to be replaced before it is public (RL-292)`);
-  put('about/index.html', aboutPage(text, lic, { play: '../play/', privacy: config.crumbs === true ? CRUMBS_PRIVACY : null }, noticeSection(held)));
+  put('about/index.html', aboutPage(text, lic, { play: '../play/' }, noticeSection(held)));
   console.log(`site built in ${outDir}: INTERIM (${owner ? 'owner-approved: ' + owner + (I.expires ? ', until ' + I.expires : ', no expiry') : I.legal + ', until ' + I.expires}): /play/ behind the click-through; /, /bench/, /band/ and /404.html are the holding page; /about/ has the notices`);
   process.exit(0);
 }

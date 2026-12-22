@@ -46,9 +46,7 @@ ${bodyHtml}
 export function aboutPage(text, lic, links, third = '') {   // third: tools/third-party.mjs noticeSection, for other people's code the published build holds (RL-289)
   const parts = [];
   parts.push(`<h1>${esc(text.about.heading)}</h1>`);
-  // with the freeze breadcrumbs on (tools/site-crumbs.mjs) the Privacy paragraph is Legal's switch-on paragraph; off, the words file's own
-  let blocks = text.about.blocks;
-  if (links.privacy) { const k = blocks.findIndex((b) => b.h2 === 'Privacy'); if (k < 0 || blocks[k + 1] === undefined || blocks[k + 1].p === undefined) throw new Error('the words file has no Privacy heading with a paragraph after it'); blocks = blocks.map((b, i) => (i === k + 1 ? { p: links.privacy } : b)); }
+  const blocks = text.about.blocks;
   parts.push(blocksHtml(blocks));
   parts.push(`<p><a href="${esc(links.play)}">${esc(text.gate.button)}: the game's first screen</a></p>`);
   parts.push('<h2>Godot Engine</h2>');
@@ -111,7 +109,7 @@ ${blocksHtml(text.gate.blocks)}
 <p id="gate-under" style="${small}">${esc(text.gate.under)}</p>
 <p id="gate-ai" style="${small}">${esc(text.gate.ai)}</p>
 ${text.gate.contact ? `<p id="gate-contact" style="${small}">${esc(text.gate.contact)}</p>
-` : ''}<p style="font-size:.85rem"><a style="color:#8fb8ff" href="${esc(hrefs.about)}">${esc(text.gate.about)}</a></p>${opts.noteSlot ? '\n<div id="ocx-note-slot"></div>' : ''}
+` : ''}<p style="font-size:.85rem"><a style="color:#8fb8ff" href="${esc(hrefs.about)}">${esc(text.gate.about)}</a></p>
 </div>
 </div>`;
 }

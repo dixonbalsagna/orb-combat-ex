@@ -16,7 +16,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyCrumbs, applyPrivacy, crumbsOn } from './site-crumbs.mjs';
 import { setWebCustomTemplate } from './flash/web-preset.mjs';
 import { templateFor, RECORD_FILE } from './site-template.mjs';
 import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
@@ -99,12 +98,6 @@ export function exportPinned(pin, webDir, o = {}) {
     const txt = readFileSync(ff, 'utf8');
     if (/"capture_hook"\s*:/.test(txt)) writeFileSync(ff, txt.replace(/"capture_hook"\s*:\s*false/, '"capture_hook": true'));
   }
-  // the freeze breadcrumbs (tools/site-crumbs.mjs, off unless tools/site.json says "crumbs": true): folded into THIS tree's Web preset only, by the repository's own web-head.mjs, so the pinned
-  // commit need not carry them and the committed preset never does
-  if (o.crumbs) {   // the report's build line is the pin's short hash and its commit date; the game's own About line says what the page says (Legal's switch-on words)
-    applyCrumbs(join(tree, 'export_presets.cfg'), `${pin.slice(0, 7)} ${date}`);
-    applyPrivacy(tree);
-  }
   run(['--headless', '--path', tree, '--import']);
   run(['--headless', '--path', tree, '--export-release', 'Web', join(webDir, 'index.html')]);
   if (!existsSync(join(webDir, 'index.html'))) throw new Error('the pinned export produced no index.html');
@@ -124,7 +117,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     if (!pin) { console.error('site pin: the site is offline: there is no pinned commit to export'); process.exit(2); }
     try {
       const godot = opt('--godot') || process.env.GODOT;
-      const tree = exportPinned(pin, resolve(web), { tree: opt('--tree'), godot, godotNode: opt('--godot-node'), lock: !!config.interim, crumbs: crumbsOn(config), hook: args.includes('--hook') });
+      const tree = exportPinned(pin, resolve(web), { tree: opt('--tree'), godot, godotNode: opt('--godot-node'), lock: !!config.interim, hook: args.includes('--hook') });
       console.log(`pinned ${pin.slice(0, 8)} exported to ${web} (tree ${tree})`);
     } catch (e) { console.error(`site pin: ${e.message}`); process.exit(1); }
   } else {

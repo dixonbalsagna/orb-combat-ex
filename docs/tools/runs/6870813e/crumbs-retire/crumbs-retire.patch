@@ -1,0 +1,503 @@
+diff --git a/docs/tools/site-interim.md b/docs/tools/site-interim.md
+index ab6574ebd..2eddfc7b7 100644
+--- a/docs/tools/site-interim.md
++++ b/docs/tools/site-interim.md
+@@ -156,28 +156,9 @@ Legal's fixed lines (docs/legal/page-fixed-lines.md, RL-166, 2026-10-22) are now
+ - **2026-10-19 to 2026-10-22 the site ran a pin that no nightly had measured.** On 2026-10-19 the published commit changed from 5c46feca (nightly run: 16 clips, max 3.5, none over) to 257a766c with no nightly run on the new commit, which is a take-down trigger under Legal's addendum 11 (RL-161). It was a missed safeguard, not a known harm: when the nightly was run on 257a766c afterwards (f00357f7) nothing was over, and the site was taken offline (86d44e54) on the EP's word until the run existed.
+ - **The "TAKE DOWN" line of the 2026-10-22 nightly was against a limit of 3**, an artefact of the site being offline: with `tools/site.json` at `offline: true` and no `interim`, the nightly fell back to the plain limit. The owner limit is 3.5 and nothing was over it. The nightly now takes its limit from the interim's record (`tools/site-interim-owner.json`) when the site is offline or a pin is given, so the line cannot be wrong that way again. Rule kept: a pin change is followed by a nightly on the NEW commit BEFORE the pin moves .
+ 
+-## The freeze breadcrumbs: a switch, off by default (2026-10-26)
+-
+-Performance's park `docs/perf/web-shell/ocx-crumbs.js` (docs/perf/phone-freeze-2026-10-26.md) puts local-only freeze breadcrumbs, a copyable report and a context-loss notice into the web page. It is wired as a switch of its own:
+-- **The switch:** `tools/site.json` `"crumbs": true`. Absent, false or anything else is off. (Nothing in the file changed: off is the default.) `node tools/site-crumbs.mjs --status` prints which.
+-- **What it does when on:** the committed `export_presets.cfg` stays as it is; the switch folds the block into the Web preset of the checkout that is about to be exported, by the repository's own `web-head.mjs --write --crumbs --cfg`. CI's `site` job has one new step before the HEAD export (`node tools/site-crumbs.mjs --apply`: prints "off" and changes nothing when the switch is off); the pinned export (`tools/site-pin.mjs`, which the site job and the nightly use) does the same to its own scratch tree.
+-- **The check:** `tools/check-site-interim.mjs` fails a /play/ that carries the breadcrumbs while the switch is off (so the preset in the repository cannot hold them by accident), fails a switch that is on with no breadcrumbs on the page, and **fails a breadcrumbs script with any network call** (fetch, XMLHttpRequest, sendBeacon, WebSocket, EventSource, an import, an image, a worker, a src assignment, a URL, a cookie, a service worker). Nothing may be sent off the device. One real interaction was found and fixed: the check read the gate's click wiring as the first `addEventListener('click'` on the page, which the breadcrumbs' own head script now precedes; it looks from the gate on.
+-- **Proof, on real exports of HEAD (Godot 4.7.2 web export, the owner interim config, the pinned tree's locked root as CI uses):** the page with the breadcrumbs and the switch on passes; the same page with the switch off fails; the plain page with the switch off passes; the plain page with the switch on fails. The self-tests: `site-interim-selftest` 104 checks (the real park's block, six network-call cases, the four switch cases), `site-pin-selftest` 26 (the pinned tree's preset carries the block only when asked).
+-- **For the EP before flipping it on:** (1) the page gains a public line from the park ("First start takes longer on a phone ... it is still working") and a "last time the page stopped responding" note: the look gate and the words (Communications, Legal); (2) the page then stores a record in the visitor's own localStorage (device facts, stage, stalls) that is never sent; the About page says "collects and sends no personal data": Legal should say whether a local-only record changes that sentence. It is not Tools' to decide.
+-
+-### Legal's switch-keyed privacy words, the cookie check and the phone check (2026-10-26, RL-188)
+-- **The words follow the switch.** `tools/site-crumbs.mjs` holds Legal's paragraph (docs/legal/crumbs-screen.md, Q1) as `CRUMBS_PRIVACY`, and a self-test holds it equal to Legal's document word for word. With the switch **on**: the About page is built with it in place of the Privacy paragraph (`tools/build-site.mjs`), and the game's own About line (`ui/data/howto.json`, the `about_privacy_none` variant) is set to it in the exported tree (`site-crumbs.mjs --apply` in CI's checkout, the pinned export in its scratch tree: the committed file is never changed). With the switch **off**: today's line, exactly, in both places.
+-- **The check** (`tools/check-site-interim.mjs`) fails on a mismatch either way: on, the About page without Legal's paragraph, or still saying "collects and sends no personal data", or the game's own line not Legal's; off, the About page carrying the new paragraph, or the game's own line not today's.
+-- **No cookie.** The check fails if any script or page of the site assigns `document.cookie`, writes the Cookie Store or contains `Set-Cookie` (the engine's glue and the audio worklets included); reading is not a finding. On the real export no file does (the only "document.cookie" in the whole site is a word inside the wasm's compression dictionary), the project's own text names no cookie, and in headless Chrome at 375 by 667 with the switch on `document.cookie` is empty and the Cookie Store holds none. A request header cannot be seen here: GitHub Pages sets none, and the breadcrumbs make no request.
+-- **The words in the park must be final.** The check also fails a page whose breadcrumbs script still carries `PLACEHOLDER` (Performance's revision, in progress, uses placeholders until Community's and Marketing's words pass Legal) or the two claims Legal took out of the start line, "prepared once" and "it is still working". So the switch cannot be flipped on by mistake before the words land.
+-- **The click-through still gates everything, on a small phone, with the switch on** (the real site built from a real export, 375 by 667, with and without a stored stall record so the note shows): the gate (z-index 100000) covers the page; "I understand, start", "Not now" and the "Licenses, notices and privacy" link are all in the view and are the elements hit at their centres; the engine is not started (`#status` hidden, the start function defined and not called); the line (z-index 2) and the note (z-index 6) are under the gate, so they neither start the game, skip the notice nor cover a button. They show only after the gate is dismissed. The gate is 709 px tall at that width, so it scrolls a little; the three controls are within the first screen.
+-
+-### The build line and the note's place (2026-10-26, brief from the EP after Perf's words and Legal's landed)
+-- **The build line.** `web-head.mjs --build "<short hash> <YYYY-MM-DD>"` (else env `OCX_BUILD`) fills the report's `build:`. `node tools/site-crumbs.mjs --apply` takes `--build` or reads it from the `build_info.json` beside the preset (tools/write-build-info.mjs writes it in CI before this step); the pinned export (`tools/site-pin.mjs`) passes the pin's short hash and its commit date. `applyCrumbs` refuses to run without a well-formed line, so a pinned report never reads "build: unknown". `tools/check-site-interim.mjs` fails a page whose breadcrumbs script has `unknown`, the unfilled `@@BUILD@@` token or a malformed line, and one that is not the exported tree's own `build_info.json` (when the root has one).
+-- **The note's place.** With the switch on, the click-through carries an empty `<div id="ocx-note-slot">` after its About link (`gateOverlay(text, hrefs, { noteSlot: true })`, set by `tools/build-site.mjs`; off: the gate is byte for byte as it was). Performance's script puts its "last time the game froze" note in that slot when there is one (patch `docs/tools/pending/ocx-note-slot.patch` on `docs/perf/web-shell/ocx-crumbs.js`), and over the game as before when there is none (no click-through). The check fails a switch-on gate with no slot and a script that never uses the slot, so the two halves cannot drift apart.
+-- **Proof** (a stub page: the real gate markup with the slot, the patched park, a primed stall record; launcher, below-normal priority; stills in docs/tools): at 360 by 640 and 375 by 667 the "I understand, start" button, "Not now" and the About link sit where they sat without the note (start y 124, not-now y 139, about y 308), the note sits below them (y 341 to 568), the top element at each button's centre is the button, the engine does not start, no cookie. Without a gate the note is fixed at the top of the page over the game. Still: `docs/tools/slot-still-360x640.png`.
+-- **Legal's conditions for the note (RL-190), checked by `tools/check-site-interim.mjs`:** (1) the slot is one empty div that is a child of the gate's own box straight after the About paragraph, so the notice's words are untouched and the script may only append to it; (2) it comes after the heading, both controls and the About link, the gate stays fixed, scrolling and topmost, and the note's style in the slot is plain flow (no position, layer, offset, order, transform, float, negative margin or display:none); (3) the script never names the gate or its start function, never clicks or dispatches an event, looks up only its own ocx- elements (and reads the engine's status ones), has no query or page-wide click listener, and the gate's start is bound to its own button. 16 self-test cases break each one in turn.
+-- **Trade-off.** The note is at the bottom of the gate's words, so on a shorter phone it is below the fold and the gate scrolls (it is `overflow:auto`). Putting it directly under the buttons would push the lock line and the About link down instead; the EP can ask for that.
++## The freeze breadcrumbs: retired (2026-12-21)
++
++The public page holds no game (ADR 0016), so the switch, `tools/site-crumbs.mjs` and its checks are gone. `check-site-interim.mjs` refuses a page that still carries them, and keeps the no-cookie check. The history is in git; the park and `web-head.mjs` are Performance's to remove.
+ 
+ ## The game's own strings (2026-10-27, Legal's RL-192 condition 2)
+ 
+diff --git a/tools/build-site.mjs b/tools/build-site.mjs
+index f9b06c4f3..2e87ff77b 100644
+--- a/tools/build-site.mjs
++++ b/tools/build-site.mjs
+@@ -24,7 +24,6 @@ import { join, resolve } from 'node:path';
+ import { siteNotice } from './site-notice.mjs';
+ import { verify as verifyReleasePass, interimOf } from './flash/release-pass.mjs';
+ import { aboutPage, gateOverlay, GATE_SCRIPT } from './site-interim.mjs';
+-import { CRUMBS_PRIVACY } from './site-crumbs.mjs';
+ import { shellSnippet, injectShell } from './lib/audio-shell.mjs';
+ import { inProgram, loadSnippets, noticeSection } from './third-party.mjs';
+ 
+@@ -134,7 +133,7 @@ if (config.interim) {
+   play = replaceOnce(play, '<title>Orb Combat EX</title>', '<title>Orb Combat EX</title>\n\t\t<meta name="robots" content="noindex">');
+   play = replaceOnce(play, "\t\tsetStatusMode('progress');\n\t\tengine.startGame({", "\t\twindow.__startGame = function () {\n\t\tsetStatusMode('progress');\n\t\tengine.startGame({");
+   play = replaceOnce(play, '\t\t}, displayFailureNotice);\n\t}\n}());', '\t\t}, displayFailureNotice);\n\t\t};\n\t}\n}());');
+-  play = replaceOnce(play, '\t<body>\n', `\t<body>\n${gateOverlay(text, { holding: '../', about: '../about/' }, { noteSlot: config.crumbs === true })}\n`);
++  play = replaceOnce(play, '\t<body>\n', `\t<body>\n${gateOverlay(text, { holding: '../', about: '../about/' })}\n`);
+   play = replaceOnce(play, '\t</body>', `\t\t${GATE_SCRIPT}\n\t</body>`);
+   play = injectShell(play, SHELL);   // Audio's snippet: a pad press wakes the engine's audio (the EP, 2026-11-07)
+   writeFileSync(join(outDir, 'play', 'index.html'), play);
+@@ -146,7 +145,7 @@ if (config.interim) {
+   const pck = join(webDir, 'index.pck');
+   const held = existsSync(pck) ? inProgram(readFileSync(pck), loadSnippets()) : [];
+   for (const r of held.filter((x) => !x.license)) console.log(`WARNING: the web build holds code with no known terms (${r.title}, tools/third-party.json row ${r.id}): to be replaced before it is public (RL-292)`);
+-  put('about/index.html', aboutPage(text, lic, { play: '../play/', privacy: config.crumbs === true ? CRUMBS_PRIVACY : null }, noticeSection(held)));
++  put('about/index.html', aboutPage(text, lic, { play: '../play/' }, noticeSection(held)));
+   console.log(`site built in ${outDir}: INTERIM (${owner ? 'owner-approved: ' + owner + (I.expires ? ', until ' + I.expires : ', no expiry') : I.legal + ', until ' + I.expires}): /play/ behind the click-through; /, /bench/, /band/ and /404.html are the holding page; /about/ has the notices`);
+   process.exit(0);
+ }
+diff --git a/tools/check-site-interim.mjs b/tools/check-site-interim.mjs
+index c7c28a90f..84e2f2095 100644
+--- a/tools/check-site-interim.mjs
++++ b/tools/check-site-interim.mjs
+@@ -12,7 +12,6 @@
+ //   - the gate's words lack what Legal ruled (flashing effects, the finding against three a second, "no independent analyzer has been run", the advice for photosensitive epilepsy,
+ //     "I understand, start", "Not now", the Reduce flashing line, the AI line) or the About page lacks the AI line, the privacy line of the feedback target in use (ui/data/send.json),
+ //     the Godot (MIT) line or the Open Sans (OFL) line; or any page uses "safe", "seizure-safe", "tested for photosensitivity", "WCAG compliant", "certified" or "no flashing";
+-//   - the freeze breadcrumbs are on /play/ without tools/site.json "crumbs": true (or absent with it), or their script has a network call or a URL;
+ //   - the game's own strings (ui/data/*.json, Legal's RL-192 condition 2): the in-game notice (ui/data/terms.json prompt.menu_notice, photo_title, photo_body_a, photo_body_b, menu_rf_locked), the help of the settings row 'Flashing effects notice' and the label 'Color-blind mode' are not Legal's lines word for word (owner mode), a string promises a fix (owner mode), or any string a player reads has a British spelling (every mode; the still-pending ones are listed in tools/site-ui-spelling.json); on the one pin whose strings predate the swap (tools/site-ui-excuse.json, only in that commit's exported tree, only the listed rule kinds) those failures are printed as notes instead;
+ //   - the placeholder-name scan finds KAI, VORR, Meridian or Calamity in a page, or in a file of the game's pack that is not on the allowlist (tools/site-name-scan.json).
+ //   node tools/check-site-interim.mjs --site <site dir> [--config <site.json>] [--root <repo root>] [--record <release-pass.json>] [--ui-allow <site-ui-spelling.json>] [--ui-excuse <site-ui-excuse.json>] [--today YYYY-MM-DD] [--no-pack-scan]
+@@ -21,7 +20,6 @@ import { join, resolve, relative, sep } from 'node:path';
+ import { siteNotice } from './site-notice.mjs';
+ import { scanHtml, scanPack, unallowed } from './site-name-scan.mjs';
+ import { INTERIM_WAIVES } from './flash/release-pass.mjs';
+-import { CRUMBS_PRIVACY, BUILD_LINE } from './site-crumbs.mjs';
+ import { scanRoutes } from './site-routes.mjs';
+ import { gateProblems, DEFAULT_FILE as SIGNATURE_GATE } from './flash/signature-gate.mjs';
+ 
+@@ -128,7 +126,7 @@ if (play) {
+   const canvasAt = play.indexOf('<canvas');
+   if (gateAt < 0 || !(gateAt > bodyAt && gateAt < canvasAt)) bad('/play/: the gate is missing or is not before the game canvas in the body');
+   if (!/id="gate-start"/.test(play)) bad('/play/: the gate has no button');
+-  const clickAt = play.indexOf("addEventListener('click'", Math.max(0, gateAt));   // the gate's own script, after its overlay: a head script that listens for clicks (the breadcrumbs) comes before it
++  const clickAt = play.indexOf("addEventListener('click'", Math.max(0, gateAt));   // the gate's own script, after its overlay: a head script that listens for clicks comes before it
+   if (clickAt < 0 || !/__startGame\s*\(\)/.test(play.slice(clickAt, clickAt + 400))) bad("/play/: the gate's button does not call window.__startGame");
+   if (/<(audio|video)\b[^>]*\bautoplay\b/i.test(play)) bad('/play/: an audio or video element autoplays');
+   if (!play.includes('<meta name="robots" content="noindex">')) bad('/play/ is not noindex');
+@@ -197,51 +195,8 @@ if (play) {
+   }
+ }
+ 
+-// The freeze breadcrumbs (tools/site-crumbs.mjs; docs/perf/phone-freeze-2026-10-26.md): local-only, and only while tools/site.json says "crumbs": true. The page must carry them exactly when the switch is on,
+-// and their script must make no network call (nothing may be sent off the device).
+-{
+-  const marker = 'ocx.crumbs.v1';
+-  const carries = !!play && play.includes(marker);
+-  if (config.crumbs === true && play && !carries) bad('tools/site.json says "crumbs": true, but /play/ does not carry the freeze breadcrumbs (they are folded into the Web preset by tools/site-crumbs.mjs --apply before the export)');
+-  if (config.crumbs !== true && carries) bad('/play/ carries the freeze breadcrumbs but tools/site.json does not say "crumbs": true: the breadcrumbs are a switched park, and the preset in the repository must not hold them');
+-  if (carries) {
+-    const script = (play.match(/<script>[\s\S]*?<\/script>/g) || []).find((s) => s.includes(marker)) || '';
+-    for (const [re, what] of [[/\bfetch\s*\(/, 'fetch'], [/XMLHttpRequest/, 'XMLHttpRequest'], [/sendBeacon/, 'sendBeacon'], [/WebSocket/, 'WebSocket'], [/EventSource/, 'EventSource'], [/importScripts|import\s*\(/, 'an import'], [/new\s+Image\b|new\s+Worker\b|\.src\s*=/, 'an image, worker or src'], [/https?:\/\//, 'a URL'], [/document\.cookie/, 'a cookie'], [/navigator\.serviceWorker/, 'a service worker']])
+-      if (re.test(script)) bad(`the freeze breadcrumbs' script uses ${what}: nothing may be sent off the device`);
+-    if (!script) bad('the freeze breadcrumbs marker is on /play/ but not inside one of its inline scripts');
+-    // the report's build line: the pin's short hash and its commit date (never "unknown", never the unfilled token), and the same as the tree's own build_info.json
+-    const bm = /BUILD = '([^']*)'/.exec(script);
+-    if (!bm) bad('the freeze breadcrumbs script has no build line (var BUILD)');
+-    else if (!BUILD_LINE.test(bm[1])) bad(`the freeze breadcrumbs' build line reads "${bm[1]}": it must be "<short hash> <YYYY-MM-DD>" (tools/site-crumbs.mjs --apply and the pinned export pass it), so a report never reads "build: unknown"`);
+-    else { try { const bi = JSON.parse(readFileSync(join(root, 'build_info.json'), 'utf8')); if (`${bi.commit} ${bi.date}` !== bm[1]) bad(`the freeze breadcrumbs' build line "${bm[1]}" is not the exported tree's own (${bi.commit} ${bi.date})`); } catch { /* no build_info.json in this root */ } }
+-    // the note goes inside the click-through, in the slot the gate provides, so it never moves or covers the gate's buttons; over the game only when there is no gate
+-    if (!/id="ocx-note-slot"/.test(play.slice(play.indexOf('id="gate"')))) bad('the freeze breadcrumbs are on, but the gate has no note slot (id ocx-note-slot, below its words and buttons)');
+-    if (!script.includes('ocx-note-slot')) bad("the freeze breadcrumbs' script does not use the gate's note slot (id ocx-note-slot): its note would sit over the gate's buttons on a small phone");
+-    // Legal's four conditions for the note inside the click-through (RL-190, 1f6b42dc)
+-    // (1) it sits OUTSIDE the notice's own words: one empty slot, a child of the gate's own box after the About paragraph, so the word-for-word checks above still compare the notice untouched, and the script puts nothing into any other part of the gate
+-    const gateTail = play.slice(play.indexOf('id="gate"'));
+-    if ((gateTail.match(/id="ocx-note-slot"/g) || []).length !== 1) bad('the gate must have exactly one note slot (id ocx-note-slot)');
+-    if (!/href="[^"]*about[^"]*"[^>]*>[^<]*<\/a><\/p>\n<div id="ocx-note-slot"><\/div>\n<\/div>/.test(gateTail)) bad("the gate's note slot must be an empty div of the gate's own box, straight after the About paragraph (outside every paragraph, heading, button and link of the notice)");
+-    if (/slot\.(style|parentNode|parentElement|innerHTML|outerHTML|textContent|className|classList|setAttribute|remove)\b/.test(script)) bad("the freeze breadcrumbs' script does more to the gate's slot than append its note to it");
+-    // (2) never above the warning or the buttons, and never pushing them off a small screen: the slot comes after the heading, both controls and the About link; the gate stays a fixed, scrolling, topmost box; and the note's own style in the slot is plain flow (no position, layer, offset, order, transform, float or negative margin)
+-    const at = (s) => gateTail.indexOf(s);
+-    const order = [at('id="gate-title"'), at('id="gate-start"'), at('id="gate-notnow"'), gateTail.search(/href="[^"]*about[^"]*"/), at('id="ocx-note-slot"')];
+-    if (order.some((v, i) => v < 0 || (i > 0 && v <= order[i - 1]))) bad('the note slot is not after the gate\'s heading, its "I understand, start" button, "Not now" and the About link: the note would sit above the warning or the buttons');
+-    const gateStyle = (/^id="gate"[^>]*style="([^"]*)"/.exec(gateTail) || [])[1] || '';
+-    const gateZ = Number((/z-index:\s*(\d+)/.exec(gateStyle) || [])[1] || 0);
+-    if (!/position:fixed/.test(gateStyle) || !/overflow:auto/.test(gateStyle) || gateZ < 1000) bad('the gate is no longer a fixed, scrolling, topmost box (position:fixed, overflow:auto, a high z-index): a note under its buttons could push them off a small screen or sit above them');
+-    const slotStyle = (/slot\s*\?\s*'([^']*)'/.exec(script) || [])[1];
+-    if (slotStyle === undefined) bad("the freeze breadcrumbs' script has no note style for when the slot is used");
+-    else if (/(^|;)\s*(position|z-index|top|bottom|left|right|inset|order|transform|float|translate)\s*:|margin[a-z-]*\s*:[^;]*-\s*\d|display\s*:\s*none/.test(slotStyle)) bad("the note's style inside the gate is not plain flow (a position, layer, offset, order, transform, float, negative margin or display:none would let it cover or move the gate's buttons)");
+-    // (3) Dismiss and Copy never change the gate's state or let anything skip it: the script never names the gate or the start function, never clicks or dispatches an event, looks up only its own elements (and the engine's status ones to read), and the gate's start is bound to its own button
+-    if (/__startGame|\bgate\b|dispatchEvent|\.click\s*\(|\.submit\s*\(|location\s*=[^=]|location\.(href|assign|replace)\b/.test(script)) bad("the freeze breadcrumbs' script names the gate or its start function, clicks, dispatches an event or navigates: Dismiss and Copy must never change the gate's state");
+-    for (const m of script.matchAll(/getElementById\('([^']*)'\)/g)) if (!/^(ocx-[a-z-]+|status|status-progress)$/.test(m[1])) bad(`the freeze breadcrumbs' script looks up #${m[1]}: it may touch only its own ocx- elements (and read the engine's status ones)`);
+-    if (/querySelector|getElementsBy|\.closest\s*\(|\b(document|window|d|w)\.addEventListener\('(click|pointerdown|pointerup|mousedown|mouseup|touchstart|touchend)'/.test(script)) bad("the freeze breadcrumbs' script reaches elements by a query or listens for clicks on the whole page, where it could catch the gate's controls");
+-    if (!/var (\w+) = document\.getElementById\('gate-start'\);[\s\S]{0,120}?\1\.addEventListener\('click'/.test(gateTail)) bad("the gate's start is not bound to its own button (a click listener on the gate or the page could be reached by the note's buttons)");
+-    for (const claim of ['prepared once', 'it is still working']) if (script.includes(claim)) bad(`the freeze breadcrumbs' start line still says "${claim}": Legal (docs/legal/crumbs-screen.md section 2) took that claim out (a real hang looks the same; nothing promises once)`);
+-    if (script.includes('PLACEHOLDER')) bad('the freeze breadcrumbs still carry PLACEHOLDER words (the start line, the note, the buttons): the visitor must never read them; the words come from Community and Marketing and pass Legal first (docs/legal/crumbs-screen.md section 2)');
+-  }
+-}
++// The freeze breadcrumbs were retired (2026-12-21; ADR 0016: the public page is a notice and holds no game): a page that still carries them is refused.
++if (play && play.includes('ocx.crumbs.v1')) bad('/play/ carries the retired freeze breadcrumbs: the preset in the repository must not hold them');
+ 
+ // every other page: static, no game, only links to the gate, About or the holding page; the words; the scan
+ for (const p of ALLOWED.filter((x) => x !== 'play/index.html')) {
+@@ -291,36 +246,28 @@ for (const p of ALLOWED.filter((x) => x !== 'play/index.html')) {
+       const pt = words && words.privacy_target;
+       if (pt !== target) bad(`the privacy line was written for the feedback target "${pt}", but ui/data/send.json _target is "${target}": Legal's matching variant (ui/data/howto.json) must be used`);
+       else if (PRIVACY[target]) {
+-        // keyed to the freeze-breadcrumbs switch (Legal, docs/legal/crumbs-screen.md Q1): ON, Legal's new paragraph and not today's line; OFF, today's line exactly and not the new one
+-        if (config.crumbs === true) {
+-          if (target !== 'none') bad('the freeze breadcrumbs are on, but Legal wrote the switch-on privacy paragraph for the feedback target none only');
+-          if (!t.includes(CRUMBS_PRIVACY)) bad("the freeze breadcrumbs are on, but /about/ does not carry Legal's switch-on privacy paragraph word for word (docs/legal/crumbs-screen.md, Q1)");
+-          if (t.includes('This game collects and sends no personal data')) bad('the freeze breadcrumbs are on, but /about/ still says "collects and sends no personal data": Legal replaced that line while they are on');
+-        } else {
+-          if (!t.includes(PRIVACY[target])) bad("/about/ does not carry Legal's privacy line for the feedback target in use");
+-          if (t.includes('does not use trackers') || t.includes(CRUMBS_PRIVACY.slice(0, 60))) bad('the freeze breadcrumbs are off, but /about/ carries the switch-on privacy paragraph');
+-        }
++        if (!t.includes(PRIVACY[target])) bad("/about/ does not carry Legal's privacy line for the feedback target in use");
+       }
+       else bad(`there is no Legal privacy line recorded for the feedback target "${target}" in tools/check-site-interim.mjs`);
+     }
+   }
+ }
+ 
+-// The game's own About line (ui/data/howto.json, the "none" variant) says what the page says: Legal's switch-on paragraph while the breadcrumbs are on, today's line while they are off.
++// The game's own About line (ui/data/howto.json, the "none" variant) says what the page says.
+ {
+   const hf = join(root, 'ui/data/howto.json');
+   if (existsSync(hf)) {
+     let found = null;
+     const walkJ = (n) => { if (found !== null || !n || typeof n !== 'object') return; if (n.icon === 'about_privacy_none' && typeof n.text === 'string') { found = n.text; return; } for (const v of Object.values(n)) walkJ(v); };
+     try { walkJ(JSON.parse(readFileSync(hf, 'utf8'))); } catch (e) { bad(`ui/data/howto.json could not be read: ${e.message}`); }
+-    const want = config.crumbs === true ? CRUMBS_PRIVACY : PRIVACY.none;
++    const want = PRIVACY.none;
+     if (found === null) bad('ui/data/howto.json has no about_privacy_none line');
+-    else if (found !== want) bad(config.crumbs === true ? "the freeze breadcrumbs are on, but the game's own About line (ui/data/howto.json about_privacy_none) is not Legal's switch-on paragraph (tools/site-crumbs.mjs --apply sets it in the tree that is exported)" : "the game's own About line (ui/data/howto.json about_privacy_none) is not today's privacy line, which must stay exactly as it is while the freeze breadcrumbs are off");
++    else if (found !== want) bad("the game's own About line (ui/data/howto.json about_privacy_none) must stay exactly as Legal wrote it for the page");
+   }
+ }
+ 
+-// No cookie: Legal's switch-on words say the page "does not use trackers", so nothing on the site may set a cookie: no assignment to document.cookie, no Cookie Store write, no Set-Cookie text in any script or page of
+-// the site (the engine's own glue and the audio worklets included). A request header cannot be checked here: GitHub Pages sets none, and the breadcrumbs make no request.
++// No cookie: the page sends nothing and keeps nothing, so nothing on the site may set one: no assignment to document.cookie, no Cookie Store write, no Set-Cookie text in any script or page of the site
++// (the engine's own glue and the audio worklets included). A request header cannot be checked here: GitHub Pages sets none.
+ for (const p of files.filter((f) => /\.(js|mjs|html?)$/i.test(f))) {
+   const body = read(p);
+   for (const [re, what] of [[/document\s*\.\s*cookie\s*=(?!=)/, 'an assignment to document.cookie'], [/cookieStore\s*\.\s*(set|delete)\s*\(/, 'a Cookie Store write'], [/Set-Cookie/i, 'Set-Cookie']])
+diff --git a/tools/site-crumbs.mjs b/tools/site-crumbs.mjs
+deleted file mode 100644
+index 47191f626..000000000
+--- a/tools/site-crumbs.mjs
++++ /dev/null
+@@ -1,75 +0,0 @@
+-// The switch for the page's freeze breadcrumbs (docs/perf/phone-freeze-2026-10-26.md; the park docs/perf/web-shell/ocx-crumbs.js): OFF unless tools/site.json says "crumbs": true.
+-// What they are: local-only. One record in the visitor's own localStorage (stage, a heartbeat, stalls of 3 s or more, device facts), a dismissable note on the next visit with a Copy-a-report button,
+-// and a page notice with a reload button in place of the engine's alert when the graphics context is lost. Nothing is sent anywhere: tools/check-site-interim.mjs refuses a page whose breadcrumbs
+-// script has a network call, and refuses breadcrumbs in a page while this switch is off (or no breadcrumbs while it is on).
+-//
+-// The block lives in the Web preset's html/head_include (export_presets.cfg), written by docs/perf/tools/web-head.mjs --write --crumbs. The committed preset stays WITHOUT it; the switch folds the
+-// block into the preset of an export's own checkout, never into the repository:
+-//   node tools/site-crumbs.mjs --status [--config tools/site.json]            prints "on" or "off"
+-//   node tools/site-crumbs.mjs --apply  [--config tools/site.json] [--cfg export_presets.cfg]   when on, folds the block into that preset file (CI's checkout, a pinned export's tree)
+-// The pinned export (tools/site-pin.mjs) does the same to its scratch tree when the switch is on. It also sets the in-game privacy line (ui/data/howto.json, the "none" variant) to Legal's switch-on paragraph,
+-// and the About page is built with it (tools/build-site.mjs); with the switch off nothing of that changes.
+-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+-import { dirname, join, resolve } from 'node:path';
+-import { spawnSync } from 'node:child_process';
+-import { fileURLToPath } from 'node:url';
+-
+-const HERE = dirname(fileURLToPath(import.meta.url));
+-const REPO = resolve(HERE, '..');
+-export const WEB_HEAD = join(REPO, 'docs', 'perf', 'tools', 'web-head.mjs');
+-
+-/** Legal's privacy paragraph for the page WHILE THE SWITCH IS ON, word for word from docs/legal/crumbs-screen.md, Q1 (RL-188, p04). With the switch off, today's line stays exactly as it is. The self-test holds this constant equal to Legal's document. */
+-export const CRUMBS_PRIVACY = "This game sends no personal data and does not use trackers. To help with freezes, the page keeps one small technical record in your browser's storage on this device: the stage it reached, how long it stopped, and basic facts about your browser and screen. The game sends nothing. If it froze and you choose \"Copy a report\", the text goes only where you paste it. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game. Clearing this site's data in your browser removes the record.";
+-
+-/** The in-game About line for the feedback target "none" (ui/data/howto.json, icon about_privacy_none) in a tree: with the switch on it is Legal's paragraph, so the game's own panel agrees with the page. Returns true when it changed. */
+-export function applyPrivacy(root) {
+-  const f = join(root, 'ui', 'data', 'howto.json');
+-  if (!existsSync(f)) throw new Error(`${f} does not exist: the in-game privacy line cannot be set`);
+-  const raw = readFileSync(f, 'utf8');
+-  const re = /("icon":\s*"about_privacy_none"[^{}]*?"text":\s*)("(?:[^"\\]|\\.)*")/;
+-  const hit = re.exec(raw);
+-  if (!hit) throw new Error('ui/data/howto.json has no about_privacy_none line');
+-  const next = raw.replace(re, (all, a) => a + JSON.stringify(CRUMBS_PRIVACY));
+-  if (next === raw) return false;
+-  writeFileSync(f, next);
+-  return true;
+-}
+-
+-
+-/** Is the switch on in a site config? Only the value true counts. Pure. */
+-export function crumbsOn(config) { return !!config && config.crumbs === true; }
+-
+-/** The build line of a tree: its short commit and its own date, from the build_info.json beside the preset (tools/write-build-info.mjs writes it; the pinned export writes it too). null when there is none. */
+-export function buildLineOf(dir) {
+-  try { const b = JSON.parse(readFileSync(join(dir, 'build_info.json'), 'utf8')); const v = `${b.commit} ${b.date}`; return BUILD_LINE.test(v) ? v : null; } catch { return null; }
+-}
+-export const BUILD_LINE = /^[0-9a-f]{4,40} [0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+-
+-/** Folds the breadcrumbs into a preset file with web-head.mjs (the repository's own copy), with the build line "<short hash> <YYYY-MM-DD>" in the report (web-head --build). Throws when it cannot, or when there is no build line: a report must never read "build: unknown". */
+-export function applyCrumbs(cfgPath, build) {
+-  if (!existsSync(cfgPath)) throw new Error(`${cfgPath} does not exist: nothing to fold the breadcrumbs into`);
+-  if (!BUILD_LINE.test(String(build || ''))) throw new Error(`no build line ("<short hash> <YYYY-MM-DD>", got ${JSON.stringify(build)}): write build_info.json first (tools/write-build-info.mjs) or pass --build`);
+-  const r = spawnSync(process.execPath, [WEB_HEAD, '--write', '--crumbs', '--build', build, '--cfg', cfgPath], { encoding: 'utf8' });
+-  if (r.status !== 0) throw new Error(`web-head.mjs --write --crumbs failed (exit ${r.status}): ${(r.stderr || r.stdout || '').trim().slice(0, 300)}`);
+-  return r.stdout.trim();
+-}
+-
+-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+-  const args = process.argv.slice(2);
+-  const opt = (n) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
+-  const config = JSON.parse(readFileSync(resolve(opt('--config') || join(HERE, 'site.json')), 'utf8'));
+-  const on = crumbsOn(config);
+-  if (args.includes('--status')) { console.log(on ? 'on' : 'off'); process.exit(0); }
+-  if (args.includes('--apply')) {
+-    if (!on) { console.log('site crumbs: off (tools/site.json has no "crumbs": true); the preset is left as it is'); process.exit(0); }
+-    try {
+-      const cfgPath = resolve(opt('--cfg') || join(REPO, 'export_presets.cfg'));
+-      const build = opt('--build') || buildLineOf(dirname(cfgPath));
+-      console.log(`site crumbs: on; build ${build}; ${applyCrumbs(cfgPath, build)}`);
+-      console.log(`site crumbs: the in-game privacy line ${applyPrivacy(opt('--root') ? resolve(opt('--root')) : dirname(cfgPath)) ? 'set to Legal\'s paragraph' : 'already is Legal\'s paragraph'}`);
+-    } catch (e) { console.error(`site crumbs: ${e.message}`); process.exit(1); }
+-    process.exit(0);
+-  }
+-  console.error('usage: node tools/site-crumbs.mjs --status | --apply [--config <site.json>] [--cfg <export_presets.cfg>] [--build "<short hash> <YYYY-MM-DD>"]');
+-  process.exit(2);
+-}
+diff --git a/tools/site-interim-selftest.mjs b/tools/site-interim-selftest.mjs
+index edc3f64d4..f8ce42200 100644
+--- a/tools/site-interim-selftest.mjs
++++ b/tools/site-interim-selftest.mjs
+@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { INTERIM_WAIVES } from './flash/release-pass.mjs';
+ import { scanPack, unallowed } from './site-name-scan.mjs';
+-import { CRUMBS_PRIVACY } from './site-crumbs.mjs';
+ import { aboutPage, gateOverlay } from './site-interim.mjs';
+ import { inProgram, loadSnippets, noticeSection } from './third-party.mjs';
+ 
+@@ -127,111 +126,18 @@ try {
+   const good = join(tmp, 'site-good');
+   const r0 = verify(good, cfg());
+   check('the checker passes the built interim site', r0.status === 0, (r0.stderr || r0.stdout).slice(0, 500));
+-  // the freeze breadcrumbs (tools/site-crumbs.mjs): /play/ carries them exactly when tools/site.json says "crumbs": true, and their script (the real park's, from web-head.mjs) makes no network call
+-  {
+-    // a copy of Performance's tool and park: the note-slot patch (docs/tools/pending/ocx-note-slot.patch) is applied to the copy when the park does not use the gate's slot yet, so this test holds before and after it lands
+-    const perf = join(tmp, 'perf-copy');
+-    cpSync(join(here, '..', 'docs', 'perf', 'tools', 'web-head.mjs'), join(perf, 'docs/perf/tools/web-head.mjs'));
+-    cpSync(join(here, '..', 'docs', 'perf', 'web-shell'), join(perf, 'docs/perf/web-shell'), { recursive: true });
+-    cpSync(join(here, '..', 'export_presets.cfg'), join(perf, 'export_presets.cfg'));
+-    const shellJs = join(perf, 'docs/perf/web-shell/ocx-crumbs.js');
+-    if (!readFileSync(shellJs, 'utf8').includes('ocx-note-slot')) { const ap = spawnSync('git', ['apply', join(here, '..', 'docs', 'tools', 'pending', 'ocx-note-slot.patch')], { cwd: perf, encoding: 'utf8' }); check('the note-slot patch applies to the park', ap.status === 0, ap.stderr.slice(0, 200)); }
+-    const BUILD = 'abc1234 2026-10-26';
+-    const head = spawnSync(process.execPath, [join(perf, 'docs/perf/tools/web-head.mjs'), '--print', '--crumbs', '--build', BUILD], { encoding: 'utf8' });
+-    check('web-head prints the head block with the real breadcrumbs park', head.status === 0 && head.stdout.includes('ocx.crumbs.v1') && head.stdout.includes('<!--ocx:begin-->'), (head.stderr || '').slice(0, 200));
+-    const webC = join(tmp, 'web-crumbs');
+-    mkdirSync(webC, { recursive: true });
+-    const finalWords = head.stdout.trim();   // Performance's finished words (Legal's, docs/legal/crumbs-screen.md)
+-    writeFileSync(join(webC, 'index.html'), exportHtml.replace('<title>Orb Combat EX</title>', '<title>Orb Combat EX</title>' + finalWords));
+-    check('the real park carries Legal\'s words: no PLACEHOLDER and neither of the two struck claims', !head.stdout.includes('PLACEHOLDER') && !head.stdout.includes('prepared once') && !head.stdout.includes('it is still working'));
+-    check('the real park\'s build line is the one passed (never unknown)', head.stdout.includes(`BUILD = '${BUILD}'`) && !head.stdout.includes('@@BUILD@@'));
+-    check('the real park uses the gate\'s note slot', head.stdout.includes('ocx-note-slot'));
+-    for (const f of ['index.js', 'index.wasm', 'index.pck']) writeFileSync(join(webC, f), 'x');
+-    const on = { ...cfg(), crumbs: true };
+-    writeCfg(on);
+-    const bc = node('build-site.mjs', ['--web', webC, '--out', join(tmp, 'site-crumbs'), '--config', cfgFile, '--local']);
+-    check('an interim site builds from an export that carries the breadcrumbs', bc.status === 0, (bc.stderr || bc.stdout).slice(0, 300));
+-    const sc = join(tmp, 'site-crumbs');
+-    const rootOn = prefsRoot('root-crumbs', { howto: CRUMBS_PRIVACY, build: BUILD });
+-    check('"crumbs": true and the breadcrumbs on /play/: the checker passes', verify(sc, on, rootOn).status === 0, (verify(sc, on, rootOn).stderr || '').slice(0, 300));
+-    const off = verify(sc, cfg());
+-    check('breadcrumbs on /play/ with no "crumbs": true: the checker fails (a switched park must not ride in the preset)', off.status === 1 && /does not say "crumbs": true/.test(off.stderr), off.stderr.slice(0, 200));
+-    const miss = verify(good, on, rootOn);
+-    check('"crumbs": true but /play/ has none: the checker fails', miss.status === 1 && /does not carry the freeze breadcrumbs/.test(miss.stderr), miss.stderr.slice(0, 200));
+-    check('"crumbs": false or absent with a plain page passes (the default)', verify(good, { ...cfg(), crumbs: false }).status === 0 && verify(good, cfg()).status === 0);
+-    for (const claim of ['prepared once', 'it is still working']) { const dq = join(tmp, 'crumbs-claim-' + claim.length); cpSync(sc, dq, { recursive: true }); edit(dq, 'play/index.html', (x) => x.replace('KEY = ', () => "var zz = '" + claim + "'; KEY = ")); const rq = verify(dq, on, rootOn); check(`the start line that says "${claim}" (Legal took it out): the checker fails`, rq.status === 1 && rq.stderr.includes(claim), rq.stderr.slice(0, 200)); }
+-    { const dp = join(tmp, 'crumbs-placeholder'); cpSync(sc, dp, { recursive: true }); edit(dp, 'play/index.html', (x) => x.replace("start_line: '", "start_line: 'PLACEHOLDER ")); const rp = verify(dp, on, rootOn); check('breadcrumbs that still carry PLACEHOLDER words: the checker fails', rp.status === 1 && /PLACEHOLDER words/.test(rp.stderr), rp.stderr.slice(0, 200)); }
+-    // the build line and the note's slot (the hand-off: the gate provides the slot, the park puts its note there)
+-    {
+-      const gateHtml = readFileSync(join(sc, 'play/index.html'), 'utf8');
+-      check('with the switch on the gate has the note slot, after its words and buttons and inside it', /id="ocx-note-slot"/.test(gateHtml) && gateHtml.indexOf('id="gate-start"') < gateHtml.indexOf('id="ocx-note-slot"') && gateHtml.indexOf('id="ocx-note-slot"') < gateHtml.indexOf('</div>\n</div>', gateHtml.indexOf('id="gate"')) + 20);
+-      check('with the switch off the gate is as it was: no slot', !/ocx-note-slot/.test(readFileSync(join(good, 'play/index.html'), 'utf8')));
+-      const variants = [['the build line reads unknown', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'unknown'"), /build line reads "unknown"/], ['the build token is still unfilled', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = '@@BUILD@@'"), /build line reads "@@BUILD@@"/], ['the build line is not the exported tree\'s own', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'fffffff 2026-10-26'"), /not the exported tree's own/], ['the build line has no date', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'abc1234'"), /build line reads "abc1234"/], ['the gate has no note slot', (x) => x.replace('<div id="ocx-note-slot"></div>', ''), /no note slot/], ['the park does not use the slot', (x) => x.split('ocx-note-slot').join('ocx-no-slot').replace('<div id="ocx-no-slot"></div>', '<div id="ocx-note-slot"></div>'), /does not use the gate's note slot/]];
+-      // Legal's conditions for the note inside the click-through (RL-190): (1) outside the notice's words, (2) never above or over the warning and buttons, (3) Dismiss and Copy never change the gate's state
+-      const SLOT = '<div id="ocx-note-slot"></div>';
+-      variants.push(
+-        ['(1) the slot sits above the buttons, inside the notice', (x) => x.replace('\n' + SLOT, '').replace('</h1>', '</h1>' + SLOT), /(straight after the About paragraph|not after the gate's heading)/],
+-        ['(1) the slot is inside the About paragraph', (x) => x.replace('\n' + SLOT, '').replace('</a></p>\n</div>', '</a>' + SLOT + '</p>\n</div>'), /straight after the About paragraph/],
+-        ['(1) the slot is not empty (words of its own in the notice)', (x) => x.replace(SLOT, '<div id="ocx-note-slot">words</div>'), /straight after the About paragraph/],
+-        ['(1) the gate has two slots', (x) => x.replace(SLOT, SLOT + SLOT), /exactly one note slot/],
+-        ['(1) the script restyles the gate\'s slot', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); slot.style.margin = '0';"), /more to the gate's slot than append/],
+-        ['(2) the note\'s style in the gate is position:fixed', (x) => x.replace("slot ? '", "slot ? 'position:fixed;"), /not plain flow/],
+-        ['(2) the note\'s style in the gate has a layer', (x) => x.replace("slot ? '", "slot ? 'z-index:9;"), /not plain flow/],
+-        ['(2) the note\'s style in the gate has a negative margin', (x) => x.replace("slot ? '", "slot ? 'margin-top:-40px;"), /not plain flow/],
+-        ['(2) the gate is no longer a fixed box', (x) => x.replace('aria-labelledby="gate-title" style="position:fixed', 'aria-labelledby="gate-title" style="position:absolute'), /no longer a fixed, scrolling, topmost box/],
+-        ['(2) the gate no longer scrolls', (x) => x.replace('z-index:100000;overflow:auto', 'z-index:100000;overflow:hidden'), /no longer a fixed, scrolling, topmost box/],
+-        ['(3) the script names the gate', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var g = d.getElementById('gate');"), /names the gate or its start function/],
+-        ['(3) the script calls the start function', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var s = w.__startGame;"), /names the gate or its start function/],
+-        ['(3) the script clicks something', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); slot.click();"), /names the gate or its start function/],
+-        ['(3) the script looks up an element that is not its own', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var o = d.getElementById('game-ok');"), /looks up #game-ok/],
+-        ['(3) the script listens for clicks on the whole page', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); d.addEventListener('click', function () { });"), /listens for clicks on the whole page/],
+-        ['(3) the gate\'s start is bound to the gate, not its button', (x) => x.replace("button.addEventListener('click'", "gate.addEventListener('click'"), /not bound to its own button/],
+-      );
+-      let vn = 0;
+-      for (const [what, fn, re] of variants) { const dv = join(tmp, 'crumbs-var-' + (++vn)); cpSync(sc, dv, { recursive: true }); edit(dv, 'play/index.html', fn); const rv = verify(dv, on, rootOn); check(`${what}: the checker fails`, rv.status === 1 && re.test(rv.stderr), rv.stderr.slice(0, 220)); }
+-    }
+-    let n = 0;
+-    for (const [what, inject] of [['a fetch', "fetch('x');"], ['an XMLHttpRequest', 'new XMLHttpRequest();'], ['sendBeacon', "navigator.sendBeacon('x');"], ['a WebSocket', "new WebSocket('x');"], ['a URL', "var u = 'https://example.com';"], ['an image src', 'var i = new Image();']]) {
+-      const d = join(tmp, 'crumbs-bad-' + (++n));
+-      cpSync(sc, d, { recursive: true });
+-      edit(d, 'play/index.html', (t) => t.replace("KEY = 'ocx.crumbs.v1',", () => "KEY = 'ocx.crumbs.v1', zz = (function () { " + inject + " }()),"));
+-      check(`(the edit for ${what} landed)`, readFileSync(join(d, 'play/index.html'), 'utf8').includes('zz = (function'));
+-      const r = verify(d, on, rootOn);
+-      check(`breadcrumbs whose script has ${what}: the checker fails`, r.status === 1 && /nothing may be sent off the device/.test(r.stderr), r.stderr.slice(0, 200));
+-    }
+-  }
+-  // Legal's switch-keyed privacy words (docs/legal/crumbs-screen.md, Q1, RL-188): ON, the new paragraph on About and in the game's own About line, today's line gone; OFF, today's line exactly
+-  {
+-    const legal = readFileSync(join(here, '..', 'docs', 'legal', 'crumbs-screen.md'), 'utf8');
+-    check('the constant is Legal\'s paragraph word for word (it is quoted in docs/legal/crumbs-screen.md)', legal.split(/\r?\n/).includes('> ' + CRUMBS_PRIVACY));
+-    const on = { ...cfg(), crumbs: true }, rootOn = prefsRoot('root-crumbs2', { howto: CRUMBS_PRIVACY, build: 'abc1234 2026-10-26' }), sc = join(tmp, 'site-crumbs');
+-    const aboutOn = readFileSync(join(sc, 'about/index.html'), 'utf8'), aboutOff = readFileSync(join(good, 'about/index.html'), 'utf8');
+-    const plain = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+-    check('with the switch on, the built About page carries Legal\'s paragraph and no longer today\'s line', plain(aboutOn).includes(CRUMBS_PRIVACY) && !plain(aboutOn).includes('collects and sends no personal data'));
+-    check('with the switch off, the built About page carries today\'s line exactly and not Legal\'s', plain(aboutOff).includes(OLD_PRIVACY) && !plain(aboutOff).includes('does not use trackers'));
+-    let r1 = verify(sc, on, prefsRoot('root-old-howto'));
+-    check('the switch is on but the game\'s own About line is still today\'s: the checker fails', r1.status === 1 && /game's own About line/.test(r1.stderr), r1.stderr.slice(0, 200));
+-    r1 = verify(good, cfg(), prefsRoot('root-new-howto', { howto: CRUMBS_PRIVACY }));
+-    check('the switch is off but the game\'s own About line is Legal\'s new paragraph: the checker fails', r1.status === 1 && /must stay exactly as it is/.test(r1.stderr), r1.stderr.slice(0, 200));
+-    let d = fresh2(sc); edit(d, 'about/index.html', (x) => x.replace(/This game sends no personal data and does not use trackers\./, 'This game collects and sends no personal data.'));
+-    r1 = verify(d, on, rootOn);
+-    check('the switch is on but About has lost Legal\'s paragraph: the checker fails', r1.status === 1 && /switch-on privacy paragraph word for word/.test(r1.stderr), r1.stderr.slice(0, 200));
+-    d = fresh2(sc); edit(d, 'about/index.html', (x) => x.replace('<h2>Privacy</h2>', '<h2>Privacy</h2><p>' + OLD_PRIVACY + '</p>'));
+-    r1 = verify(d, on, rootOn);
+-    check('the switch is on but About still has today\'s line beside the new one: the checker fails', r1.status === 1 && /still says "collects and sends no personal data"/.test(r1.stderr), r1.stderr.slice(0, 200));
+-    d = fresh2(good); edit(d, 'about/index.html', (x) => x.replace(OLD_PRIVACY, CRUMBS_PRIVACY.replace(/"/g, '&quot;')));
+-    r1 = verify(d, cfg(), goodRoot);
+-    check('the switch is off but About carries Legal\'s new paragraph: the checker fails', r1.status === 1 && /carries the switch-on privacy paragraph/.test(r1.stderr), r1.stderr.slice(0, 200));
+-    // no cookie anywhere on the site, with the switch on or off
+-    let c = 0;
++  // the game's own About line says what the page says
++  { const r1 = verify(good, cfg(), prefsRoot('root-other-howto', { howto: 'This game sends nothing.' })); check("the game's own About line differs from the page's: the checker fails", r1.status === 1 && /must stay exactly as Legal wrote it/.test(r1.stderr), r1.stderr.slice(0, 200)); }
++  // the retired freeze breadcrumbs, and no cookie anywhere on the site
++  { const d = join(tmp, 'old-crumbs'); cpSync(good, d, { recursive: true }); edit(d, 'play/index.html', (x) => x.replace('</body>', "<script>var KEY = 'ocx.crumbs.v1';</script></body>")); const r1 = verify(d, cfg()); check('a /play/ that carries the retired breadcrumbs: the checker fails', r1.status === 1 && /retired freeze breadcrumbs/.test(r1.stderr), r1.stderr.slice(0, 200)); }
++  { let c = 0;
+     for (const [what, where, code] of [['a document.cookie assignment in the page', 'play/index.html', "document.cookie = 'a=1';"], ['a document.cookie assignment in an engine file', 'play/index.js', "document.cookie='a=1';"], ['a Cookie Store write', 'play/index.js', "cookieStore.set('a', '1');"], ['a Set-Cookie header in a script', 'play/index.audio.worklet.js', "var h = 'Set-Cookie: a=1';"]]) {
+-      d = join(tmp, 'cookie-' + (++c)); cpSync(sc, d, { recursive: true });
++      const d = join(tmp, 'cookie-' + (++c)); cpSync(good, d, { recursive: true });
+       if (where === 'play/index.html') edit(d, where, (x) => x.replace('</body>', '<script>' + code + '</script></body>')); else writeFileSync(join(d, where), code);
+-      r1 = verify(d, on, rootOn);
+-      check(`${what}: the checker fails (the page says it does not use trackers)`, r1.status === 1 && /sets a cookie/.test(r1.stderr), r1.stderr.slice(0, 200));
++      const r1 = verify(d, cfg());
++      check(`${what}: the checker fails`, r1.status === 1 && /sets a cookie/.test(r1.stderr), r1.stderr.slice(0, 200));
+     }
+-    check('reading document.cookie is not a finding', (() => { const dd = join(tmp, 'cookie-read'); cpSync(sc, dd, { recursive: true }); edit(dd, 'play/index.html', (x) => x.replace('</body>', '<script>var c = document.cookie;</script></body>')); return verify(dd, on, rootOn).status === 0; })());
+-    check('the plain interim site and the switch-on site both set no cookie (the checker passes both with their own root)', verify(good, cfg()).status === 0 && verify(sc, on, rootOn).status === 0);
++    check('reading document.cookie is not a finding', (() => { const dd = join(tmp, 'cookie-read'); cpSync(good, dd, { recursive: true }); edit(dd, 'play/index.html', (x) => x.replace('</body>', '<script>var seen = document.cookie;</script></body>')); return !/sets a cookie/.test(verify(dd, cfg()).stderr || ''); })());
+   }
+   const playHtml = readFileSync(join(good, 'play/index.html'), 'utf8');
+   check('the gate is next in the body after the phone note, which is hidden in the markup, "Not now" goes to ../ and the page is noindex', /<body>\n<div id="phone-note"[^>]*\shidden[\s\S]*?<\/div>\n<\/div>\n<div id="gate"/.test(playHtml) && /<a id="gate-notnow" href="\.\.\/"/.test(playHtml) && playHtml.includes('<meta name="robots" content="noindex">'));
+diff --git a/tools/site-interim.mjs b/tools/site-interim.mjs
+index 4bf04f639..8184e3b58 100644
+--- a/tools/site-interim.mjs
++++ b/tools/site-interim.mjs
+@@ -46,9 +46,7 @@ ${bodyHtml}
+ export function aboutPage(text, lic, links, third = '') {   // third: tools/third-party.mjs noticeSection, for other people's code the published build holds (RL-289)
+   const parts = [];
+   parts.push(`<h1>${esc(text.about.heading)}</h1>`);
+-  // with the freeze breadcrumbs on (tools/site-crumbs.mjs) the Privacy paragraph is Legal's switch-on paragraph; off, the words file's own
+-  let blocks = text.about.blocks;
+-  if (links.privacy) { const k = blocks.findIndex((b) => b.h2 === 'Privacy'); if (k < 0 || blocks[k + 1] === undefined || blocks[k + 1].p === undefined) throw new Error('the words file has no Privacy heading with a paragraph after it'); blocks = blocks.map((b, i) => (i === k + 1 ? { p: links.privacy } : b)); }
++  const blocks = text.about.blocks;
+   parts.push(blocksHtml(blocks));
+   parts.push(`<p><a href="${esc(links.play)}">${esc(text.gate.button)}: the game's first screen</a></p>`);
+   parts.push('<h2>Godot Engine</h2>');
+@@ -111,7 +109,7 @@ ${blocksHtml(text.gate.blocks)}
+ <p id="gate-under" style="${small}">${esc(text.gate.under)}</p>
+ <p id="gate-ai" style="${small}">${esc(text.gate.ai)}</p>
+ ${text.gate.contact ? `<p id="gate-contact" style="${small}">${esc(text.gate.contact)}</p>
+-` : ''}<p style="font-size:.85rem"><a style="color:#8fb8ff" href="${esc(hrefs.about)}">${esc(text.gate.about)}</a></p>${opts.noteSlot ? '\n<div id="ocx-note-slot"></div>' : ''}
++` : ''}<p style="font-size:.85rem"><a style="color:#8fb8ff" href="${esc(hrefs.about)}">${esc(text.gate.about)}</a></p>
+ </div>
+ </div>`;
+ }
+diff --git a/tools/site-pin-selftest.mjs b/tools/site-pin-selftest.mjs
+index a6e46df99..327e1ab6b 100644
+--- a/tools/site-pin-selftest.mjs
++++ b/tools/site-pin-selftest.mjs
+@@ -9,7 +9,6 @@ import { tmpdir } from 'node:os';
+ import { dirname, join } from 'node:path';
+ import { hashesAt, problemsWith, INTERIM_WAIVES } from './flash/release-pass.mjs';
+ import { pinOf, exportPinned } from './site-pin.mjs';
+-import { applyCrumbs, crumbsOn, CRUMBS_PRIVACY } from './site-crumbs.mjs';
+ 
+ let ran = 0, failed = 0;
+ const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+@@ -132,26 +131,6 @@ try {
+   put('ui/data/features.json', JSON.stringify({ schema: 1, features: { reduce_flashing: true } }));
+   const Cd = commit('a commit older than the lock');
+   check('the lock option refuses a commit whose features.json has no lock key (older than the rf-lock of UI)', (() => { try { exportPinned(Cd, web3, { repo: dir, tree: tree3, godotNode: stub, lock: true }); return false; } catch (e) { return /rf-lock/.test(e.message); } })());
+-  // the freeze breadcrumbs (tools/site-crumbs.mjs): folded into the pinned tree's own Web preset only on request; the committed preset is untouched
+-  put('export_presets.cfg', '[preset.0]\n\nname="Web"\nplatform="Web"\nhtml/head_include="<style>x{}</style>"\n\n[preset.1]\n\nname="Windows Desktop"\nplatform="Windows Desktop"\n');
+-  put('ui/data/howto.json', JSON.stringify({ rows: [{ icon: 'about_privacy_none', col: 1, text: 'This game collects and sends no personal data.' }, { icon: 'about_privacy_github', col: 1, text: 'other' }] }, null, 2));
+-  const Ce = commit('a commit with a Web preset');
+-  const web4 = join(dir, '..', `web4-${process.pid}`), tree4 = join(dir, '..', `tree4-${process.pid}`);
+-  exportPinned(Ce, web4, { repo: dir, tree: tree4, godotNode: stub, crumbs: true });
+-  const cfgOn = readFileSync(join(tree4, 'export_presets.cfg'), 'utf8');
+-  check('with crumbs on, the pinned tree\'s Web preset carries the breadcrumbs (and the shell block), and so does the stub\'s pack', cfgOn.includes('ocx.crumbs.v1') && cfgOn.includes('<!--ocx:begin-->') && readFileSync(join(web4, 'index.pck'), 'utf8').includes('ocx.crumbs.v1'));
+-  const bi = JSON.parse(readFileSync(join(tree4, 'build_info.json'), 'utf8'));
+-  check("with crumbs on, the report's build line is the pin's short hash and its commit date, the tree's own build_info (never unknown)", cfgOn.includes(`BUILD = '${bi.commit} ${bi.date}'`) && /^[0-9a-f]{7}$/.test(bi.commit) && /^\d{4}-\d{2}-\d{2}$/.test(bi.date) && !cfgOn.includes('@@BUILD@@') && !cfgOn.includes("BUILD = 'unknown'"), bi.commit + ' ' + bi.date);
+-  check('applyCrumbs refuses a missing or malformed build line', (() => { for (const b of [undefined, '', 'unknown', 'abc 2026-01-01', 'abcdef0 26-1-1']) { try { applyCrumbs(join(tree4, 'export_presets.cfg'), b); return false; } catch (e) { if (!/no build line/.test(e.message)) return false; } } return true; })());
+-  const howtoOn = JSON.parse(readFileSync(join(tree4, 'ui/data/howto.json'), 'utf8')).rows;
+-  check('with crumbs on, the game own About line (the none variant only) is Legals switch-on paragraph in the pinned tree', howtoOn[0].text === CRUMBS_PRIVACY && howtoOn[1].text === 'other');
+-  check('the other preset and the existing head line are kept', cfgOn.includes('platform="Windows Desktop"') && cfgOn.includes('<style>x{}</style>'));
+-  exportPinned(Ce, web4, { repo: dir, tree: tree4, godotNode: stub });
+-  check('with crumbs off the game own About line is as committed', JSON.parse(readFileSync(join(tree4, 'ui/data/howto.json'), 'utf8')).rows[0].text === 'This game collects and sends no personal data.');
+-  check('with crumbs off (the default) the export is as committed: no breadcrumbs anywhere', !readFileSync(join(tree4, 'export_presets.cfg'), 'utf8').includes('ocx.crumbs.v1') && !readFileSync(join(web4, 'index.pck'), 'utf8').includes('ocx.crumbs.v1'));
+-  check('with crumbs on, a commit with no preset is refused (nothing is silently skipped)', (() => { try { exportPinned(Cd, web4, { repo: dir, tree: tree4, godotNode: stub, crumbs: true }); return false; } catch (e) { return /does not exist/.test(e.message); } })());
+-  check('crumbsOn counts only the value true', crumbsOn({ crumbs: true }) === true && crumbsOn({ crumbs: 'yes' }) === false && crumbsOn({ crumbs: false }) === false && crumbsOn({}) === false && crumbsOn(null) === false);
+-  for (const d of [web4, tree4]) rmSync(d, { recursive: true, force: true });
+   for (const d of [web3, tree3]) rmSync(d, { recursive: true, force: true });
+   for (const d of [web1, tree1, web2, tree2, webHead, treeHead, recFile, rec2, stub]) rmSync(d, { recursive: true, force: true });
+ } finally {
+diff --git a/tools/site-pin.mjs b/tools/site-pin.mjs
+index 0cbd9681b..7e7bd8062 100644
+--- a/tools/site-pin.mjs
++++ b/tools/site-pin.mjs
+@@ -16,7 +16,6 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
+ import { tmpdir } from 'node:os';
+ import { join, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { applyCrumbs, applyPrivacy, crumbsOn } from './site-crumbs.mjs';
+ import { setWebCustomTemplate } from './flash/web-preset.mjs';
+ import { templateFor, RECORD_FILE } from './site-template.mjs';
+ import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
+@@ -99,12 +98,6 @@ export function exportPinned(pin, webDir, o = {}) {
+     const txt = readFileSync(ff, 'utf8');
+     if (/"capture_hook"\s*:/.test(txt)) writeFileSync(ff, txt.replace(/"capture_hook"\s*:\s*false/, '"capture_hook": true'));
+   }
+-  // the freeze breadcrumbs (tools/site-crumbs.mjs, off unless tools/site.json says "crumbs": true): folded into THIS tree's Web preset only, by the repository's own web-head.mjs, so the pinned
+-  // commit need not carry them and the committed preset never does
+-  if (o.crumbs) {   // the report's build line is the pin's short hash and its commit date; the game's own About line says what the page says (Legal's switch-on words)
+-    applyCrumbs(join(tree, 'export_presets.cfg'), `${pin.slice(0, 7)} ${date}`);
+-    applyPrivacy(tree);
+-  }
+   run(['--headless', '--path', tree, '--import']);
+   run(['--headless', '--path', tree, '--export-release', 'Web', join(webDir, 'index.html')]);
+   if (!existsSync(join(webDir, 'index.html'))) throw new Error('the pinned export produced no index.html');
+@@ -124,7 +117,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+     if (!pin) { console.error('site pin: the site is offline: there is no pinned commit to export'); process.exit(2); }
+     try {
+       const godot = opt('--godot') || process.env.GODOT;
+-      const tree = exportPinned(pin, resolve(web), { tree: opt('--tree'), godot, godotNode: opt('--godot-node'), lock: !!config.interim, crumbs: crumbsOn(config), hook: args.includes('--hook') });
++      const tree = exportPinned(pin, resolve(web), { tree: opt('--tree'), godot, godotNode: opt('--godot-node'), lock: !!config.interim, hook: args.includes('--hook') });
+       console.log(`pinned ${pin.slice(0, 8)} exported to ${web} (tree ${tree})`);
+     } catch (e) { console.error(`site pin: ${e.message}`); process.exit(1); }
+   } else {

@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { INTERIM_WAIVES } from './flash/release-pass.mjs';
 import { scanPack, unallowed } from './site-name-scan.mjs';
-import { CRUMBS_PRIVACY } from './site-crumbs.mjs';
 import { aboutPage, gateOverlay } from './site-interim.mjs';
 import { inProgram, loadSnippets, noticeSection } from './third-party.mjs';
 
@@ -127,111 +126,18 @@ try {
   const good = join(tmp, 'site-good');
   const r0 = verify(good, cfg());
   check('the checker passes the built interim site', r0.status === 0, (r0.stderr || r0.stdout).slice(0, 500));
-  // the freeze breadcrumbs (tools/site-crumbs.mjs): /play/ carries them exactly when tools/site.json says "crumbs": true, and their script (the real park's, from web-head.mjs) makes no network call
-  {
-    // a copy of Performance's tool and park: the note-slot patch (docs/tools/pending/ocx-note-slot.patch) is applied to the copy when the park does not use the gate's slot yet, so this test holds before and after it lands
-    const perf = join(tmp, 'perf-copy');
-    cpSync(join(here, '..', 'docs', 'perf', 'tools', 'web-head.mjs'), join(perf, 'docs/perf/tools/web-head.mjs'));
-    cpSync(join(here, '..', 'docs', 'perf', 'web-shell'), join(perf, 'docs/perf/web-shell'), { recursive: true });
-    cpSync(join(here, '..', 'export_presets.cfg'), join(perf, 'export_presets.cfg'));
-    const shellJs = join(perf, 'docs/perf/web-shell/ocx-crumbs.js');
-    if (!readFileSync(shellJs, 'utf8').includes('ocx-note-slot')) { const ap = spawnSync('git', ['apply', join(here, '..', 'docs', 'tools', 'pending', 'ocx-note-slot.patch')], { cwd: perf, encoding: 'utf8' }); check('the note-slot patch applies to the park', ap.status === 0, ap.stderr.slice(0, 200)); }
-    const BUILD = 'abc1234 2026-10-26';
-    const head = spawnSync(process.execPath, [join(perf, 'docs/perf/tools/web-head.mjs'), '--print', '--crumbs', '--build', BUILD], { encoding: 'utf8' });
-    check('web-head prints the head block with the real breadcrumbs park', head.status === 0 && head.stdout.includes('ocx.crumbs.v1') && head.stdout.includes('<!--ocx:begin-->'), (head.stderr || '').slice(0, 200));
-    const webC = join(tmp, 'web-crumbs');
-    mkdirSync(webC, { recursive: true });
-    const finalWords = head.stdout.trim();   // Performance's finished words (Legal's, docs/legal/crumbs-screen.md)
-    writeFileSync(join(webC, 'index.html'), exportHtml.replace('<title>Orb Combat EX</title>', '<title>Orb Combat EX</title>' + finalWords));
-    check('the real park carries Legal\'s words: no PLACEHOLDER and neither of the two struck claims', !head.stdout.includes('PLACEHOLDER') && !head.stdout.includes('prepared once') && !head.stdout.includes('it is still working'));
-    check('the real park\'s build line is the one passed (never unknown)', head.stdout.includes(`BUILD = '${BUILD}'`) && !head.stdout.includes('@@BUILD@@'));
-    check('the real park uses the gate\'s note slot', head.stdout.includes('ocx-note-slot'));
-    for (const f of ['index.js', 'index.wasm', 'index.pck']) writeFileSync(join(webC, f), 'x');
-    const on = { ...cfg(), crumbs: true };
-    writeCfg(on);
-    const bc = node('build-site.mjs', ['--web', webC, '--out', join(tmp, 'site-crumbs'), '--config', cfgFile, '--local']);
-    check('an interim site builds from an export that carries the breadcrumbs', bc.status === 0, (bc.stderr || bc.stdout).slice(0, 300));
-    const sc = join(tmp, 'site-crumbs');
-    const rootOn = prefsRoot('root-crumbs', { howto: CRUMBS_PRIVACY, build: BUILD });
-    check('"crumbs": true and the breadcrumbs on /play/: the checker passes', verify(sc, on, rootOn).status === 0, (verify(sc, on, rootOn).stderr || '').slice(0, 300));
-    const off = verify(sc, cfg());
-    check('breadcrumbs on /play/ with no "crumbs": true: the checker fails (a switched park must not ride in the preset)', off.status === 1 && /does not say "crumbs": true/.test(off.stderr), off.stderr.slice(0, 200));
-    const miss = verify(good, on, rootOn);
-    check('"crumbs": true but /play/ has none: the checker fails', miss.status === 1 && /does not carry the freeze breadcrumbs/.test(miss.stderr), miss.stderr.slice(0, 200));
-    check('"crumbs": false or absent with a plain page passes (the default)', verify(good, { ...cfg(), crumbs: false }).status === 0 && verify(good, cfg()).status === 0);
-    for (const claim of ['prepared once', 'it is still working']) { const dq = join(tmp, 'crumbs-claim-' + claim.length); cpSync(sc, dq, { recursive: true }); edit(dq, 'play/index.html', (x) => x.replace('KEY = ', () => "var zz = '" + claim + "'; KEY = ")); const rq = verify(dq, on, rootOn); check(`the start line that says "${claim}" (Legal took it out): the checker fails`, rq.status === 1 && rq.stderr.includes(claim), rq.stderr.slice(0, 200)); }
-    { const dp = join(tmp, 'crumbs-placeholder'); cpSync(sc, dp, { recursive: true }); edit(dp, 'play/index.html', (x) => x.replace("start_line: '", "start_line: 'PLACEHOLDER ")); const rp = verify(dp, on, rootOn); check('breadcrumbs that still carry PLACEHOLDER words: the checker fails', rp.status === 1 && /PLACEHOLDER words/.test(rp.stderr), rp.stderr.slice(0, 200)); }
-    // the build line and the note's slot (the hand-off: the gate provides the slot, the park puts its note there)
-    {
-      const gateHtml = readFileSync(join(sc, 'play/index.html'), 'utf8');
-      check('with the switch on the gate has the note slot, after its words and buttons and inside it', /id="ocx-note-slot"/.test(gateHtml) && gateHtml.indexOf('id="gate-start"') < gateHtml.indexOf('id="ocx-note-slot"') && gateHtml.indexOf('id="ocx-note-slot"') < gateHtml.indexOf('</div>\n</div>', gateHtml.indexOf('id="gate"')) + 20);
-      check('with the switch off the gate is as it was: no slot', !/ocx-note-slot/.test(readFileSync(join(good, 'play/index.html'), 'utf8')));
-      const variants = [['the build line reads unknown', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'unknown'"), /build line reads "unknown"/], ['the build token is still unfilled', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = '@@BUILD@@'"), /build line reads "@@BUILD@@"/], ['the build line is not the exported tree\'s own', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'fffffff 2026-10-26'"), /not the exported tree's own/], ['the build line has no date', (x) => x.replace("BUILD = '" + BUILD + "'", "BUILD = 'abc1234'"), /build line reads "abc1234"/], ['the gate has no note slot', (x) => x.replace('<div id="ocx-note-slot"></div>', ''), /no note slot/], ['the park does not use the slot', (x) => x.split('ocx-note-slot').join('ocx-no-slot').replace('<div id="ocx-no-slot"></div>', '<div id="ocx-note-slot"></div>'), /does not use the gate's note slot/]];
-      // Legal's conditions for the note inside the click-through (RL-190): (1) outside the notice's words, (2) never above or over the warning and buttons, (3) Dismiss and Copy never change the gate's state
-      const SLOT = '<div id="ocx-note-slot"></div>';
-      variants.push(
-        ['(1) the slot sits above the buttons, inside the notice', (x) => x.replace('\n' + SLOT, '').replace('</h1>', '</h1>' + SLOT), /(straight after the About paragraph|not after the gate's heading)/],
-        ['(1) the slot is inside the About paragraph', (x) => x.replace('\n' + SLOT, '').replace('</a></p>\n</div>', '</a>' + SLOT + '</p>\n</div>'), /straight after the About paragraph/],
-        ['(1) the slot is not empty (words of its own in the notice)', (x) => x.replace(SLOT, '<div id="ocx-note-slot">words</div>'), /straight after the About paragraph/],
-        ['(1) the gate has two slots', (x) => x.replace(SLOT, SLOT + SLOT), /exactly one note slot/],
-        ['(1) the script restyles the gate\'s slot', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); slot.style.margin = '0';"), /more to the gate's slot than append/],
-        ['(2) the note\'s style in the gate is position:fixed', (x) => x.replace("slot ? '", "slot ? 'position:fixed;"), /not plain flow/],
-        ['(2) the note\'s style in the gate has a layer', (x) => x.replace("slot ? '", "slot ? 'z-index:9;"), /not plain flow/],
-        ['(2) the note\'s style in the gate has a negative margin', (x) => x.replace("slot ? '", "slot ? 'margin-top:-40px;"), /not plain flow/],
-        ['(2) the gate is no longer a fixed box', (x) => x.replace('aria-labelledby="gate-title" style="position:fixed', 'aria-labelledby="gate-title" style="position:absolute'), /no longer a fixed, scrolling, topmost box/],
-        ['(2) the gate no longer scrolls', (x) => x.replace('z-index:100000;overflow:auto', 'z-index:100000;overflow:hidden'), /no longer a fixed, scrolling, topmost box/],
-        ['(3) the script names the gate', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var g = d.getElementById('gate');"), /names the gate or its start function/],
-        ['(3) the script calls the start function', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var s = w.__startGame;"), /names the gate or its start function/],
-        ['(3) the script clicks something', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); slot.click();"), /names the gate or its start function/],
-        ['(3) the script looks up an element that is not its own', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); var o = d.getElementById('game-ok');"), /looks up #game-ok/],
-        ['(3) the script listens for clicks on the whole page', (x) => x.replace("var slot = d.getElementById('ocx-note-slot');", "var slot = d.getElementById('ocx-note-slot'); d.addEventListener('click', function () { });"), /listens for clicks on the whole page/],
-        ['(3) the gate\'s start is bound to the gate, not its button', (x) => x.replace("button.addEventListener('click'", "gate.addEventListener('click'"), /not bound to its own button/],
-      );
-      let vn = 0;
-      for (const [what, fn, re] of variants) { const dv = join(tmp, 'crumbs-var-' + (++vn)); cpSync(sc, dv, { recursive: true }); edit(dv, 'play/index.html', fn); const rv = verify(dv, on, rootOn); check(`${what}: the checker fails`, rv.status === 1 && re.test(rv.stderr), rv.stderr.slice(0, 220)); }
-    }
-    let n = 0;
-    for (const [what, inject] of [['a fetch', "fetch('x');"], ['an XMLHttpRequest', 'new XMLHttpRequest();'], ['sendBeacon', "navigator.sendBeacon('x');"], ['a WebSocket', "new WebSocket('x');"], ['a URL', "var u = 'https://example.com';"], ['an image src', 'var i = new Image();']]) {
-      const d = join(tmp, 'crumbs-bad-' + (++n));
-      cpSync(sc, d, { recursive: true });
-      edit(d, 'play/index.html', (t) => t.replace("KEY = 'ocx.crumbs.v1',", () => "KEY = 'ocx.crumbs.v1', zz = (function () { " + inject + " }()),"));
-      check(`(the edit for ${what} landed)`, readFileSync(join(d, 'play/index.html'), 'utf8').includes('zz = (function'));
-      const r = verify(d, on, rootOn);
-      check(`breadcrumbs whose script has ${what}: the checker fails`, r.status === 1 && /nothing may be sent off the device/.test(r.stderr), r.stderr.slice(0, 200));
-    }
-  }
-  // Legal's switch-keyed privacy words (docs/legal/crumbs-screen.md, Q1, RL-188): ON, the new paragraph on About and in the game's own About line, today's line gone; OFF, today's line exactly
-  {
-    const legal = readFileSync(join(here, '..', 'docs', 'legal', 'crumbs-screen.md'), 'utf8');
-    check('the constant is Legal\'s paragraph word for word (it is quoted in docs/legal/crumbs-screen.md)', legal.split(/\r?\n/).includes('> ' + CRUMBS_PRIVACY));
-    const on = { ...cfg(), crumbs: true }, rootOn = prefsRoot('root-crumbs2', { howto: CRUMBS_PRIVACY, build: 'abc1234 2026-10-26' }), sc = join(tmp, 'site-crumbs');
-    const aboutOn = readFileSync(join(sc, 'about/index.html'), 'utf8'), aboutOff = readFileSync(join(good, 'about/index.html'), 'utf8');
-    const plain = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-    check('with the switch on, the built About page carries Legal\'s paragraph and no longer today\'s line', plain(aboutOn).includes(CRUMBS_PRIVACY) && !plain(aboutOn).includes('collects and sends no personal data'));
-    check('with the switch off, the built About page carries today\'s line exactly and not Legal\'s', plain(aboutOff).includes(OLD_PRIVACY) && !plain(aboutOff).includes('does not use trackers'));
-    let r1 = verify(sc, on, prefsRoot('root-old-howto'));
-    check('the switch is on but the game\'s own About line is still today\'s: the checker fails', r1.status === 1 && /game's own About line/.test(r1.stderr), r1.stderr.slice(0, 200));
-    r1 = verify(good, cfg(), prefsRoot('root-new-howto', { howto: CRUMBS_PRIVACY }));
-    check('the switch is off but the game\'s own About line is Legal\'s new paragraph: the checker fails', r1.status === 1 && /must stay exactly as it is/.test(r1.stderr), r1.stderr.slice(0, 200));
-    let d = fresh2(sc); edit(d, 'about/index.html', (x) => x.replace(/This game sends no personal data and does not use trackers\./, 'This game collects and sends no personal data.'));
-    r1 = verify(d, on, rootOn);
-    check('the switch is on but About has lost Legal\'s paragraph: the checker fails', r1.status === 1 && /switch-on privacy paragraph word for word/.test(r1.stderr), r1.stderr.slice(0, 200));
-    d = fresh2(sc); edit(d, 'about/index.html', (x) => x.replace('<h2>Privacy</h2>', '<h2>Privacy</h2><p>' + OLD_PRIVACY + '</p>'));
-    r1 = verify(d, on, rootOn);
-    check('the switch is on but About still has today\'s line beside the new one: the checker fails', r1.status === 1 && /still says "collects and sends no personal data"/.test(r1.stderr), r1.stderr.slice(0, 200));
-    d = fresh2(good); edit(d, 'about/index.html', (x) => x.replace(OLD_PRIVACY, CRUMBS_PRIVACY.replace(/"/g, '&quot;')));
-    r1 = verify(d, cfg(), goodRoot);
-    check('the switch is off but About carries Legal\'s new paragraph: the checker fails', r1.status === 1 && /carries the switch-on privacy paragraph/.test(r1.stderr), r1.stderr.slice(0, 200));
-    // no cookie anywhere on the site, with the switch on or off
-    let c = 0;
+  // the game's own About line says what the page says
+  { const r1 = verify(good, cfg(), prefsRoot('root-other-howto', { howto: 'This game sends nothing.' })); check("the game's own About line differs from the page's: the checker fails", r1.status === 1 && /must stay exactly as Legal wrote it/.test(r1.stderr), r1.stderr.slice(0, 200)); }
+  // the retired freeze breadcrumbs, and no cookie anywhere on the site
+  { const d = join(tmp, 'old-crumbs'); cpSync(good, d, { recursive: true }); edit(d, 'play/index.html', (x) => x.replace('</body>', "<script>var KEY = 'ocx.crumbs.v1';</script></body>")); const r1 = verify(d, cfg()); check('a /play/ that carries the retired breadcrumbs: the checker fails', r1.status === 1 && /retired freeze breadcrumbs/.test(r1.stderr), r1.stderr.slice(0, 200)); }
+  { let c = 0;
     for (const [what, where, code] of [['a document.cookie assignment in the page', 'play/index.html', "document.cookie = 'a=1';"], ['a document.cookie assignment in an engine file', 'play/index.js', "document.cookie='a=1';"], ['a Cookie Store write', 'play/index.js', "cookieStore.set('a', '1');"], ['a Set-Cookie header in a script', 'play/index.audio.worklet.js', "var h = 'Set-Cookie: a=1';"]]) {
-      d = join(tmp, 'cookie-' + (++c)); cpSync(sc, d, { recursive: true });
+      const d = join(tmp, 'cookie-' + (++c)); cpSync(good, d, { recursive: true });
       if (where === 'play/index.html') edit(d, where, (x) => x.replace('</body>', '<script>' + code + '</script></body>')); else writeFileSync(join(d, where), code);
-      r1 = verify(d, on, rootOn);
-      check(`${what}: the checker fails (the page says it does not use trackers)`, r1.status === 1 && /sets a cookie/.test(r1.stderr), r1.stderr.slice(0, 200));
+      const r1 = verify(d, cfg());
+      check(`${what}: the checker fails`, r1.status === 1 && /sets a cookie/.test(r1.stderr), r1.stderr.slice(0, 200));
     }
-    check('reading document.cookie is not a finding', (() => { const dd = join(tmp, 'cookie-read'); cpSync(sc, dd, { recursive: true }); edit(dd, 'play/index.html', (x) => x.replace('</body>', '<script>var c = document.cookie;</script></body>')); return verify(dd, on, rootOn).status === 0; })());
-    check('the plain interim site and the switch-on site both set no cookie (the checker passes both with their own root)', verify(good, cfg()).status === 0 && verify(sc, on, rootOn).status === 0);
+    check('reading document.cookie is not a finding', (() => { const dd = join(tmp, 'cookie-read'); cpSync(good, dd, { recursive: true }); edit(dd, 'play/index.html', (x) => x.replace('</body>', '<script>var seen = document.cookie;</script></body>')); return !/sets a cookie/.test(verify(dd, cfg()).stderr || ''); })());
   }
   const playHtml = readFileSync(join(good, 'play/index.html'), 'utf8');
   check('the gate is next in the body after the phone note, which is hidden in the markup, "Not now" goes to ../ and the page is noindex', /<body>\n<div id="phone-note"[^>]*\shidden[\s\S]*?<\/div>\n<\/div>\n<div id="gate"/.test(playHtml) && /<a id="gate-notnow" href="\.\.\/"/.test(playHtml) && playHtml.includes('<meta name="robots" content="noindex">'));
