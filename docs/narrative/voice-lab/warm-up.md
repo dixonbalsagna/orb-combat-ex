@@ -10,14 +10,16 @@ We do not know how often Orb finds one of our lines "AI-written" next to a line 
 
 Voice Lines Director, 2026-12-21. It replaces the situation card, which asked what happened and what the speaker wants, and so gave every line of Round 1 those two halves in that order.
 
-1. **Read Orb's own lines aloud, and nothing else.** No rule list, no tells, no notes. Those come out at step 4.
-2. **Blurt.** Name the fighter and the moment, then write what he'd shout, fast, about eight to a moment, about eighty to a round. No card, no slots, no fixing. A line may ignore the blow and be about the other man. The first few in every moment are the ones everybody writes; keep going past them.
+1. **Read Orb's own lines aloud, and nothing else.** No rule list, no tells, no notes. Those come out at step 4. Then say in one plain sentence what these two are to each other, and what each wants the other to feel.
+2. **Blurt.** Write what he'd shout, fast, about eighty to a round. **Do the first half with no moment named at all:** just him, and the other man in front of him. Find each line a moment afterwards, or keep it for a taunt. Then do the rest with the moments. No card, no slots, no fixing, no word count. The first few are the ones everybody writes; keep going past them.
 3. **Cut by ear, for the tenth hearing.** Read what is left as if hearing it for the tenth time in one match. Out goes anything that needs a writer, anything heard in a hundred games, and anything a stranger couldn't shout. Expect to lose nine in ten. If a moment has nothing left, it gets no line; never patch a dead line to fill a gap.
-4. **Only now check.** The lint, the identity brief, `known-tells.md`, the master and earlier rounds for near copies. A line that fails is thrown away and another draft takes its place. It may lose words, but it never gains or swaps them: repairing to a rule is how the rule ends up audible.
-5. **Lay the survivors in one column and strip them.** Write each as its bare shape ("question about them", "claim about me", "order, then reason"). Two lines with one shape: the weaker goes, and the replacement comes from the pile, not from a new line written to be different. Then look at the lengths and the punctuation down the column the same way.
+4. **Only now check.** The lint, the identity brief, `known-tells.md`, the master and earlier rounds for near copies. A line that fails is thrown away and another draft takes its place. It is never repaired to fit a rule, because that is how the rule ends up audible. **It is never tightened either.** If it's too long, throw it out whole. If a small word is missing (a, the, you, when, again), put it back: that is the one repair Orb makes by hand.
+5. **Lay the survivors in one column and strip them.** Write each as its bare shape ("question about them", "claim about me", "order, then reason"). Two lines with one shape: the weaker goes, and the replacement comes from the pile, not from a new line written to be different. The same for a noun that turns up twice. Then look at the lengths and the punctuation down the column the same way.
 6. **Blind check** by a fresh reader who has seen nothing but the sheet and Orb's lines, then the pre-screen (section 4).
 
 **What stops a shared skeleton.** Nothing in steps 1 to 3 gives a line a structure to fill, the pile is large enough to choose from, and step 5 looks at shapes only after the lines exist. The mix on a sheet is whatever survives. It is never a target.
+
+**When marks come back.** A mark on one line is about every line like it. Say in one sentence what kind of line it is, find the others of that kind in everything unshipped, and deal with them together before the next sheet. (Why: `what-orb-likes.md` section 9.)
 
 ## 3. A round, and its shape
 

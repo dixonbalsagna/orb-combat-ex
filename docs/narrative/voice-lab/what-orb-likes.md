@@ -53,8 +53,8 @@ Sources: **[Orb]** Orb's own words, **[pick]** a line Orb chose, **[sheet]** the
 | 1 | **Say it to them, now, in the present.** No report of what you noticed | [Orb] "I'm not impressed." / "You're not holding back, are you?" | "I watched the whole wind-up." / "I allowed that one." / "You blinked before it landed." (all rewritten by Orb) | Past-tense reporting is a narrator's line. Orb's reasons: "short, simple, ego-driven", "probing opponent for hidden strength" |
 | 2 | **Want something from them.** A demand, a dare, a probe | [pick] "Quit overthinking it and just hit me!" / [sheet] MC-195 "Stop holding back! I can take it!" | "Take your time coming back." / "I was showing off. I missed." (Orb: "Rival shouldn't sound too patient"; "respectful banter, minimal chattiness") | Commentary says what happened. A want says who the speaker is |
 | 3 | **The Protagonist is interested, and says so plainly** | [Orb] "You're really strong!" / "Hey, you're fast!" / [sheet] MC-081 "Your wind-up's too big! Tighten it up!" | "Okay, that one counted." (Orb: "he is fascinated by martial arts") | Orb's Protagonist coaches and admires. He never reports a score |
-| 4 | **One concrete thing from this blow.** The elbow, the chin, the wind-up | [sheet] MC-028 "Square on the chin! Tell me you felt it!" / MC-076 "Caught it! Your elbow gave it away!" | MC-029 "That's the weight I was after! Again!" (nothing from this blow) | A line a fighter could say in any fight is swappable. |
-| 5 | **Six to nine words, a whole clause, with some short ones in the mix** | [sheet] MC-141 "Don't bother getting up. It's embarrassing." / [Orb] "I'm not impressed." | MC-300 "Round's over. Your grade: weak." (a telegram) **and** its rewrite "That exchange is over, and your grade hasn't improved an inch." (padding) | The telegram and the padded line fail from both ends. Orb's 10-30 rule fixed the first and the master drifted into the second |
+| 4 | **One concrete thing from this blow.** The elbow, the chin, the wind-up. *(Weakened, 21 December: section 9.2. Only two of Orb's own eleven do this.)* | [sheet] MC-028 "Square on the chin! Tell me you felt it!" / MC-076 "Caught it! Your elbow gave it away!" | MC-029 "That's the weight I was after! Again!" (nothing from this blow) | A line a fighter could say in any fight is swappable. |
+| 5 | **Six to nine words, a whole clause, with some short ones in the mix** *(The whole clause stands. The count is open: section 9.4.)* | [sheet] MC-141 "Don't bother getting up. It's embarrassing." / [Orb] "I'm not impressed." | MC-300 "Round's over. Your grade: weak." (a telegram) **and** its rewrite "That exchange is over, and your grade hasn't improved an inch." (padding) | The telegram and the padded line fail from both ends. Orb's 10-30 rule fixed the first and the master drifted into the second |
 | 6 | **The Rival talks in full stops** | [sheet] MC-066 "Done already? Then it's my turn." / MC-263 "That's all? I'm still standing." (3% of his kept lines shout) | MC-282 "Bleeding and battered, my technique is still leagues sharper than yours!" | An exclamation is his ego snapping; the pitch rule in the bibles reads it that way. A shout every line takes away the snap |
 | 7 | **One thought a line** | [Orb] "You're agile, I'll give you that." | MC-115 "Decent footwork, I'll give you that—too bad the rest of your game is third-rate." (Orb's own line, plus a second thought, plus a dash) | Two thoughts need two breaths |
 | 8 | **No dash.** A full stop, a comma or "and" | [Orb] 11 lines, none | MC-283 "I only have one clean shot left in me—and one is all I need." | Nobody says a dash. 41% of the rewrites have one |
@@ -125,3 +125,48 @@ Batch checks (B01 to B06) also fire: B01 even length fires on **every** machine 
 - Gemini's rewrites were approved as a block. A rule that rests only on them (the 12.5-word length, the dash) is **not** established as Orb's taste; the first is contradicted by Orb's own lines.
 - The 322 lines were written before the Pile-On pillars and the stand-in's brink and nudge lines, and before Orb said some situations will never happen (see `situations-that-happen.md`).
 - The warm-up rounds are how this document gets tested. Section 4's rules are hypotheses until a round shows ours flagged no more often than the approved Gemini lines.
+
+## 9. What Orb's direction changed (Voice Lines, 21 December)
+
+Orb shared, privately, the two Gemini sessions behind the lines they like. The sessions stay private. What follows is my reading in my own words, with counts made by script unless it says "by hand". The sessions happen to hold a near-experiment: the same model was given our 322 drafts twice, with the same history behind it. The first time Orb asked only for the lines to be tightened. The second time they added a short paragraph of direction. Orb rejected the first result and approved the second (it is the master).
+
+| | Our drafts | Gemini, told to tighten | Gemini, with Orb's direction (its 242 rewrites) | Gemini's first twenty | Orb's own eleven |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Words a line | 6.1 | **4.3** | 12.4 | 10.2 | 5.5 |
+| Sentences with no small word in them | 33% | **60%** | 15% | 18% | **0%** |
+| Small words, share of all words | 38% | **23%** | 43% | 50% | **54%** |
+| Lines with "you" | 33% | **16%** | 62% | 75% | 73% |
+| Lines that are one sentence | 16% | 23% | 14% | 35% | **100%** |
+
+*Small words are the ones people drop in a telegram: a, the, I, you, is, to, when, that, don't. Sentences are split at a full stop, a question or exclamation mark, or a dash. "No small word" is a rough test, since a whole order like "Hold still!" fails it too. Two runs is a small sample, and one of them may have been unlucky.*
+
+### 9.1 The complaint was missing words, not few words
+
+"Tighten" made Gemini fail exactly as we had, and worse. It shortened 289 of 322 lines, and what it took out was the small words and the opponent: "you" vanished from 64 of the 106 lines that had it. What was left were labels for events. Orb's own lines are as short as our drafts, and not one is missing a word. **Short and complete are not opposites.** A five-word sentence is fine. A five-word sentence with two words taken out is what Orb hears as a machine.
+
+Orb's one hand edit to a line in these sessions *adds* a word to an Empress line, to make "Crawl back when your legs work again!" (MC-146).
+
+### 9.2 The lines Orb praised are about the other man, not the blow
+
+Orb's first request described who the two fighters are to each other and asked for generic lines. It named no moments. I counted by hand which lines name a blow, a body part or a move: 6 of the 20 that came back, and 2 of Orb's own eleven. The rest are about the other man: his pride, his pace, their history (one of Orb's is for bystanders). The master is the reverse: about 40 of a random 50 of the Protagonist's and the Rival's lines name one. A handful of those 50 are arguable, not enough to change the picture.
+
+That is our doing. We handed Gemini a table of events, so it wrote about events. And **not one of the twenty lines Orb called "miles better" ever reached the game**. A few ideas did (the hated grin, wanting him at his best). The relationship mostly did not.
+
+### 9.3 One word heard too often spoils a set
+
+Across 322 lines, the word Orb noticed was "ribs". It is in only five of our drafts, so it doesn't take many. It is also the first word on our own voice bible's list of good body words. I can't prove the list caused it, but a list of examples is an easy thing for any writer to lean on.
+
+### 9.4 Longer is allowed for a taunt. How long is open
+
+Orb's direction lets taunts run longer so they don't sound clipped, wants them cool, and still says the twelve-word ceiling shouldn't be reached too often. **The "8 to 15 words" in our rules is Gemini's reading of that, not Orb's words**, and 44% of its rewrites go past twelve. Orb then approved the sheet, so the longer lines aren't wrong either. Orb's marks on the warm-up rounds decide this, not this page.
+
+### 9.5 Orb steers by example, and an example stands for its whole kind
+
+Orb mostly didn't give rules. They fixed one line, or said a thing wasn't working. When the correction came as one line, the reply treated it as one line: the sheet that came back still had fragments from top to bottom. When Orb gave the same example and said what it was an example *of*, the whole sheet was reworked. So:
+- **a mark on one line is about every line like it.** Find the others before sending anything back;
+- say back to Orb, in a sentence, what we think the mark means. Don't ask them for the rule;
+- silence isn't praise. Orb approved the master as a whole and moved on, and we still don't know which lines they love.
+
+### 9.6 Cleverness, again
+
+Elsewhere in the sessions Orb throws out a page of our story ideas, and what I see in common is a second meaning folded in: a joke that turns sinister, a line that reads two ways, a symbolic ending. That is my reading, not Orb's stated reason. They also ruled out jokes on the fighters' names, because people inside the story wouldn't remark on them. It fits section 3: when a line shows you it has been thought about, Orb is already out of the fight.
