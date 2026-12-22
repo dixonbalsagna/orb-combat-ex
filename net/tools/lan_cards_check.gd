@@ -370,6 +370,7 @@ func _initialize() -> void:
 		await _missedRow(false, mode)
 		await _missedRow(true, mode)
 	await _cancelRow()
+	await _leaveRow()
 	await _dropRows()
 	await _buildRow()
 	await _progressRow()
@@ -1298,6 +1299,50 @@ func _rfRow() -> void:
 	var back: bool = not bool(j.hud.opts["reduce_flashing"])
 	ok(offBefore and on and back, "reduce flashing: a joining PC whose saved setting is off plays the match with it on and locked, and has its own choice back on leaving (%s %s %s)" % [offBefore, on, back])
 	j.hud.set_option("reduce_flashing", true)
+	await _done([h, j])
+
+
+## The menus' way from the start menu to the match on both, on a new wire.
+func _toMatch(h: PC, j: PC) -> bool:
+	_fresh()
+	_hostUp(h)
+	_frames([h, j], BUILD_FRAMES + 5)
+	_row(j.hud, "lan")
+	_row(j.hud, "join")
+	var code: String = NetDiscovery.codeOf(HOST_AT)
+	_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
+	_row(j.hud, "game:" + code)
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	return h.hud.lan.in_match and j.hud.lan.in_match
+
+
+## Joining and leaving (Netcode, 2026-12-22): once a PC has left, its link and session are freed (two of the link's callbacks pointed back at it,
+## so every connection stayed in memory until the game closed), and the same two PCs can join again straight after.
+func _leaveRow() -> void:
+	var h: PC = await _pc(HOST_AT, true, {})
+	var j: PC = await _pc(JOIN_AT, false, {})
+	var played: int = 0
+	var links: Array = []      # weak references to each connection's two links
+	var sessions: Array = []   # ... and their two sessions
+	for i in range(3):
+		if _toMatch(h, j):
+			played += 1
+		_frames([h, j], 120)
+		for pc in [h, j]:
+			if pc.link.lan != null:
+				links.append(weakref(pc.link.lan))
+				if pc.link.lan.net != null and pc.link.lan.net.session != null:
+					sessions.append(weakref(pc.link.lan.net.session))
+			pc.hud._lan_leave()   # the pause card's Main menu
+			pc.hud.show_start_menu(false)
+		_frames([h, j], 200, func() -> bool: return h.link.leavingLans.is_empty() and j.link.leavingLans.is_empty())
+	await process_frame
+	ok(played == 3 and links.size() == 6 and sessions.size() == 6,
+		"leave and join again: the same two PCs reach the match three times running (%d; %d links and %d sessions seen)" % [played, links.size(), sessions.size()])
+	var held: Array = [links.filter(func(w): return w.get_ref() != null).size(), sessions.filter(func(w): return w.get_ref() != null).size()]
+	ok(held == [0, 0], "leaving: every link and session is freed (%d links and %d sessions still held)" % held)
 	await _done([h, j])
 
 
