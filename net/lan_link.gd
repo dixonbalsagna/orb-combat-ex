@@ -42,6 +42,7 @@ var _role: String = ""          # "host" or "join"
 var _startReq: Array = []       # [seed, ai, setup]: a match for the game to start on the next poll (never inside the game's own tick)
 var _building: bool = false     # the game is building the match this link asked for
 var _discLink = null            # the discovery link of this Host or Join, closed with it
+var _dressed: String = ""       # the looks last put on a network match's fighters: this PC's slot and the friend's pick
 
 
 func _init(game_) -> void:
@@ -186,6 +187,8 @@ func poll() -> void:
 		_building = false
 	if game.host.lan == lan:
 		lan.poll(now)   # the game's ticks run the link; the frame's discovery, after-match and states (and a rematch's build)
+		if lan != null:
+			_dress()
 		return
 	if _role == "host":
 		lan.poll(now)   # discovery and host_waiting while its match is built
@@ -195,6 +198,21 @@ func poll() -> void:
 		lan.pump(now)   # the call, the host's offer, this PC's build of it and the warning
 		if lan.adoptBuilt() and not _building:
 			game.host.lan = lan
+
+
+## The fighters wear the two players' aura picks (Legal RL-431). The game dresses them as a match is built (main._wear_auras), but a network match is built before this link is the game's
+## (host.lan is set after), so there this PC's slot reads 0 and the friend's pick none: a joining PC's own pick landed on the host's fighter, and neither PC showed the friend's. So dress them
+## again once the link is the game's, and when the friend's hello with their pick comes in. Drawn only: never the sim's.
+func _dress() -> void:
+	if not game.has_method("_wear_auras"):
+		return
+	var theirs = lan.peerAura()
+	var look: String = "%d %s" % [lan.localSlot(), "-" if theirs == null else str(theirs)]
+	if look == _dressed:
+		return
+	_dressed = look
+	game.call("_take_off_auras")
+	game.call("_wear_auras")
 
 
 func _newLan() -> NetLan:
@@ -275,6 +293,7 @@ func _clear() -> void:
 	lan = null
 	_startReq = []
 	_building = false
+	_dressed = ""
 
 
 func _now() -> float:
