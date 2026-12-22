@@ -107,6 +107,14 @@ else
   elif [ "${pl:-0}" -eq 0 ]; then say "VERDICT smash: NOT SEEN (none planned in this run: run crash again)"
   else say "VERDICT smash: FAIL ($pl planned, none arrived)"; fi
 fi
+# one contact is one meeting (EP, 22 December; GB-034): no body meets the same face of a building on two ticks in a row
+for c in crash2 crash crashn; do
+  [ -f "$L/$c.log" ] || continue
+  t=$(grep -E '^Q SMOKE ' "$L/$c.log" | tail -1 | grep -oE 'same_face_twice=[0-9]+' | cut -d= -f2)
+  if [ -z "$t" ]; then say "VERDICT one contact one meeting ($c): INVALID (no result line)"
+  elif [ "$t" -eq 0 ]; then say "VERDICT one contact one meeting ($c): PASS"
+  else say "VERDICT one contact one meeting ($c): FAIL ($t times a body met the same face on the next tick)"; fi
+done
 if [ -f "$L/endcard.log" ]; then
   if grep -qE '^Q SMOKE endcard card=true' "$L/endcard.log" && ! grep -qE "SCRIPT ERROR|split_frame" "$L/endcard.log"; then say "VERDICT GB-033: PASS (end card up 600 frames, no script errors)"
   elif grep -qE '^Q SMOKE endcard card=true' "$L/endcard.log"; then say "VERDICT GB-033: FAIL ($(grep -cE 'SCRIPT ERROR' "$L/endcard.log") script errors with the end card up)"

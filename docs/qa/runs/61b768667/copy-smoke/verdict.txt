@@ -1,0 +1,120 @@
+# copy smoke, commit 61b768667, 2026-12-22 02:51, REHEARSAL on a tree, not the built copy
+== endcard exit=0 script_errors=0 02:55
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q SMOKE endcard card=true over=3 frames_on_card=600
+== crash2 exit=0 script_errors=0 03:00
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q setup pace now ''
+Q crash two sim_pace='' want='' ai_level=medium
+Q join joined=true p1_ai=false p2_ai=false p1_out=false p2_out=false devices=["pad", "pad"] claimed=[true, true]
+Q hit seed=7332477 tick=5005 match_s=83.4 kind=bounce who=pack body=4 building=389 side=end
+Q hit seed=7332477 tick=5017 match_s=83.6 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5018 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5019 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5020 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5021 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5022 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5023 match_s=83.7 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5024 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5025 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5026 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5027 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5028 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5029 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5030 match_s=83.8 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5031 match_s=83.9 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5032 match_s=83.9 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5033 match_s=83.9 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5034 match_s=83.9 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5035 match_s=83.9 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5036 match_s=84.0 kind=glance who=pack body=9 building=389 side=end
+Q hit seed=7332477 tick=5181 match_s=86.4 kind=bounce who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5182 match_s=86.4 kind=stop who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5183 match_s=86.4 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5184 match_s=86.4 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5185 match_s=86.4 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5186 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5187 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5188 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5189 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5190 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5191 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5192 match_s=86.5 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5193 match_s=86.6 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5194 match_s=86.6 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5195 match_s=86.6 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5196 match_s=86.6 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5197 match_s=86.6 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5198 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5199 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5200 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5201 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5202 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5203 match_s=86.7 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5204 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5205 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5206 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5207 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5208 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5209 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5210 match_s=86.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5211 match_s=86.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5212 match_s=86.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5213 match_s=86.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5214 match_s=86.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5215 match_s=86.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5446 match_s=90.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5447 match_s=90.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5448 match_s=90.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5449 match_s=90.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5450 match_s=90.8 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5451 match_s=90.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5452 match_s=90.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5453 match_s=90.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5454 match_s=90.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5455 match_s=90.9 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5456 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5457 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5458 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5459 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5460 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5461 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5462 match_s=91.0 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5463 match_s=91.1 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5464 match_s=91.1 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5465 match_s=91.1 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5466 match_s=91.1 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5467 match_s=91.1 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5468 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5469 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5470 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5471 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5472 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5473 match_s=91.2 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5474 match_s=91.3 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5475 match_s=91.3 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5476 match_s=91.3 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5477 match_s=91.3 kind=glance who=pack body=5 building=389 side=end
+Q hit seed=7332477 tick=5743 match_s=95.7 kind=through who=pack body=2 building=389 side=end
+Q hit seed=7332477 tick=9032 match_s=150.6 kind=glance who=pack body=5 building=91 side=back
+Q hit seed=7332477 tick=9229 match_s=153.8 kind=bounce who=pack body=3 building=91 side=back
+Q hit seed=7332477 tick=9277 match_s=154.6 kind=bounce who=pack body=3 building=91 side=back
+Q hit seed=7332477 tick=9987 match_s=166.5 kind=bounce who=pack body=4 building=91 side=back
+Q hit seed=7332477 tick=9996 match_s=166.6 kind=bounce who=pack body=4 building=91 side=back
+Q hit seed=7332477 tick=10076 match_s=167.9 kind=bounce who=pack body=9 building=91 side=back
+Q hit seed=7332477 tick=10091 match_s=168.2 kind=glance who=pack body=9 building=91 side=back
+Q hit seed=7332477 tick=10095 match_s=168.3 kind=glance who=pack body=9 building=91 side=back
+Q hit seed=7332477 tick=10125 match_s=168.8 kind=bounce who=pack body=3 building=91 side=back
+Q hit seed=7332477 tick=11579 match_s=193.0 kind=glance who=pack body=9 building=91 side=back
+Q hit seed=7332477 tick=14138 match_s=235.7 kind=bounce who=pack body=9 building=392 side=corner
+Q hit seed=7332477 tick=14232 match_s=237.2 kind=through who=pack body=2 building=392 side=corner
+Q result two how=cap T=272.0 ticks=16319 wave=3 felled=169 horde_t=272.0 over=0 hp=[1317.0, 1453.0] downs=[0, 0] head='' line=''
+Q SMOKE two match_s=272 how=cap wave=3 building_hits=101 player_hits=0 same_face_twice=84 by_kind={"bounce/pack":9,"glance/pack":89,"stop/pack":1,"through/pack":2} other={"floor_hit":10} first_hit_s=83 smash={"arrived":0,"missed":1,"other_building":0,"planned":1} health_lost=283 hp_left=1317 a_minute=62 downs=0
+Q saved 'Report saved: solo-unknown-main-20261222-030055-save.json'
+meetings crash2: 14 (the most events in one meeting: 35)  <- a body stuck on a face: look at it
+VERDICT two players: PASS (101 building hits in 272s, 0 of them a player's body)
+(crash was not run)
+VERDICT one contact one meeting (crash2): FAIL (84 times a body met the same face on the next tick)
+VERDICT GB-033: PASS (end card up 600 frames, no script errors)
+# ended 03:00

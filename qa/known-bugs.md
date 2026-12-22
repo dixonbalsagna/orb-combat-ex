@@ -414,7 +414,7 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 ### GB-034: a knocked body glances off the same face tick after tick
 
 **Found by:** QA 2026-12-22, rehearsing the copy smoke.
-**What:** in a two-player Pile-On one pack body met one building on **23 ticks in a row**, each a `building_hit` "glance" (match 226.7 to 227.0 s). So the building takes its loss, and the sound, rumble and dust are asked for, every tick for 0.4 s. 44 hit events in that run were 18 meetings.
+**What:** in a two-player Pile-On one pack body met one building on **23 ticks in a row**, each a `building_hit` "glance" (match 226.7 to 227.0 s). So the building takes its loss, and the sound, rumble and dust are asked for, every tick for 0.4 s. 44 hit events in that run were 18 meetings. **Worse on a second run** (`61b768667`): 101 events in 14 meetings, one of them 35 ticks, 84 times the same face on the next tick (`docs/qa/runs/61b768667/copy-smoke/`). The copy smoke now fails on it.
 **Where:** `5a6c4fc43`, headless tree in Orb's state, seed 112313, ticks 13597 to 13619, body 9, building 402. Lines: `docs/qa/runs/5a6c4fc43/copy-smoke/`; QA holds the saved match (not in the repo). Not seen on a screen or heard.
 **Cause (by reading, not proved):** `SimJuggle._meet` sends a glance slower than the floor on along the face with nothing away from it, so the next tick meets the face again; the run of rebounds that would stop it counts only bounces with a speed away.
 **Severity:** S3. **Owner:** Simulation, with Combat for the rule. **Horizon:** private. **Closing step:** the same saved match shows one event for that meeting.

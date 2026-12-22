@@ -36,6 +36,8 @@ var _bother: Dictionary = {}      # floor_hit, lodge
 var _smash: Dictionary = {}       # body -> building index of a planned BUILDING SMASH still in the air
 var _sm: Dictionary = {"planned": 0, "arrived": 0, "other_building": 0, "missed": 0}
 var _first_hit: float = -1.0
+var _face: Dictionary = {}        # "body:building:side" -> the tick of its last meeting
+var _twice: int = 0              # meetings of one body with one face on ticks next to each other (one contact is one meeting)
 var _hp_last: float = -1.0
 var _hp_lost: float = 0.0
 var _hp_tick: int = -1
@@ -193,7 +195,11 @@ func _count_buildings(events: Array) -> void:
 			var k: String = str(e.text) if str(e.text) != "" else str(e.outcome)
 			var who: String = "pack" if S.hordeOn and a >= SimHorde.seats else "player"
 			_bk[k + "/" + who] = int(_bk.get(k + "/" + who, 0)) + 1
-			print("Q hit seed=%s tick=%d match_s=%.1f kind=%s who=%s body=%d building=%d" % [str(_main.host.seed), int(_main.host.ticks), float(S.horde.t) / 60.0 if S.hordeOn else float(S.T), k, who, a, int(e.b)])
+			var fk: String = "%d:%d:%s" % [a, int(e.b), str(e.side)]
+			if _face.has(fk) and int(_main.host.ticks) - int(_face[fk]) <= 1:
+				_twice += 1
+			_face[fk] = int(_main.host.ticks)
+			print("Q hit seed=%s tick=%d match_s=%.1f kind=%s who=%s body=%d building=%d side=%s" % [str(_main.host.seed), int(_main.host.ticks), float(S.horde.t) / 60.0 if S.hordeOn else float(S.T), k, who, a, int(e.b), str(e.side)])
 			if _first_hit < 0.0:
 				_first_hit = float(S.horde.t) / 60.0 if S.hordeOn else float(S.T)
 			if _smash.has(a):
@@ -289,7 +295,7 @@ func _crash(want: String, tag: String, two: bool = false) -> void:
 	for k in _bk:
 		total += int(_bk[k])
 	_result(tag, how)
-	print("Q SMOKE %s match_s=%.0f how=%s wave=%d building_hits=%d player_hits=%d by_kind=%s other=%s first_hit_s=%.0f smash=%s health_lost=%.0f hp_left=%.0f a_minute=%.0f downs=%d" % [tag, secs, how, int(S2.horde.wave), total, _player_hits(), JSON.stringify(_bk), JSON.stringify(_bother), _first_hit, JSON.stringify(_sm), _hp_lost, float(S2.fighters[0].hp), _hp_lost / maxf(secs / 60.0, 0.01), int(S2.fighters[0].hd.downs)])
+	print("Q SMOKE %s match_s=%.0f how=%s wave=%d building_hits=%d player_hits=%d same_face_twice=%d by_kind=%s other=%s first_hit_s=%.0f smash=%s health_lost=%.0f hp_left=%.0f a_minute=%.0f downs=%d" % [tag, secs, how, int(S2.horde.wave), total, _player_hits(), _twice, JSON.stringify(_bk), JSON.stringify(_bother), _first_hit, JSON.stringify(_sm), _hp_lost, float(S2.fighters[0].hp), _hp_lost / maxf(secs / 60.0, 0.01), int(S2.fighters[0].hd.downs)])
 	print("Q saved '%s'" % str(_ui.save_match()))   # the match as played, for a replay of its building hits (the file is in this run's data folder)
 	await _frames(60)
 	_finish(0)
