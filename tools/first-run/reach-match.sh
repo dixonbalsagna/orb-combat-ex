@@ -1,6 +1,6 @@
 #!/bin/sh
-# Starts a built game program on a runner and takes it to a match with ordinary key presses, as a person would (Tools, 2026-12-21). It says each step, then whether a match was reached: the proof is the
-# file the game's own "Report this" key (F9) saves. Hosted runners only: it types on the screen it is given. No picture is kept; the frames are deleted before it ends. Not a flash reading.
+# Starts a built game program on a runner and takes it to a match with ordinary key presses, as a person would (Tools, 2026-12-21). It says each step, then whether a match was reached and played on: the proof is the
+# file the game's own "Report this" key (F9) saves, and after about 30 seconds of the match with a few moves and one attack, a second file with a later tick count and a picture that has changed. Hosted runners only: it types on the screen it is given. No picture is kept; the frames are deleted before it ends. Not a flash reading.
 #   sh reach-match.sh <work folder> <program> [its arguments...]
 # Linux: needs xdotool, and either a DISPLAY or Xvfb (with openbox) to make one. macOS: keys go through osascript, which the runner may refuse; the script then says so and fails.
 set -u
@@ -43,14 +43,24 @@ settle() {
 }
 # how many different pictures among the last 12 complete ones
 moving() { find "$work/frames" -name 'f*.png' | sort | tail -n 13 | head -n 12 | while IFS= read -r f; do sum "$f"; done | sort -u | wc -l | tr -d ' '; }
-press() {   # press <name>: Return, Up, Escape, F9, j, k, l
+press() {   # press <name>: Return, Up, Escape, F9, j
   if [ "$os" = "Darwin" ]; then
-    case "$1" in Return) c=36 ;; Up) c=126 ;; Escape) c=53 ;; F9) c=101 ;; j) c=38 ;; k) c=40 ;; l) c=37 ;; *) finish 1 "no Mac key code for $1" ;; esac
+    case "$1" in Return) c=36 ;; Up) c=126 ;; Escape) c=53 ;; F9) c=101 ;; j) c=38 ;; d) c=2 ;; w) c=13 ;; a) c=0 ;; *) finish 1 "no Mac key code for $1" ;; esac
     said=$(osascript -e "tell application \"System Events\"" -e "set frontmost of (first process whose unix id is $game) to true" -e "key code $c" -e "end tell" 2>&1) || finish 1 "NOT REACHED: macOS refused the scripted key $1: $said"
   else
     xdotool key --clearmodifiers "$1" || finish 1 "NOT REACHED: xdotool could not press $1"
   fi
   step "$1 pressed"
+}
+move() {   # move <key> <frames>: held that long. The Mac runner is given short presses in a row instead of a hold
+  if [ "$os" = "Darwin" ]; then
+    for r in 1 2 3; do press "$1"; wait_frames $(( $2 / 3 )); done
+  else
+    xdotool keydown --clearmodifiers "$1" || finish 1 "NOT REACHED: xdotool could not hold $1"
+    wait_frames "$2"
+    xdotool keyup --clearmodifiers "$1" || finish 1 "NOT REACHED: xdotool could not let go of $1"
+    step "$1 held for $2 frames"
+  fi
 }
 
 if [ "$os" != "Darwin" ] && [ -z "${DISPLAY:-}" ]; then
@@ -80,9 +90,25 @@ while [ -z "$found" ] && [ "$tries" -lt 5 ]; do
 done
 [ -n "$found" ] || finish 1 "NOT REACHED: no saved match file after $tries presses of Return, each followed by F9 ($(moving) different pictures among the last 12)"
 step "a report was saved after $tries presses of Return"
-press Escape; wait_frames 120              # close the card, if one is up
-n=$(moving); step "after the card: $n different pictures among the last 12"
-for k in j k l j; do press "$k"; wait_frames 30; done
-report                                     # again, after play: the newest file has the later tick count
-ticks=$(grep -o '"ticks\{0,1\}": *[0-9]*' "$found" | head -n 1 | grep -o '[0-9]*$')
-finish 0 "MATCH REACHED: the game saved $(basename "$found"), $(wc -c < "$found" | tr -d ' ') bytes${ticks:+, ticks $ticks}; frames drawn $(count), second $(( $(date +%s) - started ))"
+# Escape closes a card, but with no card up it opens the pause menu (runs 51037420297: every match stood paused at about 150 ticks). So it is pressed only while the picture stands still.
+n=$(moving); step "with the first report: $n different pictures among the last 12"
+esc=0
+while [ "$n" -lt 2 ] && [ "$esc" -lt 3 ]; do
+  esc=$(( esc + 1 ))
+  press Escape; wait_frames 120
+  n=$(moving); step "after Escape: $n different pictures among the last 12"
+done
+tick_of() { grep -o '"ticks\{0,1\}": *[0-9]*' "$1" | head -n 1 | grep -o '[0-9]*$'; }
+report; first=$found; t1=$(tick_of "$first"); pic1=$(newest)
+play_from=$(count)                          # not "from": wait_frames has its own
+move d 90; move w 60; move a 90
+press j                                    # one attack
+left=$(( play_from + 1800 - $(count) )); [ "$left" -le 0 ] || wait_frames "$left"   # 60 frames are a second of the match
+pic2=$(newest); n=$(moving)
+report; t2=$(tick_of "$found")
+[ "$found" != "$first" ] || finish 1 "NOT REACHED: the match did not play on: no second report was saved"
+ran=$(( ${t2:-0} - ${t1:-0} ))
+step "about 30 seconds on: ticks $t1 to $t2; $n different pictures among the last 12"
+[ "$ran" -ge 900 ] || finish 1 "NOT REACHED: the match did not play on: $ran ticks in about 1800 frames"
+[ "$pic1" != "$pic2" ] && [ "$n" -ge 2 ] || finish 1 "NOT REACHED: the match did not play on: the picture stood still"
+finish 0 "MATCH REACHED AND PLAYED ON: $ran ticks between the two reports (at least 900 asked), the picture moved; frames drawn $(count), second $(( $(date +%s) - started ))"
