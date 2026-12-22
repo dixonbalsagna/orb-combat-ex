@@ -37,7 +37,7 @@ The 21 ran on main 2d8cf615f with Simulation's three patches, before they landed
 
 ## The pictures (the look gate)
 
-The patch has two halves: the landscape lean, and the camera noticing building hits. **The lean has passed its look gate. The building-hit half has not been seen in any picture.**
+The patch has two halves: the landscape lean, and the camera noticing building hits. **Both have passed the look gate, each in a scene where the camera's printed state proves the changed code ran.**
 
 **The lean.** A duel staged so the landscape shot runs: the camera starts where the fight is staged, and the body is sent into a low tower. Captured in the game on 9c82b0495 with net-launch, 960 x 540, 200 frames, before and after at the same ticks, Reduce flashing on and off. The camera's state was printed on every tick:
 
@@ -53,10 +53,19 @@ All 4 captures pass the flash reading at both scales, and nothing looks worse in
 
 **The earlier pictures.** The same bounce was captured first with the camera starting elsewhere (960 x 540 and 1280 x 720), and a Pile-On body going through a house (960 x 540). All 12 captures pass the flash reading. In the duel the landscape shot had started 45 ticks before the send and was easing out, at 0.42 strength, when the picture swung, so it overshot by only 8 pixels of 1280. The Pile-On pair is identical in all 200 frames.
 
-**The building-hit half.** In every pair above, nothing on screen changes at the hit. From the code, it acts only when a body has a view of its own, in a one-on-one: a split pane, or a shot that follows one fighter.
+**The building-hit half.** It acts only when a body has a view of its own, in a one-on-one: a split pane, or a shot that follows one fighter. None of the pairs above shows that. So a body was sent through a row of houses at 4,200 units a second, on the thrown player's own full view, once as a player against the computer on one PC, and once with the camera set as a network match sets it. 960 x 540, 140 frames, Reduce flashing on and off; before has the lean only, after has both halves:
 
-- **It never acts in a Pile-On over a network.** An enemy you send is ignored, because only the two players' bodies are read. When you're the body, the zoom push is off in a Pile-On, and the three things left have nothing to act on.
-- It has a patch that takes it out alone: `docs/camera/pending/hit-out`.
+| | Before | After |
+| :--- | ---: | ---: |
+| The body goes through (ticks after the send) | 11 and 17 | 11 and 17 |
+| The zoom push acts | Never | Ticks 11 to 48, asking for up to 4.4% closer |
+| How much closer the picture gets | - | 1.6% at most, at tick 36, eased in and out |
+| Hardest change in one tick after the hit, in screen widths | 0.0086 | 0.0090 |
+| Ticks the body is out of the picture | 0 | 0 |
+
+All 8 captures pass the flash reading at both scales, and nothing looks worse in the stills. The send itself is the hardest change in both, 0.022 at tick 5. A body that bounces or sticks takes the same push by the same code, but hasn't been captured in its own view.
+
+**It never acts in a Pile-On over a network,** from the code. An enemy you send is ignored, because only the two players' bodies are read. When you're the body, the zoom push is off in a Pile-On, and the three things left have nothing to act on.
 
 ## What the patch changes
 
@@ -69,7 +78,7 @@ No new cut, fade or blur. With the meeting off, only the landscape lean changes.
 
 ## Still owed
 
-1. **The look gate for the building-hit half:** a one-on-one where the thrown player has their own view, before and after, both flash modes, with the camera's state printed.
+1. **Two things not seen as pictures yet.** A bounce and a stuck body in their own view: staged readings only. And with the option "Launch camera" set to Hold (the default is Auto), a one-on-one's cut to a fighter you sent out of view now comes at the building hit, not at the landing: from the code only.
 2. **If the solid walls ever come on:** a short rush beside a tower could lift a player onto its roof in one tick, up to 15,558 units (`building_meet_read.gd -- --over`). With the walls off it can't happen, as a fighter's own rush passes buildings. Encounter's to fix, Camera's to read again.
 
 ## Left as it is
