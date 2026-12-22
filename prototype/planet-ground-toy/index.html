@@ -855,12 +855,12 @@ var PG = (function () {
     // how thick its beds are, how many are hard, how its beds lean and bend (lean, then two waves: height and length), how long its blocks are, and a painted pattern.
     // The planet does not choose the rock yet; you do.
     rocks: [
-      { id: 'sea', name: 'Sea floor', base: '#47858c', light: '#74aaa8', dark: '#2c5860', says: 'round pillows packed together', beds: [[1, 90, 130]], hard: 1, lean: 0.02, waves: [8, 900, 3, 260], block: 1.2, pattern: 'pillow', flat: true, bench: { kind: 'pillow', each: 38, wide: 52, dip: 9 } },      // it breaks round its pillows: a bench is one pillow high, and its top is a row of pillow backs
+      { id: 'sea', name: 'Sea floor', base: '#47858c', light: '#74aaa8', dark: '#2c5860', says: 'round pillows packed together', beds: [[1, 90, 130]], hard: 1, lean: 0.02, waves: [8, 900, 3, 260], block: 1.2, pattern: 'pillow', flat: true, bench: { kind: 'pillow', each: 38, wide: 52, dip: 9, round: 20 } },      // it breaks round its pillows: a bench is one pillow high, and its top is a row of pillow backs
       { id: 'lava', name: 'Lava field', base: '#38312e', light: '#5a4c45', dark: '#1f1a19', accent: '#e2662b', says: 'thin wavy flows with a few glowing cracks', beds: [[1, 12, 22]], hard: 0.8, lean: 0.03, waves: [10, 30, 4, 11], block: 1, pattern: 'glow', plainMark: true },
-      { id: 'rift', name: 'Rift', base: '#5e3552', light: '#7c4d6c', dark: '#3c2036', accent: '#a95f4a', says: 'upright columns, and one red band of ash', beds: [[0.85, 90, 140], [0.15, 14, 20]], hard: 0.9, lean: 0.02, waves: [6, 700, 2, 200], block: 0.3, pattern: 'column', bench: { kind: 'snap', each: [42, 62], off: 36 } },      // its columns snap across at uneven heights, neighbours within half a fighter of each other
+      { id: 'rift', name: 'Rift', base: '#5e3552', light: '#7c4d6c', dark: '#3c2036', accent: '#a95f4a', says: 'upright columns, and one red band of ash', beds: [[0.85, 90, 140], [0.15, 14, 20]], hard: 0.9, lean: 0.02, waves: [6, 700, 2, 200], block: 0.3, pattern: 'column', bench: { kind: 'snap', each: [42, 62], off: 36, top: 0.5, joint: 45 } },      // its columns snap across at uneven heights, neighbours within half a fighter of each other
       { id: 'folded', name: 'Folded range', base: '#546199', light: '#97a3cc', dark: '#343c68', says: 'beds bent into waves', beds: [[1, 24, 38]], hard: 0.8, lean: 0.04, waves: [70, 95, 22, 37], block: 1.4, pattern: 'stripe', stand: true },
       { id: 'worn', name: 'Worn range', base: '#a8834c', light: '#cfaa6c', dark: '#6e5330', says: 'thin sheets all leaning the same way', beds: [[1, 12, 20]], hard: 0.7, lean: 0.45, leanSame: true, waves: [4, 500, 1, 150], block: 1.6, pattern: 'stripe' },
-      { id: 'old', name: 'Old high ground', base: '#d0a39d', light: '#f1d9d2', dark: '#7d5a5a', says: 'no beds: it splits in sheets that follow the surface', beds: [[1, 260, 400]], hard: 1, lean: 0, waves: [0, 900, 0, 200], block: 0.6, pattern: 'speck', flat: true, bench: { kind: 'sheet', first: 0.5, last: 1.2, by: 2.6, long: 3.2, faint: 0.25, cracks: 6 } },      // granite splits in sheets that follow the surface: half a fighter thick at the top, 1.2 by the depth of a tier 4 hole
+      { id: 'old', name: 'Old high ground', base: '#d0a39d', light: '#f1d9d2', dark: '#7d5a5a', says: 'no beds: it splits in sheets that follow the surface', beds: [[1, 260, 400]], hard: 1, lean: 0, waves: [0, 900, 0, 200], block: 0.6, pattern: 'speck', flat: true, bench: { kind: 'sheet', first: 0.5, last: 1.2, by: 2.6, long: 3.2, faint: 0.25, cracks: 6, inside: 1.5, through: 0.25, part: 0.22 } },      // granite splits in sheets that follow the surface: half a fighter thick at the top, 1.2 by the depth of a tier 4 hole
       { id: 'bed', name: 'Old sea bed', base: '#e9e4bd', light: '#f6f2d6', dark: '#a49d77', says: 'flat beds stepping down like stairs', beds: [[0.6, 14, 22], [0.4, 30, 46]], hard: 1, lean: 0.01, waves: [3, 1200, 1, 300], block: 6, pattern: 'stripe' },
       { id: 'river', name: 'River and desert beds', base: '#ab4122', light: '#e3a45a', dark: '#62302c', accent: '#e3a45a', says: 'tall red cliffs with one pale band', beds: [[0.6, 90, 120], [0.4, 22, 34]], hard: 0.65, lean: 0.02, waves: [8, 1100, 2, 300], block: 1.3, pattern: 'none', bench: { kind: 'half', from: 60, wander: 6, most: 3 } }      // a thick bed may break once, half way, along a faint line of its own; only blows up to tier 3 open it
     ],
@@ -1094,6 +1094,15 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     }
     out.push(bot); return out;
   }
+  function benchAny(S, x) { var L = S.sorted, i; for (i = 0; i < L.length; i++) if (L[i].bn && away(x, L[i]) < L[i].R) return true; return false; }
+  // Which bench of bed k is the ground at this block: 0 the bed's own top, then each split in turn; one more than the last if every bench has gone. Asked only where the block as a whole would have gone.
+  function benchAt(S, k, blk) {
+    var P = S.P, yb = YO, sp = blk.x1 - blk.x0, g, zm, mb; if (yb) YO = Math.round(yb / sp) * sp;
+    g = surface0(P, blk.mid) - Math.max(cutAt(S, blk.mid), coverAt(P, blk.mid)) - fold(P, blk.mid); YO = yb;
+    if (g >= (P.top0[k] + P.top0[k + 1]) / 2) return 0;
+    zm = slices(P, k, blk.mid, blk, true); for (mb = 0; mb < zm.length - 1; mb++) if (g >= (zm[mb] + zm[mb + 1]) / 2) return mb;
+    return zm.length - 1;
+  }
   // Have blows opened the rock's splits here? A blow whose own hole needed them carries bn. A block breaks bench by bench only if every blow that reaches its middle carries it:
   // then one more blow, of either kind, can only take ground away, never put a bench back
   function benchOn(S, x) { var L = S.sorted, i, any = false; for (i = 0; i < L.length; i++) if (L[i].D && away(x, L[i]) < L[i].R) { if (!L[i].bn) return false; any = true; } return any; }
@@ -1108,11 +1117,24 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   // is this block's left crack one of the few that are drawn in untouched granite? Along any one sheet they are drawn at least 6 fighters apart; the rock still breaks at every one
   function sheetCrack(P, m, blk) { var st = Math.max(1, Math.ceil(P.bench.cracks * RULES.bh / blk.sp + RULES.joint.jitter)); return ((blk.j % st) + st) % st === hash3(P.seed + 871, m, 5) % st; }
   function sheetGround(S, x, H) {      // H: the top of the rock at x
-    var P = S.P, m, blk, yb, cm, d0;
+    var P = S.P, B = P.bench, m, blk, d0, up, nb, dp, tw, side, back = B.inside * RULES.bh, memo = S.memo || (S.memo = {});
+    function cutMid(b2) { var yb = YO, c2; if (yb) YO = Math.round(yb / b2.sp) * b2.sp; c2 = cutAt(S, b2.mid) - coverAt(P, b2.mid); YO = yb; return c2; }      // behind the cut, a block is as deep as it is long
+    function past(q, b2) { return cutMid(b2) > ((q ? P.sheets[q - 1] : 0) + P.sheets[q]) / 2; }      // has the cut passed the middle of sheet q at this block?
+    // a sheet's block goes when the cut is past its middle there, and the sheet above has gone for a good way to either side: so a lower sheet's piece always stops well inside the one above,
+    // the hole is stepped, never a socket with upright sides, and no face is taller than one sheet
+    function clean(q, b2) { var nx = q + 1 < P.sheets.length ? P.sheets[q + 1] - P.sheets[q] : P.sheets[q] - P.sheets[q - 1]; return cutMid(b2) > P.sheets[q] + B.through * nx; }      // the cut is clean through this sheet and well into the next: it goes whatever stands above, so a narrow hole hit again still digs
+    function gone(q, b2) {      // remembered for each block while the list of blows stands, since every sheet below asks about the ones above
+      var key = q + ':' + b2.j + ':' + (YO ? Math.round(YO / b2.sp) : 0), v = memo[key]; if (v !== undefined) return v;
+      v = past(q, b2) && (!q || clean(q, b2) || (gone(q - 1, sheetBlock(P, q - 1, b2.x0 - back)) && gone(q - 1, sheetBlock(P, q - 1, b2.x1 + back)))); memo[key] = v; return v;
+    }
     for (m = 0; m < P.sheets.length; m++) {
-      d0 = m ? P.sheets[m - 1] : 0; blk = sheetBlock(P, m, x); yb = YO; if (yb) YO = Math.round(yb / blk.sp) * blk.sp;      // behind the cut, a block is as deep as it is long
-      cm = cutAt(S, blk.mid) - coverAt(P, blk.mid); YO = yb;
-      if (cm <= (d0 + P.sheets[m]) / 2) return H - d0;
+      d0 = m ? P.sheets[m - 1] : 0; blk = sheetBlock(P, m, x);
+      if (gone(m, blk)) continue;      // this sheet's block has gone here: try the one below
+      // this sheet holds, so its top is the ground. But where the sheet above ended just here against a block of its own that still stands, its broken edge is left half as high for a short way:
+      // the edge of a sheet drops in two part-steps, not one upright face
+      if (m) { up = sheetBlock(P, m - 1, x); tw = B.part * (up.x1 - up.x0); side = x - up.x0 < tw ? -1 : up.x1 - x < tw ? 1 : 0;
+        if (side) { nb = sheetBlock(P, m - 1, side < 0 ? up.x0 - 1 : up.x1 + 1); dp = m > 1 ? P.sheets[m - 2] : 0; if (!gone(m - 1, nb)) return H - (dp + d0) / 2; } }
+      return H - d0;
     }
     return H - P.sheets[P.sheets.length - 1];
   }
@@ -1134,11 +1156,18 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
         g = surface0(P, blk.mid) - Math.max(cutAt(S, blk.mid), coverAt(P, blk.mid)) - fold(P, blk.mid); YO = yb;      // the rock's own top at the block's middle, or the cut if that is lower
         if (g < (P.top0[k] + P.top0[k + 1]) / 2) {      // past its middle: the block has gone
           if (P.beds[k].subs && benchOn(S, blk.mid)) {      // where a blow has opened the bed's own splits it goes bench by bench instead: only the benches the cut has passed
-            var zm = slices(P, k, blk.mid, blk, true), zx = slices(P, k, x, blk, false), mb;
-            for (mb = 0; mb < zm.length - 1; mb++) if (g >= (zm[mb] + zm[mb + 1]) / 2) return Math.min(H, zx[mb]);
+            var zx = slices(P, k, x, blk, false), mb = benchAt(S, k, blk), rr = P.bench.round, nb2, dr;
+            if (mb < zx.length - 1) {
+              if (rr && (x - blk.x0 < rr || blk.x1 - x < rr)) {      // a pillow bench has a round shoulder where the next block along stands lower, or has gone
+                nb2 = blockOf(P, k, x - blk.x0 < rr ? blk.x0 - 1 : blk.x1 + 1); dr = rr - Math.min(x - blk.x0, blk.x1 - x);
+                if (benchAt(S, k, nb2) > mb) return Math.min(H, zx[mb] - (rr - Math.sqrt(Math.max(0, rr * rr - dr * dr))));
+              }
+              return Math.min(H, zx[mb]);
+            }
           }
           continue;
         }
+        if (P.bench && P.bench.kind === 'snap' && H > top + 1 && benchAny(S, blk.mid)) return Math.min(H, top - h01(P.seed + 823 + k, blk.id & 65535, 7) * P.bench.off * P.bench.top);      // a column laid bare within reach of any blow that opened the splits has snapped a little lower than its neighbours, so there is no long level run of column tops. This only ever lowers, so any one such blow is enough
         return Math.min(H, top);
       }
       if (G < bot) continue;                                      // a soft bed worn right through
@@ -1149,7 +1178,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     return G;
   }
   function settle(S) {
-    if (!S.stale) return; var P = S.P, i, c = RULES.cell, n = S.h.length, rep = P.K.repose;
+    if (!S.stale) return; S.memo = {}; var P = S.P, i, c = RULES.cell, n = S.h.length, rep = P.K.repose;
     for (i = 0; i < n; i++) S.h[i] = groundAt(S, (i + 0.5) * c);
     if (rep) {      // loose cover cannot stand steeper than its angle of repose next to a cut: it slumps down to the slope that a cut can hold. Only ever downward, and never below the rock.
       var e = new Float64Array(n), st = new Float64Array(n), RT = P.K.rest || [1, 140];
@@ -1556,7 +1585,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       var zz = z - f, a = 1, b = P.top0.length - 2, m; if (zz >= P.top0[1]) a = 1; else while (a < b) { m = (a + b + 1) >> 1; if (P.top0[m] > zz) a = m; else b = m - 1; }
       var bed = P.beds[a]; if (bed.water) return T.water[1];
       if (bed.mark && T.mark) return T.mark[lit ? 0 : 1];
-      if (bed.rock && T.farFace) return lit ? T.farTop : tell(K, T, sx, zz, T.farFace[bed.tone % 2], bed);
+      if (bed.rock && T.farFace) return lit ? (P.bench && P.bench.kind === 'snap' && sx % P.bench.joint < RULES.cell ? T.farFace[1] : T.farTop) : tell(K, T, sx, zz, T.farFace[bed.tone % 2], bed);      // on the rift's ledges the column joints show: an upright every 0.6 of a fighter
       if (bed.rock) return lit ? ROCKTOP : ROCKFACE;      // behind the cut, rock is two tones: a lit top and a face. The marker bed keeps its colour, so it can still be followed
       if (!lit && bed.hard && (P.top0[a] - zz) * ppu < 1.3) return T.line;
       return T.s[bed.tone][lit ? 0 : bed.hard ? 1 : 2];
