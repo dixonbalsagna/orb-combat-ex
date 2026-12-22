@@ -11,7 +11,8 @@
 #
 #   bash tools/godot-run.sh --time-limit 600 <a --script run>                          this run's time limit in seconds (0 or none: no limit); or ORB_RUN_TIMEOUT=600 for every run of the shell
 #   bash tools/godot-run.sh --class gate <a run>                                       the run's class in the waiting line: gate (critical path, goes first), normal (the default), short (under 3 minutes); or ORB_RUN_CLASS
-#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC and who is waiting
+#   bash tools/godot-run.sh --memory 5 <a run>                                        the run will hold about 5 GB: say so over 3 GB, and it starts only when nobody is named to go first; or ORB_RUN_MEMORY
+#   bash tools/godot-run.sh --status                                                   who is running a Godot job on this PC, what each holds, and who is waiting
 #
 # THE TURNSTILE (2026-12-21; tools/machine/turnstile.mjs, docs/tools/turnstile.md): at most tools/machine/turnstile.json's number of Godot jobs run at once on this PC, across every session; the rest wait in
 # line, and waiting does not count against the time limit. Not on CI. ORB_TURNSTILE=0 turns it off for a shell (say why in your report).
@@ -43,6 +44,7 @@ native() { if [ "$win" = 1 ]; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
 lower() { printf '%s' "$1" | tr 'A-Z\\' 'a-z/'; }
 
 fresh="${ORB_FRESH:-}"; limit=""; window=0; class="${ORB_RUN_CLASS:-normal}"
+memory="${ORB_RUN_MEMORY:-}"
 while :; do   # the launcher's own options, first, in any order
   case "${1:-}" in
     --window) window=1; shift ;;   # ONLY for tools/machine/window-guard.mjs (Orb's decision of 2026-12-21): see below
@@ -51,6 +53,8 @@ while :; do   # the launcher's own options, first, in any order
     --time-limit=*) limit="${1#*=}"; shift ;;
     --class) [ -n "${2:-}" ] || refuse "--class takes gate, normal or short"; class="$2"; shift 2 ;;
     --class=*) class="${1#*=}"; shift ;;
+    --memory) [ -n "${2:-}" ] || refuse "--memory takes the GB the run will hold, such as 5"; memory="$2"; shift 2 ;;
+    --memory=*) memory="${1#*=}"; shift ;;
     *) break ;;
   esac
 done
@@ -76,6 +80,7 @@ if [ "$window" = 1 ]; then
   [ -n "${ORB_RUN_DATA:-}" ] || refuse "--window needs ORB_RUN_DATA (a scratch data folder; never Orb's game data)"
 fi
 case "$class" in gate|normal|short) ;; *) refuse "--class (or ORB_RUN_CLASS) is gate, normal or short: $class" ;; esac
+case "$memory" in *[!0-9.]*|*.*.*|.) refuse "--memory (or ORB_RUN_MEMORY) is a number of GB, such as 5: $memory" ;; esac
 turnstile="$(dirname "$self")/machine/turnstile.mjs"
 # the turnstile's folder is the person's own, found before the run's folders are moved
 real_home="${USERPROFILE:-${HOME:-}}"; [ -n "$real_home" ] && real_home="$(posix "$real_home")"
@@ -365,7 +370,7 @@ take_place() {
   [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
   # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
   if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
-  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" || true; fi
+  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" ${memory:+--memory "$memory"} || true; fi
   export ORB_TURNSTILE_HELD=1
 }
 

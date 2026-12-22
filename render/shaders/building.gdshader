@@ -96,6 +96,7 @@ render_mode unshaded, cull_disabled;
 
 uniform sampler2D stub_tex : filter_nearest, repeat_disable;
 uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
+uniform float ghost_cut = -45.0;     // see-through: only what stands in front of this depth of the view goes (RenderLook.GHOST_CUT)
 uniform vec2 ghost_foot = vec2(450.0, 700.0);   // ... but a building this near the lens keeps no solid footing (RenderLook.GHOST_FOOT)
 uniform sampler2D cut_tex : filter_nearest, repeat_disable;
 uniform sampler2D win_tex : filter_nearest, repeat_disable;
@@ -448,9 +449,10 @@ void fragment() {
 	}
 	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
 	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
+	float gh_z = v_view.z + INV_VIEW_MATRIX[3].z;   // this pixel's depth in the view, 0 on the fighters' line (the tile ground's rule: the strip's rows go whole)
 	bool gh_low = v_wy <= vi_winb.x + ghost_look.x;   // its footing
 	float gh_k = gh_low ? vi_foot : vi_ghost;
-	bool gh_on = gh_k > 0.001;
+	bool gh_on = gh_k > 0.001 && (gh_z > ghost_cut || globe_r <= 0.0);
 	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
 	float gh_py = max(fwidth(v_wy), 1.0e-4);   // (outside the branch: a quad's pixels need not all take it)
 	float gh_px = max(fwidth(v_face.x), 1.0e-4);

@@ -2961,7 +2961,9 @@ func occluders(S: SimState, cand: Array, eye: Vector3, cam_x: float, p: Vector3,
 ## see-through (RenderSeeThrough): the buildings between the lens and any of pts as the tile ground draws them, bent and turned (tg.bent_place,
 ## the shader's globe_dir: a swing's turn moves a building's place on the screen from where its plan has it). The same box test as occluders,
 ## on the building's place in the view, its footprint turned with it. Added to out. skip: buildings to leave out (an aimed one stays whole).
-func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary) -> void:
+## One the fighters' line runs through (a wall, ADR 0015) is in the way only of a body it covers (GHOST_ON_LINE), and with gaps (pts stand between two
+## fighters, not on one) never: it hides neither, and it is the wall they stand against. Its half behind the line stays solid (GHOST_CUT).
+func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary, gaps: bool = false) -> void:
 	if pts.is_empty():
 		return
 	for bi in (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
@@ -2982,13 +2984,17 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 			var span: float = eye.z - q.z
 			if span < 1.0 or zf <= q.z + 1.0 or zb >= eye.z:
 				continue
+			var on_line: bool = zb < q.z
+			if on_line and gaps:
+				continue
+			var mm: float = minf(m, RenderLook.GHOST_ON_LINE) if on_line else m
 			var t0: float = (maxf(zb, q.z) - q.z) / span
 			var t1: float = (minf(zf, eye.z) - q.z) / span
 			var x0: float = q.x + (eye.x - q.x) * t0
 			var x1: float = q.x + (eye.x - q.x) * t1
-			if maxf(x0, x1) < pl.x - hx - m or minf(x0, x1) > pl.x + hx + m:
+			if maxf(x0, x1) < pl.x - hx - mm or minf(x0, x1) > pl.x + hx + mm:
 				continue
-			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + m:
+			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + mm:
 				continue
 			out[bi] = true
 			break
@@ -3425,6 +3431,7 @@ func _building_mat() -> ShaderMaterial:
 	m.set_shader_parameter("win_lit", RenderLook.col(RenderLook.WINDOW_LIT))
 	m.set_shader_parameter("ghost_foot", RenderLook.GHOST_FOOT)
 	m.set_shader_parameter("ghost_look", Vector4(RenderLook.STUB_H, RenderLook.GHOST_FILL, RenderLook.GHOST_LINE_PX, RenderLook.GHOST_EDGE_K))
+	m.set_shader_parameter("ghost_cut", RenderLook.GHOST_CUT)
 	m.set_shader_parameter("win_glass", RenderLook.col(RenderLook.WINDOW_GLASS))
 	m.set_shader_parameter("dmg_bite", RenderLook.DMG_BITE)
 	m.set_shader_parameter("dmg_crack", RenderLook.DMG_CRACK)

@@ -10,7 +10,8 @@ Nothing, unless your run is not `normal`:
 bash tools/godot-run.sh --class gate  ...   # critical path: goes first
 bash tools/godot-run.sh --class short ...   # under 3 minutes: goes before normal ones
 ORB_RUN_CLASS=gate node tools/gate.mjs -- bash tools/godot-run.sh ...   # the same, for a script's runs
-bash tools/godot-run.sh --status            # who is running and who is waiting
+bash tools/godot-run.sh --memory 5 ...      # the run will hold about 5 GB (say so over 3)
+bash tools/godot-run.sh --status            # who is running, what each holds, and who is waiting
 ```
 
 A waiting run prints one line with its place (again every 5 minutes). The wait does not count against `--time-limit`.
@@ -35,6 +36,12 @@ While less than **4 GB of committed memory** is free (Windows), a job waits alth
 **Scratch clones with an older copy.** Their waiting jobs check memory without the line, so the first in line, while it waits, shows them a figure under the floor (in `memory.json`, so an older `--status` reads about 3.5 GB). That holds any copy that checks memory at all, but only while a new copy is at the head. A clone should run the main folder's launcher by its full path, from the clone: `bash "<main folder>/tools/godot-run.sh" ... --path .`
 
 Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
+
+## Big jobs
+
+A run that will hold **more than 3 GB** of committed memory says so: `--memory 5` (or `ORB_RUN_MEMORY=5`). It then **does not start while another session is named to go first**; it says so and waits. The named session's own big run starts as usual.
+
+`--status` shows what each running job holds (the job and everything it started). When the floor is what holds the line, it names the job that holds the most, and what all running jobs hold together (a small total means the memory is elsewhere on the PC). A job past 3 GB that did not say so is marked there and written once to `~/.orb-turnstile/big-jobs.log`, by `--status` or by the first in line (which looks every 30 s); with nobody waiting and nobody asking, nothing looks. **Nothing is ever stopped by the tool: only its owner stops a job.**
 
 ## One session first (for the EP)
 

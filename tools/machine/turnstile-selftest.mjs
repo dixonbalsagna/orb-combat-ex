@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -56,6 +56,29 @@ const Q = [{ pid: 1, seen: now - UNSEEN_MS - 1 }, { pid: 2, seen: now }, { pid: 
 check('one that has stopped looking keeps no room; one written by the older turnstile does', aheadOf(Q, [1, 2, 3, 4], 4, now) === 2 && aheadOf(Q, [1, 2, 3, 4], 1, now) === 0);
 check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
 
+// ---- big jobs (pure)
+const P = (pid, ppid, gb, born = '') => ({ pid, ppid, gb, born });
+const tree = [P(10, 1, 0.01, '5'), P(11, 10, 0.02, '6'), P(12, 11, 4.5, '7'), P(13, 10, 0.5, '8'), P(20, 1, 0.4, '5'), P(99, 10, 9, '1')];
+check('a job holds what its process and everything it started hold', Math.abs(jobGB(tree, 10) - 5.03) < 1e-9 && jobGB(tree, 20) === 0.4, String(jobGB(tree, 10)));
+check('...not a process older than its "parent" (a reused number), and a job that is not there is unknown', jobGB(tree, 10) < 9 && jobGB(tree, 77) === null && jobGB(null, 10) === null);
+{
+  const B = (pid, session, memory, cls = 'gate', arrived = 1) => ({ ...T(pid, session, cls, arrived), memory });
+  const list = [run(90, 'z'), B(1, 'a', 5), T(2, 'b', 'normal', 2)];
+  check(`a job that says more than ${BIG_GB} GB does not start while another session is named`, plan(list, 4, now, { session: 'sim' }).admit.join() === '2' && plan(list, 4, now, { session: 'sim' }).line.join() === '1');
+  check('...it starts as usual when nobody is named', plan(list, 4, now).admit.join() === '1,2');
+  check('...and the named session\'s own big job starts', plan([run(90, 'z'), B(1, 'sim-1', 5)], 4, now, { session: 'sim' }).admit.join() === '1');
+  check(`...one that says ${BIG_GB} GB or less is like any other`, plan([run(90, 'z'), B(1, 'a', BIG_GB)], 4, now, { session: 'sim' }).admit.join() === '1');
+  const live = [{ ...run(10, 'a'), label: 'big.gd' }, { ...run(20, 'b'), label: 'small.gd' }, { ...T(3, 'c', 'gate', 1), label: 'w.gd' }, { ...B(4, 'd', 5), label: 'asks.gd' }];
+  const st = statusLines(live, 10, now, { session: 'sim', until: 0 }, tree).join('\n');
+  check('status shows what each running job holds', /memory, what\):/.test(st) && /5\.03 GB  big\.gd/.test(st) && /0\.40 GB  small\.gd/.test(st), st);
+  check('...marks one past the line that did not say so, and only that one', /big\.gd  \(over 3 GB and did not say so: --memory\)/.test(st) && !/small\.gd  \(over/.test(st), st);
+  check('...and says why a big one waits', /asks\.gd  \(wants 5 GB: waits while somebody is named\)/.test(st), st);
+  check('with no process list the status is as it was', /for, what\):/.test(statusLines(live, 10, now).join('\n')));
+  const m = memoryLines(live, 3, 4, 10, now + YOUNG_MS, null, tree).join('\n');
+  check('when the floor holds the line, status names the job that holds the most', /floor is holding 2 waiting; the most is held by pid 10, big\.gd, session a: 5\.03 GB \(all running jobs together 5\.43 GB\)/.test(m), m);
+  check('...and says nothing of it when memory is plenty or nobody waits', !/most is held/.test(memoryLines(live, 30, 4, 10, now + YOUNG_MS, null, tree).join()) && !/most is held/.test(memoryLines(live.slice(0, 2), 3, 4, 10, now + YOUNG_MS, null, tree).join()));
+}
+
 const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
 const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
 try {
@@ -65,6 +88,15 @@ try {
   spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(q))})`]);
   writeFileSync(join(q, `${gone}.json`), JSON.stringify(T(gone, 'a', 'gate', 1, 'running')));
   check('a dead process\'s ticket holds no place, and is removed', readTickets(q).length === 0 && readdirSync(q).length === 0);
+
+  // ---- the line in the log
+  {
+    const d = join(dir, 'qb');
+    spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(d))})`]);
+    const live = [{ ...run(10, 'a'), label: 'big.gd' }, { ...run(12, 'b'), label: 'said.gd', memory: 5 }, { ...run(20, 'c'), label: 'small.gd' }];
+    const first = noteBig(d, live, tree), again = noteBig(d, live, tree), log = () => readFileSync(join(d, 'big-jobs.log'), 'utf8').trim().split('\n');
+    check('a job past the line that did not say so gets one line in the log, once', first.length === 1 && again.length === 0 && log().length === 1 && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  5\.0 GB without --memory  pid 10  session a  big\.gd$/.test(log()[0]), JSON.stringify(log()));
+  }
 
   // ---- naming one to go first, from the command line
   const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), ...a, '--dir', q], { encoding: 'utf8' });
@@ -79,13 +111,13 @@ try {
   {
     const holders = [], waiters = [];
     const until = async (f, ms = 30000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
-    const scene = (name) => {
+    const scene = (name, more = {}) => {
       const d = join(dir, name); spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(d))})`]);
       const mem = join(dir, `${name}.gb`), free = (gb) => { writeFileSync(`${mem}.tmp`, String(gb)); renameSync(`${mem}.tmp`, mem); };
       const hold = () => { const h = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'ignore' }); holders.push(h); return h; };
-      const env = { ...process.env, ORB_FREE_COMMIT_GB: '', ORB_FREE_COMMIT_FILE: mem, ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_TURNSTILE_LIMIT: '10' };
-      const queue = async (session, cls) => {
-        const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--class', cls, '--session', session, '--label', session, '--dir', d], { env, stdio: 'ignore' });
+      const env = { ...process.env, ORB_FREE_COMMIT_GB: '', ORB_FREE_COMMIT_FILE: mem, ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_TURNSTILE_LIMIT: '10', ...more };
+      const queue = async (session, cls, ...extra) => {
+        const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--class', cls, '--session', session, '--label', session, '--dir', d, ...extra], { env, stdio: 'ignore' });
         const me = { h, w, in: false }; waiters.push(w);
         w.on('exit', (code) => { me.in = code === 0; });
         await until(() => readTickets(d).some((x) => x.pid === h.pid && x.seen));
@@ -120,6 +152,23 @@ try {
       w.free(4.5); await until(() => long.in); await wait(2500);
       check('a real waiting job written 21 minutes ago gets the next memory before a gate', long.in && !fresh.in && ticket.rule === RULE, `long ${long.in} gate ${fresh.in} rule ${ticket.rule}`);
 
+      const g = scene('m-big'), naming = join(g.d, 'first.json');
+      writeFileSync(naming, JSON.stringify({ session: 's-other', only: false, until: Date.now() + 600000 }));
+      g.free(30);
+      const asks = await g.queue('s-asks', 'gate', '--memory', '5'), plain = await g.queue('s-plain', 'normal');
+      await until(() => plain.in); await wait(2500);
+      check('a waiting job that said 5 GB stays out while somebody is named, and others pass it', plain.in && !asks.in && readTickets(g.d).find((x) => x.pid === asks.h.pid)?.seen === 1, `plain ${plain.in} asks ${asks.in}`);
+      rmSync(naming, { force: true }); await until(() => asks.in);
+      check('...and goes in when the naming ends', asks.in);
+
+      const pf = join(dir, 'procs.json'), n = scene('m-note', { ORB_PROCS_FILE: pf });
+      const running = readTickets(n.d)[0];
+      writeFileSync(pf, JSON.stringify([P(running.pid, 1, 4.6)]));
+      n.free(1);
+      await n.queue('s-first', 'gate');
+      await until(() => existsSync(join(n.d, 'big-jobs.log')));
+      check('the first in line writes down a running job that passed 3 GB unsaid, and stops nothing', /4\.6 GB without --memory  pid \d+  session r /.test(readFileSync(join(n.d, 'big-jobs.log'), 'utf8')) && readTickets(n.d).some((x) => x.pid === running.pid && x.state === 'running'));
+
       const b = scene('m-dies');
       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
       head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));
@@ -141,7 +190,7 @@ try {
     writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; --code=*) c="${a#--code=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\nexit "${c:-0}"\n');
     chmodSync(eng, 0o755);
     const order = join(dir, 'order.txt');
-    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
+    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_RUN_MEMORY: '', ORB_PROCS_FILE: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
     // a Node script starting the launcher straight, as the tools do
     const start = (tag, nap, opts = [], env = {}, script = true) => {
       const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -165,6 +214,18 @@ try {
     check('a waiting run says its place in one line', (rb.err.match(/waiting for a place: 1st in line \(1 of 1 running; class normal\)/g) || []).length === 1, rb.err);
     check('every run ends well, and waiting does not count against the time limit', ra.code === 0 && rb.code === 0 && rg.code === 0 && /DONE/.test(rb.out), `${ra.code} ${rb.code} ${rg.code} ${rb.err}`);
     check('one at a time, the gate before the normal run that came first', lines().join(',') === 'a start,a end,g start,g end,b start,b end', lines().join(','));
+
+    // a big run says so to the launcher
+    rmSync(order, { force: true });
+    const named = join(dir, 'q', 'first.json');
+    writeFileSync(named, JSON.stringify({ session: 's-other', only: false, until: Date.now() + 600000 }));
+    const big = start('big', 0, ['--memory', '5']);
+    await until(() => /nobody is named/.test(big.err()) || lines().includes('big start'));
+    check('--memory 5 waits while another session is named, and says why', /it said it wants 5 GB, so it starts when nobody is named to go first \(s-other/.test(big.err()) && !lines().includes('big start'), big.err() + lines().join(','));
+    rmSync(named, { force: true });
+    const rbig = await big.done;
+    check('...and runs when the naming ends', rbig.code === 0 && lines().includes('big end'), `${rbig.code} ${rbig.err}`);
+    check('--memory that is no number is refused', (() => { const r = spawnSync(bash, [launcher, '--memory', 'lots', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 }); return r.status === 2 && /number of GB/.test(r.stderr); })());
 
     // a killed job never holds a place
     rmSync(order, { force: true });

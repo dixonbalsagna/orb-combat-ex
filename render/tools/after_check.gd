@@ -13,6 +13,8 @@ extends SceneTree
 ## - a short beam's tail is where it always was, bright or calm;
 ## - a planet-crossing beam's bright tail uncovers no more than RenderLook.BEAM_TAIL_PX pixels a tick, at any zoom,
 ##   and its calm tail is where it always was.
+## Two beams that meet (BeamView.update): each goes on as lit as it was last drawn while the clash's own strength comes up, at one tick a
+##   frame and at three; a beam that had already left its fighter's hands comes up from dark, never whole at once.
 ##   godot --headless --path . --script res://render/tools/after_check.gd [-- --seed=7 --ticks=900]
 
 const DT: float = 1.0 / 60.0
@@ -164,5 +166,51 @@ func _run() -> void:
 			worst_px = maxf(worst_px, (now - last) * ppu * b.w * VfxBeamLook.body_k(b.A, VfxBeamLook.is_short(b)) * ppu)
 			last = now
 	_expect(worst_px <= RenderLook.BEAM_TAIL_PX * 1.001 and grows and calm_same, "a planet-crossing beam (32,058 units): its bright tail uncovers at most %.0f pixels a tick at any zoom (the cap is %.0f; it was %.0f in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was" % [worst_px, RenderLook.BEAM_TAIL_PX, 32058.0 / (b.life - 0.4) * DT * 0.85 * 60.0 * 1.3 * 0.85])
+	# Two beams that meet.
+	S = host.S
+	var kept: Array = S.beams
+	var kept_clash = S.game.clash
+	var kept_T: float = S.T
+	for arm in [[0.35, 1, true, "still leaving the hands"], [0.35, 3, true, "still leaving the hands, three ticks a frame"], [1.0, 1, false, "gone out from the hands"]]:
+		S.game.clash = null
+		var two: Array = []
+		for k in range(2):
+			var m := SimState.Beam.new()
+			m.A = S.fighters[k]
+			m.ox = S.fighters[k].x; m.oy = S.fighters[k].y + 38.0
+			m.ux = 1.0 if k == 0 else -1.0; m.len = 900.0; m.w = 60.0; m.life = 10.0; m.p = 1.0
+			m.col = str(S.fighters[k].aura); m.t = float(arm[0])
+			two.append(m)
+		S.beams = two
+		var bv: BeamView = main.pane.beams
+		bv.update(S, S.fighters[0].x, 1.0)
+		var before: Array = [_lit_at(bv, 0), _lit_at(bv, 1)]
+		var c := SimState.Clash.new()
+		c.A = S.fighters[0]; c.D = S.fighters[1]
+		c.t0 = S.T + DT; c.dur = 2.0
+		S.beams = []
+		S.game.clash = c
+		var least: float = INF
+		var at_first: float = 0.0
+		var step: int = int(arm[1])
+		for k in range(0, 15, step):
+			S.T += DT * float(step)
+			bv.update(S, S.fighters[0].x, 1.0)
+			var now: float = minf(_lit_at(bv, 0) / maxf(float(before[0]), 0.001), _lit_at(bv, 1) / maxf(float(before[1]), 0.001))
+			at_first = now if k == 0 else at_first
+			least = minf(least, now)
+		if arm[2]:
+			_expect(minf(before[0], before[1]) > 0.0 and least >= 0.99, "two beams that meet, %s: never drawn darker than they were (least %.2f of it)" % [arm[3], least])
+		else:
+			_expect(minf(before[0], before[1]) > 0.0 and at_first < 0.2, "two beams that meet, %s: they come up from dark (%.2f on the first tick)" % [arm[3], at_first])
+	S.beams = kept
+	S.game.clash = kept_clash
+	S.T = kept_T
 	print("after check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+## The strength slot i of the beam view is drawn at: its body layer's own, 0 when the slot isn't drawn.
+func _lit_at(bv: BeamView, i: int) -> float:
+	var mi: MeshInstance3D = bv._pool[i][1]
+	return float(mi.material_override.get_shader_parameter("strength")) if mi.visible else 0.0

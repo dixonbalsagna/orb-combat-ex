@@ -42,11 +42,14 @@ var cards_none := false                      # touch landscape on a very short s
 var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
 var map_size := ""                           # the planet map's choice: "auto" or a key of UiPlanetMap.SIZES, "" when it is not shown. The HUD sets it before compute
 var map_keeps_rows := true                  # the control list is on: the globe on Auto never costs it a row (set by the HUD)
-var map_drawn := ""                          # the size the layout gave the globe: the picked one; on Auto, medium, small or "" (left out)
+var map_drawn := ""                          # the size the layout gave the globe: the picked one; on Auto, medium or small, never left out
+var _map_held: Array = []                    # the picture the Auto size was chosen for: its size, insets, density and text size
+var _map_small := false                      # on Auto, stepped down to Small at that picture: it stays Small, so it never flips back and forth
 var map_trim := 0.0                          # px taken off the disc so the button row under it stays off the speech lane (only in a window under 600 high)
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+var guide_beside: Array = [Rect2(), Rect2()]   # per slot: the room beside the planet map that a full guide's first lines take (empty without both)
 var guide_full: Array = [false, false]        # per slot: this player's full control guide is up (Control hints Always, or this seat's opening), so it keeps the whole column and the speaker's portrait stays in the speech panel, as it does when the planet map takes the column (set by the HUD before compute)
 var guide_rows: int = 0                      # with the left column's full guide up: how many rows it has (0: not asked), so Auto leaves the planet map the room the guide does not need and never one of its rows (set by the HUD)
 var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
@@ -119,8 +122,9 @@ static func bark_height(scale: float) -> float:
 const MAP_AUTO := "auto"   # the Planet map option's default: Medium, and the one choice the layout may change
 
 
-## Lay the screen out. On Auto the planet map never costs the control list under it a row: it is drawn Medium, steps down to Small, and where even Small
-## would, is left out. A picked Small, Medium or Large is drawn as picked (docs/ui/planet-map.md; Accessibility's read and the EP's ruling, 2026-12-11).
+## Lay the screen out. On Auto the planet map is never left out: it is drawn Medium and steps down to Small to give the control list under it its rows;
+## where even Small does not leave them, the list is the one that gives way. A picked Small, Medium or Large is drawn as picked (docs/ui/planet-map.md;
+## the EP's ruling, 2026-12-22: left out on Auto, it blinked through a match's opening).
 func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4.ZERO, p_swapped: bool = false) -> void:
 	map_drawn = "medium" if map_size == MAP_AUTO else map_size
 	map_trim = 0.0
@@ -131,18 +135,21 @@ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4
 			map_trim = ceilf(prompts[left].end.y - bark[left].position.y) + 1.0
 			_solve(p_vp, p_silhouette, insets, p_swapped)
 		return
+	var held: Array = [p_vp, insets, dp, UiText.size_mult]
+	if held != _map_held:
+		_map_held = held
+		_map_small = false
 	map_drawn = ""
 	_solve(p_vp, p_silhouette, insets, p_swapped)
 	var want: int = UiHints.row_room(hints[left].size.y, s)
 	if guide_rows > 0:
 		want = mini(want, guide_rows)   # a full guide that has fewer rows than the column has room for: the globe may take the rest
-	for key in ["medium", "small"]:
+	for key in (["small"] if _map_small else ["medium", "small"]):
 		map_drawn = key
 		_solve(p_vp, p_silhouette, insets, p_swapped)
 		if UiHints.row_room(hints[left].size.y, s) >= want:
-			return
-	map_drawn = ""
-	_solve(p_vp, p_silhouette, insets, p_swapped)
+			break
+	_map_small = map_drawn == "small"
 
 
 func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool) -> void:
@@ -186,6 +193,12 @@ func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool)
 			arr[1] = tmp
 	_place_faces()
 	_place_forms()
+	guide_beside = [Rect2(), Rect2()]
+	if not portrait and not touch_ui and map.size.y > 0.0 and map != ring:
+		for i in range(2):
+			if bool(guide_full[i]) and not _lifted(i) and hints[i].size.y > 0.0 and is_equal_approx(plate[i].position.x, map.position.x):
+				var g: float = 12.0 * s
+				guide_beside[i] = Rect2(map.end.x + g, map.position.y, plate[i].end.x - map.end.x - g, map.size.y + g)
 
 
 ## The lowest edge of the nameplates, the damage chip and the pause button, plus a gap: Camera's top panel band should start at or below this (the

@@ -592,19 +592,21 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 		var pts: Array = []
 		var on_x: Array = []
 		for i in range(n):
-			if seen[i] and (only < 0 or only == i):
+			if seen[i] and (only < 0 or only == i or S.fighters[i].hd == null or int(S.fighters[i].hd.kind) == 0):   # (in a split, a half opens for every player in its view; a pack's body only in one picture)
 				pts.append(chest[i])
 				on_x.append(i)
 		on_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
+		var gaps: Array = []
 		for k in range(on_x.size() - 1):
 			var c0: Vector3 = chest[on_x[k]]
 			var c1: Vector3 = chest[on_x[k + 1]]
 			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
 			for m in range(1, steps):
-				pts.append(c0.lerp(c1, float(m) / steps))
+				gaps.append(c0.lerp(c1, float(m) / steps))
 		pts.append_array(_struggle(S, chest))
 		var los_b: Dictionary = {}
 		planet.occluders_bent(S, _tiles, eye, cam_x, pts, RenderLook.STUB_MARGIN, Array(aim), los_b)
+		planet.occluders_bent(S, _tiles, eye, cam_x, gaps, RenderLook.STUB_MARGIN, Array(aim), los_b, true)   # (a wall between two of them hides neither)
 		var fly: Array = _thrown(S, chest, on_x)
 		if not fly.is_empty():
 			var los_a: Dictionary = {}
