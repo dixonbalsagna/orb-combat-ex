@@ -65,18 +65,24 @@ game=$!
 wait_frames 60
 grep -i -m 2 'OpenGL API\|Metal\|Vulkan' "$log" | indent "    "
 settle 4; step "the first screen"
-press Return; wait_frames 10; settle 3     # Against the computer: the setup screen with the flashing warning
-# The friend build carries the testers' menu: this page opens with the focus already on "I understand, start", and takes no Start press in its first second of game time (60 frames here).
-wait_frames 90
-press Return; wait_frames 240              # I understand, start; then the planet loads
-press Escape                               # close the card
-wait_frames 120
+# A press can be lost while a screen is still coming up (run 51028122449: these keys reached a match on Ubuntu in one run and not in the next), so Return is pressed until a report can be saved. Each Return
+# moves on by one page: the first screen opens the setup page, which, in the friend build's testers' menu, has the focus on "I understand, start" and takes no Start in its first second (60 frames here).
+# F9 saves nothing on a menu, so the saved file is the proof that a match is running.
+report() {   # press F9 and look for what it saved; a Mac keeps the game's files under the person's Library, not under XDG
+  press F9; wait_frames 90
+  if [ "$os" = "Darwin" ]; then found=$(find "$HOME/Library/Application Support" -name 'solo-*.json' 2>/dev/null | sort | tail -n 1); else found=$(find "$work/data" -name 'solo-*.json' 2>/dev/null | sort | tail -n 1); fi
+}
+found=""; tries=0
+while [ -z "$found" ] && [ "$tries" -lt 5 ]; do
+  tries=$(( tries + 1 ))
+  press Return; wait_frames 150
+  report
+done
+[ -n "$found" ] || finish 1 "NOT REACHED: no saved match file after $tries presses of Return, each followed by F9 ($(moving) different pictures among the last 12)"
+step "a report was saved after $tries presses of Return"
+press Escape; wait_frames 120              # close the card, if one is up
 n=$(moving); step "after the card: $n different pictures among the last 12"
 for k in j k l j; do press "$k"; wait_frames 30; done
-press F9
-wait_frames 120
-# a Mac keeps the game's files under the person's Library, not under XDG
-if [ "$os" = "Darwin" ]; then found=$(find "$HOME/Library/Application Support" -name 'solo-*.json' 2>/dev/null | head -n 1); else found=$(find "$work/data" -name 'solo-*.json' 2>/dev/null | head -n 1); fi
-[ -n "$found" ] || finish 1 "NOT REACHED: no saved match file after F9 ($n different pictures among the last 12 before it)"
+report                                     # again, after play: the newest file has the later tick count
 ticks=$(grep -o '"ticks\{0,1\}": *[0-9]*' "$found" | head -n 1 | grep -o '[0-9]*$')
 finish 0 "MATCH REACHED: the game saved $(basename "$found"), $(wc -c < "$found" | tr -d ' ') bytes${ticks:+, ticks $ticks}; frames drawn $(count), second $(( $(date +%s) - started ))"

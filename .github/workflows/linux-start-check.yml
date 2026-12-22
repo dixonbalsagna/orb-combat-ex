@@ -149,7 +149,8 @@ jobs:
           case "$mode" in
             flake) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="$FRAMES" --bench ;;
             shell) tries nix-shell --option sandbox false -I "nixpkgs=channel:$CHANNEL" -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=$FRAMES --bench" ;;
-            match) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver nixpkgs#xdotool nixpkgs#openbox -c env ORB_REACH_ON_RUNNER=1 sh /reach.sh /tmp/reach steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy ;;
+            # /reach-work, not under /tmp: steam-run gives the program its own /tmp, so frames written there never appeared (run 51028122449).
+            match) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver nixpkgs#xdotool nixpkgs#openbox -c env ORB_REACH_ON_RUNNER=1 sh /reach.sh /reach-work steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy ;;
             probe) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c 'Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1' ;;
           esac
           NIXRUN
