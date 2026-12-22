@@ -10,7 +10,7 @@ The colours and tells are data in [rock-kinds.json](../../art/concepts/broken-gr
 | :--- | :--- | :--- | :--- | :--- |
 | 0 | Sea floor | teal `#47858c` `#74aaa8` `#2c5860` | Round pillows of mixed sizes under a smooth skin of mud | Painted |
 | 1 | Lava field | near black `#38312e` `#5a4c45` `#1f1a19`, glow `#e2662b` | Thin wavy flows, a few glowing cracks; sharp clinker on the rim | Flows painted, spikes built |
-| 2 | Rift | plum `#5e3552` `#7c4d6c` `#3c2036`, ash `#a95f4a` | Upright columns, one red band | Painted, stumps built |
+| 2 | Rift | plum `#5e3552` `#7c4d6c` `#3c2036`, ash `#a95f4a` | Upright columns, one orange band | Painted, stumps built |
 | 3 | Folded range | slate blue `#546199` `#97a3cc` `#343c68` | Beds bent into waves; slabs standing round the rim | Waves painted, slabs built |
 | 4 | Worn range | bronze `#a8834c` `#cfaa6c` `#6e5330` | Thin sheets all leaning one way | Painted |
 | 5 | Old high ground | pink `#d0a39d` `#f1d9d2` `#7d5a5a` | No beds: huge blocks, few cracks, coarse grain, round boulders | Painted, boulders built |
@@ -73,6 +73,31 @@ How players will mostly meet the rock: the same tier 3 hit on three of the eight
 - **A stepped rock's edges must be broken.** The river beds' two steps wander in and out and up and down, with rubble across them, clefts that slant, and shade that turns smoothly round the wall. Straight steps looked like stacked boxes.
 - **The cut face's lower edge is one broken line** taken from the hole's depth over a few body heights, not a copy of the steps behind it.
 - **Weak:** the river beds' far wall is still the busiest of the eight. Scrub hardly shows from here.
+
+## Stepped rock in the game
+
+For World, **after the 26th.** The planet toy now breaks thin beds, tilted beds and thick ice in level steps, and the toy's version is accepted as it stands. These three notes are what should differ in the game, most important first (bh = body heights). Art read them off the toy's eight panels: worn range, folded range, lava field and thick ice, each at a full hit of tier 2 and tier 4.
+
+**1. Tops no lighter than the usual lit tone.** The two ranges' tops were L* 76 to 81 against faces of 27 to 57, so a tier 4 hole was a stack of pale bars that fought the fighter.
+
+- A top is the rock's base 15% toward `#fff4dc`, the lit rule above.
+- It's never more than 20 L* above the base, and on the two ranges never over L* 70. The lit rule gives worn range `#b59462` (L* 63) and folded range `#6e77a3` (L* 51), both well inside.
+- No pale upright patches on the tops.
+- Pale rocks (old high ground, old sea bed) and ice take the lit rule and may stay pale.
+
+**2. The lava field has to read as rock.** In the toy its even, repeating waves look like cloth or mud, and its orange upright dashes look like markers.
+
+- Flat flows 0.8 to 1.5 bh thick, with ragged tops.
+- Upright cooling cracks, unevenly spaced.
+- No repeating wave.
+- Orange only as connected, crooked cracks that widen downward.
+
+**3. Broken ledge ends.** Plumb, square ends read as stacked shelves, thick ice most of all.
+
+- Break each end into a slope or two small stairs over 0.5 to 1 bh. Old high ground takes stairs only: granite doesn't break on a slant.
+- A step's end stops at least 1.5 bh from the end of the step above.
+- The two sides of a hole never match.
+- The slanted ends on the toy's folded range at tier 4 are the right idea.
 
 ## The throw
 

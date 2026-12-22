@@ -3,7 +3,7 @@
  "kinds": [
   { "id": 0, "name": "Sea floor", "short": "sea", "base": "#47858c", "light": "#74aaa8", "dark": "#2c5860", "tell": "round pillows packed together, under a smooth skin of mud" },
   { "id": 1, "name": "Lava field", "short": "lava", "base": "#38312e", "light": "#5a4c45", "dark": "#1f1a19", "accent": "#e2662b", "tell": "thin wavy flows, jagged clinker, a few glowing cracks" },
-  { "id": 2, "name": "Rift", "short": "rift", "base": "#5e3552", "light": "#7c4d6c", "dark": "#3c2036", "accent": "#a95f4a", "tell": "upright columns, broken off as stumps; one red ash band" },
+  { "id": 2, "name": "Rift", "short": "rift", "base": "#5e3552", "light": "#7c4d6c", "dark": "#3c2036", "accent": "#a95f4a", "tell": "upright columns, broken off as stumps; one orange ash band" },
   { "id": 3, "name": "Folded range", "short": "folded", "base": "#546199", "light": "#97a3cc", "dark": "#343c68", "tell": "beds bent into waves, slabs standing steeply round the rim" },
   { "id": 4, "name": "Worn range", "short": "worn", "base": "#a8834c", "light": "#cfaa6c", "dark": "#6e5330", "tell": "thin sheets all leaning the same way" },
   { "id": 5, "name": "Old high ground", "short": "old", "base": "#d0a39d", "light": "#f1d9d2", "dark": "#7d5a5a", "tell": "no beds at all: huge blocks, a few straight cracks, speckled; big boulders" },
