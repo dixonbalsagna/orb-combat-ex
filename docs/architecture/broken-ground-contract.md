@@ -1,10 +1,10 @@
 # The contract for broken ground (Simulation, 2026-12-21)
 
-Stream 7 of `docs/ep/proposals/planet-and-ground.md`. It stands on World's `docs/world/planet-with-bones.md` section 1, and now holds the EP's rulings, Netcode's read (`docs/net/broken-ground-online.md`), Combat's `docs/combat/blows-on-ground.md` and Animation's ledge questions. **Paper only: nothing here is built or run.** Costs come from kept records or arithmetic and are rough; a busy PC measured most of them.
+Stream 7 of `docs/ep/proposals/planet-and-ground.md`. It stands on World's `docs/world/planet-with-bones.md` section 1, and now holds the EP's rulings, Netcode's read (`docs/net/broken-ground-online.md`), Research's `research/planet-ground/BUDGET.md` and `ORDER.md`, Combat's `docs/combat/blows-on-ground.md` and Animation's ledge questions. **Paper only: nothing here is built or run.** Costs come from kept records or arithmetic and are rough; a busy PC measured most of them.
 
 ## The rule everything follows from
 
-**The ground at a point is a function of the planet, the settings and the list of damage records. Nothing else.** Not where the fight, the camera or a player is, and not what's loaded or cached. Two shorter rules follow:
+**The ground at a point is a function of the planet, the settings, the list of damage records and, for a quarter second after a crater, the tick. Nothing else.** Not where the fight, the camera or a player is, and not what's loaded or cached. Two shorter rules follow:
 
 1. **Store what happened; work out what's there.** A record holds the blow. The material, the layers and the climate are recomputed from the place.
 2. **Ground changes shape only when a blow or a slide lands there:** on that tick, and in the quarter second after while it opens (section 4a). No tidying, merging or loading ever changes it.
@@ -28,10 +28,11 @@ Stream 7 of `docs/ep/proposals/planet-and-ground.md`. It stands on World's `docs
 | **Direction of the blow** | slabs thrown downrange, a gouge's lip, debris | the travel direction as a unit vector in planet space (3 numbers; no local "north" to go wrong at a pole) |
 | **Force at landing** | how far the ground breaks up; only craters have any | 2 numbers: a drag (a skid, a trench, a beam's cut) has one at each end, a single blow uses the first |
 | **What touched** | a stomp and a slam come down with the same force and angle; nothing else tells them apart | 1 number: feet, body, beam, shot or blast |
+| **The tick written** | how far a hole has opened (section 4a). `S.T` can't say: it stops in hit-stop and is scaled | 1 number: `S.tick` (ruled) |
 | **Order** | the ground depends on it (section 3) | the record's place in the list. No record is ever moved or edited |
 | **Seed** | cracks and pieces must look the same on every PC | **not stored**: a keyed hash of the match seed and the record's own kind, point, time and owner. No draw from `S.rng`, and it doesn't change if an earlier record does |
 
-- **Keep the new numbers in a second array beside the store** (6 a record: direction 3, force 2, what touched 1), present and hashed only with the switch on (ruled). Today's records, hashes and golden then don't move. About 0.75 MiB more at the cap.
+- **Keep the new numbers in a second array beside the store** (7 a record: direction 3, force 2, what touched 1, tick 1), present only with the switch on and folded into the store's running hash (ruled). Today's records, hashes and golden then don't move. About 0.9 MiB more at the cap.
 - **No number for tier:** force already has it (ruled).
 - **Worked out from the place, never stored:** the material at any depth and the beds (`WorldBones.matAt`, `bedAt`), wetness, soil and frost depth, the water table, climate, the slope as generated, built ground.
 - **Already stored as numbers, because they depended on the moment:** the depth after its cap, wall settling, heap height, water level, repeat count. Keep that habit: anything decided from earlier damage is decided when the record is written.
@@ -72,30 +73,32 @@ The simulation reads about 30 columns at a blow, the centre and a fixed ring (0.
 
 **What a read costs** grows with the records in its 1,024-unit box, not with the total: with 37, 72 and 363 records in the fullest box, a height read is about 10, 17 and 35 µs (`docs/world/pending/store-batch/README.md`). After a blow, the remembered columns it reaches are read again; a very big crater reaches the whole ring (about 30 ms, Performance's estimate).
 
-**The rule for merging:**
-- **Nothing merges on its own.** A record may be dropped or skipped only when it changes no read at all (a crater already superseded, a heap a later bowl removed, a scorch inside a newer, stronger one), and a check proves the probes are bit-identical.
-- **Anything that loses detail happens only as part of a new blow on that spot:** the new crater supersedes older records **wholly inside its own reach**. The supersede slot and the repeat count exist today (the repeats switch is off).
-- **A budget per box,** say 256 live records (rough). Past it, a new scorch or crack that a record already covers isn't written, and a new crater absorbs what it covers. **A crater is never refused.**
-- **At the total cap the same two answers apply.** The strip fallback goes: it forgets.
-- **Cut scorch first,** before raising the cap: one record a stretch of beam rather than one a sample. Measure, then decide the cap.
+**The rule for merging and the cap:**
+- **Nothing is ever taken out of the list or moved.** A record may be skipped by reads only where that changes no read, and a check proves it.
+- **With the grid on, nothing supersedes.** A repeat blow is one more record and the depth limit acts on the total, so a corner only ever adds newer blows to what it holds. The supersede slot and the repeat growth stay for the switch off (World's).
+- **Marks stop short of the cap.** Scorch and cracks are refused past 12,288, so the last 4,096 places are for craters, trenches and slides. (The 40,000-tick run had about 300 records that weren't scorch.)
+- **A crater is refused only when all 16,384 are used** (not "never"): the same on every PC, since it depends on the list alone. The blow still hurts and sounds; it leaves no hole.
+- **A budget per box,** say 256 (rough): past it, a new scorch or crack that a record already covers isn't written.
+- **The strip fallback goes:** it forgets.
+- **Cut scorch first,** before raising the cap: one record a stretch of beam rather than one a sample. Measure, then decide.
 
 ## 3. Order and overlap
 
 **Today:** craters' bowls add up, grooves take the deepest, lips, cracks and burns the largest. Order also matters, both in reads (no rim inside an older bowl with cut-only on; a later bowl removes a heap) and in what gets written (the depth cap, wall settling, heap height, water).
 
-**The rule:** **two machines have the same ground when they hold the same list.** The list is in the order the simulation wrote it: by tick, and within a tick by the order the simulation steps bodies and shots. A record is never edited after it's written, so a rollback is **a cut back to the list's length at the restored tick**, and the re-run writes the rest again.
+**The rule:** **two machines have the same ground when they hold the same list at the same tick.** The list is in the order the simulation wrote it: by tick, and within a tick by the order the simulation steps bodies and shots. A record is never edited after it's written, so a rollback is **a cut back to the list's length at the restored tick**, and the re-run writes the rest again.
 
 **The check** (`ground_order_check`, to build with the first record change): three blows on one spot, (a) in one tick, (b) a few ticks apart, (c) from the two players, run **in two processes, one of which has played another planet first**, with rollbacks of **1 to 20 ticks** forced across them, and one mispredicted input that moves the second blow's tick.
 
-- After every rollback and after confirmation, both hold records of **the same length and bytes**, and the same hash and block grid.
+- After every rollback and after confirmation, both hold records of **the same length and bytes** and the same hash, and **a read of every corner and cell made so far gives what a fresh one gives**.
 - Height, crack, burn and rubble at fixed probes (every 32 units across the footprint, plus random planet points) are bit-identical on both, **and equal to a fresh run** of the confirmed inputs from tick 0.
 - Every memo, index and cache cleared, and the probes read in reverse order: the same values.
-- Cases (Netcode): a rollback with a slide half through its queue, a refused barred record, the store full, the box budget, the line turning between blows, a second match, the intro's swap.
-- **The check must be able to fail:** swap two records, don't shorten the array on restore, or skip the cache's invalidation, and it does.
+- Cases (Netcode): a rollback with a slide half through its queue; a restore part way through an opening with everything warm; a restore 30 ticks back, and into a new state; a refused barred record; marks at 12,288 and the store full; the box budget; the line turning between blows; a second match; the intro's swap.
+- **The check must be able to fail:** swap two records, don't shorten the array on restore, skip the comparison with the opening tick, or keep a cell on less than it was made from, and it does.
 
 ## 4. A finer lattice near the fight
 
-**Today** the simulation reads the ground on 128-unit nodes, with 32-unit sub-nodes in creased cells (a property of the place), and the coarser 512-unit bake in far reads (chosen by the code that asks, never by what's ready). Its own columns are 32 units. **Smooth damage needs no lattice:** bowls and grooves are exact shapes, evaluated at the point asked. **Broken blocks do** (4a).
+**Today** the simulation reads the ground on 128-unit nodes, with 32-unit sub-nodes in creased cells (a property of the place), and the coarser 512-unit bake in far reads (chosen by the code that asks, never by what's ready). Its own columns are 32 units. **Damage today needs no lattice:** bowls and grooves are exact shapes, evaluated at the point asked. With the grid on, every reader takes them from the shared 32-unit depth grid, and broken blocks sit on it (4a).
 
 **The rule:** **"near the fight" may decide what's prepared or drawn, never what a read returns.** A lattice that follows the fight would move the ground under things as the fight moves on.
 
@@ -107,44 +110,58 @@ The simulation reads about 30 columns at a blow, the centre and a fixed ring (0.
 
 **Check:** one seeded match warmed everywhere and one cold with small budgets give the same hashes; a point read before and after the fight leaves it is the same.
 
-### 4a. The block grid (ruled)
+### 4a. The block grid (ruled: made when first read)
 
-**The match never runs the block rule at a point a body asks about.** When a blow lands, the rule runs once over the blow's footprint into a small grid. The simulation reads that grid, and the picture builds its standable ground from the same one.
+**The match never works out broken ground that nothing reads.** A blow writes its record and nothing else. Two layers are made from the records, each the first time something reads it, and both are pure copies of them:
 
-- **Shape:** World's 128-unit planet cells, each cut into 32-unit cells (4 x 4), the simulation's own column width. A cell the blow changed is flat and holds a height and a surface material (4 bytes); a cell it didn't says so, and the read there is today's smooth ground, so a hillside doesn't turn into stairs. A ledge is a step between cells. Only ground that breaks in blocks or plates needs it.
-- **Always from the whole list:** a cell group is rewritten from the planet plus every record reaching it, never as old grid plus new blow. So the same list gives the same grid, and Research's order test still holds (`research/planet-ground/ORDER.md`).
-- **Footprint:** the hole and its tipped edge, about 1.6 radii, all the way round: the line can turn, so it isn't only the fighters' lane.
-- **No riser over 0.8 bh, and the rule has to see to it** (Game Design, `ground-that-breaks.md` 1.5). Research's beds run to about 1.4 bh, and World's `bed` may be 400 units, so a thick bed is split into treads.
-- **Where it lives:** an object of World's on the match state, never a static (two matches in one process). It's derived, so it isn't in the state hash; a check rebuilds it from the records and compares bytes.
-- **It opens over 15 ticks, from the centre out,** as the picture already does. Each cell group has a due tick from its distance, and the ground at a tick is the records that are due there: a function of the list and the tick, not of how busy the PC is. The cost is spread, and the body that struck rides the floor down.
-- **Rollback:** each rewrite keeps the old cells, filed under its tick (a journal 20 ticks deep). A restore to a tick puts back every rewrite made after it (the opening writes on later ticks than its record), so **the snapshot carries nothing more**. The cells taken out are kept, filed under a hash of the records that made them, so the re-run finds them instead of working them out again.
-- **Rejoin:** nothing is sent. Replayed inputs write the records, which build the grid. From records alone, each damaged group is built once (about 1 s for 100,000 cells).
+- **The depth grid** (ruled: one, shared by the match, the picture and every player). At each 32-unit corner the blows are folded in record order, in whole sixteenths of a unit: bowls add, grooves take the deepest, edges rise by the lab's rule, limits act on the total (Research, `research/planet-ground/ORDER.md`). The **smooth ground** is the planet's height with this applied, read between four corners. It's the rule, not a shortcut beside it. With the switch off, today's exact sum.
+- **Block cells,** only on ground that breaks in blocks or plates: a 32-unit cell (World's 128-unit planet cell cut 4 x 4) with a height and a surface material, from the kind's rule: the healthy ground, and the depth here and at the block's middle. A cell no blow has changed reads as the smooth ground, so a hillside doesn't turn into stairs.
+- **No riser over 0.8 bh** (ruled: the grid rule splits a thicker bed into treads).
 
-**Size and time of one blow, by estimate.** 10 µs a cell in GDScript (could be 5 to 25: Research's JavaScript takes 1.4 to 3 µs a point). Game Design's full hits.
+**The opening: the hole is there at once, and the breaking opens.** Corners take a blow on its tick, so the match's smooth ground is the finished bowl, as today and as in Research's sketch. Each record holds the `S.tick` it was written on. A cell's **opening tick** is that plus up to 15, later the farther the cell is from the blow's middle, and the latest of these where blows overlap (craters only; grooves, cracks and slides act at once). Before it, the cell reads as the smooth ground; from it, as the block rule says. **Don't open the bowl itself in rings:** an unopened cell beside an opened one would be a temporary wall up to 4 bh tall at tier 4, and throw a body up it. This way they differ by a block at most; old broken ground under a new crater also reads smooth until it opens, under the dust. `S.tick` runs on through hit-stop; the picture uses the same rule.
 
-| Cell | Tier 1 (radius 285) | a tick over 15 | Tier 4 (radius 765) | a tick over 15 |
-| :--- | :--- | ---: | :--- | ---: |
-| **32** | 640 cells, 3 KB, 6 ms | 0.4 ms | 4,600 cells, 18 KB, 46 ms | **3 ms** |
-| 16 | 2,600 cells, 10 KB, 26 ms | 1.7 ms | 18,400 cells, 74 KB, 185 ms | 12 ms |
-| 8 | 10,200 cells, 41 KB, 100 ms | 7 ms | 73,500 cells, 290 KB, 740 ms | 49 ms |
+**Does the 20-tick journal go? Yes, on four conditions.**
 
-- **32 units is the answer.** 16 only fits the low tiers, and 8 doesn't fit at all. At 32 a block's edge can sit 16 units from where the rule has it, inside the quarter body (19) allowed.
-- **Even at 32 it can't be done in the blow's tick** at tier 4; the opening is what makes it affordable.
-- **A whole fight** (say 50 tier-4 hits side by side) is about 0.9 MB, so nothing need be dropped.
-- **Too big for it:** a two-beam burst (radius up to 1,725: about 0.25 s, so open it over 30 ticks, still a heavy 8 ms a tick) and the meteor (6,100: about 3 s). **The meteor gets no blocks:** a smooth floor.
-- **A read** in the grid is a lookup, about 1 µs or less, cheaper than today's sum over records (10 to 35 µs).
-- **If the measured cost is far worse:** keeping one verdict a block and finding the block at each read costs about 0.25 ms a tick and little at the blow, but the simulation and picture would each work it out. Not proposed.
+1. **A cell depends only on the planet and on what its read adds up:** never on another cell, on which cells exist, or on what it held before.
+2. **Nothing kept is trusted unchecked.** A corner folds the whole list and is stamped with how many records reach its square and the store's running hash at the last. A cell is kept with its opening tick and with everything it was made from: the depths, and the hash of any record whose own numbers shape it (the blow whose raised edge it's on, so a re-run with that blow turned another way remakes it). While the lists of **every square its read touches** are unchanged (a block's middle can be in the next square), a read is a lookup and one comparison with `S.tick`. When one has changed, the depths and the opening tick are worked out again (a few µs), and the block rule runs again only if a depth or a shaping record differs.
+3. **Nothing above the cell remembers a block height:** no column memo, director cache or picture cache.
+4. **The caches belong to the match state** and are emptied at a new match.
+
+Then **a restore has nothing to undo.** `cutTo(n)` shortens the store's lists, whatever is stale fails its check when next read, and a restore that only goes back in time is handled by the comparison with `S.tick`. Dropping the cells under the removed records is only tidying. **Netcode's stale-cache fault goes too:** smooth reads depend on the list alone, so memos keyed on count and hash stay right, and the one thing that changes with the tick is compared at every block read.
+
+**Who may ask for a block** is fixed in the code, never by what happens to be made:
+
+| Reader | Reads |
+| :--- | :--- |
+| A body's floor, skid and footing; a shot touching down | block cells |
+| The picture | the same rule into **its own** cache, in its own frame time, middle outward |
+| Planners, flight predictors, slide look-ahead, water, settling, a crater's ring of reads | **the smooth grid only** |
+
+**The most cells one tick can be made to build** (from reading the code; not counted in a run):
+
+- **If planners could ask:** a flight predictor reads at every step, up to 300, and one launch decision tries 8 flights or more, each with its own path in depth. Only the damaged ground they cross would bound it: thousands of cells, 100 ms or more in one tick.
+- **With the table above: about 250,** about 6 ms at 25 µs a cell with its corners. That's 13 bodies (a Pile-On's first wave) at 10 cells each, though a very fast one crosses only 3 or 4 a tick, and 32 shots (the cap) at 3. Ordinarily it's a handful, since a made cell is kept.
+- **Planners still make corners,** from the store's short list for that 128-unit square: about what today's reads cost (10 to 35 µs a point; not measured).
+- **What bounds it** is the number of bodies and shots and how far each goes in a tick. A budget on cells built would depend on what each PC had cached, and part the two.
+- **A rollback** reuses every cell whose numbers come out the same. If a blow in the window changed, at worst the cells under the bodies' paths over those ticks: about 800, so 20 ms in that frame.
+- **The price:** a planner can be out by one block about where a body lands. Judge it in the toy; if it shows, let a predictor ask at its contact point only.
+
+**Time and size.** Research timed the rule in Godot at 9 to 19 µs a call for bedded rock, and 0.35 µs to look up a made cell (`research/planet-ground/BUDGET.md`; rough, on a busy PC). My earlier 10 µs a cell was low. A tier-4 hit is some 2,000 to 5,000 cells at 32 units, 50 to 120 ms if made together, which is why they never are. Memory is a few MB at worst, and dropping old cells is safe: it can't change a value.
+
+- **32 units** (ruled); 16 would be four times the cells and 8 sixteen times. A block's edge can sit 16 units from where the rule has it, inside the quarter body (19) allowed.
+- **The meteor gets no blocks** (ruled): a smooth floor.
+- **A groove narrower than two cells** is sampled badly by 32-unit corners. World and Research to say how narrow a groove may be.
 
 ## 5. What feet and landings need
 
-**The simulation answers, from records, the planet and the block grid:** the height; the slope over ±32 units; the surface (what the bones say at that height, or rubble or paving on top); water; whether it's solid. Every landing, skid, bounce and footing already reads these; nothing reads cracks, and there are no loose resting pieces.
+**The simulation answers, from records and the planet** (bodies from the block cells, planners from the smooth grid, 4a): the height; the slope over ±32 units; the surface (what the bones say at that height, or rubble or paving on top); water; whether it's solid. Every landing, skid, bounce and footing already reads these; nothing reads cracks, and there are no loose resting pieces.
 
 **The picture:**
 - **Never writes any of it.** `render/` and `ui/` write no sim state today; the determinism check guards that.
 - **May add only what can't be stood on:** in the fighters' band, within about 8 units of the simulation's ground (a proposal; a fighter is 75 tall). **A groove one could stand in, or a slab one would trip on, is a record first.** Outside the band it's free.
 - **Loose pieces are never solid,** so in the fighters' band they're under a quarter body (19 units) tall. The tipped slabs of a crater's edge are part of the rule, so they're in the grid and solid.
 
-**Where picture and sim already differ:** the drawn mesh (128-unit nodes) sits up to 50 units low on steep slopes against the 32-unit columns (the body is drawn shifted to match), and a new smooth crater opens over a quarter second while the simulation has it at once (with the block grid the two open together). Grooves and slabs as planned (G1c, G1d) are not solid; a slab that can be stood on comes from the grid instead. The first of these is already past the 8 units: Rendering's to close before feet on broken ground are judged.
+**Where picture and sim already differ:** the drawn mesh (128-unit nodes) sits up to 50 units low on steep slopes against the 32-unit columns (the body is drawn shifted to match), and a new smooth crater opens over a quarter second while the simulation has it at once (with the block grid, the blocks themselves open together). Grooves and slabs as planned (G1c, G1d) are not solid; a slab that can be stood on comes from the grid instead. The first of these is already past the 8 units: Rendering's to close before feet on broken ground are judged.
 
 ### 5a. Steps, climbs and skids
 
@@ -178,14 +195,14 @@ The simulation reads about 30 columns at a blow, the centre and a fixed ring (0.
 
 ## 7. For Netcode
 
-- **Hash:** the state hash takes the store's count and a running hash of every number (the new array joins it with its switch). The bones data joins the match hash when on. Nothing derived is hashed or sent.
-- **Rollback size:** a snapshot copies the whole array today, up to 2 MiB (plus 0.75 with the new numbers). Because records are never edited, **a snapshot needs only the count and the hash**. A restore **shortens both arrays**, not only the count, and should take out just the removed records' reach (`cutTo(n)`), not rebuild from every record. While an intro runs (it swaps two craters) the whole array is kept.
-- **Every cache of the ground keys on count and hash,** never count alone: after a rollback the count comes back with other records.
+- **Hash:** the state hash takes the store's count and a running hash of every number (the new array joins it with its switch). The bones data joins the match hash when on. Nothing derived is hashed or sent. **That hash is the one number for the ground** (ruled): no cell is hashed, because which cells a PC has made differs after a rollback. A wrong cell shows as a position mismatch when a body stands on it.
+- **Rollback size:** a snapshot copies the whole array today, up to 2 MiB (plus 0.9 with the new numbers). Because records are never edited, **a snapshot needs only the count and the hash**. A restore **shortens both arrays**, not only the count, and should take out just the removed records' reach (`cutTo(n)`), not rebuild from every record. While an intro runs (it swaps two craters) the whole array is kept.
+- **Every cache of the ground keys on count and hash,** never count alone: after a rollback the count comes back with other records. Block ground is never remembered above its cell (4a).
 - **State outside the records** (the slide queue, a per-box budget) is in the snapshot and the state hash.
 - **A gap today:** `data/biomes/craters.json` isn't in the match hash. It goes into `SimReplay.dataHash` (a small park of mine, after the copy).
 - **A joining player** (not built today): the records are **not enough** to rebuild the ground. Some damage is written to the strip only (the slide's berm, heaps and rubble with heap records off), and water, buildings and trees are their own state. Either those become records, or a joiner is sent them too.
 
-## Open, for Game Design
+## Open
 
-1. **Should a face taller than 0.8 bh stop a walking fighter?** Today it lifts him up it.
-2. **The meteor without blocks, and bursts opening over half a second.**
+1. **Game Design:** should a face taller than 0.8 bh stop a walking fighter? Today it lifts him up it.
+2. **Game Design and Encounter:** planners don't see blocks (4a). Is a predicted landing that can be one block out acceptable?
