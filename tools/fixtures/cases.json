@@ -320530,6 +320530,83 @@
         "rule": "minItems",
         "pointer": "/ground/ice"
       }
+    },
+    {
+      "id": "bones-thickness-ok",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/thickness": 38
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "bones-enabled-not-boolean",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "bones-bed-too-thin",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/thickness": 5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/beds/thickness"
+      }
+    },
+    {
+      "id": "bones-unknown-sound",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/materials/8/sound": "glass"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/materials/8/sound"
+      }
+    },
+    {
+      "id": "bones-bed-tone-out-of-range",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/sequences/0/beds/0/4": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/beds/sequences/0/beds/0/4"
+      }
     }
   ],
   "text": [
