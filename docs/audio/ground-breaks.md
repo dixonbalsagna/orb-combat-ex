@@ -192,6 +192,17 @@ In [pending/ground-breaks/clips/](pending/ground-breaks/clips/). Made by code wr
 
 **A tier 3 throw on the folded range** (throw-tier3-folded-range.wav), the one to put beside [Art's picture](../../art/concepts/broken-ground/throw-folded-range-whole.png): 32 body heights in 1.4 s, the top of Combat's measured 23 to 32 ([the throw](../combat/the-throw.md)); Art drew 39. It is the touch, then **8 slabs** at ticks 4, 13, 19, 25, 32, 40, 51 and 69 (one step was skipped for the 6-tick rule), then the heap at tick 83 and the settle. Heard centre 408 Hz. The touch is the loudest, the slide 1 dB under it and the heap 1 dB under it again. From tick 49 (the last 4 body heights) it thins, and in the last 0.15 s it is 17 dB under the thud that follows. It is a mock: the body's speed is the game's skid friction on level ground, with no bumps.
 
+**The same throw on old high ground under snow** (throw-tier3-old-high-ground-snow.wav), for [Art's second picture](../../art/concepts/broken-ground/throw-old-high-ground-snow-whole.png). Same length and speed; the recipe differs, so that the two can be told apart with eyes shut:
+
+| | Folded range | Old high ground under snow |
+| :--- | :--- | :--- |
+| The touch | rock and layers break at once | **snow first** (a soft whump), the rock 0.11 s later |
+| Under the steps | a grind with grit | a soft hush of snow for the first 7 body heights, then a deep smooth rumble, **much quieter** |
+| The steps | **8** slabs, 4 body heights apart: crack, thud | **3** huge blocks, 10 body heights apart: snow puffs off, the block breaks out, then **rolls** and lands again |
+| The stop | the rubble heap | a lower heap with snow settling over it, then snow sliding off |
+
+The two clips measure alike in pitch (heard centre 406 and 420 Hz); what tells them apart is the rhythm and the gaps. Whether that is enough is for an ear. In the game the planet does not yet say which rock it is, so this one is heard only when it does.
+
 The two made before the shared list, both 45 body heights in 1.6 s:
 
 1. **Folded range** (tear-1-folded-range.wav). Can you hear it slow down? Do the slabs read as slabs?
