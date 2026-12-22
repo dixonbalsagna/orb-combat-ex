@@ -197,11 +197,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var warnUntil: int = int(opts.get("warnUntil", -1))   # the second PC needs its player to read the warning: accept_warning() at this frame
 	var rfOff: Array = opts.get("rfOff", [-1, -1])   # [which PC, the frame until which its Reduce flashing is off] (Legal RL-362)
 	var rfSeen: Array = []   # the frame before: [the first PC's session started, the second's, the first PC's state, the second's]
-	var koAt: int = int(opts.get("koAt", -1))   # the first match ends at this tick: the second fighter KO'd, on every run of the tick (a rematch doesn't repeat it)
+	var koAt: int = int(opts.get("koAt", -1))   # the first match ends at this tick: the second fighter KO'd (a Pile-On: the run over, _finish), on every run of the tick (a rematch doesn't repeat it)
+	var koOver: int = int(opts.get("koOver", 2))   # ... how a Pile-On ends there: 2 both players down, 1 the waves cleared
 	var again: Array = opts.get("again", [-1, -1])   # the frame each PC presses Play again
 	var leaveAt: Array = opts.get("leave", [-1, -1])   # [which PC, the frame it leaves]
 	var at: Dictionary = opts.get("at", {})   # frame -> func(lans, players) -> void, called as that frame starts
-	# [tick, which PC's player]: that player is KO'd before this tick unless he is turned on it (Player.turned). A rule of the tick's own input, so a PC that doesn't
+	# [tick, which PC's player]: that player is KO'd (a Pile-On: both go down) before this tick unless he is turned on it (Player.turned). A rule of the tick's own input, so a PC that doesn't
 	# have the input yet guesses, and both PCs agree once it does. Read as the match runs: a row sets the tick from `at`.
 	var guess: Array = opts.get("guess", [-1, -1])
 	var warnSeen: Array = []   # at warnUntil: [the first PC's session started, the second's, the first PC's state, the second's]
@@ -300,12 +301,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 							SimStage.enter(S, SimStage.fightOf(S, D))
 							SimDamage.ko(S, D, _body(S, String(e[2])))
 							SimStage.enter(S, was)
-				if int(guess[0]) >= 0 and t == int(guess[0]) and l.rematches == 0 and S.stage == null and S.game.ko == null:
+				if int(guess[0]) >= 0 and t == int(guess[0]) and l.rematches == 0 and S.stage == null:
 					var who: int = int(guess[1])
 					if (SimIntent.unpack(int(usedIn[who][t])).mx > 0.0) == (who == 0):   # not turned
-						SimDamage.ko(S, S.fighters[who], S.fighters[1 - who])
-				if koAt >= 0 and t == koAt and l.rematches == 0 and S.stage == null and S.game.ko == null:
-					SimDamage.ko(S, S.fighters[1], S.fighters[0])
+						_finish(S, who)
+				if koAt >= 0 and t == koAt and l.rematches == 0 and S.stage == null:
+					_finish(S, 1, koOver)
 				if t % 97 == 50 and not pure:
 					S.dirS.stop = 12.0 * SimConst.DT   # a hit-stop on both peers on every run of the tick, so the rule has freezes to meet; with two fights, in both, whichever S holds
 					if S.stage != null:
@@ -760,9 +761,22 @@ func _discoveryRows() -> void:
 		"discovery: find() looks, join() refuses a non-code and calls a code's address, and join_calling carries the code")
 
 
-## A 1v1 to 600 ticks whose first match ends with a KO at tick 100. lost: the first PC sends no "again" (it presses at 160, the other at
+## The Play again rows' end of a match, on every run of the tick that calls it, as that mode ends one. A one-on-one: a K.O. of fighter `who`. A Pile-On (every
+## match is one on a tree whose data turns it on, as Orb's state does): the run's own end, which a K.O. never is: both players down (2) or the waves cleared (1).
+static func _finish(S: SimState, who: int, over: int = 2) -> void:
+	if S.hordeOn:
+		if S.horde.over == 0:
+			if over == 2:
+				for s in range(SimHorde.seats):
+					S.fighters[s].hd.phase = 7
+			DirHorde._end(S, over)
+	elif S.game.ko == null:
+		SimDamage.ko(S, S.fighters[who], S.fighters[1 - who])
+
+
+## A 1v1 to 600 ticks whose first match ends with a KO at tick 100 (a Pile-On, where the data makes it one: the run ends then, `over`). lost: the first PC sends no "again" (it presses at 160, the other at
 ## 200, so the other's next-round hello must start it); else the second PC presses at 160 and the first at 200. leave: [PC, frame].
-func _rematchRun(lost: bool, leave: Array) -> Dictionary:
+func _rematchRun(lost: bool, leave: Array, over: int = 2) -> Dictionary:
 	var keepT: int = ticks
 	ticks = 600
 	var again: Array = [160, 200] if lost else [200, 160]
@@ -771,9 +785,9 @@ func _rematchRun(lost: bool, leave: Array) -> Dictionary:
 	var firstSeed: int = NetLan.SEED
 	var r: Dictionary = {}
 	if lost:
-		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "again": again, "leave": leave, "quietAgain": true})
+		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "koOver": over, "again": again, "leave": leave, "quietAgain": true})
 	else:
-		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "again": again, "leave": leave})
+		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"koAt": 100, "koOver": over, "again": again, "leave": leave})
 	ticks = keepT
 	r["firstSeed"] = firstSeed
 	return r
@@ -790,7 +804,8 @@ func _rematched(r: Dictionary) -> bool:
 
 ## Step 5: Play again, a lost again, a leave after the match and a leave in it.
 func _rematchRows() -> void:
-	var r: Dictionary = _rematchRun(false, [-1, -1])
+	var r: Dictionary = _rematchRun(false, [-1, -1], 1)   # in a Pile-On, after the waves are cleared; the rows below, after both are down
+	print("  Play again rows: %s" % ("Pile-Ons, ended as a run ends" if r.lans[0].gameHost.S.hordeOn else "one-on-ones, ended by K.O."))
 	var s0: Array = (r.lans[0].stateLog as Array).map(func(x): return String(x.state))
 	var s1: Array = (r.lans[1].stateLog as Array).map(func(x): return String(x.state))
 	print("  rematch: rematches %d and %d, seeds the same %s, checkpoints of the new match %d; states, the first PC %s; the second %s" % [r.lans[0].rematches, r.lans[1].rematches, r.lans[0].seed == r.lans[1].seed, r.lans[0].net.session.checksMatched if r.lans[0].net.session != null else -1, str(s0), str(s1)])
