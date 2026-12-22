@@ -9,6 +9,7 @@ var _seed: int = 77
 var _size: String = ""   # --size=small|medium|big: the planet size (World sizes.json; offered sizes only)
 var _planet: int = 7   # the first match's planet (data/biomes/world.json fixed)
 var _lan: bool = false
+var _ai: bool = false   # --ai: both seats played by the game's own computer player (with --lan)
 var _frames: int = 7200
 var _main: Node = null
 var _stage: int = 0
@@ -43,6 +44,8 @@ func _ready() -> void:
 			_screen = Vector2i(int(wh[0]), int(wh[1]))
 		elif a == "--lan":
 			_lan = true
+		elif a == "--ai":
+			_ai = true
 		elif a.begins_with("--seconds="):
 			_frames = int(a.substr(10)) * 60
 	Engine.max_fps = 60
@@ -72,7 +75,7 @@ func _process(_delta: float) -> void:
 			su["horde"] = true
 			if _size != "":
 				su["planetSize"] = _size
-			_main.start_match(_seed, {"p1": false, "p2": false}, su)
+			_main.start_match(_seed, {"p1": _ai, "p2": _ai}, su)
 		else:   # a local match, as the menu starts one: Pile-On picked, one player, the game's own setup on the planet asked for
 			_main._horde = true
 			_main._planet_next = {"planet": _planet, "touch": 3, "planetGen": 3}
@@ -94,6 +97,7 @@ func _process(_delta: float) -> void:
 			print("chase_frame: screen was changed, set back")
 		Engine.set_meta("chase_pad", load(get_script().resource_path.get_base_dir() + "/chase_pad.gd").new())   # read from beside this file (the scratch tree), not the packed copy
 		ChaseT.s = {}
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)   # a windowed run's processor and card time (0 headless)
 		_last = Time.get_ticks_usec()
 		_stage = 3
 		return
@@ -121,6 +125,9 @@ func _process(_delta: float) -> void:
 		var row: Array = [_n, S.tick, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1000000.0), now - _last, int(S.swing != null and S.swing.active), int(S.fighters[0].x), S.horde.wave, hits, roofs, falls, alive]
 		for k in KEYS:
 			row.append(int(ChaseT.s.get(k, 0)))
+		var vp: RID = get_viewport().get_viewport_rid()
+		row.append(int(RenderingServer.viewport_get_measured_render_time_cpu(vp) * 1000.0))
+		row.append(int(RenderingServer.viewport_get_measured_render_time_gpu(vp) * 1000.0))
 		_last = now
 		ChaseT.s = {}
 		if _n > 0:
@@ -136,10 +143,14 @@ func _process(_delta: float) -> void:
 		_n += 1
 		if _n >= _frames or SimCore.ended(S):
 			var f := FileAccess.open(_out, FileAccess.WRITE)
-			f.store_string("frame,tick,process_us,wall_us,swing,x,wave,hits,roofs,falls,alive," + ",".join(KEYS) + "\n" + "\n".join(_rows) + "\n")
+			f.store_string("frame,tick,process_us,wall_us,swing,x,wave,hits,roofs,falls,alive," + ",".join(KEYS) + ",rcpu_us,gpu_us\n" + "\n".join(_rows) + "\n")
 			f.close()
 			var last_seen: Vector2 = get_viewport().get_visible_rect().size
 			print("chase_frame: screen at end %dx%d" % [int(last_seen.x), int(last_seen.y)])
+			var entries: int = 0
+			for bucket in S.bIdx:
+				entries += bucket.size()
+			print("chase_frame: building index entries %d, meet on %s" % [entries, str(S.get("meetOn"))])
 			var down: int = 0
 			for b in S.buildings:
 				if not b.alive:

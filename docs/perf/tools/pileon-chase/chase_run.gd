@@ -19,21 +19,35 @@ static func _stat(a: Array) -> String:
 	return "n=%d mean %.2f p50 %.2f p95 %.2f p99 %.2f max %.2f ms" % [s.size(), sum / s.size() / 1000.0, s[s.size() / 2] / 1000.0, s[int(s.size() * 0.95)] / 1000.0, s[int(s.size() * 0.99)] / 1000.0, s[-1] / 1000.0]
 
 
+## Entries in the sim's building index (S.bIdx): what a query near a place walks.
+static func _entries(S) -> int:
+	var n: int = 0
+	for bucket in S.bIdx:
+		n += bucket.size()
+	return n
+
+
 static func run(args: PackedStringArray) -> int:
 	var ticks: int = 7200
 	var seed: int = 77
 	var roll: int = 60
 	var depth: int = 8
 	var csv: String = ""
+	var ai: bool = false   # --ai: both seats played by the game's own computer player (long launches, so the ring swings)
 	var outPath: String = ""
 	var lines: Array = []
 	for a in args:
+		if a == "--ai":
+			ai = true
 		if a.begins_with("--out="):
 			outPath = a.substr(6)
 		if a.begins_with("--ticks="):
 			ticks = int(a.substr(8))
 		elif a.begins_with("--seed="):
 			seed = int(a.substr(7))
+			Engine.set_meta("chase_seed", seed)
+		elif a.begins_with("--mode="):
+			Engine.set_meta("chase_mode", a.substr(7))   # chase_pad.gd: fly (default) or brawl (near the town, heavies: bodies into buildings)
 		elif a.begins_with("--roll="):
 			roll = int(a.substr(7))
 		elif a.begins_with("--depth="):
@@ -44,7 +58,7 @@ static func run(args: PackedStringArray) -> int:
 	su["horde"] = true
 	var S := SimCore.createSim()
 	var t0: int = Time.get_ticks_usec()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, su)
+	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, su)
 	if SimField._F != null:
 		WorldField.bakeStep(SimField._F, 1 << 40)   # the host's load bakes the ring; a bare newMatch does not
 	lines.append("match made in %.0f ms: hordeOn %s, fighters %d, field world %s" % [(Time.get_ticks_usec() - t0) / 1000.0, S.hordeOn, S.fighters.size(), S.frame != null])
@@ -67,6 +81,11 @@ static func run(args: PackedStringArray) -> int:
 	var lastN: int = 0
 	var bad: int = 0
 	var swungSince: Array = []
+	var bhits: int = 0         # building_hit events (the meet)
+	var fhits: int = 0         # rises in any body's flight hits (a building struck, meet or not)
+	var fh0: Dictionary = {}
+	var idx0: int = _entries(S)
+	var idxMax: int = idx0
 	for t in range(ticks):
 		if t % every == 0:
 			var a0: int = Time.get_ticks_usec()
@@ -80,10 +99,20 @@ static func run(args: PackedStringArray) -> int:
 		for s2 in range(2):   # the sim steps what a packet would carry, so the re-run below is the same input
 			var c := SimIntent.unpack(inputs[t][s2 * 2])
 			SimIntent.unpack2(inputs[t][s2 * 2 + 1], c)
-			ins[s2] = c
+			ins[s2] = null if ai else c
 		var b0: int = Time.get_ticks_usec()
 		SimCore.step(S, ins)
 		var us: int = Time.get_ticks_usec() - b0
+		for e in S.out.fx:
+			if e.type == "building_hit":
+				bhits += 1
+		for fi in range(S.fighters.size()):
+			var fh: int = int(S.fighters[fi].flightHits)
+			if fh > int(fh0.get(fi, 0)):
+				fhits += fh - int(fh0.get(fi, 0))
+			fh0[fi] = fh
+		if t % 60 == 0:
+			idxMax = maxi(idxMax, _entries(S))
 		S.out.fx.clear()
 		S.out.feed.clear()
 		var sw: bool = S.swing != null and S.swing.active
@@ -121,7 +150,7 @@ static func run(args: PackedStringArray) -> int:
 					for s in range(2):
 						var i := SimIntent.unpack(inputs[r][s * 2])
 						SimIntent.unpack2(inputs[r][s * 2 + 1], i)
-						again[s] = i
+						again[s] = null if ai else i
 					SimCore.step(S, again)
 					S.out.fx.clear()
 					S.out.feed.clear()
@@ -142,6 +171,13 @@ static func run(args: PackedStringArray) -> int:
 		if c >= 3:
 			three += 1
 	lines.append("ticks %d, wave %d, planet lengths flown %.1f, chasers within 6000 mean %.1f (three or more on %d%% of ticks), swing ticks %d (%.0f%%), swings %d by cause %s" % [all.size(), S.horde.wave, dist / SimConst.W, cs / chasers.size(), 100 * three / chasers.size(), swingTicks, 100.0 * swingTicks / all.size(), lastN, str(causes)])
+	var down: int = 0
+	for b in S.buildings:
+		if not b.alive:
+			down += 1
+	lines.append("building index entries %d at the start, %d at the end, %d at most; meet on %s; building_hit events %d, flight hits %d, houses down %d" % [idx0, _entries(S), idxMax, str(S.get("meetOn")), bhits, fhits, down])
+	@warning_ignore("integer_division")
+	lines.append("STEP last half %s" % _stat(all.slice(all.size() / 2)))
 	lines.append("STEP all       %s" % _stat(all))
 	lines.append("STEP swinging  %s" % _stat(swinging))
 	lines.append("STEP still     %s" % _stat(still))
