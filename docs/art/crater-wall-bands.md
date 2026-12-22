@@ -52,9 +52,20 @@ Mountains have thin soil: band 1 to 10 units, band 2 to 30, rock from there.
 
 ## For trenches, haze and both looks
 
-- A slide or beam trench takes the same bands. A shallow one (under 24) is topsoil only; the slide-trench floor tone of `crack-tones.md` section 3a is band 2's, so it agrees.
+- A slide trench takes the same bands; a beam trench takes them burnt (next section). A shallow one (under 24) is topsoil only; the slide-trench floor tone of `crack-tones.md` section 3a is band 2's, so it agrees.
 - A flat scar (burn with no digging) is unchanged: it is not dug.
 - Haze applies by the same ground-distance steps as the ground around it. Nothing moves or flickers, so the reduced look is the same.
+
+## A beam's trench is burnt (ruling, 21 December)
+
+QA's audit (TR-6) found that this page hid the burn on anything dug, and every beam digs. **A beam's trench must look burnt after the glow has cooled; a slide trench stays plain.** Every face a beam cut takes the burn: the floor is the burn tone itself, each wall band is mixed 45% toward it (so the beds still show faintly), and outside each edge lies a scorch strip, the burn tone mixed 35% toward the ground's own, hard-edged and ragged, a third to a half of the half width with tongues reaching farther. Its lip is low and smooth, with no loose pieces. Flat tones, no fade, nothing below L\* 20. For Rendering: the burn is drawn on dug ground for beam records.
+
+| Ground | Burn tone | L\* | And |
+|---|---|---|---|
+| rock, paving | `#463a37` | 26 | |
+| soil, turf, forest, wet ground | `#40322a` | 22 | |
+| sand | `#4f6b5e`, fused glass | 43 | one hard pale streak `#a9c4b0` along the floor |
+| ice, snow | `#3d6f86`, melted and frozen again | 44 | one hard pale streak `#b8dde8` |
 
 ## What I have not seen
 

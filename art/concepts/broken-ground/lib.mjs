@@ -316,6 +316,7 @@ export function rimPieces(K, C) {
 // T: x0, x1, z (path), skew (z drift over the length), half (half width), depth, profile [[half-width share, depth share]], rim
 export function trenchAt(T, t) { // the cross-section's centre, half width, depth and rim height at share t of the length
   const ease = (u) => Math.max(0, Math.min(1, u)), x = T.x0 + (T.x1 - T.x0) * t, z = T.z + (T.skew || 0) * t;
+  if (T.even) return { x, z, half: T.half * 0.8, depth: T.depth, h: (T.rim ?? 1) * 0.2 * T.depth };   // a beam's cut: one width, one depth
   const end = t > 0.93 ? Math.sqrt(Math.max(0, 1 - ((t - 0.93) / 0.07) ** 2)) : 1;
   const half = T.half * (0.22 + 0.78 * ease(t / 0.55)) * (0.55 + 0.45 * end), depth = T.depth * Math.max(0.04, ease((t - 0.08) / 0.7)) * (0.7 + 0.3 * end);
   return { x, z, half, depth, h: (T.rim ?? 1) * 0.2 * depth * (t > 0.14 ? 1 : 0) };
@@ -342,7 +343,7 @@ export function trench(cam, K, T) {
   let s = outer(1);
   const open = [...rimLine(-1), ...rimLine(1).reverse()], id = newId();
   s += `<clipPath id="${id}"><path d="${path(open.map(cam.proj))}"/></clipPath><g clip-path="url(#${id})">`;
-  const floorT = floorL(mix(layerTone(K, T.depth - 1), RULES.shadeTo, RULES.floorMix), RULES.minDugL);
+  const floorT = T.floor || floorL(mix(layerTone(K, T.depth - 1), RULES.shadeTo, RULES.floorMix), RULES.minDugL);
   s += `<path d="${path(open.map(cam.proj))}" fill="${floorT}"/>`;
   const quads = [];
   for (let i = 0; i < N; i++) for (const side of [-1, 1]) {
