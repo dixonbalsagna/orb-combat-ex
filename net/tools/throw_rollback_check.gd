@@ -5,10 +5,13 @@ extends SceneTree
 ## once: the same send, the same end of the slide, every tick's digest, the whole state's hash and the ground. Two sessions with the LAN game's
 ## own settings, no transport: the inputs are handed across by hand, so how late they are is exact.
 ##
-## Run: godot --headless --path . --script res://net/tools/throw_rollback_check.gd -- [--trial] [--negative-control]
+## Run: godot --headless --path . --script res://net/tools/throw_rollback_check.gd -- [--trial] [--stack] [--negative-control]
 ## Cases: a standing rival at tier 1 and at tier 3 (thrown along the ground), and one over the sea (sent across).
+## --stack: World's trench and slide-out on, at tiers 3 and 4 (a tree without the trench fails); both sticks also move for a few ticks
+## mid-slide, so each PC takes back ticks in which the ground was being dug. Implies --trial, which turns the trench and the slide-out on; stay-down is
+## the trench's own.
 ## --trial: the same with Orb's trial switches all on (net/tools/trial.gd), as a build that is played has them.
-## --negative-control: from the release's arrival on, the other PC runs no tick again (NetSession.rollbackOn off), with everything before it
+## --negative-control: (with --stack the ground must differ too) from the release's arrival on, the other PC runs no tick again (NetSession.rollbackOn off), with everything before it
 ## corrected as usual, so the one thing not run again is the release. Every case must then differ.
 
 const BH: float = 75.0
@@ -25,6 +28,13 @@ const CASES: Array = [
 	{"what": "tier 3, a rival over the sea", "seat": 0, "tier": 3.0, "sea": true, "fam": "across"},
 ]
 
+const MID: int = 4          # --stack: the ticks both sticks are held mid-slide
+const STACK_CASES: Array = [
+	{"what": "tier 3, a standing rival, on the trench", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw"},
+	{"what": "tier 4, a standing rival, on the trench", "seat": 0, "tier": 4.0, "sea": false, "fam": "throw"},
+]
+
+var stack: bool = false
 var fails: int = 0
 var su: Dictionary = SETUP.duplicate(true)   # the match's setup; --trial adds the trial's per-match switches
 
@@ -38,7 +48,8 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void:
 	var negative: bool = "--negative-control" in OS.get_cmdline_user_args()
 	print("Orb Combat EX throw rollback check   Godot %s%s" % [Engine.get_version_info().string, "   negative control" if negative else ""])
-	var trial: bool = "--trial" in OS.get_cmdline_user_args()
+	stack = "--stack" in OS.get_cmdline_user_args()
+	var trial: bool = stack or "--trial" in OS.get_cmdline_user_args()
 	if trial:
 		var why: String = NetTrial.apply(true)
 		if why != "":
@@ -48,14 +59,22 @@ func _init() -> void:
 		su.merge(NetTrial.SETUP, true)
 		su["horde"] = false
 		print("      %s" % NetTrial.line())
+	if stack:   # the trial setup's trench row and arm turn it on: asked here, so a tree without them cannot pass
+		var trench: GDScript = load("res://sim/world/trench.gd") if ResourceLoader.exists("res://sim/world/trench.gd") else null
+		if trench == null or not trench.on():
+			print("FAIL  --stack: the trial setup turned no trench on (World's trench and its row are needed)")
+			quit(1)
+			return
+		print("      trench on by the trial setup")
 	DirStick.throwForce = 1
 	var differed: int = 0
-	for c in CASES:
+	var cases: Array = STACK_CASES if stack else CASES
+	for c in cases:
 		differed += 1 if _case(c, negative) else 0
 	DirStick.throwForce = -1
 	if negative:
-		var good: bool = differed == CASES.size() and fails == 0
-		print("%s  negative control: with the release heard and not run again, the two PCs differed in %d of %d cases" % ["PASS" if good else "FAIL", differed, CASES.size()])
+		var good: bool = differed == cases.size() and fails == 0
+		print("%s  negative control: with the release heard and not run again, the two PCs differed in %d of %d cases" % ["PASS" if good else "FAIL", differed, cases.size()])
 		quit(0 if good else 1)
 		return
 	print("THROW ROLLBACK: %d check(s) failed" % fails)
@@ -65,7 +84,11 @@ func _init() -> void:
 ## One case. True when the late PC ended up with a different match from the thrower's (what the control must see).
 func _case(c: Dictionary, negative: bool) -> bool:
 	var spec: Dictionary = c.duplicate()
+	spec["M"] = -1
 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
+	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
+		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		one = _alone(spec)
 	if one.is_empty():
 		return false
 	if not negative:
@@ -76,8 +99,9 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	var Sb: SimState = _world(spec)
 	var a := NetSession.new(Sa, seat, DELAY, 2)       # the thrower's PC
 	var b := NetSession.new(Sb, 1 - seat, DELAY, 2)   # the other one
-	var recA: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}}
-	var recB: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}}
+	var recA: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "store": {}, "path": {}}
+	var recB: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "store": {}, "path": {}}
+	var rollsA: Array = []
 	var first: Dictionary = {}   # tick -> the thrower's second word as the other PC first ran it
 	var rolls: Array = []        # [the save it went back to, the other PC's frame]
 	var lateBy: int = -1         # ticks the other PC had run from the release's on, when the release reached it
@@ -93,6 +117,7 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			first[t] = int(usedB[seat].get(t, 0))
 	a.perturb = func(S: SimState, t: int) -> void: _note(S, t, spec, recA)   # after every run of tick t: a re-run's replaces the one before
 	b.perturb = func(S: SimState, t: int) -> void: _note(S, t, spec, recB)
+	a.onRollback = func(s: int, f: int) -> void: rollsA.append([s, f])
 	b.onRollback = func(s: int, f: int) -> void: rolls.append([s, f])
 	for f in range(F + LATE + 60):
 		var heard: int = f - LATE   # the other side's input for this tick arrives now
@@ -108,7 +133,7 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			var mine: Array = _stick(a.frame + DELAY, spec)
 			a.advance(mine[0], mine[1])
 		if b.frame <= F:
-			b.advance(NetSession.NEUTRAL, 0)
+			b.advance(_other(b.frame + DELAY, spec), 0)
 		if heard == int(spec.R) and rolls.size() > n:
 			rolled = rolls[n]
 	a.sync()
@@ -124,8 +149,9 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	var hashA: String = str(SimHash.stateHash(Sa).gameplay)
 	var hashB: String = str(SimHash.stateHash(Sb).gameplay)
 	var same: bool = apart < 0 and hashA == hashB
+	var sameGround: bool = Sa.store.to_byte_array() == Sb.store.to_byte_array()   # the dug ground itself (a line that has turned can read differently with no change to it)
 	if negative:
-		print("  %s: the two PCs first differ at tick %d (the release was tick %d); hashes %s" % [c.what, apart, spec.R, "the same" if hashA == hashB else "differ"])
+		print("  %s: the two PCs first differ at tick %d (the release was tick %d); hashes %s, the dug ground %s" % [c.what, apart, spec.R, "the same" if hashA == hashB else "differ", "the same" if sameGround else "differs"])
 	else:
 		var R: int = spec.R
 		var held: int = int(first.get(R, 0))
@@ -138,11 +164,21 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			"%s: one send on each PC, the same ('%s' and '%s'), the slide ending at tick %d and %d" % [c.what, ",".join(fa), ",".join(fb), _end(recA), _end(recB)])
 		ok(hashA == hashB and hashA == one.hash and _ground(Sa, spec) == _ground(Sb, spec) and _ground(Sa, spec) == one.ground,
 			"%s: at tick %d the whole state's hash and the ground along the line are the same on all three (%s)" % [c.what, F, hashA.left(12)])
+		if stack:
+			var M: int = spec.M
+			var deep: Array = _dug(Sa, spec, recA.path)
+			ok(float(deep[0]) >= 0.25 * BH and M > 0, "%s: the slide dug a trench, %.1f bh deep at the most, at %d of the %d points the body passed" % [c.what, deep[0] / BH, deep[1], recA.path.size()])
+			var ra: Array = rollsA.filter(func(r): return r[1] == M + LATE and r[0] <= M)
+			var rb: Array = rolls.filter(func(r): return r[1] == M + LATE and r[0] <= M)
+			var pieces: int = 0   # trench records written in the ticks run again: the store only grows, so they are the ones between the two counts
+			for k in range(int(one.stores.get(M - 1, 0)), int(one.stores.get(M + LATE - 1, 0))):
+				pieces += 1 if int(Sa.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH else 0
+			ok(not ra.is_empty() and not rb.is_empty() and pieces > 0, "%s: mid-slide, both PCs took back ticks %d to %d and ran them again, and the trench was being dug in them (%d pieces written)" % [c.what, M, M + LATE - 1, pieces])
 	a.close()
 	b.close()
 	SimCore.dispose(Sa)
 	SimCore.dispose(Sb)
-	return not same
+	return not same and not (stack and sameGround)   # --stack's control: the ground must differ too, or it proves nothing about the trench
 
 
 ## One PC: the stick held toward the rival until the charge is full, then let go. Fills in where the two stand (spec.x, way, y), the release
@@ -165,7 +201,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 	spec.y = spot[2]
 	S = _world(spec)
 	var seat: int = int(spec.seat)
-	var rec: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}}
+	var rec: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "store": {}, "path": {}}
 	var launched: int = -1
 	var end: int = -1
 	var from: float = spec.x
@@ -178,6 +214,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 		var ins: Array = [NetSession.intentOf(NetSession.NEUTRAL, 0), NetSession.intentOf(NetSession.NEUTRAL, 0)]
 		if t >= DELAY:
 			ins[seat] = NetSession.intentOf(mine[0], mine[1])
+			ins[1 - seat] = NetSession.intentOf(_other(t, spec), 0)
 		SimCore.step(S, ins)
 		_note(S, t, spec, rec)
 		S.out.fx.clear()
@@ -193,7 +230,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if spec.R < MOST and launched < 0 and t > spec.R + 200:
 			break
 	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
-		"fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec)}
+		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec)}
 	SimCore.dispose(S)
 	return out
 
@@ -242,12 +279,50 @@ func _stick(t: int, spec: Dictionary) -> Array:
 		i.rsStart = t == HOLD_FROM
 		i.rsHeld = t < R
 		i.rsRelease = t == R
+	if int(spec.M) >= 0 and t >= int(spec.M) and t < int(spec.M) + MID:
+		i.mx = 1.0
 	return [SimIntent.pack(i), SimIntent.pack2(i)]
+
+
+## The thrown player's first word for tick t: the stick at rest, but for --stack's mid-slide ticks.
+func _other(t: int, spec: Dictionary) -> int:
+	var i := SimIntent.new()
+	if int(spec.M) >= 0 and t >= int(spec.M) and t < int(spec.M) + MID:
+		i.mx = -1.0
+	return SimIntent.pack(i)
+
+
+## The ground's height every 40 units along the line.
+func _heights(S: SimState, spec: Dictionary) -> PackedFloat64Array:
+	var v := PackedFloat64Array()
+	for k in range(-10, 160):
+		v.append(WorldTerrain.groundY(S, SimWrap.wrap(float(spec.x) + float(spec.way) * 40.0 * float(k))))
+	return v
+
+
+## The dug ground at the planet points the body passed, against the same points before the throw: [the deepest drop, the points dug a fifth of a body height or more].
+func _dug(S: SimState, spec: Dictionary, path: Dictionary) -> Array:
+	var S0: SimState = _world(spec)
+	var most: float = 0.0
+	var n: int = 0
+	for p in path.values():
+		var d: float = maxf(0.0, WorldStore.heightDelta(S0, p[0], p[1], p[2]) - WorldStore.heightDelta(S, p[0], p[1], p[2]))
+		most = maxf(most, d)
+		n += 1 if d >= 0.2 * BH else 0
+	SimCore.dispose(S0)
+	return [most, n]
 
 
 ## What tick t left: its digest, the rival's state, and the send and its plan if this tick made them.
 func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
 	rec.dig[t] = NetDesync.digest(S)
+	if stack:
+		rec.store[t] = int(S.storeN)
+		rec.path.erase(t)
+		var D = S.fighters[1 - int(spec.seat)]
+		if D.state == "launched":
+			SimField.pointAt(S, D.x)   # the planet point under him: the ring turns during a throw, so a place on the line is not a place on the planet
+			rec.path[t] = [SimField.ox, SimField.oy, SimField.oz]
 	rec.state[t] = String(S.fighters[1 - int(spec.seat)].state)
 	rec.fam.erase(t)
 	rec.plan.erase(t)
@@ -271,12 +346,9 @@ func _end(rec: Dictionary) -> int:
 	return -1
 
 
-## The ground's height every 40 units from behind the two to well past where a tier 3 send goes.
+## The ground's height every 40 units from behind the two to well past where a tier 3 send goes (for sameness: the same samples on each PC).
 func _ground(S: SimState, spec: Dictionary) -> String:
-	var v := PackedFloat64Array()
-	for k in range(-10, 160):
-		v.append(WorldTerrain.groundY(S, SimWrap.wrap(float(spec.x) + float(spec.way) * 40.0 * float(k))))
-	return v.to_byte_array().hex_encode().md5_text()
+	return _heights(S, spec).to_byte_array().hex_encode().md5_text()
 
 
 ## [x, the way, the rival's height]: open flat ground with no building on the line (Encounter's test), or open sea, half a body height up.

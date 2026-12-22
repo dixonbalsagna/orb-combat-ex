@@ -1558,6 +1558,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd'
       - name: Throw rollback, negative control (a release heard and not run again must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --negative-control'
+      - name: 'Throw rollback on the trench (tiers 3 and 4, the trial setup: a late release digs the same trench on both PCs, and a late input mid-slide takes back digging ticks; Netcode, about 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack'
+      - name: Throw rollback on the trench, negative control (a release heard and not run again must be seen, in the ground too)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack --negative-control'
 
   net-8:
     name: Network checks 8 (the trial setup's desync row on p120, the field desync pair)
