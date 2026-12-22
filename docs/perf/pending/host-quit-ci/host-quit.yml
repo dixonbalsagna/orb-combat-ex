@@ -1,0 +1,70 @@
+# PARK, not a workflow yet (Performance and Platform, 2026-12-22; docs/perf/pending/host-quit-ci/README.md). Never run.
+# Does the game end cleanly when it is closed after hosting a co-op match? By hand only, on a GitHub-hosted Windows runner: nothing is uploaded, no build is kept.
+name: Quit after hosting (exit code only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      exported:
+        description: 'Build the program with net/ packed and quit that, instead of running the project. Only once Legal says a runner may make such a build (RL-204, RL-262, RL-374)'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  quit:
+    name: Host, back out, close, read the exit code
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Prove the runner is GitHub-hosted
+        run: test "${RUNNER_ENVIRONMENT}" = "github-hosted"
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: Install Godot 4.7.2 for Windows and its Windows release template (checksums checked)
+        working-directory: ${{ runner.temp }}
+        env:
+          GODOT_VERSION: 4.7.2-stable
+          GODOT_ZIP_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
+          TEMPLATES_SHA512: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+        run: |
+          set -euo pipefail
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_win64.exe.zip"
+          echo "${GODOT_ZIP_SHA512}  godot.zip" | sha512sum -c -
+          7z x -y godot.zip -o"${RUNNER_TEMP}/godot-win" > /dev/null
+          rm godot.zip
+          curl -fsSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          echo "${TEMPLATES_SHA512}  templates.tpz" | sha512sum -c -
+          dest="${APPDATA}/Godot/export_templates/4.7.2.stable"
+          mkdir -p "${dest}"
+          7z e -y templates.tpz templates/version.txt templates/windows_release_x86_64.exe templates/windows_release_x86_64_console.exe -o"${dest}" > /dev/null
+          rm templates.tpz
+          echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV"
+          echo "GODOT_GUI=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64.exe" >> "$GITHUB_ENV"
+      - name: Network play on in this checkout
+        run: node tools/first-run/host-quit/host-quit.mjs prepare --root "${GITHUB_WORKSPACE}" ${{ inputs.exported && '--export' || '' }}
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Quit after hosting, the project
+        if: ${{ !inputs.exported }}
+        run: node tools/first-run/host-quit/host-quit.mjs run --godot "${GODOT_GUI}" --root "${GITHUB_WORKSPACE}"
+      - name: Quit after hosting, an exported program
+        if: ${{ inputs.exported }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/export"
+          "$GODOT" --headless --path . --export-release "Windows Desktop" "${RUNNER_TEMP}/export/orb-combat-ex.exe"
+          code=0
+          node tools/first-run/host-quit/host-quit.mjs run --exe "${RUNNER_TEMP}/export/orb-combat-ex.exe" || code=$?
+          rm -f "${RUNNER_TEMP:?}/export/orb-combat-ex.exe"
+          exit "${code}"
