@@ -27,3 +27,11 @@ The check's numbers fit: 30 ticks of skidding across three matches, landing forc
 ## Also open
 
 Six of the twelve thrown skids leave no trench record. They left none with the trench off either (the night run's control), so the two faults above don't account for all of it. The same printing will show it.
+
+## Measured at 02:00 on 22 December: the reading above was wrong
+
+- **The fought matches have no skid to trench.** In seeds 7 and 3 every "skid" is one touch: the body hits, is held for four ticks, and goes back into the air without sliding a unit, mostly where the ground falls away. The 30 skid ticks are six such touches. So the two fought rows test something those matches never do.
+- **The same is why throws leave no record.** A throw that leaves none touches and goes up again. On the test's ground only 3 of 12 throws slide more than three columns (tier 2 at 60 degrees, tier 3 at 15, tier 4 at 15), and all 3 leave a trench.
+- **The 1.61 row was the row's fault.** It read the columns past him to the east, which are behind him when he is thrown west. Read the way he is going, it gives 0.00.
+- **The closing cut is not needed.** A skid turns into a tumble before it stops, and a piece's round end already tapers to a column behind him.
+
