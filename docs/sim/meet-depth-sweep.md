@@ -19,3 +19,7 @@
 2. Key on, a flight that never moves in depth: state equal at every tick to key off (new rows in `meet_flight_check`, square and turned houses).
 3. Key on, seeded matches in Orb's state: a throwaway probe computes both answers on every launched tick and logs where they differ. No match's hash may differ before its first logged tick. The log counts how many sends change, and how.
 4. Rows that fail on today's code: a neighbour crossed from the street side is met; a front wall gives `vi = |vz|`; the aimed end wall counts `vz`; the ease stops at a wall with no meeting.
+
+## Known limit, for the same job: a tower gone through is not met again
+
+A building a body goes through is left out for the rest of that flight (`jug.passed` until a new send; the `MARK_PASS` entry in `splashed` until a new launch). A house falls, so this only shows on a tower left standing: turned back by a bounce off something behind it, the body passes through the tower. It is how the meet has worked since it was built, not something GB-034 brought. The fix: forget a passed building once the body is wholly clear of its footprint, with a row that sends a body through a tower, turns it back and expects a meeting. It moves hashes, so it goes under the same switch.
