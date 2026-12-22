@@ -203,13 +203,30 @@ ok(share(rally(9, {}, 24, { mash: 2 }), (x) => x.quarter) > 0.5, 'on the ninth c
   const S = scene({ x: 3060, vx: 1750, held: 0, by: 0 }); Object.assign(S.P[0], { state: 'carry', t: 0 }); const c = hit(S, {}); ok(c && c.src === 'throw' && near(c.is, 2145, 30), 'a throw out of a tackle does not keep the carry\'s speed: ' + (c && Math.round(c.is)));
 }
 
+{   // 5d. the charged return: held 12 ticks it is a heavy, at the partner, when it is let go. The table is lab-charged.txt
+  const none = { ...R0.tower, strength: 0 }, set = (o, over = {}) => { const S = RL.start({ tower: none, ...over }, 1); S.P[0].x = 3000; S.P[1].x = 3000 + 16 * BH; S.P[0].y = S.P[1].y = 900; S.home = S.P.map((p) => p.x); Object.assign(S.B, { state: 'air', still: false, x: 3000 + 8 * BH, y: 900, vx: 0, vy: 700, by: 1, own: 1, hand: 1, base: 900, ...o }); return S; };
+  const play = (S, f, n = 90) => { for (let t = 0; t < n && !S.chain.length; t++) { S.B.state === 'air' && !S.P[0].rush && Object.assign(S.B, S.hold || {}); RL.step(S, [{ ...idle, ...f(t) }, idle]); } return S.chain[0]; }, still = { vx: 0, vy: 0 };
+  const go = (n, o = {}, over, more = () => ({}), upTo = 90) => { const S = set(o, over); S.hold = still; return play(S, (t) => ({ strike: t < n, ...more(t) }), upTo); }, push = (c) => c && Math.round((c.is) / R0.sent);
+  const eleven = go(11), twelve = go(12); ok(eleven && twelve && twelve.is > eleven.is * 1.2 && near(push(twelve), 395, 25) && near(push(eleven), 301, 25), 'held 12 ticks it is not a heavy, or held 11 it is not a medium: ' + [push(eleven), push(twelve)]);
+  ok(!go(400, {}, {}, undefined, 390) && !!go(60), 'a charged hit goes by itself, or one held long does not go when it is let go');
+  { const S = set({}); S.hold = still; const c = play(S, () => ({ strike: S.t < 14 })); ok(c && S.B.vx > 0 && S.B.own === 0, 'a charged hit does not go at the partner, or it is not theirs next'); }
+  ok(!go(40, {}, {}, (t) => ({ struck: t === 20 })), 'a blow from the pack does not spoil the hold, or it goes on charging without a fresh press');
+  ok(!!go(0, {}, {}, (t) => ({ struck: t === 5, strike: t < 10 || t > 12 && t < 30 })), 'after a blow, a fresh hold does not charge'); ok(!go(12, {}, {}, (t) => ({ struck: t === 16 })), 'a blow from the pack does not spoil the swing');
+  const mine = { by: 0, own: 0 }; ok(!go(12, mine) && !!go(12, mine, { takeBack: true }), 'a strike at your partner hits a body that is already theirs, or cannot with the thirteenth cut switched on'); ok(!go(12, { ...mine, x: 3000 - 4 * BH }, { takeBack: true }), 'on the thirteenth cut a strike at your partner takes back a send that is behind you');
+  const many = (o, over) => batch({ law: 10, aim: 'line', gap: 12, vary: true, serve: 'any', heavies: true, patience: 14, keys: true, ...o, over: { tower: none, ...over } }, 60), C = ['charged', 'charged'], third = (A) => med(A.map((x) => x.sp[3])), hv = (A) => { const h = A.flatMap((x) => x.heavy); return h.filter(Boolean).length / h.length; };
+  const early = many({ styles: C, plan: { early: true, full: true } }), late = many({ styles: C, plan: { early: false, full: false } }), blind = many({ rhythm: 2, stick: true }, { takeBack: true }), shut = many({ rhythm: 2, stick: true });
+  ok(third(early) >= 2490 && hv(early) > 0.98 && third(many({})) < 2100, 'two players who hold early do not reach the cap by the third return, or mediums do'); ok(hv(late) < 0.1, 'starting to hold on sight and letting go as it arrives now gets a heavy off: ' + hv(late));
+  ok(share(blind, (x) => x.drop) > 0.1 && share(shut, (x) => x.drop) < 0.03 && third(shut) >= 2490, 'what FINDINGS.md says of holding without looking is no longer so: ' + [share(blind, (x) => x.drop), share(shut, (x) => x.drop), third(shut)]);
+  ok(html.includes('<td><kbd>T</kbd></td><td><kbd>U</kbd></td>') && html.includes('strike: !!K.t }') && html.includes('strike: !!K.u }') && R0.strikeHold === 12 && R0.takeBack === false && html.includes('and your charged hit do nothing') && !/timed press/i.test(html), 'the charged hit has lost its keys, its 12 ticks, or Game Design\'s rule on taking back a send');
+}
+
 // 6. the page says what the sums do, and shows only what is wanted first
 for (const k of ['keep', 'sent', 'cap', 'heft', 'catches', 'window']) ok(html.includes("{ k: '" + k + "', name:"), 'the slider for ' + k + ' is missing');
 const side = page.slice(page.indexOf('<div id="side">'), page.indexOf('<script')), folded = [...side.matchAll(/<details[\s\S]*?<\/details>/g)].map((m) => m[0]).join(''), view = side.replace(/<details[\s\S]*?<\/details>/g, '');
 ok(!/<details[^>]* open/.test(side) && ['sliders', 'towers', 'blows', 'styles', 'quick', 'kLate', 'bReset', 'rules'].every((id) => folded.includes('id="' + id + '"')), 'something that should be folded away is in view');
 ok(['bStart', 'who', 'speeds'].every((id) => view.includes('id="' + id + '"')) && (view.match(/ id="/g) || []).length === 5, 'the three choices in view are not: start and serve, who plays, the speed of the world');
 for (const t of [side, readme]) ok(t.includes('Two people on one keyboard is cramped. The game itself uses pads.'), 'the page or the README does not say the keyboard is cramped for two and the game uses pads');
-ok(html.includes('A body you have sent to your partner is theirs until they touch it or it lies still.') && R0.close === 2, 'the page does not say whose the body is, or the room for a return has changed');
+ok(html.includes('A body you have sent to your partner is theirs until they touch it or it lies still. Your Hit ') && R0.close === 2, 'the page does not say whose the body is, or the room for a return has changed');
 ok(!/id="kLate" checked/.test(html) && R0.late === 0 && R0.tenth === true && R0.blow === 'medium', 'what the page starts on has changed');
 ok(!/1,316|1,780/.test(readme) && !readme.includes('On along the way you flew in'), 'the README still describes the first page');
 

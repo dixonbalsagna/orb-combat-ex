@@ -1,0 +1,81 @@
+The page, on open ground, any pass, 200 serves a cell. A charged hit has to be held 12 ticks. After it is let go it still takes 10 ticks to wind up and at least 3 to fly, as any lunge does.
+holds early: starts to hold as soon as they are free, and lets go as it arrives. holds on sight: starts once they have seen the partner hit it (20 ticks), and holds the full 12 even if that is late. on sight, lets go anyway: the same, but lets go as it arrives, full or not.
+
+1. how fast each return leaves, 1st to 6th
+                                            | 12 bh apart                          | 24 bh apart                          | stumbles / short, 12 and 24 bh
+both tap mediums, timed                     |  1362  1818  2023  2193  2274  2330  |  1206  1678  1986  2153  2252  2314  |   0   0  /   0   0
+both mash mediums, stick held               |  1494  1886  2043  2215  2232  2350  |  1467  1875  1978  2197  2161  2330  |   0   0  /   0   0
+both hold early                             |  1667  2304  2500  2500  2500  2500  |  1482  2141  2500  2500  2500  2500  |   0   0  /   0   0
+both hold on sight                          |  1596  2250  2500  2500  2500  2500  |  1482  2142  2500  2500  2500  2500  |   1   0  /   0   0
+both on sight, let go anyway                |  1358  1814  2023  2196  2273  2332  |  1482  1863  2090  2210  2290  2334  |   0   0  /   0   0
+one holds early, one taps                   |  1365  2118  2202  2500  2455  2500  |  1206  1968  2165  2500  2460  2500  |   0   0  /   0   0
+one holds early, one mashes                 |  1617  1968  2282  2402  2498  2500  |  1264  1690  2199  2274  2500  2388  |   7   0  /   1   3
+both hold and let go, not looking           |  1638  2287  2500  2500  2500  2500  |  1609  2264  2500  2500  2500  2500  |   0   0  /   0   0
+the same, holding 13 of every 36            |  1560  2160  2418  2500  2500  2500  |  1487  2146  2443  2500  2500  2500  |  22   0  /   6   0
+not looking, on the thirteenth cut (see 5)  |  1638  1999  2089  2212  2235  2461  |  1547  1934  1891  2450  2423  2442  |  22   0  /  10   0
+both hold early, on the thirteenth cut      |  1667  2304  2500  2500  2500  2500  |  1482  2141  2500  2500  2500  2500  |   0   0  /   0   0
+
+2. how often it comes off: heavies in 100 returns by the players who charge, stumbles in 100 rallies, and the ticks from one return to the next
+                                                              | 8 bh          | 12 bh         | 16 bh         | 24 bh         | 32 bh         
+holds early, sees it in 12                                    | 100    0   31 | 100    0   33 | 100    0   36 | 100    0   41 | 100    0   38 
+holds early, sees it in 20                                    | 100    0   36 | 100    0   38 | 100    0   41 | 100    0   47 | 100    0   46 
+holds early, sees it in 36                                    | 100    0   53 | 100    0   51 | 100    0   51 | 100    0   57 | 100    0   61 
+holds on sight, sees it in 12                                 | 100    0   39 | 100    0   41 | 100    0   43 | 100    0   49 | 100    0   49 
+holds on sight, sees it in 20                                 | 100    1   48 | 100    1   47 | 100    0   48 | 100    0   54 | 100    0   58 
+holds on sight, sees it in 36                                 | 100    1   66 | 100    3   66 | 100    0   65 | 100    2   64 | 100    0   69 
+on sight, lets go anyway, sees it in 12                       |   0    0   31 |   0    0   33 |   7    0   36 |  23    0   42 |  39    0   41 
+on sight, lets go anyway, sees it in 20                       |   0    0   37 |   0    0   39 |   5    0   42 |  19    0   48 |  28    0   47 
+on sight, lets go anyway, sees it in 36                       |   0    2   53 |   0    0   52 |   1    0   53 |  17    0   58 |  18    2   61 
+holds early, lets go up to 8 ticks out, sees it in 12         | 100    0   31 | 100    0   34 | 100    0   37 | 100    0   37 | 100    1   37 
+holds early, lets go up to 8 ticks out, sees it in 20         | 100    0   36 | 100    0   38 | 100    0   41 | 100    0   46 | 100    1   44 
+holds early, lets go up to 8 ticks out, sees it in 36         | 100    0   53 | 100    0   51 | 100    0   51 | 100    0   57 | 100    1   61 
+holds on sight, lets go the moment it is full, sees it in 12  | 100    0   39 | 100    0   41 | 100    0   43 | 100    0   46 | 100    0   44 
+holds on sight, lets go the moment it is full, sees it in 20  | 100    1   48 | 100    1   47 | 100    0   48 | 100    0   54 | 100    0   53 
+holds on sight, lets go the moment it is full, sees it in 36  | 100    1   66 | 100    3   66 | 100    0   65 | 100    1   64 | 100    5   67 
+taps mediums, for comparison, sees it in 12                   |   0    0   30 |   0    0   33 |   0    0   36 |   0    0   42 |   0    0   39 
+taps mediums, for comparison, sees it in 20                   |   0    0   36 |   0    0   38 |   0    0   41 |   0    0   47 |   0    0   46 
+taps mediums, for comparison, sees it in 36                   |   0    0   51 |   0    0   51 |   0    0   52 |   0    0   58 |   0    2   62 
+
+3. a pack around them: a blow lands on each player this often. It spoils a hold or a swing and stuns nobody. They start again after 20 ticks. 16 bh apart
+taps if late: after a blow they let go of whatever they have when it arrives, instead of holding the full 12
+                                              | heavies in 100 | stumbles | short | how fast each return leaves
+tap mediums, no blows                         |         0      |      0   |    0  |  1306  1781  2011  2179  2277  2324
+tap mediums, every 4 seconds                  |         0      |     14   |    1  |  1292  1752  2004  2166  2259  2318
+tap mediums, every 2 seconds                  |         0      |     20   |   10  |  1281  1711  1988  2154  2256  2316
+tap mediums, every second                     |         0      |     31   |   35  |  1252  1680  1973  2143  2245     -
+tap mediums, every half second                |         0      |     12   |   81  |  1232  1639     -     -     -     -
+hold early, no blows                          |       100      |      0   |    0  |  1615  2269  2500  2500  2500  2500
+hold early, every 4 seconds                   |       100      |     14   |   14  |  1578  2200  2500  2500  2500  2500
+hold early, every 2 seconds                   |        99      |     11   |   33  |  1551  2164  2500  2500  2500     -
+hold early, every second                      |        98      |      9   |   64  |  1526  2146  2481     -     -     -
+hold early, every half second                 |        92      |      4   |   96  |  1506     -     -     -     -     -
+hold early, taps if late, no blows            |       100      |      0   |    0  |  1615  2269  2500  2500  2500  2500
+hold early, taps if late, every 4 seconds     |        83      |     16   |    7  |  1547  2170  2500  2500  2500  2500
+hold early, taps if late, every 2 seconds     |        70      |     24   |   19  |  1467  1991  2331  2500  2500  2500
+hold early, taps if late, every second        |        52      |     27   |   46  |  1349  1936  2174  2344     -     -
+hold early, taps if late, every half second   |        23      |     13   |   84  |  1236  1665     -     -     -     -
+
+4. one blow in the middle: it lands on whoever is due to make the second return, 6 to 30 ticks after the first. What becomes of that return, in 100
+                                | 12 bh: a heavy, a medium, none; ticks late  | 16 bh: a heavy, a medium, none; ticks late  | 24 bh: a heavy, a medium, none; ticks late  
+tap mediums                     |   0 100   0    16                           |   0 100   0    15                           |   0 100   0    14                           
+hold early                      | 100   0   0    34                           | 100   0   0    31                           | 100   0   0    23                           
+hold early, taps if late        |   0 100   0    20                           |   0 100   0    17                           |   1  99   0    14                           
+
+5. the right stick mashed at the partner, looking at nothing, the left stick held toward the body. In the thirteenth cut that strike could hit a body you had just sent them; now it cannot. stumbles / climbs in 100 rallies, by how far apart they start
+                                                    | 8 bh      | 12 bh     | 16 bh     | 24 bh     | 32 bh     
+one flicks it, one times mediums, 13th              |  23   77  |  37   65  |  56   47  |   8   58  |   5   58  
+one flicks it, one times mediums, now               |   0  100  |   0  100  |   0  100  |   1   92  |   1   86  
+one holds and lets go, one times mediums, 13th      |  31   75  |  41   63  |  26   79  |   1   51  |   6   49  
+one holds and lets go, one times mediums, now       |   0  100  |   0  100  |   0  100  |   0   83  |   0   76  
+one holds and lets go, one holds early, 13th        |  54   53  |  57   52  |  50   75  |   6   50  |   1   51  
+one holds and lets go, one holds early, now         |   0   99  |   0  100  |   0  100  |   0   90  |   1   87  
+one, slower: 13 of every 36, one holds early, 13th  |  47   53  |  44   56  |  34   80  |  17   52  |  18   43  
+one, slower: 13 of every 36, one holds early, now   |   2   98  |   1  100  |   0  100  |   3   87  |   2   89  
+one, slower, one times mediums, 13th                |  33   70  |  42   61  |  23   82  |  16   51  |  29   30  
+one, slower, one times mediums, now                 |   0  100  |   1  100  |   0  100  |   2   88  |   3   78  
+both flick it, 13th                                 |   0  100  |   0  100  |   1  100  |  22  100  |  27   89  
+both flick it, now                                  |   0  100  |   0  100  |   0  100  |   0  100  |   0  100  
+both hold and let go, 13th                          |   0  100  |  22   78  |  46   56  |  10   94  |   9  100  
+both hold and let go, now                           |   0  100  |   0  100  |   0  100  |   0  100  |   0  100  
+both, slower, 13th                                  |  73   73  |  56   78  |  50   60  |  15   90  |  15   97  
+both, slower, now                                   |  37   64  |  22   79  |  20   81  |   6   95  |   4  100  

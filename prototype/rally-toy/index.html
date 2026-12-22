@@ -61,10 +61,12 @@
         <tr><th></th><th>You, on the left</th><th>Player 2</th></tr>
         <tr><td>Fly</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>the arrows</td></tr>
         <tr><td>Hit</td><td><kbd>F</kbd></td><td><kbd>I</kbd></td></tr>
+        <tr><td>Charged hit (hold, let go)</td><td><kbd>T</kbd></td><td><kbd>U</kbd></td></tr>
         <tr><td>Beam (tap for a shot)</td><td><kbd>G</kbd></td><td><kbd>O</kbd></td></tr>
         <tr><td>Tackle</td><td><kbd>H</kbd></td><td><kbd>P</kbd></td></tr>
       </table>
       <p class="hint">When the body is still, hold Hit to wind up and let go to launch it to your partner. When your partner sends it, press Hit once to send it back. Hold down as you press to spike it, up to pop it up again. In a tackle, Hit throws it. <kbd>R</kbd> is a new serve.</p>
+      <p class="hint">The hardest return: hold Charged hit while it comes, and let go once the ball at your fist has grown. That takes a fifth of a second.</p>
       <p class="hint">The trail is the colour of whoever sent it. The faster the body, the longer the trail.</p>
     </fieldset>
     <fieldset>
@@ -136,7 +138,9 @@ var RL = (function () {
     rehit: 0.85,        // each hit in a row by the same hands flies this share as far; a change of hands starts that and the clock again
     rise: { light: 60, medium: 42, heavy: 30 }, ceiling: 1,   // a send's own rise, degrees; from this many body heights over where it was served or last landed, it goes level
     lunge: { reach: 4000 * 20 / 60, speed: 4000, least: 3, wind: { light: 6, medium: 10, heavy: 10 } },
-    carry: [1000, 1414, 2000], close: 2,   // a beam's push by stage; and how near, in body heights, the two are when there is no room for a return (Game Design's first value is 5: FINDINGS.md says why it is 2 here)
+    carry: [1000, 1414, 2000], close: 2,   // a beam's push by stage; and how near, in body heights, the two are when there is no room for a return (Game Design, thirteenth cut)
+    strikeHold: 12,     // the charged strike: held this many ticks it is a heavy when let go, before that a medium. It never goes by itself
+    takeBack: false,    // a strike pointed at your partner never hits a body that is already theirs (Game Design, fourteenth cut; true: it can, as in the thirteenth, for the lab)
     launchG: 1000, launchDrag: 0.55, travel: 1.5, hangTicks: 40, paceFloor: 0.25,   // a launch's own fall and drag; the least a send's arc lasts
     next: 70            // ticks after a body is down before the next one
   };
@@ -185,7 +189,7 @@ var RL = (function () {
 
   // ---------------------------------------------------------------------------------------------- the start
   function seat(x) {
-    return { x: x, y: 260, vx: 0, vy: 0, face: 1, state: 'free', t: 0, rush: null, buf: '', bufT: -99, held: 0, lit: 0, grabT: -999, boltT: -99, hitPrev: false, beamPrev: false, grabPrev: false, ai: { seen: -1, act: '', at: 0, up: 0, level: 0 } };
+    return { x: x, y: 260, vx: 0, vy: 0, face: 1, state: 'free', t: 0, rush: null, buf: '', bufT: -99, held: 0, lit: 0, chg: 0, spoilt: false, hurt: -999, grabT: -999, boltT: -99, hitPrev: false, beamPrev: false, grabPrev: false, ai: { seen: -1, act: '', at: 0, up: 0, level: 0 } };
   }
   function start(over, seed, setup) {
     var R = copy(RULES), k; for (k in over || {}) if (over[k] !== undefined) R[k] = over[k];
@@ -354,10 +358,11 @@ var RL = (function () {
     B.hits++; if (B.firstT < 0) B.firstT = S.t;
     if (R.catches && B.hits >= R.catches) B.spent = true;
   }
-  function begin(S, i, kind, way, at, push) {   // a press at the body: in reach, a lunge; beyond it, the rush, at where it is going to be
-    var P = S.P[i], R = S.R, B = S.B, d = len(sdx(R, P.x, B.x), B.y - P.y), near = kind === 'hit' && B.state === 'air' && d <= R.lunge.reach, m = near ? { n: R.lunge.wind[R.blow] + Math.max(R.lunge.least, Math.ceil(d / (R.lunge.speed * DT))) } : solve(S, P);
-    if (!m || kind === 'hit' && theirs(S, i)) { S.ev.push({ k: 'noreach', who: i }); return false; }
-    P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || R.push[R.blow], from: [P.x, P.y], fly: near ? 'lunge' : 'rush', n: m.n, ok: !B.spent };
+  function begin(S, i, kind, way, at, push, aimed) {   // a press at the body: in reach, a lunge; beyond it, the rush, at where it is going to be
+    var P = S.P[i], R = S.R, B = S.B, d = len(sdx(R, P.x, B.x), B.y - P.y), near = kind === 'hit' && B.state === 'air' && d <= R.lunge.reach, wind = R.lunge.wind[aimed ? 'heavy' : R.blow], off = aimed && sdx(R, P.x, B.x) * way[0] < Math.abs(B.y - P.y), m = near ? { n: wind + Math.max(R.lunge.least, Math.ceil(d / (R.lunge.speed * DT))) } : solve(S, P);
+    // aimed: a strike pointed at your partner. It can take back a body you sent, or fly out to one, only if the body is within 45 degrees of that way
+    if (!m || kind === 'hit' && (aimed && R.takeBack ? off && theirs(S, i) : theirs(S, i)) || aimed && off && !near) { S.ev.push({ k: 'noreach', who: i }); return false; }
+    P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || R.push[R.blow], from: [P.x, P.y], fly: near ? 'lunge' : 'rush', n: m.n, ok: !B.spent, wind: wind };
     S.ev.push({ k: 'press', who: i, kind: kind, n: m.n });
     return true;
   }
@@ -365,7 +370,7 @@ var RL = (function () {
     var P = S.P[i], R = S.R, B = clone(S.B), r = P.rush, left, k, dx, dy, side;
     if (S.B.state !== 'air' || S.B.spent && S.B.spiked) { free(P, 8); return; }
     P.t++; left = r.n - P.t;
-    if (P.t <= R.lunge.wind[R.blow]) { drift(S, P, [0, 0]); if (P.t === R.lunge.wind[R.blow]) r.side = sdx(R, S.B.x, P.x) >= 0 ? 1 : -1; return; }
+    if (P.t <= r.wind) { drift(S, P, [0, 0]); if (P.t === r.wind) r.side = sdx(R, S.B.x, P.x) >= 0 ? 1 : -1; return; }
     dx = sdx(R, P.x, S.B.x); dy = S.B.y - P.y; if (len(dx, dy) > R.lunge.reach * 1.02) { free(P, 8); S.ev.push({ k: 'whiff', who: i }); return; }
     for (k = 0; k < left; k++) { flyTick(S, B, false); if (B.state === 'down') break; }
     side = r.side; dx = sdx(R, P.x, B.x) + side * 60; dy = B.y - P.y; k = Math.max(1, left + 1);
@@ -419,15 +424,19 @@ var RL = (function () {
     S.ev.push({ k: 'bolt', who: i });
   }
 
-  // inp: { x, y: -1, 0 or 1; hit, beam, grab: held or not }
+  // inp: { x, y: -1, 0 or 1; hit, beam, grab, strike: held or not; struck: a blow from the pack lands on you this tick (the lab's: the page has no pack) }
   function stepSeat(S, i, inp) {
-    var P = S.P[i], R = S.R, B = S.B, way = [inp.x || 0, inp.y || 0], hit = inp.hit && !P.hitPrev, up = !inp.hit && P.hitPrev, grab = inp.grab && !P.grabPrev, bUp = !inp.beam && P.beamPrev, k, u;
+    var P = S.P[i], R = S.R, B = S.B, way = [inp.x || 0, inp.y || 0], hit = inp.hit && !P.hitPrev, up = !inp.hit && P.hitPrev, grab = inp.grab && !P.grabPrev, bUp = !inp.beam && P.beamPrev, k;
     P.hitPrev = !!inp.hit; P.beamPrev = !!inp.beam; P.grabPrev = !!inp.grab;
+    if (inp.struck) { P.hurt = S.t; P.spoilt = P.chg > 0; P.chg = 0; if (P.state === 'rush') free(P, 0); S.ev.push({ k: 'struck', who: i }); }   // the game's: it spoils a hold or a swing, and stuns nobody
+    if (!inp.strike) P.spoilt = false;
     if (P.state === 'rush') { stepRush(S, i); return; }
     if (P.state === 'carry') { P.throwAt = inp.at; stepCarry(S, i, hit, grab, way); return; }
     if (hit || grab) { P.buf = hit ? 'hit' : 'grab'; P.bufT = S.t; }   // a press a little early still counts
     if (P.state === 'wait') { if (--P.t <= 0) P.state = 'free'; P.held = 0; P.lit = inp.beam ? P.lit : 0; drift(S, P, [0, 0]); return; }
     if (P.buf && S.t - P.bufT <= 12) { if (P.buf === 'hit') hit = true; else grab = true; } P.buf = '';
+    if (inp.strike && !P.spoilt) { if (++P.chg === R.strikeHold) S.ev.push({ k: 'charged', who: i }); drift(S, P, way); return; }   // held: it charges, and you can fly
+    if (P.chg) { k = P.chg; P.chg = 0; if (B.state === 'air' && begin(S, i, 'hit', [sdx(R, P.x, S.P[1 - i].x) >= 0 ? 1 : -1, 0], null, k >= R.strikeHold ? R.push.heavy : R.push.medium, true)) return; }   // let go: a strike pointed at your partner
     if (inp.beam) { P.lit++; drift(S, P, way); return; }
     if (bUp && P.lit) { k = P.lit; P.lit = 0; if (k < R.beam.charge[0]) bolt(S, i); else fire(S, i, k >= R.beam.charge[2] ? 2 : k >= R.beam.charge[1] ? 1 : 0); return; }
     if (B.state === 'ready') {   // a body at rest: hold to wind up, let go to launch
@@ -502,7 +511,7 @@ var RL = (function () {
   }
 
   // ---------------------------------------------------------------------------------------------- the computer
-  // It sees a touch, takes its time (ticks), then does one thing. style: rally, spike, beam, tackle, bolt, mix. One seed, one replay.
+  // It sees a touch, takes its time (ticks), then does one thing. style: rally, charged, spike, beam, tackle, bolt, mix. One seed, one replay.
   // patience: 0, it presses as soon as it has reacted; n, it lets the body come and presses when the meeting is n ticks away or less.
   function ai(S, i, style, react, patience) {
     var P = S.P[i], B = S.B, R = S.R, A = P.ai, inp = { x: 0, y: 0, hit: false, beam: false, grab: false }, last = B.lastT, r, m;
@@ -514,6 +523,7 @@ var RL = (function () {
       return inp;
     }
     if (B.state !== 'air') return goHome(S, i, inp);
+    if (S.t - P.hurt < react) return goHome(S, i, inp);   // just struck
     if (P.state === 'carry') { if (P.t > A.up) { inp.hit = !P.hitPrev; inp.y = A.level ? -1 : R.tenth ? 0 : 1; if (!A.level) inp.at = A.off; } return inp; }
     if (A.seen !== last) {   // something touched it: decide again
       A.seen = last; r = rnd(S);
@@ -521,7 +531,9 @@ var RL = (function () {
       A.at = S.t + Math.max(4, Math.round(react + (rnd(S) + rnd(S) - 1) * 6)); A.up = 8 + Math.floor(rnd(S) * 20); A.level = rnd(S) < 0.6 ? 1 : 0;
       A.stage = rnd(S) < 0.5 ? 0 : 1; A.off = (rnd(S) + rnd(S) - 1) * 0.35;   // up to 20 degrees off, most often under 10
       if (B.by === i) A.act = 'watch';   // its own send: the partner's turn
+      if (style === 'charged') A.slip = Math.round((rnd(S) + rnd(S) - 1) * (A.plan ? A.plan.slip || 0 : 0));
     }
+    if (style === 'charged') return charges(S, i, inp, patience || 0);
     if (P.state !== 'free' || A.act === 'watch') { if (P.lit && A.act === 'beam') inp.beam = P.lit < R.beam.charge[A.stage] + 1; return A.act === 'watch' ? goHome(S, i, inp) : inp; }
     if (S.t < A.at) return goHome(S, i, inp);
     if (patience && (A.act === 'rally' || A.act === 'spike' || A.act === 'tackle') && B.lands === 0) {
@@ -533,6 +545,16 @@ var RL = (function () {
     if (A.act === 'tackle') { if (S.t - P.grabT < R.grabWait) A.act = 'rally'; else { inp.grab = !P.grabPrev; return inp; } }
     if (A.act === 'spike') inp.y = -1;
     inp.hit = !P.hitPrev;
+    return inp;
+  }
+  // Returns with the charged strike. plan.early: it starts to hold as soon as it is free, not when it has seen the partner's hit. plan.full: it won't let go before the hold is full. plan.save: just after a blow from the pack it takes a medium if that is all there is time for.
+  function charges(S, i, inp, patience) {
+    var P = S.P[i], B = S.B, R = S.R, A = P.ai, plan = A.plan || { early: true, full: true }, m;
+    if (A.act === 'watch' || S.t < A.at) { inp.strike = plan.early || A.act !== 'watch' && P.chg > 0; return goHome(S, i, inp); }
+    if (P.state !== 'free') return inp;
+    m = solve(S, P); inp.strike = true;
+    if (m && !m.hop && B.lands === 0 && m.n > patience + A.slip && sdx(R, P.x, B.x) * B.vx + (B.y - P.y) * B.vy < 0) return goHome(S, i, inp);   // still coming: hold
+    if (P.chg >= (plan.full && !(plan.save && S.t - P.hurt < 60) ? R.strikeHold : 1)) inp.strike = false;   // it is here: let go
     return inp;
   }
   function goHome(S, i, inp) {
@@ -552,7 +574,7 @@ var RL = (function () {
   var COL = [{ dark: '#1b6f78', mid: '#39c2c9', lite: '#c8f4f2', body: '#2d8f96' }, { dark: '#8a4a14', mid: '#f0913a', lite: '#ffe2bd', body: '#b96a22' }];
   var FOE = { body: '#9a86d8', dark: '#554a86', lite: '#d9d0f5', spent: '#77718c' };
   var WHO = ['You and the computer', 'Two players', 'The computer plays both'];
-  var STYLES = [['mix', 'Mixes it up'], ['rally', 'Sends it back'], ['spike', 'Spikes'], ['beam', 'Beams'], ['tackle', 'Tackles'], ['bolt', 'Shoots']];
+  var STYLES = [['mix', 'Mixes it up'], ['rally', 'Sends it back'], ['charged', 'Charges it up'], ['spike', 'Spikes'], ['beam', 'Beams'], ['tackle', 'Tackles'], ['bolt', 'Shoots']];
   var QUICK = [['Slow', 30], ['Middling', 20], ['Quick', 12]], BLOWS = [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']], GAP = 16;
   var TOWERS = [['Weak', 1], ['Middling', 5], ['Strong', 15]], SPEEDS = [['Full', 1], ['Three quarters', 0.75], ['Half', 0.5]];
   var two = function (v) { return v.toFixed(2); };
@@ -599,7 +621,7 @@ var RL = (function () {
   }
   function again() {   // a new serve: the same launcher, everybody home, the sitting's best kept
     var i, P; if (S.B.state !== 'down') S.served--;
-    for (i = 0; i < 2; i++) { P = S.P[i]; P.x = S.home[i]; P.y = 260; P.vx = P.vy = 0; P.state = 'free'; P.t = 0; P.rush = null; P.buf = ''; P.held = 0; P.lit = 0; P.face = i ? -1 : 1; P.ai.seen = -1; }
+    for (i = 0; i < 2; i++) { P = S.P[i]; P.x = S.home[i]; P.y = 260; P.vx = P.vy = 0; P.state = 'free'; P.t = 0; P.rush = null; P.buf = ''; P.held = 0; P.lit = 0; P.chg = 0; P.spoilt = false; P.face = i ? -1 : 1; P.ai.seen = -1; }
     S.beams = []; S.shots = []; S.tower = { taken: 0, down: false, marks: 0 }; stars = []; bits = []; path = [];
     RL.serve(S); serveSay();
   }
@@ -612,8 +634,8 @@ var RL = (function () {
   function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
   function read(i) {
     var K = keys;
-    if (i === 0) return { x: (K.d ? 1 : 0) - (K.a ? 1 : 0), y: (K.w ? 1 : 0) - (K.s ? 1 : 0), hit: !!K.f, beam: !!K.g, grab: !!K.h };
-    return { x: (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0), y: (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0), hit: !!K.i, beam: !!K.o, grab: !!K.p };
+    if (i === 0) return { x: (K.d ? 1 : 0) - (K.a ? 1 : 0), y: (K.w ? 1 : 0) - (K.s ? 1 : 0), hit: !!K.f, beam: !!K.g, grab: !!K.h, strike: !!K.t };
+    return { x: (K.ArrowRight ? 1 : 0) - (K.ArrowLeft ? 1 : 0), y: (K.ArrowUp ? 1 : 0) - (K.ArrowDown ? 1 : 0), hit: !!K.i, beam: !!K.o, grab: !!K.p, strike: !!K.u };
   }
   function tick() {
     if (!S) return;
@@ -635,6 +657,7 @@ var RL = (function () {
     }
     if (e.k === 'fire') tone(90, 0.3, 0.3, 'triangle');
     if (e.k === 'bolt') tone(220, 0.05, 0.12, 'triangle');
+    if (e.k === 'charged' && human(e.who)) tone(260, 0.06, 0.14, 'triangle');
     if (e.k === 'tower' || e.k === 'fell' || e.k === 'crater') for (n = 0; n < 7; n++) bits.push({ x: e.x === undefined ? S.R.tower.x : e.x, y: e.y || (e.k === 'fell' ? 60 * n + 60 : 10), vx: (n - 3) * 70, vy: 180 + (n * 53 % 160), t: 0 });
     if (e.k === 'crater') tone(48, 0.45, 0.6);
     if (e.k === 'serve') serveSay();
@@ -688,11 +711,12 @@ var RL = (function () {
     poly([x - d * 9 * u, y + 15 * u, x - d * 3 * u, y + 2 * u, x + d * u, y + 2 * u, x - d * 5 * u, y + 15 * u], col.body);   // back leg
     poly([x + d * (low ? -2 : 4) * u, y + 15 * u, x - d * u, y + 2 * u, x + d * 3 * u, y + 2 * u, x + d * (low ? 2 : 8) * u, y + 15 * u], col.body);   // front leg
     poly([x - d * 5 * u, y - 8 * u, x + d * 5 * u, y - 8 * u, x + d * 4 * u, y + 4 * u, x - d * 3 * u, y + 4 * u], col.body);   // torso
-    r = P.held ? -7 : P.state === 'wait' || low || P.lit ? 13 : 7;   // the arm: back to wind up, out to hit
+    r = P.held || P.chg ? -7 : P.state === 'wait' || low || P.lit ? 13 : 7;   // the arm: back to wind up, out to hit
     poly([x, y - 7 * u, x + d * r * u, y - 5 * u, x + d * r * u, y - u, x, y - 2 * u], col.mid);
     disc(x + d * u, y - 12 * u, 4.2 * u, col.body);
     rect(x + (d > 0 ? 1.5 * u : -4.5 * u), y - 13.5 * u, 3 * u, 1.8 * u, col.lite);   // a visor, so the face has a side
     if (P.held) disc(x - d * 8 * u, y - 3 * u, (P.held >= R0.charge[2] ? 5 : P.held >= R0.charge[1] ? 3.6 : 2.4) * u, col.mid);
+    if (P.chg) disc(x - d * 8 * u, y - 3 * u, (P.chg >= S.R.strikeHold ? 5 : 2.4) * u, col.mid);
     if (P.lit) disc(x + d * 14 * u, y - 3 * u, (P.lit >= C[2] ? 5.4 : P.lit >= C[1] ? 4 : P.lit >= C[0] ? 2.8 : 1.6) * u, col.mid);
   }
   function foe(B) {
@@ -819,7 +843,8 @@ var RL = (function () {
     'Sent back, it goes at your partner, on the lower of the two ways that come down to them. Within ' + R0.close + ' body heights of each other there is no room for that, so it goes the way the hit points.',
     'A spike pushes ' + num(Q.spike) + ' down and adds the fall it already has. The faster it lands, the bigger the crater.',
     'Popping it up is a plain hit that keeps none of its speed. It is how you catch a hard one and set it up again.',
-    'A body you have sent to your partner is theirs until they touch it or it lies still. Your Hit does nothing to it before that.',
+    'A body you have sent to your partner is theirs until they touch it or it lies still. Your Hit ' + (R0.takeBack ? 'does nothing' : 'and your charged hit do nothing') + ' to it before that.',
+    'A charged hit always goes toward your partner. Held for ' + (R0.strikeHold / 60).toFixed(1) + ' seconds or more it is a heavy, and let go sooner it is a medium. After you let go, the swing still takes a sixth of a second and the flight to the body.' + (R0.takeBack ? ' Unlike Hit, it can also strike a body you have just sent to your partner.' : ''),
     'A shot shoves by ' + Q.bolt + '. A beam takes the body along with it, and what speed it had sideways is gone. Hold it longer for a stronger one. Two beams both shove.',
     'A tackle: you and the body go on together at half your speed, and nothing pulls you down. Hit throws it, with the speed you were carrying it at.',
     'The tower: a slow body bounces off it with ' + pct(R0.rebound) + ' of its speed. A fast one sticks in it or goes through, by the game\'s own rule. It remembers what it has taken. Once it has fallen it is back for the next body.',

@@ -164,7 +164,7 @@ The page plays the ninth cut with the three things the tenth (74c352658) added: 
 
 - **The rule is right.** With the stick at rest it ends every stumble at every distance, and players who time it notice nothing.
 - **With the stick held, it needs a second change.** Within 5 bh of each other there's "no room for a return", so the hit goes along the blow's own line. Two people flying at the body are nearly always that close, and often past it. A hit from behind then sends it on the way it was already going, at a flat 963, and the climb is gone. The new rule makes them take turns, so it happens more.
-- **At 2 bh it stops,** for people tapping two, three or five times a second. 3 bh nearly does. So the page plays 2 where Game Design's first value is 5. It's one number, `close`.
+- **At 2 bh it stops,** for people tapping two, three or five times a second. 3 bh nearly does. So the page plays 2, and Game Design has ruled 2 since (thirteenth cut). It's one number, `close`.
 - **What 2 costs.** The double-team smash, both of you hitting it the same way, then only happens when you're almost on top of each other. And two mashers now climb as well as two who time it: 1,467 to 2,197 by the fourth return at 24 bh, against 1,206 to 2,153. Timing earns nothing extra; choosing still does (the spike, the beam, the wall).
 - **A rally can still end early** when one masher starts 24 bh away or more and flies after their own pass: 7 to 10 in 100 stop before the fourth return.
 - **The price of the rule:** if the partner lets one send in four go by, 38 rallies in 100 end before the fourth return, where the masher used to save them all with a plain hit.
@@ -172,9 +172,59 @@ The page plays the ninth cut with the three things the tenth (74c352658) added: 
 
 **The lab's masher was wrong, and Game Design used it.** It aimed dead at the partner whenever the two were close, which no press does, and with the partner right below, that aim became an accidental slam. So two figures on the co-op page don't stand: "none stumble" with the stick held, and "28 rallies in 100 end before the fourth return" for two mashers. Pressing as a key presses, none of theirs end early. They stumble instead, as above. The older mashing tables in `lab-7.txt` and `lab-9.txt` have the same fault.
 
-**Not tried:** the right-stick strike that overrules it (one set of keys has none), and pushing the stick up or down as well as sideways, because up and down are different hits here. **The rule doesn't say** whether you can tackle, shoot or beam your own pass. In the toy you can. Your shot or beam leaves it your partner's; a tackle makes it yours.
+**Not tried:** pushing the stick up or down as well as sideways, because up and down are different hits here. The right-stick strike that overrules the rule is in the next section. You can tackle, shoot or beam your own pass, as Game Design has ruled since. Your shot or beam leaves it your partner's; a tackle makes it yours.
 
 `node prototype/rally-toy/lab.mjs page` prints the tables (`lab-page.txt`). `--page <file>` runs another copy of the page: the tenth cut's rows are the page at commit 6d46e538e.
+
+### The charged return: the thirteenth and fourteenth cuts
+
+Hold the right stick toward your partner for 12 ticks as the body comes, let go, and the return is a heavy. On the page that's one key, Charged hit. After you let go, the blow still takes its own time: 10 ticks to wind up and at least 3 to fly. Open ground, any pass, 200 serves a cell (`lab-charged.txt`).
+
+**It pays what Game Design hoped.** Speed after each return, players 12 bh apart:
+
+| Both players | 1st | 2nd | 3rd | 4th | 5th | 6th |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| charge it | 1,667 | 2,304 | **2,500** | 2,500 | 2,500 | 2,500 |
+| tap mediums, timed | 1,362 | 1,818 | 2,023 | 2,193 | 2,274 | 2,330 |
+| mash mediums | 1,494 | 1,886 | 2,043 | 2,215 | 2,232 | 2,350 |
+
+At 24 bh it's the same shape: 1,482, 2,141, 2,500. If only one of the two charges, the pair reaches the cap on the fourth return.
+
+**A player gets one off every time, if they wait for the full hold.** That's 100 in 100 from 8 to 32 bh, for quick, middling and slow hands (12, 20 and 36 ticks).
+- **Starting the hold early costs nothing.** The returns come as fast as with taps, about 38 ticks apart at 12 bh.
+- **Starting it when you see your partner's hit costs 7 to 15 ticks a return.** The body has gone further by the time you reach it.
+- **Letting go too soon still sends it,** as a medium. Players who start on sight and let go as the body arrives nearly always get that at 16 bh or less, and 17 to 39 heavies in 100 from further out.
+
+**It rewards planning, not timing.** Letting go the moment the hold is full works as well as waiting for the body, because the lunge flies out to meet it. What pays is having started the hold. Game Design is content with that until QA has measured it in a real wave, and the hold stays at 12 ticks.
+
+**So two people can do it without looking.** They hold for 14 ticks and let go for 4, over and over. They reach the cap by the third return too, with no stumbles. A slower rhythm does worse: holding 13 ticks of every 36, they stumble in 20 to 37 rallies in 100 at 8 to 16 bh, and 4 to 6 from further out. In the game it costs energy, and a strike at nothing is a swing. The toy has neither, so **those two would have to be what makes experts beat mashers.** We haven't measured whether they do. QA will, in a real wave (`co-op-setups.md` §10).
+
+**The rule about your own pass had a hole, and Game Design has closed it.** In the thirteenth cut, a right-stick strike pointed at your own pass could hit it. But your pass is flying at your partner, so every strike aimed at your partner was pointed at it, and one player working the right stick without looking spoiled a good partner's rally again. **Now a strike pointed at your partner, within 45 degrees, never hits a body that's already theirs.** Pointed anywhere else, it still can. Stumbles in 100 rallies:
+
+| Body heights apart | 8 | 12 | 16 | 24 | 32 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| **One holds and lets go blindly, one charges it properly:** thirteenth cut | 54 | 57 | 50 | 6 | 1 |
+| the rule now | 0 | 0 | 0 | 0 | 1 |
+| **One flicks the stick, one taps mediums, timed:** thirteenth cut | 23 | 37 | 56 | 8 | 5 |
+| the rule now | 0 | 0 | 0 | 1 | 1 |
+
+At the slower rhythm, one blind player beside a good one stumbles in 0 to 3 in 100. The page plays the rule now. `takeBack: true` is the thirteenth cut, for the lab. On the page a charged hit only goes toward your partner, so striking your own pass up, down or away is **not tried here**.
+
+**A pack blow in the middle delays the return; it doesn't lose it.** It lands on whoever is due to hit, 6 to 30 ticks after their partner's return:
+- **They hold again for the full 12:** still a heavy, 100 in 100, but 23 to 34 ticks late.
+- **They take what they have when the body arrives:** a medium, 14 to 20 ticks late, the same as someone who only taps.
+
+**Blow after blow is what ends a rally.** Rallies in 100 that stop before the fourth return, 16 bh apart, by how often a blow lands on each player:
+
+| | never | every 4 s | every 2 s | every second |
+| :--- | ---: | ---: | ---: | ---: |
+| tap mediums | 0 | 1 | 10 | 35 |
+| charge it | 0 | 14 | 33 | 64 |
+| charge it, and take a medium when late | 0 | 7 | 19 | 46 |
+
+So it does take a cleared space or a partner covering you, as the co-op page says. With a blow every 2 seconds the rallies that last still reach the cap, on the third return, or the fourth for those who take a medium when late.
+
+**What the lab's pack is.** The blows fall at random and always land. They spoil a hold or a swing and stun nobody, as in the game's code, and the player starts again after 20 ticks. A real pack winds up first, so people will dodge some. How often a blow lands on a player in a real wave isn't known here.
 
 ### For Game Design to look at
 
