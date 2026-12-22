@@ -12,9 +12,11 @@ const readme = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
 const blk = (id) => (html.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>')) || [])[1];
 if (!blk('planet') || !blk('ground')) { console.log('FAIL the page lacks its planet or ground block'); process.exit(1); }
 const PT = new Function(blk('planet') + '\nreturn PT;')(), PG = new Function(blk('ground') + '\nreturn PG;')();
+// every script on the page must at least be read by the browser: a slip in the page's own script would leave a dead page that the sums below never notice
+let parseFails = 0; for (const m of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)) { try { new Function(m[1]); } catch (e) { parseFails++; console.log('FAIL a script on the page does not parse: ' + e.message); } }
 const R = PG.RULES, BH = R.bh;
 
-let fails = 0, rows = 0;
+let fails = parseFails, rows = 1;
 function ok(cond, what) { rows++; if (!cond) { fails++; if (fails < 40) console.log('FAIL ' + what); } }
 const rnd = (a, b, c) => PG.h01(a, b, c);
 
@@ -54,7 +56,8 @@ const sands = []; for (let s = 1; s <= 10; s++) sands.push(PG.place({ seed: s * 
 const ices = []; for (let s = 1; s <= 12; s++) ices.push(PG.place({ seed: s * 15485863, kind: 'ice', sea: s % 3 !== 0, shelf: s % 3 === 1, slope: 0, rugged: 0.5 }));
 const soils = []; for (let s = 1; s <= 12; s++) soils.push(PG.place({ seed: s * 32452843, kind: 'soil', cold: s % 2 ? 0.9 : 0.1, wet: s % 4 < 2 ? 0.8 : 0.1, slope: (rnd(s, 3, 1) - 0.5) * 0.06, rugged: 0.5 + rnd(s, 3, 2) * 0.5 }));
 const streets = []; for (let s = 1; s <= 8; s++) streets.push(PG.place({ seed: s * 86028121, kind: 'street', slope: (rnd(s, 5, 1) - 0.5) * 0.02, rugged: 1 }));
-const all = places.concat(sands, ices, soils, streets);
+const rivers = []; for (let s = 1; s <= 8; s++) rivers.push(PG.place({ seed: s * 67867967, kind: 'soil', river: true, cold: s % 4 === 0 ? 0.9 : 0.1, wet: 0.9, slope: (rnd(s, 6, 1) - 0.5) * 0.02, rugged: 0.5 }));
+const all = places.concat(sands, ices, soils, streets, rivers);
 const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ x: 900 + rnd(s, i, 3) * 7200, b: Math.floor(rnd(s, i, 4) * R.blows.length) }); return L; };
 
 // Orb's rules: a fresh crater has a raised rim (29 September); an old crater is the new base level, so a blow inside one raises no rim (18 December).
@@ -184,6 +187,25 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(K.asphalt < K.crust && K.main.deep - K.main.r > K.crust && K.main.deep + K.main.r < K.crust + K.fill && K.gas.deep + K.gas.r < K.crust + K.fill + 40, 'the layers of the street are out of order');
 }
 
+// Test 3, a river: water only in its channel until a blow opens a way; a hole apart from it does not take its water; cut through, the hole fills to the river's level;
+// no wall of water anywhere; frozen, it stays in its channel
+{
+  let still = 0, apart = 0, joined = 0, wall = 0, frozenOut = 0, warm = 0, cold = 0;
+  rivers.forEach((P) => {
+    const n = P.h0.length, RL = P.riv.L, xr = P.riv.x, S0 = PG.build(P, [], 0); let out0 = 0; for (let i = 0; i < n; i++) if (S0.flood[i] && (i < P.riv.i0 || i > P.riv.i1)) out0++; if (!out0 && S0.flood[Math.round(xr / R.cell - 0.5)]) still++;
+    const far = xr + (xr < P.W / 2 ? 1 : -1) * 1500, A = PG.build(P, [{ x: far, b: 2 }], 1), ia = Math.round(far / R.cell - 0.5);
+    const B = PG.build(P, [{ x: far, b: 2 }, { x: (far + xr) / 2, b: 4 }, { x: xr + (far > xr ? 200 : -200), b: 3 }], 1);
+    if (P.frozen) { cold++; let o = 0; for (let i = 0; i < n; i++) if (B.flood[i] && (i < P.riv.i0 || i > P.riv.i1)) o++; if (o) frozenOut++; }
+    else { warm++; if (!A.flood[ia] && A.top[ia] < RL) apart++; if (B.flood[ia] && B.pond[ia] === RL) joined++; }
+    for (const S of [A, B]) for (let i = 1; i < n; i++) if (S.flood[i] !== S.flood[i - 1]) { const dry = S.flood[i] ? i - 1 : i; if (!P.frozen && S.top[dry] < RL - 1e-9) wall++; }
+  });
+  ok(still === rivers.length, 'an unhit river does not lie in its own channel (' + still + ' of ' + rivers.length + ')');
+  ok(apart === warm, 'a hole apart from the river took its water with ground standing between them (' + apart + ' of ' + warm + ')');
+  ok(joined === warm, "a hole cut through to the river did not fill to the river's level (" + joined + ' of ' + warm + ')');
+  ok(wall === 0, 'river water stands against air: a wall of water (' + wall + ' places)');
+  ok(cold > 0 && frozenOut === 0, 'a frozen river ran out of its channel (' + frozenOut + ' of ' + cold + ')');
+}
+
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
 {
   let moved = 0, marks = 0, ridges = 0, notched = 0;
@@ -216,7 +238,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   });
   ok(holes > 200 && level === 0, 'a hole through sea ice does not open on the sea all the way down (' + holes + ' columns through, ' + level + ' wrong)');
   console.log('sea ice: ' + holes + ' columns broken through to open water; ' + dry + ' columns are pits below the water line that are not through, and stay dry');
-  console.log('note: test 3 (water) is built only under sea ice; rivers, lakes and coasts are not');
+  console.log('note: test 3 (water): the sea under sea ice, groundwater in wet soil, a broken main, and a river that floods a hole. Lakes, coasts and a river leaving its bed are not built');
 }
 
 // Test 4. It holds at every scale and tier: a stronger blow never leaves less of a hole, and nearness is only a way of looking

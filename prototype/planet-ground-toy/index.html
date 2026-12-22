@@ -837,6 +837,7 @@ var PG = (function () {
     slab: { grid: [170, 66], reach: 2.6, share: 0.62, thick: 0.36, clear: 0.92 },   // loose slabs thrown out of a crater (Research's numbers, thinner)
     joint: { spacing: 1.7, min: 34, jitter: 0.6, reach: 2.1 },                    // hard beds are cut into blocks 1.7 times as long as the bed is thick; a blow opens joints out to 2.1 radii (Research's numbers)
     rimShape: { from: 0.82, to: 1.4, fade: 6 },      // the rim rises from 0.82 of the radius to its crest at the lip and is gone by 1.4; it fades where another blow has cut more than a few units
+    river: { below: 14, half: 95, deep: 34, valley: 70, valleyLen: 1700, off: 1400 },      // a river crossing the strip (Research's numbers): its water lies 14 under the bank, it is 190 wide and 34 deep, in a shallow valley
     leaf: { step: 10, wander: 140 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
     scorchFrom: 3,      // tiers 3 and 4 scorch the middle of their craters
     fold: { dip: 0.05, amp: [26, 8], len: [3100, 900] }                          // how the beds tilt and bend along the strip
@@ -858,6 +859,13 @@ var PG = (function () {
       P.h0[i] = slope * (x - W / 2) + rug * (K.hills[0] * (noise1(x / 2600, seed + 1) - 0.5) * 2 + K.hills[1] * (noise1(x / 800, seed + 2) - 0.5) * 2 + K.hills[2] * (noise1(x / 210, seed + 3) - 0.5) * 2);
       if (K.cover) P.cov[i] = K.cover[0] + (K.cover[1] - K.cover[0]) * noise1(x / (K.coverLen || 1900), seed + 21);      // how deep the loose cover lies over the rock here
       if (P.h0[i] < lo) lo = P.h0[i]; if (P.h0[i] > hi) hi = P.h0[i];
+    }
+    if (def.river && K.skin) {      // a river crosses this spot: a shallow valley with the channel at its lowest point. The water's level belongs to the place
+      var RV = RULES.river, xr = W / 2 + (h01(seed, 41, 1) - 0.5) * 2 * RV.off, d, ch;
+      lo = 1e9; hi = -1e9;
+      for (i = 0; i < n; i++) { x = (i + 0.5) * RULES.cell; d = Math.abs(x - xr); ch = d / (RV.half * 1.25); P.h0[i] -= RV.valley * Math.max(0, 1 - d / RV.valleyLen) * Math.max(0, 1 - d / RV.valleyLen) + (ch < 1 ? RV.deep * (1 - ch * ch * ch * ch) : 0); if (P.h0[i] < lo) lo = P.h0[i]; if (P.h0[i] > hi) hi = P.h0[i]; }
+      var il = clamp(Math.round((xr - RV.half * 1.25) / RULES.cell - 0.5), 0, n - 1), ir = clamp(Math.round((xr + RV.half * 1.25) / RULES.cell - 0.5), 0, n - 1);
+      P.riv = { x: xr, L: Math.min(P.h0[il], P.h0[ir]) - RV.below, i0: il, i1: ir };
     }
     P.lo = lo; P.hi = hi;
     if (K.skin) { P.soil = true; P.frozen = (def.cold || 0) >= K.coldFrom; P.wet = (def.wet || 0) >= K.wetFrom; }
@@ -927,7 +935,7 @@ var PG = (function () {
   }
 
   // ----- the ground. Nothing is kept but the list of blows. A blow is only a smooth depth; the ground decides what that does.
-  function fresh(P, shape) { return { P: P, shape: shape || 0, log: [], sorted: [], h: Float64Array.from(P.h0), rim: new Float64Array(P.h0.length), top: Float64Array.from(P.h0), stale: false, pieces: [], piece: 0 }; }
+  function fresh(P, shape) { return { P: P, shape: shape || 0, log: [], sorted: [], h: Float64Array.from(P.h0), rim: new Float64Array(P.h0.length), top: Float64Array.from(P.h0), stale: true, pieces: [], piece: 0 }; }      // stale from the start, so a river's water is worked out before the first blow
   function bowl(P, b, x) { var u = Math.abs(x - b.x) / b.R; return u >= 1 || !b.D ? 0 : b.D * (1 - Math.pow(u, 2 * P.K.steep)); }
   // the whole cut at x: every blow's depth added together, in an order that does not depend on when each blow came
   function cutAt(S, x) { var c = 0, i, L = S.sorted; for (i = 0; i < L.length; i++) c += bowl(S.P, L[i], x); return c; }
@@ -967,6 +975,7 @@ var PG = (function () {
       for (i = n - 2; i >= 0; i--) if (e[i + 1] + step < e[i]) e[i] = e[i + 1] + step;
       for (i = 0; i < n; i++) { var rockTop = P.h0[i] - P.cov[i]; if (e[i] < S.h[i] && S.h[i] > rockTop) S.h[i] = Math.max(e[i], rockTop); }
     }
+    S.pond = null; S.flood = null;
     if (P.soil && P.wet) {      // water in the holes (Research's rule): up to the water table, or the lowest point of the hole's own lip, whichever is lower. Holes that run into each other share the lowest level.
       var L = S.sorted, lv = [], a, b2, ch = true, K = P.K; S.pond = new Float64Array(n).fill(-1e9);
       for (a = 0; a < L.length; a++) lv.push(L[a].D ? Math.min(surface0(P, L[a].x) - K.table, Math.min(surface0(P, L[a].x - L[a].R * K.widen), surface0(P, L[a].x + L[a].R * K.widen)) - K.lip) : -1e9);
@@ -999,6 +1008,13 @@ var PG = (function () {
       }
     }
     for (i = 0; i < n; i++) S.top[i] = S.h[i] + S.rim[i];
+    if (P.riv) {      // the river: its water stands at its own level in its channel, and runs into any hole that a blow has opened into it. Frozen, it is ice and stays where it is
+      var RL = P.riv.L, fl = new Uint8Array(n); if (!S.pond) S.pond = new Float64Array(n).fill(-1e9);
+      for (i = P.riv.i0; i <= P.riv.i1; i++) if (S.top[i] < RL) fl[i] = 1;
+      if (!P.frozen) { for (i = 1; i < n; i++) if (fl[i - 1] && S.top[i] < RL) fl[i] = 1; for (i = n - 2; i >= 0; i--) if (fl[i + 1] && S.top[i] < RL) fl[i] = 1; }
+      for (i = 0; i < n; i++) if (fl[i] && RL > S.pond[i]) S.pond[i] = RL;
+      S.flood = fl;
+    }
     S.stale = false;
   }
   // the ground for the picture: an upright face stays upright, and is not drawn as a slope between two columns
@@ -1155,12 +1171,15 @@ var PG = (function () {
     else if (k === KI.wetland || P.river[i]) kind = 'wet';
     else kind = 'soil';
     if (P.urban[i] && land && k !== KI.ice) { kind = 'street'; why = 'A street in a ' + (P.urban[i] === 3 ? 'megacity' : P.urban[i] === 2 ? 'city' : 'town') + ', seen along its length. Buildings, kerbs and lamp posts are not built yet.'; }
-    var marsh = kind === 'wet'; if (marsh) { kind = 'soil'; why = 'Wet ground by a river or in a marsh is not built yet, so this spot is shown as ordinary wet soil.'; }
+    var marsh = kind === 'wet'; if (marsh) kind = 'soil';
+    // the planet marks very few rivers of its own at this size, so a river also crosses marshes and some wet, low ground
+    var riverHere = kind === 'soil' && (marsh || (P.moist[i] >= 0.6 && P.elev[i] < 0.1 && PG.hash3(P.seed, i, 733) % 6 === 0));
+    if (riverHere) why = 'A river crosses this spot. Open a hole into it and the water runs in.' + (P.river[i] ? '' : ' The planet marks very few rivers of its own, so this toy puts one on some wet, low ground.');
     else if (kind === 'soil' && (k === KI.forest || k === KI.jungle || k === KI.taiga)) why = 'Trees are not built yet, so this is the ground under them.';
     if (!BUILT[kind]) { why = 'This kind of ground is not built yet, so this spot is shown as bare rock.'; }
     var y = Math.floor(i / P.W), x = i - y * P.W, e = P.elev, xe = y * P.W + (x + 1) % P.W, xw = y * P.W + (x + P.W - 1) % P.W;
     var lat = (0.5 - (y + 0.5) / P.H) * 180, lon = ((x + 0.5) / P.W - 0.5) * 360;
-    return { ok: true, why: why, asked: kind, def: { seed: PG.hash3(P.seed, i, 4099) | 0, kind: BUILT[kind] ? kind : 'rock', sea: kind === 'ice' && !land, shelf: kind === 'ice' && !land && k === KI.ice, cold: Math.max(0, Math.min(1, 1 - P.temp[i] / 0.6)), wet: marsh ? 1 : P.moist[i], slope: Math.max(-0.1, Math.min(0.1, (e[xe] - e[xw]) * 1.2)) * (kind === 'street' ? 0.3 : 1), rugged: kind === 'street' ? 1 : k === KI.mountains || k === KI.snow ? 1.6 : k === KI.highland ? 1 : 0.5 },
+    return { ok: true, why: why, asked: kind, def: { seed: PG.hash3(P.seed, i, 4099) | 0, kind: BUILT[kind] ? kind : 'rock', sea: kind === 'ice' && !land, shelf: kind === 'ice' && !land && k === KI.ice, cold: Math.max(0, Math.min(1, 1 - P.temp[i] / 0.6)), wet: riverHere ? 1 : P.moist[i], river: riverHere, slope: Math.max(-0.1, Math.min(0.1, (e[xe] - e[xw]) * 1.2)) * (kind === 'street' ? 0.3 : 1), rugged: kind === 'street' ? 1 : k === KI.mountains || k === KI.snow ? 1.6 : k === KI.highland ? 1 : 0.5 },
              name: PT.KNAMES[k] + ', ' + Math.abs(lat).toFixed(0) + (lat >= 0 ? ' north' : ' south') + ', ' + Math.abs(lon).toFixed(0) + (lon >= 0 ? ' east' : ' west') };
   }
   function spotKey() { return U.seed + ':' + PT.code(U.seed, U.picks) + ':' + U.at; }
@@ -1224,7 +1243,7 @@ var PG = (function () {
     }
     ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#c6deee'; ctx.fillRect(6, 8, 560, 50); ctx.fillStyle = '#15171a';      // a plain plate behind the two lines, so they read over dark ground
-    ctx.fillText(here ? here.name + ': ' + P.K.name + (P.K.sheet ? (P.sea ? ', floating on the sea' : ', lying on rock') : '') + (P.soil && !P.street ? (P.frozen ? ', frozen hard' : ', thawed') + (P.wet ? ', wet' : ', dry') : '') : '', 14, 22);
+    ctx.fillText(here ? here.name + ': ' + P.K.name + (P.K.sheet ? (P.sea ? ', floating on the sea' : ', lying on rock') : '') + (P.soil && !P.street ? (P.frozen ? ', frozen hard' : ', thawed') + (P.wet ? ', wet' : ', dry') + (P.riv ? (P.frozen ? ', with a frozen river' : ', with a river') : '') : '') : '', 14, 22);
     ctx.fillText(S.log.length + (S.log.length === 1 ? ' blow' : ' blows') + ' here. The yellow bracket is how wide the next crater would be.', 14, 44);
   }
   function draw() { if (U.mode === 'globe') drawGlobe(); else drawGround(); }
@@ -1272,11 +1291,11 @@ var PG = (function () {
     say(A.name + ': the same spot and the same ' + was.log.length + (was.log.length === 1 ? ' blow' : ' blows') + '. Here it is ' + S.P.K.name + (S.P.soil && !S.P.street ? (S.P.frozen ? ', frozen hard' : ', thawed') : '') + '. The beds of rock underneath are the same ones.');
   }
   // straight to a kind of ground: the next spot of it on this planet, turned to face you
-  var GOTO = [{ name: 'Bare rock', kind: 'rock' }, { name: 'Sand', kind: 'sand' }, { name: 'Soil', kind: 'soil' }, { name: 'Ice on land', kind: 'ice', sea: false }, { name: 'Sea ice', kind: 'ice', sea: true }, { name: 'A street', kind: 'street' }], gone = {};
+  var GOTO = [{ name: 'Bare rock', kind: 'rock' }, { name: 'Sand', kind: 'sand' }, { name: 'Soil', kind: 'soil' }, { name: 'Ice on land', kind: 'ice', sea: false }, { name: 'Sea ice', kind: 'ice', sea: true }, { name: 'A street', kind: 'street' }, { name: 'A river', kind: 'soil', river: true }], gone = {};
   function goTo(n) {
     var G = GOTO[n], P = U.P, N = P.kind.length, key = U.seed + ':' + PT.code(U.seed, U.picks) + ':' + n, from = gone[key] === undefined ? (PG.hash3(U.seed, n, 7) % N) : gone[key], j, i, g, found = -1;
-    for (j = 1; j <= N; j += 1) { i = (from + j * 7919) % N; if (P.kind[i] === PT.KIND.sea || P.kind[i] === PT.KIND.lake) continue; g = groundOf(P, i); if (g.ok && g.def.kind === G.kind && (G.sea === undefined || !!g.def.sea === G.sea) && (G.kind !== 'soil' || g.asked === 'soil')) { found = i; break; } }
-    if (found < 0) { say('This planet has no ' + G.name.toLowerCase() + ' to stand on. Roll another planet, or change its settings.'); return; }
+    for (j = 1; j <= N; j += 1) { i = (from + j * 7919) % N; if (P.kind[i] === PT.KIND.sea || P.kind[i] === PT.KIND.lake) continue; g = groundOf(P, i); if (g.ok && g.def.kind === G.kind && (G.sea === undefined || !!g.def.sea === G.sea) && (G.kind !== 'soil' || g.asked === 'soil') && !!g.def.river === !!G.river) { found = i; break; } }
+    if (found < 0) { say('This planet has no ' + G.name.toLowerCase().replace(/^a /, '') + ' to stand on. Roll another planet, or change its settings.'); return; }
     gone[key] = found; U.at = found;
     var best = 1e9, by = U.yaw, bp = U.pitch, a, b, q; for (a = 0; a < 24; a++) for (b = -2; b <= 2; b++) { q = PT.spot(P, found, GS, a * 0.2618, b * 0.55); if (q) { var d = Math.abs(q[0] - GS / 2) + Math.abs(q[1] - GS / 2); if (d < best) { best = d; by = a * 0.2618; bp = b * 0.55; } } }
     U.yaw = by; U.pitch = bp; drop();
@@ -1339,10 +1358,11 @@ var PG = (function () {
 
   var G = PG.RULES;
   [ 'The planet is the planet toy\'s own: the same seed and settings give the same planet here and there.',
-    'A spot\'s ground is made from what the planet says there: its kind of ground, how the land tilts, how rough it is. Built so far: bare rock, sand, ice, ordinary soil and a street. Trees, wet ground by a river and buildings are not, and the page says so where it matters.',
+    'A spot\'s ground is made from what the planet says there: its kind of ground, how the land tilts, how rough it is. Built so far: bare rock, sand, ice, ordinary soil and a street. Trees, marshes and buildings are not, and the page says so where it matters.',
     'A street is a road seen along its length (Research\'s layers, in a simpler rule for a side view). Its crust, asphalt on a base, is cut into plates that belong to the road. A plate stands, tips toward the hole, or goes whole. Under it lie fill with a water main and a thinner gas pipe, then clay that stands in small steps, then the same bedded rock. A shallow hole lays the main bare; a hole past its underside snaps it and holds a little water. A stomp cracks the road.',
     'Ordinary soil lies over the same bedded rock, and the planet says whether it is frozen (Research\'s rule). Thawed, the hole in the soil is ' + G.kinds.soil.widen + ' times as wide as the blow and comes down in two or three steps, each keeping its turf. Frozen, the soil breaks in whole plates about two fighters long: a plate stands, tips toward the hole, or goes clean down to the rock. The rock below sees only what is left of the blow once it is through the soil.',
     'A deep hole in wet soil holds water, up to the water table or the lowest point of the hole\'s own lip, whichever is lower. Holes that run into each other share one level. In frozen ground the water is ice.',
+    'A river crosses some spots, in a shallow valley (Research\'s sizes). The planet marks very few rivers of its own, so this toy puts one on marshes and on some wet, low ground. Its water stands at its own level. A hole beside it stays dry while ground or a rim stands between them, above the river\'s level. Cut through, and the river runs in and fills the hole to its own level. Frozen, the river is ice and stays where it is. A river leaving its bed for a new course is not built: that needs the view from above.',
     'The same spot in another age: the same seed, with the planet\'s temperature and polar ice at one end or the other. The spot keeps its beds of rock and its blows. What lies on the rock changes, and so does the break.',
     'Ice is a sheet in flat beds, every bed hard, cut into plates much longer than they are thick. It cracks further out than rock. On land it lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole.',
     'Sand is loose sand lying over bedded rock. A crater in it is wider and shallower than in rock, by the ground toy\'s shares. Sand next to a cut cannot stand steeper than about ' + Math.round(Math.atan(G.kinds.sand.repose) * 57.3) + ' degrees: where a cut would leave it steeper, it slumps, so blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, and that breaks as rock does.',
@@ -1378,6 +1398,7 @@ var PG = (function () {
     age: function (a) { setAge(a); draw(); },
     go: function (n) { goTo(n); draw(); return U.at; },
     at: function (i) { U.at = i; showWhere(); },
+    river: function () { return S && S.P.riv ? S.P.riv.x : -1; },
     seed: function (n) { U.seed = n; document.getElementById('iSeed').value = n; remake(); },
     view: function (cx, zoom) { U.cx = cx; U.zoom = zoom; U.zc = PG.surface(S, cx) - 40; U.mx = W / 2; draw(); },
     up: function () { up(); draw(); },
