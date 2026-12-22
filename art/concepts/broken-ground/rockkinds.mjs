@@ -64,7 +64,7 @@ const PAT = {
 // hole shapes: the same size for all eight; the steps in the wall are part of each tell
 export const SHAPE = {
   sea: { rough: 0.1, sides: 30 }, lava: { rough: 0.3, sides: 26, ledges: [100] }, rift: { rough: 0.24, sides: 22 }, folded: { rough: 0.22, sides: 20 },
-  worn: { rough: 0.26, sides: 24 }, old: { rough: 0.16, sides: 13 }, bed: { rough: 0.12, sides: 26, ledges: [45, 90, 135, 180] }, river: { rough: 0.2, sides: 20, ledges: [84, 160] },
+  worn: { rough: 0.26, sides: 24 }, old: { rough: 0.16, sides: 13 }, bed: { rough: 0.12, sides: 26, ledges: [45, 90, 135, 180] }, river: { rough: 0.3, sides: 28, ledges: [84, 160], ragged: true },
 };
 export const pattern = (kind, x, y) => PAT[kind.short](kind, x, y);
 // loose pieces: boxes { x, z, w, d, h, rot, seed } round the rim and on the floor

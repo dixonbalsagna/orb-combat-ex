@@ -235,10 +235,17 @@ function render(world, { W, H, tall, cx: ex, feet, face }) {
       prev = g.y; prevG = g;
     }
     if (crest && K.crest) for (let p = top; p < Math.min(h, top + 7 * S); p++) put(X, p, p < top + 2 * S ? G.mix(K.crest, G.RULES.litTo, 0.25) : K.crest);
+    let dip = g0.y;
+    if (world.smooth && g0.y < -6) { let sum = 0; for (let k = -24; k <= 24; k++) sum += Math.min(0, world.h(lx + k * 7, 0).y); dip = sum / 49; }
     // in front of the line: nothing stands above the sight line to the line's own ground; each point keeps its own colour
-    const level = world.solid ? Math.round(cy - f * (0 - ey) / D) : lineY;   // solid: a raised line is a mound down to the old level, and the near ground is laid out from that level
+    const old = Math.round(cy - f * (0 - ey) / D);
+    // solid: a raised line is a mound down to the old level. smooth: the near ground is laid out from the old level, so the steps behind don't cut it into blocks
+    const level = world.solid || world.smooth ? old : lineY;
+    // smooth: the cut's lower edge is one broken line taken from the smoothed depth, not a copy of the steps above it
+    const chip = (k, v) => { const q = lx / k, i = Math.floor(q), w = q - i; return G.hash(i, v, 131) * (1 - w) + G.hash(i + 1, v, 131) * w - 0.5; };
+    const foot = world.smooth ? old + f * (-dip * 1.75) * (1 + 0.2 * chip(95, 1) + 0.09 * chip(31, 2)) / D : lineY + f * (-dip * 0.75) / D;
     for (let Y = Math.max(0, lineY); Y < h; Y++) {
-      if ((face === 'cut' || (face === 'band' && Y - lineY < f * (-g0.y * 0.75) / D)) && (g0.y < -6 || g0.kind === 'heap' || g0.kind === 'box' || g0.kind === 'floe')) {   // the fix: the near side painted as the cut face, beds level by height
+      if ((face === 'cut' || (face === 'band' && Y < foot)) && (g0.y < -6 || g0.kind === 'heap' || g0.kind === 'box' || g0.kind === 'floe')) {   // the fix: the near side painted as the cut face, beds level by height
         const y = ey - (Y + 0.5 - cy) * D / f;
         let c = y > 0 ? K.rim.tone || bed(K, 1) : bed(K, -y);
         if (g0.kind === 'rubble' || g0.kind === 'box') c = y > g0.y - 22 ? world.colour({ x: lx, z: 0, y, g: g0, face: true }) : c;
@@ -246,7 +253,7 @@ function render(world, { W, H, tall, cx: ex, feet, face }) {
         put(X, Y, G.floorL(Y - lineY < 6 ? G.mix(c, G.RULES.litTo, 0.5) : G.mix(c, G.RULES.shadeTo, y > world.floor - 40 ? (K.deep || DEEP)[0] : y > world.floor - 170 ? (K.deep || DEEP)[1] : (K.deep || DEEP)[2]), G.RULES.minDugL));
         continue;
       }
-      if (world.solid && g0.y > 0 && Y < level) { put(X, Y, world.cut(ey - (Y + 0.5 - cy) * D / f, g0, lx)); continue; }
+      if ((world.solid || world.smooth) && g0.y > 0 && Y < level) { put(X, Y, world.cut(ey - (Y + 0.5 - cy) * D / f, g0, lx)); continue; }
       const k = (Y + 0.5 - level) / (f * DROP), z = D * k / (1 + k), t = z / D, x = ex + (lx - ex) * (1 - t), g = world.h(x, -z);
       put(X, Y, world.colour({ x, z: -z, y: g.y, g, face: false }));
     }
@@ -441,14 +448,30 @@ function kindWorld(kind, C) {   // C: what lies over the rock (soil, plants, sno
     flat: kind.short === 'old' && !C ? (x, z) => { const h = G.hash(Math.floor(x / 11), Math.floor(z / 11), 14); return h < 0.03 ? G.mix(kind.base, kind.dark, 0.5) : h > 0.97 ? kind.light : top(x, z); } : top,
     wall(x, y, q, face) {
       const t = tone(x, y), turn = q.n[0] / Math.hypot(q.n[0], q.n[1]);
+      if (S.ragged && face) {   // shade that turns smoothly round the wall, and slanting clefts: no square facets
+        const side = -Math.cos(q.ang), cleft = q.ang * 6 + y / 260 + 0.7 * G.hash(Math.floor(y / 52), Math.floor(q.ang * 6), 94), c = cleft - Math.floor(cleft), open = G.hash(Math.floor(y / 70), Math.floor(cleft), 95) < 0.55;
+        return G.floorL(open && c < 0.055 ? G.mix(t, G.RULES.shadeTo, 0.26) : side < 0 ? G.mix(t, G.RULES.litTo, -side * 0.08) : G.mix(t, G.RULES.shadeTo, 0.06 + side * 0.12), G.RULES.minDugL);
+      }
       return G.floorL(!face ? G.mix(t, G.RULES.litTo, 0.16) : turn < -0.2 ? G.mix(t, G.RULES.litTo, 0.08) : turn > 0.2 ? G.mix(t, G.RULES.shadeTo, 0.26) : G.mix(t, G.RULES.shadeTo, 0.08), G.RULES.minDugL);
     },
   };
-  const h = hole({ x: 0, r: R, depth: D, sides: S.sides, rough: S.rough, seed: 5, rim: 0.55 * BH, floorU: 0.45, ledges: S.ledges, jags: [0.6, 0.7] });
+  // ragged: each step's edge wanders in and out and up and down, with fans of fallen rubble across it
+  const wander = (a, k, at) => { const q = a * at, i = Math.floor(q), w = q - i; return G.hash(i, k, 91) * (1 - w) + G.hash(i + 1, k, 91) * w - 0.5; };
+  const prof = S.ragged && ((q) => {
+    let d = 0;
+    for (let k = 0; k < S.ledges.length; k++) {
+      const at = 0.86 - 0.24 * k + wander(q.ang, k, 5) * 0.17 + wander(q.ang, k + 9, 14) * 0.05;
+      const in_ = Math.max(0, Math.min(1, (at + 0.05 - q.rho) / 0.05));   // a broken slope at each edge, not a riser
+      if (in_ > 0) d += (S.ledges[k] + wander(q.ang, k + 19, 8) * 26 + Math.max(0, at - q.rho) * 55 - d) * in_;
+    }
+    return q.rho < 0.45 ? D : Math.min(D, d);
+  });
+  const slumps = S.ragged ? [{ a: 0.95, w: 0.16, from: 80 }, { a: 2.2, w: 0.14, from: 50 }] : [];
+  const h = hole({ x: 0, r: R, depth: D, sides: S.sides, rough: S.rough, seed: 5, rim: 0.55 * BH, floorU: 0.45, ledges: S.ledges, jags: [0.6, 0.7], prof: prof || null, slumps });
   const slabs = kind.short === 'folded' ? plates({ R, n: 14, seed: 31, lift: 120, drop: 46, top: G.mix(kind.base, kind.light, 0.55), side: kind.dark, thick: 30 }) : [];
   const shape = kind.short === 'old' ? 'dome' : kind.short === 'lava' ? 'spike' : null;
   const w = craterWorld({ K, holes: [h], floorBlocks: shape ? [] : pieces(kind.short, R), slabs });
-  w.floor = -D; w.cut = (y, g0, lx) => tone(lx, y);
+  w.floor = -D; w.smooth = true; w.cut = (y, g0, lx) => tone(lx, y);
   if (!shape) return C ? covered(w, C, R) : w;
   const list = pieces(kind.short, R).map((b) => ({ ...b, sit: w.h(b.x, b.z).y }));
   const lumpy = { ...w,
@@ -556,12 +579,37 @@ if (!only || only.startsWith('rock')) {
 
 // ---------- the first milestone's still (docs/ep/week-plan-2026-12-22.md, "The throw"): a tier 3 skid on a folded range ----------
 // 39 long (docs/combat/the-throw.md), 6.8 wide and deep at the touch, 3.6 and shallow where the body stopped; he came from the left
-if (!only || only.startsWith('throw')) {
-  const rockK = KINDS.find((k) => k.short === 'folded');
-  const TURF = '#465a39', TURF2 = '#566c43', SOIL2 = '#4a3728', SOIL3 = '#62492f', CRACK = '#241d1c';
+const duskRock = (k) => ({ ...k, base: G.mix(k.base, '#3a3f66', 0.24), light: G.mix(k.light, '#3a3f66', 0.3), dark: G.mix(k.dark, '#2b3050', 0.2) });
+const THROWS = {
+  folded: { rock: KINDS.find((k) => k.short === 'folded'), blocks: false, TURF: '#465a39', TURF2: '#566c43', SOIL2: '#4a3728', SOIL3: '#62492f', CRACK: '#241d1c',
+    lit: '#6d8a48', heapTop: '#62793f', far: '#526844', blade: ['#788744', '#364b2d'], patch: ['#4f6540', '#3d5133'], fallen: ['#332a26', '#4f6340', '#6b78a6'], fleck: '#7380b0',
+    plants: ['#56733b', '#3f5c33', '#6a7f42'], grit: ['#97a3cc', '#7683b4', '#546199', '#9a7a50', '#7a5c3a'],
+    sky: { top: '#2b3458', horizon: '#a3879a', far1: '#625d80', far2: '#46465f' }, cover: (y) => y > -7 ? '#465a39' : y > -22 ? '#4a3728' : null },
+  snow: { rock: duskRock(KINDS.find((k) => k.short === 'old')), blocks: true, TURF: '#8793ae', TURF2: '#a9b4ca', SOIL2: '#4f4149', SOIL3: '#6c5a62', CRACK: '#3a3344',
+    lit: '#b4bfd4', heapTop: '#a9b4ca', far: '#95a1bb', blade: ['#a2adc4', '#6f7b98'], patch: ['#8f9bb6', '#7e8aa6'], fallen: ['#4f4149', '#a9b4ca', '#8d7280'], fleck: '#c3ccdd',
+    plants: ['#2f4046', '#27343c', '#45464a'], grit: ['#c3ccdd', '#a2adc4', '#a98e98', '#6c5a62', '#d6dcea'],
+    sky: { top: '#1e2645', horizon: '#776c8c', far1: '#4f5378', far2: '#383d5c' }, cover: (y) => y > -34 ? '#9aa6c0' : y > -48 ? '#6f7b98' : y > -62 ? '#4f4149' : null },
+};
+for (const [ground, P] of Object.entries(THROWS)) {
+  const prefix = ground === 'folded' ? 'throw' : 'throw-' + ground;
+  if (only && !only.startsWith('throw')) continue;
+  const rockK = P.rock;
+  const { TURF, TURF2, SOIL2, SOIL3, CRACK } = P;
   const light = (c, t) => G.mix(c, G.RULES.litTo, t), dim = (c, t) => G.floorL(G.mix(c, G.RULES.shadeTo, t), G.RULES.minDugL);
   const lerp = (a, b, t) => a + (b - a) * t, clamp = (v) => Math.max(0, Math.min(1, v));
-  const bedAt = (x, y) => y > -7 ? TURF : y > -22 ? SOIL2 : pattern(rockK, x, y);
+  const broken = (x, y) => {   // granite broken into unequal blocks, each its own shade, snow lodged in some seams
+    const gx = Math.floor(x / 120), gy = Math.floor(y / 80);
+    let a = 9e9, b = 9e9, id = 0, dy = 0;
+    for (let i = gx - 1; i <= gx + 1; i++) for (let j = gy - 1; j <= gy + 1; j++) {
+      const px = (i + 0.15 + 0.7 * G.hash(i, j, 111)) * 120, py = (j + 0.15 + 0.7 * G.hash(i, j, 112)) * 80, d = Math.abs(x - px) * 0.75 + Math.abs(y - py) * 1.1 + Math.abs(x - px + y - py) * 0.2;
+      if (d < a) { b = a; a = d; id = G.hash(i, j, 113); dy = y - py; } else if (d < b) b = d;
+    }
+    if (b - a < 7) return id < 0.3 && dy > 0 ? P.lit : rockK.dark;
+    const t = id < 0.25 ? G.mix(rockK.base, rockK.dark, 0.45) : id < 0.5 ? G.mix(rockK.base, rockK.dark, 0.18) : id < 0.8 ? rockK.base : G.mix(rockK.base, rockK.light, 0.45);
+    return dy > 24 && b - a > 20 ? G.mix(t, G.RULES.litTo, 0.14) : t;
+  };
+  const rockAt = (x, y) => P.blocks ? broken(x, y) : pattern(rockK, x, y);
+  const bedAt = (x, y) => P.cover(y + 8 * Math.sin(x / 47) + 5 * Math.sin(x / 19 + 2)) || rockAt(x, y);
   // wide bases and broken, jagged tops: heights as shares of the picture above the eye line
   const peaks = (sx, layer) => {
     const set = layer === 1 ? [[-0.42, 0.25, 0.3], [-0.17, 0.33, 0.34], [0.13, 0.22, 0.26], [0.37, 0.36, 0.36]] : [[-0.3, 0.14, 0.24], [0.0, 0.17, 0.3], [0.25, 0.12, 0.2], [0.5, 0.15, 0.22]];
@@ -570,40 +618,70 @@ if (!only || only.startsWith('throw')) {
     const n = (k, p) => { const q = sx * k + 50, i = Math.floor(q), w = q - i; return lerp(G.hash(i, p), G.hash(i + 1, p), w) - 0.5; };
     return v + (n(38, layer) * 0.05 + n(96, layer + 3) * 0.022) * clamp(v * 7);
   };
-  const sky = { top: '#2b3458', horizon: '#a3879a', far1: '#625d80', far2: '#46465f', peaks };
+  const sky = { ...P.sky, peaks };
   const throwWorld = (x1) => {
-    const x0 = x1 - 39 * BH, at = (x) => clamp((x - x0) / (x1 - x0));
-    const half = (t) => lerp(3.4, 1.8, t) * BH * (t < 0.03 ? 0.4 + 20 * t : 1);
-    const deep = (t) => (t < 0.03 ? t / 0.03 * 2.4 : t < 0.14 ? 2.4 : t < 0.26 ? lerp(2.4, 1.85, (t - 0.14) / 0.12) : lerp(1.85, 1.1, (t - 0.26) / 0.74)) * BH;
+    const x0 = x1 - 30 * BH, at = (x) => clamp((x - x0) / (x1 - x0));
+    const step = (a, b, v) => { const u = clamp((v - a) / (b - a)); return u * u * (3 - 2 * u); };
+    const half = (t) => {   // half widths, in body heights along the skid
+      const d = t * 30, main = lerp(2.55, 1.5, clamp(d / 26)), scoop = 1 + (1 - step(3.8, 6.4, d)) * step(0, 1.2, d);
+      return lerp(main * scoop, 0.75, step(25, 27, d)) * BH * clamp(0.3 + d);
+    };
+    const deep = (t) => { const d = t * 30; return lerp(lerp(1.6, 0.9, clamp(d / 26)), 0.3, step(25, 27, d)) * BH * clamp(d / 1.2) * clamp((30 - d) / 0.6 + 0.6); };
     const heapLen = 3.8 * BH, r = G.rng(71);
     // torn plates of the beds, big where he hit and smaller on the way, all rising the way he went
     const slabs = [];
-    for (let x = x0 + 150; x < x1 - 60;) { const t = at(x), big = lerp(1.6, 0.62, t) * (0.8 + 0.4 * r()); slabs.push({ x, z: half(t) * 1.08 + r() * 120, w: (210 + r() * 150) * big, d: 90 + r() * 70, tilt: 0.34 + r() * 0.42, bend: 6 + r() * 14, thick: (72 + r() * 34) * big, turf: r() < 0.6 }); x += (250 + r() * 130) * big; }
-    slabs.push({ x: x0 - 40, z: 200, w: 300, d: 140, tilt: -0.5, bend: 12, thick: 100, turf: true });
-    slabs.push({ x: x1 + 3.6 * BH, z: 170, w: 250, d: 130, tilt: 0.55, bend: 10, thick: 80, turf: true });
+    for (let x = x0 + 150; x < x1 - 60;) {
+      const t = at(x), big = lerp(1.4, 0.55, t) * (0.8 + 0.4 * r());
+      slabs.push(P.blocks ? { x, z: half(t) * 1.08 + r() * 130, w: (120 + r() * 120) * big, d: 110 + r() * 80, tilt: 0.1 + r() * 0.36, thick: (86 + r() * 46) * big, turf: true }
+        : { x, z: half(t) * 1.08 + r() * 120, w: (200 + r() * 140) * big, d: 90 + r() * 70, tilt: 0.3 + r() * 0.36, thick: (66 + r() * 28) * big, turf: r() < 0.6 });
+      x += (250 + r() * 130) * big;
+    }
+    // the scoop: the biggest plates, thrown out all round it, some back the way he came
+    slabs.push({ x: x0 - 40, z: 200, w: 300, d: 140, tilt: -0.5, thick: 100, turf: true });
+    for (const [at_, out_, w, tilt, thick] of [[0.6, 1.18, 260, -0.42, 92], [2.4, 1.24, 330, 0.3, 104], [4.6, 1.16, 250, 0.62, 86]]) slabs.push({ x: x0 + at_ * BH, z: half(at_ / 30) * out_, w, d: 150, tilt, thick, turf: tilt > 0 });
+    slabs.forEach((b, i) => { b.seed = 300 + i; b.k1 = -0.45 + r() * 0.4; b.k2 = 0.2 + r() * 0.45; b.s = [0.55 + r() * 0.3, 1 + r() * 0.4, 0.3 + r() * 0.5]; });
+    // the plate's line, in three straight pieces, and how far it is torn below that line at x
+    const lineAt = (b, x) => {
+      const h = b.w / 2, a = b.k1 * h, c = b.k2 * h, d = x - b.x, run = d < a ? (d - a) * b.s[0] : d < c ? (d - a) * b.s[1] : (c - a) * b.s[1] + (d - c) * b.s[2];
+      return b.y0 + b.tilt * (run + a);
+    };
+    const tear = (b, x) => {
+      const u = (x - b.x) / (b.w / 2), end = clamp((Math.abs(u) - 0.45) / 0.55), n = G.hash(Math.floor(x / 31), b.seed, 92), m = G.hash(Math.floor(x / 57), b.seed, 93);
+      const gap = Math.abs(u - b.k2) < 0.045 ? b.thick * 0.5 : Math.abs(u - b.k1) < 0.03 ? b.thick * 0.3 : 0;
+      return (n * 10 + end * end * b.thick * (0.25 + 1.0 * m * m + 0.25 * n) + gap) * (P.blocks ? 0.7 : 1);
+    };
     const heapY = (x, z) => {
-      const u = (x - (x1 - 0.6 * BH)) / (heapLen + 0.6 * BH), w = half(1) * 1.55, e = 1 - (z / w) ** 2;
+      const u = (x - (x1 - 0.6 * BH)) / (heapLen + 0.6 * BH), w = 2.4 * BH, e = 1 - (z / w) ** 2;
       if (u <= 0 || u >= 1 || e <= 0) return null;
       const env = u < 0.34 ? Math.sin(u / 0.34 * Math.PI / 2) : Math.cos((u - 0.34) / 0.66 * Math.PI / 2);
       // rucked up like a rug: three folds across the way he went
-      const fold = Math.abs(Math.sin(u * 3 * Math.PI + z * 0.004 + 0.4)), clod = (G.hash(Math.floor(x / 34), Math.floor(z / 40), 12) - 0.5) * 15;
-      return { y: env * Math.sqrt(e) * 1.6 * BH * (0.66 + 0.34 * fold) + clod * clamp(env * 3) - (1 - clamp(u * 5)) * deep(1), fold, u };
+      const fold = Math.abs(Math.sin(u * 3 * Math.PI + z * 0.004 + 0.4)), clod = (G.hash(Math.floor(x / (P.blocks ? 56 : 34)), Math.floor(z / 40), 12) - 0.5) * (P.blocks ? 26 : 9);
+      return { y: env * Math.sqrt(e) * 0.76 * BH * (P.blocks ? 0.84 + 0.1 * fold : 0.72 + 0.28 * fold) + clod * clamp(env * 3) - (1 - clamp(u * 5)) * deep(1), fold, u };
     };
     const trench = (x, z) => {
       const t = (x - x0) / (x1 - x0);
       if (t > 0 && x <= x1) {
-        const tt = clamp(t), seg = x / 110, i = Math.floor(seg), jag = 1 + (lerp(G.hash(i, z > 0 ? 1 : 2, 8), G.hash(i + 1, z > 0 ? 1 : 2, 8), seg - i) - 0.5) * 0.3;
+        const tt = clamp(t), seg = x / 110, i = Math.floor(seg), jag = 1 + (lerp(G.hash(i, z > 0 ? 1 : 2, 8), G.hash(i + 1, z > 0 ? 1 : 2, 8), seg - i) - 0.5) * 0.2;
         const rho = Math.abs(z) / (half(tt) * jag), d = deep(tt);
-        if (rho <= 0.6) return { y: -d, kind: 'floor' };
-        if (rho <= 1) return { y: -d * (G.hash(Math.floor(x / 170), 4) < 0.2 ? 0.25 : 0.48), kind: 'step' };
-        if (rho <= 1.4) { const q = (((x + (z > 0 ? 0 : 90)) / 170) % 1 + 1) % 1; return { y: (0.12 + 0.34 * q) * BH * lerp(1.3, 0.6, tt) * Math.min(1, (1.4 - rho) / 0.4 * 1.5) * Math.min(1, t * 14), kind: 'lip', q }; }
+        if (rho <= 0.28) return { y: -d, kind: 'floor' };
+        if (rho <= 1) return { y: -d * (1 - rho) / 0.72 + (G.hash(Math.floor(x / 90), Math.floor(z / 50), 4) - 0.5) * 14 * Math.min(1, (1 - rho) * 5), kind: 'side' };
+        if (rho <= 1.4) { const q = (((x + (z > 0 ? 0 : 90)) / 170) % 1 + 1) % 1; return { y: (0.12 + 0.34 * q) * BH * lerp(1.3, 0.6, tt) * (tt < 0.2 ? 1.7 - 3.5 * tt : 1) * Math.min(1, (1.4 - rho) / 0.4 * 1.5) * Math.min(1, t * 14), kind: 'lip', q }; }
       }
       return { y: 0, kind: 'ground' };
     };
     const plants = [];
-    for (let i = 0; i < 300; i++) { const big = i % 13 === 0, x = x0 - 400 + r() * (x1 - x0 + 2600), z = half(0) * 1.3 + r() * r() * 1600; plants.push({ x, z, w: big ? 56 + r() * 50 : 12 + r() * 10, h: big ? 26 + r() * 30 : 12 + r() * 20, big, tone: ['#56733b', '#3f5c33', '#6a7f42'][i % 3] }); }
+    for (let i = 0; i < 300; i++) { const big = i % 13 === 0, x = x0 - 400 + r() * (x1 - x0 + 2600), z = 3.4 * BH + r() * r() * 1600; plants.push({ x, z, w: big ? 56 + r() * 50 : 12 + r() * 10, h: big ? (P.blocks ? 70 + r() * 70 : 26 + r() * 30) : 12 + r() * 20, big, tone: P.plants[i % 3] }); }
+    const lumps = P.blocks ? Array.from({ length: 16 }, (_, i) => { const x = x0 + 300 + r() * (x1 - x0 + 100), t = at(x), w = (90 + r() * 110) * lerp(1.3, 0.7, t); return { x, z: half(t) * 1.3 + r() * r() * 420, w, h: w * (0.34 + r() * 0.22) }; }) : [];
     const solidY = (x, z) => { const t = trench(x, z), hp = heapY(x, z); return hp && hp.y > t.y ? { y: hp.y, kind: 'heap', fold: hp.fold, u: hp.u } : t; };
-    for (const b of slabs) b.y0 = Math.max(0, solidY(b.x, b.z).y) - 12 + b.tilt * b.w / 2;
+    const near = x1 - 6.9 * BH, low = 0.6 * BH;   // five body heights behind him, and all that is ahead
+    const seat = (b) => { b.y0 = Math.max(0, solidY(b.x, b.z).y) - 12 + b.tilt * b.w / 2 + (P.blocks ? b.thick * 0.6 : 0); };
+    for (const b of slabs) {
+      seat(b);
+      while (b.x + b.w / 2 > near && lineAt(b, b.x + b.w / 2) > low && b.w > 40) { b.tilt *= 0.86; b.thick *= 0.93; b.w *= 0.95; seat(b); }
+    }
+    for (const m of lumps) if (m.x + m.w / 2 > near) m.h = Math.min(m.h, low);
+    for (let i = lumps.length - 1; i >= 0; i--) if (lumps[i].x + lumps[i].w / 2 > x1) lumps.splice(i, 1);
+    for (const p of plants) if (p.x > near && p.x < x1 + 14 * BH) if (p.h > 0.42 * BH) { p.w *= 0.42 * BH / p.h; p.h = 0.42 * BH; }
     for (const p of plants) { const g = solidY(p.x, p.z); p.y = g.y; p.ok = g.kind === 'ground'; }
 
     // the near ground, which can only be painted: cracks off the trench, plates lying flat, clods and tufts
@@ -615,31 +693,45 @@ if (!only || only.startsWith('throw')) {
     const jagged = (v, slot) => { const i = Math.floor(v / 85), q = v / 85 - i; return lerp(G.hash(i, slot, 35), G.hash(i + 1, slot, 35), q) - 0.5; };
     const flat = (x, z) => {
       const t = at(x), az = Math.abs(z), edge = half(t) * 1.05, live = x > x0 - 100 && x < x1 + 450;
+      const past = x - (x1 + 2.6 * BH);
+      if (past > 0 && past < 6 * BH && z < 0) {
+        const fade = 1 - past / (6 * BH);
+        for (const [z0, run, slot, reach] of [[1.6, 1.5, 71, 6], [3.6, 2.6, 72, 4]]) {
+          if (past < reach * BH && Math.abs(az - (z0 * BH + run * past + 90 * jagged(x, slot))) < 34 * (1 - past / (reach * BH)) + 6) return CRACK;
+        }
+        const gx = Math.floor((x + Math.floor(az / 130) * 23) / 36), gz = Math.floor(az / 130), du = (x + gz * 23) / 36 - gx - 0.5, dv = az / 130 - gz - 0.5;
+        if (az < 2 * BH + past * 2.4 && G.hash(gx, gz, 73) < 0.34 * fade && Math.abs(du) * 1.3 + Math.abs(dv) < 0.55) return [rockK.base, rockK.dark, P.fallen[0], P.fleck][Math.floor(G.hash(gx, gz, 74) * 4)];
+      }
       if (z < 0) {
         if (live) {
           for (const q of quads) {
+            if (q.x + q.w > x1 - 4 * BH) continue;
             const dx = x - q.x, dz = z - q.z, c = Math.cos(q.rot), sn = Math.sin(q.rot), u = dx * c + dz * sn, v = -dx * sn + dz * c, m = Math.abs(u) / (q.w / 2) + Math.abs(v) / (q.d / 2) * 0.55;
-            if (Math.abs(u) < q.w / 2 && Math.abs(v) < q.d / 2 && m < 1.15) return m > 0.95 || v < -q.d / 2 + 22 ? '#332a26' : q.seed % 3 === 0 ? '#4f6340' : (((v + u * 0.25) % 66 + 66) % 66 < 13 ? '#6b78a6' : q.seed % 2 ? G.mix(rockK.base, '#20242f', 0.2) : rockK.dark);
+            if (Math.abs(u) < q.w / 2 && Math.abs(v) < q.d / 2 && m < 1.15) return m > 0.95 || v < -q.d / 2 + 22 ? P.fallen[0] : q.seed % 3 === 0 ? P.fallen[1] : (((v + u * 0.25) % 66 + 66) % 66 < 13 && !P.blocks ? P.fallen[2] : q.seed % 2 ? G.mix(rockK.base, '#20242f', 0.2) : rockK.dark);
           }
           const slot = Math.floor(x / 210), len = edge + 500 + 1000 * G.hash(slot, 31), mid = (slot + 0.5) * 210 + 70 * jagged(az, slot) - (az - edge) * (0.06 + 0.14 * G.hash(slot, 32));
-          if (az > edge && az < len && G.hash(slot, 36) < 0.6 && Math.abs(x - mid) < 6 * (1 - az / len) + 1.5) return CRACK;
+          if (x < x1 && az > edge && az < len && G.hash(slot, 36) < 0.6 && Math.abs(x - mid) < 6 * (1 - az / len) + 1.5) return CRACK;
           if (az < edge * 1.25) return G.hash(Math.floor(x / 50), Math.floor(az / 42), 33) < 0.35 ? rockK.dark : SOIL2;
           const gx = Math.floor(x / 15), gz = Math.floor(az / 34), c = G.hash(gx, gz, 34), du = x / 15 - gx - 0.5, dv = az / 34 - gz - 0.5;
-          if (Math.abs(du) * (0.7 + 2.4 * G.hash(gx, gz, 37)) + Math.abs(dv + (G.hash(gx, gz, 38) - 0.5) * du) * (0.8 + 1.6 * G.hash(gx, gz, 39)) < 0.55 && c < 0.13 * clamp(1.2 - (az - edge) / 1500)) return c < 0.012 ? '#7380b0' : c < 0.05 ? rockK.dark : c < 0.09 ? SOIL2 : '#332a26';
+          if (Math.abs(du) * (0.7 + 2.4 * G.hash(gx, gz, 37)) + Math.abs(dv + (G.hash(gx, gz, 38) - 0.5) * du) * (0.8 + 1.6 * G.hash(gx, gz, 39)) < 0.55 && c < 0.13 * clamp(1.2 - (az - edge) / 1500)) return c < 0.012 ? P.fleck : c < 0.05 ? rockK.dark : c < 0.09 ? SOIL2 : P.fallen[0];
         }
         const col = Math.floor(x / 18), row = Math.floor((az + col * 13) / 40), h = G.hash(col, row, 64), du = x / 18 - col - 0.5, dv = (az + col * 13) / 40 - row;
-        if (h < 0.1 && Math.abs(du) < dv * 0.5) return h < 0.03 ? '#788744' : '#364b2d';
+        if (h < 0.1 && Math.abs(du) < dv * 0.5) return h < 0.03 ? P.blade[0] : P.blade[1];
         const patch = G.hash(Math.floor((x + Math.floor(az / 130) * 90) / 260), Math.floor(az / 130), 65);
-        return patch < 0.25 ? '#4f6540' : patch > 0.86 ? '#3d5133' : TURF;
+        return patch < 0.25 ? P.patch[0] : patch > 0.86 ? P.patch[1] : TURF;
       }
       if (live && az < edge * 1.5) return G.hash(Math.floor(x / 45), Math.floor(az / 38), 66) < 0.3 ? rockK.dark : SOIL2;
       const h = G.hash(Math.floor((x + G.hash(Math.floor(z / 70), 61) * 120) / 120), Math.floor(z / 70), 62);
-      return h < 0.14 ? SOIL2 : h > 0.78 ? '#526844' : TURF;
+      return h < (P.blocks ? 0.05 : 0.14) ? SOIL2 : h > 0.78 ? P.far : TURF;
     };
     const K = { sky, deep: [0.06, 0.14, 0.22], layers: [{ to: 9999, tones: [rockK.base] }], rim: { tone: SOIL2 }, flat };
     const heapTone = (x, y, top) => {   // inside the pushed-up ground: turf rucked over, soil under it, rock dragged up in lumps
       const s = top - y;
-      if (s < 9) return '#62793f';
+      if (s < (P.blocks ? 14 : 9) && (!P.blocks || G.hash(Math.floor(x / 52), 141) < 0.45)) return P.heapTop;   // under snow the cap is in patches: an unbroken lip reads as hose
+      if (P.blocks) {
+        const gx = Math.floor((x + y * 0.6) / 62), gy = Math.floor((y - x * 0.25) / 44), h = G.hash(gx, gy, 121);
+        return h < 0.1 ? TURF : h < 0.58 ? SOIL2 : h < 0.7 ? SOIL3 : broken(x + gx * 31, y + gy * 17);
+      }
       if (s < 30) return SOIL3;
       const k = G.hash(Math.floor((x + y * 0.9) / 46), Math.floor((y - x * 0.35) / 34), 21);
       return k < 0.16 ? rockK.base : k < 0.22 ? rockK.light : k < 0.5 ? SOIL3 : SOIL2;
@@ -652,36 +744,45 @@ if (!only || only.startsWith('throw')) {
         for (const b of slabs) {
           const u = (x - b.x) / (b.w / 2), v = (z - b.z) / (b.d / 2);
           if (Math.abs(u) >= 1 || Math.abs(v) >= 1 - 0.3 * Math.abs(u)) continue;
-          const y = b.y0 + b.tilt * (x - b.x) + b.bend * (1 - u * u);
-          if (y > g.y) g = { y, kind: 'bent', b, top: y };
+          const line = lineAt(b, x), y = line - tear(b, x);
+          if (y > g.y) g = { y, kind: 'bent', b, top: line };
+        }
+        for (const m of lumps) {
+          const u = (x - m.x) / (m.w / 2), d = Math.hypot(u, (z - m.z) / (m.w / 2));
+          if (d < 1) { const y = m.h * Math.sqrt(1 - d * d) - 4; if (y > g.y) g = { y, kind: 'boulder', m, u }; }
         }
         for (const p of plants) {
           if (!p.ok) continue;
           const d = Math.hypot((x - p.x) / (p.w / 2), (z - p.z) / (p.w / 2));
           if (d >= 1) continue;
-          const y = p.y + p.h * (p.big ? Math.sqrt(1 - d * d) : 1 - d);
+          const y = p.y + p.h * (p.big && !P.blocks ? Math.sqrt(1 - d * d) : 1 - d);
           if (y > g.y) g = { y, kind: 'plant', p, u: (x - p.x) / (p.w / 2) };
         }
         return g;
       },
       colour(p) {
         const { x, z, y, g, face } = p;
+        if (g.kind === 'boulder') { if (y > g.m.h * 0.62) return g.u > 0.35 ? TURF : P.lit; return g.u < -0.3 ? light(rockK.base, 0.2) : g.u > 0.35 ? dim(rockK.base, 0.3) : rockK.base; }
+        if (g.kind === 'plant' && P.blocks && y > g.p.y + g.p.h * 0.66) return P.lit;
         if (g.kind === 'plant') return g.u < -0.25 ? light(g.p.tone, 0.14) : g.u > 0.3 ? dim(g.p.tone, 0.3) : g.p.tone;
         if (g.kind === 'bent') {
           const down = g.top - y;
           if (!face) return g.b.turf ? TURF2 : light(rockK.base, 0.3);
-          if (down > g.b.thick) return y < 0 ? dim(bedAt(x, y), 0.2) : dim(SOIL2, G.hash(Math.floor(x / 26), Math.floor(y / 20), 65) < 0.3 ? 0.05 : 0.32);
+          if (down > g.b.thick) return y < 0 ? dim(bedAt(x, y), 0.2) : dim(SOIL2, G.hash(Math.floor((x + y * 1.3) / 44), Math.floor((y - x * 0.4) / 30), 65) < 0.3 ? 0.22 : 0.3);
+          if (P.blocks) return down < 22 ? (down < 14 ? P.lit : TURF) : broken(x + g.b.seed * 137, y + g.b.seed * 53);
           if (down > 8 && ((x - g.b.x + down * 0.5 + 900) % 92) < 5) return rockK.dark;
-          return down < 8 ? (g.b.turf ? '#6d8a48' : rockK.light) : down < 16 ? (g.b.turf ? SOIL3 : rockK.light) : down < g.b.thick * 0.56 ? rockK.base : down < g.b.thick * 0.72 ? rockK.light : rockK.dark;
+          return down < 8 ? (g.b.turf ? P.lit : rockK.light) : down < 16 ? (g.b.turf ? SOIL3 : rockK.light) : down < g.b.thick * 0.56 ? rockK.base : down < g.b.thick * 0.72 ? rockK.light : rockK.dark;
         }
         if (g.kind === 'heap') {
-          if (!face) return g.fold > 0.62 ? TURF2 : g.fold > 0.3 ? SOIL3 : SOIL2;
+          if (!face) return P.blocks ? (g.fold > 0.85 ? TURF2 : g.fold > 0.6 ? rockK.base : SOIL2) : g.fold > 0.62 ? TURF2 : g.fold > 0.3 ? SOIL3 : SOIL2;
           const k = G.hash(Math.floor((x + z * 0.4) / 44), Math.floor((y + x * 0.3) / 30), 22);
-          return g.fold > 0.8 && k < 0.5 ? '#62793f' : dim(k < 0.2 ? rockK.base : k < 0.55 ? SOIL3 : SOIL2, 0.1);
+          if (P.blocks) return k < 0.12 ? TURF2 : k < 0.56 ? SOIL2 : k < 0.68 ? SOIL3 : k < 0.86 ? rockK.base : dim(rockK.base, 0.24);   // soil torn up through the snow: the darkest thing at the end of the trench
+          return g.fold > 0.8 && k < 0.5 ? P.heapTop : P.blocks && k > 0.72 ? TURF : dim(k < 0.2 ? rockK.base : k < 0.55 ? SOIL3 : SOIL2, 0.1);
         }
         if (g.kind === 'ground') return face && y < -7 ? dim(bedAt(x, y), 0.08) : flat(x, z);
-        if (face) return y >= 0 ? dim(g.kind === 'lip' && g.q > 0.55 ? SOIL3 : pattern(rockK, x, y), 0.1) : dim(bedAt(x, y), 0.08);
+        if (face) return y >= 0 ? dim(g.kind === 'lip' && g.q > 0.55 ? SOIL3 : rockAt(x, y), 0.1) : dim(bedAt(x, y), 0.08);
         if (g.kind === 'floor') { const lane = Math.floor(z / 22), run = Math.floor((x + G.hash(lane, 15) * 700) / 230); return G.hash(run, lane, 16) < 0.26 ? G.mix(rockK.base, rockK.light, 0.45) : dim(rockK.base, 0.2); }
+        if (g.kind === 'side') return dim(bedAt(x, y), clamp(-y / (1.6 * BH)) * 0.22);
         if (g.kind === 'lip') return g.q > 0.5 ? SOIL3 : light(rockK.base, 0.2);
         return light(bedAt(x, y), 0.1);
       },
@@ -695,8 +796,8 @@ if (!only || only.startsWith('throw')) {
       const u = r(), back = u * u * (i < 100 ? 12 : 36) * BH, x = stop + 1.6 * BH - back, up = (0.15 + (0.5 + 2.4 * Math.sin(Math.PI * clamp(back / (13 * BH)))) * r()) * BH;
       if (Math.abs(x - who) < 1.3 * BH && up < 2.2 * BH) continue;
       const len = (8 + 46 * r() * r()) * k, ang = -0.34 + (back > 6 * BH ? -0.2 : 0.14) + (r() - 0.5) * 0.24, [px, py] = map(x, up), c = Math.cos(ang), sn = -Math.sin(ang), t = Math.min(len * 0.22, 7 * k);
-      const P = (a, b) => (px + c * a - sn * b).toFixed(1) + ' ' + (py + sn * a + c * b).toFixed(1);
-      out.push(`<path d="M ${P(len / 2, 0)} L ${P(len * 0.18, t)} L ${P(-len / 2, 0)} L ${P(len * 0.1, -t * 0.8)} Z" fill="${['#97a3cc', '#7683b4', '#546199', '#9a7a50', '#7a5c3a'][Math.floor(r() * 5)]}"/>`);
+      const Q = (a, b) => (px + c * a - sn * b).toFixed(1) + ' ' + (py + sn * a + c * b).toFixed(1);
+      out.push(`<path d="M ${Q(len / 2, 0)} L ${Q(len * 0.18, t)} L ${Q(-len / 2, 0)} L ${Q(len * 0.1, -t * 0.8)} Z" fill="${P.grit[Math.floor(r() * 5)]}"/>`);
     }
     return out.join('');
   };
@@ -705,12 +806,12 @@ if (!only || only.startsWith('throw')) {
     const w = throwWorld(x1), feet = -w.floor * 0 - 1.12 * BH, scale = (H / 2 / TAN) / (tall / 2 / TAN), ey = feet + tall * (0.5 - 3.5 / 12), who = x1 - 1.9 * BH;
     writeFileSync(join(out, `fv-${id}.png`), render(w, { W, H, tall, cx, feet, face: 'band' }).png);
     const map = (x, y) => [W / 2 + (x - cx) * scale, H / 2 - (y - ey) * scale], [sx, sy] = map(who, w.h(who, 0).y);
-    writeFileSync(join(out, `fv-${id}.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0;width:${W}px;height:${H}px;position:relative;background:#2b3458"><img src="fv-${id}.png" style="position:absolute;left:0;top:0">`
+    writeFileSync(join(out, `fv-${id}.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0;width:${W}px;height:${H}px;position:relative;background:${P.sky.top}"><img src="fv-${id}.png" style="position:absolute;left:0;top:0">`
       + `<svg style="position:absolute;left:0;top:0" width="${W}" height="${H}">${grit(w, who, map, scale)}<ellipse cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" rx="${(26 * scale).toFixed(1)}" ry="${(5 * scale).toFixed(1)}" fill="#0d0f18" fill-opacity="0.45"/>${G.figure(sx, sy, BH * scale, { main: '#ffb02e', second: '#fff6dc' })}</svg>`);
     console.log(`fightview ${id}: ${W}x${H}`);
   };
-  still('throw', 5.5 * BH, 14 * BH, 0);
-  still('throw-whole', 5.5 * BH, 27 * BH, -12.2 * BH);
+  still(prefix, 5.5 * BH, 14 * BH, 0);
+  still(prefix + '-whole', 5.5 * BH, 23 * BH, -8 * BH);
 }
 
 // ---------- under soil, plants and snow: how the rock is mostly met ----------
@@ -747,7 +848,7 @@ const COVERS = [
   { kind: 'folded', title: 'Folded range under turf, soil and young trees', note: 'Turf and a thin soil. The waves start under them, less than a body’s height down.', seed: 201, count: 240, every: 9, tall: [60, 70], spiky: true, plants: ['#3f5c33', '#56733b', '#2f4a30'], rim: '#4a3728',
     band: (x, d) => d < 12 + wave(x, 3) ? '#56733b' : d < 46 + wave(x, 8) ? '#4a3728' : d < 60 + wave(x, 10) ? '#62492f' : null, top: patchy(['#4f6a39', '#5d7a42', '#4a3728'], [0.3, 0.08], 71) },
   { kind: 'river', title: 'River and desert beds under dry ground and scrub', note: 'A pale crust and stony subsoil over the red cliffs.', seed: 207, count: 150, every: 7, tall: [24, 30], plants: ['#7d7a3e', '#5f6a3a', '#9a8a4a'], rim: '#b98d56',
-    band: (x, d) => d < 16 + wave(x, 4) ? '#d9b36c' : d < 52 + wave(x, 9) ? (G.hash(Math.floor(x / 17), Math.floor(d / 13), 72) < 0.18 ? '#d9b36c' : '#a9794a') : null, top: patchy(['#d2aa66', '#dfbd7a', '#b98d56'], [0.25, 0.14], 73) },
+    band: (x, d) => d < 16 + wave(x, 4) ? '#d9b36c' : d < 40 + wave(x, 9) ? '#a9794a' : d < 52 + wave(x * 1.7, 7) ? '#c29659' : null, top: patchy(['#d2aa66', '#dfbd7a', '#b98d56'], [0.25, 0.14], 73) },
   { kind: 'old', title: 'Old high ground under snow', note: 'Deep snow, a dark line of frozen soil, then the pink blocks. Boulders and shrubs keep their caps.', seed: 213, count: 90, every: 8, tall: [34, 34], plants: ['#3b4a45', '#54503f'], cap: true, rim: '#e8eef6',
     band: (x, d) => d < 44 + wave(x, 9) ? '#eef2f7' : d < 58 + wave(x, 10) ? '#b9c6da' : d < 76 + wave(x, 7) ? '#5d4a48' : null, top: patchy(['#e8eef6', '#f6f8fb', '#cdd8e8'], [0.25, 0.18], 75) },
 ];
