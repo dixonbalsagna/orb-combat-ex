@@ -15,20 +15,21 @@ Open `index.html` by double-click in Chrome, Edge or Firefox, in a wide window. 
 3. **Hit the ground.** You see the spot from the side, as the game does. Point and click to hit there. `1` to `5` pick the blow, `A` and `D` walk along, `Z` and `X` move closer and further.
 4. **Fly back up.** Every spot you hit has a dark mark on the globe. Drop to one again and the damage is as you left it.
 
-## What is built: bare rock, sand, ice and soil
+## What is built: bare rock, sand, ice, soil and a street
 
-**Built so far: bare rock, sand, ice and ordinary soil.** Trees, wet ground by a river, streets and buildings are not, and the page says so where it matters. A street comes next, then a river that a blow can open, then a slope that lets go.
+**Built so far: bare rock, sand, ice, ordinary soil and a street.** Trees, wet ground by a river and buildings are not, and the page says so where it matters. Next come a river that a blow can open and a slope that lets go.
 
 - **Beds.** Under the ground lie beds of rock, about 0.8 of a fighter thick on average, some thicker, some thin. They tilt and bend along the strip. They belong to the place, not to a crater, so two craters side by side show the same beds. One bed is rust-coloured so you can follow it from wall to wall.
 - **How rock breaks (Research's rule).** A blow is only a smooth depth, and the cuts of all blows add up. The ground decides what that does. A soft bed wears back to the cut. A hard bed is cut into blocks by its own joints, and a block holds, flat along the bed's top, until the cut at the block's middle is past the middle of the bed. Then the whole block goes. So walls stand in steps with square corners.
 - **Sizes (Game Design's, 21 December, first values).** A full-power hit straight down on bare rock, tiers 1 to 4: 9.6 fighters wide by 0.9 deep, 13.6 by 1.3, 18.8 by 1.8, 26.4 by 2.6. A stomp opens cracks and never makes a hole.
 - **Two shapes.** "Wide and shallow" is those sizes. "Narrower and deeper" removes the same rock in a crater 78 parts in a hundred as wide and 1.63 times as deep. Switching makes the spot's craters again from their records. From the side, the deeper one reads far better.
-- **Nothing is lifted.** A blow only takes ground away (Orb, 18 December). There is no raised rim. What lies at the lip is loose slabs, which are pieces and not ground. An old crater is the base for a new one.
+- **Rims, and old craters.** A fresh crater on rock or soil has a raised rim of thrown-up ground, taller for a harder hit (Orb, 29 September; Game Design's heights: 0.3 to 0.8 of a fighter on rock, 0.5 to 1.3 on soil). Inside an old crater a new blow raises no rim: the old floor is the base for the new hole (Orb, 18 December). The rule that digs only ever takes ground away; the rim is kept apart from it, as thrown-up ground lying on top, and only where no other blow has cut. Sand and ice raise no rim here yet.
 - **Cracks.** A blow opens the joints of hard blocks still standing near it, out to about two radii. Those are where the rock breaks next.
 - **Loose slabs** are thrown out, fewer and smaller further away, from the deep beds near the lip and the top bed further out. A blow that a hard bed shrugged off throws nothing. A later blow on top of slabs breaks them up.
 - **Sand** (deserts and beaches) is loose sand lying over the same bedded rock. A crater in it is wider and shallower than in rock, by the ground toy's shares, and throws no slabs. Sand next to a cut cannot stand steeper than about 31 degrees: where a cut would leave it steeper it slumps, only ever downward. So blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, which breaks as rock does.
 - **Ice** (ice caps and sea ice) is a sheet in flat beds, every bed hard, cut into plates much longer than they are thick. A crater in it goes down in wide flat steps, it cracks further out than rock, and it throws pale slabs. On land the sheet lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole. Nothing solid is left there until the sea bed.
 - **Ordinary soil** (plains, forest floor, savanna, tundra) lies over the same bedded rock, and the planet says whether it is frozen. This is Research's rule. Thawed, the hole in the soil is 1.32 times as wide as the blow and comes down in two or three steps, each keeping its turf. Frozen, the soil breaks in whole plates about two fighters long: a plate stands, tips toward the hole, or goes clean down to the rock. A deep hole in wet soil holds water, up to the water table or the lowest point of its own lip, whichever is lower; in frozen ground that water is ice.
+- **A street** (any town, city or megacity on the planet) is a road seen along its length, on Research's layers in a simpler rule for a side view. Its crust, asphalt on a base, is cut into plates that belong to the road: a plate stands, tips toward the hole, or goes whole. Under it lie fill with a water main and a thinner gas pipe, then clay that stands in small steps, then the same bedded rock. A shallow hole lays the main bare; a hole past its underside snaps it and holds a little water. A stomp cracks the road. Buildings, kerbs and lamp posts are not built.
 - **The same spot in another age.** Three buttons make the same planet as cold or as warm as its settings go and put you back on the same spot with the same blows. The beds of rock are the same ones. What lies on them changes, and so does the break.
 - **The planet remembers.** Nothing is kept for a spot but its list of blows. The ground is made from the place and that list, and the same blows in any order leave the same ground.
 
@@ -36,9 +37,9 @@ Open `index.html` by double-click in Chrome, Edge or Firefox, in a wide window. 
 
 | Test from the plan | In the toy |
 | :--- | :--- |
-| 1. It breaks like the place | Bare rock: steps, square corners, ledges, slabs. Sand: a wide bowl that slumps, with rock under it. Ice: wide plates, long cracks, open water under sea ice. Soil: turfed steps when thawed, whole plates when frozen |
+| 1. It breaks like the place | Bare rock: steps, square corners, ledges, slabs. Sand: a wide bowl that slumps, with rock under it. Ice: wide plates, long cracks, open water under sea ice. Soil: turfed steps when thawed, whole plates when frozen. A street: tipped plates of road, pipes, clay |
 | 2. The planet explains the damage | Beds belong to the place and line up between craters; a hit on a ridge notches it |
-| 3. Water joins in | Under sea ice, a hole shows the sea at one level. In wet soil, a deep hole holds groundwater. Rivers, lakes and coasts are not built |
+| 3. Water joins in | Under sea ice, a hole shows the sea at one level. In wet soil, a deep hole holds groundwater. A broken water main wets a street hole. Rivers, lakes and coasts are not built |
 | 4. It holds at every scale and tier | A stomp and tiers 1 to 4 on one rule; five steps of nearness, all drawn from the same ground |
 | 5. The planet remembers | A spot is made again from its list of blows; hit spots are marked on the globe |
 | 6. The same on every PC | No clock and no chance; the same blows in any order give the same ground |
@@ -46,7 +47,7 @@ Open `index.html` by double-click in Chrome, Edge or Firefox, in a wide window. 
 
 ## What it leaves out
 
-- Wet ground by a river, volcanic ground and streets. Rivers, lakes and coasts. Trees, roads and buildings.
+- Wet ground by a river and volcanic ground. Rivers, lakes and coasts. Trees, buildings, kerbs and lamp posts.
 - Kinds of blow other than a hit straight down: a thrown body's trench, a beam's cut.
 - Depth into the screen. The ground is one strip seen from the side.
 - Anything that moves. A blow's result is drawn at once: no dust, no falling pieces.

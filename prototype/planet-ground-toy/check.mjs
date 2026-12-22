@@ -53,10 +53,12 @@ const places = []; for (let s = 1; s <= 24; s++) places.push(PG.place({ seed: s 
 const sands = []; for (let s = 1; s <= 10; s++) sands.push(PG.place({ seed: s * 104729, kind: 'sand', slope: (rnd(s, 2, 1) - 0.5) * 0.08, rugged: 0.5 + rnd(s, 2, 2) * 0.6 }));
 const ices = []; for (let s = 1; s <= 12; s++) ices.push(PG.place({ seed: s * 15485863, kind: 'ice', sea: s % 3 !== 0, shelf: s % 3 === 1, slope: 0, rugged: 0.5 }));
 const soils = []; for (let s = 1; s <= 12; s++) soils.push(PG.place({ seed: s * 32452843, kind: 'soil', cold: s % 2 ? 0.9 : 0.1, wet: s % 4 < 2 ? 0.8 : 0.1, slope: (rnd(s, 3, 1) - 0.5) * 0.06, rugged: 0.5 + rnd(s, 3, 2) * 0.5 }));
-const all = places.concat(sands, ices, soils);
+const streets = []; for (let s = 1; s <= 8; s++) streets.push(PG.place({ seed: s * 86028121, kind: 'street', slope: (rnd(s, 5, 1) - 0.5) * 0.02, rugged: 1 }));
+const all = places.concat(sands, ices, soils, streets);
 const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ x: 900 + rnd(s, i, 3) * 7200, b: Math.floor(rnd(s, i, 4) * R.blows.length) }); return L; };
 
-// Orb's rule (18 December): a blow never lifts ground, and an old crater is the new base level
+// Orb's rules: a fresh crater has a raised rim (29 September); an old crater is the new base level, so a blow inside one raises no rim (18 December).
+// S.h is the dug ground, which only ever goes down. S.rim is the thrown-up rim lying on it.
 {
   let lifted = 0, rose = 0, stompMoved = 0, shallow = 0, tried = 0;
   for (const shape of [0, 1]) all.forEach((P, pi) => {
@@ -69,8 +71,27 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     // the same blow twice on one spot: the second starts from the first's floor
     const T = PG.fresh(P, shape); PG.hit(T, 4500, 2); const once = PG.surface(T, 4500); PG.hit(T, 4500, 2); const twice = PG.surface(T, 4500), seaBed = P.sea && once <= P.zb - P.K.seaDeep + 1; tried++; if (!seaBed && !(twice < once - 1)) shallow++;      // through sea ice there is nothing left to dig
   });
-  ok(lifted === 0, 'ground stood higher than the planet made it (' + lifted + ' columns)');
-  ok(rose === 0, 'a blow raised ground (' + rose + ' columns)');
+  ok(lifted === 0, 'the dug ground stood higher than the planet made it (' + lifted + ' columns)');
+  ok(rose === 0, 'a blow raised the dug ground (' + rose + ' columns)');
+  // rims: Game Design's heights on a fresh crater; none inside any bowl; none from a blow inside an old crater; none where another blow has cut; the fighter stands on ground plus rim
+  {
+    let crest = 0, crestTried = 0, inside = 0, inOld = 0, onCut = 0, sum = 0, high = 0;
+    for (const [P, K] of [[places[0], 'rock'], [places[3], 'rock'], [soils[0], 'soil'], [soils[1], 'soil']]) for (let b = 1; b <= 4; b++) {
+      const S = PG.fresh(P, 0); PG.hit(S, 4500, b); PG.surface(S, 0); let m = 0; for (let i = 0; i < S.rim.length; i++) m = Math.max(m, S.rim[i]);
+      crestTried++; if (Math.abs(m - R.kinds[K].rim[b - 1] * BH) < 0.06 * R.kinds[K].rim[b - 1] * BH) crest++;
+      const wd = P.soil && !P.plates ? R.kinds.soil.widen : 1;
+      for (let i = 0; i < S.rim.length; i++) { const u = Math.abs((i + 0.5) * R.cell - 4500) / (PG.radius(P, b, 0) * wd); if (u < 0.8 && S.rim[i] > 0) inside++; if (Math.abs(S.top[i] - S.h[i] - S.rim[i]) > 1e-9) sum++; }
+      if (b === 4) { const before = Float64Array.from(S.rim); PG.hit(S, 4500, 1); PG.hit(S, 4300, 2); PG.surface(S, 0); for (let i = 0; i < S.rim.length; i++) if (S.rim[i] > before[i] + 1e-9) inOld++; }
+    }
+    all.forEach((P, pi) => { const S = PG.build(P, blowsFor(pi + 700, 9), pi % 2); const top = Math.max(...(P.K.rim || [0])) * BH;
+      for (let i = 0; i < S.rim.length; i++) { if (S.rim[i] > top + 1e-9) high++; if (S.rim[i] > 0.5) { const x = (i + 0.5) * R.cell; let deep = 0; for (const r of S.sorted) { const u = Math.abs(x - r.x) / r.R; if (u < 0.75 && r.D) deep++; } if (deep) onCut++; } } });
+    ok(R.kinds.rock.rim.join() === '0.3,0.4,0.55,0.8' && R.kinds.soil.rim.join() === '0.5,0.7,0.9,1.3', "the rim heights are not Game Design's (rock 0.3 to 0.8, soil 0.5 to 1.3 of a fighter)");
+    ok(crest === crestTried, "a fresh crater's rim is not Game Design's height (" + crest + ' of ' + crestTried + ')');
+    ok(inside === 0, 'a rim lies inside its own bowl (' + inside + ' columns)');
+    ok(inOld === 0, 'a blow inside an old crater raised a rim (' + inOld + ' columns)');
+    ok(onCut === 0, "a rim lies well inside another blow's bowl (" + onCut + ' columns)');
+    ok(high === 0 && sum === 0, 'a rim is taller than the tallest allowed, or the standing ground is not the dug ground plus the rim');
+  }
   ok(stompMoved === 0, 'a stomp changed the ground: it should only open cracks');
   ok(shallow === 0, 'a second blow in an old crater did not dig below the first (' + shallow + ' of ' + tried + ')');
 }
@@ -86,13 +107,13 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
       const k = PG.bedAt(P, x, S.h[i] - 0.01), onTop = Math.abs(S.h[i] - PG.bedTop(P, k, x)) < 1e-6;
       if (onTop && P.beds[k].hard) flat++;
       if (Math.abs(S.h[i] - S.h[i - 1]) > 10) face++;
-      if (!P.beds[k].hard && !onTop) { softSeen++; if (Math.abs(S.h[i] - (P.h0[i] - PG.cutAt(S, x))) < 1e-6) softSmooth++; }
+      if (!P.beds[k].hard && !onTop) { softSeen++; const cutLine = P.h0[i] - PG.cutAt(S, x); if (S.h[i] <= cutLine + 1e-6 && S.h[i] > cutLine - R.leaf.step - 1e-6) softSmooth++; }      // in flakes: never above the cut, never a whole flake below it
     }
     if (flat >= 8) flatTops++; if (face >= 2) faces++;
   });
   ok(flatTops >= 10, 'a tier 4 crater in rock has no flat ledges on hard beds (' + flatTops + ' of ' + craters + ' did)');
   ok(faces >= 10, 'a tier 4 crater in rock has no upright faces (' + faces + ' of ' + craters + ' did)');
-  ok(softSeen > 200 && softSmooth === softSeen, 'a soft bed did not wear back to the cut (' + softSmooth + ' of ' + softSeen + ')');
+  ok(softSeen > 200 && softSmooth === softSeen, 'a soft bed did not wear back to within one flake under the cut (' + softSmooth + ' of ' + softSeen + ')');
   // a block goes whole or holds whole: every column of one block of one hard bed agrees
   let split = 0;
   places.slice(0, 8).forEach((P, pi) => {
@@ -134,7 +155,8 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   let sameBeds = 0, wider = 0, split = 0, plates = 0, wall = 0, ponds = 0, tried = 0;
   for (let s = 1; s <= 8; s++) {
     const d = { seed: s * 49979687, kind: 'soil', wet: 0.8, slope: 0.01, rugged: 0.6 }, cold = PG.place({ ...d, cold: 0.9 }), warm = PG.place({ ...d, cold: 0.1 });
-    if (cold.top0.join() === warm.top0.join() && cold.h0.join() === warm.h0.join() && cold.frozen && !warm.frozen) sameBeds++;
+    const bedsOf = (P) => P.beds.map((b) => (b.hard ? 'h' : 's') + b.tone + (b.mark ? 'm' : '')).join();
+    if (cold.top0.join() === warm.top0.join() && bedsOf(cold) === bedsOf(warm) && cold.h0.join() === warm.h0.join() && cold.cov.join() === warm.cov.join() && cold.frozen && !warm.frozen) sameBeds++;
     const L = [{ x: 3600, b: 3 }, { x: 5200, b: 4 }, { x: 5900, b: 2 }], C = PG.build(cold, L, 0), Wm = PG.build(warm, L, 0), rockOnly = PG.build(PG.place({ ...d, kind: 'rock' }), [{ x: 3600, b: 3 }], 0); void rockOnly;
     const width = (S) => { let n = 0; for (let i = 0; i < S.h.length; i++) if (S.h[i] < S.P.h0[i] - 1) n++; return n; };
     const one = PG.build(warm, [{ x: 3600, b: 3 }], 0); tried++; if (width(one) * R.cell > 2 * PG.radius(warm, 3, 0) * 1.15) wider++;
@@ -146,6 +168,20 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(split === 0, 'a frozen plate is part standing and part gone (' + split + ' of ' + plates + ' plates)');
   ok(ponds > 100 && wall === 0, 'water stands on ground no blow has cut (' + wall + ' columns of ' + ponds + ')');
   console.log('soil: ' + plates + ' frozen plates read, none split; ' + ponds + ' columns hold water, none above uncut ground');
+}
+
+// Test 1, a street: the road's crust goes in whole plates; a stomp moves nothing; a hole past the main holds water, a shallow one does not; the layers are flat and in order
+{
+  let split = 0, plates = 0, wetDeep = 0, wetShallow = 0, tried = 0; const K = R.kinds.street;
+  streets.forEach((P, pi) => {
+    const S = PG.build(P, blowsFor(pi + 900, 8), pi % 2);
+    for (let x = 60; x < P.W - 60;) { const pl = PG.plateOf(P, x); let up = 0, down = 0; for (let i = Math.ceil(pl.x0 / R.cell + 0.5); (i + 0.5) * R.cell < pl.x1 - R.cell; i++) { if (i < 0 || i >= S.h.length) continue; const base = P.h0[i] - K.crust; if (S.h[i] > base + 1) up++; else if (S.h[i] < base - 1) down++; } plates++; if (up && down) split++; x = pl.x1 + 1; }
+    const A = PG.build(P, [{ x: 4500, b: 3 }], 1); tried++; if (A.pond && A.pond[750] > A.h[750]) wetDeep++;
+    for (let i = 0; i < S.h.length; i++) if (S.pond[i] > S.h[i] && P.h0[i] - S.h[i] <= K.crust) wetShallow++;      // water lying on road that still has its crust
+  });
+  ok(split === 0, "a plate of the road's crust is part standing and part broken through (" + split + ' of ' + plates + ' plates)');
+  ok(wetDeep === tried && wetShallow === 0, 'water in a street hole does not follow the main: deep holes wet ' + wetDeep + ' of ' + tried + ', columns of standing road under water ' + wetShallow);
+  ok(K.asphalt < K.crust && K.main.deep - K.main.r > K.crust && K.main.deep + K.main.r < K.crust + K.fill && K.gas.deep + K.gas.r < K.crust + K.fill + 40, 'the layers of the street are out of order');
 }
 
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
@@ -227,7 +263,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 }
 
 // the page says what the sums do, and the README says what is and is not built
-ok(readme.includes('Built so far: bare rock, sand, ice and ordinary soil') && html.includes('Built so far: bare rock, sand, ice and ordinary soil'), 'the page or the README does not say what is built');
+ok(readme.includes('Built so far: bare rock, sand, ice, ordinary soil and a street') && html.includes('Built so far: bare rock, sand, ice, ordinary soil and a street'), 'the page or the README does not say what is built');
 ok(html.includes("Research\\'s rule") && readme.includes('Research') && readme.includes('Game Design'), 'the page or README does not say whose rule and whose sizes these are');
 
 console.log((fails ? 'FAILED ' + fails + ' of ' : 'pass: ') + rows + ' rows');
