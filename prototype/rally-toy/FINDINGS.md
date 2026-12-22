@@ -144,11 +144,41 @@ The page plays the ninth cut with the three things the tenth (74c352658) added: 
 
 - **The best hit is no longer the worst one.** A script pressed real keys in the page, a third of a second after each send, flying sideways as it pressed. In nine rallies every return was within 5 in 100 of the last or faster, and the seventh hit slammed it at 2,500. A slam at the cap is the pay-off the end of a rally needed.
 - **You can see the climb.** Fighters are drawn about 47 px tall, up from 29, because the players start 16 bh apart and the picture holds them closer. The body's trail is the colour of whoever sent it, and grows from about 1 bh to 8.
-- **One masher no longer spoils a rally close up.** At 16 bh apart, 6 rallies in 100 stumble, against 76 without the tenth cut's rule. At 24 bh it's still 54. Two leaks let the masher back in: a hit made within 5 bh of the partner isn't "sent to your partner", and a bounce reopens the body. `node prototype/rally-toy/lab.mjs page` prints it.
+- **One masher no longer spoils a rally.** The tenth cut's rule only did half of that. The eleventh's does it, and the page plays it now (next section).
+
+### Whose body it is: the eleventh cut's rule
+
+"A body you've sent to your partner is theirs until they touch it or it lies still." Tried on the page, 200 serves a cell. **Stumbles in 100 rallies** (a return at least a quarter slower than the one before), by how far apart the players start:
+
+| Body heights apart | 5 | 8 | 12 | 16 | 24 | 32 |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Both time it:** all three rules | 0 | 0 | 0 | 0 | 0 | 0 |
+| **One mashes, stick at rest:** tenth cut | 80 | 66 | 28 | 6 | 53 | 65 |
+| the new rule | 0 | 0 | 0 | 0 | 0 | 0 |
+| **One mashes, stick held toward the body:** tenth cut | 97 | 99 | 100 | 91 | 32 | 36 |
+| the new rule | 2 | 2 | 0 | 4 | 8 | 9 |
+| the new rule, and 2 bh for 5 | 0 | 0 | 1 | 0 | 0 | 0 |
+| **Both mash, stick held:** tenth cut | 33 | 0 | 0 | 23 | 12 | 20 |
+| the new rule | 57 | 30 | 35 | 26 | 31 | 4 |
+| the new rule, and 2 bh for 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- **The rule is right.** With the stick at rest it ends every stumble at every distance, and players who time it notice nothing.
+- **With the stick held, it needs a second change.** Within 5 bh of each other there's "no room for a return", so the hit goes along the blow's own line. Two people flying at the body are nearly always that close, and often past it. A hit from behind then sends it on the way it was already going, at a flat 963, and the climb is gone. The new rule makes them take turns, so it happens more.
+- **At 2 bh it stops,** for people tapping two, three or five times a second. 3 bh nearly does. So the page plays 2 where Game Design's first value is 5. It's one number, `close`.
+- **What 2 costs.** The double-team smash, both of you hitting it the same way, then only happens when you're almost on top of each other. And two mashers now climb as well as two who time it: 1,467 to 2,197 by the fourth return at 24 bh, against 1,206 to 2,153. Timing earns nothing extra; choosing still does (the spike, the beam, the wall).
+- **A rally can still end early** when one masher starts 24 bh away or more and flies after their own pass: 7 to 10 in 100 stop before the fourth return.
+- **The price of the rule:** if the partner lets one send in four go by, 38 rallies in 100 end before the fourth return, where the masher used to save them all with a plain hit.
+- **A slow partner beside a masher** (36 ticks) still gets stumbles, 26 to 55 in 100, down from 85 to 100. The body lands once before they reach it. That's the landing, not the masher.
+
+**The lab's masher was wrong, and Game Design used it.** It aimed dead at the partner whenever the two were close, which no press does, and with the partner right below, that aim became an accidental slam. So two figures on the co-op page don't stand: "none stumble" with the stick held, and "28 rallies in 100 end before the fourth return" for two mashers. Pressing as a key presses, none of theirs end early. They stumble instead, as above. The older mashing tables in `lab-7.txt` and `lab-9.txt` have the same fault.
+
+**Not tried:** the right-stick strike that overrules it (one set of keys has none), and pushing the stick up or down as well as sideways, because up and down are different hits here. **The rule doesn't say** whether you can tackle, shoot or beam your own pass. In the toy you can. Your shot or beam leaves it your partner's; a tackle makes it yours.
+
+`node prototype/rally-toy/lab.mjs page` prints the tables (`lab-page.txt`). `--page <file>` runs another copy of the page: the tenth cut's rows are the page at commit 6d46e538e.
 
 ### For Game Design to look at
 
-The tenth cut has since answered 1, 2, 4 and 5.
+The tenth cut has since answered 1, 2, 4 and 5. The figures in 1 came from the lab's old masher (above).
 
 1. **Mashing now works.** Two players tapping three times a second and looking at nothing get 1,433, 1,798, 2,004 and 2,143, and about 7 rallies in 10 still climb. On the first law a masher fell back to 395. That may be welcome in co-op, but it's no longer true that timing is what pays. One masher with a good partner is ragged: 92 in 100 have a return a quarter slower than the last.
 2. **A heavy return can't happen in the game today.** A charged right-stick strike is thrown as a heavy (`horde.gd:661`), and any heavy on a body in the air is a slam (`horde.gd:724`). So the Heavies row needs a rule change, or should go.

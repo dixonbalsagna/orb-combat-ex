@@ -106,7 +106,7 @@
 // Lengths are the game's units: 75 units is one body height. x runs round a small planet, y is up from the ground.
 // ONE LAW: every change to the flying body's speed goes through touch(), whoever or whatever made it. It asks one thing about what came
 // before: was your partner the last to send it? There is no rule for any pay-off or chain anywhere in this block. The check script holds it to that.
-// The law is Game Design's (docs/design/co-op-setups.md, ninth cut). tenth: the three things its tenth cut added. The first law is in first-law.js.
+// The law is Game Design's (docs/design/co-op-setups.md): the ninth cut. tenth: the three things its tenth cut added, the last of them as the eleventh rewrote it. The first law is in first-law.js.
 var RL = (function () {
   'use strict';
   var BH = 75, DT = 1 / 60;
@@ -118,7 +118,7 @@ var RL = (function () {
     heft: 1,            // the body's weight: a grunt is 1
     catches: 6,         // hits after the first before it is spent (0: no limit)
     window: 2.5,        // seconds without a change of hands before it is spent (0: no limit)
-    tenth: true,        // a throw keeps the carry's speed; a way held toward the partner is aimed at them; your own send to them is not yours to hit again
+    tenth: true,        // a throw keeps the carry's speed; a way held toward the partner is aimed at them; your own send to them is theirs until they touch it or it lies still
     late: 0,            // 0: a rush leaves at the press; n: the press claims it, and the rush leaves when the meeting is n ticks away (not in the design)
     // the blows' own pushes, for a body of weight 1 at rest
     push: { tap: 707, level2: 1061, level3: 1414, light: 228, medium: 301, heavy: 395, spike: 2000, bolt: 228, up: 600 },   // up: a throw straight up, 4 body heights
@@ -136,7 +136,7 @@ var RL = (function () {
     rehit: 0.85,        // each hit in a row by the same hands flies this share as far; a change of hands starts that and the clock again
     rise: { light: 60, medium: 42, heavy: 30 }, ceiling: 1,   // a send's own rise, degrees; from this many body heights over where it was served or last landed, it goes level
     lunge: { reach: 4000 * 20 / 60, speed: 4000, least: 3, wind: { light: 6, medium: 10, heavy: 10 } },
-    carry: [1000, 1414, 2000], close: 5,   // a beam's push by stage; and how near, in body heights, the two are when there is no room for a return
+    carry: [1000, 1414, 2000], close: 2,   // a beam's push by stage; and how near, in body heights, the two are when there is no room for a return (Game Design's first value is 5: FINDINGS.md says why it is 2 here)
     launchG: 1000, launchDrag: 0.55, travel: 1.5, hangTicks: 40, paceFloor: 0.25,   // a launch's own fall and drag; the least a send's arc lasts
     next: 70            // ticks after a body is down before the next one
   };
@@ -341,20 +341,13 @@ var RL = (function () {
     if (thrown && R.tenth && up) { n = [0, 1]; t.push = R.push.up; }
     t.n = n;
     B.spiked = spike; B.row = 0; B.over = -1; B.held = -1; B.state = 'air';
-    B.own = first && !up && n[0] * (sdx(R, P.x, O.x) >= 0 ? 1 : -1) > 0 || aimed && room || spike ? i : -1;   // on its way to the partner: theirs to hit
+    B.own = first && !up && n[0] * (sdx(R, P.x, O.x) >= 0 ? 1 : -1) > 0 || aimed || spike ? i : -1;   // sent to the partner, however close the two are: theirs to hit
     touch(S, first ? 'launch' : spike ? 'spike' : thrown && R.tenth ? 'throw' : 'return', i, t);
     if (first) { B.fl = true; B.k = 1; B.base = B.y; B.trv = 1 + (R.travel - 1) * Math.abs(n[0]) / (Math.abs(n[0]) + Math.abs(n[1])); } else hang(S);
     B.by = i; B.stop = R.stop;
     P.face = n[0] >= 0 ? 1 : -1; free(P, R.stop + R.recover);
   }
-  function theirs(S, i, way) {   // your own send to your partner is not yours to hit again, unless you point at it, until they touch it, it lands or it has gone past them
-    var B = S.B, P = S.P[i], O = S.P[1 - i], u, w;
-    if (!S.R.tenth || B.own !== i || B.by !== i || B.lands) return false;
-    if (B.spiked) return true;
-    if (sdx(S.R, O.x, B.x) * sdx(S.R, P.x, O.x) > 0) return false;   // past them
-    if (!way[0] && !way[1]) return true;
-    u = unit(sdx(S.R, P.x, B.x), B.y - P.y); w = unit(way[0], way[1]); return u[0] * w[0] + u[1] * w[1] < 0.7;
-  }
+  function theirs(S, i) { return S.R.tenth && S.B.own === i; }   // a body you sent to your partner is theirs until they touch it or it lies still, whatever you hold (the game's right stick can overrule it; one set of keys has none)
   function count(S) {   // a catch, by anyone, with anything
     var B = S.B, R = S.R;
     if (B.still) return;
@@ -363,7 +356,7 @@ var RL = (function () {
   }
   function begin(S, i, kind, way, at, push) {   // a press at the body: in reach, a lunge; beyond it, the rush, at where it is going to be
     var P = S.P[i], R = S.R, B = S.B, d = len(sdx(R, P.x, B.x), B.y - P.y), near = kind === 'hit' && B.state === 'air' && d <= R.lunge.reach, m = near ? { n: R.lunge.wind[R.blow] + Math.max(R.lunge.least, Math.ceil(d / (R.lunge.speed * DT))) } : solve(S, P);
-    if (!m || kind === 'hit' && theirs(S, i, way)) { S.ev.push({ k: 'noreach', who: i }); return false; }
+    if (!m || kind === 'hit' && theirs(S, i)) { S.ev.push({ k: 'noreach', who: i }); return false; }
     P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || R.push[R.blow], from: [P.x, P.y], fly: near ? 'lunge' : 'rush', n: m.n, ok: !B.spent };
     S.ev.push({ k: 'press', who: i, kind: kind, n: m.n });
     return true;
@@ -462,7 +455,7 @@ var RL = (function () {
       s = S.shots[k]; s.t++; s.x = wrap(R, s.x + s.u[0] * R.bolt.speed * DT); s.y += s.u[1] * R.bolt.speed * DT; dx = sdx(R, T.x, s.x);
       if ((B.state === 'air' || B.state === 'ready') && len(sdx(R, s.x, B.x), B.y - s.y) <= R.bolt.r + 30) {
         count(S); B.state = 'air'; B.row = 0; B.over = -1;
-        if (B.still) B.base = B.y; m = R.push.bolt * Math.pow(R.rehit, B.run++ / 2); dx = tableLine(S, s.u[0] >= 0 ? 1 : -1, 'light'); B.spiked = false; touch(S, 'bolt', s.who, { add: [dx[0] * m, dx[1] * m] }); hang(S); if (B.by < 0) B.by = s.who; S.shots.splice(k, 1); continue;
+        if (B.still) B.base = B.y; m = R.push.bolt * Math.pow(R.rehit, B.run++ / 2); dx = tableLine(S, s.u[0] >= 0 ? 1 : -1, 'light'); B.spiked = false; touch(S, 'bolt', s.who, { add: [dx[0] * m, dx[1] * m] }); hang(S); if (B.by < 0) B.by = s.who; if (B.own !== s.who) B.own = -1; S.shots.splice(k, 1); continue;
       }
       if (s.t > R.bolt.life || s.y < 0 || (towerUp(S) && Math.abs(dx) < T.w / 2 && s.y < T.h)) S.shots.splice(k, 1);
     }
@@ -490,7 +483,7 @@ var RL = (function () {
       if (B.still) B.base = B.y; count(S); hands(S, b.who); B.state = 'air'; B.row = 0; B.over = -1; B.spiked = false;
       c = B.held >= 0 ? 0.5 : 1;   // on a tackled pair the push is shared
       touch(S, 'beam', b.who, { add: beamAdd(S, b, c) });
-      b.touched = true; B.by = b.who; B.own = -1; B.stop = 0; hang(S);
+      b.touched = true; B.by = b.who; if (B.own !== b.who) B.own = -1; B.stop = 0; hang(S);
     }
     if (now > 1 && S.beams.filter(function (q) { return q.touched; }).length > 1 && !B.crossed) { B.crossed = true; S.ev.push({ k: 'crossed' }); S.chain.push({ t: S.t, src: 'crossed', who: -1, was: 0, is: len(B.vx, B.vy), y: B.y }); }
   }
@@ -826,7 +819,7 @@ var RL = (function () {
     'Sent back, it goes at your partner, on the lower of the two ways that come down to them. Within ' + R0.close + ' body heights of each other there is no room for that, so it goes the way the hit points.',
     'A spike pushes ' + num(Q.spike) + ' down and adds the fall it already has. The faster it lands, the bigger the crater.',
     'Popping it up is a plain hit that keeps none of its speed. It is how you catch a hard one and set it up again.',
-    'A body you have just sent to your partner is not yours to hit again until they touch it, it lands or it has gone past them, unless you point at it.',
+    'A body you have sent to your partner is theirs until they touch it or it lies still. Your Hit does nothing to it before that.',
     'A shot shoves by ' + Q.bolt + '. A beam takes the body along with it, and what speed it had sideways is gone. Hold it longer for a stronger one. Two beams both shove.',
     'A tackle: you and the body go on together at half your speed, and nothing pulls you down. Hit throws it, with the speed you were carrying it at.',
     'The tower: a slow body bounces off it with ' + pct(R0.rebound) + ' of its speed. A fast one sticks in it or goes through, by the game\'s own rule. It remembers what it has taken. Once it has fallen it is back for the next body.',

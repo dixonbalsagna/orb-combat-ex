@@ -8,7 +8,7 @@ One page for finding out whether knocking an enemy back and forth with a partner
 
 It stays a file. It is never hosted and never linked from a public page (the clash toy's rule, Legal RL-468).
 
-Built by Research on the EP's brief of 2026-12-21, on Game Design's rule in `docs/design/co-op-setups.md` sections 2 to 5: the ninth cut, with the three things the tenth added. It is not the game's code. **What it found is in [FINDINGS.md](FINDINGS.md).**
+Built by Research on the EP's brief of 2026-12-21, on Game Design's rule in `docs/design/co-op-setups.md` sections 2 to 5: the ninth cut, with the three things the tenth added, and the eleventh's rule for whose the body is. One number is ours, not theirs: how close the two are when there is no room for a return (2 body heights here, 5 on their page; FINDINGS.md says why). It is not the game's code. **What it found is in [FINDINGS.md](FINDINGS.md).**
 
 ## What you do
 
@@ -24,7 +24,7 @@ Two fighters, one flying body, a tower, the ground. You are on the left. The oth
 Two people on one keyboard is cramped. The game itself uses pads.
 
 - **Launch:** when the body is still, hold Hit to wind up and let go. It goes up toward your partner.
-- **Send it back:** when your partner has sent it, press Hit once. It goes back at them, more than three times as hard as a plain hit. The sideways keys only fly you.
+- **Send it back:** when your partner has sent it, press Hit once. It goes back at them, more than three times as hard as a plain hit. The sideways keys only fly you. After that it is your partner's until they touch it or it lies still, so pressing Hit again does nothing.
 - **Spike it:** hold down as you press Hit. **Pop it up again:** hold up.
 - **Beam it:** hold Beam, let go. The beam goes where the body will be, then straight.
 - **Tackle it:** you go on together. Hit throws it with the speed you were carrying it at, down spikes it.
@@ -57,6 +57,6 @@ Three things are in view: start and serve, who plays, and the speed of the world
 ## Checking it, and the lab
 
 - `node prototype/rally-toy/check.mjs` runs the page's own sums with no browser (the count is in its last line). It checks the page's text and colours, that one law and gravity are the only things that move the body, Game Design's own tables, that the page and the lab's ninth law agree tick for tick, the tower rule, replay from a seed, and the findings. `--page <file>` checks another copy.
-- `node prototype/rally-toy/lab.mjs` prints the first law's tables behind FINDINGS.md, in under a minute; `--law 7` and `--law 9` the later laws' (`lab-7.txt`, `lab-9.txt`), and `lab.mjs page` the page's own rule. The first law lives in `first-law.js`; the page plays the ninth. `node prototype/rally-toy/lab.mjs people` prints one: sliders, limits, grid, people, mash, weight, tower, spike, beam, team or chains. The same seeds give the same tables; the ones quoted are in `lab.txt`.
+- `node prototype/rally-toy/lab.mjs` prints the first law's tables behind FINDINGS.md, in under a minute; `--law 7` and `--law 9` the later laws' (`lab-7.txt`, `lab-9.txt`), and `lab.mjs page` the page's own rule, for people who time it and people who mash (`lab-page.txt`). The first law lives in `first-law.js`; the page plays the ninth. `node prototype/rally-toy/lab.mjs people` prints one: sliders, limits, grid, people, mash, weight, tower, spike, beam, team or chains. The same seeds give the same tables; the ones quoted are in `lab.txt`.
 
 For pictures: `window.__rally.play(['rally', 'rally'], touches, ticks, seed)` plays two computer partners until that many touches and that many ticks more, and holds the picture. `window.__rally.to(tick)` steps the held sitting on.

@@ -2,7 +2,7 @@
 // It starts from first-law.js, the law the toy began with, and builds the later two from it. The page plays the third (check.mjs holds the two to each other).
 //   node prototype/rally-toy/lab.mjs --law 7 [climb | team | chains | all]   the second law, Game Design's seventh cut
 //   node prototype/rally-toy/lab.mjs --law 9 [climb | close | team | chains | all]   the third, its ninth cut
-//   node prototype/rally-toy/lab.mjs page   the page itself: the ninth cut with the tenth's three additions, against the ninth alone, for players who time it and players who mash
+//   node prototype/rally-toy/lab.mjs page [--page <file>]   the page itself, against the ninth cut alone and against Game Design's 5 body heights, for players who time it and players who mash. --page: another copy of it, such as an older one
 //   node prototype/rally-toy/lab.mjs [sliders | limits | grid | people | mash | weight | tower | spike | beam | team | chains | all] [--n 200]   the first law
 // No browser, no Godot. The same seeds give the same tables; the ones quoted are in lab.txt, lab-7.txt and lab-9.txt.
 import fs from 'node:fs';
@@ -116,7 +116,7 @@ export function seventh(src, cut = 7) {
   return src;
 }
 export const RL7 = new Function(seventh(source) + '\nreturn RL;')(), RL9 = new Function(seventh(source, 9) + '\nreturn RL;')();
-const PAGE = new Function(fs.readFileSync(path.join(here, "index.html"), "utf8").match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + '\nreturn RL;')();   // what the page plays (law 10 here)
+const PAGE = new Function(fs.readFileSync(process.argv.includes("--page") ? process.argv[process.argv.indexOf("--page") + 1] : path.join(here, "index.html"), "utf8").match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + '\nreturn RL;')();   // what the page plays (law 10 here)
 const LAW = Number(opt('--law', 1)), E = LAW === 9 ? RL9 : LAW > 1 ? RL7 : RL;
 const N = Number(opt('--n', 200)), BH = RL.BH, NONE = { catches: 0, window: 0 };
 
@@ -143,6 +143,7 @@ function stands(X, S, i, o) {   // a partner who holds their ground: they let it
 }
 
 // ----- one serve, two computer partners
+const toward = (X, S, i) => { const d = X.sdx(S.R, S.P[i].x, S.B.x); return Math.abs(d) > 20 ? Math.sign(d) : 0; };
 export function serve(o, seed) {
   const X = ({ 1: RL, 7: RL7, 9: RL9, 10: PAGE })[o.law || LAW], z = { rng: seed * 6151 }, gap = (o.gap || 24) * (o.vary ? 0.85 + 0.3 * RL.rnd(z) : 1), meter = o.vary && X !== RL ? 1 + 0.285 * RL.rnd(z) : 1, u = X.RULES.push,
     S = X.start({ toPartner: false, ...o.over, ...(meter > 1 ? { push: { ...u, tap: u.tap * meter, level2: u.level2 * meter, level3: u.level3 * meter } } : {}) }, seed * 7919, { gap, mid: o.vary ? -gap / 2 - 8 : o.mid }), pat = o.patience === undefined ? 14 : o.patience, max = o.max || 3600;
@@ -151,7 +152,7 @@ export function serve(o, seed) {
   let t = 0, top = 0; const st = o.styles || [o.style || 'rally', o.style || 'rally'];
   while (!S.log.length && t++ < max) {
     X.step(S, [0, 1].map((i) => (o.mash && (o.mash === 2 || i === 0) && S.B.state === 'air' && S.P[i].state !== 'carry')
-      ? { x: 0, y: 0, at: 0, hit: (t + i * 7) % (o.every || 18) < 3 }   // a masher: presses Hit over and over, looking at nothing
+      ? { x: o.stick ? toward(X, S, i) : 0, y: 0, at: o.keys ? undefined : 0, hit: (t + i * 7) % (o.every || 18) < 3 }   // a masher: presses Hit over and over, looking at nothing; stick: with the left stick held toward the body all the while. keys: as a key press is, with no aim of its own (the older tables' mashers aim dead at the partner when the two are close, which no press does)
       : serveAs !== undefined && S.B.state === 'ready' ? { x: 0, y: 0, hit: i === S.server && t > 20 && t < 24 + S.R.charge[serveAs] + (serveAs ? 4 : 0) }   // a pass of one strength
       : o.stand && S.B.state === 'air' ? stands(X, S, i, o)
       : X.ai(S, i, st[i], o.react || 20, pat)));
@@ -306,12 +307,10 @@ const jobs = {
       console.log(`grip ${grip}`.padEnd(11) + ['at rest', '400', '820', '1500', '2500'].map((n, i) => `${n}:${cells[i * 2]}${cells[i * 2 + 1]}`).join(' | '));
     }
   },
-  page() {   // the tenth cut's additions, as the page plays them
-    console.log("the page's rule, the ninth cut with the tenth's three additions, against the ninth alone. Mediums, any pass, on open ground.\nclimbs: the 4th return is at least a quarter faster than the 1st. stumbles: some return is at least a quarter slower than the one before.\n\n" + '(in 100 serves)'.padEnd(34) + '| climbs | stumbles | returns | how fast it leaves: launch, then each return');
-    for (const gap of [16, 24]) for (const [w, o] of [['both time it', { patience: 14 }], ['one mashes, one times it', { mash: 1, patience: 14 }], ['both mash', { mash: 2 }]]) for (const law of [9, 10]) {
-      const A = batch({ law, aim: 'line', gap, vary: true, serve: 'any', ...o, over: { tower: { ...RL.RULES.tower, strength: 0 } } }, N), sp = []; for (let k = 0; k <= 6; k++) { const a = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(a.length >= A.length / 2 ? String(Math.round(med(a))).padStart(5) : '    -'); }
-      console.log(`${(gap + ' bh, ' + w + ', ' + (law === 9 ? 'ninth' : 'page')).padEnd(40)}| ${pc(A.filter((x) => x.quarter).length, A.length)}  |   ${pc(A.filter((x) => x.drop).length, A.length)}    |  ${String(med(A.map((x) => x.returns))).padStart(3)}    | ${sp.join(' ')}`);
-    }
+  page() {   // what the page plays, for players who time it and players who mash
+    console.log("Mediums, any pass, on open ground. ninth: the ninth cut alone. 5 bh: the page, with Game Design's 5 body heights for \"no room for a return\". page: as the page plays it" + (PAGE.RULES.close ? ', at ' + PAGE.RULES.close : '') + ".\nstick held: the masher holds the left stick toward the body all the while. The one who doesn't mash times it.\nstumbles: some return is at least a quarter slower than the one before. climbs: the 4th return is at least a quarter faster than the 1st. short: fewer than 4 returns.\n\nin 100 serves: stumbles / climbs / short, by how far apart they start\n" + ''.padEnd(40) + [5, 8, 12, 16, 24, 32].map((g) => ('| ' + g + ' bh').padEnd(16)).join(''));
+    for (const [w, o] of [['both time it', { patience: 14 }], ['one mashes', { mash: 1 }], ['one mashes, stick held', { mash: 1, stick: true }], ['both mash', { mash: 2 }], ['both mash, stick held', { mash: 2, stick: true }], ['the same, tapping every 12 ticks', { mash: 2, stick: true, every: 12 }], ['the same, every 30', { mash: 2, stick: true, every: 30 }]].map(([w, o]) => [w, { ...o, keys: true }])) for (const [law, name, over] of [[9, 'ninth', {}], [10, '5 bh', { close: 5 }], [10, 'page', {}]])
+      console.log((w + ', ' + name).padEnd(40) + [5, 8, 12, 16, 24, 32].map((gap) => { const A = batch({ law, aim: 'line', gap, vary: true, serve: 'any', ...o, over: { tower: { ...RL.RULES.tower, strength: 0 }, ...over } }, N), of = (f) => pc(A.filter(f).length, A.length); return ('|' + of((x) => x.drop) + of((x) => x.quarter) + of((x) => x.returns < 4)).padEnd(16); }).join(''));
   },
   close() {   // the ninth cut, near and far, standing and rushing
     const WHO = [['stand', { stand: true }, {}], ['rush, at once', { patience: 0 }, {}], ['rush, late', { patience: 0 }, { late: 14 }]], m0 = (a) => { const b = a.filter((x) => x > 0); return b.length ? String(med(b)).padStart(4) : '   -'; }, OPEN = { tower: { ...E.RULES.tower, strength: 0 } };
@@ -393,6 +392,7 @@ const jobs = {
   }
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (LAW > 1) console.log(LAW === 9 ? "DON'T QUOTE THE MASHERS HERE: in the table headed \"mashing\", every row with \"one\" or \"both\" used a masher that aims dead at the partner when the two are close, which no key press does. Pressing as a key does: one masher, 99 rallies in 100 stumble and 8 climb (not 92 and 83); both, 44 and 67 (not 29 and 72). The \"nobody\" row and every other table stand. For the rule as it is now, see lab-page.txt." : "DON'T QUOTE THE MASHERS HERE: in the table headed \"mashing\", every row ending \"one\" or \"both\" used a masher that aims dead at the partner when the two are close, which no key press does. Pressing as a key does, on the page's rule: one masher, 100 rallies in 100 stumble and 4 climb (not 91 and 21); both, 85 and 0 (not 68 and 5). Rows ending \"nobody\" and every other table stand.");   // the older mashing tables keep their old masher (no keys: true), so the files say so
   if (LAW > 1) console.log(`Game Design's ${LAW === 9 ? 'NINTH cut (docs/design/co-op-setups.md at a923f7c7d)' : 'SEVENTH cut (docs/design/co-op-setups.md at cc84adb70), replaced since: the ninth is in lab-9.txt'}.\n`);
   const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs).filter((j) => LAW === 1 && !['climb', 'close', 'page'].includes(j) || LAW > 1 && j === 'climb' || LAW === 9 && j === 'close' || (LAW > 1 && ['team', 'chains'].includes(j))) : want;
   for (const j of list) { if (!jobs[j]) { console.log('no such job: ' + j + ' (' + Object.keys(jobs).join(', ') + ')'); process.exit(2); } jobs[j](); }

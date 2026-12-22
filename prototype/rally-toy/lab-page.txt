@@ -1,0 +1,27 @@
+Mediums, any pass, on open ground. ninth: the ninth cut alone. 5 bh: the page, with Game Design's 5 body heights for "no room for a return". page: as the page plays it, at 2.
+stick held: the masher holds the left stick toward the body all the while. The one who doesn't mash times it.
+stumbles: some return is at least a quarter slower than the one before. climbs: the 4th return is at least a quarter faster than the 1st. short: fewer than 4 returns.
+
+in 100 serves: stumbles / climbs / short, by how far apart they start
+                                        | 5 bh          | 8 bh          | 12 bh         | 16 bh         | 24 bh         | 32 bh         
+both time it, ninth                     |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+both time it, 5 bh                      |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+both time it, page                      |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+one mashes, ninth                       |  99  20   0   |  99  30   0   | 100  13   0   |  93  35   0   |  14  24   0   |   0   0   0   
+one mashes, 5 bh                        |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   1   
+one mashes, page                        |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   1   
+one mashes, stick held, ninth           |  97   2   0   |  99   4   0   | 100   1   0   |  93  27   0   |  13  14   0   |   0   0   0   
+one mashes, stick held, 5 bh            |   2  77   0   |   2  90   0   |   0  72   0   |   4  67   0   |   8  48   2   |   9  27   2   
+one mashes, stick held, page            |   0 100   0   |   0 100   0   |   1 100   0   |   0 100   0   |   0  93   7   |   0  90  10   
+both mash, ninth                        |   8  84   0   |   7  92   0   |   0 100   0   |  45  62   0   |  37  67   0   |  12  94   0   
+both mash, 5 bh                         |   0  96   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+both mash, page                         |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+both mash, stick held, ninth            |  60  34   0   |  56  22   0   |  73   0   0   |  81   2   0   |  67  14   0   |  50  58   0   
+both mash, stick held, 5 bh             |  57  53   0   |  30  70   0   |  35  85   0   |  26  48   0   |  31  53   0   |   4  59   0   
+both mash, stick held, page             |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   
+the same, tapping every 12 ticks, ninth |   0  37   0   |   0  22   0   |  62   0   0   | 100   2   0   |  82   1   0   |  41  64   0   
+the same, tapping every 12 ticks, 5 bh  |   0  88   0   |   0  99   0   |   3  48   0   |   0  59   0   |   0  33   0   |   6  41   0   
+the same, tapping every 12 ticks, page  |   0  92   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0 100   0   |   0  91   0   
+the same, every 30, ninth               |  77   0   0   |  43   0   0   |  60   0   0   |  82   0   0   |  70  13   0   |  66  39   0   
+the same, every 30, 5 bh                |   0  42   0   |   8  40   0   |  32  35   0   |  33  51   0   |  45  37   0   |  25  45   0   
+the same, every 30, page                |   0  81   0   |   0  85   0   |   0  98   0   |   0 100   0   |   0 100   0   |   0 100   0   
