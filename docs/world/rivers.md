@@ -47,3 +47,18 @@ For Orb: whether rivers are wanted at all in the first gen 2 flip, or after the 
 ## Not in this design
 
 Erosion carving, deltas and floodplains, tides, a river that changes course in a fight (water v2's fill is the only water that moves), and any ring-length river (a river along the ring is merged to one span by the rules).
+
+## How many rivers a planet gets (21 December, from the code and data; nothing run)
+
+**Today: none.** `rivers.json` is `enabled: false`, for gen 2 and gen 3 alike. No planet dial turns rivers on: the water dial moves only how much is sea.
+
+**With the switch on,** every cell whose added-up runoff passes `flow.river` is river: measured in October at 4 to 5% of land cells on gen 2 planets, so a great many short streams. 6 of 12 test rings crossed one, at most 2 on a ring. **How many separate rivers that makes on a planet has never been counted.** A threshold also gives a dry planet none and a wet one very many.
+
+**For a few big ones on every planet, choose by count, not by threshold** (not built):
+
+1. Take the river mouths (a cell draining into the sea) in order of flow; keep the largest `majorCount`, 3 to 5, far enough apart to be different rivers.
+2. From each, walk upstream by the largest inflow until the flow falls below a share of the mouth's. Those cells are the rivers; no other cell is.
+3. Widen them: 5 to 24 columns today (160 to 768 units, 2 to 10 body heights), toward 48 at the mouth. They stay at most 70 units deep, so always waded.
+4. A "Rivers" setting, if wanted, is the count: none 0, few 2, some 4, many 8.
+
+All of it is in World's `rivers.gd` and `waterrec.gd`, pure and drawn from nothing, so the same on every PC. **Before any river is switched on for gen 3** the faults in `planet-with-bones.md` section 2 (row C: rivers through towns, trees cleared in the wrong place, buildings with their feet in the bed) have to be fixed.

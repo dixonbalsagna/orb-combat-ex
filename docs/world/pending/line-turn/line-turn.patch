@@ -1,0 +1,555 @@
+diff --git a/docs/world/line-turn.md b/docs/world/line-turn.md
+new file mode 100644
+index 000000000..fb60d2909
+--- /dev/null
++++ b/docs/world/line-turn.md
+@@ -0,0 +1,31 @@
++# What a fight keeps by the line, when the line turns
++
++World, 21 December 2026. `sim/world/turn.gd` (`WorldTurn`), switch `craters.json` `globe.turn` (**absent: off**), check `line_turn_check`. **Not yet run.** QA's faults CR-5, SV-17 and TR-10.
++
++## The fault
++
++The sim keeps some things by strip column: a place on the fighters' line, not on the planet. A turn puts other ground under those columns, so fight water lies on dry land, a blow fells a tree thousands of units away, and a slide's lip is left behind.
++
++## With the switch on
++
++| Kept by the line | Then | Now |
++| :--- | :--- | :--- |
++| A fight's water (`S.water`, flow, fill and wave windows) | stays on its columns | let go while the line turns. The sea, lakes and rivers are read from the planet and stay |
++| A slide's lip | three raised strip columns | a heap record at its planet point |
++| Trees (`t.x`) | read as a strip place | a tree is its place on the opening line: read where the line crosses that place now, or not at all if the line has left it (`treeBand`, 150 units) |
++
++**The cost:** water a fight let in does not come back after a turn. Keeping it would mean a water record on the planet, which is a bigger piece.
++
++## Lines this does not reach (other owners)
++
++| Owner | Where | What |
++| :--- | :--- | :--- |
++| Encounter | `sim/director/launch.gd:586` (TREE LINE) and `:920` (`propsIn(... S.trees ...)`) | read `WorldTurn.treesNow(S)` as World's readers do |
++| Rendering | `render/core/planet_view.gd` (trees drawn with a depth of their own, `look.gd` `Z_TREE_*`) | check a drawn tree and the fight's tree still agree after a turn; the sim reads at depth 0 |
++| Simulation | none needed: the switch is inside World's files | the let-go water is hashed state, changed the same way on every PC; turning the switch on moves the data hash |
++
++**Still kept by column, not in this park:** the aftermath marks (`S.aftermath`: cleared, glass), rubble with `globe.heapRecords` off, the ground props laid beside the trees, and the old place in `S.craters[i].x` that camera and effects read.
++
++## To turn it on
++
++In `data/biomes/craters.json`, under `globe`: `"turn": {"enabled": true, "treeBand": 150}`.
+diff --git a/sim/world/after.gd b/sim/world/after.gd
+index 9c3508f1c..93287ad5d 100644
+--- a/sim/world/after.gd
++++ b/sim/world/after.gd
+@@ -214,13 +214,16 @@ static func trunksIn(S: SimState, x0: float, x1: float) -> Array:
+ 	var out: Array = []
+ 	if S.aftermath.size() != SimConst.NC:
+ 		return out
+-	for t in S.trees:
+-		if t.alive or t.burn > 0.0 or S.aftermath[_col(t.x)] != CLEARED:
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if t.alive or t.burn > 0.0 or is_nan(tx) or S.aftermath[_col(tx)] != CLEARED:
+ 			continue
+-		var d0: float = SimWrap.sdx(x0, t.x)
++		var d0: float = SimWrap.sdx(x0, tx)
+ 		var d1: float = SimWrap.sdx(x0, x1)
+ 		if d0 >= minf(0.0, d1) and d0 <= maxf(0.0, d1):
+-			out.append({"x": t.x, "h": t.h})
++			out.append({"x": tx, "h": t.h})
+ 	return out
+ 
+ 
+@@ -327,8 +330,11 @@ static func _clearing(S: SimState, cols: PackedInt32Array) -> void:
+ 	var mask := {}
+ 	for i in cols:
+ 		mask[i] = true
+-	for t in S.trees:
+-		if t.alive and mask.has(_col(t.x)):
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if t.alive and not is_nan(tx) and mask.has(_col(tx)):
+ 			t.alive = false   # felled: alive false and burn 0, as the beam's own tree damage leaves it; the trunks lie across the cut (trunksIn)
+ 	_markAll(S, cols, CLEARED, 0)
+ 
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f17bceda4..79dac0bba 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1519,20 +1519,23 @@ static func _hookPath(S: SimState, f, by, b: Body, x0: float, y0: float) -> void
+ ## top) snaps, and each takes the plan's treeBrake off his speed, the way a building in BUILDING SMASH's chain does.
+ static func _snapTrees(S: SimState, f, b: Body, x0: float, y0: float, dir: float, run: float) -> void:
+ 	var keep: float = 1.0 - float(_hk.get("treeBrake", 0.0))
+-	for t in S.trees:
+-		if not t.alive:
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if not t.alive or is_nan(tx):
+ 			continue
+-		var d: float = SimWrap.sdx(x0, t.x) * dir
++		var d: float = SimWrap.sdx(x0, tx) * dir
+ 		if d <= 0.0 or d > run:
+ 			continue
+-		var g: float = WorldTerrain.groundY(S, t.x)
++		var g: float = WorldTerrain.groundY(S, tx)
+ 		var yAt: float = y0 + (b.y - y0) * d / run   # his height where he crosses it
+ 		if yAt - g >= t.h:
+ 			continue   # he flies over its top
+ 		var sp0: float = SimDetMath.hypot(b.vx / b.launchT, b.vy) if b.mode == AIR else b.vN
+ 		t.alive = false
+-		SimFx.debris(S, t.x, g + t.h * 0.8, 6, "#6b4f2a", 320.0, f.z)
+-		SimFx.dust(S, t.x, g, 2, "", f.z)
++		SimFx.debris(S, tx, g + t.h * 0.8, 6, "#6b4f2a", 320.0, f.z)
++		SimFx.dust(S, tx, g, 2, "", f.z)
+ 		b.vx *= keep
+ 		if b.mode == AIR:
+ 			b.vy *= keep
+diff --git a/sim/world/cover.gd b/sim/world/cover.gd
+index eae7a6e3f..a1f46625b 100644
+--- a/sim/world/cover.gd
++++ b/sim/world/cover.gd
+@@ -3,8 +3,11 @@ class_name WorldCover
+ 
+ 
+ static func nearTree(S: SimState, x: float) -> bool:
+-	for t in S.trees:
+-		if t.alive and absf(SimWrap.sdx(x, t.x)) < 120.0 * SimConst.WS:
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if t.alive and not is_nan(tx) and absf(SimWrap.sdx(x, tx)) < 120.0 * SimConst.WS:
+ 			return true
+ 	return false
+ 
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 275bfe9fd..4fabc7136 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -472,10 +472,13 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
+ 						S.rubble[i2] = maxf(0.0, S.rubble[i2] - (S.deform[i2] - target))
+ 					S.deform[i2] = target
+ 			skid = -dir * len
+-	for t in S.trees:
+-		if t.alive and absf(SimWrap.sdx(xw, t.x)) < R * TREE_FELL_K:
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if t.alive and not is_nan(tx) and absf(SimWrap.sdx(xw, tx)) < R * TREE_FELL_K:
+ 			t.alive = false
+-			SimFx.debris(S, t.x, WorldTerrain.groundY(S, t.x) + 10.0, 3, "#2f4a25", 300.0)
++			SimFx.debris(S, tx, WorldTerrain.groundY(S, tx) + 10.0, 3, "#2f4a25", 300.0)
+ 	S.world.craters += 1.0
+ 	var rec := SimState.Crater.new()
+ 	rec.x = xw; rec.y = y0; rec.r = R; rec.depth = d; rec.rim = hr; rec.energy = E
+@@ -764,6 +767,10 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
+ 
+ ## A small raised lip where a slide ends: two columns ahead in the direction of travel.
+ static func berm(S: SimState, x: float, vx: float, hw: float, h: float, z: float = 0.0) -> void:
++	if WorldTurn.on() and S.planetGen >= 3 and "store" in S and S.frame != null and h > 0.0:   # the lip stays where it was made when the line turns (globe.turn): a heap on the planet, not a raise of three strip columns
++		var p: Array = _pointOf(S, SimWrap.wrap(x + (SimConst.COL if vx >= 0.0 else -SimConst.COL)))
++		if not p.is_empty() and WorldStore.addHeap(S, p, maxf(hw, 3.0 * SimConst.COL), h, S.T, -1) >= 0:
++			return
+ 	if not S.depthOn:
+ 		_berm(S, x, vx, hw, h)
+ 		return
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index cc28f9381..332a1a49c 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -48,6 +48,8 @@ static var T_ON: bool = false           # an impact's energy takes its tier from
+ static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
+ static var G_CUT_ONLY: bool = false     # ... and only ever cut: nothing is raised to the level, and a newer crater's rim is not laid inside an older bowl (globe.cutOnly; docs/world/crater-new-base.md)
+ static var G_HEAPS: bool = false        # a fallen house's rubble is a record at its planet point, not the strip's (globe.heapRecords; docs/world/heaps-as-records.md)
++static var G_TURN: bool = false         # globe.turn.enabled
++static var G_TURN_BAND: float = 150.0   # globe.turn.treeBand
+ static var G_SETTLE_G: bool = false   # grooves (trenches, scars) settle to the angle of repose too: off until step 3 (trench widths by force), see globe-step2.md
+ 
+ 
+@@ -142,6 +144,27 @@ static func globeHeapRecords() -> bool:
+ 	return G_HEAPS
+ 
+ 
++## What a fight keeps by the line follows the planet when the line turns (globe.turn; WorldTurn). Off when the key is absent.
++static func globeTurnOn() -> bool:
++	if not _loaded:
++		_load()
++	return G_TURN
++
++
++## A tree this near the line, in units across it, is one the fight can touch.
++static func globeTurnBand() -> float:
++	if not _loaded:
++		_load()
++	return G_TURN_BAND
++
++
++static func setTurn(on_: bool, band: float = 150.0) -> void:
++	if not _loaded:
++		_load()
++	G_TURN = on_
++	G_TURN_BAND = band
++
++
+ static func setHeapRecords(on_: bool) -> void:
+ 	if not _loaded:
+ 		_load()
+@@ -237,6 +260,8 @@ static func _load() -> void:
+ 	G_FLATTEN_FADE = 1.45
+ 	G_CUT_ONLY = false
+ 	G_HEAPS = false
++	G_TURN = false
++	G_TURN_BAND = 150.0
+ 	G_SETTLE_G = false
+ 	T_ON = false
+ 	T_E = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])
+@@ -312,6 +337,9 @@ static func _load() -> void:
+ 		G_FURROW = bool(j.globe.get("furrow", false))
+ 		G_CUT_ONLY = bool(j.globe.get("cutOnly", false))
+ 		G_HEAPS = bool(j.globe.get("heapRecords", false))
++		var turn: Dictionary = j.globe.get("turn", {})
++		G_TURN = bool(turn.get("enabled", false))
++		G_TURN_BAND = float(turn.get("treeBand", 150.0))
+ 		G_FLATTEN = bool(j.globe.get("flatten", false))
+ 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
+ 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+diff --git a/sim/world/fire.gd b/sim/world/fire.gd
+index 31943b1c7..8020e0578 100644
+--- a/sim/world/fire.gd
++++ b/sim/world/fire.gd
+@@ -123,20 +123,22 @@ static func _igniteRead(S: SimState, x: float, y: float, r: float) -> void:
+ 		if t.alive and t.burn > 0.0:
+ 			burning += 1
+ 	var seed: int = int(S.game.seed)
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
+ 	for i in range(S.trees.size()):
+ 		if burning >= K_MAX:
+ 			return
+ 		var t = S.trees[i]
+-		if not t.alive or t.burn > 0.0:
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if not t.alive or t.burn > 0.0 or is_nan(tx):
+ 			continue
+-		var d: float = absf(SimWrap.sdx(x, t.x))
+-		if d < r * K_BAND_LO or d >= r * K_BAND_HI or y >= WorldTerrain.groundY(S, t.x) + r * K_BAND_HI:
++		var d: float = absf(SimWrap.sdx(x, tx))
++		if d < r * K_BAND_LO or d >= r * K_BAND_HI or y >= WorldTerrain.groundY(S, tx) + r * K_BAND_HI:
+ 			continue
+-		var p: float = K_CHANCE * flammability(t.x)
++		var p: float = K_CHANCE * flammability(tx)
+ 		if p > 0.0 and SimRng.keyed(seed, "fire/ig", i * 100003 + S.tick) < p:
+ 			t.burn = 1.0 / float(K_TICKS)
+ 			burning += 1
+-			SimFx.fire(S, t.x, WorldTerrain.groundY(S, t.x), 2)
++			SimFx.fire(S, tx, WorldTerrain.groundY(S, tx), 2)
+ 
+ 
+ ## One tick (WorldWater.step calls it): each burning tree burns a little more, burns out at 1 (dead, burn 1, a small flame), goes out in water, and, every `every` ticks, may light a flammable tree within
+@@ -159,11 +161,13 @@ static func _stepRead(S: SimState) -> void:
+ 	var COL: float = SimConst.COL
+ 	var spreadTick: bool = S.tick % K_EVERY == 0
+ 	var buckets: Dictionary = {}
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
+ 	if spreadTick:
+ 		for j in range(S.trees.size()):
+ 			var u = S.trees[j]
+-			if u.alive and u.burn <= 0.0:
+-				var bc: int = int(floor(SimWrap.wrap(u.x) / COL)) / 9
++			var ux: float = u.x if txs.is_empty() else txs[j]
++			if u.alive and u.burn <= 0.0 and not is_nan(ux):
++				var bc: int = int(floor(SimWrap.wrap(ux) / COL)) / 9
+ 				if not buckets.has(bc):
+ 					buckets[bc] = []
+ 				buckets[bc].append(j)
+@@ -172,19 +176,22 @@ static func _stepRead(S: SimState) -> void:
+ 	var nb: int = maxi(1, NC / 9)
+ 	for i in burning:
+ 		var t = S.trees[i]
+-		var col: int = int(floor(SimWrap.wrap(t.x) / COL)) % NC
+-		if S.water[col] > K_QUENCH:
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		var off: bool = is_nan(tx)   # the line has left it: it burns on, unseen by water or neighbours
++		var col: int = 0 if off else int(floor(SimWrap.wrap(tx) / COL)) % NC
++		if not off and S.water[col] > K_QUENCH:
+ 			t.burn = 0.0   # the water puts it out
+ 			continue
+ 		t.burn += 1.0 / float(K_TICKS)
+ 		if t.burn >= 1.0:
+ 			t.burn = 1.0
+ 			t.alive = false
+-			SimFx.fire(S, t.x, WorldTerrain.groundY(S, t.x), 1)
++			if not off:
++				SimFx.fire(S, tx, WorldTerrain.groundY(S, tx), 1)
+ 			continue
+-		if not spreadTick or burning.size() + lit >= K_MAX:
++		if off or not spreadTick or burning.size() + lit >= K_MAX:
+ 			continue
+-		var bc0: int = int(floor(SimWrap.wrap(t.x) / COL)) / 9
++		var bc0: int = int(floor(SimWrap.wrap(tx) / COL)) / 9
+ 		for db in range(-2, 3):
+ 			var key: int = posmod(bc0 + db, nb)
+ 			if not buckets.has(key):
+@@ -193,11 +200,12 @@ static func _stepRead(S: SimState) -> void:
+ 				var u = S.trees[j]
+ 				if not u.alive or u.burn > 0.0:
+ 					continue
+-				var d: float = absf(SimWrap.sdx(t.x, u.x))
++				var ux: float = u.x if txs.is_empty() else txs[j]
++				var d: float = absf(SimWrap.sdx(tx, ux))
+ 				if d > K_SPREAD_R:
+ 					continue
+-				var p: float = K_SPREAD * flammability(u.x) * (1.0 - d / K_SPREAD_R) * float(K_EVERY) / 60.0
++				var p: float = K_SPREAD * flammability(ux) * (1.0 - d / K_SPREAD_R) * float(K_EVERY) / 60.0
+ 				if SimRng.keyed(seed, "fire/sp", ((i * 4099 + j) * 977 + S.tick) & 0x7FFFFFFF) < p:
+ 					u.burn = 1.0 / float(K_TICKS)
+ 					lit += 1
+-					SimFx.fire(S, u.x, WorldTerrain.groundY(S, u.x), 2)
++					SimFx.fire(S, ux, WorldTerrain.groundY(S, ux), 2)
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 2f4b645fc..ebb875a2e 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -858,15 +858,18 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		S.world.fallFold = 0.0
+ 	if treeMode == "none":
+ 		return levelled
+-	for t in S.trees:
+-		if t.alive and absf(SimWrap.sdx(x, t.x)) < r * 0.7 and y < WorldTerrain.groundY(S, t.x) + r:
++	var txs: PackedFloat64Array = WorldTurn.treesNow(S)
++	for i in range(S.trees.size()):
++		var t = S.trees[i]
++		var tx: float = t.x if txs.is_empty() else txs[i]
++		if t.alive and not is_nan(tx) and absf(SimWrap.sdx(x, tx)) < r * 0.7 and y < WorldTerrain.groundY(S, tx) + r:
+ 			t.alive = false
+ 			if treeMode == "burn":
+ 				t.burn = 1.0
+ 			if treeMode == "snap":
+-				SimFx.debris(S, t.x, WorldTerrain.groundY(S, t.x) + t.h * 0.8, 6, "#6b4f2a", 320.0)
++				SimFx.debris(S, tx, WorldTerrain.groundY(S, tx) + t.h * 0.8, 6, "#6b4f2a", 320.0)
+ 			elif treeMode != "fell":
+-				SimFx.fire(S, t.x, WorldTerrain.groundY(S, t.x), 2)
++				SimFx.fire(S, tx, WorldTerrain.groundY(S, tx), 2)
+ 	if WorldFire.on() and (treeMode == "area" or treeMode == "burn"):   # window 18: the trees just beyond the felled ring may catch (the modes that carry the fire cue)
+ 		WorldFire.ignite(S, x, y, r)
+ 	return levelled
+diff --git a/sim/world/tools/line_turn_check.gd b/sim/world/tools/line_turn_check.gd
+new file mode 100644
+index 000000000..86f4da74c
+--- /dev/null
++++ b/sim/world/tools/line_turn_check.gd
+@@ -0,0 +1,96 @@
++extends "res://sim/world/tools/check_base.gd"
++## What a fight keeps by the line follows the planet when the line turns (craters.json globe.turn; WorldTurn; docs/world/line-turn.md). Ends on "LINETURN: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/line_turn_check.gd [-- --negative-control]
++## Off (the key absent): as before. On: no fight water left by column, a slide's lip where it was made, a tree read where it stands. The negative control leaves the switch off in the "on" rows: they must fail.
++
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _mk() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	return S
++
++
++## Turn the line `deg` degrees about strip x `px` and step until it rests.
++func _turn(S: SimState, deg: float, px: float) -> bool:
++	if not SimSwing.ask(S, {"deg": deg, "cause": "launch", "pivotX": SimWrap.wrap(px)}):
++		return false
++	for t in range(900):
++		SimCore.step(S)
++		S.out.fx.clear()
++		if not S.swing.active:
++			return true
++	return false
++
++
++func _at(S: SimState, x: float) -> Array:
++	SimField.pointAt(S, x)
++	return [SimField.ox, SimField.oy, SimField.oz]
++
++
++func _wetColumns(S: SimState) -> int:
++	var n: int = 0
++	for i in range(SimConst.NC):
++		if S.water[i] > 1.0:
++			n += 1
++	return n
++
++
++## A fight's water by column, a lip, and the trees, through one turn: [columns wet after, lip height before, after, records added by the lip, trees read, the furthest a read tree stands from its own place, trees gone]
++func _through() -> Array:
++	var S := _mk()
++	var px: float = S.fighters[0].x
++	var w0: int = int(SimConst.NC) / 3
++	for i in range(w0, w0 + 40):
++		S.water[i] = 50.0
++	var lx: float = SimWrap.wrap(px + 3000.0)
++	var before: int = S.storeN
++	var q: Array = _at(S, SimWrap.wrap(lx + SimConst.COL))
++	var g0: float = WorldTerrain.groundY(S, SimWrap.wrap(lx + SimConst.COL))
++	WorldCrater.berm(S, lx, 1.0, 40.0, 30.0)
++	var added: int = S.storeN - before
++	var up: float = WorldStore.heightDelta(S, q[0], q[1], q[2]) if added > 0 else WorldTerrain.groundY(S, SimWrap.wrap(lx + SimConst.COL)) - g0
++	var turned: bool = _turn(S, 45.0, px)
++	var after: float = WorldStore.heightDelta(S, q[0], q[1], q[2])
++	var xs: PackedFloat64Array = WorldTurn.treesNow(S)
++	var read: int = 0
++	var far: float = 0.0
++	var gone: int = 0
++	for i in range(xs.size()):
++		if is_nan(xs[i]):
++			gone += 1
++			continue
++		read += 1
++		SimField.pointIn(S.frame0, S.trees[i].x)
++		var a: Array = [SimField.ox, SimField.oy, SimField.oz]
++		var b: Array = _at(S, xs[i])
++		var d: float = Vector3(a[0] - b[0], a[1] - b[1], a[2] - b[2]).length() * SimField.R
++		far = maxf(far, d)
++	var out: Array = [_wetColumns(S) if turned else -1, up, after, added, read, far, gone, S.waterWin.size(), S.trees.size()]
++	SimCore.dispose(S)
++	return out
++
++
++func _init() -> void:
++	var control: bool = OS.get_cmdline_user_args().has("--negative-control")
++	WorldCraters.setTurn(false)
++	var off: Array = _through()
++	print("off: as before")
++	ok(off[0] >= 40, "the columns that held water still do after a 45 degree turn (%d)" % off[0])
++	ok(off[3] == 0 and off[4] == 0 and off[6] == 0, "a lip is strip ground, and no tree is re-read")
++	print("on%s" % (": the negative control leaves it off" if control else ""))
++	WorldCraters.setTurn(not control)
++	var on: Array = _through()
++	ok(on[0] == 0 and on[7] == 0, "after the turn no column holds the fight's water and no window is open (%d, %d)" % [on[0], on[7]])
++	ok(on[3] == 1 and on[1] > 10.0 and absf(on[2] - on[1]) < 0.01, "a slide's lip is one record, %.1f high before the turn and %.1f after, at the same place" % [on[1], on[2]])
++	ok(on[4] > 0 and on[6] > 0 and on[4] + on[6] == on[8] and on[5] <= 151.0, "of %d trees the line still reaches %d, each within %.0f units of its own place, and has left %d" % [on[8], on[4], on[5], on[6]])
++	WorldCraters.setTurn(false)
++	print("LINETURN: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/sim/world/turn.gd b/sim/world/turn.gd
+new file mode 100644
+index 000000000..04d0b7f7c
+--- /dev/null
++++ b/sim/world/turn.gd
+@@ -0,0 +1,53 @@
++class_name WorldTurn
++## What a fight keeps by the line, when the line turns (craters.json globe.turn; docs/world/line-turn.md). The strip's columns are places on the line, and a turn puts other ground under them, so whatever is kept by
++## column stays behind. On: the fight's water is let go while the line turns, a slide's lip is a heap record on the planet, and the fight reads a tree where it stands on the planet. Off (the key absent) nothing changes.
++
++static var _key := PackedFloat64Array()   # the two frames the trees' places were worked out under
++static var _trees = null                  # and the tree list they were worked out for
++static var _xs := PackedFloat64Array()
++
++
++static func on() -> bool:
++	return WorldCraters.globeTurnOn()
++
++
++## Where each tree of S.trees stands on the line now, or NAN where the line has left it. EMPTY when every tree stands at its own x: the switch off, or a line that has not turned. A reader takes t.x when this is empty.
++## A tree's place on the planet is its x on the opening line (S.frame0). Worked out from the state alone, and kept until either frame or the list changes, so a rollback reads the same.
++static func treesNow(S) -> PackedFloat64Array:
++	if not on() or S.frame == null or S.frame0 == null:
++		return PackedFloat64Array()
++	var a = S.frame0
++	var b = S.frame
++	if a.x0 == b.x0 and a.px == b.px and a.py == b.py and a.pz == b.pz and a.tx == b.tx and a.ty == b.ty and a.tz == b.tz:
++		return PackedFloat64Array()
++	var key := PackedFloat64Array([a.x0, a.px, a.py, a.pz, a.tx, a.ty, a.tz, b.x0, b.px, b.py, b.pz, b.tx, b.ty, b.tz])
++	if key == _key and is_same(_trees, S.trees) and _xs.size() == S.trees.size():
++		return _xs
++	var R: float = SimField.R
++	var band: float = WorldCraters.globeTurnBand()
++	var nx: float = b.ty * b.pz - b.tz * b.py
++	var ny: float = b.tz * b.px - b.tx * b.pz
++	var nz: float = b.tx * b.py - b.ty * b.px
++	var xs := PackedFloat64Array()
++	xs.resize(S.trees.size())
++	for i in range(S.trees.size()):   # its own locals, not SimField's scratch: a reader may be in the middle of using that
++		var u: float = SimWrap.sdx(a.x0, S.trees[i].x) / R
++		var c: float = SimDetMath.cos(u)
++		var s: float = SimDetMath.sin(u)
++		var qx: float = a.px * c + a.tx * s
++		var qy: float = a.py * c + a.ty * s
++		var qz: float = a.pz * c + a.tz * s
++		if absf(R * WorldPlanet.asinf(qx * nx + qy * ny + qz * nz)) > band:
++			xs[i] = NAN
++		else:
++			xs[i] = SimWrap.wrap(b.x0 + R * WorldPlanet.atan2f(qx * b.tx + qy * b.ty + qz * b.tz, qx * b.px + qy * b.py + qz * b.pz))
++	_key = key
++	_trees = S.trees
++	_xs = xs
++	return xs
++
++
++## The fight's water let go: it is kept by column (S.water and the flow, fill and wave windows), and other ground is coming under those columns. The sea, the lakes and the rivers are read from the planet and stay.
++static func dropWater(S) -> void:
++	S.water.fill(0.0)
++	S.waterWin.clear()
+diff --git a/sim/world/water.gd b/sim/world/water.gd
+index 154e09a82..439590df0 100644
+--- a/sim/world/water.gd
++++ b/sim/world/water.gd
+@@ -370,6 +370,8 @@ static func step(S: SimState) -> void:
+ 		WorldAfter.step(S)   # a beam's aftermath (after.gd): its timed jobs, every unfrozen tick
+ 	if WorldFire.on():   # window 18: the burning trees, a tick (nothing runs when none burns)
+ 		WorldFire.step(S)
++	if S.frame != null and S.swing != null and S.swing.active and WorldTurn.on():
++		WorldTurn.dropWater(S)   # the line is turning: a fight's water is kept by column (craters.json globe.turn)
+ 	if S.frame != null and (SimSwing.waterHeld(S) or (warmCols() > 0 and S.swing != null and S.swing.active)):   # flowWarm: the line is turning, or paused with its strip just re-posed: every ground read of a window is cold (a swing's first tick read 1,067 columns, 21 to 31 ms), so the water waits for the swing to end and for its own warm
+ 		return
+ 	if S.waterWin.is_empty() or int(S.waterTick) % STEP_TICKS != 0:
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 0eb23ab3d..fdf8c8c9a 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -63,6 +63,16 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": { "type": "string" } },
+       "properties": {
++        "turn": {
++          "type": "object",
++          "additionalProperties": false,
++          "description": "Optional. What a fight keeps by the line follows the planet when the line turns (WorldTurn; docs/world/line-turn.md). Absent: off.",
++          "required": ["enabled", "treeBand"],
++          "properties": {
++            "enabled": { "type": "boolean" },
++            "treeBand": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000, "description": "A tree this many units from the line or nearer is one the fight can touch." }
++          }
++        },
+         "floor": { "type": "number", "exclusiveMaximum": 0 },
+         "ceil": { "type": "number", "exclusiveMinimum": 0 },
+         "repose": { "type": "number", "minimum": 0.5 },
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..d6f8e45bb 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -8,7 +8,7 @@
+     "power_world_check",
+     "memory_model_check",
+     "control_check", "craters_check", "deepencheck", "demostart_check", "density_check", "depthreads_check", "directcheck", "epoch_check", "far_check", "farmap_check",
+-    "farsites_check", "field_check", "field_plan_check", "field_crater_check", "field_water_check", "field_lot_check", "everywhere_check", "far_people_check", "places_cache_check", "field_crack_check", "field_scorch_check", "field_trench_check", "field_cache_check", "planet_cache_check", "field_load_check", "field_records_check", "field_subcap_check", "fill_check", "store_check", "fire_check", "gen2_state_check", "ground_check", "ground_props_check", "host_check", "interior_check", "isect_check", "lakes_check",
++    "farsites_check", "field_check", "field_plan_check", "field_crater_check", "field_water_check", "line_turn_check", "field_lot_check", "everywhere_check", "far_people_check", "places_cache_check", "field_crack_check", "field_scorch_check", "field_trench_check", "field_cache_check", "planet_cache_check", "field_load_check", "field_records_check", "field_subcap_check", "fill_check", "store_check", "fire_check", "gen2_state_check", "ground_check", "ground_props_check", "host_check", "interior_check", "isect_check", "lakes_check",
+     "default_gate_check",
+     "land_check", "minecheck", "noise_check", "planet_check", "planet_world_check", "props_check", "repeat_check", "ringpick_check", "rivers_check", "sea_rules_check",
+     "beam_grid_check",
+@@ -101,6 +101,7 @@
+     "field_plan_check": 40,
+     "field_crater_check": 8,
+     "field_water_check": 6,
++    "line_turn_check": 25,
+     "field_lot_check": 5,
+     "everywhere_check": 21,
+     "far_people_check": 16,
