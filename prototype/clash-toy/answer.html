@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clash Toy: the answer</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; }
+  #say { font-size: 16px; color: #e6e8ec; margin: 8px 2px 0; min-height: 46px; }
+  #both, #score { font-size: 15px; color: #cfd3d9; margin: 4px 2px 0; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 6px 10px; cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  #bStart { font-size: 17px; padding: 8px 16px; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 6px 0 0; }
+  kbd { font: inherit; font-size: 14px; border: 1px solid #5a616c; border-radius: 4px; padding: 0 6px; background: #262a31; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1040px) { #app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<noscript>The Clash Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>Clash Toy: the answer</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+  <p>This page has bright moving beams and a burst at the end of each clash. If flashing or moving light bothers you, do not use it.</p>
+</div>
+<div id="app">
+  <div id="stageWrap">
+    <canvas id="c" width="960" height="540" tabindex="-1" aria-label="The fighter on the right charges a beam and fires it at you. You answer with your own beam. A strip along the bottom shows how long you had."></canvas>
+    <p id="say" aria-live="polite"></p>
+    <p id="both"></p>
+    <p id="score"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>Play</legend>
+      <div class="row"><button id="bStart">Start a try</button></div>
+      <p class="hint">You are on the left. Watch the other fighter. When their beam charges or comes at you, hold <kbd>Space</kbd> to answer with your own. Keep holding: your beam leaves by itself a moment later. <kbd>R</kbd> starts a new try.</p>
+      <p class="hint">Holding before they start to charge does not count. Let go and wait for them.</p>
+    </fieldset>
+    <fieldset>
+      <legend>How long you have to answer</legend>
+      <div class="row" id="rulesPick"></div>
+      <p class="hint" id="ruleNote"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Their beam</legend>
+      <div class="row" id="stages"></div>
+    </fieldset>
+    <fieldset>
+      <legend>How far apart</legend>
+      <div class="row" id="dists"></div>
+      <label class="ck"><input type="checkbox" id="kMix"> Mix it up: a different beam and distance each try</label>
+    </fieldset>
+    <fieldset>
+      <legend>What you were doing</legend>
+      <label class="ck"><input type="checkbox" id="kBusy"> Mid-swing: you are in the middle of a blow when they fire, so your answer has to wait for it to end (up to half a second)</label>
+    </fieldset>
+    <fieldset>
+      <legend>The strip along the bottom</legend>
+      <label class="ck"><input type="checkbox" id="kStrip" checked> Show it while you play (off: only after each try)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Sound</legend>
+      <label class="ck"><input type="checkbox" id="kSound" checked> Play the charge and the hits</label>
+    </fieldset>
+    <details>
+      <summary>The rules this toy uses</summary>
+      <ul id="rules"></ul>
+    </details>
+  </div>
+</div>
+
+<script id="engine">
+// The opening's sums. No drawing, no page, no clock: one call to step() is one tick (a sixtieth of a second).
+// The other fighter waits, charges, then fires. You push (hold) to answer; your beam leaves RULES.ready ticks later if you kept holding.
+// Whether the two beams meet is read from LATEST: the game's own measured numbers, not this toy's.
+var OP = (function () {
+  'use strict';
+  // The latest push, in ticks after the other fighter's fire, that still meets. Encounter's grid of 21 December, open air:
+  // docs/director/pending/b2-answers/README.md. Rows are the other beam's stage 1 to 3; columns are DIST.
+  var DIST = [10, 20, 30, 40, 50, 60];   // body heights apart
+  var LATEST = {
+    today:   [[5, 13, 21, 28, 36, 39], [28, 34, 40, 45, 50, 56], [45, 50, 54, 58, 63, 67]],
+    'catch': [[50, 50, 50, 57, 64, 39], [62, 62, 62, 64, 69, 75], [78, 78, 78, 78, 81, 86]]
+  };
+  var RULES = {
+    ready: 12,                  // ticks from your push until your beam leaves your hands (a first guess)
+    charge: [36, 60, 84],       // ticks the other fighter charges before firing, by stage (a first guess, for the picture)
+    idle: [45, 150],            // they start to charge this many ticks in: drawn once a try from the seed
+    blow: 30,                   // the mid-swing switch: your blow lasts this many ticks, and their fire lands somewhere inside it
+    speed: [1.29, 1.79, 2.27],  // for the picture: how fast their beam's front flies, body heights a tick, by stage (fitted to the grid)
+    len: [10, 34, 53]           // for the picture: how many ticks their beam keeps coming, by stage (fitted to the grid)
+  };
+
+  function rnd(S) {
+    var t = (S.rng = (S.rng + 0x6D2B79F5) | 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  function key(rule) { return rule === 'catch' ? 'catch' : 'today'; }
+  function latest(rule, stage, d) { return LATEST[key(rule)][stage - 1][d]; }
+  function arrive(stage, d) { return DIST[d] / RULES.speed[stage - 1]; }   // ticks for their beam's front to reach you
+  function verdict(stage, d, rel) { return { today: rel <= latest('today', stage, d), 'catch': rel <= latest('catch', stage, d) }; }
+
+  // busy: you are in the middle of a blow when they fire. A hold during the blow becomes a push the tick the blow ends.
+  function start(rule, stage, d, seed, busy) {
+    var S = { rule: key(rule), stage: stage, d: d, t: 0, rng: seed | 0, phase: 'idle', chargeAt: 0, fireAt: 0, busy: 0, swingFrom: 0, swingTo: 0,
+              pushAt: -1, ansAt: -1, armed: false, waiting: false, drops: 0, early: 0, result: null, ev: [] };
+    S.chargeAt = RULES.idle[0] + Math.floor(rnd(S) * (RULES.idle[1] - RULES.idle[0]));
+    S.fireAt = S.chargeAt + RULES.charge[stage - 1];
+    S.busy = busy ? Math.floor(rnd(S) * (RULES.blow + 1)) : 0;          // ticks of your blow still to run when they fire
+    S.swingTo = S.fireAt + S.busy; S.swingFrom = busy ? S.swingTo - RULES.blow : S.swingTo;
+    return S;
+  }
+
+  function finish(S, end, rel) {
+    var ta = arrive(S.stage, S.d), tf = S.t - S.fireAt, where = 'none', p = -1, hurt = 1;
+    if (end === 'met') {
+      if (S.ansAt <= S.fireAt) { where = 'middle'; p = 0; hurt = 0; }          // your beam was out before theirs
+      else if (tf < ta) { where = 'gap'; p = -(tf / ta); hurt = 0; }           // met in the air, before theirs reached you
+      else { where = 'hands'; p = -1; hurt = Math.min(1, (tf - ta) / RULES.len[S.stage - 1]); }   // met at your hands, with theirs on you
+    }
+    S.phase = 'done';
+    S.result = { end: end, rel: rel, where: where, p: p, hurt: hurt, ticks: S.t, busy: S.busy,
+                 would: rel === null ? { today: false, 'catch': false } : verdict(S.stage, S.d, rel),
+                 latest: { today: latest('today', S.stage, S.d), 'catch': latest('catch', S.stage, S.d) } };
+    S.ev.push({ k: 'end', end: end });
+  }
+
+  function step(S, inp) {
+    if (S.phase === 'done') return S;
+    var hold = !!(inp && inp.hold), rel;
+    S.ev = [];
+    if (S.t === S.chargeAt) { S.phase = 'charge'; S.ev.push({ k: 'charge' }); }
+    if (S.t === S.fireAt) { S.phase = 'out'; S.ev.push({ k: 'fire' }); }
+    if (!hold) {
+      S.armed = true; S.waiting = false;                // the key has been seen up, so the next hold is a push
+      if (S.pushAt >= 0 && S.ansAt < 0) { S.pushAt = -1; S.drops++; S.ev.push({ k: 'drop' }); }   // let go before your beam left
+    } else if (S.armed && S.pushAt < 0 && S.ansAt < 0) {
+      if (S.t < S.chargeAt) { S.armed = false; S.early++; S.ev.push({ k: 'early' }); }   // nothing to answer yet
+      else if (S.t >= S.swingFrom && S.t < S.swingTo) { if (!S.waiting) { S.waiting = true; S.ev.push({ k: 'wait' }); } }   // mid-swing: it waits
+      else { S.pushAt = S.t; S.waiting = false; S.ev.push({ k: 'push' }); }
+    }
+    if (S.pushAt >= 0 && S.ansAt < 0 && S.t - S.pushAt >= RULES.ready) { S.ansAt = S.t; S.ev.push({ k: 'answer' }); }
+    if (S.ansAt >= 0 && S.t >= S.fireAt) {
+      rel = S.pushAt - S.fireAt;
+      finish(S, verdict(S.stage, S.d, rel)[S.rule] ? 'met' : 'late', rel);
+    } else if (S.pushAt < 0 && S.t - S.fireAt > latest('catch', S.stage, S.d) + RULES.ready) {
+      finish(S, 'none', null);
+    }
+    S.t++;
+    return S;
+  }
+
+  // For the picture only: where their beam is. front and tail are shares of the way from them (0) to you (1).
+  // caught: with the new rule, a beam that has reached you while you hold an answer stops at your hands and waits.
+  function stream(S) {
+    var tf = S.t - S.fireAt, ta = arrive(S.stage, S.d), L = RULES.len[S.stage - 1];
+    if (tf < 0) return { out: false, front: 0, tail: 0, on: 0, caught: false };
+    return { out: true, front: Math.min(1, tf / ta), tail: Math.max(0, Math.min(1, (tf - L) / ta)),
+             on: tf < ta ? 0 : Math.min(1, (tf - ta) / L), caught: S.rule === 'catch' && S.pushAt >= 0 && tf >= ta };
+  }
+
+  return { RULES: RULES, DIST: DIST, LATEST: LATEST, start: start, step: step, latest: latest, arrive: arrive, verdict: verdict, stream: stream };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var R = OP.RULES, cv = document.getElementById('c'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  var COL = [{ dark: '#1b6f78', mid: '#39c2c9', lite: '#c8f4f2', body: '#2d8f96' },
+             { dark: '#8a4a14', mid: '#f0913a', lite: '#ffe2bd', body: '#b96a22' }];
+  var YB = 250, GROUND = 384;
+  var PICK = [{ id: 'today', name: 'Today\'s timing', note: 'As the game has it now. Your beam has to leave your hands while theirs is still on its way or still pouring over you. Up close that is over almost before you can move.' },
+              { id: 'catch', name: 'New: the catch', note: 'While you hold an answer, their beam stops at your hands and waits there, lit, until yours leaves. You still take what it deals while it waits. It buys you time, not safety.' }];
+  var STAGES = ['Quick', 'Charged', 'Fully charged'];
+  var DISTS = [{ d: 0, name: 'Close' }, { d: 2, name: 'Middle' }, { d: 4, name: 'Far' }];
+  var U = { rule: 0, stage: 1, dist: 1, mix: false, busy: false, strip: true, sound: true, round: 0, tries: 0, met: [0, 0] }, frozen = false;
+  var S = null, keys = {}, fx = null, said = '', mixSeed = 1;
+
+  // ----- sound: low and short. Made on the first key or click.
+  var ac = null;
+  function audio() { if (!ac && U.sound) { var A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } return U.sound ? ac : null; }
+  function tone(freq, len, vol, type) {
+    var a = audio(); if (!a) return;
+    var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.linearRampToValueAtTime(freq * 0.6, t + len);
+    g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, t + len);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + len + 0.02);
+  }
+  function sec(t) { return (t / 60).toFixed(2); }
+
+  // ----- a try
+  function newTry() {
+    U.round++;
+    if (U.mix) {   // a different beam and distance each try, from a count, so a sitting replays
+      mixSeed = (mixSeed * 73 + 11) % 997; U.stage = 1 + mixSeed % 3; U.dist = Math.floor(mixSeed / 3) % 3; refresh();
+    }
+    S = OP.start(PICK[U.rule].id, U.stage, DISTS[U.dist].d, 7919 * U.round + 17, U.busy);
+    fx = null;
+    say('Watch them. When they start to charge, hold Space to answer.');
+    document.getElementById('both').textContent = '';
+  }
+  function tick() {
+    if (!S || S.phase === 'done') { if (fx) fx.t++; return; }
+    OP.step(S, { hold: !!keys[' '] });
+    for (var i = 0; i < S.ev.length; i++) {
+      var e = S.ev[i];
+      if (e.k === 'charge') tone(180, 0.5, 0.18, 'triangle');
+      if (e.k === 'fire') { tone(74, 0.22, 0.5); tone(148, 0.08, 0.14, 'triangle'); }
+      if (e.k === 'push') { tone(260, 0.1, 0.2, 'triangle'); say('Answering. Keep holding.'); }
+      if (e.k === 'early') say('They have not started. Let go, and wait for their charge.');
+      if (e.k === 'drop') say('You let go before your beam left. Hold until it goes.');
+      if (e.k === 'wait') say('Your blow is still landing. Keep holding: your answer starts the moment it ends.');
+      if (e.k === 'answer') tone(110, 0.16, 0.35);
+      if (e.k === 'end') ended();
+    }
+    if (S.phase === 'charge' && (S.t - S.chargeAt) % 8 === 0) tone(200 + (S.t - S.chargeAt) * 3, 0.05, 0.1, 'triangle');
+  }
+  function ended() {
+    var r = S.result, lt = r.latest.today, lc = r.latest['catch'], line;
+    fx = { t: 0, r: r, s: OP.stream(S) };
+    if (r.end === 'met') { tone(52, 0.5, 0.6); tone(40, 0.7, 0.5, 'triangle'); } else tone(60, 0.35, 0.45, 'square');
+    if (r.end === 'none') line = 'You did not answer. Their whole beam hit you.';
+    else if (r.end === 'late') line = 'Too late. You pushed ' + sec(r.rel) + ' seconds after they fired, and their beam had gone. No struggle, and you took all of it.';
+    else if (r.where === 'middle') line = 'You answered while they were still charging. That always meets. A struggle starts in the middle.';
+    else if (r.where === 'gap') line = 'Met in the air, ' + sec(r.rel) + ' seconds after they fired. A struggle starts, and their beam never touched you.';
+    else if (S.rule === 'catch') line = 'Caught. Their beam waited at your hands until yours left. A struggle starts. It cost you ' + Math.round(r.hurt * 100) + ' parts in a hundred of their beam.';
+    else line = 'Met at your hands, with their beam already on you. A struggle starts. It cost you ' + Math.round(r.hurt * 100) + ' parts in a hundred of their beam.';
+    if (r.busy > 0 && r.rel === r.busy) line += ' Your blow held your answer up until then.';
+    say(line);
+    if (r.rel !== null) {
+      U.tries++; if (r.would.today) U.met[0]++; if (r.would['catch']) U.met[1]++;
+      document.getElementById('both').textContent = r.rel < 0 ? 'The same press, both ways: it meets either way.'
+        : 'The same press, both ways: today\'s timing ' + (r.would.today ? 'meets' : 'misses') + ' (you have ' + sec(lt) + ' seconds here); the catch ' + (r.would['catch'] ? 'meets' : 'misses') + ' (you have ' + sec(lc) + ').';
+      document.getElementById('score').textContent = 'Your ' + U.tries + (U.tries === 1 ? ' answer' : ' answers') + ' so far: today\'s timing would have met ' + U.met[0] + ', the catch ' + U.met[1] + '.';
+    }
+  }
+  function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
+
+  // ----- drawing: flat colours, hard edges, nothing over the fighters
+  function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
+  function disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+  function fighter(x, dir, col, back) {
+    var bx = x - dir * back;
+    ctx.fillStyle = col.body;
+    ctx.beginPath(); ctx.moveTo(bx - dir * 26, GROUND); ctx.lineTo(bx - dir * 6, YB + 44); ctx.lineTo(bx + dir * 6, YB + 44); ctx.lineTo(bx - dir * 12, GROUND); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx + dir * 22, GROUND); ctx.lineTo(bx - dir * 2, YB + 44); ctx.lineTo(bx + dir * 10, YB + 40); ctx.lineTo(bx + dir * 36, GROUND); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx - dir * 16, YB - 34); ctx.lineTo(bx + dir * 12, YB - 38); ctx.lineTo(bx + dir * 12, YB + 46); ctx.lineTo(bx - dir * 12, YB + 46); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(bx + dir * 6, YB - 26); ctx.lineTo(bx + dir * 52, YB - 12); ctx.lineTo(bx + dir * 52, YB + 12); ctx.lineTo(bx + dir * 6, YB + 6); ctx.fill();
+    disc(bx - dir * 2, YB - 56, 17, col.body);
+    rect(bx - dir * 2 + (dir > 0 ? 4 : -14), YB - 60, 10, 5, col.lite);
+    return bx + dir * 52;
+  }
+  function bar(xa, xb, wide, col) {   // a beam between two points, three flat bands
+    var x = Math.min(xa, xb), len = Math.abs(xb - xa);
+    if (len < 2) return;
+    rect(x, YB - wide / 2, len, wide, col.dark); rect(x, YB - wide * 0.34, len, wide * 0.68, col.mid); rect(x, YB - wide * 0.13, len, wide * 0.26, col.lite);
+  }
+  function point(x, r) {   // where two beams meet: half each colour, a cream core
+    ctx.fillStyle = COL[0].mid; ctx.beginPath(); ctx.arc(x, YB, r, 1.5708, 4.7124); ctx.fill();
+    ctx.fillStyle = COL[1].mid; ctx.beginPath(); ctx.arc(x, YB, r, -1.5708, 1.5708); ctx.fill();
+    disc(x, YB, r * 0.45, '#f4efe2');
+  }
+  function draw() {
+    var i, d = S ? S.d : DISTS[U.dist].d, stage = S ? S.stage : U.stage, g = 170 + d * 40, X0 = W / 2 - g, X1 = W / 2 + g;
+    var wide = 16 + 5 * stage, mine = 21, st = fx ? fx.s : S ? OP.stream(S) : { out: false, front: 0, tail: 0, on: 0, caught: false };
+    var r = fx ? fx.r : null, back0 = 0, soft = st.caught ? 0.4 : 1, hx0, hx1, span, xf, xt, k, n;
+    rect(0, 0, W, H, '#111a2a'); rect(0, 214, W, 170, '#16223a'); rect(0, GROUND, W, H - GROUND, '#232831'); rect(0, GROUND, W, 4, '#3a4250');
+    for (i = 0; i < 9; i++) rect(60 + i * 104, GROUND - 18 - (i * 37 % 46), 58, 18 + (i * 37 % 46), '#1b2740');
+    // how far their beam has shoved you: eased, never a jump
+    if (r && r.end !== 'met') { var e = Math.min(1, fx.t / 24); back0 = 30 * st.on * soft + (1 - (1 - e) * (1 - e)) * 60; }
+    else if (st.out) back0 = 30 * st.on * soft;
+    hx0 = fighter(X0, 1, COL[0], back0); hx1 = fighter(X1, -1, COL[1], 0); span = hx0 - hx1;   // span is negative: from them to you runs left
+
+    // their charge: a knot that grows at their hands
+    if (S && !fx && S.phase === 'charge') { k = (S.t - S.chargeAt) / R.charge[stage - 1]; disc(hx1 - 14, YB, 8 + 20 * k, COL[1].mid); disc(hx1 - 14, YB, 3 + 9 * k, COL[1].lite); }
+    // your answer, charging at your hands
+    if (S && !fx && S.pushAt >= 0 && S.ansAt < 0) { k = (S.t - S.pushAt) / R.ready; disc(hx0 + 14, YB, 8 + 12 * k, COL[0].mid); disc(hx0 + 14, YB, 3 + 6 * k, COL[0].lite); }
+    // mid-swing: the arc of your own blow, in front of your hands, until it ends
+    if (S && !fx && S.t >= S.swingFrom && S.t < S.swingTo) {
+      k = (S.t - S.swingFrom) / R.blow; ctx.lineWidth = 7; ctx.strokeStyle = COL[0].lite;
+      ctx.beginPath(); ctx.arc(hx0 - 10, YB, 44, -1.2 + k * 1.6, -0.5 + k * 1.6); ctx.stroke();
+    }
+    // your beam, out before theirs: it runs to the middle and holds there
+    if (S && !fx && S.ansAt >= 0) bar(hx0, hx0 - span * Math.min(0.5, (S.t - S.ansAt) * 0.06), mine, COL[0]);
+
+    if (!r || r.end !== 'met') {
+      // their beam on its way, on you, or waiting at your hands
+      if (st.out && st.tail < 1) {
+        xt = hx1 + span * st.tail; xf = hx1 + span * st.front;
+        n = 2 + Math.floor(st.on * 5);
+        if (st.caught && !r) xf = hx0 + 30 + n * 4;   // the caught beam stops short, at the pile
+        bar(xt, xf, wide, COL[1]);
+        if (st.front >= 1 && !st.caught) for (k = 0; k < 5; k++) {   // chips where it lands on you
+          ctx.fillStyle = COL[1].lite; ctx.beginPath(); var a = 2.2 + k * 0.42, dd = 16 + ((S ? S.t : 0) * 5 + k * 9) % 22;
+          ctx.moveTo(hx0 + 4 + Math.cos(a) * dd, YB + Math.sin(a) * dd); ctx.lineTo(hx0 + 4 + Math.cos(a + 0.2) * (dd + 12), YB + Math.sin(a + 0.2) * (dd + 12)); ctx.lineTo(hx0 + 4 + Math.cos(a - 0.14) * (dd + 7), YB + Math.sin(a - 0.14) * (dd + 7)); ctx.fill();
+        }
+      }
+      if (st.caught && !r) {   // the pile: slabs of their beam stacked in front of your hands, lit
+        n = 2 + Math.floor(st.on * 5);
+        for (k = 0; k < n; k++) rect(hx0 + 30 + k * 4, YB - wide * (0.5 + k * 0.09), 4, wide * (1 + k * 0.18), k % 2 ? COL[1].lite : COL[1].mid);
+      }
+      if (r && r.end === 'late') bar(hx0, hx1, mine, COL[0]);   // your beam went out with nothing to meet
+    } else {
+      // met: the meeting point starts where they met and is driven to the middle; one burst, where they met
+      var p0 = r.p, t = fx.t, e2 = Math.min(1, t / 16), p = p0 * (1 - e2) * (1 - e2), mid = (hx0 + hx1) / 2, half = (hx1 - hx0) / 2;
+      var atHands = r.where === 'hands', mx = mid + p * half, m0 = atHands ? hx0 + 34 : mid + p0 * half, big = 54 + 10 * stage;
+      var from = atHands ? -1.5708 : 1.5708, split = atHands ? 0 : 4.7124;   // at your hands the burst opens away from you: nothing is drawn over a fighter
+      bar(hx0, mx, mine, COL[0]); bar(hx1, mx, wide, COL[1]);
+      point(mx, 20);
+      if (t < 30) {
+        var grow = 1 - (1 - t / 30) * (1 - t / 30);
+        ctx.lineWidth = Math.max(2, 12 * (1 - t / 30)); ctx.strokeStyle = COL[0].mid; ctx.beginPath(); ctx.arc(m0, YB, big * grow, from, split); ctx.stroke();
+        ctx.strokeStyle = COL[1].mid; ctx.beginPath(); ctx.arc(m0, YB, big * grow, atHands ? 0 : -1.5708, 1.5708); ctx.stroke();
+        ctx.lineWidth = Math.max(1, 5 * (1 - t / 30)); ctx.strokeStyle = '#d9d2c0'; ctx.beginPath(); ctx.arc(m0, YB, big * grow * 0.6, atHands ? -1.5708 : 0, atHands ? 1.5708 : 6.2832); ctx.stroke();
+      }
+    }
+
+    // the edges: names, what it cost you, and the strip. Nothing here sits on a fighter or between them.
+    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#aeb4bd'; ctx.fillText('You', 16, 24); ctx.fillText('Their beam on you', 16, 66);
+    rect(16, 40, 180, 12, '#262a31'); rect(16, 40, 180 * (r ? r.hurt : st.on), 12, COL[1].mid);
+    ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'right'; ctx.fillText('Computer', W - 16, 24); ctx.fillText(STAGES[stage - 1] + ' beam, ' + OP.DIST[d] + ' body heights away', W - 16, 46); ctx.textAlign = 'left';
+    if (U.strip || fx) strip(stage, d);
+  }
+  // the strip: time runs left to right. Two bands show how long a push still meets, today and with the catch.
+  function strip(stage, d) {
+    var c = R.charge[stage - 1], lt = OP.latest('today', stage, d), lc = OP.latest('catch', stage, d), far = 96;
+    var x0 = 190, bw = 640, y = H - 96, px = bw / (c + far), xz = x0 + c * px, i, now, rel;
+    function X(t) { return xz + t * px; }
+    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'right';
+    ctx.fillText('today\'s timing', x0 - 10, y + 8); ctx.fillText('the catch', x0 - 10, y + 30);
+    rect(x0, y, bw, 16, '#262a31'); rect(x0, y + 22, bw, 16, '#262a31');
+    rect(x0, y, c * px, 16, '#454b55'); rect(x0, y + 22, c * px, 16, '#454b55');           // while they charge: a push always meets
+    rect(xz, y, (lt + 1) * px, 16, '#8a909a'); rect(xz, y + 22, (lc + 1) * px, 16, COL[0].mid);   // after they fire: a push meets this long
+    rect(x0 - 3, y - 3 + U.rule * 22, 3, 22, '#e6e8ec');                                    // which one the picture is using
+    rect(xz - 1, y - 8, 2, 54, '#e6e8ec');
+    ctx.textAlign = 'center'; ctx.fillStyle = '#aeb4bd';
+    ctx.fillText('they charge', x0 + c * px / 2, y - 16); ctx.fillText('they fire', xz, y - 16 - 18);
+    for (i = 30; i <= 90; i += 30) { rect(X(i), y + 50, 1, 8, '#8a909a'); ctx.fillText((i / 60).toFixed(1) + ' s', X(i), y + 70); }
+    ctx.fillText('0', xz, y + 70);
+    if (S && S.swingTo > S.swingFrom) {   // mid-swing: the stretch your blow covers, when a push has to wait
+      rect(Math.max(x0, X(S.swingFrom - S.fireAt)), y + 41, X(S.swingTo - S.fireAt) - Math.max(x0, X(S.swingFrom - S.fireAt)), 6, COL[0].dark);
+      ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'right'; ctx.fillText('your blow', x0 - 10, y + 50); ctx.textAlign = 'center';
+    }
+    if (S) {
+      rel = fx ? fx.r.rel : S.pushAt >= 0 ? S.pushAt - S.fireAt : null;
+      if (rel !== null && rel >= -c && rel <= far) {   // where you pushed
+        ctx.fillStyle = COL[0].lite; ctx.beginPath(); ctx.moveTo(X(rel), y - 2); ctx.lineTo(X(rel) - 7, y - 14); ctx.lineTo(X(rel) + 7, y - 14); ctx.fill();
+        rect(X(rel) - 1, y, 2, 38, COL[0].lite);
+      }
+      now = S.t - S.fireAt;
+      if (!fx && S.phase !== 'idle' && now <= far) rect(X(now) - 1, y - 4, 2, 46, '#ffd166');   // now
+    }
+    ctx.textAlign = 'left';
+  }
+
+  // ----- the page
+  function buttons(id, list, label, pick, cur) {
+    var box = document.getElementById(id); box.textContent = '';
+    list.forEach(function (it, i) {
+      var b = document.createElement('button'); b.textContent = label(it); b.setAttribute('aria-pressed', i === cur() ? 'true' : 'false');
+      b.addEventListener('click', function () { pick(i); Array.prototype.forEach.call(box.children, function (ch, j) { ch.setAttribute('aria-pressed', j === cur() ? 'true' : 'false'); }); });
+      box.appendChild(b);
+    });
+  }
+  function reset() { S = null; fx = null; say('Press Start a try, or R.'); }
+  function refresh() {
+    buttons('rulesPick', PICK, function (m) { return m.name; }, function (i) { U.rule = i; document.getElementById('ruleNote').textContent = PICK[i].note; reset(); }, function () { return U.rule; });
+    buttons('stages', STAGES, function (s) { return s; }, function (i) { U.stage = i + 1; reset(); }, function () { return U.stage - 1; });
+    buttons('dists', DISTS, function (s) { return s.name; }, function (i) { U.dist = i; reset(); }, function () { return U.dist; });
+    document.getElementById('ruleNote').textContent = PICK[U.rule].note;
+  }
+  refresh();
+  document.getElementById('kSound').addEventListener('change', function (e) { U.sound = e.target.checked; });
+  document.getElementById('kStrip').addEventListener('change', function (e) { U.strip = e.target.checked; });
+  document.getElementById('kMix').addEventListener('change', function (e) { U.mix = e.target.checked; });
+  document.getElementById('kBusy').addEventListener('change', function (e) { U.busy = e.target.checked; reset(); });
+  document.getElementById('bStart').addEventListener('click', function () { audio(); frozen = false; newTry(); cv.focus(); });
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON') && k !== ' ' && k !== 'r') return;
+    if (k === ' ') e.preventDefault();
+    if (e.repeat) return;
+    if (k === 'r') { audio(); frozen = false; newTry(); return; }
+    keys[k] = true;
+  });
+  window.addEventListener('keyup', function (e) { var k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (k === ' ') e.preventDefault(); keys[k] = false; });
+  window.addEventListener('blur', function () { keys = {}; });
+
+  var L = OP.LATEST;
+  [ 'They wait a moment, charge, then fire. How long they wait changes each try.',
+    'Hold Space to answer. Your beam leaves your hands ' + sec(R.ready) + ' seconds after you push, if you kept holding. Let go sooner and nothing leaves.',
+    'Whether the two beams meet is not this toy\'s guess. It is read from the game\'s own measured numbers (Encounter, 21 December): the latest push, counted from their fire, that still meets.',
+    'Up close against a quick beam, today\'s timing gives you ' + sec(L.today[0][0]) + ' seconds and the catch gives you ' + sec(L['catch'][0][0]) + '.',
+    'Far away against a fully charged beam, today\'s timing gives you ' + sec(L.today[2][4]) + ' seconds and the catch gives you ' + sec(L['catch'][2][4]) + '.',
+    'A push while they are still charging meets either way.',
+    'Mid-swing: your blow lasts ' + sec(R.blow) + ' seconds and their fire lands somewhere inside it, differently each try. A hold during the blow becomes your push the moment the blow ends. This is the toy\'s own stand-in for being busy in a real fight, not a rule from the game.',
+    'The catch: while you hold an answer, their beam stops at your hands and waits until yours leaves. You take what it deals while it waits, up to the whole beam.',
+    'When the beams meet at your hands, your beam drives the meeting point out to the middle and the struggle starts there, as it does today.',
+    'Each try is scored both ways from the same press, so the count under the picture compares the two fairly.',
+    'The picture between your push and the meeting is simplified, and the charge times and the ' + sec(R.ready) + ' seconds are first guesses. The beams here fly straight at each other; aiming is left out.'
+  ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
+
+  var last = -1, acc = 0;
+  function frame(ms) {
+    if (last < 0) last = ms;
+    acc += Math.min(100, ms - last); last = ms;
+    if (frozen) acc = 0;
+    while (acc >= 1000 / 60) { tick(); acc -= 1000 / 60; }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  reset();
+  requestAnimationFrame(frame);
+
+  // for the team's pictures: one scripted try, then the picture holds still.
+  // rule 'today' or 'catch'; stage 1 to 3; dist 0 to 2; push: ticks after their fire to start holding (null: never);
+  // stop: ticks after their fire to stop at while the try is live (null: run to its end); after: ticks of the ending to play.
+  window.__open = {
+    play: function (rule, stage, dist, push, stop, after, busy) {
+      var n;
+      U.rule = rule === 'catch' ? 1 : 0; U.stage = stage || 1; U.dist = dist === undefined ? 1 : dist; U.sound = false; U.mix = false; U.round = 0;
+      U.busy = !!busy; document.getElementById('kBusy').checked = U.busy;
+      refresh(); newTry(); keys = {};
+      for (n = 0; n < 3000 && S.phase !== 'done'; n++) {
+        if (stop !== null && stop !== undefined && S.t - S.fireAt >= stop) break;
+        keys[' '] = push !== null && push !== undefined && S.t - S.fireAt >= push;
+        tick();
+      }
+      if (S.phase === 'done') for (n = 0; n < (after || 0); n++) tick();
+      keys = {}; frozen = true; draw(); return S.result || { t: S.t - S.fireAt, phase: S.phase };
+    }
+  };
+})();
+</script>
+</body>
+</html>
