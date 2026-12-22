@@ -1,0 +1,74 @@
+# Ground fault checks, commit c9899cdf8, started 2026-12-21 23:09: all
+== sim-tr8-tr7-cr5-sv17-cr3-cr1 (commit c9899cdf8, exit 1, 23:27)
+  TR8
+    control ok    found even high ground on the line (x 102700)
+    control ok    a skid on untouched ground cuts 60
+    control ok    the crater there is 122 deep, deeper than the skid
+    FAIL  a skid across that crater floor cuts 0 (needs 54)
+    control ok    a beam on untouched ground cuts 50
+    control ok    the crater there is 122 deep, deeper than the beam
+    FAIL  a beam across that crater floor cuts 0 (needs 45)
+  TR8 FAIL
+  TR7
+    control ok    found even high ground on the line (x 102700)
+    speed 1200: trench 36 wide, 74 deep (the sim's own damage and dust width for this blow is 176)
+    speed 2600: trench 36 wide, 141 deep (the sim's own damage and dust width for this blow is 250)
+    speed 5200: trench 36 wide, 152 deep (the sim's own damage and dust width for this blow is 389)
+    control ok    all three blows cut a trench
+    control ok    the three blows differ enough: the sim's own width is 176 then 389
+    FAIL  the hardest blow's trench is at least 1.5 times as wide as the lightest's (36 against 36)
+    (info) the drawn ground's points are 32 to 512 apart by distance, so a trench 64 wide is between them past the closest band
+  TR7 FAIL
+  CR5
+    control ok    found deep sea on the line (x 33700)
+    control ok    before the turn 217 columns hold the fight's water, none on dry land
+    control ok    the turn (-60 degrees) carries 217 of the dug columns' places over dry land
+    FAIL  after it, 217 of the 217 columns holding fight water are on dry land (needs 0; nothing draws this water)
+    control ok    a turn that carries the water's columns over land was found
+    control ok    a slide that stops leaves a mound 4 columns long
+    FAIL  after the turn the mound is still where it was made (4 of 4 of its places have lost it)
+  CR5 FAIL
+  SV17
+    control ok    the match has 118 fellable trees
+    control ok    before any turn a blow at tree 0 fells it
+    FAIL  after a turn, a blow 14881 units from where tree 0 stands leaves it standing
+    control ok    a tree and a turn that carry its old place off the line were found (1 tried)
+  SV17 FAIL
+  CR3
+    control ok    found sea over 250 deep on the line (x 1300)
+    control ok    where the sim counts the water, the water stops him at -9, above the bed at -325
+    FAIL  in the planet's own sea he is stopped above the bed (he goes to -325; the bed is at -325)
+  CR3 FAIL
+  CR1
+    control ok    found low ground with no sea, lake or river within 6000 units on the line (x 137700)
+    control ok    dry before the blow (ground 94 above the sea)
+    control ok    the crater's floor is 98 under sea level
+    FAIL  two ticks after the blow the hole holds 98 of water (needs 0: nothing connects it to any water)
+  CR1 FAIL
+GROUND FAULTS: TR8 FAIL, TR7 FAIL, CR5 FAIL, SV17 FAIL, CR3 FAIL, CR1 FAIL
+== drawn-hb1 (commit c9899cdf8, exit 1, 23:35)
+  HB1
+    control ok    the tile ground is drawn (3055 buildings)
+    control ok    building 5 (197 wide): a crater at its side puts a drawn bowl up to 63 deep under its walls
+    control ok    before the crater it stands on the ground (0 of air at most)
+    control ok    its own height in the sim does not change (3)
+    FAIL  after it, the air under its walls is 35 units at the worst point (needs 8 or less)
+  HB1 FAIL
+GROUND FAULTS (drawn): HB1 FAIL
+== drawn-cr4 (commit c9899cdf8, exit 1, 23:42)
+  CR4
+    control ok    10 craters in view: 0 of 9 counted show no hole (10 bowls drawn)
+    control ok    30 craters dug, 29 deep enough to count
+    FAIL  30 craters in view: 13 of 29 show no hole (needs 0; the material holds 16 bowls)
+  CR4 FAIL
+GROUND FAULTS (drawn): CR4 FAIL
+== pictures gfcraters (commit c9899cdf8, exit 0, 23:56)
+== pictures gfskid (commit c9899cdf8, exit 0, 23:59)
+picture craters-left.jpg
+picture craters-right.jpg
+picture skid-zoom-1.4.jpg
+picture skid-zoom-0.7.jpg
+picture skid-zoom-0.35.jpg
+picture skid-zoom-0.16.jpg
+# ended 23:59
+# Ground fault checks, commit c9899cdf8, started 2026-12-22 00:00: pics

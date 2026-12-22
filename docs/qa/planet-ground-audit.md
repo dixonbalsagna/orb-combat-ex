@@ -25,6 +25,23 @@ Damage is now kept as **records on the planet**, and the planet's own ground is 
 | 9 | **The level crater floor cuts hills into walls.** A big blow low on a slope leaves a near-vertical face, and on a coast it pulls the shore under water (CR-8) | A meteor on a mountainside and on a coast makes no new wall steeper than the settling slope; pictures | World |
 | 10 | **Skid trenches are narrower than the ground's mesh.** Likely solid only close up, then dashed or gone, changing with zoom (TR-7, SV-16; how visible needs a picture) | One skid pictured at four camera distances keeps one shape | Rendering (draw grooves per pixel), World (width by energy) |
 
+## Proved by a run
+
+On commit `c9899cdf8`, Orb's state, headless (21 December, late). Each check has a control row that passes today, fails now, and should pass when the fault is fixed. Lines: `docs/qa/runs/c9899cdf8/ground-faults/results.txt`. Checks: `qa/godot/ground_faults.gd` (game rules) and `qa/godot/ground_faults_drawn.gd` (drawn). Not in CI until the fixes land.
+
+| Check | Finding | Today |
+| :--- | :--- | :--- |
+| `tr8` | TR-8 | A skid or a beam across a 122-deep crater floor cuts 0 (60 and 50 on flat ground) |
+| `tr7` | TR-7 | Three blows cut trenches 36 wide each; the sim's own damage width for them is 176, 250, 389 |
+| `cr5` | CR-5, SV-9 | After a turn all 217 columns of fight water are on dry land, and a slide's end mound has stayed behind |
+| `sv17` | SV-17 | After a turn a blow fells a tree standing 14,881 units away |
+| `cr3` | CR-3 | In the planet's own sea a thrown body hits the bed at 325 deep; where the sim counts the water it stops at 9 |
+| `cr1` | CR-1 | An inland hole with no water within 6,000 units holds 98 of water two ticks after the blow |
+| `hb1` | HB-1 | A crater beside a building leaves 35 units of air under its walls |
+| `cr4` | CR-4 | 30 craters in view: 13 of the 29 deep enough to judge have no hole |
+
+The other findings are still from reading only.
+
 ## Close behind
 
 - **Online only:** after a mistaken guess about the other player is rolled back, one PC can keep a crater that never happened and miss the real one (CR-18, SV-2). Owner Rendering.
