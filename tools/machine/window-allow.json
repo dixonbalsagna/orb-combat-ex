@@ -3,7 +3,7 @@
   "scripts": {
     "res://tools/flash/flash_worst.gd": { "needs": "--capture", "why": "Tools' native capture: plays a worst case and takes a picture of every tick (ADR 0016, spike (a); docs/tools/browser-retirement-plan.md section 4)" },
     "res://tools/ground/workbench.gd": { "needs": "--capture", "why": "The ground workbench's pictures: every kind of ground hit by every kind of blow, on a contact sheet (docs/tools/ground-workbench.md)" },
-    "res://render/tools/cel_test.gd": { "needs": "--capture", "why": "Research's drawn-look test: one fighter, one pose, three ways, and a slow turn. Lives in Research's scratch copy, read 2026-12-22 (sha1 5000937c7e3c); take this row out after its capture" }
+    "res://render/tools/cel_test.gd": { "needs": "--capture", "why": "Research's drawn-look test: one fighter, one pose, three ways, and a slow turn. Lives in Research's scratch copy, read again 2026-12-22 (sha1 66cbd344c20c, with its cel_bake.gd 0be849074d0b: check both before the run); take this row out after its capture" }
   },
   "programFlags": ["--bench", "--write-movie"]
 }
