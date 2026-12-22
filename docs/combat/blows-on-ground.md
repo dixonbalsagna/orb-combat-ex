@@ -27,7 +27,7 @@ Force lands at tiers 1, 2, 3, 4. "Digs" is on soil.
 | **Full-power hit, or a level-3 charge** | §3 | The same | The same | §3 | Bowl or trench |
 | **Knock-back on the feet,** tier 1 | Level | Two feet | A **drag,** 3.5 bh | 1.1 | Nothing today |
 | **Knock-back on the feet,** tiers 2 to 4 | Level | Two feet | A **drag,** 5, 6.5, 8 bh | 1.5, 1.9, 2.6 | A trench today, too deep (§6) |
-| **Beam** | Along its line, any angle, with up to 15° of help onto the rival | **Its width:** 1.2, 1.9, 2.5 bh at stages 1, 2, 3 | A **line** | By stage: a quarter, half or all of a full hit's | A long cut (§6) |
+| **Beam** | Along its line, any angle, with up to 15° of help onto the rival | **Its width:** 1.2, 1.9, 2.5, 3.2, 3.9, 4.5 bh at stages 1 to 6. A fighter's top stage grows with tier, from 2 to 6 | A **line** | By stage: a quarter, half or all of a full hit's | A long cut (§6) |
 | **Bolt** | Along its line | 0.4 bh | One hit | 0.1, 0.2, 0.2, 0.3 | A pock on main; nothing in Orb's copy |
 | **Charged shot** | Nearly level, dropping a little | 0.8 bh | One hit | 0.8, 1.0, 1.4, 1.8 on main | 1.9 to 2.8 bh in radius; 2 to 3 in Orb's copy |
 | **Heavy clash,** both blows meeting | Straight down from the meeting point | A shockwave, no body | One hit | 1.7, 2.6, 3.5, 4.4 | A round dish (§6) |
@@ -118,6 +118,8 @@ Game Design's numbers work as **how high** the bounce goes. The game multiplies 
 
 ### 5.3 A flat beam or shot at a crater's edge: what happens today
 
+**Which switches do it** (rows in `tools/trial-switches.json`, off on main and on in Orb's copy): the ground stops a beam with **`beam_trial`,** and a shot with **`ballistic_shots`.** Both need to go on in main once Orb is happy. `beam_segments` only adds the stream's bending on top of `beam_trial`.
+
 | | Main | Orb's copy (beam trial, stream and ballistic shots on) |
 | :--- | :--- | :--- |
 | **Beam at a raised lip** | Goes through. It scorches the ground along its line | Stops where its line enters the ground, lip included. **A held beam lowers the lip by its cut's depth (0.4 to 1.4 bh), then carries on if its line clears what's left,** as it does over nearly every rim |
@@ -138,10 +140,14 @@ Game Design's numbers work as **how high** the bounce goes. The game multiplies 
 | :--- | :--- | :--- | :--- |
 | **1. A beam digs a round crater** | Any beam aimed about 15° or more below level digs one bowl where it first meets the ground: **7 bh in radius with an empty power bar, 20 at half, 32 at full.** The same for a quick beam and a full one, and at every tier | No bowl from a beam. Its cut is its mark | Encounter (`beam.gd`), World (`crater.gd`) |
 | **2. The beam's cut ignores tier** | Its width and depth follow the power bar only: 9 x 0.4 bh empty, 18 x 0.9 at half, 28 x 1.4 full. The sizes in Game Design's table are the design, and nothing reads them yet (`power.json` `beam.halfWidth`, `depthShare`) | Read the energy model | World, Encounter |
-| **3. The cut is far wider than the beam** | A full beam is 2.5 bh wide and cuts 9 to 28. It can't read as a line | *First values:* the cut **twice the beam's width,** and deeper to match, up to 2 bh. The burn keeps the wide size. Judge it in the toy | Game Design, World |
+| **3. The cut is far wider than the beam** | A full beam is **1.9 bh wide at tier 1 and 4.5 at tier 4,** and cuts 9 to 28. It can't read as a line | *First values:* the cut **a tenth wider than the beam,** so 5 bh at tier 4, and 0.5 to 2 bh deep by tier. The burn keeps the wide size. Judge it in the toy | Game Design, World |
 | **4. Sliding feet dig like a body** | From tier 2 a knock-back on the feet cuts a trench **1.0 to 1.6 bh deep** where it starts: as deep as the fighter is tall, or more | Two scuffed lines, 0.1 bh deep | World (`contact.gd`) |
 
 **Smaller:** a heavy clash digs its dish at full size with the fighters as much as 21 bh up. It should fade with height, as a shot's burst already does.
+
+**Faults 1 to 3 have a fix, parked and off:** `docs/combat/pending/beam-line/`.
+
+> **Corrected, 21 December, late.** This page first said a full beam is 2.5 bh wide. That's stage 3 of 6. A top-stage beam is 4.5, so "twice the beam's width" would have cut 9 bh, not 5. Game Design's table (5 bh for a full beam) was built on my wrong number. Its 5 still works at tier 4 as a cut a tenth wider than the beam. At tiers 1 to 3 the same rule gives about 2, 3 and 4.
 
 ## 7. What Simulation's record needs from this
 

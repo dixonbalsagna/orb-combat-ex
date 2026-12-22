@@ -1,0 +1,178 @@
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 9ac2b801..b318c3e0 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -292,6 +292,8 @@
+   },
+   "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
+   "beamPlays": {
++    "line": {"enabled": false, "cutWidth": 1.1, "cutDepthBh": [0.5, 0.9, 1.4, 2.0], "burnHalf": 300,
++      "_note": "docs/combat/blows-on-ground.md section 6 (the EP's ruling of 2026-12-21; Game Design's ground-that-breaks.md section 1.1): on, a beam digs no round crater, and its cut is a line at any angle: cutWidth x its own hit width, cutDepthBh deep in body heights by the firer's tier for a full beam, and the burn burnHalf units each side at base energy, growing with the root of the firer's energy. A lesser beam's depth and burn go by the root of its width over his full beam's. Off: as before"},
+     "enabled": true,
+     "space": {"enabled": false, "frontSpeed": {"base": 6000, "perStage": 2400}, "hitHalfWidth": {"base": 45, "perStage": 25}, "length": {"base": 4200, "perStage": 1200}, "bodyR": 40, "assistDeg": 15, "perfectTicks": 12,
+       "touch": {"frontShare": 0.4, "holdShare": 0.6}, "clash": {"meetDeg": 15, "startMin": 0.25, "startAt": "middle", "easeToStart": "countIn", "litMeets": true},
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 4ff205e3..941bc62b 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -808,8 +808,11 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float, hurt: boo
+ 		sc = [sc[0], float(sc[1]) * pm[0]]
+ 	if y < g + WorldCrater.beamReach(P):
+ 		# Scorch: a groove carved to a target depth along the ground, not a crater per sample (sim quirk 7 is gone).
+-		WorldCrater.scorch(S, x, P, b.variant, A, NAN, sc)
+-		if not b.struck and uy <= -WorldCrater.BEAM_STRIKE_SLOPE:
++		if lineOn():
++			_lineMark(S, b, x, P, uy, sc, hurt)
++		else:
++			WorldCrater.scorch(S, x, P, b.variant, A, NAN, sc)
++		if not lineOn() and not b.struck and uy <= -WorldCrater.BEAM_STRIKE_SLOPE:
+ 			b.struck = true   # a steep beam digs one strike crater where it first meets the ground
+ 			WorldCrater.dig(S, x, WorldCrater.beamStrikeEnergy(P), A, "beam", 0.0, 1.0, true)
+ 		SimFx.dust(S, x, g + 8.0, 1, String(fx.get("dust", "#9b8f7e")))
+@@ -823,6 +826,37 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float, hurt: boo
+ 		SimFx.fire(S, x, g, 1)
+ 
+ 
++## A beam's mark as a line (beamPlays.line, off; docs/combat/blows-on-ground.md section 6).
++static func lineCfg() -> Dictionary:
++	return DirBeamPlay.data().get("line", {})
++
++
++static func lineOn() -> bool:
++	return lineCfg().get("enabled", false) == true
++
++
++## A sample's part of the line: the ground from half a grid step before it to half a step after, along the beam, so samples a step apart join end
++## to end at any angle (straight down it's one spot, as wide as the cut). [cut half width, cut depth, burn half width]: lineSize. A place the
++## stream has carved (hurt false) is burnt again, as before, and not cut again. sc: the variant's [depth, width] factors.
++static func _lineMark(S: SimState, b, x: float, P: float, uy: float, sc: Array, hurt: bool) -> void:
++	var z: Array = lineSize(S, b)
++	var wide: float = float(sc[1])
++	WorldCrater.scorch(S, x, P, b.variant, b.A, NAN, [0.0, (z[2] if z[2] > 0.0 else WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * P) * wide / (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * P)])
++	if not hurt:
++		return
++	var h: float = 0.5 * 36.0 * SimConst.WS * sqrt(maxf(0.0, 1.0 - uy * uy))
++	WorldCrater.cutLine(S, SimWrap.wrap(x - h), SimWrap.wrap(x + h), z[1] * float(sc[0]), z[0] * wide, b.A)
++
++
++## [the cut's half width, its depth, the burn's half width (0: the old one, with the energy model off)], in units, before the variant's factors.
++static func lineSize(S: SimState, b) -> Array:
++	var c: Dictionary = lineCfg()
++	var half: float = b.hw if b.hw > 0.0 else maxf(b.w * 0.5, SimConst.COL)   # (a beam that isn't the trial's has no hit width: half its drawn one)
++	var k: float = sqrt(minf(1.0, half / DirBeamSpace.half(DirBeamMove.stageCount(b.A))))   # against his full beam now
++	var burn: float = float(c.burnHalf) * sqrt(SimPower.energy(b.A) / SimPower.energyBase) * k if S.powerOn else 0.0
++	return [half * float(c.cutWidth), float((c.cutDepthBh as Array)[_tierIx(b.A)]) * DirBands.BH * k, burn]
++
++
+ ## Tests only (beam_grid_check): a playing beam sampled at its front every tick, as before the grid.
+ static var gridOff: bool = false
+ 
+diff --git a/sim/director/tools/beam_line_check.gd b/sim/director/tools/beam_line_check.gd
+new file mode 100644
+index 00000000..e1b623bd
+--- /dev/null
++++ b/sim/director/tools/beam_line_check.gd
+@@ -0,0 +1,103 @@
++extends SceneTree
++## A beam leaves a line at any angle (interrupts.json beamPlays.line, off; docs/combat/blows-on-ground.md section 6). A beam is laid along the
++## ground by its own samples (DirBeam.sampleBeam), a grid step apart, at four angles, two stages and four tiers, on a fresh match each time. Rows:
++##   - the switch is off in the data; off, a beam 45 degrees down digs a round crater, as before
++##   - on, no beam digs one; the ground it crossed is cut without a gap, nowhere shallower than 0.85 of its depth; the cut is no wider than
++##     1.6 times the beam; it gets deeper with tier; a beam straight down leaves one spot of its own width
++##   - the same beam sampled again writes no second cut; two runs give the same ground
++##   godot --headless --path . --script res://sim/director/tools/beam_line_check.gd [-- --negative-control]
++## --negative-control samples three steps apart, so the line has gaps, and the check has to see them. Ends on the verdict line.
++
++var fails: int = 0
++var skip: int = 1
++
++
++func _initialize() -> void:
++	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
++	skip = 3 if neg else 1
++	var c: Dictionary = DirBeam.lineCfg()
++	ok(not c.is_empty(), "the line's numbers are in the data")
++	if not c.is_empty():
++		_rows(c)
++	print("beam_line_check: %s" % ("PASS" if fails == 0 else "%d FAILED" % fails))
++	quit(0 if (fails == 0) != neg else 1)
++
++
++func ok(good: bool, what: String) -> void:
++	fails += 0 if good else 1
++	print(("ok    " if good else "FAIL  ") + what)
++
++
++func _rows(c: Dictionary) -> void:
++	var was: bool = bool(c.enabled)
++	c.enabled = false
++	ok(int(_beam(45.0, 4.0, 6).bowls) == 1, "off: a beam 45 degrees down digs its round crater, as before")
++	c.enabled = true
++	for deg in [0.0, 20.0, 45.0, 90.0]:
++		for st in [2, 6]:
++			var last: float = 0.0
++			for tier in [1.0, 2.0, 3.0, 4.0]:
++				var r: Dictionary = _beam(deg, tier, st)
++				var say: String = "%d degrees down, stage %d, tier %d: " % [int(deg), st, int(tier)]
++				ok(int(r.bowls) == 0, say + "no round crater")
++				ok(r.least >= 0.85 * r.depth and r.depth > 0.0, say + "cut without a gap (%.1f at the least of %.1f)" % [r.least, r.depth])
++				ok(r.wide <= 1.6 * 2.0 * r.half, say + "%.0f wide, the beam %.0f" % [r.wide, 2.0 * r.half])
++				ok(r.depth > last, say + "deeper than the tier below")
++				last = r.depth
++	var a: Dictionary = _beam(20.0, 3.0, 4)
++	var b: Dictionary = _beam(20.0, 3.0, 4)
++	ok(a.hash == b.hash, "two runs, one ground")
++	ok(int(_beam(20.0, 3.0, 4, true).cuts) == int(a.cuts), "the same beam over the same ground cuts nothing twice (%d)" % int(a.cuts))
++	c.enabled = was
++
++
++## Tier's stage-st beam at deg degrees below level, its line sampled over 3,000 units: {bowls, cuts, depth (the cut's, as stored), half (the beam's),
++## wide (the cut's), least (the shallowest place under its line), hash}.
++func _beam(deg: float, tier: float, st: int, twice: bool = false) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false})
++	S.powerOn = true
++	var A = S.fighters[0]
++	A.tier = tier
++	A.power = 50.0
++	var ux: float = cos(deg_to_rad(deg))
++	var uy: float = -sin(deg_to_rad(deg))
++	var x0: float = _clear(S)
++	var before := PackedFloat64Array()
++	var n: int = maxi(1, int(ceil(3000.0 * ux / 32.0)))
++	for k in range(-20, n + 21):
++		before.append(WorldTerrain.groundY(S, SimWrap.wrap(x0 + 32.0 * float(k))))
++	DirBeam.fireBeam(S, A, x0, WorldTerrain.groundY(S, x0) + 10.0, ux, uy, 3000.0, "")
++	var b = S.beams[S.beams.size() - 1]
++	b.hw = DirBeamSpace.half(st)
++	b.stage = st
++	var n0: int = int(S.storeN)
++	var c0: int = S.craters.size()
++	for _again in range(2 if twice else 1):
++		var s: float = 0.0
++		while s <= 3000.0:
++			DirBeam.sampleBeam(S, b, s)
++			s += 36.0 * SimConst.WS * float(skip)
++	var z: Array = DirBeam.lineSize(S, b) if DirBeam.lineOn() else [0.0, 0.0, 0.0]
++	var vr: Array = DirData.sigByName(b.variant).get("scorch", [1.0, 1.0])
++	var want: Array = WorldGlobe.settleGroove(z[1] * float(vr[0]), z[0] * float(vr[1])) if S.planetGen >= 3 else [z[1] * float(vr[0]), z[0] * float(vr[1])]
++	var r := {"bowls": S.craters.size() - c0, "cuts": 0, "depth": want[0], "wide": 2.0 * want[1], "half": b.hw, "least": 1.0e9, "hash": str(SimHash.stateHash(S))}
++	for k in range(n0, int(S.storeN)):
++		r.cuts += 1 if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_SCAR else 0
++	for k in range(0, n + 1):
++		if ux < 0.01 and k > 0:
++			break
++		if ux > 0.01 and before[20] + 10.0 + uy / ux * 32.0 * float(k) > before[k + 20] + 0.8 * WorldCrater.beamReach(b.pw):
++			continue   # (a flat beam over a dip out of its reach)
++		r.least = minf(r.least, before[k + 20] - WorldTerrain.groundY(S, SimWrap.wrap(x0 + 32.0 * float(k))))
++	SimCore.dispose(S)
++	return r
++
++
++## A place with 3,600 units of clear ground after it: no building's rubble in the readings.
++func _clear(S: SimState) -> float:
++	for i in range(64):
++		var x: float = SimWrap.wrap(float(i) * 1200.0)
++		if WorldStructures.along(S, SimWrap.wrap(x - 600.0), SimWrap.wrap(x + 3600.0), 10.0).is_empty():
++			return x
++	return S.fighters[0].x

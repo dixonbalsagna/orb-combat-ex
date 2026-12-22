@@ -1,0 +1,142 @@
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index c8535266..94aacbb2 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -216,6 +216,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 			if S.jugOn:   # the pack's juggle: only when on
+ 				if f.jug != null:
+ 					_obj(out, f.jug, SimJuggle.HASHED)
++					if SimJuggle.craterShareOn():   # the slam's crater by energy: only when on
++						out.append(f.jug.slamE)
+ 				else:
+ 					out.append(-1.0)
+ 		if S.meetOn:   # the projectile meeting: only when on, so a match with it off hashes as before
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+index ed80ad95..76d036ba 100644
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -119,13 +119,14 @@ static func hop(S: SimState, f, units: float, way: float = 0.0) -> bool:
+ 
+ ## The slam: f is driven straight down at slam.speed to the ground or a roof, however high, and digs a crater by `by`'s tier there
+ ## (the slammer: the crater's cause). Then it lies in its crater (SLAMMED) until the director puts it down. False for a body that
+-## isn't juggled.
+-static func slam(S: SimState, f, by) -> bool:
++## isn't juggled. lvl: the blow's charge level (0 or less: none), for the crater's size with slam.craterShare on.
++static func slam(S: SimState, f, by, lvl: int = -1) -> bool:
+ 	if not S.jugOn or f.out or f.jug == null or f.state != "juggled":
+ 		return false
+ 	var j = f.jug
+ 	j.phase = SLAM
+ 	j.byKeys = by.keys if by != null else ""
++	j.slamE = _slamEnergy(S, by, lvl)
+ 	j.rebounds = 0
+ 	j.bounce = 0.0
+ 	f.stateT = 0.0
+@@ -135,6 +136,21 @@ static func slam(S: SimState, f, by) -> bool:
+ 	return true
+ 
+ 
++## Whether a slam's crater is sized by the energy model (horde.json juggle.slam.craterShare, off; docs/combat/blows-on-ground.md section 5.1).
++static func craterShareOn() -> bool:
++	var s = data().get("slam", {})
++	return s is Dictionary and bool(s.get("craterShare", {}).get("enabled", false))
++
++
++## The energy a slam's crater digs with: by's energy now times the share of its charge level. 0 with the switch or the energy model off (an
++## impact at slam.speed then, as before).
++static func _slamEnergy(S: SimState, by, lvl: int) -> float:
++	if by == null or not S.powerOn or not craterShareOn():
++		return 0.0
++	var c: Dictionary = data().slam.craterShare
++	return SimPower.energy(by) * float(c["level%d" % mini(lvl, 3)] if lvl >= 1 else c.plain)
++
++
+ static func _slamSpeed() -> float:
+ 	var s = data().get("slam", {})
+ 	return float(s.get("speed", 2000.0)) if s is Dictionary else 2000.0
+@@ -453,7 +469,7 @@ static func _slam(S: SimState, f, j, dt: float) -> void:
+ 			by = g
+ 	var st: Dictionary = WorldStructures.standingAt(S, f.x, surf + 1.0, f.z)
+ 	if String(st.kind) == "ground" and by != null:   # a crater by the slammer's tier (on a roof, none: the first cut)
+-		WorldCrater.dig(S, f.x, WorldCrater.impactEnergy(sp, by.tier, S), by, "impact", 0.0, 1.0, false, f.z)
++		WorldCrater.dig(S, f.x, j.slamE if j.slamE > 0.0 else WorldCrater.impactEnergy(sp, by.tier, S), by, "impact", 0.0, 1.0, false, f.z)
+ 		if WorldTerrain.seaAt(S, f.x):
+ 			SimFx.splash(S, f.x, surf + 10.0, 14, f.z)
+ 		else:
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 817af092..003edab5 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -1189,6 +1189,7 @@ class JugState:
+ 	var bounce: float = 0.0  # units: the first landing's hop still to come, 0 for none
+ 	var way: float = 1.0     # the way along the line it last flew
+ 	var byKeys: String = ""  # a slam's slammer, the crater's cause
++	var slamE: float = 0.0   # ... the energy its crater digs with (horde.json juggle.slam.craterShare); 0: an impact at slam.speed
+ 	var hold: int = 0        # the projectile meeting (S.meetOn): ticks an embedded body is still held at the face
+ 	var passed := PackedInt32Array()   # ... the buildings this send has gone through, which its arc then passes
+ 
+diff --git a/sim/core/tools/juggle_check.gd b/sim/core/tools/juggle_check.gd
+index 215f3166..29bde123 100644
+--- a/sim/core/tools/juggle_check.gd
++++ b/sim/core/tools/juggle_check.gd
+@@ -146,6 +146,60 @@ func _arcs() -> void:
+ 	ok(t > 0 and absf(float(t) - 900.0 / SimJuggle._slamSpeed() * 60.0) <= 2.0, "... straight down at slam.speed (%d ticks)" % t)
+ 	ok(f.jug.phase == SimJuggle.SLAMMED and absf(f.x - x) < 0.001, "... and lies where it struck (phase %d)" % f.jug.phase)
+ 	ok(S.craters.size() > nc or int(S.storeN) > cr, "... in a crater it dug")
++	_slamShares()
++
++
++## The slam's crater by energy (juggle.slam.craterShare; docs/combat/blows-on-ground.md section 5.1), and the brawl's spike beside it: off, the same
++## crater at every tier; on, the slammer's energy times the share of the blow's charge level. Each slam digs on a fresh match, and the file's
++## switches are put back.
++func _slamShares() -> void:
++	var c: Dictionary = SimJuggle.data().slam.get("craterShare", {})
++	var sp: Dictionary = DirBrawl.popCfg().get("spike", {}).get("craterShare", {})
++	ok(not c.is_empty() and not sp.is_empty(), "the crater shares are in the data")
++	if c.is_empty() or sp.is_empty():
++		return
++	var was: bool = bool(c.enabled)
++	var wasS: bool = bool(sp.enabled)
++	c.enabled = false
++	sp.enabled = false
++	var lo: Array = _slamDig(1.0, -1)
++	var hi: Array = _slamDig(4.0, 3)
++	ok(lo[0] > 0.0 and absf(lo[0] - hi[0]) < 1.0e-9, "shares off: one crater energy whatever the tier and level (%.3f, %.3f)" % [lo[0], hi[0]])
++	ok(lo[2] == 0.0 and hi[2] == 0.0, "... and no energy kept on the body")
++	ok(absf(lo[3] - hi[3]) < 1.0e-9, "... the spike's too (%.3f, %.3f)" % [lo[3], hi[3]])
++	c.enabled = true
++	sp.enabled = true
++	var prev: float = 0.0
++	for tier in [1.0, 2.0, 3.0, 4.0]:
++		var keys: Array = ["plain", "level1", "level2", "level3"]
++		for l in range(4):
++			var r: Array = _slamDig(tier, l)
++			var want: float = r[1] * float(c[keys[l]])
++			ok(absf(r[0] - want) <= 1.0e-6 * want, "shares on, tier %d, %s: energy %.3f of %.3f wanted" % [int(tier), keys[l], r[0], want])
++			if l == 0:
++				ok(r[0] > prev, "... a plain slam digs more than the tier below (%.3f, %.3f)" % [r[0], prev])
++				prev = r[0]
++				ok(absf(r[3] - r[1] * float(sp.share)) <= 1.0e-6 * r[3], "... and the spike its share (%.3f)" % r[3])
++	c.enabled = was
++	sp.enabled = wasS
++
++
++## A slam at charge level lvl by a seat of this tier at half power, on a fresh match: [the crater's energy, the seat's whole energy, the energy
++## kept on the body, the spike's crater energy].
++func _slamDig(tier: float, lvl: int) -> Array:
++	var S := _new(5, true)
++	S.powerOn = true
++	var by = S.fighters[0]
++	by.tier = tier
++	by.power = 50.0
++	var x: float = S.fighters[2].x
++	var f = _body(S, x, WorldTerrain.groundY(S, x) + 300.0)
++	SimJuggle.send(S, f, 0.0, 0.0)
++	var n: int = S.craters.size()
++	SimJuggle.slam(S, f, by, lvl)
++	var kept: float = f.jug.slamE
++	_fly(S, f, 200)
++	return [float(S.craters[S.craters.size() - 1].energy) if S.craters.size() > n else -1.0, SimPower.energy(by), kept, DirBrawl._spikeEnergy(S, by)]
+ 
+ 
+ ## A standing building in the index, square, tall, its face to strike: [b, its index] or []. The body is put at its depth (with depth

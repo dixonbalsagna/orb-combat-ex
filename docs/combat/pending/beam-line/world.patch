@@ -1,0 +1,93 @@
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 275bfe9f..e54fd3d6 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -598,7 +598,7 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ 		var i: int = (c0 + k + NC) % NC
+ 		var t: float = 1.0 - u * u
+ 		var target: float = maxf(-depth * t * t, DEFORM_FLOOR)
+-		if target < dfm[i] and not live:
++		if target < dfm[i] and not live and depth > 0.0:   # (depth 0: a burn alone, which leaves a rim as it stands)
+ 			if S.rubble[i] > 0.0:
+ 				S.rubble[i] = maxf(0.0, S.rubble[i] - (dfm[i] - target))
+ 			dfm[i] = target
+@@ -616,6 +616,79 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ 	WorldWater.touched(S, c0, n + REPOSE_PAD, minG)
+ 
+ 
++## Cut a straight groove from xa to xb, `depth` deep along the whole of it and hw to each side (and past each end), never deeper than that however
++## often it's crossed: a beam's mark (DirBeam._lineMark). On the planet store it's one KIND_SCAR record; elsewhere the strip's columns are cut.
++## A cut whose middle this cause has already cut as deep and wide, in the last few records, isn't written again.
++static func cutLine(S: SimState, xa: float, xb: float, depth: float, hw: float, cause, z: float = NAN) -> void:
++	if depth <= 0.0 or hw <= 0.0:
++		return
++	SimField.far()
++	if S.depthOn:
++		var zz: float = z
++		if is_nan(zz):
++			zz = float(cause.z) if (cause != null and "z" in cause) else 0.0
++		var k: int = WorldTerrain.enterRow(S, WorldTerrain.rowOfZ(zz))
++		_cutLine(S, xa, xb, depth, hw, cause)
++		WorldTerrain.leaveRow(S, k)
++	else:
++		_cutLine(S, xa, xb, depth, hw, cause)
++	SimField.near()
++
++
++static func _cutLine(S: SimState, xa: float, xb: float, depth: float, hw: float, cause) -> void:
++	var COL: float = SimConst.COL
++	var live: bool = false
++	if S.planetGen >= 3 and "store" in S:
++		var qa: Array = _pointOf(S, SimWrap.wrap(xa))
++		var qb: Array = _pointOf(S, SimWrap.wrap(xb))
++		if not qa.is_empty() and not qb.is_empty():
++			var own: int = int(_slot(S, cause))
++			if _cutAlready(S, qa, qb, depth, hw, own):
++				return
++			live = WorldStore.addScar(S, qa, qb, depth, hw, S.T, own, 0.0, WorldFill.floodLevelForSegment(S, qa, qb, depth, hw)) >= 0 and ("frame" in S) and S.frame != null
++	var dx: float = SimWrap.sdx(xa, xb)
++	var lo: float = minf(0.0, dx)
++	var hi: float = maxf(0.0, dx)
++	var c0: int = _col(xa)
++	var minG: float = 1.0e9
++	var carved: bool = false
++	var dfm: PackedFloat32Array = S.deform
++	for k in range(int(floor((lo - hw) / COL)), int(ceil((hi + hw) / COL)) + 1):
++		var at: float = float(k) * COL
++		var u: float = maxf(0.0, maxf(lo - at, at - hi)) / hw
++		if u >= 1.0:
++			continue
++		var i: int = posmod(c0 + k, SimConst.NC)
++		var t: float = 1.0 - u * u
++		var target: float = maxf(-depth * t * t, DEFORM_FLOOR)
++		if target < dfm[i] and not live:
++			if S.rubble[i] > 0.0:
++				S.rubble[i] = maxf(0.0, S.rubble[i] - (dfm[i] - target))
++			dfm[i] = target
++			carved = true
++		minG = minf(minG, WorldTerrain.baseAt(S, i) + dfm[i])
++	S.deform = dfm
++	var mid: int = posmod(c0 + int(round((lo + hi) * 0.5 / COL)), SimConst.NC)
++	var half: int = int(ceil(((hi - lo) * 0.5 + hw) / COL)) + REPOSE_PAD
++	if carved:
++		minG = minf(minG, relax(S, mid, half))
++	WorldTerrain.lowRefresh(S, mid, half)
++	WorldWater.touched(S, mid, half, minG)
++
++
++## Whether one of the last eight records is a line of this owner's, as deep and as wide, over the middle of qa to qb.
++static func _cutAlready(S: SimState, qa: Array, qb: Array, depth: float, hw: float, owner: int) -> bool:
++	var sg: Array = WorldGlobe.settleGroove(depth, hw)   # (as addScar stores it)
++	var R: float = WorldStore._R()
++	for back in range(1, mini(int(S.storeN), 8) + 1):
++		var o: int = (int(S.storeN) - back) * WorldStore.STRIDE
++		if int(S.store[o]) != WorldStore.KIND_SCAR or int(S.store[o + 10]) != owner or S.store[o + 7] < sg[0] * 0.99 or S.store[o + 8] < sg[1] * 0.99:
++			continue
++		if WorldStore._segDist(S, o, (qa[0] + qb[0]) * 0.5, (qa[1] + qb[1]) * 0.5, (qa[2] + qb[2]) * 0.5, R) <= 0.1 * hw:
++			return true
++	return false
++
++
+ ## Relax the ground around column c0 (half columns each side) to the angle of repose: forward and backward sweeps move half
+ ## of any excess step from the high column to the low one (volume conserved, rubble moves with the material, the clamps hold),
+ ## until a sweep moves nothing or REPOSE_PASSES is reached. A step the original ground already had is allowed, and the columns

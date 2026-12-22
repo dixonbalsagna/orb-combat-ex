@@ -1,0 +1,13 @@
+diff --git a/data/director/launch.json b/data/director/launch.json
+index 4989c93..7979829 100644
+--- a/data/director/launch.json
++++ b/data/director/launch.json
+@@ -91,7 +91,7 @@
+     "driftTicks": 20,
+     "chain": false,
+     "slideUnderBh": 4.0,
+-    "slideTicks": 18,
++    "slideTicks": 20,
+     "wear": 0.5,
+     "impactPerSpeed": 0.018,
+     "wall": {

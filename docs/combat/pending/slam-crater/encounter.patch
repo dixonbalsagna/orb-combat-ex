@@ -1,0 +1,85 @@
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 71e1fa71..9ac2b801 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -551,7 +551,7 @@
+         "chainGapTicks": 24,
+         "placedOnly": true,
+         "waryTicks": 120,
+-        "pop": {"enabled": true, "full": 0.72, "bh": [1.5, 3.0], "ticks": 24, "landReel": 0, "techTicks": 8, "burstAfter": 12, "fallTicks": 6, "stringPoints": 3, "freeAt": 12, "spike": {"fallTicks": 6, "recoverTicks": 21, "speed": 1800}, "_note": "Game Design's rulings-2026-10-23c: a launcher under full (after freshness) pops him bh up and back down in reach over ticks; the brawl holds; tech in the last techTicks with a dodge tap, else he reels landReel; a light after burstAfter bursts him out (down in fallTicks); a second pop in a row lands him; a pop counts stringPoints toward the next launcher. With it, no string armour (hardFromChain is not read). false: every launcher sends, as before. rulings-2026-10-26 items 42 and 43: full 0.8 to 0.72 and stringPoints 2 to 3, so more of a long string's launchers send instead of popping again, and the shortest matches reach 300 s (p10 306 s on 200 matches, from 284: QA's reads in docs/qa/rally-read-fa6f727a.md)"},
++        "pop": {"enabled": true, "full": 0.72, "bh": [1.5, 3.0], "ticks": 24, "landReel": 0, "techTicks": 8, "burstAfter": 12, "fallTicks": 6, "stringPoints": 3, "freeAt": 12, "spike": {"fallTicks": 6, "recoverTicks": 21, "speed": 1800, "craterShare": {"enabled": false, "share": 0.25}}, "_note": "Game Design's rulings-2026-10-23c: a launcher under full (after freshness) pops him bh up and back down in reach over ticks; the brawl holds; tech in the last techTicks with a dodge tap, else he reels landReel; a light after burstAfter bursts him out (down in fallTicks); a second pop in a row lands him; a pop counts stringPoints toward the next launcher. With it, no string armour (hardFromChain is not read). false: every launcher sends, as before. rulings-2026-10-26 items 42 and 43: full 0.8 to 0.72 and stringPoints 2 to 3, so more of a long string's launchers send instead of popping again, and the shortest matches reach 300 s (p10 306 s on 200 matches, from 284: QA's reads in docs/qa/rally-read-fa6f727a.md)"},
+         "worth": 4,
+         "landPay": 0.5,
+         "power": {"string": [0.55, 0.7, 0.85, 1.0], "state": {"sure": 1.0, "hard": 0.9, "answerable": 0.8}, "perfect": 1.25, "chain": 0.05, "max": 1.5, "wounds": {"battered": 1.1, "broken": 1.2}},
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 60a84422..170681a1 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -98,7 +98,7 @@
+   "_two": "countMul: a wave's count with two players. lone: while only one of two is up, the pack plays one-player values at once (the gap, new arrivals' toughness, the wave's remaining count x 1/countMul); live bodies keep theirs; two-player values come back at the next wave. false is the check's negative control",
+   "flight": {"enabled": false, "perSeat": 2, "perSeatJuggle": 4},
+   "_flight": "GB-019 (Game Design, docs/design/rulings-2026-12-11.md section 2): a felled body leaves its place when it falls and flies on in a flight slot past the places (SimHorde.carry), its flight unchanged: path, roof send, crater, landing. perSeat: flight slots a seat, for the bodies its blows fell; with both busy the next felled body keeps its place until it lands. Off: no flight slot exists",
+-  "juggle": {"enabled": false, "hangGrav": 0.6, "hangTicks": 40, "paceFloor": 0.25, "reboundKeep": 0.6, "slam": {"speed": 2000.0, "bh": 6, "coneDeg": 20}, "send": {"light": {"bh": 1, "riseDeg": 60}, "medium": {"bh": 2, "riseDeg": 42}, "heavy": {"bh": 3, "riseDeg": 30}}, "stickUpRiseDeg": 75, "stickDownRiseDeg": -45, "coneDeg": 20, "popBh": 0.5, "popRiseDeg": 70, "plannerShare": {"heavy": 0.5, "level1": 0.5, "level2": 0.75, "level3": 1}, "windowTicks": 45, "rehitMul": 0.85, "capBlows": 6, "capTicks": 150, "ceilingBh": 1, "bounceBh": 1.5, "ground": {"windowTicks": 30, "blows": 3, "bounceBh": 0.5, "windows": 1}},
++  "juggle": {"enabled": false, "hangGrav": 0.6, "hangTicks": 40, "paceFloor": 0.25, "reboundKeep": 0.6, "slam": {"speed": 2000.0, "bh": 6, "coneDeg": 20, "craterShare": {"enabled": false, "plain": 0.125, "level1": 0.25, "level2": 0.5, "level3": 1, "_note": "docs/combat/blows-on-ground.md section 5.1 (Game Design and Combat): on, with the energy model, a slam's crater is this share of the slammer's energy, by the blow's charge level, so it grows with tier. The fall keeps slam.speed. Off: an impact at slam.speed, the same at every tier"}}, "send": {"light": {"bh": 1, "riseDeg": 60}, "medium": {"bh": 2, "riseDeg": 42}, "heavy": {"bh": 3, "riseDeg": 30}}, "stickUpRiseDeg": 75, "stickDownRiseDeg": -45, "coneDeg": 20, "popBh": 0.5, "popRiseDeg": 70, "plannerShare": {"heavy": 0.5, "level1": 0.5, "level2": 0.75, "level3": 1}, "windowTicks": 45, "rehitMul": 0.85, "capBlows": 6, "capTicks": 150, "ceilingBh": 1, "bounceBh": 1.5, "ground": {"windowTicks": 30, "blows": 3, "bounceBh": 0.5, "windows": 1}},
+   "_juggle": "Game Design, rulings-2026-12-20.md section 2: a spent toughness breaks a body into a juggle (sim/core/juggle.gd; the director's side DirHorde). enabled: the switch (S.jugOn; a setup's \"juggle\"). The core's numbers (Combat's to tune): hangGrav, the share of the launched step's gravity a juggled body falls under; hangTicks, the least live ticks a send's arc takes before it lands, its clock slowed for it but never below paceFloor of real pace; reboundKeep, the share of its speed a rebound keeps off a building's face or ground sloped ricochet.json minSlope or more, below ricochet.json line, at most maxInRow in a row; slam.speed, units a second straight down to the ground or a roof. flight.perSeatJuggle: a seat's flight slots with it on The director's keys (Encounter, DirHorde; Combat's numbers): the break sends by weight (send: bh, riseDeg; the speed derived, Combat's: what flies bh at riseDeg under the hang's gravity, so a plain send fills the 40-tick hang at real pace; a light on a standing body pops popBh at popRiseDeg; a heavy, or a charge from level 1, is the planner's launch at plannerShare, and the juggle starts at its first catch); for windowTicks after each send it can be hit, each catch flying bh x rehitMul for each catch before it (the first whole), a stick up strike at stickUpRiseDeg, a down strike at stickDownRiseDeg, never a rise after a rise, its bearing inside coneDeg; capBlows or capTicks in the air, then it falls and a catch slams it; B or the stick's down strike on it slams it (slam: bh down at speed, the drive-down bury and a crater by tier, inside its coneDeg); its first landing bounces bounceBh; after a landing that wasn't a slam, the ground window (ground: windowTicks, blows, each a bounceBh hop, windows a body) A juggled body's sends rise only under its ceiling, ceilingBh above where it broke or last touched the ground (Combat's first value; rulings-2026-12-20 section 2): at or over it a send keeps its speed and goes level along its line, an up strike's too",
+   "charge": {"enabled": false, "worth": [6, 9, 12]},
+   "_charge": "Game Design, rulings-2026-12-20.md section 5: a held B and a held right-stick strike climb the fight's one ladder in Pile-On (the stick's strikeStages in data/director/stick.json: its stages, its flash, its prices, paid at the release), and are thrown at their release. worth: a charged blow's toughness by level 1, 2 and 3; a quick strike or a tap of B keeps blow.worth (the stick's 2.5, B's 6). B is a heavy at any level; the stick's quick strike a medium, from level 1 a heavy. A heavy break launches at juggle.plannerShare by level. A pack blow that lands spoils a hold, and no ki is spent. Off on main: a press throws at once, as before",
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index af9d1334..1db69152 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -2046,6 +2046,16 @@ static func _spike(S: SimState, ex, f, o) -> void:
+ 	SimEvents.feed(S, o.name + " IS SPIKED", "a launcher at a popped fighter slams him into the ground under him: the brawl goes on")
+ 
+ 
++## The energy of the spike's crater: an impact at spike.speed, or with spike.craterShare on and the energy model on, that share of the spiker's
++## energy, so it grows with tier (docs/combat/blows-on-ground.md section 5.1).
++static func _spikeEnergy(S: SimState, by) -> float:
++	var sc: Dictionary = popCfg().get("spike", {})
++	var cs: Dictionary = sc.get("craterShare", {})
++	if S.powerOn and bool(cs.get("enabled", false)):
++		return SimPower.energy(by) * float(cs.share)
++	return WorldCrater.impactEnergy(float(sc.get("speed", 1800.0)), float(by.tier), S)
++
++
+ ## Each tick (laTick): a popped fighter's tech (a dodge tap in the landing's last techTicks), his burst out (a light
+ ## press after burstAfter: down in fallTicks), and his landing (set if teched, else he reels landReel). Cues "pop":
+ ## tech, burst, land (n 1 set, 0 reeling).
+@@ -2066,7 +2076,7 @@ static func _popTick(S: SimState) -> void:
+ 			if spk:
+ 				_ls(f, LA_POP_SPK, 0)
+ 				var by = SimRoster.opp(S, f)
+-				WorldCrater.dig(S, f.x, WorldCrater.impactEnergy(float(popCfg().get("spike", {}).get("speed", 1800.0)), float(by.tier), S), by, "impact", 0.0, 1.0, false)   # the spike's crater, under him
++				WorldCrater.dig(S, f.x, _spikeEnergy(S, by), by, "impact", 0.0, 1.0, false)   # the spike's crater, under him
+ 			if landedSet:
+ 				_ls(f, LA_POP_STUN, S.tick)
+ 			var le = _ev(S, f, "pop", "land")
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index f05ccab9..1d718b79 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1015,13 +1015,13 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
+ 
+ ## A claimed slam's contact: it's slammed, in the air or where it lies (a lying body is spiked: the core drives it down and it lands at once).
+ ## The piece is the press's.
+-static func _claimSlam(S: SimState, A, M, w: int) -> void:
++static func _claimSlam(S: SimState, A, M, w: int, lvl: int = -1) -> void:
+ 	var s: int = S.fighters.find(A)
+ 	_ts(M, T_JC, 0)
+ 	_ts(M, T_JA, s + 1)
+ 	if M.jug == null or M.state != "juggled":
+ 		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break caught by its slam: juggled first (SimJuggle.slam drives only a juggled body)
+-	SimJuggle.slam(S, M, A)
++	SimJuggle.slam(S, M, A, lvl)   # (lvl: a charged blow's level, for the crater's size)
+ 	_ts(M, T_JSB, (s + 1) | ((1 if w >= 3 else 2) << 3))
+ 	_ts(M, T_JOK, 0)
+ 
+@@ -2305,7 +2305,7 @@ static func _land(S: SimState, A) -> void:
+ 		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
+ 		_landCue(S, A, M, w, lvl, false)
+ 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
+-			_claimSlam(S, A, M, w)   # its press said "slam": it's kept, in the air or where it lies
++			_claimSlam(S, A, M, w, lvl)   # its press said "slam": it's kept, in the air or where it lies
+ 		else:
+ 			_jugHit(S, A, M, w, _tg(A, T_KDIR), pp != 0, true)
+ 	else:

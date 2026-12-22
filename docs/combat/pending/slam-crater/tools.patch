@@ -1,0 +1,51 @@
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index 2df47859..ab3271d2 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -3105,6 +3105,25 @@
+                         "speed": {
+                           "type": "number",
+                           "minimum": 0
++                        },
++                        "craterShare": {
++                          "type": "object",
++                          "additionalProperties": false,
++                          "required": [
++                            "enabled",
++                            "share"
++                          ],
++                          "description": "docs/combat/blows-on-ground.md section 5.1: on, with the energy model, the spike's crater is this share of the spiker's energy, so it grows with tier. Off: an impact at speed, the same at every tier.",
++                          "properties": {
++                            "enabled": {
++                              "type": "boolean"
++                            },
++                            "share": {
++                              "type": "number",
++                              "exclusiveMinimum": 0,
++                              "maximum": 1
++                            }
++                          }
+                         }
+                       }
+                     }
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 3fe111e8..aed4e3ef 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -369,7 +369,7 @@
+         "slam": {
+           "type": "object",
+           "required": ["speed", "bh", "coneDeg"],
+-          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "bh": { "type": "number", "minimum": 0 }, "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 } },
++          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "bh": { "type": "number", "minimum": 0 }, "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "craterShare": { "type": "object", "required": ["enabled", "plain", "level1", "level2", "level3"], "properties": { "enabled": { "type": "boolean" }, "plain": { "$ref": "#/$defs/energyShare" }, "level1": { "$ref": "#/$defs/energyShare" }, "level2": { "$ref": "#/$defs/energyShare" }, "level3": { "$ref": "#/$defs/energyShare" } }, "additionalProperties": false, "patternProperties": { "^_": true } } },
+           "additionalProperties": false,
+           "patternProperties": { "^_": true }
+         }
+@@ -473,6 +473,7 @@
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "$defs": {
++    "energyShare": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "A share of a fighter's energy (data/fight/power.json)." },
+     "jugSend": {
+       "type": "object",
+       "required": ["bh", "riseDeg"],

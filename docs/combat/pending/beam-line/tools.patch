@@ -1,0 +1,24 @@
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index ab3271d2..b941f5da 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -1441,6 +1441,19 @@
+         "swat"
+       ],
+       "properties": {
++        "line": {
++          "type": "object",
++          "description": "A beam's mark as a line at any angle, with no round crater (sim/director/beam.gd _lineMark): off. cutWidth, its cut's width over the beam's own; cutDepthBh, a full beam's cut in body heights, one a tier; burnHalf, the burn's half width in units at base energy.",
++          "required": ["enabled", "cutWidth", "cutDepthBh", "burnHalf"],
++          "properties": {
++            "enabled": {"type": "boolean"},
++            "cutWidth": {"type": "number", "exclusiveMinimum": 0, "maximum": 3},
++            "cutDepthBh": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 6}, "minItems": 4, "maxItems": 4},
++            "burnHalf": {"type": "number", "exclusiveMinimum": 0}
++          },
++          "additionalProperties": false,
++          "patternProperties": {"^_": true}
++        },
+         "space": {
+           "type": "object",
+           "description": "Brief 2's trial, the beam in space (sim/director/beam_space.gd): off on main, on in Orb's trial build.",
