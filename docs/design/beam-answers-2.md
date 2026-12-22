@@ -35,7 +35,7 @@ Owner: Game Design. 2026-11-01, on your marks in `docs/ep/vision.md`. It replace
 
 | Stage | Reached after | Beam's energy cost | Beam lasts | Beam's damage |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 0.2 s | 12 | 0.33 s | ×1 |
+| 1 | 0.2 s | 12 | 0.33 s (0.55 s with answered beams on, `co-op-setups.md` §12) | ×1 |
 | 2 | 0.47 s | 20 | 0.6 s | ×1.6 |
 | 3 | 0.77 s | 32 | 0.9 s | ×2.4 |
 | 4 | 1.1 s | 38 | 1.1 s | ×2.8 |

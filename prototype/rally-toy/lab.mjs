@@ -1,6 +1,8 @@
 // The Rally Toy's lab: plays the toy's own sums with two computer partners, thousands of times, and prints what the rallies do.
+//   node prototype/rally-toy/lab.mjs --law 7 [climb | team | chains | all]   the second law, Game Design's seventh cut
+//   node prototype/rally-toy/lab.mjs --law 9 [climb | close | team | chains | all]   the third, its ninth cut
 //   node prototype/rally-toy/lab.mjs [sliders | limits | grid | people | mash | weight | tower | spike | beam | team | chains | all] [--n 200] [--page <file>]
-// No browser, no Godot. The same seeds give the same tables.
+// No browser, no Godot. The same seeds give the same tables; the ones quoted are in lab.txt, lab-7.txt and lab-9.txt.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,18 +10,150 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
 const html = fs.readFileSync(opt("--page", path.join(here, "index.html")), "utf8");
-export const RL = new Function(html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + '\nreturn RL;')();
+const source = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
+export const RL = new Function(source + '\nreturn RL;')();
+
+// ----- the second law: Game Design's seventh cut (docs/design/co-op-setups.md, cc84adb70), on the switch --law 7.
+// The page is only read: these swaps are made on the copy of its sums in memory, and each must be found exactly once or the lab stops.
+// Numbers are the page's, or today's from data/fight/horde.json, data/director/interrupts.json (the lunge) and sim/world/slide.gd (a launch's travel).
+// The ninth cut (a923f7c7d) pays a change of hands, not the rush. On a body the partner sent the blow counts 3.2 times, from any distance; the striker's speed never counts;
+// a blow keeps 0.6 of any speed against the way it sends, whichever side the striker is on; an up strike is today's; a return takes the flat arc that comes down at the partner,
+// or the blow's own line when they are within 5 body heights; a bolt never changes hands; a beam carries the body along itself, sideways speed gone, by its stage.
+export function seventh(src, cut = 7) {
+  const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('the page has changed, and this no longer fits it: ' + a.slice(0, 80)); src = src.replace(a, () => b); };
+  swap('    next: 70   ', `    law: ${cut}, blow: 'medium',          // the attack that returns it: light 228, medium 301, heavy 395
+    mult: 2.2, unit: 3500,           // a rush's blow is multiplied by 1 + mult x its speed along the line / unit; a lunge's and a standing hit's by exactly 1
+    rehit: 0.85, handsFresh: true,   // each hit in a row by the same hands flies 0.85 as far; a change of hands starts that and the clock again
+    ceiling: 1,                      // body heights over where it broke or last touched the ground: from there up a send goes level
+    lunge: { reach: 4000 * 20 / 60, speed: 4000, least: 3, wind: { light: 6, medium: 10, heavy: 10 } },
+    claims: false,                   // OURS, not the page's. true: a press at a body the partner sent is the rush, however near it is
+    rushRise: null,                  // OURS. null: under the ceiling a rush's send keeps the table's rise (the page); a number: that many degrees
+    broke: 'air',                    // 'air': the ceiling is counted from where the toy serves it, 3 body heights up; 'ground': from the ground, as for a standing enemy
+    pairShares: true,                // a push on a tackled body is shared with the tackler (the page doesn't say)
+    carry: [1000, 1414, 2000], sent: 3.2, close: 5,   // the ninth cut's: a beam's push by stage, what a blow counts on a body the partner sent, and how near they stand when there's no room for a return
+    launchG: 1000, launchDrag: 0.55, travel: 1.5, hangTicks: 40, paceFloor: 0.25,
+    next: 70   `);
+  swap('push: { heavy: 395, level2: 820, level3: 1060, spike: 2000, bolt: 228 }', 'push: { tap: 707, level2: 1061, level3: 1414, light: 228, medium: 301, heavy: 395, spike: 2000, bolt: 228, beam: 395 }');
+  // the law: the blow's own send times the rush, plus the keep; a spike is 2,000 plus the fall, and nothing for the dive
+  swap('s = t.push / R.heft + (R.heftOnShare ? R.share / R.heft : R.share) * Math.max(0, t.vs[0] * t.n[0] + t.vs[1] * t.n[1]) + R.keep * into + back;',
+    'if (R.law === 9) { into = t.plain ? 0 : Math.max(0, -(v[0] * t.n[0] + v[1] * t.n[1])); }\n      s = t.fall ? t.push * (t.sent || 1) + back : t.push * (t.sent || 1) / R.heft * (t.rush && R.law !== 9 ? 1 + R.mult * Math.max(0, t.vs[0] * t.n[0] + t.vs[1] * t.n[1]) / R.unit : 1) + R.keep * into;');
+  swap('x = (v[0] * R.heft + t.with[0] * t.m) / (R.heft + t.m); y = (v[1] * R.heft + t.with[1] * t.m) / (R.heft + t.m);', 'x = t.with[0] * 0.5; y = t.with[1] * 0.5;');   // a tackle: on at half the tackler's speed
+  swap('on: on, sv: sv, apart:', 'on: on, sv: sv, rush: !!t.rush, far: t.far, low: B.y < (S.R.broke === "ground" ? S.R.floorY : B.base) + S.R.ceiling * BH, apart:');
+  // the body: whose hands, how many in a row, where its ceiling is, a launch's own flight, and the hang
+  swap("crossed: false, held: -1 };", "crossed: false, held: -1, hand: -1, run: 0, base: Math.max(200, P.y), trv: 1, fl: false, k: 1 };");
+  swap('if (B.held < 0) B.vy -= R.g * DT;', 'if (B.held < 0) { B.vy -= (B.fl ? R.launchG : R.g) * DT * B.k; if (B.fl) B.vx *= Math.pow(R.launchDrag, DT); }');
+  swap('B.x = wrap(R, B.x + B.vx * DT); B.y += B.vy * DT;', 'B.x = wrap(R, B.x + B.vx * DT * B.k * B.trv); B.y += B.vy * DT * B.k;');
+  swap('nx = ox + B.vx * DT;', 'nx = ox + B.vx * DT * B.k * B.trv;');
+  swap('B.vx = (B.vx >= 0 ? 1 : -1) * v; B.vy = v; B.y += 0.01;', 'B.vx = (B.vx >= 0 ? 1 : -1) * v; B.vy = v; B.base = B.y; B.y += 0.01; B.fl = false; B.trv = 1; B.k = Math.min(1, Math.max(R.paceFloor, 2 * v / R.g * 60 / R.hangTicks));');
+  swap('  function clone(B) {', `  function hang(S) {   // a send's arc takes at least hangTicks to land: its clock slows for it, never its path
+    var R = S.R, B = S.B, c, n; B.fl = false; B.trv = 1; B.k = 1; if (B.spiked || B.held >= 0) return;
+    c = clone(B); c.stop = 0; for (n = 1; n < R.hangTicks; n++) { flyTick(S, c, false); if (c.lands > B.lands || c.state === 'down') break; }
+    B.k = n >= R.hangTicks ? 1 : Math.max(R.paceFloor, n / R.hangTicks);
+  }
+  function hands(S, i) {   // a hit by seat i: returns what the hits in a row leave of its send, and counts it
+    var R = S.R, B = S.B, m;
+    if (B.hand !== i) { if (R.handsFresh || B.hand < 0) { B.run = 0; B.firstT = S.t; B.spent = !!R.catches && B.hits >= R.catches; } B.hand = i; }
+    m = Math.pow(R.rehit, B.run / 2); B.run++; return m;   // 0.85 of the distance is the root of it in speed
+  }
+  function clone(B) {`);
+  // the line: the send table's rise, away from the side the striker came from; level from the ceiling up
+  swap('return unit(sdx(R, from[0], B.x), B.y - from[1]);', 'return tableLine(S, sdx(R, from[0], B.x) >= 0 ? 1 : -1, R.blow, P.rush && P.rush.fly === \'rush\');');
+  swap('  function atPartner(S, i, off) {', `  function tableLine(S, h, blow, rush) {
+    var R = S.R, B = S.B, a = B.y >= (R.broke === 'ground' ? R.floorY : B.base) + R.ceiling * BH ? 0 : (rush && R.rushRise !== null ? R.rushRise : { light: 60, medium: 42, heavy: 30 }[blow]) * Math.PI / 180;
+    return [h * Math.cos(a), Math.sin(a)];
+  }
+  function flatArc(S, i, push, sent) {   // the ninth cut's return: the lower of the two arcs that come down at the partner, at the speed this blow will give it; too weak to get there, as far towards them as it goes
+    var R = S.R, B = S.B, O = S.P[1 - i], dx = sdx(R, B.x, O.x), dy = O.y - B.y, h = dx >= 0 ? 1 : -1, a = 0, k, v, s, q;
+    dx = Math.max(1, Math.abs(dx));
+    for (k = 0; k < 12; k++) {
+      v = law(R, [B.vx, B.vy], { n: [h * Math.cos(a), Math.sin(a)], push: push, vs: [0, 0], sent: sent }); s = v[0] * v[0] + v[1] * v[1];
+      q = s * s - R.g * (R.g * dx * dx + 2 * dy * s); a = q < 0 ? Math.PI / 4 : Math.atan((s - Math.sqrt(q)) / (R.g * dx));
+    }
+    return [h * Math.cos(a), Math.sin(a)];
+  }
+  function atPartner(S, i, off) {`);
+  // a hit
+  swap('over = B.spent, first = B.still;', 'first = B.still, r = P.rush, over = B.spent && !(r && r.ok && !(R.catches && B.hits >= R.catches)), m = 1, up, sent;');
+  swap("    count(S);\n    B.spiked = spike;", "    count(S); up = R.law === 9 && way[1] > 0 && !way[0], sent = R.law === 9 && !first && !up && B.by === 1 - i ? R.sent : 1; if (!first) m = hands(S, i);\n    if (sent > 1 && !spike && !way[0] && !way[1] && len(sdx(R, P.x, S.P[1 - i].x), P.y - S.P[1 - i].y) > R.close * BH) n = flatArc(S, i, push * m, sent);\n    B.spiked = spike;");
+  swap('push: spike ? Math.max(push, R.push.spike) : push, vs: [P.vx, P.vy], fall: spike });', "push: spike ? R.push.spike : first ? push : push * m, far: r ? r.far : 0, vs: r && r.fly === 'lunge' ? [0, 0] : [P.vx, P.vy], fall: spike, sent: sent, plain: up, rush: !first && !!r && r.fly === 'rush' });\n    if (first) { B.fl = true; B.k = 1; B.base = B.y; B.trv = 1 + (R.travel - 1) * Math.abs(n[0]) / (Math.abs(n[0]) + Math.abs(n[1])); } else hang(S);");
+  // the press: in lunge reach it is today's lunge; beyond it, the rush
+  swap("var P = S.P[i], m = solve(S, P);\n    if (!m)", "var P = S.P[i], R = S.R, B = S.B, d = len(sdx(R, P.x, B.x), B.y - P.y), near = kind === 'hit' && B.state === 'air' && d <= R.lunge.reach && !(R.claims && B.by === 1 - i), m = near ? { n: R.lunge.wind[R.blow] + Math.max(R.lunge.least, Math.ceil(d / (R.lunge.speed * DT))) } : solve(S, P);\n    if (!m)");
+  swap("push: push || S.R.push.heavy, from: [P.x, P.y] };", "push: push || R.push[R.blow], from: [P.x, P.y], fly: near ? 'lunge' : 'rush', far: d / BH, n: m.n, ok: !B.spent };");
+  swap('  function stepRush(S, i) {', `  function stepLunge(S, i) {   // today's: a wind-up, then a flight timed to land on its tick, following the body
+    var P = S.P[i], R = S.R, B = clone(S.B), r = P.rush, left, k, dx, dy, side;
+    if (S.B.state !== 'air' || S.B.spent && S.B.spiked) { free(P, 8); return; }
+    P.t++; left = r.n - P.t;
+    if (P.t <= R.lunge.wind[R.blow]) { drift(S, P, [0, 0]); if (P.t === R.lunge.wind[R.blow]) r.side = sdx(R, S.B.x, P.x) >= 0 ? 1 : -1; return; }
+    dx = sdx(R, P.x, S.B.x); dy = S.B.y - P.y; if (len(dx, dy) > R.lunge.reach * 1.02) { free(P, 8); S.ev.push({ k: 'whiff', who: i }); return; }
+    for (k = 0; k < left; k++) { flyTick(S, B, false); if (B.state === 'down') break; }
+    side = r.side; dx = sdx(R, P.x, B.x) + side * 60; dy = B.y - P.y; k = Math.max(1, left + 1);
+    P.vx = dx / k / DT; P.vy = dy / k / DT; P.x = wrap(R, P.x + dx / k); P.y = Math.max(R.floorY, P.y + dy / k); P.face = -side;
+    if (left <= 0) { r.from = [wrap(R, S.B.x + side * 100), S.B.y]; strike(S, i, r.push, r.way, r.from, r.at); }
+  }
+  function stepRush(S, i) {
+    if (S.P[i].rush.fly === 'lunge') { stepLunge(S, i); return; }`);
+  swap('strike(S, i, R.push.heavy, way[0] || way[1] ? way', 'strike(S, i, R.push[R.blow], way[0] || way[1] ? way');
+  swap(': R.push.heavy; P.held = 0;', ': R.push.tap; P.held = 0;');
+  swap('count(S); B.spiked = false; B.row = 0; B.over = -1; B.state = \'air\';\n    touch(S, \'tackle\'', 'count(S); hands(S, i); B.spiked = false; B.row = 0; B.over = -1; B.state = \'air\'; B.fl = false; B.trv = 1; B.k = 1;\n    touch(S, \'tackle\'');
+  // a shot pushes like a light, at the table's rise turned to its heading; a beam pushes once, like its break today
+  swap("touch(S, 'bolt', s.who, { add: [s.u[0] * R.push.bolt, s.u[1] * R.push.bolt] });", "if (B.still) B.base = B.y; m = R.push.bolt * (R.law === 9 ? Math.pow(R.rehit, B.run++ / 2) : hands(S, s.who)); dx = tableLine(S, s.u[0] >= 0 ? 1 : -1, 'light'); B.spiked = false; touch(S, 'bolt', s.who, { add: [dx[0] * m, dx[1] * m] }); hang(S);");
+  swap('var R = S.R, k, s, B = S.B, T = R.tower, dx;', 'var R = S.R, k, s, B = S.B, T = R.tower, dx, m;');
+  swap('      now++;', '      now++; if (b.touched) continue;');
+  swap("if (!b.touched) { count(S); B.state = 'air';", "if (!b.touched) { if (B.still) B.base = B.y; count(S); hands(S, b.who); B.state = 'air';");
+  swap('c = B.held >= 0 ? R.heft / (R.heft + R.own) : 1;', 'c = B.held >= 0 && R.pairShares ? 0.5 : 1;');
+  swap('{ add: [b.u[0] * G.push[b.stage] * c, b.u[1] * G.push[b.stage] * c] }', '{ add: beamAdd(S, b, c) }');
+  swap('  function stepBeams(S) {', `  function beamAdd(S, b, c) {   // the seventh cut: one push. The ninth: the speed it has along the beam, plus the push, and nothing sideways; a second beam at the same time only adds its own
+    var R = S.R, B = S.B, u = b.u, p = (R.law === 9 ? R.carry[b.stage] : R.push.beam) * c, a = B.vx * u[0] + B.vy * u[1];
+    if (R.law !== 9 || S.beams.some(function (q) { return q !== b && q.touched && inBeam(S, q, B.x, B.y); })) return [u[0] * p, u[1] * p];
+    return [u[0] * (a + p) - B.vx, u[1] * (a + p) - B.vy];
+  }
+  function stepBeams(S) {`);
+  swap('b.touched = true; B.by = b.who; B.stop = 0;', 'b.touched = true; B.by = b.who; B.stop = 0; hang(S);');
+  if (cut === 9) swap("B.by = s.who; S.shots.splice", "if (B.by < 0) B.by = s.who; S.shots.splice");
+  // two beams on it: with one push each, both pushing inside one stream's length is what "at once" means
+  swap("if (now > 1 && !B.crossed)", "if (now > 1 && S.beams.filter(function (q) { return q.touched; }).length > 1 && !B.crossed)");
+  return src;
+}
+export const RL7 = new Function(seventh(source) + '\nreturn RL;')(), RL9 = new Function(seventh(source, 9) + '\nreturn RL;')();
+const LAW = Number(opt('--law', 1)), E = LAW === 9 ? RL9 : LAW > 1 ? RL7 : RL;
 const N = Number(opt('--n', 200)), BH = RL.BH, NONE = { catches: 0, window: 0 };
+
+// ----- two readings of the time a send leaves
+const still = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+function flight(X, S) {   // the body's path from now if nobody touches it
+  const T = structuredClone(S), p = []; for (let k = 0; k < 260; k++) { X.step(T, still); if (T.B.state !== 'air') break; p.push([T.B.x, T.B.y]); } return p;
+}
+const off = (X, S, i, q) => Math.hypot(X.sdx(S.R, S.P[i].x, q[0]), q[1] - S.P[i].y) / BH;
+function times(X, S, i) {   // how long the last hit leaves partner i, who stays where they are: until it is within 3 body heights (Combat's measure), and the last press that still hits it
+  const path = flight(X, S), arrive = path.findIndex((q) => off(X, S, i, q) <= 3) + 1, n0 = S.chain.length;
+  const lands = (k) => { const T = structuredClone(S); for (let t = 0; t < k + 200; t++) { const inp = [{ x: 0, y: 0 }, { x: 0, y: 0 }]; inp[i].hit = t === k; X.step(T, inp); if (T.chain.slice(n0).some((c) => c.who === i)) return true; if (T.B.state !== 'air' || (t > k && T.P[i].state === 'free' && !T.P[i].buf)) return false; } return false; };
+  let last = 0; for (let k = path.length; k > 0; k -= 2) if (lands(k)) { last = k; break; }
+  return { arrive, last };
+}
+function stands(X, S, i, o) {   // a partner who holds their ground: they let it come and swing when it gets to them. Never a rush.
+  const P = S.P[i], M = P.stand || (P.stand = { of: -1 }), inp = { x: 0, y: 0, hit: false };
+  if (S.B.state !== 'air' || S.B.by === i || P.state !== 'free') return inp;
+  if (M.of !== S.B.lastT) { M.of = S.B.lastT; M.path = flight(X, S); M.t = S.t; M.at = S.t + Math.max(4, Math.round((o.react || 20) + (X.rnd(S) + X.rnd(S) - 1) * 6)); }
+  if (S.t < M.at) return inp;
+  const k = S.t - M.t, left = M.path.slice(k); if (!left.length) return inp;
+  const d = left.map((q) => off(X, S, i, q)), best = d.indexOf(Math.min(...d)), w = S.R.lunge.wind[S.R.blow] + Math.max(S.R.lunge.least, Math.ceil(d[0] * BH / (S.R.lunge.speed / 60)));
+  inp.hit = best <= w && d[0] * BH <= S.R.lunge.reach && !P.hitPrev; return inp;
+}
 
 // ----- one serve, two computer partners
 export function serve(o, seed) {
-  const S = RL.start({ toPartner: false, ...o.over }, seed * 7919, { gap: o.gap || 24 }), pat = o.patience === undefined ? 14 : o.patience, max = o.max || 3600;
+  const X = ({ 1: RL, 7: RL7, 9: RL9 })[o.law || LAW], z = { rng: seed * 6151 }, gap = (o.gap || 24) * (o.vary ? 0.85 + 0.3 * RL.rnd(z) : 1), meter = o.vary && X !== RL ? 1 + 0.285 * RL.rnd(z) : 1, u = X.RULES.push,
+    S = X.start({ toPartner: false, ...o.over, ...(meter > 1 ? { push: { ...u, tap: u.tap * meter, level2: u.level2 * meter, level3: u.level3 * meter } } : {}) }, seed * 7919, { gap, mid: o.vary ? -gap / 2 - 8 : o.mid }), pat = o.patience === undefined ? 14 : o.patience, max = o.max || 3600;
   S.P[0].ai.aim = S.P[1].ai.aim = o.aim || 'aim';
+  const serveAs = o.serve === 'any' ? Math.floor(RL.rnd(z) * 3) : o.serve;
   let t = 0, top = 0; const st = o.styles || [o.style || 'rally', o.style || 'rally'];
   while (!S.log.length && t++ < max) {
-    RL.step(S, [0, 1].map((i) => (o.mash && (o.mash === 2 || i === 0) && S.B.state === 'air' && S.P[i].state !== 'carry')
+    X.step(S, [0, 1].map((i) => (o.mash && (o.mash === 2 || i === 0) && S.B.state === 'air' && S.P[i].state !== 'carry')
       ? { x: 0, y: 0, at: 0, hit: (t + i * 7) % (o.every || 18) < 3 }   // a masher: presses Hit over and over, looking at nothing
-      : RL.ai(S, i, st[i], o.react || 20, pat)));
+      : serveAs !== undefined && S.B.state === 'ready' ? { x: 0, y: 0, hit: i === S.server && t > 20 && t < 24 + S.R.charge[serveAs] + (serveAs ? 4 : 0) }   // a pass of one strength
+      : o.stand && S.B.state === 'air' ? stands(X, S, i, o)
+      : X.ai(S, i, st[i], o.react || 20, pat)));
+    if (o.time && S.B.state === 'air' && S.chain.length && !S.chain.at(-1).left && ['launch', 'return'].includes(S.chain.at(-1).src)) S.chain.at(-1).left = times(X, S, 1 - S.chain.at(-1).who);
     if (S.B.state === 'air' && S.B.y > top) top = S.B.y;
     if (o.stopAt && S.chain.filter((c) => c.src === 'return').length >= o.stopAt) break;
   }
@@ -31,7 +165,8 @@ const pc = (n, of) => String(Math.round(100 * n / of)).padStart(4);
 export function read(d, over) {
   const cap = (over && over.cap) || RL.RULES.cap, h = d.chain.filter((c) => c.src === 'launch' || c.src === 'return'), r = h.slice(1);
   let climbs = 0; while (climbs < r.length && r[climbs].is >= h[climbs].is * 1.08) climbs++;
-  return { returns: r.length, climbs, sp: h.map((c) => c.is), flat: r.filter((c) => c.is > cap * 0.98).length, never: r.length >= 20, how: d.how, top: d.top, gaps: h.slice(1).map((c, i) => c.t - h[i].t), on: r.map((c) => c.on), apart: h.map((c) => c.apart / BH) };
+  const builds = [1.04, 1.08, 1.12].map((by) => r.length > 2 && r[1].is >= r[0].is * by && r[2].is >= r[1].is * by);   // for the 7th cut, whose passes can start faster than a first return: the 2nd and 3rd each faster than the one before
+  return { builds, returns: r.length, climbs, sp: h.map((c) => c.is), flat: r.filter((c) => c.is > cap * 0.98).length, never: r.length >= 20, how: d.how, top: d.top, arrive: h.map((c) => c.left && c.left.arrive), last: h.map((c) => c.left && c.left.last), gaps: h.slice(1).map((c, i) => c.t - h[i].t), on: r.map((c) => c.on), rush: r.map((c) => c.rush), far: r.map((c) => c.far), quarter: r.length > 3 && r[3].is >= r[0].is * 1.25, low: r.map((c) => c.low), drop: r.some((c, i) => i && c.is < r[i - 1].is * 0.75), apart: h.map((c) => c.apart / BH) };
 }
 export function batch(o, n = N) { const out = []; for (let s = 1; s <= n; s++) out.push(read(serve(o, s), o.over)); return out; }
 function row(label, o) {
@@ -41,7 +176,61 @@ function row(label, o) {
 }
 const head = (t) => console.log(`\n${t}\n${'(in 100 serves)'.padEnd(22)}| dies grow |climb rets  top | speed: launch, then each return          | no limits: never stops, returns`);
 
+// the seventh cut's own questions. vary: each serve has its own distance (15 in 100 either way) and meter (empty to full: a pass up to 1.285 times faster);
+// without it a table of 200 serves is one rally played 200 times, because the send table fixes the line. line: the send table's rise, level from the ceiling up (the page). The tower stands 8 body heights past the right-hand player.
+const at7 = (gap, o) => ({ law: LAW === 9 ? 9 : 7, aim: 'line', gap, vary: true, ...o, over: { ...(o && o.over) } });
+const mix = (o, over) => ({ ...o, over: { ...o.over, ...over } });
+
 const jobs = {
+  climb() {
+    const top = (t) => console.log(`\n${t}\n${'(in 100 serves)'.padEnd(34)}| builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh`);
+    const line = (label, o) => {
+      const A = batch(o), n = A.length, sp = [], ru = [];
+      for (let k = 0; k <= 6; k++) { const v = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(v.length >= n / 2 ? String(Math.round(med(v))).padStart(5) : '    -'); }
+      for (let k = 0; k < 4; k++) { const v = A.map((x) => x.rush[k]).filter((x) => x !== undefined); ru.push(v.length ? pc(v.filter(Boolean).length, v.length) : '   -'); }
+      console.log(`${label.padEnd(34)}|     ${[0, 1, 2].map((k) => pc(A.filter((x) => x.builds[k]).length, n)).join(' ')}    |${pc(A.filter((x) => x.quarter).length, n)} |   ${pc(A.filter((x) => x.drop).length, n)}   |${String(med(A.map((x) => x.returns))).padStart(5)}    | ${sp.join(' ')} |   ${o.law === 1 ? '   -   -   -   -' : ru.join('')}     |      ${[0, 1, 2, 3].map((k) => { const v = A.map((x) => x.far[k]).filter((x) => x !== undefined); return (v.length ? med(v).toFixed(0) : '-').padStart(4); }).join('')}         |       ${[0, 1, 2, 3].map((k) => { const v = A.map((x) => x.gaps[k]).filter((x) => x !== undefined); return (v.length ? String(med(v)) : '-').padStart(4); }).join('')}           | ${med(A.map((x) => x.top)).toFixed(0).padStart(4)}`);
+    };
+    // the seventh cut: the page, then our three changes one on top of the other, then each of the last two left out. The ninth: the page, and the page with the rush leaving late
+    const NEXT = LAW === 9, NTH = NEXT ? '9th' : '7th', PAGE = [NEXT ? 'at once' : 'the page', {}], LATE = [NEXT ? 'leaving late' : 'the page, leaving late', { late: 14 }];
+    const ONE = NEXT ? PAGE : ['1 the rush', { claims: true }], TWO = NEXT ? LATE : ['1+2 and it leaves late', { claims: true, late: 14 }], ALL = NEXT ? PAGE : ['1+2+3 and flies low', { claims: true, late: 14, rushRise: 15 }], NOT2 = NEXT ? LATE : ['1+3 (not late)', { claims: true, rushRise: 15 }], OURS = NEXT ? 'leaving at once' : '1+2+3', U = (...a) => [...new Set(a)];
+    const run = (label, gap, over, o) => line(label, at7(gap, { patience: 0, serve: 'any', ...o, over }));
+    console.log('builds: the 2nd and 3rd returns are each at least 4, 8 or 12 in 100 faster than the one before. 4th: the 4th return is at least a quarter faster than the 1st, however it got there. stumbles: some return is a quarter slower than the last.');
+    console.log(NEXT ? 'at once: the page, with the rush leaving at the press. leaving late: it leaves 14 ticks before the meeting. In lunge reach (17.8 bh at the press) a press is a lunge either way.' : 'the page: in lunge reach (17.8 bh at the press) a press is a lunge, and never multiplies. Ours: 1, a press at a body the partner sent is always the rush. 2, it leaves 14 ticks before the meeting. 3, under the ceiling a rush sends it at 15 degrees, not the table\'s 42.');
+    console.log('The players press as soon as they have seen it, unless it says so. Any pass: a tap, level 2 or level 3, one third each, the meter anywhere.');
+    top('THE FIRST LAW, read the same way: aimed at the partner, heavies, 24 bh apart');
+    for (const [w, o, v] of [['at once', { patience: 0 }, {}], ['let it come', { patience: 14 }, {}], ['at once, and it leaves late', { patience: 0 }, { late: 14 }]]) line(w, { law: 1, gap: 24, vary: true, ...o, over: v });
+    top(NTH + ' cut: how far apart they stand. Mediums, any pass');
+    for (const [n, v] of U(PAGE, LATE, ONE, TWO, ALL, NOT2)) for (const gap of [12, 18, 24, 30, 36, 48]) run(`${n}, ${gap} bh`, gap, v);
+    top(NTH + ' cut, the page, players who let it come (press 14 ticks before the meeting)');
+    for (const gap of [12, 18, 24, 30, 36, 48]) run(`${PAGE[0]}, ${gap} bh`, gap, {}, { patience: 14 });
+    top(NTH + ' cut, the page, with one thing changed that is not a rule: how fast plain flight is between hits, and how far a lunge reaches. Mediums, any pass, 24 bh apart');
+    for (const fly of [1400, 2000, 2800]) run(`${PAGE[0]}, flight ${fly}${fly === 1400 ? ' *' : ''}`, 24, { fly });
+    for (const [w, v] of [['', {}], [', late', { late: 14 }]]) for (const reach of [14, 10, 7, 4]) run(`${PAGE[0]}, reach ${reach} bh${w}`, 24, { ...v, lunge: { ...E.RULES.lunge, reach: reach * BH } });
+    top(NTH + ' cut: by the pass. Mediums, 24 bh apart');
+    for (const [n, v] of U(PAGE, ONE, TWO, ALL)) for (const serve of [0, 1, 2]) run(`${n}, ${['tap', 'level 2', 'level 3'][serve]}`, 24, v, { serve });
+    top(NTH + ' cut: by the attack. Any pass, 24 bh apart (today a heavy hit on a body in the air is a slam, so heavies never return it)');
+    for (const [n, v] of U(PAGE, ONE, TWO, ALL)) for (const blow of ['light', 'medium', 'heavy']) run(`${n}, ${blow}`, 24, { ...v, blow });
+    top(NTH + ' cut: how quick the players are (ticks from the hit to the press). Mediums, any pass, 24 bh apart');
+    for (const [n, v] of U(ONE, NOT2, ALL)) for (const react of [10, 20, 30, 36]) run(`${n}, react ${react}`, 24, v, { react });
+    top(NTH + ' cut, ' + OURS + ': how late it leaves (ticks before the meeting; 0, at the press). Mediums, any pass');
+    for (const gap of [18, 24, 36]) for (const late of [0, 8, 11, 14, 17, 20, 26]) run(`${gap} bh, late ${late}`, gap, { ...ALL[1], late });
+    if (!NEXT) for (const broke of ['air', 'ground']) { top(`${NTH} cut, 1+2: the rise of a rush's send under the ceiling. Mediums, any pass, broken ${broke === 'air' ? '3 bh up' : 'on the ground'}`); for (const gap of [24, 36]) for (const rushRise of [null, 30, 20, 15, 10, 0]) run(`${gap} bh, ${rushRise === null ? 'the table (42)' : rushRise + ' degrees'}`, gap, { ...TWO[1], broke, rushRise }); }
+    if (!NEXT) { top(NTH + ' cut, ' + OURS + ': which way it goes. Mediums, any pass, 24 bh apart. aim: at the partner, up to 20 degrees off');
+    for (const aim of ['line', 'aim']) run(aim, 24, ALL[1], { aim }); }
+    top(NTH + ' cut, ' + OURS + ': the multiplier (at flat out on the seventh cut). Mediums, any pass, 24 bh apart');
+    for (const m of [0, 0.5, 1, 1.5, 2.2, 3, 4]) run(`x${(1 + m).toFixed(1)}${m === 2.2 ? ' *' : ''}`, 24, { ...ALL[1], mult: m, sent: 1 + m });
+    top(NTH + ' cut, ' + OURS + ': what ends it (stopped after 20 returns). Mediums, any pass, 24 bh apart');
+    for (const [n, v] of [['as the page has it', {}], ['no fresh start at a change of hands', { handsFresh: false }], ['hits only', { window: 0 }], ['time only', { catches: 0 }], ['neither', { catches: 0, window: 0 }]]) run(n, 24, { ...ALL[1], ...v }, { stopAt: 20 });
+    top(NTH + ' cut: mashing. One player, or both, tap every 18 ticks and look at nothing. Mediums, any pass, 24 bh apart');
+    for (const [n, v] of U(PAGE, ALL)) for (const mash of [0, 1, 2]) run(`${n}, ${['nobody', 'one', 'both'][mash]}`, 24, v, { mash });
+    if (NEXT) {
+      for (const every of [8, 12, 30]) run(`at once, both, every ${every} ticks`, 24, {}, { mash: 2, every });
+      top('9th cut: slow hands, close together (36 ticks from the hit to the press). Mediums, any pass');
+      for (const gap of [8, 12, 16]) run(`at once, ${gap} bh, react 36`, gap, {}, { react: 36 });
+      top('9th cut, before the body keeps any speed (the page\'s piece C3 without C1). Mediums, any pass');
+      for (const gap of [12, 18, 24]) run(`at once, ${gap} bh`, gap, { keep: 0 });
+    }
+  },
   sliders() {
     const G = { keep: [0, 0.2, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1], share: [0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.6, 1], cap: [1500, 2000, 2500, 3000, 3500, 5000], heft: [0.5, 0.75, 1, 1.5, 2, 3], catches: [2, 3, 4, 6, 8, 12], window: [1, 1.5, 2, 2.5, 3, 4, 6] };
     for (const patience of [14, 0]) for (const k of Object.keys(G)) { head(`${k}, both players aim at each other and ${patience ? 'let it come' : 'press at once'}`); for (const v of G[k]) row(`${k} ${v}${v === RL.RULES[k] ? ' *' : ''}`, { over: { [k]: v }, patience }); }
@@ -115,37 +304,58 @@ const jobs = {
       console.log(`grip ${grip}`.padEnd(11) + ['at rest', '400', '820', '1500', '2500'].map((n, i) => `${n}:${cells[i * 2]}${cells[i * 2 + 1]}`).join(' | '));
     }
   },
+  close() {   // the ninth cut, near and far, standing and rushing
+    const WHO = [['stand', { stand: true }, {}], ['rush, at once', { patience: 0 }, {}], ['rush, late', { patience: 0 }, { late: 14 }]], m0 = (a) => { const b = a.filter((x) => x > 0); return b.length ? String(med(b)).padStart(4) : '   -'; };
+    console.log('\n9th cut, near and far. stand: they hold their ground, let it come and swing as it reaches them, and never rush. rush: they press as soon as they have seen it and fly home between hits.');
+    console.log('climbs twice: the 2nd and 3rd returns are each at least 8 in 100 faster than the one before. slower: returns at least a quarter slower than the one before, in 100 returns. gets to them: ticks from the hit until the body is within 3 body heights of a partner who stays put; never: in 100 hits, it does not come that near. last press: the latest one that still hits it.');
+    for (const blow of ['medium', 'light']) {
+      console.log(`\n${blow}s, any pass\n${'(in 100 serves)'.padEnd(26)}| climbs twice | 4 returns or more | slower | how fast it leaves: launch, then each return     | gets to them, after hits 0 to 3 | never | last press, after hits 0 to 3 | ticks since the last hit, 1 to 4 | top bh`);
+      for (const [w, o, v] of WHO) for (const gap of [5, 8, 12, 16, 24, 30]) {
+        const A = batch(at7(gap, { serve: 'any', time: true, ...o, over: { blow, ...v } }), 100), n = A.length, sp = []; for (let k = 0; k <= 6; k++) { const a = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(a.length >= n / 2 ? String(Math.round(med(a))).padStart(5) : '    -'); }
+        const pairs = A.flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)), arr = A.flatMap((x) => x.arrive.slice(0, 4)).filter((x) => x !== undefined), col = (f) => [0, 1, 2, 3].map((k) => m0(A.map((x) => f(x)[k]).filter((x) => x !== undefined))).join('');
+        console.log(`${(w + ', ' + gap + ' bh').padEnd(26)}|     ${pc(A.filter((x) => x.builds[1]).length, n)}     |       ${pc(A.filter((x) => x.returns >= 4).length, n)}        |  ${pc(pairs.filter(Boolean).length, pairs.length || 1)}  | ${sp.join(' ')} |        ${col((x) => x.arrive)}         | ${pc(arr.filter((x) => !x).length, arr.length)}  |       ${col((x) => x.last)}        |        ${col((x) => x.gaps)}          | ${med(A.map((x) => x.top)).toFixed(0).padStart(4)}`);
+      }
+    }
+    console.log(`\nthe number itself: climbs twice / slower / the 4th return's speed, by what a blow counts on a partner's send. Rushing at once, any pass\n${''.padEnd(18)}| ${[2, 2.5, 2.8, 3.2, 3.6, 4, 5].map((m) => ('x' + m).padEnd(16)).join('| ')}`);
+    for (const blow of ['medium', 'light']) for (const gap of [8, 12, 24]) console.log(`${(blow + 's, ' + gap + ' bh').padEnd(18)}| ` + [2, 2.5, 2.8, 3.2, 3.6, 4, 5].map((m) => { const A = batch(at7(gap, { serve: 'any', patience: 0, over: { blow, sent: m } }), 100), p = A.flatMap((x) => x.sp.slice(2).map((c, i) => c < x.sp[i + 1] * 0.75)), v = A.map((x) => x.sp[4]).filter(Boolean); return `${pc(A.filter((x) => x.builds[1]).length, 100).trim()} / ${pc(p.filter(Boolean).length, p.length || 1).trim()} / ${v.length ? Math.round(med(v)) : '-'}`.padEnd(16); }).join('| '));
+  },
   team() {   // three plays nobody wrote, staged on purpose. Each line is what the one law does with them.
     const idle = { x: 0, y: 0 }, tell = (S) => S.chain.map((c) => `${c.who < 0 ? '' : c.who ? 'B ' : 'A '}${c.src} ${Math.round(c.is)}`).join(' > ') + (S.done ? `  [${S.done.how}${S.done.sp ? ' at ' + Math.round(S.done.sp) : ''}]` : '');
-    const set = (o, bx, by) => { const S = RL.start({ tower: { ...RL.RULES.tower, strength: o.strength || 5 } }, 3); S.P[0].x = RL.wrap(S.R, o.a * BH); S.P[1].x = RL.wrap(S.R, o.b * BH); S.home = S.P.map((p) => p.x); S.P[0].y = S.P[1].y = o.y || by; Object.assign(S.B, { state: 'air', still: false, x: RL.wrap(S.R, bx * BH), y: by, vx: 0, vy: 0, lastT: 0 }); S.P[1].ai.seen = 0; return S; };
+    const set = (o, bx, by) => { const S = E.start({ ...o.over, tower: { ...E.RULES.tower, strength: o.strength || 5 } }, 3); S.P[0].x = E.wrap(S.R, o.a * BH); S.P[1].x = E.wrap(S.R, o.b * BH); S.home = S.P.map((p) => p.x); S.P[0].y = S.P[1].y = o.y || by; Object.assign(S.B, { state: 'air', still: false, x: E.wrap(S.R, bx * BH), y: by, vx: 0, vy: 0, lastT: 0 }); S.P[1].ai.seen = 0; return S; };
     console.log('\nthe ram: B tackles it at the tower (strength 5). A, behind B, does nothing, or beams the pair in the back');
     for (const stage of [-1, 0, 1]) {
       const S = set({ a: -52, b: -40 }, -30, 480), hold = stage < 0 ? 0 : S.R.beam.charge[stage]; S.B.vy = 160;
       const lead = stage === 1 ? 24 : 0;   // A winds the longer beam up first
-      if (lead) for (let t = 0; t < lead; t++) { S.B.vy = 160; S.B.y = 480; RL.step(S, [{ ...idle, beam: true }, idle]); }
-      for (let t = 0; t < 400 && !S.done; t++) RL.step(S, [{ ...idle, beam: t + lead < hold }, { ...idle, grab: t < 2 }]);
+      if (lead) for (let t = 0; t < lead; t++) { S.B.vy = 160; S.B.y = 480; E.step(S, [{ ...idle, beam: true }, idle]); }
+      for (let t = 0; t < 400 && !S.done; t++) E.step(S, [{ ...idle, beam: t + lead < hold }, { ...idle, grab: t < 2 }]);
       console.log(['  no beam       ', '  stage 1 beam  ', '  stage 2 beam  '][stage + 1] + tell(S));
     }
+    if (LAW > 1) {   // the page doesn't say whether a pushed pair weighs two bodies, or what a throw keeps of the carry
+      const S = set({ a: -52, b: -40, over: { pairShares: false } }, -30, 480); S.B.vy = 160;
+      for (let t = 0; t < 400 && !S.done; t++) E.step(S, [{ ...idle, beam: t < 12 }, { ...idle, grab: t < 2 }]); console.log('  the same, the beam pushing the pair as if it were one body  ' + tell(S));
+      const T = set({ a: -52, b: -40, strength: 0 }, -30, 480); T.B.vy = 160;
+      for (let t = 0; t < 400 && !T.done; t++) E.step(T, [idle, { ...idle, grab: t < 2, hit: t === 40 }]); console.log('  a tackle let go with a hit, across  ' + tell(T));
+    }
     console.log('through the tower to a partner on the far side: A beams it, B waits 15 body heights beyond');
-    for (const stage of [0, 1]) {
-      const S = set({ a: -36, b: 17 }, -22, 520); S.B.vy = 420; const hold = S.R.beam.charge[stage];
-      for (let t = 0; t < 600 && !S.done && S.chain.length < 4; t++) RL.step(S, [{ ...idle, beam: t < hold }, S.B.x < 9000 && S.B.x > 200 ? RL.ai(S, 1, 'rally', 20, 14) : idle]);
-      console.log(`  stage ${stage + 1} beam  ` + tell(S));
+    for (const [stage, vx] of LAW > 1 ? [[0, 0], [1, 0], [2, 0], [1, 800]] : [[0, 0], [1, 0]]) {
+      const S = set({ a: -36, b: 17 }, vx ? -26 : -22, 520); S.B.vy = 420; S.B.vx = vx; const hold = S.R.beam.charge[stage];
+      for (let t = 0; t < 600 && !S.done && S.chain.length < 4; t++) E.step(S, [{ ...idle, beam: t < hold }, S.B.x < 9000 && S.B.x > 200 ? E.ai(S, 1, 'rally', 20, 14) : idle]);
+      console.log(`  stage ${stage + 1} beam${vx ? ', the body already flying that way at ' + vx : ''}  ` + tell(S));
     }
     console.log('the drop and lift: B spikes it down at A, who is under it and sends it back up');
     { const S = set({ a: -30, b: -28 }, -29, 1500); S.P[0].y = 150; S.B.vy = 100;
-      for (let t = 0; t < 900 && !S.done; t++) { const spiked = S.chain.some((c) => c.src === 'spike'); RL.step(S, [{ x: 0, y: 1, hit: spiked && t % 6 < 3 && S.chain.length < 2 }, { x: 0, y: -1, hit: t === 1 }]); if (S.chain.length > 1 && !S.top) S.top = 0; if (S.chain.length > 1) S.top = Math.max(S.top, S.B.y); }
+      for (let t = 0; t < 900 && !S.done; t++) { const spiked = S.chain.some((c) => c.src === 'spike'); E.step(S, [{ x: 0, y: 1, hit: spiked && t % 6 < 3 && S.chain.length < 2 }, { x: 0, y: -1, hit: t === 1 }]); if (S.chain.length > 1 && !S.top) S.top = 0; if (S.chain.length > 1) S.top = Math.max(S.top, S.B.y); }
       console.log('  ' + tell(S) + `, up to ${Math.round((S.top || 0) / BH)} body heights`); }
   },
   chains() {   // random play: every press a coin toss, nobody aiming for anything. Which chains come out that nobody wrote?
     const seen = {}, ends = {}, marks = { 'a tower gives the pass back, and a player hits it on': 0, 'one player hits it into the other\'s beam, fired before the hit': 0, 'both beams push it at once': 0, 'a spike is caught under it and sent back up': 0, 'three bolts or more in a row keep it up': 0, 'a partner knocks it out of the tackler\'s arms': 0, 'a beam drives the tackler and the body on': 0, 'it goes through the tower and a player meets it on the far side': 0, 'a spike goes through the tower\'s roof': 0 };
     const n = N * 5, key = Object.keys(marks); let serves = 0, two = 0;
     for (let s = 1; s <= n; s++) {
-      const S = RL.start({ toPartner: s % 2 === 0 }, s * 104729, { gap: 24, mid: -14 }), hold = [{}, {}], hits = new Set(); let t = 0, q = 0, bolts = 0, z = { rng: s * 31 + 7 };
+      const S = E.start({ toPartner: LAW > 1 ? false : s % 2 === 0 }, s * 104729, { gap: 24, mid: -14 }), hold = [{}, {}], hits = new Set(); let t = 0, q = 0, bolts = 0, z = { rng: s * 31 + 7 };
       while (!S.log.length && t++ < 2400) {
-        const inp = [0, 1].map((i) => { const H = hold[i]; for (const k of ['hit', 'beam', 'grab']) { if (H[k] > 0) H[k]--; else if (!H['w' + k]) { if (RL.rnd(z) < (S.B.state === 'ready' ? 0.02 : 0.03)) { H[k] = 2 + Math.floor(RL.rnd(z) * 40); H['w' + k] = 1; } } else H['w' + k] = 0; } if (RL.rnd(z) < 0.05) { H.x = Math.floor(RL.rnd(z) * 3) - 1; H.y = Math.floor(RL.rnd(z) * 3) - 1; } return { x: H.x || 0, y: H.y || 0, hit: H.hit > 0, beam: H.beam > 0, grab: H.grab > 0 }; });
+        const inp = [0, 1].map((i) => { const H = hold[i]; for (const k of ['hit', 'beam', 'grab']) { if (H[k] > 0) H[k]--; else if (!H['w' + k]) { if (E.rnd(z) < (S.B.state === 'ready' ? 0.02 : 0.03)) { H[k] = 2 + Math.floor(E.rnd(z) * 40); H['w' + k] = 1; } } else H['w' + k] = 0; } if (E.rnd(z) < 0.05) { H.x = Math.floor(E.rnd(z) * 3) - 1; H.y = Math.floor(E.rnd(z) * 3) - 1; } return { x: H.x || 0, y: H.y || 0, hit: H.hit > 0, beam: H.beam > 0, grab: H.grab > 0 }; });
         const held = S.B.held, before = S.beams.filter((b) => b.t > 0 && !b.touched).map((b) => b);
-        RL.step(S, inp);
+        E.step(S, inp);
         const C = S.chain;
         for (; q < C.length; q++) {
           const c = C[q], p = C[q - 1], pp = C[q - 2];
@@ -172,6 +382,6 @@ const jobs = {
   }
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs) : want;
+  const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs).filter((j) => LAW === 1 && !['climb', 'close'].includes(j) || LAW > 1 && j === 'climb' || LAW === 9 && j === 'close' || (LAW > 1 && ['team', 'chains'].includes(j))) : want;
   for (const j of list) { if (!jobs[j]) { console.log('no such job: ' + j + ' (' + Object.keys(jobs).join(', ') + ')'); process.exit(2); } jobs[j](); }
 }

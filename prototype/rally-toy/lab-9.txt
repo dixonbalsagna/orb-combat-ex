@@ -1,0 +1,181 @@
+builds: the 2nd and 3rd returns are each at least 4, 8 or 12 in 100 faster than the one before. 4th: the 4th return is at least a quarter faster than the 1st, however it got there. stumbles: some return is a quarter slower than the last.
+at once: the page, with the rush leaving at the press. leaving late: it leaves 14 ticks before the meeting. In lunge reach (17.8 bh at the press) a press is a lunge either way.
+The players press as soon as they have seen it, unless it says so. Any pass: a tap, level 2 or level 3, one third each, the meter anywhere.
+
+THE FIRST LAW, read the same way: aimed at the partner, heavies, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once                           |       11    3    1    |  21 |     69   |    6    |   820  1510  1743  1521  1515  1747  1818 |      -   -   -   -     |         -   -   -   -         |         45  25  28  28           |    8
+let it come                       |       77   69   50    |  92 |     16   |    5    |   820  1538  2105  2400  2491  2500     - |      -   -   -   -     |         -   -   -   -         |        100  33  30  30           |   10
+at once, and it leaves late       |       75   68   50    |  94 |     15   |    5    |   820  1534  2106  2397  2489  2500     - |      -   -   -   -     |         -   -   -   -         |         99  33  30  30           |   10
+
+9th cut: how far apart they stand. Mediums, any pass
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, 12 bh                    |      100   76   45    | 100 |      0   |    6    |  1187  1362  1818  2023  2193  2274  2330 |      0   0   0   0     |         7   5   7   6         |         40  37  40  39           |    8
+at once, 18 bh                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+at once, 24 bh                    |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+at once, 30 bh                    |      100   88   61    | 100 |      0   |    6    |  1187  1294  1762  2009  2180  2268  2329 |    100   0   0   0     |        25   7  12   9         |         50  39  45  42           |    8
+at once, 36 bh                    |      100   95   68    | 100 |      0   |    6    |  1187  1256  1735  2001  2174  2261  2328 |    100   0   0   0     |        31   8  13  10         |         56  40  46  43           |    8
+at once, 48 bh                    |      100  100   86    | 100 |      0   |    6    |  1187  1219  1691  1994  2161  2250  2323 |    100   0   2   3     |        42  10  14  12         |         68  41  47  45           |    8
+leaving late, 12 bh               |      100   76   45    | 100 |      0   |    6    |  1187  1362  1818  2023  2193  2274  2330 |      0   0   0   0     |         7   5   7   6         |         40  37  40  39           |    8
+leaving late, 18 bh               |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+leaving late, 24 bh               |      100   94   79    | 100 |      0   |    6    |  1187  1295  1685  1982  2154  2254  2315 |     66   6   0   6     |        19   9  13  12         |         88  42  47  44           |    8
+leaving late, 30 bh               |      100  100  100    | 100 |      0   |    6    |  1187  1300  1683  1970  2145  2245  2312 |    100  22  19  23     |        25  14  15  15         |        107  46  48  45           |    8
+leaving late, 36 bh               |      100  100  100    | 100 |      0   |    6    |  1187  1320  1694  1972  2142  2246  2311 |    100  33  41  41     |        31  14  17  16         |        118  46  49  45           |    8
+leaving late, 48 bh               |      100  100  100    | 100 |      0   |    6    |  1187  1354  1694  1973  2141  2247  2310 |    100  34  48  45     |        42  14  17  16         |        119  46  50  48           |    8
+
+9th cut, the page, players who let it come (press 14 ticks before the meeting)
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, 12 bh                    |      100   76   45    | 100 |      0   |    6    |  1187  1362  1818  2023  2193  2274  2330 |      0   0   0   0     |         7   5   7   6         |         40  37  40  39           |    8
+at once, 18 bh                    |      100   94   75    | 100 |      0   |    6    |  1187  1267  1719  1995  2170  2267  2320 |      0   0   0   0     |        11   8  11  10         |         63  40  44  43           |    8
+at once, 24 bh                    |      100  100  100    | 100 |      0   |    6    |  1187  1206  1678  1986  2153  2252  2314 |      3   0   0   1     |        11  13  13  13         |         98  46  46  47           |    8
+at once, 30 bh                    |      100  100  100    | 100 |      0   |    6    |  1187  1010  1456  1837  2064  2197  2288 |     33   6   0  11     |        14  13  14  15         |        115  47  47  49           |    8
+at once, 36 bh                    |      100  100  100    | 100 |      0   |    6    |  1187   999  1450  1829  2060  2194  2285 |     59  24   0  26     |        21  13  13  15         |        124  46  46  45           |    8
+at once, 48 bh                    |      100  100  100    | 100 |      3   |    6    |  1187   981  1377  1807  2046  2192  2279 |     95  38   0  40     |        34  15  13  17         |        120  46  46  43           |    8
+
+9th cut, the page, with one thing changed that is not a rule: how fast plain flight is between hits, and how far a lunge reaches. Mediums, any pass, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, flight 1400 *            |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+at once, flight 2000              |      100   98   73    | 100 |      0   |    6    |  1187  1316  1753  2020  2172  2264  2324 |     66   0   7   0     |        19   6  15  10         |         47  38  48  43           |    8
+at once, flight 2800              |      100  100   91    | 100 |      0   |    6    |  1187  1316  1736  2014  2166  2259  2322 |     66   0  55   0     |        19   6  18   8         |         47  38  41  40           |    8
+at once, reach 14 bh              |      100   79   54    | 100 |      0   |    6    |  1187  1332  1791  2016  2189  2272  2334 |    100   0   5   1     |        19   5  12   8         |         43  37  44  41           |    8
+at once, reach 10 bh              |      100   84   54    | 100 |      0   |    6    |  1187  1332  1791  2019  2195  2270  2336 |    100   0  86   1     |        19   5  12   4         |         43  37  32  36           |    8
+at once, reach 7 bh               |      100   79   53    | 100 |      4   |    6    |  1187  1332  1792  2016  2195  2263  2336 |    100  28  93  23     |        19   5  10   3         |         43  35  31  35           |    8
+at once, reach 4 bh               |      100   79   49    |  91 |     27   |    6    |  1187  1332  1798  2011  2202  2256  2338 |    100  67 100  68     |        19   5   8   6         |         43  30  29  30           |    8
+at once, reach 14 bh, late        |      100  100  100    | 100 |      0   |    6    |  1187  1278  1675  1969  2146  2249  2315 |    100  28  20  32     |        19  11  13  12         |         90  43  45  42           |    8
+at once, reach 10 bh, late        |      100  100  100    | 100 |      0   |    6    |  1187  1278  1671  1969  2146  2247  2319 |    100  60  76  47     |        19  11  12  10         |         90  39  33  37           |    8
+at once, reach 7 bh, late         |      100  100  100    | 100 |      0   |    6    |  1187  1278  1684  1975  2145  2251  2317 |    100  79 100  69     |        19  11  11   9         |         90  37  31  31           |    8
+at once, reach 4 bh, late         |      100  100  100    | 100 |      2   |    6    |  1187  1278  1687  1981  2144  2252  2313 |    100 100 100  95     |        19  11   9   9         |         90  33  30  29           |    8
+
+9th cut: by the pass. Mediums, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, tap                      |      100  100  100    | 100 |      0   |    6    |   788  1173  1686  1973  2150  2249  2316 |     80   0   0   0     |        20   3  11   7         |         47  35  43  39           |    5
+at once, level 2                  |      100  100   74    | 100 |      0   |    6    |  1183  1316  1782  2013  2185  2273  2328 |     64   0   0   0     |        19   6  12   9         |         46  38  45  42           |    8
+at once, level 3                  |      100   61    0    | 100 |      0   |    6    |  1577  1483  1902  2062  2219  2295  2340 |     52   0   0   0     |        18   9  13  11         |         47  41  47  44           |   10
+leaving late, tap                 |      100  100  100    | 100 |      0   |    6    |   788  1297  1661  1960  2138  2244  2311 |     80   0   0   0     |        20   6  12   9         |         89  39  45  42           |    5
+leaving late, level 2             |      100  100   96    | 100 |      0   |    6    |  1183  1258  1696  1996  2160  2257  2317 |     64   0   0   2     |        19  11  14  14         |         89  43  47  47           |    8
+leaving late, level 3             |      100   87   52    | 100 |      0   |    6    |  1577  1243  1709  1997  2174  2274  2325 |     52  23   0  14     |        18  14  14  14         |         83  47  47  47           |   11
+
+9th cut: by the attack. Any pass, 24 bh apart (today a heavy hit on a body in the air is a slam, so heavies never return it)
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, light                    |       89   62   42    | 100 |      0   |    6    |  1187  1090  1409  1557  1680  1742  1765 |     66   0   0   0     |        19   7  10   8         |         45  35  38  37           |    8
+at once, medium                   |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+at once, heavy                    |       87   63   40    | 100 |      0   |    6    |  1187  1617  2270  2500  2500  2500  2500 |     66   0   0   0     |        19   5  11   9         |         47  37  44  42           |    8
+leaving late, light               |       95   80   74    | 100 |      0   |    6    |  1187  1088  1316  1530  1652  1719  1754 |     66   9   0   0     |        19   9  12  11         |         88  38  41  40           |    8
+leaving late, medium              |      100   94   79    | 100 |      0   |    6    |  1187  1295  1685  1982  2154  2254  2315 |     66   6   0   6     |        19   9  13  12         |         88  42  47  44           |    8
+leaving late, heavy               |       94   82   75    | 100 |      0   |    6    |  1187  1577  2162  2500  2500  2500  2500 |     66   6   0   9     |        19   8  13  13         |         88  41  46  45           |    8
+
+9th cut: how quick the players are (ticks from the hit to the press). Mediums, any pass, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, react 10                 |      100   69   39    | 100 |      0   |    6    |  1187  1391  1839  2030  2208  2268  2337 |     93   0   0   0     |        21   7   8   9         |         35  29  30  32           |    7
+at once, react 20                 |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+at once, react 30                 |      100   98   72    | 100 |      0   |    6    |  1187  1254  1747  2012  2169  2265  2322 |     43   0   1   0     |        17   5  14   8         |         57  47  57  51           |    8
+at once, react 36                 |      100  100   84    | 100 |      0   |    6    |  1187  1230  1741  2010  2165  2263  2322 |     30   0   7   0     |        16   4  13   7         |         64  53  62  56           |    8
+leaving late, react 10            |      100   98   94    | 100 |      0   |    6    |  1187  1291  1681  1977  2148  2248  2315 |     93  21   1   7     |        21  13  12  14         |         90  36  35  37           |    8
+leaving late, react 20            |      100   94   79    | 100 |      0   |    6    |  1187  1295  1685  1982  2154  2254  2315 |     66   6   0   6     |        19   9  13  12         |         88  42  47  44           |    8
+leaving late, react 30            |      100  100   78    | 100 |      0   |    6    |  1187  1300  1702  2000  2159  2258  2319 |     43   2   1   0     |        17   7  14   9         |         62  49  57  52           |    8
+leaving late, react 36            |      100  100   86    | 100 |      0   |    6    |  1187  1299  1725  2006  2162  2262  2320 |     30   0   0   0     |        16   5  13   7         |         66  54  62  56           |    8
+
+9th cut, leaving at once: how late it leaves (ticks before the meeting; 0, at the press). Mediums, any pass
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+18 bh, late 0                     |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 8                     |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 11                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 14                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 17                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 20                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+18 bh, late 26                    |      100   85   57    | 100 |      0   |    6    |  1187  1315  1783  2012  2183  2278  2325 |      0   0   0   0     |        13   6  11   8         |         46  38  44  41           |    8
+24 bh, late 0                     |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+24 bh, late 8                     |      100   94   79    | 100 |      0   |    6    |  1187  1305  1695  1978  2150  2252  2314 |     66  12   1   2     |        19   9  13  12         |         90  42  46  45           |    8
+24 bh, late 11                    |      100   94   79    | 100 |      0   |    6    |  1187  1301  1687  1981  2151  2251  2315 |     66  10   0   3     |        19   9  13  12         |         90  42  46  45           |    8
+24 bh, late 14                    |      100   94   79    | 100 |      0   |    6    |  1187  1295  1685  1982  2154  2254  2315 |     66   6   0   6     |        19   9  13  12         |         88  42  47  44           |    8
+24 bh, late 17                    |      100   94   79    | 100 |      0   |    6    |  1187  1295  1693  1995  2157  2256  2318 |     66   4   0   5     |        19   9  13  11         |         78  41  47  44           |    8
+24 bh, late 20                    |      100   92   67    | 100 |      0   |    6    |  1187  1299  1731  2001  2171  2262  2323 |     66   0   0   0     |        19   8  13  10         |         57  40  46  44           |    8
+24 bh, late 26                    |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+36 bh, late 0                     |      100   95   68    | 100 |      0   |    6    |  1187  1256  1735  2001  2174  2261  2328 |    100   0   0   0     |        31   8  13  10         |         56  40  46  43           |    8
+36 bh, late 8                     |      100  100  100    | 100 |      0   |    6    |  1187  1349  1694  1977  2143  2254  2305 |    100  34  47  51     |        31  14  17  18         |        119  46  52  53           |    8
+36 bh, late 11                    |      100  100  100    | 100 |      0   |    6    |  1187  1346  1694  1973  2143  2250  2308 |    100  34  47  47     |        31  14  17  17         |        119  46  51  49           |    8
+36 bh, late 14                    |      100  100  100    | 100 |      0   |    6    |  1187  1320  1694  1972  2142  2246  2311 |    100  33  41  41     |        31  14  17  16         |        118  46  49  45           |    8
+36 bh, late 17                    |      100  100  100    | 100 |      0   |    6    |  1187  1309  1686  1971  2145  2244  2314 |    100  28  34  28     |        31  14  17  14         |        113  45  46  44           |    8
+36 bh, late 20                    |      100  100  100    | 100 |      0   |    6    |  1187  1301  1683  1971  2145  2243  2315 |    100  23  28  20     |        31  14  15  13         |        103  43  46  44           |    8
+36 bh, late 26                    |      100  100   95    | 100 |      0   |    6    |  1187  1299  1686  1975  2150  2247  2318 |    100   9  16  14     |        31  12  15  13         |         90  43  47  45           |    8
+
+9th cut, leaving at once: the multiplier (at flat out on the seventh cut). Mediums, any pass, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+x1.0                              |       24   16   10    |  25 |      0   |    6    |  1187   639   685   731   747   751   660 |     66   0   0   0     |        19   8  13   9         |         47  41  46  42           |    8
+x1.5                              |       66   53   35    |  67 |      0   |    6    |  1187   800   952  1035  1087  1107  1094 |     66   0   0   0     |        19   8  12   9         |         47  40  45  42           |    8
+x2.0                              |       82   61   44    |  92 |      0   |    6    |  1187   954  1198  1321  1409  1446  1458 |     66   0   0   0     |        19   7  12   9         |         47  39  45  42           |    8
+x2.5                              |       96   70   50    | 100 |      0   |    6    |  1187  1106  1441  1609  1729  1791  1824 |     66   0   0   0     |        19   7  12   9         |         47  39  45  42           |    8
+x3.2 *                            |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+x4.0                              |      100   89   64    | 100 |      0   |    6    |  1187  1557  2173  2474  2500  2500  2500 |     66   0   0   0     |        19   5  12   9         |         47  37  44  42           |    8
+x5.0                              |        0    0    0    |  79 |      0   |    6    |  1187  1857  2500  2500  2500  2500  2500 |     66   0   0   0     |        19   4  12  10         |         47  37  45  43           |    8
+
+9th cut, leaving at once: what ends it (stopped after 20 returns). Mediums, any pass, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+as the page has it                |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+no fresh start at a change of hands|       69   43    0    |  90 |      0   |    5    |  1187  1316  1708  1824  1867  1793     - |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+hits only                         |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+time only                         |      100   85   56    | 100 |      2   |   20    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+neither                           |      100   85   56    | 100 |      2   |   20    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+
+9th cut: mashing. One player, or both, tap every 18 ticks and look at nothing. Mediums, any pass, 24 bh apart
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, nobody                   |      100   85   56    | 100 |      0   |    6    |  1187  1316  1780  2013  2187  2272  2330 |     66   0   0   0     |        19   6  12   9         |         47  38  45  42           |    8
+at once, one                      |       98   98   98    |  83 |     92   |    6    |  1187   301  1142  1651  1017  1527  1408 |      3  61   0   0     |         6  19   1   5         |         36  12  21  35           |    8
+at once, both                     |       90   80   43    |  72 |     29   |    6    |  1187  1433  1798  2004  2143  2212  2266 |     87   9   0   0     |        21   6   3   5         |         31   4  29   7           |    8
+at once, both, every 8 ticks      |       94   60   38    |  95 |      7   |    6    |  1187  1459  1815  2017  2167  2241  2316 |    100   0   0   0     |        22   5   2   5         |         27   9  23  12           |   11
+at once, both, every 12 ticks     |       90   61   43    |  76 |     30   |    6    |  1187  1436  1763  2017  2150  2229  2304 |     92   9   0   0     |        21   5   3   5         |         30   6  28   8           |   11
+at once, both, every 30 ticks     |       69   62   41    |  73 |     28   |    6    |  1187  1410  1770  1973  2151  2196  2299 |     95   1   0   0     |        21   5   4   6         |         31   6  28  14           |    9
+
+9th cut: slow hands, close together (36 ticks from the hit to the press). Mediums, any pass
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, 8 bh, react 36           |       34   34   34    |  47 |     36   |    2    |  1187  1185  1721     -     -     -     - |      0   0   0   0     |         4   2   1   2         |         53  51  50  51           |    8
+at once, 12 bh, react 36          |       80   80   71    |  80 |     21   |    6    |  1187  1271  1747  2002  2151  2254  2315 |      0   0   0   0     |         6   2   3   1         |         54  51  51  51           |    8
+at once, 16 bh, react 36          |       99   99   88    |  99 |      3   |    6    |  1187  1255  1750  2009  2167  2265  2321 |      0   0   0   0     |         9   3   6   3         |         57  52  54  52           |    8
+
+9th cut, before the body keeps any speed (the page's piece C3 without C1). Mediums, any pass
+(in 100 serves)                   | builds, by 4 / 8 / 12 | 4th | stumbles | returns | how fast it leaves: launch, then each return     | rushes, returns 1 to 4 | bh to it at the press, 1 to 4 | ticks since the last hit, 1 to 4 | top bh
+at once, 12 bh                    |        0    0    0    |   0 |      0   |    6    |  1187   963   963   963   963   963   963 |      0   0   0   0     |         7   6   8   6         |         40  38  41  39           |    8
+at once, 18 bh                    |        0    0    0    |   0 |      0   |    6    |  1187   963   963   963   963   963   963 |      0   0   0   0     |        13   7  12   8         |         46  39  45  41           |    8
+at once, 24 bh                    |        0    0    0    |   0 |      0   |    6    |  1187   963   963   963   963   963   963 |     66   0   0   0     |        19   7  13   8         |         47  39  46  41           |    8
+
+the ram: B tackles it at the tower (strength 5). A, behind B, does nothing, or beams the pair in the back
+  no beam       B tackle 1750 > embed 0  [embed]
+  stage 1 beam  B tackle 1750 > A beam 2249 > through 1005 > hop 260  [landed]
+  stage 2 beam  B tackle 1750 > A beam 2457 > through 1409 > hop 260  [landed]
+  the same, the beam pushing the pair as if it were one body  B tackle 1750 > A beam 2500 > through 1483 > hop 260  [landed]
+  a tackle let go with a hit, across  B tackle 1750 > B return 278 > hop 260  [landed]
+through the tower to a partner on the far side: A beams it, B waits 15 body heights beyond
+  stage 1 beam  A beam 1020 > bounce 808 > hop 260  [landed]
+  stage 2 beam  A beam 1407 > bounce 895 > hop 260  [landed]
+  stage 3 beam  A beam 1981 > embed 0  [embed]
+  stage 2 beam, the body already flying that way at 800  A beam 2203 > through 877 > B return 1630 > hop 260
+the drop and lift: B spikes it down at A, who is under it and sends it back up
+  B spike 2039 > A return 301 > hop 260  [landed], up to 10 body heights
+
+random presses, 1000 serves, both players touched it in 903. Different chains of three or more touches by both players: 715
+ends: {"crater":767,"landed":211,"embed":22}
+things with no line of their own in the sums, and how many serves showed them:
+    11  a tower gives the pass back, and a player hits it on
+    95  one player hits it into the other's beam, fired before the hit
+   232  both beams push it at once
+    14  a spike is caught under it and sent back up
+     8  three bolts or more in a row keep it up
+   220  a partner knocks it out of the tackler's arms
+   141  a beam drives the tackler and the body on
+    18  it goes through the tower and a player meets it on the far side
+     5  a spike goes through the tower's roof
+some of the chains:
+    13  A tackle > B beam > A spike  [crater]
+     8  A beam > B beam > A spike  [crater]
+     7  A tackle > A return > B spike  [crater]
+     7  A tackle > B tackle > B spike  [crater]
+     6  A tackle > B tackle > A spike  [crater]
+     5  A beam > B beam > crossed > B tackle  [crater]
+     5  A tackle > A return > B tackle > B spike  [crater]
+     5  A beam > B tackle > B spike  [crater]
+     5  A tackle > B beam > B tackle  [crater]
+     4  A launch > B beam > A spike  [crater]
+     4  A tackle > B tackle > B return > A beam > B beam > ...  [crater]
+     4  A tackle > A return > A bolt > B beam > A beam > ...  [crater]
+     4  A beam > B beam > crossed > A tackle  [crater]
+     3  A tackle > B tackle > B return > B bolt > A beam > ...  [landed]

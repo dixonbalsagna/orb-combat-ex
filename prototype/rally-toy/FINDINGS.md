@@ -4,6 +4,8 @@ Research & Prototyping, 2026-12-21. For the EP and Game Design, on `docs/design/
 
 **How this was found.** Two computer partners played the toy's one law thousands of times (`lab.mjs`; the tables are in `lab.txt`). They react in a third of a second (20 ticks), aim within 20 degrees, and never lose sight of the body or forget to press. **So this says what the rule allows, not what is fun.** Nobody has played it yet except a script. "bh" is a body height; speeds are the game's units a second.
 
+**The page has changed since.** Everything down to the last heading is about the sixth cut's law, which is the one the toy plays. The two laws after it are under [The law since](#the-law-since-the-seventh-and-ninth-cuts).
+
 ## The answer
 
 1. **The rally works, and the numbers on the page can stay.** At Game Design's first values it goes 820, 1,560, 2,120, 2,400, then sits at the 2,500 cap for a hit or two, then ends in a spike. That is the "two or three returns that visibly climb" the page asks for.
@@ -82,3 +84,47 @@ From Game Design's list of six, four came up by themselves: bolts keeping it up 
 - Do people find the ram by themselves?
 
 Guesses of ours, where the page has no number: the beam's shove (60, 80 and 100 a tick by stage), plain flight at 1,400, a stop of 6 ticks and a recovery of 12 after a hit, and the tower's size.
+
+## The law since: the seventh and ninth cuts
+
+Added the same night. The toy's page still plays the first law; `lab.mjs --law 7` and `--law 9` play these two on a copy of its sums (tables in `lab-7.txt` and `lab-9.txt`). The eighth cut kept the seventh's rule for what a return earns, so it has no table here.
+
+**The short answer**
+
+- **The seventh cut, as written, doesn't climb.** One return is hard, then the rally slows down. A late rush doesn't save it.
+- **The ninth cut fixes that.** Every rally climbs and ends at the sixth hit, from 12 to 48 bh apart.
+- **On the ninth cut the late rush no longer matters. Let it leave at once.** Section 4 says Orb needn't be asked in that case, so the timing-or-lag question can come off their homework.
+
+Mediums, players 24 bh apart who press as soon as they see it, any pass from a tap to level 3 (200 serves a row):
+
+| | Pass | 1st | 2nd | 3rd | 4th | 4th at least a quarter faster than 1st |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seventh cut, as written | 1,187 | 1,184 | 944 | 801 | 744 | 6 in 100 |
+| Seventh, with three changes of ours | 1,187 | 1,124 | 1,458 | 1,692 | 1,874 | 100 |
+| **Ninth cut, rush leaves at once** | 1,187 | 1,316 | 1,780 | 2,013 | 2,187 | **100** |
+| Ninth cut, rush leaves late | 1,187 | 1,295 | 1,685 | 1,982 | 2,154 | 100 |
+
+**Why the seventh died.** Only a rush was multiplied, and a rush only starts beyond lunge reach, about 18 bh. The first rush leaves the two close together. At the next press the body is only about 7 bh away, so that return is a plain lunge. Combat found the same on paper. Flying faster between hits doesn't cure it, and neither does a shorter lunge. It took three changes at once: always rush at a partner's send, leave late, and send it off low.
+
+**Why late stops mattering.** The bonus now comes from whose send it was, so where the two players meet costs nothing. Leaving late only makes the first return wait: 88 ticks after the pass, against 47. The one thing it buys is slightly evener steps.
+
+**What else the ninth cut does**
+
+- **Slow hands are fine.** At 36 ticks to see and press, all of them still climb at 24 bh, and 80 in 100 do at 12.
+- **Closeness mostly doesn't end a rally; the sixth hit does.** After the first return, hits come 37 to 47 ticks apart. Only slow hands at 8 bh lose it early, after two returns. The 2.5 seconds never end one, because every change of hands restarts them.
+- **It climbs without sitting at the cap.** Mediums reach about 2,330 at the sixth return, lights 1,765. Heavies sit at 2,500 from the third.
+- **3.2 is a good number.** From 2.5 to 4 it climbs well. At 2 it tops out near 1,460, and at 5 it's at the cap by the second return.
+- **No duds.** At most 3 timed rallies in 100 have a return a quarter slower than the one before, unless slow hands stand close (21 in 100 at 12 bh, 36 at 8).
+- **C3 without C1 is a level rally:** every medium return leaves at 963. The keep is what makes it climb, as the page says.
+
+**For Game Design to look at**
+
+1. **Mashing now works.** Two players tapping three times a second and looking at nothing get 1,433, 1,798, 2,004 and 2,143, and about three rallies in four still climb. On the first law a masher fell back to 395. That may be welcome in co-op, but it's no longer true that timing is what pays. One masher with a good partner is ragged: 92 in 100 stumble.
+2. **A heavy return can't happen in the game today.** A charged right-stick strike is thrown as a heavy (`horde.gd:661`), and any heavy on a body in the air is a slam (`horde.gd:724`). So the Heavies row needs a rule change, or should go.
+3. **The drop and lift is nearly gone.** An up strike is today's again, so it lifts a spiked body 10 bh, not 79. Camera can stop worrying about it.
+4. **A hit out of a tackle stops the pair dead.** Carried at 1,750, thrown at 278. The page doesn't say what a throw keeps.
+5. **The far side needs a body already on its way.** From rest, even a stage 3 beam leaves it stuck in a low tower. Already flying that way at 800, stage 2 puts it through and the partner hits it back at 1,630. The ram works with a stage 1 or a stage 2 beam.
+
+**From the first law, no longer true:** the slider table, the aim problem, the weight, the beam that lets fast bodies slip out, and "mashing loses". The pay-offs that came up by themselves still do, and the tower behaves the same.
+
+**How far to trust it.** Computer players only, as above. They fly home between hits, always answer, and never turn away. The send table fixes the line, so rallies differ only by the pass, the distance and the reaction, and most rows come out near 0 or 100. Read them as "it does" or "it doesn't". The game's speeds are due to change (Part D), and then these need running again: `node prototype/rally-toy/lab.mjs --law 9` takes about a minute.

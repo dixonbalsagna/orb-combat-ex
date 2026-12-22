@@ -252,11 +252,17 @@ Encounter's B0 (`docs/director/b0-clash-misses.md`) replaced my guesses:
 
 ## 12. What changes
 
-**B2, clashes that happen: built and parked** (`docs/director/pending/b2-answers/`), waiting on Rendering's look gate.
+**B2, clashes that happen: built and parked** (`docs/director/pending/b2-answers/`). Rendering's look gate said no as parked (`docs/rendering/pending/b2-look/`): the first beam ran out before the answer came, so the clash lit up out of empty air. **Point 3 is re-ruled for it (21 December). One rule covers it: a beam that's waiting for an answer always has its shooter's hands behind it.**
 
 1. **You can answer under fire.** Already true.
 2. **An answer fires straight back along the incoming beam** when you aim within 15° of it. Aimed elsewhere, it passes.
-3. **The catch.** While you charge an answer, the incoming stream stops at your hands and waits, at most 20 ticks after its tail arrives. Let go and it flies on. You never take more than the whole beam. A beam nobody answers is unchanged.
+3. **The catch.** Press an answer while the beam is **still pouring,** and it stops at your hands and **keeps pouring until your answer fires.**
+   - **The time to press is the pour.** Stage 1 pours 0.55 s (33 ticks), up from 0.33 s. Stages 2 and up keep theirs (36, 54 ticks and longer).
+   - **Your charge doesn't come out of it.** The catch starts at your press. A stage-1 answer then fires 19 ticks later, and the beam is still there.
+   - **How long it waits: 30 live ticks of charging from the catch,** or the beam's normal pour if that's longer. That's enough to reach stage 2 (28 ticks). Let go inside it and the pour holds through your tell as well. Hold past it and the catch lets go: the beam flies on, and you're hit and launched as today. This replaces `catchTicks`, so nothing ever waits with no hands behind it.
+   - **The shooter's aim is locked on you while caught,** and the longer pour costs them no energy. Anything that stops their beam today still does.
+   - **You never take more than the whole beam,** however long it pours.
+   - **Pressed after the pour ends, today's rule stands:** your answer still meets the beam if any of it is still on its way to you.
 4. **A clash outranks other moves,** except a finisher, a grab or another beam exchange.
 5. **The computer answers with the beam it's already charging,** and fires back at 0.4 (Easy and Medium) and 0.45 (Hard).
 
@@ -270,7 +276,17 @@ Encounter's B0 (`docs/director/b0-clash-misses.md`) replaced my guesses:
 | The same, when the beam is stopped by the ground | 5 ticks | 33 ticks |
 | Answers started and never fired, Medium | 10% | 1.4% |
 
-Hard wasn't read. These are computer against computer.
+Hard wasn't read. These are computer against computer, **as parked.** With point 3's new catch, the window should read about 33 ticks at stage 1 from 10 bh and the clash rate may slip (*arithmetic*). Encounter reads both again.
+
+**Is 33 ticks enough for a person?** Yes, on paper. It takes about 20 to see something and press (Combat), which leaves 13. And the shot isn't the first sign: the shooter's hands light up at least 20 ticks before it, and a press in that time meets too. On main a stage-1 beam from 10 bh gives you 5. If Orb still finds clashes rare, stages 1 and 2 both go to 0.65 s.
+
+**What the longer pour does to someone who isn't answering:**
+- **The same damage, spread out.** 40% lands with the front and 60% is shared across the pour, up to the same whole (`touch`, `beam_space.gd`). Dash out partway and you take less than today.
+- **Stay in it and you're launched 13 ticks later than today.** A dash still gets you out.
+- **The shooter is committed for 13 ticks more,** so a beam that misses is easier to punish. That's fair for the cheapest beam.
+- It carves nothing extra along a steady line, because each place is carved once a beam.
+
+**All of it sits behind B2's switch,** the longer pour included, so off is still main to the bit.
 
 **Then the clash itself** (*nothing here is built or measured*):
 
@@ -285,7 +301,7 @@ Hard wasn't read. These are computer against computer.
 
 | # | Piece | Owner | Size | Waits on |
 | ---: | :--- | :--- | ---: | :--- |
-| B0, B2 | Why, and clashes that happen | Encounter | Done | The look gate |
+| B0, B2 | Why, and clashes that happen | Encounter, with VFX's and Rendering's halves of the look | Built; the new catch is about 0.5M | The look gate, again |
 | B1 | The push, the drain, the surge | Encounter 2M, Combat 0.5M | 2.5M | Orb feeling B2 first |
 | B3 | The burst | Encounter 1M, World 0.5M, VFX and Audio 1M | 2.5M | B1; C1 for the throw |
 | B6 | Who's winning, from the point's speed and side | UI, VFX | 0.5M | B1 |
@@ -294,7 +310,20 @@ Hard wasn't read. These are computer against computer.
 
 ## 14. Clash QA
 
-- **B2's rows stand as Encounter ran them** (144 of 144 answers within 20 ticks met). What's left: Hard, and a person playing, in the band of 2.5 to 6 clashes a match.
+- **B2's rows run again on the new catch:**
+
+  | Row | Target |
+  | :--- | :--- |
+  | Answers pressed 0 to 20 ticks after the shot, stages 1 to 3, 10 to 60 bh | All 144 meet, as before |
+  | Latest press that meets, stage 1, 10 and 20 bh | At least 32 ticks |
+  | The same, any range and stage | Never earlier than main's |
+  | Ticks a caught beam has nothing lit between the two fighters | 0 |
+  | Damage of an unanswered beam on a free fighter | Main's whole, within 1% |
+  | Damage a beam does in a match, answered or not, B2 on against off | Reported; over 10% more comes back to me |
+  | Clashes a match, Easy, Medium and Hard | 2.5 to 6. Under it, that level's fire-back goes up 0.05, once |
+  | Beams that miss and are punished; buildings fallen | Reported |
+
+  Then a person playing.
 - **Beam damage (N2):** damage per beam fired is at least the baseline's.
 - **B1:** holding alone beats Easy at least 70 in 100, and holding with the beat beats holding alone at Medium.
 - **B3:** burst size against what the point held; bodies thrown. Reported.
