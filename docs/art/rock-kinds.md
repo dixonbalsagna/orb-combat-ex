@@ -37,6 +37,28 @@ The colours and tells are data in [rock-kinds.json](../../art/concepts/broken-gr
 - **Sea floor** is drawn dry. In the game it's under water, which will tint it toward the other blues.
 - The pink and the plum are brighter than real rock, on purpose: grey rock passes for concrete.
 
+## Fighters on this ground
+
+The readability rule (body 15 or more from the ground; aura 20, or 14 under a colour-vision simulation) now runs over the eight rocks and three covers, at every sky key and mood: `node art/concepts/sky/ground-check.mjs`. It was Accessibility's ask ([ground-read.md](../accessibility/ground-read.md)). No colour was changed.
+
+**Auras, the two in the build.** 15 of 88 rows are under the floor.
+
+| Who | Vision | Where, worst over the day (noon beside) |
+| :--- | :--- | :--- |
+| Anti-hero | default | folded range 18.9 (18.9); snow 18.8 (29.7) |
+| Anti-hero | protan, deutan | folded range 9.9 and 10.1 (10.4 and 11.0); snow 10.0 and 10.1 (clear at noon) |
+| Protagonist | default | snow 17.2 (17.2) |
+| Protagonist | protan | sea floor 10.5, old high ground 10.1, old sea bed 12.8, snow 2.3 |
+| Protagonist | deutan | sea floor 13.6, old high ground 13.9, snow 1.3 |
+| Protagonist | tritan | snow 9.0 |
+
+- **No preset colour fixes all of it.** I searched each aura's own hue family against every ground, key and mood: the best under snow at dawn or night is 4.7 to 11.
+- **At noon, three presets can be bettered:** Protagonist protan `#29b5c2` (15.0 from the worst ground) and deutan `#29c2b5` (16.5), Anti-hero deutan `#e085c2` (16.3, a pink). Not changed: they're under the floor again at dawn and night.
+- **Nothing near the folded range's blue** clears the Anti-hero's protan aura and keeps the rocks apart.
+- **What carries it is the dark keyline** round every aura, as it already does against a bright sky. Keep it at every zoom.
+
+**Bodies.** 21 of 88 rows are under 15, most of them the Anti-hero's red (river beds 4.8 with typical sight). That is what the large pale piece on the torso is for.
+
 ## Under soil, plants and snow
 
 How players will mostly meet the rock: the same tier 3 hit on three of the eight, with cover over it.
