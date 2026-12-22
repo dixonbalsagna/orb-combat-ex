@@ -74,7 +74,7 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 | X-25 | kept | Two-hour soaks, memory growth under 10% | open: QA tonight | waits on QA's soak of the next copy. Last pass was on an older build (68d5b9f39) | QA |
 | X-26 | kept, felt by Orb | Loading under 15 s; no planet sits at "getting ready" | unproven | stepped build on main (c9c32c7d3), after Orb's copy; no timing on Orb's PC since | Performance |
 | X-27 | kept | A replay from another build is refused | met | another build's replay, or one with no build id, is refused with a plain message (CI run 50926679853 on 544b89802, parity and HUD checks; sim/core/replay.gd). Not tried between two real copies | Netcode |
-| X-28 | kept | A forced crash leaves a file | unproven | passed on 6 December (desktop builds run 47639186719) and earlier (dc6079b3). Cheapest: the same desktop builds dispatch as X-20 | Tools |
+| X-28 | kept | A forced crash leaves a file | unproven | passed on 6 December (desktop builds run 47639186719) and earlier (dc6079b3). Cheapest: run 1 for Linux, run 3 for Windows | Tools |
 | X-29 | kept, grown | One command and CI make the builds, macOS included | unproven | Windows and Linux built in run 47639186719 (6 December), a macOS export in the Mac check of 20 December (f87c38216); none on HEAD. Cheapest: dispatch both on the next copy's commit | Tools |
 | X-30 | kept | Upload, key, update and roll-back rehearsed | open: QA tonight | waits on QA's rehearsal. Roll-back files written (b154aea2), no rehearsal on record | QA, Tools |
 | X-31 | open | The build reaches the friends and can be updated and rolled back | unproven | how it is sent is unanswered | Tools |
@@ -97,6 +97,29 @@ Production Operations, for the Executive Producer. This takes sections 1 to 3 of
 | N-8 | Craters, slides and rubble last the match; no quivering ground | unproven | crater check passes (5e86c6b36); rubble after a world swing is a known fault | Rendering |
 | N-9 | The low setting plays the same match as the richer one | unproven | no richer setting yet | Rendering |
 | N-10 | Every word a friend meets is plain "what you press and see" | waiting on Orb (3) | | UI, Narrative |
+
+## Proving the unproven lines: the runs
+
+All on one commit: the one after the crash-through lands, **once CI on it is fully green** (without that, none of these should start). A run proves a line only if it passes; a fail turns the line to "not met".
+
+| Run | Owner | What it is | Lines it can settle | Cost to Orb |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | Tools | One dispatch of the desktop builds | X-20, X-29 (Windows, Linux and the macOS export), X-28 (Linux half) | none |
+| 2 | Tools | One dispatch of the Mac check and of the mode smoke | X-05 (the modes on Linux; online and macOS stay open), X-11 (part: matches agree across processors) | none |
+| 3 | Tools | The forced-crash check of the Windows build, by hand | X-28 (Windows half) | a few minutes of the PC |
+| 4 | QA | One scripted batch at the three levels, with the match checklist and the beam-source count; then a re-read of the bug list | X-06, X-13, X-17, X-35 | none |
+| 5 | World | Headless scripts: crater and trench by form; the planet's fingerprint from the same seed and choices on Windows and Linux | X-14, X-11 (the rest) | none |
+| 6 | Performance | One quiet reading on Orb's PC: camera turns in a city, the largest Pile-On wave, loading a Big planet | X-23 (now not met), X-26, X-10 (frame half) | the PC left quiet |
+| 7 | Netcode, with Orb and Orb 2 | One sitting: two controllers on one PC, then five LAN matches and a full Pile-On run on two PCs; save a replay and open it in the other copy | X-07 (now not met), X-08, X-10 (run length), X-27 (real copies), N-2, N-5, N-6, N-7, N-8, the rubble check | one sitting |
+| tonight | QA | The soak and the rehearsal | X-25, X-30 | none |
+
+**No run settles these yet:**
+- N-3 and N-4 wait for the crash-through to be switched on, then a QA pass.
+- N-1 and the two-home half of X-08 need a friend with a copy and the online build.
+- X-01, X-18, X-19, X-21, X-22, X-24 and X-31 wait on a sent copy or on Orb's answers. N-9 waits for a richer setting; N-10 on answer 3.
+- X-02, 03, 04, 15, 32, 33 and 34 are not met for want of work, not of a run.
+
+Runs 1 to 5 need nothing from Orb and can be called together. Run 6 needs a quiet PC, so it goes on its own.
 
 ## What changed on the register
 

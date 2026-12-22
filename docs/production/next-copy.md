@@ -4,6 +4,11 @@
 
 | What it would carry | Where it is | What holds it up | Who has it |
 | :--- | :--- | :--- | :--- |
+| Beams that meet more often | parked, being re-gated (Encounter's B2) | the gates, then the look check | Encounter, Rendering |
+| A held beam no longer fizzles into a blast | parked, being re-gated | the gates, then the look check | Encounter, Rendering |
+| Building smashes that reach the building | to be done | the work; then the look check | Encounter |
+| The game-speed switch | moved to the front | the build itself | Combat |
+| Stick-click targeting and the taunts | on main (a37b0e39f) | Controls finding them ready | Controls |
 | A Big planet that builds without freezing | on main (c9c32c7d3) | nothing known; wants a timing on Orb's PC | Performance |
 | B no longer drops a built match | on main (a36b836d7) | nothing known; B still leaves while the planet is being made | UI |
 | Rubble mounds back on | fault fixed (f25f84dee), switched off in Orb's copy | a check on two PCs | Netcode, Orb and Orb 2 |
@@ -17,4 +22,4 @@
 | Fewer frame drops on city camera turns | cause read (b69a27484) | the fix | Rendering, Performance |
 | The switches Orb's copy has on, made the game's default (proposed by the stand-in) | not decided | the count of them (Tools), then the EP's ruling | Tools, EP |
 
-**Not in the next copy unless the EP says otherwise:** co-op attacks, the new beam struggle, the game-speed pass, a richer picture.
+**Not in the next copy unless the EP says otherwise:** co-op attacks, the new beam struggle's re-cut, a richer picture, and the roster's new shape language (a hybrid of heavy ends and long cloth: tagged after alpha).

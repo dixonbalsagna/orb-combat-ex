@@ -29,7 +29,7 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 
 At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 21 December 2026 (as the stand-in's alpha page quotes it; vision.md's newest entry is 19 December).
 
-Words with no row, and why: side-to-side dodging as a tactic (18 December) is something Orb ruled out, not an ask (ADR 0014). Adaptive music with fighter motifs and 3D character models (21 December) are after alpha by the stand-in's guess, untagged, with no row yet (alpha-bar.md).
+Words with no row, and why: side-to-side dodging as a tactic (18 December) is something Orb ruled out, not an ask (ADR 0014). Adaptive music with fighter motifs and 3D character models (21 December) are after alpha by the stand-in's guess, untagged, with no row yet (alpha-bar.md). The roster's shape language (21 December) is tagged after alpha by the EP, with no row.
 
 No Godot, no browser, no dependencies: Node only.
 
