@@ -540,6 +540,15 @@
       "path": ["enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "trench",
+      "what": "A body sliding along the ground digs a trench as it goes, with a heap where it stops.",
+      "owner": "World (docs/world/trench.md)",
+      "file": "data/biomes/trench.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }

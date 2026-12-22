@@ -107,6 +107,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
 			"heap_records":
 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
+			"trench":
+				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
 			"ballistic_shots":
@@ -237,6 +239,14 @@ static func heapRecords(on: bool) -> void:
 	if g is Dictionary:
 		g["heapRecords"] = on
 	WorldCraters.setHeapRecords(on)
+
+
+## The trench (World's data/biomes/trench.json enabled: a body sliding along the ground digs as it goes; docs/world/trench.md) on or off in this process as
+## in a build whose file says so, as craterCutOnly: the parsed file, loaded first so a later load can't put the switch back, and WorldTrench's switch.
+## WorldContact.dataHash folds the trench's data in while it is on, so builds that differ refuse each other's hello.
+static func trench(on: bool) -> void:
+	WorldTrench.data()["enabled"] = on
+	WorldTrench.setOn(on)
 
 
 const WALL_EPS: float = 1.0   # a body within this of a building's face (the walls' contact leaves him 0.01 from it) is at it
