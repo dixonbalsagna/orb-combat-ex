@@ -531,6 +531,15 @@
       "path": ["fullSend", "groundThrow", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "starts",
+      "what": "A match starts on a clean, open stretch of the planet, picked ahead of time, so a throw has room to slide.",
+      "owner": "World (docs/world/pick-a-kind.md)",
+      "file": "data/biomes/starts.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
