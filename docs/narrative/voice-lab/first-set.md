@@ -86,14 +86,40 @@ Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde
 
 **Most of these lines are for Grist and Loupe together.** "You were supposed to lose to me." means nothing to Orza. Those lines carry the partner's name, and stay silent with anyone else. A line that needs no history carries none and plays with any partner. Grist needs the most of that kind: Orb hosts, the host starts as Grist, and Orb has stayed with him, so his lines are heard all evening. The second player very likely starts as Loupe: that is the roster's order, though nobody has confirmed it in the join menu.
 
+### Who each line is said to
+
+The caption says who a line is for (UI, 21 December): "Loupe to Grist: ..." on a shared screen, "Loupe to you: ..." when each player has their own. So every partner line carries a `to` field: `partner`, `enemy` or `nobody`. The last column is the "partner" field above: who has to be there for the line to make sense.
+
+| # on the sheet | Line | `to` | Plays with |
+| ---: | :--- | :--- | :--- |
+| 1 | Grist: Want to fight me while we wait? | partner | any |
+| 2 | Grist: I think I knew one of those guys! | partner | any |
+| 3 | Loupe: I'm not counting. How many did you get? | partner | any |
+| 4 | Loupe: Don't get tired. You're next. | partner | Grist only |
+| 5 | Grist: What did you do to this one? | partner | any |
+| 6 | Grist: Do that again, but harder! | partner | any |
+| 7 | Loupe: Don't throw him at my face. | partner | any |
+| 8 | Loupe: You could have just hit him yourself. | partner | any |
+| 9 | Grist: Loupe would've dodged that! | enemy | Loupe only |
+| 10 | Grist: You're tougher than you look! | enemy | any |
+| 11 | Loupe: I was picturing you. | partner | Grist only |
+| 12 | Grist: This is the best thing we've ever done! | partner | any |
+| 13 | Loupe: If he lands, it's your fault. | partner | any |
+| 14 | Grist: Which one of you did that? That was amazing! | enemy | any |
+| 15 | Loupe: You were supposed to lose to me. | partner | Grist only |
+
+**All twelve shouts are `partner`, and play with anyone.** Nothing is `nobody` yet.
+
+**With subtitles off, only the words can say it.** Where a line is in doubt, the partner's name opens it. The one I'd call in doubt is 6: he says it as he hits an enemy, and "do that again" could be meant for the man he hit. If Orb keeps it, it opens with the name, which means one version for each partner. The wording waits for Orb's marks.
+
 ## What it takes to switch on: one change, after Orb has marked the Pile-On lines
 
 | Owner | What they do |
 | :--- | :--- |
 | **Voice Lines (me)** | The final list: every liked line, its moment and its source. The lint learns the two new source names and the five new moments, with a cleared wave treated as a break |
-| **Narrative** | The data edit in `live_barks.json`: the first set in, the eight silent moments out of `beats` (the schema refuses an empty list) with their lines noted in `excluded_lines`, the five new moments in, and the new rests and chances |
-| **Tools** | The schema: two new `source` names (liked in a warm-up round; Orb's words from one), a "partner" field so a line can be kept for one pair, once-a-wave and hit-count limits on a moment, and the shouts as their own list with their own rests. And a way to have the lines on in Orb's copy and off on main: the data has one `enabled`, and I found no switch that reaches it |
-| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, the shouts, a downward-only rule for a launch line, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
+| **Narrative** | The data edit in `live_barks.json`: the first set in, the eight silent moments out of `beats` (the schema refuses an empty list) with their lines noted in `excluded_lines`, the five new moments in with each line's `to` and partner, and the new rests and chances |
+| **Tools** | The schema: two new `source` names (liked in a warm-up round; Orb's words from one), a "partner" field so a line can be kept for one pair, a `to` field on every partner line (`partner`, `enemy` or `nobody`), once-a-wave and hit-count limits on a moment, and the shouts as their own list with their own rests. And a way to have the lines on in Orb's copy and off on main: the data has one `enabled`, and I found no switch that reaches it |
+| **UI** | In `ui/core/narrative_barks.gd`: the five new moments, the partner rule, the once-a-wave limits, the shouts, a downward-only rule for a launch line, the caption's "to" words, and the first blow speaking through the three-second rest. In `ui/tools/bark_check.gd`: the two source names, and its rule of at least three lines in one minute, which this set will fail by design |
 | **Encounter** | A signal for a real pass (your partner sent it and you can reach it), and the count of returns, when the co-op pass is built |
 | **QA** | In the two-player runs it already holds: how often a body goes from one partner to the other, how long shared juggles get, and how often a partner goes down |
 | **EP** | Which copy it goes in |
