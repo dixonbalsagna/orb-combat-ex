@@ -47,10 +47,10 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 | **Beam's burn,** full: width on the surface | 9 | 13 | 18 | 25 | Worked out. This is where a beam's width grows by tier |
 | **Heavy clash** near the ground | 2.8 x 0.6 | 3.4 x 0.8 | 4 x 0.9 | 4.5 x 1 | Combat's force. A dish that fades with height |
 | **Two beams bursting** near the ground | 9 x 2 | 14 x 3.1 | 19 x 4.1 | 23 x 5 | Combat's force. Rare, so it counts as a signature in §3.3 |
-| **Signature or finisher** | 16 x 3.5 | 23 x 5 | 31 x 7 | 44 x 10 | Worked out, nine times the energy |
+| **Signature or finisher** | 16 x 3.5 | 23 x 5 | 31 x 6 | 44 x 6 | Worked out, nine times the energy; stopped at 6 deep (§3.3) |
 | **Powering up on the ground** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | In the game today |
 
-- **The marks differ in kind** (the plan's rule). A stomp cracks outward from the feet. A slam makes a round bowl. A thrown body makes a trench. A beam makes a long, straight, burnt cut and no bowl. Feet pushed back along the ground leave two scuffed lines, 0.1 bh deep. The kind of touch decides, not only the force: a tier-4 stomp is over 5 and still only cracks rock. §1.5 shows all four on rock, §1.6 on a street.
+- **The marks differ in kind** (the plan's rule). A stomp cracks outward from the feet. A slam makes a round bowl. A thrown body makes a trench. A beam makes a long, straight, burnt cut and no bowl. Feet pushed back along the ground leave two scuffed lines (§1.9). The kind of touch decides, not only the force: a tier-4 stomp is over 5 and still only cracks rock. §1.5 shows all four on rock, §1.6 on a street.
 - **Light and heavy blows never dig.** They are most of a fight's blows, and Orb asked for craters tuned "way down for most impacts", with the largest saved for special attacks and big, telegraphed sends.
 
 ### 1.2 Does tier 1 leave room to grow?
@@ -74,7 +74,7 @@ World's column, from the top: a skin (turf, crust), a loose layer (soil, sand), 
 | 2 | 1.7 bh | Deep in the soil | Cracks run out past the hole. Trees near the edge fall |
 | 3 | 2.3 bh | **The first rock** | Slabs stand up. A steep slope can let go |
 | 4 | 3.2 bh | **About 1 bh into the rock** | A second bed shows. Long cracks join nearby craters. A ridge is notched, a cliff comes down |
-| Signature | 3.5 to 10 bh | Rock at any tier | The place's own version of the signature |
+| Signature | 3.5 to 6 bh | Rock at any tier | The place's own version of the signature |
 
 **The ask of World's data:** on ordinary ground, skin and loose layer together about **2 bh deep (150 units)**, and beds in the rock about **60 units** thick, which is also Art's band. The table then comes true by itself, with no rule about tiers. Thin soil on a ridge shows rock at tier 1 and deep desert sand hides it from all but a signature. Both are right.
 
@@ -108,7 +108,7 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 
 Bare rock with no soil on it, in beds of about 0.8 bh (60 units). Radius x depth for holes, width x depth for grooves, in bh. **A proposal until Orb has seen the toy.**
 
-The stand-in built both shapes at the same volume ([wide](../../prototype/planet-ground-toy/stills/05-two-craters-wide.png), [deep](../../prototype/planet-ground-toy/stills/06-two-craters-deep.png)). The wide one barely reads as a crater and the deep one reads at once, so hard ground takes the deep one. In the data that is one row: rock's radius factor 0.9 to **0.7**, its depth factor 0.8 to **1.3**.
+The stand-in built both shapes at the same volume ([wide](../../prototype/planet-ground-toy/stills/05-two-craters-wide.png), [deep](../../prototype/planet-ground-toy/stills/06-two-craters-deep.png)). The wide one barely reads as a crater and the deep one reads at once, so hard ground takes the deep one. **Judge depth from the fight's own view,** which looks almost level along the ground: that's why wide and shallow vanishes there, even though it shows its layers from above (Camera, Art). Soil has almost the same flat shape, so look at soil in that view too before settling it. In the data that is one row: rock's radius factor 0.9 to **0.7**, its depth factor 0.8 to **1.3**.
 
 | Blow | Tier 1 | Tier 2 | Tier 3 | Tier 4 | Its own mark |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -119,7 +119,7 @@ The stand-in built both shapes at the same volume ([wide](../../prototype/planet
 | Beds you can count in its wall | 2 | 3 | 4 | 6 | |
 | **Thrown body,** full power, landing shallow | 2.4 x 0.8 | 2.9 x 1.2 | 3.6 x 1.6 | 4.6 x 2.2 | A trench along its way (§1.9) |
 | **Beam,** full | 5 x 0.5 | 5 x 0.9 | 5 x 1.4 | 5 x 2 | A long, straight cut with burnt edges. No blocks thrown |
-| **Signature** | 11 x 4.7 | 16 x 6.6 | 24 x 8 | 39 x 8 | The hole, with every bed down to its floor. It stops at 8 deep (§3.3) and grows wide from there |
+| **Signature** | 11 x 4.7 | 17 x 6 | 27 x 6 | 44 x 6 | The hole, with every bed down to its floor. It stops at 6 deep (§3.3) and grows wide from there |
 | **Powering up** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | A wide dish, as today, so the fighter standing in it stays on show |
 
 **The walls are steps, not a slope.** Each hard bed is a ledge: a riser of one bed (0.8 bh at most) and a tread at least as deep as a foot is long. The ledges are broken here and there by slumps of rubble, never a clean ring right round, or it looks like a quarry (Art's finding). Below the last ledge the middle is an even dish, at least 3 bh across, so two fighters can trade blows on it.
@@ -214,7 +214,30 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 
 **Bowl or trench: a landing makes both, by its angle (Combat's rule, yes, to try).** The part of the force going into the ground digs the scoop, and the part going along it cuts the trench. A steep landing is nearly all bowl, a flat one nearly all trench. Today it switches at 70°, so 69° leaves a scrape and 71° a full bowl.
 
-**A smash across the ground leaves a small mark at every tier,** because it has lost most of its speed by the time it lands (force 1.2 to 4.9). Its growth shows in the buildings it goes through.
+**Feet pushed back along the ground** (a knock-back the fighter stays standing in) leave two lines, never a trench. In the game they cut 1.0 to 1.6 bh deep from tier 2, as deep as the fighter is tall. First values:
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | :--- | :--- | :--- | :--- |
+| Depth on soil | A scuff | 0.05 | 0.1 | 0.2, shin deep |
+| Length (Combat's) | 3.5 | 5 | 6.5 | 8 |
+| New | Two scrapes and dust | Turf torn in two strips | A small push of earth behind the heels | A bigger one, and loose clods |
+
+Rock, ice and streets take scratches and no depth; from tier 3 a street's paving cracks along both lines. Sand, snow and mud take twice the depth.
+
+**A flat smash across the ground: does it break Orb's rule?** On its own, yes. It lands at a force of 1.2 to 4.9, so its mark on open ground is 1.7 times as wide at tier 4 as at tier 1, where a full hit downward grows 2.7 times. Orb asked for fighters to "unleash more environment destruction as they power up through transformations".
+
+**What it hits should carry the growth, not a longer mark.** A smash loses almost half its speed every second, and a stronger one keeps enough to break things much further away. How far off, in bh, a full-power smash still breaks (*arithmetic,* level flight):
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| A house | 30 | 51 | 79 | 118 |
+| A low tower, or bare rock | 6 | 26 | 54 | 93 |
+| A tall tower | Not at all | Not at all | 21 | 60 |
+
+- **So a wall, a town or a cliff 40 to 100 bh away** is out of reach at tier 1 and breaks at tier 4. [Planets worth fighting on](planets-worth-fighting-on.md) puts one there on each side of the start.
+- **What the body meets breaks by the force it still has there,** as any landing does. A hill or a cliff is cut down from its top, since the ground can't be dug sideways.
+- **Not a longer trench:** the body comes down steeply with little speed left (72° at tier 4), so a long mark there would be a lie.
+- **On an open plain** the landing stays small. The growth is the distance, and the dust and bent trees under the low part of the flight that VFX already plans ([flight-lines.md](../vfx/flight-lines.md)).
 
 **A fault to fix with it.** In the game a full-power trench is already at its depth limit of **2 bh by tier 2** (`D_MAX`), so tiers 3 and 4 dig no deeper. Only its width still grows. The depths above leave tier 1 room and lift the limit at tier 4.
 
@@ -252,7 +275,7 @@ Physics only, the same for every fighter. No meter, no bonus, no win from it (AD
 | **Skid** | Hard ground skids far, soft ground stops a body soon (rock 0.8 of the braking, soil and sand 1.3). On ice, control comes back where rock would have stopped the body, and the rest is a glide | Rock, soil, sand in the game; ice ruled |
 | **Bounce** | A send still gets at most one bounce off the ground. How high depends on the ground: rock, paving and ice **1**, soil 0.8, sand and ash 0.5, snow 0.4, mud 0.2. These are heights; the data holds speeds, so it takes their square roots (Combat's table). **To try:** a body bounces only where the ground **didn't open**, at any tier. Today tiers 1 and 2 never bounce, by Orb's "crater or a trench" rule, so Orb's eye decides | First values |
 | **Lips and walls** | A body skidding up a crater's side flies off the lip. A wall too steep to climb stops it | In the game |
-| **Cover** | A bowl at least 1.5 bh deep, or a heap, is in the way of a flat beam or shot, which digs into it first. It hides nobody: the target lock and the picture never lose a fighter in a hole It covers a fighter only from someone firing flat from a few steps back (§3.3). **A beam ends where the ground stops it:** nothing behind the wall is cut or damaged. Today its cut runs on and can hit buildings there | The 1.5 is ruled; Combat has confirmed it in the code |
+| **Cover** | A bowl at least 1.5 bh deep, or a heap, is in the way of a flat beam or shot, which digs into it first. It hides nobody: the target lock and the picture never lose a fighter in a hole. It covers a fighter only from someone firing flat from a few steps back (§3.3). **A beam ends where the ground stops it:** nothing behind the wall is cut or damaged. Today its cut runs on and can hit buildings there | The 1.5 is ruled; Combat has confirmed it in the code |
 | **Loose pieces** | They fly, land and lie there. A passing body kicks them. They never hurt, trip or block | First cut |
 | **Water** | A hole that reaches the sea, a lake, a river or wet ground fills from that side, over seconds. A full hole is water like any other: wade under 1 bh, skim when fast. It never traps, slows or hurts | World's design (`low-impact-water.md`), off |
 | **Slopes that let go** | A fighter in control ends up in the air where they stood. The full ruling is §1.7 | First cut, for the toy |
@@ -307,11 +330,11 @@ Rules 1 and 2 are settled at the moment of the blow and stored as the crater's o
 
 ### 3.3 How deep a hole may get
 
-**An ordinary hit: 4.5 bh. A place after many hits: 6 bh. A signature: 8 bh.** Past its limit a blow goes wider, not deeper. The biggest ordinary hole, a tier-4 full hit on a street or on frozen soil, just fits the first.
+**An ordinary hit: 4.5 bh. Anything at all, a signature or a place after many hits: 6 bh.** Past its limit a blow goes wider, not deeper. The biggest ordinary hole, a tier-4 full hit on a street or on frozen soil, just fits the first.
 
 | The fight needs | Why these depths keep it |
 | :--- | :--- |
-| **To see the fighter at the bottom** | Camera worked it out ([broken-ground.md](../camera/broken-ground.md)): one picture holds both fighters until they're 7.9 bh apart in height at tier 1 and 5.3 at tier 4, so an ordinary hole fits today. With Camera's small change (10.5 and 7.9), 6 bh fits at any tier. Down an 8 bh signature hole at tier 4 the picture splits, and each half shows its own fighter |
+| **To see the fighter at the bottom** | Camera worked it out ([broken-ground.md](../camera/broken-ground.md)): one picture holds both fighters until they're 7.9 bh apart in height at tier 1 and 5.3 at tier 4, so an ordinary hole fits today. With Camera's small change (10.5 and 7.9), 6 bh fits at any tier. That's why nothing goes past 6 |
 | **To hit them** | A lunge reaches 18 bh, so it covers the deepest hole from its edge. From the air, any shot or beam that looks down at **20 degrees or more** reaches the bottom of any single blow's hole; after many hits in one place it takes 28. From the ground, flat fire hits the wall unless the shooter is within a step or two of the edge |
 | **To get out in one move** | Any dash, jump or launch upward leaves it. Pushing sideways climbs the steps without stopping, because no step is higher than 0.8 bh |
 | **Room to fight at the bottom** | At least 3 bh of open floor |
@@ -391,7 +414,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 18 | Two craters in one rock | The coloured bed at the same height in both walls, within a tenth of a body |
 | 19 | A street hit, then the camera turned and the fight's line swung | No marking bent or drawn over a hole; no mark gone |
 | 20 | A slope let go under each side, mirrored, 100 times | Same height, moves and health for both. 0 presses lost, 0 damage, 0 exchanges broken |
-| 21 | Deepest ordinary hole, one hit; many hits; a signature | 4.5, 6 and 8 bh at most |
+| 21 | Deepest ordinary hole from one hit; deepest hole of any kind | 4.5 and 6 bh at most |
 | 22 | A fighter at the bottom of the deepest ordinary hole, the other on its edge | Both whole in one picture. The same at 6 bh, with Camera's change on |
 | 23 | Getting out of any hole | One press, or holding the stick sideways without a stop |
 | 24 | Sends made from inside a hole that end inside it | Under 30 in 100 |
@@ -402,7 +425,9 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 29 | A landing at 69° and one at 71°, same force | Marks within a tenth of each other |
 | 30 | A computer fighter whose rival is down a hole | Never more than two flat shots in a row into the same wall |
 | 31 | A beam stopped by the ground | 0 damage behind where it stopped |
-| 32 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
+| 32 | Knock-back on the feet, any ground and tier | Never deeper than 0.4 bh, and always two lines |
+| 33 | A full-power smash at a low tower 40 bh away, at each tier | Stands at tiers 1 and 2, breaks at 3 and 4 |
+| 34 | Same seed, settings and presses on two PCs, and through rollback | The same ground |
 
 ## 7. What I need, and what I left out
 

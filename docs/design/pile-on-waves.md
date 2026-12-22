@@ -15,7 +15,7 @@ Owner: Game Design. 21 December 2026, third cut, on QA's first reads (`docs/qa/r
 - **It comes three times,** with about seven fodder before each (ten for two players). The first is plain, so you can read it. The last is the wave's hardest, and ends it.
 - **It arrives when nobody unbroken is left,** so you see it come.
 - **Nothing else comes until the whole set is down.** While its last enemy is in the air, or bouncing on the ground, the time is yours. Slam it at once and there's no wait. Pass it around and you've bought the time yourselves. The juggle's own limits keep it short.
-- **Nobody can hold the wave up.** When one unbroken enemy is left, the next arrive anyway after **10 s with nobody landing a hit on it, or 30 s whatever happens.** The straggler keeps its place among the three.
+- **Nobody can hold the wave up.** When one unbroken enemy is left, the next arrive anyway after **30 s.** (A second clock, 10 s with nobody hitting it, is cut on Encounter's advice: an unbroken enemy comes to you anyway. It comes back if QA sees people stall.) The straggler keeps its place among the three.
 - **You never have to look for it.** Enemies fly to you, and past 30 body heights (bh) one turns to whichever player is nearest.
 - Sides are drawn where the table doesn't say. At most three unbroken enemies are up at once, as now. **You are never moved.**
 
@@ -48,7 +48,7 @@ Owner: Game Design. 21 December 2026, third cut, on QA's first reads (`docs/qa/r
 
 **Other lengths:** one wave is just 10; two are 1 and 10; three are 1, a middle one and 10. A run of nine or more climbs twice before 10, so a wave can come back once, tougher. Every length from 1 to 12 has runs that keep the rules, with wave 7 or without.
 
-**Wave 7 stays out of the draw until the stick clicks for choosing a target are on.** Pointing works today, and its two groups come from opposite sides to help. But it's the one wave that is about choosing.
+**Wave 7 isn't in the first build, and stays out of the draw until the stick clicks for choosing a target are on.** Pointing works today, and its two groups come from opposite sides to help. But it's the one wave that is about choosing.
 
 ## How long a wave is
 
@@ -79,9 +79,8 @@ Owner: Game Design. 21 December 2026, third cut, on QA's first reads (`docs/qa/r
 
 ## Wave 9: what five or six at once would take
 
-- **The slots are the wall.** Two players, three enemies and eight for bodies in flight make 13. By Encounter's arithmetic that's all some of the game's packed numbers can hold.
-- **Also:** the camera's weights are five wide, and the screen's edge has four markers.
-- **Not the wall:** the frame cost on Orb's PC looks small on old figures, and more enemies wouldn't hit you more, because attacks are limited per player.
+- **What limits it:** the cost of each body (saving a 13-body Pile-On takes about 1.3 ms, *measured* by Simulation, nearly all of it the bodies), the camera's weights, which are five wide, and the screen's edge, which has four markers.
+- **Not a limit:** room in the code (Encounter's tightest number holds 32), and more enemies wouldn't hit you more, because attacks are limited per player.
 - **The price:** Encounter's guess was 3M to 5M for six to eight. Too much for one wave.
 - **So it floods by speed.** A broken enemy leaves its place at once, so three fresh ones can be up while several are still flying. It's renamed the stampede, because that's what it is. If it's the wave Orb asks for again, six at once is the next step.
 
@@ -102,7 +101,9 @@ Owner: Game Design. 21 December 2026, third cut, on QA's first reads (`docs/qa/r
 
 **One switch: old waves or new,** as a row on the host's page in the trial build, so Orb can play both in one copy.
 
-**About 3M:** Encounter 1.5M (the sets, how they arrive, the whole-set wait, the straggler clock, the draw, the new sizes), QA 0.5M, and Tools (schema, trial row), Combat (spacing, the stampede's toughness), Audio (a sound from the set's side), and UI with Netcode (the host's row) 0.25M each. It needs nothing from co-op's rule. Build it beside co-op's C3 and C4.
+**About 3.5M:** Encounter 2M, its own quote (the sets, how they arrive, the whole-set wait, the straggler clock, the draw, the new sizes), QA 0.5M, and Tools (schema, trial row), Combat (spacing, the stampede's toughness), Audio (a sound from the set's side), and UI with Netcode (the host's row) 0.25M each. It needs nothing from co-op's rule. Build it beside co-op's C3 and C4.
+
+**The cheapest piece Orb could feel: about 1M,** a run that is always waves 1, 3, 8 and 10. It has the whole idea, each wave a different problem, and it builds the three missing parts once: knowing when a whole set is down, three new ways to arrive, and resizing by sets when a player joins or leaves. It leaves out the draw, the stampede and the speedsters. **I'd start there.**
 
 | QA's row | Target |
 | :--- | :--- |
@@ -114,7 +115,7 @@ Owner: Game Design. 21 December 2026, third cut, on QA's first reads (`docs/qa/r
 | Body lost alone at Medium | 20 to 45%, as now |
 | Enemies that arrived while a set was still in the air, the straggler clock aside | 0 |
 | Longest wait between a set's last break and the next arrival | Reported |
-| Sets the clock brought in, at 10 s and at 30 s | Reported; the 30 s should be rare |
+| Sets the 30 s clock brought in | Reported; it should be rare |
 | Wave 1: how long a house stays in reach, and sets that came from houses | Reported; the time in reach before building |
 | Up strikes, blocks and dodges, charges, and blows from behind, by wave | Each stands out in the wave that asks for it (6, 4, 3, 8); bodies through buildings in 1 |
 

@@ -80,7 +80,7 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
 
 **One thing in it isn't welcome:** a masher spoils a good partner's rally by hitting their own pass again on its way out, at a plain 301. So:
 
-**A body you've sent to your partner is theirs until they touch it or it lies still on the ground.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike does, and only one that isn't pointed at your partner.** Any other press goes to another enemy, or swings.
+**A body you've sent to your partner is theirs until they touch it or it lies still on the ground** (the end of the ground window, the tick it's down)**.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike does, and only one that isn't pointed at your partner.** Any other press goes to another enemy, or swings.
 - **What counts as sent to them:** a pass (§3), a throw or strike aimed at them, and any X or Y on a body they sent, however close together you stand.
 - **What doesn't:** your own juggle, an up strike, or a strike you pointed somewhere else. If your partner is down or has left, it's all yours.
 
@@ -245,7 +245,7 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | C2a | A beam takes a flying body with it: one push by its stage (shots already move one) | Encounter | 1M | Nothing |
 | C6 | The beam's lead, and seekers on known paths (§17) | Simulation 1M, Encounter 0.5M | 1.5M | Nothing |
 | C8 | Both get paid, the feed line, QA's counters | Encounter, QA | 0.5M | Nothing |
-| C3 | Hit until it lands; a change of hands starts fresh, counts 3.2 times and goes at your partner; a charged strike slams only when it's pointed down; a body you've sent to your partner is theirs until they touch it or it lies still | Encounter | 1M | Nothing |
+| C3 | Hit until it lands; a change of hands starts fresh, counts 3.2 times and goes at your partner; a charged strike slams only when it's pointed down; a body you've sent to your partner is theirs until they touch it or it lies still. Six places in the code choose a body, and each has to skip your partner's | Encounter | 1.5M | Nothing |
 | C4 | The pass's arc in the planner | Encounter | 0.5M | Nothing |
 | C1 | The flying-body rule (`flying-body.md`): the speed a return keeps, which makes a rally climb; and the drive on a smash | Simulation 2.5M, Combat 0.5M | 3M | Nothing |
 | C5 | The rush, for reach only | Encounter 1M, Simulation 0.5M | 1.5M | C1, C3, game speed (Part D) |
@@ -257,11 +257,11 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 
 **Order,** after Orb's notes from the LAN copy:
 1. **The beam:** C2a, C6 and C8, about 3M. It's the pay-off Orb named that doesn't exist at all.
-2. **The cheap half of the rally:** C3 and C4, about 1.5M. It's a real back and forth inside 18 bh, fast but not yet climbing. Orb and Orb 2 can feel whether it's fun before the big pieces are paid for.
+2. **The cheap half of the rally:** C3 and C4, about 2M. It's a real back and forth inside 18 bh, fast but not yet climbing. Orb and Orb 2 can feel whether it's fun before the big pieces are paid for.
    - **Level is fine as a first step.** Every medium return leaves at 963 (*toy*), three times a plain hit and faster than a tap's pass.
    - **One line keeps a hard pass from coming back soft:** until C1 lands, a return never leaves slower than the body came, up to the cap. Without it a level 3 pass at 1,577 comes back at 963. C1's own rule then replaces it.
    - **So the question for Orb on that copy** is whether passing back and forth is fun, not whether it gets faster. They're told the speed comes next.
-3. C1 with C7a, then C5, C7b and C11. Pile-On comes to about 15M in all.
+3. C1 with C7a, then C5, C7b and C11. Pile-On comes to about 15.5M in all.
 
 **Cut in the seventh:** the beam's push every tick (C2b), heft by kind, the 8 bh ceiling, the press that chose a pass for you, and the setter's separate bonus.
 
