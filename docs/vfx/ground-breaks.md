@@ -98,6 +98,88 @@ Orb, 19 December: "I have not seen a slide that I liked". The plan's answer here
 - **What is left:** the bare scar above (the crater's own paint) and the blocks banked at the foot.
 - **By ground:** rock and strata slide as blocks; soil and turf as flaps and clods that crumple; snow as soft lumps with a white skirt; sand does not throw blocks, its crater edge runs as grains; scree (shingle) as a pebble sheet.
 
+## A skid that tears a trench (the first milestone)
+
+What flies, the picture half of the throw. Design only: nothing here is built. The trench itself (scoop, narrowing floor, raised edges, the heap at the stop) is Game Design's, [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9; the sound is Audio's, [ground-breaks.md](../audio/ground-breaks.md) section 9. **In this section a body height is the game's 75 units.**
+
+### The step, one list for eye and ear
+
+Something comes up **every 4 body heights of slide** on the folded range, and on each other ground at Audio's own spacing (table below). The list is worked out from the body's path by distance, not by time: `step = base x (0.55 + 0.45 x u)`, where `u` is speed against 3,600 units a second, so steps close to a little over half as the body slows. A step less than 90 ms (5 to 6 ticks) after the last is skipped, **by picture and sound alike**. Sound and picture should read the one list; the numbers in it are Audio's to change.
+
+### One step on the folded range
+
+| Tick after the body passes | What |
+|---|---|
+| 0 | A bent slab cracks loose from the **far** wall and hinges up, leaning forward, the way of the slide |
+| 0 to 5 | It stands up past its rest, its bed bands showing |
+| 5 (Audio's thud, 85 ms on) | It drops to a lean of about 30 degrees and **stops dead**: one puff at its foot |
+| then | It stays. It is the edge of the trench now |
+
+On the **near** side the same step slides out one flat plate, no higher than 0.03 for each 1 of depth (Camera's rule). So Game Design's "a pair about every 4" is a standing slab behind and a flat plate in front, never two walls. A slab rises **behind** the body, never ahead of it. Every third step also throws one loose lump forward and back from the line, down within about 40 ticks.
+
+### What each ground throws
+
+| Ground | Base step | At the far edge | Loose |
+|---|---:|---|---|
+| Sea floor | 3 | a round pillow heaves out and sits half sunk | a skin of mud, splatting flat |
+| Lava field | none | no slabs: a low ragged ridge of clinker the whole way | small sharp bits, thick and short-lived; no new glow |
+| Rift | 2 | a column snaps off short and tips forward; runs of five, each a little taller | short stumps rolling once |
+| Folded range | 4 | the bent slab above | curved wedges |
+| Worn range | 3 | three thin sheets flap up and land as one slanted stack, all leaning one way | flakes |
+| Old high ground | 10 | one huge block, rolls a quarter turn and stops. Few and very big | nearly none |
+| Old sea bed | 4 | one flat square-edged slab, each set a step lower than the last, back to the top after four | thin square chips |
+| River and desert beds | 3 | a red block tips; next step a sheet of sand pours off the wall; in turn | grit |
+| Rock not yet named by the planet | 4 | the folded range's, as Audio does | |
+| Wet soil | 4 | a thick lip of turned mud that slumps | gobs that splat flat; dark, **no dust** |
+| Dry soil | 4 | torn flaps of turf rolled over, soil showing | clods |
+| Sand | 4 | a smooth raised lip | nothing below 0.8 of speed 3,600, then soft slumps |
+| Ice | 4 | thin shards flicked up and lying | at the stop, cracks running ahead and **no heap** |
+| Paving | 4 | slabs tip and slap down flat | tarmac lumps |
+
+Colours are Art's ([rock-kinds.json](../../art/concepts/broken-ground/rock-kinds.json)); the slabs' bands are the same height-and-distance pattern as the cut wall, so they look torn from it.
+
+### The bow of dust
+
+A low wedge at the body's leading edge, **behind it in depth**, never in front:
+- Height at most 0.35 of a body height; its nose 1 body height ahead; longer with speed, gone when the body is slow (`u` under 0.15).
+- The ground's **shadow and mid** tones, never its light one: the fighters stay the brightest thing.
+- A few grit bits spray up and forward over it. None on mud or ice.
+- What it leaves behind is one thin line of haze along the far edge, gone as dust is today (70 to 145 ticks). It never covers the trench's floor, which is the thing to see.
+- Reduced mode: half the puffs, no grit.
+
+### The try that fails (the proud slide, [slide-performance.md](../animation/slide-performance.md))
+
+Keyed to speed, as Animation's beats are, so both play the same story on a short slide or a long one.
+
+| Animation's beat | What flies |
+|---|---|
+| Stands up into the slide, one hand out (2,500) | Two boot scrapes, straight and short, and a small fan of grit off each heel |
+| **A crest takes a heel; pitches over** | The crest **breaks off**: one wedge, half a body height, kicked forward and up behind the body, turning once. This is the one piece that says "that failed" |
+| Down on a hip and elbow (2,000) | A second small scoop and a flat puff |
+| Legs swung round, fingers clawing (1,400) | Four thin scratch lines from the fingers and a short furrow from the braced boot, with a small heap growing ahead of it. **The pieces get smaller from here**: the body is winning |
+| Upright, riding it out (250) | A last trickle of grit at the boots |
+
+The heavy slide's punched fist throws one burst of chips where it skips out; the reckless one's two dug heels throw two divots and a high thin fan as the body flips. Neither needs a new piece.
+
+### What lies there afterwards
+
+Part of the ground: nothing sinks, fades or is tidied away until the ground itself is changed again.
+- **Far edge:** the standing slabs at their steps, all leaning the way of the slide.
+- **Near edge:** flat plates only.
+- **Floor:** scrape lines; loose pieces few at the start, bigger and closer together toward the end.
+- **The stop:** a heap shoved against the blunt end, about half the trench's depth (Game Design), 8 to 12 pieces, biggest at the bottom; a short fan past it. It builds as the body arrives, on the tick of the last impact. The body lies against it, in front of it, never under it.
+- **The test is Game Design's:** cover either half and the way the body went still reads.
+
+At tier 3 (usual length 30 body heights of 75 units, longest 44) that is 7 to 11 steps: about 8 slabs, 8 plates, 25 loose pieces and a heap, well inside the ground's budget.
+
+### What it needs
+
+- **World:** the trench's path, width and depth **as the body goes**. The cut arrives late today (only once the body is well past); the slabs can't wait for it.
+- **Rendering:** the slabs that stay are its lying slabs, from this list.
+- **Audio:** agree the step formula and the 90 ms skip, or give a better one.
+- **Animation:** the beats' speeds per slide style, as data.
+- **Not settled:** a skid with no trench (short ones in a real fight) gets scrapes and dust only, no slabs.
+
 ## When the pieces fly and settle (for Audio)
 
 In ticks (60 a second) from the blow, computed from the parked data's own ranges; a big or middle piece "down" is at rest. Crater radius from docs/design/ground-that-breaks.md, at half power on soil. A tier-1 blow has no big pieces.
