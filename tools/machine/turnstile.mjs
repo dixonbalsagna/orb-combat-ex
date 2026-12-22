@@ -10,6 +10,8 @@
 // was the limit on 2026-12-22, and whoever looked at the right moment got in). One that has not looked at the line for 30 s is passed over, so it holds nobody.
 // Scratch clones carry older copies of this file, which check memory without the line. They believe memory.json for 5 s, so the first in line, while it waits for memory, keeps writing a figure under the
 // floor there, and they wait behind it (holdOlder; 2026-12-22). This file keeps its own reading in memory-real.json.
+// Nobody waits for ever behind gates: after the session named first, a job that has waited 20 minutes goes in order of arrival, whatever its class or its session's share (2026-12-22: with memory for only
+// a few jobs, normal and short ones sat 40 minutes). Only for tickets written by this rule (`rule`): an older copy orders the line without it, and two jobs must never each wait for the other.
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -22,6 +24,7 @@ export const CLASSES = ['gate', 'normal', 'short'];
 export const AGE_MS = 5 * 60 * 1000;
 export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
 export const HELD_UNDER_GB = 0.5;   // how far under the floor the figure shown to older copies is
+export const STARVE_MS = 20 * 60 * 1000, RULE = 2;   // waited this long: by arrival; RULE is written into a ticket by this version
 export const UNSEEN_MS = 30000, SEEN_EVERY_MS = 5000;   // a waiting job writes down that it is still looking; one that has stopped reserves nothing
 const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
 const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
@@ -39,7 +42,7 @@ export function freeCommitGB(dir, env = process.env, now = Date.now()) {
   if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
   if (env.ORB_FREE_COMMIT_FILE) return Number(readFileSync(env.ORB_FREE_COMMIT_FILE, 'utf8'));   // the self-test: a figure it can change while jobs wait
   if (process.platform !== 'win32') return null;
-  const file = join(dir, 'memory-real.json');
+  const file = join(dir, 'memory-real-2.json');
   let last = null;
   try { last = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
   if (last && now - last.at < MEMORY_AGE_MS) return last.gb;
@@ -56,11 +59,12 @@ export function memoryShort(running, free, floor, now, ahead = 0) {
   if (!floor || free === null || (!running.length && !ahead)) return false;
   return free - JOB_GB * (running.filter((t) => now - t.started < YOUNG_MS).length + ahead) < floor;
 }
+const OLDER_READS = ['memory.json', 'memory-real.json'];   // where each earlier version looks for the free memory
 /** Only the first in line calls this, while it waits for memory: see the note at the top. It goes stale by itself within 5 s of the last call. */
 function holdOlder(dir, free, floor) {
-  const file = join(dir, 'memory.json'), tmp = join(dir, `.${process.pid}.memory.tmp`);
+  const tmp = join(dir, `.${process.pid}.memory.tmp`);
   const gb = Math.max(0, Math.min(free, floor - HELD_UNDER_GB, floorOf({}) - HELD_UNDER_GB));
-  try { writeFileSync(tmp, JSON.stringify({ at: Date.now(), gb, held: true })); renameSync(tmp, file); } catch { /* written at the next look */ }
+  for (const name of OLDER_READS) try { writeFileSync(tmp, JSON.stringify({ at: Date.now(), gb, held: true })); renameSync(tmp, join(dir, name)); } catch { /* written at the next look */ }
 }
 /** How many jobs that are still looking stand before `pid` among those with a place (`admit`, first first). A ticket with no `seen` was written by the turnstile before this one, and counts. Pure. */
 export function aheadOf(tickets, admit, pid, now) {
@@ -95,7 +99,8 @@ export function plan(tickets, limit, now, first = null) {
   for (const t of running) held.set(t.session, (held.get(t.session) || 0) + 1);
   const share = Math.max(1, Math.ceil(limit / Math.max(1, new Set(tickets.map((t) => t.session)).size)));
   const rank = (t) => (t.class === 'gate' ? 0 : t.class === 'short' || now - t.arrived >= AGE_MS ? 1 : 2);
-  const key = (t) => [isFirst(first, t) ? 0 : 1, t.class === 'gate' ? 0 : 1, (held.get(t.session) || 0) >= share ? 1 : 0, rank(t), t.arrived, t.pid];
+  const starved = (t) => t.rule >= RULE && now - t.arrived >= STARVE_MS;
+  const key = (t) => [isFirst(first, t) ? 0 : 1, ...(starved(t) ? [0, 0, 0, 0] : [1, t.class === 'gate' ? 0 : 1, (held.get(t.session) || 0) >= share ? 1 : 0, rank(t)]), t.arrived, t.pid];
   const before = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
   const waiting = tickets.filter((t) => t.state !== 'running'), admit = [], line = [];
   while (waiting.length) {
@@ -145,7 +150,7 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
   let said = 0;
   try {
     mkdirSync(d, { recursive: true });
-    locked(d, () => writeTicket(d, { pid, class: CLASSES.includes(cls) ? cls : 'normal', session, label, arrived: Date.now(), state: 'waiting' }));
+    locked(d, () => writeTicket(d, { pid, class: CLASSES.includes(cls) ? cls : 'normal', session, label, arrived: Date.now(), state: 'waiting', rule: RULE }));
     for (;;) {
       if (!alive(pid)) { rmSync(ticketPath(d, pid), { force: true }); return false; }
       const got = locked(d, () => {

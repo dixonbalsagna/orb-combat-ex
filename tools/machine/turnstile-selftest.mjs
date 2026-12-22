@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, JOB_GB, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+import { AGE_MS, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -30,6 +30,18 @@ const queue = [T(1, 'a', 'gate', 1), T(2, 'sim-12', 'normal', 2)];
 check('a session named first goes ahead of a gate, by the start of its id', plan([run(9, 'z'), ...queue], 2, now, { session: 'sim' }).admit.join() === '2');
 check('...and others still run beside it', plan(queue, 2, now, { session: 'sim' }).admit.join() === '2,1');
 check('...unless it is named --only: then nobody else starts, free places or not', plan(queue, 4, now, { session: 'sim', only: true }).admit.join() === '2' && plan(queue, 4, now, { session: 'sim', only: true }).line.join() === '1');
+
+// ---- waiting counts (pure)
+{
+  const at = STARVE_MS + 100000, W = (pid, s, cls, waited, rule = RULE) => ({ ...T(pid, s, cls, at - waited), rule });
+  const goes = (list, first = null) => plan([run(90, 'z'), ...list], 2, at, first).admit.join();
+  for (const cls of ['normal', 'short']) check(`a ${cls} job that has waited 20 minutes goes before a newer gate`, goes([W(1, 'a', cls, STARVE_MS), W(2, 'b', 'gate', 1000)]) === '1');
+  check('...one minute short of that, the gate still goes', goes([W(1, 'a', 'normal', STARVE_MS - 60000), W(2, 'b', 'gate', 1000)]) === '2');
+  check('those that have waited go in order of arrival, whatever their class', plan([run(90, 'z'), W(1, 'a', 'short', STARVE_MS + 10), W(2, 'b', 'normal', STARVE_MS + 500), W(3, 'c', 'gate', 1000)], 4, at).admit.join() === '2,1,3');
+  check('...and are not held back by their session\'s share', plan([run(1, 'a'), run(2, 'a'), run(3, 'b'), W(4, 'a', 'normal', STARVE_MS), W(5, 'b', 'gate', 1000)], 4, at).admit.join() === '4');
+  check('the session named to go first is still before them', goes([W(1, 'a', 'normal', STARVE_MS + 5), W(2, 'named-1', 'short', 1000)], { session: 'named' }) === '2');
+  check('a ticket from an older turnstile is not moved up: its own job would not agree, and two could wait on each other', goes([W(1, 'a', 'normal', STARVE_MS + 5, 0), W(2, 'b', 'gate', 1000)]) === '2');
+}
 
 // ---- memory (pure)
 const R = (started) => ({ ...run(1, 'a'), started });
@@ -96,8 +108,17 @@ try {
       const first = await o.queue('s-first', 'gate');
       await until(() => existsSync(join(o.d, 'memory.json')));
       check('while the first in line waits for memory, the figure an older copy reads is under the floor', older().held === true && older().gb < 4 && Date.now() - older().at < 5000, JSON.stringify(older()));
+      const second = () => JSON.parse(readFileSync(join(o.d, 'memory-real.json'), 'utf8'));
+      check('...in the file the version before this one reads, too', second().held === true && second().gb < 4, JSON.stringify(second()));
       o.free(4.5); await until(() => first.in); await wait(2500);
       check('...and once it is in, that figure is left to go stale', Date.now() - older().at >= 2000, JSON.stringify(older()));
+
+      const w = scene('m-waited');
+      const fresh = await w.queue('s-gate', 'gate'), long = await w.queue('s-long', 'normal');
+      const file = join(w.d, `${long.h.pid}.json`), ticket = JSON.parse(readFileSync(file, 'utf8'));
+      writeFileSync(file, JSON.stringify({ ...ticket, arrived: Date.now() - STARVE_MS - 60000 }));
+      w.free(4.5); await until(() => long.in); await wait(2500);
+      check('a real waiting job written 21 minutes ago gets the next memory before a gate', long.in && !fresh.in && ticket.rule === RULE, `long ${long.in} gate ${fresh.in} rule ${ticket.rule}`);
 
       const b = scene('m-dies');
       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');

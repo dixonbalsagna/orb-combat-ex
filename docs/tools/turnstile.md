@@ -22,6 +22,8 @@ A waiting run prints one line with its place (again every 5 minutes). The wait d
 3. Then short before normal. A normal job that has waited 5 minutes counts as short.
 4. Then who came first.
 
+**Nobody waits for ever:** a job that has waited **20 minutes** goes ahead of all of the above except the session named to go first, those that have waited that long in order of arrival. A job queued by an older copy of the turnstile is not moved up.
+
 A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
 
 ## Memory: a free place is not enough
