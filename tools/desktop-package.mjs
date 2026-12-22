@@ -26,6 +26,7 @@ import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanRoutes } from './site-routes.mjs';
 import { packFiles } from './site-name-scan.mjs';
+import { textsProblems } from './webrtc.mjs';
 import { inProgram, inTree, loadSnippets, noticeProblems, noticeSection } from './third-party.mjs';
 
 const HERE = import.meta.dirname;
@@ -156,6 +157,9 @@ const PLATFORM_LABEL = { windows: 'Windows x86_64', linux: 'Linux x86_64', macos
 export const WEBRTC_NOTICE = "Online play: the WebRTC add-on. The files below are separate components under their own licenses. Nothing in this game's terms limits your rights in them.\n\n- webrtc-native 1.2.2: MIT License. Copyright (c) 2018 Godot Engine. Source: https://github.com/godotengine/webrtc-native/tree/1.2.2-stable\n- godot-cpp: MIT License. Copyright (c) 2017-present Godot Engine contributors. Source: https://github.com/godotengine/godot-cpp/tree/507ed9d840c01a3c5b2a39af8bb4000bfac30bf5\n- libdatachannel 0.24.6: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libdatachannel/tree/6b1e2e620f1e37f0eafeee702eaea0043cb305fd\n- libjuice 1.7.4: Mozilla Public License 2.0. Copyright Paul-Louis Ageneau and contributors. Source code: https://github.com/paullouisageneau/libjuice/tree/b89c792e3612faf2f12cf35bcc56857313a06be3\n- Mbed TLS 3.6.7: Apache License 2.0. Copyright The Mbed TLS Contributors. Source: https://github.com/Mbed-TLS/mbedtls/tree/068ff080b369adfac81509f9b57b2afabaf82dc5\n- libsrtp 2.8.0: BSD 3-Clause. Copyright (c) 2001-2017 Cisco Systems, Inc. Source: https://github.com/cisco/libsrtp/tree/24b3bf8f19b6f5ab4cd2bcceb4f4064efca86fd5\n- usrsctp: BSD 3-Clause. Copyright (c) 2015, Randall Stewart and Michael Tuexen. Source: https://github.com/paullouisageneau/usrsctp/tree/fec583d54493f879d2ae44a743423bf8a04371ab\n- plog: MIT License. Copyright (c) 2022 Sergey Podobry. Source: https://github.com/SergiusTheBest/plog/tree/94899e0b926ac1b0f4750bfbd495167b4a6ae9ef";
 export const WEBRTC_TEXTS = 'tools/webrtc-licenses.txt';
 export const WEBRTC_MARK = '==== The license texts of the online add-on ====';
+// Orb's own build with Play online (Legal RL-509; desktop-local-build --lan --online): the add-on's release library beside the program, and the line the build adds to the in-game licenses page.
+export const ADDON_DLL = 'libwebrtc_native.windows.template_release.x86_64.dll';
+export const LICENCE_POINTER = "Online play uses the WebRTC add-on. Its license texts are in NOTICES.txt, in the game's folder.";
 
 // Legal's RL-430 (a Mac) and RL-443 (Windows): docs/legal/friend-readme-words.md. The same find lines for both; only the replacements say which computer. Each find occurs once in its part.
 // where: who and may are the README sections of that key; permission is WHAT-YOU-MAY-DO.txt (its lines joined).
@@ -222,10 +226,14 @@ export function friendNotice(t, platform) {
   return { ...t, permission: permission.split('\n'), tester: [who, { ...t.tester[1], p: may }, { ...t.tester[2], p: leaves }], friend: { platform, privacy: [platform === 'macos' ? PW7M : platform === 'linux' ? PW7L : PW7, LOG_FILES] } };
 }
 
+/** The firewall lines of Orb's online build (RL-509 (3)): the alert, private networks only, and how to remove the permission. Legal's RL-443 words. */
+export const onlineRunLines = () => [FRIEND_WIN_LINES[2], FRIEND_WIN_LINES[3], FRIEND_WIN_LINES[5]];
+
 /** README.txt for a platform. `info` is build_info.json ({commit, date}). Pure. */
 export function readmeText(platform, notice, info, opts = {}) {
   if (!PLATFORMS.includes(platform)) throw new Error(`platform "${platform}" is not one of ${PLATFORMS.join(', ')}`);
   if (opts.net && (!opts.private || notice.tester)) throw new Error("only an owner-private package may say it connects to another PC: a testers' package may not pack the network (RL-339)");
+  if (opts.online && (!opts.net || platform !== 'windows')) throw new Error("only Orb's own Windows build that packs the network may carry the online words (RL-509)");
   const g = notice.gate;
   const lines = [
     `${notice.title || 'Orb Combat EX (working title)'}`,
@@ -242,10 +250,11 @@ export function readmeText(platform, notice, info, opts = {}) {
     '',
     ...(notice.tester ? notice.tester.slice(0, 2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     'PRIVACY',
-    ...(notice.friend ? notice.friend.privacy : [PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),
+    ...(notice.friend ? notice.friend.privacy : [opts.online ? PW7 : PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),   // PW-7 in place of PW-1, which would be untrue (RL-509 (4))
     '',
     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
     ...runLines(platform, notice.friend || null),
+    ...(opts.online ? onlineRunLines() : []),
     '',
     ...(notice.tester ? ['CREDITS AND LICENSES', notice.credits] : ['LICENSES', '  NOTICES.txt in this folder holds the license and copyright text of the Godot Engine this game runs on, the font it ships and the engine\'s other components.']),
     '',
@@ -681,8 +690,8 @@ const tail = (file, n) => { const b = readFileSync(file); return b.subarray(Math
 // the program and the text files and nothing else; a Mac package is the app folder and the text files. The permission page (RL-265) belongs to the testers' package only.
 export const TEXT_FILES = ['README.txt', 'NOTICES.txt', 'build_info.json'];
 /** The files a package folder of this platform may hold at its top (the Mac's app folder is checked below). `testers` false or undefined: no permission page; true: the page. Pure. */
-export function manifestOf(platform, testers) {
-  return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]])];
+export function manifestOf(platform, testers, online = false) {
+  return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]]), ...(online && platform === 'windows' ? [ADDON_DLL] : [])];
 }
 /** What each kind of extra file does, in the words a refusal carries. Pure. */
 function extraWhy(rel, expectedPck) {
@@ -695,7 +704,7 @@ function extraWhy(rel, expectedPck) {
 /** The files of a package folder (`files`: paths with forward slashes, below the folder) that the manifest does not hold, each with why. Empty when the folder holds exactly what it should. A Mac app's own parts
  *  (Info.plist, the executable, its pack, the signature, the icons) are the app's manifest; inside the app only a script, an override.cfg, a program or another pack is refused. Pure. */
 export function extraFileProblems(platform, files, o = {}) {
-  const ok = new Set(manifestOf(platform, o.testers === true || o.testers === undefined));
+  const ok = new Set(manifestOf(platform, o.testers === true || o.testers === undefined, o.online === true));
   if (o.testers === false) ok.delete(PERMISSION_FILE);
   const app = `${NAMES.macos}/Contents/`, appOk = ['Info.plist', 'PkgInfo', 'MacOS/Orb Combat EX', 'Resources/Orb Combat EX.pck'];
   const out = [];
@@ -719,7 +728,11 @@ export function verifyDir(platform, dir, o = {}) {
   if (!existsSync(dir)) return [`${dir} does not exist`];
   const files = walk(dir);
   const has = (f) => files.includes(f);
-  out.push(...extraFileProblems(platform, files, { testers: o.testers }));   // an added override.cfg, script or pack is refused (RL-320 (1))
+  out.push(...extraFileProblems(platform, files, { testers: o.testers, online: o.online }));   // an added override.cfg, script or pack is refused (RL-320 (1))
+  if (o.online) {
+    if (platform !== 'windows' || !o.private || o.testers || o.friend) out.push("only Orb's own Windows package may be checked as an online build (RL-509)");
+    if (!has(ADDON_DLL)) out.push(`${ADDON_DLL} is not beside the program: the online add-on did not go in`);
+  }
   for (const f of ['README.txt', 'NOTICES.txt', 'build_info.json']) if (!has(f)) out.push(`${f} is missing from the package`);
   let info = null;
   if (has('build_info.json')) {
@@ -760,6 +773,10 @@ export function verifyDir(platform, dir, o = {}) {
     if (notice.friend) {
       if (!r.includes(`PRIVACY${NL}${notice.friend.privacy.join(NL)}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry the online copy's PRIVACY section (the online block, then the log files) word for word after HOW THIS GAME WAS MADE (RL-425)");
       if (r.includes(PRIVACY) || r.includes(PW4) || r.includes(PW5)) out.push('README.txt still holds a line that is untrue in an online copy (the desktop, report or download-service block: RL-425)');
+    } else if (o.online) {
+      if (!r.includes(`PRIVACY${NL}${PW7}${NL}${LOG_FILES}${NL}${NETWORK}${NL}`)) out.push("README.txt does not carry the online build's PRIVACY section (PW-7, the log files, the network paragraph) word for word (RL-509 (4))");
+      if (r.includes(PRIVACY)) out.push('README.txt still holds the desktop line PW-1, which is untrue in a build that plays online (RL-509 (4))');
+      if (!onlineRunLines().every((l) => r.includes(l))) out.push("README.txt does not carry the firewall lines: private networks only, and how to remove the permission (RL-509 (3))");
     } else {
       if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}`) || r.indexOf(`PRIVACY${NL}`) < r.indexOf('HOW THIS GAME WAS MADE')) out.push("README.txt does not carry Legal's PRIVACY section word for word after HOW THIS GAME WAS MADE (RL-204)");
       if (!r.includes(`PRIVACY${NL}${PRIVACY}${NL}${LOG_FILES}${NL}`)) out.push("README.txt does not carry Legal's log-files paragraph word for word as the PRIVACY section's second paragraph (RL-342)");
@@ -777,7 +794,12 @@ export function verifyDir(platform, dir, o = {}) {
     if (!/Godot Engine/.test(n) || !/MIT License/.test(n) || !/Juan Linietsky/.test(n)) out.push('NOTICES.txt does not carry the Godot Engine licence and copyright');
     if (!/SIL Open Font License/.test(n)) out.push('NOTICES.txt does not carry the Open Sans licence');
     // the assurance words are scanned in the text we wrote around the licences; the licence texts themselves are other people's and stay as published (the MPL says "compliant" once)
-    let own = o.friend ? n.split(WEBRTC_MARK)[0] : n;   // the add-on's licence texts are other people's, as published
+    let own = o.friend || o.online ? n.split(WEBRTC_MARK)[0] : n;   // the add-on's licence texts are other people's, as published
+    if (o.online) {
+      const textsFile = join(HERE, 'webrtc-licenses.txt'), texts = existsSync(textsFile) ? readFileSync(textsFile, 'utf8').split('\r').join('') : '';
+      if (!n.includes(WEBRTC_NOTICE)) out.push("NOTICES.txt does not carry the online add-on's block word for word (RL-509 (2))");
+      if (!texts || !n.includes(`${WEBRTC_MARK}\n\n${texts}`) || textsProblems(texts).length) out.push("NOTICES.txt does not carry the online add-on's full license texts, word for word (RL-509 (2))");
+    }
     if (o.friend && !n.includes(WEBRTC_NOTICE)) out.push("NOTICES.txt does not carry the online add-on's block word for word (RL-428)");
     try {
       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
@@ -832,6 +854,8 @@ export function verifyDir(platform, dir, o = {}) {
     if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
     if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
     for (const sw of NET_SWITCHES) if (!b.includes('res://net/') && new RegExp(`"${sw}"\\s*:\\s*true`).test(b)) out.push(`the package carries features.${sw} true and no network code: play over a network is off in every package without net/ (RL-374, RL-508)`);
+    if (o.online && !b.includes(LICENCE_POINTER)) out.push("the in-game licenses page does not point to NOTICES.txt (RL-509 (2))");
+    if (!has(ADDON_DLL) && /"online_play"\s*:\s*true/.test(b)) out.push('the package carries features.online_play true and no online add-on: it is on only where the add-on and the network code are both packed (RL-509 (5))');
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
   }
@@ -839,6 +863,8 @@ export function verifyDir(platform, dir, o = {}) {
   if (lockHolder) {
     let paths = null;
     try { paths = packPaths(readFileSync(lockHolder)); } catch (e) { out.push(`the package's pack list could not be read (${e.message}), so nothing proves that no file under ${NEVER_PACKED.join('/, ')}/ is in it`); }
+    const addOn = (paths || []).filter((p) => /^(res:\/\/)?addons\/webrtc_native\//i.test(p));
+    if (!o.online && addOn.length) out.push(`the package holds ${addOn[0]}: the online add-on goes only into Orb's own online build (RL-509 (1))`);
     for (const d of paths ? NEVER_PACKED : []) {
       const rx = new RegExp(`^(res://)?${d}/`, 'i'), held = paths.filter((p) => rx.test(p));
       if (held.length) out.push(`the package holds ${held.length} file${held.length === 1 ? '' : 's'} under ${d}/ (${held[0]}): those records never ship, and export_presets.cfg excludes ${d}/* in every preset`);
@@ -891,17 +917,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const lic = JSON.parse(readFileSync(join(HERE, 'site-licences.json'), 'utf8'));
       const testers = args.includes('--testers');
       if (args.includes('--friend') && !testers) throw new Error("--friend is a testers' package: give --testers too");
+      const online = args.includes('--online');
+      if (online && (testers || !args.includes('--private') || !args.includes('--net'))) throw new Error("--online is Orb's own build that packs the network: give --private and --net, never --testers (RL-509)");
       if (testers && (args.includes('--private') || opt('--notice'))) throw new Error('--testers takes no --private and no --notice: an outside-testers package carries the testers\' own words');
       // both refusals come before any file is written: a draft notice, then a report channel that is missing or still the placeholder
       const words = testers ? fillChannel(activeNotice(HERE, TESTER_NOTICE), readChannel(opt('--channel-file') ? resolve(opt('--channel-file')) : undefined)) : activeNotice(HERE, opt('--notice') || null);
       mkdirSync(out, { recursive: true });
       const said = args.includes('--friend') ? friendNotice(words, platform) : words;
-      writeFileSync(join(out, 'README.txt'), readmeText(platform, said, info, { private: args.includes('--private'), net: args.includes('--net') }));
+      writeFileSync(join(out, 'README.txt'), readmeText(platform, said, info, { private: args.includes('--private'), net: args.includes('--net'), online }));
       // other people's code that the tree being packaged holds (the tree is the one build_info.json was written in)
       const root = existsSync(join(dirname(infoFile), 'render')) ? dirname(infoFile) : REPO;
       const found = inTree(root);
       const held = loadSnippets().filter((r) => found.get(r.id).length);
-      const textsFile = join(root, WEBRTC_TEXTS), addOn = args.includes('--friend') ? [WEBRTC_NOTICE, ...(existsSync(textsFile) ? [`${WEBRTC_MARK}\n\n${readFileSync(textsFile, 'utf8').split('\r').join('')}`] : [])] : [];
+      const textsFile = join(root, WEBRTC_TEXTS), addOn = args.includes('--friend') || online ? [WEBRTC_NOTICE, ...(existsSync(textsFile) ? [`${WEBRTC_MARK}\n\n${readFileSync(textsFile, 'utf8').split('\r').join('')}`] : [])] : [];
+      if (online && addOn.length !== 2) throw new Error(`the tree has no ${WEBRTC_TEXTS}: the online add-on does not travel without its license texts (RL-509 (2))`);
       writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, [noticeSection(held), ...addOn].filter(Boolean).join('\n\n')));
       if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(said));
       writeFileSync(join(out, 'build_info.json'), JSON.stringify(info) + '\n');
@@ -939,7 +968,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       console.log(lockReduceFlashing(root) ? `lock_reduce_flashing set true in ${root}/ui/data/features.json` : 'lock_reduce_flashing was already true');
     } else if (cmd === 'verify') {
       if (!PLATFORMS.includes(platform) || !opt('--dir')) usage();
-      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, friend: args.includes('--friend'), locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
+      const problems = verifyDir(platform, resolve(opt('--dir')), { commit: opt('--commit'), notice: opt('--notice') || null, private: args.includes('--private'), testers: args.includes('--testers') ? true : args.includes('--no-testers') ? false : undefined, online: args.includes('--online'), friend: args.includes('--friend'), locked: args.includes('--locked') ? true : args.includes('--unlocked') ? false : undefined });
       if (problems.length) { for (const p of problems) console.error(`desktop package FAILED (${platform}): ${p}`); process.exit(1); }
       console.log(`desktop package ok (${platform}): the files, the executable's magic bytes, the embedded pck, build_info.json, README.txt and NOTICES.txt hold.${platform === 'linux' ? '' : ` This was read, not run: a ${platform === 'windows' ? 'Windows' : 'macOS'} build cannot be started on this machine.`}`);
     } else usage();

@@ -52,7 +52,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { WEBRTC_TEXTS, besideProblems, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+import { ADDON_DLL, LICENCE_POINTER, WEBRTC_TEXTS, besideProblems, codeOfLine, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -176,6 +176,45 @@ export function lanArg(args, audience, platform, env = {}) {
   if (platform !== 'windows') problems.push('--lan builds for Windows only (the note and the firewall remover are Windows\' own): leave --platform out, or --platform windows');
   if (args.some((x, i) => x === '--feature' && /^lan_play=/.test(args[i + 1] || ''))) problems.push('--lan sets lan_play itself: do not name it with --feature');
   return { lan: true, problems };
+}
+
+/** The --online argument (Legal RL-509: Play online in Orb's own copy): { online, zip, problems }. It rides on --lan, so it is refused for every other audience, in CI and on other platforms.
+ *  The add-on's zip is read from a file the person names: this choice never downloads it. Pure. */
+export function onlineArg(args, lan) {
+  if (args.some((x) => x.startsWith('--online='))) return { online: false, zip: null, problems: ['--online takes no value'] };
+  if (!args.includes('--online')) return { online: false, zip: null, problems: [] };
+  const at = args.indexOf('--webrtc-zip'), zip = at >= 0 && args[at + 1] && !args[at + 1].startsWith('--') ? args[at + 1] : null;
+  const problems = [];
+  if (!lan) problems.push("--online goes with --lan: only Orb's own LAN build may pack the online add-on (Legal RL-509)");
+  if (!zip) problems.push("--online needs --webrtc-zip <file>: the add-on's pinned zip, already on this PC (this choice never downloads it)");
+  return { online: true, zip, problems };
+}
+
+/** ui/notices/third_party.json's text with the line that points at NOTICES.txt added to the page's own text (the scratch copy only). Pure. */
+export function licencePointer(text) {
+  const doc = JSON.parse(text);
+  if (typeof doc.text !== 'string') throw new Error('ui/notices/third_party.json has no "text": the licenses page would not show the line');
+  // the page shows title and text only when there is text: with none of its own, the block is ours; with some, the line follows under its own heading
+  if (!doc.text) { doc.title = 'Online play'; doc.text = LICENCE_POINTER; } else if (!doc.text.includes(LICENCE_POINTER)) doc.text = `${doc.text}\n\nOnline play\n${LICENCE_POINTER}`;
+  return JSON.stringify(doc, null, 2) + '\n';
+}
+
+/** What in the packed sources would break RL-509 (3), and this script can see: a server other than Cloudflare's STUN, any relay (turn:), or UPnP. `files` maps a path to its text. Pure. */
+export function onlineSourceProblems(files) {
+  const out = [];
+  let stun = 0;
+  for (const [rel, text] of Object.entries(files)) {
+    String(text).split('\n').forEach((line, i) => {
+      const code = rel.endsWith('.gd') ? codeOfLine(line) : line;
+      for (const m of code.matchAll(/["'](stuns?|turns?):([^"']*)["']/gi)) {
+        if (m[1].toLowerCase() === 'stun' && /^stun\.cloudflare\.com(:\d+)?$/i.test(m[2])) stun++;
+        else out.push(`${rel}:${i + 1} names ${m[1]}:${m[2]}: only stun.cloudflare.com may be asked, and no relay (RL-509 (3))`);
+      }
+      if (/\bUPNP\b/.test(code)) out.push(`${rel}:${i + 1} uses UPNP: no router is changed (RL-509 (3))`);
+    });
+  }
+  if (!stun) out.push("no stun.cloudflare.com address was found in the packed sources: the check read the wrong files");
+  return out;
 }
 
 /** features.json's text with lan_play true: added when the switch is absent (main does not hold it), flipped when false. { text, did }. Pure. */
@@ -303,11 +342,25 @@ export function friendRefusals(listText, platforms, licenceTexts) {
 }
 
 const sha256 = (f) => createHash('sha256').update(readFileSync(f)).digest('hex');
+/** The scripts and data a package could hold, by path: every .gd and .json under the game's own folders, no tools folder. */
+function packedSources(tree) {
+  const out = {};
+  const walk = (rel) => {
+    for (const e of readdirSync(join(tree, rel), { withFileTypes: true })) {
+      const at = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) { if (e.name !== 'tools') walk(at); } else if (/\.(gd|json)$/.test(e.name)) out[at] = readFileSync(join(tree, at), 'utf8');
+    }
+  };
+  for (const d of ['net', 'ui', 'sim', 'render', 'data', 'audio']) if (existsSync(join(tree, d))) walk(d);
+  return out;
+}
 const ps = (script) => spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8' });
 
 async function main() {
   const a = process.argv.slice(2);
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
+  const online = onlineArg(a, a.includes('--lan'));
+  if (online.problems.length) { console.error(`desktop-local-build: ${online.problems.join('; ')}`); process.exit(2); }
   const platforms = platformsOf(opt('--platform', a.includes('--lan') ? 'windows' : opt('--audience') === 'friend' ? 'windows' : 'both'), opt('--audience'));
   if (!platforms) { console.error('desktop-local-build: --platform is windows, linux, both or macos (and, for --audience friend, all)'); process.exit(2); }
   const audience = opt('--audience', 'owner');
@@ -443,6 +496,17 @@ async function main() {
       } catch (e) { step('LAN: the switches and the preset are set (scratch copy only)', false, e.message); }
       rec.push('NOT EXACTLY MAIN (LAN): the horde switch on, the planet dials on, lan_play on, net/ packed (not net/tools/); READ-ME-FIRST.txt and the firewall remover beside the game');
     }
+    // Play online (RL-509): the add-on unpacked from the named zip (size and sha256 checked), the licenses page's line, and the sources read for what a script can see
+    if (online.online) {
+      try {
+        const written = await addonInto(tree, { targets: ['windows'], zip: resolve(online.zip) });
+        step(`ONLINE: the add-on is read from the named zip, its size and sha256 checked, and unpacked with its licenses (scratch copy only; nothing downloaded): ${written.length} files`, true);
+      } catch (e) { step('ONLINE: the add-on is read from the named zip and checked', false, e.message); }
+      try { const f = join(tree, 'ui', 'notices', 'third_party.json'); writeFileSync(f, licencePointer(readFileSync(f, 'utf8'))); step('ONLINE: the in-game licenses page points to NOTICES.txt (scratch copy only)', true); }
+      catch (e) { step('ONLINE: the in-game licenses page points to NOTICES.txt', false, e.message); }
+      { const problems = onlineSourceProblems(packedSources(tree)); step('ONLINE: the packed sources ask only stun.cloudflare.com, name no relay and use no UPnP (RL-509 (3))', problems.length === 0, problems.join('; ').slice(0, 300)); }
+      rec.push('NOT EXACTLY MAIN (Online): the WebRTC add-on packed and Play online in the menu (Legal RL-509: Orb and Orb 2 only, never a release or a link)');
+    }
     x = await node([join(tree, 'tools', 'write-build-info.mjs'), '--commit', sha, '--date', date]); step('build_info.json written', x.code === 0, x.out.trim());
     const info = JSON.parse(readFileSync(join(tree, 'build_info.json'), 'utf8'));
     if (switched) { if (trialWanted !== null) info.trial = trialChosen.map((r) => r.id); info.features = Object.fromEntries(changed.map((f) => [f.name, f.on])); writeFileSync(join(tree, 'build_info.json'), JSON.stringify(info) + '\n'); step('build_info.json names the switches changed', true, JSON.stringify({ features: info.features, trial: info.trial })); }
@@ -502,7 +566,7 @@ async function main() {
       }
 
       const notice = testers ? [] : ['--notice', OWNER_NOTICE, '--private'];
-      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
+      x = await node([pkgTool, 'text', '--platform', platform, '--out', pkg, '--build-info', join(tree, 'build_info.json'), ...(testers ? ['--testers', ...(friend ? ['--friend'] : []), '--channel-file', channelFile] : notice), ...(lan ? ['--net'] : []), ...(online.online ? ['--online'] : [])]); step(`${platform}: README.txt, NOTICES.txt and build_info.json (${testers ? "the testers' words" : 'owner notice, ORB-PRIVATE line'}${lan ? ', the network paragraph' : ''})`, x.code === 0, x.out.trim().split(/\r?\n/).pop());
       if (lan) {
         for (const f of kit.files) writeFileSync(join(pkg, f.name), f.bytes);
         step(`LAN: ${LAN_KIT.join(', ')} placed beside the game (Netcode's files, byte for byte; the note passed by Legal, RL-382)`, kit.files.length === LAN_KIT.length);
@@ -542,6 +606,15 @@ async function main() {
         try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
       }
       if (!mac) cpSync(bin, join(pkg, program));
+      if (online.online) {
+        const out1 = readdirSync(exp).filter((f) => f.toLowerCase().endsWith('.dll'));
+        step("ONLINE: the export put the add-on's library beside the program, and no other", out1.join() === ADDON_DLL, out1.join(', ') || 'no library');
+        if (out1.includes(ADDON_DLL)) cpSync(join(exp, ADDON_DLL), join(pkg, ADDON_DLL));
+        const same = existsSync(join(pkg, ADDON_DLL)) && sha256(join(pkg, ADDON_DLL)) === sha256(join(tree, 'addons', 'webrtc_native', 'lib', ADDON_DLL));
+        step("ONLINE: that library is the pinned zip's, byte for byte", same);
+        const on = packedValue(readFileSync(bin), 'online_play');
+        step(`ONLINE: read from the built program: online_play is ${on === null ? 'absent' : on} (the link is already loaded by lan_play; the add-on makes Online show)`, on !== true);
+      }
       mkdirSync(out, { recursive: true });
       const archive = join(out, n.archive);
       rmSync(archive, { force: true });
@@ -563,7 +636,7 @@ async function main() {
         step(`${platform}: unpacked somewhere new with the system tar, the way a player does`, tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
       }
       { const beside = besideProblems(chk, n.folder); step(`${platform}: the archive holds the one folder and nothing beside it (RL-320)`, beside.length === 0, beside.join('; ').slice(0, 300)); }
-      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...notice]);
+      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...(online.online ? ['--online'] : []), ...notice]);
       if (!lan) step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
       else { const wrong = lanVerifyProblems(x.out); step(`${platform}: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else`, x.code !== 0 && wrong.length === 0, wrong.join(' | ').slice(0, 400)); }
 
