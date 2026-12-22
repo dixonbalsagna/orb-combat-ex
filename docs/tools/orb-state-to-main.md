@@ -12,7 +12,7 @@ For the EP, for the alpha checkpoint. Read only: nothing was changed. Facts from
 
 Outside the 51:
 - `--lan` also turns on three switches that are off on main: the horde (`fight/horde.json` enabled, which every `pile_*` row needs in order to do anything), the planet dials (`biomes/dials.json` enabled) and play over a network (`ui/data/features.json` lan_play, absent on main, which is off). With them, Orb's state is 54 switches ahead of main.
-- `walls` and `meet` are parked rows, not yet in the list; no condition for main is written for either.
+- `meet` and `walls` are parked rows, not yet in the list. The next copy takes `meet` with walls **off** (below); no condition for main is written for either.
 
 Read with care:
 - About half the **written** conditions rest on the friends'-build pages of 9 and 13 December. They are recommendations ("keep", "guessed keep") with no recorded answer from Orb, and their idea that a keep turns a switch on in main has been overtaken: the friend's copy now carries rows while main keeps them off (Legal RL-427).
@@ -29,12 +29,22 @@ Read with care:
 | Row | Why it is not in the copy |
 | :--- | :--- |
 | `heap_records` | built **off** in `790c2477` (the record reads it back as false). A ground-memo desync with heaps was fixed after that commit (`f25f84dee`). It goes to main only after a copy carries it |
-| `walls`, `meet` | not rows yet: parked (`docs/tools/pending/walls-row`, `meet-row`), waiting for Simulation's gate |
+| `meet` | parked (`docs/tools/pending/meet-row`): goes in the next copy, with Simulation's park for meeting without walls |
+| `walls` | parked (`docs/tools/pending/walls-row`): **not in the next copy, so the row does not land**: CI's Orb's-state job turns every row on, and would then test walls on while the copy has them off |
+
+### The next copy, as it would be built tonight
+
+**52 rows:** the 51 on main, plus `meet`. Against `790c2477` that adds `meet` and `heap_records` (its desync is fixed on main, `f25f84dee`). Walls stay off (`data/combat/depth.json`, not a row). `--lan` adds the horde, the planet dials and network play; `dev_keys` as before.
+
+With `meet-row` applied and no `walls-row` (a scratch copy of main): the row check passes (52), Orb's state sets and reads back 59 keys of 55 rows with walls off, and the data job passes 46 of 46. So the CI job and a `--trial all` build accept the pairing. Not run: any Godot check of the game with that pairing.
+
+Controls' three rows (`partner_camera`, `target_clicks`, `dpad_taunts`) make it 55 if they land first.
 
 ### Carried, but cannot go to main as they stand
 
 | Row | What has to happen first, or in the same landing |
 | :--- | :--- |
+| **`fight/horde.json` `enabled`** (not a row; every `pile_*` row needs it) | **A network match must follow the host's chosen mode.** Today no network screen picks one: `render/core/main.gd` takes it from this key, so turning it on makes **every network match Pile-On**. **Netcode and UI** (the line is in Rendering's file). Until then it stays off in main |
 | `plain_fight` | the golden tool (`sim/core/tools/parity.gd`) must know the switch |
 | `crater_cut_only` | it moves 6 of 90 golden rows, and its tilted floor still wants a yes |
 | `music` | the AI disclosure must be on wherever music plays; Legal or Tools to confirm the program's words cover it |
@@ -42,7 +52,7 @@ Read with care:
 
 ### Carried, with no effect until Pile-On is chosen
 
-Every `pile_*` row (and the others that only write `fight/horde.json`). Not blocked: they do nothing in a one-on-one. **But Pile-On cannot be chosen at all unless `fight/horde.json` `enabled` is on**, which is not a row (`--lan` turns it on). Turning it on in main leaves the menu's one-on-one as it is (the menu names the mode: `render/core/main.gd`), and changes two defaults: **network play becomes Pile-On** (no network screen picks a mode yet), and any match started without naming the mode (tools, checks, replays) is a Pile-On.
+Every `pile_*` row (and the others that only write `fight/horde.json`). The rows are not blocked: they do nothing in a one-on-one. **But Pile-On cannot be chosen at all unless `fight/horde.json` `enabled` is on**, which is not a row (`--lan` turns it on) and is **blocked, above**. Turning it on leaves the menu's one-on-one as it is (the menu names the mode: `render/core/main.gd`); it also makes any match started without naming the mode (tools, checks, replays) a Pile-On, which `tools/lint-horde-default.mjs` watches for in new scripts.
 
 **What CI says with all 50 on:** the data job passes (46 of 46, run on a scratch branch). The Godot jobs need a runner; that result is added here.
 

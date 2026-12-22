@@ -115,6 +115,7 @@ function run() {
   const levels = arg('levels', LEVELS.join(',')).split(',').filter(l => LEVELS.includes(l)), places = arg('places', PLACES.join(',')).split(',').filter(p => PLACES.includes(p));
   const { runEnv, engineFromEnv } = require('./lib/userdata');
   const godot = engineFromEnv() || path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Godot', '4.7.2', 'Godot_v4.7.2-stable_win64_console.exe');
+  require('../tools/machine/turnstile.mjs').holdPlace();   // one place in the turnstile for this runner (tools/machine/turnstile.mjs)
   fs.mkdirSync(out, { recursive: true });
   try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch (e) { /* stays as it is */ }
   const stopFile = path.join(out, 'STOP');

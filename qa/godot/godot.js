@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { runEnv, engineFromEnv } = require('../lib/userdata');
+const { holdPlace } = require('../../tools/machine/turnstile.mjs');
 
 // QA_GODOT_ROOT points the runner at another checkout of the project (for example a git archive of an earlier commit) to compare sims.
 const ROOT = process.env.QA_GODOT_ROOT ? path.resolve(process.env.QA_GODOT_ROOT) : path.join(__dirname, '..', '..');
@@ -21,6 +22,7 @@ function findGodot() {
       for (const f of fs.readdirSync(path.join(base, d))) if (/console\.exe$/.test(f) && !/mono/i.test(f)) cands.push(path.join(base, d, f));
     }
   }
+  holdPlace();   // one place in the turnstile for this runner (tools/machine/turnstile.mjs)
   for (const c of cands) {
     const r = spawnSync(c, ['--version'], { encoding: 'utf8', env: runEnv() });
     if (!r.error && r.status === 0 && /^4\./.test((r.stdout || '').trim())) return { exe: c, version: r.stdout.trim() };

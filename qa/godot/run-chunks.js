@@ -6,6 +6,7 @@
 const { spawn } = require('child_process');
 const fs = require('fs'), os = require('os'), path = require('path');
 const { runEnv, engineFromEnv } = require('../lib/userdata');
+const { holdPlace } = require('../../tools/machine/turnstile.mjs');
 const arg = (k, d) => { const a = process.argv.slice(2).find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const dd = process.argv.indexOf('--');
 const extra = dd >= 0 ? process.argv.slice(dd + 1) : [];
@@ -13,6 +14,7 @@ const root = path.resolve(arg('root', '.')), script = arg('script', ''), total =
 const GODOT = engineFromEnv() || path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Godot', '4.7.2', 'Godot_v4.7.2-stable_win64_console.exe');
 const per = Math.floor(total / chunks), rem = total % chunks;
 let off = 0; const kids = []; let left = chunks;
+holdPlace();   // one place in the turnstile for this runner (tools/machine/turnstile.mjs)
 for (let k = 0; k < chunks; k++) {
   const n = per + (k < rem ? 1 : 0), seed = base + off; off += n;
   const o = fs.createWriteStream(`${out}_${k}.out`);

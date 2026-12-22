@@ -8,7 +8,7 @@
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -109,6 +109,15 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
       sleep(POLL_MS);
     }
   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
+}
+
+/** One place for this whole process, taken before its first engine run, for a tool that starts the engine without tools/godot-run.sh. The place is its own until it ends. As the launcher does: not on CI, not
+ *  with ORB_TURNSTILE=0, and not when a parent already holds a place; a child that asks then does not queue behind its own parent. Returns true when it took one now. */
+export function holdPlace(o = {}, env = process.env) {
+  if (env.CI || env.GITHUB_ACTIONS || env.ORB_TURNSTILE === '0' || env.ORB_TURNSTILE_HELD) return false;
+  const got = takePlaceSync({ label: basename(process.argv[1] || 'a tool'), session: env.ORB_SESSION || env.CLAUDE_CODE_SESSION_ID || 'shell', ...o });
+  env.ORB_TURNSTILE_HELD = '1';
+  return got;
 }
 
 export function statusLines(tickets, limit, now, first = null) {

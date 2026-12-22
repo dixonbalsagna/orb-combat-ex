@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { userdataEnv } from '../lib/userdata.mjs';
+import { holdPlace } from '../machine/turnstile.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -80,6 +81,7 @@ async function main() {
   let code = 0;
   try {
     mkdirSync(outDir, { recursive: true });
+    holdPlace();   // the turnstile (tools/machine/turnstile.mjs)
     for (const mode of modes) {
       const r = await runOne({ godot, path, mode, cap: opt(argv, '--cap', null), limitS: Number(opt(argv, '--limit', 240)), scratch });
       const read = readResult(r.doc, mode);

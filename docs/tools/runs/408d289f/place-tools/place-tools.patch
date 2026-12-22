@@ -1,0 +1,115 @@
+diff --git a/docs/tools/godot-launcher.md b/docs/tools/godot-launcher.md
+index 33c516575..354b691c4 100644
+--- a/docs/tools/godot-launcher.md
++++ b/docs/tools/godot-launcher.md
+@@ -50,7 +50,7 @@ The guard above covers a `--script` run only when it goes through `tools/godot-r
+ | **CI steps** that run `node tools/gate.mjs -- "$GODOT" ... --script` (about 190 gate lines in `ci.yml`), and `node tools/world-checks.mjs --run` (plain `godot` or `$GODOT`, through gate.mjs) | yes | none of their own: the job's `timeout-minutes` (15 to 60) ends a hang | **No code change:** in the job's environment set `ORB_GODOT_EXE` to the real engine and `GODOT` to the launcher's path (what `docs/ep/gate/run-gate.sh` does with `G`). Every tool that spawns `$GODOT` then gets the guard and the moved data folder. Linux runners only (a node `spawn` of a `.sh` fails on Windows); the file is mode 755. **Not tried in CI:** try it on a branch first, as exit codes 3 and 124 are new to those steps. The alternative with no environment change is a `--time-limit` and a first-error stop in `tools/gate.mjs` itself, which already reads every line and counts the same patterns |
+ | **QA's runners**: `qa/godot/godot.js` (records, through `guard()`), `feel.js`, `inframe.js`, `masher.js`, `qa/timing-edge.js` (all through `guard()`), and `pending-tests.js` (`spawnSync`) | yes | `guard()`: `QA_PROC_MS`, 100 minutes, by PID; `pending-tests.js`: 5 minutes; and the scripts' own `--capsec`, `--wall`, `--budget` | In each, one line: `spawn(g.exe, args, { env: runEnv() })` becomes a spawn of `bash`, `[launcher, ...args]`. QA keeps `runEnv()` (the launcher moves the same folders), so only the spawn line changes. One helper does it for all: `launcherCommand(args)` in `qa/lib/userdata.js`, returning the bash path and the argument list. `qa/` is QA's: a grant |
+ | `qa/godot/run-chunks.js` | yes | **none** (no `guard()`) | The same one line. This one has no limit at all today, so it gains the most |
+-| Tools with a limit but no log watch: `tools/clips/trial-web.mjs` (25 min), `tools/preview/bisect.mjs` (40 min by default), `tools/smoke/mode-smoke.mjs` (`limitS`), `docs/perf/tools/stage-run.mjs` (1500 s), `docs/perf/tools/swing-bench/gdrun.mjs` | yes | as listed | The same helper, as `launcherCommand(args)` in `tools/lib/userdata.mjs` (mine); each tool's spawn line changes. Their kill by PID (`taskkill /PID <pid> /T`) still reaches the engine, because it takes the tree |
++| Tools with a limit but no log watch: `tools/clips/trial-web.mjs` (25 min), `tools/preview/bisect.mjs` (40 min by default), `tools/smoke/mode-smoke.mjs` (`limitS`) (these three take a turnstile place), `docs/perf/tools/stage-run.mjs` (1500 s), `docs/perf/tools/swing-bench/gdrun.mjs` | yes | as listed | The same helper, as `launcherCommand(args)` in `tools/lib/userdata.mjs` (mine); each tool's spawn line changes. Their kill by PID (`taskkill /PID <pid> /T`) still reaches the engine, because it takes the tree |
+ | `tools/feel/lib.mjs` | yes | 15 minutes, **and** a stop at the first `SCRIPT ERROR`, `Parse Error:` or `Failed to load script` line | Nothing to gain: it already does what the guard does. Leave it |
+ | Exports, imports and built programs from node: `tools/desktop-local-build.mjs`, `qa/smoke/modes.mjs`, `qa/soak/soak.mjs`, `qa/soak/real-memory.mjs`, `tools/crash/crash-check.mjs`, `tools/restart/restart-program-check.mjs` (its one `--script` call has its own `limitMs`) | no (a program or an import) | each has one (10 minutes, a set number of seconds, or by PID) | Nothing to gain from the guard: it only watches `--script` runs. Their data folders are already moved by `userdataEnv(dir)` |
+ | `tools/godot-export-check.mjs` | no (an export) | 10 minutes | Already goes through the launcher |
+diff --git a/docs/tools/turnstile.md b/docs/tools/turnstile.md
+index 5509e673a..22cd019d8 100644
+--- a/docs/tools/turnstile.md
++++ b/docs/tools/turnstile.md
+@@ -37,7 +37,7 @@ The name is the start of a session id (the column in `--status`) or the `ORB_SES
+ ## What it does not see
+ 
+ - **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
+-- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script can join with one line: `takePlaceSync({ cls: 'normal', label: 'what' })` from `tools/machine/turnstile.mjs`, then set `ORB_TURNSTILE_HELD=1` for its children.
++- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script joins with one line, `holdPlace()` from `tools/machine/turnstile.mjs`, before its first engine run (it keeps the launcher's rules: not on CI, not under a parent that holds a place). `clips/trial-web`, `preview` (so `bisect`, `stack` and `blackbox-verify` too) and `smoke/mode-smoke` do.
+ - **A job that starts more engines** (`batch.gd` starts several) counts as one.
+ - `--window` runs are counted but never held back: the window guard has its own lock and clock.
+ 
+diff --git a/tools/clips/trial-web.mjs b/tools/clips/trial-web.mjs
+index f87ce4422..0d22b3336 100644
+--- a/tools/clips/trial-web.mjs
++++ b/tools/clips/trial-web.mjs
+@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+ import { exportRevision } from '../flash/head-export.mjs';
+ import { linkTemplates, userdataEnv } from '../lib/userdata.mjs';
++import { holdPlace } from '../machine/turnstile.mjs';
+ import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
+ import { applyRows, choose, loadList, LIST_FILE } from '../trial-switches.mjs';
+ 
+@@ -53,6 +54,7 @@ export function godotExe(given) {
+ /** One engine run at below-normal priority, its folders inside the scratch data folder, output to a file. Resolves the exit code. */
+ export function engine(godot, args, userdata, logFile, limitMs = 25 * 60 * 1000) {
+   return new Promise((ok) => {
++    holdPlace();   // the turnstile (tools/machine/turnstile.mjs)
+     const fd = openSync(logFile, 'w');
+     const child = spawn(godot, ['--headless', ...args], { stdio: ['ignore', fd, fd], windowsHide: true, env: args.includes('--export-release') ? tempEnv(userdataEnv(userdata)) : userdataEnv(userdata) });
+     try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* already gone */ }
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+index 26aae02b4..d1429b8ad 100644
+--- a/tools/machine/turnstile.mjs
++++ b/tools/machine/turnstile.mjs
+@@ -8,7 +8,7 @@
+ // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
+ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+ import { homedir } from 'node:os';
+-import { dirname, join, resolve } from 'node:path';
++import { dirname, join, resolve, basename } from 'node:path';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+@@ -111,6 +111,15 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
+   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
+ }
+ 
++/** One place for this whole process, taken before its first engine run, for a tool that starts the engine without tools/godot-run.sh. The place is its own until it ends. As the launcher does: not on CI, not
++ *  with ORB_TURNSTILE=0, and not when a parent already holds a place; a child that asks then does not queue behind its own parent. Returns true when it took one now. */
++export function holdPlace(o = {}, env = process.env) {
++  if (env.CI || env.GITHUB_ACTIONS || env.ORB_TURNSTILE === '0' || env.ORB_TURNSTILE_HELD) return false;
++  const got = takePlaceSync({ label: basename(process.argv[1] || 'a tool'), session: env.ORB_SESSION || env.CLAUDE_CODE_SESSION_ID || 'shell', ...o });
++  env.ORB_TURNSTILE_HELD = '1';
++  return got;
++}
++
+ export function statusLines(tickets, limit, now, first = null) {
+   const age = (t) => `${Math.round((now - t) / 1000)} s`;
+   const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}`;
+diff --git a/tools/preview/preview.mjs b/tools/preview/preview.mjs
+index 1fd1f08a1..7064c7814 100644
+--- a/tools/preview/preview.mjs
++++ b/tools/preview/preview.mjs
+@@ -19,6 +19,7 @@ import { createServer } from 'node:http';
+ import { constants as osConstants, setPriority, tmpdir } from 'node:os';
+ import { extname, join, resolve, sep } from 'node:path';
+ import { fileURLToPath } from 'node:url';
++import { holdPlace } from '../machine/turnstile.mjs';
+ import { exportRevision } from '../flash/head-export.mjs';
+ import { scriptErrors } from '../gate.mjs';
+ import { patchHost, injectPage, hasHeader } from './blackbox.mjs';
+@@ -47,6 +48,7 @@ export function godotExe(given) {
+ /** Runs one Godot (or the self-test's node stub) to the end, output to a log file, at below-normal priority and under a time limit. Resolves the exit code. */
+ export function runGodot(o, args, logFile, limitMs) {
+   return new Promise((ok) => {
++    if (!o.godotNode) holdPlace();   // a real engine takes a place in the turnstile; a self-test's stand-in does not
+     const fd = openSync(logFile, 'w');
+     const cmd = o.godotNode ? process.execPath : o.godot;
+     const a = o.godotNode ? [o.godotNode, ...args] : args;
+diff --git a/tools/smoke/mode-smoke.mjs b/tools/smoke/mode-smoke.mjs
+index d46ad2b01..8fde5cc5a 100644
+--- a/tools/smoke/mode-smoke.mjs
++++ b/tools/smoke/mode-smoke.mjs
+@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
+ import { tmpdir } from 'node:os';
+ import { dirname, join, resolve } from 'node:path';
+ import { userdataEnv } from '../lib/userdata.mjs';
++import { holdPlace } from '../machine/turnstile.mjs';
+ import { fileURLToPath, pathToFileURL } from 'node:url';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+@@ -80,6 +81,7 @@ async function main() {
+   let code = 0;
+   try {
+     mkdirSync(outDir, { recursive: true });
++    holdPlace();   // the turnstile (tools/machine/turnstile.mjs)
+     for (const mode of modes) {
+       const r = await runOne({ godot, path, mode, cap: opt(argv, '--cap', null), limitS: Number(opt(argv, '--limit', 240)), scratch });
+       const read = readResult(r.doc, mode);

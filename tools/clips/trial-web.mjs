@@ -15,6 +15,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportRevision } from '../flash/head-export.mjs';
 import { linkTemplates, userdataEnv } from '../lib/userdata.mjs';
+import { holdPlace } from '../machine/turnstile.mjs';
 import { exportProblems, refusal, tempEnv } from '../lib/export-guard.mjs';
 import { applyRows, choose, loadList, LIST_FILE } from '../trial-switches.mjs';
 
@@ -53,6 +54,7 @@ export function godotExe(given) {
 /** One engine run at below-normal priority, its folders inside the scratch data folder, output to a file. Resolves the exit code. */
 export function engine(godot, args, userdata, logFile, limitMs = 25 * 60 * 1000) {
   return new Promise((ok) => {
+    holdPlace();   // the turnstile (tools/machine/turnstile.mjs)
     const fd = openSync(logFile, 'w');
     const child = spawn(godot, ['--headless', ...args], { stdio: ['ignore', fd, fd], windowsHide: true, env: args.includes('--export-release') ? tempEnv(userdataEnv(userdata)) : userdataEnv(userdata) });
     try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* already gone */ }

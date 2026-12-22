@@ -37,7 +37,7 @@ The name is the start of a session id (the column in `--status`) or the `ORB_SES
 ## What it does not see
 
 - **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.
-- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script can join with one line: `takePlaceSync({ cls: 'normal', label: 'what' })` from `tools/machine/turnstile.mjs`, then set `ORB_TURNSTILE_HELD=1` for its children.
+- **Engines started without the launcher** (the old scripts listed in `tools/godot-launch-baseline.json`, and the Node tools that start the engine themselves, such as `desktop-local-build.mjs`). A Node script joins with one line, `holdPlace()` from `tools/machine/turnstile.mjs`, before its first engine run (it keeps the launcher's rules: not on CI, not under a parent that holds a place). `clips/trial-web`, `preview` (so `bisect`, `stack` and `blackbox-verify` too) and `smoke/mode-smoke` do.
 - **A job that starts more engines** (`batch.gd` starts several) counts as one.
 - `--window` runs are counted but never held back: the window guard has its own lock and clock.
 

@@ -19,6 +19,7 @@ import { createServer } from 'node:http';
 import { constants as osConstants, setPriority, tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { holdPlace } from '../machine/turnstile.mjs';
 import { exportRevision } from '../flash/head-export.mjs';
 import { scriptErrors } from '../gate.mjs';
 import { patchHost, injectPage, hasHeader } from './blackbox.mjs';
@@ -47,6 +48,7 @@ export function godotExe(given) {
 /** Runs one Godot (or the self-test's node stub) to the end, output to a log file, at below-normal priority and under a time limit. Resolves the exit code. */
 export function runGodot(o, args, logFile, limitMs) {
   return new Promise((ok) => {
+    if (!o.godotNode) holdPlace();   // a real engine takes a place in the turnstile; a self-test's stand-in does not
     const fd = openSync(logFile, 'w');
     const cmd = o.godotNode ? process.execPath : o.godot;
     const a = o.godotNode ? [o.godotNode, ...args] : args;

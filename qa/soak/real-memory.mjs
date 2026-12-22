@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from '../../tools/record-paths.mjs';
 import { splitter } from './split-lines.mjs';
 import { userdataEnv, USERDATA_VARS } from '../../tools/lib/userdata.mjs';
+import { holdPlace } from '../../tools/machine/turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
@@ -35,6 +36,7 @@ const env = userdataEnv(data);
 for (const k of USERDATA_VARS) mkdirSync(env[k], { recursive: true });
 const args = ['--headless', '--path', tree, '--max-fps', '60', '--', '--frames=2000000000', `--rm-cap=${Number(opt('--cap', 600))}`, `--rm-names=${fwd(join(scratch, 'statics.txt'))}`,
   ...(opt('--final-match', null) ? [`--rm-final-match=${opt('--final-match', null)}`] : []), ...(opt('--final-after', null) ? [`--rm-final-after=${opt('--final-after', null)}`] : [])];
+holdPlace();   // one place in the turnstile for this runner (tools/machine/turnstile.mjs)
 const child = spawn(godot, args, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
 try { setPriority(child.pid, osConstants.priority.PRIORITY_BELOW_NORMAL); } catch { /* gone */ }
 const lines = [];
