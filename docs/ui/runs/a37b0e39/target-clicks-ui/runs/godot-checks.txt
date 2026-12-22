@@ -1,0 +1,19 @@
+hud_check: 9255 checks, 0 failed
+frame_cost_check, the reworded tree on the folder the full hud_check left (taught_report_n 1)
+frame_cost_check: 14 checks, 0 failed
+
+the earlier cut's runs, before the words and before frame_cost_check's fix (c09238e93)
+hud_check: 9254 checks, 0 failed
+lb-cost
+FAIL  Pile-On: all 900 frames draw the same with the savings on (first difference: 361)
+frame_cost_check: 14 checks, 1 failed
+lb-cost2
+frame_cost_check: 14 checks, 0 failed
+lb-cost3
+frame_cost_check: 14 checks, 0 failed
+lb-cost4
+frame_cost_check: 14 checks, 0 failed
+lb-cost5
+frame_cost_check: 14 checks, 0 failed
+without the park
+frame_cost_check: 14 checks, 0 failed
