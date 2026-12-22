@@ -49,6 +49,12 @@ for (const id of ROWS) {
 }
 flip('data/fight/horde.json', ['enabled'], true);
 flip('data/biomes/dials.json', ['enabled'], true);
+// --set data/file.json:key.path=<json> (repeatable): a switch no trial row holds yet (the crash-through bench turns the walls and the meet on this way)
+for (const spec of argv.map((x, i) => (x === '--set' ? argv[i + 1] : '')).filter(Boolean)) {
+  const m = spec.match(/^([^:]+):([^=]+)=(.+)$/);
+  if (!m) throw new Error('--set wants file:key.path=value, got ' + spec);
+  flip(m[1], m[2].split('.'), JSON.parse(m[3]));
+}
 for (const p of argv.map((x, i) => (x === '--patch' ? argv[i + 1] : '')).filter(Boolean)) {
   const r = spawnSync('git', ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'apply', resolve(p)], { cwd: tree, encoding: 'utf8' });
   if (r.status) throw new Error('patch failed: ' + p + ' ' + r.stderr);
@@ -80,6 +86,10 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
   if (argv.includes('--city')) {   // frame drops while turning, a city against open country: staging, asked swings and timers (hook-city.mjs)
     const k = spawnSync('node', [join(here, 'hook-city.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-city failed: ' + k.stderr);
+  }
+  if (argv.includes('--crash')) {   // the meet's and the walls' cost by piece, and the staged volleys (hook-crash.mjs, crash_volley.gd)
+    const k = spawnSync('node', [join(here, 'hook-crash.mjs'), tree], { encoding: 'utf8' });
+    if (k.status) throw new Error('hook-crash failed: ' + k.stderr);
   }
   if (argv.includes('--beam')) {   // a stage-6 beam in the pack (hook-beam.mjs; give np-c-beams.patch with --patch), --juggle with the juggle on
     const k = spawnSync('node', [join(here, 'hook-beam.mjs'), tree, ...(argv.includes('--juggle') ? ['--juggle'] : [])], { encoding: 'utf8' });
