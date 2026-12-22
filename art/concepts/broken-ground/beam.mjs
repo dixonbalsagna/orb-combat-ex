@@ -13,7 +13,7 @@ const [burn, streak] = BURN[id] || BURN.rock;
 const scorch = G.mix(burn, K.surface.base, 0.35);   // the ground singed beside the cut
 
 const skid = { x0: -560, x1: 330, z: 0, skew: 40, half: 120, depth: 165, rim: K.crater?.rim ?? 0.6, ...(K.trench || {}) };
-const beam = { ...skid, x0: -2200, x1: 2200, z: -700, skew: 1400, even: true, half: skid.half * 0.8, depth: skid.depth * 0.6, rim: 0.5, rough: 0.12, segs: 64, floor: burn };
+const beam = { ...skid, x0: -2200, x1: 2200, z: -700, skew: 1400, even: true, half: skid.half * 0.8, depth: skid.depth * 0.6, rim: 0.5, rough: id === 'sand' ? 0.02 : 0.12, segs: 64, profile: [[1, 0], [0.82, 0.72], [0.6, 1], [0, 1]], floor: burn };
 // the same beds, mixed toward the burn
 const burnt = { ...K, layers: K.layers.map((l) => ({ ...l, tones: l.tones.map((t) => G.mix(t, burn, 0.45)) })), rim: { ...(K.rim || {}), tone: scorch, tones: null } };
 const span = { x0: -3200, x1: 3200, z0: -900, z1: 3600 };
@@ -30,7 +30,11 @@ function panel(y, h, T, KK, isBeam) {
       b += G.poly(cam, [...at.map((q) => [q.x, 0, q.z + side * q.half * 1.02]), ...at.map((q, i) => [q.x + (i % 5 === 2 ? 40 : 0), 0, q.z + side * q.half * reach(i)]).reverse()], scorch);
     }
     b += G.trench(cam, KK, T);
-    if (streak) { const at = Array.from({ length: 41 }, (_, i) => G.trenchAt(T, i / 40)); b += G.poly(cam, [...at.map((q) => [q.x, -q.depth, q.z - q.half * 0.12]), ...at.map((q, i) => [q.x, -q.depth, q.z + q.half * (0.06 + G.hash(i, 3, 53) * 0.08)]).reverse()], streak); }
+    if (streak) {   // one hard pale streak along the floor, never outside the cut
+      const at = Array.from({ length: 41 }, (_, i) => G.trenchAt(T, i / 40));
+      const open = [...at.map((q) => [q.x, q.h, q.z - q.half * 0.96]), ...at.map((q) => [q.x, q.h, q.z + q.half * 0.96]).reverse()];
+      b += `<clipPath id="s${y}"><path d="${G.path(open.map(cam.proj))}"/></clipPath><g clip-path="url(#s${y})">` + G.poly(cam, [...at.map((q) => [q.x, -q.depth, q.z + q.half * 0.08]), ...at.map((q, i) => [q.x, -q.depth, q.z + q.half * (0.26 + G.hash(i, 3, 53) * 0.08)]).reverse()], streak) + '</g>';
+    }
     b += G.sorted(cam, [...cover, G.standIn(-570, -190, G.FIGHTERS[0])]);
   } else {
     b += G.trenchMarks(cam, KK, T) + G.trench(cam, KK, T) + G.sorted(cam, cover) + G.sorted(cam, [...G.trenchPieces(KK, T), G.standIn(-570, -190, G.FIGHTERS[0])]);

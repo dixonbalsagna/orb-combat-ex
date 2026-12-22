@@ -2,20 +2,32 @@
 
 Brief: the EP's, stream 5 of `docs/ep/proposals/planet-and-ground.md`. For Orb first, then Rendering and VFX. It builds on `cel-shading-look.md`, `ground-depth.md`, `crater-wall-bands.md` and `crack-tones.md`. **Drawn by script, not yet seen in the engine.**
 
-Sheets: `art/concepts/broken-ground/<kind>.png` and `.svg`. Rebuild with `node art/concepts/broken-ground/build.mjs <kind>`. Every sheet shows healthy, scuffed, broken and wrecked side by side; a cut-away with a big and a small crater; a colour test; and one wrecked spot close, at fight distance and from high above.
+Sheets: `art/concepts/broken-ground/<kind>.png` and `.svg`. Rebuild in that folder with `node build.mjs <kind>` (add `first`, `trench` or `wide` for those pictures) and `node beam.mjs <kind>`. Every sheet shows healthy, scuffed, broken and wrecked side by side; a cut-away with a big and a small crater; a colour test; and one wrecked spot close, at fight distance and from high above.
 
-Finished so far: bare rock, plains soil. In work: layered cliff rock, desert sand, ice and snow, wet lowland and river bank, forest floor, volcanic, city paving.
+## The kinds, and how each breaks
+
+| Kind (`<kind>` in file names) | Its own way of breaking | The seam that lines up | Also drawn |
+|---|---|---|---|
+| layered rock (`rock`) | many-cornered hole, a ledge on each hard bed, rim slabs tipped out | rust iron seam `#a2591f` | first, trench, beam, wide |
+| city paving (`paving`) | straight breaks: road plates tipped up with their paint on, kerbs out in lengths, lines stopping at the drop | tan gravel `#b29c72` | first |
+| desert sand (`sand`) | soft slumped cone, slid sand on the walls, no cracks, ripples shaken flat | iron seam in the sandstone, deep down | first, trench, beam |
+| ice and snow (`ice`) | ice: nine straight sides, thin plates, spoke and ring cracks, dark water. Snow: a deep soft hole and a ring of powder | blue-grey dust band | first, trench, beam |
+| forest floor (`forest`) | ragged tear in dark loam, litter flung in rays, roots in the wall, trunks down like spokes | ochre clay `#a8842e` | first |
+| wet lowland (`wetland`) | slack flooded holes, sagging lips, the river falling in; mud never cracks | blue-grey clay | first |
+| volcanic (`volcanic`) | six-sided crust plates, basalt columns in the wall, a few thin still orange lines | rust scoria `#8d5540` | |
+| layered cliff (`cliff`) | the face chips, notches, then bites to the foot; **the slope that let go** is here | iron seam, as rock | |
+| plains soil (`soil`) | round bowl with a torn collar of turf | none: soil has no beds to line up, the rock under it does | trench, beam |
 
 ## One style (every kind)
 
 A fighter is 75 units tall (one body height).
 
 - **Flat tones only.** Hard edges; no gradient, blur, fade or dissolve. A surface is one base tone with up to three patch tones; a dug layer is one tone, turned lighter (15% toward `#fff4dc`) or darker (30% toward `#0d0f18`) by the way it faces.
-- **Bands per layer: one.** Rock alternates two tones every 60 units, level by height, so two craters on one hill line up.
+- **Bands per layer: one.** Beds are level by height, so two craters on one hill line up.
 - **Never black.** Dug walls and floor: L\* 20 or more. Crack throats: L\* 22 or more, a clear step above a fighter's outline.
 - **The rim stands on both sides:** a lit line along its top, and on the near side a shadow line at its foot.
 - **A fresh crater has a raised rim** of thrown-up ground, taller for a harder hit (the `rim` value in `data/biomes/craters.json`). **Inside an older crater the old floor is the base:** a new blow digs down, raises no rim in the old bowl and never fills the low side of a slope.
-- **Each kind breaks in its own shape,** not the same bowl recoloured. Rock: a many-cornered hole with a ledge on each hard bed, blocks on the ledges, rim slabs tipped outward. Soil: a round bowl with a torn collar of turf.
+- **Each kind breaks in its own shape,** not the same bowl recoloured (the table above).
 - **Lines are for loose things.** Pieces get a thin line in their own darkest tone (2 px when the piece is over 60 px across, then 1.4, 0.8, none under 9 px). Flat ground has no lines. Only fighters get the thick near-black line.
 - **Three sizes of piece,** 1 : 0.6 : 0.35, few large and many small. Nothing under 0.15 of a body height.
 
@@ -70,7 +82,22 @@ At the top form the game digs 13 body heights in radius by 2.6 deep ([picture](.
 
 ## The fighters against it
 
-Each sheet tests four plain stand-ins in the fighters' colours (teal, violet, olive, plum) against every large wrecked tone, as CIEDE2000; 15 or more passes, the rule `data/art/biomes.json` already uses for bodies. The number is the better of a stand-in's two colours at the worst tone. **Olive's main colour alone falls short on some ground (10 to 13 on rock and soil);** its pale second colour carries it, so that trim must stay large. **Skin and pale hair do not reach 15 against every tone of rock** (least: deep skin 9 against the iron seam, pale hair and olive skin 10, pale and warm skin 13): on rock a head or bare arm is carried by the dark outline, not by colour, so the outline must never be thinned away. The stand-ins are not the fighters' designs.
+Each sheet tests four plain stand-ins in the fighters' colours against every large wrecked tone, as CIEDE2000; 15 or more passes, the rule `data/art/biomes.json` already uses for bodies. A stand-in's number is the better of its two colours at the worst tone. Skin and pale hair are tested against the same tones. The stand-ins are not the fighters' designs.
+
+| Kind | teal | violet | olive | plum | pale skin | olive skin | warm skin | deep skin | pale hair |
+|---|---|---|---|---|---|---|---|---|---|
+| rock | 27 | 35 | 25 | 17 | 13 | 10 | 13 | 9 | 10 |
+| paving | 29 | 27 | 27 | 16 | 13 | 8 | 14 | 10 | 17 |
+| sand | 28 | 33 | 26 | 20 | 12 | 7 | 10 | 9 | 14 |
+| ice and snow | 24 | 29 | 35 | 24 | 19 | 25 | 31 | 27 | 7 |
+| forest | 34 | 34 | 29 | 25 | 21 | 13 | 16 | 8 | 27 |
+| wet lowland | 26 | 34 | 23 | 18 | 16 | 11 | 16 | 14 | 18 |
+| volcanic | 33 | 26 | 34 | 16 | 27 | 22 | 17 | 3 | 30 |
+| cliff | 27 | 35 | 25 | 17 | 13 | 10 | 13 | 9 | 10 |
+| soil | 29 | 35 | 28 | 19 | 24 | 17 | 20 | 10 | 25 |
+
+- **All four colours pass on every kind.** Plum and olive often pass on one of their two colours only, so those trims must stay large.
+- **Skin and pale hair often do not pass.** A head or bare arm is carried by the dark outline, not by colour, so **the outline must never be thinned away.** The weakest: deep skin on volcanic ground, pale hair on snow, olive skin on sand.
 
 ## For Rendering and VFX
 
@@ -80,4 +107,4 @@ Each sheet tests four plain stand-ins in the fighters' colours (teal, violet, ol
 
 ## Not done
 
-No kind has been drawn by the game's shader, checked for flashing or judged in motion. Craters are drawn as round bowls; grooves and trenches are not yet drawn.
+No kind has been drawn by the game's shader, checked for flashing or judged in motion. Paving, forest, wet lowland, volcanic and cliff have no skid trench or beam cut yet. The slope that lets go is small on the cliff sheet.

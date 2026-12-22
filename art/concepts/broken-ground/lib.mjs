@@ -408,7 +408,8 @@ export function trenchPieces(K, T, seed = 5) {
   const back = [[1.2, -0.95], [0.5, -0.9], [1.8, -0.3]].map(([dx, dz], i) => block(dx, dz, 0.6 * BH, 0, i + 50));
   const onTop = [[1.1, 0.0, 1.2], [0.75, -0.45, 0.8], [0.8, 0.55, 0.7], [1.45, 0.35, 0.55], [0.5, 0.05, 0.6], [1.05, -0.55, 0.45]].map(([dx, dz, k], i) => block(dx, dz, 0.55 * BH, mh * k, i + 60));
   const front = [[0.35, 0.95], [1.0, 1.0], [1.65, 0.8], [1.9, 0.2], [0.2, -0.1], [0.3, 0.45]].map(([dx, dz], i) => block(dx, dz, 0.62 * BH, 0, i + 70));
-  out.push({ x: e.x + T.half, z: e.z, y: 0, draw: (cam) => [...back, ...heapParts.slice(1), heapParts[0], ...onTop.sort((a, b) => cam.depth([b.x, b.y, b.z]) - cam.depth([a.x, a.y, a.z])), ...front.sort((a, b) => b.z - a.z)].map((q) => drawPiece(cam, q)).join('') });
+  if (style === 'soft') { onTop.length = 1; back.length = 1; front.length = 2; }   // loose ground heaps smooth
+  out.push({ x: e.x + T.half, z: e.z, y: 0, draw: (cam) => [...back, ...heapParts.slice(1), heapParts[0], ...onTop.sort((a, b) => cam.depth([b.x, b.y, b.z]) - cam.depth([a.x, a.y, a.z])), ...front.sort((a, b) => b.z - a.z)].map((q) => drawPiece(cam, q, q.sideTone === tone ? mix(tone, RULES.shadeTo, 0.22) : undefined)).join('') });   // the mounds are loose ground: a soft edge, not an ink one
   for (let i = 0; i < 46; i++) { // the fan: smaller the farther it flew, spread forward
     const d = T.half * (1.4 + r() * r() * 4.2), a = (r() - 0.5) * 1.15, k = 1 - (d / T.half - 1.4) / 5.5;
     out.push(piece({ x: e.x + Math.cos(a) * d, z: e.z + Math.sin(a) * d, size: Math.max(RULES.pieceMin * BH, 0.6 * BH * k * k), seed: seed * 53 + i, style: P.style2 || P.style, top: P.top, side: P.side }));

@@ -286,4 +286,4 @@ svg += T(14, 898, 'The same wrecked spot from three distances: nothing changes s
 const doc = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`;
 writeFileSync(join(out, `${id}.svg`), doc);
 if (out !== here) writeFileSync(join(out, `${id}.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0">${doc}</body>`);
-console.log(`${id}: ${(doc.length / 1024).toFixed(0)} kB, stand-ins ${score.map((q) => `${q.F.id} ${q.best.toFixed(0)}`).join(', ')}`);
+console.log(`${id}: ${(doc.length / 1024).toFixed(0)} kB, stand-ins ${score.map((q) => `${q.F.id} ${q.best.toFixed(0)}`).join(', ')}; heads ${headScore.map((q) => `${q.name} ${q.d.toFixed(0)}`).join(', ')}`);
