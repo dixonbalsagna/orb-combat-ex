@@ -1,6 +1,6 @@
 # The warm-up: how our lines get as good as the ones Orb likes
 
-Narrative, 2026-12-21, on the EP's brief (Orb: "I want to get to a point where written lines you hand to me sound just as good as the ones handed to me by the Gemini model... help me understand how we could 'warm up' our teams writing capability"). Revised the same day for the stand-in's additions (a) to (f) and Round 1's result. **Handed to the Voice Lines Director (ADR 0017), who owns this folder from now on.** Paper only. Written by Claude (Anthropic); the AI disclosure is in `what-orb-likes.md`.
+Narrative, 2026-12-21, on the EP's brief (Orb: "I want to get to a point where written lines you hand to me sound just as good as the ones handed to me by the Gemini model... help me understand how we could 'warm up' our teams writing capability"). Revised the same day for the stand-in's additions (a) to (f) and Round 1's result, and again by the Voice Lines Director (a new routine in section 2). **Handed to the Voice Lines Director (ADR 0017), who owns this folder from now on.** Paper only. Written by Claude (Anthropic); the AI disclosure is in `what-orb-likes.md`.
 
 ## 1. The idea
 
@@ -8,12 +8,16 @@ We do not know how often Orb finds one of our lines "AI-written" next to a line 
 
 ## 2. The writing routine
 
-1. **Read the calibration set first, every time.** Orb's twelve own lines, the twenty Gemini lines Orb called "miles better", the brawl picks, and every line Orb has liked since. About 60 lines, read before drafting and never copied (`line-lint.json` R9).
-2. **Start from a situation card, not from a quip.** *What just happened* (one visible thing: the elbow, the chin, the wind-up, the body going through the wall), *who it is said to* (the opponent, now), *what the speaker wants from them*. The line is that want, said out loud. **Lines about bodies doing things win. Lines about destiny, limits, resolve or what the fight means lose.**
-3. **Draft three for every slot. Keep one.** The first draft reads as AI. Write three shapes (a demand, a question, a plain statement), cut two, log the cut ones.
-4. **Checks, in order:** `python docs/narrative/line-lint.py FILE.md` with every CHECK answered; the pre-submit test (`what-orb-likes.md` section 7); the blind pre-screen (section 4); only then Orb.
+Voice Lines Director, 2026-12-21. It replaces the situation card, which asked what happened and what the speaker wants, and so gave every line of Round 1 those two halves in that order.
 
-**"If a writer would be pleased with it as a line, suspect it"** (the stand-in). A line that earns a small smile on the page, a neat turn, a tidy image, is the line most likely to be flagged. Plain beats pleased.
+1. **Read Orb's own lines aloud, and nothing else.** No rule list, no tells, no notes. Those come out at step 4.
+2. **Blurt.** Name the fighter and the moment, then write what he'd shout, fast, about eight to a moment, about eighty to a round. No card, no slots, no fixing. A line may ignore the blow and be about the other man. The first few in every moment are the ones everybody writes; keep going past them.
+3. **Cut by ear, for the tenth hearing.** Read what is left as if hearing it for the tenth time in one match. Out goes anything that needs a writer, anything heard in a hundred games, and anything a stranger couldn't shout. Expect to lose nine in ten. If a moment has nothing left, it gets no line; never patch a dead line to fill a gap.
+4. **Only now check.** The lint, the identity brief, `known-tells.md`, the master and earlier rounds for near copies. A line that fails is thrown away and another draft takes its place. It may lose words, but it never gains or swaps them: repairing to a rule is how the rule ends up audible.
+5. **Lay the survivors in one column and strip them.** Write each as its bare shape ("question about them", "claim about me", "order, then reason"). Two lines with one shape: the weaker goes, and the replacement comes from the pile, not from a new line written to be different. Then look at the lengths and the punctuation down the column the same way.
+6. **Blind check** by a fresh reader who has seen nothing but the sheet and Orb's lines, then the pre-screen (section 4).
+
+**What stops a shared skeleton.** Nothing in steps 1 to 3 gives a line a structure to fill, the pile is large enough to choose from, and step 5 looks at shapes only after the lines exist. The mix on a sheet is whatever survives. It is never a target.
 
 ## 3. A round, and its shape
 
@@ -21,18 +25,14 @@ We do not know how often Orb finds one of our lines "AI-written" next to a line 
 - **Moments.** The ones a player meets most, **and the moments Orb plays now**: a juggle, a slam, a pass to a partner, a body through a building, crossed beams (`situations-that-happen.md` section 6). Not the old October list.
 - **Marks.** Two ticks per line, *reads AI-written* and *like it*, and one optional box at the end for anything Orb wants to say. **No line asks for a rewrite and no per-line "why".** A rewrite from Orb is welcome and is logged, but never requested.
 - **The key** (who wrote what) is a separate file the EP holds until the sheet is back.
-- **Variety in the twelve, written down before drafting:**
-  - at least **five different skeletons** (a command after a reaction, a question, a plain statement, a coaching remark, a concession that takes itself back, a dare, a threat of what comes next) and none on more than three lines;
-  - **at most two lines end on a command, at most one is a question**;
-  - **at least three one-clause lines** and **at least one over ten words**; not every line two beats of three to six words;
-  - **no word or image used twice.**
+- **Variety is checked after drafting, never planned** (section 2, step 5). Round 1's quotas (so many questions, so many commands) are withdrawn: a quota is a template too.
 - **Uneven groups.** Round 1's sheet gave away its own shape (every two-line moment held one control and one of ours). From Round 2 some moments are all ours, some all controls, and the count of controls is not fixed.
 - **The stand-in cuts** any line with: a dash or comma pivot; a list of three; a simile inside a punch; an abstract noun; alliteration; a one-word appraisal; a stock phrase; a summary of what the fight means.
 
 ## 4. The blind pre-screen (before Orb sees anything)
 
-1. **Every round goes first to the stand-in, blind.** The stand-in gets the sheet in the shape Orb will get it: ours and controls mixed, unlabelled, nothing about counts. It says, for each line, ours or Gemini's, and why.
-2. **If it picks ours out better than chance, the round comes back and never reaches Orb.** Better than chance means nine or more of the twelve right (about 7% by luck), or the whole of ours picked out. A near miss goes to the stand-in's taste notes and a fresh draft of the struck lines.
+1. **Every round goes first to the stand-in, blind.** The stand-in gets the sheet in the shape Orb will get it: ours and controls mixed, unlabelled, nothing about counts. It marks each line as Orb would: *reads AI-written*, *like it*, both or neither.
+2. **The pass rule (EP, 21 December, from Round 2 on).** A round passes if **both** hold: ours are flagged no more often than the controls, **and** at most two of ours are flagged at all. The second half is there because easy controls make the first half cheap. A round that fails either comes back and never reaches Orb. The stand-in may also guess who wrote each line; that is kept as a note and decides nothing. (Round 1 was judged on the guess alone. That was the wrong test: a line can be spotted for being better.)
 3. **The stand-in also reports the controls Orb is likely to recognise** (section 5), and those are swapped before the sheet is placed.
 4. **The stand-in's taste notes** (one per line) are kept in the round's key, never shown to Orb. The stand-in's pre-screen also strikes a line that makes the Protagonist apologise or the Rival respect, aims at an object, uses a c10 review word, or copies a line in the master or an earlier round.
 5. **Round 1 failed here** (EP, 21 December): the stand-in picked all 8 of ours and all 4 controls (about 1 in 500 by luck). Seven of ours shared one skeleton (a short reaction, then a command), five leaned on a question, every line was two beats of three to six words, and the sheet's shape leaked. Round 1 never went to Orb.
@@ -70,9 +70,9 @@ Order follows how often a player hears a beat, and now what Orb plays.
 | Round | Fighters | Moments |
 | :--- | :--- | :--- |
 | 2 | Protagonist, Rival | a juggle catch, a slam, a body through a building, plus the taunt and the heavy blow landed |
-| 3 | Protagonist, Rival | crossed beams, a pass to a partner (co-op), a perfect block, the lines flagged earlier rewritten |
-| 4 | Empress | the moments of 2 and 3 she can meet; her first round is mostly Orb's reaction |
-| 5 | Cyborg | the same. 53 of his 54 lines were replaced; his voice is the least known |
+| 3 | Empress, Cyborg | a juggle, a slam, a heavy blow taken, a miss. Finding the voices, not testing parity: Orb's reaction is the only calibration, so the sheet sets different takes on each fighter side by side (EP, 21 December) |
+| 4 | Protagonist, Rival | crossed beams, a pass to a partner (co-op), a perfect block, the lines flagged earlier rewritten |
+| 5 | Empress, Cyborg | the takes Orb liked, against controls |
 
 One round a sitting, no more than one a day, and they stop as soon as a fighter graduates.
 

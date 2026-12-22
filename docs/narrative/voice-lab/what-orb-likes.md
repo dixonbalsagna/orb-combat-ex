@@ -2,6 +2,8 @@
 
 Narrative, 2026-12-21, on the EP's brief (Orb, 21 December: "I need some deep analysis of the lines I liked versus the lines I didn't like so that only the good stuff gets churned out. people can sniff out 'ai-writing' wickedly fast."). Paper only. **AI disclosure:** this analysis and every example it calls "ours" or "cut" were written by Claude (Anthropic); the lines it calls "Gemini" were written by Google Gemini and reviewed by Orb; the numbers are counted by script from the files named. Where a note on a source line named another work, it is left out here.
 
+> **Corrected 2026-12-21 (Voice Lines).** This page counted twelve lines in Orb's own hand. There are **eleven**. The twelfth, "Mind the roofs!", was Claude's draft; Orb rewrote it as "I want to see your new technique..." and "Everyone, get to safety!" (`homework/5 Done/older/1-ten-lines.md`, item 4). The Orb column in section 2 and every count of Orb's lines below are redone without it. What moved: words a line 5.3 to 5.5, fragments 0.33 to 0.27, lines with "you" 67% to 73%, questions 25% to 27%, exclamations 0.33 to 0.27. No rule changes; the ones about talking to the opponent and rarely shouting get a little firmer. Two things the first count left out are added: four of Orb's eleven end on an ellipsis, and the spread of their lengths is 1.9 words.
+
 ## 1. What the evidence is, and what it is not
 
 | Source | What it holds | What Orb actually did | How far to trust it |
@@ -18,14 +20,14 @@ So: **two sittings in Orb's own hand (the ten lines and the twenty Gemini picks)
 
 Counted by script over the files above (the master parsed into Claude's draft, Claude's alternate and the final line; "kept" is 80 lines, "cut" is the 242 drafts Gemini replaced).
 
-| | Claude's cut drafts (242) | Claude's kept (80) | Gemini's rewrites (242) | Orb's own words (12) | Gemini's twenty (20) |
+| | Claude's cut drafts (242) | Claude's kept (80) | Gemini's rewrites (242) | Orb's own words (11) | Gemini's twenty (20) |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| Words a line | 5.9 | 6.8 | 12.5 | 5.3 (3 to 8) | 10.6 |
+| Words a line | 5.9 | 6.8 | 12.5 | 5.5 (3 to 8) | 10.6 |
 | Words a sentence | 3.2 | 4.1 | 9.0 | n/a | n/a |
-| Fragments (3 words or fewer) a line | 1.24 | 0.85 | 0.25 | 0.33 | 0.35 |
-| Lines with "you" | 30% | 41% | 62% | 67% | 75% |
-| Lines with a question | 7% | 6% | 9% | **25%** | 10% |
-| Exclamations a line | 1.36 | 1.05 | 1.12 | 0.33 | 1.05 |
+| Fragments (3 words or fewer) a line | 1.24 | 0.85 | 0.25 | 0.27 | 0.35 |
+| Lines with "you" | 30% | 41% | 62% | 73% | 75% |
+| Lines with a question | 7% | 6% | 9% | **27%** | 10% |
+| Exclamations a line | 1.36 | 1.05 | 1.12 | 0.27 | 1.05 |
 | Em dash | 0% | 0% | **41%** | 0% | 10% |
 | Opens on Man, Whoa, Ooh, Ha | 4% | 4% | 14% | 0% | 10% |
 | Ends on a one-word button | 7% | 0% | 1% | 0% | 0% |
@@ -35,10 +37,10 @@ Survival by fighter (Claude's draft kept unchanged): Protagonist 32 of 106, Riva
 
 ## 3. What the numbers say
 
-1. **Our drafts failed on rhythm and aim, before they failed on wit.** They were caveman telegrams: 5.9 words, 1.24 fragments a line, three-word sentences. They talked *about* the fight (30% addressed the opponent) where the lines Orb praised talk *to* the opponent (67 to 75%).
-2. **Orb's own lines are plain, short, uneven and often questions.** "Hey, you're fast!" "You're not holding back, are you?" "Are we here to play games?" "I'm not impressed." A question to the opponent is the commonest shape in Orb's hand (one line in four) and the rarest in every machine batch (6 to 10%). No Orb line is clever. Each is an attitude said in ordinary speech.
+1. **Our drafts failed on rhythm and aim, before they failed on wit.** They were caveman telegrams: 5.9 words, 1.24 fragments a line, three-word sentences. They talked *about* the fight (30% addressed the opponent) where the lines Orb praised talk *to* the opponent (73 to 75%).
+2. **Orb's own lines are plain, short, uneven and often questions.** "Hey, you're fast!" "You're not holding back, are you?" "Are we here to play games?" "I'm not impressed." A question to the opponent is the commonest shape in Orb's hand (three lines in eleven) and the rarest in every machine batch (6 to 10%). No Orb line is clever. Each is an attitude said in ordinary speech.
 3. **Gemini fixed our rhythm by padding.** Lines went from 5.9 to 12.5 words and 3 to 9 words a sentence. That is why they scan as "dub". It is also where its tells come from: **41% carry an em dash**, 81% sit at 11 to 14 words (the length is as uniform as our telegrams were), 14% open with "Man" or "Whoa", and 7% join two thoughts with a comma (the dash joins another 41%).
-4. **Orb's praise and Orb's own lines point at different lengths.** Orb called the twenty Gemini lines "almost all a little wordy" and wanted them "trimmed down and punchier". The master's lines are 12.5 words. The twenty Orb liked are 10.6, and Orb's own twelve are 5.3. Aim for **5 to 11 words, mixed**, not 12 and 13 in a row.
+4. **Orb's praise and Orb's own lines point at different lengths.** Orb called the twenty Gemini lines "almost all a little wordy" and wanted them "trimmed down and punchier". The master's lines are 12.5 words. The twenty Orb liked are 10.6, and Orb's own eleven are 5.5. Aim for **5 to 11 words, mixed**, not 12 and 13 in a row.
 5. **The Cyborg was rebuilt, not edited.** Our Cyborg was a fixed shape: a bible word in a slot ("snack" in 14 of 53 lines, "chassis" in 9), three words and a hunger pun. One line survived. His approved lines put a physical cause beside the hunger ("my thermal sensors say you're cooked just right").
 6. **Em dashes are our own blind spot.** None of Claude's drafts had one, so nothing in our checks looked for it. It is the best-known sniff test, and 99 approved lines carry one.
 
@@ -55,13 +57,13 @@ Sources: **[Orb]** Orb's own words, **[pick]** a line Orb chose, **[sheet]** the
 | 5 | **Six to nine words, a whole clause, with some short ones in the mix** | [sheet] MC-141 "Don't bother getting up. It's embarrassing." / [Orb] "I'm not impressed." | MC-300 "Round's over. Your grade: weak." (a telegram) **and** its rewrite "That exchange is over, and your grade hasn't improved an inch." (padding) | The telegram and the padded line fail from both ends. Orb's 10-30 rule fixed the first and the master drifted into the second |
 | 6 | **The Rival talks in full stops** | [sheet] MC-066 "Done already? Then it's my turn." / MC-263 "That's all? I'm still standing." (3% of his kept lines shout) | MC-282 "Bleeding and battered, my technique is still leagues sharper than yours!" | An exclamation is his ego snapping; the pitch rule in the bibles reads it that way. A shout every line takes away the snap |
 | 7 | **One thought a line** | [Orb] "You're agile, I'll give you that." | MC-115 "Decent footwork, I'll give you that—too bad the rest of your game is third-rate." (Orb's own line, plus a second thought, plus a dash) | Two thoughts need two breaths |
-| 8 | **No dash.** A full stop, a comma or "and" | [Orb] 12 lines, none | MC-283 "I only have one clean shot left in me—and one is all I need." | Nobody says a dash. 41% of the rewrites have one |
+| 8 | **No dash.** A full stop, a comma or "and" | [Orb] 11 lines, none | MC-283 "I only have one clean shot left in me—and one is all I need." | Nobody says a dash. 41% of the rewrites have one |
 | 9 | **Insult with a noun they can picture** | [sheet] MC-090 "You swing like a warm-up act." / MC-036 "Rubble suits you. Get comfortable." | MC-282 "...my technique is still leagues sharper..." (an abstraction in a cliché) | The brawl note Orb accepted: "Pathetic" is overused, so use the specific noun (*amateur, eyesore, scrap*); the noun is the insult |
 | 10 | **Don't name the game's own systems** (combo, chain, string, exchange, round) | [pick] "Clean slip! You read my shoulder, didn't you?" | MC-311 "Locked the whole combination in—now eat the exclamation point!" / MC-320 "Tenderizing cycle complete—now for the heavy chop..." | The line describes the game. The Rival's grade is the one allowed exception (it is a gag about him) |
 | 11 | **Don't set up a question you then answer** | [sheet] MC-313 "One more, since you're still up." | MC-308 "Thought the string was over? Here's the heavy chaser!" / MC-321 "Thought my pistons were done pumping? Here comes the dessert course!" | A setup and a punchline is a writer's rhythm |
 | 12 | **The Empress threatens a consequence. She does not complain about status** | [pick] "Oh, you dirtied the silk? That'll cost you a limb." / [sheet] MC-204 "Kneel and we may spare one limb!" | "Watch the mantle! It's brand new!" / "Guard, write that down. We were magnificent." (the brawl notes Orb accepted: "a frustrated shopper"; "pulls energy out of the fight") | Menace is what she will do next |
 | 13 | **A fighter's bible word is spice, not a slot** | [sheet] MC-124 "Hold still, lunch! My sensors are lagging!" (one word, one cause) | Our Cyborg: "snack" in 14 of 53 lines, "chassis" in 9, and "rat" in 12 of the Empress's 44 | When every line carries the word, it stops being a trick (known-tells.md 10) |
-| 14 | **Vary what opens and how long** | Orb's own twelve: 3 to 8 words, six shapes | The master's rewrites: 81% at 11 to 14 words; 14% open "Man," "Whoa," "Ooh" | An even rhythm reads as a machine. A fight has short lines and long ones |
+| 14 | **Vary what opens and how long** | Orb's own eleven: 3 to 8 words, six shapes | The master's rewrites: 81% at 11 to 14 words; 14% open "Man," "Whoa," "Ooh" | An even rhythm reads as a machine. A fight has short lines and long ones |
 
 Every row above is a rule the lint's CHECK lines now carry where a machine can see it (section 5), and where it cannot, a human tell the stand-in screens for.
 
@@ -81,7 +83,7 @@ Every row above is a rule the lint's CHECK lines now carry where a machine can s
 | T04 one-word button | 0.8 | **7** | 0 |
 | T02 past-tense report | 0.8 | 0.8 | 4 |
 
-Batch checks (B01 to B06) also fire: B01 even length fires on **every** machine batch we have (Claude's cut drafts have a standard deviation of 0.7 to 1.1 words, Gemini's 1.5 to 1.8; Orb's own twelve are far higher), and B04 fires on the Empress's laugh share (Claude's drafts 41%, the master 48%, the bible says one in three).
+Batch checks (B01 to B06) also fire: B01 even length fires on **every** machine batch we have (Claude's cut drafts have a standard deviation of 0.7 to 1.1 words, Gemini's 1.5 to 1.8; Orb's own eleven are 1.9, only just above Gemini's, so "far higher" was wrong), and B04 fires on the Empress's laugh share (Claude's drafts 41%, the master 48%, the bible says one in three).
 
 **What no machine can find** (the stand-in's pre-screen and Orb's flags carry these):
 
