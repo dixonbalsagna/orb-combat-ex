@@ -1,9 +1,9 @@
 diff --git a/data/biomes/bones.json b/data/biomes/bones.json
 new file mode 100644
-index 000000000..400d1ca66
+index 000000000..82e43164f
 --- /dev/null
 +++ b/data/biomes/bones.json
-@@ -0,0 +1,841 @@
+@@ -0,0 +1,833 @@
 +{
 + "schema": "biomes.bones/1",
 + "_about": "The bones of the planet: what lies under any point (WorldBones, sim/world/bones.gd; docs/world/planet-with-bones.md section 1). Units are game units (a fighter is 75), elevations have sea level 0. Nothing reads them while enabled is false. colour points to Art's row (nothing in the sim reads it); sound and pitch are Audio's (docs/audio/pending/ground-breaks/recipes.json); a bed is [material, thickness, hard, rust, tone]: about four in five are hard and no two soft ones meet; rust marks the one strongly coloured bed of a sequence; tone is for the picture, -1 shade, 0 base, 1 lit, and neighbours never share it. beds.thickness is the ordinary bed: every sequence is written at 60 and scaled by it.",
@@ -380,19 +380,11 @@ index 000000000..400d1ca66
 +  "frozenRepose": 1.6,
 +  "iceMax": 3000.0
 + },
-+ "provinces": {
-+  "edgeWidth": 0.05,
-+  "collide": 0.12,
-+  "part": -0.12,
-+  "rangeAbove": 900.0,
-+  "highAbove": 2200.0,
-+  "seaFloorBelow": -200.0,
-+  "sedScale": 9000.0,
-+  "sedLow": 0.45,
-+  "sedHigh": 0.55
-+ },
++ "provinces": {"seaFloorBelow": -200.0, "riftFrom": 0.3, "coreFrom": 0.5, "rangeFrom": 0.12, "shoreLow": -250.0, "shoreHigh": 350.0, "highAbove": 2200.0, "sedScale": 9000.0, "sedLow": 0.5},
 + "beds": {
 +  "warpScale": 40000.0,
++  "foldAmp": 600.0,
++  "foldLen": 5000.0,
 +  "warpAmp": 220.0,
 +  "sequences": [
 +   {
@@ -847,10 +839,10 @@ index 000000000..400d1ca66
 +}
 diff --git a/sim/world/bones.gd b/sim/world/bones.gd
 new file mode 100644
-index 000000000..5f3243433
+index 000000000..20bd298a0
 --- /dev/null
 +++ b/sim/world/bones.gd
-@@ -0,0 +1,575 @@
+@@ -0,0 +1,579 @@
 +class_name WorldBones
 +extends RefCounted
 +## The bones of the planet (World; docs/world/planet-with-bones.md section 1; data/biomes/bones.json): one pure, seeded function of a planet point that says what lies there, from the top: snow, ice, the
@@ -1222,7 +1214,8 @@ index 000000000..5f3243433
 +	var table: float = 0.0 if sea else maxf(0.0, surf - lerpf(float(wat.tableDeep), float(wat.tableShallow), wet))
 +
 +	# the rock: from the plates and the height, never from the climate
-+	var rock: int = _rockAt(P, d, surf, fine)
++	var st: PackedFloat64Array = WorldLand.strengthAt(P, d[0], d[1], d[2])
++	var rock: int = _rockAt(P, d, surf, fine, st)
 +	var seq: int = _seqOf(rock)
 +
 +	var rep: float = _repose[lay[2]] * (1.0 - float(wat.wetRepose) * wet * wet)
@@ -1242,7 +1235,7 @@ index 000000000..5f3243433
 +	C.v[b + S_ICE] = ice
 +	C.v[b + S_SKIN_D] = skinD
 +	C.v[b + S_LOOSE_D] = looseD
-+	C.v[b + S_WARP] = (_noise(P, d, float(_d.beds.warpScale), 2, K_WARP) - 0.5) * 2.0 * float(_d.beds.warpAmp)
++	C.v[b + S_WARP] = (_noise(P, d, float(_d.beds.warpScale), 2, K_WARP) - 0.5) * 2.0 * float(_d.beds.warpAmp) + _fold(P, d, st[0])
 +	C.v[b + S_WET] = wet
 +	C.v[b + S_TABLE] = table
 +	C.v[b + S_FROST] = frost
@@ -1262,21 +1255,26 @@ index 000000000..5f3243433
 +## The bedrock of a node. Climate never reaches it: height, the plate edges and the planet's own noise.
 +## Which way the rock's main cracks run: from the seed, the nearest plate and the rock alone, so blows side by side break along the same lines.
 +static func _jointAt(P: WorldPlanet.Planet, d: Array, rock: int) -> float:
-+	var pl: WorldLand.Plates = WorldLand.platesOf(P)
-+	var best: float = -2.0
 +	var at: int = 0
-+	for i in range(pl.n):
-+		var dot: float = d[0] * pl.cx[i] + d[1] * pl.cy[i] + d[2] * pl.cz[i]
-+		if dot > best:
-+			best = dot
-+			at = i
++	if WorldLand.plateB():   # the plates that raised the ground, not the old set under them
++		at = WorldPlateB.plateAt(P, d[0], d[1], d[2])
++	else:
++		var pl: WorldLand.Plates = WorldLand.platesOf(P)
++		var best: float = -2.0
++		for i in range(pl.n):
++			var dot: float = d[0] * pl.cx[i] + d[1] * pl.cy[i] + d[2] * pl.cz[i]
++			if dot > best:
++				best = dot
++				at = i
 +	var h: int = (P.seed * 73856093) ^ ((at + 1) * 19349663) ^ ((rock + 1) * 83492791)
 +	h = (h ^ (h >> 13)) & 0x7FFFFFFF
 +	h = (h * 1274126177) & 0x7FFFFFFF
 +	return float(h % 10000) * (SimMathx.PI / 10000.0)
 +
 +
-+static func _rockAt(P: WorldPlanet.Planet, d: Array, surf: float, fine: int) -> int:
++## The bedrock of a node, from the history the ground has: the sea floor, volcanoes and rifts are basalt; a range's core is granite and its flanks schist, by the range's own strength (st[0]; st[1] the rift's);
++## limestone lies where the old shoreline was, a shallow sea's floor, also where a range's flank has since lifted it; high ground elsewhere is granite; the rest sandstone or shale.
++static func _rockAt(P: WorldPlanet.Planet, d: Array, surf: float, fine: int, st: PackedFloat64Array) -> int:
 +	var pv: Dictionary = _d.provinces
 +	if surf < float(pv.seaFloorBelow):
 +		return BASALT
@@ -1285,45 +1283,43 @@ index 000000000..5f3243433
 +			return BASALT
 +	elif fine == WorldClimate.F_VOLCANIC:
 +		return BASALT
-+	var pl: WorldLand.Plates = WorldLand.platesOf(P)
-+	var b1: float = -2.0
-+	var b2: float = -2.0
-+	var i1: int = 0
-+	var i2: int = 0
-+	for i in range(pl.n):
-+		var dot: float = d[0] * pl.cx[i] + d[1] * pl.cy[i] + d[2] * pl.cz[i]
-+		if dot > b1:
-+			b2 = b1
-+			i2 = i1
-+			b1 = dot
-+			i1 = i
-+		elif dot > b2:
-+			b2 = dot
-+			i2 = i
-+	var width: float = float(pv.edgeWidth)
-+	var edge: float = b1 - b2 + (_noise(P, d, float(pv.sedScale), 2, K_WOB) - 0.5) * width
-+	if edge < width:
-+		var tx: float = pl.cx[i2] - pl.cx[i1]
-+		var ty: float = pl.cy[i2] - pl.cy[i1]
-+		var tz: float = pl.cz[i2] - pl.cz[i1]
-+		var along: float = tx * d[0] + ty * d[1] + tz * d[2]
-+		tx -= along * d[0]
-+		ty -= along * d[1]
-+		tz -= along * d[2]
-+		var tl: float = sqrt(tx * tx + ty * ty + tz * tz)
-+		var conv: float = 0.0
-+		if tl > 1.0e-9:
-+			conv = ((pl.vx[i1] - pl.vx[i2]) * tx + (pl.vy[i1] - pl.vy[i2]) * ty + (pl.vz[i1] - pl.vz[i2]) * tz) / tl * 0.5
-+		if conv < float(pv.part):
-+			return BASALT
-+		if conv > float(pv.collide) and surf > float(pv.rangeAbove):
-+			return GRANITE if edge < width * 0.5 else SCHIST
++	if st[1] > float(pv.riftFrom):
++		return BASALT
++	if st[0] > float(pv.coreFrom):
++		return GRANITE
++	var old: float = oldGround(P, d, surf)
++	if old > float(pv.shoreLow) and old < float(pv.shoreHigh):
++		return LIMESTONE
++	if st[0] > float(pv.rangeFrom):
++		return SCHIST
 +	if surf > float(pv.highAbove):
 +		return GRANITE
-+	var sed: float = _noise(P, d, float(pv.sedScale), 1, K_SED)
-+	if sed < float(pv.sedLow):
-+		return SANDSTONE
-+	return LIMESTONE if sed < float(pv.sedHigh) else SHALE
++	return SANDSTONE if _noise(P, d, float(pv.sedScale), 1, K_SED) < float(pv.sedLow) else SHALE
++
++
++## The ground before the mountains were raised, where it can be told: the stored continents' height (the old plates raise on top of it). With the new plates on, the ground itself.
++static func oldGround(P: WorldPlanet.Planet, d: Array, surf: float) -> float:
++	if WorldLand.plateB():
++		return surf
++	var c: Dictionary = P.c
++	return ((WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.contScale, int(c.contOct), P.seed) - 0.5) * 2.0 + c.seaShift) * c.hMul
++
++
++## The lift of the beds by folding, units: nothing below rangeFrom, the whole of foldAmp where the range is strong. Parallel folds foldLen apart across one direction of the planet's own (from its seed), their
++## phase wandering a little. At the data's numbers a bed tilts 37 degrees or so at most.
++static func _fold(P: WorldPlanet.Planet, d: Array, strength: float) -> float:
++	var pv: Dictionary = _d.provinces
++	var w: float = _ss((strength - float(pv.rangeFrom)) / maxf(1.0e-6, float(pv.coreFrom) - float(pv.rangeFrom)))
++	if w <= 0.0:
++		return 0.0
++	var h: int = (P.seed * 73856093 + 19349663) & 0x7FFFFFFF
++	h = ((h ^ (h >> 13)) * 1274126177) & 0x7FFFFFFF
++	var z: float = float(h % 2000) / 1000.0 - 1.0
++	var a: float = float((h / 2000) % 6283) / 1000.0
++	var q: float = sqrt(maxf(0.0, 1.0 - z * z))
++	var across: float = (d[0] * q * SimDetMath.cos(a) + d[1] * z + d[2] * q * SimDetMath.sin(a)) * P.R
++	var phase: float = across / float(_d.beds.foldLen) + 0.3 * _noise(P, d, 2.0 * float(_d.beds.foldLen), 1, K_WOB)
++	return float(_d.beds.foldAmp) * w * SimDetMath.sin(phase * SimMathx.TAU)
 +
 +
 +# ===================================================================== what a column answers
@@ -1433,6 +1429,27 @@ index 000000000..e864b171e
 +++ b/sim/world/bones.gd.uid
 @@ -0,0 +1 @@
 +uid://c76d6quraohpn
+diff --git a/sim/world/land.gd b/sim/world/land.gd
+index ac759aa8e..6d70ed747 100644
+--- a/sim/world/land.gd
++++ b/sim/world/land.gd
+@@ -431,6 +431,16 @@ static func _terms(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> vo
+ 				_rB += (-conv - mc) / (1.0 - mc) * _bump(e, wf) * gate
+ 
+ 
++## [the mountain range's strength, the rift's] at a point of the unit sphere, about 0 to 1, from whichever plates raise the ground there (the bones' rock and folds follow it). Reads only.
++static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> PackedFloat64Array:
++	if not _loaded:
++		_load()
++	if K_B_ON:
++		return WorldPlateB.strengthAt(P, px, py, pz)
++	_terms(P, px, py, pz)
++	return PackedFloat64Array([minf(_rA, 1.0), minf(_rB, 1.0)])
++
++
+ ## The gen 2 ground at a point: `h` is the stored planet's ground there (its continents and its range blobs, the blobs scaled by keep). Returns the new height.
+ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: float) -> float:
+ 	if not _loaded:
 diff --git a/sim/world/planet.gd b/sim/world/planet.gd
 index 0874d8ece..15bc90338 100644
 --- a/sim/world/planet.gd
@@ -1445,12 +1462,78 @@ index 0874d8ece..15bc90338 100644
  
  
  ## The memo's key: the seed and the generation, and the planet's size when it is not medium (a planet is a pure function of its seed, the data and its size: docs/world/planet-sizes.md). Medium's key is today's.
+diff --git a/sim/world/plateb.gd b/sim/world/plateb.gd
+index 370f33bda..9a0510f70 100644
+--- a/sim/world/plateb.gd
++++ b/sim/world/plateb.gd
+@@ -158,6 +158,8 @@ class State extends RefCounted:
+ 	var hotB := PackedFloat64Array()    # 4 a chain: x y z of its first island, and the square of its reach
+ 	var pe := PackedFloat64Array()      # 9 a pair of cells a < b at (a * cells + b) * 9: edge normal, edge axis, a's motion less b's
+ 	var dots := PackedFloat64Array()
++	var rangeS: float = 0.0             # the closing edges' range strength of the last ground read (0 to 1), as volc: a side output
++	var riftS: float = 0.0              # ... and the rift's
+ 	var volc: float = 0.0               # the volcanic score of the last ground read (0 to 1), a side output
+ 	var lx: float = 2.0                 # the point of that read (a unit vector's parts are within 1, so 2 is "none yet")
+ 	var ly: float = 2.0
+@@ -552,6 +554,27 @@ static func volcAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	return S.volc
+ 
+ 
++## [the range's strength, the rift's] at a point, from the ground read there (as volcAt).
++static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> PackedFloat64Array:
++	var S: State = P.platesB if P.platesB != null else stateOf(P)
++	if S.lx != px or S.ly != py or S.lz != pz:
++		ground(P, px, py, pz)
++	return PackedFloat64Array([S.rangeS, S.riftS])
++
++
++## The plate of the cell nearest a point.
++static func plateAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> int:
++	var S: State = P.platesB if P.platesB != null else stateOf(P)
++	var best: float = -2.0
++	var at: int = 0
++	for i in range(S.cells):
++		var dot: float = px * S.cf[3 * i] + py * S.cf[3 * i + 1] + pz * S.cf[3 * i + 2]
++		if dot > best:
++			best = dot
++			at = i
++	return S.plate[at]
++
++
+ ## The ground at a point of the unit sphere: Research's plateGround (the full read, not the climate march's coarse one). Sets State.volc as a side output.
+ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
+ 	var S: State = P.platesB if P.platesB != null else stateOf(P)
+@@ -676,6 +699,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var volc: float = 0.0
+ 	var gsum: float = 0.0
+ 	var isles: float = 0.0
++	var rift: float = 0.0
+ 	var wig: float = (rel - 0.5) * 2.0 * Pm.edgeWiggle + (coastN - 0.5) * 2.0 * Pm.edgeWiggle2
+ 	var wr: float = Pm.bw * widthMul
+ 	var sea: float = 1.0 - land
+@@ -795,6 +819,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 					var xr: float = x - (r - 0.5) * 2.0 * Pm.riftOff
+ 					var side: float = -1.0 if _frac(r * 64.0) < 0.5 else 1.0
+ 					down += Pm.riftH * dep * _bump(xr / Pm.riftW)
++					rift = maxf(rift, dep * _bump(xr / 0.8))
+ 					var tb: float = side * xr
+ 					up += Pm.shoulderH * dep * (0.6 + 0.8 * along) * WorldPlanet._ss((tb - 0.15) / 0.25) * (1.0 - WorldPlanet._ss((tb - 0.4) / 0.4))
+ 					volc += 0.7 * dep * _bump(xr / 0.22)
+@@ -855,6 +880,8 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
+ 		h += (dn - 0.5) * 2.0 * Pm.detailAmp * WorldPlanet._ss(h / Pm.detailRamp)
+ 	S.volc = 1.0 if volc > 1.0 else volc
++	S.rangeS = clampf((apr + crest) / Pm.rangeH, 0.0, 1.0)
++	S.riftS = clampf(rift, 0.0, 1.0)
+ 	S.lx = px
+ 	S.ly = py
+ 	S.lz = pz
 diff --git a/sim/world/tools/bones_check.gd b/sim/world/tools/bones_check.gd
 new file mode 100644
-index 000000000..c3a0617b4
+index 000000000..4f907619c
 --- /dev/null
 +++ b/sim/world/tools/bones_check.gd
-@@ -0,0 +1,267 @@
+@@ -0,0 +1,303 @@
 +extends "res://sim/world/tools/check_base.gd"
 +# The bones (World, sim/world/bones.gd; data/biomes/bones.json; docs/world/planet-with-bones.md section 1): the same column whatever order the points are read in, on a cold and a warm cache and from a
 +# worker; no step between lattice cells; beds that line up between two craters; climate changing only what lies above the rock; the ring of a blow fixed by the blow; the cache bounded; the switch off.
@@ -1620,13 +1703,49 @@ index 000000000..c3a0617b4
 +		joined += 1 if col.jointDir == b.jointDir else 0
 +		wide += 1 if col.jointDir < 0.0 or col.jointDir >= SimMathx.PI or col.iceUnder < 0.0 or (col.iceUnder > 0.0 and col.fine != WorldClimate.F_SEA_ICE) else 0
 +		var ya: float = _rustUnder(col, col.rockTop)
-+		var yb: float = _rustUnder(b, ya + 100.0)
-+		off = maxf(off, absf(ya - yb))
++		var yb: float = _rustUnder(b, ya + col.warp - b.warp + 100.0)
++		off = maxf(off, absf((ya + col.warp) - (yb + b.warp)))   # one bed, tilted with the fold
 +		if col.rockTop - ya < 240.0:
 +			seen += 1
-+	ok(pairs > NP / 2 and off < 40.0, "%d pairs of points %.0f apart in one province: the rust bed is at most %.1f units higher in one than the other (%d pairs cross a province's edge)" % [pairs, APART, off, cross])
++	ok(pairs > NP / 2 and off < 40.0, "%d pairs of points %.0f apart in one province: the rust bed is at most %.1f units off the fold's own tilt (%d pairs cross a province's edge)" % [pairs, APART, off, cross])
 +	ok(wide == 0 and joined * 10 >= pairs * 9, "cracks run one way across a province: %d of %d pairs share it; %d columns have a bearing or an ice depth out of range" % [joined, pairs, wide])
 +	print("  note: at %d of %d pairs a cut one crater of tier 4 deep into the rock (240 units) reaches the rust bed" % [seen, pairs])
++
++	# ---- the rock follows the planet's history
++	var inRange: int = 0
++	var wrong: int = 0
++	var lime: int = 0
++	var limeFar: int = 0
++	var flat: float = 0.0
++	var tilted: float = 0.0
++	var pv: Dictionary = WorldBones.data().provinces
++	var many: int = 0
++	for ix in range(2000):
++		var z: float = 1.0 - (float(ix) + 0.5) / 1000.0
++		var th: float = 2.399963 * float(ix)
++		var rq: float = sqrt(maxf(0.0, 1.0 - z * z))
++		var d: Array = [rq * cos(th), z, rq * sin(th)]
++		if not WorldBones.read(P, d[0], d[1], d[2], col) or col.surf < 0.0:
++			continue
++		many += 1
++		var st: PackedFloat64Array = WorldLand.strengthAt(P, d[0], d[1], d[2])
++		var q: Array = _off(P, d, 200.0)
++		WorldBones.read(P, q[0], q[1], q[2], b)
++		var slope: float = absf(b.warp - col.warp) / 200.0
++		if st[0] > float(pv.coreFrom) + 0.1:
++			inRange += 1
++			tilted = maxf(tilted, slope)
++			wrong += 1 if col.rock != WorldBones.GRANITE and col.rock != WorldBones.BASALT else 0
++		elif st[0] < float(pv.rangeFrom) * 0.5:
++			flat = maxf(flat, slope)
++		if col.rock == WorldBones.LIMESTONE:
++			lime += 1
++			var old: float = WorldBones.oldGround(P, d, col.surf)
++			limeFar += 1 if old < float(pv.shoreLow) - 100.0 or old > float(pv.shoreHigh) + 100.0 else 0
++	print("  note: %d land points: %d in a range's core, %d on limestone" % [many, inRange, lime])
++	ok(inRange > 0 and wrong * 20 <= inRange, "a range's core is granite (or a volcano's basalt): %d of %d are not" % [wrong, inRange])
++	ok(inRange > 0 and tilted > 0.2 and tilted < 1.1 and flat < 0.05, "beds fold in a range (steepest %.2f) and lie flat away from one (%.3f)" % [tilted, flat])
++	ok(lime > 0 and limeFar * 10 <= lime, "limestone lies by the old shoreline (%d of %d columns are far from it)" % [limeFar, lime])
 +
 +	# ---- climate changes only what lies above the rock
 +	WorldDials.data()["enabled"] = true
@@ -1727,10 +1846,10 @@ index 000000000..909ca22dd
 +uid://cc2mqqj4gw4qg
 diff --git a/tools/schemas/biomes-bones.schema.json b/tools/schemas/biomes-bones.schema.json
 new file mode 100644
-index 000000000..1291564ea
+index 000000000..91337aa7e
 --- /dev/null
 +++ b/tools/schemas/biomes-bones.schema.json
-@@ -0,0 +1,882 @@
+@@ -0,0 +1,897 @@
 +{
 + "$schema": "https://json-schema.org/draft/2020-12/schema",
 + "$id": "meridian/biomes-bones",
@@ -2474,33 +2593,36 @@ index 000000000..1291564ea
 +   "type": "object",
 +   "additionalProperties": false,
 +   "required": [
-+    "edgeWidth",
-+    "collide",
-+    "part",
-+    "rangeAbove",
-+    "highAbove",
 +    "seaFloorBelow",
++    "riftFrom",
++    "coreFrom",
++    "rangeFrom",
++    "shoreLow",
++    "shoreHigh",
++    "highAbove",
 +    "sedScale",
-+    "sedLow",
-+    "sedHigh"
++    "sedLow"
 +   ],
 +   "properties": {
-+    "edgeWidth": {
++    "seaFloorBelow": {
 +     "type": "number"
 +    },
-+    "collide": {
++    "riftFrom": {
 +     "type": "number"
 +    },
-+    "part": {
++    "coreFrom": {
 +     "type": "number"
 +    },
-+    "rangeAbove": {
++    "rangeFrom": {
++     "type": "number"
++    },
++    "shoreLow": {
++     "type": "number"
++    },
++    "shoreHigh": {
 +     "type": "number"
 +    },
 +    "highAbove": {
-+     "type": "number"
-+    },
-+    "seaFloorBelow": {
 +     "type": "number"
 +    },
 +    "sedScale": {
@@ -2508,11 +2630,9 @@ index 000000000..1291564ea
 +    },
 +    "sedLow": {
 +     "type": "number"
-+    },
-+    "sedHigh": {
-+     "type": "number"
 +    }
-+   }
++   },
++   "description": "Which rock a place has: by height, the plates' range and rift strength there (0 to 1) and the old shoreline."
 +  },
 +  "beds": {
 +   "type": "object",
@@ -2521,7 +2641,9 @@ index 000000000..1291564ea
 +    "warpScale",
 +    "warpAmp",
 +    "sequences",
-+    "thickness"
++    "thickness",
++    "foldAmp",
++    "foldLen"
 +   ],
 +   "properties": {
 +    "warpScale": {
@@ -2594,6 +2716,18 @@ index 000000000..1291564ea
 +     "type": "number",
 +     "minimum": 20,
 +     "maximum": 200
++    },
++    "foldAmp": {
++     "type": "number",
++     "minimum": 0,
++     "maximum": 600,
++     "description": "How far the beds fold up and down where a range is strong, units."
++    },
++    "foldLen": {
++     "type": "number",
++     "minimum": 1000,
++     "maximum": 100000,
++     "description": "Fold to fold, units."
 +    }
 +   }
 +  },

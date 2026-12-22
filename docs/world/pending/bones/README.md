@@ -1,6 +1,6 @@
 # Park 1: the bones, off
 
-World, 21 December 2026. **Status: `bones_check` run, 0 failed** (0.46 ms a blow warm, 15.6 ms with nothing read). `grant-tools-cases.patch` is Tools' file (the schema's cases; without it the data check fails; beside the trench's, keep both sets). Contract: `docs/world/planet-with-bones.md` section 1 and `docs/architecture/broken-ground-contract.md`.
+World, 21 December 2026. **Status: revised 22 December with Research's four changes (`docs/research/planet-history.md`); the revision is not run.** The first version passed `bones_check` (0.46 ms a blow warm, 15.6 ms with nothing read). The changes: rock by the range's and rift's own strength; whichever plates raised the ground (old or new); beds folded where a range is strong; limestone by the old shoreline (with the new plates on, by today's). The last adds two small outputs in `plateb.gd` and one function in `land.gd`; no height changes. New check rows for the rock, the folds and the limestone; the thresholds (`rangeFrom` 0.12, `coreFrom` 0.5, `riftFrom` 0.3) are first guesses. `grant-tools-cases.patch` is Tools' file (the schema's cases; without it the data check fails; beside the trench's, keep both sets). Contract: `docs/world/planet-with-bones.md` section 1 and `docs/architecture/broken-ground-contract.md`.
 
 `sim/world/bones.gd` (`WorldBones`), `data/biomes/bones.json` (`"enabled": false`), its schema, `sim/world/tools/bones_check.gd` (listed in `tools/world-checks.json`), and one field on `Planet` for the column cache. Nothing reads it, so no match or hash changes.
 

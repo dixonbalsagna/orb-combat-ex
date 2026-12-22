@@ -89,7 +89,7 @@ Each row carries:
 
 ### 1.4 Layers that line up, and break into ledges
 
-A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is smooth noise of the planet point, so two craters in one province show the same beds at matching heights, with a gentle dip between them. Nothing about beds is stored.
+A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is a gentle noise of the planet point, plus folds where a range is strong (600 units up and down, about 5,000 apart, tilting a bed up to about 37 degrees). So two craters in one province show the same beds, level away from the mountains and tilted in them. Nothing about beds is stored.
 
 - **Each province has a sequence of uneven beds**: one thick and a couple of thin, about 60 units on average (one number, `beds.thickness`, while Research tries 38), at least 600 units before it repeats, which is deeper than any crater short of the largest.
 - **Each bed is hard or soft.** A crater breaks rock along its beds: the hard ones stand as ledges at their own elevations, the same in every crater. `beds()` gives their heights. About four in five are hard, two soft beds never meet (the sequence's end meeting its start included), and neighbours never share a `tone` (−1 shade, 0 base, 1 lit), so each bed reads apart.
@@ -101,10 +101,12 @@ A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is smooth noi
 
 | Place | Rock |
 | :--- | :--- |
-| range cores on colliding plate edges | granite, schist flanks |
+| a range's core, by the range's own strength | granite |
+| a range's flanks | schist |
 | rifts, volcanic ground, ocean floor | basalt, with tuff |
-| high plate interiors | granite |
-| low interiors | sandstone, limestone or shale, by a broad province noise |
+| along the old shoreline, also where a range has since lifted it | limestone |
+| other high ground | granite |
+| other low ground | sandstone or shale, by a broad noise |
 
 **Ordinary ground** (Game Design): skin and loose layer together about 150 units, beds about 60. So a tier 1 hit opens the soil, tier 3 reaches rock and tier 4 cuts about one body height into it. It varies by place: a ridge shows rock at once, deep desert sand hides it.
 
