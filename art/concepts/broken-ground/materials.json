@@ -1,0 +1,136 @@
+{
+ "note": "Art's colour for each of World's materials (docs/world/planet-with-bones.md 1.3), one base tone each; lit is 15% toward #fff4dc and shade 30% toward #0d0f18. A proposal: nothing reads it yet. World copies it into bones.json's `colour` keys when that file is made.",
+ "materials": [
+  {
+   "id": 0,
+   "name": "air",
+   "colour": null
+  },
+  {
+   "id": 1,
+   "name": "water",
+   "colour": "#2c78a8",
+   "note": "use the biome's water"
+  },
+  {
+   "id": 2,
+   "name": "paving",
+   "colour": "#767a88"
+  },
+  {
+   "id": 3,
+   "name": "fill (road base)",
+   "colour": "#4b4f5c"
+  },
+  {
+   "id": 4,
+   "name": "concrete",
+   "colour": "#9b9c9e"
+  },
+  {
+   "id": 5,
+   "name": "rubble",
+   "colour": "#8c847a"
+  },
+  {
+   "id": 6,
+   "name": "turf",
+   "colour": "#4e7c36",
+   "note": "use the biome's ground"
+  },
+  {
+   "id": 7,
+   "name": "litter",
+   "colour": "#7a5c38"
+  },
+  {
+   "id": 8,
+   "name": "soil",
+   "colour": "#6b5338",
+   "note": "use the biome's subsoil"
+  },
+  {
+   "id": 9,
+   "name": "sand",
+   "colour": "#d8b868"
+  },
+  {
+   "id": 10,
+   "name": "gravel",
+   "colour": "#9a9080"
+  },
+  {
+   "id": 11,
+   "name": "mud",
+   "colour": "#4f4434"
+  },
+  {
+   "id": 12,
+   "name": "ash",
+   "colour": "#8a868e"
+  },
+  {
+   "id": 13,
+   "name": "snow",
+   "colour": "#ebe8e2"
+  },
+  {
+   "id": 14,
+   "name": "ice",
+   "colour": "#8fbccc"
+  },
+  {
+   "id": 15,
+   "name": "frozen ground",
+   "colour": "#6c707c"
+  },
+  {
+   "id": 16,
+   "name": "crust (lava)",
+   "colour": "#3a343b",
+   "note": "a thin static orange line #dc6a26 may mark fresh crust, small areas only"
+  },
+  {
+   "id": 17,
+   "name": "sandstone",
+   "colour": "#94836d",
+   "note": "bed rock; its iron seam #a2591f is the one strong colour in a sandstone province"
+  },
+  {
+   "id": 18,
+   "name": "limestone",
+   "colour": "#a79d88",
+   "note": "bed rock"
+  },
+  {
+   "id": 19,
+   "name": "shale",
+   "colour": "#655d55",
+   "note": "bed rock"
+  },
+  {
+   "id": 20,
+   "name": "granite",
+   "colour": "#a39a8b",
+   "note": "bed rock"
+  },
+  {
+   "id": 21,
+   "name": "basalt",
+   "colour": "#453f42",
+   "note": "bed rock"
+  },
+  {
+   "id": 22,
+   "name": "schist",
+   "colour": "#6c7266",
+   "note": "bed rock"
+  },
+  {
+   "id": 23,
+   "name": "tuff",
+   "colour": "#8b8269",
+   "note": "bed rock"
+  }
+ ]
+}

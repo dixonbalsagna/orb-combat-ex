@@ -95,3 +95,7 @@ Read in place: stills 1, 3 and 5 (old on the left, new on the right; 2 and 4 not
 ## 4. G2a's first stills
 
 Send them when ready. I will read them against the ground-depth sheets (`art/concepts/ground-depth/`) for: the pattern's real size and its convergence, the haze steps, slope shading and the details, and this page's tones, edge and lip. They were drawn from a camera model, so the look gate tunes them; where the game and a sheet differ I will say which should move.
+
+## Ruling (21 December): throats a step lighter
+
+**No throat is darker than L\* 22** (it was 14). The EP, on the layered rock picture: a crack beside a fighter read as dark as the fighter's outline (about L\* 9 to 11). A crack that lightened only near a body would move with the fighter and read as a marker, so every throat is lifted instead. Where a row in the table above is darker than 22, mix it toward `#b8a898` until it reaches 22.
