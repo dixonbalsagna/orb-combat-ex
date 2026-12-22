@@ -6,9 +6,9 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Pillar 5 (Orb, 18 December):** inside a fight no fighter's behaviour depends on cities, civilians or destruction. No fight line is about a crowd, a toll or a casualty. "Knocked out" and "down", never the words for dying.
 - **Every line is said to the opponent, now** (Orb, 30 October). Never to an object, a building or an off-screen helper. (In a 3v1 the Empress commands her guards.)
 - **4 to 15 words, a complete clause, contractions** (Orb, 30 October).
-- Names are placeholders: the Protagonist, the Rival (the Anti-hero), the Empress, the Cyborg.
+- **The names are locked** (Orb, 30 October; Legal RL-211): **Grist** (the Protagonist), **Loupe** (the Rival, the Anti-hero), **Empress Orza**, **Bolus** (the Cyborg). Proper nouns only: no line puns on what a name means. The headings below use the roles.
 
-## The Protagonist (he)
+## Grist, the Protagonist (he)
 
 **What he is.** An adrenaline-junkie martial artist. A fight is a puzzle he plays with his own skeleton, and he is delighted by anyone good at it.
 
@@ -19,7 +19,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Never.** An apology during a fight (Orb ruled). Confusion ("Wait, how'd you..."). Speeches, righteousness, anger rants. Insults (he grades, he doesn't insult). A line to a shop.
 - **Orb's own lines.** "Hey, you're fast!" "You're really strong!" "Try not to rotate your shoulder like that..." "Mind the roofs!"
 
-## The Rival, the Anti-hero (he)
+## Loupe, the Rival (he)
 
 **What he is.** A proud precision elite with a hair-trigger inferiority complex. Surgical disdain over a bruised ego.
 
@@ -30,7 +30,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Never.** Admitting respect plainly. Patience ("Take your time"). Pity. Playground dares ("I dare you"). The old past-tense obituary habit as a default.
 - **Orb's own lines.** "I'm not impressed." "You're not holding back, are you?" "Are we here to play games?" "This is the fight you wanted, right?"
 
-## The Empress (she)
+## Empress Orza (she)
 
 **What she is.** A sadistic sovereign: a booming, theatrical tyrant who treats the fight as her performance.
 
@@ -41,7 +41,7 @@ Narrative and Fighter Identity, 2026-12-21, on the EP's brief (ADR 0017). One pa
 - **Never.** Calling a guard in a 1v1. Whining about her silk or her outfit (Orb: "a frustrated shopper"). A dry bureaucratic joke mid-fight. A line about the wall that hit her.
 - **Orb's picks.** "Oh, you dirtied the silk? That'll cost you a limb." "Gahaha! Good hit! Now watch how an Empress breaks things!" "Petition denied! Crawl back if your legs still work!"
 
-## The Cyborg (he)
+## Bolus, the Cyborg (he)
 
 **What he is.** A ravenous bio-mech: a demon appetite bolted into a robot chassis, held in by a limiter chip.
 

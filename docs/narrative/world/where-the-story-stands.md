@@ -1,0 +1,43 @@
+# Where the story stands
+
+Narrative, 2026-12-21, on the EP's brief. Read from `docs/ep/vision.md`, Orb's marked and unmarked homework pages (read only), `lore-core-options.md`, `backstory-skeleton.md`, `identity.md` and Legal's review of the names. AI-written (Claude).
+
+## Settled: Orb said it or picked it
+
+| What | Where it stands |
+| :--- | :--- |
+| Names | **Grist** (Protagonist), **Loupe** (Rival), **Empress Orza**, **Bolus** (Cyborg). Locked 30 October; in the game |
+| Frame | The fourth season of an anime that doesn't exist, with a past behind it. Twelve fighters in time |
+| Tone | Mature destruction, a humorous voice, a sincere homage, rule of cool. Not spooky |
+| Where power comes from | **Orb's surface** (30 October, their own words): an endless surface rushes at every living thing and passes around it through a tunnel the exact shape of its body. Masters touch it, it turns to vapour, and that is auras and beams |
+| Grist | Earnest, loves a fight more than he watches the wreckage, fights for people he loves, gathers scattered pieces to move a fight where nobody gets hurt, and shows his last form there |
+| Loupe | Proud, ranks everyone, wants to be seen winning, glasses always on. Can accept a fusion item from Grist |
+| Empress Orza | Image first. Hates changing shape because of the paperwork, which is heard and never shown. Guard of honour. No three-on-one unless she brings them |
+| Bolus | Eats tech and scrap, hungry for the strongest fighters, molts into bigger suits. Never civilians. Loud |
+| Campaign | A filler or post-season arc inside the show: episodes of five planet stages with route maps, one to four episodes an arc, drop-in co-op, damage carried until a new story |
+| Planets | A new one each run, perhaps with the same name (Orb, the arenas page). Each launch fighter gets their own themed patch of it |
+| Rules of the universe | No time manipulation, only very high speed. The collectibles are never orbs. No civilian deaths; people scatter |
+
+## Open: nobody has said
+
+- **What happened in seasons one to three,** and what set up this one.
+- **Why these four are here fighting now.**
+- How you touch the surface (timing, self or damage), what counts as alive, whether the planet is, whether there's anything behind it. Those questions are on Orb's surface page, unanswered.
+- Each fighter's past: home, teacher, the people they love, when Loupe met Grist, what Orza rules and why she came, what Bolus was before.
+- What the scattered pieces are.
+- What the planet is called.
+- What ordinary people think of fighters, and who looks after them.
+- Why the world wraps, and why a fight runs on a ring through both fighters.
+- Where a custom fighter fits.
+
+## Contradictions, and what I'd treat as current
+
+| The clash | What's current |
+| :--- | :--- |
+| Orb's surface against the three power ideas written later (Furnace, Tide, Regard) and the backstory skeleton's power questions | **The surface.** The three are older pitches; the homework page about them still exists and should be retired |
+| Bolus eats civilians and turns them into sandwiches (September) against never civilian deaths (31 October) | **Never civilians.** The old line in `identity.md` ("The restaurant is now open") is stale |
+| "A representative planet with consistent names" (16 October) against "a new planet every run" (the arenas page) | **New every run.** The name Everhold has no hold on Orb |
+| The demon companion Bolus must eat (September) against gathering tech from skyscrapers and an Antarctic lab (31 October) | The later one, but his goal is a **brainstorm**, not canon |
+| Orza's guard: all three come back for an encore (September) against at most two at once (October) | **Two at once**, so the encore needs a second look |
+| The villain feeds on destruction and the hero protects the city (31 October) against fights that no longer depend on either (18 December) | **The later.** Both return as campaign events |
+| `identity.md` and my own fighter briefs call the names placeholders | **The names are locked.** I've corrected the briefs; `identity.md` is an old record |
