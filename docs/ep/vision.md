@@ -2062,3 +2062,9 @@ What follows: no character model is built from the first page. Art draws about a
 What follows: the partner picture is shelved. D-pad Up's swing and lock (`docs/design/rulings-2026-12-19.md` section 9.7) lead the co-op work after the next copy. Solo play keeps no control over depth.
 
 **The mixed case, the same night.** Asked whether a locked player's ring should keep following a partner who breaks away, or both should come apart, with the EP's pick that it keeps following "so whoever wants to stay together never gets lost", Orb said: "exactly!"
+
+## Orb on the planet and its ground (2026-12-21, night, in chat)
+
+"the thing I'm excited about is getting the terrain destruction and planet generation to coexist with a high level of detail, quality, and refinement."
+
+What follows: `docs/ep/proposals/planet-and-ground.md`, the team's main work after the next copy.
