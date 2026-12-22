@@ -78,7 +78,9 @@ No new cut, fade or blur. With the meeting off, only the landscape lean changes.
 
 ## Still owed
 
-1. **Two things not seen as pictures yet.** A bounce and a stuck body in their own view: staged readings only. And with the option "Launch camera" set to Hold (the default is Auto), a one-on-one's cut to a fighter you sent out of view now comes at the building hit, not at the landing: from the code only. **The right moment is the hit that stops or turns them.** Going through a building shouldn't count: the cut lasts only 0.5 s, so it would end before the landing. That's one line in `_meet_hit`, not made yet.
+1. **A stuck body in its own view hasn't been seen as a picture yet,** only as a staged reading. A bounce and the "Hold" launch camera now have been (results.txt, section 15):
+   - **A bounce in its own view passes.** On the player's own PC the picture is the same with and without the change. In a split the thrown side comes at most 1.3% closer (tick 49), and no jolt is added. All 8 captures pass the flash check.
+   - **"Hold" stays as it is: the cut comes at the first building.** A change was tried in scratch, so that going through a building wouldn't end the hold, and it's withdrawn. Today's cut shows the whole smash. The changed one showed the sender standing alone while five houses broke out of sight, and it failed the flash check in one of four readings (3.5, over 3, Reduce flashing on). The reason given for it was wrong too: today's cut lasts long enough to show the end of the flight in 11 of the 13 sends where the two differ.
 2. **If the solid walls ever come on:** a short rush beside a tower could lift a player onto its roof in one tick, up to 15,558 units (`building_meet_read.gd -- --over`). With the walls off it can't happen, as a fighter's own rush passes buildings. Encounter's to fix, Camera's to read again.
 
 ## Left as it is

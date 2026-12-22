@@ -584,3 +584,16 @@ roof             the body's PC    jolt 0.010 at 131 zoom 0.0058 pace 2.59 body o
 04:27 HIT flash ownpc normal before: s1 ht_ownpc_normal_before 140 960x540 0.5 0 0.5 0.5 0/1 0 PASS | s2 ht_ownpc_normal_before 140 480x270 0.5 0 0.5 0.5 0/1 0 PASS
 04:29 HIT capture ownpc normal after exit 0: {"hits": [[11, "fall:,hit:through"], [17, "fall:,hit:through"], [34, "fall:,fall:,fall:"], [43, "fall:"]], "push_ticks": 38, "push_from": 11, "push_to": 48, "push_peak": 1.0444, "own_view_at_push": [[11, 0, 0.625, "launch", "solo"], [23, 0, 1, "launch", "solo"], [35, 0, 1, "launch", "solo"], [47, 0, 1, "launch", "solo"]], "shot_ticks": 0, "changed_line": 0, "jolt": 0.0223, "jolt_at": 5}
 04:29 HIT flash ownpc normal after: s1 ht_ownpc_normal_after 140 960x540 0.5 0 0.5 0.5 0/1 0 PASS | s2 ht_ownpc_normal_after 140 480x270 0.5 0 0.5 0.5 0/1 0 PASS
+
+15. A BOUNCE IN ITS OWN VIEW, AND "HOLD", AS PICTURES (22 December)
+960 by 540, 140 frames, the camera's state printed from inside each capture. Ticks are counted from the send. The change was turned on and off inside one build.
+Bounce: 1,800 units a second into a low tower (planet 13, touch 1), bounced at tick 29 in every capture.
+  own PC, both flash modes: the push ran on ticks 29 to 60 (state 1.0285 at most) but the one picture drawn doesn't use it: zoom and place the same to the last digit, before and after. Hardest change 0.0062 both ways.
+  split, Reduce flashing on: 1.3% closer at most (tick 49), differs on ticks 34 to 92. Hardest change 0.0133 before, 0.0136 after. Reduce flashing off: 0.0061 before, 0.0060 after.
+  flash: 8 of 8 captures PASS at both sizes. In the split the controls card covers the thrown fighter in the stills, before and after.
+Hold: the computer sent at 6,000 through five houses (planet 11, touch 2), the option set as a player sets it.
+  two earlier rounds were void: the state said "auto", because main reads the options every frame. Only the third round counts.
+  today (a through ends the hold): hold ticks 13 to 21, cut 22 to 52, then the split. Flash PASS, 2 at both sizes, both modes.
+  tried (only a stop, a bounce or the ground ends it): hold 13 to 39, cut 40 to 70. Reduce flashing on: 3.5 at full size, FAIL (over 3), 2.5 at half size. Reduce flashing off: 2.5, PASS. Withdrawn.
+  staged search, 27 sends: Hold ran in none of the 9 at 4,200 units a second and in 15 of the 18 at 6,000 or 9,000. The two cuts differ in 13; in 11 the end of the flight falls inside today's 30-tick cut.
+  as Hold begins the picture's step changes by 0.04 of a width in one tick, in both modes and both ways: the picture is following the pair at 0.036 a tick and stops. With the meeting off the staged reading is the same, so it's older than this work.

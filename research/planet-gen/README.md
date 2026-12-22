@@ -208,6 +208,7 @@ About 0.8 matches today's planet. More land also makes it drier, so the climate 
 | `gen/game.mjs` | The game's planet as it is now (today's ground, poles and climate), and the same with the plates on: `planet(seed, plates).sample(x, y, z)` |
 | `ranges-count.mjs` | The new ranges (2, 3, 3b and 4) against the plates as they are and today, on twelve seeds |
 | `check-seams.mjs` | Whether the ground steps where one landform hands over to the next, for the plates as they are and all four new ranges |
+| `check-walk.mjs` | Whether the ground steps anywhere along 480 walks on each of three planets, for the plates as they are and the two shapes the engine has, with planted steps it has to find |
 | `plates-side.mjs`, `check-game.mjs` | Today beside the plates, drawn and counted; the port against World's maps |
 | `gen/index.mjs` | The approaches as `init(seed)` and `sample(x, y, z)` |
 | `lib/render.mjs`, `lib/img.mjs`, `lib/biomes.mjs` | Maps, globes, the ring strip, the picker, the stats, the PNG writer and 5x7 font, the biome palette |

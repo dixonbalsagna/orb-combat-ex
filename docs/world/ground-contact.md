@@ -479,6 +479,10 @@ Orb's ruling (vision.md): charged shots can damage and possibly level a building
 - 40 matches: shots that end on a building 43 (a match's worth about one), floor hits none at these numbers (a quarter of the hit points has to be pooled before a floor fails). 100 matches, HEAD against the re-fit: length 471.0 against 472.7 s, structures 77.5 against 80.7 of 196, civilians 23% both, craters 26 both. Game Design's guard (at most 2% of structures a minute at tier 1, 4% at tier 2) is a per-tier rate QA measures; mine are totals, so I read no failure into 80.7 against 77.5 (both sides carry the landing blasts the build already has), but QA should check the guard after the window.
 - The test `directcheck.gd` has 0 failed checks on the re-fit.
 
+## Known fault of today's trench (2026-12-22)
+
+A long fast skid can catch on the furrow it has just cut: the next column ahead stands higher than the floor it is on by more than the wall test allows, and the journey ends as a `wall` (seen at 1,282 u/s on level test ground). The trench parks (`trench-paths`) open the trench behind the body and leave its way as it was, so it goes with them; no separate fix (Executive Producer, 22 December).
+
 ## 29. The window rebased onto Simulation's shots second round (scratch on HEAD cf0466f plus `shots2.py code` and `hash`, 2026-10-02)
 
 Ruling (EP): Simulation's exact swept test is the one, `SimShots.hitStructure(S, shot, building)` is the hook and World's `shotBuilding` is its body. Everything is in `docs/world/scratch-build/window/`: `mk_window.py` (run it on the tree after Simulation's commit: `python mk_window.py . docs/world/scratch-build/window/sh5 [off]`, `off` leaves `structures` false), `sh5/blast.gd` and `sh5/blast.json` (the section 28 blast without its own test), `directcheck.gd` and `minecheck.gd` (my tools for `sim/world/tools/`).

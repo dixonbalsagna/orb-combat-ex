@@ -1,0 +1,15 @@
+diff --git a/tools/fixtures/virtual/data/biomes/contact.json b/tools/fixtures/virtual/data/biomes/contact.json
+index dedf9ca77..3650b499d 100644
+--- a/tools/fixtures/virtual/data/biomes/contact.json
++++ b/tools/fixtures/virtual/data/biomes/contact.json
+@@ -38,7 +38,9 @@
+   "tumble": {
+     "brakeMul": 2,
+     "maxSeconds": 1.2,
+-    "cappedTail": 0.3
++    "cappedTail": 0.3,
++    "endBelow": 0,
++    "holdSeconds": 3
+   },
+   "journey": {
+     "maxContacts": 8,

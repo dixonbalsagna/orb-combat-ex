@@ -1,0 +1,131 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 862431e..b968e23 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -168,6 +168,8 @@ const PATCH_RISE_S: float = 0.15         # ... and solid again over this, once t
+ ## wall's pixels in a fixed screen pattern, plain (no windows), and its edges whole, GHOST_LINE_PX wide, GHOST_EDGE_K of its tone. Orb:
+ ## "include a transparent model of the building ... it makes it slightly confusing to tell where buildings actually are".
+ const GHOST_FILL: float = 0.25
++const GHOST_CUT: float = -45.0           # ... and only what stands in front of this depth, just behind the fighters' line: a building on the line keeps its far half solid, a wall to stand against (ADR 0015)
++const GHOST_ON_LINE: float = 25.0        # a building on the line is in the way of a body only when it covers him: within this of his sight line (STUB_MARGIN for one wholly in front)
+ const GHOST_FOOT := Vector2(450.0, 700.0)   # its footing is solid from the second distance to the lens on, and as see-through as the rest from the first: nearer, 40 units of doors and wall fill the foot of the picture and flash as they pass
+ const GHOST_AHEAD_V: float = 2000.0      # a body faster than this (units a second) has what he is about to pass behind opened before it is in the picture,
+ const GHOST_AHEAD_S: float = 0.3         # ... as far ahead as he flies in this long,
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 0184185..59f103e 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -592,19 +592,21 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
+ 		var pts: Array = []
+ 		var on_x: Array = []
+ 		for i in range(n):
+-			if seen[i] and (only < 0 or only == i):
++			if seen[i] and (only < 0 or only == i or S.fighters[i].hd == null or int(S.fighters[i].hd.kind) == 0):   # (in a split, a half opens for every player in its view; a pack's body only in one picture)
+ 				pts.append(chest[i])
+ 				on_x.append(i)
+ 		on_x.sort_custom(func(p, q): return (px[p] as Vector2).x < (px[q] as Vector2).x)
++		var gaps: Array = []
+ 		for k in range(on_x.size() - 1):
+ 			var c0: Vector3 = chest[on_x[k]]
+ 			var c1: Vector3 = chest[on_x[k + 1]]
+ 			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
+ 			for m in range(1, steps):
+-				pts.append(c0.lerp(c1, float(m) / steps))
++				gaps.append(c0.lerp(c1, float(m) / steps))
+ 		pts.append_array(_struggle(S, chest))
+ 		var los_b: Dictionary = {}
+ 		planet.occluders_bent(S, _tiles, eye, cam_x, pts, RenderLook.STUB_MARGIN, Array(aim), los_b)
++		planet.occluders_bent(S, _tiles, eye, cam_x, gaps, RenderLook.STUB_MARGIN, Array(aim), los_b, true)   # (a wall between two of them hides neither)
+ 		var fly: Array = _thrown(S, chest, on_x)
+ 		if not fly.is_empty():
+ 			var los_a: Dictionary = {}
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 8f7a307..f8f77ec 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -2961,7 +2961,9 @@ func occluders(S: SimState, cand: Array, eye: Vector3, cam_x: float, p: Vector3,
+ ## see-through (RenderSeeThrough): the buildings between the lens and any of pts as the tile ground draws them, bent and turned (tg.bent_place,
+ ## the shader's globe_dir: a swing's turn moves a building's place on the screen from where its plan has it). The same box test as occluders,
+ ## on the building's place in the view, its footprint turned with it. Added to out. skip: buildings to leave out (an aimed one stays whole).
+-func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary) -> void:
++## One the fighters' line runs through (a wall, ADR 0015) is in the way only of a body it covers (GHOST_ON_LINE), and with gaps (pts stand between two
++## fighters, not on one) never: it hides neither, and it is the wall they stand against. Its half behind the line stays solid (GHOST_CUT).
++func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary, gaps: bool = false) -> void:
+ 	if pts.is_empty():
+ 		return
+ 	for bi in (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
+@@ -2982,13 +2984,17 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m:
+ 			var span: float = eye.z - q.z
+ 			if span < 1.0 or zf <= q.z + 1.0 or zb >= eye.z:
+ 				continue
++			var on_line: bool = zb < q.z
++			if on_line and gaps:
++				continue
++			var mm: float = minf(m, RenderLook.GHOST_ON_LINE) if on_line else m
+ 			var t0: float = (maxf(zb, q.z) - q.z) / span
+ 			var t1: float = (minf(zf, eye.z) - q.z) / span
+ 			var x0: float = q.x + (eye.x - q.x) * t0
+ 			var x1: float = q.x + (eye.x - q.x) * t1
+-			if maxf(x0, x1) < pl.x - hx - m or minf(x0, x1) > pl.x + hx + m:
++			if maxf(x0, x1) < pl.x - hx - mm or minf(x0, x1) > pl.x + hx + mm:
+ 				continue
+-			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + m:
++			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + mm:
+ 				continue
+ 			out[bi] = true
+ 			break
+@@ -3425,6 +3431,7 @@ func _building_mat() -> ShaderMaterial:
+ 	m.set_shader_parameter("win_lit", RenderLook.col(RenderLook.WINDOW_LIT))
+ 	m.set_shader_parameter("ghost_foot", RenderLook.GHOST_FOOT)
+ 	m.set_shader_parameter("ghost_look", Vector4(RenderLook.STUB_H, RenderLook.GHOST_FILL, RenderLook.GHOST_LINE_PX, RenderLook.GHOST_EDGE_K))
++	m.set_shader_parameter("ghost_cut", RenderLook.GHOST_CUT)
+ 	m.set_shader_parameter("win_glass", RenderLook.col(RenderLook.WINDOW_GLASS))
+ 	m.set_shader_parameter("dmg_bite", RenderLook.DMG_BITE)
+ 	m.set_shader_parameter("dmg_crack", RenderLook.DMG_CRACK)
+diff --git a/render/shaders/building.gdshader b/render/shaders/building.gdshader
+index fe1f2da..c9e22db 100644
+--- a/render/shaders/building.gdshader
++++ b/render/shaders/building.gdshader
+@@ -96,6 +96,7 @@ render_mode unshaded, cull_disabled;
+ 
+ uniform sampler2D stub_tex : filter_nearest, repeat_disable;
+ uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
++uniform float ghost_cut = -45.0;     // see-through: only what stands in front of this depth of the view goes (RenderLook.GHOST_CUT)
+ uniform vec2 ghost_foot = vec2(450.0, 700.0);   // ... but a building this near the lens keeps no solid footing (RenderLook.GHOST_FOOT)
+ uniform sampler2D cut_tex : filter_nearest, repeat_disable;
+ uniform sampler2D win_tex : filter_nearest, repeat_disable;
+@@ -448,9 +449,10 @@ void fragment() {
+ 	}
+ 	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
+ 	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
++	float gh_z = v_view.z + INV_VIEW_MATRIX[3].z;   // this pixel's depth in the view, 0 on the fighters' line (the tile ground's rule: the strip's rows go whole)
+ 	bool gh_low = v_wy <= vi_winb.x + ghost_look.x;   // its footing
+ 	float gh_k = gh_low ? vi_foot : vi_ghost;
+-	bool gh_on = gh_k > 0.001;
++	bool gh_on = gh_k > 0.001 && (gh_z > ghost_cut || globe_r <= 0.0);
+ 	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
+ 	float gh_py = max(fwidth(v_wy), 1.0e-4);   // (outside the branch: a quad's pixels need not all take it)
+ 	float gh_px = max(fwidth(v_face.x), 1.0e-4);
+diff --git a/render/tools/open_check.gd b/render/tools/open_check.gd
+index 01c889d..06832ba 100644
+--- a/render/tools/open_check.gd
++++ b/render/tools/open_check.gd
+@@ -484,6 +484,18 @@ func _run() -> void:
+ 	var bsrc: String = FileAccess.get_file_as_string("res://render/shaders/bend.gdshaderinc")
+ 	var brule: bool = bsrc.find("if (st_on > 0) {") >= 0 and bsrc.find("return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;") >= 0
+ 	_expect(lv.y < eye3.z - 400.0 and o1.has(li) and not o2.has(li) and brule, "see-through over the tile ground's band: in a view turned %.0f degrees the low building on the line from the lens to a point behind it is in the way, and beside it not; with the switch on the band stands every building and clears only within %.0f of the lens" % [rad_to_deg(tn.a), RenderSeeThrough.lens_clear()])
++	# a building on the fighters' line (a wall, ADR 0015): in the way only of a body it covers; its far half stays
++	tn.a = 0.0
++	var wp: Vector2 = tn.bent_place(SimWrap.sdx(vcx, lgp.x), lgp.y)
++	var wy: float = P._top[li] - 0.5 * WorldStructures.curH(low)
++	var lean := Vector3(wp.x - 0.5 * low.w - SimDepth.rx, wy, wp.y)
++	var got: Array = []
++	for q in [[lean, Vector3(lean.x - 150.0, wy, wp.y + 1166.0), false], [lean, Vector3(wp.x + 0.5 * low.w + 600.0, wy, wp.y + 1166.0), false], [Vector3(wp.x, wy, wp.y), Vector3(wp.x, wy, wp.y + 1166.0), false], [Vector3(wp.x, wy, wp.y), Vector3(wp.x, wy, wp.y + 1166.0), true]]:
++		var ow: Dictionary = {}
++		P.occluders_bent(S, tn, q[1], vcx, [q[0]], RenderLook.STUB_MARGIN, [], ow, q[2])
++		got.append(ow.has(li))
++	var csrc: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
++	_expect(got == [false, true, true, false] and csrc.find("(gh_z > ghost_cut || globe_r <= 0.0)") >= 0 and float(P._bld_mat.get_shader_parameter("ghost_cut")) == RenderLook.GHOST_CUT, "a building on the fighters' line: a body leaning on it in the open leaves it whole, one its near half covers and one inside it open it, the gap between two fighters doesn't (%s); and only its half in front of the line goes see-through" % str(got))
+ 	# opened ahead of time (PaneWorld._thrown, _struggle): what a body thrown fast is about to pass behind, and the whole stretch of two beams meeting
+ 	tn.a = 0.0
+ 	var f0 = S.fighters[0]

@@ -1,0 +1,533 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a65424d..53bfe2e 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -297138,6 +297138,83 @@
+         "pointer": "/params/landShare"
+       }
+     },
++    {
++      "id": "ranges-ribbed-ok",
++      "schema": "biomes-ranges.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ranges.json",
++          "set": {
++            "/shape": "ribbed"
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "ranges-unknown-shape",
++      "schema": "biomes-ranges.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ranges.json",
++          "set": {
++            "/shape": "round"
++          }
++        }
++      ],
++      "expect": {
++        "rule": "enum",
++        "pointer": "/shape"
++      }
++    },
++    {
++      "id": "ranges-seg-zero",
++      "schema": "biomes-ranges.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ranges.json",
++          "set": {
++            "/jagged/seg": 0
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMinimum",
++        "pointer": "/jagged/seg"
++      }
++    },
++    {
++      "id": "ranges-stray-too-far",
++      "schema": "biomes-ranges.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ranges.json",
++          "set": {
++            "/ribbed/stray": 0.5
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/ribbed/stray"
++      }
++    },
++    {
++      "id": "ranges-body-one",
++      "schema": "biomes-ranges.schema.json",
++      "mutate": [
++        {
++          "file": "data/biomes/ranges.json",
++          "set": {
++            "/ribbed/body": 1
++          }
++        }
++      ],
++      "expect": {
++        "rule": "exclusiveMaximum",
++        "pointer": "/ribbed/body"
++      }
++    },
+     {
+       "id": "wrecks-reach-zero",
+       "schema": "biomes-wrecks.schema.json",
+diff --git a/tools/schemas/biomes-ranges.schema.json b/tools/schemas/biomes-ranges.schema.json
+new file mode 100644
+index 0000000..e8fff8b
+--- /dev/null
++++ b/tools/schemas/biomes-ranges.schema.json
+@@ -0,0 +1,411 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-ranges",
++  "title": "biomes.ranges/1",
++  "description": "data/biomes/ranges.json: the shape of a mountain range on planet generation 2's B plates (WorldRanges; Research's JAGGED and RIBBED, research/planet-gen/gen/game.mjs). Version field: schema. Policy: every key required, objects closed except keys starting with an underscore.",
++  "type": "object",
++  "required": [
++    "schema",
++    "_about",
++    "shape",
++    "jagged",
++    "ribbed"
++  ],
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  },
++  "properties": {
++    "schema": {
++      "const": "biomes.ranges/1"
++    },
++    "shape": {
++      "enum": [
++        "own",
++        "jagged",
++        "ribbed"
++      ],
++      "description": "own: the plates' own ranges, and nothing else in this file is read."
++    },
++    "jagged": {
++      "type": "object",
++      "description": "Research's option 3: one crest that rises to peaks and falls to passes.",
++      "required": [
++        "wide",
++        "short",
++        "rangeH",
++        "apron",
++        "crestLo",
++        "peakScale",
++        "peakOct",
++        "knee",
++        "upCap",
++        "seg",
++        "sway",
++        "saddle",
++        "low",
++        "stray",
++        "stream",
++        "jag",
++        "jagLo",
++        "jagW",
++        "mountainAbove",
++        "highlandH"
++      ],
++      "additionalProperties": false,
++      "properties": {
++        "wide": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 4,
++          "description": "How many times as far from its edge a range reaches as the plates' own."
++        },
++        "short": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "The steep side's width as a share of the inland side's."
++        },
++        "rangeH": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "The range's height before the height limit, units."
++        },
++        "apron": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The foothills' share of it."
++        },
++        "crestLo": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "What the peaks noise leaves of a mountain where it cuts deepest."
++        },
++        "peakScale": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "The peaks noise's scale, units."
++        },
++        "peakOct": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 6,
++          "description": "Its octaves."
++        },
++        "knee": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "Where the height limit begins, units."
++        },
++        "upCap": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "What it eases toward, over knee (the loader checks), units."
++        },
++        "seg": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "The distance from peak to peak along the edge, radians: 64 of them are drawn, then they repeat."
++        },
++        "sway": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1.9,
++          "description": "How far a peak stands off the middle of its stretch."
++        },
++        "saddle": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "A pass's height, as a share of the highest peak's."
++        },
++        "low": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The lowest peak's height, as a share of the highest's."
++        },
++        "stray": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 0.4,
++          "description": "How far a peak stands off the line, in shares of the range's width. Over 0.4 a range would be cut off at its outer edge."
++        },
++        "stream": {
++          "type": "integer",
++          "minimum": 0,
++          "description": "The seed stream of the peaks' draws."
++        },
++        "jag": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "Where up a mountain the cut is whole, as a share of its height."
++        },
++        "jagLo": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The peaks noise's value where nothing is left to cut."
++        },
++        "jagW": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "How far above it the noise spares the mountain."
++        },
++        "mountainAbove": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "Ground above this is mountains, in place of climate.json's b.mountainAbove, units."
++        },
++        "highlandH": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "And above this highland, in place of its b.highlandH, units."
++        }
++      }
++    },
++    "ribbed": {
++      "type": "object",
++      "description": "Research's option 4: separate summits on a low ridge, with shoulders and gullies.",
++      "required": [
++        "wide",
++        "short",
++        "rangeH",
++        "apron",
++        "crestLo",
++        "peakScale",
++        "peakOct",
++        "knee",
++        "upCap",
++        "seg",
++        "sway",
++        "saddle",
++        "low",
++        "stray",
++        "stream",
++        "jag",
++        "jagLo",
++        "jagW",
++        "mountainAbove",
++        "highlandH",
++        "even",
++        "body",
++        "tip",
++        "turn",
++        "shrink",
++        "shoulder",
++        "ribs",
++        "ribDeep",
++        "ribRun",
++        "ribFrom",
++        "ribOff",
++        "ribLo"
++      ],
++      "additionalProperties": false,
++      "properties": {
++        "wide": {
++          "type": "number",
++          "minimum": 1,
++          "maximum": 4,
++          "description": "How many times as far from its edge a range reaches as the plates' own."
++        },
++        "short": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "The steep side's width as a share of the inland side's."
++        },
++        "rangeH": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "The range's height before the height limit, units."
++        },
++        "apron": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The foothills' share of it."
++        },
++        "crestLo": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "What the peaks noise leaves of a mountain where it cuts deepest."
++        },
++        "peakScale": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "The peaks noise's scale, units."
++        },
++        "peakOct": {
++          "type": "integer",
++          "minimum": 1,
++          "maximum": 6,
++          "description": "Its octaves."
++        },
++        "knee": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "Where the height limit begins, units."
++        },
++        "upCap": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "What it eases toward, over knee (the loader checks), units."
++        },
++        "seg": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "The distance from peak to peak along the edge, radians: 64 of them are drawn, then they repeat."
++        },
++        "sway": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1.9,
++          "description": "How far a peak stands off the middle of its stretch."
++        },
++        "saddle": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "A pass's height, as a share of the highest peak's."
++        },
++        "low": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The lowest peak's height, as a share of the highest's."
++        },
++        "stray": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 0.4,
++          "description": "How far a peak stands off the line, in shares of the range's width. Over 0.4 a range would be cut off at its outer edge."
++        },
++        "stream": {
++          "type": "integer",
++          "minimum": 0,
++          "description": "The seed stream of the peaks' draws."
++        },
++        "jag": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "Where up a mountain the cut is whole, as a share of its height."
++        },
++        "jagLo": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The peaks noise's value where nothing is left to cut."
++        },
++        "jagW": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "How far above it the noise spares the mountain."
++        },
++        "mountainAbove": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "Ground above this is mountains, in place of climate.json's b.mountainAbove, units."
++        },
++        "highlandH": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 20000,
++          "description": "And above this highland, in place of its b.highlandH, units."
++        },
++        "even": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 10,
++          "description": "How far the weaker ranges are raised toward the strongest."
++        },
++        "body": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "exclusiveMaximum": 1,
++          "description": "The share of a summit's reach with straight sides."
++        },
++        "tip": {
++          "type": "number",
++          "minimum": 0,
++          "exclusiveMaximum": 0.95,
++          "description": "Where up a mountain the noise stops cutting."
++        },
++        "turn": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "How strictly tall and short peaks take turns along a range."
++        },
++        "shrink": {
++          "type": "number",
++          "minimum": 0,
++          "exclusiveMaximum": 1,
++          "description": "How much smaller all round the shortest peak is."
++        },
++        "shoulder": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "The height of a shoulder, as a share of its peak's."
++        },
++        "ribs": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 10,
++          "description": "How close the gullies stand; higher is more of them."
++        },
++        "ribDeep": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "How deep they cut, as a share of the height there."
++        },
++        "ribRun": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 4,
++          "description": "How much a gully wanders on its way down."
++        },
++        "ribFrom": {
++          "type": "number",
++          "minimum": 0,
++          "maximum": 1,
++          "description": "How far from the top they begin."
++        },
++        "ribOff": {
++          "type": "number",
++          "exclusiveMinimum": 0,
++          "maximum": 1,
++          "description": "How far off the ridge line they are whole."
++        },
++        "ribLo": {
++          "type": "number",
++          "minimum": 0,
++          "exclusiveMaximum": 1,
++          "description": "The noise's value where a gully begins."
++        }
++      }
++    }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index d57dc55..345fd08 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -615,6 +615,10 @@
+       "match": "data/biomes/plates-b.json",
+       "schema": "biomes-plates-b.schema.json"
+     },
++    {
++      "match": "data/biomes/ranges.json",
++      "schema": "biomes-ranges.schema.json"
++    },
+     {
+       "match": "data/biomes/planet.json",
+       "schema": "biomes-planet.schema.json"
+diff --git a/tools/world-statics.mjs b/tools/world-statics.mjs
+index 6e0bc27..4eaefa0 100644
+--- a/tools/world-statics.mjs
++++ b/tools/world-statics.mjs
+@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
+ const root = resolve(import.meta.dirname, '..');
+ export const FILE = join(root, 'tools', 'world-statics.json');
+ /** The modules of sim/world a build runs (stage A, the planet and its ring, and stage B, the match's world), by the census of docs/world/planet-build-audit.md. */
+-export const MODULES = ['planet', 'climate', 'land', 'sites', 'rivers', 'field', 'field_cache', 'size', 'dials', 'biomes', 'lakes', 'plan', 'waterrec', 'settlements', 'plateb', 'lanes', 'terrain', 'water', 'landmarks', 'density'];
++export const MODULES = ['planet', 'climate', 'land', 'sites', 'rivers', 'field', 'field_cache', 'size', 'dials', 'biomes', 'lakes', 'plan', 'waterrec', 'settlements', 'plateb', 'ranges', 'lanes', 'terrain', 'water', 'landmarks', 'density'];
+ export const KINDS = ['data', 'bind', 'memo', 'slot', 'override', 'counter', 'unreviewed'];
+ 
+ /** The static var names of a GDScript source, in order. Pure. */

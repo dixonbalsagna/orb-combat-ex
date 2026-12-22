@@ -1,0 +1,342 @@
+diff --git a/data/biomes/contact.json b/data/biomes/contact.json
+index 0062420f0..a05ea0880 100644
+--- a/data/biomes/contact.json
++++ b/data/biomes/contact.json
+@@ -29,7 +29,9 @@
+   "tumble": {
+     "brakeMul": 0.6,
+     "maxSeconds": 1.2,
+-    "cappedTail": 0.3
++    "cappedTail": 0.3,
++    "endBelow": 0,
++    "holdSeconds": 3.0
+   },
+   "settle": {"enabled": true, "perTier": [0, 0, 1, 1], "maxContacts": 3, "_note": "Orb, first play: a launched body that hits the ground digs or stops at the power it has. Over the journey's bounces and contacts above when on: perTier, the ground bounces a send may take; maxContacts, then it skids or tumbles out, and water's skims are still their own."},
+   "journey": {
+diff --git a/docs/world/ground-contact.md b/docs/world/ground-contact.md
+index 4b6ac322b..07cc28014 100644
+--- a/docs/world/ground-contact.md
++++ b/docs/world/ground-contact.md
+@@ -515,3 +515,7 @@ Held as asked: `wallHaltBelow` 1200 and `slamSin2` 0.93 wait for QA's halted sha
+ **Why the lever is weak: where front-row buildings die** (30 matches, a stack tag on each kill of a row-1 building, 1,386 kills): landing impacts (`_contact`, the slam and the first touches of a launch) 53%, beams 32%, form changes (`tierUp`) 4%, clashes and blasts 4%, a skid's own touch (`_skidEffects`) 2.6%, brunts 1.3%. So `area.touch` only reaches the small shares of `_contact` and `_skidEffects`, and the shots' blasts are nothing here: with every shot and mine blast's area switched off the front row is 56.2% against 56.1%. The lever that moves it is `area.slam`: 0.9 56.1%, 0.7 about 54%, 0.5 52.2%, **0.3 49.8%** (with `touch` 0.2, 160 matches each; all structures 39.0% at 0.3). To reach the ceiling by the area rule alone the landing blast on structures has to fall to a third of today's: a design call (a slam into a street should still level houses; at 0.3 a slam levels fewer), and the beams' 32% is the other share (the beam tier gate, which is the fighter ladder's data, not mine). Not changed beyond the two numbers above.
+ 
+ Gates: `npm test --prefix sim` 5 of 5; `probe.gd` 0 failed; `probe_rows.gd`, render determinism pass; `node tools/validate.js` 0 errors.
++
++## A fast body slides out (2026-12-22)
++
++**Off on main** (`contact.json` `tumble.endBelow` 0: the limits end a body at any speed, as before); the value is 900 in Orb's state. With it on, the tumble's 1.2 s limit and the 0.3 s tail after the journey's caps (3 contacts under the power model, or 4 s) end a body **only under 900 u/s** (`contact.json` `tumble.endBelow`). Past the caps it still can't leave the ground or bounce; it skids on, and the tail starts when it is slow. The bound: **3 s past the 4 s** (`tumble.holdSeconds`), after which the limits end it at any speed, so a journey is at most 7.3 s. A wall, a slam, a building or water still stop it at once.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f17bceda4..c45570162 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -36,6 +36,8 @@ static var K_MAXC_POWER: int = 3   # contact.json power.maxContacts: the ground
+ static var K_MAXT: int = 240
+ static var K_TUMT: int = 72
+ static var K_TAILT: int = 18
++static var K_ENDBELOW: float = INF     # tumble.endBelow: a time limit ends a body only under this speed (nothing goes down fast without hitting something); 0 in data: off, it ends at any speed
++static var K_HOLDT: int = 180          # tumble.holdSeconds past journey.maxSeconds: after that the limits end it at any speed (the bound on a long downhill)
+ static var K_TUMBRAKE: float = 2.0
+ static var K_WALL: float = 0.8
+ static var K_STOP: float = 60.0
+@@ -206,6 +208,28 @@ static func _load() -> void:
+ 		_cache()
+ 
+ 
++static var _slideWas: float = -1.0   # tumble.endBelow as the data had it before setSlideOut turned it on; -1: not turned on by it
++
++
++## The slide-out switch (tumble.endBelow) on at `under` u/s in this process, as in a build whose file says so, or back to what the data had (the network checks'
++## trial setup calls it): the data, which dataHash folds in, and the number the step reads.
++static func setSlideOut(on: bool, under: float = 900.0) -> void:
++	if not _loaded:
++		_load()
++	if not _errors.is_empty():
++		return
++	var now: float = float(_d.tumble.endBelow)
++	var v: float = under
++	if on:
++		if _slideWas < 0.0:
++			_slideWas = now
++	else:
++		v = _slideWas if _slideWas >= 0.0 else now
++		_slideWas = -1.0
++	_d.tumble.endBelow = v
++	K_ENDBELOW = v if v > 0.0 else INF
++
++
+ ## The numbers of the data file as typed statics, read each tick (a dictionary lookup per number is too slow in a hot step).
+ static func _cache() -> void:
+ 	var D: Dictionary = _d
+@@ -222,6 +246,8 @@ static func _cache() -> void:
+ 	K_MAXT = _ticks(float(D.journey.maxSeconds))
+ 	K_TUMT = _ticks(float(D.tumble.maxSeconds))
+ 	K_TAILT = _ticks(float(D.tumble.cappedTail))
++	K_ENDBELOW = float(D.tumble.endBelow) if float(D.tumble.endBelow) > 0.0 else INF
++	K_HOLDT = _ticks(float(D.tumble.holdSeconds))
+ 	K_TUMBRAKE = float(D.tumble.brakeMul)
+ 	K_WALL = float(D.leave.wall)
+ 	K_STOP = float(D.leave.stop)
+@@ -807,13 +833,14 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 			b.done = true
+ 			b.end = "slam"
+ 		return
+-	var tumbleOnly: bool = bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or forceTumble
++	var tailNow: bool = forceTumble and (absf(vt) / q < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT)   # past the caps a fast body slides on (no bounce); its tail starts once it is slow (stepContact)
++	var tumbleOnly: bool = bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or tailNow
+ 	var dir: float = 1.0 if vt >= 0.0 else -1.0
+ 	if absf(vt) < 1.0e-6:
+ 		dir = 1.0 if b.vx >= 0.0 else -1.0
+ 	if not tumbleOnly:
+ 		var cap: int = _bounceCap(S, b)
+-		if sin2 >= K_SKID2 and int(b.bounces) < cap:
++		if sin2 >= K_SKID2 and int(b.bounces) < cap and not forceTumble:
+ 			# a bounce: the normal part is reflected with the bounce's keep, the tangent part keeps its share
+ 			var e: float = float(K_VKEEP[mini(int(b.bounces), K_VKEEP.size() - 1)]) * _gv(S, 2, b.x)
+ 			var vn2: float = -e * vn
+@@ -835,7 +862,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 	else:
+ 		b.mode = TUMBLE
+ 		b.tumbleT = 0
+-		if forceTumble:
++		if tailNow:
+ 			b.tumbleT = maxi(0, K_TUMT - K_TAILT)
+ 			b.capped = true
+ 	b.dir = dir
+@@ -916,15 +943,16 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 		b.mode = TUMBLE
+ 		b.tumbleT = 0
+ 		b.spin = _spinFor(b, dir * vN2)
++	var mayEnd: bool = vN2 < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT
+ 	if b.mode == TUMBLE:
+ 		b.tumbleT += 1
+-		if b.tumbleT >= K_TUMT:
++		if b.tumbleT >= K_TUMT and mayEnd:
+ 			b.done = true
+ 			b.end = "tumble"
+ 	if vN2 <= K_STOP and not b.done:
+ 		b.done = true
+ 		b.end = "stop"
+-	if not b.done and capNow and not b.capped:
++	if not b.done and capNow and not b.capped and mayEnd:
+ 		b.capped = true
+ 		b.mode = TUMBLE
+ 		b.tumbleT = maxi(maxi(b.tumbleT, 0), K_TUMT - K_TAILT)
+diff --git a/sim/world/tools/slide_out_check.gd b/sim/world/tools/slide_out_check.gd
+new file mode 100644
+index 000000000..b105bd0db
+--- /dev/null
++++ b/sim/world/tools/slide_out_check.gd
+@@ -0,0 +1,160 @@
++extends "res://sim/world/tools/check_base.gd"
++## A fast body slides out (docs/world/ground-contact.md; contact.json tumble.endBelow and holdSeconds): with the switch at 900, neither the journey's caps nor the tumble's time limit stops it at 900 u/s or more.
++## Ends on "SLIDE OUT: N check(s) failed". Runs with or without the trench (sim/world/trench.gd): where it is there, every row runs with it off and on.
++##   godot --headless --path . --script res://sim/world/tools/slide_out_check.gd [-- --negative-control]
++## Runs both ways whatever the data says: at 900 (the rule) and off (0 in the data: the limits end a body at any speed, as before).
++## The negative control leaves the rule off in the at-900 rows: they must fail.
++
++const TRENCH := "res://sim/world/trench.gd"
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _mk() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	return S
++
++
++## The flattest dry stretch of the ring with nothing standing on it, 220 columns (94 body heights) of it: {x, step: the most one column differs from the next, units}.
++func _flat(S: SimState) -> Dictionary:
++	var H := PackedFloat64Array()
++	H.resize(SimConst.NC)
++	for i in range(SimConst.NC):
++		H[i] = WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var out := {"x": S.fighters[0].x, "step": 1.0e9}
++	for s0 in range(0, SimConst.NC, 8):
++		var worst: float = 0.0
++		for k in range(-8, 220):
++			var a: int = posmod(s0 + k, SimConst.NC)
++			if WorldTerrain.seaAt(S, float(a) * SimConst.COL):
++				worst = 1.0e9
++				break
++			worst = maxf(worst, absf(H[posmod(a + 1, SimConst.NC)] - H[a]))
++			if worst >= out.step:
++				break
++		if worst < out.step and WorldStructures.along(S, SimWrap.wrap(float(s0 - 8) * SimConst.COL), SimWrap.wrap(float(s0 + 220) * SimConst.COL), 10.0).is_empty():
++			out = {"x": float(s0) * SimConst.COL, "step": worst}
++	return out
++
++
++## Makes the stretch dead level (the deform layer, the one craters write), so the rows ask about the limits and not the ground.
++func _level(S: SimState, x: float) -> float:
++	var c0: int = int(floor(x / SimConst.COL))
++	var h: float = 1.0e9   # its lowest column: the ground is only ever dug down to it, as a crater would (a raised column would be cut back by the slide's own furrow)
++	for k in range(-10, 222):
++		h = minf(h, WorldTerrain.groundY(S, float(posmod(c0 + k, SimConst.NC)) * SimConst.COL))
++	for k in range(-10, 222):
++		var i: int = posmod(c0 + k, SimConst.NC)
++		S.deform[i] += h - WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var worst: float = 0.0
++	for k in range(-8, 220):
++		worst = maxf(worst, absf(WorldTerrain.groundY(S, float(posmod(c0 + k, SimConst.NC)) * SimConst.COL) - h))
++	return worst
++
++
++## A body at `speed` on the flat stretch with `contacts` contacts and `jt` ticks of journey behind it, either coming down (8 degrees; with 2 contacts that landing is its third, the cap) or already sliding
++## (`rolled` >= 0: tumbling, that many ticks of the tumble behind it; -2: skidding). {enter: its speed going into the tick the journey ended on, ticks, off: ticks more than 2 units off the ground while
++## the caps hold it, hit: a wall or a slam stopped it, ended}
++func _go(speed: float, contacts: int, jt: int, rolled: int = -1) -> Dictionary:
++	var S := _mk()
++	S.powerOn = true
++	var f = S.fighters[1]
++	var x: float = _flat(S).x
++	_level(S, x)
++	f.launchBy = S.fighters[0]
++	f.launchT = 1.0
++	f.launchTier = 3.0
++	f.launchSpecial = false
++	f.slideFeet = false
++	f.state = "launched"
++	f.x = x
++	f.slide = 0.0
++	f.tumbleT = -1
++	f.bounces = 0.0
++	f.jContacts = contacts
++	f.jT = jt
++	f.jV0 = speed   # the blow's energy: a journey never turns a fall into more than a share of it
++	f.jLips = 0
++	f.hopped = false
++	f.stateT = 0.0
++	f.vx = speed
++	if rolled == -1:
++		f.y = WorldTerrain.groundY(S, x) + 2.0
++		f.vy = -speed * tan(deg_to_rad(8.0))
++	else:
++		f.y = WorldTerrain.groundY(S, x)
++		f.vy = 0.0
++		f.slide = speed
++		f.tumbleT = maxi(rolled, -1)
++	var r := {"enter": 0.0, "ticks": 0, "off": 0, "hit": false, "ended": false, "kind": ""}
++	for _t in range(900):
++		var v0: float = f.slide if f.slide > 0.0 else absf(f.vx) / maxf(0.001, f.launchT)
++		S.out.fx.clear()
++		WorldContact.stepFighter(S, f, SimConst.DT)
++		S.tick += 1
++		r.ticks += 1
++		r.enter = v0
++		for e in S.out.fx:
++			if String(e.type) == "journey_end":
++				r.ended = true
++				r.kind = String(e.kind)
++				r.hit = r.kind in ["wall", "slam"]
++		if r.ended or f.state != "launched":
++			break
++		if (f.jContacts >= 3 or f.jT >= WorldContact.K_MAXT) and f.slide <= 0.0 and f.tumbleT < 0:   # in the air again (the ground it carves under itself isn't a hop)
++			r.off += 1
++	SimCore.dispose(S)
++	return r
++
++
++func _rows(on: String) -> void:
++	var limit: float = 900.0
++	var slack: float = 60.0   # one tick of braking above the line it goes down under
++	var cases: Array = [[1760.0, 2, 60, -1, "the third contact as it lands, 1,760 u/s"], [2481.0, 2, 60, -1, "the third contact as it lands, 2,481 u/s"], [2481.0, 1, WorldContact.K_MAXT - 2, -2, "the 4 s cap arriving mid-slide, 2,481 u/s"], [2481.0, 1, 90, WorldContact.K_TUMT - 2, "the tumble's 1.2 s running out, 2,481 u/s"]]
++	WorldContact.K_ENDBELOW = 1.0e18 if control else limit
++	for c in cases:
++		var r := _go(c[0], c[1], c[2], c[3])
++		ok(r.ended and not r.hit and r.enter < limit + slack and r.off == 0, "%sat 900, %s: it slides out on the ground and goes down slow (%.0f u/s into its last tick, %d ticks, %d in the air, ends %s)" % [on, c[4], r.enter, r.ticks, r.off, r.kind])
++	var bound: int = WorldContact.K_MAXT + WorldContact.K_HOLDT
++	var b := _go(2481.0, 3, bound)
++	ok(b.ended and b.ticks <= WorldContact.K_TAILT + 2, "%sat 900, past %.0f s of journey the limits end it at any speed, so no downhill holds it (%d ticks more)" % [on, float(bound) * SimConst.DT, b.ticks])
++	WorldContact.K_ENDBELOW = INF   # what 0 in the data loads as
++	for c in cases:
++		var r := _go(c[0], c[1], c[2], c[3])
++		ok(r.ended and r.enter > limit + slack and r.ticks <= WorldContact.K_TAILT + 2, "%soff, %s: it goes down still fast, as before (%.0f u/s after %d ticks, ends %s)" % [on, c[4], r.enter, r.ticks, r.kind])
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldContact.errors().is_empty(), "contact.json loads")
++	var said: float = float(JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/contact.json")).tumble.endBelow)
++	ok(WorldContact.K_ENDBELOW == (said if said > 0.0 else INF), "the data's %.0f loads as %s" % [said, "off" if said <= 0.0 else "the speed"])
++	var h0: String = WorldContact.dataHash()
++	WorldContact.setSlideOut(true, 900.0)
++	var h1: String = WorldContact.dataHash()
++	ok(WorldContact.K_ENDBELOW == 900.0 and (said == 900.0 or h1 != h0), "turned on for a process, it reads 900 and the data's hash says so")
++	WorldContact.setSlideOut(false)
++	ok(WorldContact.K_ENDBELOW == (said if said > 0.0 else INF) and WorldContact.dataHash() == h0, "and turned back, both are the data's again")
++	var S0 := _mk()
++	WorldContact.K_FUR[2] = 0.0   # no furrow of its own: these rows are about the limits (a slide can catch on the groove it has just cut, which ends it as a wall and is not the limits' doing)
++	var off: float = _level(S0, _flat(S0).x)
++	SimCore.dispose(S0)
++	ok(off < 1.0, "level ground to run on: within %.2f units over 90 body heights" % off)
++	var T = load(TRENCH) if ResourceLoader.exists(TRENCH) else null
++	if T == null:
++		_rows("")
++	else:
++		for on in [false, true]:
++			T.setOn(on)
++			_rows("trench %s: " % ("on" if on else "off"))
++		T.setOn(false)
++	print("SLIDE OUT: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/tools/schemas/biomes-contact.schema.json b/tools/schemas/biomes-contact.schema.json
+index 4ac9d39cd..b71c4353d 100644
+--- a/tools/schemas/biomes-contact.schema.json
++++ b/tools/schemas/biomes-contact.schema.json
+@@ -186,7 +186,9 @@
+       "required": [
+         "brakeMul",
+         "maxSeconds",
+-        "cappedTail"
++        "cappedTail",
++        "endBelow",
++        "holdSeconds"
+       ],
+       "properties": {
+         "brakeMul": {
+@@ -201,6 +203,17 @@
+           "type": "number",
+           "minimum": 0,
+           "maximum": 1
++        },
++        "endBelow": {
++          "description": "The tumble's time limit and the capped tail end a body only under this speed: nothing goes down fast without hitting something. 0: off, they end it at any speed (main's value).",
++          "type": "number",
++          "minimum": 0
++        },
++        "holdSeconds": {
++          "description": "Seconds past journey.maxSeconds after which those limits end it at any speed (the bound on a long downhill).",
++          "type": "number",
++          "minimum": 0,
++          "maximum": 10
+         }
+       },
+       "additionalProperties": false,
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987b5..143d0090a 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -25,6 +25,7 @@
+     "overlap_check",
+     "town_cache_key_check",
+     "crater_flatten_check",
++    "slide_out_check",
+     "store_near_check",
+     "store_near_rows_check",
+     "store_batch_check",
+@@ -161,6 +162,7 @@
+     "store_near_check": 13,
+     "store_near_rows_check": 39,
+     "store_batch_check": 40,
++    "slide_out_check": 30,
+     "strength_take_check": 20,
+     "meet_flight_check": 30,
+     "heap_records_check": 60,

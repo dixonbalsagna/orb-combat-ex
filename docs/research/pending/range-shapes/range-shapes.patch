@@ -1,0 +1,897 @@
+diff --git a/data/biomes/ranges.json b/data/biomes/ranges.json
+new file mode 100644
+index 0000000..aa5741f
+--- /dev/null
++++ b/data/biomes/ranges.json
+@@ -0,0 +1,61 @@
++{
++  "schema": "biomes.ranges/1",
++  "_about": "The shape of a mountain range between two continents, for Research's plates (land.json b; sim/world/ranges.gd). shape: own (the plates' own ranges, nothing here is read), jagged (Research's option 3) or ribbed (option 4). The numbers are written by sim/world/tools/ranges_vectors.mjs from research/planet-gen/gen/game.mjs; research/planet-gen/README.md, 'A range that is a range', says what each does. Lengths along and across a range are in radians and shares of its width, heights in units.",
++  "shape": "own",
++  "jagged": {
++    "wide": 2.6,
++    "short": 0.75,
++    "rangeH": 11000,
++    "apron": 0.25,
++    "crestLo": 0.15,
++    "peakScale": 1700,
++    "peakOct": 3,
++    "knee": 4600,
++    "upCap": 5400,
++    "seg": 0.16,
++    "sway": 1.2,
++    "saddle": 0.18,
++    "low": 0.45,
++    "stray": 0.4,
++    "stream": 4010,
++    "jag": 0.45,
++    "jagLo": 0.15,
++    "jagW": 0.75,
++    "mountainAbove": 3200,
++    "highlandH": 2300
++  },
++  "ribbed": {
++    "wide": 2.6,
++    "short": 0.75,
++    "rangeH": 11000,
++    "apron": 0.29,
++    "crestLo": 0.72,
++    "peakScale": 1700,
++    "peakOct": 3,
++    "knee": 4700,
++    "upCap": 5900,
++    "seg": 0.1,
++    "sway": 1.3,
++    "saddle": 0.32,
++    "low": 0.5,
++    "stray": 0.35,
++    "stream": 4010,
++    "jag": 0.3,
++    "jagLo": 0.15,
++    "jagW": 0.75,
++    "mountainAbove": 3200,
++    "highlandH": 2300,
++    "even": 2.5,
++    "body": 0.7,
++    "tip": 0.7,
++    "turn": 0.5,
++    "shrink": 0.15,
++    "shoulder": 0.45,
++    "ribs": 1.6,
++    "ribDeep": 0.8,
++    "ribRun": 0.4,
++    "ribFrom": 0.15,
++    "ribOff": 0.35,
++    "ribLo": 0.45
++  }
++}
+diff --git a/sim/world/climate.gd b/sim/world/climate.gd
+index 4b46450..9f5b576 100644
+--- a/sim/world/climate.gd
++++ b/sim/world/climate.gd
+@@ -478,7 +478,7 @@ static func plain(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 		fine = F_MOUNTAINS
+ 	elif not onB and h >= _kVHMin * ls and WorldPlanet._fbm(P.nm, P.R, px, py, pz, _kVScale, _kVOct, P.seed + _kVSeed) > _kVAbove:
+ 		fine = F_VOLCANIC
+-	elif h >= (_kHighB if onB else _kHighH) * ls:
++	elif h >= (WorldRanges.highLine(_kHighB) if onB else _kHighH) * ls:
+ 		fine = F_HIGHLAND
+ 	elif h < _kBeachH:
+ 		fine = F_BEACH
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 0874d8e..1b1a309 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -513,7 +513,7 @@ static func _newPlanet(seed: int, gn: int) -> Planet:
+ 		for k in WorldClimate.data().planet:
+ 			P.c[k] = WorldClimate.data().planet[k]
+ 		if WorldLand.plateB():   # Research's B plates make taller ground: the mountain line moves up (climate.json b, window 13)
+-			P.c["mountainAbove"] = float(WorldClimate.data().b.mountainAbove)
++			P.c["mountainAbove"] = WorldRanges.mountainLine(float(WorldClimate.data().b.mountainAbove))   # (a shape of ranges.json has a line of its own)
+ 	if SimConst.PLANET_NC != SimConst.PLANET_NC_MEDIUM:   # a size's own place counts and ring minimums (data/biomes/sizes.json places)
+ 		var pl: Dictionary = WorldPlanetSize.placesFor(SimConst.PLANET_NC)
+ 		if not pl.is_empty():
+diff --git a/sim/world/plateb.gd b/sim/world/plateb.gd
+index 370f33b..f656dbc 100644
+--- a/sim/world/plateb.gd
++++ b/sim/world/plateb.gd
+@@ -170,6 +170,8 @@ class State extends RefCounted:
+ 	var sg := PackedFloat64Array()
+ 	var cv := PackedFloat64Array()
+ 	var ready := PackedInt32Array()
++	var acc := PackedFloat64Array()     # a range's sums over the three edges (WorldRanges; empty while the plates' own ranges stand)
++	var rib: WorldPlanet.NoiseMemo = null   # the memo of its gullies' noises
+ 
+ 
+ static func dataErrors() -> Array:
+@@ -181,7 +183,7 @@ static func dataErrors() -> Array:
+ static func dataHash() -> String:
+ 	if not _loaded:
+ 		_load()
+-	return _hash
++	return _hash + WorldRanges.tag()   # ranges.json counts only while its shape is not the plates' own
+ 
+ 
+ static func _load() -> void:
+@@ -208,6 +210,7 @@ static func _load() -> void:
+ 		_errors.append("plates-b.json: cells at least plates, plates at least 3, areaPts at least 100, landShare in (0, 1)")
+ 	if k.typeW <= 0.0 or k.quadW <= 0.0 or k.capW <= 0.0 or k.junctionW <= 0.0 or k.domW <= 0.0 or k.vRef <= 0.0 or k.bw <= 0.0 or k.blendW <= 0.0 or k.islSp <= 0.0 or k.riftSeg <= 0.0:
+ 		_errors.append("plates-b.json: widths, quadW, vRef and spacings are above 0")
++	_errors.append_array(WorldRanges.dataErrors())
+ 	if not _errors.is_empty():
+ 		return
+ 	K = k
+@@ -556,6 +559,7 @@ static func volcAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
+ 	var S: State = P.platesB if P.platesB != null else stateOf(P)
+ 	var Pm: Prm = K
++	var Q: WorldRanges.Shape = WorldRanges.on   # ranges.json's shape; null: the plates' own ranges, every line below as it was
+ 	var R: float = P.R
+ 	var seed: int = S.seed
+ 	var n: int = S.cells
+@@ -681,6 +685,8 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var sea: float = 1.0 - land
+ 	var along: float = -1.0
+ 	var dn: float = -1.0
++	if Q != null:
++		WorldRanges.begin(S)
+ 	for k in range(3):
+ 		if pa[k] < 0:
+ 			continue
+@@ -691,8 +697,16 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 		var b: int = pb[k]
+ 		var c: int = ids[kc]
+ 		var x: float = (sg[k] + wig) / wr
+-		if x > 1.2 or x < -1.2:
+-			continue
++		var W: float = 1.0
++		var xw: float = x
++		if Q == null:
++			if x > 1.2 or x < -1.2:
++				continue
++		else:   # a range between two continents reaches W times as far from its edge
++			W = 1.0 + (Q.wide - 1.0) * WorldPlanet._ss(0.5 + (noise + S.bias[a]) / Pm.typeW) * WorldPlanet._ss(0.5 + (noise + S.bias[b]) / Pm.typeW)
++			xw = x / W
++			if xw > WorldRanges.REACH or xw < -WorldRanges.REACH:
++				continue
+ 		var g: float
+ 		if S.plate[c] == S.plate[a] or S.plate[c] == S.plate[b]:
+ 			var lead: float = ex[kc] - (ex[ka] if ex[ka] > ex[kb] else ex[kb])
+@@ -733,12 +747,12 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			var weak: float = WorldPlanet._ss(0.5 + ((o1 if o1 < o2 else o2) - _strength(S, k)) / Pm.domW)
+ 			if along < 0.0:
+ 				along = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.alongScale, Pm.alongOct, seed + Pm.sWidth + 5)
+-			var reach: float = Pm.capThrough + (Pm.capShort - Pm.capThrough) * weak + (along - 0.5) * 2.0 * Pm.capJit - Pm.capRound * wr * x * x
++			var reach: float = Pm.capThrough + (Pm.capShort - Pm.capThrough) * weak + (along - 0.5) * 2.0 * Pm.capJit - Pm.capRound * wr * W * xw * xw
+ 			g = WorldPlanet._ss((s + reach) / Pm.capW)
+ 		var gate: float = (1.0 - hold[kc] * (1.0 - g)) * hold[ka] * hold[kb]
+ 		if gate <= 0.0:
+ 			continue
+-		gsum += gate * _bump(x / 1.1)
++		gsum += gate * _bump(xw / 1.1)
+ 		var tA: float = WorldPlanet._ss(0.5 + (noise + S.bias[a]) / Pm.typeW)
+ 		var tB: float = WorldPlanet._ss(0.5 + (noise + S.bias[b]) / Pm.typeW)
+ 		if along < 0.0:
+@@ -754,8 +768,11 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 			var ba: float = (1.0 - tA) * tB
+ 			var oo: float = (1.0 - tA) * (1.0 - tB)
+ 			if cc > 0.0:
+-				apr += Pm.rangeH * kk * cc * Pm.apron * _bump(x)
+-				crest += Pm.rangeH * kk * cc * (1.0 - Pm.apron) * _bump(x / Pm.coreW)
++				if Q == null:
++					apr += Pm.rangeH * kk * cc * Pm.apron * _bump(x)
++					crest += Pm.rangeH * kk * cc * (1.0 - Pm.apron) * _bump(x / Pm.coreW)
++				else:
++					WorldRanges.chain(Q, S, a, b, _sAlong(S, a, b, qx, qy, qz), x, xw, kk, cc)
+ 			var sa: float = 0.0
+ 			var sDone: bool = false
+ 			for m in range(3):
+@@ -802,6 +819,14 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 	var ge: float = gsum - 1.0
+ 	var E: float = Pm.junctionEase
+ 	var norm: float = 1.0 / (1.0 if ge <= 0.0 else (1.0 + ge * ge / (2.0 * E) if ge < E else gsum - E * 0.5))
++	var high: float = 0.0
++	var env: float = 0.0
++	if Q != null:
++		WorldRanges.total(Q, S)
++		apr = S.acc[WorldRanges.APRON]
++		crest = S.acc[WorldRanges.CREST]
++		high = S.acc[WorldRanges.HIGH] * (norm * polarD)
++		env = S.acc[WorldRanges.ENV] * (norm * polarD)
+ 	up *= norm * polar
+ 	apr *= norm * polar
+ 	volc *= norm * polar
+@@ -840,10 +865,13 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
+ 		rough = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.reliefScale, Pm.reliefOct, seed + Pm.sRelief)
+ 		volc *= Pm.volcGain * WorldPlanet._ss((rough - Pm.volcPatch) / Pm.volcPatchW)
+ 	if lift > 0.0 or oldv > 0.0:
+-		var peaks: float = _ridged(P.nm, R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale, Pm.peakOct, seed + Pm.sRelief + 7)
++		var peaks: float = _ridged(P.nm, R, (px - 4.0 * py + 8.0 * pz) / 9.0, (8.0 * px + 4.0 * py + pz) / 9.0, (-4.0 * px + 7.0 * py + 4.0 * pz) / 9.0, Pm.peakScale if Q == null else Q.peakScale, Pm.peakOct if Q == null else Q.peakOct, seed + Pm.sRelief + 7)
+ 		var pk: float = WorldPlanet._ss((peaks - Pm.peakLo) / Pm.peakW)
+-		lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough) + crest * (Pm.crestLo + (1.0 - Pm.crestLo) * pk) * (0.6 + 0.8 * rough) + oldv * (Pm.oldLo + (1.0 - Pm.oldLo) * pk)
+-	if lift > Pm.knee:
++		if Q == null:
++			lift = up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough) + crest * (Pm.crestLo + (1.0 - Pm.crestLo) * pk) * (0.6 + 0.8 * rough) + oldv * (Pm.oldLo + (1.0 - Pm.oldLo) * pk)
++		else:
++			lift = WorldRanges.lifted(Q, up * (0.25 + 1.5 * rough) * (0.75 + 0.5 * pk) + apr * (0.5 + rough), crest, high, env, oldv * (Pm.oldLo + (1.0 - Pm.oldLo) * pk), rough, peaks)
++	if Q == null and lift > Pm.knee:   # (a shape's own limit is in lifted)
+ 		var e5: float = lift - Pm.knee
+ 		lift = Pm.knee + e5 / (1.0 + e5 / (Pm.upCap - Pm.knee))
+ 	h += lift + hot * (0.75 + 0.5 * rough) - down
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+new file mode 100644
+index 0000000..c2b3d46
+--- /dev/null
++++ b/sim/world/ranges.gd
+@@ -0,0 +1,266 @@
++class_name WorldRanges
++## The shape of a mountain range between two continents on Research's plates (plateb.gd, land.json's b). data/biomes/ranges.json's `shape` says which: "own" (as it ships) is the plates' own ranges and nothing here
++## runs; "jagged" and "ribbed" are Research's options 3 and 4 (research/planet-gen/README.md, "A range that is a range"): a wide foot on the inland side and a chain of peaks with passes between them.
++## A line for line port of the `rg` parts of research/planet-gen/gen/plates.mjs, the same expressions in the same order, + - * / sqrt floor only; ranges_check.gd compares the two bit for bit.
++## plateb.gd calls in: `on` once a ground read, chain() for each closing edge between continents, total() when the edges are done, lifted() for the height. Everything a read adds up is kept on the planet's
++## WorldPlateB.State (acc, rib), none of it here, so a build on a worker writes no static.
++
++const PATH := "res://data/biomes/ranges.json"
++const SCHEMA := "biomes.ranges/1"
++const NAMES := ["own", "jagged", "ribbed"]
++const REACH := 1.28   # how far from its edge a range is read, in shares of its width: a peak off the line reaches 1.0771 + half of `stray`
++const FLANK := 1.0771   # where flank() reaches 0
++enum { APRON, CREST, HIGH, ENV, BEST_ENV, BEST4, BEST4_TIP, NACC }   # State.acc: the foothills; the crest; how high up its range it is (weighted by the crest); the tallest it could stand here; for the higher of two mountains
++
++static var _loaded: bool = false
++static var _errors: Array = []
++static var _hash: String = ""
++static var _shapes: Dictionary = {}
++static var _name: String = "own"
++static var on: Shape = null   # the shape in force; null: the plates' own
++
++
++class Shape extends RefCounted:
++	## One shape's numbers, set from the file by name. `apart`: separate summits on a low ridge (ribbed), else one crest that rises and falls (jagged); the numbers under it are read only then.
++	var apart: bool = false
++	var wide: float = 1.0
++	var short: float = 1.0
++	var rangeH: float = 0.0
++	var apron: float = 0.0
++	var crestLo: float = 1.0
++	var peakScale: float = 1.0
++	var peakOct: int = 1
++	var knee: float = 0.0
++	var upCap: float = 1.0
++	var seg: float = 1.0
++	var sway: float = 0.0
++	var saddle: float = 0.0
++	var low: float = 1.0
++	var stray: float = 0.0
++	var stream: int = 0
++	var jag: float = 1.0
++	var jagLo: float = 0.0
++	var jagW: float = 1.0
++	var mountainAbove: float = 0.0
++	var highlandH: float = 0.0
++	# apart
++	var even: float = 0.0
++	var body: float = 0.5
++	var tip: float = 0.5
++	var turn: float = 0.0
++	var shrink: float = 0.0
++	var shoulder: float = 0.0
++	var ribs: float = 0.0
++	var ribDeep: float = 0.0
++	var ribRun: float = 0.0
++	var ribFrom: float = 0.0
++	var ribOff: float = 1.0
++	var ribLo: float = 0.0
++
++
++const COMMON := ["wide", "short", "rangeH", "apron", "crestLo", "peakScale", "peakOct", "knee", "upCap", "seg", "sway", "saddle", "low", "stray", "stream", "jag", "jagLo", "jagW", "mountainAbove", "highlandH"]
++const APART := ["even", "body", "tip", "turn", "shrink", "shoulder", "ribs", "ribDeep", "ribRun", "ribFrom", "ribOff", "ribLo"]
++
++
++static func dataErrors() -> Array:
++	if not _loaded:
++		_load()
++	return _errors
++
++
++static func shapeName() -> String:
++	if not _loaded:
++		_load()
++	return _name
++
++
++## What the plates' data hash gains: nothing with the plates' own ranges, so a planet's key is then what it was.
++static func tag() -> String:
++	if not _loaded:
++		_load()
++	return "" if on == null else "/%s%s" % [_name, _hash]
++
++
++## For tools and checks: the shape for this process (the file is not touched). The made planets are forgotten, so the next one is made under it.
++static func setShape(name: String) -> void:
++	if not _loaded:
++		_load()
++	_name = name if _errors.is_empty() and _shapes.has(name) else "own"
++	on = _shapes.get(_name)
++	WorldPlanet.forget()
++
++
++## Where mountains and highland begin: the shape's own lines (its ranges are lower than the plates' own), else the ones given.
++static func mountainLine(own: float) -> float:
++	return own if on == null else on.mountainAbove
++
++
++static func highLine(own: float) -> float:
++	return own if on == null else on.highlandH
++
++
++static func _load() -> void:
++	_loaded = true
++	_errors = []
++	_shapes = {}
++	_name = "own"
++	on = null
++	var f := FileAccess.open(PATH, FileAccess.READ)
++	if f == null:
++		_errors.append("ranges.json: cannot open " + PATH)
++		return
++	var text: String = f.get_as_text()
++	var j = JSON.parse_string(text)
++	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
++		_errors.append("ranges.json: not a %s object" % SCHEMA)
++		return
++	if not NAMES.has(j.get("shape")):
++		_errors.append("ranges.json: shape is one of " + ", ".join(NAMES))
++	for name in ["jagged", "ribbed"]:
++		if not (j.get(name) is Dictionary):
++			_errors.append("ranges.json: %s is missing" % name)
++			continue
++		var q := Shape.new()
++		q.apart = name == "ribbed"
++		for k in COMMON + (APART if q.apart else []):
++			if not j[name].has(k):
++				_errors.append("ranges.json: %s.%s is missing" % [name, k])
++				continue
++			q.set(k, int(j[name][k]) if q.get(k) is int else float(j[name][k]))
++		if q.wide < 1.0 or q.short <= 0.0 or q.short > 1.0 or q.rangeH <= 0.0 or q.seg <= 0.0 or q.peakScale <= 0.0 or q.peakOct < 1 or q.jag <= 0.0 or q.jagW <= 0.0 or q.upCap <= q.knee:
++			_errors.append("ranges.json: %s: wide at least 1, short in (0, 1], upCap over knee, the heights and lengths above 0" % name)
++		if q.apart and (q.body <= 0.0 or q.body >= 1.0 or q.tip >= 0.95 or q.shrink >= 1.0 or q.ribOff <= 0.0 or q.ribLo >= 1.0):
++			_errors.append("ranges.json: %s: body in (0, 1), tip under 0.95, shrink and ribLo under 1, ribOff above 0" % name)
++		_shapes[name] = q
++	if not _errors.is_empty():
++		_shapes = {}
++		return
++	_hash = str(text.hash())
++	_name = j.shape
++	on = _shapes.get(_name)
++
++
++static func _bump(t: float) -> float:
++	var a: float = -t if t < 0.0 else t
++	return 0.0 if a >= 1.0 else WorldPlanet._ss(1.0 - a)
++
++
++static func _frac(v: float) -> float:
++	return v - floor(v)
++
++
++## A mountain's side: pointed at the top, easing out into its foot; 1 at t = 0 and 0 from |t| = FLANK.
++static func _flank(t: float) -> float:
++	var r: float = sqrt(t * t + 0.0064) - 0.08
++	return 0.0 if r >= 1.0 else (1.0 - r) * (1.0 - r) * (1.0 + 0.5 * r)
++
++
++## A summit: 1 at a sharp top, straight sides down to the share c of its reach, then easing out to 0 at 1. d2: the distance from the top, squared.
++static func _cone(d2: float, c: float) -> float:
++	var r: float = (sqrt(d2 + 0.0004) - 0.02) / 0.98
++	if r >= 1.0:
++		return 0.0
++	var k: float = 2.0 / (1.0 + c)
++	return 1.0 - k * r if r < c else k * (1.0 - r) * (1.0 - r) / (2.0 * (1.0 - c))
++
++
++## A summit with crags. su, sv: the place on it along the range and across it, 0 at the top and 1 at the foot; r: the peak's own draw; id: its noise's seed. On about half the peaks a smaller cone part way down one
++## side makes a shoulder. Gullies run down the faces: a ridged noise read by direction from the top. They only cut, and never at the top or on the ridge line, so nothing on a face stands above the outline.
++static func _crag(Q: Shape, S: WorldPlateB.State, summit: float, su: float, sv: float, r: float, id: int) -> float:
++	var sh: float = Q.shoulder * maxf(0.0, _frac(r * 1024.0) * 2.0 - 1.0)
++	var top: float = summit
++	if sh > 0.0:
++		var side: float = -0.5 if _frac(r * 512.0) < 0.5 else 0.5
++		var a: float = (su - side) / 0.5
++		var b: float = (sv - (_frac(r * 2048.0) - 0.5) * 0.5) / 0.6
++		top = summit + sh * _cone(a * a + b * b, Q.body)
++	var d: float = sqrt(su * su + sv * sv)
++	var cut: float = WorldPlanet._ss((d - Q.ribFrom) / 0.4) * WorldPlanet._ss(absf(sv) / Q.ribOff)
++	if cut <= 0.0:
++		return top
++	# one octave of value noise with a lattice step of 1, folded to its crest lines. Every peak has a noise of its own, so the read goes through a memo of the planet's own: through the shared one (WorldPlanet._fbm)
++	# hundreds of peaks would fill its 4,096 slots, and it drops them all when it is full
++	var k: float = Q.ribs / d
++	if S.rib == null:
++		S.rib = WorldPlanet.NoiseMemo.new()
++	var w: float = 1.0 - absf(2.0 * WorldPlanet._vnM(S.rib, su * k + 17.0 * _frac(r * 8.0), sv * k + 13.0 * _frac(r * 32.0), d * Q.ribRun, id) - 1.0)
++	return top * (1.0 - Q.ribDeep * cut * maxf(0.0, (w * w - Q.ribLo) / (1.0 - Q.ribLo)))
++
++
++## Empties what a ground read adds up; before its first chain().
++static func begin(S: WorldPlateB.State) -> void:
++	if S.acc.size() != NACC:
++		S.acc.resize(NACC)
++	S.acc.fill(0.0)
++
++
++## One edge's part of a range: the edge between cells a and b (a < b), closing, both sides continent. along: the place along the edge (WorldPlateB._sAlong); x: the distance from it in shares of the plates' own width;
++## xw: in shares of this range's; kk: how strongly the edge closes here; cc: how far both sides are continent.
++static func chain(Q: Shape, S: WorldPlateB.State, a: int, b: int, along: float, x: float, xw: float, kk: float, cc: float) -> void:
++	# one peak to each `seg` radians along the edge, of its own height and a little off the line, with a pass between each two. The full width is on the inland side (the plate that is more land), where the foothills lie
++	var t: float = along / Q.seg
++	var jf: float = floor(t)
++	var j: int = int(jf) & 63
++	var pair: int = (a * S.cells + b) * 64 + j
++	var r: float = WorldPlateB.draw(S.seed, Q.stream, pair)
++	var u0: float = t - jf
++	var u: float = u0 + (r - 0.5) * Q.sway * u0 * (1.0 - u0)
++	var xs: float = xw if (x > 0.0) == (S.bias[a] >= S.bias[b]) else xw / Q.short
++	var ac: PackedFloat64Array = S.acc
++	ac[APRON] += Q.rangeH * kk * cc * Q.apron * _bump(xs)
++	var off: float = (_frac(r * 4096.0) - 0.5) * Q.stray
++	if not Q.apart:
++		var hump: float = _flank(FLANK * (2.0 * u - 1.0))
++		var top: float = Q.low + (1.0 - Q.low) * _frac(r * 64.0)
++		var along1: float = Q.saddle + (top - Q.saddle) * hump
++		var over: float = _flank(xs - off * hump)
++		var add: float = Q.rangeH * kk * cc * (1.0 - Q.apron) * along1 * over
++		ac[CREST] += add
++		ac[HIGH] += add * along1 * over
++		return
++	# separate summits. `even` raises the weaker ranges; tall and short tend to take turns along the range (`turn`), and a shorter peak is a little smaller all round (`shrink`)
++	var ke: float = kk * (1.0 + Q.even) / (1.0 + Q.even * kk)
++	var env: float = Q.rangeH * ke * cc * (1.0 - Q.apron)
++	var tall: float = _frac(r * 64.0) * (1.0 - Q.turn) + (Q.turn if (j & 1) == 0 else 0.0)
++	var high: float = Q.low + (1.0 - Q.low) * tall
++	var size: float = 1.0 - Q.shrink * (1.0 - tall) if Q.turn > 0.0 else 1.0   # (with no turns taken, no shrinking either: Research's rule)
++	var su: float = (2.0 * u - 1.0) / size
++	var sv: float = (xs - off) / size
++	var summit: float = _cone(su * su + sv * sv, Q.body)
++	if su * su < 1.0 and sv * sv < 1.0:
++		summit = _crag(Q, S, summit, su, sv, r, S.seed + pair)
++	var add2: float = env * (Q.saddle * _flank(xs) + (high - Q.saddle) * summit)
++	var room: float = env * _bump(xs / 1.2)   # fades to nothing at the range's outer edge, or the height limit would step there
++	var a4: float = add2 * add2 * add2 * add2
++	ac[ENV] += room
++	ac[BEST_ENV] = maxf(ac[BEST_ENV], room)
++	ac[BEST4] += a4
++	ac[BEST4_TIP] += a4 * summit
++
++
++## The edges added up: acc's CREST, HIGH and ENV become the range here. Where two of the separate summits' ranges overlap the higher mountain stands, not the average (fourth powers: a maximum with no crease in it).
++static func total(Q: Shape, S: WorldPlateB.State) -> void:
++	var ac: PackedFloat64Array = S.acc
++	if Q.apart and ac[BEST_ENV] > 0.0:
++		ac[CREST] = ac[ENV] * minf(1.0, sqrt(sqrt(ac[BEST4])) / ac[BEST_ENV])
++		ac[HIGH] = ac[CREST] * ac[BEST4_TIP] / (ac[BEST4] + 1.0e-9)
++
++
++## The raised ground here with this shape's cut and height limit. base: the arcs, shoulders and foothills; crest, high, env: total()'s, after the junctions' and the poles' fades; old: the worn ranges; rough and peaks: the
++## two relief noises. The noise cuts a mountain's sides (separate summits) or its upper part (jagged), and the limit goes on the uncut mountain, so it never presses a top flat.
++static func lifted(Q: Shape, base: float, crest: float, high: float, env: float, old: float, rough: float, peaks: float) -> float:
++	var pj: float = minf(1.0, maxf(0.0, (peaks - Q.jagLo) / Q.jagW))
++	var lo: float
++	if Q.apart:
++		var tip: float = high / (crest + 1.0e-9)
++		lo = 1.0 - (1.0 - Q.crestLo) * WorldPlanet._ss(tip / Q.jag) * (1.0 - WorldPlanet._ss((tip - Q.tip) / (0.95 - Q.tip)))
++	else:
++		lo = 1.0 - (1.0 - Q.crestLo) * WorldPlanet._ss(high / (crest * Q.jag + 1.0e-9))
++	var kept: float = crest * (lo + (1.0 - lo) * pj)
++	var lift: float = base + kept * (0.6 + 0.8 * rough) + old
++	var full: float = lift + ((env - kept) * (0.6 + 0.8 * rough) if Q.apart else crest * (1.0 - lo) * (1.0 - pj) * (0.6 + 0.8 * rough))
++	var cut: float = lift / full
++	if full > Q.knee:
++		var e: float = full - Q.knee
++		full = Q.knee + e / (1.0 + e / (Q.upCap - Q.knee))
++	return full * cut
+diff --git a/sim/world/ranges.gd.uid b/sim/world/ranges.gd.uid
+new file mode 100644
+index 0000000..2e0a595
+--- /dev/null
++++ b/sim/world/ranges.gd.uid
+@@ -0,0 +1 @@
++uid://di47o2gnv2ipk
+diff --git a/sim/world/tools/b_check.gd b/sim/world/tools/b_check.gd
+index a9804ad..bec9093 100644
+--- a/sim/world/tools/b_check.gd
++++ b/sim/world/tools/b_check.gd
+@@ -32,6 +32,7 @@ func _init() -> void:
+ 	for p in pts1:
+ 		h1a.append(WorldPlanet.ground(P1, p[0], p[1], p[2]))
+ 	WorldLand.setB(true)
++	WorldRanges.setShape("own")   # b_vectors.json holds the plates' own ranges; ranges_check.gd has the other shapes
+ 	ok(WorldLand.plateB(), "setB turns the switch on in this process")
+ 	var g1same: bool = true
+ 	for k in range(pts1.size()):
+diff --git a/sim/world/tools/ranges_check.gd b/sim/world/tools/ranges_check.gd
+new file mode 100644
+index 0000000..9d7a6a0
+--- /dev/null
++++ b/sim/world/tools/ranges_check.gd
+@@ -0,0 +1,146 @@
++extends "res://sim/world/tools/check_base.gd"
++# The shapes of a mountain range (WorldRanges, data/biomes/ranges.json) against the JavaScript they were made in (ranges_vectors.json, from research/planet-gen/gen/plates.mjs by ranges_vectors.mjs), bit for bit.
++#   godot --headless --path . --script res://sim/world/tools/ranges_check.gd [-- --negative-control]     (the control reads every planet with the plates' own ranges and stops after the comparisons: the six of the two shapes must fail, and nothing else)
++const NAMES := ["own", "jagged", "ribbed"]
++var fails: int = 0
++
++
++func ok(c: bool, w: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", w])
++	if not c:
++		fails += 1
++
++
++func _doubles(hex: String) -> PackedFloat64Array:
++	return hex.hex_decode().to_float64_array()
++
++
++## The ground d units along the direction `way` from the place u.
++func _along(P: WorldPlanet.Planet, u: Array, way: Array, d: float) -> float:
++	var x: float = u[0] + way[0] * d / P.R
++	var y: float = u[1] + way[1] * d / P.R
++	var z: float = u[2] + way[2] * d / P.R
++	var n: float = sqrt(x * x + y * y + z * z)
++	return WorldPlateB.ground(P, x / n, y / n, z / n)
++
++
++# The steps along a walk of 2,400 units, read every half unit: [how many, the highest]. Where two reads differ by over half a unit, the gap is halved toward the larger difference; what is left after 40 halvings is a step.
++# The reads have to be this close: at 60 units apart a steep slope outweighs a step, the halving follows the slope, and half of the planted steps below are missed.
++func _steps(at: Callable) -> Array:
++	var steps: int = 0
++	var worst: float = 0.0
++	var prev: float = at.call(0.0)
++	for m in range(1, 4801):
++		var lo: float = 0.5 * (m - 1)
++		var hi: float = 0.5 * m
++		var hl: float = prev
++		var hh: float = at.call(hi)
++		prev = hh
++		for q in range(40):
++			if absf(hh - hl) <= 0.5:
++				break
++			var mid: float = (lo + hi) * 0.5
++			var g: float = at.call(mid)
++			if absf(g - hl) >= absf(hh - g):
++				hi = mid
++				hh = g
++			else:
++				lo = mid
++				hl = g
++		if not (absf(hh - hl) <= 0.5):
++			steps += 1
++			worst = maxf(worst, absf(hh - hl))
++	return [steps, worst]
++
++
++func _init() -> void:
++	var control: bool = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldRanges.dataErrors().is_empty(), "ranges.json is clean (%s)" % str(WorldRanges.dataErrors()))
++	var ref = JSON.parse_string(FileAccess.get_file_as_string("res://sim/world/tools/ranges_vectors.json"))
++	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/ranges.json"))
++	ok(WorldRanges.shapeName() == d.shape and (WorldRanges.on == null) == (d.shape == "own") and (WorldRanges.tag() == "") == (d.shape == "own"), "the file's shape is in force (%s); the plates' own ranges are in no data hash" % d.shape)
++	for name in ["jagged", "ribbed"]:
++		var bad: Array = []
++		for k in ref.numbers[name]:
++			if not d[name].has(k) or float(d[name][k]) != float(ref.numbers[name][k]):
++				bad.append(k)
++		ok(bad.is_empty() and d[name].size() == ref.numbers[name].size(), "%s: the file's %d numbers are Research's (%s)" % [name, d[name].size(), str(bad)])
++	WorldClimate.useGen(2)
++	WorldLand.setB(true)
++	ok(WorldLand.plateB(), "Research's plates are on in this process")
++	var hashes: Dictionary = {}
++	var heights: Dictionary = {}
++	for name in NAMES:
++		WorldRanges.setShape(name if not control else "own")
++		hashes[name] = WorldPlanet.dataHash()
++		for rs in ref.seeds:
++			var P := WorldPlanet.make(int(rs.seed))
++			var h: PackedFloat64Array = _doubles(rs[name].h)
++			var v: PackedFloat64Array = _doubles(rs[name].volc)
++			var got := PackedFloat64Array()
++			var exact: int = 0
++			var exactV: int = 0
++			var worst: float = 0.0
++			var worstV: float = 0.0
++			for i in range(rs.k.size()):
++				var u: Array = WorldPlateB._randUnit(int(rs.seed), 9999, int(rs.k[i]))
++				got.append(WorldPlateB.ground(P, u[0], u[1], u[2]))
++				exact += 1 if got[i] == h[i] else 0
++				exactV += 1 if P.platesB.volc == v[i] else 0
++				worst = maxf(worst, absf(got[i] - h[i]))
++				worstV = maxf(worstV, absf(P.platesB.volc - v[i]))
++			heights["%s%d" % [name, int(rs.seed)]] = got
++			ok(h.size() == 300 and exact == h.size() and exactV == h.size(), "%s, planet %d: %d of %d heights and %d volcanic scores are the JavaScript's to the last bit (largest differences %s units, %s)" % [name, int(rs.seed), exact, h.size(), exactV, String.num_scientific(worst), String.num_scientific(worstV)])
++	if control:
++		WorldLand.setB(false)
++		WorldClimate.useGen(0)
++		WorldPlanet.forget()
++		print("RANGES: %d check(s) failed" % fails)
++		end_check(1 if fails > 0 else 0)
++		return
++	ok(hashes.own != hashes.jagged and hashes.own != hashes.ribbed and hashes.jagged != hashes.ribbed, "each shape has a data hash of its own")
++	# the lines where mountains and highland begin follow the shape; a shape that is not one is the plates' own
++	WorldRanges.setShape("ribbed")
++	var Pr := WorldPlanet.make(3)
++	ok(float(Pr.c.mountainAbove) == float(d.ribbed.mountainAbove) and WorldRanges.highLine(3000.0) == float(d.ribbed.highlandH), "ribbed: mountains begin at %.0f and highland at %.0f" % [float(Pr.c.mountainAbove), WorldRanges.highLine(3000.0)])
++	# read in another order, on a planet object of its own: a pure function of the seed and the place
++	var ks: Array = ref.seeds[0].k
++	var again: bool = true
++	for i in range(ks.size() - 1, -1, -1):
++		var u2: Array = WorldPlateB._randUnit(3, 9999, int(ks[i]))
++		if WorldPlateB.ground(Pr, u2[0], u2[1], u2[2]) != heights.ribbed3[i]:
++			again = false
++	ok(again, "ribbed: a new planet object read backwards gives the same heights")
++	# no step in the ground: a walk east and one north from every twentieth of planet 3's mountain points. Some are walked again with a step of 5 units planted, which the search has to find.
++	# (research/planet-gen/check-walk.mjs walks from all of them on three planets; the heights are the same to the last bit.)
++	for name in ["jagged", "ribbed"]:
++		WorldRanges.setShape(name)
++		var P2 := WorldPlanet.make(3)
++		var steps: int = 0
++		var worstStep: float = 0.0
++		var walks: int = 0
++		var planted: int = 0
++		var seen: int = 0
++		for i in range(60, ks.size(), 20):
++			var u3: Array = WorldPlateB._randUnit(3, 9999, int(ks[i]))
++			var l: float = sqrt(u3[0] * u3[0] + u3[2] * u3[2])
++			if l < 0.2:
++				continue
++			for way in [[-u3[2] / l, 0.0, u3[0] / l], [-u3[0] * u3[1] / l, l, -u3[2] * u3[1] / l]]:
++				walks += 1
++				var r: Array = _steps(func(dist: float) -> float: return _along(P2, u3, way, dist))
++				steps += r[0]
++				worstStep = maxf(worstStep, r[1])
++				if walks % 4 == 0:
++					planted += 1
++					var t: Array = _steps(func(dist: float) -> float: return _along(P2, u3, way, dist) + (5.0 if dist > 1234.5 else 0.0))
++					seen += 1 if t[0] == 1 and absf(t[1] - 5.0) < 0.5 else 0
++		ok(steps == 0 and walks >= 20, "%s: no step in the ground along %d walks over planet 3's ranges (%d found, the highest %.1f units)" % [name, walks, steps, worstStep])
++		ok(planted >= 5 and seen == planted, "%s: and the search finds a step of 5 units planted in %d of %d of those walks" % [name, seen, planted])
++	WorldRanges.setShape("no such shape")
++	ok(WorldRanges.shapeName() == "own" and WorldRanges.on == null and WorldPlanet.dataHash() == hashes.own, "a name that is not a shape is the plates' own ranges, with the hash they had")
++	WorldLand.setB(false)
++	WorldClimate.useGen(0)
++	WorldPlanet.forget()
++	print("RANGES: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/sim/world/tools/ranges_check.gd.uid b/sim/world/tools/ranges_check.gd.uid
+new file mode 100644
+index 0000000..bef14aa
+--- /dev/null
++++ b/sim/world/tools/ranges_check.gd.uid
+@@ -0,0 +1 @@
++uid://d4jmgidm06y0l
+diff --git a/sim/world/tools/ranges_cost.gd b/sim/world/tools/ranges_cost.gd
+new file mode 100644
+index 0000000..be621af
+--- /dev/null
++++ b/sim/world/tools/ranges_cost.gd
+@@ -0,0 +1,113 @@
++extends "res://sim/world/tools/check_base.gd"
++# What a planet costs with each ground: today's (gen 2 without Research's plates), the plates with their own ranges, and the shapes of ranges.json. Ground reads at random places, on the ranges and round a ring, a column at a time; a planet's
++# set-up (plates, climate grid, places); the survey of a ring (evalCircle: 96 surface reads) and a ring's slice; and a whole generation 3 planet as a match loads it, without its ring (SimPlanetLoad: set-up, rivers, places and the bake of its
++# field), nothing kept from the disk. Every ground reads the same places and the same rings. The grounds take turns, and the best of the rounds counts (the least disturbed one).
++#   godot --headless --path . --script res://sim/world/tools/ranges_cost.gd -- [--seeds=3,4,7] [--rounds=5] [--reads=4000]
++# On a busy machine the best rounds are upper bounds. The difference between two grounds is worth more than either figure.
++const GROUNDS := ["today", "own", "jagged", "ribbed"]
++const PARTS := ["set-up ms", "random us", "ranges us", "ring us", "survey ms", "slice ms", "gen 3 load ms"]
++
++
++func _use(g: String) -> void:
++	WorldLand.setB(g != "today")
++	WorldRanges.setShape(g if g != "today" else "own")   # forgets the made planets
++
++
++func _read(P: WorldPlanet.Planet, pts: PackedFloat64Array) -> float:
++	var n: int = pts.size() / 3
++	var t0: int = Time.get_ticks_usec()
++	for i in range(n):
++		WorldPlanet.ground(P, pts[3 * i], pts[3 * i + 1], pts[3 * i + 2])
++	return float(Time.get_ticks_usec() - t0) / float(n)
++
++
++func _init() -> void:
++	var opt: Dictionary = {"seeds": "3,4,7", "rounds": "5", "reads": "4000"}
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=")
++		if kv.size() == 2 and opt.has(kv[0]):
++			opt[kv[0]] = kv[1]
++	var seeds: Array = Array(opt.seeds.split(",")).map(func(v): return int(v))
++	var reads: int = int(opt.reads)
++	SimPlanetLoad.strict = false
++	WorldClimate.useGen(2)
++	SimConst.setArena(SimConst.PLANET_NC)
++	# the same places for every ground: anywhere; where the ribbed range moves the plates' own ground by over 50 units; round a ring
++	var where: Dictionary = {}
++	var rings: Dictionary = {}
++	for sd in seeds:
++		var any := PackedFloat64Array()
++		var high := PackedFloat64Array()
++		var ring := PackedFloat64Array()
++		_use("own")
++		var P0 := WorldPlanet.make(sd)
++		var own := PackedFloat64Array()
++		var cand: Array = []
++		for k in range(reads * 6):
++			var u: Array = WorldPlateB._randUnit(sd, 7777, k)
++			cand.append(u)
++			own.append(WorldPlateB.ground(P0, u[0], u[1], u[2]))
++			if k < reads:
++				any.append_array(PackedFloat64Array(u))
++		_use("ribbed")
++		var P1 := WorldPlanet.make(sd)
++		for k in range(cand.size()):
++			if high.size() < reads * 3 and absf(WorldPlateB.ground(P1, cand[k][0], cand[k][1], cand[k][2]) - own[k]) > 50.0:
++				high.append_array(PackedFloat64Array(cand[k]))
++		for k in range(reads):
++			var lon: float = float(k) / float(SimConst.PLANET_NC) * SimMathx.TAU   # a planet's own columns, 32 units apart
++			ring.append_array(PackedFloat64Array([0.96 * SimDetMath.cos(lon), 0.28, 0.96 * SimDetMath.sin(lon)]))
++		where[sd] = [any, high, ring]
++		var T: Array = WorldPlanet.touchPoint(P0, 0)
++		rings[sd] = [T, WorldPlanet.candidates(P0, T, 0, PackedByteArray()).slice(0, 6)]
++		print("planet %d: %d places on ranges, %d rings to survey" % [sd, high.size() / 3, rings[sd][1].size()])
++	var best: Dictionary = {}
++	for r in range(int(opt.rounds)):
++		for gi in range(GROUNDS.size()):
++			var g: String = GROUNDS[(gi + r) % GROUNDS.size()]
++			for sd in seeds:
++				_use(g)
++				var row: Array = []
++				var t0: int = Time.get_ticks_usec()
++				var P := WorldPlanet.make(sd)
++				WorldClimate.gridOf(P)
++				if g == "today":
++					WorldLand.platesOf(P)
++				row.append(float(Time.get_ticks_usec() - t0) / 1000.0)
++				for w in where[sd]:
++					row.append(_read(P, w))
++				var circles: Array = rings[sd][1]
++				t0 = Time.get_ticks_usec()
++				for circ in circles:
++					WorldPlanet.evalCircle(P, circ, PackedByteArray(), 0, 0)
++				row.append(float(Time.get_ticks_usec() - t0) / 1000.0 / float(circles.size()))
++				t0 = Time.get_ticks_usec()
++				WorldPlanet.readSlice(P, WorldPlanet.ringThrough(circles[0], SimConst.NC, 1), rings[sd][0], PackedByteArray())
++				row.append(float(Time.get_ticks_usec() - t0) / 1000.0)
++				_use(g)
++				WorldFieldCache.enabledOverride = 0
++				t0 = Time.get_ticks_usec()
++				SimPlanetLoad.Job.new(sd, 3, {}).finishNow()
++				row.append(float(Time.get_ticks_usec() - t0) / 1000.0)
++				WorldFieldCache.enabledOverride = -1
++				WorldClimate.useGen(2)
++				var key: String = "%s/%d" % [g, sd]
++				if not best.has(key):
++					best[key] = row
++				else:
++					for i in range(row.size()):
++						best[key][i] = minf(best[key][i], row[i])
++	print("ground | planet | " + " | ".join(PARTS))
++	for g in GROUNDS:
++		var sum: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
++		for sd in seeds:
++			var b: Array = best["%s/%d" % [g, sd]]
++			print("%s | %d | %.0f | %.2f | %.2f | %.2f | %.2f | %.0f | %.0f" % [g, sd, b[0], b[1], b[2], b[3], b[4], b[5], b[6]])
++			for i in range(PARTS.size()):
++				sum[i] += b[i] / seeds.size()
++		print("%s | mean | %.0f | %.2f | %.2f | %.2f | %.2f | %.0f | %.0f" % [g, sum[0], sum[1], sum[2], sum[3], sum[4], sum[5], sum[6]])
++	WorldRanges.setShape("own")
++	WorldLand.setB(false)
++	WorldClimate.useGen(0)
++	WorldPlanet.forget()
++	end_check()
+diff --git a/sim/world/tools/ranges_cost.gd.uid b/sim/world/tools/ranges_cost.gd.uid
+new file mode 100644
+index 0000000..989e16f
+--- /dev/null
++++ b/sim/world/tools/ranges_cost.gd.uid
+@@ -0,0 +1 @@
++uid://bfutq7045r2m1
+diff --git a/sim/world/tools/ranges_vectors.json b/sim/world/tools/ranges_vectors.json
+new file mode 100644
+index 0000000..7988d83
+--- /dev/null
++++ b/sim/world/tools/ranges_vectors.json
+@@ -0,0 +1 @@
++{"_about":"The JavaScript reference for ranges_check.gd, made by ranges_vectors.mjs: the numbers of the two shapes, and per seed the points k of randUnit(seed, 9999, k) with the height and the volcanic score each shape gives there, as hex of little-endian doubles.","numbers":{"jagged":{"wide":2.6,"short":0.75,"rangeH":11000,"apron":0.25,"crestLo":0.15,"peakScale":1700,"peakOct":3,"knee":4600,"upCap":5400,"seg":0.16,"sway":1.2,"saddle":0.18,"low":0.45,"stray":0.4,"stream":4010,"jag":0.45,"jagLo":0.15,"jagW":0.75,"mountainAbove":3200,"highlandH":2300},"ribbed":{"wide":2.6,"short":0.75,"rangeH":11000,"apron":0.29,"crestLo":0.72,"peakScale":1700,"peakOct":3,"knee":4700,"upCap":5900,"seg":0.1,"sway":1.3,"saddle":0.32,"low":0.5,"stray":0.35,"stream":4010,"jag":0.3,"jagLo":0.15,"jagW":0.75,"mountainAbove":3200,"highlandH":2300,"even":2.5,"body":0.7,"tip":0.7,"turn":0.5,"shrink":0.15,"shoulder":0.45,"ribs":1.6,"ribDeep":0.8,"ribRun":0.4,"ribFrom":0.15,"ribOff":0.35,"ribLo":0.45}},"seeds":[{"seed":3,"k":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,71,75,76,79,84,85,86,93,119,120,128,129,135,136,141,143,163,164,165,167,169,180,183,184,200,201,204,208,212,214,215,221,223,227,232,235,237,246,248,258,264,269,278,284,286,303,304,305,308,315,327,334,337,342,345,348,355,362,363,373,377,389,394,395,397,398,402,420,421,425,432,433,434,440,444,448,456,458,460,463,465,466,467,468,477,478,493,495,497,499,502,512,513,519,530,533,541,549,552,559,560,569,578,580,586,592,596,611,629,636,648,650,655,656,668,678,685,686,689,697,700,706,707,709,711,714,716,723,724,725,726,734,735,737,742,746,747,748,752,758,773,779,789,790,791,794,796,798,802,809,810,815,825,828,835,837,838,841,843,851,852,855,857,859,861,862,876,877,883,885,887,889,909,911,913,919,921,924,927,929,930,948,954,955,956,957,958,965,979,980,984,995,997,1004,1012,1013,1016,1020,1022,1025,1033,1039,1042,1043,1052,1056,1057,1058,1059,1063,1072,1074,1078,1080,1081,1090,1094,1097,1102,1106,1118,1119,1122,1124,1132,1139,1140,1141,1142,1145,1146,1154,1159,1161,1163,1182,1185],"own":{"h":"47be80dda45191409d6112127058a2c0cd3c86e24fcc9040a595fa5aa1fe9ec070bdecd4ef74a2c0fe130b624573a0c0110969506d656f402fe83dfd2854a2c03a5674843be594c0ebf3790c01aa94c0be16459f376b97c036c7a1cbac059540dee42abb08d19f401ab8d130368489405ab645336f55a2c03ac2b753825da1c05e399eddb54ba1c096f4c83ab28badc0ecb1708d55bf8440d94f16378c7586405510d5a9f84693c00e7d422863adb340b2d7d01c9045a1c058fd6467d08457c0eef71c5d23b87940f9d108410506a3c0d8b1de807523a4403870ba0b71369fc073dc8b2826aca3c01fd8ad80853da640b25d136e4691a0c0bca932dfb8ea8f40cd95841b430ca540b0ec9defb4158540534c684d791a8a401661f0ba66908cc0a50d9f16b230a2c0f9e303d5e7739a40fe5701b02d979fc021e07d906458a0c0a977ff4b76b59040b48242e4c393ad4067c948d12ae380407ccd747bfd4d9fc0199355731920a5409279e56a54f78a40cc7cf059c85aa0c001a9d2b65d8c8d4033ce55b555a59640c020c9cf1b8797405b3afb073b2f9d4046939f80ef939f4010a3b56f617291c03a28591a418d88400aefb51552748040bd1757dfef379040882353f48c22be403bf00035e186a2c09e95dd492994a2c065838b526b258940c897776cd7838340588cf4439fe98240e707bdb32f0d9f4035fec1673bc7a7408d623628f0ffb14092a149b3cccbab403cff0c73f66d97403afeaac8999d9dc05a1fb5c33be3a8403746ac5ad828a040f8bb229b6d42a14005a518a19c8ea4400ee821f290be9f4004a7e0122523a640b0d53e37934d9940eb62860411c59a4044296a1b24d49740157464de4e04bd409ccff6b8dfa78240ddff2087e6bc9dc0c2849d6d34347c40141a4d682f8ea34089728a1e1e2a9a409468ad6f0620a140521eb6618d7a8c4032bb2ab06697a440af85908658c59ec089a5c7687a018a40131fd1b67348ad402c7d44096640a140ee0c79b7c1dd9f40c6f2def5dd6e8140e172185e5d069740cceecba514a58540ba3889d8f49f5240669a11b4496ba7407e3210703d119540c243005ad5a09440d4d771c68f6e7f4035f8658ae6b996c03b213069ee58a34040669d7e7d20a140e44ad5d9638596400e9773e626919f4054af84546749724079276e9d4e1a7c40adf92354c54e874024499df1a40d8a40bcb70d45081da8403eabe30d31a78640eb67432367d39040e2b78912cb9e9d40227d5f8a9adbb040bb76cf38ba308740582c24f234e497c0666926243d73aa40315de61cc0a99ec038f2e806cf11ab405009fc34def1a0409c4481069f047c4098e168745c477a4027447733af1ca9407e89114ff5c69240dcfe0c422475b44064c00bad36b7a2405ea0b15a94f7a94018fc53271cd79ac0943e112886b5a440c45c04398bc5a940955fb8bf3efeb54023d645368119984082ede63af6a2a640af0a497bc4ab9940ece2a5769e588240ac71289b200871c0b90fc56ae4df8540f00c6482ff569240da6f3794f125a4407361c639fc6ca540a7f7cfdeea9ba140b89d0306b878a3406170c25c327aa44079b3ea1cdd87a04074ead0a4540fa6406e7f8bec7f15a3400ad0bc691c6fa04098a5b989e3b28a406e57226651596240ac917c443662a0c047fb5f41c5bd87407bf28b1747a9a540575d855ad53a7f408aff86db69828140269660ce161a9a40500f4e0f166fa1406784fdff6aa3a740cdfaa14d0f2f9ec03524affa8f47a340865c771734a192c0285194bb30e69b40c0b79638bc58bb40c3443df258698340b22c37890b319d403edddcb65af4ab40b1604cf4cf38ba40bab3af618c4294409a7ee2bfcad38e400701edb71959a0c078fb5262dafc9ac0b72be8d50d6d884030aede3319689a4044157fe6ed2aa2c01b0df4207032a7405c0815c862c86ec090ea9f8c4a4f90402a4a2683f928a8405e0798587ef5954044059f4d86b7a7406fd5262aa60da24024ace677ceb97e408f09c0d206faa340632986ea63a890403a1d6a8be1ee9b407f4c2472fc5cb340dad667075e997e40d38fc9587a9ea54036fb10fc9157a94009dfae1979d99040642530d88a43b1403425dae84a0fa44072fcddfd7a408cc073255e934c6f9f40746a815a6c99a040537fca364003a240021267bba79c8940111803a28d717c405e0a695ca244a040b41af9968193a04084df8d69234d9dc06eece6c7332a804000d63c194d33a240b05abf75d9038c402dfc8f9ef2f7a440607e25e100bd974089799d7b41099540f64d4498c25a9a400b09b36ba156a34045a77bad90da9540c9f4fe0a02f2a54077f5b2bc07afa3400b79d55f0bf89ac025c2bce687438a40b20a3e4466a39940467c1522d3f39cc0f036a8fd41d29640410f2dd550c191400f80a9659aa1a64056660bcfe8a79340678ab353c04791407a1ad8135c849140f8439965aaefa6402d3a24bd17ff9a403f4c77b8d8cbad40302af34c19e9924088c22ffcbe4b8d40a2751285c5738d40bd851c30ece89340366ff72bcd767740cfc1402b7fc09d40bb96ac9d4b808a40fd07f37c58648040c83420407165a440a0354566a408824018f5b164116ca240f59bf4ce20df7e40a31e1a320a45a0c0628e76a74f12a6406d2deeafabd87540f4101c129d109ec0d3648e54a47d9140cca677e0b2118040bcb5e8dba26998c0835840f13be59e40319e112c86faa0401ee0454f8d9795c08d35d0beaa6a9d406a3facb47517b340e49a9a37ba43a6407ba2ccbec45fa5403ad597976912aa40f6c20bc6c7bfa0403fb3bc67fa759840b6b5a8d74f7c8b40ca2a9a30d77573c0f9655c8edc866e40dee0c9fc92b6a040f2f35d07dd219d40dd1e059310ab75c0f3d41d5029dab4406c8207cf9f96b740c4765d9d46699440b01c3ab07c4492405bf7635d61759240ab404e6fe4619d4019eec4a71d877c404e595d3540b6a740ec7763dc363183400fdd47e52f22864026c837be8d2c86407463c2e5a891a5c07f5839d060c09e4097ae5afb3f5a63402d2c1fe6bab7a3401016ef59ff008840d3fa2d43ed597c40791d3a115288714097acdf76a8468740c41168ad3ad0a6401ec91d2547cfaa40453b256aa1da9cc0c61e9c4821f88e4076f4c25f9167a1c05772565d57f7a540fa670c52ef91a440cc47f560bdaca54023f1c4155f1f99c0daabb053794ba540d5736adc38d7a9402a803e199aec97401d20e1dc0c80974083bb7eaefbbd81400c1ea80227fe9340835df15a91b3954086eefccea8485f4047c39030123a934059b26e6933fc87404663e177ab8a9d40e1e23ab45a099840bb769f1bd7809840cec589ebbb1ca340","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002d7eec1a8779563f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c8993fac9062b33f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fdd5addc2425c03f00000000000000000000000000000000d09cacb34506af3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000018c35263e88ac33f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007250d0071f4a133f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005fbcfdb265b62d3f000000000000000000000000000000000000000000000000d153a53a1e59ac3f00000000000000000000000000000000000000000000000066820200f91dee3fb94cbc651de07a3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001ff7e391ded4e33e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bdb15b6a76ebc13f00000000000000000000000000000000000000000000000000000000000000000000000000000000e087911303135c3f00000000000000000000000000000000000000000000000000000000000000000000000000000000dbb85a78bda5313f00000000000000000000000000000000f17c8931c7be753f00000000000000002fb467411594973f00000000000000003a8fb471e9a3dd3e0000000000000000000000000000f03f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f5ae272b04677c3f000000000000000000000000000000000000000000000000000000000000000000000000000000001d670080d6e15b3f000000000000000015934bfde84ed03f00000000000000000000000000000000000000000000000000000000000000000000000000000000223ac92f8833d23f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b50d863f65a63f00000000000000000000000000000000000000000000000000000000000000000000000000000000f6dbad1ad684d83f00000000000000000000000000000000fcb8a3d60dda4d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007a59f4e6166043f0000000000000000dcfc48e0bd6b723f0000000000000000000000000000000032d80a4f5402bd3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008f5a7f50ae08d73f000000000000000074931717ef47763f0000000000000000000000000000000000000000000000000000000000000000d88a3c42f9b3623f000000000000000000000000000000000000000000000000000000000000000000000000000000004b2a4715f32bc33f0000000000000000000000000000000000000000000000000000000000000000c203e501195aa33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001addb6454eb4e03f857385c55ffca03f00000000000000000000000000000000000000000000000000000000000000000000000000000000"},"jagged":{"h":"603577ae67e690409d6112127058a2c0cd3c86e24fcc90408aa9ebbdbf039fc070bdecd4ef74a2c0e95a2fca332fa0c0110969506d656f402fe83dfd2854a2c03a5674843be594c0599966d285ee93c0689adfee776f97c0b0b9dce21896964058a259cbe0ec9e401ab8d130368489405ab645336f55a2c03ac2b753825da1c04943575d3848a1c0caf1f39ad283adc0700fd5a969dc84405d0d0acc8cbe8640fc90c461ec7e91c0d29e03180181b340b2d7d01c9045a1c058fd6467d08457c0eef71c5d23b87940f9d108410506a3c07d7025567114a4400f168e9e93389fc073dc8b2826aca3c0645ff500519aa640b25d136e4691a0c0bca932dfb8ea8f403f29ed852904a540ba45021a145b8340534c684d791a8a40390a0f31b39a8bc0a50d9f16b230a2c0e5581b42980c9b40c7d8e5ec1a679fc0e9e600b4f556a0c0a977ff4b76b59040970b2f996867b440ae769786acdf80407e4b5874fd4d9fc0a3c5df35e100ab40a2f965c043108b40cc7cf059c85aa0c001a9d2b65d8c8d40d3f752e0eaa59640c70715f61364ab40cf8fe463ef6fab4020687753e282ae408adbed1feafa93c03a28591a418d88404308037d9c838040750e465195a690408e3e789c603eb6403bf00035e186a2c0ec4fe9222294a2c0bd050b72643389400e572806f697854082eacd0ee97f85401e572bac80cca240f1d4d61eeb49a9408983e07aa4c2b54023e24f1a16bcb540e4be074d2684994041a7bd7b0f069bc01c0edbc2ebdcab4038e00b6e97749d40121d553e476da040c7c9dcaeea9fa640a592b422deb6a5409cc3527bf12fae40fd759fea452b9a401363976d4aaaa74003701e32ace5b340fcc2ef822f8db4400a3c598cc19a8e408ed1f70edd8d9cc007893c330b0d82403f6729a13ed3a740bc5380656b519a4082c2d43c24ee9f40f8cf44fe31ab8a40cd15ba54a1efa3407020f2849a859dc00d523a1b37e88c408fc0189a3c52aa402597b8497a88af401ac6f564342da2405c1783fc4dde8440e857315ce9959540e013d88ba2578040a34ff9847a13834066089b97f802a9406810d0ede2259340fc9f4d2ac58a93407079b26a9c748140466a8401b0ba97c0fff3a941c38ca240d23efa2830afa2407af1116dfbfa9f409d3de1753c37a0408c1be001baa57740373d3b3aaeaf8040f6ac14c656e892408dfcaced1396a640d7b68686c4ada64073c2ae456e6c8e40226c433e6f569e407b8326cc504fa640d3e14b46002cb0400105538f308aa040687cf58ebc1895c063fb10ae0386a740b011481ece1d9dc0b4587ab277a2b540c347c54421d4b040e3ce04d824f28040e18d3a0232aa80401567bc457e22a8404a4ed82bbb40944038176d85a2a6b14082a1c293bd2aa34026332a511c8ca940f6f456dff0749cc0d8eb933293d4a5400c353543e5ffa840e23365c8737eb140191e9e6ea69d9a40499ae9f5c061a740e76d7679799d98405e7b4ef0b8928b405aab8eaa870a76c0081a043d8aa7854017587ba830249340115312c0b388a5407f4beda829aba8400da4fb4a9e0ca340970fc959c88ba44047bf5722f9f6a440b9bcde201d30a240c01c0f4bd3bea94066546ad1fa17a4405887ef38e234a2408c4d2737e0328d4028e2ade650297f409cbc0e2874c89fc04d8a81f354bb8940106771ae0c49a640c7aa9589738291408fa278f4b7418540fe96c98ddd239940c2d80d787b45a040f8d909113f5fa54055e853ee41f39cc0976106c3d7a7a240701afb79851c93c088e960cb1c6f9f4020cdbb0d0c78b6403641c66089fca440b45bfcc79fc8a940c4cb80dca864b5401fee55f7cfbcb240f26a53c7b0949940bfb25098b3549040a08411c89b1da1c0965524fa40019ec06558eb252aac84403bf0b5bdc7199740bee439ee58b2a1c0d35de0b46f22a9402e477d1fd3eb49400c312c75a1f0914015db319770b7a7400f9e9cd5ac339740929830faff7ba840c9725e4523a1a440e0b33828459a80404db2a4240a79a540f133741837eb91408023984d4192a34004e2ee1f04f3b04098db951d742d82400b8e42e7061ea5402781b60055a2a6401961b0b1aeda9940a26be5052d59b04067afe069a102a340a23bea3aa9b08ec0772fe4dc2aa49c40c027adf0e226a040359b04cd277b9f407637b1dfffc99840c369e148ec427e40b9baa045f1b3a3409ad9868cacbaa54050998793290e9cc0a23864951e3f8040e938ef59777ba3401ecdafa4570291402970eefc0e1ba3406a2501c9612fac40316598664e159c40dde3ff823a28954074c75e1545b7af40dfb02f6bd9889740217ea30695feab40fe8a4b4b348fa2405b51b97e157f94c03fe5fd6ac1348b40677dfcd40ada9a4026c970e79f9e9bc08ba54e9fdfe19840f9d3a40bf9f89040728816efd538b3400ebb5f1a1ea292403c4c56b9e6a3904092b006fa167893409145c32f3de5a940344429e6e6279940a308b2af6810a540184447894a9590403b129815210b904084eca5ab69039d4047bf6f4a04c29440e049f5a96ba67f4027b14aa244269f401565ea8609918c4033e3e39e63e980401e179d5d9d4ab040fc7a86674a168240ec5d6e19e7eca240d5179a7fdc068540b95c52881efca0c07b6f2e8ad44db44063df98f0bb1494403723144901039dc08a045537f71390408c078a7fcb5a8240cee162c178c995c0959971bda03fa1400a25a06fc827af40b76dc819f7c291c0da4202f05004a040e41f2c8d230dae407d34b7ec5214b440d44c0b7372a1a540a02cd42c3c67ad400c063e21fe36a1405ca67a2c36c299402252898f8a028e40e8dcabb79e4b6fc0ccb80e9960dd62409179187ec433a1404c62206df18a9940c20db8f88d34854052dea4985daab34065a3c7480014b14079f3a53fce969640aa8ebf89092993403f8bcf8beb7491404da703bfc2ce9e4029cb422552b98540cd43ec866497a64014b170f09e6e824003c8a513f619a140b714ba0832069e409e8d8bfc8578a5c0c1939286eb2c9c404a85c41795817140f586d0f58549a3407ef341210c5f8d402bd0c19bd5ab7e405d0ecaf4c64f934014bcea5076c18740da8ec1959588a440ba1b995b4527a9404efbad8214de98c08a3e810c734a8d4062a82f85a89ea0c082de5c02d412a840c97e087864dba540a5329f8315cda6401c64144a449397c03a8b92d152bea4402d40cbd7bee1a640e965b3d0934799401c586a768d7ba640c95344680abd8240348b1d26e225a340fd6e9eaca3f396401444dae1ac2b7e40071a5c26f5baa140df61b4e1d18189401d5fb9bac9609640d33010ead98c994005c045705b5999401555c9b63c67a440","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002d7eec1a8779563f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c8993fac9062b33f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fdd5addc2425c03f00000000000000000000000000000000d09cacb34506af3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000018c35263e88ac33f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007250d0071f4a133f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005fbcfdb265b62d3f000000000000000000000000000000000000000000000000d153a53a1e59ac3f00000000000000000000000000000000000000000000000066820200f91dee3fb94cbc651de07a3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001ff7e391ded4e33e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099a4942f98fe623fbdb15b6a76ebc13f00000000000000000000000000000000000000000000000000000000000000000000000000000000e087911303135c3f00000000000000000000000000000000000000000000000000000000000000000000000000000000dbb85a78bda5313f00000000000000000000000000000000f17c8931c7be753f00000000000000002fb467411594973f00000000000000003a8fb471e9a3dd3e0000000000000000000000000000f03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008790b79c7d1b43f000000000000000000000000000000000000000000000000000000000000000000000000000000001d670080d6e15b3f000000000000000015934bfde84ed03f00000000000000000000000000000000000000000000000000000000000000000000000000000000223ac92f8833d23f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b50d863f65a63f00000000000000000000000000000000000000000000000000000000000000000000000000000000f6dbad1ad684d83f00000000000000000000000000000000508330090fff4d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007a59f4e6166043f0000000000000000dcfc48e0bd6b723f0000000000000000000000000000000032d80a4f5402bd3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008f5a7f50ae08d73f000000000000000074931717ef47763f0000000000000000000000000000000000000000000000000000000000000000d88a3c42f9b3623f000000000000000000000000000000000000000000000000000000000000000000000000000000004b2a4715f32bc33f0000000000000000000000000000000000000000000000000000000000000000c203e501195aa33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001addb6454eb4e03f857385c55ffca03f00000000000000000000000000000000000000000000000000000000000000000000000000000000"},"ribbed":{"h":"603577ae67e690409d6112127058a2c0cd3c86e24fcc90408aa9ebbdbf039fc070bdecd4ef74a2c0e95a2fca332fa0c0110969506d656f402fe83dfd2854a2c03a5674843be594c0599966d285ee93c0689adfee776f97c087693fa3e3ff964058a259cbe0ec9e401ab8d130368489405ab645336f55a2c03ac2b753825da1c04943575d3848a1c0caf1f39ad283adc0700fd5a969dc84402a7442318c0a8740fc90c461ec7e91c0ac8a8861d5dbb040b2d7d01c9045a1c058fd6467d08457c0eef71c5d23b87940f9d108410506a3c07d7025567114a4400f168e9e93389fc073dc8b2826aca3c0645ff500519aa640b25d136e4691a0c0bca932dfb8ea8f403f29ed852904a5409f4e8d7be79c8340534c684d791a8a402eb53867250b8ac0a50d9f16b230a2c0bec78afcf1059f40c7d8e5ec1a679fc0e9e600b4f556a0c0a977ff4b76b59040a0dbabb380d6b140900c931a24f980407e4b5874fd4d9fc05294e7797543b340a2f965c043108b40cc7cf059c85aa0c001a9d2b65d8c8d40d3f752e0eaa59640b3512e0b2cfda540cbcf56d4fb13aa404d09d23bd3e8aa4006e3c374a47592c03a28591a418d88404308037d9c838040750e465195a690402c9951d4bdfeb2403bf00035e186a2c0ec4fe9222294a2c0bd050b72643389400033c4b1f06084400e99e22395f88a40b87e67ec4427a440f1d4d61eeb49a9406e03672d8797af40f30acbfee3ebb140e4be074d2684994041a7bd7b0f069bc09ab39f376d3dac4038e00b6e97749d40121d553e476da040c7c9dcaeea9fa640e6b2bdb4b036a8400446977817cead40fd759fea452b9a40d75d4e1a2d86b440437f6dbd46e4aa40fb47ff71204fb040c9ccff5c5a1e92408ed1f70edd8d9cc0657f76c9418c8e40836587bdb95cab40113c15addc879e402cd87b7e3fc49f40f8cf44fe31ab8a40cd15ba54a1efa3407020f2849a859dc00d523a1b37e88c40aae7a999334db040a71231724cb9aa401ac6f564342da240d00780efd8438740243e3eceef619840e013d88ba257804086a595ecd46f7a4066089b97f802a9406810d0ede2259340fc9f4d2ac58a93407079b26a9c7481409df18d579fce97c0fff3a941c38ca240d23efa2830afa2408caac66b2fb0a4409d3de1753c37a0404a84c6d8bf1778402131be7dacad82400d42a9c958409d4042e5eeed94baa340d7b68686c4ada640ba175dd342bc9040a754dd190ab8a7402db72ff97819a74055a5ab97b2efab4097ff1bc95a90a140687cf58ebc1895c063fb10ae0386a740b011481ece1d9dc0e74b5b99e42eaf40a2a29691172cac4037548557817985400f84db6c784f81401567bc457e22a8404a4ed82bbb4094400fcc0a9d03f3b04082a1c293bd2aa34026332a511c8ca940f6f456dff0749cc0d8eb933293d4a54039151b26368ab0403b3a97c14379b340191e9e6ea69d9a40499ae9f5c061a740e76d7679799d9840eb12ca00678e91405aab8eaa870a76c0701f0fa9958f8b4017587ba830249340115312c0b388a540565d4a913309b0400da4fb4a9e0ca340970fc959c88ba44047bf5722f9f6a440b9bcde201d30a240c21ba86eac6baa40e2d9fef86538a5405887ef38e234a24009817270e8ae8d40be3d8d9b8f4875409cbc0e2874c89fc0a948930311ef8940106771ae0c49a640aee79bc415d0994008f62b81106d8740fe96c98ddd239940c2d80d787b45a040f8d909113f5fa54055e853ee41f39cc0e523ab6f8516a3401a17924476668bc0a0c7ef9e7082a240e6f7e656d12bb140b064affb424aab40dd435f87fb78ab40a8b91098d400b04005c26d874e73ab40f8556a29ab95a14089a39fb2ae8193407a721dc79b1da1c0965524fa40019ec03f0466ed65868740965fb0d28cf7a5405c426ff89be79ec05fb5d8b2ec8cad402e477d1fd3eb49400c312c75a1f09140f9618cfb2413ad400f9e9cd5ac339740929830faff7ba840479ef9d88434a840cf2fb3616e3883404db2a4240a79a540fe71e9d1aacd97406545be06bf02aa409e79ddc70c96b1401df4d03818b983400b8e42e7061ea5402781b60055a2a64005a2da41f7fd9c40b04ab3b4705cb44067afe069a102a340a23bea3aa9b08ec0772fe4dc2aa49c40c027adf0e226a040893ffaac094fa3403ba88a4eeb0fa34000f0387066e18040cf7a333fdea5ad40a4e33deef8b2a74050998793290e9cc04d5586f450498340b857cc437cc7a34093460fa090cd92402970eefc0e1ba340c1bf7560dad2a840316598664e159c4003dcc464ea329c40889cce066719af4049d2fb16937ca24033a0570a4430ae40fe8a4b4b348fa2405b51b97e157f94c012dcd17474b69740677dfcd40ada9a4026c970e79f9e9bc08ba54e9fdfe19840f9d3a40bf9f8904067a739fb78c2ae400ebb5f1a1ea29240a9ff420e50b2994003b911d2c6c69540fd1686168e02ad40344429e6e6279940fe6297f87dfbaf40184447894a959040a6ad9b2a14fb914084ca5b4d35089c4047bf6f4a04c2944023c3456b12eb804027b14aa244269f4070a5d938e33892407f4424bec68182409af218a4fc0faf400593b93baeb28640ec5d6e19e7eca2408caf73b279c58640b95c52881efca0c059e63ccacb38b040b8d625a4211e97403723144901039dc07ffa4bbbd849904052b9750b3e6f8340cee162c178c995c0959971bda03fa14026165ab93937ac40b76dc819f7c291c0da4202f05004a0402bb858806f38b0403a4378e7d2dbac4078a9407f7604a940169f66877b52ae400c063e21fe36a1405ca67a2c36c29940a5c8c771d61c8f40e8dcabb79e4b6fc09eb8e25ddb3b71409179187ec433a1406cdd3d2a4efd9e40d1e7670a4686a0405fc1e5e976d9b0404f70e5bab175b040e90191a3c1049a40aa8ebf89092993403f8bcf8beb7491404da703bfc2ce9e408b513e3faf319240cd43ec866497a640467d54cdb8418e4071691d3143cfa840c70d8c1641869e408698fe4a871aa5c0c1939286eb2c9c4018afbe2972968140f586d0f58549a340b39e45ebfd929040b04b2f57921982406a0ffed09dc39b40c62724d1a90f89400e2e35f58471a940ba1b995b4527a9404efbad8214de98c08a3e810c734a8d4062a82f85a89ea0c082de5c02d412a840c97e087864dba540a5329f8315cda640c53240b67c5397c03a8b92d152bea4400f142f5f7ea0aa40e965b3d0934799405c29d2c77037a94008485e7dad2a84406f29f677c92eaa40fd6e9eaca3f39640db88f9c7e93b9b40584122244192a7407e82a851b4d989401732388bd2b9a640ee4ab0a5de829a4005c045705b5999403fde9591a9f0a440","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002d7eec1a8779563f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c8993fac9062b33f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000fdd5addc2425c03f00000000000000000000000000000000d09cacb34506af3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000018c35263e88ac33f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007250d0071f4a133f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005fbcfdb265b62d3f000000000000000000000000000000000000000000000000d153a53a1e59ac3f00000000000000000000000000000000000000000000000066820200f91dee3fb94cbc651de07a3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001ff7e391ded4e33e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099a4942f98fe623fbdb15b6a76ebc13f00000000000000000000000000000000000000000000000000000000000000000000000000000000e087911303135c3f00000000000000000000000000000000000000000000000000000000000000000000000000000000dbb85a78bda5313f00000000000000000000000000000000f17c8931c7be753f00000000000000002fb467411594973f00000000000000003a8fb471e9a3dd3e0000000000000000000000000000f03f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008790b79c7d1b43f000000000000000000000000000000000000000000000000000000000000000000000000000000001d670080d6e15b3f000000000000000015934bfde84ed03f00000000000000000000000000000000000000000000000000000000000000000000000000000000223ac92f8833d23f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020b50d863f65a63f00000000000000000000000000000000000000000000000000000000000000000000000000000000f6dbad1ad684d83f00000000000000000000000000000000508330090fff4d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007a59f4e6166043f0000000000000000dcfc48e0bd6b723f0000000000000000000000000000000032d80a4f5402bd3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008f5a7f50ae08d73f000000000000000074931717ef47763f0000000000000000000000000000000000000000000000000000000000000000d88a3c42f9b3623f000000000000000000000000000000000000000000000000000000000000000000000000000000004b2a4715f32bc33f0000000000000000000000000000000000000000000000000000000000000000c203e501195aa33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001addb6454eb4e03f857385c55ffca03f00000000000000000000000000000000000000000000000000000000000000000000000000000000"}},{"seed":4,"k":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,62,69,79,88,94,95,101,103,111,115,119,120,122,123,125,155,159,160,163,171,179,183,186,187,189,190,193,204,206,213,218,226,227,229,233,234,236,241,243,253,254,258,260,273,275,285,288,299,300,301,304,305,308,309,311,314,316,318,321,323,329,332,344,351,359,361,366,368,377,379,381,386,387,388,390,395,402,403,405,407,408,417,420,426,443,445,450,452,453,456,461,463,464,465,470,471,477,485,487,495,496,503,529,533,534,547,554,556,565,566,567,569,570,571,574,576,579,583,591,595,597,603,613,614,620,627,635,644,647,648,649,650,651,660,661,663,667,681,684,687,689,709,713,716,729,731,732,736,739,742,743,744,746,763,765,767,784,787,789,793,801,802,810,812,816,818,829,845,853,856,858,863,864,865,867,868,874,880,883,884,890,892,893,902,903,905,917,924,927,932,935,936,937,947,961,965,980,984,994,996,998,999,1005,1009,1015,1018,1020,1022,1026,1028,1029,1033,1034,1044,1053,1067,1069,1072,1074,1077,1079,1085,1086,1090,1096,1103,1104,1109,1112,1115,1119,1120,1125,1126,1132,1138,1143,1148,1150,1151],"own":{"h":"a8bab3b7e9ea78c0d61f3e191c1d7d4081df7c9c013f85403e15a8ea585f8440189a8f118797714098f397b89496a2c072ac5ac140c4814048180cdd74f9a2c09077f6d5d10269409615294f2aed794089173f08e3dd94c01bdc4b87166671400cb6485c93a18340a00553c5ea909dc01369d394d8eb94404e6c41ed13ba87c0d227540cb544a2c02628709f1e7a81c057316277df4aa2c03c84a8832b7b6e4054c5d557ef1ca3c009a900088a23864033f89cdd776b8fc05cdac3a3c7077c40e87a07ecdba5a1c045bc6f8abb84a1c0e8be426f7f0b9940b4e21d0910888bc09e114a05169590c015418819ffcf9fc010ba685c099562c01aed9a4424188940d215928da32080405389370276ea99c0aa586a5bfa409ac052a9762172ab8fc04eb0805d3f0c98c0b543d31e0d448140d6682d187da482401ca2b8f4edb788c0fe4af55f75aaa1c03b44a81f8f3c9fc064e0a14bd64b9ac06db0ec491a49a3c0876659ece0c17f40d21d26758ce2944053f359bef0e09240cdb73fe933d78a406ed82adea3df92c0582c149c056a81c0243c3463b6188e4044c46471a75a8840e3ce6d15538b9940b837bd55483a76c035ed35654d9793c0e661955d2fc5a140d310fa365b058040b8229c09c4209dc06e7e40d6bef35c4036ecf83ffa75a1c05dac6b6a8fb2a24098df998061cf9e405801434e867aa0408a463eef42369340dd45e82f52b1ac4088466f124fd96dc084550c849e187640e667aeb4c82c99404a897a7275b582402f1448ddd8c5994046666b096c26a0400fb5c4f3ff7c99407fbf43005800a14084c865c89741864082bf56920c8c624008c39822fc249d4095d966050b3e9340591519b6782992405fb47a9428809040d549425f7b729940135cba47e48192401f57433bafb671407b02597ba23ca9407538fe2cf2c295c02698df83abcd90404dc468c75b459340b40bda14fb5b83405e50da4317fd9b40d9720a8cee1996400391774bc36ea74054fdafec7fc3994062ac99cb635386c03b7b1b18f65c9b4081bb9a7214a09640f665727e5f398d40b3abb7ea562c8040ba52a0497aef98404f4b0355bcad9a40fe57d497b7849a40bcae94179311944041bbe5aafd229ec0900283aeef2a6ec03d377e1079dd8540a2426794060eb1409f958eb3f44b9b40c5bd78393e4e9b4090a51939990e91c0286be87325ce9740abb91dc48ce49f400caac80834a19a40e9770a7eb4f99d40977a9d9dc0f896c08043f50e4ba4a44000c1b497b1708e4026606cc521c795c070d2ad42ef8c90402fea22dd5ff97940d7fa3b8761048940722feb4f2c7d73409df53716c6e38c405eca29a2d18a944004392bc2a7dda0401a2202a887d0914072fb044a78639640fa6448ce002a9640504c5170bffa69c0405a5c138c269240068208b75a55a2404ff2b528c5548340f0b93076321ea740b4c3e0bd1f5364c0e4871b16c768834050b716f2795f4cc017e87096ef089140c71693ef5531a040f1d5e457329881409cf720806366a34044ba2b2a91658440f38f2e89f6ed9440c276a1fab78595400f063850aaf6a24093606a4d0c269440cabe6d22fdd17ac01f29984d3a949c40ce10322a0701a740737cf84b5be7a24097e09e13859c90407028dbd3877ca74047c59a700f9aa14035a18e44bb2da1c038b3ed96f1b39540fb541d56174aa540fe281a3dcfe986405082bcbe5694a140b398df9d6310a04023f17354a0ad99404f94e2dcf480a340c03886f4c2069a40b37501779c33894007c48c6578b5a1408f9cf716556c94402b6fd078e3caa2401a38f582a21780c09e6bf2b0e9679540896ee5cda11d9d40ea81331cf6d171c07184b334f7ce86404238d17b4286a240fd0efed3bbfd4a40e69e369cfff27340398e94eaaea2a0404df1c9288832ac40426b9f63082f9ac0aed5297717bc8740ab9cf982a6ef9d4058d50f8e7ba189407f284dd94d3987403528f514d6b9a1c0d00668687f8f7440dca5a59aa1e989405ae0f0722096944065b23eae018c9740621aee3e48b5a54082f5c1860ed69140bdc6b6d1aac2a3409a38c39d5788954096b3cc285228a140f4a39247a35797c0c1b8ce1cd67fa140831668110f267740c94001d21dc44740085c66038ed264c08844da209460a8404cabeccb5543a740ea52352cdf1a8ec0b6139600b6b56a40d3653aff5ca2a940dfc521d7381a97c0a645cfcfc6058d40ae7f9026b4629440d872d9a83d35a5407713a5d6d90cab40e891fd704b399c40818490c7d8739040f1cf68419a8ba4402bec0e844a669d40b1bb31c50dcb8140621c6038019d9d40fc429b1e986196408ee8e1ae377086400465cc55132595c048b8a8f01ecc9140650a438e38eda0c030e23211466c9040d6ab7f1a5a7b7640a64a63e9983ea2403b3415a7975f83403f19a995b8ef7d40c6cbea316a468f40405f6fac659986409abadcdf83b0804050563b75bd418e402bea96b80226884064872db8f42e9bc0b49811caff27aa40d149086df4d1a240cbd8788862d88540aceb1f52e2768e40958672d1b6297c40fec11d802ff89c406aecf7c36f0b824097498c4ca4c9a4407f0963ebb7d29840117282825174904020d974423747a1400191f7adee8a4940df6f691437479540e851e3930419984078bd7afa40678dc03c61705798c597400d573c0d455b9540caa0541d39c092c0de922712d48a9440656d247643db9ac0c02779d9e18f9b40c2da9b0cd6559240785e135165f59f40a6cf482d53b09640522c0507c5c593407fac9833563d9440e7bf8de4c21e8740fc1ca2e3a99986400a9b0d08680c9040d2a192197cca7040552b999b9e9c96c040b76c6a22d79b40f7c26bf97608954019937a0b110c9640157dea4518d4934088611ccb9dd38b4019bfd09c03448940db16030799a893409f9c3579377e8740b55c59c1485996402f83f2ae35ca884082d5f7a9161292408f4df13df93a8b400452dc623ef890404245f15874db8a40362d9b45422172c0f5de3e0e9fc39a408e9677e347f39e409b9955e981069d40d49c108d4a8e894029e5bb7a284584c042ceea1e590ea340a849800de827a240c4330c6373818d408c56f5d21b5095406db9ffff908d9cc0eece3d804ba39b40006d42f78d4796404509d2d48e499f402db36bd4b64ea640a06e57fb8e93834050f5549d705c824071d692940596a440df5438c7c8079d40b3fff903db6f98400c6722297ddf9d40b4649c7677d47e4040d97b2ad8b994404613d02b8f5787c08dbd04c353358240ecc62b61eb0485c0261cba1d1b3f9b401fef223fd963a440517cddf49fa760c09681c9c68b77a4409b4da32d74459840","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002745b2c43569033f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008d1ed2b6918f9b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000021e4416b32f7b43f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731b2a6df906033f000000000000000000000000000000000000000000000000f38625681b8cd13ee00263a2101bbf3f470ec9f4f9f3ac3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000029d21751e9e7a13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000072debbed1c694f3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005af87cefba0aa83f0000000000000000f66b803c52c6ba3f000000000000000000000000000000001342c01c6d44b63f000000000000000000000000000000000000000000000000577ea38d57e59a3f000000000000000000000000000000007561bfc07923a03f8bffca61f3d6ad3f0000000000000000000000000000000000000000000000006e706a05c7fb903f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c85456c01810d63f000000000000000045926210cf20e73f00000000000000000000000000000000b3bf7300a580bc3f0000000000000000000000000000000000000000000000000000000000000000a88448c805d1843f5bd9382d7116c93f7ac99a51fccf8c3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003fa85ad0fbdfe03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f229919fc25aea3f00000000000000000000000000000000c318dd23cdbec93f000000000000000000000000000000003d88e4529f51a13f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000281f3a81359c03f000000000000000034d99b555af5c23f6758d825e9b7ba3f2b478a8bc9beb93f0000000000000000000000000000000000000000000000000000000000000000f27dd90f0695a03f0000000000000000a7375dabc965293f0000000000000000000000000000000000000000000000004cb7c4990a8d533f0000000000000000cc52db610615a63f70a7702f0a16b03f00000000000000000000000000000000000000000000f03f416a62a5f9b4d33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000044d5121276ab763f000000000000000000000000000000004801b06491e0303f0000000000000000000000000000000085628e3c0dee8b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000072dc87e8a227553f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000dafdfc5dac55b23f72132090ab445e3f00000000000000000000000000000000eb24bbe8429f423f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c5b8294632d23f00000000000000000000000000000000001fe76515a5c53f6f121e69fc134b3f0000000000000000dbd8014d3fdedf3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000dd719d4893ebc13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f061287d8bc7743f000000000000000000000000000000000000000000000000848e1ec7f58ac03f0000000000000000161532d4c53b3a3f00000000000000000000000000000000a9846cb62f4dde3f00000000000000000000000000000000"},"jagged":{"h":"a8bab3b7e9ea78c02d9c0b1d1df7814057efca6ea2f284403e15a8ea585f84407dd9b6ccc0da734098f397b89496a2c072ac5ac140c4814048180cdd74f9a2c09077f6d5d10269409c5d11d19f497d4089173f08e3dd94c01bdc4b871666714048f687bd876e8540a6a52213264a9cc0537484eb8b0898408c031f7fa55987c0d227540cb544a2c0fa2bfa84e4d481c057316277df4aa2c004428b6c00798f404eeb45394925a3c009a900088a2386404f47c01b41b18fc08a30450a7a127c40e87a07ecdba5a1c087be6f8abb84a1c0b43caf2d94f698408bf1faf5517c8bc09e114a05169590c015418819ffcf9fc000ed6378a9e342c0a2bcc50c1ca5894077b005c806f67d4057d46e93b42799c0fef304a3ede399c0e168e2799db18fc04eb0805d3f0c98c02141f37ede438140d6682d187da4824053efc53f1ab283c0fe4af55f75aaa1c073c9554fc41c9fc064e0a14bd64b9ac06db0ec491a49a3c0876659ece0c17f408107a9ae1125944060bb1a86e0c693407b45a051f3558f40da99a4de13dc92c032e01d7c9df380c0acb8363c38eb8b40a5df99c20d7088400598c1f36deb9740b837bd55483a76c0db44221ae09693c0e37dceaab01ea440d310fa365b0580404902f83a37479ec06e7e40d6bef35c407850d0e30a35a1c06c90ef86b78ca4409ed9227c1702a0402ace6654ea9b9f409ae799aad3ea9540309c3fb2b873aa400062bd57402448c048d751726add8240c7b84a6c504e9840b90ef3a5b49c9040a3a1288b50af9b40df8afd4f8643a1400b41b1ebb819a64005c4e7486d91a5401ef438e40cf38840e1a1deeed52a73404eea683edcaf95400a62cee678349b402cb29e3d733c954089e804624ad78e402e537859e191a540144eb8fac4f88f40e73e89d5c6f7924007f1c83ff338a8403e713f6386bb93c0915f22c068e292401513ef00fb019940dc5a9313cb478640522885cf57889d40f93c517519b89d40cf4d108e26c1a440e40dbf88be119a4085a87a5948fa89c0752f8d7e09d19c40b1af40c5c2bc9f407ce8fbe80bae954015a8d0d35f9d84407abdfba5aa4b9a4015bb5a95fc869b402d4ca4df595da540c245ce7f262aa040c37df27eac4c9dc080cb251f5d983ec08ba66ce2c7d2874069dbd1376860ad405597e2fe95249c40e379936dd82a9d40dc47357fe8c092c058181dba57c09a403061231512239c407cd14072f93b9c4034a1d117dc23994076961c2abc2990c0fa14bd31e9e7a54068e9131aecbb8340dd5eae107d6293c0a432df91556392407b290ca004787d402b8eed8ee22e8740d63dfb960d0a7640ecad2e18f3009e40228a4f8d975695407b75430be9cb9d40560fbf9f5b5599409e47c8ffa1eea340573eaa161b9397402a315edf518c63c0844f0190395399407ac431703a82a04003ca3c1dcf5280403a72bcade848a640280aaadda3b156c0feeb3bd797ee8f402d6f248bab443d402229eb53cf228d400e3d5e51f5f09e404df5eeea6cf988401f7122071b7db14093269ac23f128f402c7c85349504a340b3eea12a024c95401d30224a0109a440d3175d89c65b9540de47719bf06875c01d9ec196eee8a340db24998f3b99a540297d7778cb5da3404396cdab692092400a958b162c68a94072eaefb4b525ab4056f6528b8795a0c09a33627fe41b964073b5199f0c53a74075ceabc3e1b38e400e6690471d27a14081efb7085c929c40f100fe7734909a400821dd82cb75b040783a620fa8ba96406464b5ddd0289040930564995fe9a240e17a4076ed22a340f85fce6e3e37a24095389895f68382c0f65ab59e2145974093c1eafc6365a640f168270f5e0280c09f977cf0d7288a402df17c12edf9a440e5120eedc13d6940cca13ee8bc667840d81b4ef8a3f69f403c2607a18e70ae406ceb7f1118009bc0da77670a8bb08940502ef6d11958a040aeb4f3933b609140cce2dcac44578a40d3f2b26db9d7a0c0bef8eea7d21e7040b09e15188cf285404deb3f75c3ad95400fdc1e7eb38595408d7fe575a26aa44015b6f7517ba59240806f23d4e324a3404a5b87f7184c9440255624fd20429f409a5c98ae608f95c0c5c3d6f8f2f1a040cf79df3fe1df7d40370fdedadcb45340201d33dca30b51c08bac19cbc775a740da85442a4ed0a6402e1443afb31f90c0a7b735badb678140f16d2c62d524aa40049439fff06595c05838c7b43d5b8b4037947121fd4391404ce3982e284fac4059f4057a927aa940709f2c398b149b40eb72997b9795904009de8c2ec942a540daa60f6e86bca040586b732490619140c6e81bf08f8da7400e2413c4682c9740edbc7495ef3f89403c544f11e97d98c0dea63d0ace0093403604a8b2a759a1c0dedc578ad8938a4067a955650ded754054bcac10a447a3407ff28cca8d248640f29445d0b91c88408efa96329ffa9740c7cd7961324d8e4024530bf0f2e99c4018bc549604d5904041899f31bf3b8d4084f8a41e52da99c0944ed1972b20a9404b5e364c706da340cab50421929b8c40cafd05203e1a9140f159747613b17f4047ba6c7ea047a040a752834a2ece7c4077ee82587b56a7406843c11e69fb994046d391c9346d924030e76e7c066ba0406f1cad0ac41a76402f3441da1e749840f900b2e867d59440af1966e624f291c0c7b69c75c9b4994064f3e3fa9171944047727b3eb8e294c0244c3e9c749093409022188be5b498c0ddfb5ffd87e79d40da8872eed16d96408c517aed4a82a04053b97094c26093407620b7d881e196408bccfb1703779540bd10d4cc5ec1884003d2735fb1dc8840190acfe52a7b8d4075a66c07e13b76406e2ec98cfd309bc0ae1cf5a537079a40373cae73d4839640914a792e377494404fff1dec46ee9740a14271735767914065baf98dcbfc8b40b96fcffe5cb0974035164dabc0349140630e3950503b95401676cf9765429040062104d8b9fc90406f8ee1649bd98e40c606223554aa9040a1905e499ea38c4094e1b80822b36bc074900689d87aa64086d880d79e3ea040ced3e43152e0a540d45fb94dc4b1924059f2ad6af25e81c0db6a74faa976a4409d7aeff7f8d8a04048010a2a398d9c40f476ceba0a2894409ac01d04e1979dc0e50ef3039bfd9940ef8d138d577fa6408d4cb1beea68a040d3731ec9b89da440c88ed9fe92f59040526eef4c28129e4033775494d004a640cba5597bf6a19440f9ee40f1bd5c9940b912299304959f40d49c1b391dc380400c16ea7500a09140ecf07c4f2bcc82c02174ca4a8cee9040667138a6cc0287c0bff4e9c7e93399405fc14f8c57d3a540d9b65bfdfc2f73403b72babd7960a3405d0212c135ed9940","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002745b2c43569033f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008d1ed2b6918f9b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000021e4416b32f7b43f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731b2a6df906033f000000000000000000000000000000000000000000000000f38625681b8cd13ee00263a2101bbf3f470ec9f4f9f3ac3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000029d21751e9e7a13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000072debbed1c694f3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005af87cefba0aa83f0000000000000000f66b803c52c6ba3f000000000000000000000000000000001342c01c6d44b63f000000000000000000000000000000000000000000000000577ea38d57e59a3f000000000000000000000000000000007561bfc07923a03f8bffca61f3d6ad3f0000000000000000000000000000000000000000000000006e706a05c7fb903f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c85456c01810d63f000000000000000045926210cf20e73f0000000000000000000000000000000098ffe5d4f7efbb3f0000000000000000000000000000000000000000000000000000000000000000a88448c805d1843f5bd9382d7116c93f7ac99a51fccf8c3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000222105123fe3e03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f229919fc25aea3f00000000000000000000000000000000c318dd23cdbec93f000000000000000000000000000000003d88e4529f51a13f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000281f3a81359c03f000000000000000034d99b555af5c23f6758d825e9b7ba3f2b478a8bc9beb93f0000000000000000000000000000000000000000000000000000000000000000f27dd90f0695a03f0000000000000000a7375dabc965293f0000000000000000000000000000000000000000000000004cb7c4990a8d533f0000000000000000cc52db610615a63f70a7702f0a16b03f00000000000000000000000000000000000000000000f03f416a62a5f9b4d33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000044d5121276ab763f000000000000000000000000000000004801b06491e0303f0000000000000000000000000000000085628e3c0dee8b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000072dc87e8a227553f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c782ab1e9810b03f72132090ab445e3f00000000000000000000000000000000eb24bbe8429f423f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c5b8294632d23f00000000000000000000000000000000001fe76515a5c53f6f121e69fc134b3f0000000000000000dbd8014d3fdedf3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000dd719d4893ebc13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f061287d8bc7743f000000000000000000000000000000000000000000000000848e1ec7f58ac03f0000000000000000161532d4c53b3a3f00000000000000000000000000000000a9846cb62f4dde3f00000000000000000000000000000000"},"ribbed":{"h":"a8bab3b7e9ea78c030f6fbac2c4b894057efca6ea2f284403e15a8ea585f8440ac11730d3e14754098f397b89496a2c072ac5ac140c4814048180cdd74f9a2c09077f6d5d1026940d36eca94a0b9824089173f08e3dd94c01bdc4b871666714048f687bd876e8540a6a52213264a9cc0537484eb8b0898408c031f7fa55987c0d227540cb544a2c0fa2bfa84e4d481c057316277df4aa2c0c012cf0fdf4092404eeb45394925a3c009a900088a2386404f47c01b41b18fc08a30450a7a127c40e87a07ecdba5a1c087be6f8abb84a1c0b43caf2d94f698408bf1faf5517c8bc09e114a05169590c015418819ffcf9fc000ed6378a9e342c0a2bcc50c1ca5894077b005c806f67d4057d46e93b42799c0fef304a3ede399c0e168e2799db18fc04eb0805d3f0c98c02141f37ede438140d6682d187da4824053efc53f1ab283c0fe4af55f75aaa1c073c9554fc41c9fc064e0a14bd64b9ac06db0ec491a49a3c0876659ece0c17f408107a9ae1125944060bb1a86e0c693402b5a5542aa2f9340da99a4de13dc92c032e01d7c9df380c0acb8363c38eb8b40a5df99c20d7088400598c1f36deb9740b837bd55483a76c0db44221ae09693c0dcee5fde257fa740d310fa365b0580404902f83a37479ec06e7e40d6bef35c407850d0e30a35a1c06c90ef86b78ca440750bca2d6f02a0402ace6654ea9b9f409ae799aad3ea9540f3ce2ee31791ad400062bd57402448c048d751726add8240c7b84a6c504e9840ca04e03088f19340a3a1288b50af9b40df8afd4f8643a140d06fa5483711aa40e6beffc2272ea94024b7b549d5228a40e1a1deeed52a734071121b65c8009b408a5678c8ac1f9d4055d6b548c27ca24089e804624ad78e40f73a62a131e9a8407e42a818b3cb9a40e998fe81922a9940d75ae318b6cda8403e713f6386bb93c09332c5d43a8893400d1035468e069a40dc5a9313cb478640522885cf57889d405035f97db1baa040cf4d108e26c1a440985f9385adc89b4085a87a5948fa89c0752f8d7e09d19c401566df3e0146a34014e4ca3a7fc598408e12d23a7d8188407abdfba5aa4b9a4015bb5a95fc869b40fa5d82123dbaab405406b83e0174a140c37df27eac4c9dc080cb251f5d983ec08ba66ce2c7d28740c15df81a9c8eae405597e2fe95249c40e379936dd82a9d40dc47357fe8c092c058181dba57c09a403061231512239c407a72a00bc2b2a7402a58ad5802f89a4076961c2abc2990c0fa14bd31e9e7a54068e9131aecbb8340dd5eae107d6293c0a432df9155639240f17abf0bce6282402b8eed8ee22e874080bec91cbf477b40b73e6c927c17a040228a4f8d975695407b75430be9cb9d407fd475b9830e9d40ba241e4c1b9fac40573eaa161b9397402a315edf518c63c096b1dbe3b36a9f4060d6085c6c83a0409d765da390d0814000ff0545065aa640280aaadda3b156c0a1a57909974692402d6f248bab443d402229eb53cf228d400e3d5e51f5f09e40180c3edaab519340ae7e3b506151ad406d14e0d870b9974081b5b4f6234ba540c7269d4e9ed8994083b040ed2465a340d3175d89c65b9540de47719bf06875c0c925661b1478a840db24998f3b99a540297d7778cb5da340eb3d0bfbd5ff9b40d65a05bfe146aa40dc0dacbd6f3bab4056f6528b8795a0c0b8a8cff96a5d974073b5199f0c53a7403e023aae44b192405f39377796daa14081efb7085c929c40f100fe7734909a4031f2fc17eec6a74060d6141fc7bc9640ba58eca336ab95407b9c26a956e9ad404fa76640147ea440c9201d6664b0a24095389895f68382c0f65ab59e21459740e478dc403236b140f168270f5e0280c0fee8fc1a34a58c4046a3346e090ea540e5120eedc13d6940b645f6f9824e7e40d81b4ef8a3f69f40ea4d9e4a418faa406ceb7f1118009bc0c259f49380318b40502ef6d11958a0400dbc3043847e9d40bf42cd012aa38a409de641e59d62a0c0fca3c018e61e7040b09e15188cf285404deb3f75c3ad95400fdc1e7eb385954081f7668a1722a64015b6f7517ba592402137019bb93fa3405ae610e7e94d9440255624fd20429f409a5c98ae608f95c0c5c3d6f8f2f1a040cf79df3fe1df7d403634278d25397d40201d33dca30b51c08bac19cbc775a740ec7be23e4cd8a64038139659b31f90c05562ef7c11388440955de115b9c3aa40049439fff06595c05838c7b43d5b8b40126e425208f59f40167f65d525f8ab40cee1dd4a79aaaa40709f2c398b149b40fa118cf363899a4009de8c2ec942a540daa60f6e86bca040903bced447ad984086ab33925b6bab400e2413c4682c97402d46c4dcfefc87403c544f11e97d98c01cf0f622e62793403604a8b2a759a1c04761bc159c7f9540abe27e2fcff3794054bcac10a447a340e847e9ae90478a40162849cef9488d409e49732e8c64a3403d52fe2fb161904097b5836c68e0a14018bc549604d5904073fb84bed43c8f4084f8a41e52da99c0944ed1972b20a940bb205816754eae40589e5f5eb12b8f40cafd05203e1a9140f159747613b17f4047ba6c7ea047a04089cab9643e3a804077ee82587b56a7406843c11e69fb994086fd255ec50998406ed006e4622aab40da399834cc058a40932fcd5f8d3d9f40f900b2e867d59440af1966e624f291c0c7b69c75c9b4994064f3e3fa9171944047727b3eb8e294c0244c3e9c749093409022188be5b498c0ddfb5ffd87e79d4094991ec6c727a340903279a64df7a0403a7c69f7c90b9b402cd48222ce6a99408bccfb1703779540bd10d4cc5ec1884003d2735fb1dc8840190acfe52a7b8d407de93116642e79406e2ec98cfd309bc0ae1cf5a537079a40373cae73d4839640914a792e37749440ffa481d5a6c09d4094267fe1bbb6914065baf98dcbfc8b4002fc102844f1a440c8dd3258910e97405fb5712bb18b95401676cf9765429040062104d8b9fc90400996dfcff16a9040a65f036cf3559340a1905e499ea38c4094e1b80822b36bc0f2591cc16389a84086d880d79e3ea04078b6afa10abaa8405c8047622471954059f2ad6af25e81c0db6a74faa976a4401ab13802b1fca040017361ede543a34074c2762f13519d409ac01d04e1979dc0e50ef3039bfd9940ff4c13d87fe6a5408d4cb1beea68a040d3731ec9b89da440ae53caa5df659a406333c8cf267da14033775494d004a640e2805070cff5a240f9ee40f1bd5c9940b912299304959f403f22263cf3de82400c16ea7500a09140ecf07c4f2bcc82c0f9e49e9263e89a40e9f2711ceefd86c0e011bee1e93399405fc14f8c57d3a540d9b65bfdfc2f73403b72babd7960a340f58c918e679e9b40","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002745b2c43569033f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008d1ed2b6918f9b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000021e4416b32f7b43f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000731b2a6df906033f000000000000000000000000000000000000000000000000f38625681b8cd13ee00263a2101bbf3f470ec9f4f9f3ac3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000029d21751e9e7a13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000072debbed1c694f3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005af87cefba0aa83f0000000000000000f66b803c52c6ba3f000000000000000000000000000000001342c01c6d44b63f000000000000000000000000000000000000000000000000577ea38d57e59a3f000000000000000000000000000000007561bfc07923a03f8bffca61f3d6ad3f0000000000000000000000000000000000000000000000006e706a05c7fb903f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c85456c01810d63f000000000000000045926210cf20e73f0000000000000000000000000000000098ffe5d4f7efbb3f0000000000000000000000000000000000000000000000000000000000000000a88448c805d1843f5bd9382d7116c93f7ac99a51fccf8c3f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000222105123fe3e03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f229919fc25aea3f00000000000000000000000000000000c318dd23cdbec93f000000000000000000000000000000003d88e4529f51a13f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000281f3a81359c03f000000000000000034d99b555af5c23f6758d825e9b7ba3f2b478a8bc9beb93f0000000000000000000000000000000000000000000000000000000000000000f27dd90f0695a03f0000000000000000a7375dabc965293f0000000000000000000000000000000000000000000000004cb7c4990a8d533f0000000000000000cc52db610615a63f70a7702f0a16b03f00000000000000000000000000000000000000000000f03f416a62a5f9b4d33f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000044d5121276ab763f000000000000000000000000000000004801b06491e0303f0000000000000000000000000000000085628e3c0dee8b3f0000000000000000000000000000000000000000000000000000000000000000000000000000000072dc87e8a227553f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c782ab1e9810b03f72132090ab445e3f00000000000000000000000000000000eb24bbe8429f423f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c5b8294632d23f00000000000000000000000000000000001fe76515a5c53f6f121e69fc134b3f0000000000000000dbd8014d3fdedf3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000dd719d4893ebc13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f061287d8bc7743f000000000000000000000000000000000000000000000000848e1ec7f58ac03f0000000000000000161532d4c53b3a3f00000000000000000000000000000000a9846cb62f4dde3f00000000000000000000000000000000"}},{"seed":7,"k":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,62,65,70,72,83,90,97,100,108,109,116,127,128,132,135,138,141,144,147,160,166,171,174,177,180,184,187,188,195,198,199,200,201,207,217,218,219,222,223,237,243,253,262,267,269,273,274,285,298,300,304,306,328,332,343,344,345,347,351,354,355,371,374,377,382,387,396,398,403,412,418,431,434,445,446,452,460,465,466,471,475,491,493,499,500,511,525,527,538,540,544,546,551,552,553,554,563,565,571,574,575,590,593,594,595,596,602,604,609,610,622,625,627,629,638,646,648,661,668,670,674,675,676,689,695,700,704,710,714,718,722,725,734,735,737,738,740,761,762,767,769,778,782,784,788,791,795,796,799,803,809,815,816,824,826,831,833,837,847,848,850,851,853,854,857,859,861,862,863,864,866,867,870,874,875,877,881,884,888,893,897,913,926,927,928,932,935,941,948,953,958,970,971,976,980,982,983,984,988,991,992,1004,1009,1011,1012,1019,1022,1033,1034,1036,1041,1045,1048,1050,1056,1058,1059,1060,1062,1065,1066,1071,1072,1078,1082,1103,1104,1109,1113,1116,1118,1125,1135,1136,1141,1144,1145,1148,1149,1155],"own":{"h":"19a9124ef6177340f0172f7c65db924089b80f9103f688c068b8d898662a97c024da0b4c9aed94406d0527c5f4fea3409d7c11b5fed090c020ab090500628640040fa66f75a5a3c0fea405b983838940d408e56c9fc78640414a185dd1b9a440aaad8d3efb08a4c0413d3b9f9f3fa1c06c517138293fa3c04d3ac3e6bdf28f40a2680492334ea1c00471cd6ab0f79b40efb52490de219040478d481d12ab84407e774dd7564f70c0864e3976d4ea7fc0f6fef85de3c0ac4019ed497bf13684408df14770885f884082eeb388b53889406affc24e566399c051a19423e9d7a440d81c114c7cc0a1c0aad71c950008a2c02ea916731ea789c060284c07cc5a8e40910dbd5ad062a1c04a0d527d725d8740da8621ac79dd8440fb87089c7e6aae40fac041f17b0292408bf09a2c26949cc0b282d129f8aa7240334d69771767a24032d4c65d3e9791405fe7b1d5830c88406d0329fb0d8993c08619b75896249cc0b1f41dd07efb93c05ef179d7e2ada1c01c2f0f580fb56c404a8eec25f40e7e40a594e14f983d87407b588537ae589440fc2371bb8260a2c06d9c42de1a689040c494f2b58dff9940803dd4f6c75a7640c402e9c49e8798c090a67ab7d774a2c0f3a12bf2247ca0c09786e432254f8240a18eb30fbde180400b922c7f3326a74063586632e9399140c997ab8abd94a540a064a3daba0da940016c01ad282f8640bb797bf0604aae40c70c851a871aa74091b46a9be549b140c06e854e62bf8d40fae64f0dfc95a6409961aab4f2bd84c0825cd9eaf463a9408f2b7bcb331b8b40a8e95d1b037690c0aee385d4e958a14001c0322935fe9640839f864aaa2aa44012e3b589b8767bc06f54a7b6f4f4a240012d64d052be6040ad84b41106c39e401c4ad114461d70405e613366bd7496c026900d41b2619a40c28a404bc08e72c0a784521279459440a214ab03d9798640103cdd8eab9089403f40a27c4c57a540a92437329ab8a340afd8b6e78226ab4051bd4ac0a8e88f408fbe6388142ca44012162c551f7b86408a85821f474e92409ec3354ffdd29d40ea77733470caa040020b3e4bee1d6640d825d690b5d299c06d15b85fdb21984005a399cfe922a240bc4282fb2a9d9540048b8f6195e877400ff56d1540c9a1c06c87774b086dbb40de9c640c2fa568405b90a87bb96f874025c1d7fb7bb3a84004c3c2e72b8fae40f3e355e6bb0891c0e9bc38da5042a440eb65b07beaab79c0882c27aac21a61c028386e11802f9040b0a9faa4fcd3844067f4f4d3f2679a40098a59950d39a840368c9da598498540838fefd43ca0a840ec8b7ae162717c40582bb54ef00190404c679ab351ae89407f54f0afc5c68a40f6890908cfccab40882f839c4843a4407002464e28798040372c950734c2a14072a3b1f92733a3402b663c1d3a0581c070137ea5aba144c0a51acbda4cbbb340dee0c56b717da540ad52675a21d1b9408082546a71aea340641cbd6a2a56aa4096eb88bfe581954052816b78d5218240fc084a87261998404b104eb70a889440831b72ed7f989dc04404fcb0843a8e40b8af21c24f1787c065a19b320217a4400683faa797738440dc3e4011c779a740f0e9c8927ce5a0c039501837b9249040b04ab8a63f3db6406095461ff519ac40fa8a49a60bc9af4012e7be0fb4eea840fad5f6188ab49b40ecc29344a18a9240e09be58ce39caf40d65c8c4c1fcb9140b209a2ff76218840385f14cb41d78e40c1b534b00dbb9cc059079cc9f1ea9540eebcc894ac7ba840206b5746228a92c0c391764b768f8a404a7838521a44aa4038dbba7fe3027ec0f8a47836622671c0a1fceca42a329040b1fae3bb190f9240a54950b5de259a40cdbe189e82829ec0cdd81a3e4e65904097e3040b622e6f407031c555fe61a840bfe72e9dd7478340ab15563515d3a1405050ac1e9e3977c031ecfb6316b29840f956893dc906a940a33acc7a4f8d9240c5c09a5c1a6b9240f52194de2788a240bed33d244ef5a740ba6d698e9cc393403a645587f975954089921264a78aa540b4b3df54f565a1402cafc5b7b36ba64007b29fd210ca9440da08ff15b8049740285af4b11cbfa840d666a06daf00a24081cfdf8a17928fc05904bf04b40ba74058f5bb8c2baea240f322a6dde1d1a3403c2092d72efe6ec0a37c153e13d38340a06a1345089377c01b3e0e9fe4e8aa40e6ea642fcf89a14038043d4a71988240f22b42965c01a240f569ea6533ec9440a3d5d5ec7d07924045cbe1d78e5e874088daf74b72555bc016bff49d08209dc09e3259d3385dba40e0e70e9a52c68b40dffd5555b0c2a240da77f2acc9ac93404a76b28e81ed914013e9bcb2d3318640742bd84b93377a40c802ace89775a94020352072450b9f40b836ec34bce195c09363d9694001a640d081ab2c11ea35c0158c61e758dc924089d792ae2dbba840b04d09ccd3866540ecf1ecee6c9a94c0a72d89fc15df8b4070618d9a0f20a040fec6069984ff9e40e57c36245665a04073e189d825b782401814039f02fa9940754d49ff84399040be1ba5e2e7898740a4848dc437a685408d8e2d5d30488a4003d8ba6ef2d08740ec0a5f92e6faa840241315cfe6f69ac00c9202bb9ddd81c00748453d72dea0403084bff2dbe576405daa7c2d1c8e9d40442067e56c5694c0be8d83791ce4b9405717c23a4ad390c0e1dc8c5b4b3c944061c1a7ee7f839040c31d5da7b9e4964090a8a4ff3647a1c0fd63d50ed3ac9cc08acbba2225e396c015bd81564ac4b1409217029d3e308d40162e795a2f956a4028f03090d3da8840beb3b3ea8a317e40a9701466ce74a84065fc0b6cc165a2404ac4890842428840aba0daed8a83b040e42b362e47aab4405a4985023d4aa640f10b359504709fc0ae898bf3e51ba140772cbff51b2ca3408899e4ec4ecca840145a5da8e4f7994012c6f11b65f1a8400e61384bdd53a44012149be3a426a440811d80db408e7240dd58e2ae8225a540db6520cb08cbae408d165c1c021dab40b488d475f40f94c0b465d9705d949b408718743093679ac093009d5a0584ac40d8f550d75dc86fc09ed395d898209cc077edfccaf213a440bf08868cd68c8640321764bacdd5ad40b33f3518b2a87540e2a3b9064a90a3400610f654c5e986406e270f4c1e6e82402089e7a31b01894082bd5a01c9d8884059b0acf8c945ae402c6567ef56a3a0406c527ed170c8574048aee850121772c0f11f7889b5c9a840514b0f22a891a1409e360ea8dcfb99c0b5d73a50adc6a040957b4809192d9640783506061817a3401d5c3fb65643a9401a5184d19309a44080aa64a356abab40c8b23b3d1023ad406bd3c1a16bc5a1c0","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000047115fc2c1d2b73f000000000000000000000000000000000000000000000000fc1401769f38723f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bc0ea54ea24a703f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f00000000000000000000000000000000c40e5fa4e6d0773f000000000000000000000000000000003682d2096ca7c13f00000000000000008225414770fdec3f00000000000000002fe8931e0ad1d13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000017ff349536b2b03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003cf088ebdfcc9d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000be89c6f00ba3b13f00000000000000000000000000000000180ea9766d3c9c3f00000000000000000000000000000000000000000000000040395bae006b613f00000000000000000000000000000000000000000000000000000000000000000000000000000000c18e88337c75d53f0000000000000000000000000000000000000000000000000000000000000000f5fc1894dcd27f3f00000000000000000000000000000000000000000000000000000000000000000000000000000000c28b8b3360a6e13f0000000000000000000000000000000000000000000000007d151ff926fc793f00000000000000002490fc0bcd40503f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d8870afb36863c3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006c3fdcec6924d23f0000000000000000000000000000000000000000000000005b74ec18a122563f00000000000000005b5483e69159d03f00000000000000000000000000000000000000000000000000000000000000000000000000000000b1f4fa2f6f81713f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005787bb731874b03f000000000000000000000000000000009a66b5ecf709913f0000000000000000000000000000000025e72db431dba03f000000000000000000000000000000000000000000000000fdab75ae3b77863fde27e632d9f8d23f345dee210e15773f000000000000000000000000000000000000000000000000000000000000000047008f7a0ba1b73f00000000000000000000000000000000000000000000000096fb41439f31c33e00000000000000007cfecbc10129853f00000000000000000000000000000000b14ef3947a30e53f00000000000000000000000000000000895c5db0c5a6d43f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003b11f6adaabdbf3ff16b35d78267da3f0000000000000000000000000000000000000000000000000000000000000000f7b3229b0764c83f0000000000000000000000000000000093c544c32f94cc3f000000000000000000000000000000000000000000000000000000000000000036539aada049c93f00000000000000000000000000000000000000000000000000000000000000000000000000000000b6c09bb5da339e3f000000000000000000000000000000000000000000000000e8ae802181f6ba3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f855421943643e63f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f000000000000000000000000000000007b79ef7cfef7583f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d0916ef60dd0f3f000000000000000081fcd2f7948e433f00000000000000005234929a932bdb3f00000000000000000000000000000000000000000000000000000000000000000000000000000000091d783e101cea3e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"},"jagged":{"h":"d3d695816f887240c2e68bc2e973924089b80f9103f688c068b8d898662a97c0e81b28f2e1cf95408e9d9c8ed89ba4405c5de0edddc290c0e63d8c5363e19540040fa66f75a5a3c0fea405b98383894034e0a366d5988c40eb48424d5ff1a440aaad8d3efb08a4c0e44d40ec523da1c06c517138293fa3c0f681bd0606aa9040a2680492334ea1c0b6b7c5e19e379c408dcc59a5957c8f40c3d9ccc1effe85407ccac86857626ec06e3d3a12c80c7fc04ead1728ffeba94019ed497bf13684408df14770885f8840f9641de1ed7ea3406affc24e566399c0b863750ceef3a440d81c114c7cc0a1c0aad71c950008a2c02ea916731ea789c0fa63067d8f8d8e4014d1925b6f77a1c04a0d527d725d8740da8621ac79dd8440031d68b1f8fda6409b1af6adb0c9a84022729c5324189dc0b282d129f8aa7240ccdc19f45d10a240c54d2cfc1fa791405fe7b1d5830c88406d0329fb0d8993c08619b75896249cc0dea616a4d0fa93c05ef179d7e2ada1c0fe0d8938781d6c4006b369c8eec59c40a594e14f983d87407b588537ae589440fc2371bb8260a2c0c9424c589446904004f982ac84079b40803dd4f6c75a7640c402e9c49e8798c090a67ab7d774a2c0f3a12bf2247ca0c09786e432254f8240b4168e0eb9e87e40ab720b54f148a740607cbc101e4d9240379209ae2b51a840434ca3e81594a840bc88e7598089a340202a2dd60ecba6409dbfde93c8b3a6407e2299ec5b72b0403e1ffb0622a18a404365fd5fe5a6a2406ed9811f27b180c0f2eacfd52085a6400de6e2d7d9098c40f09fd7512cf88ec06078fd40c0c1a0402537013a5d4094400225e3ee407aa640997156de914585c068d70c95b4dead4035beac61857767402be5a28f0c5f9c409977386527a164401e2bd6f966af9ac0bcb1f405025098401bfb956750a16fc09ac3de3b4ae49640cfd7b483b2c28b405f36f866cac19e407a5221c61043a840bb442e5a5004a340495c4b0014a9a840013fda9ad92e9340a5ca2c8dafcda440e9eb8198085e8740e444eea22f3e904026fab9f061489f403ee3d0009ed7a140f7e5c0767fd77040e08d03609d0295c00873e010603697402d94c9809770a44018ac809fb3109440e2ab66d9057b7c4000de837ed534a2c09f9084141c8cb2404cbb9e87b8a26140a7f5466d0e8e884069c8a8d7d438a840d1556bc6550fab40104d864d9f0c95c031958cc98102a5404ebf79abb94d78c00c948c80e3a271c0199dc5fa1c5e9c401025ef2420418340bf5ac8f422f99840494e5f161c48b040b408042c562d76407f98f79c877fa940dd3d7b95f8f2994068f47c92efef9040e5458286eafb95405b25fbf26e1e8b407cde02ac5821ab4047da77d12b53a340811dbef5d3667d407f99adb5910ba3400868cba9cda4a54078175efcfef574c0c856d5b5824c72c0093ebda29618b240c0f48bc42390a740a5302de571f1b3405966f5f5b09ca4403074c63b0324a440a8562d6bfe5d9440c0996322686e7d40e25b8ad335cbb24091611c69b3659840de09222df73c9fc08b02672a8220a2406e03c77f474c7fc01ba497924a8da240b9c55e71ce5894404b086283346da8405ed0e40adb4da1c09b513cf0624e9140531524c77c1ab140f74202d73ebda4400447559518fbb1409ef38cc540f6a740adc679a25a749a4024e6eaeaddd59340deb88c7f8cf2b340889ae744f2c4924015f7abcac6978b401229855ed080904062c4fd372bd09fc0f5216dffa73e9340a0cc06b193a3b04070fdc59d3d2396c08feef85cb75da640429495540a1aad405427eb79b41e81c0b46d5b8e739472c0f3ad391577b49b4050c7113236fc9240c13a51e96f229c409075f138f5409dc089b503c00dbf9040dfbed9f82c996540382a13da4eaea740d9a4e90f0bb28240d8d4630bcac79f40797e2b5ff6396fc0878ca017391a9b40f5096d7185bca740b7824f2e084e9440fe0d7af857d69340384e26d1b5d4a140ac81e12b0f32aa40db1225896a1e8e40bfd3b14fc33d94401d402b498c55a6409f3aa5e3410ca040d3a40e2bc99ca44069ab095a8c50a3408a323e950f2e98408259504fc648a8405c744605f26ea240a065016eb9e08cc005f29de15291af402a378abdca60a440505a0ed5c915a040e0654296b39838c03037a0fb42428640fcd66e0c47d37ec02603349ab580a8407179ca8c759ea04080b3a4456395854068bed9579fcba340a7ed0265f3e2954064eba309e5319140ee88162fbc8b8a40c0c856e8b1e747c053313f4f48d99bc0e2af42b81497b640e751d99c50729d40fb3e5197e74da740e85af75f641192405c6908731be1ab4057234ce034be9d409509aecc107a9340d368173918c8a740c2d7f5f1402fa040419c326729e797c07b358d719119a5406e6086c8274756c09b2fd67b1b8c914073bd83f3816fab40c4b65bb277bd2140465c25b2d64593c0a81462f72d36a440c4b58b5304f69e40464a82911f919c40fc613ac81a70a140bf271b00118984400103af5bad0899405d05206bde5d8b4068ca8e0d15027e40163cdd0dd6ed834030098ccb4d015ec087d1d292375e91405053cccb1d73a440bf81b009e26b9dc04b6f050c2e0393c029c0fd9f289b9f4061cb7bbddf277c4073f798e9de7b9b4099abfe8e985595c097957c15d08eb04070b2b226d9ef8cc0b30056aee9a1924015f906df9b728f4091960db869d9a440fc4c3b9d81c8a1c0db5bd7df3a799fc0483d18df14ee97c09cbfcd9f52e8b2409c8fbfea211f8a4035eb1f06b40d614098123a6c30d79b404d9c9746592e814037d0b690eb0ca6402424e09c2b81a340a9cae467fd098a40b19a0af0febeb3404d72d0b37b31b04031d5d8bf90c8aa4086f042db24d69dc0c85e5050bb27a2407407ecdd51c9a640d52f3f9821e6a940e0e3d5c367819b4074bbb5f69d73a94003603b5a98c1a240cecfbe5a1303a240d5484352bce47540f415c9103e1ca640b4167b80fbabb44033d83bd48e3caa40a4aa01a4516997c075b24c0167959c4032673d1e3dc995c02cd88869e0cba9403870b69666dc75c073c4059b7b969ec019017318718fa440bdd7d6b3d8928e40681e7d0e3b54a940a7d7037518d59b4024f19abc8688a5401c5ba58d9b5b894067672d226eb98040603ff5ede0479940906e4d1f2dce8c40270c0ae1eeddaf4022b8b39456689e406f47d0969b736240b8b9e1a385928040370067b8b85bad40bdbdb11aa67aa340be7ddbdd8ab39dc01de6b447ec5da1408ce1172041f59640246fb8e98964a240ad5b0faa3bc0b140037b65cd1736a5403e3891d86c48a940ba3250413941b04007464bba64eaa0c0","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000047115fc2c1d2b73f000000000000000000000000000000000000000000000000fc1401769f38723f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bc0ea54ea24a703f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f00000000000000000000000000000000c40e5fa4e6d0773f00000000000000000000000000000000afe640a04905bf3f00000000000000008225414770fdec3f00000000000000002fe8931e0ad1d13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000017ff349536b2b03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003cf088ebdfcc9d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000be89c6f00ba3b13f00000000000000000000000000000000180ea9766d3c9c3f00000000000000000000000000000000000000000000000040395bae006b613f00000000000000000000000000000000000000000000000000000000000000000000000000000000c18e88337c75d53f0000000000000000000000000000000000000000000000000000000000000000f5fc1894dcd27f3f00000000000000000000000000000000000000000000000000000000000000000000000000000000c28b8b3360a6e13f0000000000000000000000000000000000000000000000007d151ff926fc793f00000000000000002490fc0bcd40503f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d8870afb36863c3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006c3fdcec6924d23f0000000000000000000000000000000000000000000000005b74ec18a122563f00000000000000005b5483e69159d03f00000000000000000000000000000000000000000000000000000000000000000000000000000000b1f4fa2f6f81713f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005787bb731874b03f000000000000000000000000000000009a66b5ecf709913f0000000000000000000000000000000025e72db431dba03f000000000000000000000000000000000000000000000000fdab75ae3b77863fde27e632d9f8d23f345dee210e15773f000000000000000000000000000000000000000000000000000000000000000047008f7a0ba1b73f00000000000000000000000000000000000000000000000096fb41439f31c33e00000000000000007cfecbc10129853f00000000000000000000000000000000b14ef3947a30e53f00000000000000000000000000000000895c5db0c5a6d43f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003b11f6adaabdbf3ff16b35d78267da3f0000000000000000000000000000000000000000000000000000000000000000f7b3229b0764c83f0000000000000000000000000000000093c544c32f94cc3f000000000000000000000000000000000000000000000000000000000000000036539aada049c93f00000000000000000000000000000000000000000000000000000000000000000000000000000000b6c09bb5da339e3f000000000000000000000000000000000000000000000000e8ae802181f6ba3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f855421943643e63f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f000000000000000000000000000000007b79ef7cfef7583f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d34d38057f0f073f000000000000000081fcd2f7948e433f00000000000000005234929a932bdb3f00000000000000000000000000000000000000000000000000000000000000000000000000000000091d783e101cea3e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"},"ribbed":{"h":"d3d695816f8872406482078099c3924089b80f9103f688c068b8d898662a97c0e81b28f2e1cf95408e9d9c8ed89ba44062300165f57890c008b20a48ff139840040fa66f75a5a3c0fea405b9838389407206fdc94e019040eb48424d5ff1a440aaad8d3efb08a4c0e44d40ec523da1c06c517138293fa3c08bff12e5cd779140a2680492334ea1c0b6b7c5e19e379c408dcc59a5957c8f40dad42978629c86407ccac86857626ec06e3d3a12c80c7fc0823332010e07aa4019ed497bf13684408df14770885f8840cd7271e0133fac406affc24e566399c0b863750ceef3a440d81c114c7cc0a1c0aad71c950008a2c02ea916731ea789c00c53ae0620778f4014d1925b6f77a1c04a0d527d725d8740da8621ac79dd84406676d0baba58aa403139330ea4d6a94022729c5324189dc0b282d129f8aa7240ccdc19f45d10a240b442b368619c92405fe7b1d5830c88406d0329fb0d8993c08619b75896249cc0dea616a4d0fa93c05ef179d7e2ada1c0fe0d8938781d6c40f329d3c80f11ae40a594e14f983d87407b588537ae589440fc2371bb8260a2c0c9424c589446904004f982ac84079b40803dd4f6c75a7640c402e9c49e8798c090a67ab7d774a2c0f3a12bf2247ca0c09786e432254f8240b4168e0eb9e87e40ab720b54f148a740cd02ea43b0c39240b92da8faa4b5a940434ca3e81594a84042fef65182c6a540022e7d779e40b4409dbfde93c8b3a6407e2299ec5b72b0403e1ffb0622a18a40f4fa0f48f258a940dc08ba9e85567bc0f2eacfd52085a640d56509775e899040f09fd7512cf88ec06078fd40c0c1a0402537013a5d4094407ece9d5b2d8ba740997156de914585c0ddb713342326b14035beac6185776740d17baf1db790a0409977386527a164401e2bd6f966af9ac0bcb1f40502509840c89a68f53a6159401173e482b7a69840dd200aefa3d28f40f9df8f7e5801a5404d9786678b4daa40bb442e5a5004a340495c4b0014a9a840013fda9ad92e9340a5ca2c8dafcda44013422b4b0a338b40e444eea22f3e904026fab9f061489f403ee3d0009ed7a140f7e5c0767fd77040e08d03609d0295c00873e010603697402d94c9809770a44018ac809fb3109440e2ab66d9057b7c4000de837ed534a2c003eb3b2711f8ac405ea829f29d9d6140c9f4821c29a6894069c8a8d7d438a840fb1a0d1165d7ac40104d864d9f0c95c031958cc98102a540f0237ad2c22e76c00c948c80e3a271c054cac4cb3c56a8401025ef2420418340bf5ac8f422f9984086051e4e89e6ad40769f0c87a1388d407f98f79c877fa94060188a17b7e494409af5dbe4d95f9440ac00b24c4799994044cdf3a62c5f8e4026953f71a2feaa404a8114d38173a340811dbef5d3667d407f99adb5910ba34038ffe616bc93aa4010cf0a3043936ac0063385ef83a382402b1d6c003e46ac4072857822e9daa7401d263e19615fb4405966f5f5b09ca440f05c72e664b0af40a8562d6bfe5d9440c0996322686e7d40236c9890bdabab40c557ebacc6229c40de09222df73c9fc047c56840433ca540000c8597c6c077c01ba497924a8da240a558927095bf93404b086283346da8405ed0e40adb4da1c093ceb434c7109240cb888377d362b140759b8d290fcaad40f506741dceafb0409ef38cc540f6a740adc679a25a749a4024e6eaeaddd5934066a9dd632b1baf40889ae744f2c49240c10482076e428c401229855ed080904062c4fd372bd09fc0bb9b105fe14493408158d699c243ab400320a9ab1f3990c06b526eabfc2ea9403492c62d8c24b0405427eb79b41e81c05cd5cdedbd2359c0ab71a809c71fa340faa2b85d11ec9340c13a51e96f229c409075f138f5409dc0d5fee64bf39a9240dfbed9f82c996540382a13da4eaea7400d2e9e2969188640d8d4630bcac79f4070e99c214fa457c0878ca017391a9b40f5096d7185bca740b7824f2e084e9440fe0d7af857d69340384e26d1b5d4a140ac81e12b0f32aa404ef6c4d71e8c9d40bfd3b14fc33d94401d402b498c55a640f7e2e1bca2c1a640d3a40e2bc99ca4409181907399dba5408a323e950f2e98408259504fc648a84017f73fc09099a740b071985d88238cc0c66b064a33cda9402a378abdca60a44001535a59d616a740316e00e0f14073404a5362acac228940fcd66e0c47d37ec074e5273fd60fa94080d4e2e7202ea14080b3a44563958540d27955e00456a840a7ed0265f3e2954077c1b9f6163591407edae494d5619440c0c856e8b1e747c053313f4f48d99bc09ad1d1241622b6408eeccc80abc3ab40b1deed1c93fea940e85af75f64119240868f90b525cba840dab8d15c15dda2407533c68744609740d368173918c8a740c2d7f5f1402fa040419c326729e797c0b8a6aa472143a5406e6086c8274756c09b2fd67b1b8c914073bd83f3816fab40c4b65bb277bd2140465c25b2d64593c0f837583e671cab40c4b58b5304f69e40a3e16ca1979c9c40fc613ac81a70a140bf271b00118984400103af5bad08994071c002d15a8d8c4062b484941a169140163cdd0dd6ed83409d220358dc0d8c4023c8d30b66e59240f40b9c6e7049aa40bf81b009e26b9dc04b6f050c2e0393c03a02cc237a3ea540ce01378f1a11804073f798e9de7b9b4099abfe8e985595c096600d7a58bdb640ec0cba1f613188c0b30056aee9a1924015f906df9b728f4028addd80c3f8a840fc4c3b9d81c8a1c0db5bd7df3a799fc0483d18df14ee97c036c822d4da13b3409c8fbfea211f8a4035eb1f06b40d6140e5e45887d10ba840b7e00d60f7c38c4037d0b690eb0ca6402424e09c2b81a340a9cae467fd098a40003880edfd37b34015487c7ab773af4062904f2af321ad4086f042db24d69dc0c85e5050bb27a240e8f1ffdc6d9baa40d52f3f9821e6a940e0e3d5c367819b4074bbb5f69d73a94003603b5a98c1a240cecfbe5a1303a240811d80db408e7240f415c9103e1ca6402d7c9fc2a2c5b04033d83bd48e3caa40a4aa01a4516997c075b24c0167959c4032673d1e3dc995c02cd88869e0cba9403870b69666dc75c073c4059b7b969ec019017318718fa4404e77d8d9e7cc8640e5762836f267ad40ac29f6525a3aa24024f19abc8688a54042f4c509daf28940242330032806814069285c8537119e40210840b35ddb8d40c51817d2a8ecab4022b8b39456689e409325ca471ed389409a10a729b27e8740a73beb5551faae40bdbdb11aa67aa340be7ddbdd8ab39dc01de6b447ec5da1408ce1172041f59640246fb8e98964a24017c24e1b2e0dae40037b65cd1736a5403e3891d86c48a940c57b3c5828deab4007464bba64eaa0c0","volc":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000047115fc2c1d2b73f000000000000000000000000000000000000000000000000fc1401769f38723f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000bc0ea54ea24a703f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f00000000000000000000000000000000c40e5fa4e6d0773f00000000000000000000000000000000afe640a04905bf3f00000000000000008225414770fdec3f00000000000000002fe8931e0ad1d13f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000017ff349536b2b03f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003cf088ebdfcc9d3f00000000000000000000000000000000000000000000000000000000000000000000000000000000be89c6f00ba3b13f00000000000000000000000000000000180ea9766d3c9c3f00000000000000000000000000000000000000000000000040395bae006b613f00000000000000000000000000000000000000000000000000000000000000000000000000000000c18e88337c75d53f0000000000000000000000000000000000000000000000000000000000000000f5fc1894dcd27f3f00000000000000000000000000000000000000000000000000000000000000000000000000000000c28b8b3360a6e13f0000000000000000000000000000000000000000000000007d151ff926fc793f00000000000000002490fc0bcd40503f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d8870afb36863c3f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006c3fdcec6924d23f0000000000000000000000000000000000000000000000005b74ec18a122563f00000000000000005b5483e69159d03f00000000000000000000000000000000000000000000000000000000000000000000000000000000b1f4fa2f6f81713f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005787bb731874b03f000000000000000000000000000000009a66b5ecf709913f0000000000000000000000000000000025e72db431dba03f000000000000000000000000000000000000000000000000fdab75ae3b77863fde27e632d9f8d23f345dee210e15773f000000000000000000000000000000000000000000000000000000000000000047008f7a0ba1b73f00000000000000000000000000000000000000000000000096fb41439f31c33e00000000000000007cfecbc10129853f00000000000000000000000000000000b14ef3947a30e53f00000000000000000000000000000000895c5db0c5a6d43f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003b11f6adaabdbf3ff16b35d78267da3f0000000000000000000000000000000000000000000000000000000000000000f7b3229b0764c83f0000000000000000000000000000000093c544c32f94cc3f000000000000000000000000000000000000000000000000000000000000000036539aada049c93f00000000000000000000000000000000000000000000000000000000000000000000000000000000b6c09bb5da339e3f000000000000000000000000000000000000000000000000e8ae802181f6ba3f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f855421943643e63f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000f03f000000000000000000000000000000007b79ef7cfef7583f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000d34d38057f0f073f000000000000000081fcd2f7948e433f00000000000000005234929a932bdb3f00000000000000000000000000000000000000000000000000000000000000000000000000000000091d783e101cea3e000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]}
+diff --git a/sim/world/tools/ranges_vectors.mjs b/sim/world/tools/ranges_vectors.mjs
+new file mode 100644
+index 0000000..3076b25
+--- /dev/null
++++ b/sim/world/tools/ranges_vectors.mjs
+@@ -0,0 +1,41 @@
++// The numbers and the JavaScript reference for sim/world/ranges.gd, both from Research's own files (research/planet-gen/gen/game.mjs JAGGED and RIBBED, gen/plates.mjs plateGround), so neither can drift from what Orb was shown.
++//   node sim/world/tools/ranges_vectors.mjs data        writes the numbers into data/biomes/ranges.json and keeps the shape that file has
++//   node sim/world/tools/ranges_vectors.mjs vectors     writes sim/world/tools/ranges_vectors.json
++// The points are det.mjs randUnit(seed, 9999, k): the first 60 anywhere, then 240 where either shape moves the ground by more than 50 units. Heights and volcanic scores are written as the eight bytes of each number
++// (hex, little-endian), because a decimal read back can be off in its last bit.
++import { existsSync, readFileSync, writeFileSync } from 'node:fs';
++import { makePlates, plateGround } from '../../../research/planet-gen/gen/plates.mjs';
++import { JAGGED, RIBBED } from '../../../research/planet-gen/gen/game.mjs';
++import { randUnit } from '../../../research/planet-gen/lib/det.mjs';
++
++// the engine's name for each number: Research's own, but for `pass`, which is a word of GDScript's
++const COMMON = ['wide', 'short', 'rangeH', 'apron', 'crestLo', 'peakScale', 'peakOct', 'knee', 'upCap', 'seg', 'sway', 'pass', 'low', 'stray', 'stream', 'jag', 'jagLo', 'jagW', 'mountainAbove', 'highlandH'];
++const APART = ['even', 'body', 'tip', 'turn', 'shrink', 'shoulder', 'ribs', 'ribDeep', 'ribRun', 'ribFrom', 'ribOff', 'ribLo'];
++const numbers = (rg, keys) => Object.fromEntries(keys.map((k) => { const v = k === 'sway' ? rg.sway || 1.2 : rg[k]; if (typeof v !== 'number') throw Error('no number ' + k); return [k === 'pass' ? 'saddle' : k, v]; }));
++const jagged = numbers(JAGGED, COMMON), ribbed = numbers(RIBBED, [...COMMON, ...APART]);
++for (const [name, rg, have] of [['JAGGED', JAGGED, COMMON], ['RIBBED', RIBBED, [...COMMON, ...APART, 'peakW', 'best']]]) for (const k in rg) if (!have.includes(k)) throw Error(name + ' has a number the engine does not read: ' + k);
++if (RIBBED.peakW !== 1 || RIBBED.best !== 1) throw Error('the engine takes peakW and best as 1');
++
++const root = new URL('../../../', import.meta.url), DATA = new URL('data/biomes/ranges.json', root);
++if (process.argv[2] === 'data') {
++  const shape = existsSync(DATA) ? JSON.parse(readFileSync(DATA, 'utf8')).shape : 'own';
++  writeFileSync(DATA, JSON.stringify({
++    schema: 'biomes.ranges/1',
++    _about: "The shape of a mountain range between two continents, for Research's plates (land.json b; sim/world/ranges.gd). shape: own (the plates' own ranges, nothing here is read), jagged (Research's option 3) or ribbed (option 4). The numbers are written by sim/world/tools/ranges_vectors.mjs from research/planet-gen/gen/game.mjs; research/planet-gen/README.md, 'A range that is a range', says what each does. Lengths along and across a range are in radians and shares of its width, heights in units.",
++    shape, jagged, ribbed,
++  }, null, 2) + '\n');
++} else if (process.argv[2] === 'vectors') {
++  const hex = (a) => Buffer.from(Float64Array.from(a).buffer).toString('hex'), SHAPES = { own: null, jagged: JAGGED, ribbed: RIBBED };
++  const out = { _about: 'The JavaScript reference for ranges_check.gd, made by ranges_vectors.mjs: the numbers of the two shapes, and per seed the points k of randUnit(seed, 9999, k) with the height and the volcanic score each shape gives there, as hex of little-endian doubles.', numbers: { jagged, ribbed }, seeds: [] };
++  for (const seed of [3, 4, 7]) {
++    const S = makePlates(seed); S.plainY = true;   // the engine's polar fades read plain y
++    const read = (rg, p) => { S.ranges = rg; return [plateGround(S, ...p), S.volc]; }, ks = [], rows = { own: [], jagged: [], ribbed: [] };
++    for (let k = 0; ks.length < 300; k++) {
++      const p = randUnit(seed, 9999, k), r = Object.fromEntries(Object.entries(SHAPES).map(([n, rg]) => [n, read(rg, p)]));
++      if (ks.length >= 60 && Math.abs(r.jagged[0] - r.own[0]) <= 50 && Math.abs(r.ribbed[0] - r.own[0]) <= 50) continue;
++      ks.push(k); for (const n in rows) rows[n].push(r[n]);
++    }
++    out.seeds.push({ seed, k: ks, ...Object.fromEntries(Object.entries(rows).map(([n, v]) => [n, { h: hex(v.map((q) => q[0])), volc: hex(v.map((q) => q[1])) }])) });
++  }
++  writeFileSync(new URL('sim/world/tools/ranges_vectors.json', root), JSON.stringify(out) + '\n');
++} else { console.error('usage: node sim/world/tools/ranges_vectors.mjs data | vectors'); process.exit(2); }
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 4acb987..3c83492 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -42,6 +42,7 @@
+     "dials_check",
+     "struggle_meet_check",
+     "relief_cap_check",
++    "ranges_check",
+     "shore_level_check",
+     "struggle_dir_check",
+     "bystanders_check",
+@@ -75,6 +76,7 @@
+     "after_check": 5,
+     "arena_check": 39,
+     "b_check": 18,
++    "ranges_check": 60,
+     "blastcheck": 24,
+     "blockcheck": 12,
+     "brunt_check": 26,
+@@ -213,6 +215,7 @@
+     "flow_prof": "profile (timing), no verdict",
+     "gen2_soak": "soak: long, run by World by hand and by QA's gen 2 baseline",
+     "gen_cost": "measurement: the cost of generating a planet, no verdict",
++    "ranges_cost": "measurement: what a planet and a ground read cost with each shape of ranges.json, no verdict",
+     "ground_strip": "report: draws a strip of ground for a look, no verdict",
+     "job_prof": "profile (timing), no verdict",
+     "planet_digest": "digest: prints hashes for a before and after comparison, no verdict",
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 960636c..8982e30 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -286,6 +286,14 @@
+       "_hash": "data",
+       "K": "data"
+     },
++    "ranges": {
++      "_loaded": "data",
++      "_errors": "data",
++      "_hash": "data",
++      "_shapes": "data",
++      "_name": "data",
++      "on": "data"
++    },
+     "lanes": {
+       "_d": "data",
+       "_loaded": "data"

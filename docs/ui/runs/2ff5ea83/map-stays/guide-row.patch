@@ -1,0 +1,51 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 7fbb9c8c..b1be0cab 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -19333,9 +19333,11 @@ func _guide_column_rules() -> void:
+ 				hud.queue_free()
+ 				await process_frame
+ 	_ok(want_ok and short.is_empty(), "guide column: with Control hints on Always the HUD gives the player's guide the column: every window that lost a control before loses fewer, and at the usual text size every control that matters shows at 720p, 800p and 1080p %s" % str(short.slice(0, 4)))
+-	# The globe on Auto never costs a full guide a row, and takes the room the guide does not need.
++	# The globe on Auto is never left out for the guide (docs/ui/planet-map.md), so it takes lines from the end of the list. Which lines it may take is the rule.
+ 	var map_was: bool = UiData.feature("planet_map")
+ 	var costs := PackedStringArray()
++	var said := PackedStringArray()
++	var tried_g := 0
+ 	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(2560, 1440)]:
+ 		for step in [1.0, 1.25, 1.5]:
+ 			var lost_n: Array = []
+@@ -19350,13 +19352,29 @@ func _guide_column_rules() -> void:
+ 				hudm.set_option("control_hints", "always")
+ 				for i in range(8):
+ 					hudm.advance(1.0 / 60.0)
+-				lost_n.append(_guide_lost(hudm).size())
++				lost_n.append(_guide_lost(hudm))
+ 				hudm.queue_free()
+ 				await process_frame
+-			if int(lost_n[0]) > int(lost_n[1]):
+-				costs.append("%s x%.2f: %d lost with the globe, %d without" % [str(sz), step, lost_n[0], lost_n[1]])
++			tried_g += 1
++			var taken: PackedStringArray = []
++			for nm in lost_n[0]:
++				if not (lost_n[1] as PackedStringArray).has(nm):
++					taken.append(nm)
++			var keep: Array = ["Fly", "Light", "Heavy", "Action"]
++			if step < 1.5:
++				keep.append_array(["Big blow", "Guard"])
++			if step == 1.0:
++				keep.append("Strike")
++				said.append("%dx%d %d (%s)" % [sz.x, sz.y, taken.size(), "; ".join(taken)])
++			for nm in taken:
++				for key in keep:
++					if nm.begins_with(key):
++						costs.append("%s x%.2f: the globe takes %s" % [str(sz), step, nm])
++			if step == 1.0 and taken.size() > (4 if sz.y < 800.0 else 3):
++				costs.append("%s: %d lines at normal text" % [str(sz), taken.size()])
+ 	UiData.set_feature("planet_map", map_was)
+-	_ok(costs.is_empty(), "guide column: the globe on Auto never costs a full guide a row (it takes the room the guide does not need: Small at 1280 by 800 and 1920 by 1080 on the shipped rows) %s" % str(costs.slice(0, 3)))
++	print("guide column: lines the globe takes from a full guide at normal text: ", ", ".join(said))
++	_ok(tried_g == 12 and costs.is_empty(), "guide column: the globe on Auto takes lines from the end of a full guide only: never Fly, Light, Heavy or Action; never Big blow or Guard up to Text size 1.25; never Strike at normal text, and there at most 4 lines at 1280 by 720 and 3 above %s" % str(costs.slice(0, 4)))
+ 	root.size = Vector2i(1280, 720)
+ 	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
+ 	hud2.hub.model(1).ai = true
