@@ -15,6 +15,8 @@ Voice Lines Director, 2026-12-21, on the EP's brief. Every line here was written
 7. (line 9) **He swings and hits only air** (Orb's own: "sensor timing needs recalibrating..."). **Tracking's slow... it gets slow when I'm empty.** / **This eye keeps drifting to your throat.** / **Off by an inch. I can still smell you.** / Left eye's running slow again... / Range is wrong... it's never wrong when I'm fed. / **Timing's off. The nose is fine.** / Recalibrating... hold still for it.
 8. (line 10) **He swings and hits only air** (what fear does to the meal). **Calm down, the fear's drying out the fat!** / **You smelled better before you got scared.** / **Stop running! Fear spoils the lean meat!** / Calm down, you're going sour! / Running burns off all the good fat! / Slow down, you're wasting the fat. / **I know that smell. You're going sour.** / How do I know what that tastes like?
 
+**Loosened later the same day (Orb): his past is undecided, not forbidden. A line may hint, never state it as fact, and one that leans on it is flagged. The older wording follows.**
+
 **The boundary (EP, from Orb).** Bolus may show how much he knows about meat. He may not say what he is, who made him, why he hungers or how he learned any of it: the question is for the player, never for him. The chip may be named, not explained. "How do I know what that tastes like?" is struck for that reason: it is the player's question in his mouth.
 
 ## The fresh reader (one subagent; saw the bold shortlist and Orb's notes, not my picks)

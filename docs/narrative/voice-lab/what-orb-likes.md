@@ -202,7 +202,7 @@ Orb's marks are at the end of `round-3-rewrites.md`. Three of the twenty version
 - **The three picks:** "Do that little squeal again!", "Did you want something?", "Roll over, you missed a side." Four to six words, nothing to work out, and each says something to the other fighter as if he were a pet, a servant or a roast.
 - **Making 1A bigger made it worse.** I had replaced "Do that little squeal again!" with "We're going to make you squeal like that again!" so that it said what she was about to do. Orb picked the plain one. "Say what she's about to do" is not a rule for her: she tells you what to do, and assumes you will.
 - **Orza condescends; she doesn't threaten.** Orb: "more regal, more caustic", and "if you're lucky, we'll keep you in a little cage", given as a direction. The opponent is a pet.
-- **Bolus is funny with food in his hands, and not when he reports on himself.** Every line about his alarms, parts, healing or tracking was turned down (none of six). Orb's own sensor line stays, because it is Orb's.
+- **Bolus is funny with food in his hands, and not when he reports on himself.** Every line about his alarms, parts, healing or tracking was turned down (none of six). Orb's own sensor line stays, because it is Orb's. Those lines failed as writing, not for giving something away. **His past is undecided, not forbidden** (Orb: "don't take it too literally"): a good line may hint at one, none may state it as fact, and any that leans on it is flagged to the EP.
 - **A rhyme inside a line spoils it.**
 - **An idea can be right for another moment.** "We'd forgotten what that feels like!" may suit reaching her final form (Orb). It isn't used on a heavy blow.
 
