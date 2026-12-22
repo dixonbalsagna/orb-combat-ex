@@ -1,0 +1,47 @@
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -624,8 +624,9 @@
+ const TILE_REBAKE_WAIT: int = 60           # ... may wait this many frames past its ask: once it's due, nothing asked after it goes first
+ const TILE_BOOT_US: int = 12000            # ... and one of the load's
+ const TILE_OFF_COLS: int = 24              # the body offset's columns read a frame
++const TILE_OFF_COLS_SWING: int = 6         # ... in a swing, when each is a cold read of the sim's ground (the line has moved)
+ const TILE_OFF_LATE: int = 120             # ... a new mark's own columns again once no re-bake waits, or this many frames on (RenderTileField._off_late)
+-const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table is read again from the feet out at most this often
++const TILE_OFF_STALE_FRAMES: int = 16      # ... while the line turns, its table is read again from the feet out at most this often (16 frames of 6 columns: the reach 8 of 12 had)
+ const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
+ const LINE_EASE_FRAMES: int = 10           # swing-line: where the sight line changes its points (a swing's first and last frames), the old line eases into the new over this many frames
+ const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -385,7 +385,7 @@
+ 	pane.mats.set_sky("horizon", hz)
+ 	if pane.planet.source == null:
+ 		_look_ahead(S, tk)
+-		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
++		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS_SWING if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
+ 		field.fill(_fill_slice())
+ 
+ 
+@@ -1084,13 +1084,16 @@
+ 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
+ 	for k in range(n):
+ 		_prof_rows[k] = _prof[k]
+-	for r in range(1, nr):
+-		var w: int = 1 << (r - 1)
++	# Each row is the lowest within 1, 2, 4, 8 (and 16) points either side. Past the first, a point's is the lower of two points of the row before,
++	# half this row's reach to each side: their windows meet, so these are the numbers reading every point gave (the clamped ends too), at 2 reads
++	# a point where there were up to 33.
++	for k in range(n):
++		_prof_rows[n + k] = minf(_prof[k], minf(_prof[maxi(k - 1, 0)], _prof[mini(k + 1, n - 1)]))
++	for r in range(2, nr):
++		var step: int = 1 << (r - 2)
++		var at: int = (r - 1) * n
+ 		for k in range(n):
+-			var lo: float = _prof[k]
+-			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
+-				lo = minf(lo, _prof[q])
+-			_prof_rows[r * n + k] = lo
++			_prof_rows[r * n + k] = minf(_prof_rows[at + maxi(k - step, 0)], _prof_rows[at + mini(k + step, n - 1)])
+ 	_line_n = n
+ 	_line_nr = nr
+ 	_line_d = _prof_d
