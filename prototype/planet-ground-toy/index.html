@@ -870,6 +870,14 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     throws: { rock: [[2.6, 0.8, 1.9, 0.5, 17], [3.6, 1.1, 2.3, 0.7, 26], [5.1, 1.6, 3.0, 0.9, 39], [7.1, 2.2, 4.0, 1.2, 59]],
               soil: [[3.1, 0.8, 2.4, 0.5, 13], [3.8, 1.1, 2.8, 0.7, 21], [5.1, 1.6, 3.4, 0.9, 33], [7.1, 2.2, 4.1, 1.2, 52]] },
     furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },
+    // the floor rule (Game Design, 22 December): in a close fight the picture shows only 5 to 7 fighter heights of ground each way, so a hole has to show from the inside: its floor starts to rise
+    // within 4.5 of its middle, by at least rise. A blow whose own hole would not do that gets a step in its depth: from about r out from its middle it cuts less, so the lowest ledge stands there.
+    // The step's place wanders by vary with the direction from the middle, so it is no ring drawn with a compass, and it eases in over ramp. A hard bed breaks in whole blocks, so the ledge stands at a joint
+    // a little further out than the step: where the blocks are long the step is tried nearer the middle (nearer), but never so near that the floor is under 3 across. drops are the steps tried,
+    // smallest first, as fighter heights, never more than most of the blow's depth. The middle keeps its depth, and the step fades away between rimFrom and rimTo of the radius, so the edge of the hole is cut exactly as before and the hole keeps its width. A blow whose hole already rises in time is left exactly as it was.
+    // A step is only taken if the hole keeps its depth at the middle and its width exactly, and is nowhere deeper than before. Where the floor ran downhill along a tilted bed, so that the hole's
+    // deepest spot lay beyond the step, that spot comes up: it is the very thing the rule asks for.
+    floor: { on: true, within: 4.5, rise: 0.1, r: 3.4, nearer: [1, 0.8, 0.62], vary: 0.4, ramp: 0.4, drops: [0.3, 0.45, 0.6, 0.8, 1, 1.3, 1.7, 2.2], most: 0.7, rimFrom: 0.7, rimTo: 0.9 },
     // a torn plate of a throw is a slab of the ground itself: as thick as a quarter to a third of its length but never thicker than the trench is deep at its place, so it holds only what the trench cut through.
     // Its top is the old surface: at its tail the top is still level with the ground and the slab's body is buried, and it is tipped up from there a little past the plate's own steepness, so its front comes clear of the ground.
     // Of one broken in half the back piece lies nearly flat and the front piece stands steeper; its top steps down toward the torn end. Where its underside has come clear of the ground there is a dark wedge,
@@ -1048,7 +1056,14 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
 
   // ----- the ground. Nothing is kept but the list of blows. A blow is only a smooth depth; the ground decides what that does.
   function fresh(P, shape) { return { P: P, shape: shape || 0, log: [], sorted: [], h: Float64Array.from(P.h0), rim: new Float64Array(P.h0.length), rimHeap: new Uint8Array(P.h0.length), top: Float64Array.from(P.h0), stale: true, pieces: [], piece: 0 }; }      // stale from the start, so a river's water is worked out before the first blow
-  function bowl(P, b, x) { var u = away(x, b) / b.R; return u >= 1 || !b.D ? 0 : b.D * (1 - Math.pow(u, 2 * P.K.steep)); }
+  function bowl(P, b, x) { var r = away(x, b), u = r / b.R; if (u >= 1 || !b.D) return 0; var d = b.D * (1 - Math.pow(u, 2 * P.K.steep)); return b.fl ? d * (1 - b.fl * stepShare(P, b, x, r)) : d; }
+  // where a blow's floor step lies in a given direction from its middle (0 along the strip one way, pi the other, between them behind the cut), as a distance
+  function floorEdge(P, b, th) { var F = RULES.floor; return (F.r * (b.fr || 1) + F.vary * (2 * noise1(th * 2.2 + 7, P.seed + 733 + Math.round(b.x)) - 1)) * RULES.bh; }
+  // how much of a blow's floor step applies at a place: none inside the step, all of it a little further out, and none again at the hole's edge
+  function stepShare(P, b, x, r) {
+    var F = RULES.floor, t = (r - floorEdge(P, b, Math.atan2(YO, x - b.x))) / (F.ramp * RULES.bh), u = r / b.R;
+    return t <= 0 || u >= F.rimTo ? 0 : (t >= 1 ? 1 : smooth(t)) * (u <= F.rimFrom ? 1 : (F.rimTo - u) / (F.rimTo - F.rimFrom));
+  }
   // the whole cut at x: every blow's depth added together, in an order that does not depend on when each blow came
   function cutAt(S, x) { var c = 0, i, L = S.sorted; for (i = 0; i < L.length; i++) c += bowl(S.P, L[i], x); return c; }
   function surface0(P, x) { var c = RULES.cell, n = P.h0.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return P.h0[0]; if (i >= n - 1) return P.h0[n - 1]; return P.h0[i] * (1 - f) + P.h0[i + 1] * f; }
@@ -1158,9 +1173,42 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   function holeRadius(P, bi, shape) { var s = holeOf(P, bi); return s ? s[0] * RULES.bh : radius(P, bi, shape); }
   function holeDepth(P, bi, shape) { var s = holeOf(P, bi); return s ? s[1] * RULES.bh : depth(P, bi, shape); }
 
+  // Does this blow's own hole, alone on untouched ground, start to rise within 4.5 fighters of its middle on both sides? Going out from the middle, the floor has started to rise
+  // once the hole is shallower, by at least rise, than the deepest it has been on the way: so a ledge counts, and so does a floor that climbs. A blow that makes no hole passes: there is nothing to show.
+  // It is tried at the middles of the strip's own columns, where the ground is worked out.
+  function floorPass(P, b) {
+    var F = RULES.floor, c = RULES.cell, T = { P: P, sorted: [b] }, keep = YO, k, n = Math.floor(F.within * RULES.bh / c), need = F.rise * RULES.bh, i0 = Math.round(b.x / c - 0.5), last = P.h0.length - 1, mid = 0, right = false, left = false, mr, ml, d; YO = 0;
+    function dep(i) { i = clamp(i, 0, last); return P.h0[i] - groundAt(T, (i + 0.5) * c); }
+    for (k = -3; k <= 3; k++) mid = Math.max(mid, dep(i0 + k));
+    if (mid < need) right = left = true;
+    for (k = 1, mr = ml = mid; k <= n && !(right && left); k++) {
+      if (!right) { d = dep(i0 + k); if (d <= mr - need) right = true; else if (d > mr) mr = d; }
+      if (!left) { d = dep(i0 - k); if (d <= ml - need) left = true; else if (d > ml) ml = d; }
+    }
+    YO = keep; return right && left;
+  }
+  // The shape of a blow's own hole, alone on untouched ground: how deep at the middle, how deep at its deepest, and its first and last cut columns
+  function holeShape(P, b) {
+    var c = RULES.cell, T = { P: P, sorted: [b] }, keep = YO, i0 = Math.round(b.x / c - 0.5), n = Math.ceil(b.R / c) + 2, last = P.h0.length - 1, o = { mid: 0, deep: 0, a: -1, e: -1 }, k, i, d; YO = 0;
+    for (k = -n; k <= n; k++) { i = i0 + k; if (i < 0 || i > last) continue; d = P.h0[i] - groundAt(T, (i + 0.5) * c); if (Math.abs(k) <= 3 && d > o.mid) o.mid = d; if (d > o.deep) o.deep = d; if (d > 0.5) { if (o.a < 0) o.a = i; o.e = i; } }
+    YO = keep; return o;
+  }
+  // The step a blow needs so that its hole shows from the inside: none if its hole already rises in time, else the nearest and smallest of the steps tried that makes it rise while the hole keeps
+  // its depth at the middle and its width, and is nowhere deeper. Worked out from the place and the blow alone, so the ground is still the sum of the cuts in any order.
+  // Loose cover slumps by itself and needs none
+  function floorStep(P, b) {
+    var F = RULES.floor, i, j, was, now; b.fl = 0; b.fr = 1;
+    if (!F.on || P.K.repose || !b.D || b.R <= F.r * RULES.bh || floorPass(P, b)) return 0;
+    was = holeShape(P, b);
+    for (j = 0; j < F.nearer.length; j++) for (i = 0; i < F.drops.length; i++) {
+      b.fr = F.nearer[j]; b.fl = Math.min(F.most, F.drops[i] * RULES.bh / b.D); if (!floorPass(P, b)) continue;
+      now = holeShape(P, b); if (now.mid === was.mid && now.a === was.a && now.e === was.e && now.deep <= was.deep) return b.fl;
+    }
+    b.fl = 0; b.fr = 1; return 0;      // no step does it (the soil's own cut decides, or the beds are thicker than the hole is deep): the hole is left as it was
+  }
   // One blow of kind bi (an index into RULES.blows) at x. It only ever takes ground away, and an old crater is the base for a new one, because the cuts add up.
   function hit(S, x, bi) {
-    var P = S.P, R = radius(P, bi, S.shape), D = depth(P, bi, S.shape), b = { x: x, b: bi, R: R, D: D }, i, j, g;
+    var P = S.P, R = radius(P, bi, S.shape), D = depth(P, bi, S.shape), b = { x: x, b: bi, R: R, D: D }, i, j, g; floorStep(P, b);
     for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].x > x || (S.sorted[i].x === x && S.sorted[i].b > bi)) break;
     settle(S); var before = 0, after = 0, c = RULES.cell, i0 = Math.max(0, Math.floor((x - R) / c)), i1 = Math.min(S.h.length - 1, Math.ceil((x + R) / c)), ii;
     for (ii = i0; ii <= i1; ii++) before += S.h[ii];
@@ -1492,7 +1540,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, plateLayers: plateLayers, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, plateLayers: plateLayers, floorPass: floorPass, floorStep: floorStep, holeShape: holeShape, floorEdge: floorEdge, groundAt: groundAt, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1600,7 +1648,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     function gy(x) { return wy(PG.surface0(P, x) + pl.back * PG.RULES.far.tilt); }      // the ground's own line where the plate stands, at the far edge of the trench
     var rest = Math.min(0.95, Math.asin(Math.min(0.8, pl.H / pl.L)) * LK.tip * (pl.kind === 'lean' ? LK.lean : 1)), edge = Math.max(1, Math.min(2, ppu * 1.6));
     // one piece of slab: its top leaves the ground at tail (a place along the strip) and rises from there; so long, tipped so far, with these steps in its top. Its body hangs below its top, so near the tail it is still in the ground
-    function piece(tail, lenU, ang, cuts, jag) {
+    function piece(tail, lenU, ang, cuts, jag, bites) {
       var len = lenU * ppu, th = Math.max(3, pl.th * ppu), hx = wx(tail), hy = gy(tail), ca = Math.cos(ang), sa = Math.sin(ang), n = Math.max(3, Math.round(len / 4)), k, m, lay, q;
       function at(s2, t2) { return [hx + d * (ca * s2 + sa * t2), hy - sa * s2 + ca * t2]; }      // a dot of the slab (along its top, down across it) in the picture
       var low = PG.plateLayers(P, tail + d * lenU * 0.5, pl.th), dark = low[low.length - 1].c, sE = sa > 0.02 ? th * ca / sa : 1e9;      // sE: how far along it the underside comes clear of the ground
@@ -1611,7 +1659,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       // the slab itself, cut off along the ground's own line: what is still buried does not show
       ctx.save(); ctx.beginPath(); ctx.moveTo(hx - d * (len + 40), 0); for (k = -4; k <= 12; k++) { q = tail + d * lenU * k / 8; ctx.lineTo(wx(q), gy(q) + 1); } ctx.lineTo(hx + d * (len * 1.5 + 40), 0); ctx.closePath(); ctx.clip();
       ctx.translate(hx, hy); ctx.scale(d, 1); ctx.rotate(-ang);
-      function trace() { var t2 = 0; ctx.beginPath(); ctx.moveTo(-len * LK.root, th); ctx.lineTo(-len * LK.root, 0); for (k = 0; k < cuts.length; k++) { ctx.lineTo(len * cuts[k], t2); t2 += th * (k ? LK.bite[1] : LK.bite[0]); ctx.lineTo(len * cuts[k], t2); }
+      function trace() { var t2 = 0; ctx.beginPath(); ctx.moveTo(-len * LK.root, th); ctx.lineTo(-len * LK.root, 0); for (k = 0; k < cuts.length; k++) { ctx.lineTo(len * cuts[k], t2); t2 += th * bites[k]; ctx.lineTo(len * (cuts[k] + 0.03), t2); }
         ctx.lineTo(len * (1 + jag[0]), t2); ctx.lineTo(len * (1 + jag[1]), t2 + (th - t2) * 0.38); ctx.lineTo(len * (1 + jag[2]), t2 + (th - t2) * 0.7); ctx.lineTo(len, th); ctx.closePath(); }      // the torn end is ragged, and leans with the slab
       trace(); ctx.save(); ctx.clip();
       for (k = -1; k <= n; k++) {      // strip by strip along it: each strip shows the layers of the ground at its own place, so bent beds stay bent
@@ -1625,10 +1673,12 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       var top = low[0].c, mid = low[Math.min(1, low.length - 1)].c, lumps = [[-0.1, 0.05, mid], [0.02, 0.06, top]]; if (sE < len * 0.97) lumps.push([ca + sa * th / len + 0.02, 0.06, dark], [ca + sa * th / len + 0.13, 0.04, mid]);
       lumps.forEach(function (lu, li) { var lx = tail + d * lenU * lu[0], r = Math.max(2, len * lu[1] * (0.8 + 0.4 * ((pl.id >>> (li * 3)) & 7) / 7)); ctx.fillStyle = css(lu[2]); ctx.beginPath(); ctx.ellipse(wx(lx), gy(lx), r, r * 0.62, 0, Math.PI, 2 * Math.PI); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = edge; ctx.stroke(); });
     }
-    var j = function (b2) { return (((pl.id >>> b2) & 15) / 15 - 0.5) * 0.09; }, jag = [j(2), j(8), j(14)], cutsWhole = [pl.tear, pl.tear + (0.94 - pl.tear) * 0.5, 0.94].slice(0, pl.steps);
-    if (pl.mate) piece(xt - d * pl.L * LK.mate.back, pl.L * pl.mate, rest * LK.mate.ang * up, [0.7], [j(5), j(11), j(17)]);      // a second slab leans on the back of this one: the pile near where the body touched
-    if (pl.kind === 'half') { piece(xt, pl.L * pl.tear, rest * LK.flat * up, [], jag); piece(xt + d * pl.L * pl.tear, pl.L * (1 - pl.tear), Math.min(1.2, rest * LK.steep) * up, [0.5, 0.78].slice(0, pl.steps), jag); }      // broken in half: the back piece lies nearly flat where it fell, the front piece stands steeper
-    else piece(xt, pl.L, rest * up, cutsWhole, jag);
+    // the top of a slab steps down toward its torn end once or twice, never more, each step in its own place and of its own size: broken rock, not saw teeth
+    var j = function (b2) { return (((pl.id >>> b2) & 15) / 15 - 0.5) * 0.09; }, v = function (b2) { return ((pl.id >>> b2) & 31) / 31; }, jag = [j(2), j(8), j(14)];
+    var cutsWhole = [pl.tear, pl.tear + (0.92 - pl.tear) * (0.35 + 0.5 * v(4))].slice(0, Math.min(2, pl.steps)), bites = [LK.bite[0] * (0.6 + 0.8 * v(9)), LK.bite[1] * (0.5 + v(16))];
+    if (pl.mate) piece(xt - d * pl.L * LK.mate.back, pl.L * pl.mate, rest * LK.mate.ang * up, [], [j(5), j(11), j(17)], bites);      // a second slab leans on the back of this one: the pile near where the body touched
+    if (pl.kind === 'half') { piece(xt, pl.L * pl.tear, rest * LK.flat * up, [], jag, bites); piece(xt + d * pl.L * pl.tear, pl.L * (1 - pl.tear), Math.min(1.2, rest * LK.steep) * up, pl.steps > 1 ? [0.4 + 0.35 * v(4)] : [], jag, bites); }      // broken in half: the back piece lies nearly flat where it fell, the front piece stands steeper
+    else piece(xt, pl.L, rest * up, cutsWhole, jag, bites);
   }
   // one loose piece: lying where it fell, or, while a hit is played, in the air on its way there
   function drawPiece(p, fly) {
@@ -1971,6 +2021,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     shape: function (i) { setShape(i); },
     rock: function (i) { setRock(i + 2); draw(); },
     darkFloor: function (on) { PG.RULES.far.trenchDark = !!on; draw(); },
+    floorRule: function (on) { PG.RULES.floor.on = !!on; if (S) { S = PG.build(S.P, U.spots[spotKey()].log, U.shape); } draw(); },
     // the page's own way in, as a click or a drag would go, so the motion starts; then tick(n) holds the picture at tick n of it
     strikeAt: function (x, blow) { U.blow = blow; strike(wx(x)); return anim ? anim.total : 0; },
     throwAt: function (x, tier, len) { U.blow = tier; throwBody(wx(x), wx(x + len)); return anim ? anim.total : 0; },
