@@ -177,6 +177,7 @@ func _run() -> void:
 	await _settings_plates_rules()
 	await _acc_rules()
 	await _legend_clear_rules()
+	await _legend_blink_rules()
 	await _legend_shift_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
@@ -1125,6 +1126,84 @@ func _acc_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	_rh_switch(false)
+
+
+## The legend does not blink (Rendering's and VFX's flash reading, 2026-12-22: up to 25 times a second while a body was at its place). Bodies that change from one tick to the next, for a second each:
+## counted are the times it comes on, goes off, or is somewhere else while on.
+func _legend_blink_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	UiData.set_feature("legend_clear", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var vp: Vector2 = hud.layout.vp
+	var away: Vector2 = vp * 0.5
+	var at := [away, away]
+	var tall := [0.12, 0.12]
+	hud.anchor_fn = func(slot: int) -> Dictionary:
+		return {"pos": at[slot], "h": vp.y * float(tall[slot]), "visible": true}
+	var seen := func() -> Array:
+		return [hud._l_hints[1].sig != null, float(hud._lc_dx[1]) if hud._l_hints[1].sig != null else 0.0]
+	var run := func(frames: int, pose: Callable) -> Array:
+		var changes := 0
+		var ons := 0
+		var jumps := 0
+		var over := 0
+		var last: Array = seen.call()
+		for i in range(frames):
+			pose.call(i)
+			hud.advance(1.0 / 60.0)
+			await process_frame
+			var now: Array = seen.call()
+			if now != last:
+				changes += 1
+				if now[0] and not last[0]:
+					ons += 1
+				if now[0] and last[0]:
+					jumps += 1
+			last = now
+			if now[0]:
+				var lo: Dictionary = hud._o()
+				lo["legend_compact"] = hud._legend_compact(hud.hub.model(1))
+				lo["legend_columns"] = hud._legend_columns(1)
+				var hr: Rect2 = hud.layout.hints[1]
+				var box: Rect2 = UiHints.screen_box(hud.hub.model(1), Rect2(hr.position + Vector2(float(now[1]), 0.0), hr.size), hud.layout.s, lo)
+				for k in range(2):
+					var bb: Rect2 = UiHints.body_box(hud.anchor_fn.call(k), hud.layout.vp)
+					if bb.size.x > 0.0 and box.intersects(bb):
+						over += 1
+		return [changes, ons, jumps, over]
+	await run.call(6, func(_i): pass)
+	var home: Rect2 = UiHints.screen_box(hud.hub.model(1), hud.layout.hints[1], hud.layout.s, hud._o())
+	var under: Vector2 = home.get_center()
+	# 1. The body under its place is small one tick (there is a clear place beside it) and huge the next (there is none): a body held in a wall with the camera shaking.
+	var a: Array = await run.call(60, func(i): at[1] = under; tall[1] = 0.12 if i % 2 == 0 else 3.0)
+	_ok(int(a[0]) <= 2 and int(a[2]) == 0 and int(a[3]) == 0, "legend blink: a body that leaves a place and takes it away tick by tick cuts it once (changes %d, on %d, jumps %d, frames over a body %d)" % a)
+	# 2. Under it and away, tick by tick.
+	tall[1] = 0.12
+	at[1] = away
+	await run.call(60, func(_i): pass)
+	var b: Array = await run.call(60, func(i): at[1] = under if i % 2 == 0 else away)
+	_ok(int(b[0]) <= 2 and int(b[2]) == 0 and int(b[3]) == 0, "legend blink: a body in and out of its place tick by tick cuts it once (changes %d, on %d, jumps %d, frames over a body %d)" % b)
+	# 3. A body that stays: the legend goes, waits the hold, and comes back beside it; then a few pixels of tremble move nothing.
+	at[1] = away
+	await run.call(60, func(_i): pass)
+	var c: Array = await run.call(60, func(_i): at[1] = under)
+	var placed: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) < 0.0
+	var d: Array = await run.call(60, func(i): at[1] = under + Vector2(-6.0 if i % 2 == 0 else 6.0, 4.0 if i % 3 == 0 else -4.0))
+	_ok(placed and int(c[0]) == 2 and int(c[1]) == 1 and int(c[2]) == 0 and int(c[3]) == 0 and int(d[0]) == 0 and int(d[3]) == 0, "legend blink: under a body that stays it is cut, then on again beside it once, and a tremble moves nothing (cut and back: changes %d, on %d, jumps %d, over %d; tremble: changes %d, over %d)" % [c[0], c[1], c[2], c[3], d[0], d[3]])
+	# 4. The body crosses to where the moved legend is: no jump in one tick.
+	var moved_to: Vector2 = under + Vector2(float(hud._lc_dx[1]), 0.0)
+	var e: Array = await run.call(60, func(_i): at[1] = moved_to)
+	_ok(int(e[2]) == 0 and int(e[3]) == 0 and int(e[1]) <= 1 and int(e[0]) <= 2, "legend blink: a body that comes to its new place cuts it; it does not jump across him in one tick (changes %d, on %d, jumps %d, over %d)" % e)
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("legend_clear", was_clear)
 
 
 # --- legend_clear, the two-player Pile-On at the camera's calm place (Camera, 2026-12-15): both stand still 13 body heights apart, player two high on the right with his body under his legend. The legend moves off him, toward the middle.

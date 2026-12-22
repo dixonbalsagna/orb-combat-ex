@@ -212,11 +212,13 @@ var _l_you: UiLayer
 const LEGEND_HOLD := 3.0
 const LEGEND_REST := 2.0
 const LEGEND_FADE := 1.0
-const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: once a body has left the legend's box it stays hidden this long, so a fighter at its edge does not make it blink
-var _lc_on: Array = [false, false]
-var _lc_t: Array = [0.0, 0.0]
+const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: a legend that was cut for a body, or that has a better place to go, waits until that place has been clear this long, so it cannot blink
+const LEGEND_SLACK := 16.0       # legend_clear: px (scaled) kept beyond a body when a new place is taken, so a body that trembles there does not cover it again
+var _lc_t: Array = [0.0, 0.0]         # legend_clear: seconds the place it would come back to, or go home to, has been clear without a break
+var _lc_want: Array = [INF, INF]       # legend_clear: that place (as _lc_dx), INF when there is none
 var _lc_dx: Array = [0.0, 0.0]        # legend_clear: how far this player's legend has moved toward the middle to get off a body (0: at home)
-var _lc_hide: Array = [false, false]  # legend_clear: no clear place for it, so it is not drawn
+var _lc_hide: Array = [false, false]  # legend_clear: cut for a body, so it is not drawn
+var _lc_frame: Array = [-9, -9]       # legend_clear: the HUD frame it was last asked about; after a gap nothing of it was on the screen, so it takes its place at once
 var _legend_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]   # the legend's own gate (asked for only on a keyboard or a pad, upright)
 var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]      # and the YOU pill's and the touch captions' (asked for on every screen)
 var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
@@ -5832,49 +5834,67 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 	UiHints.draw(ci, m, hr, layout.s, lo, _hint_alpha(m))
 
 
-## legend_clear: the legend is never drawn over a fighter's body. When a body is under its box the legend moves toward the middle of the screen, off every body, and stays clear of the plates, the centre
-## words and the other player's column; only when no such place exists is it not drawn. Returns whether it is not drawn; `_lc_dx` is how far it has moved. A change is a cut (never a slide or a fade),
-## and a body that leaves the legend's home box lets it go home only LEGEND_CLEAR_HOLD seconds later, so a fighter at its edge does not make it jump.
+## legend_clear: the legend is never drawn over a fighter's body. When a body comes under it, it is cut at once. It comes back at home, or else moved toward the middle of the screen, off every body and clear
+## of the plates, the centre words and the other player's column, once such a place has been clear for LEGEND_CLEAR_HOLD without a break; a moved legend goes home on the same terms. So whatever the bodies
+## do, it cannot come on more than once in that time, and it never jumps from one place to another to get out of a body's way. A change is a cut (never a slide or a fade). Returns whether it is not drawn.
 func _legend_covers(m: UiFighterModel) -> bool:
 	var s: int = clampi(m.slot, 0, 1)
-	var blocked := false
-	var shift: float = INF
+	var fresh: bool = int(_lc_frame[s]) < _frame - 1
+	_lc_frame[s] = _frame
+	if fresh:
+		_lc_hide[s] = false
+		_lc_dx[s] = 0.0
+		_lc_t[s] = 0.0
+		_lc_want[s] = INF
+	var box := Rect2()
+	var bodies: Array = []
 	var hr: Rect2 = layout.hints[s]
 	if anchor_fn.is_valid() and hr.size.y > 0.0:
 		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
 			var top: float = layout.form[s].end.y + 12.0 * layout.s
 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
-		var bodies: Array = []
 		var near := false
 		for i in range(mini(2, hub.models.size())):
 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
 			if bb.size.x > 0.0:
 				bodies.append(bb)
-				near = near or bb.intersects(hr)   # a body outside the column cannot be under the box: the plan is built only for the rest
-		if near:
+				near = near or bb.intersects(hr)   # a body outside the column cannot be under the box at home
+		if near or bool(_lc_hide[s]) or float(_lc_dx[s]) != 0.0:
 			var lo: Dictionary = _o()
 			lo["legend_compact"] = _legend_compact(m)
 			lo["legend_columns"] = _legend_columns(s)
-			var box: Rect2 = UiHints.screen_box(m, hr, layout.s, lo)
-			if box.size.x > 0.0:
-				blocked = _legend_hits(box, bodies)
-				if blocked:
-					var cur: float = float(_lc_dx[s])
-					if cur != 0.0 and _legend_spot_ok(box, cur, bodies, s):
-						shift = cur   # the place it has is still clear: it stays (no creeping after a body)
-					else:
-						shift = _legend_shift(box, bodies, s)
-	if blocked:
-		_lc_on[s] = true
-		_lc_t[s] = 0.0
-		_lc_hide[s] = is_inf(shift)
-		_lc_dx[s] = 0.0 if is_inf(shift) else shift
-	elif bool(_lc_on[s]):
-		_lc_t[s] = float(_lc_t[s]) + _dt
-		if float(_lc_t[s]) >= LEGEND_CLEAR_HOLD:
-			_lc_on[s] = false
+			box = UiHints.screen_box(m, hr, layout.s, lo)
+	if box.size.x <= 0.0:
+		bodies = []   # nothing near it and nothing to undo, or nothing to draw: every place counts as clear
+	var dx: float = float(_lc_dx[s])
+	if not bool(_lc_hide[s]):
+		var covered: bool = not bodies.is_empty() and (_legend_hits(box, bodies) if dx == 0.0 else not _legend_spot_ok(box, dx, bodies, s))
+		if covered:
+			_lc_hide[s] = true   # a body is where it stands: gone at once
+			_lc_t[s] = 0.0
+			_lc_want[s] = INF
+	if bool(_lc_hide[s]) or dx != 0.0:
+		var want: float = float(_lc_want[s])
+		var roomy: Rect2 = box.grow(LEGEND_SLACK * layout.s)
+		var home_clear: bool = bodies.is_empty() or not _legend_hits(roomy, bodies)
+		var kept: bool = false
+		if bool(_lc_hide[s]):
+			# the place it is waiting for is the same one all through: it is kept while it stays clear
+			kept = not is_inf(want) and (bodies.is_empty() or (not _legend_hits(box, bodies) if want == 0.0 else _legend_spot_ok(box, want, bodies, s)))
+			if not kept:
+				want = 0.0 if home_clear else _legend_shift(roomy, bodies, s)
+				if is_inf(want):
+					want = _legend_shift(box, bodies, s)   # little room: a place with none to spare
+		else:
+			kept = want == 0.0 and home_clear   # a moved legend waits for home only
+			want = 0.0 if home_clear else INF
+		_lc_t[s] = float(_lc_t[s]) + _dt if (kept or (fresh and not is_inf(want))) else 0.0
+		_lc_want[s] = want
+		if not is_inf(want) and (fresh or float(_lc_t[s]) >= LEGEND_CLEAR_HOLD):
 			_lc_hide[s] = false
-			_lc_dx[s] = 0.0
+			_lc_dx[s] = want
+			_lc_t[s] = 0.0
+			_lc_want[s] = INF
 	return bool(_lc_hide[s])
 
 
