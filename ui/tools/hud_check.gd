@@ -3767,6 +3767,7 @@ func _start_pages_rules() -> void:
 	var no_way := PackedStringArray()
 	var scrolled_somewhere := false
 	var whole_at_720 := true
+	var names := {}   # "960x540 x1.5" -> [the list's name size, the size of "Coming" beside it]
 	for sz in sizes:
 		for step in [1.0, 1.5]:
 			var h: UiHud = await _lan_hud(sz)
@@ -3777,6 +3778,8 @@ func _start_pages_rules() -> void:
 			var at := "%dx%d x%.1f" % [int(sz.x), int(sz.y), step]
 			var w: Dictionary = h.menu_where()
 			var rows: Array = w["rows"]
+			var first: Dictionary = h.menu_plan()
+			names[at] = [int(first.get("fs", 0)), int(first.get("fs_o", 0))]
 			if str(w["page"]) != "modes" or not rows.has("practice") or not rows.has("lan") or not rows.has("online"):
 				no_list.append("%s page %s" % [at, str(w["page"])])
 			else:
@@ -3822,6 +3825,13 @@ func _start_pages_rules() -> void:
 	_ok(lost.is_empty() and wrong.is_empty(), "start pages: walking the list and the setup page down and up, by keys and by pad, the lit row is on screen every time, and nothing drawn is off screen or on the hints (%s; %s)" % [str(lost.slice(0, 3)), str(wrong.slice(0, 3))])
 	_ok(no_way.is_empty(), "start pages: Against the computer, Play over a network and Play online each open their page, which fits (%s)" % str(no_way.slice(0, 4)))
 	_ok(scrolled_somewhere and whole_at_720, "start pages: a small window scrolls; 1280x720 at normal text shows them whole")
+	var small_text := PackedStringArray()
+	for sz2 in sizes:
+		var k0 := "%dx%d x1.0" % [int(sz2.x), int(sz2.y)]
+		var k1 := "%dx%d x1.5" % [int(sz2.x), int(sz2.y)]
+		if int(names[k1][0]) <= int(names[k0][0]) or int(names[k1][1]) > int(names[k1][0]) or int(names[k0][1]) > int(names[k0][0]):
+			small_text.append("%dx%d normal %s large %s" % [int(sz2.x), int(sz2.y), str(names[k0]), str(names[k1])])
+	_ok(small_text.is_empty(), "start pages: large text makes the list's names larger at every one of these windows, and \"Coming\" is never larger than the name beside it (%s)" % str(small_text.slice(0, 4)))
 	# The mouse, on the smallest window: the marks and the wheel reach the last entry.
 	var m: UiHud = await _lan_hud(Vector2(960, 540))
 	m.set_option("text_size", 1.5)
