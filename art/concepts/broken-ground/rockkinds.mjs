@@ -44,11 +44,16 @@ const PAT = {
     if (round && s > 0.95) return c.light;
     return G.hash(i, row, 9) < 0.4 ? G.mix(c.base, c.light, 0.28) : c.base;
   },
-  bed(c, x, y) {   // thin level beds; an upright joint now and then, never brickwork
-    const row = Math.floor(-y / 34), v = mod(-y, 34), u = x + G.hash(row, 10) * 260, cell = Math.floor(u / 230);
+  bed(c, x, y) {   // beds of uneven thickness that swell and pinch out; a joint here and there, never in line
+    const d = -y, line = (k) => k * 34 + (G.hash(k, 17) - 0.5) * 12 + (G.hash(k, 18) < 0.45 ? 24 : 5) * Math.sin(x / (110 + 160 * G.hash(k, 19)) + 6 * G.hash(k, 20));
+    let top = -1e9, k0 = 0;
+    for (let k = Math.floor(d / 34) - 2; k <= Math.floor(d / 34) + 2; k++) { const v = line(k); if (v <= d && v > top) { top = v; k0 = k; } }
+    const v = d - top;
     if (v < 5) return c.dark;
-    if (G.hash(cell, row, 15) < 0.3 && Math.abs(u - (cell + 0.2 + 0.6 * G.hash(cell, row, 16)) * 230) < 2.5) return c.dark;
-    return v < 11 ? c.light : G.hash(row, 17) < 0.4 ? G.mix(c.base, c.dark, 0.24) : c.base;
+    const u = x + G.hash(k0, 10) * 500 + v * (G.hash(k0, 21) - 0.5) * 0.8, cell = Math.floor(u / 260);
+    if (G.hash(cell, k0, 15) < 0.14 && Math.abs(u - (cell + 0.15 + 0.7 * G.hash(cell, k0, 16)) * 260) < 2.5) return c.dark;
+    const t = G.hash(k0, 22);
+    return v < 10 ? c.light : t < 0.28 ? G.mix(c.base, c.dark, 0.34) : t < 0.45 ? G.mix(c.base, c.light, 0.6) : c.base;
   },
   river(c, x, y) {
     const k = mod(-y + 8, 160);
