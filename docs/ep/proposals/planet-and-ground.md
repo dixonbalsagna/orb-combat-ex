@@ -38,7 +38,7 @@ One place and one blow, close up: **a big crater in layered rock beside an older
 
 ## Rules that already stand
 
-- Ground is never lifted by a blow; an old crater is the new base level (Orb, 18 December). Loose pieces lying on the ground are pieces, not raised ground.
+- **Rims:** a fresh crater has a raised rim of thrown-up ground, taller for a harder hit (Orb, 29 September: "round bowls with raised rims and ejecta" in the team's record). **Inside an old crater, the old floor is the new base level** (Orb, 18 December): a new blow digs down from there, raises no rim inside the old bowl and never fills the low side of a slope. (Corrected the same night: the first version of this page said a blow never raises ground at all, which was the Executive Producer's mistake.)
 - Paint first, real pieces later, plus a cheap hybrid if it is sound (Orb, 18 December).
 - What the ground shows depends on the place and what was done to it, never on the camera. No dissolves, fades or blur. Nothing is drawn over the fighters.
 - Fights stay about the fighters: nobody's behaviour or win depends on destruction (ADR 0014).
