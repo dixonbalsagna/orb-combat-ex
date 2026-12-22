@@ -144,6 +144,7 @@ jobs:
           case "$mode" in
             flake) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="$FRAMES" --bench ;;
             shell) tries nix-shell --option sandbox false -I "nixpkgs=channel:$CHANNEL" -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=$FRAMES --bench" ;;
+            match) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver nixpkgs#xdotool nixpkgs#openbox -c env ORB_REACH_ON_RUNNER=1 sh /reach.sh /tmp/reach steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy ;;
             probe) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c 'Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1' ;;
           esac
           NIXRUN
@@ -167,6 +168,25 @@ jobs:
           echo "probe output (the program's own lines about the renderer and any error):" | tee -a "${RUNNER_TEMP}/out/containers.txt"
           printf '%s\n' "${out}" | grep -iE 'OpenGL|Mesa|llvmpipe|swrast|libGL|MESA-LOADER|GLX|EGL|ERROR|cannot|not found' | head -n 15 | tee -a "${RUNNER_TEMP}/out/containers.txt"
           printf '%s\n' "${out}" | grep -qE 'OpenGL API' && echo "PROBE: the program initialised OpenGL inside steam-run-free" | tee -a "${RUNNER_TEMP}/out/containers.txt" || echo "PROBE: no OpenGL line: either the compatibility environment brings no GL stack (a real NixOS gets it from /run/opengl-driver) or the virtual screen failed; see the lines above" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+      # A match through the menus with ordinary keys, as a person would (tools/first-run/reach-match.sh): on the runner's own Ubuntu, then under the README's compatibility environment in the NixOS container.
+      - name: A match is reached with the keyboard, on Ubuntu (a virtual screen, software GL)
+        if: always() && env.REFERENCE != ''
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 > /dev/null
+          set +e
+          out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy 2>&1); rc=$?
+          set -e
+          { echo "== a match by keyboard, Ubuntu"; printf '%s\n' "${out}"; } | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          exit "${rc}"
+      - name: A match is reached with the keyboard, under steam-run-free in the NixOS container
+        if: always() && env.REFERENCE != ''
+        run: |
+          cp tools/first-run/reach-match.sh "${RUNNER_TEMP}/reach.sh"
+          set +e
+          out=$(docker run --rm --privileged -e FRAMES="${FRAMES}" -e CHANNEL="${CHANNEL}" -v "${RUNNER_TEMP}/export/linux:/p:ro" -v "${RUNNER_TEMP}/nixrun.sh:/nixrun.sh:ro" -v "${RUNNER_TEMP}/reach.sh:/reach.sh:ro" nixos/nix sh /nixrun.sh match 2>&1); rc=$?
+          set -e
+          { echo "== a match by keyboard, nixos/nix under steam-run-free"; printf '%s\n' "${out}" | grep -E 'step:|MATCH|NOT REACHED|^    |helper:|container lacks|error:' | tail -n 60; } | tee -a "${RUNNER_TEMP}/out/containers.txt"
+          exit "${rc}"
       - name: Summary, and the minutes this run used
         if: always()
         run: |

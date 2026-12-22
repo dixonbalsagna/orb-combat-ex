@@ -237,6 +237,26 @@ jobs:
           echo "${renderer}"
           { echo '### Can the runner draw it'; echo "frames drawn: ${n}; frame bytes (min max): ${sizes}; exit ${rc}"; echo "${renderer}"; } >> "$GITHUB_STEP_SUMMARY"
           test "${n}" -gt 0
+      # What a person does the first time: macOS marks a download as quarantined and blocks an app that is not notarized. The runner's build is not a download, so the mark is put on by hand.
+      - name: A downloaded copy is blocked, and the README's Terminal line opens it
+        if: always() && env.PROJECT_BENCH != ''
+        run: |
+          app="${RUNNER_TEMP}/app/Orb Combat EX.app"
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "${app}"
+          before=$(spctl --assess --type execute -vv "${app}" 2>&1 || true)
+          xattr -dr com.apple.quarantine "${app}"
+          after=$(xattr -lr "${app}" | grep -c com.apple.quarantine || true)
+          { echo '### A downloaded copy'; echo "with the download mark, macOS assesses it: $(printf '%s' "${before}" | tr '\n' ' ' | sed "s|${RUNNER_TEMP}||g")"; echo "after the README's Terminal line, files still marked: ${after}"; } | tee -a "$GITHUB_STEP_SUMMARY"
+          printf '%s' "${before}" | grep -q 'rejected'
+          [ "${after}" = "0" ]
+      - name: A match is reached with the keyboard (macOS may refuse scripted keys)
+        if: always() && env.PROJECT_BENCH != ''
+        run: |
+          set +e
+          out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX" --audio-driver Dummy 2>&1); rc=$?
+          set -e
+          { echo '### A match by keyboard, Apple silicon'; echo '```'; printf '%s\n' "${out}"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${rc}"
       - name: Both hash traces were the same
         if: always()
         run: |

@@ -1,0 +1,190 @@
+diff --git a/.github/workflows/linux-start-check.yml b/.github/workflows/linux-start-check.yml
+index e6015bc9c..13ac3214d 100644
+--- a/.github/workflows/linux-start-check.yml
++++ b/.github/workflows/linux-start-check.yml
+@@ -144,6 +144,7 @@ jobs:
+           case "$mode" in
+             flake) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="$FRAMES" --bench ;;
+             shell) tries nix-shell --option sandbox false -I "nixpkgs=channel:$CHANNEL" -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=$FRAMES --bench" ;;
++            match) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver nixpkgs#xdotool nixpkgs#openbox -c env ORB_REACH_ON_RUNNER=1 sh /reach.sh /tmp/reach steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy ;;
+             probe) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false shell nixpkgs#steam-run-free nixpkgs#xorg.xorgserver -c sh -c 'Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 3; DISPLAY=:99 timeout 120 steam-run /p/orb-combat-ex.x86_64 --display-driver x11 --rendering-driver opengl3 --quit-after 180 2>&1' ;;
+           esac
+           NIXRUN
+@@ -167,6 +168,25 @@ jobs:
+           echo "probe output (the program's own lines about the renderer and any error):" | tee -a "${RUNNER_TEMP}/out/containers.txt"
+           printf '%s\n' "${out}" | grep -iE 'OpenGL|Mesa|llvmpipe|swrast|libGL|MESA-LOADER|GLX|EGL|ERROR|cannot|not found' | head -n 15 | tee -a "${RUNNER_TEMP}/out/containers.txt"
+           printf '%s\n' "${out}" | grep -qE 'OpenGL API' && echo "PROBE: the program initialised OpenGL inside steam-run-free" | tee -a "${RUNNER_TEMP}/out/containers.txt" || echo "PROBE: no OpenGL line: either the compatibility environment brings no GL stack (a real NixOS gets it from /run/opengl-driver) or the virtual screen failed; see the lines above" | tee -a "${RUNNER_TEMP}/out/containers.txt"
++      # A match through the menus with ordinary keys, as a person would (tools/first-run/reach-match.sh): on the runner's own Ubuntu, then under the README's compatibility environment in the NixOS container.
++      - name: A match is reached with the keyboard, on Ubuntu (a virtual screen, software GL)
++        if: always() && env.REFERENCE != ''
++        run: |
++          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 > /dev/null
++          set +e
++          out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy 2>&1); rc=$?
++          set -e
++          { echo "== a match by keyboard, Ubuntu"; printf '%s\n' "${out}"; } | tee -a "${RUNNER_TEMP}/out/containers.txt"
++          exit "${rc}"
++      - name: A match is reached with the keyboard, under steam-run-free in the NixOS container
++        if: always() && env.REFERENCE != ''
++        run: |
++          cp tools/first-run/reach-match.sh "${RUNNER_TEMP}/reach.sh"
++          set +e
++          out=$(docker run --rm --privileged -e FRAMES="${FRAMES}" -e CHANNEL="${CHANNEL}" -v "${RUNNER_TEMP}/export/linux:/p:ro" -v "${RUNNER_TEMP}/nixrun.sh:/nixrun.sh:ro" -v "${RUNNER_TEMP}/reach.sh:/reach.sh:ro" nixos/nix sh /nixrun.sh match 2>&1); rc=$?
++          set -e
++          { echo "== a match by keyboard, nixos/nix under steam-run-free"; printf '%s\n' "${out}" | grep -E 'step:|MATCH|NOT REACHED|^    |helper:|container lacks|error:' | tail -n 60; } | tee -a "${RUNNER_TEMP}/out/containers.txt"
++          exit "${rc}"
+       - name: Summary, and the minutes this run used
+         if: always()
+         run: |
+diff --git a/.github/workflows/mac-check.yml b/.github/workflows/mac-check.yml
+index 89d6390da..481d5c80c 100644
+--- a/.github/workflows/mac-check.yml
++++ b/.github/workflows/mac-check.yml
+@@ -237,6 +237,26 @@ jobs:
+           echo "${renderer}"
+           { echo '### Can the runner draw it'; echo "frames drawn: ${n}; frame bytes (min max): ${sizes}; exit ${rc}"; echo "${renderer}"; } >> "$GITHUB_STEP_SUMMARY"
+           test "${n}" -gt 0
++      # What a person does the first time: macOS marks a download as quarantined and blocks an app that is not notarized. The runner's build is not a download, so the mark is put on by hand.
++      - name: A downloaded copy is blocked, and the README's Terminal line opens it
++        if: always() && env.PROJECT_BENCH != ''
++        run: |
++          app="${RUNNER_TEMP}/app/Orb Combat EX.app"
++          xattr -w com.apple.quarantine "0081;00000000;Safari;" "${app}"
++          before=$(spctl --assess --type execute -vv "${app}" 2>&1 || true)
++          xattr -dr com.apple.quarantine "${app}"
++          after=$(xattr -lr "${app}" | grep -c com.apple.quarantine || true)
++          { echo '### A downloaded copy'; echo "with the download mark, macOS assesses it: $(printf '%s' "${before}" | tr '\n' ' ' | sed "s|${RUNNER_TEMP}||g")"; echo "after the README's Terminal line, files still marked: ${after}"; } | tee -a "$GITHUB_STEP_SUMMARY"
++          printf '%s' "${before}" | grep -q 'rejected'
++          [ "${after}" = "0" ]
++      - name: A match is reached with the keyboard (macOS may refuse scripted keys)
++        if: always() && env.PROJECT_BENCH != ''
++        run: |
++          set +e
++          out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX" --audio-driver Dummy 2>&1); rc=$?
++          set -e
++          { echo '### A match by keyboard, Apple silicon'; echo '```'; printf '%s\n' "${out}"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
++          exit "${rc}"
+       - name: Both hash traces were the same
+         if: always()
+         run: |
+diff --git a/docs/tools/linux-start-check.md b/docs/tools/linux-start-check.md
+index 7fe37463b..56f3f1574 100644
+--- a/docs/tools/linux-start-check.md
++++ b/docs/tools/linux-start-check.md
+@@ -19,3 +19,7 @@ The summary names the image digests, the runner image, the program's checksum an
+ **Held by** `node tools/first-run/linux-start-check-selftest.mjs` (CI's data job): hosted runner, by hand, no remote access, no upload, no published port or writable mount, only the three images, the glibc floor, the control that must fail, one hash everywhere, both README lines tested, inputs checked, actions pinned.
+ 
+ **The friend preset and Linux:** `--audience friend --platform linux` (and `--platform all`: Windows, Mac and Linux) takes Legal's Linux words (RL-453, RL-457: `docs/legal/friend-readme-words-linux.md` and PW-7L, held word for word by the self-test): the part A pairs ("computer"), PW-7L, and the run lines that replace the Steam Deck line, with the one `steam-run-free` command and no file shipped for NixOS. `friend-state apply` excludes the music from the Linux preset, and `friend-state read` and the build record say `lan_play` is not on (the friend's Linux copy has no home-network mode: RL-455).
++
++## A match by keyboard (2026-12-21)
++
++`tools/first-run/reach-match.sh` starts the built program, presses the keys a person would (the mode, the flashing warning, "I understand, start"), lets a match run and presses F9. **The proof is the file the game saves.** It runs on the runner's Ubuntu and under `steam-run-free` in the NixOS container, and `mac-check.yml` runs the same script on Apple silicon, where macOS may refuse scripted keys. It also says whether macOS blocks a copy carrying the download mark, and whether the README's Terminal line clears it. No picture is kept, and nothing here is a flash reading.
+diff --git a/tools/first-run/linux-start-check-selftest.mjs b/tools/first-run/linux-start-check-selftest.mjs
+index 8742eb287..ec8c06f8c 100644
+--- a/tools/first-run/linux-start-check-selftest.mjs
++++ b/tools/first-run/linux-start-check-selftest.mjs
+@@ -17,9 +17,9 @@ const dockerRuns = [...code.matchAll(/docker run [^\n]*/g)].map((m) => m[0]);
+ 
+ check('one job, on a GitHub-hosted label, proved hosted before anything else is built; started by hand only', [...code.matchAll(/^\s*runs-on:\s*(.+?)\s*$/gm)].map((m) => m[1]).join() === 'ubuntu-24.04' && /test "\$\{RUNNER_ENVIRONMENT\}" = "github-hosted"/.test(code) && !/self-hosted/i.test(code) && /^on:\s*\n\s+workflow_dispatch:/m.test(code) && !/^\s+(push|pull_request|pull_request_target|schedule|workflow_run):/m.test(code));
+ check('no remote desktop, tmate, ssh, VNC or tunnel step, no cache, and nothing is uploaded (numbers go to the log and the summary only)', !/tmate|upterm|\bsshd?\b|\bvnc\b|\brdp\b|remote[- ]desktop|ngrok|cloudflared|tailscale|actions\/cache|upload-artifact|actions\/upload|gh release|docker (push|login)/i.test(code));
+-check('no container publishes or opens a port, shares the host network, mounts the Docker socket or the whole workspace, or mounts anything writable', dockerRuns.length >= 5 && dockerRuns.every((l) => !/(\s-p\s+\d|--publish|--net(work)?[ =]host|docker\.sock|--pid|--ipc|--device|-v "\$\{GITHUB_WORKSPACE\}|-v \/:)/.test(l)) && dockerRuns.filter((l) => /\s-v\s/.test(l)).every((l) => /-v "\$\{RUNNER_TEMP\}\/export\/linux:\/p:ro"( -v "\$\{RUNNER_TEMP\}\/nixrun\.sh:\/nixrun\.sh:ro")?/.test(l) && !/-v [^ ]*:\/(etc|usr|var|home|root)\b/.test(l)), dockerRuns.join(' | ').slice(0, 300));
++check('no container publishes or opens a port, shares the host network, mounts the Docker socket or the whole workspace, or mounts anything writable', dockerRuns.length >= 5 && dockerRuns.every((l) => !/(\s-p\s+\d|--publish|--net(work)?[ =]host|docker\.sock|--pid|--ipc|--device|-v "\$\{GITHUB_WORKSPACE\}|-v \/:)/.test(l)) && dockerRuns.filter((l) => /\s-v\s/.test(l)).every((l) => /-v "\$\{RUNNER_TEMP\}\/export\/linux:\/p:ro"( -v "\$\{RUNNER_TEMP\}\/nixrun\.sh:\/nixrun\.sh:ro")?( -v "\$\{RUNNER_TEMP\}\/reach\.sh:\/reach\.sh:ro")?/.test(l) && !/-v [^ ]*:\/(etc|usr|var|home|root)\b/.test(l)), dockerRuns.join(' | ').slice(0, 300));
+ check('only three images are named (AlmaLinux 8, Ubuntu 20.04 and the official nixos/nix), each pulled, its digest printed', [...new Set([...code.matchAll(/(?:docker pull -q|docker run (?:--rm )?(?:--privileged )?(?:-v "[^"]*" )?)("?[a-z][a-z0-9./:-]+"?)/g)].map((m) => m[1].replace(/"/g, '')))].filter((x) => /^(almalinux|ubuntu|nixos)/.test(x) || x === '${image}').every((x) => ['almalinux:8', 'ubuntu:20.04', 'nixos/nix', '${image}'].includes(x)) && /for image in almalinux:8 ubuntu:20\.04; do/.test(code) && /RepoDigests/.test(code));
+-check('--privileged is used only by the three steps that run steam-run-free (two checks and the probe; it needs a user namespace), never by the control or the old-glibc starts', dockerRuns.filter((l) => /--privileged/.test(l)).length === 3 && dockerRuns.filter((l) => /--privileged/.test(l)).every((l) => /nixrun\.sh (flake|shell|probe)/.test(l)) && !/--privileged/.test(step('The control, a container')) && !/--privileged/.test(step('Old glibc')));
++check('--privileged is used only by the four steps that run steam-run-free (two checks, the keyboard match and the probe; it needs a user namespace), never by the control or the old-glibc starts', dockerRuns.filter((l) => /--privileged/.test(l)).length === 4 && dockerRuns.filter((l) => /--privileged/.test(l)).every((l) => /nixrun\.sh (flake|shell|match|probe)/.test(l)) && !/--privileged/.test(step('The control, a container')) && !/--privileged/.test(step('Old glibc')));
+ check('the program is the friend\'s Linux export (friend state applied, the Linux preset, release, executable) and its pack hash and switches are read back', /friend-state\.mjs apply/.test(code) && /--export-release "Linux"/.test(code) && /friend-state\.mjs read/.test(code) && /friend-program-read\.mjs packhash/.test(code) && /linux-templates: 'true'/.test(code) && /compare\/main/.test(code));
+ check('the glibc floor is tested: the highest GLIBC_ version printed and failed above 2.28, and the loader and libraries it asks for are printed', /objdump -T/.test(code) && /GLIBC_2\.28/.test(step('The glibc the program needs')) && /sort -V/.test(step('The glibc the program needs')) && /Requesting program interpreter/.test(code) && /Shared library/.test(code));
+ check('the same match hash is the test everywhere: the project\'s bench is the reference, and the host, both old-glibc containers and both steam-run-free lines must equal it', /echo "REFERENCE=/.test(code) && (code.match(/test "\$\{got\}" = "\$\{REFERENCE\}"/g) || []).length === 3 && /test -n "\$\{p\}" && test "\$\{p\}" = "\$\{h\}"/.test(code) && /--bench/.test(code) && /--headless --fixed-fps 60 -- --seed=4/.test(step('Old glibc')));
+@@ -28,7 +28,8 @@ check('both README lines are the ones tested: the flake line (nix run nixpkgs#st
+ check('the inputs are checked to be plain (frames a number, channel nixos-unstable or nixos-NN.NN) before they reach a command, and reach commands as environment, not as workflow text', /grep -Eq '\^\[0-9\]\{2,6\}\$'/.test(code) && /nixos-unstable\|nixos-\[0-9\]\{2\}/.test(code) && !/\$\{\{\s*inputs\.(frames|channel)\s*\}\}[^\n]*(run:|\|)/.test(code.replace(/^\s+(FRAMES|CHANNEL): .*$/gm, '')));
+ check("the flake line is tested before the nix-shell line (the README's first NixOS line is the flake one), and both are tested", code.indexOf('name: The fix, steam-run-free from nixpkgs (the flake line') > 0 && code.indexOf('name: The fix, steam-run-free from nixpkgs (the flake line') < code.indexOf('name: The fix, nix-shell with a named channel'));
+ check('the only step allowed to fail is the graphics probe, which says so in its name and is not read as a pass anywhere; it opens no port and uploads nothing', (code.match(/continue-on-error: true/g) || []).length === 1 && /name: "Probe, not a check:[^\n]*\n\s+continue-on-error: true/.test(code) && !/Xvfb[^\n]*(-listen|tcp)/.test(code) && /Xvfb :99 -screen 0 1280x720x24 >\/dev\/null/.test(code));
+-check('the helper script only makes empty folders for a path steam-run\'s own sandbox says it cannot find, at most eight times, and runs nothing but the three README lines (flake, nix-shell, the probe)', /grep 'find source path'/.test(code) && /mkdir -p "\$p"/.test(code) && /no missing folder named in the output/.test(code) && /mkdir -p "\$p"/.test(code) && /while \[ "\$n" -lt 8 \]/.test(code) && (code.match(/tries nix/g) || []).length === 3 && !/curl|wget|rm -rf|chmod|sudo/.test(code.slice(code.indexOf('nixrun.sh" <<'), code.indexOf('NIXRUN', code.indexOf('nixrun.sh" <<') + 20) + 6)));
++check('a match is reached by keyboard on Ubuntu and under steam-run-free in the NixOS container, with the one script, and either failing fails the job', (code.match(/reach-match\.sh|sh \/reach\.sh/g) || []).length >= 3 && step('A match is reached with the keyboard, on Ubuntu').includes('exit "${rc}"') && step('A match is reached with the keyboard, under steam-run-free').includes('exit "${rc}"'));
++check('the helper script only makes empty folders for a path steam-run\'s own sandbox says it cannot find, at most eight times, and runs nothing but the two README lines, the keyboard match and the probe', /grep 'find source path'/.test(code) && /mkdir -p "\$p"/.test(code) && /no missing folder named in the output/.test(code) && /mkdir -p "\$p"/.test(code) && /while \[ "\$n" -lt 8 \]/.test(code) && (code.match(/tries nix/g) || []).length === 4 && !/curl|wget|rm -rf|chmod|sudo/.test(code.slice(code.indexOf('nixrun.sh" <<'), code.indexOf('NIXRUN', code.indexOf('nixrun.sh" <<') + 20) + 6)));
+ check('every action is pinned to a full commit, the token is read-only, and the summary says what is NOT proved (graphics, sound, Wayland, GPU driver path, the tester\'s settings) and the minutes used', [...code.matchAll(/uses:\s*(\S+)/g)].every((m) => m[1].startsWith('./') || /@[0-9a-f]{40}$/.test(m[1])) && /permissions:\s*\n\s+contents: read/.test(code) && /Not proved here/.test(code) && /minutes this job used/.test(code));
+ console.log(failed ? `linux start check self-test FAILED: ${failed} of ${ran}` : `linux start check self-test ok: ${ran} checks`);
+ process.exit(failed ? 1 : 0);
+diff --git a/tools/first-run/reach-match.sh b/tools/first-run/reach-match.sh
+new file mode 100755
+index 000000000..35bbd6fc7
+--- /dev/null
++++ b/tools/first-run/reach-match.sh
+@@ -0,0 +1,77 @@
++#!/bin/sh
++# Starts a built game program on a runner and takes it to a match with ordinary key presses, as a person would (Tools, 2026-12-21). It says each step, then whether a match was reached: the proof is the
++# file the game's own "Report this" key (F9) saves. Hosted runners only: it types on the screen it is given. No picture is kept; the frames are deleted before it ends. Not a flash reading.
++#   sh reach-match.sh <work folder> <program> [its arguments...]
++# Linux: needs xdotool, and either a DISPLAY or Xvfb (with openbox) to make one. macOS: keys go through osascript, which the runner may refuse; the script then says so and fails.
++set -u
++work=${1:?usage: reach-match.sh <work folder> <program> [arguments]}; shift
++[ "${GITHUB_ACTIONS:-}" = "true" ] || [ "${ORB_REACH_ON_RUNNER:-}" = "1" ] || { echo "reach-match: hosted runners only"; exit 2; }
++os=$(uname -s)
++LIMIT=${ORB_REACH_LIMIT:-900}   # seconds any one wait may take
++mkdir -p "$work/frames" || exit 2
++log="$work/game.log"
++helpers=""
++started=$(date +%s)
++count() { find "$work/frames" -name 'f*.png' | wc -l | tr -d ' '; }
++sum() { if command -v sha1sum >/dev/null 2>&1; then sha1sum "$1"; else shasum "$1"; fi | cut -c1-40; }
++# the newest complete picture (the very newest may be half written)
++newest() { p=$(find "$work/frames" -name 'f*.png' | sort | tail -n 2 | head -n 1); [ -n "$p" ] && sum "$p"; }
++step() { echo "    step: $1 (frame $(count), second $(( $(date +%s) - started )))"; }
++finish() {   # finish <exit> <line>
++  kill "$game" 2>/dev/null; [ -z "$helpers" ] || kill $helpers 2>/dev/null
++  echo "$2"
++  if [ "$1" != "0" ]; then echo "    the program's own last lines:"; tail -n 20 "$log" 2>/dev/null | sed 's/^/    | /'; fi
++  rm -rf "${work:?}/frames"
++  exit "$1"
++}
++alive() { kill -0 "$game" 2>/dev/null || finish 1 "NOT REACHED: the program closed ($1)"; }
++wait_frames() { upto=$(( $(count) + $1 )); from=$(date +%s); while [ "$(count)" -lt "$upto" ]; do alive "while drawing"; [ $(( $(date +%s) - from )) -lt "$LIMIT" ] || finish 1 "NOT REACHED: the program stopped drawing"; sleep 1; done; }
++# until the picture has not changed for $1 looks in a row, or the look limit: a screen that animates never holds, which is said and carried past
++settle() {
++  same=0; last=""; looks=0
++  while [ "$same" -lt "$1" ] && [ "$looks" -lt 40 ]; do
++    alive "while a screen settled"; sleep 1; looks=$(( looks + 1 ))
++    now=$(newest)
++    if [ -n "$now" ] && [ "$now" = "$last" ]; then same=$(( same + 1 )); else same=0; fi
++    last=$now
++  done
++}
++# how many different pictures among the last 12 complete ones
++moving() { find "$work/frames" -name 'f*.png' | sort | tail -n 13 | head -n 12 | while IFS= read -r f; do sum "$f"; done | sort -u | wc -l | tr -d ' '; }
++press() {   # press <name>: Return, Up, Escape, F9, j, k, l
++  if [ "$os" = "Darwin" ]; then
++    case "$1" in Return) c=36 ;; Up) c=126 ;; Escape) c=53 ;; F9) c=101 ;; j) c=38 ;; k) c=40 ;; l) c=37 ;; *) finish 1 "no Mac key code for $1" ;; esac
++    said=$(osascript -e "tell application \"System Events\"" -e "set frontmost of (first process whose unix id is $game) to true" -e "key code $c" -e "end tell" 2>&1) || finish 1 "NOT REACHED: macOS refused the scripted key $1: $said"
++  else
++    xdotool key --clearmodifiers "$1" || finish 1 "NOT REACHED: xdotool could not press $1"
++  fi
++  step "$1 pressed"
++}
++
++if [ "$os" != "Darwin" ] && [ -z "${DISPLAY:-}" ]; then
++  export DISPLAY=:98
++  Xvfb :98 -screen 0 1280x720x24 > "$work/screen.log" 2>&1 &
++  helpers="$!"
++  sleep 3
++  if command -v openbox >/dev/null 2>&1; then openbox > "$work/keeper.log" 2>&1 & helpers="$helpers $!"; sleep 2; fi
++fi
++XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" "$@" --write-movie "$work/frames/f.png" --fixed-fps 60 > "$log" 2>&1 &
++game=$!
++wait_frames 60
++grep -i -m 2 'OpenGL API\|Metal\|Vulkan' "$log" | sed 's/^/    /'
++settle 4; step "the first screen"
++press Return; wait_frames 10; settle 3     # Against the computer: the setup screen with the flashing warning
++press Up; wait_frames 5; settle 2
++press Up; wait_frames 5; settle 2
++press Return; wait_frames 10; settle 3     # I understand, start
++press Escape                               # close the card
++wait_frames 120
++n=$(moving); step "after the card: $n different pictures among the last 12"
++for k in j k l j; do press "$k"; wait_frames 30; done
++press F9
++wait_frames 120
++# a Mac keeps the game's files under the person's Library, not under XDG
++if [ "$os" = "Darwin" ]; then found=$(find "$HOME/Library/Application Support" -name 'solo-*.json' 2>/dev/null | head -n 1); else found=$(find "$work/data" -name 'solo-*.json' 2>/dev/null | head -n 1); fi
++[ -n "$found" ] || finish 1 "NOT REACHED: no saved match file after F9 ($n different pictures among the last 12 before it)"
++ticks=$(grep -o '"ticks\{0,1\}": *[0-9]*' "$found" | head -n 1 | grep -o '[0-9]*$')
++finish 0 "MATCH REACHED: the game saved $(basename "$found"), $(wc -c < "$found" | tr -d ' ') bytes${ticks:+, ticks $ticks}; frames drawn $(count), second $(( $(date +%s) - started ))"
