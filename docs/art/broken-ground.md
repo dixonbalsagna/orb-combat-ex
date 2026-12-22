@@ -99,6 +99,27 @@ Each sheet tests four plain stand-ins in the fighters' colours against every lar
 - **All four colours pass on every kind.** Plum and olive often pass on one of their two colours only, so those trims must stay large.
 - **Skin and pale hair often do not pass.** A head or bare arm is carried by the dark outline, not by colour, so **the outline must never be thinned away.** The weakest: deep skin on volcanic ground, pale hair on snow, olive skin on sand.
 
+## From the fight's own camera
+
+The sheets above look down at the ground. The fight looks almost level along it, with everything in front of the fighters' line pressed down ([camera page](../camera/broken-ground.md)). Two sheets draw that view, at Game Design's sizes: [as the game treats the near ground today](../../art/concepts/broken-ground/fightview-today.png) and [with the fix](../../art/concepts/broken-ground/fightview-fix.png) (`node fightview.mjs <out-dir>`). They model the camera's rules in a script; nothing here was drawn by the game.
+
+| Picture | Today | With the fix |
+| :--- | :--- | :--- |
+| Rock crater, 10.2 by 4.3 | The far wall's beds and the rust seam read. The pressed near ground fills the lower half with blocks of colour, and you can't see where the hole starts | **Reads at once** as a deep hole in layered rock |
+| Both rock craters, zoomed out | The older one is hard to find | Both read; the older is small |
+| Soil crater, 14.6 by 3.2 | **Does not read.** Flat stripes under a brown ridge, no hole | Better: a torn bank with fallen soil. Still the weaker of the two |
+| Rock trench | Which way he went can be guessed from the steep end and the heap; the near ground drowns it | The long cut, the scoop and the heap are clear. The leaning slabs stay weak |
+
+**The fix, for Rendering:**
+1. Where the ground on the fighters' line is below its old level, paint everything under the line there as a **cut face**: each bed level at its true height, in three darkening steps going down, with a lit edge 2 to 3 px wide along the line. Ground that isn't broken keeps its own surface.
+2. Shade the far wall **by the way each facet turns** (lit, plain, shade), with facets alternating in and out, and a few upright joints. Without it the level view is a stack of straight stripes.
+3. **Soil:** a short steep scarp under the turf lip (1.5 body heights), then a fan of fallen soil, in place of one smooth slope. A shape change, so Game Design's and World's to agree.
+4. Nothing stands in front of the line. Blocks sit on the far ledges and floor.
+
+It changes what the player sees, so it needs the side-by-side look gate and both flash modes. Not tested in motion: the cut face's edges move as holes are dug and as the camera zooms.
+
+**Still wrong, whatever we paint:** at the usual size a full rock crater is as wide as the picture and soil's is wider, so neither has two visible lips. It reads as "we are down in a hole", not "there is a hole". Only the zoom-outs and the high view show the whole shape.
+
 ## For Rendering and VFX
 
 - Tones per layer are on each sheet; where a biome has its own, the formula wins over the hex.
