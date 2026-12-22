@@ -37,6 +37,8 @@ The 21 ran on main 2d8cf615f with Simulation's three patches, before they landed
 
 ## The pictures (the look gate)
 
+**These pictures don't prove the landscape lean change.** Nothing recorded whether the landscape shot was running when they were taken, so they can only be counted for the other half, the camera noticing building hits. The lean has its own look gate, with the camera's state printed in each capture.
+
 Captured in the game on 9c82b0495 with net-launch, before and after this patch, at the same ticks, 200 frames each.
 
 | Scene | What you see | Flash readings |
