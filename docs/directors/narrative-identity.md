@@ -20,7 +20,7 @@ Own who the fighters are: personality that shows up in play, in the director's c
 ## Duties and responsibilities
 - Define each fighter's identity: values, ego, fears, voice, and how those map to director weights (for example how much they care about civilians).
 - Design ego-based abilities, such as the villain feeding on catastrophe and the hero's anguish, as mechanics with Game Design.
-- Write barks, pre-fight and KO lines, and lore that respects original IP rules.
+- Write pre-fight and KO lines and lore that respect original IP rules. In-fight spoken lines belong to the Voice Lines Director (ADR 0017): brief it on each fighter through the EP.
 - Ensure the four-fighter roster contrasts in play style, tone and silhouette.
 - Keep the homage respectful and original: themes, not characters.
 

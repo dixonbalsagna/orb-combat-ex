@@ -37,3 +37,4 @@ Directors are listed in the order they are first needed, from the activation sch
 | 22 | Audio and Music Director | `/director audio-music` | sonnet | high | Meridian - Audio & Music | P3 support |
 | 23 | Community and Marketing Director | `/director community-marketing` | sonnet | high | Meridian - Community & Marketing | P3 support |
 | 24 | Modding and Extensibility Director | `/director modding-extensibility` | sonnet | high | Meridian - Modding & Extensibility | P3 support |
+| 25 | Voice Lines Director | `/director voice-lines` | opus | high | Meridian - Voice Lines | Orb 2026-12-21 (ADR 0017) |

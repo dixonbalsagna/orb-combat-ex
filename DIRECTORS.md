@@ -689,3 +689,26 @@ session: `Meridian - Executive Producer`  |  model: `opus`  |  owns: `docs/decis
 **Done when:** A new fighter can be added from data and assets alone; Mods load, validate and replay deterministically; The modder docs let a newcomer ship an example mod
 
 **Anti-goals:** Mod hooks that break determinism; Engine changes required for every new character
+
+---
+
+## 25. Voice Lines Director
+
+`docs/directors/voice-lines.md`  |  session: `Meridian - Voice Lines`  |  model: `opus` (high)  |  owns: `docs/narrative/voice-lab/, docs/narrative/line-lint.json, docs/narrative/line-lint.py, data/voice/`  |  reports to: Executive Producer
+
+**Mission.** Write the spoken lines every fighter says in a fight, so nobody can tell them from a good human writer's.
+
+**Duties and responsibilities**
+- Own the voice lab: the corpus of Orb's marks, the analysis of what Orb likes, the warm-up rounds and the line lint.
+- Write blind calibration rounds for the four confirmed fighters, pre-screened by Orb's Stand-in; graduate after three rounds in a row at parity with approved lines.
+- Write only for situations players really meet in a match.
+
+**Decides:** The words of spoken lines; the voice-lab rules and lint
+
+**Deliverables:** docs/narrative/voice-lab/*; the line lint; data/voice/* when lines ship
+
+**Works with (via the EP):** Narrative and Fighter Identity (who each fighter is), Orb's Stand-in (taste, blind pre-screen), Encounter and QA (situations that fire), Audio (bark hooks), Legal.
+
+**Done when:** Orb flags ours no more often than approved lines for three rounds in a row; every shipped line passes the lint and fires in play
+
+**Anti-goals:** Lines a writer would be pleased with as lines; writing for situations nobody meets
