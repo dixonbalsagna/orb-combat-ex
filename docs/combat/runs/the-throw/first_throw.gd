@@ -6,24 +6,32 @@ extends SceneTree
 ## --intro: skip, the entrance's end state as the game leaves it (the default); play, the entrance played out as the game does; flat, no entrance and no craters. --off: the rival stands this many bh further from the thrower's own start than the match puts them.
 ## --dish=R,D,K,ramp (needs SimIntro.dishShape, a scratch line: docs/combat/the-throw.md section 9): the entrance craters as dishes R units across the radius and D deep, their rim K of the depth high; ramp 0 takes them off the
 ## list the lip rule reads (leave.rimLift), so they are ground like any other. --energy=E: today's bowl at that energy.
+## --arms=game,try with --try=<script>:<static>=<value> (several with commas): the same throws as the game is and with those statics set, so a cure is judged throw against throw.
+## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh; still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under; rest: how far off the ground they are 90 ticks after it ended.
 ## The trench is read from the planet's store of marks at the planet points the body passed, never at strip x: the ring may turn during a throw (World's finding, the same day).
 
 const BH: float = 75.0
 
 
 var dish: PackedFloat64Array = PackedFloat64Array()
+var tries: Array = []   # [script, name, the value tried, the game's own]
 
 
 func _init() -> void:
 	var tiers: PackedStringArray = _arg("tiers", "1,2,3,4").split(",")
+	for t in _arg("try", "").split(",", false):
+		var kv: PackedStringArray = t.substr(t.rfind(":") + 1).split("=")
+		tries.append([load(t.substr(0, t.rfind(":"))), kv[0], str_to_var(kv[1]), null])
 	for want in _arg("dish", "").split("/"):   # several dishes in one run: a/b/c
 		dish = PackedFloat64Array() if want == "" else PackedFloat64Array(Array(want.split(",")).map(func(v): return float(v)))
 		for p in _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(","):
 			for side in ["on", "back"]:
 				for t in tiers:
-					var o: Dictionary = _one(int(p), side, int(t))
-					o["dish"] = want
-					print("T " + JSON.stringify(o))
+					for arm in _arg("arms", "game").split(","):
+						var o: Dictionary = _one(int(p), side, int(t), arm == "try")
+						o["dish"] = want
+						o["arm"] = arm
+						print("T " + JSON.stringify(o))
 	print("FIRST THROW: done")
 	quit(0)
 
@@ -83,7 +91,12 @@ func _slope(S: SimState, x: float, d: float, bh: float) -> float:
 	return rad_to_deg(atan((WorldTerrain.groundY(S, SimWrap.wrap(x + d * bh * BH)) - WorldTerrain.groundY(S, x)) / (bh * BH)))
 
 
-func _one(planet: int, side: String, tier: int) -> Dictionary:
+func _arm(on: bool) -> void:
+	for t in tries:
+		t[0].set(t[1], type_convert(t[2], typeof(t[3])) if on else t[3])
+
+
+func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictionary:
 	var how: String = _arg("intro", "skip")
 	var su: Dictionary = {"horde": false, "intro": {"play": true} if how == "play" else (false if how == "flat" else "skip"), "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "medium"}
 	var st: Dictionary = WorldStarts.baked(su)
@@ -92,6 +105,11 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 	var S: SimState = SimCore.createSim()
 	_entrance()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	for t in tries:   # read once, when the first match has loaded the data
+		if t[3] == null:
+			t[3] = t[0].get(t[1])
+			assert(t[3] != null, "no static " + t[1])
+	_arm(tried)
 	var dug: Array = []
 	for c in S.craters:
 		dug.append([snappedf(c.r, 1.0), snappedf(c.depth, 0.1), snappedf(c.rim, 0.1)])
@@ -119,7 +137,7 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 	A.y = WorldTerrain.groundY(S, A.x, A.z)
 	D.y = WorldTerrain.groundY(S, D.x, D.z)
 	var r: Dictionary = {"planet": planet, "start": "none" if st.is_empty() else ("two" if st.two else "one"), "side": side, "tier": tier, "gap": snappedf(gap, 0.1), "fam": "", "plan": "", "how": "", "v": 0.0, "len": 0.0, "bounces": 0,
-		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "dug": dug, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "causes": {}}
+		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "dug": dug, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "causes": {}}
 	for _k in range(10):
 		SimCore.step(S, [none, none])
 		S.out.fx.clear(); S.out.feed.clear()
@@ -155,6 +173,7 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 			break
 	if D.state != "launched":
 		r.how = "NOT SENT"
+		_arm(false)
 		SimCore.dispose(S)
 		return r
 	r.slope2 = snappedf(_slope(S, D.x, d, 2.0), 0.1)
@@ -163,6 +182,7 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 	var path: Array = []   # each tick on the ground: [bh slid, planet point, ground]
 	var tx: float = NAN
 	var off: int = 0
+	var was: float = NAN
 	var trace: bool = _arg("trace", "0") == "1"
 	for k in range(900):
 		var v0: float = D.slide
@@ -196,6 +216,14 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 				r["air"] = k
 				r["lands"] = snappedf(D.slide, 1.0)
 			off = 0
+			var h: float = (D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH
+			r.over = maxf(r.over, snappedf(h, 0.01))
+			r.under = maxf(r.under, snappedf(-h, 0.01))
+			r.overT += 1 if h > 0.5 else 0
+			r.underT += 1 if h < -0.5 else 0
+			r.still += 1 if h < -0.5 and D.x == was else 0
+			r.dugIn += 1 if h < -0.25 and D.tumbleT >= 0 else 0
+			was = D.x
 			if S.frame != null:
 				SimField.pointIn(S.frame, D.x)
 				path.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x)])
@@ -211,6 +239,8 @@ func _one(planet: int, side: String, tier: int) -> Dictionary:
 		var a3: Array = _axis(S)
 		_note(r, "turnAfter", ax, a3, S)
 		ax = a3
+	r["rest"] = [String(D.state), snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01)]
+	_arm(false)
 	SimCore.dispose(S)
 	return r
 

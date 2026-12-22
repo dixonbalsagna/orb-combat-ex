@@ -7,6 +7,9 @@ extends SceneTree
 ## Craters are looked up in the planet's store at the planet point the body is on, never by strip x: u is how far they are from the nearest crater's centre, in its radii. `near` is the game's own lip rule (WorldContact._nearRim), by strip x.
 ## arms: game, as it is; try, the same throws from the same places with the --try statics set (script:name=value, several with commas), so a cure is judged throw against throw; the fight before them is always the game's.
 ## 22 December's run was --arms=game,try with the lip rule's extra lift off (K_RIMLIFT 1). Read the logs with late_read.py.
+## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh. still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under.
+## top: the highest they rose over the spot where they left the ground, bounces on landing too (high is over the ground beneath them, and starts at the first slide).
+## --trace=1: one line a tick of the body's path (skid or tumble, speed, height over the ground as drawn, over the ground with no crater, the hole's depth there, the slope of each a step ahead).
 ## sides: on, thrown the way they already face each other; back, the thrower stands on the rival's other side.
 
 const BH: float = 75.0
@@ -177,7 +180,7 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 	for _k in range(10):
 		_step(S)
 		_clear(S)
-	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "dtier": int(D.tier), "wet": 0}
+	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "dtier": int(D.tier), "wet": 0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "top": 0.0}
 	var dir: int = SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT
 	var held: int = 0
 	var top: int = 0
@@ -211,6 +214,8 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 	var tx: float = NAN
 	var ax: Array = _axis(S)
 	var last: Array = [99.0, 0.0, 0.0, false]
+	var from: float = NAN
+	var was: float = NAN
 	for k in range(900):
 		var v0: float = D.slide
 		var rule: bool = WorldContact._nearRim(S, D.x)
@@ -225,8 +230,11 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 				r.how = String(e.kind)
 				r.v = snappedf(v0, 1.0)
 			elif String(e.type) == "left_ground":   # why, how far along, how far from the nearest crater, and whether the lip rule held there
+				from = D.y
 				r.leaves.append({"why": String(e.cause), "at": 0.0 if is_nan(tx) else snappedf(absf(SimWrap.sdx(tx, e.x)) / BH, 0.1), "u": snappedf(last[0], 0.01), "lip": last[3], "rule": rule, "slope": snappedf(rad_to_deg(atan(float(e.slope))), 0.1), "high": 0.0})
 		_clear(S)
+		if _arg("trace", "0") == "1":
+			_tell(S, D, k, tx, d)
 		if D.state != "launched":
 			break
 		if WorldTerrain.seaAt(S, D.x) or WorldWater.surfaceAt(S, D.x) > WorldTerrain.groundY(S, D.x) + 1.0:
@@ -238,6 +246,14 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 			SimField.pointIn(S.frame, D.x)
 			last = _near(S, n0, SimField.ox, SimField.oy, SimField.oz)
 			r.ticks += 1
+			var hs: float = _up(S, D)
+			r.over = maxf(r.over, snappedf(hs, 0.01))
+			r.under = maxf(r.under, snappedf(-hs, 0.01))
+			r.overT += 1 if hs > 0.5 else 0
+			r.underT += 1 if hs < -0.5 else 0
+			r.still += 1 if hs < -0.5 and D.x == was else 0
+			r.dugIn += 1 if hs < -0.25 and D.tumbleT >= 0 else 0
+			was = D.x
 			var rl: bool = WorldContact._nearRim(S, D.x)
 			r.ghost += 1 if rl and not last[3] else 0
 			r.missed += 1 if last[3] and not rl else 0
@@ -249,6 +265,8 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 					r.widest = snappedf(last[1], 0.1)
 		else:
 			var h: float = snappedf(_up(S, D), 0.01)
+			if not is_nan(from):
+				r.top = maxf(r.top, snappedf((D.y - from) / BH, 0.01))
 			r.high = maxf(r.high, h if not is_nan(tx) else 0.0)
 			if not r.leaves.is_empty():
 				r.leaves[-1].high = maxf(r.leaves[-1].high, h)
@@ -260,3 +278,14 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 			r.trench += Vector3(S.store[o + 1] - S.store[o + 4], S.store[o + 2] - S.store[o + 5], S.store[o + 3] - S.store[o + 6]).length() * SimField.R / BH
 	r.trench = snappedf(r.trench, 0.1)
 	return r
+
+
+func _tell(S: SimState, D, k: int, tx: float, d: float) -> void:
+	var g: float = WorldTerrain.groundY(S, D.x, D.z)
+	var x1: float = SimWrap.wrap(D.x + d * SimConst.COL)
+	SimField.pointAt(S, D.x)
+	var h: float = WorldStore.holeAt(S, SimField.ox, SimField.oy, SimField.oz)
+	SimField.pointAt(S, x1)
+	var cut: Array = WorldStore.parts(S, SimField.ox, SimField.oy, SimField.oz)
+	print("   t %3d %-8s %-6s at %5.1f v %5.0f y %6.2f over drawn %5.2f, over bare %5.2f, hole %4.2f, ahead %4.0f bare %4.0f deg, crater %5.2f trench %5.2f, %s" % [k, D.state, "air" if D.slide <= 0.0 else ("tumble" if D.tumbleT >= 0 else "skid"), 0.0 if is_nan(tx) else absf(SimWrap.sdx(tx, D.x)) / BH, D.slide if D.slide > 0.0 else sqrt(D.vx * D.vx + D.vy * D.vy), D.y / BH, (D.y - g) / BH,
+		(D.y - WorldContact.aroundY(S, D.x, D.z)) / BH, h / BH, rad_to_deg(atan((WorldTerrain.groundY(S, x1, D.z) - g) / SimConst.COL)), rad_to_deg(atan((WorldContact.aroundY(S, x1, D.z) - WorldContact.aroundY(S, D.x, D.z)) / SimConst.COL)), cut[0] / BH, cut[1] / BH, WorldContact.lookAt(S, D.x)])

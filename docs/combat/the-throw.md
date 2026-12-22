@@ -241,13 +241,13 @@ Logs: `runs/the-throw/2026-12-22-first-throw-12-planets.txt`, made with `first_t
 | | Throws | Cross a crater | Of those, over 5 bh up | Cross none | Of those, over 5 bh up |
 | :--- | ---: | ---: | ---: | ---: | ---: |
 | After 60 s | 60 | 24 | 11 | 36 | 0 |
-| After 120 s | 54 | 39 | 18 | 15 | 0 |
-| **All** | **114** | **63** | **29** | **51** | **0** |
+| After 120 s | 54 | 39 | 19 | 15 | 0 |
+| **All** | **114** | **63** | **30** | **51** | **0** |
 
-- **Every throw that went high had crossed a crater.** The highest was 99 bh. By tier, 7, 10 and 12 went over 5 bh up at tiers 2, 3 and 4, of 38 each.
+- **Every throw that went high had crossed a crater.** The highest was 99 bh. By tier, 7, 10 and 13 went over 5 bh up at tiers 2, 3 and 4, of 38 each. (Corrected the same evening: the first count had 29. It started at the first slide, so it missed one that bounced up as it landed.)
 - **By place:** a throw went high at 4 of 10 places after 60 s, and at 7 of 9 after 120 s.
 - **As they should (section 8's measure):** 17 of the 63 that crossed a crater, 42 of the 51 that didn't.
-- **Most of it is the lip rule** (`leave.rimLift` 3). The same throws from the same places with it at 1: 8 of 63 over 5 bh up, 13 bh at most, 33 good.
+- **Most of it is the lip rule** (`leave.rimLift` 3). The same throws from the same places with it at 1: 9 of 63 over 5 bh up, 23 bh at most, 33 good.
 - These fights were at tier 1 or 2, so their craters are the small ones. Later in a match they are bigger.
 
 **Two things about the lip rule, for World:**
@@ -265,3 +265,50 @@ Logs: `runs/the-throw/2026-12-22-first-throw-12-planets.txt`, made with `first_t
 4. `python late_read.py <logs> --before <the before logs>`.
 
 Before: `runs/the-throw/2026-12-22-first-throws-before.txt` and `2026-12-22-late-throws-before.txt`.
+
+## 10. World's cure, on and off
+
+**22 December 2026, `proof/throw` a5af24179 in Orb's state.** A player's thrown body now plows through a crater's side (`plow` in `data/biomes/trench.json`; [trench.md](../world/trench.md)). Every throw was made twice from the same tick, with the cure and without it (`--arms=game,try --try=res://sim/world/contact.gd:PLOW=false`).
+
+**First throws, 96, the entrance as the game leaves it:**
+
+| | Good | Over 5 bh up | No trench |
+| :--- | ---: | ---: | ---: |
+| Cure off | 12 | 82 | 77 |
+| **Cure on** | **92** | **0** (3.6 at most) | **0** |
+
+- By tier, 23, 24, 23 and 22 of 24 are good. The middle slide is 17, 27, 42 and 60 bh, the middle trench 9, 18, 31 and 49.
+- The four that aren't good: three short trenches (planet 2 toward at tier 1 and the other way at tier 3, planet 6 the other way at tier 4) and planet 12 the other way at tier 4, a 52 bh trench and then a wall of ground at 1,347 u/s.
+- Off is 12 here and 16 in section 8, because planets 3 and 9 have new starts.
+
+**Late in a fight, 108 throws from 18 places:**
+
+| | Throws | Good, off | Good, on | Over 5 bh up, off | Over 5 bh up, on |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| A crater in the way | 65 | 16 | **53** | 40 | **7** |
+| None | 43 | 35 | 35 | 0 | 0 |
+
+- **37 throws got better, none got worse.**
+- With the cure off, every throw on the ten planets whose start didn't change is the same, number for number, as in sections 8 and 9: 80 of 80 first and 90 of 90 late. The whole run was made twice, with the same result.
+
+**The seven that still go over 5 bh up.** The height is over the ground beneath them, so ground that falls away counts:
+
+| Planet, time, way, tier | Up | Over the spot they left | Why |
+| :--- | ---: | ---: | :--- |
+| 1, 120 s, toward, 4 | 21.7 | 25.6 | **Bounces as it lands**, on a hole's steep side dug into a 22° hill with old trenches in it. With the cure off it does the same (23.0) |
+| 1, 120 s, toward, 3 | 10.6 | 13.2 | The same place |
+| 1, 120 s, back, 4 | 9.2 | 5.6 | Off a natural cliff 24 bh on, and a bounce. No crater there. A good throw |
+| 11, 120 s, toward, 4 | 9.5 | 1.5 | A hole too deep for a trench in sand: out and on, not up, as ruled. The ground falls away at 30°. A good throw |
+| 3, 60 s, back, 4 | 6.3 | 1.5 | A natural crest 14 bh on |
+| 9, 120 s, back, 4 | 5.4 | 0.2 | Off a bank into the sea |
+| 9, 120 s, back, 2 | 5.1 | 1.0 | The same bank |
+
+Only planet 1's two are a body thrown up by a crater. They start as a bounce in `_land`, before the plowing starts.
+
+**The other seven with a crater in the way that aren't good:** three stop dead on a wall at 1,762 to 2,244 u/s, against one with the cure off (planets 1, 2 and 3, toward, tier 2: a hole deeper than the table with a steep side, so a crash as ruled), three are downhill or over natural bumps with a short trench, and one goes into the sea.
+
+**Two things to look at on screen, both new with the cure:**
+- **A tumbling body goes under the ground and nothing opens over it.** The line under the ground holds for a tumble as well, but only a skid cuts the trench. The body passes under the crater's loose rim and the rim stays. On planet 1 after 120 s, toward, tier 4, it tumbles more than a quarter of a body under for 43 ticks (0.7 s). It happens in 5 of the 65 late throws that cross a crater, three of them good throws, and in 1 of the 96 first throws (planet 3, back, tier 1, 5 ticks).
+- **The landing's freeze holds the body in the ground.** In 35 of the 48 first throws at tiers 3 and 4, the frozen ticks of the hit show them more than half a body under the ground as drawn, because the trench only opens behind them. Moving, they are under by one body at most in the first throws, and 1.9 late in a fight (planet 3, toward, tier 4, 6 ticks).
+
+Logs: `runs/the-throw/2026-12-22-first-throws-plow.txt` and `2026-12-22-late-throws-plow.txt`. `late_read.py --list` names every throw that isn't good.
