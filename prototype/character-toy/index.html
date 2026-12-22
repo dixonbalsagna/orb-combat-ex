@@ -252,7 +252,7 @@
     <li><b>The route:</b> the five stops are a cold open, a rise, a twist, an escalation and a climax. The fights lie in order round the planet, each stop one district on, and the boss waits on its home ground. A Dojo, a temple or a laboratory is where it is, off that order.</li>
     <li><b>Districts:</b> every place on the map sits in a district, shown by its small shape. Win a fight and your signature leaves its mark there: one that runs along the ground cuts it (a ground vent always does), a level one scorches, one angled up leaves none. On the Moves tab, pick a "Ground" and play your signature to see the mark it leaves there.</li>
     <li><b>Coins:</b> fights pay coins, more for a harder fight. At a place the first "Dismiss all three" is free, then it costs coins; coins also buy a fourth card, or a part back from the shelf. Only 10 coins go on into the next playthrough.</li>
-    <li><b>The rival</b> (named on the map, from the second playthrough): beat it and it comes back with an answer to the track you lean on most. Change your build and its answer misses.</li>
+    <li><b>The rival</b> (named on the map): from the second playthrough, if you use more than half of a track's budget, it starts with an answer to the track you lean on most, and later playthroughs can bring more. Winning or losing to it doesn't change it. Move off that track and that answer misses.</li>
     <li><b>Transformations:</b> from the second playthrough any place can open level 1, once its feat is done. A level brings its look with it. Each level then has a small tree: a Size and a Perk branch, one a Dojo visit.</li>
     <li><b>Fighter:</b> your fighter stands in the middle with a card beside each part: the hair, the outfit, the legs, the face, the body, and the stance and title. Click a card, or the part of the fighter itself, to open it. The hair can be changed at base and at each transformation level. The levels stack: each one changes the level before. Some titles are earned. On this tab the sheet, the run and Unlocks are behind buttons at the top right.</li>
     <li><b>Moves:</b> press a move to see it acted out.</li>
@@ -998,7 +998,7 @@
       "dismiss": [0, 3, 5], "fourth": 6, "buyBack": 2, "buyBackNote": "A shelved part costs buyBack and its own price; a whole shelved grab is one item, at buyBack and its dearest part"
     },
     "rival": {
-      "note": "Game Design's toy-scale guesses. One recurring opponent, a marked fight in a middle column from the second playthrough. It learns one counter from each playthrough in which you beat it, aimed at your heaviest track (the one using most of its budget) if you use more than half of it: every fighter's finishers sit at exactly half untouched, so 'at least half' would spare nobody. A counter bites, adding to its fight number, only while that track is still your heaviest, alone or tied. It keeps three; a fourth replaces the oldest. Your chance against it is never under pMin. It reads build tracks with budgets only, never the beam or a look: the look is the player's own.",
+      "note": "Game Design's toy-scale guesses. One recurring opponent, a marked fight in a middle column from the second playthrough. Nothing about the player is kept for it (Legal's rule). At the start of each playthrough from the second it is dealt its answers fresh: one in the second, two in the third, three from the fourth on, aimed at the tracks of the build carried in at that moment, heaviest first (the ones using most of their budgets), and only tracks used past half: every fighter's finishers sit at exactly half untouched, so 'at least half' would spare nobody. A counter bites, adding to its fight number, only while that track is still your heaviest, alone or tied. It never has more than three, and none is carried into the next playthrough. Your chance against it is never under pMin. It reads build tracks with budgets only, never the beam or a look: the look is the player's own.",
       "name": "The rival", "from": 2, "bite": 2, "keep": 3, "pMin": 0.35, "half": 0.5,
       "counters": {"style":"it reads your leanings and blocks what you press most","grabs":"a grab break","special":"it clears mines and traps, and sidesteps thrown shots","signature":"it dodges your signature's kind","finisherEnergy":"it braces for your energy finisher","finisherMelee":"it braces for your melee finisher"}
     },
@@ -1749,7 +1749,7 @@ const ENGINE = function (CAT, TOY) {
   // --- A run: the fighter, and the campaign's own record of it (kept apart: the level, the shelf, the route and the history are not the fighter's). ---
   const CP = TOY.campaign;
   function newRun(seed) {
-    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], beaten: 0 }, glimpsed: [], feedback: { name: '', notes: [] } };
+    const run = { seed: seed >>> 0, rng: seedOf(seed), draws: 0, playthrough: 1, feat: false, featRule: CP.featRules[0].id, bossWon: false, brinkWon: false, level: 0, dismissals: 0, taken: [], shelf: [], history: [], map: null, unlocked: [], preview: false, coins: 0, looks: [false, false, false], rival: { counters: [], dealt: 1, beaten: 0 }, glimpsed: [], feedback: { name: '', notes: [] } };
     const R = () => draw(run); for (let i = 0; i < 4; i++) R();
     const levels = [];
     const recipe = clean(TOY.presets[one(R, TOY.starters)]);      // one of the toy's own four presets, as designed: every piece and setting in it is common, so nothing is swapped
@@ -1772,7 +1772,8 @@ const ENGINE = function (CAT, TOY) {
     const A = { rng: seedOf((seed ^ 0x51ed270b) >>> 0), draws: 0 }; writeAppearance(fighter, rollAppearance(() => draw(A)));      // the face, outfit and stance come from a small stream of their own, so the run's stream is as it was
     run.wish = wishFor(seed, fighter);
     run.map = newMap(run);
-    return { run, fighter };
+    const S0 = { run, fighter }; dealRival(S0);
+    return S0;
   }
   // Dealing cards: from a list of tracks, some number of cards. Draws from the run's stream. A card is the toy's roll, so one that would newly land on the linted look is drawn again.
   function deal(S, tag, tracks, count, opts) {
@@ -1882,6 +1883,13 @@ const ENGINE = function (CAT, TOY) {
   const shelfPrice = (e) => PURSE.buyBack + (e.kind === 'tech' ? byId(T.special.tech, e.id).price : e.kind === 'base' ? byId(T.special.bases, e.id).price : e.kind === 'part' ? byId(byId(T.grabs.slots, e.slot).parts, e.id).price : Math.max(...T.grabs.slots.map((s) => byId(s.parts, e.grab[s.id]).price)));      // a whole grab is one item: its dearest part
   const coinsFor = (nd, won, odds, brink) => (!won ? (nd.type === 'boss' ? PURSE.boss.lost : PURSE.lost) : (nd.type === 'boss' ? PURSE.boss.won : nd.rival ? PURSE.rival : PURSE.win.find((b) => odds >= b.min).coins) + (brink ? PURSE.brink : 0));
   // --- The rival (Game Design): it answers the track the player leans on most, and misses when the build has moved on. ---
+  // Legal's rule: nothing about the player is kept for the rival. Each playthrough it is dealt its answers fresh, as many as the playthrough's number allows,
+  // aimed at the build carried in at that moment, heaviest track first. It reads the fighter and the playthrough's number, and nothing else.
+  function dealRival(S) {
+    const n = S.run.playthrough >= RIV.from ? Math.min(RIV.keep, S.run.playthrough - RIV.from + 1) : 0;
+    const used = BUILD.map((tid, i) => ({ tid, i, use: costOf(S.fighter, tid) / budgetOf(tid) })).filter((x) => x.use > RIV.half).sort((a, b) => b.use - a.use || a.i - b.i);
+    S.run.rival.counters = used.slice(0, n).map((x) => x.tid); S.run.rival.dealt = S.run.playthrough;
+  }
   function rivalWords(S) {
     const run = S.run, hv = heaviest(S.fighter);
     // an answer bites while its track is still the heaviest (a track tied for heaviest counts), and only past half of its budget: every fighter's finishers sit at exactly half untouched
@@ -1889,7 +1897,7 @@ const ENGINE = function (CAT, TOY) {
     const live = counters.filter((c) => c.live).length, groups = [];
     for (const c of counters) { const g = groups.find((x) => x.track === c.track); if (g) g.n++; else groups.push({ track: c.track, name: c.name, text: c.text, live: c.live, n: 1 }); }
     const bit = groups.filter((g) => g.live).map((g) => low(g.name)), said = bit.length > 1 ? bit.slice(0, -1).join(', ') + ' and ' + bit[bit.length - 1] : bit[0];
-    const text = run.playthrough < RIV.from ? `${RIV.name} turns up from playthrough ${RIV.from}` : !counters.length ? `${RIV.name} has learned nothing about you yet. Beat it, and it comes back with an answer to the track you lean on most, if you use more than half of that track's budget` : `${RIV.name} has learned ${counters.length} answer${counters.length === 1 ? '' : 's'}. ` + (live ? `${live} bite${live === 1 ? 's' : ''} now, because ${said} ${bit.length === 1 ? 'is still your heaviest track' : 'are still your heaviest tracks'}` : hv.use > RIV.half ? `None bites now: ${low(T[hv.track].name)} is your heaviest track, and it has no answer to that` : 'None bites now: you lean on no track past half of its budget');
+    const text = run.playthrough < RIV.from ? `${RIV.name} turns up from playthrough ${RIV.from}` : !counters.length ? `${RIV.name} brings no answers this playthrough. It gets them fresh at the start of each one, for the tracks you lean on most, if you use more than half of a track's budget` : `${RIV.name} starts this playthrough with ${counters.length} answer${counters.length === 1 ? '' : 's'}. ` + (live ? `${live} bite${live === 1 ? 's' : ''} now, because ${said} ${bit.length === 1 ? 'is your heaviest track' : 'are level as your heaviest tracks'}` : hv.use > RIV.half ? `None bites now: ${low(T[hv.track].name)} is your heaviest track, and it has no answer to that` : 'None bites now: you lean on no track past half of its budget');
     return { on: run.playthrough >= RIV.from, text, counters, groups, live, said, beaten: run.rival.beaten, heaviest: hv.track };
   }
   const placeName = (tag) => (known(TOY.venues, tag) ? byId(TOY.venues, tag).name : tag === 'boss' ? CP.boss : 'A fight');
@@ -2054,7 +2062,7 @@ const ENGINE = function (CAT, TOY) {
     const k = kindOf(nd), ch = f && nd.col > run.map.col ? chanceAt({ run, fighter: f }, id, ending) : null;      // only for a fight in a column still ahead
     const odds = ch ? `. Your chance now: ${ch.odds} in 100` + (k && (ENDTRACK[k.soft] || ENDTRACK[k.hard]) ? `, ending with ${endSay(ch.ending)}` : '') : '';
     if (nd.type === 'boss') return `${nd.name}: win it for a choice of three cards from any track, and the feat. Then the next playthrough starts` + (k ? `. This time it is ${low(kindWords(k, true))}` : '') + odds;
-    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It has learned: ' + rw.groups.map(answerWords).join('; ') : 'It has learned nothing yet'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards` + odds; }
+    if (nd.rival) { const rw = f ? rivalWords({ run, fighter: f }) : { groups: [] }; return `${nd.name}: the one who keeps coming back. ${rw.groups.length ? 'It brings: ' + rw.groups.map(answerWords).join('; ') : 'It brings no answers this playthrough'}. Win for ${PURSE.rival} coins (${PURSE.brink} more from the brink) and a choice of two cards` + odds; }
     if (nd.type === 'fight') return `${nd.name}: a fight. Win it for coins (more for a harder fight) and a choice of two cards for your ${low(T[nd.reward].name)}` + (k ? `. It is against ${low(kindWords(k))}` : '') + odds;
     const v = byId(TOY.venues, nd.type); return `${v.name} (${v.place}): three cards from ${trackNames(v.tracks.filter((x) => (x !== 'formLooks' || run.looks.some((on, i) => on && i < run.level)) && x !== 'size'))}` + (v.tracks.includes('formLevel') && run.level > 0 ? ', one of them a branch of a transformation level\'s tree while any is left' : '') + (v.wildcard ? ', and a wildcard' : '') + (canUnlock(run) ? '. It will offer the next transformation level' : '');
   }
@@ -2089,13 +2097,10 @@ const ENGINE = function (CAT, TOY) {
     const won = step.result === 'won', spend = {}; BUILD.forEach((tid) => { spend[tid] = costOf(S.fighter, tid); });
     const rs = m.steps.find((x) => x.rival) || null;
     const entry = { playthrough: run.playthrough, steps: m.steps, boss: won ? 'won' : 'lost', level: run.level, got: wishHeld(S), feat: run.feat, spend, fighter: copy(S.fighter), coins: m.steps.reduce((a, x) => a + (x.coins || 0), 0), rival: rs ? rs.result : null, learned: null };
-    if (rs && rs.result === 'won') {   // it learns only from a playthrough in which it was beaten, and only a track the player uses at least half of
-      run.rival.beaten++; const hv = heaviest(S.fighter);
-      if (hv.use > RIV.half) { run.rival.counters.push(hv.track); while (run.rival.counters.length > RIV.keep) run.rival.counters.shift(); entry.learned = hv.track; }
-    }
+    if (rs && rs.result === 'won') run.rival.beaten++;      // the player's own count, for the title; the rival takes nothing from it. 'learned' stays null: the key is kept only so earlier files read
     entry.left = Math.max(0, run.coins - PURSE.carry); run.coins = Math.min(run.coins, PURSE.carry);      // at most this many coins go on into the next playthrough
     run.history.push(entry); earn(S);
-    run.playthrough = Math.min(CP.maxPlaythrough, run.playthrough + 1); run.map = newMap(run);
+    run.playthrough = Math.min(CP.maxPlaythrough, run.playthrough + 1); run.map = newMap(run); dealRival(S);
     return entry;
   }
   // Automatic play, by a stated rule: go after one build picked for the seed, asking for it at places; go where there is most room to grow; take the next transformation level when it is
@@ -2327,7 +2332,9 @@ const ENGINE = function (CAT, TOY) {
       run.glimpsed = [...new Set((Array.isArray(t.glimpsed) ? t.glimpsed : []).filter((x) => typeof x === 'string' && Object.keys(MENUS).some((k) => x.startsWith(k + ':') && known(MENUS[k], x.slice(k.length + 1)))))].slice(0, 60);
       { const wf = wishFor(run.seed, null), tw = (t.wish && typeof t.wish === 'object') ? t.wish : {}; run.wish = {}; for (const tid of WISH) run.wish[tid] = known(wishList(tid), tw[tid]) ? tw[tid] : wf[tid]; }      // the wanted build: ids from the toy's own lists, or drawn again for the seed
       const rv = (t.rival && typeof t.rival === 'object') ? t.rival : {};
-      run.rival = { counters: (Array.isArray(rv.counters) ? rv.counters : []).filter((x) => BUILD.includes(x)).slice(-RIV.keep), beaten: whole(rv.beaten) && rv.beaten >= 0 ? Math.min(rv.beaten, 9999) : 0 };
+      { const had = Array.isArray(rv.counters) ? rv.counters : [], fresh = rv.dealt === run.playthrough, most = run.playthrough >= RIV.from ? Math.min(RIV.keep, run.playthrough - RIV.from + 1) : 0;      // answers are kept only if they were dealt for this very playthrough; an earlier toy's are dropped (Legal's rule)
+        run.rival = { counters: fresh ? [...new Set(had.filter((x) => BUILD.includes(x)))].slice(0, most) : [], dealt: whole(rv.dealt) && rv.dealt >= 0 ? Math.min(rv.dealt, CP.maxPlaythrough) : 0, beaten: whole(rv.beaten) && rv.beaten >= 0 ? Math.min(rv.beaten, 9999) : 0 };
+        if (!fresh && had.length) notes.push('The rival\'s answers in this file came from an earlier rule and were dropped. It gets fresh ones when the next playthrough starts'); }
       run.feedback = { name: '', notes: [] };      // notes and a nickname in a file are a note to the toy's maker, not part of a fighter: a loaded file's are never read back in
       if (Array.isArray(t.taken)) run.taken = t.taken.filter((x) => x && typeof x === 'object' && typeof x.venue === 'string' && typeof x.title === 'string').map((x) => ({ venue: x.venue.slice(0, 24), title: x.title.slice(0, 120) }));
       settle(run); run.looks = [0, 1, 2].map((i) => i < run.level);      // a look belongs to a level that is reached, and every reached level has its look
@@ -2361,7 +2368,7 @@ const ENGINE = function (CAT, TOY) {
   return { TOY, CAT, T, BUILD, FRAMED, WISH, ask, askable, askedAt, wishOf, wishHeld, paceWords, holds, byId, copy, newRun, offer, deal, take, canTake, dismiss, sheet, endingWords, recipeAt, beamOf, deriveBeam, beamWords, canUnlock, whyLocked,
     costOf, budgetOf, overOf, spendOf, fits, roomOptions, makeRoom, putBack, shelfWords, exportState, importState, validateBuild, styleString, clean, draw, recipeOf, levelsOf, settle, openLevels,
     hairOf, hairAt, tryHair, setHair, lint, trio, sizeTable, levelWords, hairLevelWords, placeName, isOpen, lockOf, lockedWhy, earn, unlockList, optionName, feedbackFile, feedbackText, feedbackLimits: FB, bossesWon, reroll, shutAt, openAt, treeOf, choosePerk, offerAgain, appearanceOf, setAppearance, rerollAppearance, appearanceWords, fullName, fitAppearance, tintOpen, tierOpen, pieceOpen, drawnHair, styleBlows, gameRows, gameTally, gameOf, gameMarks, perkWords, heaviest, rivalWords, dismissPrice, walkAway, fourth, fourthPrice, shelfPrice, atPlace, mendBuild,
-    newMap, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, ringOf, ringWords, hereWords, nextWords, onRing, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
+    newMap, dealRival, nodeOf, reachable, nodeWords, strengthOf, enter, finish, kindOf, kindWords, kindSwing, chanceAt, tellFight, taleWords, districtOf, districtByName, depthOf, ringOf, ringWords, hereWords, nextWords, onRing, markWords, groundWords, marksSeen, marksWords, scoreCard, autoStep, autoPlaythrough, linked, syncFeat, featMet, featWords };
 };
 </script>
 
@@ -3332,7 +3339,7 @@ function enterNode(id) {
 }
 function closeNode(took, n0) {        // leave the node of the route; after the boss, say how the playthrough ended
   if (!pending) return false; pending = null; if (n0 === undefined) n0 = S.run.unlocked.length; const e = E.finish(S, took);
-  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + (e.learned ? ` The rival was beaten, and comes back with an answer to your ${low1(E.T[e.learned].name)}.` : '') + (e.left ? ` ${e.left} coin${e.left === 1 ? '' : 's'} could not be carried over: ${TOY.campaign.purse.carry} at most.` : '') + (E.nextWords(S.run) ? ' ' + E.nextWords(S.run) + '.' : '') + ` Playthrough ${S.run.playthrough} begins.` + earnedSince(n0)); }
+  if (e) { viewLevel = Math.min(viewLevel, S.run.level); toast(`Playthrough ${e.playthrough} is over: the boss was ${e.boss === 'won' ? 'beaten' : 'not beaten'}.` + (e.boss === 'won' && !S.run.feat ? ' The feat still needs a fight won from the brink.' : '') + '' + (e.left ? ` ${e.left} coin${e.left === 1 ? '' : 's'} could not be carried over: ${TOY.campaign.purse.carry} at most.` : '') + (E.nextWords(S.run) ? ' ' + E.nextWords(S.run) + '.' : '') + ` Playthrough ${S.run.playthrough} begins.` + (S.run.rival.counters.length ? ` The rival starts it with an answer to your ${S.run.rival.counters.map((tid) => low1(E.T[tid].name)).join(' and to your ')}.` : '') + earnedSince(n0)); }
   return !!e;
 }
 function autoRun(kind) {
@@ -3482,8 +3489,8 @@ $('bFbCopy').onclick = () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(out.value).then(done, byHand); else { let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } (ok ? done : byHand)(); }
 };
 const gateMoved = () => { E.settle(S.run); viewLevel = Math.min(viewLevel, S.run.level); closeOffer(); render(); };      // an open offer was dealt for the old gate, so it closes
-$('bPtDown').onclick = () => { if (S.run.playthrough > 1 && !busy()) { snapshot(); S.run.playthrough--; S.run.map = E.newMap(S.run); gateMoved(); } };
-$('bPtUp').onclick = () => { if (S.run.playthrough < TOY.campaign.maxPlaythrough && !busy()) { snapshot(); S.run.playthrough++; S.run.map = E.newMap(S.run); gateMoved(); } };
+$('bPtDown').onclick = () => { if (S.run.playthrough > 1 && !busy()) { snapshot(); S.run.playthrough--; S.run.map = E.newMap(S.run); E.dealRival(S); gateMoved(); } };
+$('bPtUp').onclick = () => { if (S.run.playthrough < TOY.campaign.maxPlaythrough && !busy()) { snapshot(); S.run.playthrough++; S.run.map = E.newMap(S.run); E.dealRival(S); gateMoved(); } };
 $('feat').onchange = () => { if (busy()) { $('feat').checked = S.run.feat; return; } snapshot(); S.run.feat = $('feat').checked; if (!S.run.feat) { S.run.bossWon = false; S.run.brinkWon = false; } gateMoved(); };      // unticked by hand, it has to be earned again
 for (const r of TOY.campaign.featRules) $('featRule').append(h('option', { value: r.id }, r.name));
 $('featRule').onchange = () => { if (busy()) { $('featRule').value = S.run.featRule; return; } snapshot(); S.run.featRule = $('featRule').value; E.syncFeat(S.run); gateMoved(); };
@@ -4294,7 +4301,7 @@ function startersSheet(from, count, cols) {
 }
 // Hooks for stills and checks: the same moves the buttons make.
 window.__toy = { welcome, preview: (on) => { $('preview').checked = !!on; $('preview').onchange(); }, notes: (name, text) => { $('fbName').value = name; $('fbList').textContent = ''; for (const s of [].concat(text)) addNoteBox(s); if (!noteBoxes().length) addNoteBox(''); keepNotes(); }, hairLevel: pickLevel, part: openCard, clickPart: jumpTo, ask: askFor, see: (energy) => { seeEnergy = !!energy; renderTabs(); drawLines(); }, drawer: (id) => (id ? openDrawer(id, null) : closeDrawer()), visit, take: takeCard, dismiss: dismissAll, leave, point, newRun, load: loadText, hair: editHair, appearance: editLook, rollLook, sheet: startersSheet, preset: (i, lv, skin, mouth) => { let seed = 1; while (JSON.stringify(E.recipeOf(E.newRun(seed).fighter).layers.map((L) => [L.shape, L.palette])) !== JSON.stringify(TOY.presets[i].layers.map((L) => [L.shape, L.palette]))) seed++; newRun(seed); if (skin) { E.setAppearance(S, 'body', 'skin', skin); if (mouth) E.setAppearance(S, 'face', 'mouth', mouth); } S.run.level = lv; S.run.preview = true; viewLevel = lv; tab = 'fighter'; render(); return seed; }, enter: enterNode, guide: () => { const g = guideNow(); return g ? g.text : ''; }, watch: watchFight, ground: (id) => { groundNow = id; play = null; renderPlay(); }, playMove: (i) => $('playBtns').querySelectorAll('button')[i].click(), endWith: (id) => { ending = id; renderEnding(); renderMap(); }, playTo: (sec) => { for (let i = 0; i < sec * 60; i++) stepPlay(1 / 60); drawArena(0); return play ? play.cap : ''; }, auto: autoRun, fourth: fourthCard, buyBack: backFromShelf, perk: (i, tid) => { const ok = E.choosePerk(cards[i], tid); render(); return ok; },
-  set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
+  set: (o) => { if (o.playthrough) { S.run.playthrough = o.playthrough; S.run.map = E.newMap(S.run); E.dealRival(S); } if (o.feat !== undefined) S.run.feat = !!o.feat; gateMoved(); },
   level: (n) => { viewLevel = n; render(); }, end: (id) => { ending = id; renderEnding(); renderMap(); }, tab: (id) => { tab = id; render(); }, look: (i) => { snap = i; tab = 'fighter'; render(); },
   play: (i) => $('playBtns').children[i].click(), room: (i, j) => $('cards').children[i].querySelectorAll('.room button')[j].click(),
   get state() { return S; }, get cards() { return cards; }, get playing() { return play; }, export: () => E.exportState(S) };
