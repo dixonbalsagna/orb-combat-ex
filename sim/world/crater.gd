@@ -736,7 +736,7 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
 		var rb: float = xb
 		var behind: bool = not is_nan(from)
 		if behind:   # a piece's ends are round, half a width past them: end it that far behind the body, so it opens as the body passes and never under or ahead of it
-			var tail: float = float(WorldGlobe.settleGroove(depth, halfW)[1])   # the half width the record will really have
+			var tail: float = float(WorldGlobe.settleGroove(depth, halfW)[1]) + COL   # the half width the record will really have, and a column: his ground is read between the columns either side of him
 			ra = SimWrap.wrap(xa - float(dir) * tail)
 			rb = SimWrap.wrap(xb - float(dir) * tail)
 			if SimWrap.sdx(from, ra) * float(dir) < 0.0:

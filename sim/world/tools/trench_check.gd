@@ -47,8 +47,12 @@ func _across() -> float:
 
 
 ## One body thrown at flat dry ground, deg below level, followed to its stop. {skid, ticks, end, how, ahead: the most the ground under or ahead of it was lower than before the throw, wide: the widest trench record}.
-func _throw(on_: bool, deg: float, tier: float) -> Dictionary:
+func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary:   # dry: nothing is dug by the slide, the body's way with no trench at all
 	WorldTrench.setOn(on_)
+	var body: Dictionary = WorldTrench.data().body
+	var deep: float = float(body.depthBH)
+	if dry:
+		body["depthBH"] = 0.0
 	var S := _mk(false)
 	S.powerOn = true
 	var by = S.fighters[0]
@@ -56,7 +60,6 @@ func _throw(on_: bool, deg: float, tier: float) -> Dictionary:
 	by.tier = tier
 	by.power = 50.0
 	var x: float = _flat(S)
-	var before: PackedFloat64Array = _line(S, x - 320.0, x + 12000.0, 16.0)
 	var a: float = deg_to_rad(deg)
 	var speed: float = SimPower.speed(by, 1.0) * 0.8
 	f.launchBy = by
@@ -77,7 +80,7 @@ func _throw(on_: bool, deg: float, tier: float) -> Dictionary:
 	f.jLips = 0
 	f.hopped = false
 	f.stateT = 0.0
-	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0}
+	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0, "path": [], "ys": [], "next": []}
 	for _t in range(900):
 		var n0: int = S.storeN
 		S.out.fx.clear()
@@ -87,18 +90,24 @@ func _throw(on_: bool, deg: float, tier: float) -> Dictionary:
 		var sliding: bool = f.state == "launched" and f.slide > 0.0 and f.tumbleT < 0
 		if sliding:
 			r.skid = true
-			for step_ in [0.0, 32.0, 64.0]:
-				var at: float = f.x + step_
-				var i: int = int(floor(SimWrap.sdx(x - 320.0, at) / 16.0))
-				if i >= 0 and i + 1 < before.size():
-					var was_: float = lerpf(before[i], before[i + 1], SimWrap.sdx(x - 320.0, at) / 16.0 - float(i))
-					r.ahead = maxf(r.ahead, was_ - WorldTerrain.groundY(S, SimWrap.wrap(at)))
+			# what the grooves take from the columns his ground is read from: the two round him and the two a column ahead
+			var c0: int = int(floor(SimWrap.wrap(f.x) / SimConst.COL))
+			for c in [c0, c0 + 1, c0 + 2]:
+				SimField.pointAt(S, float(c) * SimConst.COL)
+				var qx: float = SimField.ox
+				var qy: float = SimField.oy
+				var qz: float = SimField.oz
+				r.ahead = maxf(r.ahead, WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz))
+		r.path.append(f.x)
+		r.ys.append(f.y)
+		r.next.append(WorldTerrain.groundY(S, SimWrap.wrap(f.x + SimConst.COL)))
 		for k in range(n0, S.storeN):
 			var o: int = k * WorldStore.STRIDE
 			if int(S.store[o]) == WorldStore.KIND_TRENCH:
 				r.wide = maxf(r.wide, S.store[o + 8])
 		if f.state != "launched":
 			break
+	body["depthBH"] = deep
 	r.end = f.x
 	r.how = f.state
 	SimCore.dispose(S)
@@ -217,8 +226,9 @@ func _init() -> void:
 	var skids: int = 0
 	for tier in [1.0, 2.0, 3.0, 4.0]:
 		for deg in [15.0, 30.0, 45.0, 60.0]:
-			var was: Dictionary = _throw(false, deg, tier)
+			var was: Dictionary = _throw(true, deg, tier, true)
 			var now: Dictionary = _throw(not control, deg, tier)
+			var today: Dictionary = _throw(false, deg, tier)
 			if not now.skid:
 				continue
 			skids += 1
@@ -227,11 +237,14 @@ func _init() -> void:
 			endOff = maxf(endOff, absf(SimWrap.sdx(float(was.end), float(now.end))))
 			kinds = kinds and now.how == was.how
 			thrown = maxf(thrown, now.wide)
-			print("  note: tier %d at %d degrees: %d ticks to %.0f (off: %d to %.0f), trench half width %.0f" % [int(tier), int(deg), now.ticks, now.end, was.ticks, was.end, now.wide])
+			print("  note: tier %d at %d degrees: %d ticks to %.0f (nothing dug: %d to %.0f; today: %d to %.0f), trench half width %.0f" % [int(tier), int(deg), now.ticks, now.end, was.ticks, was.end, today.ticks, today.end, now.wide])
+			for t in range(mini(now.path.size(), today.path.size())):
+				if absf(SimWrap.sdx(float(now.path[t]), float(today.path[t]))) > 0.01:
+					print("        parts from today's way at tick %d: y %.1f, ground a column ahead %.1f (today's: %.1f, %.1f)" % [t, now.ys[t], now.next[t], today.ys[t], today.next[t]])
+					break
 	WorldTrench.setOn(not control)
-	ok(skids >= 8 and ahead < 0.5, "while a body skids the ground under and just ahead of it is as before the throw (%d skids, %.2f lower at most)" % [skids, ahead])
-	# (today's own one-column groove reaches 32 ahead and the body rides into it, so off and on are close, not bit for bit)
-	ok(skids >= 8 and tickOff <= 4 and endOff <= 150.0 and kinds, "a skid's length and end with the switch on are the run's without it (at most %d ticks and %.0f units apart, ends alike: %s)" % [tickOff, endOff, str(kinds)])
+	ok(skids >= 8 and ahead < 0.01, "a skidding body reads no groove: what grooves take from the ground round and ahead of it is %.2f at most (%d skids)" % [ahead, skids])
+	ok(skids >= 8 and tickOff == 0 and endOff < 0.5 and kinds, "a skid with the trench on goes as it would with nothing dug (at most %d ticks and %.1f units apart, ends alike: %s)" % [tickOff, endOff, str(kinds)])
 	ok(skids >= 8 and thrown > 1.5 * SimConst.COL, "thrown bodies dig trenches wider than one column (half width %.0f)" % thrown)
 
 	# fought matches: the skids computer players really make (three seeds, 90 s each)
