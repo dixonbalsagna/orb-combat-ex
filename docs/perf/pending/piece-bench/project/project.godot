@@ -1,0 +1,19 @@
+; The piece bench's own project (../README.md). The game's project ignores this folder because it holds one.
+config_version=5
+
+[application]
+
+config/name="piece-bench"
+run/main_scene="res://bench.tscn"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/vsync/vsync_mode=0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

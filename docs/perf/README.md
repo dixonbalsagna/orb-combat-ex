@@ -11,6 +11,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | [hitch-causes-2026-12-21.md](hitch-causes-2026-12-21.md) | The two hitch causes (re-bake asking at a big crater; a town changing at once) and the camera turn: what remains, in order of cost, and the two unrun patches in `pending/mark-ask/` and `pending/town-spread/` |
 | [pending/all-craters/README.md](pending/all-craters/README.md) | Drawing every crater, not the 16 nearest the camera (QA's CR-4): the ways compared, the one picked and its unrun patch, for Rendering to judge |
 | [pending/turn-ground/README.md](pending/turn-ground/README.md) | The camera turning in a city: an unrun patch for keep-off and the sight line, what little it saves and what would take more |
+| [pending/piece-bench/README.md](pending/piece-bench/README.md) | The broken-ground plan's deciding test (pieces handed over in rings): the numbers that would kill it, and the unrun bench |
 | [partner-strip-scene.md](partner-strip-scene.md) | The smallest honest scene for the partner strip's cost in a network Pile-On (written, not yet run): arms, commands, what it waits for |
 | [audit-2026-10-16.md](audit-2026-10-16.md) | A measured audit of main: frame time in the web build against the tiers, the cost of the parked work, the hot spots, budgets for the planet slice and the run mode |
 | [inset-hitches-aura-2026-10-22.md](inset-hitches-aura-2026-10-22.md) | The inset warm-up measured (no effect on the tick-238 hitch), the tick-131 hitch is the driver, the aura's cost on the old-laptop bound, the repro |
