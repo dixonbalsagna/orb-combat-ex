@@ -639,6 +639,9 @@ static func _chargeTick(S: SimState, A, dt: float) -> void:
 	_chargeRelease(S, A)
 
 
+static var _releasing: bool = false   # _chargeRelease, for one call: the blow being thrown is the charge's, and keeps its level
+
+
 ## The release: the level reached (DirBeamMove.strikeLevel, cut to what the seat can pay), the fight's price for it paid now (stick.json levels,
 ## over the quick's), and the blow thrown: B is a heavy at any level; the stick's quick strike a medium, a level from 1 a heavy (section 5's
 ## table). The level rides with the blow to its contact (T_CL): its worth (charge.worth) and its launch's share. Cue horde_charge "release",
@@ -658,7 +661,9 @@ static func _chargeRelease(S: SimState, A) -> void:
 	SimFx.cue(S, A, "horde_charge", "release", str(l))
 	var was: bool = DirStick.asking
 	DirStick.asking = stick
+	_releasing = true
 	_throw(S, A, 3 if (not stick or l >= 1) else 2, -1, -1, dir if stick else -1)
+	_releasing = false
 	DirStick.asking = was
 	if A.hd.at == 0:
 		_ts(A, T_CL, 0)   # nobody to hit (a swing at the air, or a hold that flies): the level is spent
@@ -1421,6 +1426,8 @@ static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int 
 
 ## The blow at body k: the step in, or the lunge's wind-up then its flight. pf and pl: the ticks of its first and last press (the flurry's); -1, now.
 static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1) -> void:
+	if not _releasing and _tg(A, T_CL) != 0:
+		_ts(A, T_CL, 0)   # a charged blow dropped in its wind-up (a pack blow, the player's own dodge or guard): its level went with it, and this one has none
 	if w == 1:
 		_pressed(A, S.tick if pf < 0 else pf, S.tick if pl < 0 else pl)
 	if targetOn():

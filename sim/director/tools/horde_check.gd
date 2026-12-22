@@ -7348,6 +7348,55 @@ func _t44hold(S: SimState, k: int, how: String, ticks: int, spoilAt: int = -1) -
 	return {"ev": ev, "w0": w0, "w1": M.hd.worth, "ki": kiRel}
 
 
+## B held 30 ticks by seat 0 at body k and let go, the blow stopped 2 ticks after that (pack: by a pack blow on the seat; else by its own guard press, which calls a lunge
+## off), and once that's over a tap of X at the same body. released: the charge was let go; stopped: its blow was dropped; landed: it landed all the same; spent and want: the
+## tap's worth and a light's; level: the charge level the tap's landing says.
+func _t44spoiled(S: SimState, k: int, pack: bool) -> Dictionary:
+	_aim(S, k)
+	S.horde.mark[0] = k
+	var A = S.fighters[0]
+	var M = S.fighters[k]
+	A.power = 100.0
+	var r: Dictionary = {"released": false, "stopped": false, "landed": false, "level": 0, "spent": 0.0, "want": float(SimHorde.data().blow.worth.light)}
+	var w: float = 0.0
+	for t in range(150):
+		A.hp = A.maxhp
+		A.ki = 100.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 1000
+		var i := SimIntent.new()
+		i.sig = t == 0
+		i.sigHeld = t < 30
+		i.light = t == 90
+		var was: int = A.hd.at
+		if t == 32 and pack:
+			S.horde.mark[k] = 0
+			M.hd.phase = 3
+			M.x = SimWrap.wrap(A.x + SimMathx.jsign(A.face) * 0.6 * DirBands.BH)   # in reach, in front
+			M.y = A.y
+			DirHorde._strike(S, M)
+		elif t == 32:
+			i.guard = true
+			i.guardPress = true
+		if t == 90:
+			w = M.hd.worth
+		SimCore.step(S, [i, null, null, null, null])
+		if t == 32:
+			r.stopped = was != 0 and A.hd.at == 0
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "horde_charge" and String(e.text) == "release":
+				r.released = true
+			elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land":
+				if t < 90:
+					r.landed = true
+				else:
+					r.level = int(e.stage)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	r.spent = w - M.hd.worth
+	return r
+
+
 func _t44() -> void:
 	print("-- T44: charged strikes in Pile-On (rulings-2026-12-20 section 5)")
 	var lv: Array = DirStick.cfg().levels
@@ -7398,6 +7447,14 @@ func _t44() -> void:
 	ok(spoiled and not blown and absf(100.0 - float(r.ki)) < 0.01 and absf(float(r.w0) - float(r.w1)) < 0.01,
 		"T44 a pack blow that lands at tick 20 of a 40-tick hold spoils it (horde_charge spoiled %s), nothing is thrown (%s), no ki is spent (%.1f)" % [str(spoiled), str(not blown), 100.0 - float(r.ki)])
 	SimCore.dispose(S)
+	# ... and one that lands in the wind-up after the release spoils the blow, its level with it: the next blow is its own
+	for how in ["a pack blow", "a guard press"]:
+		S = _stage([[2.0 if how == "a pack blow" else 8.0, 0.0, 2]], 1.0, false, {})
+		S.fighters[k].hd.worth = 500.0
+		var tap: Dictionary = _t44spoiled(S, k, how == "a pack blow")
+		ok(bool(tap.released) and bool(tap.stopped) and not bool(tap.landed) and int(tap.level) == 0 and absf(float(tap.spent) - float(tap.want)) < 0.01,
+			"T44 %s in a charged blow's wind-up (let go %s, stopped %s, nothing landed %s), then a tap of X: it spends %.1f (a light's %.1f) and lands as no charge (level %d, 0)" % [how, str(tap.released), str(tap.stopped), str(not tap.landed), float(tap.spent), float(tap.want), int(tap.level)])
+		SimCore.dispose(S)
 	# a heavy break launches at plannerShare by level (juggle on)
 	var ps: Dictionary = SimHorde.data().juggle.plannerShare
 	var shares: Array = []
