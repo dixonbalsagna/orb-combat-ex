@@ -1185,7 +1185,10 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	elif b.mode == SKID:
 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
 	elif K_FUR[1] > 0.0:
-		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
+		var fd: float = depth * K_FUR[1]
+		if WorldTrench.on():   # one column wide, so only so deep: no side of it at 45 degrees either (trench.json maxSide)
+			fd = WorldTrench.furrowDepth(fd, SimConst.COL)
+		WorldCrater.carveSegment(S, xa, f.x, fd, pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
 	f.slideAcc += K_WPS * b.vLost
 	var idx: int = int(floor(f.slideD / WorldSlide.SAMPLE))
 	if idx > int(floor((f.slideD - absf(b.dxStep)) / WorldSlide.SAMPLE)):

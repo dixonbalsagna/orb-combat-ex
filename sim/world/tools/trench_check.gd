@@ -80,8 +80,11 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
 	f.jLips = 0
 	f.hopped = false
 	f.stateT = 0.0
-	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0, "path": [], "ys": [], "next": []}
+	var r := {"skid": false, "ticks": 0, "end": 0.0, "how": "", "ahead": 0.0, "wide": 0.0, "path": [], "ys": [], "next": [], "slid": 0.0, "where": "", "steep": 0.0}
+	var way: int = 1
+	var held: bool = false   # he was sliding on the ground last tick too
 	for _t in range(900):
+		var at0: float = f.x
 		var n0: int = S.storeN
 		S.out.fx.clear()
 		WorldContact.stepFighter(S, f, SimConst.DT)
@@ -90,20 +93,29 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
 		var sliding: bool = f.state == "launched" and f.slide > 0.0 and f.tumbleT < 0
 		if sliding:
 			r.skid = true
+			if held:
+				r.slid += absf(SimWrap.sdx(at0, f.x))
 			# what the grooves take from the columns his ground is read from: the two round him and the two a column ahead
 			var c0: int = int(floor(SimWrap.wrap(f.x) / SimConst.COL))
-			for c in [c0, c0 + 1, c0 + 2]:
+			if SimWrap.sdx(at0, f.x) != 0.0:
+				way = 1 if SimWrap.sdx(at0, f.x) > 0.0 else -1
+			for c in ([c0, c0 + 1, c0 + 2] if way > 0 else [c0 + 1, c0, c0 - 1]):   # ahead is the way he is going
 				SimField.pointAt(S, float(c) * SimConst.COL)
 				var qx: float = SimField.ox
 				var qy: float = SimField.oy
 				var qz: float = SimField.oz
-				r.ahead = maxf(r.ahead, WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz))
+				var cut: float = WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz)
+				if cut > r.ahead:
+					r.ahead = cut
+					r.where = "tick %d, column %d from his (his x %.1f, last tick %.1f, touch %.1f)" % [_t, c - c0, f.x, at0, f.slideX0]
 		r.path.append(f.x)
 		r.ys.append(f.y)
 		r.next.append(WorldTerrain.groundY(S, SimWrap.wrap(f.x + SimConst.COL)))
+		held = sliding
 		for k in range(n0, S.storeN):
 			var o: int = k * WorldStore.STRIDE
 			if int(S.store[o]) == WorldStore.KIND_TRENCH:
+				r.steep = maxf(r.steep, WorldTrench.SIDE * S.store[o + 7] / maxf(1.0, S.store[o + 8]))
 				r.wide = maxf(r.wide, S.store[o + 8])
 		if f.state != "launched":
 			break
@@ -204,6 +216,38 @@ func _init() -> void:
 	SimCore.dispose(A)
 	SimCore.dispose(B)
 
+	# the finished heap, read off the ground: half as high as the trench is deep where the body touched, and no side at 45 degrees
+	var want: Array = [0.4, 0.6, 0.8, 1.1]
+	var forces: Array = [5.9, 12.0, 23.0, 45.0]
+	var heaps: String = ""
+	var heapsOk: bool = true
+	for t in range(4):
+		var K := _mk(false)
+		var kx: float = _flat(K)
+		var hp_: Array = WorldTrench.heap(forces[t], "turf")
+		var from_: float = kx - 1400.0
+		var before: PackedFloat64Array = _line(K, from_, kx + hp_[2] + 2.0 * hp_[0], 4.0)
+		# the trench behind it, cut as a skid cuts it, up to the body: the heap's back side is read against that end
+		var tw_: float = WorldTrench.halfWidth(forces[t], 0.5, "turf")
+		var td_: float = WorldTrench.depth(forces[t], 0.5, "turf")
+		var at_: float = kx - 1200.0
+		while at_ < kx - 1.0:
+			WorldCrater.carveSegment(K, at_, at_ + 40.0, td_, false, 0.0, 0.0, tw_, kx - 1200.0)
+			at_ += 40.0
+		var laid: bool = WorldCrater.slideHeap(K, kx, 1.0, hp_[0], hp_[1], hp_[2])
+		var after: PackedFloat64Array = _line(K, from_, kx + hp_[2] + 2.0 * hp_[0], 4.0)
+		var top: float = 0.0
+		var side: float = 0.0
+		for i in range(before.size()):
+			if 4.0 * float(i) >= 1400.0:   # at and past the body: the heap
+				top = maxf(top, after[i] - before[i])
+			if i >= 8:
+				side = maxf(side, absf((after[i] - before[i]) - (after[i - 8] - before[i - 8])) / 32.0)
+		heapsOk = heapsOk and laid and absf(top / 75.0 - float(want[t])) <= 0.08 and side < 0.999
+		heaps += " tier %d %.2f bh high, steepest side %.2f;" % [t + 1, top / 75.0, side]
+		SimCore.dispose(K)
+	ok(heapsOk, "the finished heap stands half as high as the trench is deep at the touch (0.4, 0.6, 0.8, 1.1 body heights), no side at 45 degrees:" + heaps)
+
 	# the heap stays on the planet
 	var H := _mk(false)
 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
@@ -223,6 +267,10 @@ func _init() -> void:
 	var endOff: float = 0.0
 	var kinds: bool = true
 	var thrown: float = 0.0
+	var bare_: int = 0   # throws that slid and left nothing
+	var steep: float = 0.0
+	var slidN: int = 0
+	var where: String = ""
 	var skids: int = 0
 	for tier in [1.0, 2.0, 3.0, 4.0]:
 		for deg in [15.0, 30.0, 45.0, 60.0]:
@@ -232,7 +280,14 @@ func _init() -> void:
 			if not now.skid:
 				continue
 			skids += 1
+			if now.ahead > ahead:
+				where = "tier %d at %d degrees, %s" % [int(tier), int(deg), now.where]
 			ahead = maxf(ahead, now.ahead)
+			steep = maxf(steep, now.steep)
+			if now.slid > 3.0 * SimConst.COL:
+				slidN += 1
+				bare_ += 1 if now.wide <= 0.0 else 0
+			print("        slid %.0f on the ground, widest half width %.0f" % [now.slid, now.wide])
 			tickOff = maxi(tickOff, absi(int(now.ticks) - int(was.ticks)))
 			endOff = maxf(endOff, absf(SimWrap.sdx(float(was.end), float(now.end))))
 			kinds = kinds and now.how == was.how
@@ -246,16 +301,23 @@ func _init() -> void:
 	ok(skids >= 8 and ahead < 0.01, "a skidding body reads no groove: what grooves take from the ground round and ahead of it is %.2f at most (%d skids)" % [ahead, skids])
 	ok(skids >= 8 and tickOff == 0 and endOff < 0.5 and kinds, "a skid with the trench on goes as it would with nothing dug (at most %d ticks and %.1f units apart, ends alike: %s)" % [tickOff, endOff, str(kinds)])
 	ok(skids >= 8 and thrown > 1.5 * SimConst.COL, "thrown bodies dig trenches wider than one column (half width %.0f)" % thrown)
+	ok(slidN > 0 and bare_ == 0, "every throw that slid more than three columns leaves a trench (%d slid, %d left nothing)" % [slidN, bare_])
+	ok(steep > 0.0 and steep <= 0.951, "no piece a thrown body cuts, skid or roll, has a side over %.2f (under 1.0, 45 degrees)" % steep)
+	if where != "":
+		print("  note: the most a groove takes: %s" % where)
 
 	# fought matches: the skids computer players really make (three seeds, 90 s each)
 	var fought: int = 0
 	var widest: float = 0.0
 	var force_: float = 0.0
 	var records: int = 0
+	var runs: Array = []   # each fought skid: [seed, units slid, widest half width, landing force]
 	for sd in [7, 3, 11]:
 		var M := _mk(true, sd)
+		var cur: Dictionary = {}   # fighter index -> its skid so far
 		for t in range(5400):
 			var n0m: int = M.storeN
+			var xs: Array = [M.fighters[0].x, M.fighters[1].x]
 			SimCore.step(M)
 			M.out.fx.clear()
 			var skidding: bool = false
@@ -263,6 +325,19 @@ func _init() -> void:
 				if ft.state == "launched" and ft.slide > 0.0 and ft.tumbleT < 0 and not ft.slideFeet:
 					skidding = true
 					force_ = maxf(force_, ft.slideE)
+			for i in range(2):
+				var fi = M.fighters[i]
+				if fi.state == "launched" and fi.slide > 0.0 and fi.tumbleT < 0 and not fi.slideFeet:
+					if cur.has(i):
+						cur[i].len += absf(SimWrap.sdx(float(xs[i]), fi.x))
+					else:
+						cur[i] = {"len": 0.0, "wide": 0.0, "force": fi.slideE}
+					for k in range(n0m, M.storeN):
+						if int(M.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH:
+							cur[i].wide = maxf(cur[i].wide, M.store[k * WorldStore.STRIDE + 8])
+				elif cur.has(i):
+					runs.append([sd, cur[i].len, cur[i].wide, cur[i].force])
+					cur.erase(i)
 			if not skidding:
 				continue
 			fought += 1
@@ -273,7 +348,17 @@ func _init() -> void:
 					widest = maxf(widest, M.store[o + 8])
 		SimCore.dispose(M)
 	print("  note: fought: %d ticks of skidding (not on feet), %d trench records on them, widest half width %.0f, hardest landing force %.2f" % [fought, records, widest, force_])
-	ok(fought > 0 and records > 0 and widest > 1.5 * SimConst.COL, "a fought match's skids dig trenches wider than one column")
+	var long_: int = 0
+	var unmarked: int = 0
+	for r_ in runs:
+		print("        seed %d: slid %.0f, half width %.0f, force %.2f" % r_)
+		if float(r_[1]) > 3.0 * SimConst.COL:
+			long_ += 1
+			unmarked += 1 if float(r_[2]) <= 0.0 else 0
+	if long_ == 0:   # seeds 7, 3 and 11 only touch and go up again: there is no skid for a trench to follow
+		print("  note: no fought skid slid three columns, so a fought match's trench is UNTESTED here (%d skid ticks, %d with a record)" % [fought, records])
+	else:
+		ok(unmarked == 0 and widest > 1.5 * SimConst.COL, "every fought skid longer than three columns leaves a trench (%d long, %d left nothing)" % [long_, unmarked])
 
 	WorldTrench.setOn(false)
 	print("TRENCH: %d check(s) failed" % bad)

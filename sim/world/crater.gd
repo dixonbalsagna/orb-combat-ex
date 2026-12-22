@@ -735,19 +735,30 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
 		var ra: float = xa
 		var rb: float = xb
 		var behind: bool = not is_nan(from)
+		var dep: float = depth
+		var hw: float = halfW
+		var nose: bool = false
 		if behind:   # a piece's ends are round, half a width past them: end it that far behind the body, so it opens as the body passes and never under or ahead of it
-			var tail: float = float(WorldGlobe.settleGroove(depth, halfW)[1]) + COL   # the half width the record will really have, and a column: his ground is read between the columns either side of him
+			var full: float = float(WorldGlobe.settleGroove(depth, halfW)[1])   # the half width the record will really have
+			var room: float = SimWrap.sdx(from, xb) * float(dir) - COL   # how far past the touch the ground may open: a column short of him, his ground is read between the columns either side of him
+			var tail: float = full + COL
 			ra = SimWrap.wrap(xa - float(dir) * tail)
 			rb = SimWrap.wrap(xb - float(dir) * tail)
 			if SimWrap.sdx(from, ra) * float(dir) < 0.0:
 				ra = from
+			if room < full and room >= COL:   # not yet far enough for a whole piece: a round one on the touch that reaches no nearer him, as deep for its width. So the opening scoop grows as he leaves it, and a short skid marks
+				nose = true
+				ra = from
+				rb = from
+				hw = room
+				dep = depth * room / full
 			tlive = ("frame" in S) and S.frame != null   # nothing is dug under him on the strip either, when there is no piece yet
-		if not behind or SimWrap.sdx(ra, rb) * float(dir) > 0.0:
+		if not behind or nose or SimWrap.sdx(ra, rb) * float(dir) > 0.0:
 			var ta: Array = _pointOf(S, SimWrap.wrap(ra))
 			var tb: Array = _pointOf(S, SimWrap.wrap(rb))
 			if not ta.is_empty() and not tb.is_empty():
-				var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, halfW) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
-				var made: bool = WorldStore.addTrench(S, ta, tb, depth, halfW, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
+				var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, dep, hw) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
+				var made: bool = WorldStore.addTrench(S, ta, tb, dep, hw, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
 				tlive = tlive or made
 	var base: PackedFloat32Array = S.base
 	var dfm: PackedFloat32Array = S.deform
