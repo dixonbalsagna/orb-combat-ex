@@ -6,6 +6,8 @@
 // The line: gates first; then sessions under their share (limit / sessions with jobs) before sessions over it; then short jobs before normal ones (a normal one waiting 5 minutes counts as short, so
 // short ones cannot keep it out); then who came first. A session over its share still gets a free place when nobody under theirs wants it.
 // Memory: while less committed memory is free than turnstile.json's minFreeCommitGB (Windows), a job waits even though a place is free, unless nothing of ours is running: one always goes.
+// Short of memory the line's order counts too: the next free memory is for the first in line, and each one behind is let go only when there is room for everyone ahead of it as well (memory, not places,
+// was the limit on 2026-12-22, and whoever looked at the right moment got in). One that has not looked at the line for 30 s is passed over, so it holds nobody.
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -17,6 +19,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const CLASSES = ['gate', 'normal', 'short'];
 export const AGE_MS = 5 * 60 * 1000;
 export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
+export const UNSEEN_MS = 30000, SEEN_EVERY_MS = 5000;   // a waiting job writes down that it is still looking; one that has stopped reserves nothing
 const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
 const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
 
@@ -31,6 +34,7 @@ export function floorOf(env = process.env) {
 /** Free committed memory in GB (what Windows can still promise, not free RAM), or null where it cannot be read. Read at most every 5 s and shared through the folder: a read costs about half a second. */
 export function freeCommitGB(dir, env = process.env, now = Date.now()) {
   if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
+  if (env.ORB_FREE_COMMIT_FILE) return Number(readFileSync(env.ORB_FREE_COMMIT_FILE, 'utf8'));   // the self-test: a figure it can change while jobs wait
   if (process.platform !== 'win32') return null;
   const file = join(dir, 'memory.json');
   let last = null;
@@ -43,10 +47,21 @@ export function freeCommitGB(dir, env = process.env, now = Date.now()) {
   try { writeFileSync(file, JSON.stringify({ at: now, gb: kb / 1048576 })); } catch { /* read again next time */ }
   return kb / 1048576;
 }
-/** Is memory too short for one more job? `running`: the running tickets. With none running the answer is no, whatever the memory: the line never stops. Pure. */
-export function memoryShort(running, free, floor, now) {
-  if (!floor || free === null || !running.length) return false;
-  return free - JOB_GB * running.filter((t) => now - t.started < YOUNG_MS).length < floor;
+/** Is memory too short for this job? `running`: the running tickets; `ahead`: how many waiting jobs are before this one in the line, each of which keeps room for itself. With nothing running the first
+ *  in line goes, whatever the memory: the line never stops. Pure. */
+export function memoryShort(running, free, floor, now, ahead = 0) {
+  if (!floor || free === null || (!running.length && !ahead)) return false;
+  return free - JOB_GB * (running.filter((t) => now - t.started < YOUNG_MS).length + ahead) < floor;
+}
+/** How many jobs that are still looking stand before `pid` among those with a place (`admit`, first first). A ticket with no `seen` was written by the turnstile before this one, and counts. Pure. */
+export function aheadOf(tickets, admit, pid, now) {
+  let n = 0;
+  for (const p of admit) {
+    if (p === pid) return n;
+    const t = tickets.find((x) => x.pid === p);
+    if (t && (!t.seen || now - t.seen < UNSEEN_MS)) n++;
+  }
+  return n;
 }
 export const dirOf = (given, env = process.env) => given || env.ORB_TURNSTILE_DIR || join(homedir(), '.orb-turnstile');
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -127,10 +142,11 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
       const got = locked(d, () => {
         const all = readTickets(d), me = all.find((t) => t.pid === pid);
         if (!me) return { gone: true };
+        if (!me.seen || Date.now() - me.seen >= SEEN_EVERY_MS) { me.seen = Date.now(); try { writeTicket(d, me); } catch { /* written next time: not worth running unqueued for */ } }
         const first = readFirst(d), p = plan(all, limit, Date.now(), first);
         if (p.admit.includes(pid)) {
-          const running = all.filter((t) => t.state === 'running'), floor = floorOf(), free = floor && running.length ? freeCommitGB(d) : null;
-          if (memoryShort(running, free, floor, Date.now())) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)` };
+          const running = all.filter((t) => t.state === 'running'), floor = floorOf(), ahead = aheadOf(all, p.admit, pid, Date.now()), free = floor && (running.length || ahead) ? freeCommitGB(d) : null;
+          if (memoryShort(running, free, floor, Date.now(), ahead)) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
           writeTicket(d, { ...me, state: 'running', started: Date.now() });
           return { in: true };
         }
@@ -176,7 +192,7 @@ function main(argv) {
   if (argv[0] === 'status') {
     const d = dirOf(dir), all = readTickets(d), floor = floorOf(), free = floor ? freeCommitGB(d) : null;
     for (const l of statusLines(all, limitOf(), Date.now(), readFirst(d))) console.log(l);
-    if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it' : ''})`);
+    if (free !== null) console.log(`committed memory free: ${free.toFixed(1)} GB (floor ${floor} GB${memoryShort(all.filter((t) => t.state === 'running'), free, floor, Date.now()) ? ': new jobs are waiting for it, and the first in line gets it' : ''})`);
     const crashed = recentCrashes(d);
     if (crashed.length) console.log(['crashes in the past day (newest last; exit 127 may only be a stop from outside):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
     return 0;

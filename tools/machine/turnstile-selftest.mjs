@@ -1,11 +1,11 @@
 // Self-test of the turnstile (tools/machine/turnstile.mjs and its place in tools/godot-run.sh): the order of the line, the share, a dead job's place, and real launcher runs with a stand-in engine, so no
 // Godot is needed. It uses its own folder and limit; the PC's real line is never touched.   node tools/machine/turnstile-selftest.mjs
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, JOB_GB, YOUNG_MS, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+import { AGE_MS, JOB_GB, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, memoryShort, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -38,6 +38,10 @@ check('short of the floor it waits', memoryShort([R(0)], 3.9, 4, YOUNG_MS + 1));
 check('with nothing of ours running one goes, whatever the memory', !memoryShort([], 0.1, 4, now));
 check('a job that has only just started counts as memory already spoken for', memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + 1) && !memoryShort([R(now)], 4 + JOB_GB / 2, 4, now + YOUNG_MS + 1));
 check('a memory that cannot be read, or a floor of 0, holds nothing', !memoryShort([R(0)], null, 4, now) && !memoryShort([R(0)], 1, 0, now));
+check('each one ahead in line keeps room for itself: the second goes only if there is room for two', !memoryShort([R(0)], 5.5, 4, YOUNG_MS + 1, 1) && memoryShort([R(0)], 5.5, 4, YOUNG_MS + 1, 2));
+check('with nothing running, the first in line goes and the second does not jump it', !memoryShort([], 0.1, 4, now, 0) && memoryShort([], 0.1, 4, now, 1));
+const Q = [{ pid: 1, seen: now - UNSEEN_MS - 1 }, { pid: 2, seen: now }, { pid: 3 }, { pid: 4, seen: now }];
+check('one that has stopped looking keeps no room; one written by the older turnstile does', aheadOf(Q, [1, 2, 3, 4], 4, now) === 2 && aheadOf(Q, [1, 2, 3, 4], 1, now) === 0);
 check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
 
 const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
@@ -58,6 +62,49 @@ try {
   cli('first', 'sim');
   check('first --clear takes it away', cli('first', '--clear').status === 0 && readFirst(q) === null);
   check('first with no name is refused', cli('first', '--only').status === 2);
+
+  // ---- short of memory, the next of it goes by the line: real waiting processes, a figure for the free memory that is changed under them
+  {
+    const holders = [], waiters = [];
+    const until = async (f, ms = 30000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(100); return f(); };
+    const scene = (name) => {
+      const d = join(dir, name); spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(d))})`]);
+      const mem = join(dir, `${name}.gb`), free = (gb) => { writeFileSync(`${mem}.tmp`, String(gb)); renameSync(`${mem}.tmp`, mem); };
+      const hold = () => { const h = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'ignore' }); holders.push(h); return h; };
+      const env = { ...process.env, ORB_FREE_COMMIT_GB: '', ORB_FREE_COMMIT_FILE: mem, ORB_TURNSTILE_MIN_FREE_GB: '4', ORB_TURNSTILE_LIMIT: '10' };
+      const queue = async (session, cls) => {
+        const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--class', cls, '--session', session, '--label', session, '--dir', d], { env, stdio: 'ignore' });
+        const me = { h, w, in: false }; waiters.push(w);
+        w.on('exit', (code) => { me.in = code === 0; });
+        await until(() => readTickets(d).some((x) => x.pid === h.pid && x.seen));
+        return me;
+      };
+      free(2.5);
+      writeFileSync(join(d, `${hold().pid}.json`), JSON.stringify(T(holders.at(-1).pid, 'r', 'normal', 0, 'running')));
+      return { d, free, hold, queue };
+    };
+    try {
+      const a = scene('m-named');
+      const short = await a.queue('s-short', 'short'), gate = await a.queue('s-gate', 'gate'), named = await a.queue('s-named', 'normal');
+      writeFileSync(join(a.d, 'first.json'), JSON.stringify({ session: 's-named', only: false, until: Date.now() + 600000 }));
+      a.free(4.5); await until(() => named.in); await wait(2500);
+      check('room for one more: the session named to go first gets it, although it came last', named.in && !gate.in && !short.in, `named ${named.in} gate ${gate.in} short ${short.in}`);
+      a.free(5.5); await until(() => gate.in); await wait(2500);
+      check('room for the next: a gate gets it before a short job that came first', gate.in && !short.in, `gate ${gate.in} short ${short.in}`);
+
+      const b = scene('m-dies');
+      const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
+      head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));
+      b.free(4.5); await until(() => behind.in);
+      check('a job that dies at the head of the line does not hold the one behind it', behind.in && !head.in);
+
+      const c = scene('m-deaf'), deaf = c.hold().pid;
+      writeFileSync(join(c.d, `${deaf}.json`), JSON.stringify({ ...T(deaf, 's-deaf', 'gate', 1), seen: Date.now() - UNSEEN_MS - 1000 }));
+      const next = await c.queue('s-next', 'short');
+      c.free(4.5); await until(() => next.in);
+      check('one at the head that is alive but has stopped looking is passed over, and keeps its ticket', next.in && readTickets(c.d).some((x) => x.pid === deaf && x.state === 'waiting'));
+    } finally { for (const p of [...waiters, ...holders]) p.kill(); await wait(500); }
+  }
 
   if (!bash) console.log('note: no bash found: the launcher was not run');
   else {
