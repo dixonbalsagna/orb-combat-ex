@@ -25,7 +25,7 @@ const add = ({ group, igpu = true, q = 2, round = 1, scene, arm, extra = [] }) =
 const pair = (round) => (round % 2 ? ['main', 'park'] : ['park', 'main']);
 const both = (o) => { for (const arm of pair(o.round || 1)) add({ ...o, arm }); };
 const SCENES = ['flight', 'struggle'];
-// 1. the ask: the built-in Radeon at three levels, RTX High; two rounds
+// 1. the ask: the built-in graphics at three levels, card High; two rounds
 for (const scene of SCENES) both({ group: 'a', q: 2, scene });
 for (const q of [1, 0]) for (const scene of SCENES) both({ group: 'a', q, scene });
 for (const scene of SCENES) both({ group: 'a', igpu: false, scene });

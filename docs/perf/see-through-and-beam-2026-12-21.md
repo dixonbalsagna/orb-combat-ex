@@ -1,6 +1,6 @@
 # See-through, and a stage-6 beam in a city Pile-On (Performance and Platform, 2026-12-21)
 
-Both read in a quiet window overnight on this PC (Ryzen 7 9800X3D, RTX 5070 Ti), 1280x720. Valid runs only: no Godot process seen before, during or after, and the load rule held. Raw files: `runs/790c2477d/see-through/` and `runs/f39a51b23/beam/`.
+Both read in a quiet window overnight on this PC (the development machine), 1280x720. Valid runs only: no Godot process seen before, during or after, and the load rule held. Raw files: `runs/790c2477d/see-through/` and `runs/f39a51b23/beam/`.
 
 ## 1. See-through: no measurable cost
 
@@ -37,7 +37,7 @@ Native, headless (processor time only; the graphics card is not in these numbers
 - **The fire frame costs +3.5 to +5.5 ms over a quiet frame at the median** (about +4 ms of it is the sim, +0.9 draining, +0.7 effects), p95 36 to 62 ms. That is one frame every beam, in the sim, not in the drawing.
 - **Worst frame after a shot** reached 100 to 206 ms in some runs, but the no-beam frames reach 100 to 206 ms as well, so those are not the beam's.
 - **Juggle on against off, same crowd:** sim tick per tick (quiet frames) 1.78 and 2.08 ms against 2.41 and 2.10 (2 seats), 1.65 against 1.70 (1 seat). Quiet frame median: 2 seats +0.8 and +2.6 ms (the +2.6 pair had Godot jobs of others start in its closing minute, so I trust +0.8), 1 seat -0.3. **The juggle's slots cost between nothing and about 1 ms of the frame here, 0 to 0.3 ms of the tick; the runs cannot separate it from noise.** (Encounter's +26 to 29% on the tick is on top of the 1.7 to 2.1 ms tick: about 0.5 ms.)
-- **Not measured:** the beam's graphics cost (the wider beam was +3.8 ms on the stage-6 flight frame on the web Radeon in December, `beam-width-2026-12-01.md`), a bigger crowd (Orb: measure the game's own crowd), the laptop class (about x2.4: a fire frame is then about +10 ms and its p95 about 90 to 150 ms).
+- **Not measured:** the beam's graphics cost (the wider beam was +3.8 ms on the stage-6 flight frame on the web built-in in December, `beam-width-2026-12-01.md`), a bigger crowd (Orb: measure the game's own crowd), the laptop class (about x2.4: a fire frame is then about +10 ms and its p95 about 90 to 150 ms).
 
 ## Tools made on the way
 

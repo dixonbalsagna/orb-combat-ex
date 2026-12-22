@@ -34,7 +34,7 @@ try {
   }
   result.gpu = await page.eval(`(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl && gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unavailable'; } catch (e) { return 'unavailable'; } })()`).catch(() => 'unavailable');
   if (!result.bench) result.error = `no result within ${TIMEOUT} s`;
-  if (IGPU && !/AMD|Radeon/i.test(result.gpu)) result.error = 'asked for the integrated GPU, the page reports ' + result.gpu;
+  if (IGPU && !/\(TM\) Graphics|built-in graphics/i.test(result.gpu)) result.error = 'asked for the integrated GPU, the page reports ' + result.gpu;
 } finally {
   try { page && page.close(); } catch { /* gone */ }
   if (b) await b.close();

@@ -17,7 +17,7 @@
   "cap": 4
  },
  "loadSeconds": 38.7,
- "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 5070 Ti (0x00002C05) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "gpu": "ANGLE (the development machine's graphics card, D3D11)",
  "cpu_ms_per_frame": {
   "browser": 0.13,
   "crashpad-handler": 0,

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // What the game's page reads at a "local" address and at a non-local one (Performance and Platform). Nothing leaves this PC: the server runs on 127.0.0.1 and the browser's DNS maps a
-// made-up name to 127.0.0.1, so http://oldpc.test:PORT/ is a non-local, insecure origin, exactly as http://10.0.0.135:PORT/ is. Tools' launcher (tools/machine/browser.mjs, the fix of d7935bf5
+// made-up name to 127.0.0.1, so http://oldpc.test:PORT/ is a non-local, insecure origin, exactly as http://<server-address>:PORT/ is. Tools' launcher (tools/machine/browser.mjs, the fix of d7935bf5
 // for flags with spaces). Start the server first:
 //     node docs/perf/oldpc/oldpc-server.mjs --site <build> --bind 127.0.0.1 --alias oldpc.test --port 8781 --go
 //   node docs/perf/oldpc/words-trial.mjs --port 8781 [--alias oldpc.test] [--seconds 150]

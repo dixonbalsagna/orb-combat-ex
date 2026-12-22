@@ -1,0 +1,60 @@
+b1.csv: 5245 frames, last tick 7200, wave 2, falls 31, over 20 ms wall 3060, over 33 ms wall 370
+   wall ms                  mean  22.89  p50  21.26  p95  35.29  p99  49.02  max  114.95
+   gpu ms                   mean   0.29  p50   0.20  p95   0.67  p99   1.36  max   66.01
+   sim tick ms              mean   1.76  p50   1.54  p95   3.13  p99   4.79  max   75.21
+   view ms                  mean  11.77  p50  11.53  p95  16.32  p99  19.14  max   27.76
+   fast-body frames 81: wall p50 24.11, view p50 12.46 p95 16.73
+   frame rate 43.7; over 33.4 ms 7.1%; house falls 13 frames, worst of the 3 frames from each: p50 44.1 max 91.5
+   house open      3065 frames, most open  8: wall p50 21.9 p95 35.8, view p50 11.87 p95 16.96, gpu p50 0.20
+   no house open   2180 frames, most open  0: wall p50 20.4 p95 34.6, view p50 11.03 p95 15.45, gpu p50 0.20
+   beams meeting  no frame
+   still, no beams     180 frames: view p50 12.74 p95 13.84, render cpu p50 0.66, gpu p50 0.20 p95 0.59, wall p50 16.7
+   still, two meeting  180 frames: view p50 13.12 p95 15.37, render cpu p50 0.67, gpu p50 0.19 p95 0.32, wall p50 16.7
+c1.csv: 6083 frames, last tick 7200, wave 2, falls 31, over 20 ms wall 2156, over 33 ms wall 147
+   wall ms                  mean  19.73  p50  18.04  p95  30.09  p99  38.19  max   94.03
+   gpu ms                   mean   0.25  p50   0.19  p95   0.53  p99   1.28  max    2.98
+   sim tick ms              mean   1.58  p50   1.40  p95   2.69  p99   4.11  max   70.15
+   view ms                  mean  10.71  p50  10.47  p95  14.48  p99  17.47  max   25.35
+   fast-body frames 14: wall p50 24.22, view p50 11.77 p95 14.60
+   frame rate 50.7; over 33.4 ms 2.4%; house falls 13 frames, worst of the 3 frames from each: p50 36.2 max 61.2
+   house open       899 frames, most open  5: wall p50 19.5 p95 32.2, view p50 11.06 p95 15.70, gpu p50 0.20
+   no house open   5184 frames, most open  0: wall p50 17.9 p95 29.4, view p50 10.37 p95 14.18, gpu p50 0.19
+   beams meeting  no frame
+   still, no beams     180 frames: view p50 11.91 p95 13.53, render cpu p50 0.63, gpu p50 0.12 p95 0.60, wall p50 16.7
+   still, two meeting  180 frames: view p50 12.18 p95 13.74, render cpu p50 0.65, gpu p50 0.08 p95 0.49, wall p50 16.7
+c2.csv: 6100 frames, last tick 7200, wave 2, falls 23, over 20 ms wall 2110, over 33 ms wall 146
+   wall ms                  mean  19.69  p50  18.23  p95  29.70  p99  38.21  max  149.46
+   gpu ms                   mean   0.23  p50   0.19  p95   0.48  p99   1.13  max    3.74
+   sim tick ms              mean   1.66  p50   1.45  p95   2.97  p99   4.86  max   69.23
+   view ms                  mean  10.75  p50  10.54  p95  14.30  p99  17.50  max   26.45
+   fast-body frames 42: wall p50 16.83, view p50 10.11 p95 14.50
+   frame rate 50.8; over 33.4 ms 2.4%; house falls 19 frames, worst of the 3 frames from each: p50 32.1 max 65.8
+   house open      3476 frames, most open 10: wall p50 18.3 p95 29.8, view p50 10.57 p95 14.46, gpu p50 0.19
+   no house open   2624 frames, most open  0: wall p50 18.2 p95 29.5, view p50 10.48 p95 14.06, gpu p50 0.19
+   beams meeting  no frame
+   still, no beams     180 frames: view p50 14.50 p95 16.88, render cpu p50 0.75, gpu p50 0.21 p95 0.65, wall p50 16.7
+   still, two meeting  180 frames: view p50 13.72 p95 17.90, render cpu p50 0.99, gpu p50 0.21 p95 0.42, wall p50 17.4
+b2.csv: 6107 frames, last tick 7200, wave 2, falls 38, over 20 ms wall 2057, over 33 ms wall 164
+   wall ms                  mean  19.65  p50  18.07  p95  30.19  p99  38.81  max  103.82
+   gpu ms                   mean   0.24  p50   0.19  p95   0.46  p99   1.45  max   32.80
+   sim tick ms              mean   1.66  p50   1.43  p95   3.03  p99   4.83  max   76.76
+   view ms                  mean  10.70  p50  10.32  p95  14.55  p99  17.63  max   27.46
+   fast-body frames 55: wall p50 20.16, view p50 11.50 p95 16.38
+   frame rate 50.9; over 33.4 ms 2.7%; house falls 19 frames, worst of the 3 frames from each: p50 29.2 max 64.4
+   house open      2699 frames, most open 13: wall p50 17.7 p95 30.7, view p50 10.10 p95 14.59, gpu p50 0.19
+   no house open   3408 frames, most open  0: wall p50 18.5 p95 29.9, view p50 10.47 p95 14.50, gpu p50 0.19
+   beams meeting  no frame
+   still, no beams     180 frames: view p50 13.14 p95 16.26, render cpu p50 0.92, gpu p50 0.19 p95 0.73, wall p50 16.7
+   still, two meeting  180 frames: view p50 12.93 p95 14.26, render cpu p50 0.67, gpu p50 0.19 p95 0.51, wall p50 16.7
+
+Load times (ms: menu ready from engine start; match built from the ask). b = 03c08c13e, c = 0783d710b; 1 and 2 are the frame runs, 3 and 4 extra.
+b1: menu 41286 match 2043 
+c1: menu 38853 match 1981 
+c2: menu 16626 match 1986 
+b2: menu 16653 match 2105 
+c3: menu 17446 match 2095 
+b3: menu 18619 match 2065 
+c4: menu 18590 match 2358 
+b4: menu 17201 match 2309 
+
+Pause-menu quit on c: guard exit 0, program exit 0, proof held.

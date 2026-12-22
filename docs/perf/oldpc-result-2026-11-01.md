@@ -1,21 +1,21 @@
 # The old-PC test, Orb's result (Performance and Platform, 2026-11-01)
 
-For the EP. Orb ran `oldpc-kit-dafc348f` on the old PC (Intel Core i5-6600K 3.5 GHz, 4 cores, 15.9 GB, GeForce GTX 1080, Windows 10 Pro, Firefox 159, window 925 x 846 on a 2048 x 1152 screen at 125%) and brought back `homework/Files/oldpc-result-20261101-1813.json`. **Orb's ruling: it counts as a success. It is one, for this machine.** The kit ran from a double-click to one result file with no prompt, no network and nothing to install; the two-processor check and the sim speed run finished; the browser part finished.
+For the EP. Orb ran `oldpc-kit-dafc348f` on the old PC (3.5 GHz, 4 cores, 15.9 GB, Windows 10 Pro, Firefox 159, window 925 x 846 on a 2048 x 1152 screen at 125%) and brought back `homework/Files/oldpc-result-20261101-1813.json`. **Orb's ruling: it counts as a success. It is one, for this machine.** The kit ran from a double-click to one result file with no prompt, no network and nothing to install; the two-processor check and the sim speed run finished; the browser part finished.
 
-**What it is: a reading of one machine**, a 2015 desktop CPU (i5-6600K) with a GeForce GTX 1080. There is no target machine during development (ADR 0013, Orb's ruling; minimum specs are set before launch), so this is not measured against one and gives no verdict on any other machine. It says what this PC does.
+**What it is: a reading of one machine**, a 2015 desktop processor with a graphics card of its own. There is no target machine during development (ADR 0013, Orb's ruling; minimum specs are set before launch), so this is not measured against one and gives no verdict on any other machine. It says what this PC does.
 
 ## Two processors, one match
 
-Compared with this PC's quiet file (`homework/Files/mainpc-result-quiet-20261101-1137.json`, Ryzen 7 9800X3D, 16 threads) by `compare-results.mjs`, with the kit's own imported project for Netcode's compare:
+Compared with this PC's quiet file (`homework/Files/mainpc-result-quiet-20261101-1137.json`, the development machine, 16 threads) by `compare-results.mjs`, with the kit's own imported project for Netcode's compare:
 
 - **My hash trace: SAME on both processors, 366 gameplay hashes compared (three planets, a first match and a rematch each, 7,200 ticks), none differ.**
-- **Netcode's two-PC check: THE SAME, exit 0: the Ryzen and the i5 agree on all 90 lines of its report** (build dafc348f, protocol 5, data hash 7303efb405a2f585, 5,400 ticks, 17 swings, every state hash).
+- **Netcode's two-PC check: THE SAME, exit 0: the development machine and the old PC agree on all 90 lines of its report** (build dafc348f, protocol 5, data hash 7303efb405a2f585, 5,400 ticks, 17 swings, every state hash).
 
 So the sim is bit-identical across a 2026 and a 2015 processor, which is the thing the rollback netcode and the replays rely on. A first, real answer to "two different processors": yes. (One pair of processors; both x86-64 Windows; not ARM, not another OS.)
 
 ## How fast the sim runs there
 
-| | Ryzen 7 9800X3D (this PC, quiet) | i5-6600K (old PC) | old / this |
+| | Development machine (quiet) | Old PC | old / this |
 | :--- | ---: | ---: | ---: |
 | Mean sim tick | 0.31 ms | 0.67 ms | 2.2 x |
 | Fixed float64 job | 147 ms | 329 ms | 2.2 x |
@@ -35,7 +35,7 @@ The sim alone is cheap on the old machine: a mean tick of 0.67 ms is 4% of a 16.
 What this does and does not say:
 
 - The browser result is a WARN on a machine with a strong graphics card, so the game does not hold 60 on an old CPU through Firefox. With a mean sim tick of 0.67 ms, the cost is in the draw and the page (Firefox, one main thread at 3.5 GHz), not in the sim.
-- It is **one run, in Firefox, in a 925 x 846 window at 125% scaling**: the kit's steps said Chrome or Edge, Firefox was the default browser there. Firefox reports its renderer as "GTX 980 or similar" (it hides the real card); Windows lists a GTX 1080 (driver 32.0.15.8228).
+- It is **one run, in Firefox, in a 925 x 846 window at 125% scaling**: the kit's steps said Chrome or Edge, Firefox was the default browser there. Firefox reports an older card than the one fitted (it hides the real one); Windows lists the fitted one (driver 32.0.15.8228).
 - The game in the kit is **not the build Orb played on the main PC** (below).
 
 ## What the kit's game was, against `orb-first-play-018b4edf`

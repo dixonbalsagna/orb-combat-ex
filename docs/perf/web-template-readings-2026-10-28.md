@@ -54,7 +54,7 @@ That is the only line: parity, collapse, nightly and frames all pass with the re
 
 ## Not covered
 
-Radeon and other browsers (Chrome only); the full required set (not required: no frame beyond noise); a release or a Reduce-flashing toggle restore (RL-199 item 3: still needs the full set on the custom build, a standing rule); the `web-parity.yml` job on the custom template.
+Built-in and other browsers (Chrome only); the full required set (not required: no frame beyond noise); a release or a Reduce-flashing toggle restore (RL-199 item 3: still needs the full set on the custom build, a standing rule); the `web-parity.yml` job on the custom template.
 
 ## Files and recipe
 

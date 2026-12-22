@@ -1,0 +1,101 @@
+The throw 100 seconds into a match, tiers 3 and 4, World's full stack, the copy's settings (throw_probe.gd --later=100), 22 December 2026.
+
+  toward T3 #0 x 23200 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 19 deg to the ground (slope +8) | air 2, skid lands 24.8 at 18 deg, bounces 0, 37 bh in 84 ticks, off the ground 0, lips 0, ends down, by friction, last speed 60 u/s | landed skidding; rolling from 582 u/s (under 600 u/s)
+  toward T3 #1 x 26400 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 20 deg to the ground (slope -1) | air 2, skid lands 24.8 at 18 deg, bounces 0, 37 bh in 88 ticks, off the ground 0, lips 0, ends down, by friction, last speed 75 u/s | landed skidding; rolling from 593 u/s (under 600 u/s)
+  toward T3 #2 x 87120 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 20 deg to the ground (slope +3) | air 2, skid lands 24.8 at 20 deg, bounces 0, 40 bh in 101 ticks, off the ground 0, lips 0, ends down, by friction, last speed 70 u/s | landed skidding; rolling from 598 u/s (under 600 u/s)
+  toward T3 #3 x 90320 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 20 deg to the ground (slope +14) | air 2, skid lands 24.8 at 19 deg, bounces 0, 37 bh in 78 ticks, off the ground 0, lips 0, ends down, by friction, last speed 76 u/s | landed skidding; rolling from 574 u/s (under 600 u/s)
+  toward T3 #4 x 98560 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 20 deg to the ground (slope +5) | air 2, skid lands 24.8 at 20 deg, bounces 0, 36 bh in 87 ticks, off the ground 0, lips 0, ends down, by friction, last speed 62 u/s | landed skidding; rolling from 591 u/s (under 600 u/s)
+  toward T3 #5 x 101600 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 24.8 at 20 deg to the ground (slope -5) | air 2, skid lands 24.8 at 19 deg, bounces 0, 34 bh in 75 ticks, off the ground 0, lips 0, ends down, by friction, last speed 74 u/s | landed skidding; rolling from 566 u/s (under 600 u/s)
+SUM toward tier 3: { "DRIVE DOWN": 6 }; skid median 37 bh (34 to 40)
+  toward T4 #0 x 23200 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 18 deg to the ground (slope +7) | air 2, skid lands 48.4 at 18 deg, bounces 0, 61 bh in 118 ticks, off the ground 0, lips 0, ends down, by friction, last speed 69 u/s | landed skidding; rolling from 597 u/s (under 600 u/s)
+  toward T4 #1 x 26400 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 18 deg to the ground (slope -3) | air 2, skid lands 48.4 at 17 deg, bounces 1, 56 bh in 67 ticks, off the ground 47, lips 1, ends down, by the capped roll's 0.3 s (839, as he landed), last speed 277 u/s | landed skidding, then rolling; rolling from 392 u/s (the cap, 3 contacts, 84 ticks)
+  toward T4 #2 x 87120 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 20 deg to the ground (slope +3) | air 2, skid lands 48.4 at 20 deg, bounces 0, 60 bh in 95 ticks, off the ground 0, lips 0, ends down, by friction, last speed 76 u/s | landed skidding; rolling from 574 u/s (under 600 u/s)
+  toward T4 #3 x 90320 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 19 deg to the ground (slope +14) | air 2, skid lands 48.4 at 19 deg, bounces 0, 56 bh in 93 ticks, off the ground 0, lips 0, ends down, by friction, last speed 66 u/s | landed skidding; rolling from 591 u/s (under 600 u/s)
+  toward T4 #4 x 98560 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 20 deg to the ground (slope +5) | air 2, skid lands 48.4 at 20 deg, bounces 0, 61 bh in 128 ticks, off the ground 0, lips 0, ends down, by friction, last speed 66 u/s | landed skidding; rolling from 581 u/s (under 600 u/s)
+  toward T4 #5 x 101600 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | throw DRIVE DOWN | first touch skids, force 48.4 at 19 deg to the ground (slope -5) | air 2, skid lands 48.4 at 18 deg, bounces 0, 55 bh in 111 ticks, off the ground 0, lips 0, ends down, by friction, last speed 70 u/s | landed skidding; rolling from 576 u/s (under 600 u/s)
+SUM toward tier 4: { "DRIVE DOWN": 6 }; skid median 60 bh (55 to 61)
+  down T3 #0 x 23200 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T3 #1 x 26400 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T3 #2 x 87120 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T3 #3 x 90320 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T3 #4 x 98560 facing +1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T3 #5 x 101600 facing -1 | held 96, stage 5 of 5, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+SUM down tier 3: { "CRATER SLAM": 6 }; skid median 0 bh (0 to 0)
+  down T4 #0 x 23200 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T4 #1 x 26400 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T4 #2 x 87120 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T4 #3 x 90320 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T4 #4 x 98560 facing +1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+  down T4 #5 x 101600 facing -1 | held 126, stage 6 of 6, rival 0.00 bh up | bury CRATER SLAM | first touch - (slope +0) | air 2, skid lands 0.0 at 0 deg, bounces 0, 0 bh in 0 ticks, off the ground 0, lips 0, ends down, by slam, last speed 0 u/s | landed
+SUM down tier 4: { "CRATER SLAM": 6 }; skid median 0 bh (0 to 0)
+
+Every throw in eight matches of the script against the computer on Medium (seeds 101 to 108, tier 3, limit 1 bh; a trace added to seeker.gd): the ground's slope over the 2 bh ahead of the body as it is thrown, the steepest 32 units of it, and whether it slid within a second.
+
+seed 101, 45.1 s, x 76403: slope 48, steepest 62, slid
+seed 101, 47.1 s, x 77035: slope 37, steepest 62, slid
+seed 101, 58.6 s, x 77715: slope 21, steepest 21, slid
+seed 101, 88.0 s, x 84607: slope 20, steepest 22, slid
+seed 101, 96.1 s, x 83318: slope 22, steepest 28, slid
+seed 101, 150.7 s, x 82582: slope -36, steepest 0, slid
+seed 101, 178.0 s, x 86254: slope -7, steepest -7, slid
+seed 101, 182.5 s, x 88169: slope -5, steepest -2, slid
+seed 101, 192.9 s, x 89011: slope 7, steepest 8, slid
+seed 101, 199.6 s, x 87719: slope 8, steepest 10, slid
+seed 102, 21.7 s, x 78091: slope -34, steepest -15, slid
+seed 102, 36.6 s, x 76411: slope 56, steepest 65, DID NOT SLIDE
+seed 102, 94.3 s, x 77574: slope 21, steepest 22, slid
+seed 102, 96.9 s, x 77982: slope 60, steepest 69, DID NOT SLIDE
+seed 102, 112.8 s, x 78413: slope 55, steepest 58, DID NOT SLIDE
+seed 102, 131.0 s, x 77638: slope 4, steepest 17, DID NOT SLIDE
+seed 102, 154.1 s, x 72915: slope -27, steepest -24, slid
+seed 102, 167.6 s, x 73225: slope 40, steepest 45, DID NOT SLIDE
+seed 102, 171.2 s, x 72916: slope -27, steepest -24, slid
+seed 102, 178.8 s, x 71801: slope -26, steepest 51, slid
+seed 102, 181.5 s, x 73556: slope 29, steepest 37, slid
+seed 102, 209.0 s, x 74580: slope 2, steepest 14, slid
+seed 103, 62.0 s, x 65955: slope -16, steepest -12, slid
+seed 103, 73.8 s, x 62850: slope -2, steepest -2, slid
+seed 103, 95.7 s, x 63378: slope -17, steepest -11, slid
+seed 103, 188.9 s, x 64935: slope 6, steepest 18, slid
+seed 104, 12.9 s, x 76825: slope 32, steepest 57, DID NOT SLIDE
+seed 104, 22.1 s, x 76506: slope 13, steepest 16, slid
+seed 104, 24.3 s, x 76708: slope 16, steepest 32, slid
+seed 104, 41.2 s, x 87987: slope 1, steepest 4, slid
+seed 104, 121.0 s, x 88576: slope 17, steepest 17, slid
+seed 104, 132.0 s, x 86128: slope 18, steepest 23, slid
+seed 104, 152.2 s, x 87315: slope 6, steepest 20, slid
+seed 104, 171.1 s, x 86684: slope -51, steepest -49, DID NOT SLIDE
+seed 104, 177.3 s, x 88686: slope 6, steepest 12, slid
+seed 104, 207.3 s, x 89001: slope 21, steepest 23, slid
+seed 105, 14.6 s, x 76924: slope 55, steepest 60, DID NOT SLIDE
+seed 105, 66.1 s, x 77150: slope 55, steepest 61, DID NOT SLIDE
+seed 105, 106.8 s, x 73968: slope 10, steepest 18, slid
+seed 105, 134.3 s, x 75174: slope 49, steepest 50, DID NOT SLIDE
+seed 105, 146.7 s, x 73482: slope 3, steepest 14, slid
+seed 106, 88.7 s, x 73710: slope 29, steepest 36, slid
+seed 106, 93.4 s, x 75058: slope -34, steepest -31, DID NOT SLIDE
+seed 106, 106.5 s, x 79376: slope 2, steepest 13, slid
+seed 106, 114.3 s, x 83113: slope -22, steepest -17, slid
+seed 106, 130.1 s, x 83853: slope -17, steepest 3, slid
+seed 106, 200.9 s, x 82926: slope 26, steepest 29, slid
+seed 106, 207.5 s, x 81087: slope 21, steepest 33, slid
+seed 106, 215.8 s, x 77414: slope 16, steepest 21, slid
+seed 107, 6.0 s, x 76977: slope 53, steepest 59, DID NOT SLIDE
+seed 107, 131.6 s, x 77583: slope 28, steepest 55, slid
+seed 107, 133.7 s, x 77483: slope 19, steepest 43, slid
+seed 107, 142.2 s, x 78988: slope 72, steepest 81, DID NOT SLIDE
+seed 107, 148.0 s, x 78674: slope 22, steepest 40, slid
+seed 107, 150.8 s, x 78818: slope -13, steepest 27, slid
+seed 107, 161.8 s, x 78061: slope 67, steepest 79, slid
+seed 107, 203.3 s, x 74048: slope -19, steepest -12, slid
+seed 107, 208.5 s, x 75738: slope -10, steepest 6, slid
+seed 107, 220.4 s, x 75600: slope 12, steepest 28, slid
+seed 108, 82.5 s, x 63547: slope -23, steepest 1, slid
+seed 108, 91.6 s, x 65313: slope -5, steepest 8, slid
+seed 108, 95.7 s, x 67637: slope 24, steepest 30, slid
+seed 108, 101.0 s, x 68443: slope -17, steepest 6, slid
+seed 108, 105.5 s, x 68492: slope 12, steepest 14, slid
+seed 108, 109.0 s, x 71091: slope -11, steepest -2, slid
+seed 108, 111.8 s, x 72213: slope 19, steepest 22, slid
+seed 108, 132.5 s, x 75472: slope 40, steepest 44, slid
+seed 108, 141.7 s, x 76142: slope 14, steepest 29, slid

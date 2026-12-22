@@ -17,7 +17,7 @@
   "cap": 1
  },
  "loadSeconds": 7.6,
- "gpu": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x000013C0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+ "gpu": "ANGLE (the development machine's built-in graphics, D3D11)",
  "cpu_ms_per_frame": {
   "browser": 0.052,
   "crashpad-handler": 0,

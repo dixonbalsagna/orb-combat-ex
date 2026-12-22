@@ -114,7 +114,7 @@ try {
   while (Date.now() < b.deadlineMs && !ready) { await sleep(500); ready = Boolean(await page.eval('!!(window.__flashcap && window.__flashcap.ready)').catch(() => false)); }
   if (!ready) throw new Error('the page never offered window.__flashcap.ready');
   result.gpu = await page.eval(`(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e.UNMASKED_RENDERER_WEBGL); } catch (e) { return String(e); } })()`);
-  if (IGPU && !/AMD|Radeon/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
+  if (IGPU && !/\(TM\) Graphics|built-in graphics/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
   if (THROTTLE !== 1) await page.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
   await page.eval(`window.__dom = []; for (const t of ['keydown', 'keyup']) window.addEventListener(t, (e) => window.__dom.push([e.timeStamp, e.code, t, performance.now()]), true);`);
   const key = async (K, down) => page.send('Input.dispatchKeyEvent', { type: down ? 'keyDown' : 'keyUp', code: K.code, key: K.key, windowsVirtualKeyCode: K.vk, nativeVirtualKeyCode: K.vk });

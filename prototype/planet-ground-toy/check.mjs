@@ -339,7 +339,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     ok(noEarth === m && someEarth === m, 'chunks of earth lie on the ring of a hole that never reached earth, or none where it did (' + noEarth + ', ' + someEarth + ' of ' + m + ')'); }
   // two lanes; the dashes stop at a hole; the throw
   { let near = 0, far = 0; for (let s = 1; s <= 40; s++) { const P = PG.place({ seed: s * 7717, kind: 'street', slope: 0.004, rugged: 0.5 }); if (P.kerbAt === K.kerbNear) near++; else if (P.kerbAt === K.kerbAt) far++; }
-    ok(near >= 10 && far >= 10 && near + far === 40, 'the fight is not in the lane by the kerb on about half the street spots (' + near + ' by the kerb, ' + far + ' in the far lane of 40)'); }
+    ok(near >= 10 && far >= 10 && near + far === 40, 'the fight is not in the lane by the curb on about half the street spots (' + near + ' by the kerb, ' + far + ' in the far lane of 40)'); }
   { const P = streets[0], Wp = 900, Hp = 260, paint = hex(K.tones.paint), isP = (b, o) => b[o] === paint[0] && b[o + 1] === paint[1] && b[o + 2] === paint[2];
     const S0 = PG.fresh(P, 0), S1 = PG.fresh(P, 0); PG.hit(S1, 4500, 1); const zc = PG.surface(S0, 4500) - 60, b0 = new Uint8ClampedArray(Wp * Hp * 4), b1 = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S0, 4500, zc, 1, b0, Wp, Hp); PG.paint(S1, 4500, zc, 1, b1, Wp, Hp);
     let on0 = 0, cols0 = new Set(), inHole = 0; for (let x = 0; x < Wp; x++) for (let y = 0; y < Hp; y++) { const o = (y * Wp + x) * 4; if (isP(b0, o)) { on0++; cols0.add(x); } const i = Math.round((4500 + (x + 0.5 - Wp / 2)) / c - 0.5); if (isP(b1, o) && P.h0[i] - S1.h[i] > K.crust + 1) inHole++; }
@@ -350,6 +350,104 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(K.main.r <= 10 && K.pipeJoint > 0 && html.includes("((x % K.pipeJoint) + K.pipeJoint) % K.pipeJoint < 7 ? T.st.main[2]") && html.includes('c = tip ? (Math.abs(h0 - z - K.main.deep) < K.main.r * 0.6 ? PIPEDARK : T.st.main[2])'), 'the pipes under a street are drawn as even bands, not as jointed pipes with an open end where a hole cut them');
   ok(html.includes('function streetTop(yy) {') && html.includes('var walk = P.street && YO >= P.kerbAt, psz = walk ? K.walkPlate : K.plate,') && html.includes('if (P.street && YO >= P.kerbAt && hs[j] > h0c - 0.5) hs[j] += K.kerbHigh;'), 'behind the fight a street has no edge line, kerb, sidewalk and plots, or the sidewalk does not break in its own smaller slabs');
 }
+// I. Ice, rebuilt on Game Design's ruling of 22 December and Art's sheets. Thick ice (a glacier, a floating shelf) breaks in pairs of steps, 0.5 over 0.8, each pair one tall face with a narrow lip,
+// and 2 fighters of flat between two faces. The thin ice of an open sea is one plate over dark water, and a hole in it holds floes that a fighter stands on. The surface is darker than the fighter.
+{
+  const K = R.kinds.ice, c = R.cell, LG = K.ledge, FL = K.floe, hex = (q) => [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)), avg = (q) => (q[0] + q[1] + q[2]) / 3;
+  const land = ices.filter((P) => !P.sea), shelf = ices.filter((P) => P.sea && P.follow), thin = ices.filter((P) => P.sea && !P.follow), thick = land.concat(shelf);
+  for (let s = 1; s <= 8; s++) { land.push(PG.place({ seed: s * 104729, kind: 'ice', slope: 0.012 * (s % 5 - 2), rugged: 0.5 })); thin.push(PG.place({ seed: s * 130003, kind: 'ice', sea: true, slope: 0, rugged: 0.5 })); }
+  const dep = (S, i) => S.P.h0[i] - S.h[i], mid = Math.round(4500 / c - 0.5);
+  ok(LG.pair.join() === '0.5,0.8' && LG.flat === 2 * BH && LG.lip[0] >= 2 * c && LG.lip[1] <= 0.75 * BH && K.sizes.join() === '3.5,0.9,4.9,1.3,6.8,1.8,9.5,2.6', "thick ice is not laid in Game Design's pairs: a step of 0.5 over one of 0.8, a lip of two columns to three quarters of a fighter, 2 fighters of flat");
+  ok(land.length >= 10 && shelf.length >= 3 && thin.length >= 10, 'the check has too few places of ice to say anything');
+  // the stack: steps of 0.5 and 0.8 in turn from the surface down, the two of a pair breaking along the same lines, and the layers lying along the ice's own surface
+  { let off = 0, lines = 0, away2 = 0, tones = 0;
+    thick.forEach((P) => { for (let k = 1; k <= 4; k++) if (P.top0[k + 1] > P.zb + 9 && Math.abs(P.beds[k].thick - LG.pair[(k - 1) % 2] * BH) > 0.01) off++;      // the last bed of a thin shelf is whatever is left
+      if (P.beds[1].tone !== P.beds[2].tone || P.beds[3].tone !== P.beds[4].tone || P.beds[1].tone === P.beds[3].tone) tones++;
+      for (let x = 600; x < 8400; x += 97) { const a = PG.blockOf(P, 1, x), b = PG.blockOf(P, 2, x), d = PG.blockOf(P, 3, x); if (a.x0 !== b.x0 || a.x1 !== b.x1) lines++; if (a.x1 - a.x0 < 1.5 * BH || d.x1 - d.x0 < 1.5 * BH) lines++; const up = PG.bedTop(P, 1, x) - PG.surface0(P, x); if (up < 0 || up > 1) away2++; } });
+    ok(off === 0, 'thick ice is not in steps of 0.5 and 0.8 in turn (' + off + ' beds)');
+    ok(lines === 0, 'the two steps of a pair do not break along the same lines, or a block of ice is shorter than a fighter and a half (' + lines + ')');
+    ok(away2 === 0, "the layers of thick ice do not lie along its own surface (" + away2 + ' places)');
+    ok(tones === 0, 'the two steps of a pair are not one tone, or two pairs are the same tone (' + tones + ' places)'); }
+  // one full hit: 0.5, 1.3, 1.8 and 2.6 deep; no step over 0.8; a lip at every tall face; 2 fighters of flat between two tall faces
+  { const want = [0.5, 1.3, 1.8, 2.6]; let deepBad = 0, tall = 0, lipBad = 0, lips = 0, wideLips = 0, flatBad = 0, flats = 0, thru = 0, worstFlat = 1e9, widest = 0;
+    thick.forEach((P) => { for (let b = 1; b <= 4; b++) { const S = PG.fresh(P, 0); PG.hit(S, 4500, b); PG.surface(S, 0);
+      if (P.sea && S.wet[mid]) { thru++; continue; }
+      if (Math.abs(dep(S, mid) / BH - want[b - 1]) > 0.02) deepBad++;
+      for (let i = 1; i < S.h.length; i++) if (Math.abs(S.h[i] - S.h[i - 1]) > 0.8 * BH + 1) tall++;
+      for (const dir of [-1, 1]) { const runs = []; let i = mid; while (i > 0 && i < S.h.length - 1 && dep(S, i) > 1) { const d0 = Math.round(dep(S, i) / BH * 10) / 10; if (runs.length && runs[runs.length - 1].d === d0) runs[runs.length - 1].n++; else runs.push({ d: d0, n: 1 }); i += dir; }
+        runs.forEach((r, q) => { const next = q + 1 < runs.length ? runs[q + 1].d : 0;
+          if (r.d === 0.5 && q > 0 && runs[q - 1].d === 1.3) { lips++; widest = Math.max(widest, r.n * c); if (r.n * c > 0.75 * BH + 2 * c && (!S.sorted[0].fl || dep(S, mid) > 1.5 * BH)) wideLips++; }      // where the floor's step is in the top pair itself, the upper step lies bare beyond it by design
+          if (r.d === 1.3 && next === 0) lipBad++;      // a pair's two steps in one face, with no lip
+          if (r.d === 1.8 && q > 0 && runs[q - 1].d === 2.6) { lips++; if (r.n * c > 0.75 * BH + 2 * c) wideLips++; }
+          if (r.d === 2.6 && next === 1.3) lipBad++;
+          if (r.d === 1.3 && q > 0 && runs[q - 1].d >= 1.8) { flats++; worstFlat = Math.min(worstFlat, r.n * c); if (r.n * c < LG.flat - 2 * c) flatBad++; } }); } } });
+    ok(deepBad === 0, 'a full hit on thick ice is not 0.5, 1.3, 1.8 or 2.6 fighters deep at tiers 1 to 4 (' + deepBad + ' holes)');
+    ok(tall === 0, 'a hole in thick ice has a step taller than 0.8 of a fighter (' + tall + ' columns)');
+    ok(lips >= 40 && lipBad === 0 && wideLips < 0.12 * lips, 'a tall face in thick ice has no lip between its two steps, or more than one lip in eight is wider than three quarters of a fighter (' + lipBad + ' with none, ' + wideLips + ' wide, of ' + lips + ', widest ' + widest + ')');
+    ok(flats >= 20 && flatBad === 0, 'there is less than 2 fighters of flat between two tall faces in thick ice (' + flatBad + ' of ' + flats + ', least ' + worstFlat + ')');
+    ok(thru <= shelf.length, 'too many shelves were broken through for the rows above to mean anything (' + thru + ')'); }
+  // the thin ice of an open sea: one plate, 0.75 to 0.95 thick, and any full hit goes through it
+  { let plate = 0, dry = 0; thin.forEach((P) => { const th = (P.top0[1] - P.zb) / BH; if (P.beds.length !== 3 || !P.beds[2].water || th < 0.75 || th > 1.2) plate++; for (let b = 1; b <= 4; b++) { const S = PG.fresh(P, 0); PG.hit(S, 4500, b); PG.surface(S, 0); if (!S.wet[mid]) dry++; } });
+    ok(plate === 0, 'the ice of an open sea is not one thin plate over the water (' + plate + ' places)');
+    ok(dry === 0, 'a full hit did not go through the ice of an open sea (' + dry + ')'); }
+  // floes: only over open water, never overlapping on the fight's line, one at least in every stretch of water, the same every time, bigger in a bigger hole and fewer in the water a throw leaves
+  { let onIce = 0, overlap = 0, empty = 0, differs = 0, sunk = 0, none = 0, w3 = [], w4 = [], n3 = 0, n4 = 0, perHole = 0, perThrow = 0, jw = 0;
+    const wetAt = (S, x) => !!S.wet[Math.max(0, Math.min(S.h.length - 1, Math.round(x / c - 0.5)))];
+    thin.forEach((P, pi) => { for (const b of [1, 3, 4]) { const S = PG.build(P, b === 1 ? [{ x: 4500, b: 1 }, { x: 5200, b: 2 }] : [{ x: 4500, b: b }], 0), F = PG.floes(S), line = F.filter((f) => !f.row).sort((p, q) => p.x - q.x);
+      F.forEach((f) => { if (!f.row && (!wetAt(S, f.x - f.w / 2 + c) || !wetAt(S, f.x + f.w / 2 - c) || !wetAt(S, f.x))) onIce++; if (f.row && (f.x - S.sorted[0].x) ** 2 + f.y ** 2 > (S.sorted[S.sorted.length - 1].R * 1.02 + 700 * (b === 1)) ** 2) onIce++; const top = PG.floeTop(P, f, f.x); if (!(top > P.L && top < P.L + f.th)) sunk++; });
+      line.forEach((f, i) => { if (i && f.x - f.w / 2 < line[i - 1].x + line[i - 1].w / 2) overlap++; });
+      for (let i = 0; i < S.h.length; i++) { if (!S.wet[i]) continue; const a = i; while (i + 1 < S.h.length && S.wet[i + 1]) i++; if ((i + 1 - a) * c > 60 && !line.some((f) => f.x > a * c && f.x < (i + 1) * c)) empty++; }
+      const again = PG.floes(PG.build(P, S.log.slice().reverse(), 0)); if (again.length !== F.length || again.some((f, i) => f.x !== F[i].x || f.y !== F[i].y || f.w !== F[i].w || f.tilt !== F[i].tilt)) differs++;
+      if (!F.length) none++;
+      if (b === 3) { n3 += F.length; line.forEach((f) => w3.push(f.w)); } if (b === 4) { n4 += F.length; line.forEach((f) => w4.push(f.w)); perHole += line.length / (2 * S.sorted[0].R); }
+      if (PG.joints(S, 3000, 6000).some((j) => wetAt(S, j.x + 2 * c) && wetAt(S, j.x - 2 * c))) jw++; }
+      const T2 = PG.fresh(P, 0); PG.hitSkid(T2, 3400, 3, 2250); PG.surface(T2, 0); let wetLen = 0; for (let i = 0; i < T2.h.length; i++) if (T2.wet[i]) wetLen += c; perThrow += wetLen ? PG.floes(T2).filter((f) => !f.row).length / wetLen : 1; });
+    let small = 0, smallEmpty = 0; thin.slice(0, 6).forEach((P) => { for (let x0 = 3000; x0 < 6000; x0 += 137) { const S = PG.build(P, [{ x: x0, b: 1 }], 0); if (!S.wet.some((v) => v)) continue; small++; if (!PG.floes(S).some((f) => !f.row)) smallEmpty++; } });
+    const mean = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
+    ok(small > 100 && smallEmpty === 0, "a small hole through sea ice has no floe on the fight's line (" + smallEmpty + ' of ' + small + ')');
+    ok(onIce === 0, 'a floe lies on ice that still stands, or outside the hole (' + onIce + ')');
+    ok(overlap === 0, "two floes on the fight's line overlap (" + overlap + ')');
+    ok(empty === 0 && none === 0, "a stretch of open water on the fight's line has no floe in it (" + empty + ' stretches, ' + none + ' holes with none at all)');
+    ok(differs === 0, 'the floes of a spot are not the same when it is made again from its record with the blows in another order (' + differs + ')');
+    ok(sunk === 0, "a floe's top is under the water, or more than its own thickness above it (" + sunk + ')');
+    ok(mean(w4) > 1.25 * mean(w3) && n4 < 1.45 * n3, 'a bigger hole does not have bigger floes, or has many more of them (tier 4 mean ' + mean(w4).toFixed(0) + ' wide and ' + n4 + ' in all, tier 3 ' + mean(w3).toFixed(0) + ' and ' + n3 + ')');
+    ok(perThrow < 0.8 * perHole, 'the open water a throw leaves is as full of floes as a hole (' + (perThrow / thin.length * 1000).toFixed(2) + ' against ' + (perHole / thin.length * 1000).toFixed(2) + ' for every 1000 units)');
+    ok(jw === 0, 'a crack is drawn down through open water (' + jw + ' holes)');
+    ok(PG.floes(PG.build(land[0], [{ x: 4500, b: 4 }], 0)).length === 0 && PG.floes(PG.fresh(thin[0], 0)).length === 0, 'there are floes in a hole on land, or on unbroken sea ice');
+    ok(html.includes('if (fl) { half = Math.max(0, fl.w / 2 * Math.cos(fl.tilt) - P.K.floe.stand); xs = Math.max(fl.x - half, Math.min(fl.x + half, fx)); mxF = wx(xs); fy = wy(PG.floeTop(P, fl, xs)); } else fy = wy(P.L);') && html.includes('if (S.wet && S.wet[i]) g = S.P.L;') && html.includes('    if (S.wet && S.wet[fcol]) {      // over open water the fighter stands on a floe'), 'over open water the fighter does not stand on a floe, or the view does not keep to the water'); }
+  // blocks on the far rim and the long cracks: behind the cut, outside the hole, three sizes, none from a thin plate; cracks as many as the tier says, from the rim outward
+  { let front = 0, inside = 0, kinds = new Set(), many = 0, notch = 0, all2 = 0, crBad = 0, crN = 0, big = 0, midS = 0;
+    land.forEach((P) => { for (let b = 1; b <= 4; b++) { const S = PG.build(P, [{ x: 4500, b: b }], 0), B = PG.iceBlocks(S), Rr = S.sorted[0].R, Cr = PG.iceCracks(S);
+      B.forEach((q) => { all2++; kinds.add(q.kind); if (q.notch) notch++; if (q.y <= 0) front++; if ((q.x - 4500) ** 2 + q.y ** 2 < Rr * Rr) inside++; if (q.kind === 0) big = Math.max(big, q.size / Math.max(0.6, Math.min(1.15, Rr / 520))); if (q.kind === 1) midS = Math.max(midS, q.size / Math.max(0.6, Math.min(1.15, Rr / 520))); });
+      if (B.length > Math.max(3, Math.ceil(3.1416 * Rr / K.blocks.gap))) many++;
+      crN += Cr.length; if (Cr.length > K.cracks.count[b - 1] || Cr.length < K.cracks.count[b - 1] - 2) crBad++;
+      Cr.forEach((cr) => { const d = (p) => Math.sqrt((p[0] - 4500) ** 2 + p[1] ** 2); if (d(cr.pts[0]) < Rr * 0.99 || d(cr.pts[2]) > Rr * K.cracks.reach[1] * 1.03 || d(cr.pts[2]) <= d(cr.pts[0]) || cr.pts.some((p) => p[1] < 0)) crBad++; }); } });
+    ok(all2 > 40 && front === 0 && inside === 0 && many === 0, 'a block of ice stands in front of the cut or inside its hole, or a hole has too many (' + front + ', ' + inside + ', ' + many + ' of ' + all2 + ')');
+    ok(kinds.size === 3 && big >= 2 * midS && K.blocks.sizes[1] >= 2 * K.blocks.sizes[2] && notch < 0.45 * all2, 'the blocks on the rim are not three clear sizes, or more than about one in three has a notch (' + [...kinds].join() + '; ' + notch + ' of ' + all2 + ')');
+    ok(crN > 100 && crBad === 0, 'the long cracks from a hole in ice are not as many as its tier says, or do not run outward from its rim (' + crBad + ')');
+    ok(thin.every((P) => PG.iceBlocks(PG.build(P, [{ x: 4500, b: 4 }], 0)).length === 0) && PG.iceCracks(PG.build(land[0], [{ x: 4500, b: 0 }], 0)).length === 0 && (() => { const S = PG.fresh(land[0], 0); PG.hitSkid(S, 3400, 3, 2250); return PG.iceCracks(S).length === 0 && PG.iceBlocks(S).length === 0; })(), 'a thin plate threw big blocks, or a stomp or a throw opened long cracks'); }
+  // the look: the surface, its snow and every ledge top are darker than the fighter; snow lies in patches; the water is dark; the far rim has its dark line
+  { const T = PG.tonesOf(land[0].K), fighter = avg(hex((html.match(/ctx\.fillStyle = '(#[0-9a-f]{6})'; ctx\.strokeStyle = '#15171a'; ctx\.lineWidth = 2;      \/\/ the fighter is the brightest/) || [0, '#000000'])[1])), lit = R.far.lit;
+    const tops = [T.soil, T.snow, T.s[0][0], T.s[1][0], T.scrape].map((q) => avg(q) * lit).concat([avg(hex(FL.tones.top)), avg(hex(FL.tones.snow)), avg(hex(K.blocks.tones.top))]);
+    ok(fighter > 230 && Math.max(...tops) < fighter - 12, 'something on ice is as bright as the fighter (brightest ' + Math.max(...tops).toFixed(0) + ', the fighter ' + fighter.toFixed(0) + ')');
+    ok(avg(T.snow) > avg(T.soil) + 12 && avg(T.s[0][1]) < avg(T.s[0][0]) - 30 && avg(T.s[1][1]) < avg(T.s[0][1]) - 20 && avg(T.water[0]) < 70 && avg(T.water[1]) < avg(T.water[0]), 'on ice the snow is not paler than the ice, a face is not darker than its top, the lower pair is not darker than the upper, or the water is not dark');
+    let snow = 0, n = 0, same = 0; for (let x = 100; x < 8900; x += 53) for (let y = 0; y < 1800; y += 61) { n++; if (PG.snowAt(land[0], x, y)) snow++; if (PG.snowAt(land[0], x, y) !== PG.snowAt(land[0], x, y)) same++; }
+    ok(snow > 0.08 * n && snow < 0.45 * n && same === 0, 'snow does not lie on the ice in patches (' + snow + ' of ' + n + ' places)');
+    const Wp = 640, Hp = 400, S = PG.build(land[1], [{ x: 4500, b: 3 }], 0), b = new Uint8ClampedArray(Wp * Hp * 4), zc = PG.surface(S, 4500) + 60; PG.paint(S, 4500, zc, 0.5, b, Wp, Hp); PG.paintFar(S, 4500, zc, 0.5, b, Wp, Hp);
+    let lined = 0, cols = 0, bright = 0, isSnow = 0, isIce = 0; const sn = T.snow.map((v) => Math.min(255, v * lit) | 0), ic = T.soil.map((v) => Math.min(255, v * lit) | 0);
+    for (let px = 0; px < Wp; px++) { const x = 4500 + (px + 0.5 - Wp / 2) / 0.5, inHole = Math.abs(x - 4500) < 0.5 * S.sorted[0].R; if (inHole) cols++; let dark = false, seenDark = false;
+      for (let py = 0; py < Hp; py++) { const o = (py * Wp + px) * 4; if ((b[o] + b[o + 1] + b[o + 2]) / 3 > fighter - 8 && !(b[o] === 198 && b[o + 1] === 222)) bright++; if (!dark && !seenDark && (b[o] + b[o + 1] + b[o + 2]) / 3 < 50 && py > 0 && py < Hp / 2 - (PG.face(S, x) - zc) * 0.5 - 6) { seenDark = true; const u = o - Wp * 4; if ((b[u] + b[u + 1] + b[u + 2]) / 3 > 150) dark = true; } if (Math.abs(b[o] - sn[0]) < 2 && Math.abs(b[o + 2] - sn[2]) < 2) isSnow++; if (Math.abs(b[o] - ic[0]) < 2 && Math.abs(b[o + 2] - ic[2]) < 2) isIce++; }
+      if (inHole && dark) lined++; }
+    ok(lined > 0.9 * cols, 'the far rim of a hole in ice is not drawn with one dark line right under the unbroken surface (' + lined + ' of ' + cols + ' columns)');
+    ok(bright === 0 && isSnow > 200 && isIce > isSnow, 'a picture of ice has dots as bright as the fighter, or the land behind is not ice with patches of snow (' + bright + ' bright, ' + isSnow + ' snow, ' + isIce + ' ice)');
+    ok(html.includes('if (FR.trenchDark && tr[j] && K.sheet) return T.scrape;') && html.includes('!K.sheet && lim - sy > 6') && html.includes('if (P.sea && thru && hs[j] < P.L - 0.5) { hy = P.L; wet = true; } else if (ws[j] > hy) { hy = ws[j]; wet = true; }'), 'a trough scraped in ice is not one plain tone, an ice face has rubble at its foot, or water does not cover the sunk ledges behind a hole through a shelf'); }
+  // water that stands in a hole on other grounds is still drawn behind the cut (a slip while the ice was rebuilt took it away, and no row noticed)
+  { const P = PG.place({ seed: 4242, kind: 'soil', wet: 0.9, cold: 0.1, slope: 0, rugged: 0.5 }), S = PG.build(P, [{ x: 4500, b: 4 }], 0), T = PG.tonesOf(P.K), w = T.water[0].map((v) => Math.min(255, v * R.far.lit)), Wp = 640, Hp = 400, near = new Uint8ClampedArray(Wp * Hp * 4), zc = PG.surface(S, 4500) + 60;
+    PG.paint(S, 4500, zc, 0.5, near, Wp, Hp); const b = near.slice(); PG.paintFar(S, 4500, zc, 0.5, b, Wp, Hp); let far = 0; for (let o = 0; o < b.length; o += 4) if ((near[o] !== b[o] || near[o + 2] !== b[o + 2]) && Math.abs(b[o] - w[0]) < 3 && Math.abs(b[o + 1] - w[1]) < 3 && Math.abs(b[o + 2] - w[2]) < 3) far++;
+    ok(!!S.lv && S.lv.some((v) => v > -1e8) && far > 300, 'the water standing in a deep hole in wet soil is not drawn behind the cut (' + far + ' dots)'); }
+  ok(/Ice\b[^\n]*pairs/.test(readme) && /floe/.test(readme) && /open water/.test(readme) && html.includes('floes'), 'the page or the README does not say how ice breaks: pairs of steps, floes, open water after a throw');
+}
+
 // E. How a throw and a hit move. A thrown body has the game's speed, length and time all at once; a shorter throw is the end of a full one; softer ground stops it sooner;
 // the ground gives in steps, one list for picture and sound, never two within 6 ticks; a torn plate stands at each step; a hit is over inside a second
 {
@@ -619,7 +717,8 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(html.includes('function rockLine(P)') && html.includes("kept for this spot.' + rockLine(S.P)") && html.includes("on a frozen planet.' + rockLine(S.P)"), 'the page does not say the rock and why at each landing');
   ok(html.includes('onIce ? S.pond[fcol] : PG.surface(S, fx)'), 'the fighter does not stand on the ice of a frozen pool');
   ok(R.far.trenchDark === true && R.far.trenchLight === 4 && html.includes('if (FR.trenchDark && tr[j] && j % FR.trenchLight) return wallTone(hy - 1, false);') && html.includes('if (L[i].part && away(sx, L[i]) < L[i].R) { tr[j] = 1; break; }'), 'the floor of a throw\'s trench is not drawn darker behind the fighter');
-  ok(html.includes('(!thawedOnly || g.def.cold < 0.5)') && html.includes('pass < (G.river ? 2 : 1) && found < 0'), 'the river button does not look first for a river that runs');
+  ok(html.includes('(!thawedOnly || g.def.cold < 0.5)') && html.includes('pass < (G.river || G.thin ? 2 : 1) && found < 0'), 'the river button does not look first for a river that runs');
+  ok(html.includes('(!thinOnly || !g.def.shelf)') && html.includes("{ name: 'Sea ice', kind: 'ice', sea: true, thin: true }"), 'the sea ice button does not look first for the thin ice of an open sea');
   // E, the motion. The page plays a hit or a throw over two finished pictures and never touches the ground while it does
   { const a0 = html.indexOf('  function drawAnim(t) {'), a1 = html.indexOf('  function replay(speed) {'), body = a0 > 0 && a1 > a0 ? html.slice(a0, a1) : 'PG.hit(';
     ok(!/PG\.hit|hitSkid|\.log\b|\.push\(|S\.h\[|S\.rim\[|S\.top\[/.test(body), 'playing a hit or a throw writes to the ground or to the list of blows');

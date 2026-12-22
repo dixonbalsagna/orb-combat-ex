@@ -90,7 +90,7 @@ These are today's look classes; World's 24 materials each point at one. Combat's
 | Rock | 3.8 x 1.6 | 10.2 x 4.3 | A star of cracks, blocks, clear layers in stepped walls |
 | Sand | 3.5 x 1.1 | 9.5 x 2.9 | A soft cone, no edge; the walls slide at once, and slid sand lies far past it |
 | Snow | 3.5 x 1.3 | 9.5 x 3.6 | Narrow, deep and clean-edged; powder |
-| Ice | 3.5 x 0.9 | 9.5 x 2.6 | A broken edge, tipped plates, long cracks far past it. Sea ice breaks through to water |
+| Ice | 3.5 x 0.5 | 9.5 x 2.6 | A broken edge, tipped plates, long cracks far past it. Sea ice breaks through to water |
 | Frozen soil | 4.0 x 1.7 | 11 x 4.5 | Big flat plates |
 | Mud | 3.5 x 0.6 | 9.5 x 1.5 | Closes in on itself and stands in water |
 | Ash | 3.5 x 1.1 | 9.5 x 2.9 | A soft cone, like sand, and a cloud |
@@ -124,10 +124,11 @@ These are today's look classes; World's 24 materials each point at one. Combat's
   - **Shallower than soil,** because some of the sand runs back in.
   - **Still softer than rock:** two thirds as deep at tier 4, one smooth slope, no steps, no blocks.
 - **Ash, shingle and rubble:** the same sizes and slopes as sand. They had the same trouble.
-- **Glacier ice: yes, it changes too,** to **3.5 x 0.9, 4.9 x 1.3, 6.8 x 1.8, 9.5 x 2.6.** Its edge is broken and upright, in steps of 0.8 at most, with plates tipped along it. Its long cracks still run out to the old 14.6 bh and past. A hole in lake ice takes the same radius, and it already reads.
+- **Glacier ice: yes, it changes too,** to **3.5 x 0.5, 4.9 x 1.3, 6.8 x 1.8, 9.5 x 2.6.** Its edge is broken and upright, in steps of 0.8 at most, with plates tipped along it. Its long cracks still run out to the old 14.6 bh and past. A hole in lake ice takes the same radius, and it already reads.
   - **The 0.8 stays at tiers 3 and 4, and it's there for play** (asked 22 December: may it be 1.3?). A step of 1.3 is taller than the fighter. Pushing sideways, they rise 0.8 in 8 ticks with the step pose; 1.3 would take 13 with their legs inside the ice, or pop up in one tick as today. That breaks "getting out is one push" (§3.3).
   - **A slide isn't what rules it out.** Today any upright step ends a slide, 0.8 included. Once a slide reads its wall over two body heights, a clean 1.3 would let it through. But a rise of 1.5 at once is a wall, and ice has tipped plates and older edges lying on its steps, so many would end slides.
-  - **Two big ledges, as Art drew, with no step over 0.8:** put the steps in pairs. **One ledge is 0.8 and 0.5 with a narrow lip between** (about half a body wide, a cell or two), **then at least 2 bh of flat.** Two of those make tier 4's 2.6. Tier 3's 1.8 is one pair and a single 0.5. From the fight's low view each pair should read as one tall broken face (Art's to judge in the toy). Uneven is right: the lip can come and go along the edge.
+  - **Two big ledges, as Art drew, with no step over 0.8:** put the steps in pairs. **One ledge is a step of 0.5 over one of 0.8, with a narrow lip between** (about half a body wide, a cell or two), **then at least 2 bh of flat.** Two of those make tier 4's 2.6. Tier 3's 1.8 is one pair and a single 0.5. From the fight's low view each pair should read as one tall broken face (Art's to judge in the toy). Uneven is right: the lip can come and go along the edge.
+  - **Tier 1 is 0.5 deep in thick ice, not 0.9** (22 December). It's the first step alone, so every tier still goes deeper than the last, and 1.3 would make tier 1 as deep as tier 2. Thick ice at tier 1 is mostly cracks and plates anyway. **The blow's own number stays at 0.9 in the data:** that isn't enough to break the second step, so 0.5 is what comes out, and another full hit on the same spot opens it to 1.3.
 - **Mud:** the same radius as sand, as shallow as before, no edge. It reads by the shoreline of the water standing in it, so that has to be on screen.
 - **Snow:** comes down with soil, to **3.5 x 1.3, 4.9 x 1.8, 6.8 x 2.6, 9.5 x 3.6.** It takes a clean edge as tall as soil's, with smooth snow below it and no clods.
 

@@ -47,7 +47,7 @@ try {
   while (Date.now() < b.deadlineMs && !ready) { await sleep(500); ready = Boolean(await page.eval('!!(window.__flashcap && window.__flashcap.ready)').catch(() => false)); }
   if (!ready) throw new Error('the page never offered window.__flashcap.ready');
   result.gpu = await page.eval(`(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e.UNMASKED_RENDERER_WEBGL); } catch (e) { return 'unavailable'; } })()`);
-  if (IGPU && !/AMD|Radeon/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
+  if (IGPU && !/\(TM\) Graphics|built-in graphics/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
   await page.eval(`window.__flashcap.start(${JSON.stringify(SCENE)}, { reduced: ${REDUCED}, seed: ${SEED} })`);
   const moving = JSON.parse(await page.eval(`(async () => {
     const fc = window.__flashcap; const rows = [];

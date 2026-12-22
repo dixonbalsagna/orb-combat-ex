@@ -1,6 +1,6 @@
 # The wide beam, an aura and blasts in one picture
 
-Performance and Platform, 2026-12-02, for the EP, in the quiet window. The first reading with a wide beam, an aura and blasts on screen together. Web builds of 7ac72811, built-in Radeon, 1280x720, High, Reduce flashing on.
+Performance and Platform, 2026-12-02, for the EP, in the quiet window. The first reading with a wide beam, an aura and blasts on screen together. Web builds of 7ac72811, built-in graphics, 1280x720, High, Reduce flashing on.
 
 - **main:** 7ac72811 as it stands (wide beams on).
 - **parks:** main + VFX's `beam-width-cost`, then `carryon-look`, then `beam-width-cost2/apply-after-carryon.patch`.
@@ -29,7 +29,7 @@ ms added over **base**, mean of two rounds (medians in brackets):
 
 **VFX's `aura-reach` alone saves 0.13 ms, not the 0.25 needed.** The same picture to the pixel, and the flight frame is still over: +1.11 against 1.0.
 
-Flight frame only, High, built-in Radeon. Parks as above plus, per arm, VFX's `docs/vfx/pending/aura-reach/apply.patch` (it stops the spark search at cells a spark can reach). ms added over base:
+Flight frame only, High, built-in graphics. Parks as above plus, per arm, VFX's `docs/vfx/pending/aura-reach/apply.patch` (it stops the spark search at cells a spark can reach). ms added over base:
 
 | Arm | Added, average | Added, median | Against 1.0 (average) | Saved on parks | Pixels against parks |
 | :-- | --: | --: | :-- | --: | :-- |
@@ -52,7 +52,7 @@ Flight frame only, High, built-in Radeon. Parks as above plus, per arm, VFX's `d
 
 **VFX's `aura-near` reads the same as the box-60 arm: +0.96 ms against 1.0, to the pixel the same picture.** On the latest code (dc7f4253) the aura adds only 0.31 ms, but **the beam fixes are not in it, so the flight frame there is +4.12 ms.**
 
-Flight frame, High, built-in Radeon, three rounds, with the beam trial on. Added over base:
+Flight frame, High, built-in graphics, three rounds, with the beam trial on. Added over base:
 
 | Arm | Build | Added, average | Added, median | Against 1.0 (average) |
 | :-- | :-- | --: | --: | :-- |

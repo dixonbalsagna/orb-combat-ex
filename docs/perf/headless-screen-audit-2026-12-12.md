@@ -28,7 +28,7 @@ The ADR holds no measurements. What would feed it:
 
 | Record | Figure | Touched? |
 | :--- | :--- | :--- |
-| `oldpc-result-2026-11-01.md`, headless half | GTX 1080 PC sim tick 0.67 ms mean, 2.2 times this PC; same hashes | No: sim only |
+| `oldpc-result-2026-11-01.md`, headless half | old PC sim tick 0.67 ms mean, 2.2 times this PC; same hashes | No: sim only |
 | the same, browser half | frame figures in a real 925 by 846 window | Not headless. Note it is a smaller window than 1280 by 720 |
 | `hitch-table-2026-10-31.md` (headless) | sim ticks over 16 ms, by cause | No: sim steps |
 | `quiet-window-2026-12-07.md`, horde line (headless) | sim tick mean and p99 | No |

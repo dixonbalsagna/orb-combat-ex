@@ -4,7 +4,7 @@ Owner: Performance and Platform, for the EP and Tools. Brief: `docs/tools/cloud-
 
 ## Method
 
-Two scratch web exports of main **9631fc75**, identical but for the template: `make-audit-sites.mjs --rev 9631fc75 --only plain,bp3,pblay`, the second with the new `--template <zip>` option (it writes `custom_template/release` into the scratch copy's `export_presets.cfg` only; the repo's preset is untouched). `plain` is the commit as it is, `bp3` has boot marks, `pblay` is the coast scene. RTX 5070 Ti, Chrome 156 through Tools' launcher (below-normal priority, one browser at a time). Every timed run passed the quiet check first (`audit/quiet.cjs`) and the frame-bench load rule; runs are alternated standard, custom. The sim parity run and the picture captures do not depend on timing and ran under whatever load there was.
+Two scratch web exports of main **9631fc75**, identical but for the template: `make-audit-sites.mjs --rev 9631fc75 --only plain,bp3,pblay`, the second with the new `--template <zip>` option (it writes `custom_template/release` into the scratch copy's `export_presets.cfg` only; the repo's preset is untouched). `plain` is the commit as it is, `bp3` has boot marks, `pblay` is the coast scene. Graphics card, Chrome 156 through Tools' launcher (below-normal priority, one browser at a time). Every timed run passed the quiet check first (`audit/quiet.cjs`) and the frame-bench load rule; runs are alternated standard, custom. The sim parity run and the picture captures do not depend on timing and ran under whatever load there was.
 
 ## Results
 
@@ -33,7 +33,7 @@ Two scratch web exports of main **9631fc75**, identical but for the template: `m
 
 ## Not covered
 
-Radeon, x6, the phone-size freeze in a real phone, the Safari/Firefox engines (Chrome only), the site checks (`tools/check-site-offline.mjs`, the site job), the flash analyser's both-modes pixel run (only the mash and collapse clips above), the template with trims, `KHR_parallel_shader_compile`. Single or paired runs: where two exist they are shown.
+Built-in, x6, the phone-size freeze in a real phone, the Safari/Firefox engines (Chrome only), the site checks (`tools/check-site-offline.mjs`, the site job), the flash analyser's both-modes pixel run (only the mash and collapse clips above), the template with trims, `KHR_parallel_shader_compile`. Single or paired runs: where two exist they are shown.
 
 ## Files
 

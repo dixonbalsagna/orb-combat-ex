@@ -5,12 +5,12 @@ Performance and Platform. Reads `docs/vfx/pending/look-cost/` (both patches) aga
 ## How it was read
 
 - As L13 (`look-cost-2026-11-29.md`): web build, headless Chrome at 1280x720, Orb's PC, the same clash scene, one fighter wearing the look.
-- Old and new aura ran side by side in each round, so the difference between them is VFX's change alone. Two rounds on the built-in Radeon, the order swapped.
+- Old and new aura ran side by side in each round, so the difference between them is VFX's change alone. Two rounds on the built-in graphics, the order swapped.
 - Every run used here passed the quiet rule (load 60% or less, under 4 Godot jobs). That rule does not see another session's capture browser, which shares the graphics chip.
-- **Untrusted: the runs from about 09:40 to 09:49** (17:40 to 17:49 UTC), when a Tools capture ran beside mine. They are all on the RTX: golden and Orb's find at High (old and new), the second look-off run there, and the one Medium run. No Radeon, load-time or first-use figure falls in those minutes.
-- Not read: the RTX at Medium and Low (stopped when browser runs were stood down; L13 found nothing measurable there), the desktop build, the second PC.
+- **Untrusted: the runs from about 09:40 to 09:49** (17:40 to 17:49 UTC), when a Tools capture ran beside mine. They are all on the card: golden and Orb's find at High (old and new), the second look-off run there, and the one Medium run. No built-in, load-time or first-use figure falls in those minutes.
+- Not read: the card at Medium and Low (stopped when browser runs were stood down; L13 found nothing measurable there), the desktop build, the second PC.
 
-## Added by one aura, built-in Radeon, mean ms (average of two rounds)
+## Added by one aura, built-in graphics, mean ms (average of two rounds)
 
 | Look | High old | High new | Medium old | Medium new | Low old | Low new |
 | :-- | --: | --: | --: | --: | --: | --: |
@@ -23,7 +23,7 @@ Performance and Platform. Reads `docs/vfx/pending/look-cost/` (both patches) aga
 - **Medium:** no change I can measure.
 - **Low:** the two heavy looks save 0.1 to 0.2 ms. Golden and Orb's find are too cheap to show a saving above 0.05.
 - The old aura here reads within 0.15 ms of L13's numbers.
-- **RTX, High:** nothing measurable for blue and black, old or new (they read 1.70 to 1.75 ms against 1.71 and 1.84 with the look off). Golden and Orb's find on the RTX are untrusted.
+- **Card, High:** nothing measurable for blue and black, old or new (they read 1.70 to 1.75 ms against 1.71 and 1.84 with the look off). Golden and Orb's find on the card are untrusted.
 - **95th percentile:** noise decides it (-1.5 to +1.7 added, old and new alike). No steady change.
 
 ## Unchanged
@@ -37,12 +37,12 @@ Performance and Platform. Reads `docs/vfx/pending/look-cost/` (both patches) aga
 
 | | Old | New |
 | :-- | --: | --: |
-| Look shader build at load, Radeon (3 runs) | 1.16 to 1.17 s | **1.40 to 1.42 s** |
-| Look shader build at load, RTX (3 runs) | 1.11 to 1.12 s | **1.36 to 1.39 s** |
-| Worst frame in 2 s after first draw, Radeon | 27 to 32 ms | 27 to 30 ms |
-| Worst frame in 2 s after first draw, RTX | 25 ms | 21 to 25 ms |
+| Look shader build at load, built-in (3 runs) | 1.16 to 1.17 s | **1.40 to 1.42 s** |
+| Look shader build at load, card (3 runs) | 1.11 to 1.12 s | **1.36 to 1.39 s** |
+| Worst frame in 2 s after first draw, built-in | 27 to 32 ms | 27 to 30 ms |
+| Worst frame in 2 s after first draw, card | 25 ms | 21 to 25 ms |
 
-- **The new shader takes about 0.25 s longer to build**, on both chips and in all six runs. It is asked for about 24 s into the start (22 s on the RTX), behind the loading screen.
+- **The new shader takes about 0.25 s longer to build**, on both chips and in all six runs. It is asked for about 24 s into the start (22 s on the card), behind the loading screen.
 - No frame over 33 ms after first draw, old or new.
 - **look-warm does its job:** under the capture hook the look's program links before ready and none after. The first-draw frame there is now about 0.5 s (L13: 2.0 to 2.2 s), and a 0.46 to 0.51 s frame falls on the same tick with the look off, so what is left is not the look's.
 

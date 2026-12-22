@@ -61,7 +61,7 @@ try {
   if (!ready) throw new Error('the page never offered window.__flashcap.ready');
   result.loadSeconds = +((Date.now() - t0) / 1000).toFixed(1);
   result.gpu = await page.eval(`(() => { try { const gl = document.createElement('canvas').getContext('webgl2'); const e = gl.getExtension('WEBGL_debug_renderer_info'); return gl.getParameter(e.UNMASKED_RENDERER_WEBGL); } catch (e) { return 'unavailable'; } })()`);
-  if (IGPU && !/AMD|Radeon/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
+  if (IGPU && !/\(TM\) Graphics|built-in graphics/i.test(result.gpu)) throw new Error('--igpu asked for the integrated GPU but the page reports ' + result.gpu);
   result.linksAtReady = JSON.parse(await page.eval('JSON.stringify(window.__links)'));
   result.readyPerfT = Math.round(await page.eval('performance.now()'));
   const PRE = Number(opt('--prewait', 0));   // seconds after ready before the scene starts (the staged boot may still be compiling)

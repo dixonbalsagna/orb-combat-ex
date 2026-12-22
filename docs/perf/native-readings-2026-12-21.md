@@ -1,6 +1,6 @@
 # Native readings: memory and build time by planet size, the tile fill, and the first windowed bench (2026-12-21)
 
-Performance and Platform, for the EP (ADR 0016 plan, sections 1 to 4). Orb's PC (Ryzen 7 9800X3D, RTX 5070 Ti), main at e8414f419, quiet window called by the EP. Every run valid (load 7 to 18% before, 8 to 26% after, fewer than 8 Godot, one program at a time, below-normal). Raw: `runs/e8414f419/native/` (`size-read.txt`, the six run files, `bench.txt`). Tools: `tools/pileon-chase/size-mem.mjs`, `size-read.mjs` (new), `chase_frame.gd --size=` (new), `make-desktop-export.mjs` (now through `godot-run.sh`).
+Performance and Platform, for the EP (ADR 0016 plan, sections 1 to 4). Orb's PC (the development machine), main at e8414f419, quiet window called by the EP. Every run valid (load 7 to 18% before, 8 to 26% after, fewer than 8 Godot, one program at a time, below-normal). Raw: `runs/e8414f419/native/` (`size-read.txt`, the six run files, `bench.txt`). Tools: `tools/pileon-chase/size-mem.mjs`, `size-read.mjs` (new), `chase_frame.gd --size=` (new), `make-desktop-export.mjs` (now through `godot-run.sh`).
 
 ## 1. Memory by planet size (native release export, Pile-On brawl, one player, 60 s, two repeats each)
 
@@ -60,7 +60,7 @@ The guard's proof held on all three runs (never the foreground window, below-nor
 | two full panes in 12% of frames: frame mean | 12.2 | 12.2 | 12.0 | |
 | the other frames | 9.6 | 9.2 | 8.9 | |
 
-- **The GPU is nowhere near the limit** (0.07 ms of render time on the RTX); the frame is the main thread. This is the number the web bench could not give.
+- **The GPU is nowhere near the limit** (0.07 ms of render time on the card); the frame is the main thread. This is the number the web bench could not give.
 - **A full second pane costs +2.5 to +3.1 ms mean (+1.5 to +2.8 at p95)** here, in a plain AI match: this is the nearest reading of the partner inset's worst case (a live, full pane). Rendering's cheaper "warm follower" is not built, so its shut and open costs are not measured; a Pile-On with two panes is not in the guard's allowlist (the chase program is not a `--bench` run).
 - **Against October the same bench reads about three times slower** (frame p50 3.3 to 10.2 ms, view update p50 1.5 to 7.3). **Not like for like**: the match is different (the hash is not October's), the window here is 2,560 by 1,440 (my `--resolution` ask was not kept; October's size is not recorded), and the tile ground, crowds and more have landed since. But the direction matches the web reading (mashcity view update 6.5 to 11 ms) and says the view update has grown by several times on native too. I'd treat it as the biggest finding of today and a reason to look at which part grew, before anything is threaded.
 - The first run took 64 s, the next two 40 and 39 s: the first pays the shader cache (cold start), as in October.

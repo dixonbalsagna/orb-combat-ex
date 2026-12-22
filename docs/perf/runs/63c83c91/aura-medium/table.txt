@@ -10,4 +10,4 @@ au-q1-r2-main-off | valid | 9/18 | 12.601 / 12.6 / 13.5 | 225 | 0 | 301 | 0.001
 au-q1-r2-park-black_plasma_waves | valid | 3/11 | 12.921 / 12.9 / 15.1 | 226 | 2 | 301 | 0.054
 au-q1-r2-park-blue_jump_sparks | valid | 2/3 | 12.767 / 12.8 / 15.1 | 226 | 2 | 301 | 0.057
 
-main = 63c83c91; park = main + docs/vfx/pending/aura-medium/apply.patch (0bc9b100). Built-in Radeon, 1280x720 web, Medium, Reduce flashing on, the clash scene, one fighter wearing the look.
+main = 63c83c91; park = main + docs/vfx/pending/aura-medium/apply.patch (0bc9b100). Built-in graphics, 1280x720 web, Medium, Reduce flashing on, the clash scene, one fighter wearing the look.
