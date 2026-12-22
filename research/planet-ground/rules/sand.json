@@ -1,0 +1,127 @@
+{
+  "kind": "sand",
+  "slope": {
+    "_why": "Slopes as rise over run. repose 0.625 is 32 degrees, where sand that has run comes to rest; sand starts to run at 34. long is a little less, because a long hole also slopes along its length. fan is the slope of the sand that ran out over the floor. skid: gentler still, because its floor may dip into older holes along the way.",
+    "repose": 0.625,
+    "long": 0.56,
+    "fan": 0.16,
+    "skid": 0.5
+  },
+  "hole": {
+    "_why": "depth: how deep the hole's floor is, as a share of the blow's own D. floor: how wide the flat floor is, as a share of R. slam and full: chosen so that hole and slips together hold a little more than the plain bowl asks for (about 1.3 times). trench: sand runs back in, so it holds 0.8 of it.",
+    "slam": { "depth": 1.05, "floor": 0.37 },
+    "bigslam": { "depth": 1.05, "floor": 0.37 },
+    "full": { "depth": 1.05, "floor": 0.42 },
+    "stomp": { "depth": 1.3, "floor": 0 },
+    "body": { "depth": 1.25, "floor": 0.36 },
+    "trench": { "depth": 0.85, "floor": 0.08 },
+    "beam": { "depth": 0.95, "floor": 0.17 },
+    "skid": { "depth": 0.5, "floor": 0.62 }
+  },
+  "slips": {
+    "_why": "Slips round a hole: more cones at the same angle, each a little off centre. base + grow x (R / 480): bigger holes have more. at: how far off its middle is, in R; up: how high its floor hangs on the wall, as a share of the depth; past: how far its lip reaches past the hole's own, in R (and so how wide its bench is). foot: the skirt of sand at the foot of the wall starts here, as a share of the floor's width. lineEvery: distance between slips along a long hole, in half-widths; linePast: how much further their lips reach there.",
+    "base": 5,
+    "grow": 4,
+    "most": 14,
+    "at": [0.25, 0.5],
+    "up": [0.12, 0.85],
+    "past": [0.02, 0.17],
+    "lineEvery": 1.3,
+    "linePast": 2,
+    "foot": 0.45
+  },
+  "streaks": 8,
+  "stack": {
+    "_why": "An old hole is the new ground: the floor of a hole sinks by what every other blow dug at its middle. wide and most keep that sum gentle enough that a trench floor crossing an old hole stays under repose. far: on ground that is itself steeper than sand can lie, the slide stops after this many times its normal reach. saddle: how much of the thin wall between two holes slumps away, as a share of R.",
+    "wide": 1.8,
+    "most": 0.25,
+    "far": 5,
+    "saddle": 0.42
+  },
+  "dish": {
+    "_why": "A stomp: a soft dish, and a shallow ring outside it where the loose sand shook down and settled. at: where the ring is, in R; deep: units; slope of its sides. side: slope of the dish at its lip. tilt: a stomp lies square to the slope, up to this slope.",
+    "at": 1.42,
+    "deep": 3.5,
+    "slope": 0.36,
+    "side": 0.4,
+    "tilt": 0.25
+  },
+  "skip": {
+    "_why": "A body thrown in at a low angle bounces: a chain of dishes. at: place along the slide (0 to 1); deep: share of the first hole's depth; wide: floor as a share of the first hole's.",
+    "at": [0.36, 0.64, 0.87],
+    "deep": [0.62, 0.4, 0.22],
+    "wide": [0.9, 0.7, 0.5]
+  },
+  "glass": {
+    "_why": "A beam melts sand to glass. wall: slope of the glass (it can stand); stand: how much of the depth the glass wall holds; plate: length of a plate along the beam; baked: how far the red scorched sand reaches, in R; crack: width and depth of a break in the glass, in units. fin: the most a broken plate stands above the sand.",
+    "wall": 5,
+    "stand": 0.62,
+    "plate": 52,
+    "baked": 1.25,
+    "crackWidth": 4,
+    "crackDepth": 5,
+    "fin": 22
+  },
+  "wind": {
+    "_why": "The healthy ground. Dunes and ripples lie across the wind (dir, radians). dune and ripple: [height, distance between crests, share of that distance that is the steep lee side]. Real ripples are about 4 units apart and 0.2 high: these are 8 to 10 times that, so that a fighter can see them.",
+    "dir": 0.5,
+    "dune": [34, 560, 0.19],
+    "ripple": [3.4, 34, 0.32]
+  },
+  "thrown": {
+    "_why": "Thrown sand wipes the ripples flat and lies as pale fans. wipe: everything is flat out to here (in R); rays: how many fans round a hole; reach: the shortest and the longest, in R; wide: half-widths, in R; lineEvery: distance between fans along a long hole, in R.",
+    "wipe": 1.32,
+    "rays": 15,
+    "reach": [1.2, 3.4],
+    "wide": [0.03, 0.11],
+    "lineEvery": 1.1
+  },
+  "damp": {
+    "_why": "Dry sand lies over damp, darker sand, and below that over water. depth and table: [in a dry climate, in a wet one], units. squash: what is dug below the water keeps only this share of its depth, because wet sand runs back in; that also halves the slope there.",
+    "depth": [64, 12],
+    "table": [262, 30],
+    "squash": 0.5
+  },
+  "weave": 0.1,
+  "rim": {
+    "_why": "Sand thrown up round a fresh hole. factor: against soil. share: of the blow's D; reach: where it ends, in R. off: how fast it may rise from another hole's lip, by that hole's shape. shake: near a blow the dunes themselves settle by this share, so the raised sand never sits on a steep dune face. ease: on ground that already slopes, the bank is lower: none is left where the ground alone is near repose, and all of it where the ground is gentler than repose by this much.",
+    "factor": 0.8,
+    "share": 0.4,
+    "reach": 2,
+    "off": {
+      "round": 0.4,
+      "line": 0.4,
+      "skid": 0.27,
+      "body": 0.2
+    },
+    "shake": 0.55,
+    "ease": 0.5
+  },
+  "skid": {
+    "_why": "The trench a skidding body leaves. floor, scoop (the clean wide start), scoopAt: in R. ramp: slope of the way in. furrow: width of the lines on the floor, units. bank: height of the edges, as a share of D; toe: how wide the bank is, in heights. wedges: thrown sand leaning out and forward (out and fwd are the lean), length and half-width in R; side: slope of every heap's sides. heap: the bank it stops against, height as a share of D (about as high as the trench is deep), heapSide its slope, heapAt in R past the end. curl: how far it curls back round both sides. darts: low tongues of sand past it (dartSide: their slope), and rays: flat pale fans, all within spread radians of straight on.",
+    "floor": 0.62,
+    "scoop": 1.75,
+    "scoopAt": 0.5,
+    "ramp": 0.22,
+    "furrow": 26,
+    "slipEvery": 2.1,
+    "bank": 0.42,
+    "toe": 5.5,
+    "wedgeEvery": 1.9,
+    "wedge": [2.2, 4.4],
+    "wide": [0.36, 0.62],
+    "fwd": 0.78,
+    "out": 0.62,
+    "side": 0.38,
+    "heap": 0.72,
+    "heapSide": 0.3,
+    "heapAt": 1.5,
+    "darts": 5,
+    "spread": 0.7,
+    "dart": [2.2, 4.4],
+    "dartWide": [0.6, 1],
+    "dartSide": 0.2,
+    "curl": 0.22,
+    "rays": 11
+  }
+}

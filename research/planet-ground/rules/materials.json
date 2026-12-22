@@ -1,0 +1,50 @@
+{
+  "_about": "How each of World's 24 materials breaks (docs/world/planet-with-bones.md 1.3), in the order of its ids. Research, 2026-12-21, from the lab's rules and pictures: starting values to judge by eye, not measurements of real ground. The full rules, with their own numbers, are in the other files here; 'rule' says which one and 'from' says how sure the row is (lab: drawn and checked; guess: no rule built, a neighbour's numbers changed by hand).",
+  "_units": {
+    "breaks": "World's word: slabs, blocks, plates, shards, slump, ooze, tear, powder",
+    "hole": "[radius, depth] of a round blow against soil's (Game Design 1.4 and 1.5)",
+    "rim": "raised edge against soil's (soil: 0.4 of the depth)",
+    "wall": "degrees, the steepest part that stands after a big slam",
+    "ledge": "width of a step against the thickness of its layer; 0 none",
+    "piece": "[small, large] width of a slab, plate or clod, units",
+    "crack": "distance between cracks against the layer's thickness; 0 none",
+    "crackMin": "never closer than this, units",
+    "reach": "how far cracks run past the edge, in radii of the hole",
+    "goes": "a piece goes when the cut at its middle passes this share of its thickness; 0: it wears back smoothly",
+    "holds": "rise over run, the steepest slope that stands for long (World's repose)",
+    "holdsWet": "the same when soaked",
+    "slide": "[length, width, depth] against the blow's radius when a slope of it lets go; it lays what it cut at its foot. Later work"
+  },
+  "_missing": [
+    "jointDir, radians 0 to 3.14, one per province: which way the rock's main cracks run. Without it two craters side by side would break along different lines",
+    "iceUnder, units: the depth of water under floating ice, 0 where it rests on ground. Decides whether a hole opens to water",
+    "flowDir, radians 0 to 6.28, one per volcanic province: the way the lava ran, for its tubes and leaning columns. Can wait",
+    "sheet, units 0 to 150: how thick the outer shells of massive rock are, where bed is 0"
+  ],
+  "materials": {
+    "air": { "id": 0 },
+    "water": { "id": 1 },
+    "paving": {"id": 2, "breaks": "slabs", "hole": [0.85, 1.4], "rim": 1, "wall": 68, "ledge": 3.3, "piece": [46, 150], "crack": 3.3, "crackMin": 46, "reach": 1.8, "goes": 0.5, "holds": 2.5, "holdsWet": 2.5, "rule": "city", "from": "lab", "note": "paint is read from where the slab lay before the blow"},
+    "fill": {"id": 3, "breaks": "slump", "hole": [0.85, 1.4], "rim": 1, "wall": 64, "ledge": 1.3, "piece": [20, 105], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 1.3, "holdsWet": 0.8, "rule": "city", "from": "lab", "note": "wears back under the slabs, which bridge a cut of up to 31 units"},
+    "concrete": {"id": 4, "breaks": "blocks", "hole": [0.7, 1.33], "rim": 0.8, "wall": 85, "ledge": 1, "piece": [60, 150], "crack": 1, "crackMin": 60, "reach": 1.5, "goes": 0.5, "holds": 6, "holdsWet": 6, "rule": "layered", "from": "guess", "note": "as a hard bed, 150 thick"},
+    "rubble": {"id": 5, "breaks": "blocks", "hole": [1, 1], "rim": 1, "wall": 38, "ledge": 0, "piece": [13, 42], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 0.8, "holdsWet": 0.7, "rule": "volcanic, forest", "from": "lab"},
+    "turf": {"id": 6, "breaks": "tear", "hole": [1, 1], "rim": 1, "wall": 90, "ledge": 0, "piece": [20, 80], "crack": 0, "crackMin": 0, "reach": 0.6, "goes": 0.36, "holds": 1.2, "holdsWet": 0.9, "rule": "column, wet", "from": "lab", "note": "follows the soil under it; rolls back at the edge in clods"},
+    "litter": {"id": 7, "breaks": "tear", "hole": [1, 1], "rim": 1, "wall": 90, "ledge": 6, "piece": [22, 160], "crack": 0, "crackMin": 240, "reach": 1.4, "goes": 0, "holds": 1.2, "holdsWet": 0.9, "rule": "forest", "from": "lab", "note": "tears halfway between trees; 240 is their spacing"},
+    "soil": {"id": 8, "breaks": "slump", "hole": [1, 1], "rim": 1, "wall": 70, "ledge": 3, "piece": [9, 34], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0.36, "holds": 0.7, "holdsWet": 0.4, "slide": [3.6, 1.4, 0.36], "rule": "column, wet", "from": "lab", "note": "a bank stands 31 units high when damp and 16 in a marsh, then slides in crescents"},
+    "sand": {"id": 9, "breaks": "powder", "hole": [1.3, 0.5], "rim": 0.8, "wall": 32, "ledge": 0, "piece": [10, 36], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 0.62, "holdsWet": 0.3, "rule": "sand", "from": "lab", "note": "never steeper than it can stand, on either side of an edge; pieces are damp clods, dry sand has none"},
+    "gravel": {"id": 10, "breaks": "powder", "hole": [1.1, 0.56], "rim": 0.9, "wall": 36, "ledge": 0, "piece": [6, 16], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 0.72, "holdsWet": 0.6, "rule": "sand", "from": "guess", "note": "sand, a little steeper, with stones"},
+    "mud": {"id": 11, "breaks": "ooze", "hole": [0.8, 0.47], "rim": 0.2, "wall": 55, "ledge": 3, "piece": [9, 69], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0.3, "holds": 0.45, "holdsWet": 0.3, "rule": "wet", "from": "lab", "note": "the lab digs 1.3 times as wide as asked; Game Design wants 0.8"},
+    "ash": {"id": 12, "breaks": "powder", "hole": [1.2, 0.66], "rim": 0.7, "wall": 30, "ledge": 3.5, "piece": [0, 0], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 0.58, "holdsWet": 0.35, "rule": "volcanic", "from": "lab"},
+    "snow": {"id": 13, "breaks": "powder", "hole": [0.9, 1.1], "rim": 0.5, "wall": 60, "ledge": 0, "piece": [10, 40], "crack": 0, "crackMin": 0, "reach": 0, "goes": 0, "holds": 0.9, "holdsWet": 0.5, "rule": "column", "from": "guess", "note": "only ever drawn as a thin cover"},
+    "ice": {"id": 14, "breaks": "plates", "hole": [1, 0.6], "rim": 0, "wall": 90, "ledge": 0, "piece": [90, 330], "crack": 3.1, "crackMin": 80, "reach": 2.5, "goes": 0, "holds": 8, "holdsWet": 8, "rule": "ice", "from": "lab", "note": "spacing is 7.8 x thickness to the power 0.75; loose when the blow reaches a tenth of the sheet, gone at 0.7"},
+    "frozen ground": {"id": 15, "breaks": "plates", "hole": [0.75, 1.4], "rim": 1.6, "wall": 88, "ledge": 2, "piece": [150, 430], "crack": 2.1, "crackMin": 120, "reach": 1.75, "goes": 0.42, "holds": 6, "holdsWet": 1, "rule": "permafrost, column", "from": "lab", "note": "thawed it is mud, and leaves a slump"},
+    "crust": {"id": 16, "breaks": "plates", "hole": [0.75, 1.3], "rim": 1.1, "wall": 90, "ledge": 1, "piece": [62, 190], "crack": 4, "crackMin": 60, "reach": 1.6, "goes": 0.5, "holds": 4, "holdsWet": 4, "rule": "volcanic", "from": "lab"},
+    "sandstone": {"id": 17, "breaks": "slabs", "hole": [0.7, 1.33], "rim": 0.8, "wall": 88, "ledge": 1.6, "piece": [60, 140], "crack": 1.7, "crackMin": 34, "reach": 2.1, "goes": 0.5, "holds": 4, "holdsWet": 3, "slide": [3.6, 1.4, 0.36], "rule": "layered", "from": "lab", "note": "a hard bed"},
+    "limestone": {"id": 18, "breaks": "blocks", "hole": [0.7, 1.33], "rim": 0.8, "wall": 88, "ledge": 1.6, "piece": [60, 140], "crack": 1.7, "crackMin": 34, "reach": 2.1, "goes": 0.5, "holds": 5, "holdsWet": 4, "slide": [3.6, 1.4, 0.36], "rule": "layered", "from": "lab", "note": "a hard bed"},
+    "shale": {"id": 19, "breaks": "shards", "hole": [0.7, 1.33], "rim": 0.8, "wall": 45, "ledge": 0.3, "piece": [10, 40], "crack": 0, "crackMin": 0, "reach": 1.3, "goes": 0, "holds": 1.5, "holdsWet": 1, "slide": [3.6, 1.4, 0.36], "rule": "layered", "from": "lab", "note": "a soft bed: splits in flakes 10 units thick and wears back between the hard ones"},
+    "granite": {"id": 20, "breaks": "plates", "hole": [0.7, 1.33], "rim": 0.6, "wall": 80, "ledge": 2.3, "piece": [30, 270], "crack": 0, "crackMin": 100, "reach": 2.5, "goes": 0, "holds": 8, "holdsWet": 8, "rule": "rock", "from": "lab", "note": "no beds: the blow makes its own star of a few long cracks, about 1.1 radii apart, and curved shells peel off between them"},
+    "basalt": {"id": 21, "breaks": "blocks", "hole": [0.75, 1.3], "rim": 1.1, "wall": 90, "ledge": 0.4, "piece": [25, 190], "crack": 0.4, "crackMin": 25, "reach": 1.6, "goes": 0.5, "holds": 6, "holdsWet": 6, "rule": "volcanic", "from": "lab", "note": "upright columns; each snaps once. Digs 1.3 times as deep as asked"},
+    "schist": {"id": 22, "breaks": "shards", "hole": [0.7, 1.33], "rim": 0.8, "wall": 60, "ledge": 0.8, "piece": [20, 90], "crack": 0.8, "crackMin": 20, "reach": 1.8, "goes": 0.35, "holds": 2.5, "holdsWet": 2, "rule": "layered", "from": "guess", "note": "as thin hard beds at a steep tilt"},
+    "tuff": {"id": 23, "breaks": "blocks", "hole": [0.85, 1.1], "rim": 0.9, "wall": 70, "ledge": 1.5, "piece": [40, 110], "crack": 1.5, "crackMin": 40, "reach": 1.4, "goes": 0.45, "holds": 2, "holdsWet": 1.4, "rule": "layered", "from": "guess", "note": "as a soft sandstone"}
+  }
+}

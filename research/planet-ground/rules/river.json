@@ -1,0 +1,6 @@
+{
+  "_why": "The healthy river: how far its water lies below the bank, half its width, its depth, how ragged its edge is",
+  "below": 14, "half": 95, "deep": 34, "wander": 14,
+  "_spill": "A blow's lowest lip must be this much under the river before the river leaves by it; the new channel is narrower; step is one stride downhill; leftOver is how far the old bed's water drops",
+  "spillBy": 6, "newHalf": 52, "newDeep": 20, "step": 90, "leftOver": 24
+}

@@ -1,0 +1,10 @@
+{
+  "_why": "Ordinary ground: a skin and loose soil over bedded rock (World's column). cover: mean soil depth in units; vary: how much that changes; coldFrom: the climate's cold at which the soil is frozen hard",
+  "cover": 120, "vary": 0.35, "varyScale": 900, "skin": 9, "coldFrom": 0.5,
+  "_warm": "Thawed soil: it slumps wider than the blow (widen), in steps (step, as a share of the depth of soil), each keeping its turf; the turf mat holds on to the lip and droops (flap); the hole fills to table below the old ground if the climate is wet",
+  "rim": 1, "gouge": 0.85, "widen": 1.32, "step": 0.36, "riser": 0.3, "ragged": 0.16, "raggedScale": 0.42, "flap": 0.2, "table": 128, "wetFrom": 0.35,
+  "_cold": "Frozen soil: many-sided plates as wide as the soil is deep times plate; a plate goes when the cut at its middle is past goes x its thickness, clean down to the rock; before that it tips; cracks reach crackReach radii",
+  "plate": 1.25, "plateJitter": 0.75, "goes": 0.42, "tip": 0.55, "crackReach": 1.75, "crackWidth": 5, "crackDepth": 26, "snow": 12, "snowOff": 1.12,
+  "_pieces": "clod: soft lumps thrown out when warm; slab: frozen plates thrown out when cold. Grid in units for a 480 blow",
+  "grid": 120, "reach": 2.3, "clod": 0.16, "slab": 0.3, "share": 0.42
+}
