@@ -19,3 +19,11 @@ The old row that expected the map to be left out is replaced.
 **Words.** The setting's help loses "or hidden": "Auto is Medium, drawn smaller when your control list needs the room."
 
 Apply with `git apply`.
+
+## guide-row.patch (2026-12-22, on top of the map fix)
+
+Test only. The map patch failed one row of the whole check: the row still said the globe never costs a full guide a line, which cannot be true once the globe is never left out. The row now says which lines it may take (`guide column: the globe on Auto takes lines from the end of a full guide only`) and prints them per size.
+
+Lines the globe takes from a full guide at normal text, on Auto: 1280x720 four (Brace; Energy (hold); Power (hold); Dodge, sprint), 1280x800 three (Power (hold); Dodge, sprint; Specials), 1920x1080 and 2560x1440 two (Dodge, sprint; Specials). At 1280x720 with Text size 1.25 it also takes the Strike stick line; at 1.5 it takes Big blow and Guard too.
+
+`git apply docs/ui/pending/map-stays/guide-row.patch`
