@@ -376,7 +376,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 }
 // G. The floor rule: a hole shows from the inside. On every ground at every tier its floor starts to rise within 4.5 fighters of its middle, on both sides, by a slope or by its lowest ledge.
 // A blow whose own hole would not do that gets a step in its depth; one whose hole already does is left the same to the byte. The middle keeps its depth and the hole its width. The step is no compass ring.
-// Still open, and not counted here: rock in beds thicker than the hole is deep (old high ground everywhere; sea floor, rift and river and desert beds at the low tiers), and thawed soil at tier 3 by 0.2.
+// Still open, and not counted here: wide tier 1 holes whose own wall stands at 4.8, rift and river and desert beds at tier 2, and thawed soil at tier 3 by 0.2.
 {
   const F = R.floor, c = R.cell, need = F.rise * BH;
   ok(F.on === true, 'the floor rule is switched off');
@@ -387,24 +387,70 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   const hole = (P, tier, shape, x0, on) => { F.on = on; const S = PG.fresh(P, shape); PG.hit(S, x0, tier); PG.surface(S, 0); F.on = true; return S; };
   const span = (S) => { let a = -1, b = -1; for (let i = 0; i < S.h.length; i++) if (S.h[i] < S.P.h0[i] - 0.5) { if (a < 0) a = i; b = i; } return a + ':' + b; };
   const made = (d) => [0, 1, 2].map((s) => PG.place({ seed: 2468013 + s * 104729, slope: 0.01, rugged: 0.8, ...d }));
-  const must = [['rift', { kind: 'rock', rock: 2 }, [3, 4]], ['old sea bed', { kind: 'rock', rock: 6 }, [3, 4]], ['river and desert beds', { kind: 'rock', rock: 7 }, [3, 4]], ['lava field', { kind: 'rock', rock: 1 }, [1, 2, 3, 4]],
+  const must = [['old high ground', { kind: 'rock', rock: 5 }, [1, 2, 3, 4]], ['rift', { kind: 'rock', rock: 2 }, [3, 4]], ['old sea bed', { kind: 'rock', rock: 6 }, [3, 4]], ['river and desert beds', { kind: 'rock', rock: 7 }, [3, 4]], ['lava field', { kind: 'rock', rock: 1 }, [1, 2, 3, 4]],
     ['folded range', { kind: 'rock', rock: 3 }, [1, 2, 3, 4]], ['worn range', { kind: 'rock', rock: 4 }, [1, 2, 3, 4]], ['plain gray rock', { kind: 'rock' }, [2, 3, 4]], ['frozen soil', { kind: 'soil', wet: 0.2, cold: 0.9 }, [1, 2, 3, 4]], ['ice', { kind: 'ice' }, [1, 2, 3, 4]], ['a street', { kind: 'street' }, [1, 2, 3, 4]], ['sand', { kind: 'sand' }, [1, 2, 3, 4]]];
   let holes = 0, rises = 0, stepped = 0, same = 0, unstepped = 0, needed = 0, deepSame = 0, wideSame = 0, worst = '', bad = '', came = 0;
   for (const [name, d, tiers] of must) for (const P of made(d)) for (const tier of tiers) for (const x0 of [3000, 4503, 6000]) {
-    const A = hole(P, tier, 0, x0, true), B = hole(P, tier, 0, x0, false), fl = A.sorted[0].fl || 0, fa = far(A, x0), fb = far(B, x0); holes++;
+    const A = hole(P, tier, 0, x0, true), B = hole(P, tier, 0, x0, false), bn = A.sorted[0].bn || 0, fl = (A.sorted[0].fl || 0) + bn, fa = far(A, x0), fb = far(B, x0); holes++;
     if (fa <= F.within * BH) rises++; else worst = name + ' tier ' + tier + ' at ' + (fa / BH).toFixed(1);
     if (!fl) { unstepped++; if (PG.hash(A) === PG.hash(B) && A.h.join() === B.h.join()) same++; }
-    else { stepped++; if (fb > F.within * BH) needed++; const i0 = Math.round(x0 / c - 0.5); let da = 0, db = 0; for (let i = i0 - 3; i <= i0 + 3; i++) { da = Math.max(da, P.h0[i] - A.h[i]); db = Math.max(db, P.h0[i] - B.h[i]); } let ta = 0, tb = 0; for (let i = 0; i < A.h.length; i++) { ta = Math.max(ta, P.h0[i] - A.h[i]); tb = Math.max(tb, P.h0[i] - B.h[i]); } came = Math.max(came, tb - ta); if (Math.abs(da - db) < 1e-9 && ta <= tb + 1e-9) deepSame++; else bad += ' deepest ' + name + ' tier ' + tier + ' ' + (tb / BH).toFixed(2) + ' to ' + (ta / BH).toFixed(2); if (span(A) === span(B)) wideSame++; else bad += ' width ' + name + ' tier ' + tier + ' ' + span(B) + ' to ' + span(A); }
+    else { stepped++; if (fb > F.within * BH) needed++; const i0 = Math.round(x0 / c - 0.5); let da = 0, db = 0; for (let i = i0 - 3; i <= i0 + 3; i++) { da = Math.max(da, P.h0[i] - A.h[i]); db = Math.max(db, P.h0[i] - B.h[i]); } let ta = 0, tb = 0; for (let i = 0; i < A.h.length; i++) { ta = Math.max(ta, P.h0[i] - A.h[i]); tb = Math.max(tb, P.h0[i] - B.h[i]); } came = Math.max(came, tb - ta); if ((bn || Math.abs(da - db) < 1e-9) && ta <= tb + 1e-9) deepSame++; else bad += ' deepest ' + name + ' tier ' + tier + ' ' + (tb / BH).toFixed(2) + ' to ' + (ta / BH).toFixed(2); if (span(A) === span(B)) wideSame++; else bad += ' width ' + name + ' tier ' + tier + ' ' + span(B) + ' to ' + span(A); }
   }
   ok(holes > 300 && rises === holes, "a hole's floor does not start to rise within 4.5 fighters of its middle (" + rises + ' of ' + holes + '; ' + worst + ')');
   ok(unstepped > 100 && same === unstepped, 'a hole that already rose in time is not the same to the byte with the floor rule on (' + same + ' of ' + unstepped + ')');
-  ok(stepped > 40 && needed === stepped, 'a blow was given a step that its hole did not need (' + needed + ' of ' + stepped + ')');
+  ok(stepped > 40 && needed === stepped, 'a blow was given a step, or opened the rock\'s splits, when its hole did not need it (' + needed + ' of ' + stepped + ')');
   ok(deepSame === stepped && wideSame === stepped, 'a step changed the depth at the middle of a hole, made it deeper somewhere, or changed its width (' + deepSame + ', ' + wideSame + ' of ' + stepped + ';' + bad + ')');
-  { let n = 0, up = 0; for (const P of made({ kind: 'rock', rock: 0 })) for (const x0 of [3000, 4503, 6000]) { n++; if (far(hole(P, 4, 0, x0, true), x0) <= F.within * BH) up++; } ok(up >= n - 2, 'on the sea floor, whose beds are thick, fewer than seven tier 4 holes in nine rise in time (' + up + ' of ' + n + ')'); }
+  { let n = 0, up = 0; for (const P of made({ kind: 'rock', rock: 0 })) for (const tier of [2, 3, 4]) for (const x0 of [3000, 4503, 6000]) { n++; if (far(hole(P, tier, 0, x0, true), x0) <= F.within * BH) up++; } ok(up >= n - 2, 'on the sea floor, whose beds are thick, fewer than 25 holes in 27 at tiers 2 to 4 rise in time (' + up + ' of ' + n + ')'); }
   console.log('floor rule: ' + holes + ' holes tried, ' + stepped + ' given a step, ' + unstepped + ' left the same to the byte; where a deepest spot lay off to one side it came up by at most ' + (came / BH).toFixed(2) + ' fighters');
   { const P = made({ kind: 'rock', rock: 2 })[0], b = { x: 4500, b: 4, R: PG.radius(P, 4, 0), D: PG.depth(P, 4, 0), fl: 0.4, fr: 1 }, at = []; for (let k = 0; k <= 24; k++) at.push(PG.floorEdge(P, b, Math.PI * k / 24) / BH);
     ok(Math.max(...at) - Math.min(...at) > 0.3 && Math.max(...at) <= F.r + F.vary + 1e-9 && Math.min(...at) >= F.r - F.vary - 1e-9 && Math.abs(at[0] - at[24]) > 0.02, 'the step lies at one distance all the way round, like a ring drawn with a compass (' + Math.min(...at).toFixed(2) + ' to ' + Math.max(...at).toFixed(2) + ')');
     const L = [{ x: 4000, b: 4 }, { x: 5200, b: 4 }, { x: 4700, b: 3 }]; ok(PG.hash(PG.build(P, L, 0)) === PG.hash(PG.build(P, [L[2], L[0], L[1]], 0)) && PG.build(P, L, 0).sorted.some((q) => q.fl > 0), 'with stepped blows the ground depends on the order they came in'); }
+}
+// H. The thick-bedded rocks break along splits of their own, each for its own reason, and the splits are in the rock before any blow.
+// Granite (old high ground) splits in sheets that follow the surface, thin at the top and thicker with depth: its own rule at every blow. The rift's columns snap at uneven heights; the sea floor breaks
+// one pillow high with a scalloped top; a thick red bed breaks once, half way. Those three open only for a blow whose hole needs them, and a block breaks by benches only if every blow that reaches it opened them,
+// so one more blow can never raise the ground.
+{
+  const mk = (rock, s) => PG.place({ seed: 97531 + s * 104729, kind: 'rock', rock, slope: 0.01, rugged: 0.8 }), c = R.cell;
+  { const o = R.rocks[5].bench, s = R.rocks[0].bench, r = R.rocks[2].bench, v = R.rocks[7].bench;
+    ok(R.benches.on === true && o && o.kind === 'sheet' && o.first === 0.5 && o.last === 1.2 && o.by === 2.6 && s && s.kind === 'pillow' && s.each === 38 && s.dip > 0 && s.dip <= 0.3 * s.each && r && r.kind === 'snap' && r.off <= 0.5 * BH && r.off >= 0.3 * BH && v && v.kind === 'half' && v.most === 3 && !R.rocks[3].bench && !R.rocks[4].bench,
+      "the rocks' own splits are not as ruled: granite sheets from 0.5 to 1.2 by 2.6 down, pillows one pillow high, rift columns within half a fighter, a red bed once and only to tier 3"); }
+  // granite: the sheets, and a hole made of them
+  { const P = mk(5, 0), sh = P.sheets || [0], th = sh.map((d, i) => d - (i ? sh[i - 1] : 0)); let grows = true, deepOk = true; for (let i = 1; i < th.length; i++) { if (th[i] < th[i - 1] - 1e-9) grows = false; if (sh[i - 1] >= 2.6 * BH && Math.abs(th[i] - 1.2 * BH) > 1e-6) deepOk = false; }
+    ok(Math.abs(th[0] - 0.5 * BH) < 1e-6 && grows && deepOk && th[1] > th[0], 'granite sheets are not half a fighter thick at the top, thicker with depth, and 1.2 from the depth of a tier 4 hole');
+    let onSheet = 0, dug = 0, levels = new Set(); for (const tier of [2, 4]) { const S = PG.fresh(P, 0); PG.hit(S, 4500, tier); PG.surface(S, 0); for (let i = 0; i < S.h.length; i++) { const dd = P.h0[i] - S.h[i]; if (dd > 0.5) { dug++; if (sh.some((q) => Math.abs(q - dd) < 1e-6)) { onSheet++; levels.add(Math.round(dd)); } } } }
+    ok(dug > 200 && onSheet === dug && levels.size >= 3, 'a hole in granite is not floored by its sheets, each following the surface (' + onSheet + ' of ' + dug + ' columns, ' + levels.size + ' levels)');
+    const S4 = PG.fresh(P, 0); PG.hit(S4, 4500, 4); PG.surface(S4, 0); let a = -1, e = -1; for (let i = 0; i < S4.h.length; i++) if (S4.h[i] < P.h0[i] - 0.5) { if (a < 0) a = i; e = i; }
+    ok((e - a) * c > 1.5 * PG.radius(P, 4, 0), 'a tier 4 hole in granite is a narrow pit, not a stepped dish about as wide as the blow (' + ((e - a) * c / BH).toFixed(1) + ' fighters)'); }
+  // the three that open only when needed: their splits, bed by bed
+  { const P = mk(2, 0), k = P.beds.findIndex((b, i) => i > 0 && b.subs && b.subs.length >= 2), offs = new Set(); let within = true, near = true, prev = null;
+    if (k > 0) for (let x = 3000; x < 3900; x += 9) { const blk = PG.blockOf(P, k, x), z = PG.slices(P, k, x, blk, true), o = z[1] - (P.top0[k] - P.beds[k].subs[0]); offs.add(Math.round(o)); if (Math.abs(o) > R.rocks[2].bench.off / 2 + 1e-9) within = false; if (prev !== null && Math.abs(o - prev) > 0.5 * BH + 1e-9) near = false; prev = o; }
+    ok(k > 0 && within && near && offs.size >= 4, 'the columns of the rift do not snap at uneven heights, neighbours within half a fighter (' + offs.size + ' heights)'); }
+  { const P = mk(0, 0), k = P.beds.findIndex((b, i) => i > 0 && b.subs && b.subs.length >= 1), bd = k > 0 ? P.beds[k] : { thick: 0, subs: [] }, each = bd.thick / (bd.subs.length + 1), z1 = k > 0 ? PG.slices(P, k, 3000, PG.blockOf(P, k, 3000), true) : [], tops = new Set(); if (k > 0) for (let x = 3000; x < 3104; x += 4) tops.add(Math.round(PG.slices(P, k, x, PG.blockOf(P, k, x), true)[1] * 2));
+    ok(k > 0 && each > 0.7 * 38 && each < 1.4 * 38 && z1.length === bd.subs.length + 2 && tops.size >= 4, 'a bench of the sea floor is not one pillow high with a scalloped top (' + each.toFixed(0) + ' units, ' + tops.size + ' heights along 100 units)'); }
+  { const P = mk(7, 0); let good = 0, thick = 0, thin = 0; P.beds.forEach((b, i) => { if (!i || !b.hard || !b.rock) return; if (b.thick >= 60) { thick++; if (b.subs && b.subs.length === 1 && b.subs[0] > 0.41 * b.thick && b.subs[0] < 0.59 * b.thick) good++; } else if (b.subs) thin++; });
+    const S = PG.fresh(P, 0); PG.hit(S, 4500, 4); ok(thick > 2 && good === thick && thin === 0 && !S.sorted[0].bn, 'a thick red bed does not break once, half way, or a thin one breaks, or a tier 4 blow opens it (' + good + ' of ' + thick + ')'); }
+  // one more blow never raises the ground, in either order, and the order does not matter
+  { let pairs = 0, down = 0, same = 0, opened = 0; for (const rock of [0, 2, 7, 5]) for (let s = 0; s < 2; s++) { const P = mk(rock, s); for (const [ta, tb, off] of [[2, 4, 0], [4, 2, 0], [2, 4, 400], [3, 3, 300], [1, 4, 150], [2, 2, 500], [3, 2, 0]]) {
+      const A = { x: 4500, b: ta }, B = { x: 4500 + off, b: tb }, S1 = PG.build(P, [A], 0), S2 = PG.build(P, [A, B], 0), S3 = PG.build(P, [B, A], 0), SB = PG.build(P, [B], 0); pairs++;
+      let ok1 = true; for (let i = 0; i < S1.h.length; i++) if (S2.h[i] > S1.h[i] + 1e-9 || S2.h[i] > SB.h[i] + 1e-9) { ok1 = false; break; } if (ok1) down++; if (PG.hash(S2) === PG.hash(S3)) same++; if (S2.sorted.some((q) => q.bn)) opened++; } }
+    ok(pairs === 56 && down === pairs, 'on a rock with splits a second blow raised ground the first had dug (' + down + ' of ' + pairs + ')');
+    ok(same === pairs && opened > 8, 'on a rock with splits the ground depends on the order of the blows, or no blow opened them (' + same + ' of ' + pairs + ', ' + opened + ' opened)'); }
+  // the splits are in the rock before any blow: the untouched cut shows them, and the ground itself is the same with them or without
+  { let shown = 0, sameGround = 0; for (const rock of [0, 2, 7, 5]) { const Wp = 400, Hp = 260, P1 = mk(rock, 1); R.benches.on = false; const P0 = mk(rock, 1); R.benches.on = true; const S1 = PG.fresh(P1, 0), S0 = PG.fresh(P0, 0), zc = PG.surface(S1, 4500) - 60;
+      const b1 = new Uint8ClampedArray(Wp * Hp * 4), b0 = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S1, 4500, zc, 1, b1, Wp, Hp); PG.paint(S0, 4500, zc, 1, b0, Wp, Hp); let diff = 0; for (let i = 0; i < b1.length; i += 4) if (b1[i] !== b0[i] || b1[i + 1] !== b0[i + 1] || b1[i + 2] !== b0[i + 2]) diff++;
+      if (diff > 150 && diff < 0.2 * Wp * Hp) shown++; if (S1.h.join() === S0.h.join()) sameGround++; }
+    ok(shown === 4 && sameGround === 4, 'the splits are not drawn faintly in rock no blow has touched (' + shown + ' of 4 rocks), or they change untouched ground'); }
+  // (a rock that is itself nearly white, the old sea bed, stays pale: the rule can do no more for it)
+  // Art's three, before it went in: no lit floor near white; granite's split lines fainter; its upright cracks drawn at least 6 fighters apart along any one sheet
+  { const hex = (q) => [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)), mixed = (a, b, f) => hex(a).map((v, i) => Math.round(v * (1 - f) + hex(b)[i] * f)); let bright = 0, ruled = 0;
+    for (let i = 0; i < 8; i++) { const T = PG.tonesOf(mk(i, 0).K), top = T.farTop, lit = (top[0] + top[1] + top[2]) / 3 * R.far.lit, bs = hex(R.rocks[i].base), pale = (bs[0] + bs[1] + bs[2]) / 3 * R.far.lit > R.far.nearWhite; if (lit > R.far.nearWhite && !pale) bright++; const want = mixed(R.rocks[i].base, R.far.floorWarm, R.far.floorMix), light = hex(R.rocks[i].light), wasWhite = (light[0] + light[1] + light[2]) / 3 * R.far.lit > R.far.nearWhite; if (wasWhite ? top.every((v, q) => Math.abs(v - want[q]) <= 1) : top.every((v, q) => v === light[q])) ruled++; }
+    const og = PG.tonesOf(mk(5, 0).K).farTop;
+    ok(bright === 0 && ruled === 8 && R.far.floorMix === 0.15 && R.far.floorWarm === '#fff4dc' && Math.abs(og[0] - 0xd7) <= 1 && Math.abs(og[1] - 0xaf) <= 1 && Math.abs(og[2] - 0xa6) <= 1, 'a lit floor behind the cut comes out near white, as bright as the fighter (' + bright + ' rocks), or the rule for it is not base 15% toward the warm white (' + ruled + ' of 8)');
+    const P = mk(5, 0), fa = PG.tonesOf(P.K).faint, want2 = mixed(R.rocks[5].base, R.rocks[5].dark, 0.25); ok(R.rocks[5].bench.faint === 0.25 && fa.every((v, q) => Math.abs(v - want2[q]) <= 1), "granite's split lines are not the base a quarter toward the dark tone");
+    let near = 0, drawn = 0; for (let m = 0; m < 6; m++) { let last = -1e9; for (let x = 50; x < P.W - 50;) { const b = PG.sheetBlock(P, m, x); if (PG.sheetCrack(P, m, b)) { drawn++; if (b.x0 - last < 6 * BH) near++; last = b.x0; } x = b.x1 + 1; } }
+    ok(drawn > 12 && near === 0, 'the upright cracks drawn in untouched granite stand closer than 6 fighters apart along one sheet (' + near + ' of ' + drawn + ')'); }
+  ok(html.includes('benches: function (on) { PG.RULES.benches.on = !!on; }') && html.includes('else if (shZ && z <= rockTop && splitAt(shZ, shE, z, ppu)) c = T.faint;'), 'the page cannot make a place with or without its splits, or does not draw them');
 }
 // the heap has its own mark and is wider than a crater's rim; a round blow leaves no heap; a later crater over a plate clears it; plates are pieces and change no ground
 {
