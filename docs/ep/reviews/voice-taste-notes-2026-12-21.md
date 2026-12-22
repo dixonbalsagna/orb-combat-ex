@@ -4,6 +4,19 @@ For the EP, to pass to whoever writes voice lines next. I am an estimate of Orb,
 
 This page replaces my three messages of the evening. One claim in the first of them was wrong and is corrected in section 3.
 
+## 0. Read this first: where Orb's marks on round 3 proved me wrong
+
+Orb marked round 3 the same night (`docs/narrative/voice-lab/warm-up-round-3-key.md`, at its end). I had ticked "like it" on all ten of our lines. Orb called two "cool", one "close", and sent seven back. So my screen did not predict Orb, and parts of section 1 below pointed the wrong way. What I take from Orb's own words:
+
+1. **The scale is cool, close, no.** A line that isn't bad is a no. I was marking "doesn't sound written" and calling it a like. From now on I mark three ways and I'm stingy with cool.
+2. **Plain was the cure, not the goal.** Points 1 to 4 of section 1 come from Orb's October rewrites of the Protagonist and the Rival. They tell a writer how not to sound written. They don't make a line cool, and for Orza and Bolus they undersell what Orb wants. Read them as a floor.
+3. **Orb wants more flavour in these two, said cleanly.** On Orza: "could be written more haughty, dismissive". On Bolus's lines: "cleaner rewrite", twice, and directions that are richer than anything on the sheet: "comments on what fear response does to the meal, the lean meat spoils, the fats dry up, what are this robots tastes like, where do they come from?" and "sensor timing needs recalibrating...". That is a fighter with opinions and his own words, not a fighter kept vague to be safe.
+4. **Orb marks the idea and the words apart.** "i like the concept / theme though", "i like the idea but this one isn't doing it for me". Seven lines went back with the idea kept. A rewrite keeps the idea and finds sharper words; it doesn't start again.
+5. **I had Bolus half wrong.** I said he should never say he's hungry and should only fuss over his food. Hungry is right. But Orb's notes ask for a connoisseur who knows exactly what fear does to meat, and a machine that talks like one. And his past stays open, in Orb's words: "i want bolus' backstory shrouded in mystery, but it's implied some horrific ritual imbued his chassis with vicious hunger, biological mechanical character". Nothing we write should settle where he came from.
+6. **Taunts may run long.** Orb's standing direction in the voice bibles: let a taunt run a little longer so it isn't awkward, and whole sentences over clipped ones. Short is for a line said mid-blow.
+
+My reading of what made Orb's two "cool" lines cool ("Get up, we want to do that again!" and "We're going to break that hand."): each says what she is about to do to you, in her own voice, with nothing to decode. I had called the first one too sporting for her. Orb didn't.
+
 ## 1. What I think Orb's taste is
 
 1. **The bar is "passable", not brilliant.** Orb's words: "quips should be pithy, punchy, passable". A line passes when nobody notices it was written. A perfect block is heard about seven times a match. A plain line survives the tenth hearing; a clever one dies on the second. Test every line by imagining it the tenth time.
