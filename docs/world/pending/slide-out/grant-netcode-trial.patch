@@ -1,0 +1,13 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 2860ed2d1..9de94dad9 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -103,6 +103,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
+ 			"heap_records":
+ 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
++			"slide_out":
++				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
+ 			"ballistic_shots":
+ 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+ 				SimShots.ballisticOverride = v
