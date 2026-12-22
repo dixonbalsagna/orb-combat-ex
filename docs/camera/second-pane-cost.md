@@ -4,11 +4,11 @@ For the EP. Performance's row 2: a full second pane costs 2.5 to 3.1 ms mean aga
 
 ## The answer
 
-**It needn't give up anything Orb would see.** The second pane does work for things that aren't in its picture. Leaving that out is the whole plan. Whether it gets under 2.0 can't be told until the pane is timed by piece, because the parts I can name don't add up to the full cost.
+**It needn't give up anything Orb would see.** The second pane does work for things that aren't in its picture. Leaving that out is the whole plan. Whether it gets under 2.0 can't be told until the pane is timed by piece, because the parts I can name may not add up to the full cost.
 
 **Two things about the 2.5 to 3.1:**
 
-1. **It probably reads low.** The ground's tile fill gives time back when a frame gets longer: half of every millisecond (`TILE_FILL_ROOM` 0.5, in `_fill_slice`). So a pane that does 1 ms of work lengthens an uncapped frame by about 0.67 ms. Turned round, 2.5 to 3.1 is about **3.8 to 4.7 ms of work** (*arithmetic*, for the fill between its 0.75 and 6 ms limits). On a 60 Hz screen the fill is already at its least, so the pane costs its full work there. Rendering's fill-pace fix will change this reading even if the pane stays the same, so the "before" has to be taken with that fix in or out on both sides.
+1. **It may read low.** The ground's tile fill gives time back when a frame gets longer: half of every millisecond (`TILE_FILL_ROOM` 0.5, in `_fill_slice`), so a pane that does 1 ms of work can lengthen an uncapped frame by only 0.67 ms. **Performance's correction:** that holds only while no near tile is urgent. A waiting tile within 3,000 units pins the fill, and then the full work shows. Nobody has logged how often that is, so the pane's real work is **somewhere from 2.5 to 3.1 up to 3.8 to 4.7 ms** (docs/perf/speed-rows-1-2.md). My "before" pins the fill in both arms (`RenderTileField.steady_fill`), which shows the work itself.
 2. **It compares different moments** of the match, as Performance says. `--nosplit` is the control.
 
 **The partner inset isn't cheap as built.** The budget table hopes for "the cheaper inset in place of a full second pane". The inset is smaller, but it goes through the same `PaneWorld.render`, and nearly all the cost is there, on the main thread. The graphics card takes 0.07 ms of the frame. So on this PC a small strip costs about what a full pane does, and more in a Pile-On, where it also poses all 13 bodies. The cuts below help both.
@@ -22,7 +22,7 @@ For the EP. Performance's row 2: a full second pane costs 2.5 to 3.1 ms mean aga
 | Ground: tiles chosen, the sight line, bowls, scars, water marks | about 0.45 ms | Partly. The scar strip and the water marks are the same for every pane and are worked out again |
 | Effects, particles, beams | about 0.3 ms | Culled by width, not by the divider |
 | Cut-aways, lane marks, sky, sending it to the card | not read | Yes |
-| **Total named** | **1.7 to 2.5 ms** | against 3.8 to 4.7 of work, so **1.3 to 3.0 ms has no name yet** |
+| **Total named** | **1.7 to 2.5 ms** | against 2.5 to 4.7 of work, so **anything from 0 to 3.0 ms has no name yet** |
 
 The split's culling (docs/rendering/split-culling.md) used to leave out what's behind the divider. It only runs on the old ground: `PaneWorld.render` calls `cull_to` in the branch the tile ground doesn't take, and the tile ground never reads `vis_plane`.
 
@@ -38,7 +38,7 @@ The split's culling (docs/rendering/split-culling.md) used to leave out what's b
 | Draw the second pane every other frame | About half | Half the screen at 30 a second beside 60 | **No** |
 | Drop effects, crowds or shadows in it | Up to 0.3 ms | Hits without sparks in one player's half | **No** |
 | Split later or join sooner | Fewer frames with two panes, but each costs the same | Smaller fighters. Orb and a friend tuned that line | **No** |
-| Hold the partner strip as a still | Nearly all of it, while it's still | A frozen picture. It's what Reduce flashing does already | Not as the default |
+| Hold the partner strip as a still | Nearly all of it, while it's still | A frozen picture. The code does this today under Reduce flashing, which is on by default. That's my mistake: Game Design ruled on 20 December that it's live there, and a still only with Reduced motion or Panel cut-ins Still | **No**, so the strip's usual cost is the live one |
 
 Cut 1 is only for the second pane and the strip. The HUD, the target line and the flash views read the first pane's bodies, so that one keeps posing everybody.
 
@@ -48,8 +48,8 @@ The code is Rendering's (`pane_world.gd`, `planet_view.gd`, `tile_ground.gd`) an
 
 ## When there's a lane
 
-1. **My own "before"**: the bench as Performance ran it, and the same with `--nosplit` after `--bench`. Three of each, interleaved, a new build's first run thrown away. The end hash must stay `cba568b562a0f2eb` on the commit it was read on, and both arms must match on any other.
-2. **Timers on the second pane's pieces**, to name the missing 1.3 to 3.0 ms. Each cut's estimate above gets replaced by a reading before I write it.
+1. **My own "before"**: the bench as Performance ran it, and the same with `--nosplit` after `--bench`. Three of each, interleaved, the fill pinned in both, a new build's first run thrown away. The end hash must stay `cba568b562a0f2eb` on the commit it was read on, and both arms must match on any other.
+2. **Timers on the second pane's pieces**, to name whatever is missing. Each cut's estimate above gets replaced by a reading before I write it.
 3. **Cut 1, then cut 2**, each its own switch, off and on the same build. Stop when the mean is under 2.0 on the work, not only on the elastic frame.
 4. **Proof that nothing shows:** the same frames drawn with the cuts on and off, compared pixel for pixel in the split, then a bench. If a frame differs, the cut goes back.
 5. **The strip in a Pile-On** needs its own scene. The bench has no Pile-On and the window guard doesn't allow one, so that's a question for Performance.
