@@ -40,3 +40,21 @@ For the EP, on Game Design's canyons and rock craters. **From reading the code a
 - **A body thrown into depth, behind the line.** The rule that holds the ground down only covers the near side, so a rim between that body and the line could hide it.
 
 **Before building:** a small check with a made-up 16 bh drop and a 6 bh crater, reading size, split, zoom step and feet. Then changes 1 and 5 go through the look gate with a side-by-side. Nothing here draws over a fighter, cuts or fades.
+
+## How wide the picture is, for sizing craters
+
+In body heights, on a 16:9 screen. The duel and split rows are sums from the camera's code. The Pile-On rows start from a staged reading at tier 1 (`co-op-passes.md`). The middle value over whole matches is still to come.
+
+| View | Tier 1 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: |
+| Duel, one view, up to about 8 apart | 15 | 17 | 18 |
+| Duel, 12 apart | 18 | 20.5 | 22 |
+| Duel, 16 apart | 22 | 25 | 27 |
+| Duel, 20 apart | 26 | 29.5 | 32 |
+| Pile-On, one shared screen, players up to 14 apart | 20 | 23 | 24 |
+| Pile-On, your own PC | 15 to 18 | 17 to 20.5 | 18 to 22 |
+| Half of an even split | 9 to 10.5 | 10 to 12 | 11 to 13 |
+
+**The largest hole whose edges both show,** with the fighter in its middle and 1 to spare, as a radius at tier 3: 7.4 in a close duel, 9.2 at 12 apart, 10.4 on a shared Pile-On screen, 7.5 to 9.2 on your own PC in Pile-On, 4 to 5 in half a split.
+
+**One edge is easier.** A duel's picture is centred between the two fighters, so the edge on the rival's side shows sooner: at tier 3, 3 apart, about 10 that way and 7 the other. The Executive Producer leans to one visible edge being enough, with a split not counted; the ruling is Game Design's.
