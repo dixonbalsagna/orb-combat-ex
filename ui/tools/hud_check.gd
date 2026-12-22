@@ -6825,6 +6825,13 @@ func _split_rules() -> void:
 	var chips_p: Array = UiSplit.pointers(lay_p, held_rec, anc_p, lay_p.s)
 	_ok(UiSplit.rival_side(held_rec, 0) == -1 and UiSplit.rival_side(held_rec, 1) == 1 and chips_p.size() == 2 and (chips_p[0]["dir"] as Vector2).x < -0.99 and (chips_p[1]["dir"] as Vector2).x > 0.99, "pointers: the layout still holds the old side but the rival has flown past, so each arrow follows the rival's real direction")
 	_ok((chips_p[0]["pos"] as Vector2).x < 640.0 and (chips_p[1]["pos"] as Vector2).x > 640.0 and lay_p.safe.grow(1.0).has_point(chips_p[0]["pos"]) and lay_p.safe.grow(1.0).has_point(chips_p[1]["pos"]), "pointers: and each chip sits at the edge toward him, inside the safe area")
+	# As the screen opens after a throw the two are still together and the number would read "0": no marker then (nothing under 2.5 body heights, which rounds to 0).
+	var near_counts := PackedInt32Array()
+	for bh in [0.0, 1.0, 2.4, 2.6, 40.0]:
+		var near_rec: Dictionary = held_rec.duplicate(true)
+		near_rec["dist_bh"] = bh
+		near_counts.append(UiSplit.pointers(lay_p, near_rec, anc_p, lay_p.s).size())
+	_ok(near_counts == PackedInt32Array([0, 0, 0, 2, 2]) and UiSplit.dist_text(2.4) == "0" and UiSplit.dist_text(2.6) == "5", "hud split: no distance marker while its number would read 0 (%s)" % str(near_counts))
 	var agree_rec: Dictionary = held_rec.duplicate(true)
 	agree_rec["ring"]["angle_B"] = 1.0 + 3000.0 / SimConst.W * TAU
 	var chips_a: Array = UiSplit.pointers(lay_p, agree_rec, anc_p, lay_p.s)
