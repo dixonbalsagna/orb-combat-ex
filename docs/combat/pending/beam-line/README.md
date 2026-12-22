@@ -29,11 +29,11 @@ Cut from bf73a7b67 with `slam-crater` applied first. **All three land together.*
 
 ## Gates
 
-**`beam_line_check`, first run: 131 of 132 rows pass.** At four angles, two beam stages and four tiers: no round hole, no gap in the cut, the right width, and deeper with each tier.
+**`beam_line_check` passes.** At four angles, two beam stages and four tiers: no round hole, no gap in the cut, the right width, and deeper with each tier.
 
-**The one that failed asked too much,** so I changed the row, not the code. It fired a whole second beam over the first and expected no new marks. The skip looks back only a few marks, as the burn's does today. That covers a slow beam marking one spot twice, which is what the row now tests; its rerun is queued. A second beam along the same line adds its marks again. They cut no deeper.
+Its first run failed one row of 132, which asked too much: it fired a whole second beam over the first and expected no new marks. The skip looks back only a few marks, as the burn's does today. That covers a slow beam marking one spot twice, which is what the row now tests. A second beam along the same line adds its marks again. They cut no deeper.
 
-Queued: the negative control, then the signature, carry-on, burn and crater checks. Data check: 372 files, 0 errors.
+The negative control fails 25 lines, as it should. Queued: the signature, carry-on, burn and crater checks. Data check: 372 files, 0 errors.
 
 Still owed after those: the golden run (off must be the same match to the bit) and Rendering's 15 checks.
 

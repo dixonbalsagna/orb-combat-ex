@@ -13,39 +13,43 @@ Combat, 21 December 2026, on the Executive Producer's ruling. The why is in `doc
 | 70° and up | A slam, as today | None |
 
 - **The bowl has no raised rim.** It's a clean scoop, as Game Design's §1.9 asks.
-- **It opens just behind the body, never under it.** Dug on the spot, the body would drop into its own hole. So the bowl opens once the body is 1.3 of the bowl's radii past it, or when it stops. The dust of the landing should cover that short wait.
-- **The body's path should not change, but today it does.** See the first fault below.
+- **It opens just behind the body, never under it.** Dug on the spot, the body would drop into its own hole. A bowl also levels the ground around it, out to 1.45 of its radius, so it opens once the body is past that, sliding or in the air. The dust of the landing should cover that short wait.
+- **If the journey ends sooner, the bowl opens then,** moved back until its edge is where the body is. The touch is always inside it. This covers a stop, a wall, the player's brake, a recoil flip and a new hit.
+- **The body goes the same way to the same place** with this on or off.
 - **A bounce leaves a bowl too,** by the force the ground took and didn't give back. Today it leaves nothing.
 - **In the middle of a crater at least as big** it digs no bowl, only its trench. Otherwise each passing skid would make the old crater grow.
 - **Buildings beside a skid** are reached only as far as its trench is wide, so steeper skids reach a little less. The landing itself hurts what it did.
 
-## The patch
+## The patches
 
-`world.patch` (sha1 6cee7cdb0bfd, 6 files, no carriage returns), cut from bf73a7b67 with World's `trench-by-force` applied first. All of it is World's: `contact.gd`, `trench.gd`, `trench.json` `split`, its schema, a new check, and its line in `tools/world-checks.json`. No new state, so nothing changes in the match's hash with it off.
+They go on top of World's `trench-by-force.patch` and `grant-tools-cases.patch`, as committed in 5d84c9c4c. All ten ground patches (World's two, these two, `slam-crater`'s three and `beam-line`'s three) apply one after another on that commit.
 
-**The 45° rule** (a skid stops dead on anything steeper): the bowl's own side is about 19°, and a newer bowl takes the trench's start out from under it, so the two shouldn't add up. `split_landing_check` measures the steepest step at sixteen angles and tiers, and sends a second body across the marks.
+| Patch | sha1 | Owner | What |
+| :--- | :--- | :--- | :--- |
+| `world.patch` | cbe1ffe02e9f | World | `contact.gd`, `trench.gd`, `trench.json` `split`, its schema, the check, and its line in `tools/world-checks.json` |
+| `encounter.patch` | d555f1623560 | Encounter | One line in `launch.gd`: a body hit again in mid-skid leaves its bowl before the new launch overwrites the old one |
+
+No new state, so nothing changes in the match's hash with it off.
+
+**Not covered:** in Pile-On, a juggle that picks a body up in mid-skid. That path is Simulation's (`SimJuggle.send`), and the bowl is lost there. A body that flies into a tower before it's clear of its bowl may lose it too.
+
+**The 45° rule** (a skid stops dead on anything steeper): the bowl's own side is about 19°. `split_landing_check` measures the steepest step at sixteen angles and tiers, and sends a second body across the marks.
 
 ## Gates
 
-**`split_landing_check`, first run: 16 rows fail. Not ready to land.**
+**`split_landing_check` passes: 122 rows, 0 failed** (22 December, 00:13), at 15°, 30°, 45° and 60° and four tiers.
 
 | | Result |
 | :--- | :--- |
-| Bowl and trench share the force by angle | Pass, from 30° up |
-| The 45° rule | Pass at all sixteen angles and tiers. The steepest step is 0.75, where 1 would stop a skid |
-| A second body crosses the marks | It gets across and ends its journey as usual. The check doesn't yet tell a wall stop from an ordinary one |
+| The body's path, on against off | All 12 skids last the same number of steps and end within 0.1 units |
+| The bowl's depth | Within 2% of what the same blow digs in untouched ground, at every angle |
+| The 45° rule | The steepest step is 0.88, where 1 would stop a skid |
+| A second body across the marks | Crosses all sixteen, and never ends on a wall |
+| Cut short by the brake, a flip or a new hit | One bowl each, behind the body |
 | A slam at 80° | Unchanged |
-| Two runs, one ground | Pass |
-| **The body goes the same way with it on or off** | **Fails at all 12 skids.** Most end within 3 steps of each other, but one lasts 119 steps instead of 38 |
-| **A bowl at 15°** | **None is dug, at all four tiers** |
 
-Queued: the negative control.
+The data check passes (373 files, 0 errors). Running: `load_split` on this version, the negative control, then World's `trench_check` with this on top.
 
-### The two faults, from reading the code (no fix tried yet)
+**What it took.** The first version failed 16 rows. World fixed two causes in `trench-by-force`: a trench piece reached ahead of the body, and a new dig counted the trench it was about to take away as depth already there. The second version failed 12, all on the path, and that cause was here: the bowl opened at 1.3 radii, inside the ground it levels, and it opened at once when the body hopped.
 
-1. **The trench digs ahead of the body.** A trench piece on the planet has a rounded end that reaches past its last point by half its width. Main's trench is one column wide, so that's hardly anything. World's new trench is up to several bodies wide, so a body rides down into its own trench, and any change in the trench's size changes its slide. **This comes with `trench-by-force` itself,** and it breaks Game Design's "it opens as the body passes, never ahead". *Likely fix, World's:* end each piece half a width behind the body.
-2. **The bowl comes second, so it's refused or cut short.** By then the trench is already there, and the game digs only what's missing at that spot. At 15° nothing is missing. At 30° the bowl is probably too shallow, and the check doesn't measure that: it compares force, not depth. The bowl then also wipes out the trench under it. *Likely fix:* measure the ground without the body's own trench, and add a row for depth.
-
-Owed after those: World's own `trench_check` with this on top, the world job, a golden run with it off, Rendering's 15 checks, and the look gate at 30°, 45° and 60°.
-
-**World's park needs a fix before either can land:** the data check refuses its new schema, because `tools/fixtures/cases.json` has no test cases for it. That's there without this patch.
+Owed after those: the world job, a golden run with it off, Rendering's 15 checks, and the look gate at 30°, 45° and 60°.

@@ -1,0 +1,12 @@
+diff --git a/sim/director/launch.gd b/sim/director/launch.gd
+index 8af4ba58..a08ce114 100644
+--- a/sim/director/launch.gd
++++ b/sim/director/launch.gd
+@@ -1188,6 +1188,7 @@ static func doLaunch(S: SimState, att, tgt, plan: Dictionary, force: float, spec
+ 	var f: float = SimPower.fit(S, force, 0.0 if whole else plan.ux, 0.0 if whole else plan.uy) * SimPower.fm(S, fm) * SimForms.launchMul(S, att) * (1.0 if whole else DirBrawl.planFresh(S, tgt, plan))   # D1b: ladder.json (forms: his own steps)
+ 	if S.dirS.ex != null and String(plan.get("name", "")) != "KNOCK BACK":
+ 		DirInterrupt.si(S.dirS.ex.A, DirInterrupt.LAST_END, DirInterrupt.END_LAUNCH)
++	WorldContact.scoopEnd(S, tgt)   # hit again in mid-skid: the first landing's bowl, by the launch it was of (trench.json split; else nothing)
+ 	tgt.state = "launched"
+ 	if String(plan.get("name", "")) != "KNOCK BACK":
+ 		DirBrawl.launched(S, tgt)   # the brawl's launcher rests on him after any launch
