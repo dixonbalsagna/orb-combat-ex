@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, beam clash polish, ranged tuning
 
-Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen). **Fifth cut:** five taste fixes from the stand-in's second look, backed by the EP. **Sixth cut:** Part B's B2 on Encounter's measure (B0, `docs/director/b0-clash-misses.md`): the window is the stream, an answered stream waits at your hands, and the computer's own charging beam is its answer.
+Owner: Game Design. 21 December 2026. A paper design with no code. **Re-cut the same day on the stand-in's review** (`docs/ep/proposals/coop-setups-and-ranged-feel.md`, backed by the EP) and on Encounter's facts from the build (790c2477d, Orb's state). **Third cut, also the same day,** on the stand-in's review of the first draft (`docs/ep/reviews/co-op-setups-review-2026-12-21.md`), the EP's go and Netcode's figures. **Orb's own answers the same evening** (`docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`) are folded in: the spear tackle, curving shots, crossed beams, prompts, showboating, and game speed before slow motion. **Fourth cut:** Orb's clash answer (straight and head-on, and clashes that happen). **Fifth cut:** five taste fixes from the stand-in's second look, backed by the EP. **Sixth cut:** Part B's B2 on Encounter's measure (B0, `docs/director/b0-clash-misses.md`): the window is the stream, an answered stream waits at your hands, and the computer's own charging beam is its answer. **Rulings 12-21 §2** (a planned smash reaches its building) adds the set piece and its drive.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb also asked for beam clash polish, further tuning of the ranged energy attacks, and "emergent, physics-driven systems that operate on derived forces with intelligent ballistic simulation for ranged attacks and airborne fighters".
 
@@ -13,7 +13,7 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 - **No canned team move** unless one is really impressive or opens play nobody has thought of. That's Orb's bar.
 - **One send rule wherever a flying body is struck:** the blow's own send plus a share of the striker's speed along the line, capped at the launch ladder's top for the tier. A body coming at the hitter also keeps 0.6 of its incoming speed, the same 0.6 a wall gives back. So a rush hits harder than a tap, and a rally grows until the cap or the 6th catch ends it.
 - **A real pass:** a charged blow toward your partner flies a body 15 to 25 body heights for 2 to 2.5 s. A plain blow still flies today's 1 to 3 bh, so the solo pinball is unchanged.
-- **The window is the flight.** A heavy or charged launch can be hit for its whole flight. From the first catch, the juggle has 6 catches or 2.5 s, as today.
+- **The window is the flight.** A heavy or charged launch can be hit for its whole flight. From the first catch, the juggle has 6 catches or 2.5 s, as today. A planned smash is the exception: a partner's blow drives it on into its building (rulings 12-21 §2).
 - **The partner learns a pass is coming without anything drawn over the fighters:**
   - the body's sound, from its side;
   - one pad tick when it comes into reach, once per body per juggle;
@@ -38,7 +38,7 @@ Four parts, each with its own pieces: **A, co-op** (§1 to §10), **B, the beam 
 
 | Touch | What it does to the velocity |
 | :--- | :--- |
-| **A blow** (a moving bat) | **The send is the blow's own send plus a share of the striker's speed along the line** (first value 0.25, Combat's). The blow's own send is today's send table for a body at rest (its push ÷ the body's heft). **A body that was coming at the hitter also keeps 0.6 of that incoming speed,** sent back. Hit from behind or across, the send replaces its speed, as today's catch does. So a standing tap is today's catch, and a rushing return or a diving spike hits harder |
+| **A blow** (a moving bat) | **The send is the blow's own send plus a share of the striker's speed along the line** (first value 0.25, Combat's). The blow's own send is today's send table for a body at rest (its push ÷ the body's heft). **A body that was coming at the hitter also keeps 0.6 of that incoming speed,** sent back. Hit from behind or across, the send replaces its speed, as today's catch does. So a standing tap is today's catch, and a rushing return or a diving spike hits harder. **A set piece in flight** (a planned smash, rulings 12-21 §2) is driven instead: the blow adds along its line, and never replaces or turns it |
 | **A blast** (a shot) | Its momentum: Δv = the shot's heft × its speed ÷ the body's heft, along the shot's line, added. Then the shot bursts |
 | **A beam** (a push that lasts) | Each tick the body is inside the column: Δv = the stage's force ÷ heft, along the beam's line. A broken body is carried. A standing body is worn by its touch as today, and carried from the tick it breaks |
 | **A building** | `SimMeet`, as ruled (12-19 §2). A pack body bounces back at 0.6: **the same keep as a fist,** so a tower returns a pass the way a partner does |
@@ -92,6 +92,7 @@ Combat owns the pushes, first values as above.
 ## 4. The window is the arc, and the reach is your flight
 
 - **A heavy or charged launch can be hit for its whole flight,** as a launch in 2v2 can. That's the real pass.
+- **Except a planned smash** (a BUILDING SMASH, a roof smash or a MOUNTAINSIDE: rulings 12-21 §2). It's a set piece until it arrives. A partner's blow drives it along its line (§2), and counts as one of the 6. The window opens where it ends. The breaker's own presses don't touch it. A break aimed at your partner is a pass, never a set piece.
 - **From the first catch, the juggle has 6 catches or 2.5 s,** shared by both seats. The 2.5 s counts from the first catch, not the launch, by 12-20 §2's "the juggle starts at its first catch".
 - Inside that cap, a body in the air can be hit until it lands, and the 45-tick freshness goes. A landing opens the ground window as today.
 - **The press closes the gap** (pillar 3).
@@ -204,7 +205,7 @@ Sizes are rough, about 1M tokens a session with its gates.
 | C1 | **The one flying-body law:** blows as moving bats, shots' momentum, beams' push, the cap. At rest it equals today's numbers, beside `SimMeet` | Simulation 2.5M, Combat 0.5M (pushes, heft, caps) | 3M | **The projectiles and walls parks landing** |
 | C2a | **A beam touches a flying body:** one send along the beam's line by the send rule, and it's a sent body until it lands | Encounter (`beamTouch`) | 1M | **Nothing** |
 | C2b | The beam's push for each tick in the column, and a standing body carried from its break | Encounter | 0.5M | C1 |
-| C3 | The window is the flight: a heavy or charged launch hittable for its whole flight, the 2.5 s from the first catch, the freshness gone, and the ceiling Camera's | Encounter 0.5M, Camera 0.5M (T41 re-read) | 1M | C1 |
+| C3 | The window is the flight: a heavy or charged launch hittable for its whole flight, the 2.5 s from the first catch, the freshness gone, and the ceiling Camera's. The drive on a set piece (rulings 12-21 §2) | Encounter 0.5M, Camera 0.5M (T41 re-read) | 1M | C1 |
 | C4 | Pass pushes for the charged levels, and heft by kind | Combat | 1M | C1 |
 | C5 | **The rush:** the meeting point, the claim, the reach, the press rules of §4 | Encounter 1.5M, Simulation 0.5M (the meeting solve) | 2M | C1 |
 | C6 | **The lead solve,** shared: the beam's assist, and seekers on known paths (§17) | Simulation 1M, Encounter 0.5M | 1.5M | Nothing, for pack bodies |
@@ -243,6 +244,7 @@ Sizes are rough, about 1M tokens a session with its gates.
 **Rulings it changes:**
 - 12-20 §2: the catch window (the freshness goes, the 2.5 s counts from the first catch), the ceiling, the slam's line, and the 0.85 goes;
 - 12-21 §1: a slam's crater follows its arrival speed, with the tier as the cap;
+- 12-21 §2: a set piece shut to catches becomes one a partner's blow drives along its line;
 - 12-20 §3: distances become the at-rest case of the law;
 - 12-20 §5: beams push flying bodies;
 - `two-v-two.md`'s "no send from outside" and "no pass at first": one pay-off per launch;
