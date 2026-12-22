@@ -251,10 +251,10 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 | Part | What it looks like |
 | :--- | :--- |
 | **Where the body touched** | A clean, open scoop, about one and a half times as wide as the trench and no deeper, hardly any loose stuff |
-| **Along the sides** | Raised edges. Splits, slabs and thrown wedges lean **forward and outward, away from the start,** like spray thrown off a skid, a pair about every 4 bh. Never backward |
+| **Along the sides** | Raised edges, by ground: slabs, sods or a bank ("What stands up beside it", below). Splits, slabs and thrown wedges lean **forward and outward, away from the start,** like spray thrown off a skid, a pair about every 4 bh. Never backward |
 | **Along the floor** | Deepest just past the scoop. It narrows and gets shallower as the body slows, from Combat's touch size to its end size. **The last 4 bh on rock, 3 on soil, are only a thin furrow,** where the body rolls. Straight scrape lines run with it |
 | **Loose pieces** | Pushed along, so they are few at the start and get bigger and closer together toward the end |
-| **Where it stopped** | A heap shoved up past the furrow, taller than the raised edges, and a fan thrown past it. The body lies against the heap, not on it. **Its height is half the depth where the body touched: 0.4, 0.6, 0.8 and 1.1 bh by tier** on rock and soil, with no side at 45° |
+| **Where it stopped** | A heap shoved up past the furrow, taller than the raised edges, and a fan thrown past it. The body lies against the heap, not on it. **Its height is half the depth where the body touched: 0.4, 0.6, 0.8 and 1.1 bh by tier** on rock and soil, with no side at 45°. Sand, ash, shingle, rubble and snow take the same heights, or the heap would be lower than their banks |
 
 **The two ends carry the message, and the side marks only back them up.** Marks that lean forward make a row of V shapes whose points face **back** the way the body came, so a quick eye could read them as arrows pointing the wrong way. If the test below fails, drop the side marks before touching the ends.
 
@@ -314,6 +314,33 @@ Rock, ice and streets take scratches and no depth; from tier 3 a street's paving
 - **For every other ground,** World's `trench.json` holds the shares of soil's width and depth (parked with its trench patch). The two or three given here are the same ones.
 - **A street's markings show the way too:** the dashes ride on their tilted slabs, pushed forward out of line.
 - **Ice has no heap to show the stop,** so the cracks do it: one line behind the body, and a burst of them fanning ahead of where it stopped.
+
+**What stands up beside it, by ground** (22 December, after the same five slabs were seen in sand as in rock). **The material decides, and only ground that breaks in plates raises slabs.** First values:
+
+| Ground | Along the far side |
+| :--- | :--- |
+| **Rock, paving, frozen soil, cooled lava** | **Slabs, from tier 2.** At tier 1 only chips, or paving lying flat. Each kind of rock keeps its own shape ([VFX's table](../vfx/ground-breaks.md)), and the old lava field its low ridge of clinker. No bank |
+| **Ice** | **Nothing stands at tiers 1 and 2:** scratches and cracks. From tier 3, thin plates tipped forward, leaning 30° at most, no point over 0.6 bh. The gouge is only 0.3 deep, so tall blocks couldn't have come out of it. On sea ice the floes tip, then settle flat in the water. No bank |
+| **Grass and forest floor** | A bank of earth with thin, bent **sods** lying on it, soil side showing. They reach at most 0.2, 0.3, 0.4 and 0.5 bh over the bank by tier, droop at the ends and never stand. Bare soil has clods instead, under the same limit |
+| **Sand, ash, shingle, rubble, snow, mud** | **No slabs at any tier.** A furrow, a low bank along both sides and the heap. Thrown wedges lie on the bank and are no taller than it |
+
+| The bank, bh | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| **Height just past the scoop** | 0.25 | 0.35 | 0.5 | 0.7 |
+| Height where the trench ends | 0.15 | 0.2 | 0.3 | 0.4 |
+
+- **It's about a third of soil's trench depth,** the same on every ground that has one. Mud holds only half of it, bank and heap both. It dies out along the last thin furrow, so the heap is always the tallest thing at the stop.
+- **It's a slope, never a step:** 30° at most on both sides, so the 0.8 step rule and the 45° limit both hold. Its top wavers by about a quarter and slumps here and there, or it looks like a kerb.
+- **On the near side it lies almost flat** and shows by its colour, as everything there does.
+- **Thin cover over hard ground:** where the trench cuts 0.4 bh or more into rock below, slabs of that rock stand there, by rock's line above. In ordinary soil, 2 bh deep, no trench cuts that far: the tier 4 scoop only shows rock in its floor.
+
+**Wherever slabs stand, no two alike:**
+- Each differs in height from the one before by at least a quarter. The whole row still shrinks as the body slows.
+- **One in three lies nearly flat** (under 10°), picked by chance and not every third. Never more than three standing in a row.
+- Each gap is 0.6 to 1.4 of the usual one. **That goes into the step list picture and sound share,** so each thud still meets its slab, and every player sees the same row.
+- A street's slabs are cut to one size, so they differ by tilt and by how far they've slid.
+
+**The test:** take the colour away and look at the outline alone. Nobody should take sand for rock, or grass for either.
 
 **What it does:**
 - **It opens as the body passes,** never ahead of it and never afterwards. The heap arrives when the body stops, with the last thud.
