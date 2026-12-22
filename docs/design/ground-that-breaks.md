@@ -42,9 +42,9 @@ Craters are **radius x depth, in bh**, for a straight-down landing at launch spe
 | **Launch landing** (a lit launcher, a clean heavy's send, a slam charged to level 2) | 3.8 x 0.8 | 5.3 x 1.2 | 7.4 x 1.6 | 10.4 x 2.3 | Worked out, half share |
 | **Full-power hit** (a full B, a charge at level 3, a break) | 5.4 x 1.2 | 7.5 x 1.7 | 10.5 x 2.3 | 14.6 x 3.2 | Worked out, full share |
 | **Trench** of a full send that lands shallow: width x depth | 3.1 x 0.8 | 3.7 x 1.2 | 4.6 x 1.6 | 5.9 x 2.2 | Widths worked out; depths are first values. See §1.9 |
-| **Beam,** full: cut width x depth | 5 x 0.5 | 5 x 0.9 | 5 x 1.4 | 5 x 2 | To try: twice the beam's own width (Combat's), deeper by tier (mine) |
-| **Beam,** quick: the same | 2.4 x 0.25 | 2.4 x 0.45 | 2.4 x 0.7 | 2.4 x 1 | The same |
-| **Beam's burn,** full: width on the surface | 9 | 13 | 18 | 25 | Worked out. This is where a beam's width grows by tier |
+| **Beam,** full: cut width x depth | 2.1 x 0.5 | 2.8 x 0.9 | 4.3 x 1.4 | 5 x 2 | To try: a tenth wider than the beam itself, which is 1.9, 2.5, 3.9 and 4.5 wide by tier (Combat's); deeper by tier (mine) |
+| **Beam,** quick: the same | 1.3 x 0.25 | 1.3 x 0.45 | 1.3 x 0.7 | 1.3 x 1 | The same rule. A quick beam is 1.2 wide at every tier |
+| **Beam's burn,** full: width on the surface | 9 | 13 | 18 | 25 | Worked out. The scorch stays much wider than the cut |
 | **Heavy clash** near the ground | 2.8 x 0.6 | 3.4 x 0.8 | 4 x 0.9 | 4.5 x 1 | Combat's force. A dish that fades with height |
 | **Two beams bursting** near the ground | 9 x 2 | 14 x 3.1 | 19 x 4.1 | 23 x 5 | Combat's force. Rare, so it counts as a signature in §3.3 |
 | **Signature or finisher** | 16 x 3.5 | 23 x 5 | 31 x 6 | 44 x 6 | Worked out, nine times the energy; stopped at 6 deep (§3.3) |
@@ -118,7 +118,7 @@ The stand-in built both shapes at the same volume ([wide](../../prototype/planet
 | **Full-power hit,** straight down | **3.8 x 1.6** | 5.3 x 2.2 | 7.3 x 3.0 | 10.2 x 4.3 | The same, with a ledge on each hard bed |
 | Beds you can count in its wall | 2 | 3 | 4 | 6 | |
 | **Thrown body,** full power, landing shallow | 2.4 x 0.8 | 2.9 x 1.2 | 3.6 x 1.6 | 4.6 x 2.2 | A trench along its way (§1.9) |
-| **Beam,** full | 5 x 0.5 | 5 x 0.9 | 5 x 1.4 | 5 x 2 | A long, straight cut with burnt edges. No blocks thrown |
+| **Beam,** full | 2.1 x 0.5 | 2.8 x 0.9 | 4.3 x 1.4 | 5 x 2 | A long, straight cut with burnt edges. No blocks thrown |
 | **Signature** | 11 x 4.7 | 17 x 6 | 27 x 6 | 44 x 6 | The hole, with every bed down to its floor. It stops at 6 deep (§3.3) and grows wide from there |
 | **Powering up** | 2.1 x 0.5 | 6.5 x 1.4 | 12 x 2.7 | 20 x 4.3 | A wide dish, as today, so the fighter standing in it stays on show |
 
@@ -199,7 +199,7 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 
 **The two ends carry the message, and the side marks only back them up.** Marks that lean forward make a row of V shapes whose points face **back** the way the body came, so a quick eye could read them as arrows pointing the wrong way. If the test below fails, drop the side marks before touching the ends.
 
-**One difference from Art's page to settle:** Art's trench starts as a flat scrape and deepens over its first half. Mine starts with the scoop, because the body lands hardest there and Combat's landing rule digs there. A very flat landing gives Art's version by itself.
+**The trench starts with the scoop (settled),** because the body lands hardest there and Combat's landing rule digs there. A very flat landing gives a flat scrape that deepens over its first half, as Art drew it.
 
 **The test:** cover either half of the trench and you can still say which way the body went, close up and from high above.
 
