@@ -14,7 +14,7 @@ class XHR { open(m, u) { this.m = m; this.u = u; } setRequestHeader() {} send(b)
 const ctx = {
   document: { getElementById: el, createElement: () => ({ getContext: () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1, UNMASKED_VENDOR_WEBGL: 2 }), getParameter: (k) => (k === 1 ? 'selftest-card-77' : k === 2 ? 'selftest-vendor' : 16384), MAX_TEXTURE_SIZE: 3 }) }), addEventListener() {}, hidden: false, createRange: () => ({ selectNodeContents() {} }), execCommand() {} },
   navigator: { userAgent: 'selftest', hardwareConcurrency: 4, deviceMemory: 8, getGamepads() {} }, screen: { width: 1920, height: 1080 }, devicePixelRatio: 1, innerWidth: 1920, innerHeight: 1000,
-  location: { search: '?m=12', href: 'http://x/oldpc/?m=12', host: 'x', hostname: '10.0.0.135', reload() {} }, isSecureContext: false, crossOriginIsolated: false,
+  location: { search: '?m=12', href: 'http://x/oldpc/?m=12', host: 'x', hostname: 'oldpc.test', reload() {} }, isSecureContext: false, crossOriginIsolated: false,
   performance: { now: () => now }, setInterval: (f, ms) => { timers.push({ f, ms, next: ms }); return timers.length; }, setTimeout: (f, ms) => { timers.push({ f, ms, next: now + ms, once: true }); return timers.length; }, clearInterval() {},
   requestAnimationFrame: (f) => { raf.push(f); }, PerformanceObserver: class { observe() {} }, XMLHttpRequest: XHR, getSelection: () => ({ removeAllRanges() {}, addRange() {} }),
   Math, Date, JSON, Float64Array, parseInt, Object, Array, String, Number, RegExp, console,
