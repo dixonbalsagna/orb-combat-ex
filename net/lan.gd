@@ -317,7 +317,7 @@ func setUp(sess: NetSession) -> void:
 	sess.presentOut = keepOut
 	tune(sess, net)
 	sess.hashChecks = not saveOff   # a saved match's checkpoints (a capture saves none)
-	sess.onDesync = func(_s: NetSession) -> void: _onOutOfStep()
+	sess.onDesync = _sessionDesync
 	sess.logRollbacks = true
 	if two:
 		sess.slotOf = SLOTS2
@@ -481,7 +481,7 @@ func shareMatch(host: bool) -> void:
 	if host:
 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
 	elif adoptOffers:
-		net.hs.adopt = func(o: Dictionary) -> String: return adoptMatch(o)
+		net.hs.adopt = adoptMatch
 
 
 ## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
@@ -666,6 +666,12 @@ func _notice(now: float, S: SimState) -> void:
 	_noticeMs = now
 	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else "THE COMPUTER PLAYS ITS FIGHTER", "#ffd060", 2.2)
 	notices += 1
+
+
+## NetSession.onDesync. A method on purpose: a lambda that uses this link holds it, and the link holds the session (through net), so neither was
+## ever freed. Give what this link owns a method, never a lambda.
+func _sessionDesync(_s: NetSession) -> void:
+	_onOutOfStep()
 
 
 ## A report from this PC (the one press, or UI's panel): a mark at the present tick with a tag and a note, and a save with the replay

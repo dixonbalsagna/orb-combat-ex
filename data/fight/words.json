@@ -1,0 +1,12 @@
+{
+  "schema": "fight.words/1",
+  "_note": "Beaten and furious: Game Design's docs/design/rulings-2026-12-22.md section 1, read by SimWounds.word (sim/core/wounds.gd). Picture and sound only, so in no match hash. First values: beaten.leftAtMost 0.3334 is a third rounded up to four places, so the core just turning battered reads beaten. QA counts each at 10 to 35 in 100 slides; if furious passes 35, raise its kiAtLeast to 75 first",
+  "beaten": {
+    "leftAtMost": 0.3334
+  },
+  "furious": {
+    "leftAtMost": 0.5,
+    "tierAtLeast": 3,
+    "kiAtLeast": 60
+  }
+}

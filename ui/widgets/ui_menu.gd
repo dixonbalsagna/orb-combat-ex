@@ -176,8 +176,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		var without: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": false}))
 		var both: Dictionary = plan(vp, s, dp, touch, st.merged({"ghost": true}))
 		return both if (bool(both["fits"]) and both.has("rail") == without.has("rail")) else without   # never a different form of the menu for it
-	if UiRail.usable(vp, touch):
-		var pg: String = str(st.get("page", ""))
+	var pg: String = str(st.get("page", ""))
+	if UiRail.usable(vp, touch) if pg == "" else UiRail.start_usable(vp, touch):
 		if pg == PAGE_MODES or pg == PAGE_QUIT:
 			return rail_list_plan(vp, s, dp, st)   # these pages have no card to fall back to: the HUD only shows them where the Rail is usable
 		var rp: Dictionary = rail_plan(vp, s, dp, st)
@@ -468,6 +468,11 @@ static func draw_quit_card(ci: CanvasItem, p: Dictionary) -> void:
 
 ## What a point is on: {row, kind, value} of the control, or {}.
 static func hit(p: Dictionary, pos: Vector2) -> Dictionary:
+	if bool(p.get("scroll", false)):
+		for up in [true, false]:
+			var mr: Rect2 = p.get("more_up" if up else "more_down", Rect2())
+			if mr.size.y > 0.0 and mr.has_point(pos):
+				return {"row": "", "kind": "more", "value": str(int(p["from"]) - 1 if up else int(p["to"]))}   # the row just past that edge
 	for it in p["items"]:
 		if str(it["kind"]) != "ghost" and (it["rect"] as Rect2).has_point(pos):
 			return {"row": it["row"], "kind": it["kind"], "value": it["value"]}
@@ -489,7 +494,7 @@ static func sig(p: Dictionary) -> Array:
 		var rc: Dictionary = p["cfg"]
 		return ["rail", str(p.get("page", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
 			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("edge_captions", false)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("ai_lines", [])), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
-			int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"])), bool(p["bar_vis"])]
+			int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"])), bool(p["bar_vis"]), int(p.get("from", 0))]
 	var c: Rect2 = p["card"]
 	var cfg: Dictionary = p["cfg"]
 	return [int(c.size.x), int(c.size.y), int(c.position.x), int(c.position.y), int(p["focus"]), int(p["fs"]), int(cfg.get("players", 1)), str(cfg.get("p1", "")), str(cfg.get("p2", "")), str(cfg.get("ai_level", "")),
@@ -616,16 +621,19 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		var no_waves: Dictionary = st.duplicate()
 		no_waves["without_waves"] = true
 		held = bool(rail_plan(vp, s, dp, no_waves)["fits"])   # the Waves row came later still
-	if not held:
+	var setup: bool = str(st.get("page", "")) == PAGE_SETUP   # it has no card to fall back to: left as it was, its rows ran into the key hints (1000 x 600)
+	if not held and not setup:
 		return first
-	for tight in ([1, 2, 3, 4, 5] if (UiData.host_waves() or UiData.host_pace()) else [1, 2, 3]):
+	for tight in ([1, 2, 3, 4, 5] if (setup or UiData.host_waves() or UiData.host_pace()) else [1, 2, 3]):
 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
 		if bool(p["fits"]):
 			return p
+	if setup:
+		return _rail_layout(vp, s, dp, st, 2, true)   # no tightening is enough: the rows scroll, and the page keeps its name
 	return first
 
 
-static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight: int) -> Dictionary:
+static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight: int, scroll: bool = false) -> Dictionary:
 	var cfg: Dictionary = st.get("cfg", {})
 	var mid: bool = bool(st.get("mid_match", false))
 	var not_now: bool = bool(st.get("not_now", false))
@@ -707,18 +715,92 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			break
 		fs_r -= 1
 	fs_r = maxi(fs_r, lo)
+	if scroll and not rows_fit:   # longer words (another language): the last step takes a wider rail before it gives up, or every mode would go with the page
+		var need_most: float = 0.0
+		var fs_o3: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
+		for id3 in rail_drawn:
+			var need3: float = UiText.width(_label(id3, cfg), fs_r) + maxf(rh * 0.7, 24.0)
+			if _is_radio(id3):
+				for o3 in _rail_options(id3):
+					need3 += UiText.width(str(o3[1]), fs_o3) + opt_pad * 2.0 + gap
+				need3 += 16.0 * cs
+			elif _is_cycle(id3):
+				need3 += _widest_cycle(id3, fs_o3) + maxf(rh * 1.0, 48.0) + 16.0 * cs
+			else:
+				need3 += tog_w + 16.0 * cs
+			need_most = maxf(need_most, need3)
+		rw = minf(ceilf(need_most + rx * 2.0), maxf(rw, vp.x * 0.55))
+		rail = Rect2(0.0, 0.0, rw, vp.y)
+		row_w = rw - rx * 2.0
+		rows_fit = need_most <= row_w
+	# The hint strip at the foot of the rail.
+	var hint_gh: float = maxf(26.0 * cs, 22.0)
+	var back_word: String = UiData.t("prompt.rail_hint_back") if page == PAGE_SETUP else (UiData.t("prompt.rail_hint_not_now") if not_now else (word("back") if mid else ""))
+	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")]]
+	if back_word != "":
+		pairs.append(["back", back_word])
+	var entries: Array = UiRail.hint_entries(device, style, pairs, hint_gh, fs_small)
+	# On the last steps (a small window) the strip may use the rail's margin and sit a little closer, so it stays one line and the rows keep their height.
+	var compact: bool = tight >= 4 or scroll
+	var hint_sep: float = gap * (2.0 if compact else 3.0)
+	var hint_room: float = rw - x0 - gap if compact else rw - x0 * 2.0
+	var hint_lines: Array = []
+	var line_w: float = 0.0
+	var from_i: int = 0
+	for i in range(entries.size()):
+		var w2: float = float(entries[i]["w"])
+		if i > from_i and line_w + hint_sep + w2 > hint_room:
+			hint_lines.append([from_i, i])
+			from_i = i
+			line_w = 0.0
+		line_w += (hint_sep if i > from_i else 0.0) + w2
+	hint_lines.append([from_i, entries.size()])
+	var hint_lh: float = hint_gh * 1.5
+	var version: String = str(st.get("version", ""))
+	var ver: Dictionary = UiRail.version_block(vp, x0, fs_small, version)
+	var hint_top: float = vp.y - maxf(vp.y * 0.04, 12.0) - hint_lh * float(hint_lines.size()) - float(ver["h"])
 	var fs_o2: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
 	var items: Array = []
 	var row_boxes: Dictionary = {}
 	var row_ys: Array = []
 	var radio_rows: Array = []
-	var yy: float = y
-	for id2 in rail_drawn:
-		var h: float = rh if (tight < 4 and (_is_radio(id2) or _is_cycle(id2))) else rh_sub   # the last step, for the row too many: the pickers at the tick rows' height, still a full touch target
+	var hs: Array = []
+	var rows_need: float = y
+	for id1 in rail_drawn:
+		var h1: float = rh if (tight < 4 and (_is_radio(id1) or _is_cycle(id1))) else rh_sub   # the last step, for the row too many: the pickers at the tick rows' height, still a full touch target
+		rows_need = rows_need + h1 + row_gap if tight == 0 else ceilf(rows_need + h1)
+		hs.append(h1 if tight == 0 else ceilf(h1))
+	rows_need -= row_gap
+	# A window too short for them all: the run of rows that keeps the lit one in view, with a mark above and below where they go on. With a button lit (Start, Back), the rows stay where they were.
+	var from_row: int = 0
+	var to_row: int = rail_drawn.size()
+	var rows_top: float = y
+	var scrolled: bool = scroll and rows_need + gap > hint_top
+	var mark_h: float = ceilf(maxf(16.0 * cs, 12.0))
+	var lit_now: int = int(st.get("focus", 0))
+	var lit_at: int = rail_drawn.find(str(list[lit_now])) if (lit_now >= 0 and lit_now < rail_ids.size()) else -1
+	if scrolled:
+		var w: Dictionary = UiRail.window(hs, row_gap, lit_at, hint_top - gap - y - mark_h * 2.0, int(st.get("from", 0)))
+		from_row = int(w["from"])
+		to_row = int(w["to"])
+		rows_top = y + mark_h
+	var shown: Array = []
+	var rows_end: float = rows_top
+	var yy: float = rows_top
+	for i0 in range(from_row):
+		yy -= float(hs[i0]) + row_gap
+	for i2 in range(rail_drawn.size()):
+		var id2: String = str(rail_drawn[i2])
+		var h: float = float(hs[i2])
 		var r := Rect2(rx, yy, row_w, h)
-		row_boxes[id2] = r
 		if id2 != ghost:
-			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order
+			row_ys.append(yy)   # the lit bar's places: one for each row in `rows`, in order, shown or not
+		if i2 < from_row or i2 >= to_row:
+			yy += h + row_gap
+			continue
+		row_boxes[id2] = r
+		shown.append(id2)
+		rows_end = r.end.y
 		if _is_radio(id2):
 			var opts: Array = _rail_options(id2)
 			var ex: float = r.end.x - maxf(h * 0.25, 10.0)
@@ -742,30 +824,9 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			items.append({"row": id2, "kind": "cycle", "part": "right", "value": "1", "label": "", "rect": right_r})
 		else:
 			items.append({"row": id2, "kind": "check", "value": "", "label": word(id2), "rect": r})
-		yy = yy + h + row_gap if tight == 0 else ceilf(yy + h)
-	var rows_end: float = yy - row_gap
-	# The hint strip at the foot of the rail.
-	var hint_gh: float = maxf(26.0 * cs, 22.0)
-	var back_word: String = UiData.t("prompt.rail_hint_back") if page == PAGE_SETUP else (UiData.t("prompt.rail_hint_not_now") if not_now else (word("back") if mid else ""))
-	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")]]
-	if back_word != "":
-		pairs.append(["back", back_word])
-	var entries: Array = UiRail.hint_entries(device, style, pairs, hint_gh, fs_small)
-	var hint_lines: Array = []
-	var line_w: float = 0.0
-	var from_i: int = 0
-	for i in range(entries.size()):
-		var w2: float = float(entries[i]["w"])
-		if i > from_i and line_w + gap * 3.0 + w2 > rw - x0 * 2.0:
-			hint_lines.append([from_i, i])
-			from_i = i
-			line_w = 0.0
-		line_w += (gap * 3.0 if i > from_i else 0.0) + w2
-	hint_lines.append([from_i, entries.size()])
-	var hint_lh: float = hint_gh * 1.5
-	var version: String = str(st.get("version", ""))
-	var ver: Dictionary = UiRail.version_block(vp, x0, fs_small, version)
-	var hint_top: float = vp.y - maxf(vp.y * 0.04, 12.0) - hint_lh * float(hint_lines.size()) - float(ver["h"])
+		yy += h + row_gap
+	var more_up := Rect2(rx, y, row_w, mark_h) if (scrolled and from_row > 0) else Rect2()
+	var more_down := Rect2(rx, rows_end, row_w, mark_h) if (scrolled and to_row < rail_drawn.size()) else Rect2()
 	# The right side: the notice card, the "this match" card, Reduce flashing's line, the buttons.
 	var margin: float = maxf(vp.x * 0.04, 24.0)
 	var cw: float = minf(vp.x - rw - margin * 2.0, 780.0 * maxf(cs, 1.0))
@@ -850,9 +911,23 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		if total <= by - gap:
 			cards_fit = true
 			break
+	# A window too short for both cards: the summary goes (it repeats the rows) and the notice stays whole.
+	if not cards_fit and scroll and page == PAGE_SETUP:
+		for fs_try2 in range(fs_n, floor_px - 1, -1):
+			fs_n_used = fs_try2
+			lh_n = UiText.height(fs_try2) * 1.25
+			notice_lines = PackedStringArray() if mid else UiText.wrap(notice(cfg), fs_try2, inner)
+			notice_h = 0.0 if mid else (cp * 2.0 + UiText.height(fs_kicker) * 1.5 + lh_n * float(notice_lines.size()))
+			if top + (0.0 if mid else notice_h + gap * 2.0) + lh_s * float(sub_lines.size()) + ai_h <= by - gap:
+				cards_fit = true
+				break
+		kv = []
+		note_text = ""
+		note_lines = PackedStringArray()
+		sum_h = 0.0
 	var notice_card := Rect2() if mid else Rect2(cx, top, cw, notice_h)
 	var sum_top: float = top + (0.0 if mid else notice_h + gap * 2.0)
-	var sum_card := Rect2(cx, sum_top, cw, sum_h)
+	var sum_card := Rect2(cx, sum_top, cw, sum_h) if sum_h > 0.0 else Rect2()
 	var sub_pos := Vector2(cx, sum_top + sum_h + gap * 1.5 + UiText.ascent(fs_small))
 	var ai_rect := Rect2()
 	var ai_pos := Vector2()
@@ -876,7 +951,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		items.append(b)
 		row_boxes[str(b["row"])] = b["rect"]
 	# Fit.
-	var fits: bool = rows_fit and cards_fit and rows_end + gap <= hint_top and title_lines.size() <= 2
+	var fits: bool = rows_fit and cards_fit and rows_end + (more_down.size.y if more_down.size.y > 0.0 else gap) <= hint_top and title_lines.size() <= 2
 	for tl in title_lines:
 		if UiText.width(str(tl), fs_title) > rw - x0 * 1.5:
 			fits = false
@@ -884,7 +959,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	for kvp in kv:
 		if UiText.width(str(kvp[0]), fs_n_used) + UiText.width(str(kvp[1]), fs_n_used) + gap * 3.0 > inner:
 			fits = false
-	fits = fits and UiPause.hints_fit(entries, hint_lines, gap * 3.0, rw - x0 * 2.0)
+	fits = fits and UiPause.hints_fit(entries, hint_lines, hint_sep, hint_room)
 	var screen := Rect2(Vector2.ZERO, vp)
 	for it in items:
 		var rr: Rect2 = it["rect"]
@@ -898,11 +973,13 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var bar_since: float = float(st.get("bar_since", 99.0))
 	var prev: int = int(st.get("prev", -1))
 	var bar_vis: bool = focus < rail_ids.size()
+	if scrolled and (prev < from_row or prev >= to_row):
+		prev = -1
 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
-		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": rail_drawn, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
+		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": shown, "scroll": scrolled, "from": from_row, "to": to_row, "more_up": more_up, "more_down": more_down, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
 		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
-		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
+		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
 
@@ -988,10 +1065,12 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	var fs: int = int(p["fs"])
 	var fs_o: int = int(p["fs_o"])
 	var rail_ids: Array = p["rail_ids"]
-	if bool(p["bar_vis"]) and not rail_ids.is_empty():
-		var r0: Rect2 = boxes[rail_ids[0]]
+	var drawn: Array = p.get("rail_drawn", rail_ids)
+	if bool(p["bar_vis"]) and not drawn.is_empty():
+		var r0: Rect2 = boxes[drawn[0]]
 		UiRail.draw_bar(ci, Rect2(Vector2(r0.position.x + off, by), r0.size), cs)
-	for id in p.get("rail_drawn", rail_ids):
+	_draw_more(ci, p, shift)
+	for id in drawn:
 		var r: Rect2 = boxes[id]
 		var rs := Rect2(r.position + shift, r.size)
 		var ghost_row: bool = (p["items"] as Array).any(func(g): return str(g["row"]) == id and str(g["kind"]) == "ghost")
@@ -1045,7 +1124,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	var entries: Array = p["hints"]
 	var hy: float = float(p["hint_top"]) + float(p["hint_lh"]) * 0.5
 	for ln in p["hint_lines"]:
-		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p["gap"]) * 3.0, 1.0)
+		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p.get("hint_sep", float(p["gap"]) * 3.0)), 1.0)
 		hy += float(p["hint_lh"])
 	# The right side: the notice, what the choices make, Reduce flashing's line, the buttons.
 	var fs_n: int = int(p["fs_n"])
@@ -1057,7 +1136,8 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiRail.draw_card(ci, Rect2(nc.position + cshift, nc.size), UiData.t("prompt.rail_read_first"), lines, int(p["fs_kicker"]), fs_n, cs)
 	var sc: Rect2 = p["sum_card"]
 	var src := Rect2(sc.position + cshift, sc.size)
-	UiRail.draw_card(ci, src, UiData.t("prompt.rail_this_match"), [], int(p["fs_kicker"]), fs_n, cs)
+	if sc.size.x > 0.0:   # (a window too short for both cards has none: ui_menu _rail_layout)
+		UiRail.draw_card(ci, src, UiData.t("prompt.rail_this_match"), [], int(p["fs_kicker"]), fs_n, cs)
 	var cp: float = float(p["pad"])
 	var ky: float = src.position.y + cp + UiText.height(int(p["fs_kicker"])) * 1.5
 	for kvp in p["kv"]:
@@ -1096,6 +1176,18 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 ## A rail of plain rows and a card for the lit one: the modes (a row each; the ones not built yet say "Coming" and cannot be started), Back to the match, Not now, Quit; or Quit's two answers. `st` is as for `plan`
 ## with page "modes" or "quit", plus {device, style, since, prev, bar_since, reduced, version}. Same keys as `rail_plan`, so the HUD's input and the sig work on every page.
 static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dictionary:
+	var first: Dictionary = _list_layout(vp, s, dp, st, 0, false)
+	if bool(first["fits"]):
+		return first
+	# A small window: the rows close up first (no gap, the smallest touch height, no kicker line), then the title takes the rows' size, and a list that is still too long scrolls (`from` in st: the first row shown last time).
+	for tight in [1, 2]:
+		var p: Dictionary = _list_layout(vp, s, dp, st, tight, false)
+		if bool(p["fits"]):
+			return p
+	return _list_layout(vp, s, dp, st, 2, true)
+
+
+static func _list_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight: int, scroll: bool) -> Dictionary:
 	var cfg: Dictionary = st.get("cfg", {})
 	var page: String = str(st.get("page", PAGE_MODES))
 	var mid: bool = bool(st.get("mid_match", false))
@@ -1114,17 +1206,19 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 	var style: String = str(st.get("style", "neutral"))
 	var reduced: bool = bool(st.get("reduced", false))
 	var fs_kicker: int = int(m["fs_kicker"])
-	var fs_title: int = int(m["fs_title"])
+	var fs_title: int = int(m["fs_title"]) if tight < 2 else int(m["fs_row"])
 	var fs_row: int = int(m["fs_row"])
 	var fs_val: int = int(m["fs_val"])
 	var fs_small: int = int(m["fs_small"])
-	var top: float = maxf(vp.y * 0.04, 20.0 * cs)   # a list can be long: its header sits higher than the other screens'
+	var top: float = maxf(vp.y * 0.04, 20.0 * cs) if tight == 0 else maxf(vp.y * 0.025, 10.0 * cs)   # a list can be long: its header sits higher than the other screens'
 	var title: String = UiData.t("prompt.pause_quit_ask") if page == PAGE_QUIT else UiData.t("prompt.modes_title")
 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
 	var lh_title: float = UiText.height(fs_title) * 1.1
-	var y: float = top + UiText.height(fs_kicker) * 1.3
+	var y: float = top + (UiText.height(fs_kicker) * 1.3 if tight == 0 else 0.0)
 	var title_pos := Vector2(x0, y + UiText.ascent(fs_title))
-	y += lh_title * float(title_lines.size()) + gap * 3.0
+	y += lh_title * float(title_lines.size()) + gap * (3.0 if tight == 0 else 1.0)
+	if tight > 0:
+		y = ceilf(y)   # closed-up rows sit on whole pixels
 	# The rows: label at the left, "Coming" (or nothing) at the right.
 	var labels: Array = []
 	var values: Array = []
@@ -1156,31 +1250,29 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 			values.append("")
 			details.append("")
 			enabled.append(true)
-	var rh: float = maxf(tm, float(m["rh"]) * 0.92)
+	var rh: float = maxf(tm, float(m["rh"]) * 0.92) if tight == 0 else ceilf(tm)
+	var row_gap: float = gap * 0.5 if tight == 0 else 0.0
 	var fs_r: int = fs_row
 	var lo: int = maxi(int(floor(float(fs_row) * 0.8)), maxi(int(UiLook.text_floor), 12))
 	var rows_fit: bool = false
+	var row_pad: float = maxf(rh * 1.2, 40.0) if tight == 0 else maxf(rh * 0.7, 24.0) + 10.0   # the small steps keep only what the words' margins and the space between them need
 	while fs_r >= lo:
 		rows_fit = true
 		for i in range(list.size()):
-			if UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_val) + maxf(rh * 1.2, 40.0) > row_w:
+			if UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_val) + row_pad > row_w:
 				rows_fit = false
 		if rows_fit:
 			break
 		fs_r -= 1
 	fs_r = maxi(fs_r, lo)
-	var items: Array = []
-	var row_boxes: Dictionary = {}
-	var row_ys: Array = []
-	var yy: float = y
-	for i in range(list.size()):
-		var r := Rect2(rx, yy, row_w, rh)
-		var sid2: String = str(list[i])
-		row_boxes[sid2] = r
-		row_ys.append(yy)
-		items.append({"row": sid2, "kind": "mode" if not UiModes.mode(sid2).is_empty() else "button", "value": "ready" if bool(enabled[i]) else "coming", "label": str(labels[i]), "rect": r})
-		yy += rh + gap * 0.5
-	var rows_end: float = yy - gap * 0.5
+	if scroll and not rows_fit:   # longer words (another language): the last step takes a wider rail before it gives up, or the entries would go with the list
+		var need: float = 0.0
+		for i in range(list.size()):
+			need = maxf(need, UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_val) + row_pad)
+		rw = minf(ceilf(need + rx * 2.0), maxf(rw, vp.x * 0.55))
+		rail = Rect2(0.0, 0.0, rw, vp.y)
+		row_w = rw - rx * 2.0
+		rows_fit = need <= row_w
 	# The hint strip.
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var back_word: String = UiData.t("prompt.pause_quit_no") if page == PAGE_QUIT else (word("back") if mid else (UiData.t("prompt.rail_hint_not_now") if not_now else ""))
@@ -1188,16 +1280,18 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 	if back_word != "":
 		pairs.append(["back", back_word])
 	var entries: Array = UiRail.hint_entries(device, style, pairs, hint_gh, fs_small)
+	var hint_sep: float = gap * (3.0 if tight == 0 else 2.0)
+	var hint_room: float = rw - x0 * 2.0 if tight == 0 else rw - x0 - gap
 	var hint_lines: Array = []
 	var line_w: float = 0.0
 	var from_i: int = 0
 	for i in range(entries.size()):
 		var w2: float = float(entries[i]["w"])
-		if i > from_i and line_w + gap * 3.0 + w2 > rw - x0 * 2.0:
+		if i > from_i and line_w + hint_sep + w2 > hint_room:
 			hint_lines.append([from_i, i])
 			from_i = i
 			line_w = 0.0
-		line_w += (gap * 3.0 if i > from_i else 0.0) + w2
+		line_w += (hint_sep if i > from_i else 0.0) + w2
 	hint_lines.append([from_i, entries.size()])
 	var hint_lh: float = hint_gh * 1.5
 	var version: String = str(st.get("version", ""))
@@ -1206,22 +1300,55 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 	var version_pos: Vector2 = ver["pos"]
 	# A long list (Back, or Not now, above Quit) on a short screen: where the version line under the hints would push the rows out, it stands at the right end of the last hint line instead, if both fit
 	# there, and the rows have its height. Without that the list did not fit at 1280 by 720 from a match, and the game fell back to the one-screen menu.
-	if version != "" and rows_end + gap > hint_top:
+	var rows_need: float = y + float(list.size()) * rh + float(maxi(list.size() - 1, 0)) * row_gap
+	if version != "" and rows_need + gap > hint_top:
 		var last: Array = hint_lines[hint_lines.size() - 1]
 		var last_w: float = 0.0
 		for i in range(int(last[0]), int(last[1])):
-			last_w += (gap * 3.0 if i > int(last[0]) else 0.0) + float(entries[i]["w"])
+			last_w += (hint_sep if i > int(last[0]) else 0.0) + float(entries[i]["w"])
 		var vw: float = UiText.width(version, fs_small)
 		if last_w + gap * 3.0 + vw <= rw - x0 * 2.0:
 			hint_top += float(ver["h"])
 			var line_mid: float = hint_top + hint_lh * (float(hint_lines.size()) - 0.5)
 			version_pos = Vector2(rw - x0 - vw, line_mid + UiText.ascent(fs_small) - UiText.height(fs_small) * 0.5)
+	# The rows: all of them, or on a window too short for them the run that keeps the lit one in view, with a mark above and below where the list goes on.
+	var n: int = list.size()
+	var lit_at: int = clampi(int(st.get("focus", 0)), 0, maxi(n - 1, 0))
+	var hs: Array = []
+	for i in range(n):
+		hs.append(rh)
+	var from_row: int = 0
+	var to_row: int = n
+	var rows_top: float = y
+	var scrolled: bool = scroll and rows_need + gap > hint_top
+	var mark_h: float = ceilf(maxf(16.0 * cs, 12.0))
+	if scrolled:
+		var w: Dictionary = UiRail.window(hs, row_gap, lit_at, hint_top - gap - y - mark_h * 2.0, int(st.get("from", 0)))
+		from_row = int(w["from"])
+		to_row = int(w["to"])
+		rows_top = y + mark_h
+	var items: Array = []
+	var row_boxes: Dictionary = {}
+	var row_ys: Array = []
+	var yy: float = rows_top - float(from_row) * (rh + row_gap)
+	var rows_end: float = rows_top
+	for i in range(n):
+		var r := Rect2(rx, yy, row_w, rh)
+		var sid2: String = str(list[i])
+		row_ys.append(yy)   # every row's place, shown or not: the lit bar slides between them
+		if i >= from_row and i < to_row:
+			row_boxes[sid2] = r
+			items.append({"row": sid2, "idx": i, "kind": "mode" if not UiModes.mode(sid2).is_empty() else "button", "value": "ready" if bool(enabled[i]) else "coming", "label": str(labels[i]), "rect": r})
+			rows_end = r.end.y
+		yy += rh + row_gap
+	var more_up := Rect2(rx, y, row_w, mark_h) if (scrolled and from_row > 0) else Rect2()
+	var more_down := Rect2(rx, rows_end, row_w, mark_h) if (scrolled and to_row < n) else Rect2()
 	# One quiet line under the list of modes (the first visit: a controller feels best), in the help text's ink; where there is no room for it, it is left out (it never makes the page not fit).
 	var tip_lines := PackedStringArray()
 	var tip_pos := Vector2()
 	var tip_lh: float = UiText.height(fs_small) * 1.25
 	var tip: String = str(st.get("tip", ""))
-	if page == PAGE_MODES and tip != "":
+	if page == PAGE_MODES and tip != "" and not scrolled:
 		var wrapped := PackedStringArray()   # a sentence starts its own line
 		var parts: PackedStringArray = tip.split(". ")
 		for si in range(parts.size()):
@@ -1267,25 +1394,33 @@ static func rail_list_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> 
 		var ai_h: float = UiText.height(ai_fs) * 1.25 * float(ai_lines.size())
 		ai_rect = Rect2(cx, bottom - ai_h, cw, ai_h)
 		ai_pos = Vector2(cx, ai_rect.position.y + UiText.ascent(ai_fs))
-	var fits: bool = rows_fit and rows_end + gap <= hint_top and title_lines.size() <= 2
+	var fits: bool = rows_fit and rows_end + (more_down.size.y if more_down.size.y > 0.0 else gap) <= hint_top and title_lines.size() <= 2
 	for tl in title_lines:
 		if UiText.width(str(tl), fs_title) > rw - x0 * 1.5:
 			fits = false
 	if card.size.x > 0.0:
 		fits = fits and card.position.x >= rw + gap and UiRail.holds(Rect2(Vector2.ZERO, vp), card)
-	fits = fits and UiPause.hints_fit(entries, hint_lines, gap * 3.0, rw - x0 * 2.0)
+	fits = fits and UiPause.hints_fit(entries, hint_lines, hint_sep, hint_room)
 	for it in items:
 		if (it["rect"] as Rect2).size.y < tm - 0.01 or not UiRail.holds(rail, it["rect"]):
 			fits = false
 	var bar_since: float = float(st.get("bar_since", 99.0))
 	var prev: int = int(st.get("prev", -1))
-	return {"rail": true, "page": page, "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker"), "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
+	return {"rail": true, "page": page, "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight == 0 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": list, "radio_rows": [], "fs": fs_r, "fs_o": fs_val, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n, "fs_b": fs_r,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2.ZERO,
 		"labels": labels, "values": values, "enabled": enabled, "card_rect": card, "card_kicker": card_kicker, "card_lines": card_lines, "mid": mid, "note_text": "", "version": version, "version_pos": version_pos, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "tip_lines": tip_lines, "tip_pos": tip_pos, "tip_lh": tip_lh,
 		"hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
+		"hint_sep": hint_sep, "tight": tight, "scroll": scrolled, "from": from_row, "to": to_row, "more_up": more_up, "more_down": more_down,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
-		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced), "bar_vis": true}
+		"bar_y": UiRail.bar_y(row_ys, focus, prev if (not scrolled or (prev >= from_row and prev < to_row)) else -1, bar_since, reduced), "bar_vis": true}
+
+
+static func _draw_more(ci: CanvasItem, p: Dictionary, shift: Vector2) -> void:
+	for up in [true, false]:
+		var r: Rect2 = p.get("more_up" if up else "more_down", Rect2())
+		if r.size.y > 0.0:
+			UiRail.draw_more(ci, Rect2(r.position + shift, r.size), up, Color(UiLook.col(UiLook.INK_DIM)), float(p["cs"]))
 
 
 static func draw_list_rail(ci: CanvasItem, p: Dictionary) -> void:
@@ -1313,12 +1448,14 @@ static func draw_list_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiRail.draw_bar(ci, Rect2(Vector2(r0.position.x + off, by), r0.size), cs)
 	for i in range(items.size()):
 		var r: Rect2 = (items[i] as Dictionary)["rect"]
+		var at: int = int((items[i] as Dictionary).get("idx", i))
 		var lit: bool = absf(r.position.y - by) < r.size.y * 0.5
-		UiRail.draw_row_text(ci, Rect2(r.position + shift, r.size), str((p["labels"] as Array)[i]), str((p["values"] as Array)[i]), lit, int(p["fs"]), int(p["fs_val"]), bool((p["enabled"] as Array)[i]))
+		UiRail.draw_row_text(ci, Rect2(r.position + shift, r.size), str((p["labels"] as Array)[at]), str((p["values"] as Array)[at]), lit, int(p["fs"]), int(p["fs_val"]), bool((p["enabled"] as Array)[at]))
+	_draw_more(ci, p, shift)
 	var entries: Array = p["hints"]
 	var hy: float = float(p["hint_top"]) + float(p["hint_lh"]) * 0.5
 	for ln in p["hint_lines"]:
-		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p["gap"]) * 3.0, 1.0)
+		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p.get("hint_sep", float(p["gap"]) * 3.0)), 1.0)
 		hy += float(p["hint_lh"])
 	var tp2: Vector2 = (p.get("tip_pos", Vector2()) as Vector2) + shift
 	for line in p.get("tip_lines", PackedStringArray()):

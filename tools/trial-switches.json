@@ -458,6 +458,16 @@
       "to": true
     },
     {
+      "id": "pile_charge_lands",
+      "what": "In Pile-On a charged blow lands as you let go, as in a duel, instead of winding up again after the hold.",
+      "owner": "Game Design (rulings 2026-12-22 section 12 (4)); Encounter (docs/director/pending/charge-lands)",
+      "file": "data/fight/horde.json",
+      "path": ["charge", "landsOnRelease"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_charge"]
+    },
+    {
       "id": "pile_beams",
       "what": "In Pile-On RB and the right stick fire your beam: it hits every enemy on its line and never your partner.",
       "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
@@ -493,6 +503,25 @@
       "path": ["pace", "offered"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "slide_out",
+      "what": "A body still moving fast when its bounces run out slides on and slows down instead of stopping dead.",
+      "owner": "World (docs/world/ground-contact.md, A fast body slides out)",
+      "file": "data/biomes/contact.json",
+      "path": ["tumble", "endBelow"],
+      "from": 0,
+      "to": 900
+    },
+    {
+      "id": "pile_charge_shrug",
+      "what": "In Pile-On one light hit doesn't spoil a charged blow once it has flashed: it hurts, and the charge goes on. A second hit, or a bruiser's blow, still spoils it.",
+      "owner": "Game Design (rulings 2026-12-22 section 12 (4)); Encounter (docs/director/pending/charge-shrug)",
+      "file": "data/fight/horde.json",
+      "path": ["charge", "shrugsLight"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_charge"]
     }
   ]
 }

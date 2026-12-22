@@ -468,6 +468,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	var all: Array = rows(m, preset, energy_style(m, o), styles(m, o))
 	if bool(o.get("legend_compact", false)):
 		all = compact_rows(m, all)
+	var unwrapped: Array = all
 	all = _wrap_teach(m, all, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style, int(o.get("legend_columns", 1)) != 2)
 	var cols: int = 2 if int(o.get("legend_columns", 1)) == 2 and all.size() > 4 else 1
 	for r0 in all:
@@ -490,6 +491,17 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	if cap < all.size():
 		row_h = maxf(gh, float(fs) * 1.4) + 1.0
 		edge = 1.0
+		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		cap = int(floor((rect.size.y - edge * 2.0) / row_h)) * cols + bn
+	# Still cut: the greyed lines (a button with no move yet) give up their words "not yet" and stay greyed, so none of them wraps to a second line.
+	if cap < all.size() and unwrapped.any(func(r): return bool(r.get("dim", false)) and str(r.get("note", "")) != ""):
+		var short_rows: Array = unwrapped.map(func(r):
+			if not bool(r.get("dim", false)):
+				return r
+			var q: Dictionary = (r as Dictionary).duplicate()
+			q["note"] = ""
+			return q)
+		all = _wrap_teach(m, short_rows, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style, cols != 2)
 		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
 		cap = int(floor((rect.size.y - edge * 2.0) / row_h)) * cols + bn
 	# A teaching sentence is never cut: its wrapped lines (and Guard's row, kept beside it) are all shown even when the column is short, so the box grows down past the rect for its moment.

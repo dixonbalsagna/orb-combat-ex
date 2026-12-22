@@ -258,6 +258,8 @@ jobs:
         run: node tools/lint-godot-launch-selftest.mjs && node tools/lint-godot-launch.mjs
       - name: 'A script run cannot hang silently (a script that does not compile, or a run past its time limit, is stopped and exits non-zero; stand-in engines, no Godot)'
         run: node tools/godot-run-guard-selftest.mjs
+      - name: 'The line for Godot jobs on one PC (order, shares, memory, big jobs; stand-in engines, no Godot)'
+        run: node tools/machine/turnstile-selftest.mjs
       - name: 'Data-folder guard (runs from the project keep to the dev folder; a built program keeps the folder players have)'
         run: node tools/userdata-guard-check.mjs --self-test && node tools/userdata-guard-check.mjs
       - name: Nightly seed run self-test (new seeds, never repeated; the take-down trigger)
@@ -592,6 +594,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd'
       - name: Meet check, negative control (unbreakable buildings must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd -- --negative-control'
+      - name: Words check (the one shared read of beaten and furious, from wounds; Game Design rulings-2026-12-22 section 1; Simulation words-read; a few seconds)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/words_check.gd'
+      - name: Words check, negative control (a read with no data must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/words_check.gd -- --negative-control'
       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)

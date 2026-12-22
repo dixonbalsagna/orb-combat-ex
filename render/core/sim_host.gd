@@ -633,6 +633,7 @@ func tick(vw: float, vh: float) -> void:
 		pending_cues.append_array(audio_cues.consume_others(S, other_events()))   # 2v2: the brink's call from the other fights (Audio, parked behind coop_cues.json)
 	drained.emit(S.out.fx, lines)
 	vfx.consume(S, fx)
+	_hear_rubble()
 	if draw_others and S.stage != null and vfx.has_method("consume_others"):
 		# 2v2: VFX draws the other fights' effects from their own events, pushed from here (its hub.consume_others)
 		vfx.set("host_pushes", true)
@@ -756,6 +757,17 @@ func follow(vw: float, vh: float) -> void:
 	_cur = _capture()
 	_oprev = _ocur
 	_ocur = _ocapture()
+
+
+## VFX's big pieces that came down this tick are heard (Audio's rubble_land; presentation only, nothing in the sim). The tick test: a frozen
+## tick leaves the last list in place. Length (60 to 140 units) gives the size class and the weight; the building's class gives the material.
+func _hear_rubble() -> void:
+	for p in vfx.meet.landed:
+		if int(p.tick) != S.tick:
+			continue
+		var long: float = float(p.size)
+		audio_cues.rubble_land(0 if long < 75.0 else (1 if long < 100.0 else 2), ["timber", "concrete", "steel"][clampi(int(p.cls), 0, 2)],
+			clampf((long - 60.0) / 80.0, 0.0, 1.0), float(p.x), float(p.y))
 
 
 func key_down(code: String) -> void:

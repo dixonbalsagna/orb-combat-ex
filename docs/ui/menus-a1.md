@@ -24,7 +24,7 @@ The picks are read from `data/fighters/roster.json` (the practice dummy, role "r
 
 ## 5. Where it applies
 
-Where the Rail is usable (a window of at least 1000 by 600, 1.3 to 1, no touch) **and both pages fit** (the HUD asks the plans at the time the menu opens; the list with Back and Quit needs about 720 pixels of height); otherwise the single card of before is the start menu, with no list. A touch screen keeps it (ADR 0011).
+**The two start pages show from 960 by 540, at any shape** (2026-12-22; no touch). The list of modes and the setup page have no card to fall back to that holds every entry, so they no longer need 1000 by 600, 1.3 to 1, or to fit whole: rows close up first (no gap, the smallest touch height, no kicker line, then the title at the rows' size), and a list that is still too long **scrolls** with the lit row in view, with a mark above and below where it goes on. The keys and the pad move the lit row as before; the mouse wheel moves it too, and a press on a mark brings the next row in. On the setup page a window too short for both cards drops "This match" (it repeats the rows) and keeps Legal's notice whole. No entry is ever left off. Under 960 by 540 the single card stays, as before.
 
 **Tightening** (2026-12-01, the Captions box). The box takes a row. A Rail page that fitted without it and does not with it closes its rows up (no gap between them, less under the title), and then drops the small kicker line above the title; rows stay 48 dp. A page that did not fit without it is left alone, so no screen changes which form of the menu it gets. `hud_check` and `text_size_check` hold that.
 
@@ -65,4 +65,4 @@ Legal's fixed AI line (`docs/legal/page-fixed-lines.md`) with RL-305's addition 
 - **the list of modes** (a window from about 1280 by 700 up): bottom right, under the card;
 - **the single start card** (a shorter window, such as the 1152 by 648 the desktop build opens): under the Reduce flashing line.
 
-Not on the setup page, nor mid-match. A window under 1000 by 600 uses the old centred card, which does not carry it (How to play, About does).
+Not on the setup page, nor mid-match. A window under 960 by 540 uses the old centred card, which does not carry it (How to play, About does).

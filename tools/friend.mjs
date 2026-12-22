@@ -2,9 +2,18 @@
 // tools/desktop-package.mjs. Node built-ins only.
 export const LIST_FILE = 'tools/friend-switches.json';
 export const MUSIC_EXCLUDE = ['audio/music/placeholder/*', 'audio/music/tracks/*'];
-/** Switches no list may name, by row id and by the key they set: none ships music, frees Reduce flashing, shows developer tools or opens the LAN. */
+/** Switches no list may name, by row id and by the key they set: none ships music, frees Reduce flashing, shows developer tools or opens the network. A friend's copy may one day have Play online and never the home network:
+ *  online_play comes only through the list's own "online" field (the step that also packs net/), never as a row or an extra; lan_play never. */
 export const NEVER_IDS = ['music'];
-export const NEVER_KEYS = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'dev_keys', 'testers_package', 'lan_play'];
+export const NEVER_KEYS = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'dev_keys', 'testers_package', 'lan_play', 'online_play'];
+
+/** What is wrong with the network switches as read out of a friend's built program: `lan` and `online` are true, false or null (absent); `netPacked`: the program holds res://net/. Pure. */
+export function friendNetProblems(lan, online, netPacked) {
+  const out = [];
+  if (lan === true) out.push('lan_play is ON in the friend\'s program: it has no home-network mode');
+  if (online === true && !netPacked) out.push('online_play is ON in the friend\'s program, which holds no network code (RL-374, RL-508)');
+  return out;
+}
 
 /** The list read against the tree's trial rows: { rows (the chosen, in list order then extra), all (every trial row and the extra, for the read-back), online, problems }. Pure. */
 export function loadFriend(listText, trialRows) {

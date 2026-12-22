@@ -300,6 +300,7 @@ try {
       check(`${p}: a package carrying a script from res://net/ is found (the privacy line depends on no online play)`, has(V(p, build({ extra: 'res://net/session.gd' })), /res:\/\/net\//));
       check(`${p}: a package whose features.json has the capture hook on is found (RL-196)`, has(V(p, build({ extra: '"capture_hook": true' })), /capture_hook true/));
       check(`${p}: a package with lan_play on and no network code is found (RL-374)`, has(V(p, build({ extra: '"lan_play": true' })), /lan_play true/) && !has(V(p, build({ extra: '"lan_play": false' })), /lan_play/));
+      check(`${p}: a package with online_play on and no network code is found (RL-508)`, has(V(p, build({ extra: '"online_play": true' })), /online_play true/) && !has(V(p, build({ extra: '"online_play": false' })), /online_play/));
       check(`${p}: a package whose file list cannot be read says so instead of passing`, has(V(p, build({ noPaths: true })), /file list could not be read/));
     }
   }
@@ -436,6 +437,23 @@ try {
       ];
       const passed = bad.filter(([, g]) => !found(withMain({ guard: g }), /outside its guarded load/)).map(([n]) => n);
       check('lan: a load behind a guard that is missing a term or can be got round is found', passed.length === 0, JSON.stringify(passed));
+      // RL-508: online_play, the second switch to the same link
+      const EITHER = '(UiData.feature("lan_play") or UiData.feature("online_play"))';
+      const either = GUARD.replace('UiData.feature("lan_play")', EITHER);
+      const two = withMain({ guard: either, body: ['lan_link = load(LAN_LINK).new(self)', 'lan_link.lanOn = UiData.feature("lan_play")'] });
+      check('online: the load behind (lan_play or online_play), not web and the exists test passes', two.length === 0, JSON.stringify(two));
+      const badTwo = [
+        ['online_play alone', GUARD.replace('lan_play', 'online_play')], ['the two the other way round', either.replace(EITHER, '(UiData.feature("online_play") or UiData.feature("lan_play"))')],
+        ['a third way in', either.replace(EITHER, '(UiData.feature("lan_play") or UiData.feature("online_play") or args.has("net"))')], ['another name in the bracket', either.replace('feature("online_play")', 'feature("net_play")')],
+        ['no brackets', either.replace(EITHER, EITHER.slice(1, -1))], ['the bracket negated', either.replace(EITHER, 'not ' + EITHER)], ['a second "or" beside it', either.replace('not manual', '(not manual or args.has("net"))')],
+        ['the bracket without the web test', either.replace('not OS.has_feature("web") and ', '')], ['the bracket without the exists test', either.replace(' and ResourceLoader.exists(LAN_LINK)', '')],
+      ];
+      const passedTwo = badTwo.filter(([, g]) => !found(withMain({ guard: g }), /outside its guarded load/)).map(([n]) => n);
+      check('online: any other "or", online_play alone, and the bracket without the web or the exists test are found', passedTwo.length === 0, JSON.stringify(passedTwo));
+      const featsOnline = (v) => { const o = JSON.parse(lockedFeatures); o.features.online_play = v; return withMain({}, { 'ui/data/features.json': JSON.stringify(o, null, 1) }); };
+      check('online: online_play off passes, on (or anything that is not false) is found', featsOnline(false).length === 0 && found(featsOnline(true), /online_play is on/) && found(featsOnline('false'), /online_play is on/), JSON.stringify([featsOnline(false), featsOnline(true)]));
+      const demoTwo = (line) => withMain({}, { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });
+      check('online: a packed script turning online_play on, by name, by an argument\'s name or through the store, is found', ['UiData.set_feature("online_play", true)', 'if args.has("online_play"): pass', 'UiData._features["online_play"] = true'].every((l) => found(demoTwo(l), /names online_play/)) && !found(demoTwo('var on := UiData.feature("online_play")'), /names online_play/));
       check('lan: a load after the block, in its else, by preload, and the path handed elsewhere are found', [{ after: ['var l = load(LAN_LINK)'] }, { after: ['else:', T + 'var l = load(LAN_LINK)'] }, { body: ['var l = preload(LAN_LINK)'] }, { body: ['var p := LAN_LINK'] }, { body: ['var l = ResourceLoader.load(LAN_LINK)'] }].every((c) => found(withMain(c), /outside its guarded load/)));
       const feats = (v) => withMain({}, { 'ui/data/features.json': lockedFeatures.replace(/("features"\s*:\s*\{)/, `$1 "lan_play": ${v},`) });
       check('lan: lan_play off or absent passes, on (or anything that is not false) is found', good.length === 0 && feats('false').length === 0 && found(feats('true'), /lan_play is on/) && found(feats('"false"'), /lan_play is on/));

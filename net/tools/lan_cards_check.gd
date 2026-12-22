@@ -370,6 +370,7 @@ func _initialize() -> void:
 		await _missedRow(false, mode)
 		await _missedRow(true, mode)
 	await _cancelRow()
+	await _leaveRow()
 	await _dropRows()
 	await _buildRow()
 	await _progressRow()
@@ -379,6 +380,7 @@ func _initialize() -> void:
 	await _paceRow()
 	await _onlineRow()
 	await _onlineFailRows()
+	await _onlineOnlyRow()
 	_webBuildRow()
 	await _rfRow()
 	print("LAN CARDS: %d check(s) failed" % fails)
@@ -392,6 +394,7 @@ func _pc(me: String, host: bool, opts: Dictionary) -> PC:
 	pc.game.bendWorld = bool(opts.get("bend", false)) and not host
 	pc.link = NetLanLink.new(pc.game)
 	pc.link.me = me
+	pc.link.lanOn = not bool(opts.get("onlineOnly", false))
 	pc.link.clock = func() -> float: return clockMs
 	pc.link.saveDir = ProjectSettings.globalize_path(DIR)
 	pc.link.giveUpMs = 2000.0
@@ -1230,6 +1233,34 @@ func _webBuildRow(control: bool = false) -> void:
 	ok(web and native, "a web build offers neither Online nor the home network, and a native build offers the home network (%s %s)" % [web, native])
 
 
+## A copy that offers Online and not the home network (a friend's: the game's lan_play off, online_play on; Legal RL-339): its menu can
+## start Play online and not Play over a network, its link refuses the home network's Host and Join, and Play online still works.
+func _onlineOnlyRow() -> void:
+	_fresh()
+	var pair: Dictionary = {}
+	var w: Array = wire
+	var h: PC = await _pc(HOST_AT, true, {"onlineOnly": true})
+	h.link.rtcFn = func(): return _fakeRtc(pair, w, HOST_AT, ONLINE_HOST, "")
+	h.hud.lan_link = h.link   # handed over again: the menu reads what a link offers when it gets it
+	var menu: bool = UiModes.ready("online") and not UiModes.ready("lan") and not h.link.lan_available()
+	h.link.host({})
+	var noHost: bool = h.link.lan == null and h.states.is_empty()
+	h.link.find({})
+	var noJoin: bool = h.link.lan == null and h.states.is_empty()
+	UiData.rf_net_lock = true
+	h.hud.opts["reduce_flashing"] = true
+	h.link.host({"online": true})
+	_frames([h], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("online_host_code") or _names(h).has("failed"))
+	var online: bool = _names(h).has("online_host_code")
+	h.link.cancel()
+	h.link.lanOn = true
+	h.hud.lan_link = h.link
+	var told: bool = UiModes.ready("lan")   # and with the home network on, the same menu does offer it
+	ok(menu and noHost and noJoin and online and told,
+		"online only (a friend's copy): the menu offers Play online and not the home network, the link refuses the home network's Host and Join, Play online makes its code, and with the network on the menu offers it (%s %s %s %s %s; %s)" % [menu, noHost, noJoin, online, told, str(_names(h))])
+	await _done([h])
+
+
 func _cancelRow() -> void:
 	_fresh()
 	var h: PC = await _pc(HOST_AT, true, {})
@@ -1268,6 +1299,50 @@ func _rfRow() -> void:
 	var back: bool = not bool(j.hud.opts["reduce_flashing"])
 	ok(offBefore and on and back, "reduce flashing: a joining PC whose saved setting is off plays the match with it on and locked, and has its own choice back on leaving (%s %s %s)" % [offBefore, on, back])
 	j.hud.set_option("reduce_flashing", true)
+	await _done([h, j])
+
+
+## The menus' way from the start menu to the match on both, on a new wire.
+func _toMatch(h: PC, j: PC) -> bool:
+	_fresh()
+	_hostUp(h)
+	_frames([h, j], BUILD_FRAMES + 5)
+	_row(j.hud, "lan")
+	_row(j.hud, "join")
+	var code: String = NetDiscovery.codeOf(HOST_AT)
+	_frames([h, j], 180, func() -> bool: return j.hud._menu_rows().has("game:" + code))
+	_row(j.hud, "game:" + code)
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	return h.hud.lan.in_match and j.hud.lan.in_match
+
+
+## Joining and leaving (Netcode, 2026-12-22): once a PC has left, its link and session are freed (two of the link's callbacks pointed back at it,
+## so every connection stayed in memory until the game closed), and the same two PCs can join again straight after.
+func _leaveRow() -> void:
+	var h: PC = await _pc(HOST_AT, true, {})
+	var j: PC = await _pc(JOIN_AT, false, {})
+	var played: int = 0
+	var links: Array = []      # weak references to each connection's two links
+	var sessions: Array = []   # ... and their two sessions
+	for i in range(3):
+		if _toMatch(h, j):
+			played += 1
+		_frames([h, j], 120)
+		for pc in [h, j]:
+			if pc.link.lan != null:
+				links.append(weakref(pc.link.lan))
+				if pc.link.lan.net != null and pc.link.lan.net.session != null:
+					sessions.append(weakref(pc.link.lan.net.session))
+			pc.hud._lan_leave()   # the pause card's Main menu
+			pc.hud.show_start_menu(false)
+		_frames([h, j], 200, func() -> bool: return h.link.leavingLans.is_empty() and j.link.leavingLans.is_empty())
+	await process_frame
+	ok(played == 3 and links.size() == 6 and sessions.size() == 6,
+		"leave and join again: the same two PCs reach the match three times running (%d; %d links and %d sessions seen)" % [played, links.size(), sessions.size()])
+	var held: Array = [links.filter(func(w): return w.get_ref() != null).size(), sessions.filter(func(w): return w.get_ref() != null).size()]
+	ok(held == [0, 0], "leaving: every link and session is freed (%d links and %d sessions still held)" % held)
 	await _done([h, j])
 
 
