@@ -1,7 +1,7 @@
-# Round 2: twelve lines, mark them fast
+# Round 2: eleven lines, mark them fast
 
 **Time:** about three minutes.
-**What this is:** twelve lines for the Protagonist and the rival, in moments from a fight. **Every line on this sheet was written by an AI.** Some by Claude, some by Gemini, mixed, and the sheet does not say which.
+**What this is:** eleven lines for the Protagonist and the rival, in moments from a fight. **Every line on this sheet was written by an AI.** Some by Claude, some by Gemini, mixed, and the sheet does not say which.
 **Go by your first reaction. Do not try to work out who wrote what.**
 
 Each line has two boxes. Tick one, both or neither.
@@ -83,16 +83,9 @@ Each line has two boxes. Tick one, both or neither.
 
 - [ ] reads AI-written  - [ ] like it
 
-**He keeps the Protagonist in the air, hit after hit.**
-
-11.
-> "I know you can get out of this."
-
-- [ ] reads AI-written  - [ ] like it
-
 **He knocks the Protagonist through a building.**
 
-12.
+11.
 > "Don't smile at me like that."
 
 - [ ] reads AI-written  - [ ] like it
