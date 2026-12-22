@@ -1,3 +1,4 @@
+DON'T QUOTE THE MASHERS HERE: in the table headed "mashing", every row with "one" or "both" used a masher that aims dead at the partner when the two are close, which no key press does. Pressing as a key does: one masher, 99 rallies in 100 stumble and 8 climb (not 92 and 83); both, 44 and 67 (not 29 and 72). The "nobody" row and every other table stand. For the rule as it is now, see lab-page.txt.
 Game Design's NINTH cut (docs/design/co-op-setups.md at a923f7c7d).
 
 builds: the 2nd and 3rd returns are each at least 4, 8 or 12 in 100 faster than the one before. 4th: the 4th return is at least a quarter faster than the 1st, however it got there. stumbles: some return is a quarter slower than the last.
