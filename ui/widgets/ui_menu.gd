@@ -616,9 +616,10 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		var no_waves: Dictionary = st.duplicate()
 		no_waves["without_waves"] = true
 		held = bool(rail_plan(vp, s, dp, no_waves)["fits"])   # the Waves row came later still
-	if not held:
+	var setup: bool = str(st.get("page", "")) == PAGE_SETUP   # it has no card to fall back to: left as it was, its rows ran into the key hints (1000 x 600)
+	if not held and not setup:
 		return first
-	for tight in ([1, 2, 3, 4, 5] if (UiData.host_waves() or UiData.host_pace()) else [1, 2, 3]):
+	for tight in ([1, 2, 3, 4, 5] if (setup or UiData.host_waves() or UiData.host_pace()) else [1, 2, 3]):
 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
 		if bool(p["fits"]):
 			return p
@@ -751,16 +752,19 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	if back_word != "":
 		pairs.append(["back", back_word])
 	var entries: Array = UiRail.hint_entries(device, style, pairs, hint_gh, fs_small)
+	# On the last steps (a small window) the strip may use the rail's margin and sit a little closer, so it stays one line and the rows keep their height.
+	var hint_sep: float = gap * (3.0 if tight < 4 else 2.0)
+	var hint_room: float = rw - x0 * 2.0 if tight < 4 else rw - x0 - gap
 	var hint_lines: Array = []
 	var line_w: float = 0.0
 	var from_i: int = 0
 	for i in range(entries.size()):
 		var w2: float = float(entries[i]["w"])
-		if i > from_i and line_w + gap * 3.0 + w2 > rw - x0 * 2.0:
+		if i > from_i and line_w + hint_sep + w2 > hint_room:
 			hint_lines.append([from_i, i])
 			from_i = i
 			line_w = 0.0
-		line_w += (gap * 3.0 if i > from_i else 0.0) + w2
+		line_w += (hint_sep if i > from_i else 0.0) + w2
 	hint_lines.append([from_i, entries.size()])
 	var hint_lh: float = hint_gh * 1.5
 	var version: String = str(st.get("version", ""))
@@ -884,7 +888,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	for kvp in kv:
 		if UiText.width(str(kvp[0]), fs_n_used) + UiText.width(str(kvp[1]), fs_n_used) + gap * 3.0 > inner:
 			fits = false
-	fits = fits and UiPause.hints_fit(entries, hint_lines, gap * 3.0, rw - x0 * 2.0)
+	fits = fits and UiPause.hints_fit(entries, hint_lines, hint_sep, hint_room)
 	var screen := Rect2(Vector2.ZERO, vp)
 	for it in items:
 		var rr: Rect2 = it["rect"]
@@ -902,7 +906,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": rail_drawn, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
 		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
-		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
+		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
 
@@ -1045,7 +1049,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	var entries: Array = p["hints"]
 	var hy: float = float(p["hint_top"]) + float(p["hint_lh"]) * 0.5
 	for ln in p["hint_lines"]:
-		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p["gap"]) * 3.0, 1.0)
+		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p.get("hint_sep", float(p["gap"]) * 3.0)), 1.0)
 		hy += float(p["hint_lh"])
 	# The right side: the notice, what the choices make, Reduce flashing's line, the buttons.
 	var fs_n: int = int(p["fs_n"])

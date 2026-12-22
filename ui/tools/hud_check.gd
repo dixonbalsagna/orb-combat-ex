@@ -185,6 +185,7 @@ func _run() -> void:
 	await _waves_rules()
 	await _pace_rules()
 	await _online_rules()
+	_setup_hint_rules()
 	await _partner_inset_rules()
 	await _light_rules()
 	await _horde_ui_rules()
@@ -1275,6 +1276,22 @@ func _legend_blink_rules() -> void:
 	var moved_to: Vector2 = under + Vector2(float(hud._lc_dx[1]), 0.0)
 	var e: Array = await run.call(60, func(_i): at[1] = moved_to)
 	_ok(int(e[2]) == 0 and int(e[3]) == 0 and int(e[1]) <= 1 and int(e[0]) <= 2, "legend blink: a body that comes to its new place cuts it; it does not jump across him in one tick (changes %d, on %d, jumps %d, over %d)" % e)
+	# 5. The card has moved for a body; the body then leaves the usual column altogether and flies under the moved card (a send along the screen): cut on that tick.
+	at[1] = away
+	await run.call(90, func(_i): pass)
+	await run.call(60, func(_i): at[1] = under)
+	var aside: float = float(hud._lc_dx[1])
+	var usual: Rect2 = hud.layout.hints[1]
+	var out_there := Vector2(usual.position.x - vp.y * float(tall[1]) * 0.5 - 10.0, under.y)
+	var bb: Rect2 = UiHints.body_box({"pos": out_there, "h": vp.y * float(tall[1])}, vp)
+	var card: Rect2 = UiHints.screen_box(hud.hub.model(1), Rect2(usual.position + Vector2(aside, 0.0), usual.size), hud.layout.s, hud._o())
+	var was_up: bool = hud._l_hints[1].sig != null and aside < 0.0
+	at[1] = out_there
+	hud.advance(1.0 / 60.0)
+	await process_frame
+	var cut_now: bool = hud._l_hints[1].sig == null or float(hud._lc_dx[1]) != aside
+	var f: Array = await run.call(30, func(_i): pass)
+	_ok(was_up and not bb.intersects(usual) and bb.intersects(card) and cut_now and int(f[3]) == 0, "legend blink: a moved card is cut the tick a body that has left the usual column flies under it (moved %.0f, out of the column %s, under the card %s, cut %s, frames over %d)" % [aside, not bb.intersects(usual), bb.intersects(card), cut_now, f[3]])
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("legend_clear", was_clear)
@@ -3614,6 +3631,33 @@ func _online_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = prefs_before
+
+
+## The setup page's rows and its key hints share the rail: no row may reach into them, at the small window sizes too.
+func _setup_hint_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	for k in ["menu_modes", "menus_rail", "move_guide", "planet_sizes"]:
+		UiData.set_feature(k, true)
+	var over: PackedStringArray = []
+	var seen := 0
+	for sz in [Vector2(1000, 600), Vector2(1024, 576), Vector2(960, 540), Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080)]:
+		if not UiRail.usable(sz, false):
+			continue
+		var s: float = clampf(minf(sz.x / UiLook.DESIGN_LANDSCAPE.x, sz.y / UiLook.DESIGN_LANDSCAPE.y), UiLook.SCALE_MIN, UiLook.SCALE_MAX)
+		for players in [1, 2]:
+			for device in ["kbd", "pad"]:
+				var cfg: Dictionary = {"mode": "duel", "players": players, "p1": "kb", "p2": "pad", "p1_fighter": "protagonist", "p2_fighter": "anti_hero", "ai_level": "medium", "planet_size": "medium", "intros": true, "reduced_flashing": true, "screen_shake": true, "edge_captions": false, "move_guide": true}
+				var p: Dictionary = UiMenu.plan(sz, s, 1.0, false, {"page": UiMenu.PAGE_SETUP, "cfg": cfg, "device": device, "version": "0.0 test", "pad_missing": false})
+				seen += 1
+				var low := 0.0
+				for it in p["items"]:
+					if str(it["row"]) != "start" and str(it["row"]) != "back":
+						low = maxf(low, (it["rect"] as Rect2).end.y)
+				if low > float(p["hint_top"]) + 0.5 or not bool(p["fits"]):
+					over.append("%dx%d %dP %s: rows to %d, hints from %d, fits %s" % [sz.x, sz.y, players, device, int(low), int(p["hint_top"]), str(p["fits"])])
+	for k in ["menu_modes", "menus_rail", "move_guide", "planet_sizes"]:
+		UiData.set_feature(k, held.get(k))
+	_ok(seen >= 16 and over.is_empty(), "menu: on the setup page no row reaches into the key hints, at six window sizes (%d pages; %s)" % [seen, ", ".join(over)])
 
 
 func _lan_card_rules() -> void:
@@ -14090,7 +14134,7 @@ func _captions_box_rules() -> void:
 	var single: Array = UiMenu.rows(cfg, false)
 	var setup: Array = UiMenu.rows_page("setup", cfg, false, false)
 	_ok(UiMenu.checks().has("edge_captions") and single.find("edge_captions") == single.find("shake") + 1 and setup.find("edge_captions") == setup.find("shake") + 1 and UiMenu.word("edge_captions") == str(UiData.options()["edge_captions"]["label"]), "captions box: the single screen and the setup page have it after Screen shake, named as the Settings row is %s" % str(setup))
-	# Every page with boxes, with a built game's version line: the box changes no screen's form. A page that fitted without it fits with it (tightened if it must), one that did not still does not.
+	# Every page with boxes, with a built game's version line: the box changes no screen's form. A page that fitted without it fits with it (tightened if it must), one that did not still does not, but the setup page: it has no card to fall back to, so it tightens to fit whatever stood there before.
 	var changed := PackedStringArray()
 	var broken := PackedStringArray()
 	var tightened := 0
@@ -14110,7 +14154,7 @@ func _captions_box_rules() -> void:
 						var before: Dictionary = UiMenu._rail_layout(sz, lay.s, 1.0, without, 0)
 						var now: Dictionary = UiMenu.rail_plan(sz, lay.s, 1.0, st)
 						var tag := "%s %s %s %s %d" % [str(sz), "setup" if page == "setup" else "single", "mid" if mid else "first", dev, players]
-						if bool(before["fits"]) != bool(now["fits"]):
+						if bool(before["fits"]) != bool(now["fits"]) and not (page == "setup" and bool(now["fits"])):
 							changed.append(tag)
 						var t: int = int(now["tight"])
 						if t > 0:
@@ -14122,12 +14166,12 @@ func _captions_box_rules() -> void:
 								for j in range(i + 1, items.size()):
 									if UiRail.meets(items[i]["rect"], items[j]["rect"]):
 										broken.append(tag + " overlap")
-							if (str(now["kicker"]) == "") != (t == 2):
+							if (str(now["kicker"]) == "") != (t >= 2):
 								broken.append(tag + " kicker")
 						elif str(now["kicker"]) == "":
 							broken.append(tag + " kicker gone untightened")
-	_ok(changed.is_empty(), "captions box: at eight window sizes, with the version line, every page fits with the box exactly where it fitted without it (%d differ %s)" % [changed.size(), str(changed.slice(0, 4))])
-	_ok(broken.is_empty() and tightened > 0, "captions box: the %d tightened pages keep 48 dp rows that do not overlap, and the kicker goes only at the second step (%d bad %s)" % [tightened, broken.size(), str(broken.slice(0, 4))])
+	_ok(changed.is_empty(), "captions box: at eight window sizes, with the version line, every page fits with the box where it fitted without it, and the setup page may fit where it did not, since it has no single card to fall back to and a row under the window could not be reached (%d differ %s)" % [changed.size(), str(changed.slice(0, 4))])
+	_ok(broken.is_empty() and tightened > 0, "captions box: the %d tightened pages keep 48 dp rows that do not overlap, and the kicker goes from the second step on (%d bad %s)" % [tightened, broken.size(), str(broken.slice(0, 4))])
 	# In the HUD: the box shows what is set, changes by tap, keys and pad, and Start saves it to the Settings row's key.
 	root.size = Vector2i(1280, 800)
 	var hud := UiHud.new()
