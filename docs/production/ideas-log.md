@@ -1,6 +1,6 @@
 # Ideas log
 
-**Where a new idea waits.** One line per idea, in the speaker's words, with the date. The Executive Producer adds a price within one working day; nothing here is built until Orb has said yes to its line. That was the rule until 21 December 2026; the rule now is [change-control.md](change-control.md), and this log is kept as a record. Orb's earlier note on special moves stays at docs/ep/ideas/special-moves.md and is not copied here. Production Operations keeps the page tidy; the Executive Producer prices the lines and records Orb's answers. Started 2026-11-13 (row A-PROCESS-01).
+**Where a new idea waits.** One line per idea, in the speaker's words, with the date. The Executive Producer adds a price within one working day; nothing here is built until Orb has said yes to its line. That was the rule until 21 December 2026; the rule now is [change-control.md](change-control.md), and this log stays as the place an idea waits when it is after alpha. Orb's earlier note on special moves stays at docs/ep/ideas/special-moves.md and is not copied here. Production Operations keeps the page tidy; the Executive Producer prices the lines and records Orb's answers. Started 2026-11-13 (row A-PROCESS-01).
 
 **How to read a line.**
 - **EP's line:** the recommendation: _now_, _at the next milestone_ (named) or _after Alpha_.
@@ -71,5 +71,5 @@ Logged 21 December by Narrative on the EP's word. **These are paraphrases, not O
 
 1. Copy the last row of section A or B; give it the next number and the date it was said.
 2. Put the speaker's words in quotation marks, as written, with a few words in brackets saying what the idea is. No names of existing games, films or characters, even when quoting.
-3. Leave the EP's line, size and fingerprint cells as "EP to add" and "To price" until the Executive Producer prices it. Orb's answer stays "Not asked yet" until Orb has seen the price.
-4. Never move a line to a milestone's row list yourself: step 5 of the rule says the list changes only at a milestone's start, and the EP does it.
+3. The EP's line is the tag: next copy, alpha or after alpha (change-control.md). Size and fingerprint stay "To price" until someone prices them.
+4. Never move a line to a milestone's row list yourself: the EP does it.

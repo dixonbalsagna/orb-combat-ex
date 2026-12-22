@@ -19,7 +19,9 @@ Tells (Orb, 2026-12-21; line-lint.json tells_machine): CHECK lines for an em das
             print them always; a --live data file prints them only with --tells (the approved master carries many). Never a hard fail.
 Reported for a human to check (not failing): every ellipsis (is it hesitation, regret or
             performative exhaustion?), R2 no contraction, R6 not said to the opponent (Orb's 1v1 aim rule),
-            a line under 6 words (a complete clause is preferred to a telegram).
+            R1 long: over ten words in a line said while blows are landing (R1_long; taunts, last stands and the like are exempt;
+            --live prints one total, not a line each, while the old lines wait to be replaced),
+            R1 telegram: a sentence with a word missing, however long or short the line is (R1_telegram).
 --live: an Orb-approved line may be waived by id for the exact rule it breaks (line-lint.json orb_approved_waivers).
 """
 import json, math, os, re, sys
@@ -131,6 +133,33 @@ def batch_tells(name, lines):
     return out
 
 
+TG = {k: set(v.split()) for k, v in LINT["rules"]["R1_telegram"].items() if k != "why"}
+
+
+def telegram(line):
+    """R1_telegram: the first sentence with a word missing, or None. A short whole sentence passes."""
+    for part in re.split(r"[.!?\u2026\u2014]+", line.replace("\u2019", "'")):
+        w = re.findall(r"[\w'-]+", part.lower())
+        if not w:
+            continue
+        if len(w) > 1 and w[0] in TG["dropped_subject"]:
+            return f"'{part.strip()}' opens on a verb with no subject"
+        if len(w) > 1 and w[0] not in TG["openers_ok"] and not any(x in TG["small_words"] for x in w):
+            return f"'{part.strip()}' has no small word"
+    return None
+
+
+LONG = LINT["rules"]["R1_long"]
+
+
+def too_long(line, beat="", moment=""):
+    """R1_long: the word count if a mid-exchange line runs over ten words, else 0. beat: a live-data beat name; moment: a sheet's words for it."""
+    if beat in LONG["exempt_beats"] or any(re.search(r"\b" + w, moment, re.I) for w in LONG["exempt_moment_words"]):
+        return 0
+    n = len(re.sub(r"[^\w'\s-]", " ", line.replace("\u2019", "'")).split())
+    return n if n > LONG["check_over_words"] else 0
+
+
 def check(line, heading="", exempt=False):
     """exempt: the line's source is Orb's own words (line-lint.json orb_own_exemption): R1 and R8 do not apply to it."""
     hard, soft = [], []
@@ -165,8 +194,9 @@ def check(line, heading="", exempt=False):
         hard.append("R8 more than one ellipsis in a line")
     if exempt:
         hard = [h for h in hard if not (h.startswith("R1 length") or h.startswith("R8 "))]
-    if n < LINT["rules"]["R1_length"].get("telegram_check_below_words", 0):
-        soft.append(f"R1 telegram: {n} words (a complete clause is preferred)")
+    tg = telegram(line)
+    if tg:
+        soft.append(f"R1 telegram: {tg}")
     if not re.search(r"\w'\w", line):
         soft.append("R2 no contraction")
     if not re.search(r"\b(you|your|you're|you've|you'll|yours)\b", line, re.I):
@@ -178,11 +208,13 @@ def check(line, heading="", exempt=False):
 def main(paths):
     failed = 0
     for p in paths:
-        blocks, current, total = {}, "(none)", 0
+        blocks, current, total, moment = {}, "(none)", 0, ""
         for i, raw in enumerate(open(p, encoding="utf-8"), 1):
             t = raw.rstrip("\n")
             if t.startswith("## "):
-                current = t[3:].strip()
+                current, moment = t[3:].strip(), ""
+            elif re.match(r"^\*\*[^*]+\*\*\s*$", t):
+                moment = t
             m = LINE.match(t)
             if not m:
                 continue
@@ -195,8 +227,11 @@ def main(paths):
             if ELL.search(line):
                 b["ell"].append((i, line))
                 print(f"{p}:{i}: CHECK ellipsis (hesitation, regret or performative exhaustion?)  {line}")
+            long_n = too_long(line, moment=moment)
+            if long_n:
+                print(f"{p}:{i}: CHECK R1 long: {long_n} words in the exchange (ten or fewer)  {line}")
             for s in soft:
-                if s.startswith(("c10 REVIEW", "ln05 REVIEW", "TELL ")):
+                if s.startswith(("c10 REVIEW", "ln05 REVIEW", "TELL ", "R1 telegram")):
                     print(f"{p}:{i}: CHECK {s}  {line}")
             if hard:
                 failed += 1
@@ -228,7 +263,7 @@ def live(path):
     """Lint a data file whose beats hold lines with a source (data/narrative/live_barks.json). A line whose source is in
     orb_own_exemption.sources is exempt from R1 and R8 (and does not count in the ellipsis rate); all else is strict."""
     d = json.load(open(path, encoding="utf-8"))
-    failed, total, exempt, nwaived = 0, 0, 0, 0
+    failed, total, exempt, nwaived, nlong = 0, 0, 0, 0, 0
     blocks = {}
     seen_ids = set()
     names = list(d.get("beats", {}))
@@ -238,6 +273,7 @@ def live(path):
                 total += 1
                 own = l.get("source", "") in OWN
                 exempt += 1 if own else 0
+                nlong += 1 if too_long(l["text"], beat=bk) else 0
                 head = HEAD_OF.get(fid, "")
                 hard, soft = check(l["text"], head, own)
                 if l["id"] in seen_ids:
@@ -276,6 +312,7 @@ def live(path):
                 if c - a == 1:
                     failed += 1
                     print(f"{path}: FAIL R10 rotation: {fid} says '{kw}' in back-to-back beats {names[a]} and {names[c]}")
+    print(f"{path}: CHECK R1 long: {nlong} mid-exchange lines over ten words, waiting to be replaced (EP, 2026-12-21)")
     print(f"{path}: {total} lines, {exempt} exempt as Orb's own words, {nwaived} rule breaks waived by id, {failed} failing")
     return 1 if failed else 0
 

@@ -11,13 +11,13 @@ Owner: Art Director. 2026-12-21. The working note behind round 1b of the art dir
 
 ## The twelve
 
-Eight are drawn. Four are **proposals** for the open roster slots (`docs/design/roster-twelve.md`, set A), as rough shapes only; which templates fill them is Orb's choice. The score is the silhouette distance to the nearest of the other eleven, at the even mix: higher is easier to tell apart. "One pose" puts everyone in the same stance, so only shape counts. "Posed" gives each their own stance, which is how the gate was first defined (`fighter-picks-round1.md`).
+Eight are drawn. The scores in this table were measured before Orza's collar and Loupe's larger shoulder (see the last section). Four are **proposals** for the open roster slots (`docs/design/roster-twelve.md`, set A), as rough shapes only; which templates fill them is Orb's choice. The score is the silhouette distance to the nearest of the other eleven, at the even mix: higher is easier to tell apart. "One pose" puts everyone in the same stance, so only shape counts. "Posed" gives each their own stance, which is how the gate was first defined (`fighter-picks-round1.md`).
 
 | # | Fighter | Weight | Line | Anchor | Cloth bones | Direction | Nearest, one pose | Nearest, posed |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Grist | Both fists | Split robe | Upper back | Built | Back and down, short | Zoner 0.47 | Heavy 0.58 |
 | 2 | Loupe | One shoulder | Hair tail | Head | Not built | Back in an arc | Zoner 0.51 | Puppeteer 0.58 |
-| 3 | Empress Orza | Blade hem at the end of the train | The train | Upper back | Built | Down to the ground behind | Heavy 0.61 | Loupe 0.63 |
+| 3 | Empress Orza | A broad, heavy collar across both shoulders | The train, ending in its blade hem | Upper back | Built | Down to the ground behind | Heavy 0.61 | Loupe 0.63 |
 | 4 | Bolus | The furnace: a shut, wide, square boiler with one flat-capped stack | Winch cable and hook | Back unit | Not built; can be rigid | Back and low | Zoner 0.56 | Grappler 0.59 |
 | 5 | Speedster | Both shins and feet | Scarf | Neck | Built, moved up | Level behind | Puppeteer 0.50 | Grappler 0.65 |
 | 6 | Stalker | One forearm blade | Knotted cord | Back of waist | Not built | Curls up | Puppeteer 0.48 | Bolus 0.69 |
@@ -48,7 +48,7 @@ Eight are drawn. Four are **proposals** for the open roster slots (`docs/design/
 | Empress Orza | "We are being looked at. You may approach." | Tall and still on straight legs, no guard, one hand offered, the train spread behind |
 | Bolus | "How much fuel are you?" | Sunk and leaning in, boiler out past the toes, arms forward and open, the hook hanging |
 
-In these stances the closest pair of the four is Loupe and Bolus at 0.648 (0.644 far off). Shape alone, all four in Grist's stance, the closest is Grist and Loupe at 0.588, a hair under 0.59. Rough flat drawings, not the game rig.
+In these stances the closest pair of the four is Loupe and Bolus at 0.615 (0.611 far off). Shape alone, all four in Grist's stance, the closest is Grist and Loupe at 0.572, under 0.59. Rough flat drawings, not the game rig.
 
 ## Bolus
 
@@ -61,8 +61,15 @@ From the stand-in's note, drawn for the hybrid:
 - **The line is read in flight.** It runs longer than at rest and stands clear of the body, so it says which way the fighter is going and how fast. The weight says where the blow is.
 - **A second form grows the same two things** (heavier, longer or split) and never adds a third.
 - **The lead's line is open:** a short sash from the belt knot (recommended: it isn't a cape, and it follows the approved belt), or the long split robe in the table above.
-- **Grist and Loupe** are the pair players see most. Posed, they score 0.65 squared up, 0.78 mid-hit and 0.64 flying. In one stance they score 0.56 to 0.61, so their stances carry part of the difference.
-- **This changes the approved rival** (`launch-pair-look.md`, 2026-10-04): the armoured shoulder is new, and the three flat coat plates would be a second long thing, so they go. Orb has to approve that.
+- **Grist and Loupe** are the pair players see most. Their stances carry part of the difference (the numbers are under Ready stances).
+- **This changes the approved rival** (`launch-pair-look.md`, 2026-10-04): the armoured shoulder is new, and the three flat coat plates would be a second long thing, so they go. The spine plates stay. Orb has to approve that; the commit page asks it as A (the plates) or B (the shoulder).
+
+## The first four, for Orb to commit from (2026-12-21)
+
+- **Weights:** Grist's hands, one of Loupe's shoulders, Orza's collar, Bolus's furnace. The bladed hem is the end of Orza's line, not a second weight. Her long front tabard goes (it would be a second long thing), and no crown rises above her topknot.
+- **How much each weight adds to the outline** (standing): Grist 55%, Bolus 74%, Loupe 13%, Orza 11%. Loupe and Orza are told apart mainly by their lines.
+- **Loupe A or B** barely moves the score: with the coat plates the closest posed pair is 0.635, with the shoulder 0.611, and both pass. The reason for B is the rule (a heavy part, one long part), not the number.
+- **Shared place:** Loupe and Orza both carry their weight at the shoulder line, one as a single angular plate, one as a wide collar. This bends "no two in the same place".
 
 ## Cloth
 

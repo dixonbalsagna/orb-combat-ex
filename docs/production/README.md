@@ -8,7 +8,7 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 | [milestone-rows.md](milestone-rows.md) | The full table: every row of every milestone, with what it needs. Generated | Rebuilt from status.json |
 | [status.json](status.json) | The one input the status comes from: row statuses with their commit or report, the switch-row count, the decisions, the added items | Production Operations, from the EP's status messages |
 | [change-control.md](change-control.md) | One rule: each new ask of Orb's is tagged next copy, alpha or after alpha | Production Operations; the EP records each tag |
-| [ideas-log.md](ideas-log.md) | The record of ideas logged under the old rule | Kept, not updated |
+| [ideas-log.md](ideas-log.md) | Where ideas wait, mostly those tagged after alpha | Whoever the EP asks to log one |
 | [alpha-bar.md](alpha-bar.md) | What alpha means now: the definition and exit lines, each marked and given a state with evidence | Production Operations; each director confirms its rows |
 | [next-copy.md](next-copy.md) | What the next copy carries, what blocks it, who has it | Production Operations |
 | [risk-register.md](risk-register.md) | The Alpha push's risks: owner, early sign, guard; what happened; the old rows' fates | Production Operations |

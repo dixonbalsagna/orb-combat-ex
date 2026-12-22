@@ -5,8 +5,19 @@
     "R1_length": {
       "min_words": 4,
       "max_words": 15,
-      "why": "Orb's directive: Mid-Punch Brevity; marks 3 and 10. Orb, 2026-10-30: 4 to 15 words, complete clauses preferred over caveman telegrams (the limit was 12). A line under 6 words prints a CHECK.",
-      "telegram_check_below_words": 6
+      "why": "Orb's directive: Mid-Punch Brevity; marks 3 and 10. 2026-10-30: 4 to 15 words, complete clauses preferred over caveman telegrams (the limit was 12). A short line is not a telegram; a line with a missing word is (R1_telegram)."
+    },
+    "R1_long": {
+      "check_over_words": 10,
+      "why": "EP, 2026-12-21, from Orb's Round 2 marks: a line said while blows are landing is ten words or fewer (voice-lab/warm-up.md section 2 has the table). CHECK only; R1_length's 15 stays the hard stop. The moments below are exempt, because the fight has paused or the player chose to talk. In a markdown sheet the moment is the last line that is all bold; with no such line, the ten applies.",
+      "exempt_beats": ["taunt_start", "last_stand_ready", "absorb_signature", "finisher_landed", "finisher_survived", "exchange_break"],
+      "exempt_moment_words": ["taunt", "intro", "last stand", "finisher", "signature", "wins", "pull apart"]
+    },
+    "R1_telegram": {
+      "why": "EP, 2026-12-21, replacing the under-six-words check. Orb's own eleven lines are as short as our failed drafts and none is missing a word (voice-lab/what-orb-likes.md section 9.1). CHECK only. Two patterns: a sentence that opens on a past-tense verb with its subject dropped ('Swung at nothing'), and a sentence of two or more words with no small word in it that isn't an order, a call or a laugh ('Clean contact!'). It can't see every missing word ('when your legs work!'), so read the line aloud too.",
+      "small_words": "a an the i i'm i'll i've i'd me my mine we we're we'll we've us our you you're you'll you've you'd your yours he he's him his it it's its they them this that that's these those there there's here here's is are was were be been am do does did don't didn't doesn't can can't could couldn't will won't would wouldn't should shouldn't have has had haven't hasn't isn't aren't wasn't ain't got gotta gonna to of in on at for with from by up down out off into through and but or so if when while because than as not no what what's who who's where where's how why just let's let",
+      "dropped_subject": "swung tagged nailed caught wedged blocked landed felt saw knew thought found took gave went came broke dropped missed read slipped dodged ducked beat bent burned called clipped cracked crushed dug drove earned forced heard held hurt kept knocked left looked lost made moved needed picked pulled rang rocked said sent shook snapped split stopped stuck threw told took turned walked wasted",
+      "openers_ok": "hold get stay stand fight hit try quit keep show stop come look wait move block kneel run go hey ha haha hahaha gahaha hah whoa ooh oh man alright okay again enough easy nice careful give take watch bring put swing throw tell breathe wake dig catch dodge guard face say start finish drop crawl beg smile laugh talk shut back please thanks good sit eat bleed grab"
     },
     "R2_contractions": {
       "expect": true,
