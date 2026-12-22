@@ -57,7 +57,8 @@ const ices = []; for (let s = 1; s <= 12; s++) ices.push(PG.place({ seed: s * 15
 const soils = []; for (let s = 1; s <= 12; s++) soils.push(PG.place({ seed: s * 32452843, kind: 'soil', cold: s % 2 ? 0.9 : 0.1, wet: s % 4 < 2 ? 0.8 : 0.1, slope: (rnd(s, 3, 1) - 0.5) * 0.06, rugged: 0.5 + rnd(s, 3, 2) * 0.5 }));
 const streets = []; for (let s = 1; s <= 8; s++) streets.push(PG.place({ seed: s * 86028121, kind: 'street', slope: (rnd(s, 5, 1) - 0.5) * 0.02, rugged: 1 }));
 const rivers = []; for (let s = 1; s <= 8; s++) rivers.push(PG.place({ seed: s * 67867967, kind: 'soil', river: true, cold: s % 4 === 0 ? 0.9 : 0.1, wet: 0.9, slope: (rnd(s, 6, 1) - 0.5) * 0.02, rugged: 0.5 }));
-const all = places.concat(sands, ices, soils, streets, rivers);
+const rockies = R.rocks.map((r, i) => PG.place({ seed: 1234567 + i * 7919, kind: 'rock', rock: i, slope: (rnd(i, 7, 1) - 0.5) * 0.04, rugged: 1 }));
+const all = places.concat(sands, ices, soils, streets, rivers, rockies);
 const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ x: 900 + rnd(s, i, 3) * 7200, b: Math.floor(rnd(s, i, 4) * R.blows.length) }); return L; };
 
 // Orb's rules: a fresh crater has a raised rim (29 September); an old crater is the new base level, so a blow inside one raises no rim (18 December).
@@ -71,8 +72,8 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
       for (let i = 0; i < S.h.length; i++) { if (S.h[i] > P.h0[i] + 1e-9) lifted++; if (S.h[i] > before[i] + 1e-9) rose++; }
       if (r.b === 0) for (let i = 0; i < S.h.length; i++) if (S.h[i] !== before[i]) stompMoved++;
     }
-    // the same blow twice on one spot: the second starts from the first's floor
-    const T = PG.fresh(P, shape); PG.hit(T, 4500, 2); const once = PG.surface(T, 4500); PG.hit(T, 4500, 2); const twice = PG.surface(T, 4500), seaBed = P.sea && once <= P.zb - P.K.seaDeep + 1; tried++; if (!seaBed && !(twice < once - 1)) shallow++;      // through sea ice there is nothing left to dig
+    // the same blow twice on one spot: the second starts from the first's floor (tier 4 on Art's rocks: a massive bed may hold against two smaller blows, which is the rule working)
+    const bb = P.K.rock ? 4 : 2, T = PG.fresh(P, shape); PG.hit(T, 4500, bb); const once = PG.surface(T, 4500); PG.hit(T, 4500, bb); const twice = PG.surface(T, 4500), seaBed = P.sea && once <= P.zb - P.K.seaDeep + 1; tried++; if (!seaBed && !(twice < once - 1)) shallow++;      // through sea ice there is nothing left to dig
   });
   ok(lifted === 0, 'the dug ground stood higher than the planet made it (' + lifted + ' columns)');
   ok(rose === 0, 'a blow raised the dug ground (' + rose + ' columns)');
@@ -209,7 +210,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 // The far wall: drawing it changes no ground and leaves the sums on the cut; it never paints below the cut's own ground line; behind a hole it draws something, and every dot is a colour
 {
   let changed = 0, below = 0, drew = 0, bad = 0, tried = 0, slow = 0; const Wp = 560, Hp = 320; const where = {};
-  [places[0], sands[0], ices[0], ices[2], soils[0], soils[1], streets[0], rivers[0]].forEach((P, pi) => {
+  [places[0], sands[0], ices[0], ices[2], soils[0], soils[1], streets[0], rivers[0], rockies[0], rockies[3], rockies[4]].forEach((P, pi) => {
     const S = PG.build(P, [{ x: 4300, b: 3 }, { x: 5000, b: 2 }, { x: 4700, b: 0 }], pi % 2), h0 = PG.hash(S), zc = PG.surface(S, 4600) - 40;
     const a = new Uint8ClampedArray(Wp * Hp * 4), b = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S, 4600, zc, 0.28, a, Wp, Hp); b.set(a);
     const xs = []; for (let x = 3600; x < 5600; x += 37) xs.push(x); const g0 = xs.map((x) => PG.groundAt(S, x));
@@ -268,6 +269,26 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   }
   ok(near >= tried - 2, "a hole in soil, sand or ice is not near Game Design's size (" + near + ' of ' + tried + '; ' + worst + ')');
   ok(/It opens on the ground/.test(readme) && html.includes('opening = true') && html.includes("The planet: its seed and settings"), 'the page does not open on the ground with the planet settings folded away, or the README does not say so');
+}
+
+// Art's eight kinds of rock: Art's names and colours; eight different grounds from one blow; beds that never cross; only the rock changes under soil; none under floating ice
+{
+  const RK = R.rocks, art = path.join(here, '..', '..', 'art', 'concepts', 'broken-ground', 'rock-kinds.json');
+  ok(RK.length === 8 && RK.map((r) => r.name).join('|') === 'Sea floor|Lava field|Rift|Folded range|Worn range|Old high ground|Old sea bed|River and desert beds', "the kinds of rock are not Art's eight, in Art's order");
+  if (fs.existsSync(art)) { const A = JSON.parse(fs.readFileSync(art, 'utf8')).kinds; ok(A.length === 8 && A.every((a, i) => a.name === RK[i].name && a.base === RK[i].base && a.light === RK[i].light && a.dark === RK[i].dark && (!a.accent || a.accent === RK[i].accent)), "Art's rock table has moved on from the names or colours in the toy: read it again"); }
+  else console.log("note: Art's rock table is not beside this copy, so its colours were not compared");
+  const seen = new Set(), d = { seed: 424243, kind: 'rock', slope: 0.01, rugged: 1 }; let crossed = 0, waved = 0;
+  rockies.forEach((P) => { for (let k = 1; k < P.top0.length - 1; k++) if (!(P.top0[k] > P.top0[k + 1])) crossed++; });
+  for (let i = 0; i < 8; i++) seen.add(PG.hash(PG.build(PG.place({ ...d, rock: i }), [{ x: 4500, b: 3 }, { x: 5200, b: 2 }], 1)));
+  ok(seen.size === 8, 'the same two blows left the same ground on two kinds of rock (' + seen.size + ' different of 8)');
+  ok(crossed === 0, 'beds cross in a kind of rock (' + crossed + ')');
+  ok(PG.hash(PG.build(PG.place({ ...d, rock: -1 }), [{ x: 4500, b: 3 }], 0)) === PG.hash(PG.build(PG.place(d), [{ x: 4500, b: 3 }], 0)), 'plain gray rock is not the rock the toy had before');
+  { const F = PG.place({ ...d, rock: 3 }), W0 = PG.place({ ...d, rock: 6 }); let hi = -1e9, lo = 1e9, hi2 = -1e9, lo2 = 1e9; for (let x = 3000; x < 6000; x += 10) { const a = PG.fold(F, x) - F.f.dip * (x - F.W / 2), b = PG.fold(W0, x) - W0.f.dip * (x - W0.W / 2); hi = Math.max(hi, a); lo = Math.min(lo, a); hi2 = Math.max(hi2, b); lo2 = Math.min(lo2, b); } if (hi - lo > 4 * (hi2 - lo2) && hi - lo > 80) waved++; }
+  ok(waved === 1, "the folded range's beds are not bent far more than the old sea bed's");
+  const sd = { seed: 99991, kind: 'soil', cold: 0.1, wet: 0.5, slope: 0.01, rugged: 0.6 }, S0 = PG.place(sd), S3 = PG.place({ ...sd, rock: 3 });
+  ok(S3.K.rock && S3.K.rock.id === 'folded' && S3.h0.join() === S0.h0.join() && S3.cov.join() === S0.cov.join() && S3.K.name === S0.K.name && S3.frozen === S0.frozen, 'a kind of rock under soil changed the soil, or is not there');
+  ok(!PG.place({ seed: 5, kind: 'ice', sea: true, rock: 3 }).K.rock && PG.place({ seed: 5, kind: 'ice', sea: false, rock: 3 }).K.rock, 'floating ice has a kind of rock under it, or ice on land has none');
+  ok(html.includes('<legend>Kind of rock</legend>') && html.includes("'Plain gray'") && /Kind of rock/.test(readme) && /brightest thing/.test(readme), 'the page or the README does not have the kind of rock choice, or does not say the fighter is the brightest thing');
 }
 
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
