@@ -53,17 +53,17 @@ Ledges are real steps of at most 0.8 of a body; steep soil edges reach 1.5 in tw
 | **Up a ledge at a run** | the lead knee drives high and the foot lands on top; the other leg trails long over the drop; a push off the lip carries into the next stride. A two-step soil edge is the same twice, second leg first | the step-up (`docs/animation/step-up.md`): a small dip of the hips, made for a rising bank | **2**: `step.stride` (knee up, trailing leg long), `step.push` |
 | **Up a crater ramp on its back, off the lip** | lies to the slope as it climbs; at the lip the head and shoulders clear first while the legs still drag, then the whole body arches and flies | `skid.back`, `slide.brake` on the ramp; `gc.lip_launch` (kick, stream) and `gc.tech_flip` after | **1**: `skid.lip`, the half-off moment |
 | **Standing on a block edge** | front foot on the lip, weight back over the rear leg. A foot with nothing under it is drawn back beside the other, never left hanging in the air. Pushed to the very edge: a wheel of the arms to stay on | the stance, with each foot placed on its own ground | **1**: `edge.balance`. The drawn-back foot is a rule, not a pose |
-| **Out of a hole in one move** | a deep crouch, one hand to the lip, legs swung up and over sideways, and straight into the stance | the crouch of a landing; `lg.climb.stand` at the end | **2**: `climb.reach`, `climb.vault` |
+| **Out of a hole in one move** | a deep crouch, one hand to the lip, legs swung up and over sideways, and straight into the stance | the crouch of a landing; `lg.climb.stand` at the end | waits (EP, 12-21): these fighters fly, so a hop does; the vault would be 2 poses |
 
-**Six new poses**, shared by both fighters to begin with.
+**Four new poses for now** (stride, push, lip, edge), shared by both fighters to begin with. Simulation will cap a step-up at 7.5 units a tick, so 0.8 of a body takes 8 ticks and the stride has something to follow.
 
 **What the body cannot fix alone:**
 - **A step taken in one tick pops.** If the sim lifts a running fighter 0.8 of a body at once, the body has to jump with it: it cannot be drawn lagging behind, because that is inside the block. The stride pose hides part of it. To look like a step it needs Simulation to take the lift over about 8 ticks (an eighth of a second), or to say "climbing".
-- **The climb needs a state.** Without one a hole is left by a hop or by flight, which these fighters do anyway; I would build the vault only if Game Design wants grounded fighters to stay grounded.
+- **The climb waits.** A hole is left by a hop or by flight.
 - **Foot placing stops at 10 units either way** (an eighth of a body), so a ledge between the feet is not reached today. Park 2 raises it for steps.
 - World holds ledges and steep edges back until a skid reads its slope over two body heights (`docs/world/planet-with-bones.md`). The ramp pose should read the same span, or body and skid will disagree at the lip.
 
-Order: the edge rule and the stride go into park 2; the lip pose into park 4; the climb last, after its state exists.
+Order: the edge rule and the stride go into park 2; the lip pose into park 4.
 
 ## What others would need to do
 
@@ -90,6 +90,6 @@ Each has its own switch, lands alone, and ships with stills before and after.
 
 ## First park, state
 
-Being written in scratch; not run yet. It waits its turn behind the wall-body checks for the next copy.
+Written, never run: `pending/lie-slope/` (a draft, off by default). It was built behind the wall-body checks for the next copy, which had the only test lane.
 
 Skids by material are worked out in `skids-by-ground.md`.

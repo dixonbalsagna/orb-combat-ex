@@ -27,6 +27,10 @@ About 20 body heights. **Beats are keyed to the speed, not the tick**, so a shor
 
 On folded rock the beds stand in waves: every crest is a **jolt** (a 3-unit kick of the hips and one limb thrown, 8 ticks) and every trough swallows a heel. `art/concepts/broken-ground/rock-kinds.png`.
 
+**The short slide** (the commonest in a match) has one shape of its own: down on one knee, chin up, hands low and open. He gives the ground a knee and nothing else, then comes up into the ride. **The failed try falls on a real crest** under the leading heel, never on a clock tick.
+
+Proud is written as off parks: `pending/slide-performance/README.md`.
+
 The three stills are sketched in `art/animation/review/slide/three-stills.png` (flat drawings, not the game; kept out of commits).
 
 ## One: heavy (he wears the ground down)
@@ -81,14 +85,14 @@ He does not fight the fall. He makes himself bigger and lets the rock pay.
 
 ## Beaten, and furious
 
-Read from the fighter's own numbers, never written back. **Proposed, for Game Design to rule:** beaten is hit points under a third; furious is tier 3 or over with energy above 60%.
+Read from: `docs/design/rulings-2026-12-22.md` section 1 (Game Design). Beaten is a third or less of the fight left in the body (`SimWounds.vitality`); furious is half or less left at tier 3 or over with 60 energy or more; both at once shows furious. Read once as the slide starts and held to its end; a broken limb still trails; it picks a look, never a number, and frees nobody early.
 
 | | Beaten | Furious |
 | :--- | :--- | :--- |
 | First touch | looser, the head knocks back, a second smaller hit of the skull | tighter, teeth, fists stay closed |
 | The try | weaker: the hand only brushes and folds | bigger: it tears a slab-sized gouge and the arm takes the jolt |
 | The one that works | does not fully work: a second catch is needed, 12 ticks late | earlier by 10 ticks |
-| Get-up | starts only at the stop; to one knee, stays there, breathing | starts earlier; comes off the ground already moving toward the foe |
+| Get-up | starts only at the stop; to one knee, stays there, breathing | starts earlier and looks faster, leaning at the foe, without leaving the spot |
 | End | heavy: on a knee. Proud: standing but holding the ribs. Reckless: sits, shakes head, then up | heavy: stamps once. Proud: does not dust off. Reckless: no grin |
 | Hurt arm | it trails and is never used to brake | the same: rage does not mend it |
 

@@ -1,0 +1,64 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index aef2919..bf70faa 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -97,6 +97,7 @@ var _tq: Array[Quaternion] = []
+ var _last_T: float = -1.0
+ var _cue: Dictionary = {}
+ var _seq: Dictionary = {}          # a pose sequence of Encounter's step 3 cues (data/anim/waves/step3.*): {id, t0, dur}
++var _tb_was: bool = false          # the tumble was rolling at the last solve (the brace of a skid that became one)
+ var _gc_hold_t0: float = -1.0           # a held ground-contact pose (the brace of a tumble) from this time ...
+ var _ag_sq: Dictionary = {}            # the agency slice's own sequence (the embed: its own, so a ground contact's sequence at the same tick cannot replace it)
+ var _lead_w: float = 0.0               # the flight lead (docs 9.23): how hard it is chasing its aim now, and the turn it holds (a world angle added to the sim's own, radians)
+@@ -3038,6 +3039,21 @@ func on_drop_start(T: float) -> void:
+ 	debug["drops"] = int(debug.get("drops", 0)) + 1
+ 
+ 
++## A skid that slows into a tumble sends no `land` event, so the brace never started and the flat skid pose was what rolled: the body reads the tumble's own count instead. The weight is the
++## landed tumble's own, by the speed he has left and how worn he is; `tumble_end` and `journey_end` let it go as ever.
++func _tumble_brace_read(f, T: float) -> void:
++	var rolling: bool = f.state == "launched" and f.tumbleT >= 0 and f.slide > 0.0
++	if rolling and not _tb_was and (_gc_hold_t0 < 0.0 or _gc_hold_t1 >= 0.0) and AnimData.pose_exists("gc.hold.brace_tumble"):
++		var H: Dictionary = AnimData.ground.get("hold", {})
++		var spd_k: float = lerpf(float(H.get("slow_k", 1.4)), float(H.get("fast_k", 0.7)), smoothstep(float(H.get("slow_speed", 300.0)), float(H.get("fast_speed", 1500.0)), float(f.slide)))
++		var wear_k: float = 1.0 - float(H.get("worn_loosen", 0.5)) * smoothstep(float(H.get("worn_from", 0.5)), 1.0, maxf(_worn, _brinkp))
++		_gc_hold_w = clampf(float(H.get("weight", 0.5)) * spd_k * wear_k, 0.0, float(H.get("max", 0.85))) * (0.6 if RenderAnim.reduced_motion else 1.0)
++		_gc_hold_t0 = T
++		_gc_hold_t1 = -1.0
++		debug["tumble_brace"] = int(debug.get("tumble_brace", 0)) + 1
++	_tb_was = rolling
++
++
+ ## He reached the ground in his drop: nothing hurts. The soft catch of a tumble's landing at the data's weight (zip.json `dropped.land_w`), held until the drop ends; no slam, no crumple.
+ func on_drop_land(T: float) -> void:
+ 	if _drop.is_empty():
+@@ -3525,6 +3541,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_energy_layer(S, f, T)
+ 	if not _gest.is_empty():
+ 		_gesture_layer(S, f, T)
++	if RenderAnim.tumble_brace:
++		_tumble_brace_read(f, T)
+ 	if _gc_hold_t0 >= 0.0 and AnimData.pose_exists("gc.hold.brace_tumble"):
+ 		var hin: float = float(AnimData.ground.get("hold", {}).get("in", 0.08))
+ 		var hout: float = float(AnimData.ground.get("hold", {}).get("out", 0.15))
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 8a14268..f846cce 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -39,6 +39,7 @@ static var rd_oop: bool = true             # RG3: six more degrees of freedom ou
+ static var air_brake: bool = true            # RG2: the sim's air brake braces a launched fighter against his velocity (an `air_brake` event; inert without one); --no-air-brake is the before
+ static var chain_poses: bool = true          # RG4: World's interior contacts and its lodge play the ceiling's slam and rebound and the climb out (data/anim/chain.json); inert without those events; --no-chain-poses is the before
+ static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
++static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
+ static var grip_layer: bool = true            # the clinch's grip layer (docs/animation/clinch-sizing.md slice C2): the sim's hold read mixes the clinch poses in and puts each gripping hand on its region of the partner; inert without a read; --no-grip-layer is the before
+ static var recoil_flips: bool = true          # recoil exits and ricochets (docs/combat/choreography-feel.md): Encounter's cue `recoil` turns the struck body over in an arc (back flip, handspring, back tuck, skip, ricochet); inert without the cue; --no-recoil-flips is the before
+ static var stick_pre: bool = true             # the right stick's strike drawn before the request starts (Controls' hub.strike_pre(slot), published only with switches.quickRead): the host fills `strike_pre`; --no-stick-pre is the before
+@@ -182,6 +183,8 @@ static func _read_args() -> void:
+ 			chain_poses = false
+ 		elif a == "--no-wall-body":
+ 			wall_body = false
++		elif a == "--tumble-brace":
++			tumble_brace = true
+ 		elif a == "--no-grip-layer":
+ 			grip_layer = false
+ 		elif a == "--no-recoil-flips":

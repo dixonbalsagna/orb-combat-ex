@@ -7,7 +7,7 @@ Animation, 2026-12-21. Child of `feet-on-broken-ground.md` (its park 4). Paper o
 - A hard landing **skids**; below 600 units a second (8 body heights) the skid becomes a **tumble** of up to 1.2 seconds. A slower landing (under 900), or one on rubble, tumbles at once. Then the body lies, then gets up.
 - The body reads `f.slide` (ground speed, both stages), `f.tumbleT` (0 or more while tumbling) and `WorldContact.lookAt(S, f.x)` as it goes, since one slide can cross two grounds. `land` events name only the coarse ground, so ice, snow and mud must come from `lookAt`.
 - Ice brakes about a quarter as hard as sand, mud half as hard again as sand. Ice therefore gets the most screen time.
-- **Gap (from the code, not seen in a run):** a skid that slows into a tumble sends no `land` event, so the tumble brace pose never starts and the flat skid pose is what gets rolled. Fix first.
+- **Gap (from the code, not seen in a run):** a skid that slows into a tumble sends no `land` event, so the tumble brace pose never starts and the flat skid pose is what gets rolled. Fix first, on our side (Simulation, 12-21: no new event; start the brace from `f.tumbleT`), after the next copy.
 
 Ground to family: sand and ash are **sand**; ice (including the glaze a beam leaves) is **ice**; mud is **mud**; snow is **snow**; rock, paving, crust and frost are **rock**; rubble and shingle are **rubble**; soil, turf and leaf litter stay as today.
 
