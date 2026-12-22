@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, the beam clash, ranged tuning, game speed
 
-Owner: Game Design. 21 December 2026, thirteenth cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changed when a body you've sent to your partner is yours to hit again (§2). The twelfth answered Camera (`docs/camera/co-op-passes.md`): what happens to a return nobody meets (§4), and why the cap stays while the tell comes sooner (§7, C7a). The thirteenth follows Research's check of the eleventh: "no room for a return" is 2 bh, not 5 (§4), two figures of mine are corrected, and §2 says what you may still do to your own pass. Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
+Owner: Game Design. 21 December 2026, fourteenth cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changed when a body you've sent to your partner is yours to hit again (§2). The twelfth answered Camera (`docs/camera/co-op-passes.md`): what happens to a return nobody meets (§4), and why the cap stays while the tell comes sooner (§7, C7a). The thirteenth follows Research's check of the eleventh: "no room for a return" is 2 bh, not 5 (§4), two figures of mine are corrected, and §2 says what you may still do to your own pass. The fourteenth follows Research's charged return: a strike pointed at your partner never hits your own pass, and the page no longer calls the charge a timed press (§2). Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb's later answers are in `docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`.
 
@@ -64,18 +64,23 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
 
 **Mashing works, and that's welcome.** Two mashers climb about as well as two who time their mediums: 1,467 to 2,197 by the fourth return at 24 bh, against 1,206 to 2,153 (*toy*). Orb's line is "Mashing: fine for beginners; experts should beat it" (vision.md, Questionnaire 8).
 
-**Experts beat it with the charged return, which is already a timed press.** As the body comes, hold the right stick toward your partner for 12 ticks (level 1), and let go as it arrives. That's a heavy.
-- Two players who return with heavies go 1,515, 2,189 and 2,500: the cap by the third return. Mashed mediums don't reach it in six (*toy*: my run, 12 to 24 bh, without the hold's own 12 ticks).
-- It costs its usual energy, and a pack blow spoils it, so it takes a cleared space or a partner covering you.
+**Experts beat it with the charged return.** Hold the right stick toward your partner for 12 ticks (level 1) as the body comes, and let go. That's a heavy.
+- **It pays:** 1,667, 2,304 and 2,500 at 12 bh, the cap by the third return. Mashed mediums don't reach it in six (*toy*, Research, with the full hold).
+- **It pays for planning, not timing.** The thirteenth cut called it a timed press, and that was wrong: letting go the moment it's full works as well as waiting for the body. What earns it is starting the hold while your partner still has the body.
+- **It's a risk in a pack.** With a blow on each player every 2 s, 32 rallies in 100 end before the fourth return, against 10 for tapping (*toy*). So it takes a cleared space or a partner covering you. Let go early and you still send a medium.
+- **Two people who hold and let go without looking reach the cap too, in the toy.** That stands until it's measured in the game. They're helping each other, and nobody loses by it. Energy won't stop them: level 1 costs 1 more than a quick strike. Blows and missed swings might.
+- **If blind holding does as well in a real wave** (§10), the first thing to try is that a charged swing that meets nothing can't start another hold for 20 ticks (*first value*). It isn't in the rule now.
+- **The hold stays 12 ticks.** Players who wait for it get their heavy 100 times in 100 (*toy*), so there's no need to shorten it.
 - They also choose: a line through a building, the spike, the beam, the double-team smash (§4).
 - **A tap earns nothing extra for timing.** I tried paying more for a blow that lands close to where you stood. Mashers earned it more often than players who time it. Paying for a single clean press would punish anyone who hits the pack between returns.
 
 **One thing in it isn't welcome:** a masher spoils a good partner's rally by hitting their own pass again on its way out, at a plain 301. So:
 
-**A body you've sent to your partner is theirs until they touch it or it lies still on the ground.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike pointed at it does.** Any other X, Y or B goes to another enemy, or swings.
+**A body you've sent to your partner is theirs until they touch it or it lies still on the ground.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike does, and only one that isn't pointed at your partner.** Any other press goes to another enemy, or swings.
 - **What counts as sent to them:** a pass (§3), a throw or strike aimed at them, and any X or Y on a body they sent, however close together you stand.
 - **What doesn't:** your own juggle, an up strike, or a strike you pointed somewhere else. If your partner is down or has left, it's all yours.
 
+- **A strike pointed at your partner never hits a body that's already theirs** (Research's line). Pointed means within 45° of the way to them. Your pass is flying at your partner, so every strike aimed at them was also aimed at it, and one player working the stick blindly spoiled 50 to 57 rallies in 100 at 8 to 16 bh. With this line it's 0 or 1. You can still spike your own pass, or strike it up or away.
 - **You can still shoot it, beam it or tackle it,** because each of those is aimed on purpose. A shot or a beam moves it and leaves it your partner's, so a beam can speed your own pass on its way. A tackle makes it yours for as long as you carry it, and a throw aimed at your partner makes it theirs again.
 
 **It closes the gaps in the tenth cut,** which gave the body back when it hopped, when it had gone past your partner, when you hit it close to them, or when the left stick pointed at it. Stumbles in 100 rallies (*toy*, Research, 200 serves each):
@@ -191,7 +196,7 @@ The juggle's 1 bh ceiling stays for every other send. A return at your partner i
 - It counts as one of the six hits. Your partner's beam drives the pair on and never hurts you.
 - A fighter who's tackled keeps the grab's ways out (`grapple.md` §3 and §4). Legal's g03 holds: in view every tick, at most 3 bh a tick.
 
-**Showboating** (Orb: "more flashy rallies"): a rally's trail and hits grow with its speed, and four returns is a moment for the partner inset and a voice line.
+**Showboating** (Orb: "more flashy rallies"): a rally's trail and hits grow with its speed, and four returns is a moment for a voice line.
 
 **The pay:** when one player breaks an enemy and the other finishes it, **both get the finisher's energy.** That's 2 for fodder and 4 for the rest, plus 2 for a slam.
 
@@ -216,14 +221,14 @@ The juggle's 1 bh ceiling stays for every other send. A return at your partner i
 | **Audio** | A whoosh from the body's side, louder as it comes. The rally's hits climb |
 | **Controls** | One pad tick, quieter while you're mid-blow, clearly unlike the target tap |
 | **UI** | The partner pointer at the screen's edge pulses. **The first three times, the attack button's picture shows beside it,** then never again. A "Co-op hints" switch turns it off or back on. It appears and goes in one tick |
-| **Camera** | **On your own screen,** your picture moves only for your own press. On a shared screen, the shared picture already frames both of you. The partner inset gains the pay-off as a moment |
+| **Camera** | **On your own screen,** your picture moves only for your own press. On a shared screen, the shared picture already frames both of you. |
 | **Narrative** | A call on the pass and one on the catch, under the bark limits, by the Voice Lines Director |
 | **Accessibility** | Each tell works by sound alone or by rumble alone, and the pulse passes Reduce flashing |
 
 ## 8. Online
 
 - Everything runs in the sim from both players' inputs. No new input bits.
-- Tells, voice lines and the inset wait for confirmed ticks. Your own hit doesn't.
+- Tells and voice lines wait for confirmed ticks. Your own hit doesn't.
 - **The shortest window is a light's arc, 40 ticks.** Four times Netcode's delay is 8 ticks on LAN and 24 online up to about 120 ms, so it fits. At 400 ms short arcs don't fit, and passes do.
 - `rollback_check` gains a rally with a late input.
 
@@ -271,7 +276,8 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | Hits multiplied on a body your partner didn't send last, or after only a bolt of theirs | 0 |
 | Returns that leave at least a quarter slower than the one before (up strikes left out) | Under 5 in 100 for players who time it |
 | X, Y or B presses that hit a body the presser has sent to their partner, before the partner touches it or it lies still | 0 |
-| Rallies that stumble with one masher and one good partner, and with two mashers; the stick at rest and held toward the body | Under 5 in 100 each |
+| Rallies that stumble with one masher and one good partner, and with two mashers; the stick at rest and held toward the body; and with one player holding and letting go of the right stick blindly | Under 5 in 100 each |
+| In a real wave, two players who hold and let go blindly against two who start the hold for the body: rallies that reach the fourth return, the speed of the third, and the health each pair loses | Reported. If the blind pair does as well on all three, §2's first lever comes in |
 | Passes and returns nobody touched before they lay still | Reported |
 | Charged strikes not pointed down that slam (before the cap); throws onward that leave slower than the carry, the cap aside | 0; 0 |
 | Speeds over the cap; launches the cap cut | 0; 0 |
