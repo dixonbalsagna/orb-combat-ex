@@ -160,6 +160,9 @@ static func dataHash() -> String:
 	if skateOn():
 		h.text("biomes.skate")
 		FighterData._canon(h, _skateParsed)   # the parsed data without the "_" notes, like contact.json: a changed note keeps old replays
+	if WorldTrench.on():
+		h.text("biomes.trench")
+		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
 	if WorldCraters.on():
 		h.text("biomes.craters")
 		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
@@ -1167,7 +1170,19 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	var pav: bool = WorldSlide._paved(f.x)
 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
-	if b.mode == SKID:
+	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
+		var look: String = lookAt(S, f.x)
+		var tw: float = WorldTrench.feetHalfWidth(by.tier, look)
+		var td: float = WorldTrench.feetDepth(by.tier, look)
+		if not b.feet:
+			var ratio: float = b.vN / maxf(1.0, sqrt(E) * WorldTrench.SPEED_REF)
+			tw = WorldTrench.halfWidth(E, ratio, look)
+			td = WorldTrench.depth(E, ratio, look)
+			if f.slideD < float(WorldTrench.data().body.scoopLengths) * 2.0 * tw:   # the open scoop where the body touched
+				tw *= float(WorldTrench.data().body.scoopWide)
+		if td > 0.0 or pav:
+			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, f.slideX0)
+	elif b.mode == SKID:
 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
 	elif K_FUR[1] > 0.0:
 		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z)
@@ -1354,6 +1369,10 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 	var E: float = f.slideE
 	if how == "wall":
 		pass
+	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
+		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
+			var hp: Array = WorldTrench.heap(E, lookAt(S, f.x))
+			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1], hp[2])
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0:
 		var hw: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(E)
 		WorldCrater.berm(S, f.x, f.vx if f.vx != 0.0 else 1.0, hw, minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * f.jV0 * 0.25) * (1.0 + K_FUR[3] * (by.tier - 1.0))) * WorldSlide.BERM * K_FUR[4] * _gv(S, 4, f.x), f.z)

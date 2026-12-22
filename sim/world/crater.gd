@@ -699,22 +699,22 @@ static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDi
 ## depth: never deeper than the target, so a trench does not dig shafts however often it is crossed. The ground ahead of
 ## the fighter is untouched, so he rides the undug surface and the trench opens behind and under his feet. paved raises
 ## S.crack over the same columns by the given intensity. Used by the knockback slide.
-static func carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0) -> void:
+static func carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0, halfW: float = SimConst.COL, from: float = NAN) -> void:   # from: where the body touched; given (WorldTrench), the piece stays behind the body
 	SimField.far()
-	_carveSegmentRead(S, xa, xb, depth, paved, crack, z)
+	_carveSegmentRead(S, xa, xb, depth, paved, crack, z, halfW, from)
 	SimField.near()
 
 
-static func _carveSegmentRead(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0) -> void:
+static func _carveSegmentRead(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0, halfW: float = SimConst.COL, from: float = NAN) -> void:
 	if not S.depthOn:
-		_carveSegment(S, xa, xb, depth, paved, crack)
+		_carveSegment(S, xa, xb, depth, paved, crack, halfW, from)
 		return
 	var k: int = WorldTerrain.enterRow(S, WorldTerrain.rowOfZ(z))
-	_carveSegment(S, xa, xb, depth, paved, crack)
+	_carveSegment(S, xa, xb, depth, paved, crack, halfW, from)
 	WorldTerrain.leaveRow(S, k)
 
 
-static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float) -> void:
+static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, halfW: float = SimConst.COL, from: float = NAN) -> void:
 	var NC: int = SimConst.NC
 	var COL: float = SimConst.COL
 	var dx: float = SimWrap.sdx(xa, xb)
@@ -732,11 +732,23 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
 			WorldStore.addCrack(S, qa, qb, crack, WorldStore.CRACK_WIDTH, S.T, -1)
 	var tlive: bool = false
 	if S.planetGen >= 3 and "store" in S and depth > 0.0:   # gen 3: the trench is also a record (the groove of a slide); with a frame the strip's groove is not dug (the store's is the ground)
-		var ta: Array = _pointOf(S, SimWrap.wrap(xa))
-		var tb: Array = _pointOf(S, SimWrap.wrap(xb))
-		if not ta.is_empty() and not tb.is_empty():
-			var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, SimConst.COL) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
-			tlive = WorldStore.addTrench(S, ta, tb, depth, SimConst.COL, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
+		var ra: float = xa
+		var rb: float = xb
+		var behind: bool = not is_nan(from)
+		if behind:   # a piece's ends are round, half a width past them: end it that far behind the body, so it opens as the body passes and never under or ahead of it
+			var tail: float = float(WorldGlobe.settleGroove(depth, halfW)[1])   # the half width the record will really have
+			ra = SimWrap.wrap(xa - float(dir) * tail)
+			rb = SimWrap.wrap(xb - float(dir) * tail)
+			if SimWrap.sdx(from, ra) * float(dir) < 0.0:
+				ra = from
+			tlive = ("frame" in S) and S.frame != null   # nothing is dug under him on the strip either, when there is no piece yet
+		if not behind or SimWrap.sdx(ra, rb) * float(dir) > 0.0:
+			var ta: Array = _pointOf(S, SimWrap.wrap(ra))
+			var tb: Array = _pointOf(S, SimWrap.wrap(rb))
+			if not ta.is_empty() and not tb.is_empty():
+				var tlv: float = WorldFill.floodLevelForSegment(S, ta, tb, depth, halfW) if S.planetGen >= 3 else WorldStore.DRY   # B1: a trench cut on from the coast fills along its length (off unless water.json flood.enabled)
+				var made: bool = WorldStore.addTrench(S, ta, tb, depth, halfW, S.T, -1, 0.0, tlv) >= 0 and ("frame" in S) and S.frame != null
+				tlive = tlive or made
 	var base: PackedFloat32Array = S.base
 	var dfm: PackedFloat32Array = S.deform
 	var crk: PackedFloat32Array = S.crack
@@ -760,6 +772,16 @@ static func _carveSegment(S: SimState, xa: float, xb: float, depth: float, paved
 		minG = minf(minG, relax(S, mid, half, cb, dir))
 	WorldTerrain.lowRefresh(S, mid, half)
 	WorldWater.touched(S, mid, half, minG)
+
+
+## The heap a stopped body is left against (WorldTrench on): a heap record ahead of the stop, so it stays where it was made when the line turns. False where there is no store to keep it.
+static func slideHeap(S: SimState, x: float, vx: float, radius: float, height: float, ahead: float) -> bool:
+	if S.planetGen < 3 or not ("store" in S) or height <= 0.0 or radius <= 0.0:
+		return false
+	var p: Array = _pointOf(S, SimWrap.wrap(x + (ahead if vx >= 0.0 else -ahead)))
+	if p.is_empty():
+		return false
+	return WorldStore.addHeap(S, p, radius, height, S.T, -1) >= 0
 
 
 ## A small raised lip where a slide ends: two columns ahead in the direction of travel.

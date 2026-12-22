@@ -580,6 +580,10 @@
       "schema": "biomes-after.schema.json"
     },
     {
+      "match": "data/biomes/trench.json",
+      "schema": "biomes-trench.schema.json"
+    },
+    {
       "match": "data/biomes/craters.json",
       "schema": "biomes-craters.schema.json"
     },

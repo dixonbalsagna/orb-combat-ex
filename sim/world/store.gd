@@ -199,9 +199,9 @@ static func heightDelta(S, qx: float, qy: float, qz: float) -> float:
 
 
 ## heightDelta as if record `skip` were not in the store (the shaft cap and the settling read the ground without the record the new crater supersedes). -1 skips nothing.
-static func heightDeltaX(S, qx: float, qy: float, qz: float, skip: int, flat: bool = true) -> float:
+static func heightDeltaX(S, qx: float, qy: float, qz: float, skip: int, flat: bool = true, bare: bool = false) -> float:   # bare: the grooves left out
 	var sum: float = _scan(S, qx, qy, qz, skip, flat)
-	return combine(sum, _pg, _pl, _pf)
+	return combine(sum, 0.0 if bare else _pg, 0.0 if bare else _pl, _pf)
 
 
 ## heightDelta's parts at a unit direction, read only, before they are combined: [sum, groove, lip, bowls, lift]. lift: the level floor's part of sum (0 where no floor holds), which combine needs. sum: the marks' sum (the bowls, rims and aprons of the craters and merged marks, a heap's cone, and, with craters.json
@@ -315,7 +315,7 @@ static func bowlsAtBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
 ## lift: the level floor's part of sum. The limits hold the marks, never the lift (the floor's move of the field's own ground, which can be further than a mark may be: cut by a limit, the hills showed through; PR-049's last two
 ## craters). So a limit is moved out by the lift on its side: wherever neither limit cut before, the height is bit for bit what it was.
 static func combine(sum: float, groove: float, lip: float, lift: float = 0.0) -> float:
-	var h: float = ((minf(sum, groove) if sum <= 0.0 else sum + groove) if groove < 0.0 else sum) + lip
+	var h: float = ((minf(sum, groove) if sum <= 0.0 and not WorldTrench.cutsFromFloor() else sum + groove) if groove < 0.0 else sum) + lip
 	if flatClipped:
 		lift = 0.0
 	return clampf(h, WorldCraters.globeFloor() + minf(lift, 0.0), WorldCraters.globeCeil() + maxf(lift, 0.0))
@@ -570,6 +570,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
 	var st: PackedFloat64Array = S.store   # (read only: a local reads without looking the state's member up each time)
 	var noSup: bool = sup.is_empty()
+	var floorCut: bool = WorldTrench.cutsFromFloor()
 	for k in lst:
 		if k == skip or (not noSup and sup.has(k)):
 			continue
@@ -593,6 +594,8 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 			if recs and u < HEAP_DUG:
 				bowlsHere.append(k)
 				bowlsHere.append(u)
+			if floorCut and u < 1.0 and kd == KIND_CRATER:   # a newer bowl takes the grooves under it with it (records are read oldest first)
+				groove *= WorldTrench.grooveKept(u)
 			if u < 2.0:
 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
 				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)

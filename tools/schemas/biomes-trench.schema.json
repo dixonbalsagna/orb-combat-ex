@@ -1,0 +1,362 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "meridian/biomes-trench",
+ "title": "biomes.trench/1",
+ "description": "data/biomes/trench.json: the trench a skidding body leaves (WorldTrench; docs/world/trench.md). Policy: additionalProperties false.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "schema",
+  "_about",
+  "enabled",
+  "body",
+  "ground",
+  "feet",
+  "heap",
+  "cutFromFloor",
+  "eraseFrom",
+  "maxSide"
+ ],
+ "properties": {
+  "schema": {
+   "const": "biomes.trench/1"
+  },
+  "_about": {
+   "type": "string"
+  },
+  "enabled": {
+   "type": "boolean",
+   "description": "false: trenches are as they were."
+  },
+  "body": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "refForce",
+    "widthBH",
+    "widthPow",
+    "depthBH",
+    "depthPow",
+    "maxDepthBH",
+    "minHalfWidth",
+    "slowWidth",
+    "slowDepth",
+    "scoopWide",
+    "scoopLengths"
+   ],
+   "properties": {
+    "refForce": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "widthBH": {
+     "type": "number",
+     "minimum": 0
+    },
+    "widthPow": {
+     "type": "number",
+     "minimum": 0
+    },
+    "depthBH": {
+     "type": "number",
+     "minimum": 0
+    },
+    "depthPow": {
+     "type": "number",
+     "minimum": 0
+    },
+    "maxDepthBH": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 6
+    },
+    "minHalfWidth": {
+     "type": "number",
+     "minimum": 0
+    },
+    "slowWidth": {
+     "type": "number",
+     "minimum": 0
+    },
+    "slowDepth": {
+     "type": "number",
+     "minimum": 0
+    },
+    "scoopWide": {
+     "type": "number",
+     "minimum": 1
+    },
+    "scoopLengths": {
+     "type": "number",
+     "minimum": 0
+    }
+   }
+  },
+  "ground": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "paving",
+    "rock",
+    "soil",
+    "sand",
+    "rubble",
+    "ice",
+    "snow",
+    "frost",
+    "mud",
+    "turf",
+    "litter",
+    "ash",
+    "crust",
+    "shingle"
+   ],
+   "properties": {
+    "paving": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "rock": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "soil": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "sand": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "rubble": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "ice": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "snow": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "frost": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "mud": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "turf": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "litter": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "ash": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "crust": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    },
+    "shingle": {
+     "type": "array",
+     "minItems": 3,
+     "maxItems": 3,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8
+     }
+    }
+   }
+  },
+  "feet": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "depthBH",
+    "halfWidthBH",
+    "hard",
+    "soft",
+    "softMul"
+   ],
+   "properties": {
+    "depthBH": {
+     "type": "array",
+     "minItems": 4,
+     "maxItems": 4,
+     "items": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     }
+    },
+    "halfWidthBH": {
+     "type": "number",
+     "minimum": 0
+    },
+    "hard": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "paving",
+       "rock",
+       "soil",
+       "sand",
+       "rubble",
+       "ice",
+       "snow",
+       "frost",
+       "mud",
+       "turf",
+       "litter",
+       "ash",
+       "crust",
+       "shingle"
+      ]
+     }
+    },
+    "soft": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "paving",
+       "rock",
+       "soil",
+       "sand",
+       "rubble",
+       "ice",
+       "snow",
+       "frost",
+       "mud",
+       "turf",
+       "litter",
+       "ash",
+       "crust",
+       "shingle"
+      ]
+     }
+    },
+    "softMul": {
+     "type": "number",
+     "minimum": 0
+    }
+   }
+  },
+  "heap": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "heightShare",
+    "radiusShare"
+   ],
+   "properties": {
+    "heightShare": {
+     "type": "number",
+     "minimum": 0
+    },
+    "radiusShare": {
+     "type": "number",
+     "minimum": 0
+    }
+   }
+  },
+  "cutFromFloor": {
+   "type": "boolean"
+  },
+  "eraseFrom": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 0.95
+  },
+  "maxSide": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 3
+  }
+ }
+}
