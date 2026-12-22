@@ -61,7 +61,8 @@
       <legend>Hit the ground</legend>
       <div class="row" id="blows"></div>
       <p class="hint">On the ground, point and click to hit there. Drag along the ground to throw a body along it: it leaves a scoop, a trench and a heap. <kbd>1</kbd> to <kbd>5</kbd> pick the blow. <kbd>A</kbd> and <kbd>D</kbd> walk along. <kbd>Z</kbd> and <kbd>X</kbd> move closer and further.</p>
-      <div class="row"><button id="bMend">Mend this spot</button></div>
+      <div class="row"><button id="bMend">Mend this spot</button> <button id="bAgain">Play it again</button> <button id="bSlow">Slow</button></div>
+      <p class="hint">A hit or a throw plays at the game's speed. Slow plays the last one again at a quarter of it.</p>
     </fieldset>
     <fieldset>
       <legend>Kind of rock</legend>
@@ -868,13 +869,18 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     // Combat's sizes for a full-power throw (the-throw, section 3), tiers 1 to 4, on rock and on soil: width and depth where the body touches, width and depth where the trench ends, how far it runs
     throws: { rock: [[2.6, 0.8, 1.9, 0.5, 17], [3.6, 1.1, 2.3, 0.7, 26], [5.1, 1.6, 3.0, 0.9, 39], [7.1, 2.2, 4.0, 1.2, 59]],
               soil: [[3.1, 0.8, 2.4, 0.5, 13], [3.8, 1.1, 2.8, 0.7, 21], [5.1, 1.6, 3.4, 0.9, 33], [7.1, 2.2, 4.1, 1.2, 52]] },
-    furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },      // the last 4 fighters on rock, 3 on soil, are only a thin furrow, because the body is rolling by then; the heap lies past that
+    furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },
+    // how a hit and a throw are played, in the game's ticks (60 a second). A thrown body starts at the tier's speed (fighter heights a second) and slows the whole way; a full throw on rock lasts this many seconds;
+    // it is thrown down at 25 degrees and lies 0.35 s where it stops. The ground gives in steps along the slide: one every 4 fighters at 3,600 units a second or faster, closing to 0.55 of that as the body slows,
+    // never two within 6 ticks; a slab stands up past its rest (over) and drops to rest 5 ticks after it cracked. The rest are this toy's own: how long the body takes to come in, drop, lie, get up and leave
+    motion: { tps: 60, speed: [27, 38, 53, 75], lasts: [1.3, 1.5, 1.7, 1.9], angle: 25, down: 0.35, stepBase: 4, stepLeast: 0.55, stepFull: 3600, stepGap: 6, thud: 5, mostSteps: 24, over: 1.3,
+              fly: 8, drop: 10, beat: 6, open: 14, fall: 6, lie: 24, flight: [14, 20], rise: 5, out: 10, away: 60, slow: 0.25, heapFrom: 0.6 },      // the last 4 fighters on rock, 3 on soil, are only a thin furrow, because the body is rolling by then; the heap lies past that
     // it is made of the round cuts the toy already has, laid in a row: an open scoop twice as wide where the body touched, then cuts 0.6 of a radius apart that narrow to two thirds
     // and shallow to 42 parts in a hundred, raised edges along the sides, and a heap half as high as the trench is deep where it touched
     // the heap where it stopped is wider than a crater's rim and comes in three folds: it starts inside the last cut (heapFrom), is tallest at its lip and runs out to heapTo radii
     // torn plates stand along the far edge, about every 4 fighters, all rising the way the body went, big near the touch and small near the stop (Art's picture). They are loose pieces, not ground.
     // No two are alike: each has its own length, steepness, number of steps and place where it tore; one is broken in half, and on a long throw one more leans on the next
-    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.5, heapFrom: 0, heapTo: 3.2, folds: 3, foldDeep: 0.12, heapFade: 0.6, heapSteep: 0.9, plateEvery: 4, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
+    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.5, heapFrom: 0, heapTo: 3.2, folds: 3, foldDeep: 0.12, heapFade: 0.6, heapSteep: 0.9, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
     scorchFrom: 3,      // tiers 3 and 4 scorch the middle of their craters
     fold: { dip: 0.05, amp: [26, 8], len: [3100, 900] }                          // how the beds tilt and bend along the strip
   };
@@ -1079,7 +1085,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
       for (i = 0; i < n; i++) { var rockTop = P.h0[i] - P.cov[i]; if (e[i] < S.h[i] && S.h[i] > rockTop) S.h[i] = Math.max(e[i], rockTop); }
     }
     S.pond = null; S.flood = null; S.lv = null;
-    if (P.soil && P.wet) {      // water in the holes (Research's rule): up to the water table, or the lowest point of the hole's own lip, whichever is lower. Holes that run into each other share the lowest level.
+    if (P.soil && P.wet && !P.frozen) {      // ground frozen hard holds none: the water in it is already ice, so a hole there stays dry unless it is cut into a river. Thawed, water in the holes (Research's rule): up to the water table, or the lowest point of the hole's own lip, whichever is lower. Holes that run into each other share the lowest level.
       var L = S.sorted, lv = [], a, b2, ch = true, K = P.K; S.pond = new Float64Array(n).fill(-1e9);
       for (a = 0; a < L.length; a++) lv.push(L[a].D ? Math.min(surface0(P, L[a].x) - K.table, Math.min(surface0(P, L[a].x - L[a].R * K.widen), surface0(P, L[a].x + L[a].R * K.widen)) - K.lip) : -1e9);
       while (ch) { ch = false; for (a = 0; a < L.length; a++) for (b2 = 0; b2 < L.length; b2++) if (a !== b2 && L[a].D && L[b2].D && lv[b2] < lv[a] && Math.abs(L[a].x - L[b2].x) < (L[a].R + L[b2].R) * 0.95) { lv[a] = lv[b2]; ch = true; } }
@@ -1196,17 +1202,44 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     }
     S.log.push({ x: x0, b: tier, len: len }); S.stale = true; settle(S); return S;
   }
+  // How a thrown body moves along the ground: it starts at the tier's speed and slows the whole way, so a full throw has the game's speed, length and time all at once.
+  // A shorter throw is the last stretch of a full one. Softer ground stops the body sooner in the same way. All in units and ticks.
+  function slideOf(P, tier, len) {
+    var M = RULES.motion, bh = RULES.bh, Lr = RULES.throws.rock[tier - 1][4] * bh, v0 = M.speed[tier - 1] * bh / M.tps, p = v0 * M.lasts[tier - 1] * M.tps / Lr;
+    var l = Math.abs(len), Lf = Math.max(throwOf(P, tier).len * bh, l), T = p * Lf / v0 * Math.pow(l / Lf, 1 / p);
+    return { len: l, T: T, p: p, v0: l * p / T,
+      at: function (t) { return t <= 0 ? 0 : t >= T ? l : l * (1 - Math.pow(1 - t / T, p)); },
+      speed: function (t) { return t >= T ? 0 : l * p / T * Math.pow(1 - Math.max(0, t) / T, p - 1); },
+      tick: function (d) { return d <= 0 ? 0 : d >= l ? T : T * (1 - Math.pow(1 - d / l, 1 / p)); } };
+  }
+  // Where the ground gives along a slide: one list for the picture and the sound. A step every 4 fighters at full speed, closer as the body slows, and a step less than 6 ticks after the last is left out and keeps its number.
+  function slideSteps(P, tier, len) {
+    var M = RULES.motion, sl = slideOf(P, tier, len), out = [], d = 0, last = -1e9, k = 0, t, u;
+    while (out.length < M.mostSteps && k < 400) {
+      u = Math.min(1, sl.speed(sl.tick(d)) * M.tps / M.stepFull); d += M.stepBase * RULES.bh * (M.stepLeast + (1 - M.stepLeast) * u); if (d >= sl.len * 0.97) break;
+      t = sl.tick(d); if (t - last >= M.stepGap) { out.push({ k: k, d: d, tick: t }); last = t; }
+      k++;
+    }
+    return out;
+  }
+  // How far a throw reaches along the strip, with its scoop behind and its heap ahead, and the length it really gets: the same limits hitSkid applies
+  function skidSpan(P, tier, x0, len) {
+    var K = P.K, G = RULES.skids[tier - 1], SK = RULES.skid, Rw = throwOf(P, tier).W0 / 2 * RULES.bh, R = Rw / (P.soil && !P.plates ? K.widen * 0.97 : 1);
+    len = clamp(len, -G.most * RULES.bh, G.most * RULES.bh); if (Math.abs(len) < 2 * R) len = (len < 0 ? -2 : 2) * R;
+    var dir = len < 0 ? -1 : 1, a = x0 - dir * Rw * SK.scoopR * 1.2, b = x0 + len + dir * Rw * (SK.heapTo + 0.6);
+    return { len: len, lo: Math.min(a, b), hi: Math.max(a, b), back: Rw * SK.scoopR * 1.2 };
+  }
   // The torn plates of every throw at this spot: where each stands along the far edge, how long and how tall, and which way it rises. Worked out from the records each time; a later round blow over one clears it.
   function skidPlates(S) {
     var P = S.P, K = P.K, SK = RULES.skid, out = [], i, k, j;
     for (i = 0; i < S.log.length; i++) {
       var r = S.log[i]; if (!r.len) continue;
-      var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, n = Math.max(2, Math.round(Math.abs(r.len) / (SK.plateEvery * RULES.bh))), dir = r.len < 0 ? -1 : 1;
+      var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, ST = slideSteps(P, r.b, r.len), n = ST.length, dir = r.len < 0 ? -1 : 1;      // a plate stands at each step of the slide's one list, so it can go up as the body passes
       var id0 = hash3(P.seed, i, 991), halfAt = n >= 4 ? 1 + id0 % (n - 2) : -1, leanAt = n >= 6 ? 1 + (halfAt + 1 + (id0 >>> 8) % (n - 3)) % (n - 2) : -1;      // one plate of a throw is broken in half, and on a long throw one more leans on the next
       for (k = 0; k < n; k++) {
-        var pid = hash3(P.seed, i, k), a = (k + 0.5) / n, x = r.x + r.len * a, size = (1 - (1 - SK.plateSmall) * a) * (0.82 + 0.36 * (pid % 1000) / 1000), L = SK.plateLong * R * size, gone = false;
+        var pid = hash3(P.seed, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, size = (1 - (1 - SK.plateSmall) * a) * (0.82 + 0.36 * (pid % 1000) / 1000), L = SK.plateLong * R * size, gone = false;
         for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
-        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: L * (SK.plateRise - 0.13 + 0.3 * ((pid >>> 10) % 1000) / 1000), dir: dir, a: a, steps: 1 + (pid >>> 4) % 3, tear: 0.28 + 0.45 * ((pid >>> 20) % 1000) / 1000, kind: k === halfAt ? 'half' : k === leanAt ? 'lean' : 'whole', id: pid });
+        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: L * (SK.plateRise - 0.13 + 0.3 * ((pid >>> 10) % 1000) / 1000), dir: dir, a: a, steps: 1 + (pid >>> 4) % 3, tear: 0.28 + 0.45 * ((pid >>> 20) % 1000) / 1000, kind: k === halfAt ? 'half' : k === leanAt ? 'lean' : 'whole', rec: i, d: ST[k].d, tick: ST[k].tick, id: pid });
       }
     }
     return out;
@@ -1427,7 +1460,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1491,7 +1524,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   function zcFor(x) { return PG.surface(S, x) + 0.14 * H / ZOOMS[U.zoom]; }
   function wx(x) { return (x - U.cx) * ZOOMS[U.zoom] + W / 2; }
   function wy(z) { return H / 2 - (z - U.zc) * ZOOMS[U.zoom]; }
-  function drawGround() {
+  function drawGround(skip) {      // skip, when a hit or a throw is being played: the plates of that throw and the loose pieces of that hit are left out, and so are the fighter and the words
     var ppu = ZOOMS[U.zoom], P = S.P, T = P.K.strata, i, q;
     var pk = PG.RULES.far.trenchDark + ':' + PG.hash(S) + ':' + U.cx + ':' + U.zc + ':' + U.zoom + ':' + U.light + ':' + U.at + ':' + S.P.kind + ':' + S.P.frozen;
     if (pk !== drawn) { drawn = pk; PG.paint(S, U.cx, U.zc, ppu, simg.data, W, H); if (!U.light) PG.paintFar(S, U.cx, U.zc, ppu, simg.data, W, H); }      // the ground is painted again only when it or the view has changed, not when the pointer moves
@@ -1501,30 +1534,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       PG.joints(S, U.cx - W / 2 / ppu, U.cx + W / 2 / ppu).forEach(function (j) { ctx.moveTo(wx(j.x), wy(j.z0)); ctx.lineTo(wx(j.x), wy(j.z1)); });
       ctx.stroke();
     }
-    if (!U.light) PG.skidPlates(S).forEach(function (pl) {      // torn plates along the far edge of a throw's trench: all rise the way the body went, so one look says which way that was
-      var K = P.K, tilt = PG.RULES.far.tilt, x0 = wx(pl.x - pl.dir * pl.L / 2), x1 = wx(pl.x + pl.dir * pl.L / 2), yb = wy(PG.surface0(P, pl.x) + pl.back * tilt), yt = yb - pl.H * ppu;
-      if (Math.max(x0, x1) < -20 || Math.min(x0, x1) > W + 20) return;
-      var tones = K.rock ? [K.rock.light, K.rock.base, K.rock.dark] : K.strata[pl.id % 3], under = K.warm ? (P.frozen ? K.cold.frozen : '#5a4028') : tones[2], skin = K.warm ? (P.frozen ? K.cold.snow : K.warm.turf) : tones[0];
-      // the rising edge from the tail (t = 0) to the tip (t = 1): it steps down where the plate tore, the first step the biggest, each plate in its own places
-      var hh = yb - yt, dx = x1 - x0, k, cuts = [pl.tear], bites = [hh * 0.2], q2;
-      for (k = 1; k < pl.steps; k++) { cuts.push(pl.tear + (0.92 - pl.tear) * k / pl.steps); bites.push(hh * 0.07); }
-      function edge(from, to) { var o = [], lost = 0, m; for (m = 0; m < cuts.length; m++) if (cuts[m] <= from) lost += bites[m]; o.push([x0 + dx * from, yb - hh * from + lost]); for (m = 0; m < cuts.length; m++) if (cuts[m] > from && cuts[m] < to) { o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); lost += bites[m]; o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); } o.push([x0 + dx * to, yb - hh * to + lost]); return o; }
-      var lean = pl.kind === 'lean' ? dx * 0.2 : 0, shapes = [], top;
-      if (pl.kind === 'half') {      // broken in half: the front half still stands, the back half lies where it fell
-        top = edge(pl.tear, 0.94); shapes.push({ pts: [[x0 + dx * pl.tear, yb]].concat(top, [[x1, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false });
-        shapes.push({ pts: [[x0, yb], [x0 + dx * 0.04, yb - hh * 0.17], [x0 + dx * pl.tear * 0.9, yb - hh * 0.2], [x0 + dx * pl.tear * 0.94, yb]], flat: true });
-      } else { top = edge(0, 0.94); shapes.push({ pts: [[x0, yb]].concat(top.slice(1), [[x1 + lean, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false }); }
-      var bt = Math.max(4, hh * 0.2), bands = [skin, tones[2], tones[0]], bi;
-      shapes.forEach(function (sh) {
-        function trace() { ctx.beginPath(); sh.pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }
-        trace(); ctx.save(); ctx.clip();
-        ctx.fillStyle = under; ctx.fillRect(Math.min(x0, x1 + lean) - 2, yt - 2, Math.abs(dx) + Math.abs(lean) + 4, hh + 4);
-        // bold bands, each the same thickness all the way: along the rising edge on a standing plate, level on a fallen one
-        for (bi = 0; bi < 3; bi++) { ctx.fillStyle = bands[bi]; ctx.beginPath(); if (sh.flat) { q2 = yb - hh * 0.2 + bi * hh * 0.06; ctx.rect(Math.min(x0, x1), q2, Math.abs(dx), hh * 0.06 + 0.5); } else { ctx.moveTo(x0, yb + bt * bi); ctx.lineTo(x1 + lean, yt + bt * bi); ctx.lineTo(x1 + lean, yt + bt * (bi + 1)); ctx.lineTo(x0, yb + bt * (bi + 1)); ctx.closePath(); } ctx.fill(); }
-        ctx.restore();
-        trace(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
-      });
-    });
+    if (!U.light) PG.skidPlates(S).forEach(function (pl) { if (!skip || pl.rec !== skip.rec) drawPlate(pl, 1); });      // torn plates along the far edge of a throw's trench: all rise the way the body went, so one look says which way that was
     if (!U.light) PG.rimSlabs(S).forEach(function (sl) {      // slabs standing round the rim, the furthest drawn first; all are behind the cut, so none is in front of the fighter
       var K = P.K, tilt = PG.RULES.far.tilt, gx = wx(sl.x), gy = wy(PG.surface0(P, sl.x) + sl.back * tilt), Ls = sl.L * ppu, tw = Math.max(4, Ls * (0.26 + 0.55 * sl.face)), tn = [K.rock.light, K.rock.base, K.rock.dark], bi;
       if (gx < -Ls || gx > W + Ls) return;
@@ -1546,40 +1556,171 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
       ctx.restore();
     });
-    S.pieces.forEach(function (p) {      // loose slabs lie on the ground as it stands; they are pieces, not ground
-      if (U.light && p.id % 2) return;
-      if (S.wet && S.wet[Math.max(0, Math.min(S.h.length - 1, Math.round(p.x / PG.RULES.cell - 0.5)))]) return;      // a slab that fell in open water has sunk
-      var gx = wx(p.x), gy = wy(PG.face(S, p.x)), w = p.w * ppu, th = Math.max(2, p.th * ppu), sl = Math.atan2(PG.surface(S, p.x + 6) - PG.surface(S, p.x - 6), 12);
-      if (gx < -w || gx > W + w) return;
-      ctx.save(); ctx.translate(gx, gy); ctx.rotate(-(sl + p.tilt * 0.35));
-      if (p.soil) {      // a clod of soil with its turf, or a slab of frozen ground with its snow
-        var cw = P.K.warm, cc = P.K.cold;
-        if (p.soil === 3) { var ts = P.K.tones; ctx.fillStyle = ts.base; ctx.fillRect(-w / 2, -th, w, th); ctx.fillStyle = ts.asphalt; ctx.fillRect(-w / 2, -th, w, Math.max(2, th * 0.4)); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th); }
-        else if (p.soil === 1) { ctx.fillStyle = cw.soil; ctx.beginPath(); ctx.ellipse(0, -th * 0.5, w / 2, th * 0.5, 0, 0, 6.2832); ctx.fill(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke(); if (p.tone) { ctx.fillStyle = cw.turf; ctx.fillRect(-w * 0.3, -th, w * 0.6, Math.max(2, th * 0.25)); } }
-        else { ctx.fillStyle = p.tone === 2 ? cc.lens : cc.frozen; ctx.fillRect(-w / 2, -th, w, th); if (p.tone !== 1) { ctx.fillStyle = cc.snow; ctx.fillRect(-w / 2, -th, w, Math.max(2, th * 0.3)); } ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th); }
-        ctx.restore(); return;
-      }
-      var pt = P.beds[p.bed].mark ? P.K.mark.tones : P.beds[p.bed].rock && P.K.rockStrata ? P.K.rockStrata[P.beds[p.bed].tone] : T[P.beds[p.bed].tone];
-      ctx.fillStyle = pt[0]; ctx.fillRect(-w / 2, -th, w, th);
-      ctx.fillStyle = pt[2]; ctx.fillRect(-w / 2, -th * 0.38, w, th * 0.38);
-      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th);
+    S.pieces.forEach(function (p) { if (!skip || p.id < skip.piece0) drawPiece(p, null); });      // loose slabs lie on the ground as it stands; they are pieces, not ground
+    if (!skip) drawOver(false);
+  }
+  // one torn plate of a throw. up is how far it has risen: 1 at rest, less while it is going up, more while it stands past its rest
+  function drawPlate(pl, up) {
+    var ppu = ZOOMS[U.zoom], P = S.P;
+    var K = P.K, tilt = PG.RULES.far.tilt, x0 = wx(pl.x - pl.dir * pl.L / 2), x1 = wx(pl.x + pl.dir * pl.L / 2), yb = wy(PG.surface0(P, pl.x) + pl.back * tilt), yt = yb - pl.H * ppu * up;
+    if (Math.max(x0, x1) < -20 || Math.min(x0, x1) > W + 20) return;
+    var tones = K.rock ? [K.rock.light, K.rock.base, K.rock.dark] : K.strata[pl.id % 3], under = K.warm ? (P.frozen ? K.cold.frozen : '#5a4028') : tones[2], skin = K.warm ? (P.frozen ? K.cold.snow : K.warm.turf) : tones[0];
+    // the rising edge from the tail (t = 0) to the tip (t = 1): it steps down where the plate tore, the first step the biggest, each plate in its own places
+    var hh = yb - yt, dx = x1 - x0, k, cuts = [pl.tear], bites = [hh * 0.2], q2;
+    for (k = 1; k < pl.steps; k++) { cuts.push(pl.tear + (0.92 - pl.tear) * k / pl.steps); bites.push(hh * 0.07); }
+    function edge(from, to) { var o = [], lost = 0, m; for (m = 0; m < cuts.length; m++) if (cuts[m] <= from) lost += bites[m]; o.push([x0 + dx * from, yb - hh * from + lost]); for (m = 0; m < cuts.length; m++) if (cuts[m] > from && cuts[m] < to) { o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); lost += bites[m]; o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); } o.push([x0 + dx * to, yb - hh * to + lost]); return o; }
+    var lean = pl.kind === 'lean' ? dx * 0.2 : 0, shapes = [], top;
+    if (pl.kind === 'half') {      // broken in half: the front half still stands, the back half lies where it fell
+      top = edge(pl.tear, 0.94); shapes.push({ pts: [[x0 + dx * pl.tear, yb]].concat(top, [[x1, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false });
+      shapes.push({ pts: [[x0, yb], [x0 + dx * 0.04, yb - hh * 0.17], [x0 + dx * pl.tear * 0.9, yb - hh * 0.2], [x0 + dx * pl.tear * 0.94, yb]], flat: true });
+    } else { top = edge(0, 0.94); shapes.push({ pts: [[x0, yb]].concat(top.slice(1), [[x1 + lean, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false }); }
+    var bt = Math.max(4, hh * 0.2), bands = [skin, tones[2], tones[0]], bi;
+    shapes.forEach(function (sh) {
+      function trace() { ctx.beginPath(); sh.pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }
+      trace(); ctx.save(); ctx.clip();
+      ctx.fillStyle = under; ctx.fillRect(Math.min(x0, x1 + lean) - 2, yt - 2, Math.abs(dx) + Math.abs(lean) + 4, hh + 4);
+      // bold bands, each the same thickness all the way: along the rising edge on a standing plate, level on a fallen one
+      for (bi = 0; bi < 3; bi++) { ctx.fillStyle = bands[bi]; ctx.beginPath(); if (sh.flat) { q2 = yb - hh * 0.2 + bi * hh * 0.06; ctx.rect(Math.min(x0, x1), q2, Math.abs(dx), hh * 0.06 + 0.5); } else { ctx.moveTo(x0, yb + bt * bi); ctx.lineTo(x1 + lean, yt + bt * bi); ctx.lineTo(x1 + lean, yt + bt * (bi + 1)); ctx.lineTo(x0, yb + bt * (bi + 1)); ctx.closePath(); } ctx.fill(); }
       ctx.restore();
+      trace(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
     });
-    // a fighter for size, and where the next blow would land
-    var fx = U.cx + (U.mx - W / 2) / ppu; if (fx > 20 && fx < P.W - 20) {
-      var fcol = Math.max(0, Math.min(S.h.length - 1, Math.round(fx / PG.RULES.cell - 0.5))), onIce = S.P.frozen && S.pond && S.pond[fcol] > PG.surface(S, fx);      // water that has frozen in a hole is ground to stand on: the fighter stands on the ice, not in it
-      var fy = wy(onIce ? S.pond[fcol] : PG.surface(S, fx)), fh = PG.RULES.bh * ppu, R = PG.holeRadius(P, U.blow, U.shape) * ppu;
-      ctx.fillStyle = '#fff6cf'; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 2;      // the fighter is the brightest thing in the picture on every kind of ground: a pale figure with a dark edge
-      ctx.fillRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.strokeRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.beginPath(); ctx.arc(U.mx, fy - fh * 0.88, fh * 0.12, 0, 6.2832); ctx.fill(); ctx.stroke();
-      if (drag && U.mode === 'ground' && Math.abs(U.mx - drag.p[0]) > 36) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(drag.p[0], fy - fh * 1.6); ctx.lineTo(U.mx, fy - fh * 1.6); ctx.lineTo(U.mx - (U.mx > drag.p[0] ? 12 : -12), fy - fh * 1.6 - 7); ctx.stroke(); }
-      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(U.mx - R, fy - fh * 1.25); ctx.lineTo(U.mx - R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25); ctx.stroke();
+  }
+  // one loose piece: lying where it fell, or, while a hit is played, in the air on its way there
+  function drawPiece(p, fly) {
+    var ppu = ZOOMS[U.zoom], P = S.P, T = P.K.strata;
+    if (U.light && p.id % 2) return;
+    if (!fly && S.wet && S.wet[Math.max(0, Math.min(S.h.length - 1, Math.round(p.x / PG.RULES.cell - 0.5)))]) return;      // a slab that fell in open water has sunk
+    var gx = wx(fly ? fly.x : p.x), gy = wy(fly ? fly.z : PG.face(S, p.x)), w = p.w * ppu, th = Math.max(2, p.th * ppu), sl = Math.atan2(PG.surface(S, p.x + 6) - PG.surface(S, p.x - 6), 12) + (fly ? fly.spin : 0);
+    if (gx < -w || gx > W + w) return;
+    ctx.save(); ctx.translate(gx, gy); ctx.rotate(-(sl + p.tilt * 0.35));
+    if (p.soil) {      // a clod of soil with its turf, or a slab of frozen ground with its snow
+      var cw = P.K.warm, cc = P.K.cold;
+      if (p.soil === 3) { var ts = P.K.tones; ctx.fillStyle = ts.base; ctx.fillRect(-w / 2, -th, w, th); ctx.fillStyle = ts.asphalt; ctx.fillRect(-w / 2, -th, w, Math.max(2, th * 0.4)); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th); }
+      else if (p.soil === 1) { ctx.fillStyle = cw.soil; ctx.beginPath(); ctx.ellipse(0, -th * 0.5, w / 2, th * 0.5, 0, 0, 6.2832); ctx.fill(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke(); if (p.tone) { ctx.fillStyle = cw.turf; ctx.fillRect(-w * 0.3, -th, w * 0.6, Math.max(2, th * 0.25)); } }
+      else { ctx.fillStyle = p.tone === 2 ? cc.lens : cc.frozen; ctx.fillRect(-w / 2, -th, w, th); if (p.tone !== 1) { ctx.fillStyle = cc.snow; ctx.fillRect(-w / 2, -th, w, Math.max(2, th * 0.3)); } ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th); }
+      ctx.restore(); return;
     }
-    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#c6deee'; ctx.fillRect(6, 8, 560, 50); ctx.fillStyle = '#15171a';      // a plain plate behind the two lines, so they read over dark ground
-    ctx.fillText(here ? here.name + ': ' + P.K.name + (P.K.sheet ? (P.sea ? ', floating on the sea' : ', lying on rock') : '') + (P.soil && !P.street ? (P.frozen ? ', frozen hard' : ', thawed') + (P.wet ? ', wet' : ', dry') + (P.riv ? (P.frozen ? ', with a frozen river' : ', with a river') : '') : '') + (P.K.rock && P.kind !== 'rock' ? ', over ' + P.K.rock.name.toLowerCase() : '') : '', 14, 22);
-    ctx.fillText(S.log.length + (S.log.length === 1 ? ' blow' : ' blows') + ' here. The yellow bracket is how wide the next crater would be.', 14, 44);
+    var pt = P.beds[p.bed].mark ? P.K.mark.tones : P.beds[p.bed].rock && P.K.rockStrata ? P.K.rockStrata[P.beds[p.bed].tone] : T[P.beds[p.bed].tone];
+    ctx.fillStyle = pt[0]; ctx.fillRect(-w / 2, -th, w, th);
+    ctx.fillStyle = pt[2]; ctx.fillRect(-w / 2, -th * 0.38, w, th * 0.38);
+    ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th);
+    ctx.restore();
+  }
+  // what lies over the ground: the fighter for size with the bracket of the next blow, and the two lines of words. While a hit or a throw is played only the words are drawn: the body is the one to watch
+  function drawOver(wordsOnly) {
+    var ppu = ZOOMS[U.zoom], P = S.P;
+  // a fighter for size, and where the next blow would land
+  var fx = U.cx + (U.mx - W / 2) / ppu; if (!wordsOnly && fx > 20 && fx < P.W - 20) {
+    var fcol = Math.max(0, Math.min(S.h.length - 1, Math.round(fx / PG.RULES.cell - 0.5))), onIce = S.P.frozen && S.pond && S.pond[fcol] > PG.surface(S, fx);      // water that has frozen in a hole is ground to stand on: the fighter stands on the ice, not in it
+    var fy = wy(onIce ? S.pond[fcol] : PG.surface(S, fx)), fh = PG.RULES.bh * ppu, R = PG.holeRadius(P, U.blow, U.shape) * ppu;
+    ctx.fillStyle = '#fff6cf'; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 2;      // the fighter is the brightest thing in the picture on every kind of ground: a pale figure with a dark edge
+    ctx.fillRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.strokeRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.beginPath(); ctx.arc(U.mx, fy - fh * 0.88, fh * 0.12, 0, 6.2832); ctx.fill(); ctx.stroke();
+    if (drag && U.mode === 'ground' && Math.abs(U.mx - drag.p[0]) > 36) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(drag.p[0], fy - fh * 1.6); ctx.lineTo(U.mx, fy - fh * 1.6); ctx.lineTo(U.mx - (U.mx > drag.p[0] ? 12 : -12), fy - fh * 1.6 - 7); ctx.stroke(); }
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(U.mx - R, fy - fh * 1.25); ctx.lineTo(U.mx - R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25); ctx.stroke();
+  }
+  ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#c6deee'; ctx.fillRect(6, 8, 560, 50); ctx.fillStyle = '#15171a';      // a plain plate behind the two lines, so they read over dark ground
+  ctx.fillText(here ? here.name + ': ' + P.K.name + (P.K.sheet ? (P.sea ? ', floating on the sea' : ', lying on rock') : '') + (P.soil && !P.street ? (P.frozen ? ', frozen hard' : ', thawed') + (P.wet ? ', wet' : ', dry') + (P.riv ? (P.frozen ? ', with a frozen river' : ', with a river') : '') : '') + (P.K.rock && P.kind !== 'rock' ? ', over ' + P.K.rock.name.toLowerCase() : '') : '', 14, 22);
+  ctx.fillText(S.log.length + (S.log.length === 1 ? ' blow' : ' blows') + ' here. The yellow bracket is how wide the next crater would be.', 14, 44);
   }
   function draw() { if (U.mode === 'globe') drawGlobe(); else drawGround(); }
+
+  // ----- motion. A hit or a throw is played over two finished pictures of the ground: the one before it and the one after it. Nothing here changes the ground:
+  // the blow is already in the spot's list, and the last thing drawn is the very picture the page draws when nothing moves. Times are the game's ticks, 60 a second.
+  var cvB = document.createElement('canvas'), cvA = document.createElement('canvas'), anim = null, MO = PG.RULES.motion;
+  cvB.width = cvA.width = W; cvB.height = cvA.height = H;
+  function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }      // the one thing this page asks the computer: whether it wants less motion
+  function snap(to, skip) { var keep = ctx; ctx = to.getContext('2d'); drawGround(skip); ctx = keep; }
+  function changed() {      // which columns of the picture the blow changed, and from which row down to which
+    var a = cvB.getContext('2d').getImageData(0, 0, W, H).data, b = cvA.getContext('2d').getImageData(0, 0, W, H).data, top = new Int16Array(W).fill(-1), bot = new Int16Array(W).fill(-1), x, y, o;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) { o = (y * W + x) * 4; if (a[o] !== b[o] || a[o + 1] !== b[o + 1] || a[o + 2] !== b[o + 2]) { if (top[x] < 0) top[x] = y; bot[x] = y; } }
+    return { top: top, bot: bot };
+  }
+  // the whole slide in the picture, and then the picture is held still: the view moves along only if it must, and steps further off only if the slide does not fit
+  function fitView(lo, hi) {
+    var z = U.zoom, half; while (z > 0 && (hi - lo) * 1.05 * ZOOMS[z] > W) z--;
+    half = W / 2 / ZOOMS[z]; if (z === U.zoom && lo >= U.cx - half && hi <= U.cx + half) return;
+    U.zoom = z; U.cx = Math.max(hi - half * 0.97, Math.min(lo + half * 0.97, U.cx)); U.zc = zcFor(U.cx);
+  }
+  // play the last blow of this spot's list. Returns false when there is nothing to play, or the computer asks for less motion: then the finished picture is simply drawn, as before
+  function playLast(speed) {
+    anim = null; if (U.mode !== 'ground' || !S) return false;
+    var log = U.spots[spotKey()].log; if (!log.length) return false;
+    var r = log[log.length - 1], now = S, P = S.P, ppu, A = { kind: r.len ? 'throw' : 'hit', rec: log.length - 1, x0: r.x, tier: Math.max(1, r.b), speed: speed, t0: -1, tick: 0, hold: false }, sp, i;
+    if (r.len) { sp = PG.skidSpan(P, r.b, r.x, r.len); fitView(sp.lo, sp.hi); }      // the view takes in the whole slide whether or not it is played, so the finished picture is the same either way
+    if (calm()) return false;
+    S = PG.build(P, log.slice(0, -1), U.shape);      // the ground as it was before this blow: made from the list without it
+    if (r.len) { A.back = sp.back; A.dir = r.len < 0 ? -1 : 1; A.len = Math.abs(r.len); A.sl = PG.slideOf(P, r.b, r.len); }
+    A.z0 = PG.surface(S, r.x); A.piece0 = S.piece; snap(cvB, { rec: -1, piece0: 1e9 });
+    S = now; snap(cvA, { rec: r.len ? A.rec : -1, piece0: A.piece0 }); A.ch = changed(); ppu = ZOOMS[U.zoom];
+    if (r.len) {
+      A.plates = PG.skidPlates(S).filter(function (pl) { return pl.rec === A.rec; }).map(function (pl) { return { pl: pl, crack: MO.fly + A.sl.tick(Math.min(A.len, pl.d + pl.L / 2)) }; });      // a slab goes up when the body has passed all of it: never ahead of the body
+      A.total = MO.fly + A.sl.T + MO.down * MO.tps + MO.rise + MO.out;
+    } else {
+      var cL = -1, cR = -1, px0 = wx(r.x), tO = MO.drop + MO.beat, endAt = tO + MO.lie + MO.rise + MO.out;
+      for (i = 0; i < W; i++) if (A.ch.top[i] >= 0) { if (cL < 0) cL = i; cR = i; }
+      var yT = H, yB = 0, yG = wy(A.z0); for (i = 0; i < W; i++) if (A.ch.top[i] >= 0) { if (A.ch.top[i] < yT) yT = A.ch.top[i]; if (A.ch.bot[i] > yB) yB = A.ch.bot[i]; }
+      A.r = cL < 0 ? 0 : Math.max(px0 - cL, cR - px0, 0) + 2; A.ry = cL < 0 ? 0 : Math.max(yG - yT, yB - yG, 0) + 2; A.yG = yG; A.v = MO.speed[A.tier - 1] * PG.RULES.bh / MO.tps;
+      A.pieces = S.pieces.filter(function (q) { return q.id >= A.piece0; }).map(function (q) {
+        var far = Math.min(1, Math.abs(q.x - r.x) * ppu / Math.max(1, A.r)), go = tO + (q.id * 7) % 5, fl = MO.flight[0] + MO.flight[1] * far;
+        if (go + fl > endAt) endAt = go + fl;
+        return { p: q, go: go, fl: fl, rest: PG.face(S, q.x), h: PG.RULES.bh * (0.7 + 1.5 * far) * (0.8 + 0.4 * ((q.id * 13) % 10) / 10), spin: (q.id % 2 ? 1 : -1) * (2 + q.id % 4) };
+      });
+      A.total = endAt + 1;
+    }
+    A.S = S; A.cx = U.cx; A.zoom = U.zoom; A.light = U.light; anim = A; return true;
+  }
+  // the body that was thrown or dropped: the fighter's own figure in another colour. turn is 0 standing; lying, its feet lead
+  function drawBody(x, z, turn) {
+    var fh = PG.RULES.bh * ZOOMS[U.zoom];
+    ctx.save(); ctx.translate(wx(x), wy(z) - Math.abs(Math.sin(turn)) * fh * 0.11); ctx.rotate(turn);
+    ctx.fillStyle = '#ffbf73'; ctx.strokeStyle = '#15171a'; ctx.lineWidth = 2;
+    ctx.fillRect(-fh * 0.11, -fh * 0.78, fh * 0.22, fh * 0.78); ctx.strokeRect(-fh * 0.11, -fh * 0.78, fh * 0.22, fh * 0.78); ctx.beginPath(); ctx.arc(0, -fh * 0.88, fh * 0.12, 0, 6.2832); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+  function drawAnim(t) {
+    var A = anim, bh = PG.RULES.bh, ch = A.ch, down = MO.down * MO.tps, x, y, f, e, lo, hi;
+    ctx.drawImage(cvB, 0, 0);
+    if (A.kind === 'throw') {
+      var ts = t - MO.fly, T = A.sl.T, bx = A.x0 + A.dir * A.sl.at(ts), lying = -A.dir * 1.5708, an = MO.angle * 0.017453;
+      if (ts >= T) ctx.drawImage(cvA, 0, 0);
+      else if (ts >= 0) {
+        // the trench opens behind the body: from the back of the scoop to the body's feet the ground is the finished ground
+        var xa = wx(A.x0 - A.dir * Math.min(A.back, A.sl.v0 * ts)), xb = wx(bx);
+        lo = Math.max(0, Math.floor(Math.min(xa, xb))); hi = Math.min(W, Math.ceil(Math.max(xa, xb)));
+        if (hi > lo) ctx.drawImage(cvA, lo, 0, hi - lo, H, lo, 0, hi - lo, H);
+        // the heap builds at the stop while the body covers the last of the way: each column past the stop fills from its foot up
+        f = (ts / T - MO.heapFrom) / (1 - MO.heapFrom); f = f <= 0 ? 0 : f * f * (3 - 2 * f);
+        if (f > 0) for (x = Math.round(wx(A.x0 + A.dir * A.len)); x >= 0 && x < W; x += A.dir) { if (ch.top[x] < 0) continue; y = Math.round(ch.bot[x] - f * (ch.bot[x] - ch.top[x])); ctx.drawImage(cvA, x, y, 1, ch.bot[x] + 1 - y, x, y, 1, ch.bot[x] + 1 - y); }
+      }
+      // each slab goes up a moment after the body has passed it: it stands up past its rest, then drops to rest and stops dead
+      if (!U.light) A.plates.forEach(function (q) { e = t - q.crack; if (e > 0.5) drawPlate(q.pl, e < MO.thud ? MO.over * (1 - (1 - e / MO.thud) * (1 - e / MO.thud)) : 1); });
+      if (ts < 0) drawBody(A.x0 + A.dir * Math.cos(an) * ts * A.sl.v0, A.z0 - Math.sin(an) * ts * A.sl.v0, -A.dir * (1.5708 - an));      // it comes in on the line it was thrown along
+      else if (ts <= T + down) drawBody(bx, PG.surface(S, bx), lying);      // along the floor of its own trench, then lying where it stopped
+      else { e = ts - T - down; drawBody(bx, PG.surface(S, bx) + Math.max(0, e - MO.rise) * MO.away, e < MO.rise ? lying * (1 - e / MO.rise) : 0); }      // it gets up and leaves
+    } else {
+      var tO = MO.drop + MO.beat, px0 = wx(A.x0), u = (t - tO) / MO.open, zA = PG.surface(S, A.x0), tE = tO + MO.lie, bxh = A.x0 - 0.45 * bh;
+      if (u >= 1) ctx.drawImage(cvA, 0, 0);
+      else if (u > 0) { f = 1.42 * (1 - (1 - u) * (1 - u)); ctx.save(); ctx.beginPath(); ctx.ellipse(px0, A.yG, Math.max(1, A.r * f), Math.max(1, A.ry * f), 0, 0, 6.2832); ctx.clip(); ctx.drawImage(cvA, 0, 0); ctx.restore(); }      // the hole opens from the middle out: a round edge that grows from where the body struck until it has passed everything the blow changed
+      A.pieces.forEach(function (q) {      // pieces are thrown up from the middle and land where they lie in the finished picture
+        e = (t - q.go) / q.fl; if (e < 0) return; if (e >= 1) { drawPiece(q.p, null); return; }
+        drawPiece(q.p, { x: A.x0 + (q.p.x - A.x0) * e, z: A.z0 + (q.rest - A.z0) * e + q.h * 4 * e * (1 - e), spin: q.spin * (1 - e) });
+      });
+      if (t < MO.drop) drawBody(bxh, A.z0 + (MO.drop - t) * A.v, 1.5708);
+      else if (t < tO) drawBody(bxh, A.z0, 1.5708);      // the beat
+      else if (t < tE) { e = Math.min(1, (t - tO) / MO.fall); drawBody(bxh, A.z0 + (zA - A.z0) * e * e, 1.5708); }
+      else { e = t - tE; drawBody(bxh, zA + Math.max(0, e - MO.rise) * MO.away, e < MO.rise ? 1.5708 * (1 - e / MO.rise) : 0); }
+    }
+    drawOver(true);
+  }
+  function replay(speed) {
+    if (U.mode !== 'ground') return;
+    if (!U.spots[spotKey()].log.length) { say('Nothing to play yet. Hit the ground or throw a body first.'); return; }
+    if (calm()) { say('Your computer asks for less motion, so hits and throws are shown finished.'); return; }
+    playLast(speed);
+  }
+  // how much ground outside the river's own bed its water has reached
+  function riverReach() { var n = 0, i; PG.surface(S, 0); if (S.P.riv && S.flood) for (i = 0; i < S.flood.length; i++) if (S.flood[i] && (i < S.P.riv.i0 || i > S.P.riv.i1)) n++; return n; }
 
   // ----- the page
   function showWhere() {
@@ -1588,6 +1729,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     document.getElementById('bDrop').disabled = !(U.mode === 'globe' && g && g.ok);
     document.getElementById('bUp').disabled = U.mode !== 'ground';
     document.getElementById('bMend').disabled = U.mode !== 'ground';
+    document.getElementById('bAgain').disabled = U.mode !== 'ground'; document.getElementById('bSlow').disabled = U.mode !== 'ground';
   }
   // the planet's own rock at this spot and why it is there: said once at each landing, in the sentence under the picture. Nothing is said for a rock picked by hand
   function rockLine(P) {
@@ -1606,9 +1748,10 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   // drag along the ground to throw a body along it: where the drag began is where it touched down
   function throwBody(px0, px1) {
     var ppu = ZOOMS[U.zoom], x0 = U.cx + (px0 - W / 2) / ppu, len = (px1 - px0) / ppu, tier = Math.max(1, U.blow); if (x0 < 30 || x0 > S.P.W - 30) return;
-    PG.hitSkid(S, x0, tier, len); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
-    var got = S.log[S.log.length - 1].len;
-    say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. In the game, a full-power throw at this tier should slide up to about ' + PG.throwOf(S.P, tier).len + ' fighters on this ground.');
+    var wet0 = riverReach(); PG.hitSkid(S, x0, tier, len); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
+    var got = S.log[S.log.length - 1].len, wet1 = riverReach();
+    say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. In the game, a full-power throw at this tier should slide up to about ' + PG.throwOf(S.P, tier).len + ' fighters on this ground.' + (wet1 > wet0 && !wet0 ? ' The river has run into the trench.' : ''));
+    playLast(1);
   }
   // the first look: a place where the planet itself puts folded range under thawed soil, with no river and no street. The spot is chosen, never the rock
   function firstLook() {
@@ -1618,8 +1761,9 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   }
   function strike(px) {
     var x = U.cx + (px - W / 2) / ZOOMS[U.zoom]; if (x < 30 || x > S.P.W - 30) return;
-    var b = PG.RULES.blows[U.blow], h0 = PG.hash(S); PG.hit(S, x, U.blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
-    say(!b.D ? (S.P.street ? 'A stomp: it cracks the road between its plates, and never makes a hole.' : 'A stomp: it opens cracks in hard rock near it, and never makes a hole.' + (S.P.K.cover ? ' On ' + S.P.K.name + ' it leaves nothing.' : '')) : b.name + ', full power, straight down: sized to be ' + (2 * PG.holeRadius(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' fighters wide and ' + (PG.holeDepth(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' deep in ' + S.P.K.name + '.' + (PG.hash(S) === h0 ? ' The rock here held: nothing broke off.' : ''));
+    var b = PG.RULES.blows[U.blow], h0 = PG.hash(S), wet0 = riverReach(); PG.hit(S, x, U.blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
+    say(!b.D ? (S.P.street ? 'A stomp: it cracks the road between its plates, and never makes a hole.' : 'A stomp: it opens cracks in hard rock near it, and never makes a hole.' + (S.P.K.cover ? ' On ' + S.P.K.name + ' it leaves nothing.' : '')) : b.name + ', full power, straight down: sized to be ' + (2 * PG.holeRadius(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' fighters wide and ' + (PG.holeDepth(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' deep in ' + S.P.K.name + '.' + (PG.hash(S) === h0 ? ' The rock here held: nothing broke off.' : '') + (riverReach() > wet0 && !wet0 ? ' The river has run into the hole.' : ''));
+    playLast(1);
   }
   // the same spot in another age: the same seed with the planet's own temperature and polar ice settings at one end or the other
   var carry = null, SELS = {}, AGES = [{ name: 'Ice age', temp: 0, ice: 4 }, { name: 'As rolled' }, { name: 'Warm age', temp: 4, ice: 0 }];
@@ -1678,6 +1822,8 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   document.getElementById('bDrop').addEventListener('click', drop);
   document.getElementById('bUp').addEventListener('click', up);
   document.getElementById('bMend').addEventListener('click', function () { if (U.mode !== 'ground') return; U.spots[spotKey()].log = []; S = PG.build(S.P, [], U.shape); U.redraw = 1; say('Mended: this spot is as the planet made it.'); });
+  document.getElementById('bAgain').addEventListener('click', function () { replay(1); });
+  document.getElementById('bSlow').addEventListener('click', function () { replay(MO.slow); });
   function setShape(i) { U.shape = i; if (S) { S = PG.build(S.P, U.spots[spotKey()].log, U.shape); U.redraw = 1; say(PG.RULES.shapes[i].name + ': every crater here was made again from its record, the same rock removed in this shape.'); }
     buttons('shapes', PG.RULES.shapes.map(function (x) { return x.name; }), setShape, function () { return U.shape; }); }
   setShape(0);
@@ -1699,7 +1845,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   document.getElementById('kLight').addEventListener('change', function (e) { U.light = e.target.checked; U.redraw = 1; });
 
   function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
-  cv.addEventListener('pointerdown', function (e) { var p = pos(e); drag = { p: p, yaw: U.yaw, pitch: U.pitch, moved: false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', function (e) { var p = pos(e); if (anim) { anim = null; U.redraw = 1; } drag = { p: p, yaw: U.yaw, pitch: U.pitch, moved: false }; cv.setPointerCapture(e.pointerId); });
   cv.addEventListener('pointermove', function (e) {
     var p = pos(e);
     if (U.mode === 'ground') { U.mx = p[0]; U.redraw = 1; return; }
@@ -1729,7 +1875,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'A spot\'s ground is made from what the planet says there: its kind of ground, how the land tilts, how rough it is. Built so far: bare rock, sand, ice, ordinary soil and a street. Trees, marshes and buildings are not, and the page says so where it matters.',
     'A street is a road seen along its length (Research\'s layers, in a simpler rule for a side view). Its crust, asphalt on a base, is cut into plates that belong to the road. A plate stands, tips toward the hole, or goes whole. Under it lie fill with a water main and a thinner gas pipe, then clay that stands in small steps, then the same bedded rock. A shallow hole lays the main bare; a hole past its underside snaps it and holds a little water. A stomp cracks the road.',
     'Ordinary soil lies over the same bedded rock, and the planet says whether it is frozen (Research\'s rule). Thawed, the hole in the soil is ' + G.kinds.soil.widen + ' times as wide as the blow. Its edge is torn steep under the turf, three eighths of the hole\'s depth, and below that fallen soil eases to the floor. A tall edge breaks in two, with a strip of slipped turf between. Frozen, the soil breaks in whole plates about two fighters long: a plate stands, tips toward the hole, or goes clean down to the rock. The rock below sees only what is left of the blow once it is through the soil.',
-    'A deep hole in wet soil holds water, up to the water table or the lowest point of the hole\'s own lip, whichever is lower. Holes that run into each other share one level. In frozen ground the water is ice.',
+    'A deep hole in wet soil holds water, up to the water table or the lowest point of the hole\'s own lip, whichever is lower. Holes that run into each other share one level. Ground frozen hard holds no such water, because the water in it is already ice: a hole there stays dry, with its layers of ice showing, unless it is cut into a river.',
     'A river crosses some spots, in a shallow valley (Research\'s sizes). The planet marks very few rivers of its own, so this toy puts one on marshes and on some wet, low ground. Its water stands at its own level. A hole beside it stays dry while ground or a rim stands between them, above the river\'s level. Cut through, and the river runs in and fills the hole to its own level. Frozen, the river is ice and stays where it is. A river leaving its bed for a new course is not built: that needs the view from above.',
     'The same spot in another age: the same seed, with the planet\'s temperature and polar ice at one end or the other. The spot keeps its beds of rock and its blows. What lies on the rock changes, and so does the break.',
     'Ice is a sheet in flat beds, every bed hard, cut into plates much longer than they are thick. It cracks further out than rock. On land it lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole.',
@@ -1752,7 +1898,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'The numbers for the beds, slabs and cracks are first guesses.'
   ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
 
-  function frame() {
+  function frame(ts) {
     if (U.dirty) {
       remake(); say('A new planet. Drag to turn it, click a spot, then drop to it.');
       if (opening) {      // the page opens on the ground, in a fresh crater on soil, so the first thing to do is hit it again or change the age
@@ -1761,7 +1907,11 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
           say('You are standing in a fresh crater on soil. Click the ground to hit it, drag along it to throw a body, or press Ice age to see the same spot and the same blow on a frozen planet.' + rockLine(S.P)); }
       }
     }
-    if (U.redraw) { U.redraw = 0; draw(); }
+    if (anim) {      // a hit or a throw is being played: the frame's own time says which tick to draw. Anything that changes the ground or the view ends it
+      if (anim.S !== S || anim.cx !== U.cx || anim.zoom !== U.zoom || anim.light !== U.light || U.mode !== 'ground') { anim = null; U.redraw = 1; }
+      else if (!anim.hold) { if (anim.t0 < 0) anim.t0 = ts; anim.tick = (ts - anim.t0) * MO.tps / 1000 * anim.speed; if (anim.tick >= anim.total) { anim = null; U.redraw = 1; } else drawAnim(anim.tick); }
+    }
+    if (!anim && U.redraw) { U.redraw = 0; draw(); }
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -1776,6 +1926,12 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     shape: function (i) { setShape(i); },
     rock: function (i) { setRock(i + 2); draw(); },
     darkFloor: function (on) { PG.RULES.far.trenchDark = !!on; draw(); },
+    // the page's own way in, as a click or a drag would go, so the motion starts; then tick(n) holds the picture at tick n of it
+    strikeAt: function (x, blow) { U.blow = blow; strike(wx(x)); return anim ? anim.total : 0; },
+    throwAt: function (x, tier, len) { U.blow = tier; throwBody(wx(x), wx(x + len)); return anim ? anim.total : 0; },
+    replay: function (speed) { replay(speed || 1); return anim ? anim.total : 0; },
+    tick: function (n) { if (!anim) return -1; anim.hold = true; anim.tick = n; drawAnim(n); return anim.total; },
+    playing: function () { return anim ? { kind: anim.kind, total: anim.total, tick: anim.tick, slide: anim.sl ? anim.sl.T : 0, cracks: anim.plates ? anim.plates.map(function (q) { return q.crack; }) : [], pieces: anim.pieces ? anim.pieces.length : 0, zoom: U.zoom, cx: U.cx } : null; },
     rockAt: function (i) { return U.rockOf ? U.rockOf[i] : -1; },
     age: function (a) { setAge(a); draw(); },
     go: function (n) { goTo(n); draw(); return U.at; },

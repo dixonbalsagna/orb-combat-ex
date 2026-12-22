@@ -287,6 +287,44 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 }
 
 // The throw must say which way the body went (Art's picture): torn plates along the far edge all rise that way, big near the touch and small near the stop;
+// E. How a throw and a hit move. A thrown body has the game's speed, length and time all at once; a shorter throw is the end of a full one; softer ground stops it sooner;
+// the ground gives in steps, one list for picture and sound, never two within 6 ticks; a torn plate stands at each step; a hit is over inside a second
+{
+  const M = R.motion, P = rockies[3]; let speedOk = 0, timeOk = 0, endOk = 0, mono = 0, tail = 0, inv = 0, gaps = 0, space = 0, cap = 0, plateOk = 0, closes = 0;
+  ok(JSON.stringify(M.speed) === '[27,38,53,75]' && JSON.stringify(M.lasts) === '[1.3,1.5,1.7,1.9]' && M.angle === 25 && M.down === 0.35 && M.tps === 60, "the throw's speeds, times, angle or time down are not Combat's");
+  ok(M.stepBase === 4 && M.stepLeast === 0.55 && M.stepFull === 3600 && M.stepGap === 6 && M.thud === 5 && M.mostSteps === 24, 'the steps of a slide are not the one list for picture and sound: 4 fighters, closing to 0.55, never under 6 ticks, down 5 ticks after the crack');
+  for (let t = 1; t <= 4; t++) {
+    const L = PG.throwOf(P, t).len * BH, sl = PG.slideOf(P, t, L), half = PG.slideOf(P, t, L / 2), st = PG.slideSteps(P, t, L), per = (s, i) => (s.d - st[i - 1].d) / (s.k - st[i - 1].k);
+    if (Math.abs(sl.v0 * M.tps / BH - M.speed[t - 1]) < 0.01 * M.speed[t - 1] && Math.abs(sl.speed(0) - sl.v0) < 1e-6) speedOk++;
+    if (Math.abs(sl.T / M.tps - M.lasts[t - 1]) < 0.01) timeOk++;
+    if (Math.abs(sl.at(sl.T) - L) < 1e-6 && sl.at(0) === 0 && sl.speed(sl.T) === 0 && sl.at(sl.T + 50) === L) endOk++;
+    let up = true; for (let k = 1; k <= 50; k++) if (sl.at(sl.T * k / 50) <= sl.at(sl.T * (k - 1) / 50) || sl.speed(sl.T * k / 50) >= sl.speed(sl.T * (k - 1) / 50)) up = false; if (up) mono++;
+    const tHalf = sl.tick(L / 2); if (Math.abs(half.T - (sl.T - tHalf)) < 1e-6 && Math.abs(half.v0 - sl.speed(tHalf)) < 1e-6) tail++;
+    if (Math.abs(sl.at(sl.tick(L * 0.37)) - L * 0.37) < 1e-6) inv++;
+    if (st.length >= 3 && st.every((s, i) => i === 0 || s.tick - st[i - 1].tick >= M.stepGap)) gaps++;
+    if (st.every((s, i) => i === 0 || (per(s, i) <= M.stepBase * BH + 1e-6 && per(s, i) >= M.stepLeast * M.stepBase * BH - 1e-6)) && st[0].d <= M.stepBase * BH + 1e-6) space++;
+    if (st.length <= M.mostSteps && st[st.length - 1].d < L) cap++;
+    if (per(st[st.length - 1], st.length - 1) < 0.75 * M.stepBase * BH) closes++;
+    const S = PG.fresh(P, 0); PG.hitSkid(S, 2400, t, L); const pl = PG.skidPlates(S); if (pl.length === st.length && pl.every((p, i) => p.rec === 0 && Math.abs(p.d - st[i].d) < 1e-9 && p.tick === st[i].tick && Math.abs(p.x - (2400 + st[i].d)) < 1e-6)) plateOk++;
+  }
+  ok(speedOk === 4 && timeOk === 4 && endOk === 4, "a full throw on rock does not start at the game's speed, last the game's time and stop at the game's length (" + speedOk + ', ' + timeOk + ', ' + endOk + ' of 4)');
+  ok(mono === 4 && inv === 4, 'a thrown body does not slow the whole way, or its place and its time do not agree (' + mono + ', ' + inv + ' of 4)');
+  ok(tail === 4, 'a half-length throw is not the last half of a full one (' + tail + ' of 4)');
+  ok(gaps === 4 && space === 4 && cap === 4, 'the steps of a slide are wrong: under 6 ticks apart, or not between 0.55 and 1 of 4 fighters apart, or past the end (' + gaps + ', ' + space + ', ' + cap + ' of 4)');
+  ok(closes === 4, 'the steps of a slide do not close up as the body slows (' + closes + ' of 4)');
+  ok(plateOk === 4, 'a torn plate does not stand at each step of the slide (' + plateOk + ' of 4)');
+  { const soil = PG.place({ seed: 4242, kind: 'soil', wet: 0.2, cold: 0.1, slope: 0.01, rugged: 0.4 }), a = PG.slideOf(soil, 3, PG.throwOf(soil, 3).len * BH), b = PG.slideOf(P, 3, PG.throwOf(P, 3).len * BH);
+    ok(PG.throwOf(soil, 3).soft && a.T < b.T && Math.abs(a.v0 - b.v0) < 1e-6 && a.len < b.len, 'soil does not stop a thrown body sooner than rock from the same speed'); }
+  { let same = 0, inside = 0, n = 0; for (const t of [1, 2, 3, 4]) for (const len of [30, -30, 900, -1700, 2600, 9000, -9000]) { n++; const S = PG.fresh(P, 0); PG.hitSkid(S, 4500, t, len); const got = S.log[0].len, sp = PG.skidSpan(P, t, 4500, len); if (sp.len === got) same++; if (sp.lo < Math.min(4500, 4500 + got) && sp.hi > Math.max(4500, 4500 + got) && sp.back > 0) inside++; }
+    ok(same === n && inside === n, 'the reach of a throw worked out for the view is not the throw the ground gets (' + same + ', ' + inside + ' of ' + n + ')'); }
+  ok((M.drop + M.beat + M.lie + M.rise + M.out) / M.tps < 1 && (M.drop + M.beat + 4 + M.flight[0] + M.flight[1] + 1) / M.tps < 1 && M.open <= M.flight[0], 'a hit is not over inside a second, or a piece could land before its hole has opened');
+  // ground frozen hard holds no groundwater; the same ground thawed does; a frozen river keeps its ice in its own bed
+  { const d = { seed: 9091, kind: 'soil', wet: 0.8, slope: 0.01, rugged: 0.5 }, L = [{ x: 4500, b: 4 }, { x: 3000, b: 3 }], C = PG.build(PG.place({ ...d, cold: 0.9 }), L, 0), Wm = PG.build(PG.place({ ...d, cold: 0.1 }), L, 0);
+    const wetCols = (S) => { let n = 0; if (S.pond) for (let i = 0; i < S.h.length; i++) if (S.pond[i] > S.h[i]) n++; return n; };
+    ok(C.P.frozen && C.P.wet && wetCols(C) === 0 && wetCols(Wm) > 20, 'a hole in wet ground frozen hard fills with water (' + wetCols(C) + ' columns; thawed ' + wetCols(Wm) + ')');
+    const fr = rivers.find((p) => p.frozen), SR = PG.build(fr, [{ x: fr.riv.x + 1300, b: 3 }], 0); let out = 0, inBed = 0; for (let i = 0; i < SR.h.length; i++) if (SR.pond && SR.pond[i] > SR.h[i]) { if (i < fr.riv.i0 || i > fr.riv.i1) out++; else inBed++; }
+    ok(out === 0 && inBed > 0, 'a frozen river does not keep its ice in its own bed, or a dry hole beside it holds water (' + out + ' outside, ' + inBed + ' in)'); }
+}
 // the heap has its own mark and is wider than a crater's rim; a round blow leaves no heap; a later crater over a plate clears it; plates are pieces and change no ground
 {
   const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
@@ -371,6 +409,17 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(html.includes('onIce ? S.pond[fcol] : PG.surface(S, fx)'), 'the fighter does not stand on the ice of a frozen pool');
   ok(R.far.trenchDark === true && R.far.trenchLight === 4 && html.includes('if (FR.trenchDark && tr[j] && j % FR.trenchLight) return wallTone(hy - 1, false);') && html.includes('if (L[i].part && away(sx, L[i]) < L[i].R) { tr[j] = 1; break; }'), 'the floor of a throw\'s trench is not drawn darker behind the fighter');
   ok(html.includes('(!thawedOnly || g.def.cold < 0.5)') && html.includes('pass < (G.river ? 2 : 1) && found < 0'), 'the river button does not look first for a river that runs');
+  // E, the motion. The page plays a hit or a throw over two finished pictures and never touches the ground while it does
+  { const a0 = html.indexOf('  function drawAnim(t) {'), a1 = html.indexOf('  function replay(speed) {'), body = a0 > 0 && a1 > a0 ? html.slice(a0, a1) : 'PG.hit(';
+    ok(!/PG\.hit|hitSkid|\.log\b|\.push\(|S\.h\[|S\.rim\[|S\.top\[/.test(body), 'playing a hit or a throw writes to the ground or to the list of blows');
+    ok(body.includes('ctx.drawImage(cvB, 0, 0);') && body.includes('ctx.drawImage(cvA, 0, 0);') && body.includes('drawOver(true);'), 'the motion is not played over the picture before and the picture after'); }
+  ok(html.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches") && /fitView\(sp\.lo, sp\.hi\); \}[^\n]*\n    if \(calm\(\)\) return false;\n    S = PG\.build\(P, log\.slice\(0, -1\), U\.shape\);/.test(html), 'a computer that asks for less motion is not shown the finished picture at once');
+  ok(html.split('playLast(1);').length === 3 && html.includes("if (anim.tick >= anim.total) { anim = null; U.redraw = 1; } else drawAnim(anim.tick);") && html.includes('if (!anim && U.redraw) { U.redraw = 0; draw(); }'), 'a hit and a throw do not both start the motion, or it does not end on the plain finished picture');
+  ok(html.includes('<button id="bAgain">Play it again</button> <button id="bSlow">Slow</button>') && html.includes("replay(1); });") && html.includes('replay(MO.slow); });') && R.motion.slow === 0.25, 'the page lacks Play it again, or Slow at a quarter speed');
+  ok(!/setTimeout|setInterval/.test(html), 'the page uses a timer of its own: the motion should follow the frame time only');
+  ok(html.includes("if (anim.S !== S || anim.cx !== U.cx || anim.zoom !== U.zoom || anim.light !== U.light || U.mode !== 'ground') { anim = null; U.redraw = 1; }") && html.includes('fitView(sp.lo, sp.hi);'), 'the view is not held still on the whole slide while a throw plays');
+  ok(html.includes("' The river has run into the hole.'") && html.includes("' The river has run into the trench.'") && html.includes('function riverReach()'), 'the page does not say when a blow lets the river in');
+  ok(html.includes('if (!skip || pl.rec !== skip.rec) drawPlate(pl, 1);') && html.includes('if (!skip || p.id < skip.piece0) drawPiece(p, null);') && html.includes('if (!skip) drawOver(false);'), 'the picture after a blow is not drawn without the pieces that are still to land');
 }
 
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
