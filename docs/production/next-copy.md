@@ -12,7 +12,7 @@
 | Partner's big moments in a small picture | built, off (a37b0e39f, a800b0ca1) | not switched on; a look check | UI, Camera |
 | D-pad Up and the rings | being worked on | the build itself | Controls, Camera |
 | Planet preview's choices | not started | Orb looks at the preview first | Orb, then World and UI |
-| Mac and Linux copies for the friends | contents on main (78a50b228) | no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
+| Mac and Linux copies | contents on main (78a50b228) | no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
 | Planet made while you pick | first steps on main (7735c8457, 8f7bffde2) | the rest of the work | World, Simulation |
 | Fewer frame drops on city camera turns | cause read (b69a27484) | the fix | Rendering, Performance |
 | The switches Orb's copy has on, made the game's default (proposed by the stand-in) | not decided | the count of them (Tools), then the EP's ruling | Tools, EP |

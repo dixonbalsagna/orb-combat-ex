@@ -58,7 +58,7 @@ export const MILESTONES = [
       ['X-28', 'must pass', 'A forced crash on Windows and on Linux leaves a file, and the report folder picks it up.'],
       ['X-21', 'must pass', 'One press saves a report under 10 MB with nothing sent automatically; the file has been checked for account names and file paths; the code read finds nothing that sends data. (On the Deck, by the friend\'s file.)'],
       ['X-17', 'must pass', 'No beam started by anything other than the allowed inputs, on the saved play files and the scripted set.'],
-      ["X-18, X-19", "waiting on Orb (2)", "Changed 21 Dec: each of the two friends' sheets, from a Mac, Linux or Windows PC, says how long install took and where they got stuck."],
+      ["X-18, X-19", "waiting on Orb (2)", "Changed 21 Dec: each of the two friends' sheets, says how long install took and where they got stuck."],
       ["X-24, X-26", "waiting on Orb (2)", "Changed 21 Dec: a frame record and loading times from the friends' real machines. The Deck reading waits."],
       ['X-30, X-31', 'must pass as a rehearsal', 'A dummy build is pushed to a restricted itch.io page on a Windows and a Linux channel, a key is claimed, an update is applied and the previous version is restored in one step; then the A2 build goes up, and A3\'s and A4\'s builds reach the two friends as updates.'],
       ['X-25', 'first reading', 'A two-hour soak on Windows and on Linux in CI, with memory growth recorded.'],
@@ -218,7 +218,7 @@ export const MILESTONES = [
     window: { name: 'none', rows: [], note: 'Rules and numbers are frozen from the end of A5. A fix that would change the fingerprint sends the candidate back to A5\'s window, and that is said out loud.' },
     directors: 'QA & Balance, Game Design, Encounter Systems, Performance & Platform, Tools & Pipeline, Legal and Accessibility (the gate re-read), Production Operations (the freeze).',
     exit: [
-      ["X-01, X-35 (proposed)", "waiting on Orb (2)", "Changed 21 Dec: the two named friends (Mac and Linux) return signed checklists; no open bug of the top severity."],
+      ["X-01, X-35 (proposed)", "waiting on Orb (2)", "Changed 21 Dec: the two named friends return signed checklists; no open bug of the top severity."],
       ['X-02', 'must pass', 'Every gate green, records saved for this commit.'],
       ['X-06', 'must pass', 'Win-rate bands at each difficulty (Easy 60 to 80%, Medium 35 to 55%, Hard 10 to 30%), plus team and horde bands.'],
       ['X-23, X-24, X-26', 'must pass', '60 frames a second held on Orb\'s PC with no frame over 50 ms outside loading; the agreed Deck figure held, from a tester\'s bench file; loading under 15 s on Orb\'s PC and 30 s on the Deck.'],

@@ -32,7 +32,7 @@ One thing is off in this copy: the rubble mounds left by fallen buildings, becau
 ## Being worked on
 
 - Playing online between two homes is in the game, but nobody has played it between two homes yet.
-- Mac and Linux copies for your two friends.
+- Mac and Linux copies.
 - D-pad Up: swing your ring to your partner, or lock it.
 - The planet being made while you pick your fighter.
 - Frame drops when the camera turns in a city (the cause is found, the fix is not in).

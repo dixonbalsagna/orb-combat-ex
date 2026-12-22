@@ -615,7 +615,7 @@
     "A-PERF-01": {
       "status": "not started",
       "ref": "",
-      "note": "Waiting on Orb (question 2: does the Steam Deck wait until after alpha). The Linux part stands (a friend is on Linux)."
+      "note": "Waiting on Orb (question 2: does the Steam Deck wait until after alpha). The Linux part stands."
     },
     "A-CONTROLS-01": {
       "status": "not started",
@@ -1178,7 +1178,7 @@
       "id": "ADD-NP-16",
       "milestone": "NP",
       "owner": "tools; netcode, legal",
-      "what": "The friend's Mac copy and its checklist.",
+      "what": "A copy for a second platform and its checklist.",
       "status": "briefed",
       "ref": "friend copy contents on main (78a50b228); no copy sent, no run on a real Mac",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",

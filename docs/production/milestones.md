@@ -439,7 +439,7 @@ _None open that this milestone needs._
 | X-28 | must pass | A forced crash on Windows and on Linux leaves a file, and the report folder picks it up. |
 | X-21 | must pass | One press saves a report under 10 MB with nothing sent automatically; the file has been checked for account names and file paths; the code read finds nothing that sends data. (On the Deck, by the friend's file.) |
 | X-17 | must pass | No beam started by anything other than the allowed inputs, on the saved play files and the scripted set. |
-| X-18, X-19 | waiting on Orb (2) | Changed 21 Dec: each of the two friends' sheets, from a Mac, Linux or Windows PC, says how long install took and where they got stuck. |
+| X-18, X-19 | waiting on Orb (2) | Changed 21 Dec: each of the two friends' sheets, says how long install took and where they got stuck. |
 | X-24, X-26 | waiting on Orb (2) | Changed 21 Dec: a frame record and loading times from the friends' real machines. The Deck reading waits. |
 | X-30, X-31 | must pass as a rehearsal | A dummy build is pushed to a restricted itch.io page on a Windows and a Linux channel, a key is claimed, an update is applied and the previous version is restored in one step; then the A2 build goes up, and A3's and A4's builds reach the two friends as updates. |
 | X-25 | first reading | A two-hour soak on Windows and on Linux in CI, with memory growth recorded. |
@@ -548,7 +548,7 @@ _None open that this milestone needs._
 | ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | landed | b7049e901, bb8f21a64, 544b89802 (switched off on main, not in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | landed | a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19 | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-15 | vfx; ui | The aura card (with NP-02). | landed | a37b0e39f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-16 | tools; netcode, legal | A copy for a second platform and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
 | ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy) | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
 | ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | bb8f21a64, 446c403a7 (switched off on main) | docs/ep/vision.md, 20 December |
 | ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | being worked on (EP, 21 December) | docs/ep/vision.md, 19 December |
@@ -729,7 +729,7 @@ _None open that this milestone needs._
 
 | Line | Kind | What passes |
 | --- | --- | --- |
-| X-01, X-35 (proposed) | waiting on Orb (2) | Changed 21 Dec: the two named friends (Mac and Linux) return signed checklists; no open bug of the top severity. |
+| X-01, X-35 (proposed) | waiting on Orb (2) | Changed 21 Dec: the two named friends return signed checklists; no open bug of the top severity. |
 | X-02 | must pass | Every gate green, records saved for this commit. |
 | X-06 | must pass | Win-rate bands at each difficulty (Easy 60 to 80%, Medium 35 to 55%, Hard 10 to 30%), plus team and horde bands. |
 | X-23, X-24, X-26 | must pass | 60 frames a second held on Orb's PC with no frame over 50 ms outside loading; the agreed Deck figure held, from a tester's bench file; loading under 15 s on Orb's PC and 30 s on the Deck. |
