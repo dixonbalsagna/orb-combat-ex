@@ -12,6 +12,8 @@ mkdir -p "$work/frames" || exit 2
 log="$work/game.log"
 helpers=""
 started=$(date +%s)
+# Indents each line it is given. Not sed: the nixos/nix container has none, and the program's one line of error never came out (2026-12-22).
+indent() { while IFS= read -r l || [ -n "$l" ]; do printf '%s%s\n' "$1" "$l"; done; }
 count() { find "$work/frames" -name 'f*.png' | wc -l | tr -d ' '; }
 sum() { if command -v sha1sum >/dev/null 2>&1; then sha1sum "$1"; else shasum "$1"; fi | cut -c1-40; }
 # the newest complete picture (the very newest may be half written)
@@ -21,8 +23,8 @@ finish() {   # finish <exit> <line>
   kill "$game" 2>/dev/null; wait "$game" 2>/dev/null; ended=$?; [ -z "$helpers" ] || kill $helpers 2>/dev/null
   echo "$2"
   if [ "$1" != "0" ]; then
-    echo "    the program ended with status $ended after $(count) frames; its log has $(wc -l < "$log" | tr -d ' ') lines, the last of them:"; tail -n 20 "$log" 2>/dev/null | sed 's/^/    | /'
-    [ ! -s "$work/screen.log" ] || { echo "    the virtual screen's last lines:"; tail -n 5 "$work/screen.log" | sed 's/^/    | /'; }
+    echo "    the program ended with status $ended after $(count) frames; its log has $(wc -l < "$log" | tr -d ' ') lines, the last of them:"; tail -n 20 "$log" 2>/dev/null | indent "    | "
+    [ ! -s "$work/screen.log" ] || { echo "    the virtual screen's last lines:"; tail -n 5 "$work/screen.log" | indent "    | "; }
   fi
   rm -rf "${work:?}/frames"
   exit "$1"
@@ -61,7 +63,7 @@ fi
 XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" "$@" --write-movie "$work/frames/f.png" --fixed-fps 60 > "$log" 2>&1 &
 game=$!
 wait_frames 60
-grep -i -m 2 'OpenGL API\|Metal\|Vulkan' "$log" | sed 's/^/    /'
+grep -i -m 2 'OpenGL API\|Metal\|Vulkan' "$log" | indent "    "
 settle 4; step "the first screen"
 press Return; wait_frames 10; settle 3     # Against the computer: the setup screen with the flashing warning
 # The friend build carries the testers' menu: this page opens with the focus already on "I understand, start", and takes no Start press in its first second of game time (60 frames here).

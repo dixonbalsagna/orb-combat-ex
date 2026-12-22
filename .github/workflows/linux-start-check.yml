@@ -141,6 +141,11 @@ jobs:
             done
             printf '%s\n' "$out"; return 1
           }
+          # NixOS keeps the system's graphics drivers at /run/opengl-driver. This container has none, so the two steps that open a window link mesa there (software drawing).
+          if [ "$mode" = match ] || [ "$mode" = probe ]; then
+            mkdir -p /run
+            nix --extra-experimental-features "nix-command flakes" --option sandbox false build --out-link /run/opengl-driver nixpkgs#mesa 2>&1 | tail -n 5
+          fi
           case "$mode" in
             flake) tries nix --extra-experimental-features "nix-command flakes" --option sandbox false run nixpkgs#steam-run-free -- /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames="$FRAMES" --bench ;;
             shell) tries nix-shell --option sandbox false -I "nixpkgs=channel:$CHANNEL" -p steam-run-free --run "steam-run /p/orb-combat-ex.x86_64 --headless --fixed-fps 60 -- --seed=4 --frames=$FRAMES --bench" ;;
