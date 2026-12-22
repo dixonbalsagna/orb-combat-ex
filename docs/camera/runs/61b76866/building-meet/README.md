@@ -78,7 +78,7 @@ No new cut, fade or blur. With the meeting off, only the landscape lean changes.
 
 ## Still owed
 
-1. **Two things not seen as pictures yet.** A bounce and a stuck body in their own view: staged readings only. And with the option "Launch camera" set to Hold (the default is Auto), a one-on-one's cut to a fighter you sent out of view now comes at the building hit, not at the landing: from the code only.
+1. **Two things not seen as pictures yet.** A bounce and a stuck body in their own view: staged readings only. And with the option "Launch camera" set to Hold (the default is Auto), a one-on-one's cut to a fighter you sent out of view now comes at the building hit, not at the landing: from the code only. **The right moment is the hit that stops or turns them.** Going through a building shouldn't count: the cut lasts only 0.5 s, so it would end before the landing. That's one line in `_meet_hit`, not made yet.
 2. **If the solid walls ever come on:** a short rush beside a tower could lift a player onto its roof in one tick, up to 15,558 units (`building_meet_read.gd -- --over`). With the walls off it can't happen, as a fighter's own rush passes buildings. Encounter's to fix, Camera's to read again.
 
 ## Left as it is

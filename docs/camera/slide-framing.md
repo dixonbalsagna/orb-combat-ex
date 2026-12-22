@@ -1,23 +1,51 @@
-# Framing the slide (Camera, 2026-12-22)
+# Framing the slide (Camera, 2026-12-22, second version)
 
-For the EP, for the throw milestone. **A proposal: nothing is built or run.** The times are sums on Animation's reference slide (tier 3 on rock, 3,000 units a second at first touch, stopped after 104 ticks; 60 ticks a second). 1 bh is a body height. Pixels are on a 720p screen.
+For the EP, for the throw milestone. **A proposal: nothing is built or run.** Every number is a sum (`runs/slide-framing/slide_sums.py`): Combat's slide arithmetic, thrown at 25 degrees to level ground at full power, through a camera that keeps to our movement limits. It's planned for the lengths World's parked fixes give (`docs/world/pending/stay-down`). 1 bh is a body height, a tick is a sixtieth of a second, and pixels are on a 720p screen.
 
 ## The answer
 
-**As the slide slows, the picture comes in on the body, from 72 pixels tall to 122.** That's 1.7 times today's size, and the size Orb already asked for in close brawls (`closeBrawl`, 0.17 of the height). The split we already have keeps the thrower in view. Nothing cuts, blurs or slows down.
+**The new lengths don't break the plan, because the extra ground all goes by in the fast part.** The camera can only come in once the body has slowed, and from there the slide is the same at every tier: the last 0.8 to 1.2 seconds, over the last 9 to 13 bh.
 
-**The one rule: the slower the slide, the closer the picture.** While the body is fast, coming in would make the ground rush past quicker than our limit allows with Reduce flashing on, which is the default. So the camera comes in only as the speed allows.
+**So the last second of every long throw is the same shot.** The body grows from 72 pixels tall to 122, today's asked-for size in close brawls. Nothing cuts, blurs or slows down.
 
-| Tick | The slide (proud) | Speed | Body, pixels |
+**Two things changed from the first version:**
+
+1. **Tiers 1 and 2 don't need it, and can't have it.** Those slides are too short to split the screen.
+2. **The try that works plays smaller than I said:** 77 pixels, not 96. The ground really passes 1.34 times as fast as I'd assumed.
+
+## By tier
+
+With Reduce flashing on, which is the default. The first number is on soil, the second on rock.
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| Length planned for, bh | 12 to 14 | 20 to 22 | 30 to 35 | 48 to 58, up to 64 downhill |
+| The slide lasts, ticks | 56, 76 | 67, 88 | 79, 101 | 92, 116 |
+| The screen splits at, bh apart | 26 | 24 | 22 | 21 |
+| **Does it split?** | **No** | **No, but close** | **Yes** | **Yes** |
+| Size at the stop, pixels | 67 | 45 | **122** | **122** |
+| The camera starts to come in, tick | - | - | 29, 32 | 42, 46 |
+| It's fully in, tick | - | - | 58, 61 | 71, 75 |
+| Fully in before the stop, seconds | - | - | 0.35, 0.67 | 0.35, 0.68 |
+
+- **Tier 1** is fine as it is: both fighters and the whole trench in one picture.
+- **Tier 2 is the weak one.** It's also one picture, with the whole trench, but the bodies are only 45 pixels tall. I'd leave it for now, because the milestone shows tier 3.
+- **Downhill:** a slope of 8 degrees starts the camera one tick later and leaves it 0.05 s longer. Tier 4's 64 bh throw hasn't been worked out on its own ground.
+
+## What you see at tier 3
+
+| The body's speed | Animation's beat (proud) | Pixels, Reduce flashing on | Off |
 | ---: | :--- | ---: | ---: |
-| 0 to 27 | touch, first try fails | 3,000 to 2,400 | 72, as today |
-| 46 | the try that works | 1,500 | 96 |
-| 64 | starts to get up | 600 | 122 |
-| 104 | stopped | 0 | 122 |
-| 125 | free to move | | 122, starts to ease back |
-| about 165 | | | 72 |
+| 3,900 | first touch | 72 | 72 |
+| 2,300 | the first try fails | 72 | 75 |
+| 1,400 | **the try that works** | **77** | **97** |
+| 600 | starts to get up | 107 | 122 |
+| 0 | stopped | 122 | 122 |
 
-**What it doesn't give:** the failed try still plays at today's size. With Reduce flashing off the body is at 122 pixels by about tick 50. On the shorter slides Combat measured (40 to 70 ticks), the picture has less time to come in.
+**So with Reduce flashing on, the close picture is of the getting up, not of the try.** Two ways to change that:
+
+- **Animation plays the working try later,** at about 900 units a second instead of 1,400. Then it would be seen at about 90 pixels. That's the cheaper one, and I'd ask for it.
+- **The body is let run ahead in the picture** while the camera slows down first. That's already in these sums, using a fifth of the screen's width. More would push the body toward the split line.
 
 ## Where everything sits
 
@@ -27,10 +55,9 @@ For the EP, for the throw milestone. **A proposal: nothing is built or run.** Th
 | Width shown, once close | 7.3 bh | 5.3 bh, at today's size |
 | What's in it | 4.4 bh of trench behind the body, 2.9 bh of ground ahead | the thrower, whole |
 
-- **The body drifts forward across its side,** from a third of the way over to just past the middle, as the trench grows behind it. That also lets the picture come in a little sooner.
 - **The feet sit about 60% of the way down,** so the trench floor and the cut face show below them.
-- **The split should open by itself early in the slide,** as the two pass about 20 bh apart. By the sums that's near tick 10 to 25, about when the first try fails. It opens already at 70/30, so the line doesn't move again until the slide is over.
-- **The whole trench won't show.** At tier 3 it's 25 to 40 bh long. Art's whole-trench picture has the body at 4% of the height, and our split line keeps fighters above 5.5%. In Art's close picture the body is 7%, so this is closer than either.
+- **The whole trench doesn't show at tiers 3 and 4.** It's 4 to 9 times as wide as the close picture. When the fighters come back together the picture widens as it does today, but the trench may be off its edge.
+- **The split can open while the camera is starting to come in.** The two reach the distance at about tick 25 to 34 at tier 3, though our look-ahead may open it sooner. The line should already be at 70/30 when it opens, so only one thing moves at a time.
 
 ## When it lets go
 
@@ -44,15 +71,16 @@ It eases back when the thrown fighter has control again, or as soon as the throw
 | :--- | :--- |
 | **You're thrown by the computer** | Your side already has the 70% |
 | **You throw the computer** | The large side goes to them until the slide ends, then eases back to you over 0.6 s. **This needs Orb's yes:** today your own side is always the large one |
-| **Two people, one screen** | The split stays even, so nobody gets less. The body reaches 101 pixels, with 6.3 bh of width |
+| **Two people, one screen** | The split stays even. The body reaches 101 pixels, with 6.3 bh of width, and gets there 10 ticks sooner |
 | **Over a network** | The thrown player gets the full screen of it. The thrower's picture stays on the thrower, so they see little of the slide until "pull out" is decided (`far-send-view.md`) |
 
-**The question for Orb:** when you throw someone along the ground, may their side of the split be the large one until they stop? If not, it's an even split at 101 pixels, as with two people.
+**Orb picks from two clips of the same throw:** the large side on the thrown fighter (70%, 122 pixels), or an even split (101 pixels). The share is one number, and the large side is its default.
 
 ## What I need to check before building
 
-1. **Read a real slide first:** when the split opens, how big the body is on each tick, and what the picture does today. My tick 10 to 25 is a sum.
+1. **Read a real slide first,** at tiers 2, 3 and 4 with World's fixes on: when the split opens, how big the body is on each tick, and what the picture does today. During the first half second the ground passes faster than our limit at any readable size, so I need to see how today's camera handles it. These sums leave that part alone.
 2. **Slabs near the camera.** At this size a 1 bh slab in front of the line hides the body. The rule in `broken-ground.md` has to hold: nothing standing in front.
 3. **The bigger split pane costs drawing time** beside a fresh trench. That's a reading for Performance.
+4. **Crests and hops.** The sums assume the body never leaves the ground. One of World's 16 throws still did.
 
-**The work, if it's a yes:** one off switch in Camera's files, a check (size, speed of the ground, body and trench in view, no jolt), then a side-by-side in both flash modes at both screen sizes.
+**The work, if it's a yes:** one off switch in Camera's files, a check (size, speed of the ground, body and trench in view, no jolt), then a side-by-side in both flash modes at both screen sizes, with the state printed that proves the new code ran.
