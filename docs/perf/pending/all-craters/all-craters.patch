@@ -1,0 +1,734 @@
+--- /dev/null
++++ b/render/core/bowl_table.gd
+@@ -0,0 +1,254 @@
++extends RefCounted
++## Every crater the picture knows, for the vertex stage (tile_read.gdshaderinc tile_bowl_walk): each one's place and shape in a texture, and, by
++## cell of the planet, which of them reach it. A cube face is G cells a side (600 units on a medium planet). A cell's list is a chain, newest
++## first, so a new crater is written into the cells it reaches and nothing else is laid again. Nothing here depends on the camera or on which
++## tiles are stored. It reads the sim's store and writes nothing of it. One table serves every pane (RenderTileField.crater_table).
++
++const G: int = 64
++const W: int = 384                   # G * 6 faces: the heads are one layer
++const H: int = 64
++const NODE_LAYERS: int = 8
++const NODES: int = W * H * NODE_LAYERS   # 196,608 entries in the cells' chains: a crater takes one for each cell it reaches (about 6 at 150 units, 22 at 600, 2,000 for the widest)
++const BOWL_W: int = 512              # two texels a crater, 256 across,
++const BOWL_H: int = 16               # ... 4,096 a layer,
++const BOWL_LAYERS: int = 4           # ... 16,384 in all (WorldStore.MAX)
++const MARGIN: float = 128.0          # listed this far past its apron times the 1.15 a new one's colour fades to (tile_bowl_walk): a vertex's two slope points
++const WALK: int = 128                # the shader's loop bound: past this many craters over one cell the oldest aren't drawn there
++const APRON: float = 1.15
++const BLOCK_REACH: float = 1.7
++
++var cells: Texture2DArray            # RG float: layer 0 a cell's newest node + 1 (0: none); layers 1 on, the nodes: [crater, the next node + 1]
++var bowls: Texture2DArray            # RGBA float: [x, y, z, r], [depth, rim, made, 0]
++var n: int = 0                       # craters listed
++var version: int = 0                 # counts changes
++var _list_r: float = 1.0             # the smallest radius the shader may draw the planet at: a crater's footprint in angle is its size over it
++var _e: Array = []                   # per crater: [x, y, z, r, depth, rim, made, its record, the crater it hides or -1]
++var _of_record: Dictionary = {}      # record -> crater
++var _hidden: Dictionary = {}         # craters a later record supersedes
++var _d := PackedFloat32Array()       # the cells' layers, one after another
++var _b := PackedFloat32Array()       # the craters' layers
++var _node_cell := PackedInt32Array()
++var _nodes: int = 0
++var _full: bool = false
++var _dirty: Dictionary = {}          # cell layers to upload
++var _dirty_b: Dictionary = {}        # crater layers to upload
++var _seen: int = 0                   # store records read
++var _open_now: bool = true           # what is read now is open already: a list starting, or taken back by a rollback
++
++
++func _init() -> void:
++	_d.resize(W * H * 2 * (1 + NODE_LAYERS))
++	_b.resize(BOWL_W * BOWL_H * 4 * BOWL_LAYERS)
++	_node_cell.resize(NODES)
++	var ci: Array[Image] = []
++	for l in range(1 + NODE_LAYERS):
++		ci.append(Image.create_empty(W, H, false, Image.FORMAT_RGF))
++	cells = Texture2DArray.new()
++	cells.create_from_images(ci)
++	var bi: Array[Image] = []
++	for l in range(BOWL_LAYERS):
++		bi.append(Image.create_empty(BOWL_W, BOWL_H, false, Image.FORMAT_RGBAF))
++	bowls = Texture2DArray.new()
++	bowls.create_from_images(bi)
++
++
++## Once a frame: what is new in the store, what a rollback or a new match took back, and the craters a body now stands in. clock: the render's own;
++## a crater opens over open_s from made. under_feet(q, r): a body on the ground stands in it, so it is drawn open at once.
++func sync(S: SimState, list_r: float, clock: float, open_s: float, under_feet: Callable) -> void:
++	_list_r = list_r
++	var st: PackedFloat64Array = S.store
++	var back: bool = false
++	while n > 0:   # a rollback takes records back and puts others in their place: drop the craters that are no longer there, newest first
++		var e: Array = _e[n - 1]
++		var k: int = e[7]
++		var o: int = k * WorldStore.STRIDE
++		if k < int(S.storeN) and int(st[o]) == WorldStore.KIND_CRATER and st[o + 1] == e[0] and st[o + 2] == e[1] and st[o + 3] == e[2] and st[o + 4] == e[3]:
++			break
++		_pop()
++		back = true
++	if back or int(S.storeN) < _seen:
++		_seen = 0 if n == 0 else int(_e[n - 1][7]) + 1
++		_open_now = true
++	while _seen < int(S.storeN):
++		var o: int = _seen * WorldStore.STRIDE
++		if int(st[o]) == WorldStore.KIND_CRATER:
++			var r: float = st[o + 4]
++			var made: float = clock - open_s - 1.0 if (_open_now or under_feet.call(Vector3(st[o + 1], st[o + 2], st[o + 3]), r)) else clock - maxf(S.T - float(st[o + 8]), 0.0)
++			var sup: int = int(st[o + WorldStore.O_SUP])
++			add(st[o + 1], st[o + 2], st[o + 3], r, st[o + 5], st[o + 6], made, _seen, int(_of_record.get(sup, -1)) if sup >= 0 else -1)
++		_seen += 1
++	_open_now = false
++	# A bowl still opening snaps open once a body stands in it: the sim dug it at once (A1 clipping).
++	for i in range(n):
++		var e: Array = _e[i]
++		if float(e[6]) > clock - open_s and under_feet.call(Vector3(e[0], e[1], e[2]), float(e[3])):
++			e[6] = clock - open_s - 1.0
++			_write(i)
++			version += 1
++	flush()
++
++
++func add(x: float, y: float, z: float, r: float, depth: float, rim: float, made: float, record: int, hides: int = -1) -> void:
++	if n >= BOWL_W / 2 * BOWL_H * BOWL_LAYERS:
++		return
++	_e.append([x, y, z, r, depth, rim, made, record, hides])
++	_of_record[record] = n
++	n += 1
++	if hides >= 0:
++		_hidden[hides] = true
++		_write(hides)
++	_write(n - 1)
++	_list(n - 1)
++	if _full:   # more than the chains hold (thousands of craters): lay the newer half again; the older half isn't drawn
++		_relist(n / 2)
++	version += 1
++
++
++func _pop() -> void:
++	var i: int = n - 1
++	while _nodes > 0 and int(_d[_node_at(_nodes - 1)]) == i:
++		_nodes -= 1
++		var head: int = _node_cell[_nodes] * 2
++		_d[head] = _d[_node_at(_nodes) + 1]
++		_dirty[0] = true
++	var e: Array = _e.pop_back()
++	_of_record.erase(e[7])
++	n -= 1
++	if int(e[8]) >= 0:
++		_hidden.erase(int(e[8]))
++		_write(int(e[8]))
++	version += 1
++
++
++func _node_at(k: int) -> int:
++	return (W * H + k) * 2
++
++
++## Crater i's two texels; a hidden one has no size, so nothing draws it.
++func _write(i: int) -> void:
++	var e: Array = _e[i]
++	var at: int = i * 8
++	_b[at] = e[0]
++	_b[at + 1] = e[1]
++	_b[at + 2] = e[2]
++	_b[at + 3] = 1.0e-6 if _hidden.has(i) else e[3]
++	_b[at + 4] = e[4]
++	_b[at + 5] = e[5]
++	_b[at + 6] = e[6]
++	_dirty_b[i / (BOWL_W / 2 * BOWL_H)] = true
++
++
++func _list(i: int) -> void:
++	var e: Array = _e[i]
++	var q := Vector3(e[0], e[1], e[2])
++	var reach: float = (float(e[3]) * (1.0 + WorldCrater.RIM_OUT) * APRON + MARGIN) / _list_r
++	for f in range(6):
++		_block(i, q, reach, f, 0, 0, G)
++
++
++## The cells of a block of face f that the crater reaches, by halves. No point of a block is farther from its middle than its half side times a
++## cell's angle times BLOCK_REACH: the cells near a cube's corner are skewed (120 degrees), so it is more than the root of 2.
++func _block(i: int, q: Vector3, reach: float, f: int, x: int, y: int, size: int) -> void:
++	var half: float = 0.5 * float(size)
++	if q.distance_to(cell_dir(f, float(x) + half, float(y) + half)) > reach + half * (PI * 0.5 / float(G)) * BLOCK_REACH:
++		return
++	if size > 1:
++		var h: int = size / 2
++		_block(i, q, reach, f, x, y, h)
++		_block(i, q, reach, f, x + h, y, h)
++		_block(i, q, reach, f, x, y + h, h)
++		_block(i, q, reach, f, x + h, y + h, h)
++		return
++	if _nodes >= NODES:
++		_full = true
++		return
++	var cell: int = y * W + f * G + x
++	var at: int = _node_at(_nodes)
++	_d[at] = i
++	_d[at + 1] = _d[cell * 2]
++	_d[cell * 2] = _nodes + 1
++	_node_cell[_nodes] = cell
++	_dirty[0] = true
++	_dirty[1 + _nodes / (W * H)] = true
++	_nodes += 1
++
++
++func _relist(from: int) -> void:
++	_d.fill(0.0)
++	_nodes = 0
++	_full = false
++	for i in range(from, n):
++		_list(i)
++	for l in range(1 + NODE_LAYERS):
++		_dirty[l] = true
++
++
++static func cell_dir(f: int, cx: float, cy: float) -> Vector3:
++	var face: Array = RenderTileField.FACES[f]
++	return (face[0] + face[1] * tan((cx * 2.0 / float(G) - 1.0) * PI * 0.25) + face[2] * tan((cy * 2.0 / float(G) - 1.0) * PI * 0.25)).normalized()
++
++
++func flush() -> void:
++	var size: int = W * H * 2
++	for l in _dirty:
++		cells.update_layer(Image.create_from_data(W, H, false, Image.FORMAT_RGF, _d.slice(l * size, (l + 1) * size).to_byte_array()), l)
++	_dirty.clear()
++	var bsize: int = BOWL_W * BOWL_H * 4
++	for l in _dirty_b:
++		bowls.update_layer(Image.create_from_data(BOWL_W, BOWL_H, false, Image.FORMAT_RGBAF, _b.slice(l * bsize, (l + 1) * bsize).to_byte_array()), l)
++	_dirty_b.clear()
++
++
++# ===================================================================== for the checks: the vertex stage's read, twinned
++
++## tile_bowl_walk's height at a planet direction: the cell's chain, as the shader walks it. draw_r: the radius the shader draws the planet at.
++func sum_at(d: Vector3, now: float, open_s: float, draw_r: float) -> float:
++	var f: int = 0
++	var a: Vector3 = d.abs()
++	if a.x >= a.y and a.x >= a.z:
++		f = 0 if d.x > 0.0 else 1
++	elif a.y >= a.z:
++		f = 2 if d.y > 0.0 else 3
++	else:
++		f = 4 if d.z > 0.0 else 5
++	var face: Array = RenderTileField.FACES[f]
++	var along: float = d.dot(face[0])
++	var cx: int = clampi(int((atan(d.dot(face[1]) / along) * 4.0 / PI + 1.0) * 0.5 * float(G)), 0, G - 1)
++	var cy: int = clampi(int((atan(d.dot(face[2]) / along) * 4.0 / PI + 1.0) * 0.5 * float(G)), 0, G - 1)
++	var at: int = int(_d[(cy * W + f * G + cx) * 2])
++	var s: float = 0.0
++	for k in range(WALK):
++		if at <= 0:
++			break
++		var node: int = _node_at(at - 1)
++		s += one_at(int(_d[node]), d, now, open_s, draw_r)
++		at = int(_d[node + 1])
++	return s
++
++
++## tile_bowl's twin: crater i's height at a direction.
++func one_at(i: int, d: Vector3, now: float, open_s: float, draw_r: float) -> float:
++	var at: int = i * 8
++	var u: float = (d - Vector3(_b[at], _b[at + 1], _b[at + 2])).length() * draw_r / _b[at + 3]
++	if u >= 1.0 + WorldCrater.RIM_OUT:
++		return 0.0
++	var h: float = 0.0
++	if u < 1.0:
++		var t: float = 1.0 - u * u
++		h = -_b[at + 4] * t * t
++		var lo: float = 1.0 - WorldCrater.RIM_IN
++		if u > lo:
++			var q: float = (u - lo) / WorldCrater.RIM_IN
++			h += _b[at + 5] * q * q * (3.0 - 2.0 * q)
++	else:
++		var c: float = (u - 1.0) / WorldCrater.RIM_OUT
++		h = _b[at + 5] * (1.0 - c * c * (3.0 - 2.0 * c))
++	var o: float = clampf((now - _b[at + 6]) / open_s, 0.0, 1.0)
++	return h * o * o * (3.0 - 2.0 * o)
++
++
++## Is every crater open (the checks: a frame where one still opens is the ground changing)?
++func all_open(now: float, open_s: float) -> bool:
++	for i in range(n):
++		if now - float(_e[i][6]) < open_s + 1.0 / 60.0:
++			return false
++	return true
+--- /dev/null
++++ b/render/tools/bowl_table_check.gd
+@@ -0,0 +1,54 @@
++extends SceneTree
++## Every crater is drawn (RenderBowlTable, render/core/bowl_table.gd): the walk of a cell's chain gives the sum of every crater, at any place on
++## the planet, from any camera (the table has none). 300 craters heaped in one region and strewn about the rest (30 to 6,000 units), read at
++## 4,000 places, among them cell edges and a cube's corners; the walk against the plain sum over all of them. Then the newest 100 are taken
++## back, as a rollback does, and it is asked again. Negative control: listed at half their size (cells a crater reaches are left out), it fails.
++##   godot --headless --path . --script res://render/tools/bowl_table_check.gd [-- --negative-control]
++
++const Table = preload("res://render/core/bowl_table.gd")
++const PLANET_R: float = 24446.0
++
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var t = Table.new()
++	t._list_r = PLANET_R * (2.0 if "--negative-control" in OS.get_cmdline_user_args() else 1.0)
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 7
++	var spot := Vector3(0.62, 0.55, 0.56).normalized()
++	for i in range(300):
++		var d: Vector3 = (spot + _any(rng) * 0.08).normalized() if i % 3 != 0 else _any(rng)
++		t.add(d.x, d.y, d.z, 30.0 + 6000.0 * pow(rng.randf(), 6.0), 100.0, 20.0, -10.0, i)
++	_ask(t, rng, spot, "300 craters")
++	while t.n > 200:
++		t._pop()
++	_ask(t, rng, spot, "the newest 100 taken back")
++	print("BOWL TABLE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _any(rng: RandomNumberGenerator) -> Vector3:
++	return Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
++
++
++func _ask(t, rng: RandomNumberGenerator, spot: Vector3, what: String) -> void:
++	var worst: float = 0.0
++	var most: float = 0.0
++	for k in range(4000):
++		var d: Vector3 = _any(rng)
++		if k % 4 != 0:
++			d = (spot + d * 0.1).normalized()
++		if k % 16 == 1:   # on a cell's corner, and on the cube's
++			d = Table.cell_dir(k % 6, float(rng.randi_range(0, Table.G)), float(rng.randi_range(0, Table.G)))
++		if k % 64 == 2:
++			d = Vector3(signf(d.x), signf(d.y), signf(d.z)).normalized()
++		var all: float = 0.0
++		for i in range(t.n):
++			all += t.one_at(i, d, 0.0, 0.25, PLANET_R)
++		worst = maxf(worst, absf(all - t.sum_at(d, 0.0, 0.25, PLANET_R)))
++		most = maxf(most, absf(all))
++	var ok: bool = worst < 0.01 and most > 50.0
++	if not ok:
++		fails += 1
++	print("%s %s: the walk is within %.4f units of the sum of all of them at 4,000 places (the deepest %.0f)" % ["ok  " if ok else "FAIL", what, worst, most])
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -52,6 +52,7 @@
+ var _walk_at: int = 0                # ... the frame they did
+ const STORED_LOG: int = 64
+ var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
++var crater_table = preload("res://render/core/bowl_table.gd").new()   # every crater, for the tile ground's vertex stage, every pane's (kept by the first: RenderTileGround._bowls)
+ var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
+ var _u := Vector3.ZERO
+ var _v := Vector3.ZERO
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -16,13 +16,7 @@
+ static var quick: bool = false          # ... as small swings
+ static var near_mode: int = RenderLook.TILE_NEAR_DEFAULT
+ static var share: float = 1.0           # 1: the true globe. --tileshare=95: 95 percent at the closest zoom, to compare
+-var _cb: Array = []                    # the store's craters so far: [x, y, z, r, depth, rim, made], planet direction first; made: when it was first seen, by _clock
+-var _cb_fresh: bool = true            # the list is starting (a new match, or a rollback shortened the store): what it reads now is open already
+ var _clock: float = 0.0               # the render's own clock (the host's ticks, in seconds) that the bowls open by: S.T stands at 0 through the opening
+-var _cb_seen: int = 0                  # the store's records read
+-var _cb_due: int = 0
+-var _cb_a := PackedVector4Array()
+-var _cb_b := PackedVector4Array()
+ var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
+ var _scar_w := PackedFloat32Array()    # per column: how much of a scar's width is left (scar_tex)
+ var _scar_on := PackedByteArray()      # the scan in hand: which columns are scar
+@@ -412,58 +406,16 @@
+ 	return false
+ 
+ 
+-## The bowls the vertex stage draws: World's store is append-only, so a frame reads only what's new, and the nearest few to the camera are chosen again now and then. A rollback that shortens the store starts the list again.
++## The craters the vertex stage draws: all of them (RenderBowlTable: the field's, one for every pane, kept up by the first).
+ ## A bowl opens over TILE_BOWL_OPEN from when the render first saw it, by its own clock (_clock): the record's time is the sim's
+ ## clock, which stands at 0 through the opening, so the first-meteor landing's craters never opened while the fighters stood in
+ ## them (Orb's play, 2026-11-07; World's docs/world/orb-looks-1107.md). Less the record's own age if the sim's clock ran since it
+ ## was dug (a pane that came late); one already there when the list starts is open.
+ func _bowls(S: SimState) -> void:
+-	var fresh: bool = false
+-	if S.storeN < _cb_seen:
+-		_cb.clear()
+-		_cb_seen = 0
+-		_cb_fresh = true
+-	while _cb_seen < S.storeN:
+-		var o: int = _cb_seen * WorldStore.STRIDE
+-		if int(S.store[o]) == WorldStore.KIND_CRATER:
+-			var made: float = _clock - RenderLook.TILE_BOWL_OPEN - 1.0 if (_cb_fresh or _under_feet(S, Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]), float(S.store[o + 4]))) else _clock - maxf(S.T - float(S.store[o + 8]), 0.0)
+-			_cb.append([S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4], S.store[o + 5], S.store[o + 6], made])
+-			fresh = true
+-		_cb_seen += 1
+-	_cb_fresh = false
+-	# A bowl still opening snaps open once a body stands in it: the sim dug it at once (A1 clipping).
+-	for e in _cb:
+-		if float(e[6]) > _clock - RenderLook.TILE_BOWL_OPEN and _under_feet(S, Vector3(e[0], e[1], e[2]), float(e[3])):
+-			e[6] = _clock - RenderLook.TILE_BOWL_OPEN - 1.0
+-			fresh = true
+-	_cb_due -= 1
+-	if not fresh and _cb_due > 0:
+-		return
+-	_cb_due = RenderLook.TILE_BOWL_FRAMES
+-	var near: Array = []
+-	var feet: Array = []   # where the bodies stand: a bowl under one is drawn before any nearer the camera (A1 clipping)
+-	for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
+-		feet.append(field.dir_at(float(f.x), float(f.z) if "z" in f else 0.0, S.frame))
+-	for k in range(_cb.size()):
+-		var e: Array = _cb[k]
+-		var q := Vector3(e[0], e[1], e[2])
+-		var dd: float = _pv.distance_squared_to(q)
+-		for fd in feet:
+-			if (fd as Vector3).distance_to(q) * field.R < 2.0 * float(e[3]) + RenderLook.BOWL_FEET_REACH:
+-				dd -= 16.0   # before every bowl by distance alone (a squared chord is under 4)
+-				break
+-		near.append([dd, k])
+-	near.sort()
+-	var n: int = mini(near.size(), RenderLook.TILE_BOWLS)
+-	_cb_a.resize(RenderLook.TILE_BOWLS)
+-	_cb_b.resize(RenderLook.TILE_BOWLS)
+-	for k in range(n):
+-		var e: Array = _cb[int(near[k][1])]
+-		_cb_a[k] = Vector4(e[0], e[1], e[2], e[3])
+-		_cb_b[k] = Vector4(e[4], e[5], e[6], 0.0)
+-	mat.set_shader_parameter("cb_n", n)
+-	mat.set_shader_parameter("cb_a", _cb_a)
+-	mat.set_shader_parameter("cb_b", _cb_b)
++	var t = field.crater_table
++	if pane.planet.source == null:
++		t.sync(S, field.R * minf(share, 1.0), _clock, RenderLook.TILE_BOWL_OPEN, func(q: Vector3, r: float) -> bool: return _under_feet(S, q, r))
++	mat.set_shader_parameter("cb_n", t.n)
+ 	mat.set_shader_parameter("cb_rim", Vector2(WorldCrater.RIM_IN, WorldCrater.RIM_OUT))
+ 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
+ 
+@@ -602,6 +554,8 @@
+ 	_copy_ground(pane.planet._terrain_mat)
+ 	mat.set_shader_parameter("hts", field.hts)
+ 	mat.set_shader_parameter("ids", field.ids)
++	mat.set_shader_parameter("cbw_cells", field.crater_table.cells)
++	mat.set_shader_parameter("cbw_bowls", field.crater_table.bowls)
+ 	_prof.resize(64)
+ 	_prof_rows.resize(64 * 5)
+ 	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -666,9 +666,9 @@
+ ## The band between the camera and the fight: a building comes down to its kept base as its front face goes from .x to .y of depth, its base shrinks to nothing by .y and past .y it's gone; past .z a small thing is gone.
+ ## The first ring's blocks stop at its street's back edge, -2.5 fighter heights (-187), so at rest they all stand.
+ const TILE_BAND := Vector3(-150.0, -30.0, 150.0)
+-## The bowls the tile ground draws from World's store: how many, nearest the camera (the vertex stage's array), how often the choice is made again, and the seconds a new one takes to open.
+-const TILE_BOWLS: int = 16
+-const BOWL_FEET_REACH: float = 300.0    # a bowl this far past its reach from a body is drawn before the nearest to the camera (4 body heights)
++## The craters of World's store on the tile ground: all are drawn (RenderBowlTable); a new one takes TILE_BOWL_OPEN seconds to open.
++## BOWL_FEET_REACH and TILE_BOWL_FRAMES are the ground marks' (RenderGroundMarks): how far past a mark's reach a body counts, and how often the nearest are chosen.
++const BOWL_FEET_REACH: float = 300.0    # a mark this far past its reach from a body is kept before the nearest to the camera (4 body heights)
+ const BOWL_FEET_LIFT: float = 30.0      # a body this near the ground stands in a bowl dug under it: drawn open at once
+ const TILE_BOWL_FRAMES: int = 15
+ const TILE_BOWL_OPEN: float = 0.25
+--- a/render/core/ground_field.gd
++++ b/render/core/ground_field.gd
+@@ -29,7 +29,7 @@
+ ## only grew, fully otherwise (a new match, a replay seek, a snapshot restore); events are never needed.
+ ## On the tile ground of a field world (tile_field and S.frame set) a crater World's store holds is left out of the rows
+ ## (held): the tile ground draws it, its bowl and its colours, from the store, where it lies on the planet
+-## (RenderTileGround._bowls, tile_read.gdshaderinc bowl_new; WorldStore.heightDelta in ground_at). Its S.craters entry keeps
++## (RenderTileGround._bowls, tile_read.gdshaderinc tile_bowl_walk; WorldStore.heightDelta in ground_at). Its S.craters entry keeps
+ ## the strip x it was dug at, which a swing of the line doesn't move, and the sim's deform doesn't carry its bowl: in the
+ ## rows it rode with the line after a swing and, past the residual's spread, doubled the store's bowl. A crater the store
+ ## didn't take (at its cap) digs S.deform as ever and stays in the rows.
+--- a/render/shaders/water.gdshaderinc
++++ b/render/shaders/water.gdshaderinc
+@@ -152,7 +152,7 @@
+ 	if (ww_n > 0) {
+ 		surf += max(water_drama(xw, z0).x, -0.6 * max(surf - h, 0.0));   // a ring (never below the floor)
+ 	}
+-	float ground0 = cb_n > 0 ? h + tile_bowls(dir) : h;
++	float ground0 = h;   // the craters were never given to the water's material (cb_n was 0 here): the sheet lies as if none were dug
+ 	float ground = tile_fore(ground0, p);   // a bowl below the water's top floods
+ 	v_ok = surf < fore_cam.y ? 1.0 : 0.0;   // a lens under the water's top doesn't draw the sheet: from below it's a flat wall across the frame
+ 	float surf0 = surf;
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -23,9 +23,13 @@
+ uniform float plane_old_d = 1.0;
+ uniform float plane_old_k = 0.0;
+ uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
+-uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
+-uniform vec4 cb_a[16];             // its planet direction, its radius
+-uniform vec4 cb_b[16];             // its depth, its rim, when it was made
++uniform int cb_n = 0;              // the craters in the table below (RenderBowlTable): 0, and it isn't read
++uniform sampler2DArray cbw_cells : filter_nearest, repeat_disable;   // layer 0: each cell's newest node + 1; layers 1 on: [crater, next node + 1]
++uniform sampler2DArray cbw_bowls : filter_nearest, repeat_disable;   // two texels a crater: its planet direction and radius; its depth, rim, when made
++const int CBW_G = 64;              // RenderBowlTable's G, W, H and WALK
++const int CBW_W = 384;
++const int CBW_H = 64;
++const int CBW_WALK = 128;
+ uniform vec2 cb_rim = vec2(0.2, 0.5);   // WorldCrater.RIM_IN, RIM_OUT
+ uniform float cb_now = 0.0;
+ uniform float cb_open = 0.25;      // the seconds a new bowl takes to open
+@@ -98,53 +102,63 @@
+ 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+ }
+ 
+-// The ground's change from the bowls at a planet direction: WorldCrater.profile, the sim's own shape.
+-float tile_bowls(vec3 d) {
+-	float s = 0.0;
+-	for (int k = 0; k < cb_n; k++) {
+-		float u = length(d - cb_a[k].xyz) * globe_r / cb_a[k].w;
+-		if (u < 1.0 + cb_rim.y) {
+-			float h = 0.0;
+-			if (u < 1.0) {
+-				float t = 1.0 - u * u;
+-				h = -cb_b[k].x * t * t;
+-				float lo = 1.0 - cb_rim.x;
+-				if (u > lo) {
+-					float a = (u - lo) / cb_rim.x;
+-					h += cb_b[k].y * a * a * (3.0 - 2.0 * a);
+-				}
+-			} else {
+-				float b = (u - 1.0) / cb_rim.y;
+-				h = cb_b[k].y * (1.0 - b * b * (3.0 - 2.0 * b));
++// One crater's change to the ground at a planet direction: WorldCrater.profile, the sim's own shape.
++float tile_bowl(vec3 d, vec4 a, vec4 b) {
++	float u = length(d - a.xyz) * globe_r / a.w;
++	if (u >= 1.0 + cb_rim.y) {
++		return 0.0;
++	}
++	float h = 0.0;
++	if (u < 1.0) {
++		float t = 1.0 - u * u;
++		h = -b.x * t * t;
++		float lo = 1.0 - cb_rim.x;
++		if (u > lo) {
++			float q = (u - lo) / cb_rim.x;
++			h += b.y * q * q * (3.0 - 2.0 * q);
++		}
++	} else {
++		float c = (u - 1.0) / cb_rim.y;
++		h = b.y * (1.0 - c * c * (3.0 - 2.0 * c));
++	}
++	float o = clamp((cb_now - b.z) / cb_open, 0.0, 1.0);
++	return h * o * o * (3.0 - 2.0 * o);
++}
++
++// The craters over a vertex (RenderBowlTable): its cell on the planet (the face by the tile's own axis n, the cell by st), and the chain of the
++// craters that reach that cell. h: their height at the vertex and at its two slope points. keep and any: how much of its own colour the ground
++// keeps under a new crater, as crater_new (ground.gdshaderinc) has it for the strip's records, which don't hold the store's craters; its age by
++// cb_now over dur; calm: reduced flashing's even fade over the whole bowl. any: a crater younger than dur reaches here.
++void tile_bowl_walk(vec3 n, vec2 st, vec3 d, vec3 ds, vec3 dt, float dur, float calm, out vec3 h, out float keep, out bool any) {
++	h = vec3(0.0);
++	keep = 1.0;
++	any = false;
++	int face = abs(n.x) > 0.5 ? (n.x > 0.0 ? 0 : 1) : (abs(n.y) > 0.5 ? (n.y > 0.0 ? 2 : 3) : (n.z > 0.0 ? 4 : 5));
++	ivec2 c = clamp(ivec2(floor((st + vec2(1.0)) * 0.5 * float(CBW_G))), ivec2(0), ivec2(CBW_G - 1));
++	int at = int(texelFetch(cbw_cells, ivec3(face * CBW_G + c.x, c.y, 0), 0).r + 0.5);
++	for (int k = 0; k < CBW_WALK; k++) {
++		if (at <= 0) {
++			break;
++		}
++		int q = at - 1;
++		vec2 node = texelFetch(cbw_cells, ivec3(q % CBW_W, (q / CBW_W) % CBW_H, 1 + q / (CBW_W * CBW_H)), 0).rg;
++		int i = int(node.r + 0.5);
++		at = int(node.g + 0.5);
++		ivec3 tx = ivec3((i % 256) * 2, (i % 4096) / 256, i / 4096);
++		vec4 a = texelFetch(cbw_bowls, tx, 0);
++		vec4 b = texelFetch(cbw_bowls, tx + ivec3(1, 0, 0), 0);
++		h += vec3(tile_bowl(d, a, b), tile_bowl(ds, a, b), tile_bowl(dt, a, b));
++		float rho = length(d - a.xyz) * globe_r / (a.w * (1.0 + cb_rim.y));   // 1 at the edge of its apron
++		if (rho < 1.15) {
++			float u = (cb_now - b.z) / dur;
++			float kk = 0.0;   // an older crater: its colours are all there
++			if (u >= 0.0 && u < 1.0) {
++				kk = calm > 0.0 ? 1.0 - u : smoothstep(u - 0.08, u + 0.08, rho);
++				any = true;
+ 			}
+-			float o = clamp((cb_now - cb_b[k].z) / cb_open, 0.0, 1.0);
+-			s += h * o * o * (3.0 - 2.0 * o);
+-		}
+-	}
+-	return s;
+-}
+-
+-// A new bowl's colours, where it lies: how much of its own colour the ground keeps at a planet direction, 1 all of it, 0 none, as
+-// crater_new (ground.gdshaderinc) has it for the strip's records, which no longer hold the store's craters (GroundField.held). Its
+-// age by cb_now (set every frame), over dur; calm: reduced flashing's even fade over the whole bowl. any: a bowl younger than dur
+-// reaches here.
+-float bowl_new(vec3 d, float dur, float calm, out bool any) {
+-	float keep = 1.0;
+-	any = false;
+-	for (int k = 0; k < cb_n; k++) {
+-		float rho = length(d - cb_a[k].xyz) * globe_r / (cb_a[k].w * (1.0 + cb_rim.y));   // 1 at the edge of its apron
+-		if (rho >= 1.15) {
+-			continue;
+-		}
+-		float u = (cb_now - cb_b[k].z) / dur;
+-		float kk = 0.0;   // an older bowl: its colours are all there
+-		if (u >= 0.0 && u < 1.0) {
+-			kk = calm > 0.0 ? 1.0 - u : smoothstep(u - 0.08, u + 0.08, rho);
+-			any = true;
+-		}
+-		keep = min(keep, mix(kk, 1.0, smoothstep(1.0, 1.15, rho)));
+-	}
+-	return keep;
++			keep = min(keep, mix(kk, 1.0, smoothstep(1.0, 1.15, rho)));
++		}
++	}
+ }
+ 
+ // The foreground rule: in front of the plane nothing stands above the sight line to the line's own ground behind it.
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -55,13 +55,17 @@
+ 	float det = cs.x * ct.y - cs.y * ct.x;
+ 	v_grad = abs(det) > 1.0e-3 ? vec2(hs * ct.y - ht * cs.y, ht * cs.x - hs * ct.x) / det : vec2(0.0);
+ 	v_gs = length(v_grad);
+-	// The bowls near the camera, and their slope by the same chart.
++	// The craters here, and their slope by the same chart.
+ 	float bw0 = 0.0;
+ 	vec2 bg = vec2(0.0);
++	float bk = 1.0;
++	bool bany = false;
+ 	if (cb_n > 0) {
+-		bw0 = tile_bowls(dir);
+-		float bs = tile_bowls(tile_dir(n, u, wv, st + vec2(cell, 0.0))) - bw0;
+-		float bt = tile_bowls(tile_dir(n, u, wv, st + vec2(0.0, cell))) - bw0;
++		vec3 bh;
++		tile_bowl_walk(n, st, dir, tile_dir(n, u, wv, st + vec2(cell, 0.0)), tile_dir(n, u, wv, st + vec2(0.0, cell)), calm_ease > 0.0 ? crater_calm_s : crater_open_s, calm_ease, bh, bk, bany);
++		bw0 = bh.x;
++		float bs = bh.y - bw0;
++		float bt = bh.z - bw0;
+ 		bg = abs(det) > 1.0e-3 ? vec2(bs * ct.y - bt * cs.y, bt * cs.x - bs * ct.x) / det : vec2(0.0);
+ 		v_grad += bg;
+ 	}
+@@ -128,13 +132,8 @@
+ 	h += bw0;
+ 	v_dent += bw0;
+ 	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0);
+-	if (cb_n > 0) {
+-		// A new bowl's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held).
+-		bool bany;
+-		float bk = bowl_new(dir, calm_ease > 0.0 ? crater_calm_s : crater_open_s, calm_ease, bany);
+-		if (bany) {
+-			v_new = v_new > 0.0 ? min(v_new, bk) : bk;
+-		}
++	if (bany) {   // a new crater's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held)
++		v_new = v_new > 0.0 ? min(v_new, bk) : bk;
+ 	}
+ 	v_street = street_n > 0 ? street_weight(v_spx.x) : 0.0;
+ 	vec2 p = tile_chart(dir, hd, sd, pv);
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -77,38 +77,15 @@
+ 	return i
+ 
+ 
+-## tile_bowls' twin (tile_read.gdshaderinc).
+-## Every bowl the tile ground draws is open (its depth grows over RenderLook.TILE_BOWL_OPEN from its record's time): a frame where one still opens is
+-## the ground changing, not the lens moving it.
++## Every crater the tile ground draws is open (its depth grows over RenderLook.TILE_BOWL_OPEN from its record's time): a frame where one still
++## opens is the ground changing, not the lens moving it.
+ func _all_open(tg: RenderTileGround) -> bool:
+-	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
+-		if tg._clock - tg._cb_b[k].z < RenderLook.TILE_BOWL_OPEN + 1.0 / 60.0:
+-			return false
+-	return true
+-
+-
++	return tg.field.crater_table.all_open(tg._clock, RenderLook.TILE_BOWL_OPEN)
++
++
++## The vertex stage's craters at a planet direction (RenderBowlTable.sum_at, the twin of tile_bowl_walk).
+ func _bowls(tg: RenderTileGround, d: Vector3) -> float:
+-	var n: int = int(tg.mat.get_shader_parameter("cb_n"))
+-	var s: float = 0.0
+-	for k in range(n):
+-		var a: Vector4 = tg._cb_a[k]
+-		var b: Vector4 = tg._cb_b[k]
+-		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * tg._reff / a.w
+-		if u < 1.0 + WorldCrater.RIM_OUT:
+-			var h: float = 0.0
+-			if u < 1.0:
+-				var t: float = 1.0 - u * u
+-				h = -b.x * t * t
+-				var lo: float = 1.0 - WorldCrater.RIM_IN
+-				if u > lo:
+-					var q: float = (u - lo) / WorldCrater.RIM_IN
+-					h += b.y * q * q * (3.0 - 2.0 * q)
+-			else:
+-				var c: float = (u - 1.0) / WorldCrater.RIM_OUT
+-				h = b.y * (1.0 - c * c * (3.0 - 2.0 * c))
+-			var o: float = clampf((tg._clock - b.z) / RenderLook.TILE_BOWL_OPEN, 0.0, 1.0)
+-			s += h * o * o * (3.0 - 2.0 * o)
+-	return s
++	return tg.field.crater_table.sum_at(d, tg._clock, RenderLook.TILE_BOWL_OPEN, tg._reff)
+ 
+ 
+ ## tile_fore's twin with fore_relief on (tile_read.gdshaderinc).
+@@ -187,10 +164,7 @@
+ 
+ 
+ func _cb_key(tg: RenderTileGround) -> String:
+-	var s: String = ""
+-	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
+-		s += str(tg._cb_a[k]) + str(tg._cb_b[k])
+-	return s
++	return "%d/%d" % [tg.field.crater_table.n, tg.field.crater_table.version]
+ 
+ 
+ func _run() -> void:
+--- a/render/tools/feet_check.gd
++++ b/render/tools/feet_check.gd
+@@ -3,7 +3,7 @@
+ ## computer against computer on the tile ground, through the game's own main with its own setup (so the opening plays), every frame
+ ## for each fighter standing (his y within 1 unit of the sim's ground):
+ ##   the ground drawn under him: the finest tile (RenderTileField.height_at; it carries the store's grooves), the strip rows' offset
+-##   (GroundField.offset_at), and the store's bowls read from the tile material itself (tile_bowls, opening included);
++##   (GroundField.offset_at), and the store's bowls read as the vertex stage reads them (RenderBowlTable.sum_at, opening included);
+ ##   his feet as drawn: the sim's y plus the lift the shared placement gives him (RenderTileField.lift, the shader's twin).
+ ## Passes when no sample is more than WORST units off either way and at most SHARE of them are more than OVER off.
+ ## Needs the tile ground on (the globe ground by default, or --tiles). A long gate: about 20 minutes, run it at below-normal priority.
+@@ -47,39 +47,12 @@
+ 	_run.call_deferred()
+ 
+ 
+-## tile_read.gdshaderinc tile_bowls, from the tile material's own uniforms.
++## The vertex stage's craters at a planet direction (RenderBowlTable.sum_at, the twin of tile_bowl_walk), at the material's own clock.
+ func _bowls(tg, d: Vector3) -> float:
+ 	var m: ShaderMaterial = tg.mat
+-	var n: int = int(m.get_shader_parameter("cb_n"))
+-	if n <= 0:
++	if int(m.get_shader_parameter("cb_n")) <= 0:
+ 		return 0.0
+-	var A = m.get_shader_parameter("cb_a")
+-	var B = m.get_shader_parameter("cb_b")
+-	var now: float = float(m.get_shader_parameter("cb_now"))
+-	var opn: float = float(m.get_shader_parameter("cb_open"))
+-	var rim: Vector2 = m.get_shader_parameter("cb_rim")
+-	var R: float = float(tg._reff)
+-	var s: float = 0.0
+-	for k in range(n):
+-		var a: Vector4 = A[k]
+-		var b: Vector4 = B[k]
+-		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * R / a.w
+-		if u >= 1.0 + rim.y:
+-			continue
+-		var h: float = 0.0
+-		if u < 1.0:
+-			var t: float = 1.0 - u * u
+-			h = -b.x * t * t
+-			var lo: float = 1.0 - rim.x
+-			if u > lo:
+-				var q: float = (u - lo) / rim.x
+-				h += b.y * q * q * (3.0 - 2.0 * q)
+-		else:
+-			var w: float = (u - 1.0) / rim.y
+-			h = b.y * (1.0 - w * w * (3.0 - 2.0 * w))
+-		var o: float = clampf((now - b.z) / opn, 0.0, 1.0)
+-		s += h * o * o * (3.0 - 2.0 * o)
+-	return s
++	return tg.field.crater_table.sum_at(d, float(m.get_shader_parameter("cb_now")), float(m.get_shader_parameter("cb_open")), float(tg._reff))
+ 
+ 
+ func _run() -> void:
