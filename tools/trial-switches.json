@@ -503,6 +503,15 @@
       "path": ["pace", "offered"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "slide_out",
+      "what": "A body still moving fast when its bounces run out slides on and slows down instead of stopping dead.",
+      "owner": "World (docs/world/ground-contact.md, A fast body slides out)",
+      "file": "data/biomes/contact.json",
+      "path": ["tumble", "endBelow"],
+      "from": 0,
+      "to": 900
     }
   ]
 }

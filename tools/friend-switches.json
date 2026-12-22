@@ -9,6 +9,7 @@
     "beam_trial",
     "grab_charge",
     "ballistic_shots",
+    "slide_out",
     "flee_rules",
     "beam_segments",
     "well",
@@ -47,7 +48,8 @@
     "pile_tough",
     "pile_juggle",
     "pile_knock",
-    "pile_charge", "pile_charge_lands",
+    "pile_charge",
+    "pile_charge_lands",
     "pile_beams",
     "pile_energy",
     "pile_host_waves"

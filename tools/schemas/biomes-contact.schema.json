@@ -186,7 +186,9 @@
       "required": [
         "brakeMul",
         "maxSeconds",
-        "cappedTail"
+        "cappedTail",
+        "endBelow",
+        "holdSeconds"
       ],
       "properties": {
         "brakeMul": {
@@ -201,6 +203,17 @@
           "type": "number",
           "minimum": 0,
           "maximum": 1
+        },
+        "endBelow": {
+          "description": "The tumble's time limit and the capped tail end a body only under this speed: nothing goes down fast without hitting something. 0: off, they end it at any speed (main's value).",
+          "type": "number",
+          "minimum": 0
+        },
+        "holdSeconds": {
+          "description": "Seconds past journey.maxSeconds after which those limits end it at any speed (the bound on a long downhill).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
         }
       },
       "additionalProperties": false,
