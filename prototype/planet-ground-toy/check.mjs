@@ -227,25 +227,40 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(slow === 0, 'the far wall took more than a second and a half to draw (' + slow + ' of ' + tried + ')');
 }
 
-// The trench a thrown body leaves (Game Design, section 1.9): its two ends differ, it is deepest just past the scoop and shallower at the end, it narrows, a heap stands past the end,
+// The trench a thrown body leaves (Game Design, section 1.9, at Combat's sizes from the-throw, section 3): its two ends differ, it is deepest just past the scoop and shallower at the end, it narrows, a heap stands past the end,
 // it is one record, the order of it and other blows does not matter, a spot made again from its list matches, and the dug ground never rises
 {
-  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; const SKD = R.skids;
-  ok(SKD.map((g) => g.R * 2 + 'x' + g.D).join() === '3.1x0.8,3.7x1.2,4.6x1.6,5.9x2.2' && SKD.map((g) => g.len + '/' + g.most).join() === '11/18,18/28,30/44,48/67', "the trench sizes are not Game Design's");
+  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; let sized = 0, ended = 0, furrow = 0, half = 0, gentle = 0;
+  ok(R.throws.rock.join('|') === '2.6,0.8,1.9,0.5,17|3.6,1.1,2.3,0.7,26|5.1,1.6,3,0.9,39|7.1,2.2,4,1.2,59' && R.throws.soil.join('|') === '3.1,0.8,2.4,0.5,13|3.8,1.1,2.8,0.7,21|5.1,1.6,3.4,0.9,33|7.1,2.2,4.1,1.2,52' && R.skids.map((g) => g.most).join() === '18,28,44,67' && R.furrow.rock === 4 && R.furrow.soil === 3, "the trench sizes are not Combat's (the-throw, section 3), or the longest runs are not Game Design's");
   for (const P of [places[0], places[2], soils[0], soils[1], streets[0]]) for (let tier = 1; tier <= 4; tier++) for (const dir of [1, -1]) {
-    const len = dir * SKD[tier - 1].len * BH, x0 = dir > 0 ? 2400 : 6600, S = PG.fresh(P, 0), before = Float64Array.from(P.h0); PG.hitSkid(S, x0, tier, len); PG.surface(S, 0); tried++;
+    const TH = PG.throwOf(P, tier), len = dir * TH.len * BH, x0 = dir > 0 ? 1500 : 7500, S = PG.fresh(P, 0), before = Float64Array.from(P.h0); PG.hitSkid(S, x0, tier, len); PG.surface(S, 0); tried++;
     if (S.log.length === 1 && S.log[0].len === len) one++;
     for (let i = 0; i < S.h.length; i++) if (S.h[i] > before[i] + 1e-9) rose++;
-    const at = (a) => Math.round((x0 + len * a) / R.cell - 0.5), cut = (a) => { let m = 0; for (let i = at(a) - 6; i <= at(a) + 6; i++) m = Math.max(m, P.h0[i] - S.h[i]); return m; }, want = SKD[tier - 1].D * BH;
+    const at = (a) => Math.round((x0 + len * a) / R.cell - 0.5), cut = (a) => { let m = 0; for (let i = at(a) - 6; i <= at(a) + 6; i++) m = Math.max(m, P.h0[i] - S.h[i]); return m; }, want = TH.D0 * BH;
     if (cut(0.15) > want * 0.55 && cut(0.15) < want * 1.9) depth++;
-    if (cut(0.9) < cut(0.15) - 1) shallower++;
-    const reachBack = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && P.h0[i] - S.h[i] > 0.5; i -= dir) n++; return n; }, reachOn = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && P.h0[i] - S.h[i] > 0.5; i += dir) n++; return n; };
+    if (PG.cutAt(S, x0 + len * 0.8) < PG.cutAt(S, x0 + len * 0.15) - 1) shallower++;      // the cut itself: what the ground does with it is the ground's own rule
+    // the cuts it is made of: the widest after the scoop is as wide as Combat's width where the body touched; the last before the thin furrow has narrowed to about the width where the trench ends
+    const parts = S.sorted.filter((b) => b.part), widest = Math.max(...parts.map((b) => b.R)), wd = P.soil && !P.plates ? R.kinds.soil.widen * 0.97 : 1, chain = parts.filter((b) => b.R < widest).sort((a, b) => Math.abs(a.x - x0) - Math.abs(b.x - x0));
+    if (Math.abs(chain[0].R * wd * 2 / BH - TH.W0) < 0.02 * TH.W0) sized++;
+    const full = chain.filter((b, i) => i < chain.length - 1 && Math.abs(len) - Math.abs(b.x - x0) >= TH.furrow * BH), lastFull = full[full.length - 1], endW = lastFull.R * wd * 2 / BH, endD = lastFull.D0 / BH;
+    if (endW < TH.W0 && endW > TH.W1 * 0.95 && endW < TH.W1 * 1.3 && endD > TH.D1 * 0.9 && endD < TH.D1 * 1.35) ended++;
+    // the thin furrow: in the last few fighters the cut is much shallower than just before them
+    const fu = TH.furrow * BH * dir; if (PG.cutAt(S, x0 + len - fu * 0.5) < 0.7 * PG.cutAt(S, x0 + len - fu * 1.6)) furrow++;
+    const reachBack = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && PG.cutAt(S, (i + 0.5) * R.cell) > 0.5; i -= dir) n++; return n; }, reachOn = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && PG.cutAt(S, (i + 0.5) * R.cell) > 0.5; i += dir) n++; return n; };
     if (reachBack(x0) > reachOn(x0 + len) + 3) scoopWide++;
     let hp = 0; for (let i = at(1); i !== at(1) + dir * 90 && i >= 0 && i < S.rim.length; i += dir) hp = Math.max(hp, S.rim[i]); if (hp > 0.3 * want) heap++;
+    // Game Design's ruling on the heap: half as high as the trench is deep where the body touched, and no side as steep as 45 degrees
+    let crest = 0, steepest = 0; for (let i = 1; i < S.rim.length; i++) if (S.rimHeap[i] || S.rimHeap[i - 1]) { crest = Math.max(crest, S.rim[i]); steepest = Math.max(steepest, Math.abs(S.rim[i] - S.rim[i - 1]) / R.cell); }
+    if (Math.abs(crest - want / 2) < 0.1 * want) half++; if (steepest < 1) gentle++;
     const L1 = [{ x: x0, b: tier, len }, { x: x0 + len * 0.4, b: 2 }, { x: x0 + len * 1.3, b: 3 }], L2 = [L1[2], L1[0], L1[1]];
     if (PG.hash(PG.build(P, L1, 0)) === PG.hash(PG.build(P, L2, 0))) order++;
     const live = PG.fresh(P, 0); PG.hit(live, L1[1].x, 2); PG.hitSkid(live, x0, tier, len); PG.hit(live, L1[2].x, 3); if (PG.hash(live) === PG.hash(PG.build(P, live.log, 0))) again++;
   }
+  ok(sized === tried, "a trench is not Combat's width where the body touched (" + sized + ' of ' + tried + ')');
+  ok(ended === tried, "a trench has not narrowed and shallowed to about Combat's size where it ends, before its thin furrow (" + ended + ' of ' + tried + ')');
+  ok(furrow === tried, 'the last few fighters of a trench are not a thin furrow (' + furrow + ' of ' + tried + ')');
+  ok(half === tried, 'the heap is not half as high as the trench is deep where the body touched (' + half + ' of ' + tried + ')');
+  ok(gentle === tried, 'a side of the heap is as steep as 45 degrees (' + (tried - gentle) + ' of ' + tried + ')');
   ok(one === tried, 'a thrown body is not kept as one record (' + one + ' of ' + tried + ')');
   ok(rose === 0, 'a trench raised the dug ground (' + rose + ' columns)');
   ok(depth >= tried - 2, "a trench just past its scoop is not near Game Design's depth (" + depth + ' of ' + tried + '; a hard bed may hold one or two shallow ones up)');
@@ -276,6 +291,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 {
   const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
   const S2 = PG.fresh(P, 0); PG.hitSkid(S2, 6600, 3, -30 * BH); const pl2 = PG.skidPlates(S2);
+  ok(pl.every((p) => p.steps === 2 || p.steps === 3), 'a torn plate has a clean top edge: it should be torn in two or three steps');
   ok(pl.length >= 4 && pl.length === pl2.length && pl.every((p) => p.dir === 1 && p.H > 0) && pl2.every((p) => p.dir === -1), 'the torn plates of a throw do not all rise the way the body went (' + pl.length + ' and ' + pl2.length + ' plates)');
   ok(pl.every((p, i) => i === 0 || (p.L < pl[i - 1].L && p.x > pl[i - 1].x)) && pl2.every((p, i) => i === 0 || (p.L < pl2[i - 1].L && p.x < pl2[i - 1].x)), 'the torn plates are not big near the touch and small near the stop');
   ok(PG.hash(S) === h0, 'working out the torn plates changed the ground');

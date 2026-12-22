@@ -861,12 +861,16 @@ var PG = (function () {
       { id: 'river', name: 'River and desert beds', base: '#ab4122', light: '#e3a45a', dark: '#62302c', accent: '#e3a45a', says: 'tall red cliffs with one pale band', beds: [[0.6, 90, 120], [0.4, 22, 34]], hard: 0.65, lean: 0.02, waves: [8, 1100, 2, 300], block: 1.3, pattern: 'none' }
     ],
     // the trench a thrown body leaves (Game Design's sizes on soil, full power, landing shallow): half width, depth, usual and longest length, in fighter heights, tiers 1 to 4
-    skids: [ { R: 1.55, D: 0.8, len: 11, most: 18 }, { R: 1.85, D: 1.2, len: 18, most: 28 }, { R: 2.3, D: 1.6, len: 30, most: 44 }, { R: 2.95, D: 2.2, len: 48, most: 67 } ],
+skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the longest a throw can run (Game Design, section 1.9)
+    // Combat's sizes for a full-power throw (the-throw, section 3), tiers 1 to 4, on rock and on soil: width and depth where the body touches, width and depth where the trench ends, how far it runs
+    throws: { rock: [[2.6, 0.8, 1.9, 0.5, 17], [3.6, 1.1, 2.3, 0.7, 26], [5.1, 1.6, 3.0, 0.9, 39], [7.1, 2.2, 4.0, 1.2, 59]],
+              soil: [[3.1, 0.8, 2.4, 0.5, 13], [3.8, 1.1, 2.8, 0.7, 21], [5.1, 1.6, 3.4, 0.9, 33], [7.1, 2.2, 4.1, 1.2, 52]] },
+    furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },      // the last 4 fighters on rock, 3 on soil, are only a thin furrow, because the body is rolling by then; the heap lies past that
     // it is made of the round cuts the toy already has, laid in a row: an open scoop twice as wide where the body touched, then cuts 0.6 of a radius apart that narrow to two thirds
-    // and shallow to 42 parts in a hundred, raised edges along the sides, and a heap half as high as the trench is deep where it stopped
+    // and shallow to 42 parts in a hundred, raised edges along the sides, and a heap half as high as the trench is deep where it touched
     // the heap where it stopped is wider than a crater's rim and comes in three folds: it starts inside the last cut (heapFrom), is tallest at its lip and runs out to heapTo radii
     // torn plates stand along the far edge, about every 4 fighters, all rising the way the body went, big near the touch and small near the stop (Art's picture). They are loose pieces, not ground
-    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.6, heapFrom: 0.55, heapTo: 3.2, folds: 3, plateEvery: 4, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
+    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.5, heapFrom: 0, heapTo: 3.2, folds: 3, foldDeep: 0.12, heapFade: 0.6, heapSteep: 0.9, plateEvery: 4, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
     scorchFrom: 3,      // tiers 3 and 4 scorch the middle of their craters
     fold: { dip: 0.05, amp: [26, 8], len: [3100, 900] }                          // how the beds tilt and bend along the strip
   };
@@ -1066,11 +1070,15 @@ var PG = (function () {
         for (i = k0; i <= k1; i++) {
           var u = Math.abs((i + 0.5) * c - br.x) / Rw, sh = rimShare(br, u); if (!sh) continue;
           own = u < 1 ? br.D * (wide ? P.K.deepen : 1) * (1 - Math.pow(u, 2 * P.K.steep)) : 0;
-          var v = Hr * sh * clamp(1 - (cc[i] - own) / RS.fade, 0, 1);
+          var v = Hr * sh * clamp(1 - (cc[i] - own) / (br.heap ? Math.max(RS.fade, RULES.skid.heapFade * Hr) : RS.fade), 0, 1);      // a heap gives way to the trench behind it over a longer stretch, so no side of it is as steep as 45 degrees
           if (v > S.rim[i]) { S.rim[i] = v; S.rimHeap[i] = br.heap ? 1 : 0; }
         }
       }
     }
+    // no side of a heap is as steep as 45 degrees (Game Design): where it would be, the heap is lower there. Only ever lower
+    var hs2 = RULES.skid.heapSteep * c;
+    for (i = 1; i < n; i++) if (S.rimHeap[i] && S.rim[i] > S.rim[i - 1] + hs2) S.rim[i] = S.rim[i - 1] + hs2;
+    for (i = n - 2; i >= 0; i--) if (S.rimHeap[i] && S.rim[i] > S.rim[i + 1] + hs2) S.rim[i] = S.rim[i + 1] + hs2;
     for (i = 0; i < n; i++) S.top[i] = S.h[i] + S.rim[i];
     if (P.riv) {      // the river: its water stands at its own level in its channel, and runs into any hole that a blow has opened into it. Frozen, it is ice and stays where it is
       var RL = P.riv.L, fl = new Uint8Array(n); if (!S.pond) S.pond = new Float64Array(n).fill(-1e9);
@@ -1088,7 +1096,7 @@ var PG = (function () {
     var RS = RULES.rimShape, SK = RULES.skid, r0 = b.heap ? SK.heapFrom : RS.from, r1 = b.heap ? SK.heapTo : RS.to, t;
     if (u <= r0 || u >= r1) return 0;
     if (u < 1) return smooth((u - r0) / (1 - r0));
-    t = (u - 1) / (r1 - 1); return (1 - t) * (1 - t) * (b.heap ? 0.78 + 0.22 * Math.cos(6.2832 * SK.folds * t) : 1);
+    t = (u - 1) / (r1 - 1); return (1 - t) * (1 - t) * (b.heap ? 1 - SK.foldDeep + SK.foldDeep * Math.cos(6.2832 * SK.folds * t) : 1);
   }
   function rimReach(b) { return b.heap ? RULES.skid.heapTo : RULES.rimShape.to; }
   // the ground for the picture: an upright face stays upright, and is not drawn as a slope between two columns
@@ -1132,16 +1140,23 @@ var PG = (function () {
   }
   // The ground of a place after a list of blows, made from nothing but the place and the list
   // A thrown body that lands shallow at x0 and skids len units along the strip (to the right if len is more than nothing). One record; the cuts it is made of are worked out again from it each time.
+  // the sizes of a full-power throw on this ground: soil, sand and other loose ground by the soil row, rock, streets and ice by the rock row
+  function throwOf(P, tier) {
+    var soft = (P.soil && !P.street) || !!P.K.repose, t = RULES.throws[soft ? 'soil' : 'rock'][tier - 1];
+    return { soft: soft, W0: t[0], D0: t[1], W1: t[2], D1: t[3], len: t[4], furrow: RULES.furrow[soft ? 'soil' : 'rock'] };
+  }
   function hitSkid(S, x0, tier, len) {
-    var P = S.P, K = P.K, G = RULES.skids[tier - 1], SK = RULES.skid, R = G.R * RULES.bh * K.size.R, D = G.D * RULES.bh * K.size.D, wide = P.soil && !P.plates, pw = 2 * K.steep, norm = 0, k, m, u;
+    var P = S.P, K = P.K, G = RULES.skids[tier - 1], SK = RULES.skid, TH = throwOf(P, tier), wide = P.soil && !P.plates, R = TH.W0 / 2 * RULES.bh / (wide ? K.widen * 0.97 : 1), D = TH.D0 * RULES.bh, pw = 2 * K.steep, norm = 0, k, m, u;
+    var narrowTo = TH.W1 / TH.W0, endTo = TH.D1 / TH.D0;
     len = clamp(len, -G.most * RULES.bh, G.most * RULES.bh); if (Math.abs(len) < 2 * R) len = (len < 0 ? -2 : 2) * R;
     for (m = -3; m <= 3; m++) { u = Math.abs(m) * SK.space / (wide ? K.widen : 1); if (u < 1) norm += (wide ? K.deepen : 1) * (1 - Math.pow(u, pw)); }
     function put(b) { var i; for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].x > b.x) break; S.sorted.splice(i, 0, b); }
     var n = Math.max(3, Math.ceil(Math.abs(len) / (SK.space * R)));
     put({ x: x0, b: tier, R: R * SK.scoopR, D: D * SK.scoopD / (wide ? K.deepen : 1), D0: D * SK.scoopD, rim: 0, part: 1 });
     for (k = 0; k <= n; k++) {
-      var a = k / n, f = a < SK.full ? 1 : 1 - (1 - SK.end) * (a - SK.full) / (1 - SK.full);
-      put({ x: x0 + len * a, b: tier, R: R * (1 - (1 - SK.narrow) * a), D: D * f / norm, D0: D * f, rim: k === n ? SK.heap * D : SK.side * D * f, part: 1, heap: k === n ? 1 : 0 });
+      var a = k / n, f = a < SK.full ? 1 : 1 - (1 - endTo) * (a - SK.full) / (1 - SK.full), thin = k < n && Math.abs(len) * (1 - a) < TH.furrow * RULES.bh && Math.abs(len) > 2.5 * TH.furrow * RULES.bh;
+      if (thin) f *= RULES.furrow.deep;
+      put({ x: x0 + len * a, b: tier, R: R * (1 - (1 - narrowTo) * a) * (thin ? RULES.furrow.wide : 1), D: D * f / norm, D0: D * f, rim: k === n ? SK.heap * D : SK.side * D * f, part: 1, heap: k === n ? 1 : 0 });
     }
     S.log.push({ x: x0, b: tier, len: len }); S.stale = true; settle(S); return S;
   }
@@ -1150,11 +1165,11 @@ var PG = (function () {
     var P = S.P, K = P.K, SK = RULES.skid, out = [], i, k, j;
     for (i = 0; i < S.log.length; i++) {
       var r = S.log[i]; if (!r.len) continue;
-      var G = RULES.skids[r.b - 1], R = G.R * RULES.bh * K.size.R, n = Math.max(2, Math.round(Math.abs(r.len) / (SK.plateEvery * RULES.bh))), dir = r.len < 0 ? -1 : 1;
+      var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, n = Math.max(2, Math.round(Math.abs(r.len) / (SK.plateEvery * RULES.bh))), dir = r.len < 0 ? -1 : 1;
       for (k = 0; k < n; k++) {
         var a = (k + 0.5) / n, x = r.x + r.len * a, size = 1 - (1 - SK.plateSmall) * a, L = SK.plateLong * R * size, gone = false;
         for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
-        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - SK.narrow) * a) * 1.05, L: L, H: SK.plateRise * L, dir: dir, a: a, id: hash3(P.seed, i, k) });
+        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: SK.plateRise * L, dir: dir, a: a, steps: 2 + hash3(P.seed, i, k + 40) % 2, id: hash3(P.seed, i, k) });
       }
     }
     return out;
@@ -1314,7 +1329,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       var v = 0, a, b, u, own, w, Rw; heapHere = false;
       for (a = 0; a < L.length; a++) { b = L[a]; if (!b.D) continue; Rw = b.R * (wide ? K.widen : 1); u = away(x, b) / Rw; var sh2 = rimShare(b, u); if (!sh2) continue;
         own = u < 1 ? b.D * (wide ? K.deepen : 1) * (1 - Math.pow(u, 2 * K.steep)) : 0;
-        w = (b.rim !== undefined ? b.rim : K.rim[b.b - 1] * RULES.bh) * sh2 * clamp(1 - (cc - own) / RS.fade, 0, 1); if (w > v) { v = w; heapHere = !!b.heap; } }
+        w = (b.rim !== undefined ? b.rim : K.rim[b.b - 1] * RULES.bh) * sh2 * clamp(1 - (cc - own) / (b.heap ? Math.max(RS.fade, RULES.skid.heapFade * b.rim) : RS.fade), 0, 1); if (w > v) { v = w; heapHere = !!b.heap; } }
       return v;
     }
     function wallTone(z, lit) {      // what the ground is made of at this height in this column: the same beds and layers as in the cut
@@ -1374,7 +1389,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1452,23 +1467,39 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       var K = P.K, tilt = PG.RULES.far.tilt, x0 = wx(pl.x - pl.dir * pl.L / 2), x1 = wx(pl.x + pl.dir * pl.L / 2), yb = wy(PG.surface0(P, pl.x) + pl.back * tilt), yt = yb - pl.H * ppu, th = Math.max(3, pl.H * ppu * 0.3);
       if (Math.max(x0, x1) < -20 || Math.min(x0, x1) > W + 20) return;
       var tones = K.rock ? [K.rock.light, K.rock.base, K.rock.dark] : K.strata[pl.id % 3], under = K.warm ? (P.frozen ? K.cold.frozen : '#5a4028') : tones[2], skin = K.warm ? (P.frozen ? K.cold.snow : K.warm.turf) : tones[0];
-      ctx.fillStyle = under; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt); ctx.lineTo(x1, yb); ctx.closePath(); ctx.fill();
-      [[0, skin], [0.34, tones[1]], [0.67, tones[2]]].forEach(function (bd, bi) { ctx.fillStyle = bd[1]; ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt + th * bd[0]); ctx.lineTo(x1, yt + th); ctx.closePath(); ctx.fill(); void bi; });
-      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yt); ctx.lineTo(x1, yb); ctx.closePath(); ctx.stroke();
+// the outline: from the tail up the rising edge, which is torn in two or three steps, to a chipped tip, and down the upright front
+      var st = pl.steps, k, tk, bite, lost = 0, dx = x1 - x0, hh = yb - yt, pts = [[x0, yb]];
+      for (k = 1; k <= st; k++) { tk = k / (st + 1) + 0.1 * (((pl.id >>> (k * 4)) % 100) / 100 - 0.5); bite = hh * (0.08 + 0.08 * ((pl.id >>> (k * 5 + 1)) % 100) / 100); pts.push([x0 + dx * tk, yb - hh * tk + lost]); lost += bite; pts.push([x0 + dx * tk, yb - hh * tk + lost]); }
+      pts.push([x0 + dx * 0.94, yb - hh * 0.94 + lost]); pts.push([x1, yb - hh * 0.94 + lost + hh * 0.05]); pts.push([x1, yb]);
+      ctx.beginPath(); pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+      ctx.save(); ctx.clip();
+      ctx.fillStyle = under; ctx.fillRect(Math.min(x0, x1), yt - 2, Math.abs(dx), hh + 4);
+      // bold bands along the rising edge, each the same thickness all the way: the plate is a slab of the ground's own layers tipped up
+      var bt = Math.max(3, hh * 0.13), bands = [skin, tones[2], tones[0], tones[1]], bi;
+      for (bi = 0; bi < 4; bi++) { ctx.fillStyle = bands[bi]; ctx.beginPath(); ctx.moveTo(x0, yb + bt * bi); ctx.lineTo(x1, yt + bt * bi); ctx.lineTo(x1, yt + bt * (bi + 1)); ctx.lineTo(x0, yb + bt * (bi + 1)); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+      // the outline is traced again: the bands above each began a path of their own
+      ctx.beginPath(); pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
+      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
     });
     if (!U.light) PG.rimSlabs(S).forEach(function (sl) {      // slabs standing round the rim, the furthest drawn first; all are behind the cut, so none is in front of the fighter
       var K = P.K, tilt = PG.RULES.far.tilt, gx = wx(sl.x), gy = wy(PG.surface0(P, sl.x) + sl.back * tilt), Ls = sl.L * ppu, tw = Math.max(4, Ls * (0.26 + 0.55 * sl.face)), tn = [K.rock.light, K.rock.base, K.rock.dark], bi;
       if (gx < -Ls || gx > W + Ls) return;
       ctx.save(); ctx.translate(gx, gy); ctx.rotate(sl.lean);
-      // a broken top edge, in two or three steps: the slab was torn off, not sawn
-      var st = sl.steps, k, ux, drop = 0, pts = [[-tw / 2, 0], [-tw / 2, -Ls * (0.8 + 0.2 * ((sl.id >>> 7) % 100) / 100)]];
-      for (k = 1; k <= st; k++) { ux = -tw / 2 + tw * k / (st + 1) + tw * 0.12 * (((sl.id >>> (k * 4)) % 100) / 100 - 0.5); drop = Ls * (0.8 + 0.2 * ((sl.id >>> (k * 5 + 2)) % 100) / 100); if (k === 1 + (sl.id & 1)) drop = Ls; pts.push([ux, pts[pts.length - 1][1]]); pts.push([ux, -drop]); }
-      pts.push([tw / 2, pts[pts.length - 1][1]]); pts.push([tw / 2, 0]);
+      // a broken top edge: it steps down from one high corner to the other, low one, in two or three steps, and never up again. Which corner is high differs from slab to slab
+      var st = sl.steps, k, hiLeft = (sl.id >>> 9) & 1, lowTo = 0.6 + 0.18 * ((sl.id >>> 7) % 100) / 100, hts = [], cuts = [], pts = [[-tw / 2, 0]];
+      for (k = 0; k <= st; k++) hts.push(Ls * (1 - (1 - lowTo) * (k + 0.35 * (k && k < st ? ((sl.id >>> (k * 5 + 2)) % 100) / 100 - 0.5 : 0)) / st));
+      for (k = 1; k <= st; k++) cuts.push(-tw / 2 + tw * (k + 0.3 * (((sl.id >>> (k * 4)) % 100) / 100 - 0.5)) / (st + 1));
+      if (!hiLeft) hts.reverse();
+      pts.push([-tw / 2, -hts[0]]); for (k = 1; k <= st; k++) { pts.push([cuts[k - 1], -hts[k - 1]]); pts.push([cuts[k - 1], -hts[k]]); } pts.push([tw / 2, -hts[st]]); pts.push([tw / 2, 0]);
       ctx.beginPath(); pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
       ctx.save(); ctx.clip();
-      if (sl.face > 0.55) { ctx.fillStyle = tn[1]; ctx.fillRect(-tw / 2, -Ls, tw, Ls); ctx.fillStyle = tn[2]; ctx.fillRect(sl.lean > 0 ? -tw / 2 : tw / 2 - tw * 0.22, -Ls, tw * 0.22, Ls); ctx.fillStyle = tn[0]; ctx.fillRect(-tw / 2, -Ls, tw * 0.3, Ls); }
-      else for (bi = 0; bi < 3; bi++) { ctx.fillStyle = tn[(bi + (sl.id & 1)) % 3]; ctx.fillRect(-tw / 2 + bi * tw / 3, -Ls, tw / 3 + 0.5, Ls); }
+      // the rock's own bands run across the slab, leaning as its beds did, so it looks torn from this ground and not placed on it
+      var nb = sl.face > 0.55 ? 5 : 3, bw = tw / nb, lean2 = (hiLeft ? 1 : -1) * 0.22 * Ls;
+      for (bi = -2; bi < nb + 2; bi++) { ctx.fillStyle = tn[((bi + (sl.id & 3)) % 3 + 3) % 3]; ctx.beginPath(); ctx.moveTo(-tw / 2 + bi * bw, 0); ctx.lineTo(-tw / 2 + (bi + 1) * bw + 0.5, 0); ctx.lineTo(-tw / 2 + (bi + 1) * bw + 0.5 + lean2, -Ls); ctx.lineTo(-tw / 2 + bi * bw + lean2, -Ls); ctx.closePath(); ctx.fill(); }
       ctx.restore();
+      // the outline is traced again: the bands above each began a path of their own
+      ctx.beginPath(); pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath();
       ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
       ctx.restore();
     });
@@ -1527,7 +1558,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     var ppu = ZOOMS[U.zoom], x0 = U.cx + (px0 - W / 2) / ppu, len = (px1 - px0) / ppu, tier = Math.max(1, U.blow); if (x0 < 30 || x0 > S.P.W - 30) return;
     PG.hitSkid(S, x0, tier, len); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
     var got = S.log[S.log.length - 1].len;
-    say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. Game Design\'s usual length at this tier is ' + PG.RULES.skids[tier - 1].len + '.');
+    say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. In the game, a full-power throw at this tier should slide up to about ' + PG.throwOf(S.P, tier).len + ' fighters on this ground.');
   }
   function strike(px) {
     var x = U.cx + (px - W / 2) / ZOOMS[U.zoom]; if (x < 30 || x > S.P.W - 30) return;
@@ -1651,7 +1682,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'A blow opens the joints of hard blocks still standing near it, out to about two radii. Those are the cracks, and they are where the rock will break next.',
     'On the far wall a floor is lit and a face is a little darker; thrown-up ground at a rim keeps its own colour so the beds under it run straight; small rubble lies at the foot of some rock and ice faces.',
     'What you stand on is the cut: the ground sliced along the line of the fight, drawn below your feet as before. Behind you is the far wall: the back half of every hole, worked out by the same rule row by row going away from you, with the eye a little above the feet. So ledges step back, the far wall shows the same beds as the cut, water lies level to the far side, and the far rim stands against the land behind. Nothing is drawn in front of the fighter.',
-    'A thrown body that lands shallow leaves a trench (Game Design\'s sizes): an open scoop twice as wide where it touched, a trench that narrows to two thirds and shallows as the body slows, raised edges along both sides, and a heap half as high as the trench is deep where it stopped. It is one record, made of the round cuts the toy already has laid in a row, so every rule above still holds. Torn plates stand along its far edge about every four fighters, all rising the way the body went, big near the touch and small near the stop; they are loose pieces, worked out from the record. The heap is wider than a crater\'s rim, comes in three folds, and has its own look so it does not match the rock: soil with turf on its crest where there is soil, and loose, darker and without stripes on bare rock. Loose pieces pushed along and scrape lines are not built.',
+    'A thrown body that lands shallow leaves a trench, at the game\'s planned sizes for a full-power throw: on rock ' + G.throws.rock.map(function (t) { return t[0] + ' by ' + t[1] + ' narrowing to ' + t[2] + ' by ' + t[3]; }).join(', ') + '; on soil ' + G.throws.soil.map(function (t) { return t[0] + ' by ' + t[1] + ' narrowing to ' + t[2] + ' by ' + t[3]; }).join(', ') + ' (width by depth in fighter heights, tiers 1 to 4). It has an open scoop twice as wide where it touched, the last ' + G.furrow.rock + ' fighters on rock and ' + G.furrow.soil + ' on soil are only a thin furrow, raised edges along both sides, and a heap half as high as the trench is deep where it touched. It is one record, made of the round cuts the toy already has laid in a row, so every rule above still holds. Torn plates stand along its far edge about every four fighters, all rising the way the body went, big near the touch and small near the stop; they are loose pieces, worked out from the record. The heap is wider than a crater\'s rim, comes in three folds, and has its own look so it does not match the rock: soil with turf on its crest where there is soil, and loose, darker and without stripes on bare rock. Loose pieces pushed along and scrape lines are not built.',
     'Kind of rock: Art\'s eight kinds, in Art\'s colours, each with the one thing that tells it apart said in this toy\'s terms: ' + G.rocks.map(function (r) { return r.name.toLowerCase() + ', ' + r.says; }).join('; ') + '. Only the rock changes: how thick its beds are, how many are hard, how they lean and bend, how long its blocks are, and a painted pattern. The rule that breaks it is the same one. The planet does not choose the rock yet. Round a hole in the folded range, slabs stand on edge along the rim and lean outward, because its beds were already bent upright; they are loose pieces, behind the fighter, and another blow over one clears it. Not built: old sea bed\'s beds that swell and pinch out, big boulders on old high ground, clinker on lava.',
     'Nothing is kept for a spot but its list of blows. Dropping to it again makes the ground from that list, so the damage is as you left it.',
     'The numbers for the beds, slabs and cracks are first guesses.'
