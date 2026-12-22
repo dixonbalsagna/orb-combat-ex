@@ -1,0 +1,376 @@
+diff --git a/data/biomes/trench.json b/data/biomes/trench.json
+index 168f466c..f7a7e0bb 100644
+--- a/data/biomes/trench.json
++++ b/data/biomes/trench.json
+@@ -113,5 +113,9 @@
+  },
+  "cutFromFloor": true,
+  "eraseFrom": 0.6,
+- "maxSide": 0.95
++ "maxSide": 0.95,
++ "split": {
++  "enabled": false,
++  "_note": "Combat, docs/combat/blows-on-ground.md section 4 (the EP's ruling of 2026-12-21). On, with the switch at the top on too: a slanted landing leaves a bowl where it touched, by the part of its force going into the ground, and a trench by the part going along it, instead of only one or the other either side of 70 degrees. A slam (70 degrees and up) and the body's own path are as they were"
++ }
+ }
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 95445960..7ea56398 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -829,6 +829,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 			b.spin = _spinFor(b, vt)
+ 			info["k"] = "bounce"
+ 			info["n"] = int(b.bounces)
++			info["en"] = e   # the share of its downward speed it keeps: the split's bowl is dug by the rest
+ 			info["keep"] = SimDetMath.hypot(vxn2, vyn2) / maxf(sp, 1.0e-9)
+ 			ev.append(info)
+ 			ev.append({"k": "left_ground", "cause": "bounce", "x": b.x, "y": g, "vx": b.vx, "vy": b.vy, "speed": SimDetMath.hypot(vxn2, vyn2), "slope": s})
+@@ -1186,6 +1187,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
+ 	elif K_FUR[1] > 0.0:
+ 		WorldCrater.carveSegment(S, xa, f.x, depth * K_FUR[1], pav, 0.0, f.z)
++	_scoopPassed(S, f, by, f.slideD - absf(b.dxStep), false)   # the split: his landing's bowl, just behind him
+ 	f.slideAcc += K_WPS * b.vLost
+ 	var idx: int = int(floor(f.slideD / WorldSlide.SAMPLE))
+ 	if idx > int(floor((f.slideD - absf(b.dxStep)) / WorldSlide.SAMPLE)):
+@@ -1198,6 +1200,61 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 			f.slideAcc = 0.0
+ 
+ 
++# ---- the split of a slanted landing (trench.json split; docs/combat/blows-on-ground.md section 4)
++
++## How far past the touch, in the bowl's radii, he is when it opens: clear of the lip zone (_nearRim), so the ground under and ahead of him never moves and his path is the same with the split or without.
++const SCOOP_PAST: float = 1.3
++
++
++## The force his first landing drove into the ground, whose bowl is still to come (0: none, or not a first skid). Read from his speed at the first touch and what the trench has of it, so the state keeps nothing new.
++static func _scoopLeft(S: SimState, f, by) -> float:
++	if not WorldTrench.splitOn() or f.slideFeet or f.jContacts != 1 or f.slideEvt == 0.0 or f.bounces > 0:
++		return 0.0
++	return maxf(0.0, WorldCrater.impactEnergy(f.jV0, by.tier, S) - f.slideE)
++
++
++static func _scoopRadius(S: SimState, f, energy: float, x: float) -> float:
++	var sh: PackedFloat64Array = WorldCraters.shapeAt(S, x)
++	var r: float = WorldCrater.R_BASE * sqrt(energy * (WorldCrater.SPECIAL_E_MULT if f.launchSpecial else 1.0)) * (sh[WorldCraters.S_R] if sh.size() > 0 else 1.0)
++	return minf(WorldCrater.R_MAX if (f.launchSpecial or S.powerOn) else WorldCrater.ORD_R_MAX, r)
++
++
++## The bowl of his first landing, once he is past it or at the end of the skid (ended: whatever the distance). was: how far he had slid before this tick.
++static func _scoopPassed(S: SimState, f, by, was: float, ended: bool) -> void:
++	var left: float = _scoopLeft(S, f, by)
++	if left <= 0.0:
++		return
++	var far: float = SCOOP_PAST * _scoopRadius(S, f, left, f.slideX0)
++	if (was < far and f.slideD >= far) or (ended and f.slideD < far):
++		_scoop(S, f, by, left, f.slideX0)
++
++
++## A slanted landing's bowl: a clean scoop, with no raised rim (Game Design, ground-that-breaks.md section 1.9), straight down. In the middle of a crater at least as big it digs none: its trench is its mark there (a repeat would
++## grow the whole old crater for a passing skid).
++static func _scoop(S: SimState, f, by, energy: float, x: float) -> void:
++	var r: float = _scoopRadius(S, f, energy, x)
++	if WorldCrater._globeLive(S):
++		var q: Array = WorldCrater._pointOf(S, x)
++		var j: int = WorldStore.recentImpact(S, q[0], q[1], q[2], 0.5) if not q.is_empty() else -1
++		if j >= 0 and WorldStore.radiusOf(S, j) >= r:
++			return
++	else:
++		for c in S.craters:
++			if absf(SimWrap.sdx(x, c.x)) < 0.5 * c.r and c.r >= r:
++				return
++	var sh: PackedFloat64Array = WorldCraters.shapeAt(S, x)
++	var bowl: PackedFloat64Array = sh.duplicate() if sh.size() > 0 else PackedFloat64Array([1.0, 1.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0])
++	bowl[WorldCraters.S_RIM] = 0.0
++	var n: int = S.out.fx.size()
++	var rc = WorldCrater.dig(S, x, energy, by, "impact", 0.0, 1.0, f.launchSpecial, f.z, bowl)
++	if sh.size() > 0:
++		WorldCraters.after(S, rc, sh, f.z)
++	else:
++		for i in range(n, S.out.fx.size()):
++			if String(S.out.fx[i].type) == "crater":
++				S.out.fx[i].surface = ""   # (craters.json off: no material's crater_shape cue)
++
++
+ ## Wear is paid through here: a journey takes at most K_WCAP of its single-impact budget (the first contact's speed times 0.018) in all.
+ static func _pay(S: SimState, f, by, amount: float) -> void:
+ 	if amount <= 0.0:
+@@ -1247,6 +1304,8 @@ static func _apply(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 	elif k == "stop":
+ 		pass
+ 	elif k == "left_ground":
++		if String(e.cause) != "bounce" and String(e.cause) != "glance":
++			_scoopPassed(S, f, by, f.slideD, true)   # the split: off a lip or a crest before he was past his bowl
+ 		var lg := SimFx.contactEvent(S, "left_ground", f, e.x, e.y, e.speed)
+ 		lg.cause = String(e.cause)
+ 		lg.spd = float(e.speed)
+@@ -1283,6 +1342,11 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 	var cArea: float = 0.22 + 0.12 * tier
+ 	var area: float = 0.0
+ 	var reached: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(f.slideE)   # what this contact's mark reaches: the trench's half width, or the bowl's radius below
++	if WorldTrench.splitOn() and not sea and not f.slideFeet and not e.get("glance", false):   # trench.json split: the force along the ground cuts the trench, the force into it the bowl
++		if k == "skid" or k == "tumble":
++			f.slideE = E * (1.0 - float(e.sin2))   # (its bowl opens once he is past it: _scoopPassed)
++		elif k == "bounce" and first:
++			_scoop(S, f, by, E * float(e.sin2) * (1.0 - float(e.en) * float(e.en)), f.x)   # he's on his way up: what the ground took of the downward force
+ 	if first:
+ 		area = sp * cArea * (K_AREA_SLAM if k == "slam" else K_AREA_TOUCH)
+ 	elif not f.hopped:   # after a hard slam's hop the slam has paid the whole budget; otherwise a later contact pays by the speed it removes
+@@ -1366,6 +1430,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+ 		f.skateTv = b.launchT
+ 		b.end = "stop"
+ 	var how: String = b.end
++	if how == "tumble" or how == "stop" or how == "wall":
++		_scoopPassed(S, f, by, f.slideD, true)   # the split: he stopped before he was past his bowl
+ 	var E: float = f.slideE
+ 	if how == "wall":
+ 		pass
+diff --git a/sim/world/tools/split_landing_check.gd b/sim/world/tools/split_landing_check.gd
+new file mode 100644
+index 00000000..2b51870f
+--- /dev/null
++++ b/sim/world/tools/split_landing_check.gd
+@@ -0,0 +1,144 @@
++extends "res://sim/world/tools/check_base.gd"
++## A slanted landing is part bowl, part trench by its angle (WorldTrench split, data/biomes/trench.json; docs/combat/blows-on-ground.md section 4). Ends on "SPLIT: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/split_landing_check.gd [-- --negative-control]
++## A body is thrown at flat dry ground at a set angle and tier and followed to its stop, with the split off and on. Off in the data. On: the first touch leaves a bowl by the force into the ground and a trench by the force
++## along it, shares of one whole at every angle; the bowl opens behind him, never under him, so he goes the same way to the same place, bit for bit; nowhere along the line does the ground rise 45 degrees over a step; a
++## second body skids across the marks and isn't stopped as by a wall; a slam leaves what it did; a bounce leaves the bowl of what the ground took; two runs give one ground. The negative control leaves the split off in the "on"
++## rows: they must fail.
++
++var bad: int = 0
++var control: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++## One throw: the body starts just over the ground at x, going down at deg to it, at the speed of this force's root. Returns {ends: [x, y] each tick, how, bowls: [[x, r, energy, his distance past it]], slideE, first, steep}.
++func _throw(split: bool, deg: float, tier: float, again: bool = false) -> Dictionary:
++	WorldTrench.setSplit(split)
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	S.powerOn = true
++	var by = S.fighters[0]
++	var f = S.fighters[1]
++	by.tier = tier
++	by.power = 50.0
++	var x: float = _flat(S)
++	var before: PackedFloat64Array = _line(S, x)
++	var r: Dictionary = _go(S, f, by, x, deg, SimPower.speed(by, 1.0) * 0.8)
++	var after: PackedFloat64Array = _line(S, x)
++	r["steep"] = 0.0
++	for i in range(1, after.size()):   # what the marks add to a step, on ground that was flat to a tenth
++		r.steep = maxf(r.steep, absf((after[i] - after[i - 1]) - (before[i] - before[i - 1])) / SimConst.COL)
++	r["hash"] = str(SimHash.stateHash(S))
++	if again:
++		r["second"] = _go(S, f, by, SimWrap.wrap(x - 300.0), 12.0, SimPower.speed(by, 1.0) * 0.8).how
++	SimCore.dispose(S)
++	return r
++
++
++func _go(S: SimState, f, by, x: float, deg: float, speed: float) -> Dictionary:
++	var a: float = deg_to_rad(deg)
++	f.launchBy = by
++	f.launchT = 1.0
++	f.launchTier = by.tier
++	f.launchSpecial = false
++	f.slideFeet = false
++	f.state = "launched"
++	f.x = x
++	f.y = WorldTerrain.groundY(S, x) + 2.0
++	f.vx = speed * cos(a)
++	f.vy = -speed * sin(a)
++	f.slide = 0.0
++	f.tumbleT = -1
++	f.bounces = 0.0
++	f.jContacts = 0
++	f.jT = 0
++	f.jLips = 0
++	f.hopped = false
++	f.stateT = 0.0
++	var r := {"ends": [], "how": "", "bowls": [], "slideE": 0.0, "sin2": 0.0, "speed": 0.0, "kind": ""}
++	for _t in range(900):
++		var n: int = S.craters.size()
++		S.out.fx.clear()
++		WorldContact.stepFighter(S, f, SimConst.DT)
++		S.tick += 1
++		for e in S.out.fx:
++			if r.kind == "" and (String(e.type) == "land" or String(e.type) == "bounce"):
++				r.kind = "bounce" if String(e.type) == "bounce" else String(e.kind)
++				r.sin2 = float(e.sina) * float(e.sina)
++				r.speed = f.jV0
++				r.slideE = f.slideE
++		for k in range(n, S.craters.size()):
++			var c = S.craters[k]
++			r.bowls.append([c.x, c.r, c.energy, absf(SimWrap.sdx(c.x, f.x)), c.depth])
++		r.ends.append([f.x, f.vx, f.slide])
++		if f.state != "launched":
++			break
++	r.how = f.state
++	return r
++
++
++## Flat dry ground, 5,000 units of it, with nothing standing on it.
++func _flat(S: SimState) -> float:
++	var best: float = S.fighters[0].x
++	var least: float = 1.0e9
++	for i in range(160):
++		var x: float = SimWrap.wrap(float(i) * 640.0)
++		if not WorldStructures.along(S, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 5000.0), 10.0).is_empty():
++			continue
++		var worst: float = 0.0
++		var g: float = WorldTerrain.groundY(S, x)
++		for k in range(-6, 40):
++			var xk: float = SimWrap.wrap(x + 128.0 * float(k))
++			if WorldTerrain.seaAt(S, xk):
++				worst = 1.0e9
++				break
++			var gk: float = WorldTerrain.groundY(S, xk)
++			worst = maxf(worst, absf(gk - g))
++			g = gk
++		if worst < least:
++			least = worst
++			best = x
++	return best
++
++
++func _line(S: SimState, x: float) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for k in range(-60, 240):
++		out.append(WorldTerrain.groundY(S, SimWrap.wrap(x + SimConst.COL * float(k))))
++	return out
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	ok(WorldTrench.dataErrors().is_empty() and not WorldTrench.splitOn() and WorldTrench.data().split.enabled == false, "the split is off in the data")
++	WorldTrench.setOn(true)
++	for tier in [1.0, 2.0, 3.0, 4.0]:
++		for deg in [15.0, 30.0, 45.0, 60.0]:
++			var was: Dictionary = _throw(false, deg, tier)
++			var now: Dictionary = _throw(not control, deg, tier, true)
++			var say: String = "tier %d, %d degrees (%s): " % [int(tier), int(deg), now.kind]
++			var whole: float = (now.speed / WorldCrater.IMPACT_SPEED_REF) * (now.speed / WorldCrater.IMPACT_SPEED_REF)
++			var into: float = whole * now.sin2
++			if now.kind == "bounce":
++				into *= 1.0 - 0.45 * 0.45
++			var deep: float = WorldCrater.R_BASE * sqrt(into) * WorldCrater.DEPTH_RATIO
++			if deep > 1.5 * WorldCrater.MIN_DEPTH:
++				ok(now.bowls.size() > 0 and absf(now.bowls[0][2] - into) <= 0.05 * into, say + "a bowl of force %.2f, of %.2f into the ground (%d dug)" % [now.bowls[0][2] if now.bowls.size() > 0 else 0.0, into, now.bowls.size()])
++			if now.kind == "skid":
++				ok(absf(now.slideE - whole * (1.0 - now.sin2)) <= 0.01 * whole, say + "a trench of force %.2f, the rest of %.2f" % [now.slideE, whole])
++				ok(now.ends == was.ends, say + "he goes the same way to the same place (%d ticks, %d without)" % [now.ends.size(), was.ends.size()])
++			ok(now.steep < 1.0, say + "the steepest step of the marks rises %.2f" % now.steep)
++			ok(now.second != "", say + "a second body crosses them (%s)" % now.second)
++	var s0: Dictionary = _throw(false, 80.0, 3.0)
++	var s1: Dictionary = _throw(not control, 80.0, 3.0)
++	ok(s0.kind == "slam" and s0.bowls == s1.bowls and s0.ends == s1.ends, "a slam at 80 degrees leaves what it did, split or not (%s)" % s0.kind)
++	ok(_throw(not control, 40.0, 3.0).hash == _throw(not control, 40.0, 3.0).hash, "two runs, one ground")
++	WorldTrench.setSplit(false)
++	WorldTrench.setOn(false)
++	print("SPLIT: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/sim/world/trench.gd b/sim/world/trench.gd
+index 8f7a6dd5..c9e23aac 100644
+--- a/sim/world/trench.gd
++++ b/sim/world/trench.gd
+@@ -16,6 +16,7 @@ static var _errors: Array = []
+ static var _on: bool = false
+ static var _floorCut: bool = false
+ static var _eraseFrom: float = 0.6
++static var _split: bool = false
+ 
+ 
+ static func data() -> Dictionary:
+@@ -36,6 +37,20 @@ static func on() -> bool:
+ 	return _on
+ 
+ 
++## Whether a slanted landing is part bowl, part trench by its angle (trench.json split; only with the trench on).
++static func splitOn() -> bool:
++	if not _loaded:
++		_load()
++	return _on and _split
++
++
++## A tool's switch for the split (a check turns it on and puts it back).
++static func setSplit(on_: bool) -> void:
++	if not _loaded:
++		_load()
++	_split = on_
++
++
+ ## Whether a groove inside dug ground cuts down from its floor (WorldStore.combine).
+ static func cutsFromFloor() -> bool:
+ 	if not _loaded:
+@@ -77,6 +92,7 @@ static func _load() -> void:
+ 			return
+ 	_d = j
+ 	_eraseFrom = clampf(float(j.eraseFrom), 0.0, 0.95)
++	_split = j.get("split", {}).get("enabled", false) == true
+ 	setOn(j.get("enabled", false) == true)
+ 
+ 
+diff --git a/tools/schemas/biomes-trench.schema.json b/tools/schemas/biomes-trench.schema.json
+index 8648eddd..2bde014e 100644
+--- a/tools/schemas/biomes-trench.schema.json
++++ b/tools/schemas/biomes-trench.schema.json
+@@ -15,7 +15,8 @@
+   "heap",
+   "cutFromFloor",
+   "eraseFrom",
+-  "maxSide"
++  "maxSide",
++  "split"
+  ],
+  "properties": {
+   "schema": {
+@@ -28,6 +29,22 @@
+    "type": "boolean",
+    "description": "false: trenches are as they were."
+   },
++  "split": {
++   "type": "object",
++   "additionalProperties": false,
++   "required": [
++    "enabled"
++   ],
++   "properties": {
++    "enabled": {
++     "type": "boolean",
++     "description": "true, with the trench on: a slanted landing is part bowl, part trench, by its angle."
++    }
++   },
++   "patternProperties": {
++    "^_": true
++   }
++  },
+   "body": {
+    "type": "object",
+    "additionalProperties": false,
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 966acb3d..c314e1c2 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "trench_check", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "trench_check", "split_landing_check", "brunt_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check",
+     "power_world_check",
+     "memory_model_check",
+@@ -89,6 +89,7 @@
+     "control_check": 4,
+     "craters_check": 20,
+     "trench_check": 40,
++    "split_landing_check": 40,
+     "deepencheck": 3,
+     "demostart_check": 8,
+     "density_check": 21,

@@ -71,25 +71,27 @@ So the flicker of bodies and targets has gone down a lot. **The attacks went up,
 
 ## 5. What the runs say
 
-*From trial runs of the same numbers on that day's main, with Orb's settings, on medium, three matches a column. The finished switch has passed its own checks, and these runs are being repeated on it (`pending/game-speed/README.md`).*
+*Run on the finished switch, with Orb's settings, on medium, three matches a column. An earlier trial of the same numbers gave nearly the same results.*
 
 **The players' own recorded hands.** They press what they pressed that night, so they show how much comes at you, not how much better you'd do.
 
 | A minute, one player / the other | Today | Slower |
 | :--- | ---: | ---: |
 | **Attacks started at them** | 63 / 72 | **42 / 47** |
-| Attacks that landed on them | 27 / 38 | 14 / 18 |
-| Attacks that broke off before landing, often because the enemy was hit first | 27% / 21% | 38% / 29% |
-| Their own blows landing | | About the same |
-| Health lost | | About the same, because each hit costs double |
+| Attacks that landed on them | 27 / 38 | 14 / 19 |
+| Attacks that broke off before landing, often because the enemy was hit first | 27% / 21% | 41% / 32% |
+| Their own blows landing, a second | 1.2 / 1.5 | 1.3 / 1.6 |
+| Health left when the run ends | 1,485 / 1,390 | 1,478 / 1,421 |
 
 **A stand-in that answers every attack 0.3 seconds after it shows.** This is where a longer warning counts.
 
 | One player's seat / the other's | Today | Slower |
 | :--- | ---: | ---: |
 | **Attacks that still land** | 29% / 36% | **7% / 9%** |
-| **Attacks dodged, blocked or guarded** | 25% / 25% | **51% / 55%** |
-| Blows taken, a minute | 16 / 27 | 4 / 5 |
+| **Attacks dodged, blocked or guarded** | 25% / 25% | **52% / 57%** |
+| Blows taken, a minute | 16 / 27 | 3 / 5 |
+
+Health comes out about even in the first table because each slower hit costs double.
 
 0.3 seconds is quick for a person in a crowd. Today even that isn't enough for about a third of the attacks.
 
@@ -103,7 +105,7 @@ So the flicker of bodies and targets has gone down a lot. **The attacks went up,
 
 - **Recorded hands can't react.** They press what they pressed that night. So a longer warning only shows its worth in the "answers every attack" rows, and that player is better than anyone real.
 - **One evening, one planet size, two people.**
-- **Quiet moments barely change.** The share of the match with nobody attacking you goes from 16% to 19% for one player and from 6% to 9% for the other. Attacks come slower, but someone is still nearly always coming. If Orb wants real pauses, that's the waves' timing, not this switch.
+- **Quiet moments barely change.** The share of the match with nobody attacking you goes from 16% to 19% for one player and from 6% to 10% for the other. Attacks come slower, but someone is still nearly always coming. If Orb wants real pauses, that's the waves' timing, not this switch.
 
 ## 8. What it doesn't touch
 

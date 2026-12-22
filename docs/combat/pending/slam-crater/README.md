@@ -41,7 +41,7 @@ Three patches, one an owner, cut from bf73a7b67. They touch different files, so 
 
 ## Gates
 
-**Not run in the game yet.** Queued: `load_split`, then `juggle_check` and its negative control. Data check: 372 files, 0 errors, self-test 10,819 of 10,819.
+`load_split` passes. **`juggle_check`, which has the new rows, hasn't run yet;** it and its negative control are queued. Data check: 372 files, 0 errors, self-test 10,819 of 10,819.
 
 Still owed after those: the golden run (off must be the same match to the bit), `horde_check` and Rendering's 15 checks.
 

@@ -69,7 +69,7 @@ index 4ff205e3..941bc62b 100644
  
 diff --git a/sim/director/tools/beam_line_check.gd b/sim/director/tools/beam_line_check.gd
 new file mode 100644
-index 00000000..e1b623bd
+index 00000000..044d91c8
 --- /dev/null
 +++ b/sim/director/tools/beam_line_check.gd
 @@ -0,0 +1,103 @@
@@ -79,7 +79,7 @@ index 00000000..e1b623bd
 +##   - the switch is off in the data; off, a beam 45 degrees down digs a round crater, as before
 +##   - on, no beam digs one; the ground it crossed is cut without a gap, nowhere shallower than 0.85 of its depth; the cut is no wider than
 +##     1.6 times the beam; it gets deeper with tier; a beam straight down leaves one spot of its own width
-+##   - the same beam sampled again writes no second cut; two runs give the same ground
++##   - a place sampled twice running, as a slow beam does, is cut once; two runs give the same ground
 +##   godot --headless --path . --script res://sim/director/tools/beam_line_check.gd [-- --negative-control]
 +## --negative-control samples three steps apart, so the line has gaps, and the check has to see them. Ends on the verdict line.
 +
@@ -122,7 +122,7 @@ index 00000000..e1b623bd
 +	var a: Dictionary = _beam(20.0, 3.0, 4)
 +	var b: Dictionary = _beam(20.0, 3.0, 4)
 +	ok(a.hash == b.hash, "two runs, one ground")
-+	ok(int(_beam(20.0, 3.0, 4, true).cuts) == int(a.cuts), "the same beam over the same ground cuts nothing twice (%d)" % int(a.cuts))
++	ok(int(_beam(20.0, 3.0, 4, true).cuts) == int(a.cuts), "each place sampled twice running is cut once (%d cuts)" % int(a.cuts))
 +	c.enabled = was
 +
 +
@@ -148,11 +148,11 @@ index 00000000..e1b623bd
 +	b.stage = st
 +	var n0: int = int(S.storeN)
 +	var c0: int = S.craters.size()
-+	for _again in range(2 if twice else 1):
-+		var s: float = 0.0
-+		while s <= 3000.0:
++	var s: float = 0.0
++	while s <= 3000.0:
++		for _again in range(2 if twice else 1):
 +			DirBeam.sampleBeam(S, b, s)
-+			s += 36.0 * SimConst.WS * float(skip)
++		s += 36.0 * SimConst.WS * float(skip)
 +	var z: Array = DirBeam.lineSize(S, b) if DirBeam.lineOn() else [0.0, 0.0, 0.0]
 +	var vr: Array = DirData.sigByName(b.variant).get("scorch", [1.0, 1.0])
 +	var want: Array = WorldGlobe.settleGroove(z[1] * float(vr[0]), z[0] * float(vr[1])) if S.planetGen >= 3 else [z[1] * float(vr[0]), z[0] * float(vr[1])]
@@ -176,3 +176,38 @@ index 00000000..e1b623bd
 +		if WorldStructures.along(S, SimWrap.wrap(x - 600.0), SimWrap.wrap(x + 3600.0), 10.0).is_empty():
 +			return x
 +	return S.fighters[0].x
+diff --git a/sim/director/tools/beam_line_check.gd.uid b/sim/director/tools/beam_line_check.gd.uid
+new file mode 100644
+index 00000000..b9906bf6
+--- /dev/null
++++ b/sim/director/tools/beam_line_check.gd.uid
+@@ -0,0 +1 @@
++uid://dbfrbmdv4cdc6
+diff --git a/sim/director/tools/own_ending_check.gd.uid b/sim/director/tools/own_ending_check.gd.uid
+new file mode 100644
+index 00000000..3ff89ab2
+--- /dev/null
++++ b/sim/director/tools/own_ending_check.gd.uid
+@@ -0,0 +1 @@
++uid://m7q438pkslj0
+diff --git a/sim/director/tools/walls_check.gd.uid b/sim/director/tools/walls_check.gd.uid
+new file mode 100644
+index 00000000..bbddb20a
+--- /dev/null
++++ b/sim/director/tools/walls_check.gd.uid
+@@ -0,0 +1 @@
++uid://bmt3cyf5rra8w
+diff --git a/sim/director/tools/witness_rows_check.gd.uid b/sim/director/tools/witness_rows_check.gd.uid
+new file mode 100644
+index 00000000..ef0655ac
+--- /dev/null
++++ b/sim/director/tools/witness_rows_check.gd.uid
+@@ -0,0 +1 @@
++uid://cd6buluw64bvd
+diff --git a/sim/director/walls.gd.uid b/sim/director/walls.gd.uid
+new file mode 100644
+index 00000000..12f6ef44
+--- /dev/null
++++ b/sim/director/walls.gd.uid
+@@ -0,0 +1 @@
++uid://ktt7ir576bbn
