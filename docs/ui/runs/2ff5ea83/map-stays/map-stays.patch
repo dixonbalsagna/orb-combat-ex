@@ -1,0 +1,238 @@
+diff --git a/docs/ui/planet-map.md b/docs/ui/planet-map.md
+index 2fa29727..05188eca 100644
+--- a/docs/ui/planet-map.md
++++ b/docs/ui/planet-map.md
+@@ -52,7 +52,7 @@ The disc is a share of the screen's height, and never more than **2.7% of the sc
+ 
+ **Why top left, and not the bottom centre of the October paper.** It was built at bottom centre first. Medium and Large rise into the fighters' space there, and in a computer match a fighter was behind them in 266 of 289 samples, so the size setting did nothing. At the top left, outside the fighters' space, a fighter was behind it in 0 of 289.
+ 
+-**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. **On Auto the control list never loses a line for it** (Accessibility's read, `docs/accessibility/planet-map-read.md`): the globe is drawn Medium; where Medium would leave the list fewer rows than with no map it is drawn Small, and where even Small would, it is left out. At Larger text on 720p Auto draws as Small; in a 1024x576 window at Large or Larger text it is left out. With Control hints Off, Auto is always Medium. **A picked Small, Medium or Large is drawn as picked** (EP, 2026-12-11: a size that did nothing would not be a setting, and a picked Medium must differ from Auto), so a picked size can cost the list rows: Large one to three from 720p up (at 1280x720: four rows for five at Normal, one for four at Larger), Medium up to two at Larger text on 720p, and in a 1024x576 window any picked size can leave it none at bigger text. In a window under 600 high at bigger text, a disc that would push the button row under it onto the speech panel is trimmed a little instead. Nothing on the right side or in the middle moves.
++**What moves for it.** The left column's wound cards, prompts and control list start below the globe. The speaker's face on that side stays inside the speech panel instead of standing above it. **On Auto the map is never left out** (EP, 2026-12-22; it blinked through a match's opening when it was): the globe is drawn Medium; where Medium would leave the control list fewer rows than with no map it is drawn Small, and where even Small would, **the list gives way**, not the map. Once it has stepped down to Small at a picture size it stays Small there, so nothing flips back and forth. With Control hints Off, Auto is always Medium. **A picked Small, Medium or Large is drawn as picked** (EP, 2026-12-11: a size that did nothing would not be a setting, and a picked Medium must differ from Auto), so a picked size can cost the list rows: Large one to three from 720p up (at 1280x720: four rows for five at Normal, one for four at Larger), Medium up to two at Larger text on 720p, and in a 1024x576 window any picked size can leave it none at bigger text. In a window under 600 high at bigger text, a disc that would push the button row under it onto the speech panel is trimmed a little instead. Nothing on the right side or in the middle moves.
+ 
+ **If a player's fighter gets behind it, the globe stays and is cut away where they are** (2026-12-21, after Orb saw it vanish): an oval the size of their body box, hard-edged, moving with them, so they pass in front of it. Nothing is drawn over a fighter and nothing blinks. It still keeps its line while cut. It steps out only for an intro or a letterbox. Enemies are not cut for. A fighter larger than the globe covers it whole. The globe goes by where the fighter is on the screen, not by the anchor's "visible", which is false in one view for player two (and for player one past the unshown divider): until 2026-12-21 the globe was drawn over them there. A distance chip that would sit on it goes just under it. A touch screen keeps the old small ring-map slot (phone work is parked).
+ 
+diff --git a/localization/pseudo/ui/data/options.json b/localization/pseudo/ui/data/options.json
+index ecf480ae..76f16d73 100644
+--- a/localization/pseudo/ui/data/options.json
++++ b/localization/pseudo/ui/data/options.json
+@@ -26,7 +26,7 @@
+       "default": "auto",
+       "group": "display",
+       "label": "[Pĺááñééţ máp]",
+-      "help": "[ÅÅ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ţĥááţ ďŕááŵš ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. Pĺááýýééŕ ööñéé ííš ţĥéé ďööţ, pĺááýýééŕ ţŵöö ţĥéé ďííáámööñď. ÅÅüüţöö ííš Mééďííüüm, ďŕááŵñ šmááĺĺééŕ ööŕ ĥííďďééñ ŵĥééñ ýýööüüŕ çööñţŕööĺ ĺííšţ ñééééďš ţĥéé ŕööööm. ~~~~~~~~~~~~]",
++      "help": "[ÅÅ ĝĺööbéé ááţ ţĥéé ţööp ĺééfţ ţĥááţ ďŕááŵš ŵĥééŕéé ýýööüü ĥáávéé fĺööŵñ. Pĺááýýééŕ ööñéé ííš ţĥéé ďööţ, pĺááýýééŕ ţŵöö ţĥéé ďííáámööñď. ÅÅüüţöö ííš Mééďííüüm, ďŕááŵñ šmááĺĺééŕ ŵĥééñ ýýööüüŕ çööñţŕööĺ ĺííšţ ñééééďš ţĥéé ŕööööm. ~~~~~~~~~~~]",
+       "choices": [
+         "off",
+         "auto",
+diff --git a/ui/core/ui_layout.gd b/ui/core/ui_layout.gd
+index f24c53bc..ba20b424 100644
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -42,7 +42,9 @@ var cards_none := false                      # touch landscape on a very short s
+ var ring := Rect2()                          # the planet ring map (landscape), centred above the strip
+ var map_size := ""                           # the planet map's choice: "auto" or a key of UiPlanetMap.SIZES, "" when it is not shown. The HUD sets it before compute
+ var map_keeps_rows := true                  # the control list is on: the globe on Auto never costs it a row (set by the HUD)
+-var map_drawn := ""                          # the size the layout gave the globe: the picked one; on Auto, medium, small or "" (left out)
++var map_drawn := ""                          # the size the layout gave the globe: the picked one; on Auto, medium or small, never left out
++var _map_held: Array = []                    # the picture the Auto size was chosen for: its size, insets, density and text size
++var _map_small := false                      # on Auto, stepped down to Small at that picture: it stays Small, so it never flips back and forth
+ var map_trim := 0.0                          # px taken off the disc so the button row under it stays off the speech lane (only in a window under 600 high)
+ var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
+ var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
+@@ -119,8 +121,9 @@ static func bark_height(scale: float) -> float:
+ const MAP_AUTO := "auto"   # the Planet map option's default: Medium, and the one choice the layout may change
+ 
+ 
+-## Lay the screen out. On Auto the planet map never costs the control list under it a row: it is drawn Medium, steps down to Small, and where even Small
+-## would, is left out. A picked Small, Medium or Large is drawn as picked (docs/ui/planet-map.md; Accessibility's read and the EP's ruling, 2026-12-11).
++## Lay the screen out. On Auto the planet map is never left out: it is drawn Medium and steps down to Small to give the control list under it its rows;
++## where even Small does not leave them, the list is the one that gives way. A picked Small, Medium or Large is drawn as picked (docs/ui/planet-map.md;
++## the EP's ruling, 2026-12-22: left out on Auto, it blinked through a match's opening).
+ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4.ZERO, p_swapped: bool = false) -> void:
+ 	map_drawn = "medium" if map_size == MAP_AUTO else map_size
+ 	map_trim = 0.0
+@@ -131,18 +134,21 @@ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4
+ 			map_trim = ceilf(prompts[left].end.y - bark[left].position.y) + 1.0
+ 			_solve(p_vp, p_silhouette, insets, p_swapped)
+ 		return
++	var held: Array = [p_vp, insets, dp, UiText.size_mult]
++	if held != _map_held:
++		_map_held = held
++		_map_small = false
+ 	map_drawn = ""
+ 	_solve(p_vp, p_silhouette, insets, p_swapped)
+ 	var want: int = UiHints.row_room(hints[left].size.y, s)
+ 	if guide_rows > 0:
+ 		want = mini(want, guide_rows)   # a full guide that has fewer rows than the column has room for: the globe may take the rest
+-	for key in ["medium", "small"]:
++	for key in (["small"] if _map_small else ["medium", "small"]):
+ 		map_drawn = key
+ 		_solve(p_vp, p_silhouette, insets, p_swapped)
+ 		if UiHints.row_room(hints[left].size.y, s) >= want:
+-			return
+-	map_drawn = ""
+-	_solve(p_vp, p_silhouette, insets, p_swapped)
++			break
++	_map_small = map_drawn == "small"
+ 
+ 
+ func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool) -> void:
+diff --git a/ui/data/options.json b/ui/data/options.json
+index 7f9d9bc7..9d2c7092 100644
+--- a/ui/data/options.json
++++ b/ui/data/options.json
+@@ -5,7 +5,7 @@
+     "info_flashes": { "default": true, "group": "display", "label": "Info flashes", "help": "Small flashes over a fighter's head that show what the fighter senses: danger, spotted you, searching. Turning this off hides only these." },
+     "silhouette": { "default": false, "group": "display", "label": "Body figure", "help": "A small body figure beside each nameplate that shows wear, always on. On in training and by the accessibility default.", "accessibility": true },
+     "crown_always": { "default": false, "group": "accessibility", "label": "Always show damage rings", "help": "The rings that show each fighter's damage stay up all the time instead of fading. Flashes over the head still show; the rings dim under one.", "accessibility": true },
+-    "planet_map": { "default": "auto", "group": "display", "label": "Planet map", "help": "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller or hidden when your control list needs the room.", "choices": ["off", "auto", "small", "medium", "large"] },
++    "planet_map": { "default": "auto", "group": "display", "label": "Planet map", "help": "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller when your control list needs the room.", "choices": ["off", "auto", "small", "medium", "large"] },
+     "world_turning": { "default": "auto", "group": "display", "label": "World turning", "help": "When the fight turns to face somewhere new, the world can swing round behind the fighters. Cut jumps to the new view on the blow instead. Auto follows Reduced motion.", "accessibility": true, "choices": ["auto", "full", "cut"] },
+     "alert_preset": { "default": "standard", "group": "controls", "label": "Beam alert set", "help": "Start from a set, then change anything. Calm shows one quiet caption and the gentlest sound and buzz, Standard is the usual, Full tells you everything. Changing a row below makes it Custom.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+     "alert_preset_p2": { "default": "standard", "group": "controls", "label": "Beam alert set, player 2", "help": "The same for player two when two people play. Player one's is the one above. A change takes effect at the start of the next match.", "accessibility": true, "choices": ["calm", "standard", "full", "custom"] },
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index e56cf202..7fbb9c8c 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -509,7 +509,7 @@ func _planet_map_rules() -> void:
+ 					l.map_size = key
+ 					l.compute(sz)
+ 					most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
+-					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "auto" or l.map.size.x >= prev)   # Auto may step down or out
++					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "auto" or l.map.size.x >= prev)   # Auto may step down, never out
+ 					prev = prev if key == "auto" else l.map.size.x
+ 					var ok: bool = l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
+ 					if l.map_drawn == "":
+@@ -536,6 +536,7 @@ func _planet_map_rules() -> void:
+ 	off_lay.compute(Vector2(1280, 720))
+ 	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
+ 	await _planet_map_list_rules()
++	await _planet_map_opening_rules()
+ 	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
+ 	var hud := UiHud.new()
+ 	hud.size = Vector2(1280, 720)
+@@ -634,7 +635,7 @@ func _planet_map_rules() -> void:
+ 				said.append(str(r["help"]))
+ 	UiData.set_feature("planet_map", null)
+ 	UiData.set_feature("planet_map_over", null)
+-	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller or hidden when your control list needs the room."
++	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller when your control list needs the room."
+ 	_ok(said == [one, one + " Off also hides the map after a match."], "planet map: the row's help says who is the dot and the diamond, and what Off does after a match only where that map ships (%s)" % str(said))
+ 	await _planet_map_sim_rules()
+ 	UiData.set_feature("planet_map", map_was)
+@@ -651,6 +652,7 @@ func _planet_map_list_rules() -> void:
+ 	var was_min: bool = UiData.feature("minimal_hud")
+ 	var bad: String = ""
+ 	var left_out: PackedStringArray = []
++	var room_left := true
+ 	var stepped := 0
+ 	var picked: String = ""
+ 	for mult in [1.0, 1.25, 1.5]:
+@@ -670,15 +672,18 @@ func _planet_map_list_rules() -> void:
+ 						if l.map_drawn != key and picked == "":
+ 							picked = "%s %.2f %s drawn as '%s'" % [str(sz), mult, key, l.map_drawn]
+ 						continue
+-					if rows < base and bad == "":
+-						bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
++					if rows < base:
++						# The list may give a row only where the smallest map still does not leave them: the map is never the one to go.
++						room_left = room_left and l.map_drawn == "small"
++						if bad == "":
++							bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
+ 					if l.map_drawn != "medium":
+ 						stepped += 1
+-						if l.map_drawn == "" and not swapped:
+-							left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
++					if l.map_drawn == "" or l.map.size.x <= 0.0:
++						left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
+ 	UiText.size_mult = 1.0
+ 	UiData.set_feature("minimal_hud", was_min)
+-	_ok(bad == "" and stepped > 0, "planet map: on Auto the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
++	_ok(room_left and stepped > 0, "planet map: on Auto the map steps down to Small before the control list gives a row (where the list gives way: %s)" % bad)
+ 	_ok(picked == "", "planet map: a picked Small, Medium or Large is drawn as picked, at every screen and text size (%s)" % picked)
+ 	var trimmed: PackedStringArray = []
+ 	var order_ok := true
+@@ -697,12 +702,81 @@ func _planet_map_list_rules() -> void:
+ 			order_ok = order_ok and float(by["small"]) < float(by["medium"]) and float(by["medium"]) <= float(by["large"])
+ 	UiText.size_mult = 1.0
+ 	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
+-	var big_ones: bool = Array(left_out).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540"))
+-	_ok(big_ones and left_out.size() > 0, "planet map: Auto is left out only in a window under 720 high (%s)" % ", ".join(left_out))
++	_ok(left_out.is_empty(), "planet map: on Auto it is never left out, at any screen or text size (%s)" % ", ".join(left_out))
+ 	hud.queue_free()
+ 	await process_frame
+ 
+ 
++## A match's opening, tick by tick (QA's timing on the copy: two players, Auto, the control guide up for the first 12 s, the map blinking off under it). Zero frames off after the first draw, the
++## size only ever steps down, and the guide still shows.
++func _planet_map_opening_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	UiData.set_feature("planet_map", true)
++	UiData.set_feature("guide_column", true)
++	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576)]:
++		var hud := UiHud.new()
++		hud.size = sz
++		root.add_child(hud)
++		await process_frame
++		hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++		hud.hub.model(0).ai = false
++		hud.hub.model(1).ai = false
++		var where := [0.0]
++		hud.planet_map_fn = func(): return {"tick": int(where[0] * 600.0), "seed": 7, "marks": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0]))}], "paths": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0])), "out": false}], "calls": []}
++		var drawn := false
++		var off := 0
++		var first_off := -1.0
++		var grew := false
++		var changes := 0
++		var last := 0.0
++		var guide := 0
++		var full := 0
++		for i in range(1200):
++			where[0] += 0.002
++			hud.advance(1.0 / 60.0)
++			await process_frame
++			var w: float = hud.layout.map.size.x
++			var on: bool = hud._l_globe.sig != null and w > 0.0
++			drawn = drawn or on
++			if drawn and not on:
++				off += 1
++				first_off = float(i) / 60.0 if first_off < 0.0 else first_off
++			if on:
++				grew = grew or (last > 0.0 and w > last + 0.5)
++				changes += 1 if last > 0.0 and absf(w - last) > 0.5 else 0
++				last = w
++			if i < 660:
++				guide += 1 if hud._l_hints[0].sig != null else 0
++				full += 1 if bool(hud.layout.guide_full[0]) else 0
++		_ok(drawn and off == 0 and not grew and changes <= 1 and guide > 0 and full > 0, "planet map: the opening's first 20 s at %dx%d: %d frames off (first at %.2f s), %d size changes; of its first 660 frames the guide is drawn in %d, full in %d" % [int(sz.x), int(sz.y), off, first_off, changes, guide, full])
++		hud.queue_free()
++		await process_frame
++	# What moves under a real opening: the control list asks for more or fewer rows as buttons are held, and the column changes hands as the fighters cross. The map is there through all of it, and only ever steps down.
++	var gone: PackedStringArray = []
++	for sz3 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1920, 1080), Vector2(2560, 1440)]:
++		var l := UiLayout.new()
++		l.map_size = "auto"
++		var was := 100000.0
++		var off3 := 0
++		var back := 0
++		for rows in [0, 4, 6, 9, 12, 20, 5, 12, 0, 20]:
++			for swapped in [false, true]:
++				l.guide_rows = rows
++				l.guide_full = [rows > 0, rows > 0]
++				l.compute(sz3, true, Vector4.ZERO, swapped)
++				var w3: float = l.map.size.x
++				if w3 <= 0.0:
++					off3 += 1
++				else:
++					back += 1 if w3 > was + 0.5 else 0
++					was = w3
++		if off3 > 0 or back > 0:
++			gone.append("%dx%d: left out %d of 20, grew back %d" % [int(sz3.x), int(sz3.y), off3, back])
++	_ok(gone.is_empty(), "planet map: as the control list's rows and sides change, Auto is never left out and never flips back (%s)" % ", ".join(gone))
++	for k in ["planet_map", "guide_column"]:
++		UiData.set_feature(k, held.get(k))
++
++
+ # --- The whole flight on the match-over card (features.json planet_map_over, on top of planet_map) --------------------------------
+ 
+ func _planet_map_over_rules() -> void:

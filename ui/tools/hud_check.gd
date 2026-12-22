@@ -509,7 +509,7 @@ func _planet_map_rules() -> void:
 					l.map_size = key
 					l.compute(sz)
 					most = maxf(most, PI / 4.0 * l.map.size.x * l.map.size.y / (sz.x * sz.y))
-					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "auto" or l.map.size.x >= prev)   # Auto may step down or out
+					steps = steps and Rect2(Vector2.ZERO, sz).encloses(l.map) and (key == "auto" or l.map.size.x >= prev)   # Auto may step down, never out
 					prev = prev if key == "auto" else l.map.size.x
 					var ok: bool = l.plate[0] == plain.plate[0] and l.plate[1] == plain.plate[1] and l.cards[1] == plain.cards[1] and l.hints[1] == plain.hints[1] and l.clear_zone == plain.clear_zone and l.s == plain.s
 					if l.map_drawn == "":
@@ -536,6 +536,7 @@ func _planet_map_rules() -> void:
 	off_lay.compute(Vector2(1280, 720))
 	_ok(off_lay.map.size.x == 0.0, "planet map: with it off the layout has no box for it")
 	await _planet_map_list_rules()
+	await _planet_map_opening_rules()
 	# In the HUD: nothing with the feature off; on, drawn at the chosen size from the bridge's feed, the trail kept while the option is off, cleared by a new match.
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -634,7 +635,7 @@ func _planet_map_rules() -> void:
 				said.append(str(r["help"]))
 	UiData.set_feature("planet_map", null)
 	UiData.set_feature("planet_map_over", null)
-	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller or hidden when your control list needs the room."
+	var one := "A globe at the top left that draws where you have flown. Player one is the dot, player two the diamond. Auto is Medium, drawn smaller when your control list needs the room."
 	_ok(said == [one, one + " Off also hides the map after a match."], "planet map: the row's help says who is the dot and the diamond, and what Off does after a match only where that map ships (%s)" % str(said))
 	await _planet_map_sim_rules()
 	UiData.set_feature("planet_map", map_was)
@@ -651,6 +652,7 @@ func _planet_map_list_rules() -> void:
 	var was_min: bool = UiData.feature("minimal_hud")
 	var bad: String = ""
 	var left_out: PackedStringArray = []
+	var room_left := true
 	var stepped := 0
 	var picked: String = ""
 	for mult in [1.0, 1.25, 1.5]:
@@ -670,15 +672,18 @@ func _planet_map_list_rules() -> void:
 						if l.map_drawn != key and picked == "":
 							picked = "%s %.2f %s drawn as '%s'" % [str(sz), mult, key, l.map_drawn]
 						continue
-					if rows < base and bad == "":
-						bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
+					if rows < base:
+						# The list may give a row only where the smallest map still does not leave them: the map is never the one to go.
+						room_left = room_left and l.map_drawn == "small"
+						if bad == "":
+							bad = "%s %.2f: %d of %d" % [str(sz), mult, rows, base]
 					if l.map_drawn != "medium":
 						stepped += 1
-						if l.map_drawn == "" and not swapped:
-							left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
+					if l.map_drawn == "" or l.map.size.x <= 0.0:
+						left_out.append("%dx%d %.2f" % [sz.x, sz.y, mult])
 	UiText.size_mult = 1.0
 	UiData.set_feature("minimal_hud", was_min)
-	_ok(bad == "" and stepped > 0, "planet map: on Auto the control list keeps as many rows as with no map, at every screen and text size (%s)" % bad)
+	_ok(room_left and stepped > 0, "planet map: on Auto the map steps down to Small before the control list gives a row (where the list gives way: %s)" % bad)
 	_ok(picked == "", "planet map: a picked Small, Medium or Large is drawn as picked, at every screen and text size (%s)" % picked)
 	var trimmed: PackedStringArray = []
 	var order_ok := true
@@ -697,10 +702,79 @@ func _planet_map_list_rules() -> void:
 			order_ok = order_ok and float(by["small"]) < float(by["medium"]) and float(by["medium"]) <= float(by["large"])
 	UiText.size_mult = 1.0
 	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
-	var big_ones: bool = Array(left_out).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540"))
-	_ok(big_ones and left_out.size() > 0, "planet map: Auto is left out only in a window under 720 high (%s)" % ", ".join(left_out))
+	_ok(left_out.is_empty(), "planet map: on Auto it is never left out, at any screen or text size (%s)" % ", ".join(left_out))
 	hud.queue_free()
 	await process_frame
+
+
+## A match's opening, tick by tick (QA's timing on the copy: two players, Auto, the control guide up for the first 12 s, the map blinking off under it). Zero frames off after the first draw, the
+## size only ever steps down, and the guide still shows.
+func _planet_map_opening_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	UiData.set_feature("planet_map", true)
+	UiData.set_feature("guide_column", true)
+	for sz in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576)]:
+		var hud := UiHud.new()
+		hud.size = sz
+		root.add_child(hud)
+		await process_frame
+		hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+		hud.hub.model(0).ai = false
+		hud.hub.model(1).ai = false
+		var where := [0.0]
+		hud.planet_map_fn = func(): return {"tick": int(where[0] * 600.0), "seed": 7, "marks": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0]))}], "paths": [{"slot": 0, "dir": Vector3(sin(where[0]), 0.0, cos(where[0])), "out": false}], "calls": []}
+		var drawn := false
+		var off := 0
+		var first_off := -1.0
+		var grew := false
+		var changes := 0
+		var last := 0.0
+		var guide := 0
+		var full := 0
+		for i in range(1200):
+			where[0] += 0.002
+			hud.advance(1.0 / 60.0)
+			await process_frame
+			var w: float = hud.layout.map.size.x
+			var on: bool = hud._l_globe.sig != null and w > 0.0
+			drawn = drawn or on
+			if drawn and not on:
+				off += 1
+				first_off = float(i) / 60.0 if first_off < 0.0 else first_off
+			if on:
+				grew = grew or (last > 0.0 and w > last + 0.5)
+				changes += 1 if last > 0.0 and absf(w - last) > 0.5 else 0
+				last = w
+			if i < 660:
+				guide += 1 if hud._l_hints[0].sig != null else 0
+				full += 1 if bool(hud.layout.guide_full[0]) else 0
+		_ok(drawn and off == 0 and not grew and changes <= 1 and guide > 0 and full > 0, "planet map: the opening's first 20 s at %dx%d: %d frames off (first at %.2f s), %d size changes; of its first 660 frames the guide is drawn in %d, full in %d" % [int(sz.x), int(sz.y), off, first_off, changes, guide, full])
+		hud.queue_free()
+		await process_frame
+	# What moves under a real opening: the control list asks for more or fewer rows as buttons are held, and the column changes hands as the fighters cross. The map is there through all of it, and only ever steps down.
+	var gone: PackedStringArray = []
+	for sz3 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1366, 768), Vector2(1920, 1080), Vector2(2560, 1440)]:
+		var l := UiLayout.new()
+		l.map_size = "auto"
+		var was := 100000.0
+		var off3 := 0
+		var back := 0
+		for rows in [0, 4, 6, 9, 12, 20, 5, 12, 0, 20]:
+			for swapped in [false, true]:
+				l.guide_rows = rows
+				l.guide_full = [rows > 0, rows > 0]
+				l.compute(sz3, true, Vector4.ZERO, swapped)
+				var w3: float = l.map.size.x
+				if w3 <= 0.0:
+					off3 += 1
+				else:
+					back += 1 if w3 > was + 0.5 else 0
+					was = w3
+		if off3 > 0 or back > 0:
+			gone.append("%dx%d: left out %d of 20, grew back %d" % [int(sz3.x), int(sz3.y), off3, back])
+	_ok(gone.is_empty(), "planet map: as the control list's rows and sides change, Auto is never left out and never flips back (%s)" % ", ".join(gone))
+	for k in ["planet_map", "guide_column"]:
+		UiData.set_feature(k, held.get(k))
 
 
 # --- The whole flight on the match-over card (features.json planet_map_over, on top of planet_map) --------------------------------
