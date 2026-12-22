@@ -258,6 +258,8 @@ jobs:
         run: node tools/lint-godot-launch-selftest.mjs && node tools/lint-godot-launch.mjs
       - name: 'A script run cannot hang silently (a script that does not compile, or a run past its time limit, is stopped and exits non-zero; stand-in engines, no Godot)'
         run: node tools/godot-run-guard-selftest.mjs
+      - name: 'The line for Godot jobs on one PC (order, shares, memory, big jobs; stand-in engines, no Godot)'
+        run: node tools/machine/turnstile-selftest.mjs
       - name: 'Data-folder guard (runs from the project keep to the dev folder; a built program keeps the folder players have)'
         run: node tools/userdata-guard-check.mjs --self-test && node tools/userdata-guard-check.mjs
       - name: Nightly seed run self-test (new seeds, never repeated; the take-down trigger)
