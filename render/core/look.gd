@@ -168,6 +168,10 @@ const PATCH_RISE_S: float = 0.15         # ... and solid again over this, once t
 ## wall's pixels in a fixed screen pattern, plain (no windows), and its edges whole, GHOST_LINE_PX wide, GHOST_EDGE_K of its tone. Orb:
 ## "include a transparent model of the building ... it makes it slightly confusing to tell where buildings actually are".
 const GHOST_FILL: float = 0.25
+const GHOST_FOOT := Vector2(450.0, 700.0)   # its footing is solid from the second distance to the lens on, and as see-through as the rest from the first: nearer, 40 units of doors and wall fill the foot of the picture and flash as they pass
+const GHOST_AHEAD_V: float = 2000.0      # a body faster than this (units a second) has what he is about to pass behind opened before it is in the picture,
+const GHOST_AHEAD_S: float = 0.3         # ... as far ahead as he flies in this long,
+const GHOST_AHEAD_STEP: float = 300.0    # ... looked at in steps of this (a house's width and STUB_MARGIN each side)
 const GHOST_LINE_PX: float = 1.5
 const GHOST_EDGE_K: float = 0.55
 const STUB_SPAN: float = 150.0           # the stretch between two fighters is kept clear in steps of this

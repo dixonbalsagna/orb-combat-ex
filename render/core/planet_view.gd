@@ -2994,6 +2994,22 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 			break
 
 
+## see-through: whether a building stands in this pane's picture, by its box as the tile ground draws it (occluders_bent's): half is the view's half
+## width on the fighters' line. One nearer the lens than RenderSeeThrough.lens_clear is not drawn.
+func in_picture(S: SimState, tg, bi: int, eye: Vector3, cam_x: float, half: float) -> bool:
+	var b = S.buildings[bi]
+	var zd: Vector2 = _depth(b)
+	var gp: Vector2 = Vector2(b.g.x, b.g.z) if RenderTileGround.on else Vector2(b.x, zd.x)
+	var bx: float = SimWrap.sdx(cam_x, gp.x)
+	var pl: Vector2 = tg.bent_place(bx, gp.y)
+	var ax: Vector2 = (tg.bent_place(bx + 50.0, gp.y) - pl).normalized()
+	var hz: float = 0.5 * (absf(ax.y) * b.w + absf(ax.x) * zd.y)
+	if eye.z - pl.y - hz < RenderSeeThrough.lens_clear():
+		return false
+	var wide: float = half * (eye.z - pl.y + hz) / maxf(eye.z, 1.0)   # the view's half width at its far side
+	return absf(pl.x - eye.x) < wide + 0.5 * (absf(ax.x) * b.w + absf(ax.y) * zd.y)
+
+
 ## see-through: the buildings whose laid place (b.g, where the tile ground draws them from) lies within r of x along the laid line, by an
 ## index made once a match (the sim's own index is by its pose, which a swing leaves stale past its reach).
 func _laid_near(S: SimState, x: float, r: float) -> Array:
@@ -3407,6 +3423,7 @@ func _building_mat() -> ShaderMaterial:
 	m.set_shader_parameter("win_pitch", RenderLook.WINDOW_PITCH)
 	m.set_shader_parameter("win_lit_share", RenderLook.WINDOW_LIT_SHARE)
 	m.set_shader_parameter("win_lit", RenderLook.col(RenderLook.WINDOW_LIT))
+	m.set_shader_parameter("ghost_foot", RenderLook.GHOST_FOOT)
 	m.set_shader_parameter("ghost_look", Vector4(RenderLook.STUB_H, RenderLook.GHOST_FILL, RenderLook.GHOST_LINE_PX, RenderLook.GHOST_EDGE_K))
 	m.set_shader_parameter("win_glass", RenderLook.col(RenderLook.WINDOW_GLASS))
 	m.set_shader_parameter("dmg_bite", RenderLook.DMG_BITE)

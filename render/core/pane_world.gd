@@ -457,6 +457,38 @@ static func request(cutaway_i: Dictionary, clear_i) -> Dictionary:
 	return cutaway_i
 
 
+## see-through: where a body thrown fast will be over the next GHOST_AHEAD_S. What he will pass behind there opens before it comes into the picture
+## (one that came in solid and opened there flashed, a wall's width of it at a time), and only then: _occlusion leaves what is in the picture alone.
+static func _thrown(S: SimState, chest: Array, who: Array) -> Array:
+	var pts: Array = []
+	for i in who:
+		var f = S.fighters[i]
+		if f.hd != null and int(f.hd.kind) != 0:
+			continue   # (a pack's body)
+		var v := Vector3(f.vx, f.vy, 0.0)
+		if v.length() < RenderLook.GHOST_AHEAD_V:
+			continue
+		var go: Vector3 = v * RenderLook.GHOST_AHEAD_S
+		var parts: int = clampi(ceili(go.length() / RenderLook.GHOST_AHEAD_STEP), 1, 10)
+		for m in range(1, parts + 1):
+			pts.append(chest[i] + go * (float(m) / parts))
+	return pts
+
+
+## see-through: while two beams meet, the whole stretch between their fighters, in every half and from the first tick: the lens pulls back and
+## across to show the struggle, and a tower that came into the picture solid hid it and flashed as it opened.
+static func _struggle(S: SimState, chest: Array) -> Array:
+	var pts: Array = []
+	var c = S.game.clash
+	var ia: int = S.fighters.find(c.A) if c != null else -1
+	if ia >= 0 and ia < chest.size():
+		var to := Vector3(SimWrap.sdx(c.A.x, c.D.x), c.D.y - c.A.y, c.D.z - c.A.z)
+		var parts: int = clampi(ceili(to.length() / RenderLook.GHOST_AHEAD_STEP), 1, 12)
+		for m in range(1, parts):
+			pts.append(chest[ia] + to * (float(m) / parts))
+	return pts
+
+
 ## Keep the fighters in view behind buildings, by this pane's method. Either way a building counts as in front of a
 ## fighter when it stands between this pane's camera and his chest, and the building a launched fighter is aimed at
 ## stays whole (its cut floors show him inside).
@@ -570,8 +602,16 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 			var steps: int = clampi(int(c0.distance_to(c1) / RenderLook.STUB_SPAN), 1, 8)
 			for m in range(1, steps):
 				pts.append(c0.lerp(c1, float(m) / steps))
+		pts.append_array(_struggle(S, chest))
 		var los_b: Dictionary = {}
 		planet.occluders_bent(S, _tiles, eye, cam_x, pts, RenderLook.STUB_MARGIN, Array(aim), los_b)
+		var fly: Array = _thrown(S, chest, on_x)
+		if not fly.is_empty():
+			var los_a: Dictionary = {}
+			planet.occluders_bent(S, _tiles, eye, cam_x, fly, RenderLook.STUB_MARGIN, Array(aim), los_a)
+			for bi in los_a:
+				if not planet.in_picture(S, _tiles, bi, eye, cam_x, cam_rig.half_width(vp.x)):
+					los_b[bi] = true
 		for bi in los_b:
 			soft[bi] = 1.0
 	var gone: Dictionary = {}

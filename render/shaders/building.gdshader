@@ -96,6 +96,7 @@ render_mode unshaded, cull_disabled;
 
 uniform sampler2D stub_tex : filter_nearest, repeat_disable;
 uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
+uniform vec2 ghost_foot = vec2(450.0, 700.0);   // ... but a building this near the lens keeps no solid footing (RenderLook.GHOST_FOOT)
 uniform sampler2D cut_tex : filter_nearest, repeat_disable;
 uniform sampler2D win_tex : filter_nearest, repeat_disable;
 uniform float windows = 1.0;         // 0: blank walls
@@ -192,6 +193,7 @@ varying vec3 vi_open;     // this pane's lobby: x the share of it open (0: shut;
 varying vec4 vi_shell;    // the footprint of the tower's shell at the street: xy its middle (x across from the camera, z in depth), zw half its width and depth (0: none)
 varying vec2 vi_frame;    // x: the height over the building's base from which this part is its outermost wall (it carries the frame's columns there; huge: never); y: four times what rows 5 to 9 of win_tex hold (1 marks, 2 a stage spreading) plus the core's state (0 whole, 1 cracked, 2 broken)
 varying float vi_inst;       // the instance, for the masks the fragment reads again (a 24-bit mask through a plain varying can lose its last bit)
+varying float vi_foot;       // ... and its footing's share of that, by how near the lens the building's front stands (one value a building)
 varying float vi_ghost;      // see-through: 0 solid to 1 the whole see-through model (stub_tex's r from PlanetView.GHOST_BASE)
 
 // A world point on this pane's screen, in FRAGCOORD's pixels.
@@ -291,6 +293,11 @@ void vertex() {
 	vi_frame = vec2(fr4.x, fr4.y + 4.0 * fr4.z);   // the core's state, and four times what rows 5 to 12 hold (1 marks, 2 a stage spreading, 4 a second wave inside it, 8 a blow-out's wave)
 	vec4 shl = win_at(id, 3);
 	vi_shell = vec4(MODEL_MATRIX[3].x + shl.x, MODEL_MATRIX[3].z + shl.y, shl.z, shl.w);
+	vi_foot = 0.0;
+	if (vi_ghost > 0.0) {
+		float fd = -(VIEW_MATRIX * bent_world(mat4(1.0), vec3(vi_shell.x, wb.x, vi_shell.y))).z - vi_shell.w;
+		vi_foot = vi_ghost * (1.0 - smoothstep(ghost_foot.x, ghost_foot.y, fd));
+	}
 	vec4 bw = bent_world(mat4(1.0), w.xyz);
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * bw);
@@ -441,18 +448,20 @@ void fragment() {
 	}
 	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
 	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
-	bool gh_on = vi_ghost > 0.001 && v_wy > vi_winb.x + ghost_look.x;
+	bool gh_low = v_wy <= vi_winb.x + ghost_look.x;   // its footing
+	float gh_k = gh_low ? vi_foot : vi_ghost;
+	bool gh_on = gh_k > 0.001;
 	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
 	float gh_py = max(fwidth(v_wy), 1.0e-4);   // (outside the branch: a quad's pixels need not all take it)
 	float gh_px = max(fwidth(v_face.x), 1.0e-4);
 	if (gh_on) {
 		if (v_face.z > 0.5) {
-			gh_edge = min((0.5 * v_face.y - abs(v_face.x)) / gh_px, min(vi_dmg.y - v_wy, v_wy - vi_winb.x - ghost_look.x) / gh_py);
+			gh_edge = min((0.5 * v_face.y - abs(v_face.x)) / gh_px, min(vi_dmg.y - v_wy, abs(v_wy - vi_winb.x - ghost_look.x)) / gh_py);
 		}
 		ivec2 bq = ivec2(FRAGCOORD.xy) & ivec2(3);
 		// the 4 by 4 ordered (Bayer) threshold of this pixel
 		float bt = (float(((bq.x ^ bq.y) & 1) * 8 + (bq.y & 1) * 4 + (((bq.x ^ bq.y) >> 1) & 1) * 2 + ((bq.y >> 1) & 1)) + 0.5) / 16.0;
-		if (gh_edge > ghost_look.z && bt >= mix(1.0, ghost_look.y, vi_ghost)) {
+		if (gh_edge > ghost_look.z && bt >= mix(1.0, ghost_look.y, gh_k)) {
 			discard;
 		}
 	}
@@ -995,7 +1004,8 @@ void fragment() {
 	if (gh_on) {
 		// see-through: plain, no windows or marks; the edges darker
 		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35);
-		col = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
+		gplain = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
+		col = gh_low ? mix(col, gplain, gh_k) : gplain;   // (the footing's doors and windows go as it does)
 	}
 	if (v_look.z > 0.001) {
 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.

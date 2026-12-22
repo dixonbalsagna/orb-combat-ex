@@ -31,6 +31,8 @@ extends SceneTree
 ## - Camera's near-clip rule, with see-through (docs/rendering/pending/see-through): a low building nearer the lens than
 ##   NEAR_CLIP.y and in the way of the fight is drawn see-through over its footing, never sunk, and as near but off to the side
 ##   it stands whole; nearer than NEAR_CLIP.x it is under its footing, in the way or not; and a tower as near is neither;
+## - opened ahead of time: a body thrown fast opens the low building he is about to pass behind, if it is not in the picture yet (a
+##   slower one and a pack's open nothing ahead), and two beams meeting keep the whole stretch between their fighters clear; a footing near the lens goes see-through too.
 ## - see-through over the tile ground's band: in a view turned 60 degrees (a stand-in for a swing's) the low building on the line from the
 ##   lens to a point behind it is found in the way and beside it not; and with the switch on the band's rule stands every building and
 ##   clears only near the lens (bend.gdshaderinc);
@@ -482,6 +484,63 @@ func _run() -> void:
 	var bsrc: String = FileAccess.get_file_as_string("res://render/shaders/bend.gdshaderinc")
 	var brule: bool = bsrc.find("if (st_on > 0) {") >= 0 and bsrc.find("return st_lens.x - reach0 < st_lens.y ? v.y - 1.0e6 : v.y;") >= 0
 	_expect(lv.y < eye3.z - 400.0 and o1.has(li) and not o2.has(li) and brule, "see-through over the tile ground's band: in a view turned %.0f degrees the low building on the line from the lens to a point behind it is in the way, and beside it not; with the switch on the band stands every building and clears only within %.0f of the lens" % [rad_to_deg(tn.a), RenderSeeThrough.lens_clear()])
+	# opened ahead of time (PaneWorld._thrown, _struggle): what a body thrown fast is about to pass behind, and the whole stretch of two beams meeting
+	tn.a = 0.0
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	var hold: Array = [f0.vx, f0.vy, f0.hd, f0.x, f0.y, f0.z, f1.x, f1.y, f1.z, S.game.clash]
+	var bp: Vector2 = tn.bent_place(SimWrap.sdx(vcx, lgp.x), lgp.y)
+	var bmid := Vector3(bp.x, P._top[li] - 0.5 * WorldStructures.curH(low), bp.y)
+	var start: Vector3 = eye3 + (bmid - eye3) * 1.6 - Vector3(low.w + 1500.0, 0.0, 0.0)   # he is off to its left, on his way behind it
+	var far: Array = []
+	var hits: Array = []
+	for c in [[9000.0, null], [0.8 * RenderLook.GHOST_AHEAD_V, null], [9000.0, {"kind": 1}]]:
+		f0.vx = c[0]
+		f0.vy = 0.0
+		f0.hd = c[1]
+		S.game.clash = null
+		var ap: Array = [start]
+		ap.append_array(PaneWorld._thrown(S, [start, start], [0]))
+		far.append(roundi((ap[-1] as Vector3).x - start.x))
+		var oa: Dictionary = {}
+		P.occluders_bent(S, tn, eye3, vcx, ap, RenderLook.STUB_MARGIN, [], oa)
+		hits.append(oa.has(li))
+	_expect(far == [roundi(9000.0 * RenderLook.GHOST_AHEAD_S), 0, 0] and hits == [true, false, false], "a body thrown at 9,000 units a second opens the low building he is about to pass behind (looked for %d units ahead of him); one at %d a second and one of a pack open nothing ahead (%s, in the way %s)" % [far[0], roundi(0.8 * RenderLook.GHOST_AHEAD_V), str(far), str(hits)])
+	var half: float = main.pane.cam_rig.half_width(1024.0)
+	var in_it: Array = []
+	for aside in [0.0, 1.05, 3.0]:   # the lens on it, its near edge just outside the picture's edge, and well outside
+		in_it.append(P.in_picture(S, tn, li, Vector3(bp.x - (0.0 if aside == 0.0 else aside * (half * (eye3.z - bp.y + 0.5 * lzd.y) / eye3.z + 0.5 * low.w)), eye3.y, eye3.z), vcx, half))
+	var psrc: String = FileAccess.get_file_as_string("res://render/core/pane_world.gd")
+	_expect(in_it == [true, false, false] and psrc.find("if not planet.in_picture(S, _tiles, bi, eye, cam_x, cam_rig.half_width(vp.x)):") >= 0, "... and only one that is not in the picture yet opens ahead of him: in plain sight, just outside the edge, well outside: %s" % str(in_it))
+	f0.hd = null
+	f0.vx = 0.0
+	f1.x = SimWrap.wrap(f0.x + 3000.0)
+	f1.y = f0.y
+	f1.z = f0.z
+	var ck := SimState.Clash.new()
+	ck.A = f0
+	ck.D = f1
+	S.game.clash = ck
+	var cp: Array = PaneWorld._struggle(S, [start, start + Vector3(3000.0, 0.0, 0.0)])
+	var gap: float = 0.0
+	for k in range(cp.size() + 1):
+		gap = maxf(gap, ((cp[k] if k < cp.size() else start + Vector3(3000.0, 0.0, 0.0)) as Vector3).distance_to(cp[k - 1] if k > 0 else start))
+	var oc: Dictionary = {}
+	P.occluders_bent(S, tn, eye3, vcx, cp, RenderLook.STUB_MARGIN, [], oc)
+	_expect(cp.size() > 0 and gap <= RenderLook.GHOST_AHEAD_STEP + 0.5 and oc.has(li), "two beams meeting 3,000 units apart: the whole stretch between them is kept clear, in a half that shows neither of the two (%d places, at most %.0f units apart; the low building in front of it opens %s)" % [cp.size(), gap, str(oc.has(li))])
+	f0.vx = hold[0]
+	f0.vy = hold[1]
+	f0.hd = hold[2]
+	f0.x = hold[3]
+	f0.y = hold[4]
+	f0.z = hold[5]
+	f1.x = hold[6]
+	f1.y = hold[7]
+	f1.z = hold[8]
+	S.game.clash = hold[9]
+	# its footing: solid far off, as see-through as the rest near the lens, by one distance a building
+	var fsrc: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
+	_expect(P._bld_mat.get_shader_parameter("ghost_foot") == RenderLook.GHOST_FOOT and RenderLook.GHOST_FOOT.x < RenderLook.GHOST_FOOT.y and fsrc.find("vi_foot = vi_ghost * (1.0 - smoothstep(ghost_foot.x, ghost_foot.y, fd));") >= 0 and fsrc.find("float gh_k = gh_low ? vi_foot : vi_ghost;") >= 0, "a see-through building's footing is solid from %.0f units off the lens, and as see-through as its walls from %.0f" % [RenderLook.GHOST_FOOT.y, RenderLook.GHOST_FOOT.x])
 	_expect(not both, "on every tick of all of it, no tall building sinks, and no building without a lobby opens one")
 	print("open check %s" % ("passed" if fails == 0 else "FAILED: %d" % fails))
 	quit(0 if fails == 0 else 1)
