@@ -1,6 +1,6 @@
 # Where things stand: your next copy, then the throw
 
-22 December, about 04:45. Kept by Production Operations and updated at each check-in. The days below are aims, not promises.
+22 December, about 05:00. Kept by Production Operations and updated at each check-in. The days below are aims, not promises.
 
 ## 1. Your next copy: built, being tested
 
@@ -20,7 +20,7 @@ Pick a ground, start on a folded mountain range, and throw someone along it: the
 
 | What is left | Who | What it waits on |
 | :--- | :--- | :--- |
-| The throw itself: stick toward, held to the top, on a rival on the ground | Combat (Encounter reads it) | nothing; being written since 04:50 |
+| The throw itself: stick toward, held to the top, on a rival on the ground | Combat (Encounter reads it) | written (24ab41521), not yet run |
 | The trench, in four parts (all off) | World | your copy going out; the last check of the scoop passed 5 of 8 |
 | The hollows behind the body | Combat | the finished trench |
 | Starting on a folded range | World | being proved with fighters on it; all 12 planets have a spot |
@@ -28,7 +28,7 @@ Pick a ground, start on a folded mountain range, and throw someone along it: the
 | Picking a ground on the ground your copy uses | World, Rendering | the fix is settled, three lines; World is putting it in with the starting spots |
 | How the body slides | Animation | saved, off; one Tools approval |
 | Slabs and sound | VFX, Audio | saved, off, never seen; go in together |
-| The torn face of the ground | Rendering, VFX, Art | plan written; drawing comes after your copy |
+| The torn face of the ground | Rendering, VFX, Art | the houses that open ahead have passed, so its writing can start; drawing comes after your copy |
 | The camera for the throw | Camera | your copy going out |
 | Proof in a real fight | QA | the throw and the trench |
 | A copy with it all switched on, for you to judge the slide | EP, Tools, QA | everything above |
