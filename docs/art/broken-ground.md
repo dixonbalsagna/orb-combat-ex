@@ -136,6 +136,20 @@ It changes what the player sees, so it needs the side-by-side look gate and both
 
 In this script even today's near-ground rule reads on the tier 2 street, because the hole is steep and ringed with slabs. My guess, not checked in the game: the street's trouble is more the shape and the road drawing over damage than the camera.
 
+### The new sizes
+
+Game Design's narrower sizes ([ground-that-breaks.md](../design/ground-that-breaks.md) section 1.4), tier 4, tapered cut: [the sheet](../../art/concepts/broken-ground/fightview-edge.png). The picture reaches 10.6 body heights each way from a fighter in the middle. Sand and glacier ice in the table above are the old sizes.
+
+| Hole | Edge in the picture? | Does it read as a hole? |
+| :--- | :--- | :--- |
+| Soil, 13.2 x 3.9 | Far edge only; the lips are 13.7 and 12.8 away | **No.** It is a long brown bank across the picture |
+| Soil, 9.5 x 3.9 | Both lips, 9.9 and 9.2, and the far edge | **Yes.** Turf round it on three sides is what says hole |
+| Sand, 9.5 x 2.9 | Both lips, 9.3 | **Yes,** but as a tray with straight sides more than a soft cone. The slid sand out to 17 is off the picture |
+| Glacier ice, 9.5 x 2.6 | Both lips, 8.9 and 9.3 | **Yes.** Stepped walls and tipped plates |
+
+- **Soil should come down to 9.5.** To keep it 3.9 deep with a flat middle 8 across, the fallen soil has to lie at about 33 degrees at the top instead of 25. Game Design's choice: that, or a little shallower (about 3.3).
+- In both soil pictures the bare rock below is a wide dull grey that can pass for concrete. It wants warmer beds or joint lines.
+
 ## For Rendering and VFX
 
 - Tones per layer are on each sheet; where a biome has its own, the formula wins over the hex.

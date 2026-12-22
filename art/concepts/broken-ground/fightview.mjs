@@ -26,7 +26,7 @@ const soil = { ...SOIL, crest: '#47702f', rubble: ['#8a6d4a', '#5e4a31'], piece:
 const bed = (K, d) => G.layerTone(K, Math.max(1, d));
 
 // ---------- holes: many cornered, a ledge on each hard bed, some ledges running out ----------
-function hole({ x, r, depth, sides, rough, seed, ledges, slumps = [], rim, floorU = 0.45, scarp = 0, soft = false }) {
+function hole({ x, r, depth, sides, rough, seed, ledges, slumps = [], rim, floorU = 0.45, scarp = 0, soft = false, prof = null, jags = [0.45, 1.1] }) {
   const corner = Array.from({ length: sides }, (_, i) => ({ a: i / sides * Math.PI * 2, rr: r * (1 + (i % 2 ? 0.45 : -0.45) * rough * (0.4 + G.hash(i, seed, 10)) + (G.hash(i, seed, 9) - 0.5) * rough * 0.5) }));
   const pts = corner.map((c) => [Math.cos(c.a) * c.rr, Math.sin(c.a) * c.rr]);
   // the shares of the radius where each riser stands, corner by corner: treads vary in width and some run out
@@ -52,6 +52,7 @@ function hole({ x, r, depth, sides, rough, seed, ledges, slumps = [], rim, floor
     },
     depthAt(q) {
       if (q.rho > 1) return 0;
+      if (prof) return prof(q);
       if (scarp) {
         if (q.rho > 0.9 - 0.05 * G.hash(q.facet, seed, 71)) return scarp * (0.75 + 0.5 * G.hash(q.facet, seed, 72));
         return Math.min(depth, scarp + (depth - scarp) * Math.max(0, (0.9 - q.rho) / (0.9 - floorU)) + (G.hash(q.facet, seed, 73) - 0.5) * 34);
@@ -63,7 +64,7 @@ function hole({ x, r, depth, sides, rough, seed, ledges, slumps = [], rim, floor
     rimAt(q) {
       if (!rim || q.rho > (soft ? 1.34 : 1.28)) return 0;
       if (soft) return rim * Math.max(0, Math.min(1, (1.34 - q.rho) / 0.34));
-      const u = q.ang * 11, i = Math.floor(u), w = u - i, jag = 0.45 + 1.1 * (G.hash(i, seed, 12) * (1 - w) + G.hash(i + 1, seed, 12) * w);
+      const u = q.ang * 11, i = Math.floor(u), w = u - i, jag = jags[0] + jags[1] * (G.hash(i, seed, 12) * (1 - w) + G.hash(i + 1, seed, 12) * w);
       return rim * jag * Math.max(0, Math.min(1, (1.28 - q.rho) / 0.28));
     },
     slumpAt(q) {
@@ -116,7 +117,7 @@ function craterWorld({ K, holes, floorBlocks, slabs = [] }) {
       if (g.kind === 'slab') {
         const b = g.slab, enter = !prev || prev.slab !== b;
         if (face && enter) return y > g.y - b.thick ? b.side : G.floorL(G.mix(bed(K, -y), G.RULES.shadeTo, 0.3), G.RULES.minDugL);
-        return K.ground ? K.ground(x, z, b.top) : b.top;
+        return K.flat ? K.flat(x, z, b.top) : b.top;
       }
       if (g.kind === 'box' && !(face && y < g.sit - 3)) {
         const T = K.piece, b = g.box.b;
@@ -124,7 +125,7 @@ function craterWorld({ K, holes, floorBlocks, slabs = [] }) {
         return b.seed % 3 ? T.top : T.top2 || T.top;
       }
       if (g.kind === 'rubble') { const t = rubbleSides(K)[g.side < 0 ? 0 : 1], c = G.hash(Math.floor((x + y * 0.8) / 60), Math.floor((y - x * 0.3) / 44), 7); return c < 0.16 ? G.mix(t, G.RULES.litTo, 0.12) : c > 0.84 ? G.mix(t, G.RULES.shadeTo, 0.14) : t; }
-      if (g.kind === 'ground' && !face) return K.ground ? K.ground(x, z) : ground(K, x, z);
+      if (g.kind === 'ground' && !face) return K.flat ? K.flat(x, z) : ground(K, x, z);
       if (K.wall && g.kind === 'wall' && y < 0) return K.wall(x, y, g.q, face, g.hole);
       if (g.kind === 'rim') { const t = K.rim.tone || bed(K, 1); return face && y < 0 ? G.floorL(G.faceTone(G.mix(bed(K, -y), G.RULES.shadeTo, 0.1), [g.n ? g.n[0] : 0, 0, g.n ? g.n[1] : -1]), G.RULES.minDugL) : face ? G.mix(t, G.RULES.shadeTo, 0.12) : G.mix(t, G.RULES.litTo, 0.1); }
       if (g.kind === 'talus') { const k = g.q.facet, t = ['#7d6142', '#6b5338', '#8a6d4a'][Math.floor(G.hash(k, 81) * 3)], c = G.hash(Math.floor((x + z * 0.5) / 70), Math.floor((y * 3 + x * 0.2) / 40), 82); return c < 0.12 ? G.mix(t, G.RULES.litTo, 0.13) : c > 0.88 ? G.mix(t, G.RULES.shadeTo, 0.2) : face ? G.mix(t, G.RULES.shadeTo, 0.06) : t; }
@@ -192,7 +193,7 @@ function trenchWorld({ K, x0, x1, width, depth }) {
       const { x, z, y, g, face } = p, T = K.piece;
       if (g.kind === 'box' && face && y < g.sit - 3) return G.floorL(G.faceTone(G.mix(bed(K, -y), G.RULES.shadeTo, 0.08), [0, 0, -1]), G.RULES.minDugL);
       if (g.kind === 'box') { const b = g.box.b; return face ? G.faceTone(b.seed % 3 ? T.side : T.side2 || T.side, [0, 0, -1]) : b.seed % 3 ? T.top : T.top2 || T.top; }
-      if (g.kind === 'ground') return K.ground ? K.ground(x, z) : ground(K, x, z);
+      if (g.kind === 'ground') return K.flat ? K.flat(x, z) : ground(K, x, z);
       if (g.kind === 'lip') { const t = g.saw > 0.5 ? T.top : T.top2 || T.top; return face ? (y < 0 ? G.floorL(G.faceTone(bed(K, -y), [0, 0, -1]), G.RULES.minDugL) : G.faceTone(g.k % 2 ? T.side : T.side2 || T.side, [0, 0, -1])) : t; }
       if (g.kind === 'heap') { const t = rubbleTones(K), k = Math.floor(G.hash(Math.floor((x + z * 0.4) / 44), Math.floor((y + x * 0.3) / 30), 7) * 4); return face ? G.mix(t[k], G.RULES.shadeTo, 0.16) : t[k]; }
       if (face) return G.floorL(G.faceTone(G.mix(bed(K, -y), G.RULES.shadeTo, 0.08), [0, 0, -1]), G.RULES.minDugL);
@@ -283,7 +284,7 @@ const street = {
   deep: [0.14, 0.26, 0.38],
   layers: [{ to: 30, tones: ['#8a8e99'] }, { to: 100, tones: ['#4f5362'] }, { to: 120, tones: ['#b29c72'] }, { to: 225, tones: ['#6b5338'] }, { to: 243, tones: ['#5a574e'] }, { to: 320, tones: ['#7e7a6e'] }, { to: 340, tones: ['#5a574e'] }, { to: 460, tones: ['#7e7a6e'] }, { to: 9999, every: 70, tones: ['#6e6a60', '#5a574e'] }],
   rim: { tone: '#646874' },
-  ground(x, z, slab) {
+  flat(x, z, slab) {
     const az = Math.abs(z), m = (v, p) => ((v % p) + p) % p;
     if (az < 520) {
       if ((az < 9 && m(x, 210) < 120) || (Math.abs(az - 180) < 10 && m(x + 60, 210) < 120) || (Math.abs(az - 360) < 10 && m(x + 120, 210) < 120) || Math.abs(az - 495) < 11) return PAINT;
@@ -329,7 +330,7 @@ streetTrench.floor = -1.6 * BH;
 
 // ---------- sand: wide, shallow, its walls slid ----------
 const sandK = { ...SAND, deep: [0.14, 0.26, 0.38], floorTone: '#c7a65a', layers: [{ to: 24, tones: ['#d8b868'] }, { to: 90, tones: ['#a07a44'] }, { to: 104, tones: ['#8a6a3c'] }, { to: 200, tones: ['#a07a44'] }, { to: 216, tones: ['#b58a4c'] }, { to: 330, tones: ['#94703f'] }, { to: 346, tones: ['#b58a4c'] }, { to: 9999, tones: ['#8a6a3c'] }], rubble: ['#d9bd74', '#b89652'], rim: { tone: '#dcbd6e' },
-  ground(x, z) { const row = Math.floor((z + 26 * Math.sin(x / 190)) / 74), u = ((z + 26 * Math.sin(x / 190)) / 74) - row; return G.hash(Math.floor((x + row * 130) / 520), row, 4) < 0.6 ? (u < 0.2 ? '#e3c77c' : u < 0.36 ? '#c3a259' : '#d8b868') : '#d8b868'; },
+  flat(x, z) { const row = Math.floor((z + 26 * Math.sin(x / 190)) / 74), u = ((z + 26 * Math.sin(x / 190)) / 74) - row; return G.hash(Math.floor((x + row * 130) / 520), row, 4) < 0.6 ? (u < 0.2 ? '#e3c77c' : u < 0.36 ? '#c3a259' : '#d8b868') : '#d8b868'; },
   // the walls have run: wide flat sheets that lie level, packed sand bare in long patches, a smooth floor
   wall(x, y, q, face) { const d = -y, run = Math.floor((x + d * 3) / 420), band = Math.floor(d / 30); const t = d > 100 ? '#c7a65a' : d > 40 && d < 82 && G.hash(run, 6) < 0.45 ? '#a07a44' : ['#d8b868', '#cdae62', '#d8b868'][Math.floor(G.hash(run, band, 7) * 3)]; return face ? G.mix(t, G.RULES.shadeTo, 0.04) : t; },
 };
@@ -342,7 +343,7 @@ function sandCrater() {
 
 // ---------- glacier ice: thick, so it takes ledges and plates ----------
 const iceK = { ...ICE, deep: [0.14, 0.26, 0.38], floorTone: '#b9d3de', rubble: ['#d6e9ef', '#9fc4d4'], rim: { tone: '#bdd8e1' },
-  ground(x, z, slab) { if (slab) return slab; const i = Math.floor((x + z * 0.3) / 210), j = Math.floor(z / 150), v = G.hash(i, j, 9); return v < 0.14 ? '#8fbccc' : v < 0.3 ? '#dfe4e7' : '#ebe8e2'; },
+  flat(x, z, slab) { if (slab) return slab; const i = Math.floor((x + z * 0.3) / 210), j = Math.floor(z / 150), v = G.hash(i, j, 9); return v < 0.14 ? '#8fbccc' : v < 0.3 ? '#dfe4e7' : '#ebe8e2'; },
 };
 function glacier() {
   const R = 14.6 * BH, D = 1.9 * BH;
@@ -372,7 +373,7 @@ function lake() {
       if (g.kind === 'water') { const row = Math.floor(z / 46); return G.hash(Math.floor((x + row * 97) / 190), row, 21) < 0.14 ? '#47849c' : '#1b3f57'; }
       if (g.kind === 'floe') return face ? (y < g.y - 34 ? '#1b3f57' : '#7fa9bb') : g.box.b.seed % 3 ? '#e6ecee' : '#cfe4ec';
       if (face) return y < -24 ? '#1b3f57' : y < -2 ? '#8fbccc' : '#cfe4ec';
-      return K.ground(x, z);
+      return K.flat(x, z);
     },
     cut(y, g0) {
       const top = g0.kind === 'floe' ? g0.y : null;
@@ -380,6 +381,47 @@ function lake() {
       return y > -70 ? '#2f6a84' : y > -170 ? '#1b3f57' : '#143047';
     },
   };
+}
+
+
+// ---------- Game Design's narrower sizes (section 1.4, 5795aa2e0): does a fighter in the middle see the edge? ----------
+// soil 13.2 x 3.9: a steep edge 1.5 tall in two steps under the turf, then fallen soil at 25 degrees easing into the floor
+function soilEdge(radius = 13.2) {
+  const R = radius * BH, D = 3.9 * BH, step = 0.75 * BH, shelf = BH, top = 2 * step, L = Math.min(610, R - shelf - 4 * BH), ease = Math.max(1.2, Math.tan(25 * rad) * L / (D - top));
+  const prof = (q) => {
+    const s = (1 - q.rho) * R, wide = shelf * (0.65 + 0.7 * G.hash(q.facet, 5, 74)), k = 0.85 + 0.25 * G.hash(q.facet, 5, 75);
+    if (s < wide) return step * k;
+    const t = Math.min(1, (s - wide) / L);
+    return Math.min(D, top * (0.92 + 0.16 * G.hash(q.facet, 5, 76)) + (D - top) * (1 - Math.pow(1 - t, ease)));
+  };
+  const h = hole({ x: 0, r: R, depth: D, sides: 46, rough: 0.09, seed: 5, rim: 0.9 * BH, floorU: 4 / radius, scarp: top, prof, jags: [0.75, 0.45] });
+  const clods = (() => { const r = G.rng(97); return Array.from({ length: 16 }, (_, i) => { const a = 0.2 + r() * 2.74, d = i < 6 ? 0.955 : 0.42 + r() * 0.42; return { x: Math.cos(a) * R * d, z: Math.max(3 * BH, Math.sin(a) * R * d), w: 30 + r() * (i < 6 ? 60 : 40), d: 40, h: 16 + r() * 24, rot: r() * 3, seed: i }; }); })();
+  const w = craterWorld({ K: soil, holes: [h], floorBlocks: clods.filter((b) => Math.abs(b.x) > 2 * BH || b.z > 4 * BH) });
+  w.floor = -D; w.hole = h;
+  return w;
+}
+// sand 9.5 x 2.9: a soft cone, its walls slid to 30 degrees; slid sand lies flat, ripples shaken out, to 17
+function sandCone() {
+  const R = 9.5 * BH, D = 2.9 * BH, slope = Math.tan(30 * rad);
+  const prof = (q) => { const s = (1 - q.rho) * q.R, soft = 60; return Math.min(D, s < soft ? slope * s * s / (2 * soft) : slope * (s - soft / 2)); };
+  const K = { ...sandK,
+    flat(x, z) { const d = Math.hypot(x, z) / BH, a = Math.atan2(z, x), edge = 17 * (0.9 + 0.2 * G.hash(Math.floor((a + 4) * 3.4), 41)); if (d < edge) return G.hash(Math.floor((a + 4) * 5), Math.floor(d / 3.5), 42) < 0.3 ? '#e6cd8b' : '#dfc27a'; return sandK.flat(x, z); },
+    // no edge, so the shape is told by the light: the side turned to it, the far side, the side turned away
+    wall(x, y, q) { const turn = q.n[0] / Math.hypot(q.n[0], q.n[1]), t = turn < -0.3 ? '#e6cb84' : turn > 0.3 ? '#a98a4c' : '#cbab5e'; return -y >= D - 3 ? '#c2a055' : G.hash(q.facet, Math.floor(q.rho * 7), 43) < 0.18 ? G.mix(t, '#a07a44', 0.25) : t; },
+  };
+  const h = hole({ x: 0, r: R, depth: D, sides: 40, rough: 0.04, seed: 11, rim: 0.4 * BH, soft: true, floorU: 0.45, prof });
+  const w = craterWorld({ K, holes: [h] });
+  w.floor = -D; w.hole = h;
+  return w;
+}
+// glacier ice 9.5 x 2.6: a broken upright edge in steps of no more than 0.8, plates tipped along it
+function iceEdge() {
+  const R = 9.5 * BH, D = 2.6 * BH;
+  const h = hole({ x: 0, r: R, depth: D, sides: 20, rough: 0.14, seed: 13, ledges: [58, 116, 158], rim: 0.25 * BH, floorU: 0.55 });
+  const w = craterWorld({ K: iceK, holes: [h], slabs: plates({ R, n: 16, seed: 29, lift: 54, drop: 30, top: '#d6e9ef', side: '#5f8ca1', thick: 24 }),
+    floorBlocks: floorBlocks(0, R, -D, 10, 133).filter((b) => Math.abs(b.x) > 2.2 * BH || b.z > 4 * BH) });
+  w.floor = -D; w.hole = h;
+  return w;
 }
 
 const W = 1776, H = 999;
@@ -391,7 +433,16 @@ const base4 = [
   { id: 'trench', title: 'Rock: the trench a skidding body leaves (he came from the left)', world: trench, tall: 14 * BH, cx: 0.5 * BH, feet: -1.5 * BH, who: 1.5 * BH, note: '4.6 wide, 2.2 deep: scoop, raised edges, the heap where he stopped.' },
 ];
 const street2 = streetCrater(6.4, 2.3, 21), street4 = streetCrater(12.4, 4.4, 23), sandW = sandCrater();
+const soilE = soilEdge(), soilN = soilEdge(9.5), sandE = sandCone(), iceE = iceEdge();
+// how far each lip stands from the fighter along his own line, in body heights (the picture reaches 10.6 each way)
+const lips = (w) => [Math.PI, 0].map((a) => (w.hole.at(Math.cos(a) * BH, Math.sin(a) * BH).R / BH).toFixed(1)).join(' left, ') + ' right';
 const NEW = {
+  edge: { title: 'The new sizes: does a fighter in the middle see the edge?', views: [
+    { id: 'edge-soil', title: 'Soil, 13.2 by 3.9', note: 'A torn edge in two steps under the turf, then fallen soil. Lips ' + lips(soilE) + '; the picture reaches 10.6 each way.', world: soilE, tall: 12 * BH, cx: 0, feet: -3.9 * BH, who: 0, face: 'band' },
+    { id: 'edge-soil95', title: 'Soil again, brought down to 9.5 by 3.9', note: 'The same edge and fallen soil. Lips ' + lips(soilN) + '.', world: soilN, tall: 12 * BH, cx: 0, feet: -3.9 * BH, who: 0, face: 'band' },
+    { id: 'edge-sand', title: 'Sand, 9.5 by 2.9', note: 'Walls slid to 30 degrees, no edge, smooth slid sand lying out to 17. Lips ' + lips(sandE) + '.', world: sandE, tall: 12 * BH, cx: 0, feet: -2.9 * BH, who: 0, face: 'band' },
+    { id: 'edge-ice', title: 'Glacier ice, 9.5 by 2.6', note: 'A broken upright edge in short steps, plates tipped along it. Lips ' + lips(iceE) + '.', world: iceE, tall: 12 * BH, cx: 0, feet: -2.6 * BH, who: 0, face: 'band' },
+  ] },
   street: { title: 'The street from the fight’s own camera', views: [
     { id: 'st2-today', title: 'A full hit at tier 2, the near ground as today', note: '6.4 body heights in radius, 2.3 deep. Road, kerb and town behind.', world: street2, tall: 12 * BH, cx: 0, feet: -2.3 * BH, who: 0 },
     { id: 'st2-cut', title: 'The same hole with the cut face', note: 'Paving, road base, a gravel line, soil. Both lips are inside the picture.', world: street2, tall: 12 * BH, cx: 0, feet: -2.3 * BH, who: 0, face: 'cut' },
