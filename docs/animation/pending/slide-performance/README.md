@@ -1,6 +1,6 @@
 # The proud slide, off (Animation, 2026-12-22)
 
-Design: `docs/animation/slide-performance.md`. Three patches, applied in this order on main. All off: nothing changes on screen without a flag.
+Design: `docs/animation/slide-performance.md`. Three patches, applied in this order on main. All off: nothing changes on screen without a flag. These replace the ones committed as 1ba63391b.
 
 | Patch | Paths | What it is |
 | :--- | :--- | :--- |
@@ -8,10 +8,10 @@ Design: `docs/animation/slide-performance.md`. Three patches, applied in this or
 | `slide-proud.patch` | render/anim, data/anim | The proud fighter's slide in beats, and the short slide's one shape. Switch `--slide-proud`. Data `data/anim/slide.json`; poses `render/anim/tools/waves/slide1.mjs`. |
 | `slide-schema.patch` | tools/schemas, tools/fixtures (Tools' grant) | The schema for `slide.json`, its map line and four fixture cases. Needed with `slide-proud.patch`. |
 
-**Timing.** Beats move on by the share of the starting speed left, with a floor of a few ticks each. The failed try fires when the leading heel passes a real crest of the ground (a column higher than both neighbours); `pitch_by` is the fallback where the ground has none. A start under `short_below` plays one shape and then the ride. A hop off a crest carries the beat on (`gap_ticks`).
+**Timing.** Flat, turn, the try and the fall move on by the share of the starting speed left, with a floor of a few ticks each. The try that works goes by speed: the brace under 900 units a second (`claw_below`), getting up under 400 (`rise_below`). A landing that arrives under 900 goes straight to the brace. Between the fall and the brace a fast body lies down on hip and elbow. A bounce of `hop_ticks` or fewer counts as ground. The failed try fires when the leading heel passes a real crest; `pitch_by` is the fallback. A start under `short_below` plays one shape and then the ride.
 
-**Checked** (scratch copy): `anim_check --set=sp`, 0 failed; `validate.js`, 0 errors; pose lint on the seven poses, 0 issues.
+**Checked** (scratch copy, main at 2477e4bf0): `anim_check --set=sp`, 0 failed; `validate.js`, 0 errors; pose lint on the eight poses, 0 issues; the outlines at 45, 77 and 93 pixels; pictures of three staged throws beside today's.
 
-**Not checked:** the whole anim_check and the push set; how it looks (no picture or clip yet, so no look-gate side by side); whether the crest beat fires on the folded ground (the staged slide was not read for it); a skid that becomes a tumble from a real launch (the test calls the read itself, because the staged landings arrive at their tumble by a `land`).
+**Not checked:** the whole anim_check and the push set; Combat's own throw and the mended trench (the pictures are Animation's own staged launch); a look-gate side by side and the flash modes, due when the switch goes on; the crest beat on folded ground; a skid that becomes a tumble from a real launch (the test calls the read itself).
 
-**Known.** The staged slide lasted about half a second of sliding, shorter than the page's tier 3 reference, so the beats are timed tight (4 to 5 ticks each). Feet are not placed while he rides out. The beaten and furious read is taken and held, and picks no pose yet; it is Animation's own copy until Simulation's shared read exists.
+**Known.** In today's build some staged throws stop from well over 900, because the sim ends a roll on its own time limit (`sim/world/contact.gd`, the capped tail). On those the brace and the get-up play on a body that has stopped; nothing in the pose covers it, and World has the line. Feet are not placed while he rides out. The beaten and furious read is taken and held, and picks no pose yet; it is Animation's own copy until Simulation's shared read exists.
