@@ -44,3 +44,12 @@ No path in the game builds a gen 2 planet setup yet (`_match_setup` adds only th
 - `ui/tools/hud_check.gd` `_loading_rules`: every phase has its own short line; at ten sizes the line, the bar and the Back button fit the safe area (the button at the menu's touch size, under the bar), over the text floor; the bar only grows and is held to 0 to 1; the picture changes by whole percents; on a real HUD with no match built, up, redrawn at most 101 times over a thousand steps, gone on hide; Back: Esc, a pad's B and a click on the button each ask once, and P, Enter, a held Esc, a pad's A and clicks off the button do not; the menu says when its choices change.
 - `ui/tools/load_check.gd`: the host with strict on. A match with no planet or a gen 1 planet starts at once; a cold gen 2 planet waits without touching the sim, the phases come in order, progress never goes back, the match then starts and is the same match (gameplay hash at tick 0 and after 120 ticks) as one started with strict off; a planet already made does not wait; prefetch (the same choice leaves the work, another starts over, Start takes up that very job and its progress, a planet made ahead means no screen, no planet or a gen 1 one or a tool drops or never starts it); cancel_load leaves nothing (no load, no work ahead) and the same choice then starts afresh.
 - Still: the screen mid-load on a gen 2 setup, from a web build with a scratch-only `?gen2` hook (see the park's README).
+
+## One bar for the whole load (2026-12-21)
+
+A load is three jobs: the planet being made, the match's own start, and the panes being built. Each counted for itself, so the bar ran to 92%, fell back to 5% and then sat full while the panes were built (measured on a Small planet: full and still for 12 of 20 seconds). Now:
+
+- One bar: the planet 55%, the match's start 15%, the panes the rest. With the planet made ahead, the last two take the whole bar. It never goes back.
+- Two more lines: "Setting up the match" and "Almost ready" (drafts for Legal). Back is offered up to the panes, as before.
+- The panes are asked how far they are (`UiHud.build_share_fn`, the host's `build_share`). Through one long piece the bar goes on slowly towards 97%.
+- `UiHud.loading_share()` is the bar's figure: what a network friend is told (`lan_build_progress`).

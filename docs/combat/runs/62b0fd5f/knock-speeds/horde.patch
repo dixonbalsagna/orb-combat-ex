@@ -1,0 +1,22 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 60a8442..4356bab 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -44,7 +44,7 @@
+   },
+   "blow": {
+     "worth": {"light": 1, "medium": 2.5, "heavy": 6},
+-    "sendBh": {"medium": 1, "heavy": 3},
++    "sendBh": {"medium": 0.9, "heavy": 3},
+     "shot": {"light": 1, "heavy": 2.5},
+     "flurry": {"enabled": true, "windowTicks": 12, "worth": 0.5, "fodder": false},
+     "_flurry": "GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10): a light, or a shot counting as one, on a bruiser or a speedster, pressed within windowTicks of the same seat's last light on that body, counts worth of itself (the ticks between the two presses, not the landings; a shot counts from when it lands); the first light of a flurry counts whole. Fodder unchanged unless fodder (the next lever); the other seat's lights never count. Said on the blow's cue (horde_blow half)",
+@@ -106,7 +106,7 @@
+   "_beams": "Game Design, rulings-2026-12-20.md section 5: the right stick's beam in Pile-On, as in a fight (the beam in space, DirBeamSpace; with its trial off the refusal stays). Its column touches each pack body on its line once, never a player; a touch is worthPerStage x its stage of toughness (2 to 12), through any guard, and a body it breaks is sent along its line (the juggle on) or falls heavy; a speedster may step out by the computer's draw. It carves as in a fight, its price the stage's ki, and a pack blow that lands spoils its charge before it fires (no ki). Off on main",
+   "energyOnFall": {"enabled": false, "fodder": 2, "grunt": 4, "slamBonus": 2},
+   "_energyOnFall": "energy for a knock-out (Orb's question 6): the player who fells a body gains this much energy (a grunt is a bruiser or a speedster). Off until Orb answers. slamBonus (Game Design, rulings-2026-12-20.md section 5): with the juggle on, a slam's knock-out pays this much more",
+-  "knock": {"enabled": false, "bh": {"light": 0.3, "medium": 1.0, "heavy": 2.0}, "ticks": {"light": 6, "medium": 8, "heavy": 10}, "riseDeg": 8, "stickDeg": {"up": 45, "down": 45}, "standBh": 0.5},
++  "knock": {"enabled": false, "bh": {"light": 0.3, "medium": 1.0, "heavy": 2.0}, "ticks": {"light": 6, "medium": 8, "heavy": 12}, "riseDeg": 8, "stickDeg": {"up": 45, "down": 45}, "standBh": 0.5},
+   "_knock": "Game Design, rulings-2026-12-20.md section 3 (Orb's LAN Pile-On): a blow that doesn't fell knocks its body along the blow's line, bh body heights by weight over ticks (a point rush: the walls' stop at a face applies), and it reels where that takes it; in the air it keeps its height. It goes away from the attacker along the line (its bearing the line's, so inside buildings.md's 20-degree cone in the ground plane) at a rise of its own: a face button riseDeg, a right-stick up strike stickDeg.up, a down strike stickDeg.down downward (on a standing body, within standBh of its floor, the ground takes the down and it slides level the whole way), toward level (Combat's numbers, taking Encounter's first values). A shot knocks along its shooter's line, a bolt as a light and a charged shot as a medium. GD's first values (bh); Combat sets every number. Off on main",
+   "toughByWave": {"enabled": false, "worth": {"fodder": 6, "speedster": 8, "bruiser": 12}, "perWave": 0.1, "maxMul": 2.0, "twoMul": 1.25, "guard": {"fromWave": 3, "share": 0.5, "frontDeg": 60}},
+   "_toughByWave": "Game Design, rulings-2026-12-20.md section 1: tougher means more to break. A body arrives with worth by kind (twice pack.<kind>.worth) x (1 + perWave a wave after the first), at most maxMul; with two players the count grows (two.countMul) and the toughness by twoMul (Combat's 1.25, the rule's twoPlayers.toughMul: kept here so the switch off leaves pack.twoPlayers.toughMul and today's game as they were). guard: from fromWave a bruiser that isn't winding up takes a blow from in front (the attacker within frontDeg of its facing, either side) at share, a hit of kind guard; a heavy, a charged shot, and a blow from the side or behind go through whole (with section 5: a charged strike, a beam, a slam). GD's first values; Combat sets every number. Off on main: pack.<kind>.worth as it was",

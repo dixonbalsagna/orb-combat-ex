@@ -8,6 +8,34 @@ extends RefCounted
 ## so hud_check proves the line and the bar are on screen at every size; the HUD draws the plan in a layer of its own, over everything, and nothing here reads or writes the sim.
 
 const PHASES: Array = ["plates", "climate", "rivers", "places", "ring"]
+# A load is three jobs, each counting from 0 to 1 (or not at all): the planet being made (PHASES), the match's own start ("match") and the panes being built (a full bar from
+# the host). The one bar shares itself between them, so it never goes back and does not sit full while the panes are built.
+const PLANET := 0.55   # the planet's share of the bar, when this load makes one
+const MATCH := 0.15    # the match's start; the panes have the rest
+# One of the panes' pieces can take many seconds and say nothing of itself: the bar then goes on slowly towards CREEP_TO, so the screen never looks stopped.
+const CREEP_S := 40.0
+const CREEP_TO := 0.97
+
+
+## The bar `dt` seconds later with nothing new from the host: a share of what is left to CREEP_TO, never past it.
+static func creep(at: float, dt: float) -> float:
+	return at + maxf(CREEP_TO - at, 0.0) * (1.0 - exp(-maxf(dt, 0.0) / CREEP_S))
+
+
+## The bar for a job's `progress`: `planet_seen`, this load has made a planet (a planet made ahead leaves the other two the whole bar); `share`, the panes built, 0 to 1 (-1 not said).
+static func overall(phase: String, progress: float, planet_seen: bool, share: float = -1.0) -> float:
+	var from: float = PLANET if planet_seen else 0.0
+	var match_end: float = PLANET + MATCH if planet_seen else MATCH / (1.0 - PLANET)
+	if progress >= 1.0:
+		return match_end + (1.0 - match_end) * clampf(share, 0.0, 1.0)
+	if phase == "match":
+		return lerpf(from, match_end, clampf(progress, 0.0, 1.0))
+	return PLANET * clampf(progress, 0.0, 1.0)
+
+
+## The line a job reads: the planet's phases as they are, the match's start, and the panes after it.
+static func stage(phase: String, progress: float) -> String:
+	return "finish" if progress >= 1.0 else phase
 
 
 ## The line for a phase (from the data); a phase this build does not know says the first one's general words.
@@ -40,7 +68,7 @@ static func plan(vp: Vector2, s: float, dp: float, safe: Rect2, st: Dictionary) 
 	var track := Rect2(cx - bar_w * 0.5, top + UiText.height(fs) + gap, bar_w, bar_h)
 	var fill := Rect2(track.position, Vector2(track.size.x * progress, track.size.y))
 	var back := Rect2(cx - btn_w * 0.5, track.end.y + gap2, btn_w, tm)
-	var back_on: bool = float(st.get("progress", 0.0)) < 1.0   # a full bar is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
+	var back_on: bool = bool(st.get("back_on", float(st.get("progress", 0.0)) < 1.0))   # a job that has counted to full is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
 	var back_pos := Vector2(cx, back.position.y + (tm + UiText.ascent(bfs) - (UiText.height(bfs) - UiText.ascent(bfs))) * 0.5)
 	var fits: bool = tw <= area.size.x - 32.0 and area.encloses(track) and area.encloses(back) and area.encloses(Rect2(cx - tw * 0.5, top, tw, UiText.height(fs))) and UiText.width(back_text, bfs) <= btn_w
 	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_on": back_on, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}

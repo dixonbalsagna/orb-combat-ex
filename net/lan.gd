@@ -780,7 +780,7 @@ func _emitState(now: float) -> void:
 
 
 ## What the warning card shows on the joining PC: the host's planet size, who plays whom (fighter ids; UI names them) and, when the host set
-## one, its wave count ("waves").
+## one, its wave count ("waves") and attack speed ("pace").
 func _matchInfo() -> Dictionary:
 	var S: SimState = gameHost.S
 	var me: int = int(SLOTS2[local]) if two else local
@@ -790,6 +790,8 @@ func _matchInfo() -> Dictionary:
 	var info: Dictionary = {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
 	if gameHost.setup_used.has("waves"):
 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
+	if gameHost.setup_used.has("pace"):
+		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
 	return info
 
 

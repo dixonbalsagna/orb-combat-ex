@@ -225,6 +225,7 @@ func _ready() -> void:
 	ui_hud.new_match_requested.connect(func(): start_match(fresh_seed()))
 	ui_hud.menu_changed.connect(_on_menu_changed)
 	ui_hud.loading_back_requested.connect(_on_loading_back)
+	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
 	ui_hud.option_changed.connect(_on_option_changed)
@@ -553,6 +554,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_slots_part())
 	su.merge(_horde_part())
 	su.merge(_waves_part())
+	su.merge(_pace_part())
 	return su
 
 
@@ -575,6 +577,15 @@ var _waves: int = 0
 
 func _waves_part() -> Dictionary:
 	return {"waves": clampi(_waves, 1, 12)} if _waves > 0 and _horde else {}
+
+
+## The host's attack-speed row (UI; docs/combat/game-speed.md): a set of horde.json pace.sets, part of every Pile-On's setup while one is picked.
+## "" is today's speed: the setup then names none.
+var _pace: String = ""
+
+
+func _pace_part() -> Dictionary:
+	return {"pace": _pace} if _pace != "" and _horde else {}
 
 
 func _horde_part() -> Dictionary:
@@ -1613,6 +1624,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	_ai_level = str(cfg.get("ai_level", ""))
 	_horde = str(cfg.get("mode", "")) == "horde"
 	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
+	_pace = str(cfg.get("pace", ""))
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if bool(cfg.get("intros", true)):
@@ -1622,6 +1634,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 		su.merge(_ai_part())
 		su.merge(_slots_part())
 		su.merge(_waves_part())
+		su.merge(_pace_part())
 		su.merge(_horde_part())
 		start_match(sd, ai, su)
 	_planet_next = {}
@@ -1653,10 +1666,16 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if cfg.has("waves"):
 		_waves = int(cfg["waves"])
+	_pace = str(cfg.get("pace", ""))
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
 	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
+	if su["horde"]:   # ... with the host's waves and attack speed, whatever mode the menu's last solo match was (_horde is a solo Start's)
+		if _waves > 0:
+			su["waves"] = clampi(_waves, 1, 12)
+		if _pace != "":
+			su["pace"] = _pace
 	_planet_next = {}
 	_menu_seed = -1
 	return {"seed": sd, "setup": su}
@@ -1681,15 +1700,12 @@ func lan_building() -> bool:
 	return host.loading() or not _build_queue.is_empty()
 
 
-## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second; Orb's LAN test of d0e047ef,
-## where a big planet's build looked hung): one figure that only rises, the planet's load and the match's own start (SimHost.load_progress) to 0.8,
-## then the stepped build's steps done over those queued (build_share) from 0.8 to 1 while the panes are built (Netcode: a bar that reached 100% and
-## began again at 0 read as the build starting over). -1 when nothing is being built.
+## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second): the loading screen's own figure, which only rises across
+## the planet's load, the match's own start and the panes (UiLoading.overall; each job counts from 0 for itself). -1 when nothing is being built.
 func lan_build_progress() -> float:
-	if host.loading():
-		return 0.8 * clampf(host.load_progress(), 0.0, 1.0)
-	var b: float = build_share()
-	return -1.0 if b < 0.0 else 0.8 + 0.2 * b
+	if not host.loading() and _build_queue.is_empty():
+		return -1.0
+	return ui_hud.loading_share()
 
 
 ## Legal RL-362: a network match plays with Reduce flashing on and locked (UI holds it from Host or Join); the link starts none otherwise.

@@ -472,6 +472,15 @@
       "path": ["play", "hostWaves"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "pile_attack_speed",
+      "what": "In Pile-On the host picks how fast the enemies attack: today's speed, or a slower one with fewer attacks and a longer warning before each.",
+      "owner": "Combat (docs/combat/game-speed.md)",
+      "file": "data/fight/horde.json",
+      "path": ["pace", "offered"],
+      "from": false,
+      "to": true
     }
   ]
 }

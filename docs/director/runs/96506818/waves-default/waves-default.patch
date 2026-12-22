@@ -1,0 +1,18 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 60a84422c..d11803ea0 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -36,10 +36,10 @@
+     "dodgeAgainTicks": 30,
+     "perfectReelTicks": 20,
+     "hostWaves": false,
+-    "hostWavesDefault": 6,
++    "hostWavesDefault": 4,
+     "climb": {"fodder": -2, "bruiser": 2, "speedster": 1},
+-    "capPerWave": 180,
+-    "_hostWaves": "Game Design, rulings-2026-12-20.md section 4: the host sets the run's waves (the core's S.horde.count, from the setup's \"waves\", 1 to 12; hostWavesDefault, 6, when the setup names none). A run no longer than the waves list (8 rows) takes its rows spread evenly from the first to the last, rounding halves up, so its last wave is the last row's mix (6 waves: rows 1, 2, 4, 5, 7 and 8; 3 waves: 1, 5 and 8); a longer one plays the rows, then each wave past the eighth adds climb of each kind (fodder never under none); toughness rises by toughByWave. The backstop is capPerWave seconds a wave (cap.seconds is not read). Off on main: the list and cap.seconds, as today",
++    "capPerWave": 300,
++    "_hostWaves": "Game Design, rulings-2026-12-20.md section 4: the host sets the run's waves (the core's S.horde.count, from the setup's \"waves\", 1 to 12; hostWavesDefault, 4 while the old waves ship (docs/design/pile-on-waves.md), when the setup names none). A run no longer than the waves list (8 rows) takes its rows spread evenly from the first to the last, rounding halves up, so its last wave is the last row's mix (4 waves: rows 1, 3, 6 and 8; 6 waves: rows 1, 2, 4, 5, 7 and 8; 3 waves: 1, 5 and 8); a longer one plays the rows, then each wave past the eighth adds climb of each kind (fodder never under none); toughness rises by toughByWave. The backstop is capPerWave seconds a wave (300 since 21 December: at 180 a lone player at QA's measured pace hit it in a six-wave run's last wave) (cap.seconds is not read). Off on main: the list and cap.seconds, as today",
+     "_play": "spacing: two pack blows never land on one player within this many ticks. settle: no wind-up this long after arriving. open: a body that has swung hangs open. behindWindupMin: a wind-up from behind is never shorter. seenBh: its mark within sight. entryEaseTicks: the entrance slows evenly to its stop over this many last ticks (0: a straight rush that stops dead, as before; Game Design, rulings-2026-12-14.md section 1). farFlatOut: beyond farBh (past the lunge's reach) a circling body flies flat out, inside it at its speedMul (Game Design, rulings-2026-12-14.md sections 1 and 4; off: its speedMul everywhere, as before). leashBh: past it, a place re-marks to the nearest seat that is up. crowdBh: the circle round its mark. dodgeAgainTicks: a clean dodge tap has no other dodge tap this long before it. perfectReelTicks: a grunt's reel after a strong block"
+   },
+   "blow": {

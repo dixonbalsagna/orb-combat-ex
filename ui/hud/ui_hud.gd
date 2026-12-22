@@ -296,7 +296,9 @@ var _l_gate_back: UiLayer
 var _notice_pending: Array = []        # a How to play card asked for while the notice was up: [first_run, page], opened when it closes
 var _l_notice: UiLayer
 var _l_loading: UiLayer
-var _load_state: Dictionary = {}       # the planet loading screen while one is up: {phase, progress} (docs/ui/planet-load.md); empty when none
+var _load_state: Dictionary = {}       # the planet loading screen while one is up: {phase, progress, back_on} (docs/ui/planet-load.md); empty when none. progress is the whole load's
+var _load_planet := false              # this load has made a planet (UiLoading.overall)
+var build_share_fn: Callable = Callable()   # () -> float: how far the panes are built, 0 to 1, or -1 (the host's build_share): the bar moves on through them
 ## The register's answer for the split divider's slam flash (UI draws it; Camera supplies the `slam` amount): the host sets `flash_fn(kind, strength, area) -> 0..1`, the share of the
 ## flash it allows (VFX's flash register); UI asks once as a slam begins. Under Reduce flashing or Reduced motion the divider does not flash at all.
 var flash_fn: Callable
@@ -336,8 +338,7 @@ var _pm_sim: Dictionary = {}       # the bridge's feed this frame, and the field
 var _pm_field = null
 var _pm_view := Basis()
 var _pm_rect := Rect2()
-var _pm_under := 99.0              # seconds since a body was last behind the globe
-const PM_CLEAR_HOLD := 1.0         # the globe stays away this long after the body has left, so it does not blink
+var _pm_holes: Array = [Vector4.ZERO, Vector4.ZERO]   # where the globe is cut for the players' fighters just now (centre, radii)
 var banner_cover_any := false      # measuring only: true counts every body in the fight, not just the players' own
 var _ban_clear := 99.0             # seconds since a body last stood in the banner's words
 const BANNER_CLEAR_HOLD := 0.3     # the banner's words stay away this long after the body has left, so they do not blink
@@ -416,6 +417,7 @@ func _ready() -> void:
 	_globe_land = UiGlobeLand.new()   # the planet map's land, under its trail and marks
 	add_child(_globe_land)
 	_l_globe = _layer(_paint_globe)
+	_l_globe.material = UiGlobeLand.cut_material()
 	_l_alert = _layer(_paint_alert)
 	_l_many = _layer(_paint_many)
 	_l_tug = _layer(_paint_tug)
@@ -676,6 +678,7 @@ func mark_match_played() -> void:
 
 ## The menus' clock moves with the game's when the game runs, and by real time when it does not (the pause menu, the start menu: the host advances the HUD by 0), so a menu always slides in.
 func _process(delta: float) -> void:
+	_loading_step(delta)
 	if _dt <= 0.0:
 		_ut += delta
 
@@ -1336,13 +1339,15 @@ func _update_globe() -> void:
 	var feed: Dictionary = planet_map_fn.call() if planet_map_fn.is_valid() else _pm_sim
 	UiPlanetMap.sample(_pm_state, feed)
 	var on: bool = _map_size() != "" and not feed.is_empty() and layout.map.size.y > 0.0 and _lb < 0.5 and not hub.models.is_empty() and intro_skip_text() == ""
-	if not on or _globe_covered():
+	if not on:
 		_globe_off()
 		return
 	_pm_feed = feed
 	_pm_rect = layout.map
 	_pm_view = UiPlanetMap.view(_pm_state, feed, _dt, bool(opts["reduced_motion"]))
 	_globe_land.show_at(_pm_rect, _pm_view, _pm_field)
+	_pm_holes = _globe_holes()
+	_globe_land.cut(_pm_holes, _l_globe.material as ShaderMaterial)
 	_l_globe.update_sig(UiPlanetMap.sig(_pm_state, feed, _pm_view, _pm_rect))
 
 
@@ -1420,15 +1425,18 @@ func _over_place(spots: Array) -> int:
 	return _over_spot if _over_spot < spots.size() else -1
 
 
-## Whether a fighter is behind the globe (or was within the last second): it is then not drawn, a clean cut, never a fade, as the control legend does (legend_clear).
-func _globe_covered() -> bool:
-	var under := false
+## The globe stays on the screen and is cut away where a player's fighter is, so they pass in front of it: the oval inside their body box, which holds them standing or flying flat. Enemies are not cut for.
+## The anchor's "visible" is not asked: in one view it is false for player two, and for player one past the unshown divider (split_frame.hud_anchor), with both in plain sight. A fighter off the screen has no body box.
+func _globe_holes() -> Array:
+	var out: Array = [Vector4.ZERO, Vector4.ZERO]
 	if anchor_fn.is_valid():
 		for i in range(mini(2, hub.models.size())):
-			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
-			under = under or (bb.size.x > 0.0 and bool(_anchor(i).get("visible", true)) and bb.intersects(layout.map))
-	_pm_under = 0.0 if under else _pm_under + _dt
-	return _pm_under < PM_CLEAR_HOLD
+			var an: Dictionary = _anchor(i)
+			var bb: Rect2 = UiHints.body_box(an, layout.vp)
+			if bb.size.x > 0.0 and bb.intersects(layout.map):
+				var c: Vector2 = bb.get_center()
+				out[i] = Vector4(c.x, c.y, bb.size.x * 0.5, bb.size.y * 0.5)
+	return out
 
 
 ## Whether a player's body stands where the wave banner's words would be (or did within BANNER_CLEAR_HOLD): the hub then holds the banner back, once (hub.banner_covered, banner_hidden), a clean cut, never a fade.
@@ -2097,6 +2105,13 @@ func _menu_load() -> void:
 			_menu_cfg["planet_size"] = UiModes.size_of(s.get("planet_size", UiModes.size_default()))
 		_menu_fix_pair()
 	_menu_cfg["waves"] = UiData.waves_of(s.get("waves", UiData.WAVES_DEFAULT))   # the host's count, or this player's own run's
+	_menu_cfg["pace"] = UiData.pace_of(s.get("pace", ""))   # the pack's attack speed, remembered the same way
+
+
+## The Enemy attacks row goes round its choices.
+func _menu_pace_step(d: int) -> void:
+	var list: Array = UiData.paces()
+	_menu_cfg["pace"] = list[posmod(list.find(UiData.pace_of(_menu_cfg.get("pace", ""))) + d, list.size())]
 
 
 ## The Waves row goes round 1 to 12.
@@ -2333,6 +2348,8 @@ func _menu_activate(row: String) -> void:
 			_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), 1)
 		"waves":
 			_menu_waves_step(1)
+		"pace":
+			_menu_pace_step(1)
 		_:
 			if UiMenu.CHECKS.has(row):
 				_menu_cfg[row] = not bool(_menu_cfg.get(row, true))
@@ -2381,6 +2398,8 @@ func _menu_page_action(act: String, row: String, rows: Array) -> void:
 				_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), d)
 			elif row == "waves":
 				_menu_waves_step(d)
+			elif row == "pace":
+				_menu_pace_step(d)
 			elif UiMenu.CHECKS.has(row):
 				_menu_cfg[row] = not bool(_menu_cfg.get(row, true))
 		"accept":
@@ -2472,6 +2491,8 @@ func _menu_press(h: Dictionary) -> void:
 			"cycle":
 				if row == "waves":
 					_menu_waves_step(int(h["value"]))
+				elif row == "pace":
+					_menu_pace_step(int(h["value"]))
 				elif row == "psize":
 					_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), int(h["value"]))
 				else:
@@ -2674,6 +2695,7 @@ func _lan_show(was_card: String) -> void:
 			if str(lan.match_info.get("planet_size", "")) != "":
 				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
 			_menu_cfg["join_waves"] = UiData.waves_of(lan.match_info["waves"]) if lan.match_info.has("waves") else 0
+			_menu_cfg["join_pace"] = str(lan.match_info.get("pace", ""))
 			_menu_go(UiMenu.PAGE_SETUP, maxi(UiMenu.rows_page(UiMenu.PAGE_SETUP, _menu_cfg, false, false).find("start"), 0))   # the focus starts on I understand, start
 		return
 	if _menu_page != "lan" or was_card != lan.card:
@@ -3113,8 +3135,35 @@ func notice_scroll_by(dy: float) -> void:
 ## It only reads what the host passes: nothing here touches the sim. hide_loading() when the match starts.
 func show_loading(phase: String, progress: float) -> void:
 	_relayout()
-	_load_state = {"phase": phase, "progress": progress}
+	var far: float = float(_load_state.get("progress", 0.0))   # 0 when no screen was up: a new load
+	if _load_state.is_empty():
+		_load_planet = false
+	_load_planet = _load_planet or UiLoading.PHASES.has(phase)
+	var at: float = maxf(far, UiLoading.overall(phase, progress, _load_planet, _build_share()))
+	_load_state = {"phase": UiLoading.stage(phase, progress), "progress": at, "back_on": progress < 1.0}
 	_l_loading.update_sig(UiLoading.sig(loading_plan()))
+
+
+func _build_share() -> float:
+	return float(build_share_fn.call()) if build_share_fn.is_valid() else -1.0
+
+
+## The whole load's figure while the screen is up, else -1: what a network friend is told (the host's lan_build_progress).
+func loading_share() -> float:
+	return float(_load_state["progress"]) if is_loading() else -1.0
+
+
+## Every frame while the panes are built: the host says nothing then, so the bar asks how far they are, and goes on slowly through a long piece.
+func _loading_step(dt: float) -> void:
+	if not is_loading() or bool(_load_state.get("back_on", true)):
+		return
+	var at: float = UiLoading.creep(float(_load_state["progress"]), dt)
+	var share: float = _build_share()
+	if share >= 0.0:
+		at = maxf(at, UiLoading.overall("match", 1.0, _load_planet, share))
+	if at > float(_load_state["progress"]):
+		_load_state["progress"] = at
+		_l_loading.update_sig(UiLoading.sig(loading_plan()))
 
 
 ## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest. Only while the planet is being made (bar under full): once it is made and the match is built, the press does nothing.
@@ -3126,7 +3175,7 @@ func _loading_input(event: InputEvent) -> void:
 		back = event.pressed and event.button_index == JOY_BUTTON_B
 	elif event is InputEventMouseButton:
 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
-	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
+	if back and bool(_load_state.get("back_on", true)):   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
 		_loading_back()
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		get_viewport().set_input_as_handled()

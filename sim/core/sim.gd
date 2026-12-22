@@ -113,6 +113,8 @@ class MatchJob extends RefCounted:
 		if done:
 			return true
 		pieces += 1
+		S.pace = SimHorde.paceOf(setup)
+		SimHorde.bindPace(S)
 		if phase > 0:   # the match's statics, as the head set them (another sim may have stepped since)
 			SimConst.setPlanet(S.planetNC)
 			SimConst.setArena(S.arenaCols)
@@ -387,6 +389,7 @@ static func _step(S: SimState, inputs) -> bool:
 		WorldBiomes.worldId = S.worldId
 	SimField.bindStep(S)   # a field world's read: this match is the one reading, and no far scope is open
 	SimPower.bindStep(S)
+	SimHorde.bindPace(S)
 	if S.stage != null:
 		return _stepFights(S, inputs)
 	var dtReal: float = SimConst.DT

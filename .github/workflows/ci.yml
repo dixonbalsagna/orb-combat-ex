@@ -481,6 +481,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
       - name: Juggle core, negative control (no hang must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd -- --negative-control'
+      - name: "Attack speed (Pile-On's enemy attacks at one of horde.json's pace sets, a choice a match: only the set's numbers change, no choice is the same match to the bit, two speeds in one process, a snapshot put back; Combat, game-speed; about 1 min)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pace_check.gd'
+      - name: Attack speed, negative control (a speed taken off every step must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/pace_check.gd -- --negative-control'
       - name: Pose index check (the swing's pose list from its index is the walk's, bit for bit, on three planets and through swinging city matches; Simulation, swing-index; about 1 min)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pose_index_check.gd'
       - name: Pose index check, negative control (cells with no radius must miss buildings)

@@ -1,0 +1,235 @@
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index d5eefd25..1ed3b69f 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -222,2 +222,4 @@
+     "load_ring": "[Ĺááýýííñĝ öüüţ ţĥéé ĝŕööüñď]",
++    "load_match": "[Šééţţííñĝ üüp ţĥéé mááţçĥ ]",
++    "load_finish": "[ÅÅĺmööšţ ŕéááďý]",
+     "load_back": "[Bááçķ ţöö ţĥéé mééñü]",
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 83e2a464..cdaec1a2 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -94,3 +94,3 @@
+   },
+-  "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
++  "prompt": { "load_plates": "Raising the continents", "load_climate": "Setting the winds and weather", "load_rivers": "Cutting the rivers", "load_places": "Founding the towns", "load_ring": "Laying out the ground", "load_match": "Setting up the match", "load_finish": "Almost ready", "load_back": "Back to the menu", "special": "SPECIAL", "transform": "TRANSFORM", "attack": "ATTACK", "attack_hint": "TAP  HOLD  SWIPE UP", "guard": "GUARD", "guard_hint": "HOLD", "power": "POWER", "power_hint": "HOLD", "move": "MOVE", "move_hint": "FLICK TO DODGE",
+     "horde_teach_juggle": "Hit it again while it's in the air.", "horde_teach_juggle_keys": "Hit it again while it's in the air.", "horde_teach_slam": "Slam it: the big blow, or strike down.", "horde_teach_slam_keys": "Slam it: {signature}, or strike down.", "horde_teach_beam": "Energy + strike stick: beam.", "horde_teach_beam_keys": "{mode} + {strike}: beam.", "howto_pile_beam_keys": "Beam: hold {mode}, hold {strike}, let go to fire. A beam never hits your partner.", "howto_pile_beam_keys_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire. A beam never hits your partner.", "horde_teach_charge": "Hold the big blow or strike stick: charge.", "horde_teach_charge_keys": "Hold {signature} or {strike}: charge.", "howto_pile_charge_keys": "Hold {strike} or {signature} to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge.", "howto_pile_slam_keys": "Catch a body you sent flying and hit it again. Press {signature}, or strike down, to slam it to the ground.",
+diff --git a/docs/ui/planet-load.md b/docs/ui/planet-load.md
+index dc7a1d5b..c87db8ff 100644
+--- a/docs/ui/planet-load.md
++++ b/docs/ui/planet-load.md
+@@ -44,3 +44,12 @@ No path in the game builds a gen 2 planet setup yet (`_match_setup` adds only th
+ - `ui/tools/hud_check.gd` `_loading_rules`: every phase has its own short line; at ten sizes the line, the bar and the Back button fit the safe area (the button at the menu's touch size, under the bar), over the text floor; the bar only grows and is held to 0 to 1; the picture changes by whole percents; on a real HUD with no match built, up, redrawn at most 101 times over a thousand steps, gone on hide; Back: Esc, a pad's B and a click on the button each ask once, and P, Enter, a held Esc, a pad's A and clicks off the button do not; the menu says when its choices change.
+ - `ui/tools/load_check.gd`: the host with strict on. A match with no planet or a gen 1 planet starts at once; a cold gen 2 planet waits without touching the sim, the phases come in order, progress never goes back, the match then starts and is the same match (gameplay hash at tick 0 and after 120 ticks) as one started with strict off; a planet already made does not wait; prefetch (the same choice leaves the work, another starts over, Start takes up that very job and its progress, a planet made ahead means no screen, no planet or a gen 1 one or a tool drops or never starts it); cancel_load leaves nothing (no load, no work ahead) and the same choice then starts afresh.
+ - Still: the screen mid-load on a gen 2 setup, from a web build with a scratch-only `?gen2` hook (see the park's README).
++
++## One bar for the whole load (2026-12-21)
++
++A load is three jobs: the planet being made, the match's own start, and the panes being built. Each counted for itself, so the bar ran to 92%, fell back to 5% and then sat full while the panes were built (measured on a Small planet: full and still for 12 of 20 seconds). Now:
++
++- One bar: the planet 55%, the match's start 15%, the panes the rest. With the planet made ahead, the last two take the whole bar. It never goes back.
++- Two more lines: "Setting up the match" and "Almost ready" (drafts for Legal). Back is offered up to the panes, as before.
++- The panes are asked how far they are (`UiHud.build_share_fn`, the host's `build_share`). Through one long piece the bar goes on slowly towards 97%.
++- `UiHud.loading_share()` is the bar's figure: what a network friend is told (`lan_build_progress`).
+diff --git a/ui/core/ui_lan_flow.gd b/ui/core/ui_lan_flow.gd
+index 5935de5f..6703a2be 100644
+--- a/ui/core/ui_lan_flow.gd
++++ b/ui/core/ui_lan_flow.gd
+@@ -382,6 +382,8 @@ func take(d: Dictionary) -> bool:
+ 			code = ""
+ 			friend_building = int(d.get("building", -1))
+ 			friend_far = maxi(friend_far, friend_building)
++			if friend_building >= 0:
++				friend_building = friend_far   # their load is several jobs: the percent shown only rises
+ 		"join_looking":
+ 			games = (d.get("games", []) as Array).duplicate(true)
+ 			if card != "code":
+@@ -397,7 +399,8 @@ func take(d: Dictionary) -> bool:
+ 			building = false
+ 			progress = -1
+ 		"join_building":
++			var was: int = progress if card == "getting" and building else -1
+ 			card = "getting"
+ 			building = true
+-			progress = int(d.get("progress", -1))
++			progress = maxi(was, int(d.get("progress", -1)))   # this PC's load is several jobs: the percent shown only rises
+ 	return true
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 58359e8c..9c297ef8 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -296,7 +296,9 @@ var _l_gate_back: UiLayer
+ var _notice_pending: Array = []        # a How to play card asked for while the notice was up: [first_run, page], opened when it closes
+ var _l_notice: UiLayer
+ var _l_loading: UiLayer
+-var _load_state: Dictionary = {}       # the planet loading screen while one is up: {phase, progress} (docs/ui/planet-load.md); empty when none
++var _load_state: Dictionary = {}       # the planet loading screen while one is up: {phase, progress, back_on} (docs/ui/planet-load.md); empty when none. progress is the whole load's
++var _load_planet := false              # this load has made a planet (UiLoading.overall)
++var build_share_fn: Callable = Callable()   # () -> float: how far the panes are built, 0 to 1, or -1 (the host's build_share): the bar moves on through them
+ ## The register's answer for the split divider's slam flash (UI draws it; Camera supplies the `slam` amount): the host sets `flash_fn(kind, strength, area) -> 0..1`, the share of the
+ ## flash it allows (VFX's flash register); UI asks once as a slam begins. Under Reduce flashing or Reduced motion the divider does not flash at all.
+ var flash_fn: Callable
+@@ -676,6 +678,7 @@ func mark_match_played() -> void:
+ 
+ ## The menus' clock moves with the game's when the game runs, and by real time when it does not (the pause menu, the start menu: the host advances the HUD by 0), so a menu always slides in.
+ func _process(delta: float) -> void:
++	_loading_step(delta)
+ 	if _dt <= 0.0:
+ 		_ut += delta
+ 
+@@ -3113,10 +3116,37 @@ func notice_scroll_by(dy: float) -> void:
+ ## It only reads what the host passes: nothing here touches the sim. hide_loading() when the match starts.
+ func show_loading(phase: String, progress: float) -> void:
+ 	_relayout()
+-	_load_state = {"phase": phase, "progress": progress}
++	var far: float = float(_load_state.get("progress", 0.0))   # 0 when no screen was up: a new load
++	if _load_state.is_empty():
++		_load_planet = false
++	_load_planet = _load_planet or UiLoading.PHASES.has(phase)
++	var at: float = maxf(far, UiLoading.overall(phase, progress, _load_planet, _build_share()))
++	_load_state = {"phase": UiLoading.stage(phase, progress), "progress": at, "back_on": progress < 1.0}
+ 	_l_loading.update_sig(UiLoading.sig(loading_plan()))
+ 
+ 
++func _build_share() -> float:
++	return float(build_share_fn.call()) if build_share_fn.is_valid() else -1.0
++
++
++## The whole load's figure while the screen is up, else -1: what a network friend is told (the host's lan_build_progress).
++func loading_share() -> float:
++	return float(_load_state["progress"]) if is_loading() else -1.0
++
++
++## Every frame while the panes are built: the host says nothing then, so the bar asks how far they are, and goes on slowly through a long piece.
++func _loading_step(dt: float) -> void:
++	if not is_loading() or bool(_load_state.get("back_on", true)):
++		return
++	var at: float = UiLoading.creep(float(_load_state["progress"]), dt)
++	var share: float = _build_share()
++	if share >= 0.0:
++		at = maxf(at, UiLoading.overall("match", 1.0, _load_planet, share))
++	if at > float(_load_state["progress"]):
++		_load_state["progress"] = at
++		_l_loading.update_sig(UiLoading.sig(loading_plan()))
++
++
+ ## Back: Esc or a pad's B, or a click or tap on the button. One signal; the host does the rest. Only while the planet is being made (bar under full): once it is made and the match is built, the press does nothing.
+ func _loading_input(event: InputEvent) -> void:
+ 	var back := false
+@@ -3126,7 +3156,7 @@ func _loading_input(event: InputEvent) -> void:
+ 		back = event.pressed and event.button_index == JOY_BUTTON_B
+ 	elif event is InputEventMouseButton:
+ 		back = event.pressed and event.button_index == MOUSE_BUTTON_LEFT and UiLoading.hit_back(loading_plan(), event.position)
+-	if back and float(_load_state.get("progress", 0.0)) < 1.0:   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
++	if back and bool(_load_state.get("back_on", true)):   # a full bar is the match's own build: Back is not offered there (UiLoading.plan back_on), and a press is swallowed
+ 		_loading_back()
+ 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
+ 		get_viewport().set_input_as_handled()
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d06ffe7d..6c0a0d28 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -12111,6 +12111,53 @@ func _loading_rules() -> void:
+ 	_ok(hud._l_loading.sig == sg1, "loading: the same phase and percent is the same picture")
+ 	hud.hide_loading()
+ 	_ok(not hud.is_loading() and hud._l_loading.sig == null, "loading: gone when the match starts")
++	# One bar for a load's three jobs (the planet, the match's start, the panes), each of which counts for itself: it never goes back and it moves while the panes are built.
++	for ahead in [false, true]:
++		var seen: Array = []
++		var share: Array = [0.0]
++		var note := func() -> void: seen.append(float(hud.loading_plan()["progress"]))
++		hud.build_share_fn = func() -> float: return float(share[0])
++		if not ahead:
++			for step in [["plates", 0.0], ["climate", 0.3], ["places", 0.6], ["ring", 0.99]]:
++				hud.show_loading(step[0], step[1])
++				note.call()
++		for v in [0.05, 0.5, 0.9, 0.99]:
++			hud.show_loading("match", v)
++			note.call()
++		var before_panes: float = seen[-1]
++		var first: float = seen[0]
++		hud.show_loading("match", 1.0)
++		note.call()
++		var line_panes: String = str(hud.loading_plan()["line"])
++		var no_back: bool = not bool(hud.loading_plan()["back_on"])
++		for v in [0.25, 0.5, 1.0]:
++			share[0] = v
++			hud._loading_step(0.0)
++			note.call()
++		var rises := true
++		for i in range(1, seen.size()):
++			rises = rises and float(seen[i]) >= float(seen[i - 1])
++		var tag2: String = "planet made ahead" if ahead else "planet made now"
++		_ok(rises and first < 0.1 and before_panes < (0.4 if ahead else 0.75) and seen[-1] == 1.0 and seen[-1] - seen[-4] > 0.0, "loading (%s): the bar never goes back across the three jobs, leaves room for the panes and fills as they are built (%s)" % [tag2, str(seen)])
++		_ok(line_panes == UiData.t("prompt.load_finish") and no_back and absf(hud.loading_share() - 1.0) < 0.001, "loading (%s): the panes say their own line, with no Back, and the figure a friend is told is the bar's" % tag2)
++		hud.hide_loading()
++		_ok(hud.loading_share() == -1.0, "loading (%s): no screen, no figure" % tag2)
++	hud.build_share_fn = func() -> float: return 0.0
++	hud.show_loading("match", 0.99)
++	hud.show_loading("match", 1.0)
++	var stuck: float = float(hud.loading_plan()["progress"])
++	for i in range(600):
++		hud._loading_step(1.0 / 60.0)
++	var ten: float = float(hud.loading_plan()["progress"])
++	for i in range(600):
++		hud._loading_step(1.0)
++	var long: float = float(hud.loading_plan()["progress"])
++	_ok(ten >= stuck + 0.05 and long > ten and long <= UiLoading.CREEP_TO, "loading: through a piece that says nothing the bar goes on slowly, never to the end (%.2f, after 10 s %.2f, after 10 min %.2f)" % [stuck, ten, long])
++	hud.hide_loading()
++	hud.build_share_fn = Callable()
++	hud.show_loading("match", 0.2)
++	_ok(str(hud.loading_plan()["line"]) == UiData.t("prompt.load_match") and float(hud.loading_plan()["progress"]) < 0.2, "loading: the match's start says its own line, not the planet's first, and a new load starts low")
++	hud.hide_loading()
+ 	# The menu says when its choices change (the host starts making a named planet while the player decides).
+ 	var seen_cfg: Array = []
+ 	hud.menu_changed.connect(func(c): seen_cfg.append(c))
+diff --git a/ui/widgets/ui_loading.gd b/ui/widgets/ui_loading.gd
+index 0919ff4a..882f885c 100644
+--- a/ui/widgets/ui_loading.gd
++++ b/ui/widgets/ui_loading.gd
+@@ -8,6 +8,34 @@ extends RefCounted
+ ## so hud_check proves the line and the bar are on screen at every size; the HUD draws the plan in a layer of its own, over everything, and nothing here reads or writes the sim.
+ 
+ const PHASES: Array = ["plates", "climate", "rivers", "places", "ring"]
++# A load is three jobs, each counting from 0 to 1 (or not at all): the planet being made (PHASES), the match's own start ("match") and the panes being built (a full bar from
++# the host). The one bar shares itself between them, so it never goes back and does not sit full while the panes are built.
++const PLANET := 0.55   # the planet's share of the bar, when this load makes one
++const MATCH := 0.15    # the match's start; the panes have the rest
++# One of the panes' pieces can take many seconds and say nothing of itself: the bar then goes on slowly towards CREEP_TO, so the screen never looks stopped.
++const CREEP_S := 40.0
++const CREEP_TO := 0.97
++
++
++## The bar `dt` seconds later with nothing new from the host: a share of what is left to CREEP_TO, never past it.
++static func creep(at: float, dt: float) -> float:
++	return at + maxf(CREEP_TO - at, 0.0) * (1.0 - exp(-maxf(dt, 0.0) / CREEP_S))
++
++
++## The bar for a job's `progress`: `planet_seen`, this load has made a planet (a planet made ahead leaves the other two the whole bar); `share`, the panes built, 0 to 1 (-1 not said).
++static func overall(phase: String, progress: float, planet_seen: bool, share: float = -1.0) -> float:
++	var from: float = PLANET if planet_seen else 0.0
++	var match_end: float = PLANET + MATCH if planet_seen else MATCH / (1.0 - PLANET)
++	if progress >= 1.0:
++		return match_end + (1.0 - match_end) * clampf(share, 0.0, 1.0)
++	if phase == "match":
++		return lerpf(from, match_end, clampf(progress, 0.0, 1.0))
++	return PLANET * clampf(progress, 0.0, 1.0)
++
++
++## The line a job reads: the planet's phases as they are, the match's start, and the panes after it.
++static func stage(phase: String, progress: float) -> String:
++	return "finish" if progress >= 1.0 else phase
+ 
+ 
+ ## The line for a phase (from the data); a phase this build does not know says the first one's general words.
+@@ -40,7 +68,7 @@ static func plan(vp: Vector2, s: float, dp: float, safe: Rect2, st: Dictionary)
+ 	var track := Rect2(cx - bar_w * 0.5, top + UiText.height(fs) + gap, bar_w, bar_h)
+ 	var fill := Rect2(track.position, Vector2(track.size.x * progress, track.size.y))
+ 	var back := Rect2(cx - btn_w * 0.5, track.end.y + gap2, btn_w, tm)
+-	var back_on: bool = float(st.get("progress", 0.0)) < 1.0   # a full bar is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
++	var back_on: bool = bool(st.get("back_on", float(st.get("progress", 0.0)) < 1.0))   # a job that has counted to full is the match's own build (the planet is made): nothing is dropped from there, so there is no Back (Orb's LAN copy 790c2477: Back opened the list of modes over the match being built)
+ 	var back_pos := Vector2(cx, back.position.y + (tm + UiText.ascent(bfs) - (UiText.height(bfs) - UiText.ascent(bfs))) * 0.5)
+ 	var fits: bool = tw <= area.size.x - 32.0 and area.encloses(track) and area.encloses(back) and area.encloses(Rect2(cx - tw * 0.5, top, tw, UiText.height(fs))) and UiText.width(back_text, bfs) <= btn_w
+ 	return {"line": txt, "fs": fs, "line_pos": Vector2(cx, base), "track": track, "fill": fill, "progress": progress, "back": back, "back_on": back_on, "back_text": back_text, "back_fs": bfs, "back_pos": back_pos, "fits": fits}

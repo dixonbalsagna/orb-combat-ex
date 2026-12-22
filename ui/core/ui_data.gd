@@ -67,8 +67,8 @@ static func horde_on() -> bool:
 	return bool(_horde_file().get("enabled", false))
 
 
-const WAVES_MAX := 12       # the host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with
-const WAVES_DEFAULT := 6
+const WAVES_MAX := 12       # the host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 4 to begin with
+const WAVES_DEFAULT := 4
 
 
 ## Any value as a count the Waves row can hold.
@@ -87,6 +87,26 @@ static func host_waves() -> bool:
 	if v is Dictionary:
 		return bool((v as Dictionary).get("enabled", false))
 	return v is bool and v
+
+
+## Combat's switch for the host's Enemy attacks row (data/fight/horde.json pace.offered; docs/combat/game-speed.md). A check sets it with set_feature("host_pace", ...).
+static func host_pace() -> bool:
+	if _feature_override.has("host_pace"):
+		return bool(_feature_override["host_pace"])
+	var p = _horde_file().get("pace", {})
+	return p is Dictionary and bool((p as Dictionary).get("offered", false))
+
+
+## The row's choices: "" (the file's own speed, shown as Normal), then "slower" while the file has that set. A set with no words here is not offered.
+static func paces() -> Array:
+	var p = _horde_file().get("pace", {})
+	var sets = (p as Dictionary).get("sets", {}) if p is Dictionary else {}
+	return ["", "slower"] if (sets is Dictionary and (sets as Dictionary).has("slower")) else [""]
+
+
+## Any value as a choice the row can hold: one it offers, else "" (also while the row is not offered, so a saved choice never applies unseen).
+static func pace_of(v) -> String:
+	return str(v) if (host_pace() and paces().has(str(v))) else ""
 
 
 ## How many waves a run has (the data's list), or 0 with no data. `horde_waves_override` is for checks (-1 reads the file).

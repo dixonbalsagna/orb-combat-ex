@@ -93,6 +93,7 @@ var powerFlat: float = 5000.0         # ... flat-out flight's base for this matc
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
 var dashOn: bool = false              # ... LT held is fast at any range: power.json's dash, or the setup's "dash" (only with the model on)
 var slipOn: bool = false              # ... the slip's brake: power.json's dash.slip, or the setup's "slip" (only with the dash on)
+var pace: String = ""                # the pack's attack speed this match plays (SimHorde.paceOf): the setup's "pace", a set of horde.json pace.sets; "" the file's own numbers
 var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
 var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off

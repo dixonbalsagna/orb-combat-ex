@@ -4,6 +4,16 @@ extends ColorRect
 ## a lattice of nodes on a cube's six faces, each with its height and biome. It is copied once into a small picture, a face a frame, and read here only. Turning the globe changes three numbers in the shader.
 ## With no land yet the disc is plain.
 
+## Where a player's fighter is, the globe is cut away, so the fighter passes in front of it (Orb: nothing over a fighter): an oval each, hard-edged but for one smooth pixel. The land here and the layer of
+## lines and marks over it (cut_material) take the same two holes.
+const CUT := """
+uniform vec4 hole0 = vec4(0.0);   // centre x, y and radii x, y in this node's own pixels; no hole with no radius
+uniform vec4 hole1 = vec4(0.0);
+varying vec2 at_px;
+float open_at(vec4 h, vec2 p) { return h.z <= 0.0 ? 1.0 : clamp((length((p - h.xy) / h.zw) - 1.0) * min(h.z, h.w) + 0.5, 0.0, 1.0); }
+void vertex() { at_px = VERTEX; }
+"""
+
 const SHADER := """
 shader_type canvas_item;
 uniform sampler2D land : filter_linear, repeat_disable;
@@ -16,6 +26,7 @@ uniform vec3 face_b[6];
 uniform float cells = 75.0;
 uniform bool has_land = false;
 uniform vec4 plain = vec4(0.10, 0.22, 0.34, 1.0);
+//CUT
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r2 = dot(p, p);
@@ -32,7 +43,7 @@ void fragment() {
 		vec2 at = vec2((float(f) * (cells + 1.0) + ij.x + 0.5) / (6.0 * (cells + 1.0)), (ij.y + 0.5) / (cells + 1.0));
 		col = texture(land, at).rgb;
 	}
-	COLOR = vec4(col * (0.62 + 0.38 * depth), 0.94);
+	COLOR = vec4(col * (0.62 + 0.38 * depth), 0.94 * open_at(hole0, at_px) * open_at(hole1, at_px));
 }
 """
 
@@ -60,7 +71,7 @@ func _init() -> void:
 func _material() -> ShaderMaterial:
 	if _mat == null:
 		var sh := Shader.new()
-		sh.code = SHADER
+		sh.code = SHADER.replace("//CUT", CUT)
 		_mat = ShaderMaterial.new()
 		_mat.shader = sh
 		var n: Array = []
@@ -135,6 +146,24 @@ func _copy_face(face: int) -> void:
 			_bytes[o + 1] = col.g8
 			_bytes[o + 2] = col.b8
 			o += 3
+
+
+## The material for a layer drawn over the globe, so it is cut where the land is.
+static func cut_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\n" + CUT + "void fragment() { COLOR.a *= open_at(hole0, at_px) * open_at(hole1, at_px); }\n"
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+## Cut the holes: two of (centre x, y, radii x, y) in the parent's pixels, ZERO for none. `over` is the layer above, which starts at the parent's corner.
+func cut(holes: Array, over: ShaderMaterial) -> void:
+	var m: ShaderMaterial = _material()
+	for i in range(2):
+		var h: Vector4 = holes[i]
+		over.set_shader_parameter("hole%d" % i, h)
+		m.set_shader_parameter("hole%d" % i, Vector4(h.x - position.x, h.y - position.y, h.z, h.w) if h.z > 0.0 else Vector4.ZERO)
 
 
 ## Show the globe in `rect`, facing `view` (right, up, toward the player).

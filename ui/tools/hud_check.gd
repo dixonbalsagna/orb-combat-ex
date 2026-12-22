@@ -182,6 +182,7 @@ func _run() -> void:
 	await _lan_card_rules()
 	await _aura_rules()
 	await _waves_rules()
+	await _pace_rules()
 	await _online_rules()
 	await _partner_inset_rules()
 	await _light_rules()
@@ -579,17 +580,25 @@ func _planet_map_rules() -> void:
 	_ok(medium_as == "medium" and stepped_as == "small" and freed_as == "medium" and picked_as == "large", "planet map: at 720p with Larger text Auto draws as Small while the control list is on and as Medium with it off; a picked Medium or Large stays as picked")
 	var big: Vector2 = hud.layout.map.get_center()
 	var under := [false]
-	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": true}
+	var seen := [true]
+	hud.anchor_fn = func(_slot): return {"pos": big if under[0] else Vector2(900.0, 400.0), "h": 80.0, "visible": seen[0]}
 	await run.call(2, 0.0)
-	var open: bool = hud._globe_land.visible and hud._l_globe.sig != null
+	var none: Array = [Vector4.ZERO, Vector4.ZERO]
+	var over: ShaderMaterial = hud._l_globe.material
+	var land: ShaderMaterial = hud._globe_land.material
+	var open: bool = hud._globe_land.visible and hud._l_globe.sig != null and hud._pm_holes == none
 	under[0] = true
 	await run.call(2, 0.0)
-	var covered: bool = not hud._globe_land.visible and hud._l_globe.sig == null
+	var hole := Vector4(big.x, big.y, 40.0, 48.0)   # an 80 px body: the oval in its body box
+	var at_land := Vector4(big.x - hud._globe_land.position.x, big.y - hud._globe_land.position.y, 40.0, 48.0)
+	_ok(open and hud._globe_land.visible and hud._l_globe.sig != null and hud._pm_holes == [hole, hole] and over.get_shader_parameter("hole0") == hole and land.get_shader_parameter("hole0") == at_land, "planet map: with a fighter behind it the globe stays, cut away where they are, land and lines alike (%s)" % str(hud._pm_holes))
+	seen[0] = false
+	await run.call(2, 0.0)
+	_ok(hud._globe_land.visible and hud._pm_holes == [hole, hole], "planet map: it is cut for a fighter the camera calls not visible too, as player two is in one view (%s)" % str(hud._pm_holes))
+	seen[0] = true
 	under[0] = false
-	await run.call(10, 0.0)
-	var holding: bool = not hud._globe_land.visible
-	await run.call(70, 0.0)
-	_ok(open and covered and holding and hud._globe_land.visible, "planet map: it steps out while a fighter is behind it and comes back a second after")
+	await run.call(1, 0.0)
+	_ok(hud._globe_land.visible and hud._pm_holes == none and over.get_shader_parameter("hole0") == Vector4.ZERO and land.get_shader_parameter("hole0") == Vector4.ZERO, "planet map: the fighter gone, the globe is whole again at once")
 	var r0: int = hud._l_globe.redraws
 	await run.call(30, 0.0)
 	var calm: int = hud._l_globe.redraws - r0
@@ -2722,6 +2731,107 @@ func _aura_rules() -> void:
 
 
 ## The host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with, on a solo Pile-On and a hosted one, shown to the joiner, counted on the result card.
+## The host's attack-speed row (Combat's pace sets): where it shows, what it steps through, what it sends and that the pages still fit with it.
+func _pace_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+	UiPrefs.path = "user://ui_prefs_test_pace.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true
+	UiData.set_feature("host_waves", true)
+	UiData.set_feature("host_pace", false)
+	var off: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "horde", "players": 2}, false, false)
+	UiData.set_feature("host_pace", true)
+	var on: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "horde", "players": 2}, false, false)
+	var duel: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "duel", "players": 1}, false, false)
+	var join: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan_join"}, false, false)
+	_ok(not off.has("pace") and on.find("pace") == on.find("waves") + 1 and not duel.has("pace") and not join.has("pace"), "enemy attacks: a row beside Waves on a Pile-On setup with its switch on, never off, in a duel or for the joiner")
+	var known: bool = UiData.paces() == ["", "slower"]
+	_ok(known and UiData.pace_of("slower") == "slower" and UiData.pace_of("faster") == "" and UiData.pace_of(null) == "", "enemy attacks: Normal and Slower, and anything else is Normal (%s)" % str(UiData.paces()))
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	var started: Array = []
+	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+	hud.show_start_menu(false)
+	hud._menu_cfg["mode"] = "horde"
+	hud._menu_cfg["players"] = 1
+	hud._menu_cfg["pace"] = ""
+	hud._menu_go(UiMenu.PAGE_SETUP, 0)
+	var at: int = (hud.menu_plan()["rows"] as Array).find("pace")
+	hud._menu_focus = at
+	hud.menu_action("right")
+	var one: String = str(hud._menu_cfg["pace"])
+	var card: Array = (hud.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Enemy attacks")
+	hud.menu_action("right")
+	var two: String = str(hud._menu_cfg["pace"])
+	hud.menu_action("left")
+	var three: String = str(hud._menu_cfg["pace"])
+	_ok(at >= 0 and one == "slower" and two == "" and three == "slower" and card == [["Enemy attacks", "Slower"]], "enemy attacks: Left and Right go round the two, and the card says which (%s, %s, %s; %s)" % [one, two, three, str(card)])
+	hud._menu_start()
+	_ok(started.size() == 1 and str(started[0].get("pace", "?")) == "slower", "enemy attacks: the choice goes to the host with the match's choices")
+	hud.queue_free()
+	await process_frame
+	var hud2: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud2.show_start_menu(false)
+	_ok(str(hud2._menu_cfg.get("pace", "?")) == "slower", "enemy attacks: the last choice is offered next time")
+	UiData.set_feature("host_pace", false)
+	hud2._menu_load()
+	_ok(str(hud2._menu_cfg.get("pace", "?")) == "", "enemy attacks: with the row off, a saved choice does not apply unseen")
+	UiData.set_feature("host_pace", true)
+	hud2._menu_load()
+	hud2._menu_cfg["pace"] = ""
+	hud2._menu_apply_boxes()
+	UiPrefs.set_value("menu", hud2._menu_cfg.duplicate())
+	hud2.queue_free()
+	await process_frame
+	var full_rows: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "horde", "players": 2}, false, false)
+	var solo: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "horde", "players": 1}, false, false)
+	_ok(not full_rows.has("edge_captions") and full_rows.has("reduce_flashing") == not UiData.rf_locked() and solo.has("edge_captions"), "enemy attacks: only Pile-On for two, the full page, gives up the Edge captions box (it is in Settings)")
+	var bad: Array = []
+	for spec in [[Vector2(1280, 720), 2], [Vector2(1920, 1080), 2], [Vector2(1024, 576), 2], [Vector2(854, 480), 2], [Vector2(844, 390), 2], [Vector2(360, 640), 2], [Vector2(1280, 720), 1], [Vector2(1024, 576), 1]]:
+		var size: Vector2 = spec[0]
+		var h: UiHud = await _lan_hud(size)
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = "horde"
+		h._menu_cfg["players"] = int(spec[1])
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		var pl: Dictionary = h.menu_plan()
+		UiData.set_feature("host_pace", false)
+		h._menu_invalidate()
+		var without: bool = bool(h.menu_plan()["fits"])
+		UiData.set_feature("host_pace", true)
+		if without and not bool(pl["fits"]):
+			bad.append("%dx%d for %d" % [int(size.x), int(size.y), int(spec[1])])
+		elif not without:
+			print("note  enemy attacks: the setup page does not fit without the row either at %dx%d" % [int(size.x), int(size.y)])
+		h.queue_free()
+		await process_frame
+	_ok(bad.is_empty(), "enemy attacks: the Pile-On setup, one player and two, still fits with both rows (%s)" % str(bad))
+	UiData.set_feature("host_pace", false)
+	for info in [{"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4, "pace": "slower"}, {"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4}]:
+		var j: UiHud = await _lan_hud(Vector2(1280, 720))
+		j.lan_link = _LanLink.new()
+		j.show_start_menu(false)
+		j._lan_open()
+		_lan_row(j, "join")
+		j.net_state({"state": "join_warning", "match": info})
+		var said: Array = (j.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Enemy attacks")
+		_ok(said == ([["Enemy attacks", "Slower"]] if info.has("pace") else []) and bool(j.menu_plan()["fits"]), "enemy attacks: the joiner's card says Slower when the host sent it, and nothing when not (%s)" % str(said))
+		j.queue_free()
+		await process_frame
+	UiData.set_feature("host_pace", false)
+	UiData.set_feature("host_waves", false)
+	UiData.horde_override = horde_was
+	for k in was:
+		UiData.set_feature(k, was[k])
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()
+
+
 func _waves_rules() -> void:
 	var prefs_before: String = UiPrefs.path
 	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
@@ -2741,7 +2851,7 @@ func _waves_rules() -> void:
 	var duel: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "duel", "players": 1}, false, false)
 	var join: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan_join"}, false, false)
 	_ok(not rows_off.has("waves") and rows_on.has("waves") and not duel.has("waves") and not join.has("waves"), "waves: a Waves row on a Pile-On setup with its switch on, never off, in a duel or for the joiner")
-	_ok(UiData.waves_of(null) == 6 and UiData.waves_of("x") == 6 and UiData.waves_of(0) == 1 and UiData.waves_of(99) == 12 and UiData.waves_of(3.0) == 3, "waves: 1 to 12, and 6 when nothing is said")
+	_ok(UiData.waves_of(null) == 4 and UiData.waves_of("x") == 4 and UiData.waves_of(0) == 1 and UiData.waves_of(99) == 12 and UiData.waves_of(3.0) == 3, "waves: 1 to 12, and 4 when nothing is said")
 	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
 	var started: Array = []
 	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
@@ -2755,10 +2865,10 @@ func _waves_rules() -> void:
 	hud.menu_action("left")
 	hud.menu_action("left")
 	var down: int = int(hud._menu_cfg["waves"])
-	for i in range(5):
+	for i in range(down):
 		hud.menu_action("left")
 	var round_to: int = int(hud._menu_cfg["waves"])
-	_ok(at >= 0 and first == 6 and up == 7 and down == 5 and round_to == 12, "waves: Left and Right step it, 1 round to 12 (%d %d %d %d)" % [first, up, down, round_to])
+	_ok(at >= 0 and first == 4 and up == 5 and down == 3 and round_to == 12, "waves: Left and Right step it, 1 round to 12 (%d %d %d %d)" % [first, up, down, round_to])
 	var p: Dictionary = hud.menu_plan()
 	var said := false
 	for it in p["items"]:
@@ -12137,6 +12247,53 @@ func _loading_rules() -> void:
 	_ok(hud._l_loading.sig == sg1, "loading: the same phase and percent is the same picture")
 	hud.hide_loading()
 	_ok(not hud.is_loading() and hud._l_loading.sig == null, "loading: gone when the match starts")
+	# One bar for a load's three jobs (the planet, the match's start, the panes), each of which counts for itself: it never goes back and it moves while the panes are built.
+	for ahead in [false, true]:
+		var seen: Array = []
+		var share: Array = [0.0]
+		var note := func() -> void: seen.append(float(hud.loading_plan()["progress"]))
+		hud.build_share_fn = func() -> float: return float(share[0])
+		if not ahead:
+			for step in [["plates", 0.0], ["climate", 0.3], ["places", 0.6], ["ring", 0.99]]:
+				hud.show_loading(step[0], step[1])
+				note.call()
+		for v in [0.05, 0.5, 0.9, 0.99]:
+			hud.show_loading("match", v)
+			note.call()
+		var before_panes: float = seen[-1]
+		var first: float = seen[0]
+		hud.show_loading("match", 1.0)
+		note.call()
+		var line_panes: String = str(hud.loading_plan()["line"])
+		var no_back: bool = not bool(hud.loading_plan()["back_on"])
+		for v in [0.25, 0.5, 1.0]:
+			share[0] = v
+			hud._loading_step(0.0)
+			note.call()
+		var rises := true
+		for i in range(1, seen.size()):
+			rises = rises and float(seen[i]) >= float(seen[i - 1])
+		var tag2: String = "planet made ahead" if ahead else "planet made now"
+		_ok(rises and first < 0.1 and before_panes < (0.4 if ahead else 0.75) and seen[-1] == 1.0 and seen[-1] - seen[-4] > 0.0, "loading (%s): the bar never goes back across the three jobs, leaves room for the panes and fills as they are built (%s)" % [tag2, str(seen)])
+		_ok(line_panes == UiData.t("prompt.load_finish") and no_back and absf(hud.loading_share() - 1.0) < 0.001, "loading (%s): the panes say their own line, with no Back, and the figure a friend is told is the bar's" % tag2)
+		hud.hide_loading()
+		_ok(hud.loading_share() == -1.0, "loading (%s): no screen, no figure" % tag2)
+	hud.build_share_fn = func() -> float: return 0.0
+	hud.show_loading("match", 0.99)
+	hud.show_loading("match", 1.0)
+	var stuck: float = float(hud.loading_plan()["progress"])
+	for i in range(600):
+		hud._loading_step(1.0 / 60.0)
+	var ten: float = float(hud.loading_plan()["progress"])
+	for i in range(600):
+		hud._loading_step(1.0)
+	var long: float = float(hud.loading_plan()["progress"])
+	_ok(ten >= stuck + 0.05 and long > ten and long <= UiLoading.CREEP_TO, "loading: through a piece that says nothing the bar goes on slowly, never to the end (%.2f, after 10 s %.2f, after 10 min %.2f)" % [stuck, ten, long])
+	hud.hide_loading()
+	hud.build_share_fn = Callable()
+	hud.show_loading("match", 0.2)
+	_ok(str(hud.loading_plan()["line"]) == UiData.t("prompt.load_match") and float(hud.loading_plan()["progress"]) < 0.2, "loading: the match's start says its own line, not the planet's first, and a new load starts low")
+	hud.hide_loading()
 	# The menu says when its choices change (the host starts making a named planet while the player decides).
 	var seen_cfg: Array = []
 	hud.menu_changed.connect(func(c): seen_cfg.append(c))

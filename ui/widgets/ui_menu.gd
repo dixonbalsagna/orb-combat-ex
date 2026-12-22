@@ -130,6 +130,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 					out.append("psize")
 				if UiData.host_waves() and UiData.horde_on():
 					out.append("waves")
+				if UiData.host_pace() and UiData.horde_on():
+					out.append("pace")
 				out.append_array(checks())
 				out.erase("intros")
 				out.append_array(["start", "back"])
@@ -149,10 +151,14 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
 			if str(cfg.get("mode", "")) == "horde" and UiData.host_waves():
 				out.append("waves")
+			if str(cfg.get("mode", "")) == "horde" and UiData.host_pace():
+				out.append("pace")   # the pack's attack speed, beside the count of waves
 			out.append_array(checks())
 			if UiData.feature("testers_package") and out.has("ai"):
 				out.erase("ai")
 				out.append("ai")   # the testers' package: the level sits next to Start, which is where the focus opens (QA's count of presses to choose Easy was 19 with the focus on Start and the level six rows up)
+			if out.has("p2") and out.has("waves") and out.has("pace") and str(cfg.get("mode", "")) == "horde":
+				out.erase("edge_captions")   # Pile-On for two has a row more than 720p holds: this box is off to start with and stays in Settings
 			out.append_array(["start", "back"])
 	return out
 
@@ -602,13 +608,17 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 		var before: Dictionary = st.duplicate()
 		before["without_players"] = true
 		held = bool(rail_plan(vp, s, dp, before)["fits"])   # Pile-On's players row came later too: the page as it was before it
+	if not held and str(st.get("page", "")) == PAGE_SETUP and UiData.host_pace() and not st.has("without_pace"):
+		var no_pace: Dictionary = st.duplicate()
+		no_pace["without_pace"] = true
+		held = bool(rail_plan(vp, s, dp, no_pace)["fits"])   # the Enemy attacks row came latest
 	if not held and str(st.get("page", "")) == PAGE_SETUP and UiData.host_waves() and not st.has("without_waves"):
 		var no_waves: Dictionary = st.duplicate()
 		no_waves["without_waves"] = true
 		held = bool(rail_plan(vp, s, dp, no_waves)["fits"])   # the Waves row came later still
 	if not held:
 		return first
-	for tight in ([1, 2, 3, 4] if UiData.host_waves() else [1, 2, 3]):
+	for tight in ([1, 2, 3, 4, 5] if (UiData.host_waves() or UiData.host_pace()) else [1, 2, 3]):
 		var p: Dictionary = _rail_layout(vp, s, dp, st, tight)
 		if bool(p["fits"]):
 			return p
@@ -624,6 +634,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	list.erase(str(st.get("without", "")))   # (only to ask whether the page fitted before a row was added)
 	if bool(st.get("without_waves", false)):
 		list.erase("waves")
+	if bool(st.get("without_pace", false)):
+		list.erase("pace")
 	if bool(st.get("without_players", false)):
 		list.erase("players")
 		if int(cfg.get("players", 1)) == 2:
@@ -786,6 +798,11 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			waves_set = UiData.waves_of(cfg.get("waves"))
 		if waves_set > 0:
 			kv.append([word("waves"), str(waves_set)])
+		if str(cfg.get("mode", "")) == "lan_join":
+			if str(cfg.get("join_pace", "")) != "":
+				kv.append([word("pace"), pace_label(str(cfg.get("join_pace", "")))])   # the host's, when it is not the usual speed
+		elif UiData.host_pace() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.horde_on())):
+			kv.append([word("pace"), pace_label(UiData.pace_of(cfg.get("pace", "")))])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
 		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
@@ -896,7 +913,12 @@ static func _is_radio(id: String) -> bool:
 
 ## A row that steps through a list (the fighters): its label, then the chosen one between two arrows.
 static func _is_cycle(id: String) -> bool:
-	return id in ["f1", "f2", "psize", "waves"]
+	return id in ["f1", "f2", "psize", "waves", "pace"]
+
+
+## The words for an attack speed.
+static func pace_label(pace: String) -> String:
+	return word("pace_slower" if pace == "slower" else "pace_normal")
 
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
@@ -926,6 +948,8 @@ static func _widest_fighter(fs: int) -> float:
 static func _widest_cycle(id: String, fs: int) -> float:
 	if id == "waves":
 		return UiText.width(str(UiData.WAVES_MAX), fs) + 24.0
+	if id == "pace":
+		return maxf(UiText.width(pace_label(""), fs), UiText.width(pace_label("slower"), fs)) + 12.0
 	if id != "psize":
 		return _widest_fighter(fs)
 	var w: float = 0.0
@@ -975,7 +999,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
 		if _is_cycle(id):
 			var fkey: String = str(cfg.get("p1_fighter" if id == "f1" else "p2_fighter", ""))
-			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else (str(UiData.waves_of(cfg.get("waves"))) if id == "waves" else UiData.display_name(fkey))
+			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else (str(UiData.waves_of(cfg.get("waves"))) if id == "waves" else (pace_label(UiData.pace_of(cfg.get("pace", ""))) if id == "pace" else UiData.display_name(fkey)))
 			var dimc: Color = Color(dark, 0.8) if lit else Color(dim, 0.95)
 			var inkc: Color = dark if lit else ink
 			for itc in p["items"]:

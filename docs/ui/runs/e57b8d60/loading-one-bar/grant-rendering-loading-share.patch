@@ -1,0 +1,33 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 87691ead..dd975ab7 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -225,6 +225,7 @@ func _ready() -> void:
+ 	ui_hud.new_match_requested.connect(func(): start_match(fresh_seed()))
+ 	ui_hud.menu_changed.connect(_on_menu_changed)
+ 	ui_hud.loading_back_requested.connect(_on_loading_back)
++	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
+ 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
+ 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
+ 	ui_hud.option_changed.connect(_on_option_changed)
+@@ -1681,15 +1682,12 @@ func lan_building() -> bool:
+ 	return host.loading() or not _build_queue.is_empty()
+ 
+ 
+-## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second; Orb's LAN test of d0e047ef,
+-## where a big planet's build looked hung): one figure that only rises, the planet's load and the match's own start (SimHost.load_progress) to 0.8,
+-## then the stepped build's steps done over those queued (build_share) from 0.8 to 1 while the panes are built (Netcode: a bar that reached 100% and
+-## began again at 0 read as the build starting over). -1 when nothing is being built.
++## ... and how far it has got, 0 to 1, for the network cards (Netcode: the joiner says it to the host once a second): the loading screen's own figure, which only rises across
++## the planet's load, the match's own start and the panes (UiLoading.overall; each job counts from 0 for itself). -1 when nothing is being built.
+ func lan_build_progress() -> float:
+-	if host.loading():
+-		return 0.8 * clampf(host.load_progress(), 0.0, 1.0)
+-	var b: float = build_share()
+-	return -1.0 if b < 0.0 else 0.8 + 0.2 * b
++	if not host.loading() and _build_queue.is_empty():
++		return -1.0
++	return ui_hud.loading_share()
+ 
+ 
+ ## Legal RL-362: a network match plays with Reduce flashing on and locked (UI holds it from Host or Join); the link starts none otherwise.

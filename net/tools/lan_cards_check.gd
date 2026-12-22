@@ -18,6 +18,7 @@ extends SceneTree
 ##         the match key or a hash; the match starts and agrees as ever;
 ##   waves (rulings-2026-12-20 section 4): the joiner builds the host's wave count, its warning card says it, the match keys hold it, and an
 ##         offer of more than 12 is refused;
+##   pace (docs/combat/game-speed.md): the same for the host's attack speed, and an offer of a speed this game has no set for is refused;
 ##   online (docs/net/plans/online-webrtc.md, part b): the code swap with the WebRTC side a stand-in (FakeRtc: descriptions like the add-on's,
 ##         an in-memory link once each side holds the other's): the host's offer code and the joiner's reply carry only the internet address,
 ##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
@@ -257,6 +258,11 @@ class Tamper extends NetLinkTransport:
 					if o.has("setup"):
 						o.setup["waves"] = 99   # past the most a host can set
 						pk["offer"] = o
+				"pace":
+					var op: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
+					if op.has("setup"):
+						op.setup["pace"] = "no such set"
+						pk["offer"] = op
 				"aura_colour":
 					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
 		super.send(now, pk)
@@ -369,6 +375,7 @@ func _initialize() -> void:
 	await _lostRow()
 	await _auraRow()
 	await _wavesRow()
+	await _paceRow()
 	await _onlineRow()
 	await _onlineFailRows()
 	_webBuildRow()
@@ -1008,6 +1015,32 @@ func _wavesRow() -> void:
 	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
 	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the waves" and not j2.hud.lan.in_match
 	ok(refused, "waves: an offer of 99 waves is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
+	await _done([h2, j2])
+
+
+## The host's attack speed (docs/combat/game-speed.md, the setup's "pace"): the joiner builds the host's, its warning card says it and the two
+## match keys hold it; an offer that names a speed this game has no set for is refused ("files", "the attack speed").
+func _paceRow() -> void:
+	var p: Array = await _join({"mode": {"pace": "slower"}})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	var shown: bool = str(j.link.lan._matchInfo().get("pace", "")) == "slower" and str(j.hud.lan.match_info.get("pace", "")) == "slower"
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	var built: bool = String(j.game.host.S.pace) == "slower" and String(h.game.host.S.pace) == "slower"
+	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains("\"pace\":\"slower\"")
+	ok(shown and built and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
+		"pace: the joiner builds the host's attack speed, its warning card says so, and both match keys hold it (%s %s %s; in match %s %s)" % [shown, built, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
+	await _done([h, j])
+	var q: Array = await _join({"mode": {"pace": "slower"}, "tamper": "pace"})
+	var h2: PC = q[0]
+	var j2: PC = q[1]
+	_row(j2.hud, "game:" + String(q[2]))
+	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
+	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the attack speed" and not j2.hud.lan.in_match
+	ok(refused, "pace: an offer of a speed this game doesn't have is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
 	await _done([h2, j2])
 
 

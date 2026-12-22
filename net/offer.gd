@@ -43,6 +43,8 @@ static func check(o) -> String:
 		var w = su.waves
 		if not ((w is int or (w is float and is_finite(w) and w == floorf(w))) and int(w) >= 1 and int(w) <= WAVES_MAX):
 			return "the waves"
+	if su.has("pace") and SimHorde.paceOf(su) == "":   # the host's attack speed: a set this game has (horde.json pace.sets), or none sent
+		return "the attack speed"
 	if su.has("fights"):
 		var f = su.fights
 		if not ((f is int or f is float) and [1, 2].has(int(f))):
@@ -53,7 +55,7 @@ static func check(o) -> String:
 ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
 ## rule for the LAN log, game numbers only).
 static func _name(k) -> String:
-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves"].has(k)):
+	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
 		return String(k)
 	return "keys"
 

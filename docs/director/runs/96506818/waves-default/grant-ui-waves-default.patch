@@ -1,0 +1,41 @@
+diff --git a/ui/core/ui_data.gd b/ui/core/ui_data.gd
+index c456498f5..4ec496de0 100644
+--- a/ui/core/ui_data.gd
++++ b/ui/core/ui_data.gd
+@@ -67,8 +67,8 @@ static func horde_on() -> bool:
+ 	return bool(_horde_file().get("enabled", false))
+ 
+ 
+-const WAVES_MAX := 12       # the host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with
+-const WAVES_DEFAULT := 6
++const WAVES_MAX := 12       # the host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 4 to begin with
++const WAVES_DEFAULT := 4
+ 
+ 
+ ## Any value as a count the Waves row can hold.
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d7dcaa82b..5f64a88cf 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -2741,7 +2741,7 @@ func _waves_rules() -> void:
+ 	var duel: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "duel", "players": 1}, false, false)
+ 	var join: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan_join"}, false, false)
+ 	_ok(not rows_off.has("waves") and rows_on.has("waves") and not duel.has("waves") and not join.has("waves"), "waves: a Waves row on a Pile-On setup with its switch on, never off, in a duel or for the joiner")
+-	_ok(UiData.waves_of(null) == 6 and UiData.waves_of("x") == 6 and UiData.waves_of(0) == 1 and UiData.waves_of(99) == 12 and UiData.waves_of(3.0) == 3, "waves: 1 to 12, and 6 when nothing is said")
++	_ok(UiData.waves_of(null) == 4 and UiData.waves_of("x") == 4 and UiData.waves_of(0) == 1 and UiData.waves_of(99) == 12 and UiData.waves_of(3.0) == 3, "waves: 1 to 12, and 4 when nothing is said")
+ 	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+ 	var started: Array = []
+ 	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+@@ -2755,10 +2755,10 @@ func _waves_rules() -> void:
+ 	hud.menu_action("left")
+ 	hud.menu_action("left")
+ 	var down: int = int(hud._menu_cfg["waves"])
+-	for i in range(5):
++	for i in range(down):
+ 		hud.menu_action("left")
+ 	var round_to: int = int(hud._menu_cfg["waves"])
+-	_ok(at >= 0 and first == 6 and up == 7 and down == 5 and round_to == 12, "waves: Left and Right step it, 1 round to 12 (%d %d %d %d)" % [first, up, down, round_to])
++	_ok(at >= 0 and first == 4 and up == 5 and down == 3 and round_to == 12, "waves: Left and Right step it, 1 round to 12 (%d %d %d %d)" % [first, up, down, round_to])
+ 	var p: Dictionary = hud.menu_plan()
+ 	var said := false
+ 	for it in p["items"]:

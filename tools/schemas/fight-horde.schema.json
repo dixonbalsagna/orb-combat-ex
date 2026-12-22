@@ -177,6 +177,57 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "pace": {
+      "type": "object",
+      "required": ["offered", "sets"],
+      "properties": {
+        "offered": { "type": "boolean" },
+        "sets": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["gapTicks", "windup", "damage", "behindWindupMin"],
+            "properties": {
+              "gapTicks": {
+                "type": "object",
+                "required": ["easy", "medium", "hard"],
+                "properties": {
+                  "easy": { "type": "integer", "minimum": 0, "maximum": 3600 },
+                  "medium": { "type": "integer", "minimum": 0, "maximum": 3600 },
+                  "hard": { "type": "integer", "minimum": 0, "maximum": 3600 }
+                },
+                "additionalProperties": false
+              },
+              "windup": {
+                "type": "object",
+                "required": ["fodder", "bruiser", "speedster"],
+                "properties": {
+                  "fodder": { "type": "integer", "minimum": 1, "maximum": 600 },
+                  "bruiser": { "type": "integer", "minimum": 1, "maximum": 600 },
+                  "speedster": { "type": "integer", "minimum": 1, "maximum": 600 }
+                },
+                "additionalProperties": false
+              },
+              "damage": {
+                "type": "object",
+                "required": ["fodder", "bruiser", "speedster"],
+                "properties": {
+                  "fodder": { "type": "number", "minimum": 0, "maximum": 1000 },
+                  "bruiser": { "type": "number", "minimum": 0, "maximum": 1000 },
+                  "speedster": { "type": "number", "minimum": 0, "maximum": 1000 }
+                },
+                "additionalProperties": false
+              },
+              "behindWindupMin": { "type": "integer", "minimum": 0, "maximum": 600 }
+            },
+            "additionalProperties": false,
+            "patternProperties": { "^_": true }
+          }
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "respawn": {
       "type": "object",
       "required": ["ticks", "spawnBh", "speedMul", "staggerTicks", "parkBh"],

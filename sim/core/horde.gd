@@ -34,6 +34,8 @@ static var staggerTicks: int = 20
 static var flightOn_: bool = false
 static var perSeat: int = 2
 static var perSeatJuggle: int = 2   # ... a seat's flight slots with the juggle on (flight.perSeatJuggle; perSeat without it)
+static var paceNow: String = ""     # the attack speed in force, the sim's that is being stepped (bindPace), as the planet's size is; "" the file's own numbers
+static var _paced: Dictionary = {}  # a set's name -> the file with that set in it, made once
 static var jugOn_: bool = false     # the data's juggle switch (juggle.enabled), for a setup's slot count
 
 
@@ -41,6 +43,7 @@ static func _ensure() -> void:
 	if _d != null:
 		return
 	_errors = []
+	_paced = {}
 	var h := SimHash.Hasher.new()
 	var j = FighterData._load(FILE, "fight/horde.json") if FileAccess.file_exists(FILE) else null
 	if not (j is Dictionary):
@@ -85,7 +88,34 @@ static func errors() -> Array:
 
 static func data() -> Dictionary:
 	_ensure()
-	return _d
+	return _d if paceNow == "" else _pacedData(paceNow)
+
+
+## The pack's attack speed, one choice a match (Combat, docs/combat/game-speed.md): a setup's "pace" names a set of horde.json pace.sets, and
+## while that match is stepped data() is the file with the set's numbers in place of its own: the gap between wind-ups, each kind's wind-up and
+## blow, and the shortest wind-up from behind. No "pace", or a name the file has no set for: "", the file's own, the same to the bit. The host
+## sets it, so it goes to the other PC and into the replay with the rest of the setup, and the numbers are in dataHash() either way.
+static func paceOf(setup: Dictionary) -> String:
+	_ensure()
+	var n: String = str(setup.get("pace", ""))
+	return n if _d.get("pace", {}).get("sets", {}).get(n) is Dictionary else ""
+
+
+static func bindPace(S: SimState) -> void:
+	paceNow = S.pace
+
+
+static func _pacedData(n: String) -> Dictionary:
+	if not _paced.has(n):
+		var set: Dictionary = _d.pace.sets[n]
+		var out: Dictionary = _d.duplicate(true)
+		out.play.gapTicks = set.gapTicks
+		out.play.behindWindupMin = set.behindWindupMin
+		for k in KINDS.slice(1):
+			out.pack[k].blow.windup = set.windup[k]
+			out.pack[k].blow.damage = set.damage[k]
+		_paced[n] = out
+	return _paced[n]
 
 
 ## The host sets the run's waves (horde.json play.hostWaves; off on main): read by the setup, the hash and the director.
@@ -129,7 +159,7 @@ static func isFlight(k: int) -> bool:
 ## A pack kind's block (1 fodder, 2 bruiser, 3 speedster).
 static func packCfg(kind: int) -> Dictionary:
 	_ensure()
-	return _d.pack[KINDS[kind]]
+	return data().pack[KINDS[kind]]
 
 
 ## A horde match's five slots from the setup's one or two fighters: the seats, then the places (SimCore._mFighters).

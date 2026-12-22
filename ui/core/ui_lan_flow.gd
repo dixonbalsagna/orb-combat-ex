@@ -382,6 +382,8 @@ func take(d: Dictionary) -> bool:
 			code = ""
 			friend_building = int(d.get("building", -1))
 			friend_far = maxi(friend_far, friend_building)
+			if friend_building >= 0:
+				friend_building = friend_far   # their load is several jobs: the percent shown only rises
 		"join_looking":
 			games = (d.get("games", []) as Array).duplicate(true)
 			if card != "code":
@@ -397,7 +399,8 @@ func take(d: Dictionary) -> bool:
 			building = false
 			progress = -1
 		"join_building":
+			var was: int = progress if card == "getting" and building else -1
 			card = "getting"
 			building = true
-			progress = int(d.get("progress", -1))
+			progress = maxi(was, int(d.get("progress", -1)))   # this PC's load is several jobs: the percent shown only rises
 	return true
