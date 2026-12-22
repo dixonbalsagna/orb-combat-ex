@@ -19,7 +19,7 @@ for (const scene of readdirSync(root).filter((d) => statSync(join(root, d)).isDi
   const dir = join(root, scene);
   const bad = existsSync(join(dir, 'runs.txt')) ? readFileSync(join(dir, 'runs.txt'), 'utf8').split('\n').filter((l) => l.includes('INVALID')).map((l) => l.split(':')[0]) : [];
   console.log(`\n== ${scene}`);
-  console.log('run                          frames  f_all p50/p95/p99/max ms     >16.7 >33 >50  t_sim p99/max  meets (thr/emb/bnc/gl/stop)  falls  sent  lost');
+  console.log('run                          frames  f_all p50/p95/p99/max ms     >16.7 >33 >50  t_sim p99/max  less fill p50/p95/p99  meets (thr/emb/bnc/gl/stop)  falls  sent  lost');
   const worst = [], asks = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.csv')).sort()) {
     const [head, ...lines] = readFileSync(join(dir, file), 'utf8').trim().split('\n');
@@ -29,10 +29,12 @@ for (const scene of readdirSync(root).filter((d) => statSync(join(root, d)).isDi
     const col = (k) => rows.map((r) => r[k] || 0).sort((a, b) => a - b);
     const sum = (k) => rows.reduce((s, r) => s + (r[k] || 0), 0);
     const all = col('f_all'), sim = col('t_sim');
+    const bare = rows.map((r) => r.f_all - (r.g_fill || 0)).sort((a, b) => a - b);   // less the ground's tile fill, which takes what room it finds and differs from run to run
     const over = (x) => all.filter((v) => v > x * 1000).length;
     const name = file.replace(/\.csv$/, '');
     console.log(`${(name + (bad.includes(name) ? ' INVALID' : '')).padEnd(28)} ${String(rows.length).padStart(6)}  ${[50, 95, 99].map((p) => ms(pct(all, p))).join(' / ')} / ${ms(all.at(-1))}`.padEnd(70)
       + ` ${String(over(16.7)).padStart(5)} ${String(over(33)).padStart(3)} ${String(over(50)).padStart(3)}  ${ms(pct(sim, 99))} / ${ms(sim.at(-1))}`.padEnd(36)
+      + `  ${[50, 95, 99].map((p) => ms(pct(bare, p))).join(' / ')}`.padEnd(20)
       + `  ${sum('k_meet_n')} (${['k_through', 'k_embed', 'k_bounce', 'k_glance', 'k_stop'].map(sum).join('/')})  ${sum('k_fall_n')}  ${sum('k_volley_n')}  ${sum('falls')}`);
     if (name.startsWith('on-')) for (const r of rows) worst.push({ name, r });
     for (const r of rows) if (r.k_clear_n > 0 && r.k_apart !== undefined) asks.push({ name, r });

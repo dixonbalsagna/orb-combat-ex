@@ -23,9 +23,9 @@ Sources: **[N]** [native-readings-2026-12-21.md](native-readings-2026-12-21.md) 
 | **Frame time, plain match** | p50 6.0, p95 8.3 ms | p99 12 ms | p50 9.9 to 10.4, p95 13.2 to 14.4, p99 15.5 to 16.9 ms: **over** [N] | **READ** | Rendering, and every director for its share |
 | **Frame time, Pile-On** (CPU side) | p95 8.3 ms | p99 12 ms | mean 12.8 to 14.5, p95 16.9 to 18.2 ms (medium); big planet p95 22 to 24: **over** [N] | **PART** (headless: no GPU, no draw) | the same |
 | **No long frame** after the warm-up | none over 33 ms | none over 50 ms | plain match worst 22.6 to 28.4 ms [N]; a city with crash-through: not read | **PART**; crash-through **GUESS** | the same |
-| **A full second pane** (partner view, two players apart) | +1.0 ms mean | +2.0 ms | +2.5 to +3.1 ms mean, +1.5 to +2.8 p95 (plain match) [N]: **over** | **READ** for a live full pane; the cheaper inset: **GUESS** | Camera, Rendering |
+| **A full second pane** (partner view, two players apart) | +1.0 ms mean | +2.0 ms | +2.5 to +3.1 ms mean, +1.5 to +2.8 p95 (plain match) [N]; the work may be up to 4.7 ([why](speed-rows-1-2.md)): **over** | **READ** as shown; the work **PART**. The partner strip: not read, and **not cheaper** while live (same render call; in a Pile-On it also poses all 13 bodies); a still under Reduce flashing ([scene](partner-strip-scene.md)) | Camera, Rendering |
 
-**Read the uncapped frame with care:** the ground's tile fill spends spare room by design, about 3 ms of an uncapped frame that a 60 Hz screen would spend waiting [R]. Rendering's fill-pace fix is not on main yet.
+**Read the uncapped frame with care:** the ground's tile fill spends spare room by design, about 3 ms of an uncapped frame that a 60 Hz screen would spend waiting [R]. It also gives time back when a frame lengthens, so a difference read uncapped can be up to a third smaller than the work ([speed-rows-1-2.md](speed-rows-1-2.md)). Rendering's fill-pace fix is not on main yet.
 
 ## Inside the frame
 
@@ -68,7 +68,7 @@ A paper ranking, not measured. Rows 1 and 2 have their scene, commands and way t
 | # | Row | Short by | Size | What would do it | Owner |
 | -: | :-- | :-- | :-- | :-- | :-- |
 | 1 | Frame p99, plain match | 3.5 to 5 ms | S | The fill-pace fix (about 3 ms, Rendering's estimate) and the planet refresh (about 0.5); lands near the line, maybe not under | Rendering |
-| 2 | A second pane | 0.5 to 1.1 ms mean | S | The cheaper inset in place of a full second pane | Camera |
+| 2 | A second pane | 0.5 to 2.7 ms mean | M | Time it by piece, then stop posing bodies and visiting buildings that are not in that pane's picture ([Camera's cost note](../camera/second-pane-cost.md)). A smaller strip is no saving by itself | Camera (code: Rendering, Animation) |
 | 3 | FX and camera p99 | about 1 ms | S to M | Time it by piece first; the split rig is about 1 ms a tick (editor build) | Camera, then VFX |
 | 4 | Build a big planet, cold | 16 s (cached, 28 s, is inside) | M | Split the build's time first; a worker thread alone only keeps the window alive | World |
 | 5 | Sim tick p99 | 0.7 ms plain, over 1 ms Pile-On | M | Slimmer parked and away bodies; the director's Pile-On cost | Simulation, Encounter |
