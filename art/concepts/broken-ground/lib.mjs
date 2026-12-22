@@ -346,31 +346,25 @@ export function trench(cam, K, T) {
   s += `<path d="${path(open.map(cam.proj))}" fill="${floorT}"/>`;
   const quads = [];
   for (let i = 0; i < N; i++) for (const side of [-1, 1]) {
-    // the section's steps, split wherever a bed changes at this depth
-    const pts = (k) => {
-      const d = sec[k].depth, list = [pro[0]];
-      for (let j = 1; j < pro.length; j++) {
-        const [v0, f0] = pro[j - 1], [v1, f1_] = pro[j];
-        list.push(pro[j]);
-        void v0; void f0; void v1; void f1_;
-      }
-      return list.map(([v, f]) => ({ v, d: f * d }));
-    };
+    // the section's steps, split wherever a bed changes: each end is cut at its own height, so beds lie level
+    const pts = (k) => pro.map(([v, f], j) => ({ v, d: j ? f * sec[k].depth : -sec[k].h }));   // d < 0 is the raised edge
     const A = pts(i), B = pts(i + 1);
     for (let j = 1; j < A.length; j++) {
       const flat = Math.abs(A[j].d - A[j - 1].d) < 0.5 && Math.abs(B[j].d - B[j - 1].d) < 0.5;
-      const top = Math.max(A[j - 1].d, B[j - 1].d), bot = Math.max(A[j].d, B[j].d);
-      const marks = flat ? [0, 1] : [0, ...cuts.filter((c) => c > top + 1 && c < bot - 1).map((c) => (c - top) / (bot - top)), 1];
-      for (let m = 0; m < marks.length - 1; m++) {
-        const at = (k, S, u) => { const v = S[j - 1].v + (S[j].v - S[j - 1].v) * u, d = S[j - 1].d + (S[j].d - S[j - 1].d) * u; const q = sec[k]; return [q.x, j === 1 && u === 0 ? q.h : -d, q.z + side * q.half * (1 + wob(k, side)) * v]; };
-        const f = [at(i, A, marks[m]), at(i + 1, B, marks[m]), at(i + 1, B, marks[m + 1]), at(i, A, marks[m + 1])];
-        let nm = cross(sub(f[1], f[0]), sub(f[3], f[0]));
+      const bands = flat ? [[-1e4, 1e4]] : [-1e4, 0, ...cuts, 1e4].slice(0, -1).map((c, n, all) => [c, all[n + 1] ?? 1e4]);
+      for (const [c0, c1] of bands) {
+        const u = (S, c) => flat ? (c < 0 ? 0 : 1) : Math.max(0, Math.min(1, (c - S[j - 1].d) / ((S[j].d - S[j - 1].d) || 1)));
+        const at = (k, S, t) => { const v = S[j - 1].v + (S[j].v - S[j - 1].v) * t, d = S[j - 1].d + (S[j].d - S[j - 1].d) * t; const q = sec[k]; return [q.x, -d, q.z + side * q.half * (1 + wob(k, side)) * v]; };
+        const a0 = u(A, c0), a1 = u(A, c1), b0 = u(B, c0), b1 = u(B, c1);
+        if (!flat && a1 - a0 < 0.001 && b1 - b0 < 0.001) continue;
+        const f = [at(i, A, a0), at(i + 1, B, b0), at(i + 1, B, b1), at(i, A, a1)];
+        let nm = cross(sub(f[2], f[0]), sub(f[3], f[1]));
         if (Math.hypot(...nm) < 1) continue;
         const inward = [0, Math.max(30, sec[i].depth * 0.6), sec[i].z - f[0][2]];
         if (dot(nm, inward) < 0) nm = nm.map((v) => -v);
         if (dot(nm, sub(cam.C, f[0])) <= 0) continue;
-        const mid = -(f[0][1] + f[2][1]) / 2;
-        let t = layerTone(K, Math.max(0, flat ? -f[0][1] + 1 : mid));
+        const mid = -(f[0][1] + f[1][1] + f[2][1] + f[3][1]) / 4;
+        let t = mid < 0 && !flat ? tone : layerTone(K, Math.max(0, flat ? -f[0][1] + 1 : mid));
         t = flat ? mix(t, RULES.litTo, RULES.ledgeLit) : faceTone(mix(t, RULES.shadeTo, 0.08), nm);
         quads.push({ f, tone: floorL(t, RULES.minDugL), d: f.reduce((v, p) => v + cam.depth(p), 0) / 4 });
       }
@@ -397,19 +391,23 @@ export function trenchPieces(K, T, seed = 5) {
   for (let i = 0; i < 26; i++) for (const side of [-1, 1]) {
     const t = 0.16 + 0.78 * (i + r() * 0.6) / 26, q = trenchAt(T, t);
     if (style === 'soft' || r() < (R.gaps ?? 0.25) + 0.1) continue;
-    const size = Math.max(RULES.pieceMin * BH, Math.min(1.0 * BH, q.half * (0.35 + r() * 0.55)));
+    const size = Math.max(RULES.pieceMin * BH, Math.min((style === 'slabs' ? 1.0 : 0.75) * BH, q.half * (style === 'slabs' ? 0.3 + r() * 0.65 : 0.2 + r() * r() * 0.75)));
     const p = piece({ x: q.x, z: q.z + side * q.half * (1.12 + r() * 0.3), size, seed: seed * 911 + i * 3 + side, style: style === 'slabs' ? 'slab' : 'flap', top: R.top || P.top, side: R.side || P.side, rot: side * -0.5 });
     // the edge over the trench stands high and the far edge trails back: swept the way he went
     const lift = (v) => Math.max(0, q.h * 0.8 - (v[2] - p.z) * side * 0.8 + (v[0] - p.x) * 0.22);
     p.base = p.base.map((v) => [v[0], lift(v), v[2]]); p.top = p.top.map((v) => [v[0], lift(v) + size * 0.12, v[2]]); p.noShadow = true;
     out.push(p);
   }
-  const e = trenchAt(T, 0.98), heap = (n, dx, dz, size, y) => { for (let i = 0; i < n; i++) { const p = piece({ x: e.x + T.half * (0.35 + r() * dx), z: e.z + (r() - 0.5) * T.half * dz, size: size * (0.7 + r() * 0.5), seed: seed * 37 + i + size | 0, style: P.style2 || P.style, top: P.top, side: P.side }); p.y = y; p.base = p.base.map((v) => [v[0], v[1] + y, v[2]]); p.top = p.top.map((v) => [v[0], v[1] + y, v[2]]); if (y) p.noShadow = true; out.push(p); } };
-  // the heap: a mound of what he pushed, with the biggest pieces half buried in it and a few on top
-  const mound = (rx, rz, h, seed_) => { const n = 9, base = Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, k = 0.8 + hash(i, seed_, 41) * 0.45; return [e.x + T.half * 0.75 + Math.cos(a) * rx * k, 0, e.z + Math.sin(a) * rz * k]; }); out.push({ x: e.x + T.half * 0.75, z: e.z + 1, y: 0, size: rx * 2, base, top: base.map((v) => [e.x + T.half * 0.75 + (v[0] - e.x - T.half * 0.75) * 0.42 + rx * 0.14, h * (0.8 + hash(v[0] | 0, seed_, 43) * 0.4), e.z + (v[2] - e.z) * 0.42]), topTone: mix(tone, RULES.litTo, 0.1), sideTone: tone, noShadow: true }); };
-  const tone = R.tone || K.layers[0].tones[0];
-  mound(T.half * 1.25, T.half * 1.2, T.depth * 0.55, seed);
-  heap(4, 0.9, 1.8, 0.7 * BH, 0); heap(4, 0.45, 0.7, 0.55 * BH, T.depth * 0.45);
+  // the heap: low uneven mounds of what he pushed, the pieces piled on and round them, drawn back to front
+  const e = trenchAt(T, 0.98), tone = R.tone || K.layers[0].tones[0];
+  const block = (dx, dz, size, y, i) => { const p = piece({ x: e.x + T.half * dx, z: e.z + T.half * dz, size: size * (0.7 + r() * 0.5), seed: seed * 37 + i, style: P.style2 || P.style, top: P.top, side: P.side }); p.y = y; p.base = p.base.map((v) => [v[0], v[1] + y, v[2]]); p.top = p.top.map((v) => [v[0], v[1] + y, v[2]]); if (y) p.noShadow = true; return p; };
+  const mound = (dx, dz, rx, h, k) => { const n = 7, cx = e.x + T.half * dx, cz = e.z + T.half * dz; const base = Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2 + k, w = 0.6 + hash(i, k, 41) * 0.8; return [cx + Math.cos(a) * rx * w, 0, cz + Math.sin(a) * rx * w]; }); return { x: cx, z: cz, y: 0, size: rx * 2, base, top: base.map((v, i) => [cx + (v[0] - cx) * 0.3 + rx * 0.15, h * (0.6 + hash(i, k, 43) * 0.7), cz + (v[2] - cz) * 0.3]), topTone: mix(tone, RULES.litTo, 0.08), sideTone: tone, noShadow: true }; };
+  const mh = T.depth * 0.28;
+  const heapParts = [mound(1.0, 0.15, T.half * 0.85, mh * 1.3, 1), mound(0.6, -0.55, T.half * 0.6, mh, 2), mound(0.65, 0.65, T.half * 0.55, mh * 0.8, 3)];
+  const back = [[1.2, -0.95], [0.5, -0.9], [1.8, -0.3]].map(([dx, dz], i) => block(dx, dz, 0.6 * BH, 0, i + 50));
+  const onTop = [[1.1, 0.0, 1.2], [0.75, -0.45, 0.8], [0.8, 0.55, 0.7], [1.45, 0.35, 0.55], [0.5, 0.05, 0.6], [1.05, -0.55, 0.45]].map(([dx, dz, k], i) => block(dx, dz, 0.55 * BH, mh * k, i + 60));
+  const front = [[0.35, 0.95], [1.0, 1.0], [1.65, 0.8], [1.9, 0.2], [0.2, -0.1], [0.3, 0.45]].map(([dx, dz], i) => block(dx, dz, 0.62 * BH, 0, i + 70));
+  out.push({ x: e.x + T.half, z: e.z, y: 0, draw: (cam) => [...back, ...heapParts.slice(1), heapParts[0], ...onTop.sort((a, b) => cam.depth([b.x, b.y, b.z]) - cam.depth([a.x, a.y, a.z])), ...front.sort((a, b) => b.z - a.z)].map((q) => drawPiece(cam, q)).join('') });
   for (let i = 0; i < 46; i++) { // the fan: smaller the farther it flew, spread forward
     const d = T.half * (1.4 + r() * r() * 4.2), a = (r() - 0.5) * 1.15, k = 1 - (d / T.half - 1.4) / 5.5;
     out.push(piece({ x: e.x + Math.cos(a) * d, z: e.z + Math.sin(a) * d, size: Math.max(RULES.pieceMin * BH, 0.6 * BH * k * k), seed: seed * 53 + i, style: P.style2 || P.style, top: P.top, side: P.side }));

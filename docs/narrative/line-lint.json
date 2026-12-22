@@ -3,9 +3,12 @@
   "_about": "The lint for forward-facing lines, from Orb's marks on the first ten (docs/ep/vision.md, 'Orb marks the first ten lines', 2026-10-15). Each rule is traced in docs/narrative/writing-quality.md section 0. Narrative's additions to the banned list are marked proposed: Orb may veto them.",
   "rules": {
     "R1_length": {
-      "min_words": 4,
       "max_words": 15,
-      "why": "Orb's directive: Mid-Punch Brevity; marks 3 and 10. 2026-10-30: 4 to 15 words, complete clauses preferred over caveman telegrams (the limit was 12). A short line is not a telegram; a line with a missing word is (R1_telegram)."
+      "why": "Orb's directive: Mid-Punch Brevity; marks 3 and 10. 2026-10-30: 4 to 15 words, complete clauses preferred over caveman telegrams (the limit was 12). A short line is not a telegram; a line with a missing word is (R1_telegram). The four-word minimum is a warning since 2026-12-21 (R1_short)."
+    },
+    "R1_short": {
+      "check_under_words": 4,
+      "why": "EP, 2026-12-21: CHECK only, printed for each line and as a total, so a whole set of clipped lines still shows. It was a fail, and failed 'No biting!' and would have failed Orb's own 'I'm not impressed.' If Orb's marks go against short lines, it goes back to a fail (in line-lint.py, check())."
     },
     "R1_long": {
       "check_over_words": 10,

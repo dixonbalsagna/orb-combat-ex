@@ -216,9 +216,9 @@ if (process.argv[4] === 'trench') {
     return panel(12, y, 1776, h, b);
   };
   let p = T2(14, 40, `${K.title}: where a skidding body stopped`, 32, true) + T2(14, 70, K.trenchLine || 'He came in low from the left: a scrape, then a deepening cut with a raised edge, then the heap and the fan where he stopped.', 18);
-  p += view(86, 760, { span: 1340, deg: 40, at: [-40, -60, 20], dist: 1800, cy: 0.52 }, undefined, [G.standIn(-640, -120, G.FIGHTERS[0])]);
+  p += view(86, 760, { span: 1340, deg: 40, at: [-40, -60, 20], dist: 1800, cy: 0.52 }, undefined, [G.standIn(-570, -190, G.FIGHTERS[0])]);
   p += T2(14, 880, 'From high above: the way he travelled still reads', 22, true);
-  p += view(894, 560, { span: 3000, deg: 58, at: [20, 0, 20], dist: 3000, cy: 0.5 }, (K.surface.cellW || 60) * 2, [G.standIn(-640, -120, G.FIGHTERS[0])]);
+  p += view(894, 560, { span: 3000, deg: 58, at: [20, 0, 20], dist: 3000, cy: 0.5 }, (K.surface.cellW || 60) * 2, [G.standIn(-570, -190, G.FIGHTERS[0])]);
   panelled(`${id}-trench`, 1800, 1466, p);
 }
 if (process.argv[4] === 'wide') {   // Game Design's true shape at the top form: 13 body heights in radius, 2.6 deep

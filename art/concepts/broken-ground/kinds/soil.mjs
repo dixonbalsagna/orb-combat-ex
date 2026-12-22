@@ -22,7 +22,7 @@ export default {
   testTones: ['#6b5338'],
   crater: { radius: 1, depth: 1, steep: 1, cracks: 0.75, sides: 24, rough: 0.2, rim: 1.1 },
   rim: { style: 'collar', tone: '#7d5f3e', top: '#7eb14b', side: '#6b5338', gaps: 0.45, max: 0.6 },
-  trench: { profile: [[1, 0], [0.84, 0.5], [0.56, 0.93], [0, 1]], rough: 0.2, segs: 24 },
+  trench: { depth: 86, profile: [[1, 0], [0.84, 0.5], [0.56, 0.93], [0, 1]], rough: 0.07, segs: 24 },
   trenchLine: 'He came in low from the left. Turf peels back along a furrow, clods ride the edges, and the soil he pushed ends in a heap and a fan.',
   cutNote: 'Turf 24 units, subsoil to 90, then level rock beds. The first two follow the old surface.',
   ground(G, cam, K, { world }) {   // bare earth round each hole, where the turf is gone

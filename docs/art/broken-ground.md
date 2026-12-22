@@ -49,6 +49,25 @@ One tone for each of World's 24 materials (`planet-with-bones.md` 1.3) is in `ar
 
 **Ledges sit on hard beds** (limestone, sandstone, granite) at the same depth in every crater.
 
+## The trench a skidding body leaves
+
+A body comes in low and stops. It must read which way it went, from any distance.
+
+| Part | Rule |
+|---|---|
+| start | a flat scrape, no depth |
+| cut | deepens and widens over the first half of the path |
+| edges | raised, lit along the top; rock tips flat slabs outward, turf rolls back clods, both trailing the way it went |
+| walls | the same beds at the same heights as any crater there |
+| floor | long streaks along the path |
+| end | blunt: a heap taller than the edges, biggest pieces half buried, then a fan ahead, smaller the farther it flew |
+| rock | stepped walls (a ledge along each side), broken outline |
+| turf | a smooth furrow, dug no deeper than the soil |
+
+## The game's own crater shape
+
+At the top form the game digs 13 body heights in radius by 2.6 deep ([picture](../../art/concepts/broken-ground/rock-wide.png)). **The beds and ledges still read**, so it need not be dug deeper for them. But ledge tops take most of what is seen, as three even pale rings that look built, like a quarry: in that shape the ledges should be broken by slumps of rubble, not run right round.
+
 ## The fighters against it
 
 Each sheet tests four plain stand-ins in the fighters' colours (teal, violet, olive, plum) against every large wrecked tone, as CIEDE2000; 15 or more passes, the rule `data/art/biomes.json` already uses for bodies. The number is the better of a stand-in's two colours at the worst tone. **Olive's main colour alone falls short on some ground (10 to 13 on rock and soil);** its pale second colour carries it, so that trim must stay large. **Skin and pale hair do not reach 15 against every tone of rock** (least: deep skin 9 against the iron seam, pale hair and olive skin 10, pale and warm skin 13): on rock a head or bare arm is carried by the dark outline, not by colour, so the outline must never be thinned away. The stand-ins are not the fighters' designs.

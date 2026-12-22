@@ -10,7 +10,7 @@ A line is any markdown line of the form  > "the line"  (the homework format).
 A speaker block starts at a "## " heading. Standard library only.
 Exit code 1 if any line fails a hard rule.
 
-Hard rules: R1 length (4 to 15 words, 2026-10-30; up to 25 for a taunt, an intro or a last stand, EP 2026-12-21), R3 banned words, a word said three times,
+Hard rules: R1 length (up to 15 words, 2026-10-30; up to 25 for a taunt, an intro or a last stand, EP 2026-12-21), R3 banned words, a word said three times,
             R8 the ellipsis rate (more than one line in ten per fighter in a batch, or two in one line),
             R10 (--live only) a rotation keyword (ribs, shoulder, rhythm, calories) said by one fighter in two neighbouring beats.
 Tells (Orb, 2026-12-21; line-lint.json tells_machine): CHECK lines for an em dash, a past-tense report, "Not X. Y.", a one-word button, a
@@ -21,6 +21,7 @@ Reported for a human to check (not failing): every ellipsis (is it hesitation, r
             performative exhaustion?), R2 no contraction, R6 not said to the opponent (Orb's 1v1 aim rule),
             R1 long: over ten words in a line said while blows are landing (R1_long; taunts, last stands and the like are exempt;
             --live prints one total, not a line each, while the old lines wait to be replaced),
+            R1 short: under four words (R1_short; a fail until EP 2026-12-21), a line each and a total,
             R1 telegram: a sentence with a word missing, however long or short the line is (R1_telegram).
 --live: an Orb-approved line may be waived by id for the exact rule it breaks (line-lint.json orb_approved_waivers).
 """
@@ -29,7 +30,7 @@ import json, math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 LINT = json.load(open(os.path.join(HERE, "line-lint.json"), encoding="utf-8"))
 BANNED = LINT["banned_words_orb"] + LINT["banned_words_proposed"]
-LO, HI = LINT["rules"]["R1_length"]["min_words"], LINT["rules"]["R1_length"]["max_words"]
+LO, HI = LINT["rules"]["R1_short"]["check_under_words"], LINT["rules"]["R1_length"]["max_words"]
 LINE = re.compile(r'^>\s*"(.*)"\s*$')
 ELL = re.compile(r"\.\.\.|…")
 
@@ -189,8 +190,10 @@ def check(line, heading="", exempt=False, beat="", moment=""):
     for w in rev:
         soft.append(f"c10 REVIEW '{w}' (a human reads this line)")
     n = len(line.split())
-    if not (LO <= n <= max_words(beat, moment)):
+    if n == 0 or n > max_words(beat, moment):
         hard.append(f"R1 length {n}")
+    elif n < LO:
+        soft.append(f"R1 short: {n} words")
     for w in BANNED:
         if re.search(r"\b" + re.escape(w) + r"\b", line, re.I):
             hard.append(f"R3 banned word '{w}'")
@@ -214,7 +217,7 @@ def check(line, heading="", exempt=False, beat="", moment=""):
 def main(paths):
     failed = 0
     for p in paths:
-        blocks, current, total, moment = {}, "(none)", 0, ""
+        blocks, current, total, moment, nshort = {}, "(none)", 0, "", 0
         for i, raw in enumerate(open(p, encoding="utf-8"), 1):
             t = raw.rstrip("\n")
             if t.startswith("## "):
@@ -236,8 +239,9 @@ def main(paths):
             long_n = too_long(line, moment=moment)
             if long_n:
                 print(f"{p}:{i}: CHECK R1 long: {long_n} words in the exchange (ten or fewer)  {line}")
+            nshort += any(s.startswith("R1 short") for s in soft)
             for s in soft:
-                if s.startswith(("c10 REVIEW", "ln05 REVIEW", "TELL ", "R1 telegram")):
+                if s.startswith(("c10 REVIEW", "ln05 REVIEW", "TELL ", "R1 telegram", "R1 short")):
                     print(f"{p}:{i}: CHECK {s}  {line}")
             if hard:
                 failed += 1
@@ -255,6 +259,8 @@ def main(paths):
             if len(b["ell"]) > cap:
                 failed += 1
                 print(f"{p}: FAIL R8 ellipsis rate in '{name}': {len(b['ell'])} of {b['n']} lines (cap {cap})")
+        if nshort:
+            print(f"{p}: CHECK R1 short: {nshort} of {total} lines are under {LO} words")
         print(f"{p}: {total} lines")
     return 1 if failed else 0
 
@@ -269,7 +275,7 @@ def live(path):
     """Lint a data file whose beats hold lines with a source (data/narrative/live_barks.json). A line whose source is in
     orb_own_exemption.sources is exempt from R1 and R8 (and does not count in the ellipsis rate); all else is strict."""
     d = json.load(open(path, encoding="utf-8"))
-    failed, total, exempt, nwaived, nlong = 0, 0, 0, 0, 0
+    failed, total, exempt, nwaived, nlong, nshort = 0, 0, 0, 0, 0, 0
     blocks = {}
     seen_ids = set()
     names = list(d.get("beats", {}))
@@ -289,7 +295,8 @@ def live(path):
                 hard = [h for h in hard if h not in WAIVERS.get(l["id"], [])]
                 nwaived += len(waived)
                 for s in soft:
-                    if s.startswith("R1 telegram"):
+                    nshort += s.startswith("R1 short")
+                    if s.startswith(("R1 telegram", "R1 short")):
                         print(f"{path}: CHECK {s} [{bk}/{fid}] {l['text']}")
                 blk = blocks.setdefault(head, {"n": 0, "ell": []})
                 if not own:
@@ -319,6 +326,7 @@ def live(path):
                     failed += 1
                     print(f"{path}: FAIL R10 rotation: {fid} says '{kw}' in back-to-back beats {names[a]} and {names[c]}")
     print(f"{path}: CHECK R1 long: {nlong} mid-exchange lines over ten words, waiting to be replaced (EP, 2026-12-21)")
+    print(f"{path}: CHECK R1 short: {nshort} of {total} lines are under {LO} words")
     print(f"{path}: {total} lines, {exempt} exempt as Orb's own words, {nwaived} rule breaks waived by id, {failed} failing")
     return 1 if failed else 0
 
