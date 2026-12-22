@@ -30,6 +30,8 @@ While less than **4 GB of committed memory** is free (Windows), a job waits alth
 
 **Short of memory, the line still decides** (2026-12-22). The next memory to come free is for the first in line; each one behind is let go only when there is room, 1 GB each, for everyone ahead of it too. So a named session, then a gate, gets it before anything else, and nothing is slower when memory is plentiful. No job can be too big for the head, as all are counted alike. A head that dies leaves the line at the next look; one that is alive but has not looked for 30 seconds is passed over until it does.
 
+**Scratch clones with an older copy.** Their waiting jobs check memory without the line, so the first in line, while it waits, shows them a figure under the floor (in `memory.json`, so an older `--status` reads about 3.5 GB). That holds any copy that checks memory at all, but only while a new copy is at the head. A clone should run the main folder's launcher by its full path, from the clone: `bash "<main folder>/tools/godot-run.sh" ... --path .`
+
 Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
 
 ## One session first (for the EP)

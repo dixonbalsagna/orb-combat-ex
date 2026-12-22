@@ -92,6 +92,13 @@ try {
       a.free(5.5); await until(() => gate.in); await wait(2500);
       check('room for the next: a gate gets it before a short job that came first', gate.in && !short.in, `gate ${gate.in} short ${short.in}`);
 
+      const o = scene('m-older'), older = () => JSON.parse(readFileSync(join(o.d, 'memory.json'), 'utf8'));
+      const first = await o.queue('s-first', 'gate');
+      await until(() => existsSync(join(o.d, 'memory.json')));
+      check('while the first in line waits for memory, the figure an older copy reads is under the floor', older().held === true && older().gb < 4 && Date.now() - older().at < 5000, JSON.stringify(older()));
+      o.free(4.5); await until(() => first.in); await wait(2500);
+      check('...and once it is in, that figure is left to go stale', Date.now() - older().at >= 2000, JSON.stringify(older()));
+
       const b = scene('m-dies');
       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
       head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));

@@ -1,0 +1,85 @@
+diff --git a/docs/tools/turnstile.md b/docs/tools/turnstile.md
+index 6e634dd75..e636c3443 100644
+--- a/docs/tools/turnstile.md
++++ b/docs/tools/turnstile.md
+@@ -30,6 +30,8 @@ While less than **4 GB of committed memory** is free (Windows), a job waits alth
+ 
+ **Short of memory, the line still decides** (2026-12-22). The next memory to come free is for the first in line; each one behind is let go only when there is room, 1 GB each, for everyone ahead of it too. So a named session, then a gate, gets it before anything else, and nothing is slower when memory is plentiful. No job can be too big for the head, as all are counted alike. A head that dies leaves the line at the next look; one that is alive but has not looked for 30 seconds is passed over until it does.
+ 
++**Scratch clones with an older copy.** Their waiting jobs check memory without the line, so the first in line, while it waits, shows them a figure under the floor (in `memory.json`, so an older `--status` reads about 3.5 GB). That holds any copy that checks memory at all, but only while a new copy is at the head. A clone should run the main folder's launcher by its full path, from the clone: `bash "<main folder>/tools/godot-run.sh" ... --path .`
++
+ Why 4: on 2026-12-21 a headless job held about 0.6 GB, and ten of them left 2.7 to 3.9 GB free of 46. A floor of 6 would have held about half of them.
+ 
+ ## One session first (for the EP)
+diff --git a/tools/machine/turnstile-selftest.mjs b/tools/machine/turnstile-selftest.mjs
+index a63b40468..0d57e7247 100644
+--- a/tools/machine/turnstile-selftest.mjs
++++ b/tools/machine/turnstile-selftest.mjs
+@@ -92,6 +92,13 @@ try {
+       a.free(5.5); await until(() => gate.in); await wait(2500);
+       check('room for the next: a gate gets it before a short job that came first', gate.in && !short.in, `gate ${gate.in} short ${short.in}`);
+ 
++      const o = scene('m-older'), older = () => JSON.parse(readFileSync(join(o.d, 'memory.json'), 'utf8'));
++      const first = await o.queue('s-first', 'gate');
++      await until(() => existsSync(join(o.d, 'memory.json')));
++      check('while the first in line waits for memory, the figure an older copy reads is under the floor', older().held === true && older().gb < 4 && Date.now() - older().at < 5000, JSON.stringify(older()));
++      o.free(4.5); await until(() => first.in); await wait(2500);
++      check('...and once it is in, that figure is left to go stale', Date.now() - older().at >= 2000, JSON.stringify(older()));
++
+       const b = scene('m-dies');
+       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
+       head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));
+diff --git a/tools/machine/turnstile.mjs b/tools/machine/turnstile.mjs
+index 8d01b4811..19a59337f 100644
+--- a/tools/machine/turnstile.mjs
++++ b/tools/machine/turnstile.mjs
+@@ -8,6 +8,8 @@
+ // Memory: while less committed memory is free than turnstile.json's minFreeCommitGB (Windows), a job waits even though a place is free, unless nothing of ours is running: one always goes.
+ // Short of memory the line's order counts too: the next free memory is for the first in line, and each one behind is let go only when there is room for everyone ahead of it as well (memory, not places,
+ // was the limit on 2026-12-22, and whoever looked at the right moment got in). One that has not looked at the line for 30 s is passed over, so it holds nobody.
++// Scratch clones carry older copies of this file, which check memory without the line. They believe memory.json for 5 s, so the first in line, while it waits for memory, keeps writing a figure under the
++// floor there, and they wait behind it (holdOlder; 2026-12-22). This file keeps its own reading in memory-real.json.
+ // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
+ import { spawnSync } from 'node:child_process';
+ import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+@@ -19,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
+ export const CLASSES = ['gate', 'normal', 'short'];
+ export const AGE_MS = 5 * 60 * 1000;
+ export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
++export const HELD_UNDER_GB = 0.5;   // how far under the floor the figure shown to older copies is
+ export const UNSEEN_MS = 30000, SEEN_EVERY_MS = 5000;   // a waiting job writes down that it is still looking; one that has stopped reserves nothing
+ const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
+ const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
+@@ -36,7 +39,7 @@ export function freeCommitGB(dir, env = process.env, now = Date.now()) {
+   if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
+   if (env.ORB_FREE_COMMIT_FILE) return Number(readFileSync(env.ORB_FREE_COMMIT_FILE, 'utf8'));   // the self-test: a figure it can change while jobs wait
+   if (process.platform !== 'win32') return null;
+-  const file = join(dir, 'memory.json');
++  const file = join(dir, 'memory-real.json');
+   let last = null;
+   try { last = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
+   if (last && now - last.at < MEMORY_AGE_MS) return last.gb;
+@@ -53,6 +56,12 @@ export function memoryShort(running, free, floor, now, ahead = 0) {
+   if (!floor || free === null || (!running.length && !ahead)) return false;
+   return free - JOB_GB * (running.filter((t) => now - t.started < YOUNG_MS).length + ahead) < floor;
+ }
++/** Only the first in line calls this, while it waits for memory: see the note at the top. It goes stale by itself within 5 s of the last call. */
++function holdOlder(dir, free, floor) {
++  const file = join(dir, 'memory.json'), tmp = join(dir, `.${process.pid}.memory.tmp`);
++  const gb = Math.max(0, Math.min(free, floor - HELD_UNDER_GB, floorOf({}) - HELD_UNDER_GB));
++  try { writeFileSync(tmp, JSON.stringify({ at: Date.now(), gb, held: true })); renameSync(tmp, file); } catch { /* written at the next look */ }
++}
+ /** How many jobs that are still looking stand before `pid` among those with a place (`admit`, first first). A ticket with no `seen` was written by the turnstile before this one, and counts. Pure. */
+ export function aheadOf(tickets, admit, pid, now) {
+   let n = 0;
+@@ -146,7 +155,9 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
+         const first = readFirst(d), p = plan(all, limit, Date.now(), first);
+         if (p.admit.includes(pid)) {
+           const running = all.filter((t) => t.state === 'running'), floor = floorOf(), ahead = aheadOf(all, p.admit, pid, Date.now()), free = floor && (running.length || ahead) ? freeCommitGB(d) : null;
+-          if (memoryShort(running, free, floor, Date.now(), ahead)) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
++          const tight = memoryShort(running, free, floor, Date.now(), ahead);
++          if (tight && !ahead) holdOlder(d, free, floor);
++          if (tight) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
+           writeTicket(d, { ...me, state: 'running', started: Date.now() });
+           return { in: true };
+         }

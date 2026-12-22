@@ -8,6 +8,8 @@
 // Memory: while less committed memory is free than turnstile.json's minFreeCommitGB (Windows), a job waits even though a place is free, unless nothing of ours is running: one always goes.
 // Short of memory the line's order counts too: the next free memory is for the first in line, and each one behind is let go only when there is room for everyone ahead of it as well (memory, not places,
 // was the limit on 2026-12-22, and whoever looked at the right moment got in). One that has not looked at the line for 30 s is passed over, so it holds nobody.
+// Scratch clones carry older copies of this file, which check memory without the line. They believe memory.json for 5 s, so the first in line, while it waits for memory, keeps writing a figure under the
+// floor there, and they wait behind it (holdOlder; 2026-12-22). This file keeps its own reading in memory-real.json.
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -19,6 +21,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const CLASSES = ['gate', 'normal', 'short'];
 export const AGE_MS = 5 * 60 * 1000;
 export const YOUNG_MS = 30000, JOB_GB = 1;   // a job this new has not taken its memory yet: it is counted as this much
+export const HELD_UNDER_GB = 0.5;   // how far under the floor the figure shown to older copies is
 export const UNSEEN_MS = 30000, SEEN_EVERY_MS = 5000;   // a waiting job writes down that it is still looking; one that has stopped reserves nothing
 const MEMORY_AGE_MS = 5000, MEMORY_OLD_MS = 60000;
 const POLL_MS = 1000, STALE_LOCK_MS = 10000, SAY_AGAIN_MS = 5 * 60 * 1000;
@@ -36,7 +39,7 @@ export function freeCommitGB(dir, env = process.env, now = Date.now()) {
   if (env.ORB_FREE_COMMIT_GB) return Number(env.ORB_FREE_COMMIT_GB);   // the self-test
   if (env.ORB_FREE_COMMIT_FILE) return Number(readFileSync(env.ORB_FREE_COMMIT_FILE, 'utf8'));   // the self-test: a figure it can change while jobs wait
   if (process.platform !== 'win32') return null;
-  const file = join(dir, 'memory.json');
+  const file = join(dir, 'memory-real.json');
   let last = null;
   try { last = JSON.parse(readFileSync(file, 'utf8')); } catch { /* none yet */ }
   if (last && now - last.at < MEMORY_AGE_MS) return last.gb;
@@ -52,6 +55,12 @@ export function freeCommitGB(dir, env = process.env, now = Date.now()) {
 export function memoryShort(running, free, floor, now, ahead = 0) {
   if (!floor || free === null || (!running.length && !ahead)) return false;
   return free - JOB_GB * (running.filter((t) => now - t.started < YOUNG_MS).length + ahead) < floor;
+}
+/** Only the first in line calls this, while it waits for memory: see the note at the top. It goes stale by itself within 5 s of the last call. */
+function holdOlder(dir, free, floor) {
+  const file = join(dir, 'memory.json'), tmp = join(dir, `.${process.pid}.memory.tmp`);
+  const gb = Math.max(0, Math.min(free, floor - HELD_UNDER_GB, floorOf({}) - HELD_UNDER_GB));
+  try { writeFileSync(tmp, JSON.stringify({ at: Date.now(), gb, held: true })); renameSync(tmp, file); } catch { /* written at the next look */ }
 }
 /** How many jobs that are still looking stand before `pid` among those with a place (`admit`, first first). A ticket with no `seen` was written by the turnstile before this one, and counts. Pure. */
 export function aheadOf(tickets, admit, pid, now) {
@@ -146,7 +155,9 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
         const first = readFirst(d), p = plan(all, limit, Date.now(), first);
         if (p.admit.includes(pid)) {
           const running = all.filter((t) => t.state === 'running'), floor = floorOf(), ahead = aheadOf(all, p.admit, pid, Date.now()), free = floor && (running.length || ahead) ? freeCommitGB(d) : null;
-          if (memoryShort(running, free, floor, Date.now(), ahead)) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
+          const tight = memoryShort(running, free, floor, Date.now(), ahead);
+          if (tight && !ahead) holdOlder(d, free, floor);
+          if (tight) return { short: `${free.toFixed(1)} GB of committed memory free, floor ${floor} GB (${running.length} running)${ahead ? `; ${ahead} ahead of you in line for it` : ''}` };
           writeTicket(d, { ...me, state: 'running', started: Date.now() });
           return { in: true };
         }
