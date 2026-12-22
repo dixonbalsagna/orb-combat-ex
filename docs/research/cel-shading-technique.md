@@ -1,8 +1,18 @@
 # Cel shading: how to make a 3D fighter read as drawn (the technique half)
 
-For Orb. Research & Prototyping, 2026-12-21. Art's half says how it should look: [cel-shading-look.md](../art/cel-shading-look.md). This half says how to get there and what it costs. **Nothing here has been built, and every cost is a guess.** Rendering still has to check the engine facts.
+For Orb. Research & Prototyping, 2026-12-21. Art's half says how it should look: [cel-shading-look.md](../art/cel-shading-look.md). This half says how to get there and what it costs. Updated 2026-12-22, after the first picture. **Nothing is in the game yet, every cost is a guess, and frame time isn't measured.**
 
 **My pick is the middle recipe, "Inked". Build the cheap one, "Flat", first: it's the first half of Inked, and it improves every fighter we already have.**
+
+## What the first picture showed (2026-12-22)
+
+One fighter, one pose, drawn in the game's own renderer three ways, plus a slow quarter turn.
+
+- **Inked reads best.** Much of that is the face: neither of the others has one, and Flat with a face hasn't been drawn.
+- **Neither look flickers in a slow turn.** Flat has no patch of tone that flips. Inked has four small ones in 90 steps, 8 pixels at worst.
+- **There's a cheaper way to build Flat.** It can take its shade from a direction the outline already uses, on the bodies we have now. That changes 6.5 percent of the fighter's pixels, in small patches near the ends of parts such as the hem, elbow and knee.
+- **Four things to drop:** the separate shading direction, the light edge on skin (it leaves white patches on a hand), the all-dark neck (a short chin shadow instead), and the heaviest outline.
+- **Not shown:** a punch, a flight, or the cost in frame time. The plan for those is [cel-shading-next-test.md](cel-shading-next-test.md).
 
 ## Where we are
 
@@ -41,7 +51,7 @@ None of them should slow the game in a way you'd feel. All three are drawn in th
 
 **Why not the richest?** The studio best known for this look built one character from about 40,000 polygons and 460 bones. Ours have about 2,300 triangles and 27 bones. We can borrow the tricks, but not that much handwork. Hand-painting also drifts from fighter to fighter, and a player-made fighter could never have it. If you love one fighter's close-up later, we can add it for that fighter.
 
-## The smallest real test
+## The smallest real test (done 2026-12-22, except the comparison with Art's drawing)
 
 **Grist, one pose, three treatments side by side: today, Flat and Inked.** Shown at fight size and in close-up, next to Art's drawing of the same pose. Each one also turns slowly for a few seconds, because tones that look right in a still can flicker when the body moves.
 
@@ -88,11 +98,11 @@ For Rendering, Art, Animation and the EP. Marks: **M** read in our code or measu
 | :-- | :-- | :-- | :-- | :-- |
 | **Stepped tones** | The largest single change | Free | Specified, not built | Yes: plain arithmetic |
 | **Shade as its own colour** | Shadows look painted. Illustrators' shadows go cool, not black (C: Illustrative Rendering) | Free | No | Yes |
-| **Edited or simplified normals** | A smooth, stable shadow edge | Free at run time; 8 to 16 bytes a vertex later | No, but section 3 has a free first step | First step yes. Full version **untested** |
+| **Edited or simplified normals** | A smooth, stable shadow edge | Free at run time from the outline's direction. Any other direction needs a second mesh | No, but section 3 has a free first step | First step **yes, drawn** (M). A direction kept in the tangent **fails** (M) |
 | **Painted shade bias** | Permanent shadow where Art wants it, and none where it's ugly | One number a vertex | No | Yes, on CUSTOM1 (we already read CUSTOM0 on the skinned body) |
 | **Outline by hull** | Most of the "drawn" read. In one study about 75 percent of artists' lines fell within 1 mm of another artist's, mostly along the outer contours (C: Where Do People Draw Lines?) | Have it: 1 draw a fighter | **Yes** | Yes |
 | **Outline by screen** | Lines where parts intersect | A full-screen pass in each pane. The normal buffer is Forward+ only, so depth edges are all we'd get (C: Godot docs) | No | Depth only. **Not recommended** |
-| **Inner lines** | Seams, hems, muscles, overlaps | Free by section 4's method; three numbers a vertex | No | Should work: varyings and `fwidth`. **Untested** |
+| **Inner lines** | Seams, hems, muscles, overlaps | Free by section 4's method; up to three numbers a vertex | No | **Yes, drawn** (M), for lines at the ends of parts, with one number a vertex |
 | **Light edge (rim)** | Lifts the figure off a dark background | Free | Specified, not built | Yes. Risk: on coarse meshes a rim comes out too broad (C: Illustrative Rendering) |
 | **Drawn highlight** | Metal, hair, glasses | Free: a hard threshold, or a shape on the sheet | No | Yes |
 | **Lower pose rate** | Weight and snap | Saves CPU | **Yes**, for light blows | Yes |
@@ -105,13 +115,17 @@ For Rendering, Art, Animation and the EP. Marks: **M** read in our code or measu
 
 **The problem in numbers.** The body's tubes have 8 sides on the trunk, 6 on the limbs and 4 on the hands and feet (`AnimRig._parts`). Neighbouring faces turn roughly 45, 60 and 90 degrees apart. Put three hard bands on those normals and a whole strip of a forearm changes tone in one frame as it turns. **Bands without smoother normals would look worse than today.** That's why the Flat recipe includes both.
 
-**Free first step.** `OutlineBake` already writes a smoothed direction into `NORMAL` for the outline, and skinning turns it with the bone. Shading from that direction costs nothing. Two known faults to look for:
-- the end caps tilt it near each part's ends;
-- each part is smoothed alone, so the edge may jump at a joint.
+**Free first step: use this one.** `OutlineBake` already writes a smoothed direction into `NORMAL` for the outline, and skinning turns it with the bone. Shading from it needs no second mesh. The end caps tilt it near each part's ends, so the shade bends a little there. Measured on Flat (M):
+- in the still, 6.5 percent of the fighter's pixels differ from the version that leaves the caps out;
+- through the turn, 6.6 percent of the body has another tone on average, and neither version has a patch that flips.
 
-**Full version.** Shade from a second normal that Art controls: a cylinder for a trouser leg, an egg for a head. Published work blends the mesh's normals toward a smoothed mesh, a cylinder, an ellipse or a sphere (C: X-Toon). The studio copied trouser normals from a cylinder and edited faces by hand.
-- **The trap:** a second normal must turn with the bone, and Compatibility's skinning rebuilds TANGENT square to NORMAL (`docs/rendering/outline-normals-plan.md`). The common trick of storing it there fails for us.
-- **A way round (untested):** store any tangent that is *already* square to `NORMAL`, so the rebuild should leave it alone. Then store the shading normal as three plain numbers in that frame (normal, tangent, binormal) in a CUSTOM channel. They need no skinning.
+Two open points: Inked hasn't been drawn this way yet, and each part is smoothed alone, so the shadow edge may still jump at a joint in a real move.
+
+**The tangent fails (M, 2026-12-22, Godot 4.7.2, Compatibility, in a window).** We tried to keep a second direction in `TANGENT`. Once bones move the mesh, it comes out 57 to 156 degrees wrong. Without bones it's right to 0.6 degrees, and `NORMAL` is right to about 1 degree with them.
+- **The cause isn't known.** Rendering's September note ([outline-normals-plan.md](../rendering/outline-normals-plan.md)) had the result right: a direction kept there is lost. Its explanation, that skinning squares the tangent up to the normal, doesn't match our numbers either. The reading of the engine's source on 2026-12-22 ([cel-shading-check.md](../rendering/cel-shading-check.md), question 1), which said the tangent survives, was wrong.
+- **So this page's own way round is out too.** It relied on a tangent already square to `NORMAL` surviving. That one came back 59 degrees off.
+
+**Full version, only if the free step isn't enough.** Shade from a second normal that Art controls: a cylinder for a trouser leg, an egg for a head. Published work blends the mesh's normals toward a smoothed mesh, a cylinder, an ellipse or a sphere (C: X-Toon). The studio copied trouser normals from a cylinder and edited faces by hand. The one way we've seen work is to put that normal in `NORMAL` and draw the outline from a second copy of the mesh. It's still two draws a fighter, but it takes more memory and the bones are worked out twice.
 
 **On the high tier** the same normal feeds Rendering's shared band function (`docs/rendering/forward-plus-plan.md`, section 4). A fighter should not cast real shadows on their own body, or the messy shapes come back. That plan's limit of one band's drop in shade fits.
 
@@ -134,7 +148,7 @@ For Rendering, Art, Animation and the EP. Marks: **M** read in our code or measu
 - **The tone rule.** Style guide 3.2: shade about 20 L* darker and 12 degrees toward blue-violet, light about 15 L* lighter and warmer. Compute it once per palette in script, with an override per slot. Base colours don't change. The shade does, visibly, on every fighter.
 - **The sheet.** One 1024 by 1024 image, 4 MB uncompressed, shared by everyone, against a 128 MB target for video memory (itself a guess). Marks are distance fields, so a small image keeps sharp edges when enlarged (C: Green). The palette colours them.
 - **Faces.** Eyes, brows and mouths as cells on the sheet. An expression is a change of cell: no extra mesh, no extra pass. This **replaces** row 6 of section 3 in [blender-claude-pipeline.md](blender-claude-pipeline.md), which had small rigid face pieces. Art now asks for drawn expressions. A face takes at most one shadow shape, painted under the brow or chin.
-- **Memory.** About 7,000 vertices a body. The new numbers add roughly 60 to 220 KB to today's 330 KB (G).
+- **Memory.** About 7,000 vertices a body. The new numbers add roughly 60 to 220 KB to today's 330 KB (G). The test's own channel is 16 bytes a vertex, about 110 KB a body. A second copy of the mesh for the outline would come on top, and the free first step avoids it.
 
 **What keeps twelve fighters and the player-made ones alike:** one tone rule, one line rule and one sheet, plus a check that fails a body using a colour, width or mark from outside them.
 
@@ -142,13 +156,15 @@ For Rendering, Art, Animation and the EP. Marks: **M** read in our code or measu
 
 | | Built from | Needs new bodies? | Who | Tokens (G) |
 | :-- | :-- | :-- | :-- | :-- |
-| **Flat** | Bands and tone rule in the shared colour file; shading from the baked direction; light edge; outline by height; 2x MSAA as a setting | No | Rendering, with Art's numbers | 0.5M to 1M |
-| **Inked** | Flat, plus CUSTOM1 and CUSTOM2 (slot, shade bias, edge distances, shading normal), the sheet, face cells, far-off rules, checks | Yes, to be worth it | Rendering; Art (sheet, edge lists); whoever builds bodies | 2M to 4M, then 0.2M to 0.5M a fighter |
+| **Flat** | Bands and tone rule in the fighters' own shading file; shading from the outline's direction; light edge, not on skin; outline by height; 2x MSAA as a setting | No | Rendering, with Art's numbers | 0.5M to 1M |
+| **Inked** | Flat, plus CUSTOM1 and CUSTOM2 (slot, shade bias, edge distances), the sheet, face cells, far-off rules, checks | Yes, to be worth it | Rendering; Art (sheet, edge lists); whoever builds bodies | 2M to 4M, then 0.2M to 0.5M a fighter |
 | **Hand-painted** | Inked, plus a painted sheet per fighter for shade and light, hand-edited normals, stretch shapes per big move | Yes, with denser faces | Art, a modeller, Animation | 1M to 2M a fighter |
 
 A week is about 110M tokens on the scale in `blender-claude-pipeline.md`. Hand-painted for all twelve would be 12M to 24M on top of Inked.
 
 ## 7. The test, for whoever runs it
+
+Run on 2026-12-22 with a 90-degree turn, a degree a frame. **Still to do:** the light blow, the outline check, and Art's comparison with a drawing.
 
 - **Subject:** Grist on today's body, with one arm crossing the trunk, so an inner line and a painted shadow both have work to do.
 - **Treatments:** today, Flat, Inked. Inked gets six to ten marked edges, a chin shadow and one drawn face.
@@ -158,19 +174,21 @@ A week is about 110M tokens on the scale in `blender-claude-pipeline.md`. Hand-p
 - **Pass:** Art's test beside a drawing; no strip of a limb changes tone in a single frame during the turn; still two draws a fighter; the outline check still shows no cracks.
 - **Then** the look gate (ADR 0010).
 
-## 8. Questions for Rendering
+## 8. Questions for Rendering, answered
 
-1. Does a tangent already square to `NORMAL` survive Compatibility's skinning unchanged (section 3)?
-2. Do CUSTOM1 and CUSTOM2 reach a skinned surface as CUSTOM0 does?
-3. Is a missing `msaa` setting a choice or an oversight? What does 2x cost on two panes?
-4. Can the band function planned for the high tier be the Flat recipe's, so it's built once?
+From [cel-shading-check.md](../rendering/cel-shading-check.md), except the first, which the picture settled.
+
+1. Does a tangent already square to `NORMAL` survive Compatibility's skinning? **No** (M, section 3).
+2. Do CUSTOM1 and CUSTOM2 reach a skinned surface as CUSTOM0 does? Yes. CUSTOM1 did in the test (M). `OutlineBake` must carry their format through.
+3. Is the missing `msaa` a choice? No, it's owed. It is set on each pane, and its cost isn't measured.
+4. Can one band function serve both tiers? Yes, if it's the fighters' own, because the shared one also colours the ground and buildings.
 
 ## 9. What I couldn't confirm
 
 - **The studio's own talk.** The handout's site didn't answer. What I cite comes from a long two-part interview with the team and the studio's own slides on lines. An automatic summary of the talk gives about two months of modelling a character; I haven't relied on it.
 - **The 2024 talk on a toon-rendered action game.** I could read only its outline. It lists a special face shadow, without the method.
 - **Locally Controllable Stylized Shading:** abstract only.
-- **Nothing was run in the engine.** "Should work" means it uses only features our shaders already use.
+- **Only one held pose has been run in the engine**, on one fighter. Frame time isn't measured. Elsewhere on this page, "should work" still means it uses only features our shaders already use.
 
 ## Sources, by title
 
