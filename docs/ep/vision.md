@@ -2035,3 +2035,14 @@ Still open: the sound question (the ten-minute listen), the deletion promise, Or
 > I think early on in development, I said something along the lines of "no walls". This is a thorn in my side at this point because I was talking about the invisible walls encountered at the edges of the screen in classic titles like [two 2D fighting series, named]. These games have a mechanic where one player will be pushed to the edge of the screen and cannot back up any further, and I really dislike this mechanic. However, at this stage in development, we have thoroughly escaped from that situation. Taking the fight around the entire planet is exactly the solution engineered to avoid this mechanic. I WANT BUILDINGS TO HAVE COLLISIONS. Being backup up against a building in a fight is far different in our game, there is no invisible wall, but the visible walls should impede your movement.
 
 (Recorded as ADR 0015. The full playtest is docs/ep/reviews/orb-playtest-2026-12-19.md.)
+
+## 20 and 21 December 2026: where Orb's words are
+
+Orb said a great deal over these two days. The full words are on these pages; this is the index.
+
+- **LAN playtest, split screen, partner picture, buildings by force** ("I want fighters treated as ballistic projectiles when hit hard enough"): docs/ep/reviews/orb-lan-playtest-2026-12-20.md.
+- **No browser version** (ADR 0016): "I want browser work completely discontinued and instead opt for a full game installer package".
+- **Co-op attacks, ranged energy, game speed** ("the game could still use some tuning on the speed, still very fast paced"): docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md.
+- **Beam struggles:** "satisfying, dramatic, direct beam confrontations should be what we're aiming to provide players with" (same page).
+- **Writing, character models, music, the roster of twelve after alpha:** docs/ep/reviews/orb-lan-playtest-2026-12-20.md. A Voice Lines Director followed (ADR 0017).
+- **The roster's shape language:** a hybrid of heavy ends and long cloth (same page).

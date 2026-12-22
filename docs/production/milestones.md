@@ -1,26 +1,26 @@
 # Milestone tracker
 
-_Live page. Last built from status.json for **2026-12-20**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
+_Live page. Last built from status.json for **2026-12-21**. It is rebuilt every two days when the Executive Producer sends status (tools/build-tracker.mjs; nothing on this page is typed by hand except the words in status.json). Production Operations keeps it; the Executive Producer is the only source of status._
 
 **Nothing on this page decides anything.** The path to Alpha (docs/ep/alpha/audit-2026-11-13/04-path-to-alpha.md) is the audit's recommendation. Orb accepted the first group of the path's decisions on 2026-11-13 (table below); every other milestone, size and week range stays a recommendation until Orb approves it.
 
 ## Where the project is
 
-**Milestone A2, "Safe to hand out; two real Steam Decks have run it".** 41 rows: 5 not started, 1 briefed, 19 reported, 16 landed.
+**Milestone NP, "The next pre-alpha playable (Orb's list of 20 December)".** 20 rows: 1 not started, 2 briefed, 0 reported, 17 landed.
 
 **Budget.** The week reset Sat 5 Dec; the previous week ended at about 80% all-models, start not known (EP, 6 Dec). All-models meter 8% at about 02:30 PST Sun 6 Dec; plan Ultra; next reset Sat 12 Dec 03:00 UTC (EP). The free extra weekly reset is still to use before 10 December. Weekly figures: token-record.md.
 
 **Waves.** Wave 1 from Sat 28 Nov: combat directive briefs 1 to 3, GB-011, the picture faults, build 0.1.2 and QA's baseline, with the stand-in on the Look Profile. 
 
-**Note.** A1 ended on 6 December (EP ruling, committed d47b8a2a): by the ten exit lines 6 were met, 3 partly and 1 open (a1-finish-count-2026-12-06.md), and every open line is carried into A2 by name: X-33, the working tree (the EP's, tidied after window 7); A-PERF-04 and A-PERF-06, the frame record and loading times on Orb's PC (Performance); spike closing lines S2, S3 and S5 (their current owners); and Orb's second click for small and big (on Orb's list). The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.
+**Note.** **Re-based 21 December.** What alpha means now is on alpha-bar.md: the 9 November definition and exit lines marked kept, changed, dropped or waiting on Orb. The milestones below still group the audit's rows; the copies Orb plays now are tracked under NP. The token and week figures on this page date from before the re-base and are not a forecast; no date is quoted.
 
-**Note.** Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov).
+**Note.** A1 ended on 6 December (d47b8a2a), with its open lines carried into A2 (a1-finish-count-2026-12-06.md).
 
 | Milestone | What it proves | Rows | Not started | Briefed | Reported | Landed | Tokens (path) | Weeks (path) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | A1 | Main is the game Orb plays | 77 | 12 | 5 | 12 | 48 | 55M | 2 to 4 |
-| A2 (now) | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
-| NP | The next pre-alpha playable (Orb's list of 20 December) | 16 | 0 | 10 | 6 | 0 | not sized | no date |
+| A2 | Safe to hand out; two real Steam Decks have run it | 41 | 5 | 1 | 19 | 16 | 34M | 2 to 4 |
+| NP (now) | The next pre-alpha playable (Orb's list of 20 December) | 20 | 1 | 2 | 0 | 17 | not sized | no date |
 | A3 | The fight's new rules, and LAN inside the game | 27 | 21 | 0 | 3 | 3 | 53M | 3 to 5 |
 | A4 | Horde, teams, your own planet, the whole fighter | 19 | 16 | 2 | 1 | 0 | 57M | 2 to 3 |
 | A5 | A newcomer on a Deck, alone; the last numbers settle | 16 | 16 | 0 | 0 | 0 | 16M | 1.5 to 3 |
@@ -133,7 +133,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | 11 Dec, afternoon | Roof sends and fall-flight built through every seat's view, sound, camera and screen (fall-flight off in data and in no build Orb has played; roof sends off on main, on in Orb's build through the trial rows); the flurry rule (on in the data) (a light on a grunt within 12 ticks of the same seat's last light counts half) with its sound, spark and pose; Game Design's roof rulings (cap 10 body-heights, the fold leans down); the roof look passes its look gate; Pile-On trial rows for roof smashes and longer-lasting towns. Orb's build is e3e70894 (roof_send and pack_landing added; no fall-flight) | 80698c38b, 418065042, ae8251095, df65dfb06, c7d8ecec6, 877399502, dfa5b22ea, 154ad6888, 53aec029f, a513e5f25, 1ed126533, 17cf3e0ba, 8a7130473, c86b583f8, c024d342e, b229fb77e, 86768b6d9, 7c6b95941, e9152be4e, 25667c250, e3e708949, cff99880b, e5a027a37, 67aba6dd0, 3d876dbc9, c33e59ab7 |
 | 12 to 13 Dec | Enemy flight as a trial row and Medium's lane gap at 125, on in Orb's builds with the press-to-press flurry and rooftop smashes; the calm one-player camera's two fixes; two-player Pile-On brawls from 49.3 to 3.1 percent slow frames at 1280 by 720; player two's plate; every check script runs or has a recorded reason; QA's re-reads; GB-024 and GB-025 opened | 525085a05, 13f875f5f, c67f2e4cd, 20d3911e8, c50ed75ef, c404cde05, a52294c2e, 550a57b50, 50c46fcdc, 3db1460eb, f912cba6d, 5001352b5, f462e5f1e, 5f8168aad, 9173d4ef1, a959d9817, d2df50811, d7d4b2d20, 704f28a5d, 81cd4dded, 3223cf144, e6109a2bc |
 
-## What could move the date
+## What could move the alpha
 
 The three risks the path names (full list, owners, early signs and guards in risk-register.md):
 
@@ -417,7 +417,7 @@ _None open that this milestone needs._
 | ADD-A1-04 | rendering-techart | Clipping (Rendering, with Animation): fighters' feet meet the drawn ground, and no fighter sinks into a crater or a building. | reported | ff02e386 (clipping); e7d544ea (foot slice, GW1a); the clipping re-cut, feet 1.0%; window 9b: a body's own column keeps its lift (ea1108579), and feet_check --size=big --split passes on that tree (0 of 1628 samples over; docs/rendering/runs/406ce591/w9b-feet-fix). The check now fills tiles on the steady clock (fdc18fbce), so whether a player can still see the earlier sunk stretch on a big planet is Rendering's to say; 8 December, Rendering: the sunk stretch is not gone. A slow machine shows the foot 26 to 29 units off the drawn ground (41 of 105 samples over 8); a machine that keeps up shows 8 to 11 units, in a wet dent the coarse tiles cannot follow (docs/rendering/runs/fdc0ed4d/tile-fill-boot/readings.txt, section 1). Window 10 (6a79e695e) did not carry Rendering's fair rebake; it landed in window 11 (4f1e119bb, main 8c330dffc): ground rebakes part by part in fair order, so a mark near the fight shows in a frame or two (replaces the held feet-first patch). Whether the sunk stretch is gone on a slow machine is Rendering's to read and not yet reported, so the row stays reported. The EP gate now runs feet_check on the slow fill at all three sizes, each with its own time limit (54056c176); no result is recorded yet. Still open: the wet dent (waits on World's dry-or-flood question) and the wet dent (waits on World's dry-or-flood question) | Orb, 2026-11-13 night (ideas-log ID-22) |
 | ADD-A1-05 | encounter-systems | Launch rebound bug (Encounter Systems, with World): a fighter that bounces off something in the background must not ricochet on an unrealistic path. Done test: no launch rebound leaves a structure or terrain at an angle or speed the contact cannot explain, read over seeded launches, plus Orb's eye at A1. | reported | 088264b3 (wall cone), 78081692 (bounce count); window 8 landed the bounce cap by power tier (4966002fb), launches scaled by tier (d0dde31a9) and no chase catch on a B send until the body is down (cfb501229) | Orb, 2026-11-14 (ideas-log ID-24) |
 
-## A2. Safe to hand out; two real Steam Decks have run it — the milestone the project is in
+## A2. Safe to hand out; two real Steam Decks have run it
 
 **Goal.** Every gate on the "before an outside tester plays" list is green on a commit, and two friends have each installed that build on a Steam Deck from the real restricted itch.io page with a key and a full draft of the tester guide, played 30 minutes with the Deck's own controls, run the one-press bench and sent back two files.
 
@@ -439,8 +439,8 @@ _None open that this milestone needs._
 | X-28 | must pass | A forced crash on Windows and on Linux leaves a file, and the report folder picks it up. |
 | X-21 | must pass | One press saves a report under 10 MB with nothing sent automatically; the file has been checked for account names and file paths; the code read finds nothing that sends data. (On the Deck, by the friend's file.) |
 | X-17 | must pass | No beam started by anything other than the allowed inputs, on the saved play files and the scripted set. |
-| X-18, X-19 | first real reading | Each friend's sheet comes back saying how long install took and where they got stuck. Not a pass yet; the guide is a draft. |
-| X-24, X-26 | first real reading | A frame record and loading times from a real Deck, made by the one-press bench. This number decides whether "30 held, 40 as the aim" stands. |
+| X-18, X-19 | waiting on Orb (2) | Changed 21 Dec: each of the two friends' sheets, from a Mac, Linux or Windows PC, says how long install took and where they got stuck. |
+| X-24, X-26 | waiting on Orb (2) | Changed 21 Dec: a frame record and loading times from the friends' real machines. The Deck reading waits. |
 | X-30, X-31 | must pass as a rehearsal | A dummy build is pushed to a restricted itch.io page on a Windows and a Linux channel, a key is claimed, an update is applied and the previous version is restored in one step; then the A2 build goes up, and A3's and A4's builds reach the two friends as updates. |
 | X-25 | first reading | A two-hour soak on Windows and on Linux in CI, with memory growth recorded. |
 | X-07, X-20 | must pass | A pad unplugged mid-match pauses with a plain notice and the two-pad checklist is signed; settings survive a real restart on Windows and Linux. |
@@ -495,7 +495,7 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 | ADD-A2-21 | ui | The mode list shows six of its eight rows as "Coming" on main. | briefed | ui/data/modes.json (six rows with state "coming") | EP, 13 December; the stand-in's second cut (docs/ep/proposals/alpha-from-orbs-chair.md) |
 | ADD-A2-22 | camera | The calm camera for two players. Orb: "serious overhauls made to the camera system to accommodate multi-fighting". | briefed | 3223cf144; docs/camera/pending/calm-two/ (parked) | Orb, 10 December (docs/ep/vision.md) |
 
-## NP. The next pre-alpha playable (Orb's list of 20 December)
+## NP. The next pre-alpha playable (Orb's list of 20 December) — the milestone the project is in
 
 **Goal.** Orb and a friend play online or over LAN with the features Orb listed, working well.
 
@@ -529,26 +529,30 @@ _6 more rows of this milestone are listed only on the full table (milestone-rows
 
 _None open that this milestone needs._
 
-**Added since the path, outside the register** (16 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+**Added since the path, outside the register** (20 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-09 | world; netcode | Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records. | reported | docs/world/pending/ (parked, none on main at d78fe06ab) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-10 | rendering | Rubble colour and the layers in craters. | reported | docs/rendering/pending/rubble-colour, crater-bands (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-11 | rendering; vfx | See-through buildings and the collapse. | reported | docs/rendering/pending/see-through (needs a re-cut), docs/vfx/pending/collapse-debris (look gate owed) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-12 | rendering; encounter | Fallen pictures hanging or sunk after a course turn (item 15), with the arc. | briefed | docs/director/fallen-midair-2026-12-19.md; docs/director/pending/fallen-air-row (guard row only) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | reported | docs/sim/pending/walls, docs/director/pending/walls-*, docs/world/pending/walls-*, docs/net/pending/walls-*, docs/tools/pending/walls-* (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | reported | docs/controls/pending/w13-target-clicks, w14-escape-retire; docs/ui/pending/target-clicks-ui, partner-view (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-15 | vfx; ui | The aura card (with NP-02). | reported | docs/vfx/pending/aura-choice (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | docs/legal/friend-copy-checklist.md (RL-424); Tools' plans d8ced8943, aaa227cdd | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | landed | a37b0e39f (online by short codes, on main; never played between two homes) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | landed | a37b0e39f (in Orb's copy 790c2477) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | landed | a37b0e39f (in Orb's copy 790c2477) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | landed | ff7ef3276 (tougher enemies: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | landed | ff7ef3276 (juggle and slam: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | landed | ff7ef3276 (knockback: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | landed | ff7ef3276 (charge-ups and beams: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | landed | a37b0e39f (no more hang, in Orb's copy); c9c32c7d3 (the several-second freeze, after that copy) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-09 | world; netcode | Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-10 | rendering | Rubble colour and the layers in craters. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-11 | rendering; vfx | See-through buildings and the collapse. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-12 | rendering; encounter | Fallen pictures hanging or sunk after a course turn (item 15), with the arc. | landed | 9b7183f7f (fallen fighters lie where they land); not yet seen by Orb | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | landed | b7049e901, bb8f21a64, 544b89802 (switched off on main, not in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | landed | a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19 | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-15 | vfx; ui | The aura card (with NP-02). | landed | a37b0e39f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy) | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
+| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | bb8f21a64, 446c403a7 (switched off on main) | docs/ep/vision.md, 20 December |
+| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | being worked on (EP, 21 December) | docs/ep/vision.md, 19 December |
+| ADD-NP-20 | World, UI | The planet preview's choices go into the game. | not started | waits on Orb looking at the preview | docs/ep/vision.md, 20 December |
 
 ## A3. The fight's new rules, and LAN inside the game
 
@@ -568,12 +572,12 @@ _None open that this milestone needs._
 
 | Line | Kind | What passes |
 | --- | --- | --- |
-| X-16 | must pass | A scripted defender's sidestep makes the beam miss at three ranges. |
-| X-17 | must pass | Beams and signatures from any input other than Orb's: 0, for the player and the computer, on the scripted set and on play files saved on this build. |
+| X-16 | dropped 21 Dec | No side-step tactic (ADR 0014). A beam-struggle test, if wanted, waits on Orb. |
+| X-17 | must pass | Changed 21 Dec: beams fire only from the right stick, for the player and the computer. |
 | X-15 | must pass (resized) | One page states the model; every energy, stamina and body number is data per fighter; the count of fighter-specific code in those systems is read here and must be zero from A4; no health bar; a still set shows health, energy and readiness can be read from the fighter at speed. |
-| X-13 | partial, must pass | For: a lap, each stance, a beam aimed and dodged, both signatures, a launch, the gravity well's pull, a crater, a building damaged, bystanders scattering. The transformation line is first required at A4. |
+| X-13 | partial, must pass | Changed 21 Dec: a lap, each stance, a beam, the stick-held signature, a launch, a body through or off a building, a crater, a building damaged, bystanders scattering. The gravity well is open. |
 | X-14 | first reading | The crater-width ratio between the top and base tier, and the skid trench growing with tier. Must pass at A4. |
-| X-08 (LAN 1v1) | must pass | Two Windows PCs: five full matches with no state mismatch; rematch and leave work; a pulled cable shows a plain notice on both PCs inside the agreed time; every status is on screen and not in the window's title. |
+| X-08 (LAN 1v1) | must pass | Two Windows PCs: five full matches with no state mismatch; rematch and leave work. Added 21 Dec: the same online between two homes (proposed line N-1). |
 | X-05 | partial, must pass | The mode smoke suite passes for solo, two on one PC and LAN 1v1 on Windows, and for solo and two on one PC on Linux. |
 | X-03 | reading only | The count of unanswered presses on this build, down from 30%. |
 | Gate list re-run | must pass | The gates on A2's list are re-run on this commit, because the new beam changes what is on screen. |
@@ -596,13 +600,15 @@ _None open that this milestone needs._
 - **vfx** (1): A-RENDER-13
 - **world-environment** (5): A-WORLD-03, A-WORLD-04, A-WORLD-06 [reported], A-WORLD-07, A-WORLD-10 [reported]
 
-**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." Built for B and on in Orb's builds since 30 November; the right stick's half open; not yet judged by Orb. | reported | docs/design/rulings-2026-12-13.md section 1; qa/known-bugs.md PR-006 | Orb, 27 November (docs/ep/vision.md) |
 | ADD-A3-02 | controls; encounter | Choosing your target from the sticks. Orb: "perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three". | not started | docs/ep/vision.md (Orb, 18 December) | Orb, 18 December |
 | ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
+| ADD-A3-04 | Game Design, Combat | Beam struggles re-cut: straight, head-on and dramatic. | reported | 418dc2825 (design; nothing built). Waits on Orb's pick on the clash toy | docs/ep/vision.md, 21 December |
+| ADD-A3-05 | Game Design | A pass over game speed. | not started |  | docs/ep/vision.md, 21 December |
 
 ## A4. Horde, teams, your own planet, the whole fighter
 
@@ -624,13 +630,13 @@ _None open that this milestone needs._
 | --- | --- | --- |
 | X-05 | must pass | The smoke suite starts, finishes, rematches and leaves every mode Alpha ships (LAN on Windows; on Linux by the two-program check in CI). |
 | X-02 | must pass | On this commit before the build reaches a friend, with a clip of the largest horde wave added to the standard clip set. |
-| X-10 | frame record must pass; run length first reading | A horde run of 5 to 10 minutes with waves, respawn and a result screen; the frame record at the largest wave holds 60 on Orb's PC. The Deck's reading comes by bench file and is judged at A6. |
-| X-09 | must pass | The supported line-ups are written down and each one is played from the menu. |
-| X-08 (LAN 2v2) | must pass | Five full matches, both forms of 2v2, on two real PCs. |
+| X-10 | frame record must pass | Changed 21 Dec: Pile-On with waves set by the host, tougher enemies, every air hit launching, juggle and slam, charge-ups and beams. |
+| X-09 | waiting on Orb (1) | The supported line-ups are written down and each one is played from the menu; couch 2v2 waits. |
+| X-08 (LAN 2v2) | waiting on Orb (1) | Five full matches, both forms of 2v2, on two real PCs. |
 | X-04 | must pass | A scripted match reaches each form for each fighter; one still per form; a blow in flight when a transformation starts is handled the written way. |
 | X-03 | must pass (the Alpha's bar) | The pad-driven coverage probe finds no cell without an outcome, and no duplicate inside the rows the bar names. |
 | X-13, X-14 | must pass | All the pillars in one scripted match; the crater and trench ratios. |
-| X-11 | must pass (the dials) | The same seed and choices give the same planet on both LAN PCs. The Windows-against-Linux comparison is first required at A5. **Proposed change (EP, 2026-11-13): the path's "one size" is superseded by the five planet sizes Orb added; the done test becomes "five sizes selectable, each generates and plays, frame cost read in a quiet window".** |
+| X-11 | must pass | Changed 21 Dec: the same seed and host choices give the same planet on every platform and on both ends of a network match. |
 | X-15 (third fighter) | must pass (resized) | The count of places in the code that name exactly two fighters is recorded, cannot rise, and is zero in the energy, stamina, body and forms systems. |
 
 **Decisions still open that this milestone needs**
@@ -653,12 +659,13 @@ _None open that this milestone needs._
 - **simulation-engine** (2): A-CODE-05, A-COMBAT-12
 - **world-environment** (2): A-WORLD-02 [briefed], A-WORLD-09
 
-**Added since the path, outside the register** (2 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
+**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A4-01 | stand-in leads; VFX, UI | The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha. | not started | docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's page is docs/ep/proposals/style-screen-alpha.md (second cut e369c248c, with VFX's read, docs/vfx/style-catalogue-read.md, fc3425ef0), a proposal only | EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha |
 | ADD-A4-02 | camera; ui | The picture-in-picture strip. Orb: "a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs", low priority. | not started | docs/ep/proposals/pile-on-feel.md (a plan only) | Orb, 10 December (docs/ep/vision.md) |
+| ADD-A4-03 | Game Design, Encounter | Co-op attacks (the beam at a flying enemy first; the rest after alpha, by the stand-in's guess). | reported | 027601121 (design; nothing built) | docs/ep/vision.md, 21 December |
 
 ## A5. A newcomer on a Deck, alone; the last numbers settle
 
@@ -684,7 +691,7 @@ _None open that this milestone needs._
 | X-20 | must pass | Settings survive a restart, quality level included. |
 | X-21, X-32 | must pass | Legal's sign-off row for each paper a tester meets; privacy words the same in the package, the game and the note. |
 | X-11 | must pass | The planet fingerprint matches between Windows and Linux in CI. |
-| X-12 | recorded | The campaign decision is written with its reason. |
+| X-12 | closed | No campaign at alpha (Orb, 13 November). |
 | X-31 | must pass | The A5 build is on the itch.io page on both channels and has been updated once and rolled back once. |
 | X-34 | must pass | The shot list has rendered from A1 to A5 and the five sets sit side by side. |
 | X-06 | must pass | Win-rate bands at each difficulty for a scripted player on Orb's scheme, with enough matches per cell to tell neighbouring bands apart; the balance between the two fighters re-read in the same window. |
@@ -722,7 +729,7 @@ _None open that this milestone needs._
 
 | Line | Kind | What passes |
 | --- | --- | --- |
-| X-01, X-35 (proposed) | must pass | Two outside testers on Steam Decks return signed checklists; no open bug of the top severity, and every open bug of the next severity seen by Orb and carried by name. |
+| X-01, X-35 (proposed) | waiting on Orb (2) | Changed 21 Dec: the two named friends (Mac and Linux) return signed checklists; no open bug of the top severity. |
 | X-02 | must pass | Every gate green, records saved for this commit. |
 | X-06 | must pass | Win-rate bands at each difficulty (Easy 60 to 80%, Medium 35 to 55%, Hard 10 to 30%), plus team and horde bands. |
 | X-23, X-24, X-26 | must pass | 60 frames a second held on Orb's PC with no frame over 50 ms outside loading; the agreed Deck figure held, from a tester's bench file; loading under 15 s on Orb's PC and 30 s on the Deck. |

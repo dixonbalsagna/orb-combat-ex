@@ -1,6 +1,6 @@
 # Milestone rows: the full table
 
-_Built from status.json for 2026-12-20 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
+_Built from status.json for 2026-12-21 by tools/build-tracker.mjs, with every row of milestones A1 to A6 (180 rows). This is the Executive Producer's table; milestones.md is the page for Orb and leaves out the rows marked †, which carry no question for Orb. Status words: not started, briefed, reported, landed (a landed row shows its commit). "Needs" lists the rows this row waits for. "Window" is the golden window the row lands in. Size: S about 0.25M tokens, M about 1.2M, L about 4M, XL about 8M (the register's classes)._
 
 ## The path to the alpha now: three lanes
 
@@ -293,7 +293,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-AUDIO-03 | S | major |  |  | reported | 55139409 (Orb's ten-minute listening sheet; the listen is owed) | Nothing in the area is proved by ear: Audio's pages say nobody has listened, and Orb's latest word (2026-11-09) is that the crackles sounded bad, with no record of… |
-| A-AUDIO-04 | S | major |  | A-PERF-01 | reported | e5826cd8 — EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run. | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof is the browser build in Chrome, the only audio project… |
+| A-AUDIO-04 | S | major |  | A-PERF-01 | reported | e5826cd8 — Changed 21 Dec: desktop Windows, Linux and macOS, no browser version (ADR 0016). The Deck part waits on Orb (question 2). Earlier: EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run. | Sound on the Alpha's platforms (a Windows desktop build, Linux, the Steam Deck) is not evidenced: every proof is the browser build in Chrome, the only audio project… |
 
 **camera** (3)
 
@@ -308,7 +308,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-CONTROLS-03 | S | major |  |  | landed | d0e48be5 — UI unplug pause landed with Orb's yes (EP status Mon 23 Nov 14:53). | A pad unplugged mid-match does not pause or show a notice: player two's fighter is handed to the computer and player one is moved to the keyboard while the match runs on. |
-| A-CONTROLS-07 | S | major |  | A-PERF-01 | not started |  | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on record, and the project's own Deck page marks it untested. |
+| A-CONTROLS-07 | S | major |  | A-PERF-01 | not started | Waiting on Orb (question 2: does the Steam Deck wait until after alpha). | The Steam Deck's built-in controls have never been tried: no run on a Deck or through Steam's pad layer is on record, and the project's own Deck page marks it untested. |
 
 **ep** (1)
 
@@ -336,8 +336,8 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-CONTROLS-08 | S | minor |  |  | reported | 231957c03 — Performance read it in the quiet window on 77c7f294e (docs/perf/quiet-window-2026-12-07.md): press to the game's first answer is under 50 ms, drawing not included. The drawn half is in Orb's one-click kit, which is waiting. | The press-to-picture latency record is not current: it measures the browser build with keyboard presses on 22 and 23 October, before the right-stick scheme, and nothing… |
-| A-PERF-01 | M | blocker |  | A-LEGAL-03 A-TOOLS-01 | not started |  | No Linux build has ever drawn a picture or run on a Steam Deck, so whether it starts, whether every shader runs on the Deck's driver, and how it performs are all… |
-| A-PERF-03 | M | blocker |  | A-TOOLS-01 | reported | 02142700, 7d098f87 (Deck bench kit; Linux self-test run 46509842344) | There is no one-click bench a Deck tester can run that saves a file: the existing kits are Windows batch and PowerShell, and the game's own bench prints to the console… |
+| A-PERF-01 | M | blocker |  | A-LEGAL-03 A-TOOLS-01 | not started | Waiting on Orb (question 2: does the Steam Deck wait until after alpha). The Linux part stands (a friend is on Linux). | No Linux build has ever drawn a picture or run on a Steam Deck, so whether it starts, whether every shader runs on the Deck's driver, and how it performs are all… |
+| A-PERF-03 | M | blocker |  | A-TOOLS-01 | reported | 02142700, 7d098f87 (Deck bench kit; Linux self-test run 46509842344) — Waiting on Orb (question 2: does the Steam Deck wait until after alpha). | There is no one-click bench a Deck tester can run that saves a file: the existing kits are Windows batch and PowerShell, and the game's own bench prints to the console… |
 
 **qa-balance** (2)
 
@@ -367,7 +367,7 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 | A-MARKET-03 | M | major |  | A-TOOLS-01 | reported | a358d76d, f2eff4fb (a record of the Linux program's match; no clip is kept, none for Windows) | The capture hook exists only in a browser build, so the Alpha candidate's own Windows and Linux programs cannot be filmed, and a LAN 2v2 shot depends on a replay route… |
 | A-MARKET-04 † | S | major |  |  | not started |  | Only GIFs get the flash check; WebM video and PNG sequences leave the kit with no verdict, and no page says how a public video is screened. |
 | A-MARKET-07 | S | minor |  |  | reported | 9df3d1eb, 6262c80b | No rule says what happens to a shot when an old replay stops playing: a replay is refused on different data, and the page word that plays a saved match is a scratch… |
-| A-TOOLS-02 | M | blocker |  | A-LEGAL-09 A-TOOLS-01 | reported | b154aea2 (upload script and store page checklist) | Nothing for itch.io exists: no page set-up note, key procedure, channel names, upload script or rehearsal record. |
+| A-TOOLS-02 | M | blocker |  | A-LEGAL-09 A-TOOLS-01 | reported | b154aea2 (upload script and store page checklist) — Open: how the download and reports reach the two friends is unanswered. | Nothing for itch.io exists: no page set-up note, key procedure, channel names, upload script or rehearsal record. |
 | A-TOOLS-03 | S | blocker |  | A-TOOLS-02 | reported | b154aea2 (roll-back files) | No rollback procedure or release checklist exists, so nothing says how testers are returned to the previous build or which earlier build is the one to return to. |
 | A-TOOLS-04 | M | blocker |  |  | landed | dc6079b3 — X-28 report logs and crash marker pushed (EP status Mon 23 Nov 16:53); crash check 7/7 on Windows and Linux. The EP did not say whether the hang half of the row is covered. | Nothing captures a crash or a hang: no game code writes a file when the game dies, the project sets no logging option, and match files are saved only on pause, match end… |
 | A-TOOLS-05 | M | blocker |  | A-UI-02 | reported | c0a81982, 53a0a6ce, 9454fe81, 525882c4 (make-report and the game's own report zip on main) — Kept reported (EP, 2 December): no outside tester or Deck shown yet. | The one-press report folder works only on Orb's PC: its launcher is a Windows command file that runs Node against this PC's copy of the repository, has no size cap, and… |
@@ -414,26 +414,30 @@ _Source: docs/ep/proposals/look-profile-spec.md, section 9. Orb, 28 Nov: everyth
 
 _No register row closes here._
 
-**Added since the path, outside the register** (16 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
+**Added since the path, outside the register** (20 items; they have no register row, so they are listed apart and not counted in the 0 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
-| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | briefed | docs/ep/reviews/orb-lan-playtest-2026-12-20.md | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-09 | world; netcode | Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records. | reported | docs/world/pending/ (parked, none on main at d78fe06ab) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-10 | rendering | Rubble colour and the layers in craters. | reported | docs/rendering/pending/rubble-colour, crater-bands (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-11 | rendering; vfx | See-through buildings and the collapse. | reported | docs/rendering/pending/see-through (needs a re-cut), docs/vfx/pending/collapse-debris (look gate owed) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-12 | rendering; encounter | Fallen pictures hanging or sunk after a course turn (item 15), with the arc. | briefed | docs/director/fallen-midair-2026-12-19.md; docs/director/pending/fallen-air-row (guard row only) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | reported | docs/sim/pending/walls, docs/director/pending/walls-*, docs/world/pending/walls-*, docs/net/pending/walls-*, docs/tools/pending/walls-* (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | reported | docs/controls/pending/w13-target-clicks, w14-escape-retire; docs/ui/pending/target-clicks-ui, partner-view (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-15 | vfx; ui | The aura card (with NP-02). | reported | docs/vfx/pending/aura-choice (parked) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
-| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | docs/legal/friend-copy-checklist.md (RL-424); Tools' plans d8ced8943, aaa227cdd | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-01 | netcode; legal, tools, performance | Online hosted multiplayer, and hosting over LAN. Orb also asks: "Would it be prudent to have a separate dedicated server application to run?" | landed | a37b0e39f (online by short codes, on main; never played between two homes) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-02 | ui; vfx, stand-in, netcode | Both players customise their aura before hosting or joining, and it is saved for later. | landed | a37b0e39f (in Orb's copy 790c2477) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-03 | game-design; ui, encounter, netcode | The host sets the number of Pile-On waves. | landed | a37b0e39f (in Orb's copy 790c2477) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-04 | game-design; combat, encounter, qa | Tougher enemies. | landed | ff7ef3276 (tougher enemies: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-05 | game-design; combat, encounter, simulation, animation | Keep pummelling a downed or falling enemy. Orb: "I wanted to pinball them around and combo them before slamming them into the ground". | landed | ff7ef3276 (juggle and slam: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-06 | game-design; combat, encounter, simulation, animation | Reliable launches. Orb: "at least always have a trajectory derived from the impact of the player's attacks". | landed | ff7ef3276 (knockback: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-07 | game-design; controls, combat, encounter, vfx | Beams and charge-up attacks working in Pile-On. | landed | ff7ef3276 (charge-ups and beams: on in Orb's copy 790c2477, switched off on main) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-08 | netcode; world, performance | Hosting a big planet hung at "getting ready" for both players; a small planet worked. | landed | a37b0e39f (no more hang, in Orb's copy); c9c32c7d3 (the several-second freeze, after that copy) | Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-09 | world; netcode | Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-10 | rendering | Rubble colour and the layers in craters. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-11 | rendering; vfx | See-through buildings and the collapse. | landed | 9b7183f7f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-12 | rendering; encounter | Fallen pictures hanging or sunk after a course turn (item 15), with the arc. | landed | 9b7183f7f (fallen fighters lie where they land); not yet seen by Orb | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-13 | simulation; encounter, world, netcode, tools | The walls stack: buildings collide (ADR 0015). Also ADD-A3-03. | landed | b7049e901, bb8f21a64, 544b89802 (switched off on main, not in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-14 | controls; ui, netcode | Stick clicks for targets, the D-pad taunts and Up, and Escape retired. | landed | a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19 | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-15 | vfx; ui | The aura card (with NP-02). | landed | a37b0e39f (in Orb's copy) | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-16 | tools; netcode, legal | The friend's Mac copy and its checklist. | briefed | friend copy contents on main (78a50b228); no copy sent, no run on a real Mac | Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md) |
+| ADD-NP-17 | UI, Camera | The partner's big moments in a small picture-in-picture. | landed | a37b0e39f, a800b0ca1 (switched off, not in Orb's copy) | docs/ep/reviews/orb-lan-playtest-2026-12-20.md |
+| ADD-NP-18 | Simulation, World, Encounter | A hard-hit fighter goes through buildings or bounces off them. | landed | bb8f21a64, 446c403a7 (switched off on main) | docs/ep/vision.md, 20 December |
+| ADD-NP-19 | Controls, Camera | D-pad Up swings the ring to the partner or locks it. | briefed | being worked on (EP, 21 December) | docs/ep/vision.md, 19 December |
+| ADD-NP-20 | World, UI | The planet preview's choices go into the game. | not started | waits on Orb looking at the preview | docs/ep/vision.md, 20 December |
 
 ## A3. The fight's new rules, and LAN inside the game — 27 rows
 
@@ -453,9 +457,9 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-AI-07 | S | major |  |  | reported | 564eae94, 9704eb9c (window 4) — Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input). | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B request that locks its rival, the hold-and-release check is… |
-| A-COMBAT-01 | L | blocker | GW2 |  | not started |  | Beam option A is not built: a beam is still an exchange that always reaches its target and is decided by a timed press, not by position. |
-| A-COMBAT-02 | L | blocker | GW2 |  | not started |  | Signatures are not on Orb's inputs: RT + RB + a right-stick flick and RT + a flick cannot be pressed (the right stick is switched off in the input layer while RT is… |
+| A-AI-07 | S | major |  |  | reported | 564eae94, 9704eb9c (window 4) — Changed 21 Dec: the computer's beams come from the right stick only. Earlier: Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input). | No standing check proves the computer uses only inputs a player has: on main its signature is still the old B request that locks its rival, the hold-and-release check is… |
+| A-COMBAT-01 | L | blocker | GW2 |  | not started | Changed 21 Dec (alpha-bar.md): no side-step tactic (ADR 0014), beams meet head-on; the step-off test is dropped. | Beam option A is not built: a beam is still an exchange that always reaches its target and is decided by a timed press, not by position. |
+| A-COMBAT-02 | L | blocker | GW2 |  | not started | Changed 21 Dec: the RT signature inputs are dropped, the signature is the right-stick beam held to its top (7b04bd709, 5d048bdfa). The martial signature part is unchanged. | Signatures are not on Orb's inputs: RT + RB + a right-stick flick and RT + a flick cannot be pressed (the right stick is switched off in the input layer while RT is… |
 | A-CONTROLS-05 | M | major | GW2 |  | not started |  | The latest count of unanswered presses is from an older build: 225 of 760 presses not honoured (30 percent), 97 of them with no word or buzz, and no count exists for the… |
 
 **game-design** (1)
@@ -487,7 +491,7 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-COMBAT-03 | XL | blocker | GW2 |  | not started |  | No gravity well exists in code: no well, zones, draw, snap or intent read, only two pieces of the LT speed ruling behind switches. |
+| A-COMBAT-03 | XL | blocker | GW2 |  | not started | Open: not asked since Orb asked for straight fights. Orb's state has a well switch, not checked against this row (unproven). | No gravity well exists in code: no well, zones, draw, snap or intent read, only two pieces of the LT speed ruling behind switches. |
 | A-ENERGY-03 | M | major | GW2 | A-ENERGY-01 | not started |  | Energy's own numbers (start, cap, regain, charge rate, hit gain, guard drain and the older costs) are literals in code, shared by every fighter, not data. |
 | A-ENERGY-10 | S | minor | GW2 |  | not started |  | A new kind of meter cannot be added as data: the loader accepts only the two backburnered meter names. |
 
@@ -512,15 +516,17 @@ _No register row closes here._
 | A-WORLD-04 | S | major | GW2 |  | not started |  | Any ground dug below the shore line reads as sea at once, wherever it is, because the sea is derived from ground height with no source test; the fix (the flood switch)… |
 | A-WORLD-06 | S | major |  | A-WORLD-03 | reported | ee2cf459 (World: crater tiers) — An A3 row reported early (EP status 5, Sat 14 Nov 05:50). | X-14's three times the crater width at the top tier is not met for the same blow and no check asserts any ratio: an impact gains 25% energy a tier (1.32 times the width… |
 | A-WORLD-07 | L | major | GW2 | A-WORLD-03 | not started |  | A skid trench on the planet is cut at one fixed half width of 32 units (about one body height across) at every power, so the mark a slide leaves does not grow with tier. |
-| A-WORLD-10 | L | major | GW2 |  | reported | 5263c1a6 (World: wall-hold, committed locally) — An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it. | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on three dates; the settings that would hold it are one switch row… |
+| A-WORLD-10 | L | major | GW2 |  | reported | 5263c1a6 (World: wall-hold, committed locally) — Changed 21 Dec: replaced by the hard-hit rule (through, bounce or land by force; ADR 0015); built, off on main (bb8f21a64, 544b89802, 446c403a7). Earlier: An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it. | A body that hits a building or an outcrop still bounces back like a ping-pong ball, which Orb reported on three dates; the settings that would hold it are one switch row… |
 
-**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
+**Added since the path, outside the register** (5 items; they have no register row, so they are listed apart and not counted in the 27 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A3-01 | game-design | Heavy charges too easy to interrupt. Orb: "charging up a heavy or a right stick attack was way too easy to interrupt. these interruptions need rebalancing so spacing and timing becomes more important." Built for B and on in Orb's builds since 30 November; the right stick's half open; not yet judged by Orb. | reported | docs/design/rulings-2026-12-13.md section 1; qa/known-bugs.md PR-006 | Orb, 27 November (docs/ep/vision.md) |
 | ADD-A3-02 | controls; encounter | Choosing your target from the sticks. Orb: "perhaps clicking the right or left sticks could cycle through targeting enemies, or target the nearest enemy, or toggle auto targeting, or all three". | not started | docs/ep/vision.md (Orb, 18 December) | Orb, 18 December |
 | ADD-A3-03 | simulation; encounter, netcode | Buildings collide. Orb: "I WANT BUILDINGS TO HAVE COLLISIONS." | briefed | docs/design/rulings-2026-12-19.md (ADR 0015); parked work under docs/*/pending/ | Orb, 19 December (docs/ep/vision.md) |
+| ADD-A3-04 | Game Design, Combat | Beam struggles re-cut: straight, head-on and dramatic. | reported | 418dc2825 (design; nothing built). Waits on Orb's pick on the clash toy | docs/ep/vision.md, 21 December |
+| ADD-A3-05 | Game Design | A pass over game speed. | not started |  | docs/ep/vision.md, 21 December |
 
 ## A4. Horde, teams, your own planet, the whole fighter — 19 rows
 
@@ -535,7 +541,7 @@ _No register row closes here._
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-ANIM-01 | M | major |  | A-COMBAT-06 | not started |  | A transformation changes only the aura: both fighters play the same three placeholder poses for every form and no body look is keyed to a form. |
-| A-ANIM-02 | S | major |  |  | not started |  | In a 2v2 the two copies of each fighter are drawn identically, and the mirror match is held off for the same missing second colour. |
+| A-ANIM-02 | S | major |  |  | not started | Waiting on Orb (question 1: is two-on-two in alpha). | In a 2v2 the two copies of each fighter are drawn identically, and the mirror match is held off for the same missing second colour. |
 
 **combat-choreography** (1)
 
@@ -547,7 +553,7 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-CONTROLS-01 | M | major |  |  | not started |  | Couch 2v2 with four pads cannot be played: the input hub holds two human slots per PC and every pad routine loops over two. |
+| A-CONTROLS-01 | M | major |  |  | not started | Waiting on Orb (question 1: is two-on-two in alpha). | Couch 2v2 with four pads cannot be played: the input hub holds two human slots per PC and every pad routine loops over two. |
 
 **encounter-systems** (4)
 
@@ -555,7 +561,7 @@ _No register row closes here._
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-AI-01 | L | blocker | GW3 | A-MODES-02 | reported | 6541773fa — The horde's director side landed in window 9 (6541773fa, with 79cd309e9 for the lunge and step-in), switched off on main. Not yet played by Orb. | There is no computer control for many weak enemies: henchmen are paper only, the one-versus-many director (the ring) is parked and not on main, and a match holds five… |
 | A-AI-06 (nice) | M | major | GW3 |  | not started |  | The computer never throws a right-stick strike, the main attack of Orb's scheme: the only right-stick input the computer writes is the beam's hold. |
-| A-AI-08 | M | major | GW3 | A-MODES-03 | not started |  | There is no computer ally: the only 2v2 line-up puts both computers on the enemy team, and no menu or host can start a match with a computer on a human's side. |
+| A-AI-08 | M | major | GW3 | A-MODES-03 | not started | Waiting on Orb (question 1: is two-on-two in alpha). | There is no computer ally: the only 2v2 line-up puts both computers on the enemy team, and no menu or host can start a match with a computer on a human's side. |
 | A-AI-09 | S | minor | GW3 |  | not started |  | The computer's level is one value for the whole match, not one per fighter, so an ally weaker or stronger than the enemy, or graded enemies, cannot be set. |
 
 **game-design** (2)
@@ -569,20 +575,20 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-NET-06 | S | minor |  |  | not started |  | LAN 2v2 has been played on two real PCs only in its team form and only on the 2026-11-07 build; the apart form has no real two-PC record on any build. |
+| A-NET-06 | S | minor |  |  | not started | Waiting on Orb (question 1: is two-on-two in alpha). | LAN 2v2 has been played on two real PCs only in its team form and only on the 2026-11-07 build; the apart form has no real two-PC record on any build. |
 
 **qa-balance** (1)
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-QA-06 | M | major |  | A-MODES-02 | not started |  | QA has no script or band for team play or the horde, though the balance page sets 45 to 55% for every 2v2 team. |
+| A-QA-06 | M | major |  | A-MODES-02 | not started | Waiting on Orb (question 1: is two-on-two in alpha). The horde part stands. | QA has no script or band for team play or the horde, though the balance page sets 45 to 55% for every 2v2 team. |
 
 **rendering-techart** (2)
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-MODES-03 | L | blocker |  | A-CONTROLS-01 A-MODES-01 | not started |  | Couch 2v2 cannot be started: the game's host only ever starts a two-body match, the input hub has two player slots, and the only code that asks the sim for two fights is… |
-| A-MODES-09 | L | major |  |  | not started |  | LAN 2v2 exists only as two humans, one on each PC, against two computer fighters, and each screen shows only its own fight; the owner reported never seeing all four… |
+| A-MODES-03 | L | blocker |  | A-CONTROLS-01 A-MODES-01 | not started | Waiting on Orb (question 1: is two-on-two in alpha). | Couch 2v2 cannot be started: the game's host only ever starts a two-body match, the input hub has two player slots, and the only code that asks the sim for two fights is… |
+| A-MODES-09 | L | major |  |  | not started | Waiting on Orb (question 1: is two-on-two in alpha). | LAN 2v2 exists only as two humans, one on each PC, against two computer fighters, and each screen shows only its own fight; the owner reported never seeing all four… |
 
 **simulation-engine** (2)
 
@@ -595,15 +601,16 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-WORLD-02 | L | blocker | GW3 | A-WORLD-01 | briefed | d462a819b (first slice, off on main) — A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8). | Custom planet setup has nothing under it: the generator takes a seed only, the planet's size is a constant, and city count, climate and water are fixed numbers in data… |
+| A-WORLD-02 | L | blocker | GW3 | A-WORLD-01 | briefed | d462a819b (first slice, off on main) — Changed 21 Dec: the game's generator with the host choosing details; preview options follow once Orb likes them. Earlier: A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8). | Custom planet setup has nothing under it: the generator takes a seed only, the planet's size is a constant, and city count, climate and water are fixed numbers in data… |
 | A-WORLD-09 | S | major |  |  | not started |  | The planet hash comparison X-11 asks for is not a check: the fingerprint tool prints lines with no verdict and is left out of CI, CI runs on Linux only, and no… |
 
-**Added since the path, outside the register** (2 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
+**Added since the path, outside the register** (3 items; they have no register row, so they are listed apart and not counted in the 19 rows above). Each shows its own state.
 
 | Item | Owner | What | Status | Evidence | Where it came from |
 | --- | --- | --- | --- | --- | --- |
 | ADD-A4-01 | stand-in leads; VFX, UI | The look lane: aura and energy you shape in the game. A Style screen with the energy toy's aura controls for both fighters, everything unlocked, kept between sessions, and the beam taking the look's colour and pattern. The character creator stays a toy through the alpha. | not started | docs/ep/proposals/alpha-from-orbs-chair.md (section 3); docs/ep/proposals/look-profile-spec.md section 9 (items L1 to L8, L14 in the look lane); the stand-in's page is docs/ep/proposals/style-screen-alpha.md (second cut e369c248c, with VFX's read, docs/vfx/style-catalogue-read.md, fc3425ef0), a proposal only | EP ruling, 9 December (the look lane goes into A4); Orb, 27 and 28 November: all unlocked for the alpha |
 | ADD-A4-02 | camera; ui | The picture-in-picture strip. Orb: "a thin, wide strip-shaped cut-in PiP at the edge of the screen when a knockback happens, or a voice line occurs", low priority. | not started | docs/ep/proposals/pile-on-feel.md (a plan only) | Orb, 10 December (docs/ep/vision.md) |
+| ADD-A4-03 | Game Design, Encounter | Co-op attacks (the beam at a flying enemy first; the rest after alpha, by the stand-in's guess). | reported | 027601121 (design; nothing built) | docs/ep/vision.md, 21 December |
 
 ## A5. A newcomer on a Deck, alone; the last numbers settle — 16 rows
 
@@ -617,7 +624,7 @@ _No register row closes here._
 
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| A-MARKET-08 | S | minor |  |  | not started |  | The marketing plan predates Orb's Alpha definition: it stages a public browser build and public itch.io page, advises against Discord, still holds clips for the old… |
+| A-MARKET-08 | S | minor |  |  | not started | Changed 21 Dec: no browser version (ADR 0016). | The marketing plan predates Orb's Alpha definition: it stages a public browser build and public itch.io page, advises against Discord, still holds clips for the old… |
 
 **game-design** (2)
 
@@ -644,7 +651,7 @@ _No register row closes here._
 | Row | Size | Severity | Window | Needs | Status | Evidence | What it is |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | A-RENDER-05 | S | major |  |  | not started |  | The Settings screen offers 'Effects quality' (auto, high, medium, low) but no game code reads the choice, so changing it does nothing. |
-| A-RENDER-06 | L | major |  |  | not started |  | The quality range Orb asked for (performance to maximum) is a paper ladder and a research prototype: the game has no level picker, no Steam Deck default level, and an… |
+| A-RENDER-06 | L | major |  |  | not started | Changed 21 Dec: today's picture is the low setting (ADR 0016); a richer one may follow. | The quality range Orb asked for (performance to maximum) is a paper ladder and a research prototype: the game has no level picker, no Steam Deck default level, and an… |
 | A-WORLD-05 | L | major |  | A-WORLD-03 | not started |  | The ground drawn is not the ground stood on: the tile ground draws only the 16 nearest crater bowls, and the plan records that planet trenches and beam scars are not… |
 
 **tools-pipeline** (3)

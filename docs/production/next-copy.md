@@ -1,0 +1,20 @@
+# The next copy: what it carries, what holds it up, who has it
+
+21 December, main 8f7bffde2. Production Operations. No dates. "Next copy" means the one after 790c2477. The Executive Producer decides what it carries; this is the list as it stands.
+
+| What it would carry | Where it is | What holds it up | Who has it |
+| :--- | :--- | :--- | :--- |
+| A Big planet that builds without freezing | on main (c9c32c7d3) | nothing known; wants a timing on Orb's PC | Performance |
+| B no longer drops a built match | on main (a36b836d7) | nothing known; B still leaves while the planet is being made | UI |
+| Rubble mounds back on | fault fixed (f25f84dee), switched off in Orb's copy | a check on two PCs | Netcode, Orb and Orb 2 |
+| Solid walls, and fighters through or off buildings | built, off (b7049e901, bb8f21a64, 544b89802, 446c403a7) | debris, dust and marks; sounds in place; how hard a hit must be at each form; a test pass; a look check side by side; Legal's reading of a posed scene (RL-473) before a friend copy | VFX, Audio, Game Design, QA, Rendering, Legal |
+| Play online between two homes | on main (a37b0e39f) | never played between two homes; the two-home run | Netcode, Orb |
+| Partner's big moments in a small picture | built, off (a37b0e39f, a800b0ca1) | not switched on; a look check | UI, Camera |
+| D-pad Up and the rings | being worked on | the build itself | Controls, Camera |
+| Planet preview's choices | not started | Orb looks at the preview first | Orb, then World and UI |
+| Mac and Linux copies for the friends | contents on main (78a50b228) | no run on a real Mac; the checklist; how the files reach them | Tools, Netcode, Legal |
+| Planet made while you pick | first steps on main (7735c8457, 8f7bffde2) | the rest of the work | World, Simulation |
+| Fewer frame drops on city camera turns | cause read (b69a27484) | the fix | Rendering, Performance |
+| The switches Orb's copy has on, made the game's default (proposed by the stand-in) | not decided | the count of them (Tools), then the EP's ruling | Tools, EP |
+
+**Not in the next copy unless the EP says otherwise:** co-op attacks, the new beam struggle, the game-speed pass, a richer picture.

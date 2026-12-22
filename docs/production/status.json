@@ -1,8 +1,8 @@
 {
   "_about": "The one file the tracker's status comes from. The Executive Producer's status messages change this file (Production Operations edits it), then `node docs/production/tools/build-tracker.mjs` rebuilds milestones.md and milestone-rows.md. Allowed row statuses: not started, briefed, reported, landed. A landed row needs a commit id in ref; a reported row needs a report or record in ref.",
-  "asOf": "2026-12-20",
+  "asOf": "2026-12-21",
   "audit": "docs/ep/alpha/audit-2026-11-13",
-  "current": "A2",
+  "current": "NP",
   "defaultStatus": {
     "status": "not started",
     "ref": ""
@@ -312,7 +312,7 @@
     "A-WORLD-10": {
       "status": "reported",
       "ref": "5263c1a6 (World: wall-hold, committed locally)",
-      "note": "An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it."
+      "note": "Changed 21 Dec: replaced by the hard-hit rule (through, bounce or land by force; ADR 0015); built, off on main (bb8f21a64, 544b89802, 446c403a7). Earlier: An A3 row reported early (EP status 3, Sat 14 Nov 03:50); the destruction plan came with it."
     },
     "A-RENDER-01": {
       "status": "landed",
@@ -455,7 +455,8 @@
     },
     "A-PERF-03": {
       "status": "reported",
-      "ref": "02142700, 7d098f87 (Deck bench kit; Linux self-test run 46509842344)"
+      "ref": "02142700, 7d098f87 (Deck bench kit; Linux self-test run 46509842344)",
+      "note": "Waiting on Orb (question 2: does the Steam Deck wait until after alpha)."
     },
     "A-MARKET-01": {
       "status": "landed",
@@ -468,7 +469,8 @@
     },
     "A-TOOLS-02": {
       "status": "reported",
-      "ref": "b154aea2 (upload script and store page checklist)"
+      "ref": "b154aea2 (upload script and store page checklist)",
+      "note": "Open: how the download and reports reach the two friends is unanswered."
     },
     "A-TOOLS-03": {
       "status": "reported",
@@ -491,7 +493,7 @@
     "A-AUDIO-04": {
       "status": "reported",
       "ref": "e5826cd8",
-      "note": "EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run."
+      "note": "Changed 21 Dec: desktop Windows, Linux and macOS, no browser version (ADR 0016). The Deck part waits on Orb (question 2). Earlier: EP, 2 December: the headless half is on both runners (the 27-line sound proof); the Deck's four by-hand sound rows are not run."
     },
     "A-AUDIO-03": {
       "status": "reported",
@@ -518,7 +520,7 @@
     "A-AI-07": {
       "status": "reported",
       "ref": "564eae94, 9704eb9c (window 4)",
-      "note": "Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input)."
+      "note": "Changed 21 Dec: the computer's beams come from the right stick only. Earlier: Kept reported (EP, 2 December): the run on a candidate is owed, and about two thirds of the computer's beams are still RT + B (the interim input)."
     },
     "A-NET-02": {
       "status": "landed",
@@ -563,7 +565,7 @@
     "A-WORLD-02": {
       "status": "briefed",
       "ref": "d462a819b (first slice, off on main)",
-      "note": "A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8)."
+      "note": "Changed 21 Dec: the game's generator with the host choosing details; preview options follow once Orb likes them. Earlier: A4 work started early. The planet dials are ruled (five steps, plain words, a town in reach at every step). The setup screen and the rest of the row are not built. 7 December: window 9 landed the dials' first slice, switched off (d462a819b; Rendering 0bb1e3cd8)."
     },
     "A-MODES-02": {
       "status": "briefed",
@@ -589,6 +591,76 @@
       "status": "reported",
       "ref": "231957c03",
       "note": "Performance's quiet window on 77c7f294e puts the desktop game's start at 11 to 15 s to the menu (docs/perf/quiet-window-2026-12-07.md, 231957c03). Marked reported on the EP's ruling, 9 December. The faster boot step (e20a35e05, 12.4 s to 2.7 s headless) landed after that reading."
+    },
+    "A-COMBAT-01": {
+      "status": "not started",
+      "ref": "",
+      "note": "Changed 21 Dec (alpha-bar.md): no side-step tactic (ADR 0014), beams meet head-on; the step-off test is dropped."
+    },
+    "A-COMBAT-02": {
+      "status": "not started",
+      "ref": "",
+      "note": "Changed 21 Dec: the RT signature inputs are dropped, the signature is the right-stick beam held to its top (7b04bd709, 5d048bdfa). The martial signature part is unchanged."
+    },
+    "A-COMBAT-03": {
+      "status": "not started",
+      "ref": "",
+      "note": "Open: not asked since Orb asked for straight fights. Orb's state has a well switch, not checked against this row (unproven)."
+    },
+    "A-CONTROLS-07": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 2: does the Steam Deck wait until after alpha)."
+    },
+    "A-PERF-01": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 2: does the Steam Deck wait until after alpha). The Linux part stands (a friend is on Linux)."
+    },
+    "A-CONTROLS-01": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-MODES-03": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-MODES-09": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-AI-08": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-NET-06": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-ANIM-02": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha)."
+    },
+    "A-QA-06": {
+      "status": "not started",
+      "ref": "",
+      "note": "Waiting on Orb (question 1: is two-on-two in alpha). The horde part stands."
+    },
+    "A-MARKET-08": {
+      "status": "not started",
+      "ref": "",
+      "note": "Changed 21 Dec: no browser version (ADR 0016)."
+    },
+    "A-RENDER-06": {
+      "status": "not started",
+      "ref": "",
+      "note": "Changed 21 Dec: today's picture is the low setting (ADR 0016); a richer one may follow."
     }
   },
   "added": [
@@ -927,8 +999,8 @@
       "milestone": "NP",
       "owner": "netcode; legal, tools, performance",
       "what": "Online hosted multiplayer, and hosting over LAN. Orb also asks: \"Would it be prudent to have a separate dedicated server application to run?\"",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "a37b0e39f (online by short codes, on main; never played between two homes)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Netcode, 20 December 00:40 (EP)."
     },
@@ -937,8 +1009,8 @@
       "milestone": "NP",
       "owner": "ui; vfx, stand-in, netcode",
       "what": "Both players customise their aura before hosting or joining, and it is saved for later.",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "a37b0e39f (in Orb's copy 790c2477)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to UI, with VFX and the stand-in, 20 December 00:40 (EP)."
     },
@@ -947,8 +1019,8 @@
       "milestone": "NP",
       "owner": "game-design; ui, encounter, netcode",
       "what": "The host sets the number of Pile-On waves.",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "a37b0e39f (in Orb's copy 790c2477)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
@@ -957,8 +1029,8 @@
       "milestone": "NP",
       "owner": "game-design; combat, encounter, qa",
       "what": "Tougher enemies.",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "ff7ef3276 (tougher enemies: on in Orb's copy 790c2477, switched off on main)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
@@ -967,8 +1039,8 @@
       "milestone": "NP",
       "owner": "game-design; combat, encounter, simulation, animation",
       "what": "Keep pummelling a downed or falling enemy. Orb: \"I wanted to pinball them around and combo them before slamming them into the ground\".",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "ff7ef3276 (juggle and slam: on in Orb's copy 790c2477, switched off on main)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
@@ -977,8 +1049,8 @@
       "milestone": "NP",
       "owner": "game-design; combat, encounter, simulation, animation",
       "what": "Reliable launches. Orb: \"at least always have a trajectory derived from the impact of the player's attacks\".",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "ff7ef3276 (knockback: on in Orb's copy 790c2477, switched off on main)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Game Design; Encounter has the diagnosis, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build. In progress: Encounter's slice A covers it (rulings 20 December section 3); the juggle's full send table is slice B (EP, 20 December)."
     },
@@ -987,8 +1059,8 @@
       "milestone": "NP",
       "owner": "game-design; controls, combat, encounter, vfx",
       "what": "Beams and charge-up attacks working in Pile-On.",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "ff7ef3276 (charge-ups and beams: on in Orb's copy 790c2477, switched off on main)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Game Design, 20 December 00:40 (EP). Game Design's ruling (rulings-2026-12-20) comes before any build."
     },
@@ -997,8 +1069,8 @@
       "milestone": "NP",
       "owner": "netcode; world, performance",
       "what": "Hosting a big planet hung at \"getting ready\" for both players; a small planet worked.",
-      "status": "briefed",
-      "ref": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md",
+      "status": "landed",
+      "ref": "a37b0e39f (no more hang, in Orb's copy); c9c32c7d3 (the several-second freeze, after that copy)",
       "source": "Orb, 20 December (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "Briefed to Netcode, 20 December 00:40 (EP)."
     },
@@ -1037,8 +1109,8 @@
       "milestone": "NP",
       "owner": "world; netcode",
       "what": "Building fixes (flat, in the sea, repeats, ice and peaks, start time) and rubble heaps kept as planet records.",
-      "status": "reported",
-      "ref": "docs/world/pending/ (parked, none on main at d78fe06ab)",
+      "status": "landed",
+      "ref": "9b7183f7f (in Orb's copy)",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1047,8 +1119,8 @@
       "milestone": "NP",
       "owner": "rendering",
       "what": "Rubble colour and the layers in craters.",
-      "status": "reported",
-      "ref": "docs/rendering/pending/rubble-colour, crater-bands (parked)",
+      "status": "landed",
+      "ref": "9b7183f7f (in Orb's copy)",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1057,8 +1129,8 @@
       "milestone": "NP",
       "owner": "rendering; vfx",
       "what": "See-through buildings and the collapse.",
-      "status": "reported",
-      "ref": "docs/rendering/pending/see-through (needs a re-cut), docs/vfx/pending/collapse-debris (look gate owed)",
+      "status": "landed",
+      "ref": "9b7183f7f (in Orb's copy)",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1067,8 +1139,8 @@
       "milestone": "NP",
       "owner": "rendering; encounter",
       "what": "Fallen pictures hanging or sunk after a course turn (item 15), with the arc.",
-      "status": "briefed",
-      "ref": "docs/director/fallen-midair-2026-12-19.md; docs/director/pending/fallen-air-row (guard row only)",
+      "status": "landed",
+      "ref": "9b7183f7f (fallen fighters lie where they land); not yet seen by Orb",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": "In Rendering's queue (planet point plus the arc), no park yet (EP, 20 December)."
     },
@@ -1077,8 +1149,8 @@
       "milestone": "NP",
       "owner": "simulation; encounter, world, netcode, tools",
       "what": "The walls stack: buildings collide (ADR 0015). Also ADD-A3-03.",
-      "status": "reported",
-      "ref": "docs/sim/pending/walls, docs/director/pending/walls-*, docs/world/pending/walls-*, docs/net/pending/walls-*, docs/tools/pending/walls-* (parked)",
+      "status": "landed",
+      "ref": "b7049e901, bb8f21a64, 544b89802 (switched off on main, not in Orb's copy)",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1087,8 +1159,8 @@
       "milestone": "NP",
       "owner": "controls; ui, netcode",
       "what": "Stick clicks for targets, the D-pad taunts and Up, and Escape retired.",
-      "status": "reported",
-      "ref": "docs/controls/pending/w13-target-clicks, w14-escape-retire; docs/ui/pending/target-clicks-ui, partner-view (parked)",
+      "status": "landed",
+      "ref": "a37b0e39f (target clicks, Escape retired); D-pad Up is ADD-NP-19",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1097,8 +1169,8 @@
       "milestone": "NP",
       "owner": "vfx; ui",
       "what": "The aura card (with NP-02).",
-      "status": "reported",
-      "ref": "docs/vfx/pending/aura-choice (parked)",
+      "status": "landed",
+      "ref": "a37b0e39f (in Orb's copy)",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
     },
@@ -1108,9 +1180,72 @@
       "owner": "tools; netcode, legal",
       "what": "The friend's Mac copy and its checklist.",
       "status": "briefed",
-      "ref": "docs/legal/friend-copy-checklist.md (RL-424); Tools' plans d8ced8943, aaa227cdd",
+      "ref": "friend copy contents on main (78a50b228); no copy sent, no run on a real Mac",
       "source": "Orb, 20 December, widened list (docs/ep/reviews/orb-lan-playtest-2026-12-20.md)",
       "note": ""
+    },
+    {
+      "id": "ADD-NP-17",
+      "milestone": "NP",
+      "owner": "UI, Camera",
+      "what": "The partner's big moments in a small picture-in-picture.",
+      "status": "landed",
+      "ref": "a37b0e39f, a800b0ca1 (switched off, not in Orb's copy)",
+      "source": "docs/ep/reviews/orb-lan-playtest-2026-12-20.md"
+    },
+    {
+      "id": "ADD-NP-18",
+      "milestone": "NP",
+      "owner": "Simulation, World, Encounter",
+      "what": "A hard-hit fighter goes through buildings or bounces off them.",
+      "status": "landed",
+      "ref": "bb8f21a64, 446c403a7 (switched off on main)",
+      "source": "docs/ep/vision.md, 20 December"
+    },
+    {
+      "id": "ADD-NP-19",
+      "milestone": "NP",
+      "owner": "Controls, Camera",
+      "what": "D-pad Up swings the ring to the partner or locks it.",
+      "status": "briefed",
+      "ref": "being worked on (EP, 21 December)",
+      "source": "docs/ep/vision.md, 19 December"
+    },
+    {
+      "id": "ADD-NP-20",
+      "milestone": "NP",
+      "owner": "World, UI",
+      "what": "The planet preview's choices go into the game.",
+      "status": "not started",
+      "ref": "waits on Orb looking at the preview",
+      "source": "docs/ep/vision.md, 20 December"
+    },
+    {
+      "id": "ADD-A3-04",
+      "milestone": "A3",
+      "owner": "Game Design, Combat",
+      "what": "Beam struggles re-cut: straight, head-on and dramatic.",
+      "status": "reported",
+      "ref": "418dc2825 (design; nothing built). Waits on Orb's pick on the clash toy",
+      "source": "docs/ep/vision.md, 21 December"
+    },
+    {
+      "id": "ADD-A3-05",
+      "milestone": "A3",
+      "owner": "Game Design",
+      "what": "A pass over game speed.",
+      "status": "not started",
+      "ref": "",
+      "source": "docs/ep/vision.md, 21 December"
+    },
+    {
+      "id": "ADD-A4-03",
+      "milestone": "A4",
+      "owner": "Game Design, Encounter",
+      "what": "Co-op attacks (the beam at a flying enemy first; the rest after alpha, by the stand-in's guess).",
+      "status": "reported",
+      "ref": "027601121 (design; nothing built)",
+      "source": "docs/ep/vision.md, 21 December"
     }
   ],
   "switchRows": [
@@ -1281,8 +1416,8 @@
     }
   },
   "notes": [
-    "A1 ended on 6 December (EP ruling, committed d47b8a2a): by the ten exit lines 6 were met, 3 partly and 1 open (a1-finish-count-2026-12-06.md), and every open line is carried into A2 by name: X-33, the working tree (the EP's, tidied after window 7); A-PERF-04 and A-PERF-06, the frame record and loading times on Orb's PC (Performance); spike closing lines S2, S3 and S5 (their current owners); and Orb's second click for small and big (on Orb's list). The 25 November count (16 of 44 exit parts) used a finer grain that was never saved as a list, so the two are not comparable. The row counts above are the register's 77 rows, a different count.",
-    "Landed windows: GW1a, GW1b (the round planet is the default world), GW1c (build 0.1.1, ac4ba152) and the small-and-big window (26 Nov)."
+    "**Re-based 21 December.** What alpha means now is on alpha-bar.md: the 9 November definition and exit lines marked kept, changed, dropped or waiting on Orb. The milestones below still group the audit's rows; the copies Orb plays now are tracked under NP. The token and week figures on this page date from before the re-base and are not a forecast; no date is quoted.",
+    "A1 ended on 6 December (d47b8a2a), with its open lines carried into A2 (a1-finish-count-2026-12-06.md)."
   ],
   "lanes": {
     "note": "Dated 11 December (first written Friday 4 December), from git (main 4f0566b6; s473, s475b, s476, s477, windows 6 to 11 landed since, to e6109a2bc) and the pages its commits name. \"Switched off\" means in main behind a switch that only a trial build turns on. A park is finished work waiting outside main. \"Not seen\" means no commit or park was found, not that no work exists. Package jobs: 10 done, 4 in progress, 2 not started. The combat directive's section 6 is on main behind trial switches (grab_charge, beam_trial, ballistic_shots, flee_rules, beam_segments), except Camera's a3 never-lost rules, held for Orb (EP, 2 December; ballistic shots 622f7c09).",

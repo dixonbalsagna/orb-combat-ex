@@ -1,6 +1,6 @@
 # Ideas log
 
-**Where a new idea waits.** One line per idea, in the speaker's words, with the date. The Executive Producer adds a price within one working day; nothing here is built until Orb has said yes to its line. The rule is [change-control.md](change-control.md). Orb's earlier note on special moves stays at docs/ep/ideas/special-moves.md and is not copied here. Production Operations keeps the page tidy; the Executive Producer prices the lines and records Orb's answers. Started 2026-11-13 (row A-PROCESS-01).
+**Where a new idea waits.** One line per idea, in the speaker's words, with the date. The Executive Producer adds a price within one working day; nothing here is built until Orb has said yes to its line. That was the rule until 21 December 2026; the rule now is [change-control.md](change-control.md), and this log is kept as a record. Orb's earlier note on special moves stays at docs/ep/ideas/special-moves.md and is not copied here. Production Operations keeps the page tidy; the Executive Producer prices the lines and records Orb's answers. Started 2026-11-13 (row A-PROCESS-01).
 
 **How to read a line.**
 - **EP's line:** the recommendation: _now_, _at the next milestone_ (named) or _after Alpha_.

@@ -7,8 +7,10 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 | [milestones.md](milestones.md) | **The page Orb opens.** Which milestone (A1 to A6) the project is in, what is left, what could move the date, Orb's decisions. Generated | Rebuilt from status.json |
 | [milestone-rows.md](milestone-rows.md) | The full table: every row of every milestone, with what it needs. Generated | Rebuilt from status.json |
 | [status.json](status.json) | The one input the status comes from: row statuses with their commit or report, the switch-row count, the decisions, the added items | Production Operations, from the EP's status messages |
-| [change-control.md](change-control.md) | How a new idea waits (the six steps, after A4, after the freeze) | Production Operations; Orb's yes recorded by the EP |
-| [ideas-log.md](ideas-log.md) | Where ideas wait, with their price and Orb's answer | Production Operations logs; the EP prices |
+| [change-control.md](change-control.md) | One rule: each new ask of Orb's is tagged next copy, alpha or after alpha | Production Operations; the EP records each tag |
+| [ideas-log.md](ideas-log.md) | The record of ideas logged under the old rule | Kept, not updated |
+| [alpha-bar.md](alpha-bar.md) | What alpha means now: the definition and exit lines, each marked and given a state with evidence | Production Operations; each director confirms its rows |
+| [next-copy.md](next-copy.md) | What the next copy carries, what blocks it, who has it | Production Operations |
 | [risk-register.md](risk-register.md) | The Alpha push's risks: owner, early sign, guard; what happened; the old rows' fates | Production Operations |
 | [backlog-draft.md](backlog-draft.md) | Draft of the single backlog keyed by register id (the EP owns it). Generated | Rebuilt from status.json |
 | [token-record.md](token-record.md) | Draft of the weekly token record (the EP owns it) | Production Operations, from the EP's figures |
@@ -25,9 +27,9 @@ The plan's paperwork, so the Executive Producer can steer and Orb can see where 
 
 ## Standing rule: no ask of Orb's goes missing (EP, 13 December)
 
-At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 20 December 2026 (the LAN playtest page).
+At each pass, read what has been added to docs/ep/vision.md since the last one. Every new set of Orb's words gets a row (in the register, or an added item in status.json) with the words quoted and an honest state, or a line here saying why not. Adding a row is not a promise to build it. Read up to: 21 December 2026 (as the stand-in's alpha page quotes it; vision.md's newest entry is 19 December).
 
-Words with no row, and why: side-to-side dodging as a tactic (18 December) is something Orb ruled out, not an ask (ADR 0014).
+Words with no row, and why: side-to-side dodging as a tactic (18 December) is something Orb ruled out, not an ask (ADR 0014). Adaptive music with fighter motifs and 3D character models (21 December) are after alpha by the stand-in's guess, untagged, with no row yet (alpha-bar.md).
 
 No Godot, no browser, no dependencies: Node only.
 
