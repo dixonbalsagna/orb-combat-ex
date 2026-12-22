@@ -75,7 +75,7 @@ The lines are on `pile-on-lines.md`, for Orb to mark. **The game already sends a
 
 Counts are QA's, for one scripted player over 12 minutes (`docs/qa/runs/8f7bffde/pile-reads/`). **No line is said twice in a run**, and the rests in the table above hold here too. With sixteen lines at most, a six-wave run should have about ten of them. That is an estimate; nothing has been played.
 
-**These lines are for Grist and Loupe together.** "You were supposed to lose to me." means nothing to Orza. Any other pair stays silent in these moments until it has lines of its own.
+**Most of these lines are for Grist and Loupe together.** "You were supposed to lose to me." means nothing to Orza. Those lines carry the partner's name, and stay silent with anyone else. A line that needs no history carries none and plays with any partner. Grist needs the most of that kind: Orb hosts, the host starts as Grist, and Orb has stayed with him, so his lines are heard all evening. No other pair is written until we know who Orb 2 plays.
 
 ## What it takes to switch on: one change, after Orb has marked the Pile-On lines
 
