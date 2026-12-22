@@ -270,10 +270,14 @@ Fights until a run would end, with no boss: the opponent reaching tier 4 from fi
 | Arc | When it plays | Fight 5 | The boss |
 | :--- | :--- | :--- | :--- |
 | **The hidden hand** (`empress_down`) | A temptation was taken between fights 2 and 3 | The Empress, with her guards. She falls | **The Demon Cyborg appears,** one transformation short of his final form. The tremor gives it to him |
-| **The rival's debt** (`rival_escape`) | No temptation, and the player has beaten the rival in two or more fights | The boss. At its brink, **the rival steps between them and lets it get away,** a set piece. The fight goes on against the rival, from where it stood | The boss, recovered, in the city it fled to |
+| **The rival's debt** (`rival_escape`) | No temptation, and the player has **chosen** the rival's stage twice, won or lost (*changed 21 December, below*) | The boss. At its brink, **the rival steps between them and lets it get away,** a set piece. The fight goes on against the rival, from where it stood | The boss, recovered, in the city it fled to |
 | **The court** (`default`) | Otherwise | The rival, or one of the boss's own | The Empress at the catastrophe tier |
 | **The MVP** (`mvp`) | While only the two fighters exist | The rival | **The rival at his worst** |
 
+- **`rival_escape` fires on a choice, never on a result** (Legal RL-492, under mc06). It used to fire when the player had beaten the rival twice.
+  - It counts stages the player picked with the rival as the opponent, in fights 1 to 4, and only where another offer had a different opponent. Winning or losing them changes nothing.
+  - **The card says so on the second one:** take on the rival again, and they'll step in at the end. The wording is Narrative's.
+  - The rival's `motive` may still read results, because it only picks a line.
 - **The escaped boss returns** in the final fight, recovered, in the most populous standing city other than fight 5's. The rival stands aside, and Narrative's three "returns" beats play in the final approach.
 - **The arcs are content to come,** since the Empress and the Cyborg aren't built. Narrative writes each arc's beats and the final approach's variants. New arcs are data.
 - **The rival beside the hero at the boss** (Narrative's final approach) stays a later option, as an AI partner under the one-v-many rules. It is not co-op: co-op stays held.

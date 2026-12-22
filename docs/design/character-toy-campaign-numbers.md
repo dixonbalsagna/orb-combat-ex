@@ -37,6 +37,8 @@ For the stand-in's character toy, sitting 2 (Orb, 2026-12-01 evening, `docs/ep/v
 
 ## 2. The rival
 
+**Never to be ported to the game as it stands** (Legal RL-492, against mc01; marked 21 December). This rival gains counters and strength from playthroughs where you beat it, and no opponent in the game may change because of how it fared against the player. If the game wants a rival with counters, they follow the story's number, the same for everyone, or a choice the player makes before the story starts.
+
 One recurring opponent, a marked fight (R) in a middle column from playthrough 2. Never on the first: a newcomer learns the route first.
 
 - **What it reads:** the player's heaviest track at the end of the last playthrough (most of its budget used).
@@ -115,7 +117,7 @@ Each level (1 to 3) has three branches, each taken once, as Dojo cards once the 
 | In the toy | In the game | Owners |
 | :--- | :--- | :--- |
 | Coins and prices | The campaign's run currency (`data/fight/run.json`, `boons.json`) | Game Design, UI |
-| The rival's counters | The campaign's recurring rival. Each counter becomes a read weight in the computer's data for that opponent (as `guardRepeat` reads a masher) | Game Design, Encounter, Narrative |
+| The rival's counters | **Not mapped as they stand** (Legal RL-492, §2) | Game Design, Encounter, Narrative |
 | The tree's branches | A per-form block in the build and the look; perks as a per-track energy cost at a form | Game Design, Combat, Simulation |
 | The size curve | `build.tune.size`, the table written out in full | Simulation |
 | Unlocks | Unlock tags in the look catalogues; what's open in the campaign's save | UI, VFX, Art |
