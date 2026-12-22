@@ -870,6 +870,11 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     throws: { rock: [[2.6, 0.8, 1.9, 0.5, 17], [3.6, 1.1, 2.3, 0.7, 26], [5.1, 1.6, 3.0, 0.9, 39], [7.1, 2.2, 4.0, 1.2, 59]],
               soil: [[3.1, 0.8, 2.4, 0.5, 13], [3.8, 1.1, 2.8, 0.7, 21], [5.1, 1.6, 3.4, 0.9, 33], [7.1, 2.2, 4.1, 1.2, 52]] },
     furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },
+    // a torn plate of a throw is a slab of the ground itself: as thick as a quarter to a third of its length but never thicker than the trench is deep at its place, so it holds only what the trench cut through.
+    // Its top is the old surface: at its tail the top is still level with the ground and the slab's body is buried, and it is tipped up from there a little past the plate's own steepness, so its front comes clear of the ground.
+    // Of one broken in half the back piece lies nearly flat and the front piece stands steeper; its top steps down toward the torn end. Where its underside has come clear of the ground there is a dark wedge,
+    // whose mouth leans back under the torn end (mouth, as a share of the wedge's length). mate: a second slab that leans on the first ones, hinged further back
+    slabLook: { thick: [0.24, 0.12], tip: 1.1, lean: 1.2, flat: 0.2, steep: 1.25, root: 0.16, bite: [0.3, 0.14], mouth: 0.3, gap: 0.42, mate: { back: 0.5, len: [0.62, 0.2], ang: 0.55 } },
     // how a hit and a throw are played, in the game's ticks (60 a second). A thrown body starts at the tier's speed (fighter heights a second) and slows the whole way; a full throw on rock lasts this many seconds;
     // it is thrown down at 25 degrees and lies 0.35 s where it stops. The ground gives in steps along the slide: one every 4 fighters at 3,600 units a second or faster, closing to 0.55 of that as the body slows,
     // never two within 6 ticks; a slab stands up past its rest (over) and drops to rest 5 ticks after it cracked. The rest are this toy's own: how long the body takes to come in, drop, lie, get up and leave
@@ -880,7 +885,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     // the heap where it stopped is wider than a crater's rim and comes in three folds: it starts inside the last cut (heapFrom), is tallest at its lip and runs out to heapTo radii
     // torn plates stand along the far edge, about every 4 fighters, all rising the way the body went, big near the touch and small near the stop (Art's picture). They are loose pieces, not ground.
     // No two are alike: each has its own length, steepness, number of steps and place where it tore; one is broken in half, and on a long throw one more leans on the next
-    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.5, heapFrom: 0, heapTo: 3.2, folds: 3, foldDeep: 0.12, heapFade: 0.6, heapSteep: 0.9, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
+    skid: { space: 0.6, scoopR: 2, scoopD: 0.3, full: 0.1, end: 0.42, narrow: 0.67, side: 0.25, heap: 0.5, heapFrom: 0, heapTo: 3.2, folds: 3, foldDeep: 0.12, heapFade: 0.6, heapSteep: 0.9, plateLong: 1.5, plateRise: 0.55, plateSmall: 0.3, plateForce: 0.8, plateVary: [0.68, 0.42], plateFirst: 1.15 },      // soft beds break in flakes 10 units thick, the steps wandering along the strip
     scorchFrom: 3,      // tiers 3 and 4 scorch the middle of their craters
     fold: { dip: 0.05, amp: [26, 8], len: [3100, 900] }                          // how the beds tilt and bend along the strip
   };
@@ -1202,6 +1207,21 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     }
     S.log.push({ x: x0, b: tier, len: len }); S.stale = true; settle(S); return S;
   }
+  // What the ground is made of at a place, from its surface down to a depth, as it was before any blow: the bands a slab torn from there must show, top first.
+  // Each band: from and to (depth below the old surface), its colour, and whether it is bedded rock. The same layers the cut face is painted from.
+  function plateLayers(P, x, deep) {
+    var K = P.K, T = tonesOf(K), h0 = surface0(P, x), cov = coverAt(P, x), out = [], d, c, rock, last = null, step = 2;
+    for (d = 0; d < deep; d += step) {
+      var m = Math.min(deep, d + step / 2), z = h0 - m; rock = false;
+      if (m < cov && P.street) c = m < K.asphalt ? T.st.asphalt : m < K.crust ? T.st.base : m < K.crust + K.fill ? T.st.fill : T.st.clay[Math.floor(m / 38) % 3];
+      else if (m < cov && P.soil) c = P.frozen ? (m < K.snow ? T.cold.snow : m < K.snow + K.skin ? T.cold.skin : Math.floor(m / 17) % 3 === 2 ? T.cold.lens : T.cold.frozen) : m < K.skin ? T.warm.turf : m < cov * 0.45 ? T.warm.soil : T.warm.subsoil;
+      else if (m < cov && T.cover) c = T.cover[Math.floor(m / K.coverBand) % 3][1];
+      else if (m < K.soilDeep) c = T.soil;
+      else { var bed = P.beds[bedAt(P, x, z)]; rock = !bed.water; c = bed.water ? T.water[1] : (bed.mark && T.mark ? T.mark : bed.rock && T.rock ? T.rock[bed.tone] : T.s[bed.tone])[bed.ice ? 1 : bed.hard ? 2 : 1]; }
+      if (last && last.c === c) last.to = Math.min(deep, d + step); else { last = { from: d, to: Math.min(deep, d + step), c: c, rock: rock }; out.push(last); }
+    }
+    return out;
+  }
   // How a thrown body moves along the ground: it starts at the tier's speed and slows the whole way, so a full throw has the game's speed, length and time all at once.
   // A shorter throw is the last stretch of a full one. Softer ground stops the body sooner in the same way. All in units and ticks.
   function slideOf(P, tier, len) {
@@ -1234,12 +1254,13 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     var P = S.P, K = P.K, SK = RULES.skid, out = [], i, k, j;
     for (i = 0; i < S.log.length; i++) {
       var r = S.log[i]; if (!r.len) continue;
-      var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, ST = slideSteps(P, r.b, r.len), n = ST.length, dir = r.len < 0 ? -1 : 1;      // a plate stands at each step of the slide's one list, so it can go up as the body passes
+      var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, ST = slideSteps(P, r.b, r.len), SL = slideOf(P, r.b, r.len), LK = RULES.slabLook, n = ST.length, dir = r.len < 0 ? -1 : 1;      // a plate stands at each step of the slide's one list, so it can go up as the body passes
       var id0 = hash3(P.seed, i, 991), halfAt = n >= 4 ? 1 + id0 % (n - 2) : -1, leanAt = n >= 6 ? 1 + (halfAt + 1 + (id0 >>> 8) % (n - 3)) % (n - 2) : -1;      // one plate of a throw is broken in half, and on a long throw one more leans on the next
       for (k = 0; k < n; k++) {
-        var pid = hash3(P.seed, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, size = (1 - (1 - SK.plateSmall) * a) * (0.82 + 0.36 * (pid % 1000) / 1000), L = SK.plateLong * R * size, gone = false;
+        var pid = hash3(P.seed, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, force = Math.pow(SL.speed(ST[k].tick) / SL.v0, SK.plateForce), vary = k ? SK.plateVary[0] + SK.plateVary[1] * (pid % 1000) / 1000 : SK.plateFirst, size = (SK.plateSmall + (1 - SK.plateSmall) * force) * vary, L = SK.plateLong * R * size, gone = false;      // a plate is as big as the body's force was where it passed: biggest just past the scoop, and no two alike
+        var thin = Math.abs(r.len) * (1 - a) < TH.furrow * RULES.bh && Math.abs(r.len) > 2.5 * TH.furrow * RULES.bh, deep = TH.D0 * RULES.bh * (a < SK.full ? 1 : 1 - (1 - TH.D1 / TH.D0) * (a - SK.full) / (1 - SK.full)) * (thin ? RULES.furrow.deep : 1);      // how deep the trench is cut at this plate's place
         for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
-        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: L * (SK.plateRise - 0.13 + 0.3 * ((pid >>> 10) % 1000) / 1000), dir: dir, a: a, steps: 1 + (pid >>> 4) % 3, tear: 0.28 + 0.45 * ((pid >>> 20) % 1000) / 1000, kind: k === halfAt ? 'half' : k === leanAt ? 'lean' : 'whole', rec: i, d: ST[k].d, tick: ST[k].tick, id: pid });
+        if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: L * (SK.plateRise - 0.13 + 0.3 * ((pid >>> 10) % 1000) / 1000), dir: dir, a: a, steps: 1 + (pid >>> 4) % 3, tear: 0.28 + 0.45 * ((pid >>> 20) % 1000) / 1000, kind: k === halfAt ? 'half' : k === leanAt ? 'lean' : 'whole', force: force, vary: vary, deep: deep, th: Math.min(deep, L * (LK.thick[0] + LK.thick[1] * ((pid >>> 6) % 100) / 100)), mate: n >= 3 && k !== halfAt && (k === 0 || (k === 1 && (id0 >>> 5) % 2)) ? LK.mate.len[0] + LK.mate.len[1] * ((pid >>> 13) % 100) / 100 : 0, rec: i, d: ST[k].d, tick: ST[k].tick, id: pid });
       }
     }
     return out;
@@ -1471,7 +1492,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, plateLayers: plateLayers, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1570,31 +1591,44 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     S.pieces.forEach(function (p) { if (!skip || p.id < skip.piece0) drawPiece(p, null); });      // loose slabs lie on the ground as it stands; they are pieces, not ground
     if (!skip) drawOver(false);
   }
-  // one torn plate of a throw. up is how far it has risen: 1 at rest, less while it is going up, more while it stands past its rest
+  // one torn plate of a throw: a slab of the ground itself, hinged where its tail is still buried and tipped up the way the body went (Art's picture).
+  // It is painted from the ground's own layers along its length, down to the trench's depth and no deeper. up is how far it has risen: 1 at rest, less while going up, more while it stands past its rest
+  function css(c) { return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; }
   function drawPlate(pl, up) {
-    var ppu = ZOOMS[U.zoom], P = S.P;
-    var K = P.K, tilt = PG.RULES.far.tilt, x0 = wx(pl.x - pl.dir * pl.L / 2), x1 = wx(pl.x + pl.dir * pl.L / 2), yb = wy(PG.surface0(P, pl.x) + pl.back * tilt), yt = yb - pl.H * ppu * up;
-    if (Math.max(x0, x1) < -20 || Math.min(x0, x1) > W + 20) return;
-    var tones = K.rock ? [K.rock.light, K.rock.base, K.rock.dark] : K.strata[pl.id % 3], under = K.warm ? (P.frozen ? K.cold.frozen : '#5a4028') : tones[2], skin = K.warm ? (P.frozen ? K.cold.snow : K.warm.turf) : tones[0];
-    // the rising edge from the tail (t = 0) to the tip (t = 1): it steps down where the plate tore, the first step the biggest, each plate in its own places
-    var hh = yb - yt, dx = x1 - x0, k, cuts = [pl.tear], bites = [hh * 0.2], q2;
-    for (k = 1; k < pl.steps; k++) { cuts.push(pl.tear + (0.92 - pl.tear) * k / pl.steps); bites.push(hh * 0.07); }
-    function edge(from, to) { var o = [], lost = 0, m; for (m = 0; m < cuts.length; m++) if (cuts[m] <= from) lost += bites[m]; o.push([x0 + dx * from, yb - hh * from + lost]); for (m = 0; m < cuts.length; m++) if (cuts[m] > from && cuts[m] < to) { o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); lost += bites[m]; o.push([x0 + dx * cuts[m], yb - hh * cuts[m] + lost]); } o.push([x0 + dx * to, yb - hh * to + lost]); return o; }
-    var lean = pl.kind === 'lean' ? dx * 0.2 : 0, shapes = [], top;
-    if (pl.kind === 'half') {      // broken in half: the front half still stands, the back half lies where it fell
-      top = edge(pl.tear, 0.94); shapes.push({ pts: [[x0 + dx * pl.tear, yb]].concat(top, [[x1, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false });
-      shapes.push({ pts: [[x0, yb], [x0 + dx * 0.04, yb - hh * 0.17], [x0 + dx * pl.tear * 0.9, yb - hh * 0.2], [x0 + dx * pl.tear * 0.94, yb]], flat: true });
-    } else { top = edge(0, 0.94); shapes.push({ pts: [[x0, yb]].concat(top.slice(1), [[x1 + lean, top[top.length - 1][1] + hh * 0.05], [x1, yb]]), flat: false }); }
-    var bt = Math.max(4, hh * 0.2), bands = [skin, tones[2], tones[0]], bi;
-    shapes.forEach(function (sh) {
-      function trace() { ctx.beginPath(); sh.pts.forEach(function (q, qi) { if (qi) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }); ctx.closePath(); }
+    var ppu = ZOOMS[U.zoom], P = S.P, LK = PG.RULES.slabLook, d = pl.dir, Lp = pl.L * ppu, xt = pl.x - d * pl.L / 2;
+    if (wx(xt) < -2 * Lp - 20 || wx(xt) > W + 2 * Lp + 20) return;
+    function gy(x) { return wy(PG.surface0(P, x) + pl.back * PG.RULES.far.tilt); }      // the ground's own line where the plate stands, at the far edge of the trench
+    var rest = Math.min(0.95, Math.asin(Math.min(0.8, pl.H / pl.L)) * LK.tip * (pl.kind === 'lean' ? LK.lean : 1)), edge = Math.max(1, Math.min(2, ppu * 1.6));
+    // one piece of slab: its top leaves the ground at tail (a place along the strip) and rises from there; so long, tipped so far, with these steps in its top. Its body hangs below its top, so near the tail it is still in the ground
+    function piece(tail, lenU, ang, cuts, jag) {
+      var len = lenU * ppu, th = Math.max(3, pl.th * ppu), hx = wx(tail), hy = gy(tail), ca = Math.cos(ang), sa = Math.sin(ang), n = Math.max(3, Math.round(len / 4)), k, m, lay, q;
+      function at(s2, t2) { return [hx + d * (ca * s2 + sa * t2), hy - sa * s2 + ca * t2]; }      // a dot of the slab (along its top, down across it) in the picture
+      var low = PG.plateLayers(P, tail + d * lenU * 0.5, pl.th), dark = low[low.length - 1].c, sE = sa > 0.02 ? th * ca / sa : 1e9;      // sE: how far along it the underside comes clear of the ground
+      if (sE < len * 0.97) {      // the dark under the raised end: a wedge that narrows to nothing where the underside meets the ground, its mouth leaning back under the torn end
+        var E = at(sE, th), B = at(len, th), mx = B[0] - (B[0] - E[0]) * LK.mouth;
+        ctx.fillStyle = css([dark[0] * LK.gap, dark[1] * LK.gap, dark[2] * LK.gap]); ctx.beginPath(); ctx.moveTo(E[0], E[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(mx, gy(tail + (mx - hx) / ppu)); ctx.closePath(); ctx.fill();
+      }
+      // the slab itself, cut off along the ground's own line: what is still buried does not show
+      ctx.save(); ctx.beginPath(); ctx.moveTo(hx - d * (len + 40), 0); for (k = -4; k <= 12; k++) { q = tail + d * lenU * k / 8; ctx.lineTo(wx(q), gy(q) + 1); } ctx.lineTo(hx + d * (len * 1.5 + 40), 0); ctx.closePath(); ctx.clip();
+      ctx.translate(hx, hy); ctx.scale(d, 1); ctx.rotate(-ang);
+      function trace() { var t2 = 0; ctx.beginPath(); ctx.moveTo(-len * LK.root, th); ctx.lineTo(-len * LK.root, 0); for (k = 0; k < cuts.length; k++) { ctx.lineTo(len * cuts[k], t2); t2 += th * (k ? LK.bite[1] : LK.bite[0]); ctx.lineTo(len * cuts[k], t2); }
+        ctx.lineTo(len * (1 + jag[0]), t2); ctx.lineTo(len * (1 + jag[1]), t2 + (th - t2) * 0.38); ctx.lineTo(len * (1 + jag[2]), t2 + (th - t2) * 0.7); ctx.lineTo(len, th); ctx.closePath(); }      // the torn end is ragged, and leans with the slab
       trace(); ctx.save(); ctx.clip();
-      ctx.fillStyle = under; ctx.fillRect(Math.min(x0, x1 + lean) - 2, yt - 2, Math.abs(dx) + Math.abs(lean) + 4, hh + 4);
-      // bold bands, each the same thickness all the way: along the rising edge on a standing plate, level on a fallen one
-      for (bi = 0; bi < 3; bi++) { ctx.fillStyle = bands[bi]; ctx.beginPath(); if (sh.flat) { q2 = yb - hh * 0.2 + bi * hh * 0.06; ctx.rect(Math.min(x0, x1), q2, Math.abs(dx), hh * 0.06 + 0.5); } else { ctx.moveTo(x0, yb + bt * bi); ctx.lineTo(x1 + lean, yt + bt * bi); ctx.lineTo(x1 + lean, yt + bt * (bi + 1)); ctx.lineTo(x0, yb + bt * (bi + 1)); ctx.closePath(); } ctx.fill(); }
+      for (k = -1; k <= n; k++) {      // strip by strip along it: each strip shows the layers of the ground at its own place, so bent beds stay bent
+        lay = PG.plateLayers(P, tail + d * lenU * (Math.max(0, Math.min(n - 1, k)) + 0.5) / n, pl.th);
+        for (m = 0; m < lay.length; m++) { ctx.fillStyle = css(lay[m].c); ctx.fillRect(k < 0 ? -len * LK.root - 1 : len * k / n - 0.5, lay[m].from * ppu - 0.5, k < 0 ? len * LK.root + 1.5 : len / n + 1 + (k === n ? len * 0.1 : 0), (lay[m].to - lay[m].from) * ppu + 1); }
+      }
       ctx.restore();
-      trace(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.stroke();
-    });
+      trace(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = edge; ctx.stroke();      // traced again: the strips above each began a path of their own
+      ctx.restore();
+      // broken ground where the slab's top leaves the ground, and loose pieces at the mouth of the gap: small lumps in the slab's own colours, lying on the ground's line
+      var top = low[0].c, mid = low[Math.min(1, low.length - 1)].c, lumps = [[-0.1, 0.05, mid], [0.02, 0.06, top]]; if (sE < len * 0.97) lumps.push([ca + sa * th / len + 0.02, 0.06, dark], [ca + sa * th / len + 0.13, 0.04, mid]);
+      lumps.forEach(function (lu, li) { var lx = tail + d * lenU * lu[0], r = Math.max(2, len * lu[1] * (0.8 + 0.4 * ((pl.id >>> (li * 3)) & 7) / 7)); ctx.fillStyle = css(lu[2]); ctx.beginPath(); ctx.ellipse(wx(lx), gy(lx), r, r * 0.62, 0, Math.PI, 2 * Math.PI); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = edge; ctx.stroke(); });
+    }
+    var j = function (b2) { return (((pl.id >>> b2) & 15) / 15 - 0.5) * 0.09; }, jag = [j(2), j(8), j(14)], cutsWhole = [pl.tear, pl.tear + (0.94 - pl.tear) * 0.5, 0.94].slice(0, pl.steps);
+    if (pl.mate) piece(xt - d * pl.L * LK.mate.back, pl.L * pl.mate, rest * LK.mate.ang * up, [0.7], [j(5), j(11), j(17)]);      // a second slab leans on the back of this one: the pile near where the body touched
+    if (pl.kind === 'half') { piece(xt, pl.L * pl.tear, rest * LK.flat * up, [], jag); piece(xt + d * pl.L * pl.tear, pl.L * (1 - pl.tear), Math.min(1.2, rest * LK.steep) * up, [0.5, 0.78].slice(0, pl.steps), jag); }      // broken in half: the back piece lies nearly flat where it fell, the front piece stands steeper
+    else piece(xt, pl.L, rest * up, cutsWhole, jag);
   }
   // one loose piece: lying where it fell, or, while a hit is played, in the air on its way there
   function drawPiece(p, fly) {

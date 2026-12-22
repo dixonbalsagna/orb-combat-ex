@@ -349,6 +349,31 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     ok(stepF <= stepA, C.name + ': in a frame of the motion the far ground steps between neighbouring columns by more than in the finished picture (' + stepF + ' against ' + stepA + ' rows)');
   }
 }
+// F. A slab holds only what the trench cut through at its place: never thicker than the trench is deep there, its bands are the ground's own from the surface down, and no bedded rock where the trench stayed in the soil.
+// Plates are as big as the body's force was: the first, just past the scoop, is the biggest, no two are alike, and a second slab leans on the first one or two only.
+{
+  const deepSoil = PG.place({ seed: 60607, kind: 'soil', wet: 0.2, cold: 0.1, slope: 0.01, rugged: 0.2 }), frozenSoil = PG.place({ seed: 60607, kind: 'soil', wet: 0.2, cold: 0.9, slope: 0.01, rugged: 0.2 });
+  let n = 0, shallow = 0, own = 0, noRock = 0, soilPlates = 0, firstBig = 0, distinct = 0, mates = 0, throws = 0, bedsOk = 0, rockBands = 0, long = 0, uneven = 0, falls = 0;
+  for (const P of [rockies[3], rockies[6], rockies[0], deepSoil, frozenSoil, sands[0], streets[0]]) for (const tier of [1, 3, 4]) {
+    const S = PG.fresh(P, 0); PG.hitSkid(S, 2600, tier, PG.throwOf(P, tier).len * BH); const pl = PG.skidPlates(S); if (!pl.length) continue; throws++;
+    if (pl.every((p) => p.L <= pl[0].L) && pl[0].mate > 0) firstBig++;
+    if (new Set(pl.map((p) => Math.round(p.L))).size === pl.length) distinct++;
+    if (pl.every((p, i) => !p.mate || i < 2)) mates++;
+    if (pl.length >= 4) { long++; const v = pl.slice(1).map((p) => p.vary); if (Math.max(...v) - Math.min(...v) > 0.1) uneven++; if (pl.every((p, i) => i === 0 || p.force < pl[i - 1].force)) falls++; }
+    for (const p of pl) { n++; const lay = PG.plateLayers(P, p.x, p.th);
+      if (p.th <= p.deep + 1e-9 && p.th > 0 && lay.length && lay[lay.length - 1].to <= p.deep + 1e-9 && lay[0].from === 0) shallow++;
+      if (lay.every((b, i) => i === 0 || b.from === lay[i - 1].to) && lay.every((b) => b.to > b.from && b.c && b.c.length === 3)) own++;
+      const i0 = Math.max(0, Math.min(P.cov.length - 1, Math.round(p.x / R.cell - 0.5)));
+      if (P.soil && !P.street && P.cov[i0] > p.deep + 4) { soilPlates++; if (!lay.some((b) => b.rock)) noRock++; }
+      if (P.kind === 'rock') for (let i = 1; i < lay.length; i++) if (lay[i].rock && lay[i - 1].rock) { rockBands++; const h0 = PG.surface0(P, p.x), cut = lay[i].from; if (PG.bedAt(P, p.x, h0 - cut + 2.5) !== PG.bedAt(P, p.x, h0 - cut - 2.5)) bedsOk++; } }
+  }
+  ok(n > 60 && shallow === n, 'a slab shows a bed that lies deeper than the trench there, or is thicker than the trench is deep (' + shallow + ' of ' + n + ')');
+  ok(own === n, "a slab's bands are not the ground's own, top first with no gaps (" + own + ' of ' + n + ')');
+  ok(soilPlates > 10 && noRock === soilPlates, 'a slab torn from a trench that stayed in the soil shows bedded rock (' + noRock + ' of ' + soilPlates + ')');
+  ok(rockBands > 10 && bedsOk === rockBands, "on rock a slab's bands do not change where the ground's own beds change (" + bedsOk + ' of ' + rockBands + ')');
+  ok(long > 8 && uneven >= 0.75 * long && falls === long, 'the plates of a throw shrink in an even row: each should also differ by its own amount, and the force should fall the whole way (' + uneven + ', ' + falls + ' of ' + long + ')');
+  ok(firstBig === throws && distinct === throws && mates === throws, 'the plates of a throw: the first is not the biggest with a second slab leaning on it, or two are alike, or a slab leans far from the touch (' + firstBig + ', ' + distinct + ', ' + mates + ' of ' + throws + ')');
+}
 // the heap has its own mark and is wider than a crater's rim; a round blow leaves no heap; a later crater over a plate clears it; plates are pieces and change no ground
 {
   const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
@@ -441,6 +466,16 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(html.split('playLast(1);').length === 3 && html.includes("if (anim.tick >= anim.total) { anim = null; U.redraw = 1; } else drawAnim(anim.tick);") && html.includes('if (!anim && U.redraw) { U.redraw = 0; draw(); }'), 'a hit and a throw do not both start the motion, or it does not end on the plain finished picture');
   ok(html.includes('<button id="bAgain">Play it again</button> <button id="bSlow">Slow</button>') && html.includes("replay(1); });") && html.includes('replay(MO.slow); });') && R.motion.slow === 0.25, 'the page lacks Play it again, or Slow at a quarter speed');
   ok(!/setTimeout|setInterval/.test(html), 'the page uses a timer of its own: the motion should follow the frame time only');
+  // F. A torn plate is a slab of the ground itself, coming out of the ground: thick, hinged where its tail is buried, painted from the ground's own layers, with the ground heaved up behind it and a dark wedge only under its front
+  { const K = R.slabLook || { thick: [0, 0], bite: [1, 1], tip: 2, gap: 2, root: 0, mouth: 0, mate: { len: [0, 0] } };
+    ok(K.thick[0] >= 0.2 && K.thick[0] + K.thick[1] <= 0.45 && K.tip >= 0.9 && K.tip <= 1.3 && K.root > 0.05, 'a torn plate is not a thick slab: it should be a quarter to a third as thick as it is long, and tipped far enough for its front to come clear of the ground');
+    ok(K.bite[0] + 2 * K.bite[1] <= 0.6 && K.bite[0] > K.bite[1], 'the torn end of a slab is bitten away to nothing');
+    ok(K.gap > 0.2 && K.gap < 0.6 && K.mouth > 0.1 && K.mouth < 0.6 && html.includes('sE = sa > 0.02 ? th * ca / sa : 1e9;') && html.includes('var E = at(sE, th), B = at(len, th), mx = B[0] - (B[0] - E[0]) * LK.mouth;') && html.includes('ctx.moveTo(E[0], E[1]); ctx.lineTo(B[0], B[1]); ctx.lineTo(mx, gy(tail + (mx - hx) / ppu)); ctx.closePath(); ctx.fill();'), 'the dark under a slab is not a wedge that narrows to nothing where the underside meets the ground, with a mouth that leans back under the torn end');
+    ok(html.includes('ctx.moveTo(-len * LK.root, th); ctx.lineTo(-len * LK.root, 0);') && html.includes('lay[m].from * ppu - 0.5,'), "a slab's top is not the old surface, level with the ground at its tail with its body buried below");
+    ok(html.includes('else piece(xt, pl.L, rest * up, cutsWhole, jag);') && html.includes('ctx.translate(hx, hy); ctx.scale(d, 1); ctx.rotate(-ang);') && html.includes('ctx.lineTo(wx(q), gy(q) + 1);') && html.includes('function gy(x) { return wy(PG.surface0(P, x) + pl.back * PG.RULES.far.tilt); }'), "a slab does not turn about a hinge in the ground, or it is not cut off along the ground's own line");
+    ok(html.includes("if (pl.kind === 'half') { piece(xt, pl.L * pl.tear, rest * LK.flat * up, [], jag);") && html.includes("(pl.kind === 'lean' ? LK.lean : 1)") && K.flat < 0.4 && K.steep > 1 && K.lean > 1, 'a slab broken in half is not a flat back piece and a steeper front piece, or a leaning slab does not stand steeper');
+    ok(html.split('PG.plateLayers(P, ').length === 3 && html.includes('lay = PG.plateLayers(P, tail + d * lenU * (Math.max(0, Math.min(n - 1, k)) + 0.5) / n, pl.th);') && html.includes("var low = PG.plateLayers(P, tail + d * lenU * 0.5, pl.th),"), "a slab is not painted from the ground's own layers at its place, down to its own thickness and no deeper");
+    ok(html.includes('if (pl.mate) piece(xt - d * pl.L * LK.mate.back, pl.L * pl.mate, rest * LK.mate.ang * up,'), 'no second slab leans on the first ones'); }
   ok(html.includes("if (anim.S !== S || anim.cx !== U.cx || anim.zoom !== U.zoom || anim.light !== U.light || U.mode !== 'ground') { anim = null; U.redraw = 1; }") && html.includes('fitView(sp.lo, sp.hi);'), 'the view is not held still on the whole slide while a throw plays');
   ok(html.includes("' The river has run into the hole.'") && html.includes("' The river has run into the trench.'") && html.includes('function riverReach()'), 'the page does not say when a blow lets the river in');
   ok(html.includes('if (!skip || pl.rec !== skip.rec) drawPlate(pl, 1);') && html.includes('if (!skip || p.id < skip.piece0) drawPiece(p, null);') && html.includes('if (!skip) drawOver(false);'), 'the picture after a blow is not drawn without the pieces that are still to land');
