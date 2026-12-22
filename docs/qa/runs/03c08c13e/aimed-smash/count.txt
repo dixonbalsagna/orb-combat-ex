@@ -1,0 +1,14 @@
+charged blows let go: 67; with a building standing within 15 bh ahead: 67; of those, with at least one the game could take: 2
+blows with none, by what ruled out most of their buildings: in-front-of-the-street 59, behind-the-street 6
+every building counted, over all releases: in-front-of-the-street 1396, behind-the-street 765, enemy-above-its-roof 227, not-a-house 62, past-the-angle 4, eligible 4
+enemy above the roof, bh, every building refused for height: n 227, middle 6.6; up to 1 bh 0, 1 to 3 20, 3 to 6 79, over 6 128
+blows with none, the closest height miss of each (bh above that roof): n 42, middle 5.6; up to 1 bh 0, 1 to 3 6, 3 to 6 18, over 6 18
+
+#### the held sends that listed a house (restaged AFTER), replayed from the run's own saved match
+Q far stick=3562 b=406 tier=1.0 force=1078.6 from_me_bh=9.3 from_body_bh=8.4 roof_bh=4.4 body_up_bh=-7.3 got=false uy0.05:short-7.0bh uy0.12:short-5.7bh uy0.18:short-4.6bh uy0.25:short-3.6bh uy0.32:short-2.7bh uy0.40:short-1.7bh uy0.49:short-1.2bh uy0.58:short-0.7bh
+Q far stick=3562 b=408 tier=1.0 force=1078.6 from_me_bh=12.2 from_body_bh=11.3 roof_bh=4.6 body_up_bh=-7.6 got=false uy0.05:short-9.9bh uy0.12:short-8.6bh uy0.18:short-7.5bh uy0.25:short-6.5bh uy0.32:short-5.6bh uy0.40:short-4.6bh uy0.49:short-4.1bh uy0.58:short-3.6bh
+Q far stick=3562 b=404 tier=1.0 force=1078.6 from_me_bh=5.5 from_body_bh=4.6 roof_bh=3.1 body_up_bh=-7.0 got=false uy0.05:short-3.2bh uy0.12:short-1.9bh uy0.18:short-0.8bh uy0.25:short--0.2bh uy0.32:short--0.1bh uy0.40:short--0.1bh uy0.49:short--0.1bh uy0.58:short--0.1bh
+Q far stick=3957 b=94 tier=1.0 force=1085.0 from_me_bh=4.2 from_body_bh=3.2 roof_bh=7.0 body_up_bh=7.5 got=false uy0.05:over-roof-0.4bh uy0.12:over-roof-0.6bh uy0.18:over-roof-0.7bh uy0.25:over-roof-0.9bh uy0.32:over-roof-1.1bh uy0.40:over-roof-1.3bh uy0.49:over-roof-1.5bh uy0.58:over-roof-1.7bh
+Q far stick=5326 b=94 tier=1.0 force=1097.0 from_me_bh=11.4 from_body_bh=10.7 roof_bh=7.0 body_up_bh=6.7 got=true uy0.05:reaches-the-wall uy0.12:reaches-the-wall uy0.18:reaches-the-wall uy0.25:reaches-the-wall uy0.32:reaches-the-wall uy0.40:over-roof-0.1bh uy0.49:over-roof-0.6bh uy0.58:over-roof-1.1bh
+Q far stick=7432 b=404 tier=1.0 force=1114.2 from_me_bh=11.2 from_body_bh=10.7 roof_bh=3.1 body_up_bh=-5.0 got=false uy0.05:short-9.3bh uy0.12:short-8.0bh uy0.18:short-6.8bh uy0.25:short-5.4bh uy0.32:short-4.6bh uy0.40:short-3.8bh uy0.49:short-3.0bh uy0.58:short-2.6bh
+Q far stick=7432 b=444 tier=1.0 force=1114.2 from_me_bh=8.6 from_body_bh=8.1 roof_bh=4.5 body_up_bh=3.6 got=false uy0.05:reaches-the-wall uy0.12:reaches-the-wall uy0.18:reaches-the-wall uy0.25:reaches-the-wall uy0.32:reaches-the-wall uy0.40:over-roof-0.1bh uy0.49:over-roof-0.6bh uy0.58:over-roof-1.1bh

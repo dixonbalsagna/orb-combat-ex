@@ -43,6 +43,11 @@ var _tier: float = 1.0           # the form tier the staged player is set to
 ## The mixed staged run: four ways to aim in one match, the one with the fewest releases next. still: B, left stick at rest; late: B, at rest until the
 ## last flash, then toward the house for 6 ticks; rs: the right stick held toward the house; held: B with the left stick toward it all along.
 const MODES: Array = ["held", "still", "late", "rs"]
+var _elig: bool = false          # --q-elig=1: a staged hold counts only a house the game could take (in the fight's band of depth, a house, roof not below the enemy)
+var _ty: float = 0.0             # the enemy's height, for that
+var _mref = null                  # the pilot and its enemy, for the angle of the house count
+var _tref = null
+var _cap_s: float = 420.0        # --q-cap=N: a staged run's time limit in seconds
 var _mix: bool = false
 var _qseed: int = -1            # --q-seed=N: the match seed, so a before and an after start on the same planet
 var _mode: String = "held"
@@ -73,6 +78,10 @@ func _ready() -> void:
 			_case = a.substr(9)
 		elif a.begins_with("--q-token="):
 			_token = a.substr(10)
+		elif a.begins_with("--q-elig="):
+			_elig = a.substr(9) == "1"
+		elif a.begins_with("--q-cap="):
+			_cap_s = float(a.substr(8))
 		elif a.begins_with("--q-seed="):
 			_qseed = int(a.substr(9))
 		elif a.begins_with("--q-keys="):
@@ -223,6 +232,11 @@ func _count_buildings(events: Array) -> void:
 			_am.sends[str(e.chosen)] = int(_am.sends.get(str(e.chosen), 0)) + 1
 			if str(e.chosen) == "BUILDING SMASH":
 				_am.smash_sends += 1
+				var at: int = str(e.text).find("BUILDING SMASH#")
+				if at >= 0:
+					var h = S.buildings[int(str(e.text).substr(at + 15).split(" ")[0])]
+					var zf: float = float(h.z) - float(S.fighters[int(e.target)].z)
+					print("Q smashhouse seed=%s tick=%d b=%d z_from_body=%.0f camera_side=%s" % [str(_main.host.seed), int(_main.host.ticks), int(h.idx), zf, str(zf > 0.0)])
 			print("Q send tick=%d stick=%d body=%d chosen=%s all=%s" % [int(_main.host.ticks), int(S.tick), int(e.target), str(e.chosen), str(e.text)])
 			_last_release = -999
 		if ty == "cue" and str(e.kind) == "juggle_send":   # a catch in a juggle sends the body again with no launch_plan: its next contact is a new meeting
@@ -459,7 +473,7 @@ func _crash(want: String, tag: String, two: bool = false) -> void:
 		if _aim:
 			over = int(_am.holds) >= AIM_HOLDS or (Time.get_ticks_msec() - t0) / 1000.0 > 1200.0
 			if _staged:
-				over = int(_am.released) >= 24 or (Time.get_ticks_msec() - t0) / 1000.0 > 420.0
+				over = int(_am.released) >= 24 or (Time.get_ticks_msec() - t0) / 1000.0 > _cap_s
 				if _mix:
 					over = int(_thrown.values().min()) >= 22 or (Time.get_ticks_msec() - t0) / 1000.0 > 540.0
 					print("Q thrown %s at %.0f s" % [JSON.stringify(_thrown), (Time.get_ticks_msec() - t0) / 1000.0])
@@ -868,6 +882,10 @@ func _bot_aim(s: int, st: Dictionary, me, T) -> void:
 						near = wt
 						way = 1.0 if dt > 0.0 else -1.0
 			st.way = way
+		if T != null:
+			_ty = T.y
+			_tref = T
+			_mref = me
 		var way2: float = float(st.get("way", 1.0))
 		var behind: bool = dx * way2 > 0.0
 		if st.has("until"):
@@ -904,6 +922,12 @@ func _bot_aim(s: int, st: Dictionary, me, T) -> void:
 				mx = 1.0 if px > 0.0 else -1.0
 			if absf(dy) > 80.0:
 				my = -1.0 if dy > 0.0 else 1.0
+			if _elig and _staged:   # stay low, so the enemies that come are under the roofs
+				var up: float = me.y - WorldTerrain.groundY(S, me.x, me.z)
+				if up > 110.0:
+					my = 1.0
+				elif up > 40.0 and my < 0.0:
+					my = 0.0
 			var late: bool = not _staged and _frame >= int(st.next) + 180   # it can't get behind: hold from where it is
 			if int(_am.holds) < AIM_HOLDS and _frame >= int(st.next) and absf(dx) < 220.0 and absf(dy) < 120.0 and (behind or late) and (not _staged or not _houses(me.x, way2, dx).is_empty()):
 				st.from = now
@@ -982,13 +1006,59 @@ func _release_line(st: Dictionary, now: int, me, way: float, ha: Dictionary, beh
 		up = (o.y - WorldTerrain.groundY(S, o.x, o.z)) / 75.0
 		tst = String(o.state)
 	var ah: Array = _houses(me.x, way, dx)
-	return ("Q stop n=%d mk=%s a0=%.0f dyc=%.2f off=%s\n" % [int(_am.holds), str(st.get("mk", false)), float(st.get("a0", -1.0)), float(st.get("dyc", 99.0)), str(st.get("off", "-"))]) + "Q release ahead=%s marked=%s tgt_up=%.1f tgt_state=%s gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [",".join(ah.map(func(v): return str(v))) if not ah.is_empty() else "-", str(k >= 0 and k == tg), up, tst, absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
+	var cls: String = _house_classes(me.x, way, dx)
+	return ("Q cls n=%d %s\n" % [int(_am.holds), cls]) + ("Q stop n=%d mk=%s a0=%.0f dyc=%.2f off=%s\n" % [int(_am.holds), str(st.get("mk", false)), float(st.get("a0", -1.0)), float(st.get("dyc", 99.0)), str(st.get("off", "-"))]) + "Q release ahead=%s marked=%s tgt_up=%.1f tgt_state=%s gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [",".join(ah.map(func(v): return str(v))) if not ah.is_empty() else "-", str(k >= 0 and k == tg), up, tst, absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
+
+
+## Every standing building within 15 bh ahead and past the enemy, at any depth, by what would rule it out of an aimed smash (positive z is toward the
+## camera). This is what a player could point at, not what the game takes.
+func _house_classes(x: float, way: float, dx: float) -> String:
+	var S = _main.host.S
+	var near: Dictionary = {}
+	for bi in WorldStructures.near(S, x, AIM_WALL):
+		near[bi] = true
+	var n: Dictionary = {}
+	var over: PackedStringArray = PackedStringArray()
+	for b in S.buildings:
+		if not b.alive:
+			continue
+		var d: float = SimWrap.sdx(x, b.x) * way
+		var wall: float = d - float(b.w) * 0.5
+		if not (d > 0.0 and wall <= AIM_WALL and wall > dx * way):
+			continue
+		var k: String = "eligible"
+		if not near.has(int(b.idx)) or b.z > WorldBrunt.BR_Z_FRONT or -b.z > WorldBrunt.BR_Z_BACK:
+			k = "in-front-of-the-street" if b.z > 0.0 else "behind-the-street"
+		elif WorldSettle.noTarget(b.landmark) or not WorldBrunt.isHouse(b):
+			k = "not-a-house"
+		elif _ty > WorldStructures.baseY(S, b) + WorldStructures.curH(b) + 40.0:
+			k = "enemy-above-its-roof"
+			over.append("%.1f" % [(_ty - WorldStructures.baseY(S, b) - WorldStructures.curH(b)) / 75.0])
+		elif _tref != null:
+			var at: PackedFloat64Array = DirLaunch._coneAt(S, _tref, int(b.idx), way, DirLaunch._lineSlope(_mref, _tref), DirSwing.actualFrame(S))
+			if at[0] <= 0.0:
+				k = "behind-the-enemy"
+			elif not DirLaunch._inConeDeg(45.0, at):
+				k = "past-the-angle"
+		n[k] = int(n.get(k, 0)) + 1
+	return (",".join(n.keys().map(func(key): return "%s:%d" % [key, int(n[key])])) if not n.is_empty() else "-") + " over=" + (";".join(over) if not over.is_empty() else "-")
 
 
 ## Staged: every standing house whose near wall is within 15 bh ahead the way the body is, and farther off than the body.
 func _houses(x: float, way: float, dx: float) -> Array:
 	var S = _main.host.S
 	var out: Array = []
+	if _elig:
+		for bi in WorldStructures.near(S, x, AIM_WALL):
+			var h = S.buildings[bi]
+			if not h.alive or WorldSettle.noTarget(h.landmark) or not WorldBrunt.isHouse(h):
+				continue
+			if h.z > WorldBrunt.BR_Z_FRONT or -h.z > WorldBrunt.BR_Z_BACK or _ty > WorldStructures.baseY(S, h) + WorldStructures.curH(h) + 40.0:
+				continue
+			var wl: float = SimWrap.sdx(x, WorldBrunt.nearEdge(h, way, WorldBrunt.faceZ(h))) * way
+			if wl > 0.0 and wl <= AIM_WALL and wl > dx * way:
+				out.append("%d@%.1f" % [int(h.idx), wl / 75.0])
+		return out
 	for b in S.buildings:
 		if not b.alive:
 			continue
@@ -1225,6 +1295,7 @@ func _start_mode(mode: String, easy: bool) -> bool:
 		return false
 	_give_pad_one()
 	var S = _main.host.S
+	print("Q switch aimedSmash=%s meetOn=%s" % [str(DirLaunch.data().get("aimedSmash", {}).get("enabled", "absent")), str(S.meetOn)])
 	print("Q match mode=%s load_ms=%d seed=%s hordeOn=%s bodies=%d p1_ai=%s p2_ai=%s p2_out=%s" % [mode, Time.get_ticks_msec() - t_press, str(_main.host.seed), str(S.hordeOn), S.fighters.size(), str(S.fighters[0].ai != null), str(S.fighters[1].ai != null), str(S.fighters[1].out)])
 	return true
 
