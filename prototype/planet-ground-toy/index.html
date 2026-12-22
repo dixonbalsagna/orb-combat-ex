@@ -10,10 +10,12 @@
   #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
   #top h1 { font-size: 20px; margin: 0; }
   #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
-  #app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
-  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; cursor: crosshair; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 6px 16px 20px; align-items: start; }
+  canvas { display: block; width: min(100%, calc((100vh - 210px) * 1.7778)); min-width: min(100%, 560px); margin: 0 auto; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; cursor: crosshair; }
   #say { font-size: 16px; color: #e6e8ec; margin: 8px 2px 0; min-height: 46px; }
-  #side { display: grid; gap: 12px; }
+  #under { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 2px 0; font-size: 15px; }
+  #under .hint { margin: 0; flex: 1 1 320px; }
+  #side { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
   fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
   legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
@@ -32,7 +34,6 @@
   summary { cursor: pointer; font-size: 15px; }
   #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
   #rules li { margin: 0 0 6px; }
-  @media (max-width: 1100px) { #app { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -45,15 +46,10 @@
 <div id="app">
   <div>
     <canvas id="c" width="1120" height="630" tabindex="-1" aria-label="A planet you can turn and pick a spot on, and then that spot's ground seen from the side, which breaks where you hit it."></canvas>
+    <div id="under"><span>The same spot in another age:</span> <span class="row" id="ages"></span> <span class="hint">The same planet colder or warmer, the same spot, the same blows. The rock underneath is the same; what lies on it is not.</span></div>
     <p id="say" aria-live="polite"></p>
   </div>
   <div id="side">
-    <fieldset>
-      <legend>The planet</legend>
-      <div class="row"><label for="iSeed">Seed</label> <input type="number" id="iSeed" min="1" max="999999" step="1" value="11" style="width:110px"> <button id="bRoll">Roll a planet</button></div>
-      <div id="picks"></div>
-      <p class="hint">Drag the globe to turn it. Click a spot, then drop to it.</p>
-    </fieldset>
     <fieldset>
       <legend>Where you are</legend>
       <p class="hint" id="where" style="margin-top:0"></p>
@@ -68,11 +64,6 @@
       <div class="row"><button id="bMend">Mend this spot</button></div>
     </fieldset>
     <fieldset>
-      <legend>The same spot in another age</legend>
-      <div class="row" id="ages"></div>
-      <p class="hint">Makes the same planet colder or warmer and puts you back on the same spot with the same blows. The rock underneath is the same; what lies on it is not.</p>
-    </fieldset>
-    <fieldset>
       <legend>The crater's shape</legend>
       <div class="row" id="shapes"></div>
       <p class="hint">The same amount of rock goes either way. Switching makes this spot's craters again from their records.</p>
@@ -81,6 +72,12 @@
       <legend>Detail</legend>
       <label class="ck"><input type="checkbox" id="kLight"> Lighter ground: draw half the loose pieces, no cracks and no far wall (the ground itself is the same)</label>
     </fieldset>
+    <details>
+      <summary>The planet: its seed and settings</summary>
+      <div class="row" style="margin-top:8px"><label for="iSeed">Seed</label> <input type="number" id="iSeed" min="1" max="999999" step="1" value="11" style="width:110px"> <button id="bRoll">Roll a planet</button></div>
+      <div id="picks"></div>
+      <p class="hint">A new planet starts above it: drag the globe to turn it, click a spot, then drop to it.</p>
+    </details>
     <details>
       <summary>The rules this toy uses</summary>
       <ul id="rules"></ul>
@@ -803,21 +800,24 @@ var PG = (function () {
               hardShare: 0.8, hills: [90, 30, 9], slabs: 1, size: { R: 1, D: 1 }, rim: [0.3, 0.4, 0.55, 0.8], rimTone: '#6f6860' },      // rim heights in fighter heights, tiers 1 to 4 (Game Design)
       // sand: loose sand over the same kind of bedded rock. A crater in it is wider and shallower than in rock by the ground toy's own shares (sand against rock), it has no slabs,
       // and sand cannot stand steeper than its angle of repose: where a cut leaves it steeper, it slumps. Deep enough, a blow reaches the rock underneath.
-      sand: { name: 'sand', steep: 0.6, cover: [280, 640], repose: 0.6, size: { R: 1.44, D: 0.875 },
+      sand: { name: 'sand', steep: 2.2, cover: [280, 640], repose: 0.6, size: { R: 1, D: 1 },
+              sizes: [[3.5, 1.1], [4.9, 1.5], [6.8, 2.1], [9.5, 2.9]], pit: 0.55, rest: [0.7, 140],      // Game Design's holes. The blow digs a steep pit 0.55 as wide; its walls slide at once to rest, between 0.7 and 1 of the steepest sand can stand, so the hole ends about as wide as sized and its walls are uneven
+
               coverTones: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']], coverBand: 46,
               strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], bedLine: '#3b3632', soil: '#dcc38f', soilDeep: 0,
               bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }], hardShare: 0.8, hills: [70, 20, 3], slabs: 0 },
       // ice: a sheet of ice in flat beds, every bed hard, cut into plates much longer than they are thick. It cracks further out than rock and throws pale slabs.
       // On land the sheet lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole.
-      ice: { name: 'ice', steep: 1.5, size: { R: 1.11, D: 0.75 }, sheet: { land: [300, 620], shelf: [170, 300], sea: [55, 120] }, iceBed: [26, 46], plate: 2.4, reach: 3.2, seaDeep: 520,
+      ice: { name: 'ice', steep: 1.5, size: { R: 1, D: 1 }, sizes: [[3.5, 0.9], [4.9, 1.3], [6.8, 1.8], [9.5, 2.6]], sheet: { land: [300, 620], shelf: [170, 300], sea: [55, 120] }, iceBed: [26, 46], plate: 2.4, reach: 3.2, seaDeep: 520,
              strata: [['#cfe3ee', '#a9c9dc', '#86aec8'], ['#bcd6e6', '#98bcd2', '#76a2be'], ['#a9c9dc', '#86aec8', '#6694b4']], bedLine: '#6694b4', soil: '#eef4f8', soilDeep: 4,
              rockStrata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], rockLine: '#3b3632', water: ['#2a557c', '#1f3d5c'],
              bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }], hardShare: 0.8, hills: [6, 3, 1], slabs: 1 },
       // soil: ordinary ground, a skin and loose soil over bedded rock (Research's rule and numbers). The rock below is the same rule as bare rock: it sees what is left of the cut once it is through the soil.
       // Thawed, the soil's hole is wider than the blow and comes down in steps, each keeping its turf. Frozen, it breaks in whole plates: a plate stands, tips or goes clean down to the rock.
       // A deep hole in a wet place holds water, up to the water table or the lowest point of its own lip, whichever is lower.
-      soil: { name: 'soil', steep: 1.15, size: { R: 1, D: 1 }, cover: [78, 162], coverLen: 900, skin: 9, coldFrom: 0.5,
-              widen: 1.32, deepen: 1.25, scarp: 0.375, scarpMost: 112, lean: 2.75, fan: 0.466, stepMost: 60, flat: 75,
+      soil: { name: 'soil', steep: 1.15, size: { R: 1, D: 1 }, sizes: [[3.5, 1.2], [4.9, 1.7], [6.8, 2.3], [9.5, 3.2]], sizesFrozen: [[4.0, 1.7], [5.6, 2.4], [7.8, 3.2], [11, 4.5]],      // frozen: Game Design gives tiers 1 and 4; 2 and 3 are in proportion
+              cover: [78, 162], coverLen: 900, skin: 9, coldFrom: 0.5,
+              widen: 1.32, deepen: 1.25, scarp: 0.375, scarpMost: 112, lean: 2.75, bite: 0.09, fan: 0.466, stepMost: 60, flat: 75,
               plate: 150, plateJitter: 0.75, goes: 0.42, tip: 0.55, crackReach: 1.75, crackDepth: 26, snow: 12, snowOff: 1.12,
               table: 128, lip: 22, wetFrom: 0.35,
               warm: { turf: '#5c7a3e', turfLow: '#546c3a', soil: '#7a583a', subsoil: '#98744e', cut: '#644830' },
@@ -931,15 +931,15 @@ var PG = (function () {
   // then fallen soil at about 25 degrees easing to the floor. An edge over 60 units breaks in two, with a strip of slipped turf between. The deepest of the blows' edges wins;
   // the floor is still the sum of the cuts. Returns { down, turfed }
   function thawOf(S, x, T, c2) {
-    var K = S.P.K, L = S.sorted, i, b, own = 0, turfed = false;
+    var K = S.P.K, L = S.sorted, i, b, own = 0, turfed = false, edge = 0;
     for (i = 0; i < L.length; i++) {
       b = L[i]; if (!b.D) continue; var Rw = b.R * K.widen, q = away(x, b) / Rw; if (q >= 1) continue;
-      var D = (b.D0 || b.D) * K.deepen, Sc = Math.min(D * K.scarp, K.scarpMost, T * 0.92), xin = (0.97 - q) * Rw; if (xin <= 0) continue;
+      var D = (b.D0 || b.D) * K.deepen, Sc = Math.min(D * K.scarp, K.scarpMost, T * 0.92), xin = (0.97 - K.bite * Math.max(0, 2 * noise1((x * 0.8 + YO * 1.3) / (b.R * 0.16 + 20), S.P.seed + 425) - 1) - q) * Rw; if (xin <= 0) continue;
       var flat = Sc > K.stepMost ? K.flat : 0, S1 = flat ? Sc / 2 : Sc, y = xin - flat, run = Math.max(0, y - Sc / K.lean), G = Math.max(1, D - Sc);
       var d = Math.min(S1, xin * K.lean) + (y > 0 ? (flat ? Math.min(Sc - S1, y * K.lean) : 0) + G * (1 - Math.exp(-run * K.fan / G)) : 0);
-      if (d > own) { own = d; turfed = flat > 0 && y <= 0 && d >= S1 * 0.98; }
+      if (d > own) { own = d; turfed = flat > 0 && y <= 0 && d >= S1 * 0.98; edge = Sc; }
     }
-    return { down: own > 0 ? Math.max(own, c2) : 0, turfed: turfed && own >= c2 };
+    return { down: own > 0 ? Math.max(own, c2) : 0, turfed: turfed && own >= c2, edge: edge };
   }
   // the top of the soil at x, or -1 where the soil has gone and the rock decides
   function soilAt(S, x, H, T) {
@@ -991,10 +991,11 @@ var PG = (function () {
     if (!S.stale) return; var P = S.P, i, c = RULES.cell, n = S.h.length, rep = P.K.repose;
     for (i = 0; i < n; i++) S.h[i] = groundAt(S, (i + 0.5) * c);
     if (rep) {      // loose cover cannot stand steeper than its angle of repose next to a cut: it slumps down to the slope that a cut can hold. Only ever downward, and never below the rock.
-      var e = new Float64Array(n), step = rep * c;
+      var e = new Float64Array(n), st = new Float64Array(n), RT = P.K.rest || [1, 140];
+      for (i = 0; i < n; i++) st[i] = rep * c * (RT[0] + (1 - RT[0]) * noise1((i + 0.5) * c / RT[1], P.seed + 61));
       for (i = 0; i < n; i++) e[i] = S.h[i] < P.h0[i] - 1e-9 ? S.h[i] : Infinity;
-      for (i = 1; i < n; i++) if (e[i - 1] + step < e[i]) e[i] = e[i - 1] + step;
-      for (i = n - 2; i >= 0; i--) if (e[i + 1] + step < e[i]) e[i] = e[i + 1] + step;
+      for (i = 1; i < n; i++) if (e[i - 1] + st[i] < e[i]) e[i] = e[i - 1] + st[i];
+      for (i = n - 2; i >= 0; i--) if (e[i + 1] + st[i + 1] < e[i]) e[i] = e[i + 1] + st[i + 1];
       for (i = 0; i < n; i++) { var rockTop = P.h0[i] - P.cov[i]; if (e[i] < S.h[i] && S.h[i] > rockTop) S.h[i] = Math.max(e[i], rockTop); }
     }
     S.pond = null; S.flood = null; S.lv = null;
@@ -1047,8 +1048,12 @@ var PG = (function () {
   function rimAt(S, x) { settle(S); var c = RULES.cell, n = S.h.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return S.rim[0]; if (i >= n - 1) return S.rim[n - 1]; return Math.abs(S.top[i] - S.top[i + 1]) > 8 ? S.rim[f < 0.5 ? i : i + 1] : S.rim[i] * (1 - f) + S.rim[i + 1] * f; }
   // the ground a fighter stands on: the dug ground and any rim lying on it
   function surface(S, x) { settle(S); var c = RULES.cell, n = S.h.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return S.top[0]; if (i >= n - 1) return S.top[n - 1]; return S.top[i] * (1 - f) + S.top[i + 1] * f; }
-  function radius(P, bi, shape) { return RULES.blows[bi].R * RULES.bh * (RULES.blows[bi].D ? RULES.shapes[shape || 0].R * P.K.size.R : 1); }
-  function depth(P, bi, shape) { return RULES.blows[bi].D * RULES.bh * RULES.shapes[shape || 0].D * P.K.size.D; }
+  // a kind with its own sizes (Game Design's holes): the size of the hole wanted, and from it the blow that digs it. Thawed soil's hole is wider and deeper than its blow; sand's pit is narrower than its hole
+  function holeOf(P, bi) { var K = P.K, t = P.frozen && K.sizesFrozen ? K.sizesFrozen : K.sizes; return t && bi > 0 ? t[bi - 1] : null; }
+  function radius(P, bi, shape) { var s = holeOf(P, bi), K = P.K; if (s) return s[0] * RULES.bh * (K.pit || 1) / (P.soil && !P.plates ? K.widen * 0.97 : 1); return RULES.blows[bi].R * RULES.bh * (RULES.blows[bi].D ? RULES.shapes[shape || 0].R * K.size.R : 1); }
+  function depth(P, bi, shape) { var s = holeOf(P, bi), K = P.K; if (s) return s[1] * RULES.bh / (P.soil && !P.plates ? K.deepen : 1); return RULES.blows[bi].D * RULES.bh * RULES.shapes[shape || 0].D * K.size.D; }
+  function holeRadius(P, bi, shape) { var s = holeOf(P, bi); return s ? s[0] * RULES.bh : radius(P, bi, shape); }
+  function holeDepth(P, bi, shape) { var s = holeOf(P, bi); return s ? s[1] * RULES.bh : depth(P, bi, shape); }
 
   // One blow of kind bi (an index into RULES.blows) at x. It only ever takes ground away, and an old crater is the base for a new one, because the cuts add up.
   function hit(S, x, bi) {
@@ -1190,7 +1195,23 @@ var PG = (function () {
     var P = S.P, K = P.K, T = tonesOf(K), c = RULES.cell, FR = RULES.far, L = S.sorted, i, j, px, py, o, ymax = FR.land, wide = P.soil && !P.plates;
     for (i = 0; i < L.length; i++) if (L[i].D && L[i].x + 2 * L[i].R > cx - W / 2 / ppu && L[i].x - 2 * L[i].R < cx + W / 2 / ppu) ymax = Math.max(ymax, L[i].R * (wide ? K.widen : 1) * RULES.rimShape.to + FR.land * 0.5);
     ymax = Math.min(ymax, FR.most);
-    var dy = Math.max(c, 1 / (FR.tilt * ppu)), rows = Math.ceil(ymax / dy), hs = new Float64Array(rows + 1), cs = new Float64Array(rows + 1), rs = new Float64Array(rows + 1), ws = new Float64Array(rows + 1), last = -1, h0c = 0, rockTop = 0, f = 0, RS = RULES.rimShape, col;
+    var dy = Math.max(c, 1 / (FR.tilt * ppu)), rows = Math.ceil(ymax / dy), hs = new Float64Array(rows + 1), cs = new Float64Array(rows + 1), rs = new Float64Array(rows + 1), ws = new Float64Array(rows + 1), es = new Float64Array(rows + 1), last = -1, h0c = 0, rockTop = 0, f = 0, RS = RULES.rimShape, col;
+    var grid = null, gA = 0, gN = 0;
+    if (K.repose) {      // loose cover slides to rest behind the cut as it does on it: the same limit, worked along each row and then from row to row
+      for (i = 0; i < L.length; i++) if (L[i].D) ymax = Math.max(ymax, L[i].R / (K.pit || 1) * 1.25 + FR.land * 0.5);
+      ymax = Math.min(ymax, FR.most); rows = Math.ceil(ymax / dy); hs = new Float64Array(rows + 1); cs = new Float64Array(rows + 1); rs = new Float64Array(rows + 1); ws = new Float64Array(rows + 1); es = new Float64Array(rows + 1);
+      gA = Math.max(0, Math.floor((cx - W / 2 / ppu) / c) - 90); var gB = Math.min(S.h.length - 1, Math.floor((cx + W / 2 / ppu) / c) + 90), RT = K.rest || [1, 140], k, g, q, o2, rnd, stY = K.repose * dy * (RT[0] + 1) / 2; gN = gB - gA + 1;
+      grid = new Float64Array((rows + 1) * gN); var E = new Float64Array((rows + 1) * gN), sxs = new Float64Array(gN);
+      for (k = 0; k < gN; k++) { sxs[k] = K.repose * c * (RT[0] + (1 - RT[0]) * noise1((gA + k + 0.5) * c / RT[1], P.seed + 61)); grid[k] = S.h[gA + k]; E[k] = S.h[gA + k] < P.h0[gA + k] - 1e-9 ? S.h[gA + k] : Infinity; }
+      for (j = 1; j <= rows; j++) { YO = j * dy; for (k = 0; k < gN; k++) { g = groundAt(S, (gA + k + 0.5) * c); grid[j * gN + k] = g; E[j * gN + k] = g < P.h0[gA + k] - 1e-9 ? g : Infinity; } }
+      YO = 0;
+      for (rnd = 0; rnd < 2; rnd++) {
+        for (j = 0; j <= rows; j++) { o2 = j * gN; for (k = 1; k < gN; k++) if (E[o2 + k - 1] + sxs[k] < E[o2 + k]) E[o2 + k] = E[o2 + k - 1] + sxs[k]; for (k = gN - 2; k >= 0; k--) if (E[o2 + k + 1] + sxs[k + 1] < E[o2 + k]) E[o2 + k] = E[o2 + k + 1] + sxs[k + 1]; }
+        for (k = 0; k < gN; k++) { for (j = 1; j <= rows; j++) if (E[(j - 1) * gN + k] + stY < E[j * gN + k]) E[j * gN + k] = E[(j - 1) * gN + k] + stY; for (j = rows - 1; j >= 0; j--) if (E[(j + 1) * gN + k] + stY < E[j * gN + k]) E[j * gN + k] = E[(j + 1) * gN + k] + stY; }
+      }
+      for (j = 1; j <= rows; j++) for (k = 0; k < gN; k++) { q = j * gN + k; g = P.h0[gA + k] - P.cov[gA + k]; if (E[q] < grid[q] && grid[q] > g) grid[q] = Math.max(E[q], g); }
+    }
+    var ROCKTOP = [168, 160, 148], ROCKFACE = [112, 105, 97], SOILFACE = [[84, 60, 39], [112, 84, 55]], eLast = 0;
     var skyTint = SKY[2], sx = 0, LIP = K.sheet ? [244, 249, 252] : P.soil && !P.street ? (P.frozen ? [232, 236, 240] : [150, 118, 82]) : [190, 182, 168];
     function rimHere(x, cc) {      // the same rim as in the cut, at a point behind it
       var v = 0, a, b, u, own, w, Rw;
@@ -1208,8 +1229,10 @@ var PG = (function () {
       }
       var zz = z - f, a = 1, b = P.top0.length - 2, m; if (zz >= P.top0[1]) a = 1; else while (a < b) { m = (a + b + 1) >> 1; if (P.top0[m] > zz) a = m; else b = m - 1; }
       var bed = P.beds[a]; if (bed.water) return T.water[1];
-      if (!lit && bed.hard && (P.top0[a] - zz) * ppu < 1.3) return bed.rock && T.rockLine ? T.rockLine : T.line;
-      return (bed.mark && T.mark ? T.mark : bed.rock && T.rock ? T.rock[bed.tone] : T.s[bed.tone])[lit ? 0 : bed.hard ? 1 : 2];
+      if (bed.mark && T.mark) return T.mark[lit ? 0 : 1];
+      if (bed.rock) return lit ? ROCKTOP : ROCKFACE;      // behind the cut, rock is two tones: a lit top and a face. The marker bed keeps its colour, so it can still be followed
+      if (!lit && bed.hard && (P.top0[a] - zz) * ppu < 1.3) return T.line;
+      return T.s[bed.tone][lit ? 0 : bed.hard ? 1 : 2];
     }
     function topTone(j, hy) {      // what a floor or the open land wears, seen from just above
       if (rs[j] > 2) return T.rim[P.frozen ? 1 : 0][0];
@@ -1222,23 +1245,27 @@ var PG = (function () {
       col = Math.min(S.h.length - 1, Math.floor(x / c));
       if (col !== last) {      // the sums are made once for each column of ground, not for each dot of the picture
         last = col; sx = (col + 0.5) * c; h0c = P.h0[col]; rockTop = h0c - P.cov[col]; f = fold(P, sx);
-        for (j = 1; j <= rows; j++) { YO = j * dy; cs[j] = wide ? cutWide(S, sx) : cutAt(S, sx); hs[j] = groundAt(S, sx); rs[j] = K.rim && cs[j] < 400 ? rimHere(sx, cs[j]) : 0; ws[j] = -1e9;
+        for (j = 1; j <= rows; j++) { YO = j * dy; cs[j] = wide ? cutWide(S, sx) : cutAt(S, sx); hs[j] = grid && col >= gA && col < gA + gN ? grid[j * gN + col - gA] : groundAt(S, sx); rs[j] = K.rim && cs[j] < 400 ? rimHere(sx, cs[j]) : 0; ws[j] = -1e9; es[j] = wide && cs[j] > 0 ? thawOf(S, sx, P.cov[col], cs[j]).edge : 0;
           if (S.lv) for (i = 0; i < L.length; i++) if (S.lv[i] > ws[j] && away(sx, L[i]) < L[i].R * (wide ? K.widen * 1.1 : 1)) ws[j] = S.lv[i];      // each hole's own water level, as far back as the hole goes
           if (P.riv && col >= P.riv.i0 && col <= P.riv.i1 && P.riv.L > ws[j]) ws[j] = P.riv.L; }
         YO = 0;
       }
       var topz = face(S, x), lvl = -1e9; if (S.wet && S.wet[col]) lvl = P.L; if (S.pond && S.pond[col] > lvl) lvl = S.pond[col]; if (lvl > topz) topz = lvl;
-      var lim = Math.min(H, Math.ceil(H / 2 - (topz - zc) * ppu - 0.5)), prev = S.top[col], prev2 = prev;
+      var lim = Math.min(H, Math.ceil(H / 2 - (topz - zc) * ppu - 0.5)), prev = S.top[col], prev2 = prev; eLast = 0;
       for (j = 1; j <= rows && lim > 0; j++) {
         var y = j * dy, hy = hs[j] + rs[j], wet = false;
         if (P.sea && hs[j] < P.zb - 1) { hy = P.L; wet = true; } else if (ws[j] > hy) { hy = ws[j]; wet = true; }      // water lies level
         var sy = Math.floor(H / 2 - (hy + y * FR.tilt - zc) * ppu);
         if (sy < lim) {
           var wall = !wet && (hy - prev > FR.wall * dy || (hy - prev > FR.wall * dy * 0.3 && hy - prev2 > FR.wall * dy * 1.7)), tn = FR.tint[y > ymax * 0.66 ? 2 : y > ymax * 0.33 ? 1 : 0], tt = wall ? null : wet ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(j, hy), q, sl = wall || wet ? 0 : (hy - prev) / dy, dk = sl > FR.shade[1] ? 0.26 : sl > FR.shade[0] ? 0.13 : sl < -FR.shade[0] ? -0.1 : 0;      // a floor that climbs away from you is in its own shade, in two flat steps
+          var soft = wide && !wet && hs[j] > rockTop + 0.5, fresh2 = cs[j] < 0.5 && hy > h0c - 0.5; if (es[j] > 0) eLast = es[j];
+          // thawed soil is told apart by height, not by steepness: turf on top, the torn edge under it as tall as the rule says, fallen soil below
+          if (soft && wall) { wall = false; tt = topTone(j, hy); }
           var rubble = wall && !P.soil && !T.cover && lim - sy > 6 && hash3(P.seed + 91, Math.floor(sx / 22), j) % 5 < 2 ? 2 + hash3(P.seed + 93, Math.floor(sx / 22), j) % 3 : 0;
           for (py = Math.max(0, sy); py < lim; py++) {
             var zt = wall ? zc - (py + 0.5 - H / 2) / ppu - y * FR.tilt : 0, rub = wall && rubble && lim - py <= rubble;
-            q = wall ? (rub ? (lim - py === rubble ? OUTLINE : LIP) : py === lim - 1 && lim - sy > 3 ? OUTLINE : zt > hs[j] ? T.rim[P.frozen ? 1 : 0][0] : wallTone(zt, false)) : tt;
+            if (soft && !rs[j]) { var dz = h0c - (zc - (py + 0.5 - H / 2) / ppu - y * FR.tilt); q = dz < Math.max(4, 2 / ppu) && fresh2 ? T.warm.turf : dz < eLast ? SOILFACE[dz < (h0c - rockTop) * 0.45 ? 0 : 1] : fresh2 ? SOILFACE[1] : tt; }
+            else q = wall ? (rub ? (lim - py === rubble ? OUTLINE : LIP) : py === lim - 1 && lim - sy > 3 ? OUTLINE : zt > hs[j] ? T.rim[P.frozen ? 1 : 0][0] : wallTone(zt, false)) : tt;
             var m = rub ? 0.12 : wall ? 0.1 : dk - 0.14;      // a wall face is a little darker than a floor; a lip catches the light
             o = (py * W + px) * 4; buf[o] = (q[0] * (1 - m)) * (1 - tn) + skyTint[0] * tn; buf[o + 1] = (q[1] * (1 - m)) * (1 - tn) + skyTint[1] * tn; buf[o + 2] = (q[2] * (1 - m)) * (1 - tn) + skyTint[2] * tn; buf[o + 3] = 255;
           }
@@ -1249,7 +1276,7 @@ var PG = (function () {
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1261,7 +1288,7 @@ var PG = (function () {
   var PICKS = ['temp', 'ice', 'mshare', 'rain'];
   var ZOOMS = [0.12, 0.28, 0.5, 1, 2];
   var U = { seed: 11, picks: {}, P: null, big: null, yaw: 0.5, pitch: 0.35, at: -1, mode: 'globe', spots: {}, blow: 2, shape: 0, zoom: 2, cx: 0, zc: 0, mx: W / 2, light: false, dirty: 1, redraw: 1 };
-  var S = null, here = null, said = '', drag = null, drawn = '';
+  var S = null, here = null, said = '', drag = null, drawn = '', opening = true;
   function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
 
   // ----- what the planet says about a spot, as the ground toy needs it
@@ -1309,6 +1336,8 @@ var PG = (function () {
   }
 
   // ----- drawing the ground from the side
+  // the ground line sits a little below the middle of the picture, so the far wall and the land behind have room above it
+  function zcFor(x) { return PG.surface(S, x) + 0.14 * H / ZOOMS[U.zoom]; }
   function wx(x) { return (x - U.cx) * ZOOMS[U.zoom] + W / 2; }
   function wy(z) { return H / 2 - (z - U.zc) * ZOOMS[U.zoom]; }
   function drawGround() {
@@ -1342,7 +1371,7 @@ var PG = (function () {
     });
     // a fighter for size, and where the next blow would land
     var fx = U.cx + (U.mx - W / 2) / ppu; if (fx > 20 && fx < P.W - 20) {
-      var fy = wy(PG.surface(S, fx)), fh = PG.RULES.bh * ppu, R = PG.radius(P, U.blow, U.shape) * ppu;
+      var fy = wy(PG.surface(S, fx)), fh = PG.RULES.bh * ppu, R = PG.holeRadius(P, U.blow, U.shape) * ppu;
       ctx.fillStyle = '#2d8f96'; ctx.fillRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.beginPath(); ctx.arc(U.mx, fy - fh * 0.88, fh * 0.12, 0, 6.2832); ctx.fill();
       if (drag && U.mode === 'ground' && Math.abs(U.mx - drag.p[0]) > 36) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(drag.p[0], fy - fh * 1.6); ctx.lineTo(U.mx, fy - fh * 1.6); ctx.lineTo(U.mx - (U.mx > drag.p[0] ? 12 : -12), fy - fh * 1.6 - 7); ctx.stroke(); }
       ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(U.mx - R, fy - fh * 1.25); ctx.lineTo(U.mx - R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25); ctx.stroke();
@@ -1366,7 +1395,7 @@ var PG = (function () {
     var g = groundOf(U.P, U.at); if (!g.ok) return;
     var key = spotKey(); if (!U.spots[key]) U.spots[key] = { cell: U.at, def: g.def, log: [] };
     here = g; S = PG.build(PG.place(g.def), U.spots[key].log, U.shape);      // the ground is made again from the place and the list of blows: nothing else is kept
-    U.mode = 'ground'; U.cx = S.P.W / 2; U.zc = PG.surface(S, U.cx) - 40; U.redraw = 1; showWhere();
+    U.mode = 'ground'; U.cx = S.P.W / 2; U.zc = zcFor(U.cx); U.redraw = 1; showWhere();
     say('You are on the ground. Point and click to hit it. Every blow is kept for this spot.');
   }
   function up() { U.mode = 'globe'; U.redraw = 1; showWhere(); say('Back above the planet. The dark marks are the spots you have hit: drop to one again and the damage is as you left it.'); }
@@ -1380,7 +1409,7 @@ var PG = (function () {
   function strike(px) {
     var x = U.cx + (px - W / 2) / ZOOMS[U.zoom]; if (x < 30 || x > S.P.W - 30) return;
     var b = PG.RULES.blows[U.blow], h0 = PG.hash(S); PG.hit(S, x, U.blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
-    say(!b.D ? (S.P.street ? 'A stomp: it cracks the road between its plates, and never makes a hole.' : 'A stomp: it opens cracks in hard rock near it, and never makes a hole.' + (S.P.K.cover ? ' On ' + S.P.K.name + ' it leaves nothing.' : '')) : b.name + ', full power, straight down: sized to be ' + (2 * PG.radius(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' fighters wide and ' + (PG.depth(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' deep in ' + S.P.K.name + '.' + (PG.hash(S) === h0 ? ' The rock here held: nothing broke off.' : ''));
+    say(!b.D ? (S.P.street ? 'A stomp: it cracks the road between its plates, and never makes a hole.' : 'A stomp: it opens cracks in hard rock near it, and never makes a hole.' + (S.P.K.cover ? ' On ' + S.P.K.name + ' it leaves nothing.' : '')) : b.name + ', full power, straight down: sized to be ' + (2 * PG.holeRadius(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' fighters wide and ' + (PG.holeDepth(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' deep in ' + S.P.K.name + '.' + (PG.hash(S) === h0 ? ' The rock here held: nothing broke off.' : ''));
   }
   // the same spot in another age: the same seed with the planet's own temperature and polar ice settings at one end or the other
   var carry = null, SELS = {}, AGES = [{ name: 'Ice age', temp: 0, ice: 4 }, { name: 'As rolled' }, { name: 'Warm age', temp: 4, ice: 0 }];
@@ -1400,7 +1429,7 @@ var PG = (function () {
     if (!was.log) { say(A.name + '. Your spot is now ' + (g.ok ? g.name + '.' : 'open water.')); return; }
     if (!g.ok) { carry = was; say(A.name + ': in this age that spot is open water, so there is no ground to stand on. Pick another age.'); return; }
     carry = null;
-    U.spots[spotKey()] = { cell: U.at, def: g.def, log: was.log }; drop(); U.cx = was.cx; U.zoom = was.zoom; U.zc = PG.surface(S, U.cx) - 40; U.redraw = 1;
+    U.spots[spotKey()] = { cell: U.at, def: g.def, log: was.log }; drop(); U.cx = was.cx; U.zoom = was.zoom; U.zc = zcFor(U.cx); U.redraw = 1;
     say(A.name + ': the same spot and the same ' + was.log.length + (was.log.length === 1 ? ' blow' : ' blows') + '. Here it is ' + S.P.K.name + (S.P.soil && !S.P.street ? (S.P.frozen ? ', frozen hard' : ', thawed') : '') + '. The beds of rock underneath are the same ones.');
   }
   // straight to a kind of ground: the next spot of it on this planet, turned to face you
@@ -1466,7 +1495,7 @@ var PG = (function () {
     else if (k === 'd') { U.cx = Math.min(S.P.W, U.cx + 120 / ZOOMS[U.zoom]); U.redraw = 1; }
     else if (k === 'z') { U.zoom = Math.min(ZOOMS.length - 1, U.zoom + 1); U.redraw = 1; }
     else if (k === 'x') { U.zoom = Math.max(0, U.zoom - 1); U.redraw = 1; }
-    if (U.redraw && (k === 'a' || k === 'd')) U.zc = PG.surface(S, U.cx) - 40;
+    if (U.redraw && (k === 'a' || k === 'd' || k === 'z' || k === 'x')) U.zc = zcFor(U.cx);
   });
 
   var G = PG.RULES;
@@ -1478,7 +1507,8 @@ var PG = (function () {
     'A river crosses some spots, in a shallow valley (Research\'s sizes). The planet marks very few rivers of its own, so this toy puts one on marshes and on some wet, low ground. Its water stands at its own level. A hole beside it stays dry while ground or a rim stands between them, above the river\'s level. Cut through, and the river runs in and fills the hole to its own level. Frozen, the river is ice and stays where it is. A river leaving its bed for a new course is not built: that needs the view from above.',
     'The same spot in another age: the same seed, with the planet\'s temperature and polar ice at one end or the other. The spot keeps its beds of rock and its blows. What lies on the rock changes, and so does the break.',
     'Ice is a sheet in flat beds, every bed hard, cut into plates much longer than they are thick. It cracks further out than rock. On land it lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole.',
-    'Sand is loose sand lying over bedded rock. A crater in it is wider and shallower than in rock, by the ground toy\'s shares. Sand next to a cut cannot stand steeper than about ' + Math.round(Math.atan(G.kinds.sand.repose) * 57.3) + ' degrees: where a cut would leave it steeper, it slumps, so blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, and that breaks as rock does.',
+    'Soil, sand and ice have Game Design\'s own hole sizes, tiers 1 to 4, radius by depth in fighter heights: soil ' + G.kinds.soil.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '; sand ' + G.kinds.sand.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '; ice ' + G.kinds.ice.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '. The shape switch changes rock and streets only.',
+    'Sand is loose sand lying over bedded rock. A blow digs a steep pit and its walls slide at once to rest, so the hole is a soft cone with no edge, and its walls are uneven because the slope sand can hold varies along the ground. Sand next to a cut cannot stand steeper than about ' + Math.round(Math.atan(G.kinds.sand.repose) * 57.3) + ' degrees: where a cut would leave it steeper, it slumps, so blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, and that breaks as rock does.',
     'Under the ground lie beds of rock, about 0.8 of a fighter thick on average, some thicker, some thin, that tilt and bend along the strip. One is rust-coloured so you can follow it. They belong to the place, not to a crater, so two craters side by side show the same beds.',
     'The craters are Game Design\'s sizes for a full-power hit straight down on bare rock, tiers 1 to 4: ' + G.blows.slice(1).map(function (b) { return (2 * b.R).toFixed(1) + ' wide by ' + b.D.toFixed(1) + ' deep'; }).join(', ') + ', in fighter heights. A stomp opens cracks and never makes a hole.',
     'Narrower and deeper removes the same rock: ' + Math.round(G.shapes[1].R * 100) + ' parts in a hundred as wide, ' + G.shapes[1].D.toFixed(2) + ' times as deep.',
@@ -1498,6 +1528,11 @@ var PG = (function () {
   function frame() {
     if (U.dirty) {
       remake(); say('A new planet. Drag to turn it, click a spot, then drop to it.');
+      if (opening) {      // the page opens on the ground, in a fresh crater on soil, so the first thing to do is hit it again or change the age
+        opening = false; goTo(2);
+        if (S) { PG.hit(S, S.P.W / 2, 3); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.cx = S.P.W / 2; U.zc = zcFor(U.cx); U.redraw = 1;
+          say('You are standing in a fresh crater on soil. Click the ground to hit it, drag along it to throw a body, or press Ice age to see the same spot and the same blow on a frozen planet.'); }
+      }
     }
     if (U.redraw) { U.redraw = 0; draw(); }
     requestAnimationFrame(frame);
@@ -1517,7 +1552,7 @@ var PG = (function () {
     at: function (i) { U.at = i; showWhere(); },
     river: function () { return S && S.P.riv ? S.P.riv.x : -1; },
     seed: function (n) { U.seed = n; document.getElementById('iSeed').value = n; remake(); },
-    view: function (cx, zoom) { U.cx = cx; U.zoom = zoom; U.zc = PG.surface(S, cx) - 40; U.mx = W / 2; draw(); },
+    view: function (cx, zoom) { U.cx = cx; U.zoom = zoom; U.zc = zcFor(cx); U.mx = W / 2; draw(); },
     up: function () { up(); draw(); },
     state: function () { return { mode: U.mode, at: U.at, hash: S ? PG.hash(S) : 0, blows: S ? S.log.length : 0 }; }
   };

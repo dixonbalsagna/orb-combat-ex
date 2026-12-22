@@ -254,6 +254,22 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(order === tried && again === tried, 'a trench with other blows depends on their order, or a spot made again from its list differs (' + order + ' and ' + again + ' of ' + tried + ')');
 }
 
+// Game Design's hole sizes for soil, sand and ice (section 1.4, final for 21 December): the numbers, and holes that come out near them
+{
+  const want = { soil: '3.5,1.2,4.9,1.7,6.8,2.3,9.5,3.2', sand: '3.5,1.1,4.9,1.5,6.8,2.1,9.5,2.9', ice: '3.5,0.9,4.9,1.3,6.8,1.8,9.5,2.6' };
+  ok(Object.keys(want).every((k) => R.kinds[k].sizes.join() === want[k]) && R.kinds.soil.sizesFrozen[0].join() === '4,1.7' && R.kinds.soil.sizesFrozen[3].join() === '11,4.5', "the hole sizes for soil, sand or ice are not Game Design's");
+  let near = 0, tried = 0, worst = '';
+  for (const [P, name] of [[soils[1], 'thawed soil'], [soils[3], 'thawed soil'], [sands[0], 'sand'], [sands[3], 'sand'], [PG.place({ seed: 77, kind: 'ice', sea: false }), 'ice']]) for (let b = 1; b <= 4; b++) {
+    if (P.kind === 'soil' && P.frozen) continue;
+    const S = PG.build(P, [{ x: 4500, b }], 0), wantR = PG.holeRadius(P, b, 0), wantD = PG.holeDepth(P, b, 0); let lo = 1e9, hi = -1e9, deep = 0;
+    for (let i = 0; i < S.h.length; i++) { const d = P.h0[i] - S.h[i]; if (d > 2) { lo = Math.min(lo, i); hi = Math.max(hi, i); } if (Math.abs((i + 0.5) * R.cell - 4500) < wantR * 0.3) deep = Math.max(deep, d); }
+    const gotR = (hi - lo + 1) * R.cell / 2; tried++;
+    if (gotR > wantR * 0.75 && gotR < wantR * 1.35 && deep > wantD * 0.7 && deep < wantD * 1.3) near++; else worst = name + ' tier ' + b + ': ' + (gotR / BH).toFixed(1) + ' by ' + (deep / BH).toFixed(1) + ' for ' + (wantR / BH).toFixed(1) + ' by ' + (wantD / BH).toFixed(1);
+  }
+  ok(near >= tried - 2, "a hole in soil, sand or ice is not near Game Design's size (" + near + ' of ' + tried + '; ' + worst + ')');
+  ok(/It opens on the ground/.test(readme) && html.includes('opening = true') && html.includes("The planet: its seed and settings"), 'the page does not open on the ground with the planet settings folded away, or the README does not say so');
+}
+
 // Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
 {
   let moved = 0, marks = 0, ridges = 0, notched = 0;
