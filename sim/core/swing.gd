@@ -20,6 +20,9 @@ const BLOW: int = 1
 const SMOOTH: int = 2
 
 static var ticks: int = 0   # swing ticks stepped, for tools; never a sim input
+static var sweepWhole: bool = false   # tests only: clearAngle tests every candidate on every step, as before 2026-12-21 (walls_check)
+static var sweepBlind: int = 0        # tests only: 1, a building's reach taken as nothing past its point (walls_check's negative control)
+static var sweepTests: int = 0        # for tools: the building tests clearAngle has asked for (its work); never a sim input
 
 
 static func data() -> Dictionary:
@@ -672,19 +675,120 @@ static func clearAngle(S: SimState, px: float, deg: float, way: float) -> float:
 	var n: int = mini(int(ceil(deg / step)), 720)
 	step = deg / float(n)
 	var reach: float = far * deg * SimMathx.PI / 180.0
+	# Each building only on the steps that can reach it (_sweepSteps): the same angle as every candidate on every step, to the bit. A
+	# shorter arena than the planet would alias strip x, so there every candidate, as before (every size in the data closes the circle).
+	var narrow: bool = not sweepWhole and SimConst.NC == SimConst.PLANET_NC and S.bDir.size() == S.buildings.size() * 3
 	var cands: Array = []
 	var skips: Array = []
+	var at: Array = []   # per body: step -> the candidates that step can reach
 	for f in bodies:
-		var c: PackedInt32Array = _nearOn(S, S.frame, f, reach)
+		var c = _nearOn(S, S.frame, f, reach)
+		if narrow:
+			var w: Array = _sweepSteps(S, f, c, px, step * way, n)
+			c = w[0]
+			at.append(w[1])
 		cands.append(c)
 		skips.append(_insideIn(S, S.frame, f, c, {}, true))
 	var fr = S.frame.copy()
 	for i in range(1, n + 1):
 		_applyTurn(fr, px, step * way)
 		for k in range(bodies.size()):
-			if not _insideIn(S, fr, bodies[k], cands[k], skips[k], false).is_empty():
+			var c = cands[k]
+			if narrow:
+				c = at[k].get(i)
+				if c == null:
+					continue
+			sweepTests += c.size()
+			if not _insideIn(S, fr, bodies[k], c, skips[k], false).is_empty():
 				return step * float(i - 1)
 	return deg
+
+
+## Turning the line about strip px is a rigid turn about the pivot's planet point P (_applyTurn), so a body keeps its angle from P and
+## moves round it. It can be inside a building only while it is within M of the building's point Q: the strip test needs |dx| <= hd + rx
+## and |dz| <= hd + rz, the sphere's distance is never more than the strip's, and a column is added for the reads' rounding. So each
+## candidate of cand gets the steps (1 to n, d degrees each, signed) on which the body's bearing from P is within the spherical
+## triangle's half angle of the building's, or none; near the pivot, where bearings mean nothing, the triangle inequality alone keeps it
+## on every step or on none. Returns [the candidates any step can reach, step -> its candidates].
+static func _sweepSteps(S: SimState, f, cand, px: float, d: float, n: int) -> Array:
+	var reached: Array = []
+	var steps: Dictionary = {}
+	var q: PackedFloat64Array = S.bDir
+	var R: float = SimField.R
+	SimField.pointIn(S.frame, px)
+	var ax: float = SimField.ox
+	var ay: float = SimField.oy
+	var az: float = SimField.oz
+	SimField.placeIn(S.frame, f.x, f.z)
+	var bx: float = SimField.ox
+	var by: float = SimField.oy
+	var bz: float = SimField.oz
+	var cb: float = clampf(bx * ax + by * ay + bz * az, -1.0, 1.0)
+	var sb: float = sqrt(maxf(0.0, 1.0 - cb * cb))
+	var ex: float = 0.0   # e1: from P toward the body, e2 = P x e1: the bearings' axes
+	var ey: float = 0.0
+	var ez: float = 0.0
+	var fx: float = 0.0
+	var fy: float = 0.0
+	var fz: float = 0.0
+	var sense: float = 1.0
+	if sb > 1.0e-3:
+		ex = (bx - cb * ax) / sb
+		ey = (by - cb * ay) / sb
+		ez = (bz - cb * az) / sb
+		fx = ay * ez - az * ey
+		fy = az * ex - ax * ez
+		fz = ax * ey - ay * ex
+		var one = S.frame.copy()   # which way the turn moves the bearing: the body's own first step
+		_applyTurn(one, px, d)
+		SimField.placeIn(one, f.x, f.z)
+		sense = 1.0 if SimField.ox * fx + SimField.oy * fy + SimField.oz * fz >= 0.0 else -1.0
+	var dth: float = absf(d) * SimMathx.PI / 180.0
+	var turn: float = dth * float(n)
+	var angB: float = WorldPlanet.atan2f(sb, cb)
+	var chB: float = sqrt(maxf(0.0, 2.0 - 2.0 * cb))   # the body's chord from P, for the ring test below
+	for i in cand:
+		var b = S.buildings[i]
+		var hd: float = SimBox.halfDiag(b.w, b.d)
+		var hx: float = hd + SimDepth.rx
+		var hz: float = hd + SimDepth.rz
+		var M: float = 0.0 if sweepBlind == 1 else (sqrt(hx * hx + hz * hz) + SimConst.COL) / R
+		var cq: float = clampf(q[i * 3] * ax + q[i * 3 + 1] * ay + q[i * 3 + 2] * az, -1.0, 1.0)
+		var ch2: float = 2.0 - 2.0 * cq   # off the body's ring round P: never (chords keep the triangle inequality, and a chord is never longer than its arc)
+		if ch2 > (chB + M) * (chB + M) or (chB > M and ch2 < (chB - M) * (chB - M)):
+			continue
+		var sq: float = sqrt(maxf(0.0, 1.0 - cq * cq))
+		var lo: int = 1
+		var hi: int = n
+		if sb <= 1.0e-3 or sq <= 1.0e-3:
+			if absf(WorldPlanet.atan2f(sq, cq) - angB) > M + 2.0e-3:
+				continue
+		else:
+			var cv: float = (SimDetMath.cos(M) - cb * cq) / (sb * sq)
+			if cv > 1.0:
+				continue
+			if cv > -1.0:
+				var half: float = WorldPlanet.atan2f(sqrt(maxf(0.0, 1.0 - cv * cv)), cv) + 2.0 * dth
+				var th: float = sense * WorldPlanet.atan2f(q[i * 3] * fx + q[i * 3 + 1] * fy + q[i * 3 + 2] * fz, q[i * 3] * ex + q[i * 3 + 1] * ey + q[i * 3 + 2] * ez)
+				var on: bool = false
+				for k in range(-1, int(turn / SimMathx.TAU) + 2):
+					var mid: float = th + float(k) * SimMathx.TAU
+					var from: int = maxi(1, int(floor((mid - half) / dth)))
+					var to: int = mini(n, int(ceil((mid + half) / dth)))
+					for t in range(from, to + 1):
+						if not steps.has(t):
+							steps[t] = []
+						steps[t].append(i)
+						on = true
+				if on:
+					reached.append(i)
+				continue
+		reached.append(i)
+		for t in range(lo, hi + 1):
+			if not steps.has(t):
+				steps[t] = []
+			steps[t].append(i)
+	return [reached, steps]
 
 
 ## Would turning the line by d (signed degrees) about strip px carry a kept body into a standing building he isn't in now? This tick's

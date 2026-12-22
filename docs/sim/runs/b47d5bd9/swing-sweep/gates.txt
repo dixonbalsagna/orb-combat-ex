@@ -1,0 +1,84 @@
+swing-sweep (docs/sim/pending/swing-sweep), 2026-12-21: SimSwing.clearAngle tests each building only on the turn's steps that can reach it.
+Trees: sw = b47d5bd9 + the patch (main's data); swr = sw + World's docs/world/pending/fall-rubble-r (both patches, for one parity run); swb, swo = 80de6aed + Tools' walls-row and meet-row in Orb's state (56 rows), without and with the patch. sim/, data/, net/ and tools/ are the same across those bases.
+Every Godot run through tools/godot-run.sh --headless (gate.mjs), a fresh run-data folder, below-normal priority, on a loaded PC (times are not costs). A run counts only with its gate line (a killed run reports exit 0).
+
+== walls_check as parked: the sweep rows
+sw_wc3: exit 0 in 290 s; FAIL 0; script errors 0
+  the sweep's random row: 140 s
+ok    the swing's sweep gives the whole walk's angle to the bit (0 of 124 cases differ; 49 of them cut short)
+  widest, a duel: 27 building tests, longest call 93.3 ms
+  widest, Pile-On: 27 building tests, longest call 36.5 ms
+  widest, the LAN's 2v2 (this fight's pair): 720 building tests, longest call 87.7 ms
+  widest, a duel, big planet: 720 building tests, longest call 173.6 ms
+  the work bound's row: 41 s
+ok    at the widest the line allows one clearAngle asks for at most 720 building tests (a duel (2 bodies, 2985 buildings) 27; Pile-On (2 bodies, 2985 buildings) 27; the LAN's 2v2 (this fight's pair) (2 bodies, 3055 buildings) 720; a duel, big planet (2 bodies, 6856 buildings) 720; the bound 40000)
+WALLS CHECK: 0 failed
+swo_wc2: exit 0 in 248 s; FAIL 0; script errors 0
+  the sweep's random row: 154 s
+ok    the swing's sweep gives the whole walk's angle to the bit (0 of 124 cases differ; 49 of them cut short)
+  widest, a duel: 27 building tests, longest call 155.4 ms
+  widest, Pile-On: 1118 building tests, longest call 68.2 ms
+  widest, the LAN's 2v2 (this fight's pair): 720 building tests, longest call 66.3 ms
+  widest, a duel, big planet: 720 building tests, longest call 118.2 ms
+  the work bound's row: 37 s
+ok    at the widest the line allows one clearAngle asks for at most 1118 building tests (a duel (2 bodies, 2985 buildings) 27; Pile-On (2 bodies, 2985 buildings) 1118; the LAN's 2v2 (this fight's pair) (2 bodies, 3055 buildings) 720; a duel, big planet (2 bodies, 6856 buildings) 720; the bound 40000)
+WALLS CHECK: 0 failed
+-- negative control (sw_wcn; the check before the juggle rows' meet-off line, which the control doesn't run)
+sw_wcn: exit 0 in 290 s; FAIL 5; script errors 0
+FAIL  a step into a face stops a skin short of it, its speed into the face gone (30.010 off, vx 600.0)
+FAIL  a step up a wall slides up it past the roof (40.000 off the face, 60.00 over the roof)
+FAIL  a step down onto a roof stands on it (-40.000 off the roof, vy -300.0)
+FAIL  a body inside a building leaves by the nearest clear way (moved false, now 0 along, 0 up)
+  differs: planet 7 case 0 px 45235.8 deg 167.60 way -1: 167.5962 against the whole walk's 44.6923
+  differs: planet 7 case 2 px 69784.0 deg 78.81 way -1: 78.8064 against the whole walk's 12.8290
+  differs: planet 7 case 6 px 100445.3 deg 151.41 way -1: 151.4130 against the whole walk's 13.9459
+  differs: planet 12 case 0 px 18801.7 deg 74.86 way -1: 74.8554 against the whole walk's 1.0397
+  differs: planet 12 case 1 px 90420.7 deg 115.91 way -1: 115.9119 against the whole walk's 12.8791
+  differs: planet 12 case 2 px 23824.0 deg 117.57 way 1: 117.5667 against the whole walk's 29.8815
+FAIL  the swing's sweep with its reach taken away must differ from the whole walk (49 of 120 differ)
+walls_check negative control PASS: the blind contact made 4 checks fail, the blind sweep 1
+-- swo_wc (before that line): one juggle row failed with the meet on, the send before it having taken from the row's building
+FAIL  a juggled body a swing carried into a building leaves with its arc, and the arc's next tick keeps it out (inside false, out true, out a tick on true)
+WALLS CHECK: 1 failed
+
+== walls on, a playing match: the hash trace in Orb's state with the walls and meet rows, without (swb) and with (swo) the patch
+300 and 300 lines, 0 differ
+(its pile case is idle for the seats: a computer seat presses nothing in Pile-On; the other four are fights)
+
+== director walls_check (sim/director/tools): main's data, and Orb's state with the rows, without and with the patch
+sw_dwc: exit 0 in 148 s; FAIL 0; script errors 0
+WALLS: 0 check(s) failed
+swb_dwc: exit 1 in 165 s; FAIL 9; script errors 0
+FAIL  W7: the meeting: neither inside the building at a tick's end (0), each over its roof while over it (the lowest 46 and 417, the roof 405)
+FAIL  W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends -450.00 from it) and is never inside (
+FAIL  W10 straight: ends -448.939 short of the face, its way clear, in 30 of its 30 ticks (the same speed: 9.2)
+FAIL  W10 bowed: stops short in 30 ticks, its shorter way clear and its end outside (bow 75 of 75)
+FAIL  W10 spike: stops on the roof (-369.399 over it) in 12 of 12 ticks
+FAIL  W11 walls on, a tier-1 knock's slide: never inside (0 ticks), it reached the face (11.91 short at the nearest)
+FAIL  W12: the drift's cue says 487.50 (the true way 487.50, cut from 488) ending tick 20 (the rush's 20)
+FAIL  W13: the recoil (true) cut to 112.50 of 1.5 bh over 8 of 8 ticks; knocked's distance 112, the reel 8, never inside (0)
+FAIL  W14: the flip (true) lands -45.000 short of the face, in the air for 12 of 12 ticks (RC_AIR 12), never inside (7)
+WALLS: 9 check(s) failed
+swo_dwc: exit 1 in 133 s; FAIL 9; script errors 0
+FAIL  W7: the meeting: neither inside the building at a tick's end (0), each over its roof while over it (the lowest 46 and 417, the roof 405)
+FAIL  W9 tier 4, walls on, no flight reaching the building (World's fallback): the drift stops short of its face (it ends -450.00 from it) and is never inside (
+FAIL  W10 straight: ends -448.939 short of the face, its way clear, in 30 of its 30 ticks (the same speed: 9.2)
+FAIL  W10 bowed: stops short in 30 ticks, its shorter way clear and its end outside (bow 75 of 75)
+FAIL  W10 spike: stops on the roof (-369.399 over it) in 12 of 12 ticks
+FAIL  W11 walls on, a tier-1 knock's slide: never inside (0 ticks), it reached the face (11.91 short at the nearest)
+FAIL  W12: the drift's cue says 487.50 (the true way 487.50, cut from 488) ending tick 20 (the rush's 20)
+FAIL  W13: the recoil (true) cut to 112.50 of 1.5 bh over 8 of 8 ticks; knocked's distance 112, the reel 8, never inside (0)
+FAIL  W14: the flip (true) lands -45.000 short of the face, in the air for 12 of 12 ticks (RC_AIR 12), never inside (7)
+WALLS: 9 check(s) failed
+swb_dwc against swo_dwc, rows and values: the same
+
+== The rest
+sw_pic: exit 0 in 115 s; FAIL 0; script errors 0
+sw_pic_neg: exit 0 in 47 s; FAIL 1; script errors 0
+sw_pl: exit 0 in 80 s; FAIL 0; script errors 0
+sw_rc: exit 0 in 178 s; FAIL 0; script errors 0
+sw_rc_neg: exit 0 in 113 s; FAIL 4; script errors 0
+swr_par: exit 0 in 1685 s; FAIL 0; script errors 0
+golden check passed
+parity: 90 ok, 0 FAIL
+-- the CI data and sim jobs on sw: ci-local: 46/46 steps ok in 123 s (0 skipped: they need Godot, a browser, the network or a variable)

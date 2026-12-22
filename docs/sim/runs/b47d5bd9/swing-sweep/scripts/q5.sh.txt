@@ -1,0 +1,18 @@
+#!/bin/sh
+# q5.sh <list>: lines "tree name kind args..." under $SP/os, one Godot run at a time, below normal, through the SHARED launcher (the turnstile, class gate),
+# each with a time limit on the run itself (--time-limit; waiting in line isn't counted). kind: a res:// script | import | dirchecks. Waits while $D/PAUSE exists.
+D="$SP/os"
+L="<repo>/tools/godot-run.sh"
+export ORB_RUN_CLASS=gate
+read MYW < /proc/$$/winpid; powershell -NoProfile -Command "(Get-Process -Id $MYW).PriorityClass = 'BelowNormal'"
+while read -r t n f args <&3; do [ -n "$t" ] || continue
+  while [ -e "$D/PAUSE" ]; do sleep 10; done
+  mkdir "$D/rd/$n" 2>/dev/null || { echo "exists $n"; continue; }
+  cd "$D/$t" || exit 1; s=$(date +%s)
+  case "$f" in
+    import) ORB_RUN_DATA="$D/rd/$n" bash "$L" --class gate --time-limit 3000 --headless --path "$D/$t" --import > "$D/out/$n.txt" 2>&1 < /dev/null; echo "$n: exit $? in $(( $(date +%s) - s )) s"; continue ;;
+    dirchecks) ORB_RUN_DATA="$D/rd/$n" node docs/director/tools/run-checks.mjs --tree="$D/$t" --work="$D/dirwork-$n" --launcher="$L" $args > "$D/out/$n.txt" 2>&1 < /dev/null; c=$? ;;
+    *) ORB_RUN_DATA="$D/rd/$n" node tools/gate.mjs -- bash "$L" --class gate --time-limit 5400 --headless --path "$D/$t" --script "res://$f" -- $args > "$D/out/$n.txt" 2>&1 < /dev/null; c=$? ;;
+  esac
+  echo "$n: exit $c in $(( $(date +%s) - s )) s; FAIL $(grep -c '^ *FAIL' "$D/out/$n.txt"); script errors $(grep 'SCRIPT ERROR' "$D/out/$n.txt" | grep -v -c 'no SCRIPT ERROR')"; grep '^ *FAIL' "$D/out/$n.txt" | head -12 | cut -c1-230
+done 3< "$1"; echo QUEUE DONE

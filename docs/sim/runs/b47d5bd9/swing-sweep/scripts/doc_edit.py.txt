@@ -1,0 +1,19 @@
+"""doc_edit.py <tree>: docs/architecture/walls.md, the sweep's step windows. Simulation, 2026-12-21."""
+import sys
+p = sys.argv[1] + "/docs/architecture/walls.md"
+s = open(p, encoding="utf-8", newline="").read()
+a = "  - A swing waiting behind a reversal keeps its minimum (`Swing.nextMin`) for when it starts.\n"
+b = a + ("  - **Each building is tested only on the steps that can reach it** (`_sweepSteps`, 2026-12-21). Until then every candidate was tested on every step: with the players far apart that was millions of tests and a freeze of seconds (Performance).\n"
+         "    - The turn is rigid about the pivot's planet point P, so a body keeps its angle from P and moves round it. It can be inside building Q only within M of it: the strip test needs |dx| ≤ hd + rx and |dz| ≤ hd + rz, and the sphere's distance is never more than the strip's (a column is added for rounding).\n"
+         "    - So a building off the body's ring round P is never tested, and one on it only on the steps whose bearing from P is within the spherical triangle's half angle of its own. Near the pivot, where bearings mean nothing, the ring test alone keeps it.\n"
+         "    - The angle is the whole walk's to the bit. A shorter arena than the planet would alias strip x, so there every candidate is walked, as before; every size in `sizes.json` closes the circle.\n")
+assert s.count(a) == 1
+s = s.replace(a, b)
+a2 = "Its negative control (`SimFighter.wallsBlind`: the contact meets nothing) has to fail the contact's rows."
+b2 = ("The sweep's rows: over random bodies, pivots, turns and separations up to the widest, on planets 7 and 12 and after turns, it gives the whole walk's angle to the bit; "
+      "and at the widest separation (a duel, Pile-On's seats, a 2v2, a medium and a big planet) one call asks for a bounded number of building tests. "
+      "Its negative control (`SimFighter.wallsBlind`: the contact meets nothing; `SimSwing.sweepBlind`: a building's reach taken away) has to fail the contact's rows and the random row.")
+assert s.count(a2) == 1
+s = s.replace(a2, b2)
+open(p, "w", encoding="utf-8", newline="").write(s)
+print("doc edited")

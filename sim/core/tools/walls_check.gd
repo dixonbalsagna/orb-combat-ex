@@ -7,10 +7,15 @@ extends SceneTree
 ## - a building beside the line isn't met
 ## - a swing toward a building beside a kept body is cut at the last clear angle, and refused below the asker's minimum
 ## - a swing the per-tick backstop stops leaves the swing tick's standing cache off
+## - the swing's sweep (SimSwing.clearAngle) tests each building only on the steps that can reach it: over random bodies, pivots, sizes
+##   of turn and separations up to the widest the line allows, on two planets and after turns, it gives the whole walk's angle to the bit
+## - its work at the widest separation is bounded (a duel, Pile-On's seats and a 2v2, on a medium and a big planet): the whole walk took
+##   seconds there (Performance, 2026-12-21)
 ## - Pile-On with the juggle on: a juggled body sent at a face is moved only by its arc and the juggle's own contact, never left inside
 ##   a building by its flight body (WorldLanes.body(), as the juggle sweeps it); a juggled body a swing carried into one leaves with
 ##   its arc, and the arc's next tick doesn't put it back
-## --negative-control blinds the line contact (SimFighter.wallsBlind: it meets nothing), and the checks have to see it.
+## --negative-control blinds the line contact (SimFighter.wallsBlind: it meets nothing) and takes the sweep's reach away
+## (SimSwing.sweepBlind), and the checks have to see each.
 ## Ends on the verdict line "WALLS CHECK: N failed".
 
 var fails: int = 0
@@ -226,6 +231,8 @@ func _juggle() -> void:
 	setup["juggle"] = true
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
+	S.meetOn = false   # these rows are the walls' own contact for juggled bodies; with the meet on a send takes from the building the next
+	                   # row starts inside (data/fight/meet.json; Orb's state may turn it on: meet_check.gd tests the meeting)
 	if not S.jugOn:
 		ok(false, "Pile-On with the juggle on")
 		SimCore.dispose(S)
@@ -285,6 +292,110 @@ func _juggle() -> void:
 	SimCore.dispose(S)
 
 
+## ===================================================================== the swing's sweep
+const SWEEP_CASES: int = 120   # the random row (--sweep=N asks for more: the whole walk is what takes the time)
+const SWEEP_FAR: int = 4       # ... more, out to the widest, with a small turn (the whole walk is slow there)
+const SWEEP_LIMIT: int = 40000   # building tests one clearAngle may ask for, at the widest (measured a few thousand; the whole walk, millions)
+
+
+## One random swing question: bodies placed round a building and its partner s along the line, a pivot, a turn. [px, deg, way]
+func _sweepCase(S: SimState, r: SimRng, far: bool) -> Array:
+	var b = null
+	while b == null or not b.alive:
+		b = S.buildings[int(floor(r.next() * float(S.buildings.size())))]
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	var half: float = SimConst.HALF
+	var sep: float = (8000.0 + r.next() * (half - 8000.0)) if far else 100.0 * pow(80.0, r.next())
+	var ay: float = WorldStructures.baseY(S, b) + r.next() * (WorldStructures.curH(b) + 120.0)
+	_free(A, b.x + (r.next() - 0.5) * 1200.0, ay)
+	var bx: float = SimWrap.wrap(A.x + (sep if r.next() < 0.5 else -sep))
+	_free(B, bx, WorldTerrain.groundY(S, bx) + (0.0 if r.next() < 0.5 else r.next() * 900.0))
+	var pick: float = r.next()
+	var px: float = A.x if pick < 0.3 else (B.x if pick < 0.5 else (SimWrap.wrap(A.x + SimWrap.sdx(A.x, B.x) * 0.5) if pick < 0.8 else SimWrap.wrap(r.next() * SimConst.W)))
+	var deg: float = (1.0 + r.next() * 19.0) if far else 1.0 + r.next() * 179.0
+	return [px, deg, 1.0 if r.next() < 0.5 else -1.0]
+
+
+## The narrowed walk against the whole one: [cases, cut short of the ask, differing]
+func _sweepRuns(planet: int, n: int, nFar: int) -> Array:
+	var su: Dictionary = P7.duplicate()
+	su["planet"] = planet
+	var S := _new(su)
+	var r := SimRng.new(SimRng.deriveSeed(planet, "walls.sweep"))
+	var cases: int = 0
+	var cut: int = 0
+	var bad: int = 0
+	for c in range(n + nFar):
+		if c % 40 == 39:   # a line that has turned, as a fight's has
+			SimSwing._applyTurn(S.frame, SimWrap.wrap(r.next() * SimConst.W), (r.next() - 0.5) * 120.0)
+		var q: Array = _sweepCase(S, r, c >= n)
+		SimSwing.sweepWhole = true
+		var whole: float = SimSwing.clearAngle(S, float(q[0]), float(q[1]), float(q[2]))
+		SimSwing.sweepWhole = false
+		var got: float = SimSwing.clearAngle(S, float(q[0]), float(q[1]), float(q[2]))
+		cases += 1
+		if whole < float(q[1]):
+			cut += 1
+		if got != whole:
+			bad += 1
+			if bad <= 3:
+				print("  differs: planet %d case %d px %.1f deg %.2f way %.0f: %.4f against the whole walk's %.4f" % [planet, c, q[0], q[1], q[2], got, whole])
+	SimCore.dispose(S)
+	return [cases, cut, bad]
+
+
+func _sweepSame(neg: bool) -> void:
+	var tot: Array = [0, 0, 0]
+	var t0: int = Time.get_ticks_msec()
+	var many: int = SWEEP_CASES
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sweep="):
+			many = maxi(2, int(a.substr(8)))
+	for planet in [7, 12]:
+		var v: Array = _sweepRuns(planet, many / 2, 0 if neg else SWEEP_FAR / 2)
+		for k in range(3):
+			tot[k] += v[k]
+	if neg:
+		ok(int(tot[2]) == 0, "the swing's sweep with its reach taken away must differ from the whole walk (%d of %d differ)" % [tot[2], tot[0]])
+		return
+	print("  the sweep's random row: %.0f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
+	ok(int(tot[2]) == 0 and int(tot[1]) >= tot[0] / 5, "the swing's sweep gives the whole walk's angle to the bit (%d of %d cases differ; %d of them cut short)" % [tot[2], tot[0], tot[1]])
+
+
+## The work at the widest separation: every kept body, both ways, the pivot on a body and midway, half a turn asked.
+func _sweepBound() -> void:
+	var t1: int = Time.get_ticks_msec()
+	var setups: Array = [["a duel", P7, false], ["Pile-On", P7.merged({"horde": true}, true), false], ["the LAN's 2v2 (this fight's pair)", NetLan.SETUP2X.merged({"walls": true, "depth": false, "intro": false, "horde": false}, true), true], ["a duel, big planet", P7.merged({"planetSize": "big"}, true), false]]
+	var worst: int = 0
+	var said: PackedStringArray = []
+	for row in setups:
+		var S := SimCore.createSim()
+		var ai: Dictionary = {"p1": false, "p2": false, "p3": false, "p4": false} if bool(row[2]) else {"p1": false, "p2": false}
+		SimCore.newMatch(S, 4, ai, row[1])
+		var x0: float = S.fighters[0].x
+		var kept: Array = SimSwing._kept(S)
+		for k in range(kept.size()):
+			var f = kept[k]
+			var x: float = SimWrap.wrap(x0 + (0.0 if k % 2 == 0 else SimConst.HALF - 40.0) + float(k / 2) * 90.0)
+			_free(f, x, WorldTerrain.groundY(S, x))
+		var mine: int = 0
+		var slow: int = 0   # the longest call, for reading only (a busy PC slows it)
+		for px in [x0, SimWrap.wrap(x0 + SimConst.HALF * 0.5)]:
+			for way in [1.0, -1.0]:
+				var t0: int = SimSwing.sweepTests
+				var u0: int = Time.get_ticks_usec()
+				SimSwing.clearAngle(S, px, 180.0, way)
+				slow = maxi(slow, Time.get_ticks_usec() - u0)
+				mine = maxi(mine, SimSwing.sweepTests - t0)
+		worst = maxi(worst, mine)
+		said.append("%s (%d bodies, %d buildings) %d" % [row[0], kept.size(), S.buildings.size(), mine])
+		print("  widest, %s: %d building tests, longest call %.1f ms" % [row[0], mine, slow / 1000.0])
+		SimCore.dispose(S)
+	print("  the work bound's row: %.0f s" % ((Time.get_ticks_msec() - t1) / 1000.0))
+	ok(worst <= SWEEP_LIMIT, "at the widest the line allows one clearAngle asks for at most %d building tests (%s; the bound %d)" % [worst, "; ".join(said), SWEEP_LIMIT])
+
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
@@ -302,11 +413,17 @@ func _init() -> void:
 	_beside(S)
 	SimCore.dispose(S)
 	if neg:
-		print("walls_check negative control %s: the blind contact made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
-		quit(0 if fails > 0 else 1)
+		var contact: int = fails
+		SimSwing.sweepBlind = 1
+		_sweepSame(true)
+		var sweep: int = fails - contact
+		print("walls_check negative control %s: the blind contact made %d checks fail, the blind sweep %d" % ["PASS" if contact > 0 and sweep > 0 else "FAIL", contact, sweep])
+		quit(0 if contact > 0 and sweep > 0 else 1)
 		return
 	_swing()
 	_backstop()
 	_juggle()
+	_sweepSame(false)
+	_sweepBound()
 	print("WALLS CHECK: %d failed" % fails)
 	quit(1 if fails > 0 else 0)

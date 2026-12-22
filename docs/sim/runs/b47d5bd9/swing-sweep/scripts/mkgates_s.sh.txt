@@ -1,0 +1,25 @@
+#!/bin/sh
+# mkgates_s.sh <D>: the swing-sweep gate record (Simulation, 2026-12-21).
+D="$1"; O="$D/out"; cd "$D" || exit 1
+line() { grep -h "^$1: exit" l*.log | head -1 | cut -c1-90; grep -h "^gate: " "$O/$1.txt" | head -1 | grep -q . || echo "  (no gate line: not counted)"; }
+echo "swing-sweep (docs/sim/pending/swing-sweep), 2026-12-21: SimSwing.clearAngle tests each building only on the turn's steps that can reach it."
+echo "Trees: sw = b47d5bd9 + the patch (main's data); swr = sw + World's docs/world/pending/fall-rubble-r (both patches, for one parity run); swb, swo = 80de6aed + Tools' walls-row and meet-row in Orb's state (56 rows), without and with the patch. sim/, data/, net/ and tools/ are the same across those bases."
+echo "Every Godot run through tools/godot-run.sh --headless (gate.mjs), a fresh run-data folder, below-normal priority, on a loaded PC (times are not costs). A run counts only with its gate line (a killed run reports exit 0)."
+echo
+echo "== walls_check as parked: the sweep rows"
+for t in sw_wc3 swo_wc2; do line $t; grep "^  the sweep\|^  widest\|^  the work\|gives the whole walk\|at the widest the line\|^FAIL\|WALLS CHECK" "$O/$t.txt"; done
+echo "-- negative control (sw_wcn; the check before the juggle rows' meet-off line, which the control doesn't run)"; line sw_wcn; grep "^FAIL\|negative control\|differs" "$O/sw_wcn.txt" | head -14
+echo "-- swo_wc (before that line): one juggle row failed with the meet on, the send before it having taken from the row's building"; grep "^FAIL\|WALLS CHECK" "$O/swo_wc.txt"
+echo
+echo "== walls on, a playing match: the hash trace in Orb's state with the walls and meet rows, without (swb) and with (swo) the patch"
+grep "^TRACE " "$O/swb_tr.txt" > a.cmp; grep "^TRACE " "$O/swo_tr.txt" > b.cmp; echo "$(wc -l < a.cmp) and $(wc -l < b.cmp) lines, $(diff a.cmp b.cmp | grep -c '^<') differ"
+echo "(its pile case is idle for the seats: a computer seat presses nothing in Pile-On; the other four are fights)"
+echo
+echo "== director walls_check (sim/director/tools): main's data, and Orb's state with the rows, without and with the patch"
+for t in sw_dwc swb_dwc swo_dwc; do line $t; grep "WALLS\|^FAIL" "$O/$t.txt" | cut -c1-160; done
+echo "swb_dwc against swo_dwc, rows and values: $(diff <(grep '^FAIL\|^ok' $O/swb_dwc.txt) <(grep '^FAIL\|^ok' $O/swo_dwc.txt) >/dev/null && echo the same || echo DIFFER)"
+echo
+echo "== The rest"
+for t in sw_pic sw_pic_neg sw_pl sw_rc sw_rc_neg swr_par; do line $t; done
+grep -h "golden check passed" "$O/swr_par.txt"; echo "parity: $(grep -c '^ok ' "$O/swr_par.txt") ok, $(grep -c '^FAIL' "$O/swr_par.txt") FAIL"
+echo "-- the CI data and sim jobs on sw: $(grep 'ci-local:' swdj.log)"
