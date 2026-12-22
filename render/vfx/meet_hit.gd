@@ -30,11 +30,12 @@ class Plate:
 	var col: Color = Color.GRAY
 	var lying: bool = false
 	var q = null                  # its place on the planet (VfxMeteor.place), when the frame can turn
+	var cls: int = 1              # the strength class of the building it came off (0 a house .. 2 a tall tower)
 
 var on: bool = false
 var plates: Array = []            # Plate
 var crowns: Array = []            # {x, y, z, left, wait}: an embed's dust still coming out of the breach
-var landed: Array = []            # {x, y, size, tick}: the big pieces that came down this tick (a sound may read it; empty otherwise)
+var landed: Array = []            # {x, y, size, cls, tick}: the big pieces that came down this tick (a sound may read it; empty otherwise)
 var made: Dictionary = {}         # counters, for the tests
 var _bright_t: float = -1.0e9     # when the last bright burst was
 var _held: Dictionary = {}        # actor and building -> {t, o, dust}: a body still against the face it has already burst
@@ -188,7 +189,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 				var p: Dictionary = _chain[actor]
 				debris.chain_tunnel(float(p["x"]), float(p["y"]), xi, yi, minf(fz, cap), n_run, size_mult(tier))
 			_chain[actor] = {"x": xo, "y": yo, "t": _t}
-			_throw(hub, S, b, fall, bi, xo, yo, fz, cap, sgn, sp, plate_count(cls, tier), size_mult(tier))
+			_throw(hub, S, b, fall, bi, xo, yo, fz, cap, sgn, sp, plate_count(cls, tier), size_mult(tier), cls)
 			if fall == null and cls == 0:
 				hub._add_hole(bi, xi, yi, fz, 110.0, 140.0)
 				hub._add_hole(bi, xo, yo, fz, 150.0, 190.0)
@@ -217,7 +218,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 
 
 ## The big pieces of a crash through: each solved to land at its own slot, on the heap where the building fell, else at the foot of the far face.
-func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz: float, cap: float, sgn: float, sp: float, n: int, size: float) -> void:
+func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz: float, cap: float, sgn: float, sp: float, n: int, size: float, cls: int) -> void:
 	if hub.reduced_motion:
 		n = maxi(1, int(ceil(float(n) * 0.5)))
 	var radius: float = 0.0
@@ -232,6 +233,7 @@ func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz
 	var fr = S.get("frame")
 	for k in range(n):
 		var p := Plate.new()
+		p.cls = cls
 		var u: float = fposmod(phase + float(k) * 0.6180339887, 1.0)
 		var v: float = fposmod(phase * 3.7 + float(k) * 0.7548776662, 1.0)
 		var floor_plate: bool = k % 2 == 0
@@ -280,7 +282,7 @@ func step(S: SimState, dt: float, debris: VfxDebris) -> void:
 			p.x = p.tx
 			p.y = p.ty
 			p.rot = p.rest_rot
-			landed.append({"x": p.x, "y": p.y, "size": p.sx, "tick": S.tick})
+			landed.append({"x": p.x, "y": p.y, "size": p.sx, "cls": p.cls, "tick": S.tick})
 			debris.meet_puffs(S, p.x, p.y + 6.0, p.z, 2, 30.0, 80.0 + p.sx * 0.4)
 			continue
 		p.x = SimWrap.wrap(p.x0 + p.vx * p.age)
