@@ -871,6 +871,7 @@ func _bot_aim(s: int, st: Dictionary, me, T) -> void:
 		var way2: float = float(st.get("way", 1.0))
 		var behind: bool = dx * way2 > 0.0
 		if st.has("until"):
+			_stop_watch(st, me, way2)
 			mx = way2 if not _aim_rs else 0.0
 			var go: bool = now >= int(st.until)
 			if _staged:
@@ -912,6 +913,11 @@ func _bot_aim(s: int, st: Dictionary, me, T) -> void:
 					st.houses = _houses(me.x, way2, dx)
 					print("Q hold n=%d tick=%d houses=%s" % [int(_am.holds), now, ",".join(st.houses.map(func(v): return str(v)))])
 					st.tgt = S.fighters.find(T)
+					var mk: int = int(S.horde.mark[0])
+					st.mk = mk == int(st.tgt)
+					st.a0 = rad_to_deg(atan2(absf(T.y - me.y), dx * way2))
+					st.dyc = 99.0
+					st.off = "-"
 				if _mix:
 					var low: String = MODES[0]
 					for m in MODES:
@@ -937,6 +943,25 @@ func _bot_aim(s: int, st: Dictionary, me, T) -> void:
 		_axis(s, JOY_AXIS_LEFT_Y, my)
 
 
+## During a staged hold: whether the stop of Game Design §10 point 4 ought to apply. dyc: the height difference (bh) when the body first came level
+## within 1.2 bh, before passing (99: it never did). off: why the stop does not apply (sent flying, or the mark moved).
+func _stop_watch(st: Dictionary, me, way: float) -> void:
+	var S = _main.host.S
+	var tg: int = int(st.get("tgt", -1))
+	if tg < 0 or not st.has("a0"):
+		return
+	var M = S.fighters[tg]
+	var dx: float = SimWrap.sdx(me.x, M.x) * way
+	if dx < 0.0:
+		return
+	if bool(st.mk) and int(S.horde.mark[0]) != tg:
+		st.off = "remarked"
+	elif String(M.state) in ["launched", "juggled", "dropped", "down"] or DirHorde.broken(M):
+		st.off = "sent-flying"
+	if float(st.dyc) > 98.0 and dx <= 90.0:
+		st.dyc = (M.y - me.y) / 75.0
+
+
 ## A house within 15 bh the way it pushes, with its near wall farther off than the body.
 func _beyond(x: float, way: float, dx: float) -> bool:
 	var ha: Dictionary = _house_ahead(x, way)
@@ -957,7 +982,7 @@ func _release_line(st: Dictionary, now: int, me, way: float, ha: Dictionary, beh
 		up = (o.y - WorldTerrain.groundY(S, o.x, o.z)) / 75.0
 		tst = String(o.state)
 	var ah: Array = _houses(me.x, way, dx)
-	return "Q release ahead=%s marked=%s tgt_up=%.1f tgt_state=%s gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [",".join(ah.map(func(v): return str(v))) if not ah.is_empty() else "-", str(k >= 0 and k == tg), up, tst, absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
+	return ("Q stop n=%d mk=%s a0=%.0f dyc=%.2f off=%s\n" % [int(_am.holds), str(st.get("mk", false)), float(st.get("a0", -1.0)), float(st.get("dyc", 99.0)), str(st.get("off", "-"))]) + "Q release ahead=%s marked=%s tgt_up=%.1f tgt_state=%s gap_bh=%.1f passed=%s houses=%s mode=%s n=%d tick=%d stick=%d held=%d way=%.0f house=%d wall_bh=%.1f behind=%s beyond=%s body_bh=%.1f tier=%.0f stage=%d full=%s" % [",".join(ah.map(func(v): return str(v))) if not ah.is_empty() else "-", str(k >= 0 and k == tg), up, tst, absf(gap) / 75.0, str(gap * way < 0.0), ",".join(hs.map(func(v): return str(v))) if not hs.is_empty() else "-", _mode, int(_am.holds), now, int(S.tick), now - int(st.from), way, int(ha.get("b", -1)), float(ha.get("wall", -75.0)) / 75.0, str(behind), str(beyond), dx * way / 75.0, float(me.tier), DirBeamMove.stage(me), str(DirBeamMove.fullNow(me))]
 
 
 ## Staged: every standing house whose near wall is within 15 bh ahead the way the body is, and farther off than the body.
