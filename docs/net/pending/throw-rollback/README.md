@@ -5,7 +5,7 @@ Netcode, 22 December 2026, the Executive Producer's ask. The other PC predicts t
 | File | Is | sha1 |
 | :--- | :--- | :--- |
 | `throw-rollback.patch` | `net/tools/throw_rollback_check.gd` and its `.uid` (Netcode's) | `a73b41b35beb1843b03de1ebceef701986216d02` |
-| `grant-tools-ci.patch` | two steps at the end of job `godot-roll-render-c` in `.github/workflows/ci.yml` (**a grant: Tools'**) | `2c31a2676b7398b28773f020667f7b2e219096ca` |
+| CI steps | taken from Tools' own patch instead: `docs/tools/pending/throw-rollback-ci` (job `net-7`; the first choice, `godot-roll-render-c`, takes the throw's own check) | |
 
 **It goes in with or after `ground-throw.patch`, never before.** The script names `DirStick.throwForce` and doesn't compile without it. The CI steps need the script.
 
