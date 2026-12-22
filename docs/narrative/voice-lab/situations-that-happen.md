@@ -74,3 +74,18 @@ For about 30 seeded AI-against-AI matches at the settings Orb plays, count per m
 2. The next lines go to `guard_caught`, `launch_given`, `heavy_taken`, `flurry_taken`, then `taunt_start` and `low_health_swing`: the beats Orb hears most. The warm-up uses them.
 3. Nothing written for a beat under one a match until the common ones pass the warm-up.
 4. A written line is a cost only when a player hears it. A new beat is added when the run shows it fires.
+
+## 6. Moments Orb plays now, with no lines (the audit adds as well as cuts)
+
+Added 2026-12-21 at the stand-in's request. The sixteen beats above were written in October for a one-on-one. What Orb plays now is Pile-On and the LAN co-op copy, and its biggest moments have no beat. These are the situations to write for first, **after** the run in section 4 counts them. Status is from `sim/core/fx.gd`, the NP slice plans and `docs/ep/proposals/coop-setups-and-ranged-feel.md`.
+
+| Moment | What fires it | Speaker | Status |
+| :--- | :--- | :--- | :--- |
+| **A juggle catch** (hitting a body again in the air) | `juggled` | the one who catches it | Built in Pile-On (slice B, Encounter); counts in the run |
+| **A slam** (driving a body into the ground) | `slam` | the slammer; the one slammed | Built in Pile-On; counts in the run |
+| **A body through a building** | `building_hit`, `building_stage`, `building_fall`, `floors_fall` from a launched body; `lodge` at the end | the launcher; the one thrown | Built (World's brunt; Orb, 20 December: hard hits bounce off or crash through by force). It replaces the cut `stuck` beat |
+| **A pass to a partner** (one player launches a body for the other to finish) | no event of its own: a `launch` followed by the other player's blow on the same flying body | the one who passed; the one who finished | A proposal (`coop-setups-and-ranged-feel.md`); needs an event first |
+| **Crossed beams** (two partners' beams on one body) | `beam_outcome` with two beams | both | A proposal (Orb: "YES cross the beams"); needs an event first |
+| A wave starts, a wave is cleared, a partner is knocked out | Pile-On wave events, `ko` | either | Banners exist (`horde-words.md`); no spoken line |
+
+**For the Voice Lines Director.** The first two rows are the ones to write for now: they exist, Orb is playing them, and they are in the matches the run will count. The last three need the run to say they fire, or an event first.
