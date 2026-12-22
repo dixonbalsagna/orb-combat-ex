@@ -1,0 +1,120 @@
+# The slide, performed
+
+Animation, 2026-12-22. For the fortnight's first milestone: a throw along a folded range that ends in a slide Orb likes. The grounds are in `skids-by-ground.md`; this is the body's performance. Paper and pose data; nothing run. **Only the pose differs: how far and how fast the body slides, whether it bounces, and when control returns stay the sim's.**
+
+## What makes it good
+
+A skid today is one shape held while the ground goes by. A good one is **a fight the body is having with the ground**, readable from the side at fight distance:
+
+1. **The first touch is one clear shape**, held long enough to see (6 ticks; a tick is one sim step, 60 a second).
+2. **Heavy ends arrive late.** Fists and boots lag the body, then overtake it. A trailing limb **catches**, stays behind, and whips free.
+3. **Something is tried and fails, then something works.** Without the failure the recovery is just a pose change.
+4. **The silhouette climbs**: flat, then a hand down, then a knee, then up. The climb starts while the ground is still moving.
+5. **The long cloth finishes last**: it streams behind, and when the body stops it swings on past and settles.
+
+## The reference slide
+
+A tier 3 knock-back on bare rock, 3,000 units a second at first touch, thrown backwards (on the back, boots toward the foe). From the sim's numbers:
+
+| Ticks | The sim | Speed |
+| :--- | :--- | :--- |
+| 0 to 14 | first touch, and at tier 3 one ground bounce if the angle is steep | 3,000 |
+| 14 to 64 | skid | 3,000 down to 600 |
+| 64 to 104 | tumble | 600 down to 60 |
+| 104 to 149 | down (45 ticks), then free | 0 |
+
+About 20 body heights. **Beats are keyed to the speed, not the tick**, so a shorter or longer slide plays the same story. Ticks below are for this one.
+
+On folded rock the beds stand in waves: every crest is a **jolt** (a 3-unit kick of the hips and one limb thrown, 8 ticks) and every trough swallows a heel. `art/concepts/broken-ground/rock-kinds.png`.
+
+The three stills are sketched in `art/animation/review/slide/three-stills.png` (flat drawings, not the game; kept out of commits).
+
+## One: heavy (he wears the ground down)
+
+He does not fight the fall. He makes himself bigger and lets the rock pay.
+
+| Tick | Speed | Beat |
+| ---: | :--- | :--- |
+| 0 | 3,000 | shoulders and fists hit together, chin tucked, boots high and apart |
+| 6 | | **bounce:** he does not open up; drops the near shoulder and meets the ground again on it. **No bounce:** straight to the next |
+| 14 | 2,800 | boots come down late and slam; both heels in |
+| 22 | 2,400 | **the try:** one fist punched into the rock at his side. It skips out, the arm is flung up over his head |
+| 36 | 1,700 | the flung fist comes back round, heavy, and drags |
+| 46 | 1,200 | **the one that works:** rolls onto the dragging side, buries the forearm to the elbow |
+| 64 | 600 | **get-up starts:** the other knee swings under him while the arm still ploughs |
+| 84 | 250 | on one knee and one fist, sliding, head still down |
+| 104 | stop | the head comes up, looking at the foe. The cloth swings past him |
+| 125 | | stands, shoulders first, rolls the neck |
+
+**The still (tick 84):** low and wide, one fist buried at the head of a long furrow, the other boot flat, chin up through the hair, cloth arching over him.
+
+## Two: proud (he refuses to be seen on his back)
+
+| Tick | Speed | Beat |
+| ---: | :--- | :--- |
+| 0 | 3,000 | flat on the upper back, arms flung, the one ugly moment |
+| 6 | | **bounce:** uses it: snaps the legs under and turns to come down front-on. **No bounce:** a hard arch off the ground to turn |
+| 14 | 2,800 | lands on boots and one hand, too fast |
+| 20 | 2,500 | **the try:** stands up into the slide, one hand out, as if to stop by will. A crest takes a heel; he pitches over |
+| 30 | 2,000 | down on a hip and elbow, legs thrown past him |
+| 42 | 1,400 | **the one that works:** swings the legs round into a low stance, one leg braced behind, the free hand's fingers clawing a line in front |
+| 64 | 600 | **get-up starts:** rises through the crouch as he goes, back straight first |
+| 84 | 250 | upright, riding the last of it on both boots, not looking down |
+| 104 | stop | already standing. Flicks grit from one shoulder; the cloth arrives after |
+
+**The still (tick 50):** one long low diagonal: a straight leg propped out behind, the fingers clawing a line in front, the other knee up, face level on the foe, the cloth a flat line toward the foe.
+
+## Three: reckless (he enjoys it, or looks like it)
+
+| Tick | Speed | Beat |
+| ---: | :--- | :--- |
+| 0 | 3,000 | lands on the shoulders, legs already whipping over |
+| 6 | | **bounce:** a full backward turn in the air, arms wide. **No bounce:** a hard backward roll on the ground |
+| 14 | 2,800 | comes down sitting, boots first, riding on the seat and one hand |
+| 24 | 2,300 | **the try:** digs both heels in at once. Too hard: flipped forward onto his face |
+| 36 | 1,700 | chest down, one arm caught under, dragged; it rips free and throws him half over |
+| 46 | 1,200 | **the one that works:** slaps a hand down, cartwheels round it onto his boots, sliding sideways on, knees deep |
+| 64 | 600 | **get-up starts:** springs up into a spin, on one boot |
+| 104 | stop | ends in a loose guard, weight bouncing, grinning head tilt. The cloth wraps round him and unwinds |
+
+**The still (tick 10 or 50):** upside down or side-on in mid cartwheel, one hand on the rock, all four limbs out, cloth making a circle.
+
+## Beaten, and furious
+
+Read from the fighter's own numbers, never written back. **Proposed, for Game Design to rule:** beaten is hit points under a third; furious is tier 3 or over with energy above 60%.
+
+| | Beaten | Furious |
+| :--- | :--- | :--- |
+| First touch | looser, the head knocks back, a second smaller hit of the skull | tighter, teeth, fists stay closed |
+| The try | weaker: the hand only brushes and folds | bigger: it tears a slab-sized gouge and the arm takes the jolt |
+| The one that works | does not fully work: a second catch is needed, 12 ticks late | earlier by 10 ticks |
+| Get-up | starts only at the stop; to one knee, stays there, breathing | starts earlier; comes off the ground already moving toward the foe |
+| End | heavy: on a knee. Proud: standing but holding the ribs. Reckless: sits, shakes head, then up | heavy: stamps once. Proud: does not dust off. Reckless: no grin |
+| Hurt arm | it trails and is never used to brake | the same: rage does not mend it |
+
+The beaten versions must still end inside the sim's 45 ticks of down: they look slower by starting later, not by taking control away longer.
+
+## Poses
+
+| Version | New | Reused |
+| :--- | :--- | :--- |
+| Proud | 6: `sp.flat`, `sp.turn`, `sp.stand`, `sp.pitch`, `sp.claw`, `sp.ride` (first sketches: `pending/slide-performance/`) | `gc.lip_launch` for the arch, `gc.getup_quick.rise`, the stance |
+| Heavy | 5: `hv.shoulder`, `hv.fist_skip`, `hv.plough_elbow`, `hv.knee_fist`, `hv.look_up` | `skid.back`, `gc.getup_slow.kneel` and `rise` |
+| Reckless | 7: seat ride, face drag, arm caught, cartwheel (2), spin up, loose end | `gc.tech_flip.*` for the turn |
+| Beaten and furious | 0: timing, weights and the two end poses above (2) | |
+
+## Build first: proud
+
+It has the clearest story to read from the side (flat, stands and fails, claws, rides out standing), so it tells us soonest whether Orb likes a performed slide at all. Heavy is cheaper and second; it mostly re-times and re-weights what exists. Reckless is last: it turns the whole body over while sliding and needs the most care not to fight the sim's own roll.
+
+**What it needs from others**
+- **Nothing from Simulation** to draw it: speed, `f.slide`, `f.tumbleT`, the `land` and `bounce` events and hit points are there.
+- The tumble brace fix (start from `f.tumbleT`) comes with it.
+- VFX: the furrow and grit from the hand and the boots, not from the middle of the body, and a slab thrown at the failed try.
+- Audio: the scrape, the catch, the rip free.
+
+**Risks, said now**
+- **Standing up while the sim still says "sliding"** can look like floating where the ground dips. It needs the feet placed on their ground (park 2 of `feet-on-broken-ground.md`).
+- **Cloth:** today's cloth hangs from the back, bends one way and does not touch the legs. It will stream and overshoot, but a long one will pass through a kneeling leg.
+- **A short slide** (under about 40 ticks) has no room for try-and-work: it plays the first touch and the rise only.
+- A clawing hand cannot be truly pinned to one spot on the ground; it is posed trailing.
