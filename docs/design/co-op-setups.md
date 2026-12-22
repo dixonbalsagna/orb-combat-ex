@@ -1,6 +1,6 @@
 # Co-op set-ups and pay-offs, the beam clash, ranged tuning, game speed
 
-Owner: Game Design. 21 December 2026, twelfth cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changed when a body you've sent to your partner is yours to hit again (§2). The twelfth answers Camera (`docs/camera/co-op-passes.md`): what happens to a return nobody meets (§4), and why the cap stays while the tell comes sooner (§7, C7a). Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
+Owner: Game Design. 21 December 2026, thirteenth cut. Paper only, but Research's toy has run this rule thousands of times by script and it climbs (`prototype/rally-toy/FINDINGS.md`, last heading, and `lab-9.txt`), and Combat has measured the pass (`docs/combat/co-op-pass-and-rally.md`). The eleventh cut changed when a body you've sent to your partner is yours to hit again (§2). The twelfth answered Camera (`docs/camera/co-op-passes.md`): what happens to a return nobody meets (§4), and why the cap stays while the tell comes sooner (§7, C7a). The thirteenth follows Research's check of the eleventh: "no room for a return" is 2 bh, not 5 (§4), two figures of mine are corrected, and §2 says what you may still do to your own pass. Section and piece numbers are unchanged. Earlier cuts and their reasons are in git.
 
 **Orb (21 December, `docs/ep/reviews/orb-lan-playtest-2026-12-20.md`):** "one player should be able to knock an opponent into the air, then the co-op partner could opt to rush attack and ping pong the enemy back, or spike them into the ground, or alternately charge up a beam attack and fire it at the airborne enemy. lets look for opportunities for emergent co-operative attacks that can be set up from either player's ring, given an appropriate distance and a fair timing window." Orb's later answers are in `docs/ep/reviews/orb-coop-feel-answers-2026-12-21.md`.
 
@@ -62,25 +62,38 @@ A **sent body** is a broken pack body or a launched fighter. Each touch changes 
 - **3.2 stays.** From 2.5 to 4 it climbs well; at 2 it tops out near 1,460, and at 5 it's at the cap by the second return (*toy*).
 - **The sixth hit ends it.** Hits come 37 to 47 ticks apart, and even hands that need 36 ticks keep it climbing at 24 bh. Only slow hands standing close lose it early (at 8 bh, after two returns) (*toy*).
 
-**Mashing works, and that's welcome.** With the rule below, two mashers climb about as fast as two who time it, but they lose the body sooner: flying at it with the stick held, 24 bh apart, 28 rallies in 100 end before the fourth return, against none for players who time it (*toy*). Orb's line is "Mashing: fine for beginners; experts should beat it" (vision.md, Questionnaire 8). Experts beat it by keeping the rally alive, and by choosing: a charged return, a line through a building, the spike, the beam.
+**Mashing works, and that's welcome.** Two mashers climb about as well as two who time their mediums: 1,467 to 2,197 by the fourth return at 24 bh, against 1,206 to 2,153 (*toy*). Orb's line is "Mashing: fine for beginners; experts should beat it" (vision.md, Questionnaire 8).
+
+**Experts beat it with the charged return, which is already a timed press.** As the body comes, hold the right stick toward your partner for 12 ticks (level 1), and let go as it arrives. That's a heavy.
+- Two players who return with heavies go 1,515, 2,189 and 2,500: the cap by the third return. Mashed mediums don't reach it in six (*toy*: my run, 12 to 24 bh, without the hold's own 12 ticks).
+- It costs its usual energy, and a pack blow spoils it, so it takes a cleared space or a partner covering you.
+- They also choose: a line through a building, the spike, the beam, the double-team smash (§4).
+- **A tap earns nothing extra for timing.** I tried paying more for a blow that lands close to where you stood. Mashers earned it more often than players who time it. Paying for a single clean press would punish anyone who hits the pack between returns.
 
 **One thing in it isn't welcome:** a masher spoils a good partner's rally by hitting their own pass again on its way out, at a plain 301. So:
 
-**A body you've sent to your partner is theirs until they touch it or it lies still on the ground.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike pointed at it does.** Any other press goes to another enemy, or swings.
+**A body you've sent to your partner is theirs until they touch it or it lies still on the ground.** Your X, Y and B don't pick it, wherever you hold the left stick. **Only a right-stick strike pointed at it does.** Any other X, Y or B goes to another enemy, or swings.
 - **What counts as sent to them:** a pass (§3), a throw or strike aimed at them, and any X or Y on a body they sent, however close together you stand.
 - **What doesn't:** your own juggle, an up strike, or a strike you pointed somewhere else. If your partner is down or has left, it's all yours.
 
-**It closes four gaps in the tenth cut,** which gave the body back when it hopped, when it had gone past your partner, when you hit it within 5 bh of them, or when the left stick pointed at it. One masher with a good partner, stumbles in 100 rallies (*toy*: my run on a copy of Research's page, 200 serves each, for Research to confirm):
+- **You can still shoot it, beam it or tackle it,** because each of those is aimed on purpose. A shot or a beam moves it and leaves it your partner's, so a beam can speed your own pass on its way. A tackle makes it yours for as long as you carry it, and a throw aimed at your partner makes it theirs again.
+
+**It closes the gaps in the tenth cut,** which gave the body back when it hopped, when it had gone past your partner, when you hit it close to them, or when the left stick pointed at it. Stumbles in 100 rallies (*toy*, Research, 200 serves each):
 
 | Body heights apart | 5 | 8 | 12 | 16 | 24 | 32 |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Tenth cut, stick at rest | 59 | 69 | 31 | 6 | 54 | 65 |
-| **This rule, stick at rest** | 0 | 0 | 0 | 0 | 0 | 0 |
+| One masher, stick at rest: tenth cut | 80 | 66 | 28 | 6 | 53 | 65 |
+| **this rule** | 0 | 0 | 0 | 0 | 0 | 0 |
+| One masher, stick held toward the body: tenth cut | 97 | 99 | 100 | 91 | 32 | 36 |
+| this rule, no room within 5 bh | 2 | 2 | 0 | 4 | 8 | 9 |
+| **this rule, no room within 2 bh** | 0 | 0 | 1 | 0 | 0 | 0 |
+| Two mashers, stick held: this rule at 5 bh | 57 | 30 | 35 | 26 | 31 | 4 |
+| **this rule at 2 bh** | 0 | 0 | 0 | 0 | 0 | 0 |
 
-- **At 24 bh it was the hop:** about 8 stumbles in 10 came after the body's first landing. Close up, shutting the 5 bh gap alone changed little (62 to 56 at 5 bh); dropping "gone past them" as well ended it.
-- **The left stick was the worst, and nobody had measured it.** People who mash hold the stick toward the enemy, and that counted as pointing. At 16 bh it's 78 stumbles in 100. At 24 the first return is the masher's own 301, and only 9 rallies in 100 climb. With this rule none stumble at 8, 16 or 24, and 93 or more climb.
-- **24 bh isn't too far for a rally.** A tap's pass gives you a rush of about 28 (§4).
-- **The price:** if your partner ignores a pass, you don't get it back until it lies still. In a pack there's always another enemy to hit. If QA finds many passes nobody touches, the first thing to try is giving the body back at its first landing.
+- **People who mash hold the stick toward the enemy,** so those are the rows that matter. The left stick no longer counts as pointing at your own pass.
+- **24 bh isn't too far for a rally.** A tap's pass gives you a rush of about 28 (§4). One masher who flies after their own pass from 24 bh or more still ends 7 to 10 rallies in 100 before the fourth return.
+- **The price:** if your partner ignores a pass, you don't get it back until it lies still. If they let one in four go by, 38 rallies in 100 end before the fourth return (*toy*). In a pack there's always another enemy to hit. If QA finds many passes nobody touches, the first thing to try is giving the body back at its first landing.
+- **Corrected:** the eleventh cut said that none stumble with the stick held, and that 28 in 100 of two mashers' rallies end early. Both came from a fault in the lab's masher.
 
 **Alone, this changes:**
 - a flying body can be hit until it lands;
@@ -135,7 +148,9 @@ Every other solo send is today's.
 - **A change of hands starts the juggle fresh:** the 2.5 s and the 0.85 begin again. Six hits in all still end it. Without this, a hard return flies longer than the juggle is allowed to last.
 - **A planned smash can't be juggled until it arrives.** Your partner can drive it on (§2).
 - **A return goes at your partner.** When your partner hit it last, X or Y sends it back at them, on the flatter line that comes down in their reach. If the blow is too weak to get there, it goes as far towards them as it can. If they're down, it's today's send.
-  - **Within 5 bh of each other** (*first value*) there's no room for a return, so it goes along your blow's own line, still with the 3.2: a double-team smash. It still counts as sent to them (§2), so close up you take turns.
+  - **Within 2 bh of each other** there's no room for a return, so it goes along your blow's own line, still with the 3.2: a double-team smash. It still counts as sent to them (§2), so close up you take turns.
+    - **It was 5, and that was wrong.** Two people flying at the same body are nearly always that close, and often past it, so the blow sent it on the way it was already going, at a flat 963 (Research). At 2 that all but stops.
+    - **The smash is now something you choose.** From any distance, a right-stick strike pointed away from your partner sends it that way with the full 3.2.
   - **You can always choose otherwise:** a right-stick strike goes where you point it, and B spikes it. Point the strike within 45° of your partner and it's aimed at them too.
   - Aimed on the flat line a rally stays under about 8 bh, pass included (*toy*).
 - **Point at a flying body and press.** Point as today: the left stick within 45°, or a right-stick strike toward it. For a body you've sent to your partner, only the right stick counts (§2).
@@ -256,7 +271,7 @@ About 1M tokens is one session with its gates. Sizes are guesses until the owner
 | Hits multiplied on a body your partner didn't send last, or after only a bolt of theirs | 0 |
 | Returns that leave at least a quarter slower than the one before (up strikes left out) | Under 5 in 100 for players who time it |
 | X, Y or B presses that hit a body the presser has sent to their partner, before the partner touches it or it lies still | 0 |
-| Rallies with one masher and one good partner that stumble, the masher's stick at rest and held toward the body | Under 5 in 100 each |
+| Rallies that stumble with one masher and one good partner, and with two mashers; the stick at rest and held toward the body | Under 5 in 100 each |
 | Passes and returns nobody touched before they lay still | Reported |
 | Charged strikes not pointed down that slam (before the cap); throws onward that leave slower than the carry, the cap aside | 0; 0 |
 | Speeds over the cap; launches the cap cut | 0; 0 |
