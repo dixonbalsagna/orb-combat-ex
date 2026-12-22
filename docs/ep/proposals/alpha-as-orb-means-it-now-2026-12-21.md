@@ -89,7 +89,7 @@ Proposed new exit lines, each from an ask of Orb's that nothing measures today.
 | N-7 | No camera move in a crowd fight that Orb would call untenable; moves ease | 10 Dec: "absolutely untenable" |
 | N-8 | Craters, slides and rubble last the match, and no camera move makes the ground quiver | 19 Dec: "camera movements must not cause the terrain to quiver" |
 | N-9 | The low setting plays the same match as the richer one | ADR 0016; my rule, accepted by the EP |
-| N-10 | Every word a friend meets is plain "what you press and see"; no story or spoken lines | Waits on answer 3. 21 Dec: "the creative writing is where we're stumbling" |
+| N-10 | Every word a friend meets is plain "what you press and see"; no story. Any spoken line in the copy has come through the voice lab | Waits on answer 3. 21 Dec: "the creative writing is where we're stumbling" |
 
 ## 4. The content line: what I think is after alpha unless Orb says otherwise
 
@@ -104,8 +104,10 @@ Alpha has had no line between "in" and "after" since the restart. This is my gue
 | The richer picture (real light and shadow) | Plans only; the first scene can follow the next pre-alpha copy |
 | Music that changes with the fight, and fighter motifs | Asked 21 Dec; Audio is planning. Alpha's music is its own open question: Orb said on 19 Dec "hold the build until there's a real track", then no music for the friend's copy |
 | 3D character models, fighters three and four | Asked 21 Dec; Research is reading |
-| Voice lines, the voice panel, story, names, lore | Answer 3 |
+| Story, names, lore | Answer 3 |
 | Seeking out buildings, and the hero and villain ideas as events | ADR 0014: held for the campaign |
+
+**Open, and not guessed:** spoken lines. Orb restarted the voice lab on 21 December, so the lines are being tuned now, in blind rounds of twelve that Orb only marks. Whether they are switched on in alpha, or tuned now and switched on after, is answer 3. The still voice panel follows that answer. (My first cut of this page guessed "after alpha"; the restart overtook the guess.)
 
 **In alpha, by my guess, though not built:** the beam struggle re-cut (duels are in, and Orb asked for the polish); the pass over game speed; D-pad Up and the rings; the partner inset; bodies through buildings.
 
@@ -124,7 +126,7 @@ Tools' count (about 50 rows today, 78a50b228) sizes the landing. If it's too big
 
 - **Answer 1 (what alpha means):** every Open mark on modes; section 4's guesses.
 - **Answer 2 (the Deck):** X-01, X-18, X-19, X-22, X-24, and the Deck speed-test page.
-- **Answer 3 (writing):** N-10, and every writing page in Orb's folders.
+- **Answer 3 (writing):** N-10, whether spoken lines are on in alpha, and every writing page in Orb's folders except the voice-lab rounds.
 
 Then Production Ops can re-base the register against sections 1 to 3, with each director confirming its own rows.
 

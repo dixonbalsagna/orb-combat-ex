@@ -62,7 +62,7 @@ Orb said on 19 December that every Urgent page was done. None of the eleven page
 - 05 Business - Legal's open questions (30 October). At least its first item is about the demo.
 - 2 Try - Steam Deck speed test. Depends on Orb's answer 2 on the on-track page.
 
-**Every writing page** (03 Voice, 06 pillar 2 wording, 10 Name, 2 Decide - words in the new menus, 3 Read - caption words, Decide - words your friends will meet, Read - privacy words, and the whole Someday folder's names, lore, story and voice pages) depends on Orb's answer 3 on the on-track page. If Orb says yes, they all leave Orb's sight until after alpha, except words Legal must have Orb's eye on before a friend plays.
+**Every writing page** (03 Voice, 06 pillar 2 wording, 10 Name, 2 Decide - words in the new menus, 3 Read - caption words, Decide - words your friends will meet, Read - privacy words, and the whole Someday folder's names, lore, story and voice pages) depends on Orb's answer 3 on the on-track page. If Orb says yes, they all leave Orb's sight until after alpha, except words Legal must have Orb's eye on before a friend plays, and the voice-lab rounds Orb restarted on 21 December (twelve lines at a time, marks only). The on-track draft was edited the same evening to carve those rounds out and to ask about spoken lines instead of guessing.
 
 ## Rules I held the drafts to
 

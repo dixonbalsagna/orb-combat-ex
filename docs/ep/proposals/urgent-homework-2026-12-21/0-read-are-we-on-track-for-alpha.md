@@ -50,9 +50,9 @@ You said creative writing is where we stumble, and that you don't want the workl
 
 What I think you'd want for alpha:
 - The game says only what it must: buttons, menus and hints, in the same plain "what you press and what you see" words these pages use.
-- No story, no spoken lines, and the placeholder names stay.
+- No story, and the placeholder names stay.
 - You're shown a line only when you trip over one in play, like the charge hint you called "very bad phrasing".
-- Every other writing page waits until after alpha, and nobody sends you a new one before then.
+- Every other writing page waits until after alpha, except the voice-lab rounds you asked for: twelve lines at a time, and you only mark the ones that read as machine-written.
 
 ## Three answers
 
@@ -70,6 +70,6 @@ What I think you'd want for alpha:
 
 -->
 
-**3. Writing.** Is the plan above right: plain button words only, no story or spoken lines in alpha, and no writing pages for you until after? (My guess: yes.)
+**3. Writing.** Is the plan above right: plain button words only, no story in alpha, and only the voice-lab rounds until after? And spoken lines: in alpha, or tuned now and switched on after?
 
 -->
