@@ -379,6 +379,7 @@ func _initialize() -> void:
 	await _paceRow()
 	await _onlineRow()
 	await _onlineFailRows()
+	await _onlineOnlyRow()
 	_webBuildRow()
 	await _rfRow()
 	print("LAN CARDS: %d check(s) failed" % fails)
@@ -392,6 +393,7 @@ func _pc(me: String, host: bool, opts: Dictionary) -> PC:
 	pc.game.bendWorld = bool(opts.get("bend", false)) and not host
 	pc.link = NetLanLink.new(pc.game)
 	pc.link.me = me
+	pc.link.lanOn = not bool(opts.get("onlineOnly", false))
 	pc.link.clock = func() -> float: return clockMs
 	pc.link.saveDir = ProjectSettings.globalize_path(DIR)
 	pc.link.giveUpMs = 2000.0
@@ -1228,6 +1230,34 @@ func _webBuildRow(control: bool = false) -> void:
 	var native: bool = link.lan_available()
 	NetWebRtc.webBuild = -1
 	ok(web and native, "a web build offers neither Online nor the home network, and a native build offers the home network (%s %s)" % [web, native])
+
+
+## A copy that offers Online and not the home network (a friend's: the game's lan_play off, online_play on; Legal RL-339): its menu can
+## start Play online and not Play over a network, its link refuses the home network's Host and Join, and Play online still works.
+func _onlineOnlyRow() -> void:
+	_fresh()
+	var pair: Dictionary = {}
+	var w: Array = wire
+	var h: PC = await _pc(HOST_AT, true, {"onlineOnly": true})
+	h.link.rtcFn = func(): return _fakeRtc(pair, w, HOST_AT, ONLINE_HOST, "")
+	h.hud.lan_link = h.link   # handed over again: the menu reads what a link offers when it gets it
+	var menu: bool = UiModes.ready("online") and not UiModes.ready("lan") and not h.link.lan_available()
+	h.link.host({})
+	var noHost: bool = h.link.lan == null and h.states.is_empty()
+	h.link.find({})
+	var noJoin: bool = h.link.lan == null and h.states.is_empty()
+	UiData.rf_net_lock = true
+	h.hud.opts["reduce_flashing"] = true
+	h.link.host({"online": true})
+	_frames([h], BUILD_FRAMES + 10, func() -> bool: return _names(h).has("online_host_code") or _names(h).has("failed"))
+	var online: bool = _names(h).has("online_host_code")
+	h.link.cancel()
+	h.link.lanOn = true
+	h.hud.lan_link = h.link
+	var told: bool = UiModes.ready("lan")   # and with the home network on, the same menu does offer it
+	ok(menu and noHost and noJoin and online and told,
+		"online only (a friend's copy): the menu offers Play online and not the home network, the link refuses the home network's Host and Join, Play online makes its code, and with the network on the menu offers it (%s %s %s %s %s; %s)" % [menu, noHost, noJoin, online, told, str(_names(h))])
+	await _done([h])
 
 
 func _cancelRow() -> void:

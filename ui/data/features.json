@@ -60,6 +60,7 @@
     "menus_rail": true,
     "menu_modes": true,
     "testers_package": false,
+    "online_play": false,
     "dev_keys": false,
     "cosmetics": false,
     "recipe_live": false,

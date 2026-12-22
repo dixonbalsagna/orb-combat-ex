@@ -173,7 +173,7 @@ var _pm_focus := 0                    # index into UiPause.ids(_pm_confirm)
 var lan_link: Object = null:
 	set(v):
 		lan_link = v
-		UiModes.lan_ready = v != null
+		UiModes.lan_ready = v != null and (not v.has_method("lan_available") or bool(v.call("lan_available")))   # a link that offers Online alone has no network row
 		UiModes.online_ready = v != null and v.has_method("online_available") and bool(v.call("online_available"))
 var lan := UiLanFlow.new()
 var _lan_rf_before: bool = true   # the player's own Reduce flashing while network play holds it on

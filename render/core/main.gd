@@ -116,7 +116,7 @@ var _bench_two := PackedFloat64Array()     # wall-clock frame ms while two full 
 var _bench_other := PackedFloat64Array()   # ... and otherwise
 var ui_hud: UiHud                 # UI's HUD
 ## Play over a network (docs/ui/lan-cards.md section 8a): Netcode's link (net/lan_link.gd), loaded by its path only in a build that packs the
-## network and switches it on (ui/data/features.json lan_play), never on the web. Nothing here names a net class: a build without net/ (every
+## network and switches it on (ui/data/features.json lan_play: the home network and Online; online_play: Online alone), never on the web. Nothing here names a net class: a build without net/ (every
 ## public one, Legal RL-204) runs as before, and the menu's row says Coming.
 const LAN_LINK := "res://net/lan_link.gd"
 var lan_link = null
@@ -206,8 +206,9 @@ func _ready() -> void:
 	if not OS.has_feature("web"):
 		ui_hud.lan_report_fn = _record_report   # A-UI-02: a solo or couch match is kept as a file in user://reports/ (MatchRecorder); the web page has its own download
 		UiReportLogs.start(MatchRecorder.DIR)   # X-28: the report folder also gets the game's logs; a start after a run that did not close properly puts the dead run's log there at once (ui/core/ui_report_logs.gd)
-	if not manual and UiData.feature("lan_play") and not OS.has_feature("web") and ResourceLoader.exists(LAN_LINK):
+	if not manual and (UiData.feature("lan_play") or UiData.feature("online_play")) and not OS.has_feature("web") and ResourceLoader.exists(LAN_LINK):
 		lan_link = load(LAN_LINK).new(self)
+		lan_link.lanOn = UiData.feature("lan_play")   # before the HUD has the link: its menu reads what the link offers then
 		lan_link.onState = ui_hud.net_state   # the link's states, to the cards
 		ui_hud.lan_link = lan_link
 		ui_hud.report_lan = true   # the report zip takes the saved folder beside the game, where a network match is kept

@@ -37,6 +37,7 @@ var openFn: Callable            # NetLan.openFn: a check's in-memory link; none:
 var clock: Callable             # () -> ms; none: the wall clock
 var giveUpMs: float = GIVE_UP_MS
 var saveDir: String = ""        # NetLan.saveDir ("": beside the game)
+var lanOn: bool = true          # this copy offers the home network (the game's lan_play switch); off: Online only, as a friend's copy is (Legal RL-339)
 var leavingLans: Array = []     # NetLans saying bye after leave(), framed until they close
 var _role: String = ""          # "host" or "join"
 var _startReq: Array = []       # [seed, ai, setup]: a match for the game to start on the next poll (never inside the game's own tick)
@@ -59,7 +60,7 @@ func host(cfg: Dictionary) -> void:
 		lan = _newLan()
 		lan.hostOnline(NetOnline.new(NetOnlineCode.OFFER, _rtc()), _now())
 	else:
-		if not _haveHome():
+		if not lanOn or not _haveHome():
 			return
 		lan = _newLan()
 		_discLink = _discovery()
@@ -74,7 +75,7 @@ func find(cfg: Dictionary = {}) -> void:
 	_drop()
 	_role = "join"
 	var on: bool = bool(cfg.get("online", false))
-	if not on and not _haveHome():
+	if not on and (not lanOn or not _haveHome()):
 		return
 	lan = _newLan()
 	lan.adoptOffers = true    # this PC builds the host's match from its offer (PROTO 10)
@@ -110,10 +111,10 @@ func online_available() -> bool:
 	return rtcFn.is_valid() or NetWebRtc.available()
 
 
-## Whether this copy can play on the home network: not in a browser, which can't open the game's UDP port or hear the home network's
+## Whether this copy can play on the home network: switched on (lanOn), and not in a browser, which can't open the game's UDP port or hear the home network's
 ## broadcast. A web build is a test tool only (ADR 0016) and offers neither this nor Online.
 func lan_available() -> bool:
-	return not NetWebRtc.isWeb()
+	return lanOn and not NetWebRtc.isWeb()
 
 
 func _rtc():
