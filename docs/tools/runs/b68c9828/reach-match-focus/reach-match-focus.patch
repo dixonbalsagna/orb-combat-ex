@@ -1,0 +1,32 @@
+diff --git a/tools/first-run/reach-match.sh b/tools/first-run/reach-match.sh
+index 35bbd6fc7..4278b4190 100644
+--- a/tools/first-run/reach-match.sh
++++ b/tools/first-run/reach-match.sh
+@@ -18,9 +18,12 @@ sum() { if command -v sha1sum >/dev/null 2>&1; then sha1sum "$1"; else shasum "$
+ newest() { p=$(find "$work/frames" -name 'f*.png' | sort | tail -n 2 | head -n 1); [ -n "$p" ] && sum "$p"; }
+ step() { echo "    step: $1 (frame $(count), second $(( $(date +%s) - started )))"; }
+ finish() {   # finish <exit> <line>
+-  kill "$game" 2>/dev/null; [ -z "$helpers" ] || kill $helpers 2>/dev/null
++  kill "$game" 2>/dev/null; wait "$game" 2>/dev/null; ended=$?; [ -z "$helpers" ] || kill $helpers 2>/dev/null
+   echo "$2"
+-  if [ "$1" != "0" ]; then echo "    the program's own last lines:"; tail -n 20 "$log" 2>/dev/null | sed 's/^/    | /'; fi
++  if [ "$1" != "0" ]; then
++    echo "    the program ended with status $ended after $(count) frames; its log has $(wc -l < "$log" | tr -d ' ') lines, the last of them:"; tail -n 20 "$log" 2>/dev/null | sed 's/^/    | /'
++    [ ! -s "$work/screen.log" ] || { echo "    the virtual screen's last lines:"; tail -n 5 "$work/screen.log" | sed 's/^/    | /'; }
++  fi
+   rm -rf "${work:?}/frames"
+   exit "$1"
+ }
+@@ -61,9 +64,9 @@ wait_frames 60
+ grep -i -m 2 'OpenGL API\|Metal\|Vulkan' "$log" | sed 's/^/    /'
+ settle 4; step "the first screen"
+ press Return; wait_frames 10; settle 3     # Against the computer: the setup screen with the flashing warning
+-press Up; wait_frames 5; settle 2
+-press Up; wait_frames 5; settle 2
+-press Return; wait_frames 10; settle 3     # I understand, start
++# The friend build carries the testers' menu: this page opens with the focus already on "I understand, start", and takes no Start press in its first second of game time (60 frames here).
++wait_frames 90
++press Return; wait_frames 240              # I understand, start; then the planet loads
+ press Escape                               # close the card
+ wait_frames 120
+ n=$(moving); step "after the card: $n different pictures among the last 12"
