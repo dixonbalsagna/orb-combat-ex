@@ -1,6 +1,7 @@
 // The turnstile: a machine-wide limit on Godot jobs at once, with a waiting line (Tools, 2026-12-21; the EP's brief: seventeen ran at once and the critical gate starved). docs/tools/turnstile.md.
 //   node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> [--dir <folder>]    waits for a place for the job of process <pid> (tools/godot-run.sh does this)
 //   node tools/machine/turnstile.mjs status [--dir <folder>]                                                                     who is running and who is waiting
+//   node tools/machine/turnstile.mjs first <session> [--only] [--minutes N] [--dir <folder>] | first --clear                     one session goes ahead of everyone (--only: nobody else starts); ends by itself
 // A job holds its place for as long as its process lives: nothing has to be given back, and a dead process's ticket is removed by whoever looks next (the PID is checked; a file alone holds nothing).
 // The line: gates first; then sessions under their share (limit / sessions with jobs) before sessions over it; then short jobs before normal ones (a normal one waiting 5 minutes counts as short, so
 // short ones cannot keep it out); then who came first. A session over its share still gets a free place when nobody under theirs wants it.
@@ -22,21 +23,33 @@ export function limitOf(env = process.env) {
 export const dirOf = (given, env = process.env) => given || env.ORB_TURNSTILE_DIR || join(homedir(), '.orb-turnstile');
 export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
+const isFirst = (first, t) => !!first && String(t.session).startsWith(first.session);
+const firstFile = (dir) => join(dir, 'first.json');
+/** The session named to go first, or null. One past its time is removed, so a forgotten one ends by itself. */
+export function readFirst(dir, now = Date.now()) {
+  let f = null;
+  try { f = JSON.parse(readFileSync(firstFile(dir), 'utf8')); } catch { return null; }
+  if (f && typeof f.session === 'string' && f.session && f.until > now) return f;
+  rmSync(firstFile(dir), { force: true });
+  return null;
+}
+const clock = (ms) => new Date(ms).toTimeString().slice(0, 5);
+
 /** Who may run now, and the line behind them. `tickets`: live ones only. Returns { admit: [pid], line: [pid] } (line = those still waiting, first first). Pure. */
-export function plan(tickets, limit, now) {
+export function plan(tickets, limit, now, first = null) {
   const running = tickets.filter((t) => t.state === 'running');
   let free = Math.max(0, limit - running.length);
   const held = new Map();
   for (const t of running) held.set(t.session, (held.get(t.session) || 0) + 1);
   const share = Math.max(1, Math.ceil(limit / Math.max(1, new Set(tickets.map((t) => t.session)).size)));
   const rank = (t) => (t.class === 'gate' ? 0 : t.class === 'short' || now - t.arrived >= AGE_MS ? 1 : 2);
-  const key = (t) => [t.class === 'gate' ? 0 : 1, (held.get(t.session) || 0) >= share ? 1 : 0, rank(t), t.arrived, t.pid];
+  const key = (t) => [isFirst(first, t) ? 0 : 1, t.class === 'gate' ? 0 : 1, (held.get(t.session) || 0) >= share ? 1 : 0, rank(t), t.arrived, t.pid];
   const before = (a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
   const waiting = tickets.filter((t) => t.state !== 'running'), admit = [], line = [];
   while (waiting.length) {
     waiting.sort(before);
     const t = waiting.shift();
-    if (free > 0) { free--; admit.push(t.pid); } else line.push(t.pid);
+    if (free > 0 && !(first?.only && !isFirst(first, t))) { free--; admit.push(t.pid); } else line.push(t.pid);
     held.set(t.session, (held.get(t.session) || 0) + 1);
   }
   return { admit, line };
@@ -86,37 +99,49 @@ export function takePlaceSync({ pid = process.pid, cls = 'normal', session = pro
       const got = locked(d, () => {
         const all = readTickets(d), me = all.find((t) => t.pid === pid);
         if (!me) return { gone: true };
-        const p = plan(all, limit, Date.now());
+        const first = readFirst(d), p = plan(all, limit, Date.now(), first);
         if (p.admit.includes(pid)) { writeTicket(d, { ...me, state: 'running', started: Date.now() }); return { in: true }; }
-        return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class };
+        return { place: p.line.indexOf(pid) + 1, running: all.filter((t) => t.state === 'running').length, cls: me.class, held: first?.only && !isFirst(first, me) ? ` Only ${first.session} may start until ${clock(first.until)}.` : '' };
       });
       if (got.in) return true;
       if (got.gone) return true;   // someone cleared the folder: run
-      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(`godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}). The time limit starts when the run does.`); }
+      if (Date.now() - said >= SAY_AGAIN_MS) { said = Date.now(); say(`godot-run: waiting for a place: ${ordinal(got.place)} in line (${got.running} of ${limit} running; class ${got.cls}).${got.held} The time limit starts when the run does.`); }
       sleep(POLL_MS);
     }
   } catch (e) { say(`godot-run: the turnstile did not work (${e.message}): running without it`); return true; }
 }
 
-export function statusLines(tickets, limit, now) {
+export function statusLines(tickets, limit, now, first = null) {
   const age = (t) => `${Math.round((now - t) / 1000)} s`;
   const row = (t, since) => `  ${String(t.pid).padStart(7)}  ${t.class.padEnd(6)}  ${String(t.session).slice(0, 8).padEnd(8)}  ${age(since).padStart(7)}  ${t.label}${t.class === 'short' && t.state === 'running' && now - t.started > 180000 ? '  (over 3 minutes: not short)' : ''}`;
   const running = tickets.filter((t) => t.state === 'running').sort((a, b) => a.started - b.started);
-  const { admit, line } = plan(tickets, limit, now);
+  const { admit, line } = plan(tickets, limit, now, first);
   const order = [...admit, ...line].map((p) => tickets.find((t) => t.pid === p));
-  return [`Godot jobs: ${running.length} of ${limit} running, ${order.length} waiting`, ...(running.length ? ['running (pid, class, session, for, what):', ...running.map((t) => row(t, t.started))] : []), ...(order.length ? ['waiting, in order:', ...order.map((t) => row(t, t.arrived))] : [])];
+  const named = first ? [`goes first: ${first.session}${first.only ? ', and nobody else starts' : ''}, until ${clock(first.until)}`] : [];
+  return [`Godot jobs: ${running.length} of ${limit} running, ${order.length} waiting`, ...named, ...(running.length ? ['running (pid, class, session, for, what):', ...running.map((t) => row(t, t.started))] : []), ...(order.length ? ['waiting, in order:', ...order.map((t) => row(t, t.arrived))] : [])];
 }
 
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const dir = opt('--dir');
-  if (argv[0] === 'status') { for (const l of statusLines(readTickets(dirOf(dir)), limitOf(), Date.now())) console.log(l); return 0; }
+  if (argv[0] === 'status') { for (const l of statusLines(readTickets(dirOf(dir)), limitOf(), Date.now(), readFirst(dirOf(dir)))) console.log(l); return 0; }
+  if (argv[0] === 'first') {
+    const d = dirOf(dir), name = argv[1];
+    if (name === '--clear') { rmSync(firstFile(d), { force: true }); console.log('turnstile: nobody is named to go first'); return 0; }
+    const minutes = Number(opt('--minutes') ?? 120);
+    if (!name || name.startsWith('--') || !(minutes > 0)) { console.error('turnstile: first <session id, its start, or its ORB_SESSION name> [--only] [--minutes N] | first --clear'); return 2; }
+    mkdirSync(d, { recursive: true });
+    const first = { session: name, only: argv.includes('--only'), until: Date.now() + minutes * 60000 };
+    writeFileSync(firstFile(d), JSON.stringify(first));
+    console.log(`turnstile: ${name} goes first${first.only ? ', and nobody else starts,' : ''} until ${clock(first.until)}. Nothing running is stopped.`);
+    return 0;
+  }
   if (argv[0] === 'wait') {
     const pid = Number(opt('--pid'));
     if (!Number.isInteger(pid) || pid <= 0) { console.error('turnstile: --pid <process id> of the job'); return 2; }
     return takePlaceSync({ pid, cls: opt('--class') || 'normal', session: opt('--session') || undefined, label: opt('--label') || '', dir }) ? 0 : 1;
   }
-  console.error('usage: node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> | status [--dir <folder>]');
+  console.error('usage: node tools/machine/turnstile.mjs wait --pid <pid> --class gate|normal|short --session <id> --label <text> | status | first <session> [--only] [--minutes N] | first --clear');
   return 2;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));

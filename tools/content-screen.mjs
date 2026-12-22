@@ -176,8 +176,24 @@ export function screen(root, rules) {
 
 export function loadRules(file = join(HERE, 'content-screen.json')) { return JSON.parse(readFileSync(file, 'utf8')); }
 
+/** The arguments the screen does not take (a file name given to it was once ignored in silence, and the whole tree was scanned: 2026-12-21). Pure. */
+export function unknownArgs(a) {
+  const out = [];
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === '--json') continue;
+    if ((a[i] === '--root' || a[i] === '--rules') && i + 1 < a.length) { i++; continue; }
+    out.push(a[i]);
+  }
+  return out;
+}
+
 function main() {
   const a = process.argv.slice(2);
+  const extra = unknownArgs(a);
+  if (extra.length) {
+    console.error(`content screen: it takes no file names and reads the whole tree (--root <dir> for another tree, --rules <file>, --json). Not understood: ${extra.join(' ')}`);
+    process.exit(2);
+  }
   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
   const root = resolve(opt('--root', join(HERE, '..')));
   const rules = loadRules(opt('--rules') ? resolve(opt('--rules')) : undefined);

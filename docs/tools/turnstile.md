@@ -24,6 +24,16 @@ A waiting run prints one line with its place (again every 5 minutes). The wait d
 
 A place is held by a live process, not by a file: a killed or crashed job frees it at once. If the turnstile cannot work, the run goes ahead and says so. CI is never queued.
 
+## One session first (for the EP)
+
+```bash
+node tools/machine/turnstile.mjs first simulation                 # its jobs go ahead of everyone's, gates included
+node tools/machine/turnstile.mjs first simulation --only          # and nobody else starts: the PC drains to that session
+node tools/machine/turnstile.mjs first --clear
+```
+
+The name is the start of a session id (the column in `--status`) or the `ORB_SESSION` name it runs under. It ends by itself after 2 hours (`--minutes N`). Nothing running is stopped, and only runs through the launcher are held.
+
 ## What it does not see
 
 - **A timeout outside the launcher** (`timeout 600 bash tools/godot-run.sh ...`, or a Node script's `spawnSync` timeout) still counts the waiting. Use `--time-limit` instead.

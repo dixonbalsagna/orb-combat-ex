@@ -1,0 +1,56 @@
+diff --git a/tools/content-screen-selftest.mjs b/tools/content-screen-selftest.mjs
+index 9f0f970e6..0fcee2c8f 100644
+--- a/tools/content-screen-selftest.mjs
++++ b/tools/content-screen-selftest.mjs
+@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { dirname, join, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { loadRules, screen } from './content-screen.mjs';
++import { loadRules, screen, unknownArgs } from './content-screen.mjs';
++import { spawnSync } from 'node:child_process';
+ 
+ const BS = String.fromCharCode(92);   // a backslash, built so no escaping layer can change it
+ let ran = 0, failed = 0;
+@@ -172,6 +173,12 @@ try {
+   rmSync(tmp, { recursive: true, force: true });
+ }
+ 
++// a file name is refused, not ignored
++check('its own flags are understood', unknownArgs(['--root', 'x', '--json', '--rules', 'y']).length === 0);
++check('a file name, an unknown flag and a flag with no value are named', unknownArgs(['docs/a.md', '--root', 'x', '--staged', '--rules']).join() === 'docs/a.md,--staged,--rules');
++const refused = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'content-screen.mjs'), 'README.md'], { encoding: 'utf8' });
++check('the program run with a file name says so and exits 2, not 0', refused.status === 2 && /takes no file names/.test(refused.stderr) && !/scanned/.test(refused.stdout), `${refused.status} ${refused.stderr}${refused.stdout}`);
++
+ // the repository itself must pass (a CI check that fails on the first real hit)
+ const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+ const real = screen(repo, fullRules);
+diff --git a/tools/content-screen.mjs b/tools/content-screen.mjs
+index 9f9252f44..e16c59c45 100644
+--- a/tools/content-screen.mjs
++++ b/tools/content-screen.mjs
+@@ -176,8 +176,24 @@ export function screen(root, rules) {
+ 
+ export function loadRules(file = join(HERE, 'content-screen.json')) { return JSON.parse(readFileSync(file, 'utf8')); }
+ 
++/** The arguments the screen does not take (a file name given to it was once ignored in silence, and the whole tree was scanned: 2026-12-21). Pure. */
++export function unknownArgs(a) {
++  const out = [];
++  for (let i = 0; i < a.length; i++) {
++    if (a[i] === '--json') continue;
++    if ((a[i] === '--root' || a[i] === '--rules') && i + 1 < a.length) { i++; continue; }
++    out.push(a[i]);
++  }
++  return out;
++}
++
+ function main() {
+   const a = process.argv.slice(2);
++  const extra = unknownArgs(a);
++  if (extra.length) {
++    console.error(`content screen: it takes no file names and reads the whole tree (--root <dir> for another tree, --rules <file>, --json). Not understood: ${extra.join(' ')}`);
++    process.exit(2);
++  }
+   const opt = (n, d) => { const i = a.indexOf(n); return i >= 0 && i + 1 < a.length ? a[i + 1] : d; };
+   const root = resolve(opt('--root', join(HERE, '..')));
+   const rules = loadRules(opt('--rules') ? resolve(opt('--rules')) : undefined);

@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, plan, readTickets, statusLines } from './turnstile.mjs';
+import { AGE_MS, plan, readFirst, readTickets, statusLines } from './turnstile.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -26,6 +26,11 @@ check('...and still gets a free place when nobody under their share wants it', p
 check('one session asking for many shares the places handed out with a second session', plan([1, 2, 3, 4].map((i) => T(i, 'a', 'normal', i)).concat([T(5, 'b', 'normal', 9), T(6, 'b', 'normal', 10)]), 4, now).admit.sort().join() === '1,2,5,6');
 check('the line behind them is in order', plan([run(9, 'z'), T(1, 'a', 'normal', 1), T(2, 'a', 'normal', 2)], 1, now).line.join() === '1,2');
 
+const queue = [T(1, 'a', 'gate', 1), T(2, 'sim-12', 'normal', 2)];
+check('a session named first goes ahead of a gate, by the start of its id', plan([run(9, 'z'), ...queue], 2, now, { session: 'sim' }).admit.join() === '2');
+check('...and others still run beside it', plan(queue, 2, now, { session: 'sim' }).admit.join() === '2,1');
+check('...unless it is named --only: then nobody else starts, free places or not', plan(queue, 4, now, { session: 'sim', only: true }).admit.join() === '2' && plan(queue, 4, now, { session: 'sim', only: true }).line.join() === '1');
+
 const dir = mkdtempSync(join(tmpdir(), 'turnstile-'));
 const bash = process.platform === 'win32' ? ['C:/Program Files/Git/bin/bash.exe', 'C:/Program Files/Git/usr/bin/bash.exe'].find((p) => existsSync(p)) : '/bin/bash';
 try {
@@ -35,6 +40,15 @@ try {
   spawnSync(process.execPath, ['-e', `require('fs').mkdirSync(${JSON.stringify(fwd(q))})`]);
   writeFileSync(join(q, `${gone}.json`), JSON.stringify(T(gone, 'a', 'gate', 1, 'running')));
   check('a dead process\'s ticket holds no place, and is removed', readTickets(q).length === 0 && readdirSync(q).length === 0);
+
+  // ---- naming one to go first, from the command line
+  const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), ...a, '--dir', q], { encoding: 'utf8' });
+  const set = cli('first', 'sim', '--only', '--minutes', '30');
+  check('first <session> says what it did, and status shows it', set.status === 0 && /sim goes first, and nobody else starts/.test(set.stdout) && /goes first: sim, and nobody else starts, until \d\d:\d\d/.test(cli('status').stdout), set.stdout + set.stderr);
+  check('it ends by itself when its time is up', readFirst(q, Date.now() + 31 * 60000) === null && readFirst(q) === null);
+  cli('first', 'sim');
+  check('first --clear takes it away', cli('first', '--clear').status === 0 && readFirst(q) === null);
+  check('first with no name is refused', cli('first', '--only').status === 2);
 
   if (!bash) console.log('note: no bash found: the launcher was not run');
   else {

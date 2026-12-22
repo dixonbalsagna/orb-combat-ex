@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRules, screen } from './content-screen.mjs';
+import { loadRules, screen, unknownArgs } from './content-screen.mjs';
+import { spawnSync } from 'node:child_process';
 
 const BS = String.fromCharCode(92);   // a backslash, built so no escaping layer can change it
 let ran = 0, failed = 0;
@@ -171,6 +172,12 @@ try {
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
+
+// a file name is refused, not ignored
+check('its own flags are understood', unknownArgs(['--root', 'x', '--json', '--rules', 'y']).length === 0);
+check('a file name, an unknown flag and a flag with no value are named', unknownArgs(['docs/a.md', '--root', 'x', '--staged', '--rules']).join() === 'docs/a.md,--staged,--rules');
+const refused = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'content-screen.mjs'), 'README.md'], { encoding: 'utf8' });
+check('the program run with a file name says so and exits 2, not 0', refused.status === 2 && /takes no file names/.test(refused.stderr) && !/scanned/.test(refused.stdout), `${refused.status} ${refused.stderr}${refused.stdout}`);
 
 // the repository itself must pass (a CI check that fails on the first real hit)
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
