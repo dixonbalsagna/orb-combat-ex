@@ -18,6 +18,8 @@ Owner: Game Design. 21 December 2026. Paper only; nothing here is built or playe
 
 - **Between sets, fodder trickle in** as today. The wave's total toughness stays today's for that place in the run, so its length should hold. I found no read of wave length with the new toughness and juggling on, so QA takes one first.
 - **A set waits until nobody unbroken is left,** so it's seen arriving. Nothing else comes until its last enemy breaks.
+- **Nobody can hold the wave up.** When one unbroken enemy is left, the next arrive anyway after **10 s with nobody landing a hit on it, or 30 s whatever happens.** They come as company: the straggler keeps its place, and the set's third enemy waits for it to break. Fighting it restarts the 10 s, so a bruiser you're working on isn't cut short.
+- **You never have to look for it.** Enemies fly to you. Past 30 bh one turns to whichever player is nearest, and in Orb's build one left behind flies flat out to catch up. The clock covers one that gets stuck.
 - **Then two quiet seconds.** The last enemy of a set is the one you get to play with: juggle it, pass it, slam it. Those seconds are the set's reward, and the room a pass needs.
 - Sides are still drawn, so a wave isn't the same twice. At most three enemies are up at once, as now. **You are never moved.**
 
@@ -34,10 +36,12 @@ Owner: Game Design. 21 December 2026. Paper only; nothing here is built or playe
 | 7 | 1 bruiser, 2 speedsters | The bruiser in front, the speedsters from the other side | Who first? The bruiser holds you still for the other two | Poor |
 | 8 | **2 bruisers,** nobody else | One each side | Alone: break one guard while the other swings. Together: a bruiser guards the player it's facing, so its back is your partner's | **Best** |
 | 9 | Fodder, no sets | Three up at all times, every side, no quiet | No time to finish anyone. Charges and beams clear; juggling gets you hit | Poor, on purpose |
-| 10 | The sets of 3, 4 and 8, then **3 bruisers** | As they came, then from above | Everything so far, in order | **Best,** in the last set |
+| 10 | **The last three sets this run has played,** then **3 bruisers** | As they came, then from above | Everything so far, in order | **Best,** in the last set |
 
 **Rules that go with it:**
-- **Short runs keep the best waves.** A run always has 1 and always ends on 10. The rest join in this order: 3, 5, 8, 4, 9, 2, 7, 6. So the default six-wave run is 1, 3, 4, 5, 8 and 10. *Today it never plays rows 3 and 6, and 9 and 10 only exist in a long run.* Waves 11 and 12 play 8 and 9 again before the finale.
+- **Short runs keep the best waves.** A run always has 1 and always ends on 10. The rest join in this order: 3, 9, 8, 4, 5, 2, 7, 6. So **the default six-wave run is 1, 3, 4, 8, 9 and 10.** *Today it never plays rows 3 and 6, and 9 and 10 only exist in a long run.* A run of 11 plays wave 3 again before 9, and a run of 12 plays 3 and 4 again.
+- **From four waves up, 9 always comes just before 10.** Two bruiser waves in a row, 8 then 10, is all thinking and no release. The flood breaks that up, and its lack of quiet makes the finale's quiet seconds feel earned. The ten-second rest between waves stays, so there's a breath on both sides of it.
+- **Wave 5 is the one the default run gives up,** because it needs houses nearby. Without them it's wave 3 again. Fights near a town still draw the pack to the houses' side in every wave, as now.
 - **The bruiser's guard belongs to its set,** not to "wave 3 onward". Otherwise a short run meets the guard wave with no guard.
 - **No houses in reach on wave 5?** The set comes from in front, and the wave is a plain bruiser wave.
 - **Knocking enemies into each other** (the body-hit piece) isn't in yet. When it lands, 8 and 9 gain most.
@@ -70,5 +74,6 @@ Owner: Game Design. 21 December 2026. Paper only; nothing here is built or playe
 | Body lost alone at Medium | 20 to 45%, as now |
 | Up strikes, blocks and dodges, charges, and blows from behind, by wave | Each stands out in the wave that asks for it (6, 4, 3, 8) |
 | Passes tried and hit, by wave | Most in 3, 8 and 10 |
+| Sets the clock brought in, 10 s and 30 s apart; the longest one enemy was left alone | Reported. The 30 s should be rare: if it isn't, bruisers take too long to break |
 
 **The risk:** the computer player mashes, so it can't show whether a wave asks a new question. Only Orb and Orb 2 can.
