@@ -1,0 +1,16 @@
+# copy smoke, commit 8f674071d, 2026-12-22 01:36, REHEARSAL on a tree, not the built copy
+== endcard exit=0 script_errors=0 01:48
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q SMOKE endcard card=true over=3 frames_on_card=600
+== crash exit=0 script_errors=0 01:54
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q switches rows=56 keys=60 wrong=0 (read from the program's own pack)
+Q setup pace now 'slower'
+Q crash slower sim_pace='slower' want='slower' ai_level=medium
+Q result slower how=cap T=270.2 ticks=16209 wave=3 felled=106 horde_t=270.1 over=0 hp=[1325.0, 1600.0] downs=[0, 0] head='' line=''
+Q SMOKE slower match_s=270 how=cap wave=3 building_hits=12 by_kind={"bounce/pack":3,"glance/pack":8,"through/pack":1} other={"floor_hit":5} first_hit_s=75 smash={"arrived":1,"missed":2,"other_building":0,"planned":3} health_lost=275 hp_left=1325 a_minute=61 downs=0
+VERDICT crashes: PASS (12 building hits in 270s; kinds on the SMOKE line)
+VERDICT health (Medium, Slower, alone): health_lost=275 hp_left=1325 a_minute=61 downs=0 (a reading, no pass line; compare the normal line)
+VERDICT smash: PASS (1 of 3 planned building smashes arrived at their building)
+VERDICT GB-033: PASS (end card up 600 frames, no script errors)
+# ended 01:54
