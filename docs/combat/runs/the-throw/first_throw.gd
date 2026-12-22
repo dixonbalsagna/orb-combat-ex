@@ -1,0 +1,225 @@
+extends SceneTree
+## The first throw of a match on each of the 12 planets (the Executive Producer, 22 December 2026): the match as the game sets it up (the planet, World's baked start, the two entrance craters dug), a rival who does nothing where they
+## stand, the right stick toward at the top stage, from either side of them, at tiers 1 to 4. One JSON line each ("T "): how far they slid, what ended it, the trench, and how far the ring turned.
+##   copy into a tree's sim/director/tools/, set that tree to Orb's state, then:
+##   godot --headless --path . --script res://sim/director/tools/first_throw.gd -- [--planets=1,2] [--tiers=1,2,3,4] [--trace=1] [--intro=skip|play|flat] [--off=N]
+## --intro: skip, the entrance's end state as the game leaves it (the default); play, the entrance played out as the game does; flat, no entrance and no craters. --off: the rival stands this many bh further from the thrower's own start than the match puts them.
+## The trench is read from the planet's store of marks at the planet points the body passed, never at strip x: the ring may turn during a throw (World's finding, the same day).
+
+const BH: float = 75.0
+
+
+func _init() -> void:
+	var tiers: PackedStringArray = _arg("tiers", "1,2,3,4").split(",")
+	for p in _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(","):
+		for side in ["on", "back"]:
+			for t in tiers:
+				print("T " + JSON.stringify(_one(int(p), side, int(t))))
+	print("FIRST THROW: done")
+	quit(0)
+
+
+func _arg(name_: String, d: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--" + name_ + "="):
+			return a.substr(name_.length() + 3)
+	return d
+
+
+func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.rsStart = start
+	i.rsRelease = release
+	i.rsHeld = held
+	i.rsDir = dir
+	i.rsLevel = lvl
+	return i
+
+
+## The line's own axis: it moves by exactly as much as the ring turns, whatever point it turns about.
+func _axis(S: SimState) -> Array:
+	if S.frame == null:
+		return []
+	var f = S.frame
+	return [f.ty * f.pz - f.tz * f.py, f.tz * f.px - f.tx * f.pz, f.tx * f.py - f.ty * f.px]
+
+
+func _turn(a: Array, b: Array) -> float:
+	if a.is_empty() or b.is_empty():
+		return 0.0
+	var cx: float = a[1] * b[2] - a[2] * b[1]
+	var cy: float = a[2] * b[0] - a[0] * b[2]
+	var cz: float = a[0] * b[1] - a[1] * b[0]
+	return rad_to_deg(atan2(sqrt(cx * cx + cy * cy + cz * cz), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))
+
+
+func _slope(S: SimState, x: float, d: float, bh: float) -> float:
+	return rad_to_deg(atan((WorldTerrain.groundY(S, SimWrap.wrap(x + d * bh * BH)) - WorldTerrain.groundY(S, x)) / (bh * BH)))
+
+
+func _one(planet: int, side: String, tier: int) -> Dictionary:
+	var how: String = _arg("intro", "skip")
+	var su: Dictionary = {"horde": false, "intro": {"play": true} if how == "play" else (false if how == "flat" else "skip"), "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "medium"}
+	var st: Dictionary = WorldStarts.baked(su)
+	if not st.is_empty():
+		su["arena"] = st.arena
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+		f.ki = 100.0
+		f.hp = 100000.0
+	var none := SimIntent.new()
+	for _k in range(1200):
+		if S.intro == null or S.intro.left <= 0:
+			break
+		SimCore.step(S, [none, none])
+		S.out.fx.clear(); S.out.feed.clear()
+	A.tier = tier
+	A.power = 50.0
+	var on: float = 1.0 if SimWrap.sdx(A.x, D.x) >= 0.0 else -1.0
+	var gap: float = absf(SimWrap.sdx(A.x, D.x)) / BH
+	var d: float = on if side == "on" else -on
+	D.x = SimWrap.wrap(D.x + on * float(_arg("off", "0")) * BH)
+	A.x = SimWrap.wrap(D.x - d * 58.0)
+	A.y = WorldTerrain.groundY(S, A.x, A.z)
+	D.y = WorldTerrain.groundY(S, D.x, D.z)
+	var r: Dictionary = {"planet": planet, "start": "none" if st.is_empty() else ("two" if st.two else "one"), "side": side, "tier": tier, "gap": snappedf(gap, 0.1), "fam": "", "plan": "", "how": "", "v": 0.0, "len": 0.0, "bounces": 0,
+		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "causes": {}}
+	for _k in range(10):
+		SimCore.step(S, [none, none])
+		S.out.fx.clear(); S.out.feed.clear()
+	var ax: Array = _axis(S)
+	var dir: int = SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT
+	var held: int = 0
+	var top: int = 0
+	var gone := false
+	for _k in range(420):
+		var w: SimIntent = none
+		if not gone and (top >= 6 or held >= 300):
+			w = _word(dir, false, true, false, int(DirStick._reader().level_at(held)))
+			gone = true
+			r["held"] = held
+			r["up"] = snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01)
+		elif not gone:
+			w = _word(dir, held == 0, false, true, int(DirStick._reader().level_at(held)))
+			held += 1
+		A.ki = 100.0
+		SimCore.step(S, [w, none])
+		var a1: Array = _axis(S)
+		_note(r, "turnHold", ax, a1, S)
+		ax = a1
+		if not gone and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 and DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT):
+			top += 1
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "stick_full_send":
+				r.fam = String(e.source)
+			if String(e.type) == "launch_plan" and int(e.target) == 1:
+				r.plan = String(e.chosen)
+		S.out.fx.clear(); S.out.feed.clear()
+		if D.state == "launched":
+			break
+	if D.state != "launched":
+		r.how = "NOT SENT"
+		SimCore.dispose(S)
+		return r
+	r.slope2 = snappedf(_slope(S, D.x, d, 2.0), 0.1)
+	r.slope20 = snappedf(_slope(S, D.x, d, 20.0), 0.1)
+	var n0: int = S.storeN
+	var path: Array = []   # each tick on the ground: [bh slid, planet point, ground]
+	var tx: float = NAN
+	var off: int = 0
+	var trace: bool = _arg("trace", "0") == "1"
+	for k in range(900):
+		var v0: float = D.slide
+		var b0: float = D.bounces
+		SimCore.step(S, [none, none])
+		var a2: Array = _axis(S)
+		_note(r, "turn", ax, a2, S)
+		ax = a2
+		for e in S.out.fx:
+			var ty: String = String(e.type)
+			if trace and e.get("actor") != null and int(e.actor) == 1:
+				print("   +%d %s %s x %.0f v %.0f" % [k, ty, str(e.get("kind")), D.x, D.slide])
+			if ty == "journey_end" and int(e.actor) == 1:
+				r.how = String(e.kind)
+				r.v = snappedf(v0, 1.0)
+			elif ty == "building_hit" and int(e.actor) == 1:
+				r.hits.append("building at %.0f" % (0.0 if is_nan(tx) else absf(SimWrap.sdx(tx, D.x)) / BH))
+			elif ty in ["splash", "skim"] and (e.get("actor") == null or int(e.actor) == 1):
+				r.hits.append("%s at %.0f" % [ty, 0.0 if is_nan(tx) else absf(SimWrap.sdx(tx, D.x)) / BH])
+		S.out.fx.clear(); S.out.feed.clear()
+		if D.state != "launched":
+			r["end"] = String(D.state)
+			break
+		if D.bounces > b0:
+			r.bounces += 1
+		if WorldTerrain.seaAt(S, D.x) or WorldWater.surfaceAt(S, D.x) > WorldTerrain.groundY(S, D.x) + 1.0:
+			r.wet += 1
+		if D.slide > 0.0:
+			if is_nan(tx):
+				tx = D.x
+				r["air"] = k
+				r["lands"] = snappedf(D.slide, 1.0)
+			off = 0
+			if S.frame != null:
+				SimField.pointIn(S.frame, D.x)
+				path.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x)])
+		elif not is_nan(tx):
+			off += 1
+			r.offMost = maxi(r.offMost, off)
+			r.offHigh = maxf(r.offHigh, snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01))
+	r.len = 0.0 if is_nan(tx) else snappedf(absf(SimWrap.sdx(tx, D.x)) / BH, 0.1)
+	_trench(S, r, n0, path)
+	for _k in range(90):
+		SimCore.step(S, [none, none])
+		S.out.fx.clear(); S.out.feed.clear()
+		var a3: Array = _axis(S)
+		_note(r, "turnAfter", ax, a3, S)
+		ax = a3
+	SimCore.dispose(S)
+	return r
+
+
+func _note(r: Dictionary, key: String, a: Array, b: Array, S: SimState) -> void:
+	var t: float = _turn(a, b)
+	if t > 0.001:
+		r[key] = snappedf(float(r[key]) + t, 0.001)
+		var c: String = key + ":" + (String(S.swing.cause) if S.swing != null else "?")
+		r.causes[c] = snappedf(float(r.causes.get(c, 0.0)) + t, 0.001)
+
+
+## The trench: its length over the planet from the pieces this throw cut (their own ends), and its depth where the body passed (the deepest groove of the store there).
+func _trench(S: SimState, r: Dictionary, n0: int, path: Array) -> void:
+	var long: float = 0.0
+	var pieces: int = 0
+	var most: float = 0.0
+	for k in range(n0, S.storeN):
+		var o: int = k * WorldStore.STRIDE
+		if int(S.store[o]) != WorldStore.KIND_TRENCH or S.store[o + 8] <= SimConst.COL + 0.5:   # a roll's furrow is one column wide: not the trench
+			continue
+		pieces += 1
+		most = maxf(most, S.store[o + 7])
+		var dx: float = S.store[o + 1] - S.store[o + 4]
+		var dy: float = S.store[o + 2] - S.store[o + 5]
+		var dz: float = S.store[o + 3] - S.store[o + 6]
+		long += 2.0 * asin(minf(1.0, sqrt(dx * dx + dy * dy + dz * dz) * 0.5)) * SimField.R / BH
+	r["pieces"] = pieces
+	r["trench"] = snappedf(long, 0.1)
+	r["deepest"] = snappedf(most / BH, 0.01)
+	var at: Array = []
+	var looks: Array = []
+	for q in path:
+		if looks.is_empty() or looks[-1][0] != q[4]:
+			looks.append([q[4], snappedf(q[0], 0.1)])
+	for share in [0.1, 0.25, 0.5, 0.75, 0.95]:
+		var best: Array = []
+		for q in path:
+			if best.is_empty() or absf(q[0] - share * r.len) < absf(best[0] - share * r.len):
+				best = q
+		if not best.is_empty():
+			at.append(snappedf(absf(WorldStore.parts(S, best[1], best[2], best[3])[1]) / BH, 0.01))
+	r["deep"] = at   # bh deep at a tenth, a quarter, half, three quarters and all but the end of the slide
+	r["ground"] = looks

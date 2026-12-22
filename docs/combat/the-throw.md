@@ -205,3 +205,31 @@ Bumps cost the most, and they come from single crests, not from rough ground. Wo
 - **A person will see more of these than the script,** because it waits for him to come under 1 bh and nobody can judge that by eye.
 
 Logs: `runs/the-throw/2026-12-22-count-full-stack.txt` and `2026-12-22-lengths-full-stack.txt`.
+
+## 8. The first throw of a match, on all 12 planets
+
+**On the version Orb gets, 22 December 2026:** 96 throws from World's baked starts, both ways, tiers 1 to 4, on a rival who stands still.
+
+**As the game starts, most first throws fail: 16 of 96 go as they should.** Both fighters stand in the crater they made as they landed. The thrown body rides up its side, and a crater's lip throws a slide into the air on purpose (`leave.rimLift` 3 in `contact.json`). 74 of the 96 go over 5 bh up, 65 at the most, and 73 leave no trench. The throw, trench, slide-out and starts checks all start a match with `"intro": false`, which digs no craters, so none of them could show it. A match over the network starts that way too, and isn't affected.
+
+| | Go as they should | Over 5 bh up | No trench |
+| :--- | ---: | ---: | ---: |
+| As the game starts | 16 of 96 | 74 | 73 |
+| **No entrance craters:** `craterEnergy` 0 in `data/fight/intro.json` (1.5 today) | **82 of 96** | 1 | 4 |
+| Craters kept, their lips no longer throwing a slide: `rimLift` 1 | 60 of 96 | 15 | 25 |
+
+- **The craters are there on purpose:** they are part of the crater-landing entrance (`docs/design/rule-of-cool.md`, row 7), and `craterEnergy` 0 takes them out of the picture as well.
+- **"As they should"** means a trench at least a third as long as the slide, and no stop over 900 u/s.
+- **With no craters, every number is the same as from flat ground.** Smaller craters (`craterEnergy` 0.5 and 0.15, planet 7) still throw them up.
+- **The rival never moves here.** A real one may have left their crater by the first throw. On planet 7, with the rival 3 or 6 bh further from the thrower's start, toward is clean. The other way still crosses a crater and goes up.
+- **With no craters, the way the start is laid for:** 42 of 44 on the 11 planets that have a start. The middle slide is 18, 29, 42 and 62 bh at tiers 1 to 4, and the middle trench 10, 20, 31 and 51.
+
+**Planets to look at, with no craters:**
+- **Planet 3** has no start. Toward goes straight into a 47° slope, and three of the four fail.
+- **Planet 9, toward, tiers 3 and 4:** they leave the ground early, and the trench is 3 and 14 bh long.
+- **The other way,** at tier 4 on planets 2, 5, 6, 7 and 11, at tier 3 on 2 and 11, and at tier 2 on 7: they leave the ground and the trench is short. Planets 6, 7 and 11 only promise one way.
+- **Planet 12, the other way, tier 4:** a good 53 bh trench, then a dead stop on a wall of ground at 1,316 u/s after 60 bh.
+
+**The ring turns during many throws:** by 5° or more in 41 of the 96 slides, up to 24°. The cause is always the brawl's own turn, which starts before the send and carries on under the slide. It never happens at tier 1. The hold turns it too, by 4 to 11° in 38 of the 48 throws at tiers 3 and 4, so the body doesn't go down quite the line World picked.
+
+Logs: `runs/the-throw/2026-12-22-first-throw-12-planets.txt`, made with `first_throw.gd`.
