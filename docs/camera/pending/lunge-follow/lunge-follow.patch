@@ -1,0 +1,510 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index dec5fce..9c06dbb 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -21,6 +21,8 @@
+     "flightReveal": true,
+     "calmSweep": false,
+     "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height",
++    "lungeFollow": false,
++    "_lungeFollow": "off on main; lunge-follow (docs/camera/pending/lunge-follow): with one player's calm picture in a Pile-On (alone, or on your own PC in a network match), the picture starts with your lunge, toward where it will land, and eases to rest just after it; today it all but stands until you reach its edge, moves exactly with you and stops dead",
+     "heightTilt": false,
+     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
+     "partnerInset": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 1adc791..26b15e2 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -582,6 +582,12 @@ const LUNGE_BOX_Y0: float = 0.47      # ... and up and down (docs/camera/runs/19
+ const LUNGE_BOX_Y1: float = 0.85
+ const LUNGE_EASE: float = 16.0        # ... the most pace the picture takes up a second, each second, screen widths (1) ...
+ const LUNGE_EASE_GENTLE: float = 10.0 # ... and the gentler one (2): below 16 the picture fell behind and snapped more (2.0 a minute against 0.7)
++const LUNGE_FOLLOW_TAIL: float = 0.1  # lunge-follow (data/camera/swing.json pieces, lungeFollow): the picture comes to rest this long after the lunge ends, s ...
++const LUNGE_FOLLOW_ACC: float = 21.6  # ... its speed changes by no more than this a second, screen widths a second (0.006 of a width a tick each tick: an ordinary send's) ...
++const LUNGE_FOLLOW_LEAD: float = 0.35 # ... where a moving target will be is reckoned at most this far ahead, s ...
++const LUNGE_FOLLOW_STEP: float = 200.0   # ... and a target that moved more than this in a tick was set down there, not flying, units ...
++const LUNGE_FOLLOW_Y0: float = 0.20   # ... he lands between these shares of the height, or in his still box where that is tighter
++const LUNGE_FOLLOW_Y1: float = 0.78
+ const TOP_EASE: float = 6.0           # Orb's top-speed dial (SplitRig.pile_top_speed): the picture is brought down to it no faster than this, widths a second each second (0.1 a tick, under a hard start's 0.183)
+ const POC_STILL_X0: float = 0.38      # pile-on-calm: a seat's still box across the picture (shares of the width) ...
+ const POC_STILL_X1: float = 0.62
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 84e4e14..d70ff70 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4598,6 +4598,58 @@ func _poc_sweep_cap(S: SimState) -> float:
+ 	return log(maxf(CamParams.POC_SWEEP_V * vh / _csw_vy, CamParams.POC_SWEEP_R * vh_s / CamParams.BODY_H))
+ 
+ 
++## lunge-follow: no lunge is followed.
++func _lunge_off() -> void:
++	_lf_t = 0.0
++	_lf_step = false
++	_lf_was = false
++	_lf_tgt = null
++
++
++## lunge-follow (docs/camera/pending/lunge-follow; the hardest jolts of a played Pile-On): the bodies the calm picture's place goes by, with a lunging
++## player's own place taken by where the lunge will land: its end as its target stands now (SimFighter.rushAt), carried on at the target's own pace for
++## the time the lunge has left (LUNGE_FOLLOW_LEAD at most), never under the ground. Sets the time left (_lf_t). A juggled body's points are left out
++## meanwhile: they lean the picture slowly, and a lunge's pace isn't theirs. With no lunge, and none just over: `keep` itself.
++func _lunge_goal_list(S: SimState, keep: Array) -> Array:
++	var P = null
++	for kb in keep:
++		if bool(kb[1]) and not (kb[0] is Dictionary):
++			P = kb[0]
++			break
++	var r = P.rush if P != null else null
++	var tg = r.tgt if r != null else null
++	if tg != null and tg.out:
++		tg = null
++	var land: Dictionary = {}
++	_lf_step = _lf_was or tg != null   # (the tick after its end still has the lunge's last step in it)
++	_lf_was = tg != null
++	if tg != null:
++		var rem: float = maxf(float(r.end) - S.T, 0.0)
++		var pace: Vector2 = Vector2.ZERO
++		if is_same(_lf_tgt, tg):
++			pace = Vector2(SimWrap.sdx(_lf_at.x, float(tg.x)), float(tg.y) - _lf_at.y) / DT
++			if pace.length() > CamParams.LUNGE_FOLLOW_STEP / DT:
++				pace = Vector2.ZERO   # (set down elsewhere, not flying)
++		_lf_tgt = tg
++		_lf_at = Vector2(float(tg.x), float(tg.y))
++		var at: PackedFloat64Array = SimFighter.rushAt(S, P, 1.0)
++		var ahead: float = minf(rem, CamParams.LUNGE_FOLLOW_LEAD)
++		var lx: float = SimWrap.wrap(at[0] + pace.x * ahead)
++		land = {"x": lx, "y": minf(maxf(at[1] + pace.y * ahead, WorldTerrain.groundY(S, lx)), SimConst.CEILING), "tier": P.tier}
++		_lf_t = rem + CamParams.LUNGE_FOLLOW_TAIL
++	else:
++		_lf_tgt = null
++		_lf_t = maxf(_lf_t - DT, 0.0)
++	if _lf_t <= 0.0:
++		return keep
++	var out: Array = []
++	for kb in keep:
++		if kb[0] is Dictionary and kb[0].has("jug"):
++			continue
++		out.append([land, true] if not land.is_empty() and is_same(kb[0], P) else kb)
++	return out
++
++
+ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	_poc_focus_tick(S)
+ 	var two: bool = _poc_two()
+@@ -4606,6 +4658,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_ok = false
+ 		return
+ 	if not _poc_ok:
++		_lunge_off()
+ 		_poc_pos = Vector3(_mx, _my, log(maxf(_mz, 1e-4)))
+ 		_poc_vel = Vector3.ZERO
+ 		_poc_gv = Vector3.ZERO
+@@ -4618,6 +4671,11 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_ok = true
+ 		return
+ 	var keep: Array = _poc_keep_list()
++	var keep_g: Array = keep   # (lunge-follow: what the picture's place goes by; the zoom and the edge go by `keep`, as ever)
++	if lunge_follow and lunge_gentle == 0 and not two and _pitch_shot == 0.0:
++		keep_g = _lunge_goal_list(S, keep)
++	else:
++		_lunge_off()
+ 	# the goal's zoom: what the kept bodies need (a seat near the middle, so a focus's distance counts twice), never tighter than a pair at
+ 	# POC_BASE_SPAN; not the aim's (that zooms for the whole pack and for speed)
+ 	var ad: float = CamParams.POC_TWO_SPAN if two else CamParams.POC_BASE_SPAN   # (two players: one size, whoever is near, so only the pair parting or coming together changes it)
+@@ -4680,12 +4738,17 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	var y_hi: float = 1.0e18
+ 	var q_lo: float = -1.0e18
+ 	var q_hi: float = 1.0e18
+-	for kb in keep:
++	var sy0: float = _poc_sy0()
++	var sy1: float = _poc_sy1()
++	if _lf_t > 0.0:
++		sy0 = maxf(sy0, CamParams.LUNGE_FOLLOW_Y0)
++		sy1 = minf(sy1, CamParams.LUNGE_FOLLOW_Y1)   # (lunge-follow: he lands with room under him, in the juggle look's open box too)
++	for kb in keep_g:
+ 		var b = kb[0]
+ 		var still: bool = bool(kb[1])
+ 		var iv: Vector2 = _poc_span(SimWrap.sdx(gx, b.x), W / _gk(b), _poc_sx0() if still else CamParams.POC_KEEP_X0, _poc_sx1() if still else CamParams.POC_KEEP_X1)
+ 		var ch: float = _gy(b, SimWrap.sdx(gx, b.x))
+-		var yv := Vector2(ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
++		var yv := Vector2(ch + ((sy0 if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((sy1 if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
+ 		if still:
+ 			s_lo = maxf(s_lo, iv.x)
+ 			s_hi = minf(s_hi, iv.y)
+@@ -4722,7 +4785,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	else:
+ 		gy = mt.y   # (pitched: the aim's height, through the follower)
+ 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+-	if _jug_open() and _pitch_shot == 0.0:
++	if _jug_open() and _pitch_shot == 0.0 and _lf_t <= 0.0:   # (lunge-follow: his own lunge isn't the juggle's lean. Held to it, the picture all but stood until he reached its edge)
+ 		var lean_cap: float = jug_lean_v * H * DT   # (the juggle look: the goal leans up or down at most POC_JUG_LEAN_V of the height a second, so a run of slams is a slow drift, not a bob)
+ 		gy = _poc_goal.y + clampf(gy - _poc_goal.y, -lean_cap, lean_cap)
+ 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
+@@ -4761,6 +4824,12 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
+ 	var gv_was: Vector3 = _poc_gv
+ 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
++	if _lf_step:
++		# (lunge-follow: his pace isn't the picture's in a lunge; what the picture had of it goes into its own speed, so nothing steps)
++		_poc_vel.x += gv_was.x
++		_poc_vel.y += gv_was.y
++		_poc_gv.x = 0.0
++		_poc_gv.y = 0.0
+ 	if lunge_gentle > 0 and not two:
+ 		# (the new lunge camera: the picture takes up a pace no faster than this a second, each second)
+ 		var dl := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length((CamParams.LUNGE_EASE if lunge_gentle == 1 else CamParams.LUNGE_EASE_GENTLE) * W * DT)
+@@ -4804,7 +4873,14 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	if _poc_sweeping and err.z < 0.0:
+ 		vzm = maxf(vzm, CamParams.POC_SWEEP_OUT)   # (calm-sweep: out fast enough to matter, eased)
+ 		capz = maxf(capz, CamParams.POC_SWEEP_OUT * 6.0)
+-	_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
++	if _lf_t > 0.0:
++		# (lunge-follow: the one smooth curve that is at rest at the goal when the time is up, taken afresh each tick as the landing place moves; its
++		# speed never changes by more than LUNGE_FOLLOW_ACC)
++		var tl: float = maxf(_lf_t, 3.0 * DT)
++		var ac: Vector2 = (Vector2(err.x, err.y) * 6.0 / (tl * tl) - Vector2(_poc_vel.x, _poc_vel.y) * 4.0 / tl).limit_length(CamParams.LUNGE_FOLLOW_ACC * Ws)
++		_poc_vel = Vector3(_poc_vel.x + ac.x * DT, _poc_vel.y + ac.y * DT, _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
++	else:
++		_poc_vel = Vector3(_poc_axis(lag.x, _poc_vel.x, 0.0, cap), _poc_axis(lag.y, _poc_vel.y, 0.0, cap), _poc_axis(lag.z, _poc_vel.z, 0.0, capz))
+ 	_poc_vel.z = clampf(_poc_vel.z, -vzm, vzm)   # (the zoom never faster than a fifth a second, but where a kept body is at his edge)
+ 	if pile_top_speed > 0.0 and not two:
+ 		# Orb's top speed: while a fight is on and everyone kept is clear of the edge, the picture moves no faster than this. It is brought down to it
+@@ -5485,6 +5561,12 @@ var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, uni
+ var _csw_py: float = 1.0e18            # ... his height last tick
+ var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
+ var lunge_gentle: int = 0         # Orb's dial: the one-player calm picture's way with a lunge. 0 today; 1 the new one (docs/camera/runs/193f6d161/lunge: a roomier box, an early start toward the landing place, the start eased at CamParams.LUNGE_EASE); 2 the gentler start (LUNGE_EASE_GENTLE)
++var lunge_follow: bool = CamPlaces.piece("lungeFollow")   # lunge-follow (CamParams.LUNGE_FOLLOW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/lunge-follow): one player's calm picture starts with his lunge, toward where it will land, and eases to rest just after it. It does nothing while lunge_gentle is on
++var _lf_t: float = 0.0               # ... the time left to the picture's rest: the lunge's own plus LUNGE_FOLLOW_TAIL; 0: no lunge followed
++var _lf_step: bool = false           # ... this tick's movement is a lunge, or a lunge's last step: his pace isn't handed to the picture as the goal's
++var _lf_was: bool = false            # ... he was in a lunge last tick
++var _lf_tgt = null                   # ... whom it goes for, and where they stood last tick: a slammed body falls 33 units a tick ahead of him
++var _lf_at: Vector2 = Vector2.ZERO
+ var _top_was: float = 0.0          # (the top speed: the picture's speed last tick, units a second)
+ var _lunge_aim: bool = false         # (this tick's keep list has a lunge's landing place in it)
+ var pile_calm: bool = CamPlaces.piece("pileOnCalm")   # pile-on-calm: in a horde match's one view the picture belongs to the players: each frames his fighter and one focus enemy, holds still while they keep to their boxes, and moves as one eased follower (docs/camera/pile-on-camera.md fix 1; data/camera/swing.json pieces, off on main)
+diff --git a/render/camera/tests/lunge_follow_check.gd b/render/camera/tests/lunge_follow_check.gd
+new file mode 100644
+index 0000000..330af38
+--- /dev/null
++++ b/render/camera/tests/lunge_follow_check.gd
+@@ -0,0 +1,308 @@
++extends SceneTree
++## lunge-follow (data/camera/swing.json pieces, lungeFollow): one player's calm picture in a Pile-On starts with his lunge and eases to rest just after it.
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/lunge_follow_check.gd -- [--played]
++## Staged: the three hardest moments of a played match (planet 7, touch 3, seed 1, at 36, 105 and 128 s; docs/camera/pending/lunge-follow), the player's
++##   recorded path tick by tick with the slammed body falling ahead of him, the juggle look open and shut, with the piece off (the fault: it must show) and on.
++##   Then the moves it must leave alone: a lunge that ends inside his still box, no lunge at all, and two players on one screen.
++## --played: that match itself (about 130 s of play), the same three moments read with the piece off and on, on player one's own PC. A match goes another way
++##   when the fight's code changes: a moment whose fault isn't there is said to be missing, never passed.
++## A jolt is how much the picture's step changes from one tick to the next, in screen widths.
++const VW: float = 1280.0
++const VH: float = 720.0
++const FAULT: float = 0.03     # with the piece off, each staged moment is at least this
++const LIMIT: float = 0.012    # with it on, at most this (its own limit is 0.006 a tick, and the zoom's share comes on top)
++const PATHS: Array = [   # [name, the picture at its start (x, y, zoom), where he is each tick from the lunge's first to its end]
++	["36 s", [70416.0, 1689.0, 0.96], [[70295, 1804], [70294, 1741], [70293, 1674], [70292, 1601], [70291, 1521], [70290, 1433], [70290, 1359]]],
++	["105 s", [67698.0, 1157.0, 0.96], [[67687, 1237], [67672, 1201], [67657, 1159], [67642, 1112], [67628, 1058], [67613, 996], [67598, 923], [67583, 833], [67576, 772], [67572, 724], [67569, 644]]],
++	["128 s", [67409.0, 715.0, 0.959], [[67582, 613], [67582, 613], [67583, 614], [67584, 614], [67585, 611], [67587, 602], [67588, 589], [67589, 568], [67590, 539], [67591, 499], [67592, 442], [67594, 352]]],
++]
++const AT: Array = [36.3, 104.5, 128.4]   # the played match's moments, s
++
++var passed: int = 0
++var failed: int = 0
++
++
++func _ok(good: bool, what: String) -> void:
++	if good:
++		passed += 1
++		print("  ok: %s" % what)
++	else:
++		failed += 1
++		print("  FAILED: %s" % what)
++
++
++func _match() -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "horde": true, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "v2": [true, true], "walls": false, "meet": true})
++	return S
++
++
++func _rig(S: SimState, seat: int, follow: bool) -> SplitRig:
++	var r := SplitRig.new()
++	r.swing_view = CamPlaces.piece("swingView")
++	r.peak_launch = CamPlaces.piece("peakLaunch")
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.pile_calm = true
++	r.calm_two = true
++	r.lunge_gentle = 0
++	r.lunge_follow = follow
++	r.net_seat = seat
++	r.test_human_slot = seat if seat >= 0 else -2
++	r.reset(S, VW, VH)
++	return r
++
++
++## The picture's step from a to b (x, y in widths); NAN where there is none to read (a cut, or pane 0 not the whole picture).
++func _step(a: SplitFrame, b: SplitFrame) -> Vector2:
++	if b.cut or a.sep > 0.001 or b.sep > 0.001:
++		return Vector2(NAN, NAN)
++	var z: float = b.cam_z[0]
++	return Vector2(SimWrap.sdx(a.cam_x[0], b.cam_x[0]), b.cam_y[0] - a.cam_y[0]) * z / VW
++
++
++func _seen(fr: SplitFrame, f) -> bool:
++	for pane in range(2):
++		if fr.shows(pane) and DrawnPlace.shown(fr, pane, DrawnPlace.at(fr, pane, f.x, f.y, float(f.z), CamParams.CHEST)):
++			return true
++	return false
++
++
++## One staged lunge along `path`, the sim standing still but for the player and his target. Returns the hardest jolt, the edge's snaps, whether he was
++## always in the picture, whether the calm picture ran, how fast the picture still goes half a second after, and every step.
++func _stage(cam: Array, path: Array, follow: bool, open: bool, lunge: bool = true, two: bool = false) -> Dictionary:
++	var S := _match()
++	for t in range(30):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var P = S.fighters[0]
++	var T = S.fighters[SimHorde.seats]
++	var n: int = path.size() - 1
++	var up: float = 0.0   # (the path lifted clear of this build's ground)
++	for p in path:
++		up = maxf(up, WorldTerrain.groundY(S, float(p[0])) + 60.0 - float(p[1]))
++	for k in range(SimHorde.seats, S.fighters.size()):
++		S.fighters[k].out = k != SimHorde.seats
++		S.fighters[k].rush = null
++	S.fighters[1].x = float(path[0][0]) + 60.0
++	S.fighters[1].y = float(path[0][1]) + up
++	S.fighters[1].rush = null
++	var put := func(f, x: float, y: float) -> void:
++		f.x = SimWrap.wrap(x)
++		f.y = y
++		f.z = 0.0
++		f.vx = 0.0
++		f.vy = 0.0
++		f.state = "free"
++	P.rush = null
++	put.call(P, float(path[0][0]), float(path[0][1]) + up)
++	put.call(T, float(path[n][0]), float(path[0][1]) + up)
++	var rig := _rig(S, -1 if two else 0, follow)
++	for t in range(120):
++		S.T += SimConst.DT
++		S.tick += 1
++		rig.step(S, VW, VH, [])
++	if not two:   # (the picture as it stood in the match, at rest)
++		rig._poc_pos = Vector3(SimWrap.wrap(float(cam[0])), float(cam[1]) + up, log(float(cam[2])))
++		rig._poc_goal = rig._poc_pos
++		rig._poc_vel = Vector3.ZERO
++		rig._poc_gv = Vector3.ZERO
++	var ran: bool = rig._poc_ok
++	S.T += SimConst.DT
++	S.tick += 1
++	if open:
++		rig._poc_jug_seen = rig.time
++	rig.step(S, VW, VH, [])
++	var r := SimState.Rush.new()
++	var o := {"jolt": 0.0, "at": 0, "snaps": 0, "seen": true, "ran": ran, "rest": 0.0, "steps": [], "far": 0.0}
++	var prev: SplitFrame = rig.current()
++	var was := Vector2.ZERO
++	for i in range(n + 41):
++		S.T += SimConst.DT
++		S.tick += 1
++		var j: int = mini(i, n)
++		var here := Vector2(float(path[j][0]), float(path[j][1]) + up)
++		if lunge:
++			put.call(P, here.x, here.y)
++			if j < n:
++				# the target as he homed on it: where his next step was heading, for the ticks he had left
++				put.call(T, float(path[n][0]), here.y + (float(path[j + 1][1]) + up - here.y) * float(n - j))
++				r.tgt = T
++				r.x0 = float(path[0][0])
++				r.y0 = float(path[0][1]) + up
++				r.dur = float(n) * SimConst.DT
++				r.end = S.T + float(n - j) * SimConst.DT
++				P.rush = r
++			else:
++				P.rush = null
++				put.call(T, float(path[n][0]), here.y)
++		if open:
++			rig._poc_jug_seen = rig.time
++		rig.step(S, VW, VH, [])
++		var fr: SplitFrame = rig.current()
++		var sp: Vector2 = _step(prev, fr)
++		prev = fr
++		o.ran = o.ran and (two or rig._poc_ok)
++		o.seen = o.seen and _seen(fr, P)
++		o.snaps += 1 if rig.poc_snap_t == rig.time else 0
++		if is_nan(sp.x):
++			o.steps.append(null)
++			continue
++		var jl: float = (sp - was).length()
++		if jl > float(o.jolt):
++			o.jolt = jl
++			o.at = i
++		was = sp
++		o.steps.append(sp)
++		o.far += sp.length()
++		if i >= n + 30:
++			o.rest = maxf(o.rest, sp.length())
++	return o
++
++
++func _same(a: Dictionary, b: Dictionary) -> float:
++	var w: float = 0.0
++	for i in range(a.steps.size()):
++		if (a.steps[i] == null) != (b.steps[i] == null):
++			return INF
++		if a.steps[i] != null:
++			w = maxf(w, (a.steps[i] - b.steps[i]).length())
++	return w
++
++
++func _staged() -> void:
++	for m in PATHS:
++		for open in [true, false]:
++			var a: Dictionary = _stage(m[1], m[2], false, open)
++			var b: Dictionary = _stage(m[1], m[2], true, open)
++			var nm: String = "%s, the juggle look %s" % [m[0], "open" if open else "shut"]
++			print("%s: off %.4f (tick %d, held at the edge %d ticks), on %.4f (tick %d, held %d); the picture went %.3f and %.3f widths" % [nm, a.jolt, a.at, a.snaps, b.jolt, b.at, b.snaps, a.far, b.far])
++			_ok(a.ran and b.ran, "%s: the calm picture ran" % nm)
++			if open:
++				_ok(float(a.jolt) >= FAULT, "%s: with the piece off the fault shows, %.4f" % [nm, a.jolt])
++			_ok(float(b.jolt) <= LIMIT, "%s: with it on, %.4f at the hardest" % [nm, b.jolt])
++			_ok(b.seen, "%s: he is never out of the picture" % nm)
++			_ok(float(b.rest) <= 0.0015, "%s: at rest half a second after, %.4f" % [nm, b.rest])
++	# what it leaves alone
++	var c: Array = [67698.0, 1157.0, 0.96]
++	var short: Array = [[67690, 1119], [67690, 1112], [67690, 1105], [67690, 1098], [67690, 1091], [67690, 1084]]   # (from 0.70 of the height to 0.747: inside his box all the way)
++	var w: float = _same(_stage(c, short, false, false), _stage(c, short, true, false))
++	_ok(w <= 1.0e-5, "a lunge that ends inside his still box: the same picture (%.6f)" % w)
++	w = _same(_stage(c, PATHS[1][2], false, true, false), _stage(c, PATHS[1][2], true, true, false))
++	_ok(w <= 1.0e-9, "no lunge: the same picture (%.6f)" % w)
++	w = _same(_stage(c, PATHS[1][2], false, true, true, true), _stage(c, PATHS[1][2], true, true, true, true))
++	_ok(w <= 1.0e-9, "two players on one screen: the same picture (%.6f)" % w)
++
++
++func _played() -> void:
++	var S := _match()
++	var mem: Dictionary = {}
++	var rigs: Array = [_rig(S, 0, false), _rig(S, 0, true)]
++	var prev: Array = [rigs[0].current(), rigs[1].current()]
++	var was: Array = [Vector2.ZERO, Vector2.ZERO]
++	var jl: Array = [PackedFloat64Array(), PackedFloat64Array()]
++	var gone: Array = [0, 0]
++	var snaps: Array = [0, 0]
++	var margin: Array = [PackedFloat64Array(), PackedFloat64Array()]   # how near the picture's bottom his chest is, shares of the height
++	var ticks: int = int((float(AT[2]) + 3.0) * 60.0)
++	for t in range(ticks):
++		for q in range(2):
++			S.fighters[q].hp = S.fighters[q].maxhp
++			S.fighters[q].ki = 100.0
++		SimCore.step(S, [_pad(S, 0, t, mem), _pad(S, 1, t, mem), null, null, null])
++		for k in range(2):
++			rigs[k].step(S, VW, VH, S.out.fx.duplicate())
++			var fr: SplitFrame = rigs[k].current()
++			var sp: Vector2 = _step(prev[k], fr)
++			jl[k].append(0.0 if is_nan(sp.x) or t < 60 else (sp - was[k]).length())
++			was[k] = Vector2.ZERO if is_nan(sp.x) else sp
++			gone[k] += 0 if _seen(fr, S.fighters[0]) else 1
++			snaps[k] += 1 if rigs[k].poc_snap_t == rigs[k].time else 0
++			margin[k].append(1.0 - fr.screen_pos(0, S.fighters[0].x, S.fighters[0].y + CamParams.CHEST, float(S.fighters[0].z)).y / VH)
++			prev[k] = fr
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if S.horde.over != 0:
++			print("the match ended at %.1f s" % (t / 60.0))
++			break
++	for a in AT:
++		var hard: Array = [0.0, 0.0]
++		var low: Array = [1.0, 1.0]
++		for k in range(2):
++			for u in range(int((a - 0.6) * 60.0), mini(int((a + 0.6) * 60.0), jl[k].size())):
++				hard[k] = maxf(hard[k], jl[k][u])
++				low[k] = minf(low[k], margin[k][u])
++		print("PLAYED at %.1f s: off %.4f, on %.4f; nearest the bottom edge %.3f and %.3f of the height" % [a, hard[0], hard[1], low[0], low[1]])
++		if float(hard[0]) < FAULT:
++			print("  MISSING: the fault isn't at %.1f s in this build's match, so this moment is not tested" % a)
++		else:
++			_ok(float(hard[1]) <= LIMIT, "played, %.1f s: %.4f with the piece off, %.4f on" % [a, hard[0], hard[1]])
++	for k in range(2):
++		var s: Array = Array(jl[k])
++		s.sort()
++		print("PLAYED whole match, piece %s: 99 in 100 under %.4f, 999 in 1000 under %.4f, hardest %.4f; jolts over 0.03: %d; held at the edge %d ticks; out of the picture %d of %d ticks" % ["on" if k == 1 else "off", s[int(s.size() * 0.99)], s[int(s.size() * 0.999)], s[-1], s.filter(func(v) -> bool: return v > 0.03).size(), snaps[k], gone[k], s.size()])
++	_ok(int(gone[1]) <= int(gone[0]), "played: he is out of the picture no more than before (%d ticks, %d before)" % [gone[1], gone[0]])
++
++
++func _initialize() -> void:
++	_staged()
++	if OS.get_cmdline_user_args().has("--played"):
++		_played()
++	if failed == 0:
++		print("lunge_follow_check: %d checks passed" % passed)
++	else:
++		print("lunge_follow_check: %d FAILED, %d passed" % [failed, passed])
++	quit(0 if failed == 0 else 1)
++
++
++func _pad(S, s: int, t: int, mem: Dictionary) -> SimIntent:
++	var i := SimIntent.new()
++	i.mode = 0
++	var a = S.fighters[s]
++	var key: String = "rs%d" % s
++	if mem.has(key):
++		i.rsRelease = true
++		i.rsDir = int(mem[key])
++		mem.erase(key)
++		return i
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or not ((f.hd.phase >= 1 and f.hd.phase <= 5) or DirHorde._jugOk(f)):
++			continue
++		var d: float = DirBands.dist(a, f) - (2000.0 if DirHorde.broken(f) else 0.0)
++		if d < bd:
++			bd = d
++			best = f
++	if best == null:
++		return i
++	var dx: float = SimWrap.sdx(a.x, best.x)
++	var dd: float = DirBands.dist(a, best)
++	if dd > DirHorde.lungeReach(S) * 0.7:
++		i.mx = 1.0 if dx > 0.0 else -1.0
++		i.my = clampf((best.y - a.y) / 400.0, -1.0, 1.0)
++	if dd > DirHorde.lungeReach(S) or (t + s * 5) % 10 != 0:
++		return i
++	var n: int = int(mem.get("n%d" % s, 0))
++	mem["n%d" % s] = n + 1
++	match n % 5:
++		0, 3:
++			i.light = true
++		1:
++			i.heavy = true
++		2:
++			i.sig = true
++		4:
++			i.rsStart = true
++			i.rsHeld = true
++			i.rsDir = SimStrikeRead.DOWN
++			mem[key] = SimStrikeRead.DOWN
++	return i
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 899d5c3..9bbcd36 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -27,6 +27,7 @@
+         "followThrough": { "type": "boolean" },
+         "flightReveal": { "type": "boolean" },
+         "calmSweep": { "type": "boolean" },
++        "lungeFollow": { "type": "boolean" },
+         "heightTilt": { "type": "boolean" },
+         "layoutCalmNormal": { "type": "boolean" },
+         "partnerInset": { "type": "boolean" },

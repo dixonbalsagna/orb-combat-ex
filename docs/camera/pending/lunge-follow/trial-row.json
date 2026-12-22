@@ -1,0 +1,9 @@
+{
+  "id": "lunge_follow",
+  "what": "In Pile-On on your own screen, the picture sets off the moment you lunge, toward where you'll land, and glides to rest as you arrive. Today, on a long dive, it hangs back until you reach its edge, then jerks along with you and stops dead. How big you're drawn doesn't change, and two players on one screen see no change.",
+  "owner": "Camera (docs/camera/pending/lunge-follow)",
+  "file": "data/camera/swing.json",
+  "path": ["pieces", "lungeFollow"],
+  "from": false,
+  "to": true
+}
