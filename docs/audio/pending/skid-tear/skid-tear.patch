@@ -1,0 +1,1256 @@
+diff --git a/audio/audio_bank.gd b/audio/audio_bank.gd
+index 571a7f1..f2c1736 100644
+--- a/audio/audio_bank.gd
++++ b/audio/audio_bank.gd
+@@ -34,6 +34,7 @@ var scene: Dictionary = {}        # scene_cues.json: the building and menu sound
+ var chunk: Dictionary = {}        # chunk_cues.json: the brawl pass's hits (replacing impacts.json ids while on) and its launch
+ var chunk_force: int = -1         # a tool's switch for them: -1 as the data says, 0 off, 1 on (set before anything is rendered)
+ var beam: Dictionary = {}         # beam_trial_cues.json: the beam trial's sounds and its two loops (amb.drain, amb.press)
++var tear: Dictionary = {}         # tear_cues.json: the long tear of a skid (ids tear.piece.*, tear.heap.*, tear.after.*, and the loops tear.bed.*)
+ var snap: Dictionary = {}         # snap_cues.json: the snap's two sounds and its held-charge loop (amb.snaphold)
+ var horde: Dictionary = {}        # horde_cues.json: the horde's four new sounds (horde.wave, .heart, .down, .up)
+ var _cache: Dictionary = {}       # "id#variant" -> AudioStreamWAV
+@@ -78,6 +79,7 @@ func _init() -> void:
+ 	beam = load_json(BEAM_PATH)
+ 	chunk = load_json(CHUNK_PATH)
+ 	snap = load_json(SNAP_PATH)
++	tear = load_json(AudioTear.PATH)
+ 	horde = load_json(HORDE_PATH)
+ 
+ 
+@@ -180,6 +182,8 @@ func buffer(id: String, variant: int) -> PackedFloat32Array:
+ 		return AmbienceSynth.render(r)
+ 	if id.begins_with("drone."):
+ 		return DroneSynth.render(r)
++	if id.begins_with("tear.bed."):
++		return TearSynth.render(r, int(impacts.get("bank_seed", 0)), id)
+ 	if id.begins_with("babble."):
+ 		var bp: PackedStringArray = id.split(".")
+ 		if bp.size() == 3:
+@@ -266,6 +270,9 @@ func extra_ids() -> Array:
+ 			if String(k) == "horde.half" and not bool(load_json(HORDE_DATA_PATH).get("blow", {}).get("flurry", {}).get("enabled", false)):      # only with the flurry on (horde.json blow.flurry)
+ 				continue
+ 			out.append(String(k))
++	if bool(tear.get("enabled", false)) and FileAccess.file_exists(AudioTear.STEPS):      # only with the tear on and VFX's step list in the build
++		for k in tear.get("sounds", {}):
++			out.append(String(k))
+ 	return out
+ 
+ 
+@@ -326,6 +333,8 @@ func buffer_a(id: String, variant: int) -> PackedFloat32Array:
+ 		return await AmbienceSynth.render_a(r)
+ 	if id.begins_with("drone."):
+ 		return await DroneSynth.render_a(r)
++	if id.begins_with("tear.bed."):
++		return await TearSynth.render_a(r, int(impacts.get("bank_seed", 0)), id)
+ 	if id.begins_with("babble."):
+ 		var bp: PackedStringArray = id.split(".")
+ 		if bp.size() == 3:
+@@ -527,6 +536,8 @@ func _recipe(id: String) -> Dictionary:
+ 		return scene.get("beds", {}).get(bed, world.get("beds", {}).get(bed, {}))
+ 	if id.begins_with("surf."):
+ 		return world.get("sounds", {}).get(id, {})
++	if id.begins_with("tear."):
++		return tear.get("sounds", {}).get(id, {})
+ 	if id.begins_with("drone."):
+ 		return drones.get(id.substr(6), {})
+ 	if id.begins_with("babble."):
+diff --git a/audio/audio_cues.gd b/audio/audio_cues.gd
+index edb51eb..911cbe2 100644
+--- a/audio/audio_cues.gd
++++ b/audio/audio_cues.gd
+@@ -59,6 +59,7 @@ var coop: AudioCoop                   # the brink's call, the clash push, the pa
+ var moments: AudioMoments             # a beam's charge and fire, the KO, the big blows, a launch, the meteor's landing (audio_moments.gd), parked behind data/moment_cues.json `enabled`
+ var scene: AudioScene                 # the wind bed and the buildings (audio_scene.gd), switches in data/scene_cues.json
+ var score: AudioScore                 # what the music should be doing (audio_score.gd), nothing while data/music.json is off
++var tear: AudioTear                   # the long tear of a skid (audio_tear.gd), off in data/tear_cues.json
+ var horde: AudioHorde                 # the horde's sounds (audio_horde.gd): its cues only come in a horde match
+ var beamtrial: AudioBeamTrial         # the beam trial's drain, pressure, count-in and surges (audio_beam_trial.gd), on only while the trial is
+ var snap: AudioSnap                   # the gravity well's snap: the dart, the miss, the held charge (audio_snap.gd); silent with the well off
+@@ -77,6 +78,7 @@ func _init(p_bank: AudioBank = null) -> void:
+ 	beamtrial = AudioBeamTrial.new(self)
+ 	snap = AudioSnap.new(self)
+ 	score = AudioScore.new(self)
++	tear = AudioTear.new(self)
+ 	horde = AudioHorde.new(self)
+ 	reset(1)
+ 
+@@ -100,6 +102,7 @@ func reset(p_seed: int) -> void:
+ 	beamtrial.reset()
+ 	snap.reset()
+ 	score.reset()
++	tear.reset()
+ 	horde.reset()
+ 
+ 
+@@ -140,6 +143,7 @@ func consume(S: SimState, events: Array) -> Array:
+ 	beamtrial.after(S, out)
+ 	snap.after(S, out)
+ 	carry.after(S, out)
++	tear.consume(S, events, out)      # before the world's slide sound, which stands down where a tear is being heard
+ 	world.consume(S, events, out)
+ 	scene.consume(S, events, out)
+ 	score.consume(S, events, out)
+diff --git a/audio/audio_tear.gd b/audio/audio_tear.gd
+new file mode 100644
+index 0000000..318b100
+--- /dev/null
++++ b/audio/audio_tear.gd
+@@ -0,0 +1,166 @@
++class_name AudioTear
++extends RefCounted
++## The long tear of a skid that opens a trench (docs/audio/ground-breaks.md §9), on VFX's one step list
++## (render/vfx/skid_steps.gd, VfxSkidSteps): a low loop under the body that follows its speed, one sound on each step (the crack,
++## with the thud 5 ticks into the same recipe), the heap where the body stops, and the ground settling after it. A skid on the feet
++## plays nothing here. Presentation only: reads the fighters, never writes them.
++## Off by `enabled` in data/tear_cues.json, and off while the step list is not in the build (it lands with VFX's skid-slabs park), so
++## the list is loaded by path and not by class name.
++
++const PATH := "res://audio/data/tear_cues.json"
++const STEPS := "res://render/vfx/skid_steps.gd"
++
++var cues
++var cfg: Dictionary = {}
++var _steps = null
++var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
++var _due: Array = []             # {tick, cue}: the last pieces, after the heap
++
++
++func _init(p_cues) -> void:
++	cues = p_cues
++	cfg = AudioBank.load_json(PATH)
++	if ResourceLoader.exists(STEPS):
++		_steps = load(STEPS)
++
++
++func enabled() -> bool:
++	return _steps != null and bool(cfg.get("enabled", false))
++
++
++func reset() -> void:
++	_tracks.clear()
++	_due.clear()
++
++
++## True while a tear is being heard near x: the ordinary slide sound stands down there (AudioWorld).
++func covers(x: float) -> bool:
++	for k in _tracks:
++		if absf(SimWrap.sdx(float(_tracks[k].x), x)) <= float(cfg.covers_within):
++			return true
++	return false
++
++
++## One tick: the cues appended to out. Call it after the fight's own cues are in out (a hit or a line ducks the bed) and before
++## AudioWorld (which asks `covers`).
++func consume(S: SimState, events: Array, out: Array) -> void:
++	if not enabled():
++		return
++	var hit: bool = events.any(func(e): return String(e.type) == "damage") or out.any(func(c): return c.kind == "voice")
++	for i in range(S.fighters.size()):
++		var f = S.fighters[i]
++		var sliding: bool = f.slide > 0.0 and not f.slideFeet
++		if _tracks.has(i) and (not sliding or absf(SimWrap.sdx(float(_tracks[i].x0), f.slideX0)) > 1.0):
++			_stop(S, i, f, out)
++		if not sliding:
++			continue
++		if not _tracks.has(i):
++			if _tracks.size() >= int(cfg.max_tears):
++				continue
++			_tracks[i] = _start(S, f)
++		_follow(S, i, f, hit, out)
++	for k in range(_due.size() - 1, -1, -1):
++		if S.tick >= int(_due[k].tick):
++			out.append(_due[k].cue)
++			_due.remove_at(k)
++
++
++func _family(S: SimState, x: float) -> String:
++	return String(_steps.family(String(WorldContact.lookAt(S, x))))
++
++
++# the same start as VfxSkid.step, so the picture and the sound walk the same list
++func _start(S: SimState, f) -> Dictionary:
++	var tr = _steps.new()
++	tr.begin(f.slideX0, _family(S, f.x))
++	var way: float = SimWrap.sdx(f.slideX0, f.x)
++	var dir: float = signf(way) if absf(way) > 1.0 else (signf(f.vx) if absf(f.vx) > 1.0 else 1.0)
++	return {"tr": tr, "x0": float(f.slideX0), "dir": dir, "fam": "", "d": -1.0, "n": 0, "made": 0, "x": float(f.x), "bed": "", "group": "", "upd": 0, "duck_to": 0}
++
++
++func _follow(S: SimState, slot: int, f, hit: bool, out: Array) -> void:
++	var T: Dictionary = _tracks[slot]
++	T.x = float(f.x)
++	if hit:
++		T.duck_to = S.tick + int(cfg.bed.duck_ticks)
++	if f.slideD <= float(T.d):
++		return      # a held frame: the body has not moved
++	T.d = float(f.slideD)
++	T.n = int(T.n) + 1      # moving ticks, as the picture counts them (its tick stands still in a freeze)
++	var u: float = absf(f.vx) / float(cfg.speed.full)
++	var fam: String = _family(S, f.x)
++	T.fam = fam
++	var F: Dictionary = cfg.families[fam]
++	for st in T.tr.advance(f.slideD, float(T.dir), absf(f.vx), int(T.n), fam):
++		T.made = int(T.made) + 1
++		var P: Dictionary = cfg.piece
++		var pitches: Array = F.pitches
++		var pitch: float = float(pitches[int(st.k) % pitches.size()]) * (float(P.pitch_fast) + float(P.pitch_slow_add) * (1.0 - minf(float(st.u), 1.0)))
++		var db: float = float(F.piece_db) + float(P.db_per_log) * log(clampf(float(st.u), float(P.u_min), float(P.u_max))) / log(10.0)
++		if float(st.u) < float(F.thin_u):
++			db += float(P.thin_db)
++		out.append(_cue(S, String(F.piece), float(st.x), db, pitch, P))
++	_bed(S, slot, f, u, F, out)
++
++
++func _bed(S: SimState, slot: int, f, u: float, F: Dictionary, out: Array) -> void:
++	var T: Dictionary = _tracks[slot]
++	var B: Dictionary = cfg.bed
++	var id: String = String(F.bed)
++	var db: float = float(F.bed_db) + float(B.db_per_log) * log(clampf(u, float(B.u_min), float(B.u_max))) / log(10.0)
++	if S.tick < int(T.duck_to):
++		db += float(B.duck_db)
++	# the last stretch is only a thin furrow (4 body heights on rock, 3 on soil, by the speed share that leaves): thin out before the heap
++	db += float(B.thin_db) * clampf((float(F.thin_u) - u) / maxf(float(F.thin_u) - float(B.thin_floor), 0.01), 0.0, 1.0)
++	var pitch: float = float(B.pitch_base) + float(B.pitch_per_u) * minf(u, float(B.pitch_u_max))
++	if String(T.bed) != "" and String(T.bed) != id:
++		_stop_group(out, String(T.group), int(B.cross_ms))      # the ground changed: the old bed goes out under the new one
++		T.bed = ""
++	if String(T.bed) == "":
++		if u < float(B.start_u) and int(T.made) == 0:
++			return      # a slow bump: nothing until it has covered a step
++		T.bed = id
++		T.group = "tear.%d.%s" % [slot, id]
++		var start = _cue(S, id, f.x, float(B.start_db), pitch, B)
++		start.group = T.group
++		start.loop = true
++		start.ttl_ms = int(B.ttl_ms)
++		out.append(start)
++		T.upd = S.tick
++	if S.tick >= int(T.upd):
++		T.upd = S.tick + int(B.update_every)
++		var up = _cue(S, id, f.x, db, pitch, B)
++		up.group = T.group
++		up.update = true
++		up.ramp_ms = int(B.ramp_ms)
++		up.ttl_ms = int(B.ttl_ms)
++		out.append(up)
++
++
++func _stop(S: SimState, slot: int, f, out: Array) -> void:
++	var T: Dictionary = _tracks[slot]
++	_tracks.erase(slot)
++	if String(T.bed) != "":
++		_stop_group(out, String(T.group), int(cfg.bed.out_ms))
++	if int(T.made) == 0 or String(T.fam) == "":
++		return      # too short to have torn anything
++	if f.y - WorldTerrain.groundY(S, f.x) > float(cfg.heap.airborne_above):
++		return      # it left over an edge: nothing is shoved up
++	var F: Dictionary = cfg.families[String(T.fam)]
++	if String(F.heap) != "":
++		out.append(_cue(S, String(F.heap), f.x, float(F.heap_db), 1.0, cfg.heap))
++	out.append(_cue(S, String(F.after), f.x, float(F.after_db), 1.0, cfg.after))
++	if String(F.heap) != "":
++		for L in cfg.last:      # the last pieces, further apart and quieter
++			_due.append({"tick": S.tick + int(round(float(L[0]) * 60.0)), "cue": _cue(S, String(F.piece), f.x, float(F.piece_db) + float(L[1]), float(L[2]), cfg.piece)})
++
++
++func _cue(S: SimState, sound: String, x: float, gain_db: float, pitch: float, meta: Dictionary):
++	return cues.make_cue(sound, x, WorldTerrain.groundY(S, x), gain_db, pitch, int(meta.priority), "Sfx", String(meta.cls), int(meta.cap), String(meta.caption), S)
++
++
++func _stop_group(out: Array, group: String, fade_ms: int) -> void:
++	var s = cues.Cue.new()
++	s.stop_group = group
++	s.fade_ms = fade_ms
++	out.append(s)
+diff --git a/audio/audio_world.gd b/audio/audio_world.gd
+index 601578c..f105de0 100644
+--- a/audio/audio_world.gd
++++ b/audio/audio_world.gd
+@@ -216,6 +216,8 @@ func _on_land(S: SimState, e, out: Array, L: Dictionary) -> void:
+ 
+ ## A sample along a slide (every few): the drag of the ground, louder for a faster one.
+ func _on_slide(S: SimState, e, out: Array) -> void:
++	if cues.tear.covers(float(e.x)):
++		return      # the long tear is the sound of this skid
+ 	var D: Dictionary = cfg.slide
+ 	if int(e.n) % maxi(int(D.every), 1) != 0:
+ 		return
+diff --git a/audio/data/tear_cues.json b/audio/data/tear_cues.json
+new file mode 100644
+index 0000000..4cc669b
+--- /dev/null
++++ b/audio/data/tear_cues.json
+@@ -0,0 +1,783 @@
++{
++ "schema": 1,
++ "enabled": false,
++ "_": "The long tear of a skid that opens a trench (docs/audio/ground-breaks.md §9; audio/audio_tear.gd). Off until Orb has heard it. It reads VFX's step list (render/vfx/skid_steps.gd) and stays off while that is not in the build. Levels are first values taken from the mock clip; nothing here has been listened to.",
++ "max_tears": 2,
++ "covers_within": 400,
++ "speed": {
++  "full": 3600
++ },
++ "bed": {
++  "start_u": 0.4,
++  "u_min": 0.2,
++  "u_max": 1.4,
++  "db_per_log": 12,
++  "pitch_base": 0.8,
++  "pitch_per_u": 0.2,
++  "pitch_u_max": 1.2,
++  "start_db": -40,
++  "ramp_ms": 80,
++  "update_every": 4,
++  "ttl_ms": 400,
++  "out_ms": 100,
++  "cross_ms": 120,
++  "duck_db": -6,
++  "duck_ticks": 9,
++  "priority": 30,
++  "cls": "tear.bed",
++  "cap": 2,
++  "caption": "[ground tearing]",
++  "thin_db": -10,
++  "thin_floor": 0.08
++ },
++ "piece": {
++  "u_min": 0.15,
++  "u_max": 1.3,
++  "db_per_log": 6,
++  "pitch_fast": 0.9,
++  "pitch_slow_add": 0.16,
++  "priority": 32,
++  "cls": "tear.piece",
++  "cap": 2,
++  "caption": "",
++  "thin_db": -8
++ },
++ "heap": {
++  "airborne_above": 60,
++  "priority": 45,
++  "cls": "tear.heap",
++  "cap": 2,
++  "caption": "[ground piles up]"
++ },
++ "after": {
++  "priority": 28,
++  "cls": "tear.after",
++  "cap": 2,
++  "caption": ""
++ },
++ "last": [
++  [
++   0.25,
++   -11,
++   1
++  ],
++  [
++   0.48,
++   -15,
++   1.1
++  ],
++  [
++   0.8,
++   -19,
++   0.95
++  ]
++ ],
++ "families": {
++  "rock": {
++   "bed": "tear.bed.rock",
++   "piece": "tear.piece.slab",
++   "heap": "tear.heap.rock",
++   "after": "tear.after.rock",
++   "bed_db": -7,
++   "piece_db": -6,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    0.93,
++    1.05,
++    0.96
++   ],
++   "thin_u": 0.3
++  },
++  "soil": {
++   "bed": "tear.bed.soft",
++   "piece": "tear.piece.clod",
++   "heap": "tear.heap.soft",
++   "after": "tear.after.soft",
++   "bed_db": -6,
++   "piece_db": -5,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    1.1,
++    0.92,
++    1.05
++   ],
++   "thin_u": 0.25
++  },
++  "mud": {
++   "bed": "tear.bed.wet",
++   "piece": "tear.piece.clod",
++   "heap": "tear.heap.soft",
++   "after": "tear.after.soft",
++   "bed_db": -4,
++   "piece_db": -4,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    1.12,
++    0.9,
++    1.05,
++    0.94
++   ],
++   "thin_u": 0.25
++  },
++  "sand": {
++   "bed": "tear.bed.soft",
++   "piece": "tear.piece.slump",
++   "heap": "tear.heap.soft",
++   "after": "tear.after.soft",
++   "bed_db": -5,
++   "piece_db": -6,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    0.94,
++    1.06
++   ],
++   "thin_u": 0.25
++  },
++  "ice": {
++   "bed": "tear.bed.rock",
++   "piece": "tear.piece.ice",
++   "heap": "",
++   "after": "tear.after.rock",
++   "bed_db": -12,
++   "piece_db": -7,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    1.08,
++    0.95
++   ],
++   "thin_u": 0.3
++  },
++  "paving": {
++   "bed": "tear.bed.rock",
++   "piece": "tear.piece.flat",
++   "heap": "tear.heap.rock",
++   "after": "tear.after.rock",
++   "bed_db": -7,
++   "piece_db": -6,
++   "heap_db": -2,
++   "after_db": -5,
++   "pitches": [
++    1,
++    0.96,
++    1.04
++   ],
++   "thin_u": 0.3
++  }
++ },
++ "sounds": {
++  "tear.piece.slab": {
++   "rate": 24000,
++   "variants": 3,
++   "drive": 1.8,
++   "peak_db": -4,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 820,
++     "attack": 0.002,
++     "t60": 0.06,
++     "gain": 0.6,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 112,
++     "f_to": 78,
++     "tau": 0.03,
++     "attack": 0.004,
++     "t60": 0.14,
++     "gain": 0.7,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 70,
++     "f_to": 44,
++     "tau": 0.05,
++     "attack": 0.004,
++     "t60": 0.32,
++     "gain": 1,
++     "at": 0.0833
++    },
++    {
++     "type": "rumble",
++     "lp": 260,
++     "attack": 0.004,
++     "t60": 0.26,
++     "gain": 0.85,
++     "at": 0.0833
++    }
++   ]
++  },
++  "tear.piece.clod": {
++   "rate": 24000,
++   "variants": 3,
++   "drive": 1.2,
++   "peak_db": -7,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 330,
++     "attack": 0.004,
++     "t60": 0.11,
++     "gain": 1,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 105,
++     "f_to": 230,
++     "tau": 0.07,
++     "attack": 0.004,
++     "t60": 0.13,
++     "gain": 0.35,
++     "at": 0.03
++    },
++    {
++     "type": "rumble",
++     "lp": 560,
++     "attack": 0.006,
++     "t60": 0.07,
++     "gain": 0.3,
++     "at": 0.05
++    }
++   ]
++  },
++  "tear.piece.slump": {
++   "rate": 24000,
++   "variants": 3,
++   "drive": 1.1,
++   "peak_db": -9,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 380,
++     "attack": 0.03,
++     "t60": 0.22,
++     "gain": 1,
++     "at": 0
++    },
++    {
++     "type": "rumble",
++     "lp": 220,
++     "attack": 0.05,
++     "t60": 0.3,
++     "gain": 0.6,
++     "at": 0.05
++    }
++   ]
++  },
++  "tear.piece.ice": {
++   "rate": 24000,
++   "variants": 3,
++   "drive": 1.4,
++   "peak_db": -8,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 1100,
++     "attack": 0.002,
++     "t60": 0.04,
++     "gain": 0.6,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 330,
++     "f_to": 250,
++     "tau": 0.03,
++     "attack": 0.004,
++     "t60": 0.09,
++     "gain": 0.5,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 96,
++     "f_to": 62,
++     "tau": 0.04,
++     "attack": 0.004,
++     "t60": 0.2,
++     "gain": 0.7,
++     "at": 0.083
++    }
++   ]
++  },
++  "tear.piece.flat": {
++   "rate": 24000,
++   "variants": 3,
++   "drive": 1.6,
++   "peak_db": -6,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 700,
++     "attack": 0.002,
++     "t60": 0.05,
++     "gain": 0.7,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 96,
++     "f_to": 66,
++     "tau": 0.03,
++     "attack": 0.004,
++     "t60": 0.18,
++     "gain": 0.8,
++     "at": 0.083
++    },
++    {
++     "type": "rumble",
++     "lp": 340,
++     "attack": 0.003,
++     "t60": 0.14,
++     "gain": 0.8,
++     "at": 0.083
++    }
++   ]
++  },
++  "tear.heap.rock": {
++   "rate": 24000,
++   "variants": 2,
++   "drive": 1.8,
++   "peak_db": -3,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "tone",
++     "f": 82,
++     "f_to": 42,
++     "tau": 0.07,
++     "attack": 0.004,
++     "t60": 0.6,
++     "gain": 1,
++     "at": 0
++    },
++    {
++     "type": "rumble",
++     "lp": 240,
++     "attack": 0.006,
++     "t60": 0.7,
++     "gain": 0.8,
++     "at": 0
++    },
++    {
++     "type": "rumble",
++     "lp": 800,
++     "attack": 0.002,
++     "t60": 0.09,
++     "gain": 0.35,
++     "at": 0
++    },
++    {
++     "type": "grains",
++     "rate0": 30,
++     "tau": 0.25,
++     "len": 0.5,
++     "f": [
++      100,
++      280
++     ],
++     "t60": 0.07,
++     "gain": 0.4,
++     "at": 0.08,
++     "click": 0
++    }
++   ]
++  },
++  "tear.heap.soft": {
++   "rate": 24000,
++   "variants": 2,
++   "drive": 1.3,
++   "peak_db": -5,
++   "jitter": {
++    "f": 0.09,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "tone",
++     "f": 78,
++     "f_to": 44,
++     "tau": 0.08,
++     "attack": 0.004,
++     "t60": 0.45,
++     "gain": 1,
++     "at": 0
++    },
++    {
++     "type": "rumble",
++     "lp": 280,
++     "attack": 0.01,
++     "t60": 0.55,
++     "gain": 0.9,
++     "at": 0
++    },
++    {
++     "type": "rumble",
++     "lp": 620,
++     "attack": 0.003,
++     "t60": 0.12,
++     "gain": 0.35,
++     "at": 0
++    },
++    {
++     "type": "tone",
++     "f": 95,
++     "f_to": 210,
++     "tau": 0.09,
++     "attack": 0.004,
++     "t60": 0.16,
++     "gain": 0.25,
++     "at": 0.22
++    }
++   ]
++  },
++  "tear.after.rock": {
++   "rate": 24000,
++   "variants": 1,
++   "drive": 0.5,
++   "peak_db": -11,
++   "jitter": {
++    "f": 0.07,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "tone",
++     "f": 120,
++     "f_to": 58,
++     "tau": 0.03,
++     "attack": 0.003,
++     "t60": 0.2,
++     "gain": 1,
++     "at": 0.43,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 111,
++     "f_to": 55,
++     "tau": 0.03,
++     "attack": 0.003,
++     "t60": 0.2,
++     "gain": 0.75,
++     "at": 0.62,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 102,
++     "f_to": 52,
++     "tau": 0.03,
++     "attack": 0.003,
++     "t60": 0.2,
++     "gain": 0.85,
++     "at": 0.95,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 93,
++     "f_to": 49,
++     "tau": 0.03,
++     "attack": 0.003,
++     "t60": 0.2,
++     "gain": 0.5,
++     "at": 1.17,
++     "h2": 0.3
++    },
++    {
++     "type": "rumble",
++     "lp": 314,
++     "attack": 0.002,
++     "t60": 0.06,
++     "gain": 0.75,
++     "at": 0.43
++    },
++    {
++     "type": "rumble",
++     "lp": 418,
++     "attack": 0.002,
++     "t60": 0.06,
++     "gain": 0.55,
++     "at": 0.62
++    },
++    {
++     "type": "rumble",
++     "lp": 314,
++     "attack": 0.002,
++     "t60": 0.06,
++     "gain": 0.6,
++     "at": 0.95
++    },
++    {
++     "type": "rumble",
++     "lp": 418,
++     "attack": 0.002,
++     "t60": 0.06,
++     "gain": 0.35,
++     "at": 1.17
++    },
++    {
++     "type": "grains",
++     "rate0": 26,
++     "tau": 0.7,
++     "len": 1.5,
++     "f": [
++      170,
++      480
++     ],
++     "t60": 0.05,
++     "gain": 0.35,
++     "at": 0.5,
++     "click": 0
++    }
++   ]
++  },
++  "tear.after.soft": {
++   "rate": 24000,
++   "variants": 1,
++   "drive": 0,
++   "peak_db": -12,
++   "jitter": {
++    "f": 0.07,
++    "t60": 0.1,
++    "gain": 0.1
++   },
++   "layers": [
++    {
++     "type": "noise",
++     "filter": "lp",
++     "f": 850,
++     "q": 3,
++     "attack": 0.012,
++     "t60": 0.13,
++     "gain": 1,
++     "at": 0.37,
++     "f_to": 190,
++     "tau": 0.04
++    },
++    {
++     "type": "noise",
++     "filter": "lp",
++     "f": 760,
++     "q": 3,
++     "attack": 0.012,
++     "t60": 0.13,
++     "gain": 0.75,
++     "at": 0.6,
++     "f_to": 190,
++     "tau": 0.04
++    },
++    {
++     "type": "noise",
++     "filter": "lp",
++     "f": 670,
++     "q": 3,
++     "attack": 0.012,
++     "t60": 0.13,
++     "gain": 0.6,
++     "at": 0.93,
++     "f_to": 190,
++     "tau": 0.04
++    },
++    {
++     "type": "noise",
++     "filter": "lp",
++     "f": 580,
++     "q": 3,
++     "attack": 0.012,
++     "t60": 0.13,
++     "gain": 0.35,
++     "at": 1.35,
++     "f_to": 190,
++     "tau": 0.04
++    },
++    {
++     "type": "tone",
++     "f": 95,
++     "f_to": 300,
++     "tau": 0.08,
++     "attack": 0.003,
++     "t60": 0.15,
++     "gain": 0.75,
++     "at": 0.4,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 80,
++     "f_to": 250,
++     "tau": 0.08,
++     "attack": 0.003,
++     "t60": 0.15,
++     "gain": 0.65,
++     "at": 0.6,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 108,
++     "f_to": 330,
++     "tau": 0.08,
++     "attack": 0.003,
++     "t60": 0.15,
++     "gain": 0.5,
++     "at": 0.87,
++     "h2": 0.3
++    },
++    {
++     "type": "tone",
++     "f": 70,
++     "f_to": 215,
++     "tau": 0.08,
++     "attack": 0.003,
++     "t60": 0.15,
++     "gain": 0.35,
++     "at": 1.42,
++     "h2": 0.3
++    },
++    {
++     "type": "noise",
++     "filter": "lp",
++     "f": 260,
++     "q": 0.7,
++     "attack": 0.2,
++     "t60": 0.8,
++     "gain": 0.2,
++     "at": 0.45
++    }
++   ]
++  },
++  "tear.bed.rock": {
++   "rate": 24000,
++   "seconds": 1.3,
++   "fold": 0.2,
++   "drive": 1.6,
++   "peak_db": -6,
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 360,
++     "gain": 1
++    },
++    {
++     "type": "rumble",
++     "lp": 700,
++     "gain": 0.3,
++     "wobble": 0.7,
++     "wobble_hz": 11
++    },
++    {
++     "type": "grains",
++     "rate0": 34,
++     "f": [
++      110,
++      300
++     ],
++     "t60": 0.05,
++     "gain": 0.5
++    }
++   ]
++  },
++  "tear.bed.wet": {
++   "rate": 24000,
++   "seconds": 1.3,
++   "fold": 0.2,
++   "drive": 1.2,
++   "peak_db": -8,
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 260,
++     "gain": 1,
++     "wobble": 0.45,
++     "wobble_hz": 5
++    },
++    {
++     "type": "rumble",
++     "lp": 520,
++     "gain": 0.28,
++     "wobble": 0.9,
++     "wobble_hz": 8
++    },
++    {
++     "type": "grains",
++     "rate0": 14,
++     "f": [
++      120,
++      240
++     ],
++     "t60": 0.09,
++     "gain": 0.35
++    }
++   ]
++  },
++  "tear.bed.soft": {
++   "rate": 24000,
++   "seconds": 1.3,
++   "fold": 0.2,
++   "drive": 1.1,
++   "peak_db": -9,
++   "layers": [
++    {
++     "type": "rumble",
++     "lp": 300,
++     "gain": 1,
++     "wobble": 0.3,
++     "wobble_hz": 4
++    },
++    {
++     "type": "rumble",
++     "lp": 620,
++     "gain": 0.25,
++     "wobble": 0.6,
++     "wobble_hz": 9
++    }
++   ]
++  }
++ }
++}
+diff --git a/audio/synth/tear_synth.gd b/audio/synth/tear_synth.gd
+new file mode 100644
+index 0000000..e906e38
+--- /dev/null
++++ b/audio/synth/tear_synth.gd
+@@ -0,0 +1,60 @@
++class_name TearSynth
++extends RefCounted
++## The long tear's beds (docs/audio/ground-breaks.md §9): a loop of low noise with a little grit, with no seam. The noise is
++## rendered `fold` seconds longer than the loop, and that extra is cross-faded into the end, so the last sample runs into the first.
++## Recipe (data/tear_cues.json `sounds`, ids tear.bed.*): rate, seconds (the loop), fold, drive, peak_db, layers:
++##   rumble  noise through a low-pass at `lp` twice, at `gain`, optionally wobbled (`wobble` 0..1 at `wobble_hz`)
++##   grains  ImpactSynth's scatter of damped rings, all through the loop: rate0, f [lo, hi], t60, gain
++
++
++static func render(recipe: Dictionary, bank_seed: int, id: String) -> PackedFloat32Array:
++	return AudioSlice.run_sync(Callable(TearSynth, "render_a"), [recipe, bank_seed, id])
++
++
++static func render_a(recipe: Dictionary, bank_seed: int, id: String) -> PackedFloat32Array:
++	var rate: int = int(recipe.get("rate", 24000))
++	var n: int = int(float(recipe.get("seconds", 1.3)) * float(rate))
++	var x: int = int(float(recipe.get("fold", 0.2)) * float(rate))
++	var sd: int = SimRng.deriveSeed(bank_seed, "audio.bank." + id)
++	var raw := PackedFloat32Array()
++	raw.resize(n + x)
++	var k: int = 0
++	for L in recipe.layers:
++		if AudioSlice.due():
++			await AudioSlice.next_frame()
++		var ls: int = SimRng.deriveSeed(sd, "layer" + str(k))
++		var buf: PackedFloat32Array
++		if String(L.type) == "grains":
++			var P: Dictionary = L.duplicate()
++			P["len"] = float(n + x) / float(rate)
++			P["tau"] = 99.0      # as many at the end as at the start
++			P["click"] = 0.0
++			buf = await ImpactSynth._grains_a(P, rate, ls)
++		else:
++			buf = await AudioDspA.noise(n + x, ls)
++			var lp: float = float(L.lp)
++			await AudioDspA.filter(buf, "lp", lp, lp, 0.0, 0.7, rate)
++			await AudioDspA.filter(buf, "lp", lp, lp, 0.0, 0.7, rate)
++			var wob: float = float(L.get("wobble", 0.0))
++			if wob > 0.0:
++				# a whole number of wobbles in the loop, so it meets itself
++				var turns: float = maxf(1.0, roundf(float(L.get("wobble_hz", 7.0)) * float(n) / float(rate)))
++				var w: float = TAU * turns / float(n)
++				for i in range(buf.size()):
++					buf[i] *= 1.0 + wob * sin(w * float(i))
++		await AudioDspA.normalize(buf, 1.0)
++		var g: float = float(L.get("gain", 1.0))
++		for i in range(mini(raw.size(), buf.size())):
++			raw[i] += buf[i] * g
++		k += 1
++	# fold: the loop starts `x` in, and its last `x` samples turn into the ones that came just before that start
++	var out := PackedFloat32Array()
++	out.resize(n)
++	for i in range(n):
++		out[i] = raw[i + x]
++	for i in range(x):
++		var a: float = float(i) / float(x)
++		out[n - x + i] = out[n - x + i] * sqrt(1.0 - a) + raw[i] * sqrt(a)
++	await AudioDspA.saturate(out, float(recipe.get("drive", 0.0)))
++	await AudioDspA.normalize(out, AudioDsp.db_to_lin(float(recipe.get("peak_db", -6.0))))
++	return out
+diff --git a/audio/tools/tear_check.gd b/audio/tools/tear_check.gd
+new file mode 100644
+index 0000000..c7b5e06
+--- /dev/null
++++ b/audio/tools/tear_check.gd
+@@ -0,0 +1,117 @@
++extends SceneTree
++## The long tear (docs/audio/ground-breaks.md §9; audio/audio_tear.gd, audio/synth/tear_synth.gd, data/tear_cues.json) on VFX's step
++## list: the sounds render, the beds loop without a seam, a staged skid gives the bed, one sound a step on the list's own ticks, the
++## heap at the stop; feet, a hop and a slow bump raise nothing; off, nothing changes. Staged: the slide's fields are written by hand
++## on a seeded match, so it is not proof of a skid in a fight. From the repo root:
++##   godot --headless --path . --script res://audio/tools/tear_check.gd
++## Exit code 1 on a failure.
++
++var bank: AudioBank
++var fails: int = 0
++
++
++func _initialize() -> void:
++	bank = AudioBank.new()
++	_run.call_deferred()
++
++
++func ok(cond: bool, msg: String) -> void:
++	print("  %s  %s" % ["ok  " if cond else "FAIL", msg])
++	if not cond:
++		fails += 1
++
++
++## Slide fighter 0 as the sim's skid would (a = 1200 + 1.2 v), consuming each tick. Returns [{n, cue}], n = the tick of the slide.
++func slide(S: SimState, cm: AudioCues, v0: float, feet: bool) -> Array:
++	var got: Array = []
++	var f = S.fighters[0]
++	var v: float = v0
++	var n: int = 0
++	f.slideX0 = f.x
++	f.slideD = 0.0
++	f.slide = v0
++	f.slideFeet = feet
++	while v > 60.0:
++		S.tick += 1
++		n += 1
++		var dx: float = v / 60.0
++		v -= (1200.0 + 1.2 * v) / 60.0
++		f.x = SimWrap.wrap(f.x + dx)
++		f.y = WorldTerrain.groundY(S, f.x)
++		f.vx = maxf(v, 0.0)
++		f.slideD += dx
++		var out: Array = []
++		cm.tear.consume(S, [], out)
++		for c in out:
++			got.append({"n": n, "cue": c})
++	f.slide = 0.0
++	for i in range(70):
++		S.tick += 1
++		var out2: Array = []
++		cm.tear.consume(S, [], out2)
++		for c in out2:
++			got.append({"n": n + 1 + i, "cue": c})
++	return got
++
++
++func _run() -> void:
++	print("1. the sounds")
++	var T: Dictionary = bank.tear
++	var bad: Array = []
++	for id in T.sounds:
++		var buf: PackedFloat32Array = bank.buffer(id, 0)
++		var pk: float = AudioDsp.peak(buf)
++		if buf.size() < 500 or pk < 0.05 or pk > 1.0:
++			bad.append("%s (%d, %.2f)" % [id, buf.size(), pk])
++	ok(bad.is_empty(), "%d sounds render, none silent or clipped %s" % [T.sounds.size(), str(bad)])
++	for id in T.sounds:
++		if not String(id).begins_with("tear.bed."):
++			continue
++		var b: PackedFloat32Array = bank.buffer(id, 0)
++		var seam: float = absf(b[0] - b[b.size() - 1])
++		var typical: float = 0.0
++		for i in range(1, b.size()):
++			typical = maxf(typical, absf(b[i] - b[i - 1]))
++		ok(seam <= typical, "%s: the step across the loop's seam (%.4f) is no bigger than one inside it (%.4f)" % [id, seam, typical])
++
++	print("2. a staged tier 3 skid")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {}, {"horde": false})
++	var cm := AudioCues.new(bank)
++	cm.reset(7)
++	cm.tear.cfg["enabled"] = true
++	ok(cm.tear.enabled(), "the step list is in the build and the switch turns the tear on")
++	if not cm.tear.enabled():
++		_end()
++		return
++	var got: Array = slide(S, cm, 4600.0, false)
++	var cueof := func(prefix: String): return got.filter(func(g): return String(g.cue.sound).begins_with(prefix))
++	var starts: Array = got.filter(func(g): return g.cue.loop)
++	var pieces: Array = cueof.call("tear.piece.").filter(func(g): return String(g.cue.cls) == "tear.piece")
++	var heaps: Array = cueof.call("tear.heap.")
++	var stops: Array = got.filter(func(g): return String(g.cue.stop_group).begins_with("tear."))
++	ok(starts.size() >= 1 and int(starts[0].n) == 1, "the bed starts on the first tick of the slide (%d loop(s) started)" % starts.size())
++	var during: Array = pieces.filter(func(g): return heaps.is_empty() or int(g.n) < int(heaps[0].n))
++	var gaps_ok: bool = true
++	for i in range(1, during.size()):
++		gaps_ok = gaps_ok and int(during[i].n) - int(during[i - 1].n) >= 6
++	ok(during.size() >= 6 and during.size() <= 12 and gaps_ok, "%d pieces on the way, never under 6 ticks apart, at ticks %s" % [during.size(), str(during.map(func(g): return g.n))])
++	ok(heaps.size() == 1 and stops.size() >= 1 and int(stops.back().n) == int(heaps[0].n), "one heap, on the tick the bed stops (tick %s)" % str(heaps.map(func(g): return g.n)))
++	var ups: Array = got.filter(func(g): return g.cue.update)
++	ok(ups.size() >= 5 and ups.back().cue.gain_db < ups[1].cue.gain_db - 12.0 and ups.back().cue.pitch < ups[1].cue.pitch, "the bed falls in level and pitch as the body slows, thinning away before the heap (%.1f dB x%.2f, then %.1f dB x%.2f)" % [ups[1].cue.gain_db, ups[1].cue.pitch, ups.back().cue.gain_db, ups.back().cue.pitch] if ups.size() >= 5 else "too few updates")
++
++	print("3. what raises nothing")
++	var feet: Array = slide(S, cm, 4600.0, true)
++	ok(feet.is_empty(), "a skid on the feet is silent here (%d cues)" % feet.size())
++	var bump: Array = slide(S, cm, 900.0, false)
++	ok(not bump.any(func(g): return String(g.cue.sound).begins_with("tear.heap.")) and not bump.any(func(g): return g.cue.loop), "a slow bump has no bed and no heap (%d cues)" % bump.size())
++	cm.tear.cfg["enabled"] = false
++	var off: Array = slide(S, cm, 4600.0, false)
++	ok(off.is_empty() and not cm.tear.covers(S.fighters[0].x), "switched off, no cue and nothing stands down")
++	SimCore.dispose(S)
++	_end()
++
++
++func _end() -> void:
++	print("tear check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
++	quit(0 if fails == 0 else 1)

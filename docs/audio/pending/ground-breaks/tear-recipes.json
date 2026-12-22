@@ -310,7 +310,7 @@
     0.96
    ],
    "heap": "ground.tear.heap.rock",
-   "heapDb": -1,
+   "heapDb": -2,
    "after": "ground.after.strata",
    "afterDb": -5
   }

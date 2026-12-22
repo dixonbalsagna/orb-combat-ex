@@ -139,6 +139,7 @@ The speed `u` is the body's, against 3,600 units a second.
 - **The steps are VFX's one list,** `VfxSkidSteps` ([ground-breaks](../vfx/ground-breaks.md), "The step"; parked in [skid-slabs](../vfx/pending/skid-slabs/README.md)). Audio calls `begin` at the touch and `advance` once a tick with the same numbers the picture does, so one entry is one slab and one sound. It counts distance, not time: 4 body heights apart at full speed, closing to 0.55 of that, never under 6 ticks, at most 24, the first a full spacing after the touch. I agree the formula and the skip.
 - **On a step:** the crack on its tick and the thud 5 ticks (83 ms) later. Both are **one sound** with the gap built in, so a step costs one voice.
 - **Big near the touch, small near the stop:** the pitch rises from 0.9 to 1.06 as the body slows, and the level falls 6 dB x log10(u), less than the bed, so the last ones are heard on their own.
+- **It thins before the heap.** The last 4 body heights on rock (3 on soil) are only a thin furrow. That is where the speed share falls under 0.3 (0.25 on soil): from there the bed drops a further 10 dB and any step is 8 dB quieter, so the heap's thud arrives out of a near quiet.
 - **A skid on the feet raises nothing,** so it plays no tear: today's skid sound stays.
 - A skid lasts 0.5 to 2 s, longer on ice. The sound has no fixed length; it lasts as long as the body slides.
 
@@ -189,7 +190,7 @@ One bed, and up to two pieces overlapping, while it slides; at the stop the heap
 
 In [pending/ground-breaks/clips/](pending/ground-breaks/clips/). Made by code written with AI; **I have not heard them**.
 
-**A tier 3 throw on the folded range** (throw-tier3-folded-range.wav), the one to put beside [Art's picture](../../art/concepts/broken-ground/throw-folded-range-whole.png): 32 body heights in 1.4 s, the top of Combat's measured 23 to 32 ([the throw](../combat/the-throw.md)); Art drew 39. It is the touch, then **8 slabs** at ticks 4, 13, 19, 25, 32, 40, 51 and 69 (one step was skipped for the 6-tick rule), then the heap at tick 83 and the settle. Heard centre 408 Hz. The touch and the stop are the loudest, the slide 1 dB under the touch. It is a mock: the body's speed is the game's skid friction on level ground, with no bumps.
+**A tier 3 throw on the folded range** (throw-tier3-folded-range.wav), the one to put beside [Art's picture](../../art/concepts/broken-ground/throw-folded-range-whole.png): 32 body heights in 1.4 s, the top of Combat's measured 23 to 32 ([the throw](../combat/the-throw.md)); Art drew 39. It is the touch, then **8 slabs** at ticks 4, 13, 19, 25, 32, 40, 51 and 69 (one step was skipped for the 6-tick rule), then the heap at tick 83 and the settle. Heard centre 408 Hz. The touch is the loudest, the slide 1 dB under it and the heap 1 dB under it again. From tick 49 (the last 4 body heights) it thins, and in the last 0.15 s it is 17 dB under the thud that follows. It is a mock: the body's speed is the game's skid friction on level ground, with no bumps.
 
 The two made before the shared list, both 45 body heights in 1.6 s:
 
@@ -204,3 +205,5 @@ Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/
 - The body's speed and ground while it slides: read from the fighter, read only. Nothing asked of Simulation.
 - From World: which rock the planet is, and the material at the trench's depth.
 - From VFX: nothing new; the list is theirs and it serves. It goes in with `skid-slabs`, and the sound reads it whether or not the slabs are switched on.
+
+The code is parked, off, in [pending/skid-tear/](pending/skid-tear/README.md).

@@ -60,6 +60,8 @@ function steps(k) {
 }
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// The last stretch is only a thin furrow (rock: 4 body heights, about where the speed share falls under 0.3), so the tear thins before the heap.
+const THIN = { u: 0.3, floor: 0.08, bed: -10, piece: -8 }, thin = u => clamp((THIN.u - u) / (THIN.u - THIN.floor), 0, 1);
 function tear(cfg, v0) {
   const k = skid(v0), at = 0.25, list = steps(k);
   let out = new Float32Array(Math.trunc((at + k.secs + 1.8) * RATE));
@@ -75,14 +77,14 @@ function tear(cfg, v0) {
   for (let i = 0; i < len; i++) {
     const ts = i / RATE, q = (ts + 0.04) * 60, a = Math.min(Math.trunc(q), k.t.length - 1), b = Math.min(a + 1, k.t.length - 1);
     const u = (k.t[a][0] + (k.t[b][0] - k.t[a][0]) * clamp(q - a, 0, 1)) / LIST.full_speed;
-    const gain = S.dbToLin(cfg.bedDb + 12 * Math.log10(clamp(u, 0.2, 1.4))) * Math.min(1, ts / 0.08) * Math.min(1, (len / RATE - ts) / 0.1);
+    const gain = S.dbToLin(cfg.bedDb + 12 * Math.log10(clamp(u, 0.2, 1.4)) + THIN.bed * thin(u)) * Math.min(1, ts / 0.08) * Math.min(1, (len / RATE - ts) / 0.1);
     ph += 0.8 + 0.2 * Math.min(u, 1.2);
     const j = Math.trunc(ph) % loop.length, f = ph - Math.trunc(ph);
     bed[i0 + i] = (loop[j] * (1 - f) + loop[(j + 1) % loop.length] * f) * gain;
   }
   out = S.mixInto(out, bed, 0, 1);
   // the steps: each one the picture's slab, crack then thud; big and low near the touch, smaller near the stop
-  for (const st of list) add(one(pieces, cfg.piece, st.k % 3), 24000, cfg.pieceDb + 6 * Math.log10(clamp(st.u, 0.15, 1.3)), at + (st.tick + 1) / 60, cfg.pitches[st.k % cfg.pitches.length] * (0.9 + 0.16 * (1 - Math.min(st.u, 1))));
+  for (const st of list) add(one(pieces, cfg.piece, st.k % 3), 24000, cfg.pieceDb + 6 * Math.log10(clamp(st.u, 0.15, 1.3)) + (st.u < THIN.u ? THIN.piece : 0), at + (st.tick + 1) / 60, cfg.pitches[st.k % cfg.pitches.length] * (0.9 + 0.16 * (1 - Math.min(st.u, 1))));
   // the stop: the heap's last thud on the tick the body stops, the ground's settle, then the last pieces further apart
   add(one(pieces, cfg.heap, 0), 24000, cfg.heapDb, end);
   const a = buf(cfg.after); add(a.b, a.rate, cfg.afterDb, end + 0.15);
@@ -91,7 +93,7 @@ function tear(cfg, v0) {
 }
 
 const KINDS = {
-  folded: { touch: [['surf.rock.hit', -2], ['ground.break.strata', 2]], bed: 'ground.tear.rock', bedDb: -7, piece: 'ground.tear.slab', pieceDb: -6, pitches: [1, 0.93, 1.05, 0.96], heap: 'ground.tear.heap.rock', heapDb: -1, after: 'ground.after.strata', afterDb: -5 },
+  folded: { touch: [['surf.rock.hit', -2], ['ground.break.strata', 2]], bed: 'ground.tear.rock', bedDb: -7, piece: 'ground.tear.slab', pieceDb: -6, pitches: [1, 0.93, 1.05, 0.96], heap: 'ground.tear.heap.rock', heapDb: -2, after: 'ground.after.strata', afterDb: -5 },
 };
 const share = (b, fc) => { const h = Float32Array.from(b); const n = 4; let e = 0, t = 0; const a = Math.exp(-2 * Math.PI * fc / RATE); let l1 = 0, l2 = 0, l3 = 0, l4 = 0; for (let i = 0; i < h.length; i++) { l1 = (1 - a) * h[i] + a * l1; l2 = (1 - a) * l1 + a * l2; l3 = (1 - a) * l2 + a * l3; l4 = (1 - a) * l3 + a * l4; const hi = h[i] - l4; e += hi * hi; t += h[i] * h[i]; } return e / t; };
 
@@ -101,6 +103,7 @@ const share = (b, fc) => { const h = Float32Array.from(b); const n = 4; let e = 
   S.writeWav(OUT + 'clips/' + name + '.wav', r.out, RATE);
   const [hz, over2k] = S.specAll(r.out, RATE), part = (a, b) => r.out.slice(Math.trunc(a * RATE), Math.trunc(b * RATE));
   console.log('skid', r.k.secs.toFixed(2), 's', r.k.bh.toFixed(1), 'body heights |', r.list.length, 'steps at ticks', r.list.map(s => s.tick).join(' '), '| numbers', r.list.map(s => s.k).join(' '), '| stop at tick', r.k.t.length);
+  console.log('last 4 body heights: from tick', r.k.t.findIndex(([v, d]) => r.k.t[r.k.t.length - 1][1] - d <= 300) + 1, '| speed share there', (r.k.t.find(([v, d]) => r.k.t[r.k.t.length - 1][1] - d <= 300)[0] / 3600).toFixed(2), '| the 0.15 s before the heap', S.loudest(part(r.end - 0.15, r.end - 0.01), RATE, 100).toFixed(1), 'dB');
   console.log('heard centre', Math.round(hz), 'Hz', (over2k * 100).toFixed(1) + '% over 2 kHz | loudest 250 ms: touch', S.loudest(part(0.25, 0.5), RATE, 250).toFixed(1),
     'the slide', S.loudest(part(0.55, r.end), RATE, 250).toFixed(1), 'the stop', S.loudest(part(r.end, r.end + 0.4), RATE, 250).toFixed(1), 'bed alone', S.loudest(r.bed, RATE, 250).toFixed(1), 'dB | small speaker', S.loudest(S.smallSpeaker(part(0.55, r.end), RATE), RATE, 250).toFixed(1), '| length', (r.out.length / RATE).toFixed(2), 's');
 }

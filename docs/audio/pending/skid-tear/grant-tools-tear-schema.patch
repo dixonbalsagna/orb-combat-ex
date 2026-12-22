@@ -1,0 +1,714 @@
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 9e2281a..756c4e7 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -1,6 +1,67 @@
+ {
+   "_about": "Invalid-data cases for `node tools/validate.js --self-test`. Each case takes the live data (fighters: tools/fixtures/virtual/data/fighters), applies the mutation, and must produce the expected finding, which the unmutated data must not already produce. `set` maps a JSON pointer to a new value; `del` lists pointers to remove. `expect.rule` is a schema keyword or an `xref:` rule; `expect.pointer` is optional; `expect.file` defaults to the first mutated file. At least three cases per schema are required. A case whose pointer no longer exists fails with 'fixture path missing': update the case when the data's shape changes.",
+   "cases": [
++    {
++      "id": "audio-tear-cues-valid",
++      "schema": "audio-tear-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/tear_cues.json",
++          "set": {
++            "/max_tears": 2
++          }
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "audio-tear-cues-enabled-required",
++      "schema": "audio-tear-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/tear_cues.json",
++          "del": [
++            "/enabled"
++          ]
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "audio-tear-cues-duck-positive",
++      "schema": "audio-tear-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/tear_cues.json",
++          "set": {
++            "/bed/duck_db": 3
++          }
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/bed/duck_db"
++      }
++    },
++    {
++      "id": "audio-tear-cues-unknown-family",
++      "schema": "audio-tear-cues.schema.json",
++      "mutate": [
++        {
++          "file": "audio/data/tear_cues.json",
++          "set": {
++            "/families/lava": {}
++          }
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/families/lava"
++      }
++    },
+     {
+       "id": "templates-sigmartial-name-ok",
+       "schema": "combat-templates.schema.json",
+diff --git a/tools/schemas/audio-tear-cues.schema.json b/tools/schemas/audio-tear-cues.schema.json
+new file mode 100644
+index 0000000..70c7c2a
+--- /dev/null
++++ b/tools/schemas/audio-tear-cues.schema.json
+@@ -0,0 +1,621 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/audio-tear-cues",
++  "title": "The long tear of a skid (audio/data/tear_cues.json)",
++  "description": "audio/data/tear_cues.json: the long tear of a skid that opens a trench, its switch, its levels and its recipes (audio/audio_tear.gd; docs/audio/ground-breaks.md §9). Policy: additionalProperties false on every object but the recipes, which are a map by sound id.",
++  "type": "object",
++  "additionalProperties": false,
++  "required": [
++    "schema",
++    "enabled",
++    "_",
++    "max_tears",
++    "covers_within",
++    "speed",
++    "bed",
++    "piece",
++    "heap",
++    "after",
++    "last",
++    "families",
++    "sounds"
++  ],
++  "properties": {
++    "schema": {
++      "type": "integer",
++      "minimum": 1
++    },
++    "enabled": {
++      "type": "boolean"
++    },
++    "_": {
++      "type": "string"
++    },
++    "max_tears": {
++      "type": "integer",
++      "minimum": 0
++    },
++    "covers_within": {
++      "type": "number"
++    },
++    "speed": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "full"
++      ],
++      "properties": {
++        "full": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        }
++      }
++    },
++    "bed": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "start_u",
++        "u_min",
++        "u_max",
++        "db_per_log",
++        "pitch_base",
++        "pitch_per_u",
++        "pitch_u_max",
++        "start_db",
++        "ramp_ms",
++        "update_every",
++        "ttl_ms",
++        "out_ms",
++        "cross_ms",
++        "duck_db",
++        "duck_ticks",
++        "priority",
++        "cls",
++        "cap",
++        "caption",
++        "thin_db",
++        "thin_floor"
++      ],
++      "properties": {
++        "start_u": {
++          "type": "number"
++        },
++        "u_min": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "u_max": {
++          "type": "number"
++        },
++        "db_per_log": {
++          "type": "number"
++        },
++        "pitch_base": {
++          "type": "number"
++        },
++        "pitch_per_u": {
++          "type": "number"
++        },
++        "pitch_u_max": {
++          "type": "number"
++        },
++        "start_db": {
++          "type": "number"
++        },
++        "ramp_ms": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "update_every": {
++          "type": "integer",
++          "minimum": 1
++        },
++        "ttl_ms": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "out_ms": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "cross_ms": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "duck_db": {
++          "type": "number",
++          "maximum": 0
++        },
++        "duck_ticks": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "priority": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "cls": {
++          "type": "string"
++        },
++        "cap": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "caption": {
++          "type": "string"
++        },
++        "thin_db": {
++          "type": "number",
++          "maximum": 0
++        },
++        "thin_floor": {
++          "type": "number",
++          "minimum": 0
++        }
++      }
++    },
++    "piece": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "u_min",
++        "u_max",
++        "db_per_log",
++        "pitch_fast",
++        "pitch_slow_add",
++        "priority",
++        "cls",
++        "cap",
++        "caption",
++        "thin_db"
++      ],
++      "properties": {
++        "u_min": {
++          "type": "number",
++          "exclusiveMinimum": 0
++        },
++        "u_max": {
++          "type": "number"
++        },
++        "db_per_log": {
++          "type": "number"
++        },
++        "pitch_fast": {
++          "type": "number"
++        },
++        "pitch_slow_add": {
++          "type": "number"
++        },
++        "priority": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "cls": {
++          "type": "string"
++        },
++        "cap": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "caption": {
++          "type": "string"
++        },
++        "thin_db": {
++          "type": "number",
++          "maximum": 0
++        }
++      }
++    },
++    "heap": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "airborne_above",
++        "priority",
++        "cls",
++        "cap",
++        "caption"
++      ],
++      "properties": {
++        "airborne_above": {
++          "type": "number"
++        },
++        "priority": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "cls": {
++          "type": "string"
++        },
++        "cap": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "caption": {
++          "type": "string"
++        }
++      }
++    },
++    "after": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "priority",
++        "cls",
++        "cap",
++        "caption"
++      ],
++      "properties": {
++        "priority": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "cls": {
++          "type": "string"
++        },
++        "cap": {
++          "type": "integer",
++          "minimum": 0
++        },
++        "caption": {
++          "type": "string"
++        }
++      }
++    },
++    "last": {
++      "type": "array",
++      "items": {
++        "type": "array",
++        "minItems": 3,
++        "maxItems": 3,
++        "items": {
++          "type": "number"
++        }
++      }
++    },
++    "families": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": [
++        "rock",
++        "soil",
++        "mud",
++        "sand",
++        "ice",
++        "paving"
++      ],
++      "properties": {
++        "rock": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        },
++        "soil": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        },
++        "mud": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        },
++        "sand": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        },
++        "ice": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        },
++        "paving": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": [
++            "bed",
++            "piece",
++            "heap",
++            "after",
++            "bed_db",
++            "piece_db",
++            "heap_db",
++            "after_db",
++            "pitches",
++            "thin_u"
++          ],
++          "properties": {
++            "bed": {
++              "type": "string"
++            },
++            "piece": {
++              "type": "string"
++            },
++            "heap": {
++              "type": "string"
++            },
++            "after": {
++              "type": "string"
++            },
++            "bed_db": {
++              "type": "number"
++            },
++            "piece_db": {
++              "type": "number"
++            },
++            "heap_db": {
++              "type": "number"
++            },
++            "after_db": {
++              "type": "number"
++            },
++            "pitches": {
++              "type": "array",
++              "minItems": 1,
++              "items": {
++                "type": "number"
++              }
++            },
++            "thin_u": {
++              "type": "number",
++              "minimum": 0
++            }
++          }
++        }
++      }
++    },
++    "sounds": {
++      "type": "object",
++      "additionalProperties": {
++        "type": "object",
++        "required": [
++          "rate",
++          "peak_db",
++          "layers"
++        ]
++      }
++    }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 6dc92da..11568f9 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -919,6 +919,10 @@
+       "match": "audio/data/snap_cues.json",
+       "schema": "audio-snap-cues.schema.json"
+     },
++    {
++      "match": "audio/data/tear_cues.json",
++      "schema": "audio-tear-cues.schema.json"
++    },
+     {
+       "match": "audio/data/music.json",
+       "schema": "audio-music.schema.json"
