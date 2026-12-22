@@ -1,0 +1,34 @@
+extends "res://sim/core/tools/meet_check.gd"
+# scratch only: the landed two-meetings staging hit by hit, then the two staged rows as written
+func _initialize() -> void:
+	print("meet on %s" % str(SimMeet.enabled()))
+	var R := _newOff(false)
+	R.jugOn = true
+	var s: Array = _site(R)
+	var hb = s[0]
+	var g = R.fighters[0]
+	_place(g, float(s[1]) - SimDepth.rx - 200.0, WorldStructures.baseY(R, hb) + 260.0)
+	g.hp = 1.0e9
+	SimBox.span(hb, 0.0, SimDepth.rx, SimDepth.rz)
+	var far: float = SimWrap.wrap(hb.x + SimBox.hi)
+	print("site house %d: near face %.0f, far face %.0f, foot %.0f, height %.0f, strength %.3f" % [hb.idx, float(s[1]), far, WorldStructures.baseY(R, hb), WorldStructures.curH(hb), WorldBrunt.strength(R, hb, WorldStructures.baseY(R, hb) + 200.0)])
+	SimJuggle.send(R, g, 1200.0, 200.0)
+	var n: int = 0
+	var clear: bool = false
+	for k in range(200):
+		SimJuggle.step(R, g, SimConst.DT)
+		for e in R.out.fx:
+			if e.type == "building_hit":
+				n += 1
+				print("  landed staging, hit %d, tick %d: %s; body %.0f past the near face, y %.0f; held %d, gone through %s, house alive %s" % [n, k, String(e.text), SimWrap.sdx(float(s[1]), g.x), g.y, g.meetB, str(g.jug.passed), str(hb.alive)])
+		R.out.fx.clear()
+		if n == 1 and not clear and SimWrap.sdx(g.x, float(s[1])) > 60.0:
+			clear = true
+			SimJuggle._arc(R, g, g.jug, 1200.0, 100.0, 0.0, false)
+		if n >= 2 or g.jug.phase == SimJuggle.GROUND:
+			break
+	print("  landed staging: %d hits, came away %s, ended %.0f past the near face" % [n, str(clear), SimWrap.sdx(float(s[1]), g.x)])
+	SimCore.dispose(R)
+	_oneContact()
+	print("probe: %d failed" % fails)
+	quit(0)

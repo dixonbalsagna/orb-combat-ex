@@ -1,0 +1,15 @@
+# The committed two-meetings staging, hit by hit (scratch probe; lines from both settings)
+
+## main's setting
+meet on false
+site house 2628: near face 8125, far face 8371, foot 81, height 511, strength 1.000
+  landed staging, hit 1, tick 12: through; body 15 past the near face, y 370; held -1, gone through [2628], house alive false
+  landed staging, hit 2, tick 31: stop; body 259 past the near face, y 357; held 2629, gone through [2628], house alive false
+  landed staging: 2 hits, came away false, ended 259 past the near face
+
+## Orb's state
+meet on true
+site house 2628: near face 8125, far face 8371, foot 81, height 511, strength 1.000
+  landed staging, hit 1, tick 12: through; body 15 past the near face, y 370; held -1, gone through [2628], house alive false
+  landed staging, hit 2, tick 31: stop; body 259 past the near face, y 357; held 2629, gone through [2628], house alive false
+  landed staging: 2 hits, came away false, ended 259 past the near face

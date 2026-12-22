@@ -485,7 +485,9 @@ func _oneContact() -> void:
 	var h1: String = str(SimHash.stateHash(S).gameplay)
 	var end: Array = [f.x, f.y, f.jug.phase]
 	ok(hits.size() == 1 and absf((b.taken - t0) - tookOnce) < 1.0e-9, "a juggled body on a turned face sends one building_hit and the wall takes one loss (%d events %s; took %.3f, at the first %.3f)" % [hits.size(), str(hits.slice(0, 4)), b.taken - t0, tookOnce])
-	ok(y1 < y0 and f.jug.phase == SimJuggle.GROUND and f.y < y1 - 100.0 and SimWrap.sdx(f.x, x1) >= -1.0e-6, "... and slides down the face to lie at its foot, never into it (met at height %.0f, lies %.0f lower; %.3f past where it met)" % [y1, y1 - f.y, SimWrap.sdx(x1, f.x)])
+	var foot: float = WorldStructures.baseY(S, b)
+	var under: float = WorldTerrain.groundY(S, f.x, f.z)   # the ground beside the house, where he lies (it may stand a little higher or lower)
+	ok(y1 < y0 and y1 - foot > 20.0 and f.jug.phase == SimJuggle.GROUND and f.y <= foot + 5.0 and absf(f.y - under) <= 1.0 and SimWrap.sdx(f.x, x1) >= -1.0e-6, "... and slides down the face to lie at its foot, never into it (met %.0f over the house's foot, lies %.1f from it and %.1f off the ground there; %.3f past where it met)" % [y1 - foot, f.y - foot, f.y - under, SimWrap.sdx(x1, f.x)])
 	NetSnapshot.restore(S, snap)
 	var again: Array = []
 	_flyJug(S, f, 300, again)
@@ -496,25 +498,35 @@ func _oneContact() -> void:
 	_flyJug(S, f2, 300, second)
 	ok(second.size() == 1, "... and a new send at the same wall is a new meeting, again one (%d)" % second.size())
 	SimCore.dispose(S)
-	# comes away and hits again, in one flight
+	# comes away and hits again, in one flight: a wall strong enough to stop him (100 to spare, tests only, so no setting's strengths
+	# send him through), and under a fighter's floor, so he stops at the face; then he is thrown back off it, and at it again
 	var R := _newOff(false)
 	R.jugOn = true
 	var s: Array = _site(R)
+	var wall = s[0]
+	wall.taken = -100.0
 	var g = R.fighters[0]
-	_place(g, float(s[1]) - SimDepth.rx - 200.0, WorldStructures.baseY(R, s[0]) + 260.0)
+	_place(g, float(s[1]) - SimDepth.rx - 200.0, WorldStructures.baseY(R, wall) + 260.0)
 	g.hp = 1.0e9
-	SimJuggle.send(R, g, 1200.0, 200.0)
+	SimJuggle.send(R, g, 600.0, 200.0)
 	var two: Array = []
-	var clear: bool = false
-	for k in range(200):
+	var step: int = 0
+	var held: int = -1
+	var freed: bool = false
+	for k in range(300):
 		SimJuggle.step(R, g, SimConst.DT)
 		_collect(R, two)
-		if two.size() == 1 and not clear and SimWrap.sdx(g.x, float(s[1])) > 60.0:
-			clear = true   # it has come well away: send it back, the same flight
-			SimJuggle._arc(R, g, g.jug, 1200.0, 100.0, 0.0, false)
+		if step == 0 and two.size() == 1:
+			held = g.meetB
+			SimJuggle._arc(R, g, g.jug, -600.0, 500.0, 0.0, false)
+			step = 1
+		elif step == 1 and SimWrap.sdx(g.x, float(s[1])) > SimDepth.rx + 60.0:
+			freed = g.meetB == -1
+			SimJuggle._arc(R, g, g.jug, 600.0, 300.0, 0.0, false)
+			step = 2
 		if two.size() >= 2 or g.jug.phase == SimJuggle.GROUND:
 			break
-	ok(clear and two.size() == 2, "a body that comes away and hits the same wall again is two meetings (%s, came away %s)" % [str(two), str(clear)])
+	ok(step == 2 and two == ["stop", "stop"] and held == wall.idx and freed and g.meetB == wall.idx and g.jug.sends == 1, "a body that comes away and hits the same wall again, in one flight, is two meetings (%s, step %d, sends %d, freed between %s)" % [str(two), step, g.jug.sends, str(freed)])
 	SimCore.dispose(R)
 	# a launched flight
 	var q2: Array = _turned()
