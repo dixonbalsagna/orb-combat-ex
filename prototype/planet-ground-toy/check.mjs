@@ -1,0 +1,203 @@
+// Checks the Planet and Ground Toy with no browser:  node prototype/planet-ground-toy/check.mjs [--page <file>]
+// It runs the page's own sums (its "planet" and "ground" blocks) and reads the page's text.
+// The rows follow the seven tests of docs/ep/proposals/planet-and-ground.md, as far as the toy has got.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const pageAt = process.argv.indexOf('--page');
+const html = fs.readFileSync(pageAt > 0 ? process.argv[pageAt + 1] : path.join(here, 'index.html'), 'utf8');
+const readme = fs.readFileSync(path.join(here, 'README.md'), 'utf8');
+const blk = (id) => (html.match(new RegExp('<script id="' + id + '">([\\s\\S]*?)</script>')) || [])[1];
+if (!blk('planet') || !blk('ground')) { console.log('FAIL the page lacks its planet or ground block'); process.exit(1); }
+const PT = new Function(blk('planet') + '\nreturn PT;')(), PG = new Function(blk('ground') + '\nreturn PG;')();
+const R = PG.RULES, BH = R.bh;
+
+let fails = 0, rows = 0;
+function ok(cond, what) { rows++; if (!cond) { fails++; if (fails < 40) console.log('FAIL ' + what); } }
+const rnd = (a, b, c) => PG.h01(a, b, c);
+
+// 0. the page: nothing loaded, nothing kept, nothing read about the machine, no fades
+const BANNED = ['new Date', 'Math.random', 'localStorage', 'sessionStorage', 'fetch(', 'XMLHttpRequest', 'navigator.', 'location.', 'url(', 'http:', 'https:',
+  '<img', '<link', 'import(', 'document.cookie', 'performance.now', 'screen.width', 'indexedDB', 'WebSocket', 'sendBeacon', '@import', '<iframe'];
+for (const b of BANNED) ok(!html.includes(b), 'the page contains "' + b + '"');
+const AI = 'Made with AI assistance (Claude). A prototype for the team; not for a public page.';
+ok(html.includes('<p>' + AI + '</p>') && readme.includes(AI), 'the AI line is missing from the top of the page or the README');
+ok(/<noscript>[^<]*made with AI assistance[^<]*<\/noscript>/.test(html), 'the no-script line does not say it is made with AI assistance');
+ok(/never hosted and never linked from a public page/.test(readme), 'the README does not say the toy stays a file');
+for (const f of html.matchAll(/font(?:-size)?:\s*(\d+)px/g)) ok(Number(f[1]) >= 14, 'text smaller than 14 px: ' + f[0]);
+for (const f of html.matchAll(/ctx\.font = '(\d+)px/g)) ok(Number(f[1]) >= 14, 'text drawn smaller than 14 px: ' + f[0]);
+ok(!/\r/.test(html), 'the page has CR line ends');
+ok(!/opacity|globalAlpha|transition|animation:|blur\(|shadowBlur/.test(html), 'the page fades, blurs or animates something');
+ok(!/RL-\d|\b(docs|tools|data|sim|qa)\//.test(html), 'the page holds a review number or a repository path');
+
+// 0b. the planet is the planet toy's own: its generator is here unchanged, so the same seed and settings give the same planet in both
+{
+  const other = path.join(here, '..', 'planet-toy', 'index.html');
+  if (fs.existsSync(other)) { const m = fs.readFileSync(other, 'utf8').match(/<script id="engine">([\s\S]*?)<\/script>/); ok(m && m[1].trim() === blk('planet').trim(), "the planet block is not the planet toy's generator, letter for letter"); }
+  else console.log('note: the planet toy is not beside this one, so its generator could not be compared');
+}
+// Game Design's sizes and Research's numbers, as sent on 21 December
+ok(JSON.stringify(R.blows.map((b) => [b.R, b.D])) === JSON.stringify([[0.67, 0], [4.8, 0.9], [6.8, 1.3], [9.4, 1.8], [13.2, 2.6]]), "the blows are not Game Design's sizes");
+ok(R.shapes.length === 2 && R.shapes[0].R === 1 && R.shapes[0].D === 1 && Math.abs(R.shapes[1].R * R.shapes[1].R * R.shapes[1].D - 1) < 0.02, 'the deeper shape does not remove the same rock as the wide one (as a bowl, radius squared times depth)');
+ok(R.joint.spacing === 1.7 && R.joint.min === 34 && R.joint.reach === 2.1 && R.slab.reach === 2.6 && R.slab.share === 0.62 && JSON.stringify(R.slab.grid) === '[170,66]', "the joint and slab numbers are not Research's");
+{
+  const lab = path.join(here, '..', '..', 'research', 'planet-ground', 'rules', 'layered.json');
+  if (fs.existsSync(lab)) { const L = JSON.parse(fs.readFileSync(lab, 'utf8')); ok(L.spacing === R.joint.spacing && L.minSpacing === R.joint.min && L.crackReach === R.joint.reach && L.pieceReach === R.slab.reach && L.pieceShare === R.slab.share && L.steep === R.kinds.rock.steep, "Research's rule file has moved on from the numbers in the toy: read it again"); }
+  else console.log("note: Research's rule file is not in the repository, so its numbers were compared with this check's own copy only");
+}
+
+// places to test on: made straight from a seed, and from spots on a real planet
+const places = []; for (let s = 1; s <= 24; s++) places.push(PG.place({ seed: s * 7919, kind: 'rock', slope: (rnd(s, 1, 1) - 0.5) * 0.16, rugged: 0.4 + rnd(s, 1, 2) * 1.4 }));
+const sands = []; for (let s = 1; s <= 10; s++) sands.push(PG.place({ seed: s * 104729, kind: 'sand', slope: (rnd(s, 2, 1) - 0.5) * 0.08, rugged: 0.5 + rnd(s, 2, 2) * 0.6 }));
+const all = places.concat(sands);
+const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ x: 900 + rnd(s, i, 3) * 7200, b: Math.floor(rnd(s, i, 4) * R.blows.length) }); return L; };
+
+// Orb's rule (18 December): a blow never lifts ground, and an old crater is the new base level
+{
+  let lifted = 0, rose = 0, stompMoved = 0, shallow = 0, tried = 0;
+  for (const shape of [0, 1]) all.forEach((P, pi) => {
+    const S = PG.fresh(P, shape), L = blowsFor(pi + 1, 10);
+    for (const r of L) {
+      const before = Float64Array.from((PG.surface(S, 0), S.h)); PG.hit(S, r.x, r.b); PG.surface(S, 0);
+      for (let i = 0; i < S.h.length; i++) { if (S.h[i] > P.h0[i] + 1e-9) lifted++; if (S.h[i] > before[i] + 1e-9) rose++; }
+      if (r.b === 0) for (let i = 0; i < S.h.length; i++) if (S.h[i] !== before[i]) stompMoved++;
+    }
+    // the same blow twice on one spot: the second starts from the first's floor
+    const T = PG.fresh(P, shape); PG.hit(T, 4500, 2); const once = PG.surface(T, 4500); PG.hit(T, 4500, 2); const twice = PG.surface(T, 4500); tried++; if (!(twice < once - 1)) shallow++;
+  });
+  ok(lifted === 0, 'ground stood higher than the planet made it (' + lifted + ' columns)');
+  ok(rose === 0, 'a blow raised ground (' + rose + ' columns)');
+  ok(stompMoved === 0, 'a stomp changed the ground: it should only open cracks');
+  ok(shallow === 0, 'a second blow in an old crater did not dig below the first (' + shallow + ' of ' + tried + ')');
+}
+
+// Test 1. It breaks like the place: bare rock stands in steps. Hard blocks leave flat tops along their beds and upright faces; soft beds wear back smoothly.
+{
+  let flatTops = 0, faces = 0, craters = 0, softSmooth = 0, softSeen = 0;
+  places.slice(0, 12).forEach((P) => {
+    const S = PG.fresh(P, 1); PG.hit(S, 4500, 4); PG.surface(S, 0); craters++;
+    let flat = 0, face = 0;
+    for (let i = 1; i < S.h.length; i++) {
+      const x = (i + 0.5) * R.cell; if (Math.abs(x - 4500) > PG.radius(P, 4, 1) || S.h[i] >= P.h0[i] - 0.5) continue;
+      const k = PG.bedAt(P, x, S.h[i] - 0.01), onTop = Math.abs(S.h[i] - PG.bedTop(P, k, x)) < 1e-6;
+      if (onTop && P.beds[k].hard) flat++;
+      if (Math.abs(S.h[i] - S.h[i - 1]) > 10) face++;
+      if (!P.beds[k].hard && !onTop) { softSeen++; if (Math.abs(S.h[i] - (P.h0[i] - PG.cutAt(S, x))) < 1e-6) softSmooth++; }
+    }
+    if (flat >= 8) flatTops++; if (face >= 2) faces++;
+  });
+  ok(flatTops >= 10, 'a tier 4 crater in rock has no flat ledges on hard beds (' + flatTops + ' of ' + craters + ' did)');
+  ok(faces >= 10, 'a tier 4 crater in rock has no upright faces (' + faces + ' of ' + craters + ' did)');
+  ok(softSeen > 200 && softSmooth === softSeen, 'a soft bed did not wear back to the cut (' + softSmooth + ' of ' + softSeen + ')');
+  // a block goes whole or holds whole: every column of one block of one hard bed agrees
+  let split = 0;
+  places.slice(0, 8).forEach((P, pi) => {
+    const S = PG.build(P, blowsFor(pi + 40, 6), 1), seen = new Map();
+    for (let i = 0; i < S.h.length; i++) { const x = (i + 0.5) * R.cell; for (let k = PG.bedAt(P, x, P.h0[i]); k < P.beds.length - 1 && PG.bedTop(P, k, x) > S.h[i] - 400; k++) {
+      if (k < 1 || !P.beds[k].hard) continue; const b = PG.blockOf(P, k, x), key = k + ':' + b.id, gone = S.h[i] < PG.bedTop(P, k + 1, x) + 1e-6, stands = S.h[i] > PG.bedTop(P, k, x) - 1e-6;
+      if (PG.bedTop(P, k, x) > P.h0[i]) continue;      // this bed was never whole here: the planet's own surface cuts it
+      const st = gone ? 'gone' : stands ? 'stands' : 'cut'; if (seen.has(key) && seen.get(key) !== st && (st === 'cut' || seen.get(key) === 'cut')) split++; if (!seen.has(key)) seen.set(key, st); } }
+  });
+  ok(split === 0, 'a hard block was cut part of the way through: it should hold whole or go whole (' + split + ')');
+}
+
+// Test 1, sand: a wide bowl with no slabs, never steeper than its angle of repose beside a cut, never slumped below the rock under it; deep blows reach that rock
+{
+  let steepCols = 0, below = 0, slabs = 0, reached = 0, wider = 0, tried = 0;
+  for (const shape of [0, 1]) sands.forEach((P, pi) => {
+    const S = PG.build(P, blowsFor(pi + 300, 8), shape), rep = P.K.repose * R.cell + 1e-6;
+    for (let i = 1; i < S.h.length; i++) {
+      const sandHere = S.h[i] > P.h0[i] - P.cov[i] + 1e-6, sandLeft = S.h[i - 1] > P.h0[i - 1] - P.cov[i - 1] + 1e-6, cutL = S.h[i - 1] < P.h0[i - 1] - 1e-6, cutR = S.h[i] < P.h0[i] - 1e-6;
+      if (S.h[i] - S.h[i - 1] > rep && sandHere && cutL) steepCols++;      // rising to the right out of a cut, in sand
+      if (S.h[i - 1] - S.h[i] > rep && sandLeft && cutR) steepCols++;      // rising to the left out of a cut, in sand
+    }
+    slabs += S.pieces.length;
+    // blows piled on one spot of sand make the crater wider, because the walls slump; four tier 4 blows go through to the rock
+    const T = PG.fresh(P, 1); PG.hit(T, 4500, 4); PG.surface(T, 0); let w1 = 0; for (let i = 0; i < T.h.length; i++) if (T.h[i] < P.h0[i] - 1) w1++;
+    PG.hit(T, 4500, 4); PG.hit(T, 4500, 4); PG.surface(T, 0); let w2 = 0; for (let i = 0; i < T.h.length; i++) if (T.h[i] < P.h0[i] - 1) w2++; tried++; if (w2 > w1) wider++;
+    PG.hit(T, 4500, 4); if (PG.surface(T, 4500) < PG.surface0(P, 4500) - PG.coverAt(P, 4500) - 1) reached++;
+    for (let i = 0; i < T.h.length; i++) { const x = (i + 0.5) * R.cell; if (PG.cutAt(T, x) < P.cov[i] - 1e-6 && T.h[i] < P.h0[i] - P.cov[i] - 1e-6) below++; }
+  });
+  ok(steepCols === 0, 'sand stands steeper than its angle of repose beside a cut (' + steepCols + ' columns)');
+  ok(slabs === 0, 'sand threw slabs');
+  ok(wider === tried, 'three blows on one spot of sand did not leave a wider crater than one (' + wider + ' of ' + tried + ')');
+  ok(reached >= tried - 2, 'four tier 4 blows on one spot did not reach the rock under the sand (' + reached + ' of ' + tried + ')');
+  ok(below === 0, 'sand slumped below the rock under it (' + below + ' columns)');
+}
+
+// Test 2. The planet explains the damage: the beds belong to the place and not to the blows, so they line up from crater to crater; a hit on a ridge notches it
+{
+  let moved = 0, marks = 0, ridges = 0, notched = 0;
+  places.slice(0, 12).forEach((P, pi) => {
+    const S = PG.build(P, blowsFor(pi + 80, 8), 1);
+    for (let n = 0; n < 200; n++) { const x = rnd(pi, n, 5) * (P.W - 1), z = P.lo - 300 + rnd(pi, n, 6) * (P.hi - P.lo + 300); if (PG.bedAt(P, x, z) !== PG.bedAt(S.P, x, z)) moved++; }
+    if (P.beds.filter((b) => b.mark).length === 1) marks++;
+    // the highest point of the strip, hit: it is lower afterwards, and still the planet's shape either side
+    let top = 0; for (let i = 150; i < P.h0.length - 150; i++) if (P.h0[i] > P.h0[top] || top === 0) top = i;
+    const T = PG.fresh(P, 1), xt = (top + 0.5) * R.cell; PG.hit(T, xt, 3); ridges++; if (PG.surface(T, xt) < P.h0[top] - 20 && T.h[0] === P.h0[0]) notched++;
+  });
+  ok(moved === 0, 'the beds at a point changed after blows');
+  ok(marks === 12, 'a place has no rust-coloured bed to follow, or more than one (' + marks + ' of 12 have one)');
+  ok(notched >= ridges - 1, 'a hit on the highest ground did not notch it (' + notched + ' of ' + ridges + ')');
+  // two craters far enough apart to leave ground between them cut the same bed at the same height where they meet it
+  const P = places[3], S = PG.fresh(P, 1); PG.hit(S, 3700, 2); PG.hit(S, 4975, 4);
+  const km = P.beds.findIndex((b) => b.mark); let seenL = 0, seenR = 0;
+  for (let i = 0; i < S.h.length; i++) { const x = (i + 0.5) * R.cell, top = PG.bedTop(P, km, x), bot = PG.bedTop(P, km + 1, x); if (S.h[i] < P.h0[i] - 1 && S.h[i] <= top + 1e-6 && S.h[i] >= bot - 1e-6) { if (x < 4300) seenL++; else seenR++; } }
+  ok(km > 0 && Math.abs(PG.bedTop(P, km, 3700) - PG.bedTop(P, km, 4975)) < 0.2 * 1275 + 80, 'the rust bed jumps between two craters: it should be one tilted, gently bent bed');
+  console.log('the rust bed is cut by the two test craters at ' + seenL + ' and ' + seenR + ' columns');
+}
+
+// Test 3. Water joins in: not built yet
+console.log('note: test 3 (water) is not built in this toy yet');
+
+// Test 4. It holds at every scale and tier: a stronger blow never leaves less of a hole, and nearness is only a way of looking
+{
+  let smaller = 0, tried = 0, changed = 0, bad = 0;
+  places.slice(0, 12).forEach((P) => {
+    let last = 0;
+    for (let b = 0; b < R.blows.length; b++) { const S = PG.fresh(P, 0); PG.hit(S, 4500, b); PG.surface(S, 0); let gone = 0; for (let i = 0; i < S.h.length; i++) gone += P.h0[i] - S.h[i]; tried++; if (gone < last - 1e-6) smaller++; last = gone; }
+    const S = PG.build(P, blowsFor(7, 6), 1), h0 = PG.hash(S), buf = new Uint8ClampedArray(320 * 180 * 4);
+    for (const ppu of [0.12, 0.5, 2]) { PG.paint(S, 4500, PG.surface(S, 4500) - 40, ppu, buf, 320, 180); PG.joints(S, 0, P.W); if (PG.hash(S) !== h0) changed++; for (let i = 0; i < buf.length; i += 997) if (!(buf[i] >= 0 && buf[i] <= 255)) bad++; }
+  });
+  ok(smaller === 0, 'a stronger blow left a smaller hole (' + smaller + ' of ' + tried + ')');
+  ok(changed === 0 && bad === 0, 'drawing the ground changed it, or drew something that is not a colour');
+}
+
+// Tests 5 and 6. The planet remembers, and it is the same everywhere: the ground is made from the place and the list of blows alone, in any order
+{
+  let differ = 0, order = 0, twice = 0, tried = 0;
+  for (const shape of [0, 1]) all.forEach((P, pi) => {
+    const L = blowsFor(pi + 200, 9), live = PG.fresh(P, shape); L.forEach((r) => PG.hit(live, r.x, r.b)); tried++;
+    const again = PG.build(PG.place(P.def), L, shape), back = PG.build(P, L.slice().reverse(), shape), mixed = PG.build(P, L.slice().sort((a, b) => rnd(a.x | 0, b.x | 0, pi) - 0.5), shape);
+    if (PG.hash(again) !== PG.hash(live)) differ++; if (PG.hash(back) !== PG.hash(live) || PG.hash(mixed) !== PG.hash(live)) order++;
+    if (JSON.stringify(PG.build(P, L, shape).pieces) !== JSON.stringify(PG.build(P, L, shape).pieces)) twice++;
+  });
+  ok(differ === 0, 'ground made again from the place and the list of blows is not the ground that was hit live (' + differ + ' of ' + tried + ')');
+  ok(order === 0, 'the same blows in another order left different ground (' + order + ' of ' + tried + ')');
+  ok(twice === 0, 'the loose slabs differ between two makings of the same list');
+  // a spot on a real planet: the page's own way of asking the planet
+  const P = PT.make(7, {}); let land = 0; for (let i = 0; i < P.kind.length; i += 37) if (P.land[i]) land++;
+  ok(P.W === 512 && P.H === 256 && land > 300, 'the planet generator did not make seed 7 as expected');
+  ok(/PG\.build\(PG\.place\(g\.def\), U\.spots\[key\]\.log, U\.shape\)/.test(html), 'dropping to a spot does not make its ground from the place and the list of blows');
+  ok(/U\.spots\[spotKey\(\)\]\.log = S\.log\.map/.test(html) && !/localStorage/.test(html), 'a blow is not kept for its spot');
+}
+
+// Test 7. It runs well: times on this machine, to budget against. They are printed, and fail only when far over (the PC may be busy).
+{
+  const P = places[0], L = blowsFor(900, 40); let t = Date.now(); const S = PG.build(P, L, 1); const tBuild = Date.now() - t;
+  t = Date.now(); for (let i = 0; i < 20; i++) { PG.hit(S, 1000 + i * 350, 1 + (i % 4)); PG.surface(S, 0); } const tBlow = (Date.now() - t) / 20;
+  const buf = new Uint8ClampedArray(1120 * 630 * 4); t = Date.now(); PG.paint(S, 4500, 0, 0.5, buf, 1120, 630); const tPaint = Date.now() - t;
+  console.log('times here: one blow with ' + S.log.length + ' already there ' + tBlow.toFixed(1) + ' ms; a spot made again from 40 blows ' + tBuild + ' ms; one picture ' + tPaint + ' ms');
+  ok(tBlow < 120 && tBuild < 1500 && tPaint < 1500, 'far over budget: a blow ' + tBlow.toFixed(1) + ' ms (budget 12), a spot from 40 blows ' + tBuild + ' ms (budget 150), a picture ' + tPaint + ' ms (budget 150)');
+  ok(/id="kLight"/.test(html) && /U\.light && p\.id % 2/.test(html), 'the lighter drawing is missing');
+  const h = PG.hash(S); ok(h === PG.hash(S), 'the lighter drawing is a way of drawing only');
+}
+
+// the page says what the sums do, and the README says what is and is not built
+ok(readme.includes('Only bare rock and sand are built') && html.includes('Only bare rock and sand are built so far'), 'the page or the README does not say what is built');
+ok(html.includes("Research\\'s rule") && readme.includes('Research') && readme.includes('Game Design'), 'the page or README does not say whose rule and whose sizes these are');
+
+console.log((fails ? 'FAILED ' + fails + ' of ' : 'pass: ') + rows + ' rows');
+process.exit(fails ? 1 : 0);

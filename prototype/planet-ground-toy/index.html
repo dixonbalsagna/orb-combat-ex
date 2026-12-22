@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planet and Ground Toy</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #17191d; color: #e6e8ec; font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; }
+  #top { padding: 10px 16px 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; }
+  #top h1 { font-size: 20px; margin: 0; }
+  #top p { margin: 0; font-size: 14px; color: #aeb4bd; }
+  #app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; padding: 6px 16px 20px; align-items: start; }
+  canvas { display: block; width: 100%; height: auto; background: #0f1114; border: 1px solid #343941; border-radius: 6px; cursor: crosshair; }
+  #say { font-size: 16px; color: #e6e8ec; margin: 8px 2px 0; min-height: 46px; }
+  #side { display: grid; gap: 12px; }
+  fieldset { border: 1px solid #343941; border-radius: 6px; margin: 0; padding: 8px 10px 10px; }
+  legend { font-size: 14px; color: #aeb4bd; padding: 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button, select, input[type=number] { font: inherit; font-size: 15px; color: #e6e8ec; background: #262a31; border: 1px solid #454b55; border-radius: 5px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button:hover { background: #2f343c; }
+  button[aria-pressed="true"] { background: #e6e8ec; color: #15171a; border-color: #e6e8ec; }
+  button:disabled { color: #7d838d; cursor: default; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+  label.sl { display: grid; grid-template-columns: 120px 1fr; align-items: center; gap: 8px; font-size: 15px; padding: 2px 0; }
+  label.ck { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; padding: 3px 0; }
+  label.ck input { margin-top: 4px; width: 16px; height: 16px; }
+  .hint { font-size: 14px; color: #aeb4bd; margin: 6px 0 0; }
+  kbd { font: inherit; font-size: 14px; border: 1px solid #5a616c; border-radius: 4px; padding: 0 6px; background: #262a31; }
+  details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
+  #rules li { margin: 0 0 6px; }
+  @media (max-width: 1100px) { #app { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<noscript>The Planet and Ground Toy is not running yet: this page needs script. Open the file itself in Chrome, Edge or Firefox by double-click. It is a prototype made with AI assistance, it loads nothing and sends nothing.</noscript>
+<div id="top">
+  <h1>Planet and Ground Toy</h1>
+  <p>Made with AI assistance (Claude). A prototype for the team; not for a public page.</p>
+  <p>Not the game: a toy for trying how a made planet breaks where you hit it.</p>
+</div>
+<div id="app">
+  <div>
+    <canvas id="c" width="1120" height="630" tabindex="-1" aria-label="A planet you can turn and pick a spot on, and then that spot's ground seen from the side, which breaks where you hit it."></canvas>
+    <p id="say" aria-live="polite"></p>
+  </div>
+  <div id="side">
+    <fieldset>
+      <legend>The planet</legend>
+      <div class="row"><label for="iSeed">Seed</label> <input type="number" id="iSeed" min="1" max="999999" step="1" value="7" style="width:110px"> <button id="bRoll">Roll a planet</button></div>
+      <div id="picks"></div>
+      <p class="hint">Drag the globe to turn it. Click a spot, then drop to it.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Where you are</legend>
+      <p class="hint" id="where" style="margin-top:0"></p>
+      <div class="row"><button id="bDrop">Drop to this spot</button> <button id="bUp">Fly back up</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>Hit the ground</legend>
+      <div class="row" id="blows"></div>
+      <p class="hint">On the ground, point and click to hit there. <kbd>1</kbd> to <kbd>5</kbd> pick the blow. <kbd>A</kbd> and <kbd>D</kbd> walk along. <kbd>Z</kbd> and <kbd>X</kbd> move closer and further.</p>
+      <div class="row"><button id="bMend">Mend this spot</button></div>
+    </fieldset>
+    <fieldset>
+      <legend>The crater's shape</legend>
+      <div class="row" id="shapes"></div>
+      <p class="hint">The same amount of rock goes either way. Switching makes this spot's craters again from their records.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Detail</legend>
+      <label class="ck"><input type="checkbox" id="kLight"> Lighter ground: draw half the loose pieces and no cracks (the ground itself is the same)</label>
+    </fieldset>
+    <details>
+      <summary>The rules this toy uses</summary>
+      <ul id="rules"></ul>
+    </details>
+  </div>
+</div>
+
+<script id="planet">
+/* Planet Toy engine. Pure functions: no page, no clock, no random numbers.
+   A planet is worked out from a seed and a list of steps, one for each setting. The same seed and steps make the same planet.
+   This generator is the toy's own. It is shaped like the game's (plates, ranges, a climate from latitude and rain shadow,
+   places scored by the ground), but it is not the game's code and its planets are not the game's planets. */
+var PT = (function () {
+  'use strict';
+  var PI = Math.PI, TAU = PI * 2;
+  function hash3(a, b, c) {
+    var h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(c | 0, 0x9e3779b1);
+    h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+    return h >>> 0;
+  }
+  function h01(a, b, c) { return hash3(a, b, c) / 4294967296; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function sstep(a, b, v) { var t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+  function vn3(x, y, z, seed) {
+    var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+    var a = Math.imul(ix, 73856093), b = Math.imul(iy, 19349663), c = Math.imul(iz, 83492791);
+    var a1 = Math.imul(ix + 1, 73856093), b1 = Math.imul(iy + 1, 19349663), c1 = Math.imul(iz + 1, 83492791);
+    var v000 = h01(a ^ b ^ c, seed, 1), v100 = h01(a1 ^ b ^ c, seed, 1), v010 = h01(a ^ b1 ^ c, seed, 1), v110 = h01(a1 ^ b1 ^ c, seed, 1);
+    var v001 = h01(a ^ b ^ c1, seed, 1), v101 = h01(a1 ^ b ^ c1, seed, 1), v011 = h01(a ^ b1 ^ c1, seed, 1), v111 = h01(a1 ^ b1 ^ c1, seed, 1);
+    var x0 = v000 + (v100 - v000) * fx, x1 = v010 + (v110 - v010) * fx, x2 = v001 + (v101 - v001) * fx, x3 = v011 + (v111 - v011) * fx;
+    var y0 = x0 + (x1 - x0) * fy, y1 = x2 + (x3 - x2) * fy;
+    return y0 + (y1 - y0) * fz;
+  }
+  function fbm3(x, y, z, f, oct, seed) {
+    var s = 0, a = 1, n = 0, i;
+    for (i = 0; i < oct; i++) { s += a * vn3(x * f, y * f, z * f, seed + i * 101); n += a; a *= 0.5; f *= 2.03; }
+    return s / n;
+  }
+
+  /* ---------- the settings ---------- */
+  var SIZES = [
+    { name: 'Tiny', units: 40960, cities: 2, towns: 4, lap: 12 },
+    { name: 'Small', units: 81920, cities: 4, towns: 12, lap: 23 },
+    { name: 'Medium', units: 153600, cities: 12, towns: 44, lap: 44 },
+    { name: 'Big', units: 307200, cities: 24, towns: 88, lap: 88 },
+    { name: 'Huge', units: 614400, cities: 48, towns: 176, lap: 176 }
+  ];
+  var GROUPS = [
+    { id: 'planet', name: 'The planet' }, { id: 'mountains', name: 'Mountains' }, { id: 'climate', name: 'Climate' },
+    { id: 'water', name: 'Rivers and lakes' }, { id: 'cities', name: 'Cities and towns' }, { id: 'story', name: 'Landmarks and wear' }
+  ];
+  var SETTINGS = [
+    { id: 'size', group: 'planet', name: 'Planet size', steps: ['Tiny', 'Small', 'Medium', 'Big', 'Huge'], def: 2, noRandom: 1, today: 'built' },
+    { id: 'sea', main: 1, group: 'planet', name: 'Land and sea', steps: ['Mostly land', 'More land', 'Normal', 'More sea', 'Mostly sea'], def: 2, today: 'built' },
+    { id: 'count', main: 1, group: 'planet', name: 'Number of continents', steps: ['One', 'Two', 'Three to five', 'Six or more', 'Many islands'], def: 2, today: 'new', cost: 'Can be kept in the game, but replaces its continents; the south ice cap counts as extra land' },
+    { id: 'shape', main: 1, group: 'planet', name: 'Continent shape', steps: ['Realistic', 'Long and winding', 'Ring around a sea', 'Shattered'], def: 0, today: 'new' },
+    { id: 'ranges', group: 'mountains', name: 'Where mountains rise', steps: ['Where plates meet', 'East coasts', 'West coasts', 'Every coast', 'Down the middle', 'Scattered'], def: 0, today: 'new',
+      costs: [['Where plates meet', 'The game has plate ranges; bent belts are a modest addition'], ['Coast ranges and cliffs', 'Needs a coast-distance map made with the planet; shares are tuned, not exact per seed']] },   /* a cost for some of its steps, each under its own name */
+    { id: 'mshare', main: 1, group: 'mountains', name: 'Mountains or plains', steps: ['Flat', 'Few', 'Normal', 'Many', 'Mountainous'], def: 2, today: 'dial' },
+    { id: 'rugged', group: 'mountains', name: 'How tall and rugged', steps: ['Rolling', 'Normal', 'Towering'], def: 1, today: 'dial', cost: 'Towering with Mountainous leaves fewer places than asked: the ring the fight flies has a limit on slope, and steep ground holds no city' },
+    { id: 'volcano', group: 'mountains', name: 'Volcanoes and island chains', steps: ['None', 'Some', 'Many'], def: 1, today: 'dial' },
+    { id: 'temp', main: 1, group: 'climate', name: 'Temperature', steps: ['Cold', 'Cool', 'Normal', 'Warm', 'Hot'], def: 2, today: 'built' },
+    { id: 'ice', group: 'climate', name: 'Polar ice', steps: ['None', 'Small', 'Normal', 'Large', 'Ice age'], def: 2, today: 'dial' },
+    { id: 'caps', slot: 26, group: 'climate', name: 'Ice caps', steps: ['North and south', 'North only', 'South only', 'Neither'], def: 0, today: 'new' },   /* added 20 December 2026: its roll and its mark in a planet's code come after all the older ones */
+    { id: 'rain', group: 'climate', name: 'Rain', steps: ['Very dry', 'Dry', 'Normal', 'Wet', 'Very wet'], def: 2, today: 'dial' },
+    { id: 'forest', group: 'climate', name: 'Forest', steps: ['Bare', 'Thin', 'Normal', 'Thick'], def: 2, today: 'dial' },
+    { id: 'bands', group: 'climate', name: 'Climate pattern', steps: ['Hot middle, cold poles', 'Patchy', 'Same everywhere'], def: 0, today: 'new' },
+    { id: 'rivers', group: 'water', name: 'Rivers', steps: ['None', 'Few', 'Some', 'Many'], def: 2, today: 'off' },
+    { id: 'lakes', group: 'water', name: 'Lakes', steps: ['None', 'Few', 'Normal', 'Many'], def: 2, today: 'built' },
+    { id: 'cities', main: 1, group: 'cities', name: 'Number of cities', number: 1, def: -1, today: 'built', cost: 'Buildings are most of the work at the start of a match: about 3,000 on a medium planet, a start of 7 to 9 seconds. Twenty-four cities add to that. Not measured' },
+    { id: 'megas', main: 1, group: 'cities', name: 'Number of megacities', number: 1, min: 0, max: 4, def: 1, today: 'new', cost: 'Four megacities could double or triple the buildings, and so the wait at the start. Not measured' },
+    { id: 'towns', group: 'cities', name: 'Towns', steps: ['None', 'Few', 'Normal', 'Many'], def: 2, today: 'built' },
+    { id: 'settle', group: 'cities', name: 'Where places are built', steps: ['Anywhere good', 'Coasts', 'Rivers', 'Plains', 'Mountain passes', 'Evenly spread'], def: 0, today: 'dial' },
+    { id: 'sprawl', group: 'cities', name: 'City sprawl', steps: ['Tight', 'Normal', 'Sprawling'], def: 1, today: 'dial' },
+    { id: 'variety', group: 'cities', name: 'City variety', steps: ['Alike', 'Normal', 'All different'], def: 1, today: 'new' },
+    { id: 'roads', group: 'cities', name: 'Roads', steps: ['None', 'Main roads', 'A road web'], def: 1, today: 'new' },
+    { id: 'landmarks', group: 'story', name: 'Landmarks', steps: ['Rare', 'Some', 'Many'], def: 1, today: 'new' },
+    { id: 'great', group: 'story', name: 'One great landmark', steps: ['Off', 'On'], def: 0, today: 'new', cost: 'On the line a fight flies, a building is a box one lane deep. A truly huge landmark is scenery off that line, or new work on what fighters can hit' },
+    { id: 'worn', group: 'story', name: 'How worn the world is', steps: ['Untouched', 'Weathered', 'Old battlefield'], def: 0, today: 'dial', cost: 'An old battlefield is thousands of craters made before the match. They need a cap' }
+  ];
+  var RULES = {
+    grid: [512, 256],
+    rollDefault: 0.4,                               /* how often a rolled setting lands on its everyday step */
+    landShare: [0.72, 0.58, 0.44, 0.3, 0.16],       /* by Land and sea */
+    continents: [[1, 1], [2, 2], [3, 5], [7, 9], [0, 0]],   /* how many, by Number of continents: the least and the most; the last step is islands only */
+    strait: [0.03, 0.6],
+    straitTight: 0.2,                               /* the same for long and winding land and for rings, which keep their own shape: there the sea between two continents stays narrow */                              /* the sea kept between two continents, as shares of a continent's reach */
+    coastOff: [0.3, 17], coastWide: [1.3, 3.7],       /* a coast range stands this far inland, from sea cliffs to well inland, and is this wide; both vary along the coast */
+    belts: 9,                                         /* plates whose closing edges raise ranges inland */
+    mountainShare: [0.015, 0.045, 0.08, 0.15, 0.26], /* of the land, by Mountains to flat land */
+    highlandShare: 1.2,                               /* highland beside the mountains, as a share of the mountain share */
+    peak: [0.6, 1, 1.5],                              /* by How tall and rugged */
+    chains: [0, 3, 8],
+    tempShift: [-0.24, -0.12, 0, 0.12, 0.24],
+    straitWander: 0.26,                             /* how far the line between two continents wanders at a middle scale, in radians: the sea between them bends */
+    straitRough: 0.8,                               /* how much of the land's own roughness reaches the edge of that sea: each coast takes its own shape */
+    iceFringe: 0.07,                                /* how far past a cap's edge the sea is frozen, in radians */
+    leads: [0.44, 0.26, 0.16],                      /* sea ice: open water shows where the noise is above the first number at the ice's edge, above the first plus the second well inside; the third is how deep 'well inside' is, in radians */
+    iceLat: [95, 80, 66, 52, 38],                     /* degrees from the equator where the caps begin */
+    rainShift: [-0.3, -0.15, 0, 0.15, 0.3],
+    forestShift: [-0.4, -0.15, 0, 0.2],
+    riverFlow: [1e9, 150, 60, 24],                    /* cells of rain a river needs behind it */
+    lakeCount: [0, 0.5, 1, 2.2],
+    townMul: [0, 0.5, 1, 1.5],
+    sprawl: [0.7, 1, 1.5],
+    megaReach: 3,                                     /* a megacity's reach against a city's */
+    landmarkPer: [0.3, 0.8, 1.6],
+    craters: [0, 14, 60], ruined: [0, 0.08, 0.3]
+  };
+
+  /* the step each setting lands on: pinned ones as given, the rest rolled from the seed */
+  /* each setting rolls in a slot of its own. A setting added later names its slot, so the older ones keep theirs and a seed keeps its planet */
+  var SLOT = [], ORDER = [];
+  (function () { var n = 0, i; for (i = 0; i < SETTINGS.length; i++) SLOT.push(SETTINGS[i].slot || ++n); ORDER = SETTINGS.map(function (s, k) { return [SLOT[k], s]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (a) { return a[1]; }); })();
+  var OLDMARKS = 25;   /* a planet's code from before the ice caps setting has this many marks */
+  function resolve(seed, picks) {
+    var out = {}, sizeStep = picks && picks.size >= 0 ? picks.size : 2, i;
+    for (i = 0; i < SETTINGS.length; i++) {
+      var s = SETTINGS[i], p = picks ? picks[s.id] : undefined, r = hash3(seed, SLOT[i], 4242);
+      if (p !== undefined && p !== null && p >= 0) { out[s.id] = p; continue; }
+      if (s.noRandom) { out[s.id] = s.def; continue; }
+      if (s.id === 'cities') { out[s.id] = Math.round(SIZES[sizeStep].cities * (0.5 + (r % 1000) / 1000)); continue; }
+      if (s.id === 'megas') { out[s.id] = [0, 1, 1, 1, 2, 2, 3][r % 7]; continue; }
+      out[s.id] = (hash3(seed, SLOT[i], 4243) % 1000) / 1000 < RULES.rollDefault ? s.def : r % s.steps.length;
+    }
+    return out;
+  }
+  var B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  function code(seed, picks) {   /* a planet's code: the seed, then one mark for each setting (- means rolled) */
+    var s = String(seed) + '.', i;
+    for (i = 0; i < ORDER.length; i++) { var p = picks ? picks[ORDER[i].id] : undefined; s += (p === undefined || p === null || p < 0) ? '-' : (p < 36 ? B36[p] : 'Z'); }
+    return s;
+  }
+  function parse(text) {
+    var m = /^\s*(\d{1,9})\.([0-9A-Z-]+)\s*$/.exec(String(text || '').toUpperCase());
+    if (!m || m[2].length > ORDER.length || m[2].length < OLDMARKS) return null;   /* an older code is shorter: what it does not name is rolled */
+    var picks = {}, i;
+    for (i = 0; i < ORDER.length; i++) { var ch = i < m[2].length ? m[2][i] : '-'; picks[ORDER[i].id] = ch === '-' ? -1 : B36.indexOf(ch); }
+    return { seed: Number(m[1]), picks: picks };
+  }
+
+  /* ---------- making a planet ---------- */
+  var KIND = { sea: 0, ice: 1, tundra: 2, taiga: 3, plains: 4, forest: 5, desert: 6, savanna: 7, jungle: 8, wetland: 9, highland: 10, mountains: 11, beach: 12, lake: 13, seaIce: 14, snow: 15 };
+  var KNAMES = ['sea', 'ice cap', 'tundra', 'taiga', 'plains', 'forest', 'desert', 'savanna', 'jungle', 'wetland', 'highland', 'mountains', 'beach', 'lake', 'sea ice', 'snow peaks'];
+
+  function make(seed, picks) {
+    var st = resolve(seed, picks), W = RULES.grid[0], H = RULES.grid[1], N = W * H, size = SIZES[st.size];
+    var sf = Math.sqrt(size.units / SIZES[2].units);   /* a bigger planet has more of everything on it */
+    var P = { seed: seed, steps: st, W: W, H: H, size: size, notes: [] };
+    var px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N), area = new Float32Array(N);
+    var i, x, y, k;
+    for (y = 0; y < H; y++) {
+      var lat = (0.5 - (y + 0.5) / H) * PI, cl = Math.cos(lat), sl = Math.sin(lat);
+      for (x = 0; x < W; x++) { var lon = ((x + 0.5) / W - 0.5) * TAU; i = y * W + x; px[i] = cl * Math.cos(lon); py[i] = sl; pz[i] = cl * Math.sin(lon); area[i] = cl; }
+    }
+    P.px = px; P.py = py; P.pz = pz; P.area = area;
+    function dirOf(n, salt) {   /* a fixed direction on the globe from the seed */
+      var u = h01(seed, n, salt) * 2 - 1, a = h01(seed, n, salt + 1) * TAU, r = Math.sqrt(1 - u * u);
+      return [r * Math.cos(a), u * 0.75, r * Math.sin(a)];
+    }
+    function norm(v) { var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+
+    /* 1. where the land lies. "Number of continents" says how many there are; "Continent shape" says what each is like. */
+    var field = new Float32Array(N), own = new Int16Array(N).fill(-1), keepSea = new Uint8Array(N), shape = st.shape, CR = RULES.continents[st.count], q;
+    var KC = CR[0] + (CR[1] > CR[0] ? hash3(seed, 5, 19) % (shape === 3 || shape === 1 ? 2 : CR[1] - CR[0] + 1) : 0), nf = Math.pow(sf, 0.5), cen = [];   /* a shattered or winding land can come in pieces, so it starts from fewer */
+    function dot3(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross3(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    if (KC) {   /* the continents' middles: each new one about as far from the others as it can be; each its own size, each drifting its own way */
+      var cand = []; for (k = 0; k < 90; k++) cand.push(norm(dirOf(100 + k, 17)));
+      cen.push({ c: cand[0] });
+      while (cen.length < KC) {
+        var bk = 1, bd = -1;
+        for (k = 1; k < cand.length; k++) { var md = 9; for (q = 0; q < cen.length; q++) md = Math.min(md, Math.acos(clamp(dot3(cand[k], cen[q].c), -1, 1))); md *= 0.8 + 0.2 * h01(seed, k, 21); if (md > bd) { bd = md; bk = k; } }
+        cen.push({ c: cand[bk] });
+      }
+      for (k = 0; k < KC; k++) { cen[k].w = KC === 1 ? 1 : 0.8 + 0.45 * h01(seed, 30 + k, 23); cen[k].dir = norm(cross3(cen[k].c, norm(dirOf(700 + k, 47)))); }
+    }
+    var Rn = KC ? Math.min(1.75, Math.acos(clamp(1 - 2 / KC, -1, 1))) : 1;   /* the reach of a continent: the angle of a cap that is one continent's share of the globe */
+    if (shape === 1) for (k = 0; k < KC; k++) {   /* long and winding: each continent lies along a line that snakes from side to side through its middle, so its bends never run into each other */
+      var Rk = Rn * cen[k].w, e1 = cen[k].dir, e2 = cross3(cen[k].c, e1), Lh = Rk * (KC > 2 ? 0.82 : 1.0), Am = Rk * (KC > 2 ? 0.5 : 0.62 + 0.2 * h01(seed, 610 + k, 41)), half = Rk * (0.4 + 0.12 * h01(seed, 620 + k, 41)), ph = h01(seed, 630 + k, 41) * TAU, j0;
+      cen[k].line = [];
+      for (j0 = 0; j0 <= 150; j0++) {
+        var tt = j0 / 75 - 1, uu = tt * Lh + 0.08 * Rk * Math.sin(tt * 7 + ph * 2), vv = Am * Math.sin(PI * tt * Lh / half + ph) * (0.75 + 0.25 * Math.cos(tt * 2.3 + ph)), th = Math.sqrt(uu * uu + vv * vv) || 1e-6, sn = Math.sin(th) / th, cs = Math.cos(th);
+        cen[k].line.push(norm([cen[k].c[0] * cs + (uu * e1[0] + vv * e2[0]) * sn, cen[k].c[1] * cs + (uu * e1[1] + vv * e2[1]) * sn, cen[k].c[2] * cs + (uu * e1[2] + vv * e2[2]) * sn]));
+      }
+    }
+    var fine = [];   /* shattered: the small plates whose edges cut the land, some of them */
+    if (shape === 3) { var nfine = Math.max(24, Math.round((KC ? 16 * KC : 60) * nf)); for (k = 0; k < nfine; k++) fine.push(norm(dirOf(900 + k, 53))); }
+    for (i = 0; i < N; i++) {
+      var X = px[i], Y = py[i], Z = pz[i];
+      var wx = X + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 31) - 0.5), wy = Y + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 37) - 0.5), wz = Z + 0.35 * (fbm3(X, Y, Z, 1.7, 2, seed + 41) - 0.5);
+      var wl = Math.sqrt(wx * wx + wy * wy + wz * wz) || 1; wx /= wl; wy /= wl; wz /= wl;
+      var n = fbm3(wx, wy, wz, 2.1 * nf, 5, seed + 7), v;
+      if (!KC) {   /* many islands */
+        v = fbm3(wx, wy, wz, 6.2 * nf, 5, seed + 59) * 0.85 + 0.15 * n;
+        if (shape === 1) v = 0.7 * v + 0.3 * (1 - Math.abs(2 * fbm3(wx * 1.3, wy * 1.3, wz * 1.3, 5.2 * nf, 4, seed + 53) - 1) * 1.6);
+      } else {
+        var r1 = 9, r2 = 9, o1 = 0;
+        var ux = wx + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 45) - 0.5), uy = wy + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 47) - 0.5), uz = wz + 0.5 * (fbm3(X, Y, Z, 1.05, 2, seed + 49) - 0.5), soft = shape === 0 || shape === 3, sW = soft ? RULES.straitWander : 0, mw = (ux += sW * (fbm3(X, Y, Z, 4.3, 3, seed + 61) - 0.5), uy += sW * (fbm3(X, Y, Z, 4.3, 3, seed + 63) - 0.5), uz += sW * (fbm3(X, Y, Z, 4.3, 3, seed + 67) - 0.5), 0), ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+        for (k = 0; k < KC; k++) { var rr = Math.acos(clamp((ux * cen[k].c[0] + uy * cen[k].c[1] + uz * cen[k].c[2]) / ul, -1, 1)) / cen[k].w; if (rr < r1) { r2 = r1; r1 = rr; o1 = k; } else if (rr < r2) r2 = rr; }
+        own[i] = o1; var rho = r1 / Rn;
+        if (shape === 1) {
+          var L = cen[o1].line, best = -2; for (k = 0; k < L.length; k++) { var dl = wx * L[k][0] + wy * L[k][1] + wz * L[k][2]; if (dl > best) best = dl; }
+          v = 1 - Math.acos(clamp(best, -1, 1)) / (0.22 * Rn * cen[o1].w) + 0.6 * (n - 0.5);
+        } else if (shape === 2) { var ur = (rho - 0.6) / 0.17; v = Math.exp(-ur * ur) + 0.35 * (n - 0.5) - 0.9 * sstep(0.85, 1.3, rho) - 0.5 * sstep(0.3, 0.0, rho); }   /* a ring, and no stray land beyond it */
+        else v = 1 - rho + 1.25 * (n - 0.5) + 0.5 * (fbm3(wx, wy, wz, 0.9 * nf, 2, seed + 11) - 0.5);
+        if (KC > 1) { var stv = 1 - sstep(RULES.strait[0], soft ? RULES.strait[1] : RULES.straitTight, (r2 - r1) / Rn + 0.34 * (fbm3(X, Y, Z, 1.9, 3, seed + 43) - 0.42) + (soft ? RULES.straitRough * (n - 0.5) : 0)); v -= 1.6 * stv; if (stv > 0.4) keepSea[i] = 1; }   /* the sea between two continents: no volcano may bridge it */
+      }
+      if (shape === 3) {   /* shattered: cut along the edges of small plates, but not every edge, so the pieces mostly hold together */
+        var b1 = -2, b2 = -2, i1s = 0, i2s = 0;
+        for (q = 0; q < fine.length; q++) { var dd = wx * fine[q][0] + wy * fine[q][1] + wz * fine[q][2]; if (dd > b1) { b2 = b1; i2s = i1s; b1 = dd; i1s = q; } else if (dd > b2) { b2 = dd; i2s = q; } }
+        if (h01(Math.min(i1s, i2s) * 512 + Math.max(i1s, i2s), 57, seed) < 0.42) v -= 1.3 * (1 - sstep(0.006, 0.05, b1 - b2));
+      }
+      field[i] = v + (h01(i, 3, seed) - 0.5) * 1e-4;
+    }
+    P.own = own; P.centres = cen; P.keepSea = keepSea;
+    /* the sea level is set so the asked share of the globe is land */
+    function quantile(arr, mask, share) {
+      var list = [], tot = 0, j;
+      for (j = 0; j < N; j++) if (!mask || mask[j]) { list.push(j); tot += area[j]; }
+      list.sort(function (a, b) { return arr[b] - arr[a]; });
+      var acc = 0, want = tot * share;
+      for (j = 0; j < list.length; j++) { acc += area[list[j]]; if (acc >= want) return arr[list[j]]; }
+      return list.length ? arr[list[list.length - 1]] : 0;
+    }
+    var share = RULES.landShare[st.sea] * (KC ? 1 : 0.5), level = quantile(field, null, share);
+    var land = new Uint8Array(N);
+    for (i = 0; i < N; i++) land[i] = field[i] > level ? 1 : 0;
+
+    /* 2. volcano chains: lines of cones that can stand in the sea as islands */
+    var cone = new Float32Array(N), nch = Math.round(RULES.chains[st.volcano] * Math.max(0.6, sf)), volcanoes = [];
+    for (k = 0; k < nch; k++) {
+      var a0 = norm(dirOf(200 + k, 23)), ax = norm(dirOf(300 + k, 29)), len = 4 + (hash3(seed, k, 71) % 4), j;
+      for (j = 0; j < len; j++) {
+        var ang = j * 0.045 / Math.max(0.7, sf), ca = Math.cos(ang), sa = Math.sin(ang);
+        var cr = [ax[1] * a0[2] - ax[2] * a0[1], ax[2] * a0[0] - ax[0] * a0[2], ax[0] * a0[1] - ax[1] * a0[0]];
+        var p = norm([a0[0] * ca + cr[0] * sa, a0[1] * ca + cr[1] * sa, a0[2] * ca + cr[2] * sa]);
+        volcanoes.push({ p: p, r: 0.016 + 0.012 * h01(seed, k * 16 + j, 73), h: 0.5 + 0.5 * h01(seed, k * 16 + j, 79) });
+      }
+    }
+    for (k = 0; k < volcanoes.length; k++) {
+      var vv = volcanoes[k], cosr = Math.cos(vv.r * 2.2);
+      for (i = 0; i < N; i++) {
+        var dt = px[i] * vv.p[0] + py[i] * vv.p[1] + pz[i] * vv.p[2];
+        if (dt < cosr) continue;
+        var ad = Math.acos(clamp(dt, -1, 1)) / vv.r, hgt = vv.h * Math.max(0, 1 - ad * 0.5);
+        if (hgt > cone[i]) cone[i] = hgt;
+        if (ad < 1.1 && !keepSea[i]) land[i] = 1;
+      }
+    }
+
+    /* 3. continents: which land joins which, and how far each place is from the sea */
+    var comp = new Int32Array(N).fill(-1), comps = [], stack = [];
+    function nb(idx, out) {   /* the eight neighbours, wrapping east to west */
+      var yy = (idx / W) | 0, xx = idx - yy * W, n2 = 0, dx, dy;
+      for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        var y2 = yy + dy; if (y2 < 0 || y2 >= H) continue;
+        out[n2++] = y2 * W + ((xx + dx + W) % W);
+      }
+      return n2;
+    }
+    var NB = new Int32Array(8);
+    for (i = 0; i < N; i++) {
+      if (!land[i] || comp[i] >= 0) continue;
+      var id = comps.length, c = { id: id, area: 0, cells: 0, sx: 0, sy: 0, sz: 0, dmax: 0 };
+      comp[i] = id; stack.push(i);
+      while (stack.length) {
+        var cur = stack.pop(); c.area += area[cur]; c.cells++; c.sx += px[cur] * area[cur]; c.sy += py[cur] * area[cur]; c.sz += pz[cur] * area[cur];
+        var nn = nb(cur, NB);
+        for (k = 0; k < nn; k++) if (land[NB[k]] && comp[NB[k]] < 0) { comp[NB[k]] = id; stack.push(NB[k]); }
+      }
+      comps.push(c);
+    }
+    var totalLand = 0; for (k = 0; k < comps.length; k++) totalLand += comps[k].area;
+    /* how far each place is from the sea, in true distance (a row's height is 1): near the poles a place is narrower than it is tall */
+    var dcoast = new Float32Array(N), anySea = 0;
+    for (i = 0; i < N; i++) { if (land[i]) dcoast[i] = 1e9; else anySea = 1; }
+    for (var round = 0; round < 2 && anySea; round++) {
+      for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+        i = y * W + x; if (!land[i]) continue;
+        var hc = Math.max(0.05, area[i]), dg = Math.sqrt(1 + hc * hc), best2 = dcoast[i], xl = (x + W - 1) % W, xr = (x + 1) % W;
+        if (dcoast[y * W + xl] + hc < best2) best2 = dcoast[y * W + xl] + hc;
+        if (y > 0) { if (dcoast[i - W] + 1 < best2) best2 = dcoast[i - W] + 1; if (dcoast[(y - 1) * W + xl] + dg < best2) best2 = dcoast[(y - 1) * W + xl] + dg; if (dcoast[(y - 1) * W + xr] + dg < best2) best2 = dcoast[(y - 1) * W + xr] + dg; }
+        dcoast[i] = best2;
+      }
+      for (y = H - 1; y >= 0; y--) for (x = W - 1; x >= 0; x--) {
+        i = y * W + x; if (!land[i]) continue;
+        var hc2 = Math.max(0.05, area[i]), dg2 = Math.sqrt(1 + hc2 * hc2), best3 = dcoast[i], xl2 = (x + W - 1) % W, xr2 = (x + 1) % W;
+        if (dcoast[y * W + xr2] + hc2 < best3) best3 = dcoast[y * W + xr2] + hc2;
+        if (y < H - 1) { if (dcoast[i + W] + 1 < best3) best3 = dcoast[i + W] + 1; if (dcoast[(y + 1) * W + xl2] + dg2 < best3) best3 = dcoast[(y + 1) * W + xl2] + dg2; if (dcoast[(y + 1) * W + xr2] + dg2 < best3) best3 = dcoast[(y + 1) * W + xr2] + dg2; }
+        dcoast[i] = best3;
+      }
+    }
+    if (!anySea) for (i = 0; i < N; i++) dcoast[i] = 12;
+    for (i = 0; i < N; i++) if (land[i] && dcoast[i] < 1e8 && dcoast[i] > comps[comp[i]].dmax) comps[comp[i]].dmax = dcoast[i];
+    /* how far east and west the sea is, along the row */
+    var east = new Float32Array(N), west = new Float32Array(N);
+    for (y = 0; y < H; y++) {
+      var run = 1e6;
+      for (x = 2 * W - 1; x >= 0; x--) { i = y * W + (x % W); run = land[i] ? run + 1 : 0; if (x < W) east[i] = run; }
+      run = 1e6;
+      for (x = 0; x < 2 * W; x++) { i = y * W + (x % W); run = land[i] ? run + 1 : 0; if (x >= W) west[i] = run; }
+    }
+
+    /* 4. where the ranges go: a score for every place on land, by the rule chosen. Nothing here is the same all the way along: a range's
+       distance from the sea, its width and its strength all wander, and it has gaps. */
+    var score = new Float32Array(N), apron = new Float32Array(N), plates = [], np = RULES.belts, GS = W / 384;
+    for (k = 0; k < 60 && plates.length < np; k++) {   /* plates kept apart, so no two edges run side by side */
+      var pc0 = norm(dirOf(400 + k, 31)), okp = 1; for (q = 0; q < plates.length; q++) if (dot3(pc0, plates[q].c) > 0.72) okp = 0;
+      if (okp) plates.push({ c: pc0, d: norm(dirOf(500 + k, 37)), over: h01(seed, 520 + k, 39) });
+    }
+    np = plates.length;
+    function bump(v, mid, wide) { var u2 = (v - mid) / wide; return Math.exp(-u2 * u2); }
+    for (i = 0; i < N; i++) {
+      if (!land[i]) continue;
+      var X2 = px[i], Y2 = py[i], Z2 = pz[i], lonScale = 1 / Math.max(0.25, area[i]), m = 0;
+      var rid = 1 - Math.abs(2 * fbm3(X2, Y2, Z2, 5.5 * sf, 3, seed + 83) - 1);
+      var va = clamp((fbm3(X2, Y2, Z2, 1.5, 2, seed + 151) - 0.27) / 0.46, 0, 1), vb = clamp((fbm3(X2, Y2, Z2, 2.3, 2, seed + 157) - 0.27) / 0.46, 0, 1);   /* two slow wanderings along the land */
+      var gap = 0.2 + 0.8 * sstep(0.36, 0.5, fbm3(X2, Y2, Z2, 2.0, 2, seed + 163));                                                                      /* where a range breaks off */
+      var off = (RULES.coastOff[0] + (RULES.coastOff[1] - RULES.coastOff[0]) * Math.pow(va, 1.35)) * GS, wide = (RULES.coastWide[0] + (RULES.coastWide[1] - RULES.coastWide[0]) * vb) * GS;
+      var de = east[i] / lonScale, we = west[i] / lonScale;
+      if (st.ranges === 0) {
+        /* where plates meet. A continent drifts, and its leading coast is pushed up into a range near the sea; inland, ranges rise where
+           two plates close on each other, bending with the plates' edges, fading along their length and stopping short where three meet. */
+        var kc = own[i], lead = 0;
+        if (kc >= 0) { var C0 = cen[kc].c, dcc = X2 * C0[0] + Y2 * C0[1] + Z2 * C0[2], tx0 = X2 - C0[0] * dcc, ty0 = Y2 - C0[1] * dcc, tz0 = Z2 - C0[2] * dcc, tl = Math.sqrt(tx0 * tx0 + ty0 * ty0 + tz0 * tz0) || 1;
+          lead = sstep(0.1, 0.6, (tx0 * cen[kc].dir[0] + ty0 * cen[kc].dir[1] + tz0 * cen[kc].dir[2]) / tl) * bump(dcoast[i], off * 0.55 + 0.8 * GS, wide) * gap; }
+        var f1 = -2, f2 = -2, f3 = -2, i1 = 0, i2 = 0, i3 = 0;
+        var bx = X2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 61) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 62) - 0.5), by = Y2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 67) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 68) - 0.5), bz = Z2 + 0.3 * (fbm3(X2, Y2, Z2, 1.6, 2, seed + 71) - 0.5) + 0.08 * (fbm3(X2, Y2, Z2, 5, 2, seed + 72) - 0.5);
+        for (k = 0; k < np; k++) { var dp = bx * plates[k].c[0] + by * plates[k].c[1] + bz * plates[k].c[2]; if (dp > f1) { f3 = f2; i3 = i2; f2 = f1; i2 = i1; f1 = dp; i1 = k; } else if (dp > f2) { f3 = f2; i3 = i2; f2 = dp; i2 = k; } else if (dp > f3) { f3 = dp; i3 = k; } }
+        var closing = function (a, b) { var A = plates[a], B = plates[b], nx = B.c[0] - A.c[0], ny = B.c[1] - A.c[1], nz = B.c[2] - A.c[2], nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; return ((A.d[0] - B.d[0]) * nx + (A.d[1] - B.d[1]) * ny + (A.d[2] - B.d[2]) * nz) / nl; };
+        var c12 = closing(i1, i2), s12 = clamp((c12 - 0.1) * 1.3, 0, 1), belt = 0;
+        if (s12 > 0) {
+          var sideOff = (plates[i1].over > plates[i2].over ? 1 : -1) * 0.012, bw = 0.014 + 0.03 * vb;   /* the crest stands on the plate that rides over, not on the join */
+          belt = bump(f1 - f2, sideOff > 0 ? sideOff : 0, bw) * s12 * (0.3 + 0.7 * gap) * (0.45 + 0.55 * va);
+          if (np > 2) { var c13 = closing(i1, i3), c23 = closing(i2, i3); if (c12 < c13 && c12 < c23) belt *= sstep(0.02, 0.1, f2 - f3); }   /* the weakest of three arms stops short of where they meet */
+        }
+        m = Math.max(lead, 0.9 * belt);
+      } else if (st.ranges === 1) m = bump(de, off, wide) * gap * (de < we ? 1 : 0.15) * sstep(2 * GS, 7 * GS, we);
+      else if (st.ranges === 2) m = bump(we, off, wide) * gap * (we < de ? 1 : 0.15) * sstep(2 * GS, 7 * GS, de);
+      else if (st.ranges === 3) m = bump(dcoast[i], off * 0.7, wide) * gap;
+      else if (st.ranges === 4) m = sstep(0.45 + 0.3 * (va - 0.5), 0.92, dcoast[i] / Math.max(3, comps[comp[i]].dmax)) * sstep(4 * GS, 12 * GS, comps[comp[i]].dmax) * (0.35 + 0.65 * gap);   /* only lands with a middle to speak of */
+      else m = sstep(0.62, 0.8, fbm3(X2, Y2, Z2, 3.2 * sf, 3, seed + 89));
+      score[i] = m * (0.4 + 0.6 * rid) + cone[i] * 2;
+      apron[i] = m;
+    }
+    /* beside every range its foothills: the score spreads outward and fades, so more mountains means wider ranges and not a web of thin lines */
+    var spread = new Float32Array(N), pass2;
+    for (pass2 = 0; pass2 < 10; pass2++) {
+      for (i = 0; i < N; i++) { if (!land[i]) { spread[i] = 0; continue; } var best4 = apron[i], n7 = nb(i, NB); for (k = 0; k < n7; k++) if (land[NB[k]] && apron[NB[k]] * 0.86 > best4) best4 = apron[NB[k]] * 0.86; spread[i] = best4; }
+      var tmp = apron; apron = spread; spread = tmp;
+    }
+    for (i = 0; i < N; i++) if (land[i]) score[i] += 0.22 * apron[i] * (0.6 + 0.4 * fbm3(px[i], py[i], pz[i], 4.2 * sf, 2, seed + 91)) + 0.012 * fbm3(px[i], py[i], pz[i], 2.6, 2, seed + 93);
+    /* the asked share of the land becomes mountains: the best-scoring places first */
+    var landMask = land, ms = RULES.mountainShare[st.mshare];
+    var tM = quantile(score, landMask, ms), tH = quantile(score, landMask, Math.min(0.9, ms * (1 + RULES.highlandShare)));
+    var elev = new Float32Array(N), pk = RULES.peak[st.rugged];
+    for (i = 0; i < N; i++) {
+      if (!land[i]) { elev[i] = -0.1 - 0.4 * clamp((level - field[i]) * 6, 0, 1); continue; }
+      var base = 0.03 + 0.12 * clamp(dcoast[i] / (14 * GS), 0, 1) + 0.05 * fbm3(px[i], py[i], pz[i], 6 * sf, 2, seed + 97);
+      var crest = 1 - Math.abs(2 * fbm3(px[i], py[i], pz[i], 11 * sf, 2, seed + 85) - 1);   /* fine crests and saddles */
+      if (score[i] >= tM) base += pk * (0.45 + 0.55 * clamp((score[i] - tM) / (1.2 - tM), 0, 1)) + pk * 0.32 * (crest - 0.5);
+      else if (score[i] >= tH) base += pk * 0.22 * (score[i] - tH) / Math.max(1e-6, tM - tH) + 0.08 + pk * 0.1 * (crest - 0.5);
+      elev[i] = base;
+    }
+
+    /* 5. the climate: warmth from latitude and height, rain carried by the wind and dropped on rising ground */
+    var temp = new Float32Array(N), moist = new Float32Array(N), bands = st.bands;
+    var one = [[0.5, 0.74], [0.82, 0.1], [0.86, 0.88], [0.25, 0.66], [0.82, 0.42], [0.5, 0.36], [0.08, 0.5]][hash3(seed, 9, 91) % 7];   /* forest, desert, jungle, taiga, savanna, plains, tundra */
+    for (y = 0; y < H; y++) {
+      var la0 = Math.abs((0.5 - (y + 0.5) / H) * PI), latW = bands === 1 ? 0.45 : 1, la, wet;
+      var dir = (la0 < 0.52 || la0 > 1.05) ? -1 : 1, carry = 0.7;
+      for (var pass = 0; pass < 2; pass++) for (var xs = 0; xs < W; xs++) {
+        x = dir > 0 ? xs : W - 1 - xs; i = y * W + x;
+        la = clamp(la0 + 0.2 * (fbm3(px[i], py[i], pz[i], 1.2, 2, seed + 173) - 0.5) * 2, 0, PI / 2);   /* the belts wave: no climate line runs straight round the planet */
+        wet = 0.58 + 0.3 * Math.cos(la * 6) * (1 - la / (PI / 2));   /* wet at the equator and the middle latitudes, dry between */
+        var no = fbm3(px[i], py[i], pz[i], 2.2, 3, seed + 103);
+        var t = 1.02 - 1.05 * Math.pow(la / (PI / 2), 1.2) - 0.12 * (no - 0.5) - Math.max(0, elev[i]) * 0.38;
+        if (bands === 1) t = 0.4 * (1.02 - 1.05 * Math.pow(la / (PI / 2), 1.2)) + 0.6 * clamp(0.5 + (fbm3(px[i], py[i], pz[i], 1.5, 2, seed + 109) - 0.5) * 2.4, 0.02, 1) - Math.max(0, elev[i]) * 0.38;
+        if (!land[i]) carry = Math.min(1, carry + 0.06);
+        else {
+          var prev = y * W + ((x - dir + W) % W), rise = Math.max(0, elev[i] - Math.max(0, elev[prev]));
+          var drop = carry * (0.006 + rise * 1.5); carry = Math.max(0.08, carry - drop);
+          if (pass) moist[i] = clamp(wet * latW + (1 - latW) * 0.5 + (carry - 0.6) * 0.55 + rise * 1.2 + (fbm3(px[i], py[i], pz[i], 2.6, 3, seed + 107) - 0.5) * (bands === 1 ? 1.0 : 0.5), 0, 1);
+        }
+        if (pass) temp[i] = t;
+      }
+    }
+    var tS = RULES.tempShift[st.temp], rS = RULES.rainShift[st.rain];
+    for (i = 0; i < N; i++) {
+      if (bands === 2) { temp[i] = one[0] - Math.max(0, elev[i]) * 0.1 + 0.03 * (fbm3(px[i], py[i], pz[i], 2.2, 2, seed + 103) - 0.5); moist[i] = one[1] + 0.04 * (fbm3(px[i], py[i], pz[i], 2.6, 2, seed + 107) - 0.5); }
+      temp[i] += tS; moist[i] = clamp(moist[i] + rS, 0, 1);
+    }
+
+    /* 6. rivers and lakes: rain runs downhill and gathers */
+    var order = [], flow = new Float32Array(N), down = new Int32Array(N).fill(-1), river = new Uint8Array(N), lake = new Uint8Array(N);
+    for (i = 0; i < N; i++) if (land[i]) order.push(i);
+    order.sort(function (a, b) { return elev[b] - elev[a]; });
+    for (k = 0; k < order.length; k++) {
+      i = order[k]; var bestE = elev[i] + (h01(i, 5, seed) - 0.5) * 0.002, bi = -1, n4 = nb(i, NB), q2;
+      for (q2 = 0; q2 < n4; q2++) { var e = elev[NB[q2]] + (land[NB[q2]] ? 0 : -1); if (e < bestE) { bestE = e; bi = NB[q2]; } }
+      down[i] = bi;
+    }
+    for (k = 0; k < order.length; k++) { i = order[k]; flow[i] += 0.25 + moist[i] * (temp[i] > 0.12 ? 1 : 0.2); if (down[i] >= 0 && land[down[i]]) flow[down[i]] += flow[i]; }
+    var need = RULES.riverFlow[st.rivers] * GS * GS / Math.max(0.5, sf);
+    for (i = 0; i < N; i++) if (land[i] && flow[i] > need) river[i] = 1;
+    var sinks = [];
+    for (i = 0; i < N; i++) if (land[i] && down[i] < 0 && dcoast[i] > 2 * GS) sinks.push(i);
+    sinks.sort(function (a, b) { return flow[b] - flow[a]; });
+    var wantLakes = Math.round(14 * RULES.lakeCount[st.lakes] * sf), lakes = 0;
+    for (k = 0; k < sinks.length && lakes < wantLakes; k++) {
+      i = sinks[k]; if (score[i] >= tM || temp[i] < 0.12 || moist[i] < 0.22) continue;
+      var grow = [i], lr = (1.3 + 2.4 * h01(i, 7, seed)) * GS * (PI / H), cx0 = px[i], cy0 = py[i], cz0 = pz[i], g;   /* how far the lake reaches, as an angle */
+      lake[i] = 1;
+      for (g = 0; g < grow.length; g++) { var n5 = nb(grow[g], NB); for (q2 = 0; q2 < n5; q2++) { var j5 = NB[q2]; if (!land[j5] || lake[j5] || score[j5] >= tM) continue;
+          if (Math.acos(clamp(px[j5] * cx0 + py[j5] * cy0 + pz[j5] * cz0, -1, 1)) < lr * (0.6 + 0.8 * fbm3(px[j5], py[j5], pz[j5], 14, 2, seed + 137))) { lake[j5] = 1; grow.push(j5); } } }   /* a shore that bends: not a square, and not a splash */
+      lakes++;
+    }
+
+    /* 7. what each place is */
+    var kind = new Uint8Array(N), iceLat = RULES.iceLat[st.ice] * PI / 180, fS = RULES.forestShift[st.forest];
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x; var la2 = Math.abs((0.5 - (y + 0.5) / H) * PI);
+      var edge = iceLat + 0.09 * (fbm3(px[i], py[i], pz[i], 3, 3, seed + 113) - 0.5) * 2;
+      var capped = la2 > edge, T = temp[i], M = moist[i], kd;
+      var capHere = st.caps === 0 || (st.caps === 1 && y < H / 2) || (st.caps === 2 && y >= H / 2);   /* this pole has an ice cap; a pole without one has sea ice only */
+      if (capped && capHere) kd = KIND.ice;   /* the cap: one sheet of ice, over land and sea alike */
+      else if (!land[i]) {
+        var deep = la2 - (capHere ? edge - RULES.iceFringe : edge);   /* how far inside the sea ice this place is; round a cap the sea is frozen a little past its edge */
+        kd = st.ice > 0 && deep > 0 && fbm3(px[i], py[i], pz[i], 30, 2, seed + 151) <= RULES.leads[0] + RULES.leads[1] * Math.min(1, deep / RULES.leads[2]) ? KIND.seaIce : KIND.sea;   /* broken at its edge, with open water between the floes */
+      }
+      else if (lake[i]) kd = KIND.lake;
+      else if (score[i] >= tM) kd = (T < 0.3 || elev[i] > 0.75 * pk + 0.25) && st.ice > 0 ? KIND.snow : KIND.mountains;
+      else if (score[i] >= tH) kd = KIND.highland;
+      else if (dcoast[i] <= 1 && T > 0.25 && elev[i] < 0.08 && h01(i, 29, seed) < 0.5) kd = KIND.beach;
+      else {
+        var Mt = M + fS;   /* how much the trees think it rains */
+        if (T < 0.16) kd = KIND.tundra;
+        else if (T < 0.34) kd = Mt > 0.42 ? KIND.taiga : KIND.tundra;
+        else if (T < 0.66) kd = M < 0.2 ? KIND.desert : (M > 0.8 && elev[i] < 0.07 ? KIND.wetland : (Mt > 0.52 ? KIND.forest : KIND.plains));
+        else kd = M < 0.24 ? KIND.desert : (Mt > 0.58 ? KIND.jungle : (M > 0.82 && elev[i] < 0.07 ? KIND.wetland : KIND.savanna));
+      }
+      kind[i] = kd;
+    }
+
+    /* 8. cities, megacities and towns: the best-scoring ground first, kept apart from each other */
+    var SET = [[1, 1, 1, 1], [3.2, 0.6, 0.6, 0.4], [0.6, 3.2, 0.6, 0.4], [0.5, 0.5, 2.6, 0.2], [0.3, 0.6, 0.3, 3], [0, 0, 0, 0]][st.settle];
+    var fit = new Float32Array(N), nearRiver = new Uint8Array(N), nearMount = new Uint8Array(N);
+    for (i = 0; i < N; i++) if (river[i] || kind[i] === KIND.mountains || kind[i] === KIND.snow) { var n6 = nb(i, NB); for (k = 0; k < n6; k++) { if (river[i]) nearRiver[NB[k]] = 1; else nearMount[NB[k]] = 1; } }
+    var GOOD = [0, 0, 0.25, 0.5, 1, 0.8, 0.3, 0.7, 0.5, 0.35, 0.45, 0, 0.7, 0, 0, 0];
+    for (i = 0; i < N; i++) {
+      var kd2 = kind[i];
+      if (!land[i] || kd2 === KIND.ice || kd2 === KIND.lake || kd2 === KIND.mountains || kd2 === KIND.snow || river[i]) { fit[i] = -1; continue; }
+      fit[i] = 0.2 + GOOD[kd2] * (0.6 + 0.8 * SET[2]) * (kd2 === KIND.plains || kd2 === KIND.savanna ? 1 : 0.8)
+        + SET[0] * 0.5 * bump(dcoast[i], 1.5 * GS, 2.5 * GS) + SET[1] * 0.6 * nearRiver[i] + SET[3] * 0.6 * (nearMount[i] || kd2 === KIND.highland ? 1 : 0)
+        + 0.25 * h01(i, 11, seed);
+    }
+    var places = [];
+    function sep(a, b) { return Math.acos(clamp(px[a] * px[b] + py[a] * py[b] + pz[a] * pz[b], -1, 1)); }
+    function pick(n, gap, type) {
+      var cand = [], got = 0, j2, q3;
+      for (j2 = 0; j2 < N; j2++) if (fit[j2] > 0) cand.push(j2);
+      cand.sort(function (a, b) { return fit[b] - fit[a]; });
+      for (j2 = 0; j2 < cand.length && got < n; j2++) {
+        var ok = 1;
+        for (q3 = 0; q3 < places.length; q3++) if (sep(cand[j2], places[q3].i) < (places[q3].type === 'megacity' || type === 'megacity' ? gap * 1.6 : (places[q3].type === 'town' && type === 'town' ? gap : gap * 1.15))) { ok = 0; break; }
+        if (ok) { places.push({ i: cand[j2], type: type, look: hash3(cand[j2], 13, seed) }); got++; }
+      }
+      return got;
+    }
+    var askM = st.megas, askC = st.cities, askT = Math.round(size.towns * RULES.townMul[st.towns]);
+    var gotM = pick(askM, 0.5 / Math.max(0.7, sf), 'megacity'), gotC = pick(askC, 0.62 / Math.sqrt(Math.max(1, askC + askM)), 'city'), gotT = pick(askT, 0.5 / Math.sqrt(Math.max(1, askT + askC)), 'town');
+    if (gotM < askM) P.notes.push('You asked for ' + askM + ' megacit' + (askM === 1 ? 'y' : 'ies') + '. This planet has room for ' + gotM + '.');
+    if (gotC < askC) P.notes.push('You asked for ' + askC + ' cit' + (askC === 1 ? 'y' : 'ies') + '. This planet has room for ' + gotC + '.');
+    if (gotT < askT) P.notes.push('You asked for ' + askT + ' towns. This planet has room for ' + gotT + '.');
+    /* built-up ground round each place */
+    var urban = new Uint8Array(N), reach0 = 0.012 * RULES.sprawl[st.sprawl] / Math.max(0.6, sf);
+    for (k = 0; k < places.length; k++) {
+      var pl = places[k], rr = reach0 * (pl.type === 'megacity' ? RULES.megaReach : pl.type === 'city' ? 1 : 0.45), cc = Math.cos(rr);
+      pl.reach = rr;
+      for (i = 0; i < N; i++) {
+        if (fit[i] < 0 && i !== pl.i) continue;
+        var d3 = px[i] * px[pl.i] + py[i] * py[pl.i] + pz[i] * pz[pl.i];
+        if (d3 > cc && h01(i, 17, pl.look) < 0.55 + 0.45 * (d3 - cc) / (1 - cc)) urban[i] = pl.type === 'megacity' ? 3 : pl.type === 'city' ? 2 : 1;
+      }
+    }
+
+    /* 9. roads: from place to place over land, never over sea, lake or ice */
+    var road = new Uint8Array(N), roads = 0, unlinked = 0;
+    function cost(j3) {
+      var kd3 = kind[j3];
+      if (!land[j3] || kd3 === KIND.ice || kd3 === KIND.lake) return -1;
+      return (kd3 === KIND.mountains || kd3 === KIND.snow ? 7 : kd3 === KIND.highland ? 2.5 : kd3 === KIND.forest || kd3 === KIND.jungle || kd3 === KIND.wetland ? 1.5 : 1) + (river[j3] ? 2 : 0) - (road[j3] ? 0.6 : 0);
+    }
+    var dist = new Float32Array(N), from = new Int32Array(N);
+    function route(a, b) {   /* the cheapest way over land from a to b, or false */
+      if (comp[a] !== comp[b]) return false;
+      dist.fill(1e9); dist[a] = 0; from[a] = -1;
+      var heap = [a], hk = [0], n7, q4;
+      while (heap.length) {
+        var bestI = 0; for (q4 = 1; q4 < heap.length; q4++) if (hk[q4] < hk[bestI]) bestI = q4;
+        var cur2 = heap[bestI], ck = hk[bestI]; heap[bestI] = heap[heap.length - 1]; hk[bestI] = hk[hk.length - 1]; heap.pop(); hk.pop();
+        if (cur2 === b) break;
+        if (ck > dist[cur2] + sep(cur2, b) * 60 + 1e-6) continue;
+        n7 = nb(cur2, NB);
+        for (q4 = 0; q4 < n7; q4++) {
+          var nx2 = NB[q4], c3 = cost(nx2); if (c3 < 0) continue;
+          var nd = dist[cur2] + c3 * (sep(cur2, nx2) * 60 + 0.02);
+          if (nd < dist[nx2]) { dist[nx2] = nd; from[nx2] = cur2; heap.push(nx2); hk.push(nd + sep(nx2, b) * 60); }
+        }
+      }
+      if (dist[b] >= 1e9) return false;
+      for (var w = b; w >= 0; w = from[w]) road[w] = 1;
+      return true;
+    }
+    if (st.roads > 0) {
+      var hubs = places.filter(function (p2) { return st.roads === 2 || p2.type !== 'town'; }), linked = [];
+      for (k = 0; k < hubs.length; k++) {
+        if (!linked.length) { linked.push(hubs[k]); continue; }
+        var near = linked.slice().sort(function (a, b) { return sep(a.i, hubs[k].i) - sep(b.i, hubs[k].i); });
+        var made = 0, tries = st.roads === 2 && hubs[k].type !== 'town' ? 2 : 1, q5;
+        for (q5 = 0; q5 < near.length && q5 < 4 && made < tries; q5++) if (route(hubs[k].i, near[q5].i)) { made++; roads++; }
+        if (!made) unlinked++;
+        linked.push(hubs[k]);
+      }
+      if (unlinked) P.notes.push(unlinked + ' place' + (unlinked === 1 ? ' has' : 's have') + ' no road: the sea, a lake or the ice lies between ' + (unlinked === 1 ? 'it' : 'them') + ' and the rest.');
+    }
+
+    /* 10. landmarks, and the wear of old fights */
+    var marks = [], per = RULES.landmarkPer[st.landmarks];
+    for (k = 0; k < places.length; k++) { var cnt = places[k].type === 'town' ? (h01(k, 19, seed) < per * 0.35 ? 1 : 0) : Math.round(per * (places[k].type === 'megacity' ? 2 : 1) + h01(k, 19, seed) - 0.5); if (cnt > 0) marks.push({ i: places[k].i, type: 'landmark', n: cnt }); }
+    var peaks = []; for (i = 0; i < N; i++) if (land[i] && score[i] >= tM && kind[i] !== KIND.ice) peaks.push(i);   /* a peak under the ice cap does not show, and is not marked */
+    peaks.sort(function (a, b) { return elev[b] - elev[a]; });
+    var wantPeaks = Math.round(6 * per * sf), gotP = [];
+    for (k = 0; k < peaks.length && gotP.length < wantPeaks; k++) { var far = 1, q6; for (q6 = 0; q6 < gotP.length; q6++) if (sep(peaks[k], gotP[q6]) < 0.35 / Math.max(0.7, sf)) { far = 0; break; } if (far) { gotP.push(peaks[k]); marks.push({ i: peaks[k], type: 'peak', n: 1 }); } }
+    if (st.great === 1) {
+      var host = places.filter(function (p3) { return p3.type === 'megacity'; })[0] || places[0];
+      if (host) marks.push({ i: host.i, type: 'great', n: 1 }); else P.notes.push('This planet has no room for a great landmark.');
+    }
+    var craters = [], wantCr = Math.round(RULES.craters[st.worn] * sf * sf);
+    for (k = 0; craters.length < wantCr && k < wantCr * 20; k++) { i = hash3(seed, k, 127) % N; if (land[i] && kind[i] !== KIND.ice && kind[i] !== KIND.lake) craters.push({ i: i, r: 0.006 + 0.014 * h01(seed, k, 131) }); }
+    for (k = 0; k < places.length; k++) places[k].ruined = h01(k, 23, seed) < RULES.ruined[st.worn];
+
+    /* what you got, in numbers */
+    var shares = new Float64Array(16), tot2 = 0, landA = 0, biggest = 0, second = 0, bigN = 0;
+    for (i = 0; i < N; i++) { shares[kind[i]] += area[i]; tot2 += area[i]; if (land[i]) landA += area[i]; }
+    /* Orb, 20 December 2026: the ice cap does not count as a continent. A land is counted by the ground that shows; one wholly under the ice is neither a continent nor an island */
+    var free = new Float64Array(comps.length), totalFree = 0, shownN = 0, capN = 0, capS = 0, floeN = 0, floeS = 0;
+    for (i = 0; i < N; i++) { if (land[i] && kind[i] !== KIND.ice) { free[comp[i]] += area[i]; totalFree += area[i]; } if (kind[i] === KIND.ice) { if (i < N / 2) capN += area[i]; else capS += area[i]; } if (kind[i] === KIND.seaIce) { if (i < N / 2) floeN += area[i]; else floeS += area[i]; } }
+    for (k = 0; k < comps.length; k++) { if (free[k] > biggest) { second = biggest; biggest = free[k]; } else if (free[k] > second) second = free[k]; if (free[k] > totalFree * 0.04) bigN++; if (free[k] > 0) shownN++; }
+    var cliffC = 0, coastC = 0;
+    for (i = 0; i < N; i++) if (land[i] && dcoast[i] <= 1.5 && kind[i] !== KIND.ice) { coastC += area[i]; if (kind[i] === KIND.mountains || kind[i] === KIND.snow) cliffC += area[i]; }
+    var CW = ['one continent', 'two continents', 'three to five continents', 'six or more continents'][st.count];
+    if (CW && shape !== 3 && (st.count === 0 ? bigN !== 1 : st.count === 1 ? bigN !== 2 : st.count === 2 ? bigN < 3 || bigN > 5 : bigN < 6)) P.notes.push('You asked for ' + CW + '. This planet has ' + bigN + '.');
+    P.land = land; P.kind = kind; P.elev = elev; P.temp = temp; P.moist = moist; P.river = river; P.lake = lake; P.urban = urban; P.road = road; P.comp = comp; P.comps = comps;
+    P.score = score; P.fit = fit; P.tM = tM; P.east = east; P.west = west; P.dcoast = dcoast;
+    P.places = places; P.marks = marks; P.craters = craters;
+    P.facts = {
+      land: landA / tot2, mountains: (shares[KIND.mountains] + shares[KIND.snow]) / Math.max(1e-9, landA), ice: (shares[KIND.ice] + shares[KIND.seaIce]) / tot2,
+      capNorth: capN / tot2, capSouth: capS / tot2, seaIceNorth: floeN / tot2, seaIceSouth: floeS / tot2,
+      continents: bigN, islands: shownN - bigN, asked: KC, cliffs: cliffC / Math.max(1e-9, coastC), biggest: biggest / Math.max(1e-9, totalFree), second: second / Math.max(1e-9, totalFree),
+      megacities: gotM, cities: gotC, towns: gotT, roads: roads, lakes: lakes, rivers: (function () { var r2 = 0; for (var j4 = 0; j4 < N; j4++) r2 += river[j4]; return r2; })(),
+      shares: Array.prototype.map.call(shares, function (s2) { return s2 / tot2; }), craters: craters.length, landmarks: marks.length
+    };
+    return P;
+  }
+
+  /* ---------- the planet's colours, as a flat map (one colour a place; no gradients) ---------- */
+  function rgb(s) { return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)]; }
+  var COL = ['#2f5f9e', '#eef4f8', '#a9b59a', '#5f7f5a', '#9bbf5a', '#4f8a3c', '#dcc98a', '#c2b565', '#2f7a3a', '#6f9a7a', '#a39878', '#8a8378', '#e6d9a6', '#4f86c6', '#d6e6f2', '#f4f7fa'].map(rgb);
+  var CLIFF = rgb('#5d5650'), DEEP = rgb('#274f88'), RIVER = rgb('#4f86c6'), ROAD = rgb('#5a4630'), TOWN = rgb('#8d8a86'), CITY = rgb('#6f7078'), MEGA = rgb('#4d4f5c'), SCAR = rgb('#3d3229');
+  function paint(P) {
+    var W = P.W, H = P.H, out = new Uint8ClampedArray(W * H * 4), x, y, i;
+    var scar = new Uint8Array(W * H), k;
+    for (k = 0; k < P.craters.length; k++) {
+      var c = P.craters[k], cc = Math.cos(c.r), ci = Math.cos(c.r * 0.6);
+      for (i = 0; i < W * H; i++) { var d = P.px[i] * P.px[c.i] + P.py[i] * P.py[c.i] + P.pz[i] * P.pz[c.i]; if (d > cc) scar[i] = d > ci ? 2 : 1; }
+    }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      i = y * W + x; var kd = P.kind[i], col = COL[kd], f = 1;
+      if (kd === 0 && P.elev[i] < -0.3) col = DEEP;
+      if (P.land[i] && kd !== 13 && kd !== 1) {   /* an ice cap is one flat sheet: the land under it does not show */
+        /* a hill is lit on the side facing the top left and shaded on the other: three flat steps */
+        var l = y * W + ((x + W - 1) % W), u = y > 0 ? i - W : i, sl = (P.elev[i] - P.elev[l]) + (P.elev[i] - P.elev[u]);
+        f = sl > 0.05 ? 1.1 : sl < -0.05 ? 0.84 : 1;
+        if (kd === 11 || kd === 15) { f = sl > 0.03 ? 1.16 : sl < -0.03 ? 0.76 : 1; if (P.dcoast[i] <= 1.5) { col = CLIFF; f = 1; } }   /* a range is lit harder than a hill; where it meets the sea it is a dark cliff */
+      }
+      var r = col[0] * f, g = col[1] * f, b = col[2] * f;
+      if (P.river[i] && kd !== 13 && kd !== 1) { r = RIVER[0]; g = RIVER[1]; b = RIVER[2]; }
+      if (scar[i] && P.land[i]) { var m = scar[i] === 2 ? 0.55 : 0.28; r += (SCAR[0] - r) * m; g += (SCAR[1] - g) * m; b += (SCAR[2] - b) * m; }
+      if (P.urban[i]) { var uc = P.urban[i] === 3 ? MEGA : P.urban[i] === 2 ? CITY : TOWN; r = uc[0]; g = uc[1]; b = uc[2]; }
+      if (P.road[i] && !P.urban[i]) { r = ROAD[0]; g = ROAD[1]; b = ROAD[2]; }
+      var o = i * 4; out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+    }
+    return out;
+  }
+
+  /* the flat map at twice the size with its stair-steps cut: each place becomes four, and a corner takes its neighbours' colour where two of
+     them agree. Flat colours stay flat; nothing is blended. Done twice, a coast or a river reads as a line and not as blocks. */
+  function grow(tex, W, H) {
+    var W2 = W * 2, H2 = H * 2, out = new Uint8ClampedArray(W2 * H2 * 4), x, y;
+    function at(xx, yy) { yy = yy < 0 ? 0 : yy >= H ? H - 1 : yy; xx = (xx + W) % W; var o = (yy * W + xx) * 4; return (tex[o] << 16) | (tex[o + 1] << 8) | tex[o + 2]; }
+    function put(xx, yy, c) { var o = (yy * W2 + xx) * 4; out[o] = c >> 16; out[o + 1] = (c >> 8) & 255; out[o + 2] = c & 255; out[o + 3] = 255; }
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      var P0 = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+      put(2 * x, 2 * y, C === A && C !== D && A !== B ? A : P0);
+      put(2 * x + 1, 2 * y, A === B && A !== C && B !== D ? B : P0);
+      put(2 * x, 2 * y + 1, D === C && D !== B && C !== A ? C : P0);
+      put(2 * x + 1, 2 * y + 1, B === D && B !== A && D !== C ? D : P0);
+    }
+    return { data: out, W: W2, H: H2 };
+  }
+  /* ---------- the globe: the flat map wrapped on a ball you can turn ---------- */
+  var SPACE = rgb('#0f1114'), AIR = rgb('#7fb2dc');
+  function globe(P, tex, buf, S, yaw, pitch, TW, TH) {   /* tex is the flat map, at the planet's own size or larger (TW by TH) */
+    var W = TW || P.W, H = TH || P.H, cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = S * 0.47, x, y;
+    for (y = 0; y < S; y++) for (x = 0; x < S; x++) {
+      var u = -(x + 0.5 - S / 2) / R, v = -(y + 0.5 - S / 2) / R, r2 = u * u + v * v, o = (y * S + x) * 4;   /* the ball is seen from outside, so east is to the right when north is up */
+      if (r2 > 1) { var c = r2 < 1.07 ? AIR : SPACE; buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255; continue; }
+      var w = Math.sqrt(1 - r2);
+      var y1 = v * cp + w * sp, z1 = -v * sp + w * cp;            /* tip the ball toward you */
+      var x2 = u * cy + z1 * sy, z2 = -u * sy + z1 * cy;          /* then turn it */
+      var lon = Math.atan2(z2, x2), lat = Math.asin(y1 < -1 ? -1 : y1 > 1 ? 1 : y1);
+      var tx = Math.floor((lon / TAU + 0.5) * W) % W, ty = Math.min(H - 1, Math.floor((0.5 - lat / PI) * H)), t = (ty * W + (tx < 0 ? tx + W : tx)) * 4;
+      var f = r2 > 0.86 ? 0.86 : 1;   /* one flat step of shade at the rim */
+      buf[o] = tex[t] * f; buf[o + 1] = tex[t + 1] * f; buf[o + 2] = tex[t + 2] * f; buf[o + 3] = 255;
+    }
+  }
+  /* where a place on the planet falls on the globe's picture, or null if it is on the far side */
+  function spot(P, i, S, yaw, pitch) {
+    var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), R = S * 0.47;
+    var x2 = P.px[i], y1 = P.py[i], z2 = P.pz[i];
+    var u = x2 * cy - z2 * sy, z1 = x2 * sy + z2 * cy, v = y1 * cp - z1 * sp, w = y1 * sp + z1 * cp;
+    return w > 0.05 ? [S / 2 - u * R, S / 2 - v * R] : null;
+  }
+  /* the place on the planet under a point of the globe's picture, or -1 */
+  function under(P, sx, sy0, S, yaw, pitch) {
+    var R = S * 0.47, u = -(sx - S / 2) / R, v = -(sy0 - S / 2) / R, r2 = u * u + v * v; if (r2 > 1) return -1;
+    var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch), w = Math.sqrt(1 - r2);
+    var y1 = v * cp + w * sp, z1 = -v * sp + w * cp, x2 = u * cy + z1 * sy, z2 = -u * sy + z1 * cy;
+    var lon = Math.atan2(z2, x2), lat = Math.asin(clamp(y1, -1, 1));
+    return Math.min(P.H - 1, Math.floor((0.5 - lat / PI) * P.H)) * P.W + (((Math.floor((lon / TAU + 0.5) * P.W) % P.W) + P.W) % P.W);
+  }
+  /* ---------- a strip of the planet seen side-on, as a fight would see it: the ground along one line, with its skyline ---------- */
+  var SKY = [rgb('#8fb9da'), rgb('#aacde6'), rgb('#c6deee')], FARL = rgb('#9fb4c4');
+  function strip(P, i0, buf, W2, H2) {
+    var W = P.W, row = (i0 / W) | 0, x0 = i0 - row * W, span = 44, x, y, ground = H2 - 46, lift = 120 * RULES.peak[P.steps.rugged] / 1.5 + 40;
+    var variety = P.steps.variety, north = row > 2 ? row - 3 : row;
+    for (x = 0; x < W2; x++) {
+      var cxf = x0 - span / 2 + span * x / W2, cx = ((Math.floor(cxf) % W) + W) % W, cx1 = (cx + 1) % W, fr = cxf - Math.floor(cxf), i = row * W + cx, j = row * W + cx1;
+      var e = Math.max(0, P.elev[i]) * (1 - fr) + Math.max(0, P.elev[j]) * fr, kd = P.kind[i];
+      var top = Math.round(ground - e * lift);
+      var ef = Math.max(0, P.elev[north * W + cx]) * (1 - fr) + Math.max(0, P.elev[north * W + cx1]) * fr, farTop = Math.round(ground - 14 - ef * lift * 0.8);
+      /* buildings: a block every few pixels, as tall as the place is big */
+      var bh = 0, ub = P.urban[i];
+      if (ub && kd !== KIND.lake) {
+        var block = Math.floor(x / (ub === 3 ? 7 : 9)), place = null, q;
+        for (q = 0; q < P.places.length; q++) if (P.px[P.places[q].i] * P.px[i] + P.py[P.places[q].i] * P.py[i] + P.pz[P.places[q].i] * P.pz[i] > Math.cos(P.places[q].reach * 1.05)) { place = P.places[q]; break; }
+        var look = variety === 0 ? 7 : variety === 1 ? (place ? place.look % 8 : 1) : (place ? place.look : 1);
+        var hsh = hash3(variety === 0 ? block % 5 : block, look, 5), tall = ub === 3 ? 26 + (hsh % 44) : ub === 2 ? 12 + (hsh % 26) : 5 + (hsh % 8);
+        if (place && place.ruined) tall = Math.round(tall * (0.25 + 0.3 * ((hsh >>> 8) % 100) / 100));
+        if ((x % (ub === 3 ? 7 : 9)) !== 0) bh = Math.min(tall, top - 10);
+      }
+      var great = 0; for (q = 0; q < P.marks.length; q++) if (P.marks[q].type === 'great' && P.marks[q].i === i && fr > 0.4 && fr < 0.6) great = 1;
+      for (y = 0; y < H2; y++) {
+        var c, o = (y * W2 + x) * 4;
+        if (great && y < top && y > 6) c = [200, 60, 50];
+        else if (y < top - bh) c = y >= farTop ? FARL : (y < H2 * 0.3 ? SKY[0] : y < H2 * 0.55 ? SKY[1] : SKY[2]);
+        else if (y < top) c = ub === 3 ? MEGA : ub === 2 ? CITY : TOWN;
+        else if (kd === KIND.seaIce) c = y < top + 3 ? COL[KIND.seaIce] : DEEP;   /* sea ice: a thin slab on the water */
+        else if ((!P.land[i] && kd !== KIND.ice) || kd === KIND.lake) c = y < top + 3 ? RIVER : DEEP;
+        else if (y < top + 4) c = P.road[i] && !ub ? ROAD : (P.river[i] ? RIVER : COL[kd]);
+        else c = [COL[kd][0] * 0.62, COL[kd][1] * 0.62, COL[kd][2] * 0.62];
+        buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255;
+      }
+    }
+  }
+  /* what the planet is, in plain lines */
+  function facts(P) {
+    var f = P.facts, out = [], pc = function (v) { return Math.round(v * 100) + '%'; };
+    out.push('Land ' + pc(f.land) + ', sea ' + pc(1 - f.land) + '. ' + f.continents + (f.continents === 1 ? ' continent' : ' continents') + ' and ' + f.islands + (f.islands === 1 ? ' island.' : ' islands.'));
+    if (f.cliffs >= 0.02) out.push('Mountains meet the sea along ' + pc(f.cliffs) + ' of the coast, as cliffs.');
+    var iceSay = f.ice <= 0 ? '.' : [': an ice cap at each pole.', ': an ice cap in the north, sea ice in the south.', ': an ice cap in the south, sea ice in the north.', ': no ice cap, sea ice at both poles.'][P.steps.caps];
+    out.push('Mountains are ' + pc(f.mountains) + ' of the land. Ice covers ' + pc(f.ice) + ' of the planet' + iceSay);
+    var list = []; f.shares.forEach(function (s, i) { if (i !== KIND.sea && i !== KIND.seaIce && i !== KIND.ice && s / f.land > 0.03) list.push([s, KNAMES[i]]); });
+    list.sort(function (a, b) { return b[0] - a[0]; });
+    out.push('Most of the land: ' + list.slice(0, 5).map(function (l) { return l[1] + ' ' + pc(l[0] / f.land); }).join(', ') + '.');
+    out.push(f.megacities + (f.megacities === 1 ? ' megacity, ' : ' megacities, ') + f.cities + (f.cities === 1 ? ' city, ' : ' cities, ') + f.towns + (f.towns === 1 ? ' town, ' : ' towns, ') + f.roads + (f.roads === 1 ? ' road, ' : ' roads, ') + f.lakes + (f.lakes === 1 ? ' lake.' : ' lakes.'));
+    out.push('Flying flat out, one lap takes about ' + P.size.lap + ' seconds.');
+    return out.concat(P.notes);
+  }
+
+  return { SETTINGS: SETTINGS, GROUPS: GROUPS, SIZES: SIZES, RULES: RULES, KIND: KIND, KNAMES: KNAMES, hash3: hash3, h01: h01, resolve: resolve, code: code, parse: parse, make: make, paint: paint, grow: grow, globe: globe, spot: spot, under: under, strip: strip, facts: facts, COL: COL };
+})();
+</script>
+
+<script id="ground">
+// The ground's sums. No drawing to the page, no clock: a place is made from a seed, and every blow is a record.
+// The ground is a strip seen from the side: one height for each column. Under it lie beds of rock that belong to the place,
+// so a crater's wall shows the beds that are there, and two craters side by side show the same beds.
+// Orb's rules, kept here: a blow never lifts ground (loose pieces lie on it, and are pieces); an old crater is the new base level.
+var PG = (function () {
+  'use strict';
+  var RULES = {
+    cols: 1500, cell: 6,                 // a strip 9,000 units long; a fighter is 75 tall
+    bh: 75,
+    // Game Design's sizes for a full hit straight down on bare rock, tiers 1 to 4, in fighter heights: radius and depth (21 December, first values).
+    // A stomp only opens cracks; it never makes a hole. Its reach is its radius here times the joints' reach.
+    blows: [ { id: 'stomp', name: 'Stomp', R: 0.67, D: 0 }, { id: 't1', name: 'Tier 1', R: 4.8, D: 0.9 }, { id: 't2', name: 'Tier 2', R: 6.8, D: 1.3 }, { id: 't3', name: 'Tier 3', R: 9.4, D: 1.8 }, { id: 't4', name: 'Tier 4', R: 13.2, D: 2.6 } ],
+    // the same rock removed two ways: as sized, or narrower and deeper (Game Design asked to see both)
+    shapes: [ { id: 'wide', name: 'Wide and shallow', R: 1, D: 1 }, { id: 'deep', name: 'Narrower and deeper', R: 0.78, D: 1.63 } ],
+    kinds: {
+      rock: { name: 'bare rock', steep: 1.4,      // the bowl's steepness is the ground toy's for rock; there is no raised rim
+              strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], bedLine: '#3b3632', soil: '#8a8672', soilDeep: 3,
+              bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }],      // beds are uneven, about 0.8 of a fighter thick on average (Game Design), so a tier 1 crater shows two and a tier 4 about four
+              mark: { down: [0.8, 1.3], tones: ['#c98a5a', '#a8683c', '#7d4a2a'] },      // one rust-coloured bed, 0.8 to 1.3 fighters down at the middle of the strip, to follow from wall to wall
+              hardShare: 0.5, hills: [90, 30, 9], slabs: 1, size: { R: 1, D: 1 } },
+      // sand: loose sand over the same kind of bedded rock. A crater in it is wider and shallower than in rock by the ground toy's own shares (sand against rock), it has no slabs,
+      // and sand cannot stand steeper than its angle of repose: where a cut leaves it steeper, it slumps. Deep enough, a blow reaches the rock underneath.
+      sand: { name: 'sand', steep: 0.6, cover: [280, 640], repose: 0.6, size: { R: 1.44, D: 0.875 },
+              coverTones: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']], coverBand: 46,
+              strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], bedLine: '#3b3632', soil: '#dcc38f', soilDeep: 0,
+              bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }], hardShare: 0.5, hills: [70, 20, 3], slabs: 0 }
+    },
+    slab: { grid: [170, 66], reach: 2.6, share: 0.62, thick: 0.36, clear: 0.92 },   // loose slabs thrown out of a crater (Research's numbers, thinner)
+    joint: { spacing: 1.7, min: 34, jitter: 0.6, reach: 2.1 },                    // hard beds are cut into blocks 1.7 times as long as the bed is thick; a blow opens joints out to 2.1 radii (Research's numbers)
+    scorchFrom: 3,      // tiers 3 and 4 scorch the middle of their craters
+    fold: { dip: 0.05, amp: [26, 8], len: [3100, 900] }                          // how the beds tilt and bend along the strip
+  };
+
+  function hash3(a, b, c) { var h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; }
+  function h01(a, b, c) { return hash3(a, b, c) / 4294967296; }
+  function smooth(t) { return t * t * (3 - 2 * t); }
+  function noise1(x, seed) { var i = Math.floor(x), f = x - i; return h01(seed, i, 17) * (1 - smooth(f)) + h01(seed, i + 1, 17) * smooth(f); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+  // A place: what the planet says about one spot (def), turned into ground. def: { seed, kind, slope, rugged }
+  function place(def) {
+    var K = RULES.kinds[def.kind] || RULES.kinds.rock, n = RULES.cols, W = n * RULES.cell, seed = def.seed | 0, i, x;
+    var P = { def: def, kind: RULES.kinds[def.kind] ? def.kind : 'rock', K: K, seed: seed, W: W, h0: new Float64Array(n), cov: new Float64Array(n), top0: [], beds: [] };
+    var rug = def.rugged === undefined ? 1 : def.rugged, slope = def.slope || 0, lo = 1e9, hi = -1e9;
+    for (i = 0; i < n; i++) {
+      x = (i + 0.5) * RULES.cell;
+      P.h0[i] = slope * (x - W / 2) + rug * (K.hills[0] * (noise1(x / 2600, seed + 1) - 0.5) * 2 + K.hills[1] * (noise1(x / 800, seed + 2) - 0.5) * 2 + K.hills[2] * (noise1(x / 210, seed + 3) - 0.5) * 2);
+      if (K.cover) P.cov[i] = K.cover[0] + (K.cover[1] - K.cover[0]) * noise1(x / 1900, seed + 21);      // how deep the loose cover lies over the rock here
+      if (P.h0[i] < lo) lo = P.h0[i]; if (P.h0[i] > hi) hi = P.h0[i];
+    }
+    P.lo = lo; P.hi = hi;
+    // the fold: every bed tilts and bends the same way, so beds never cross
+    var F = RULES.fold; P.f = { dip: (h01(seed, 5, 1) - 0.5) * 2 * F.dip, a1: F.amp[0] * (0.5 + h01(seed, 5, 2)), a2: F.amp[1] * (0.5 + h01(seed, 5, 3)), p1: h01(seed, 5, 4) * 6.2832, p2: h01(seed, 5, 5) * 6.2832 };
+    var reach = F.dip * W / 2 + F.amp[0] * 1.5 + F.amp[1] * 1.5, z = hi + reach + 30, k = 0, hardRun = 0, tone = 0;
+    P.top0.push(1e9); P.beds.push({ thick: 1e9, hard: false, tone: 0 });      // bed 0 is everything above the first real bed top; it is never met below the surface
+    while (z > lo - reach - 1500 - (K.cover ? K.cover[1] : 0)) {
+      var hard = h01(seed, 9, k) < K.hardShare && hardRun < 2; hardRun = hard ? hardRun + 1 : 0;
+      tone = (tone + 1 + Math.floor(h01(seed, 10, k) * 2)) % 3;
+      var pick = h01(seed, 12, k), mix = K.bedMix[0], acc = 0, mi; for (mi = 0; mi < K.bedMix.length; mi++) { acc += K.bedMix[mi].share; if (pick < acc) { mix = K.bedMix[mi]; break; } }
+      var thick = mix.thick[0] + h01(seed, 11, k) * (mix.thick[1] - mix.thick[0]);
+      P.top0.push(z); P.beds.push({ thick: thick, hard: hard, tone: tone, mass: thick >= 50 }); z -= thick; k++;
+    }
+    P.top0.push(z);      // the bottom of the last bed
+    if (K.mark) { var xm = W / 2, km = bedAt(P, xm, surface0(P, xm) - (K.mark.down[0] + K.mark.down[1]) / 2 * RULES.bh); if (km > 0) P.beds[km].mark = true; }
+    return P;
+  }
+  function fold(P, x) { var f = P.f, F = RULES.fold; return f.dip * (x - P.W / 2) + f.a1 * Math.sin(x / F.len[0] + f.p1) + f.a2 * Math.sin(x / F.len[1] + f.p2); }
+  // which bed holds the point (x, z): beds are counted from the top
+  function bedAt(P, x, z) { var zz = z - fold(P, x), a = 1, b = P.top0.length - 2; if (zz >= P.top0[1]) return 0; while (a < b) { var m = (a + b + 1) >> 1; if (P.top0[m] > zz) a = m; else b = m - 1; } return a; }
+  function bedTop(P, k, x) { return P.top0[k] + fold(P, x); }
+
+  // ----- the joints of a hard bed: it is cut into blocks along the strip, wider for a thicker bed, each bed with its own offsets (Research's rule)
+  function blockOf(P, k, x) {
+    var J = RULES.joint, sp = Math.max(J.min, J.spacing * P.beds[k].thick), s = P.seed + 53 + k * 7, j = Math.floor(x / sp), e0, e1;
+    function edge(n) { return sp * (n + J.jitter * (h01(s, n, 3) - 0.5)); }
+    if (x < edge(j)) j--; else if (x >= edge(j + 1)) j++;
+    e0 = edge(j); e1 = edge(j + 1);
+    return { x0: e0, x1: e1, mid: (e0 + e1) / 2, id: hash3(s, j, 977) };
+  }
+
+  // ----- the ground. Nothing is kept but the list of blows. A blow is only a smooth depth; the ground decides what that does.
+  function fresh(P, shape) { return { P: P, shape: shape || 0, log: [], sorted: [], h: Float64Array.from(P.h0), stale: false, pieces: [], piece: 0 }; }
+  function bowl(P, b, x) { var u = Math.abs(x - b.x) / b.R; return u >= 1 || !b.D ? 0 : b.D * (1 - Math.pow(u, 2 * P.K.steep)); }
+  // the whole cut at x: every blow's depth added together, in an order that does not depend on when each blow came
+  function cutAt(S, x) { var c = 0, i, L = S.sorted; for (i = 0; i < L.length; i++) c += bowl(S.P, L[i], x); return c; }
+  function surface0(P, x) { var c = RULES.cell, n = P.h0.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return P.h0[0]; if (i >= n - 1) return P.h0[n - 1]; return P.h0[i] * (1 - f) + P.h0[i + 1] * f; }
+  function coverAt(P, x) { var c = RULES.cell, n = P.cov.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return P.cov[0]; if (i >= n - 1) return P.cov[n - 1]; return P.cov[i] * (1 - f) + P.cov[i + 1] * f; }
+  // the ground at x, from the place and the whole cut. Soft beds wear back to the cut. A hard bed's block holds, flat along its top,
+  // until the cut at the block's own middle is past the middle of the bed; then the block goes and the bed below is tried.
+  function groundAt(S, x) {
+    var P = S.P, H = surface0(P, x), c = cutAt(S, x); if (c <= 0) return H;
+    var cov = coverAt(P, x); if (c <= cov) return H - c;      // still in the loose cover: a smooth cut (it slumps afterwards, in settle)
+    var G = H - c, o = fold(P, x), k, last = P.top0.length - 2, top, bot, blk, g; H -= cov; k = bedAt(P, x, H);      // from here H is the top of the rock
+    for (; k <= last; k++) {
+      top = P.top0[k] + o; bot = P.top0[k + 1] + o;
+      if (k > 0 && P.beds[k].hard) {
+        blk = blockOf(P, k, x); g = surface0(P, blk.mid) - Math.max(cutAt(S, blk.mid), coverAt(P, blk.mid)) - fold(P, blk.mid);      // the rock's own top at the block's middle, or the cut if that is lower
+        if (g < (P.top0[k] + P.top0[k + 1]) / 2) continue;      // past its middle: the block has gone
+        return Math.min(H, top);
+      }
+      if (G < bot) continue;                                      // a soft bed worn right through
+      return Math.min(H, top, G);
+    }
+    return G;
+  }
+  function settle(S) {
+    if (!S.stale) return; var P = S.P, i, c = RULES.cell, n = S.h.length, rep = P.K.repose;
+    for (i = 0; i < n; i++) S.h[i] = groundAt(S, (i + 0.5) * c);
+    if (rep) {      // loose cover cannot stand steeper than its angle of repose next to a cut: it slumps down to the slope that a cut can hold. Only ever downward, and never below the rock.
+      var e = new Float64Array(n), step = rep * c;
+      for (i = 0; i < n; i++) e[i] = S.h[i] < P.h0[i] - 1e-9 ? S.h[i] : Infinity;
+      for (i = 1; i < n; i++) if (e[i - 1] + step < e[i]) e[i] = e[i - 1] + step;
+      for (i = n - 2; i >= 0; i--) if (e[i + 1] + step < e[i]) e[i] = e[i + 1] + step;
+      for (i = 0; i < n; i++) { var rockTop = P.h0[i] - P.cov[i]; if (e[i] < S.h[i] && S.h[i] > rockTop) S.h[i] = Math.max(e[i], rockTop); }
+    }
+    S.stale = false;
+  }
+  function surface(S, x) { settle(S); var c = RULES.cell, n = S.h.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return S.h[0]; if (i >= n - 1) return S.h[n - 1]; return S.h[i] * (1 - f) + S.h[i + 1] * f; }
+  function radius(P, bi, shape) { return RULES.blows[bi].R * RULES.bh * (RULES.blows[bi].D ? RULES.shapes[shape || 0].R * P.K.size.R : 1); }
+  function depth(P, bi, shape) { return RULES.blows[bi].D * RULES.bh * RULES.shapes[shape || 0].D * P.K.size.D; }
+
+  // One blow of kind bi (an index into RULES.blows) at x. It only ever takes ground away, and an old crater is the base for a new one, because the cuts add up.
+  function hit(S, x, bi) {
+    var P = S.P, R = radius(P, bi, S.shape), D = depth(P, bi, S.shape), b = { x: x, b: bi, R: R, D: D }, i, j, g;
+    for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].x > x || (S.sorted[i].x === x && S.sorted[i].b > bi)) break;
+    settle(S); var before = 0, after = 0, c = RULES.cell, i0 = Math.max(0, Math.floor((x - R) / c)), i1 = Math.min(S.h.length - 1, Math.ceil((x + R) / c)), ii;
+    for (ii = i0; ii <= i1; ii++) before += S.h[ii];
+    S.sorted.splice(i, 0, b); S.log.push({ x: x, b: bi }); S.stale = true; settle(S);
+    for (ii = i0; ii <= i1; ii++) after += S.h[ii];
+    var took = D ? clamp((before - after) * c / (1.2 * R * D), 0, 1) : 0;      // how much of a full bowl really went: a blow that a hard bed shrugged off throws nothing
+    // loose pieces inside the new bowl are broken up; new slabs are thrown out and lie on the ground around it (Research's rule: fewer and smaller further out,
+    // and near the lip they come from the deep beds, further out from the top one)
+    var SL = RULES.slab, keep = []; for (j = 0; j < S.pieces.length; j++) if (Math.abs(S.pieces[j].x - x) >= R * SL.clear) keep.push(S.pieces[j]); S.pieces = keep;
+    if (P.K.slabs && took > 0) {
+      var sb = hash3(P.seed, Math.round(x * 8), bi * 1000 + S.shape) | 0;
+      for (g = 0; g < 2; g++) {
+        var Sg = SL.grid[g] * clamp(R / 480, 0.5, 1.6);
+        for (i = Math.floor((x - SL.reach * R) / Sg); i <= Math.floor((x + SL.reach * R) / Sg); i++) {
+          var cu = (i + 0.3 + 0.4 * h01(sb + g, i, 1)) * Sg, q = Math.abs(cu - x) / R; if (q > SL.reach || q < 0.5 || cu < 0 || cu >= P.W) continue;
+          var share = (q < 1 ? 0.35 * smooth((q - 0.5) / 0.4) : SL.share * Math.pow(q, -3)) * Math.min(1, took * 1.6); if (h01(sb + g, i, 3) > share) continue;
+          var L = Sg * 0.28 * (0.6 + 0.4 * h01(sb + g, i, 5)) * clamp(1.4 / q, 0.5, 1), deep = surface0(P, cu) - D * clamp(1.5 - q, 0.05, 0.6);
+          S.pieces.push({ id: S.piece++, x: cu, w: 2 * L, th: Math.max(5, L * SL.thick), tilt: (h01(sb + g, i, 7) - 0.2) * 0.7, bed: Math.max(1, bedAt(P, x + (cu - x) / q, deep)) });
+        }
+      }
+    }
+    return S;
+  }
+  // The ground of a place after a list of blows, made from nothing but the place and the list
+  function build(P, log, shape) { var S = fresh(P, shape), i; for (i = 0; i < log.length; i++) hit(S, log[i].x, log[i].b); settle(S); return S; }
+  // Joints that a blow has opened, between xa and xb: the edges of hard blocks still standing near a crater. Each is a line from the bed's top down through the bed.
+  function joints(S, xa, xb) {
+    settle(S); var P = S.P, J = RULES.joint, out = [], seen = {}, x, i, st = RULES.cell;
+    for (x = Math.max(0, xa); x <= Math.min(P.W - 1, xb); x += st) {
+      var h = surface(S, x), k = bedAt(P, x, h - 0.5); if (k < 1 || !P.beds[k].hard || h > surface0(P, x) - coverAt(P, x) + 0.5) continue;      // only where rock is at the surface
+      var blk = blockOf(P, k, x), key = k + ':' + blk.id; if (seen[key]) continue; seen[key] = 1;
+      var q = 1e9; for (i = 0; i < S.sorted.length; i++) q = Math.min(q, Math.abs(blk.mid - S.sorted[i].x) / S.sorted[i].R);
+      if (q > J.reach) continue; var f = 1 - Math.max(0, q - 0.9) / (J.reach - 0.9); if (h01(P.seed + 71, blk.id, 5) > f * f * 1.15) continue;
+      [blk.x0, blk.x1].forEach(function (ex) { if (ex > 0 && ex < P.W) out.push({ x: ex, z0: Math.min(surface(S, ex), bedTop(P, k, ex)), z1: bedTop(P, k + 1, ex) }); });
+    }
+    return out;
+  }
+  function scorched(S, x) { var i; for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].b >= RULES.scorchFrom && Math.abs(S.sorted[i].x - x) < S.sorted[i].R * 0.45) return true; return false; }
+  function hash(S) {
+    settle(S); var h = 2166136261, i; function add(v) { h = Math.imul(h ^ (v | 0), 16777619) >>> 0; }
+    for (i = 0; i < S.h.length; i++) add(Math.round(S.h[i] * 64));
+    return h;
+  }
+
+  // The picture of the strip from the side, written into an RGBA buffer. cx: the world x at the middle; zc: the height at the middle; ppu: pixels for one unit.
+  // It reads the ground and nothing else: the same ground gives the same picture at any nearness.
+  function rgb(hex) { return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; }
+  var SKY = [rgb('#8fb9da'), rgb('#aacde6'), rgb('#c6deee')], EDGE = rgb('#15171a'), OUTLINE = rgb('#1e1b19'), SCORCH = rgb('#2b2622'), tones = {};
+  function tonesOf(K) { var id = K.name; if (!tones[id]) tones[id] = { s: K.strata.map(function (b) { return b.map(rgb); }), line: rgb(K.bedLine), soil: rgb(K.soil), mark: K.mark ? K.mark.tones.map(rgb) : null, cover: K.coverTones ? K.coverTones.map(function (b) { return b.map(rgb); }) : null }; return tones[id]; }
+  function paint(S, cx, zc, ppu, buf, W, H) {
+    var P = S.P, K = P.K, T = tonesOf(K), px, py, o, c; settle(S);
+    for (px = 0; px < W; px++) {
+      var x = cx + (px + 0.5 - W / 2) / ppu, out = x < 0 || x >= P.W;
+      var h = out ? 0 : surface(S, x), h0 = out ? 0 : surface0(P, x), f = out ? 0 : fold(P, x), cut = h < h0 - 0.5, sc = !out && scorched(S, x), k = 0, rockTop = out ? 0 : h0 - coverAt(P, x);
+      if (!out) k = bedAt(P, x, h);
+      for (py = 0; py < H; py++) {
+        var z = zc - (py + 0.5 - H / 2) / ppu; o = (py * W + px) * 4;
+        if (out) c = z > 0 ? SKY[py < H * 0.22 ? 0 : py < H * 0.4 ? 1 : 2] : EDGE;
+        else if (z > h) c = SKY[py < H * 0.22 ? 0 : py < H * 0.4 ? 1 : 2];
+        else {
+          var zz = z - f, under = (h - z) * ppu; while (k < P.top0.length - 2 && P.top0[k + 1] > zz) k++;
+          var bed = P.beds[k];
+          if (under < 1.6) c = OUTLINE;
+          else if (sc && under < 7) c = SCORCH;
+          else if (T.cover && z > rockTop) c = T.cover[Math.floor((h0 - z) / K.coverBand) % 3][cut && under < 5 ? 2 : 1];      // loose cover: flat bands that follow the old surface; a fresh cut shows damp and darker
+          else if (!cut && h - z < K.soilDeep) c = T.soil;
+          else if (k > 0 && (bed.hard || bed.mass) && (P.top0[k] - zz) * ppu < 1.3) c = T.line;
+          else c = (bed.mark && T.mark ? T.mark : T.s[bed.tone])[cut && under < 5 ? 0 : bed.hard ? 2 : 1];
+        }
+        buf[o] = c[0]; buf[o + 1] = c[1]; buf[o + 2] = c[2]; buf[o + 3] = 255;
+      }
+    }
+  }
+
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, coverAt: coverAt, fresh: fresh, cutAt: cutAt, groundAt: groundAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, build: build, joints: joints, hash: hash, paint: paint };
+})();
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height, GS = 600;
+  var gimg = ctx.createImageData(GS, GS), simg = ctx.createImageData(W, H);
+  var PICKS = ['temp', 'ice', 'mshare', 'rain'];
+  var ZOOMS = [0.12, 0.28, 0.5, 1, 2];
+  var U = { seed: 7, picks: {}, P: null, big: null, yaw: 0.5, pitch: 0.35, at: -1, mode: 'globe', spots: {}, blow: 2, shape: 0, zoom: 1, cx: 0, zc: 0, mx: W / 2, light: false, dirty: 1, redraw: 1 };
+  var S = null, here = null, said = '', drag = null;
+  function say(s) { if (s !== said) { said = s; document.getElementById('say').textContent = s; } }
+
+  // ----- what the planet says about a spot, as the ground toy needs it
+  var BUILT = { rock: 1, sand: 1 };
+  function groundOf(P, i) {
+    var k = P.kind[i], KI = PT.KIND, land = P.land[i] === 1, kind = null, why = '';
+    if (k === KI.sea || k === KI.lake) return { ok: false, why: 'That is open water. Pick land.' };
+    if (k === KI.mountains || k === KI.snow || k === KI.highland) kind = 'rock';
+    else if (k === KI.desert || k === KI.beach) kind = 'sand';
+    else if (k === KI.ice || k === KI.seaIce) kind = 'ice';
+    else if (k === KI.wetland || P.river[i]) kind = 'wet';
+    else kind = 'soil';
+    void land;
+    if (!BUILT[kind]) { why = 'This toy has only bare rock and sand so far, so this spot is shown as bare rock.'; }
+    var y = Math.floor(i / P.W), x = i - y * P.W, e = P.elev, xe = y * P.W + (x + 1) % P.W, xw = y * P.W + (x + P.W - 1) % P.W;
+    var lat = (0.5 - (y + 0.5) / P.H) * 180, lon = ((x + 0.5) / P.W - 0.5) * 360;
+    return { ok: true, why: why, asked: kind, def: { seed: PG.hash3(P.seed, i, 4099) | 0, kind: BUILT[kind] ? kind : 'rock', slope: Math.max(-0.1, Math.min(0.1, (e[xe] - e[xw]) * 1.2)), rugged: k === KI.mountains || k === KI.snow ? 1.6 : k === KI.highland ? 1 : 0.5 },
+             name: PT.KNAMES[k] + ', ' + Math.abs(lat).toFixed(0) + (lat >= 0 ? ' north' : ' south') + ', ' + Math.abs(lon).toFixed(0) + (lon >= 0 ? ' east' : ' west') };
+  }
+  function spotKey() { return U.seed + ':' + PT.code(U.seed, U.picks) + ':' + U.at; }
+
+  // ----- drawing the globe, with a mark on every spot that has been hit
+  function drawGlobe() {
+    var P = U.P, ox = Math.round((W - GS) / 2), oy = Math.round((H - GS) / 2), key, sp, p;
+    ctx.fillStyle = '#0f1114'; ctx.fillRect(0, 0, W, H);
+    PT.globe(P, U.big.data, gimg.data, GS, U.yaw, U.pitch, U.big.W, U.big.H);
+    ctx.putImageData(gimg, ox, oy);
+    var pre = U.seed + ':' + PT.code(U.seed, U.picks) + ':';
+    for (key in U.spots) {
+      if (key.indexOf(pre) !== 0 || !U.spots[key].log.length) continue;
+      sp = U.spots[key]; p = PT.spot(P, sp.cell, GS, U.yaw, U.pitch); if (!p) continue;
+      var tot = 0; sp.log.forEach(function (r) { tot += PG.RULES.blows[r.b].R * PG.RULES.blows[r.b].D; });
+      var rr = Math.min(16, 3 + Math.sqrt(tot) * 1.3);
+      ctx.fillStyle = '#3d3229'; ctx.beginPath(); ctx.arc(ox + p[0], oy + p[1], rr, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = '#e6d9a6'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ox + p[0], oy + p[1], rr + 1, 0, 6.2832); ctx.stroke();
+    }
+    if (U.at >= 0) { p = PT.spot(P, U.at, GS, U.yaw, U.pitch); if (p) { ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(ox + p[0], oy + p[1], 11, 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ox + p[0], oy + p[1] - 18); ctx.lineTo(ox + p[0], oy + p[1] - 7); ctx.stroke(); } }
+    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.fillStyle = '#aeb4bd'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('Seed ' + U.seed + '. Dark marks are places you have hit.', 14, 22);
+  }
+
+  // ----- drawing the ground from the side
+  function wx(x) { return (x - U.cx) * ZOOMS[U.zoom] + W / 2; }
+  function wy(z) { return H / 2 - (z - U.zc) * ZOOMS[U.zoom]; }
+  function drawGround() {
+    var ppu = ZOOMS[U.zoom], P = S.P, T = P.K.strata, i, q;
+    PG.paint(S, U.cx, U.zc, ppu, simg.data, W, H);
+    ctx.putImageData(simg, 0, 0);
+    if (!U.light) {      // joints a blow has opened: lines down through a hard bed at the edges of its blocks
+      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(3, ppu * 2.2)); ctx.beginPath();
+      PG.joints(S, U.cx - W / 2 / ppu, U.cx + W / 2 / ppu).forEach(function (j) { ctx.moveTo(wx(j.x), wy(j.z0)); ctx.lineTo(wx(j.x), wy(j.z1)); });
+      ctx.stroke();
+    }
+    S.pieces.forEach(function (p) {      // loose slabs lie on the ground as it stands; they are pieces, not ground
+      if (U.light && p.id % 2) return;
+      var gx = wx(p.x), gy = wy(PG.surface(S, p.x)), w = p.w * ppu, th = Math.max(2, p.th * ppu), sl = Math.atan2(PG.surface(S, p.x + 6) - PG.surface(S, p.x - 6), 12);
+      if (gx < -w || gx > W + w) return;
+      ctx.save(); ctx.translate(gx, gy); ctx.rotate(-(sl + p.tilt * 0.35));
+      var pt = P.beds[p.bed].mark ? P.K.mark.tones : T[P.beds[p.bed].tone];
+      ctx.fillStyle = pt[0]; ctx.fillRect(-w / 2, -th, w, th);
+      ctx.fillStyle = pt[2]; ctx.fillRect(-w / 2, -th * 0.38, w, th * 0.38);
+      ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(-w / 2, -th, w, th);
+      ctx.restore();
+    });
+    // a fighter for size, and where the next blow would land
+    var fx = U.cx + (U.mx - W / 2) / ppu; if (fx > 20 && fx < P.W - 20) {
+      var fy = wy(PG.surface(S, fx)), fh = PG.RULES.bh * ppu, R = PG.radius(P, U.blow, U.shape) * ppu;
+      ctx.fillStyle = '#2d8f96'; ctx.fillRect(U.mx - fh * 0.11, fy - fh * 0.78, fh * 0.22, fh * 0.78); ctx.beginPath(); ctx.arc(U.mx, fy - fh * 0.88, fh * 0.12, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(U.mx - R, fy - fh * 1.25); ctx.lineTo(U.mx - R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25 - 8); ctx.lineTo(U.mx + R, fy - fh * 1.25); ctx.stroke();
+    }
+    ctx.font = '15px system-ui, "Segoe UI", sans-serif'; ctx.fillStyle = '#15171a'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(here ? here.name + ': ' + P.K.name : '', 14, 22);
+    ctx.fillText(S.log.length + (S.log.length === 1 ? ' blow' : ' blows') + ' here. The yellow bracket is how wide the next crater would be.', 14, 44);
+  }
+  function draw() { if (U.mode === 'globe') drawGlobe(); else drawGround(); }
+
+  // ----- the page
+  function showWhere() {
+    var el = document.getElementById('where'), g = U.at >= 0 ? groundOf(U.P, U.at) : null;
+    el.textContent = U.mode === 'ground' ? 'On the ground: ' + here.name + '. ' + (here.why || '') : g ? (g.ok ? 'Picked: ' + g.name + '. ' + (g.why || '') : g.why) : 'No spot picked yet.';
+    document.getElementById('bDrop').disabled = !(U.mode === 'globe' && g && g.ok);
+    document.getElementById('bUp').disabled = U.mode !== 'ground';
+    document.getElementById('bMend').disabled = U.mode !== 'ground';
+  }
+  function drop() {
+    var g = groundOf(U.P, U.at); if (!g.ok) return;
+    var key = spotKey(); if (!U.spots[key]) U.spots[key] = { cell: U.at, def: g.def, log: [] };
+    here = g; S = PG.build(PG.place(g.def), U.spots[key].log, U.shape);      // the ground is made again from the place and the list of blows: nothing else is kept
+    U.mode = 'ground'; U.cx = S.P.W / 2; U.zc = PG.surface(S, U.cx) - 40; U.redraw = 1; showWhere();
+    say('You are on the ground. Point and click to hit it. Every blow is kept for this spot.');
+  }
+  function up() { U.mode = 'globe'; U.redraw = 1; showWhere(); say('Back above the planet. The dark marks are the spots you have hit: drop to one again and the damage is as you left it.'); }
+  function strike(px) {
+    var x = U.cx + (px - W / 2) / ZOOMS[U.zoom]; if (x < 30 || x > S.P.W - 30) return;
+    var b = PG.RULES.blows[U.blow], h0 = PG.hash(S); PG.hit(S, x, U.blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b }; }); U.redraw = 1;
+    say(!b.D ? 'A stomp: it opens cracks in hard rock near it, and never makes a hole.' + (S.P.K.cover ? ' On sand it leaves nothing.' : '') : b.name + ', full power, straight down: sized to be ' + (2 * PG.radius(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' fighters wide and ' + (PG.depth(S.P, U.blow, U.shape) / PG.RULES.bh).toFixed(1) + ' deep in ' + S.P.K.name + '.' + (PG.hash(S) === h0 ? ' The rock here held: nothing broke off.' : ''));
+  }
+  function buttons(id, list, pick, cur) {
+    var box = document.getElementById(id); box.textContent = '';
+    list.forEach(function (name, i) { var b = document.createElement('button'); b.textContent = name; b.setAttribute('aria-pressed', i === cur() ? 'true' : 'false');
+      b.addEventListener('click', function () { pick(i); Array.prototype.forEach.call(box.children, function (ch, j) { ch.setAttribute('aria-pressed', j === cur() ? 'true' : 'false'); }); }); box.appendChild(b); });
+  }
+  function setBlow(i) { U.blow = i; U.redraw = 1; buttons('blows', PG.RULES.blows.map(function (b, n) { return (n + 1) + ' ' + b.name; }), setBlow, function () { return U.blow; }); }
+  setBlow(2);
+  (function () {      // a few of the planet toy's own settings, each with "rolled from the seed" first
+    var box = document.getElementById('picks');
+    PT.SETTINGS.filter(function (s) { return PICKS.indexOf(s.id) >= 0; }).forEach(function (s) {
+      var l = document.createElement('label'), sel = document.createElement('select'), o = document.createElement('option'); l.className = 'sl'; l.textContent = s.name + ' ';
+      o.value = '-1'; o.textContent = 'From the seed'; sel.appendChild(o);
+      s.steps.forEach(function (st, i) { var op = document.createElement('option'); op.value = String(i); op.textContent = st; sel.appendChild(op); });
+      sel.addEventListener('change', function () { var v = Number(sel.value); if (v < 0) delete U.picks[s.id]; else U.picks[s.id] = v; U.dirty = 1; });
+      l.appendChild(sel); box.appendChild(l);
+    });
+  })();
+  document.getElementById('iSeed').addEventListener('change', function (e) { var v = Math.max(1, Math.min(999999, Math.floor(Number(e.target.value) || 1))); e.target.value = v; U.seed = v; U.dirty = 1; });
+  document.getElementById('bRoll').addEventListener('click', function () { U.seed = PT.hash3(U.seed, 1, 99) % 1000000 || 1; document.getElementById('iSeed').value = U.seed; U.dirty = 1; });
+  document.getElementById('bDrop').addEventListener('click', drop);
+  document.getElementById('bUp').addEventListener('click', up);
+  document.getElementById('bMend').addEventListener('click', function () { if (U.mode !== 'ground') return; U.spots[spotKey()].log = []; S = PG.build(S.P, [], U.shape); U.redraw = 1; say('Mended: this spot is as the planet made it.'); });
+  function setShape(i) { U.shape = i; if (S) { S = PG.build(S.P, U.spots[spotKey()].log, U.shape); U.redraw = 1; say(PG.RULES.shapes[i].name + ': every crater here was made again from its record, the same rock removed in this shape.'); }
+    buttons('shapes', PG.RULES.shapes.map(function (x) { return x.name; }), setShape, function () { return U.shape; }); }
+  setShape(0);
+  document.getElementById('kLight').addEventListener('change', function (e) { U.light = e.target.checked; U.redraw = 1; });
+
+  function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+  cv.addEventListener('pointerdown', function (e) { var p = pos(e); drag = { p: p, yaw: U.yaw, pitch: U.pitch, moved: false }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', function (e) {
+    var p = pos(e);
+    if (U.mode === 'ground') { U.mx = p[0]; U.redraw = 1; return; }
+    if (!drag) return; if (!drag.moved && Math.abs(p[0] - drag.p[0]) + Math.abs(p[1] - drag.p[1]) < 5) return;
+    drag.moved = true; U.yaw = drag.yaw + (p[0] - drag.p[0]) / (GS * 0.47); U.pitch = Math.max(-1.45, Math.min(1.45, drag.pitch + (p[1] - drag.p[1]) / (GS * 0.47))); U.redraw = 1;
+  });
+  cv.addEventListener('pointerup', function (e) {
+    var p = pos(e);
+    if (U.mode === 'ground') { strike(p[0]); drag = null; return; }
+    if (drag && !drag.moved) { var i = PT.under(U.P, p[0] - (W - GS) / 2, p[1] - (H - GS) / 2, GS, U.yaw, U.pitch); if (i >= 0) { U.at = i; U.redraw = 1; showWhere(); var g = groundOf(U.P, i); say(g.ok ? 'Picked ' + g.name + '. Press Drop to this spot.' : g.why); } }
+    drag = null;
+  });
+  window.addEventListener('keydown', function (e) {
+    var k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT'))) return;
+    if (U.mode !== 'ground') return;
+    if (k >= '1' && k <= '5') setBlow(Number(k) - 1);
+    else if (k === 'a') { U.cx = Math.max(0, U.cx - 120 / ZOOMS[U.zoom]); U.redraw = 1; }
+    else if (k === 'd') { U.cx = Math.min(S.P.W, U.cx + 120 / ZOOMS[U.zoom]); U.redraw = 1; }
+    else if (k === 'z') { U.zoom = Math.min(ZOOMS.length - 1, U.zoom + 1); U.redraw = 1; }
+    else if (k === 'x') { U.zoom = Math.max(0, U.zoom - 1); U.redraw = 1; }
+    if (U.redraw && (k === 'a' || k === 'd')) U.zc = PG.surface(S, U.cx) - 40;
+  });
+
+  var G = PG.RULES;
+  [ 'The planet is the planet toy\'s own: the same seed and settings give the same planet here and there.',
+    'A spot\'s ground is made from what the planet says there: its kind of ground, how the land tilts, how rough it is. Only bare rock and sand are built so far, so other ground is shown as bare rock and the page says so.',
+    'Sand is loose sand lying over bedded rock. A crater in it is wider and shallower than in rock, by the ground toy\'s shares. Sand next to a cut cannot stand steeper than about ' + Math.round(Math.atan(G.kinds.sand.repose) * 57.3) + ' degrees: where a cut would leave it steeper, it slumps, so blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, and that breaks as rock does.',
+    'Under the ground lie beds of rock, about 0.8 of a fighter thick on average, some thicker, some thin, that tilt and bend along the strip. One is rust-coloured so you can follow it. They belong to the place, not to a crater, so two craters side by side show the same beds.',
+    'The craters are Game Design\'s sizes for a full-power hit straight down on bare rock, tiers 1 to 4: ' + G.blows.slice(1).map(function (b) { return (2 * b.R).toFixed(1) + ' wide by ' + b.D.toFixed(1) + ' deep'; }).join(', ') + ', in fighter heights. A stomp opens cracks and never makes a hole.',
+    'Narrower and deeper removes the same rock: ' + Math.round(G.shapes[1].R * 100) + ' parts in a hundred as wide, ' + G.shapes[1].D.toFixed(2) + ' times as deep.',
+    'A blow only takes ground away. The cuts add up, so an old crater is the base for a new one. There is no raised rim: what lies at the lip is loose slabs.',
+    'A blow is only a smooth depth, and the cuts of all blows add up. The ground decides what that does (Research\'s rule). About half the beds are hard and half soft. A soft bed wears back to the cut.',
+    'A hard bed is cut into blocks by its own joints. A block holds, flat along the bed\'s top, until the cut at the block\'s middle is past the middle of the bed. Then the whole block goes. So walls stand in steps with square corners.',
+    'Because the ground comes from the whole cut and not from each blow in turn, the same blows in any order leave the same ground.',
+    'Slabs are thrown out and lie around the crater, fewer and smaller further away. Near the lip they come from the deep beds and further out from the top one. They are loose pieces, not raised ground. A later blow on top of them breaks them up.',
+    'A blow opens the joints of hard blocks still standing near it, out to about two radii. Those are the cracks, and they are where the rock will break next.',
+    'Nothing is kept for a spot but its list of blows. Dropping to it again makes the ground from that list, so the damage is as you left it.',
+    'The numbers for the beds, slabs and cracks are first guesses.'
+  ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
+
+  function frame() {
+    if (U.dirty) {
+      U.dirty = 0; U.P = PT.make(U.seed, U.picks); var tex = PT.paint(U.P), g1 = PT.grow(tex, U.P.W, U.P.H); U.big = PT.grow(g1.data, g1.W, g1.H);
+      U.at = -1; U.mode = 'globe'; S = null; here = null; U.redraw = 1; showWhere(); say('A new planet. Drag to turn it, click a spot, then drop to it.');
+    }
+    if (U.redraw) { U.redraw = 0; draw(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  // for the team's pictures and checks: do things without a hand. pick(kindName) finds a spot of that kind on the near side.
+  window.__pg = {
+    ready: function () { return !!U.P; },
+    find: function (name) { var P = U.P, i, want = PT.KIND[name]; for (i = 0; i < P.kind.length; i += 7) if (P.kind[i] === want && PT.spot(P, i, GS, U.yaw, U.pitch)) { U.at = i; return i; } return -1; },
+    drop: function () { drop(); draw(); },
+    hit: function (x, blow) { U.blow = blow; PG.hit(S, x, blow); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b }; }); },
+    shape: function (i) { setShape(i); },
+    view: function (cx, zoom) { U.cx = cx; U.zoom = zoom; U.zc = PG.surface(S, cx) - 40; U.mx = W / 2; draw(); },
+    up: function () { up(); draw(); },
+    state: function () { return { mode: U.mode, at: U.at, hash: S ? PG.hash(S) : 0, blows: S ? S.log.length : 0 }; }
+  };
+})();
+</script>
+</body>
+</html>
