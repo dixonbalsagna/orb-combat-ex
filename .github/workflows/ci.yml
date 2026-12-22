@@ -1251,7 +1251,7 @@ jobs:
   render-checks:
     name: Rendering checks (main's data)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; not measured on a runner yet
+    timeout-minutes: 45   # budget 30 min; measured 9.6 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1279,7 +1279,7 @@ jobs:
   render-checks-orb:
     name: Rendering checks in Orb's full state 1 (openings, flashes, panes)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; not measured on a runner yet
+    timeout-minutes: 45   # budget 30 min; measured 10.4 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1317,7 +1317,7 @@ jobs:
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; not measured on a runner yet
+    timeout-minutes: 45   # budget 30 min; measured 20.5 min
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
