@@ -6,6 +6,7 @@ Owner: Performance and Platform (`docs/directors/performance-platform.md`).
 | :-- | :-- |
 | [budgets.md](budgets.md) | The desktop budget table (ADR 0016): frame, tick, view update, drawing, memory, size and loading, each row marked READ, PART or GUESS; the build gate |
 | [crash-through-2026-12-21.md](crash-through-2026-12-21.md) | Crash-through (walls and the meet) read from the code before it is on in Orb's copy: where the worst frame will come from, a wrong-effects finding, and the bench that will catch it |
+| [speed-rows-1-2.md](speed-rows-1-2.md) | For Rendering and Camera: the scene, the two commands, the numbers and how to compare before and after on the two cheapest over-limit rows |
 | [audit-2026-10-16.md](audit-2026-10-16.md) | A measured audit of main: frame time in the web build against the tiers, the cost of the parked work, the hot spots, budgets for the planet slice and the run mode |
 | [inset-hitches-aura-2026-10-22.md](inset-hitches-aura-2026-10-22.md) | The inset warm-up measured (no effect on the tick-238 hitch), the tick-131 hitch is the driver, the aura's cost on the old-laptop bound, the repro |
 | [input-latency-2026-10-22.md](input-latency-2026-10-22.md) | Press to first changed picture for a light, a dash and a guard on the web build (RTX, integrated GPU, CPU x4): the light starts 5 ticks late in the sim; the rest is inside budget |

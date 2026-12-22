@@ -63,7 +63,7 @@ Sources: **[N]** [native-readings-2026-12-21.md](native-readings-2026-12-21.md) 
 
 ## Over the hard limit, cheapest first
 
-A paper ranking, not measured. **S** one park by one director, **M** several parks or a timing split first, **L** many parks, new technology or a ruling.
+A paper ranking, not measured. Rows 1 and 2 have their scene, commands and way to compare in [speed-rows-1-2.md](speed-rows-1-2.md). **S** one park by one director, **M** several parks or a timing split first, **L** many parks, new technology or a ruling.
 
 | # | Row | Short by | Size | What would do it | Owner |
 | -: | :-- | :-- | :-- | :-- | :-- |
