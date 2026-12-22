@@ -13,6 +13,7 @@ Every skid cut the same trench whatever the blow: 64 units wide, narrower than a
 | Width | 64 units | by the force the body landed with: 3.1, 3.7, 4.6, 5.9 body heights at forces 5.9, 12, 23, 45 on soil |
 | Depth | by speed, at its limit of 2 body heights from the second form | 0.8, 1.2, 1.6, 2.2 at the same forces; at most 4.5 |
 | Along it | one width | a scoop twice as wide where the body touched; narrows to two thirds and halves its depth as it slows |
+| A low hop | `stayDown`: a skid whose hop would never rise higher above the ground than the trench is deep there stays down, and the trench runs through; a higher one still leaves the ground |
 | Ground | one size | rock narrower, sand wider and half as deep, ice scarcely cut, streets narrower and shallower |
 | Across an old crater | nothing | cuts down from the crater's floor. A newer crater takes the grooves under it with it, fading out to its edge |
 | Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep where the body touched |

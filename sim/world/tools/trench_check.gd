@@ -49,6 +49,8 @@ func _across() -> float:
 ## One body thrown at flat dry ground, deg below level, followed to its stop. {skid, ticks, end, how, ahead: the most the ground under or ahead of it was lower than before the throw, wide: the widest trench record}.
 func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary:   # dry: nothing is dug by the slide, the body's way with no trench at all
 	WorldTrench.setOn(on_)
+	var stay: bool = bool(WorldTrench.data().stayDown)
+	WorldTrench.data()["stayDown"] = false   # these rows ask what the grooves do to the body; stayDown has its own, below
 	var body: Dictionary = WorldTrench.data().body
 	var deep: float = float(body.depthBH)
 	if dry:
@@ -120,6 +122,7 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
 		if f.state != "launched":
 			break
 	body["depthBH"] = deep
+	WorldTrench.data()["stayDown"] = stay
 	r.end = f.x
 	r.how = f.state
 	SimCore.dispose(S)
@@ -148,6 +151,77 @@ func _flat(S: SimState) -> float:
 			least = worst
 			best = x
 	return best
+
+
+## stayDown's stage: a tier 3 skid at 3,800 (the speed a thrown body touches at) along flat ground into a made shape at d = 0: "slope" (6 degrees down), "crest" (40 units up and down, 8 degrees, under the
+## trench's depth) or "ramp" (12 degrees up and down again). {hops: times he left the ground, cut: how far the ground at the shape's middle was lowered}.
+func _stay(kind: String, on_: bool) -> Dictionary:
+	WorldTrench.setOn(true)
+	var was: bool = bool(WorldTrench.data().stayDown)
+	WorldTrench.data()["stayDown"] = on_
+	var S := _mk(false)
+	var by = S.fighters[0]
+	var f = S.fighters[1]
+	by.tier = 3.0
+	var x: float = _flat(S)
+	var h0: float = WorldTerrain.groundY(S, x)
+	var shape := func(d: float) -> float:
+		if d <= 0.0:
+			return 0.0
+		if kind == "slope":
+			return -minf(d, 2400.0) * tan(deg_to_rad(6.0))
+		if kind == "crest":
+			return maxf(0.0, 40.0 * (1.0 - absf(d - 300.0) / 300.0))
+		return maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(12.0)))
+	for k in range(-48, 120):
+		var xk: float = SimWrap.wrap(x + SimConst.COL * float(k))
+		var i: int = int(floor(xk / SimConst.COL))
+		var d: float = SimWrap.sdx(x, float(i) * SimConst.COL)
+		S.deform[i] += h0 + float(shape.call(d)) - WorldTerrain.groundY(S, float(i) * SimConst.COL)
+	var mid: float = SimWrap.wrap(x + (600.0 if kind == "ramp" else 300.0))
+	var top: float = WorldTerrain.groundY(S, mid)
+	f.launchBy = by
+	f.launchT = 1.35
+	f.launchTier = 3.0
+	f.launchSpecial = false
+	f.slideFeet = false
+	f.state = "launched"
+	f.x = SimWrap.wrap(x - 200.0)
+	f.y = WorldTerrain.groundY(S, f.x)
+	f.vx = 3800.0 * f.launchT
+	f.vy = 0.0
+	f.slide = 3800.0
+	f.slideE = 24.2
+	f.slideX0 = f.x
+	f.slideD = 0.0
+	f.slideAcc = 0.0
+	f.slideEvt = 0.0
+	f.slideDmg = 0.0
+	f.tumbleT = -1
+	f.bounces = 0.0
+	f.jContacts = 1
+	f.jT = 1
+	f.jV0 = 3800.0
+	f.jLips = 0
+	f.hopped = false
+	f.stateT = 0.0
+	var r := {"hops": 0, "cut": 0.0, "far": 0.0}
+	var down: bool = true
+	for _t in range(120):
+		S.out.fx.clear()
+		WorldContact.stepFighter(S, f, SimConst.DT)
+		S.tick += 1
+		var air: bool = f.state == "launched" and f.slide <= 0.0
+		if air and down:
+			r.hops += 1
+		down = not air
+		r.far = SimWrap.sdx(x, f.x)
+		if f.state != "launched" or f.tumbleT >= 0 or r.far > 1800.0:
+			break
+	r.cut = top - WorldTerrain.groundY(S, mid)
+	WorldTrench.data()["stayDown"] = was
+	SimCore.dispose(S)
+	return r
 
 
 func _init() -> void:
@@ -248,6 +322,14 @@ func _init() -> void:
 		SimCore.dispose(K)
 	ok(heapsOk, "the finished heap stands half as high as the trench is deep at the touch (0.4, 0.6, 0.8, 1.1 body heights), no side at 45 degrees:" + heaps)
 
+	# stayDown: a low hop keeps to the ground and the trench runs through; a ramp still launches
+	var st: Dictionary = {}
+	for kind in ["slope", "crest", "ramp"]:
+		st[kind] = [_stay(kind, false), _stay(kind, true)]
+		print("  note: %s: without stayDown %d hop(s), %.0f cut at its middle; with it %d hop(s), %.0f cut (he got %.0f past)" % [kind, st[kind][0].hops, st[kind][0].cut, st[kind][1].hops, st[kind][1].cut, st[kind][1].far])
+	ok(st.slope[0].hops > 0 and st.slope[1].hops == 0 and st.slope[1].far > 1200.0, "a plain slope down of 6 degrees at tier 3 holds him, where without stayDown it lifts him")
+	ok(st.crest[0].hops > 0 and st.crest[1].hops == 0 and st.crest[1].cut > 40.0, "a crest lower than the trench is deep is cut through (%.0f units off its top)" % st.crest[1].cut)
+	ok(st.ramp[1].hops > 0, "a real ramp, 12 degrees up and down, still launches him")
 	# the heap stays on the planet
 	var H := _mk(false)
 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)

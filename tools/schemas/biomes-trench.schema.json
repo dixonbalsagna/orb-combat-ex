@@ -15,7 +15,8 @@
   "heap",
   "cutFromFloor",
   "eraseFrom",
-  "maxSide"
+  "maxSide",
+  "stayDown"
  ],
  "properties": {
   "schema": {
@@ -357,6 +358,10 @@
    "type": "number",
    "minimum": 0,
    "maximum": 3
+  },
+  "stayDown": {
+   "type": "boolean",
+   "description": "A skid whose hop would never rise higher above the ground than its trench is deep there stays down and the trench runs through."
   }
  }
 }
