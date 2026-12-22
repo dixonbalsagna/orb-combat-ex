@@ -94,6 +94,8 @@ The rock below is the rule above. It only feels what is left of the blow once it
 
 ## What it costs
 
+**How to make it fit a fight is in [BUDGET.md](BUDGET.md):** work out a few hundred flat pieces on the smooth bowl, not every point. The numbers below are the full cost, point by point.
+
 `node research/planet-ground/cost.mjs`. Simple steps for one point of ground, over a patch with four overlapping blows:
 
 | Ground | Average | Worst point |

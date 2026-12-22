@@ -18,6 +18,7 @@ Research, 21 December 2026, for `docs/ep/proposals/planet-and-ground.md` (stream
 | `node research/planet-ground/reads.mjs` | bedded rock: how far the picture is from what the match could read |
 | `node research/planet-ground/sizes.mjs [kind]` | the hole each kind really leaves, against the size asked and Game Design's |
 | `node research/planet-ground/cost.mjs [kind]` | how many steps one point of ground costs |
+| `node research/planet-ground/budget.mjs [work] [grid] [pieces] [whole] [edge] [match] [pic]` | what broken ground costs in a fight, and the savings: `BUDGET.md` |
 | `node research/planet-ground/precision.mjs [kind]` | how long a big slam's patch takes to work out, and whether rounding changes it |
 | `node research/planet-ground/sites.mjs 7 [name]` | cuts the patches again from planet seed 7 (needed only for a new place) |
 
