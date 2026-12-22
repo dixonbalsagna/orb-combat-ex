@@ -449,6 +449,7 @@ static func _ss(a: float) -> float:
 ## ===================================================================== a planet
 class Planet extends RefCounted:
 	var seed: int = 0
+	var dials: int = 0                       # WorldDials.keyInt() when it was made: what is memoised from this planet is filed under it
 	var R: float = 0.0
 	var L: float = 0.0
 	var peak: float = 0.0                    # the tallest capped peak (WorldPlanetSize.tallestCapped), kept once computed
@@ -505,6 +506,7 @@ static func _newPlanet(seed: int, gn: int) -> Planet:
 	var P := Planet.new()
 	P.seed = seed
 	P.gen = gn
+	P.dials = WorldDials.keyInt()
 	P.c = cfg()
 	if gn >= 2:   # gen 2's own numbers over the stored ones (the polar caps are smaller: there is room for cold biomes)
 		P.c = cfg().duplicate()

@@ -49,6 +49,25 @@ func _made(seed: int, c: int, t: int, w: int) -> WorldPlanet.Planet:
 	return WorldPlanet.make(seed)
 
 
+func _heights(P: WorldPlanet.Planet) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var golden: float = SimMathx.PI * (3.0 - sqrt(5.0))
+	for i in range(300):
+		var y: float = 1.0 - (float(i) + 0.5) * 2.0 / 300.0
+		var r: float = sqrt(maxf(0.0, 1.0 - y * y))
+		var th: float = golden * float(i)
+		out.append(WorldField.height(P, cos(th) * r, y, sin(th) * r))
+	return out
+
+
+func _differ(a: PackedFloat64Array, b: PackedFloat64Array) -> int:
+	var n: int = 0
+	for i in range(a.size()):
+		if a[i] != b[i]:
+			n += 1
+	return n
+
+
 func _init() -> void:
 	var shipped: bool = WorldDials.enabled()
 	var clearWas: float = float(WorldPlanet.cfg().get("touchClear", 0.0))
@@ -132,6 +151,24 @@ func _init() -> void:
 	ok(hot >= 4.0 / 3.0, "Hot: the desert share is x%.2f of Normal's (at least a third more)" % hot)
 	ok(dry >= (1.0 - float(meanN.land)) / 3.0, "Dry: the land share grows by %.3f (at least a third of today's sea share %.3f)" % [dry, 1.0 - float(meanN.land)])
 	ok(ocean <= 2.0 / 3.0, "Ocean: the land share is x%.2f of Normal's (down by at least a third)" % ocean)
+	# ---- one seed, two settings, one process: each planet's ground is its own (the field's memo is filed by the dials too)
+	for cfg in [[0, 0, 2], [0, 2, 0], [2, 0, 0]]:
+		var tag: String = "%d,%d,%d" % [cfg[0], cfg[1], cfg[2]]
+		WorldField.forget()
+		var Pa := _made(CORNER_SEED, 0, 0, 0)
+		var Fa: WorldField.Field = WorldField.of(Pa)
+		var ha: PackedFloat64Array = _heights(Pa)
+		Fa.bakeDone = true
+		var Pb := _made(CORNER_SEED, cfg[0], cfg[1], cfg[2])
+		var early: bool = WorldField.bakeReady(CORNER_SEED)
+		var Fb: WorldField.Field = WorldField.of(Pb)
+		var after: PackedFloat64Array = _heights(Pb)
+		WorldField.forget()
+		var fresh: PackedFloat64Array = _heights(Pb)
+		ok(Fb != Fa and Fb.P == Pb and Fa.P == Pa, "%s after 0,0,0 on one seed: a field of its own" % tag)
+		ok(after == fresh, "%s after 0,0,0: the ground read is the ground a fresh process reads (%d points; 0,0,0 differs at %d of them)" % [tag, fresh.size(), _differ(ha, fresh)])
+		ok(not early, "%s: another setting's bake does not count as this one's" % tag)
+	WorldField.forget()
 	# ---- a match on each corner plays the planet, with places on its ring
 	for cfg in corners:
 		WorldDials.use(_setup(cfg[0], cfg[1], cfg[2]))

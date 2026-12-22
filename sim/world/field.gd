@@ -145,9 +145,9 @@ static func bakeStride() -> int:
 	return int(data().get("bakeStride", 4))
 
 
-## The field of planet P (a gen 3 planet): memoised by the seed. Only a few are kept, the oldest made first out.
+## The field of planet P (a gen 3 planet): memoised by the seed, the size and the planet dials P was made with. Only a few are kept, the oldest made first out.
 static func of(P: WorldPlanet.Planet) -> Field:
-	var key: int = _fkey(P.seed)
+	var key: int = _fkey(P.seed, P.dials)
 	if _fields.has(key):
 		return _fields[key]
 	var F := Field.new()
@@ -178,18 +178,20 @@ static func of(P: WorldPlanet.Planet) -> Field:
 	return F
 
 
-## The memo's key: the seed and the planet's size, as WorldPlanet._key (a planet's field at one size is not its field at another: its lattice has cells() nodes to an edge).
-static func _fkey(seed: int) -> int:
-	return seed ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40)
+## The memo's key: the seed, the planet's size and its dials, as WorldPlanet._key (a planet's field at one size is not its field at another: its lattice has cells() nodes to an edge; nor under
+## another water, climate or city step: the field reads the planet it was made for).
+static func _fkey(seed: int, dials: int) -> int:
+	return seed ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40) ^ (dials << 52)
 
 
 static func forget() -> void:
 	_fields.clear()
 
 
-## Whether a planet's bake is done (a load's step finished it, or a tool ran it): the field exists and holds every bake node.
+## Whether a planet's bake is done (a load's step finished it, or a tool ran it): the field exists and holds every bake node. The dials asked about are the ones in force (the caller puts a setup's in force).
 static func bakeReady(seed: int) -> bool:
-	return _fields.has(_fkey(seed)) and (_fields[_fkey(seed)] as Field).bakeDone
+	var key: int = _fkey(seed, WorldDials.keyInt())
+	return _fields.has(key) and (_fields[key] as Field).bakeDone
 
 
 ## ===================================================================== the lattice
