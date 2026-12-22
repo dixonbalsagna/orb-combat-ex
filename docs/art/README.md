@@ -5,6 +5,7 @@ Owner: Art Director. 2026-09-29. Art owns `art/` and `docs/art/`.
 | File | What it is | Status |
 |---|---|---|
 | `style-guide.md` | The look: faceted cel, scale and readability, palette and value rules, masks, sigils and head flashes (Marked plus flashes, v1), outline, what Rendering needs, wear and damage on bodies, biome palettes | v1 draft |
+| `rock-kinds.md` | The look of the eight kinds of rock that follow from a planet's plates: colours, one shape tell each, what is painted and what is built. Sheet `art/concepts/broken-ground/rock-kinds.png`, data beside it | v0, for World and Rendering |
 | `anti-hero-concepts.md` | Round 1: three Anti-hero silhouettes (A, B, C), the silhouette test, a recommendation. Orb picked none | v0, pending Legal review |
 | `anti-hero-round2.md` | Round 2: five silhouettes (D, E, F, G and C revised), forms without a pole, the test, a recommendation, three questions for Orb | v0, pending Legal review, Orb decides |
 | `directions.md` | Four character art directions (Blank, Ink, Toy, Poster), each drawing all four fighters, with a comparison and a recommendation | v0, pending Legal review, Orb decides |

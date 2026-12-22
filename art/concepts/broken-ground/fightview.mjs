@@ -8,6 +8,7 @@ import SOIL from './kinds/soil.mjs';
 import PAVING from './kinds/paving.mjs';
 import SAND from './kinds/sand.mjs';
 import ICE from './kinds/ice.mjs';
+import { KINDS, SHAPE, pattern, pieces } from './rockkinds.mjs';
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { join, resolve } from 'node:path';
@@ -424,6 +425,48 @@ function iceEdge() {
   return w;
 }
 
+// ---------- the eight kinds of rock (docs/research/planet-history.md): the same tier 3 full hit in each ----------
+function kindWorld(kind) {
+  const R = 7.3 * BH, D = 3 * BH, S = SHAPE[kind.short];
+  const tone = (x, y) => pattern(kind, x, y);
+  const top = (x, z) => { const h = G.hash(Math.floor((x + G.hash(Math.floor(z / 90), 12) * 130) / 130), Math.floor(z / 90), 13); return h < 0.22 ? G.mix(kind.base, kind.light, 0.45) : h > 0.8 ? G.mix(kind.base, kind.dark, 0.35) : G.mix(kind.base, kind.light, 0.15); };
+  const K = {
+    sky: rock.sky, deep: [0.04, 0.1, 0.17], layers: [{ to: 9999, tones: [kind.base] }], rubble: [kind.base, kind.dark],
+    rim: { tone: G.mix(kind.base, kind.light, 0.2) },
+    piece: { top: G.mix(kind.base, kind.light, 0.6), side: kind.base, top2: G.mix(kind.base, kind.light, 0.25), side2: kind.dark },
+    floorTone: G.mix(kind.base, kind.dark, 0.25),
+    flat: kind.short === 'old' ? (x, z) => { const h = G.hash(Math.floor(x / 11), Math.floor(z / 11), 14); return h < 0.03 ? G.mix(kind.base, kind.dark, 0.5) : h > 0.97 ? kind.light : top(x, z); } : top,
+    wall(x, y, q, face) {
+      const t = tone(x, y), turn = q.n[0] / Math.hypot(q.n[0], q.n[1]);
+      return G.floorL(!face ? G.mix(t, G.RULES.litTo, 0.16) : turn < -0.2 ? G.mix(t, G.RULES.litTo, 0.08) : turn > 0.2 ? G.mix(t, G.RULES.shadeTo, 0.26) : G.mix(t, G.RULES.shadeTo, 0.08), G.RULES.minDugL);
+    },
+  };
+  const h = hole({ x: 0, r: R, depth: D, sides: S.sides, rough: S.rough, seed: 5, rim: 0.55 * BH, floorU: 0.45, ledges: S.ledges, jags: [0.6, 0.7] });
+  const slabs = kind.short === 'folded' ? plates({ R, n: 14, seed: 31, lift: 120, drop: 46, top: G.mix(kind.base, kind.light, 0.55), side: kind.dark, thick: 30 }) : [];
+  const shape = kind.short === 'old' ? 'dome' : kind.short === 'lava' ? 'spike' : null;
+  const w = craterWorld({ K, holes: [h], floorBlocks: shape ? [] : pieces(kind.short, R), slabs });
+  w.floor = -D; w.cut = (y, g0, lx) => tone(lx, y);
+  if (!shape) return w;
+  const list = pieces(kind.short, R).map((b) => ({ ...b, sit: w.h(b.x, b.z).y }));
+  return { ...w,
+    h(x, z) {
+      let g = w.h(x, z);
+      for (const b of list) {
+        const u = (x - b.x) / (b.w / 2), d = Math.hypot(u, (z - b.z) / (b.d / 2));
+        if (d >= 1) continue;
+        const y = b.sit + b.h * (shape === 'dome' ? Math.sqrt(1 - d * d) : 1 - d);
+        if (y > g.y) g = { y, kind: 'lump', u, b };
+      }
+      return g;
+    },
+    colour(p) {
+      if (p.g.kind !== 'lump') return w.colour(p);
+      const t = shape === 'dome' ? G.mix(kind.base, kind.light, 0.2) : kind.base;
+      return G.floorL(p.g.u < -0.3 ? G.mix(t, G.RULES.litTo, 0.22) : p.g.u > 0.35 ? G.mix(t, G.RULES.shadeTo, 0.3) : p.face ? G.mix(t, G.RULES.shadeTo, 0.08) : G.mix(t, G.RULES.litTo, 0.12), G.RULES.minDugL);
+    },
+  };
+}
+
 const W = 1776, H = 999;
 const CUT = 'Under the hole, below the fighters’ line, each bed is drawn level at its true height, with a lit edge along the line.';
 const base4 = [
@@ -478,4 +521,30 @@ for (const [name, sheet] of Object.entries(SHEETS)) {
   writeFileSync(join(out, `fv-${name}.html`), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#e2e0da;color:#1d2026;width:1800px;height:${y}px;position:relative">`
     + `<div style="position:absolute;left:14px;top:14px;font:700 32px Segoe UI">${G.esc(sheet.title)}</div><div style="position:absolute;left:14px;top:58px;font:18px Segoe UI">Level with the ground, the eye a little above the feet. Sizes from Game Design. A colour stand-in, not a fighter.</div>${panels.join('')}`);
   console.log(`fightview ${name}: 1800x${y}`);
+}
+// the eight side by side, two to a row, with the same eight tones as the eye and three kinds of colour blindness get them
+if (!only || only.startsWith('rock')) {
+  const PW = 884, PH = Math.round(PW * H / W), k = PW / W, panels = [];
+  KINDS.forEach((kind, i) => {
+    const id = 'rock-' + kind.short, world = kindWorld(kind), feet = -3 * BH, tall = 12 * BH;
+    if (!only || only === id || only === 'rocks') writeFileSync(join(out, `fv-${id}.png`), render(world, { W, H, tall, cx: 0, feet, face: 'band' }).png);
+    const scale = (H / 2 / TAN) / (tall / 2 / TAN), ey = feet + tall * (0.5 - 3.5 / 12), sx = W / 2, sy = H / 2 - (world.h(0, 0).y - ey) * scale;
+    const x = 12 + (i % 2) * (PW + 8), y = 96 + Math.floor(i / 2) * (PH + 70);
+    panels.push(`<div style="position:absolute;left:${x}px;top:${y}px;font:700 22px Segoe UI"><span style="display:inline-block;width:20px;height:20px;background:${kind.base};margin-right:8px;vertical-align:-3px"></span>${G.esc(kind.name)}</div><div style="position:absolute;left:${x}px;top:${y + 32}px;font:16px Segoe UI">${G.esc(kind.tell)}</div>`
+      + `<img src="fv-${id}.png" style="position:absolute;left:${x}px;top:${y + 58}px;width:${PW}px;height:${PH}px">`
+      + `<svg style="position:absolute;left:${x}px;top:${y + 58}px" width="${PW}" height="${PH}" viewBox="0 0 ${W} ${H}">${G.figure(sx, sy, BH * scale, G.FIGHTERS[0])}</svg>`);
+  });
+  const M = { 'As drawn': null, 'No red (protan)': [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998], 'No green (deutan)': [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.01182, 0.04294, 0.968881], 'No blue (tritan)': [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.3039], 'No colour': [0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722, 0.2126, 0.7152, 0.0722] };
+  const lin = (v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, srgb = (v) => v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055;
+  const see = (hex, m) => { if (!m) return hex; const c = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255)); return '#' + [0, 1, 2].map((i) => Math.round(255 * srgb(Math.max(0, Math.min(1, m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2])))).toString(16).padStart(2, '0')).join(''); };
+  let y = 96 + 4 * (PH + 70) + 6;
+  for (const [label, m] of Object.entries(M)) {
+    panels.push(`<div style="position:absolute;left:14px;top:${y + 8}px;font:700 17px Segoe UI">${label}</div>` + KINDS.map((kind, i) => `<div style="position:absolute;left:${200 + i * 198}px;top:${y}px;width:192px;height:40px;background:${see(kind.base, m)}"></div>`).join(''));
+    y += 46;
+  }
+  panels.push(KINDS.map((kind, i) => `<div style="position:absolute;left:${200 + i * 198}px;top:${y}px;width:192px;font:14px Segoe UI">${G.esc(kind.name)}</div>`).join(''));
+  y += 34;
+  writeFileSync(join(out, 'fv-rocks.html'), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#e2e0da;color:#1d2026;width:1800px;height:${y}px;position:relative">`
+    + `<div style="position:absolute;left:14px;top:14px;font:700 32px Segoe UI">Eight kinds of rock, the same tier 3 full hit in each</div><div style="position:absolute;left:14px;top:58px;font:18px Segoe UI">The fight’s own camera, 7.3 body heights in radius and 3 deep. Bare rock: soil, plants and weather sit over it in the game.</div>${panels.join('')}`);
+  console.log(`fightview rocks: 1800x${y}`);
 }
