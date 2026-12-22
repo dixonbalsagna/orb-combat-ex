@@ -2,7 +2,7 @@
 
 QA, 22 December 2026, written before the build. **Nothing here has been run.** For "The throw" in [week-plan-2026-12-22.md](../ep/week-plan-2026-12-22.md), with [the rulings](../design/rulings-2026-12-22.md) §4 and §5, [Combat's numbers](../combat/the-throw.md) and [World's first run](../world/pending/trench-paths/first-run.md).
 
-The limits of 80% (length), 20% (size), half depth and 1 unit are QA's first proposals; the 10 of 10, the 90% and the ground ahead are ruled. TH-4 to TH-7 are written for World's parked trench (`qa/godot/throw_rows.gd`, by reading, not run). The rest wait for Encounter's switch.
+The limits of 80% (length), 20% (size), half depth and 1 unit, and the 20% on the heap, are QA's first proposals; the 10 of 10, the 90% and the ground ahead are ruled. TH-4 to TH-7 and TH-19 are written for World's parked trench (`qa/godot/throw_rows.gd`, by reading, not run). The rest wait for Encounter's switch.
 
 ## Rules for every row
 
@@ -27,6 +27,7 @@ The limits of 80% (length), 20% (size), half depth and 1 unit are QA's first pro
 | **TH-9** the start | On every planet seed with a range: 45 bh ahead, no more than 10° uphill or 20° downhill, no sharp crest, both sides for two players; both standing; tier 3 | The range is one (bones on) | A straight line from end to end hides a crest: read every column. Checked at the start but the throw comes later: measure the slope again at the moment of each throw |
 | **TH-10** same every time | Two runs of one seed give the same hash; a rewind across a skid gives the same trench | The rewind did re-run cutting ticks | The rewind lands between cuts and re-runs none |
 | **TH-11** how often | Reported, switch off and on: full toward holds that land on a standing rival, a match; skids with a trench, a match | | No pass line yet. Nobody has counted it, and it decides whether this is a moment or a rarity |
+| **TH-19** the heap | The highest rise of the ground past where the body stopped is half the depth where it touched: 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4, within 20%, on rock and soil. The body lies against it, not on it | The same ground, read before the throw, rose by nothing | A heap record exists and adds nothing to the ground. It is measured against the depth at the stop, which is half the depth at the touch. It arrives before the body does. A side reaches 45°. Ice and sand are printed and not judged |
 
 ## The dig (LT on the ground; built after the milestone)
 
@@ -40,7 +41,7 @@ The limits of 80% (length), 20% (size), half depth and 1 unit are QA's first pro
 | **TH-15** hands off | No blow or catch from touch to stop. After a dig, the chase's first blow is 12 ticks or more after control | At least 20 chases started, some arriving before the stop | Nobody chased, or every chase arrived late. Energy shots do hit: none sends the body again before it is up |
 | **TH-16** nothing pressed | Switch on, LT never held: the same as switch off, every tick | A dug throw on the same spot does differ | Both runs had the switch off: read the switch back in each |
 | **TH-17** no loop | One side throws again and again, the other presses nothing, 60 s: never thrown twice without control between | At least 5 throws landed | The thrower was out of reach, or the other side never got up. Count attempts made on a body that is down |
-| **TH-18** the dug trench | Width and depth as undug, within 10%. The heap 1.3 to 1.7 times as tall and never over 0.8 bh. The trench still reaches the body (TH-4) | The undug trench on the same spot | Measured from the record, not the ground. "Heap" read where the undug one stopped: the dug skid is shorter, so each is measured at its own end |
+| **TH-18** the dug trench | Width and depth as undug, within 10%, at the touch and at the end. No thin furrow. The heap as tall as the undug one, within 10%. The trench still reaches the body (TH-4) | The undug trench on the same spot | Measured from the record, not the ground. "Heap" read where the undug one stopped: the dug skid is shorter, so each is measured at its own end. "No thin furrow" judged by the record's narrowest: the last columns of ground are read for width |
 
 **Reported with the dig:**
 - Beside TH-11: how often a thrown player digs, and what happens in the second after the stop.
@@ -61,7 +62,7 @@ Tier 3, the fight's own camera, default settings (Reduce flashing on). Once on e
 | Stop + 180 | Same trench: nothing popped, healed or changed shape | Edges move as the camera pulls back (CR-4: budgets for drawn holes) |
 | After the line turns, back again | Same trench, same place | Faults of CR-5 and SV-17's family |
 | With the dig: touch + 20 and + 45 | Is it plain the thrown one tries something, and that it works? | The pose plays whether or not LT is held: watch both |
-| With the dig: the stop | Two hand furrows in the floor, a taller heap, up and one step out | The body pops upright |
+| With the dig: the stop | Two hand furrows in the floor, a wide blunt end right at the heap with no thin furrow, up at once | The body pops upright |
 
 - **Pictures on their own prove nothing:** watch the whole throw as a clip with sound, then the frames.
 - **A staged picture can flatter.** One of the clips comes from a computer match, not from a placed throw.

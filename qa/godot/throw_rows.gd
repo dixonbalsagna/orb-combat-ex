@@ -1,7 +1,7 @@
 extends "res://sim/world/tools/check_base.gd"
-## The throw's rows that need only the trench (docs/qa/throw-acceptance.md TH-4 to TH-7). For a tree with World's parked trench applied
+## The throw's rows that need only the trench (docs/qa/throw-acceptance.md TH-4 to TH-7 and TH-19). For a tree with World's parked trench applied
 ## (docs/world/pending/trench-by-force, then trench-paths). NOT in CI.
-##   godot --headless --path <tree> --script res://qa/godot/throw_rows.gd [-- --case=th4,th56,th7]
+##   godot --headless --path <tree> --script res://qa/godot/throw_rows.gd [-- --case=th4,th56,th7,th19]
 ## Ends on "THROW ROWS: ...". Exit 1 on any FAIL or INVALID. It needs the patched tree: on main it does not parse (heightDeltaX has no `bare` yet).
 
 const BH: float = 75.0
@@ -170,6 +170,7 @@ func _spots(S: SimState, want: int) -> Array:
 
 
 ## One body thrown 20 degrees below level at a landing force (Combat's table), followed to its stop. dry: the trench digs nothing.
+## heap: the most the ground rose past where it stopped (16 units a sample, up to 600 units on); look: the ground there.
 func _throw(x: float, dir: float, force: float, tier: float, dry: bool, after: int = 0) -> Dictionary:
 	T.setOn(true)
 	var body: Dictionary = T.data().body
@@ -178,6 +179,9 @@ func _throw(x: float, dir: float, force: float, tier: float, dry: bool, after: i
 		body["depthBH"] = 0.0
 	var S := _mk(false, 7)
 	S.powerOn = true
+	var before := PackedFloat64Array()
+	for k in range(600):
+		before.append(WorldTerrain.groundY(S, SimWrap.wrap(x + dir * 16.0 * float(k))))
 	var by = S.fighters[0]
 	var f = S.fighters[1]
 	by.tier = tier
@@ -201,7 +205,7 @@ func _throw(x: float, dir: float, force: float, tier: float, dry: bool, after: i
 	f.jLips = 0
 	f.hopped = false
 	f.stateT = 0.0
-	var r := {"ticks": 0, "track": [], "depth": 0.0, "half": 0.0, "records": 0, "skid": false, "how": "", "off": 0.0, "floorCut": 0.0}
+	var r := {"ticks": 0, "track": [], "depth": 0.0, "half": 0.0, "records": 0, "skid": false, "how": "", "off": 0.0, "floorCut": 0.0, "heap": 0.0, "look": ""}
 	for _t in range(900):
 		var n0: int = S.storeN
 		S.out.fx.clear()
@@ -214,6 +218,10 @@ func _throw(x: float, dir: float, force: float, tier: float, dry: bool, after: i
 		if f.state != "launched":
 			break
 	r.how = f.state
+	r.look = WorldContact.lookAt(S, f.x)
+	var rest: int = int(maxf(0.0, dir * SimWrap.sdx(x, f.x)) / 16.0)
+	for k in range(rest, mini(rest + 38, before.size())):
+		r.heap = maxf(r.heap, WorldTerrain.groundY(S, SimWrap.wrap(x + dir * 16.0 * float(k))) - before[k])
 	if after > 0:
 		var x0: float = f.x
 		for _t in range(after):
@@ -286,6 +294,36 @@ func case_th56() -> void:
 	row("TH-6", "PASS" if parted == 0 else "FAIL", "%d of %d skids part from the undug run (every tick, 0.5 units)" % [parted, total])
 
 
+func case_th19() -> void:
+	print("  TH-19 (the heap past the stop, ten spots, tiers 1 to 4)")
+	var S0 := _mk(false, 7)
+	var spots: Array = _spots(S0, 10)
+	SimCore.dispose(S0)
+	var want: Array = [0.4, 0.6, 0.8, 1.1]   # half the depth where the body touched (ground-that-breaks.md section 1.9)
+	var force: Array = [6.3, 12.0, 24.0, 47.0]
+	var n: int = 0
+	var good: int = 0
+	for tier in range(4):
+		var sum: float = 0.0
+		var got: int = 0
+		for spot in spots:
+			var r: Dictionary = _throw(spot[0], spot[1], force[tier], float(tier + 1), false)
+			if not r.skid:
+				continue
+			if not (r.look == "rock" or r.look == "soil" or not T.data().ground.has(r.look)):
+				print("    tier %d spot %.0f: %s, heap %.2f bh (not judged)" % [tier + 1, spot[0], r.look, r.heap / BH])
+				continue
+			n += 1
+			got += 1
+			sum += r.heap / BH
+			good += 1 if absf(r.heap / BH - want[tier]) <= 0.2 * want[tier] else 0
+		print("    tier %d: %d skids on rock or soil, mean heap %.2f bh (ruled %.1f)" % [tier + 1, got, sum / maxi(got, 1), want[tier]])
+	if n < 20:
+		row("TH-19", "INVALID", "only %d skids on rock or soil" % n)
+	else:
+		row("TH-19", "PASS" if good == n else "FAIL", "%d of %d heaps within 20%% of the ruled height" % [good, n])
+
+
 func case_th7() -> void:
 	print("  TH-7 (60 ticks after the stop)")
 	var S0 := _mk(false, 7)
@@ -311,7 +349,7 @@ func case_th7() -> void:
 
 func _init() -> void:
 	WorldClimate.useGen(3)
-	var want: PackedStringArray = ["th4", "th56", "th7"]
+	var want: PackedStringArray = ["th4", "th56", "th7", "th19"]
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--case="):
 			want = a.substr(7).split(",")
