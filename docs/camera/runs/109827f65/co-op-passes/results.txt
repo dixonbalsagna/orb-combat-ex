@@ -1,0 +1,49 @@
+pass read: gravity 598; arcs: [name, speed, degrees]
+apart 8 bh: passer's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; partner's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; one screen 20 by 11 bh, fighter 8.9%, room over him 6.8 bh
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer  80%, partner  85%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  44%, partner  88%, one screen  86%; in neither PC's 3 ticks (run 3); landing in: - - -
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  27%, partner  36%, one screen  50%; in neither PC's 88 ticks (run 63); landing in: - - -
+   return, 963          8.0 bh in 0.6 s, top 0.4: seen passer  84%, partner  84%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   return, 1387         8.0 bh in 0.4 s, top 0.2: seen passer  85%, partner  85%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   return, cap          7.8 bh in 0.2 s, top 0.1: seen passer  86%, partner  80%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  18%, partner  35%, one screen  35%; in neither PC's 85 ticks (run 85); landing in: - - -
+apart 12 bh: passer's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; partner's PC 18 by 10 bh, fighter 10.0%, room over him 7.0 bh; one screen 20 by 11 bh, fighter 8.9%, room over him 7.4 bh
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer  80%, partner  75%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  44%, partner  85%, one screen  99%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  27%, partner  64%, one screen  58%; in neither PC's 41 ticks (run 41); landing in: - - -
+   return, 963         12.0 bh in 1.0 s, top 1.0: seen passer  56%, partner  81%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   return, 1387        11.9 bh in 0.7 s, top 0.4: seen passer  57%, partner  82%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   return, cap         12.2 bh in 0.4 s, top 0.1: seen passer  56%, partner  82%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: - partner one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  18%, partner  43%, one screen  40%; in neither PC's 71 ticks (run 71); landing in: - - -
+apart 16 bh: passer's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; partner's PC 18 by 10 bh, fighter 10.0%, room over him 5.6 bh; one screen 24 by 13 bh, fighter 7.5%, room over him 9.3 bh
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer  81%, partner   5%, one screen 100%; in neither PC's 11 ticks (run 11); landing in: - partner one screen
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  45%, partner  47%, one screen 100%; in neither PC's 9 ticks (run 9); landing in: - partner one screen
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  27%, partner  63%, one screen  73%; in neither PC's 14 ticks (run 8); landing in: - - -
+   return, 963         16.1 bh in 1.4 s, top 1.9: seen passer  42%, partner  50%, one screen 100%; in neither PC's 6 ticks (run 6); landing in: - partner one screen
+   return, 1387        16.0 bh in 0.9 s, top 0.8: seen passer  42%, partner  50%, one screen 100%; in neither PC's 4 ticks (run 4); landing in: - partner one screen
+   return, cap         16.1 bh in 0.5 s, top 0.2: seen passer  43%, partner  50%, one screen 100%; in neither PC's 2 ticks (run 2); landing in: - partner one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  18%, partner  42%, one screen  50%; in neither PC's 54 ticks (run 50); landing in: - - -
+apart 20 bh: passer's PC 18 by 10 bh, fighter 10.0%, room over him 7.0 bh; partner's PC 18 by 10 bh, fighter 10.0%, room over him 7.0 bh; one screen 28 by 16 bh, fighter 6.3%, room over him 11.2 bh
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer 100%, partner   0%, one screen 100%; in neither PC's 0 ticks (run 0); landing in: passer - one screen
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  65%, partner  16%, one screen 100%; in neither PC's 21 ticks (run 16); landing in: - - one screen
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  39%, partner  49%, one screen  90%; in neither PC's 17 ticks (run 14); landing in: - - -
+   return, 963         20.0 bh in 2.0 s, top 3.8: seen passer  49%, partner  36%, one screen 100%; in neither PC's 17 ticks (run 12); landing in: - - one screen
+   return, 1387        20.0 bh in 1.1 s, top 1.2: seen passer  50%, partner  29%, one screen 100%; in neither PC's 14 ticks (run 8); landing in: - - one screen
+   return, cap         19.9 bh in 0.6 s, top 0.4: seen passer  48%, partner   0%, one screen 100%; in neither PC's 19 ticks (run 19); landing in: - - one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  26%, partner  42%, one screen  60%; in neither PC's 43 ticks (run 35); landing in: - - -
+apart 24 bh: passer's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; partner's PC 18 by 10 bh, fighter 10.0%, room over him 6.2 bh; one screen 23 by 13 bh, fighter 7.8%, room over him 9.1 bh, split 1.0
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer  80%, partner   0%, one screen  93%; in neither PC's 17 ticks (run 17); landing in: - - -
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  44%, partner   0%, one screen  51%; in neither PC's 65 ticks (run 65); landing in: - - -
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  27%, partner  35%, one screen  65%; in neither PC's 56 ticks (run 56); landing in: - partner one screen
+   return, 963         20.7 bh in 2.3 s, top 5.2: seen passer  32%, partner  23%, one screen  57%; in neither PC's 61 ticks (run 61); landing in: - partner one screen
+   return, 1387        23.9 bh in 1.4 s, top 1.8: seen passer  28%, partner  32%, one screen  63%; in neither PC's 32 ticks (run 32); landing in: - partner one screen
+   return, cap         23.8 bh in 0.7 s, top 0.5: seen passer  29%, partner  34%, one screen  63%; in neither PC's 16 ticks (run 16); landing in: - partner one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  18%, partner  43%, one screen  47%; in neither PC's 53 ticks (run 34); landing in: - - -
+apart 30 bh: passer's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; partner's PC 15 by 8 bh, fighter 12.0%, room over him 5.9 bh; one screen 23 by 13 bh, fighter 7.8%, room over him 8.4 bh, split 1.0
+   tap's pass           8.3 bh in 1.5 s, top 2.1: seen passer  80%, partner   0%, one screen  90%; in neither PC's 17 ticks (run 17); landing in: - - -
+   level 2 pass        14.9 bh in 1.9 s, top 3.7: seen passer  44%, partner   0%, one screen  52%; in neither PC's 65 ticks (run 65); landing in: - - -
+   level 3 pass        25.0 bh in 2.5 s, top 6.3: seen passer  27%, partner   7%, one screen  42%; in neither PC's 99 ticks (run 99); landing in: - partner one screen
+   return, 963         20.7 bh in 2.3 s, top 5.2: seen passer  32%, partner   0%, one screen  37%; in neither PC's 93 ticks (run 93); landing in: - - -
+   return, 1387        30.0 bh in 1.8 s, top 3.1: seen passer  22%, partner  22%, one screen  50%; in neither PC's 58 ticks (run 58); landing in: - partner one screen
+   return, cap         29.8 bh in 0.9 s, top 0.8: seen passer  23%, partner  21%, one screen  50%; in neither PC's 30 ticks (run 30); landing in: - partner one screen
+   missed: 1387 at 30  37.1 bh in 2.3 s, top 5.4: seen passer  18%, partner  16%, one screen  48%; in neither PC's 91 ticks (run 89); landing in: - - -
