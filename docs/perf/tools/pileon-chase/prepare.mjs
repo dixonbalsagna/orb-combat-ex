@@ -87,6 +87,10 @@ if (argv.includes('--frame')) {   // the frame timers and the driver (hook-frame
     const k = spawnSync('node', [join(here, 'hook-city.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-city failed: ' + k.stderr);
   }
+  if (argv.includes('--strip')) {   // the partner strip forced open in a two-seat Pile-On (hook-strip.mjs, chase_strip.gd; not with --crash)
+    const t = spawnSync('node', [join(here, 'hook-strip.mjs'), tree], { encoding: 'utf8' });
+    if (t.status) throw new Error('hook-strip failed: ' + t.stderr);
+  }
   if (argv.includes('--crash')) {   // the meet's and the walls' cost by piece, and the staged volleys (hook-crash.mjs, crash_volley.gd)
     const k = spawnSync('node', [join(here, 'hook-crash.mjs'), tree], { encoding: 'utf8' });
     if (k.status) throw new Error('hook-crash failed: ' + k.stderr);

@@ -58,7 +58,7 @@ Camera found it ([second-pane-cost.md](../camera/second-pane-cost.md)); checked 
 | Sim tick, FX and camera, render CPU and GPU, draw calls, memory, build time | No: timed or counted on their own |
 | Headless Pile-On readings, capped at 60 a second (Pile-On frame, [native-readings](native-readings-2026-12-21.md) section 3, [see-through-and-beam](see-through-and-beam-2026-12-21.md) section 2, the crash-through bench) | Differently: there the formula sits at its floor, but the 4.5 ms urgent budget comes and goes with the frame's room, and the fill's median was 3.1 to 4.5 ms in three runs of one medium scene. Compare them less the fill (`f_all` minus `g_fill`) |
 
-**Two rules.** Never compare across Rendering's fill-pace fix unless the "before" is taken with the fix in, or out, on both sides. And to see the work itself, pin the fill in **both** arms: `RenderTileField.steady_fill = true` (the captures' setting: the same work every frame) in a scratch build. No command-line flag sets it today. Frame times with it pinned are for differences only, not what a player gets.
+**Two rules.** Never compare across Rendering's fill-pace fix unless the "before" is taken with the fix in, or out, on both sides. And to see the work itself, pin the fill in **both** arms: `RenderTileField.steady_fill = true` (the captures' setting: the same work every frame) in a scratch build. No command-line flag sets it today; two lines that add `--steadyfill` are asked of Rendering ([pending/steadyfill/](pending/steadyfill/README.md)). Frame times with it pinned are for differences only, not what a player gets.
 
 ## How to compare
 

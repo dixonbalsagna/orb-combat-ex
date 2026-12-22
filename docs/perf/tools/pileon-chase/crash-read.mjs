@@ -20,7 +20,7 @@ for (const scene of readdirSync(root).filter((d) => statSync(join(root, d)).isDi
   const bad = existsSync(join(dir, 'runs.txt')) ? readFileSync(join(dir, 'runs.txt'), 'utf8').split('\n').filter((l) => l.includes('INVALID')).map((l) => l.split(':')[0]) : [];
   console.log(`\n== ${scene}`);
   console.log('run                          frames  f_all p50/p95/p99/max ms     >16.7 >33 >50  t_sim p99/max  less fill p50/p95/p99  meets (thr/emb/bnc/gl/stop)  falls  sent  lost');
-  const worst = [], asks = [];
+  const worst = [], asks = [], breaks = [];
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.csv')).sort()) {
     const [head, ...lines] = readFileSync(join(dir, file), 'utf8').trim().split('\n');
     const keys = head.split(',');
@@ -37,9 +37,20 @@ for (const scene of readdirSync(root).filter((d) => statSync(join(root, d)).isDi
       + `  ${[50, 95, 99].map((p) => ms(pct(bare, p))).join(' / ')}`.padEnd(20)
       + `  ${sum('k_meet_n')} (${['k_through', 'k_embed', 'k_bounce', 'k_glance', 'k_stop'].map(sum).join('/')})  ${sum('k_fall_n')}  ${sum('k_volley_n')}  ${sum('falls')}`);
     if (name.startsWith('on-')) for (const r of rows) worst.push({ name, r });
+    // a frame in which a building broke, and the worst of it and the five after (the view's refresh and the ground's re-bake can land later)
+    const hit = [];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!(r.k_fall_n > 0 || r.k_through > 0 || r.falls > 0)) continue;
+      hit.push(Math.max(...rows.slice(i, i + 6).map((x) => x.f_all)));
+      i += 5;
+    }
+    if (hit.length) breaks.push({ name, n: hit.length, p50: pct(all, 50), hit: hit.sort((a, b) => a - b) });
     for (const r of rows) if (r.k_clear_n > 0 && r.k_apart !== undefined) asks.push({ name, r });
   }
   worst.sort((a, b) => b.r.f_all - a.r.f_all);
+  if (breaks.length) console.log('\nwhere a building breaks (the worst of that frame and the five after; against the run\'s median frame):');
+  for (const b of breaks) console.log(`  ${b.name.padEnd(28)} ${b.n} breaks, p50 ${ms(pct(b.hit, 50))}, worst ${ms(b.hit.at(-1))}; run median ${ms(b.p50)}; over 16.7 ms: ${b.hit.filter((v) => v > 16700).length}, over 33: ${b.hit.filter((v) => v > 33000).length}`);
   if (asks.length) {
     const BANDS = [500, 2000, 5000, 10000, 20000, Infinity];
     const causes = ['other', 'launch', 'chase', 'form', 'brawl', 'small'];
