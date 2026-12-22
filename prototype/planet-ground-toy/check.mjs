@@ -271,6 +271,21 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(/It opens on the ground/.test(readme) && html.includes('opening = true') && html.includes("The planet: its seed and settings"), 'the page does not open on the ground with the planet settings folded away, or the README does not say so');
 }
 
+// The throw must say which way the body went (Art's picture): torn plates along the far edge all rise that way, big near the touch and small near the stop;
+// the heap has its own mark and is wider than a crater's rim; a round blow leaves no heap; a later crater over a plate clears it; plates are pieces and change no ground
+{
+  const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
+  const S2 = PG.fresh(P, 0); PG.hitSkid(S2, 6600, 3, -30 * BH); const pl2 = PG.skidPlates(S2);
+  ok(pl.length >= 4 && pl.length === pl2.length && pl.every((p) => p.dir === 1 && p.H > 0) && pl2.every((p) => p.dir === -1), 'the torn plates of a throw do not all rise the way the body went (' + pl.length + ' and ' + pl2.length + ' plates)');
+  ok(pl.every((p, i) => i === 0 || (p.L < pl[i - 1].L && p.x > pl[i - 1].x)) && pl2.every((p, i) => i === 0 || (p.L < pl2[i - 1].L && p.x < pl2[i - 1].x)), 'the torn plates are not big near the touch and small near the stop');
+  ok(PG.hash(S) === h0, 'working out the torn plates changed the ground');
+  let wide = 0, ahead = 0; for (let i = 0; i < S.rim.length; i++) if (S.rimHeap[i] && S.rim[i] > 2) { wide++; if ((i + 0.5) * R.cell > 2400 + 30 * BH) ahead++; }
+  ok(wide * R.cell > 2 * BH && ahead * R.cell > 1.2 * BH, 'the heap where a throw stops is not marked as a heap, or is no wider than a rim (' + (wide * R.cell / BH).toFixed(1) + ' fighters, ' + (ahead * R.cell / BH).toFixed(1) + ' ahead of the stop)');
+  ok(!PG.build(P, [{ x: 4500, b: 3 }, { x: 5200, b: 2 }], 0).rimHeap.some((v) => v), 'a round blow left a heap');
+  PG.hit(S, pl[1].x, 3); ok(PG.skidPlates(S).length < pl.length, 'a crater over a torn plate did not clear it');
+  ok(/all rising the way the body went/.test(readme) && html.includes('all rising the way the body went'), 'the page or the README does not describe the torn plates');
+}
+
 // Art's eight kinds of rock: Art's names and colours; eight different grounds from one blow; beds that never cross; only the rock changes under soil; none under floating ice
 {
   const RK = R.rocks, art = path.join(here, '..', '..', 'art', 'concepts', 'broken-ground', 'rock-kinds.json');
