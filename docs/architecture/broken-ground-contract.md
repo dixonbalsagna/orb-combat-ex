@@ -35,7 +35,29 @@ Stream 7 of `docs/ep/proposals/planet-and-ground.md`, for Netcode to read. It st
 - **Worked out from the place, never stored:** the material at any depth and the beds (`WorldBones.matAt`, `bedAt`), wetness, soil and frost depth, the water table, climate, the slope as generated, built ground.
 - **Already stored as numbers, because they depended on the moment:** the depth after its cap, wall settling, heap height, water level, repeat count. Keep that habit: anything decided from earlier damage is decided when the record is written.
 - **The exposed material** is the material of the column at the ground's present height. It needs no "last wins" rule: it follows from the height.
-- **A slide** (World's `letGo`) is a new record of what it cut. See the open question at the end about what it lays.
+- **A slide** (World's `letGo`, park 5) is a new record kind: point, half width, downhill direction, cut depth, time, who caused it, the material, and the energy. It comes with one event carrying the same numbers, for the picture and sound. See the open question at the end about what it lays.
+
+### What the simulation does with the bones at a crater
+
+The simulation reads about 30 columns at a blow, the centre and a fixed ring (0.4 ms at any size: `docs/perf/planet-ground-budget.md`, arithmetic, not timed). Never the whole footprint.
+
+- **One material for the crater: the centre's.** It goes in the record's material slot (it exists, and is 0 today), and whatever it changes about depth, rim or wall is applied as the record is written. A height read never calls the bones.
+- **The ring doesn't change the crater's shape.** It answers two questions: does the rim let go there (each slide is its own record), and does water get in. So a crater has no sectors. Where the ground differs round the rim, it's because a record says so.
+- **The picture colours and breaks the wall from its own reads** of the bones, column by column. They're pure, so it needs no sectors from the simulation.
+- **Ledges: the simulation's wall is smooth.** Beds are drawn as bands and relief **within 8 units of that wall**, so feet and bodies never meet a ledge that isn't there. A ledge one can stand on is a later piece: the record then holds its height (read at the centre when written), and the simulation and the picture both take the step from the record.
+
+### One gate: barred landmarks (Legal, `docs/legal/planet-and-ground.md` section 4)
+
+**No slide, slab, sinking ground or flood may crack, move or topple a barred landmark** (a school, hospital or place of worship; `WorldSettle.noTarget`, today the hill chapel). It's checked in one place so no stream can forget it.
+
+- **Where:** in the store's single append (`WorldStore._push`), which every record goes through. Each kind states in one table whether it moves or breaks ground or raises water, and how far it reaches. **A kind with no row in the table can't be written.**
+- **The rule:** such a record whose reach meets a barred building's footprint (plus one 128-unit cell, on planet points, so a turning line changes nothing) **is not written, and sends no event.** The whole record is refused, not trimmed.
+- **A refusal is its own answer.** Today "not added" means "the store is full", and callers then write to the strip instead. A refused record must never fall back that way.
+- **Ground or water only changes through a record,** so nothing gets round the gate. That includes floods: the water step must not raise water onto a barred footprint by itself.
+- **The picture uses the same list:** no piece, slab, crack or flood is drawn striking or burying a barred building.
+- **People:** no record holds, moves or buries a bystander. They get clear.
+- **Craters, trenches and scorches** keep today's rule (the barred building takes no damage from them, RL-242).
+- **Check:** for every kind in the table, one record aimed at the chapel is refused and the heights, water and building under it are bit-identical; with the gate switched off, the check fails.
 
 ## 2. Limits
 

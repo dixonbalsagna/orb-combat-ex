@@ -39,6 +39,7 @@ One page, "Planet". The globe on the left, short rows on the right, the buttons 
 
 - **Seed on a pad:** A opens a digit picker (up and down change a digit, left and right move along), as arcade initials are entered.
 - **Planet code:** the seed alone remakes a planet only when every row is Random. With any row held, the code carries both. It is shown small under the globe, can be copied, and on a keyboard pasted. A pad cannot type one, and over a home network it does not need to (section 3).
+- **What the code may hold (Legal, 2026-12-21):** the seed and the settings only, nothing about the player or their PC. If it uses letters, it leaves out the vowels, so a random one can't spell anything.
 
 ### Which rows, when
 
@@ -101,19 +102,11 @@ The report a player saves already names the planet ("Planet 41"); it should carr
 | 2,000 (a big special) | 18 px | 33 px | 13 px |
 | 8,320 (the most) | 74 px | 137 px | 52 px |
 
-**The rule I'd try**
-
-- Show a crater only once it is **4 px across or more.** Anything smaller would be grit, and a long fight makes thousands.
-- A flat darker disc of the ground with a thin paler rim. No glow, pulse or appear-effect: it is there on the next redraw.
-- **Under the red line, always.** Land, then craters, then cities, then the ring, then the flights, then the marks. The line keeps its dark edge, so it reads across a crater.
-- A city inside a big crater loses its mark's fill (an open ring): the map then says what happened without counting anything.
-- The match-over card's two large globes show the same, and there they have room to be read: the fight's damage with the flight drawn across it.
-
-**How:** the map already reads the planet; the craters are the sim's own records (`S.store`, position and radius), read and never written, redrawn only when their count changes. **Not** baked into the land picture, whose cells are too coarse for them.
-
-**To settle:** whether 4 px is right is for a still of a real fight; whether the darker disc fights the red line in the colour-blind presets is Accessibility's read.
+The design, with stills, is its own page: [planet-map-craters.md](planet-map-craters.md).
 
 ## 5. Every word, for Legal
+
+**Legal cleared every word in this section on 2026-12-21,** with the two notes on the planet code in section 1.
 
 Already cleared in the game: "Planet size", "Planet {planet}". Cleared for the toy (RL-415, RL-417, RL-437, RL-461): the setting and step names and the mix names; they are listed so they can be read again for the game.
 
@@ -129,7 +122,7 @@ Already cleared in the game: "Planet size", "Planet {planet}". Cleared for the t
 | Row state | "Random: {step}" |
 | Mixes | "Standard", "Archipelago", "Desert world", "Ice world", "Megacity", "Wilderness" |
 | Buttons | "New planet", "Last planet", "Keep", "Back", "Use this planet" |
-| Under the globe | "{n} continents.", "1 continent.", "Land {p}%.", "{c} cities, {t} towns.", "Making the planet…" |
+| Under the globe | "{n} continents.", "1 continent.", "Land {p}%.", "{c} cities, {t} towns.", "{c} cities, {m} megacities, {t} towns." (once megacities exist), "Making the planet…" |
 | Shortfall | "You asked for {a} cities. This planet has room for {b}.", "You asked for {a} towns. This planet has room for {b}." |
 | Code | "Planet code: {code}", "Copy code", "Paste a planet code", "That code is not a planet code." |
 | Friend's card | "Your friend chose this planet." |
