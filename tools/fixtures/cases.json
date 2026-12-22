@@ -320450,6 +320450,67 @@
         "rule": "type",
         "pointer": "/modes/horde/refused_actions"
       }
+    },
+    {
+      "id": "fight-words-valid",
+      "schema": "fight-words.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/words.json",
+          "set": {
+            "/schema": "fight.words/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-words-left-high",
+      "schema": "fight-words.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/words.json",
+          "set": {
+            "/beaten/leftAtMost": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/beaten/leftAtMost"
+      }
+    },
+    {
+      "id": "fight-words-tier-missing",
+      "schema": "fight-words.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/words.json",
+          "del": [
+            "/furious/tierAtLeast"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/furious"
+      }
+    },
+    {
+      "id": "fight-words-stray-key",
+      "schema": "fight-words.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/words.json",
+          "set": {
+            "/stray": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/stray"
+      }
     }
   ],
   "text": [

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-words",
+  "title": "fight-words (schema \"fight.words/1\")",
+  "description": "data/fight/words.json: when a fighter reads as beaten or furious (SimWounds.word, sim/core/wounds.gd; Game Design's rulings-2026-12-22.md section 1). Picture and sound only, in no match hash. Policy: additionalProperties false; keys that start with _ are notes.",
+  "type": "object",
+  "required": ["schema", "beaten", "furious"],
+  "properties": {
+    "schema": { "const": "fight.words/1" },
+    "beaten": {
+      "type": "object",
+      "required": ["leftAtMost"],
+      "properties": {
+        "leftAtMost": { "type": "number", "minimum": 0, "maximum": 1, "description": "the share of the fight left in the body, at most" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "furious": {
+      "type": "object",
+      "required": ["leftAtMost", "tierAtLeast", "kiAtLeast"],
+      "properties": {
+        "leftAtMost": { "type": "number", "minimum": 0, "maximum": 1 },
+        "tierAtLeast": { "type": "number", "minimum": 1, "maximum": 4 },
+        "kiAtLeast": { "type": "number", "minimum": 0, "maximum": 100, "description": "energy, of 100" }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": { "^_": true }
+}

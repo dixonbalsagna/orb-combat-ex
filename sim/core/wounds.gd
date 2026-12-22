@@ -248,6 +248,48 @@ static func vitality(f) -> float:
 	return 1.0 - brinkProgress(f)
 
 
+## The two words for how a fighter looks and sounds (Game Design, docs/design/rulings-2026-12-22.md section 1): beaten is hurt
+## and spent, furious is hurt and loaded, and furious shows when both hold. Picture and sound only: they never change a
+## number, a timing or when the player can act, so data/fight/words.json is in no match hash. Read once when the slide, blow
+## or line starts and hold it to the end. Writes nothing.
+const WORD_NONE: int = 0
+const WORD_BEATEN: int = 1
+const WORD_FURIOUS: int = 2
+const WORDS_FILE: String = "res://data/fight/words.json"
+
+static var _words = null
+
+
+static func words() -> Dictionary:
+	if _words == null:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(WORDS_FILE)) if FileAccess.file_exists(WORDS_FILE) else null
+		if not (j is Dictionary and j.get("schema", "") == "fight.words/1"):
+			push_error("SimWounds: data/fight/words.json is missing or not fight.words/1")
+			j = {}
+		_words = j
+	return _words
+
+
+## What is left of the fight in him, 0 to 1: vitality, and in a Pile-On the lower of that and the body bar.
+static func left(S: SimState, f) -> float:
+	var v: float = vitality(f) if f.wd != null else 1.0
+	if S.hordeOn and f.maxhp > 0.0:
+		v = minf(v, clampf(f.hp / f.maxhp, 0.0, 1.0))
+	return v
+
+
+## WORD_FURIOUS, WORD_BEATEN or WORD_NONE. With no data, WORD_NONE.
+static func word(S: SimState, f) -> int:
+	var w: Dictionary = words()
+	if w.is_empty():
+		return WORD_NONE
+	var v: float = left(S, f)
+	var fur: Dictionary = w.furious
+	if v <= float(fur.leftAtMost) and f.tier >= float(fur.tierAtLeast) and f.ki >= float(fur.kiAtLeast):
+		return WORD_FURIOUS
+	return WORD_BEATEN if v <= float(w.beaten.leftAtMost) else WORD_NONE
+
+
 ## S3a: a region at battered or worse (stage 2 or 3).
 static func battered(f, region: int) -> bool:
 	return f.stage[region] >= 2

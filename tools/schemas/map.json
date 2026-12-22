@@ -966,6 +966,10 @@
     {
       "match": "data/fight/meet.json",
       "schema": "fight-meet.schema.json"
+    },
+    {
+      "match": "data/fight/words.json",
+      "schema": "fight-words.schema.json"
     }
   ]
 }
