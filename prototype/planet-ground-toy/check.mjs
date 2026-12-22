@@ -185,7 +185,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   });
   ok(split === 0, "a plate of the road's crust is part standing and part broken through (" + split + ' of ' + plates + ' plates)');
   ok(wetDeep === tried && wetShallow === 0, 'water in a street hole does not follow the main: deep holes wet ' + wetDeep + ' of ' + tried + ', columns of standing road under water ' + wetShallow);
-  ok(K.asphalt < K.crust && K.main.deep - K.main.r > K.crust && K.main.deep + K.main.r < K.crust + K.fill && K.gas.deep + K.gas.r < K.crust + K.fill + 40, 'the layers of the street are out of order');
+  ok(K.asphalt <= K.crust && K.crust === 0.4 * BH && K.base === 1.2 * BH && K.main.deep - K.main.r > K.crust + K.base && K.gas.deep - K.gas.r > K.main.deep + K.main.r && K.gas.deep + K.gas.r < K.cover[0], 'the layers of the street are out of order: paving 0.4 of a fighter on 1.2 of road base, then the main and the gas pipe in the earth under the base');
 }
 
 // Test 3, a river: water only in its channel until a blow opens a way; a hole apart from it does not take its water; cut through, the hole fills to the river's level;
@@ -230,14 +230,17 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 // The trench a thrown body leaves (Game Design, section 1.9, at Combat's sizes from the-throw, section 3): its two ends differ, it is deepest just past the scoop and shallower at the end, it narrows, a heap stands past the end,
 // it is one record, the order of it and other blows does not matter, a spot made again from its list matches, and the dug ground never rises
 {
-  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; let sized = 0, ended = 0, furrow = 0, half = 0, gentle = 0;
+  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; let sized = 0, ended = 0, furrow = 0, half = 0, gentle = 0; let streetTried = 0, streetLayer = 0, streetBad = '';
   ok(R.throws.rock.join('|') === '2.6,0.8,1.9,0.5,17|3.6,1.1,2.3,0.7,26|5.1,1.6,3,0.9,39|7.1,2.2,4,1.2,59' && R.throws.soil.join('|') === '3.1,0.8,2.4,0.5,13|3.8,1.1,2.8,0.7,21|5.1,1.6,3.4,0.9,33|7.1,2.2,4.1,1.2,52' && R.skids.map((g) => g.most).join() === '18,28,44,67' && R.furrow.rock === 4 && R.furrow.soil === 3, "the trench sizes are not Combat's (the-throw, section 3), or the longest runs are not Game Design's");
   for (const P of [places[0], places[2], soils[0], soils[1], streets[0]]) for (let tier = 1; tier <= 4; tier++) for (const dir of [1, -1]) {
     const TH = PG.throwOf(P, tier), len = dir * TH.len * BH, x0 = dir > 0 ? 1500 : 7500, S = PG.fresh(P, 0), before = Float64Array.from(P.h0); PG.hitSkid(S, x0, tier, len); PG.surface(S, 0); tried++;
     if (S.log.length === 1 && S.log[0].len === len) one++;
     for (let i = 0; i < S.h.length; i++) if (S.h[i] > before[i] + 1e-9) rose++;
     const at = (a) => Math.round((x0 + len * a) / R.cell - 0.5), cut = (a) => { let m = 0; for (let i = at(a) - 6; i <= at(a) + 6; i++) m = Math.max(m, P.h0[i] - S.h[i]); return m; }, want = TH.D0 * BH;
-    if (cut(0.15) > want * 0.55 && cut(0.15) < want * 1.9) depth++;
+    // a street breaks in whole layers, so its trench is not the planned depth but the layer the body reached: the paving alone (0.4 of a fighter) while the cut is less than half way through the road base,
+    // then the paving and the whole base (1.6). Game Design's own words for it: tiers 1 and 2 tear the paving up and leave the base bare; tier 3 digs the base out; tier 4 goes through to the soil
+    if (P.street) { const KS = P.K, layer = want <= KS.crust + KS.base * KS.baseGo ? KS.crust : KS.crust + KS.base; streetTried++; if (Math.abs(cut(0.15) - layer) < 3) { depth++; streetLayer++; } else streetBad += ' tier ' + tier + ' planned ' + (want / BH).toFixed(2) + ' got ' + (cut(0.15) / BH).toFixed(2); }
+    else if (cut(0.15) > want * 0.55 && cut(0.15) < want * 1.9) depth++;
     if (PG.cutAt(S, x0 + len * 0.8) < PG.cutAt(S, x0 + len * 0.15) - 1) shallower++;      // the cut itself: what the ground does with it is the ground's own rule
     // the cuts it is made of: the widest after the scoop is as wide as Combat's width where the body touched; the last before the thin furrow has narrowed to about the width where the trench ends
     const parts = S.sorted.filter((b) => b.part), widest = Math.max(...parts.map((b) => b.R)), wd = P.soil && !P.plates ? R.kinds.soil.widen * 0.97 : 1, chain = parts.filter((b) => b.R < widest).sort((a, b) => Math.abs(a.x - x0) - Math.abs(b.x - x0));
@@ -264,6 +267,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(one === tried, 'a thrown body is not kept as one record (' + one + ' of ' + tried + ')');
   ok(rose === 0, 'a trench raised the dug ground (' + rose + ' columns)');
   ok(depth >= tried - 2, "a trench just past its scoop is not near Game Design's depth (" + depth + ' of ' + tried + '; a hard bed may hold one or two shallow ones up)');
+  ok(streetTried === 8 && streetLayer === 8 && R.kinds.street.trench.join() === '0.85,0.7', "a trench along a street is not as deep as the layer the body reached: the paving alone at tiers 1 and 2, the paving and the road base from tier 3 (" + streetLayer + ' of ' + streetTried + ';' + streetBad + ')');
   ok(shallower === tried, 'a trench is not shallower near its end than near its start (' + shallower + ' of ' + tried + ')');
   ok(scoopWide === tried, 'the scoop does not reach further back than the blunt end reaches on (' + scoopWide + ' of ' + tried + ')');
   ok(heap === tried, 'no heap stands past the end of a trench (' + heap + ' of ' + tried + ')');
@@ -287,6 +291,65 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 }
 
 // The throw must say which way the body went (Art's picture): torn plates along the far edge all rise that way, big near the touch and small near the stop;
+// S. The street, rebuilt on Game Design's column and Art's sheets: thick paving on a dark road base, each in plates of its own; a gravel seam, the town's earth with the pipes in it, the planet's rock.
+// The design's hole sizes; tier 1 flat and dry at the bottom of the base; water only once a hole reaches the main, and little of it; tipped and slid plates that are the paving's own plates; chunks of broken
+// road on the ring, never in front of the fight's line; two lanes; dashes that stop at a hole; a throw that tears up paving cards and leaves a gray heap.
+{
+  const K = R.kinds.street, c = R.cell, T = PG.tonesOf(streets[0].K), hex = (q) => [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16));
+  ok(JSON.stringify(K.sizes) === '[[4.6,1.6],[6.4,2.3],[8.9,3.2],[12.4,4.4]]' && K.gravel === 18 && K.plate === 96 && K.basePlate > K.plate && K.walkPlate * 2 === K.plate && K.kerbNear < K.kerbAt && K.rimTo < R.rimShape.to && K.chunks.from >= 0.85 && K.chunks.from < 1 && K.lane.dash === 50 && K.lane.every === 120,
+    "the street's numbers are not the design's and Art's: hole sizes, a gravel seam of 18, plates of 96 with bigger ones in the base and half-size ones in the sidewalk, dashes 50 long every 120");
+  ok(K.tones.asphalt === '#707482' && K.tones.base === '#4b4f5c' && K.tones.gravel === '#b29c72' && K.tones.fill === '#6b5338' && K.tones.kerb === '#9a9eab' && K.tones.walk === '#767a88' && K.tones.paint === '#d8cfae', "the street's tones are not Art's");
+  let flat = 0, dry = 0, wet = 0, small = 0, inEarth = 0, deep4 = 0, wide = 0, bands = 0, whole = 0, basePlates = 0, n = 0;
+  streets.forEach((P) => { n++;
+    const H = (tier) => { const S = PG.fresh(P, 0); PG.hit(S, 4500, tier); PG.surface(S, 0); return S; }, dep = (S, i) => P.h0[i] - S.h[i], i0 = Math.round(4500 / c - 0.5);
+    const span = (S, lim) => { let a = -1, b = -1; for (let i = 0; i < S.h.length; i++) if (dep(S, i) > lim) { if (a < 0) a = i; b = i; } return [a, b]; };
+    const S1 = H(1), S2 = H(2), S4 = H(4), full = K.crust + K.base;
+    { let at = 0, tot = 0; for (let i = i0 - 15; i <= i0 + 15; i++) { tot++; if (Math.abs(dep(S1, i) - full) < 1) at++; } if (at === tot) flat++; }      // the middle of it; further out the floor rule may leave a plate of the base standing as a ledge
+    if (!S1.pond || !S1.pond.some((v, i) => v > S1.h[i])) dry++;
+    { let cols = 0; if (S2.pond) for (let i = 0; i < S2.h.length; i++) if (S2.pond[i] > S2.h[i]) cols++; const sp = span(S2, K.crust); if (cols > 0) wet++; if (cols > 0 && cols < 0.4 * (sp[1] - sp[0])) small++; }
+    if (dep(S2, i0) > full + K.gravel && dep(S2, i0) < P.cov[i0] + 1) inEarth++;
+    if (dep(S4, i0) > 0.93 * 4.4 * BH) deep4++;
+    { let okw = 0; for (const [S, t] of [[S1, 1], [S2, 2], [S4, 4]]) { const sp = span(S, 1), w = (sp[1] - sp[0]) * c; if (Math.abs(w - 2 * K.sizes[t - 1][0] * BH) < 2.2 * K.plate) okw++; } if (okw === 3) wide++; }
+    { let onBase = 0; for (let i = 0; i < S2.h.length; i++) if (Math.abs(dep(S2, i) - K.crust) < 0.5) onBase++; if (onBase >= 4) bands++; }
+    // a plate of the road base is never half standing: where the paving over it has gone, each one is wholly bare (the ground at its top) or wholly gone. Columns still under paving are not counted
+    { let split = 0; const sp = span(S4, 1); for (let x = sp[0] * c; x < sp[1] * c;) { const bp = PG.plateOf(P, x + 1, K.basePlate); let up = 0, down = 0; for (let i = Math.ceil(bp.x0 / c); (i + 0.5) * c < bp.x1; i++) { if (i < 0 || i >= S4.h.length) continue; if (dep(S4, i) < K.crust - 0.5) continue; if (dep(S4, i) <= K.crust + 0.5) up++; else down++; } basePlates++; if (up && down) split++; x = bp.x1; } if (!split) whole++; }
+  });
+  ok(flat === n && dry === n, 'a tier 1 hole in a street does not stop flat at the bottom of the road base, or it holds water (' + flat + ' flat, ' + dry + ' dry of ' + n + ')');
+  ok(wet === n && small === n && inEarth === n, 'a tier 2 hole in a street does not reach the earth and the main, or its puddle is as much as 0.4 of the hole (' + inEarth + ' in earth, ' + wet + ' wet, ' + small + ' small of ' + n + ')');
+  ok(deep4 === n && wide === n, "a street's holes are not Game Design's sizes (" + deep4 + ' deep enough at tier 4, ' + wide + ' as wide at tiers 1, 2 and 4 of ' + n + ')');
+  { let over = 0, stand = 0; streets.forEach((P) => { for (const tier of [1, 2, 3, 4]) for (let x0 = 4400; x0 < 4600; x0 += 12) { const S = PG.fresh(P, 0); PG.hit(S, x0, tier); PG.surface(S, 0); const dep = (i) => P.h0[i] - S.h[i]; for (let x = 2600; x < 6400;) { const pl = PG.plateOf(P, x + 1), im = Math.round(pl.mid / c - 0.5); if (dep(im) < K.crust - 0.5) { stand++; const bp = PG.plateOf(P, pl.mid, K.basePlate); let gone = false; for (let i = Math.ceil(bp.x0 / c); (i + 0.5) * c < bp.x1; i++) if (dep(i) > K.crust + 0.5) gone = true; if (gone) over++; } x = pl.x1; } } });
+    ok(stand > 2000 && over === 0, 'a paving plate stands over a plate of road base that has gone (' + over + ' of ' + stand + ' standing plates)'); }
+  ok(bands >= n - 1 && whole === n && basePlates > 60, 'the edge of a hole in a street does not show the road base standing bare under the paving, or a plate of the base is half gone (' + bands + ' with bare base, ' + whole + ' with whole plates of ' + n + ')');
+  // the plates at the rim are the paving's own plates
+  { let good = 0, stomp = 0, m = 0; streets.forEach((P) => { m++; const S = PG.fresh(P, 0); PG.hit(S, 4500, 2); const pl = PG.streetPlates(S), tips = pl.filter((q) => q.kind === 'tip'), slid = pl.filter((q) => q.kind === 'slid');
+      const real = pl.every((q) => { const o = PG.plateOf(P, (q.x0 + q.x1) / 2); return Math.abs(o.x0 - q.x0) < 1e-9 && Math.abs(o.x1 - q.x1) < 1e-9; }), stands = tips.every((q) => { const x = q.dir > 0 ? q.x0 - 4 : q.x1 + 4, i = Math.round(x / c - 0.5); return P.h0[i] - S.h[i] < K.crust * 0.9; });
+      if (tips.length === 2 && tips[0].dir === 1 && tips[1].dir === -1 && slid.length === 2 && real && stands && tips.every((q) => q.ang >= K.rimPlate.tip[0] && q.ang <= K.rimPlate.tip[1])) good++;
+      const Z = PG.fresh(P, 0); PG.hit(Z, 4500, 0); if (!PG.streetPlates(Z).length && !PG.rimChunks(Z).length) stomp++; });
+    ok(good === m && stomp === m, "the plates at the rim of a hole in a street are not the paving's own: one tipped at each edge beside a plate that stands, one slid in from each side (" + good + ' of ' + m + '), or a stomp leaves some (' + (m - stomp) + ')'); }
+  // the chunks on the ring
+  { let behind = 0, sized = 0, outside = 0, noEarth = 0, someEarth = 0, gaps = 0, m = 0; streets.forEach((P) => { m++; const mk = (t) => { const S = PG.fresh(P, 0); PG.hit(S, 4500, t); return [S, PG.rimChunks(S)]; }, [S1, c1] = mk(1), [S3, c3] = mk(3), b = S3.sorted[0];
+      if (c3.length > 30 && c3.every((q) => q.y >= 0)) behind++;
+      if (c3.every((q) => K.chunks.sizes.includes(q.size) && q.size >= 0.24 * BH / 3)) sized++;
+      if (c3.every((q) => Math.hypot(q.x - b.x, q.y) >= K.chunks.from * b.R - 1e-6)) outside++;
+      if (c1.length > 10 && !c1.some((q) => q.tone === 2)) noEarth++;
+      const e = c3.filter((q) => q.tone === 2).length; if (e > 0 && e < 0.3 * c3.length) someEarth++;
+      const area = c3.reduce((q, v) => q + v.size * v.size, 0), ring = Math.PI / 2 * b.R * b.R * (K.rimTo * K.rimTo - K.chunks.from * K.chunks.from); if (area < 0.6 * ring) gaps++; void S1; });
+    ok(behind === m && outside === m, 'a chunk of broken road lies in front of the fight\'s line, or inside the hole (' + behind + ', ' + outside + ' of ' + m + ')');
+    ok(sized === m && gaps === m, 'the chunks on the ring are smaller than a third of a fighter\'s head, or leave no plain dark between them (' + sized + ', ' + gaps + ' of ' + m + ')');
+    ok(noEarth === m && someEarth === m, 'chunks of earth lie on the ring of a hole that never reached earth, or none where it did (' + noEarth + ', ' + someEarth + ' of ' + m + ')'); }
+  // two lanes; the dashes stop at a hole; the throw
+  { let near = 0, far = 0; for (let s = 1; s <= 40; s++) { const P = PG.place({ seed: s * 7717, kind: 'street', slope: 0.004, rugged: 0.5 }); if (P.kerbAt === K.kerbNear) near++; else if (P.kerbAt === K.kerbAt) far++; }
+    ok(near >= 10 && far >= 10 && near + far === 40, 'the fight is not in the lane by the kerb on about half the street spots (' + near + ' by the kerb, ' + far + ' in the far lane of 40)'); }
+  { const P = streets[0], Wp = 900, Hp = 260, paint = hex(K.tones.paint), isP = (b, o) => b[o] === paint[0] && b[o + 1] === paint[1] && b[o + 2] === paint[2];
+    const S0 = PG.fresh(P, 0), S1 = PG.fresh(P, 0); PG.hit(S1, 4500, 1); const zc = PG.surface(S0, 4500) - 60, b0 = new Uint8ClampedArray(Wp * Hp * 4), b1 = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S0, 4500, zc, 1, b0, Wp, Hp); PG.paint(S1, 4500, zc, 1, b1, Wp, Hp);
+    let on0 = 0, cols0 = new Set(), inHole = 0; for (let x = 0; x < Wp; x++) for (let y = 0; y < Hp; y++) { const o = (y * Wp + x) * 4; if (isP(b0, o)) { on0++; cols0.add(x); } const i = Math.round((4500 + (x + 0.5 - Wp / 2)) / c - 0.5); if (isP(b1, o) && P.h0[i] - S1.h[i] > K.crust + 1) inHole++; }
+    ok(on0 > 200 && cols0.size > 0.3 * Wp && cols0.size < 0.55 * Wp && inHole === 0, "the lane's dashes do not show on the road's top edge, 50 long in every 120, or they run on across a hole (" + cols0.size + ' of ' + Wp + ' columns, ' + inHole + ' dots in the hole)'); }
+  { const S = PG.fresh(streets[0], 0); PG.hitSkid(S, 2400, 3, 2700); const pl = PG.skidPlates(S), gapsU = pl.slice(1).map((q, i) => (q.x + q.shift) - (pl[i].x + pl[i].shift)), again = PG.skidPlates(S);
+    ok(pl.length >= 5 && Math.min(...gapsU) > 0 && pl.every((q, i) => i % 2 ? q.shift < 0 : q.shift >= 0) && pl.every((q, i) => i % 2 === 0 || gapsU[i - 1] < 0.5 * (q.x - pl[i - 1].x)) && pl.every((q, i) => q.shift === again[i].shift) && PG.skidPlates((() => { const Q = PG.fresh(rockies[3], 0); PG.hitSkid(Q, 2400, 3, 2700); return Q; })()).every((q) => q.shift === 0), 'the cards a throw tears up along a street stand at even steps: they should come two close together and then a gap, the same every time, and only on a street'); }
+  ok(T.heap[0].join() === '74,77,88' && html.includes('if (S.P.street) { drawCard(pl, up); return; }') && html.includes('function drawCard(pl, up) {') && K.card.most === K.plate, "a throw along a street does not tear up the paving's own plates, or its heap is the colour of earth");
+  ok(K.main.r <= 10 && K.pipeJoint > 0 && html.includes("((x % K.pipeJoint) + K.pipeJoint) % K.pipeJoint < 7 ? T.st.main[2]") && html.includes('c = tip ? (Math.abs(h0 - z - K.main.deep) < K.main.r * 0.6 ? PIPEDARK : T.st.main[2])'), 'the pipes under a street are drawn as even bands, not as jointed pipes with an open end where a hole cut them');
+  ok(html.includes('function streetTop(yy) {') && html.includes('var walk = P.street && YO >= P.kerbAt, psz = walk ? K.walkPlate : K.plate,') && html.includes('if (P.street && YO >= P.kerbAt && hs[j] > h0c - 0.5) hs[j] += K.kerbHigh;'), 'behind the fight a street has no edge line, kerb, sidewalk and plots, or the sidewalk does not break in its own smaller slabs');
+}
 // E. How a throw and a hit move. A thrown body has the game's speed, length and time all at once; a shorter throw is the end of a full one; softer ground stops it sooner;
 // the ground gives in steps, one list for picture and sound, never two within 6 ticks; a torn plate stands at each step; a hit is over inside a second
 {
