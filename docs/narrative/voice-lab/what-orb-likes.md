@@ -54,7 +54,7 @@ Sources: **[Orb]** Orb's own words, **[pick]** a line Orb chose, **[sheet]** the
 | 2 | **Want something from them.** A demand, a dare, a probe | [pick] "Quit overthinking it and just hit me!" / [sheet] MC-195 "Stop holding back! I can take it!" | "Take your time coming back." / "I was showing off. I missed." (Orb: "Rival shouldn't sound too patient"; "respectful banter, minimal chattiness") | Commentary says what happened. A want says who the speaker is |
 | 3 | **The Protagonist is interested, and says so plainly** | [Orb] "You're really strong!" / "Hey, you're fast!" / [sheet] MC-081 "Your wind-up's too big! Tighten it up!" | "Okay, that one counted." (Orb: "he is fascinated by martial arts") | Orb's Protagonist coaches and admires. He never reports a score |
 | 4 | **One concrete thing from this blow.** The elbow, the chin, the wind-up. *(Weakened, 21 December: section 9.2. Only two of Orb's own eleven do this.)* | [sheet] MC-028 "Square on the chin! Tell me you felt it!" / MC-076 "Caught it! Your elbow gave it away!" | MC-029 "That's the weight I was after! Again!" (nothing from this blow) | A line a fighter could say in any fight is swappable. |
-| 5 | **Six to nine words, a whole clause, with some short ones in the mix** *(The whole clause stands. The count is open: section 9.4.)* | [sheet] MC-141 "Don't bother getting up. It's embarrassing." / [Orb] "I'm not impressed." | MC-300 "Round's over. Your grade: weak." (a telegram) **and** its rewrite "That exchange is over, and your grade hasn't improved an inch." (padding) | The telegram and the padded line fail from both ends. Orb's 10-30 rule fixed the first and the master drifted into the second |
+| 5 | **Six to nine words, a whole clause, with some short ones in the mix** *(The whole clause stands. On the count, see section 9.4.)* | [sheet] MC-141 "Don't bother getting up. It's embarrassing." / [Orb] "I'm not impressed." | MC-300 "Round's over. Your grade: weak." (a telegram) **and** its rewrite "That exchange is over, and your grade hasn't improved an inch." (padding) | The telegram and the padded line fail from both ends. Orb's 10-30 rule fixed the first and the master drifted into the second |
 | 6 | **The Rival talks in full stops** | [sheet] MC-066 "Done already? Then it's my turn." / MC-263 "That's all? I'm still standing." (3% of his kept lines shout) | MC-282 "Bleeding and battered, my technique is still leagues sharper than yours!" | An exclamation is his ego snapping; the pitch rule in the bibles reads it that way. A shout every line takes away the snap |
 | 7 | **One thought a line** | [Orb] "You're agile, I'll give you that." | MC-115 "Decent footwork, I'll give you that—too bad the rest of your game is third-rate." (Orb's own line, plus a second thought, plus a dash) | Two thoughts need two breaths |
 | 8 | **No dash.** A full stop, a comma or "and" | [Orb] 11 lines, none | MC-283 "I only have one clean shot left in me—and one is all I need." | Nobody says a dash. 41% of the rewrites have one |
@@ -156,9 +156,18 @@ That is our doing. We handed Gemini a table of events, so it wrote about events.
 
 Across 322 lines, the word Orb noticed was "ribs". It is in only five of our drafts, so it doesn't take many. It is also the first word on our own voice bible's list of good body words. I can't prove the list caused it, but a list of examples is an easy thing for any writer to lean on.
 
-### 9.4 Longer is allowed for a taunt. How long is open
+### 9.4 How long depends on when it's said: short in the exchange, longer for a taunt
 
-Orb's direction lets taunts run longer so they don't sound clipped, wants them cool, and still says the twelve-word ceiling shouldn't be reached too often. **The "8 to 15 words" in our rules is Gemini's reading of that, not Orb's words**, and 44% of its rewrites go past twelve. Orb then approved the sheet, so the longer lines aren't wrong either. Orb's marks on the warm-up rounds decide this, not this page.
+Orb's direction lets taunts run longer so they don't sound clipped, wants them cool, and still says the twelve-word ceiling shouldn't be reached too often. **The "8 to 15 words" in our rules is Gemini's reading of that, not Orb's words**, and 44% of its rewrites go past twelve. Orb then approved the sheet, so it looked settled. Then Orb marked Round 2 line by line, the same day as this page:
+
+| Words | Lines | Orb |
+| :--- | ---: | :--- |
+| 4 to 10 | 7 | liked 5, one "close", one "no" |
+| 12 to 14 | 4 | liked none: "too wordy" three times, "punchier" once |
+
+All four long lines came from the sheet Orb had approved as a whole. It is one round of eleven lines, and every long one was Gemini's, so length and writer can't be fully pulled apart. But the reason Orb gave each time was length. The older evidence agrees: all 10 of Orb's own lines in the game, and 29 of the 30 lines on the brawl sheet, which Orb ticked one by one, are ten words or fewer (the other has eleven; that sheet had a twelve-word ceiling). All the long lines in the game came in with the one sheet approved as a whole.
+
+**Both things Orb said can be true.** All four long lines were said in the middle of an exchange: a heavy blow taken, or a miss. What Orb wanted longer in October was taunts, where somebody has stopped to talk. So length goes by the moment, not by one number: **ten words or fewer while blows are landing, a full sentence or two when the player chose to taunt**, and every small word kept in both. The table is in `warm-up.md` section 2. The first half rests on Orb's marks. The second rests on what they asked for in October, and no long taunt has been marked yet. Round 2 doesn't test 9.2, since liked lines there are of both kinds.
 
 ### 9.5 Orb steers by example, and an example stands for its whole kind
 
@@ -170,3 +179,18 @@ Orb mostly didn't give rules. They fixed one line, or said a thing wasn't workin
 ### 9.6 Cleverness, again
 
 Elsewhere in the sessions Orb throws out a page of our story ideas, and what I see in common is a second meaning folded in: a joke that turns sinister, a line that reads two ways, a symbolic ending. That is my reading, not Orb's stated reason. They also ruled out jokes on the fighters' names, because people inside the story wouldn't remark on them. It fits section 3: when a line shows you it has been thought about, Orb is already out of the fight.
+
+### 9.7 Round 2, line by line
+
+Orb's marks are in `warm-up-round-2-key.md`. These are my readings of single lines, so each is a guess to test, not a rule.
+
+**Why did Orb like "There it is! I've got your timing dialed in now!" when three other Gemini lines were too wordy?** It has two parts, so having two parts isn't the fault. The difference is that it has nothing spare in it. "There it is!" is almost a noise, then he says one thing, and it's news to the other man. Each of the others has a short line inside it with padding round it:
+- "Swung at nothing but empty air!" tells us what the screen just showed (and has lost its "I"). The line is the second half.
+- "Alright, that one actually registered." and "Don't expect to land it a second time." are two lines.
+- "you were a hair away from putting me out cold with that one" is a long way round to "that nearly put me out".
+
+So there are two opposite faults. **A telegram has a word missing. A wordy line has words to spare.** The test for both is to take a word out: in a good line, it breaks.
+
+**Why did "There you are, I thought I lost you in there!" fail when "I've been wanting to try that one on you!" worked?** Length isn't it: ten words and nine. The good one says something that was true before the hit, that he has been saving this for *you*, so the blow means something. The failed one only reports what the camera is doing, he flew in and found him, and its feeling is relief. Relief wants nothing from the other man. It would suit someone who had lost a friend in a shop. **For the next pile: a line said after a blow should carry something from before it.**
+
+**"How are you still awake?" was "close". One more pass?** No. Let the wording go and keep the idea, his disbelief that the other man is still up, in the next pile. Fixing a line towards a mark is how lines start to sound fixed, and Orb would see the same line twice.

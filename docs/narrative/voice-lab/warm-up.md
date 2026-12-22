@@ -12,10 +12,20 @@ Voice Lines Director, 2026-12-21. It replaces the situation card, which asked wh
 
 1. **Read Orb's own lines aloud, and nothing else.** No rule list, no tells, no notes. Those come out at step 4. Then say in one plain sentence what these two are to each other, and what each wants the other to feel.
 2. **Blurt.** Write what he'd shout, fast, about eighty to a round. **Do the first half with no moment named at all:** just him, and the other man in front of him. Find each line a moment afterwards, or keep it for a taunt. Then do the rest with the moments. No card, no slots, no fixing, no word count. The first few are the ones everybody writes; keep going past them.
-3. **Cut by ear, for the tenth hearing.** Read what is left as if hearing it for the tenth time in one match. Out goes anything that needs a writer, anything heard in a hundred games, and anything a stranger couldn't shout. Expect to lose nine in ten. If a moment has nothing left, it gets no line; never patch a dead line to fill a gap.
+3. **Cut by ear, for the tenth hearing.** Read what is left as if hearing it for the tenth time in one match. Out goes anything that needs a writer, anything heard in a hundred games, anything a stranger couldn't shout, and anything too long for when it's said (the table below), and any line where a word could come out and nobody would miss it. Expect to lose nine in ten. If a moment has nothing left, it gets no line; never patch a dead line to fill a gap.
 4. **Only now check.** The lint, the identity brief, `known-tells.md`, the master and earlier rounds for near copies. A line that fails is thrown away and another draft takes its place. It is never repaired to fit a rule, because that is how the rule ends up audible. **It is never tightened either.** If it's too long, throw it out whole. If a small word is missing (a, the, you, when, again), put it back: that is the one repair Orb makes by hand.
 5. **Lay the survivors in one column and strip them.** Write each as its bare shape ("question about them", "claim about me", "order, then reason"). Two lines with one shape: the weaker goes, and the replacement comes from the pile, not from a new line written to be different. The same for a noun that turns up twice. Then look at the lengths and the punctuation down the column the same way.
 6. **Blind check** by a fresh reader who has seen nothing but the sheet and Orb's lines, then the pre-screen (section 4).
+
+**How long a line may be depends on when it is said** (EP and the stand-in, 21 December).
+
+| When | Moments | Length | What it rests on |
+| :--- | :--- | :--- | :--- |
+| **In the exchange.** Blows are landing while he says it | first blow, a heavy blow given or taken, a perfect block, a miss, a launch, a juggle, a slam, a long flurry, a pass to a partner, the end of a chain, a swing on low health | **Ten words or fewer** | Orb's marks: all four longer lines in Round 2 were of this kind, and all were turned down for length |
+| **In a break.** The fight has stopped for a second, but the player didn't ask it to | a signature or a finisher taken, a finisher landed, the last stand, the two pulling apart | **Usually one sentence. The last stand may have two** | Nothing marked yet. Our judgement |
+| **The player chose to talk.** | the D-pad taunts, an intro | **A full sentence or two** | Orb in October: taunts may run longer so they aren't awkward. No long taunt has been marked line by line |
+
+Longer is room, not a target: a taunt that is done in six words stops at six. The rest of the routine holds at every length, above all that no word can come out unmissed. **A hit cuts a D-pad taunt short**, so put the point in its first few words and let the rest be a bonus.
 
 **What stops a shared skeleton.** Nothing in steps 1 to 3 gives a line a structure to fill, the pile is large enough to choose from, and step 5 looks at shapes only after the lines exist. The mix on a sheet is whatever survives. It is never a target.
 
@@ -64,6 +74,7 @@ Per round, per source, count **flagged** (reads AI-written), **liked**, and any 
 | Round | Fighters | Moments | Pre-screen | Ours: lines / flagged / liked | Control: lines / flagged / liked | At parity? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | Protagonist, Rival | perfect block, heavy blow taken, launch given, flurry taken | **failed**: stand-in 12 of 12 | not placed | not placed | n/a |
+| 2 | Protagonist, Rival | juggle, perfect block, slam, through a building, heavy blow taken, miss | passed | 6 / 1 turned down, 1 "close" / 4 | 5 / 4 criticised for length / 1 | **yes, the first of three** (Orb answered in chat and didn't use the "reads AI-written" box) |
 
 ## 7. The plan
 
@@ -73,7 +84,7 @@ Order follows how often a player hears a beat, and now what Orb plays.
 | :--- | :--- | :--- |
 | 2 | Protagonist, Rival | a juggle catch, a slam, a body through a building, plus the taunt and the heavy blow landed |
 | 3 | Empress, Cyborg | a juggle, a slam, a heavy blow taken, a miss. Finding the voices, not testing parity: Orb's reaction is the only calibration, so the sheet sets different takes on each fighter side by side (EP, 21 December) |
-| 4 | Protagonist, Rival | crossed beams, a pass to a partner (co-op), a perfect block, the lines flagged earlier rewritten |
+| 4 | Protagonist, Rival | Written from who the two are to each other, and given moments afterwards. The test: two people who know each other's fights should show in every line. A few of the lines are D-pad taunts, which may run to a sentence or two. Controls: fresh Gemini lines Orb hasn't read (`gemini-prompt-round-4.md`) |
 | 5 | Empress, Cyborg | the takes Orb liked, against controls |
 
 One round a sitting, no more than one a day, and they stop as soon as a fighter graduates.
