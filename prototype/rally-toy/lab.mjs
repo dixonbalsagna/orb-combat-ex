@@ -1,7 +1,9 @@
-// The Rally Toy's lab: plays the toy's own sums with two computer partners, thousands of times, and prints what the rallies do.
+// The Rally Toy's lab: plays the rally's sums with two computer partners, thousands of times, and prints what the rallies do.
+// It starts from first-law.js, the law the toy began with, and builds the later two from it. The page plays the third (check.mjs holds the two to each other).
 //   node prototype/rally-toy/lab.mjs --law 7 [climb | team | chains | all]   the second law, Game Design's seventh cut
 //   node prototype/rally-toy/lab.mjs --law 9 [climb | close | team | chains | all]   the third, its ninth cut
-//   node prototype/rally-toy/lab.mjs [sliders | limits | grid | people | mash | weight | tower | spike | beam | team | chains | all] [--n 200] [--page <file>]
+//   node prototype/rally-toy/lab.mjs page   the page itself: the ninth cut with the tenth's three additions, against the ninth alone, for players who time it and players who mash
+//   node prototype/rally-toy/lab.mjs [sliders | limits | grid | people | mash | weight | tower | spike | beam | team | chains | all] [--n 200]   the first law
 // No browser, no Godot. The same seeds give the same tables; the ones quoted are in lab.txt, lab-7.txt and lab-9.txt.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,18 +11,17 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
-const html = fs.readFileSync(opt("--page", path.join(here, "index.html")), "utf8");
-const source = html.match(/<script id="engine">([\s\S]*?)<\/script>/)[1];
+const source = fs.readFileSync(path.join(here, "first-law.js"), "utf8");
 export const RL = new Function(source + '\nreturn RL;')();
 
 // ----- the second law: Game Design's seventh cut (docs/design/co-op-setups.md, cc84adb70), on the switch --law 7.
-// The page is only read: these swaps are made on the copy of its sums in memory, and each must be found exactly once or the lab stops.
-// Numbers are the page's, or today's from data/fight/horde.json, data/director/interrupts.json (the lunge) and sim/world/slide.gd (a launch's travel).
+// first-law.js is only read: these swaps are made on a copy in memory, and each must be found exactly once or the lab stops.
+// Numbers are Game Design's page's, or today's from data/fight/horde.json, data/director/interrupts.json (the lunge) and sim/world/slide.gd (a launch's travel).
 // The ninth cut (a923f7c7d) pays a change of hands, not the rush. On a body the partner sent the blow counts 3.2 times, from any distance; the striker's speed never counts;
 // a blow keeps 0.6 of any speed against the way it sends, whichever side the striker is on; an up strike is today's; a return takes the flat arc that comes down at the partner,
 // or the blow's own line when they are within 5 body heights; a bolt never changes hands; a beam carries the body along itself, sideways speed gone, by its stage.
 export function seventh(src, cut = 7) {
-  const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('the page has changed, and this no longer fits it: ' + a.slice(0, 80)); src = src.replace(a, () => b); };
+  const swap = (a, b) => { if (src.split(a).length !== 2) throw new Error('first-law.js has changed, and this no longer fits it: ' + a.slice(0, 80)); src = src.replace(a, () => b); };
   swap('    next: 70   ', `    law: ${cut}, blow: 'medium',          // the attack that returns it: light 228, medium 301, heavy 395
     mult: 2.2, unit: 3500,           // a rush's blow is multiplied by 1 + mult x its speed along the line / unit; a lunge's and a standing hit's by exactly 1
     rehit: 0.85, handsFresh: true,   // each hit in a row by the same hands flies 0.85 as far; a change of hands starts that and the clock again
@@ -115,6 +116,7 @@ export function seventh(src, cut = 7) {
   return src;
 }
 export const RL7 = new Function(seventh(source) + '\nreturn RL;')(), RL9 = new Function(seventh(source, 9) + '\nreturn RL;')();
+const PAGE = new Function(fs.readFileSync(path.join(here, "index.html"), "utf8").match(/<script id="engine">([\s\S]*?)<\/script>/)[1] + '\nreturn RL;')();   // what the page plays (law 10 here)
 const LAW = Number(opt('--law', 1)), E = LAW === 9 ? RL9 : LAW > 1 ? RL7 : RL;
 const N = Number(opt('--n', 200)), BH = RL.BH, NONE = { catches: 0, window: 0 };
 
@@ -142,7 +144,7 @@ function stands(X, S, i, o) {   // a partner who holds their ground: they let it
 
 // ----- one serve, two computer partners
 export function serve(o, seed) {
-  const X = ({ 1: RL, 7: RL7, 9: RL9 })[o.law || LAW], z = { rng: seed * 6151 }, gap = (o.gap || 24) * (o.vary ? 0.85 + 0.3 * RL.rnd(z) : 1), meter = o.vary && X !== RL ? 1 + 0.285 * RL.rnd(z) : 1, u = X.RULES.push,
+  const X = ({ 1: RL, 7: RL7, 9: RL9, 10: PAGE })[o.law || LAW], z = { rng: seed * 6151 }, gap = (o.gap || 24) * (o.vary ? 0.85 + 0.3 * RL.rnd(z) : 1), meter = o.vary && X !== RL ? 1 + 0.285 * RL.rnd(z) : 1, u = X.RULES.push,
     S = X.start({ toPartner: false, ...o.over, ...(meter > 1 ? { push: { ...u, tap: u.tap * meter, level2: u.level2 * meter, level3: u.level3 * meter } } : {}) }, seed * 7919, { gap, mid: o.vary ? -gap / 2 - 8 : o.mid }), pat = o.patience === undefined ? 14 : o.patience, max = o.max || 3600;
   S.P[0].ai.aim = S.P[1].ai.aim = o.aim || 'aim';
   const serveAs = o.serve === 'any' ? Math.floor(RL.rnd(z) * 3) : o.serve;
@@ -304,6 +306,13 @@ const jobs = {
       console.log(`grip ${grip}`.padEnd(11) + ['at rest', '400', '820', '1500', '2500'].map((n, i) => `${n}:${cells[i * 2]}${cells[i * 2 + 1]}`).join(' | '));
     }
   },
+  page() {   // the tenth cut's additions, as the page plays them
+    console.log("the page's rule, the ninth cut with the tenth's three additions, against the ninth alone. Mediums, any pass, on open ground.\nclimbs: the 4th return is at least a quarter faster than the 1st. stumbles: some return is at least a quarter slower than the one before.\n\n" + '(in 100 serves)'.padEnd(34) + '| climbs | stumbles | returns | how fast it leaves: launch, then each return');
+    for (const gap of [16, 24]) for (const [w, o] of [['both time it', { patience: 14 }], ['one mashes, one times it', { mash: 1, patience: 14 }], ['both mash', { mash: 2 }]]) for (const law of [9, 10]) {
+      const A = batch({ law, aim: 'line', gap, vary: true, serve: 'any', ...o, over: { tower: { ...RL.RULES.tower, strength: 0 } } }, N), sp = []; for (let k = 0; k <= 6; k++) { const a = A.map((x) => x.sp[k]).filter((x) => x !== undefined); sp.push(a.length >= A.length / 2 ? String(Math.round(med(a))).padStart(5) : '    -'); }
+      console.log(`${(gap + ' bh, ' + w + ', ' + (law === 9 ? 'ninth' : 'page')).padEnd(40)}| ${pc(A.filter((x) => x.quarter).length, A.length)}  |   ${pc(A.filter((x) => x.drop).length, A.length)}    |  ${String(med(A.map((x) => x.returns))).padStart(3)}    | ${sp.join(' ')}`);
+    }
+  },
   close() {   // the ninth cut, near and far, standing and rushing
     const WHO = [['stand', { stand: true }, {}], ['rush, at once', { patience: 0 }, {}], ['rush, late', { patience: 0 }, { late: 14 }]], m0 = (a) => { const b = a.filter((x) => x > 0); return b.length ? String(med(b)).padStart(4) : '   -'; }, OPEN = { tower: { ...E.RULES.tower, strength: 0 } };
     console.log('\n9th cut, near and far, on open ground (no tower). stand: they hold their ground, let it come and swing as it reaches them, and never rush. rush: they press as soon as they have seen it and fly home between hits.');
@@ -385,6 +394,6 @@ const jobs = {
 };
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (LAW > 1) console.log(`Game Design's ${LAW === 9 ? 'NINTH cut (docs/design/co-op-setups.md at a923f7c7d)' : 'SEVENTH cut (docs/design/co-op-setups.md at cc84adb70), replaced since: the ninth is in lab-9.txt'}.\n`);
-  const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs).filter((j) => LAW === 1 && !['climb', 'close'].includes(j) || LAW > 1 && j === 'climb' || LAW === 9 && j === 'close' || (LAW > 1 && ['team', 'chains'].includes(j))) : want;
+  const want = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] || '').startsWith('--')), list = !want.length || want[0] === 'all' ? Object.keys(jobs).filter((j) => LAW === 1 && !['climb', 'close', 'page'].includes(j) || LAW > 1 && j === 'climb' || LAW === 9 && j === 'close' || (LAW > 1 && ['team', 'chains'].includes(j))) : want;
   for (const j of list) { if (!jobs[j]) { console.log('no such job: ' + j + ' (' + Object.keys(jobs).join(', ') + ')'); process.exit(2); } jobs[j](); }
 }

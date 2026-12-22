@@ -2,9 +2,9 @@
 
 Research & Prototyping, 2026-12-21. For the EP and Game Design, on `docs/design/co-op-setups.md` sections 2 to 5.
 
-**How this was found.** Two computer partners played the toy's one law thousands of times (`lab.mjs`; the tables are in `lab.txt`). They react in a third of a second (20 ticks), aim within 20 degrees, and never lose sight of the body or forget to press. **So this says what the rule allows, not what is fun.** Nobody has played it yet except a script. "bh" is a body height; speeds are the game's units a second.
+**How this was found.** Two computer partners played the toy's one law thousands of times (`lab.mjs`; the tables are in `lab.txt`). They react in a third of a second (20 ticks), aim within 20 degrees, and never lose sight of the body or forget to press. **So this says what the rule allows, not what is fun.** Nobody on the team but Orb's stand-in had played it when this was written. "bh" is a body height; speeds are the game's units a second.
 
-**The page has changed since.** Everything down to the last heading is about the sixth cut's law, which is the one the toy plays. The two laws after it are under [The law since](#the-law-since-the-seventh-and-ninth-cuts).
+**The law has changed since, and so has the toy.** Everything from here to the heading [The law since](#the-law-since-the-seventh-and-ninth-cuts) is about the law the toy began with, the sixth cut's. Game Design has replaced it. **For the law that stands, start there.** The page plays that one now.
 
 ## The answer
 
@@ -23,7 +23,7 @@ Research & Prototyping, 2026-12-21. For the EP and Game Design, on `docs/design/
 | Rush leaves at the press (the page) | 820 | 1,510 | 1,723 | 1,554 | 1,536 | 64 in 100 |
 | Rush leaves late | 820 | 1,557 | 2,116 | 2,394 | 2,500 | 99 in 100 |
 
-It also forgives slow hands. At 30 ticks, a slow player or a far-off connection, the rally still climbs 96 times in 100, against 19 for the rush that leaves at once. Both are switches on the page ("Two choices to feel"), so they can be judged by hand.
+It also forgives slow hands. At 30 ticks, a slow player or a far-off connection, the rally still climbs 96 times in 100, against 19 for the rush that leaves at once. Both were switches on the first page. The late rush still is, folded away.
 
 The cost: the player waits a moment between pressing and flying. Whether that feels like patience or like lag is the first thing hands should tell us.
 
@@ -87,7 +87,7 @@ Guesses of ours, where the page has no number: the beam's shove (60, 80 and 100 
 
 ## The law since: the seventh and ninth cuts
 
-Added the same night. `lab.mjs --law 7` plays the seventh cut (cc84adb70) and `--law 9` the ninth (a923f7c7d), on a copy of the toy's sums. The tables are in `lab-7.txt` and `lab-9.txt`. The eighth cut kept the seventh's rule for what a return earns, so it has no table.
+Added the same night. `lab.mjs --law 7` plays the seventh cut (cc84adb70) and `--law 9` the ninth (a923f7c7d), built from the first law in `first-law.js`. The tables are in `lab-7.txt` and `lab-9.txt`. The eighth cut kept the seventh's rule for what a return earns, so it has no table.
 
 **The short answer**
 
@@ -138,7 +138,17 @@ On open ground, 100 serves a row. "Climbs twice" is strict: the 2nd and 3rd retu
 - **It climbs without sitting at the cap.** Mediums reach about 2,330 at the sixth return, lights 1,765. Heavies sit at 2,500 from the third.
 - **C3 without C1 is a level rally:** every medium return leaves at 963. The keep is what makes it climb, as the page says.
 
+### The toy, on the ninth cut
+
+The page plays the ninth cut with the three things the tenth (74c352658) added: a throw out of a tackle keeps the carry's speed, your own pass isn't yours to hit again, and a hold toward your partner is aimed at them. With those three off it matches the lab's ninth law tick for tick.
+
+- **The best hit is no longer the worst one.** A script pressed real keys in the page, a third of a second after each send, flying sideways as it pressed. In nine rallies every return was within 5 in 100 of the last or faster, and the seventh hit slammed it at 2,500. A slam at the cap is the pay-off the end of a rally needed.
+- **You can see the climb.** Fighters are drawn about 47 px tall, up from 29, because the players start 16 bh apart and the picture holds them closer. The body's trail is the colour of whoever sent it, and grows from about 1 bh to 8.
+- **One masher no longer spoils a rally close up.** At 16 bh apart, 6 rallies in 100 stumble, against 76 without the tenth cut's rule. At 24 bh it's still 54. Two leaks let the masher back in: a hit made within 5 bh of the partner isn't "sent to your partner", and a bounce reopens the body. `node prototype/rally-toy/lab.mjs page` prints it.
+
 ### For Game Design to look at
+
+The tenth cut has since answered 1, 2, 4 and 5.
 
 1. **Mashing now works.** Two players tapping three times a second and looking at nothing get 1,433, 1,798, 2,004 and 2,143, and about 7 rallies in 10 still climb. On the first law a masher fell back to 395. That may be welcome in co-op, but it's no longer true that timing is what pays. One masher with a good partner is ragged: 92 in 100 have a return a quarter slower than the last.
 2. **A heavy return can't happen in the game today.** A charged right-stick strike is thrown as a heavy (`horde.gd:661`), and any heavy on a body in the air is a slam (`horde.gd:724`). So the Heavies row needs a rule change, or should go.

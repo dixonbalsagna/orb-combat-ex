@@ -33,6 +33,7 @@
   table.keys td, table.keys th { text-align: left; padding: 3px 6px 3px 0; vertical-align: top; font-weight: 400; }
   table.keys th { color: #aeb4bd; }
   details { border: 1px solid #343941; border-radius: 6px; padding: 6px 10px; }
+  details .row { margin-top: 4px; }
   summary { cursor: pointer; font-size: 15px; }
   #rules { margin: 8px 0 2px; padding-left: 20px; font-size: 14px; color: #cfd3d9; }
   #rules li { margin: 0 0 6px; }
@@ -58,41 +59,41 @@
       <div class="row"><button id="bStart">Start</button></div>
       <table class="keys">
         <tr><th></th><th>You, on the left</th><th>Player 2</th></tr>
-        <tr><td>Fly, and aim</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>the arrows</td></tr>
+        <tr><td>Fly</td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>the arrows</td></tr>
         <tr><td>Hit</td><td><kbd>F</kbd></td><td><kbd>I</kbd></td></tr>
         <tr><td>Beam (tap for a shot)</td><td><kbd>G</kbd></td><td><kbd>O</kbd></td></tr>
         <tr><td>Tackle</td><td><kbd>H</kbd></td><td><kbd>P</kbd></td></tr>
       </table>
-      <p class="hint">When the body is still, hold Hit to wind up and let go to launch it to your partner. In the air, press Hit once: you fly to it and send it back. Hold down as you press to spike it, up to lift it. In a tackle, Hit throws it. <kbd>R</kbd> starts over.</p>
+      <p class="hint">When the body is still, hold Hit to wind up and let go to launch it to your partner. When your partner sends it, press Hit once to send it back. Hold down as you press to spike it, up to pop it up again. In a tackle, Hit throws it. <kbd>R</kbd> is a new serve.</p>
+      <p class="hint">The trail is the colour of whoever sent it. The faster the body, the longer the trail.</p>
     </fieldset>
     <fieldset>
       <legend>Who plays</legend>
       <div class="row" id="who"></div>
-      <div id="compBox">
-        <p class="hint">The computer's favourite move</p>
-        <div class="row" id="styles"></div>
-        <p class="hint">How quick it is</p>
-        <div class="row" id="quick"></div>
-      </div>
-    </fieldset>
-    <fieldset>
-      <legend>Two choices to feel</legend>
-      <p class="hint">A hit with no direction held sends it</p>
-      <div class="row" id="lines"></div>
-      <label class="ck"><input type="checkbox" id="kLate"> A press claims it, and you fly in when it is close (off: you fly the moment you press)</label>
-    </fieldset>
-    <fieldset>
-      <legend>The numbers of the one rule</legend>
-      <div id="sliders"></div>
-      <p class="hint">How strong the tower is</p>
-      <div class="row" id="towers"></div>
-      <div class="row"><button id="bReset">Back to the first numbers</button></div>
+      <p class="hint">Two people on one keyboard is cramped. The game itself uses pads.</p>
     </fieldset>
     <fieldset>
       <legend>Speed of the world</legend>
       <div class="row" id="speeds"></div>
       <label class="ck"><input type="checkbox" id="kSound" checked> Play the hits</label>
     </fieldset>
+    <details id="compBox">
+      <summary>How the computer plays</summary>
+      <p class="hint">Its favourite move</p>
+      <div class="row" id="styles"></div>
+      <p class="hint">How quick it is</p>
+      <div class="row" id="quick"></div>
+    </details>
+    <details>
+      <summary>The numbers of the one rule</summary>
+      <div id="sliders"></div>
+      <p class="hint">The hit in the air</p>
+      <div class="row" id="blows"></div>
+      <p class="hint">How strong the tower is</p>
+      <div class="row" id="towers"></div>
+      <label class="ck"><input type="checkbox" id="kLate"> A press claims it, and you fly in when it is close (off: you fly the moment you press)</label>
+      <div class="row"><button id="bReset">Back to the first numbers</button></div>
+    </details>
     <details>
       <summary>The rules this toy uses</summary>
       <ul id="rules"></ul>
@@ -103,37 +104,40 @@
 <script id="engine">
 // The rally's sums. No drawing, no page, no clock: one call to step() is one tick (a sixtieth of a second).
 // Lengths are the game's units: 75 units is one body height. x runs round a small planet, y is up from the ground.
-// ONE LAW: every change to the flying body's speed goes through touch(), whoever or whatever made it. There is no rule for any
-// pay-off, chain or team move anywhere in this block. The check script holds it to that.
+// ONE LAW: every change to the flying body's speed goes through touch(), whoever or whatever made it. It asks one thing about what came
+// before: was your partner the last to send it? There is no rule for any pay-off or chain anywhere in this block. The check script holds it to that.
+// The law is Game Design's (docs/design/co-op-setups.md, ninth cut). tenth: the three things its tenth cut added. The first law is in first-law.js.
 var RL = (function () {
   'use strict';
   var BH = 75, DT = 1 / 60;
   var RULES = {
-    // the law's numbers: the sliders (Game Design's first values, docs/design/co-op-setups.md)
-    keep: 0.6,          // the share of its speed a body coming at the hitter keeps, sent back
-    share: 0.25,        // the share of the striker's own speed, along the line, that goes into the send
+    // the law's numbers: the sliders (Game Design's first values)
+    keep: 0.6,          // the share kept of any speed it had against the way it is sent
+    sent: 3.2,          // what a blow's push counts on a body the partner sent; on any other, 1
     cap: 2500,          // no body is faster than this after any touch
     heft: 1,            // the body's weight: a grunt is 1
-    catches: 6,         // hits after the first before the juggle is spent (0: no limit)
-    window: 2.5,        // seconds from the first catch before the juggle is spent (0: no limit)
-    // choices this toy makes, or readings of the page it is testing
-    heftOnShare: false, // true: the striker's share is divided by the body's weight as well (not in Game Design's page)
-    toPartner: true,    // with no way held, or one toward the partner, a hit in the air goes at the partner; false: on along the line the striker came in on (page, section 4)
-    late: 0,            // 0: a rush leaves at the press; n: the press claims it, and the rush leaves when the meeting is n ticks away (not in the page)
-    addFall: true,      // a spike adds the fall the body already has (page, section 5); false: it replaces it (section 2)
-    grip: 0,            // the share of its sideways speed a beam takes off a body each tick (0: Game Design's law as written)
+    catches: 6,         // hits after the first before it is spent (0: no limit)
+    window: 2.5,        // seconds without a change of hands before it is spent (0: no limit)
+    tenth: true,        // a throw keeps the carry's speed; a way held toward the partner is aimed at them; your own send to them is not yours to hit again
+    late: 0,            // 0: a rush leaves at the press; n: the press claims it, and the rush leaves when the meeting is n ticks away (not in the design)
     // the blows' own pushes, for a body of weight 1 at rest
-    push: { heavy: 395, level2: 820, level3: 1060, spike: 2000, bolt: 228 },
-    charge: [0, 20, 45],   // ticks held for a heavy, level 2, level 3
+    push: { tap: 707, level2: 1061, level3: 1414, light: 228, medium: 301, heavy: 395, spike: 2000, bolt: 228, up: 600 },   // up: a throw straight up, 4 body heights
+    charge: [0, 20, 45],   // ticks held for a tap, level 2, level 3
     // the world
     g: 600, round: 18000, floorY: 37, bounceBh: 1.5,
     tower: { x: 0, w: 300, h: 900, strength: 5 },
     speedUnit: 900, rebound: 0.6, along: 0.7, glance: 0.8391, floor: 60, embedFrom: 0.5, embedLine: 1500, inRow: 2,
     // the players
-    fly: 1400, flat: 3500, ramp: 8, contact: 75, stop: 6, recover: 12, carryTicks: 90, grabWait: 90, own: 1,
+    fly: 1400, flat: 3500, ramp: 8, contact: 75, stop: 6, recover: 12, carryTicks: 90, grabWait: 90, pair: 0.5,   // pair: the share of the tackler's speed the two go on at
     // shots and beams
     bolt: { speed: 3600, life: 90, r: 55, gap: 10 },
-    beam: { charge: [12, 36, 60], front: [8400, 10800, 13200], lasts: [20, 36, 54], half: [110, 130, 150], push: [60, 80, 100], reach: 5400, wind: 6 },
+    beam: { charge: [12, 36, 60], front: [8400, 10800, 13200], lasts: [20, 36, 54], half: [110, 130, 150], reach: 5400, wind: 6 },
+    blow: 'medium',     // the hit in the air: light, medium or heavy
+    rehit: 0.85,        // each hit in a row by the same hands flies this share as far; a change of hands starts that and the clock again
+    rise: { light: 60, medium: 42, heavy: 30 }, ceiling: 1,   // a send's own rise, degrees; from this many body heights over where it was served or last landed, it goes level
+    lunge: { reach: 4000 * 20 / 60, speed: 4000, least: 3, wind: { light: 6, medium: 10, heavy: 10 } },
+    carry: [1000, 1414, 2000], close: 5,   // a beam's push by stage; and how near, in body heights, the two are when there is no room for a return
+    launchG: 1000, launchDrag: 0.55, travel: 1.5, hangTicks: 40, paceFloor: 0.25,   // a launch's own fall and drag; the least a send's arc lasts
     next: 70            // ticks after a body is down before the next one
   };
 
@@ -149,35 +153,34 @@ var RL = (function () {
 
   // ---------------------------------------------------------------------------------------------- the one law
   // v: the body's velocity. t: the touch. Returns the velocity after it, never faster than the cap.
-  //   a blow  { n: [x, y] its line, push, vs: [x, y] the striker's velocity, fall: true for a spike }
-  //   a shove { add: [x, y] a change of speed for weight 1 }        (a bolt; a beam, once a tick)
+  //   a blow  { n: [x, y] its line, push, sent: what the push counts, fall: a spike, plain: an up strike, onward: a throw }
+  //   a shove { add: [x, y] a change of speed for weight 1 }        (a bolt; a beam)
   //   a face  { face: [x, y] outward, away, along }                 (a building gives back what it gives back)
-  //   a pair  { with: [x, y], m }                                   (two bodies go on together)
+  //   a pair  { with: [x, y] }                                      (two bodies go on together)
   function law(R, v, t) {
-    var x, y, sp, into, back, s, k;
+    var x, y, sp, a, s, k;
     if (t.n) {
-      into = v[0] * t.vs[0] + v[1] * t.vs[1] > 0 ? 0 : Math.max(0, -(v[0] * t.n[0] + v[1] * t.n[1]));   // how fast it was coming at the hitter; chased down from behind, nothing
-      back = t.fall && R.addFall ? Math.max(0, v[0] * t.n[0] + v[1] * t.n[1]) : 0;   // a spike on a falling body
-      s = t.push / R.heft + (R.heftOnShare ? R.share / R.heft : R.share) * Math.max(0, t.vs[0] * t.n[0] + t.vs[1] * t.n[1]) + R.keep * into + back;
+      a = v[0] * t.n[0] + v[1] * t.n[1];   // its speed along the send: below 0, it is being turned round
+      s = t.push * (t.sent || 1);
+      if (t.fall) s += Math.max(0, a);   // a spike adds the fall it already has
+      else s = s / R.heft + (t.plain ? 0 : R.keep * Math.max(0, -a)) + (t.onward ? Math.max(0, a) : 0);
       x = t.n[0] * s; y = t.n[1] * s;
     } else if (t.add) { x = v[0] + t.add[0] / R.heft; y = v[1] + t.add[1] / R.heft; }
     else if (t.face) {
       k = v[0] * t.face[0] + v[1] * t.face[1];   // below 0: into the face
       x = (v[0] - k * t.face[0]) * t.along + t.face[0] * t.away; y = (v[1] - k * t.face[1]) * t.along + t.face[1] * t.away;
-    } else { x = (v[0] * R.heft + t.with[0] * t.m) / (R.heft + t.m); y = (v[1] * R.heft + t.with[1] * t.m) / (R.heft + t.m); }
+    } else { x = t.with[0] * R.pair; y = t.with[1] * R.pair; }
     sp = len(x, y);
     if (sp > R.cap) { x *= R.cap / sp; y *= R.cap / sp; }
     return [x, y];
   }
-  // The only place a body's velocity changes, but for gravity. src: what touched it. log: false for the ticks of a beam after its first.
-  function touch(S, src, who, t, log) {
-    var B = S.B, was = len(B.vx, B.vy), v = law(S.R, [B.vx, B.vy], t), sv = t.vs ? len(t.vs[0], t.vs[1]) : 0,
-      on = t.n && was > 1 ? (sv > 1 ? -(B.vx * t.vs[0] + B.vy * t.vs[1]) / was / sv : -(B.vx * t.n[0] + B.vy * t.n[1]) / was) : 0;   // on: 1 met head-on, 0 across, -1 from behind
+  // The only place a body's velocity changes, but for gravity and a launch's drag. src: what touched it.
+  function touch(S, src, who, t) {
+    var B = S.B, was = len(B.vx, B.vy), v = law(S.R, [B.vx, B.vy], t), c;
     B.vx = v[0]; B.vy = v[1]; B.still = false;
-    if (log === false) return;
-    S.chain.push({ t: S.t, src: src, who: who, was: was, is: len(v[0], v[1]), x: B.x, y: B.y, on: on, sv: sv, apart: len(sdx(S.R, S.P[0].x, S.P[1].x), S.P[0].y - S.P[1].y) });
-    B.lastT = S.t;
-    S.ev.push({ k: 'touch', src: src, who: who, was: was, is: len(v[0], v[1]), x: B.x, y: B.y, on: on });
+    c = { t: S.t, src: src, who: who, was: was, is: len(v[0], v[1]), x: B.x, y: B.y, sent: t.sent || 1 };
+    S.chain.push(c); B.lastT = S.t;
+    S.ev.push({ k: 'touch', src: src, who: who, was: was, is: c.is, x: B.x, y: B.y, sent: c.sent });
   }
 
   // ---------------------------------------------------------------------------------------------- the start
@@ -197,7 +200,7 @@ var RL = (function () {
   function serve(S) {
     var R = S.R, who = S.served % 2, P = S.P[who], O = S.P[1 - who], side = sdx(R, P.x, O.x) >= 0 ? 1 : -1;
     var x = wrap(R, P.x + side * 130);
-    S.B = { x: x, y: Math.max(200, P.y), vx: 0, vy: 0, still: true, stop: 0, by: -1, lands: 0, hits: 0, firstT: -1, spent: false, spiked: false, row: 0, over: -1, lastT: S.t, state: 'ready', spin: 0, crossed: false, held: -1 };
+    S.B = { x: x, y: Math.max(200, P.y), vx: 0, vy: 0, still: true, stop: 0, by: -1, lands: 0, hits: 0, firstT: -1, spent: false, spiked: false, row: 0, over: -1, lastT: S.t, state: 'ready', spin: 0, crossed: false, held: -1, hand: -1, run: 0, base: Math.max(200, P.y), trv: 1, fl: false, k: 1, own: -1 };
     S.server = who; S.served++; S.chain = []; S.done = null;
     S.ev.push({ k: 'serve', who: who });
   }
@@ -225,9 +228,9 @@ var RL = (function () {
     if (B.stop > 0) { B.stop--; return; }
     if (B.still || B.state !== 'air') return;
     ox = sdx(R, T.x, B.x); var oy = B.y;
-    if (B.held < 0) B.vy -= R.g * DT;
-    B.x = wrap(R, B.x + B.vx * DT); B.y += B.vy * DT; B.spin += (B.vx >= 0 ? 1 : -1) * Math.min(0.5, len(B.vx, B.vy) / 6000);
-    nx = ox + B.vx * DT;
+    if (B.held < 0) { B.vy -= (B.fl ? R.launchG : R.g) * DT * B.k; if (B.fl) B.vx *= Math.pow(R.launchDrag, DT); }
+    B.x = wrap(R, B.x + B.vx * DT * B.k * B.trv); B.y += B.vy * DT * B.k; B.spin += (B.vx >= 0 ? 1 : -1) * Math.min(0.5, len(B.vx, B.vy) / 6000);
+    nx = ox + B.vx * DT * B.k * B.trv;
     if (towerUp(S) && B.over !== 1) {
       if (Math.abs(ox) >= half && Math.abs(nx) < half || (ox < -half && nx > half) || (ox > half && nx < -half)) {
         dir = ox < 0 ? -1 : 1;
@@ -245,7 +248,7 @@ var RL = (function () {
     if ((B.spiked || B.held >= 0) && on === 'ground') { B.state = 'down'; if (real) { S.holes.push({ x: B.x, sp: sp }); if (S.holes.length > 14) S.holes.shift(); S.ev.push({ k: 'crater', sp: sp, x: B.x }); down(S, 'crater', sp); } return; }
     B.lands++;
     if (B.lands > 1) { B.state = 'down'; if (real) down(S, 'landed'); return; }
-    B.vx = (B.vx >= 0 ? 1 : -1) * v; B.vy = v; B.y += 0.01;   // its first landing hops, as the game's juggle does today
+    B.vx = (B.vx >= 0 ? 1 : -1) * v; B.vy = v; B.base = B.y; B.y += 0.01; B.fl = false; B.trv = 1; B.k = Math.min(1, Math.max(R.paceFloor, 2 * v / R.g * 60 / R.hangTicks));   // its first landing hops, as the game's juggle does today
     if (real) { S.chain.push({ t: S.t, src: 'hop', who: -1, was: sp, is: len(v, v), y: B.y }); S.ev.push({ k: 'hop', x: B.x, y: B.y }); }
   }
   function down(S, how, sp) {
@@ -253,6 +256,16 @@ var RL = (function () {
     for (i = 0; i < 2; i++) if (S.P[i].state === 'rush' || S.P[i].state === 'carry') free(S.P[i], 8);
     S.done = { how: how, t: S.t, sp: sp || 0, chain: S.chain.slice(), hits: B.hits, spent: B.spent };
     S.log.push(S.done); S.ev.push({ k: 'down', how: how });
+  }
+  function hang(S) {   // a send's arc takes at least hangTicks to land: its clock slows for it, never its path
+    var R = S.R, B = S.B, c, n; B.fl = false; B.trv = 1; B.k = 1; if (B.spiked || B.held >= 0) return;
+    c = clone(B); c.stop = 0; for (n = 1; n < R.hangTicks; n++) { flyTick(S, c, false); if (c.lands > B.lands || c.state === 'down') break; }
+    B.k = n >= R.hangTicks ? 1 : Math.max(R.paceFloor, n / R.hangTicks);
+  }
+  function hands(S, i) {   // a hit by seat i: returns what the hits in a row leave of its send, and counts it
+    var R = S.R, B = S.B, m;
+    if (B.hand !== i) { B.run = 0; B.firstT = S.t; B.spent = !!R.catches && B.hits >= R.catches; B.hand = i; }
+    m = Math.pow(R.rehit, B.run / 2); B.run++; return m;   // 0.85 of the distance is the root of it in speed
   }
   function clone(B) { var c = {}, k; for (k in B) c[k] = B[k]; return c; }
 
@@ -283,32 +296,64 @@ var RL = (function () {
   // ---------------------------------------------------------------------------------------------- the players
   function free(P, t) { P.state = t ? 'wait' : 'free'; P.t = t || 0; P.rush = null; P.vx *= 0.2; P.vy *= 0.2; }
   function unit(x, y) { var l = len(x, y) || 1; return [x / l, y / l]; }
-  // The blow's line. A held way decides it; with none, the way the striker came at the body does (bearing, not a menu).
-  function lineOf(S, i, way, from, at) {
-    var R = S.R, P = S.P[i], O = S.P[1 - i], B = S.B, side = sdx(R, P.x, B.x) >= 0 ? 1 : -1, up = way[1] > 0, dn = way[1] < 0, h = way[0], a;
-    if (at !== undefined && at !== null) return atPartner(S, i, at);
+  function toward(S, i) { return sdx(S.R, S.B.x, S.P[1 - i].x) >= 0 ? 1 : -1; }   // the side the partner is on, from the body
+  // The blow's line. A held way decides it; with none, it goes on away from the side the striker came from.
+  function lineOf(S, i, way, from) {
+    var R = S.R, P = S.P[i], B = S.B, up = way[1] > 0, dn = way[1] < 0, h = way[0], a;
     if (dn) { a = sdx(R, from[0], B.x); a = Math.max(-0.342, Math.min(0.342, a / 400)); return [a, -Math.sqrt(1 - a * a)]; }   // down, tilted at most 20 degrees away from the striker's side
     if (up && h) return [h * 0.7071, 0.7071];
-    if (up) return [side * 0.2588, 0.9659];
-    if (h && !B.still && R.toPartner && h === (sdx(R, B.x, O.x) >= 0 ? 1 : -1)) return atPartner(S, i, 0);
+    if (up) return [(sdx(R, P.x, B.x) >= 0 ? 1 : -1) * 0.2588, 0.9659];
     if (h) return [h * 0.8660, 0.5];
-    if (B.still) { h = sdx(R, P.x, O.x) >= 0 ? 1 : -1; return [h * 0.7071, 0.7071]; }   // a launch with no way held goes up toward your partner
-    if (R.toPartner) return atPartner(S, i, 0);
-    return unit(sdx(R, from[0], B.x), B.y - from[1]);
+    if (B.still) { h = sdx(R, P.x, S.P[1 - i].x) >= 0 ? 1 : -1; return [h * 0.7071, 0.7071]; }   // a launch with no way held goes up toward your partner
+    return tableLine(S, sdx(R, from[0], B.x) >= 0 ? 1 : -1, R.blow);
+  }
+  function tableLine(S, h, blow) {
+    var R = S.R, B = S.B, a = B.y >= B.base + R.ceiling * BH ? 0 : R.rise[blow] * Math.PI / 180;
+    return [h * Math.cos(a), Math.sin(a)];
+  }
+  function flatArc(S, i, t) {   // a return: the lower of the two arcs that come down at the partner, at the speed this blow will give it; too weak to get there, as far towards them as it goes
+    var R = S.R, B = S.B, O = S.P[1 - i], dx = sdx(R, B.x, O.x), dy = O.y - B.y, h = dx >= 0 ? 1 : -1, a = 0, k, v, s, q;
+    dx = Math.max(1, Math.abs(dx));
+    for (k = 0; k < 12; k++) {
+      v = law(R, [B.vx, B.vy], { n: [h * Math.cos(a), Math.sin(a)], push: t.push, sent: t.sent, onward: t.onward }); s = v[0] * v[0] + v[1] * v[1];
+      q = s * s - R.g * (R.g * dx * dx + 2 * dy * s); a = q < 0 ? Math.PI / 4 : Math.atan((s - Math.sqrt(q)) / (R.g * dx));
+    }
+    return [h * Math.cos(a), Math.sin(a)];
   }
   function atPartner(S, i, off) {   // the way to the partner, lifted by what the fall will take off on the way; off: the thumb's error, radians
     var R = S.R, O = S.P[1 - i], B = S.B, dx = sdx(R, B.x, O.x), dy = O.y - B.y, t = len(dx, dy) / Math.min(R.cap, 1500), u = unit(dx, dy + 0.5 * R.g * t * t), c = Math.cos(off), z = Math.sin(off);
     return [u[0] * c - u[1] * z, u[0] * z + u[1] * c];
   }
-  function strike(S, i, push, way, from, at) {   // a blow lands: the one law, and the juggle's count
-    var P = S.P[i], B = S.B, R = S.R, n = lineOf(S, i, way, from, at), spike = n[1] < -0.9, over = B.spent, first = B.still;
+  function strike(S, i, push, way, from, at, thrown) {   // a blow lands: the one law, and the juggle's count
+    var P = S.P[i], O = S.P[1 - i], B = S.B, R = S.R, first = B.still, r = P.rush, m = 1, t, n, up, spike, over, room, aimed, side = way[0] && !way[1];
+    n = at === undefined || at === null ? lineOf(S, i, way, from) : atPartner(S, i, at); spike = n[1] < -0.9;
+    over = B.spent && !(r && r.ok && !(R.catches && B.hits >= R.catches));   // a rush that set off in time counts, if the clock runs out on the way
     if (over && !spike) { n = lineOf(S, i, [0, -1], from); spike = true; }   // a spent juggle: the next catch slams it (the game's rule today)
     if (B.held >= 0) free(S.P[B.held], 12);   // knocked out of the tackler's arms
-    count(S);
+    count(S); up = way[1] > 0 && !way[0];
+    if (!first) { m = hands(S, i); if (thrown && R.tenth) m = 1; }
+    t = { push: spike ? R.push.spike : push * m, sent: !first && !up && B.by === 1 - i ? R.sent : 1, fall: spike, plain: up, onward: !!thrown && R.tenth && !up };
+    // where a return goes: at the partner, if there is room. A sideways key only flies you there; on your own body, or in a throw, it has to point their way.
+    aimed = !way[0] && !way[1] && t.sent > 1;
+    if (R.tenth && !first) { if (side) aimed = t.sent > 1 || way[0] === toward(S, i); if (thrown && !up && !way[1]) aimed = way[0] === toward(S, i) || at !== undefined && at !== null; }
+    room = len(sdx(R, P.x, O.x), P.y - O.y) > R.close * BH;
+    if (aimed && !spike && room) n = flatArc(S, i, t);
+    if (thrown && R.tenth && up) { n = [0, 1]; t.push = R.push.up; }
+    t.n = n;
     B.spiked = spike; B.row = 0; B.over = -1; B.held = -1; B.state = 'air';
-    touch(S, first ? 'launch' : spike ? 'spike' : 'return', i, { n: n, push: spike ? Math.max(push, R.push.spike) : push, vs: [P.vx, P.vy], fall: spike });
+    B.own = first && !up && n[0] * (sdx(R, P.x, O.x) >= 0 ? 1 : -1) > 0 || aimed && room || spike ? i : -1;   // on its way to the partner: theirs to hit
+    touch(S, first ? 'launch' : spike ? 'spike' : thrown && R.tenth ? 'throw' : 'return', i, t);
+    if (first) { B.fl = true; B.k = 1; B.base = B.y; B.trv = 1 + (R.travel - 1) * Math.abs(n[0]) / (Math.abs(n[0]) + Math.abs(n[1])); } else hang(S);
     B.by = i; B.stop = R.stop;
     P.face = n[0] >= 0 ? 1 : -1; free(P, R.stop + R.recover);
+  }
+  function theirs(S, i, way) {   // your own send to your partner is not yours to hit again, unless you point at it, until they touch it, it lands or it has gone past them
+    var B = S.B, P = S.P[i], O = S.P[1 - i], u, w;
+    if (!S.R.tenth || B.own !== i || B.by !== i || B.lands) return false;
+    if (B.spiked) return true;
+    if (sdx(S.R, O.x, B.x) * sdx(S.R, P.x, O.x) > 0) return false;   // past them
+    if (!way[0] && !way[1]) return true;
+    u = unit(sdx(S.R, P.x, B.x), B.y - P.y); w = unit(way[0], way[1]); return u[0] * w[0] + u[1] * w[1] < 0.7;
   }
   function count(S) {   // a catch, by anyone, with anything
     var B = S.B, R = S.R;
@@ -316,16 +361,28 @@ var RL = (function () {
     B.hits++; if (B.firstT < 0) B.firstT = S.t;
     if (R.catches && B.hits >= R.catches) B.spent = true;
   }
-  function begin(S, i, kind, way, at, push) {   // a press at the body: fly at where it is going to be
-    var P = S.P[i], m = solve(S, P);
-    if (!m) { S.ev.push({ k: 'noreach', who: i }); return false; }
-    P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || S.R.push.heavy, from: [P.x, P.y] };
+  function begin(S, i, kind, way, at, push) {   // a press at the body: in reach, a lunge; beyond it, the rush, at where it is going to be
+    var P = S.P[i], R = S.R, B = S.B, d = len(sdx(R, P.x, B.x), B.y - P.y), near = kind === 'hit' && B.state === 'air' && d <= R.lunge.reach, m = near ? { n: R.lunge.wind[R.blow] + Math.max(R.lunge.least, Math.ceil(d / (R.lunge.speed * DT))) } : solve(S, P);
+    if (!m || kind === 'hit' && theirs(S, i, way)) { S.ev.push({ k: 'noreach', who: i }); return false; }
+    P.state = 'rush'; P.t = 0; P.rush = { kind: kind, way: way, at: at, push: push || R.push[R.blow], from: [P.x, P.y], fly: near ? 'lunge' : 'rush', n: m.n, ok: !B.spent };
     S.ev.push({ k: 'press', who: i, kind: kind, n: m.n });
     return true;
   }
+  function stepLunge(S, i) {   // the game's own: a wind-up, then a flight timed to land on its tick, following the body
+    var P = S.P[i], R = S.R, B = clone(S.B), r = P.rush, left, k, dx, dy, side;
+    if (S.B.state !== 'air' || S.B.spent && S.B.spiked) { free(P, 8); return; }
+    P.t++; left = r.n - P.t;
+    if (P.t <= R.lunge.wind[R.blow]) { drift(S, P, [0, 0]); if (P.t === R.lunge.wind[R.blow]) r.side = sdx(R, S.B.x, P.x) >= 0 ? 1 : -1; return; }
+    dx = sdx(R, P.x, S.B.x); dy = S.B.y - P.y; if (len(dx, dy) > R.lunge.reach * 1.02) { free(P, 8); S.ev.push({ k: 'whiff', who: i }); return; }
+    for (k = 0; k < left; k++) { flyTick(S, B, false); if (B.state === 'down') break; }
+    side = r.side; dx = sdx(R, P.x, B.x) + side * 60; dy = B.y - P.y; k = Math.max(1, left + 1);
+    P.vx = dx / k / DT; P.vy = dy / k / DT; P.x = wrap(R, P.x + dx / k); P.y = Math.max(R.floorY, P.y + dy / k); P.face = -side;
+    if (left <= 0) { r.from = [wrap(R, S.B.x + side * 100), S.B.y]; strike(S, i, r.push, r.way, r.from, r.at); }
+  }
   function stepRush(S, i) {
+    if (S.P[i].rush.fly === 'lunge') { stepLunge(S, i); return; }
     var P = S.P[i], R = S.R, B = S.B, m = solve(S, P), d, sp, u, dist;
-        if (!m) { free(P, 8); S.ev.push({ k: 'short', who: i }); return; }
+    if (!m) { free(P, 8); S.ev.push({ k: 'short', who: i }); return; }
     d = [sdx(R, P.x, m.x), m.y - P.y]; dist = len(d[0], d[1]);
     if (P.t > 0 && dist > 2 * R.contact && P.vx * d[0] + P.vy * d[1] < 0) { free(P, 8); S.ev.push({ k: 'short', who: i }); return; }   // it is behind the striker now: a rush never turns to follow
     if (R.late && P.t === 0 && !B.still && !m.hop && m.n > R.late && sdx(R, P.x, B.x) * B.vx + (B.y - P.y) * B.vy < 0) { drift(S, P, [0, 0]); return; }   // claimed, and still coming: let it come
@@ -337,17 +394,17 @@ var RL = (function () {
       else tackle(S, i);
     }
   }
-  function tackle(S, i) {   // two bodies go on together: their momentum, shared by weight
+  function tackle(S, i) {   // two bodies go on together, at half the tackler's speed
     var P = S.P[i], B = S.B;
     if (B.held >= 0) free(S.P[B.held], 12);
-    count(S); B.spiked = false; B.row = 0; B.over = -1; B.state = 'air';
-    touch(S, 'tackle', i, { with: [P.vx, P.vy], m: S.R.own });
-    B.held = i; B.by = i; P.state = 'carry'; P.t = 0; P.rush = null; P.grabT = S.t;
+    count(S); hands(S, i); B.spiked = false; B.row = 0; B.over = -1; B.state = 'air'; B.fl = false; B.trv = 1; B.k = 1;
+    touch(S, 'tackle', i, { with: [P.vx, P.vy] });
+    B.held = i; B.by = i; B.own = -1; P.state = 'carry'; P.t = 0; P.rush = null; P.grabT = S.t;
   }
   function stepCarry(S, i, hit, letGo, way) {
     var P = S.P[i], B = S.B, R = S.R, sp;
     P.t++; P.vx = B.vx; P.vy = B.vy;
-    if (hit) { B.held = -1; strike(S, i, R.push.heavy, way[0] || way[1] ? way : [B.vx >= 0 ? 1 : -1, 0], [P.x, P.y], S.P[i].throwAt); return; }
+    if (hit) { B.held = -1; strike(S, i, R.tenth ? R.push.heavy : R.push[R.blow], way[0] || way[1] ? way : [B.vx >= 0 ? 1 : -1, 0], [P.x, P.y], P.throwAt, true); return; }
     if (letGo || P.t >= R.carryTicks) { B.held = -1; free(P, 12); return; }
     sp = len(B.vx, B.vy) || 1; P.x = wrap(R, B.x - B.vx / sp * 60); P.y = Math.max(R.floorY, B.y - B.vy / sp * 60);
   }
@@ -383,7 +440,7 @@ var RL = (function () {
     if (B.state === 'ready') {   // a body at rest: hold to wind up, let go to launch
       if (inp.hit) { P.held++; drift(S, P, [way[0] * 0.3, way[1] * 0.3]); return; }
       if (up && P.held) {
-        k = P.held >= R.charge[2] ? R.push.level3 : P.held >= R.charge[1] ? R.push.level2 : R.push.heavy; P.held = 0;
+        k = P.held >= R.charge[2] ? R.push.level3 : P.held >= R.charge[1] ? R.push.level2 : R.push.tap; P.held = 0;
         if (len(sdx(R, P.x, B.x), B.y - P.y) < 400) { P.vx = P.vy = 0; strike(S, i, k, way, [P.x, P.y]); } else begin(S, i, 'hit', way, null, k);
         return;
       }
@@ -400,12 +457,12 @@ var RL = (function () {
 
   // ---------------------------------------------------------------------------------------------- shots and beams
   function stepShots(S) {
-    var R = S.R, k, s, B = S.B, T = R.tower, dx;
+    var R = S.R, k, s, B = S.B, T = R.tower, dx, m;
     for (k = S.shots.length - 1; k >= 0; k--) {
       s = S.shots[k]; s.t++; s.x = wrap(R, s.x + s.u[0] * R.bolt.speed * DT); s.y += s.u[1] * R.bolt.speed * DT; dx = sdx(R, T.x, s.x);
       if ((B.state === 'air' || B.state === 'ready') && len(sdx(R, s.x, B.x), B.y - s.y) <= R.bolt.r + 30) {
         count(S); B.state = 'air'; B.row = 0; B.over = -1;
-        touch(S, 'bolt', s.who, { add: [s.u[0] * R.push.bolt, s.u[1] * R.push.bolt] }); B.by = s.who; S.shots.splice(k, 1); continue;
+        if (B.still) B.base = B.y; m = R.push.bolt * Math.pow(R.rehit, B.run++ / 2); dx = tableLine(S, s.u[0] >= 0 ? 1 : -1, 'light'); B.spiked = false; touch(S, 'bolt', s.who, { add: [dx[0] * m, dx[1] * m] }); hang(S); if (B.by < 0) B.by = s.who; S.shots.splice(k, 1); continue;
       }
       if (s.t > R.bolt.life || s.y < 0 || (towerUp(S) && Math.abs(dx) < T.w / 2 && s.y < T.h)) S.shots.splice(k, 1);
     }
@@ -417,23 +474,25 @@ var RL = (function () {
     dx = sdx(R, b.x, px); dy = py - b.y; a = dx * b.u[0] + dy * b.u[1]; c = dx * b.u[1] - dy * b.u[0];
     return a >= tail && a <= f + 60 && Math.abs(c) <= G.half[b.stage] ? { a: a, c: c } : null;
   }
+  function beamAdd(S, b, c) {   // one push a beam: the speed the body has along it, plus the push, and nothing sideways; a second beam at the same time only adds its own
+    var R = S.R, B = S.B, u = b.u, p = R.carry[b.stage] * c, a = B.vx * u[0] + B.vy * u[1];
+    if (S.beams.some(function (q) { return q !== b && q.touched && inBeam(S, q, B.x, B.y); })) return [u[0] * p, u[1] * p];
+    return [u[0] * (a + p) - B.vx, u[1] * (a + p) - B.vy];
+  }
   function stepBeams(S) {
-    var R = S.R, G = R.beam, k, b, B = S.B, m, c, now = 0;
+    var R = S.R, G = R.beam, k, b, B = S.B, c, now = 0;
     for (k = S.beams.length - 1; k >= 0; k--) {
       b = S.beams[k]; b.t++;
       if (G.front[b.stage] * DT * (b.t - G.lasts[b.stage]) > G.reach) { S.beams.splice(k, 1); continue; }
       if (B.state !== 'air' && B.state !== 'ready') continue;
-      m = inBeam(S, b, B.x, B.y); if (!m) continue;
-      now++;
-      if (!b.touched) { count(S); B.state = 'air'; B.row = 0; B.over = -1; B.spiked = false; }
-      c = B.held >= 0 ? R.heft / (R.heft + R.own) : 1;   // a carried body weighs what the pair weighs
-      touch(S, 'beam', b.who, { add: [b.u[0] * G.push[b.stage] * c, b.u[1] * G.push[b.stage] * c] }, !b.touched);
-      if (!b.touched) b.line = S.chain[S.chain.length - 1];
-      b.touched = true; B.by = b.who; B.stop = 0; b.ticks = (b.ticks || 0) + 1;
-      if (R.grip) { c = B.vx * b.u[1] - B.vy * b.u[0]; touch(S, 'beam', b.who, { add: [-b.u[1] * c * R.grip * R.heft, b.u[0] * c * R.grip * R.heft] }, false); }
-      if (S.chain[S.chain.length - 1] === b.line) b.line.is = len(B.vx, B.vy);   // the record's speed, until something else touches it
+      if (!inBeam(S, b, B.x, B.y)) continue;
+      now++; if (b.touched) continue;
+      if (B.still) B.base = B.y; count(S); hands(S, b.who); B.state = 'air'; B.row = 0; B.over = -1; B.spiked = false;
+      c = B.held >= 0 ? 0.5 : 1;   // on a tackled pair the push is shared
+      touch(S, 'beam', b.who, { add: beamAdd(S, b, c) });
+      b.touched = true; B.by = b.who; B.own = -1; B.stop = 0; hang(S);
     }
-    if (now > 1 && !B.crossed) { B.crossed = true; S.ev.push({ k: 'crossed' }); S.chain.push({ t: S.t, src: 'crossed', who: -1, was: 0, is: len(B.vx, B.vy), y: B.y }); }
+    if (now > 1 && S.beams.filter(function (q) { return q.touched; }).length > 1 && !B.crossed) { B.crossed = true; S.ev.push({ k: 'crossed' }); S.chain.push({ t: S.t, src: 'crossed', who: -1, was: 0, is: len(B.vx, B.vy), y: B.y }); }
   }
 
   // ---------------------------------------------------------------------------------------------- one tick
@@ -453,7 +512,7 @@ var RL = (function () {
   // It sees a touch, takes its time (ticks), then does one thing. style: rally, spike, beam, tackle, bolt, mix. One seed, one replay.
   // patience: 0, it presses as soon as it has reacted; n, it lets the body come and presses when the meeting is n ticks away or less.
   function ai(S, i, style, react, patience) {
-    var P = S.P[i], O = S.P[1 - i], B = S.B, R = S.R, A = P.ai, inp = { x: 0, y: 0, hit: false, beam: false, grab: false }, last = B.lastT, r, m;
+    var P = S.P[i], B = S.B, R = S.R, A = P.ai, inp = { x: 0, y: 0, hit: false, beam: false, grab: false }, last = B.lastT, r, m;
     react = react || 20;
     if (B.state === 'ready') {
       if (S.server !== i) { A.seen = -1; return goHome(S, i, inp); }
@@ -462,13 +521,13 @@ var RL = (function () {
       return inp;
     }
     if (B.state !== 'air') return goHome(S, i, inp);
-    if (P.state === 'carry') { if (P.t > A.up) { inp.hit = !P.hitPrev; inp.y = A.level ? -1 : 1; if (!A.level) inp.at = A.off; } return inp; }
+    if (P.state === 'carry') { if (P.t > A.up) { inp.hit = !P.hitPrev; inp.y = A.level ? -1 : R.tenth ? 0 : 1; if (!A.level) inp.at = A.off; } return inp; }
     if (A.seen !== last) {   // something touched it: decide again
       A.seen = last; r = rnd(S);
       A.act = style === 'mix' ? (B.hits >= 1 && r < 0.3 ? 'spike' : r < 0.55 ? 'rally' : r < 0.75 ? 'beam' : 'tackle') : style;
       A.at = S.t + Math.max(4, Math.round(react + (rnd(S) + rnd(S) - 1) * 6)); A.up = 8 + Math.floor(rnd(S) * 20); A.level = rnd(S) < 0.6 ? 1 : 0;
       A.stage = rnd(S) < 0.5 ? 0 : 1; A.off = (rnd(S) + rnd(S) - 1) * 0.35;   // up to 20 degrees off, most often under 10
-      if (B.by === i && style !== 'solo') A.act = 'watch';   // its own send: the partner's turn
+      if (B.by === i) A.act = 'watch';   // its own send: the partner's turn
     }
     if (P.state !== 'free' || A.act === 'watch') { if (P.lit && A.act === 'beam') inp.beam = P.lit < R.beam.charge[A.stage] + 1; return A.act === 'watch' ? goHome(S, i, inp) : inp; }
     if (S.t < A.at) return goHome(S, i, inp);
@@ -479,7 +538,7 @@ var RL = (function () {
     if (A.act === 'beam') { inp.beam = P.lit < R.beam.charge[A.stage] + 1; return inp; }
     if (A.act === 'bolt') { inp.beam = !P.beamPrev && S.t - P.boltT >= R.bolt.gap; return inp; }
     if (A.act === 'tackle') { if (S.t - P.grabT < R.grabWait) A.act = 'rally'; else { inp.grab = !P.grabPrev; return inp; } }
-    if (A.act === 'spike') inp.y = -1; else if (P.ai.aim === 'rise') inp.x = sdx(R, B.x, O.x) >= 0 ? 1 : -1; else if (P.ai.aim !== 'line') inp.at = A.off;
+    if (A.act === 'spike') inp.y = -1;
     inp.hit = !P.hitPrev;
     return inp;
   }
@@ -489,7 +548,7 @@ var RL = (function () {
     return inp;
   }
 
-  return { RULES: RULES, BH: BH, law: law, start: start, step: step, ai: ai, solve: solve, lead: lead, sdx: sdx, wrap: wrap, rnd: rnd, inBeam: inBeam, towerUp: towerUp };
+  return { RULES: RULES, BH: BH, law: law, start: start, serve: serve, step: step, ai: ai, solve: solve, lead: lead, sdx: sdx, wrap: wrap, rnd: rnd, inBeam: inBeam, towerUp: towerUp };
 })();
 </script>
 
@@ -501,19 +560,19 @@ var RL = (function () {
   var FOE = { body: '#9a86d8', dark: '#554a86', lite: '#d9d0f5', spent: '#77718c' };
   var WHO = ['You and the computer', 'Two players', 'The computer plays both'];
   var STYLES = [['mix', 'Mixes it up'], ['rally', 'Sends it back'], ['spike', 'Spikes'], ['beam', 'Beams'], ['tackle', 'Tackles'], ['bolt', 'Shoots']];
-  var QUICK = [['Slow', 30], ['Middling', 20], ['Quick', 12]], LINES = ['At your partner', 'On along the way you flew in'];
+  var QUICK = [['Slow', 30], ['Middling', 20], ['Quick', 12]], BLOWS = [['Light', 'light'], ['Medium', 'medium'], ['Heavy', 'heavy']], GAP = 16;
   var TOWERS = [['Weak', 1], ['Middling', 5], ['Strong', 15]], SPEEDS = [['Full', 1], ['Three quarters', 0.75], ['Half', 0.5]];
   var two = function (v) { return v.toFixed(2); };
   var SLIDERS = [
-    { k: 'keep', name: 'Speed kept, met head-on', min: 0, max: 1, step: 0.05, show: two },
-    { k: 'share', name: 'Your own speed that goes in', min: 0, max: 1, step: 0.05, show: two },
+    { k: 'keep', name: 'Speed kept when turned back', min: 0, max: 1, step: 0.05, show: two },
+    { k: 'sent', name: 'A hit on your partner\'s send counts', min: 1, max: 5, step: 0.1, show: function (v) { return v.toFixed(1); } },
     { k: 'cap', name: 'Top speed after a hit', min: 1000, max: 4000, step: 100, show: num },
     { k: 'heft', name: 'The body\'s weight', min: 0.5, max: 3, step: 0.25, show: two },
     { k: 'catches', name: 'Hits before it is spent', min: 1, max: 13, step: 1, none: 13, show: function (v) { return v === 13 ? 'no limit' : String(v); } },
-    { k: 'window', name: 'Time before it is spent', min: 0.5, max: 6.5, step: 0.5, none: 6.5, show: function (v) { return v === 6.5 ? 'no limit' : v.toFixed(1) + ' s'; } }];
-  var U = { who: 0, style: 0, quick: 1, line: 0, late: false, tower: 1, speed: 0, sound: true, v: {}, best: 0, fast: 0, round: 0 };
+    { k: 'window', name: 'Time before it is spent, each send', min: 0.5, max: 6.5, step: 0.5, none: 6.5, show: function (v) { return v === 6.5 ? 'no limit' : v.toFixed(1) + ' s'; } }];
+  var U = { who: 0, style: 1, quick: 1, blow: 1, late: false, tower: 1, speed: 0, sound: true, v: {}, best: 0, fast: 0, round: 0 };
   SLIDERS.forEach(function (d) { U.v[d.k] = R0[d.k]; });
-  var S = null, keys = {}, cam = { x: 0, k: 0.3 }, stars = [], bits = [], frozen = false, said = '', posed = null;
+  var S = null, keys = {}, cam = { x: 0, k: 0.5 }, stars = [], bits = [], path = [], frozen = false, said = '', posed = null;
 
   function num(v) { v = Math.round(v); return v >= 1000 ? Math.floor(v / 1000) + ',' + String(v % 1000).padStart(3, '0') : String(v); }
 
@@ -532,7 +591,7 @@ var RL = (function () {
   function numbers() {
     var o = {};
     SLIDERS.forEach(function (d) { o[d.k] = d.none !== undefined && U.v[d.k] === d.none ? 0 : U.v[d.k]; });
-    o.toPartner = U.line === 0; o.late = U.late ? 14 : 0;
+    o.blow = BLOWS[U.blow][1]; o.late = U.late ? 14 : 0;
     return o;
   }
   function apply() {   // a slider moves the numbers under a running sitting
@@ -541,9 +600,15 @@ var RL = (function () {
     S.R.tower.strength = TOWERS[U.tower][1];
   }
   function begin(seed) {
-    U.round++; S = RL.start(numbers(), seed || 7919 * U.round + 5); apply(); stars = []; bits = []; U.best = 0; U.fast = 0;
-    cam.x = RL.wrap(S.R, S.P[0].x + RL.sdx(S.R, S.P[0].x, S.P[1].x) / 2); cam.k = 0.3;
+    U.round++; S = RL.start(numbers(), seed || 7919 * U.round + 5, { gap: GAP }); apply(); stars = []; bits = []; path = []; U.best = 0; U.fast = 0;
+    cam.x = RL.wrap(S.R, S.P[0].x + RL.sdx(S.R, S.P[0].x, S.P[1].x) / 2); cam.k = 0.6;
     serveSay(); document.getElementById('score').textContent = '';
+  }
+  function again() {   // a new serve: the same launcher, everybody home, the sitting's best kept
+    var i, P; if (S.B.state !== 'down') S.served--;
+    for (i = 0; i < 2; i++) { P = S.P[i]; P.x = S.home[i]; P.y = 260; P.vx = P.vy = 0; P.state = 'free'; P.t = 0; P.rush = null; P.buf = ''; P.held = 0; P.lit = 0; P.face = i ? -1 : 1; P.ai.seen = -1; }
+    S.beams = []; S.shots = []; S.tower = { taken: 0, down: false, marks: 0 }; stars = []; bits = []; path = [];
+    RL.serve(S); serveSay();
   }
   function names(i) { return (U.who === 0 ? ['You', 'Computer'] : U.who === 1 ? ['Player 1', 'Player 2'] : ['Left', 'Right'])[i]; }
   function human(i) { return i === 0 ? U.who < 2 : U.who === 1; }
@@ -562,12 +627,14 @@ var RL = (function () {
     var i, e, inp = [0, 1].map(function (j) { return posed ? RL.ai(S, j, posed[j], 20, 14) : human(j) ? read(j) : RL.ai(S, j, STYLES[U.style][0], QUICK[U.quick][1], 14); });
     RL.step(S, inp);
     for (i = 0; i < S.ev.length; i++) happened(S.ev[i]);
+    if (S.B.state === 'air' && S.B.stop <= 0) { path.unshift([S.B.x, S.B.y]); if (path.length > 18) path.pop(); }
     for (i = stars.length - 1; i >= 0; i--) if (++stars[i].t > 7) stars.splice(i, 1);
     for (i = bits.length - 1; i >= 0; i--) { e = bits[i]; e.t++; e.vy -= 10; e.x += e.vx / 60; e.y += e.vy / 60; if (e.y < 0 || e.t > 90) bits.splice(i, 1); }
     look();
   }
   function happened(e) {
     var n, d, f = Math.min(1, (e.is || 0) / 2500);
+    if (e.k === 'touch' || e.k === 'serve' || e.k === 'hop') path = [];   // the trail is this send's alone
     if (e.k === 'touch' && e.src !== 'beam') {
       stars.push({ x: e.x, y: e.y, t: 0, who: e.who, r: 12 + 22 * f }); if (stars.length > 6) stars.shift();
       tone(170 - 90 * f, 0.09 + 0.1 * f, 0.25 + 0.35 * f, e.who < 0 ? 'triangle' : 'sine');
@@ -587,10 +654,10 @@ var RL = (function () {
   }
   function look() {   // one eased picture that always holds both players and the body
     var R = S.R, a = S.P[0], b = S.P[1], B = S.B, x1 = RL.sdx(R, cam.x, a.x), x2 = RL.sdx(R, cam.x, b.x), x3 = RL.sdx(R, cam.x, B.x);
-    var lo = Math.min(x1, x2, x3), hi = Math.max(x1, x2, x3), top = Math.max(a.y, b.y, B.y) + 220;
-    var k = Math.min(W / Math.max(38 * BH, hi - lo + 14 * BH), (GY - 20) / Math.max(12 * BH, top));
+    var lo = Math.min(x1, x2, x3), hi = Math.max(x1, x2, x3), top = Math.max(a.y, b.y, B.y) + 130;
+    var k = Math.min(W / Math.max(18 * BH, hi - lo + 7 * BH), (GY - 10) / Math.max(8 * BH, top));
     cam.x = RL.wrap(R, cam.x + (lo + hi) / 2 * 0.1);
-    cam.k += (k - cam.k) * (k < cam.k ? 0.16 : 0.04);
+    cam.k += (k - cam.k) * (k < cam.k ? 0.1 : 0.015);
   }
 
   // ----- drawing: flat colours, hard edges
@@ -599,11 +666,29 @@ var RL = (function () {
   function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); }
   function disc(x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
   function poly(p, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(p[0], p[1]); for (var i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]); ctx.fill(); }
-  function trail(x, y, vx, vy, w, c) {   // a hard wedge behind something fast: longer is faster
+  function trail(x, y, vx, vy, w, c) {   // a short hard wedge behind a fighter flying in
     var sp = Math.sqrt(vx * vx + vy * vy), l; if (sp < 500) return;
-    l = sp * 0.11 * cam.k; vx /= sp; vy /= -sp;
+    l = 1.6 * BH * cam.k; vx /= sp; vy /= -sp;
     poly([x - vy * w, y + vx * w, x + vy * w, y - vx * w, x - vx * l, y - vy * l], c);
   }
+  // the body's trail: the way it has really come, in the colour of whoever sent it. Longer, wider and one colour more as it gets faster. Hard edges, nothing fades.
+  function ribbon(n, w, c) {
+    var L = [], R2 = [], i, a, b, dx, dy, l, h; if (n > path.length) n = path.length; if (n < 2) return;
+    for (i = 0; i < n; i++) {
+      a = path[Math.max(0, i - 1)]; b = path[Math.min(n - 1, i + 1)]; dx = RL.sdx(S.R, a[0], b[0]); dy = -(b[1] - a[1]); l = Math.sqrt(dx * dx + dy * dy) || 1; h = w * (1 - i / (n - 1));
+      L.push(X(path[i][0]) - dy / l * h, Y(path[i][1]) + dx / l * h); R2.unshift(X(path[i][0]) + dy / l * h, Y(path[i][1]) - dx / l * h);
+    }
+    for (i = 0; i < R2.length; i += 2) L.push(R2[i], R2[i + 1]);
+    poly(L, c);
+  }
+  function wake() {
+    var B = S.B, sp = Math.sqrt(B.vx * B.vx + B.vy * B.vy), f = Math.max(0, Math.min(1, (sp - 700) / 1700)), n = Math.round(5 + 11 * f), r = size(), c = B.by < 0 ? { body: FOE.dark, mid: FOE.body, lite: FOE.lite } : COL[B.by];
+    if (B.state !== 'air' || B.stop > 0 || sp < 500) return;
+    ribbon(n, r * (0.7 + 0.5 * f), c.body);
+    if (sp >= 1400) ribbon(Math.round(n * 0.7), r * (0.4 + 0.3 * f), c.mid);
+    if (sp >= 2000) ribbon(Math.round(n * 0.45), r * 0.35, c.lite);
+  }
+  function size() { return Math.max(9, (20 + 14 * Math.sqrt(S.R.heft)) * cam.k); }
   function fighter(P, col) {
     var h = Math.max(30, 75 * cam.k), x = X(P.x), y = Y(P.y), d = P.face, u = h / 30, low = P.state === 'rush' || P.state === 'carry', C = R0.beam.charge, r;
     if (low) trail(x, y, P.vx, P.vy, 5 * u, col.dark);
@@ -618,8 +703,7 @@ var RL = (function () {
     if (P.lit) disc(x + d * 14 * u, y - 3 * u, (P.lit >= C[2] ? 5.4 : P.lit >= C[1] ? 4 : P.lit >= C[0] ? 2.8 : 1.6) * u, col.mid);
   }
   function foe(B) {
-    var r = Math.max(9, (20 + 14 * Math.sqrt(S.R.heft)) * cam.k), x = X(B.x), y = Y(B.y), p = [], i, a;
-    if (B.state === 'air' && B.stop <= 0) trail(x, y, B.vx, B.vy, r * 0.8, FOE.dark);
+    var r = size(), x = X(B.x), y = Y(B.y), p = [], i, a;
     for (i = 0; i < 6; i++) { a = B.spin + i * 1.0472; p.push(x + Math.cos(a) * r, y + Math.sin(a) * r); }
     poly(p, B.spent ? FOE.spent : FOE.body);
     disc(x + Math.cos(B.spin) * r * 0.45, y + Math.sin(B.spin) * r * 0.45, r * 0.24, FOE.lite);
@@ -646,10 +730,10 @@ var RL = (function () {
       ctx.lineTo(x + (i % 2 ? -0.1 : 0.2) * w, GY - h * (0.16 + i * 0.08)); ctx.stroke();
     }
   }
-  var DID = { launch: 'launched it', 'return': 'sent it back', spike: 'spiked it', tackle: 'tackled it', beam: 'beamed it', bolt: 'shot it', bounce: 'Off the tower', glance: 'Off the tower', through: 'Through the tower',
+  var DID = { launch: 'launched it', 'return': 'sent it back', spike: 'spiked it', 'throw': 'threw it', tackle: 'tackled it', beam: 'beamed it', bolt: 'shot it', bounce: 'Off the tower', glance: 'Off the tower', through: 'Through the tower',
     embed: 'Stuck in the tower', stop: 'Stopped at the tower', hop: 'It bounced', crossed: 'Both beams on it' };
   function strip() {   // the readout, under the picture: one box a hit, with a bar for the speed it left at
-    var y0 = VIEW + 4, C = S ? (S.done ? S.done.chain : S.chain) : [], from = Math.max(0, C.length - 7), cap = Math.max(2500, S ? S.R.cap : 0), F = 'px system-ui, "Segoe UI", sans-serif', i, c, x, h, p, how;
+    var y0 = VIEW + 4, C = S ? (S.done ? S.done.chain : S.chain) : [], from = Math.max(0, C.length - 7), cap = Math.max(2500, S ? S.R.cap : 0), F = 'px system-ui, "Segoe UI", sans-serif', i, c, x, h, p;
     rect(0, VIEW, W, H - VIEW, '#17191d'); rect(0, VIEW, W, 2, '#343941');
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     if (!C.length) { ctx.font = 15 + F; ctx.fillStyle = '#aeb4bd'; ctx.fillText('Each hit shows here, with the speed the body left at.', 16, y0 + 50); return; }
@@ -658,10 +742,9 @@ var RL = (function () {
       rect(x, y0 + 10, 12, 84, '#262a31'); rect(x, y0 + 94 - h, 12, h, c.who < 0 ? '#8a909a' : COL[c.who].mid);
       ctx.font = 15 + F;
       if (c.who >= 0) { ctx.fillStyle = COL[c.who].lite; ctx.fillText(names(c.who), x + 20, y0 + 16); }
-      ctx.fillStyle = '#e6e8ec'; ctx.fillText(DID[c.src] || c.src, x + 20, y0 + 36);
+      ctx.fillStyle = '#e6e8ec'; ctx.fillText(c.src === 'return' && c.sent === 1 ? 'hit it' : DID[c.src] || c.src, x + 20, y0 + 36);
       ctx.font = 20 + F; ctx.fillText(num(c.is), x + 20, y0 + 61);
-      how = c.src !== 'return' ? '' : c.on > 0.5 ? 'head-on' : c.on < -0.5 ? 'from behind' : 'across';
-      ctx.font = 14 + F; ctx.fillStyle = '#aeb4bd'; ctx.fillText(how + (how && p ? ', ' : '') + (p ? ((c.t - p.t) / 60).toFixed(1) + ' s' : ''), x + 20, y0 + 85);
+      ctx.font = 14 + F; ctx.fillStyle = '#aeb4bd'; if (p) ctx.fillText('after ' + ((c.t - p.t) / 60).toFixed(1) + ' s', x + 20, y0 + 85);
     }
   }
   function draw() {
@@ -683,6 +766,7 @@ var RL = (function () {
       for (k = 0; k < 12; k++) { a = k * 0.5236; p.push(X(s.x) + Math.cos(a) * r * (k % 2 ? 0.45 : 1), Y(s.y) + Math.sin(a) * r * (k % 2 ? 0.45 : 1)); }
       poly(p, s.who < 0 ? '#aeb4bd' : COL[s.who].lite);
     }
+    wake();
     fighter(S.P[0], COL[0]); fighter(S.P[1], COL[1]);
     foe(S.B);
     for (i = 0; i < bits.length; i++) { s = bits[i]; r = Math.max(3, 9 * cam.k); rect(X(s.x) - r / 2, Y(s.y) - r / 2, r, r, '#5d6b87'); }
@@ -703,7 +787,7 @@ var RL = (function () {
     buttons('who', WHO, function (i) { U.who = i; document.getElementById('compBox').hidden = i === 1; if (S) begin(); }, function () { return U.who; });
     buttons('styles', STYLES.map(function (a) { return a[1]; }), function (i) { U.style = i; }, function () { return U.style; });
     buttons('quick', QUICK.map(first), function (i) { U.quick = i; }, function () { return U.quick; });
-    buttons('lines', LINES, function (i) { U.line = i; apply(); }, function () { return U.line; });
+    buttons('blows', BLOWS.map(first), function (i) { U.blow = i; apply(); }, function () { return U.blow; });
     buttons('towers', TOWERS.map(first), function (i) { U.tower = i; if (S) S.tower = { taken: 0, down: false, marks: 0 }; apply(); }, function () { return U.tower; });
     buttons('speeds', SPEEDS.map(first), function (i) { U.speed = i; }, function () { return U.speed; });
     document.getElementById('compBox').hidden = U.who === 1; document.getElementById('kLate').checked = U.late;
@@ -715,11 +799,11 @@ var RL = (function () {
       l.appendChild(a); l.appendChild(r); l.appendChild(o); box.appendChild(l);
     });
   }
-  function go() { audio(); frozen = false; posed = null; begin(); document.getElementById('bStart').textContent = 'Start over'; }
+  function go() { audio(); frozen = false; posed = null; if (S) again(); else begin(); document.getElementById('bStart').textContent = 'New serve'; }
   refresh();
   document.getElementById('kLate').addEventListener('change', function (e) { U.late = e.target.checked; apply(); });
   document.getElementById('kSound').addEventListener('change', function (e) { U.sound = e.target.checked; });
-  document.getElementById('bReset').addEventListener('click', function () { SLIDERS.forEach(function (d) { U.v[d.k] = R0[d.k]; }); U.tower = 1; refresh(); apply(); });
+  document.getElementById('bReset').addEventListener('click', function () { SLIDERS.forEach(function (d) { U.v[d.k] = R0[d.k]; }); U.tower = 1; U.blow = 1; U.late = false; refresh(); apply(); });
   document.getElementById('bStart').addEventListener('click', function () { go(); cv.focus(); });
   window.addEventListener('keydown', function (e) {
     var k = e.key.length === 1 ? e.key.toLowerCase() : e.key, arrow = k.indexOf('Arrow') === 0;
@@ -733,20 +817,24 @@ var RL = (function () {
   window.addEventListener('blur', function () { keys = {}; });
 
   var Q = R0.push, pct = function (v) { return Math.round(v * 100) + ' parts in a hundred'; };
-  [ 'One rule for every hit, whoever makes it. The body leaves with the hit\'s own push divided by its weight, plus ' + pct(R0.share) + ' of the speed you flew in at, plus ' + pct(R0.keep) + ' of its own speed if it was coming at you.',
-    'If you chase it down from behind, or catch it from the side, it keeps nothing.',
-    'Speeds are in the game\'s units a second. A body height is 75, so 1,500 is 20 body heights a second.',
-    'A hit in the air pushes ' + num(Q.heavy) + '. A launch pushes ' + num(Q.heavy) + ', ' + num(Q.level2) + ' or ' + num(Q.level3) + ', by how long you wind it up: the second step comes at ' + (R0.charge[1] / 60).toFixed(1) + ' seconds and the third at ' + (R0.charge[2] / 60).toFixed(1) + '.',
-    'A spike pushes ' + num(Q.spike) + ' down. The faster it lands, the bigger the crater.',
-    'A shot shoves by ' + Q.bolt + '. A beam shoves for as long as the body is inside it. Hold it longer for a stronger one. Two beams both shove.',
-    'A tackle: you and the body go on together at your shared speed, and nothing pulls you down. Hit throws it.',
-    'You fly in at up to ' + num(R0.flat) + ', to where the body is going to be. If your partner hits it somewhere else first, you stop short.',
+  [ 'One rule for every hit, whoever makes it. The body leaves with the hit\'s own push, plus ' + pct(R0.keep) + ' of any speed it had the other way.',
+    'If your partner was the last to send it, your hit\'s push counts ' + R0.sent + ' times. That is why a rally climbs. On any other body it counts once.',
+    'A shot or the tower never changes whose send it is.',
+    'Flying in is only for reach. It makes the hit no harder. Up to ' + Math.round(R0.lunge.reach / BH) + ' body heights away you lunge, and from further you fly flat out to where the body is going to be. If your partner hits it somewhere else first, you stop short.',
+    'Speeds are in the game\'s units a second. A body height is 75, so 1,500 is 20 body heights a second. No hit sends it faster than ' + num(R0.cap) + '.',
+    'A hit in the air pushes ' + Q.light + ', ' + Q.medium + ' or ' + Q.heavy + ': light, medium or heavy. A launch pushes ' + num(Q.tap) + ', ' + num(Q.level2) + ' or ' + num(Q.level3) + ', by how long you wind it up: the second step comes at ' + (R0.charge[1] / 60).toFixed(1) + ' seconds and the third at ' + (R0.charge[2] / 60).toFixed(1) + '.',
+    'Sent back, it goes at your partner, on the lower of the two ways that come down to them. Within ' + R0.close + ' body heights of each other there is no room for that, so it goes the way the hit points.',
+    'A spike pushes ' + num(Q.spike) + ' down and adds the fall it already has. The faster it lands, the bigger the crater.',
+    'Popping it up is a plain hit that keeps none of its speed. It is how you catch a hard one and set it up again.',
+    'A body you have just sent to your partner is not yours to hit again until they touch it, it lands or it has gone past them, unless you point at it.',
+    'A shot shoves by ' + Q.bolt + '. A beam takes the body along with it, and what speed it had sideways is gone. Hold it longer for a stronger one. Two beams both shove.',
+    'A tackle: you and the body go on together at half your speed, and nothing pulls you down. Hit throws it, with the speed you were carrying it at.',
     'The tower: a slow body bounces off it with ' + pct(R0.rebound) + ' of its speed. A fast one sticks in it or goes through, by the game\'s own rule. It remembers what it has taken. Once it has fallen it is back for the next body.',
-    'After ' + R0.catches + ' hits, or ' + R0.window + ' seconds from the first one, the body is spent and turns grey. The next hit on it is always a spike.',
+    'After ' + R0.catches + ' hits, or ' + R0.window + ' seconds with nobody new hitting it, the body is spent and turns grey. The next hit on it is always a spike.',
     'The first time it lands it bounces once. The second time it is down.',
     'The posts on the ground are ten body heights apart. Fly far enough and you come round the other side.',
     'A person needs about a third of a second to see a hit and press. The middling computer takes that long.',
-    'The numbers are Game Design\'s first values where the design has one, and guesses where it has none: the beam\'s shove, plain flight and the tower\'s size.'
+    'The numbers are Game Design\'s first values where the design has one, and guesses where it has none: plain flight and the tower\'s size.'
   ].forEach(function (s) { var li = document.createElement('li'); li.textContent = s; document.getElementById('rules').appendChild(li); });
 
   var last = -1, acc = 0;
@@ -764,6 +852,8 @@ var RL = (function () {
 
   // for the team's pictures: two computer partners play until so many touches, and some ticks more; then the picture is held.
   window.__rally = {
+    to: function (t) { while (S.t < t) tick(); draw(); return S.t; },   // a held sitting, stepped on to its tick t
+    now: function () { return S && { t: S.t, state: S.B.state, server: S.server, by: S.B.by, x: RL.sdx(S.R, S.P[0].x, S.B.x) / BH, chain: S.chain.map(function (c) { return [c.who, c.src, Math.round(c.is)]; }), log: S.log.length }; },
     play: function (styles, touches, more, seed, over) {
       var k, t = 0; frozen = true; U.who = 2; STYLES.forEach(function (a, n) { if (a[0] === styles[0]) U.style = n; }); refresh(); begin(seed || 5); for (k in over || {}) S.R[k] = over[k];
       posed = styles;
