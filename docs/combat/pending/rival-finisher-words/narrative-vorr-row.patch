@@ -1,0 +1,13 @@
+diff --git a/docs/narrative/finishers.md b/docs/narrative/finishers.md
+index 1a2a116..edd53bf 100644
+--- a/docs/narrative/finishers.md
++++ b/docs/narrative/finishers.md
+@@ -14,7 +14,7 @@ Both pick a line by the **matchup register** (`line-system.md` section 10), so a
+ |---|---|---|---|
+ | `generic` | any fighter without their own | **Finishing Blow** | Catch, two strikes, a final windup, the contest, then a blow. |
+ | `kai` | KAI (the prototype hero; a legacy placeholder) | **Skyward Lance** | Catches the foe in flight, a three-blow flurry, then rises and drives a point-blank lance skyward. |
+-| `vorr` | VORR (the prototype villain; a legacy placeholder) | **The Display** | Seizes by the throat, headbutts, slams, stomps, then hoists the foe toward the nearest settlement. |
++| `vorr` | VORR (the prototype villain; a legacy placeholder) | **The Display** | Seizes an arm, a blow to the body, slams the foe down and drives a heavy blow into the body; then lets go, steps back, lets the foe rise free and squares up before the last blow, which sends the foe the long way. Nothing turns toward a town. |
+ | `protagonist` | The Protagonist | **Everything** | An all-out energy finisher: catch, a ripple-step flurry of teleport strikes, a rise and gather, the contest, a point-blank all-out blast. |
+ | `antihero` | The Anti-hero | **The Verdict** | Finish by hand: an energy barrage until the loser submits, then a close-in hand finish, no beam. |
+ | `empress` | The Empress | **Clean Cut** | A precise energy finisher: thin straight beams drive the loser back (he stays free; nothing holds him), mantle and tail strikes that land as blows, the contest, one exact straight beam to the body and a long knock-back. |

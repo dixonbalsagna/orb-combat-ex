@@ -1,0 +1,29 @@
+{
+  "schema": "combat.pile-sends/1",
+  "by": "Combat, 2026-12-20, for Encounter's slice B (docs/director/pending/np-b-juggle/). Replaces the send rows of docs/combat/runs/1b946194/pile-on-numbers/park/pile-numbers.json",
+  "rule": "Distance rules. A send's speed is derived, never stored: speed = sqrt(bh * 75 * g / sin(2 * riseDeg)), g = SimFighter.DROP_GRAV * juggle.hangGrav = 600, the formula the pop already uses. On flat ground a send lands bh away from where it was hit, at the same height.",
+  "horde.json juggle": {
+    "send": {
+      "light":  { "bh": 1, "riseDeg": 60 },
+      "medium": { "bh": 2, "riseDeg": 42 },
+      "heavy":  { "bh": 3, "riseDeg": 30 }
+    },
+    "stickUpRiseDeg": 75,
+    "stickDownRiseDeg": -45
+  },
+  "readings": {
+    "speed": "drop the send rows' speed key (Tools' jugSend: required bh and riseDeg)",
+    "stick": "the stick's up or down strike keeps the weight's derived speed and turns it to stickUpRiseDeg or stickDownRiseDeg. It never derives from distance at its own rise (a negative rise has no flat-ground distance)",
+    "rehit": "rehitMul (0.85) scales the distance: the nth catch after the break flies bh * 0.85^(n-1) at the weight's rise, speed derived from that. The first catch flies the full send; the 6th flies 0.44 of it",
+    "unchanged": "popBh 0.5 at popRiseDeg 70, bounceBh 1.5, ground.bounceBh 0.5 (all derived from distance already), slam.speed 2000 (a drive straight down: speed rules there), the heavy break as the planner's launch"
+  },
+  "derived (flat ground, 75 units a bh, 600 gravity, 60 ticks a second)": [
+    { "send": "light",        "speed": 228, "bh": 1.00, "peakBh": 0.43, "ticks": 40 },
+    { "send": "medium",       "speed": 301, "bh": 2.00, "peakBh": 0.45, "ticks": 41 },
+    { "send": "heavy",        "speed": 395, "bh": 3.00, "peakBh": 0.43, "ticks": 40 },
+    { "send": "light, up",    "speed": 228, "bh": 0.58, "peakBh": 0.54, "ticks": 45 },
+    { "send": "medium, up",   "speed": 301, "bh": 1.01, "peakBh": 0.94, "ticks": 59 },
+    { "send": "heavy, up",    "speed": 395, "bh": 1.73, "peakBh": 1.62, "ticks": 77 },
+    { "send": "light, 6th catch", "speed": 152, "bh": 0.44, "peakBh": 0.19, "ticks": 40, "pace": 0.68 }
+  ]
+}

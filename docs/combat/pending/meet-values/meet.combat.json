@@ -1,0 +1,26 @@
+{
+  "schema": "combat.meet-values/1",
+  "by": "Combat, 2026-12-20. Values for data/fight/meet.json (Simulation's file, its projectiles park), by the key names in docs/architecture/projectile-meet.md. Game Design accepted the floor split and the unboosted speeds and both embed conditions (rulings 2026-12-19 section 2, 3c312152b)",
+  "untouched": [
+    "enabled"
+  ],
+  "_untouched": "enabled is the switch (Simulation's, Tools' trial row)",
+  "values": {
+    "glanceDeg": 40,
+    "along": 0.7,
+    "rebound": { "fighter": 0.4, "pack": 0.6 },
+    "floor": { "fighter": 900, "pack": 60 },
+    "embedFrom": 0.5,
+    "embedLine": 1500,
+    "hurt": { "embed": 2, "bounce": 1, "glance": 1, "throughPerStrength": 2, "stop": 0 }
+  },
+  "why": {
+    "glanceDeg": "shallower than 40 degrees to the face glances (ricochet.json maxAngle)",
+    "along": "the speed along the face goes on at 0.7 on a glance, a bounce or a stop (ricochet.json keep)",
+    "rebound": "the speed into the face comes back at 0.4 for a fighter and 0.6 for a broken pack body (rulings 2026-12-20 section 2)",
+    "floor": "units a second into the face, unboosted, under which the body stops at the face. Fighter 900 is E = 1, a house's strength: a hit that couldn't break the weakest building can't bounce a fighter off one, so knocks (up to about 800) stop at a wall as before and being backed against one changes nothing (section 3, ADR 0014). Pack 60: the juggle's sends meet a face at 76 to 342, and all of them rebound",
+    "embedFrom": "Game Design: an embed needs energy from half the building's strength up to the strength, a near miss at going through. Below half it bounces (or stops under the floor)",
+    "embedLine": "Game Design: and 1,500 or more into the face (unboosted). Houses never embed: a body at 1,500 has energy 2.8, more than a house's 1",
+    "hurt": "embed and bounce and glance multiply the speed into the face (k) x 0.012 (the brunt's FIGHTER_DMG): an embed 36 HP at 1,500 up to 84 at 3,486, a bounce or glance 11 HP at the fighter's 900 floor up to 30 at 2,465 (a skyscraper hit under half its strength). A crash through hurts 2 HP for each unit of strength the building took (a house 2, a low tower 10, a skyscraper 30), not by speed, so a body that barely slows through a row of houses barely feels them. A stop hurts nothing. A broken pack body takes no hurt from a building"
+  }
+}
