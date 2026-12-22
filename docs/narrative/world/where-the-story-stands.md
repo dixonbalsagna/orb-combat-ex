@@ -16,7 +16,7 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 | Grist's past | Had a master, ignored them in an earlier season and pushed the technique far past what's sane, which is why the blood goes past boiling. Who the master is, is open |
 | Empress Orza | Image first. Hates changing shape because of the paperwork, which is heard and never shown. Guard of honour. No three-on-one unless she brings them |
 | Bolus | Eats tech and scrap, hungry for the strongest fighters (eating them is implied off screen), molts into bigger suits. Never civilians. Loud |
-| **Bolus's origin (Orb's direction, 21 December)** | "i want bolus' backstory shrouded in mystery, but it's implied some horrific ritual imbued his chassis with vicious hunger, biological mechanical character, I have some storylines cooking in the background, leave these open to questions". **Orb is writing it. No packet or line offers an answer.** The questions to leave open: what does he taste for, and where did it come from? |
+| **Bolus's origin (Orb's direction, 21 December)** | "i want bolus' backstory shrouded in mystery, but it's implied some horrific ritual imbued his chassis with vicious hunger, biological mechanical character, I have some storylines cooking in the background, leave these open to questions". Then, the same night: "the secrecy for bolus is just because I haven't decided, don't take it too literally." **So the past is undecided, not forbidden.** Options may be offered to Orb on private pages. Nothing goes into the game, the data or these notes as fact until Orb decides. The questions still open: what does he taste for, and where did it come from? |
 | Bolus, ideas Orb kept (not canon; see the list below) | He needs contact with the strongest to learn how they touch the surface; he eats to keep what's inside him from getting out; the portal either evicts or invites; nobody, Bolus included, knows whether a machine or a demon is driving |
 | Campaign | A filler or post-season arc inside the show: episodes of five planet stages with route maps, one to four episodes an arc, drop-in co-op, damage carried until a new story |
 | Planets | A new one each run, perhaps with the same name (Orb, the arenas page). Each launch fighter gets their own themed patch of it |
@@ -27,7 +27,7 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 - **What happened in seasons one to three,** beyond Grist defying their master, and what set up this one.
 - **Why these four are here fighting now.**
 - How you touch the surface (timing, self or damage), what counts as alive, whether the planet is, whether there's anything behind it. Those questions are on Orb's surface page, unanswered.
-- Each fighter's past: home, the people they love, Grist's master, when Loupe met Grist, what Orza rules and why she came. (Where Bolus came from is left open on purpose.)
+- Each fighter's past: home, the people they love, Grist's master, when Loupe met Grist, what Orza rules and why she came. (Where Bolus came from is undecided.)
 - What the scattered pieces are.
 - What the planet is called.
 - What ordinary people think of fighters, and who looks after them.
@@ -36,9 +36,9 @@ Narrative, 2026-12-21, on the EP's brief. Corrected the same day from Orb's priv
 - **Three roster ideas of Orb's that we had not recorded:** an old master; Grist's best friend, a gameshow host who is half nervous everyman and half immovable wall; a training android that fakes auras and blasts with projectors (the later lit-pad rig may be its descendant).
 - **Place names.** Orb dislikes the ones Claude made. No name is confirmed: the home-ground picks on record read as an AI's recommendations, for Orb to confirm.
 
-## What now says more about Bolus than Orb wants said
+## What says more about Bolus than Orb has decided
 
-Kept, not deleted: Orb may use some of it. Treat none of it as his origin.
+Kept, not deleted: each is an option Orb may take. Treat none of it as his origin until they do.
 
 | What it says | Where |
 | :--- | :--- |
