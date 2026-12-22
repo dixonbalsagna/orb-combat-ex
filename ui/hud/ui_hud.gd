@@ -5823,15 +5823,26 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 		return
 	var m: UiFighterModel = hub.models[slot]
 	var hr: Rect2 = layout.hints[slot]
-	var lo: Dictionary = _o()
-	lo["legend_compact"] = _legend_compact(m)
-	lo["legend_columns"] = _legend_columns(slot)
+	var lo: Dictionary = _legend_o(m, slot)
 	if m.form_shown and layout.form[slot].size.y > 0.0 and slot != layout.lift_slot:   # (a lifted legend is above the chip)
 		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
 		var top: float = layout.form[slot].end.y + 12.0 * layout.s
 		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 	hr = Rect2(hr.position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), hr.size)   # legend_clear: off the body, toward the middle
+	if lo.has("beside"):
+		lo["beside"] = Rect2((lo["beside"] as Rect2).position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), (lo["beside"] as Rect2).size)
 	UiHints.draw(ci, m, hr, layout.s, lo, _hint_alpha(m))
+
+
+## What a seat's legend is planned with: the options, whether it is the compact one, its columns, and for a full one the room beside the planet map.
+func _legend_o(m: UiFighterModel, slot: int) -> Dictionary:
+	var o: Dictionary = _o()
+	o["legend_compact"] = _legend_compact(m)
+	o["legend_columns"] = _legend_columns(slot)
+	var up: Rect2 = layout.guide_beside[slot]
+	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)):
+		o["beside"] = up
+	return o
 
 
 ## legend_clear: the legend is never drawn over a fighter's body. When a body comes under it, it is cut at once. It comes back at home, or else moved toward the middle of the screen, off every body and clear
@@ -5858,12 +5869,9 @@ func _legend_covers(m: UiFighterModel) -> bool:
 			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
 			if bb.size.x > 0.0:
 				bodies.append(bb)
-				near = near or bb.intersects(hr)   # a body outside the column cannot be under the box at home
+				near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[s])   # a body outside the column cannot be under the box at home
 		if near or bool(_lc_hide[s]) or float(_lc_dx[s]) != 0.0:
-			var lo: Dictionary = _o()
-			lo["legend_compact"] = _legend_compact(m)
-			lo["legend_columns"] = _legend_columns(s)
-			box = UiHints.screen_box(m, hr, layout.s, lo)
+			box = UiHints.screen_box(m, hr, layout.s, _legend_o(m, s))
 	if box.size.x <= 0.0:
 		bodies = []   # nothing near it and nothing to undo, or nothing to draw: every place counts as clear
 	var dx: float = float(_lc_dx[s])

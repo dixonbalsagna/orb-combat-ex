@@ -49,6 +49,7 @@ var map_trim := 0.0                          # px taken off the disc so the butt
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
 var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+var guide_beside: Array = [Rect2(), Rect2()]   # per slot: the room beside the planet map that a full guide's first lines take (empty without both)
 var guide_full: Array = [false, false]        # per slot: this player's full control guide is up (Control hints Always, or this seat's opening), so it keeps the whole column and the speaker's portrait stays in the speech panel, as it does when the planet map takes the column (set by the HUD before compute)
 var guide_rows: int = 0                      # with the left column's full guide up: how many rows it has (0: not asked), so Auto leaves the planet map the room the guide does not need and never one of its rows (set by the HUD)
 var lift_slot: int = -1                      # the slot whose control legend sits directly under its nameplate, the rest of its column below (the second player of a two-player Pile-On, whose body appears where the legend otherwise goes); -1: none. The HUD sets it before compute. Landscape, not touch
@@ -192,6 +193,12 @@ func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool)
 			arr[1] = tmp
 	_place_faces()
 	_place_forms()
+	guide_beside = [Rect2(), Rect2()]
+	if not portrait and not touch_ui and map.size.y > 0.0 and map != ring:
+		for i in range(2):
+			if bool(guide_full[i]) and not _lifted(i) and hints[i].size.y > 0.0 and is_equal_approx(plate[i].position.x, map.position.x):
+				var g: float = 12.0 * s
+				guide_beside[i] = Rect2(map.end.x + g, map.position.y, plate[i].end.x - map.end.x - g, map.size.y + g)
 
 
 ## The lowest edge of the nameplates, the damage chip and the pause button, plus a gap: Camera's top panel band should start at or below this (the

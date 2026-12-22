@@ -473,13 +473,25 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	for r0 in all:
 		if bool(r0.get("teach", false)):
 			cols = 1   # a sentence keeps the whole width
-	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
+	# The room beside the planet map (o.beside, a full guide's only): the first lines that fit there run beside the disc, and the rest stay under the button row.
+	var bes: Rect2 = o.get("beside", Rect2()) if cols == 1 else Rect2()
+	var bpad: float = maxf(2.0 * s, 2.0)
+	var bn: int = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols + bn
 	# A larger Text size steps the words down, never below what Normal draws, until the legend's rows all fit its column, so a bigger setting hides as few controls as it can (Normal is as it was).
 	var fs_normal: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
 	while UiText.size_mult > 1.0 and cap < all.size() and fs > fs_normal:
 		fs -= 1
 		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
-		cap = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols
+		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		cap = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols + bn
+	# Lines about to be cut: close them up first, a pixel between them and a narrow edge above and below.
+	var edge: float = pad
+	if cap < all.size():
+		row_h = maxf(gh, float(fs) * 1.4) + 1.0
+		edge = 1.0
+		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		cap = int(floor((rect.size.y - edge * 2.0) / row_h)) * cols + bn
 	# A teaching sentence is never cut: its wrapped lines (and Guard's row, kept beside it) are all shown even when the column is short, so the box grows down past the rect for its moment.
 	var must := 0
 	for r in all:
@@ -493,30 +505,38 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	var shown: Array = all.slice(0, maxi(cap, 0))
 	if shown.is_empty():
 		return out
-	var gap: float = maxf(8.0 * s, 5.0)
-	var per: int = ceili(float(shown.size()) / float(cols))
+	var gap: float = gap_of(s)
+	bn = mini(bn, shown.size())
+	var per: int = ceili(float(shown.size() - bn) / float(cols))
 	var placed: Array = []
 	var label_first := 0.0
 	var box_w := 0.0
+	var beside_w := 0.0
 	while true:
 		placed = []
 		var col_x := 0.0
+		if bn > 0:
+			# Beside the disc there is little width, so each line's words follow its own glyphs (one shared column would push the longer words out).
+			beside_w = 0.0
+			var by: float = bes.position.y + bpad
+			for i in range(bn):
+				var one: Array = _place(m, [shown[i]], bes.position.x + pad, by, row_h, gh, gap, preset, style, bes.size.x)
+				var r: Dictionary = one[0][0]
+				r["dx"] = bes.position.x - rect.position.x
+				placed.append(r)
+				beside_w = maxf(beside_w, float(one[1]) - bes.position.x + _widest_label(one[0], fs) + pad)
+				label_first = one[1]
+				by += row_h
 		for c in range(cols):
-			var part: Array = shown.slice(c * per, (c + 1) * per)
-			var maxw: float = 0.0
-			var full: Array = []
-			for r in part:
-				var specs: Array = row_specs(m, r["acts"], preset, style)
-				full.append(specs)
-				maxw = maxf(maxw, _row_width(specs, gh, gap))
-			# A row too wide for the column (a long chord) would crowd the words: cap the glyph block at 60% of the column.
-			maxw = minf(maxw, rect.size.x / float(cols) * 0.6)
-			var lx: float = rect.position.x + pad + col_x + maxw + gap
-			var y: float = rect.position.y + pad
-			var mine: Array = []
-			for i in range(part.size()):
-				mine.append({"specs": full[i], "label": part[i]["label"], "held": bool(part[i].get("held", false)), "dim": bool(part[i].get("dim", false)), "note": str(part[i].get("note", "")), "cell": str(part[i].get("cell", "")), "beat": bool(part[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(part[i])) and not bool(part[i].get("teach", false)), "y": y + row_h * 0.5, "dx": col_x, "lx": lx})
-				y += row_h
+			var part: Array = shown.slice(bn + c * per, bn + (c + 1) * per)
+			if part.is_empty():
+				continue
+			var got: Array = _place(m, part, rect.position.x + pad + col_x, rect.position.y + edge, row_h, gh, gap, preset, style, rect.size.x / float(cols))
+			var mine: Array = got[0]
+			var maxw: float = got[2]
+			var lx: float = got[1]
+			for r in mine:
+				r["dx"] = col_x
 			var wide: float = _widest_label(mine, fs)
 			if c == 0:
 				label_first = lx
@@ -536,8 +556,45 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	out["gap"] = gap
 	out["pad"] = pad
 	out["preset"] = preset
-	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, box_w), float(mini(per, placed.size())) * row_h + pad * 2.0))
+	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, box_w), float(mini(per, placed.size() - bn)) * row_h + edge * 2.0)) if placed.size() > bn else Rect2(rect.position, Vector2.ZERO)
+	out["beside_box"] = Rect2(bes.position, Vector2(minf(bes.size.x, beside_w), float(bn) * row_h + bpad * 2.0)) if bn > 0 else Rect2()
 	return out
+
+
+static func gap_of(s: float) -> float:
+	return maxf(8.0 * s, 5.0)
+
+
+## One block of the legend's rows from (x0, top): [the rows, their words' x, the glyph block's width]. A row's glyph block is capped at 60% of `width` (a long chord would crowd the words).
+static func _place(m: UiFighterModel, part: Array, x0: float, top: float, row_h: float, gh: float, gap: float, preset: String, style: String, width: float) -> Array:
+	var maxw: float = 0.0
+	var full: Array = []
+	for r in part:
+		var specs: Array = row_specs(m, r["acts"], preset, style)
+		full.append(specs)
+		maxw = maxf(maxw, _row_width(specs, gh, gap))
+	maxw = minf(maxw, width * 0.6)
+	var lx: float = x0 + maxw + gap
+	var y: float = top
+	var mine: Array = []
+	for i in range(part.size()):
+		mine.append({"specs": full[i], "label": part[i]["label"], "held": bool(part[i].get("held", false)), "dim": bool(part[i].get("dim", false)), "note": str(part[i].get("note", "")), "cell": str(part[i].get("cell", "")), "beat": bool(part[i].get("beat", false)), "stick": ["strike", "strike_mirror"].has(_act0(part[i])) and not bool(part[i].get("teach", false)), "y": y + row_h * 0.5, "dx": 0.0, "lx": lx})
+		y += row_h
+	return [mine, lx, maxw]
+
+
+## How many of the legend's first rows fit beside the planet map: each must fit across, and a teaching sentence never goes there.
+static func _beside_count(m: UiFighterModel, all: Array, bes: Rect2, bpad: float, pad: float, row_h: float, gh: float, fs: int, gap: float, preset: String, style: String) -> int:
+	var n := 0
+	while n < all.size() and float(n + 1) * row_h + bpad * 2.0 <= bes.size.y:
+		var r: Dictionary = all[n]
+		if bool(r.get("teach", false)):
+			break
+		var words: float = UiText.width(str(r["label"]) + (("  " + str(r.get("note", ""))) if str(r.get("note", "")) != "" else ""), fs)
+		if pad * 2.0 + _row_width(row_specs(m, r["acts"], preset, style), gh, gap) + gap + words > bes.size.x:
+			break
+		n += 1
+	return n
 
 
 static func _widest_label(placed: Array, fs: int) -> float:
@@ -567,7 +624,11 @@ static func screen_box(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) 
 		return Rect2()
 	var box: Rect2 = p["box"]
 	var bx: float = box.position.x if m.left_side else rect.end.x - box.size.x
-	return Rect2(bx, box.position.y, box.size.x, box.size.y)
+	var out := Rect2(bx, box.position.y, box.size.x, box.size.y)
+	var up: Rect2 = p.get("beside_box", Rect2())
+	if up.size.y > 0.0:
+		out = out.merge(up) if out.size.y > 0.0 else up   # both blocks and what lies between
+	return out
 
 
 ## A fighter's torso on the screen (an anchor's drawn height by about one wide, as UiSplit.chips_off_bodies reads it), or an empty rect when the anchor says nothing usable.
@@ -596,7 +657,9 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 	var stage_done := false
 	var bx: float = box.position.x if left else rect.end.x - box.size.x
 	var shift: float = bx - box.position.x
-	UiIcons.rrect(ci, Rect2(bx, box.position.y, box.size.x, box.size.y), 8.0 * s, Color(UiLook.col(UiLook.SCRIM), UiLook.SCRIM_ALPHA * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)   # SCRIM_ALPHA, not 0.5: the legend has no outline, so INK on it holds 4.5:1 over any scene (G20 row V5)
+	for panel in [Rect2(bx, box.position.y, box.size.x, box.size.y), p.get("beside_box", Rect2())]:
+		if (panel as Rect2).size.y > 0.0:
+			UiIcons.rrect(ci, panel, 8.0 * s, Color(UiLook.col(UiLook.SCRIM), UiLook.SCRIM_ALPHA * alpha), Color(UiLook.col(UiLook.EDGE), 0.25 * alpha), 1.2)   # SCRIM_ALPHA, not 0.5: the legend has no outline, so INK on it holds 4.5:1 over any scene (G20 row V5)
 	for r in p["rows"]:
 		var x0: float = rect.position.x + float(p["pad"]) + shift + float(r["dx"])   # this row's first glyph
 		var x: float = x0
