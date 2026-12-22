@@ -15,7 +15,7 @@ Legal, 2026-12-20 (RL-424). The rules behind each row are in `outside-tester-gat
 | 5 | **No music: the files left out, not only switched off.** The package takes every resource, so `audio/music/placeholder/` and `audio/music/tracks/` would ship silently today. Exclude both, keep `music.json` off, and show it from the package's own contents | Tools |
 | 6 | The add-on's license texts in NOTICES.txt and the licenses screen, version and checksum pinned (section E) | Tools |
 | 7 | Tester note, README, folder notices and permission page: the new privacy words (PW-7 to PW-9 in `privacy-words.md`), and the delivery line. Gate G10 rewritten for online play | Legal (words), Tools (in the package) |
-| 8 | The friend's system: **a Windows 11 PC, so Windows first and a Mac second** (Orb's word via the EP, 2026-12-20; it replaces "most likely a Mac", 49d2b3380). The Windows rows (W1 to W5) are below; the Mac rows (M1 to M6) apply only if a Mac copy is sent too | Orb |
+| 8 | Which copies: **Windows first, a Mac second** (Orb's word via the EP, 2026-12-20). The Windows rows (W1 to W5) are below; the Mac rows (M1 to M6) apply only if a Mac copy is sent too | Orb |
 
 ## On the built copy (the candidate)
 
@@ -72,7 +72,7 @@ Row 16's two-connection run is Windows to Windows, which is now the friend's own
 
 ## A second outside tester, on Linux (RL-452)
 
-Orb's second friend runs Linux (NixOS), and "maximum compatibility" is the aim (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section). The gates in `outside-tester-gates.md` are per candidate commit, so most do not repeat; the rows below are what a second person adds. The note is `friend-note-linux.md`; the README lines are `friend-readme-words-linux.md`; PW-7L is the privacy block.
+The second tester's copy is a Linux one (NixOS is a target), and "maximum compatibility" is the aim (`docs/ep/reviews/orb-lan-playtest-2026-12-20.md`, last section). The gates in `outside-tester-gates.md` are per candidate commit, so most do not repeat; the rows below are what a second person adds. The note is `friend-note-linux.md`; the README lines are `friend-readme-words-linux.md`; PW-7L is the privacy block.
 
 | # | Needed | Owner |
 | :--- | :--- | :--- |
