@@ -1,0 +1,325 @@
+diff --git a/render/vfx/rocks.gd b/render/vfx/rocks.gd
+--- a/render/vfx/rocks.gd
++++ b/render/vfx/rocks.gd
+@@ -13,6 +13,7 @@
+ ## deterministic. Presentation only: reads the fighters, writes nothing, no `S.rng`.
+ 
+ const DEFAULTS: Dictionary = {
++	"ground": {"enabled": 0.0, "rise_s": 1.8, "out_min_bh": 1.0, "out_max_bh": 2.0, "behind_min_bh": 0.1, "behind_max_bh": 0.9, "tremble": 2.5, "tremble_end": 0.35, "lift_end": 0.65, "lift_bh": 0.6, "lie_s": 6.0, "sink_s": 0.5, "puff": 14.0, "mark_cap": 48.0},
+ 	"rocks": {"min_tier": 3, "count_t3": 5, "count_t4": 10, "r_min_bh": 0.8, "r_max_bh": 2.6, "h_min_bh": -0.1, "h_max_bh": 1.9, "drift_min": 0.05, "drift_max": 0.22, "bob_bh": 0.07, "bob_hz": 0.35, "size_min": 11.0, "size_max": 30.0, "t4_size": 1.25, "ease_in_s": 0.8, "ease_out_s": 0.9, "near_ground_bh": 6.0, "max_speed_bh": 6.0, "alpha": 1.0},
+ }
+ const MAX_PIECES := 12
+@@ -21,6 +22,7 @@
+ const GRAVITY: float = 900.0         # a let-go piece falls at this (units a second squared)
+ const FADE_S: float = 0.35           # and fades over the last of its life
+ const MAX_LOOSE: int = 40
++const MAX_MARKS: int = 48            # holes left where pieces came out of the ground (rocks from the ground)
+ 
+ ## A piece let go: it has its own world place now and no longer follows him.
+ class Loose:
+@@ -37,6 +39,9 @@
+ 	var seed: float = 0.0
+ 	var alpha: float = 1.0
+ 	var slot: int = 0
++	var stay: bool = false      # from the ground: it lies where it fell and sinks, instead of fading
++	var aspect: float = 0.8
++	var cls: String = ""
+ 
+ class Piece:
+ 	var ang: float = 0.0        # angle round him at clock zero (radians), random: never evenly spaced
+@@ -49,6 +54,17 @@
+ 	var size: float = 10.0      # world units
+ 	var tone: int = 0           # 0 mid, 1 light, 2 shadow of the earth ramp
+ 	var seed: float = 0.0
++	var gx: float = 1.5         # from the ground: how far along the line its spot is, in fighter heights (signed)
++	var gz: float = 0.5         # and how far behind the fighters' line
++
++## From the ground: where one piece came out, and what that ground is.
++class Spot:
++	var set_: bool = false
++	var x: float = 0.0
++	var y: float = 0.0
++	var z: float = 0.0
++	var cls: String = ""
++	var puffed: bool = false
+ 
+ static var _data: Dictionary = {}
+ static var _loaded: bool = false
+@@ -61,6 +77,10 @@
+ var _active := [false, false]                  # per slot: in the state (the hysteresis)
+ var clock: int = 0                             # unfrozen ticks
+ var shown: int = 0                             # pieces drawn last frame (the tests)
++var spots: Array = [[], []]                    # from the ground: Spot per piece per slot
++var marks: Array = []                          # [x, y, z, size, class], oldest first
++var puffs: Array = []                          # this tick's dust, for the hub: [x, y, z, size]
++static var _classes: Dictionary = {}           # the ground kinds' colours and thickness (data/vfx/ground-breaks.json), when that is in
+ 
+ 
+ static func warm() -> void:
+@@ -72,6 +92,58 @@
+ 		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
+ 		if v is Dictionary:
+ 			_data = v
++
++
++static func from_ground() -> bool:
++	return p("ground", "enabled") > 0.5
++
++
++## A ground class's row in the breaking-ground data, or {} when it isn't there.
++static func class_row(cls: String) -> Dictionary:
++	if _classes.is_empty():
++		var path := "res://data/vfx/ground-breaks.json"
++		var v = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
++		_classes = v.get("classes", {"": {}}) if v is Dictionary else {"": {}}
++	return _classes.get(cls, {})
++
++
++## Height over width of a piece of this ground: ice and turf are thin, rock and soil are lumps.
++static func aspect_of(cls: String) -> float:
++	var row: Dictionary = class_row(cls)
++	return clampf(float(row["thick"]) * 1.4, 0.25, 0.85) if row.has("thick") else 0.8
++
++
++## Its colour: the ground's own top and side where the data has them, else the tone given.
++static func colour_of(cls: String, tone: int, fallback: Color) -> Color:
++	var row: Dictionary = class_row(cls)
++	if not row.has("top"):
++		return fallback
++	var top := Color(String(row["top"]))
++	var side := Color(String(row["side"]))
++	return side if tone == 2 else (top if tone == 1 else top.lerp(side, 0.4))
++
++
++## Where a piece is while it comes up (act 0..1): out of the dirt and trembling on its spot, straight up with a little height, then across
++## into its orbit. Positions are offsets from the spot, `orbit` being the orbit place in the same frame. Returns [offset, size share].
++static func ground_path(act: float, orbit: Vector3, size: float, bh: float, shake: float, seed: float) -> Array:
++	var te: float = p("ground", "tremble_end")
++	var le: float = p("ground", "lift_end")
++	var hover := Vector3(0.0, p("ground", "lift_bh") * bh, 0.0)
++	if act < te:
++		var out: float = clampf(act / (te * 0.4), 0.0, 1.0)
++		var j: float = shake * p("ground", "tremble") * out
++		return [Vector3(sin(act * 190.0 + seed * 40.0) * j, -size * (1.0 - out) + absf(sin(act * 140.0 + seed * 17.0)) * j, 0.0), 0.6 + 0.4 * out]
++	if act < le:
++		var u: float = (act - te) / maxf(le - te, 0.01)
++		return [hover * (u * u), 1.0]
++	var w: float = smoothstep(0.0, 1.0, (act - le) / maxf(1.0 - le, 0.01))
++	return [hover.lerp(orbit, w), 1.0]
++
++
++## How far along its own rise piece k of cnt is at level lvl.
++static func act_of(k: int, cnt: int, lvl: float) -> float:
++	var lo: float = float(k) / float(cnt) * 0.5
++	return clampf((lvl - lo) / 0.5, 0.0, 1.0)
+ 
+ 
+ static func p(group: String, key: String) -> float:
+@@ -108,6 +180,17 @@
+ 			pc.tone = 0 if tr < 0.55 else (2 if tr < 0.85 else 1)   # mostly the earth's mid and shadow, a few lit
+ 			pc.seed = rng.next()
+ 			pieces[s].append(pc)
++	# Their ground spots, from their own stream, so the hanging cloud is the same with the switch off.
++	var grng := SimRng.new(SimRng.deriveSeed(seed, "vfx.rocks.ground"))
++	spots = [[], []]
++	marks = []
++	puffs = []
++	for s in range(2):
++		for i in range(MAX_PIECES):
++			var side: float = 1.0 if (i % 2 == 0) == (grng.next() < 0.8) else -1.0   # both sides, unevenly
++			pieces[s][i].gx = side * lerpf(p("ground", "out_min_bh"), p("ground", "out_max_bh"), grng.next())
++			pieces[s][i].gz = lerpf(p("ground", "behind_min_bh"), p("ground", "behind_max_bh"), grng.next())
++			spots[s].append(Spot.new())
+ 
+ 
+ ## How many pieces a tier shows, at a quality share (0.35 low, 0.7 medium, 1 high; halved in reduced motion by the caller).
+@@ -130,6 +213,7 @@
+ ## heights a second (the trail's measure); qshare: the quality share (how many pieces are showing, for what is let go).
+ func step(S: SimState, forms: Array, speed_bh: Array, qshare: float = 1.0) -> void:
+ 	clock += 1
++	puffs = []
+ 	_fall(S)
+ 	for i in range(mini(2, S.fighters.size())):
+ 		prev[i] = level[i]
+@@ -149,14 +233,46 @@
+ 		if on:
+ 			on = f.y - WorldTerrain.groundY(S, f.x) <= p("rocks", "near_ground_bh") * VfxLook.BH and WorldWater.surfaceAt(S, f.x) == WorldWater.DRY
+ 		if on:
+-			level[i] = minf(level[i] + 1.0 / maxf(p("rocks", "ease_in_s") * 60.0, 1.0), 1.0)
++			level[i] = minf(level[i] + 1.0 / maxf((p("ground", "rise_s") if from_ground() else p("rocks", "ease_in_s")) * 60.0, 1.0), 1.0)
++			if from_ground():
++				_take_spots(S, i, f, count_for(tier, qshare))
+ 		else:
+ 			# He has left the state (or sped up): every piece that was up is let go where it is, and nothing stays attached.
+ 			if level[i] > 0.0:
+ 				_release(S, i, f, tier, qshare, p("rocks", "ease_out_s") if not busy else FORM_OUT_S)
+ 			level[i] = 0.0
+ 			prev[i] = 0.0
++			for sp: Spot in spots[i]:
++				sp.set_ = false
+ 		_active[i] = on
++
++
++## A piece takes its spot the tick its turn comes: a dry place on the ground out to one side, which stays put if the fighter drifts.
++func _take_spots(S: SimState, i: int, f, cnt: int) -> void:
++	var bh: float = VfxLook.BH
++	for k in range(cnt):
++		var act: float = act_of(k, cnt, level[i])
++		if act <= 0.0:
++			continue
++		var pc: Piece = pieces[i][k]
++		var sp: Spot = spots[i][k]
++		if not sp.set_:
++			var x: float = SimWrap.wrap(f.x + pc.gx * bh)
++			if WorldWater.surfaceAt(S, x) != WorldWater.DRY:
++				x = f.x
++			sp.set_ = true
++			sp.puffed = false
++			sp.x = x
++			sp.y = WorldTerrain.groundY(S, x)
++			sp.z = f.z - pc.gz * bh
++			sp.cls = String(WorldContact.lookAt(S, x))
++			marks.append([sp.x, sp.y, sp.z, pc.size, sp.cls])
++			while marks.size() > int(minf(p("ground", "mark_cap"), float(MAX_MARKS))):
++				marks.pop_front()
++			puffs.append([sp.x, sp.y, sp.z, p("ground", "puff") * 0.6])
++		if not sp.puffed and act >= p("ground", "tremble_end"):
++			sp.puffed = true
++			puffs.append([sp.x, sp.y, sp.z, p("ground", "puff")])
+ 
+ 
+ ## Let go the pieces that are up for slot i: each keeps its world place (his place plus its offset as it was drawn) and falls.
+@@ -185,6 +301,22 @@
+ 		l.seed = pc.seed
+ 		l.alpha = smoothstep(0.0, 0.5, act)
+ 		l.slot = i
++		var sp: Spot = spots[i][k]
++		if from_ground() and sp.set_:
++			# from where it is drawn now; it falls, lies and sinks into the ground: no fade
++			var ga: float = act_of(k, cnt, level[i])
++			var orbit := Vector3(SimWrap.sdx(sp.x, SimWrap.wrap(f.x + off.x)), f.y + off.y - sp.y, f.z + off.z - sp.z)
++			var path: Array = ground_path(ga, orbit, pc.size * size_k, bh, 0.0, pc.seed)
++			var at_: Vector3 = path[0]
++			l.x = SimWrap.wrap(sp.x + at_.x)
++			l.y = sp.y + at_.y
++			l.z = sp.z + at_.z
++			l.stay = true
++			l.life = p("ground", "lie_s") + p("ground", "sink_s")
++			l.size = pc.size * size_k * float(path[1])
++			l.alpha = 1.0
++			l.cls = sp.cls
++			l.aspect = aspect_of(sp.cls)
+ 		loose.append(l)
+ 		released += 1
+ 	while loose.size() > MAX_LOOSE:
+@@ -213,4 +345,6 @@
+ 
+ ## How opaque a let-go piece is: its own, fading out over the last of its life.
+ static func loose_alpha(l: Loose) -> float:
++	if l.stay:
++		return l.alpha
+ 	return l.alpha * (1.0 - smoothstep(l.life - FADE_S, l.life, l.age))
+diff --git a/render/vfx/rocks_view.gd b/render/vfx/rocks_view.gd
+--- a/render/vfx/rocks_view.gd
++++ b/render/vfx/rocks_view.gd
+@@ -4,7 +4,7 @@
+ ## shader's earth chunk (shape 3, mode 2). Every piece is placed from the fighter's interpolated pose and the clock, so it follows him
+ ## smoothly between ticks. Reads only.
+ 
+-const CAP := 2 * VfxRocks.MAX_PIECES + VfxRocks.MAX_LOOSE + 4
++const CAP := 2 * VfxRocks.MAX_PIECES + VfxRocks.MAX_LOOSE + VfxRocks.MAX_MARKS + 4
+ const STRIDE := 20
+ 
+ var _buf := PackedFloat32Array()
+@@ -38,6 +38,16 @@
+ 	var q: float = VfxLook.QUALITY_SHARDS[clampi(hub.quality, 0, 2)] * (0.5 if hub.reduced_motion else 1.0)
+ 	var t: float = (float(rk.clock) + a) / 60.0
+ 	rk.shown = 0
++	# Rocks from the ground: the holes they came out of, flat and dark, first so the pieces draw over them.
++	for m: Array in rk.marks:
++		if n >= CAP:
++			break
++		var mrel: float = SimWrap.sdx(cam_x, float(m[0]))
++		if absf(mrel) > half_w + 5.0 * bh:
++			continue
++		var mc: Color = VfxRocks.colour_of(String(m[4]), 2, VfxPalette.dust(VfxPalette.biome_key(float(m[0])), "shadow")).darkened(0.35)
++		_put(n, Vector2(mrel, float(m[1])), 0.0, float(m[3]) * 1.7, float(m[3]) * 0.3, float(m[2]), mc, 0.3)
++		n += 1
+ 	for i in range(mini(2, host.S.fighters.size())):
+ 		var lvl: float = lerpf(rk.prev[i], rk.level[i], a)
+ 		if lvl < 0.01:
+@@ -67,6 +77,19 @@
+ 			if act < 0.01:
+ 				continue
+ 			var off: Vector3 = VfxRocks.at(pc, t, bh, bob_amp)
++			var sp: VfxRocks.Spot = rk.spots[i][k]
++			if VfxRocks.from_ground() and sp.set_:
++				var ga: float = VfxRocks.act_of(k, cnt, lvl)
++				if ga <= 0.0:
++					continue
++				var srel: float = SimWrap.sdx(cam_x, sp.x)
++				var orbit := Vector3(rel + off.x - srel, pose.y + off.y - sp.y, fz + off.z - sp.z)
++				var path: Array = VfxRocks.ground_path(ga, orbit, pc.size * size_k, bh, 0.0 if hub.reduced_motion else 1.0, pc.seed)
++				var at_: Vector3 = path[0]
++				var gsx: float = pc.size * size_k * float(path[1])
++				_put(n, Vector2(srel + at_.x, sp.y + at_.y), pc.rot0 + pc.spin * t * smoothstep(0.35, 1.0, ga), gsx, gsx * VfxRocks.aspect_of(sp.cls), sp.z + at_.z, VfxRocks.colour_of(sp.cls, pc.tone, tones[pc.tone]), pc.seed)
++				n += 1
++				continue
+ 			var px: float = rel + off.x * act
+ 			var py: float = pose.y + off.y * act
+ 			var pz: float = fz + off.z * act
+@@ -86,9 +109,11 @@
+ 		if lal < 0.01:
+ 			continue
+ 		var ltones: Array = [VfxPalette.dust(VfxPalette.biome_key(l.x), "mid"), VfxPalette.dust(VfxPalette.biome_key(l.x), "light"), VfxPalette.dust(VfxPalette.biome_key(l.x), "shadow")]
+-		var lc: Color = ltones[l.tone]
++		var lc: Color = VfxRocks.colour_of(l.cls, l.tone, ltones[l.tone]) if l.stay else ltones[l.tone]
+ 		lc.a = VfxRocks.p("rocks", "alpha") * lal
+-		_put(n, Vector2(lrel, l.y), l.rot + l.spin * (l.age + a / 60.0), l.size, l.size * 0.8, l.z, lc, l.seed)
++		var sink: float = smoothstep(l.life - VfxRocks.p("ground", "sink_s"), l.life, l.age) * l.size if l.stay else 0.0
++		var lrot: float = l.rot if l.stay and l.vy == 0.0 and l.age > 0.1 else l.rot + l.spin * (l.age + a / 60.0)
++		_put(n, Vector2(lrel, l.y - sink), lrot, l.size, l.size * (l.aspect if l.stay else 0.8), l.z, lc, l.seed)
+ 		n += 1
+ 	count = n
+ 	rk.shown = n
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -546,6 +546,9 @@
+ 		water.begin_tick()
+ 		if rocks_enabled and not frozen:
+ 			rocks.step(S, xform.forms, [trails[0].speed_bh, trails[1].speed_bh], VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
++			for pf: Array in rocks.puffs:        # a little dust where a rock comes out of the ground and where it leaves it
++				var s0: float = float(pf[3]) * (0.7 if reduced_motion else 1.0)
++				debris.dust_puff(VfxPalette.biome_key(float(pf[0])), float(pf[0]), float(pf[1]) + 4.0, float(pf[2]), 0.0, 22.0, s0, s0 * 2.2, 0.5, 1)
+ 		if earth_enabled and not frozen:
+ 			earth.step_skid(S)
+ 		if forest_fire_enabled and not frozen:
+diff --git a/data/vfx/power.json b/data/vfx/power.json
+--- a/data/vfx/power.json
++++ b/data/vfx/power.json
+@@ -8,6 +8,13 @@
+     "drift_min": 0.05, "drift_max": 0.22, "bob_bh": 0.07, "bob_hz": 0.35,
+     "size_min": 11, "size_max": 30, "t4_size": 1.25,
+     "ease_in_s": 0.8, "ease_out_s": 0.9, "near_ground_bh": 6.0, "max_speed_bh": 6.0, "alpha": 1.0
++  },
++  "_ground": "Rocks from the ground (docs/vfx/pending/rocks-from-ground). Off: the rocks hang as before. Lengths in fighter heights, times in seconds, tremble and puff in world units.",
++  "ground": {
++    "enabled": 0,
++    "rise_s": 1.8, "out_min_bh": 1.0, "out_max_bh": 2.0, "behind_min_bh": 0.1, "behind_max_bh": 0.9,
++    "tremble": 2.5, "tremble_end": 0.35, "lift_end": 0.65, "lift_bh": 0.6,
++    "lie_s": 6.0, "sink_s": 0.5, "puff": 14.0, "mark_cap": 48
+   },
+   "blast": {
+     "mult_t1": 0.0, "mult_t2": 0.45, "mult_t3": 1.0, "mult_t4": 1.7,
+diff --git a/tools/schemas/vfx-power.schema.json b/tools/schemas/vfx-power.schema.json
+--- a/tools/schemas/vfx-power.schema.json
++++ b/tools/schemas/vfx-power.schema.json
+@@ -11,6 +11,7 @@
+     "version": {
+       "const": 1
+     },
++    "ground": {"type": "object", "description": "Rocks from the ground: they come up out of the earth around the fighter and swing into orbit. enabled 0 or 1.", "properties": {"enabled": {"type": "number", "minimum": 0}, "rise_s": {"type": "number", "minimum": 0}, "out_min_bh": {"type": "number", "minimum": 0}, "out_max_bh": {"type": "number", "minimum": 0}, "behind_min_bh": {"type": "number", "minimum": 0}, "behind_max_bh": {"type": "number", "minimum": 0}, "tremble": {"type": "number", "minimum": 0}, "tremble_end": {"type": "number", "minimum": 0}, "lift_end": {"type": "number", "minimum": 0}, "lift_bh": {"type": "number", "minimum": 0}, "lie_s": {"type": "number", "minimum": 0}, "sink_s": {"type": "number", "minimum": 0}, "puff": {"type": "number", "minimum": 0}, "mark_cap": {"type": "number", "minimum": 0}}, "required": ["enabled", "rise_s", "out_min_bh", "out_max_bh", "behind_min_bh", "behind_max_bh", "tremble", "tremble_end", "lift_end", "lift_bh", "lie_s", "sink_s", "puff", "mark_cap"], "patternProperties": {"^_": true}, "additionalProperties": false},
+     "rocks": {
+       "type": "object",
+       "description": "Levitating rocks: chunks of the ground's own earth hang loose about a standing or hovering fighter, drifting slowly and bobbing a little (idea 1 of the list).",

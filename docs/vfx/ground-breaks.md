@@ -1,15 +1,15 @@
 # What flies and what settles (stream 6 of one planet that breaks like itself)
 
-VFX, 21 December 2026. The plan: docs/ep/proposals/planet-and-ground.md. **Status: design written; code not yet written. Every number here is a first value to judge by eye, not a ruling.** Built from what is in main: the 14 ground classes and their ejecta names (`sim/world/ground.gd`, `data/biomes/craters.json`), the damage records (`S.store`), and Research's slab plan (docs/research/ground-hybrids-2026-12-18.md, H1).
+VFX, 21 December 2026. The plan: docs/ep/proposals/planet-and-ground.md. **Status: design written; a first cut of the code is parked off (docs/vfx/pending/ground-breaks/) and has not been seen on screen. Every number here is a first value to judge by eye, not a ruling.** Built from what is in main: the 14 ground classes and their ejecta names (`sim/world/ground.gd`, `data/biomes/craters.json`), the damage records (`S.store`), and Research's slab plan (docs/research/ground-hybrids-2026-12-18.md, H1).
 
-A fighter is 125 units tall. "BH" below is that height.
+Sizes are in "BH" of 125 units, the figure the building pieces use. World's and Game Design's pages count a fighter as 75 units: 1 BH here is about 1.7 of theirs.
 
 ## Five rules
 
 1. **The blow throws what then lies there.** Every large and middle piece that flies comes down and stays, in the pose the record says. Nothing swaps one object for another.
 2. **A few big ones.** Big pieces are few, fall with weight, turn slowly and stop on a face. Small chips are there to make the big ones read big.
 3. **Nothing fades, nothing pops.** A chip ends by sinking into the ground. Dust ends by shrinking and settling.
-4. **Nothing lands in the fighters' band or on the camera's side of the line**, and no piece flies nearer the camera than the struck fighter. Both are keyed to the sim's line, never to the camera.
+4. **Nothing stands in front of the fighters' line** (Camera's rule, docs/camera/broken-ground.md). Slabs, blocks and tipped plates go behind the line or to the sides, propped ones included. Anything in front lies nearly flat: 0.03 of height for each 1 of depth, as the ground cracks do. A piece in flight may cross in front only if it is small and gone quickly. Keyed to the sim's line, never to the camera. (The parked code puts nothing in front at all.)
 5. **The place decides, the blow shapes it.** Class and colour come from what lies under the point; size and count from tier; direction from the blow.
 
 ## One seeded list (agreed with Rendering before either is built)
@@ -26,6 +26,23 @@ A pure function, no state:
 - **Seating:** the piece's x and z are fixed; its height is the sim's ground there, sunk 10 to 20 units. A later crater that reaches a piece's place takes it (it is under that blast when it goes).
 - **A course turn** that brings the band over a lying piece: it tips flat and sinks into the ground over half a second, during the rest, rather than popping off.
 - **Records, not events, build the list.** Events (`crater`, `slide`, `scorch`, `land`) only start the dust.
+
+## Keyed by World's materials
+
+World's contract (docs/world/planet-with-bones.md section 1) names 24 materials, and each says how it comes apart (`breaks`) and which of today's 14 looks it wears (`look`). The pieces are chosen by `breaks` for their motion and by material for their colour (Art's row). **Until the bones are live, the look stands in:** each of the 14 rows below carries one of the eight words.
+
+| `breaks` | Materials | Pieces | Looks that stand in today |
+|---|---|---|---|
+| slabs | paving, concrete | flat slabs that tip and slap down | paving |
+| blocks | sandstone, limestone, granite, basalt | chunks parted along beds, one turn, dead stop | rock |
+| plates | frozen ground, crust | wide thin sheets | frost, crust |
+| shards | ice, shale, schist | thin sharp pieces, fast spin, a short skid | ice |
+| slump | fill, rubble, soil, sand, gravel, tuff | low clods that squash; sand and gravel throw none | soil, rubble, sand, shingle |
+| ooze | water, mud | gobs that splat flat | mud |
+| tear | turf, litter | flaps that fold over once | turf, litter |
+| powder | air, ash, snow | dust, with soft lumps in snow only | snow, ash |
+
+**Wet and frost decide mud against dust:** where the column's `wet` is high, a slumping ground breaks as ooze (gobs, dark spray, no dust cloud); where the blow is inside its `frost` depth, it breaks as plates (frozen clods) with thin pale dust.
 
 ## By kind of ground
 
@@ -81,6 +98,35 @@ Orb, 19 December: "I have not seen a slide that I liked". The plan's answer here
 - **What is left:** the bare scar above (the crater's own paint) and the blocks banked at the foot.
 - **By ground:** rock and strata slide as blocks; soil and turf as flaps and clods that crumple; snow as soft lumps with a white skirt; sand does not throw blocks, its crater edge runs as grains; scree (shingle) as a pebble sheet.
 
+## When the pieces fly and settle (for Audio)
+
+In ticks (60 a second) from the blow, computed from the parked data's own ranges; a big or middle piece "down" is at rest. Crater radius from docs/design/ground-that-breaks.md, at half power on soil. A tier-1 blow has no big pieces.
+
+| Tier (crater radius on soil, body heights) | Breaks | First piece down | Most down (9 in 10) | All still |
+|---|---|---|---|---|
+| 1 (5.4) | slabs, blocks | 33 | 46 | 60 |
+| 1 (5.4) | plates, shards | 30 | 42 | 55 |
+| 1 (5.4) | tear, powder | 27 | 38 | 51 |
+| 1 (5.4) | slump | 24 | 34 | 46 |
+| 1 (5.4) | ooze | 21 | 30 | 41 |
+| 2 (7.5) | slabs, blocks | 35 | 67 | 79 |
+| 2 (7.5) | plates, shards | 32 | 61 | 72 |
+| 2 (7.5) | tear, powder | 29 | 54 | 65 |
+| 2 (7.5) | slump | 26 | 48 | 58 |
+| 2 (7.5) | ooze | 23 | 42 | 52 |
+| 3 (10.5) | slabs, blocks | 36 | 73 | 88 |
+| 3 (10.5) | plates, shards | 33 | 66 | 81 |
+| 3 (10.5) | tear, powder | 30 | 59 | 73 |
+| 3 (10.5) | slump | 26 | 52 | 66 |
+| 3 (10.5) | ooze | 23 | 45 | 58 |
+| 4 (14.6) | slabs, blocks | 42 | 89 | 107 |
+| 4 (14.6) | plates, shards | 37 | 80 | 97 |
+| 4 (14.6) | tear, powder | 34 | 72 | 87 |
+| 4 (14.6) | slump | 30 | 63 | 78 |
+| 4 (14.6) | ooze | 26 | 55 | 68 |
+
+Chips are in the air for the same span, lie 36 ticks and sink over 30. Dust outlives the pieces: 70 to 145 ticks. Skids, trenches and shots throw fewer pieces with the same times. A slide (not built): the first block starts at 0, the last by 25, all still by about 60 to 150 with the slope's length.
+
 ## The worst case and what gives way
 
 A full-power crater in a city beside water with four fighters on screen: say four tier-4 craters in view.
@@ -100,7 +146,7 @@ A full-power crater in a city beside water with four fighters on screen: say fou
 
 ## The one picture first
 
-A big crater in layered rock beside an older one. VFX's part: slabs heaved from the new bowl whose sides carry the same layer bands as both walls, a few propped against the old crater's rim, the older crater's own slabs still lying, some of them taken by the new blast.
+A big crater in layered rock beside an older one. VFX's part: slabs heaved from the new bowl whose sides carry the same layer bands as both walls, a few propped against the old crater's far rim, the older crater's own slabs still lying, some of them taken by the new blast.
 
 ## Code, and what it needs from others
 

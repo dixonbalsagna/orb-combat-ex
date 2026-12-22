@@ -2,7 +2,7 @@ diff --git a/render/vfx/ground_pieces.gd b/render/vfx/ground_pieces.gd
 new file mode 100644
 --- /dev/null
 +++ b/render/vfx/ground_pieces.gd
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,169 @@
 +class_name VfxGroundPieces
 +extends RefCounted
 +## The one seeded list (docs/vfx/ground-breaks.md): what a crater throws, and what then lies there. Pure: a list is a function of a seed, the ground class, the tier, the crater's radius and the quality level, and a
@@ -93,6 +93,7 @@ new file mode 100644
 +	var spin: Array = c.get("spin", [1.0, 2.0])
 +	var tilt: float = float(c.get("tilt", 0.25))
 +	var root: int = SimRng.deriveSeed(seed, "vfx.ground")
++	var hang: float = float(t.get("hang", 1.0)) * float(cfg().get("breaks", {}).get(String(c.get("breaks", "blocks")), {}).get("air", 1.0))
 +	for rank in [BIG, MID, CHIP]:
 +		for i in range(n[rank]):
 +			var rd := SimRng.new((root ^ SimRng.imul(rank * 4099 + i + 1, 0x9E3779B1)) & SimRng.MASK)
@@ -128,7 +129,8 @@ new file mode 100644
 +			p.axis = turn_axis.normalized() if turn_axis.length() > 0.01 else Vector3.FORWARD
 +			p.turns = rd.range_(float(spin[0]), float(spin[1])) * (1.0 if rd.next() < 0.5 else -1.0) * (1.0 if rank == BIG else 2.0)
 +			p.delay = rd.range_(0.0, 0.08) if rank == BIG else rd.range_(0.0, 0.16)
-+			p.flight = rd.range_(0.75, 1.4) if rank == BIG else rd.range_(0.5, 1.2)
++			# how long it is up: longer for a bigger blow, shorter for ground that slumps or oozes (World's `breaks` word)
++			p.flight = (rd.range_(0.75, 1.4) if rank == BIG else rd.range_(0.5, 1.2)) * hang
 +			# the arc's top from the flight's time, so a longer flight goes higher and every piece falls at the same weight
 +			p.apex = float(cfg().gravity) * p.flight * p.flight * 0.125
 +			p.shade = rd.range_(-1.0, 1.0)
@@ -498,7 +500,7 @@ diff --git a/data/vfx/ground-breaks.json b/data/vfx/ground-breaks.json
 new file mode 100644
 --- /dev/null
 +++ b/data/vfx/ground-breaks.json
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,41 @@
 +{
 +  "version": 1,
 +  "_note": "What a blow throws out of the ground, and what then lies there, by kind of ground (render/vfx/ground_pieces.gd, docs/vfx/ground-breaks.md). Presentation only. Sizes are in fighter heights (body), tilt and spin in radians. First values, to be judged by eye.",
@@ -510,10 +512,10 @@ new file mode 100644
 +  "chip_lie": 0.6,
 +  "tier_r": [130, 260, 520],
 +  "tiers": [
-+    { "big": 0, "mid": 4, "chip": 12, "size": 0.6 },
-+    { "big": 3, "mid": 8, "chip": 20, "size": 0.8 },
-+    { "big": 6, "mid": 16, "chip": 32, "size": 1.0 },
-+    { "big": 10, "mid": 26, "chip": 48, "size": 1.3 }
++    { "big": 0, "mid": 4, "chip": 12, "size": 0.6, "hang": 0.75 },
++    { "big": 3, "mid": 8, "chip": 20, "size": 0.8, "hang": 0.9 },
++    { "big": 6, "mid": 16, "chip": 32, "size": 1.0, "hang": 1.0 },
++    { "big": 10, "mid": 26, "chip": 48, "size": 1.3, "hang": 1.2 }
 +  ],
 +  "levels": [
 +    { "mid": 1.0, "chip": 1.0 },
@@ -521,35 +523,37 @@ new file mode 100644
 +    { "mid": 0.5, "chip": 0.0 }
 +  ],
 +  "cap": { "pieces": 640, "records": 24 },
++  "_breaks": "World's eight words (docs/world/planet-with-bones.md): air is how long that kind's pieces stay up, as a share of a block's.",
++  "breaks": { "slabs": { "air": 1.0 }, "blocks": { "air": 1.0 }, "plates": { "air": 0.9 }, "shards": { "air": 0.9 }, "slump": { "air": 0.7 }, "ooze": { "air": 0.6 }, "tear": { "air": 0.8 }, "powder": { "air": 0.8 } },
 +  "classes": {
-+    "rock": { "shape": "box", "size": [0.7, 1.8], "thick": 0.6, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.3, "top": "#8d8a86", "side": "#5c5956" },
-+    "paving": { "shape": "box", "size": [0.8, 1.6], "thick": 0.14, "spin": [3.0, 4.0], "tilt": 0.15, "prop": 0.35, "top": "#8f8b84", "side": "#55504a" },
-+    "rubble": { "shape": "box", "size": [0.3, 0.8], "thick": 0.6, "spin": [2.0, 4.0], "tilt": 0.4, "prop": 0.0, "top": "#7d746a", "side": "#57504a" },
-+    "soil": { "shape": "clod", "size": [0.4, 0.9], "thick": 0.7, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.0, "top": "#8a6a48", "side": "#5e452f" },
-+    "turf": { "shape": "box", "size": [0.8, 1.5], "thick": 0.12, "spin": [2.5, 3.6], "tilt": 0.15, "prop": 0.15, "top": "#6f9a4a", "side": "#5e452f" },
-+    "litter": { "shape": "clod", "size": [0.4, 1.0], "thick": 0.4, "spin": [2.0, 3.0], "tilt": 0.3, "prop": 0.0, "top": "#6b5a36", "side": "#4a3824" },
-+    "sand": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#d8bd85", "side": "#b79a66" },
-+    "shingle": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.7, "spin": [2.0, 4.0], "tilt": 0.3, "prop": 0.0, "top": "#9a958c", "side": "#6d6962" },
-+    "snow": { "shape": "clod", "size": [0.5, 0.9], "thick": 0.6, "spin": [0.5, 1.2], "tilt": 0.2, "prop": 0.0, "top": "#eef2f7", "side": "#c3cfde" },
-+    "frost": { "shape": "box", "size": [0.5, 1.2], "thick": 0.3, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.45, "top": "#c9d2d8", "side": "#7b6a58" },
-+    "ice": { "shape": "box", "size": [0.8, 2.0], "thick": 0.15, "spin": [3.0, 5.0], "tilt": 0.1, "prop": 0.2, "top": "#dcecf5", "side": "#8fb6cf" },
-+    "mud": { "shape": "clod", "size": [0.3, 0.9], "thick": 0.35, "spin": [0.5, 1.5], "tilt": 0.05, "prop": 0.0, "top": "#5d4c38", "side": "#3f3325" },
-+    "crust": { "shape": "box", "size": [0.8, 1.8], "thick": 0.2, "spin": [0.8, 1.6], "tilt": 0.2, "prop": 0.25, "top": "#3a3230", "side": "#8a4a2a" },
-+    "ash": { "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#8b8782", "side": "#635f5b" }
++    "rock": { "breaks": "blocks", "shape": "box", "size": [0.7, 1.8], "thick": 0.6, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.3, "top": "#8d8a86", "side": "#5c5956" },
++    "paving": { "breaks": "slabs", "shape": "box", "size": [0.8, 1.6], "thick": 0.14, "spin": [3.0, 4.0], "tilt": 0.15, "prop": 0.35, "top": "#8f8b84", "side": "#55504a" },
++    "rubble": { "breaks": "slump", "shape": "box", "size": [0.3, 0.8], "thick": 0.6, "spin": [2.0, 4.0], "tilt": 0.4, "prop": 0.0, "top": "#7d746a", "side": "#57504a" },
++    "soil": { "breaks": "slump", "shape": "clod", "size": [0.4, 0.9], "thick": 0.7, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.0, "top": "#8a6a48", "side": "#5e452f" },
++    "turf": { "breaks": "tear", "shape": "box", "size": [0.8, 1.5], "thick": 0.12, "spin": [2.5, 3.6], "tilt": 0.15, "prop": 0.15, "top": "#6f9a4a", "side": "#5e452f" },
++    "litter": { "breaks": "tear", "shape": "clod", "size": [0.4, 1.0], "thick": 0.4, "spin": [2.0, 3.0], "tilt": 0.3, "prop": 0.0, "top": "#6b5a36", "side": "#4a3824" },
++    "sand": { "breaks": "slump", "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#d8bd85", "side": "#b79a66" },
++    "shingle": { "breaks": "slump", "shape": "clod", "size": [0.0, 0.0], "thick": 0.7, "spin": [2.0, 4.0], "tilt": 0.3, "prop": 0.0, "top": "#9a958c", "side": "#6d6962" },
++    "snow": { "breaks": "powder", "shape": "clod", "size": [0.5, 0.9], "thick": 0.6, "spin": [0.5, 1.2], "tilt": 0.2, "prop": 0.0, "top": "#eef2f7", "side": "#c3cfde" },
++    "frost": { "breaks": "plates", "shape": "box", "size": [0.5, 1.2], "thick": 0.3, "spin": [1.0, 2.0], "tilt": 0.2, "prop": 0.45, "top": "#c9d2d8", "side": "#7b6a58" },
++    "ice": { "breaks": "shards", "shape": "box", "size": [0.8, 2.0], "thick": 0.15, "spin": [3.0, 5.0], "tilt": 0.1, "prop": 0.2, "top": "#dcecf5", "side": "#8fb6cf" },
++    "mud": { "breaks": "ooze", "shape": "clod", "size": [0.3, 0.9], "thick": 0.35, "spin": [0.5, 1.5], "tilt": 0.05, "prop": 0.0, "top": "#5d4c38", "side": "#3f3325" },
++    "crust": { "breaks": "plates", "shape": "box", "size": [0.8, 1.8], "thick": 0.2, "spin": [0.8, 1.6], "tilt": 0.2, "prop": 0.25, "top": "#3a3230", "side": "#8a4a2a" },
++    "ash": { "breaks": "powder", "shape": "clod", "size": [0.0, 0.0], "thick": 0.5, "spin": [1.0, 2.0], "tilt": 0.0, "prop": 0.0, "top": "#8b8782", "side": "#635f5b" }
 +  }
 +}
 diff --git a/tools/schemas/vfx-ground-breaks.schema.json b/tools/schemas/vfx-ground-breaks.schema.json
 new file mode 100644
 --- /dev/null
 +++ b/tools/schemas/vfx-ground-breaks.schema.json
-@@ -0,0 +1,82 @@
+@@ -0,0 +1,99 @@
 +{
 +  "$schema": "https://json-schema.org/draft/2020-12/schema",
 +  "$id": "meridian/vfx-ground-breaks",
 +  "title": "vfx ground breaking: the pieces by kind of ground (version 1)",
 +  "description": "data/vfx/ground-breaks.json: what a blow throws out of the ground and what then lies there, by ground class and tier (docs/vfx/ground-breaks.md). Presentation only: read by render/vfx/ground_pieces.gd, never by the sim. Version field: version. Policy: closed except keys starting with an underscore.",
 +  "type": "object",
-+  "required": ["version", "enabled", "body", "band", "gravity", "sink", "chip_lie", "tier_r", "tiers", "levels", "cap", "classes"],
++  "required": ["version", "enabled", "body", "band", "gravity", "sink", "chip_lie", "tier_r", "tiers", "levels", "cap", "breaks", "classes"],
 +  "properties": {
 +    "version": { "const": 1 },
 +    "enabled": { "type": "boolean" },
@@ -563,12 +567,13 @@ new file mode 100644
 +      "type": "array", "minItems": 4, "maxItems": 4,
 +      "items": {
 +        "type": "object",
-+        "required": ["big", "mid", "chip", "size"],
++        "required": ["big", "mid", "chip", "size", "hang"],
 +        "properties": {
 +          "big": { "type": "integer", "minimum": 0, "maximum": 32 },
 +          "mid": { "type": "integer", "minimum": 0, "maximum": 64 },
 +          "chip": { "type": "integer", "minimum": 0, "maximum": 128 },
-+          "size": { "type": "number", "exclusiveMinimum": 0 }
++          "size": { "type": "number", "exclusiveMinimum": 0 },
++          "hang": { "type": "number", "exclusiveMinimum": 0 }
 +        },
 +        "patternProperties": { "^_": true },
 +        "additionalProperties": false
@@ -597,6 +602,21 @@ new file mode 100644
 +      "patternProperties": { "^_": true },
 +      "additionalProperties": false
 +    },
++    "breaks": {
++      "type": "object",
++      "required": ["slabs", "blocks", "plates", "shards", "slump", "ooze", "tear", "powder"],
++      "patternProperties": {
++        "^_": true,
++        "^(slabs|blocks|plates|shards|slump|ooze|tear|powder)$": {
++          "type": "object",
++          "required": ["air"],
++          "properties": { "air": { "type": "number", "exclusiveMinimum": 0 } },
++          "patternProperties": { "^_": true },
++          "additionalProperties": false
++        }
++      },
++      "additionalProperties": false
++    },
 +    "classes": {
 +      "type": "object",
 +      "required": ["paving", "rock", "soil", "sand", "rubble", "ice", "snow", "frost", "mud", "turf", "litter", "ash", "crust", "shingle"],
@@ -604,8 +624,9 @@ new file mode 100644
 +        "^_": true,
 +        "^[a-z]+$": {
 +          "type": "object",
-+          "required": ["shape", "size", "thick", "spin", "tilt", "prop", "top", "side"],
++          "required": ["breaks", "shape", "size", "thick", "spin", "tilt", "prop", "top", "side"],
 +          "properties": {
++            "breaks": { "enum": ["slabs", "blocks", "plates", "shards", "slump", "ooze", "tear", "powder"] },
 +            "shape": { "enum": ["box", "clod"] },
 +            "size": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 },
 +            "thick": { "type": "number", "exclusiveMinimum": 0 },
@@ -782,9 +803,9 @@ diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
 +		ground_view.level = clampi(2 - int(hub.debris.quality), 0, 2)
 +		ground_view.match_seed = hub.seed
 +		ground_view.update(host.S, cam_x, half_w)
- 	if hub.destruction_enabled:
+ 	if hub.destruction_enabled or hub.meet.on:
  		hole_view.update(hub, cam_x, half_w)
- 	if hub.destruction_enabled or hub.cracks_enabled or hub.embers_enabled or hub.water_enabled or hub.react_enabled or hub.blast_enabled:
+ 	if hub.meet.on or hub.destruction_enabled or hub.cracks_enabled or hub.embers_enabled or hub.water_enabled or hub.react_enabled or hub.blast_enabled:
 diff --git a/render/vfx/earth.gd b/render/vfx/earth.gd
 --- a/render/vfx/earth.gd
 +++ b/render/vfx/earth.gd
@@ -850,7 +871,7 @@ diff --git a/tools/schemas/map.json b/tools/schemas/map.json
 diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
 --- a/tools/fixtures/cases.json
 +++ b/tools/fixtures/cases.json
-@@ -320402,6 +320402,83 @@
+@@ -320450,6 +320450,83 @@
          "rule": "type",
          "pointer": "/modes/horde/refused_actions"
        }
