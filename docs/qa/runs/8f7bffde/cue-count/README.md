@@ -2,7 +2,7 @@
 
 For Narrative's situation audit (`docs/narrative/voice-lab/situations-that-happen.md`, section 4) and the Voice Lines Director. Main at `8f7bffde2` in Orb's state (57 keys, 0 wrong), computer against computer at Medium, 30 seeded duels (seeds 1 to 30), headless. Script `qa/godot/cue_count.gd`, tables `qa/cue-count.js`. 0 script errors. Full table: [duel-table.md](duel-table.md). Pile-On counts are in [../pile-reads/](../pile-reads/README.md).
 
-**Read this first.** Each duel was stopped at 6 minutes of ticks. Only 11 of 30 had ended in a K.O. by then, so **end-of-match moments (last stand, finisher, K.O.) are undercounted**; everything that happens all match is a fair count. A count is how often the sim sends the event, not how often a player hears a line.
+**Read this first.** Each duel was stopped at 6 minutes of ticks, which is only about 5 min 10 s of match time (the sim's clock runs slower than the tick count through hit-stop and slow motion). The last length read ran to the end (`docs/qa/runs/6408dea1/plain-fight-duel-read/`, Medium, plain fight on: median 316 s, and 47% over by 311 s; here 11 of 30, 37%, within noise for 30 matches, on a somewhat different setup). So the short count of endings is this count's cap, not a change in length. Only 11 of 30 had ended in a K.O. by then, so **end-of-match moments (last stand, finisher, K.O.) are undercounted**; everything that happens all match is a fair count. A count is how often the sim sends the event, not how often a player hears a line.
 
 ## The moments asked for, duels
 
