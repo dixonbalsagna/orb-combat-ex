@@ -34,3 +34,16 @@ Twelve of the sixteen are its picks, unchanged. **Four were written or reworded 
 **Bolus.** The two voices are there to be chosen or mixed: a machine reporting ("It says stop.", the eye, the lights) and something that knows meat (the bruise, the fat, sour). The eye line is the only one that is both at once.
 
 **A line about flesh.** "That had only just healed!" lets the player see he is partly alive. It shows it and doesn't explain it, but Orb's storylines may care, so it's named to the EP.
+
+## Second cut, after the stand-in's corrected taste page (21 December)
+
+The test: does the line have a taste of who it is, is there nothing to decode, and would Orb repeat it to somebody? Orb's two "cool" lines both say what she is about to do to you. Four lines on the sheet were only plain, or were the grumbling robot Orb had just sent back. **This replaces "What is on the sheet" above where they differ.**
+
+| | Out | In | Why |
+| :--- | :--- | :--- | :--- |
+| 1A | Do that little squeal again! | We're going to make you squeal like that again! | Says what she's about to do |
+| 3A | We'd forgotten what that feels like! | Nobody's hurt us in years! We're keeping you! | Keeps Orb's "close" idea and adds the threat |
+| 5B | All my lights are red. Which one's the bad one? | Eleven warnings, and you're not one of them! | The warnings pile up and he still isn't worried by you |
+| 6B | You can't get that part anymore! | That was a good arm. I'll have yours. | An owner's grumble becomes an appetite |
+
+**Read cold by nobody yet:** 1A, 1B, 3A, 3B, 5B, 6B, 8B. The other nine are the first reader's picks.

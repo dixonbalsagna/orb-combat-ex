@@ -15,7 +15,7 @@
 Before: "You make the funniest noise when we hit you!" Your note: you liked the idea, not the line.
 
 1A.
-> "Do that little squeal again!"
+> "We're going to make you squeal like that again!"
 
 - [ ] keep this one
 
@@ -43,7 +43,7 @@ Before: "We weren't even looking!" Your note: more haughty, dismissive.
 Before: "Nobody's hit us that hard in years!" Your note: close.
 
 3A.
-> "We'd forgotten what that feels like!"
+> "Nobody's hurt us in years! We're keeping you!"
 
 - [ ] keep this one
 
@@ -82,7 +82,7 @@ Before: "Something's beeping, what did you hit?" Your note: a cleaner rewrite; h
 - [ ] keep this one
 
 5B.
-> "All my lights are red. Which one's the bad one?"
+> "Eleven warnings, and you're not one of them!"
 
 - [ ] keep this one
 
@@ -96,7 +96,7 @@ Before: "Hey, I just got that fixed!" Your note: you liked the idea, not the lin
 - [ ] keep this one
 
 6B.
-> "You can't get that part anymore!"
+> "That was a good arm. I'll have yours."
 
 - [ ] keep this one
 
