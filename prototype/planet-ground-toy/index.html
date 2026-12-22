@@ -1441,7 +1441,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
         if (P.sea && hs[j] < P.zb - 1) { hy = P.L; wet = true; } else if (ws[j] > hy) { hy = ws[j]; wet = true; }      // water lies level
         var sy = Math.floor(H / 2 - (hy + y * FR.tilt - zc) * ppu);
         if (sy < lim) {
-          var wall = !wet && (hy - prev > FR.wall * dy || (hy - prev > FR.wall * dy * 0.3 && hy - prev2 > FR.wall * dy * 1.7)), tn = FR.tint[y > ymax * 0.66 ? 2 : y > ymax * 0.33 ? 1 : 0], tt = wall ? null : wet ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(j, hy), q, sl = wall || wet ? 0 : (hy - prev) / dy, dk = sl > FR.shade[1] ? 0.26 : sl > FR.shade[0] ? 0.13 : sl < -FR.shade[0] ? -0.1 : 0;      // a floor that climbs away from you is in its own shade, in two flat steps
+          var wall = !wet && (hy - prev > FR.wall * dy || (hy - prev > FR.wall * dy * 0.3 && hy - prev2 > FR.wall * dy * 1.7)), tn = FR.tint[y > FR.most * 0.66 ? 2 : y > FR.most * 0.33 ? 1 : 0], tt = wall ? null : wet ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(j, hy), q, sl = wall || wet ? 0 : (hy - prev) / dy, dk = sl > FR.shade[1] ? 0.26 : sl > FR.shade[0] ? 0.13 : sl < -FR.shade[0] ? -0.1 : 0;      // a floor that climbs away from you is in its own shade, in two flat steps
           var soft = wide && !wet && hs[j] > rockTop + 0.5, fresh2 = cs[j] < 0.5 && hy > h0c - 0.5; if (es[j] > 0) eLast = es[j];
           // thawed soil is told apart by height, not by steepness: turf on top, the torn edge under it as tall as the rule says, fallen soil below
           if (soft && wall) { wall = false; tt = topTone(j, hy); }
@@ -1456,6 +1456,17 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
           lim = sy;
         }
         prev2 = prev; prev = hy;
+      }
+      // beyond the last row worked out no blow reaches, so the ground there is as the planet made it. It is drawn out to the same distance in every picture, whatever has been hit,
+      // so the land behind never moves when a blow lands or a hole comes into view. A river runs on across it
+      if (lim > 0) {
+        var hF = h0c, wF = P.riv && col >= P.riv.i0 && col <= P.riv.i1 && P.riv.L > h0c; if (wF) hF = P.riv.L;
+        var syF = Math.max(0, Math.floor(H / 2 - (hF + Math.ceil(FR.most / dy) * dy * FR.tilt - zc) * ppu)), qF = wF ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(0, h0c), yF, tF;
+        for (py = syF; py < lim; py++) {
+          yF = (Math.floor(((H / 2 - py - 1) / ppu + zc - hF) / (dy * FR.tilt)) + 1) * dy;      // the same rows as the ones worked out above, so the paler bands fall on the same dots whichever way a dot was drawn
+          tF = FR.tint[yF > FR.most * 0.66 ? 2 : yF > FR.most * 0.33 ? 1 : 0];
+          o = (py * W + px) * 4; buf[o] = qF[0] * 1.14 * (1 - tF) + skyTint[0] * tF; buf[o + 1] = qF[1] * 1.14 * (1 - tF) + skyTint[1] * tF; buf[o + 2] = qF[2] * 1.14 * (1 - tF) + skyTint[2] * tF; buf[o + 3] = 255;
+        }
       }
     }
   }

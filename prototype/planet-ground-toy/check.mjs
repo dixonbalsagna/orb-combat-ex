@@ -325,6 +325,30 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     const fr = rivers.find((p) => p.frozen), SR = PG.build(fr, [{ x: fr.riv.x + 1300, b: 3 }], 0); let out = 0, inBed = 0; for (let i = 0; i < SR.h.length; i++) if (SR.pond && SR.pond[i] > SR.h[i]) { if (i < fr.riv.i0 || i > fr.riv.i1) out++; else inBed++; }
     ok(out === 0 && inBed > 0, 'a frozen river does not keep its ice in its own bed, or a dry hole beside it holds water (' + out + ' outside, ' + inBed + ' in)'); }
 }
+// E2. The land behind never moves. The far ground is drawn out to the same distance whatever has been hit, so the picture before a blow and the picture after it have the same skyline in every column,
+// and are the same in whole columns outside the blow's reach. A frame of the motion takes each column from one picture or the other, so its skyline can step between neighbours no more than the finished picture's does.
+{
+  const m = html.match(/var SKY = \[rgb\('#(\w{6})'\), rgb\('#(\w{6})'\), rgb\('#(\w{6})'\)\], EDGE/), sky = m ? [1, 2, 3].map((i) => [0, 2, 4].map((k) => parseInt(m[i].slice(k, k + 2), 16))) : [];
+  ok(sky.length === 3, 'the sky colours could not be read from the page');
+  const Wp = 640, Hp = 400, shot = (S, cx, zc, ppu) => { const b = new Uint8ClampedArray(Wp * Hp * 4); PG.paint(S, cx, zc, ppu, b, Wp, Hp); PG.paintFar(S, cx, zc, ppu, b, Wp, Hp); return b; };
+  const line = (b) => { const o = new Int32Array(Wp); for (let x = 0; x < Wp; x++) { let y = 0; for (; y < Hp; y++) { const i = (y * Wp + x) * 4; if (!sky.some((s) => s[0] === b[i] && s[1] === b[i + 1] && s[2] === b[i + 2])) break; } o[x] = y; } return o; };
+  const soilP = PG.place({ seed: 31337, kind: 'soil', wet: 0.2, cold: 0.1, slope: 0.012, rugged: 0.5 });
+  const cases = [
+    { name: 'a throw on rock', P: rockies[3], ppu: 0.12, old: [], hit: (S) => PG.hitSkid(S, 3400, 3, 2250), lo: PG.skidSpan(rockies[3], 3, 3400, 2250).lo - 60, hi: PG.skidSpan(rockies[3], 3, 3400, 2250).hi + 60 },
+    { name: 'a hit on soil', P: soilP, ppu: 0.12, old: [{ x: 3900, b: 2 }], hit: (S) => PG.hit(S, 4700, 3), lo: 4700 - 2.4 * PG.holeRadius(soilP, 3, 0), hi: 4700 + 2.4 * PG.holeRadius(soilP, 3, 0) },
+    { name: 'a tier 4 hit on rock', P: rockies[6], ppu: 0.12, old: [], hit: (S) => PG.hit(S, 4500, 4), lo: 4500 - 2.4 * PG.holeRadius(rockies[6], 4, 0), hi: 4500 + 2.4 * PG.holeRadius(rockies[6], 4, 0) },
+  ];
+  for (const C of cases) {
+    const S0 = PG.build(C.P, C.old, 0), cx = 4500, zc = PG.surface(S0, cx) + 0.14 * Hp / C.ppu, B = shot(S0, cx, zc, C.ppu); const S1 = PG.build(C.P, C.old, 0); C.hit(S1); const A = shot(S1, cx, zc, C.ppu), lb = line(B), la = line(A);
+    let moved = 0, differ = 0, outside = 0, stepA = 0, stepF = 0, land = 0;
+    for (let x = 0; x < Wp; x++) { if (lb[x] !== la[x]) moved++; if (la[x] > 0 && la[x] < Hp) land++;
+      const wx0 = cx + (x + 0.5 - Wp / 2) / C.ppu; if (wx0 < C.lo || wx0 > C.hi) { outside++; for (let y = 0; y < Hp; y++) { const i = (y * Wp + x) * 4; if (A[i] !== B[i] || A[i + 1] !== B[i + 1] || A[i + 2] !== B[i + 2]) { differ++; break; } } }
+      if (x) { stepA = Math.max(stepA, Math.abs(la[x] - la[x - 1])); for (const p of [la, lb]) for (const q of [la, lb]) stepF = Math.max(stepF, Math.abs(p[x] - q[x - 1])); } }
+    ok(land > Wp * 0.9 && moved === 0, C.name + ': the skyline of the far ground moves when the blow lands (' + moved + ' of ' + Wp + ' columns)');
+    ok(outside > 40 && differ === 0, C.name + ': the picture changes outside the reach of the blow (' + differ + ' of ' + outside + ' columns)');
+    ok(stepF <= stepA, C.name + ': in a frame of the motion the far ground steps between neighbouring columns by more than in the finished picture (' + stepF + ' against ' + stepA + ' rows)');
+  }
+}
 // the heap has its own mark and is wider than a crater's rim; a round blow leaves no heap; a later crater over a plate clears it; plates are pieces and change no ground
 {
   const P = rockies[3], S = PG.fresh(P, 0); PG.hitSkid(S, 2400, 3, 30 * BH); const h0 = PG.hash(S), pl = PG.skidPlates(S);
