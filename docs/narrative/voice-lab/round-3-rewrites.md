@@ -135,3 +135,35 @@ Before: "Stop running, you'll go all stringy!" Your note: what fear does to the 
 (Optional.)
 
 Your notes:
+
+---
+
+## Orb's marks (2026-12-21, word for word)
+
+Orb marked the first version of the sheet and then the four lines that replaced 1A, 3A, 5B and 6B.
+
+**Empress Orza**
+
+- 1A "Do that little squeal again!": "better"
+- 1B "We'll stop when you run out of noises.": "could be something like "we'll stop when the squeals stop" but I don't like that one either"
+- 1A, second version, "We're going to make you squeal like that again!": "more regal, more caustic"
+- 2A "Did you want something?": "better"
+- 2B "We'll tell you when you've hit us.": "more like "you're out of line" but I don't like that one either"
+- 3A "We'd forgotten what that feels like!": "meh, but maybe for reaching final form? needs clean rewrite"
+- 3A, second version, "Nobody's hurt us in years! We're keeping you!": "not sure about this as a threat, I'd go closer to something along the lines of "if you're lucky, we'll keep you in a little cage", needs clean reworking"
+- 3B "You only get one of those.": "close"
+
+**Bolus**
+
+- 4A "Roll over, you missed a side.": "better"
+- 4B "The meat goes sweet where it bruises.": "I don't like the rhyme"
+- 5A "It says stop. It always says stop.": "nope"
+- 5B "All my lights are red. Which one's the bad one?": "nope"
+- 5B, second version, "Eleven warnings, and you're not one of them!": "not quite"
+- 6A "That had only just healed!": "nope"
+- 6B "You can't get that part anymore!": "nope"
+- 6B, second version, "That was a good arm. I'll have yours.": "not quite"
+- 7A "This eye keeps drifting to your throat.": "i like "drifting to your throat" but it needs something else"
+- 7B "Tracking's slow... it gets slow when I'm empty.": "nah"
+- 8A "Calm down, the fear's drying out the fat!": "close"
+- 8B "You've gone sour. Are you scared?": "close"
