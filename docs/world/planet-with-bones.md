@@ -93,6 +93,7 @@ A bed is chosen by **elevation plus warp**: `c = y + warp`. `warp` is smooth noi
 
 - **Each province has a sequence of uneven beds**: one thick and a couple of thin, about 60 units on average (one number, `beds.thickness`, while Research tries 38), at least 600 units before it repeats, which is deeper than any crater short of the largest.
 - **Each bed is hard or soft.** A crater breaks rock along its beds: the hard ones stand as ledges at their own elevations, the same in every crater. `beds()` gives their heights.
+- **No ledge or steep edge ships until a skid reads its slope over two body heights** (`docs/world/pending/wall-span/`): today anything over 45° across one step stops it dead.
 - **A crater wall in layered rock** (Research's numbers, for the craters park): ledges 1.2 to 2.2 beds wide, narrowest for a slam and widest for a full hit, with the wall as a whole at 35 to 37 degrees. Beds stay 60.
 - **One rare, strongly coloured bed** (a rust seam, thin) sits once in each sequence, so a player who sees it can find it again in the next hole at the same height. Two holes near each other both show it when both cut down to it. A hole that stops short of it does not, and no hole is promised one.
 

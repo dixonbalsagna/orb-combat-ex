@@ -1,62 +1,132 @@
 diff --git a/data/biomes/trench.json b/data/biomes/trench.json
 new file mode 100644
-index 000000000..24724ee1a
+index 000000000..168f466c6
 --- /dev/null
 +++ b/data/biomes/trench.json
-@@ -0,0 +1,47 @@
+@@ -0,0 +1,117 @@
 +{
-+  "schema": "biomes.trench/1",
-+  "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against, a share of the trench's half width and depth. cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
-+  "enabled": false,
-+  "body": {
-+    "refForce": 5.9,
-+    "widthBH": 3.1,
-+    "widthPow": 0.31,
-+    "depthBH": 0.8,
-+    "depthPow": 0.5,
-+    "maxDepthBH": 4.5,
-+    "minHalfWidth": 32.0,
-+    "slowWidth": 0.667,
-+    "slowDepth": 0.5,
-+    "scoopWide": 2.0,
-+    "scoopLengths": 1.0
-+  },
-+  "ground": {
-+    "paving": [0.85, 0.7, 1.7],
-+    "rock": [0.8, 1.0, 4.5],
-+    "soil": [1.0, 1.0, 4.5],
-+    "sand": [1.3, 0.5, 4.5],
-+    "rubble": [1.0, 0.8, 4.5],
-+    "ice": [1.0, 0.25, 0.3],
-+    "snow": [1.2, 1.0, 4.5],
-+    "frost": [0.9, 0.7, 4.5],
-+    "mud": [1.2, 1.0, 4.5],
-+    "turf": [1.0, 1.0, 4.5],
-+    "litter": [1.0, 1.0, 4.5],
-+    "ash": [1.2, 0.8, 4.5],
-+    "crust": [0.9, 0.8, 4.5],
-+    "shingle": [1.1, 0.7, 4.5]
-+  },
-+  "feet": {
-+    "depthBH": [0.02, 0.05, 0.1, 0.2],
-+    "halfWidthBH": 0.25,
-+    "hard": ["rock", "ice", "paving"],
-+    "soft": ["sand", "snow", "mud"],
-+    "softMul": 2.0
-+  },
-+  "heap": {
-+    "heightShare": 0.5,
-+    "radiusShare": 1.5
-+  },
-+  "cutFromFloor": true,
-+  "eraseFrom": 0.6
++ "schema": "biomes.trench/1",
++ "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against, a share of the trench's half width and depth. maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file.",
++ "enabled": false,
++ "body": {
++  "refForce": 5.9,
++  "widthBH": 3.1,
++  "widthPow": 0.31,
++  "depthBH": 0.8,
++  "depthPow": 0.5,
++  "maxDepthBH": 4.5,
++  "minHalfWidth": 32.0,
++  "slowWidth": 0.667,
++  "slowDepth": 0.5,
++  "scoopWide": 2.0,
++  "scoopLengths": 1.0
++ },
++ "ground": {
++  "paving": [
++   0.85,
++   0.7,
++   1.7
++  ],
++  "rock": [
++   0.8,
++   1.0,
++   4.5
++  ],
++  "soil": [
++   1.0,
++   1.0,
++   4.5
++  ],
++  "sand": [
++   1.3,
++   0.5,
++   4.5
++  ],
++  "rubble": [
++   1.0,
++   0.8,
++   4.5
++  ],
++  "ice": [
++   1.0,
++   0.25,
++   0.3
++  ],
++  "snow": [
++   1.2,
++   1.0,
++   4.5
++  ],
++  "frost": [
++   0.9,
++   0.7,
++   4.5
++  ],
++  "mud": [
++   1.2,
++   1.0,
++   4.5
++  ],
++  "turf": [
++   1.0,
++   1.0,
++   4.5
++  ],
++  "litter": [
++   1.0,
++   1.0,
++   4.5
++  ],
++  "ash": [
++   1.2,
++   0.8,
++   4.5
++  ],
++  "crust": [
++   0.9,
++   0.8,
++   4.5
++  ],
++  "shingle": [
++   1.1,
++   0.7,
++   4.5
++  ]
++ },
++ "feet": {
++  "depthBH": [
++   0.02,
++   0.05,
++   0.1,
++   0.2
++  ],
++  "halfWidthBH": 0.25,
++  "hard": [
++   "rock",
++   "ice",
++   "paving"
++  ],
++  "soft": [
++   "sand",
++   "snow",
++   "mud"
++  ],
++  "softMul": 2.0
++ },
++ "heap": {
++  "heightShare": 0.5,
++  "radiusShare": 1.5
++ },
++ "cutFromFloor": true,
++ "eraseFrom": 0.6,
++ "maxSide": 0.95
 +}
 diff --git a/docs/world/trench.md b/docs/world/trench.md
 new file mode 100644
-index 000000000..17b7a4d49
+index 000000000..1b5c4d01b
 --- /dev/null
 +++ b/docs/world/trench.md
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,30 @@
 +# The trench a skidding body leaves
 +
 +World and Environment, 21 December 2026. `sim/world/trench.gd`, `data/biomes/trench.json` (**off**), check `trench_check`. Numbers from Game Design (`docs/design/ground-that-breaks.md` section 1.9). It moves hashes when on, so it is for after Orb's copy.
@@ -77,6 +147,8 @@ index 000000000..17b7a4d49
 +| Where it stops | a lip on the strip, left behind when the line turns (TR-10) | a heap record on the planet, half as high as the trench is deep |
 +| Feet pushed back | a trench as deep as the fighter | a scuff: 0.02, 0.05, 0.1, 0.2 body heights by form on soil, twice on sand, snow and mud, none on rock, ice or paving (the cracks stay) |
 +
++**No side reaches 45°** (`maxSide` 0.95). A skid stops dead at ground steeper than 45° over one step, so a trench deeper than its table width allows is made wider, not shallower, and the heap starts where the trench's end ramp ends. On soil that takes the two hardest landings from 4.6 and 5.9 body heights wide to 5.1 and 7.1; bare rock loses its narrower trench there. **The condition:** until `contact.gd` reads that slope over two body heights (`docs/world/pending/wall-span/`), no ground ships a steep edge or a ledge, and this stays on. After it, `maxSide` can be 0.
++
 +Force is (landing speed ÷ 900)², as Combat reads it. It needs no new number in any record: each piece of trench already stores its width and depth.
 +
 +## What it does not do
@@ -86,7 +158,7 @@ index 000000000..17b7a4d49
 +- **Rubble:** the groove still cuts into a fallen house's heap (TR-9).
 +- **The strip-only slide** (`sim/world/slide.gd`, used with ground contact off) is unchanged.
 diff --git a/sim/world/contact.gd b/sim/world/contact.gd
-index f17bceda4..2e6e51e0e 100644
+index f17bceda4..954459601 100644
 --- a/sim/world/contact.gd
 +++ b/sim/world/contact.gd
 @@ -160,6 +160,9 @@ static func dataHash() -> String:
@@ -106,7 +178,7 @@ index f17bceda4..2e6e51e0e 100644
 -	if b.mode == SKID:
 +	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
 +		var look: String = lookAt(S, f.x)
-+		var tw: float = WorldTrench.feetHalfWidth()
++		var tw: float = WorldTrench.feetHalfWidth(by.tier, look)
 +		var td: float = WorldTrench.feetDepth(by.tier, look)
 +		if not b.feet:
 +			var ratio: float = b.vN / maxf(1.0, sqrt(E) * WorldTrench.SPEED_REF)
@@ -127,12 +199,12 @@ index f17bceda4..2e6e51e0e 100644
 +	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
 +		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
 +			var hp: Array = WorldTrench.heap(E, lookAt(S, f.x))
-+			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1])
++			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1], hp[2])
  	elif how in ["tumble", "stop"] and f.slideEvt != 0.0:
  		var hw: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(E)
  		WorldCrater.berm(S, f.x, f.vx if f.vx != 0.0 else 1.0, hw, minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * f.jV0 * 0.25) * (1.0 + K_FUR[3] * (by.tier - 1.0))) * WorldSlide.BERM * K_FUR[4] * _gv(S, 4, f.x), f.z)
 diff --git a/sim/world/crater.gd b/sim/world/crater.gd
-index 275bfe9fd..abbf1c01c 100644
+index 275bfe9fd..9c399d254 100644
 --- a/sim/world/crater.gd
 +++ b/sim/world/crater.gd
 @@ -699,22 +699,22 @@ static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDi
@@ -180,10 +252,10 @@ index 275bfe9fd..abbf1c01c 100644
  
  
 +## The heap a stopped body is left against (WorldTrench on): a heap record ahead of the stop, so it stays where it was made when the line turns. False where there is no store to keep it.
-+static func slideHeap(S: SimState, x: float, vx: float, radius: float, height: float) -> bool:
++static func slideHeap(S: SimState, x: float, vx: float, radius: float, height: float, ahead: float) -> bool:
 +	if S.planetGen < 3 or not ("store" in S) or height <= 0.0 or radius <= 0.0:
 +		return false
-+	var p: Array = _pointOf(S, SimWrap.wrap(x + (0.75 if vx >= 0.0 else -0.75) * radius))
++	var p: Array = _pointOf(S, SimWrap.wrap(x + (ahead if vx >= 0.0 else -ahead)))
 +	if p.is_empty():
 +		return false
 +	return WorldStore.addHeap(S, p, radius, height, S.T, -1) >= 0
@@ -224,10 +296,10 @@ index 7d1fbce2e..397f24a43 100644
  				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
 diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
 new file mode 100644
-index 000000000..ebcceef7e
+index 000000000..7365fd616
 --- /dev/null
 +++ b/sim/world/tools/trench_check.gd
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,149 @@
 +extends "res://sim/world/tools/check_base.gd"
 +## The skid's trench by force (WorldTrench, data/biomes/trench.json; docs/world/trench.md). Ends on "TRENCH: N check(s) failed".
 +##   godot --headless --path . --script res://sim/world/tools/trench_check.gd [-- --negative-control]
@@ -303,12 +375,27 @@ index 000000000..ebcceef7e
 +		var w: float = 2.0 * WorldTrench.halfWidth(force[i], 1.0, "soil") / WorldTrench.BH
 +		var d: float = WorldTrench.depth(force[i], 1.0, "soil") / WorldTrench.BH
 +		off.append("%.2f x %.2f" % [w, d])
-+		if not (_near(w, wide[i], 0.08) and _near(d, deep[i], 0.08)):
++		var least: float = 2.0 * WorldTrench.SIDE * d / WorldTrench.maxSide() if WorldTrench.maxSide() > 0.0 else 0.0   # the side guard widens the two deepest
++		if not (_near(w, maxf(wide[i], least), 0.08) and _near(d, deep[i], 0.08)):
 +			ok(false, "force %.1f: %.2f x %.2f body heights, the table says %.1f x %.1f" % [force[i], w, d, wide[i], deep[i]])
 +	ok(true, "soil, forces 5.9, 12, 23, 45: %s" % ", ".join(off))
-+	ok(_near(WorldTrench.halfWidth(23.0, 0.0, "soil"), 0.667 * WorldTrench.halfWidth(23.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(23.0, 0.0, "soil"), 0.5 * WorldTrench.depth(23.0, 1.0, "soil"), 0.01), "it narrows to two thirds and halves its depth as the body stops")
-+	ok(_near(WorldTrench.halfWidth(23.0, 1.0, "rock"), 0.8 * WorldTrench.halfWidth(23.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(23.0, 1.0, "sand"), 0.5 * WorldTrench.depth(23.0, 1.0, "soil"), 0.01) and WorldTrench.depth(200.0, 1.0, "ice") <= 0.3 * WorldTrench.BH + 0.001 and WorldTrench.depth(2000.0, 1.0, "soil") <= 4.5 * WorldTrench.BH + 0.001, "rock is narrower, sand shallower, ice scarcely cut, and nothing passes 4.5 body heights")
-+	ok(WorldTrench.feetDepth(4.0, "rock") == 0.0 and WorldTrench.feetDepth(4.0, "paving") == 0.0 and WorldTrench.feetDepth(4.0, "soil") == 0.2 * WorldTrench.BH and WorldTrench.feetDepth(4.0, "sand") == 2.0 * WorldTrench.feetDepth(4.0, "soil") and WorldTrench.feetDepth(1.0, "soil") < 2.0, "feet pushed back: a scuff by form, none on rock or paving, twice on sand")
++	ok(_near(WorldTrench.halfWidth(12.0, 0.0, "soil"), 0.667 * WorldTrench.halfWidth(12.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(12.0, 0.0, "soil"), 0.5 * WorldTrench.depth(12.0, 1.0, "soil"), 0.01), "it narrows to two thirds and halves its depth as the body stops")
++	ok(_near(WorldTrench.halfWidth(3.0, 1.0, "rock"), 0.8 * WorldTrench.halfWidth(3.0, 1.0, "soil"), 0.01) and _near(WorldTrench.depth(23.0, 1.0, "sand"), 0.5 * WorldTrench.depth(23.0, 1.0, "soil"), 0.01) and WorldTrench.depth(200.0, 1.0, "ice") <= 0.3 * WorldTrench.BH + 0.001 and WorldTrench.depth(2000.0, 1.0, "soil") <= 4.5 * WorldTrench.BH + 0.001, "rock is narrower, sand shallower, ice scarcely cut, and nothing passes 4.5 body heights")
++	ok(WorldTrench.feetDepth(4.0, "rock") == 0.0 and WorldTrench.feetDepth(4.0, "paving") == 0.0 and WorldTrench.feetDepth(4.0, "soil") == 0.2 * WorldTrench.BH and WorldTrench.feetDepth(4.0, "sand") == 2.0 * WorldTrench.feetDepth(4.0, "soil") and WorldTrench.feetDepth(1.0, "soil") < 2.0 and WorldTrench.feetHalfWidth(4.0, "sand") > WorldTrench.feetHalfWidth(1.0, "sand"), "feet pushed back: a scuff by form, none on rock or paving, twice on sand")
++
++	# no side of a body's trench, of its end against the heap, or of a feet scuff rises faster than the guard, over any run
++	var worst: float = 0.0
++	for look in WorldGround.LOOKS:
++		for F in [3.0, 5.9, 12.0, 23.0, 45.0, 120.0, 400.0]:
++			for ratio in [0.0, 0.5, 1.0]:
++				worst = maxf(worst, WorldTrench.SIDE * WorldTrench.depth(F, ratio, look) / WorldTrench.halfWidth(F, ratio, look))
++			var hp: Array = WorldTrench.heap(F, look)
++			worst = maxf(worst, WorldTrench.SIDE * hp[1] / hp[0])
++			if hp[2] - hp[0] < WorldTrench.halfWidth(F, 0.0, look) - 0.001:
++				worst = 99.0   # the heap starts inside the trench's end ramp: the two would add
++		for tier in [1.0, 2.0, 3.0, 4.0]:
++			worst = maxf(worst, WorldTrench.SIDE * WorldTrench.feetDepth(tier, look) / WorldTrench.feetHalfWidth(tier, look))
++	ok(worst <= 0.951, "the steepest side anywhere rises %.2f: under the 1.0 at which a skid stops dead" % worst)
 +
 +	# a newer crater over an older trench takes it, with no step
 +	var A := _mk(false)
@@ -331,7 +418,7 @@ index 000000000..ebcceef7e
 +	var H := _mk(false)
 +	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
 +	var n0: int = H.storeN
-+	var made: bool = WorldCrater.slideHeap(H, hx, 1.0, 150.0, 60.0)
++	var made: bool = WorldCrater.slideHeap(H, hx, 1.0, 150.0, 60.0, 112.5)
 +	var at: float = SimWrap.wrap(hx + 0.75 * 150.0)
 +	SimField.pointAt(H, at)
 +	var q: Array = [SimField.ox, SimField.oy, SimField.oz]
@@ -364,10 +451,10 @@ index 000000000..ebcceef7e
 +	end_check(0 if bad == 0 else 1)
 diff --git a/sim/world/trench.gd b/sim/world/trench.gd
 new file mode 100644
-index 000000000..286bbb695
+index 000000000..8f7a6dd5d
 --- /dev/null
 +++ b/sim/world/trench.gd
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,139 @@
 +class_name WorldTrench
 +extends RefCounted
 +## The mark a skidding body leaves (World; data/biomes/trench.json; Game Design, docs/design/ground-that-breaks.md section 1.9; docs/world/trench.md), off by default. With it on: a trench's width and depth go by the
@@ -377,6 +464,7 @@ index 000000000..286bbb695
 +const PATH := "res://data/biomes/trench.json"
 +const SCHEMA := "biomes.trench/1"
 +const BH: float = 75.0            # a fighter's height in units
++const SIDE: float = 1.5396    # the steepest side of the groove's profile, -depth x (1 - u^2)^2, is this times depth over half width
 +const SPEED_REF: float = 900.0    # the landing speed of force 1 (WorldCrater.IMPACT_SPEED_REF)
 +
 +static var _d: Dictionary = {}
@@ -463,7 +551,8 @@ index 000000000..286bbb695
 +## The half width of a body's trench, units. force: the landing's ((speed / 900)^2); ratio: the speed now over the speed it landed with.
 +static func halfWidth(force: float, ratio: float, look: String) -> float:
 +	var b: Dictionary = data().body
-+	return maxf(float(b.minHalfWidth), 0.5 * BH * _grown(force, ratio, float(b.widthBH), float(b.widthPow), float(b.slowWidth)) * float(_ground(look)[0]))
++	var hw: float = maxf(float(b.minHalfWidth), 0.5 * BH * _grown(force, ratio, float(b.widthBH), float(b.widthPow), float(b.slowWidth)) * float(_ground(look)[0]))
++	return _eased(hw, depth(force, ratio, look))
 +
 +
 +## The depth of a body's trench, units.
@@ -483,20 +572,34 @@ index 000000000..286bbb695
 +	return d * (float(ft.softMul) if ft.soft.has(look) else 1.0)
 +
 +
-+static func feetHalfWidth() -> float:
-+	return float(data().feet.halfWidthBH) * BH
++static func feetHalfWidth(tier: float, look: String) -> float:
++	var hw: float = float(data().feet.halfWidthBH) * BH
++	return _eased(hw, feetDepth(tier, look))
 +
 +
-+## The heap a stopped body is left against: [radius, height] in units.
++## The steepest a side may be, rise over run; 0 for no limit. A skid stops dead at 45 degrees read over one step (WorldContact), so until it reads further a trench keeps its sides under that.
++static func maxSide() -> float:
++	return float(data().maxSide)
++
++
++## A half width no narrower than keeps the side of a trench `deep` units deep under maxSide: the depth is what the fight's low view reads, so the trench widens and does not shallow.
++static func _eased(hw: float, deep: float) -> float:
++	var s: float = maxSide()
++	return hw if s <= 0.0 else maxf(hw, SIDE * deep / s)
++
++
++## The heap a stopped body is left against: [radius, height, how far ahead of the body its middle lies] in units. It begins where the trench's end ramp ends, so the two never add into a steeper one.
 +static func heap(force: float, look: String) -> Array:
 +	var h: Dictionary = data().heap
-+	return [halfWidth(force, 0.0, look) * float(h.radiusShare), depth(force, 0.0, look) * float(h.heightShare)]
++	var hw: float = halfWidth(force, 0.0, look)
++	var r: float = hw * float(h.radiusShare)
++	return [r, depth(force, 0.0, look) * float(h.heightShare), hw + r]
 diff --git a/tools/schemas/biomes-trench.schema.json b/tools/schemas/biomes-trench.schema.json
 new file mode 100644
-index 000000000..e3fb928bf
+index 000000000..8648eddd7
 --- /dev/null
 +++ b/tools/schemas/biomes-trench.schema.json
-@@ -0,0 +1,356 @@
+@@ -0,0 +1,362 @@
 +{
 + "$schema": "https://json-schema.org/draft/2020-12/schema",
 + "$id": "meridian/biomes-trench",
@@ -513,7 +616,8 @@ index 000000000..e3fb928bf
 +  "feet",
 +  "heap",
 +  "cutFromFloor",
-+  "eraseFrom"
++  "eraseFrom",
++  "maxSide"
 + ],
 + "properties": {
 +  "schema": {
@@ -850,6 +954,11 @@ index 000000000..e3fb928bf
 +   "type": "number",
 +   "minimum": 0,
 +   "maximum": 0.95
++  },
++  "maxSide": {
++   "type": "number",
++   "minimum": 0,
++   "maximum": 3
 +  }
 + }
 +}
