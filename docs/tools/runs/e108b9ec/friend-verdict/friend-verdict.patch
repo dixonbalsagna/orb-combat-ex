@@ -1,0 +1,64 @@
+diff --git a/.github/workflows/friend-read-windows.yml b/.github/workflows/friend-read-windows.yml
+index de304cc11..6a6336309 100644
+--- a/.github/workflows/friend-read-windows.yml
++++ b/.github/workflows/friend-read-windows.yml
+@@ -6,6 +6,8 @@
+ # ssh or VNC step and no frame in a log, an artifact or a cache; (3) the key-pressing script is in no package or kit sent to anyone; (4) the warning's evidence and the picture check are printed as measured values;
+ # (5) the printed file-list hash is compared with the friend build's record (the input `expect_pack_hash`), and the record names the runner image and the renderer. WITHOUT that input the run is a probe, not G21.
+ name: Friend read, Windows program (numbers only)
++# The run list says which runs can count: only one compared with the friend build's record. A run is GREEN only for a reading that is PASS (Legal RL-489).
++run-name: "${{ inputs.expect_pack_hash != '' && 'Friend read, compared with the friend build' || 'Friend read, PROBE (packed files not compared)' }}"
+ 
+ on:
+   workflow_dispatch:
+@@ -156,6 +158,8 @@ jobs:
+           code=0
+           "$GODOT" --headless --path . --script res://tools/flash/span_events.gd -- --file="$(cygpath -m "${f}")" > "${RUNNER_TEMP}/out/span-raw.txt" 2>&1 || code=$?
+           grep -vE '^(Godot Engine|WARNING: .* ObjectDB|   at: cleanup)' "${RUNNER_TEMP}/out/span-raw.txt" | tee "${RUNNER_TEMP}/out/span.txt" | tee -a "${RUNNER_TEMP}/out/run.txt"
++          echo "SPAN=${code}" >> "$GITHUB_ENV"
++          cp "${f}" "${RUNNER_TEMP}/out/match.json"   # the key presses of the match, no picture: what tools/flash/stretch_causes.gd replays
+           echo "span_events ended with ${code} (0 complete, 1 a finding, 2 the file does not reproduce here)" | tee -a "${RUNNER_TEMP}/out/run.txt"
+       - name: The analyser reads the frames (the whole recording, the warning and cards included)
+         if: ${{ !cancelled() }}
+@@ -164,6 +168,7 @@ jobs:
+           code=0
+           node tools/flash/analyse-frames.js "${RUNNER_TEMP}/read/frames" --scale 1 --json "${RUNNER_TEMP}/out/analysis.json" > "${RUNNER_TEMP}/out/analysis.txt" 2>&1 || code=$?
+           cat "${RUNNER_TEMP}/out/analysis.txt"
++          echo "ANALYSER=${code}" >> "$GITHUB_ENV"
+           echo "the analyser ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
+           # 0: no failure found. 1: a reading that is not PASS (a result, not a broken method). Anything else: the method failed.
+           test "${code}" = "0" || test "${code}" = "1"
+@@ -219,6 +224,8 @@ jobs:
+             ${{ runner.temp }}/out/summary.md
+             ${{ runner.temp }}/out/run.txt
+             ${{ runner.temp }}/out/analysis.txt
++            ${{ runner.temp }}/out/analysis.json
++            ${{ runner.temp }}/out/match.json
+             ${{ runner.temp }}/out/where.txt
+             ${{ runner.temp }}/out/span.txt
+             ${{ runner.temp }}/out/packhash.txt
+@@ -229,3 +236,10 @@ jobs:
+             ${{ runner.temp }}/out/record/record.md
+           retention-days: 1
+           if-no-files-found: warn
++      - name: The verdict, so a reading that is not PASS never ends green
++        if: ${{ !cancelled() }}
++        run: |
++          # 0 from the analyser is PASS: the primary reading at most 2.5, the area-15% and two-second-memory readings at most 3 (Legal RL-318, RL-489)
++          if [ "${ANALYSER:-none}" != "0" ]; then echo "::error::the reading is NOT PASS, or the analyser did not finish (it ended with ${ANALYSER:-nothing})"; exit 1; fi
++          if [ -n "${EXPECT}" ] && [ "${SPAN:-none}" != "0" ]; then echo "::error::the recording does not hold the whole required span (RL-463), so this is not a G21 reading (span_events: ${SPAN:-not run})"; exit 1; fi
++          if [ -z "${EXPECT}" ]; then echo "::notice::PASS, but a PROBE: the packed files were not compared with the friend build (RL-449 (5)), so it clears nothing"; fi
+diff --git a/tools/first-run/friend-program-read-selftest.mjs b/tools/first-run/friend-program-read-selftest.mjs
+index e8743169d..fe32b4948 100644
+--- a/tools/first-run/friend-program-read-selftest.mjs
++++ b/tools/first-run/friend-program-read-selftest.mjs
+@@ -79,6 +79,9 @@ const psCode = ps.split(NL).filter((l) => !/^\s*#/.test(l)).join(NL);
+   check('(2) no log line prints a picture: no cat, base64, xxd or od of a frame, and the frames folder is never zipped or copied', !/(cat|base64|xxd|od|zip|tar|7z|cp|mv|curl)\s[^\n|]*frames?\/?[^\n|]*\.png/.test(code) && !/(zip|tar|7z)\s[^\n]*read\/frames/.test(code) && !/\bcp\b[^\n]*read\/frames/.test(code));
+   check('every action is pinned to a full commit, and the token has read-only contents', [...code.matchAll(/uses:\s*(\S+)/g)].every((m) => /@[0-9a-f]{40}$/.test(m[1])) && /permissions:\s*\n\s+contents: read/.test(code));
+   check('(5) the pack hash is taken from the built program and compared with the input the friend build\'s record gives; without it the run says it is a probe', /packhash "\$\{exe\}" \$\{EXPECT:\+--expect "\$\{EXPECT\}"\}/.test(code) && /expect_pack_hash:/.test(code) && /A PROBE, not the G21 reading/.test(code));
++  const verdict = code.slice(code.indexOf('name: The verdict'));
++  check('(RL-489) the last step turns the run red unless the analyser ended 0 (PASS), whether or not a hash was given, and it is not continue-on-error', code.indexOf('name: The verdict') > code.indexOf('name: Keep the numbers') && /if: \$\{\{ !cancelled\(\) \}\}/.test(verdict) && /\[ "\$\{ANALYSER:-none\}" != "0" \]; then[^\n]*exit 1; fi/.test(verdict) && !/continue-on-error/.test(code) && /echo "ANALYSER=\$\{code\}" >> "\$GITHUB_ENV"/.test(code));
++  check('(RL-463) a compared run is red when the span is not whole, and a run with no hash is named a probe in the run list', /\[ -n "\$\{EXPECT\}" \] && \[ "\$\{SPAN:-none\}" != "0" \]; then[^\n]*exit 1; fi/.test(verdict) && /echo "SPAN=\$\{code\}" >> "\$GITHUB_ENV"/.test(code) && /^run-name: .*PROBE/m.test(code));
+   check('(5) the record names the runner image and the renderer, and the program\'s checksum', /ImageOS/.test(code) && /ImageVersion/.test(code) && /renderer/.test(code) && /program\.sha256/.test(code));
+   check('(4) the warning evidence and the picture check are printed (motion, then the picture check), before the analyser reads anything', code.indexOf('friend-program-read.mjs picture') > 0 && code.indexOf('friend-program-read.mjs picture') < code.indexOf('analyse-frames.js') && code.indexOf('motion.mjs') < code.indexOf('analyse-frames.js'));
+   check('the program that is read is the one this job exported, in the friend\'s state, from a commit on main', /friend-state\.mjs apply/.test(code) && /compare\/main/.test(code) && /--export-release "Windows Desktop"/.test(code) && /friend-state\.mjs read/.test(code));

@@ -1,0 +1,39 @@
+Friend read of the Windows program, run 50941687019, commit 207134705697e399ffbf1370ca27dec4ad1780e5 (a GitHub-hosted runner; numbers only).
+Copied by Tools from the run's log on 2026-12-21. The frames were deleted on the runner (RL-449 (2)): no picture of this run exists.
+Frames are counted from the recording's start at 60 a second. The match is read from about frame 1739, so match tick is ABOUT frame minus 1739 (frames 3137-3187 = ticks 1400-1450).
+The figures are the changes the analyser counted. The per-frame series (analysis.json) and the saved match were not kept, so this run cannot be replayed.
+
+clip                       frames      size  general  red  area-15%  2 s mem  margin  dips  verdict
+frames (reduced)            22031  1152x648      3.5    0       3.5      3.5     0/7     0  FAIL: the primary reading counts 3.5 (over 3); with the area threshold 15% lower it counts 3.5 (over 3); with a 120-frame memory it counts 3.5 (over 3)
+
+flash events: frames (reduced), 1152x648, 22031 frames at 60 a second; FAIL (primary 3.5, area threshold 15% lower 3.5, longer memory 3.5; the gate is 2.5), read at scale 1
+general: 161 changes counted in all; 1 stretch(es) over the gate on the primary reading
+  general stretch 1: frames 3137-3187, second 52.27-53.10 of the recording; most in one second: 3.5
+    frame 3137, second 52.27: brighter, 1.18x the area threshold, 9% of the frame by then
+    frame 3151, second 52.50: darker, 1.58x the area threshold, 14% of the frame by then
+    frame 3155, second 52.57: brighter, 3.52x the area threshold, 10% of the frame by then
+    frame 3161, second 52.67: darker, 1.78x the area threshold, 7% of the frame by then
+    frame 3166, second 52.75: brighter, 1.58x the area threshold, 8% of the frame by then
+    frame 3169, second 52.80: darker, 2.91x the area threshold, 12% of the frame by then
+    frame 3187, second 53.10: brighter, 2.27x the area threshold, 12% of the frame by then
+red: 0 changes counted in all; 0 stretch(es) over the gate on the primary reading
+also over with the area threshold 15% lower (3.5): general frames 3135-3187, second 52.23-53.10 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+also over with the longer memory (3.5): general frames 3134-3186, second 52.22-53.08 of the recording; most in one second: 3.5; overlaps general stretch 1 above
+
+span: reading solo-2071347-main-20261222-033921-report.json
+
+span: from the first frame; ticks 0 to 18625 of the match's 20208 (at least 18000 after the card closed, then until every moment below was seen, at the latest the backstop at 43200)
+  juggle: first at tick 241
+  charge to full: first at tick 10882
+  beam: first at tick 575
+  slam: first at tick 1350
+  building damaged in stages: first at tick 575
+  building felled: first at tick 1325
+  crater: first at tick 1350
+  a body sent into a building (its own item, RL-471): NOT SEEN (a named finding, not a missing moment: the planned smash is air-braked in the Pile-On sends)
+  body kind fodder: arrived at tick 20, first broke at tick 241
+  body kind bruiser: arrived at tick 8140, first broke at tick 9241
+  body kind speedster: arrived at tick 17871, first broke at tick 18625
+  (a juggle's catch first at tick 265)
+the reading claims nothing for later minutes or waves than the span above
+SPAN EVENTS: complete

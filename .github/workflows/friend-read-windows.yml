@@ -6,6 +6,8 @@
 # ssh or VNC step and no frame in a log, an artifact or a cache; (3) the key-pressing script is in no package or kit sent to anyone; (4) the warning's evidence and the picture check are printed as measured values;
 # (5) the printed file-list hash is compared with the friend build's record (the input `expect_pack_hash`), and the record names the runner image and the renderer. WITHOUT that input the run is a probe, not G21.
 name: Friend read, Windows program (numbers only)
+# The run list says which runs can count: only one compared with the friend build's record. A run is GREEN only for a reading that is PASS (Legal RL-489).
+run-name: "${{ inputs.expect_pack_hash != '' && 'Friend read, compared with the friend build' || 'Friend read, PROBE (packed files not compared)' }}"
 
 on:
   workflow_dispatch:
@@ -156,6 +158,8 @@ jobs:
           code=0
           "$GODOT" --headless --path . --script res://tools/flash/span_events.gd -- --file="$(cygpath -m "${f}")" > "${RUNNER_TEMP}/out/span-raw.txt" 2>&1 || code=$?
           grep -vE '^(Godot Engine|WARNING: .* ObjectDB|   at: cleanup)' "${RUNNER_TEMP}/out/span-raw.txt" | tee "${RUNNER_TEMP}/out/span.txt" | tee -a "${RUNNER_TEMP}/out/run.txt"
+          echo "SPAN=${code}" >> "$GITHUB_ENV"
+          cp "${f}" "${RUNNER_TEMP}/out/match.json"   # the key presses of the match, no picture: what tools/flash/stretch_causes.gd replays
           echo "span_events ended with ${code} (0 complete, 1 a finding, 2 the file does not reproduce here)" | tee -a "${RUNNER_TEMP}/out/run.txt"
       - name: The analyser reads the frames (the whole recording, the warning and cards included)
         if: ${{ !cancelled() }}
@@ -164,6 +168,7 @@ jobs:
           code=0
           node tools/flash/analyse-frames.js "${RUNNER_TEMP}/read/frames" --scale 1 --json "${RUNNER_TEMP}/out/analysis.json" > "${RUNNER_TEMP}/out/analysis.txt" 2>&1 || code=$?
           cat "${RUNNER_TEMP}/out/analysis.txt"
+          echo "ANALYSER=${code}" >> "$GITHUB_ENV"
           echo "the analyser ended with ${code} after $(( $(date +%s) - start )) s" | tee -a "${RUNNER_TEMP}/out/run.txt"
           # 0: no failure found. 1: a reading that is not PASS (a result, not a broken method). Anything else: the method failed.
           test "${code}" = "0" || test "${code}" = "1"
@@ -219,6 +224,8 @@ jobs:
             ${{ runner.temp }}/out/summary.md
             ${{ runner.temp }}/out/run.txt
             ${{ runner.temp }}/out/analysis.txt
+            ${{ runner.temp }}/out/analysis.json
+            ${{ runner.temp }}/out/match.json
             ${{ runner.temp }}/out/where.txt
             ${{ runner.temp }}/out/span.txt
             ${{ runner.temp }}/out/packhash.txt
@@ -229,3 +236,10 @@ jobs:
             ${{ runner.temp }}/out/record/record.md
           retention-days: 1
           if-no-files-found: warn
+      - name: The verdict, so a reading that is not PASS never ends green
+        if: ${{ !cancelled() }}
+        run: |
+          # 0 from the analyser is PASS: the primary reading at most 2.5, the area-15% and two-second-memory readings at most 3 (Legal RL-318, RL-489)
+          if [ "${ANALYSER:-none}" != "0" ]; then echo "::error::the reading is NOT PASS, or the analyser did not finish (it ended with ${ANALYSER:-nothing})"; exit 1; fi
+          if [ -n "${EXPECT}" ] && [ "${SPAN:-none}" != "0" ]; then echo "::error::the recording does not hold the whole required span (RL-463), so this is not a G21 reading (span_events: ${SPAN:-not run})"; exit 1; fi
+          if [ -z "${EXPECT}" ]; then echo "::notice::PASS, but a PROBE: the packed files were not compared with the friend build (RL-449 (5)), so it clears nothing"; fi
