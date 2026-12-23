@@ -3,7 +3,8 @@ extends SceneTree
 ## wade.below / riseTicks a tick (7.5) plus the floor's climb from where his tick began to where his own step put him or where he ends, the larger
 ## (World's floor-rise rule, GW1b), and no director line lifts him faster. A lift here is a tick that starts with him below his floor and ends with him no higher than his floor, out of a drop's surfacing and not launched. A move's own
 ## height is not the floor's and is counted apart (own): a rush at the rival, a bowed rush, or one aimed above his floor, his own flight and a brawl's drift by their velocity, and a launch's last tick, the same on dry land. Each part a PASS or FAIL line:
-##   table    a drop and a straight-down launch on the bed at five depths, the case that popped him 16 to 388 a tick; with riseTicks 1 (no limit) the same drop must still pop, so the check can see it
+##   table    a drop and a straight-down launch on the bed at five depths, the case that popped him 16 to 388 a tick; with riseTicks 1 (no limit) the same drop must still pop, so the check can see it (that control
+##            row needs the repo's switches: with a row of tools/trial-switches.json turned on the drop lands differently, so it is skipped and says which)
 ##   moves    each director line that places a body, called with him on the bed of water 60 to 70 deep, and followed; with riseTicks 1 at least one must be over the rate
 ##   fight    AI matches with both bodies put back on that bed every few ticks, so the brawl's own steps and pulls meet them
 ##   throw    row 11: the grapple's down throw at shallow, shoulder and sheet: flat on his floor, the same opening, a splash on water, no crater
@@ -149,6 +150,21 @@ func _pose(S: SimState, low, other, x: float) -> void:
 	low.y = WorldTerrain.groundY(S, low.x)
 	other.x = SimWrap.wrap(x + 60.0)
 	other.y = WorldWater.floorAt(S, other.x)
+
+
+## The rows of tools/trial-switches.json that are not as the repo has them ([] with the repo's switches).
+func _turnedOn() -> Array:
+	var out: Array = []
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trial-switches.json"))
+	for row in (list.rows if list is Dictionary else []):
+		for e in [row] + row.get("more", []):
+			var v = JSON.parse_string(FileAccess.get_file_as_string("res://" + str(e.file)))
+			for k in e.path:
+				v = v.get(k) if v is Dictionary else null
+			if str(v) != str(e.from):
+				out.append(str(row.id))
+				break
+	return out
 
 
 ## The table: [drop's largest lift, launch's largest lift] on the bed, band by band.
@@ -454,7 +470,11 @@ func _init() -> void:
 	for i in range(DEPTHS.size()):
 		var dOk: bool = float(live[i][0]) <= rate + EPS and float(live[i][1]) <= rate + EPS
 		ok(dOk, "table: on the bed about %.1f deep: drop's largest lift %.2f, launch's %.2f, limit %.1f; control (riseTicks 1, no limit) %.2f and %.2f" % [float(DEPTHS[i]), float(live[i][0]), float(live[i][1]), rate, float(ctl[i][0]), float(ctl[i][1])])
-	ok(float(ctl[1][0]) >= 15.0 and float(ctl[2][0]) >= 50.0, "table: the control sees the pop: a drop about 45.4 deep lifts %.2f in one tick, about 64.1 deep %.2f (first measured at 15.81 and 53.17)" % [float(ctl[1][0]), float(ctl[2][0])])
+	var turned: Array = _turnedOn()
+	if not turned.is_empty():
+		print("SKIP  table: the control that sees the pop needs the repo's switches: %d turned on here (%s%s), so the drop lands differently" % [turned.size(), ", ".join(PackedStringArray(turned.slice(0, 4))), ", ..." if turned.size() > 4 else ""])
+	else:
+		ok(float(ctl[1][0]) >= 15.0 and float(ctl[2][0]) >= 50.0, "table: the control sees the pop: a drop about 45.4 deep lifts %.2f in one tick, about 64.1 deep %.2f (first measured at 15.81 and 53.17)" % [float(ctl[1][0]), float(ctl[2][0])])
 	var mv: Dictionary = _runMoves(10, true)
 	var mc: Dictionary = _runMoves(1, false)
 	ok(int(mc.over) > 0, "moves: the control sees it: with riseTicks 1 the largest lift is %.2f a tick, %d ticks over 7.5" % [float(mc.max), int(mc.over)])
