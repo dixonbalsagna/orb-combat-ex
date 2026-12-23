@@ -573,6 +573,12 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 			xa = minf(xa, c.x)
 			xb = maxf(xb, c.x)
 			z_min = minf(z_min, c.z)
+	if RenderTileGround.on and not S.depthOn and not planet._stub_tex.is_empty():
+		var bodies: Array = []
+		for i in range(n):
+			if not (S.hordeOn and S.fighters[i].out):
+				bodies.append([chest[i], S.fighters[i].vx])
+		planet.fore_houses(S, _tiles if _tiles != null and RenderSeeThrough.acts(S) else null, eye, cam_x, cam_rig.half_width(vp.x), bodies)
 	var cand: Array = planet.occluder_candidates(S, cam_x, xa, xb, z_min, RenderLook.STUB_MARGIN) if z_min < INF else []
 	occluded.resize(n)
 	for i in range(n):

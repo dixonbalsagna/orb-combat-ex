@@ -1466,6 +1466,15 @@ jobs:
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
             grep -qE '^plough check FAILED' "$out"
           done
+      - name: "Every building between the lens and the fight stands on the ground that's drawn, or has gone with its hill: a tier 4 throw in split screen, then 20 s of fighting at three places; none blinks, none a fighter is near goes (house_foot_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=3 --fight=20'
+      - name: "... negative control (every building at the match's height, as until 2026-12-23: one hangs in the sky, and it must fail)"
+        run: |
+          out="${RUNNER_TEMP}/house-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=0 --no-drop > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^house foot check FAILED' "$out"
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).

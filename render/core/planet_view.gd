@@ -28,6 +28,8 @@ const COVER_SHADER: Shader = preload("res://render/shaders/cover.gdshader")
 const CROWD_SHADER: Shader = preload("res://render/shaders/crowd.gdshader")
 const BUILDING_SHADER: Shader = preload("res://render/shaders/building.gdshader")
 const STUB_WHOLE := 1.0e9     # a stub height that cuts nothing
+static var fore_margin: bool = true   # house_foot_check --no-margin: off, a building leaves and returns at one distance
+const FORE_PLACES: int = 128   # building.gdshader house_fore's length
 const GHOST_BASE := 1.0e7     # see-through: stub_tex's r from this to GHOST_BASE + 1000 cuts nothing and draws the building see-through by (r - GHOST_BASE) / 1000
 const OPEN_OFF := -2.0e9      # stub_tex's b for a building with no lobby (building.gdshader v_open),
 const OPEN_SHUT := -1.0e9     # ... and for a tower with one, while this pane has nothing of it open (open, b is the lobby's top)
@@ -149,6 +151,21 @@ var _gx_of: SimState = null          # see-through: the match the laid-place ind
 var _gx_v := PackedFloat64Array()
 var _gx_i := PackedInt32Array()
 var _bsr: Dictionary = {}           # the stepped build's first refresh: the next building to visit, and what refresh's beginning read
+var fore_down: Dictionary = {}       # see-through: a building on ground the near rule holds down -> how far it comes down with it (under 0: gone with its hill) and the lowest its foot reaches (fore_houses)
+var _fore_at: Dictionary = {}        # ... -> its place in building.gdshader's house_fore, from 1 (one past the end: gone)
+var _fore_was: Dictionary = {}       # ... every one looked at last frame -> 0 it stood, 1 gone with its hill, 2 too near the lens
+var _fore_turned: Dictionary = {}    # ... and the tick each last went or came back in the picture
+var _fore_by: Dictionary = {}        # ... and how far down in the picture each one's foot went
+var _fore_full: int = -1000          # ... when more asked for a place than there are: until a second after, none that is gone comes back
+var _fore_tick: int = -1000          # ... when this pane last looked, and from where
+var _fore_seen: float = 0.0
+var _fore_dirs := PackedVector3Array()   # every building's middle on the planet
+var _fore_list: Array = []           # ... those looked at each frame (_fore_look): found when, from where, how far off and how turned
+var _fore_scan: int = 0
+var _fore_x: float = 0.0
+var _fore_z: float = 0.0
+var _fore_turn := Vector3.ZERO
+var _fore_sent := PackedVector2Array()   # ... and house_fore as sent
 var _gone: Dictionary = {}           # a building Camera's near-clip rule takes out of the picture -> how far gone it is, 0 (its stub) to 1 (under its footing)
 var _open: Dictionary = {}           # this pane's lobbies and the towers' shares of the patch (set_open): building -> [the share of its lobby open, its share of the patch, the tick times each was last asked for, the pixels a unit of its height covers, its lobby's floor and top, the two shares wanted now]
 var _open_t: float = -1.0
@@ -433,6 +450,16 @@ func _bs_setup(S: SimState) -> bool:
 	_stub.fill(0.0)
 	_stub_live.clear()
 	_gone.clear()
+	fore_down.clear()
+	_fore_at.clear()
+	_fore_was.clear()
+	_fore_turned.clear()
+	_fore_dirs.clear()
+	_fore_list.clear()
+	_fore_tick = -1000
+	_fore_full = -1000
+	_fore_z = 0.0
+	_fore_sent.clear()
 	_apply_wl()
 	_stub_t = -1.0
 	_stub_tex = _stub_texture(_bld_mat, _n_inst)
@@ -2991,6 +3018,7 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 		var hz: float = 0.5 * (absf(ax.y) * b.w + absf(ax.x) * zd.y)
 		var zf: float = pl.y + hz
 		var zb: float = pl.y - hz
+		var down: float = maxf((fore_down.get(bi, Vector2.ZERO) as Vector2).x, 0.0)   # (one that is gone counts at its full height: it comes back as see-through as it would have been)
 		for p in pts:
 			var q: Vector3 = p
 			var span: float = eye.z - q.z
@@ -3006,7 +3034,7 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 			var x1: float = q.x + (eye.x - q.x) * t1
 			if maxf(x0, x1) < pl.x - hx - mm or minf(x0, x1) > pl.x + hx + mm:
 				continue
-			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] + mm:
+			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] - down + mm:
 				continue
 			out[bi] = true
 			break
@@ -3026,6 +3054,145 @@ func in_picture(S: SimState, tg, bi: int, eye: Vector3, cam_x: float, half: floa
 		return false
 	var wide: float = half * (eye.z - pl.y + hz) / maxf(eye.z, 1.0)   # the view's half width at its far side
 	return absf(pl.x - eye.x) < wide + 0.5 * (absf(ax.x) * b.w + absf(ax.y) * zd.y)
+
+
+## see-through: the buildings on the ground the near rule holds down between the lens and the fight (RenderTileGround.house_fore). Every building stands with see-through on, and one on a hill
+## the rule had taken out of the picture hung in the sky with nothing under it (a tier 4 throw on planet 7, 2026-12-23). One whose ground is held down a little comes down with it; one whose
+## hill goes, goes with it, at once, with a margin each way and a second between, so it can't blink (RenderLook.HOUSE_LEFT, HOUSE_STAY): one not in the picture yet is settled by the middle. Never one
+## a fighter can touch: it must be wholly in front of the line (HOUSE_LINE), and away from every body, one off the line too (HOUSE_BODY). bodies: [place in the view, its speed along x].
+## Once a frame, before set_stubs, which writes each one's place in the list beside its see-through share.
+func fore_houses(S: SimState, tg, eye: Vector3, cam_x: float, half: float, bodies: Array) -> void:
+	if tg == null and _fore_at.is_empty():
+		return   # see-through is off: nothing to do
+	var skip: bool = _stub_t < 0.0 or absi(S.tick - _fore_tick) > 2 or absf(SimWrap.sdx(_fore_seen, cam_x)) > 600.0   # a cut, or a pane that was away: nothing carries over
+	_fore_tick = S.tick
+	_fore_seen = cam_x
+	var was: Dictionary = {} if skip else _fore_was
+	var had: Dictionary = fore_down
+	_fore_was = {}
+	fore_down = {}
+	var by := {}   # ... and how far each one's foot goes down in the picture
+	var hold: Array = tg.house_hold() if tg != null else []
+	if not hold.is_empty():
+		_fore_look(S, tg, eye, cam_x, half, skip)
+		var wide: bool = eye.z > RenderLook.HOUSE_WIDE
+		var every: int = ceili(float(_fore_list.size()) / 300.0) if wide and not skip else 1
+		for at in range(_fore_list.size()):
+			var bi: int = _fore_list[at]
+			if _top[bi] == -INF:
+				continue
+			if every > 1 and (at + S.tick) % every != 0 and was.has(bi):
+				_fore_was[bi] = was[bi]
+				if had.has(bi):
+					fore_down[bi] = had[bi]
+					by[bi] = _fore_by.get(bi, 0.0)
+				continue
+			var b = S.buildings[bi]
+			var dp: float = _depth(b).y
+			var hd: float = 0.5 * (b.w + dp)
+			var pl: Vector2 = tg.chart(_fore_dirs[bi])
+			var off: float = eye.z - pl.y + hd   # its far side from the lens
+			var out: float = absf(pl.x - eye.x) - half * off / maxf(eye.z, 1.0) - hd   # how far out of the picture
+			if pl.y + hd <= 0.0 or off <= 0.0 or out > 300.0:
+				continue   # behind the line, behind the lens, or well out of it
+			var bx: float = SimWrap.sdx(cam_x, b.g.x)
+			var base: float = WorldStructures.baseY(S, b)
+			var hf: Vector3 = tg.house_fore(hold, pl, bx, b.g.z, b.w, dp, base, wide)
+			var old: int = int(was.get(bi, -1)) if fore_margin and out <= 0.0 else -1   # -1: one the picture doesn't show yet
+			var k: float = 0.5 if old < 0 else (1.0 if old == 0 else 0.0)
+			var st: int = 0
+			if hf.z >= lerpf(RenderLook.HOUSE_LINE.x, RenderLook.HOUSE_LINE.y, k):
+				var most: Vector2 = RenderLook.HOUSE_LEFT.max(RenderLook.HOUSE_LEFT_H * (_top[bi] - base))
+				st = 1 if hf.x >= lerpf(most.x, most.y, k) else 0
+				if old >= 0 and st != mini(old, 1) and (absi(S.tick - int(_fore_turned.get(bi, -1000))) < RenderLook.HOUSE_STAY or (old == 1 and absi(S.tick - _fore_full) < RenderLook.HOUSE_STAY)):
+					st = mini(old, 1)
+				if st == 1 and _body_near(tg, b, dp, bx, pl, bodies, lerpf(RenderLook.HOUSE_BODY.x, RenderLook.HOUSE_BODY.y, k)):
+					st = 0
+			var room: float = eye.z - pl.y - 0.5 * dp - RenderSeeThrough.lens_clear()   # too near the lens it isn't drawn (globe_tower): with a margin too
+			if room < 0.0:
+				st = 2
+			elif st == 0 and old > 0 and room < RenderLook.HOUSE_LENS and hf.z >= RenderLook.HOUSE_LINE.x and not _body_near(tg, b, dp, bx, pl, bodies, RenderLook.HOUSE_BODY.x):
+				st = 2   # (one back on its hill waits for the lens as well)
+			if old >= 0 and mini(old, 1) != mini(st, 1):
+				_fore_turned[bi] = S.tick
+			_fore_was[bi] = st
+			if st > 0:
+				fore_down[bi] = Vector2(-1.0, 0.0)
+			elif (base - hf.y) * 700.0 > (2.0 if wide else 1.0) * off:   # (under a pixel it stands as it is, in a wide view two)
+				fore_down[bi] = Vector2(hf.x, hf.y - (hd if wide else 0.0))   # (in a wide view it isn't looked at every frame: its foot goes on under the ground)
+				by[bi] = (base - hf.y) / off + (10.0 if hf.z < RenderLook.HOUSE_LINE.x else 0.0) + (5.0 if int(_fore_at.get(bi, FORE_PLACES + 1)) <= FORE_PLACES else 0.0)   # (one on the line first, it never goes; then those with a place)
+	# Their places in the shader's list: one past its end for all that are gone; the rest keep theirs while they are held, and when there are more than it has room for, those on the line, those that have one, and then those whose foot goes down the most in the picture.
+	var ask: Array = fore_down.keys().filter(func(q): return fore_down[q].x >= 0.0)
+	if ask.size() > FORE_PLACES:
+		_fore_full = S.tick
+		ask.sort_custom(func(p, q): return by[p] > by[q])
+		for bi in ask.slice(FORE_PLACES):   # (only the widest views have so many) the rest go with their ground, those near nobody
+			var b = S.buildings[bi]
+			if by[bi] < 10.0 and not _body_near(tg, b, _depth(b).y, SimWrap.sdx(cam_x, b.g.x), tg.chart(_fore_dirs[bi]), bodies, RenderLook.HOUSE_BODY.y):
+				fore_down[bi] = Vector2(-1.0, 0.0)
+				_fore_was[bi] = 1
+				_fore_turned[bi] = S.tick
+			else:
+				fore_down.erase(bi)
+	_fore_by = by
+	var free: Array = range(FORE_PLACES, 0, -1)
+	for bi in _fore_at.keys():
+		if not fore_down.has(bi) or (fore_down[bi].x < 0.0) != (_fore_at[bi] > FORE_PLACES):
+			_fore_at.erase(bi)
+			_stub_live[bi] = true   # (set_stubs writes its new place, or that it has none)
+		else:
+			free.erase(_fore_at[bi])
+	var vals := PackedVector2Array()
+	vals.resize(FORE_PLACES)
+	for bi in fore_down:
+		var gone: bool = fore_down[bi].x < 0.0
+		if not _fore_at.has(bi):
+			_fore_at[bi] = FORE_PLACES + 1 if gone else free.pop_back()
+			_stub_live[bi] = true
+		if not gone:
+			vals[_fore_at[bi] - 1] = fore_down[bi]
+	if vals != _fore_sent:
+		_fore_sent = vals
+		for m in [_bld_mat, _front_mat]:
+			m.set_shader_parameter("house_fore", vals)
+
+
+## The buildings fore_houses looks at: those in front of the fight, found again every 12 ticks or as the view moves on.
+func _fore_look(S: SimState, tg, eye: Vector3, cam_x: float, half: float, fresh: bool) -> void:
+	var turn: Vector3 = tg._m_sent.z
+	if not (fresh or absi(S.tick - _fore_scan) > 12 or absf(SimWrap.sdx(_fore_x, cam_x)) > 200.0 or eye.z > _fore_z * 1.1 or turn.distance_squared_to(_fore_turn) > 4.0e-4):
+		return
+	_fore_scan = S.tick
+	_fore_x = cam_x
+	_fore_z = eye.z
+	_fore_turn = turn
+	if _fore_dirs.size() != S.buildings.size():
+		_fore_dirs.resize(S.buildings.size())
+		for bi in range(S.buildings.size()):
+			_fore_dirs[bi] = tg.field.dir_at(S.buildings[bi].g.x, S.buildings[bi].g.z, S.frame0)
+	_fore_list.clear()
+	var r: float = tg._reff if tg._reff > 0.0 else tg.field.R
+	var sd: Vector3 = tg._sd
+	var pv: Vector3 = tg._pv
+	var lo: float = -900.0 / r   # (a building's own half depth and the way the view goes before the next look)
+	var hi: float = sin(minf((1.1 * eye.z + 900.0) / r, 0.5 * PI))
+	var near: float = cos(minf((Vector2(half, eye.z).length() + 1200.0) / r, PI))
+	for bi in range(_fore_dirs.size()):
+		var y: float = _fore_dirs[bi].dot(sd)
+		if y > lo and y <= hi and _fore_dirs[bi].dot(pv) > near:
+			_fore_list.append(bi)
+
+
+## Whether any body is near a building, or will be in HOUSE_AHEAD_S as it flies: within room of its box as drawn (pl its middle, turned with the view).
+func _body_near(tg, b, dp: float, bx: float, pl: Vector2, bodies: Array, room: float) -> bool:
+	var ax: Vector2 = (tg.bent_place(bx + 50.0, b.g.z) - pl).normalized()
+	var hx: float = 0.5 * (absf(ax.x) * b.w + absf(ax.y) * dp) + room
+	var hz: float = 0.5 * (absf(ax.y) * b.w + absf(ax.x) * dp) + room
+	for q in bodies:
+		var x1: float = q[0].x + float(q[1]) * RenderLook.HOUSE_AHEAD_S
+		if absf(q[0].z - pl.y) < hz and maxf(q[0].x, x1) > pl.x - hx and minf(q[0].x, x1) < pl.x + hx:
+			return true
+	return false
 
 
 ## see-through: the buildings whose laid place (b.g, where the tile ground draws them from) lies within r of x along the laid line, by an
@@ -3125,6 +3292,8 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 				else:
 					_gone.erase(bi)
 			y = lerpf(top, low, v * v * (3.0 - 2.0 * v))
+		if y >= GHOST_BASE and _fore_at.has(bi):   # on ground held down for the view: its place in the list, with its see-through share (fore_houses)
+			y = GHOST_BASE + 2000.0 * float(_fore_at[bi]) + (0.0 if y == STUB_WHOLE else y - GHOST_BASE)
 		var row0: bool = _row0[bi] >= 0
 		var st: Array = _stub_tex0 if row0 else _stub_tex
 		for k in _inst[bi]:   # every part of the building is cut down with it

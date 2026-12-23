@@ -732,6 +732,22 @@ const FORE_RELIEF: bool = true
 const FORE_TONE_K: float = 0.55
 const FORE_TONE_RAMP: float = 240.0
 const FORE_FLAT_SPAN: float = 60.0
+## With see-through on every building stands, and the near ground's rule holds the land in front of the fight down: a building on it comes down with it, and is gone with its hill once
+## that is HOUSE_LEFT.y; it stands again when it is under HOUSE_LEFT.x (PlanetView.fore_houses). Flat land is held down by up to 40 at the lens: a house there stays.
+const HOUSE_LEFT := Vector2(120.0, 180.0)
+## ... or this share of its own height, whichever is more: a tower whose hill goes is still in the picture, and stands lower.
+const HOUSE_LEFT_H := Vector2(0.35, 0.55)
+## ... and only one wholly in front of the fighters' line goes: its back further than .y from the line, and it stands again nearer than .x. A fighter touches what reaches the line.
+const HOUSE_LINE := Vector2(128.0, 192.0)
+## ... nor one near any body, off the line too: standing again within .x of where he is or will be in HOUSE_AHEAD_S, and gone only past .y.
+const HOUSE_BODY := Vector2(140.0, 220.0)
+const HOUSE_AHEAD_S: float = 0.5
+## ... and for this many ticks after it has gone or come back it stays so, unless a fighter is near: standing meanwhile, it stands on the ground as it is held.
+const HOUSE_STAY: int = 60
+## One too near the lens to draw (see-through.json lensClear) is drawn again once it is this much further off.
+const HOUSE_LENS: float = 700.0
+## With the lens further off than this a building is a few pixels: its middle speaks for the whole of it, and a share of them are looked at a frame.
+const HOUSE_WIDE: float = 5000.0
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
 ## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):
 ## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake

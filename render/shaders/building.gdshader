@@ -98,6 +98,9 @@ uniform sampler2D stub_tex : filter_nearest, repeat_disable;
 uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
 uniform float ghost_cut = -45.0;     // see-through: only what stands in front of this depth of the view goes (RenderLook.GHOST_CUT)
 uniform vec2 ghost_foot = vec2(450.0, 700.0);   // ... but a building this near the lens keeps no solid footing (RenderLook.GHOST_FOOT)
+// The near ground's rule (PlanetView.fore_houses): how far a building in front of the fight comes down with the ground it stands on, and the lowest its foot reaches. A building's
+// place in the list is in its stub_tex r, 2000 a place over 1e7 (0: none; past the end: gone with its hill), beside its see-through share.
+uniform vec2 house_fore[128];
 uniform sampler2D cut_tex : filter_nearest, repeat_disable;
 uniform sampler2D win_tex : filter_nearest, repeat_disable;
 uniform float windows = 1.0;         // 0: blank walls
@@ -229,7 +232,8 @@ void vertex() {
 	vi_inst = float(INSTANCE_ID);
 	vec4 so = stub_at(INSTANCE_ID);
 	// see-through (docs/rendering/pending/see-through): r from 1e7 to 1e7 + 1000 cuts nothing and draws the building see-through by its share
-	vi_ghost = so.r >= 1.0e7 && so.r < 2.0e7 ? clamp((so.r - 1.0e7) / 1000.0, 0.0, 1.0) : 0.0;
+	int hf_at = so.r >= 1.0e7 && so.r < 2.0e7 ? int((so.r - 1.0e7 + 500.0) / 2000.0) : 0;   // (500: the share is 0 to 1000 past its place, so a card that divides a hair short still finds it)
+	vi_ghost = so.r >= 1.0e7 && so.r < 2.0e7 ? clamp((so.r - 1.0e7 - 2000.0 * float(hf_at)) / 1000.0, 0.0, 1.0) : 0.0;
 	float stub = so.r >= 1.0e7 ? 1.0e9 : so.r;
 	vi_open = so.gba;
 	vec4 c = cut_at(INSTANCE_ID);
@@ -280,7 +284,16 @@ void vertex() {
 		float bhd = whole ? INSTANCE_CUSTOM.z : 0.5 * length(MODEL_MATRIX[2].xyz);
 		w.y = globe_tower(ba, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
 	}
-	v_wy = tier ? INSTANCE_CUSTOM.x + up * INSTANCE_CUSTOM.y : w.y;
+	float came_down = 0.0;
+	if (hf_at > 0) {
+		vec2 hf = hf_at > 128 ? vec2(0.0, -1.0e6) : house_fore[hf_at - 1];
+		came_down = hf.x;
+		w.y -= hf_at > 128 ? 1.0e6 : came_down;
+		if (hf_at <= 128 && !tier && up < 0.5 && top - length(MODEL_MATRIX[1].xyz) <= win_at(id, 1).x + 1.0) {
+			w.y = min(w.y, hf.y);   // the foot of a part that stands on the ground
+		}
+	}
+	v_wy = tier ? INSTANCE_CUSTOM.x + up * INSTANCE_CUSTOM.y : w.y + came_down;   // (its floors and windows go by the height it was built at)
 	vi_win = win_at(id, 0);
 	vec4 wb = win_at(id, 1);
 	bool zface = abs(n0.z) > 0.5;

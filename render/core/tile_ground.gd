@@ -108,6 +108,7 @@ var _street_x: float = NAN              # streets-laid: the laid line's place th
 var _street_s: SimState = null
 var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
 var _prof_dug := PackedFloat32Array()    # how deep a groove is at each of the profile's points
+var _dug: bool = false                   # ... and whether any is
 var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
 var _prof_img: Image
 # swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
@@ -1114,6 +1115,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	_prof_dug.resize(n)
 	_prof_dug.fill(0.0)
 	var dug: bool = field.field_world and field.grooves > 0
+	_dug = dug
 	_prof_seq = field.line.seq
 	_prof_at.resize(n)
 	line_reads += 1
@@ -1408,10 +1410,63 @@ func fore_at(y: float, p: Vector2) -> float:
 	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
 
 
+## The near ground's rule under a building (PlanetView.fore_houses), at the nine places its footing is read at. x: how far the rule holds its ground under its base, 0 while it stands on
+## the fighters' line (they touch its walls), all of it once its back is FORE_AT_LINE in front; a trench on the line, which opens the near ground further, left out. y: the lowest the
+## ground is held to under it, the trench too (1.0e9: nowhere under its base). z: how far its back is in front of the line. mid: its middle in the chart; bx, bz: its laid middle from the
+## camera; w, dp: its width and depth. wide: by its middle alone. hold is house_hold's, once a frame.
+func house_fore(hold: Array, mid: Vector2, bx: float, bz: float, w: float, dp: float, base: float, wide: bool) -> Vector3:
+	var hd: float = 0.5 * (w + dp)
+	if mid.y > hd:
+		var over: float = _held_at(hold, mid, 1.0) - base
+		if over > 100.0 + 3.0 * hd:
+			return Vector3(0.0, 1.0e9, mid.y - hd)   # the sight line passes well over it: most of them, for one reading
+		if wide:   # (half its half width lower at a corner than at its middle, say)
+			return Vector3(maxf(-over, 0.0) * smoothstep(0.0, RenderLook.FORE_AT_LINE, mid.y - hd), base + over - 0.5 * hd if over < 0.5 * hd else 1.0e9, mid.y - hd)
+	var r: float = _reff if _reff > 0.0 else field.R
+	var at := PackedVector2Array()
+	var low: float = 1.0e9
+	var back: float = 1.0e9
+	for k in range(9):
+		var xa: float = (bx + (float(k % 3) - 1.0) * 0.5 * w) / r
+		var zr: float = (bz + (float(k / 3) - 1.0) * 0.5 * dp) / r
+		var d: Vector3 = _m_sent * Vector3(cos(zr) * sin(xa), cos(zr) * cos(xa), sin(zr))   # globe_dir, and tile_chart
+		var q: float = sqrt(d.x * d.x + d.z * d.z)
+		var p: Vector2 = Vector2(d.x, d.z) * (atan2(q, d.y) / q if q > 1.0e-5 else 1.0) * r
+		at.append(p)
+		back = minf(back, p.y)
+		low = minf(low, _held_at(hold, p, 1.0))
+	if low >= base:
+		return Vector3(0.0, 1.0e9, back)
+	var bare: float = low
+	if _dug or _mix < 1.0:   # (a trench on the line, or one easing out)
+		bare = 1.0e9
+		for p in at:
+			bare = minf(bare, _held_at(hold, p, 0.0))
+	return Vector3(maxf(base - bare, 0.0) * smoothstep(0.0, RenderLook.FORE_AT_LINE, back), low, back)
+
+
+## The near ground's rule as this pane's ground holds it now, for house_fore: empty before the pane has drawn.
+func house_hold() -> Array:
+	if mat == null or mat.get_shader_parameter("fore_cam") == null or _prof.is_empty():
+		return []
+	var out: Array = [mat.get_shader_parameter("fore_cam")]
+	for u in [["plane_span", 3000.0], ["fore_drop", RenderLook.FORE_DROP], ["fore_relief", 1.0], ["plane_d", 0.0], ["plane_o", 0.0], ["plane_k", 0.0], ["plane_old_o", 0.0], ["plane_old_d", 1.0], ["plane_old_k", 0.0]]:
+		var v = mat.get_shader_parameter(u[0])
+		out.append(float(v) if v != null else u[1])
+	return out
+
+
+## ... the height it holds the ground to at a chart point (1.0e9: behind the line it holds nothing). opened: 0 leaves a trench on the line out of it.
+func _held_at(h: Array, p: Vector2, opened: float) -> float:
+	if p.y <= 0.0:
+		return 1.0e9
+	return fore_eval(1.0e9, p, h[0], h[1], h[2], h[3], h[4], h[5], h[6], _prof_rows, _prof.size(), _old_rows, _old_n if _mix < 1.0 else 0, h[7], h[8], h[9], _mix, opened)
+
+
 ## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2, and one more: how deep a groove is there).
-## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
+## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation. opened: 0 leaves a trench on the line out of it (house_fore).
 static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int,
-		old_rows := PackedFloat32Array(), old_n: int = 0, old_o: float = 0.0, old_d: float = 1.0, old_k: float = 0.0, mixv: float = 1.0) -> float:
+		old_rows := PackedFloat32Array(), old_n: int = 0, old_o: float = 0.0, old_d: float = 1.0, old_k: float = 0.0, mixv: float = 1.0, opened: float = 1.0) -> float:
 	if p.y <= 0.0:
 		return y
 	var t: float = minf(p.y / fc.z, 0.95)
@@ -1449,4 +1504,4 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
 		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
 		dg = lerpf(lerpf(old_rows[(orm + 1) * old_n + oa], old_rows[(orm + 1) * old_n + ob], ou - float(oa)), dg, mixv)
-	return minf(y, lerpf(pl - dg * at_line, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+	return minf(y, lerpf(pl - dg * at_line * opened, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
