@@ -27,7 +27,7 @@
   "cls": "tear.bed",
   "cap": 2,
   "caption": "[ground tearing]",
-  "thin_db": -10,
+  "thin_db": -4,
   "thin_floor": 0.08
  },
  "piece": {
@@ -115,7 +115,7 @@
    "after": "tear.after.rock",
    "bed_db": -7,
    "piece_db": -6,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
@@ -132,7 +132,7 @@
    "after": "tear.after.soft",
    "bed_db": -6,
    "piece_db": -5,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
@@ -149,7 +149,7 @@
    "after": "tear.after.soft",
    "bed_db": -4,
    "piece_db": -4,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
@@ -167,7 +167,7 @@
    "after": "tear.after.soft",
    "bed_db": -5,
    "piece_db": -6,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
@@ -183,7 +183,7 @@
    "after": "tear.after.rock",
    "bed_db": -12,
    "piece_db": -7,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
@@ -199,7 +199,7 @@
    "after": "tear.after.rock",
    "bed_db": -7,
    "piece_db": -6,
-   "heap_db": -2,
+   "heap_db": -9,
    "after_db": -5,
    "pitches": [
     1,
