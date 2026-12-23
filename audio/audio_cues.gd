@@ -221,7 +221,7 @@ func _damage(S: SimState, e, out: Array) -> void:
 			break
 	if id == "":
 		return
-	if not tear.end_wear(S, e):      # the wear as a torn slide stops is no blow
+	if not tear.wear(S, e):      # a torn slide's own friction wear is no blow
 		out.append(make_sfx(S, id, e.x, e.y, e.amount, d))
 	for rule in cfg.get("grunts", []):
 		if rule.on == "damage" and e.amount >= float(rule.get("min_amount", 0.0)):

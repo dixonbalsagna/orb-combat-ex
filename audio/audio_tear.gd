@@ -11,13 +11,14 @@ extends RefCounted
 
 const PATH := "res://audio/data/tear_cues.json"
 const STEPS := "res://render/vfx/skid_steps.gd"
+const TOUCHES := ["land", "bounce", "shake", "crater", "building_hit", "interior_contact"]      # the events a real contact comes with
 
 var cues
 var cfg: Dictionary = {}
 var _steps = null
 var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
 var _due: Array = []             # {tick, cue}: the last pieces, after the heap
-var _walls: Array = []           # where this tick dug a crater: a slide that rising ground stops digs one (sim/world/slide.gd finish)
+var _touches: Array = []         # where this tick something struck the ground or a body: the wear reported there is not mere friction
 
 
 func _init(p_cues) -> void:
@@ -46,20 +47,22 @@ func covers(x: float) -> bool:
 
 ## Before the tick's events are read.
 func begin(events: Array) -> void:
-	_walls = events.filter(func(e): return String(e.type) == "crater").map(func(e): return float(e.x))
+	_touches = events.filter(func(e): return TOUCHES.has(String(e.type))).map(func(e): return float(e.x))
 
 
-## True for the friction's wear the world takes on the tick a torn slide just stops (sim/world/slide.gd finish): nothing strikes the
-## body, and the heap is that moment's sound, so no hit sounds. A stop against rising ground is a real touch and keeps its hit; a
-## blow (it shows a number) does too, and the wear along the way is left as it was.
-func end_wear(S: SimState, e) -> bool:
+## True for the slide's own friction wear on a body the tear is following (sim/world/slide.gd: along the way and as it stops):
+## nothing strikes the body and the tear is that sound, so it makes no hit and does not duck the bed. A blow (it shows a number)
+## is not wear; nor is what a landing, a bounce, a wall or a rim takes (they land, shake or dig on the same tick).
+func wear(S: SimState, e) -> bool:
+	if String(e.type) != "damage" or not enabled() or bool(e.number) or String(e.kind) != "impact":
+		return false
 	var i: int = int(e.victim)
-	if not enabled() or bool(e.number) or String(e.kind) != "impact" or not _tracks.has(i):
+	if not _tracks.has(i):
 		return false
 	var f = S.fighters[i]
-	if f.slide > 0.0 or f.state != "down":
+	if f.state != "down" and (f.slide <= 0.0 or f.slideFeet):
 		return false
-	return not _walls.any(func(x): return absf(SimWrap.sdx(x, f.x)) <= float(cfg.covers_within))
+	return not _touches.any(func(x): return absf(SimWrap.sdx(x, f.x)) <= float(cfg.covers_within))
 
 
 ## One tick: the cues appended to out. Call it after the fight's own cues are in out (a hit or a line ducks the bed) and before
@@ -67,7 +70,7 @@ func end_wear(S: SimState, e) -> bool:
 func consume(S: SimState, events: Array, out: Array) -> void:
 	if not enabled():
 		return
-	var hit: bool = events.any(func(e): return String(e.type) == "damage") or out.any(func(c): return c.kind == "voice")
+	var hit: bool = events.any(func(e): return String(e.type) == "damage" and not wear(S, e)) or out.any(func(c): return c.kind == "voice")
 	var frozen: bool = events.any(func(e): return String(e.type) == "tick" and bool(e.frozen))
 	for i in range(S.fighters.size()):
 		var f = S.fighters[i]

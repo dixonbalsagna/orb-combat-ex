@@ -244,42 +244,54 @@ func _run() -> void:
 	cm.tear.reset()
 	var dropped: Array = slide(S, cm, 4600.0, false, 3.0, 0, [20, 40], 40).got
 	ok(_sounds(dropped, "tear.heap.").is_empty() and _sounds(dropped, "tear.after.").is_empty() and _sounds(dropped, "tear.bed.").size() == 1, "a body that comes down without sliding raises no heap")
-	# the friction's wear on the tick the slide stops is not a hit: the heap is that moment
+	# the slide's own friction wear is not a hit, on the way or at the stop, and it leaves the bed up
 	var f = S.fighters[0]
-	for row in [[false, false, 0, "the wear on the stop's tick: no hit beside the heap"], [true, false, 1, "a blow on that tick keeps its hit"],
-			[false, true, 1, "the wear while it still slides keeps its hit, as before"]]:
+	# [a blow, still sliding, what else happens that tick, hit sounds, bed ducked, the row]
+	for row in [[false, true, "", 0, false, "the wear while it slides: no hit, the bed stays up"],
+			[false, false, "", 0, false, "the wear on the stop's tick: no hit beside the heap"],
+			[true, true, "", 1, true, "a blow keeps its hit and ducks the bed"],
+			[true, false, "", 1, false, "a blow on the stop's tick keeps its hit"],
+			[false, true, "land", 1, true, "a landing keeps its hit and ducks the bed"],
+			[false, true, "shake", 1, true, "a thing struck on the way keeps its hit and ducks the bed"],
+			[false, false, "shake", 1, false, "stopped against a wall or a rim: its hit is kept"]]:
 		cm.reset(5)
 		f.slideX0 = f.x
 		f.slideD = 40.0
 		f.slide = 3000.0
 		f.slideFeet = false
+		f.vx = 3000.0
 		f.state = "launched"
 		S.tick += 1
 		cm.tear.consume(S, [], [])
+		f.slideD = 400.0
 		f.slide = 3000.0 if row[1] else 0.0
-		f.slideD = 80.0
 		f.state = "launched" if row[1] else "down"
-		S.tick += 1
+		S.tick += 8
 		S.out.fx.clear()
 		SimFx.damage(S, f, S.fighters[1], 3.2, "", "impact", "", row[0])
-		var hits: int = cm.consume(S, S.out.fx).filter(func(c): return String(c.sound).begins_with("impact.")).size()
-		ok(hits == int(row[2]), "%s (%d heard)" % [row[3], hits])
+		var evs: Array = S.out.fx.duplicate()
+		if row[2] == "shake":
+			SimFx.shake(S, 10.0, f.x)
+			evs = S.out.fx.duplicate()
+		elif row[2] == "land":
+			SimFx.contactEvent(S, "land", f, f.x, f.y, 900.0).surface = "rock"
+			evs = S.out.fx.duplicate()
+		var heard: Array = cm.consume(S, evs)
+		var hits: int = heard.filter(func(c): return String(c.sound).begins_with("impact.")).size()
+		var ducked: bool = row[1] and int(cm.tear._tracks[0].duck_to) > S.tick
+		ok(hits == int(row[3]) and ducked == bool(row[4]), "%s (%d heard, ducked %s)" % [row[5], hits, str(ducked)])
+	S.out.fx.clear()
+	SimFx.damage(S, f, S.fighters[1], 3.2, "", "impact", "", false)
+	var fric = S.out.fx[0]
 	cm.reset(5)
 	f.slide = 3000.0
 	f.state = "launched"
 	S.tick += 1
 	cm.tear.consume(S, [], [])
-	f.slide = 0.0
-	f.state = "down"
-	S.out.fx.clear()
-	SimFx.damage(S, f, S.fighters[1], 3.2, "", "impact", "", false)
-	var wear = S.out.fx[0]
-	cm.tear.begin([{"type": "crater", "x": f.x}])
-	ok(not cm.tear.end_wear(S, wear), "stopped by rising ground (a crater there): its hit is kept")
 	cm.tear.begin([])
-	ok(cm.tear.end_wear(S, wear), "the same stop on the flat: no hit")
+	ok(cm.tear.wear(S, fric), "the same wear with the tear on is known as wear")
 	cm.tear.cfg["enabled"] = false
-	ok(not cm.tear.end_wear(S, wear), "with the tear off, the hit is as before")
+	ok(not cm.tear.wear(S, fric), "with the tear off, it sounds as before")
 	cm.tear.cfg["enabled"] = true
 	S.out.fx.clear()
 	var quiet: Array = []
