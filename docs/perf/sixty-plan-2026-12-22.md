@@ -4,6 +4,8 @@ Performance and Platform, for the week after the 26th. From numbers already take
 
 **The processor's main thread is the limit, not the graphics card** (0.2 ms of measured card time). Getting the median frame under 16.7 ms takes about 1.5 to 2 ms off a typical frame. **Holding 60 is far harder: the 1-in-20 frame is 30 ms**, and trimming will not get it there.
 
+**Since measured** ([step 1](sixty-step1-2026-12-22.md)): idea 2 below saves only about 0.2 ms, so ideas 1 and 2 are not enough for the median.
+
 ## Where the frame goes
 
 Means of the two runs, per frame. The mean frame is 19.7 ms (median 18).
