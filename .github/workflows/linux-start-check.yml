@@ -178,7 +178,7 @@ jobs:
       - name: A match is reached with the keyboard, on Ubuntu (a virtual screen, software GL)
         if: always() && env.REFERENCE != ''
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 > /dev/null
+          sudo apt-get -o Acquire::Retries=5 update -qq && sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 > /dev/null
           set +e
           out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/export/linux/orb-combat-ex.x86_64" --display-driver x11 --rendering-driver opengl3 --audio-driver Dummy 2>&1); rc=$?
           set -e

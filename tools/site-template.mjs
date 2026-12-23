@@ -175,7 +175,7 @@ export function fetchTemplate(rec, dir, o = {}) {
   mkdirSync(dir, { recursive: true });
   const file = join(dir, TEMPLATE_FILE);
   rmSync(file, { force: true });
-  const r = spawnSync('curl', ['-fsSL', '--retry', '3', '-o', file, String(rec.url)], { encoding: 'utf8' });
+  const r = spawnSync('curl', ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', o.insecure ? '0' : '5', '-o', file, String(rec.url)], { encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`curl could not fetch ${rec.url}: ${(r.stderr || '').trim() || `exit ${r.status}`}`);
   const buf = readFileSync(file);
   const bad = Number.isInteger(rec.bytes) && buf.length !== rec.bytes ? `its size is ${buf.length} bytes, the record says ${rec.bytes}` : sha512(buf) !== rec.sha512 ? `its SHA-512 is ${sha512(buf).slice(0, 16)}..., the record pins ${String(rec.sha512).slice(0, 16)}...` : null;

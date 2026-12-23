@@ -71,8 +71,8 @@ jobs:
           ls -l "${RUNNER_TEMP}/export/linux"
       - name: A virtual display, the software GL it needs, and the key presser
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
       - name: Play the first run's keys and read the numbers (no still, no capture)
         env:
           DISPLAY: ':99'

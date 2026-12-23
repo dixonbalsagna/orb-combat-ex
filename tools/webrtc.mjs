@@ -136,23 +136,37 @@ export function treeRefusal(tree, repo, env) {
   return inside && env.GITHUB_ACTIONS !== 'true' ? 'refusing to put the add-on into this repository on a PC; point it at a scratch copy' : null;
 }
 
-/** The pinned zip's bytes: from `file` when given, else downloaded; checked either way. Throws, keeping nothing, on any mismatch. */
-export async function zipBytes({ file = null, pin = ZIP, fetchImpl = fetch } = {}) {
+/** The bytes at the pin's URL, at most the pinned length. */
+async function download(pin, fetchImpl) {
+  const res = await fetchImpl(pin.url, { redirect: 'follow', signal: AbortSignal.timeout(300000) });
+  if (!res.ok) throw new Error(`the add-on's download failed: HTTP ${res.status}`);
+  const parts = [];
+  let n = 0;
+  for await (const chunk of res.body) {
+    n += chunk.length;
+    if (n > pin.size) throw new Error(`the add-on's download is longer than the pinned ${pin.size} bytes: stopped`);
+    parts.push(chunk);
+  }
+  return Buffer.concat(parts);
+}
+
+/** The pinned zip's bytes: from `file` when given, else downloaded; checked either way. Throws, keeping nothing, on any mismatch. A download that fails or comes short is tried `tries` times in all
+ *  (2026-12-22: one 502 from GitHub lost a whole run); what arrives is checked against the pin as before. */
+export async function zipBytes({ file = null, pin = ZIP, fetchImpl = fetch, tries = 5, waitMs = fetchImpl === fetch ? 5000 : 0 } = {}) {
   let buf;
   if (file) {
     if (statSync(file).size !== pin.size) throw new Error(`${file} is not the pinned size (${pin.size} bytes)`);
     buf = readFileSync(file);
   } else {
-    const res = await fetchImpl(pin.url, { redirect: 'follow', signal: AbortSignal.timeout(300000) });
-    if (!res.ok) throw new Error(`the add-on's download failed: HTTP ${res.status}`);
-    const parts = [];
-    let n = 0;
-    for await (const chunk of res.body) {
-      n += chunk.length;
-      if (n > pin.size) throw new Error(`the add-on's download is longer than the pinned ${pin.size} bytes: stopped`);
-      parts.push(chunk);
+    for (let i = 1; ; i++) {
+      try {
+        buf = await download(pin, fetchImpl);
+        if (buf.length >= pin.size || i >= tries) break;
+      } catch (e) {
+        if (i >= tries) throw e;
+      }
+      await new Promise((done) => setTimeout(done, waitMs));
     }
-    buf = Buffer.concat(parts);
   }
   const bad = zipProblems(buf, pin);
   if (bad.length) throw new Error(bad.join('; '));
@@ -250,6 +264,19 @@ async function selfTest() {
     await throws(() => at({ fetchImpl: res(zip.subarray(0, 100)) }), /bytes, not the pinned/, 'a cut download is refused');
     await throws(() => at({ fetchImpl: res(zip, false) }), /HTTP 404/, 'a failed download is said');
     ok(!existsSync(join(tree, ADDON_DIR)), 'and after all those nothing was written');
+    {
+      let n = 0;
+      const flaky = (bad) => async () => { n++; if (n < 3) { if (bad === 'throws') throw new Error('socket hang up'); return bad === 'short' ? { ok: true, status: 200, body: [zip.subarray(0, 50)] } : { ok: false, status: 502, body: [] }; } return { ok: true, status: 200, body: [zip] }; };
+      let good = true;
+      for (const bad of ['502', 'throws', 'short']) { n = 0; good = (await zipBytes({ pin, fetchImpl: flaky(bad) })).equals(zip) && n === 3 && good; }
+      ok(good, 'a 502, a broken connection and a short download are tried again');
+      n = 0;
+      await throws(() => zipBytes({ pin, fetchImpl: async () => { n++; return { ok: false, status: 502, body: [] }; } }), /HTTP 502/, 'and one that never answers is said');
+      ok(n === 5, 'after five tries');
+      n = 0;
+      await throws(() => zipBytes({ pin, fetchImpl: async () => { n++; return { ok: true, status: 200, body: [wrong] }; } }), /sha256/, 'a whole download that is not the pinned one is refused');
+      ok(n === 1, 'at once, and not fetched again');
+    }
     const written = await at();
     ok(written.length === names.length + 1 && existsSync(join(tree, ADDON_DIR, 'LICENSE.godot-cpp')) && !existsSync(join(tree, ADDON_DIR, 'lib', 'not-wanted.so')) && !existsSync(join(tmp, 'outside.txt')), 'the good zip is unpacked, only the wanted files');
     ok(readdirSync(join(tree, ADDON_DIR)).filter((f) => f.startsWith('LICENSE.')).length === 8, 'eight licence files beside the libraries');

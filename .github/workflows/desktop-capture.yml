@@ -68,8 +68,8 @@ jobs:
           grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/bench.txt"
       - name: A hidden display and the software GL it needs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
       - name: Pack it and make the stick's folder with the project's own kit
         run: |
           mkdir -p "${RUNNER_TEMP}/pack"

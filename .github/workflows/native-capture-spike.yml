@@ -56,8 +56,8 @@ jobs:
       - name: A virtual display and the software GL and Vulkan it needs
         run: |
           start=$(date +%s)
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers libvulkan1 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils
           echo "installed in $(( $(date +%s) - start )) s"
       - name: Play the window and take a picture of every tick
         id: play

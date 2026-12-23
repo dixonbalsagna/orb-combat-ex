@@ -78,8 +78,8 @@ jobs:
           grep -m1 '^gameplay hash at tick' "${RUNNER_TEMP}/out/bench.txt" | tee "${RUNNER_TEMP}/out/run.txt"
       - name: A virtual display and the software GL it needs
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 imagemagick
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb xdotool openbox libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 imagemagick
       - name: Pack it as the testers' archive is packed, and make the stick's folder with the project's own kit
         run: |
           mkdir -p "${RUNNER_TEMP}/pack"
