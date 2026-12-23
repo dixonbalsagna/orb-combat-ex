@@ -76,6 +76,8 @@ He does not fight the fall. He makes himself bigger and lets the rock pay.
 
 **The body shows the speed until it stops.** While the ground is still being torn open it stays low with both feet dug in; nobody strolls out of a slide (the EP's read of the first real throw, 22 December, replacing the ride out standing).
 
+**Switches.** Off. `data/anim/slide.json` `enabled` (the performed slide) and `tumbleBrace` (the brace of a skid that turns into a tumble), one trial row each (`slide_proud`, `tumble_brace`; either is of use alone). `--slide-proud` and `--tumble-brace` turn one on over the data; `--no-slide-proud` and `--no-tumble-brace` keep the data from doing it.
+
 ## Three: reckless (he enjoys it, or looks like it)
 
 | Tick | Speed | Beat |

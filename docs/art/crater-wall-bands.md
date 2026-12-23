@@ -12,41 +12,49 @@ Each band is a layer at a fixed depth, so a shallow crater shows only the top la
 
 | Band | Depth below the old surface | How it lies |
 |---|---|---|
-| 1, topsoil (or paving) | 0 to 24 units | follows the old surface |
-| 2, subsoil | 24 to 90 | follows the old surface |
-| 3, rock | 90 and deeper | **level**, by height above sea: tones A and B alternate every 60 units, so two craters on one hill line up, as the G2b strata do |
+| 1, topsoil: the dark soil line (or paving) | 0 to 24 units, the same in every biome | follows the old surface |
+| 2, subsoil | 24 to 90 (thin soil: 24 to 48) | follows the old surface |
+| 3, rock | 90 and deeper (thin soil: 48 and deeper) | **level**, by height above sea: tones A and B alternate every 60 units, so two craters on one hill line up, as the G2b strata do |
 
-24 units is about 5 px at 360p from the Pile-On camera (10 at 720p). The thicknesses are the same for every crater size.
+24 units is about 5 px at 360p from the Pile-On camera (10 at 720p). The first 8 are still drawn as the ground, so the soil line itself is 16 units deep. The thicknesses are the same for every crater size, so a deeper one shows more rock below the line.
+
+## The soil line (22 December)
+
+In a thrown body's trench, green ran straight into grey and the small ones read as a dirt road. The topsoil tone was the grass's own, and mountains' thin soil left 2 units of it. **Band 1 is now a dark line of soil, clearly darker than the ground above it and the rock below** (about L* 20 to 30), so a cut has a hard edge by colour alone. With it: mountains' thin soil becomes 24 and 48, and the edge jitter drops from 6 to 3 so the line keeps one thickness. Sand (desert, beach, savanna) had the same fault and is changed. The snow and the paving on top didn't.
+
+**Band 2 is also the heap** in front of a stopped body: loose earth with a hard edge, in place of a grey-brown that looked like concrete (Rendering draws it). So each subsoil is chosen to read as fresh earth lying on that biome's ground: warm browns, red scoria on volcanic ground, damp sand on sand, and pale broken ice on ice.
 
 ## Tones per biome
 
-All from `data/art/biomes.json` except the paving greys. Order: topsoil, subsoil, rock A, rock B.
+Rock A and rock B are from `data/art/biomes.json`, except the paving greys. The topsoil and subsoil tones are this page's own. Order: topsoil, subsoil, rock A, rock B.
 
 | Biome | 1 | 2 | 3A | 3B |
 |---|---|---|---|---|
 | Paved (city, village street) | `#767a88` | `#4b4f5c` (road base) | the biome's subsoil (plains `#6b5338`) | the biome's `rock[1]` (plains `#7e7a6e`) |
-| Plains | `#4e7c36` | `#6b5338` | `#7e7a6e` | `#5a574e` |
-| Forest | `#335a2a` | `#4e3a28` | `#6e6a5e` | `#4c4a42` |
-| Jungle | `#264e2a` | `#4a3626` | `#5e6e5a` | `#404e40` |
-| Wetland | `#436038` | `#4a4232` | `#6e6e62` | `#4a4a42` |
-| Savanna | `#c0a650` | `#a8643c` | `#b0a08a` | `#645a4c` |
-| Tundra | `#53664c` | `#5a5448` | `#777472` | `#504d4e` |
-| Taiga | `#3c5446` | `#4a4036` | `#6c6e72` | `#4a4c52` |
-| Highland | `#4c5640` | `#4a4234` | `#8c8070` | `#5e5648` |
-| Mountains | `#3a5c34` | `#5a5448` | `#7e786c` | `#524e46` |
-| Desert | `#d8b868` | `#a07a44` | `#d29a5a` | `#8a5634` |
-| Beach | `#d8c088` | `#a89060` | `#857c70` | `#5f584e` |
-| Ice sheet | `#ebe8e2` (snow) | `#485765` | `#2f6a84` (deep ice) | `#1b3f57` |
-| Sea ice | `#e3e4e0` | `#485765` | `#2f6a84` | `#1b3f57` |
-| Volcanic | `#43404a` | `#2e2c32` | `#6a666e` | `#4a464e` |
+| Plains | `#3e2c1a` | `#74553a` | `#7e7a6e` | `#5a574e` |
+| Forest | `#3f2a1c` | `#735337` | `#6e6a5e` | `#4c4a42` |
+| Jungle | `#3f291b` | `#735135` | `#5e6e5a` | `#404e40` |
+| Wetland | `#3a2e1c` | `#705638` | `#6e6e62` | `#4a4a42` |
+| Savanna | `#4a2c18` | `#a8643c` | `#b0a08a` | `#645a4c` |
+| Tundra | `#3b2e22` | `#735942` | `#777472` | `#504d4e` |
+| Taiga | `#3a2e22` | `#75573c` | `#6c6e72` | `#4a4c52` |
+| Highland | `#3e2d1c` | `#77593f` | `#8c8070` | `#5e5648` |
+| Mountains | `#402c1c` | `#77583c` | `#7e786c` | `#524e46` |
+| Desert | `#62401f` | `#946a3a` | `#d29a5a` | `#8a5634` |
+| Beach | `#574026` | `#8f7048` | `#857c70` | `#5f584e` |
+| Ice sheet | `#ebe8e2` (snow) | `#9dbac6` | `#2f6a84` (deep ice) | `#1b3f57` |
+| Sea ice | `#e3e4e0` | `#9dbac6` | `#2f6a84` | `#1b3f57` |
+| Volcanic | `#43261e` | `#714838` | `#6a666e` | `#4a464e` |
 
-Mountains have thin soil: band 1 to 10 units, band 2 to 30, rock from there.
+Mountains have thin soil: the same line to 24 units, subsoil only to 48, rock from there.
+
+**Calmer rock (a second, separate set).** The grey floor reads as a quilt because rock A and B alternate by height. This brings B 60% of the way to A: plains `#706c61`, forest `#605d53`, jungle `#526150`, wetland `#606055`, savanna `#928471`, tundra `#676464`, taiga `#5e6065`, highland `#7a6f60`, mountains `#6c675d`, beach `#766e62`, volcanic `#5d5961`. Paved, a brown beside a grey, moves both: `#715f48` and `#786e5e`. Desert's red beds and the ice stay.
 
 **Light,** flat, one step per wall facet against the same sun as the slopes and the lip: facing it, the tone mixed 15% toward `#fff4dc`; facing away, mixed 30% toward `#0d0f18`; else the tone. **Floor:** the tone of the band at the floor's depth, mixed 20% toward `#0d0f18`, with the flat stripes of `crater-look.md`. **The dark floor (changed after Rendering's first stills, 19 December): nothing on a dug wall or floor is darker than L\* 20 as it reaches the screen:** after the facing step, the world's light (night included) and any other darkening, and before haze. It was L\* 14 on the tone before the world's light, which let night walls go to near black. The four tones per biome are unchanged. **No smooth darkening or fade lies across dug ground:** any shadow, soot or tone laid over it comes in flat hard-edged steps or not at all.
 
 ## The edge between bands
 
-**Slightly broken, never soft.** Each boundary is a line of straight segments, 48 to 96 units long, stepping up or down by at most 6 units, set by a hash of the planet position, so it never moves with the camera. No gradient, no blur, no noise texture. The 1 px antialias allowed for cracks (`crack-tones.md`) is **not** used here: these are flat faces.
+**Slightly broken, never soft.** Each boundary is a line of straight segments, 48 to 96 units long, stepping up or down by at most 3 units, set by a hash of the planet position, so it never moves with the camera. No gradient, no blur, no noise texture. The 1 px antialias allowed for cracks (`crack-tones.md`) is **not** used here: these are flat faces.
 
 **Variation along the wall: only that jitter.** No tone changes, stones, roots or gaps along a band. The layers read because they are clean and continuous. Band 1's top is the crater's rim; keep the lit lip strip on it as `crater-look.md` has it.
 
