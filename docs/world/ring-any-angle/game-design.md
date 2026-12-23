@@ -9,7 +9,7 @@ Owner: Game Design, by the EP's brief. Rulings for the turntable, 2026-10-31; no
 1. **A swing changes what the fight is in front of, and nothing in the fight.** Fighters, gaps, velocities and the stick all work along the line exactly as they do now. The world turns behind them.
 2. **It never refuses, it slows.** A swing's rate falls with the gap, so no gap needs a limit: `rate = min(rate for its cause, sweep limit / distance from the pivot)`.
 3. **The pivot is the fighter on the ground.** Only a standing fighter can feel the ground move, so he's the one kept still.
-4. **It runs in a launch, a chase, a form's pause and, slowly, a brawl. It stops for a beam.**
+4. **It runs in a launch, a chase, a form's pause and, slowly, a brawl. It stops for a beam, and for a throw along the ground (§17).**
 
 ## 1. The six hard tests, against a visible swing
 
@@ -34,6 +34,7 @@ Rates are at the peak, on Camera's ramps (§9). The prototype's 30°/s is a star
 | **A form's pause** | **Yes, as it ends** | The first live tick after the pause (§11's addendum). The pause itself turns nothing | 30°/s | Up to 90° | 1 to 3 |
 | **A brawl, a rally, a knock-back** | **Yes, slowly** | Nothing else has fired for about 45 s and something worth seeing lies within 60°. A swing running when a chase catches up eases down to this rate rather than stopping. **It eases to rest rather than bring tall land round in front (§9)** | **10°/s** | Up to 60° | 2 to 4 |
 | **A beam** | **No** | A swing eases to rest in the beam's tell (about 33 ticks, so the ease fits) and stays there until the beam is gone. Otherwise the groove curves, the blast misses what the plan aimed at, and the damage inset can't credit it. Shots and mines are unaffected | 0 | | |
+| **A throw along the ground** | **No** | From the release until the thrown body has stopped (§17). A groove again: the trench has to lie where the body went | 0 | | |
 | **A beam struggle** | **Not at first** | It's an obvious set piece for a slow orbit, for Orb's look later. The rooted pair may stand far apart, so it would hardly turn anyway | 0 | | |
 | **The hit-stop, a finisher, a KO, the intro, a grab's set piece** | **No** | Frozen in a hit-stop (live ticks only), and the camera owns the others | 0 | | |
 
@@ -747,3 +748,29 @@ With the rule in, the chain row no longer needs the swing pinned off.
 **After an UPPERCUT send, chains end at 2 on an aimed catch (X taps): within section 4's base aim of 2 or 3. Accepted.**
 - A prop that answers back is a fair end.
 - QA's re-read counts chain length by send kind across the batch's scenes, not only the probe's. With the swing on, every chain there ending at exactly 2 would be sameness, and that comes back to me.
+
+## 17. The ring rests under a throw along the ground (22 December 2026)
+
+**The rule, the Executive Producer's, for the 26 December copy:** from the release of a player's throw along the ground until the thrown body has stopped, the ring eases to rest and no new turn starts, whatever asks for it. Encounter builds it behind a switch.
+
+**Why:** in 46 of Combat's 96 first throws the brawl's slow turn carried on under the slide, by up to 24° ([the-throw.md](../../combat/the-throw.md) §8 and §11). The ground drifted sideways under a body going straight, and the trench ended up beside its way. A beam already stops a turn for the same reason: "otherwise the groove curves" (§2).
+
+**It breaks nothing ruled here:**
+- **A launch's own turn:** the throw never had one. It's a drive down, which never lasts long enough for a turn (§16a). A throw into a building within 10 bh is over too soon as well, since a turn has to rest 0.35 s before contact. Every other launch keeps its turn.
+- **A player's own turn:** Up on the D-pad and the right stick held up or down both belong to Pile-On, where this throw is off, so they can't meet it today.
+
+**What the builder needs to know:**
+- **The ease is the usual 10 ticks out.** The turn keeps what it had done by then.
+- **Hops are part of the throw.** The ring stays at rest through them.
+- **The rest ends when the slide does, whatever ends it:** the body stops, hits a building, is caught or struck again, or is back in control. A ring must never be left waiting for a stop that doesn't come.
+- **A refused turn isn't saved up.** After the stop the usual moments ask again, and the score decides. The end of a throw is one of those moments itself ([23 October](../../design/rulings-2026-10-23.md) §3).
+- **If the throw ever comes to Pile-On:** only the ring the thrown body is on rests, and a player's own press for a turn waits for the stop. It's never lost.
+
+**The hold before the release still turns the ring,** by 4 to 11° in 38 of the 48 throws at tiers 3 and 4. That's fine for now: you see the line as you let go, and the body goes along it. It does leave the clear stretch World picked by a little. If that starts to cost good throws, the ring rests from the top of the hold instead.
+
+| Row, Combat's 96 first throws, switch on | Passes when |
+| :--- | :--- |
+| Turn of the ring, from 10 ticks after the release to the end of the slide | 0° in all 96 |
+| Depth 3 bh before the stop, read where the body really went | At least the copy's lower limit in every throw on the ground there (13, 10 and 3 were under it at tiers 2, 3 and 4) |
+| The ring's next turn after a throw | It can still turn: none is stuck at rest |
+| Big turns a match | Still 6 to 12 (§11) |
