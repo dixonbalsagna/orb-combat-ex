@@ -122,6 +122,15 @@ static func quality_for(vfx_low: bool) -> String:
 	return "low" if vfx_low else "high"
 
 
+## The slide's two switches: data/anim/slide.json `enabled` and `tumbleBrace` (the keys a trial build turns on), with the command line over them
+## (--slide-proud and --tumble-brace turn one on, --no-slide-proud and --no-tumble-brace keep the data from doing it). It only ever turns a switch on,
+## so a tool that has set one keeps it.
+static func slide_switches(d: Dictionary) -> void:
+	var a: PackedStringArray = OS.get_cmdline_user_args()
+	slide_proud = slide_proud or a.has("--slide-proud") or (bool(d.get("enabled", false)) and not a.has("--no-slide-proud"))
+	tumble_brace = tumble_brace or a.has("--tumble-brace") or (bool(d.get("tumbleBrace", false)) and not a.has("--no-tumble-brace"))
+
+
 ## Whether an overhaul layer runs: the master switch (--noragdoll), the quality level and the tools' own switches.
 static func layer(name: String) -> bool:
 	if not ragdoll_enabled:

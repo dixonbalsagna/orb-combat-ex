@@ -524,6 +524,24 @@
       "needs": ["pile_charge"]
     },
     {
+      "id": "slide_proud",
+      "what": "When the Anti-hero is thrown along the ground they fight it: they try to get up and are thrown down again, then brace low on both feet with a hand dragging, and finish on a knee and a hand.",
+      "owner": "Animation (docs/animation/slide-performance.md)",
+      "file": "data/anim/slide.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "tumble_brace",
+      "what": "When a skid turns into a tumble, the fighter tucks up to brace: chin down, forearms in front of the face, knees up.",
+      "owner": "Animation (docs/animation/slide-performance.md)",
+      "file": "data/anim/slide.json",
+      "path": ["tumbleBrace"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "ground_throw",
       "what": "Hold the right stick toward your rival until it's fully charged and let go while they're on the ground: they're thrown along the ground and dig a trench as they slide. A building close ahead takes them instead. If they're in the air they fly across, as before.",
       "owner": "Encounter (docs/director/pending/ground-throw; Game Design's rulings-2026-12-22.md sections 4, 7, 8 and 9; Combat's the-throw.md)",
