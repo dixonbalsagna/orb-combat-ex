@@ -1,6 +1,6 @@
-Orb Combat EX: Pile-On for two, one of you on each PC
+Orb Combat EX: for two, one of you on each PC
 
-What this is: Pile-On, the two of you together against waves of weaker fighters, one of you on each PC. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
+What this is: Orb Combat EX for two, one of you on each PC: a Pile-On (the two of you together against waves of weaker fighters) or, where the host's screen offers it, a match against each other. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
 
 WHO PLAYS: Only Orb and Orb 2 play and watch, one on each PC, with nobody else in either room. This build has a flashing-effects warning; each of you reads it first. Don't copy, record, share or post this folder, the screens, the main PC's address or an online code. Send a code only to the other player, in a private message.
 
@@ -20,7 +20,7 @@ IF SOMETHING GOES WRONG
 - "Couldn't start: the two PCs have different game files": copy the same folder to both PCs again.
 - The old PC doesn't find the game: check that both PCs call the network Private, and that the main PC shows its code.
 - "Out of step": close both games and tell the EP. A report is saved by itself in the folder "saved" beside the game.
-- If one PC closes or drops, the other carries on alone.
+- If one PC closes or drops, the computer takes over that player's fighter and the match goes on.
 
 AFTERWARDS
 8. On each PC where the Windows box appeared, double-click "Remove the firewall permission (afterwards)" and click Yes. That takes away what the box added. You can also do it by hand: Windows Security, Firewall and network protection, Allow an app through firewall, Change settings, then remove this game.

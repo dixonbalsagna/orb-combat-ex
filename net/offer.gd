@@ -10,6 +10,9 @@ const MAX_TEXT: int = 64       # a key's or a text value's length
 const MAX_LIST: int = 16       # a list's or a nested dictionary's entries
 const MAX_DEPTH: int = 3       # lists and dictionaries inside a value (assists: a list of lists of words)
 const AI_SLOTS: Array = ["p1", "p2", "p3", "p4"]
+const ARENA_MIN_COLS: int = 600   # the smallest ring a fight fits in (sim/core/sim.gd _arenaCols)
+const STARTS := "res://sim/world/starts.gd"   # World's pick-a-kind (docs/world/pick-a-kind.md): its KINDS is the one list of kinds of ground
+static var kindsOverride: Array = []   # tests only: stands for World's list
 const WAVES_MAX: int = 12      # the host's wave count, "waves" (Game Design's rulings-2026-12-20 section 4): a whole number 1 to 12
 
 
@@ -39,12 +42,22 @@ static func check(o) -> String:
 			return "the setup's %s" % _name(k)
 	if su.has("planetSize") and not WorldPlanetSize.names().has(str(su.planetSize)):
 		return "the planet size"
+	if su.has("arena") and not _arena(su):   # the ring the match is built on (a picked ground, a campaign's): after the size, which bounds it
+		return "the ground"
+	if su.has("startKind") and not (su.startKind is String and (su.startKind == "surprise" or startKinds().has(su.startKind))):   # a word for the joiner's card: one of the game's, never the other PC's own text
+		return "the kind of ground"
+	if su.has("startPicked") and not (su.startPicked is bool):   # the host picked that ground by hand: Pile-On leaves the seats on it (sim/core/horde.gd)
+		return "the kind of ground"
 	if su.has("waves"):   # the host's wave count: it sizes the run, so nothing but a whole number in range is built
 		var w = su.waves
 		if not ((w is int or (w is float and is_finite(w) and w == floorf(w))) and int(w) >= 1 and int(w) <= WAVES_MAX):
 			return "the waves"
 	if su.has("pace") and SimHorde.paceOf(su) == "":   # the host's attack speed: a set this game has (horde.json pace.sets), or none sent
 		return "the attack speed"
+	if su.has("horde") and not (su.horde is bool):   # which match, a Pile-On or a duel (the host's pick): the sim reads it as a switch
+		return "the mode"
+	if su.has("redraw") and not (su.redraw is bool):   # the host's planet was drawn: Play again draws another
+		return "the planet's draw"
 	if su.has("fights"):
 		var f = su.fights
 		if not ((f is int or f is float) and [1, 2].has(int(f))):
@@ -52,10 +65,54 @@ static func check(o) -> String:
 	return ""
 
 
+## World's list of the kinds of ground a match can be asked for; [] while sim/world/starts.gd isn't there, when no build can pick one.
+static func startKinds() -> Array:
+	if not kindsOverride.is_empty() or not ResourceLoader.exists(STARTS):
+		return kindsOverride
+	var kinds = (load(STARTS) as Script).get_script_constant_map().get("KINDS")
+	return [] if kinds == null else Array(kinds)
+
+
+## A setup's arena (sim/core/sim.gd _arenaCols; sim/world/ringpick.gd arenaOf): the ring's columns on a named planet, and for a picked or a
+## campaign's ring its centre and touch-down, each a point on the unit sphere as three float64 bit patterns. Entries it doesn't name pass.
+static func _arena(su: Dictionary) -> bool:
+	var a = su.arena
+	if not (su.has("planet") and a is Dictionary):
+		return false
+	var n = a.get("cols")
+	if not (_whole(n) and int(n) >= ARENA_MIN_COLS and int(n) <= WorldPlanetSize.colsOf(su) and int(n) % 8 == 0):
+		return false
+	var side = a.get("side", 1)
+	if not (_whole(side) and absi(int(side)) == 1):
+		return false
+	if a.has("c") != a.has("t"):
+		return false
+	for k in ["c", "t"]:
+		if a.has(k) and not _point(a[k]):
+			return false
+	return true
+
+
+static func _point(v) -> bool:
+	if not (v is Array and v.size() == 3):
+		return false
+	var square: float = 0.0
+	for x in v:
+		if not (x is String and x.length() == 16 and x.is_valid_hex_number() and x[0] != "-" and x[0] != "+"):
+			return false
+		var f: float = SimMathx.f64(x)
+		square += f * f
+	return absf(square - 1.0) < 0.01   # false too for an infinity or a not-a-number
+
+
+static func _whole(v) -> bool:
+	return v is int or (v is float and is_finite(v) and v == floorf(v))
+
+
 ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
 ## rule for the LAN log, game numbers only).
 static func _name(k) -> String:
-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
+	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
 		return String(k)
 	return "keys"
 

@@ -5,10 +5,13 @@ extends SceneTree
 ## Rows: a bolt that lands on a fodder fells it and a charged shot counts 2.5 (page section 1); energy for a knock-out, its key flipped on
 ## (question 6); the body's read said once each way down (horde_worn half and quarter, horde_last); a transformation plays live in a horde
 ## match (no frozen tick: page section 6); a horde match with the intro asked for starts flat (no entrance for an away seat); a place's power
-## is 0 at every tick's end; the switch off makes no horde state; with World's roof send on, the seats start by its town in match setup.
+## is 0 at every tick's end; the switch off makes no horde state; with World's roof send on, the seats start by its town in match setup; a ground
+## picked by hand ("startPicked") beats that town: both seats and the first wave stay on it, a fall's send finds no roof there, and it replays.
 ## --negative-control: the blast row run with blow.shot's worths at 0 must fail (a blast that counts nothing fells nothing).
 
 const PLAYS: Dictionary = {"horde": true, "planet": 7, "touch": 2, "planetGen": 3, "v2": [true, true], "assists": [[], []]}
+## World's rift start on planet 7 (WorldStarts' job, 2026-12-22), some 18,000 units from the planet's town: a picked ground for the row.
+const RIFT: Dictionary = {"cols": 4800, "c": ["bfeee2e0b88db438", "3fd0b30c782b98fb", "bf922c52ff9c1ed5"], "t": ["bfd0bc09f85cd78b", "bfeeda541a800000", "3fa722a8c71a7f95"]}
 
 var fails: int = 0
 var checks: int = 0
@@ -224,6 +227,83 @@ func _roofStartRow() -> void:
 	ok(C.fighters[0].x == a.x and C.fighters[0].y == a.y, "the roof send off: seat 0 begins where it did")
 
 
+## Two seats in the fight (nobody's computer: a seat with one is away), on the rift arena, with these keys more.
+func _two(more: Dictionary = {}) -> SimState:
+	var S := SimCore.createSim()
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"planetSize": "medium", "arena": RIFT.duplicate(true)})
+	su.merge(more, true)
+	SimCore.newMatch(S, 31, {"p1": false, "p2": false}, su)
+	return S
+
+
+func _at(S: SimState) -> Array:
+	return [S.fighters[0].x, S.fighters[0].y, S.fighters[1].x, S.fighters[1].y]
+
+
+## The furthest any pack body in the fight is from the nearer seat, along the ring, and how many are in.
+func _packReach(S: SimState) -> Array:
+	var far: float = 0.0
+	var n: int = 0
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		n += 1
+		far = maxf(far, minf(absf(SimWrap.sdx(S.fighters[0].x, f.x)), absf(SimWrap.sdx(S.fighters[1].x, f.x))))
+	return [n, far]
+
+
+## A ground picked by hand beats the town (Game Design, docs/design/where-a-fight-starts.md). Over the network "Surprise me" names its dealt kind in
+## "startKind" too, so only "startPicked" true is a pick.
+func _pickedRow() -> void:
+	var was: bool = WorldBrunt.roofOn()
+	WorldBrunt.setRoof(false)
+	var A := _two()
+	var ground: Array = _at(A)   # where the arena puts the two
+	WorldBrunt.setRoof(true)
+	var T := _two()
+	var town: Array = _at(T)
+	var gap: float = absf(SimWrap.sdx(ground[0], town[0]))
+	ok(not T.fighters[0].out and not T.fighters[1].out and gap > 6000.0, "no pick, roof on: both seats move to the town, %.0f units off the arena's start, as before" % gap)
+	ok(_at(_two({"startKind": "rift"})) == town and not SimHorde.picked({"startPicked": false}) and not SimHorde.picked({"startPicked": "yes"}) and not SimHorde.picked({"startPicked": 1}),
+		"a startKind alone (a Surprise me over the network) is no pick, the town as before, and nor is a startPicked that is false or isn't true or false")
+	var P := _two({"startKind": "rift", "startPicked": true})
+	ok(_at(P) == ground and SimHash.stateHash(P).gameplay == SimHash.stateHash(A).gameplay, "picked rift, roof on: both seats start on the picked ground (x %.0f and %.0f), the state the roof-off match's" % [P.fighters[0].x, P.fighters[1].x])
+	var t: int = 0
+	while t < 1200 and _packReach(P)[0] == 0:
+		_step(P)
+		t += 1
+	var first: Array = _packReach(P)
+	var spawn: float = float(DirHorde._c().respawn.spawnBh) * DirBands.BH
+	var past: float = 0.0
+	for i in range(180):
+		_step(P)
+		past = maxf(past, _packReach(P)[1])
+	ok(int(P.horde.wave) == 1 and first[0] > 0 and first[1] <= spawn + 100.0 and past <= spawn + 100.0 and absf(SimWrap.sdx(ground[0], P.fighters[0].x)) < 100.0,
+		"the first wave comes to the picked ground: %d in at tick %d, no body further than %.0f from a seat in the next 3 seconds (the spawn distance is %.0f), the seats still there" % [first[0], t, maxf(first[1], past), spawn])
+	var M = _inFight(P)
+	var A0 = P.fighters[0]
+	var best = null
+	if M != null:   # the roof search looks from the body sent: over the seat, as high as a town start looks down from
+		M.x = A0.x
+		M.y = WorldTerrain.groundY(P, A0.x) + float(WorldBrunt.roofCfg().startUpBh) * DirBands.BH
+		best = DirHorde._send(P, A0, M)
+	ok(M != null and DirLaunch.roofWhy == "no house in reach" and String(best.name) != "ROOF SMASH", "no house in reach of a body sent over that ground: the send is no roof send (%s, sent %s)" % [DirLaunch.roofWhy, str(best.name) if best != null else "nothing"])
+	var R := SimCore.createSim()
+	var su: Dictionary = PLAYS.duplicate(true)
+	su.merge({"planetSize": "medium", "arena": RIFT.duplicate(true), "startPicked": true})
+	var rec := SimReplay.recorder(R, 31, {"p1": false, "p2": false}, su)
+	for i in range(240):
+		rec.step()
+		R.out.fx.clear()
+		R.out.feed.clear()
+	var rp: Dictionary = rec.finish()
+	var back: Dictionary = SimReplay.play(JSON.parse_string(JSON.stringify(rp)))
+	ok(rp.setup.get("startPicked") == true and bool(back.ok), "the replay of a picked match carries the pick and plays back the same (%s)" % str(back.get("reason", "")))
+	WorldBrunt.setRoof(was)
+
+
 ## The switch off: no horde state, the classic two.
 func _offRow() -> void:
 	var S := SimCore.createSim()
@@ -265,5 +345,6 @@ func _init() -> void:
 		_powerRow()
 		_timeRow()
 		_roofStartRow()
+		_pickedRow()
 	print("HORDE BUILD: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

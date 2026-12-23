@@ -284,6 +284,13 @@ const START_GUARD := 1.0               # seconds the setup page must have been u
 var _menu_cfg: Dictionary = {}
 var _menu_mid := false                # the menu was opened mid-match (from the pause menu): Back returns to the match
 var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
+## Pick your ground (docs/ui/pick-your-ground.md): on only with World's switch, and only when the host says which planet the menu's choices make.
+var planet_fn: Callable = Callable()   # (the menu's choices) -> the planet they make, as setup keys {planet, planetGen, touch, planetSize}: the host's planet_part
+var starts := UiStarts.new()
+var _starts_pick := ""               # what was picked while the game is open (a kind is not remembered across games; Surprise me and Anywhere are)
+var _starts_open := false             # the sheet "Where the fight starts" is up, over the start menu
+var _starts_focus := 1                # 0 the size row, then the tiles from 1
+var _starts_then := Callable()        # Start was pressed before the planet had been read: what to do when it has
 var _over_landed_t := 0.0              # seconds the body of an own ending has been down
 var _over_t := 0.0                    # seconds since the match ended (the match-over card opens after the KO has been read)
 var _over_shown := false
@@ -682,6 +689,7 @@ func mark_match_played() -> void:
 ## The menus' clock moves with the game's when the game runs, and by real time when it does not (the pause menu, the start menu: the host advances the HUD by 0), so a menu always slides in.
 func _process(delta: float) -> void:
 	_loading_step(delta)
+	_starts_tick()
 	if _dt <= 0.0:
 		_ut += delta
 
@@ -1253,7 +1261,7 @@ func _update_layers() -> void:
 	_turn_step()
 	_l_turn.update_sig(UiTurn.sig(turn_plan()) if _turn_open else null)
 	if _menu_kind and _notice_open:
-		_l_notice.update_sig((UiLan.sig(menu_plan()) if _menu_page == "lan" else UiMenu.sig(menu_plan())) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
+		_l_notice.update_sig((UiLan.sig(menu_plan()) if _menu_page == "lan" else (UiStartsSheet.sig(starts_plan()) if _starts_open else UiMenu.sig(menu_plan()))) if (not _set_open and not is_loading()) else null)   # not while a planet is being made: the loading screen shows alone (its input is the loading screen's)
 	else:
 		_l_notice.update_sig(UiNotice.sig(notice_plan()) if (_notice_open and (_notice_gate and not _set_open or not _notice_gate)) else null)
 	_aura_preview_step()
@@ -2069,6 +2077,272 @@ func hide_photo_notice(open_settings: bool = false) -> void:
 		show_howto(bool(pending[0]), int(pending[1]))
 
 
+# --- Pick your ground (docs/ui/pick-your-ground.md; World's call, docs/world/pick-a-kind.md) ------------------------------------------------
+
+## The planet the menu's choices make, or {} where there is no ground to pick: the switch off, no planet, or a joining PC (the host picks).
+func _starts_planet(cfg: Dictionary) -> Dictionary:
+	if not UiStarts.on() or not planet_fn.is_valid() or str(cfg.get("mode", "")) == "lan_join":
+		return {}
+	var p = planet_fn.call(cfg.duplicate())
+	if not (p is Dictionary and (p as Dictionary).has("planet")):
+		return {}
+	var out: Dictionary = (p as Dictionary).duplicate()
+	out.erase("arena")   # the host's own ready start: the ground is asked about, not a spot on it
+	return out
+
+
+## Keep the choice on the menu's cfg (its row and card read it) and the job on the right planet.
+func _starts_sync() -> void:
+	var p: Dictionary = _starts_planet(_menu_cfg)
+	if p.is_empty():
+		_menu_cfg.erase("ground")
+		return
+	starts.want(p)
+	_menu_cfg["ground"] = starts.choice
+
+
+## One frame's share of the look at the planet, and the Start that was waiting for it. The look has single steps of up to a third of a second, so it runs only where
+## no fight is running: with the sheet open, and, once a first match has been played, on the start menu and the match-over card (ready for the next match).
+func _starts_tick() -> void:
+	var on_menu: bool = is_start_menu_open() and _menu_cfg.has("ground")
+	if not (_starts_open or (first_match_played() and (on_menu or not _over.is_empty()))):
+		return
+	if starts.step() and on_menu:
+		_menu_cfg["ground"] = starts.choice
+		_l_notice.invalidate()
+		_menu_tell()
+	if starts.done and _starts_then.is_valid():
+		var then: Callable = _starts_then
+		_starts_close()
+		then.call()
+
+
+## True when the Start has to wait (a kind picked by hand, the planet not yet read; never on Surprise me): the sheet says so, and the Start goes on by itself when the planet has been read (Back gives it up).
+func _starts_must_wait(then: Callable) -> bool:
+	if not _menu_cfg.has("ground"):
+		return false
+	_starts_sync()
+	if not _menu_cfg.has("ground") or starts.done or starts.choice == UiStarts.SURPRISE:
+		return false
+	_starts_show()
+	_starts_then = then
+	return true
+
+
+## What World's start is asked about a match of these choices.
+func _starts_opts(cfg: Dictionary) -> Dictionary:
+	var mode: String = str(cfg.get("mode", ""))
+	var net: bool = mode == "lan"
+	return {"first": not first_match_played(), "two": net or int(cfg.get("players", 1)) == 2, "mode": "pile-on" if (mode == "horde" or (net and UiMenu.net_pile(cfg))) else "duel"}
+
+
+static func _starts_merge(cfg: Dictionary, planet: Dictionary, got: Dictionary) -> void:
+	for k in ["planet", "planetGen", "touch"]:
+		if planet.has(k):
+			cfg[k] = planet[k]
+	cfg["arena"] = got.get("arena", {})
+
+
+## The match's ground on the choices Start sends: the planet, and World's arena for the choice. Nothing where there is no ground to pick.
+func _starts_into(cfg: Dictionary) -> void:
+	if not cfg.has("ground"):
+		return
+	var p: Dictionary = _starts_planet(cfg)
+	if p.is_empty():
+		return
+	starts.want(p)
+	var got: Dictionary = starts.start(_starts_opts(cfg), p)
+	if got.is_empty():
+		return
+	_starts_merge(cfg, p, got)
+	cfg["start_kind"] = str(got.get("kind", ""))
+	if str(cfg["ground"]) == UiStarts.SURPRISE and _pile_town(cfg):
+		cfg["start_kind"] = UiStarts.SURPRISE   # the players go to a town: the word the joining PC gets names no ground
+
+
+## Whether a match of these choices is a Pile-On that starts by a town where no ground is picked (sim/core/horde.gd, SimHorde.start; World's switch):
+## Surprise me there gives no ground to name.
+func _pile_town(cfg: Dictionary) -> bool:
+	return str(_starts_opts(cfg)["mode"]) == "pile-on" and WorldBrunt.roofOn()
+
+
+## Tell the host the choices: with the planet read, with the arena Start would send too, so the planet it makes ahead is the one the match plays.
+func _menu_tell() -> void:
+	var cfg: Dictionary = _menu_cfg.duplicate()
+	if cfg.has("ground"):
+		var p: Dictionary = _starts_planet(cfg)
+		var got: Dictionary = starts.next(p, _starts_opts(cfg)) if not p.is_empty() else {}
+		if not got.is_empty():
+			_starts_merge(cfg, p, got)
+	menu_changed.emit(cfg)
+
+
+## New match from the pause card, when the last Start picked its ground: the same choices, the planet's next start.
+func _starts_again() -> bool:
+	if not _menu_last_cfg.has("start_kind"):
+		return false
+	var cfg: Dictionary = _menu_last_cfg.duplicate()
+	for k in ["planet", "planetGen", "touch", "arena", "start_kind"]:
+		cfg.erase(k)
+	cfg["ground"] = _starts_pick if _starts_pick != "" else UiStarts.SURPRISE
+	starts.pick(str(cfg["ground"]))
+	var p: Dictionary = _starts_planet(cfg)
+	if p.is_empty():
+		return false
+	starts.want(p)
+	if not starts.done and starts.choice != UiStarts.SURPRISE:
+		return false   # another planet: New match goes as before
+	_starts_into(cfg)
+	if not cfg.has("arena"):
+		return false
+	_menu_last_cfg = cfg.duplicate()
+	_keep_players(cfg)
+	menu_started.emit(cfg)
+	mark_match_played()
+	return true
+
+
+func is_starts_open() -> bool:
+	return _starts_open
+
+
+func _starts_show() -> void:
+	_starts_open = true
+	_starts_then = Callable()
+	_starts_focus = starts.tiles().find(starts.choice) + 1 if starts.state(starts.choice) == "found" else 1
+	_l_notice.invalidate()
+
+
+func _starts_close() -> void:
+	_starts_open = false
+	_starts_then = Callable()
+	_l_notice.invalidate()
+
+
+func _starts_lit() -> String:
+	var tiles: Array = starts.tiles()
+	return str(tiles[_starts_focus - 1]) if _starts_open and _starts_focus >= 1 and _starts_focus <= tiles.size() else ""
+
+
+## The places the cursor can stand on, 1 being Surprise me: an empty frame is passed over.
+func _starts_can() -> Array:
+	var tiles: Array = starts.tiles()
+	var out: Array = []
+	for i in range(tiles.size()):
+		if starts.state(str(tiles[i])) == "found":
+			out.append(i + 1)
+	return out
+
+
+func starts_plan() -> Dictionary:
+	var tiles: Array = starts.tiles()
+	var sized: bool = UiModes.size_row()
+	var focus: int = clampi(_starts_focus, 0 if sized else 1, tiles.size())
+	if focus > 0 and not _starts_can().has(focus):
+		focus = 1
+	var states: Dictionary = {}
+	for t in tiles:
+		states[t] = starts.state(str(t))
+	var note: String = ""
+	if not starts.done:
+		note = UiData.t("prompt.start_looking")
+	elif starts.gone != "":
+		note = UiData.t("prompt.start_gone").replace("{a}", UiStarts.label(starts.gone).to_lower())
+	var about: String = UiStarts.about(str(tiles[focus - 1])) if focus >= 1 else ""
+	if focus >= 1 and str(tiles[focus - 1]) == UiStarts.SURPRISE and _pile_town(_menu_cfg):
+		about = UiData.t("prompt.start_about_surprise_town")
+	return UiStartsSheet.plan(layout.vp, layout.s, dp, {"tiles": tiles, "states": states, "choice": starts.choice, "kinds": starts.kinds if starts.done else [], "focus": focus, "line": about, "note": note,
+		"size": UiModes.size_label(str(_menu_cfg.get("planet_size", ""))) if sized else "", "device": _set_device, "style": str(opts["glyph_style"]), "safe": layout.safe})
+
+
+## The nearest place a row or more up (d -1) or down (d 1) that the cursor can stand on, -1 with none that way.
+func _starts_near(can: Array, from: int, d: int) -> int:
+	var cols: int = UiStartsSheet.COLS
+	var col: int = (from - 1) % cols
+	var row: int = (from - 1) / cols + d
+	while row >= 0 and row <= (starts.tiles().size() - 1) / cols:
+		var best := -1
+		for t in can:
+			if (int(t) - 1) / cols == row and (best < 0 or absi((int(t) - 1) % cols - col) < absi((best - 1) % cols - col)):
+				best = int(t)
+		if best >= 0:
+			return best
+		row += d
+	return -1
+
+
+func _starts_size(d: int) -> void:
+	_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), d)
+	_menu_invalidate()   # another planet: it is looked at again
+
+
+func _starts_take(c: String) -> void:
+	starts.pick(c)
+	_starts_pick = c
+	_starts_close()
+	_menu_invalidate()
+
+
+## The sheet's d-pad, keys and Enter: three tiles across under the size row; Up and Down wrap; Back leaves the choice as it was.
+func _starts_action(act: String) -> void:
+	if _starts_then.is_valid() and act != "back":
+		return   # Start is on its way: a second press does not turn into a pick that drops it
+	var lo: int = 0 if UiModes.size_row() else 1
+	var can: Array = _starts_can()
+	var f: int = clampi(_starts_focus, lo, starts.tiles().size())
+	if f > 0 and not can.has(f):
+		f = 1
+	match act:
+		"left", "right":
+			var d: int = -1 if act == "left" else 1
+			if f == 0:
+				_starts_size(d)
+				return
+			f = int(can[posmod(can.find(f) + d, can.size())])
+		"up":
+			if f == 0:
+				f = int(can.back())
+			else:
+				var above: int = _starts_near(can, f, -1)
+				f = above if above >= 0 else (0 if lo == 0 else int(can.back()))
+		"down":
+			if f == 0:
+				var at: int = starts.tiles().find(starts.choice) + 1
+				f = at if can.has(at) else 1
+			else:
+				var below: int = _starts_near(can, f, 1)
+				f = below if below >= 0 else (0 if lo == 0 else 1)
+		"accept":
+			if f == 0:
+				_starts_size(1)
+			else:
+				_starts_take(str(starts.tiles()[f - 1]))
+			return
+		"back":
+			_starts_close()
+			return
+	_starts_focus = f
+	_l_notice.invalidate()
+
+
+func _starts_press(h: Dictionary) -> void:
+	if h.is_empty() or (_starts_then.is_valid() and str(h["id"]) != "back"):
+		return
+	AudioVoices.ui("back" if str(h["id"]) == "back" else "confirm")
+	match str(h["id"]):
+		"size":
+			_starts_focus = 0
+			_starts_size(int(h["value"]))
+		"tile":
+			_starts_take(str(h["part"]))
+		"back":
+			_starts_close()
+		"pick":
+			var lit: String = _starts_lit()
+			if lit != "":
+				_starts_take(lit)
+
+
 # --- The start menu (docs/ui/start-menu.md) ---------------------------------------------------------------------------------------------
 
 var _pads_test: int = -1   # a check's own count of connected pads (-1: ask the engine)
@@ -2085,6 +2359,7 @@ func _menu_load() -> void:
 	var pads: int = _pads_connected()
 	_menu_cfg = {
 		"players": clampi(int(s.get("players", 1)), 1, 2),
+		"net_mode": "duel" if str(UiPrefs.get_value("host_match", "")) == "duel" else "pile_on",   # the host's last "Match"
 		"p1": str(s.get("p1", "pad" if pads > 0 else "kb")),
 		"p2": str(s.get("p2", "pad" if pads > 1 else "kb")),
 		"intros": bool(s.get("intros", true)),
@@ -2109,6 +2384,9 @@ func _menu_load() -> void:
 		_menu_fix_pair()
 	_menu_cfg["waves"] = UiData.waves_of(s.get("waves", UiData.WAVES_DEFAULT))   # the host's count, or this player's own run's
 	_menu_cfg["pace"] = UiData.pace_of(s.get("pace", ""))   # the pack's attack speed, remembered the same way
+	var kept: String = str(s.get("ground", ""))
+	starts.pick(_starts_pick if _starts_pick != "" else UiStarts.SURPRISE)   # a kind is this sitting's alone: another planet may not have it
+	_starts_sync()
 
 
 ## The Enemy attacks row goes round its choices.
@@ -2144,6 +2422,8 @@ func show_start_menu(mid_match: bool = false) -> void:
 		lan.card = ""
 	_menu_kind = true
 	_menu_mid = mid_match
+	_starts_open = false
+	_starts_then = Callable()
 	_menu_focus = 0
 	_menu_page = UiMenu.PAGE_MODES if _menu_modes_on() else ""
 	# With a controller plugged in the menu opens with its button hints, else the keys'; the first visit to the list of modes (only) says a controller feels best, unless one is plugged in.
@@ -2158,7 +2438,7 @@ func show_start_menu(mid_match: bool = false) -> void:
 	_menu_prev = -1
 	_menu_bar_t0 = -99.0
 	show_photo_notice(true)
-	menu_changed.emit(_menu_cfg.duplicate())
+	_menu_tell()
 
 
 func is_start_menu_open() -> bool:
@@ -2258,6 +2538,9 @@ func request_quit() -> void:
 	if not UiData.feature("menu_modes"):
 		quit_requested.emit()
 		return
+	if _notice_open and _menu_kind and _starts_open:
+		_starts_close()
+		return
 	if _notice_open and _menu_kind and _menu_page == "lan":
 		_lan_back()
 		return
@@ -2302,6 +2585,8 @@ func _menu_go(page: String, focus: int) -> void:
 	if page != UiMenu.PAGE_MODES:
 		_menu_tip = false   # the line is for the first visit: once the player goes on, it does not come back
 	_menu_page = page
+	_starts_open = false
+	_starts_then = Callable()
 	_menu_page_t0 = _ut
 	_menu_focus = focus
 	_menu_from = 0
@@ -2381,6 +2666,8 @@ func _menu_activate(row: String) -> void:
 			_menu_start()
 		"players":
 			_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1
+		"net_mode":
+			_menu_cfg["net_mode"] = "duel" if str(_menu_cfg.get("net_mode", "pile_on")) == "pile_on" else "pile_on"
 		"p1", "p2":
 			_menu_cfg[row] = "pad" if str(_menu_cfg.get(row, "kb")) == "kb" else "kb"
 		"ai":
@@ -2388,6 +2675,9 @@ func _menu_activate(row: String) -> void:
 		"f1", "f2":
 			_menu_fighter_step(row, 1)
 		"psize":
+			if _menu_cfg.has("ground"):
+				_starts_show()
+				return
 			_menu_cfg["planet_size"] = UiModes.size_step(str(_menu_cfg.get("planet_size", "")), 1)
 		"waves":
 			_menu_waves_step(1)
@@ -2433,6 +2723,8 @@ func _menu_page_action(act: String, row: String, rows: Array) -> void:
 				_menu_cfg["players"] = 1 if d < 0 else 2
 			elif row == "p1" or row == "p2":
 				_menu_cfg[row] = "kb" if d < 0 else "pad"
+			elif row == "net_mode":
+				_menu_cfg[row] = "pile_on" if d < 0 else "duel"
 			elif row == "ai":
 				_menu_cfg["ai_level"] = UiMenu.level_step(str(_menu_cfg.get("ai_level", UiMenu.DEFAULT_LEVEL)), d, false)
 			elif row == "f1" or row == "f2":
@@ -2464,9 +2756,10 @@ func _menu_page_action(act: String, row: String, rows: Array) -> void:
 
 
 func _menu_invalidate() -> void:
+	_starts_sync()
 	_menu_focus = clampi(_menu_focus, 0, _menu_rows().size() - 1)
 	_l_notice.invalidate()
-	menu_changed.emit(_menu_cfg.duplicate())
+	_menu_tell()
 
 
 ## One of "up", "down", "left", "right", "accept", "back".
@@ -2474,6 +2767,9 @@ func menu_action(act: String) -> void:
 	if not (_notice_open and _menu_kind):
 		return
 	AudioVoices.ui("confirm" if act == "accept" else ("back" if act == "back" else "move"))   # the menus' sounds (Audio's call lines, docs/audio/friends-sound.md); silent until there is audio
+	if _starts_open:
+		_starts_action(act)
+		return
 	var rows: Array = _menu_rows()
 	_menu_focus = clampi(_menu_focus, 0, rows.size() - 1)
 	var row: String = str(rows[_menu_focus])
@@ -2491,6 +2787,8 @@ func menu_action(act: String) -> void:
 				_menu_cfg["players"] = 1 if d < 0 else 2
 			elif row == "p1" or row == "p2":
 				_menu_cfg[row] = "kb" if d < 0 else "pad"
+			elif row == "net_mode":
+				_menu_cfg[row] = "pile_on" if d < 0 else "duel"
 			elif row == "ai":
 				_menu_cfg["ai_level"] = UiMenu.level_step(str(_menu_cfg.get("ai_level", UiMenu.DEFAULT_LEVEL)), d, false)
 			elif UiMenu.CHECKS.has(row):
@@ -2500,6 +2798,8 @@ func menu_action(act: String) -> void:
 				_menu_cfg["players"] = 2 if int(_menu_cfg.get("players", 1)) == 1 else 1
 			elif row == "p1" or row == "p2":
 				_menu_cfg[row] = "pad" if str(_menu_cfg.get(row, "kb")) == "kb" else "kb"
+			elif row == "net_mode":
+				_menu_cfg[row] = "duel" if str(_menu_cfg.get(row, "pile_on")) == "pile_on" else "pile_on"
 			elif row == "ai":
 				_menu_cfg["ai_level"] = UiMenu.level_step(str(_menu_cfg.get("ai_level", UiMenu.DEFAULT_LEVEL)), 1, true)
 			elif UiMenu.CHECKS.has(row):
@@ -2631,8 +2931,11 @@ func _menu_start() -> void:
 	if UiData.feature("versus_flow") and _menu_via_pad and int(_menu_cfg.get("players", 1)) == 1 and str(_menu_cfg.get("p1", "kb")) == "kb" and _pads_connected() > 0:
 		_menu_cfg["p1"] = "pad"   # Start was pressed on a pad with Player 1 still on the keyboard (a saved choice): the person is on the pad, and slot 1 must not be left to nobody
 	_menu_fix_pair()
+	if _starts_must_wait(_menu_start):
+		return
 	var cfg: Dictionary = _menu_apply_boxes()
 	UiPrefs.set_value("menu", cfg)
+	_starts_into(cfg)
 	_menu_last_cfg = cfg.duplicate()
 	_over_shown = false
 	_over_t = 0.0
@@ -2698,10 +3001,13 @@ func _menu_input(event: InputEvent) -> void:
 					menu_action("back")
 	elif event is InputEventMouseButton:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			var h: Dictionary = UiMenu.hit(menu_plan(), event.position)
-			if not h.is_empty():
-				_menu_press(h)
-		elif event.pressed and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+			if _starts_open:
+				_starts_press(UiStartsSheet.hit(starts_plan(), event.position))
+			else:
+				var h: Dictionary = UiMenu.hit(menu_plan(), event.position)
+				if not h.is_empty():
+					_menu_press(h)
+		elif event.pressed and not _starts_open and (event.button_index == MOUSE_BUTTON_WHEEL_UP or event.button_index == MOUSE_BUTTON_WHEEL_DOWN):
 			_menu_wheel(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	get_viewport().set_input_as_handled()
 
@@ -2754,6 +3060,9 @@ func _lan_show(was_card: String) -> void:
 				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
 			_menu_cfg["join_waves"] = UiData.waves_of(lan.match_info["waves"]) if lan.match_info.has("waves") else 0
 			_menu_cfg["join_pace"] = str(lan.match_info.get("pace", ""))
+			var join_from: String = str(lan.match_info.get("start", ""))
+			_menu_cfg["join_start"] = "" if join_from == UiStarts.SURPRISE else join_from   # "surprise": they start by a town, so no ground is named
+			_menu_cfg["join_mode"] = str(lan.match_info.get("mode", "pile_on"))   # the host's "Match"; a host that sends none plays Pile-On
 			_menu_go(UiMenu.PAGE_SETUP, maxi(UiMenu.rows_page(UiMenu.PAGE_SETUP, _menu_cfg, false, false).find("start"), 0))   # the focus starts on I understand, start
 		return
 	if _menu_page != "lan" or was_card != lan.card:
@@ -2944,14 +3253,19 @@ func _lan_start() -> void:
 	if lan_link == null:
 		return
 	var joining: bool = str(_menu_cfg.get("mode", "")) == "lan_join"
+	if not joining and _starts_must_wait(_lan_start):
+		return
 	var cfg: Dictionary = _menu_apply_boxes()
 	cfg["intros"] = false   # a network match plays none (Netcode's setup)
+	_starts_into(cfg)
 	if joining:
 		lan.building = false
 		_lan_card("getting")
 		lan_link.accept_warning()
 	else:
 		lan.code = ""
+		# The host's "Match" is remembered under a key of its own: "menu" is written only at Start, and Tools' first-run script reads it as a match having started.
+		UiPrefs.set_value("host_match", str(cfg.get("net_mode", "pile_on")))
 		if lan.online:
 			cfg["online"] = true
 			lan.paste_line = ""
@@ -3284,6 +3598,9 @@ func _paint_notice(ci: CanvasItem) -> void:
 			if _menu_page == "lan":
 				UiLan.draw(ci, menu_plan())
 			else:
+				if _starts_open:
+					UiStartsSheet.draw(ci, starts_plan())
+					return
 				UiMenu.draw(ci, menu_plan())   # while a planet is being made the start menu waits: it would answer no press (they all go to the loading screen) and hide the loading screen's words
 		return
 	if _notice_open and (_notice_gate and not _set_open or not _notice_gate):
@@ -3667,6 +3984,8 @@ func pause_menu_choose(id: String) -> void:
 				mark_match_played()
 		"new_yes":
 			_pm_close("new")
+			if _starts_again():
+				return
 			new_match_requested.emit()
 		"new_no":
 			_pm_confirm = false

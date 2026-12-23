@@ -67,7 +67,7 @@ func host(cfg: Dictionary) -> void:
 		lan.host(me, _discLink)
 	var m: Dictionary = game.lan_match(cfg)
 	lan.seed = int(m.seed)
-	_startReq = [int(m.seed), NetLan.AI.duplicate(), (m.setup as Dictionary).duplicate(true)]
+	_startReq = [int(m.seed), NetLan.AI.duplicate(), NetLan.marked(NetLan.picked((m.setup as Dictionary).duplicate(true), cfg), cfg)]
 
 
 ## UI's Join: look for games (join_looking, with the list); online ({"online": true}), the paste box, and nothing sent until a paste.

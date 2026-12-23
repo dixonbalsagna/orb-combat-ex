@@ -355,13 +355,22 @@ static func clearBody(h) -> void:
 	h.ln = -1
 
 
+## Was the ground picked by hand? Only a true "startPicked" says so (the setup comes from the other PC over a network: any other value is no).
+static func picked(setup_: Dictionary) -> bool:
+	var p = setup_.get("startPicked", false)
+	return p is bool and p
+
+
 ## The roof send's start (Game Design's rulings 2026-12-11 section 1c; World's WorldBrunt.roofStart; one switch, World's data/biomes/roof.json):
 ## with it on, a horde match starts by the town World picks from the first seat in the fight. The seats in the fight move there in match setup
 ## (SimCore._mEnd, once the structures are bound), each kept at its height over the ground, so the first tick, the camera and an intro start
 ## there: no jump on the first live tick. The first seat lands on the spot itself, so the director's own read of roofStart from it finds the
-## same spot (a move of 0). Off, or no pick, nothing moves. No draw from S.rng; no new state.
-static func start(S: SimState) -> void:
-	if not S.hordeOn or not WorldBrunt.roofOn():
+## same spot (a move of 0). Off, or no town, nothing moves. No draw from S.rng; no new state.
+## A ground the player picked by hand beats the town (Game Design, docs/design/where-a-fight-starts.md): nothing moves then either. The setup says so
+## with "startPicked" true, set by the host, so the other PC and the replay decide the same. "startKind" isn't read: over the network it names the kind
+## a "Surprise me" dealt too.
+static func start(S: SimState, setup_: Dictionary = {}) -> void:
+	if not S.hordeOn or not WorldBrunt.roofOn() or picked(setup_):
 		return
 	var ins: Array = []
 	for s in range(seats):

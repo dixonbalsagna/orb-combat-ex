@@ -228,6 +228,7 @@ func _ready() -> void:
 	ui_hud.loading_back_requested.connect(_on_loading_back)
 	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
+	ui_hud.planet_fn = _planet_played   # which planet the menu's choices make, for "Where the fight starts" (docs/ui/pick-your-ground.md)
 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
 	ui_hud.option_changed.connect(_on_option_changed)
 	# The hub's defaults go into the HUD first (its legend and prompts show the layouts in use) ...
@@ -658,6 +659,22 @@ func planet_part(cfg: Dictionary) -> Dictionary:
 		out["planetSize"] = str(cfg["planet_size"])   # the setup's size row (World's sizes.json; GW1c): medium is today's planet
 	out.merge(_start_part(out))
 	return out
+
+
+## A kind of ground the player picked by hand (not "Surprise me") goes into the match's setup as "startPicked", with its arena: Pile-On then leaves the
+## seats on it and doesn't move them to a town (sim/core/horde.gd). Start's choices and a network host's alike; the flag goes to the other PC and into
+## the replay with the rest of the setup.
+func _mark_pick(cfg: Dictionary) -> void:
+	if str(cfg.get("start_kind", "")) != "" and str(cfg.get("ground", "surprise")) != "surprise" and _planet_next.has("arena"):
+		_planet_next["startPicked"] = true
+
+
+## The planet as a match of these choices plays it (the tile ground sets its own generator), so what World reads is what is played. {} where a pick would not reach the match: the menu offers none.
+func _planet_played(cfg: Dictionary) -> Dictionary:
+	var out: Dictionary = planet_part(cfg)
+	if out.is_empty() or not RenderTileGround.on:
+		return {}   # off the tile ground no pick is offered either
+	return RenderTileGround.setup_of(out)
 
 
 ## The choices changed (or the menu opened): the planet they name is made ahead, from now, while the player decides.
@@ -1634,6 +1651,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else fresh_seed()   # the seed the planet was drawn from, when the menu has drawn one
 	_menu_seed = sd
 	_planet_next = planet_part(cfg)
+	_mark_pick(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
 	_horde = str(cfg.get("mode", "")) == "horde"
 	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
@@ -1675,6 +1693,7 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else fresh_seed()
 	_menu_seed = sd
 	_planet_next = planet_part(cfg)
+	_mark_pick(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if cfg.has("waves"):
@@ -1683,6 +1702,8 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
+	if str(cfg.get("start_kind", "")) != "" and su.has("arena"):
+		su["startKind"] = str(cfg["start_kind"])   # what the host picked, for the joining PC's card: a word only, the match reads setup.arena (net/offer.gd checks both)
 	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
 	if su["horde"]:   # ... with the host's waves and attack speed, whatever mode the menu's last solo match was (_horde is a solo Start's)
 		if _waves > 0:

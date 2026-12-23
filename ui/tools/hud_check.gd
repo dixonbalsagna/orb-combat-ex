@@ -183,12 +183,16 @@ func _run() -> void:
 	await _lan_card_rules()
 	await _aura_rules()
 	await _waves_rules()
+	await _net_match_rules()
 	await _pace_rules()
+	await _starts_rules()
+	_surprise_kept_rules()
 	await _online_rules()
 	await _making_rules()
 	await _start_pages_rules()
 	_setup_hint_rules()
 	await _partner_inset_rules()
+	await _pile_town_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -2266,6 +2270,130 @@ func _lan_page_says(hud: UiHud, line: String) -> bool:
 	return not switch_there and not hud._menu_rows().has("reduce_flashing") and " ".join(p["sub_lines"] as PackedStringArray) == line and bool(hud.opts["reduce_flashing"])
 
 
+## The Host page's "Match": Pile-On or Versus, for both kinds of network play (they share the page).
+func _net_match_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes"), "ready": UiModes.lan_ready}
+	UiPrefs.path = "user://ui_prefs_test_match.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	UiData.set_feature("host_waves", true)
+	UiData.set_feature("host_pace", true)
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true
+	var pile: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan"}, false, false)
+	var duel: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan", "net_mode": "duel"}, false, false)
+	var local: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "horde", "players": 1, "net_mode": "duel"}, false, false)
+	var join: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan_join"}, false, false)
+	_ok(pile.find("net_mode") == 0 and pile.has("waves") and pile.has("pace") and duel.find("net_mode") == 0 and not duel.has("waves") and not duel.has("pace") and local.has("waves") and not local.has("net_mode") and not join.has("net_mode"),
+		"match: the Host page opens with Match; Versus hides Waves and Enemy attacks; no other page has the row (%s | %s)" % [str(pile), str(duel)])
+	UiData.horde_override = false
+	var off: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan"}, false, false)
+	_ok(not off.has("net_mode") and not off.has("waves"), "match: no row where Pile-On is switched off (%s)" % str(off))
+	UiData.horde_override = true
+	var host_hud := func() -> UiHud:
+		var h: UiHud = await _lan_hud(Vector2(1280, 720))
+		h.lan_link = _LanLink.new()
+		h.show_start_menu(false)
+		h._lan_open()
+		_lan_row(h, "host")
+		return h
+	var hud: UiHud = await host_hud.call()
+	var menu_was: String = str(UiPrefs.get_value("menu", null))
+	hud._menu_focus = maxi(hud._menu_rows().find("net_mode"), 0)
+	var at_first: String = str(hud._menu_cfg.get("net_mode", ""))
+	hud.menu_action("right")
+	var at_right: String = str(hud._menu_cfg.get("net_mode", ""))
+	hud.menu_action("left")
+	var at_left: String = str(hud._menu_cfg.get("net_mode", ""))
+	hud.menu_action("accept")
+	var at_accept: String = str(hud._menu_cfg.get("net_mode", ""))
+	_ok([at_first, at_right, at_left, at_accept] == ["pile_on", "duel", "pile_on", "duel"], "match: Pile-On to begin with; Left, Right and accept pick it (%s)" % str([at_first, at_right, at_left, at_accept]))
+	var clicked: Array = []
+	for value in ["pile_on", "duel"]:
+		var p: Dictionary = hud.menu_plan()
+		for it in p["items"]:
+			if str(it["row"]) == "net_mode" and str(it["kind"]) == "radio" and str(it["value"]) == value:
+				hud._menu_press(UiMenu.hit(p, (it["rect"] as Rect2).get_center()))
+		clicked.append(str(hud._menu_cfg.get("net_mode", "")))
+	_ok(clicked == ["pile_on", "duel"], "match: a click on either name picks it (%s)" % str(clicked))
+	var says: Array = (hud.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Match")
+	_ok(says.size() == 1 and str(says[0][1]) == "Versus", "match: the Host page's list of picks names it (%s)" % str(says))
+	_ok(str(hud._starts_opts(hud._menu_cfg).get("mode", "")) == "duel" and str(hud._starts_opts({"mode": "lan"}).get("mode", "")) == "pile-on", "match: World is asked for a duel's ground when the match is Versus")
+	_lan_row(hud, "start")
+	var calls: Array = (hud.lan_link as _LanLink).calls.filter(func(c): return str(c[0]) == "host")
+	_ok(calls.size() == 1 and str((calls[0][1] as Dictionary).get("net_mode", "")) == "duel", "match: the pick goes to the host with the match's choices (%s)" % str(calls))
+	_ok(str(UiPrefs.get_value("menu", null)) == menu_was and str(UiPrefs.get_value("host_match", "")) == "duel", "match: the host's pick is filed on its own, and the menu's choices are left for Start to file (%s)" % str(UiPrefs.get_value("menu", null)))
+	hud.queue_free()
+	await process_frame
+	UiPrefs.forget()
+	var again: UiHud = await host_hud.call()
+	_ok(str(again._menu_cfg.get("net_mode", "")) == "duel", "match: the host's last pick is offered next time (%s)" % str(again._menu_cfg.get("net_mode", "")))
+	again.queue_free()
+	await process_frame
+	var card_says := func(info: Dictionary) -> Array:
+		var j: UiHud = await _lan_hud(Vector2(1280, 720))
+		j.lan_link = _LanLink.new()
+		j.show_start_menu(false)
+		j._lan_open()
+		_lan_row(j, "join")
+		j.net_state({"state": "join_warning", "match": info})
+		var out: Array = (j.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Match")
+		j.queue_free()
+		await process_frame
+		return out
+	var versus: Array = await card_says.call({"mode": "duel", "you": "RIVAL", "friend": "PROTAGONIST"})
+	var unsent: Array = await card_says.call({"you": "RIVAL", "friend": "PROTAGONIST"})
+	_ok(versus.size() == 1 and str(versus[0][1]) == "Versus" and unsent.size() == 1 and str(unsent[0][1]) == "Pile-On", "match: the joining PC's card names the match before it is accepted; nothing sent reads Pile-On (%s %s)" % [str(versus), str(unsent)])
+	# On a small window at large text the card's list is dropped: the match's name must still be on the page, and the warning no smaller for it.
+	var unnamed: PackedStringArray = []
+	var shrunk: PackedStringArray = []
+	var sided := 0
+	for size in [Vector2(1920, 1080), Vector2(1280, 800), Vector2(1280, 720), Vector2(1024, 576), Vector2(960, 540)]:   # where the Rail's setup page is used; the older card shows none of the host's picks
+		for mult in [1.0, 1.25, 1.5]:
+			var at := "%dx%d x%.2f" % [int(size.x), int(size.y), mult]
+			var lh := [0.0, 0.0]
+			for named in [0, 1]:
+				UiData.horde_override = named == 1   # with the horde off the card has no "Match" line: the warning's size without it
+				var j: UiHud = await _lan_hud(size)
+				j.set_option("text_size", mult)
+				j.lan_link = _LanLink.new()
+				j.show_start_menu(false)
+				j._lan_open()
+				_lan_row(j, "join")
+				j.net_state({"state": "join_warning", "match": {"mode": "duel", "you": "RIVAL", "friend": "PROTAGONIST", "planet_size": "small", "waves": 12}})
+				var mp: Dictionary = j.menu_plan()
+				var kv: Array = mp.get("kv", [])
+				lh[named] = float(mp.get("lh", 0.0))
+				if named == 1:
+					var on_card: bool = kv.any(func(e): return str(e[0]) == "Match" and str(e[1]) == "Versus")
+					var line: Rect2 = mp.get("side_r", Rect2())
+					var aside: bool = line.size.y > 0.0 and mp.get("side_kv", []) == ["Match", "Versus"] and line.position.y >= (mp.get("row_boxes", {}) as Dictionary).values().reduce(func(m, r): return maxf(m, r.end.y) if r.end.x <= line.end.x + 1.0 else m, 0.0)
+					if not (on_card or aside):
+						unnamed.append(at)
+					if aside:
+						sided += 1
+					if (aside or kv.size() == 1) and lh[1] < lh[0] - 0.1:
+						shrunk.append("%s %.1f<%.1f" % [at, lh[1], lh[0]])
+				j.queue_free()
+				await process_frame
+	UiText.size_mult = 1.0
+	UiData.horde_override = true
+	_ok(unnamed.is_empty() and sided > 0, "match: the joining PC names the match at every size and text size, on the card or under the switches (%s; %d under)" % [", ".join(unnamed), sided])
+	_ok(shrunk.is_empty(), "match: where the joining card drops its list, the warning is no smaller for the match's line (%s)" % ", ".join(shrunk))
+	UiData.set_feature("host_waves", null)
+	UiData.set_feature("host_pace", null)
+	UiData.horde_override = horde_was
+	UiModes.lan_ready = bool(was["ready"])
+	UiData.set_feature("menu_modes", was["menu_modes"])
+	UiData.set_feature("menus_rail", was["menus_rail"])
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()
+
+
 ## Network play keeps Reduce flashing locked on (Legal RL-362; RL-230, RL-253 (3)): checked in a build without the lock, for a player who turned it off.
 func _lan_flash_rules() -> void:
 	var prefs_before: String = UiPrefs.path
@@ -2904,6 +3032,476 @@ func _aura_rules() -> void:
 
 ## The host's Waves row (GD rulings-2026-12-20 section 4): 1 to 12, 6 to begin with, on a solo Pile-On and a hosted one, shown to the joiner, counted on the result card.
 ## The host's attack-speed row (Combat's pace sets): where it shows, what it steps through, what it sends and that the pages still fit with it.
+## A stand-in for World's job (docs/world/pick-a-kind.md), until sim/world/starts.gd is in: the kinds it is given, three frames to read the planet.
+class FakeStarts:
+	extends RefCounted
+	var have: Array = []
+	var need := 3
+	var steps := 0
+	var calls: Array = []
+	var so_far: Array = []
+	var deal: Array = []
+	var done := false   # true from the start: a planet whose starts are all worked out ahead
+	var first_fit: Array = []   # the kinds with a spot that passes the first fight's rule; empty: all of them
+
+	func step(_units: int) -> bool:
+		steps += 1
+		return steps >= need
+
+	func kindsSoFar() -> PackedStringArray:
+		return PackedStringArray(so_far)
+
+	func kinds() -> PackedStringArray:
+		return PackedStringArray(have)
+
+	func start(kind: String, n: int, opts: Dictionary) -> Dictionary:
+		calls.append([kind, n, opts.duplicate()])
+		var dealt: String = str(deal[n % deal.size()]) if not deal.is_empty() else "folded range"
+		if bool(opts.get("first", false)) and not first_fit.is_empty() and not first_fit.has(dealt if kind == "surprise" else kind):
+			return {}   # as World does: no spot of this kind passes the first fight's rule
+		return {"kind": dealt if kind == "surprise" else kind, "arena": {"cols": 2400, "turn": true, "at": n}}
+
+
+## Surprise me goes on from the last sitting: sheets on one planet, sharing only the filed preferences.
+func _surprise_kept_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_surprise.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiStarts.on_override = 1
+	var hand := ["rift", "old sea bed", "beds"]
+	UiStarts.job_override = func(_setup: Dictionary) -> Object:
+		var j := FakeStarts.new()
+		j.have = hand
+		j.deal = hand
+		j.done = true
+		return j
+	var sitting := func() -> UiStarts:
+		UiPrefs.forget()   # what a new sitting reads is what was saved
+		var st := UiStarts.new()
+		st.want({"planet": 7})
+		return st
+	var given: Array = []
+	for times in [1, 1, 2, 1]:
+		var st: UiStarts = sitting.call()
+		for i in range(times):
+			given.append(str(st.start({"first": false}, {}).get("kind", "")))
+	_ok(given == ["rift", "old sea bed", "beds", "rift", "old sea bed"], "surprise me: each sitting goes on from the last ground given, so its first is a different one (%s)" % str(given))
+	var picked: UiStarts = sitting.call()
+	picked.pick("beds")
+	var was_filed: String = str(UiPrefs.get_value("surprise_ground", {}))
+	var got: String = str(picked.start({"first": false}, {}).get("kind", ""))
+	_ok(got == "beds" and str(UiPrefs.get_value("surprise_ground", {})) == was_filed, "surprise me: a picked kind files nothing (%s)" % was_filed)
+	UiPrefs.set_value("surprise_ground", {"n": 4000000, "kind": "beds"})
+	var long_run: UiStarts = sitting.call()
+	long_run.start({"first": false}, {})
+	var asked: int = int((long_run.job as FakeStarts).calls[-1][1])
+	_ok(asked <= 40 and int((UiPrefs.get_value("surprise_ground", {}) as Dictionary).get("n", -1)) <= 40, "surprise me: the filed count goes round, however long the game is played (asked for match %d)" % asked)
+	UiStarts.job_override = Callable()
+	UiStarts.on_override = -1
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()
+
+
+func _starts_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+	UiPrefs.path = "user://ui_prefs_test_starts.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var jobs: Array = []
+	var planets := {"medium": ["folded range", "old sea bed", "beds"], "big": ["rift", "old sea bed"]}
+	UiStarts.job_override = func(setup: Dictionary) -> Object:
+		var j := FakeStarts.new()
+		j.have = planets.get(str(setup.get("planetSize", "medium")), planets["medium"])
+		j.done = planets.has("ready")
+		jobs.append(j)
+		return j
+	var planet := func(cfg: Dictionary) -> Dictionary: return {"planet": 7, "planetGen": 3, "touch": 3, "planetSize": str(cfg.get("planet_size", "medium"))}
+	var open := func(with_planet: bool) -> UiHud:
+		var h: UiHud = await _lan_hud(Vector2(1280, 720))
+		h.set_process(false)
+		if with_planet:
+			h.planet_fn = planet
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = "duel"
+		h._menu_cfg["players"] = 1
+		h._menu_cfg["planet_size"] = "medium"
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		return h
+	var card := func(h: UiHud, key: String) -> Array: return (h.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == key)
+	var to_row := func(h: UiHud, id: String) -> void: h._menu_focus = (h.menu_plan()["rows"] as Array).find(id)
+
+	# Off: as before, whatever else is in place.
+	for spec in [[0, true], [1, false]]:
+		UiStarts.on_override = int(spec[0])
+		var h: UiHud = await open.call(bool(spec[1]))
+		var sent: Array = []
+		h.menu_started.connect(func(c: Dictionary) -> void: sent.append(c))
+		to_row.call(h, "psize")
+		h.menu_action("accept")
+		var stepped: String = str(h._menu_cfg.get("planet_size", ""))
+		var c: Array = card.call(h, "Planet size")
+		h._menu_start()
+		_ok(not h._menu_cfg.has("ground") and not h.is_starts_open() and stepped != "medium" and c.size() == 1 and sent.size() == 1 and not sent[0].has("arena") and not sent[0].has("planet") and jobs.is_empty(),
+			"pick your ground off (%s): the row is Planet size, A steps it, and Start sends no planet and no arena" % ("the switch" if int(spec[0]) == 0 else "no word from the host on the planet"))
+		h.queue_free()
+		await process_frame
+	UiStarts.on_override = 1
+
+	var hud: UiHud = await open.call(true)
+	var started: Array = []
+	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+	var told: Array = []
+	hud.menu_changed.connect(func(c: Dictionary) -> void: told.append(c))
+	var rp: Dictionary = hud.menu_plan()
+	var parts: Array = (rp["items"] as Array).filter(func(it): return str(it["row"]) == "psize").map(func(it): return "%s %s" % [it["kind"], it.get("part", "")])
+	var row_words: String = UiMenu._label("psize", hud._menu_cfg) + " | " + UiStarts.label(str(hud._menu_cfg["ground"]))
+	_ok(row_words == "Planet | Surprise me" and parts == ["cycle left", "cycle value", "cycle right", "open "] and card.call(hud, "Planet") == [["Planet", "Medium, Surprise me"]] and card.call(hud, "Planet size").is_empty(), "pick your ground: one row, the ground's name under Planet with the arrows round the size alone, and the card says both (%s; %s)" % [row_words, str(parts)])
+	to_row.call(hud, "psize")
+	hud.menu_action("accept")
+	var early: Dictionary = hud.starts_plan()
+	var early_tiles: Array = (early["cards"] as Array).map(func(c): return c["id"])
+	var early_found: Array = (early["cards"] as Array).filter(func(c): return str(c["state"]) == "found").map(func(c): return c["id"])
+	var early_states: Array = (early["cards"] as Array).map(func(c): return str(c["state"]))
+	var early_lines: Array = (early["lines"] as Array).map(func(l): return l[0])
+	_ok(hud.is_starts_open() and early_tiles.size() == 8 and early_found == ["surprise"] and early_states.count("pending") == 7 and (early["items"] as Array).filter(func(it): return str(it["id"]) == "tile").size() == 1 and early_lines.has("Looking at the planet…") and str(hud._menu_cfg["planet_size"]) == "medium", "pick your ground: A opens the sheet at once: Surprise me, and seven empty frames that cannot be picked, while the planet is read (%s; %s)" % [str(early_states), str(early_lines)])
+	var frames := 0
+	while not hud.starts.done and frames < 20:
+		hud._starts_tick()
+		frames += 1
+	var full: Dictionary = hud.starts_plan()
+	var full_tiles: Array = (full["cards"] as Array).filter(func(c): return str(c["state"]) == "found").map(func(c): return c["id"])
+	var gone_tiles: Array = (full["cards"] as Array).filter(func(c): return str(c["state"]) == "absent").map(func(c): return c["id"])
+	var same_places: bool = (full["cards"] as Array).map(func(c): return c["rect"]) == (early["cards"] as Array).map(func(c): return c["rect"])
+	var note: String = " ".join(PackedStringArray((full["lines"] as Array).filter(func(l): return bool(l[1])).map(func(l): return l[0])))
+	_ok(frames == 3 and full_tiles == ["surprise", "folded range", "old sea bed", "beds"] and gone_tiles == ["lava field", "rift", "worn range", "old high ground"] and same_places and note == "" and UiData.t("prompt.start_absent") == "Not on this planet", "pick your ground: a frame's share at a time; the kinds this planet has fill their places, the others say they are not on this planet, and nothing moves (%d frames, %s; %s)" % [frames, str(full_tiles), str(gone_tiles)])
+	hud.menu_action("right")
+	var lit: Array = (hud.starts_plan()["lines"] as Array).filter(func(l): return not bool(l[1])).map(func(l): return l[0])
+	hud.menu_action("back")
+	var kept: String = str(hud._menu_cfg["ground"])
+	_ok(lit == ["Mountains with layers bent into waves."] and kept == "surprise" and not hud.is_starts_open() and hud.is_start_menu_open(), "pick your ground: the lit tile says what it is, and Back leaves the choice as it was (%s, %s)" % [str(lit), kept])
+	to_row.call(hud, "psize")
+	hud.menu_action("accept")
+	hud.menu_action("right")
+	hud.menu_action("accept")
+	_ok(not hud.is_starts_open() and str(hud._menu_cfg["ground"]) == "folded range" and card.call(hud, "Planet") == [["Planet", "Medium, Folded range"]] and UiPrefs.get_value("menu", {}).get("ground", "") != "folded range", "pick your ground: A picks the lit tile and goes back, and the card says it")
+	var ahead: Dictionary = told.back() if not told.is_empty() else {}
+	hud._menu_start()
+	var one: Dictionary = started[0] if started.size() == 1 else {}
+	_ok(ahead.get("planet", 0) == 7 and ahead.get("arena", {}) == one.get("arena", {"no": 1}) and not hud._menu_cfg.has("arena") and not hud._menu_cfg.has("planet"), "pick your ground: the host is told the arena before Start, so the planet it makes ahead is the one that plays (%s)" % str(ahead.get("arena", {})))
+	var asked: Array = (jobs[jobs.size() - 1] as FakeStarts).calls.back() if not (jobs[jobs.size() - 1] as FakeStarts).calls.is_empty() else ["", -1, {}]
+	var saved: Dictionary = UiPrefs.get_value("menu", {})
+	_ok(one.get("planet", 0) == 7 and one.get("planetGen", 0) == 3 and one.get("touch", 0) == 3 and one.get("arena", {}) == {"cols": 2400, "turn": true, "at": 0} and one.get("start_kind", "") == "folded range" and asked[0] == "folded range" and asked[1] == 0 and (asked[2] as Dictionary).get("two", true) == false and (asked[2] as Dictionary).get("mode", "") == "duel" and (asked[2] as Dictionary).has("first") and not saved.has("arena") and not saved.has("planet"),
+		"pick your ground: Start sends World's arena with its planet, and saves neither (%s)" % str(asked))
+	# New match from the pause card takes the planet's next start; Play again sends the last one again.
+	var second: bool = hud._starts_again()
+	var two_more: Array = started.map(func(c): return (c.get("arena", {}) as Dictionary).get("at", -1))
+	_ok(second and two_more == [0, 1] and (hud._menu_last_cfg.get("arena", {}) as Dictionary).get("at", -1) == 1 and str(hud._menu_last_cfg.get("start_kind", "")) == "folded range", "pick your ground: New match takes the planet's next start of the same kind, and Play again keeps it (%s)" % str(two_more))
+	hud.queue_free()
+	await process_frame
+
+	# A size is another planet: a picked kind it has not got goes back to a surprise, and the line says so.
+	var g: UiHud = await open.call(true)
+	for i in range(3):
+		g._starts_tick()
+	to_row.call(g, "psize")
+	g.menu_action("accept")
+	g.menu_action("right")
+	g.menu_action("accept")
+	g._starts_show()
+	g.menu_action("up")   # Folded range has its own place, on the second row
+	g.menu_action("up")
+	var on_size: int = g._starts_focus
+	g.menu_action("right")
+	var looking: bool = not g.starts.done and str(g._menu_cfg["planet_size"]) == "big"
+	for i in range(3):
+		g._starts_tick()
+	var said: String = " ".join(PackedStringArray((g.starts_plan()["lines"] as Array).filter(func(l): return bool(l[1])).map(func(l): return l[0])))
+	_ok(on_size == 0 and looking and str(g._menu_cfg["ground"]) == "surprise" and said == "This planet has no folded range, so it's a surprise.", "pick your ground: a new size is read again; a kind that has gone is a surprise, and said (%s)" % said)
+	# The mouse: the arrows step the size, the rest of the row opens the sheet, a click picks.
+	g.menu_action("back")
+	var items: Array = g.menu_plan()["items"]
+	var rects := {}
+	for it in items:
+		if str(it["row"]) == "psize":
+			rects["open" if str(it["kind"]) == "open" else str(it["part"])] = it
+	var size_was: String = str(g._menu_cfg["planet_size"])
+	g._menu_press(UiMenu.hit(g.menu_plan(), (rects["right"]["rect"] as Rect2).get_center()))
+	var stepped_size: String = str(g._menu_cfg["planet_size"])
+	var shut: bool = not g.is_starts_open()
+	g._menu_press(UiMenu.hit(g.menu_plan(), (rects["open"]["rect"] as Rect2).get_center()))
+	var opened: bool = g.is_starts_open()
+	for i in range(3):
+		g._starts_tick()
+	var last_tile: Dictionary = (g.starts_plan()["cards"] as Array).filter(func(c): return str(c["state"]) == "found").back()
+	g._starts_press(UiStartsSheet.hit(g.starts_plan(), (last_tile["rect"] as Rect2).get_center()))
+	_ok(stepped_size != size_was and shut and opened and not g.is_starts_open() and str(g._menu_cfg["ground"]) == str(last_tile["id"]) and str(last_tile["id"]) != "surprise", "pick your ground: the mouse steps the size on the arrows, opens the sheet on the rest of the row, and picks (%s, %s)" % [stepped_size, str(g._menu_cfg["ground"])])
+	g._menu_start()
+	g.queue_free()
+	await process_frame
+
+	# Start before the planet has been read waits for it, once; Back gives the wait up. A kind picked last game is not kept: another planet may not have it.
+	var w: UiHud = await open.call(true)
+	var out: Array = []
+	w.menu_started.connect(func(c: Dictionary) -> void: out.append(c))
+	var remembered: String = str(w._menu_cfg.get("ground", ""))
+	w.starts.pick("folded range")
+	w._menu_cfg["ground"] = "folded range"
+	w._menu_start()
+	w.menu_action("accept")
+	var held: bool = out.is_empty() and w.is_starts_open() and w.is_start_menu_open()   # a second press does not drop the Start
+	w.menu_action("back")
+	for i in range(5):
+		w._starts_tick()
+	var given_up: bool = out.is_empty() and not w.is_starts_open() and w.is_start_menu_open()
+	w._menu_cfg["planet_size"] = "big"
+	w._menu_invalidate()
+	w._menu_start()
+	for i in range(5):
+		w._starts_tick()
+	_ok(remembered == "surprise" and held and given_up and out.size() == 1 and (out[0] as Dictionary).has("arena") and not w.is_start_menu_open(), "pick your ground: with a kind picked, Start waits for the planet and then goes, once; Back gives it up; a new game starts on Surprise me (%s, held %s, given up %s, sent %d)" % [remembered, str(held), str(given_up), out.size()])
+	w.queue_free()
+	await process_frame
+
+	# Over a network the host picks and the guest reads it before readying up; the joining PC has nothing to pick.
+	var n: UiHud = await open.call(true)
+	for i in range(3):
+		n._starts_tick()
+	var lan_cfg := {"mode": "lan", "players": 1, "ground": "surprise", "planet_size": "medium"}
+	n._starts_into(lan_cfg)
+	var lan_asked: Array = (jobs[jobs.size() - 1] as FakeStarts).calls.back()
+	n._menu_cfg["mode"] = "lan_join"
+	n._menu_cfg["join_start"] = "old sea bed"
+	n._menu_go(UiMenu.PAGE_SETUP, 0)
+	_ok(lan_cfg.has("arena") and (lan_asked[2] as Dictionary).get("two", false) == true and not n._menu_cfg.has("ground") and card.call(n, "Starts on") == [["Starts on", "Old sea bed"]] and not (n.menu_plan()["rows"] as Array).has("psize"), "pick your ground over a network: the host's start is for two; the joining PC reads Starts on and picks nothing (%s)" % str(card.call(n, "Starts on")))
+	n.queue_free()
+	await process_frame
+
+	# The sheet with all eight tiles, and the row with its longest words, on the screens it has to fit.
+	var bad: Array = []
+	planets["medium"] = UiStarts.KINDS.duplicate()
+	var short_beds: String = str(UiData._terms["prompt"]["start_beds"])
+	for spec2 in [Vector2(960, 540), Vector2(1280, 720), Vector2(1920, 1080), Vector2(1000, 600), Vector2(1024, 576), Vector2(2560, 1080), Vector2(1280, 1024), Vector2(960, 1000)].reduce(func(acc, v): return acc + [[v, 1.0], [v, 1.5]], []):
+		var size: Vector2 = spec2[0]
+		var h: UiHud = await _lan_hud(size)
+		h.set_process(false)
+		h.set_option("text_size", float(spec2[1]))
+		UiData._terms["prompt"]["start_beds"] = short_beds + (" and clay" if float(spec2[1]) > 1.0 else "")   # as long as a longer language makes it
+		h.planet_fn = planet
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = "duel"
+		h._menu_cfg["planet_size"] = "medium"
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		for i in range(3):
+			h._starts_tick()
+		h.starts.pick("beds")
+		h._menu_cfg["ground"] = "beds"
+		h._starts_show()
+		var p: Dictionary = h.starts_plan()
+		var vp := Rect2(Vector2.ZERO, h.layout.vp)
+		var boxes: Array = (p["cards"] as Array).map(func(c): return c["rect"])
+		boxes.append_array([p["back"], p["pick"], p["size_row"]])
+		var lines_y: float = float(p["lines_y"])
+		for i in range(boxes.size()):
+			if not vp.encloses(boxes[i]) or (boxes[i] as Rect2).size.y < 8.0:
+				bad.append("%s: box %d off the screen" % [str(size), i])
+			for j in range(i + 1, boxes.size()):
+				if (boxes[i] as Rect2).intersects(boxes[j]):
+					bad.append("%s: boxes %d and %d overlap" % [str(size), i, j])
+		var foot_end: float = lines_y + float(p["lh"]) * (p["lines"] as Array).size()
+		var last: Rect2 = (p["cards"] as Array).back()["rect"]
+		if (p["cards"] as Array).size() != 8 or lines_y < last.end.y - 0.5 or lines_y > last.end.y + maxf(minf(h.layout.vp.y * 0.02, h.layout.vp.x * 0.85 * 0.025), 4.0) + 1.0 or foot_end > h.layout.vp.y + 0.5:
+			bad.append("%s: %d tiles, the line at %.0f to %.0f, last tile ends %.0f" % [str(size), (p["cards"] as Array).size(), lines_y, foot_end, last.end.y])
+		for c in p["cards"]:
+			if UiText.width(str(c["name"]), int(c["fs"])) > (c["rect"] as Rect2).size.x - 52.0 * float(p["cs"]) or (float(spec2[1]) == 1.0 and int(c["fs"]) != int(p["fs"])):
+				bad.append("%s: %s does not fit its tile" % [str(size), c["name"]])
+			if UiText.width(UiData.t("prompt.start_absent"), int(c["fs_absent"])) > (c["pic"] as Rect2).size.x - 8.0 or UiText.height(int(c["fs_absent"])) > (c["pic"] as Rect2).size.y:
+				bad.append("%s: the words for a missing kind do not fit a frame" % str(size))
+		h._starts_close()
+		var mp: Dictionary = h.menu_plan()
+		if mp.has("rail"):
+			var open_r := Rect2()
+			var name_fs := 0
+			for it in mp["items"]:
+				if str(it["row"]) == "psize" and str(it["kind"]) == "open":
+					open_r = it["rect"]
+					name_fs = int(it.get("fs", 0))
+			var under_end: float = open_r.position.x + maxf(open_r.size.y * 0.4, 14.0) + UiText.width(UiData.t("prompt.start_beds"), name_fs) + open_r.size.y * 0.33
+			if open_r.size.x > 0.0 and (under_end > open_r.end.x + 0.5 or open_r.size.y < float(mp["fs"]) + float(name_fs) or (float(spec2[1]) == 1.0 and name_fs != int(mp["fs_o"]))):
+				bad.append("%s: the ground's name does not fit its row (%.0f of %.0f, %.0f high)" % [str(size), under_end, open_r.end.x, open_r.size.y])
+			# The page's type and its fit are what they are without the pick.
+			UiStarts.on_override = 0
+			h._menu_invalidate()
+			var plain: Dictionary = h.menu_plan()
+			UiStarts.on_override = 1
+			if int(plain["fs"]) != int(mp["fs"]) or bool(plain["fits"]) != bool(mp["fits"]):
+				bad.append("%s: the page changes with the pick (type %d to %d, fits %s to %s)" % [str(size), int(plain["fs"]), int(mp["fs"]), str(plain["fits"]), str(mp["fits"])])
+		h.queue_free()
+		await process_frame
+	UiData._terms["prompt"]["start_beds"] = short_beds
+	_ok(bad.is_empty(), "pick your ground: eight tiles, the line under them and the longest ground name fit from 960x540 up, any shape, both text sizes, a long name too (%s)" % str(bad.slice(0, 4)))
+
+	# Surprise me never waits: the first fight, and any fight asked for before the look has ended, take World's answer worked out ahead. A picked kind waits for the look.
+	var ready_asked: Array = []
+	UiStarts.baked_override = func(setup: Dictionary) -> Dictionary:
+		ready_asked.append(setup.has("arena"))
+		return {"kind": "folded range", "arena": {"cols": 9, "from": "ready"}, "two": true}
+	var ready_planet := func(cfg: Dictionary) -> Dictionary: return {"planet": 7, "planetGen": 3, "touch": 3, "planetSize": str(cfg.get("planet_size", "medium")), "arena": {"cols": 9, "from": "host"}}
+	var got_first: Array = []
+	for spec in [["surprise", false], ["rift", false], ["surprise", true]]:
+		var h: UiHud = await _lan_hud(Vector2(1280, 720))
+		h.set_process(false)
+		h.planet_fn = ready_planet
+		if bool(spec[1]):
+			h.mark_match_played()
+		else:
+			UiPrefs.set_value("played_match", false)
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = "duel"
+		h._menu_cfg["players"] = 1
+		h._menu_cfg["planet_size"] = "medium"
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		h.starts.pick(str(spec[0]))
+		h._menu_cfg["ground"] = str(spec[0])
+		var sent: Array = []
+		h.menu_started.connect(func(c: Dictionary) -> void: sent.append(c))
+		h._menu_start()
+		got_first.append([sent.size(), h.is_starts_open(), str((sent[0] if sent.size() > 0 else {}).get("start_kind", "")), str((sent[0].get("arena", {}) as Dictionary).get("from", "") if sent.size() > 0 else "")])
+		h.queue_free()
+		await process_frame
+	_ok(got_first[0] == [1, false, "folded range", "ready"] and got_first[1][0] == 0 and got_first[1][1] and got_first[2] == [1, false, "folded range", "ready"] and not ready_asked.has(true),
+		"pick your ground: Start never waits on Surprise me, first fight or later, and takes the start World worked out ahead; a picked kind waits for the look (%s)" % str(got_first))
+	# A first match with a picked kind that has no spot passing the first fight's rule: the pick wins. Found in the real game: planet 7's
+	# rift has none, and the match silently took the ready folded range.
+	UiPrefs.set_value("played_match", false)
+	var picky: UiHud = await _lan_hud(Vector2(1280, 720))
+	picky.set_process(false)
+	picky.planet_fn = ready_planet
+	picky.show_start_menu(false)
+	picky._menu_cfg["mode"] = "duel"
+	picky._menu_cfg["players"] = 1
+	picky._menu_cfg["planet_size"] = "medium"
+	picky._menu_go(UiMenu.PAGE_SETUP, 0)
+	picky._starts_sync()
+	(picky.starts.job as FakeStarts).first_fit = ["folded range"]
+	while not picky.starts.done:
+		picky.starts.step()
+	picky.starts.pick("old sea bed")
+	picky._menu_cfg["ground"] = "old sea bed"
+	var picked_sent: Array = []
+	picky.menu_started.connect(func(c: Dictionary) -> void: picked_sent.append(c))
+	picky._menu_start()
+	var took: Dictionary = picked_sent[0] if picked_sent.size() > 0 else {}
+	_ok(str(took.get("start_kind", "")) == "old sea bed" and str((took.get("arena", {}) as Dictionary).get("from", "")) != "ready" and took.has("arena"),
+		"pick your ground: on a first match too, the kind picked is the kind played, where it has no spot that passes the first fight's rule (%s)" % str(took.get("start_kind", "nothing")))
+	picky.queue_free()
+	await process_frame
+	# Where the look runs. Before the first match, only with the sheet open (a new player's menu does not stutter); after it, on the start menu and the match-over card, never in a fight.
+	UiPrefs.set_value("played_match", false)
+	var idle: UiHud = await _lan_hud(Vector2(1280, 720))
+	idle.set_process(false)
+	idle.planet_fn = ready_planet
+	idle.show_start_menu(false)
+	idle._menu_cfg["mode"] = "duel"
+	idle._menu_cfg["planet_size"] = "medium"
+	idle._menu_go(UiMenu.PAGE_SETUP, 0)
+	var steps_of := func() -> int: return (idle.starts.job as FakeStarts).steps
+	idle._starts_tick()
+	var before_first: int = steps_of.call()
+	idle._starts_show()
+	idle._starts_tick()
+	var on_sheet: int = steps_of.call()
+	idle._starts_close()
+	idle.mark_match_played()
+	UiPrefs.set_value("surprise_ground", {})   # a first sitting: the deal below repeats a kind, which World's never does, so it starts from the top
+	idle._menu_start()
+	var menu_shut: bool = not idle.is_start_menu_open()
+	idle._starts_tick()
+	var in_fight: int = steps_of.call()
+	idle._over = {"up": true}
+	idle._starts_tick()
+	var on_over: int = steps_of.call()
+	idle._over = {}
+	_ok(before_first == 0 and on_sheet == 1 and menu_shut and in_fight == 1 and on_over == 2, "pick your ground: the planet is looked at with the sheet open, and after a first match on the menu and the match-over card; never during a fight (%d, %d, %d, %d)" % [before_first, on_sheet, in_fight, on_over])
+	# The match after it: the look goes on, and the deal skips the ground just played.
+	(idle.starts.job as FakeStarts).deal = ["folded range", "folded range", "rift"]
+	(idle.starts.job as FakeStarts).have = ["rift", "folded range"]
+	idle._over = {"up": true}
+	idle._starts_tick()
+	idle._over = {}
+	var next_got: Dictionary = idle.starts.start({"first": false}, {"planet": 7})
+	_ok(idle.starts.done and str(next_got.get("kind", "")) == "rift", "pick your ground: after a start taken before the look ended, the next match is a new kind of ground (%s)" % str(next_got.get("kind", "")))
+	idle.queue_free()
+	await process_frame
+	# The frames fill as the kinds are found, and the cursor stands only on those.
+	var fill: UiHud = await _lan_hud(Vector2(1280, 720))
+	fill.set_process(false)
+	fill.planet_fn = ready_planet
+	fill.show_start_menu(false)
+	fill._menu_cfg["mode"] = "duel"
+	fill._menu_cfg["planet_size"] = "medium"
+	fill._menu_go(UiMenu.PAGE_SETUP, 0)
+	fill._starts_show()
+	var slow: FakeStarts = fill.starts.job as FakeStarts
+	slow.need = 9
+	fill.menu_action("right")
+	var stuck: int = fill._starts_focus
+	slow.so_far = ["rift"]
+	fill._starts_tick()
+	var found_now: Array = (fill.starts_plan()["cards"] as Array).filter(func(c): return str(c["state"]) == "found").map(func(c): return c["id"])
+	fill.menu_action("right")
+	var moved: int = fill._starts_focus
+	fill.menu_action("right")
+	var round_again: int = fill._starts_focus
+	fill.menu_action("down")
+	var under: int = fill._starts_focus
+	_ok(stuck == 1 and found_now == ["surprise", "rift"] and moved == 3 and round_again == 1 and under == 0 and not fill.starts.done,
+		"pick your ground: a kind fills its frame as it is found and can be picked then; the cursor passes the empty ones (%d, %s, %d, %d, %d)" % [stuck, str(found_now), moved, round_again, under])
+	fill._starts_close()
+	fill.queue_free()
+	await process_frame
+	# A planet whose starts are all worked out ahead: full from the first moment, no look and no wait.
+	planets["ready"] = true
+	UiPrefs.set_value("played_match", false)
+	var full_at_once: UiHud = await _lan_hud(Vector2(1280, 720))
+	full_at_once.set_process(false)
+	full_at_once.planet_fn = ready_planet
+	full_at_once.show_start_menu(false)
+	full_at_once._menu_cfg["mode"] = "duel"
+	full_at_once._menu_cfg["planet_size"] = "medium"
+	full_at_once._menu_go(UiMenu.PAGE_SETUP, 0)
+	full_at_once._starts_show()
+	var at_once: Dictionary = full_at_once.starts_plan()
+	var pend: int = (at_once["cards"] as Array).filter(func(c): return str(c["state"]) == "pending").size()
+	var wait_line: bool = (at_once["lines"] as Array).any(func(l): return str(l[0]) == UiData.t("prompt.start_looking"))
+	var sent_at_once: Array = []
+	full_at_once.menu_started.connect(func(c: Dictionary) -> void: sent_at_once.append(c))
+	full_at_once._starts_close()
+	full_at_once.starts.pick(str((full_at_once.starts.kinds as Array)[0]))
+	full_at_once._menu_cfg["ground"] = full_at_once.starts.choice
+	full_at_once._menu_start()
+	_ok(pend == 0 and not wait_line and (full_at_once.starts.job as FakeStarts).steps == 0 and sent_at_once.size() == 1,
+		"pick your ground: where the planet's starts are worked out ahead, every frame is full at once and a picked kind starts with no look (%d empty, %d sent)" % [pend, sent_at_once.size()])
+	planets.erase("ready")
+	full_at_once.queue_free()
+	await process_frame
+	UiStarts.on_override = -1
+	UiStarts.job_override = Callable()
+	UiStarts.baked_override = Callable()
+	# A Callable or a job left in a static crashes the quit (exit 139): the sheet's statics are these four, and the check's stand-ins is cleared.
+	var statics: Array = Array(FileAccess.get_file_as_string("res://ui/core/ui_starts.gd").split("\n")).filter(func(l): return str(l).begins_with("static var ")).map(func(l): return str(l).get_slice(" ", 2).trim_suffix(":"))
+	_ok(statics == ["on_override", "job_override", "baked_override", "_on"] and not UiStarts.job_override.is_valid() and not UiStarts.baked_override.is_valid(), "pick your ground: nothing of the sheet stays in a static when the game quits (%s)" % str(statics))
+	for k in was:
+		UiData.set_feature(k, bool(was[k]))
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()
+
+
 func _pace_rules() -> void:
 	var prefs_before: String = UiPrefs.path
 	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
@@ -20086,3 +20684,82 @@ func _own_ending_rules() -> void:
 	_ok(absf(other - 3.0) < 0.05 and absf(short_fl - 2.5) < 0.05 and absf(long_fl - 8.0) < 0.05 and absf(endless - 11.0) < 0.05, "own ending: the card opens 2 s after the body lands, by 11 s at the latest, and 3 s after any other K.O. (%.2f, %.2f, %.2f, %.2f)" % [other, short_fl, long_fl, endless])
 	h.queue_free()
 	await process_frame
+
+
+## A Pile-On on Surprise me starts by a town (sim/core/horde.gd, SimHorde.start): the sheet says so, and no ground is named to the joining PC.
+func _pile_town_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes"), "ready": UiModes.lan_ready}
+	UiPrefs.path = "user://ui_prefs_test_town.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true
+	var roof_was: bool = WorldBrunt.roofOn()
+	UiStarts.on_override = 1
+	UiStarts.job_override = func(_setup: Dictionary) -> Object:
+		var j := FakeStarts.new()
+		j.have = ["rift", "beds"]
+		j.deal = ["rift", "beds"]
+		j.done = true
+		return j
+	var planet := func(_cfg: Dictionary) -> Dictionary: return {"planet": 7, "planetGen": 3, "touch": 3, "planetSize": "medium"}
+	var open := func(mode: String, pick: String) -> UiHud:
+		var h: UiHud = await _lan_hud(Vector2(1280, 720))
+		h.set_process(false)
+		h.planet_fn = planet
+		h.show_start_menu(false)
+		h._menu_cfg["mode"] = mode
+		h._menu_cfg["players"] = 1
+		h._menu_go(UiMenu.PAGE_SETUP, 0)
+		h.starts.pick(pick)
+		h._starts_sync()
+		return h
+	var sent: PackedStringArray = []
+	var says: Array = []
+	for spec in [["horde", "surprise", 1], ["lan", "surprise", 1], ["horde", "rift", 1], ["duel", "surprise", 1], ["horde", "surprise", 0]]:
+		WorldBrunt.setRoof(int(spec[2]) == 1)
+		var h: UiHud = await open.call(str(spec[0]), str(spec[1]))
+		h._starts_show()
+		h._starts_focus = 1   # the first tile, Surprise me
+		says.append(" ".join(PackedStringArray((h.starts_plan()["lines"] as Array).map(func(l): return str(l[0])))))
+		h._starts_close()
+		var cfg: Dictionary = h._menu_cfg.duplicate()
+		h._starts_into(cfg)
+		var word: String = str(cfg.get("start_kind", ""))
+		sent.append("%s%s" % [word if ["surprise", ""].has(word) or str(spec[1]) != "surprise" else "a kind", "" if not (cfg.get("arena", {}) as Dictionary).is_empty() else " (no arena)"])
+		h.queue_free()
+		await process_frame
+	_ok(sent == PackedStringArray(["surprise", "surprise", "rift", "a kind", "a kind"]), "pile-on by a town: Surprise me names no ground in a Pile-On with the town start on; a pick, a duel and a build without it name theirs (%s)" % str(sent))
+	var by_town: String = "In Pile-On, the fight starts by a town."
+	var as_ever: String = "A different kind of ground each new match."
+	var lines_ok: bool = [0, 1, 2].all(func(i): return str(says[i]).contains(by_town) and not str(says[i]).contains(as_ever)) and [3, 4].all(func(i): return str(says[i]).contains(as_ever) and not str(says[i]).contains(by_town))
+	_ok(lines_ok, "pile-on by a town: the sheet's Surprise line says the fight starts by a town, and only there (%s)" % str(says))
+	WorldBrunt.setRoof(true)
+	var card_says := func(start: String) -> Array:
+		var j: UiHud = await _lan_hud(Vector2(1280, 720))
+		j.lan_link = _LanLink.new()
+		j.show_start_menu(false)
+		j._lan_open()
+		_lan_row(j, "join")
+		j.net_state({"state": "join_warning", "match": {"you": "RIVAL", "friend": "PROTAGONIST", "start": start}})
+		var out: Array = (j.menu_plan().get("kv", []) as Array).filter(func(kv): return str(kv[0]) == "Starts on")
+		j.queue_free()
+		await process_frame
+		return out
+	var none: Array = await card_says.call("surprise")
+	var named: Array = await card_says.call("rift")
+	_ok(none.is_empty() and named == [["Starts on", "Rift"]], "pile-on by a town: the joining PC's card leaves \"Starts on\" out for a surprise, and names a picked ground (%s %s)" % [str(none), str(named)])
+	WorldBrunt.setRoof(roof_was)
+	UiStarts.on_override = -1
+	UiStarts.job_override = Callable()
+	UiData.horde_override = horde_was
+	UiData.rf_net_lock = false
+	UiModes.lan_ready = bool(was["ready"])
+	UiData.set_feature("menu_modes", was["menu_modes"])
+	UiData.set_feature("menus_rail", was["menus_rail"])
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()

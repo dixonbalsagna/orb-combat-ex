@@ -568,6 +568,16 @@ class Job extends RefCounted:
 			near = minf(near, WorldPlanet.acosf(clampf(d, -1.0, 1.0)) * P.R - P.rad[i])
 		return near
 
+	## The kinds proven so far while the look runs, in the menu's order; kinds() once done. Read only: the menu fills its frames as they come (docs/ui/pick-your-ground.md).
+	func kindsSoFar() -> PackedStringArray:
+		if done:
+			return kinds()
+		var out := PackedStringArray()
+		for k in WorldStarts.KINDS:
+			if _got.has(k):
+				out.append(k)
+		return out
+
 	## The kinds this planet has a fair start of, in the menu's order.
 	func kinds() -> PackedStringArray:
 		var out := PackedStringArray()

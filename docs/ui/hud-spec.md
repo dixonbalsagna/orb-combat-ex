@@ -1767,3 +1767,11 @@ With Play online in a copy, the game can no longer say it sends no personal data
 - **Privacy is one paragraph across the whole card** (`"cols": 1` on the page in `ui/data/howto.json`). The Open Sans line moved to the right-hand column of the licence page to balance it.
 - **Large text:** the three pages fit at 1.25 and 1.5 from 960x540 up (their own row in the check). Some gameplay pages (Controls among them) still do not at large text, as before this change.
 - Phone-sized screens gain: four recorded overflows are gone from `tools/l10n/overflow_known.json`.
+
+## 102. The Host page's "Match" (2026-12-22)
+
+- **What it is.** The first row of the Host page, for Play over a network and Play online: **Pile-On** or **Versus** (the two against each other). Pile-On is the default, and the host's last pick is remembered (under `host_match`, not with the menu's choices: those are written only at Start, which Tools' first-run script reads as a match having started).
+- **Versus** hides Waves and Enemy attacks. The page's list of picks names the match, and so does the joining PC's card, before the match is accepted.
+- **What goes to the host.** The match's choices carry `net_mode` ("pile_on" or "duel"). The joining card reads `mode` from the host's match info; none sent reads Pile-On.
+- **Where it is absent.** A build with Pile-On switched off has no row. No other setup page has it.
+- **Room.** At 1280x720 and up every row shows at all three text sizes. At 1024x576 and 960x540 the Pile-On list scrolls, with its arrow.

@@ -179,6 +179,26 @@ class Player:
 		return i
 
 
+## A player of the duel rows: nothing but its own throws in the first match. throws: [from, let go, way] in its session's ticks; the right stick toward the other, held, then let go.
+class Thrower extends Player:
+	var lan: NetLan
+	var throws: Array = []
+
+	func intent() -> SimIntent:
+		var i := SimIntent.new()
+		if lan.rematches > 0 or lan.net == null or lan.net.session == null:
+			return i
+		var f: int = lan.net.session.frame
+		for w in throws:
+			if f >= int(w[0]) and f <= int(w[1]):
+				i.rsDir = SimStrikeRead.RIGHT if float(w[2]) > 0.0 else SimStrikeRead.LEFT
+				i.rsLevel = 3 if f >= int(w[0]) + 60 or f == int(w[1]) else 0
+				i.rsStart = f == int(w[0])
+				i.rsHeld = f < int(w[1])
+				i.rsRelease = f == int(w[1])
+		return i
+
+
 func ok(c: bool, s: String) -> void:
 	if not c:
 		fails += 1
@@ -291,6 +311,8 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			sess.beforeTick = func(S: SimState, t: int) -> void:
 				if not flights.is_empty():
 					flights[kk].before(S, t)
+				if opts.has("stage") and l.rematches == 0:
+					(opts["stage"] as Callable).call(S, t)
 				if tradeAt >= 0 and t >= tradeAt and NetSession.slotNow(S, 0) == 0:
 					tradePartners(S)   # at the first quiet tick from tradeAt; the state says whether it's done, so every run agrees
 				for e in kos:   # [tick, who falls, to whom], on every run of the tick
@@ -314,11 +336,18 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 							if r.dirS != null:   # the record of the fight in S holds a blank
 								r.dirS.stop = 12.0 * SimConst.DT
 			sess.perturb = func(S: SimState, t: int) -> void:
+				if opts.has("note") and l.rematches == 0:
+					(opts["note"] as Callable).call(kk, S, t)
 				if kk == 1 and t == breakAt:
 					S.rng.a ^= 1
 				live[kk][t] = S.stage.fights[1].T if twoFights and kk == 1 and S.stage.cur == 0 else S.T   # what the clock of this PC's fight read after tick t: it doesn't move on a frozen one
 		lans.append(l)
-		var p := Player.new()
+		var p: Player = Player.new()
+		if opts.has("throws"):
+			var th := Thrower.new()
+			th.lan = l
+			th.throws = (opts["throws"] as Array)[k]
+			p = th
 		p.slot = k
 		p.mute = tradeAt >= 0 and k == 1
 		players.append(p)
@@ -539,13 +568,38 @@ func _offerRows() -> void:
 	ok(NetOffer.check(good) == "", "offer: a real offer passes the check")
 	ok(NetOffer.check(_withSetup(good, "waves", 1)) == "" and NetOffer.check(_withSetup(good, "waves", 12)) == "" and NetOffer.check(_withSetup(good, "waves", 6.0)) == "",
 		"offer: a host's wave count from 1 to 12 passes the check (rulings-2026-12-20 section 4)")
+	var planet: Dictionary = _withSetup(good, "planet", 7)
+	var ring: Dictionary = WorldRingPick.arenaOf(WorldRingPick.roundSpec([1.0, 0.0, 0.0], 2400, 0.3))
+	NetOffer.kindsOverride = ["folded range"]   # World's list stands in: the rows don't turn on which kinds it holds
+	ok([{"cols": 2400}, {"cols": 2400, "turn": true}, {"cols": 2400, "side": -1}, ring].all(func(shape): return NetOffer.check(_withSetup(planet, "arena", shape)) == ""),
+		"offer: an arena of the game's own shapes passes the check (a ring's size, the turn, the side, a picked ring's centre and touch-down)")
+	ok(NetOffer.check(_withSetup(good, "startKind", "folded range")) == "" and NetOffer.check(_withSetup(good, "startKind", "surprise")) == "",
+		"offer: a kind of ground on World's list, and surprise, pass the check")
+	var baked: Array = WorldStarts.bakedData().get("starts", []).filter(func(e): return e.has("arena"))
+	var refused: Array = []
+	for e in baked:   # World's baked starts: a host on one of these planets sends its arena, picked or not, where the starts are on
+		var said: String = NetOffer.check(_withSetup(_withSetup(good, "planet", int(e.planet)), "arena", e.arena))
+		if said != "":
+			refused.append("planet %d: %s" % [int(e.planet), said])
+	ok(not baked.is_empty() and refused.is_empty(), "offer: the arena of every start World has baked passes the check (%d planets; refused: %s)" % [baked.size(), "none" if refused.is_empty() else ", ".join(refused)])
+	var odd: Array = [["no planet", _withSetup(good, "arena", ring)]]
+	for shape in ["x", {}, {"cols": 2401}, {"cols": 592}, {"cols": 2400.5}, {"cols": 96000}, {"cols": 2400, "side": {}}, {"cols": 2400, "c": ring.c},
+			{"cols": 2400, "c": ring.c.slice(0, 2), "t": ring.t}, {"cols": 2400, "c": "x", "t": ring.t}, {"cols": 2400, "c": ["zz", "zz", "zz"], "t": ring.t},
+			{"cols": 2400, "c": [SimMathx.bits(NAN), ring.c[1], ring.c[2]], "t": ring.t}, {"cols": 2400, "c": [SimMathx.bits(0.0), SimMathx.bits(0.0), SimMathx.bits(0.0)], "t": ring.t}]:
+		odd.append([JSON.stringify(shape), _withSetup(planet, "arena", shape)])
+	for row in odd:
+		var why: String = NetOffer.check(row[1])
+		ok(why == "the ground", "offer: an arena of no shape is refused: %s (said '%s')" % [String(row[0]).left(90), why])
+	for k in ["no such ground", "anywhere", "", 3, ["folded range"]]:
+		var why: String = NetOffer.check(_withSetup(good, "startKind", k))
+		ok(why == "the kind of ground", "offer: a kind of ground the game doesn't have is refused: %s (said '%s')" % [JSON.stringify(k), why])
 	var deep: Dictionary = good.duplicate(true)
 	deep.setup["assists"] = [[[["x"]]]]
 	var big: Dictionary = good.duplicate(true)
 	for i in range(70):
 		big.setup["k%d" % i] = i
 	var bad: Array = [["no offer", null], ["the seed", _with(good, "seed", -1)], ["the seed", _with(good, "seed", 1.5)], ["the computer players", _with(good, "ai", {"p9": true})],
-		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the waves", _withSetup(good, "waves", 0)], ["the waves", _withSetup(good, "waves", 13)], ["the waves", _withSetup(good, "waves", 2.5)], ["the waves", _withSetup(good, "waves", "6")], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
+		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the ground", _withSetup(planet, "arena", {"cols": 2401})], ["the kind of ground", _withSetup(good, "startKind", "no such ground")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the waves", _withSetup(good, "waves", 0)], ["the waves", _withSetup(good, "waves", 13)], ["the waves", _withSetup(good, "waves", 2.5)], ["the waves", _withSetup(good, "waves", "6")], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
 		["the setup's keys", _withSetup(good, "a friend's PC", "x".repeat(200))]]   # a key the game doesn't know is not named in the log
 	for row in bad:
 		var built: Array = [0]
@@ -561,6 +615,7 @@ func _offerRows() -> void:
 		ok(hs.failed == NetHandshake.OFFER_REFUSED and hs.failReason == "files" and hs.offerWhy == String(row[0]) and built[0] == 0 and not hs.adopted,
 			"offer: refused before anything is built: %s (said '%s')" % [row[0], hs.offerWhy])
 	print("  offer: %d hostile offers refused before anything was built" % bad.size())
+	NetOffer.kindsOverride = []
 
 
 static func _with(o: Dictionary, k: String, v) -> Dictionary:
@@ -903,6 +958,219 @@ var _w0: SimState = null   # the first PC's world for the world rows, built once
 
 
 ## The build in the hello: two commits are refused on both PCs on the version card; the same commit, or a PC with no stamp, plays.
+## The host's pick (cfg "net_mode"; main.gd names "horde" by it): a match against each other, joined from a host over the pretend link. The joiner's card says which
+## match it is before they accept, both play it, each throws the other once, and Play again starts another one-on-one.
+const DUEL: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"}}
+## [the stick goes across, let go, which way, who throws]. Both ticks of each stay clear of _run's own hit-stops (every 97th tick from 50, twelve long): NetLan holds a one-tick
+## press back while the match is frozen (the pad holds it for the player; this check's thrower presses once), so one sent into a freeze never goes.
+const DUEL_THROWS: Array = [[260, 330, 1.0, 0], [600, 680, -1.0, 1]]
+
+
+## Dry ground on the offer's planet, no house near and no steeper than 16 degrees for 768 units each way.
+func _duelFlat() -> float:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, int(DUEL.seed), NetLan.AI, DUEL.setup.duplicate(true))
+	var at: float = -1.0
+	var steep: float = tan(deg_to_rad(16.0)) * 256.0
+	for i in range(int(SimConst.W / 160.0)):
+		var x: float = SimWrap.wrap(float(i) * 160.0)
+		var good: bool = WorldStructures.along(S, SimWrap.wrap(x - 600.0), SimWrap.wrap(x + 600.0), 10.0).is_empty()
+		for k in range(-24, 25):
+			if not good:
+				break
+			var xk: float = SimWrap.wrap(x + 32.0 * float(k))
+			var g: float = WorldTerrain.groundY(S, xk)
+			good = not WorldTerrain.seaAt(S, xk) and WorldWater.surfaceAt(S, xk) <= g + 1.0 and absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - 256.0))) <= steep
+		if good:
+			at = x
+			break
+	SimCore.dispose(S)
+	return at
+
+
+func _duelRows() -> void:
+	var keepT: int = ticks
+	var keepThrow: int = DirStick.throwForce
+	DirStick.throwForce = 1   # the throw on, whatever the data says: these rows are about playing it over the link
+	var x: float = _duelFlat()
+	ok(x >= 0.0, "duel: level ground for the throws")
+	for pname in ["lan", "p120"]:
+		_duelRun(pname, x)
+	var other: Dictionary = DUEL.duplicate(true)
+	other.setup["horde"] = true
+	var card: Array = [{}]
+	ticks = 200
+	var see := func(lans, _p) -> void:
+		card[0] = lans[1].netState(lans[1].clock.call())
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": other, "warnUntil": 150, "at": {149: see}})
+	ok(card[0].get("state") == "join_warning" and card[0].match.get("mode") == "pile_on", "duel: the same card of a Pile-On says pile_on (said %s)" % str(card[0].get("match", {}).get("mode")))
+	_close(r)
+	var duel: Dictionary = NetLan.picked({"horde": true, "waves": 4, "pace": "fast"}, {"net_mode": "duel"})
+	var kept: Dictionary = NetLan.picked({"horde": true, "waves": 4, "pace": "fast"}, {})
+	ok(duel == {"horde": false} and kept == {"horde": true, "waves": 4, "pace": "fast"} and NetLan.picked({"horde": true}, {"net_mode": "pile_on"}).horde and not NetLan.picked({"horde": false}, {"net_mode": "pile_on"}).horde,
+		"duel: the host's Versus sends a one-on-one without a Pile-On's waves and attack speed; no pick, or Pile-On, is sent as composed")
+	var good: Dictionary = NetOffer.of(4242, {"p1": false, "p2": false}, DUEL.setup)
+	for row in [["horde", "no", "the mode"], ["horde", 1, "the mode"], ["redraw", "yes", "the planet's draw"]]:
+		ok(NetOffer.check(_withSetup(good, row[0], row[1])) == row[2], "duel: an offer whose %s is not true or false is refused" % row[0])
+	DirStick.throwForce = keepThrow
+	ticks = keepT
+
+
+func _duelRun(pname: String, x: float) -> void:
+	ticks = 2100
+	var card: Array = [{}]
+	var states: Array = [{}, {}]   # per PC: tick -> the two fighters' states after it, as it last ran
+	var sends: Array = [{}, {}]    # per PC: tick -> "who family" of a full send in it, as it last ran
+	var first: Array = [{}]        # the first match as it stood before Play again
+	var stage := func(S: SimState, t: int) -> void:
+		for w in DUEL_THROWS:
+			if t < int(w[0]) - 5 or t > int(w[1]) + 30:
+				continue
+			var A = S.fighters[int(w[3])]
+			var D = S.fighters[1 - int(w[3])]
+			if D.state == "launched":
+				return
+			A.x = x
+			D.x = SimWrap.wrap(x + float(w[2]) * 95.0)
+			for f in [A, D]:
+				f.y = WorldTerrain.groundY(S, f.x)
+				f.vx = 0.0
+				f.vy = 0.0
+			A.ki = 100.0
+	var note := func(pc: int, S: SimState, t: int) -> void:
+		states[pc][t] = [String(S.fighters[0].state), String(S.fighters[1].state)]
+		sends[pc].erase(t)
+		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "stick_full_send":
+				sends[pc][t] = "%d %s" % [int(e.actor), String(e.source)]
+	var look := func(lans, _p) -> void:
+		var sa: NetSession = lans[0].net.session
+		var sb: NetSession = lans[1].net.session
+		sa.hashesDone()
+		sb.hashesDone()
+		var hb: Dictionary = {}
+		for c in sb.hashFinal:
+			hb[int(c[0])] = String(c[1])
+		var same: int = 0
+		var diff: int = 0
+		for c in sa.hashFinal:
+			if hb.has(int(c[0])):
+				same += 1 if hb[int(c[0])] == String(c[1]) else 0
+				diff += 0 if hb[int(c[0])] == String(c[1]) else 1
+		first[0] = {"same": same, "diff": diff, "desync": not (sa.desync.is_empty() and sb.desync.is_empty()), "ended": SimCore.ended(lans[0].gameHost.S) and SimCore.ended(lans[1].gameHost.S),
+			"seed": lans[0].seed, "rollbacks": [sa.rollbacks, sb.rollbacks], "depth": maxi(sa.maxDepth, sb.maxDepth), "stalls": [sa.stalls, sb.stalls], "frame": sa.frame}
+	var see := func(lans, _p) -> void:
+		card[0] = lans[1].netState(lans[1].clock.call())
+	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": DUEL, "warnUntil": 240, "stage": stage, "note": note, "koAt": 1000, "again": [1600, 1640],
+		"throws": [[DUEL_THROWS[0]], [DUEL_THROWS[1]]], "at": {239: see, 1590: look}})
+	var m: Dictionary = card[0].get("match", {})
+	ok(card[0].get("state") == "join_warning" and m.get("mode") == "duel" and not m.has("waves") and not m.has("pace"), "duel, %s: the joiner's card says it is a one-on-one before they accept (%s, %s)" % [pname, str(card[0].get("state")), str(m.get("mode"))])
+	var f: Dictionary = first[0]
+	print("  duel %s: %s" % [pname, str(f)])
+	ok(not f.is_empty() and not r.lans[0].gameHost.S.hordeOn and not r.lans[1].gameHost.S.hordeOn and f.ended and not f.desync and f.same > 5 and f.diff == 0,
+		"duel, %s: both PCs played the one-on-one to its K.O. and agree (%d full-state checkpoints the same, %d not)" % [pname, f.get("same", 0), f.get("diff", -1)])
+	for w in DUEL_THROWS:
+		var got: Array = []
+		for pc in range(2):
+			var ts: Array = sends[pc].keys().filter(func(t): return t >= int(w[0]) and t <= int(w[1]) + 60)
+			ts.sort()
+			var off: int = -1
+			for t in range(int(w[1]), int(w[1]) + 60):
+				if off < 0 and states[pc].has(t) and states[pc][t][1 - int(w[3])] == "launched":
+					off = t
+			got.append([ts, ts.map(func(t): return sends[pc][t]), off])
+		ok(got[0] == got[1] and got[0][1] == ["%d throw" % int(w[3])] and got[0][2] >= 0,
+			"duel, %s: player %d throws player %d: one throw, the same on both PCs, and the other leaves at the same tick (first PC %s, second %s)" % [pname, int(w[3]) + 1, 2 - int(w[3]), str(got[0]), str(got[1])])
+	if pname != "lan":
+		ok(f.get("rollbacks", [0, 0])[0] > 0 and f.get("rollbacks", [0, 0])[1] > 0, "duel, %s: both PCs rolled back on the way (%s, at most %d ticks)" % [pname, str(f.get("rollbacks")), f.get("depth", 0)])
+	var na: NetLan = r.lans[0]
+	var nb: NetLan = r.lans[1]
+	ok(na.rematches == 1 and nb.rematches == 1 and na.seed == nb.seed and na.seed != int(f.get("seed", na.seed)) and not na.gameHost.S.hordeOn and not nb.gameHost.S.hordeOn
+		and na.net.session.desync.is_empty() and nb.net.session.desync.is_empty() and na.net.session.checksMatched > 0,
+		"duel, %s, Play again: the next match is a one-on-one again on both, with a new seed, and they agree" % pname)
+	_close(r)
+
+
+## The random planet (data/biomes/world.json random, turned on here): the host draws one, the joining PC builds the host's planet and start, and Play again draws another
+## from the new match's seed on both.
+func _drawRows() -> void:
+	var keepT: int = ticks
+	var wasMode: String = WorldDefault.mode()
+	var wasRandom: bool = WorldDefault.K_RANDOM
+	var wasStarts = WorldStarts.data().get("enabled")
+	ok(not NetLan.marked({}, {}).has("redraw") or wasRandom, "draw: with the random switch off nothing is marked")
+	WorldDefault.setForTest("planet", true)
+	WorldStarts.data()["enabled"] = true
+	ok(NetLan.marked({}, {}).has("redraw") and not NetLan.marked({}, {"planet": 5}).has("redraw"), "draw: a drawn planet is marked, a picked one is not")
+	ok(NetLan.marked({}, {"planet": 5, "ground": "surprise"}).has("redraw") and not NetLan.marked({}, {"planet": 5, "ground": "beds"}).has("redraw"),
+		"draw: with a ground row, the planet it drew is marked on surprise and kept for a kind picked by hand")
+	ok(not NetLan.redraw({"redraw": true, "planet": 4, "startKind": "beds"}, 5).has("startKind"), "draw: a planet drawn again drops the last one's word for its ground")
+	var bad: Array = []   # [the seed, the planet just played] the rule goes wrong for
+	for sd in range(1, 301):
+		for last in [7, int(WorldDefault.draw(sd)[0])]:
+			var one: Dictionary = NetLan.redraw({"redraw": true, "planet": last}, sd)
+			var two: Dictionary = NetLan.redraw({"redraw": true, "planet": last}, sd)
+			var own: int = int(WorldDefault.draw(sd)[0])
+			if int(one.planet) == last or int(one.planet) != int(two.planet) or int(one.touch) != int(two.touch) or (own != last and int(one.planet) != own):
+				bad.append([sd, last])
+	ok(bad.is_empty(), "draw: over 300 seeds Play again never lands on the planet just played, the same seed gives both PCs the same one, and a seed that draws another keeps its own (%s)" % str(bad.slice(0, 4)))
+	var seedA: int = 1   # a first match whose next seed would draw the same planet again
+	while seedA < 9999 and (int(WorldDefault.draw(seedA)[0]) == 7 or int(WorldDefault.draw(SimRng.deriveSeed(seedA, "rematch"))[0]) != int(WorldDefault.draw(seedA)[0])):
+		seedA += 1
+	var seedB: int = SimRng.deriveSeed(seedA, "rematch")
+	var lastA: int = int(WorldDefault.draw(seedA)[0])
+	ok(int(WorldDefault.draw(seedB)[0]) == lastA, "draw: staged (the next match's own seed draws planet %d again)" % lastA)
+	var su: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planetSize": "medium"}
+	su.merge(WorldDefault.part(seedA))
+	var st: Dictionary = WorldStarts.baked(su)
+	ok(not st.is_empty(), "draw: World has a baked start for the drawn planet %d" % int(su.planet))
+	if not st.is_empty():
+		su["arena"] = st.arena
+	su = NetLan.marked(NetLan.picked(su, {"net_mode": "duel"}), {})
+	var first: Array = [{}]
+	var look := func(lans, _p) -> void:
+		first[0] = _drawn(lans)
+	ticks = 1100
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": {"seed": seedA, "setup": su}, "koAt": 200, "again": [600, 640], "at": {590: look}})
+	var next: Dictionary = _drawn(r.lans)
+	for row in [[first[0], lastA, "the first match"], [next, int(NetLan.redraw({"redraw": true, "planet": lastA}, seedB).planet), "after Play again"]]:
+		var g: Dictionary = row[0]
+		ok(not g.is_empty() and g.setups and g.planet == [int(row[1]), int(row[1])] and g.arena and g.same > 0 and g.diff == 0 and g.clean,
+			"draw, %s: both PCs play planet %d, drawn off that match's seed, on its baked start, and agree (%s)" % [row[2], int(row[1]), str(g)])
+	ok(r.lans[0].rematches == 1 and r.lans[1].rematches == 1 and int(first[0].get("planet", [0])[0]) != int(next.get("planet", [0])[0]), "draw: Play again moved both to another planet, though the next match's own seed draws the same one")
+	_close(r)
+	WorldDefault.setForTest(wasMode, wasRandom)
+	WorldStarts.data()["enabled"] = wasStarts
+	ticks = keepT
+
+
+## What the two PCs are on: the planet of each state, whether the setups are one and the baked start is that planet's, and the full-state checkpoints both hold.
+func _drawn(lans: Array) -> Dictionary:
+	var a: NetLan = lans[0]
+	var b: NetLan = lans[1]
+	if a.net == null or b.net == null or a.net.session == null or b.net.session == null:
+		return {}
+	var sa: NetSession = a.net.session
+	var sb: NetSession = b.net.session
+	sa.hashesDone()
+	sb.hashesDone()
+	var hb: Dictionary = {}
+	for c in sb.hashFinal:
+		hb[int(c[0])] = String(c[1])
+	var same: int = 0
+	var diff: int = 0
+	for c in sa.hashFinal:
+		if hb.has(int(c[0])):
+			same += 1 if hb[int(c[0])] == String(c[1]) else 0
+			diff += 0 if hb[int(c[0])] == String(c[1]) else 1
+	var su: Dictionary = (a.gameHost.setup_used as Dictionary).duplicate(true)
+	var bare: Dictionary = su.duplicate(true)
+	bare.erase("arena")
+	var want: Dictionary = WorldStarts.baked(bare)
+	return {"planet": [int(WorldDefault.describe(a.gameHost.S).planet), int(WorldDefault.describe(b.gameHost.S).planet)], "setups": JSON.stringify(su, "", true) == JSON.stringify(b.gameHost.setup_used, "", true),
+		"arena": not want.is_empty() and su.has("arena") and JSON.stringify(su.arena, "", true) == JSON.stringify(want.arena, "", true), "same": same, "diff": diff, "clean": sa.desync.is_empty() and sb.desync.is_empty()}
+
+
 func _buildRows() -> void:
 	for row in [["1a2b3c4", "9f8e7d6"], ["1a2b3c4", "1a2b3c4"], ["1a2b3c4", ""], ["", "9f8e7d6"]]:
 		_w0 = null   # each pair its own world: a pair that agrees steps it
@@ -1416,6 +1684,8 @@ func _init() -> void:
 	_discoveryRows()
 	_rematchRows()
 	_takenBackRows()
+	_duelRows()
+	_drawRows()
 	_pileOnRows()
 	_farRows()
 	print("LAN: %d check(s) failed" % fails)

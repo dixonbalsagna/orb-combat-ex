@@ -263,6 +263,16 @@ class Tamper extends NetLinkTransport:
 					if op.has("setup"):
 						op.setup["pace"] = "no such set"
 						pk["offer"] = op
+				"ground", "kind", "noground":
+					var og: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
+					if og.has("setup"):
+						if mode == "ground":
+							og.setup["arena"] = {"cols": 2401}   # a ring of no size the game has
+						elif mode == "kind":
+							og.setup["startKind"] = "no such ground"
+						else:
+							og.setup.erase("arena")   # the picked ring lost on the way
+						pk["offer"] = og
 				"aura_colour":
 					pk["aura"] = {"pattern": "blue_jump_sparks", "colour": "not_a_colour"}
 		super.send(now, pk)
@@ -378,6 +388,7 @@ func _initialize() -> void:
 	await _auraRow()
 	await _wavesRow()
 	await _paceRow()
+	await _groundRow()
 	await _onlineRow()
 	await _onlineFailRows()
 	await _onlineOnlyRow()
@@ -1046,6 +1057,55 @@ func _wavesRow() -> void:
 	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the waves" and not j2.hud.lan.in_match
 	ok(refused, "waves: an offer of 99 waves is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
 	await _done([h2, j2])
+
+
+## The host's picked ground (docs/ui/pick-your-ground.md): setup.arena names the ring and "startKind" the word for the joiner's warning card. The
+## joiner builds the host's ring and its card says the kind. A ring of no shape or a kind the game doesn't have is refused before anything is
+## built, and a ring lost on the way is refused by the match key: none of them reaches a match that would fall out of step.
+func _groundRow() -> void:
+	var stand: bool = not ResourceLoader.exists(NetOffer.STARTS)
+	if stand:
+		NetOffer.kindsOverride = ["folded range"]   # World's list stands in until sim/world/starts.gd is there
+	var kinds: Array = NetOffer.startKinds()
+	ok(not kinds.is_empty(), "ground: a list of kinds is readable (%s)" % ("a stand-in: sim/world/starts.gd isn't there yet" if stand else "World's, sim/world/starts.gd KINDS"))
+	var kind: String = "" if kinds.is_empty() else String(kinds[0])
+	var ring: Dictionary = WorldRingPick.arenaOf(WorldRingPick.roundSpec([1.0, 0.0, 0.0], 2400, 0.3))
+	var pick: Dictionary = {"planet": 7, "planetGen": 3, "touch": 3, "arena": ring, "startKind": kind, "horde": false}
+	var p: Array = await _join({"mode": pick})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	var shown: bool = str(j.link.lan._matchInfo().get("start", "")) == kind and str(j.hud.lan.match_info.get("start", "")) == kind
+	var theirs: Dictionary = NetWorld.digest(h.game.host.S)
+	var mine: Dictionary = NetWorld.digest(j.game.host.S)
+	var same: bool = j.game.host.setup_used.get("arena", {}) == ring and j.game.host.S.base.size() == 2400 and h.game.host.S.base.size() == 2400 \
+			and mine.g == theirs.g and mine.t == theirs.t
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains(ring.c[0])
+	var under: Array = []   # the ground under each fighter, on each PC, once the match runs
+	for pc in [h, j]:
+		var S: SimState = pc.game.host.S
+		under.append([WorldTerrain.groundY(S, S.fighters[0].x, S.fighters[0].z), WorldTerrain.groundY(S, S.fighters[1].x, S.fighters[1].z)])
+	var stood: bool = absf(under[0][0] - under[1][0]) < 0.5 and absf(under[0][1] - under[1][1]) < 0.5
+	ok(stood, "ground: once the match runs, the ground under both fighters is the same on both PCs (host %s, joiner %s)" % [under[0], under[1]])
+	ok(shown and same and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
+		"ground: the joiner builds the host's picked ring of 2400 columns, its warning card says \"%s\", both grounds and match keys agree (card %s, ground %s, keys %s; in match %s %s)" % [
+		kind, shown, same, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
+	await _done([h, j])
+	for r in [["ground", "the ground", "an arena of 2401 columns is refused before anything is built"],
+			["kind", "the kind of ground", "a kind the game doesn't have is refused before anything is built"],
+			["noground", "", "an offer that lost its arena is refused by the match key"]]:
+		var q: Array = await _join({"mode": pick, "tamper": r[0]})
+		var h2: PC = q[0]
+		var j2: PC = q[1]
+		_row(j2.hud, "game:" + String(q[2]))
+		_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
+		ok(j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == String(r[1]) and not j2.hud.lan.in_match and not h2.hud.lan.in_match,
+			"ground: %s (card %s, reason %s, why \"%s\")" % [r[2], j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
+		await _done([h2, j2])
+	NetOffer.kindsOverride = []
 
 
 ## The host's attack speed (docs/combat/game-speed.md, the setup's "pace"): the joiner builds the host's, its warning card says it and the two

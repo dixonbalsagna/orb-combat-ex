@@ -11,7 +11,7 @@ Each file's sha1 is the one the EP kept beside that build, but for `READ-ME-FIRS
 
 | File | sha1 (first 8) | What | In the build |
 | :--- | :--- | :--- | :--- |
-| `READ-ME-FIRST.txt` | `b7e20394` | the players' note. Legal passed it under RL-382 with two line changes (step 2's end, step 3's flashing sentences). Since RL-510 it carries PW-10a to PW-10d, true with or without Play online (what this is, the last sentence of WHO PLAYS, step 2, a line after step 5). The rest of its WHO PLAYS line is RL-253's word for word | beside the exe |
+| `READ-ME-FIRST.txt` | `4bc1623f` | the players' note. Legal passed it under RL-382 with two line changes (step 2's end, step 3's flashing sentences). Since RL-510 it carries PW-10a to PW-10d, true with or without Play online (what this is, the last sentence of WHO PLAYS, step 2, a line after step 5). Since RL-511 and RL-512 also PW-10e (its first line), PW-10a's new first sentence, and PW-10f (what happens when one PC drops). The rest of its WHO PLAYS line is RL-253's word for word | beside the exe |
 | `Remove the firewall permission (afterwards).cmd` | `0417f2c6` | a double-click that runs `firewall-remove.ps1` | beside the exe |
 | `firewall-remove.ps1` | `5b3fc845` | asks Windows for Yes, then deletes the firewall rules for **every** `.exe` in its folder (`netsh advfirewall firewall delete rule name=all program=<exe>`). Never run by Netcode: it changes Windows' firewall. Keep other programs out of the folder (on Orb's page, not in the note) | beside the exe |
 | `README-for-the-build-folder.txt` | `f13b33e0` | Legal's three paragraphs as the LAN kit writes them (`lan_kit.mjs`'s `readmeLines`: RL-204 privacy line, RL-342 log and network paragraphs) | **not used**: see step 8 |

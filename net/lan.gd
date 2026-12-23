@@ -167,6 +167,57 @@ func _init(gameHost_, args_: Dictionary) -> void:
 
 
 ## Whether the sim carries a setup's "outside" into the match (Simulation's per-setup key, S.stage.outside). Until it does, the checks force the blows from outside on for the together setup.
+## The match a setup makes, in the card's words, as SimCore.newMatch reads it: a setup that names no "horde" follows the data's switch.
+static func modeOf(su: Dictionary) -> String:
+	return "pile_on" if su.get("horde", SimHorde.enabled()) == true else "duel"
+
+
+## The host's setup as it is sent. The host's pick is read here (UI's cfg "net_mode": "duel" or "pile_on"; absent, a Pile-On): main.gd composes a Pile-On wherever the game has
+## one, and a match against each other says "horde": false instead. Such a match takes none of a Pile-On's own keys, which the menu's last solo Start may have left in the setup.
+static func picked(su: Dictionary, cfg: Dictionary) -> Dictionary:
+	if str(cfg.get("net_mode", "pile_on")) == "duel":
+		su["horde"] = false
+	if su.get("horde") == false:
+		su.erase("waves")
+		su.erase("pace")
+	return su
+
+
+## The host's planet was the data's random draw (world.json random) and not a pick: marked in its setup, so the next match on this link draws again. A menu with a ground row
+## (cfg "ground") sends the planet it drew along with the ground: on "surprise" that is still a draw, and a kind of ground picked by hand keeps its planet.
+static func marked(su: Dictionary, cfg: Dictionary) -> Dictionary:
+	var ground: String = str(cfg.get("ground", ""))
+	var drawn: bool = not cfg.has("planet") if ground == "" else ground == "surprise"
+	if drawn and WorldDefault.planetDefault() and WorldDefault.K_RANDOM:
+		su["redraw"] = true
+	return su
+
+
+## A marked setup's next match: the planet and the touch drawn from that match's own seed, with that planet's baked start, as main.gd composes a first match. Both PCs
+## do it from the same seed, so the joining PC builds once, and the host's offer still has the last word: a joiner whose setup differs builds the host's. The planet just
+## played is never drawn again (World's rule, as WorldDefault.unlike keeps it for the host's own seeds): while a seed draws it, the next of a chain off the match's seed is
+## asked, the same sum on both PCs. The match keeps its own seed; only the draw moves along.
+static func redraw(su: Dictionary, matchSeed: int) -> Dictionary:
+	if su.get("redraw") != true:
+		return su
+	var last: int = int(su.get("planet", -1))
+	var sd: int = matchSeed
+	var d: Array = WorldDefault.draw(sd)
+	for _i in 32:   # a pool that holds nothing else keeps it
+		if int(d[0]) != last:
+			break
+		sd = SimRng.deriveSeed(sd, "redraw")
+		d = WorldDefault.draw(sd)
+	su["planet"] = int(d[0])
+	su["touch"] = int(d[1])
+	su.erase("arena")
+	su.erase("startKind")   # the card's word for the last planet's ground
+	var st: Dictionary = WorldStarts.baked(su)
+	if not st.is_empty():
+		su["arena"] = st.arena
+	return su
+
+
 static func outsideKeyed() -> bool:
 	return SimState.Stage.new().get("outside") != null
 
@@ -788,18 +839,20 @@ func _emitState(now: float) -> void:
 
 
 ## What the warning card shows on the joining PC: the host's planet size, who plays whom (fighter ids; UI names them) and, when the host set
-## one, its wave count ("waves") and attack speed ("pace").
+## one, its wave count ("waves") and attack speed ("pace"), and the kind of ground it picked ("start").
 func _matchInfo() -> Dictionary:
 	var S: SimState = gameHost.S
 	var me: int = int(SLOTS2[local]) if two else local
 	var other: int = int(SLOTS2[1 - local]) if two else 1 - local
 	var a = bodyAt(S, me) if two else S.fighters[me]
 	var b = bodyAt(S, other) if two else S.fighters[other]
-	var info: Dictionary = {"planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}
+	var info: Dictionary = {"mode": modeOf(gameHost.setup_used), "planet_size": WorldPlanetSize.nameOf(gameHost.setup_used), "you": String(a.id) if a != null else "", "friend": String(b.id) if b != null else ""}   # "mode": "duel" or "pile_on", which match the joiner is accepting
 	if gameHost.setup_used.has("waves"):
 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
 	if gameHost.setup_used.has("pace"):
 		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
+	if gameHost.setup_used.has("startKind"):
+		info["start"] = String(gameHost.setup_used.startKind)   # ... and the kind of ground the host picked (docs/ui/pick-your-ground.md section 3)
 	return info
 
 
@@ -1075,7 +1128,7 @@ func _rematch(_now: float) -> void:
 	rematches += 1
 	wantAgain = false
 	seed = SimRng.deriveSeed(seed, "rematch")
-	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	var su: Dictionary = redraw((gameHost.setup_used as Dictionary).duplicate(true), seed)
 	if net.session != null:
 		net.session.close()   # the last match's checkpoint hashes awaited and its copies let go; the link stays open
 	if adoptFn.is_valid():

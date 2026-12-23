@@ -5,7 +5,7 @@ extends RefCounted
 ## hud_check proves every control is a 48 dp target inside the card at every size), `hit` says what a point is on, `draw` paints from a plan. Every word is in terms.json
 ## (prompt.menu_*). Nothing here touches the sim: the HUD hands the choices to the host when Start is pressed.
 
-const ROW_IDS: Array = ["players", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide", "start", "not_now", "back", "quit"]
+const ROW_IDS: Array = ["players", "net_mode", "p1", "p2", "ai", "intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide", "start", "not_now", "back", "quit"]
 const CHECKS: Array = ["intros", "reduce_flashing", "shake", "edge_captions", "captions", "guide"]
 ## The computer's level: the choices are the levels of data/director/ai.json (Encounter's), the default is the level that file runs a match at. Saved with the menu choices as `ai_level`;
 ## the host passes it to the sim in the match setup (`aiLevel`) and the sim applies it. The row is shown only when the computer plays a side (one player).
@@ -45,6 +45,16 @@ static func level_step(cur: String, d: int, wrap: bool) -> String:
 
 static func word(key: String) -> String:
 	return UiData.t("prompt.menu_" + key)
+
+
+## Whether a network match of these choices is a Pile-On: the host's "Match" row, where Pile-On is switched on. Nothing said is Pile-On.
+static func net_pile(cfg: Dictionary) -> bool:
+	return UiData.horde_on() and str(cfg.get("net_mode", "pile_on")) != "duel"
+
+
+## A network match's name, as the "Match" row and the cards say it.
+static func match_name(match_is: String) -> String:
+	return word("duel") if match_is == "duel" else UiData.t("prompt.horde_label")
 
 
 ## The boxes the menu shows: all of them, less Reduce flashing while it is locked on (Legal's addendum 10: the box is not offered) and less Sound tags (`captions`) while the live barks are off (it would
@@ -126,11 +136,13 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 			if str(cfg.get("mode", "")) == "lan":
 				# Host a match: the host's picks, no computer and no second player on this PC.
 				out = ["p1", "f1", "f2"]
+				if UiData.horde_on():
+					out.push_front("net_mode")   # "Match": Pile-On, or the two against each other
 				if UiModes.size_row():
 					out.append("psize")
-				if UiData.host_waves() and UiData.horde_on():
+				if UiData.host_waves() and net_pile(cfg):
 					out.append("waves")
-				if UiData.host_pace() and UiData.horde_on():
+				if UiData.host_pace() and net_pile(cfg):
 					out.append("pace")
 				out.append_array(checks())
 				out.erase("intros")
@@ -147,8 +159,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 			else:
 				out.append("p2" if int(cfg.get("players", 1)) == 2 else "ai")
 				out.append("f2")
-			if UiModes.size_row():
-				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more
+			if UiModes.size_row() or cfg.has("ground"):
+				out.append("psize")   # the planet's size (World's sizes.json), when there is a choice of two or more; with a pick of ground, its row
 			if str(cfg.get("mode", "")) == "horde" and UiData.host_waves():
 				out.append("waves")
 			if str(cfg.get("mode", "")) == "horde" and UiData.host_pace():
@@ -228,7 +240,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			var colw: float = (inner_w - gap * 2.0) * 0.5
 			# A narrow card (a phone upright): if a radio row's two options cannot sit side by side in half the card, the boxes go under the radios and the radios have the full width.
 			var need_w: float = 0.0
-			for id0 in ["players", "p1", "ai", "p2"]:
+			for id0 in ["players", "net_mode", "p1", "ai", "p2"]:
 				if not (list.has(id0) or id0 == ghost):
 					continue
 				var ow: float = 0.0
@@ -241,7 +253,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 			# Left column: the radio rows, one line each: the label, then its options side by side; a row that does not fit inline puts its options under the label.
 			var left_h: float = 0.0
 			var radio_rows: Array = []
-			for id in ["players", "p1", "ai", "p2"]:
+			for id in ["players", "net_mode", "p1", "ai", "p2"]:
 				if not (list.has(id) or id == ghost):
 					continue
 				var opts: Array = _options(id)
@@ -392,6 +404,8 @@ static func _options(id: String) -> Array:
 	match id:
 		"players":
 			return [["1", word("one")], ["2", word("two")]]
+		"net_mode":
+			return [["pile_on", UiData.t("prompt.horde_label")], ["duel", word("duel")]]
 		"ai":
 			var out: Array = []
 			for lv in levels():
@@ -492,12 +506,12 @@ static func sig(p: Dictionary) -> Array:
 		return ["ask", int(ac.size.x), int(ac.size.y), int(ac.position.x), int(ac.position.y), int(p["focus"]), int(p["fs"])]
 	if p.has("rail"):
 		var rc: Dictionary = p["cfg"]
-		return ["rail", str(p.get("page", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
+		return ["rail", str(p.get("page", "")), str(rc.get("ground", "")), str(rc.get("join_start", "")), str(rc.get("net_mode", "")), str(rc.get("join_mode", "")), str(rc.get("planet_size", "")), str(rc.get("p1_fighter", "")), str(rc.get("p2_fighter", "")), str(p.get("version", "")), int((p["rail_rect"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), int(p["fs"]), int(rc.get("players", 1)), str(rc.get("p1", "")), str(rc.get("p2", "")), str(rc.get("ai_level", "")),
 			bool(rc.get("intros", true)), bool(rc.get("reduce_flashing", true)), bool(rc.get("shake", true)), bool(rc.get("edge_captions", false)), bool(rc.get("captions", true)), bool(rc.get("guide", true)), str(p["note_text"]), str(p.get("ai_lines", [])), str(p.get("tip_lines", PackedStringArray())), p["device"], p["style"],
 			int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"])), bool(p["bar_vis"]), int(p.get("from", 0))]
 	var c: Rect2 = p["card"]
 	var cfg: Dictionary = p["cfg"]
-	return [int(c.size.x), int(c.size.y), int(c.position.x), int(c.position.y), int(p["focus"]), int(p["fs"]), int(cfg.get("players", 1)), str(cfg.get("p1", "")), str(cfg.get("p2", "")), str(cfg.get("ai_level", "")),
+	return [int(c.size.x), int(c.size.y), int(c.position.x), int(c.position.y), int(p["focus"]), int(p["fs"]), int(cfg.get("players", 1)), str(cfg.get("net_mode", "")), str(cfg.get("p1", "")), str(cfg.get("p2", "")), str(cfg.get("ai_level", "")),
 		bool(cfg.get("intros", true)), bool(cfg.get("reduce_flashing", true)), bool(cfg.get("shake", true)), bool(cfg.get("edge_captions", false)), bool(cfg.get("captions", true)), bool(cfg.get("guide", true)), str(p["note_text"]), bool(p["touch"])]
 
 
@@ -546,7 +560,7 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 		UiText.draw(ci, str(rr["label"]), Vector2(box.position.x, lab_y), fs, dim, -1)
 		if focus_id == id:
 			UiIcons.rrect(ci, box.grow(2.0), 10.0 * cs, Color(0, 0, 0, 0), Color(ink, 0.9), 2.5)
-	var chosen := {"players": str(int(cfg.get("players", 1))), "p1": str(cfg.get("p1", "kb")), "p2": str(cfg.get("p2", "kb")), "ai": level_of(cfg.get("ai_level", DEFAULT_LEVEL))}
+	var chosen := {"players": str(int(cfg.get("players", 1))), "net_mode": str(cfg.get("net_mode", "pile_on")), "p1": str(cfg.get("p1", "kb")), "p2": str(cfg.get("p2", "kb")), "ai": level_of(cfg.get("ai_level", DEFAULT_LEVEL))}
 	for it in p["items"]:
 		var r: Rect2 = it["rect"]
 		var kind: String = it["kind"]
@@ -748,6 +762,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var rows_need: float = y
 	for id1 in rail_drawn:
 		var h1: float = rh if (tight < 4 and (_is_radio(id1) or _is_cycle(id1))) else rh_sub   # the last step, for the row too many: the pickers at the tick rows' height, still a full touch target
+		if id1 == "psize" and cfg.has("ground"):
+			h1 = maxf(h1, ceilf(float(fs_r + fs_o2) + 2.0))   # two lines of type, at large text too
 		rows_need = rows_need + h1 + row_gap if tight == 0 else ceilf(rows_need + h1)
 		hs.append(h1 if tight == 0 else ceilf(h1))
 	rows_need -= row_gap
@@ -802,6 +818,11 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			items.append({"row": id2, "kind": "cycle", "part": "left", "value": "-1", "label": "", "rect": left_r})
 			items.append({"row": id2, "kind": "cycle", "part": "value", "value": "1", "label": "", "rect": value_r})
 			items.append({"row": id2, "kind": "cycle", "part": "right", "value": "1", "label": "", "rect": right_r})
+			if id2 == "psize" and cfg.has("ground"):
+				# Left of the arrows the row is a door: pressing it opens "Where the fight starts". The arrows step the size and nothing else.
+				var door := Rect2(r.position, Vector2(left_r.position.x - r.position.x, h))
+				var name_fs: int = UiStartsSheet.fit(UiStarts.label(str(cfg.get("ground", ""))), fs_o2, door.size.x - maxf(h * 0.4, 14.0) - h * 0.33, 0.5)   # a long name steps down by itself; the page's type is what it is without the pick
+				items.append({"row": id2, "kind": "open", "value": "", "label": "", "rect": door, "fs": name_fs})
 		else:
 			items.append({"row": id2, "kind": "check", "value": "", "label": word(id2), "rect": r})
 		yy += h + row_gap
@@ -830,19 +851,26 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		you_val = UiData.display_name(str(cfg.get("p1_fighter", ""))) + ", " + you_val
 		if str(cfg.get("mode", "")) != "horde":
 			against_val = UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + against_val   # (a horde run is against the pack: no fighter to name)
-		if UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
+		if cfg.has("ground"):
+			kv.append([UiData.t("prompt.start_row"), planet_value(cfg)])
+		elif UiModes.size_row() or (str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("planet_size", "")) != ""):
 			kv.append([word("psize"), UiModes.size_label(str(cfg.get("planet_size", "")))])
+		if str(cfg.get("mode", "")).begins_with("lan") and UiData.horde_on():
+			var match_is: String = str(cfg.get("join_mode" if str(cfg.get("mode", "")) == "lan_join" else "net_mode", "pile_on"))
+			kv.append([word("net_mode"), match_name(match_is)])   # the joining player reads which match before readying up
+		if str(cfg.get("mode", "")) == "lan_join" and str(cfg.get("join_start", "")) != "":
+			kv.append([UiData.t("prompt.start_starts_on"), UiStarts.label(str(cfg.get("join_start", "")))])   # the host's pick, read before readying up
 		var waves_set: int = 0
 		if str(cfg.get("mode", "")) == "lan_join":
 			waves_set = int(cfg.get("join_waves", 0))   # the host's count, as it was sent; 0 when it sent none
-		elif UiData.host_waves() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.horde_on())):
+		elif UiData.host_waves() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and net_pile(cfg))):
 			waves_set = UiData.waves_of(cfg.get("waves"))
 		if waves_set > 0:
 			kv.append([word("waves"), str(waves_set)])
 		if str(cfg.get("mode", "")) == "lan_join":
 			if str(cfg.get("join_pace", "")) != "":
 				kv.append([word("pace"), pace_label(str(cfg.get("join_pace", "")))])   # the host's, when it is not the usual speed
-		elif UiData.host_pace() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.horde_on())):
+		elif UiData.host_pace() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and net_pile(cfg))):
 			kv.append([word("pace"), pace_label(UiData.pace_of(cfg.get("pace", "")))])
 	kv.append([UiData.t("prompt.rail_you"), you_val])
 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
@@ -873,6 +901,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var ai_h: float = (UiText.height(ai_fs) * 1.2 * float(ai_lines.size()) + gap) if not ai_lines.is_empty() else 0.0
 	var fs_n_used: int = fs_n
 	var cards_fit: bool = false
+	var side_kv: Array = []   # the joining PC's "Match" line, where its card has no room for it
+	var side_r := Rect2()
 	var notice_lines := PackedStringArray()
 	var note_lines := PackedStringArray()
 	var notice_h: float = 0.0
@@ -901,10 +931,25 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 			if top + (0.0 if mid else notice_h + gap * 2.0) + lh_s * float(sub_lines.size()) + ai_h <= by - gap:
 				cards_fit = true
 				break
-		kv = []
 		note_text = ""
 		note_lines = PackedStringArray()
 		sum_h = 0.0
+		# On the joining PC the list repeats no rows, and which match it is must be read before it is accepted. The line stays on the card only where the warning,
+		# at the size it just got, still has room over it: the warning is never made smaller for it. Otherwise it goes under the switches, in the left column.
+		var named: Array = kv.filter(func(e): return str(e[0]) == word("net_mode")) if str(cfg.get("mode", "")) == "lan_join" else []
+		kv = []
+		if not named.is_empty():
+			var one_h: float = cp * 2.0 + UiText.height(fs_kicker) * 1.5 + UiText.height(fs_n_used) * 1.7
+			if top + (0.0 if mid else notice_h + gap * 2.0) + one_h + gap * 1.5 + lh_s * float(sub_lines.size()) + ai_h <= by - gap:
+				kv = named
+				kv_lh = UiText.height(fs_n_used) * 1.7
+				sum_h = one_h
+			else:
+				var line := Rect2(rx, rows_end + gap, row_w, UiText.height(fs_r) * 1.7)
+				var wide: float = UiText.width(str(named[0][0]), fs_r) + UiText.width(str(named[0][1]), fs_r) + maxf(line.size.y * 0.4, 14.0) + maxf(line.size.y * 0.3, 12.0) + gap * 2.0
+				if line.end.y <= hint_top and wide <= line.size.x:
+					side_kv = named[0]
+					side_r = line
 	var notice_card := Rect2() if mid else Rect2(cx, top, cw, notice_h)
 	var sum_top: float = top + (0.0 if mid else notice_h + gap * 2.0)
 	var sum_card := Rect2(cx, sum_top, cw, sum_h) if sum_h > 0.0 else Rect2()
@@ -958,7 +1003,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": shown, "scroll": scrolled, "from": from_row, "to": to_row, "more_up": more_up, "more_down": more_down, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
-		"notice_card": notice_card, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
+		"notice_card": notice_card, "side_kv": side_kv, "side_r": side_r, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
@@ -982,7 +1027,7 @@ static func _rows_width(ids: Array, cfg: Dictionary, fs: int, fs_o: int, rh: flo
 
 
 static func _is_radio(id: String) -> bool:
-	return id in ["players", "p1", "p2", "ai"]
+	return id in ["players", "net_mode", "p1", "p2", "ai"]
 
 
 ## A row that steps through a list (the fighters): its label, then the chosen one between two arrows.
@@ -993,6 +1038,23 @@ static func _is_cycle(id: String) -> bool:
 ## The words for an attack speed.
 static func pace_label(pace: String) -> String:
 	return word("pace_slower" if pace == "slower" else "pace_normal")
+
+
+## The planet row's value: its size, and where the fight starts when that can be picked.
+static func planet_value(cfg: Dictionary) -> String:
+	var size: String = UiModes.size_label(str(cfg.get("planet_size", "")))
+	if not cfg.has("ground"):
+		return size
+	var where: String = UiStarts.label(str(cfg.get("ground", "")))
+	return UiData.t("prompt.start_value").replace("{size}", size).replace("{start}", where) if size != "" else where
+
+
+## The widest name the "Starts on" row can show.
+static func _widest_start(fs: int) -> float:
+	var w: float = 0.0
+	for c in [UiStarts.SURPRISE] + UiStarts.KINDS:
+		w = maxf(w, UiText.width(UiStarts.label(str(c)), fs))
+	return w
 
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
@@ -1006,7 +1068,7 @@ static func _label(id: String, cfg: Dictionary) -> String:
 	if id == "f2":
 		return word("f2" if int(cfg.get("players", 1)) == 2 else "fc")
 	if id == "psize":
-		return word("psize")
+		return UiData.t("prompt.start_row") if cfg.has("ground") else word("psize")
 	return word(id)   # "waves" among them
 
 
@@ -1072,7 +1134,21 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		var rs := Rect2(r.position + shift, r.size)
 		var ghost_row: bool = (p["items"] as Array).any(func(g): return str(g["row"]) == id and str(g["kind"]) == "ghost")
 		var lit: bool = not ghost_row and bool(p["bar_vis"]) and absf(r.position.y - by) < r.size.y * 0.5
-		UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
+		if id == "psize" and cfg.has("ground"):
+			# Two lines: what the row is, and under it where the fight starts, with the sign that it leads to a screen.
+			var under: String = UiStarts.label(str(cfg.get("ground", "")))
+			var ux: float = rs.position.x + maxf(rs.size.y * 0.4, 14.0)   # both lines, and the rows round them, start at one place
+			UiText.draw(ci, _label(id, cfg), Vector2(ux, rs.position.y + rs.size.y * 0.29 + float(fs) * 0.35), fs, Color(dark) if lit else Color(UiLook.col(UiLook.INK)), -1)
+			var uc := Color(dark, 0.85) if lit else Color(dim, 0.95)
+			var uy: float = rs.position.y + rs.size.y * 0.76
+			var ufs: int = fs_o
+			for it0 in p["items"]:
+				if str(it0["row"]) == id and str(it0["kind"]) == "open":
+					ufs = int(it0.get("fs", fs_o))
+			UiText.draw(ci, under, Vector2(ux, uy + float(ufs) * 0.35), ufs, uc, -1)
+			UiIcons.chevron(ci, Vector2(ux + UiText.width(under, ufs) + rs.size.y * 0.22, uy), rs.size.y * 0.11, 1.0, maxf(2.0, cs * 2.5), uc)
+		else:
+			UiRail.draw_row_text(ci, rs, _label(id, cfg), "", lit, fs, int(p["fs_val"]), not ghost_row)
 		if _is_cycle(id):
 			var fkey: String = str(cfg.get("p1_fighter" if id == "f1" else "p2_fighter", ""))
 			var cycle_text: String = UiModes.size_label(str(cfg.get("planet_size", ""))) if id == "psize" else (str(UiData.waves_of(cfg.get("waves"))) if id == "waves" else (pace_label(UiData.pace_of(cfg.get("pace", ""))) if id == "pace" else UiData.display_name(fkey)))
@@ -1091,7 +1167,7 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 					"value":
 						UiText.draw(ci, cycle_text, Vector2(rcs.get_center().x, rcs.get_center().y + float(fs_o) * 0.35), fs_o, inkc, 0)
 		elif _is_radio(id):
-			var chosen: String = str(int(cfg.get("players", 1))) if id == "players" else (level_of(cfg.get("ai_level", DEFAULT_LEVEL)) if id == "ai" else str(cfg.get(id, "kb")))
+			var chosen: String = str(int(cfg.get("players", 1))) if id == "players" else (level_of(cfg.get("ai_level", DEFAULT_LEVEL)) if id == "ai" else str(cfg.get(id, "pile_on" if id == "net_mode" else "kb")))
 			for it in p["items"]:
 				if str(it["row"]) != id or not (str(it["kind"]) in ["radio", "ghost"]):
 					continue
@@ -1123,6 +1199,12 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 	for ln in p["hint_lines"]:
 		UiRail.draw_hints(ci, entries.slice(int(ln[0]), int(ln[1])), float(p["x0"]) + off, hy, float(p["hint_gh"]), int(p["hint_fs"]), float(p.get("hint_sep", float(p["gap"]) * 3.0)), 1.0)
 		hy += float(p["hint_lh"])
+	var side: Rect2 = p.get("side_r", Rect2())
+	if side.size.y > 0.0:   # the joining PC's "Match", under the switches: a line to read, not a row to press
+		var ss := Rect2(side.position + shift, side.size)
+		var side_base: float = ss.get_center().y + float(fs) * 0.35
+		UiText.draw(ci, str(p["side_kv"][0]), Vector2(ss.position.x + maxf(ss.size.y * 0.4, 14.0), side_base), fs, Color(dim, 0.95), -1)
+		UiText.draw(ci, str(p["side_kv"][1]), Vector2(ss.end.x - maxf(ss.size.y * 0.3, 12.0), side_base), fs, ink, 1)
 	# The right side: the notice, what the choices make, Reduce flashing's line, the buttons.
 	var fs_n: int = int(p["fs_n"])
 	if not bool(p["mid"]):
