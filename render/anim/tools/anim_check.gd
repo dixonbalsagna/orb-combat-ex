@@ -6189,6 +6189,217 @@ func _test_air_recover() -> void:
 
 
 ## A body meets a building (docs/animation/wall-body.md), on the real sim with the projectile meeting on: one body sent at a building for each outcome, drawn with the layer and without.
+## The proud slide (docs/animation/slide-performance.md), on the sim's own landing: the beats in order, the short slide's one shape, nothing for the other fighter or a slide face first, and off
+## it is as before. Also the tumble brace of a skid that slows into a tumble.
+func _sp_drawn(a: AnimFighter, f) -> Array:
+	var out: Array = []
+	for j in ["head", "hand_r", "hand_l", "foot_r", "foot_l", "pelvis"]:
+		var p: Vector3 = a.socket(j)
+		out.append(Vector2((1.0 if a.vface >= 0.0 else -1.0) * p.x, p.y - FighterView.PIVOT_Y).rotated(-float(f.rot)) + Vector2(0.0, FighterView.PIVOT_Y))
+	return out
+
+
+func _sp_run(o: Dictionary) -> Dictionary:
+	_sm(1, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(DT)
+	var S: SimState = main.host.S
+	RenderAnim._fighters.clear()
+	RenderAnim.slide_proud = bool(o.on)
+	RenderAnim.tumble_brace = bool(o.get("brace", false))
+	var who: int = int(o.get("who", 1))
+	var f = S.fighters[who]
+	var x0: float = 0.0
+	while x0 < float(SimConst.NC) * SimConst.COL:
+		var g: float = WorldTerrain.groundY(S, x0)
+		if g > 40.0 and WorldWater.depthAt(S, x0) <= 0.0 and absf(WorldTerrain.groundY(S, x0 - 400.0) - g) < 20.0 and absf(WorldTerrain.groundY(S, x0 - 900.0) - g) < 40.0:
+			break
+		x0 += 100.0
+	var face: float = 1.0
+	S.fighters[1 - who].x = SimWrap.wrap(x0 + 900.0)
+	f.hp = 1.0e9
+	f.state = "launched"
+	f.stateT = 0.0
+	f.launchT = 1.0
+	f.launchPower = 1.0
+	f.launchBy = S.fighters[1 - who]
+	f.aimB = -1
+	f.stunTicks = 0
+	f.slide = 0.0
+	f.flightHits = 0
+	f.x = x0
+	f.y = WorldTerrain.groundY(S, x0) + 20.0
+	f.z = 0.0
+	f.vx = float(o.vx)
+	f.vy = -500.0
+	f.rot = 0.0
+	f.spin = 0.0
+	f.face = face
+	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9}
+	var was: Array = []
+	var was_beat: String = ""
+	var brace_under: float = float(AnimData.slide.claw_below)
+	var held: int = 0
+	var tilt_cap: float = float(AnimData.slide.max_deg)
+	if bool(o.get("level", false)):
+		AnimData.slide.max_deg = 0.0   # the shapes alone: the staged ground is rough, and the switches change it under the body
+	for t in range(220):
+		if f.state == "launched" or f.state == "down":
+			f.face = face
+		if bool(o.get("from_hip", false)) and was_beat == "sprawl":
+			AnimData.slide.claw_below = 1.0e9   # the brace is wanted while he is down on his hip and still sliding (a staged throw stops dead before the speed gets there)
+		if bool(o.get("roll", false)) and f.slide > 0.0:
+			f.rot = wrapf(float(f.rot) + 0.12, -PI, PI)   # a body that rolls while it still slides (a long slide's tumble)
+		if held > 0 and f.slide > 0.0:
+			f.slide = maxf(float(f.slide), 350.0)   # the ride is wanted on screen: this staged ground stops him just after the brace
+			held -= 1
+		main.frame(DT)
+		var a: AnimFighter = RenderAnim.fighter(S, f)
+		var b: String = String(a.debug.get("sp_beat", ""))
+		var now: Array = _sp_drawn(a, f)   # where the body's ends are on screen, from the fighter's own spot
+		if b == "claw" and was_beat != "claw" and bool(o.get("ride", false)):
+			held = 30
+		if float(a.debug.get("sp_w", 0.0)) > 0.9 and f.y - WorldWater.floorAt(S, f.x, f.z) <= 1.0:
+			if b == "ride" and f.slide > 0.0:
+				res.ride.append(now)
+				if was_beat in ["claw", "ride"]:
+					for i in range(now.size()):
+						res.join = maxf(res.join, (now[i] as Vector2).distance_to(was[i]))
+			elif b == "stop" and f.state == "down":
+				res.stop.append(now)
+		if b == "claw" and (was_beat == "sprawl" or (res.swung > 0 and res.swung < 12)):   # the whole swing of the legs into the brace, not its first tick
+			res.swung += 1
+			for i in range(now.size()):
+				res.jump = maxf(res.jump, (now[i] as Vector2).distance_to(was[i]))
+			res.sunk = minf(res.sunk, minf((now[3] as Vector2).y, (now[4] as Vector2).y))
+		if f.slide > 0.0 and b != "" and b != "turn" and float(a.debug.get("sp_w", 0.0)) > 0.9 and f.y - WorldWater.floorAt(S, f.x, f.z) <= 1.0:
+			var low: float = 1.0e9
+			for v in now:
+				low = minf(low, (v as Vector2).y)
+			if low > res.hang:
+				res.hang = low
+				res.hang_beat = "%s, turned %.0f deg" % [b, rad_to_deg(float(f.rot))]
+		was = now
+		was_beat = b
+		if b != "" and (res.beats.is_empty() or res.beats.back() != b):
+			res.beats.append(b)
+		if f.slide > 0.0:
+			res.slid += 1
+		res.viol += AnimJoints.violations(a.q, a._rd.shape_key).size()
+		for i in range(AnimRig.N):
+			if is_nan(a.q[i].x) or is_nan(a.q[i].w):
+				res.nan += 1
+		res.brace = int(a.debug.get("tumble_brace", 0))
+		res.q.append(a.q.duplicate())
+		if b != "" and f.slide > 0.0:
+			if not res.at.has(b):
+				res.at[b] = float(f.slide)
+	AnimData.slide.claw_below = brace_under
+	AnimData.slide.max_deg = tilt_cap
+	RenderAnim.slide_proud = false
+	RenderAnim.tumble_brace = false
+	return res
+
+
+func _test_slide_proud() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var on: Dictionary = _sp_run({"on": true, "vx": -3000.0})
+	var off: Dictionary = _sp_run({"on": false, "vx": -3000.0})
+	var short: Dictionary = _sp_run({"on": true, "vx": -1100.0})
+	var fwd: Dictionary = _sp_run({"on": true, "vx": 3000.0})
+	var other: Dictionary = _sp_run({"on": true, "vx": -3000.0, "who": 0})
+	var br: Dictionary = _sp_run({"on": false, "brace": true, "vx": -3000.0})
+	var fast: Array = [_sp_run({"on": true, "vx": -4500.0}), _sp_run({"on": true, "vx": -6000.0})]
+	var spr: bool = false
+	for res in [on] + fast:
+		print("proud slide: beats %s, first speed seen in each %s" % [str(res.beats), str(res.at)])
+		spr = spr or res.beats.has("sprawl")
+		if res.at.has("claw") and float(res.at.claw) >= float(AnimData.slide.claw_below):
+			bad.append("the brace came in too fast: %d" % int(res.at.claw))
+		if res.beats.has("claw") and not res.at.has("claw"):
+			bad.append("the brace came only after the body had stopped")
+	if not spr:
+		bad.append("no staged slide played the sprawl")
+	# which staged speed gets down on its hip depends on the ground the switches leave, so take the fastest one that does
+	var hip_vx: float = -3000.0
+	if fast[0].beats.has("sprawl"):
+		hip_vx = -4500.0
+	if fast[1].beats.has("sprawl"):
+		hip_vx = -6000.0
+	var rolled: Dictionary = _sp_run({"on": true, "vx": hip_vx, "roll": true, "level": true})
+	var slow: Dictionary = _sp_run({"on": true, "vx": hip_vx, "from_hip": true, "level": true})
+	var jump: float = float(slow.jump)
+	print("proud slide: rolling, the lowest end of the body hangs %.1f units at most; from the hip into the brace (beats %s) the furthest end moves %.1f in a tick, the lower foot reaches %.1f" % [rolled.hang, str(slow.beats), jump, slow.sunk])
+	# the ride is one low stance on both feet (no steps), and the stop is a knee and a hand; the head stays toward the thrower (ends: head, hands, feet, pelvis;
+	# heights are over the body's own spot, the ground's tilt left out)
+	var ridden: Dictionary = _sp_run({"on": true, "vx": -3000.0, "ride": true, "level": true})
+	var high: float = 0.0
+	var narrow: float = 1.0e9
+	var lead: float = 1.0e9
+	var buried: float = 1.0e9
+	for at in ridden.ride:
+		high = maxf(high, (at[5] as Vector2).y)
+		narrow = minf(narrow, absf((at[3] as Vector2).x - (at[4] as Vector2).x))
+		lead = minf(lead, (at[0] as Vector2).x - (at[5] as Vector2).x)
+		for k in range(1, 5):
+			buried = minf(buried, (at[k] as Vector2).y)
+	var stop_high: float = 0.0
+	var stop_hand: float = 1.0e9
+	if not ridden.stop.is_empty():
+		var at: Array = ridden.stop.back()
+		stop_high = (at[5] as Vector2).y
+		stop_hand = minf((at[1] as Vector2).y, (at[2] as Vector2).y)
+		lead = minf(lead, (at[0] as Vector2).x - (at[5] as Vector2).x)
+		for k in range(1, 5):
+			buried = minf(buried, (at[k] as Vector2).y)
+	print("proud slide: ride %d ticks, hips %.1f up at most, feet %.1f apart at least, the furthest end moves %.1f in a tick; stop %d ticks, hips %.1f, lower hand %.1f; head ahead of the hips by %.1f at least; the lowest hand or foot %.1f (beats %s)" % [ridden.ride.size(), high, narrow, ridden.join, ridden.stop.size(), stop_high, stop_hand, lead, buried, str(ridden.beats)])
+	if ridden.ride.size() < 10 or high > 28.0 or narrow < 28.0:
+		bad.append("the ride is not one low wide stance (%d ticks, hips %.0f, feet %.0f apart)" % [ridden.ride.size(), high, narrow])
+	if float(ridden.join) > 8.0:
+		bad.append("the brace into the ride moves %.0f units in a tick" % ridden.join)
+	if ridden.stop.is_empty() or stop_high > 26.0 or stop_hand > 14.0 or ridden.beats.back() != "stop":
+		bad.append("the stop is not a knee and a hand (hips %.0f, hand %.0f, beats %s)" % [stop_high, stop_hand, str(ridden.beats)])
+	if lead < 0.0:
+		bad.append("the head is not toward the thrower from the ride to the stop (%.0f)" % lead)
+	if buried < -8.0:
+		bad.append("a hand or foot is %.0f units under the body's ground in the ride or the stop" % -buried)
+	if float(rolled.hang) > 20.0:
+		bad.append("a rolling body hangs %.0f units over the ground (%s)" % [rolled.hang, rolled.hang_beat])
+	if jump <= 0.0:
+		bad.append("the brace from the hip was not staged")
+	elif jump > 32.0:
+		bad.append("the brace is a jump of %.0f units in one tick" % jump)
+	if jump > 0.0 and float(slow.sunk) < -8.0:
+		bad.append("a leg goes %.0f units under the ground on its way into the brace" % -float(slow.sunk))
+	var line: String = "long %s (%d sliding ticks) | short %s | face first %s | other fighter %s | braces from the staged landing %d" % [str(on.beats), int(on.slid), str(short.beats), str(fwd.beats), str(other.beats), int(br.brace)]
+	print("proud slide: " + line)
+	if int(on.slid) < 20:
+		bad.append("the long slide was not staged")
+	if not (on.beats.has("flat") and on.beats.has("stand") and on.beats.has("claw") and on.beats.has("stop")) or on.beats.has("short"):
+		bad.append("the long slide did not play its beats: %s" % str(on.beats))
+	if not short.beats.has("short"):
+		bad.append("the short slide has no shape of its own: %s" % str(short.beats))
+	if not fwd.beats.is_empty() or not other.beats.is_empty() or not off.beats.is_empty():
+		bad.append("it played where it should not")
+	if int(on.nan) > 0 or int(on.viol) > int(off.viol):
+		bad.append("nan %d, joint violations %d against %d without" % [int(on.nan), int(on.viol), int(off.viol)])
+	# the brace of a skid that became a tumble, on the read itself: the staged landings reach their tumble by a `land`, which braces already
+	var bf = main.host.S.fighters[1]
+	var ba: AnimFighter = RenderAnim.fighter(main.host.S, bf)
+	ba._gc_hold_t0 = -1.0
+	ba._tb_was = false
+	ba.debug.erase("tumble_brace")
+	bf.state = "launched"
+	bf.tumbleT = 3
+	bf.slide = 500.0
+	ba._tumble_brace_read(bf, 10.0)
+	ba._tumble_brace_read(bf, 10.02)
+	if int(ba.debug.get("tumble_brace", 0)) != 1 or ba._gc_hold_w <= 0.0:
+		bad.append("a skid that became a tumble did not brace once")
+	_expect(bad.is_empty(), "the proud slide %s" % str(bad))
+
+
 func _wb_run(o: Dictionary) -> Dictionary:
 	var pile: bool = bool(o.get("pile", false))   # a Pile-On: the pack is in the match
 	_sm(7 if pile else 1, {"p1": false, "p2": false}, {"horde": true, "juggle": true} if pile else null)
@@ -11460,6 +11671,7 @@ const SECTIONS := [
 	"_test_horde_juggle",
 	"_test_pile_charge",
 	"_test_wall_body",
+	"_test_slide_proud",
 	"_test_lead_in",
 	"_test_follow_through",
 	"_test_solve_carry",
@@ -11499,6 +11711,7 @@ const SECTIONS := [
 ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
+	"sp": ["_test_slide_proud"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
@@ -11545,7 +11758,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_wall_body": 30.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,

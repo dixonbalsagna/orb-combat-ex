@@ -97,10 +97,12 @@ var _tq: Array[Quaternion] = []
 var _last_T: float = -1.0
 var _cue: Dictionary = {}
 var _seq: Dictionary = {}          # a pose sequence of Encounter's step 3 cues (data/anim/waves/step3.*): {id, t0, dur}
+var _tb_was: bool = false          # the tumble was rolling at the last solve (the brace of a skid that became one)
 var _gc_hold_t0: float = -1.0           # a held ground-contact pose (the brace of a tumble) from this time ...
 var _ag_sq: Dictionary = {}            # the agency slice's own sequence (the embed: its own, so a ground contact's sequence at the same tick cannot replace it)
 var _lead_w: float = 0.0               # the flight lead (docs 9.23): how hard it is chasing its aim now, and the turn it holds (a world angle added to the sim's own, radians)
 var _lead_d: float = 0.0
+var _lead_off := Vector3.ZERO           # the shift of the root that goes with the lead's turn this frame: a layer that lays its own pose over that turn takes the shift out with it
 var _seq_next: Dictionary = {}          # the sequence that follows `_seq` when it ends (the ceiling's slam, then its rebound)
 var _gr: Dictionary = {}                # the clinch's hold read (on_hold): partner, kind, role, grade, side, grips
 var _gr_w: float = 0.0                 # the hold's weight now: in over ramp_ticks, out over the same
@@ -320,6 +322,8 @@ var _hit_crum: float = 0.0              # ... and how much of it is the crumple 
 var _miss_id: int = -1                  # the last near miss flinched at
 var _sp_vw := Vector2.ZERO
 var _sp_have: bool = false
+var _sp_tilt: float = 0.0   # how far the beat is leant to the ground, eased: rough ground changes its slope faster than a body can
+var _sp_rv: float = 0.0   # the speed the ride's shape is read from, eased so a sudden stop does not jump it
 var _look_target: float = 0.0
 var _look: float = 0.0                 # the head's pitch toward the opponent, smoothed
 var _leg_dq: Array[Quaternion] = []
@@ -2024,6 +2028,7 @@ func _air_brake_layer(S: SimState, f, dt: float) -> void:
 ## `_lead_d` is a world-space angle added to the sim's own (the view's pivot turns by -rot): it chases its aim by the short way, holds when the flight slows and
 ## is let go when the launch ends. It is the root's rotation and a shift that keeps the middle in place. Read from the sim's state only.
 func _lead_layer(S: SimState, f, dt: float) -> void:
+	_lead_off = Vector3.ZERO
 	if not _rc.is_empty():
 		return   # a recoil exit turns the body itself
 	var L: Dictionary = AnimData.flight
@@ -2103,7 +2108,8 @@ func _lead_layer(S: SimState, f, dt: float) -> void:
 	var phi: float = vface * _lead_d   # a turn of the model about z shows as vface * phi on screen
 	q[0] = Quaternion(Vector3(0, 0, 1), phi) * q[0]
 	var py: float = float(L.get("pivot_y", 34.0))
-	root_off += Vector3(py * sin(phi), py * (1.0 - cos(phi)), 0.0)
+	_lead_off = Vector3(py * sin(phi), py * (1.0 - cos(phi)), 0.0)
+	root_off += _lead_off
 	debug["lead"] = int(debug.get("lead", 0)) + 1
 	debug["lead_w"] = gain
 	debug["lead_d"] = _lead_d
@@ -2664,6 +2670,198 @@ func _wb_turn(turn: float) -> void:
 	root_off = back * root_off + arm - back * arm
 
 
+## The performed slide (docs/animation/slide-performance.md): a fight the body is having with the ground. Beats go by the speed he has left, not the clock, and the failed try falls on a real
+## crest of the ground under his leading heel. Only the pose differs: how far and how fast he slides, and when control returns, stay the sim's. Reads, never writes.
+func _slide_layer(S: SimState, f, dt: float) -> void:
+	var C: Dictionary = AnimData.slide
+	if C.is_empty() or not RenderAnim.slide_proud or not (C.who as Array).has(String(f.id)):
+		_sp_beat = ""
+		_sp_was = false
+		_sp_w = 0.0
+		return
+	var m: float = -1.0 if vface < 0.0 else 1.0
+	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	if sliding and not _sp_was:   # once a journey: a hop off a crest or a second touch carries on from the beat he was in
+		_sp_dir = 1.0 if f.vx > 0.0 else -1.0
+		_sp_v0 = float(f.slide)
+		var backwards: bool = _sp_dir * m < 0.0   # he travels behind himself, boots toward the foe: the shapes are drawn for that
+		_sp_beat = ("short" if _sp_v0 < float(C.short_below) else "flat") if backwards else ""
+		_sp_prev = _sp_beat
+		_sp_u = 1.0
+		_sp_bt = S.T
+		_sp_x = f.x
+		_sp_gt = 0.0
+		_sp_snap = true   # the first touch is a blow from the ground: the shape is there on that frame
+		_sp_mood = _mood_of(S, f)   # read once as the slide starts and held to its end (rulings-2026-12-22 section 1)
+	_sp_gap = 0.0 if sliding else _sp_gap + dt * 60.0
+	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.gap_ticks) and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	var lying: bool = f.state == "down" and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	_sp_was = sliding or (_sp_was and (air or lying))
+	var hold: bool = _sp_beat != "" and (sliding or air or lying)
+	var high: float = float(f.y) - WorldWater.floorAt(S, f.x, f.z)
+	var grounded: bool = high <= float(C.air_from)
+	_sp_hop = 0.0 if grounded else _sp_hop + dt * 60.0
+	if hold and not lying:   # the slide hops: the ground beats need ground under him, and a hop is a beat of its own
+		var r: float = float(f.slide) / maxf(_sp_v0, 1.0)
+		var age: float = (S.T - _sp_bt) * 60.0
+		var on: bool = grounded and sliding
+		var was_on: bool = _sp_on
+		_sp_on = on
+		if on:
+			_sp_gt += clampf(float(S.tick - _sp_tk), 0.0, 4.0)   # screen time: a hit-stop frame is one the eye has had too
+		var seen: bool = _sp_gt >= float(C.min_ticks)   # long enough on the ground to have been seen
+		var next: String = ""
+		match _sp_beat:
+			"flat":   # the first hop is where he twists round to get his boots under him
+				if (not grounded and seen) or (on and r < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
+					next = "turn"
+			"turn":
+				if on and age >= float(C.min_ticks) and r < float(C.stand_at):
+					next = "stand"
+			"stand":   # the try fails: the ground throws him off it, a crest catches his heel, or the speed beats him
+				if seen and not grounded:
+					next = "pitch"
+				elif on and seen and _sp_crest(S, _sp_x + _sp_dir * float(C.lead), f.x + _sp_dir * float(C.lead), f.z, float(C.crest_rise)):
+					next = "pitch"
+					debug["sp_crest"] = int(debug.get("sp_crest", 0)) + 1
+				elif on and r < float(C.pitch_by) and _sp_gt >= float(C.stand_ticks):
+					next = "pitch"
+			"pitch":   # over he goes: down on a hip while the ground still passes too fast to stop him
+				var slowed: bool = on and not was_on and age >= float(C.min_ticks) - 0.5 and float(f.slide) < float(C.claw_below)   # he comes down already slow: the brace is on the landing itself
+				if on and (slowed or age >= float(C.pitch_ticks)):
+					next = "claw" if float(f.slide) < float(C.claw_below) else "sprawl"
+			"sprawl":
+				if on and (seen or not was_on) and float(f.slide) < float(C.claw_below):
+					next = "claw"
+			"claw":   # the thing that stops him, late enough to be seen close (docs/camera/slide-framing.md); speeds, not shares, so every tier is the same there
+				if on and float(f.slide) < float(C.rise_below) and _sp_gt >= float(C.claw_ticks) and _sp_u >= 1.0:
+					next = "ride"
+		if next == "ride" and _sp_beat != "ride":
+			_sp_rv = float(C.rise_below)
+		if next != "" and (dt > 0.0 or (on and not was_on)):   # nothing moves on inside a hit-stop, but a touchdown that starts one brings its shape
+			var landing: bool = next == "stand" or (not was_on and (next == "claw" or next == "sprawl"))   # a touchdown is a blow: the shape is there on that frame, and a hit-stop holds it
+			_sp_prev = _sp_beat
+			_sp_beat = next
+			_sp_bt = S.T
+			_sp_u = 1.0 if landing else 0.0
+			_sp_gt = 0.0
+		_sp_x = f.x
+	if _sp_beat == "ride" and sliding and dt > 0.0:   # one stance, sinking as the speed goes
+		_sp_rv = move_toward(_sp_rv, minf(float(f.slide), float(C.rise_below)), float(C.ride_ease) * clampf(float(S.tick - _sp_tk), 0.0, 4.0))
+	if lying and hold and _sp_beat != "stop":   # stopped: down on a knee and a hand until the sim lets him up; a body stopped before the brace takes the brace first
+		_sp_gt += clampf(float(S.tick - _sp_tk), 0.0, 4.0)
+		var to: String = "stop"
+		if not (_sp_beat in ["claw", "ride", "short"]) or (_sp_beat == "claw" and (_sp_gt < float(C.claw_ticks) or _sp_u < 1.0)):
+			to = "claw"
+		if to != _sp_beat and dt > 0.0:
+			_sp_prev = _sp_beat
+			_sp_beat = to
+			_sp_u = 0.0
+			_sp_gt = 0.0
+	_sp_tk = S.tick
+	var swing: bool = _sp_beat == "claw" and _sp_prev in ["pitch", "sprawl"]   # the legs come right round, from thrown past him to dug out ahead: twice the time, and over the ground, not through it
+	_sp_u = move_toward(_sp_u, 1.0, dt * 60.0 / float(C.swing_ticks if swing else C.blend_ticks))
+	var want: float = float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0) if hold else 0.0
+	var touching: bool = grounded or _sp_hop <= float(C.hop_ticks)   # a one-tick bounce is still the ground: fading for it throws the body upright for a frame
+	if not (touching or (_sp_beat in ["turn", "pitch"] and _sp_hop <= float(C.air_beat_ticks))):
+		want *= 1.0 - smoothstep(float(C.air_from), float(C.air_to), high)   # off the ground, the sim's own air shape (the twist and the throw of a hop are beats)
+	_sp_w = want if _sp_snap else move_toward(_sp_w, want, dt * 60.0 / float(C.blend_ticks))
+	var first: bool = _sp_snap
+	_sp_snap = false
+	debug["sp_beat"] = _sp_beat if hold else ""
+	debug["sp_w"] = _sp_w
+	debug["sp_high"] = high
+	debug["sp_mood"] = _sp_mood if hold else ""
+	if _sp_w <= 0.001 or _sp_beat == "":
+		if not hold:
+			_sp_beat = ""
+		return
+	var pa: AnimPose = _sp_shape(_sp_prev)
+	var pb: AnimPose = _sp_shape(_sp_beat)
+	if pa == null or pb == null:
+		return
+	var k: float = smoothstep(0.0, 1.0, _sp_u)
+	var tmp: Array[Quaternion] = AnimPose.identity_q()
+	for i in range(AnimRig.N):
+		tmp[i] = pa.q[i].slerp(pb.q[i], k)
+	var limp: Dictionary = {}   # a broken arm still trails: the beat does not take it
+	if _arm_broken:
+		for n in ["upper_arm_", "forearm_", "hand_"]:
+			var bi: int = AnimRig.index[n + ("r" if _hang_right else "l")]
+			limp[bi] = q[bi]
+	var under: Quaternion = q[0]
+	_wb_lay(tmp, pa.hips.lerp(pb.hips, k), pa.curl.lerp(pb.curl, k), _sp_w, "slide")
+	_wb_lean.erase("slide")
+	# the beat has its own lean, so the root's turn (a flight's lean, a roll's) goes whole once the beat is in, by the short way round, and the shift that turned it about the body's middle goes with it. Carried
+	# at the layer's weight, a body that had rolled right round stayed tipped by what the weight leaves of a turn, and one that kept the shift hung in the air
+	var full: float = clampf(_sp_w / maxf(float(C.weight), 0.01), 0.0, 1.0)
+	var back: Quaternion = under.inverse()
+	q[0] = under * Quaternion(Vector3(0, 0, 1), wrapf(2.0 * atan2(back.z, back.w), -PI, PI) * full)
+	if swing:
+		root_off.y += float(C.swing_lift) * sin(PI * k) * _sp_w
+	root_off -= _lead_off * full
+	for bi in limp:
+		q[bi] = limp[bi]
+	# along the ground he is on
+	var half: float = 30.0
+	var rise: float = atan((WorldWater.floorAt(S, f.x + half, f.z) - WorldWater.floorAt(S, f.x - half, f.z)) / (2.0 * half))
+	var cap: float = deg_to_rad(float(C.max_deg))
+	var lean: float = clampf(rise, -cap, cap) * m * (0.0 if not touching else 1.0 if _sp_beat in ["flat", "turn", "pitch", "sprawl", "claw", "ride", "stop"] else float(C.upright_slope))   # a body standing up stays against the slope; a low one lies along it, its feet on the ground
+	_sp_tilt = lean if first else move_toward(_sp_tilt, lean, dt * 60.0 * deg_to_rad(float(C.tilt_ease)))
+	var turn := Quaternion(Vector3(0, 0, 1), _sp_tilt * _sp_w)
+	var pel: Vector3 = AnimRig.rest_local[1] + hips + root_off
+	var arm: Vector3 = Vector3(pel.x, 0.0, 0.0) - (AnimRig.rest_local[1] + hips)
+	q[1] = turn * q[1]
+	root_off = turn * root_off + arm - turn * arm
+	_wb_turn(wrapf(float(f.rot), -PI, PI) * clampf(_sp_w / maxf(float(C.weight), 0.01), 0.0, 1.0))   # the sim's roll is taken back out, as for a flat body; and after the lean, so the lean turns about the ground under him as he is drawn, not as the roll left the pose
+
+
+## A beat's shape. The ride is three, read by the speed left: fast, half and nearly spent.
+func _sp_shape(beat: String) -> AnimPose:
+	if beat != "ride":
+		var one: String = "sp." + beat + ".k"
+		return AnimData.pose(one) if AnimData.pose_exists(one) else null
+	if not (AnimData.pose_exists("sp.ride.k") and AnimData.pose_exists("sp.ride_mid.k") and AnimData.pose_exists("sp.ride_low.k")):
+		return null
+	var half: float = 0.5 * float(AnimData.slide.rise_below)
+	var fast: bool = _sp_rv >= half
+	var lo: AnimPose = AnimData.pose("sp.ride_mid.k" if fast else "sp.ride_low.k")
+	var hi: AnimPose = AnimData.pose("sp.ride.k" if fast else "sp.ride_mid.k")
+	var k: float = clampf((_sp_rv - (half if fast else 0.0)) / maxf(half, 1.0), 0.0, 1.0)
+	var out := AnimPose.new()
+	out.q = AnimPose.identity_q()
+	for i in range(AnimRig.N):
+		out.q[i] = lo.q[i].slerp(hi.q[i], k)
+	out.hips = lo.hips.lerp(hi.hips, k)
+	out.curl = lo.curl.lerp(hi.curl, k)
+	return out
+
+
+## Beaten or furious (docs/design/rulings-2026-12-22.md section 1). The one place this file asks: Simulation's shared read (its wounds file) replaces the body of this after the next copy. It
+## picks no pose yet, and never a number or when the player can act.
+func _mood_of(S: SimState, f) -> String:
+	var left: float = SimWounds.vitality(f)
+	if S.hordeOn and f.get("maxhp") != null:
+		left = minf(left, float(f.hp) / maxf(float(f.maxhp), 1.0))
+	if left <= 0.5 and float(f.tier) >= 3.0 and float(f.ki) >= 60.0:
+		return "furious"
+	return "beaten" if left <= 1.0 / 3.0 else ""
+
+
+## Is there a crest (a column of the ground higher than both its neighbours) between two places? The ground is straight between columns, so crests are only there.
+func _sp_crest(S: SimState, a: float, b: float, z: float, rise: float) -> bool:
+	var d: float = SimWrap.sdx(SimWrap.wrap(a), SimWrap.wrap(b))
+	var way: int = 1 if d >= 0.0 else -1
+	var i0: int = int(floor(SimWrap.wrap(a) / SimConst.COL))
+	var n: int = int(absf(d) / SimConst.COL) + 1
+	for k in range(1, n + 1):
+		var x: float = float(posmod(i0 + k * way, SimConst.NC)) * SimConst.COL
+		var g: float = WorldWater.floorAt(S, x, z)
+		if g - WorldWater.floorAt(S, SimWrap.wrap(x - SimConst.COL), z) > rise and g - WorldWater.floorAt(S, SimWrap.wrap(x + SimConst.COL), z) > rise:
+			return true
+	return false
+
+
 func _wall_layer(S: SimState, f) -> void:
 	var W: Dictionary = AnimData.wall_body
 	if W.is_empty() or not RenderAnim.wall_body:
@@ -3036,6 +3234,21 @@ func on_drop_start(T: float) -> void:
 	_zip = {}
 	_zblend = {}
 	debug["drops"] = int(debug.get("drops", 0)) + 1
+
+
+## A skid that slows into a tumble sends no `land` event, so the brace never started and the flat skid pose was what rolled: the body reads the tumble's own count instead. The weight is the
+## landed tumble's own, by the speed he has left and how worn he is; `tumble_end` and `journey_end` let it go as ever.
+func _tumble_brace_read(f, T: float) -> void:
+	var rolling: bool = f.state == "launched" and f.tumbleT >= 0 and f.slide > 0.0
+	if rolling and not _tb_was and (_gc_hold_t0 < 0.0 or _gc_hold_t1 >= 0.0) and AnimData.pose_exists("gc.hold.brace_tumble"):
+		var H: Dictionary = AnimData.ground.get("hold", {})
+		var spd_k: float = lerpf(float(H.get("slow_k", 1.4)), float(H.get("fast_k", 0.7)), smoothstep(float(H.get("slow_speed", 300.0)), float(H.get("fast_speed", 1500.0)), float(f.slide)))
+		var wear_k: float = 1.0 - float(H.get("worn_loosen", 0.5)) * smoothstep(float(H.get("worn_from", 0.5)), 1.0, maxf(_worn, _brinkp))
+		_gc_hold_w = clampf(float(H.get("weight", 0.5)) * spd_k * wear_k, 0.0, float(H.get("max", 0.85))) * (0.6 if RenderAnim.reduced_motion else 1.0)
+		_gc_hold_t0 = T
+		_gc_hold_t1 = -1.0
+		debug["tumble_brace"] = int(debug.get("tumble_brace", 0)) + 1
+	_tb_was = rolling
 
 
 ## He reached the ground in his drop: nothing hurts. The soft catch of a tumble's landing at the data's weight (zip.json `dropped.land_w`), held until the drop ends; no slam, no crumple.
@@ -3525,6 +3738,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_energy_layer(S, f, T)
 	if not _gest.is_empty():
 		_gesture_layer(S, f, T)
+	if RenderAnim.tumble_brace:
+		_tumble_brace_read(f, T)
 	if _gc_hold_t0 >= 0.0 and AnimData.pose_exists("gc.hold.brace_tumble"):
 		var hin: float = float(AnimData.ground.get("hold", {}).get("in", 0.08))
 		var hout: float = float(AnimData.ground.get("hold", {}).get("out", 0.15))
@@ -3723,6 +3938,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	else:
 		_hd_flat = 0.0
 	_wall_layer(S, f)
+	_slide_layer(S, f, dt)
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
@@ -6174,6 +6390,22 @@ var _hd_fl_n: int = 0
 var _hd_worn: float = 0.0          # the worn read's weight, eased toward its stage's
 var _hd_T: float = -1.0            # the time of the last solve
 var _hd_snap: bool = false         # this solve plays one of the horde's authored beats: the join smoothing leaves it alone
+var _sp_beat: String = ""          # the performed slide: the beat now, the one before, the mix between, its weight
+var _sp_prev: String = ""
+var _sp_u: float = 1.0
+var _sp_w: float = 0.0
+var _sp_v0: float = 0.0
+var _sp_bt: float = 0.0
+var _sp_dir: float = 1.0
+var _sp_x: float = 0.0
+var _sp_was: bool = false
+var _sp_gap: float = 0.0
+var _sp_snap: bool = false
+var _sp_gt: float = 0.0            # ground ticks spent in the beat
+var _sp_hop: float = 0.0           # ticks off the ground
+var _sp_tk: int = 0
+var _sp_on: bool = false
+var _sp_mood: String = ""
 var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
 var _hd_limp_pose: AnimPose = null
 var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)

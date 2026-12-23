@@ -1659,6 +1659,67 @@
       }
     },
     {
+      "id": "anim-slide-valid",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/schema": "anim.slide/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "anim-slide-weight-over",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/weight": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/weight"
+      }
+    },
+    {
+      "id": "anim-slide-blend-zero",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/blend_ticks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/blend_ticks"
+      }
+    },
+    {
+      "id": "anim-slide-unknown-key",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/extra": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
       "id": "wall-body-share",
       "schema": "anim-wall-body.schema.json",
       "mutate": [

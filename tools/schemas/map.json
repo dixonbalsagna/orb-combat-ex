@@ -820,6 +820,10 @@
       "schema": "anim-chain.schema.json"
     },
     {
+      "match": "data/anim/slide.json",
+      "schema": "anim-slide.schema.json"
+    },
+    {
       "match": "data/anim/wall_body.json",
       "schema": "anim-wall-body.schema.json"
     },
